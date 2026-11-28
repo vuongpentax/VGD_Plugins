@@ -29,6 +29,7 @@
   <section class="view" aria-label="Mô hình 3D">
     <div class="view-stage">
       <canvas id="view" aria-label="Mô hình 3D của đối tượng"></canvas>
+      <svg id="guides" class="guides" aria-hidden="true"></svg>
       <svg id="leaders" class="leaders" aria-hidden="true"></svg>
       <div id="labels" class="labels" aria-hidden="true"></div>
       <div class="number-bar" role="group" aria-label="Hiển thị số" title="Áp dụng cho cả ảnh và video xuất">
@@ -104,6 +105,26 @@
           </div>
           <div class="explode-options">
             <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="transparent"> Nền trong suốt khi xuất ảnh PNG</label>
+          </div>
+        </div>
+        <div class="options-group">
+          <span class="group-label">Đường guide nét đứt (từ vị trí đang tách về chỗ gắn)</span>
+          <div class="explode-options">
+            <label>Kiểu<select id="guide-mode" aria-label="Kiểu đường guide">
+              <option value="off">Không có</option>
+              <option value="center">Một đường ở tâm</option>
+              <option value="corners">Từ các góc</option>
+            </select></label>
+            <label>Độ đậm<select id="guide-weight" aria-label="Độ đậm đường guide">
+              <option value="thin">Mảnh</option>
+              <option value="normal">Vừa</option>
+              <option value="thick">Đậm</option>
+            </select></label>
+            <label>Độ dài nét<select id="guide-dash" aria-label="Độ dài nét đứt">
+              <option value="short">Ngắn</option>
+              <option value="normal">Vừa</option>
+              <option value="long">Dài</option>
+            </select></label>
           </div>
         </div>
         <div class="options-group">

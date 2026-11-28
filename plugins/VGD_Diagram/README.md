@@ -1,8 +1,16 @@
-# VGD Diagram 0.14.0-beta.1
+# VGD Diagram 0.15.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.15.0-beta.1 (đường guide nét đứt).** Thay đổi so với 0.14.0-beta.1:
+
+- **Đường guide nét đứt:** khi các cấu kiện đang tách rời, vẽ đường nét đứt từ vị trí đang tách về đúng chỗ gắn của nó (kiểu bản vẽ tách rời trục đo). Hiện ở khung 3D khi kéo Tách rời, ảnh tổng quan, ảnh theo bước và video lắp ráp; ảnh theo cụm không vẽ guide. Tách rời bằng 0 thì không có đường nào; video thì đường ngắn dần và biến mất khi cấu kiện vào chỗ.
+- **Tùy chọn xuất, nhóm "Đường guide nét đứt":** **Kiểu** (Không có / Một đường ở tâm / Từ các góc, mặc định **Từ các góc**: nối các góc ngoài cùng của ván về chỗ gắn), **Độ đậm** (Mảnh / Vừa / Đậm), **Độ dài nét đứt** (Ngắn / Vừa / Dài). Tắt kiểu thì hai ô còn lại bị khóa. Màu guide theo bảng màu. Mọi lựa chọn được nhớ cho lần mở sau.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 234 (Chromium): giá trị mặc định, số đường theo từng kiểu, đầu đường đúng vị trí đang tách và đầu kia đúng chỗ gắn của chính ván đó (đã thử phá để chắc test bắt lỗi tọa độ), độ đậm và nét đứt, màu theo bảng màu, nhớ lại, ảnh tổng quan / theo cụm / theo bước, khung video. Đã xem ảnh chụp khung 3D và ảnh xuất.
+- **Giới hạn:** guide vẽ **phủ lên** hình 3D (không bị mặt ván che như đường ẩn trong bản vẽ kiến trúc), nên kiểu "Từ các góc" với nhiều ván trông khá dày; khi đó dùng "Một đường ở tâm" hoặc giảm độ đậm.
+- **Chưa kiểm tra trong SketchUp thật:** hiển thị trong `UI::HtmlDialog`, và các mục chưa kiểm tra ở các bản trước.
 
 **0.14.0-beta.1 (bảng màu, kiểu vẽ, nền trong suốt, chất lượng video).** Thay đổi so với 0.13.0-beta.2:
 

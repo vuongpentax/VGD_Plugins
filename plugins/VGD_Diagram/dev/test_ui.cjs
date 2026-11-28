@@ -969,6 +969,132 @@ function check(name, ok) {
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
   await loadOrdering();
 
+  // ---- Đường guide nét đứt: từ vị trí đang tách về chỗ gắn ----
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.evaluate(() => { localStorage.removeItem('vgd.diagram.export'); });
+  await page.reload();
+  await loadOrdering();
+  await page.locator('#options-box summary').click();
+  const guideState = () => page.evaluate(() => ({
+    lines: [...document.querySelectorAll('#guides line')].filter((l) => l.style.display !== 'none').map((l) => ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k)))),
+    color: document.querySelector('.view-stage').style.getPropertyValue('--guide-color').trim(),
+    width: document.querySelector('.view-stage').style.getPropertyValue('--guide-width').trim(),
+    dash: document.querySelector('.view-stage').style.getPropertyValue('--guide-dash').trim(),
+    mode: document.getElementById('guide-mode').value, weight: document.getElementById('guide-weight').value, dashKind: document.getElementById('guide-dash').value,
+    detailDisabled: document.getElementById('guide-weight').disabled && document.getElementById('guide-dash').disabled }));
+  let gd = await guideState();
+  check('guide: mặc định kiểu "Từ các góc", độ đậm Vừa, nét Vừa', gd.mode === 'corners' && gd.weight === 'normal' && gd.dashKind === 'normal' && !gd.detailDisabled);
+  check('guide: ô kiểu có Không có / Một đường ở tâm / Từ các góc', (await page.locator('#guide-mode option').evaluateAll((os) => os.map((o) => o.value))).join(',') === 'off,center,corners');
+  await page.locator('#explode').fill('0');
+  await page.waitForTimeout(250);
+  gd = await guideState();
+  check('guide: chưa tách rời thì không có đường guide nào', gd.lines.length === 0);
+  const assembledAt = await page.evaluate(() => window.VGD.__debug().screen);
+  await page.locator('#explode').fill('100');
+  await page.waitForTimeout(250);
+  gd = await guideState();
+  check('guide: tách rời thì mỗi cấu kiện có 1 đến 4 đường (5 cấu kiện: từ 10 đến 20 đường)', gd.lines.length >= 10 && gd.lines.length <= 20);
+  const cornersNow = (await guideState()).lines;
+  const explodedFirst = await page.evaluate(() => window.VGD.__debug().screen);
+  const sameParts = cornersNow.every((l) => explodedFirst.some((e, i) => Math.hypot(l[0] - e.x, l[1] - e.y) < 25 && Math.hypot(l[2] - assembledAt[i].x, l[3] - assembledAt[i].y) < 25));
+  const perPart = explodedFirst.map((e, i) => cornersNow.filter((l) => Math.hypot(l[0] - e.x, l[1] - e.y) < 25 && Math.hypot(l[2] - assembledAt[i].x, l[3] - assembledAt[i].y) < 25).length);
+  check('guide: kiểu Từ các góc thì mỗi đường nối ĐÚNG MỘT cấu kiện: đầu gần chỗ đang tách, cuối gần chỗ lắp của chính nó, mỗi cấu kiện 1 đến 4 đường',
+    sameParts && perPart.every((n) => n >= 1 && n <= 4));
+  await page.selectOption('#guide-mode', 'center');
+  await page.waitForTimeout(150);
+  gd = await guideState();
+  const explodedAt = await page.evaluate(() => window.VGD.__debug().screen);
+  check('guide: kiểu Một đường ở tâm thì đúng 5 đường (mỗi cấu kiện một)', gd.lines.length === 5);
+  const near = (a, b) => Math.abs(a - b) < 1.5;
+  check('guide: mỗi đường nối vị trí đang tách (đầu 1) về đúng chỗ lắp (đầu 2)',
+    gd.lines.every((l) => explodedAt.some((e) => near(l[0], e.x) && near(l[1], e.y)) && assembledAt.some((e) => near(l[2], e.x) && near(l[3], e.y))));
+  await page.selectOption('#guide-mode', 'off');
+  await page.waitForTimeout(150);
+  gd = await guideState();
+  check('guide: kiểu Không có thì không đường nào, ô độ đậm và độ dài nét bị khóa', gd.lines.length === 0 && gd.detailDisabled);
+  await page.selectOption('#guide-mode', 'corners');
+  gd = await guideState();
+  check('guide: độ đậm Vừa = 1,25 px, nét Vừa = 8 / 6 px, màu theo bảng màu Mặc định', gd.width === '1.25px' && gd.dash === '8px 6px' && gd.color === '#8b8f94');
+  await page.selectOption('#guide-weight', 'thin');
+  await page.selectOption('#guide-dash', 'long');
+  gd = await guideState();
+  check('guide: đổi sang Mảnh và nét Dài thì 0,75 px và 14 / 8 px', gd.width === '0.75px' && gd.dash === '14px 8px');
+  await page.selectOption('#guide-weight', 'thick');
+  await page.selectOption('#guide-dash', 'short');
+  gd = await guideState();
+  check('guide: Đậm = 2 px, nét Ngắn = 4 / 4 px', gd.width === '2px' && gd.dash === '4px 4px');
+  await page.selectOption('#palette', 'blueprint');
+  gd = await guideState();
+  check('guide: màu đường guide đổi theo bảng màu (Bản vẽ xanh)', gd.color === '#bfe0ff');
+  await page.selectOption('#palette', 'default');
+  await page.selectOption('#guide-weight', 'normal');
+  await page.selectOption('#guide-dash', 'normal');
+  await page.reload();
+  await loadOrdering();
+  await page.locator('#options-box summary').click();
+  await page.selectOption('#guide-mode', 'center');
+  await page.selectOption('#guide-weight', 'thick');
+  await page.reload();
+  await loadOrdering();
+  gd = await guideState();
+  check('guide: nhớ kiểu và độ đậm sau khi mở lại', gd.mode === 'center' && gd.weight === 'thick');
+  await page.evaluate(() => window.VGD.__setExport({ guide: { mode: 'corners', weight: 'normal', dash: 'normal' } }));
+
+  // Ảnh xuất: tổng quan có guide khi đang tách; ảnh theo cụm (đã lắp) không có; ảnh theo bước có guide của ván đang lắp
+  const logFor = async (mode, explode) => {
+    await page.evaluate((m) => window.VGD.__setExport({ guide: { mode: m } }), mode);
+    await page.locator('#explode').fill(String(explode));
+    await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
+    return page.evaluate(() => window.VGD.__debug().exportLog);
+  };
+  let glog = await logFor('corners', 100);
+  const overviewG = glog.filter((e) => ['truoc', 'phai', 'tren', 'iso'].includes(e.key));
+  check('ảnh xuất: ảnh tổng quan lúc đang tách có đường guide (nhiều hơn 5 đường)', overviewG.length === 4 && overviewG.every((e) => e.guides >= 5));
+  check('ảnh xuất: độ đậm và nét theo cỡ ảnh (1,25 × 2 = 2,5 px; nét 16 / 12 px), màu theo bảng màu', overviewG.every((e) => e.guideWidth === 2.5 && JSON.stringify(e.guideDash) === '[16,12]' && e.guideColor === '#8b8f94'));
+  check('ảnh xuất: ảnh theo cụm (ván ở chỗ lắp) không có guide', glog.filter((e) => /^cum-/.test(e.key)).every((e) => e.guides === 0));
+  const stepsG = glog.filter((e) => /^buoc-/.test(e.key));
+  check('ảnh xuất: ảnh theo bước có guide của ván đang lắp (1 đến 4 đường mỗi cấu kiện đang lắp)', stepsG.length === 3 && stepsG.every((e) => e.guides >= 1 && e.guides <= 8));
+  glog = await logFor('center', 100);
+  check('ảnh xuất: kiểu Một đường ở tâm thì ảnh tổng quan có đúng 5 đường', glog.filter((e) => e.key === 'iso').every((e) => e.guides === 5));
+  glog = await logFor('off', 100);
+  check('ảnh xuất: kiểu Không có thì mọi ảnh không có guide', glog.length > 0 && glog.every((e) => e.guides === 0));
+  glog = await logFor('corners', 0);
+  check('ảnh xuất: chưa tách rời thì ảnh tổng quan không có guide', glog.filter((e) => e.key === 'iso').every((e) => e.guides === 0));
+  await page.locator('#explode').fill('0');
+
+  // Video: đầu video ván còn ở xa (nhiều guide), cuối video ván đã vào chỗ (không còn guide); đường guide co dần khi ván bay vào
+  const gScene = { truncated: false, parts: [{ id: 61, name: 'Đáy', order: 1, positions: cube(0, 0, 0, 200) }, { id: 62, name: 'Hông', order: 2, positions: cube(500, 0, 0, 200) }] };
+  const gTree = { nodes: [leaf(0), leaf(1)] };
+  await page.evaluate(() => {
+    window.MediaRecorder = class {
+      constructor() {}
+      start() {}
+      stop() { this.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop(); }
+      static isTypeSupported(type) { return type.indexOf('video/webm') === 0; }
+    };
+    window.VGD.__refreshVideoFormats();
+    window.VGD.__setExport({ guide: { mode: 'corners' }, quality: 'fast' });
+    window.VGD.__setNumbers({ on: false, style: 'dot' });
+  });
+  await page.evaluate((d) => window.VGD.onTree(d), gTree);
+  await page.evaluate((d) => window.VGD.onScene(d), gScene);
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+  const guideFrames = [];
+  for (let i = 0; i < 150; i++) {
+    await page.waitForTimeout(80);
+    const d = await page.evaluate(() => window.VGD.__debug().lastDraw);
+    if (d && d.context === 'video' && d.guides !== undefined) guideFrames.push({ guides: d.guides, length: d.guideLength, width: d.guideWidth });
+    if ((await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video')) break;
+  }
+  check('video: đầu video có đường guide cho các ván chưa bay vào', guideFrames.length > 5 && guideFrames[0].guides >= 2);
+  check('video: cuối video (ván đã vào chỗ) không còn đường guide nào', guideFrames[guideFrames.length - 1].guides === 0);
+  const firstLen = guideFrames[0].length;
+  const mid = guideFrames.find((f) => f.length > 0 && f.length < firstLen * 0.8);
+  check('video: đường guide co dần lại khi ván bay vào chỗ gắn', !!mid && guideFrames.every((f) => f.width === 1.25 * 1.3));
+  await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
+  await loadOrdering();
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');

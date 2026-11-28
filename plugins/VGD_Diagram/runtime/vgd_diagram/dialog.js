@@ -19,11 +19,11 @@
   // Bảng màu. Mặc định = style mặc định của SketchUp (giả lập): mặt xám trắng, cạnh đen, nền trắng khi xuất; khung 3D và nhãn theo theme giao diện (viewTag = false).
   // face / edge / hot (màu ván đang lắp) / past (đã lắp) là màu three.js; bg, tagBg, tagText, border, caption là màu CSS / canvas.
   var PALETTES = {
-    default: { bg: '#ffffff', viewBg: null, face: 0xf2f2f0, edge: 0x1a1a1a, hot: 0xe8a25e, past: 0xcfcfcb, tagBg: '#ffffff', tagText: '#222222', border: '#B48963', caption: '#222222', viewTag: false },
-    dark: { bg: '#1f2226', viewBg: '#1f2226', face: 0xb9bec4, edge: 0x0b0c0d, hot: 0xf2a65a, past: 0x5d646b, tagBg: '#2b3036', tagText: '#f2f2f2', border: '#e0b07a', caption: '#f2f2f2', viewTag: true },
-    blueprint: { bg: '#0f3a66', viewBg: '#0f3a66', face: 0x2a6fb0, edge: 0xe8f4ff, hot: 0xffd34d, past: 0x1c4f85, tagBg: '#0b2c4d', tagText: '#ffffff', border: '#8fd0ff', caption: '#ffffff', viewTag: true },
-    wood: { bg: '#f7f0e6', viewBg: '#f7f0e6', face: 0xe2c79b, edge: 0x4b3524, hot: 0xc4572a, past: 0xcdb78f, tagBg: '#fffaf1', tagText: '#3b2a1b', border: '#8a5a2b', caption: '#3b2a1b', viewTag: true },
-    blue: { bg: '#f3f6fb', viewBg: '#f3f6fb', face: 0xe3e9f2, edge: 0x1b2a41, hot: 0x2f7de1, past: 0xbcc7d8, tagBg: '#ffffff', tagText: '#14233a', border: '#2f7de1', caption: '#14233a', viewTag: true }
+    default: { bg: '#ffffff', viewBg: null, face: 0xf2f2f0, edge: 0x1a1a1a, hot: 0xe8a25e, past: 0xcfcfcb, tagBg: '#ffffff', tagText: '#222222', border: '#B48963', caption: '#222222', guide: '#8b8f94', viewTag: false },
+    dark: { bg: '#1f2226', viewBg: '#1f2226', face: 0xb9bec4, edge: 0x0b0c0d, hot: 0xf2a65a, past: 0x5d646b, tagBg: '#2b3036', tagText: '#f2f2f2', border: '#e0b07a', caption: '#f2f2f2', guide: '#9aa0a6', viewTag: true },
+    blueprint: { bg: '#0f3a66', viewBg: '#0f3a66', face: 0x2a6fb0, edge: 0xe8f4ff, hot: 0xffd34d, past: 0x1c4f85, tagBg: '#0b2c4d', tagText: '#ffffff', border: '#8fd0ff', caption: '#ffffff', guide: '#bfe0ff', viewTag: true },
+    wood: { bg: '#f7f0e6', viewBg: '#f7f0e6', face: 0xe2c79b, edge: 0x4b3524, hot: 0xc4572a, past: 0xcdb78f, tagBg: '#fffaf1', tagText: '#3b2a1b', border: '#8a5a2b', caption: '#3b2a1b', guide: '#8a6f55', viewTag: true },
+    blue: { bg: '#f3f6fb', viewBg: '#f3f6fb', face: 0xe3e9f2, edge: 0x1b2a41, hot: 0x2f7de1, past: 0xbcc7d8, tagBg: '#ffffff', tagText: '#14233a', border: '#2f7de1', caption: '#14233a', guide: '#7f8ea6', viewTag: true }
   };
   var DRAW_STYLES = ['solid', 'flat', 'wire']; // đặc (đổ bóng) | phẳng | chỉ khung cạnh
   var EXPORT_KEY = 'vgd.diagram.export';
@@ -36,6 +36,10 @@
   };
   var ASPECTS = { '16:9': [16, 9], '4:3': [4, 3], '1:1': [1, 1], '9:16': [9, 16], '21:9': [21, 9], free: null };
   var BITRATES = [2, 4, 8, 16, 30];
+  // Đường guide nét đứt: kiểu, độ đậm (px ở cỡ nhãn u = 1) và nét đứt [vạch, cách] (px ở u = 1).
+  var GUIDE_MODES = ['off', 'center', 'corners'];
+  var GUIDE_WEIGHTS = { thin: 0.75, normal: 1.25, thick: 2 };
+  var GUIDE_DASHES = { short: [4, 4], normal: [8, 6], long: [14, 8] };
   var SIZE_MIN = 320;
   var SIZE_MAX = 4096;
   var EDGE_ANGLE = 30;        // cạnh được vẽ khi hai mặt gấp nhau quá 30 độ
@@ -104,6 +108,11 @@
   var fpsSelect = document.getElementById('vfps');
   var mbpsSelect = document.getElementById('vmbps');
   var videoSummary = document.getElementById('video-summary');
+  var guideModeSelect = document.getElementById('guide-mode');
+  var guideWeightSelect = document.getElementById('guide-weight');
+  var guideDashSelect = document.getElementById('guide-dash');
+  var guideLayer = document.getElementById('guides');
+  var guideLines = [];   // các thẻ <line> của đường guide trong khung 3D (dùng lại, ẩn bớt khi thừa)
   var exportSettings = loadExportSettings(); // {palette, style, hot, label, transparent, quality, custom}: lưu lại cho lần mở sau
   var palette = effectiveColors();           // màu đang dùng (bảng màu + màu riêng)
   var exportTransparent = false;             // lần xuất ảnh hiện tại có nền trong suốt không (chỉ PNG)
@@ -719,7 +728,8 @@
 
   function defaultExportSettings() {
     return { palette: 'default', style: 'solid', hot: null, label: null, transparent: false, quality: 'fast',
-      custom: { aspect: '16:9', width: 1920, height: 1080, fps: 30, mbps: 8 } };
+      custom: { aspect: '16:9', width: 1920, height: 1080, fps: 30, mbps: 8 },
+      guide: { mode: 'corners', weight: 'normal', dash: 'normal' } };
   }
 
   function validColor(value) {
@@ -736,6 +746,7 @@
   function sanitizeExport(raw) {
     var d = defaultExportSettings();
     var c = raw.custom || {};
+    var g = raw.guide || {};
     return {
       palette: PALETTES[raw.palette] ? raw.palette : d.palette,
       style: DRAW_STYLES.indexOf(raw.style) !== -1 ? raw.style : d.style,
@@ -749,6 +760,11 @@
         height: clampSize(c.height, d.custom.height),
         fps: Number(c.fps) === 60 ? 60 : 30,
         mbps: BITRATES.indexOf(Number(c.mbps)) !== -1 ? Number(c.mbps) : d.custom.mbps
+      },
+      guide: {
+        mode: GUIDE_MODES.indexOf(g.mode) !== -1 ? g.mode : d.guide.mode,
+        weight: Object.prototype.hasOwnProperty.call(GUIDE_WEIGHTS, g.weight) ? g.weight : d.guide.weight,
+        dash: Object.prototype.hasOwnProperty.call(GUIDE_DASHES, g.dash) ? g.dash : d.guide.dash
       }
     };
   }
@@ -812,6 +828,10 @@
     setCssVar('--tag-bg', palette.viewTag ? palette.tagBg : '');
     setCssVar('--tag-text', palette.viewTag ? palette.tagText : '');
     setCssVar('--tag-border', palette.viewTag || exportSettings.label ? palette.border : '');
+    var dash = GUIDE_DASHES[exportSettings.guide.dash];
+    setCssVar('--guide-color', palette.guide);
+    setCssVar('--guide-width', GUIDE_WEIGHTS[exportSettings.guide.weight] + 'px');
+    setCssVar('--guide-dash', dash[0] + 'px ' + dash[1] + 'px');
     if (!view) return;
     view.parts.forEach(function (part) {
       if (rebuild) {
@@ -839,6 +859,10 @@
     heightInput.value = String(custom.height);
     fpsSelect.value = String(custom.fps);
     mbpsSelect.value = String(custom.mbps);
+    guideModeSelect.value = exportSettings.guide.mode;
+    guideWeightSelect.value = exportSettings.guide.weight;
+    guideDashSelect.value = exportSettings.guide.dash;
+    guideWeightSelect.disabled = guideDashSelect.disabled = exportSettings.guide.mode === 'off';
     var v = videoSettings();
     videoSummary.textContent = v.width + ' × ' + v.height + ', ' + v.fps + ' khung/giây, ' + v.bps / 1000000 + ' Mbps';
   }
@@ -847,6 +871,7 @@
   function applyExport(next) {
     var merged = Object.assign({}, exportSettings, next);
     if (next.custom) merged.custom = Object.assign({}, exportSettings.custom, next.custom);
+    if (next.guide) merged.guide = Object.assign({}, exportSettings.guide, next.guide);
     var styleChanged = merged.style !== exportSettings.style;
     exportSettings = sanitizeExport(merged);
     saveExportSettings();
@@ -885,6 +910,101 @@
     var custom = { aspect: aspectSelect.value };
     if (ratio) custom.height = clampSize(exportSettings.custom.width * ratio[1] / ratio[0]);
     applyExport({ custom: custom });
+  }
+
+  // ---------- Đường guide nét đứt ----------
+
+  // Điểm 3D ra tọa độ màn hình W x H (px); trả về null nếu nằm sau camera hoặc ngoài khoảng nhìn.
+  function toScreen(point, camera, W, H) {
+    var projected = point.clone().project(camera);
+    if (projected.z < -1 || projected.z > 1) return null;
+    return { x: (projected.x + 1) / 2 * W, y: (1 - projected.y) / 2 * H };
+  }
+
+  // Bốn góc "lồi" của hộp bao một mảnh khi nhìn từ camera: góc ở cực trái, cực phải, cực trên, cực dưới trên màn hình (theo vị trí LẮP, nên không đổi khi mảnh bay).
+  function silhouetteCorners(part, camera, W, H) {
+    var box = part.geometry.boundingBox;
+    var corners = [];
+    [box.min.x, box.max.x].forEach(function (x) {
+      [box.min.y, box.max.y].forEach(function (y) {
+        [box.min.z, box.max.z].forEach(function (z) { corners.push(new THREE.Vector3(x, y, z)); });
+      });
+    });
+    var placed = corners.map(function (corner) { return toScreen(corner.clone().add(part.center), camera, W, H); });
+    var chosen = [];
+    [['x', -1], ['x', 1], ['y', -1], ['y', 1]].forEach(function (rule) {
+      var best = -1;
+      placed.forEach(function (point, i) {
+        if (!point) return;
+        if (best === -1 || (point[rule[0]] - placed[best][rule[0]]) * rule[1] > 0) best = i;
+      });
+      if (best !== -1 && chosen.indexOf(best) === -1) chosen.push(best);
+    });
+    return chosen.map(function (i) { return corners[i].clone().add(part.center); }); // tọa độ thế giới, ở vị trí lắp
+  }
+
+  // Các đoạn guide trên màn hình W x H: mỗi đoạn nối điểm của mảnh ở vị trí ĐANG TÁCH về cùng điểm ở vị trí LẮP. Mảnh ẩn hoặc đã ở chỗ lắp thì không có.
+  function guideSegments(camera, W, H, partsList) {
+    var mode = exportSettings.guide.mode;
+    var segments = [];
+    if (mode === 'off') return segments;
+    partsList.forEach(function (part) {
+      if (!part.mesh.visible) return;
+      var offset = part.mesh.position.clone().sub(part.center);
+      if (offset.lengthSq() < 1e-6) return;
+      var points = mode === 'center' ? [part.center.clone()] : silhouetteCorners(part, camera, W, H);
+      points.forEach(function (home) {
+        var away = home.clone().add(offset);
+        var a = toScreen(away, camera, W, H);
+        var b = toScreen(home, camera, W, H);
+        if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) < 4) return;
+        segments.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      });
+    });
+    return segments;
+  }
+
+  // Cập nhật đường guide trong khung 3D (mỗi khung hình).
+  function updateGuides() {
+    var segments = view ? guideSegments(view.camera, canvas.clientWidth, canvas.clientHeight, view.parts) : [];
+    while (guideLines.length < segments.length) {
+      var line = svgElement('line');
+      guideLayer.append(line);
+      guideLines.push(line);
+    }
+    guideLines.forEach(function (line, i) {
+      if (i >= segments.length) {
+        if (line.style.display !== 'none') line.style.display = 'none';
+        return;
+      }
+      line.style.display = '';
+      line.setAttribute('x1', segments[i].x1);
+      line.setAttribute('y1', segments[i].y1);
+      line.setAttribute('x2', segments[i].x2);
+      line.setAttribute('y2', segments[i].y2);
+    });
+  }
+
+  // Vẽ đường guide lên ảnh hoặc khung video W x H, cỡ u như nhãn. Trả về số đoạn, tổng độ dài (px), độ đậm, nét và màu đã dùng.
+  function drawGuides(ctx, camera, partsList, W, H, u) {
+    var segments = guideSegments(camera, W, H, partsList);
+    var weight = GUIDE_WEIGHTS[exportSettings.guide.weight] * u;
+    var dash = GUIDE_DASHES[exportSettings.guide.dash].map(function (d) { return d * u; });
+    var result = { count: segments.length, length: 0, width: weight, dash: dash, color: palette.guide };
+    if (segments.length === 0) return result;
+    ctx.save();
+    ctx.strokeStyle = palette.guide;
+    ctx.lineWidth = weight;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    segments.forEach(function (segment) {
+      ctx.moveTo(segment.x1, segment.y1);
+      ctx.lineTo(segment.x2, segment.y2);
+      result.length += Math.hypot(segment.x1 - segment.x2, segment.y1 - segment.y2);
+    });
+    ctx.stroke();
+    ctx.restore();
+    return result;
   }
 
   // ---------- Hiển thị số: công tắc, 3 kiểu nhãn, bố trí tránh chồng nhau ----------
@@ -1372,6 +1492,7 @@
     placeCamera();
     view.camera.updateMatrixWorld();
     updatePositions();
+    updateGuides();
     updateLabels();
     view.renderer.render(view.scene, view.camera);
   }
@@ -1534,8 +1655,10 @@
       ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
     }
     ctx.drawImage(glCanvas, 0, 0);
+    var guides = drawGuides(ctx, camera, view.parts, EXPORT_W, EXPORT_H, EXPORT_LABEL_SCALE);
     var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H, EXPORT_LABEL_SCALE, false);
-    exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height, bg: palette.bg, transparent: exportTransparent, border: palette.border });
+    exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height, bg: palette.bg, transparent: exportTransparent, border: palette.border,
+      guides: guides.count, guideWidth: guides.width, guideDash: guides.dash, guideColor: guides.color });
     if (caption) drawCaption(ctx, caption, EXPORT_W, EXPORT_H, 1);
     send('save_image', { key: key, data: out.toDataURL(imageMime, 0.92) });
   }
@@ -1773,8 +1896,12 @@
     ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, s.width, s.height);
     ctx.drawImage(s.glCanvas, 0, 0);
+    var guides = drawGuides(ctx, s.camera, view.parts, s.width, s.height, VIDEO_LABEL_SCALE * s.scale);
     lastDraw = drawLabels(ctx, s.camera, labels, s.width, s.height, VIDEO_LABEL_SCALE * s.scale, true);
     lastDraw.context = 'video';
+    lastDraw.guides = guides.count;
+    lastDraw.guideLength = guides.length;
+    lastDraw.guideWidth = guides.width;
     lastDraw.canvasWidth = s.width;
     lastDraw.canvasHeight = s.height;
     var captionScale = 0.9 * s.scale;
@@ -1993,6 +2120,9 @@
   document.getElementById('colors-reset').addEventListener('click', function () { applyExport({ hot: null, label: null }); });
   transparentBox.addEventListener('change', function () { applyExport({ transparent: transparentBox.checked }); });
   qualitySelect.addEventListener('change', function () { applyExport({ quality: qualitySelect.value }); });
+  guideModeSelect.addEventListener('change', function () { applyExport({ guide: { mode: guideModeSelect.value } }); });
+  guideWeightSelect.addEventListener('change', function () { applyExport({ guide: { weight: guideWeightSelect.value } }); });
+  guideDashSelect.addEventListener('change', function () { applyExport({ guide: { dash: guideDashSelect.value } }); });
   aspectSelect.addEventListener('change', changeVideoAspect);
   widthInput.addEventListener('change', function () { changeVideoSize('width'); });
   heightInput.addEventListener('change', function () { changeVideoSize('height'); });
