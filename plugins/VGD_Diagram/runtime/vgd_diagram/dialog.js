@@ -62,11 +62,30 @@
   var playing = null;     // {start, count} khi đang phát lắp ráp
   var treeNodes = [];     // cây hiện tại (có số nhãn)
   var labelLayer = document.getElementById('labels');
+  var stage = document.querySelector('.view-stage');
+  var tabTree = document.getElementById('tab-tree');
+  var tabSteps = document.getElementById('tab-steps');
+  var treeWrap = document.getElementById('tree-wrap');
+  var stepsWrap = document.getElementById('steps-wrap');
+  var stepsBox = document.getElementById('steps');
+  var unassignedBox = document.getElementById('unassigned');
+  var clickModeButton = document.getElementById('click-mode');
+  var undoButton = document.getElementById('steps-undo');
+  var clearButton = document.getElementById('steps-clear');
   var leaderLayer = document.getElementById('leaders');
   var numbersSwitch = document.getElementById('numbers-switch');
   var numberStyleSelect = document.getElementById('number-style');
   var labels = [];        // {el, line, dot, part, number, name}: nhãn số đặt trên mô hình 3D
   var NUMBER_KEY = 'vgd.diagram.numbers';
+  var PANEL_KEY = 'vgd.diagram.panel';
+  var UNDO_LIMIT = 50;
+  var PICK_HELP = 'Bấm từng cấu kiện theo thứ tự lắp. Giữ Shift để cho cùng bước với cấu kiện vừa bấm.';
+  var items = [];         // {node, path}: các nhóm có hình học (có số nhãn), theo thứ tự cây; bảng thứ tự lắp liệt kê đúng các nhóm này
+  var undoStack = [];     // ảnh chụp {values, pending} trước mỗi lần sửa bằng bảng, đề xuất hoặc bấm trên 3D
+  var stepRanks = {};     // key -> số bước hiện tại (1, 2, ...) của nhóm đã có thứ tự
+  var pickMode = false;   // đang đặt thứ tự bằng cách bấm trên khung 3D
+  var lastPicked = null;  // key nhóm vừa bấm (để Shift + bấm cho cùng bước)
+  var dragKey = null;     // key nhóm đang được kéo trong bảng
   var NUMBER_STYLES = ['dot', 'name', 'leader']; // chấm số | nhãn "số. tên" | nhãn có đường dẫn
   var NAME_MAX = 24;      // tên dài hơn thì cắt bớt trên nhãn
   var numberSettings = loadNumberSettings(); // {on, style}: dùng chung cho khung 3D, ảnh và video xuất
@@ -158,6 +177,7 @@
     entries[node.key] = entry;
     order.oninput = function () {
       if (applyOrder(entry, order.value)) setStatus('');
+      renderSteps();
     };
 
     var badge = null;
@@ -174,6 +194,390 @@
       item.append(children);
     }
     container.append(item);
+  }
+
+  // ---------- Bảng thứ tự lắp ----------
+  // Thứ tự lắp là MỘT dãy chung cho mọi nhóm có hình học; nhóm cùng số là cùng một bước. Nguồn dữ liệu duy nhất là các ô nhập
+  // trong cây (entries): bảng, kéo thả và bấm trên 3D chỉ đọc và ghi các ô đó, nên luôn khớp với thẻ Cây.
+
+  function collectItems(nodes, path, out) {
+    nodes.forEach(function (node) {
+      if (node.number) out.push({ node: node, path: path.join(' › ') });
+      collectItems(node.children || [], path.concat(node.name), out);
+    });
+    return out;
+  }
+
+  function itemIndex(key) {
+    for (var i = 0; i < items.length; i++) if (items[i].node.key === key) return i;
+    return -1;
+  }
+
+  // Số thứ tự đang nhập của một nhóm (số nguyên) hoặc null nếu trống / chưa hợp lệ / nhiều số.
+  function orderValue(key) {
+    var entry = entries[key];
+    var checked = entry ? checkOrder(entry.input.value) : null;
+    return checked === null || checked === '' ? null : Number(checked);
+  }
+
+  // Các bước hiện tại: {steps: [[key, ...], ...]} theo số thứ tự tăng dần; trong bước theo thứ tự cây.
+  function currentModel() {
+    var byOrder = {};
+    items.forEach(function (item) {
+      var value = orderValue(item.node.key);
+      if (value !== null) (byOrder[value] = byOrder[value] || []).push(item.node.key);
+    });
+    return { steps: Object.keys(byOrder).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return byOrder[k]; }) };
+  }
+
+  function takeSnapshot() {
+    var values = {};
+    Object.keys(entries).forEach(function (key) { values[key] = entries[key].input.value; });
+    return { values: values, pending: Object.assign({}, pending) };
+  }
+
+  function pushUndo(snapshot) {
+    undoStack.push(snapshot);
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  }
+
+  function markEntry(entry) {
+    entry.input.classList.toggle('invalid', checkOrder(entry.input.value) === null);
+    entry.input.classList.toggle('changed', Object.prototype.hasOwnProperty.call(pending, entry.key));
+  }
+
+  // Ghi các bước vào ô nhập (đánh lại số 1, 2, 3... liên tục; nhóm ngoài các bước thì để trống). Trả về true nếu có gì đổi.
+  function commitModel(model, clearMixed) {
+    var steps = model.steps.filter(function (keys) { return keys.length > 0; });
+    var desired = {};
+    steps.forEach(function (keys, i) { keys.forEach(function (key) { desired[key] = String(i + 1); }); });
+    var snapshot = takeSnapshot();
+    var writes = items.filter(function (item) {
+      var key = item.node.key;
+      var want = desired[key] === undefined ? '' : desired[key];
+      var mixedClear = clearMixed && want === '' && entries[key].mixed && !Object.prototype.hasOwnProperty.call(pending, key);
+      return snapshot.values[key] !== want || mixedClear;
+    });
+    if (writes.length === 0) return false;
+    pushUndo(snapshot);
+    writes.forEach(function (item) {
+      var key = item.node.key;
+      var text = desired[key] === undefined ? '' : desired[key];
+      entries[key].input.value = text;
+      applyOrder(entries[key], text);
+    });
+    renderSteps();
+    return true;
+  }
+
+  function undoSteps() {
+    var snapshot = undoStack.pop();
+    if (!snapshot) return;
+    Object.keys(entries).forEach(function (key) { entries[key].input.value = snapshot.values[key]; });
+    pending = snapshot.pending;
+    Object.keys(entries).forEach(function (key) { markEntry(entries[key]); });
+    updateSave();
+    renderSteps();
+  }
+
+  function sortByTree(keys) {
+    keys.sort(function (a, b) { return itemIndex(a) - itemIndex(b); });
+  }
+
+  function removeFromModel(model, key) {
+    model.steps.forEach(function (keys) {
+      var at = keys.indexOf(key);
+      if (at !== -1) keys.splice(at, 1);
+    });
+  }
+
+  function stepIndexOfKey(model, key) {
+    for (var i = 0; i < model.steps.length; i++) if (model.steps[i].indexOf(key) !== -1) return i;
+    return -1;
+  }
+
+  // Các thao tác trên bảng. Mỗi thao tác dựng lại các bước từ ô nhập, sửa, rồi ghi lại.
+  var stepOps = {
+    join: function (key, stepIndex) {      // thả vào thẻ một bước: cùng bước
+      var model = currentModel();
+      var target = model.steps[stepIndex];
+      if (!target || target.indexOf(key) !== -1) return;
+      removeFromModel(model, key);
+      target.push(key);
+      sortByTree(target);
+      commitModel(model);
+    },
+    newStep: function (key, gapIndex) {    // thả vào khe giữa các bước: bước mới ở đó
+      var model = currentModel();
+      var before = model.steps[gapIndex] || null;
+      removeFromModel(model, key);
+      model.steps.splice(before ? model.steps.indexOf(before) : model.steps.length, 0, [key]);
+      commitModel(model);
+    },
+    unassign: function (key) {
+      var model = currentModel();
+      removeFromModel(model, key);
+      commitModel(model);
+    },
+    move: function (stepIndex, delta) {
+      var model = currentModel();
+      var other = stepIndex + delta;
+      if (other < 0 || other >= model.steps.length) return;
+      var held = model.steps[stepIndex];
+      model.steps[stepIndex] = model.steps[other];
+      model.steps[other] = held;
+      commitModel(model);
+    },
+    mergeUp: function (stepIndex) {
+      var model = currentModel();
+      if (stepIndex < 1 || stepIndex >= model.steps.length) return;
+      var merged = model.steps[stepIndex - 1].concat(model.steps[stepIndex]);
+      sortByTree(merged);
+      model.steps.splice(stepIndex - 1, 2, merged);
+      commitModel(model);
+    },
+    split: function (key) {                // tách một nhóm ra bước riêng ngay sau bước cũ
+      var model = currentModel();
+      var at = stepIndexOfKey(model, key);
+      if (at === -1 || model.steps[at].length < 2) return;
+      removeFromModel(model, key);
+      model.steps.splice(at + 1, 0, [key]);
+      commitModel(model);
+    },
+    append: function (key) {               // thêm vào cuối thành bước mới
+      var model = currentModel();
+      removeFromModel(model, key);
+      model.steps.push([key]);
+      commitModel(model);
+    },
+    clear: function () {
+      commitModel({ steps: [] }, true);
+    }
+  };
+
+  function miniButton(className, text, label, onclick, disabled) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = text;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.disabled = !!disabled;
+    button.onclick = onclick;
+    return button;
+  }
+
+  // Cho một phần tử nhận thả: tô viền khi kéo qua, gọi onDrop(key) khi thả.
+  function bindDrop(element, onDrop) {
+    element.addEventListener('dragover', function (event) {
+      if (dragKey === null) return;
+      event.preventDefault();
+      element.classList.add('over');
+    });
+    element.addEventListener('dragleave', function (event) {
+      if (!element.contains(event.relatedTarget)) element.classList.remove('over');
+    });
+    element.addEventListener('drop', function (event) {
+      event.preventDefault();
+      element.classList.remove('over');
+      var key = dragKey;
+      dragKey = null;
+      stepsBox.classList.remove('dragging');
+      if (key !== null) onDrop(key);
+    });
+  }
+
+  function stepRow(item, controls) {
+    var node = item.node;
+    var row = document.createElement('div');
+    row.className = 'step-row';
+    row.setAttribute('data-key', String(node.key));
+    row.draggable = true;
+    row.title = item.path ? item.path + ' › ' + node.name : node.name;
+    row.addEventListener('dragstart', function (event) {
+      dragKey = node.key;
+      event.dataTransfer.setData('text/plain', String(node.key));
+      event.dataTransfer.effectAllowed = 'move';
+      stepsBox.classList.add('dragging');
+    });
+    row.addEventListener('dragend', function () {
+      dragKey = null;
+      stepsBox.classList.remove('dragging');
+      Array.prototype.forEach.call(stepsWrap.querySelectorAll('.over'), function (el) { el.classList.remove('over'); });
+    });
+    row.onmouseenter = function () { highlight(idsOf(node)); };
+    row.onmouseleave = function () { highlight(null); };
+    var grip = document.createElement('span');
+    grip.className = 'step-grip';
+    grip.setAttribute('aria-hidden', 'true');
+    grip.textContent = '⋮⋮';
+    var badge = document.createElement('span');
+    badge.className = 'step-badge';
+    badge.textContent = String(node.number);
+    var name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = node.name;
+    name.onclick = function () { send('select', { key: node.key }); };
+    var count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = node.count > 1 ? '× ' + node.count : '';
+    row.append(grip, badge, name, count);
+    controls.forEach(function (control) { row.append(control); });
+    return row;
+  }
+
+  function stepGap(index) {
+    var gap = document.createElement('div');
+    gap.className = 'step-gap';
+    gap.setAttribute('data-gap', String(index));
+    gap.title = 'Thả vào đây để tạo bước mới';
+    bindDrop(gap, function (key) { stepOps.newStep(key, index); });
+    return gap;
+  }
+
+  function stepCard(keys, index, total) {
+    var card = document.createElement('div');
+    card.className = 'step-card';
+    card.setAttribute('data-step', String(index));
+    var head = document.createElement('div');
+    head.className = 'step-head';
+    var title = document.createElement('span');
+    title.className = 'step-title';
+    title.textContent = 'Bước ' + (index + 1);
+    head.append(title,
+      miniButton('step-up', '▲', 'Đưa bước ' + (index + 1) + ' lên trước', function () { stepOps.move(index, -1); }, index === 0),
+      miniButton('step-down', '▼', 'Đưa bước ' + (index + 1) + ' xuống sau', function () { stepOps.move(index, 1); }, index === total - 1),
+      miniButton('step-merge', 'Gộp lên', 'Gộp bước ' + (index + 1) + ' vào bước trên', function () { stepOps.mergeUp(index); }, index === 0));
+    card.append(head);
+    keys.forEach(function (key) {
+      var item = items[itemIndex(key)];
+      var controls = [];
+      if (keys.length > 1) controls.push(miniButton('step-split', 'Tách', 'Tách ' + item.node.name + ' ra bước riêng', function () { stepOps.split(key); }));
+      controls.push(miniButton('step-remove', '✕', 'Bỏ thứ tự của ' + item.node.name, function () { stepOps.unassign(key); }));
+      card.append(stepRow(item, controls));
+    });
+    bindDrop(card, function (key) { stepOps.join(key, index); });
+    return card;
+  }
+
+  function unassignedCard(rest) {
+    var card = document.createElement('div');
+    card.className = 'step-card unassigned';
+    var head = document.createElement('div');
+    head.className = 'step-head';
+    var title = document.createElement('span');
+    title.className = 'step-title';
+    title.textContent = 'Chưa có thứ tự' + (rest.length ? ' (' + rest.length + ')' : '');
+    head.append(title);
+    card.append(head);
+    rest.forEach(function (item) {
+      var controls = [];
+      if (entries[item.node.key] && entries[item.node.key].mixed && checkOrder(entries[item.node.key].input.value) === '') {
+        var mixed = document.createElement('span');
+        mixed.className = 'step-mixed';
+        mixed.textContent = 'nhiều số';
+        controls.push(mixed);
+      }
+      controls.push(miniButton('step-add', '+', 'Thêm ' + item.node.name + ' vào cuối thành bước mới', function () { stepOps.append(item.node.key); }));
+      card.append(stepRow(item, controls));
+    });
+    bindDrop(card, function (key) { stepOps.unassign(key); });
+    return card;
+  }
+
+  function renderSteps() {
+    var model = currentModel();
+    stepRanks = {};
+    model.steps.forEach(function (keys, i) { keys.forEach(function (key) { stepRanks[key] = i + 1; }); });
+    undoButton.disabled = undoStack.length === 0;
+    clearButton.disabled = items.length === 0;
+    clickModeButton.disabled = items.length === 0;
+    stepsBox.textContent = '';
+    unassignedBox.textContent = '';
+    if (items.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'steps-empty';
+      empty.textContent = 'Chưa có cấu kiện có hình học. Chọn đối tượng trong model rồi bấm Làm mới.';
+      stepsBox.append(empty);
+      return;
+    }
+    stepsBox.append(stepGap(0));
+    model.steps.forEach(function (keys, i) {
+      stepsBox.append(stepCard(keys, i, model.steps.length), stepGap(i + 1));
+    });
+    unassignedBox.append(unassignedCard(items.filter(function (item) { return stepRanks[item.node.key] === undefined; })));
+  }
+
+  function selectPanel(name, remember) {
+    var showSteps = name === 'steps';
+    treeWrap.hidden = showSteps;
+    stepsWrap.hidden = !showSteps;
+    tabTree.setAttribute('aria-selected', String(!showSteps));
+    tabSteps.setAttribute('aria-selected', String(showSteps));
+    if (!remember) return;
+    try { window.localStorage.setItem(PANEL_KEY, name); } catch (e) { /* bỏ qua */ }
+  }
+
+  function savedPanel() {
+    try { return window.localStorage.getItem(PANEL_KEY) === 'steps' ? 'steps' : 'tree'; } catch (e) { return 'tree'; }
+  }
+
+  // ---------- Đặt thứ tự bằng cách bấm trên khung 3D ----------
+
+  function setPickMode(on) {
+    pickMode = !!on;
+    lastPicked = null;
+    clickModeButton.setAttribute('aria-pressed', String(pickMode));
+    stage.classList.toggle('picking', pickMode);
+    highlight(null);
+    setViewMessage(pickMode ? PICK_HELP : '');
+    if (view) updateLabels();
+  }
+
+  // Mảnh nằm dưới điểm bấm (gần camera nhất), hoặc null.
+  function partAtPointer(event) {
+    if (!view) return null;
+    var rect = canvas.getBoundingClientRect();
+    var point = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    var raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(point, view.camera);
+    var shown = view.parts.filter(function (part) { return part.mesh.visible; });
+    var hits = raycaster.intersectObjects(shown.map(function (part) { return part.mesh; }), false);
+    if (hits.length === 0) return null;
+    return shown.filter(function (part) { return part.mesh === hits[0].object; })[0] || null;
+  }
+
+  function itemOfPart(part) {
+    if (!part || part.id === null || part.id === undefined) return null;
+    return items.filter(function (item) { return item.node.ids.indexOf(part.id) !== -1; })[0] || null;
+  }
+
+  function pickAt(event) {
+    var part = partAtPointer(event);
+    if (!part) return;
+    var item = itemOfPart(part);
+    if (!item) {
+      setStatus('Cấu kiện này không có trong cây nên không đặt thứ tự được.', true);
+      return;
+    }
+    var key = item.node.key;
+    var model = currentModel();
+    var join = event.shiftKey && lastPicked !== null && lastPicked !== key ? model.steps[stepIndexOfKey(model, lastPicked)] : null;
+    removeFromModel(model, key);
+    if (join) {
+      join.push(key);
+      sortByTree(join);
+    } else {
+      model.steps.push([key]);
+    }
+    commitModel(model);
+    lastPicked = key;
+    setStatus('Bước ' + stepRanks[key] + ': ' + item.node.name + '.');
+  }
+
+  function hoverPick(event) {
+    var item = itemOfPart(partAtPointer(event));
+    highlight(item ? idsOf(item.node) : null);
   }
 
   // ---------- Khung 3D ----------
@@ -231,16 +635,25 @@
   function bindOrbit() {
     var drag = null;
     canvas.addEventListener('pointerdown', function (event) {
-      drag = { x: event.clientX, y: event.clientY };
+      drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove', function (event) {
-      if (!drag) return;
+      if (!drag) {
+        if (pickMode) hoverPick(event);
+        return;
+      }
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) drag.moved = true;
       view.theta -= (event.clientX - drag.x) * 0.008;
       view.phi = clamp(view.phi - (event.clientY - drag.y) * 0.008, 0.05, Math.PI - 0.05);
-      drag = { x: event.clientX, y: event.clientY };
+      drag.x = event.clientX;
+      drag.y = event.clientY;
     });
-    canvas.addEventListener('pointerup', function () { drag = null; });
+    canvas.addEventListener('pointerup', function (event) {
+      var finished = drag;
+      drag = null;
+      if (pickMode && finished && !finished.moved) pickAt(event); // bấm (không kéo) thì đặt thứ tự
+    });
     canvas.addEventListener('pointercancel', function () { drag = null; });
     canvas.addEventListener('wheel', function (event) {
       event.preventDefault();
@@ -422,7 +835,7 @@
       var dot = svgElement('circle');
       dot.setAttribute('r', '3');
       leaderLayer.append(line, dot);
-      labels.push({ el: el, line: line, dot: dot, part: part, number: node.number, name: node.name });
+      labels.push({ el: el, line: line, dot: dot, part: part, key: node.key, number: node.number, name: node.name });
     });
     updateLabels();
   }
@@ -442,13 +855,15 @@
     var points = [];
     labels.forEach(function (item) {
       var visible = false;
-      if (numberSettings.on) {
+      // Khi đang bấm đặt thứ tự trên 3D, nhãn là số BƯỚC và chỉ hiện ở nhóm đã có bước.
+      var shownNumber = pickMode ? stepRanks[item.key] : item.number;
+      if (numberSettings.on && shownNumber !== undefined) {
         anchor.copy(item.part.mesh.position).project(view.camera);
         visible = anchor.z > -1 && anchor.z < 1;
       }
       if (!visible) { hideLabel(item); return; }
       shown.push(item);
-      points.push({ x: (anchor.x + 1) / 2 * width, y: (1 - anchor.y) / 2 * height, number: item.number, name: item.name });
+      points.push({ x: (anchor.x + 1) / 2 * width, y: (1 - anchor.y) / 2 * height, number: shownNumber, name: item.name });
     });
     if (shown.length === 0) return;
     var bar = document.querySelector('.number-bar');
@@ -541,6 +956,7 @@
     fillPartSelect();
     updatePositions();
     rebuildLabels();
+    if (pickMode) setViewMessage(PICK_HELP);
   }
 
   // Vị trí t của một cấu kiện: 1 = đang tách hết, 0 = đã lắp. Khi phát lắp ráp thì theo thứ tự.
@@ -724,8 +1140,10 @@
       setViewMessage('Chưa có cấu kiện nào có thứ tự lắp. Nhập thứ tự ở cột bên trái.');
       return;
     }
-    ordered.forEach(function (part, rank) { part.rank = rank; });
-    playing = { start: performance.now(), count: ordered.length };
+    // Hạng theo BƯỚC: cấu kiện cùng số thứ tự (cùng bước) bay vào cùng lúc.
+    var steps = stepOrders();
+    ordered.forEach(function (part) { part.rank = steps.indexOf(part.order); });
+    playing = { start: performance.now(), count: steps.length };
     playButton.disabled = true;
     setViewMessage('Đang phát lắp ráp theo thứ tự.');
   }
@@ -1073,7 +1491,8 @@
     var canvas = document.createElement('canvas');
     canvas.width = VIDEO_W;
     canvas.height = VIDEO_H;
-    var finish = (ordered.length - 1) * STAGGER + DURATION;
+    var steps = stepOrders();
+    var finish = (steps.length - 1) * STAGGER + DURATION;
     return {
       renderer: renderer,
       glCanvas: renderer.domElement,
@@ -1083,6 +1502,7 @@
       arrows: [],
       arrowParts: [],
       ordered: ordered,
+      steps: steps,
       finish: finish,
       total: finish + END_HOLD_SECONDS
     };
@@ -1097,7 +1517,7 @@
   // Vị trí t của một cấu kiện ở thời điểm tVideo (giây), đúng công thức của "Phát lắp ráp":
   // cấu kiện có thứ tự bay vào theo thứ tự xếp hạng, cấu kiện chưa có thứ tự ở vị trí lắp.
   function videoT(part, s, tVideo) {
-    var rank = s.ordered.indexOf(part);
+    var rank = s.steps.indexOf(part.order); // cấu kiện cùng bước có cùng hạng
     if (rank < 0) return 0;
     var p = clamp((tVideo - rank * STAGGER) / DURATION, 0, 1);
     return (1 - p) * (1 - p);
@@ -1111,11 +1531,11 @@
     colorParts(function () { return FACE_COLOR; });
 
     var flying = s.ordered.filter(function (part) {
-      var p = clamp((t - s.ordered.indexOf(part) * STAGGER) / DURATION, 0, 1);
+      var p = clamp((t - s.steps.indexOf(part.order) * STAGGER) / DURATION, 0, 1);
       return p > 0 && p < 1;
     });
     var arrowing = s.ordered.filter(function (part) {
-      var p = clamp((t - s.ordered.indexOf(part) * STAGGER) / DURATION, 0, 1);
+      var p = clamp((t - s.steps.indexOf(part.order) * STAGGER) / DURATION, 0, 1);
       return p > 0 && p < ARROW_UNTIL;
     });
     var changed = arrowing.length !== s.arrowParts.length ||
@@ -1204,14 +1624,18 @@
     onTree: function (data) {
       pending = {};
       entries = {};
+      undoStack = [];
+      lastPicked = null;
       updateSave();
       tree.textContent = '';
       var nodes = data.nodes || [];
       treeNodes = nodes;
+      items = collectItems(nodes, [], []);
       rebuildLabels();
       emptyMessage.textContent = data.message || 'Model chưa có nhóm hoặc component nào.';
       emptyMessage.hidden = nodes.length > 0 && !data.message;
       nodes.forEach(function (node) { renderNode(node, tree); });
+      renderSteps();
       if (!data.message) setStatus('');
     },
     onScene: function (data) {
@@ -1219,13 +1643,16 @@
     },
     onSuggested: function (data) {
       var count = 0;
+      var snapshot = takeSnapshot();
       (data.changes || []).forEach(function (change) {
         var entry = entries[change.key];
         if (!entry) return;
         entry.input.value = String(change.order);
         if (applyOrder(entry, entry.input.value)) count += 1;
       });
-      setStatus('Đã đề xuất thứ tự cho ' + count + ' nhóm (từ dưới lên, theo từng lớp). Kiểm tra rồi bấm Lưu thứ tự.');
+      if (count > 0) pushUndo(snapshot);
+      renderSteps();
+      setStatus('Đã đề xuất thứ tự cho ' + count + ' nhóm: một dãy chung từ dưới lên, cùng độ cao thì cùng bước. Kiểm tra (hoặc sửa ở thẻ Thứ tự lắp) rồi bấm Lưu thứ tự.');
     },
     onExport: function (data) {
       exportImages(data.format || 'png');
@@ -1283,6 +1710,13 @@
       numbers: { on: numberSettings.on, style: numberSettings.style },
       exportLog: exportLog,
       ordered: orderedParts().map(function (part) { return part.id; }),
+      ranks: view ? view.parts.map(function (part) { return part.rank === undefined ? null : part.rank; }) : [],
+      steps: playing ? playing.count : 0,
+      // Vị trí từng mảnh trên màn hình (px, so với khung 3D), để kiểm thử bấm chọn.
+      screen: view ? view.parts.map(function (part) {
+        var point = part.mesh.position.clone().project(view.camera);
+        return { id: part.id, x: (point.x + 1) / 2 * canvas.clientWidth, y: (1 - point.y) / 2 * canvas.clientHeight };
+      }) : [],
       // Vị trí camera so với tâm nhìn, và độ dịch chuyển của từng cụm khi tách hết (100 %).
       camera: view ? [
         view.camera.position.x - view.target.x,
@@ -1309,6 +1743,14 @@
   numberStyleSelect.addEventListener('change', function () { applyNumbers({ on: numberSettings.on, style: numberStyleSelect.value }); });
   applyNumbers(numberSettings);
   updateVideoFormats();
+
+  tabTree.addEventListener('click', function () { selectPanel('tree', true); });
+  tabSteps.addEventListener('click', function () { selectPanel('steps', true); });
+  clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
+  undoButton.addEventListener('click', undoSteps);
+  clearButton.addEventListener('click', function () { stepOps.clear(); });
+  selectPanel(savedPanel(), false);
+  renderSteps();
 
   slider.addEventListener('input', function () {
     stopPlayback();

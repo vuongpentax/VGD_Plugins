@@ -170,32 +170,24 @@ check 'vượt 9999 bị từ chối', raises?('từ 1 đến') { T.parse_order(
 check 'chữ bị từ chối', raises?('phải là số nguyên') { T.parse_order('abc') }
 check 'số thập phân bị từ chối', raises?('phải là số nguyên') { T.parse_order('1.5') }
 
-# 6. Kiểm tra trùng số thứ tự trong cùng cấp
+# 6. Kiểm tra số thứ tự: số trùng nghĩa là "cùng bước" (cho phép); chỉ chặn giá trị sai và khóa không tồn tại
 tree = T.build([raw(30, 'Đáy'), raw(31, 'Hông'), raw(32, 'Nóc')])
 key_day = T.find(tree, 30)['key']
 key_side = T.find(tree, 31)['key']
 key_top = T.find(tree, 32)['key']
-plan_ok = T.plan(tree, { key_day => '1', key_side => '2' })
-check 'số thứ tự không trùng thì qua', plan_ok == { key_day => 1, key_side => 2 }
-duplicate_message = begin
-  T.plan(tree, { key_day => '1', key_side => '1' })
-  ''
-rescue ArgumentError => error
-  error.message
-end
-check 'trùng số trong cùng cấp thì báo lỗi kèm cả hai tên',
-      duplicate_message.include?('trùng') && duplicate_message.include?("'Đáy'") && duplicate_message.include?("'Hông'")
+check 'thứ tự khác nhau thì qua', T.plan(tree, { key_day => '1', key_side => '2' }) == { key_day => 1, key_side => 2 }
+check 'hai cấu kiện cùng số là cùng một bước: được phép', T.plan(tree, { key_day => '1', key_side => '1' }) == { key_day => 1, key_side => 1 }
 existing = T.build([raw(40, 'A', 5), raw(41, 'B')])
-check 'đặt B thành 5 khi A đã có 5 cùng cấp thì báo lỗi',
-      raises?('Thứ tự 5 trùng') { T.plan(existing, { T.find(existing, 41)['key'] => '5' }) }
+check 'đặt B thành 5 khi A đã có 5 thì qua (cùng bước)', T.plan(existing, { T.find(existing, 41)['key'] => '5' }) == { T.find(existing, 41)['key'] => 5 }
 check 'để trống một cấu kiện thì qua', T.plan(tree, { key_top => '' }) == { key_top => nil }
 check 'khóa không tồn tại thì báo làm mới', raises?('làm mới') { T.plan(tree, { 999_999 => '1' }) }
+check 'giá trị sai vẫn bị chặn khi lưu', raises?('phải là số nguyên') { T.plan(tree, { key_day => 'x' }) }
+check 'số 0 vẫn bị chặn khi lưu', raises?('từ 1 đến') { T.plan(tree, { key_day => '0' }) }
 
-# 7. Cây lồng nhau: số thứ tự ở cấp con chỉ so với anh em cùng cấp
+# 7. Cây lồng nhau: số thứ tự là thứ tự chung cho mọi cấp, nên nút ở cấp con có thể dùng số của cấp khác
 nested = T.build([raw(50, 'Tủ', nil, [raw(51, 'Cánh', 1), raw(52, 'Hộc', 1)])])
 cabinet_children = T.find(nested, 50)['children']
-check 'cấp con: hai nút cùng số 1 nhưng khác cấp thì không cần nút cha đổi',
-      T.plan(nested, { T.find(nested, 50)['children'].first['key'] => '2' }) == { cabinet_children.first['key'] => 2 }
+check 'cấp con: đặt số cho nút con qua kiểm tra', T.plan(nested, { cabinet_children.first['key'] => '2' }) == { cabinet_children.first['key'] => 2 }
 
 # 8. Xuất SVG
 svg = T.svg(T.build([raw(60, 'Thân', 1, [raw(61, 'Đáy <lớn>', nil), raw(62, 'Cánh & kính')]), raw(63, 'Chân'), raw(64, 'Chân')]))
@@ -218,22 +210,28 @@ check 'CSV: tên có dấu phẩy được đặt trong ngoặc kép', csv.inclu
 check 'CSV: chỉ liệt kê nhóm được đánh số (1 tiêu đề + 3 dòng)', csv.split("\r\n").size == 4
 check 'CSV: nhóm không có hình học không xuất hiện', !csv.include?('Tủ')
 
-# 8c. Đề xuất thứ tự theo lớp group: từ dưới lên, mỗi lớp đánh lại từ 1
+# 8c. Đề xuất thứ tự: MỘT dãy chung cho mọi cấu kiện có hình học, từ dưới lên; cùng độ cao thì cùng bước
 layered = T.build([raw(80, 'Nóc', nil), raw(81, 'Đáy', nil), raw(82, 'Giữa', nil, [raw(83, 'Cao', nil), raw(84, 'Thấp', nil)])])
+layered = T.number(layered, [80, 81, 83, 84]) # 'Giữa' chỉ chứa nhóm con, không có hình học
 positions = { 80 => [900.0, 0.0, 0.0], 81 => [0.0, 0.0, 0.0], 82 => [400.0, 0.0, 0.0] }
 key_of = ->(id) { T.find(layered, id)['key'] }
 positions[key_of.call(83)] = [700.0, 0.0, 0.0]
 positions[key_of.call(84)] = [100.0, 0.0, 0.0]
 suggested = T.suggest(layered, positions)
-check 'đề xuất: lớp ngoài sắp từ thấp lên cao (Đáy 1, Giữa 2, Nóc 3)',
-      suggested[key_of.call(81)] == 1 && suggested[key_of.call(82)] == 2 && suggested[key_of.call(80)] == 3
-check 'đề xuất: lớp con đánh lại từ 1 (Thấp 1, Cao 2)',
-      suggested[key_of.call(84)] == 1 && suggested[key_of.call(83)] == 2
-tied = T.build([raw(90, 'B'), raw(91, 'A')])
-tie_keys = tied.map { |n| n['key'] }
-check 'đề xuất: cùng vị trí thì theo tên',
-      T.suggest(tied, { 90 => [0.0, 0.0, 0.0], 91 => [0.0, 0.0, 0.0] }).values.sort == [1, 2] &&
-      T.suggest(tied, { 90 => [0.0, 0.0, 0.0], 91 => [0.0, 0.0, 0.0] })[91] == 1
+check 'đề xuất: dãy chung từ dưới lên qua mọi cấp (Đáy 1, Thấp 2, Cao 3, Nóc 4)',
+      suggested[key_of.call(81)] == 1 && suggested[key_of.call(84)] == 2 && suggested[key_of.call(83)] == 3 && suggested[key_of.call(80)] == 4
+check 'đề xuất: nhóm không có hình học (Giữa) không được số', !suggested.key?(key_of.call(82)) && suggested.size == 4
+close_pair = T.number(T.build([raw(90, 'B'), raw(91, 'A'), raw(92, 'C')]), [90, 91, 92])
+close_keys = close_pair.to_h { |n| [n['name'], n['key']] }
+tied = T.suggest(close_pair, { close_keys['B'] => [0.0, 0.0, 0.0], close_keys['A'] => [0.1, 5.0, 0.0], close_keys['C'] => [0.5, 0.0, 0.0] })
+check 'đề xuất: cao độ chênh dưới dung sai cùng một bước, chênh nhiều thì sang bước sau',
+      tied[close_keys['B']] == 1 && tied[close_keys['A']] == 1 && tied[close_keys['C']] == 2
+chain = T.number(T.build([raw(95, 'A'), raw(96, 'B'), raw(97, 'C')]), [95, 96, 97])
+chain_keys = chain.to_h { |n| [n['name'], n['key']] }
+steps = T.suggest(chain, { chain_keys['A'] => [0.0, 0.0, 0.0], chain_keys['B'] => [0.15, 0.0, 0.0], chain_keys['C'] => [0.3, 0.0, 0.0] })
+check 'đề xuất: dung sai tính từ đầu bước, không nối chuỗi (0, 0,15 cùng bước; 0,3 sang bước 2)',
+      steps[chain_keys['A']] == 1 && steps[chain_keys['B']] == 1 && steps[chain_keys['C']] == 2
+check 'đề xuất: không có nút nào thì trả rỗng', T.suggest([], {}) == {}
 
 # 9. Đọc cây từ model giả lập
 body_def = Sketchup::ComponentDefinition.new('Thân tủ', [])

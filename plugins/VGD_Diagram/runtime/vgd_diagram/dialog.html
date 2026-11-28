@@ -4,13 +4,26 @@
 <header><div class="brand-block"><div class="brand"><b>VGD</b><span>Diagram</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div><button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button></header>
 <main>
   <section class="side" aria-label="Sơ đồ cây">
-    <p class="hint">Chọn đối tượng trong model rồi bấm <b>Làm mới</b> (đổi lựa chọn thì bấm lại). <b>Đề xuất thứ tự</b> điền số lắp từng lớp group, từ dưới lên; sửa rồi bấm <b>Lưu thứ tự</b>.</p>
+    <p class="hint">Chọn đối tượng trong model rồi bấm <b>Làm mới</b>. Đặt thứ tự ở thẻ <b>Thứ tự lắp</b> hoặc nhập số ở thẻ <b>Cây</b>; cùng số là cùng một bước.</p>
     <div class="toolbar">
       <button type="button" onclick="VGD.refresh()">Làm mới</button>
       <button type="button" onclick="VGD.suggestOrders()">Đề xuất thứ tự</button>
       <button type="button" onclick="VGD.checkDiagram()">Kiểm tra</button>
     </div>
-    <div class="tree-wrap"><ul id="tree" class="tree"></ul><p id="empty" class="empty" hidden>Model chưa có nhóm hoặc component nào.</p></div>
+    <div class="tabs" role="tablist" aria-label="Cách xem và đặt thứ tự">
+      <button type="button" role="tab" id="tab-tree" class="tab" aria-selected="true" aria-controls="tree-wrap">Cây</button>
+      <button type="button" role="tab" id="tab-steps" class="tab" aria-selected="false" aria-controls="steps-wrap">Thứ tự lắp</button>
+    </div>
+    <div id="tree-wrap" class="tree-wrap" role="tabpanel" aria-labelledby="tab-tree"><ul id="tree" class="tree"></ul><p id="empty" class="empty" hidden>Model chưa có nhóm hoặc component nào.</p></div>
+    <div id="steps-wrap" class="steps-wrap" role="tabpanel" aria-labelledby="tab-steps" hidden>
+      <div class="steps-tools">
+        <button type="button" id="click-mode" aria-pressed="false" title="Bấm lần lượt từng cấu kiện trên khung 3D theo thứ tự lắp">Bấm trên 3D</button>
+        <button type="button" id="steps-undo" disabled title="Bỏ lần sửa gần nhất trong bảng hoặc lần bấm gần nhất">Hoàn tác</button>
+        <button type="button" id="steps-clear" title="Bỏ thứ tự của mọi cấu kiện (chưa lưu, hoàn tác được)">Xóa hết</button>
+      </div>
+      <div id="steps" class="steps"></div>
+      <div id="unassigned" class="unassigned-box"></div>
+    </div>
     <div class="side-foot"><button type="button" id="save" class="primary" disabled onclick="VGD.saveOrders()">Lưu thứ tự</button></div>
   </section>
   <section class="view" aria-label="Mô hình 3D">

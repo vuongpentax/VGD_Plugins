@@ -102,7 +102,7 @@ module VGD
 
       def suggest_orders
         model = Sketchup.active_model
-        tree = scope_tree(model)
+        tree = numbered_tree(model)
         suggested = Tree.suggest(tree, ModelIO.node_positions(model, tree))
         send_js('onSuggested', 'changes' => suggested.map { |key, order| { 'key' => key, 'order' => order } })
       end

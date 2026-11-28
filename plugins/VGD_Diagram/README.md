@@ -1,8 +1,19 @@
-# VGD Diagram 0.12.0-beta.1
+# VGD Diagram 0.13.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.13.0-beta.1 (cách đặt thứ tự lắp mới).** Thay đổi so với 0.12.0-beta.1:
+
+- **Một dãy thứ tự chung:** thứ tự lắp nay là MỘT dãy cho mọi cấu kiện có hình học, không còn tính riêng theo từng cấp. Các cấu kiện **cùng số là cùng một bước** (được phép trùng, trước đây báo lỗi). Phát lắp ráp, video, ảnh theo bước và CSV đều theo dãy này; cấu kiện cùng bước bay vào cùng lúc. Nhóm chỉ chứa nhóm con (không có hình học) không cần thứ tự và bị bỏ qua.
+- **Thẻ Thứ tự lắp (cột trái, cạnh thẻ Cây):** mỗi bước là một thẻ. Kéo một dòng thả vào **thẻ** thì cùng bước, thả vào **khe giữa hai thẻ** thì thành bước mới, thả vào mục **Chưa có thứ tự** thì bỏ thứ tự. Mỗi thẻ có ▲ ▼ (đổi chỗ bước), **Gộp lên** (nhập vào bước trên); mỗi dòng có **Tách** (ra bước riêng), ✕ (bỏ thứ tự), **+** (thêm vào cuối). Số bước luôn được đánh lại liên tục 1, 2, 3. Thẻ **Cây** vẫn có ô nhập số như cũ và luôn khớp với bảng.
+- **Bấm trên khung 3D:** nút **Bấm trên 3D** (trong thẻ Thứ tự lắp) bật chế độ đặt thứ tự bằng cách bấm lần lượt từng cấu kiện: mỗi lần bấm là một bước mới ở cuối, giữ **Shift** khi bấm thì cùng bước với cấu kiện vừa bấm, bấm lại cấu kiện đã có thứ tự thì chuyển nó xuống cuối. Nhãn trên mô hình hiện số bước (chỉ ở cấu kiện đã bấm). Kéo chuột để xoay không bị tính là bấm.
+- **Hoàn tác / Xóa hết:** **Hoàn tác** bỏ lần sửa gần nhất trong bảng, lần bấm 3D hoặc lần đề xuất (tối đa 50 lần); **Xóa hết** bỏ thứ tự của mọi cấu kiện (chưa lưu, hoàn tác được). Chỉ khi bấm **Lưu thứ tự** mới ghi vào model (Ctrl+Z hoàn tác được).
+- **Đề xuất thứ tự:** nay đề xuất MỘT dãy chung từ dưới lên theo độ cao thấp nhất của cấu kiện; cấu kiện chênh cao không quá khoảng 5 mm cùng một bước (không còn đánh lại từ 1 ở từng lớp, nên cánh tủ không còn bị xếp lẫn với thân). Đây chỉ là gợi ý để sửa tiếp, không biết cấu kiện nào lắp trước về mặt kỹ thuật.
+- **Dữ liệu cũ:** thứ tự đã lưu bởi các bản trước vẫn đọc được, nhưng vì trước đây số chỉ cần không trùng trong cùng cấp nên có thể có cấu kiện ở các cấp khác nhau trùng số, nay hiểu là cùng bước. Nếu thấy lẫn, bấm **Đề xuất thứ tự** để lập lại rồi chỉnh.
+- **Kiểm tra tự động:** `dev/test_tree.rb` 60, `dev/test_reload.rb` 27, `dev/test_scene.rb` 16, `dev/test_formats.rb` 11, `dev/test_ui.cjs` 157 (Chromium: thẻ, kéo thả thật bằng chuột, các nút, hoàn tác, bấm 3D có Shift và kéo xoay, hạng bước khi phát, bố cục 720 × 560). Đã thử phá hạng bước và việc phân biệt bấm với kéo để chắc test bắt lỗi; đã xem ảnh chụp thẻ mới ở hai theme và cỡ nhỏ nhất.
+- **Chưa kiểm tra trong SketchUp thật:** kéo thả (HTML5 drag and drop) trong `UI::HtmlDialog` trên Windows, bấm chọn trên khung 3D, và các mục chưa kiểm tra ở các bản trước. Nếu kéo thả không chạy, dùng các nút ▲ ▼ Gộp lên Tách + hoặc ô nhập ở thẻ Cây.
 
 **0.12.0-beta.1 (bỏ ffmpeg, video MP4 khi máy hỗ trợ).** Thay đổi so với 0.11.0-beta.1:
 
@@ -11,7 +22,6 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các c
 - **Kiểm tra tự động:** `dev/test_tree.rb` 56, `dev/test_reload.rb` 27, `dev/test_scene.rb` 16, `dev/test_formats.rb` 11, `dev/test_ui.cjs` 119 (Chromium; MP4 được kiểm bằng bộ quay giả lập, vì Chromium kiểm thử không phải trình duyệt của SketchUp). `dev/test_ffmpeg.rb` đã xóa cùng ffmpeg.
 - **Chưa kiểm tra trong SketchUp thật:** MP4 có quay được không, WebM trong SketchUp, và các mục của 0.10.5 đến 0.11.0.
 - **Các mục phiên bản cũ bên dưới ghi đúng thời điểm của chúng;** phần ffmpeg, PNG chuỗi khung hình trong đó không còn áp dụng.
-- **Sắp tới (0.13.0):** cách đặt thứ tự lắp mới (bảng kéo thả, gom cùng bước, bấm lần lượt trên khung 3D).
 
 **0.11.0-beta.1 (công tắc và kiểu hiển thị số).** Thay đổi so với 0.10.6-beta.1:
 
@@ -146,9 +156,9 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** (chỉ mở) hoặc nút trên thanh **VGD DGM** (bấm lần nữa thì đóng), rồi bấm **Làm mới**.
 3. Cây hiện các cấu kiện ở cấp đầu, bên trong là cấu kiện con.
    - Bấm tên để chọn các bản đó trong model.
-   - Nhập thứ tự lắp (số nguyên 1 đến 9999) rồi bấm **Lưu thứ tự**. Có thể dùng Ctrl+Z để hoàn tác.
-   - Hoặc bấm **Đề xuất thứ tự** để điền sẵn theo lớp group, rồi kiểm tra và lưu.
-   - Số thứ tự chỉ cần không trùng giữa các cấu kiện **cùng cấp**.
+   - Đặt thứ tự lắp: nhập số (1 đến 9999) ở thẻ **Cây**, hoặc dùng thẻ **Thứ tự lắp** (kéo thả, các nút, hoặc **Bấm trên 3D**), rồi bấm **Lưu thứ tự**. Có thể dùng Ctrl+Z để hoàn tác.
+   - Hoặc bấm **Đề xuất thứ tự** để điền sẵn một dãy chung từ dưới lên, rồi kiểm tra và lưu.
+   - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
 4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
 5. **Ảnh** chọn nơi lưu. Plugin lưu:
    - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
@@ -162,7 +172,7 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 
 - Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
 - **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
-- **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt từ 1 đến hết. Cấu kiện chưa có thứ tự theo thanh trượt.
+- **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc). Cấu kiện chưa có thứ tự theo thanh trượt.
 - Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
 - Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
 - Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
@@ -172,7 +182,7 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 
 - Các cấu kiện **cùng tên và cùng cấu trúc con** được gom thành một dòng kèm số lượng (ví dụ "Chân × 4").
 - Dòng con chỉ hiện theo **một bản đại diện**. Khi bấm một dòng, chỉ các bản thuộc đại diện đó được chọn.
-- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
+- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm; là MỘT dãy chung cho mọi cấp, số trùng là cùng bước. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
 - Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu thứ tự, và bỏ qua đối tượng bị khóa.
 
 ## Cài đặt và tải lại

@@ -15,6 +15,37 @@ main{flex:1;display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr)
 .toolbar{display:flex;gap:8px;flex-wrap:wrap}
 .tree-wrap{--field:var(--vgd-bg);flex:1;overflow-y:auto;min-height:120px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);padding:6px}
 .side-foot{display:flex;justify-content:flex-end}
+/* Thẻ Cây / Thứ tự lắp */
+.tabs{display:flex;gap:4px}
+.tab{flex:1;padding:5px 10px;border-radius:6px 6px 0 0;border-bottom-color:transparent;background:var(--vgd-surface);color:var(--vgd-muted)}
+.tab[aria-selected="true"]{background:var(--vgd-elevated);color:var(--vgd-text);border-color:var(--vgd-accent);font-weight:600}
+.tree-wrap[hidden],.steps-wrap[hidden]{display:none}
+
+/* Bảng thứ tự lắp: mỗi bước là một thẻ; thả vào thẻ = cùng bước, thả vào khe giữa các thẻ = bước mới */
+.steps-wrap{--field:var(--vgd-bg);flex:1;display:flex;flex-direction:column;gap:6px;min-height:120px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);padding:6px}
+.steps-tools{display:flex;gap:6px;flex-wrap:wrap}
+.steps-tools button,.step-card button{padding:2px 8px;font-size:12px}
+#click-mode[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.steps{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
+.unassigned-box{flex:none;max-height:38%;overflow-y:auto} /* luôn thấy được để thả vào */
+.step-card{border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-bg);padding:4px 6px}
+.step-card.over{border-color:var(--vgd-accent);background:var(--vgd-elevated)}
+.step-head{display:flex;align-items:center;gap:4px;padding:2px 0 4px}
+.step-title{flex:1;min-width:0;font-weight:600;font-size:12px;color:var(--vgd-accent-strong)}
+.step-card.unassigned .step-title{color:var(--vgd-muted)}
+.step-row{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;cursor:grab}
+.step-row:hover{background:var(--vgd-elevated)}
+.step-row .name{cursor:inherit}
+.step-row .step-badge{cursor:inherit}
+.step-row[draggable="true"]:active{cursor:grabbing}
+.step-grip{color:var(--vgd-muted);font-size:12px;letter-spacing:-2px;flex:none;user-select:none}
+.step-mixed{color:var(--vgd-muted);font-size:11px;white-space:nowrap}
+.step-gap{position:relative;height:10px}
+.step-gap::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px;border-radius:6px}
+.step-gap.over::before{background:var(--vgd-accent);opacity:.35;border:1px dashed var(--vgd-accent)}
+.steps-empty{margin:8px;color:var(--vgd-muted)}
+.view-stage.picking #view{cursor:crosshair}
+
 .tree,.tree ul{list-style:none;margin:0;padding:0}
 .tree ul{margin-left:18px;border-left:1px dashed var(--vgd-border);padding-left:8px}
 .row{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px}
@@ -58,7 +89,7 @@ select:hover:not(:disabled),input[type=number]:hover:not(:disabled),input[type=t
 select:disabled,input:disabled{opacity:.45;cursor:default}
 input::placeholder{color:var(--vgd-muted)}
 
-.badge{min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px;border-radius:10px;border:1px solid var(--vgd-accent);color:var(--vgd-accent-strong);font-size:12px;font-weight:600;flex:none}
+.badge,.step-badge{min-width:20px;height:20px;line-height:20px;text-align:center;padding:0 5px;border-radius:10px;border:1px solid var(--vgd-accent);color:var(--vgd-accent-strong);font-size:12px;font-weight:600;flex:none}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .leaders line{stroke:var(--vgd-accent);stroke-width:1.5}

@@ -53,16 +53,6 @@ module VGD
         nil
       end
 
-      # Danh sách các nút cùng cấp với nút có key (dùng để kiểm tra trùng số thứ tự).
-      def siblings_of(nodes, key)
-        return nodes if nodes.any? { |node| node['key'] == key }
-        nodes.each do |node|
-          found = siblings_of(node['children'], key)
-          return found if found
-        end
-        nil
-      end
-
       # Chuyển giá trị người dùng nhập thành số thứ tự (Integer) hoặc nil khi để trống.
       def parse_order(value)
         text = value.to_s.strip
@@ -75,29 +65,13 @@ module VGD
 
       # Kiểm tra toàn bộ thay đổi trước khi ghi model. changes: {key => giá trị nhập}.
       # Trả về {key => số thứ tự đã chuẩn hóa}. Ném ArgumentError nếu có lỗi.
+      # Số thứ tự là MỘT dãy chung cho mọi cấp; các cấu kiện cùng số là cùng một bước lắp, nên số trùng được phép.
       def plan(nodes, changes)
         normalized = changes.to_h { |key, value| [key, parse_order(value)] }
         normalized.each_key do |key|
-          siblings = siblings_of(nodes, key)
-          raise ArgumentError, 'Không tìm thấy cấu kiện, hãy làm mới sơ đồ.' unless siblings
-          check_unique(with_orders(siblings, normalized))
+          raise ArgumentError, 'Không tìm thấy cấu kiện, hãy làm mới sơ đồ.' unless find(nodes, key)
         end
         normalized
-      end
-
-      # Các nút cùng cấp sau khi áp thứ tự mới (không đổi nút gốc).
-      def with_orders(siblings, orders)
-        siblings.map do |node|
-          node.merge('order' => orders.key?(node['key']) ? orders[node['key']] : node['order'])
-        end
-      end
-
-      def check_unique(siblings)
-        siblings.select { |node| node['order'] }.group_by { |node| node['order'] }.each do |order, same|
-          next if same.size == 1
-          names = same.map { |node| "'#{node['name']}'" }.join(', ')
-          raise ArgumentError, "Thứ tự #{order} trùng giữa #{names}. Hãy chọn số khác."
-        end
       end
 
       # Gán số 1, 2, 3... (theo thứ tự cây, từ trên xuống) cho các nhóm có hình học trong model.
@@ -113,12 +87,24 @@ module VGD
         end
       end
 
-      # Đề xuất thứ tự cho từng lớp group: các nhóm cùng cấp được đánh 1, 2, 3... từ dưới lên
-      # (theo z thấp nhất, rồi x, y, tên). positions: {key => [z, x, y]}. Trả về {key => số thứ tự}.
-      def suggest(nodes, positions, result = {})
-        ordered = nodes.sort_by { |node| positions.fetch(node['key'], [0.0, 0.0, 0.0]) + [node['name']] }
-        ordered.each_with_index { |node, index| result[node['key']] = index + 1 }
-        nodes.each { |node| suggest(node['children'], positions, result) }
+      # Độ chênh cao tối đa (cùng đơn vị với positions: inch trong SketchUp, khoảng 5 mm) để hai cấu kiện coi như cùng độ cao.
+      Z_TOLERANCE = 0.2
+
+      # Đề xuất MỘT dãy thứ tự chung cho các nhóm có hình học (đã đánh số bằng Tree.number), từ dưới lên theo độ cao
+      # thấp nhất. Các nhóm chênh cao không quá Z_TOLERANCE (tính từ đầu bước, không nối chuỗi) cùng một bước.
+      # Nhóm không có hình học không được số. positions: {key => [z, x, y]}. Trả về {key => số thứ tự}.
+      def suggest(nodes, positions)
+        heights = numbered_list(nodes).map { |node| [positions.fetch(node['key'], [0.0, 0.0, 0.0]).first, node['key']] }
+        result = {}
+        step = 0
+        step_start = nil
+        heights.sort.each do |z, key|
+          if step_start.nil? || z - step_start > Z_TOLERANCE
+            step += 1
+            step_start = z
+          end
+          result[key] = step
+        end
         result
       end
 

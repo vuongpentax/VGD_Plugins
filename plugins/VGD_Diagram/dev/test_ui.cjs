@@ -501,6 +501,201 @@ function check(name, ok) {
   check('xuất: ảnh có số khác ảnh không số', withDot.shots[3] !== withoutNumbers.shots[3] && withDot.shots[3] !== withLeader.shots[3]);
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
 
+  // ---- Bảng thứ tự lắp: thẻ Cây / Thứ tự lắp, kéo thả, gộp "cùng bước", bấm lần lượt trên khung 3D ----
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.evaluate(() => { localStorage.removeItem('vgd.diagram.panel'); localStorage.removeItem('vgd.diagram.numbers'); });
+  await page.reload();
+  const cube = (x, y, z, w) => {
+    const v = [[x, y, z], [x + w, y, z], [x + w, y + w, z], [x, y + w, z], [x, y, z + w], [x + w, y, z + w], [x + w, y + w, z + w], [x, y + w, z + w]];
+    const f = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 5, 1], [0, 4, 5], [1, 6, 2], [1, 5, 6], [2, 7, 3], [2, 6, 7], [3, 4, 0], [3, 7, 4]];
+    return f.flatMap((t) => t.flatMap((i) => v[i]));
+  };
+  const ordNames = ['Đáy', 'Hông', 'Nóc', 'Cánh', 'Chân'];
+  const ordOrders = [1, 2, 2, 3, null];
+  const ordSpots = [[0, 0, 0], [1000, 0, 0], [0, 1000, 0], [1000, 1000, 0], [2000, 500, 0]]; // cách xa nhau để không che nhau khi bấm chọn
+  const ordScene = { truncated: false, parts: ordNames.map((name, i) => ({ id: 61 + i, name: name, order: ordOrders[i], positions: cube(...ordSpots[i], 200) })) };
+  const leaf = (i, extra) => Object.assign({ key: 61 + i, name: ordNames[i], count: 1, ids: [61 + i], order: ordOrders[i], mixed: false, number: i + 1, children: [] }, extra || {});
+  const ordTree = { nodes: [
+    { key: 100, name: 'Tủ', count: 1, ids: [100], order: null, mixed: false, number: null, children: [leaf(0), leaf(1, { count: 2 }), leaf(2), leaf(3)] },
+    leaf(4)
+  ] };
+  const loadOrdering = async () => {
+    await page.evaluate((data) => window.VGD.onTree(data), ordTree);
+    await page.evaluate((data) => window.VGD.onScene(data), ordScene);
+    await page.waitForTimeout(150);
+  };
+  await loadOrdering();
+  const panel = () => page.evaluate(() => ({
+    treeShown: !document.getElementById('tree-wrap').hidden, stepsShown: !document.getElementById('steps-wrap').hidden,
+    treeSel: document.getElementById('tab-tree').getAttribute('aria-selected'), stepsSel: document.getElementById('tab-steps').getAttribute('aria-selected') }));
+  let pn = await panel();
+  check('thẻ: mặc định hiện thẻ Cây, ẩn bảng Thứ tự lắp', pn.treeShown && !pn.stepsShown && pn.treeSel === 'true' && pn.stepsSel === 'false');
+  await page.locator('#tab-steps').click();
+  pn = await panel();
+  check('thẻ: bấm Thứ tự lắp thì hiện bảng, ẩn cây', !pn.treeShown && pn.stepsShown && pn.stepsSel === 'true');
+  await page.reload();
+  await loadOrdering();
+  check('thẻ: nhớ thẻ đang chọn sau khi mở lại', (await panel()).stepsShown);
+  const table = () => page.evaluate(() => ({
+    steps: [...document.querySelectorAll('#steps .step-card:not(.unassigned)')].map((card) => ({
+      title: card.querySelector('.step-title').textContent, names: [...card.querySelectorAll('.step-row .name')].map((el) => el.textContent) })),
+    unassigned: [...document.querySelectorAll('#steps-wrap .step-card.unassigned .step-row .name')].map((el) => el.textContent),
+    inputs: Object.fromEntries([...document.querySelectorAll('#tree input.order')].map((el) => [el.getAttribute('aria-label').replace('Thứ tự lắp của ', ''), el.value])),
+    saveDisabled: document.getElementById('save').disabled, undoDisabled: document.getElementById('steps-undo').disabled }));
+  const stepsText = (t) => t.steps.map((st) => st.names.join('+')).join(' | ');
+  let tb = await table();
+  check('bảng: gom đúng theo bước (Đáy | Hông + Nóc | Cánh), Chân chưa có thứ tự', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
+  check('bảng: tiêu đề bước đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
+  check('bảng: nhóm không có hình học (Tủ) không có trong bảng', !(await page.locator('#steps .step-row .name', { hasText: 'Tủ' }).count()));
+  check('bảng: ban đầu chưa có thay đổi (Lưu và Hoàn tác bị khóa)', tb.saveDisabled && tb.undoDisabled);
+
+  // Đồng bộ với ô nhập trong cây
+  await page.locator('#tab-tree').click();
+  await page.locator('input.order[aria-label="Thứ tự lắp của Chân"]').fill('3');
+  await page.locator('#tab-steps').click();
+  tb = await table();
+  check('đồng bộ: nhập 3 cho Chân trong cây thì bảng đưa Chân vào bước 3', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân' && tb.unassigned.length === 0);
+  await page.locator('#tab-tree').click();
+  await page.locator('input.order[aria-label="Thứ tự lắp của Chân"]').fill('');
+  await page.locator('#tab-steps').click();
+  check('đồng bộ: xóa số trong cây thì Chân về mục chưa có thứ tự', (await table()).unassigned.join(',') === 'Chân');
+
+  // Kéo thả: thả vào thẻ bước = cùng bước; thả vào khe giữa các bước = bước mới
+  await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
+  tb = await table();
+  check('kéo thả: thả Chân vào thẻ Bước 1 thì cùng bước với Đáy', stepsText(tb) === 'Đáy+Chân | Hông+Nóc | Cánh' && tb.inputs['Chân'] === '1');
+  check('kéo thả: đã sửa thì cho Lưu và cho Hoàn tác', !tb.saveDisabled && !tb.undoDisabled);
+  await page.locator('.step-row[data-key="63"]').dragTo(page.locator('.step-gap[data-gap="0"]'));
+  tb = await table();
+  check('kéo thả: thả Nóc vào khe trên cùng thì thành Bước 1 mới, các bước sau đánh lại số',
+    stepsText(tb) === 'Nóc | Đáy+Chân | Hông | Cánh' && tb.inputs['Nóc'] === '1' && tb.inputs['Đáy'] === '2' && tb.inputs['Chân'] === '2' && tb.inputs['Hông'] === '3' && tb.inputs['Cánh'] === '4');
+  await page.locator('.step-row[data-key="62"]').dragTo(page.locator('.step-card.unassigned'));
+  tb = await table();
+  check('kéo thả: thả Hông vào mục chưa có thứ tự thì bỏ thứ tự, bước rỗng biến mất và số được dồn lại',
+    stepsText(tb) === 'Nóc | Đáy+Chân | Cánh' && tb.unassigned.join(',') === 'Hông' && tb.inputs['Hông'] === '' && tb.inputs['Cánh'] === '3');
+  await page.locator('.step-row[data-key="62"]').dragTo(page.locator('.step-gap[data-gap="3"]'));
+  tb = await table();
+  check('kéo thả: thả vào khe cuối thì thành bước mới ở cuối', stepsText(tb) === 'Nóc | Đáy+Chân | Cánh | Hông' && tb.inputs['Hông'] === '4');
+
+  // Nút thay cho kéo thả
+  await page.locator('.step-card[data-step="1"] .step-up').click();
+  tb = await table();
+  check('nút ▲: đưa bước 2 lên trước bước 1', stepsText(tb) === 'Đáy+Chân | Nóc | Cánh | Hông' && tb.inputs['Nóc'] === '2');
+  await page.locator('.step-card[data-step="0"] .step-down').click();
+  check('nút ▼: đưa bước 1 xuống sau bước 2', stepsText(await table()) === 'Nóc | Đáy+Chân | Cánh | Hông');
+  await page.locator('.step-card[data-step="1"] .step-merge').click();
+  check('nút Gộp lên: bước 2 nhập vào bước 1 (trong bước xếp theo thứ tự cây)', stepsText(await table()) === 'Đáy+Nóc+Chân | Cánh | Hông');
+  await page.locator('.step-row[data-key="61"] .step-split').click();
+  tb = await table();
+  check('nút Tách: Đáy ra bước riêng ngay sau bước cũ', stepsText(tb) === 'Nóc+Chân | Đáy | Cánh | Hông');
+  await page.locator('.step-row[data-key="65"] .step-remove').click();
+  tb = await table();
+  check('nút ✕: bỏ thứ tự của Chân', tb.unassigned.join(',') === 'Chân' && tb.inputs['Chân'] === '');
+  await page.locator('.step-row[data-key="65"] .step-add').click();
+  tb = await table();
+  check('nút +: thêm Chân thành bước mới ở cuối', stepsText(tb) === 'Nóc | Đáy | Cánh | Hông | Chân' && tb.unassigned.length === 0);
+  check('nút: bước đầu không có nút ▲ và Gộp lên dùng được, bước cuối không có ▼ (khóa)',
+    await page.evaluate(() => document.querySelector('.step-card[data-step="0"] .step-up').disabled && document.querySelector('.step-card[data-step="0"] .step-merge').disabled && document.querySelector('.step-card[data-step="4"] .step-down').disabled));
+
+  // Lưu: gửi đúng thay đổi so với giá trị ban đầu
+  await page.evaluate(() => { window.__calls = []; });
+  await page.locator('#save').click();
+  const savedOrd = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders').args[0]).changes;
+  const expectOrd = { 61: 2, 62: 4, 63: 1, 65: 5 }; // Đáy 1→2, Hông 2→4, Nóc 2→1, Chân →5; Cánh vẫn là 3 nên không gửi
+  check('lưu từ bảng: chỉ gửi các cấu kiện đã đổi số, đúng giá trị mới',
+    savedOrd.length === 4 && savedOrd.every((c) => expectOrd[c.key] === c.order));
+  await loadOrdering(); // Ruby gửi lại cây sau khi lưu: làm mới trạng thái
+
+  // Hoàn tác từng bước đưa về nguyên trạng
+  await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
+  await page.locator('.step-row[data-key="61"]').dragTo(page.locator('.step-card[data-step="2"]'));
+  let undone = 0;
+  while (!(await page.locator('#steps-undo').isDisabled()) && undone < 10) { await page.locator('#steps-undo').click(); undone++; }
+  tb = await table();
+  check('hoàn tác: bấm hết thì về đúng trạng thái ban đầu, Lưu khóa lại', undone === 2 && stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân' && tb.saveDisabled);
+
+  // Đề xuất từ Ruby có thể có số trùng (cùng bước)
+  await page.evaluate(() => window.VGD.onSuggested({ changes: [{ key: 61, order: 1 }, { key: 62, order: 2 }, { key: 63, order: 2 }, { key: 64, order: 3 }, { key: 65, order: 3 }] }));
+  tb = await table();
+  check('đề xuất: nhận số trùng và hiện đúng thành các bước cùng nhóm', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân');
+  await loadOrdering();
+
+  // Xóa hết thứ tự
+  await page.locator('#steps-clear').click();
+  tb = await table();
+  check('xóa hết: mọi cấu kiện về mục chưa có thứ tự, hoàn tác được', tb.steps.length === 0 && tb.unassigned.length === 5 && !tb.undoDisabled);
+  await page.locator('#steps-undo').click();
+  check('xóa hết: hoàn tác trả lại các bước', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
+  await loadOrdering();
+
+  // Phát lắp ráp: cấu kiện cùng bước bay cùng lúc
+  await page.locator('#play').click();
+  const ranksNow = await page.evaluate(() => window.VGD.__debug());
+  check('phát lắp ráp: cấu kiện cùng số cùng một hạng (0, 1, 1, 2), 3 bước', JSON.stringify(ranksNow.ranks) === '[0,1,1,2,null]' && ranksNow.steps === 3);
+  await page.evaluate(() => window.VGD.reset());
+
+  // Bấm lần lượt trên khung 3D
+  const clickPart = async (index, options) => {
+    const point = await page.evaluate((i) => window.VGD.__debug().screen[i], index);
+    const box = await page.locator('#view').boundingBox();
+    if (options && options.shift) await page.keyboard.down('Shift');
+    await page.mouse.click(box.x + point.x, box.y + point.y);
+    if (options && options.shift) await page.keyboard.up('Shift');
+    await page.waitForTimeout(80);
+  };
+  await page.locator('#steps-clear').click();
+  check('bấm 3D: mặc định tắt, nút chưa nhấn', (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'false');
+  await clickPart(0);
+  check('bấm 3D: khi tắt chế độ, bấm vào cấu kiện không đặt thứ tự', (await table()).steps.length === 0);
+  await page.locator('#click-mode').click();
+  check('bấm 3D: bật chế độ thì nút ở trạng thái nhấn và có hướng dẫn trong khung 3D',
+    (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'true' && (await page.locator('#view-msg').textContent()).includes('Shift'));
+  await clickPart(0);
+  await clickPart(1);
+  await clickPart(2, { shift: true });
+  await clickPart(3);
+  tb = await table();
+  check('bấm 3D: bấm lần lượt Đáy, Hông, (Shift) Nóc, Cánh cho ra các bước Đáy | Hông+Nóc | Cánh', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
+  check('bấm 3D: nhãn trên mô hình hiện số bước, cấu kiện chưa bấm không có nhãn',
+    (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,2,3');
+  await page.locator('#steps-undo').click();
+  tb = await table();
+  check('bấm 3D: Hoàn tác bỏ lần bấm cuối (Cánh về chưa có thứ tự)', stepsText(tb) === 'Đáy | Hông+Nóc' && tb.unassigned.join(',') === 'Cánh,Chân');
+  await clickPart(3);
+  const box3d = await page.locator('#view').boundingBox();
+  await page.mouse.click(box3d.x + 6, box3d.y + box3d.height - 6);
+  check('bấm 3D: bấm ra ngoài mô hình thì không đổi gì', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
+  const spot = await page.evaluate(() => window.VGD.__debug().screen[4]);
+  await page.mouse.move(box3d.x + spot.x, box3d.y + spot.y);
+  await page.mouse.down();
+  await page.mouse.move(box3d.x + spot.x + 40, box3d.y + spot.y + 25, { steps: 4 });
+  await page.mouse.up();
+  check('bấm 3D: kéo để xoay không bị tính là bấm chọn', (await table()).unassigned.join(',') === 'Chân');
+  await clickPart(0);
+  check('bấm 3D: bấm lại cấu kiện đã có thứ tự thì chuyển nó xuống bước mới ở cuối', stepsText(await table()) === 'Hông+Nóc | Cánh | Đáy');
+  await page.locator('#click-mode').click();
+  await page.waitForTimeout(150);
+  check('bấm 3D: tắt chế độ thì nhãn về số cây (1..5) và nút nhả',
+    (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'false' &&
+    (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,3,4,5');
+  await loadOrdering();
+
+  // Bố cục ở cỡ nhỏ nhất: thẻ và bảng vừa khung, bảng cuộn bên trong
+  await page.setViewportSize({ width: 720, height: 560 });
+  await page.waitForTimeout(200);
+  const ordFit = await page.evaluate(() => {
+    const save = document.getElementById('save').getBoundingClientRect();
+    const footer = document.querySelector('footer').getBoundingClientRect();
+    const wrap = document.getElementById('steps-wrap').getBoundingClientRect();
+    const tabs = document.querySelector('.tabs').getBoundingClientRect();
+    return { saveInView: save.bottom <= footer.top + 1 && save.top >= 0, overflow: document.documentElement.scrollHeight > innerHeight, wrapH: wrap.height, tabsH: tabs.height,
+      wrapInside: wrap.bottom <= save.top + 1 };
+  });
+  check('bố cục: ở 720 × 560 bảng thứ tự vừa khung, nút Lưu thấy được, không tràn trang',
+    ordFit.saveInView && !ordFit.overflow && ordFit.wrapInside && ordFit.wrapH >= 150);
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.locator('#tab-tree').click();
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');
