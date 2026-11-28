@@ -1,8 +1,20 @@
-# VGD Diagram 0.13.0-beta.2
+# VGD Diagram 0.14.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.14.0-beta.1 (bảng màu, kiểu vẽ, nền trong suốt, chất lượng video).** Thay đổi so với 0.13.0-beta.2:
+
+- **Mục gập "Tùy chọn xuất"** (cột phải, dưới hàng Xuất). Mọi lựa chọn được nhớ cho lần mở sau.
+- **Bảng màu** (dùng chung cho khung 3D, ảnh và video): **Mặc định** (như trước: khung 3D và nhãn theo theme giao diện, ảnh nền trắng), **Tối**, **Bản vẽ xanh** (nền xanh đậm, nét trắng), **Gỗ ấm**, **Xanh dương**. Mỗi bảng gồm nền, màu ván, màu cạnh, màu ván đang lắp, màu ván đã lắp, màu nhãn và chữ.
+- **Kiểu vẽ:** **Đặc** (như trước, có đổ bóng), **Phẳng** (không đổ bóng), **Khung cạnh** (chỉ vẽ cạnh, mặt ẩn; vẫn bấm chọn được trên khung 3D).
+- **Màu riêng:** ô chọn **Màu ván đang lắp** (màu ván đang bay vào, mũi tên và khi trỏ vào dòng cây) và **Màu nhãn** (viền nhãn, đường nối, chấm), ghi đè lên bảng màu; nút **Về màu mặc định** trả lại màu của bảng màu.
+- **Nền trong suốt:** tick **Nền trong suốt khi xuất ảnh PNG** thì ảnh PNG không có nền (ghép vào bản vẽ, Canva, Photoshop). Không áp dụng cho JPG và video (JPG, video luôn có nền theo bảng màu).
+- **Chất lượng video:** ô **Chất lượng**: **Nhanh** 1280 × 720, 30 khung/giây, 4 Mbps (như trước, mặc định); **Chuẩn** 1920 × 1080, 30, 8 Mbps; **Cao** 1920 × 1080, 60, 14 Mbps; **Rất cao** 2560 × 1440, 60, 24 Mbps; hoặc **Tùy chọn**: chọn tỉ lệ (16:9, 4:3, 1:1, 9:16 dọc, 21:9, Tự do), nhập rộng / cao (320 đến 4096 px, làm tròn thành số chẵn, đổi cạnh này thì cạnh kia đổi theo tỉ lệ), khung/giây (30 hoặc 60) và bitrate (2 đến 30 Mbps). Dòng bên cạnh cho biết cài đặt đang dùng. Cỡ nhãn và chữ trong video tỉ lệ theo cạnh ngắn của khung. Dùng cho cả WebM và MP4. Video quay theo thời gian thực nên mức Cao trở lên trên máy yếu có thể quay giật.
+- **Sửa kèm:** dòng chú thích dưới video ("Đang lắp: ...") trước đây tính vị trí theo khung ảnh 1600 × 1200 nên nằm ngoài khung video 1280 × 720 (không thấy); nay nằm đúng đáy khung.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 211 (Chromium): bảng màu, kiểu vẽ (kể cả bấm chọn khi Khung cạnh), màu riêng, đọc điểm ảnh của PNG để kiểm nền trong suốt, mức chất lượng, nhập tay tỉ lệ / kích thước / số chẵn / giới hạn, nhớ lại, và quay video thử với bộ quay giả lập (đúng kích thước, khung/giây, bitrate, chú thích trong khung). Đã thử phá nền trong suốt và việc đổi tỉ lệ để chắc test bắt lỗi; đã xem ảnh chụp giao diện và ảnh xuất ở các bảng màu.
+- **Chưa kiểm tra trong SketchUp thật:** trình duyệt trong SketchUp có quay được 1080p / 1440p / 60 khung mượt không (kiểm bằng bộ quay giả lập, không phải bộ quay thật ở kích thước lớn), bố cục mục gập, và các mục chưa kiểm tra ở các bản trước.
 
 **0.13.0-beta.2 (nhãn dạt hai bên, chữ video nhỏ lại).** Thay đổi so với 0.13.0-beta.1:
 

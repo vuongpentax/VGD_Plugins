@@ -81,6 +81,60 @@
           <span class="combo"><button type="button" onclick="VGD.exportVideo()">Video</button><select id="video-format" aria-label="Định dạng video"><option value="webm">WebM</option><option value="mp4">MP4</option></select></span>
         </div>
       </div>
+      <details id="options-box" class="options-box">
+        <summary>Tùy chọn xuất: màu, kiểu vẽ, chất lượng video</summary>
+        <div class="options-group">
+          <span class="group-label">Màu và kiểu vẽ (khung 3D, ảnh và video)</span>
+          <div class="explode-options">
+            <label>Bảng màu<select id="palette" aria-label="Bảng màu">
+              <option value="default">Mặc định</option>
+              <option value="dark">Tối</option>
+              <option value="blueprint">Bản vẽ xanh</option>
+              <option value="wood">Gỗ ấm</option>
+              <option value="blue">Xanh dương</option>
+            </select></label>
+            <label>Kiểu vẽ<select id="draw-style" aria-label="Kiểu vẽ ván">
+              <option value="solid">Đặc</option>
+              <option value="flat">Phẳng (không đổ bóng)</option>
+              <option value="wire">Khung cạnh</option>
+            </select></label>
+            <label>Màu ván đang lắp<input type="color" id="color-hot" aria-label="Màu ván đang lắp"></label>
+            <label>Màu nhãn<input type="color" id="color-label" aria-label="Màu nhãn và đường nối"></label>
+            <button type="button" id="colors-reset" title="Trả màu ván đang lắp và màu nhãn về màu của bảng màu">Về màu mặc định</button>
+          </div>
+          <div class="explode-options">
+            <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="transparent"> Nền trong suốt khi xuất ảnh PNG</label>
+          </div>
+        </div>
+        <div class="options-group">
+          <span class="group-label">Video</span>
+          <div class="explode-options">
+            <label>Chất lượng<select id="quality" aria-label="Chất lượng video">
+              <option value="fast">Nhanh · 720p</option>
+              <option value="standard">Chuẩn · 1080p</option>
+              <option value="high">Cao · 1080p 60 khung</option>
+              <option value="ultra">Rất cao · 1440p 60 khung</option>
+              <option value="custom">Tùy chọn...</option>
+            </select></label>
+            <span id="video-summary" class="count" role="status"></span>
+          </div>
+          <div id="custom-video" class="explode-options" hidden>
+            <label>Tỉ lệ<select id="vaspect" aria-label="Tỉ lệ khung video">
+              <option value="16:9">16:9 (ngang)</option>
+              <option value="4:3">4:3</option>
+              <option value="1:1">1:1 (vuông)</option>
+              <option value="9:16">9:16 (dọc)</option>
+              <option value="21:9">21:9 (rộng)</option>
+              <option value="free">Tự do</option>
+            </select></label>
+            <label>Rộng (px)<input type="text" inputmode="numeric" id="vwidth" maxlength="4" aria-label="Chiều rộng video (px)"></label>
+            <label>Cao (px)<input type="text" inputmode="numeric" id="vheight" maxlength="4" aria-label="Chiều cao video (px)"></label>
+            <label>Khung/giây<select id="vfps" aria-label="Số khung hình mỗi giây"><option value="30">30</option><option value="60">60</option></select></label>
+            <label>Bitrate<select id="vmbps" aria-label="Bitrate video"><option value="2">2 Mbps</option><option value="4">4 Mbps</option><option value="8">8 Mbps</option><option value="16">16 Mbps</option><option value="30">30 Mbps</option></select></label>
+          </div>
+          <p class="hint small">Chất lượng cao thì file nặng, máy yếu có thể quay giật (video quay theo thời gian thực). Kích thước từ 320 đến 4096 px.</p>
+        </div>
+      </details>
     </div>
   </section>
 </main>

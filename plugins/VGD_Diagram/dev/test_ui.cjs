@@ -781,6 +781,194 @@ function check(name, ok) {
   await page.setViewportSize({ width: 980, height: 680 });
   await page.locator('#tab-tree').click();
 
+  // ---- Tùy chọn xuất: bảng màu, kiểu vẽ, màu riêng, nền trong suốt, chất lượng video ----
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.evaluate(() => { localStorage.removeItem('vgd.diagram.export'); localStorage.removeItem('vgd.diagram.panel'); });
+  await page.reload();
+  await loadOrdering();
+  const app = () => page.evaluate(() => window.VGD.__debug().appearance);
+  let ap = await app();
+  check('tùy chọn: mặc định là bảng màu Mặc định, kiểu Đặc, chất lượng Nhanh, nền trong suốt tắt',
+    ap.palette === 'default' && ap.style === 'solid' && ap.quality === 'fast' && ap.transparent === false && ap.video.width === 1280 && ap.video.height === 720 && ap.video.fps === 30 && ap.video.bps === 4000000);
+  check('tùy chọn: mục gập "Tùy chọn xuất" mặc định đóng', await page.evaluate(() => !document.getElementById('options-box').open));
+  await page.locator('#options-box summary').click();
+  check('tùy chọn: mở mục gập thì thấy ô Bảng màu, Kiểu vẽ, Chất lượng', await page.locator('#palette').isVisible() && await page.locator('#draw-style').isVisible() && await page.locator('#quality').isVisible());
+  check('tùy chọn: ô Bảng màu có 5 bảng', (await page.locator('#palette option').evaluateAll((os) => os.map((o) => o.value))).join(',') === 'default,dark,blueprint,wood,blue');
+  check('tùy chọn: ô Kiểu vẽ có Đặc, Phẳng, Khung cạnh', (await page.locator('#draw-style option').evaluateAll((os) => os.map((o) => o.value))).join(',') === 'solid,flat,wire');
+
+  // Bảng màu: đổi màu mảnh, màu cạnh, nền khung 3D, màu nhãn
+  const defaultFace = ap.partFace;
+  await page.selectOption('#palette', 'dark');
+  ap = await app();
+  check('bảng màu Tối: màu mảnh, màu cạnh và nền theo bảng', ap.palette === 'dark' && ap.colors.face === 0xb9bec4 && ap.colors.edge === 0x0b0c0d && ap.partFace === 0xb9bec4 && ap.partEdge === 0x0b0c0d && ap.colors.bg === '#1f2226');
+  check('bảng màu Tối: nền khung 3D và màu nhãn đổi theo', ap.stageBg.includes('31, 34, 38') && ap.tagBg === '#2b3036' && ap.tagBorder === '#e0b07a');
+  await page.selectOption('#palette', 'default');
+  ap = await app();
+  check('bảng màu Mặc định: trả về màu cũ, nền và nhãn theo theme giao diện', ap.partFace === defaultFace && ap.stageBg === '' && ap.tagBg === '' && ap.colors.bg === '#ffffff');
+  await page.selectOption('#palette', 'blueprint');
+  await page.reload();
+  await loadOrdering();
+  await page.locator('#options-box summary').click(); // mục gập đóng lại sau khi mở lại hộp thoại
+  ap = await app();
+  check('bảng màu: nhớ lựa chọn sau khi mở lại', ap.palette === 'blueprint' && ap.colors.bg === '#0f3a66' && ap.partFace === ap.colors.face);
+  await page.selectOption('#palette', 'default');
+
+  // Kiểu vẽ
+  await page.selectOption('#draw-style', 'flat');
+  ap = await app();
+  check('kiểu vẽ Phẳng: vật liệu không đổ bóng (MeshBasicMaterial), mặt vẫn hiện', ap.materials.every((m) => m === 'MeshBasicMaterial') && ap.visible.every((v) => v));
+  await page.selectOption('#draw-style', 'wire');
+  ap = await app();
+  check('kiểu vẽ Khung cạnh: mặt ẩn, chỉ còn cạnh', ap.visible.every((v) => v === false) && ap.edgesVisible.every((v) => v));
+  await page.locator('#tab-steps').click();
+  await page.locator('#steps-clear').click();
+  await page.locator('#click-mode').click();
+  const spotWire = await page.evaluate(() => window.VGD.__debug().screen[1]);
+  const boxWire = await page.locator('#view').boundingBox();
+  await page.mouse.click(boxWire.x + spotWire.x, boxWire.y + spotWire.y);
+  await page.waitForTimeout(80);
+  check('kiểu vẽ Khung cạnh: vẫn bấm chọn được cấu kiện trên khung 3D', (await table()).steps.map((st) => st.names.join('+')).join('|') === 'Hông');
+  await page.locator('#click-mode').click();
+  await page.locator('#steps-undo').click();
+  await page.selectOption('#draw-style', 'solid');
+  ap = await app();
+  check('kiểu vẽ Đặc: trở lại vật liệu đổ bóng', ap.materials.every((m) => m === 'MeshLambertMaterial') && ap.visible.every((v) => v));
+  await page.locator('#tab-tree').click();
+
+  // Màu nhấn và màu nhãn riêng
+  await page.locator('#color-hot').evaluate((el) => { el.value = '#00ff00'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.locator('#color-label').evaluate((el) => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  ap = await app();
+  check('màu riêng: màu ván đang lắp và màu nhãn theo ô chọn màu', ap.colors.hot === 0x00ff00 && ap.colors.border === '#ff0000' && ap.tagBorder === '#ff0000');
+  await page.locator('#tree .name').nth(1).hover();
+  ap = await app();
+  check('màu riêng: trỏ vào dòng cây thì mảnh tô đúng màu đã chọn', ap.partColorsNow.includes(0x00ff00));
+  await page.mouse.move(5, 5);
+  await page.reload();
+  await loadOrdering();
+  ap = await app();
+  check('màu riêng: nhớ sau khi mở lại', ap.colors.hot === 0x00ff00 && ap.colors.border === '#ff0000');
+  await page.locator('#options-box summary').click();
+  await page.locator('#colors-reset').click();
+  ap = await app();
+  check('màu riêng: nút Về màu mặc định trả lại màu của bảng màu', ap.colors.hot === 0xe8a25e && ap.colors.border === '#B48963' && ap.tagBorder === '');
+
+  // Nền ảnh xuất: theo bảng màu, hoặc trong suốt (chỉ PNG)
+  const cornerAlpha = (dataUrl) => page.evaluate(async (url) => {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(3, 3, 1, 1).data; return [px[0], px[1], px[2], px[3]];
+  }, dataUrl);
+  const exportImagesWith = async (format) => {
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate((f) => window.VGD.onExport({ format: f }), format);
+    return (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_image').map((c) => JSON.parse(c.args[0]).data);
+  };
+  await page.selectOption('#palette', 'dark');
+  let imgs = await exportImagesWith('png');
+  let px = await cornerAlpha(imgs[0]);
+  check('xuất ảnh: nền theo bảng màu (Tối: #1f2226, đục)', px[3] === 255 && px[0] === 0x1f && px[1] === 0x22 && px[2] === 0x26);
+  await page.locator('#transparent').check();
+  imgs = await exportImagesWith('png');
+  px = await cornerAlpha(imgs[0]);
+  check('xuất ảnh PNG: bật nền trong suốt thì góc ảnh trong suốt hoàn toàn', px[3] === 0);
+  imgs = await exportImagesWith('jpg');
+  px = await cornerAlpha(imgs[0]);
+  check('xuất ảnh JPG: nền trong suốt không áp dụng, vẫn có nền theo bảng màu', px[3] === 255 && Math.abs(px[0] - 0x1f) < 6);
+  const logT = await page.evaluate(() => window.VGD.__debug().exportLog);
+  check('xuất ảnh: nhật ký ghi nền và màu nhãn đã dùng', logT.length > 0 && logT.every((e) => e.bg === '#1f2226' && e.transparent === false));
+  await page.locator('#transparent').uncheck();
+  await page.selectOption('#palette', 'default');
+
+  // Chất lượng video: mức dựng sẵn và tùy chọn (tỉ lệ, kích thước, khung hình, bitrate)
+  const summary = () => page.locator('#video-summary').textContent();
+  check('chất lượng: mặc định Nhanh hiện 1280 × 720, 30 khung/giây, 4 Mbps', (await summary()) === '1280 × 720, 30 khung/giây, 4 Mbps');
+  check('chất lượng: ô tùy chọn (tỉ lệ, rộng, cao...) ẩn khi dùng mức dựng sẵn', !(await page.locator('#custom-video').isVisible()));
+  const presets = { standard: [1920, 1080, 30, 8], high: [1920, 1080, 60, 14], ultra: [2560, 1440, 60, 24] };
+  for (const [name, [w, h, fps, mbps]] of Object.entries(presets)) {
+    await page.selectOption('#quality', name);
+    const v = (await app()).video;
+    check('chất lượng ' + name + ': ' + w + ' × ' + h + ', ' + fps + ' khung/giây, ' + mbps + ' Mbps', v.width === w && v.height === h && v.fps === fps && v.bps === mbps * 1000000);
+  }
+  await page.selectOption('#quality', 'custom');
+  check('chất lượng Tùy chọn: hiện các ô tỉ lệ, rộng, cao, khung hình, bitrate', await page.locator('#custom-video').isVisible());
+  check('chất lượng Tùy chọn: lần đầu dùng cài đặt mặc định 1920 × 1080, 30 khung/giây, 8 Mbps', (await app()).video.width === 1920 && (await app()).video.height === 1080 && (await app()).video.fps === 30 && (await app()).video.bps === 8000000);
+  await page.selectOption('#vaspect', '4:3');
+  check('tùy chọn: đổi tỉ lệ sang 4:3 giữ rộng 1920 và tính lại cao = 1440', (await app()).video.width === 1920 && (await app()).video.height === 1440);
+  await page.locator('#vwidth').fill('1600'); await page.locator('#vwidth').dispatchEvent('change');
+  let cv = (await app()).video;
+  check('tùy chọn: tỉ lệ 4:3, nhập rộng 1600 thì cao tự thành 1200', cv.width === 1600 && cv.height === 1200);
+  await page.locator('#vheight').fill('600'); await page.locator('#vheight').dispatchEvent('change');
+  cv = (await app()).video;
+  check('tùy chọn: tỉ lệ 4:3, nhập cao 600 thì rộng tự thành 800', cv.width === 800 && cv.height === 600);
+  await page.selectOption('#vaspect', 'free');
+  await page.locator('#vwidth').fill('1000'); await page.locator('#vwidth').dispatchEvent('change');
+  cv = (await app()).video;
+  check('tùy chọn: tỉ lệ Tự do thì rộng và cao độc lập', cv.width === 1000 && cv.height === 600);
+  await page.locator('#vwidth').fill('100'); await page.locator('#vwidth').dispatchEvent('change');
+  check('tùy chọn: nhập quá nhỏ thì nâng lên tối thiểu 320', (await app()).video.width === 320);
+  await page.locator('#vwidth').fill('9999'); await page.locator('#vwidth').dispatchEvent('change');
+  check('tùy chọn: nhập quá lớn thì hạ xuống tối đa 4096', (await app()).video.width === 4096);
+  await page.locator('#vwidth').fill('1001'); await page.locator('#vwidth').dispatchEvent('change');
+  check('tùy chọn: số lẻ được làm tròn thành số chẵn (codec yêu cầu)', (await app()).video.width % 2 === 0);
+  await page.locator('#vwidth').fill('abc'); await page.locator('#vwidth').dispatchEvent('change');
+  check('tùy chọn: nhập chữ thì giữ giá trị cũ, không hỏng', Number.isInteger((await app()).video.width) && (await page.locator('#vwidth').inputValue()) === String((await app()).video.width));
+  await page.selectOption('#vaspect', '9:16');
+  await page.locator('#vwidth').fill('720'); await page.locator('#vwidth').dispatchEvent('change');
+  await page.selectOption('#vfps', '60');
+  await page.selectOption('#vmbps', '16');
+  cv = (await app()).video;
+  check('tùy chọn: dọc 9:16 720 × 1280, 60 khung/giây, 16 Mbps', cv.width === 720 && cv.height === 1280 && cv.fps === 60 && cv.bps === 16000000);
+  check('chất lượng: dòng tóm tắt theo cài đặt hiện tại', (await summary()) === '720 × 1280, 60 khung/giây, 16 Mbps');
+  await page.reload();
+  await loadOrdering();
+  cv = (await app()).video;
+  check('chất lượng: nhớ cài đặt tùy chọn sau khi mở lại', (await app()).quality === 'custom' && cv.width === 720 && cv.height === 1280 && cv.fps === 60);
+
+  // Video thật dùng cài đặt: kích thước khung, số khung/giây, bitrate và cỡ nhãn / chú thích theo khung
+  const oneStep = { truncated: false, parts: [{ id: 61, name: 'Đáy', order: 1, positions: cube(0, 0, 0, 200) }, { id: 62, name: 'Hông', order: null, positions: cube(500, 0, 0, 200) }] };
+  const oneTree = { nodes: [leaf(0), leaf(1)] };
+  await page.evaluate(() => {
+    window.__rec = {};
+    HTMLCanvasElement.prototype.captureStream = function (fps) { window.__rec.fps = fps; return {}; };
+    window.MediaRecorder = class {
+      constructor(stream, options) { window.__rec.bps = options.videoBitsPerSecond; window.__rec.mime = options.mimeType; }
+      start() {}
+      stop() { this.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop(); }
+      static isTypeSupported(type) { return type.indexOf('video/webm') === 0; }
+    };
+    window.VGD.__refreshVideoFormats();
+    window.VGD.__setNumbers({ on: true, style: 'leader' });
+  });
+  const recordWith = async (quality) => {
+    await page.evaluate((q) => window.VGD.__setExport({ quality: q }), quality);
+    await page.evaluate((d) => window.VGD.onTree(d), oneTree);
+    await page.evaluate((d) => window.VGD.onScene(d), oneStep);
+    await page.evaluate(() => { window.__calls = []; window.__rec = {}; });
+    await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+    let frame = null;
+    for (let i = 0; i < 120; i++) {
+      await page.waitForTimeout(100);
+      const d = await page.evaluate(() => window.VGD.__debug().lastDraw);
+      if (d && d.context === 'video' && d.canvasWidth) frame = d;
+      if ((await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video')) break;
+    }
+    return { frame, rec: await page.evaluate(() => window.__rec) };
+  };
+  let rec = await recordWith('standard');
+  check('video thật mức Chuẩn: khung 1920 × 1080, quay 30 khung/giây, 8 Mbps',
+    !!rec.frame && rec.frame.canvasWidth === 1920 && rec.frame.canvasHeight === 1080 && rec.rec.fps === 30 && rec.rec.bps === 8000000);
+  check('video thật: nhãn và chú thích lớn theo khung (1080p cao hơn 720p) và chú thích nằm trong khung',
+    !!rec.frame && rec.frame.height > 40 && rec.frame.height < 46 && rec.frame.captionY > 0 && rec.frame.captionY <= rec.frame.canvasHeight);
+  rec = await recordWith('custom');
+  check('video thật tùy chọn dọc: khung 720 × 1280, 60 khung/giây, 16 Mbps',
+    !!rec.frame && rec.frame.canvasWidth === 720 && rec.frame.canvasHeight === 1280 && rec.rec.fps === 60 && rec.rec.bps === 16000000);
+  check('video thật: khung dọc thì cỡ nhãn theo cạnh ngắn (720 → 28 px)', !!rec.frame && rec.frame.height > 27 && rec.frame.height < 30 && rec.frame.captionY <= rec.frame.canvasHeight);
+  await page.evaluate(() => window.VGD.__setExport({ quality: 'fast', palette: 'default', style: 'solid' }));
+  await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
+  await loadOrdering();
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');

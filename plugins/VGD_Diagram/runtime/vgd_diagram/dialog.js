@@ -16,18 +16,32 @@
     back_left: 3 * Math.PI / 4,
     back_right: Math.PI / 4
   };
-  // Style mặc định của SketchUp (giả lập): mặt xám trắng, cạnh đen, nền trắng khi xuất ảnh.
-  var FACE_COLOR = 0xf2f2f0;
-  var EDGE_COLOR = 0x1a1a1a;
-  var HOT_COLOR = 0xe8a25e;   // màu tô sáng khi trỏ vào dòng cây
+  // Bảng màu. Mặc định = style mặc định của SketchUp (giả lập): mặt xám trắng, cạnh đen, nền trắng khi xuất; khung 3D và nhãn theo theme giao diện (viewTag = false).
+  // face / edge / hot (màu ván đang lắp) / past (đã lắp) là màu three.js; bg, tagBg, tagText, border, caption là màu CSS / canvas.
+  var PALETTES = {
+    default: { bg: '#ffffff', viewBg: null, face: 0xf2f2f0, edge: 0x1a1a1a, hot: 0xe8a25e, past: 0xcfcfcb, tagBg: '#ffffff', tagText: '#222222', border: '#B48963', caption: '#222222', viewTag: false },
+    dark: { bg: '#1f2226', viewBg: '#1f2226', face: 0xb9bec4, edge: 0x0b0c0d, hot: 0xf2a65a, past: 0x5d646b, tagBg: '#2b3036', tagText: '#f2f2f2', border: '#e0b07a', caption: '#f2f2f2', viewTag: true },
+    blueprint: { bg: '#0f3a66', viewBg: '#0f3a66', face: 0x2a6fb0, edge: 0xe8f4ff, hot: 0xffd34d, past: 0x1c4f85, tagBg: '#0b2c4d', tagText: '#ffffff', border: '#8fd0ff', caption: '#ffffff', viewTag: true },
+    wood: { bg: '#f7f0e6', viewBg: '#f7f0e6', face: 0xe2c79b, edge: 0x4b3524, hot: 0xc4572a, past: 0xcdb78f, tagBg: '#fffaf1', tagText: '#3b2a1b', border: '#8a5a2b', caption: '#3b2a1b', viewTag: true },
+    blue: { bg: '#f3f6fb', viewBg: '#f3f6fb', face: 0xe3e9f2, edge: 0x1b2a41, hot: 0x2f7de1, past: 0xbcc7d8, tagBg: '#ffffff', tagText: '#14233a', border: '#2f7de1', caption: '#14233a', viewTag: true }
+  };
+  var DRAW_STYLES = ['solid', 'flat', 'wire']; // đặc (đổ bóng) | phẳng | chỉ khung cạnh
+  var EXPORT_KEY = 'vgd.diagram.export';
+  // Mức chất lượng video dựng sẵn (mbps = megabit mỗi giây).
+  var QUALITY = {
+    fast: { width: 1280, height: 720, fps: 30, mbps: 4 },
+    standard: { width: 1920, height: 1080, fps: 30, mbps: 8 },
+    high: { width: 1920, height: 1080, fps: 60, mbps: 14 },
+    ultra: { width: 2560, height: 1440, fps: 60, mbps: 24 }
+  };
+  var ASPECTS = { '16:9': [16, 9], '4:3': [4, 3], '1:1': [1, 1], '9:16': [9, 16], '21:9': [21, 9], free: null };
+  var BITRATES = [2, 4, 8, 16, 30];
+  var SIZE_MIN = 320;
+  var SIZE_MAX = 4096;
   var EDGE_ANGLE = 30;        // cạnh được vẽ khi hai mặt gấp nhau quá 30 độ
   var EXPORT_W = 1600;
   var EXPORT_H = 1200;
   var MAX_TAGS = 15;      // số nhãn tối đa trên một ảnh
-  var PAST_COLOR = 0xcfcfcb; // màu cấu kiện đã lắp ở bước trước
-  var VIDEO_W = 1280;
-  var VIDEO_H = 720;
-  var VIDEO_FPS = 30;
   var MOVE_SECONDS = 0.9;    // thời gian một cấu kiện bay vào chỗ
   var HOLD_SECONDS = 0.7;    // thời gian giữ hình sau mỗi bước
   var END_HOLD_SECONDS = 2;  // thời gian giữ hình lắp hoàn chỉnh ở cuối video
@@ -77,6 +91,22 @@
   var numberStyleSelect = document.getElementById('number-style');
   var labels = [];        // {el, line, dot, part, number, name}: nhãn số đặt trên mô hình 3D
   var NUMBER_KEY = 'vgd.diagram.numbers';
+  var paletteSelect = document.getElementById('palette');
+  var styleSelect = document.getElementById('draw-style');
+  var colorHot = document.getElementById('color-hot');
+  var colorLabel = document.getElementById('color-label');
+  var transparentBox = document.getElementById('transparent');
+  var qualitySelect = document.getElementById('quality');
+  var customVideo = document.getElementById('custom-video');
+  var aspectSelect = document.getElementById('vaspect');
+  var widthInput = document.getElementById('vwidth');
+  var heightInput = document.getElementById('vheight');
+  var fpsSelect = document.getElementById('vfps');
+  var mbpsSelect = document.getElementById('vmbps');
+  var videoSummary = document.getElementById('video-summary');
+  var exportSettings = loadExportSettings(); // {palette, style, hot, label, transparent, quality, custom}: lưu lại cho lần mở sau
+  var palette = effectiveColors();           // màu đang dùng (bảng màu + màu riêng)
+  var exportTransparent = false;             // lần xuất ảnh hiện tại có nền trong suốt không (chỉ PNG)
   var PANEL_KEY = 'vgd.diagram.panel';
   var UNDO_LIMIT = 50;
   var PICK_HELP = 'Bấm từng cấu kiện theo thứ tự lắp. Giữ Shift để cho cùng bước với cấu kiện vừa bấm.';
@@ -685,6 +715,178 @@
     return out;
   }
 
+  // ---------- Bảng màu, kiểu vẽ, chất lượng video ----------
+
+  function defaultExportSettings() {
+    return { palette: 'default', style: 'solid', hot: null, label: null, transparent: false, quality: 'fast',
+      custom: { aspect: '16:9', width: 1920, height: 1080, fps: 30, mbps: 8 } };
+  }
+
+  function validColor(value) {
+    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+  }
+
+  // Kích thước hợp lệ: số nguyên chẵn (bộ mã hóa video yêu cầu) trong [SIZE_MIN, SIZE_MAX]; không phải số thì dùng fallback.
+  function clampSize(value, fallback) {
+    var number = Number(value);
+    if (!isFinite(number) || value === null || value === '') number = fallback;
+    return clamp(Math.round(number / 2) * 2, SIZE_MIN, SIZE_MAX);
+  }
+
+  function sanitizeExport(raw) {
+    var d = defaultExportSettings();
+    var c = raw.custom || {};
+    return {
+      palette: PALETTES[raw.palette] ? raw.palette : d.palette,
+      style: DRAW_STYLES.indexOf(raw.style) !== -1 ? raw.style : d.style,
+      hot: validColor(raw.hot),
+      label: validColor(raw.label),
+      transparent: raw.transparent === true,
+      quality: QUALITY[raw.quality] || raw.quality === 'custom' ? raw.quality : d.quality,
+      custom: {
+        aspect: Object.prototype.hasOwnProperty.call(ASPECTS, c.aspect) ? c.aspect : d.custom.aspect,
+        width: clampSize(c.width, d.custom.width),
+        height: clampSize(c.height, d.custom.height),
+        fps: Number(c.fps) === 60 ? 60 : 30,
+        mbps: BITRATES.indexOf(Number(c.mbps)) !== -1 ? Number(c.mbps) : d.custom.mbps
+      }
+    };
+  }
+
+  function loadExportSettings() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(EXPORT_KEY) || 'null');
+      if (raw) return sanitizeExport(raw);
+    } catch (e) { /* không đọc được thì dùng mặc định */ }
+    return defaultExportSettings();
+  }
+
+  function saveExportSettings() {
+    try { window.localStorage.setItem(EXPORT_KEY, JSON.stringify(exportSettings)); } catch (e) { /* bỏ qua */ }
+  }
+
+  // Màu đang dùng: bảng màu đã chọn, ghi đè bằng màu ván đang lắp và màu nhãn riêng nếu có.
+  function effectiveColors() {
+    var colors = Object.assign({}, PALETTES[exportSettings.palette] || PALETTES.default);
+    if (exportSettings.hot) colors.hot = parseInt(exportSettings.hot.slice(1), 16);
+    if (exportSettings.label) colors.border = exportSettings.label;
+    return colors;
+  }
+
+  function hexString(number) {
+    return '#' + ('000000' + number.toString(16)).slice(-6);
+  }
+
+  // Kích thước, số khung hình và bitrate video theo mức chất lượng đang chọn.
+  function videoSettings() {
+    var base = exportSettings.quality === 'custom' ? exportSettings.custom : QUALITY[exportSettings.quality];
+    return { width: base.width, height: base.height, fps: base.fps === 60 ? 60 : 30, bps: base.mbps * 1000000 };
+  }
+
+  function makeMaterial() {
+    var options = { color: palette.face, side: THREE.DoubleSide };
+    if (exportSettings.style === 'flat') return new THREE.MeshBasicMaterial(options);
+    if (exportSettings.style === 'wire') {
+      options.visible = false; // chỉ vẽ cạnh; mảnh vẫn bấm chọn được (tia chọn không xét visible)
+      return new THREE.MeshBasicMaterial(options);
+    }
+    return new THREE.MeshLambertMaterial(options);
+  }
+
+  // Tô một mảnh. Kiểu Khung cạnh không có mặt để tô nên màu tô (đang lắp, đã lắp) đổi sang màu cạnh.
+  function paintPart(part, hex) {
+    part.material.color.setHex(hex);
+    part.edges.material.color.setHex(exportSettings.style === 'wire' && hex !== palette.face ? hex : palette.edge);
+  }
+
+  function setCssVar(name, value) {
+    if (value) stage.style.setProperty(name, value);
+    else stage.style.removeProperty(name);
+  }
+
+  // Áp dụng bảng màu và kiểu vẽ cho khung 3D (ảnh và video đọc palette / exportSettings lúc xuất).
+  // rebuild = true khi đổi kiểu vẽ (phải đổi vật liệu); chỉ đổi màu thì tô lại là đủ.
+  function applyAppearance(rebuild) {
+    palette = effectiveColors();
+    stage.style.background = palette.viewBg || '';
+    setCssVar('--tag-bg', palette.viewTag ? palette.tagBg : '');
+    setCssVar('--tag-text', palette.viewTag ? palette.tagText : '');
+    setCssVar('--tag-border', palette.viewTag || exportSettings.label ? palette.border : '');
+    if (!view) return;
+    view.parts.forEach(function (part) {
+      if (rebuild) {
+        var old = part.material;
+        part.material = makeMaterial();
+        part.mesh.material = part.material;
+        old.dispose();
+      }
+      paintPart(part, palette.face);
+    });
+    highlight(null);
+  }
+
+  function syncExportControls() {
+    paletteSelect.value = exportSettings.palette;
+    styleSelect.value = exportSettings.style;
+    colorHot.value = hexString(palette.hot);
+    colorLabel.value = validColor(palette.border) || '#b48963';
+    transparentBox.checked = exportSettings.transparent;
+    qualitySelect.value = exportSettings.quality;
+    var custom = exportSettings.custom;
+    customVideo.hidden = exportSettings.quality !== 'custom';
+    aspectSelect.value = custom.aspect;
+    widthInput.value = String(custom.width);
+    heightInput.value = String(custom.height);
+    fpsSelect.value = String(custom.fps);
+    mbpsSelect.value = String(custom.mbps);
+    var v = videoSettings();
+    videoSummary.textContent = v.width + ' × ' + v.height + ', ' + v.fps + ' khung/giây, ' + v.bps / 1000000 + ' Mbps';
+  }
+
+  // Đổi cài đặt xuất (một phần), kiểm tra lại, lưu, và cập nhật giao diện cùng khung 3D.
+  function applyExport(next) {
+    var merged = Object.assign({}, exportSettings, next);
+    if (next.custom) merged.custom = Object.assign({}, exportSettings.custom, next.custom);
+    var styleChanged = merged.style !== exportSettings.style;
+    exportSettings = sanitizeExport(merged);
+    saveExportSettings();
+    applyAppearance(styleChanged);
+    syncExportControls();
+    if (styleChanged && view) updateLabels();
+  }
+
+  // Đổi rộng hoặc cao: nếu tỉ lệ không phải Tự do thì cạnh kia đổi theo.
+  function changeVideoSize(which) {
+    var input = which === 'width' ? widthInput : heightInput;
+    var text = input.value.trim();
+    if (!/^\d+$/.test(text)) { syncExportControls(); return; }
+    var custom = exportSettings.custom;
+    var ratio = ASPECTS[custom.aspect];
+    var width = custom.width;
+    var height = custom.height;
+    if (which === 'width') {
+      width = clampSize(text);
+      if (ratio) {
+        height = clampSize(width * ratio[1] / ratio[0]);
+        width = clampSize(height * ratio[0] / ratio[1]); // nếu cao bị chặn ở giới hạn thì rộng theo lại
+      }
+    } else {
+      height = clampSize(text);
+      if (ratio) {
+        width = clampSize(height * ratio[0] / ratio[1]);
+        height = clampSize(width * ratio[1] / ratio[0]);
+      }
+    }
+    applyExport({ custom: { width: width, height: height } });
+  }
+
+  function changeVideoAspect() {
+    var ratio = ASPECTS[aspectSelect.value];
+    var custom = { aspect: aspectSelect.value };
+    if (ratio) custom.height = clampSize(exportSettings.custom.width * ratio[1] / ratio[0]);
+    applyExport({ custom: custom });
+  }
+
   // ---------- Hiển thị số: công tắc, 3 kiểu nhãn, bố trí tránh chồng nhau ----------
 
   function loadNumberSettings() {
@@ -925,11 +1127,11 @@
       var center = entry.geometry.boundingBox.getCenter(new THREE.Vector3());
       entry.geometry.translate(-center.x, -center.y, -center.z);
       entry.geometry.computeVertexNormals();
-      var material = new THREE.MeshLambertMaterial({ color: FACE_COLOR, side: THREE.DoubleSide });
+      var material = makeMaterial();
       var mesh = new THREE.Mesh(entry.geometry, material);
       // Cạnh đen như SketchUp: vẽ các cạnh gấp góc lớn hơn EDGE_ANGLE độ.
       var edgeGeometry = new THREE.EdgesGeometry(entry.geometry, EDGE_ANGLE);
-      var edgeMaterial = new THREE.LineBasicMaterial({ color: EDGE_COLOR });
+      var edgeMaterial = new THREE.LineBasicMaterial({ color: palette.edge });
       var edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
       mesh.add(edges);
       view.scene.add(mesh);
@@ -1159,7 +1361,7 @@
     if (!view) return;
     view.parts.forEach(function (part) {
       var on = !!ids && part.id !== null && part.id !== undefined && ids.indexOf(part.id) !== -1;
-      part.material.color.setHex(on ? HOT_COLOR : FACE_COLOR);
+      paintPart(part, on ? palette.hot : palette.face);
     });
   }
 
@@ -1201,8 +1403,8 @@
       points.push(point);
     });
     var boxes = layoutLabels(points, numberSettings.style, W, H, u, 'Arial, sans-serif');
-    ctx.strokeStyle = '#B48963';
-    ctx.fillStyle = '#B48963';
+    ctx.strokeStyle = palette.border;
+    ctx.fillStyle = palette.border;
     ctx.lineWidth = 1.25 * u;
     boxes.forEach(function (b) { // đường dẫn vẽ trước để nhãn đè lên
       var end = b.leader ? leaderEnd(b) : null;
@@ -1226,12 +1428,12 @@
       ctx.arc(left + r, b.ly, r, Math.PI / 2, Math.PI * 1.5);
       ctx.arc(left + b.w - r, b.ly, r, -Math.PI / 2, Math.PI / 2);
       ctx.closePath();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = palette.tagBg;
       ctx.fill();
       ctx.lineWidth = 1.5 * u;
-      ctx.strokeStyle = '#B48963';
+      ctx.strokeStyle = palette.border;
       ctx.stroke();
-      ctx.fillStyle = '#222222';
+      ctx.fillStyle = palette.tagText;
       ctx.fillText(b.text, b.lx, b.ly + 0.5 * u);
       result.drawn += 1;
     });
@@ -1240,12 +1442,15 @@
   }
 
   // Chú thích dưới ảnh (tên cụm hoặc bước).
-  function drawCaption(ctx, text) {
-    ctx.fillStyle = '#222222';
-    ctx.font = 'bold 26px Arial, sans-serif';
+  // W x H là khung đang vẽ, scale là cỡ chữ so với ảnh xuất (1). Trả về vị trí dòng chữ (px từ trên xuống) để kiểm thử.
+  function drawCaption(ctx, text, W, H, scale) {
+    var y = H - 24 * scale;
+    ctx.fillStyle = palette.caption;
+    ctx.font = 'bold ' + (26 * scale) + 'px Arial, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(text, 30, EXPORT_H - 24);
+    ctx.fillText(text, 30 * scale, y);
+    return y;
   }
 
   // Đặt mỗi cấu kiện ở vị trí lắp (t = 0) hoặc tách ra (t = 1). tFor(part) trả về 0 hoặc 1.
@@ -1260,13 +1465,13 @@
   }
 
   function colorParts(colorFor) {
-    view.parts.forEach(function (part) { part.material.color.setHex(colorFor(part)); });
+    view.parts.forEach(function (part) { paintPart(part, colorFor(part)); });
   }
 
   function restoreParts() {
     view.parts.forEach(function (part) {
       part.mesh.visible = true;
-      part.material.color.setHex(FACE_COLOR);
+      paintPart(part, palette.face);
     });
   }
 
@@ -1276,7 +1481,7 @@
     var direction = part.center.clone().sub(from);
     var length = direction.length();
     if (length < 1) return;
-    var arrow = new THREE.ArrowHelper(direction.clone().normalize(), from, length * 0.9, HOT_COLOR,
+    var arrow = new THREE.ArrowHelper(direction.clone().normalize(), from, length * 0.9, palette.hot,
       Math.min(length * 0.25, 150), Math.min(length * 0.12, 80));
     view.scene.add(arrow);
     arrows.push(arrow);
@@ -1320,15 +1525,18 @@
     renderer.forceContextLoss();
   }
 
-  // Vẽ một ảnh: nền trắng, hình 3D, nhãn (nếu có) và chú thích (nếu có), rồi gửi về Ruby.
+  // Vẽ một ảnh: nền (theo bảng màu, hoặc trong suốt với PNG), hình 3D, nhãn (nếu có) và chú thích (nếu có), rồi gửi về Ruby.
   function captureView(ctx, out, renderer, glCanvas, camera, key, tagItems, caption) {
     renderer.render(view.scene, camera);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
+    ctx.clearRect(0, 0, EXPORT_W, EXPORT_H);
+    if (!exportTransparent) {
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
+    }
     ctx.drawImage(glCanvas, 0, 0);
     var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H, EXPORT_LABEL_SCALE, false);
-    exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height });
-    if (caption) drawCaption(ctx, caption);
+    exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height, bg: palette.bg, transparent: exportTransparent, border: palette.border });
+    if (caption) drawCaption(ctx, caption, EXPORT_W, EXPORT_H, 1);
     send('save_image', { key: key, data: out.toDataURL(imageMime, 0.92) });
   }
 
@@ -1353,6 +1561,7 @@
       return;
     }
     imageMime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+    exportTransparent = exportSettings.transparent && imageMime === 'image/png'; // JPG không có kênh trong suốt
     exportLog = [];
     var renderer = null;
     var arrows = [];
@@ -1360,11 +1569,12 @@
       renderer = new THREE.WebGLRenderer({
         canvas: document.createElement('canvas'),
         antialias: true,
-        preserveDrawingBuffer: true
+        preserveDrawingBuffer: true,
+        alpha: exportTransparent
       });
       renderer.setPixelRatio(1);
       renderer.setSize(EXPORT_W, EXPORT_H, false);
-      renderer.setClearColor(0xffffff, 1);
+      renderer.setClearColor(new THREE.Color(palette.bg), exportTransparent ? 0 : 1);
       var glCanvas = renderer.domElement;
       var out = document.createElement('canvas');
       out.width = EXPORT_W;
@@ -1396,7 +1606,7 @@
         if (members.length === 0) return;
         placeParts(function () { return 0; });
         showParts(function (part) { return members.indexOf(part) !== -1; });
-        colorParts(function () { return FACE_COLOR; });
+        colorParts(function () { return palette.face; });
         var tags = labels.filter(function (item) { return members.indexOf(item.part) !== -1; });
         captureView(ctx, out, renderer, glCanvas, iso, 'cum-' + padNumber(index + 1), tags, 'Cụm: ' + node.name);
         restoreParts();
@@ -1408,7 +1618,7 @@
         var isNow = function (part) { return part.order === k; };
         placeParts(function (part) { return isNow(part) ? 1 : 0; });
         showParts(function (part) { return isPast(part) || isNow(part); });
-        colorParts(function (part) { return isNow(part) ? HOT_COLOR : PAST_COLOR; });
+        colorParts(function (part) { return isNow(part) ? palette.hot : palette.past; });
         view.parts.forEach(function (part) { if (isNow(part)) addArrow(part, arrows); });
         var names = view.parts.filter(isNow).map(function (part) { return part.name; });
         var unique = names.filter(function (name, i) { return names.indexOf(name) === i; });
@@ -1491,12 +1701,13 @@
       antialias: true,
       preserveDrawingBuffer: true
     });
+    var quality = videoSettings();
     renderer.setPixelRatio(1);
-    renderer.setSize(VIDEO_W, VIDEO_H, false);
-    renderer.setClearColor(0xffffff, 1);
+    renderer.setSize(quality.width, quality.height, false);
+    renderer.setClearColor(new THREE.Color(palette.bg), 1);
     var canvas = document.createElement('canvas');
-    canvas.width = VIDEO_W;
-    canvas.height = VIDEO_H;
+    canvas.width = quality.width;
+    canvas.height = quality.height;
     var steps = stepOrders();
     var finish = (steps.length - 1) * STAGGER + DURATION;
     return {
@@ -1504,7 +1715,12 @@
       glCanvas: renderer.domElement,
       canvas: canvas,
       ctx: canvas.getContext('2d'),
-      camera: isoFrame(VIDEO_W / VIDEO_H),
+      camera: isoFrame(quality.width / quality.height),
+      width: quality.width,
+      height: quality.height,
+      fps: quality.fps,
+      bps: quality.bps,
+      scale: Math.min(quality.width, quality.height) / 720, // cỡ nhãn và chữ theo cạnh ngắn của khung (720 px = 1)
       arrows: [],
       arrowParts: [],
       ordered: ordered,
@@ -1534,7 +1750,7 @@
   function drawTimelineFrame(t, s) {
     placeParts(function (part) { return videoT(part, s, t); });
     showParts(function () { return true; });
-    colorParts(function () { return FACE_COLOR; });
+    colorParts(function () { return palette.face; });
 
     var flying = s.ordered.filter(function (part) {
       var p = clamp((t - s.steps.indexOf(part.order) * STAGGER) / DURATION, 0, 1);
@@ -1554,17 +1770,20 @@
 
     s.renderer.render(view.scene, s.camera);
     var ctx = s.ctx;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, VIDEO_W, VIDEO_H);
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, s.width, s.height);
     ctx.drawImage(s.glCanvas, 0, 0);
-    lastDraw = drawLabels(ctx, s.camera, labels, VIDEO_W, VIDEO_H, VIDEO_LABEL_SCALE, true);
+    lastDraw = drawLabels(ctx, s.camera, labels, s.width, s.height, VIDEO_LABEL_SCALE * s.scale, true);
     lastDraw.context = 'video';
+    lastDraw.canvasWidth = s.width;
+    lastDraw.canvasHeight = s.height;
+    var captionScale = 0.9 * s.scale;
     if (flying.length) {
       var names = flying.map(function (part) { return part.name; });
       var unique = names.filter(function (name, i) { return names.indexOf(name) === i; });
-      drawCaption(ctx, ('Đang lắp: ' + unique.join(', ')).slice(0, 90));
+      lastDraw.captionY = drawCaption(ctx, ('Đang lắp: ' + unique.join(', ')).slice(0, 90), s.width, s.height, captionScale);
     } else if (t >= s.finish) {
-      drawCaption(ctx, 'Lắp ráp hoàn chỉnh');
+      lastDraw.captionY = drawCaption(ctx, 'Lắp ráp hoàn chỉnh', s.width, s.height, captionScale);
     }
   }
 
@@ -1587,7 +1806,7 @@
     var chunks = [];
     var frameId = null;
     try {
-      var recorder = new MediaRecorder(s.canvas.captureStream(VIDEO_FPS), { mimeType: mime, videoBitsPerSecond: 4000000 });
+      var recorder = new MediaRecorder(s.canvas.captureStream(s.fps), { mimeType: mime, videoBitsPerSecond: s.bps });
       recorder.ondataavailable = function (event) {
         if (event.data && event.data.size) chunks.push(event.data);
       };
@@ -1616,7 +1835,7 @@
         frameId = requestAnimationFrame(tick);
       };
       frameId = requestAnimationFrame(tick);
-      setStatus('Đang quay video lắp ráp...');
+      setStatus('Đang quay video lắp ráp (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
     } catch (error) {
       recording = false;
       if (frameId) cancelAnimationFrame(frameId);
@@ -1717,6 +1936,20 @@
       numbers: { on: numberSettings.on, style: numberSettings.style },
       exportLog: exportLog,
       lastDraw: lastDraw,
+      appearance: {
+        palette: exportSettings.palette, style: exportSettings.style, quality: exportSettings.quality, transparent: exportSettings.transparent,
+        colors: { face: palette.face, edge: palette.edge, hot: palette.hot, past: palette.past, bg: palette.bg, border: palette.border },
+        stageBg: stage.style.background,
+        tagBg: stage.style.getPropertyValue('--tag-bg').trim(),
+        tagBorder: stage.style.getPropertyValue('--tag-border').trim(),
+        partFace: view && view.parts[0] ? view.parts[0].material.color.getHex() : null,
+        partEdge: view && view.parts[0] ? view.parts[0].edges.material.color.getHex() : null,
+        partColorsNow: view ? view.parts.map(function (part) { return part.material.color.getHex(); }) : [],
+        materials: view ? view.parts.map(function (part) { return part.material.type; }) : [],
+        visible: view ? view.parts.map(function (part) { return part.material.visible; }) : [],
+        edgesVisible: view ? view.parts.map(function (part) { return part.edges.visible; }) : [],
+        video: videoSettings()
+      },
       ordered: orderedParts().map(function (part) { return part.id; }),
       ranks: view ? view.parts.map(function (part) { return part.rank === undefined ? null : part.rank; }) : [],
       steps: playing ? playing.count : 0,
@@ -1740,6 +1973,7 @@
 
   window.VGD.__refreshVideoFormats = updateVideoFormats;
   window.VGD.__setNumbers = applyNumbers;
+  window.VGD.__setExport = applyExport;
   window.VGD.__layout = function (points, style, W, H, u) {
     return layoutLabels(points, style, W, H, u, 'Arial, sans-serif').map(function (b) {
       return { text: b.text, lx: b.lx, ly: b.ly, w: b.w, h: b.h, leader: b.leader, side: b.side, ax: b.ax, ay: b.ay, ex: b.ex, ey: b.ey };
@@ -1751,6 +1985,21 @@
   numberStyleSelect.addEventListener('change', function () { applyNumbers({ on: numberSettings.on, style: numberStyleSelect.value }); });
   applyNumbers(numberSettings);
   updateVideoFormats();
+
+  paletteSelect.addEventListener('change', function () { applyExport({ palette: paletteSelect.value }); });
+  styleSelect.addEventListener('change', function () { applyExport({ style: styleSelect.value }); });
+  colorHot.addEventListener('input', function () { applyExport({ hot: colorHot.value }); });
+  colorLabel.addEventListener('input', function () { applyExport({ label: colorLabel.value }); });
+  document.getElementById('colors-reset').addEventListener('click', function () { applyExport({ hot: null, label: null }); });
+  transparentBox.addEventListener('change', function () { applyExport({ transparent: transparentBox.checked }); });
+  qualitySelect.addEventListener('change', function () { applyExport({ quality: qualitySelect.value }); });
+  aspectSelect.addEventListener('change', changeVideoAspect);
+  widthInput.addEventListener('change', function () { changeVideoSize('width'); });
+  heightInput.addEventListener('change', function () { changeVideoSize('height'); });
+  fpsSelect.addEventListener('change', function () { applyExport({ custom: { fps: Number(fpsSelect.value) } }); });
+  mbpsSelect.addEventListener('change', function () { applyExport({ custom: { mbps: Number(mbpsSelect.value) } }); });
+  syncExportControls();
+  applyAppearance();
 
   tabTree.addEventListener('click', function () { selectPanel('tree', true); });
   tabSteps.addEventListener('click', function () { selectPanel('steps', true); });
