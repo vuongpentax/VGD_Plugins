@@ -405,6 +405,116 @@ function check(name, ok) {
       return ver.top >= brand.bottom - 1;
     }));
 
+  // ---- Số trên mô hình: công tắc Tắt/Bật và 3 kiểu (chấm số, nhãn "số. tên", nhãn có đường dẫn), dùng chung cho xuất ----
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.evaluate(() => localStorage.removeItem('vgd.diagram.numbers'));
+  await page.reload();
+  const trig = (x, y, z) => [x, y, z, x + 100, y, z, x, y + 100, z];
+  const numNames = ['Đáy', 'Hông', 'Nóc', 'Cánh có tay nắm dài'];
+  const numScene = { truncated: false, parts: numNames.map((name, i) => ({ id: 61 + i, name: name, order: i + 1,
+    positions: trig([0, 500, 0, 500][i], [0, 0, 500, 500][i], [0, 0, 0, 300][i]) })) };
+  const numTree = { nodes: numNames.map((name, i) => ({ key: 61 + i, name: name, count: 1, ids: [61 + i], order: i + 1, mixed: false, number: i + 1, children: [] })) };
+  const loadNumbers = async () => {
+    await page.evaluate((data) => window.VGD.onTree(data), numTree);
+    await page.evaluate((data) => window.VGD.onScene(data), numScene);
+    await page.waitForTimeout(200);
+  };
+  await loadNumbers();
+  const tagState = () => page.evaluate(() => {
+    const tags = [...document.querySelectorAll('#labels .tag')];
+    const shown = tags.filter((el) => el.style.display !== 'none');
+    const stage = document.querySelector('.view-stage').getBoundingClientRect();
+    const rects = shown.map((el) => el.getBoundingClientRect());
+    let overlap = false;
+    rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) overlap = true; }));
+    const lines = [...document.querySelectorAll('#leaders line')].filter((el) => el.style.display !== 'none');
+    const farFromBox = lines.filter((line, i) => {
+      const r = shown[i] ? shown[i].getBoundingClientRect() : null;
+      if (!r) return true;
+      const x = Number(line.getAttribute('x2')) + stage.left, y = Number(line.getAttribute('y2')) + stage.top;
+      const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+      return Math.hypot(dx, dy) > 2;
+    }).length;
+    return { texts: shown.map((el) => el.textContent), total: tags.length, shown: shown.length, overlap: overlap, lines: lines.length, farFromBox: farFromBox,
+      inside: rects.every((r) => r.left >= stage.left - 1 && r.right <= stage.right + 1 && r.top >= stage.top - 1 && r.bottom <= stage.bottom + 1),
+      on: document.getElementById('numbers-switch').getAttribute('aria-checked'), style: document.getElementById('number-style').value,
+      styleDisabled: document.getElementById('number-style').disabled };
+  });
+  let nums = await tagState();
+  check('số: mặc định bật, kiểu chấm số, nhãn chỉ có số 1..4',
+    nums.on === 'true' && nums.style === 'dot' && nums.texts.join(',') === '1,2,3,4' && nums.lines === 0);
+  await page.locator('#numbers-switch').click();
+  nums = await tagState();
+  check('số: tắt công tắc thì không nhãn nào hiện, ô chọn kiểu bị khóa, nút gạt báo tắt',
+    nums.on === 'false' && nums.shown === 0 && nums.styleDisabled && (await page.evaluate(() => window.VGD.__debug().shownLabels)) === 0);
+  await page.locator('#numbers-switch').click();
+  nums = await tagState();
+  check('số: bật lại thì nhãn hiện lại và ô chọn kiểu mở khóa', nums.on === 'true' && nums.shown === 4 && !nums.styleDisabled);
+  await page.selectOption('#number-style', 'name');
+  nums = await tagState();
+  check('số: kiểu nhãn "số. tên" hiện đúng chữ', nums.texts.join('|') === '1. Đáy|2. Hông|3. Nóc|4. Cánh có tay nắm dài');
+  await page.selectOption('#number-style', 'leader');
+  await page.waitForTimeout(150);
+  nums = await tagState();
+  check('số: kiểu nhãn có đường dẫn: mỗi nhãn một đường nối, chữ "số. tên"', nums.shown === 4 && nums.lines === 4 && nums.texts[0] === '1. Đáy');
+  check('số: nhãn có đường dẫn không chồng nhau và nằm trong khung 3D', !nums.overlap && nums.inside);
+  check('số: đầu đường dẫn chạm mép hộp nhãn (không lơ lửng)', nums.farFromBox === 0);
+  await page.reload();
+  await loadNumbers();
+  nums = await tagState();
+  check('số: nhớ lựa chọn sau khi mở lại (bật, nhãn có đường dẫn)', nums.on === 'true' && nums.style === 'leader' && nums.lines === 4);
+
+  // Hàm bố trí nhãn (thuần): tránh chồng nhau, trong khung, ổn định
+  const lay = await page.evaluate(() => {
+    const crowd = []; for (let i = 0; i < 8; i++) crowd.push({ x: 200 + i * 3, y: 150 + (i % 2) * 2, number: i + 1, name: 'Cánh ' + i });
+    const run = (style) => window.VGD.__layout(crowd, style, 640, 400, 1);
+    const boxes = run('leader');
+    let overlap = false;
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => {
+      if (Math.abs(a.lx - b.lx) < (a.w + b.w) / 2 && Math.abs(a.ly - b.ly) < (a.h + b.h) / 2) overlap = true;
+    }));
+    const dots = run('dot');
+    return { overlap: overlap, inside: boxes.every((b) => b.lx - b.w / 2 >= 0 && b.lx + b.w / 2 <= 640 && b.ly - b.h / 2 >= 0 && b.ly + b.h / 2 <= 400),
+      leaders: boxes.every((b) => b.leader), stable: JSON.stringify(boxes) === JSON.stringify(run('leader')),
+      dotAtAnchor: dots.every((b, i) => b.lx === crowd[i].x && b.ly === crowd[i].y && b.w === 22 && b.h === 22 && !b.leader) };
+  });
+  check('bố trí: 8 nhãn chụm một chỗ vẫn không chồng nhau', !lay.overlap);
+  check('bố trí: mọi nhãn nằm trong khung', lay.inside);
+  check('bố trí: cùng đầu vào cho cùng kết quả (không giật)', lay.stable);
+  check('bố trí: kiểu chấm đặt ngay tại điểm neo, không đường dẫn', lay.dotAtAnchor && lay.leaders);
+
+  // Cỡ nhỏ nhất: thanh công tắc nằm trong khung 3D và nhãn có đường dẫn không bị nó che
+  await page.setViewportSize({ width: 720, height: 560 });
+  await page.waitForTimeout(250);
+  const barState = await page.evaluate(() => {
+    const stage = document.querySelector('.view-stage').getBoundingClientRect();
+    const bar = document.querySelector('.number-bar').getBoundingClientRect();
+    const tags = [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.getBoundingClientRect());
+    return { inside: bar.left >= stage.left && bar.right <= stage.right && bar.top >= stage.top && bar.bottom <= stage.bottom,
+      covered: tags.filter((r) => r.left < bar.right && bar.left < r.right && r.top < bar.bottom && bar.top < r.bottom).length, shown: tags.length };
+  });
+  check('số: ở cỡ 720 × 560 thanh công tắc nằm trong khung 3D và không che nhãn', barState.inside && barState.covered === 0 && barState.shown === 4);
+  await page.setViewportSize({ width: 980, height: 680 });
+
+  // Xuất ảnh dùng chung cài đặt: tắt thì ảnh không có nhãn; kiểu chấm không có đường dẫn; kiểu đường dẫn có đường nối
+  const exportLog = async (style, on) => {
+    await page.evaluate(([st, enabled]) => window.VGD.__setNumbers({ on: enabled, style: st }), [style, on]);
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
+    return page.evaluate(() => ({ log: window.VGD.__debug().exportLog, shots: window.__calls.filter((c) => c.name === 'save_image').map((c) => JSON.parse(c.args[0]).data) }));
+  };
+  const withLeader = await exportLog('leader', true);
+  const overview = withLeader.log.filter((e) => ['truoc', 'phai', 'tren', 'iso'].includes(e.key));
+  check('xuất: kiểu đường dẫn: 4 ảnh tổng quan đều vẽ đủ 4 nhãn kèm 4 đường nối', overview.length === 4 && overview.every((e) => e.drawn === 4 && e.leaders === 4));
+  const withDot = await exportLog('dot', true);
+  check('xuất: kiểu chấm: có nhãn nhưng không có đường nối', withDot.log.every((e) => e.drawn > 0 && e.leaders === 0));
+  const withName = await exportLog('name', true);
+  check('xuất: kiểu "số. tên": vẽ đủ nhãn, không đường nối', withName.log.filter((e) => e.key === 'iso').every((e) => e.drawn === 4 && e.leaders === 0));
+  const withoutNumbers = await exportLog('leader', false);
+  check('xuất: tắt số thì mọi ảnh không có nhãn nào', withoutNumbers.log.length > 0 && withoutNumbers.log.every((e) => e.drawn === 0 && e.leaders === 0));
+  check('xuất: ảnh có số khác ảnh không số', withDot.shots[3] !== withoutNumbers.shots[3] && withDot.shots[3] !== withLeader.shots[3]);
+  await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');

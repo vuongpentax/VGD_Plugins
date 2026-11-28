@@ -67,7 +67,15 @@
   var playing = null;     // {start, count} khi đang phát lắp ráp
   var treeNodes = [];     // cây hiện tại (có số nhãn)
   var labelLayer = document.getElementById('labels');
-  var labels = [];        // {el, part}: nhãn số đặt trên mô hình 3D
+  var leaderLayer = document.getElementById('leaders');
+  var numbersSwitch = document.getElementById('numbers-switch');
+  var numberStyleSelect = document.getElementById('number-style');
+  var labels = [];        // {el, line, dot, part, number, name}: nhãn số đặt trên mô hình 3D
+  var NUMBER_KEY = 'vgd.diagram.numbers';
+  var NUMBER_STYLES = ['dot', 'name', 'leader']; // chấm số | nhãn "số. tên" | nhãn có đường dẫn
+  var NAME_MAX = 24;      // tên dài hơn thì cắt bớt trên nhãn
+  var numberSettings = loadNumberSettings(); // {on, style}: dùng chung cho khung 3D, ảnh và video xuất
+  var exportLog = [];     // chỉ để kiểm thử: số nhãn và đường dẫn đã vẽ trên từng ảnh xuất
   var recording = false;  // đang quay video
   var imageMime = 'image/png'; // định dạng ảnh đang xuất (PNG hoặc JPEG)
   var explodeSettings = {};    // id cấu kiện -> {dir, distance}: hướng và khoảng cách tách riêng từng cụm
@@ -266,9 +274,146 @@
     return out;
   }
 
+  // ---------- Hiển thị số: công tắc, 3 kiểu nhãn, bố trí tránh chồng nhau ----------
+
+  function loadNumberSettings() {
+    var saved = { on: true, style: 'dot' };
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(NUMBER_KEY) || 'null');
+      if (raw) {
+        saved.on = raw.on !== false;
+        if (NUMBER_STYLES.indexOf(raw.style) !== -1) saved.style = raw.style;
+      }
+    } catch (e) { /* không đọc được thì dùng mặc định */ }
+    return saved;
+  }
+
+  function saveNumberSettings() {
+    try { window.localStorage.setItem(NUMBER_KEY, JSON.stringify(numberSettings)); } catch (e) { /* bỏ qua */ }
+  }
+
+  function applyNumbers(next) {
+    numberSettings = { on: !!next.on, style: NUMBER_STYLES.indexOf(next.style) !== -1 ? next.style : 'dot' };
+    numbersSwitch.setAttribute('aria-checked', String(numberSettings.on));
+    numberStyleSelect.value = numberSettings.style;
+    numberStyleSelect.disabled = !numberSettings.on;
+    saveNumberSettings();
+    if (view) updateLabels();
+  }
+
+  // Chữ trên nhãn: chỉ số, hoặc "số. tên" (tên dài thì cắt).
+  function labelText(point, style) {
+    if (style === 'dot') return String(point.number);
+    var name = String(point.name || '');
+    if (name.length > NAME_MAX) name = name.slice(0, NAME_MAX - 1) + '…';
+    return point.number + '. ' + name;
+  }
+
+  var measureContext = document.createElement('canvas').getContext('2d');
+  var widthCache = {};
+  function textWidth(text, font) {
+    var key = font + '|' + text;
+    if (widthCache[key] === undefined) {
+      measureContext.font = font;
+      widthCache[key] = measureContext.measureText(text).width;
+    }
+    return widthCache[key];
+  }
+
+  // Bố trí các nhãn trên khung W x H (đơn vị u: 1 = khung 3D, 2 = ảnh xuất).
+  // points: {x, y, number, name} (điểm neo trên màn hình). Trả về mỗi nhãn {text, lx, ly, w, h, ax, ay, leader}, lx/ly là tâm nhãn.
+  // Kiểu chấm và "số. tên": nhãn đặt ngay tại điểm neo. Kiểu có đường dẫn: nhãn đẩy ra xa tâm cụm, rồi dịch tránh nhau, luôn nằm trong khung
+  // và né vùng avoid {x, y, w, h} (thanh điều khiển ở góc trên trái khung 3D; không có thì bỏ trống).
+  function layoutLabels(points, style, W, H, u, family, avoid) {
+    var font = 'bold ' + (12 * u) + 'px ' + family;
+    var h = 22 * u;
+    var boxes = points.map(function (p) {
+      var text = labelText(p, style);
+      return { text: text, ax: p.x, ay: p.y, lx: p.x, ly: p.y, h: h, leader: style === 'leader',
+        w: Math.max(22 * u, textWidth(text, font) + 12 * u) };
+    });
+    if (style !== 'leader' || boxes.length === 0) return boxes;
+
+    var cx = 0, cy = 0;
+    boxes.forEach(function (b) { cx += b.ax; cy += b.ay; });
+    cx /= boxes.length;
+    cy /= boxes.length;
+    boxes.forEach(function (b, i) {
+      var dx = b.ax - cx, dy = b.ay - cy;
+      var length = Math.hypot(dx, dy);
+      if (length < 1) { // trùng tâm cụm: xòe đều theo góc, để các nhãn không chồng lên nhau ngay từ đầu
+        var angle = i * 2.399963; // góc vàng
+        dx = Math.cos(angle);
+        dy = Math.sin(angle);
+      } else {
+        dx /= length;
+        dy /= length;
+      }
+      var reach = Math.min(b.w / 2 / (Math.abs(dx) || 1e-6), b.h / 2 / (Math.abs(dy) || 1e-6)); // từ tâm nhãn tới mép nhãn theo hướng đó
+      b.lx = b.ax + dx * (26 * u + reach);
+      b.ly = b.ay + dy * (26 * u + reach);
+    });
+    var clamp = function (b) {
+      b.lx = Math.max(b.w / 2, Math.min(W - b.w / 2, b.lx));
+      b.ly = Math.max(b.h / 2, Math.min(H - b.h / 2, b.ly));
+    };
+    boxes.forEach(clamp);
+    var gap = 4 * u;
+    for (var pass = 0; pass < 60; pass++) {
+      var moved = false;
+      if (avoid) boxes.forEach(function (b) { // vùng cấm nằm ở góc trên trái: đẩy nhãn xuống hoặc sang phải, theo hướng ít phải dịch hơn
+        if (b.lx + b.w / 2 <= avoid.x - gap || b.lx - b.w / 2 >= avoid.x + avoid.w + gap ||
+            b.ly + b.h / 2 <= avoid.y - gap || b.ly - b.h / 2 >= avoid.y + avoid.h + gap) return;
+        var down = avoid.y + avoid.h + gap + b.h / 2 - b.ly;
+        var right = avoid.x + avoid.w + gap + b.w / 2 - b.lx;
+        if (down <= right) b.ly += down; else b.lx += right;
+        clamp(b);
+        moved = true;
+      });
+      for (var i = 0; i < boxes.length; i++) {
+        for (var j = i + 1; j < boxes.length; j++) {
+          var a = boxes[i], b = boxes[j];
+          var ox = (a.w + b.w) / 2 + gap - Math.abs(a.lx - b.lx);
+          var oy = (a.h + b.h) / 2 + gap - Math.abs(a.ly - b.ly);
+          if (ox <= 0 || oy <= 0) continue;
+          moved = true;
+          if (oy <= ox) { // đẩy theo chiều dọc (ít phải dịch hơn)
+            var sy = a.ly === b.ly ? 1 : Math.sign(b.ly - a.ly);
+            a.ly -= sy * oy / 2; b.ly += sy * oy / 2;
+          } else {
+            var sx = a.lx === b.lx ? 1 : Math.sign(b.lx - a.lx);
+            a.lx -= sx * ox / 2; b.lx += sx * ox / 2;
+          }
+          clamp(a);
+          clamp(b);
+        }
+      }
+      if (!moved) break;
+    }
+    return boxes;
+  }
+
+  // Điểm trên mép nhãn gần điểm neo nhất (đầu kia của đường dẫn). Neo nằm trong nhãn thì không cần đường.
+  function leaderEnd(b) {
+    var x = Math.max(b.lx - b.w / 2, Math.min(b.lx + b.w / 2, b.ax));
+    var y = Math.max(b.ly - b.h / 2, Math.min(b.ly + b.h / 2, b.ay));
+    return (x === b.ax && y === b.ay) ? null : { x: x, y: y };
+  }
+
+  var labelFont = null;
+  function viewFontFamily() {
+    if (!labelFont) labelFont = window.getComputedStyle(document.body).fontFamily || 'sans-serif';
+    return labelFont;
+  }
+
+  function svgElement(name) {
+    return document.createElementNS('http://www.w3.org/2000/svg', name);
+  }
+
   // Đặt nhãn số lên cấu kiện đầu tiên của mỗi nhóm có số.
   function rebuildLabels() {
     labelLayer.textContent = '';
+    leaderLayer.textContent = '';
     labels = [];
     if (!view) return;
     numberedNodes(treeNodes, []).forEach(function (node) {
@@ -278,27 +423,64 @@
       el.className = 'tag';
       el.textContent = String(node.number);
       labelLayer.append(el);
-      labels.push({ el: el, part: part });
+      var line = svgElement('line');
+      var dot = svgElement('circle');
+      dot.setAttribute('r', '3');
+      leaderLayer.append(line, dot);
+      labels.push({ el: el, line: line, dot: dot, part: part, number: node.number, name: node.name });
     });
+    updateLabels();
   }
 
-  // Đổi vị trí nhãn theo camera: nhãn ở sau camera thì ẩn.
+  function hideLabel(item) {
+    item.el.style.display = 'none';
+    item.line.style.display = 'none';
+    item.dot.style.display = 'none';
+  }
+
+  // Đổi vị trí nhãn theo camera: nhãn ở sau camera hoặc khi tắt số thì ẩn.
   function updateLabels() {
     var width = canvas.clientWidth;
     var height = canvas.clientHeight;
     var anchor = new THREE.Vector3();
+    var shown = [];
+    var points = [];
     labels.forEach(function (item) {
-      anchor.copy(item.part.mesh.position).project(view.camera);
-      var visible = anchor.z > -1 && anchor.z < 1;
-      item.el.style.display = visible ? '' : 'none';
-      if (!visible) return;
-      item.el.style.left = ((anchor.x + 1) / 2 * width) + 'px';
-      item.el.style.top = ((1 - anchor.y) / 2 * height) + 'px';
+      var visible = false;
+      if (numberSettings.on) {
+        anchor.copy(item.part.mesh.position).project(view.camera);
+        visible = anchor.z > -1 && anchor.z < 1;
+      }
+      if (!visible) { hideLabel(item); return; }
+      shown.push(item);
+      points.push({ x: (anchor.x + 1) / 2 * width, y: (1 - anchor.y) / 2 * height, number: item.number, name: item.name });
+    });
+    if (shown.length === 0) return;
+    var bar = document.querySelector('.number-bar');
+    var avoid = { x: bar.offsetLeft, y: bar.offsetTop, w: bar.offsetWidth, h: bar.offsetHeight };
+    var boxes = layoutLabels(points, numberSettings.style, width, height, 1, viewFontFamily(), avoid);
+    shown.forEach(function (item, i) {
+      var b = boxes[i];
+      if (item.el.textContent !== b.text) item.el.textContent = b.text;
+      item.el.style.display = '';
+      item.el.style.left = b.lx + 'px';
+      item.el.style.top = b.ly + 'px';
+      var end = b.leader ? leaderEnd(b) : null;
+      item.line.style.display = end ? '' : 'none';
+      item.dot.style.display = end ? '' : 'none';
+      if (!end) return;
+      item.line.setAttribute('x1', b.ax);
+      item.line.setAttribute('y1', b.ay);
+      item.line.setAttribute('x2', end.x);
+      item.line.setAttribute('y2', end.y);
+      item.dot.setAttribute('cx', b.ax);
+      item.dot.setAttribute('cy', b.ay);
     });
   }
 
   function clearParts() {
     labelLayer.textContent = '';
+    leaderLayer.textContent = '';
     labels = [];
     if (!view) return;
     view.parts.forEach(function (part) {
@@ -586,24 +768,54 @@
     return n < 10 ? '0' + n : String(n);
   }
 
-  // Vẽ một nhãn số lên ảnh xuất (vị trí theo camera của ảnh đang xuất).
-  function drawTag(ctx, camera, item) {
-    var anchor = new THREE.Vector3().copy(item.part.mesh.position).project(camera);
-    if (anchor.z < -1 || anchor.z > 1) return;
-    var x = (anchor.x + 1) / 2 * EXPORT_W;
-    var y = (1 - anchor.y) / 2 * EXPORT_H;
-    ctx.beginPath();
-    ctx.arc(x, y, 22, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 3;
+  // Vẽ các nhãn số lên ảnh hoặc khung video W x H (vị trí theo camera đang xuất), cùng kiểu và công tắc với khung 3D.
+  // Trả về số nhãn và số đường dẫn đã vẽ (kiểm thử đọc qua exportLog).
+  function drawLabels(ctx, camera, items, W, H) {
+    var result = { drawn: 0, leaders: 0 };
+    if (!numberSettings.on) return result;
+    var anchor = new THREE.Vector3();
+    var points = [];
+    items.forEach(function (item) {
+      anchor.copy(item.part.mesh.position).project(camera);
+      if (anchor.z < -1 || anchor.z > 1) return;
+      points.push({ x: (anchor.x + 1) / 2 * W, y: (1 - anchor.y) / 2 * H, number: item.number, name: item.name });
+    });
+    var boxes = layoutLabels(points, numberSettings.style, W, H, 2, 'Arial, sans-serif');
     ctx.strokeStyle = '#B48963';
-    ctx.stroke();
-    ctx.fillStyle = '#222222';
+    ctx.fillStyle = '#B48963';
+    ctx.lineWidth = 2.5;
+    boxes.forEach(function (b) { // đường dẫn vẽ trước để nhãn đè lên
+      var end = b.leader ? leaderEnd(b) : null;
+      if (!end) return;
+      ctx.beginPath();
+      ctx.moveTo(b.ax, b.ay);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(b.ax, b.ay, 6, 0, Math.PI * 2);
+      ctx.fill();
+      result.leaders += 1;
+    });
     ctx.font = 'bold 24px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(item.el.textContent, x, y + 1);
+    boxes.forEach(function (b) {
+      var r = b.h / 2;
+      var left = b.lx - b.w / 2;
+      ctx.beginPath(); // viên thuốc; w = h thì là hình tròn
+      ctx.arc(left + r, b.ly, r, Math.PI / 2, Math.PI * 1.5);
+      ctx.arc(left + b.w - r, b.ly, r, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#B48963';
+      ctx.stroke();
+      ctx.fillStyle = '#222222';
+      ctx.fillText(b.text, b.lx, b.ly + 1);
+      result.drawn += 1;
+    });
+    return result;
   }
 
   // Chú thích dưới ảnh (tên cụm hoặc bước).
@@ -693,7 +905,10 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
     ctx.drawImage(glCanvas, 0, 0);
-    tagItems.forEach(function (item) { drawTag(ctx, camera, item); });
+    exportLog.push({ key: key, drawn: 0, leaders: 0 });
+    var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H);
+    exportLog[exportLog.length - 1].drawn = drawn.drawn;
+    exportLog[exportLog.length - 1].leaders = drawn.leaders;
     if (caption) drawCaption(ctx, caption);
     send('save_image', { key: key, data: out.toDataURL(imageMime, 0.92) });
   }
@@ -703,9 +918,10 @@
     var warnings = [];
     var unassigned = labels.filter(function (item) { return item.part.order === null || item.part.order === undefined; }).length;
     if (unassigned) warnings.push(unassigned + ' nhóm chưa có thứ tự lắp.');
-    if (labels.length > MAX_TAGS) warnings.push('Tổng quan có ' + labels.length + ' nhãn (tối đa ' + MAX_TAGS + '), nên xuất theo cụm.');
+    var drawnLabels = numberSettings.on ? labels : []; // tắt số thì ảnh không có nhãn, không cần cảnh báo nhãn nhiều
+    if (drawnLabels.length > MAX_TAGS) warnings.push('Tổng quan có ' + drawnLabels.length + ' nhãn (tối đa ' + MAX_TAGS + '), nên xuất theo cụm.');
     stepOrders().forEach(function (k) {
-      var count = labels.filter(function (item) { return item.part.order === k; }).length;
+      var count = drawnLabels.filter(function (item) { return item.part.order === k; }).length;
       if (count > MAX_TAGS) warnings.push('Bước ' + k + ' có ' + count + ' nhãn, nên tách bước.');
     });
     return warnings;
@@ -718,6 +934,7 @@
       return;
     }
     imageMime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+    exportLog = [];
     var renderer = null;
     var arrows = [];
     try {
@@ -899,7 +1116,7 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, VIDEO_W, VIDEO_H);
     ctx.drawImage(s.glCanvas, 0, 0);
-    labels.forEach(function (item) { drawTag(ctx, s.camera, item); });
+    drawLabels(ctx, s.camera, labels, VIDEO_W, VIDEO_H);
     if (flying.length) {
       var names = flying.map(function (part) { return part.name; });
       var unique = names.filter(function (name, i) { return names.indexOf(name) === i; });
@@ -1097,6 +1314,9 @@
       playing: !!playing,
       slider: Number(slider.value),
       labels: labels.length,
+      shownLabels: labels.filter(function (item) { return item.el.style.display !== 'none'; }).length,
+      numbers: { on: numberSettings.on, style: numberSettings.style },
+      exportLog: exportLog,
       ordered: orderedParts().map(function (part) { return part.id; }),
       // Vị trí camera so với tâm nhìn, và độ dịch chuyển của từng cụm khi tách hết (100 %).
       camera: view ? [
@@ -1110,6 +1330,18 @@
       }) : []
     };
   };
+
+  window.VGD.__setNumbers = applyNumbers;
+  window.VGD.__layout = function (points, style, W, H, u) {
+    return layoutLabels(points, style, W, H, u, 'Arial, sans-serif').map(function (b) {
+      return { text: b.text, lx: b.lx, ly: b.ly, w: b.w, h: b.h, leader: b.leader };
+    });
+  };
+
+  numbersSwitch.addEventListener('click', function () { applyNumbers({ on: !numberSettings.on, style: numberSettings.style }); });
+  document.getElementById('numbers-label').addEventListener('click', function () { numbersSwitch.click(); });
+  numberStyleSelect.addEventListener('change', function () { applyNumbers({ on: numberSettings.on, style: numberStyleSelect.value }); });
+  applyNumbers(numberSettings);
 
   slider.addEventListener('input', function () {
     stopPlayback();

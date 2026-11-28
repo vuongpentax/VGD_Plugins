@@ -27,7 +27,7 @@
 - `ruby dev/test_scene.rb`: lấy hình học 3D từ model giả lập.
 - `ruby dev/test_formats.rb`: đuôi file và định dạng khi lưu.
 - `ruby dev/test_ffmpeg.rb`: ghép MP4 chạy nền và xóa khung hình bằng ffmpeg thật (cần ffmpeg trong PATH), kể cả tên có dấu `%`, đuôi viết hoa, tiến trình, hủy, ffmpeg đứng, đóng hộp thoại (dùng "ffmpeg giả" chạy chậm bằng `sh`; bộ hẹn giờ `UI.start_timer` do test điều khiển).
-- `node dev/test_ui.cjs`: giao diện, khung 3D, nhãn số, đề xuất thứ tự, xuất ảnh, cụm, bước, quay video, bố cục (980×680, 720×560, 1280×800), theme sáng / tối và giải phóng WebGL trong Chromium (Playwright có sẵn; WebGL chạy bằng swiftshader).
+- `node dev/test_ui.cjs`: giao diện, khung 3D, nhãn số (công tắc và 3 kiểu), đề xuất thứ tự, xuất ảnh, cụm, bước, quay video, bố cục (980×680, 720×560, 1280×800), theme sáng / tối và giải phóng WebGL trong Chromium (Playwright có sẵn; WebGL chạy bằng swiftshader).
 - `ruby tests/test_vgd_conventions.rb` (từ gốc repo) sau khi đổi tên, menu, toolbar.
 - CI: `.github/workflows/vgd-diagram-tests.yml` chạy các lệnh trên (cài ffmpeg, Playwright 1.63.0; `test_ui.cjs` nhận `VGD_PLAYWRIGHT_MODULE`). CI không thay thế kiểm tra trong SketchUp thật.
 
@@ -47,6 +47,7 @@
 - Xuất ảnh vẽ bằng three.js (style mặc định SketchUp giả lập), không gọi API camera/`write_image` của SketchUp.
 - Tên ảnh xuất chỉ gồm chữ thường, số và gạch ngang (kiểm tra ở `Dialog::IMAGE_KEY`).
 - Tối đa 15 nhãn trên một ảnh (`MAX_TAGS` trong `dialog.js`).
+- Số trên mô hình (`dialog.js`): `numberSettings {on, style}` (chấm số | số. tên | nhãn có đường dẫn) lưu `localStorage` khóa `vgd.diagram.numbers` (bọc try/catch), dùng chung cho khung 3D (`updateLabels`, DOM + SVG `#leaders`) và ảnh / video xuất (`drawLabels`). Cả hai gọi cùng hàm bố trí `layoutLabels` (thuần, đơn vị u: 1 khung 3D, 2 ảnh xuất): đổi cách bố trí thì sửa MỘT chỗ. Tắt số thì không vẽ nhãn nào, kể cả khi xuất. Kiểm thử đọc `VGD.__layout`, `VGD.__setNumbers`, `__debug().exportLog`.
 - Video lắp ráp quay bằng `MediaRecorder` từ canvas trong giao diện. Định dạng quay trực tiếp là webm (`VIDEO_EXT`); MP4 không quay trực tiếp, chỉ có qua chuỗi khung PNG rồi ghép bằng ffmpeg. Hàm lưu: `Dialog#save_video`. Đuôi file trong hộp lưu quyết định định dạng (`Dialog::resolve_format`, test ở `dev/test_formats.rb`).
 - Ảnh xuất: png hoặc jpg, chọn như video.
 - Tách rời (`dialog.js`): vị trí mọi cụm luôn qua `explodedOffset` (khung 3D, ảnh xuất, video dùng chung). Hướng và khoảng cách riêng từng cụm lưu trong `explodeSettings` theo id, chỉ trong phiên mở hộp thoại; khoảng cách `null` là tự động.

@@ -16,7 +16,16 @@
   <section class="view" aria-label="Mô hình 3D">
     <div class="view-stage">
       <canvas id="view" aria-label="Mô hình 3D của đối tượng"></canvas>
+      <svg id="leaders" class="leaders" aria-hidden="true"></svg>
       <div id="labels" class="labels" aria-hidden="true"></div>
+      <div class="number-bar" role="group" aria-label="Hiển thị số" title="Áp dụng cho cả ảnh và video xuất">
+        <span class="vgd-switch-item"><button type="button" id="numbers-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện số trên mô hình"></button><span id="numbers-label" class="vgd-switch-label">Số</span></span>
+        <select id="number-style" aria-label="Kiểu hiển thị số">
+          <option value="dot">Chấm số</option>
+          <option value="name">Số. tên</option>
+          <option value="leader">Nhãn có đường dẫn</option>
+        </select>
+      </div>
       <p id="view-msg" class="view-msg" role="status"></p>
     </div>
     <div class="view-controls">

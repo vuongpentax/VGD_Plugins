@@ -1,8 +1,18 @@
-# VGD Diagram 0.10.6-beta.1
+# VGD Diagram 0.11.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.11.0-beta.1 (công tắc và kiểu hiển thị số).** Thay đổi so với 0.10.6-beta.1:
+
+- **Công tắc Số:** góc trên trái khung 3D có nút gạt **Số** (bấm nút gạt hoặc chữ "Số"). Tắt thì khung 3D, ảnh và video xuất đều không có nhãn số.
+- **3 kiểu hiển thị:** **Chấm số** (như trước), **Số. tên** (ví dụ `2. Hông`, tên dài hơn 24 ký tự thì cắt), **Nhãn có đường dẫn** (nhãn dời ra ngoài, nối với cấu kiện bằng đường mảnh kèm chấm; các nhãn tự tránh chồng nhau, nằm trong khung và né thanh điều khiển).
+- **Dùng chung:** một lựa chọn cho khung 3D, ảnh (tổng quan, cụm, bước) và video. Lựa chọn được nhớ cho lần mở sau (lưu trong trình duyệt của hộp thoại; không lưu được thì dùng mặc định: bật, chấm số).
+- **Sửa kèm:** nhãn trong video trước đây tính vị trí theo khung ảnh 1600 × 1200 nên lệch trên khung video 1280 × 720; nay tính theo đúng khung video.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 131 (Chromium): công tắc, 3 kiểu, không chồng nhau và nằm trong khung, né thanh điều khiển ở cỡ 720 × 560, nhớ lựa chọn, ảnh xuất có / không nhãn / đường dẫn đúng. Đã thử phá phần né vùng cấm để chắc test bắt lỗi; đã xem ảnh chụp ở cỡ 980 × 680 và 720 × 560.
+- **Chưa kiểm tra trong SketchUp thật:** hiển thị trong HtmlDialog (phông chữ và độ rộng nhãn), cùng các mục của 0.10.5 và 0.10.6 ở dưới. Nhãn nhiều và dày vẫn có thể chạm nhau trong khung nhỏ (nên phóng to cửa sổ).
+- **Sắp tới (0.12.0):** cách đặt thứ tự lắp mới (bảng kéo thả, gom cùng bước, bấm lần lượt trên khung 3D).
 
 **0.10.6-beta.1 (bỏ qua đối tượng ẩn, ghép MP4 chạy nền, CSV an toàn, đối tượng khóa, CI).** Thay đổi so với 0.10.5-beta.1:
 
@@ -145,7 +155,7 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 - Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
 - **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
 - **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt từ 1 đến hết. Cấu kiện chưa có thứ tự theo thanh trượt.
-- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm.
+- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
 - Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
 - Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
 - Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
