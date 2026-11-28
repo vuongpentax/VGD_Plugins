@@ -89,6 +89,9 @@
   var NUMBER_STYLES = ['dot', 'name', 'leader']; // chấm số | nhãn "số. tên" | nhãn có đường dẫn
   var NAME_MAX = 24;      // tên dài hơn thì cắt bớt trên nhãn
   var numberSettings = loadNumberSettings(); // {on, style}: dùng chung cho khung 3D, ảnh và video xuất
+  var EXPORT_LABEL_SCALE = 2;    // cỡ nhãn trên ảnh xuất 1600 x 1200
+  var VIDEO_LABEL_SCALE = 1.3;   // cỡ nhãn trên video 1280 x 720 (nhỏ hơn ảnh, vì khung thấp hơn)
+  var lastDraw = null;    // chỉ để kiểm thử: lần vẽ nhãn gần nhất của video
   var exportLog = [];     // chỉ để kiểm thử: số nhãn và đường dẫn đã vẽ trên từng ảnh xuất
   var recording = false;  // đang quay video
   var imageMime = 'image/png'; // định dạng ảnh đang xuất (PNG hoặc JPEG)
@@ -728,81 +731,73 @@
     return widthCache[key];
   }
 
-  // Bố trí các nhãn trên khung W x H (đơn vị u: 1 = khung 3D, 2 = ảnh xuất).
-  // points: {x, y, number, name} (điểm neo trên màn hình). Trả về mỗi nhãn {text, lx, ly, w, h, ax, ay, leader}, lx/ly là tâm nhãn.
-  // Kiểu chấm và "số. tên": nhãn đặt ngay tại điểm neo. Kiểu có đường dẫn: nhãn đẩy ra xa tâm cụm, rồi dịch tránh nhau, luôn nằm trong khung
-  // và né vùng avoid {x, y, w, h} (thanh điều khiển ở góc trên trái khung 3D; không có thì bỏ trống).
+  // Bố trí các nhãn trên khung W x H (đơn vị u: 1 = khung 3D, 2 = ảnh xuất, 1,3 = video).
+  // points: {x, y, number, name}: điểm neo trên màn hình, kèm {rx, ry} (nếu có) là điểm dùng để SẮP XẾP nhãn; không có thì dùng x, y.
+  // Trả về mỗi nhãn {text, lx, ly, w, h, ax, ay, leader, side, ex, ey}: lx/ly là tâm nhãn, (ax, ay) là điểm neo, (ex, ey) là đầu đường nối ở mép nhãn.
+  // Kiểu chấm và "số. tên": nhãn đặt ngay tại điểm neo. Kiểu có đường dẫn: nhãn xếp thành HAI CỘT sát mép trái / phải khung và đứng yên,
+  // chỉ đường nối và chấm chạy theo cấu kiện (xem layoutSides). avoid {x, y, w, h}: vùng nhãn không được che (thanh điều khiển ở góc trên trái khung 3D).
   function layoutLabels(points, style, W, H, u, family, avoid) {
     var font = 'bold ' + (12 * u) + 'px ' + family;
     var h = 22 * u;
     var boxes = points.map(function (p) {
       var text = labelText(p, style);
-      return { text: text, ax: p.x, ay: p.y, lx: p.x, ly: p.y, h: h, leader: style === 'leader',
-        w: Math.max(22 * u, textWidth(text, font) + 12 * u) };
+      return { text: text, ax: p.x, ay: p.y, rx: p.rx === undefined ? p.x : p.rx, ry: p.ry === undefined ? p.y : p.ry,
+        lx: p.x, ly: p.y, h: h, leader: style === 'leader', w: Math.max(22 * u, textWidth(text, font) + 12 * u) };
     });
     if (style !== 'leader' || boxes.length === 0) return boxes;
+    return layoutSides(boxes, W, H, u, font, avoid);
+  }
 
-    var cx = 0, cy = 0;
-    boxes.forEach(function (b) { cx += b.ax; cy += b.ay; });
-    cx /= boxes.length;
-    cy /= boxes.length;
-    boxes.forEach(function (b, i) {
-      var dx = b.ax - cx, dy = b.ay - cy;
-      var length = Math.hypot(dx, dy);
-      if (length < 1) { // trùng tâm cụm: xòe đều theo góc, để các nhãn không chồng lên nhau ngay từ đầu
-        var angle = i * 2.399963; // góc vàng
-        dx = Math.cos(angle);
-        dy = Math.sin(angle);
-      } else {
-        dx /= length;
-        dy /= length;
-      }
-      var reach = Math.min(b.w / 2 / (Math.abs(dx) || 1e-6), b.h / 2 / (Math.abs(dy) || 1e-6)); // từ tâm nhãn tới mép nhãn theo hướng đó
-      b.lx = b.ax + dx * (26 * u + reach);
-      b.ly = b.ay + dy * (26 * u + reach);
-    });
-    var clamp = function (b) {
-      b.lx = Math.max(b.w / 2, Math.min(W - b.w / 2, b.lx));
-      b.ly = Math.max(b.h / 2, Math.min(H - b.h / 2, b.ly));
-    };
-    boxes.forEach(clamp);
+  // Tên dài quá thì cắt bớt (thêm …) cho vừa bề rộng chữ cho phép.
+  function fitText(text, font, maxWidth) {
+    if (textWidth(text, font) <= maxWidth) return text;
+    var cut = text;
+    while (cut.length > 1 && textWidth(cut + '…', font) > maxWidth) cut = cut.slice(0, -1);
+    return cut + '…';
+  }
+
+  // Hai cột nhãn: chia đều theo vị trí ngang của điểm tham chiếu (nửa bên trái vào cột trái, nửa còn lại vào cột phải), mỗi cột sát mép khung;
+  // trong cột xếp theo độ cao điểm tham chiếu để đường nối không bắt chéo nhau, nhãn nào cũng nằm gần độ cao cấu kiện của nó nhưng không chồng nhau.
+  function layoutSides(boxes, W, H, u, font, avoid) {
+    var margin = 8 * u;
     var gap = 4 * u;
-    for (var pass = 0; pass < 60; pass++) {
-      var moved = false;
-      if (avoid) boxes.forEach(function (b) { // vùng cấm nằm ở góc trên trái: đẩy nhãn xuống hoặc sang phải, theo hướng ít phải dịch hơn
-        if (b.lx + b.w / 2 <= avoid.x - gap || b.lx - b.w / 2 >= avoid.x + avoid.w + gap ||
-            b.ly + b.h / 2 <= avoid.y - gap || b.ly - b.h / 2 >= avoid.y + avoid.h + gap) return;
-        var down = avoid.y + avoid.h + gap + b.h / 2 - b.ly;
-        var right = avoid.x + avoid.w + gap + b.w / 2 - b.lx;
-        if (down <= right) b.ly += down; else b.lx += right;
-        clamp(b);
-        moved = true;
-      });
-      for (var i = 0; i < boxes.length; i++) {
-        for (var j = i + 1; j < boxes.length; j++) {
-          var a = boxes[i], b = boxes[j];
-          var ox = (a.w + b.w) / 2 + gap - Math.abs(a.lx - b.lx);
-          var oy = (a.h + b.h) / 2 + gap - Math.abs(a.ly - b.ly);
-          if (ox <= 0 || oy <= 0) continue;
-          moved = true;
-          if (oy <= ox) { // đẩy theo chiều dọc (ít phải dịch hơn)
-            var sy = a.ly === b.ly ? 1 : Math.sign(b.ly - a.ly);
-            a.ly -= sy * oy / 2; b.ly += sy * oy / 2;
-          } else {
-            var sx = a.lx === b.lx ? 1 : Math.sign(b.lx - a.lx);
-            a.lx -= sx * ox / 2; b.lx += sx * ox / 2;
-          }
-          clamp(a);
-          clamp(b);
-        }
+    var maxWidth = 0.36 * W; // hai cột cộng lại không quá 72% khung, chừa chỗ cho mô hình
+    boxes.forEach(function (b) {
+      b.text = fitText(b.text, font, maxWidth - 12 * u);
+      b.w = Math.max(22 * u, textWidth(b.text, font) + 12 * u);
+    });
+    var byX = boxes.map(function (b, i) { return i; }).sort(function (a, b) { return boxes[a].rx - boxes[b].rx || a - b; });
+    var leftCount = boxes.length === 1 ? (boxes[0].rx < W / 2 ? 1 : 0) : Math.floor(boxes.length / 2);
+    byX.forEach(function (index, rank) { boxes[index].side = rank < leftCount ? 'left' : 'right'; });
+    ['left', 'right'].forEach(function (side) {
+      var column = boxes.filter(function (b) { return b.side === side; });
+      if (column.length === 0) return;
+      column.forEach(function (b) { b.lx = side === 'left' ? margin + b.w / 2 : W - margin - b.w / 2; });
+      column.sort(function (a, b) { return a.ry - b.ry || boxes.indexOf(a) - boxes.indexOf(b); });
+      var h = column[0].h;
+      var low = margin + h / 2;
+      var high = H - margin - h / 2;
+      if (avoid && column.some(function (b) { return b.lx - b.w / 2 < avoid.x + avoid.w + gap && b.lx + b.w / 2 > avoid.x - gap; })) {
+        low = Math.max(low, avoid.y + avoid.h + gap + h / 2);
       }
-      if (!moved) break;
-    }
+      high = Math.max(high, low);
+      var step = column.length > 1 ? Math.min(h + gap, (high - low) / (column.length - 1)) : 0;
+      var y = column.map(function (b) { return Math.max(low, Math.min(high, b.ry)); });
+      for (var i = 1; i < y.length; i++) y[i] = Math.max(y[i], y[i - 1] + step);
+      y[y.length - 1] = Math.min(y[y.length - 1], high);
+      for (var j = y.length - 2; j >= 0; j--) y[j] = Math.min(y[j], y[j + 1] - step);
+      column.forEach(function (b, k) {
+        b.ly = Math.max(low, y[k]);
+        b.ex = side === 'left' ? b.lx + b.w / 2 : b.lx - b.w / 2; // đường nối vào mép trong của nhãn
+        b.ey = b.ly;
+      });
+    });
     return boxes;
   }
 
-  // Điểm trên mép nhãn gần điểm neo nhất (đầu kia của đường dẫn). Neo nằm trong nhãn thì không cần đường.
+  // Đầu đường nối ở mép nhãn: kiểu hai cột đã có sẵn (ex, ey); không thì lấy điểm trên mép gần điểm neo nhất.
   function leaderEnd(b) {
+    if (b.ex !== undefined) return { x: b.ex, y: b.ey };
     var x = Math.max(b.lx - b.w / 2, Math.min(b.lx + b.w / 2, b.ax));
     var y = Math.max(b.ly - b.h / 2, Math.min(b.ly + b.h / 2, b.ay));
     return (x === b.ax && y === b.ay) ? null : { x: x, y: y };
@@ -851,6 +846,7 @@
     var width = canvas.clientWidth;
     var height = canvas.clientHeight;
     var anchor = new THREE.Vector3();
+    var reference = new THREE.Vector3();
     var shown = [];
     var points = [];
     labels.forEach(function (item) {
@@ -863,7 +859,10 @@
       }
       if (!visible) { hideLabel(item); return; }
       shown.push(item);
-      points.push({ x: (anchor.x + 1) / 2 * width, y: (1 - anchor.y) / 2 * height, number: shownNumber, name: item.name });
+      // Vị trí sắp xếp nhãn lấy theo chỗ LẮP (không theo chỗ đang tách), để chữ đứng yên khi kéo Tách rời; đường nối thì tới vị trí hiện tại.
+      reference.copy(item.part.center).project(view.camera);
+      points.push({ x: (anchor.x + 1) / 2 * width, y: (1 - anchor.y) / 2 * height, number: shownNumber, name: item.name,
+        rx: (reference.x + 1) / 2 * width, ry: (1 - reference.y) / 2 * height });
     });
     if (shown.length === 0) return;
     var bar = document.querySelector('.number-bar');
@@ -1182,21 +1181,29 @@
   }
 
   // Vẽ các nhãn số lên ảnh hoặc khung video W x H (vị trí theo camera đang xuất), cùng kiểu và công tắc với khung 3D.
-  // Trả về số nhãn và số đường dẫn đã vẽ (kiểm thử đọc qua exportLog).
-  function drawLabels(ctx, camera, items, W, H) {
-    var result = { drawn: 0, leaders: 0 };
+  // u là cỡ nhãn (2 cho ảnh 1600 x 1200, 1,3 cho video 1280 x 720). assembled = true (video): sắp xếp nhãn theo chỗ lắp để chữ đứng yên
+  // suốt video, đường nối vẫn tới vị trí đang bay. Trả về số nhãn, số đường dẫn, chiều cao nhãn và các hộp đã vẽ (kiểm thử đọc qua exportLog / lastDraw).
+  function drawLabels(ctx, camera, items, W, H, u, assembled) {
+    var result = { drawn: 0, leaders: 0, height: 22 * u, boxes: [] };
     if (!numberSettings.on) return result;
     var anchor = new THREE.Vector3();
+    var reference = new THREE.Vector3();
     var points = [];
     items.forEach(function (item) {
       anchor.copy(item.part.mesh.position).project(camera);
       if (anchor.z < -1 || anchor.z > 1) return;
-      points.push({ x: (anchor.x + 1) / 2 * W, y: (1 - anchor.y) / 2 * H, number: item.number, name: item.name });
+      var point = { x: (anchor.x + 1) / 2 * W, y: (1 - anchor.y) / 2 * H, number: item.number, name: item.name };
+      if (assembled) {
+        reference.copy(item.part.center).project(camera);
+        point.rx = (reference.x + 1) / 2 * W;
+        point.ry = (1 - reference.y) / 2 * H;
+      }
+      points.push(point);
     });
-    var boxes = layoutLabels(points, numberSettings.style, W, H, 2, 'Arial, sans-serif');
+    var boxes = layoutLabels(points, numberSettings.style, W, H, u, 'Arial, sans-serif');
     ctx.strokeStyle = '#B48963';
     ctx.fillStyle = '#B48963';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 1.25 * u;
     boxes.forEach(function (b) { // đường dẫn vẽ trước để nhãn đè lên
       var end = b.leader ? leaderEnd(b) : null;
       if (!end) return;
@@ -1205,11 +1212,11 @@
       ctx.lineTo(end.x, end.y);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(b.ax, b.ay, 6, 0, Math.PI * 2);
+      ctx.arc(b.ax, b.ay, 3 * u, 0, Math.PI * 2);
       ctx.fill();
       result.leaders += 1;
     });
-    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.font = 'bold ' + (12 * u) + 'px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     boxes.forEach(function (b) {
@@ -1221,13 +1228,14 @@
       ctx.closePath();
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 1.5 * u;
       ctx.strokeStyle = '#B48963';
       ctx.stroke();
       ctx.fillStyle = '#222222';
-      ctx.fillText(b.text, b.lx, b.ly + 1);
+      ctx.fillText(b.text, b.lx, b.ly + 0.5 * u);
       result.drawn += 1;
     });
+    result.boxes = boxes.map(function (b) { return { lx: b.lx, ly: b.ly, ax: b.ax, ay: b.ay }; });
     return result;
   }
 
@@ -1318,10 +1326,8 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
     ctx.drawImage(glCanvas, 0, 0);
-    exportLog.push({ key: key, drawn: 0, leaders: 0 });
-    var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H);
-    exportLog[exportLog.length - 1].drawn = drawn.drawn;
-    exportLog[exportLog.length - 1].leaders = drawn.leaders;
+    var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H, EXPORT_LABEL_SCALE, false);
+    exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height });
     if (caption) drawCaption(ctx, caption);
     send('save_image', { key: key, data: out.toDataURL(imageMime, 0.92) });
   }
@@ -1551,7 +1557,8 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, VIDEO_W, VIDEO_H);
     ctx.drawImage(s.glCanvas, 0, 0);
-    drawLabels(ctx, s.camera, labels, VIDEO_W, VIDEO_H);
+    lastDraw = drawLabels(ctx, s.camera, labels, VIDEO_W, VIDEO_H, VIDEO_LABEL_SCALE, true);
+    lastDraw.context = 'video';
     if (flying.length) {
       var names = flying.map(function (part) { return part.name; });
       var unique = names.filter(function (name, i) { return names.indexOf(name) === i; });
@@ -1709,6 +1716,7 @@
       shownLabels: labels.filter(function (item) { return item.el.style.display !== 'none'; }).length,
       numbers: { on: numberSettings.on, style: numberSettings.style },
       exportLog: exportLog,
+      lastDraw: lastDraw,
       ordered: orderedParts().map(function (part) { return part.id; }),
       ranks: view ? view.parts.map(function (part) { return part.rank === undefined ? null : part.rank; }) : [],
       steps: playing ? playing.count : 0,
@@ -1734,7 +1742,7 @@
   window.VGD.__setNumbers = applyNumbers;
   window.VGD.__layout = function (points, style, W, H, u) {
     return layoutLabels(points, style, W, H, u, 'Arial, sans-serif').map(function (b) {
-      return { text: b.text, lx: b.lx, ly: b.ly, w: b.w, h: b.h, leader: b.leader };
+      return { text: b.text, lx: b.lx, ly: b.ly, w: b.w, h: b.h, leader: b.leader, side: b.side, ax: b.ax, ay: b.ay, ex: b.ex, ey: b.ey };
     });
   };
 

@@ -482,6 +482,91 @@ function check(name, ok) {
   check('số: ở cỡ 720 × 560 thanh công tắc nằm trong khung 3D và không che nhãn', barState.inside && barState.covered === 0 && barState.shown === 4);
   await page.setViewportSize({ width: 980, height: 680 });
 
+  // Nhãn có đường dẫn: hai cột trái / phải đứng yên, chỉ đường nối chạy theo cấu kiện
+  const side = await page.evaluate(() => {
+    const crowd = [];
+    for (let i = 0; i < 9; i++) crowd.push({ x: 300 + (i % 3) * 60, y: 120 + i * 20, number: i + 1, name: 'Cấu kiện ' + i });
+    const boxes = window.VGD.__layout(crowd, 'leader', 1000, 600, 1.3);
+    const left = boxes.filter((b) => b.side === 'left'), right = boxes.filter((b) => b.side === 'right');
+    const margin = 8 * 1.3;
+    // Cùng điểm tham chiếu (rx, ry), điểm neo hiện tại (x, y) khác đi: nhãn phải đứng yên, đường nối đổi
+    const moved = crowd.map((p) => ({ x: p.x + 120, y: p.y - 40, rx: p.x, ry: p.y, number: p.number, name: p.name }));
+    const still = crowd.map((p) => ({ x: p.x, y: p.y, rx: p.x, ry: p.y, number: p.number, name: p.name }));
+    const a = window.VGD.__layout(still, 'leader', 1000, 600, 1.3), b = window.VGD.__layout(moved, 'leader', 1000, 600, 1.3);
+    const sorted = (list) => list.slice().sort((p, q) => p.ly - q.ly);
+    const longName = window.VGD.__layout([{ x: 100, y: 100, number: 1, name: 'Một cái tên rất rất dài dài dài dài dài dài dài dài dài' }], 'leader', 300, 200, 1);
+    return {
+      balanced: Math.abs(left.length - right.length) <= 1 && left.length + right.length === 9,
+      leftFlush: left.every((b) => Math.abs((b.lx - b.w / 2) - margin) < 0.01),
+      rightFlush: right.every((b) => Math.abs((b.lx + b.w / 2) - (1000 - margin)) < 0.01),
+      leftCol: new Set(left.map((b) => Math.round(b.lx - b.w / 2))).size === 1,
+      noOverlap: [left, right].every((col) => sorted(col).every((b, i, l) => i === 0 || b.ly - l[i - 1].ly >= b.h - 0.01)),
+      inside: boxes.every((b) => b.ly - b.h / 2 >= -0.01 && b.ly + b.h / 2 <= 600.01),
+      textStill: JSON.stringify(a.map((x) => [x.lx, x.ly, x.text])) === JSON.stringify(b.map((x) => [x.lx, x.ly, x.text])),
+      lineFollows: a.every((x, i) => x.ax !== b[i].ax && x.ey === x.ly && x.ex !== undefined),
+      lineAtInnerEdge: boxes.every((x) => Math.abs(x.ex - (x.side === 'left' ? x.lx + x.w / 2 : x.lx - x.w / 2)) < 0.01),
+      cappedWidth: longName[0].w <= 0.36 * 300 + 0.01 && longName[0].text.endsWith('…'),
+      orderByHeight: [left, right].every((col) => sorted(col).every((x, i, l) => i === 0 || x.ay >= l[i - 1].ay - 0.01))
+    };
+  });
+  check('bố trí hai bên: chia đều hai cột trái / phải (lệch tối đa 1 nhãn)', side.balanced);
+  check('bố trí hai bên: cột trái sát mép trái, cột phải sát mép phải, thẳng hàng', side.leftFlush && side.rightFlush && side.leftCol);
+  check('bố trí hai bên: nhãn cùng cột không chồng nhau và nằm trong khung', side.noOverlap && side.inside);
+  check('bố trí hai bên: thứ tự trong cột theo độ cao điểm neo (đường nối không bắt chéo trong cột)', side.orderByHeight);
+  check('bố trí hai bên: chữ đứng yên khi điểm neo di chuyển, đường nối đổi theo', side.textStill && side.lineFollows);
+  check('bố trí hai bên: đường nối nối vào mép trong của nhãn', side.lineAtInnerEdge);
+  check('bố trí hai bên: tên quá dài bị cắt (…) để nhãn không rộng quá 36% khung', side.cappedWidth);
+
+  // Khung 3D: nhãn đứng yên khi kéo thanh Tách rời, đường nối chạy theo
+  await page.selectOption('#number-style', 'leader');
+  await page.locator('#explode').fill('0');
+  await page.waitForTimeout(250);
+  const snap = () => page.evaluate(() => ({
+    tags: [...document.querySelectorAll('#labels .tag')].map((el) => el.style.left + ',' + el.style.top).join('|'),
+    lines: [...document.querySelectorAll('#leaders line')].map((el) => el.getAttribute('x1') + ',' + el.getAttribute('y1')).join('|') }));
+  const rest = await snap();
+  await page.locator('#explode').fill('100');
+  await page.waitForTimeout(250);
+  const spread = await snap();
+  check('khung 3D: kéo Tách rời thì nhãn đứng yên, còn đầu đường nối chạy theo cấu kiện', rest.tags === spread.tags && rest.lines !== spread.lines);
+  await page.locator('#explode').fill('0');
+  await page.selectOption('#number-style', 'dot');
+
+  // Video: nhãn nhỏ hơn ảnh (khung 1280 × 720) và đứng yên trong lúc cấu kiện bay
+  await page.evaluate(() => {
+    window.__mime = null;
+    window.MediaRecorder = class {
+      constructor(stream, options) { window.__mime = options.mimeType; }
+      start() {}
+      stop() { this.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop(); }
+      static isTypeSupported(type) { return type.indexOf('video/webm') === 0; }
+    };
+    window.VGD.__setNumbers({ on: true, style: 'leader' });
+  });
+  await page.evaluate((data) => window.VGD.onScene(data), numScene);
+  await page.evaluate((data) => window.VGD.onTree(data), numTree);
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+  const frames = [];
+  for (let i = 0; i < 90; i++) {
+    await page.waitForTimeout(100);
+    const d = await page.evaluate(() => window.VGD.__debug().lastDraw);
+    if (d && d.context === 'video') frames.push(d);
+    if ((await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video')) break;
+  }
+  const textKey = (d) => JSON.stringify(d.boxes.map((b) => [b.lx, b.ly]));
+  const endsKey = (d) => JSON.stringify(d.boxes.map((b) => [b.ax, b.ay]));
+  check('video: nhãn có đường dẫn, chữ đứng yên suốt video, đầu đường nối chạy theo cấu kiện',
+    frames.length >= 10 && new Set(frames.map(textKey)).size === 1 && new Set(frames.map(endsKey)).size > 3);
+  check('video: nhãn cao khoảng 28 px (nhỏ hơn ảnh xuất 44 px) và có đủ 4 đường nối',
+    frames.length > 0 && frames.every((d) => d.height > 24 && d.height < 34 && d.leaders === 4));
+  const imgLog = await (async () => {
+    await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
+    return page.evaluate(() => window.VGD.__debug().exportLog);
+  })();
+  check('ảnh xuất: nhãn vẫn cao 44 px như cũ', imgLog.length > 0 && imgLog.every((e) => e.height === 44 || e.drawn === 0));
+  await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
+
   // Xuất ảnh dùng chung cài đặt: tắt thì ảnh không có nhãn; kiểu chấm không có đường dẫn; kiểu đường dẫn có đường nối
   const exportLog = async (style, on) => {
     await page.evaluate(([st, enabled]) => window.VGD.__setNumbers({ on: enabled, style: st }), [style, on]);

@@ -1,8 +1,16 @@
-# VGD Diagram 0.13.0-beta.1
+# VGD Diagram 0.13.0-beta.2
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.13.0-beta.2 (nhãn dạt hai bên, chữ video nhỏ lại).** Thay đổi so với 0.13.0-beta.1:
+
+- **Nhãn có đường dẫn dạt hai bên:** kiểu này nay xếp nhãn thành hai cột sát mép trái và mép phải, chữ **đứng yên**; chỉ đường nối và chấm chạy theo cấu kiện. Áp dụng cho khung 3D, ảnh xuất và video. Nhãn chia đều hai cột theo vị trí ngang của cấu kiện, trong cột xếp theo độ cao để đường nối không bắt chéo, nhãn nào cũng không chồng nhau và nằm trong khung. Tên dài quá 36% bề rộng khung thì cắt bớt (…).
+- **Chữ không chạy theo ván:** vị trí nhãn tính theo chỗ LẮP của cấu kiện, nên kéo thanh Tách rời hay phát video thì chữ đứng yên, còn đầu đường nối bay theo cấu kiện (đổi góc nhìn thì nhãn được xếp lại). Ảnh xuất (không chuyển động) xếp theo vị trí hiện tại của cấu kiện.
+- **Chữ video nhỏ lại:** nhãn trong video cao khoảng 28 px (cỡ chữ 15,6 px) thay vì 44 px; ảnh xuất giữ 44 px. Đường nối cũng mảnh hơn theo tỉ lệ. Kiểu chấm số và "số. tên" cũng nhỏ lại trong video.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 168 (Chromium): chia cột, sát mép, không chồng, thứ tự theo độ cao, chữ đứng yên khi điểm neo đổi, cắt tên dài, kéo Tách rời trong khung 3D, và quay video thử (chữ không đổi suốt video, đường nối đổi, nhãn nhỏ hơn ảnh). Đã thử phá chế độ "theo chỗ lắp" của video để chắc test bắt lỗi; đã xem khung video chụp từ bộ vẽ thật.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước). Lưu ý: nhãn sát mép khung nên đường nối khá dài khi mô hình nhỏ trong khung.
 
 **0.13.0-beta.1 (cách đặt thứ tự lắp mới).** Thay đổi so với 0.12.0-beta.1:
 
