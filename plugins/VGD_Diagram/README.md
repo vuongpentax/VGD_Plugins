@@ -1,8 +1,17 @@
-# VGD Diagram 0.15.0-beta.1
+# VGD Diagram 0.16.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.16.0-beta.1 (khung xuất, xuất theo góc nhìn, video dựng từng khung).** Thay đổi so với 0.15.0-beta.1:
+
+- **Khung xuất trên khung 3D:** hình chữ nhật đúng tỉ lệ ảnh và video sẽ xuất, căn giữa khung 3D, phần ngoài khung tối đi (kiểu khung render). Nút ở góc dưới bên phải khung 3D: công tắc **Khung xuất** (bật / tắt, nhớ cho lần mở sau) và ô chọn tỉ lệ **16:9, 4:3, 1:1, 9:16, 21:9, Tự do**. Đổi tỉ lệ hoặc đổi cỡ cửa sổ thì khung đổi theo ngay. Chọn "Tự do" thì chuyển sang chất lượng video Tùy chọn để nhập kích thước.
+- **Một tỉ lệ chung cho ảnh và video:** ảnh xuất không còn cố định 4:3; cạnh dài 1600 px, cạnh kia theo tỉ lệ (16:9 → 1600 × 900, 4:3 → 1600 × 1200, 1:1 → 1600 × 1600, 9:16 → 900 × 1600, 21:9 → 1600 × 686). Video các mức Nhanh / Chuẩn / Cao / Rất cao lấy cạnh ngắn 720 / 1080 / 1080 / 1440 px, cạnh dài theo tỉ lệ (16:9 vẫn đúng 1280 × 720, 1920 × 1080...). **Lưu ý:** mặc định là 16:9, nên ảnh xuất bản này là 1600 × 900 thay vì 1600 × 1200 như các bản trước (chọn 4:3 để về như cũ). Cỡ nhãn trên ảnh tỉ lệ theo cạnh ngắn của ảnh.
+- **Xuất theo góc đang xem:** ảnh theo cụm, ảnh theo bước và video nhìn đúng hướng khung 3D đang xem (ô **Góc nhìn**: Trước trái / Trước phải / Sau trái / Sau phải, hoặc góc đã xoay tay), thay vì góc iso cố định; dùng cho món đồ không thẳng theo trục tọa độ. Hình tự phóng to / thu nhỏ vừa khung (chừa lề cho nhãn, không cắt cấu kiện kể cả khi tách rời xa hay lúc bay vào trong video). Ảnh tổng quan giữ 4 góc chuẩn (trước, phải, trên, iso theo trục) và **thêm ảnh `gocxem`** là góc đang xem.
+- **Video dựng từng khung (WebM):** nếu trình duyệt có WebCodecs, mỗi khung được vẽ đúng thời điểm i / fps rồi mã hóa (VP9, hoặc VP8 nếu cần) và ghép thành file WebM, nên video luôn đủ khung/giây và mượt, máy chậm chỉ dựng lâu hơn (có hiện phần trăm). MP4 và máy không có WebCodecs (hoặc không mã hóa được cỡ đó) vẫn quay theo thời gian thực bằng MediaRecorder như trước, có thể giật; khi đó thanh trạng thái nói rõ.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 273 (Chromium): khung xuất (tỉ lệ, căn giữa, trong khung 3D, cỡ nhỏ nhất, công tắc, nhớ), kích thước ảnh theo tỉ lệ (đọc kích thước từ file PNG), cỡ video theo tỉ lệ, hướng nhìn của ảnh xuất và video theo từng Góc nhìn và theo xoay tay, tự căn vừa khung ở nhiều hướng và tỉ lệ, video từng khung ở 30 và 60 khung/giây (mỗi khung một gói, đúng cỡ, đúng thời lượng, đúng EBML, trình duyệt mở được), bộ mã hóa lỗi, và dự phòng quay thời gian thực. Đã đọc file WebM bằng ffprobe: 81 khung ở 30 khung/giây và 162 khung ở 60 khung/giây, đúng số khung, VP9. Đã thử phá hướng xuất và lề tự căn để chắc test bắt lỗi; đã xem ảnh chụp khung xuất, ảnh xuất và một khung hình lấy từ video.
+- **Chưa kiểm tra trong SketchUp thật:** trình duyệt trong `UI::HtmlDialog` có WebCodecs (VideoEncoder) không và có mã hóa VP9 / VP8 ở 1080p, 1440p không (không có thì tự quay lại cách cũ), tốc độ dựng ở cỡ lớn, hiển thị khung xuất, và các mục chưa kiểm tra ở các bản trước. MP4 chưa dựng từng khung (vẫn thời gian thực).
 
 **0.15.0-beta.1 (đường guide nét đứt).** Thay đổi so với 0.14.0-beta.1:
 

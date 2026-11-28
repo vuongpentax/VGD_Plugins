@@ -34,6 +34,8 @@ function check(name, ok) {
       get: (_t, name) => (...args) => window.__calls.push({ name, args })
     });
     // Ghi lại mọi context WebGL được tạo (cái đầu tiên là khung 3D chính) để kiểm tra việc giải phóng sau khi xuất.
+    window.__realVideoEncoder = window.VideoEncoder; // bộ mã hóa từng khung thật; các test quay thời gian thực tắt nó đi, test video từng khung bật lại
+    window.VideoEncoder = undefined;
     window.__gl = [];
     const originalGetContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
@@ -258,8 +260,8 @@ function check(name, ok) {
   await page.evaluate(() => window.VGD.onExport({ base: 'thu' }));
   const shots = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_image').map((c) => JSON.parse(c.args[0]));
   const keys = shots.map((s) => s.key).join(',');
-  check('xuất: đủ ảnh 4 góc, theo cụm (cum-01, cum-02) và theo bước (buoc-01, buoc-02)',
-    keys === 'truoc,phai,tren,iso,cum-01,cum-02,buoc-01,buoc-02');
+  check('xuất: đủ ảnh 4 góc chuẩn, ảnh góc đang xem (gocxem), theo cụm (cum-01, cum-02) và theo bước (buoc-01, buoc-02)',
+    keys === 'truoc,phai,tren,iso,gocxem,cum-01,cum-02,buoc-01,buoc-02');
   check('xuất: mỗi ảnh là PNG có dữ liệu',
     shots.every((s) => s.data.startsWith('data:image/png;base64,') && s.data.length > 5000));
   const bySteps = shots.filter((s) => s.key.startsWith('buoc-'));
@@ -561,10 +563,13 @@ function check(name, ok) {
   check('video: nhãn cao khoảng 28 px (nhỏ hơn ảnh xuất 44 px) và có đủ 4 đường nối',
     frames.length > 0 && frames.every((d) => d.height > 24 && d.height < 34 && d.leaders === 4));
   const imgLog = await (async () => {
+    await page.evaluate(() => window.VGD.__setExport({ aspect: '4:3' })); // 4:3 = 1600 × 1200 như trước khi có tỉ lệ chung
     await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
-    return page.evaluate(() => window.VGD.__debug().exportLog);
+    const log = await page.evaluate(() => window.VGD.__debug().exportLog);
+    await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9' }));
+    return log;
   })();
-  check('ảnh xuất: nhãn vẫn cao 44 px như cũ', imgLog.length > 0 && imgLog.every((e) => e.height === 44 || e.drawn === 0));
+  check('ảnh xuất (4:3): nhãn vẫn cao 44 px như cũ', imgLog.length > 0 && imgLog.every((e) => e.height === 44 || e.drawn === 0));
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
 
   // Xuất ảnh dùng chung cài đặt: tắt thì ảnh không có nhãn; kiểu chấm không có đường dẫn; kiểu đường dẫn có đường nối
@@ -956,11 +961,13 @@ function check(name, ok) {
     }
     return { frame, rec: await page.evaluate(() => window.__rec) };
   };
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9' })); // các test tỉ lệ ở trên có thể để lại 9:16
   let rec = await recordWith('standard');
   check('video thật mức Chuẩn: khung 1920 × 1080, quay 30 khung/giây, 8 Mbps',
     !!rec.frame && rec.frame.canvasWidth === 1920 && rec.frame.canvasHeight === 1080 && rec.rec.fps === 30 && rec.rec.bps === 8000000);
   check('video thật: nhãn và chú thích lớn theo khung (1080p cao hơn 720p) và chú thích nằm trong khung',
     !!rec.frame && rec.frame.height > 40 && rec.frame.height < 46 && rec.frame.captionY > 0 && rec.frame.captionY <= rec.frame.canvasHeight);
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '9:16', custom: { width: 720 } }));
   rec = await recordWith('custom');
   check('video thật tùy chọn dọc: khung 720 × 1280, 60 khung/giây, 16 Mbps',
     !!rec.frame && rec.frame.canvasWidth === 720 && rec.frame.canvasHeight === 1280 && rec.rec.fps === 60 && rec.rec.bps === 16000000);
@@ -1044,8 +1051,11 @@ function check(name, ok) {
   const logFor = async (mode, explode) => {
     await page.evaluate((m) => window.VGD.__setExport({ guide: { mode: m } }), mode);
     await page.locator('#explode').fill(String(explode));
+    await page.evaluate(() => window.VGD.__setExport({ aspect: '4:3' })); // cỡ ảnh 1600 × 1200 (u = 2)
     await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
-    return page.evaluate(() => window.VGD.__debug().exportLog);
+    const log = await page.evaluate(() => window.VGD.__debug().exportLog);
+    await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9' }));
+    return log;
   };
   let glog = await logFor('corners', 100);
   const overviewG = glog.filter((e) => ['truoc', 'phai', 'tren', 'iso'].includes(e.key));
@@ -1093,6 +1103,187 @@ function check(name, ok) {
   const mid = guideFrames.find((f) => f.length > 0 && f.length < firstLen * 0.8);
   check('video: đường guide co dần lại khi ván bay vào chỗ gắn', !!mid && guideFrames.every((f) => f.width === 1.25 * 1.3));
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
+  await loadOrdering();
+
+  // ---- Khung xuất trên khung 3D, ảnh theo tỉ lệ, xuất theo góc đang xem, video dựng từng khung ----
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9', frame: true, quality: 'fast' }));
+  await loadOrdering();
+  await page.evaluate(() => { document.getElementById('options-box').open = true; });
+  await page.waitForTimeout(250); // khung 3D đổi cỡ khi mở mục gập, chờ khung xuất tính lại
+  const frameState = () => page.evaluate(() => {
+    const b = document.getElementById('frame');
+    const st = document.querySelector('.view-stage');
+    return { hidden: b.hidden, w: b.offsetWidth, h: b.offsetHeight, l: b.offsetLeft, t: b.offsetTop, sw: st.clientWidth, sh: st.clientHeight, text: document.getElementById('frame-label').textContent };
+  });
+  const frameInside = (f) => f.l >= 0 && f.t >= 0 && f.l + f.w <= f.sw && f.t + f.h <= f.sh && Math.abs(f.l - (f.sw - f.w) / 2) <= 1 && Math.abs(f.t - (f.sh - f.h) / 2) <= 1;
+  let frm = await frameState();
+  check('khung xuất: mặc định hiện, tỉ lệ 16:9, nhãn "16:9"', !frm.hidden && Math.abs(frm.w / frm.h - 16 / 9) < 0.03 && frm.text === '16:9');
+  check('khung xuất: nằm trọn và căn giữa trong khung 3D', frameInside(frm));
+  for (const [name, ratio] of [['4:3', 4 / 3], ['1:1', 1], ['9:16', 9 / 16], ['21:9', 21 / 9]]) {
+    await page.selectOption('#vaspect', name);
+    frm = await frameState();
+    check('khung xuất: chọn ' + name + ' thì khung đổi đúng tỉ lệ, nhãn ' + name + ', vẫn trong khung 3D',
+      Math.abs(frm.w / frm.h - ratio) < 0.04 && frm.text === name && frameInside(frm));
+  }
+  await page.setViewportSize({ width: 720, height: 560 });
+  await page.waitForTimeout(150);
+  frm = await frameState();
+  check('khung xuất: cỡ cửa sổ nhỏ nhất (720 × 560) khung vẫn trong khung 3D và đúng tỉ lệ', frameInside(frm) && Math.abs(frm.w / frm.h - 21 / 9) < 0.06);
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.waitForTimeout(150);
+  await page.selectOption('#vaspect', 'free');
+  check('khung xuất: chọn Tự do thì chuyển sang chất lượng Tùy chọn để nhập kích thước', (await app()).quality === 'custom' && (await page.locator('#vwidth').isVisible()));
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9', quality: 'fast' }));
+  await page.locator('#frame-switch').click();
+  frm = await frameState();
+  check('khung xuất: tắt công tắc thì khung ẩn', frm.hidden && (await page.locator('#frame-switch').getAttribute('aria-checked')) === 'false');
+  await page.selectOption('#vaspect', '4:3');
+  await page.reload();
+  await loadOrdering();
+  await page.evaluate(() => { document.getElementById('options-box').open = true; });
+  await page.waitForTimeout(250); // khung 3D đổi cỡ khi mở mục gập, chờ khung xuất tính lại
+  frm = await frameState();
+  check('khung xuất: nhớ trạng thái tắt và tỉ lệ 4:3 sau khi mở lại', frm.hidden && (await page.locator('#vaspect').inputValue()) === '4:3');
+  await page.locator('#frame-switch-label').click();
+  frm = await frameState();
+  check('khung xuất: bấm chữ "Khung xuất" bật lại, đúng tỉ lệ 4:3', !frm.hidden && Math.abs(frm.w / frm.h - 4 / 3) < 0.03);
+
+  // Ảnh xuất theo tỉ lệ: cạnh dài 1600 px, mọi ảnh cùng cỡ
+  const pngSize = (dataUrl) => { const b = Buffer.from(dataUrl.split(',')[1], 'base64'); return [b.readUInt32BE(16), b.readUInt32BE(20)].join('x'); };
+  const exportShots = async () => {
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
+    return (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_image').map((c) => JSON.parse(c.args[0]));
+  };
+  for (const [name, size] of [['16:9', '1600x900'], ['4:3', '1600x1200'], ['1:1', '1600x1600'], ['9:16', '900x1600'], ['21:9', '1600x686']]) {
+    await page.selectOption('#vaspect', name);
+    const shots2 = await exportShots();
+    check('ảnh xuất: tỉ lệ ' + name + ' thì mọi ảnh (' + shots2.length + ' ảnh) cỡ ' + size, shots2.length > 0 && shots2.every((x) => pngSize(x.data) === size));
+  }
+  await page.selectOption('#vaspect', '1:1');
+  check('video: mức Nhanh theo tỉ lệ chung (1:1 → 720 × 720)', (await app()).video.width === 720 && (await app()).video.height === 720);
+  await page.selectOption('#vaspect', '9:16');
+  check('video: mức Nhanh theo tỉ lệ chung (9:16 → 720 × 1280)', (await app()).video.width === 720 && (await app()).video.height === 1280);
+  await page.selectOption('#vaspect', '4:3');
+  await page.selectOption('#quality', 'standard');
+  check('video: mức Chuẩn theo tỉ lệ chung (4:3 → 1440 × 1080)', (await app()).video.width === 1440 && (await app()).video.height === 1080);
+  await page.selectOption('#quality', 'fast');
+
+  // Xuất theo góc đang xem: ảnh theo cụm, theo bước và ảnh "gocxem" nhìn đúng hướng đã đặt trong ô Góc nhìn
+  const expectedDir = (theta, phi) => [Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)];
+  const nearDir = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.01);
+  await page.selectOption('#vaspect', '16:9');
+  for (const [name, theta] of [['back_left', 3 * Math.PI / 4], ['front_right', -Math.PI / 4], ['front_left', -3 * Math.PI / 4]]) {
+    await page.selectOption('#viewpoint', name);
+    await exportShots();
+    const log2 = await page.evaluate(() => window.VGD.__debug().exportLog);
+    const want = expectedDir(theta, 1.1);
+    const mine = log2.filter((e) => e.key === 'gocxem' || /^(cum|buoc)-/.test(e.key));
+    check('góc xuất: ' + name + ' → ảnh góc đang xem, theo cụm, theo bước (' + mine.length + ' ảnh) đều nhìn đúng hướng đã chọn', mine.length >= 3 && mine.every((e) => nearDir(e.dir, want)));
+    check('góc xuất: ' + name + ' → 4 góc chuẩn vẫn theo trục (trước = [0,-1,0], iso = [1,-1,1])',
+      nearDir(log2.find((e) => e.key === 'truoc').dir, [0, -1, 0]) && nearDir(log2.find((e) => e.key === 'iso').dir, [0.577, -0.577, 0.577]));
+  }
+  // Xoay tay (kéo chuột) cũng được tính là góc đang xem
+  const stageBox = await page.locator('.view-stage').boundingBox();
+  const cx = stageBox.x + stageBox.width / 2;
+  const cy = stageBox.y + stageBox.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy + 10, { steps: 6 });
+  await page.mouse.up();
+  await exportShots();
+  const dragged = await page.evaluate(() => window.VGD.__debug().exportLog.find((e) => e.key === 'gocxem').dir);
+  check('góc xuất: xoay tay trong khung 3D rồi xuất thì ảnh theo góc vừa xoay (khác góc đã chọn trước đó)', !nearDir(dragged, expectedDir(-3 * Math.PI / 4, 1.1)) && Math.abs(Math.hypot(...dragged) - 1) < 0.01);
+
+  // Tự căn vừa khung: hộp bao bố cục tách nằm trọn trong khung và lấp đầy phần lớn khung, ở nhiều hướng và tỉ lệ
+  let fitOk = true;
+  let fitFull = true;
+  for (const dir of [[1, -1, 1], [-1, 1, 0.6], [0.2, -1, 0.1], [0, 0.3, 1]]) {
+    for (const aspect of [16 / 9, 4 / 3, 1, 9 / 16, 21 / 9]) {
+      const f = await page.evaluate(([d, a]) => window.VGD.__fit(d, a), [dir, aspect]);
+      if (!(f.min[0] >= -1.001 && f.min[1] >= -1.001 && f.max[0] <= 1.001 && f.max[1] <= 1.001)) fitOk = false;
+      if (!(Math.max(f.max[0] - f.min[0], f.max[1] - f.min[1]) > 1.6)) fitFull = false; // ít nhất 80 % một chiều
+    }
+  }
+  check('tự căn: mọi hướng và tỉ lệ đều trọn trong khung (không cắt)', fitOk);
+  check('tự căn: hình lấp đầy trên 80 % một chiều của khung (không quá nhỏ)', fitFull);
+
+  // Video dựng từng khung (WebCodecs): đủ số khung theo khung/giây, đúng kích thước và thời lượng, đúng góc đang xem
+  await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
+  check('video từng khung: trình duyệt thử có WebCodecs (VideoEncoder)', await page.evaluate(() => typeof window.VideoEncoder === 'function'));
+  await page.selectOption('#viewpoint', 'back_right');
+  await page.evaluate((d) => window.VGD.onTree(d), oneTree);
+  await page.evaluate((d) => window.VGD.onScene(d), oneStep);
+  await page.waitForTimeout(150);
+  const statusText = () => page.locator('#status').textContent();
+  const runVideo = async (fps) => {
+    await page.evaluate((f) => window.VGD.__setExport({ aspect: '16:9', quality: 'custom', custom: { width: 568, fps: f, mbps: 2 } }), fps);
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+    let call = null;
+    for (let i = 0; i < 300 && !call; i++) {
+      await page.waitForTimeout(200);
+      call = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_video');
+    }
+    return call ? JSON.parse(call.args[0]) : null;
+  };
+  const probe = (dataUrl) => page.evaluate((url) => new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.onloadedmetadata = () => resolve({ w: v.videoWidth, h: v.videoHeight, d: v.duration });
+    v.onerror = () => resolve({ error: String(v.error && v.error.message) });
+    v.src = url;
+  }), dataUrl);
+  const saveSample = (payload, name) => {
+    if (process.env.VGD_TEST_OUT) require('fs').writeFileSync(process.env.VGD_TEST_OUT + '/' + name, Buffer.from(payload.data.split(',')[1], 'base64'));
+  };
+  // Lỗi khi dựng: báo rõ, không lưu file, và lần sau vẫn dựng được (không kẹt trạng thái đang quay)
+  await page.evaluate(() => {
+    window.VideoEncoder = class { static isConfigSupported() { return Promise.resolve({ supported: true }); } constructor() { throw new Error('thử nghiệm lỗi'); } };
+  });
+  await page.evaluate((f) => window.VGD.__setExport({ quality: 'custom', custom: { width: 568, fps: f, mbps: 2 } }), 30);
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+  await page.waitForTimeout(500);
+  check('video từng khung: bộ mã hóa lỗi thì báo "Dựng video thất bại", không lưu file',
+    (await statusText()).includes('Dựng video thất bại') && (await statusText()).includes('thử nghiệm lỗi') && !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
+  // Bộ mã hóa không hỗ trợ cỡ này: quay thời gian thực bằng MediaRecorder nếu có
+  await page.evaluate(() => {
+    window.VideoEncoder = class { static isConfigSupported() { return Promise.resolve({ supported: false }); } };
+    window.MediaRecorder = class {
+      constructor() {}
+      start() {}
+      stop() { this.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop(); }
+      static isTypeSupported(type) { return type.indexOf('video/webm') === 0; }
+    };
+    HTMLCanvasElement.prototype.captureStream = function () { return {}; };
+    window.VGD.__refreshVideoFormats();
+    window.__calls = [];
+  });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+  let fallback = null;
+  for (let i = 0; i < 100 && !fallback; i++) {
+    await page.waitForTimeout(200);
+    fallback = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_video');
+  }
+  check('video từng khung: bộ mã hóa không hỗ trợ cỡ này thì quay thời gian thực và nói rõ có thể giật', !!fallback && (await statusText()).includes('thời gian thực'));
+  await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
+  for (const fps of [30, 60]) {
+    const payload = await runVideo(fps);
+    const run = await page.evaluate(() => window.VGD.__debug().videoRun);
+    const first = payload ? Buffer.from(payload.data.split(',')[1].slice(0, 8), 'base64') : Buffer.alloc(0);
+    check('video từng khung ' + fps + ' khung/giây: lưu file webm, đúng chuẩn EBML', !!payload && payload.ext === 'webm' && payload.data.startsWith('data:video/webm;base64,') && first.readUInt32BE(0) === 0x1A45DFA3);
+    check('video từng khung ' + fps + ' khung/giây: mỗi khung có một gói mã hóa (' + (run && run.chunks) + ' khung), không rớt khung',
+      !!run && run.fps === fps && run.frames === run.total && run.chunks === run.total && run.total >= fps * 2);
+    const info = payload ? await probe(payload.data) : { error: 'không lưu' };
+    check('video từng khung ' + fps + ' khung/giây: trình duyệt mở được, cỡ 568 × 320, thời lượng = số khung / ' + fps,
+      !info.error && info.w === 568 && info.h === 320 && Math.abs(info.d - run.total / fps) < 0.05);
+    if (payload) saveSample(payload, 'video-' + fps + '.webm');
+  }
+  const runDir = await page.evaluate(() => window.VGD.__debug().lastDraw.dir);
+  check('video từng khung: video nhìn đúng góc đang xem (Sau phải)', nearDir(runDir, expectedDir(Math.PI / 4, 1.1)));
+  check('video từng khung: xong thì ô trạng thái báo đủ khung/giây', (await statusText()).includes('60 khung/giây đủ khung'));
+  await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__setExport({ aspect: '16:9', quality: 'fast', frame: true }); });
   await loadOrdering();
 
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----

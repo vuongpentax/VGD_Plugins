@@ -40,6 +40,18 @@
           <option value="leader">Nhãn có đường dẫn</option>
         </select>
       </div>
+      <div id="frame" class="frame" aria-hidden="true"><span id="frame-label" class="frame-label"></span></div>
+      <div class="frame-bar" role="group" aria-label="Khung xuất" title="Khung cho biết tỉ lệ ảnh và video sẽ xuất; ảnh và video lấy đúng góc đang xem, tự căn vừa khung">
+        <span class="vgd-switch-item"><button type="button" id="frame-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện khung xuất"></button><span id="frame-switch-label" class="vgd-switch-label">Khung xuất</span></span>
+        <select id="vaspect" aria-label="Tỉ lệ khung xuất (ảnh và video)">
+          <option value="16:9">16:9 (ngang)</option>
+          <option value="4:3">4:3</option>
+          <option value="1:1">1:1 (vuông)</option>
+          <option value="9:16">9:16 (dọc)</option>
+          <option value="21:9">21:9 (rộng)</option>
+          <option value="free">Tự do (nhập kích thước)</option>
+        </select>
+      </div>
       <p id="view-msg" class="view-msg" role="status"></p>
     </div>
     <div class="view-controls">
@@ -140,20 +152,12 @@
             <span id="video-summary" class="count" role="status"></span>
           </div>
           <div id="custom-video" class="explode-options" hidden>
-            <label>Tỉ lệ<select id="vaspect" aria-label="Tỉ lệ khung video">
-              <option value="16:9">16:9 (ngang)</option>
-              <option value="4:3">4:3</option>
-              <option value="1:1">1:1 (vuông)</option>
-              <option value="9:16">9:16 (dọc)</option>
-              <option value="21:9">21:9 (rộng)</option>
-              <option value="free">Tự do</option>
-            </select></label>
             <label>Rộng (px)<input type="text" inputmode="numeric" id="vwidth" maxlength="4" aria-label="Chiều rộng video (px)"></label>
             <label>Cao (px)<input type="text" inputmode="numeric" id="vheight" maxlength="4" aria-label="Chiều cao video (px)"></label>
             <label>Khung/giây<select id="vfps" aria-label="Số khung hình mỗi giây"><option value="30">30</option><option value="60">60</option></select></label>
             <label>Bitrate<select id="vmbps" aria-label="Bitrate video"><option value="2">2 Mbps</option><option value="4">4 Mbps</option><option value="8">8 Mbps</option><option value="16">16 Mbps</option><option value="30">30 Mbps</option></select></label>
           </div>
-          <p class="hint small">Chất lượng cao thì file nặng, máy yếu có thể quay giật (video quay theo thời gian thực). Kích thước từ 320 đến 4096 px.</p>
+          <p class="hint small">Tỉ lệ khung chọn ở nút góc dưới khung 3D và dùng chung cho ảnh và video. Video WebM dựng từng khung nên luôn đủ khung/giây (máy chậm chỉ lâu hơn); MP4 và máy không hỗ trợ thì quay theo thời gian thực nên có thể giật. Kích thước từ 320 đến 4096 px.</p>
         </div>
       </details>
     </div>

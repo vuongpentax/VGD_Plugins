@@ -43,7 +43,9 @@
   var SIZE_MIN = 320;
   var SIZE_MAX = 4096;
   var EDGE_ANGLE = 30;        // cạnh được vẽ khi hai mặt gấp nhau quá 30 độ
-  var EXPORT_W = 1600;
+  var FIT_MARGIN = 1.12;      // chừa lề quanh hình khi tự căn vừa khung
+  var IMAGE_LONG_SIDE = 1600; // cạnh dài của ảnh xuất (px); cạnh kia theo tỉ lệ khung
+  var EXPORT_W = 1600;        // kích thước ảnh xuất hiện tại, do updateFrame đặt theo tỉ lệ
   var EXPORT_H = 1200;
   var MAX_TAGS = 15;      // số nhãn tối đa trên một ảnh
   var MOVE_SECONDS = 0.9;    // thời gian một cấu kiện bay vào chỗ
@@ -103,6 +105,9 @@
   var qualitySelect = document.getElementById('quality');
   var customVideo = document.getElementById('custom-video');
   var aspectSelect = document.getElementById('vaspect');
+  var frameBox = document.getElementById('frame');
+  var frameLabel = document.getElementById('frame-label');
+  var frameSwitch = document.getElementById('frame-switch');
   var widthInput = document.getElementById('vwidth');
   var heightInput = document.getElementById('vheight');
   var fpsSelect = document.getElementById('vfps');
@@ -133,6 +138,7 @@
   var lastDraw = null;    // chỉ để kiểm thử: lần vẽ nhãn gần nhất của video
   var exportLog = [];     // chỉ để kiểm thử: số nhãn và đường dẫn đã vẽ trên từng ảnh xuất
   var recording = false;  // đang quay video
+  var videoRun = null;    // chỉ để kiểm thử: số khung, khung/giây và bộ mã hóa của lần dựng video từng khung gần nhất
   var imageMime = 'image/png'; // định dạng ảnh đang xuất (PNG hoặc JPEG)
   var explodeSettings = {};    // id cấu kiện -> {dir, distance}: hướng và khoảng cách tách riêng từng cụm
 
@@ -672,6 +678,7 @@
     view.renderer.setSize(width, height, false);
     view.camera.aspect = width / height;
     view.camera.updateProjectionMatrix();
+    updateFrame();
   }
 
   function bindOrbit() {
@@ -728,7 +735,8 @@
 
   function defaultExportSettings() {
     return { palette: 'default', style: 'solid', hot: null, label: null, transparent: false, quality: 'fast',
-      custom: { aspect: '16:9', width: 1920, height: 1080, fps: 30, mbps: 8 },
+      aspect: '16:9', frame: true,
+      custom: { width: 1920, height: 1080, fps: 30, mbps: 8 },
       guide: { mode: 'corners', weight: 'normal', dash: 'normal' } };
   }
 
@@ -747,6 +755,15 @@
     var d = defaultExportSettings();
     var c = raw.custom || {};
     var g = raw.guide || {};
+    var aspect = raw.aspect !== undefined ? raw.aspect : c.aspect; // bản cũ lưu tỉ lệ trong custom
+    aspect = Object.prototype.hasOwnProperty.call(ASPECTS, aspect) ? aspect : d.aspect;
+    var width = clampSize(c.width, d.custom.width);
+    var height = clampSize(c.height, d.custom.height);
+    var ratio = ASPECTS[aspect];
+    if (ratio) { // tỉ lệ cố định thì kích thước nhập tay luôn khớp tỉ lệ
+      height = clampSize(width * ratio[1] / ratio[0]);
+      width = clampSize(height * ratio[0] / ratio[1]);
+    }
     return {
       palette: PALETTES[raw.palette] ? raw.palette : d.palette,
       style: DRAW_STYLES.indexOf(raw.style) !== -1 ? raw.style : d.style,
@@ -754,10 +771,11 @@
       label: validColor(raw.label),
       transparent: raw.transparent === true,
       quality: QUALITY[raw.quality] || raw.quality === 'custom' ? raw.quality : d.quality,
+      aspect: aspect,
+      frame: raw.frame !== false,
       custom: {
-        aspect: Object.prototype.hasOwnProperty.call(ASPECTS, c.aspect) ? c.aspect : d.custom.aspect,
-        width: clampSize(c.width, d.custom.width),
-        height: clampSize(c.height, d.custom.height),
+        width: width,
+        height: height,
         fps: Number(c.fps) === 60 ? 60 : 30,
         mbps: BITRATES.indexOf(Number(c.mbps)) !== -1 ? Number(c.mbps) : d.custom.mbps
       },
@@ -793,10 +811,33 @@
     return '#' + ('000000' + number.toString(16)).slice(-6);
   }
 
-  // Kích thước, số khung hình và bitrate video theo mức chất lượng đang chọn.
+  // Tỉ lệ rộng / cao của khung xuất (ảnh và video dùng chung). Tự do: theo kích thước nhập tay.
+  function exportRatio() {
+    var ratio = ASPECTS[exportSettings.aspect];
+    return ratio ? ratio[0] / ratio[1] : exportSettings.custom.width / exportSettings.custom.height;
+  }
+
+  // Kích thước ảnh xuất: cạnh dài IMAGE_LONG_SIDE, cạnh kia theo tỉ lệ (làm tròn chẵn).
+  function imageSize() {
+    var r = exportRatio();
+    var long = IMAGE_LONG_SIDE;
+    return r >= 1 ? { width: long, height: Math.max(2, Math.round(long / r / 2) * 2) }
+      : { width: Math.max(2, Math.round(long * r / 2) * 2), height: long };
+  }
+
+  // Kích thước, số khung hình và bitrate video theo mức chất lượng đang chọn và tỉ lệ khung.
+  // Mức dựng sẵn lấy cạnh ngắn = 720 / 1080 / 1440 px, cạnh dài theo tỉ lệ (16:9 cho đúng 1280 x 720, 1920 x 1080...).
   function videoSettings() {
-    var base = exportSettings.quality === 'custom' ? exportSettings.custom : QUALITY[exportSettings.quality];
-    return { width: base.width, height: base.height, fps: base.fps === 60 ? 60 : 30, bps: base.mbps * 1000000 };
+    var custom = exportSettings.quality === 'custom';
+    var base = custom ? exportSettings.custom : QUALITY[exportSettings.quality];
+    var width = base.width;
+    var height = base.height;
+    if (!custom) {
+      var r = exportRatio();
+      if (r >= 1) width = clampSize(base.height * r);
+      else { width = base.height; height = clampSize(base.height / r); }
+    }
+    return { width: width, height: height, fps: base.fps === 60 ? 60 : 30, bps: base.mbps * 1000000 };
   }
 
   function makeMaterial() {
@@ -854,7 +895,8 @@
     qualitySelect.value = exportSettings.quality;
     var custom = exportSettings.custom;
     customVideo.hidden = exportSettings.quality !== 'custom';
-    aspectSelect.value = custom.aspect;
+    aspectSelect.value = exportSettings.aspect;
+    frameSwitch.setAttribute('aria-checked', String(exportSettings.frame));
     widthInput.value = String(custom.width);
     heightInput.value = String(custom.height);
     fpsSelect.value = String(custom.fps);
@@ -877,6 +919,7 @@
     saveExportSettings();
     applyAppearance(styleChanged);
     syncExportControls();
+    updateFrame();
     if (styleChanged && view) updateLabels();
   }
 
@@ -886,7 +929,7 @@
     var text = input.value.trim();
     if (!/^\d+$/.test(text)) { syncExportControls(); return; }
     var custom = exportSettings.custom;
-    var ratio = ASPECTS[custom.aspect];
+    var ratio = ASPECTS[exportSettings.aspect];
     var width = custom.width;
     var height = custom.height;
     if (which === 'width') {
@@ -905,11 +948,32 @@
     applyExport({ custom: { width: width, height: height } });
   }
 
-  function changeVideoAspect() {
-    var ratio = ASPECTS[aspectSelect.value];
-    var custom = { aspect: aspectSelect.value };
-    if (ratio) custom.height = clampSize(exportSettings.custom.width * ratio[1] / ratio[0]);
-    applyExport({ custom: custom });
+  // Đổi tỉ lệ khung xuất. Chọn Tự do thì chuyển sang chất lượng Tùy chọn để nhập kích thước.
+  function changeFrameAspect() {
+    var next = { aspect: aspectSelect.value };
+    if (next.aspect === 'free') next.quality = 'custom';
+    applyExport(next);
+  }
+
+  // Vẽ khung tỉ lệ xuất lên khung 3D: hình chữ nhật đúng tỉ lệ, căn giữa, vừa khung 3D; phần ngoài khung tối đi.
+  function updateFrame() {
+    var size = imageSize();
+    EXPORT_W = size.width;
+    EXPORT_H = size.height;
+    var W = stage.clientWidth;
+    var H = stage.clientHeight;
+    frameBox.hidden = !exportSettings.frame || !W || !H;
+    if (frameBox.hidden) return;
+    var r = exportRatio();
+    var pad = 10;
+    var w = Math.max(20, Math.min(W - 2 * pad, (H - 2 * pad) * r));
+    var h = w / r;
+    frameBox.style.width = w + 'px';
+    frameBox.style.height = h + 'px';
+    frameBox.style.left = (W - w) / 2 + 'px';
+    frameBox.style.top = (H - h) / 2 + 'px';
+    var ratio = ASPECTS[exportSettings.aspect];
+    frameLabel.textContent = ratio ? ratio[0] + ':' + ratio[1] : 'Tự do';
   }
 
   // ---------- Đường guide nét đứt ----------
@@ -1628,15 +1692,64 @@
     return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
   }
 
+  // Camera trực giao nhìn vào center từ hướng dir, thấy trọn hình cầu bán kính radius ở mọi tỉ lệ khung (cạnh ngắn của khung = 2 x radius).
   function orthoCamera(center, radius, dir, up, aspect) {
     aspect = aspect || EXPORT_W / EXPORT_H;
-    var camera = new THREE.OrthographicCamera(-radius * aspect, radius * aspect, radius, -radius, 0.1, radius * 10);
+    var half = radius * Math.max(1, 1 / aspect);
+    var camera = new THREE.OrthographicCamera(-half * aspect, half * aspect, half, -half, 0.1, radius * 10);
     var direction = new THREE.Vector3().fromArray(dir).normalize();
-    camera.up.fromArray(up);
+    var upVector = new THREE.Vector3().fromArray(up);
+    if (Math.abs(direction.dot(upVector.normalize())) > 0.999) upVector.set(0, 1, 0); // nhìn thẳng lên / xuống thì Z không làm hướng "lên" được
+    camera.up.copy(upVector);
     camera.position.copy(center).addScaledVector(direction, radius * 4);
     camera.lookAt(center);
     camera.updateMatrixWorld();
     return camera;
+  }
+
+  // Hướng từ tâm tới camera (vector đơn vị, làm tròn 3 số lẻ); kiểm thử dùng để so với góc nhìn đang đặt.
+  function cameraDirection(camera) {
+    var d = camera.getWorldDirection(new THREE.Vector3()).negate();
+    return [d.x, d.y, d.z].map(function (v) { return Math.round(v * 1000) / 1000; });
+  }
+
+  // Hướng từ tâm tới camera của khung 3D đang xem (góc đã chọn trong ô Góc nhìn, hoặc đã xoay tay).
+  function viewDirection() {
+    var horizontal = Math.sin(view.phi);
+    return [horizontal * Math.cos(view.theta), horizontal * Math.sin(view.theta), Math.cos(view.phi)];
+  }
+
+  // Camera nhìn theo hướng dir, tự căn vừa khung: hộp bao box (cả bố cục tách) nằm trọn trong ảnh tỉ lệ aspect, chừa lề cho nhãn.
+  // Hộp đối xứng qua tâm nên hình chiếu của nó cũng đối xứng quanh tâm ảnh: không cần dịch camera.
+  function fitCamera(box, dir, aspect) {
+    var center = box.getCenter(new THREE.Vector3());
+    var radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.1, 1);
+    var camera = orthoCamera(center, radius, dir, [0, 0, 1], aspect);
+    var inverse = camera.matrixWorld.clone().invert();
+    var min = new THREE.Vector2(Infinity, Infinity);
+    var max = new THREE.Vector2(-Infinity, -Infinity);
+    [box.min.x, box.max.x].forEach(function (x) {
+      [box.min.y, box.max.y].forEach(function (y) {
+        [box.min.z, box.max.z].forEach(function (z) {
+          var point = new THREE.Vector3(x, y, z).applyMatrix4(inverse);
+          min.x = Math.min(min.x, point.x); max.x = Math.max(max.x, point.x);
+          min.y = Math.min(min.y, point.y); max.y = Math.max(max.y, point.y);
+        });
+      });
+    });
+    var half = Math.max((max.y - min.y) / 2, (max.x - min.x) / 2 / aspect, 1) * FIT_MARGIN;
+    camera.left = -half * aspect;
+    camera.right = half * aspect;
+    camera.top = half;
+    camera.bottom = -half;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    return camera;
+  }
+
+  // Cỡ nhãn trên ảnh xuất: EXPORT_LABEL_SCALE ứng với cạnh ngắn 1200 px, tỉ lệ theo cạnh ngắn của ảnh.
+  function exportLabelScale() {
+    return EXPORT_LABEL_SCALE * Math.min(EXPORT_W, EXPORT_H) / 1200;
   }
 
   // Renderer tạm của một lần xuất: dispose không trả context WebGL, mà trình duyệt chỉ cho khoảng 16 context cùng lúc
@@ -1655,10 +1768,11 @@
       ctx.fillRect(0, 0, EXPORT_W, EXPORT_H);
     }
     ctx.drawImage(glCanvas, 0, 0);
-    var guides = drawGuides(ctx, camera, view.parts, EXPORT_W, EXPORT_H, EXPORT_LABEL_SCALE);
-    var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H, EXPORT_LABEL_SCALE, false);
+    var guides = drawGuides(ctx, camera, view.parts, EXPORT_W, EXPORT_H, exportLabelScale());
+    var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H, exportLabelScale(), false);
     exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height, bg: palette.bg, transparent: exportTransparent, border: palette.border,
-      guides: guides.count, guideWidth: guides.width, guideDash: guides.dash, guideColor: guides.color });
+      guides: guides.count, guideWidth: guides.width, guideDash: guides.dash, guideColor: guides.color,
+      dir: cameraDirection(camera), imageWidth: EXPORT_W, imageHeight: EXPORT_H });
     if (caption) drawCaption(ctx, caption, EXPORT_W, EXPORT_H, 1);
     send('save_image', { key: key, data: out.toDataURL(imageMime, 0.92) });
   }
@@ -1713,14 +1827,15 @@
         var camera = orthoCamera(center, radius, spec.dir, spec.up);
         captureView(ctx, out, renderer, glCanvas, camera, spec.key, labels, null);
       });
+      // Góc đang xem (cho món đồ không thẳng theo trục tọa độ): đúng hướng nhìn của khung 3D, tự căn vừa khung.
+      var viewDir = viewDirection();
+      captureView(ctx, out, renderer, glCanvas, fitCamera(box, viewDir, EXPORT_W / EXPORT_H), 'gocxem', labels, null);
 
       // Khung chung cho cụm và bước: lấy theo bố cục đã tách, để mọi ảnh cùng tỉ lệ.
       placeParts(function () { return 1; });
       var exploded = new THREE.Box3();
       view.parts.forEach(function (part) { exploded.expandByObject(part.mesh); });
-      var isoCenter = exploded.getCenter(new THREE.Vector3());
-      var isoRadius = Math.max(exploded.getSize(new THREE.Vector3()).length() / 2 * 1.1, 1);
-      var iso = orthoCamera(isoCenter, isoRadius, [1, -1, 1], [0, 0, 1]);
+      var iso = fitCamera(exploded, viewDir, EXPORT_W / EXPORT_H); // cụm và bước dùng góc đang xem
 
       // 2. Theo cụm: mỗi nhóm cấp đầu một ảnh, chỉ hiện cấu kiện của cụm đó ở vị trí lắp.
       treeNodes.forEach(function (node, index) {
@@ -1796,15 +1911,14 @@
     }
   }
 
-  // Khung iso theo bố cục đã tách, để mọi bước cùng tỉ lệ.
-  function isoFrame(aspect) {
+  // Camera của video: đúng góc đang xem, căn vừa theo bố cục đã tách, để mọi khung hình cùng một góc và tỉ lệ.
+  function viewFrame(aspect) {
+    var direction = viewDirection();
     placeParts(function () { return 1; });
     var box = new THREE.Box3();
     view.parts.forEach(function (part) { box.expandByObject(part.mesh); });
-    var center = box.getCenter(new THREE.Vector3());
-    var radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2 * 1.1, 1);
     placeParts(function () { return 0; });
-    return orthoCamera(center, radius, [1, -1, 1], [0, 0, 1], aspect);
+    return fitCamera(box, direction, aspect);
   }
 
   // Chuẩn bị bộ vẽ video: renderer, canvas khung hình, camera iso. Trả về null nếu không xuất được (đã báo lỗi).
@@ -1838,7 +1952,7 @@
       glCanvas: renderer.domElement,
       canvas: canvas,
       ctx: canvas.getContext('2d'),
-      camera: isoFrame(quality.width / quality.height),
+      camera: viewFrame(quality.width / quality.height),
       width: quality.width,
       height: quality.height,
       fps: quality.fps,
@@ -1902,6 +2016,7 @@
     lastDraw.guides = guides.count;
     lastDraw.guideLength = guides.length;
     lastDraw.guideWidth = guides.width;
+    lastDraw.dir = cameraDirection(s.camera);
     lastDraw.canvasWidth = s.width;
     lastDraw.canvasHeight = s.height;
     var captionScale = 0.9 * s.scale;
@@ -1914,22 +2029,196 @@
     }
   }
 
-  // Quay video (WebM hoặc MP4, nếu trình duyệt hỗ trợ) bằng MediaRecorder theo thời gian thực.
-  function exportVideo(format) {
-    if (recording) return;
-    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-      setStatus('Trình duyệt này không quay được video.', true);
-      return;
-    }
-    var mime = pickVideoType(format);
-    if (!mime) {
-      var other = format === 'webm' ? '' : ' Hãy chọn WebM.';
-      setStatus('Trình duyệt này không quay được video ' + (VIDEO_LABELS[format] || format) + '.' + other, true);
-      return;
-    }
-    var s = prepareVideo();
-    if (!s) return;
+  // ---------- Ghép file WebM (cho video dựng từng khung) ----------
 
+  function concatBytes(list) {
+    var total = 0;
+    list.forEach(function (part) { total += part.length; });
+    var out = new Uint8Array(total);
+    var at = 0;
+    list.forEach(function (part) { out.set(part, at); at += part.length; });
+    return out;
+  }
+
+  // Phần tử EBML: id (mảng byte) + kích thước 8 byte + dữ liệu.
+  function ebml(id, payload) {
+    var size = payload.length;
+    var head = new Uint8Array(id.length + 8);
+    head.set(id, 0);
+    head[id.length] = 0x01;
+    for (var i = 7; i >= 1; i--) {
+      head[id.length + i] = size % 256;
+      size = Math.floor(size / 256);
+    }
+    return concatBytes([head, payload]);
+  }
+
+  function ebmlUint(id, value) {
+    var bytes = [];
+    do { bytes.unshift(value % 256); value = Math.floor(value / 256); } while (value > 0);
+    return ebml(id, new Uint8Array(bytes));
+  }
+
+  function ebmlText(id, text) {
+    var bytes = new Uint8Array(text.length);
+    for (var i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0x7f;
+    return ebml(id, bytes);
+  }
+
+  function ebmlFloat(id, value) {
+    var bytes = new Uint8Array(8);
+    new DataView(bytes.buffer).setFloat64(0, value);
+    return ebml(id, bytes);
+  }
+
+  // Dựng file WebM từ các gói đã mã hóa: chunks = [{data: Uint8Array, time: micro giây, key: bool}], theo thứ tự thời gian.
+  // Mỗi cụm (cluster) bắt đầu ở khung chính (key); có bảng Cues để tua được. Trả về Uint8Array.
+  function buildWebm(chunks, width, height, codecId, frameMicro) {
+    var header = ebml([0x1A, 0x45, 0xDF, 0xA3], concatBytes([
+      ebmlUint([0x42, 0x86], 1), ebmlUint([0x42, 0xF7], 1), ebmlUint([0x42, 0xF2], 4), ebmlUint([0x42, 0xF3], 8),
+      ebmlText([0x42, 0x82], 'webm'), ebmlUint([0x42, 0x87], 4), ebmlUint([0x42, 0x85], 2)
+    ]));
+    var durationMs = chunks.length ? (chunks[chunks.length - 1].time + frameMicro) / 1000 : 0;
+    var info = ebml([0x15, 0x49, 0xA9, 0x66], concatBytes([
+      ebmlUint([0x2A, 0xD7, 0xB1], 1000000), ebmlText([0x4D, 0x80], 'VGD Diagram'), ebmlText([0x57, 0x41], 'VGD Diagram'),
+      ebmlFloat([0x44, 0x89], durationMs)
+    ]));
+    var tracks = ebml([0x16, 0x54, 0xAE, 0x6B], ebml([0xAE], concatBytes([
+      ebmlUint([0xD7], 1), ebmlUint([0x73, 0xC5], 1), ebmlUint([0x83], 1), ebmlUint([0x9C], 0), ebmlText([0x86], codecId),
+      ebml([0xE0], concatBytes([ebmlUint([0xB0], width), ebmlUint([0xBA], height)]))
+    ])));
+    var clusters = [];
+    var cues = [];
+    var offset = info.length + tracks.length; // vị trí tính từ đầu dữ liệu Segment
+    var open = null;
+    function closeCluster() {
+      if (!open) return;
+      var cluster = ebml([0x1F, 0x43, 0xB6, 0x75], concatBytes(open.parts));
+      cues.push(ebml([0xBB], concatBytes([
+        ebmlUint([0xB3], open.time),
+        ebml([0xB7], concatBytes([ebmlUint([0xF7], 1), ebmlUint([0xF1], offset)]))
+      ])));
+      clusters.push(cluster);
+      offset += cluster.length;
+      open = null;
+    }
+    chunks.forEach(function (chunk) {
+      var ms = Math.round(chunk.time / 1000);
+      if (!open || chunk.key || ms - open.time > 30000) {
+        closeCluster();
+        open = { time: ms, parts: [ebmlUint([0xE7], ms)] };
+      }
+      var block = new Uint8Array(4 + chunk.data.length);
+      block[0] = 0x81; // track 1
+      var relative = ms - open.time;
+      block[1] = (relative >> 8) & 0xff;
+      block[2] = relative & 0xff;
+      block[3] = chunk.key ? 0x80 : 0x00;
+      block.set(chunk.data, 4);
+      open.parts.push(ebml([0xA3], block));
+    });
+    closeCluster();
+    var segment = ebml([0x18, 0x53, 0x80, 0x67], concatBytes([info, tracks].concat(clusters, [ebml([0x1C, 0x53, 0xBB, 0x6B], concatBytes(cues))])));
+    return concatBytes([header, segment]);
+  }
+
+  // ---------- Quay / dựng video ----------
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  // Trình duyệt có bộ mã hóa từng khung (WebCodecs) không. Có thì WebM được dựng từng khung, đúng số khung/giây.
+  function frameEncoderAvailable() {
+    return typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
+  }
+
+  var FRAME_CODECS = [['vp09.00.50.08', 'V_VP9'], ['vp8', 'V_VP8']];
+
+  // Chọn bộ mã hóa WebM dùng được cho kích thước và khung/giây này; null nếu không có.
+  function pickFrameCodec(s) {
+    var index = 0;
+    var next = function () {
+      if (index >= FRAME_CODECS.length) return Promise.resolve(null);
+      var entry = FRAME_CODECS[index++];
+      var config = { codec: entry[0], width: s.width, height: s.height, bitrate: s.bps, framerate: s.fps };
+      return Promise.resolve(window.VideoEncoder.isConfigSupported(config)).then(function (result) {
+        return result && result.supported ? { config: config, codecId: entry[1] } : next();
+      }, next);
+    };
+    return next();
+  }
+
+  function finishVideo(s, blob, format, note) {
+    recording = false;
+    disposeVideo(s);
+    var reader = new FileReader();
+    reader.onload = function () {
+      send('save_video', { data: reader.result, ext: format });
+      setStatus('Đã quay video lắp ráp (' + s.ordered.length + ' cấu kiện có thứ tự)' + (note || '') + '.');
+    };
+    reader.readAsDataURL(blob);
+  }
+
+  // Dựng video từng khung: khung i vẽ đúng thời điểm i / fps rồi mã hóa, nên máy chậm chỉ lâu hơn chứ video vẫn đủ số khung/giây.
+  function encodeVideoFrames(s, format, fallbackMime) {
+    recording = true;
+    setStatus('Đang dựng video lắp ráp (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
+    var encoder = null;
+    pickFrameCodec(s).then(function (choice) {
+      if (!choice) {
+        if (!fallbackMime) throw new Error('trình duyệt không mã hóa được video ở kích thước này.');
+        recordRealtime(s, format, fallbackMime, ' (bộ mã hóa từng khung không dùng được ở kích thước này nên quay theo thời gian thực, có thể giật)');
+        return null;
+      }
+      var chunks = [];
+      var failure = null;
+      encoder = new window.VideoEncoder({
+        output: function (chunk) {
+          var data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          chunks.push({ data: data, time: chunk.timestamp, key: chunk.type === 'key' });
+        },
+        error: function (error) { failure = error; }
+      });
+      encoder.configure(choice.config);
+      var total = Math.ceil(s.total * s.fps);
+      var frameMicro = Math.round(1e6 / s.fps);
+      var keyEvery = 2 * s.fps;
+      var i = 0;
+      var step = function () {
+        if (failure) throw failure;
+        var stop = Math.min(total, i + 6);
+        for (; i < stop; i++) {
+          drawTimelineFrame(i / s.fps, s);
+          var frame = new window.VideoFrame(s.canvas, { timestamp: Math.round(i * 1e6 / s.fps), duration: frameMicro });
+          encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
+          frame.close();
+        }
+        videoRun = { frames: i, total: total, fps: s.fps, codec: choice.config.codec };
+        setStatus('Đang dựng video lắp ráp: ' + Math.round(i / total * 100) + ' % (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
+        if (i < total) return sleep(0).then(step);
+        return encoder.flush();
+      };
+      return step().then(function () {
+        if (failure) throw failure;
+        encoder.close();
+        encoder = null;
+        var bytes = buildWebm(chunks, s.width, s.height, choice.codecId, frameMicro);
+        videoRun.bytes = bytes.length;
+        videoRun.chunks = chunks.length;
+        finishVideo(s, new Blob([bytes], { type: 'video/webm' }), format, ', ' + s.fps + ' khung/giây đủ khung');
+      });
+    }).catch(function (error) {
+      recording = false;
+      if (encoder) { try { encoder.close(); } catch (e) { /* đã đóng */ } }
+      disposeVideo(s);
+      setStatus('Dựng video thất bại: ' + (error && error.message ? error.message : error), true);
+    });
+  }
+
+  // Quay theo thời gian thực bằng MediaRecorder (MP4, hoặc máy không có WebCodecs): khung vẽ chậm hơn thời gian cho phép thì bị rớt.
+  function recordRealtime(s, format, mime, note) {
     var chunks = [];
     var frameId = null;
     try {
@@ -1938,15 +2227,7 @@
         if (event.data && event.data.size) chunks.push(event.data);
       };
       recorder.onstop = function () {
-        recording = false;
-        disposeVideo(s);
-        var blob = new Blob(chunks, { type: mime.split(';')[0] });
-        var reader = new FileReader();
-        reader.onload = function () {
-          send('save_video', { data: reader.result, ext: format });
-          setStatus('Đã quay video lắp ráp (' + s.ordered.length + ' cấu kiện có thứ tự).');
-        };
-        reader.readAsDataURL(blob);
+        finishVideo(s, new Blob(chunks, { type: mime.split(';')[0] }), format, note);
       };
 
       recording = true;
@@ -1962,13 +2243,35 @@
         frameId = requestAnimationFrame(tick);
       };
       frameId = requestAnimationFrame(tick);
-      setStatus('Đang quay video lắp ráp (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
+      setStatus('Đang quay video lắp ráp (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây, thời gian thực)...');
     } catch (error) {
       recording = false;
       if (frameId) cancelAnimationFrame(frameId);
       disposeVideo(s);
       setStatus('Quay video thất bại: ' + error.message, true);
     }
+  }
+
+  // Xuất video: WebM dựng từng khung nếu trình duyệt có WebCodecs (đủ khung/giây); còn lại quay theo thời gian thực bằng MediaRecorder.
+  function exportVideo(format) {
+    if (recording) return;
+    var byFrame = format === 'webm' && frameEncoderAvailable();
+    var mime = pickVideoType(format);
+    if (!byFrame) {
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+        setStatus('Trình duyệt này không quay được video.', true);
+        return;
+      }
+      if (!mime) {
+        var other = format === 'webm' ? '' : ' Hãy chọn WebM.';
+        setStatus('Trình duyệt này không quay được video ' + (VIDEO_LABELS[format] || format) + '.' + other, true);
+        return;
+      }
+    }
+    var s = prepareVideo();
+    if (!s) return;
+    if (byFrame) encodeVideoFrames(s, format, mime);
+    else recordRealtime(s, format, mime, '');
   }
 
   // ---------- Cầu nối với Ruby ----------
@@ -2062,6 +2365,8 @@
       shownLabels: labels.filter(function (item) { return item.el.style.display !== 'none'; }).length,
       numbers: { on: numberSettings.on, style: numberSettings.style },
       exportLog: exportLog,
+      videoRun: videoRun,
+      frame: { hidden: frameBox.hidden, width: frameBox.offsetWidth, height: frameBox.offsetHeight, size: { width: EXPORT_W, height: EXPORT_H } },
       lastDraw: lastDraw,
       appearance: {
         palette: exportSettings.palette, style: exportSettings.style, quality: exportSettings.quality, transparent: exportSettings.transparent,
@@ -2099,6 +2404,26 @@
   };
 
   window.VGD.__refreshVideoFormats = updateVideoFormats;
+  // Kiểm thử: hộp bao của mọi mảnh (bố cục tách hết cỡ) chiếu qua camera tự căn vừa khung, trả về khoảng tọa độ chuẩn hóa [-1, 1].
+  window.VGD.__fit = function (dir, aspect) {
+    placeParts(function () { return 1; });
+    var box = new THREE.Box3();
+    view.parts.forEach(function (part) { box.expandByObject(part.mesh); });
+    var camera = fitCamera(box, dir, aspect);
+    var min = [Infinity, Infinity];
+    var max = [-Infinity, -Infinity];
+    [box.min.x, box.max.x].forEach(function (x) {
+      [box.min.y, box.max.y].forEach(function (y) {
+        [box.min.z, box.max.z].forEach(function (z) {
+          var p = new THREE.Vector3(x, y, z).project(camera);
+          min = [Math.min(min[0], p.x), Math.min(min[1], p.y)];
+          max = [Math.max(max[0], p.x), Math.max(max[1], p.y)];
+        });
+      });
+    });
+    placeParts(function () { return 0; });
+    return { min: min, max: max };
+  };
   window.VGD.__setNumbers = applyNumbers;
   window.VGD.__setExport = applyExport;
   window.VGD.__layout = function (points, style, W, H, u) {
@@ -2123,13 +2448,18 @@
   guideModeSelect.addEventListener('change', function () { applyExport({ guide: { mode: guideModeSelect.value } }); });
   guideWeightSelect.addEventListener('change', function () { applyExport({ guide: { weight: guideWeightSelect.value } }); });
   guideDashSelect.addEventListener('change', function () { applyExport({ guide: { dash: guideDashSelect.value } }); });
-  aspectSelect.addEventListener('change', changeVideoAspect);
+  aspectSelect.addEventListener('change', changeFrameAspect);
+  frameSwitch.addEventListener('click', function () { applyExport({ frame: !exportSettings.frame }); });
+  document.getElementById('frame-switch-label').addEventListener('click', function () { frameSwitch.click(); });
   widthInput.addEventListener('change', function () { changeVideoSize('width'); });
   heightInput.addEventListener('change', function () { changeVideoSize('height'); });
   fpsSelect.addEventListener('change', function () { applyExport({ custom: { fps: Number(fpsSelect.value) } }); });
   mbpsSelect.addEventListener('change', function () { applyExport({ custom: { mbps: Number(mbpsSelect.value) } }); });
   syncExportControls();
   applyAppearance();
+  updateFrame();
+  if (window.ResizeObserver) new ResizeObserver(updateFrame).observe(stage); // khung 3D đổi cỡ (mở mục Tùy chọn, đổi cỡ cửa sổ) thì khung xuất tính lại
+  else window.addEventListener('resize', updateFrame);
 
   tabTree.addEventListener('click', function () { selectPanel('tree', true); });
   tabSteps.addEventListener('click', function () { selectPanel('steps', true); });
