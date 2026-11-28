@@ -3,6 +3,6 @@
 # reload.rb dùng khi "Tải lại code". Thêm file mới thì thêm ở đây và ở dev/package.py.
 module VGD
   module Diagram
-    CODE_FILES = %w[version tree model_io scene ffmpeg dialog main].freeze unless const_defined?(:CODE_FILES, false)
+    CODE_FILES = %w[version tree model_io scene dialog main].freeze unless const_defined?(:CODE_FILES, false)
   end
 end

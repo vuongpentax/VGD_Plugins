@@ -1,4 +1,4 @@
-# Chạy test của VGD Diagram (Ruby kèm ffmpeg thật, quy ước repo, giao diện Playwright) khi có thay đổi trong plugin hoặc test chung.
+# Chạy test của VGD Diagram (Ruby, quy ước repo, giao diện Playwright) khi có thay đổi trong plugin hoặc test chung.
 # Chưa thay thế kiểm tra trong SketchUp thật: xem mục "Chưa kiểm tra trong SketchUp thật" của README plugin.
 name: Test VGD Diagram
 
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   ruby:
-    name: Test Ruby, ffmpeg và quy ước repo
+    name: Test Ruby và quy ước repo
     runs-on: ubuntu-latest
     env:
       LANG: C.UTF-8
@@ -31,18 +31,13 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
-      - name: Cài ffmpeg (test ghép MP4 dùng ffmpeg thật)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-      - name: Test VGD Diagram (logic, tải lại, hình học, định dạng, ffmpeg)
+      - name: Test VGD Diagram (logic, tải lại, hình học, định dạng)
         working-directory: plugins/VGD_Diagram
         run: |
           ruby dev/test_tree.rb
           ruby dev/test_reload.rb
           ruby dev/test_scene.rb
           ruby dev/test_formats.rb
-          ruby dev/test_ffmpeg.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 

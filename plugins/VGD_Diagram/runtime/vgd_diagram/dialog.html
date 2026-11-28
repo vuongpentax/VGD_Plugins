@@ -65,30 +65,14 @@
           <span class="group-label">Xuất</span>
           <button type="button" onclick="VGD.exportSvg()">SVG</button>
           <span class="combo"><button type="button" onclick="VGD.exportViews()">Ảnh</button><select id="image-format" aria-label="Định dạng ảnh"><option value="png">PNG</option><option value="jpg">JPG</option></select></span>
-          <span class="combo"><button type="button" onclick="VGD.exportVideo()">Video</button><select id="video-format" aria-label="Định dạng video"><option value="webm">WebM</option><option value="png">PNG (chuỗi khung hình)</option></select></span>
+          <span class="combo"><button type="button" onclick="VGD.exportVideo()">Video</button><select id="video-format" aria-label="Định dạng video"><option value="webm">WebM</option><option value="mp4">MP4</option></select></span>
         </div>
       </div>
-      <details class="ffmpeg-box">
-        <summary>Ghép MP4 bằng ffmpeg</summary>
-        <div class="ffmpeg-row">
-          <label for="ffmpeg-path">ffmpeg</label>
-          <input type="text" id="ffmpeg-path" placeholder="Đường dẫn tới ffmpeg.exe hoặc thư mục chứa nó (để trống = tìm trong PATH)" aria-label="Đường dẫn ffmpeg">
-          <button type="button" id="ffmpeg-pick" onclick="VGD.pickFfmpeg()">Chọn...</button>
-          <button type="button" id="ffmpeg-save" onclick="VGD.saveFfmpeg()">Lưu</button>
-        </div>
-        <p class="hint small">Dùng khi xuất video dạng PNG (chuỗi khung hình): có ffmpeg thì plugin tự ghép thành MP4.</p>
-      </details>
     </div>
   </section>
 </main>
 <footer>
   <span id="status" class="status" role="status" aria-live="polite"></span>
-  <div id="encode-row" class="encode-row" hidden>
-    <span id="encode-label" class="group-label">Đang ghép MP4</span>
-    <progress id="encode-progress" max="100" value="0" aria-labelledby="encode-label"></progress>
-    <span id="encode-percent" class="count">0 %</span>
-    <button type="button" id="encode-cancel" onclick="VGD.cancelEncode()">Hủy</button>
-  </div>
 </footer>
 <script src="vendor/three.min.js"></script>
 <script src="vgd-theme/vgd-theme.js"></script>

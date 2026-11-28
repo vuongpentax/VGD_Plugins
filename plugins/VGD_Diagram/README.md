@@ -1,8 +1,17 @@
-# VGD Diagram 0.11.0-beta.1
+# VGD Diagram 0.12.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.12.0-beta.1 (bỏ ffmpeg, video MP4 khi máy hỗ trợ).** Thay đổi so với 0.11.0-beta.1:
+
+- **Bỏ hẳn ffmpeg:** không còn xuất PNG chuỗi khung hình, ghép MP4 bằng ffmpeg, mục gập ffmpeg, thanh tiến trình ghép và nút Hủy ở chân cửa sổ. Plugin không còn gọi chương trình ngoài nào. Đường dẫn ffmpeg đã lưu trong cài đặt SketchUp ở các bản trước không còn được dùng (vô hại, không cần xóa).
+- **Video:** ô định dạng còn **WebM** và **MP4**, đều quay trực tiếp bằng trình duyệt trong hộp thoại (MediaRecorder), 1280×720, 30 khung/giây. Plugin tự dò trình duyệt quay được định dạng nào: định dạng không quay được thì khóa trong ô chọn, kèm ghi chú "(máy này không hỗ trợ)". Gõ đuôi `.mp4` trong hộp lưu khi máy không hỗ trợ thì báo rõ và không lưu. Phần dò MP4 chưa biết kết quả trên SketchUp của bạn: nếu bị khóa thì dùng WebM.
+- **Kiểm tra tự động:** `dev/test_tree.rb` 56, `dev/test_reload.rb` 27, `dev/test_scene.rb` 16, `dev/test_formats.rb` 11, `dev/test_ui.cjs` 119 (Chromium; MP4 được kiểm bằng bộ quay giả lập, vì Chromium kiểm thử không phải trình duyệt của SketchUp). `dev/test_ffmpeg.rb` đã xóa cùng ffmpeg.
+- **Chưa kiểm tra trong SketchUp thật:** MP4 có quay được không, WebM trong SketchUp, và các mục của 0.10.5 đến 0.11.0.
+- **Các mục phiên bản cũ bên dưới ghi đúng thời điểm của chúng;** phần ffmpeg, PNG chuỗi khung hình trong đó không còn áp dụng.
+- **Sắp tới (0.13.0):** cách đặt thứ tự lắp mới (bảng kéo thả, gom cùng bước, bấm lần lượt trên khung 3D).
 
 **0.11.0-beta.1 (công tắc và kiểu hiển thị số).** Thay đổi so với 0.10.6-beta.1:
 
@@ -12,7 +21,6 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các c
 - **Sửa kèm:** nhãn trong video trước đây tính vị trí theo khung ảnh 1600 × 1200 nên lệch trên khung video 1280 × 720; nay tính theo đúng khung video.
 - **Kiểm tra tự động:** `dev/test_ui.cjs` 131 (Chromium): công tắc, 3 kiểu, không chồng nhau và nằm trong khung, né thanh điều khiển ở cỡ 720 × 560, nhớ lựa chọn, ảnh xuất có / không nhãn / đường dẫn đúng. Đã thử phá phần né vùng cấm để chắc test bắt lỗi; đã xem ảnh chụp ở cỡ 980 × 680 và 720 × 560.
 - **Chưa kiểm tra trong SketchUp thật:** hiển thị trong HtmlDialog (phông chữ và độ rộng nhãn), cùng các mục của 0.10.5 và 0.10.6 ở dưới. Nhãn nhiều và dày vẫn có thể chạm nhau trong khung nhỏ (nên phóng to cửa sổ).
-- **Sắp tới (0.12.0):** cách đặt thứ tự lắp mới (bảng kéo thả, gom cùng bước, bấm lần lượt trên khung 3D).
 
 **0.10.6-beta.1 (bỏ qua đối tượng ẩn, ghép MP4 chạy nền, CSV an toàn, đối tượng khóa, CI).** Thay đổi so với 0.10.5-beta.1:
 
@@ -148,7 +156,7 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
    - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
    - file `danh-sach.csv`.
 6. **Kiểm tra** báo các điều cần sửa trước khi xuất (nhóm chưa có thứ tự, quá nhiều nhãn trên một ảnh).
-7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc PNG chuỗi khung hình (video) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu. Muốn có MP4: chọn PNG chuỗi khung hình, plugin ghép bằng ffmpeg ở nền (đặt đường dẫn trong mục gập **Ghép MP4 bằng ffmpeg**; xem tiến trình và bấm **Hủy** ở chân cửa sổ).
+7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
 
 ## Mô hình 3D
 
@@ -182,7 +190,6 @@ ruby dev/test_tree.rb
 ruby dev/test_reload.rb
 ruby dev/test_scene.rb
 ruby dev/test_formats.rb
-ruby dev/test_ffmpeg.rb   # cần ffmpeg trong PATH
 node dev/test_ui.cjs
 ```
 

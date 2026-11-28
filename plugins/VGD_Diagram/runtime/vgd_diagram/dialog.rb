@@ -1,6 +1,5 @@
 # encoding: UTF-8
 require 'base64'
-require_relative 'ffmpeg'
 require_relative 'version'
 module VGD
   module Diagram
@@ -12,12 +11,7 @@ module VGD
       end
 
       def busy?
-        @busy || encoding? ? true : false
-      end
-
-      # Đang ghép MP4 ở nền (ffmpeg chạy, bộ hẹn giờ hỏi tiến trình).
-      def encoding?
-        !@encode.nil?
+        @busy ? true : false
       end
 
       def close
@@ -37,7 +31,6 @@ module VGD
         callback('ready') do
           refresh_scope
           push_tree
-          push_settings
           send_js('onVersion', 'version' => VERSION)
         end
         callback('refresh') { refresh_scope && push_tree }
@@ -50,11 +43,6 @@ module VGD
         callback('export_done') { finish_export }
         callback('export_video') { |json| start_video(JSON.parse(json || '{}')) }
         callback('save_video') { |json| save_video(JSON.parse(json)) }
-        callback('save_frame') { |json| save_frame(JSON.parse(json)) }
-        callback('save_ffmpeg') { |json| save_ffmpeg(JSON.parse(json)) }
-        callback('pick_ffmpeg') { pick_ffmpeg }
-        callback('video_done') { |json| finish_frames(JSON.parse(json)) }
-        callback('cancel_encode') { cancel_encode }
         @dlg.show
       end
 
@@ -156,7 +144,7 @@ module VGD
 
       # Xuất ảnh các góc: giao diện vẽ bằng three.js (style mặc định SketchUp giả lập), rồi gửi từng ảnh về đây ghi ra file.
       IMAGE_FORMATS = %w[png jpg].freeze
-      VIDEO_FORMATS = %w[webm png].freeze
+      VIDEO_FORMATS = %w[webm mp4].freeze
 
       # Đuôi file người dùng gõ trong hộp lưu quyết định định dạng; không gõ thì dùng định dạng đã chọn.
       # Trả về [đường dẫn đã chuẩn hóa, định dạng].
@@ -167,14 +155,7 @@ module VGD
         [path, ext]
       end
 
-      ENCODING_MESSAGE = 'Đang ghép MP4. Hãy chờ xong hoặc bấm Hủy.'.freeze
-
-      def ensure_not_encoding!
-        raise ENCODING_MESSAGE if encoding?
-      end
-
       def start_export(payload)
-        ensure_not_encoding!
         model = Sketchup.active_model
         fallback = IMAGE_FORMATS.include?(payload['format']) ? payload['format'] : 'png'
         chosen = UI.savepanel('Lưu ảnh các góc, cụm và bước', '', "#{base_name(model)}.#{fallback}")
@@ -189,39 +170,20 @@ module VGD
         send_js('onExport', 'format' => format)
       end
 
-      ENCODE_INTERVAL = 0.3 # giây giữa hai lần hỏi tiến trình ghép MP4
-
-      # Video lắp ráp: chọn thư mục, giao diện quay rồi gửi file về đây.
-      VIDEO_EXT = %w[webm].freeze
+      # Video lắp ráp: chọn nơi lưu, giao diện quay bằng MediaRecorder rồi gửi file về đây (MP4 chỉ khi máy hỗ trợ).
+      VIDEO_EXT = %w[webm mp4].freeze
 
       def start_video(payload)
-        ensure_not_encoding!
         model = Sketchup.active_model
         fallback = VIDEO_FORMATS.include?(payload['format']) ? payload['format'] : 'webm'
         chosen = UI.savepanel('Lưu video lắp ráp', '', "#{base_name(model)}-lap-rap.#{fallback}")
         return unless chosen
         path, format = resolve_format(chosen, VIDEO_FORMATS, fallback)
-        if format == 'png'
-          # Chuỗi khung hình: mỗi khung là một file PNG đánh số, ghi trong thư mục đã chọn.
-          @video = { 'frames' => true, 'folder' => File.dirname(path), 'base' => File.basename(path, File.extname(path)), 'count' => 0, 'files' => [] }
-          send_js('onVideo', 'format' => 'png')
-          return
-        end
         @video = { 'path' => path, 'format' => format }
         send_js('onVideo', 'format' => format)
       end
 
-      def save_frame(payload)
-        raise 'Chưa chọn nơi lưu khung hình.' unless @video && @video['frames']
-        index = Integer(payload.fetch('index'))
-        path = File.join(@video['folder'], "%s-khung-%05d.png" % [@video['base'], index])
-        data = payload.fetch('data').sub(%r{\Adata:image/png;base64,}, '')
-        busy { File.binwrite(path, Base64.decode64(data)) }
-        @video['count'] += 1
-        @video['files'] << path
-      end
-
-      # Video WebM quay trong giao diện: ghi file vào đường dẫn người dùng đã chọn khi bắt đầu xuất.
+      # Video quay trong giao diện (WebM hoặc MP4): ghi file vào đường dẫn người dùng đã chọn khi bắt đầu xuất.
       def save_video(payload)
         raise 'Chưa chọn nơi lưu video.' unless @video && @video['path']
         ext = payload.fetch('ext')
@@ -231,116 +193,6 @@ module VGD
         busy { File.binwrite(path, Base64.decode64(data)) }
         @video = nil
         send_js('onToast', 'message' => "Đã lưu video: #{path}")
-      end
-
-      # Cài đặt ffmpeg: đường dẫn nhập tay hoặc chọn bằng hộp thoại, được nhớ cho lần sau.
-      def push_settings
-        send_js('onSettings', 'ffmpegPath' => Ffmpeg.saved_path.to_s)
-      end
-
-      def save_ffmpeg(payload)
-        saved = Ffmpeg.save_path(payload.fetch('path'))
-        push_settings
-        send_js('onToast', 'message' => saved ? "Đã lưu ffmpeg: #{saved}" : 'Đã xóa đường dẫn ffmpeg đã lưu.')
-      end
-
-      def pick_ffmpeg
-        chosen = Ffmpeg.choose
-        push_settings
-        send_js('onToast', 'message' => "Đã lưu ffmpeg: #{chosen}") if chosen
-      end
-
-      # Sau khi xuất xong chuỗi khung hình: nếu có ffmpeg thì hỏi ghép MP4, rồi hỏi xóa ảnh.
-      # Ảnh chỉ bị xóa khi người dùng đồng ý và ghép MP4 đã thành công.
-      def finish_frames(payload)
-        video = @video
-        @video = nil
-        return unless video && video['frames']
-        fps = payload.fetch('fps')
-        frames = video['files']
-        pattern = Ffmpeg.frame_pattern(video['folder'], video['base'])
-        output = File.join(video['folder'], "#{video['base']}.mp4")
-        exe = Ffmpeg.executable || offer_ffmpeg
-        unless exe
-          send_js('onToast', 'message' => "Đã xuất #{frames.size} khung hình vào #{video['folder']}. " \
-            "Chưa có ffmpeg nên chưa ghép MP4. Xem hướng dẫn trong README.")
-          return
-        end
-        if File.exist?(output) && UI.messagebox("File #{File.basename(output)} đã có. Ghi đè?", MB_YESNO) != IDYES
-          send_js('onToast', 'message' => "Giữ nguyên #{File.basename(output)}. Ảnh khung hình vẫn ở #{video['folder']}.")
-          return
-        end
-        begin
-          job = Ffmpeg.start_encode(exe, pattern, fps, output, frames.size)
-        rescue ArgumentError, SystemCallError => error
-          send_js('onError', 'message' => "Ghép MP4 thất bại, ảnh khung hình được giữ lại. #{error.message}")
-          return
-        end
-        @encode = { 'job' => job, 'output' => output, 'frames' => frames }
-        send_js('onEncode', 'state' => 'running', 'percent' => 0, 'name' => File.basename(output))
-        @encode_timer = UI.start_timer(ENCODE_INTERVAL, true) { poll_encode }
-      end
-
-      # Bộ hẹn giờ gọi hàm này mỗi ENCODE_INTERVAL giây khi đang ghép: báo phần trăm, hoặc xử lý kết quả khi ffmpeg xong.
-      # Đóng hộp thoại giữa chừng thì dừng ghép (không để ffmpeg chạy mồ côi). Lỗi bất ngờ cũng dừng, để bộ hẹn giờ
-      # không báo lỗi lặp lại mỗi lần.
-      def poll_encode
-        encode = @encode
-        return unless encode
-        unless visible?
-          cancel_encode('Đã đóng hộp thoại nên dừng ghép MP4. Ảnh khung hình được giữ lại.')
-          return
-        end
-        result = Ffmpeg.poll(encode['job'])
-        if result[:state] == :running
-          total = encode['job'].total
-          percent = total.positive? ? [result[:frame] * 100 / total, 99].min : 0
-          send_js('onEncode', 'state' => 'running', 'percent' => percent, 'name' => File.basename(encode['output']))
-        else
-          finish_encode(encode, result)
-        end
-      rescue StandardError => error
-        cancel_encode("Ghép MP4 gặp lỗi: #{error.message}. Ảnh khung hình được giữ lại.", error: true)
-      end
-
-      def finish_encode(encode, result)
-        clear_encode
-        unless result[:ok]
-          send_js('onEncode', 'state' => 'error', 'percent' => 0)
-          send_js('onError', 'message' => "Ghép MP4 thất bại, ảnh khung hình được giữ lại. #{result[:error]}")
-          return
-        end
-        send_js('onEncode', 'state' => 'done', 'percent' => 100, 'name' => File.basename(encode['output']))
-        name = File.basename(encode['output'])
-        frames = encode['frames']
-        if UI.messagebox("Đã tạo #{name}.\nXóa #{frames.size} ảnh khung hình đã xuất?", MB_YESNO) == IDYES
-          removed = busy { Ffmpeg.delete_frames(frames) }
-          send_js('onToast', 'message' => "Đã tạo #{name} và xóa #{removed} ảnh khung hình.")
-        else
-          send_js('onToast', 'message' => "Đã tạo #{name}. Giữ lại #{frames.size} ảnh khung hình.")
-        end
-      end
-
-      # Hủy ghép (nút Hủy, hoặc đóng hộp thoại): dừng ffmpeg, xóa MP4 dở, giữ ảnh khung hình.
-      def cancel_encode(message = nil, error: false)
-        encode = @encode
-        return unless encode
-        clear_encode
-        Ffmpeg.cancel(encode['job'])
-        send_js('onEncode', 'state' => 'cancelled', 'percent' => 0)
-        send_js(error ? 'onError' : 'onToast', 'message' => message || 'Đã hủy ghép MP4. Ảnh khung hình được giữ lại.')
-      end
-
-      def clear_encode
-        UI.stop_timer(@encode_timer) if @encode_timer
-        @encode_timer = nil
-        @encode = nil
-      end
-
-      # Chưa có ffmpeg: hỏi người dùng chọn file. Trả về đường dẫn hoặc nil.
-      def offer_ffmpeg
-        return nil unless UI.messagebox('Chưa tìm thấy ffmpeg. Chọn file ffmpeg để tự ghép MP4?', MB_YESNO) == IDYES
-        Ffmpeg.choose
       end
 
       # Tên ảnh chỉ gồm chữ thường, số và dấu gạch ngang (ví dụ truoc, cum-01, buoc-02).

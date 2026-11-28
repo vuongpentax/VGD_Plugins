@@ -51,17 +51,12 @@
   var canvas = document.getElementById('view');
   var emptyMessage = document.getElementById('empty');
   var imageFormat = document.getElementById('image-format');
-  var ffmpegInput = document.getElementById('ffmpeg-path');
   var videoFormat = document.getElementById('video-format');
   var partSelect = document.getElementById('explode-part');
   var dirSelect = document.getElementById('explode-dir');
   var viewpointSelect = document.getElementById('viewpoint');
   var distanceInput = document.getElementById('explode-distance');
   var autoInput = document.getElementById('explode-auto');
-  var encodeRow = document.getElementById('encode-row');
-  var encodeProgress = document.getElementById('encode-progress');
-  var encodePercent = document.getElementById('encode-percent');
-  var encodeLabel = document.getElementById('encode-label');
 
   var view = null;        // khung 3D: renderer, scene, camera, parts, góc nhìn
   var playing = null;     // {start, count} khi đang phát lắp ráp
@@ -1015,13 +1010,33 @@
 
   // ---------- Xuất video lắp ráp theo bước ----------
 
-  // Định dạng WebM mà trình duyệt quay được. (MP4 không quay trực tiếp: dùng chuỗi khung PNG rồi ghép bằng ffmpeg.)
-  function pickVideoType() {
-    var candidates = ['video/webm;codecs=vp9', 'video/webm'];
+  // Kiểu dữ liệu (MIME) mà trình duyệt trong hộp thoại quay được cho từng định dạng video; null nếu không quay được.
+  // WebM thường có sẵn. MP4 (H.264) tùy bản trình duyệt của SketchUp, nên phải dò trước khi cho chọn.
+  var VIDEO_TYPES = {
+    webm: ['video/webm;codecs=vp9', 'video/webm'],
+    mp4: ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4']
+  };
+  var VIDEO_LABELS = { webm: 'WebM', mp4: 'MP4' };
+  function pickVideoType(format) {
+    if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return null;
+    var candidates = VIDEO_TYPES[format] || [];
     for (var i = 0; i < candidates.length; i++) {
-      if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+      if (window.MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
     }
     return null;
+  }
+
+  // Định dạng nào máy không quay được thì khóa trong ô chọn (kèm lời giải thích); đang chọn đúng định dạng đó thì chuyển sang định dạng khác.
+  function updateVideoFormats() {
+    Array.prototype.forEach.call(videoFormat.options, function (option) {
+      var supported = !!pickVideoType(option.value);
+      option.disabled = !supported;
+      option.textContent = VIDEO_LABELS[option.value] + (supported ? '' : ' (máy này không hỗ trợ)');
+    });
+    if (videoFormat.selectedOptions[0] && videoFormat.selectedOptions[0].disabled) {
+      var usable = Array.prototype.filter.call(videoFormat.options, function (option) { return !option.disabled; })[0];
+      if (usable) videoFormat.value = usable.value;
+    }
   }
 
   // Khung iso theo bố cục đã tách, để mọi bước cùng tỉ lệ.
@@ -1126,20 +1141,17 @@
     }
   }
 
-  // Quay video (WebM hoặc MP4) bằng MediaRecorder theo thời gian thực.
+  // Quay video (WebM hoặc MP4, nếu trình duyệt hỗ trợ) bằng MediaRecorder theo thời gian thực.
   function exportVideo(format) {
     if (recording) return;
-    if (format === 'png') {
-      exportFrames();
-      return;
-    }
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
       setStatus('Trình duyệt này không quay được video.', true);
       return;
     }
-    var mime = pickVideoType();
+    var mime = pickVideoType(format);
     if (!mime) {
-      setStatus('Trình duyệt này không quay được video WebM.', true);
+      var other = format === 'webm' ? '' : ' Hãy chọn WebM.';
+      setStatus('Trình duyệt này không quay được video ' + (VIDEO_LABELS[format] || format) + '.' + other, true);
       return;
     }
     var s = prepareVideo();
@@ -1186,36 +1198,6 @@
     }
   }
 
-  // Xuất chuỗi khung hình PNG đánh số (30 khung mỗi giây), để đổi sang MP4 bằng ffmpeg trên máy.
-  // Không dùng MediaRecorder nên chạy được trên mọi phiên bản SketchUp.
-  function exportFrames() {
-    var s = prepareVideo();
-    if (!s) return;
-    var frameCount = Math.ceil(s.total * VIDEO_FPS);
-    var index = 0;
-    recording = true;
-    setStatus('Đang xuất ' + frameCount + ' khung hình...');
-    var next = function () {
-      try {
-        if (index >= frameCount) {
-          recording = false;
-          disposeVideo(s);
-          send('video_done', { count: frameCount, fps: VIDEO_FPS });
-          return;
-        }
-        drawTimelineFrame(index / VIDEO_FPS, s);
-        send('save_frame', { index: index + 1, data: s.canvas.toDataURL('image/png') });
-        index += 1;
-        setTimeout(next, 0);
-      } catch (error) {
-        recording = false;
-        disposeVideo(s);
-        setStatus('Xuất khung hình thất bại: ' + error.message, true);
-      }
-    };
-    next();
-  }
-
   // ---------- Cầu nối với Ruby ----------
 
   window.VGD = {
@@ -1251,20 +1233,6 @@
     onVideo: function (data) {
       exportVideo(data.format || 'webm');
     },
-    // Ghép MP4 chạy nền: Ruby báo phần trăm; xong, hủy hoặc lỗi thì ẩn thanh tiến trình.
-    onEncode: function (data) {
-      var running = data.state === 'running';
-      var percent = Math.max(0, Math.min(100, Number(data.percent) || 0));
-      encodeRow.hidden = !running;
-      document.body.classList.toggle('encoding', running);
-      if (!running) return;
-      encodeProgress.value = percent;
-      encodePercent.textContent = percent + ' %';
-      encodeLabel.textContent = 'Đang ghép ' + (data.name || 'MP4');
-    },
-    onSettings: function (data) {
-      ffmpegInput.value = data.ffmpegPath || '';
-    },
     onVersion: function (data) {
       document.getElementById('ver').textContent = 'Phiên bản ' + data.version;
     },
@@ -1277,9 +1245,6 @@
   window.VGD.exportSvg = function () { send('export'); };
   window.VGD.exportViews = function () { send('export_views', { format: imageFormat.value }); };
   window.VGD.exportVideo = function () { send('export_video', { format: videoFormat.value }); };
-  window.VGD.saveFfmpeg = function () { send('save_ffmpeg', { path: ffmpegInput.value }); };
-  window.VGD.pickFfmpeg = function () { send('pick_ffmpeg'); };
-  window.VGD.cancelEncode = function () { send('cancel_encode'); };
   window.VGD.checkDiagram = function () {
     var warnings = diagramWarnings();
     setStatus(warnings.length ? 'Cảnh báo: ' + warnings.join(' ') : 'Không có cảnh báo.', warnings.length > 0);
@@ -1331,6 +1296,7 @@
     };
   };
 
+  window.VGD.__refreshVideoFormats = updateVideoFormats;
   window.VGD.__setNumbers = applyNumbers;
   window.VGD.__layout = function (points, style, W, H, u) {
     return layoutLabels(points, style, W, H, u, 'Arial, sans-serif').map(function (b) {
@@ -1342,6 +1308,7 @@
   document.getElementById('numbers-label').addEventListener('click', function () { numbersSwitch.click(); });
   numberStyleSelect.addEventListener('change', function () { applyNumbers({ on: numberSettings.on, style: numberStyleSelect.value }); });
   applyNumbers(numberSettings);
+  updateVideoFormats();
 
   slider.addEventListener('input', function () {
     stopPlayback();
