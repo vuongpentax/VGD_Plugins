@@ -29,6 +29,7 @@ runtime_files = [
     'vgd_diagram/dialog.html',
     'vgd_diagram/dialog.css',
     'vgd_diagram/dialog.js',
+    'vgd_diagram/segments.js',
     'vgd_diagram/main.rb',
     'vgd_diagram/reload.rb',
     'vgd_diagram/diagram.svg',

@@ -1,0 +1,180 @@
+// Mô hình segment và bộ tính toán chuyển động. Thuần: không gọi SketchUp, không đụng DOM.
+// Một segment = một nhóm cấu kiện cùng bay theo một nhịp. Kiểm thử: node dev/test_anim.cjs.
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.VGDSegments = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var SORTS = ['order', 'x', 'y', 'z', 'radial'];       // thứ tự nhập | trục X, Y, Z | từ tâm ra ngoài
+  var EASINGS = ['ease_in_out', 'linear', 'ease_out'];  // ease_out: kiểu cũ của Phát lắp ráp
+  var MIN_DURATION = 0.2;                               // giây; ngắn hơn thì không chia được nhịp
+  var DEFAULTS = { duration: 3, interval: 0.5, sort: 'order', easing: 'ease_in_out', beforeStart: false, afterEnd: true };
+
+  function clamp(value, low, high) {
+    return Math.min(high, Math.max(low, value));
+  }
+
+  function finiteOr(value, fallback) {
+    if (value === null || value === undefined || value === '') return fallback;
+    var number = Number(value);
+    return isFinite(number) ? number : fallback;
+  }
+
+  // Chuẩn hóa một segment. Giá trị lạ thì thay bằng mặc định, không ném lỗi: dữ liệu trong model có thể cũ hoặc bị sửa tay.
+  function normalize(raw) {
+    var source = raw || {};
+    var vis = source.visibility || {};
+    var seen = {};
+    var members = (Array.isArray(source.members) ? source.members : []).filter(function (key) {
+      if (typeof key !== 'number' && typeof key !== 'string') return false;
+      if (typeof key === 'number' && !isFinite(key)) return false;
+      if (seen[String(key)]) return false;
+      seen[String(key)] = true;
+      return true;
+    });
+    return {
+      id: source.id === undefined ? '' : String(source.id),
+      name: (source.name === undefined ? '' : String(source.name)).trim().slice(0, 60) || 'Segment',
+      start: Math.max(0, finiteOr(source.start, 0)),
+      duration: Math.max(MIN_DURATION, finiteOr(source.duration, DEFAULTS.duration)),
+      members: members,
+      sort: SORTS.indexOf(source.sort) !== -1 ? source.sort : DEFAULTS.sort,
+      reverse: source.reverse === true,
+      interval: clamp(finiteOr(source.interval, DEFAULTS.interval), 0, 1),
+      easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
+      visibility: {
+        beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
+        afterEnd: typeof vis.afterEnd === 'boolean' ? vis.afterEnd : DEFAULTS.afterEnd
+      }
+    };
+  }
+
+  // Đường cong chuyển động: p (0 đến 1) -> tiến độ đã đi qua easing (0 đến 1).
+  function ease(name, p) {
+    if (name === 'linear') return p;
+    if (name === 'ease_out') return 1 - (1 - p) * (1 - p);
+    return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // ease_in_out (bậc ba)
+  }
+
+  function centroid(items) {
+    var sum = [0, 0, 0];
+    var count = 0;
+    items.forEach(function (item) {
+      if (!item.at) return;
+      sum[0] += item.at[0];
+      sum[1] += item.at[1];
+      sum[2] += item.at[2];
+      count += 1;
+    });
+    return count ? [sum[0] / count, sum[1] / count, sum[2] / count] : [0, 0, 0];
+  }
+
+  function squaredDistance(a, b) {
+    var dx = a[0] - b[0];
+    var dy = a[1] - b[1];
+    var dz = a[2] - b[2];
+    return dx * dx + dy * dy + dz * dz;
+  }
+
+  // Thứ tự chạy của cấu kiện. centers: {key: [x, y, z]} (mm). Cấu kiện thiếu tọa độ xếp cuối, giữ thứ tự cũ.
+  // Đảo chiều (reverse) đảo cả thứ tự chính; cấu kiện thiếu tọa độ vẫn ở cuối.
+  function orderMembers(seg, centers) {
+    var items = seg.members.map(function (key, index) {
+      return { key: key, index: index, at: centers && centers[key] ? centers[key] : null };
+    });
+    var score = null;
+    if (seg.sort === 'x' || seg.sort === 'y' || seg.sort === 'z') {
+      var axis = { x: 0, y: 1, z: 2 }[seg.sort];
+      score = function (item) { return item.at[axis]; };
+    } else if (seg.sort === 'radial') {
+      var middle = centroid(items);
+      score = function (item) { return squaredDistance(item.at, middle); };
+    }
+    var sign = seg.reverse ? -1 : 1;
+    items.sort(function (a, b) {
+      if (score) {
+        var sa = a.at ? score(a) : null;
+        var sb = b.at ? score(b) : null;
+        if (sa === null && sb === null) return a.index - b.index;
+        if (sa === null) return 1;
+        if (sb === null) return -1;
+        if (sa !== sb) return sign * (sa - sb);
+      }
+      return sign * (a.index - b.index);
+    });
+    return items.map(function (item) { return item.key; });
+  }
+
+  // Lịch chạy của từng cấu kiện, theo thứ tự đã sắp: [{key, start, end}] (giây, tuyệt đối trong video).
+  // interval: 0 = nối tiếp (mỗi cấu kiện chạy riêng, nối đuôi nhau), 1 = đồng loạt. Cấu kiện cuối luôn kết thúc đúng start + duration.
+  // Công thức: thời gian chạy của một cấu kiện = T/N + interval * (T - T/N); bước giữa hai cấu kiện = (T - thời gian chạy) / (N - 1).
+  function schedule(seg, centers) {
+    var order = orderMembers(seg, centers);
+    var n = order.length;
+    if (n === 0) return [];
+    var total = seg.duration;
+    var itemDuration = n === 1 ? total : total / n + seg.interval * (total - total / n);
+    var step = n === 1 ? 0 : (total - itemDuration) / (n - 1);
+    return order.map(function (key, i) {
+      var start = seg.start + i * step;
+      return { key: key, start: start, end: start + itemDuration };
+    });
+  }
+
+  // Trạng thái mọi cấu kiện tại thời điểm t (giây): {key: {visible, progress}}.
+  // progress: 0 = chưa bắt đầu (đang ở chỗ tách), 1 = đã vào chỗ lắp. Vị trí = khoảng tách * (1 - progress).
+  // seg phải đã qua normalize().
+  function evaluate(seg, t, centers) {
+    var segmentEnd = seg.start + seg.duration;
+    var state = {};
+    schedule(seg, centers).forEach(function (item) {
+      var u = clamp((t - item.start) / (item.end - item.start), 0, 1);
+      var visible;
+      if (t < seg.start) visible = seg.visibility.beforeStart;
+      else if (t > segmentEnd) visible = seg.visibility.afterEnd;
+      else if (t < item.start) visible = seg.visibility.beforeStart;
+      else visible = true;
+      state[item.key] = { visible: visible, progress: ease(seg.easing, u) };
+    });
+    return state;
+  }
+
+  // Chuyển các bước hiện có thành segment. steps: [[key, ...], ...] theo thứ tự bước; timing: {fly, stagger}.
+  // Mỗi bước là một segment đồng loạt, bay trong `fly` giây, bước sau bắt đầu sau `stagger` giây; hiện trước khi bắt đầu
+  // và dùng ease_out. Đó đúng cách Phát lắp ráp và video đang chạy, nên video cũ không đổi.
+  function fromLegacySteps(steps, timing) {
+    return steps.map(function (members, k) {
+      return normalize({
+        id: 'step-' + (k + 1),
+        name: 'Bước ' + (k + 1),
+        start: k * timing.stagger,
+        duration: timing.fly,
+        members: members,
+        sort: 'order',
+        interval: 1,
+        easing: 'ease_out',
+        visibility: { beforeStart: true, afterEnd: true }
+      });
+    });
+  }
+
+  // Thời điểm kết thúc của cả bộ segment (giây).
+  function totalDuration(segments) {
+    return segments.reduce(function (end, seg) { return Math.max(end, seg.start + seg.duration); }, 0);
+  }
+
+  return {
+    SORTS: SORTS,
+    EASINGS: EASINGS,
+    DEFAULTS: DEFAULTS,
+    normalize: normalize,
+    ease: ease,
+    orderMembers: orderMembers,
+    schedule: schedule,
+    evaluate: evaluate,
+    fromLegacySteps: fromLegacySteps,
+    totalDuration: totalDuration
+  };
+});

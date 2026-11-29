@@ -1,17 +1,17 @@
 # Graph Report - VGD_Diagram  (2026-11-29)
 
 ## Corpus Check
-- 19 files · ~47,036 words
+- 21 files · ~50,487 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: .css 3, (none) 2, .woff2 2)
 
 ## Summary
-- 394 nodes · 799 edges · 24 communities (15 shown, 9 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 46 edges (avg confidence: 0.93)
+- 415 nodes · 833 edges · 29 communities (20 shown, 9 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 58 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5cd1422b`
+- Built from commit: `c659d274`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,18 +26,23 @@
 - vgd-theme.js
 - VGD Diagram 0.10.5-beta.1
 - VGD
-- dialog.js
+- pickAt
 - VGD
 - VGD
-- applyExport
+- prepareVideo
 - buildWebm
-- updateLabels
+- dialog.js
 - VGD Diagram — hướng dẫn cho Claude
+- segments.js
+- setModel
+- exportImages
+- encodeVideoFrames
+- explodedOffset
 - Sketchup
 - test_formats.rb
 
 ## God Nodes (most connected - your core abstractions)
-1. `Quy tắc riêng` - 40 edges
+1. `Quy tắc riêng` - 45 edges
 2. `VGD::Diagram::Dialog` - 26 edges
 3. `VGD::Diagram::Tree` - 20 edges
 4. `exportImages()` - 18 edges
@@ -49,21 +54,21 @@
 10. `encodeVideoFrames()` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Quy tắc riêng` --references--> `currentModel()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_diagram/dialog.js
-- `Quy tắc riêng` --references--> `commitModel()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_diagram/dialog.js
-- `Quy tắc riêng` --references--> `pickAt()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_diagram/dialog.js
-- `Quy tắc riêng` --references--> `sanitizeExport()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_diagram/dialog.js
-- `Quy tắc riêng` --references--> `effectiveColors()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_diagram/dialog.js
+- `Quy tắc riêng` --references--> `normalize()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_diagram/segments.js
+- `Quy tắc riêng` --references--> `orderMembers()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_diagram/segments.js
+- `Quy tắc riêng` --references--> `schedule()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_diagram/segments.js
+- `Quy tắc riêng` --references--> `evaluate()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_diagram/segments.js
+- `Quy tắc riêng` --references--> `fromLegacySteps()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_diagram/segments.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (24 total, 9 thin omitted)
+## Communities (29 total, 9 thin omitted)
 
 ### Community 0 - "Sketchup"
 Cohesion: 0.07
@@ -86,8 +91,8 @@ Cohesion: 0.14
 Nodes (6): VGD, VGD::Diagram, VGD::Diagram::ModelIO, VGD, VGD::Diagram, VGD::Diagram::Scene
 
 ### Community 5 - "Quy tắc riêng"
-Cohesion: 0.12
-Nodes (33): Quy tắc riêng, addArrow(), arrowCount(), cameraDirection(), captureView(), clamp(), clearArrows(), clearPlaybackArrows() (+25 more)
+Cohesion: 0.19
+Nodes (20): Quy tắc riêng, addArrow(), arrowCount(), cameraDirection(), captureView(), clearArrows(), clearPlaybackArrows(), drawCaption() (+12 more)
 
 ### Community 7 - "test_ui.cjs"
 Cohesion: 0.15
@@ -99,27 +104,47 @@ Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), wri
 
 ### Community 9 - "VGD Diagram 0.10.5-beta.1"
 Cohesion: 0.25
-Nodes (7): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, VGD Diagram 0.17.0-beta.2
+Nodes (7): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, VGD Diagram 0.18.0-beta.1
 
-### Community 12 - "dialog.js"
-Cohesion: 0.06
-Nodes (80): advancePlayback(), applyAppearance(), applyOrder(), bindDrop(), bindExplodeControls(), bindOrbit(), changeScope(), checkOrder() (+72 more)
+### Community 12 - "pickAt"
+Cohesion: 0.11
+Nodes (29): applyOrder(), bindDrop(), checkOrder(), commitModel(), currentModel(), highlight(), hoverPick(), idsOf() (+21 more)
 
-### Community 17 - "applyExport"
-Cohesion: 0.19
-Nodes (15): applyExport(), bindSeconds(), changeFrameAspect(), changeVideoSize(), clampSeconds(), clampSize(), defaultExportSettings(), hexString() (+7 more)
+### Community 17 - "prepareVideo"
+Cohesion: 0.24
+Nodes (13): advancePlayback(), hexString(), orderedParts(), playSeconds(), prepareVideo(), secondsText(), startPlayback(), stepOrders() (+5 more)
 
 ### Community 18 - "buildWebm"
 Cohesion: 0.62
 Nodes (7): buildWebm(), closeCluster(), concatBytes(), ebml(), ebmlFloat(), ebmlText(), ebmlUint()
 
-### Community 20 - "updateLabels"
-Cohesion: 0.21
-Nodes (12): applyNumbers(), drawLabels(), fitText(), hideLabel(), labelText(), layoutLabels(), layoutSides(), leaderEnd() (+4 more)
+### Community 20 - "dialog.js"
+Cohesion: 0.13
+Nodes (26): applyAppearance(), applyExport(), applyNumbers(), bindSeconds(), changeFrameAspect(), changeVideoSize(), clampSize(), collectItems() (+18 more)
 
 ### Community 21 - "VGD Diagram — hướng dẫn cho Claude"
 Cohesion: 0.29
 Nodes (6): Cấu trúc, Kiểm thử, Thông tin plugin, Tài liệu đọc trước khi sửa, VGD Diagram — hướng dẫn cho Claude, Đóng gói
+
+### Community 22 - "segments.js"
+Cohesion: 0.14
+Nodes (11): assert, centroid(), clamp(), ease(), evaluate(), finiteOr(), fromLegacySteps(), normalize() (+3 more)
+
+### Community 23 - "setModel"
+Cohesion: 0.13
+Nodes (19): bindOrbit(), clamp(), clampSeconds(), clearParts(), createView(), fillPartSelect(), loop(), numberedNodes() (+11 more)
+
+### Community 24 - "exportImages"
+Cohesion: 0.21
+Nodes (13): colorParts(), diagramWarnings(), exportImages(), fitCamera(), orthoCamera(), padNumber(), paintPart(), placeParts() (+5 more)
+
+### Community 25 - "encodeVideoFrames"
+Cohesion: 0.31
+Nodes (11): disposeVideo(), encodeVideoFrames(), exportVideo(), finishVideo(), frameEncoderAvailable(), pickFrameCodec(), pickVideoType(), recordRealtime() (+3 more)
+
+### Community 26 - "explodedOffset"
+Cohesion: 0.42
+Nodes (9): bindExplodeControls(), changeScope(), displayDistance(), explodeDirection(), explodeDistance(), explodedOffset(), refreshExplodeControls(), scopeParts() (+1 more)
 
 ### Community 28 - "Sketchup"
 Cohesion: 0.06
@@ -131,14 +156,14 @@ Nodes (14): Geom, Geom::Point3d, Geom::Transformation, Sketchup, Sketchup::Compo
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `VGD::Diagram::Dialog`, `dialog.js`, `applyExport`, `buildWebm`, `updateLabels`, `VGD Diagram — hướng dẫn cho Claude`?**
-  _High betweenness centrality (0.248) - this node is a cross-community bridge._
-- **Are the 39 inferred relationships involving `Quy tắc riêng` (e.g. with `addArrow()` and `applyExport()`) actually correct?**
-  _`Quy tắc riêng` has 39 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `VGD::Diagram::Dialog`, `pickAt`, `prepareVideo`, `buildWebm`, `dialog.js`, `VGD Diagram — hướng dẫn cho Claude`, `segments.js`, `setModel`, `exportImages`, `encodeVideoFrames`, `explodedOffset`?**
+  _High betweenness centrality (0.290) - this node is a cross-community bridge._
+- **Are the 44 inferred relationships involving `Quy tắc riêng` (e.g. with `addArrow()` and `applyExport()`) actually correct?**
+  _`Quy tắc riêng` has 44 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Sketchup` be split into smaller, more focused modules?**
   _Cohesion score 0.06881720430107527 - nodes in this community are weakly interconnected._
 - **Why does `UI::HtmlDialog` connect `UI::HtmlDialog` to `VGD::Diagram::Dialog`?**
-  _High betweenness centrality (0.090) - this node is a cross-community bridge._
+  _High betweenness centrality (0.088) - this node is a cross-community bridge._
 - **Should `UI::HtmlDialog` be split into smaller, more focused modules?**
   _Cohesion score 0.06896551724137931 - nodes in this community are weakly interconnected._
 - **Should `VGD::Diagram::Tree` be split into smaller, more focused modules?**

@@ -76,6 +76,7 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 
 ## Nhật ký
 
+- 0.18.0-beta.1: mô hình segment `segments.js` (sắp thứ tự, nhịp 0–1, easing, ẩn/hiện trước sau mặc định ẩn), bước cũ thành segment, `dev/test_anim.cjs` 29 test. Lưu segment vào model chuyển sang 0.19.0 (`persistent_id` có từ SketchUp 2017, nhưng PID có thể đổi khi nhóm hoặc gộp, nên phải xử lý `onPidChanged`).
 - 0.17.0-beta.2: sửa lỗi khung 3D bị kéo giãn và lệch ô khung khi mở Tùy chọn xuất hoặc đổi cỡ cửa sổ (nguyên nhân: bộ vẽ chỉ được đặt lại khi cửa sổ đổi cỡ, không khi khung 3D đổi cỡ; nay theo dõi bằng `ResizeObserver`).
 
 ---

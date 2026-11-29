@@ -55,6 +55,9 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
           npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Test mô hình segment (Node)
+        working-directory: plugins/VGD_Diagram
+        run: node dev/test_anim.cjs
       - name: Chạy test giao diện
         working-directory: plugins/VGD_Diagram
         env:

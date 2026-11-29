@@ -1,8 +1,20 @@
-# VGD Diagram 0.17.0-beta.2
+# VGD Diagram 0.18.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.18.0-beta.1 (mô hình segment và bộ tính toán chuyển động).** Thay đổi so với 0.17.0-beta.2:
+
+- **Bước 1 của chuyển động kiểu D5:** thêm mô-đun thuần `segments.js` (chưa có giao diện mới). Một **segment** là một nhóm cấu kiện cùng bay theo một nhịp. Mô-đun gồm:
+  - **Sắp thứ tự:** theo thứ tự nhập, theo trục X, Y, Z, hoặc từ tâm cụm ra ngoài; có **đảo chiều**. Cấu kiện thiếu tọa độ xếp cuối.
+  - **Nhịp:** một thanh trượt từ 0 (nối tiếp, từng cấu kiện chạy riêng) đến 1 (đồng loạt). Cấu kiện cuối luôn kết thúc đúng lúc segment kết thúc, không vượt khỏi thanh thời gian.
+  - **Kiểu chuyển động (easing):** Ease In Out (mặc định), Linear, Ease Out (kiểu cũ của Phát lắp ráp).
+  - **Ẩn/hiện:** mặc định segment mới **ẩn trước khi bắt đầu** và **hiện sau khi kết thúc**.
+- **Bước cũ thành segment:** mỗi bước hiện có được coi là một segment đồng loạt, nên tương thích với cách phát lắp ráp và video cũ. Test kiểm tra vị trí khớp công thức hiện tại tại mọi thời điểm.
+- **Chưa đổi hành vi:** Phát lắp ráp, video và ảnh vẫn chạy bằng code cũ. Lưu segment vào model (thuộc tính `VGD_DiagramPhasing`, định danh bằng `persistent_id`) và giao diện timeline chuyển sang 0.19.0.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 29 (Node, không cần trình duyệt): chuẩn hóa dữ liệu lạ, ba kiểu nhịp, thanh trượt ở giữa, bất biến cho 300 trường hợp ngẫu nhiên, sắp theo trục và đảo chiều, easing, hiện/ẩn, tương thích với công thức hiện tại, và hiệu năng 500 cấu kiện. Đã thử phá nhịp, đảo chiều và easing: test bắt được cả ba.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
 
 **0.17.0-beta.2 (sửa lỗi khung 3D bị kéo giãn).** Thay đổi so với 0.17.0-beta.1:
 
