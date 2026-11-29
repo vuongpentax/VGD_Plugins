@@ -1,8 +1,17 @@
-# VGD Diagram 0.18.0-beta.1
+# VGD Diagram 0.19.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.1 (lưu segment trong model, tầng dữ liệu).** Thay đổi so với 0.18.0-beta.1. Bản này chưa có giao diện timeline; timeline nằm ở 0.19.0-beta.2.
+
+- **Lưu segment trong model:** thuộc tính `VGD_DiagramPhasing` (một chuỗi JSON). Cấu kiện được định danh bằng `persistent_id`, giữ qua các lần lưu và mở lại.
+- **Cấu kiện không tìm thấy** (đã xóa, gộp nhóm, mở file khác) bị bỏ khỏi segment và được đếm; không tự đoán cấu kiện thay thế.
+- **Dữ liệu hỏng hoặc định dạng khác:** báo lỗi rõ, model không bị đổi.
+- **Ghi trong một thao tác** (Undo được); lỗi thì hủy thao tác.
+- **Kiểm tra tự động:** `dev/test_phasing.rb` 9 (đối tượng giả lập): mã hóa và giải mã, cấu kiện thiếu, khứ hồi JSON, định dạng lạ, JSON hỏng, ghi lỗi thì hủy thao tác. Đã thử phá đếm cấu kiện thiếu và thao tác hủy: test bắt được cả hai.
+- **Chưa kiểm tra trong SketchUp thật:** `persistent_id` giữ qua lần lưu và mở lại; hành vi khi nhóm hoặc gộp cấu kiện (`onPidChanged`) chưa xử lý, sẽ làm ở beta.2.
 
 **0.18.0-beta.1 (mô hình segment và bộ tính toán chuyển động).** Thay đổi so với 0.17.0-beta.2:
 

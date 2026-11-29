@@ -38,6 +38,7 @@ jobs:
           ruby dev/test_reload.rb
           ruby dev/test_scene.rb
           ruby dev/test_formats.rb
+          ruby dev/test_phasing.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 
