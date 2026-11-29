@@ -192,3 +192,99 @@ Mỗi bản có RBZ, tăng số phiên bản theo quy tắc repo, README và tes
 - Mốc thời gian trong bản phân tích video chưa được đối chiếu với video gốc.
 - `persistent_id` có trong SketchUp 2022 không, và có ổn định qua lần lưu không: chưa kiểm tra.
 - Mọi hành vi trong hộp thoại SketchUp thật: chưa xác minh.
+
+---
+
+# Roadmap v3: tổng hợp giao diện D5 và kế hoạch cập nhật (chờ chốt)
+
+Nguồn: 37 ảnh trong `docs/reference/d5render/` (xem mục lục ở đó) và bản tóm tắt video do chủ dự án cung cấp. Khi hai nguồn khác nhau, **ảnh được ưu tiên** vì là giao diện thật. Mục này thay thế mục 4 của Roadmap v2 (các bản 0.18–0.22), giữ nguyên thứ tự và bổ sung các chi tiết còn thiếu.
+
+## 1. Giao diện D5 cần biết (từ ảnh)
+
+| Vùng | Thành phần | Ghi chú từ ảnh |
+| --- | --- | --- |
+| Bên phải | Tab Environment, Effect, Template, Inspector | Tab Template có "Camera Movement" và "Animation" |
+| Template > Animation | 10 mẫu: Drop, Rise, Ascend, Descend, Fly in, Fly out, Pop In, Pop Out, Implode, Explode | Mỗi mẫu có ảnh minh họa động. Có ghi chú "Limited Free" |
+| Inspector của segment | Animation: kiểu chuyển động (ví dụ Ease In Out) có nút xem thử | Chưa có trong roadmap |
+| Inspector: Objects | Ô sắp xếp "Sort by object list" / "Sort by world coordinate"; nút cài đặt bên cạnh | Khi chọn tọa độ: công tắc **Reverse** và nút **X / Y / Z** |
+| Inspector: Time Interval | Ba biểu tượng (Simultaneous, Cascading, Sequential) và nút **Custom** kèm **thanh trượt số** (ví dụ 0,2709 đến 0,7324) | Bản tóm tắt chỉ nói ba kiểu, không nói thanh trượt |
+| Inspector: Distance | Ô nhập có đơn vị **m** (mặc định 10 m; các giá trị đã thấy 7,5 m, 36 m) | Dùng đơn vị của model |
+| Inspector: Visibility | "Visible before the start" (mặc định **tắt**), "Visible after the end" (mặc định **bật**) | |
+| Inspector: Effect | Hai công tắc: **Rotate**, **Bounce** | |
+| Chuột phải trên segment | Cut, Restore, Duplicate (Ctrl+D), Copy (Ctrl+C), Paste (Ctrl+V), Delete | "Restore" chưa có trong roadmap |
+| Timeline | Các làn Clip 1..7; mỗi segment có tên và thời lượng (ví dụ "3s"); kéo hai đầu để đổi độ dài | Segment có thể nằm chồng lên nhau trên nhiều làn |
+| Chế độ Edit Objects | Danh sách đối tượng với tay nắm kéo đổi thứ tự, nút − để bỏ; nút **Done** | Mở từ segment |
+| Chọn đối tượng | Chọn trong danh sách Object; phím **G** chuyển sang chế độ chọn nhóm | |
+| Khung xuất | Resolution (4k), Format (.mp4), Frame Rate (60 fps), tùy chọn "Export Camera Movement Path" | |
+
+## 2. Khác nhau giữa bản tóm tắt và ảnh
+
+1. **Nhịp thời gian:** tóm tắt chỉ có ba kiểu. Ảnh cho thấy thêm **Custom** với thanh trượt liên tục. Ba kiểu chỉ là ba điểm đặt sẵn trên thanh này.
+2. **Sắp xếp:** tóm tắt chỉ nói "theo tọa độ". Ảnh cho thấy thêm **chiều đảo (Reverse)** và **chọn trục**, mỗi trục có cả dương và âm (video cho thấy X, −X, Y, −Y, Z, −Z cho ra thứ tự khác nhau).
+3. **Bước 1 (D5 LiveSync):** không áp dụng cho VGD. Plugin đọc trực tiếp nhóm và component trong SketchUp.
+4. **Quy tắc "tối đa 2 lớp":** tóm tắt nói nhóm phải sâu tối đa 2 lớp. Ảnh không thể hiện điều này. VGD đọc mọi độ sâu, nên không cần ràng buộc này.
+5. **Mục bị thiếu trong tóm tắt:** easing, Restore, mặc định ẩn/hiện trước khi bắt đầu, đơn vị m, mẫu Camera Movement.
+
+## 3. Đối chiếu với VGD 0.17.0
+
+| Thành phần D5 | Trạng thái VGD | Ghi chú |
+| --- | --- | --- |
+| Segment (nhóm đối tượng) | Có dạng "bước" | Bước thành segment mặc định (quyết định đã chốt) |
+| Nhịp Cascading / Sequential | Có, hai chế độ rời (Chồng lên nhau / Nối tiếp) | Gộp thành một thanh trượt 0 đến 1 |
+| Simultaneous | Chưa có | Tương đương thanh trượt ở mức tối đa |
+| Custom (thanh trượt) | Chưa có | |
+| Mẫu chuyển động | Chỉ có "bay về chỗ lắp" (từ tách rời) | Cần thêm Drop, Rise, Ascend/Descend, Fly in/out, Pop, Implode/Explode |
+| Sắp theo thứ tự nhập | Có | |
+| Sắp theo trục + Reverse + chọn trục | Chưa có | |
+| Easing | Chưa có (bay tuyến tính theo đường cong cố định) | Thêm kiểu Ease In Out và linear |
+| Ẩn/hiện trước và sau | Chưa có. Mọi cấu kiện luôn hiện | Mặc định của D5 khác mặc định hiện tại của VGD (xem mục 4) |
+| Distance | Có, theo cụm, đơn vị mm | Đổi sang theo segment; hiển thị theo m |
+| Rotate, Bounce | Chưa có | |
+| Chuột phải segment | Chưa có | |
+| Timeline nhiều làn | Chưa có | |
+| Edit Objects (kéo đổi thứ tự, −) | Có một phần: bảng thứ tự và Đảo thứ tự | Chưa có chế độ chọn riêng trên khung 3D |
+| Khung xuất, tỉ lệ, tốc độ | Có, và tốt hơn D5 ở điểm chỉnh được tốc độ bằng số | |
+
+## 4. Kế hoạch cập nhật (đã sửa theo ảnh)
+
+Mỗi bản có RBZ, tăng số phiên bản, README và test. Chưa xác minh trong SketchUp thật cho đến khi bạn thử.
+
+**0.18.0: mô hình segment và bộ tính toán JS**
+- Dữ liệu segment; bước cũ thành segment mặc định; dữ liệu cũ vẫn mở được.
+- `SegmentEvaluator`: sắp theo thứ tự nhập, theo X/Y/Z, theo tâm ra ngoài, **có Reverse và chọn trục**.
+- Nhịp: thanh trượt liên tục 0 đến 1 (0 = nối tiếp, 1 = đồng loạt), có ba điểm đặt sẵn.
+- Easing: Ease In Out và Linear.
+- Kiểm tra: `dev/test_anim.cjs` (Node). Các trường hợp: N = 1; cấu kiện cuối kết thúc đúng thời điểm; không vượt thanh segment; sắp theo trục và đảo chiều đúng; thanh trượt ở 0, 0,5 và 1.
+
+**0.19.0: timeline nhiều làn**
+- Segment trên làn, kéo dời, kéo hai đầu đổi thời lượng, kéo dọc đổi làn, nhấn đúp đổi tên.
+- Chuột phải: Cut, Restore, Duplicate, Copy, Paste, Delete.
+- Kiểm tra: `dev/test_ui.cjs`.
+
+**0.20.0: mẫu chuyển động, ẩn/hiện, khoảng cách, Solo**
+- Mẫu theo thứ tự ưu tiên: Drop, Rise, Explode (đã có một phần), rồi Ascend/Descend, Fly in/out, Pop in/out, Implode.
+- Distance theo segment; hiển thị theo m, lưu theo đơn vị model.
+- Visible before the start (mặc định tắt cho segment **mới**) và Visible after the end (mặc định bật).
+- Solo play từng segment.
+
+**0.21.0: hiệu ứng phụ**
+- Rotate quanh tâm riêng từng cấu kiện (góc ngẫu nhiên cố định theo cấu kiện, không giật khi kéo).
+- Bounce (nhún kích thước khi kết thúc). Pop và Implode có thể cần co giãn; xem câu hỏi 3.
+
+**0.22.0: chọn nhóm trên SketchUp (chỉ đọc)**
+- Chọn trực tiếp trên khung nhìn, lấy nhóm và component cấp ngoài cùng.
+- Phím G để chuyển sang chế độ chọn nhóm (giống D5).
+
+**Ngoài phạm vi các bản trên (để sau, chỉ khi bạn yêu cầu):** Camera Movement, nhiều "shot" như D5, LiveSync, chuyển động trong SketchUp thật.
+
+## 5. Việc cần bạn chốt
+
+1. **Mặc định ẩn trước khi bắt đầu:** D5 mặc định ẩn, nhưng video VGD hiện tại luôn hiện. Đề xuất: segment **mới** mặc định ẩn trước khi bắt đầu; các video cũ giữ nguyên hành vi (hiện). Bạn đồng ý không?
+2. **Đơn vị khoảng cách:** D5 hiển thị theo m. VGD hiện dùng mm. Đề xuất: hiển thị theo đơn vị đang dùng trong SketchUp (m, cm hoặc mm), lưu nội bộ bằng mm. Bạn chọn đơn vị nào làm mặc định?
+3. **Mẫu Pop và Implode:** cần co giãn kích thước. Đề xuất đưa vào sau 0.21.0, khi có phần co giãn đã kiểm tra. Bạn đồng ý không?
+
+## 6. Việc chưa xác minh
+
+- Mọi hành vi trong hộp thoại SketchUp thật, kể cả kéo thả trên timeline.
+- Mốc thời gian trong bản tóm tắt: chưa đối chiếu được với video gốc.
+- Hiệu năng khi có nhiều segment và nhiều làn: chưa thử.

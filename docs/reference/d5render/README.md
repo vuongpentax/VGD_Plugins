@@ -78,3 +78,5 @@ Các ảnh này là khung hình của video, thể hiện cách cấu kiện ch�
 - Bảng Export đầy đủ và tùy chọn "Export Camera Movement Path".
 
 Chủ dự án sẽ gửi thêm ảnh; khi đó bổ sung vào bảng trên.
+
+Tổng hợp giao diện và kế hoạch cập nhật dựa trên các ảnh này: xem `docs/vgd_diagram/ROADMAP.md`, mục Roadmap v3.
