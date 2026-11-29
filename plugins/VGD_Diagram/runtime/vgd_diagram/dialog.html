@@ -96,7 +96,7 @@
         </div>
       </div>
       <details id="options-box" class="options-box">
-        <summary>Tùy chọn xuất: màu, kiểu vẽ, chất lượng video</summary>
+        <summary>Tùy chọn xuất: màu, kiểu vẽ, tốc độ, chất lượng video</summary>
         <div class="options-group">
           <span class="group-label">Màu và kiểu vẽ (khung 3D, ảnh và video)</span>
           <div class="explode-options">
@@ -138,6 +138,22 @@
               <option value="normal">Vừa</option>
               <option value="long">Dài</option>
             </select></label>
+          </div>
+        </div>
+        <div class="options-group">
+          <span class="group-label">Tốc độ lắp ráp (nút Phát lắp ráp, video) và mũi tên</span>
+          <div class="explode-options">
+            <label>Cấu kiện bay vào (giây)<input type="text" inputmode="decimal" id="t-fly" maxlength="5" aria-label="Thời gian một cấu kiện bay vào (giây)" title="Từ 0,2 đến 10 giây"></label>
+            <label>Kiểu nối bước<select id="t-mode" aria-label="Kiểu nối giữa các bước" title="Nối tiếp: bước trước bay xong, nghỉ một lúc rồi mới tới bước sau. Chồng lên nhau: bước sau bắt đầu khi bước trước chưa bay xong">
+              <option value="overlap">Chồng lên nhau</option>
+              <option value="sequence">Nối tiếp</option>
+            </select></label>
+            <label><span id="t-gap-label">Bước sau bắt đầu sau (giây)</span><input type="text" inputmode="decimal" id="t-gap" maxlength="5" aria-label="Khoảng cách giữa hai bước (giây)" title="Từ 0 đến 10 giây"></label>
+            <label>Giữ hình cuối video (giây)<input type="text" inputmode="decimal" id="t-hold" maxlength="5" aria-label="Thời gian giữ hình lắp xong ở cuối video (giây)" title="Từ 0 đến 10 giây"></label>
+          </div>
+          <span id="t-summary" class="count" role="status"></span>
+          <div class="explode-options">
+            <span class="vgd-switch-item"><button type="button" id="arrows-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện mũi tên chiều lắp"></button><span id="arrows-label" class="vgd-switch-label">Mũi tên chiều lắp (ảnh theo bước, video, phát lắp ráp)</span></span>
           </div>
         </div>
         <div class="options-group">

@@ -4,8 +4,6 @@
   'use strict';
   var MAX_ORDER = 9999;
   var EXPLODE = 0.9;      // hệ số đẩy cụm ra khỏi tâm mô hình khi tách tự động (xem explodeDistance)
-  var STAGGER = 0.35;     // giây giữa hai cấu kiện khi phát lắp ráp
-  var DURATION = 0.7;     // giây để một cấu kiện lắp vào
   var PRESET_PHI = 1.1;   // độ cao camera khi chọn một góc nhìn có sẵn
   var AXES = {            // hướng tách cố định (SketchUp: Z hướng lên, Y là chiều sâu)
     front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], up: [0, 0, 1], down: [0, 0, -1]
@@ -50,7 +48,6 @@
   var MAX_TAGS = 15;      // số nhãn tối đa trên một ảnh
   var MOVE_SECONDS = 0.9;    // thời gian một cấu kiện bay vào chỗ
   var HOLD_SECONDS = 0.7;    // thời gian giữ hình sau mỗi bước
-  var END_HOLD_SECONDS = 2;  // thời gian giữ hình lắp hoàn chỉnh ở cuối video
   var ARROW_UNTIL = 0.8;     // mũi tên hiện trong 80% đầu của mỗi bước
   var EXPORT_VIEWS = [
     { key: 'truoc', dir: [0, -1, 0], up: [0, 0, 1] },
@@ -114,6 +111,13 @@
   var fpsSelect = document.getElementById('vfps');
   var mbpsSelect = document.getElementById('vmbps');
   var videoSummary = document.getElementById('video-summary');
+  var flyInput = document.getElementById('t-fly');
+  var modeSelect = document.getElementById('t-mode');
+  var gapInput = document.getElementById('t-gap');
+  var gapLabel = document.getElementById('t-gap-label');
+  var holdInput = document.getElementById('t-hold');
+  var timingSummary = document.getElementById('t-summary');
+  var arrowsSwitch = document.getElementById('arrows-switch');
   var guideModeSelect = document.getElementById('guide-mode');
   var guideWeightSelect = document.getElementById('guide-weight');
   var guideDashSelect = document.getElementById('guide-dash');
@@ -742,7 +746,8 @@
 
   function defaultExportSettings() {
     return { palette: 'default', style: 'solid', hot: null, label: null, transparent: false, quality: 'fast',
-      aspect: '16:9', frame: true,
+      aspect: '16:9', frame: true, arrows: true,
+      timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 }, // mặc định giữ đúng tốc độ các bản trước
       custom: { width: 1920, height: 1080, fps: 30, mbps: 8 },
       guide: { mode: 'corners', weight: 'normal', dash: 'normal' } };
   }
@@ -758,8 +763,16 @@
     return clamp(Math.round(number / 2) * 2, SIZE_MIN, SIZE_MAX);
   }
 
+  // Số giây hợp lệ trong [min, max], làm tròn 0,01; không phải số thì dùng fallback.
+  function clampSeconds(value, fallback, min, max) {
+    var number = Number(value);
+    if (!isFinite(number) || value === null || value === '' || value === undefined) number = fallback;
+    return Math.round(clamp(number, min, max) * 100) / 100;
+  }
+
   function sanitizeExport(raw) {
     var d = defaultExportSettings();
+    var tm = raw.timing || {};
     var c = raw.custom || {};
     var g = raw.guide || {};
     var aspect = raw.aspect !== undefined ? raw.aspect : c.aspect; // bản cũ lưu tỉ lệ trong custom
@@ -780,6 +793,13 @@
       quality: QUALITY[raw.quality] || raw.quality === 'custom' ? raw.quality : d.quality,
       aspect: aspect,
       frame: raw.frame !== false,
+      arrows: raw.arrows !== false,
+      timing: {
+        mode: tm.mode === 'sequence' ? 'sequence' : 'overlap',
+        fly: clampSeconds(tm.fly, d.timing.fly, 0.2, 10),
+        gap: clampSeconds(tm.gap, d.timing.gap, 0, 10),
+        hold: clampSeconds(tm.hold, d.timing.hold, 0, 10)
+      },
       custom: {
         width: width,
         height: height,
@@ -816,6 +836,33 @@
 
   function hexString(number) {
     return '#' + ('000000' + number.toString(16)).slice(-6);
+  }
+
+  // Thời gian lắp đang dùng: fly = một cấu kiện bay vào; stagger = từ lúc bước này bắt đầu tới lúc bước sau bắt đầu
+  // (nối tiếp: bay xong + nghỉ; chồng lên nhau: khoảng cách đặt tay); hold = giữ hình cuối video.
+  function timing() {
+    var t = exportSettings.timing;
+    return { fly: t.fly, stagger: t.mode === 'sequence' ? t.fly + t.gap : t.gap, hold: t.hold };
+  }
+
+  // Thời gian phát lắp ráp n bước (giây), và của video (thêm giữ hình cuối).
+  function playSeconds(n, tm) {
+    return n > 0 ? (n - 1) * tm.stagger + tm.fly : 0;
+  }
+
+  function secondsText(value) {
+    return String(Math.round(value * 100) / 100).replace('.', ',');
+  }
+
+  function updateTimingSummary() {
+    var n = view ? stepOrders().length : 0;
+    if (n === 0) {
+      timingSummary.textContent = 'Chưa có bước lắp nào để tính thời lượng.';
+      return;
+    }
+    var tm = timing();
+    var play = playSeconds(n, tm);
+    timingSummary.textContent = n + ' bước: phát lắp ráp ' + secondsText(play) + ' giây, video ' + secondsText(play + tm.hold) + ' giây.';
   }
 
   // Tỉ lệ rộng / cao của khung xuất (ảnh và video dùng chung). Tự do: theo kích thước nhập tay.
@@ -908,6 +955,14 @@
     heightInput.value = String(custom.height);
     fpsSelect.value = String(custom.fps);
     mbpsSelect.value = String(custom.mbps);
+    var tm = exportSettings.timing;
+    flyInput.value = secondsText(tm.fly);
+    modeSelect.value = tm.mode;
+    gapInput.value = secondsText(tm.gap);
+    holdInput.value = secondsText(tm.hold);
+    gapLabel.textContent = tm.mode === 'sequence' ? 'Nghỉ giữa hai bước (giây)' : 'Bước sau bắt đầu sau (giây)';
+    arrowsSwitch.setAttribute('aria-checked', String(exportSettings.arrows));
+    updateTimingSummary();
     guideModeSelect.value = exportSettings.guide.mode;
     guideWeightSelect.value = exportSettings.guide.weight;
     guideDashSelect.value = exportSettings.guide.dash;
@@ -921,6 +976,7 @@
     var merged = Object.assign({}, exportSettings, next);
     if (next.custom) merged.custom = Object.assign({}, exportSettings.custom, next.custom);
     if (next.guide) merged.guide = Object.assign({}, exportSettings.guide, next.guide);
+    if (next.timing) merged.timing = Object.assign({}, exportSettings.timing, next.timing);
     var styleChanged = merged.style !== exportSettings.style;
     exportSettings = sanitizeExport(merged);
     saveExportSettings();
@@ -1300,6 +1356,7 @@
     if (!createView()) return;
     clearParts();
     playing = null;
+    clearPlaybackArrows();
     playButton.disabled = true;
     var parts = data.parts || [];
     if (parts.length === 0) {
@@ -1355,7 +1412,7 @@
   function partT(part) {
     if (playing && part.rank !== undefined) {
       var elapsed = (performance.now() - playing.start) / 1000;
-      var p = clamp((elapsed - part.rank * STAGGER) / DURATION, 0, 1);
+      var p = clamp((elapsed - part.rank * playing.timing.stagger) / playing.timing.fly, 0, 1);
       return (1 - p) * (1 - p);
     }
     return slider.value / 100;
@@ -1517,11 +1574,40 @@
 
   function updatePlayButton() {
     playButton.disabled = orderedParts().length === 0;
+    updateTimingSummary();
+  }
+
+  // Mũi tên chiều lắp khi phát lắp ráp: hiện ở 80% đầu thời gian bay của từng cấu kiện (như trong video).
+  var playArrows = [];
+  var playArrowParts = [];
+
+  function clearPlaybackArrows() {
+    if (view) clearArrows(playArrows);
+    playArrows = [];
+    playArrowParts = [];
+  }
+
+  function updatePlaybackArrows() {
+    var want = [];
+    if (playing && exportSettings.arrows) {
+      var elapsed = (performance.now() - playing.start) / 1000;
+      view.parts.forEach(function (part) {
+        if (part.rank === undefined) return;
+        var p = clamp((elapsed - part.rank * playing.timing.stagger) / playing.timing.fly, 0, 1);
+        if (p > 0 && p < ARROW_UNTIL) want.push(part);
+      });
+    }
+    var changed = want.length !== playArrowParts.length || want.some(function (part, i) { return part !== playArrowParts[i]; });
+    if (!changed) return;
+    clearArrows(playArrows);
+    want.forEach(function (part) { addArrow(part, playArrows); });
+    playArrowParts = want;
   }
 
   function stopPlayback() {
     if (!playing) return;
     playing = null;
+    clearPlaybackArrows();
     view.parts.forEach(function (part) { delete part.rank; });
     updatePlayButton();
   }
@@ -1535,13 +1621,13 @@
     // Hạng theo BƯỚC: cấu kiện cùng số thứ tự (cùng bước) bay vào cùng lúc.
     var steps = stepOrders();
     ordered.forEach(function (part) { part.rank = steps.indexOf(part.order); });
-    playing = { start: performance.now(), count: steps.length };
+    playing = { start: performance.now(), count: steps.length, timing: timing() }; // tốc độ chốt lúc bắt đầu phát
     playButton.disabled = true;
     setViewMessage('Đang phát lắp ráp theo thứ tự.');
   }
 
   function advancePlayback() {
-    var finishAt = (playing.count - 1) * STAGGER + DURATION;
+    var finishAt = playSeconds(playing.count, playing.timing);
     if ((performance.now() - playing.start) / 1000 < finishAt) return;
     stopPlayback();
     slider.value = 0;
@@ -1563,6 +1649,7 @@
     placeCamera();
     view.camera.updateMatrixWorld();
     updatePositions();
+    updatePlaybackArrows();
     updateGuides();
     updateLabels();
     view.renderer.render(view.scene, view.camera);
@@ -1679,6 +1766,11 @@
     arrows.push(arrow);
   }
 
+  // Số mũi tên đang có trong cảnh (kiểm thử đọc qua exportLog / __debug).
+  function arrowCount() {
+    return view ? view.scene.children.filter(function (child) { return child.type === 'ArrowHelper'; }).length : 0;
+  }
+
   function clearArrows(arrows) {
     arrows.forEach(function (arrow) {
       view.scene.remove(arrow);
@@ -1779,7 +1871,7 @@
     var drawn = drawLabels(ctx, camera, tagItems, EXPORT_W, EXPORT_H, exportLabelScale(), false);
     exportLog.push({ key: key, drawn: drawn.drawn, leaders: drawn.leaders, height: drawn.height, bg: palette.bg, transparent: exportTransparent, border: palette.border,
       guides: guides.count, guideWidth: guides.width, guideDash: guides.dash, guideColor: guides.color,
-      dir: cameraDirection(camera), imageWidth: EXPORT_W, imageHeight: EXPORT_H });
+      dir: cameraDirection(camera), imageWidth: EXPORT_W, imageHeight: EXPORT_H, arrows: arrowCount() });
     if (caption) drawCaption(ctx, caption, EXPORT_W, EXPORT_H, 1);
     send('save_image', { key: key, data: out.toDataURL(imageMime, 0.92) });
   }
@@ -1864,7 +1956,7 @@
         placeParts(function (part) { return isNow(part) ? 1 : 0; });
         showParts(function (part) { return isPast(part) || isNow(part); });
         colorParts(function (part) { return isNow(part) ? palette.hot : palette.past; });
-        view.parts.forEach(function (part) { if (isNow(part)) addArrow(part, arrows); });
+        if (exportSettings.arrows) view.parts.forEach(function (part) { if (isNow(part)) addArrow(part, arrows); });
         var names = view.parts.filter(isNow).map(function (part) { return part.name; });
         var unique = names.filter(function (name, i) { return names.indexOf(name) === i; });
         var caption = ('Bước ' + k + ': ' + unique.join(', ')).slice(0, 90);
@@ -1953,7 +2045,8 @@
     canvas.width = quality.width;
     canvas.height = quality.height;
     var steps = stepOrders();
-    var finish = (steps.length - 1) * STAGGER + DURATION;
+    var tm = timing();
+    var finish = playSeconds(steps.length, tm);
     return {
       renderer: renderer,
       glCanvas: renderer.domElement,
@@ -1969,8 +2062,9 @@
       arrowParts: [],
       ordered: ordered,
       steps: steps,
+      timing: tm,
       finish: finish,
-      total: finish + END_HOLD_SECONDS
+      total: finish + tm.hold
     };
   }
 
@@ -1985,7 +2079,7 @@
   function videoT(part, s, tVideo) {
     var rank = s.steps.indexOf(part.order); // cấu kiện cùng bước có cùng hạng
     if (rank < 0) return 0;
-    var p = clamp((tVideo - rank * STAGGER) / DURATION, 0, 1);
+    var p = clamp((tVideo - rank * s.timing.stagger) / s.timing.fly, 0, 1);
     return (1 - p) * (1 - p);
   }
 
@@ -1997,11 +2091,11 @@
     colorParts(function () { return palette.face; });
 
     var flying = s.ordered.filter(function (part) {
-      var p = clamp((t - s.steps.indexOf(part.order) * STAGGER) / DURATION, 0, 1);
+      var p = clamp((t - s.steps.indexOf(part.order) * s.timing.stagger) / s.timing.fly, 0, 1);
       return p > 0 && p < 1;
     });
-    var arrowing = s.ordered.filter(function (part) {
-      var p = clamp((t - s.steps.indexOf(part.order) * STAGGER) / DURATION, 0, 1);
+    var arrowing = !exportSettings.arrows ? [] : s.ordered.filter(function (part) {
+      var p = clamp((t - s.steps.indexOf(part.order) * s.timing.stagger) / s.timing.fly, 0, 1);
       return p > 0 && p < ARROW_UNTIL;
     });
     var changed = arrowing.length !== s.arrowParts.length ||
@@ -2024,6 +2118,7 @@
     lastDraw.guideLength = guides.length;
     lastDraw.guideWidth = guides.width;
     lastDraw.dir = cameraDirection(s.camera);
+    lastDraw.arrows = s.arrows.length;
     lastDraw.canvasWidth = s.width;
     lastDraw.canvasHeight = s.height;
     var captionScale = 0.9 * s.scale;
@@ -2373,6 +2468,8 @@
       numbers: { on: numberSettings.on, style: numberSettings.style },
       exportLog: exportLog,
       videoRun: videoRun,
+      arrows: arrowCount(),
+      timing: timing(),
       frame: { hidden: frameBox.hidden, width: frameBox.offsetWidth, height: frameBox.offsetHeight, size: { width: EXPORT_W, height: EXPORT_H } },
       lastDraw: lastDraw,
       appearance: {
@@ -2460,6 +2557,22 @@
   document.getElementById('frame-switch-label').addEventListener('click', function () { frameSwitch.click(); });
   widthInput.addEventListener('change', function () { changeVideoSize('width'); });
   heightInput.addEventListener('change', function () { changeVideoSize('height'); });
+  // Ô nhập giây (chấp nhận dấu phẩy hoặc dấu chấm); không phải số thì trả lại giá trị cũ.
+  function bindSeconds(input, key) {
+    input.addEventListener('change', function () {
+      var text = input.value.trim().replace(',', '.');
+      if (!/^\d+(\.\d+)?$/.test(text)) { syncExportControls(); return; }
+      var patch = {};
+      patch[key] = Number(text);
+      applyExport({ timing: patch });
+    });
+  }
+  bindSeconds(flyInput, 'fly');
+  bindSeconds(gapInput, 'gap');
+  bindSeconds(holdInput, 'hold');
+  modeSelect.addEventListener('change', function () { applyExport({ timing: { mode: modeSelect.value } }); });
+  arrowsSwitch.addEventListener('click', function () { applyExport({ arrows: !exportSettings.arrows }); });
+  document.getElementById('arrows-label').addEventListener('click', function () { arrowsSwitch.click(); });
   fpsSelect.addEventListener('change', function () { applyExport({ custom: { fps: Number(fpsSelect.value) } }); });
   mbpsSelect.addEventListener('change', function () { applyExport({ custom: { mbps: Number(mbpsSelect.value) } }); });
   syncExportControls();

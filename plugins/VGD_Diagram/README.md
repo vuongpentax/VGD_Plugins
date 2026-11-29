@@ -1,8 +1,22 @@
-# VGD Diagram 0.16.0-beta.2
+# VGD Diagram 0.17.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.17.0-beta.1 (tốc độ lắp ráp, công tắc mũi tên).** Thay đổi so với 0.16.0-beta.2:
+
+- **Tốc độ lắp ráp** (Tùy chọn xuất → nhóm "Tốc độ lắp ráp"), dùng chung cho nút **Phát lắp ráp** và **video**, nhớ cho lần mở sau:
+  - **Cấu kiện bay vào (giây):** thời gian một cấu kiện bay về chỗ lắp (0,2 đến 10).
+  - **Kiểu nối bước:** **Chồng lên nhau** (bước sau bắt đầu khi bước trước chưa bay xong, như các bản trước) hoặc **Nối tiếp** (bước trước bay xong, nghỉ một lúc rồi mới tới bước sau).
+  - **Bước sau bắt đầu sau / Nghỉ giữa hai bước (giây):** nhãn đổi theo kiểu nối. Chồng lên nhau: khoảng cách từ lúc bước này bắt đầu tới lúc bước sau bắt đầu. Nối tiếp: khoảng nghỉ sau khi bước trước bay xong (0 đến 10).
+  - **Giữ hình cuối video (giây):** thời gian giữ hình lắp xong ở cuối video (0 đến 10).
+  - Dòng bên dưới báo ngay tổng thời lượng: "N bước: phát lắp ráp X giây, video Y giây". Nhập số bằng dấu phẩy hoặc dấu chấm; không phải số thì trả lại giá trị cũ; quá giới hạn thì lấy mức giới hạn.
+  - **Mặc định giữ đúng tốc độ các bản trước** (bay 0,7 giây, bước sau cách 0,35 giây, chồng lên nhau, giữ hình cuối 2 giây), nên video cũ không đổi. Nút Phát lắp ráp chốt tốc độ lúc bấm phát; đổi cài đặt giữa chừng chỉ áp dụng cho lần phát sau.
+- **Công tắc Mũi tên chiều lắp** (cùng nhóm): bật / tắt mũi tên ở **ảnh theo bước**, **video** và **nút Phát lắp ráp** (trước đây nút Phát lắp ráp không có mũi tên; nay có, hiện ở 80% đầu thời gian bay như trong video). Mặc định bật. Tắt giữa lúc đang phát thì mũi tên biến mất ngay.
+- **Lưu ý:** Phát lắp ráp, ảnh theo bước và video đọc thứ tự **đã lưu** (bấm **Lưu thứ tự**), như trước.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 307 (Chromium): giá trị mặc định, nhập dấu phẩy / chữ / vượt giới hạn, tổng thời lượng, nhớ sau khi mở lại, đo thời gian phát thật (chồng lên nhau và nối tiếp), vị trí cấu kiện lúc 1 giây ở kiểu nối tiếp, số khung video dựng từng khung đúng theo thời lượng (105 khung và 24 khung ở 30 khung/giây), mũi tên trong phát, ảnh theo bước, video và khi tắt giữa chừng. Đã thử phá kiểu nối tiếp và công tắc mũi tên ở cả bốn nơi để chắc test bắt lỗi; đã xem ảnh chụp nhóm mới.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
 
 **0.16.0-beta.2 (nút Đảo thứ tự).** Thay đổi so với 0.16.0-beta.1:
 

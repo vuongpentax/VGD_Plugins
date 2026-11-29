@@ -1311,6 +1311,196 @@ function check(name, ok) {
   await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__setExport({ aspect: '16:9', quality: 'fast', frame: true }); });
   await loadOrdering();
 
+  // ---- Tốc độ lắp ráp (nút Phát lắp ráp, video) và công tắc mũi tên ----
+  const openOptions = async () => {
+    await page.evaluate(() => { document.getElementById('options-box').open = true; });
+    await page.waitForTimeout(200);
+  };
+  const timingNow = () => page.evaluate(() => window.VGD.__debug().timing);
+  const sumText = () => page.locator('#t-summary').textContent();
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9', quality: 'fast', timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 }, arrows: true }));
+  await loadOrdering();
+  await openOptions();
+  let tm0 = await timingNow();
+  check('tốc độ: mặc định giữ như các bản trước (bay 0,7 giây, bước sau cách 0,35 giây, giữ hình cuối 2 giây, chồng lên nhau)',
+    tm0.fly === 0.7 && tm0.stagger === 0.35 && tm0.hold === 2 && (await page.locator('#t-mode').inputValue()) === 'overlap');
+  check('tốc độ: các ô hiện đúng số (dấu phẩy) và nhãn "Bước sau bắt đầu sau"',
+    (await page.locator('#t-fly').inputValue()) === '0,7' && (await page.locator('#t-gap').inputValue()) === '0,35' && (await page.locator('#t-hold').inputValue()) === '2' &&
+    (await page.locator('#t-gap-label').textContent()).includes('Bước sau bắt đầu sau'));
+  check('tốc độ: dòng tổng thời lượng (3 bước, chồng lên nhau): phát 1,4 giây, video 3,4 giây', (await sumText()).includes('3 bước') && (await sumText()).includes('phát lắp ráp 1,4 giây') && (await sumText()).includes('video 3,4 giây'));
+  await page.selectOption('#t-mode', 'sequence');
+  await page.locator('#t-fly').fill('0,5');
+  await page.locator('#t-fly').press('Tab');
+  await page.locator('#t-gap').fill('1');
+  await page.locator('#t-gap').press('Tab');
+  await page.locator('#t-hold').fill('1.5');
+  await page.locator('#t-hold').press('Tab');
+  tm0 = await timingNow();
+  check('tốc độ: nối tiếp, bay 0,5 (nhập bằng dấu phẩy), nghỉ 1, giữ 1,5 → bước sau bắt đầu cách 1,5 giây', tm0.fly === 0.5 && tm0.stagger === 1.5 && tm0.hold === 1.5);
+  check('tốc độ: nhãn đổi thành "Nghỉ giữa hai bước"', (await page.locator('#t-gap-label').textContent()).includes('Nghỉ giữa hai bước'));
+  check('tốc độ: tổng thời lượng nối tiếp = 2 × 1,5 + 0,5 = 3,5 giây phát, 5 giây video', (await sumText()).includes('phát lắp ráp 3,5 giây') && (await sumText()).includes('video 5 giây'));
+  await page.locator('#t-fly').fill('abc');
+  await page.locator('#t-fly').press('Tab');
+  check('tốc độ: nhập chữ thì trả lại giá trị cũ', (await page.locator('#t-fly').inputValue()) === '0,5' && (await timingNow()).fly === 0.5);
+  await page.locator('#t-fly').fill('99');
+  await page.locator('#t-fly').press('Tab');
+  await page.locator('#t-hold').fill('0');
+  await page.locator('#t-hold').press('Tab');
+  tm0 = await timingNow();
+  check('tốc độ: giới hạn bay tối đa 10 giây, giữ hình cuối được đặt 0', tm0.fly === 10 && tm0.hold === 0);
+  await page.locator('#t-fly').fill('0');
+  await page.locator('#t-fly').press('Tab');
+  check('tốc độ: bay tối thiểu 0,2 giây (không cho 0)', (await timingNow()).fly === 0.2);
+  await page.reload();
+  await loadOrdering();
+  await openOptions();
+  tm0 = await timingNow();
+  check('tốc độ: nhớ cài đặt sau khi mở lại (nối tiếp, bay 0,2, nghỉ 1, giữ 0)', tm0.fly === 0.2 && tm0.stagger === 1.2 && tm0.hold === 0 && (await page.locator('#t-mode').inputValue()) === 'sequence');
+
+  // Phát lắp ráp theo tốc độ đã đặt
+  const timePlay = () => page.evaluate(() => new Promise((resolve) => {
+    window.VGD.reset();
+    const t0 = performance.now();
+    window.VGD.play();
+    const tick = () => { if (!window.VGD.__debug().playing) resolve((performance.now() - t0) / 1000); else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }));
+  await page.evaluate(() => window.VGD.__setExport({ timing: { mode: 'overlap', fly: 0.3, gap: 0.1, hold: 0 } }));
+  let took = await timePlay();
+  check('phát lắp ráp: nhanh (bay 0,3, cách 0,1) kéo dài khoảng 0,5 giây (đo ' + took.toFixed(2) + ')', took > 0.4 && took < 1.1);
+  await page.evaluate(() => window.VGD.__setExport({ timing: { mode: 'sequence', fly: 0.5, gap: 1, hold: 0 } }));
+  took = await timePlay();
+  check('phát lắp ráp: nối tiếp (bay 0,5, nghỉ 1) kéo dài khoảng 3,5 giây (đo ' + took.toFixed(2) + ')', took > 3.3 && took < 4.3);
+  // Nối tiếp: lúc 1,0 giây bước 1 đã vào chỗ, bước 2 chưa bắt đầu bay (còn tách hết)
+  await page.evaluate(() => window.VGD.reset());
+  const basePos = await page.evaluate(() => window.VGD.__debug().positions);
+  const midPos = await page.evaluate(() => new Promise((resolve) => {
+    window.VGD.play();
+    setTimeout(() => resolve(window.VGD.__debug().positions), 1000);
+  }));
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  check('phát lắp ráp: nối tiếp, lúc 1 giây Đáy (bước 1) đã vào chỗ, Hông (bước 2) chưa nhúc nhích', dist(midPos[0], basePos[0]) < 2 && dist(midPos[1], basePos[1]) > 10);
+  await page.evaluate(() => window.VGD.reset());
+  await page.evaluate(() => window.VGD.__setExport({ timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 } }));
+  const overlapMid = await page.evaluate(() => new Promise((resolve) => {
+    window.VGD.play();
+    setTimeout(() => resolve(window.VGD.__debug().positions), 500);
+  }));
+  check('phát lắp ráp: chồng lên nhau, lúc 0,5 giây bước 2 đã bắt đầu bay (khác vị trí tách hết)', dist(overlapMid[1], midPos[1]) > 1);
+  await page.evaluate(() => window.VGD.reset());
+
+  // Mũi tên khi phát lắp ráp, ảnh theo bước và video
+  const arrowsDuringPlay = () => page.evaluate(() => new Promise((resolve) => {
+    window.VGD.reset();
+    let most = 0;
+    window.VGD.play();
+    const t0 = performance.now();
+    const tick = () => {
+      most = Math.max(most, window.VGD.__debug().arrows);
+      if (!window.VGD.__debug().playing) resolve({ most, after: window.VGD.__debug().arrows });
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  await page.evaluate(() => window.VGD.__setExport({ arrows: true, timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 0 } }));
+  let ar = await arrowsDuringPlay();
+  check('mũi tên: bật thì có mũi tên khi phát lắp ráp, hết phát thì không còn mũi tên nào', ar.most >= 1 && ar.after === 0);
+  await page.locator('#arrows-switch').click();
+  check('mũi tên: tắt công tắc thì aria-checked = false', (await page.locator('#arrows-switch').getAttribute('aria-checked')) === 'false');
+  ar = await arrowsDuringPlay();
+  check('mũi tên: tắt thì phát lắp ráp không có mũi tên nào', ar.most === 0 && ar.after === 0);
+  await page.locator('#arrows-label').click();
+  check('mũi tên: bấm chữ bật lại', (await page.locator('#arrows-switch').getAttribute('aria-checked')) === 'true');
+  // Tắt giữa chừng thì mũi tên biến mất ngay
+  await page.evaluate(() => window.VGD.__setExport({ timing: { mode: 'sequence', fly: 2, gap: 1, hold: 0 } }));
+  await page.evaluate(() => { window.VGD.reset(); window.VGD.play(); });
+  await page.waitForTimeout(400);
+  const midOn = await page.evaluate(() => window.VGD.__debug().arrows);
+  await page.locator('#arrows-switch').click();
+  await page.waitForTimeout(200);
+  const midOff = await page.evaluate(() => window.VGD.__debug().arrows);
+  check('mũi tên: đang phát mà tắt công tắc thì mũi tên biến mất ngay (trước ' + midOn + ', sau ' + midOff + ')', midOn >= 1 && midOff === 0);
+  await page.evaluate(() => { window.VGD.reset(); window.VGD.__setExport({ arrows: true, timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 } }); });
+  await page.waitForTimeout(100);
+
+  // Ảnh theo bước: mũi tên theo công tắc
+  const stepArrows = async () => {
+    await page.evaluate(() => window.VGD.onExport({ format: 'png' }));
+    return page.evaluate(() => window.VGD.__debug().exportLog.map((e) => [e.key, e.arrows]));
+  };
+  await page.locator('#explode').fill('100');
+  let sa = await stepArrows();
+  check('mũi tên: bật thì ảnh theo bước có mũi tên, ảnh tổng quan và ảnh theo cụm không có',
+    sa.filter(([k]) => k.startsWith('buoc-')).length === 3 && sa.filter(([k]) => k.startsWith('buoc-')).every(([, n]) => n >= 1) && sa.filter(([k]) => !k.startsWith('buoc-')).every(([, n]) => n === 0));
+  await page.evaluate(() => window.VGD.__setExport({ arrows: false }));
+  sa = await stepArrows();
+  check('mũi tên: tắt thì ảnh theo bước không có mũi tên', sa.length > 0 && sa.every(([, n]) => n === 0));
+  await page.locator('#explode').fill('0');
+
+  // Video (quay thời gian thực giả lập): mũi tên theo công tắc
+  await page.evaluate(() => {
+    window.VideoEncoder = undefined;
+    window.MediaRecorder = class {
+      constructor() {}
+      start() {}
+      stop() { this.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop(); }
+      static isTypeSupported(type) { return type.indexOf('video/webm') === 0; }
+    };
+    HTMLCanvasElement.prototype.captureStream = function () { return {}; };
+    window.VGD.__refreshVideoFormats();
+  });
+  const videoArrows = async (on) => {
+    await page.evaluate((v) => window.VGD.__setExport({ arrows: v, quality: 'fast', timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 0.5 } }), on);
+    await loadOrdering();
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      await page.waitForTimeout(80);
+      const d = await page.evaluate(() => window.VGD.__debug().lastDraw);
+      if (d && d.context === 'video') most = Math.max(most, d.arrows);
+      if ((await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video')) break;
+    }
+    return most;
+  };
+  check('mũi tên: bật thì video có mũi tên khi cấu kiện bay vào', (await videoArrows(true)) >= 1);
+  check('mũi tên: tắt thì video không có mũi tên nào', (await videoArrows(false)) === 0);
+  await page.evaluate(() => window.VGD.__setExport({ arrows: true }));
+  await page.reload();
+  await loadOrdering();
+  await openOptions();
+  await page.locator('#arrows-switch').click();
+  await page.reload();
+  await loadOrdering();
+  check('mũi tên: nhớ trạng thái tắt sau khi mở lại', (await page.locator('#arrows-switch').getAttribute('aria-checked')) === 'false' && (await page.evaluate(() => window.VGD.__debug().appearance.palette)) !== undefined);
+  await page.evaluate(() => window.VGD.__setExport({ arrows: true }));
+
+  // Video dựng từng khung theo tốc độ đã đặt: số khung = thời lượng × khung/giây
+  await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9', quality: 'custom', custom: { width: 568, fps: 30, mbps: 2 }, timing: { mode: 'sequence', fly: 0.5, gap: 0.5, hold: 1 } }));
+  await loadOrdering();
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+  let tcall = null;
+  for (let i = 0; i < 300 && !tcall; i++) {
+    await page.waitForTimeout(200);
+    tcall = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_video');
+  }
+  let trun = await page.evaluate(() => window.VGD.__debug().videoRun);
+  check('video: nối tiếp (bay 0,5, nghỉ 0,5, giữ 1) với 3 bước dài 2 × 1 + 0,5 + 1 = 3,5 giây = 105 khung ở 30 khung/giây (có ' + (trun && trun.total) + ')', !!tcall && !!trun && trun.total === 105 && trun.chunks === 105);
+  await page.evaluate(() => window.VGD.__setExport({ timing: { mode: 'overlap', fly: 0.4, gap: 0.2, hold: 0 } }));
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+  tcall = null;
+  for (let i = 0; i < 300 && !tcall; i++) {
+    await page.waitForTimeout(200);
+    tcall = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_video');
+  }
+  trun = await page.evaluate(() => window.VGD.__debug().videoRun);
+  check('video: chồng lên nhau (bay 0,4, cách 0,2, giữ 0) với 3 bước dài 2 × 0,2 + 0,4 = 0,8 giây = 24 khung (có ' + (trun && trun.total) + ')', !!tcall && !!trun && trun.total === 24 && trun.chunks === 24);
+  await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__setExport({ aspect: '16:9', quality: 'fast', arrows: true, timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 } }); });
+  await loadOrdering();
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');
