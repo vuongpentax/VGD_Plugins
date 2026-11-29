@@ -677,6 +677,8 @@
     bindOrbit();
     resize();
     window.addEventListener('resize', resize);
+    // Khung 3D đổi cỡ mà cửa sổ không đổi (mở / đóng Tùy chọn xuất, cửa sổ đổi cỡ nhưng bố cục tính sau): phải đặt lại bộ vẽ, không thì hình bị kéo giãn.
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
     requestAnimationFrame(loop);
     return view;
   }

@@ -1,8 +1,15 @@
-# VGD Diagram 0.17.0-beta.1
+# VGD Diagram 0.17.0-beta.2
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.17.0-beta.2 (sửa lỗi khung 3D bị kéo giãn).** Thay đổi so với 0.17.0-beta.1:
+
+- **Sửa lỗi:** khung 3D bị kéo giãn / bóp méo và mô hình lệch khỏi ô khung xuất khi mở hoặc đóng mục Tùy chọn xuất, hoặc khi đổi cỡ cửa sổ từ nhỏ sang lớn. Nguyên nhân: bộ vẽ chỉ được đặt lại khi cửa sổ đổi cỡ, không đặt lại khi chính khung 3D đổi cỡ (ví dụ mở Tùy chọn làm khung thấp từ 532 px xuống 180 px mà bộ vẽ vẫn giữ 532 px). Nay khung 3D được theo dõi bằng `ResizeObserver` nên bộ vẽ luôn khớp cỡ khung.
+- **Lộ trình:** thêm `docs/vgd_diagram/ROADMAP.md` (giao diện kiểu editor video, làm từng đợt, bản phác bố cục, quyết định còn mở). Đợt dựng bố cục mới chờ mẫu tham khảo của chủ dự án.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 312 (thêm: bộ vẽ khớp cỡ khung ở cửa sổ nhỏ, lớn, mở và đóng Tùy chọn xuất; mô hình vẫn giữa ô khung). Đã thử bỏ `ResizeObserver` để chắc test bắt lỗi; đã xem ảnh chụp trước và sau khi sửa.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
 
 **0.17.0-beta.1 (tốc độ lắp ráp, công tắc mũi tên).** Thay đổi so với 0.16.0-beta.2:
 

@@ -1501,6 +1501,45 @@ function check(name, ok) {
   await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__setExport({ aspect: '16:9', quality: 'fast', arrows: true, timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 } }); });
   await loadOrdering();
 
+  // ---- Khung 3D đổi cỡ (mở / đóng Tùy chọn xuất, cửa sổ nhỏ sang lớn): bộ vẽ phải theo, hình không bị kéo giãn ----
+  await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9', frame: true, quality: 'fast' }));
+  await page.setViewportSize({ width: 720, height: 560 });
+  await loadOrdering();
+  await page.waitForTimeout(250);
+  const bufferState = () => page.evaluate(() => {
+    const c = document.getElementById('view');
+    const st = document.querySelector('.view-stage');
+    const ratio = window.devicePixelRatio || 1;
+    return { bw: c.width, bh: c.height, cw: Math.round(c.clientWidth * Math.min(ratio, 2)), ch: Math.round(c.clientHeight * Math.min(ratio, 2)), sw: st.clientWidth, sh: st.clientHeight };
+  });
+  const bufferOk = (b) => Math.abs(b.bw - b.cw) <= 1 && Math.abs(b.bh - b.ch) <= 1;
+  let bs = await bufferState();
+  check('khung 3D: cửa sổ nhỏ (720 × 560) bộ vẽ khớp cỡ khung', bufferOk(bs));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(250);
+  const bigBuffer = await bufferState();
+  check('khung 3D: chuyển từ cửa sổ nhỏ sang lớn (1280 × 800) bộ vẽ khớp cỡ khung mới', bufferOk(bigBuffer) && bigBuffer.sw > bs.sw);
+  await page.evaluate(() => { document.getElementById('options-box').open = true; });
+  await page.waitForTimeout(300);
+  bs = await bufferState();
+  check('khung 3D: mở Tùy chọn xuất làm khung thấp lại thì bộ vẽ cũng thấp theo (không kéo giãn, ' + bs.bh + ' / ' + bs.ch + ')', bufferOk(bs) && bs.sh < bigBuffer.sh);
+  const centerGap = await page.evaluate(() => {
+    const parts = window.VGD.__debug().screen;
+    const box = document.getElementById('view').getBoundingClientRect();
+    const f = document.getElementById('frame');
+    const xs = parts.map((p) => p.x);
+    const ys = parts.map((p) => p.y);
+    const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    return { dx: Math.abs(mid[0] - (f.offsetLeft + f.offsetWidth / 2)), dy: Math.abs(mid[1] - (f.offsetTop + f.offsetHeight / 2)), fw: f.offsetWidth, fh: f.offsetHeight, bw: box.width, bh: box.height };
+  });
+  check('khung 3D: mở Tùy chọn xuất thì mô hình vẫn nằm giữa ô khung xuất (lệch ' + Math.round(centerGap.dx) + ' / ' + Math.round(centerGap.dy) + ' px)', centerGap.dx < centerGap.fw * 0.2 && centerGap.dy < centerGap.fh * 0.2);
+  await page.evaluate(() => { document.getElementById('options-box').open = false; });
+  await page.waitForTimeout(300);
+  bs = await bufferState();
+  check('khung 3D: đóng Tùy chọn xuất thì bộ vẽ lớn lại đúng cỡ khung', bufferOk(bs) && bs.sh >= bigBuffer.sh - 2);
+  await page.setViewportSize({ width: 980, height: 680 });
+  await page.waitForTimeout(250);
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');
