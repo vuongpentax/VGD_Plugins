@@ -76,6 +76,7 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 
 ## Nhật ký
 
+- 0.19.0-beta.3: bố cục kiểu D5 (ba cột: cây, khung 3D lớn nhất, thuộc tính và xuất; dải timeline dưới cùng). Thanh chia kéo được và nhớ cỡ. Cỡ mặc định 1040 × 780, tối thiểu 800 × 640. `test_ui.cjs` 356.
 - 0.19.0-beta.2: timeline chuyển động nhiều làn (dải dưới cùng, kéo dời / đổi thời lượng / đổi làn, đổi tên, nhân bản, cắt, dán, xóa, hoàn tác, menu chuột phải, lưu). `timeline.js` có test Node; `test_ui.cjs` 344. Chiều cao tối thiểu 760. Phát lắp ráp, video và cột Thứ tự lắp chuyển sang segment ở beta.3.
 - 0.19.0-beta.1: lưu segment trong model (`phasing.rb`, thuộc tính `VGD_DiagramPhasing`, định danh bằng `persistent_id`), cấu kiện không tìm thấy bị bỏ và đếm, `dev/test_phasing.rb` 9 test. Timeline chuyển sang 0.19.0-beta.2.
 - 0.18.0-beta.1: mô hình segment `segments.js` (sắp thứ tự, nhịp 0–1, easing, ẩn/hiện trước sau mặc định ẩn), bước cũ thành segment, `dev/test_anim.cjs` 29 test. Lưu segment vào model chuyển sang 0.19.0 (`persistent_id` có từ SketchUp 2017, nhưng PID có thể đổi khi nhóm hoặc gộp, nên phải xử lý `onPidChanged`).

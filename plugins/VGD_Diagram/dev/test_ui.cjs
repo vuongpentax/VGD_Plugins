@@ -372,8 +372,8 @@ function check(name, ok) {
     (await page.locator('#status').textContent()).includes('không quay được video WebM') &&
     !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
 
-  // ---- Bố cục nhóm Xuất ở cỡ nhỏ nhất (720 x 760): vừa khung nhìn, không tràn trang ----
-  await page.setViewportSize({ width: 720, height: 760 });
+  // ---- Bố cục nhóm Xuất ở cỡ nhỏ nhất (800 x 640): vừa khung nhìn, không tràn trang ----
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.evaluate(() => window.VGD.onToast({ message: '' })); // ô trạng thái trống: hiện gợi ý mặc định (trường hợp chật nhất)
   await page.waitForTimeout(150);
   const exportFit = await page.evaluate(() => {
@@ -381,7 +381,7 @@ function check(name, ok) {
     const f = document.querySelector('footer').getBoundingClientRect();
     return { inView: r.bottom <= f.top + 1 && r.right <= innerWidth, overflow: document.documentElement.scrollHeight > innerHeight, footerH: f.height };
   });
-  check('bố cục: nhóm Xuất vừa khung nhìn ở 720 x 760, chân cửa sổ một dòng, không tràn trang', exportFit.inView && !exportFit.overflow && exportFit.footerH < 50);
+  check('bố cục: nhóm Xuất vừa khung nhìn ở 800 x 640, chân cửa sổ một dòng, không tràn trang', exportFit.inView && !exportFit.overflow && exportFit.footerH < 50);
 
   // ---- Số phiên bản dưới logo: Ruby gửi onVersion khi sẵn sàng ----
   await page.evaluate(() => window.VGD.onVersion({ version: '0.10.2-beta.1' }));
@@ -472,7 +472,7 @@ function check(name, ok) {
   check('bố trí: kiểu chấm đặt ngay tại điểm neo, không đường dẫn', lay.dotAtAnchor && lay.leaders);
 
   // Cỡ nhỏ nhất: thanh công tắc nằm trong khung 3D và nhãn có đường dẫn không bị nó che
-  await page.setViewportSize({ width: 720, height: 760 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.waitForTimeout(250);
   const barState = await page.evaluate(() => {
     const stage = document.querySelector('.view-stage').getBoundingClientRect();
@@ -481,7 +481,7 @@ function check(name, ok) {
     return { inside: bar.left >= stage.left && bar.right <= stage.right && bar.top >= stage.top && bar.bottom <= stage.bottom,
       covered: tags.filter((r) => r.left < bar.right && bar.left < r.right && r.top < bar.bottom && bar.top < r.bottom).length, shown: tags.length };
   });
-  check('số: ở cỡ 720 × 760 thanh công tắc nằm trong khung 3D và không che nhãn', barState.inside && barState.covered === 0 && barState.shown === 4);
+  check('số: ở cỡ 800 × 640 thanh công tắc nằm trong khung 3D và không che nhãn', barState.inside && barState.covered === 0 && barState.shown === 4);
   await page.setViewportSize({ width: 980, height: 760 });
 
   // Nhãn có đường dẫn: hai cột trái / phải đứng yên, chỉ đường nối chạy theo cấu kiện
@@ -592,7 +592,7 @@ function check(name, ok) {
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
 
   // ---- Bảng thứ tự lắp: thẻ Cây / Thứ tự lắp, kéo thả, gộp "cùng bước", bấm lần lượt trên khung 3D ----
-  await page.setViewportSize({ width: 980, height: 760 });
+  await page.setViewportSize({ width: 1040, height: 780 }); // cỡ mở mặc định của hộp thoại: bảng có đủ chỗ cho kéo thả
   await page.evaluate(() => { localStorage.removeItem('vgd.diagram.panel'); localStorage.removeItem('vgd.diagram.numbers'); });
   await page.reload();
   const cube = (x, y, z, w) => {
@@ -796,7 +796,7 @@ function check(name, ok) {
   await loadOrdering();
 
   // Bố cục ở cỡ nhỏ nhất: thẻ và bảng vừa khung, bảng cuộn bên trong
-  await page.setViewportSize({ width: 720, height: 760 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.waitForTimeout(200);
   const ordFit = await page.evaluate(() => {
     const save = document.getElementById('save').getBoundingClientRect();
@@ -806,7 +806,7 @@ function check(name, ok) {
     return { saveInView: save.bottom <= footer.top + 1 && save.top >= 0, overflow: document.documentElement.scrollHeight > innerHeight, wrapH: wrap.height, tabsH: tabs.height,
       wrapInside: wrap.bottom <= save.top + 1 };
   });
-  check('bố cục: ở 720 × 760 bảng thứ tự vừa khung, nút Lưu thấy được, không tràn trang',
+  check('bố cục: ở 800 × 640 bảng thứ tự vừa khung, nút Lưu thấy được, không tràn trang',
     ordFit.saveInView && !ordFit.overflow && ordFit.wrapInside && ordFit.wrapH >= 150);
   await page.setViewportSize({ width: 980, height: 760 });
   await page.locator('#tab-tree').click();
@@ -1002,7 +1002,7 @@ function check(name, ok) {
   await loadOrdering();
 
   // ---- Đường guide nét đứt: từ vị trí đang tách về chỗ gắn ----
-  await page.setViewportSize({ width: 980, height: 760 });
+  await page.setViewportSize({ width: 1040, height: 780 }); // cỡ mặc định: khung 3D đủ rộng để các cấu kiện không bay ra khỏi khung
   await page.evaluate(() => { localStorage.removeItem('vgd.diagram.export'); });
   await page.reload();
   await loadOrdering();
@@ -1028,8 +1028,9 @@ function check(name, ok) {
   check('guide: tách rời thì mỗi cấu kiện có 1 đến 4 đường (5 cấu kiện: từ 10 đến 20 đường)', gd.lines.length >= 10 && gd.lines.length <= 20);
   const cornersNow = (await guideState()).lines;
   const explodedFirst = await page.evaluate(() => window.VGD.__debug().screen);
-  const sameParts = cornersNow.every((l) => explodedFirst.some((e, i) => Math.hypot(l[0] - e.x, l[1] - e.y) < 25 && Math.hypot(l[2] - assembledAt[i].x, l[3] - assembledAt[i].y) < 25));
-  const perPart = explodedFirst.map((e, i) => cornersNow.filter((l) => Math.hypot(l[0] - e.x, l[1] - e.y) < 25 && Math.hypot(l[2] - assembledAt[i].x, l[3] - assembledAt[i].y) < 25).length);
+  // Dung sai 40 px: góc của cấu kiện nhỏ (Chân) cách tâm hơn 25 px; các cấu kiện khác cách nhau trên 100 px nên vẫn phân biệt được
+  const sameParts = cornersNow.every((l) => explodedFirst.some((e, i) => Math.hypot(l[0] - e.x, l[1] - e.y) < 40 && Math.hypot(l[2] - assembledAt[i].x, l[3] - assembledAt[i].y) < 40));
+  const perPart = explodedFirst.map((e, i) => cornersNow.filter((l) => Math.hypot(l[0] - e.x, l[1] - e.y) < 40 && Math.hypot(l[2] - assembledAt[i].x, l[3] - assembledAt[i].y) < 40).length);
   check('guide: kiểu Từ các góc thì mỗi đường nối ĐÚNG MỘT cấu kiện: đầu gần chỗ đang tách, cuối gần chỗ lắp của chính nó, mỗi cấu kiện 1 đến 4 đường',
     sameParts && perPart.every((n) => n >= 1 && n <= 4));
   await page.selectOption('#guide-mode', 'center');
@@ -1150,10 +1151,10 @@ function check(name, ok) {
     check('khung xuất: chọn ' + name + ' thì khung đổi đúng tỉ lệ, nhãn ' + name + ', vẫn trong khung 3D',
       Math.abs(frm.w / frm.h - ratio) < 0.04 && frm.text === name && frameInside(frm));
   }
-  await page.setViewportSize({ width: 720, height: 760 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.waitForTimeout(150);
   frm = await frameState();
-  check('khung xuất: cỡ cửa sổ nhỏ nhất (720 × 760) khung vẫn trong khung 3D và đúng tỉ lệ', frameInside(frm) && Math.abs(frm.w / frm.h - 21 / 9) < 0.06);
+  check('khung xuất: cỡ cửa sổ nhỏ nhất (800 × 640) khung vẫn trong khung 3D và đúng tỉ lệ', frameInside(frm) && Math.abs(frm.w / frm.h - 21 / 9) < 0.06);
   await page.setViewportSize({ width: 980, height: 760 });
   await page.waitForTimeout(150);
   await page.selectOption('#vaspect', 'free');
@@ -1503,7 +1504,7 @@ function check(name, ok) {
 
   // ---- Khung 3D đổi cỡ (mở / đóng Tùy chọn xuất, cửa sổ nhỏ sang lớn): bộ vẽ phải theo, hình không bị kéo giãn ----
   await page.evaluate(() => window.VGD.__setExport({ aspect: '16:9', frame: true, quality: 'fast' }));
-  await page.setViewportSize({ width: 720, height: 760 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await loadOrdering();
   await page.waitForTimeout(250);
   const bufferState = () => page.evaluate(() => {
@@ -1514,7 +1515,7 @@ function check(name, ok) {
   });
   const bufferOk = (b) => Math.abs(b.bw - b.cw) <= 1 && Math.abs(b.bh - b.ch) <= 1;
   let bs = await bufferState();
-  check('khung 3D: cửa sổ nhỏ (720 × 760) bộ vẽ khớp cỡ khung', bufferOk(bs));
+  check('khung 3D: cửa sổ nhỏ (800 × 640) bộ vẽ khớp cỡ khung', bufferOk(bs));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(250);
   const bigBuffer = await bufferState();
@@ -1522,7 +1523,7 @@ function check(name, ok) {
   await page.evaluate(() => { document.getElementById('options-box').open = true; });
   await page.waitForTimeout(300);
   bs = await bufferState();
-  check('khung 3D: mở Tùy chọn xuất làm khung thấp lại thì bộ vẽ cũng thấp theo (không kéo giãn, ' + bs.bh + ' / ' + bs.ch + ')', bufferOk(bs) && bs.sh < bigBuffer.sh);
+  check('khung 3D: mở Tùy chọn xuất (cột thuộc tính riêng) không làm khung 3D bị kéo giãn: bộ vẽ khớp cỡ khung (' + bs.bh + ' / ' + bs.ch + ')', bufferOk(bs));
   const centerGap = await page.evaluate(() => {
     const parts = window.VGD.__debug().screen;
     const box = document.getElementById('view').getBoundingClientRect();
@@ -1691,16 +1692,106 @@ function check(name, ok) {
   check('timeline: thông báo lưu hiện ở ô trạng thái', (await tlStatus()).includes('Đã lưu 4 segment'));
 
   // Bố cục: dải timeline nằm trọn trong cửa sổ, không tràn ngang trang
-  await page.setViewportSize({ width: 720, height: 760 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.waitForTimeout(150);
   const tlLayout = await page.evaluate(() => {
     const t = document.getElementById('timeline').getBoundingClientRect();
     return { bottomOk: t.bottom <= innerHeight + 1, rightOk: t.right <= innerWidth + 1, overflowX: document.documentElement.scrollWidth > innerWidth + 1 };
   });
-  check('timeline: ở 720 × 760 dải timeline nằm trọn trong cửa sổ, không tràn ngang', tlLayout.bottomOk && tlLayout.rightOk && !tlLayout.overflowX, JSON.stringify(tlLayout));
+  check('timeline: ở 800 × 640 dải timeline nằm trọn trong cửa sổ, không tràn ngang', tlLayout.bottomOk && tlLayout.rightOk && !tlLayout.overflowX, JSON.stringify(tlLayout));
   await page.setViewportSize({ width: 980, height: 760 });
 
   }
+  // ---- Bố cục 3 cột + timeline: thanh chia kéo được, nhớ cỡ, khung 3D lớn ----
+  {
+    await page.setViewportSize({ width: 1040, height: 780 });
+    await page.evaluate(() => { localStorage.removeItem('vgd.diagram.sizes'); });
+    await page.reload();
+    await page.waitForTimeout(150);
+    const widths = () => page.evaluate(() => ({
+      left: document.querySelector('.side').getBoundingClientRect().width,
+      view: document.querySelector('.view-stage').getBoundingClientRect().width,
+      viewH: document.querySelector('.view-stage').getBoundingClientRect().height,
+      right: document.querySelector('.props').getBoundingClientRect().width,
+      tl: document.getElementById('timeline').getBoundingClientRect().height
+    }));
+    const w0 = await widths();
+    check('bố cục: mặc định khung 3D lớn nhất (rộng ≥ 400 px, cao ≥ 300 px ở 1040 × 780)', w0.view >= 400 && w0.viewH >= 300, JSON.stringify(w0));
+    check('bố cục: mặc định có ba cột và dải timeline (cây, khung 3D, thuộc tính, timeline)', w0.left > 200 && w0.right > 200 && w0.tl > 150);
+
+    const sp = await page.locator('#split-left').boundingBox();
+    await page.mouse.move(sp.x + 3, sp.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(sp.x + 3 + 40, sp.y + 200, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    const w1 = await widths();
+    check('kéo thanh chia cột cây sang phải 40 px thì cột cây rộng thêm ~40 px', Math.abs((w1.left - w0.left) - 40) < 3, JSON.stringify([w0.left, w1.left]));
+    check('kéo thanh chia cột cây thì khung 3D thu lại đúng phần đó (không đè)', Math.abs((w0.view - w1.view) - 40) < 3);
+
+    const spr = await page.locator('#split-right').boundingBox();
+    await page.mouse.move(spr.x + 3, spr.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(spr.x + 3 - 50, spr.y + 200, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    const w2 = await widths();
+    check('kéo thanh chia cột thuộc tính sang trái 50 px thì cột thuộc tính rộng thêm ~50 px', Math.abs((w2.right - w1.right) - 50) < 3, JSON.stringify([w1.right, w2.right]));
+
+    const spt = await page.locator('#split-tl').boundingBox();
+    await page.mouse.move(spt.x + 200, spt.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(spt.x + 200, spt.y + 3 - 30, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    const w3 = await widths();
+    check('kéo thanh chia timeline lên 30 px thì dải timeline cao thêm ~30 px', Math.abs((w3.tl - w2.tl) - 30) < 3, JSON.stringify([w2.tl, w3.tl]));
+
+    // Giới hạn: kéo quá mức thì cột dừng ở mức tối thiểu, khung 3D vẫn còn chỗ
+    const spl = await page.locator('#split-left').boundingBox();
+    await page.mouse.move(spl.x + 3, spl.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(spl.x + 3 + 900, spl.y + 200, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    const w4 = await widths();
+    check('kéo quá mức: khung 3D không nhỏ hơn 240 px (cột khác tự co lại)', w4.view >= 239);
+
+    // Bàn phím: thanh chia lấy tiêu điểm và đổi cỡ bằng mũi tên
+    await page.locator('#split-left').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(60);
+    const w5 = await widths();
+    check('bàn phím: mũi tên trái trên thanh chia cột cây thu hẹp cột 16 px', Math.abs((w4.left - w5.left) - 16) < 3, JSON.stringify([w4.left, w5.left]));
+
+    // Nhớ cỡ sau khi mở lại; nhấp đúp về mặc định
+    const saved = await page.evaluate(() => localStorage.getItem('vgd.diagram.sizes'));
+    check('nhớ cỡ: cỡ được ghi vào localStorage (có khóa left, right, tl)', !!saved && JSON.parse(saved).left && JSON.parse(saved).right && JSON.parse(saved).tl);
+    await page.reload();
+    await page.waitForTimeout(150);
+    const w6 = await widths();
+    check('nhớ cỡ: mở lại hộp thoại thì cột và dải timeline giữ cỡ đã kéo', Math.abs(w6.left - w5.left) < 2 && Math.abs(w6.right - w3.right) < 2 && Math.abs(w6.tl - w3.tl) < 2, JSON.stringify([w5.left, w6.left, w3.tl, w6.tl]));
+    await page.locator('#split-left').dblclick();
+    await page.waitForTimeout(80);
+    const w7 = await widths();
+    check('nhấp đúp thanh chia cột cây thì trả về độ rộng mặc định (290 px)', Math.abs(w7.left - 290) < 2, JSON.stringify(w7));
+
+    // Cỡ nhỏ nhất 800 × 640: không tràn ngang, timeline và khung 3D còn trong cửa sổ
+    await page.setViewportSize({ width: 800, height: 640 });
+    await page.waitForTimeout(150);
+    const small = await page.evaluate(() => ({
+      overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+      tlBottom: document.getElementById('timeline').getBoundingClientRect().bottom <= innerHeight + 1,
+      viewH: document.querySelector('.view-stage').getBoundingClientRect().height,
+      viewW: document.querySelector('.view-stage').getBoundingClientRect().width
+    }));
+    check('ở 800 × 640 không tràn ngang, dải timeline nằm trong cửa sổ, khung 3D còn đủ chỗ', !small.overflowX && small.tlBottom && small.viewH >= 200 && small.viewW >= 240, JSON.stringify(small));
+    await page.setViewportSize({ width: 1040, height: 780 });
+    await page.evaluate(() => { localStorage.removeItem('vgd.diagram.sizes'); });
+    await page.reload();
+    await page.waitForTimeout(120);
+  }
+
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
   const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');

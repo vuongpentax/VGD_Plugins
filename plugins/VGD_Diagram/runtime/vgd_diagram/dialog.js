@@ -2791,6 +2791,116 @@
     segApply(VGDTimeline.move(segments, seg.id, seg.start, value - 1));
   });
 
+  // ---------- Thanh chia kéo được (độ rộng cột, chiều cao dải timeline) ----------
+  // Cỡ được nhớ trong localStorage (bọc try/catch); đọc lỗi thì dùng mặc định. Dải timeline và khung 3D luôn vừa cửa sổ.
+
+  var PANEL_KEY = 'vgd.diagram.sizes';
+  var PANEL_DEFAULT = { left: 290, right: 240, tl: 176 };
+  var PANEL_MIN = { left: 260, right: 220, tl: 120, center: 240 };
+  var PANEL_MAX = { left: 520, right: 560, tl: 420 };
+  var workspace = document.querySelector('main.workspace');
+  var splitters = { left: document.getElementById('split-left'), right: document.getElementById('split-right'), tl: document.getElementById('split-tl') };
+  var panelSizes = loadPanels();
+  var splitDrag = null;
+
+  function loadPanels() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(PANEL_KEY) || 'null');
+      if (raw && typeof raw === 'object') return clampPanels(Object.assign({}, PANEL_DEFAULT, raw));
+    } catch (e) { /* không đọc được thì dùng mặc định */ }
+    return Object.assign({}, PANEL_DEFAULT);
+  }
+
+  function savePanels() {
+    try { window.localStorage.setItem(PANEL_KEY, JSON.stringify(panelSizes)); } catch (e) { /* bỏ qua */ }
+  }
+
+  // Giữ mọi cỡ trong khoảng cho phép, và để khung 3D còn đủ chỗ (PANEL_MIN.center) theo chiều rộng cửa sổ.
+  function clampPanels(next) {
+    var out = {
+      left: clamp(next.left, PANEL_MIN.left, PANEL_MAX.left),
+      right: clamp(next.right, PANEL_MIN.right, PANEL_MAX.right),
+      tl: clamp(next.tl, PANEL_MIN.tl, Math.max(PANEL_MIN.tl, Math.min(PANEL_MAX.tl, window.innerHeight - 340)))
+    };
+    var total = workspace ? workspace.clientWidth : 0;
+    if (total) {
+      var room = total - 24 - 12 - PANEL_MIN.center; // lề 2 x 12 px, hai thanh chia 2 x 6 px
+      var excess = out.left + out.right - room;
+      if (excess > 0) {
+        var fromLeft = Math.min(excess, out.left - PANEL_MIN.left);
+        out.left -= fromLeft;
+        excess -= fromLeft;
+        out.right -= Math.min(Math.max(0, excess), out.right - PANEL_MIN.right);
+      }
+    }
+    return out;
+  }
+
+  function applyPanels() {
+    if (workspace) {
+      workspace.style.setProperty('--w-left', panelSizes.left + 'px');
+      workspace.style.setProperty('--w-right', panelSizes.right + 'px');
+    }
+    document.documentElement.style.setProperty('--h-tl', panelSizes.tl + 'px');
+  }
+
+  // Rê chuột: cột trái theo chiều kéo; cột phải và dải timeline ngược lại.
+  var SPLIT_SIGN = { left: 1, right: -1, tl: -1 };
+  var SPLIT_STEP = { left: 'x', right: 'x', tl: 'y' };
+
+  function resizeFromKeyboard(key, event) {
+    var grow = (key === 'left' && event.key === 'ArrowRight') || (key === 'right' && event.key === 'ArrowLeft') || (key === 'tl' && event.key === 'ArrowUp');
+    var shrink = (key === 'left' && event.key === 'ArrowLeft') || (key === 'right' && event.key === 'ArrowRight') || (key === 'tl' && event.key === 'ArrowDown');
+    if (!grow && !shrink) return;
+    event.preventDefault();
+    var step = event.shiftKey ? 48 : 16;
+    panelSizes[key] += grow ? step : -step;
+    panelSizes = clampPanels(panelSizes);
+    applyPanels();
+    savePanels();
+  }
+
+  Object.keys(splitters).forEach(function (key) {
+    var el = splitters[key];
+    if (!el) return;
+    el.addEventListener('pointerdown', function (event) {
+      if (event.button !== 0) return;
+      splitDrag = { key: key, startValue: panelSizes[key], x: event.clientX, y: event.clientY };
+      el.setPointerCapture(event.pointerId);
+      el.classList.add('dragging');
+      event.preventDefault();
+    });
+    el.addEventListener('pointermove', function (event) {
+      if (!splitDrag || splitDrag.key !== key) return;
+      var delta = SPLIT_STEP[key] === 'x' ? event.clientX - splitDrag.x : event.clientY - splitDrag.y;
+      panelSizes[key] = splitDrag.startValue + SPLIT_SIGN[key] * delta;
+      panelSizes = clampPanels(panelSizes);
+      applyPanels();
+    });
+    function endDrag() {
+      if (!splitDrag || splitDrag.key !== key) return;
+      splitDrag = null;
+      el.classList.remove('dragging');
+      savePanels();
+    }
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+    el.addEventListener('keydown', function (event) { resizeFromKeyboard(key, event); });
+    el.addEventListener('dblclick', function () {
+      panelSizes[key] = PANEL_DEFAULT[key];
+      panelSizes = clampPanels(panelSizes);
+      applyPanels();
+      savePanels();
+    });
+  });
+
+  window.addEventListener('resize', function () {
+    panelSizes = clampPanels(panelSizes);
+    applyPanels();
+  });
+
+  applyPanels();
+
   // ---------- Cầu nối với Ruby ----------
 
   window.VGD = {

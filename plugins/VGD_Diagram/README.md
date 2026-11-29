@@ -1,8 +1,18 @@
-# VGD Diagram 0.19.0-beta.2
+# VGD Diagram 0.19.0-beta.3
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.3 (bố cục kiểu D5: khung 3D lớn, cột và timeline kéo được).** Thay đổi so với 0.19.0-beta.2.
+
+- **Ba cột:** cây và Thứ tự lắp bên trái; **khung 3D lớn nhất** ở giữa; cột phải gồm nhóm **Xuất**, **Tách rời và góc nhìn** và **Tùy chọn xuất** (gập). Dải **Chuyển động** nằm dưới cùng, trải suốt chiều ngang.
+- **Kéo giãn:** kéo thanh chia để đổi độ rộng cột trái, cột phải và chiều cao dải timeline. Thanh chia cũng điều khiển được bằng bàn phím (mũi tên, Shift để bước lớn) và nhấp đúp để về mặc định. Cỡ được nhớ cho lần mở sau. Khung 3D luôn còn tối thiểu 240 px.
+- **Cỡ cửa sổ:** mặc định 1040 × 780; tối thiểu **800 × 640** (chiều cao giảm từ 760 theo yêu cầu, chiều rộng tối thiểu tăng từ 720 lên 800 để ba cột không chồng nhau).
+- **Sửa khi kiểm tra:** giá trị kích thước video bị `NaN` do trùng tên hằng số với giới hạn kích thước xuất (đã đổi tên thanh chia thành `PANEL_*`); thanh "Số" và "Khung" trên khung 3D xuống dòng khi khung hẹp.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 356 (Chromium): bố cục mặc định (khung 3D ≥ 400 × 300 px), kéo từng thanh chia và kiểm tra độ rộng đổi đúng, giới hạn khi kéo quá mức, bàn phím, nhớ cỡ sau khi tải lại, nhấp đúp về mặc định, cỡ 800 × 640 không tràn. Đã phá chiều kéo của thanh chia: 3 test bắt được.
+- **Chưa làm (beta.4):** Phát lắp ráp và video vẫn chạy theo bước cũ; bảng Thứ tự lắp chưa đồng bộ với timeline.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước): kéo thanh chia trong `UI::HtmlDialog`.
 
 **0.19.0-beta.2 (timeline chuyển động nhiều làn).** Thay đổi so với 0.19.0-beta.1. Dải **Chuyển động** nằm dưới cùng cửa sổ, trải suốt chiều ngang.
 

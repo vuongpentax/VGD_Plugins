@@ -25,7 +25,7 @@ module VGD
           return
         end
         @dlg = UI::HtmlDialog.new(dialog_title: 'VGD Diagram', preferences_key: 'VGDDiagram',
-                                  width: 980, height: 800, min_width: 720, min_height: 760,
+                                  width: 1040, height: 780, min_width: 800, min_height: 640,
                                   resizable: true, style: UI::HtmlDialog::STYLE_DIALOG)
         @dlg.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'dialog.html'))
         callback('ready') do
