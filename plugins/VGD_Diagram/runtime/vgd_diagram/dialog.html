@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VGD Diagram</title><link rel="stylesheet" href="vgd-theme/vgd-theme.css"><link rel="stylesheet" href="vgd-theme/vgd-controls.css"><link rel="stylesheet" href="dialog.css"></head>
 <body class="vgd-ui">
-<header><div class="brand-block"><div class="brand"><b>VGD</b><span>Diagram</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div><button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button></header>
+<header><div class="brand-block"><div class="brand"><b>VGD</b><span>Diagram</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div><div class="head-tools"><button id="hide-left" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Cây và Thứ tự lắp" aria-label="Ẩn hoặc hiện cột trái">&#9703;</button><button id="hide-right" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Thuộc tính" aria-label="Ẩn hoặc hiện cột phải">&#9704;</button><button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button></div></header>
 <main class="workspace">
   <section class="side" aria-label="Sơ đồ cây">
     <div class="toolbar">
@@ -9,12 +9,13 @@
       <button type="button" onclick="VGD.suggestOrders()">Đề xuất thứ tự</button>
       <button type="button" onclick="VGD.checkDiagram()">Kiểm tra</button>
     </div>
-    <div class="tabs" role="tablist" aria-label="Cách xem và đặt thứ tự">
-      <button type="button" role="tab" id="tab-tree" class="tab" aria-selected="true" aria-controls="tree-wrap">Cây</button>
-      <button type="button" role="tab" id="tab-steps" class="tab" aria-selected="false" aria-controls="steps-wrap">Thứ tự lắp</button>
-    </div>
-    <div id="tree-wrap" class="tree-wrap" role="tabpanel" aria-labelledby="tab-tree"><ul id="tree" class="tree"></ul><p id="empty" class="empty" hidden>Model chưa có nhóm hoặc component nào.</p></div>
-    <div id="steps-wrap" class="steps-wrap" role="tabpanel" aria-labelledby="tab-steps" hidden>
+    <section class="panel" id="panel-tree">
+      <button type="button" id="tab-tree" class="panel-head" aria-expanded="true" aria-controls="tree-wrap"><span class="chev" aria-hidden="true"></span>Cây</button>
+      <div id="tree-wrap" class="tree-wrap" role="region" aria-labelledby="tab-tree"><ul id="tree" class="tree"></ul><p id="empty" class="empty" hidden>Model chưa có nhóm hoặc component nào.</p></div>
+    </section>
+    <section class="panel" id="panel-steps">
+      <button type="button" id="tab-steps" class="panel-head" aria-expanded="true" aria-controls="steps-wrap"><span class="chev" aria-hidden="true"></span>Thứ tự lắp</button>
+      <div id="steps-wrap" class="steps-wrap" role="region" aria-labelledby="tab-steps">
       <div class="steps-tools">
         <button type="button" id="click-mode" aria-pressed="false" title="Bấm lần lượt từng cấu kiện trên khung 3D theo thứ tự lắp">Bấm trên 3D</button>
         <button type="button" id="steps-undo" disabled title="Bỏ lần sửa gần nhất trong bảng hoặc lần bấm gần nhất">Hoàn tác</button>
@@ -23,7 +24,8 @@
       </div>
       <div id="steps" class="steps"></div>
       <div id="unassigned" class="unassigned-box"></div>
-    </div>
+      </div>
+    </section>
     <div class="side-foot"><button type="button" id="save" class="primary" disabled onclick="VGD.saveOrders()">Lưu thứ tự</button></div>
   </section>
   <div class="splitter" id="split-left" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột cây" tabindex="0"></div>
@@ -55,24 +57,41 @@
       </div>
       <p id="view-msg" class="view-msg" role="status"></p>
     </div>
-    <div class="view-controls">
+    <div class="transport" role="group" aria-label="Phát chuyển động">
+      <button type="button" id="tp-start" class="tp-btn" title="Về đầu timeline" aria-label="Về đầu">&#9198;</button>
+      <button type="button" id="play" class="tp-btn tp-play" title="Phát chuyển động theo timeline" onclick="VGD.play()" disabled aria-label="Phát">&#9654;</button>
+      <button type="button" id="tp-end" class="tp-btn" title="Tới cuối timeline" aria-label="Tới cuối">&#9197;</button>
+      <span id="tp-time" class="tp-time" role="timer" aria-label="Thời gian hiện tại và tổng">0:00.0 / 0:00.0</span>
+      <button type="button" id="tp-reset" class="tp-reset" title="Về đầu, bỏ phát và đưa cấu kiện về chỗ lắp" onclick="VGD.reset()">Đặt lại</button>
+    </div>
+  </section>
+  <div class="splitter" id="split-right" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột thuộc tính" tabindex="0"></div>
+  <aside class="props" aria-label="Thuộc tính, tách rời và xuất">
+    <div class="props-card tl-inspector" id="tl-inspector" role="group" aria-label="Thuộc tính segment"><span class="group-label">Thuộc tính segment</span>
+      <p id="tl-empty" class="empty">Chọn một segment để sửa tên, thời điểm, làn và cấu kiện.</p>
+      <div id="tl-form" class="tl-form" hidden>
+        <label class="wide">Tên <input id="tl-name" type="text" maxlength="60"></label>
+        <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
+        <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
+        <label>Làn <input id="tl-lane" type="text" inputmode="numeric"></label>
+        <fieldset class="tl-templates wide"><legend>Mẫu chuyển động</legend><div id="tl-templates" class="tpl-grid" role="group" aria-label="Mẫu chuyển động">
+          <button type="button" data-template="part" title="Theo hướng và khoảng cách đặt ở mục Tách rời">Theo Tách rời</button>
+          <button type="button" data-template="drop" title="Drop: rơi từ trên xuống chỗ lắp">Rơi xuống</button>
+          <button type="button" data-template="rise" title="Rise: nâng từ dưới lên chỗ lắp">Nâng lên</button>
+          <button type="button" data-template="fly_in" title="Fly in: bay từ ngoài mô hình vào chỗ lắp">Bay vào</button>
+          <button type="button" data-template="ascend" title="Ascend: từ chỗ lắp bay lên trên">Bay lên</button>
+          <button type="button" data-template="descend" title="Descend: từ chỗ lắp hạ xuống dưới">Hạ xuống</button>
+          <button type="button" data-template="fly_out" title="Fly out: từ chỗ lắp bay ra ngoài mô hình">Bay ra</button>
+        </div></fieldset>
+        <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend><div id="tl-members"></div></fieldset>
+      </div>
+    </div>
+    <div class="props-card props-explode"><span class="group-label">Tách rời và góc nhìn</span>
       <div class="explode-row">
         <label for="explode">Tách rời</label>
         <input type="range" id="explode" min="0" max="100" value="0" aria-label="Tách rời các cấu kiện">
         <span id="explode-value" class="count">0 %</span>
       </div>
-      <div class="action-row">
-        <div class="action-group">
-          <button type="button" id="play" title="Các cấu kiện có thứ tự được lắp lần lượt" onclick="VGD.play()" disabled>Phát lắp ráp</button>
-          <button type="button" onclick="VGD.reset()">Đặt lại</button>
-        </div>
-      </div>
-
-    </div>
-  </section>
-  <div class="splitter" id="split-right" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột thuộc tính" tabindex="0"></div>
-  <aside class="props" aria-label="Xuất và tùy chọn">
-    <div class="props-card props-explode"><span class="group-label">Tách rời và góc nhìn</span>
       <div class="explode-options">
         <label>Cụm<select id="explode-part" aria-label="Cụm cần chỉnh" disabled></select></label>
         <label>Hướng tách<select id="explode-dir" aria-label="Hướng tách cho cụm đã chọn" disabled>
@@ -96,12 +115,15 @@
         <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="explode-auto" checked disabled> Tự động</label>
       </div>
     </div>
-    <div class="props-card"><div class="action-group export-group" role="group" aria-label="Xuất">
+    <section class="props-card export-card" id="export-card">
+      <button type="button" id="export-head" class="panel-head" aria-expanded="false" aria-controls="export-body"><span class="chev" aria-hidden="true"></span>Xuất</button>
+      <div id="export-body" class="export-body" hidden>
+        <div class="action-group export-group" role="group" aria-label="Xuất">
           <span class="group-label">Xuất</span>
           <button type="button" onclick="VGD.exportSvg()">SVG</button>
           <span class="combo"><button type="button" onclick="VGD.exportViews()">Ảnh</button><select id="image-format" aria-label="Định dạng ảnh"><option value="png">PNG</option><option value="jpg">JPG</option></select></span>
           <span class="combo"><button type="button" onclick="VGD.exportVideo()">Video</button><select id="video-format" aria-label="Định dạng video"><option value="webm">WebM</option><option value="mp4">MP4</option></select></span>
-        </div></div>
+        </div>
     <details id="options-box" class="options-box">
         <summary>Tùy chọn xuất: màu, kiểu vẽ, tốc độ, chất lượng video</summary>
         <div class="options-group">
@@ -184,6 +206,8 @@
           <p class="hint small">Tỉ lệ khung chọn ở nút góc dưới khung 3D và dùng chung cho ảnh và video. Video WebM dựng từng khung nên luôn đủ khung/giây (máy chậm chỉ lâu hơn); MP4 và máy không hỗ trợ thì quay theo thời gian thực nên có thể giật. Kích thước từ 320 đến 4096 px.</p>
         </div>
       </details>
+      </div>
+    </section>
   </aside>
 </main>
 <div class="splitter-h" id="split-tl" role="separator" aria-orientation="horizontal" aria-label="Đổi chiều cao dải chuyển động" tabindex="0"></div>
@@ -205,16 +229,6 @@
       <div class="tl-ruler" id="tl-ruler"></div>
       <div class="tl-lanes" id="tl-lanes"></div>
     </div>
-    <aside class="tl-inspector" id="tl-inspector" aria-label="Thuộc tính segment">
-      <p id="tl-empty" class="empty">Chọn một segment để sửa tên, thời điểm, làn và cấu kiện.</p>
-      <div id="tl-form" class="tl-form" hidden>
-        <label class="wide">Tên <input id="tl-name" type="text" maxlength="60"></label>
-        <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
-        <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
-        <label>Làn <input id="tl-lane" type="text" inputmode="numeric"></label>
-        <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend><div id="tl-members"></div></fieldset>
-      </div>
-    </aside>
   </div>
 </section>
 <menu id="tl-menu" class="tl-menu" hidden>

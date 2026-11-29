@@ -94,6 +94,13 @@ check('giải mã: nhóm mà mọi bản đã mất thì bỏ hẳn thành viên
   expect(result['missing'] == 1)
 end
 
+check('mẫu chuyển động và các trường khác của segment đi qua mã hóa, giải mã không đổi') do
+  segments = [{ 'id' => 'a', 'name' => 'A', 'template' => 'drop', 'easing' => 'linear', 'visibility' => { 'beforeStart' => false, 'afterEnd' => true }, 'members' => [1] }]
+  back = VGD::Diagram::Phasing.decode(VGD::Diagram::Phasing.encode(segments, PIDS_OF_KEY_LAMBDA), RESOLVE_LAMBDA)
+  row = back['segments'][0]
+  expect(row['template'] == 'drop' && row['easing'] == 'linear' && row['visibility'] == { 'beforeStart' => false, 'afterEnd' => true }, row.inspect)
+end
+
 check('mã hóa rồi giải mã: nhóm trong phạm vi quay lại đúng khóa; nhóm ngoài phạm vi giữ nguyên') do
   segments = [{ 'id' => 'a', 'members' => [1, 'g9003'] }]
   data = VGD::Diagram::Phasing.encode(segments, PIDS_OF_KEY_LAMBDA)

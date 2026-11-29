@@ -9,6 +9,17 @@
 
   var SORTS = ['order', 'x', 'y', 'z', 'radial'];       // thứ tự nhập | trục X, Y, Z | từ tâm ra ngoài
   var EASINGS = ['ease_in_out', 'linear', 'ease_out'];  // ease_out: kiểu cũ của Phát lắp ráp
+  // Mẫu chuyển động. dir: hướng mà cấu kiện xuất phát (hoặc bay tới) so với chỗ lắp: 'up', 'down' (trục Z) hay 'radial' (từ tâm mô hình ra ngoài);
+  // null = dùng hướng và khoảng cách đặt ở mục Tách rời của từng cấu kiện (cách của bản cũ). out: true = đi từ chỗ lắp ra xa (rời đi), false = đi từ xa vào chỗ lắp.
+  var TEMPLATES = {
+    part: { dir: null, out: false },
+    drop: { dir: 'up', out: false },
+    rise: { dir: 'down', out: false },
+    fly_in: { dir: 'radial', out: false },
+    ascend: { dir: 'up', out: true },
+    descend: { dir: 'down', out: true },
+    fly_out: { dir: 'radial', out: true }
+  };
   var MIN_DURATION = 0.2;                               // giây; ngắn hơn thì không chia được nhịp
   var DEFAULTS = { duration: 3, interval: 0.5, sort: 'order', easing: 'ease_in_out', beforeStart: false, afterEnd: true };
 
@@ -45,6 +56,7 @@
       interval: clamp(finiteOr(source.interval, DEFAULTS.interval), 0, 1),
       lane: Math.max(0, Math.floor(finiteOr(source.lane, 0))),
       easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
+      template: Object.prototype.hasOwnProperty.call(TEMPLATES, source.template) ? source.template : 'part',
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
         afterEnd: typeof vis.afterEnd === 'boolean' ? vis.afterEnd : DEFAULTS.afterEnd
@@ -124,6 +136,11 @@
     });
   }
 
+  // Hệ số dịch khỏi chỗ lắp (0 = đúng chỗ lắp, 1 = xa nhất) ứng với tiến độ progress của segment: vào thì giảm dần, rời đi thì tăng dần.
+  function offsetFactor(seg, progress) {
+    return TEMPLATES[seg.template].out ? progress : 1 - progress;
+  }
+
   // Trạng thái mọi cấu kiện tại thời điểm t (giây): {key: {visible, progress}}.
   // progress: 0 = chưa bắt đầu (đang ở chỗ tách), 1 = đã vào chỗ lắp. Vị trí = khoảng tách * (1 - progress).
   // seg phải đã qua normalize().
@@ -169,12 +186,14 @@
   return {
     SORTS: SORTS,
     EASINGS: EASINGS,
+    TEMPLATES: TEMPLATES,
     DEFAULTS: DEFAULTS,
     normalize: normalize,
     ease: ease,
     orderMembers: orderMembers,
     schedule: schedule,
     evaluate: evaluate,
+    offsetFactor: offsetFactor,
     fromLegacySteps: fromLegacySteps,
     totalDuration: totalDuration
   };

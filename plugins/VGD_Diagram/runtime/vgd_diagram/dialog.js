@@ -76,7 +76,10 @@
   var autoInput = document.getElementById('explode-auto');
 
   var view = null;        // khung 3D: renderer, scene, camera, parts, góc nhìn
-  var playing = null;     // {start, count} khi đang phát lắp ráp
+  var playing = null;     // {start, count} khi đang phát lắp ráp theo bước cũ (chỉ khi chưa có segment)
+  var clock = { t: 0, running: false, last: 0, active: false }; // đồng hồ timeline: t (giây); active = 3D đang theo timeline thay vì thanh Tách rời
+  var clockPose = { flying: [], arrowing: [] }; // mảnh đang bay ở khung hình gần nhất (cho mũi tên khi phát)
+  var partKeys = null;    // cache: mảnh 3D -> khóa nhóm trong cây, và tâm từng nhóm (cho segment)
   var treeNodes = [];     // cây hiện tại (có số nhãn)
   var labelLayer = document.getElementById('labels');
   var stage = document.querySelector('.view-stage');
@@ -126,7 +129,7 @@
   var exportSettings = loadExportSettings(); // {palette, style, hot, label, transparent, quality, custom}: lưu lại cho lần mở sau
   var palette = effectiveColors();           // màu đang dùng (bảng màu + màu riêng)
   var exportTransparent = false;             // lần xuất ảnh hiện tại có nền trong suốt không (chỉ PNG)
-  var PANEL_KEY = 'vgd.diagram.panel';
+  var FOLD_KEY = 'vgd.diagram.fold';  // bảng cột trái nào đang gập
   var UNDO_LIMIT = 50;
   var PICK_HELP = 'Bấm từng cấu kiện theo thứ tự lắp. Giữ Shift để cho cùng bước với cấu kiện vừa bấm.';
   var items = [];         // {node, path}: các nhóm có hình học (có số nhãn), theo thứ tự cây; bảng thứ tự lắp liệt kê đúng các nhóm này
@@ -567,18 +570,29 @@
     unassignedBox.append(unassignedCard(items.filter(function (item) { return stepRanks[item.node.key] === undefined; })));
   }
 
-  function selectPanel(name, remember) {
-    var showSteps = name === 'steps';
-    treeWrap.hidden = showSteps;
-    stepsWrap.hidden = !showSteps;
-    tabTree.setAttribute('aria-selected', String(!showSteps));
-    tabSteps.setAttribute('aria-selected', String(showSteps));
+  // Hai bảng ở cột trái xếp dọc, mỗi bảng gập được bằng tiêu đề. Trạng thái gập nhớ trong localStorage.
+  var PANELS = {
+    tree: { head: tabTree, body: treeWrap },
+    steps: { head: tabSteps, body: stepsWrap },
+    export: { head: document.getElementById('export-head'), body: document.getElementById('export-body') }
+  };
+
+  function setPanelOpen(name, open, remember) {
+    var panel = PANELS[name];
+    panel.body.hidden = !open;
+    panel.head.setAttribute('aria-expanded', String(open));
+    panel.head.parentNode.classList.toggle('collapsed', !open);
     if (!remember) return;
-    try { window.localStorage.setItem(PANEL_KEY, name); } catch (e) { /* bỏ qua */ }
+    var saved = savedPanels();
+    saved[name] = open;
+    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
   }
 
-  function savedPanel() {
-    try { return window.localStorage.getItem(PANEL_KEY) === 'steps' ? 'steps' : 'tree'; } catch (e) { return 'tree'; }
+  function savedPanels() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(FOLD_KEY) || 'null');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (e) { return {}; }
   }
 
   // ---------- Đặt thứ tự bằng cách bấm trên khung 3D ----------
@@ -1403,6 +1417,7 @@
     view.span = box.getSize(new THREE.Vector3()).length();
     view.dist = Math.max(view.span * 2.3, 500);
     setViewMessage(data.truncated ? 'Mô hình quá lớn: chỉ hiện một phần hình học.' : '');
+    partKeys = null;
     updatePlayButton();
     fillPartSelect();
     updatePositions();
@@ -1466,9 +1481,13 @@
 
   function updatePositions() {
     if (!view) return;
-    view.parts.forEach(function (part) {
-      part.mesh.position.copy(part.center).add(explodedOffset(part, partT(part)));
-    });
+    if (clock.active) {
+      poseParts(clock.t);
+    } else {
+      view.parts.forEach(function (part) {
+        part.mesh.position.copy(part.center).add(explodedOffset(part, partT(part)));
+      });
+    }
     sliderValue.textContent = slider.value + ' %';
   }
 
@@ -1575,8 +1594,190 @@
   }
 
   function updatePlayButton() {
-    playButton.disabled = orderedParts().length === 0;
+    playButton.disabled = !view || (segments.length === 0 && orderedParts().length === 0);
     updateTimingSummary();
+    updateTransport();
+  }
+
+  // ---------- Phát theo timeline: đồng hồ, thanh phát, vạch chạy ----------
+
+  // Khóa nhóm của từng mảnh 3D (dựng một lần cho mỗi mô hình / lần làm mới cây) và tâm từng nhóm (mm) để sắp xếp trong segment.
+  function buildPartKeys() {
+    var map = new Map();
+    var sums = {};
+    view.parts.forEach(function (part) {
+      var item = itemOfPart(part);
+      var key = item ? item.node.key : null;
+      map.set(part, key);
+      if (key === null) return;
+      var sum = sums[key] || (sums[key] = { x: 0, y: 0, z: 0, n: 0 });
+      sum.x += part.center.x;
+      sum.y += part.center.y;
+      sum.z += part.center.z;
+      sum.n += 1;
+    });
+    var centers = {};
+    Object.keys(sums).forEach(function (key) {
+      centers[key] = [sums[key].x / sums[key].n, sums[key].y / sums[key].n, sums[key].z / sums[key].n];
+    });
+    partKeys = { map: map, centers: centers };
+  }
+
+  function keyOfPart(part) {
+    if (!partKeys) buildPartKeys();
+    return partKeys.map.get(part);
+  }
+
+  // Trạng thái từng nhóm ở thời điểm t: {key: {state: {visible, progress}}}. Nhóm nằm trong nhiều segment: lấy segment đã bắt đầu gần nhất;
+  // chưa segment nào bắt đầu thì lấy segment sớm nhất (trạng thái "trước khi bắt đầu").
+  function timelineStates(t) {
+    if (!partKeys) buildPartKeys();
+    var best = {};
+    segments.forEach(function (seg) {
+      var states = VGDSegments.evaluate(seg, t, partKeys.centers);
+      var started = t >= seg.start;
+      Object.keys(states).forEach(function (key) {
+        var cur = best[key];
+        var better = !cur || (started && !cur.started) ||
+          (started === cur.started && (started ? seg.start >= cur.start : seg.start < cur.start));
+        if (better) best[key] = { state: states[key], started: started, start: seg.start, seg: seg };
+      });
+    });
+    return best;
+  }
+
+  // Vị trí của một mảnh khi segment đang chạy ở hệ số factor (0 = chỗ lắp, 1 = xa nhất). Mẫu "part" dùng cài đặt Tách rời của từng cấu kiện;
+  // các mẫu khác tự có hướng (lên, xuống, từ tâm ra) và khoảng cách tự động.
+  function templateOffset(part, seg, factor) {
+    var template = seg ? VGDSegments.TEMPLATES[seg.template] : null;
+    if (!template || template.dir === null) return explodedOffset(part, factor);
+    if (factor <= 0) return new THREE.Vector3();
+    var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
+    return direction.multiplyScalar(explodeDistance(part, direction, { distance: null }) * factor);
+  }
+
+  // Đặt vị trí và hiện / ẩn mọi mảnh theo timeline ở thời điểm t. Dùng chung cho khung 3D (đồng hồ) và video.
+  // Trả về các mảnh đang bay và các mảnh đang bay vào (có mũi tên chiều lắp).
+  function poseParts(t) {
+    var states = timelineStates(t);
+    var pose = { flying: [], arrowing: [] };
+    view.parts.forEach(function (part) {
+      var hit = states[keyOfPart(part)];
+      var visible = true;
+      var factor = 0;
+      if (hit) {
+        visible = hit.state.visible;
+        factor = VGDSegments.offsetFactor(hit.seg, hit.state.progress);
+        if (visible && hit.state.progress > 0 && hit.state.progress < 1) {
+          pose.flying.push(part);
+          if (hit.state.progress < ARROW_UNTIL && !VGDSegments.TEMPLATES[hit.seg.template].out) pose.arrowing.push(part);
+        }
+      }
+      part.mesh.position.copy(part.center).add(templateOffset(part, hit ? hit.seg : null, factor));
+      part.mesh.visible = visible;
+    });
+    clockPose = pose;
+    return pose;
+  }
+
+  function timelineSeconds() {
+    return VGDSegments.totalDuration(segments);
+  }
+
+  function clockText(value) {
+    var minutes = Math.floor(value / 60);
+    var seconds = value - minutes * 60;
+    return minutes + ':' + (seconds < 10 ? '0' : '') + seconds.toFixed(1);
+  }
+
+  function updateTransport() {
+    var total = timelineSeconds();
+    var time = document.getElementById('tp-time');
+    var text = clockText(clock.t) + ' / ' + clockText(total);
+    if (time.textContent !== text) time.textContent = text;
+    var label = clock.running ? 'Tạm dừng' : 'Phát';
+    if (playButton.getAttribute('aria-label') !== label) {
+      playButton.setAttribute('aria-label', label);
+      playButton.textContent = clock.running ? '\u23F8' : '\u25B6';
+    }
+    var scrubbable = segments.length > 0 && !!view;
+    document.getElementById('tp-start').disabled = !scrubbable;
+    document.getElementById('tp-end').disabled = !scrubbable;
+    placePlayhead();
+  }
+
+  function placePlayhead() {
+    var head = tlPlayhead;
+    if (!head) return; // chưa dựng timeline
+    var left = GUTTER + clock.t * SEG_PX;
+    if (head.dataset.x !== String(left)) {
+      head.dataset.x = String(left);
+      head.style.left = left + 'px';
+    }
+    head.hidden = !clock.active;
+    if (clock.running && clock.active) {
+      if (left > tlScroll.scrollLeft + tlScroll.clientWidth - 24) tlScroll.scrollLeft = left - 48;
+      else if (left < tlScroll.scrollLeft + GUTTER) tlScroll.scrollLeft = Math.max(0, left - GUTTER);
+    }
+  }
+
+  function seek(value) {
+    if (!view || segments.length === 0) return;
+    stopPlayback();
+    clock.active = true;
+    clock.running = false;
+    clock.t = clamp(value, 0, timelineSeconds());
+    updatePositions();
+    updateTransport();
+  }
+
+  // Về trạng thái bình thường: 3D theo thanh Tách rời, mọi mảnh hiện.
+  function leaveClock() {
+    clock.active = false;
+    clock.running = false;
+    clock.t = 0;
+    if (view) view.parts.forEach(function (part) { part.mesh.visible = true; });
+    updateTransport();
+  }
+
+  function pauseClock() {
+    if (!clock.running) return;
+    clock.running = false;
+    updateTransport();
+  }
+
+  function togglePlay() {
+    if (!view) return;
+    if (segments.length === 0) {
+      startPlayback(); // chưa có segment: phát theo bước cũ
+      return;
+    }
+    if (clock.running) {
+      pauseClock();
+      setViewMessage('');
+      return;
+    }
+    stopPlayback();
+    if (!clock.active || clock.t >= timelineSeconds()) clock.t = 0;
+    clock.active = true;
+    clock.running = true;
+    clock.last = performance.now();
+    setViewMessage('Đang phát chuyển động theo timeline.');
+    updateTransport();
+  }
+
+  function advanceClock() {
+    if (!clock.running) return;
+    var now = performance.now();
+    clock.t += (now - clock.last) / 1000;
+    clock.last = now;
+    var total = timelineSeconds();
+    if (clock.t >= total) {
+      clock.t = total;
+      clock.running = false;
+      setViewMessage('');
+    }
+    updateTransport();
   }
 
   // Mũi tên chiều lắp khi phát lắp ráp: hiện ở 80% đầu thời gian bay của từng cấu kiện (như trong video).
@@ -1591,7 +1792,9 @@
 
   function updatePlaybackArrows() {
     var want = [];
-    if (playing && exportSettings.arrows) {
+    if (clock.running && exportSettings.arrows) {
+      want = clockPose.arrowing.slice();
+    } else if (playing && exportSettings.arrows) {
       var elapsed = (performance.now() - playing.start) / 1000;
       view.parts.forEach(function (part) {
         if (part.rank === undefined) return;
@@ -1648,6 +1851,7 @@
     requestAnimationFrame(loop);
     if (!view) return;
     if (playing) advancePlayback();
+    advanceClock();
     placeCamera();
     view.camera.updateMatrixWorld();
     updatePositions();
@@ -2029,9 +2233,11 @@
       return null;
     }
     // Cùng danh sách và cùng thứ tự với "Phát lắp ráp" trong khung 3D, để video khớp với bản xem trước.
+    var useTimeline = segments.length > 0; // có segment thì video chạy đúng timeline; chưa có thì theo bước lắp như bản cũ
+    pauseClock();
     var ordered = orderedParts();
-    if (ordered.length === 0) {
-      setStatus('Chưa có bước lắp để xuất video. Nhập hoặc đề xuất thứ tự trước.', true);
+    if (!useTimeline && ordered.length === 0) {
+      setStatus('Chưa có chuyển động hay bước lắp để xuất video. Thêm segment trên timeline, hoặc nhập thứ tự lắp.', true);
       return null;
     }
     var renderer = new THREE.WebGLRenderer({
@@ -2048,8 +2254,9 @@
     canvas.height = quality.height;
     var steps = stepOrders();
     var tm = timing();
-    var finish = playSeconds(steps.length, tm);
+    var finish = useTimeline ? timelineSeconds() : playSeconds(steps.length, tm);
     return {
+      timeline: useTimeline,
       renderer: renderer,
       glCanvas: renderer.domElement,
       canvas: canvas,
@@ -2088,18 +2295,25 @@
   // Vẽ khung hình ở thời điểm t (giây) vào canvas của s, theo đúng chuyển động của bản xem trước.
   // Mũi tên và chú thích chỉ là phần thêm: mũi tên khi cấu kiện bắt đầu bay, chú thích là cấu kiện đang bay.
   function drawTimelineFrame(t, s) {
-    placeParts(function (part) { return videoT(part, s, t); });
-    showParts(function () { return true; });
+    var flying;
+    var arrowing;
+    if (s.timeline) {
+      var pose = poseParts(t);
+      flying = pose.flying;
+      arrowing = exportSettings.arrows ? pose.arrowing : [];
+    } else {
+      placeParts(function (part) { return videoT(part, s, t); });
+      showParts(function () { return true; });
+      flying = s.ordered.filter(function (part) {
+        var p = clamp((t - s.steps.indexOf(part.order) * s.timing.stagger) / s.timing.fly, 0, 1);
+        return p > 0 && p < 1;
+      });
+      arrowing = !exportSettings.arrows ? [] : s.ordered.filter(function (part) {
+        var p = clamp((t - s.steps.indexOf(part.order) * s.timing.stagger) / s.timing.fly, 0, 1);
+        return p > 0 && p < ARROW_UNTIL;
+      });
+    }
     colorParts(function () { return palette.face; });
-
-    var flying = s.ordered.filter(function (part) {
-      var p = clamp((t - s.steps.indexOf(part.order) * s.timing.stagger) / s.timing.fly, 0, 1);
-      return p > 0 && p < 1;
-    });
-    var arrowing = !exportSettings.arrows ? [] : s.ordered.filter(function (part) {
-      var p = clamp((t - s.steps.indexOf(part.order) * s.timing.stagger) / s.timing.fly, 0, 1);
-      return p > 0 && p < ARROW_UNTIL;
-    });
     var changed = arrowing.length !== s.arrowParts.length ||
       arrowing.some(function (part, i) { return part !== s.arrowParts[i]; });
     if (changed) {
@@ -2259,7 +2473,7 @@
     var reader = new FileReader();
     reader.onload = function () {
       send('save_video', { data: reader.result, ext: format });
-      setStatus('Đã quay video lắp ráp (' + s.ordered.length + ' cấu kiện có thứ tự)' + (note || '') + '.');
+      setStatus(s.timeline ? 'Đã quay video theo timeline (' + segments.length + ' segment)' + (note || '') + '.' : 'Đã quay video lắp ráp (' + s.ordered.length + ' cấu kiện có thứ tự)' + (note || '') + '.');
     };
     reader.readAsDataURL(blob);
   }
@@ -2379,10 +2593,10 @@
   }
 
   // ---------- Timeline chuyển động (segment) ----------
-  // Nguồn dữ liệu: danh sách segment trong `segments`. Phát lắp ráp và video vẫn chạy code cũ (sẽ chuyển ở 0.19.0-beta.3).
+  // Nguồn dữ liệu: danh sách segment trong `segments`. Phát và video theo segment khi có (poseParts); chưa có segment thì dùng code bước cũ (startPlayback, videoT).
 
   var SEG_PX = 40;          // pixel mỗi giây
-  var SEG_ROW = 34;         // chiều cao một làn (pixel)
+  var SEG_ROW = 28;         // chiều cao một làn (pixel)
   var GUTTER = 58;          // lề trái (pixel) để ghi tên làn, không đè lên segment
   var SNAP = 0.1;           // kéo thả làm tròn tới 0,1 giây
   var segments = [];        // danh sách segment đang sửa
@@ -2395,6 +2609,10 @@
   var tlRuler = document.getElementById('tl-ruler');
   var tlLanes = document.getElementById('tl-lanes');
   var tlScroll = document.getElementById('tl-scroll');
+  var tlPlayhead = document.createElement('div'); // vạch chạy theo thời gian, nằm trong vùng cuộn của timeline
+  tlPlayhead.className = 'tl-playhead';
+  tlPlayhead.hidden = true;
+  tlScroll.appendChild(tlPlayhead);
   var tlInfo = document.getElementById('tl-info');
   var tlMenu = document.getElementById('tl-menu');
   var tlForm = document.getElementById('tl-form');
@@ -2404,6 +2622,7 @@
   var tlDuration = document.getElementById('tl-duration');
   var tlLane = document.getElementById('tl-lane');
   var tlMembers = document.getElementById('tl-members');
+  var tlTemplates = document.getElementById('tl-templates');
   var tlButtons = {
     add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
     cut: document.getElementById('tl-cut'), paste: document.getElementById('tl-paste'), dup: document.getElementById('tl-dup'),
@@ -2477,7 +2696,7 @@
     block.dataset.id = seg.id;
     block.style.left = GUTTER + seg.start * SEG_PX + 'px';
     block.style.width = Math.max(4, seg.duration * SEG_PX) + 'px';
-    block.style.top = '4px';
+    block.style.top = '3px';
     block.title = seg.name + ' · ' + seg.members.length + ' cấu kiện · ' + seg.start.toFixed(1) + 's, dài ' + seg.duration.toFixed(1) + 's';
     block.textContent = seg.name;
     var grip = document.createElement('span');
@@ -2496,6 +2715,9 @@
     tlStart.value = String(seg.start);
     tlDuration.value = String(seg.duration);
     tlLane.value = String(seg.lane);
+    Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template));
+    });
     tlMembers.textContent = '';
     var numeric = items.map(function (entry) { return entry.node.key; });
     numeric.forEach(function (key) {
@@ -2559,8 +2781,12 @@
       segments.filter(function (seg) { return seg.lane === lane; }).forEach(function (seg) { row.appendChild(renderBlock(seg)); });
       tlLanes.appendChild(row);
     }
+    tlPlayhead.style.height = 21 + lanes * SEG_ROW + 'px';
+    if (segments.length === 0 && clock.active) leaveClock();
+    else clock.t = Math.min(clock.t, timelineSeconds());
     renderInspector();
     updateTimelineButtons();
+    updatePlayButton();
     tlInfo.textContent = segBlocked ? 'Không lưu được: dữ liệu trong model cần kiểm tra.'
       : segments.length + ' segment' + (segDirty ? ' · có thay đổi chưa lưu' : '');
     tlInfo.title = tlInfo.textContent;
@@ -2757,6 +2983,12 @@
     if (!tlMenu.hidden && !tlMenu.contains(event.target)) tlMenu.hidden = true;
   });
 
+  tlTemplates.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('button[data-template]') : null;
+    var seg = segSelectedObject();
+    if (button && seg) segApply(VGDTimeline.setTemplate(segments, seg.id, button.dataset.template), 'Đã đổi mẫu chuyển động.');
+  });
+
   tlName.addEventListener('change', function () {
     var seg = segSelectedObject();
     if (seg) segApply(VGDTimeline.rename(segments, seg.id, tlName.value), 'Đã đổi tên segment.');
@@ -2791,12 +3023,29 @@
     segApply(VGDTimeline.move(segments, seg.id, seg.start, value - 1));
   });
 
+  // Bấm hoặc kéo trên thước thời gian để tua; nút ⏮ ⏭ về đầu / cuối.
+  var seekDrag = false;
+  function seekAt(event) {
+    seek((event.clientX - tlRuler.getBoundingClientRect().left - GUTTER) / SEG_PX);
+  }
+  tlRuler.addEventListener('pointerdown', function (event) {
+    if (event.button !== 0 || segments.length === 0) return;
+    seekDrag = true;
+    tlRuler.setPointerCapture(event.pointerId);
+    seekAt(event);
+  });
+  tlRuler.addEventListener('pointermove', function (event) { if (seekDrag) seekAt(event); });
+  tlRuler.addEventListener('pointerup', function () { seekDrag = false; });
+  tlRuler.addEventListener('pointercancel', function () { seekDrag = false; });
+  document.getElementById('tp-start').addEventListener('click', function () { seek(0); });
+  document.getElementById('tp-end').addEventListener('click', function () { seek(timelineSeconds()); });
+
   // ---------- Thanh chia kéo được (độ rộng cột, chiều cao dải timeline) ----------
   // Cỡ được nhớ trong localStorage (bọc try/catch); đọc lỗi thì dùng mặc định. Dải timeline và khung 3D luôn vừa cửa sổ.
 
   var PANEL_KEY = 'vgd.diagram.sizes';
-  var PANEL_DEFAULT = { left: 290, right: 240, tl: 176 };
-  var PANEL_MIN = { left: 260, right: 220, tl: 120, center: 240 };
+  var PANEL_DEFAULT = { left: 230, right: 240, tl: 150 };
+  var PANEL_MIN = { left: 180, right: 200, tl: 110, center: 240 };
   var PANEL_MAX = { left: 520, right: 560, tl: 420 };
   var workspace = document.querySelector('main.workspace');
   var splitters = { left: document.getElementById('split-left'), right: document.getElementById('split-right'), tl: document.getElementById('split-tl') };
@@ -2845,6 +3094,23 @@
   }
 
   // Rê chuột: cột trái theo chiều kéo; cột phải và dải timeline ngược lại.
+  // Ẩn / hiện từng cột để khung 3D lớn tối đa; trạng thái nhớ cùng trạng thái gập bảng.
+  var COLUMNS = { left: document.getElementById('hide-left'), right: document.getElementById('hide-right') };
+  function setColumnHidden(name, hidden, remember) {
+    workspace.classList.toggle('hide-' + name, hidden);
+    COLUMNS[name].setAttribute('aria-pressed', String(hidden));
+    if (remember) {
+      var saved = savedPanels();
+      saved['hide_' + name] = hidden;
+      try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
+    }
+    if (view) resize();
+  }
+  Object.keys(COLUMNS).forEach(function (name) {
+    COLUMNS[name].addEventListener('click', function () { setColumnHidden(name, COLUMNS[name].getAttribute('aria-pressed') !== 'true', true); });
+    setColumnHidden(name, savedPanels()['hide_' + name] === true, false);
+  });
+
   var SPLIT_SIGN = { left: 1, right: -1, tl: -1 };
   var SPLIT_STEP = { left: 'x', right: 'x', tl: 'y' };
 
@@ -2914,6 +3180,7 @@
       var nodes = data.nodes || [];
       treeNodes = nodes;
       items = collectItems(nodes, [], []);
+      partKeys = null;
       rebuildLabels();
       emptyMessage.textContent = data.message || 'Model chưa có nhóm hoặc component nào.';
       emptyMessage.hidden = nodes.length > 0 && !data.message;
@@ -2975,12 +3242,10 @@
     pending = {};
     updateSave();
   };
-  window.VGD.play = function () {
-    if (!view) return;
-    startPlayback();
-  };
+  window.VGD.play = togglePlay;
   window.VGD.reset = function () {
     stopPlayback();
+    leaveClock();
     slider.value = 0;
     setViewMessage('');
   };
@@ -2988,7 +3253,14 @@
   // Chỉ dùng để kiểm thử tự động (dev/test_ui.cjs): trả về vị trí các mảnh và trạng thái phát.
   // Chỉ để kiểm thử tự động: trạng thái timeline (segment, lịch sử, có thay đổi chưa lưu).
   window.VGD.__timeline = function () {
-    return { segments: segments, selected: segSelected, undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+    return { clock: { t: clock.t, running: clock.running, active: clock.active }, segments: segments, selected: segSelected, undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+  };
+  // Chỉ để kiểm thử: tư thế hiện tại của từng mảnh (đang hiện không, lệch khỏi chỗ lắp bao nhiêu mm).
+  window.VGD.__pose = function () {
+    return view ? view.parts.map(function (part) {
+      var d = part.mesh.position.clone().sub(part.center);
+      return { visible: part.mesh.visible, offset: d.length(), delta: [d.x, d.y, d.z] };
+    }) : [];
   };
   window.VGD.__debug = function () {
     return {
@@ -3116,13 +3388,16 @@
   if (window.ResizeObserver) new ResizeObserver(updateFrame).observe(stage); // khung 3D đổi cỡ (mở mục Tùy chọn, đổi cỡ cửa sổ) thì khung xuất tính lại
   else window.addEventListener('resize', updateFrame);
 
-  tabTree.addEventListener('click', function () { selectPanel('tree', true); });
-  tabSteps.addEventListener('click', function () { selectPanel('steps', true); });
+  tabTree.addEventListener('click', function () { setPanelOpen('tree', tabTree.getAttribute('aria-expanded') !== 'true', true); });
+  tabSteps.addEventListener('click', function () { setPanelOpen('steps', tabSteps.getAttribute('aria-expanded') !== 'true', true); });
   clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
   undoButton.addEventListener('click', undoSteps);
   clearButton.addEventListener('click', function () { stepOps.clear(); });
   reverseButton.addEventListener('click', function () { stepOps.reverse(); });
-  selectPanel(savedPanel(), false);
+  setPanelOpen('tree', savedPanels().tree !== false, false);
+  setPanelOpen('steps', savedPanels().steps !== false, false);
+  setPanelOpen('export', savedPanels().export === true, false); // thẻ Xuất mặc định gập để khung 3D và thuộc tính có chỗ
+  PANELS.export.head.addEventListener('click', function () { setPanelOpen('export', PANELS.export.head.getAttribute('aria-expanded') !== 'true', true); });
   renderSteps();
 
   slider.addEventListener('input', function () {

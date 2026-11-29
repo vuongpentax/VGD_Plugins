@@ -404,6 +404,53 @@ check('segment: làn mặc định 0, làn âm đưa về 0', () => {
   assert.strictEqual(S.normalize({ members: [], lane: 2.7 }).lane, 2);
 });
 
+check('mẫu: mặc định "part" (theo Tách rời), mẫu lạ thì về "part", mẫu hợp lệ giữ nguyên', () => {
+  assert.strictEqual(S.normalize({ members: [] }).template, 'part');
+  assert.strictEqual(S.normalize({ members: [], template: 'bay_len_troi' }).template, 'part');
+  assert.strictEqual(S.normalize({ members: [], template: '__proto__' }).template, 'part');
+  assert.strictEqual(S.normalize({ members: [], template: 'drop' }).template, 'drop');
+});
+
+check('mẫu: danh sách có Drop, Rise, Fly in, Ascend, Descend, Fly out; Drop từ trên xuống, Rise từ dưới lên', () => {
+  ['drop', 'rise', 'fly_in', 'ascend', 'descend', 'fly_out'].forEach((id) => assert.ok(S.TEMPLATES[id], id));
+  assert.deepStrictEqual([S.TEMPLATES.drop.dir, S.TEMPLATES.drop.out], ['up', false]);
+  assert.deepStrictEqual([S.TEMPLATES.rise.dir, S.TEMPLATES.rise.out], ['down', false]);
+  assert.deepStrictEqual([S.TEMPLATES.ascend.dir, S.TEMPLATES.ascend.out], ['up', true]);
+  assert.deepStrictEqual([S.TEMPLATES.fly_out.dir, S.TEMPLATES.fly_out.out], ['radial', true]);
+});
+
+check('mẫu: hệ số dịch khỏi chỗ lắp: mẫu đi vào giảm 1 -> 0, mẫu rời đi tăng 0 -> 1', () => {
+  const into = S.normalize({ members: [1], template: 'drop' });
+  const away = S.normalize({ members: [1], template: 'ascend' });
+  assert.strictEqual(S.offsetFactor(into, 0), 1);
+  assert.strictEqual(S.offsetFactor(into, 1), 0);
+  assert.strictEqual(S.offsetFactor(away, 0), 0);
+  assert.strictEqual(S.offsetFactor(away, 1), 1);
+  assert.strictEqual(S.offsetFactor(S.normalize({ members: [1] }), 0.25), 0.75); // "part" đi vào như bản cũ
+});
+
+check('timeline: đổi mẫu giữ nguyên thời gian và cấu kiện, mẫu rời đi hiện sẵn trước khi bắt đầu', () => {
+  const segs = base();
+  const r = T.setTemplate(segs, 's1', 'ascend');
+  assert.ok(r.ok);
+  const s1 = T.find(r.segments, 's1');
+  assert.strictEqual(s1.template, 'ascend');
+  assert.strictEqual(s1.visibility.beforeStart, true);
+  assert.strictEqual(s1.start, T.find(segs, 's1').start);
+  assert.deepStrictEqual(s1.members, T.find(segs, 's1').members);
+  const back = T.setTemplate(r.segments, 's1', 'drop');
+  assert.strictEqual(T.find(back.segments, 's1').visibility.beforeStart, false);
+});
+
+check('timeline: đổi mẫu từ chối mẫu lạ và segment không có, không làm đổi mảng cũ', () => {
+  const segs = base();
+  const snapshot = JSON.stringify(segs);
+  assert.strictEqual(T.setTemplate(segs, 's1', 'hoa_tieu').ok, false);
+  assert.strictEqual(T.setTemplate(segs, 'khong-co', 'drop').ok, false);
+  T.setTemplate(segs, 's1', 'drop');
+  assert.strictEqual(JSON.stringify(segs), snapshot);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');

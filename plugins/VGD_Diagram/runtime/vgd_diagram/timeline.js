@@ -100,6 +100,17 @@
     }) };
   }
 
+  // Đổi mẫu chuyển động. Mẫu rời đi (Ascend, Descend, Fly out) bắt đầu từ chỗ lắp nên hiện sẵn trước khi bắt đầu; mẫu đi vào thì ẩn trước khi bắt đầu (như D5).
+  function setTemplate(segments, id, template) {
+    var seg = find(segments, id);
+    if (!seg) return refused('Không tìm thấy segment.');
+    if (!Object.prototype.hasOwnProperty.call(S.TEMPLATES, template)) return refused('Mẫu chuyển động không có trong danh sách.');
+    var out = S.TEMPLATES[template].out;
+    return { ok: true, reason: '', segments: segments.map(function (s) {
+      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out, afterEnd: s.visibility.afterEnd } })) : s;
+    }) };
+  }
+
   // Đặt lại danh sách cấu kiện của segment (một cấu kiện có thể nằm trong nhiều segment).
   function setMembers(segments, id, members) {
     if (!find(segments, id)) return refused('Không tìm thấy segment.');
@@ -163,6 +174,7 @@
     resize: resize,
     rename: rename,
     setMembers: setMembers,
+    setTemplate: setTemplate,
     remove: remove,
     duplicate: duplicate,
     copy: copy,

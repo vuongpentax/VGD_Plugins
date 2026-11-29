@@ -1,8 +1,20 @@
-# VGD Diagram 0.19.0-beta.3
+# VGD Diagram 0.19.0-beta.4
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.4 (giao diện gọn kiểu D5, phát theo timeline, mẫu chuyển động).** Thay đổi so với 0.19.0-beta.3.
+
+- **Gọn hơn, khung 3D to hơn:** chữ và nút nhỏ (12 px), thẻ thấp, cột mặc định hẹp (trái 230, phải 240, timeline 150 px). Cột trái xếp **dọc** hai bảng có tiêu đề gập được: **Cây** và **Thứ tự lắp**. Hai nút ở góc trên phải **ẩn / hiện cột trái và cột phải** (nhớ cho lần mở sau). Công tắc **Số** và **Khung** nhỏ lại, nằm hai góc trên của khung 3D.
+- **Thuộc tính ở cột phải:** bảng thuộc tính segment chuyển khỏi dải timeline sang đầu cột phải (như D5), timeline được rộng hết ngang. **Xuất** và **Tùy chọn xuất** gộp thành một thẻ **Xuất** gập (mặc định đóng).
+- **Thanh phát:** giữa khung 3D và timeline có nút **Phát / Tạm dừng**, **về đầu**, **tới cuối**, thời gian `0:01.8 / 0:04.0` và nút Đặt lại. Có segment thì Phát chạy theo timeline: **vạch chạy** trên timeline, cấu kiện bay theo nhịp, ẩn hiện trước và sau theo từng segment. Bấm hoặc kéo trên thước thời gian để tua. Một cấu kiện nằm trong nhiều segment thì lấy segment đã bắt đầu gần nhất. Cấu kiện không thuộc segment nào đứng yên ở chỗ lắp. Chưa có segment thì Phát lắp ráp vẫn chạy theo bước cũ.
+- **Mẫu chuyển động** (trong thuộc tính segment): **Theo Tách rời** (như cũ), **Rơi xuống** (Drop), **Nâng lên** (Rise), **Bay vào** (Fly in), **Bay lên** (Ascend), **Hạ xuống** (Descend), **Bay ra** (Fly out). Rơi xuống và Nâng lên đi theo trục Z; Bay vào và Bay ra theo hướng từ tâm mô hình; ba mẫu rời đi (Bay lên, Hạ xuống, Bay ra) hiện sẵn ở chỗ lắp rồi rời đi. Khoảng cách tự tính (chưa chỉnh được theo segment).
+- **Video theo timeline:** khi có segment, video chạy đúng timeline (cùng bộ tính với khung 3D). Chưa có segment thì video dùng bước lắp như cũ. Các mục tốc độ lắp ráp trong Tùy chọn xuất chỉ còn tác dụng cho trường hợp chưa có segment và khi tạo segment từ bước cũ lần đầu.
+- **Sửa khi kiểm tra:** phím nhớ trạng thái gập bảng dùng khóa riêng, trước đó trùng khóa với cỡ thanh chia. Các test "nhớ sau khi mở lại" từng chập chờn vì một đoạn khởi tạo của test đọc `localStorage` quá sớm; đã bỏ.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 388 (Chromium): bảng cột trái gập, thanh phát, tua, phát hết, tạm dừng, vạch chạy, ẩn hiện cột, thẻ Xuất, từng mẫu (hướng và ẩn hiện), video theo timeline. Đã thử phá phần ẩn hiện và vị trí: 2 test bắt được lỗi. `dev/test_anim.cjs` 51, `dev/test_phasing.rb` 13.
+- **Chưa làm:** bảng Thứ tự lắp chưa đồng bộ với timeline (sửa bảng sau khi đã có segment thì timeline giữ nguyên); chưa có thanh trượt nhịp, easing, sắp xếp theo trục, khoảng cách, đảo chiều trong giao diện (đã có trong mô hình); mẫu Pop In, Pop Out, Implode.
+- **Chưa kiểm tra trong SketchUp thật:** ý nghĩa các mẫu là do tôi định nghĩa theo tên gọi của D5, chưa đối chiếu với D5; phát và tua mượt trong `UI::HtmlDialog` với mô hình lớn; ẩn / hiện cột; kéo thả.
 
 **0.19.0-beta.3 (bố cục kiểu D5: khung 3D lớn, cột và timeline kéo được).** Thay đổi so với 0.19.0-beta.2.
 
