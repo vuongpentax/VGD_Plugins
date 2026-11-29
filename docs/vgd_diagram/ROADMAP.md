@@ -72,7 +72,7 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 
 ## Mẫu tham khảo
 
-(Chờ chủ dự án gửi. Ghi chú từng mẫu: lấy gì làm chuẩn, bỏ gì.)
+Ảnh chụp giao diện D5 (27 ảnh, đang bổ sung dần) và mục lục: [docs/reference/d5render/README.md](../reference/d5render/README.md). Chỉ dùng nội bộ.
 
 ## Nhật ký
 
