@@ -171,6 +171,24 @@ Mỗi bản có RBZ, tăng số phiên bản theo quy tắc repo, README và tes
 5. **Plugin tương thích:** "T+_cabinet", "T+_COMBINE", "T+_CLEANER" có phải `VGD_Cabinet` và `VGD_Cabinet_Draw` không, hay là plugin khác chưa có trong repo?
 6. **Mẫu tham khảo** (đã hẹn ở mục trước): gửi khi sẵn sàng.
 
+## 5a. Quyết định đã chốt (chủ dự án)
+
+1. **Chuyển động chỉ trong cửa sổ plugin.** Không đổi vị trí cấu kiện trong SketchUp. Mục "phát trong SketchUp" bị bỏ khỏi roadmap.
+2. **Không dùng ffmpeg.** Giữ như 0.12.0.
+3. **Timeline có nhiều làn ngay từ đầu.** Rủi ro: giao diện và logic kéo thả phức tạp hơn; xem thứ tự bản phát hành bên dưới.
+4. **Bước thành segment mặc định.** Dữ liệu thứ tự cũ vẫn mở được; không có hai khái niệm song song.
+
+**Thứ tự bản phát hành đã cập nhật (thay cho mục 4):**
+- **0.18.0:** mô hình segment (bước = segment mặc định), `SegmentEvaluator` thuần JS (sắp theo thứ tự nhập / trục / tâm; nhịp đồng loạt, chồng lên nhau, nối tiếp), test Node và kiểm tra Ruby.
+- **0.19.0:** timeline nhiều làn: segment hiện trên làn, kéo dời, kéo hai đầu đổi thời lượng, kéo dọc đổi làn, nhấn đúp đổi tên, menu chuột phải (nhân bản, cắt, đảo chiều, xóa). Kiểm tra bằng `dev/test_ui.cjs`.
+- **0.20.0:** mẫu drop / rise / explode / appear, khoảng cách theo segment, ẩn/hiện trước và sau, Solo play từng segment.
+- **0.21.0:** hiệu ứng phụ (xoay quanh tâm riêng, nhún) tính trong JS.
+- **0.22.0:** chọn nhóm thông minh trên SketchUp (chỉ đọc).
+
+**Rủi ro của thứ tự mới:** 0.19.0 gộp timeline nhiều làn với segment. Đây là bản lớn nhất của roadmap. Nếu thấy khó thử, tách 0.19.0 thành hai bản: (a) segment trên một làn, rồi (b) thêm làn.
+
+**Câu hỏi còn mở:** tên "T+_cabinet / T+_COMBINE / T+_CLEANER" (xem câu hỏi 5 ở mục 5) và mẫu tham khảo của D5 (chưa nhận).
+
 ## 5b. Việc chưa xác minh
 
 - Mốc thời gian trong bản phân tích video chưa được đối chiếu với video gốc.
