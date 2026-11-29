@@ -92,6 +92,7 @@
   var clickModeButton = document.getElementById('click-mode');
   var undoButton = document.getElementById('steps-undo');
   var clearButton = document.getElementById('steps-clear');
+  var reverseButton = document.getElementById('steps-reverse');
   var leaderLayer = document.getElementById('leaders');
   var numbersSwitch = document.getElementById('numbers-switch');
   var numberStyleSelect = document.getElementById('number-style');
@@ -398,6 +399,11 @@
       model.steps.push([key]);
       commitModel(model);
     },
+    reverse: function () {                 // đảo cả dãy bước: bước đầu thành bước cuối; nhóm chưa có thứ tự giữ nguyên
+      var model = currentModel();
+      model.steps.reverse();
+      commitModel(model);
+    },
     clear: function () {
       commitModel({ steps: [] }, true);
     }
@@ -539,6 +545,7 @@
     model.steps.forEach(function (keys, i) { keys.forEach(function (key) { stepRanks[key] = i + 1; }); });
     undoButton.disabled = undoStack.length === 0;
     clearButton.disabled = items.length === 0;
+    reverseButton.disabled = model.steps.length < 2;
     clickModeButton.disabled = items.length === 0;
     stepsBox.textContent = '';
     unassignedBox.textContent = '';
@@ -2466,6 +2473,7 @@
   clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
   undoButton.addEventListener('click', undoSteps);
   clearButton.addEventListener('click', function () { stepOps.clear(); });
+  reverseButton.addEventListener('click', function () { stepOps.reverse(); });
   selectPanel(savedPanel(), false);
   renderSteps();
 

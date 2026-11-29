@@ -1,7 +1,7 @@
-# Graph Report - VGD_Diagram  (2026-11-28)
+# Graph Report - VGD_Diagram  (2026-11-29)
 
 ## Corpus Check
-- 19 files · ~42,975 words
+- 19 files · ~43,522 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: .css 3, (none) 2, .woff2 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `696f3d45`
+- Built from commit: `ef4adca5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -97,7 +97,7 @@ Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), wri
 
 ### Community 9 - "VGD Diagram 0.10.5-beta.1"
 Cohesion: 0.25
-Nodes (7): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, VGD Diagram 0.16.0-beta.1
+Nodes (7): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, VGD Diagram 0.16.0-beta.2
 
 ### Community 12 - "dialog.js"
 Cohesion: 0.06

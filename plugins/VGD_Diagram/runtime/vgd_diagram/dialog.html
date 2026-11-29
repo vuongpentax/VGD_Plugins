@@ -19,6 +19,7 @@
       <div class="steps-tools">
         <button type="button" id="click-mode" aria-pressed="false" title="Bấm lần lượt từng cấu kiện trên khung 3D theo thứ tự lắp">Bấm trên 3D</button>
         <button type="button" id="steps-undo" disabled title="Bỏ lần sửa gần nhất trong bảng hoặc lần bấm gần nhất">Hoàn tác</button>
+        <button type="button" id="steps-reverse" disabled title="Đảo thứ tự các bước: bước đầu thành bước cuối (ví dụ lắp từ trong ra ngoài thay vì từ ngoài vào trong). Chưa lưu, hoàn tác được">Đảo thứ tự</button>
         <button type="button" id="steps-clear" title="Bỏ thứ tự của mọi cấu kiện (chưa lưu, hoàn tác được)">Xóa hết</button>
       </div>
       <div id="steps" class="steps"></div>
@@ -42,14 +43,14 @@
       </div>
       <div id="frame" class="frame" aria-hidden="true"><span id="frame-label" class="frame-label"></span></div>
       <div class="frame-bar" role="group" aria-label="Khung xuất" title="Khung cho biết tỉ lệ ảnh và video sẽ xuất; ảnh và video lấy đúng góc đang xem, tự căn vừa khung">
-        <span class="vgd-switch-item"><button type="button" id="frame-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện khung xuất"></button><span id="frame-switch-label" class="vgd-switch-label">Khung xuất</span></span>
+        <span class="vgd-switch-item"><button type="button" id="frame-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện khung xuất"></button><span id="frame-switch-label" class="vgd-switch-label">Khung</span></span>
         <select id="vaspect" aria-label="Tỉ lệ khung xuất (ảnh và video)">
-          <option value="16:9">16:9 (ngang)</option>
+          <option value="16:9">16:9</option>
           <option value="4:3">4:3</option>
           <option value="1:1">1:1 (vuông)</option>
           <option value="9:16">9:16 (dọc)</option>
-          <option value="21:9">21:9 (rộng)</option>
-          <option value="free">Tự do (nhập kích thước)</option>
+          <option value="21:9">21:9</option>
+          <option value="free">Tự do</option>
         </select>
       </div>
       <p id="view-msg" class="view-msg" role="status"></p>

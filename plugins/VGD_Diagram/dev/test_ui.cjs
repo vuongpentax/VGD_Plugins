@@ -718,6 +718,31 @@ function check(name, ok) {
   check('xóa hết: hoàn tác trả lại các bước', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
   await loadOrdering();
 
+  // Đảo thứ tự: bước đầu thành bước cuối (lắp từ trong ra ngoài thay vì ngoài vào trong)
+  check('đảo thứ tự: có nút, bật khi có từ 2 bước trở lên', await page.locator('#steps-reverse').isEnabled());
+  await page.locator('#steps-reverse').click();
+  tb = await table();
+  check('đảo thứ tự: Đáy | Hông+Nóc | Cánh thành Cánh | Hông+Nóc | Đáy, Chân vẫn chưa có thứ tự', stepsText(tb) === 'Cánh | Hông+Nóc | Đáy' && tb.unassigned.join(',') === 'Chân');
+  check('đảo thứ tự: số trong cây đổi theo (Cánh 1, Hông 2, Nóc 2, Đáy 3), bật Lưu và Hoàn tác', tb.inputs['Cánh'] === '1' && tb.inputs['Hông'] === '2' && tb.inputs['Nóc'] === '2' && tb.inputs['Đáy'] === '3' && !tb.saveDisabled && !tb.undoDisabled);
+  check('đảo thứ tự: tiêu đề bước vẫn đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
+  await page.evaluate(() => { window.__calls = []; });
+  await page.locator('#save').click();
+  const reversedSave = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders').args[0]);
+  check('đảo thứ tự: Lưu chỉ gửi các nhóm đổi số (Đáy → 3, Cánh → 1)',
+    JSON.stringify(reversedSave.changes.map((c) => [c.key, c.order]).sort()) === JSON.stringify([[61, 3], [64, 1]].sort()));
+  await loadOrdering();
+  await page.locator('#steps-reverse').click();
+  await page.locator('#steps-undo').click();
+  check('đảo thứ tự: hoàn tác trả lại thứ tự cũ', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
+  await page.locator('#steps-reverse').click();
+  await page.locator('#steps-reverse').click();
+  check('đảo thứ tự: đảo hai lần về đúng thứ tự cũ', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
+  await loadOrdering();
+  await page.locator('#steps-clear').click();
+  check('đảo thứ tự: không còn bước nào thì nút bị khóa', await page.locator('#steps-reverse').isDisabled());
+  await page.locator('#steps-undo').click();
+  await loadOrdering();
+
   // Phát lắp ráp: cấu kiện cùng bước bay cùng lúc
   await page.locator('#play').click();
   const ranksNow = await page.evaluate(() => window.VGD.__debug());
