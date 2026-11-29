@@ -179,7 +179,13 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .tpl-grid button{padding:2px 4px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tpl-grid button[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
-.tl-members{grid-column:1 / -1;border:1px solid var(--vgd-border);border-radius:6px;padding:2px 6px;margin:0;max-height:150px;overflow:auto}
+.tl-inspector select{width:100%;box-sizing:border-box}
+.tl-check{flex-direction:row !important;align-items:center;gap:6px !important;color:var(--vgd-text) !important}
+.tl-interval-row{display:flex;align-items:center;gap:8px}
+.tl-interval-row input[type=range]{flex:1;min-width:0;accent-color:var(--vgd-accent)}
+.tl-interval-row .count{min-width:34px;text-align:right}
+.tl-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--vgd-muted)}
+.tl-members{grid-column:1 / -1;border:1px solid var(--vgd-border);border-radius:6px;padding:2px 6px;margin:0;max-height:110px;overflow:auto}
 .tl-members legend{color:var(--vgd-muted);font-size:12px;padding:0 4px}
 .tl-members label{flex-direction:row;align-items:center;gap:6px;color:var(--vgd-text)}
 .tl-playhead{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--vgd-accent);pointer-events:none;z-index:3}

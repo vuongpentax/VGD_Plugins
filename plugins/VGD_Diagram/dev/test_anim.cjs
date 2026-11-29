@@ -451,6 +451,47 @@ check('timeline: đổi mẫu từ chối mẫu lạ và segment không có, kh�
   assert.strictEqual(JSON.stringify(segs), snapshot);
 });
 
+check('timeline: đổi nhịp, easing, sắp xếp, đảo chiều giữ nguyên thời gian và cấu kiện', () => {
+  const segs = base();
+  const r = T.setMotion(segs, 's1', { interval: 0.25, easing: 'linear', sort: 'x', reverse: true });
+  assert.ok(r.ok, r.reason);
+  const s1 = T.find(r.segments, 's1');
+  assert.deepStrictEqual([s1.interval, s1.easing, s1.sort, s1.reverse], [0.25, 'linear', 'x', true]);
+  assert.strictEqual(s1.start, T.find(segs, 's1').start);
+  assert.deepStrictEqual(s1.members, T.find(segs, 's1').members);
+});
+
+check('timeline: chỉ đổi trường được nêu, các trường khác giữ nguyên', () => {
+  const segs = base();
+  const before = T.find(segs, 's1');
+  const r = T.setMotion(segs, 's1', { sort: 'z' });
+  const after = T.find(r.segments, 's1');
+  assert.strictEqual(after.sort, 'z');
+  assert.deepStrictEqual([after.interval, after.easing, after.reverse], [before.interval, before.easing, before.reverse]);
+});
+
+check('timeline: từ chối nhịp ngoài 0..1, nhịp không phải số, easing lạ, sắp xếp lạ, đảo chiều không phải bật/tắt', () => {
+  const segs = base();
+  [{ interval: -0.1 }, { interval: 1.5 }, { interval: 'abc' }, { interval: '' }, { interval: null }, { easing: 'bounce' }, { sort: 'w' }, { reverse: 'yes' }]
+    .forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
+  assert.strictEqual(T.setMotion(segs, 'khong-co', { sort: 'x' }).ok, false);
+});
+
+check('timeline: đổi chuyển động không làm đổi mảng cũ; nhịp làm tròn 0,01', () => {
+  const segs = base();
+  const snapshot = JSON.stringify(segs);
+  const r = T.setMotion(segs, 's1', { interval: 0.123456 });
+  assert.strictEqual(JSON.stringify(segs), snapshot);
+  assert.strictEqual(T.find(r.segments, 's1').interval, 0.12);
+});
+
+check('đảo chiều đổi người chạy đầu: trục X tăng dần, đảo chiều thì ngược lại (theo lịch của segment)', () => {
+  const centers = { 1: [100, 0, 0], 2: [1100, 0, 0], 3: [2100, 0, 0] };
+  const seg = S.normalize({ id: 'x', members: [1, 2, 3], start: 0, duration: 3, interval: 0, sort: 'x' });
+  assert.deepStrictEqual(S.schedule(seg, centers).map((i) => i.key), [1, 2, 3]);
+  assert.deepStrictEqual(S.schedule(Object.assign({}, seg, { reverse: true }), centers).map((i) => i.key), [3, 2, 1]);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');

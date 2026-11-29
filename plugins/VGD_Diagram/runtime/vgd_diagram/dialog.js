@@ -2623,6 +2623,11 @@
   var tlLane = document.getElementById('tl-lane');
   var tlMembers = document.getElementById('tl-members');
   var tlTemplates = document.getElementById('tl-templates');
+  var tlEasing = document.getElementById('tl-easing');
+  var tlSort = document.getElementById('tl-sort');
+  var tlReverse = document.getElementById('tl-reverse');
+  var tlInterval = document.getElementById('tl-interval');
+  var tlIntervalValue = document.getElementById('tl-interval-value');
   var tlButtons = {
     add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
     cut: document.getElementById('tl-cut'), paste: document.getElementById('tl-paste'), dup: document.getElementById('tl-dup'),
@@ -2715,6 +2720,11 @@
     tlStart.value = String(seg.start);
     tlDuration.value = String(seg.duration);
     tlLane.value = String(seg.lane);
+    tlEasing.value = seg.easing;
+    tlSort.value = seg.sort;
+    tlReverse.checked = seg.reverse;
+    tlInterval.value = String(seg.interval);
+    tlIntervalValue.textContent = secondsText(seg.interval);
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.template === seg.template));
     });
@@ -2982,6 +2992,17 @@
   document.addEventListener('pointerdown', function (event) {
     if (!tlMenu.hidden && !tlMenu.contains(event.target)) tlMenu.hidden = true;
   });
+
+  // Nhịp, easing, sắp xếp, đảo chiều: mỗi lần đổi là một thao tác (hoàn tác được). Thanh trượt chỉ ghi khi nhả chuột.
+  function segMotion(patch, okText) {
+    var seg = segSelectedObject();
+    if (seg) segApply(VGDTimeline.setMotion(segments, seg.id, patch), okText);
+  }
+  tlEasing.addEventListener('change', function () { segMotion({ easing: tlEasing.value }, 'Đã đổi easing.'); });
+  tlSort.addEventListener('change', function () { segMotion({ sort: tlSort.value }, 'Đã đổi cách sắp xếp.'); });
+  tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
+  tlInterval.addEventListener('input', function () { tlIntervalValue.textContent = secondsText(Number(tlInterval.value)); });
+  tlInterval.addEventListener('change', function () { segMotion({ interval: tlInterval.value }, 'Đã đổi nhịp.'); });
 
   tlTemplates.addEventListener('click', function (event) {
     var button = event.target.closest ? event.target.closest('button[data-template]') : null;

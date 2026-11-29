@@ -1,8 +1,19 @@
-# VGD Diagram 0.19.0-beta.4
+# VGD Diagram 0.19.0-beta.5
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.5 (nhịp, easing, sắp xếp theo trục).** Thay đổi so với 0.19.0-beta.4. Trong thuộc tính segment (cột phải), dưới Mẫu chuyển động, thêm:
+
+- **Easing:** Êm hai đầu (mặc định), Đều, Êm cuối. Đổi đường cong tốc độ của từng cấu kiện.
+- **Nhịp:** thanh trượt 0 đến 1. 0 là **nối tiếp** (mỗi cấu kiện chạy riêng, nối đuôi nhau), 1 là **đồng loạt** (cả nhóm cùng bay). Số hiện bên phải thanh; chỉ ghi vào segment khi nhả chuột, để Hoàn tác không bị đầy.
+- **Sắp xếp:** Thứ tự nhập, Trục X, Trục Y, Trục Z, Từ tâm ra. Quyết định cấu kiện nào chạy trước khi nhịp không phải đồng loạt. Cấu kiện cùng tọa độ giữ thứ tự nhập.
+- **Đảo chiều:** chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ). Tôi thêm ô này vì mỗi trục đều cần chiều ngược; D5 cũng có.
+- Mỗi thay đổi là một thao tác Hoàn tác được và đánh dấu chưa lưu; giá trị sai bị từ chối chứ không âm thầm đưa về mặc định. Khung 3D, video và dữ liệu lưu trong model đều dùng các trường này sẵn (đã có từ 0.18).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 399 (Chromium): giá trị hiển thị, easing (Đều đi xa hơn Êm hai đầu ở 1/6 thời gian), nhịp 0 và 1, trục X, đảo chiều, trục Z cùng độ cao, Hoàn tác. `dev/test_anim.cjs` 56. Đã thử phá phần đảo chiều: 4 test bắt được lỗi.
+- **Chưa làm:** ẩn / hiện trước và sau khi chạy, khoảng cách bay theo đơn vị SketchUp, mẫu Pop In / Pop Out / Implode, đồng bộ bảng Thứ tự lắp.
+- **Chưa kiểm tra trong SketchUp thật:** thứ tự trục X, Y, Z theo trục của model trong SketchUp (tính từ tâm từng nhóm, đơn vị mm); chạy trên mô hình lớn.
 
 **0.19.0-beta.4 (giao diện gọn kiểu D5, phát theo timeline, mẫu chuyển động).** Thay đổi so với 0.19.0-beta.3.
 

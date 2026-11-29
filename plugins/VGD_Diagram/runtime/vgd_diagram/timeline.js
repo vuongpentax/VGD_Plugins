@@ -111,6 +111,34 @@
     }) };
   }
 
+  // Đổi nhịp, easing, cách sắp xếp, đảo chiều. patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse}.
+  // Giá trị sai bị từ chối (không âm thầm đưa về mặc định như normalize), để giao diện báo được.
+  function setMotion(segments, id, patch) {
+    var seg = find(segments, id);
+    if (!seg) return refused('Không tìm thấy segment.');
+    var next = {};
+    if ('interval' in patch) {
+      var interval = Number(patch.interval);
+      if (patch.interval === '' || patch.interval === null || !isFinite(interval) || interval < 0 || interval > 1) return refused('Nhịp phải từ 0 đến 1.');
+      next.interval = Math.round(interval * 100) / 100;
+    }
+    if ('easing' in patch) {
+      if (S.EASINGS.indexOf(patch.easing) === -1) return refused('Kiểu easing không có trong danh sách.');
+      next.easing = patch.easing;
+    }
+    if ('sort' in patch) {
+      if (S.SORTS.indexOf(patch.sort) === -1) return refused('Cách sắp xếp không có trong danh sách.');
+      next.sort = patch.sort;
+    }
+    if ('reverse' in patch) {
+      if (typeof patch.reverse !== 'boolean') return refused('Đảo chiều phải là bật hoặc tắt.');
+      next.reverse = patch.reverse;
+    }
+    return { ok: true, reason: '', segments: segments.map(function (s2) {
+      return s2.id === id ? S.normalize(Object.assign({}, s2, next)) : s2;
+    }) };
+  }
+
   // Đặt lại danh sách cấu kiện của segment (một cấu kiện có thể nằm trong nhiều segment).
   function setMembers(segments, id, members) {
     if (!find(segments, id)) return refused('Không tìm thấy segment.');
@@ -175,6 +203,7 @@
     rename: rename,
     setMembers: setMembers,
     setTemplate: setTemplate,
+    setMotion: setMotion,
     remove: remove,
     duplicate: duplicate,
     copy: copy,

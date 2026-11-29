@@ -1823,6 +1823,56 @@ function check(name, ok) {
     check('video theo timeline: báo quay theo timeline với 2 segment', (await page.locator('#status').textContent()).includes('theo timeline (2 segment)'));
     check('video theo timeline: sau khi quay, các mảnh trong khung 3D hiện lại và ở chỗ lắp', (await pose()).every((p) => p.visible && p.offset < 0.01));
 
+    // Nhịp, easing, sắp xếp theo trục, đảo chiều
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'pm', name: 'Ba tấm', start: 0, duration: 3, members: [61, 62, 65], lane: 0 }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="pm"]').click();
+    const motion = () => page.evaluate(() => { const s = window.VGD.__timeline().segments[0]; return { easing: s.easing, sort: s.sort, reverse: s.reverse, interval: s.interval }; });
+    const atSecond = async (sec) => { await page.locator('#tl-ruler').click({ position: { x: 58 + 40 * sec, y: 8 } }); await page.waitForTimeout(80); return pose(); };
+    check('chuyển động: ô Easing, Sắp xếp, Đảo chiều, Nhịp hiện đúng giá trị của segment (êm hai đầu, thứ tự nhập, không đảo, 0,5)',
+      (await page.locator('#tl-easing').inputValue()) === 'ease_in_out' && (await page.locator('#tl-sort').inputValue()) === 'order'
+      && !(await page.locator('#tl-reverse').isChecked()) && (await page.locator('#tl-interval').inputValue()) === '0.5' && (await page.locator('#tl-interval-value').textContent()) === '0,5');
+    check('chuyển động: có đủ 3 kiểu easing và 5 cách sắp xếp', (await page.locator('#tl-easing option').count()) === 3 && (await page.locator('#tl-sort option').allTextContents()).join('|') === 'Thứ tự nhập|Trục X|Trục Y|Trục Z|Từ tâm ra');
+
+    // Easing: ở 1/6 thời gian, êm hai đầu mới nhích ít, đều thì đã đi được 1/6
+    await page.locator('#tl-interval').fill('1'); // đồng loạt: cả ba cùng chạy trọn 3 giây
+    await page.waitForTimeout(80);
+    const easedAt = await atSecond(0.5);
+    await page.selectOption('#tl-easing', 'linear');
+    await page.waitForTimeout(80);
+    const linearAt = await pose();
+    check('easing: chọn Đều ghi vào segment, đánh dấu chưa lưu', (await motion()).easing === 'linear' && (await page.evaluate(() => window.VGD.__timeline().dirty)));
+    check('easing: ở 1/6 thời gian, Đều đã đi xa hơn Êm hai đầu (còn cách chỗ lắp ít hơn)', linearAt[0].offset < easedAt[0].offset - 1 && easedAt[0].offset > 0, JSON.stringify([linearAt[0].offset, easedAt[0].offset]));
+
+    // Nhịp
+    check('nhịp: kéo thanh tới 1 (đồng loạt) thì ghi 1 vào segment, ô số hiện 1', (await motion()).interval === 1 && (await page.locator('#tl-interval-value').textContent()) === '1');
+    pz = await atSecond(1.5);
+    check('nhịp 1 (đồng loạt): ở giữa thời gian cả ba tấm đều đang bay', [0, 1, 4].every((i) => pz[i].visible && pz[i].offset > 1), JSON.stringify(pz.map((p) => [p.visible, Math.round(p.offset)])));
+    await page.locator('#tl-interval').fill('0'); // nối tiếp: lần lượt từng tấm, mỗi tấm 1 giây
+    await page.waitForTimeout(80);
+    pz = await atSecond(1.5);
+    check('nhịp 0 (nối tiếp, thứ tự nhập): tấm đầu đã vào chỗ, tấm giữa đang bay, tấm cuối chưa tới giờ nên ẩn',
+      pz[0].visible && pz[0].offset < 0.01 && pz[1].visible && pz[1].offset > 1 && !pz[4].visible, JSON.stringify(pz.map((p) => [p.visible, Math.round(p.offset)])));
+
+    // Sắp xếp theo trục và đảo chiều (ba tấm cách nhau theo X: 61 < 62 < 65)
+    await page.selectOption('#tl-sort', 'x');
+    pz = await atSecond(1.5);
+    check('sắp xếp trục X: tấm có X nhỏ nhất chạy trước (61 xong, 62 đang bay, 65 ẩn)', (await motion()).sort === 'x' && pz[0].offset < 0.01 && pz[1].offset > 1 && !pz[4].visible);
+    await page.locator('#tl-reverse').check();
+    pz = await atSecond(1.5);
+    check('đảo chiều: tấm có X lớn nhất chạy trước (65 xong, 62 đang bay, 61 ẩn)', (await motion()).reverse === true && pz[4].visible && pz[4].offset < 0.01 && pz[1].offset > 1 && !pz[0].visible);
+    await page.locator('#tl-reverse').uncheck();
+    await page.selectOption('#tl-sort', 'z'); // ba tấm cùng độ cao: giữ thứ tự nhập
+    pz = await atSecond(1.5);
+    check('sắp xếp trục Z: ba tấm cùng độ cao nên giữ thứ tự nhập (61 xong, 62 đang bay, 65 ẩn)', pz[0].offset < 0.01 && pz[1].offset > 1 && !pz[4].visible);
+
+    // Hoàn tác từng thay đổi; khung 3D theo kịp ngay
+    const undoBefore = (await page.evaluate(() => window.VGD.__timeline().undo));
+    await page.locator('#tl-undo').click();
+    check('hoàn tác: bỏ lần đổi cách sắp xếp gần nhất, ô Sắp xếp về Trục X', (await page.evaluate(() => window.VGD.__timeline().undo)) === undoBefore - 1 && (await page.locator('#tl-sort').inputValue()) === 'x');
+    await page.evaluate(() => window.VGD.reset());
+
     const stageWidth = () => page.evaluate(() => document.querySelector('.view-stage').getBoundingClientRect().width);
     const w0 = await stageWidth();
     await page.locator('#hide-left').click();
