@@ -277,6 +277,14 @@ Mỗi bản có RBZ, tăng số phiên bản, README và test. Chưa xác minh t
 
 **Ngoài phạm vi các bản trên (để sau, chỉ khi bạn yêu cầu):** Camera Movement, nhiều "shot" như D5, LiveSync, chuyển động trong SketchUp thật.
 
+## 5a. Quyết định đã chốt (Roadmap v3)
+
+1. **Ẩn trước khi bắt đầu:** segment **mới** mặc định ẩn trước khi bắt đầu. Video cũ (bước đã có) giữ nguyên hành vi hiện (luôn hiện).
+2. **Đơn vị khoảng cách:** theo đơn vị của file SketchUp đang hoạt động (`model.options` đơn vị). Lưu nội bộ bằng mm như hiện tại; chuyển sang đơn vị hiển thị khi nhập và xuất.
+3. **Pop và Implode:** để sau 0.21.0, khi phần co giãn kích thước đã kiểm tra.
+
+**Việc kỹ thuật còn mở trước 0.18.0:** kiểm tra API định danh cấu kiện bền qua lần lưu (`persistent_id`) có trong SketchUp 2022 không. Phải kiểm tra trước khi ghi dữ liệu segment.
+
 ## 5. Việc cần bạn chốt
 
 1. **Mặc định ẩn trước khi bắt đầu:** D5 mặc định ẩn, nhưng video VGD hiện tại luôn hiện. Đề xuất: segment **mới** mặc định ẩn trước khi bắt đầu; các video cũ giữ nguyên hành vi (hiện). Bạn đồng ý không?
