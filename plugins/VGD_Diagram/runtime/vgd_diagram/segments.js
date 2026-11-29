@@ -43,6 +43,7 @@
       sort: SORTS.indexOf(source.sort) !== -1 ? source.sort : DEFAULTS.sort,
       reverse: source.reverse === true,
       interval: clamp(finiteOr(source.interval, DEFAULTS.interval), 0, 1),
+      lane: Math.max(0, Math.floor(finiteOr(source.lane, 0))),
       easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,

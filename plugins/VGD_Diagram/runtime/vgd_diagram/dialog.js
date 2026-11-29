@@ -2378,6 +2378,419 @@
     else recordRealtime(s, format, mime, '');
   }
 
+  // ---------- Timeline chuyển động (segment) ----------
+  // Nguồn dữ liệu: danh sách segment trong `segments`. Phát lắp ráp và video vẫn chạy code cũ (sẽ chuyển ở 0.19.0-beta.3).
+
+  var SEG_PX = 40;          // pixel mỗi giây
+  var SEG_ROW = 34;         // chiều cao một làn (pixel)
+  var GUTTER = 58;          // lề trái (pixel) để ghi tên làn, không đè lên segment
+  var SNAP = 0.1;           // kéo thả làm tròn tới 0,1 giây
+  var segments = [];        // danh sách segment đang sửa
+  var segSelected = null;   // id segment đang chọn
+  var segClipboard = null;  // segment vừa cắt hoặc sao chép
+  var segUndo = [];         // các danh sách cũ trước mỗi thao tác
+  var segDirty = false;     // có thay đổi chưa lưu
+  var segBlocked = false;   // dữ liệu trong model không đọc được: không cho lưu đè
+  var segDrag = null;       // thao tác kéo đang diễn ra
+  var tlRuler = document.getElementById('tl-ruler');
+  var tlLanes = document.getElementById('tl-lanes');
+  var tlScroll = document.getElementById('tl-scroll');
+  var tlInfo = document.getElementById('tl-info');
+  var tlMenu = document.getElementById('tl-menu');
+  var tlForm = document.getElementById('tl-form');
+  var tlEmpty = document.getElementById('tl-empty');
+  var tlName = document.getElementById('tl-name');
+  var tlStart = document.getElementById('tl-start');
+  var tlDuration = document.getElementById('tl-duration');
+  var tlLane = document.getElementById('tl-lane');
+  var tlMembers = document.getElementById('tl-members');
+  var tlButtons = {
+    add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
+    cut: document.getElementById('tl-cut'), paste: document.getElementById('tl-paste'), dup: document.getElementById('tl-dup'),
+    del: document.getElementById('tl-del'), save: document.getElementById('tl-save')
+  };
+
+  function snapTime(value) {
+    return Math.round(value / SNAP) * SNAP;
+  }
+
+  function memberName(member) {
+    if (typeof member === 'number') {
+      var found = items.filter(function (entry) { return entry.node.key === member; })[0];
+      return found ? found.node.name : 'Cấu kiện';
+    }
+    var count = String(member).slice(1).split('-').length;
+    return 'Ngoài phạm vi (' + count + ' bản)';
+  }
+
+  function segSelectedObject() {
+    return segSelected ? VGDTimeline.find(segments, segSelected) : null;
+  }
+
+  function segLaneEnd(lane) {
+    return segments.reduce(function (end, seg) {
+      return seg.lane === lane ? Math.max(end, seg.start + seg.duration) : end;
+    }, 0);
+  }
+
+  // Ghi một danh sách mới vào lịch sử (để Hoàn tác) rồi vẽ lại.
+  function segCommit(next) {
+    segUndo.push(segments);
+    if (segUndo.length > UNDO_LIMIT) segUndo.shift();
+    segments = next;
+    segDirty = true;
+    renderTimeline();
+  }
+
+  // Kết quả thao tác từ timeline.js: ghi nếu được, báo lý do nếu bị từ chối.
+  function segApply(result, okText) {
+    if (!result.ok) {
+      setStatus(result.reason, true);
+      renderTimeline();
+      return false;
+    }
+    segCommit(result.segments);
+    if (okText) setStatus(okText);
+    return true;
+  }
+
+  function segSelect(id) {
+    segSelected = id;
+    renderTimeline();
+  }
+
+  function renderRuler(span) {
+    tlRuler.textContent = '';
+    tlRuler.style.width = GUTTER + span * SEG_PX + 'px';
+    for (var second = 0; second <= span; second += 1) {
+      var tick = document.createElement('span');
+      tick.className = 'tl-tick';
+      tick.style.left = GUTTER + second * SEG_PX + 'px';
+      tick.textContent = second + 's';
+      tlRuler.appendChild(tick);
+    }
+  }
+
+  function renderBlock(seg) {
+    var block = document.createElement('div');
+    block.className = 'tl-seg' + (seg.id === segSelected ? ' selected' : '') + (seg.members.length === 0 ? ' invalid' : '');
+    block.dataset.id = seg.id;
+    block.style.left = GUTTER + seg.start * SEG_PX + 'px';
+    block.style.width = Math.max(4, seg.duration * SEG_PX) + 'px';
+    block.style.top = '4px';
+    block.title = seg.name + ' · ' + seg.members.length + ' cấu kiện · ' + seg.start.toFixed(1) + 's, dài ' + seg.duration.toFixed(1) + 's';
+    block.textContent = seg.name;
+    var grip = document.createElement('span');
+    grip.className = 'tl-grip';
+    grip.setAttribute('aria-hidden', 'true');
+    block.appendChild(grip);
+    return block;
+  }
+
+  function renderInspector() {
+    var seg = segSelectedObject();
+    tlForm.hidden = !seg;
+    tlEmpty.hidden = !!seg;
+    if (!seg) return;
+    tlName.value = seg.name;
+    tlStart.value = String(seg.start);
+    tlDuration.value = String(seg.duration);
+    tlLane.value = String(seg.lane);
+    tlMembers.textContent = '';
+    var numeric = items.map(function (entry) { return entry.node.key; });
+    numeric.forEach(function (key) {
+      var label = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'vgd-checkbox';
+      box.checked = seg.members.indexOf(key) !== -1;
+      box.addEventListener('change', function () { segSetMembers(); });
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(' ' + memberName(key)));
+      tlMembers.appendChild(label);
+    });
+    seg.members.filter(function (member) { return typeof member !== 'number'; }).forEach(function (member) {
+      var note = document.createElement('p');
+      note.className = 'count';
+      note.dataset.opaque = member;
+      note.textContent = memberName(member) + ' (giữ nguyên)';
+      tlMembers.appendChild(note);
+    });
+  }
+
+  // Lấy danh sách cấu kiện từ các ô đánh dấu, giữ nguyên mục ngoài phạm vi.
+  function segSetMembers() {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    var boxes = tlMembers.querySelectorAll('input[type=checkbox]');
+    var keys = items.map(function (entry) { return entry.node.key; });
+    var picked = [];
+    keys.forEach(function (key, index) { if (boxes[index] && boxes[index].checked) picked.push(key); });
+    var opaque = seg.members.filter(function (member) { return typeof member !== 'number'; });
+    segApply(VGDTimeline.setMembers(segments, seg.id, picked.concat(opaque)), 'Đã cập nhật cấu kiện của segment.');
+  }
+
+  function updateTimelineButtons() {
+    var seg = segSelectedObject();
+    tlButtons.undo.disabled = segUndo.length === 0;
+    tlButtons.copy.disabled = !seg;
+    tlButtons.cut.disabled = !seg;
+    tlButtons.dup.disabled = !seg;
+    tlButtons.del.disabled = !seg;
+    tlButtons.paste.disabled = !segClipboard;
+    tlButtons.save.disabled = !segDirty || segBlocked;
+  }
+
+  function renderTimeline() {
+    var end = VGDTimeline.timelineEnd(segments);
+    var span = Math.max(12, Math.ceil(end) + 4);
+    renderRuler(span);
+    tlLanes.textContent = '';
+    var lanes = VGDTimeline.laneCount(segments) + 1; // thêm một làn trống để kéo xuống
+    for (var lane = 0; lane < lanes; lane += 1) {
+      var row = document.createElement('div');
+      row.className = 'tl-lane';
+      row.style.width = GUTTER + span * SEG_PX + 'px';
+      row.style.height = SEG_ROW + 'px';
+      var name = document.createElement('span');
+      name.className = 'tl-lane-name';
+      name.textContent = 'Làn ' + (lane + 1);
+      row.appendChild(name);
+      segments.filter(function (seg) { return seg.lane === lane; }).forEach(function (seg) { row.appendChild(renderBlock(seg)); });
+      tlLanes.appendChild(row);
+    }
+    renderInspector();
+    updateTimelineButtons();
+    tlInfo.textContent = segBlocked ? 'Không lưu được: dữ liệu trong model cần kiểm tra.'
+      : segments.length + ' segment' + (segDirty ? ' · có thay đổi chưa lưu' : '');
+    tlInfo.title = tlInfo.textContent;
+  }
+
+  function segAdd() {
+    var end = VGDTimeline.timelineEnd(segments);
+    for (var lane = 0; lane <= VGDTimeline.laneCount(segments); lane += 1) {
+      var result = VGDTimeline.add(segments, [], end, lane);
+      if (result.ok) {
+        segCommit(result.segments);
+        segSelect(result.id);
+        setStatus('Đã thêm segment ở làn ' + (lane + 1) + '. Chọn cấu kiện ở khung bên phải.');
+        return;
+      }
+    }
+    setStatus('Không tìm được chỗ trống để thêm segment.', true);
+  }
+
+  function segDuplicate() {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    var result = VGDTimeline.duplicate(segments, seg.id);
+    if (segApply(result, 'Đã nhân bản segment.')) segSelect(result.id);
+  }
+
+  function segCut() {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    var result = VGDTimeline.cut(segments, seg.id);
+    if (!result.ok) return setStatus(result.reason, true);
+    segClipboard = result.clipboard;
+    segSelected = null;
+    segCommit(result.segments);
+    setStatus('Đã cắt segment. Bấm Dán để đặt vào làn đang chọn.');
+  }
+
+  function segCopy() {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    segClipboard = VGDTimeline.copy(segments, seg.id).clipboard;
+    setStatus('Đã sao chép segment.');
+    updateTimelineButtons();
+  }
+
+  function segPaste() {
+    var seg = segSelectedObject();
+    var lane = seg ? seg.lane : 0;
+    var result = VGDTimeline.paste(segments, segClipboard, segLaneEnd(lane), lane);
+    if (segApply(result, 'Đã dán segment.')) segSelect(result.id);
+  }
+
+  function segDelete() {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    segSelected = null;
+    segApply(VGDTimeline.remove(segments, seg.id), 'Đã xóa segment. Dùng Hoàn tác để lấy lại.');
+  }
+
+  function segUndoLast() {
+    if (segUndo.length === 0) return;
+    segments = segUndo.pop();
+    segDirty = true;
+    if (!segSelectedObject()) segSelected = null;
+    renderTimeline();
+  }
+
+  // Lưu: chỉ ghi khi người dùng bấm. Ruby ghi trong một thao tác và báo số cấu kiện bị bỏ.
+  function segSave() {
+    if (segBlocked || !segDirty) return;
+    send('save_segments', { segments: segments });
+    segDirty = false;
+    renderTimeline();
+    setStatus('Đang lưu chuyển động vào model...');
+  }
+
+  // Nhận segment từ Ruby. Lần đầu (chưa có dữ liệu trong model) tạo segment từ các bước hiện có, mỗi bước một làn.
+  function segLoad(data) {
+    var lostEdits = segDirty; // làm mới khi còn thay đổi chưa lưu: báo để người dùng biết
+    segBlocked = false;
+    segUndo = [];
+    segSelected = null;
+    segDirty = false;
+    var list = (data.segments || []).map(function (raw) { return VGDSegments.normalize(raw); });
+    if (!data.stored && list.length === 0) {
+      list = VGDSegments.fromLegacySteps(currentModel().steps, timing()).map(function (seg, lane) {
+        return Object.assign({}, seg, { lane: lane });
+      });
+      segDirty = list.length > 0;
+    }
+    segments = list;
+    if (lostEdits) setStatus('Làm mới: bỏ các thay đổi chuyển động chưa lưu (đọc lại từ model).', true);
+    else if (data.missing) setStatus('Bỏ qua ' + data.missing + ' cấu kiện không còn trong model.', true);
+    renderTimeline();
+  }
+
+  function segBlock(message) {
+    segBlocked = true;
+    segments = [];
+    segDirty = false;
+    setStatus(message, true);
+    renderTimeline();
+  }
+
+  function segBlockAt(event) {
+    var block = event.target.closest ? event.target.closest('.tl-seg') : null;
+    return block ? VGDTimeline.find(segments, block.dataset.id) : null;
+  }
+
+  tlButtons.add.addEventListener('click', segAdd);
+  tlButtons.undo.addEventListener('click', segUndoLast);
+  tlButtons.copy.addEventListener('click', segCopy);
+  tlButtons.cut.addEventListener('click', segCut);
+  tlButtons.paste.addEventListener('click', segPaste);
+  tlButtons.dup.addEventListener('click', segDuplicate);
+  tlButtons.del.addEventListener('click', segDelete);
+  tlButtons.save.addEventListener('click', segSave);
+
+  tlLanes.addEventListener('pointerdown', function (event) {
+    if (event.button !== 0) return;
+    var seg = segBlockAt(event);
+    if (!seg) return;
+    var resizing = event.target.classList.contains('tl-grip');
+    segDrag = { id: seg.id, resizing: resizing, x: event.clientX, y: event.clientY, start: seg.start, lane: seg.lane, duration: seg.duration, moved: false, preview: null };
+    event.target.closest('.tl-seg').setPointerCapture(event.pointerId);
+    if (segSelected !== seg.id) segSelect(seg.id);
+  });
+
+  tlLanes.addEventListener('pointermove', function (event) {
+    if (!segDrag) return;
+    var dx = event.clientX - segDrag.x;
+    var dy = event.clientY - segDrag.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) segDrag.moved = true;
+    if (!segDrag.moved) return;
+    var block = tlLanes.querySelector('.tl-seg[data-id="' + segDrag.id + '"]');
+    if (!block) return;
+    if (segDrag.resizing) {
+      segDrag.preview = { duration: Math.max(0.2, snapTime(segDrag.duration + dx / SEG_PX)) };
+      block.style.width = segDrag.preview.duration * SEG_PX + 'px';
+    } else {
+      segDrag.preview = {
+        start: Math.max(0, snapTime(segDrag.start + dx / SEG_PX)),
+        lane: Math.max(0, segDrag.lane + Math.round(dy / SEG_ROW))
+      };
+      block.style.left = GUTTER + segDrag.preview.start * SEG_PX + 'px';
+      block.style.top = (4 + (segDrag.preview.lane - segDrag.lane) * SEG_ROW) + 'px';
+    }
+  });
+
+  function segFinishDrag() {
+    var drag = segDrag;
+    segDrag = null;
+    if (!drag || !drag.moved || !drag.preview) return;
+    if (drag.resizing) segApply(VGDTimeline.resize(segments, drag.id, drag.preview.duration));
+    else segApply(VGDTimeline.move(segments, drag.id, drag.preview.start, drag.preview.lane));
+  }
+
+  tlLanes.addEventListener('pointerup', segFinishDrag);
+  tlLanes.addEventListener('pointercancel', function () { segDrag = null; renderTimeline(); });
+
+  tlLanes.addEventListener('dblclick', function (event) {
+    var seg = segBlockAt(event);
+    if (!seg) return;
+    segSelect(seg.id);
+    tlName.focus();
+    tlName.select();
+  });
+
+  tlLanes.addEventListener('contextmenu', function (event) {
+    var seg = segBlockAt(event);
+    if (!seg) return;
+    event.preventDefault();
+    segSelect(seg.id);
+    tlMenu.hidden = false;
+    // Menu không được tràn ra ngoài cửa sổ: nếu bấm gần mép thì đẩy menu vào trong.
+    var left = Math.min(event.clientX, window.innerWidth - tlMenu.offsetWidth - 4);
+    var top = Math.min(event.clientY, window.innerHeight - tlMenu.offsetHeight - 4);
+    tlMenu.style.left = Math.max(4, left) + 'px';
+    tlMenu.style.top = Math.max(4, top) + 'px';
+  });
+
+  tlMenu.addEventListener('click', function (event) {
+    var act = event.target.dataset ? event.target.dataset.act : null;
+    tlMenu.hidden = true;
+    if (act === 'rename') { tlName.focus(); tlName.select(); }
+    else if (act === 'copy') segCopy();
+    else if (act === 'cut') segCut();
+    else if (act === 'paste') segPaste();
+    else if (act === 'dup') segDuplicate();
+    else if (act === 'del') segDelete();
+  });
+
+  document.addEventListener('pointerdown', function (event) {
+    if (!tlMenu.hidden && !tlMenu.contains(event.target)) tlMenu.hidden = true;
+  });
+
+  tlName.addEventListener('change', function () {
+    var seg = segSelectedObject();
+    if (seg) segApply(VGDTimeline.rename(segments, seg.id, tlName.value), 'Đã đổi tên segment.');
+  });
+
+  function parseSeconds(input) {
+    var text = input.value.trim().replace(',', '.');
+    return /^\d+(\.\d+)?$/.test(text) ? Number(text) : null;
+  }
+
+  tlStart.addEventListener('change', function () {
+    var seg = segSelectedObject();
+    var value = parseSeconds(tlStart);
+    if (!seg) return;
+    if (value === null) { setStatus('Thời điểm phải là số giây không âm.', true); return renderInspector(); }
+    segApply(VGDTimeline.move(segments, seg.id, value, seg.lane));
+  });
+
+  tlDuration.addEventListener('change', function () {
+    var seg = segSelectedObject();
+    var value = parseSeconds(tlDuration);
+    if (!seg) return;
+    if (value === null || value < 0.2) { setStatus('Thời lượng phải từ 0,2 giây trở lên.', true); return renderInspector(); }
+    segApply(VGDTimeline.resize(segments, seg.id, value));
+  });
+
+  tlLane.addEventListener('change', function () {
+    var seg = segSelectedObject();
+    var value = /^\d+$/.test(tlLane.value.trim()) ? Number(tlLane.value.trim()) : null;
+    if (!seg) return;
+    if (value === null) { setStatus('Làn phải là số nguyên từ 1 trở lên.', true); return renderInspector(); }
+    segApply(VGDTimeline.move(segments, seg.id, seg.start, value - 1));
+  });
+
   // ---------- Cầu nối với Ruby ----------
 
   window.VGD = {
@@ -2400,6 +2813,12 @@
     },
     onScene: function (data) {
       setModel(data);
+    },
+    onSegments: function (data) {
+      segLoad(data);
+    },
+    onSegmentsError: function (data) {
+      segBlock(data.message);
     },
     onSuggested: function (data) {
       var count = 0;
@@ -2457,6 +2876,10 @@
   };
 
   // Chỉ dùng để kiểm thử tự động (dev/test_ui.cjs): trả về vị trí các mảnh và trạng thái phát.
+  // Chỉ để kiểm thử tự động: trạng thái timeline (segment, lịch sử, có thay đổi chưa lưu).
+  window.VGD.__timeline = function () {
+    return { segments: segments, selected: segSelected, undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+  };
   window.VGD.__debug = function () {
     return {
       parts: view ? view.parts.length : 0,

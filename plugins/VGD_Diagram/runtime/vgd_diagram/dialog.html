@@ -180,11 +180,50 @@
     </div>
   </section>
 </main>
+<section class="timeline" id="timeline" aria-label="Timeline chuyển động">
+  <div class="tl-bar">
+    <strong class="tl-title">Chuyển động</strong>
+    <button type="button" id="tl-add" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
+    <button type="button" id="tl-undo" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
+    <button type="button" id="tl-copy" disabled title="Sao chép segment đang chọn">Sao chép</button>
+    <button type="button" id="tl-cut" disabled title="Cắt segment đang chọn">Cắt</button>
+    <button type="button" id="tl-paste" disabled title="Dán tại cuối làn đang chọn">Dán</button>
+    <button type="button" id="tl-dup" disabled title="Nhân bản segment đang chọn">Nhân bản</button>
+    <button type="button" id="tl-del" disabled title="Xóa segment đang chọn">Xóa</button>
+    <span id="tl-info" class="count" role="status" hidden></span>
+    <button type="button" id="tl-save" class="primary" disabled title="Ghi segment vào model (chỉ khi bấm mới ghi)">Lưu chuyển động</button>
+  </div>
+  <div class="tl-body">
+    <div class="tl-scroll" id="tl-scroll">
+      <div class="tl-ruler" id="tl-ruler"></div>
+      <div class="tl-lanes" id="tl-lanes"></div>
+    </div>
+    <aside class="tl-inspector" id="tl-inspector" aria-label="Thuộc tính segment">
+      <p id="tl-empty" class="empty">Chọn một segment để sửa tên, thời điểm, làn và cấu kiện.</p>
+      <div id="tl-form" class="tl-form" hidden>
+        <label class="wide">Tên <input id="tl-name" type="text" maxlength="60"></label>
+        <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
+        <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
+        <label>Làn <input id="tl-lane" type="text" inputmode="numeric"></label>
+        <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend><div id="tl-members"></div></fieldset>
+      </div>
+    </aside>
+  </div>
+</section>
+<menu id="tl-menu" class="tl-menu" hidden>
+  <li><button type="button" data-act="rename">Đổi tên</button></li>
+  <li><button type="button" data-act="copy">Sao chép</button></li>
+  <li><button type="button" data-act="cut">Cắt</button></li>
+  <li><button type="button" data-act="paste">Dán</button></li>
+  <li><button type="button" data-act="dup">Nhân bản</button></li>
+  <li><button type="button" data-act="del">Xóa</button></li>
+</menu>
 <footer>
   <span id="status" class="status" role="status" aria-live="polite"></span>
 </footer>
 <script src="vendor/three.min.js"></script>
 <script src="vgd-theme/vgd-theme.js"></script>
 <script src="segments.js"></script>
+<script src="timeline.js"></script>
 <script src="dialog.js"></script>
 </body></html>

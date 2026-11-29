@@ -1,8 +1,20 @@
-# VGD Diagram 0.19.0-beta.1
+# VGD Diagram 0.19.0-beta.2
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.2 (timeline chuyển động nhiều làn).** Thay đổi so với 0.19.0-beta.1. Dải **Chuyển động** nằm dưới cùng cửa sổ, trải suốt chiều ngang.
+
+- **Segment trên làn:** mỗi segment là một khối trên làn (Làn 1, 2, 3...). Kéo khối để dời thời điểm và đổi làn (kéo xuống). Kéo mép phải để đổi thời lượng. Không cho chồng lên segment khác trên cùng làn; thao tác bị từ chối sẽ báo lý do và giữ nguyên.
+- **Thuộc tính** (bên phải dải): tên, bắt đầu, thời lượng, làn, và danh sách cấu kiện. Một cấu kiện có thể nằm trong nhiều segment. Cấu kiện ngoài phạm vi đang chọn được giữ nguyên khi sửa.
+- **Thao tác:** + Segment, Hoàn tác, Sao chép, Cắt, Dán (vào cuối làn đang chọn), Nhân bản (đặt sau các segment của làn), Xóa. Chuột phải trên segment có menu tương tự; bấm đúp để đổi tên.
+- **Lưu chuyển động:** chỉ ghi vào model khi bấm nút; ghi trong một thao tác (Ctrl+Z hoàn tác). Cấu kiện không còn trong model được bỏ và báo.
+- **Dữ liệu cũ:** lần đầu chưa có segment, dải tự tạo từ các bước hiện có, mỗi bước một làn. Chưa lưu cho tới khi bấm **Lưu chuyển động**. Làm mới khi còn thay đổi chưa lưu thì báo rõ là bỏ thay đổi đó.
+- **Cửa sổ:** chiều cao tối thiểu tăng lên 760 px để chứa dải timeline. Ở cỡ hẹp, danh sách cấu kiện trong thuộc tính phải cuộn.
+- **Chưa làm (beta.3):** Phát lắp ráp và video vẫn chạy theo bước cũ, chưa đọc segment. Bảng "Thứ tự lắp" chưa hiển thị số segment của mỗi cấu kiện, và vẫn ghi thuộc tính thứ tự cũ, nên chưa đồng bộ với timeline.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 344 (Chromium): hiện segment và làn, dữ liệu cũ tạo từ bước, dữ liệu hỏng khóa lưu, thêm, đổi tên, kéo dời và đổi thời lượng bằng chuột, từ chối khi chồng lên nhau, nhân bản, cắt và dán, xóa và hoàn tác, menu chuột phải, cấu kiện ngoài phạm vi, lưu, cảnh báo làm mới, bố cục 720 và 980. Đã thử phá kiểm tra chồng lấn: 8 test bắt được. `dev/test_anim.cjs` 46, `dev/test_phasing.rb` 12.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước): kéo thả trong `UI::HtmlDialog`, và `persistent_id` giữ qua lần lưu và mở lại.
 
 **0.19.0-beta.1 (lưu segment trong model, tầng dữ liệu).** Thay đổi so với 0.18.0-beta.1. Bản này chưa có giao diện timeline; timeline nằm ở 0.19.0-beta.2.
 

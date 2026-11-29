@@ -25,7 +25,7 @@ module VGD
           return
         end
         @dlg = UI::HtmlDialog.new(dialog_title: 'VGD Diagram', preferences_key: 'VGDDiagram',
-                                  width: 980, height: 680, min_width: 720, min_height: 560,
+                                  width: 980, height: 800, min_width: 720, min_height: 760,
                                   resizable: true, style: UI::HtmlDialog::STYLE_DIALOG)
         @dlg.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'dialog.html'))
         callback('ready') do
@@ -36,6 +36,7 @@ module VGD
         callback('refresh') { refresh_scope && push_tree }
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
         callback('save_orders') { |json| save_orders(JSON.parse(json).fetch('changes')) }
+        callback('save_segments') { |json| save_segments(JSON.parse(json).fetch('segments')) }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
         callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
@@ -86,6 +87,48 @@ module VGD
         tree = numbered_tree(model, entities, scene)
         send_js('onTree', 'nodes' => tree, 'message' => scope_message(entities, tree))
         send_js('onScene', scene)
+        push_segments(model, entities)
+      end
+
+      # Segment chuyển động đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
+      def push_segments(model, entities)
+        keys = node_keys_by_entity(ModelIO.read_entities(entities))
+        resolve = lambda do |pid|
+          entity = model.find_entity_by_persistent_id(pid)
+          entity && [entity.entityID, keys[entity.entityID]]
+        end
+        raw = Phasing.read(model)
+        decoded = Phasing.decode(raw, resolve)
+        send_js('onSegments', 'segments' => decoded['segments'], 'missing' => decoded['missing'], 'stored' => !raw.nil?)
+      rescue ArgumentError => error
+        send_js('onSegmentsError', 'message' => error.message)
+      end
+
+      # Ghi segment vào model: khóa nhóm -> persistent_id của từng bản trong phạm vi đang chọn.
+      def save_segments(segments)
+        model = Sketchup.active_model
+        entities = scope_entities(model)
+        tree = ModelIO.read_entities(entities)
+        pids_for = lambda do |key|
+          node = Tree.find(tree, key)
+          node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
+        end
+        data = Phasing.encode(segments, pids_for)
+        busy { Phasing.write(model, data) }
+        send_js('onToast', 'message' => segments_message(segments.size, data['missing']))
+      end
+
+      def segments_message(count, missing)
+        return "Đã lưu #{count} segment chuyển động. Dùng Ctrl+Z để hoàn tác." if missing.zero?
+        "Đã lưu #{count} segment. Bỏ qua #{missing} cấu kiện không còn trong model."
+      end
+
+      def node_keys_by_entity(nodes, keys = {})
+        nodes.each do |node|
+          node['ids'].each { |id| keys[id] = node['key'] }
+          node_keys_by_entity(node['children'], keys)
+        end
+        keys
       end
 
       def scope_message(entities, tree)

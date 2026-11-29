@@ -26,6 +26,7 @@
 - `ruby dev/test_reload.rb`: menu, toolbar, tải lại nhiều lần, lỗi cú pháp.
 - `ruby dev/test_scene.rb`: lấy hình học 3D từ model giả lập.
 - `ruby dev/test_formats.rb`: đuôi file và định dạng khi lưu.
+- `timeline.js` (thuần, `dev/test_anim.cjs`): thao tác trên danh sách segment (`add`, `move`, `resize`, `rename`, `duplicate`, `copy`, `cut`, `paste`, `remove`, `setMembers`). Mỗi thao tác trả về danh sách MỚI; từ chối khi chồng lên segment khác trên cùng làn. `dialog.js` (mục "Timeline chuyển động") giữ `segments`, lịch sử `segUndo`, và vẽ dải; Lưu gửi `save_segments`, Ruby đọc / ghi qua `Phasing`. Dữ liệu cũ tạo bằng `fromLegacySteps`, mỗi bước một làn. Phát lắp ráp và video chưa đọc segment (beta.3). Hook kiểm thử: `window.VGD.__timeline()`.
 - `ruby dev/test_phasing.rb`: lưu và đọc segment trong model (`phasing.rb`), bằng đối tượng giả lập.
 - `node dev/test_anim.cjs`: mô hình segment và bộ tính toán chuyển động (`segments.js`), không cần trình duyệt.
 - `node dev/test_ui.cjs`: giao diện, khung 3D, nhãn số (công tắc và 3 kiểu), đề xuất thứ tự, xuất ảnh, cụm, bước, quay video, bố cục (980×680, 720×560, 1280×800), theme sáng / tối và giải phóng WebGL trong Chromium (Playwright có sẵn; WebGL chạy bằng swiftshader).

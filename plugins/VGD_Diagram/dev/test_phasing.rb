@@ -54,33 +54,61 @@ class FakeModel
   end
 end
 
-PIDS = { 1 => 9001, 2 => 9002, 3 => 9003 }.freeze
-PID_OF = ->(id) { PIDS[id] }
-ENTITY_OF = ->(pid) { PIDS.key(pid) }
+# Nhóm 1 gồm hai bản (entityID 11, 12; pid 9001, 9002). Nhóm 2 có một bản (entityID 21; pid 9003).
+PIDS_OF_KEY = { 1 => [9001, 9002], 2 => [9003] }.freeze
+PIDS_OF_KEY_LAMBDA = ->(key) { PIDS_OF_KEY.fetch(key, []) }
+# Bảng tra: pid -> [entityID, khóa nhóm trong phạm vi hiện tại]. Nhóm 2 nằm ngoài phạm vi (khóa nil).
+RESOLVE = {
+  9001 => [11, 1],
+  9002 => [12, 1],
+  9003 => [21, nil]
+}.freeze
+RESOLVE_LAMBDA = ->(pid) { RESOLVE[pid] }
 
-check('mã hóa: entityID đổi thành persistent_id, đếm đúng cấu kiện không có pid') do
+check('mã hóa: khóa nhóm đổi thành danh sách persistent_id; nhóm không còn trong model được đếm') do
   segments = [{ 'id' => 'a', 'name' => 'A', 'members' => [1, 2, 99] }]
-  data = VGD::Diagram::Phasing.encode(segments, PID_OF)
-  expect(data['segments'][0]['members'] == [9001, 9002], 'members sai')
+  data = VGD::Diagram::Phasing.encode(segments, PIDS_OF_KEY_LAMBDA)
+  expect(data['segments'][0]['members'] == [{ 'pids' => [9001, 9002] }, { 'pids' => [9003] }], data['segments'][0]['members'].inspect)
   expect(data['missing'] == 1, "missing = #{data['missing']}")
   expect(data['format'] == 1, 'format sai')
 end
 
-check('giải mã: persistent_id đổi lại entityID; pid không còn trong model bị bỏ và đếm') do
-  data = { 'format' => 1, 'segments' => [{ 'id' => 'a', 'members' => [9001, 7777, 9003] }] }
-  result = VGD::Diagram::Phasing.decode(data, ENTITY_OF)
-  expect(result['segments'][0]['members'] == [1, 3], result['segments'][0]['members'].inspect)
+check('mã hóa: thành viên "g..." ngoài phạm vi được giữ nguyên các bản (không mất dữ liệu)') do
+  segments = [{ 'id' => 'a', 'members' => ['g9003-9004'] }]
+  data = VGD::Diagram::Phasing.encode(segments, PIDS_OF_KEY_LAMBDA)
+  expect(data['segments'][0]['members'] == [{ 'pids' => [9003, 9004] }], data['segments'][0]['members'].inspect)
+  expect(data['missing'] == 0, 'không được đếm là thiếu')
+end
+
+check('giải mã: pid trong phạm vi thành khóa nhóm; pid ngoài phạm vi thành "g..."; pid đã mất bị bỏ và đếm') do
+  data = { 'format' => 1, 'segments' => [{ 'id' => 'a', 'members' => [{ 'pids' => [9001, 7777] }, { 'pids' => [9003] }] }] }
+  result = VGD::Diagram::Phasing.decode(data, RESOLVE_LAMBDA)
+  expect(result['segments'][0]['members'] == [1, 'g9003'], result['segments'][0]['members'].inspect)
   expect(result['missing'] == 1, "missing = #{result['missing']}")
 end
 
+check('giải mã: nhóm mà mọi bản đã mất thì bỏ hẳn thành viên') do
+  data = { 'format' => 1, 'segments' => [{ 'id' => 'a', 'members' => [{ 'pids' => [7777] }] }] }
+  result = VGD::Diagram::Phasing.decode(data, RESOLVE_LAMBDA)
+  expect(result['segments'][0]['members'] == [], result['segments'][0]['members'].inspect)
+  expect(result['missing'] == 1)
+end
+
+check('mã hóa rồi giải mã: nhóm trong phạm vi quay lại đúng khóa; nhóm ngoài phạm vi giữ nguyên') do
+  segments = [{ 'id' => 'a', 'members' => [1, 'g9003'] }]
+  data = VGD::Diagram::Phasing.encode(segments, PIDS_OF_KEY_LAMBDA)
+  back = VGD::Diagram::Phasing.decode(data, RESOLVE_LAMBDA)
+  expect(back['segments'][0]['members'] == [1, 'g9003'], back['segments'][0]['members'].inspect)
+end
+
 check('giải mã: chưa có dữ liệu (nil) trả về danh sách rỗng, không lỗi') do
-  result = VGD::Diagram::Phasing.decode(nil, ENTITY_OF)
+  result = VGD::Diagram::Phasing.decode(nil, RESOLVE_LAMBDA)
   expect(result == { 'segments' => [], 'missing' => 0 }, result.inspect)
 end
 
 check('giải mã: định dạng khác phiên bản thì báo lỗi rõ, không im lặng') do
   begin
-    VGD::Diagram::Phasing.decode({ 'format' => 99, 'segments' => [] }, ENTITY_OF)
+    VGD::Diagram::Phasing.decode({ 'format' => 99, 'segments' => [] }, RESOLVE_LAMBDA)
     raise 'không báo lỗi'
   rescue ArgumentError => error
     expect(error.message.include?('không đọc được'), error.message)
@@ -89,7 +117,7 @@ end
 
 check('giải mã: danh sách segment không phải mảng thì báo lỗi') do
   begin
-    VGD::Diagram::Phasing.decode({ 'format' => 1, 'segments' => 'hỏng' }, ENTITY_OF)
+    VGD::Diagram::Phasing.decode({ 'format' => 1, 'segments' => 'hỏng' }, RESOLVE_LAMBDA)
     raise 'không báo lỗi'
   rescue ArgumentError
     nil
@@ -100,9 +128,9 @@ check('ghi rồi đọc lại: dữ liệu giống hệt (khứ hồi JSON)') do
   model = FakeModel.new
   data = VGD::Diagram::Phasing.encode(
     [{ 'id' => 'seg-1', 'name' => 'Đáy', 'start' => 0.5, 'duration' => 3.0, 'members' => [1, 2],
-       'sort' => 'x', 'reverse' => true, 'interval' => 0.25, 'easing' => 'linear',
+       'sort' => 'x', 'reverse' => true, 'interval' => 0.25, 'easing' => 'linear', 'lane' => 1,
        'visibility' => { 'beforeStart' => false, 'afterEnd' => true } }],
-    PID_OF
+    PIDS_OF_KEY_LAMBDA
   )
   VGD::Diagram::Phasing.write(model, data)
   back = VGD::Diagram::Phasing.read(model)

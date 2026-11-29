@@ -258,6 +258,152 @@ check('hiệu năng: 500 cấu kiện, 200 mốc thời gian dưới 2 giây', (
   console.log('     (500 cấu kiện x 200 mốc: ' + ms + ' ms)');
 });
 
+// --- Timeline: thao tác trên segment (timeline.js) ---
+const T = require('../runtime/vgd_diagram/timeline.js');
+const base = () => {
+  let segs = [];
+  let r = T.add(segs, [1], 0, 0); segs = r.segments;               // s1: làn 0, 0 đến 3
+  r = T.add(segs, [2], 4, 0); segs = r.segments;                   // s2: làn 0, 4 đến 7
+  r = T.add(segs, [3], 0, 1); segs = r.segments;                   // s3: làn 1, 0 đến 3
+  return segs;
+};
+
+check('timeline: thêm segment mới đúng thời điểm, làn, thời lượng mặc định 3 giây', () => {
+  const r = T.add([], [5, 6], 2.345, 2);
+  assert.ok(r.ok);
+  assert.strictEqual(r.segments[0].start, 2.35);
+  assert.strictEqual(r.segments[0].lane, 2);
+  assert.strictEqual(r.segments[0].duration, 3);
+  assert.deepStrictEqual(r.segments[0].members, [5, 6]);
+  assert.strictEqual(r.id, 's1');
+});
+
+check('timeline: không thêm chồng lên segment khác trên cùng làn; làn khác thì được', () => {
+  const segs = base();
+  assert.strictEqual(T.add(segs, [9], 2, 0).ok, false);      // làn 0 có s1 (0-3)
+  assert.strictEqual(T.add(segs, [9], 2, 2).ok, true);       // làn 2 còn trống
+});
+
+check('timeline: làn 1 đã có s3 (0-3): thêm tại 2 bị từ chối, tại 3 được (sát nhau không tính là chồng)', () => {
+  const segs = base();
+  assert.strictEqual(T.add(segs, [9], 2, 1).ok, false);
+  assert.strictEqual(T.add(segs, [9], 3, 1).ok, true);
+});
+
+check('timeline: dời segment sang chỗ trùng bị từ chối và không đổi gì', () => {
+  const segs = base();
+  const r = T.move(segs, 's2', 1, 0);             // s2 dời về 1 trên làn 0: chồng s1 (0-3)
+  assert.strictEqual(r.ok, false);
+  assert.deepStrictEqual(r.segments, null);
+});
+
+check('timeline: dời sang làn khác và thời điểm mới được, thời điểm âm được đưa về 0', () => {
+  const segs = base();
+  const r = T.move(segs, 's2', -4, 1);            // làn 1 có s3 (0-3), s2 dài 3 giây đặt tại 0 chồng s3
+  assert.strictEqual(r.ok, false);
+  const r2 = T.move(segs, 's2', -4, 2);           // làn 2 trống
+  assert.ok(r2.ok);
+  assert.strictEqual(T.find(r2.segments, 's2').start, 0);
+  assert.strictEqual(T.find(r2.segments, 's2').lane, 2);
+});
+
+check('timeline: kéo dài segment không chồng lên segment sau trên cùng làn', () => {
+  const segs = base();
+  assert.strictEqual(T.resize(segs, 's1', 5).ok, false);     // s2 bắt đầu tại 4
+  assert.strictEqual(T.resize(segs, 's1', 4).ok, true);      // sát nhau được
+});
+
+check('timeline: thời lượng không xuống dưới 0,2 giây', () => {
+  const r = T.resize(base(), 's1', 0.01);
+  assert.ok(r.ok);
+  assert.strictEqual(T.find(r.segments, 's1').duration, 0.2);
+});
+
+check('timeline: đổi tên; tên trống thì từ chối và giữ tên cũ; tên dài bị cắt', () => {
+  const segs = base();
+  assert.strictEqual(T.rename(segs, 's1', 'Đáy tủ').segments[0].name, 'Đáy tủ');
+  const empty = T.rename(segs, 's1', '   ');
+  assert.strictEqual(empty.ok, false);
+  assert.strictEqual(empty.segments[0].name, segs[0].name);
+  assert.strictEqual(T.rename(segs, 's1', 'x'.repeat(90)).segments[0].name.length, 60);
+});
+
+check('timeline: nhân bản đặt bản sao ngay sau các segment của làn, không chồng, id mới', () => {
+  const segs = base();
+  const r = T.duplicate(segs, 's1');             // làn 0 kết thúc tại 7 (s2)
+  assert.ok(r.ok);
+  const copy = T.find(r.segments, r.id);
+  assert.strictEqual(copy.start, 7);
+  assert.strictEqual(copy.lane, 0);
+  assert.deepStrictEqual(copy.members, [1]);
+  assert.notStrictEqual(r.id, 's1');
+  assert.ok(T.fits(r.segments, r.id, copy.start, copy.duration, 0));
+});
+
+check('timeline: cắt rồi dán: segment bị xóa khỏi chỗ cũ, dán vào chỗ mới giữ cấu kiện và thời lượng', () => {
+  const segs = base();
+  const c = T.cut(segs, 's2');
+  assert.ok(c.ok);
+  assert.strictEqual(T.find(c.segments, 's2'), null);
+  const p = T.paste(c.segments, c.clipboard, 10, 3);
+  assert.ok(p.ok);
+  const pasted = T.find(p.segments, p.id);
+  assert.strictEqual(pasted.start, 10);
+  assert.strictEqual(pasted.lane, 3);
+  assert.deepStrictEqual(pasted.members, [2]);
+  assert.strictEqual(pasted.duration, 3);
+});
+
+check('timeline: dán khi chưa có gì để dán thì từ chối; dán chồng lên thì từ chối', () => {
+  assert.strictEqual(T.paste(base(), null, 0, 0).ok, false);
+  const segs = base();
+  const c = T.copy(segs, 's3');
+  assert.strictEqual(T.paste(segs, c.clipboard, 1, 0).ok, false); // làn 0, chồng s1
+});
+
+check('timeline: sao chép không đổi danh sách gốc', () => {
+  const segs = base();
+  const before = JSON.stringify(segs);
+  T.copy(segs, 's1');
+  assert.strictEqual(JSON.stringify(segs), before);
+});
+
+check('timeline: xóa segment; xóa segment không tồn tại thì báo lỗi', () => {
+  const segs = base();
+  assert.strictEqual(T.remove(segs, 's1').segments.length, 2);
+  assert.strictEqual(T.remove(segs, 'nope').ok, false);
+});
+
+check('timeline: một cấu kiện nằm trong hai segment (đặt lại cấu kiện)', () => {
+  const segs = base();
+  const r = T.setMembers(segs, 's3', [1, 2, 3]);
+  assert.deepStrictEqual(T.find(r.segments, 's3').members, [1, 2, 3]);
+});
+
+check('timeline: số làn và thời điểm kết thúc', () => {
+  const segs = base();
+  assert.strictEqual(T.laneCount(segs), 2);
+  assert.strictEqual(T.laneCount([]), 1);
+  assert.strictEqual(T.timelineEnd(segs), 7);
+  assert.strictEqual(T.timelineEnd([]), 0);
+});
+
+check('timeline: thao tác không bao giờ làm mảng cũ đổi (bất biến)', () => {
+  const segs = base();
+  const snapshot = JSON.stringify(segs);
+  T.move(segs, 's3', 5, 0);
+  T.resize(segs, 's1', 2);
+  T.rename(segs, 's2', 'Mới');
+  T.remove(segs, 's1');
+  assert.strictEqual(JSON.stringify(segs), snapshot);
+});
+
+check('segment: làn mặc định 0, làn âm đưa về 0', () => {
+  assert.strictEqual(S.normalize({ members: [] }).lane, 0);
+  assert.strictEqual(S.normalize({ members: [], lane: -3 }).lane, 0);
+  assert.strictEqual(S.normalize({ members: [], lane: 2.7 }).lane, 2);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');

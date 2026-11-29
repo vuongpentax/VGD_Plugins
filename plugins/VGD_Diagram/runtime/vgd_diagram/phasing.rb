@@ -13,26 +13,34 @@ module VGD
       KEY = 'segments'.freeze
       FORMAT = 1
 
-      # segments: danh sách segment (members là entityID trong phiên hiện tại).
-      # pid_of: hàm entityID -> persistent_id, hoặc nil nếu không có.
-      # Trả về {'format', 'segments', 'missing'}: missing là số cấu kiện không ghi được (không tìm thấy persistent_id).
-      def encode(segments, pid_of)
+      # Một thành viên segment là một nhóm cấu kiện (cùng tên, nhiều bản) hoặc một mục "g<pid>-<pid>" giữ nguyên
+      # các bản nằm ngoài phạm vi đang chọn (để lưu lại không mất dữ liệu). Trong model, mỗi thành viên lưu là
+      # {"pids": [...]} (persistent_id của từng bản).
+      #
+      # encode: pids_for.call(key) trả về danh sách persistent_id của nhóm có khóa key (trong phạm vi hiện tại).
+      # Trả về {'format', 'segments', 'missing'}: missing là số bản không ghi được (không còn trong model).
+      def encode(segments, pids_for)
         missing = 0
         rows = segments.map do |segment|
           members = []
-          Array(segment['members']).each do |id|
-            pid = pid_of.call(id)
-            if pid then members << pid else missing += 1 end
+          Array(segment['members']).each do |member|
+            pids = member_pids(member, pids_for)
+            if pids.empty?
+              missing += 1
+            else
+              members << { 'pids' => pids }
+            end
           end
           segment.merge('members' => members)
         end
         { 'format' => FORMAT, 'segments' => rows, 'missing' => missing }
       end
 
-      # data: kết quả đọc từ model (hoặc nil). entity_id_of: hàm persistent_id -> entityID, hoặc nil nếu cấu kiện không còn.
-      # Cấu kiện không tìm thấy (đã xóa, gộp nhóm, mở file khác) bị bỏ khỏi segment và được đếm trong 'missing'; không đoán thay.
-      # Ném ArgumentError nếu định dạng không đọc được (để giao diện báo rõ, không làm hỏng model).
-      def decode(data, entity_id_of)
+      # decode: resolve.call(pid) trả về nil (không còn trong model) hoặc [entityID, khóa nhóm hoặc nil].
+      # Thành viên có bản trong phạm vi đang chọn thành khóa nhóm (số). Thành viên ngoài phạm vi thành chuỗi "g...".
+      # Bản không còn trong model bị bỏ và đếm trong 'missing'; không đoán thay.
+      # Ném ArgumentError nếu định dạng không đọc được (để giao diện báo rõ, model không bị đổi).
+      def decode(data, resolve)
         return { 'segments' => [], 'missing' => 0 } if data.nil?
         unless data.is_a?(Hash) && data['format'] == FORMAT && data['segments'].is_a?(Array)
           raise ArgumentError, 'Dữ liệu chuyển động trong model không đọc được (định dạng khác phiên bản này).'
@@ -40,13 +48,29 @@ module VGD
         missing = 0
         rows = data['segments'].map do |segment|
           members = []
-          Array(segment['members']).each do |pid|
-            id = entity_id_of.call(pid)
-            if id then members << id else missing += 1 end
+          Array(segment['members']).each do |member|
+            pids = member_list(member)
+            found = pids.map { |pid| [pid, resolve.call(pid)] }
+            alive = found.reject { |_pid, hit| hit.nil? }
+            missing += pids.size - alive.size
+            next if alive.empty?
+            key = alive.map { |_pid, hit| hit[1] }.compact.first
+            members << (key || ('g' + alive.map(&:first).join('-')))
           end
           segment.merge('members' => members)
         end
         { 'segments' => rows, 'missing' => missing }
+      end
+
+      def member_list(member)
+        return Array(member['pids']).map(&:to_i) if member.is_a?(Hash)
+        return [] unless member.is_a?(String) && member.start_with?('g')
+        member[1..].split('-').map(&:to_i)
+      end
+
+      def member_pids(member, pids_for)
+        return member.start_with?('g') ? member_list(member) : pids_for.call(member) if member.is_a?(String)
+        Array(pids_for.call(member))
       end
 
       # Đọc chuỗi JSON từ thuộc tính của model. Trả về Hash hoặc nil nếu chưa có dữ liệu.
