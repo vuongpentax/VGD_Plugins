@@ -126,7 +126,6 @@ Các điểm dưới đây mâu thuẫn với quyết định đã chốt hoặc
 7. **Ghi định danh cấu kiện**. Plugin hiện dùng `entityID`, mã này đổi khi sao chép. Segment cần định danh bền qua lần lưu và mở lại. Kế hoạch đề xuất `persistent_id`, nhưng chưa kiểm tra đã có trong SketchUp 2022 hay chưa (quy tắc tương thích). Phải kiểm tra trước khi viết dữ liệu.
 8. **Công thức cascading chưa đủ**. Kế hoạch viết "chồng lấn theo tham số overlap" nhưng không nói cách tính. Đề xuất: đặt `item_dur` (thời gian bay của một cấu kiện) trong khoảng `[thời lượng / N, thời lượng]`. Bước giữa hai cấu kiện là `step = (thời lượng − item_dur) / (N − 1)`, nên cấu kiện cuối kết thúc đúng lúc `start + thời lượng`. Khi `item_dur = thời lượng / N` là nối tiếp; khi `item_dur = thời lượng` là đồng loạt. Một thanh trượt "Chồng lên nhau" từ 0 đến 1 phủ được cả ba kiểu. Lưu ý: khi `N = 1` phải tránh chia cho 0.
 9. **Chia quá nhiều việc vào một bản phát hành**. Sáu giai đoạn trong một đợt là rủi ro lớn. Chia thành các bản nhỏ dưới đây, mỗi bản có RBZ để bạn thử.
-10. **Phụ thuộc vào plugin khác** (T+_cabinet, T+_COMBINE, T+_CLEANER). Repo không có các plugin này. Chỉ có `VGD_Cabinet`, `VGD_Cabinet_Draw`. Cần bạn xác nhận (câu hỏi trong mục 5). Quy tắc của repo: không sửa plugin khác, chỉ đọc qua nhóm và component.
 
 ## 4. Roadmap đề xuất (đã sửa)
 
@@ -168,8 +167,7 @@ Mỗi bản có RBZ, tăng số phiên bản theo quy tắc repo, README và tes
 2. **ffmpeg:** không dùng (khuyến nghị, đúng như 0.12.0), hay thêm tùy chọn để ghép MP4 nếu máy có ffmpeg?
 3. **Nhiều làn trên timeline:** một làn đủ cho đợt đầu (khuyến nghị), hay cần nhiều làn ngay?
 4. **Bước thành segment:** bước hiện tại trở thành segment mặc định (khuyến nghị, không làm rối người dùng), hay giữ hai khái niệm riêng?
-5. **Plugin tương thích:** "T+_cabinet", "T+_COMBINE", "T+_CLEANER" có phải `VGD_Cabinet` và `VGD_Cabinet_Draw` không, hay là plugin khác chưa có trong repo?
-6. **Mẫu tham khảo** (đã hẹn ở mục trước): gửi khi sẵn sàng.
+5. **Mẫu tham khảo** (đã hẹn ở mục trước): gửi khi sẵn sàng.
 
 ## 5a. Quyết định đã chốt (chủ dự án)
 
@@ -187,7 +185,7 @@ Mỗi bản có RBZ, tăng số phiên bản theo quy tắc repo, README và tes
 
 **Rủi ro của thứ tự mới:** 0.19.0 gộp timeline nhiều làn với segment. Đây là bản lớn nhất của roadmap. Nếu thấy khó thử, tách 0.19.0 thành hai bản: (a) segment trên một làn, rồi (b) thêm làn.
 
-**Câu hỏi còn mở:** tên "T+_cabinet / T+_COMBINE / T+_CLEANER" (xem câu hỏi 5 ở mục 5) và mẫu tham khảo của D5 (chưa nhận).
+**Câu hỏi còn mở:** mẫu tham khảo giao diện D5. Trang hướng dẫn chính thức trả về lỗi 403 khi đọc tự động; cần bạn dán nội dung hoặc gửi ảnh chụp.
 
 ## 5b. Việc chưa xác minh
 
