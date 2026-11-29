@@ -492,6 +492,48 @@ check('đảo chiều đổi người chạy đầu: trục X tăng dần, đả
   assert.deepStrictEqual(S.schedule(Object.assign({}, seg, { reverse: true }), centers).map((i) => i.key), [3, 2, 1]);
 });
 
+check('segment: khoảng cách bay mặc định null (tự tính); số dương giữ nguyên; số không, âm, chữ về null', () => {
+  assert.strictEqual(S.normalize({ members: [] }).distance, null);
+  assert.strictEqual(S.normalize({ members: [], distance: 2500 }).distance, 2500);
+  [0, -5, 'abc', NaN, Infinity].forEach((v) => assert.strictEqual(S.normalize({ members: [], distance: v }).distance, null, String(v)));
+});
+
+check('timeline: đặt khoảng cách bay rồi trả về tự tính (null)', () => {
+  const segs = base();
+  const r = T.setMotion(segs, 's1', { distance: 1500 });
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(T.find(r.segments, 's1').distance, 1500);
+  const back = T.setMotion(r.segments, 's1', { distance: null });
+  assert.ok(back.ok);
+  assert.strictEqual(T.find(back.segments, 's1').distance, null);
+});
+
+check('timeline: từ chối khoảng cách 0, âm, chữ, rỗng, quá lớn', () => {
+  const segs = base();
+  [0, -1, 'abc', '', 1e7, NaN].forEach((v) => assert.strictEqual(T.setMotion(segs, 's1', { distance: v }).ok, false, String(v)));
+});
+
+check('timeline: đổi ẩn / hiện trước và sau, chỉ đổi mục được nêu', () => {
+  const segs = base();
+  const before = T.find(segs, 's1').visibility;
+  const r = T.setMotion(segs, 's1', { afterEnd: !before.afterEnd });
+  assert.ok(r.ok);
+  const v = T.find(r.segments, 's1').visibility;
+  assert.strictEqual(v.afterEnd, !before.afterEnd);
+  assert.strictEqual(v.beforeStart, before.beforeStart);
+  const both = T.setMotion(segs, 's1', { beforeStart: !before.beforeStart, afterEnd: before.afterEnd });
+  assert.strictEqual(T.find(both.segments, 's1').visibility.beforeStart, !before.beforeStart);
+});
+
+check('timeline: từ chối ẩn / hiện không phải bật hoặc tắt, không đổi mảng cũ', () => {
+  const segs = base();
+  const snapshot = JSON.stringify(segs);
+  assert.strictEqual(T.setMotion(segs, 's1', { beforeStart: 'yes' }).ok, false);
+  assert.strictEqual(T.setMotion(segs, 's1', { afterEnd: 1 }).ok, false);
+  T.setMotion(segs, 's1', { afterEnd: false, distance: 500 });
+  assert.strictEqual(JSON.stringify(segs), snapshot);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');

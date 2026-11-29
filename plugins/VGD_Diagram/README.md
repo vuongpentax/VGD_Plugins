@@ -1,8 +1,17 @@
-# VGD Diagram 0.19.0-beta.5
+# VGD Diagram 0.19.0-beta.6
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.6 (khoảng cách bay theo đơn vị SketchUp, ẩn / hiện trước và sau).** Thay đổi so với 0.19.0-beta.5. Trong thuộc tính segment thêm:
+
+- **Khoảng cách bay:** ô số kèm đơn vị của file SketchUp đang mở (Model Info > Units: mm, cm, m, in, ft) và ô **Tự động**. Tự động là cách tính cũ (đẩy ra khỏi tâm cộng nửa kích thước cấu kiện). Bỏ tích Tự động thì ô số mở, lấy số tự tính làm điểm xuất phát để sửa; mọi cấu kiện trong segment bay đúng khoảng cách đó. Nhập dấu phẩy hoặc dấu chấm đều được; chữ, số 0, số âm bị từ chối và báo. Mẫu **Theo Tách rời** không dùng ô này (dùng khoảng cách ở mục Tách rời), nên ô bị khóa.
+- **Hiện cấu kiện:** hai ô **Trước khi bắt đầu** và **Sau khi kết thúc**. Mặc định như D5: mẫu đi vào ẩn trước, hiện sau; mẫu rời đi hiện sẵn trước.
+- **Ruby:** `Dialog.length_unit` đọc đơn vị chiều dài của model và gửi `onUnits` mỗi lần làm mới. Không đọc được thì dùng mm. Dữ liệu 3D và dữ liệu lưu trong model luôn là mm; đơn vị chỉ để hiển thị và nhập.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 418 (Chromium): khóa ô khi dùng Theo Tách rời, nhập 2000 mm bay đúng 2000 mm theo +Z, đổi đơn vị m, ft, in (1,5 m = 1500 mm; 1500 mm hiện 4,92 ft; 10 in = 254 mm), đơn vị lạ bị bỏ qua, nhập chữ và số 0 bị từ chối, ẩn hiện trước và sau. `dev/test_anim.cjs` 61, `dev/test_tree.rb` 68. Đã thử phá phần khoảng cách và đơn vị: 8 test bắt được lỗi.
+- **Chưa làm:** mẫu Pop In, Pop Out, Implode; đồng bộ bảng Thứ tự lắp với timeline.
+- **Chưa kiểm tra trong SketchUp thật:** `model.options['UnitsOptions']['LengthUnit']` trả đúng mã đơn vị (0 in, 1 ft, 2 mm, 3 cm, 4 m) trên SketchUp 2022 trở lên; chỉ mới thử bằng đối tượng giả lập. Định dạng hiển thị dạng "feet và inch" của SketchUp được hiện thành feet thập phân.
 
 **0.19.0-beta.5 (nhịp, easing, sắp xếp theo trục).** Thay đổi so với 0.19.0-beta.4. Trong thuộc tính segment (cột phải), dưới Mẫu chuyển động, thêm:
 

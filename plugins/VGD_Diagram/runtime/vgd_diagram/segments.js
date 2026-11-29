@@ -57,6 +57,7 @@
       lane: Math.max(0, Math.floor(finiteOr(source.lane, 0))),
       easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
       template: Object.prototype.hasOwnProperty.call(TEMPLATES, source.template) ? source.template : 'part',
+      distance: finiteOr(source.distance, 0) > 0 ? Number(source.distance) : null, // khoảng cách bay (mm); null = tự tính. Chỉ dùng cho mẫu khác "part"
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
         afterEnd: typeof vis.afterEnd === 'boolean' ? vis.afterEnd : DEFAULTS.afterEnd

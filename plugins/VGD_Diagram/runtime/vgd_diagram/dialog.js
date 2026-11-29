@@ -1653,7 +1653,20 @@
     if (!template || template.dir === null) return explodedOffset(part, factor);
     if (factor <= 0) return new THREE.Vector3();
     var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
-    return direction.multiplyScalar(explodeDistance(part, direction, { distance: null }) * factor);
+    return direction.multiplyScalar(explodeDistance(part, direction, { distance: seg.distance }) * factor);
+  }
+
+  // Khoảng cách bay tự tính (mm) lớn nhất trong các cấu kiện của segment: giá trị khởi đầu khi người dùng bỏ ô Tự động.
+  function autoDistanceOf(seg) {
+    var template = VGDSegments.TEMPLATES[seg.template];
+    if (!view || !template || template.dir === null) return 0;
+    var biggest = 0;
+    view.parts.forEach(function (part) {
+      if (seg.members.indexOf(keyOfPart(part)) === -1) return;
+      var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
+      biggest = Math.max(biggest, explodeDistance(part, direction, { distance: null }));
+    });
+    return biggest;
   }
 
   // Đặt vị trí và hiện / ẩn mọi mảnh theo timeline ở thời điểm t. Dùng chung cho khung 3D (đồng hồ) và video.
@@ -2627,6 +2640,13 @@
   var tlSort = document.getElementById('tl-sort');
   var tlReverse = document.getElementById('tl-reverse');
   var tlInterval = document.getElementById('tl-interval');
+  var tlDistance = document.getElementById('tl-distance');
+  var tlDistanceAuto = document.getElementById('tl-distance-auto');
+  var tlDistanceUnit = document.getElementById('tl-distance-unit');
+  var tlBefore = document.getElementById('tl-before');
+  var tlAfter = document.getElementById('tl-after');
+  var UNIT_MM = { mm: 1, cm: 10, m: 1000, 'in': 25.4, ft: 304.8 }; // đơn vị chiều dài của file SketchUp -> mm (đơn vị dữ liệu 3D)
+  var modelUnit = 'mm';     // đơn vị đang dùng của model, do Ruby gửi (onUnits)
   var tlIntervalValue = document.getElementById('tl-interval-value');
   var tlButtons = {
     add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
@@ -2725,6 +2745,15 @@
     tlReverse.checked = seg.reverse;
     tlInterval.value = String(seg.interval);
     tlIntervalValue.textContent = secondsText(seg.interval);
+    var ownDistance = seg.template !== 'part'; // mẫu "Theo Tách rời" dùng khoảng cách ở mục Tách rời
+    tlDistanceUnit.textContent = modelUnit;
+    tlDistanceAuto.checked = seg.distance === null;
+    tlDistanceAuto.disabled = !ownDistance;
+    tlDistance.disabled = !ownDistance || seg.distance === null;
+    tlDistance.value = seg.distance === null ? '' : secondsText(seg.distance / UNIT_MM[modelUnit]);
+    tlDistance.placeholder = ownDistance ? 'Tự động' : 'Theo Tách rời';
+    tlBefore.checked = seg.visibility.beforeStart;
+    tlAfter.checked = seg.visibility.afterEnd;
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.template === seg.template));
     });
@@ -3003,6 +3032,27 @@
   tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
   tlInterval.addEventListener('input', function () { tlIntervalValue.textContent = secondsText(Number(tlInterval.value)); });
   tlInterval.addEventListener('change', function () { segMotion({ interval: tlInterval.value }, 'Đã đổi nhịp.'); });
+  tlBefore.addEventListener('change', function () { segMotion({ beforeStart: tlBefore.checked }, tlBefore.checked ? 'Cấu kiện hiện trước khi bắt đầu.' : 'Cấu kiện ẩn trước khi bắt đầu.'); });
+  tlAfter.addEventListener('change', function () { segMotion({ afterEnd: tlAfter.checked }, tlAfter.checked ? 'Cấu kiện hiện sau khi kết thúc.' : 'Cấu kiện ẩn sau khi kết thúc.'); });
+  // Khoảng cách nhập theo đơn vị của file SketchUp (dấu phẩy hoặc dấu chấm), lưu bằng mm.
+  tlDistance.addEventListener('change', function () {
+    var text = tlDistance.value.trim().replace(',', '.');
+    var value = /^\d+(\.\d+)?$/.test(text) ? Number(text) : NaN;
+    var seg = segSelectedObject();
+    if (!seg) return;
+    if (!isFinite(value)) {
+      setStatus('Khoảng cách phải là số lớn hơn 0 (đơn vị ' + modelUnit + ').', true);
+      renderInspector();
+      return;
+    }
+    segMotion({ distance: value * UNIT_MM[modelUnit] }, 'Đã đổi khoảng cách bay.');
+  });
+  tlDistanceAuto.addEventListener('change', function () {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    if (tlDistanceAuto.checked) segMotion({ distance: null }, 'Khoảng cách bay tự động.');
+    else segMotion({ distance: Math.round(autoDistanceOf(seg)) || 1000 }, 'Khoảng cách bay đặt tay; sửa số trong ô.');
+  });
 
   tlTemplates.addEventListener('click', function (event) {
     var button = event.target.closest ? event.target.closest('button[data-template]') : null;
@@ -3236,6 +3286,11 @@
     },
     onVideo: function (data) {
       exportVideo(data.format || 'webm');
+    },
+    onUnits: function (data) {
+      if (!UNIT_MM[data.unit] || data.unit === modelUnit) return;
+      modelUnit = data.unit;
+      renderInspector();
     },
     onVersion: function (data) {
       document.getElementById('ver').textContent = 'Phiên bản ' + data.version;

@@ -80,6 +80,16 @@ module VGD
         ModelIO.read_entities(scope_entities(model))
       end
 
+      # Đơn vị chiều dài của file SketchUp đang mở (cài đặt Model Info > Units), để giao diện hiện khoảng cách đúng đơn vị đó.
+      # Không đọc được thì dùng mm (đơn vị trong dữ liệu 3D).
+      LENGTH_UNITS = { 0 => 'in', 1 => 'ft', 2 => 'mm', 3 => 'cm', 4 => 'm' }.freeze
+
+      def length_unit(model)
+        LENGTH_UNITS.fetch(model.options['UnitsOptions']['LengthUnit'], 'mm')
+      rescue StandardError
+        'mm'
+      end
+
       def push_tree
         model = Sketchup.active_model
         entities = scope_entities(model)
@@ -87,6 +97,7 @@ module VGD
         tree = numbered_tree(model, entities, scene)
         send_js('onTree', 'nodes' => tree, 'message' => scope_message(entities, tree))
         send_js('onScene', scene)
+        send_js('onUnits', 'unit' => length_unit(model))
         push_segments(model, entities)
       end
 

@@ -1873,6 +1873,71 @@ function check(name, ok) {
     check('hoàn tác: bỏ lần đổi cách sắp xếp gần nhất, ô Sắp xếp về Trục X', (await page.evaluate(() => window.VGD.__timeline().undo)) === undoBefore - 1 && (await page.locator('#tl-sort').inputValue()) === 'x');
     await page.evaluate(() => window.VGD.reset());
 
+    // Khoảng cách bay theo đơn vị của file SketchUp, ẩn / hiện trước và sau
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'pm', name: 'Ba tấm', start: 0, duration: 3, members: [61, 62, 65], lane: 0 },
+      { id: 'pz', name: 'Nóc', start: 4, duration: 1, members: [63], lane: 1 }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="pm"]').click();
+    const seg0 = () => page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'pm'));
+    const statusText = () => page.locator('#status').textContent();
+    check('khoảng cách: mẫu "Theo Tách rời" thì ô khoảng cách và ô Tự động bị khóa (dùng mục Tách rời)',
+      (await page.locator('#tl-distance').isDisabled()) && (await page.locator('#tl-distance-auto').isDisabled()) && (await page.locator('#tl-distance').getAttribute('placeholder')) === 'Theo Tách rời');
+    await page.locator('[data-template="drop"]').click();
+    check('khoảng cách: chọn Rơi xuống thì ô Tự động mở và đang tích, ô số khóa', !(await page.locator('#tl-distance-auto').isDisabled()) && (await page.locator('#tl-distance-auto').isChecked()) && (await page.locator('#tl-distance').isDisabled()));
+    await page.locator('#tl-distance-auto').uncheck();
+    const startValue = await page.locator('#tl-distance').inputValue();
+    check('khoảng cách: bỏ Tự động thì ô số mở, lấy số tự tính làm điểm xuất phát (lớn hơn 0)', !(await page.locator('#tl-distance').isDisabled()) && parseFloat(startValue.replace(',', '.')) > 0 && (await seg0()).distance > 0, startValue);
+    check('khoảng cách: đơn vị mặc định là mm', (await page.locator('#tl-distance-unit').textContent()) === 'mm');
+    await page.locator('#tl-distance').fill('2000');
+    await page.locator('#tl-distance').dispatchEvent('change');
+    check('khoảng cách: nhập 2000 (mm) thì lưu 2000 vào segment', (await seg0()).distance === 2000);
+    await page.locator('#tp-start').click();
+    await page.waitForTimeout(80);
+    pz = await pose();
+    check('khoảng cách: ở đầu timeline tấm đầu cách chỗ lắp đúng 2000 mm theo +Z (Rơi xuống)', Math.abs(pz[0].delta[2] - 2000) < 1 && Math.abs(pz[0].delta[0]) < 0.01, JSON.stringify(pz[0]));
+    await page.evaluate(() => window.VGD.onUnits({ unit: 'm' }));
+    check('đơn vị m: nhãn đổi thành m và ô số hiện 2 (2000 mm)', (await page.locator('#tl-distance-unit').textContent()) === 'm' && (await page.locator('#tl-distance').inputValue()) === '2');
+    await page.locator('#tl-distance').fill('1,5');
+    await page.locator('#tl-distance').dispatchEvent('change');
+    check('đơn vị m: nhập 1,5 (dấu phẩy) thì lưu 1500 mm', (await seg0()).distance === 1500);
+    await page.evaluate(() => window.VGD.onUnits({ unit: 'ft' }));
+    check('đơn vị ft: 1500 mm hiện 4,92', (await page.locator('#tl-distance').inputValue()) === '4,92');
+    await page.evaluate(() => window.VGD.onUnits({ unit: 'in' }));
+    await page.locator('#tl-distance').fill('10');
+    await page.locator('#tl-distance').dispatchEvent('change');
+    check('đơn vị in: nhập 10 inch thì lưu 254 mm', Math.abs((await seg0()).distance - 254) < 0.001);
+    await page.evaluate(() => window.VGD.onUnits({ unit: 'dặm' })); // đơn vị lạ bị bỏ qua
+    check('đơn vị lạ: giữ đơn vị cũ', (await page.locator('#tl-distance-unit').textContent()) === 'in');
+    await page.locator('#tl-distance').fill('abc');
+    await page.locator('#tl-distance').dispatchEvent('change');
+    check('khoảng cách: nhập chữ thì báo lỗi và giữ số cũ', (await statusText()).includes('Khoảng cách phải là số') && Math.abs((await seg0()).distance - 254) < 0.001);
+    await page.locator('#tl-distance').fill('0');
+    await page.locator('#tl-distance').dispatchEvent('change');
+    check('khoảng cách: nhập 0 bị từ chối, giữ số cũ', Math.abs((await seg0()).distance - 254) < 0.001 && (await statusText()).includes('Khoảng cách'));
+    await page.evaluate(() => window.VGD.onUnits({ unit: 'mm' }));
+    await page.locator('#tl-distance-auto').check();
+    check('khoảng cách: tích lại Tự động thì về null và ô số khóa', (await seg0()).distance === null && (await page.locator('#tl-distance').isDisabled()));
+
+    check('ẩn hiện: mẫu đi vào thì mặc định ẩn trước, hiện sau', !(await page.locator('#tl-before').isChecked()) && (await page.locator('#tl-after').isChecked()));
+    pz = await atSecond(4.5); // sau khi segment "Ba tấm" kết thúc
+    check('ẩn hiện: hiện sau khi kết thúc thì ba tấm vẫn hiện', pz[0].visible && pz[1].visible && pz[4].visible);
+    await page.locator('#tl-after').uncheck();
+    pz = await atSecond(4.5);
+    check('ẩn hiện: bỏ "Sau khi kết thúc" thì ba tấm biến mất sau khi chạy xong, tấm khác không bị ảnh hưởng',
+      !(await seg0()).visibility.afterEnd && !pz[0].visible && !pz[1].visible && !pz[4].visible && pz[3].visible);
+    await page.locator('#tl-after').check();
+    await page.locator('#tl-before').check();
+    await page.locator('#tp-start').click();
+    await page.waitForTimeout(80);
+    pz = await pose();
+    check('ẩn hiện: tích "Trước khi bắt đầu" thì tấm chưa tới giờ vẫn hiện ở vị trí tách', (await seg0()).visibility.beforeStart === true && pz[4].visible && pz[4].offset > 1);
+    await page.locator('#tl-before').uncheck();
+    await page.waitForTimeout(80);
+    pz = await pose();
+    check('ẩn hiện: bỏ tích thì tấm chưa tới giờ ẩn lại', !pz[4].visible);
+    await page.evaluate(() => window.VGD.reset());
+
     const stageWidth = () => page.evaluate(() => document.querySelector('.view-stage').getBoundingClientRect().width);
     const w0 = await stageWidth();
     await page.locator('#hide-left').click();

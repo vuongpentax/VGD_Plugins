@@ -181,6 +181,13 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tpl-grid button[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 .tl-inspector select{width:100%;box-sizing:border-box}
 .tl-check{flex-direction:row !important;align-items:center;gap:6px !important;color:var(--vgd-text) !important}
+.tl-sub{color:var(--vgd-muted);font-size:12px}
+.tl-distance{display:flex;flex-direction:column;gap:3px}
+.tl-distance-row{display:flex;align-items:center;gap:6px}
+.tl-distance-row input[type=text]{width:72px;flex:none}
+.tl-distance-row .tl-check{margin-left:auto}
+.tl-visibility{border:1px solid var(--vgd-border);border-radius:6px;padding:2px 6px 4px;margin:0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tl-visibility legend{color:var(--vgd-muted);font-size:12px;padding:0 4px}
 .tl-interval-row{display:flex;align-items:center;gap:8px}
 .tl-interval-row input[type=range]{flex:1;min-width:0;accent-color:var(--vgd-accent)}
 .tl-interval-row .count{min-width:34px;text-align:right}

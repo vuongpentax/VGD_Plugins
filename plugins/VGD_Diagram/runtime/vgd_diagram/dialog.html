@@ -98,6 +98,13 @@
         <label class="wide tl-check" title="Chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ)"><input type="checkbox" id="tl-reverse" class="vgd-checkbox"> Đảo chiều</label>
         <label class="wide">Nhịp <span class="tl-interval-row"><input type="range" id="tl-interval" min="0" max="1" step="0.01" aria-label="Nhịp: 0 là nối tiếp, 1 là đồng loạt"><span id="tl-interval-value" class="count">0,50</span></span>
           <span class="tl-scale"><span>Nối tiếp</span><span>Đồng loạt</span></span></label>
+        <div class="wide tl-distance"><span class="tl-sub">Khoảng cách bay</span>
+          <span class="tl-distance-row"><input id="tl-distance" type="text" inputmode="decimal" aria-label="Khoảng cách bay"><span id="tl-distance-unit" class="count">mm</span>
+          <label class="tl-check"><input type="checkbox" id="tl-distance-auto" class="vgd-checkbox"> Tự động</label></span></div>
+        <fieldset class="tl-visibility wide"><legend>Hiện cấu kiện</legend>
+          <label class="tl-check"><input type="checkbox" id="tl-before" class="vgd-checkbox"> Trước khi bắt đầu</label>
+          <label class="tl-check"><input type="checkbox" id="tl-after" class="vgd-checkbox"> Sau khi kết thúc</label>
+        </fieldset>
         <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend><div id="tl-members"></div></fieldset>
       </div>
     </div>

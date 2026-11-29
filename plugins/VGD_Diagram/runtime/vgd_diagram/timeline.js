@@ -12,6 +12,7 @@
   var DEFAULT_DURATION = 3;
   var MIN_DURATION = 0.2; // như segments.js
   var NAME_LIMIT = 60;
+  var MAX_DISTANCE = 1000000;   // mm; chặn số nhập nhầm quá lớn
 
   function round(value) {
     return Math.round(value * 100) / 100; // 0,01 giây
@@ -111,7 +112,8 @@
     }) };
   }
 
-  // Đổi nhịp, easing, cách sắp xếp, đảo chiều. patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse}.
+  // Đổi nhịp, easing, cách sắp xếp, đảo chiều, khoảng cách bay (mm, null = tự tính), ẩn / hiện trước và sau.
+  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd}.
   // Giá trị sai bị từ chối (không âm thầm đưa về mặc định như normalize), để giao diện báo được.
   function setMotion(segments, id, patch) {
     var seg = find(segments, id);
@@ -130,6 +132,18 @@
       if (S.SORTS.indexOf(patch.sort) === -1) return refused('Cách sắp xếp không có trong danh sách.');
       next.sort = patch.sort;
     }
+    if ('distance' in patch) {
+      var distance = patch.distance === null ? null : Number(patch.distance);
+      if (distance !== null && (patch.distance === '' || !isFinite(distance) || distance <= 0 || distance > MAX_DISTANCE)) return refused('Khoảng cách phải lớn hơn 0 và không quá 1.000.000 mm.');
+      next.distance = distance;
+    }
+    var visibility = {};
+    ['beforeStart', 'afterEnd'].forEach(function (key) {
+      if (key in patch) visibility[key] = patch[key];
+    });
+    var visibilityKeys = Object.keys(visibility);
+    if (visibilityKeys.some(function (key) { return typeof visibility[key] !== 'boolean'; })) return refused('Hiện hoặc ẩn phải là bật hoặc tắt.');
+    if (visibilityKeys.length) next.visibility = Object.assign({}, seg.visibility, visibility);
     if ('reverse' in patch) {
       if (typeof patch.reverse !== 'boolean') return refused('Đảo chiều phải là bật hoặc tắt.');
       next.reverse = patch.reverse;

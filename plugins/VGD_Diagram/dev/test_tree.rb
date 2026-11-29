@@ -318,6 +318,15 @@ check 'CSV: không còn ô nào bắt đầu bằng = + - @', ['=SUM(A1)', '+84 
 check 'CSV: tên bình thường giữ nguyên', risky_csv.include?(',Bình thường,')
 check 'CSV: tên nguy hiểm có dấu phẩy vẫn đặt trong ngoặc kép', T.csv(T.number(T.build([raw(510, '=a,b')]), [510])).include?("\"'=a,b\"")
 
+# 15. Đơn vị chiều dài của file SketchUp (để hiện khoảng cách bay đúng đơn vị)
+UnitsModel = Struct.new(:options)
+{ 0 => 'in', 1 => 'ft', 2 => 'mm', 3 => 'cm', 4 => 'm' }.each do |code, unit|
+  check "đơn vị chiều dài: mã #{code} là #{unit}", D.length_unit(UnitsModel.new({ 'UnitsOptions' => { 'LengthUnit' => code } })) == unit
+end
+check 'đơn vị chiều dài: mã lạ thì dùng mm', D.length_unit(UnitsModel.new({ 'UnitsOptions' => { 'LengthUnit' => 9 } })) == 'mm'
+check 'đơn vị chiều dài: model không có tùy chọn đơn vị thì dùng mm', D.length_unit(UnitsModel.new({})) == 'mm'
+check 'đơn vị chiều dài: model giả lập không có options thì dùng mm', D.length_unit(Object.new) == 'mm'
+
 puts
 puts $fail.empty? ? "TẤT CẢ ĐẠT (#{$pass})" : "CÓ #{$fail.size} LỖI: #{$fail.inspect}"
 exit($fail.empty? ? 0 : 1)
