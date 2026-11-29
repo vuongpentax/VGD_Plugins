@@ -77,3 +77,102 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 ## Nhật ký
 
 - 0.17.0-beta.2: sửa lỗi khung 3D bị kéo giãn và lệch ô khung khi mở Tùy chọn xuất hoặc đổi cỡ cửa sổ (nguyên nhân: bộ vẽ chỉ được đặt lại khi cửa sổ đổi cỡ, không khi khung 3D đổi cỡ; nay theo dõi bằng `ResizeObserver`).
+
+---
+
+# Roadmap v2: chuyển động theo bước, kiểu D5 Render (chờ chốt)
+
+Nguồn: bản phân tích video "Phasing Animation" của D5 Render (bản tóm tắt bạn dán vào, chưa đối chiếu với video gốc: các mốc thời gian trong bản tóm tắt chưa được kiểm tra) và bản kế hoạch 6 giai đoạn đi kèm. Mục này đối chiếu hai nguồn đó với code hiện tại (0.17.0-beta.2) và đề xuất lại thứ tự làm.
+
+## 1. D5 làm gì (tóm tắt, bằng ngôn ngữ thường)
+
+1. Gom nhiều cấu kiện lại thành một **segment** (một "đoạn chuyển động").
+2. Chọn một **mẫu chuyển động** cho segment: rơi xuống (drop), trồi lên (rise), bung ra (explode), hiện dần (appear)...
+3. Chỉnh **thời điểm bắt đầu và thời lượng** của segment trên thanh thời gian (timeline). Kéo để dời, kéo hai đầu để đổi độ dài, nhấn đúp để đổi tên.
+4. Quyết định **thứ tự** cấu kiện chạy: tự sắp theo tọa độ (trục X, Y, Z) hoặc kéo tay.
+5. Quyết định **nhịp**: đồng loạt (simultaneous), chồng nhau mượt (cascading), hay nối đuôi (sequential). Ba kiểu này là ba điểm trên cùng một thanh trượt.
+6. Quyết định **ẩn/hiện trước và sau** khi segment chạy, **khoảng cách** dịch chuyển, và **hiệu ứng phụ** (xoay, nhún).
+7. **Solo play**: xem riêng một segment, trong khi vẫn xoay camera tự do.
+
+Bước 1 của D5 (xuất nhóm từ phần mềm dựng hình sang D5 bằng LiveSync) **không áp dụng cho VGD**: plugin đọc thẳng nhóm và component đang có trong SketchUp.
+
+## 2. VGD đã có gì, thiếu gì
+
+| Khái niệm D5 | Hiện trạng VGD (0.17.0) | Ghi chú |
+| --- | --- | --- |
+| Segment (nhóm cấu kiện) | Có một phần: "bước" = các nhóm cùng số thứ tự | Bước là segment với sắp xếp theo thứ tự đã nhập |
+| Nhịp cascading / sequential / simultaneous | **Đã có về toán**: `timing()` có `fly` (thời gian bay) và `stagger` (khoảng cách giữa hai bước). Chế độ "Chồng lên nhau" chính là cascading; "Nối tiếp" là sequential có nghỉ | Đây là cùng một công thức với IntervalScheduler trong kế hoạch. Thiếu chế độ đồng loạt, và chưa có thanh trượt gộp ba chế độ |
+| Mẫu (drop, rise, explode, appear) | Chỉ có một kiểu: bay từ vị trí tách về chỗ lắp | Tách rời (explode) có sẵn; drop/rise/appear chưa có |
+| Sắp xếp theo trục / từ tâm ra | Chưa có. Thứ tự chạy do người dùng nhập | Thêm được bằng cách sắp `part.center` trong JS |
+| Ẩn/hiện trước và sau | Chưa có. Cấu kiện luôn hiện | Cần thêm cờ cho từng segment |
+| Khoảng cách dịch chuyển | Có, theo từng cụm (khoảng cách mm, hướng) | Đổi tên sang "distance" của segment |
+| Xoay, nhún (hiệu ứng phụ) | Chưa có | |
+| Timeline nhiều làn, kéo segment, đổi tên, menu chuột phải | Chưa có (đây là Đợt 2 trong roadmap editor) | |
+| Solo play | Chưa có. Phát lắp ráp đã chạy trong khung xem trước, nên làm solo là việc nhỏ | |
+| Xem trước trong cửa sổ plugin | Có | Đúng quyết định đã chốt |
+
+**Kết luận:** phần lõi "nhịp thời gian" gần như đã có. Việc còn lại chủ yếu là mô hình dữ liệu segment, mẫu chuyển động, ẩn/hiện trước sau, sắp xếp, hiệu ứng phụ và giao diện timeline.
+
+## 3. Những điểm trong kế hoạch 6 giai đoạn cần sửa
+
+Các điểm dưới đây mâu thuẫn với quyết định đã chốt hoặc với quy tắc của repo. Nếu làm đúng như kế hoạch, sẽ phải làm lại.
+
+1. **Ghi chuyển động lên cấu kiện trong SketchUp** (giai đoạn 1, 3, 5, 6: `base_transformation`, nhân ma trận, xoay quanh tâm, solo play khi xoay camera). Trái với quy tắc "chỉ đọc model" và quyết định "xem trước trong cửa sổ plugin". Đề xuất: bỏ hẳn. Toàn bộ tính toán chuyển động làm trong JavaScript (three.js), Ruby chỉ lưu và đọc dữ liệu segment.
+2. **Bộ tính toán chuyển động viết bằng Ruby**, gọi mỗi khung hình. Mỗi khung phải đi qua Ruby và trình duyệt, rất chậm trên model lớn, và kế hoạch cũng phải thêm đoạn đệm (cache) để bù. Đề xuất: bộ tính toán là hàm thuần trong JS (`SegmentEvaluator`), dùng chung cho xem trước, phát và video. Viết test bằng Node, không cần mở SketchUp hay trình duyệt, nên chạy nhanh.
+3. **ffmpeg** (giai đoạn 6). Bạn đã yêu cầu bỏ ffmpeg hoàn toàn ở 0.12.0. Kế hoạch đưa lại. Cần bạn chốt (câu hỏi 2 ở mục 5).
+4. **Xuất chuỗi PNG** (giai đoạn 6). Đã có video dựng từng khung (WebM) và ảnh theo bước. PNG chuỗi làm tệp rất lớn mà không thêm giá trị cho đối tượng dùng. Cần bạn chốt (có cần không).
+5. **Namespace `VGD::DiagramAnim`**. Đề xuất giữ `VGD::Diagram`: một plugin, một namespace. Tạo namespace mới sẽ làm rối tên và trùng lặp menu, trái quy ước repo.
+6. **Hai khái niệm thứ tự song song** (`order` của bước hiện tại và `VGD_DiagramPhasing` của segment). Dễ lệch nhau và khó hiểu với người dùng. Đề xuất: **segment thay cho bước**; mỗi bước hiện tại tự động thành một segment với sắp xếp "theo thứ tự nhập" và nhịp "Chồng lên nhau" hoặc "Nối tiếp" như đang có. Dữ liệu `order` cũ vẫn đọc được.
+7. **Ghi định danh cấu kiện**. Plugin hiện dùng `entityID`, mã này đổi khi sao chép. Segment cần định danh bền qua lần lưu và mở lại. Kế hoạch đề xuất `persistent_id`, nhưng chưa kiểm tra đã có trong SketchUp 2022 hay chưa (quy tắc tương thích). Phải kiểm tra trước khi viết dữ liệu.
+8. **Công thức cascading chưa đủ**. Kế hoạch viết "chồng lấn theo tham số overlap" nhưng không nói cách tính. Đề xuất: đặt `item_dur` (thời gian bay của một cấu kiện) trong khoảng `[thời lượng / N, thời lượng]`. Bước giữa hai cấu kiện là `step = (thời lượng − item_dur) / (N − 1)`, nên cấu kiện cuối kết thúc đúng lúc `start + thời lượng`. Khi `item_dur = thời lượng / N` là nối tiếp; khi `item_dur = thời lượng` là đồng loạt. Một thanh trượt "Chồng lên nhau" từ 0 đến 1 phủ được cả ba kiểu. Lưu ý: khi `N = 1` phải tránh chia cho 0.
+9. **Chia quá nhiều việc vào một bản phát hành**. Sáu giai đoạn trong một đợt là rủi ro lớn. Chia thành các bản nhỏ dưới đây, mỗi bản có RBZ để bạn thử.
+10. **Phụ thuộc vào plugin khác** (T+_cabinet, T+_COMBINE, T+_CLEANER). Repo không có các plugin này. Chỉ có `VGD_Cabinet`, `VGD_Cabinet_Draw`. Cần bạn xác nhận (câu hỏi trong mục 5). Quy tắc của repo: không sửa plugin khác, chỉ đọc qua nhóm và component.
+
+## 4. Roadmap đề xuất (đã sửa)
+
+Mỗi bản có RBZ, tăng số phiên bản theo quy tắc repo, README và test đi kèm. Chưa xác minh trong SketchUp thật cho đến khi bạn thử.
+
+**Bản 0.18.0: mô hình segment và bộ tính toán (chưa đổi giao diện lớn)**
+- Dữ liệu segment (`VGD_DiagramPhasing`, chỉ ghi khi bấm Lưu). Bước cũ tự động thành segment mặc định. Dữ liệu cũ vẫn mở được.
+- `SegmentEvaluator` thuần JS: sắp xếp theo thứ tự nhập, theo trục X, Y, Z, và theo tâm ra ngoài; nhịp đồng loạt, chồng lên nhau, nối tiếp.
+- **Kiểm tra:** `dev/test_anim.cjs` (Node, không cần trình duyệt). Các trường hợp: `N = 1`; cấu kiện cuối kết thúc đúng `start + thời lượng`; không có cấu kiện nào vượt ra ngoài thanh segment; sắp theo trục cho thứ tự đúng.
+- **Kiểm tra Ruby:** dữ liệu đọc lại giống lúc ghi; model không đổi vị trí cấu kiện (so sánh transformation trước và sau).
+
+**Bản 0.19.0: mẫu chuyển động, ẩn/hiện, khoảng cách**
+- Mẫu drop, rise, explode, appear. Khoảng cách theo segment.
+- Ẩn/hiện trước khi bắt đầu và sau khi kết thúc.
+- Nút Solo play cho từng segment (xem riêng một segment trong khung xem trước).
+- **Kiểm tra:** trạng thái của từng cấu kiện tại thời điểm t (node). Solo phát đúng segment, không phát các segment khác.
+
+**Bản 0.20.0: timeline nhiều làn và thao tác segment** (chỉ làm nếu bạn chốt có nhiều làn)
+- Kéo segment để dời, kéo hai đầu để đổi độ dài, nhấn đúp để đổi tên, menu chuột phải (nhân bản, cắt, đảo chiều, xóa).
+- Trùng với Đợt 2 của roadmap editor: làm chung một lần, không làm hai lần.
+- **Kiểm tra:** `dev/test_ui.cjs` (kéo thả, đổi tên, menu).
+
+**Bản 0.21.0: hiệu ứng phụ**
+- Xoay quanh tâm riêng của từng cấu kiện (tính trong JS, không đổi model). Góc ngẫu nhiên cố định theo cấu kiện để không giật khi kéo thanh thời gian.
+- Nhún kích thước (scale bounce) khi kết thúc.
+- **Kiểm tra:** node, kiểm tra góc quay đúng tâm.
+
+**Bản 0.22.0: chọn nhóm thông minh trên SketchUp**
+- Chọn trực tiếp trên khung nhìn SketchUp, lấy nhóm và component cấp ngoài cùng, bỏ cạnh và mặt rời.
+- Làm rõ tên plugin cần tương thích trước khi làm.
+
+**Sau đó (chỉ khi bạn yêu cầu)**
+- Xuất ảnh chuỗi PNG. Video WebM và MP4 đã có.
+- Phát chuyển động ngay trong khung nhìn chính của SketchUp. Đây là việc riêng, rủi ro cao (phải đổi vị trí thật, hoàn tác, khóa, lồng nhóm), cần duyệt riêng.
+
+## 5. Câu hỏi cần bạn chốt
+
+1. **Chuyển động trong SketchUp:** chỉ trong cửa sổ plugin (khuyến nghị, đúng quyết định trước), hay để mục riêng sau này?
+2. **ffmpeg:** không dùng (khuyến nghị, đúng như 0.12.0), hay thêm tùy chọn để ghép MP4 nếu máy có ffmpeg?
+3. **Nhiều làn trên timeline:** một làn đủ cho đợt đầu (khuyến nghị), hay cần nhiều làn ngay?
+4. **Bước thành segment:** bước hiện tại trở thành segment mặc định (khuyến nghị, không làm rối người dùng), hay giữ hai khái niệm riêng?
+5. **Plugin tương thích:** "T+_cabinet", "T+_COMBINE", "T+_CLEANER" có phải `VGD_Cabinet` và `VGD_Cabinet_Draw` không, hay là plugin khác chưa có trong repo?
+6. **Mẫu tham khảo** (đã hẹn ở mục trước): gửi khi sẵn sàng.
+
+## 5b. Việc chưa xác minh
+
+- Mốc thời gian trong bản phân tích video chưa được đối chiếu với video gốc.
+- `persistent_id` có trong SketchUp 2022 không, và có ổn định qua lần lưu không: chưa kiểm tra.
+- Mọi hành vi trong hộp thoại SketchUp thật: chưa xác minh.
