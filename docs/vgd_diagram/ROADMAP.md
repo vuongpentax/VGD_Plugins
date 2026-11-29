@@ -284,6 +284,15 @@ Mỗi bản có RBZ, tăng số phiên bản, README và test. Chưa xác minh t
 2. **Đơn vị khoảng cách:** theo đơn vị của file SketchUp đang hoạt động (`model.options` đơn vị). Lưu nội bộ bằng mm như hiện tại; chuyển sang đơn vị hiển thị khi nhập và xuất.
 3. **Pop và Implode:** để sau 0.21.0, khi phần co giãn kích thước đã kiểm tra.
 
+**Quyết định bổ sung cho 0.19.0 (đã chốt):**
+- **Timeline là nguồn chính** của segment (cấu kiện, thời điểm, thời lượng, nhịp, easing). Bảng "Thứ tự lắp" đọc và ghi qua segment, không còn là nguồn riêng.
+- **Một cấu kiện được nằm trong nhiều segment** (nhân bản rồi chạy lại). Vì vậy không còn mô hình "mỗi nhóm một số thứ tự".
+
+**Hệ quả cần xử lý trong 0.19.0:**
+- Chuyển dữ liệu cũ: khi mở model chưa có segment, các bước hiện tại thành segment bằng `fromLegacySteps` (đã có, đã test).
+- Thuộc tính `order` cũ trên từng nhóm: giữ để đọc dữ liệu cũ; khi lưu segment, không ghi `order` nữa (chỉ ghi `VGD_DiagramPhasing`).
+- Mã định danh: `persistent_id`. Khi cấu kiện không tìm thấy (đã xóa, gộp nhóm), báo rõ trong hộp thoại và bỏ khỏi segment, không tự đoán.
+
 **Việc kỹ thuật còn mở trước 0.18.0:** kiểm tra API định danh cấu kiện bền qua lần lưu (`persistent_id`) có trong SketchUp 2022 không. Phải kiểm tra trước khi ghi dữ liệu segment.
 
 ## 5. Việc cần bạn chốt
