@@ -26,6 +26,22 @@
       <div id="unassigned" class="unassigned-box"></div>
       </div>
     </section>
+    <section class="panel" id="panel-scenes">
+      <button type="button" id="tab-scenes" class="panel-head" aria-expanded="true" aria-controls="scenes-wrap"><span class="chev" aria-hidden="true"></span>Scene</button>
+      <div id="scenes-wrap" class="scenes-wrap" role="region" aria-labelledby="tab-scenes">
+        <div class="scenes-tools">
+          <button type="button" id="sc-add" title="Lưu góc nhìn đang xem và các nhóm đang ẩn thành một scene mới">+ Scene</button>
+          <button type="button" id="sc-update" disabled title="Ghi góc nhìn và nhóm đang ẩn hiện tại đè lên scene đang chọn">Cập nhật</button>
+          <button type="button" id="sc-dup" disabled title="Nhân bản scene đang chọn">Nhân bản</button>
+          <button type="button" id="sc-del" disabled title="Xóa scene đang chọn">Xóa</button>
+          <button type="button" id="sc-undo" disabled title="Bỏ thao tác gần nhất trong danh sách scene">Hoàn tác</button>
+          <button type="button" id="sc-showall" disabled title="Hiện lại mọi nhóm đang ẩn trong khung 3D">Hiện tất cả</button>
+        </div>
+        <ul id="sc-list" class="sc-list" aria-label="Danh sách scene"></ul>
+        <p id="sc-empty" class="empty">Xoay khung 3D tới góc cần lưu (ẩn bớt nhóm bằng nút mắt trong Cây nếu muốn) rồi bấm + Scene.</p>
+        <div class="sc-foot"><span id="sc-info" class="count" role="status"></span><button type="button" id="sc-save" class="primary" disabled title="Ghi các scene vào model (chỉ khi bấm mới ghi)">Lưu scene</button></div>
+      </div>
+    </section>
     <div class="side-foot"><button type="button" id="save" class="primary" disabled onclick="VGD.saveOrders()">Lưu thứ tự</button></div>
   </section>
   <div class="splitter" id="split-left" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột cây" tabindex="0"></div>
@@ -280,6 +296,7 @@
 <script src="vgd-theme/vgd-theme.js"></script>
 <script src="segments.js"></script>
 <script src="timeline.js"></script>
+<script src="scenes.js"></script>
 <script src="mp4mux.js"></script>
 <script src="dialog.js"></script>
 </body></html>

@@ -11,6 +11,7 @@ module VGD
 
       DICT = 'VGD_DiagramPhasing'.freeze
       KEY = 'segments'.freeze
+      SCENES_KEY = 'scenes'.freeze # Scene (góc nhìn + nhóm đang ẩn): khóa riêng, không đụng segment
       FORMAT = 1
 
       # Một thành viên segment là một nhóm cấu kiện (cùng tên, nhiều bản) hoặc một mục "g<pid>-<pid>" giữ nguyên
@@ -60,6 +61,44 @@ module VGD
           segment.merge('members' => members)
         end
         { 'segments' => rows, 'missing' => missing }
+      end
+
+      # Scene: mỗi scene có 'hidden' (nhóm đang ẩn, cùng kiểu thành viên như segment). Dùng lại encode / decode qua trường 'members'.
+      def encode_scenes(scenes, pids_for)
+        rows = scenes.map { |scene| scene.reject { |k, _| k == 'hidden' }.merge('members' => Array(scene['hidden'])) }
+        data = encode(rows, pids_for)
+        { 'format' => FORMAT, 'scenes' => data['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'missing' => data['missing'] }
+      end
+
+      def decode_scenes(data, resolve)
+        return { 'scenes' => [], 'missing' => 0 } if data.nil?
+        unless data.is_a?(Hash) && data['format'] == FORMAT && data['scenes'].is_a?(Array)
+          raise ArgumentError, 'Dữ liệu Scene trong model không đọc được (định dạng khác phiên bản này).'
+        end
+        rows = data['scenes'].map { |scene| rename_members(scene, 'hidden', 'members') }
+        out = decode({ 'format' => FORMAT, 'segments' => rows }, resolve)
+        { 'scenes' => out['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'missing' => out['missing'] }
+      end
+
+      def rename_members(row, from, to)
+        row.reject { |k, _| k == from }.merge(to => Array(row[from]))
+      end
+
+      def read_scenes(model)
+        raw = model.get_attribute(DICT, SCENES_KEY)
+        return nil if raw.nil? || raw.to_s.empty?
+        JSON.parse(raw)
+      rescue JSON::ParserError
+        raise ArgumentError, 'Dữ liệu Scene trong model bị hỏng (không đọc được JSON).'
+      end
+
+      def write_scenes(model, data)
+        model.start_operation('VGD Diagram: scene', true)
+        model.set_attribute(DICT, SCENES_KEY, JSON.generate(data))
+        model.commit_operation
+      rescue StandardError
+        model.abort_operation
+        raise
       end
 
       # Chia segment đã giải mã thành (hiện, ẩn). Segment chỉ có thành viên ngoài phạm vi đang chọn (khóa "g...") thuộc về

@@ -2777,6 +2777,154 @@ function check(name, ok) {
   await page.waitForTimeout(250);
   }
 
+  {
+  // ---- Scene (beta.16): góc nhìn + nhóm đang ẩn, ảnh thu nhỏ, lưu trong model ----
+  await page.setViewportSize({ width: 1040, height: 780 });
+  await page.waitForTimeout(250);
+  const cube16 = (x, y, z, w) => {
+    const v = [[x, y, z], [x + w, y, z], [x + w, y + w, z], [x, y + w, z], [x, y, z + w], [x + w, y, z + w], [x + w, y + w, z + w], [x, y + w, z + w]];
+    const f = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 5, 1], [0, 4, 5], [1, 6, 2], [1, 5, 6], [2, 7, 3], [2, 6, 7], [3, 4, 0], [3, 7, 4]];
+    return f.flatMap((t) => t.flatMap((i) => v[i]));
+  };
+  const names16 = ['Đáy', 'Hông', 'Nóc'];
+  const tree16 = { nodes: [
+    { key: 100, name: 'Tủ', count: 1, ids: [100], order: null, mixed: false, number: null, children: names16.map((name, i) => ({ key: 71 + i, name, count: 1, ids: [71 + i], order: i + 1, mixed: false, number: i + 1, children: [] })) }
+  ] };
+  const scene16 = { truncated: false, parts: names16.map((name, i) => ({ id: 71 + i, name, order: i + 1, positions: cube16(i * 600, 0, 0, 400) })) };
+  const sc = () => page.evaluate(() => window.VGD.__scenes());
+  await page.evaluate((d) => window.VGD.onTree(d), tree16);
+  await page.evaluate((d) => window.VGD.onScene(d), scene16);
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], missing: 0 }));
+  await page.waitForTimeout(200);
+  check('scene: thẻ Scene gập sẵn (hai bảng Cây và Thứ tự lắp giữ nguyên chỗ)', (await page.locator('#tab-scenes').getAttribute('aria-expanded')) === 'false');
+  await page.locator('#tab-scenes').click();
+  check('scene: mở thẻ thì thấy danh sách trống kèm hướng dẫn, Lưu scene khóa', !(await page.locator('#sc-empty').isHidden()) && (await page.locator('#sc-save').isDisabled()) && (await page.locator('.sc-row').count()) === 0);
+  check('scene: Cập nhật, Nhân bản, Xóa khóa khi chưa chọn scene', (await page.locator('#sc-update').isDisabled()) && (await page.locator('#sc-dup').isDisabled()) && (await page.locator('#sc-del').isDisabled()));
+
+  // Nút mắt trong Cây
+  check('ẩn nhóm: mỗi nhóm có hình học và nhóm cha của nó có nút mắt', (await page.locator('#tree .eye').count()) === 4);
+  await page.locator('#tree .eye[data-key="72"]').click();
+  check('ẩn nhóm: bấm mắt Hông thì nhóm đó ẩn (nút bật, dòng mờ), "Hiện tất cả" bật', (await sc()).hidden.join() === '72' && (await page.locator('#tree .eye[data-key="72"]').getAttribute('aria-pressed')) === 'true' && !(await page.locator('#sc-showall').isDisabled()));
+  await page.locator('#tree .eye[data-key="100"]').click();
+  check('ẩn nhóm: bấm mắt nhóm cha thì ẩn mọi nhóm con (đang ẩn một phần thì ẩn nốt)', (await sc()).hidden.sort().join() === '71,72,73');
+  await page.locator('#tree .eye[data-key="100"]').click();
+  check('ẩn nhóm: bấm lần nữa thì hiện lại cả ba', (await sc()).hidden.length === 0);
+  await page.locator('#tree .eye[data-key="72"]').click();
+  // Thêm scene
+  await page.locator('#sc-add').click();
+  let st = await sc();
+  check('scene: + Scene lưu góc nhìn, nhóm đang ẩn (Hông) và ảnh thu nhỏ jpeg; chọn sẵn scene mới; chưa lưu thì Lưu scene bật', st.scenes.length === 1 && st.scenes[0].name === 'Scene 1' && st.scenes[0].hidden.join() === '72' && /^data:image\/jpeg;base64,/.test(st.scenes[0].thumb) && st.scenes[0].thumb.length > 300 && st.selected === st.scenes[0].id && st.dirty && !(await page.locator('#sc-save').isDisabled()), JSON.stringify([st.scenes.length, st.scenes[0] && st.scenes[0].hidden, st.scenes[0] && st.scenes[0].thumb.length]));
+  // Khung 3D thật sự không vẽ nhóm ẩn: ảnh thu nhỏ cùng góc nhìn khác nhau khi hiện / ẩn Hông, và giống nhau khi trở lại cùng trạng thái
+  const thumb0 = (await sc()).scenes[0].thumb;
+  await page.locator('#sc-showall').click();
+  await page.locator('#sc-update').click();
+  const thumbAll = (await sc()).scenes[0].thumb;
+  await page.locator('#tree .eye[data-key="72"]').click();
+  await page.locator('#sc-update').click();
+  const thumbBack = (await sc()).scenes[0].thumb;
+  check('ẩn nhóm: ảnh thu nhỏ khi hiện đủ khác khi ẩn Hông, và ẩn lại thì giống ảnh ban đầu', thumbAll !== thumb0 && thumbBack === thumb0, [thumb0.length, thumbAll.length, thumbBack.length].join());
+  check('scene: hàng scene có ảnh thu nhỏ, tên và được tô sáng (khớp góc nhìn hiện tại)', (await page.locator('.sc-row .sc-thumb').getAttribute('src')).startsWith('data:image/jpeg') && (await page.locator('.sc-row.active').count()) === 1);
+  check('scene: danh sách đã có scene thì ẩn dòng hướng dẫn', await page.locator('#sc-empty').isHidden());
+
+  // Scene thứ hai: góc nhìn khác, hiện hết
+  await page.locator('#viewpoint').selectOption('back_left');
+  await page.locator('#sc-showall').click();
+  await page.waitForTimeout(100);
+  check('scene: đổi góc nhìn và hiện tất cả thì scene 1 hết được tô sáng', (await page.locator('.sc-row.active').count()) === 0);
+  await page.locator('#sc-add').click();
+  st = await sc();
+  const view2 = await page.evaluate(() => window.VGD.__debug().viewState);
+  check('scene: scene 2 nhớ góc nhìn mới và không có nhóm ẩn', st.scenes.length === 2 && st.scenes[1].name === 'Scene 2' && st.scenes[1].hidden.length === 0 && Math.abs(st.scenes[1].theta - view2.theta) < 1e-9 && st.scenes[0].theta !== st.scenes[1].theta);
+
+  // Bấm scene để áp dụng
+  await page.locator('.sc-row').nth(0).click();
+  await page.waitForTimeout(150);
+  const view1 = await page.evaluate(() => window.VGD.__debug().viewState);
+  st = await sc();
+  check('scene: bấm scene 1 thì khung 3D về đúng góc nhìn đã lưu và ẩn lại đúng nhóm Hông', Math.abs(view1.theta - st.scenes[0].theta) < 1e-9 && Math.abs(view1.dist - st.scenes[0].dist) < 1e-6 && st.hidden.join() === '72' && st.selected === st.scenes[0].id);
+  check('scene: bấm scene thì nút mắt của Hông bật lại và scene đó được tô sáng', (await page.locator('#tree .eye[data-key="72"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('.sc-row.active').count()) === 1 && (await page.locator('.sc-row').nth(0).getAttribute('class')).includes('active'));
+  await page.locator('.sc-row').nth(1).click();
+  check('scene: bấm scene 2 thì hiện lại mọi nhóm', (await sc()).hidden.length === 0);
+
+  // Cập nhật theo góc nhìn hiện tại
+  await page.locator('.sc-row').nth(0).click();
+  await page.locator('#viewpoint').selectOption('front_right');
+  await page.locator('#tree .eye[data-key="73"]').click();
+  await page.locator('#sc-update').click();
+  st = await sc();
+  const view3 = await page.evaluate(() => window.VGD.__debug().viewState);
+  check('scene: Cập nhật ghi đè góc nhìn và nhóm ẩn (Hông + Nóc) nhưng giữ tên và vị trí', st.scenes[0].name === 'Scene 1' && Math.abs(st.scenes[0].theta - view3.theta) < 1e-9 && st.scenes[0].hidden.sort().join() === '72,73' && st.scenes.length === 2);
+
+  // Đổi tên, nhân bản, sắp xếp, xóa, hoàn tác
+  await page.locator('.sc-row').nth(0).locator('.sc-name').dblclick();
+  await page.locator('.sc-name-input').fill('Mặt trước');
+  await page.locator('.sc-name-input').press('Enter');
+  check('scene: bấm đúp tên để đổi tên, Enter xác nhận', (await sc()).scenes[0].name === 'Mặt trước');
+  await page.locator('.sc-row').nth(0).locator('.sc-name').dblclick();
+  await page.locator('.sc-name-input').fill('Scene 2');
+  await page.locator('.sc-name-input').press('Enter');
+  check('scene: đổi sang tên đã có thì bị từ chối, tên cũ giữ nguyên, báo lý do', (await sc()).scenes[0].name === 'Mặt trước' && (await page.locator('#status').textContent()).includes('Đã có scene'));
+  await page.locator('.sc-row').nth(0).locator('.sc-name').dblclick();
+  await page.locator('.sc-name-input').fill('Bỏ qua');
+  await page.locator('.sc-name-input').press('Escape');
+  check('scene: Esc khi đổi tên thì giữ tên cũ', (await sc()).scenes[0].name === 'Mặt trước');
+  await page.locator('.sc-row').nth(0).click();
+  await page.locator('#sc-dup').click();
+  st = await sc();
+  check('scene: Nhân bản chèn bản sao ngay sau bản gốc, tên "(2)", cùng góc nhìn', st.scenes.map((x) => x.name).join('|') === 'Mặt trước|Mặt trước (2)|Scene 2' && st.scenes[1].theta === st.scenes[0].theta && st.selected === st.scenes[1].id);
+  await page.locator('.sc-row').nth(1).locator('.sc-up').click();
+  check('scene: nút ▲ đưa scene lên trước', (await sc()).scenes.map((x) => x.name).join('|') === 'Mặt trước (2)|Mặt trước|Scene 2');
+  await page.locator('.sc-row').nth(0).locator('.sc-down').click();
+  check('scene: nút ▼ đưa scene xuống sau', (await sc()).scenes.map((x) => x.name).join('|') === 'Mặt trước|Mặt trước (2)|Scene 2');
+  await page.locator('#tab-tree').click(); // ba thẻ cùng mở thì danh sách scene chật: gập Cây và Thứ tự lắp để thấy cả ba hàng
+  await page.locator('#tab-steps').click();
+  await page.waitForTimeout(150);
+  const from16 = await page.locator('.sc-row').nth(2).boundingBox();
+  const to16 = await page.locator('.sc-row').nth(0).boundingBox();
+  await page.mouse.move(from16.x + 90, from16.y + from16.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from16.x + 90, from16.y + from16.height / 2 - 8, { steps: 4 });
+  await page.mouse.move(to16.x + 90, to16.y + to16.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const afterDrag = (await sc()).scenes.map((x) => x.name).join('|');
+  check('scene: kéo thả hàng để đổi chỗ (Scene 2 lên đầu): ' + afterDrag, afterDrag === 'Scene 2|Mặt trước|Mặt trước (2)');
+  await page.locator('.sc-row').nth(1).click();
+  await page.locator('#sc-del').click();
+  check('scene: Xóa bỏ scene đang chọn; nút Hoàn tác lấy lại', (await sc()).scenes.length === 2 && !(await page.locator('#sc-undo').isDisabled()));
+  await page.locator('#sc-undo').click();
+  check('scene: Hoàn tác trả lại scene đã xóa đúng chỗ cũ', (await sc()).scenes.map((x) => x.name).join('|') === 'Scene 2|Mặt trước|Mặt trước (2)');
+  await page.locator('#tab-tree').click();
+  await page.locator('#tab-steps').click();
+
+  // Lưu
+  await page.evaluate(() => { window.__calls.length = 0; });
+  await page.locator('#sc-save').click();
+  const savedScenes = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_scenes').pop());
+  const rows16 = JSON.parse(typeof savedScenes.args[0] === 'string' ? savedScenes.args[0] : JSON.stringify(savedScenes.args[0])).scenes;
+  check('scene: Lưu scene gửi đủ 3 scene (góc nhìn, nhóm ẩn, ảnh) sang Ruby và hết dấu chưa lưu', rows16.length === 3 && rows16.every((x) => x.thumb && Array.isArray(x.hidden) && Array.isArray(x.target)) && !(await sc()).dirty && (await page.locator('#sc-save').isDisabled()));
+
+  // Nạp từ model và làm mới
+  await page.evaluate((list) => window.VGD.onScenes({ scenes: list, missing: 2 }), rows16);
+  await page.waitForTimeout(100);
+  check('scene: nạp từ model thì hiện đủ, không đánh dấu chưa lưu, báo số nhóm ẩn không còn', (await page.locator('.sc-row').count()) === 3 && !(await sc()).dirty && (await page.locator('#status').textContent()).includes('2 nhóm ẩn'));
+  await page.locator('#sc-add').click();
+  await page.evaluate((list) => window.VGD.onScenes({ scenes: list, missing: 0 }), rows16);
+  check('scene: làm mới khi còn thay đổi chưa lưu thì báo bỏ thay đổi và đọc lại từ model', (await sc()).scenes.length === 3 && (await page.locator('#status').textContent()).includes('bỏ các thay đổi scene'));
+  await page.evaluate(() => window.VGD.onScenesError({ message: 'Dữ liệu Scene hỏng' }));
+  check('scene: dữ liệu hỏng thì khóa lưu và thêm, báo lỗi', (await sc()).blocked && (await page.locator('#sc-save').isDisabled()) && (await page.locator('#sc-add').isDisabled()));
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], missing: 0 }));
+  await page.evaluate((d) => window.VGD.onTree(d), tree16);
+  check('scene: làm mới cây thì bỏ trạng thái ẩn (khóa nhóm cũ không còn nghĩa)', (await sc()).hidden.length === 0);
+
+  // Nhóm ẩn không ảnh hưởng ảnh xuất
+  await page.locator('#tree .eye[data-key="71"]').click();
+  await page.evaluate((d) => window.VGD.onScene(d), scene16);
+  check('scene: nhóm ẩn chỉ áp dụng cho khung 3D chính (mọi mảnh vẫn hiện cho ảnh, video, timeline và chọn)', (await page.evaluate(() => window.VGD.__pose().filter((p) => p.visible).length)) === 3);
+  await page.locator('#tab-scenes').click();
+  await page.setViewportSize({ width: 980, height: 760 });
+  await page.waitForTimeout(250);
+  }
+
   check('không có lỗi JavaScript trên trang', errors.length === 0);
   await browser.close();
   console.log('');

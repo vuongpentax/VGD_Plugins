@@ -187,6 +187,54 @@ check('số bước (step) của segment được lưu và đọc lại nguyên 
   expect(back[0]['step'] == 3 && back[1]['step'].nil?, back.inspect)
 end
 
+# ---- Scene (góc nhìn + nhóm đang ẩn), lưu riêng khỏi segment ----
+check('scene: nhóm ẩn lưu bằng persistent_id, đọc lại thành khóa nhóm; trường khác giữ nguyên') do
+  scenes = [{ 'id' => 'sc1', 'name' => 'Mặt trước', 'theta' => 0.8, 'phi' => 1.1, 'dist' => 5000, 'target' => [1, 2, 3], 'hidden' => [7, 'g50-51'], 'thumb' => 'data:image/jpeg;base64,AA' }]
+  data = VGD::Diagram::Phasing.encode_scenes(scenes, ->(key) { key == 7 ? [700, 701] : [] })
+  expect(data['scenes'][0]['hidden'] == [{ 'pids' => [700, 701] }, { 'pids' => [50, 51] }], data.inspect)
+  expect(!data['scenes'][0].key?('members'), 'không để lộ trường members')
+  back = VGD::Diagram::Phasing.decode_scenes(JSON.parse(JSON.generate(data)), ->(pid) { pid == 700 ? [pid, 7] : (pid == 50 || pid == 51 ? [pid, nil] : nil) })
+  row = back['scenes'][0]
+  expect(row['name'] == 'Mặt trước' && row['target'] == [1, 2, 3] && row['thumb'] == 'data:image/jpeg;base64,AA', row.inspect)
+  expect(row['hidden'] == [7, 'g50-51'], row['hidden'].inspect)
+end
+
+check('scene: nhóm ẩn không còn trong model bị bỏ và đếm; dữ liệu khác định dạng báo lỗi rõ') do
+  scenes = [{ 'id' => 'sc1', 'name' => 'a', 'hidden' => [9] }]
+  data = VGD::Diagram::Phasing.encode_scenes(scenes, ->(_key) { [] })
+  expect(data['missing'] == 1 && data['scenes'][0]['hidden'] == [], data.inspect)
+  expect(VGD::Diagram::Phasing.decode_scenes(nil, ->(_p) { nil })['scenes'] == [])
+  begin
+    VGD::Diagram::Phasing.decode_scenes({ 'format' => 99, 'scenes' => [] }, ->(_p) { nil })
+    expect(false, 'phải báo lỗi')
+  rescue ArgumentError => error
+    expect(error.message.include?('Scene'), error.message)
+  end
+end
+
+check('scene: ghi và đọc trong một thao tác, KHÔNG đụng segment đã lưu (hai khóa riêng)') do
+  model = FakeModel.new
+  VGD::Diagram::Phasing.write(model, { 'format' => 1, 'segments' => [{ 'id' => 'a' }], 'missing' => 0 })
+  before = model.get_attribute(VGD::Diagram::Phasing::DICT, VGD::Diagram::Phasing::KEY)
+  VGD::Diagram::Phasing.write_scenes(model, { 'format' => 1, 'scenes' => [{ 'id' => 'sc1' }], 'missing' => 0 })
+  expect(model.get_attribute(VGD::Diagram::Phasing::DICT, VGD::Diagram::Phasing::KEY) == before, 'segment bị đổi')
+  expect(VGD::Diagram::Phasing.read_scenes(model)['scenes'] == [{ 'id' => 'sc1' }])
+  expect(VGD::Diagram::Phasing.read_scenes(FakeModel.new).nil?)
+  expect(model.ops.last == [:commit], model.ops.inspect)
+end
+
+check('scene: ghi lỗi thì hủy thao tác, model giữ nguyên') do
+  model = FakeModel.new
+  model.fail_next_write!
+  begin
+    VGD::Diagram::Phasing.write_scenes(model, { 'format' => 1, 'scenes' => [] })
+    expect(false, 'phải báo lỗi')
+  rescue StandardError => error
+    expect(error.message == 'lỗi giả lập khi ghi', error.message)
+  end
+  expect(model.ops.last == [:abort], model.ops.inspect)
+end
+
 # ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
 check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
   rows = [

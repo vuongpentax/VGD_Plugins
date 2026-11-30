@@ -32,7 +32,7 @@ main.workspace{--w-left:230px;--w-right:240px;flex:1;display:grid;grid-template-
 .panel-head:hover:not(:disabled){color:var(--vgd-accent-strong)}
 .chev{width:6px;height:6px;border-right:2px solid var(--vgd-muted);border-bottom:2px solid var(--vgd-muted);transform:rotate(45deg) translate(-2px,-2px);flex:none;transition:transform 150ms}
 .panel-head[aria-expanded="false"] .chev{transform:rotate(-45deg)}
-.tree-wrap[hidden],.steps-wrap[hidden]{display:none}
+.tree-wrap[hidden],.steps-wrap[hidden],.scenes-wrap[hidden]{display:none}
 
 /* Bảng thứ tự lắp: mỗi bước là một thẻ; thả vào thẻ = cùng bước, thả vào khe giữa các thẻ = bước mới */
 .steps-wrap{--field:var(--vgd-bg);flex:1;display:flex;flex-direction:column;gap:6px;min-height:60px;overflow-y:auto;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);padding:6px}
@@ -234,3 +234,22 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .options-box{border:0;padding:0;background:transparent}
 .props-card .export-group{flex-wrap:wrap}
 
+
+/* Scene: danh sách ảnh thu nhỏ + tên; nút mắt trong Cây ẩn / hiện nhóm trong khung 3D */
+.scenes-wrap{--field:var(--vgd-bg);flex:1;display:flex;flex-direction:column;gap:6px;min-height:60px;overflow-y:auto;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);padding:6px}
+.scenes-tools{display:flex;gap:6px;flex-wrap:wrap}
+.scenes-tools button,.sc-row button{padding:2px 8px;font-size:12px}
+.sc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;min-height:0;overflow-y:auto}
+.sc-row{display:flex;align-items:center;gap:6px;padding:3px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-bg);cursor:pointer}
+.sc-row.selected{border-color:var(--vgd-accent)}
+.sc-row.active .sc-name::after{content:" ●";color:var(--vgd-accent)}
+.sc-row.over{outline:2px dashed var(--vgd-accent);outline-offset:-2px}
+.sc-thumb{flex:none;width:64px;height:36px;border-radius:5px;background:var(--vgd-tint);object-fit:cover}
+.sc-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-name-input{flex:1;min-width:0}
+.sc-move{display:flex;flex-direction:column;gap:2px}
+.sc-move button{padding:0 6px;line-height:1.1}
+.sc-foot{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.eye{flex:none;width:22px;padding:0;border:0;background:transparent;color:var(--vgd-text);cursor:pointer;line-height:1}
+.eye[aria-pressed="true"]{color:var(--vgd-muted);text-decoration:line-through}
+.row.is-hidden .name{color:var(--vgd-muted);text-decoration:line-through}

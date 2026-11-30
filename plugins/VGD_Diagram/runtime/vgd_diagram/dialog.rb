@@ -41,6 +41,7 @@ module VGD
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
         callback('save_orders') { |json| save_orders(JSON.parse(json).fetch('changes')) }
         callback('save_segments') { |json| save_segments(JSON.parse(json).fetch('segments')) }
+        callback('save_scenes') { |json| save_scenes(JSON.parse(json).fetch('scenes')) }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
         callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
@@ -108,6 +109,7 @@ module VGD
         send_js('onScene', scene)
         send_js('onUnits', 'unit' => length_unit(model))
         push_segments(model, entities)
+        push_scenes(model, entities)
       end
 
       # Segment chuyển động đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
@@ -139,6 +141,33 @@ module VGD
         data = Phasing.encode(Phasing.merge_hidden(segments, @hidden_segments || []), pids_for)
         busy { Phasing.write(model, data) }
         send_js('onToast', 'message' => segments_message(segments.size, data['missing']))
+      end
+
+      # Scene (góc nhìn + nhóm đang ẩn) đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
+      def push_scenes(model, entities)
+        keys = node_keys_by_entity(ModelIO.read_entities(entities))
+        resolve = lambda do |pid|
+          entity = model.find_entity_by_persistent_id(pid)
+          entity && [entity.entityID, keys[entity.entityID]]
+        end
+        decoded = Phasing.decode_scenes(Phasing.read_scenes(model), resolve)
+        send_js('onScenes', 'scenes' => decoded['scenes'], 'missing' => decoded['missing'])
+      rescue ArgumentError => error
+        send_js('onScenesError', 'message' => error.message)
+      end
+
+      # Ghi scene vào model: khóa nhóm ẩn -> persistent_id của từng bản trong phạm vi đang chọn.
+      def save_scenes(scenes)
+        model = Sketchup.active_model
+        entities = scope_entities(model)
+        tree = ModelIO.read_entities(entities)
+        pids_for = lambda do |key|
+          node = Tree.find(tree, key)
+          node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
+        end
+        data = Phasing.encode_scenes(scenes, pids_for)
+        busy { Phasing.write_scenes(model, data) }
+        send_js('onToast', 'message' => "Đã lưu #{scenes.size} scene. Dùng Ctrl+Z để hoàn tác.")
       end
 
       def segments_message(count, missing)

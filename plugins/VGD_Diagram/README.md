@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.15
+# VGD Diagram 0.19.0-beta.16
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.16 (Scene: lưu và chuyển nhanh góc nhìn).** Thay đổi so với 0.19.0-beta.15.
+
+- **Thẻ Scene** (cột trái, gập sẵn, mở bằng tiêu đề **Scene**): một scene lưu **góc nhìn 3D** (xoay, zoom, pan) và **các nhóm đang ẩn**, kèm **ảnh thu nhỏ**. **+ Scene** lưu từ khung 3D đang xem; bấm một scene để khung 3D về đúng góc và ẩn đúng nhóm; **Cập nhật** ghi đè scene đang chọn theo góc đang xem; **Nhân bản**, **Xóa**, **Hoàn tác**; bấm đúp tên để đổi tên (tên không trùng, không trống); sắp xếp bằng ▲ ▼ hoặc kéo thả hàng. Scene đang khớp góc nhìn hiện tại có dấu ●. **Lưu scene** mới ghi vào model (khóa riêng `VGD_DiagramPhasing/scenes`, không đụng segment; một thao tác, Ctrl+Z hoàn tác được).
+- **Nút mắt trong Cây:** ẩn / hiện từng nhóm (hoặc cả nhóm cha) **chỉ trong khung 3D** và ảnh thu nhỏ của scene. Ảnh xuất, video, timeline, bấm chọn vẫn thấy đủ mọi mảnh (chưa đổi hành vi xuất). **Hiện tất cả** bỏ mọi nhóm đang ẩn. Làm mới sơ đồ thì trạng thái ẩn được xóa.
+- **Chưa làm (để bản sau):** làn **Shot** trên timeline và video tự chuyển camera theo scene; chuyển scene mượt; nhập từ scene của SketchUp (đã chọn: scene tạo riêng trong Diagram, không đụng scene SketchUp).
+- **Kiểm tra tự động:** `dev/test_scenes.cjs` 11 (thêm, cập nhật, đổi tên, xóa, nhân bản, sắp xếp, so khớp góc nhìn), `dev/test_phasing.rb` 24 (lưu scene, nhóm ẩn bằng `persistent_id`, không đụng segment), `dev/test_ui.cjs` 589 (nút mắt, ảnh thu nhỏ khác nhau khi ẩn nhóm, kéo thả hàng, lưu, nạp, dữ liệu hỏng). **Chưa xác minh trong SketchUp thật:** ảnh thu nhỏ (chụp từ khung 3D bằng canvas), kéo thả hàng scene, lưu và đọc lại scene trong model, và độ chật của cột trái khi mở cả ba thẻ ở cửa sổ nhỏ.
 
 **0.19.0-beta.15 (timeline dễ dùng hơn: phủ hết bảng, quét chọn nhiều, kéo bước thả vào).** Thay đổi so với 0.19.0-beta.14.
 
