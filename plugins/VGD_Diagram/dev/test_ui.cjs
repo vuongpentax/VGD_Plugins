@@ -373,6 +373,80 @@ function check(name, ok) {
     (await page.locator('#status').textContent()).includes('không quay được video WebM') &&
     !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
 
+  // ---- MP4 bằng ffmpeg đi kèm: giao diện gửi từng khung PNG sang Ruby, Ruby ghép ----
+  await page.evaluate(() => { window.VGD.onFfmpeg({ ok: true }); });
+  check('MP4 ffmpeg: Ruby báo có ffmpeg thì mục MP4 chọn được dù trình duyệt không quay được MP4',
+    await page.evaluate(() => { const o = document.querySelector('#video-format option[value=mp4]'); return !o.disabled && o.textContent === 'MP4'; }));
+  await page.evaluate((data) => window.VGD.onScene(data), scene);
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  const begin = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'mp4_begin');
+  const beginArgs = begin ? JSON.parse(begin.args[0]) : {};
+  check('MP4 ffmpeg: bắt đầu thì gửi mp4_begin với kích thước, khung/giây, bitrate và tổng số khung; không quay bằng trình duyệt',
+    !!begin && beginArgs.width > 0 && beginArgs.height > 0 && beginArgs.fps > 0 && beginArgs.bps > 0 && beginArgs.total > 0 &&
+    !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'), JSON.stringify(beginArgs));
+  check('MP4 ffmpeg: nút Hủy video hiện khi đang xuất', await page.locator('#video-cancel').isVisible());
+  // Giả lập Ruby: nhận từng khung rồi báo đã ghi
+  await page.evaluate(() => window.VGD.onMp4Ready({}));
+  const framesSeen = [];
+  let encodeCall = null;
+  for (let guard = 0; guard < 4000 && !encodeCall; guard++) {
+    const calls = await page.evaluate(() => window.__calls);
+    const frames = calls.filter((c) => c.name === 'mp4_frame');
+    if (frames.length > framesSeen.length) {
+      const frame = JSON.parse(frames[framesSeen.length].args[0]);
+      framesSeen.push(frame);
+      await page.evaluate((index) => window.VGD.onMp4Ack({ index }), frame.index);
+    } else {
+      encodeCall = calls.find((c) => c.name === 'mp4_encode');
+      if (!encodeCall) await page.waitForTimeout(10);
+    }
+  }
+  const pngInfo = (data) => { const raw = Buffer.from(data.split(',')[1], 'base64'); return { sig: raw.slice(1, 4).toString(), w: raw.readUInt32BE(16), h: raw.readUInt32BE(20) }; };
+  check('MP4 ffmpeg: gửi đúng và đủ số khung theo thứ tự rồi mới gửi mp4_encode',
+    !!encodeCall && framesSeen.length === beginArgs.total && framesSeen.every((f, i) => f.index === i), JSON.stringify([framesSeen.length, beginArgs.total]));
+  check('MP4 ffmpeg: mỗi khung là ảnh PNG đúng kích thước video', framesSeen.length > 0 && framesSeen.every((f) => f.data.startsWith('data:image/png;base64,')) &&
+    (() => { const z = pngInfo(framesSeen[0].data); return z.sig === 'PNG' && z.w === beginArgs.width && z.h === beginArgs.height; })());
+  check('MP4 ffmpeg: khung đầu và khung cuối khác nhau (có chuyển động)', framesSeen.length > 1 && framesSeen[0].data !== framesSeen[framesSeen.length - 1].data);
+  await page.evaluate(() => window.VGD.onMp4Progress({ fraction: 0.5 }));
+  check('MP4 ffmpeg: tiến độ ghép hiện trên thanh trạng thái', (await page.locator('#status').textContent()).includes('50 %'));
+  await page.evaluate(() => window.VGD.onMp4Done({ path: 'C:/video/lap-rap.mp4' }));
+  check('MP4 ffmpeg: xong thì báo đã lưu, ẩn nút Hủy, cho xuất lại',
+    (await page.locator('#status').textContent()).includes('Đã lưu video MP4') && (await page.locator('#status').textContent()).includes('lap-rap.mp4') &&
+    await page.locator('#video-cancel').isHidden() && (await page.evaluate(() => window.VGD.__debug().videoRun)).codec === 'mp4-ffmpeg');
+  const glAfterMp4 = await page.evaluate(() => window.__gl.map((c) => c.isContextLost()));
+  check('MP4 ffmpeg: xong thì giải phóng WebGL của lần dựng video, khung 3D chính vẫn sống', glAfterMp4[0] === false && glAfterMp4.slice(1).every((lost) => lost === true));
+
+  // Hủy giữa chừng
+  await page.evaluate(() => { window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  await page.evaluate(() => window.VGD.onMp4Ready({}));
+  await page.waitForTimeout(100);
+  await page.locator('#video-cancel').click();
+  check('MP4 ffmpeg: bấm Hủy gửi mp4_cancel', (await page.evaluate(() => window.__calls)).some((c) => c.name === 'mp4_cancel'));
+  await page.evaluate(() => window.VGD.onMp4Failed({ cancelled: true, message: 'Đã hủy xuất MP4.' }));
+  check('MP4 ffmpeg: hủy xong báo đã hủy (không phải lỗi), ẩn nút Hủy, khung đang chờ bị bỏ qua',
+    (await page.locator('#status').textContent()).includes('Đã hủy') && !(await page.locator('#status').getAttribute('class') || '').includes('error') &&
+    await page.locator('#video-cancel').isHidden());
+  const callsBefore = (await page.evaluate(() => window.__calls)).length;
+  await page.evaluate(() => window.VGD.onMp4Ack({ index: 0 }));
+  await page.waitForTimeout(80);
+  check('MP4 ffmpeg: ack muộn sau khi hủy không gửi thêm khung', (await page.evaluate(() => window.__calls)).length === callsBefore);
+
+  // Lỗi từ Ruby (ffmpeg không chạy được): hiện nguyên văn lời báo, cho xuất lại
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  await page.evaluate(() => window.VGD.onMp4Failed({ message: 'ffmpeg thoát với mã 1\nHãy xuất WebM.' }));
+  check('MP4 ffmpeg: Ruby báo lỗi thì hiện lời báo, ẩn nút Hủy, không kẹt ở trạng thái đang xuất',
+    (await page.locator('#status').textContent()).includes('Hãy xuất WebM') && await page.locator('#video-cancel').isHidden());
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  check('MP4 ffmpeg: sau lỗi vẫn xuất lại được', await page.locator('#video-cancel').isVisible());
+  await page.evaluate(() => window.VGD.onMp4Failed({ message: 'x' }));
+
+  // Máy không có ffmpeg đi kèm (hoặc hệ khác): trở lại cách cũ
+  await page.evaluate(() => { window.VGD.onFfmpeg({ ok: false }); });
+  check('MP4 ffmpeg: Ruby báo không có ffmpeg thì mục MP4 bị khóa trở lại (khi trình duyệt cũng không quay được MP4)',
+    await page.evaluate(() => { const o = document.querySelector('#video-format option[value=mp4]'); return o.disabled && o.textContent.includes('không hỗ trợ'); }));
+
   // ---- Bố cục nhóm Xuất ở cỡ nhỏ nhất (800 x 640): vừa khung nhìn, không tràn trang ----
   await page.setViewportSize({ width: 800, height: 640 });
   await page.evaluate(() => window.VGD.onToast({ message: '' })); // ô trạng thái trống: hiện gợi ý mặc định (trường hợp chật nhất)

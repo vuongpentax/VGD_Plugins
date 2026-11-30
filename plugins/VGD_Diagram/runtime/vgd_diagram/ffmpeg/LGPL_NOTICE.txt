@@ -1,0 +1,19 @@
+FFmpeg đi kèm VGD Diagram
+=========================
+
+Thư mục này chứa FFmpeg 7.1.1 (https://ffmpeg.org), giấy phép GNU LGPL phiên bản 2.1 trở lên (nội dung giấy phép: COPYING.LGPLv2.1).
+VGD Diagram chỉ chạy nó như một chương trình riêng để ghép chuỗi ảnh PNG thành video MP4; plugin không liên kết với mã của FFmpeg.
+
+- win/ffmpeg.exe   Windows 64-bit. Mã hóa H.264 bằng Windows Media Foundation có sẵn của hệ điều hành (h264_mf).
+- mac/ffmpeg       macOS (Apple Silicon và Intel). Mã hóa H.264 bằng VideoToolbox có sẵn của hệ điều hành (h264_videotoolbox).
+
+Đây là bản dựng tối giản: không có x264, không có thư viện ngoài (chỉ zlib), chỉ bật phần đọc ảnh PNG/JPEG, bộ lọc scale/format và ghi MP4.
+Không chứa bộ mã hóa H.264 riêng: việc nén video do hệ điều hành làm.
+
+Mã nguồn và cách dựng lại
+- Mã nguồn đúng phiên bản: https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz
+- Lệnh cấu hình và dựng: dev/ffmpeg/build.sh trong kho VGD_Plugins (plugins/VGD_Diagram/dev/ffmpeg/build.sh), chạy tự động bằng
+  .github/workflows/vgd-diagram-ffmpeg.yml. Không sửa mã nguồn FFmpeg.
+- Muốn thay bằng bản FFmpeg khác: thay file trong thư mục này (cùng tên); plugin chạy bản sao của file trong thư mục tạm.
+
+SHA-256 của các file đi kèm: xem SHA256SUMS.

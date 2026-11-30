@@ -1,6 +1,8 @@
 # encoding: UTF-8
 require 'base64'
+require 'fileutils'
 require_relative 'version'
+require_relative 'mp4_export'
 module VGD
   module Diagram
     module Dialog
@@ -15,6 +17,7 @@ module VGD
       end
 
       def close
+        mp4_discard
         @dlg.close if @dlg
         @dlg = nil
       end
@@ -32,6 +35,7 @@ module VGD
           refresh_scope
           push_tree
           send_js('onVersion', 'version' => VERSION)
+          send_js('onFfmpeg', 'ok' => mp4_available?)
         end
         callback('refresh') { refresh_scope && push_tree }
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
@@ -44,6 +48,11 @@ module VGD
         callback('export_done') { finish_export }
         callback('export_video') { |json| start_video(JSON.parse(json || '{}')) }
         callback('save_video') { |json| save_video(JSON.parse(json)) }
+        callback('mp4_begin') { |json| mp4_guard { mp4_begin(JSON.parse(json)) } }
+        callback('mp4_frame') { |json| mp4_guard { mp4_frame(JSON.parse(json)) } }
+        callback('mp4_encode') { mp4_guard { mp4_encode } }
+        callback('mp4_cancel') { mp4_cancel }
+        @dlg.set_on_closed { mp4_discard }
         @dlg.show
       end
 
@@ -250,6 +259,95 @@ module VGD
         busy { File.binwrite(path, Base64.decode64(data)) }
         @video = nil
         send_js('onToast', 'message' => "Đã lưu video: #{path}")
+      end
+
+      # Video MP4 bằng ffmpeg đi kèm (xem mp4_export.rb): giao diện vẽ từng khung PNG gửi sang, Ruby ghép nền rồi chuyển file về nơi đã chọn.
+      MP4_LIMITS = { 'width' => 16..8192, 'height' => 16..8192, 'fps' => 1..120, 'bps' => 100_000..200_000_000, 'total' => 1..36_000 }.freeze
+      MP4_POLL_SECONDS = 0.4
+
+      def code_dir
+        __dir__.dup.force_encoding(Encoding::UTF_8)
+      end
+
+      def mp4_available?
+        Mp4Export.available?(Mp4Export.platform, code_dir)
+      end
+
+      def mp4_begin(payload)
+        raise 'Chưa chọn nơi lưu video MP4.' unless @video && @video['path'] && @video['format'] == 'mp4'
+        platform = Mp4Export.platform
+        raise 'Máy này chưa có ffmpeg đi kèm để xuất MP4.' unless mp4_available?
+        values = MP4_LIMITS.map do |key, range|
+          value = Integer(payload.fetch(key))
+          raise ArgumentError, "Thông số video không hợp lệ: #{key} = #{value}." unless range.cover?(value)
+          [key, value]
+        end.to_h
+        mp4_discard
+        @mp4 = Mp4Export.new_job(width: values['width'], height: values['height'], fps: values['fps'], bps: values['bps'],
+                                 total: values['total'], exe: Mp4Export.binary(platform, code_dir), platform: platform)
+        send_js('onMp4Ready', {})
+      end
+
+      def mp4_frame(payload)
+        raise 'Không có phiên ghép MP4 đang chạy.' unless @mp4
+        index = Integer(payload.fetch('index'))
+        busy { @mp4.write_frame(index, payload.fetch('data')) }
+        send_js('onMp4Ack', 'index' => index)
+      end
+
+      def mp4_encode
+        raise 'Không có phiên ghép MP4 đang chạy.' unless @mp4
+        @mp4.start
+        @mp4_timer = UI.start_timer(MP4_POLL_SECONDS, true) { mp4_poll }
+      end
+
+      def mp4_poll
+        return unless @mp4
+        state = @mp4.poll
+        case state[:status]
+        when :running
+          send_js('onMp4Progress', 'fraction' => state[:progress])
+        when :done
+          mp4_finish
+        when :failed
+          message = state[:message]
+          mp4_discard
+          send_js('onMp4Failed', 'message' => message)
+        end
+      end
+
+      # Chuyển file đã ghép về nơi người dùng chọn. Thất bại (ví dụ file đang mở) thì báo rõ, không để mất công ghép: file vẫn nằm ở thư mục tạm cho tới khi đóng.
+      def mp4_finish
+        target = @video && @video['path']
+        busy { FileUtils.mv(@mp4.output, target) }
+        mp4_discard
+        @video = nil
+        send_js('onMp4Done', 'path' => target)
+      rescue StandardError => error
+        message = "Ghép xong nhưng không lưu được vào #{target}: #{error.message}"
+        mp4_discard
+        send_js('onMp4Failed', 'message' => message)
+      end
+
+      def mp4_cancel
+        mp4_discard
+        send_js('onMp4Failed', 'cancelled' => true, 'message' => 'Đã hủy xuất MP4.')
+      end
+
+      # Dừng bộ hẹn giờ, dừng ffmpeg nếu còn chạy và xóa thư mục tạm.
+      def mp4_discard
+        UI.stop_timer(@mp4_timer) if @mp4_timer
+        @mp4_timer = nil
+        @mp4.cancel if @mp4
+        @mp4 = nil
+      end
+
+      # Lỗi trong lúc ghép: dọn sạch và báo để giao diện thôi chờ (nếu không, giao diện đứng chờ khung tiếp theo).
+      def mp4_guard
+        yield
+      rescue StandardError => error
+        mp4_discard
+        send_js('onMp4Failed', 'message' => error.message)
       end
 
       # Tên ảnh chỉ gồm chữ thường, số và dấu gạch ngang (ví dụ truoc, cum-01, buoc-02).

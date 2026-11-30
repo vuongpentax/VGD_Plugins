@@ -26,6 +26,7 @@ runtime_files = [
     'vgd_diagram/model_io.rb',
     'vgd_diagram/scene.rb',
     'vgd_diagram/phasing.rb',
+    'vgd_diagram/mp4_export.rb',
     'vgd_diagram/dialog.rb',
     'vgd_diagram/dialog.html',
     'vgd_diagram/dialog.css',
@@ -36,6 +37,11 @@ runtime_files = [
     'vgd_diagram/main.rb',
     'vgd_diagram/reload.rb',
     'vgd_diagram/diagram.svg',
+    'vgd_diagram/ffmpeg/win/ffmpeg.exe',
+    'vgd_diagram/ffmpeg/mac/ffmpeg',
+    'vgd_diagram/ffmpeg/SHA256SUMS',
+    'vgd_diagram/ffmpeg/LGPL_NOTICE.txt',
+    'vgd_diagram/ffmpeg/COPYING.LGPLv2.1',
     'vgd_diagram/vendor/three.min.js',
     'vgd_diagram/vendor/THREE_LICENSE.txt',
     'vgd_diagram/vgd-theme/vgd-theme.css',
@@ -48,6 +54,13 @@ runtime_files = [
 for name in runtime_files:
     if not (runtime / name).is_file():
         raise SystemExit(f'Thiếu file runtime: {name}')
+
+# SHA256SUMS của ffmpeg đi kèm phải khớp file thật (do CI ghi cùng lúc với file nhị phân).
+ffmpeg_dir = runtime / 'vgd_diagram' / 'ffmpeg'
+for line in (ffmpeg_dir / 'SHA256SUMS').read_text(encoding='utf-8').splitlines():
+    expected, name = line.split()
+    if hashlib.sha256((ffmpeg_dir / name).read_bytes()).hexdigest() != expected:
+        raise SystemExit(f'SHA-256 của ffmpeg không khớp SHA256SUMS: {name}')
 
 rbz = output / f'VGD_Diagram_v{version}.rbz'
 with zipfile.ZipFile(rbz, 'w', zipfile.ZIP_DEFLATED) as archive:

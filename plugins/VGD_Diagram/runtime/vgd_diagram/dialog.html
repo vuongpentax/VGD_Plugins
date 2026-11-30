@@ -145,6 +145,7 @@
           <button type="button" onclick="VGD.exportSvg()">SVG</button>
           <span class="combo"><button type="button" onclick="VGD.exportViews()">Ảnh</button><select id="image-format" aria-label="Định dạng ảnh"><option value="png">PNG</option><option value="jpg">JPG</option></select></span>
           <span class="combo"><button type="button" onclick="VGD.exportVideo()">Video</button><select id="video-format" aria-label="Định dạng video"><option value="webm">WebM</option><option value="mp4">MP4</option></select></span>
+          <button type="button" id="video-cancel" hidden title="Dừng xuất video MP4 đang chạy">Hủy video</button>
         </div>
     <details id="options-box" class="options-box">
         <summary>Tùy chọn xuất: màu, kiểu vẽ, tốc độ, chất lượng video</summary>
@@ -229,7 +230,7 @@
           <div class="probe-box"><div class="probe-row"><button type="button" id="probe-run" title="Thử thật khả năng mã hóa H.264, Worker, WebAssembly và đọc file trong hộp thoại này để biết có làm được MP4 không. Không ghi gì vào model.">Kiểm tra video</button>
             <button type="button" id="probe-copy" hidden>Sao chép kết quả</button></div>
             <textarea id="probe-out" class="probe-out" rows="10" readonly hidden aria-label="Kết quả kiểm tra video"></textarea></div>
-          <p class="hint small">Tỉ lệ khung chọn ở nút góc dưới khung 3D và dùng chung cho ảnh và video. Video WebM dựng từng khung nên luôn đủ khung/giây (máy chậm chỉ lâu hơn); MP4 và máy không hỗ trợ thì quay theo thời gian thực nên có thể giật. Kích thước từ 320 đến 4096 px.</p>
+          <p class="hint small">Tỉ lệ khung chọn ở nút góc dưới khung 3D và dùng chung cho ảnh và video. Video WebM và MP4 dựng từng khung nên luôn đủ khung/giây (máy chậm chỉ lâu hơn). MP4 dùng ffmpeg đi kèm plugin và bộ mã hóa H.264 của Windows / macOS; máy không có thì MP4 bị khóa, WebM không có WebCodecs thì quay theo thời gian thực nên có thể giật. Kích thước từ 320 đến 4096 px.</p>
         </div>
       </details>
       </div>

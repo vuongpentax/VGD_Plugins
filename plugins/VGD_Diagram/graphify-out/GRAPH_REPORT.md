@@ -1,17 +1,17 @@
 # Graph Report - VGD_Diagram  (2026-11-30)
 
 ## Corpus Check
-- 25 files · ~75,388 words
+- 29 files · ~80,755 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 7 file(s) not represented in the graph (top: .css 3, (none) 2, .woff2 2)
+- Unclassified: 11 file(s) not represented in the graph (top: (none) 4, .css 3, .woff2 2)
 
 ## Summary
-- 559 nodes · 1184 edges · 37 communities (25 shown, 12 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 112 edges (avg confidence: 0.91)
+- 624 nodes · 1308 edges · 39 communities (26 shown, 13 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 114 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1904f117`
+- Built from commit: `19866506`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -25,6 +25,7 @@
 - test_ui.cjs
 - vgd-theme.js
 - VGD Diagram 0.10.5-beta.1
+- smoke.py
 - VGD
 - renderTimeline
 - VGD
@@ -34,7 +35,7 @@
 - dialog.js
 - timeline.js
 - segments.js
-- setStatus
+- VGD::Diagram::Mp4Export::Job
 - runProbe
 - Quy tắc riêng
 - buildWebm
@@ -43,21 +44,23 @@
 - explodedOffset
 - updateTransport
 - setModel
-- createView
-- poseParts
+- drawTimelineFrame
+- test_mp4.rb
+- updateLabels
+- build.sh
 - test_formats.rb
 
 ## God Nodes (most connected - your core abstractions)
-1. `Quy tắc riêng` - 60 edges
-2. `VGD::Diagram::Dialog` - 31 edges
+1. `Quy tắc riêng` - 62 edges
+2. `VGD::Diagram::Dialog` - 41 edges
 3. `VGD::Diagram::Tree` - 20 edges
-4. `exportImages()` - 18 edges
-5. `setStatus()` - 17 edges
-6. `drawTimelineFrame()` - 16 edges
+4. `setStatus()` - 19 edges
+5. `exportImages()` - 18 edges
+6. `drawTimelineFrame()` - 17 edges
 7. `renderTimeline()` - 15 edges
-8. `Sketchup` - 14 edges
-9. `setModel()` - 14 edges
-10. `VGD::Diagram::Scene` - 13 edges
+8. `setModel()` - 14 edges
+9. `Sketchup` - 14 edges
+10. `prepareVideo()` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Quy tắc riêng` --references--> `offsetFactor()`  [INFERRED]
@@ -74,7 +77,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (37 total, 12 thin omitted)
+## Communities (39 total, 13 thin omitted)
 
 ### Community 0 - "Sketchup"
 Cohesion: 0.06
@@ -89,7 +92,7 @@ Cohesion: 0.16
 Nodes (3): VGD, VGD::Diagram, VGD::Diagram::Tree
 
 ### Community 3 - "VGD::Diagram::Dialog"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (9): VGD, VGD::Diagram, VGD::Diagram::Dialog, menu(), VGD, VGD::Diagram, VGD, VGD::Diagram (+1 more)
 
 ### Community 4 - "VGD::Diagram::ModelIO"
@@ -97,8 +100,8 @@ Cohesion: 0.12
 Nodes (6): VGD, VGD::Diagram, VGD::Diagram::ModelIO, VGD, VGD::Diagram, VGD::Diagram::Scene
 
 ### Community 5 - "exportImages"
-Cohesion: 0.15
-Nodes (21): addArrow(), clamp(), clampSeconds(), clearArrows(), clearPlaybackArrows(), colorParts(), drawTimelineFrame(), exportImages() (+13 more)
+Cohesion: 0.19
+Nodes (14): colorParts(), diagramWarnings(), exportImages(), fitCamera(), orthoCamera(), padNumber(), paintPart(), placeParts() (+6 more)
 
 ### Community 7 - "test_ui.cjs"
 Cohesion: 0.15
@@ -110,23 +113,23 @@ Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), wri
 
 ### Community 9 - "VGD Diagram 0.10.5-beta.1"
 Cohesion: 0.25
-Nodes (7): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, VGD Diagram 0.19.0-beta.9
+Nodes (7): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, VGD Diagram 0.19.0-beta.10
 
 ### Community 12 - "renderTimeline"
-Cohesion: 0.15
-Nodes (22): memberName(), renderBlock(), renderInspector(), renderRuler(), renderTimeline(), segAdd(), segApply(), segBlock() (+14 more)
+Cohesion: 0.10
+Nodes (36): disposeVideo(), encodeVideoFrames(), exportMp4(), exportVideo(), finishVideo(), frameEncoderAvailable(), memberName(), mp4End() (+28 more)
 
 ### Community 17 - "pickAt"
-Cohesion: 0.10
-Nodes (29): applyOrder(), bindDrop(), checkOrder(), commitModel(), highlight(), hoverPick(), idsOf(), itemIndex() (+21 more)
+Cohesion: 0.15
+Nodes (20): applyOrder(), bindDrop(), checkOrder(), commitModel(), highlight(), idsOf(), markEntry(), miniButton() (+12 more)
 
 ### Community 18 - "applyExport"
-Cohesion: 0.24
-Nodes (12): applyExport(), bindSeconds(), changeFrameAspect(), changeVideoSize(), clampSize(), defaultExportSettings(), hexString(), loadExportSettings() (+4 more)
+Cohesion: 0.22
+Nodes (13): applyExport(), bindSeconds(), changeFrameAspect(), changeVideoSize(), clampSeconds(), clampSize(), defaultExportSettings(), hexString() (+5 more)
 
 ### Community 20 - "dialog.js"
-Cohesion: 0.11
-Nodes (27): applyNumbers(), applyPanels(), arrowCount(), cameraDirection(), captureView(), clampPanels(), collectItems(), drawCaption() (+19 more)
+Cohesion: 0.10
+Nodes (29): applyNumbers(), applyPanels(), bindOrbit(), buildPartKeys(), clampPanels(), collectItems(), createView(), endDrag() (+21 more)
 
 ### Community 21 - "timeline.js"
 Cohesion: 0.17
@@ -136,17 +139,17 @@ Nodes (23): Cấu trúc, Kiểm thử, Thông tin plugin, Tài liệu đọc tr�
 Cohesion: 0.12
 Nodes (12): assert, centroid(), clamp(), ease(), evaluate(), finiteOr(), fromLegacySteps(), normalize() (+4 more)
 
-### Community 23 - "setStatus"
-Cohesion: 0.31
-Nodes (11): disposeVideo(), encodeVideoFrames(), exportVideo(), finishVideo(), frameEncoderAvailable(), pickFrameCodec(), pickVideoType(), recordRealtime() (+3 more)
+### Community 23 - "VGD::Diagram::Mp4Export::Job"
+Cohesion: 0.14
+Nodes (4): VGD, VGD::Diagram, VGD::Diagram::Mp4Export, VGD::Diagram::Mp4Export::Job
 
 ### Community 24 - "runProbe"
-Cohesion: 0.24
-Nodes (9): blobWorker(), probeEncoder(), probeFetch(), probeVerdict(), probeWasm(), probeWorker(), runProbe(), withTimeout() (+1 more)
+Cohesion: 0.28
+Nodes (8): blobWorker(), probeEncoder(), probeFetch(), probeWasm(), probeWorker(), runProbe(), withTimeout(), yesNo()
 
 ### Community 25 - "Quy tắc riêng"
-Cohesion: 0.19
-Nodes (21): Quy tắc riêng, currentModel(), diagramWarnings(), drawGuides(), exportRatio(), guideSegments(), imageSize(), leaveClock() (+13 more)
+Cohesion: 0.22
+Nodes (18): Quy tắc riêng, currentModel(), exportRatio(), imageSize(), leaveClock(), orderedParts(), pickFrameCodec(), playSeconds() (+10 more)
 
 ### Community 26 - "buildWebm"
 Cohesion: 0.62
@@ -162,37 +165,41 @@ Nodes (11): autoDistanceOf(), bindExplodeControls(), changeScope(), displayDista
 
 ### Community 31 - "updateTransport"
 Cohesion: 0.18
-Nodes (19): advanceClock(), advancePlayback(), clockText(), loop(), partT(), pauseClock(), placeCamera(), placePlayhead() (+11 more)
+Nodes (18): advanceClock(), advancePlayback(), clockText(), loop(), partT(), pauseClock(), placeCamera(), placePlayhead() (+10 more)
 
 ### Community 32 - "setModel"
 Cohesion: 0.21
 Nodes (12): addMaterialGroups(), applyAppearance(), buildSkin(), clearParts(), disposeSkin(), effectiveColors(), fillPartSelect(), loadSkinTexture() (+4 more)
 
-### Community 33 - "createView"
-Cohesion: 0.33
-Nodes (6): bindOrbit(), createView(), resize(), savedPanels(), setColumnHidden(), setPanelOpen()
+### Community 33 - "drawTimelineFrame"
+Cohesion: 0.17
+Nodes (16): addArrow(), arrowCount(), cameraDirection(), captureView(), clamp(), clearArrows(), clearPlaybackArrows(), drawCaption() (+8 more)
 
-### Community 34 - "poseParts"
-Cohesion: 0.50
-Nodes (5): buildPartKeys(), itemOfPart(), keyOfPart(), poseParts(), timelineStates()
+### Community 34 - "test_mp4.rb"
+Cohesion: 0.13
+Nodes (3): FakeDialog, Sketchup, UI
+
+### Community 36 - "updateLabels"
+Cohesion: 0.19
+Nodes (13): drawLabels(), fitText(), hideLabel(), labelText(), layoutLabels(), layoutSides(), leaderEnd(), numberedNodes() (+5 more)
 
 ## Knowledge Gaps
-- **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **13 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `setModel`, `createView`, `poseParts`, `VGD::Diagram::Dialog`, `exportImages`, `pickAt`, `applyExport`, `dialog.js`, `timeline.js`, `segments.js`, `setStatus`, `runProbe`, `buildWebm`, `explodedOffset`, `updateTransport`?**
-  _High betweenness centrality (0.459) - this node is a cross-community bridge._
-- **Are the 59 inferred relationships involving `Quy tắc riêng` (e.g. with `addArrow()` and `applyExport()`) actually correct?**
-  _`Quy tắc riêng` has 59 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `setModel`, `drawTimelineFrame`, `test_mp4.rb`, `VGD::Diagram::Dialog`, `updateLabels`, `exportImages`, `renderTimeline`, `pickAt`, `applyExport`, `dialog.js`, `timeline.js`, `segments.js`, `runProbe`, `buildWebm`, `explodedOffset`, `updateTransport`?**
+  _High betweenness centrality (0.462) - this node is a cross-community bridge._
+- **Are the 61 inferred relationships involving `Quy tắc riêng` (e.g. with `.start_timer()` and `addArrow()`) actually correct?**
+  _`Quy tắc riêng` has 61 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Sketchup` be split into smaller, more focused modules?**
   _Cohesion score 0.05873015873015873 - nodes in this community are weakly interconnected._
 - **Why does `Geom::Transformation` connect `Sketchup` to `VGD::Diagram::ModelIO`?**
-  _High betweenness centrality (0.221) - this node is a cross-community bridge._
+  _High betweenness centrality (0.200) - this node is a cross-community bridge._
 - **Should `UI::HtmlDialog` be split into smaller, more focused modules?**
   _Cohesion score 0.06896551724137931 - nodes in this community are weakly interconnected._
 - **Should `VGD::Diagram::Dialog` be split into smaller, more focused modules?**
-  _Cohesion score 0.08148148148148149 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07372229760289462 - nodes in this community are weakly interconnected._
 - **Should `VGD::Diagram::ModelIO` be split into smaller, more focused modules?**
-  _Cohesion score 0.11724137931034483 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11822660098522167 - nodes in this community are weakly interconnected._

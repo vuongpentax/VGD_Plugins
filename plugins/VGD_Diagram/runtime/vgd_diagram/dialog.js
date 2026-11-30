@@ -72,6 +72,7 @@
   var emptyMessage = document.getElementById('empty');
   var imageFormat = document.getElementById('image-format');
   var videoFormat = document.getElementById('video-format');
+  var videoCancel = document.getElementById('video-cancel');
   var partSelect = document.getElementById('explode-part');
   var dirSelect = document.getElementById('explode-dir');
   var viewpointSelect = document.getElementById('viewpoint');
@@ -2303,6 +2304,8 @@
     mp4: ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4']
   };
   var VIDEO_LABELS = { webm: 'WebM', mp4: 'MP4' };
+  var ffmpegOk = false;   // Ruby báo plugin có ffmpeg đi kèm cho hệ điều hành này: MP4 dựng từng khung rồi ghép bằng ffmpeg
+  var mp4Run = null;      // phiên xuất MP4 đang chạy {s, total, next}
   function pickVideoType(format) {
     if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return null;
     var candidates = VIDEO_TYPES[format] || [];
@@ -2315,7 +2318,7 @@
   // Định dạng nào máy không quay được thì khóa trong ô chọn (kèm lời giải thích); đang chọn đúng định dạng đó thì chuyển sang định dạng khác.
   function updateVideoFormats() {
     Array.prototype.forEach.call(videoFormat.options, function (option) {
-      var supported = !!pickVideoType(option.value);
+      var supported = (option.value === 'mp4' && ffmpegOk) || !!pickVideoType(option.value);
       option.disabled = !supported;
       option.textContent = VIDEO_LABELS[option.value] + (supported ? '' : ' (máy này không hỗ trợ)');
     });
@@ -2680,9 +2683,53 @@
     }
   }
 
+  // ---------- Xuất MP4 bằng ffmpeg đi kèm ----------
+  // Vẽ từng khung (đúng thời điểm i / fps, nên đủ khung/giây dù máy chậm), gửi PNG sang Ruby; chờ Ruby báo đã ghi (onMp4Ack) rồi mới gửi khung sau.
+  // Ruby ghép bằng ffmpeg và báo tiến độ (onMp4Progress), xong thì onMp4Done, lỗi hoặc Hủy thì onMp4Failed.
+  function exportMp4() {
+    var s = prepareVideo();
+    if (!s) return;
+    recording = true;
+    mp4Run = { s: s, total: Math.ceil(s.total * s.fps), next: 0 };
+    videoRun = { frames: 0, total: mp4Run.total, fps: s.fps, codec: 'mp4-ffmpeg' };
+    videoCancel.hidden = false;
+    setStatus('Đang chuẩn bị xuất MP4...');
+    send('mp4_begin', { width: s.width, height: s.height, fps: s.fps, bps: s.bps, total: mp4Run.total });
+  }
+
+  function mp4SendFrame() {
+    var run = mp4Run;
+    if (!run) return;
+    if (run.next >= run.total) {
+      setStatus('Đang ghép video MP4...');
+      send('mp4_encode');
+      return;
+    }
+    drawTimelineFrame(run.next / run.s.fps, run.s);
+    send('mp4_frame', { index: run.next, data: run.s.canvas.toDataURL('image/png') });
+    videoRun.frames = run.next + 1;
+    setStatus('Đang dựng khung ' + (run.next + 1) + ' / ' + run.total + ' (' + run.s.width + ' × ' + run.s.height + ', ' + run.s.fps + ' khung/giây)...');
+  }
+
+  function mp4End() {
+    var run = mp4Run;
+    mp4Run = null;
+    recording = false;
+    videoCancel.hidden = true;
+    if (run) disposeVideo(run.s);
+  }
+
+  videoCancel.addEventListener('click', function () {
+    if (mp4Run) send('mp4_cancel');
+  });
+
   // Xuất video: WebM dựng từng khung nếu trình duyệt có WebCodecs (đủ khung/giây); còn lại quay theo thời gian thực bằng MediaRecorder.
   function exportVideo(format) {
     if (recording) return;
+    if (format === 'mp4' && ffmpegOk) {
+      exportMp4();
+      return;
+    }
     var byFrame = format === 'webm' && frameEncoderAvailable();
     var mime = pickVideoType(format);
     if (!byFrame) {
@@ -3580,6 +3627,28 @@
       if (!UNIT_MM[data.unit] || data.unit === modelUnit) return;
       modelUnit = data.unit;
       renderInspector();
+    },
+    onFfmpeg: function (data) {
+      ffmpegOk = data.ok === true;
+      updateVideoFormats();
+    },
+    onMp4Ready: function () { mp4SendFrame(); },
+    onMp4Ack: function (data) {
+      if (!mp4Run || data.index !== mp4Run.next) return;
+      mp4Run.next = data.index + 1;
+      sleep(0).then(mp4SendFrame); // nhường trình duyệt vẽ lại thanh trạng thái giữa hai khung
+    },
+    onMp4Progress: function (data) {
+      if (mp4Run) setStatus('Đang ghép video MP4: ' + Math.round((data.fraction || 0) * 100) + ' %...');
+    },
+    onMp4Done: function (data) {
+      var run = mp4Run;
+      mp4End();
+      setStatus('Đã lưu video MP4' + (run ? ' (' + run.total + ' khung, ' + run.s.fps + ' khung/giây)' : '') + ': ' + data.path);
+    },
+    onMp4Failed: function (data) {
+      mp4End();
+      setStatus(data.message || 'Xuất MP4 thất bại.', !data.cancelled);
     },
     onVersion: function (data) {
       document.getElementById('ver').textContent = 'Phiên bản ' + data.version;
