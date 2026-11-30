@@ -1,15 +1,17 @@
-# VGD Diagram 0.19.0-beta.10
+# VGD Diagram 0.19.0-beta.11
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.11 (sửa lỗi của beta.10).** Thay đổi so với 0.19.0-beta.10: sửa `Tải lại code` (bản beta.10 báo cảnh báo "hằng số bị định nghĩa lại" vì chưa dọn module xuất MP4; nay dọn đủ và `dev/test_reload.rb` bắt lỗi này), hộp thoại giả của test có `set_on_closed`. Không đổi hành vi xuất MP4.
 
 **0.19.0-beta.10 (xuất MP4 bằng ffmpeg đi kèm).** Thay đổi so với 0.19.0-beta.9. Mọi thứ mới chạy thử bằng đối tượng giả lập, Chromium và máy chạy CI của GitHub, **chưa xác minh trong SketchUp thật**.
 
 - **Xuất MP4:** chọn MP4 ở nút Video. Cửa sổ vẽ từng khung (đúng thời điểm i / số khung giây nên luôn đủ khung), gửi sang Ruby; Ruby ghép bằng ffmpeg đi kèm rồi chép file về nơi bạn chọn. Có thanh tiến độ trên dòng trạng thái và nút **Hủy video**. Ruby chạy bản sao ffmpeg trong thư mục tạm chỉ có ký tự ASCII, xóa sau khi xong.
 - **ffmpeg đi kèm** (`ffmpeg/`, FFmpeg 7.1.1, LGPL 2.1, xem `LGPL_NOTICE.txt`): bản dựng tối giản, không có x264, nên **video do hệ điều hành nén**: Windows 64-bit dùng Media Foundation (`h264_mf`), macOS (Apple Silicon và Intel) dùng VideoToolbox (`h264_videotoolbox`). Windows 1,7 MB, macOS 3,4 MB; RBZ tăng khoảng 2,3 MB. Dựng và thử tự động bằng `.github/workflows/vgd-diagram-ffmpeg.yml`: máy Windows và macOS của GitHub đã ghép thử 30 khung PNG ra MP4 H.264 đúng thời lượng.
 - **Không dùng được thì báo rõ, không hỏng:** hệ khác Windows / macOS hoặc thiếu file thì mục MP4 vẫn như trước (chỉ chọn được khi trình duyệt tự quay được MP4). Windows bản "N" (thiếu Media Feature Pack) hoặc bộ mã hóa lỗi thì thông báo lỗi kèm gợi ý xuất WebM.
-- **Kiểm tra tự động:** `dev/test_mp4.rb` 18 (dòng lệnh, kiểm tra khung, tiến độ, Hủy, ffmpeg giả thành công / lỗi, và ffmpeg thật bản Linux với bộ mã hóa mpeg4 khi đặt `VGD_TEST_FFMPEG`), `dev/test_ui.cjs` 478, `dev/test_anim.cjs` 61. Đã thử phá phần dọn trạng thái sau khi xong: test bắt được lỗi.
+- **Kiểm tra tự động:** `dev/test_mp4.rb` 18 (dòng lệnh, kiểm tra khung, tiến độ, Hủy, ffmpeg giả thành công / lỗi, và ffmpeg thật bản Linux với bộ mã hóa mpeg4 khi đặt `VGD_TEST_FFMPEG`), `dev/test_ui.cjs` 478, `dev/test_anim.cjs` 61 (beta.11: `dev/test_reload.rb` 28). Đã thử phá phần dọn trạng thái sau khi xong: test bắt được lỗi.
 - **Cần thử trong SketchUp thật (chưa xác minh):** Ruby có chạy được ffmpeg từ thư mục tạm không; macOS có chặn file chạy chưa ký (đã ký tạm) không; Windows có hiện cửa sổ đen không (bản Windows liên kết kiểu cửa sổ nên đáng ra không); đường dẫn lưu có dấu tiếng Việt; thời gian ghép với video dài hoặc 4K; bản macOS Intel chỉ thử qua Rosetta.
 
 **0.19.0-beta.9 (khối ống / bo cong, màu và texture của SketchUp, timeline không lẫn món cũ).** Thay đổi so với 0.19.0-beta.8. Mọi thay đổi này mới chạy thử bằng đối tượng giả lập và Chromium, **chưa xác minh trong SketchUp thật**.

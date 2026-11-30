@@ -69,6 +69,7 @@ module UI
 
     def set_file(*); end
     def add_action_callback(*); end
+    def set_on_closed(*); end
     def execute_script(*); end
     def visible?; @visible; end
     def show; @visible = true; end
@@ -151,7 +152,17 @@ dialog.close
 check 'sau thử bật / tắt hộp thoại đang đóng', !dialog.visible?
 
 reload = $items.find { |_p, label, _b| label == 'Tải lại code' }[2]
-reload.call
+# Tải lại không được sinh cảnh báo "already initialized constant" (mọi module có hằng số phải được dọn trong reload.rb).
+require 'stringio'
+captured = StringIO.new
+saved_stderr = $stderr
+$stderr = captured
+begin
+  reload.call
+ensure
+  $stderr = saved_stderr
+end
+check 'tải lại không sinh cảnh báo hằng số bị định nghĩa lại', !captured.string.include?('already initialized constant')
 check 'tải lại khi chưa mở cửa sổ: không tự mở cửa sổ', $dialogs.none?(&:visible?)
 check 'tải lại thành công báo đúng chữ chuẩn', $boxes.last == "Đã tải lại VGD Diagram #{VGD::Diagram::VERSION}."
 
