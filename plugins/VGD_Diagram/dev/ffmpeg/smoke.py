@@ -26,13 +26,27 @@ def main(ffmpeg, encoder):
     run = subprocess.run(cmd, capture_output=True, text=True)
     print(run.stderr[-1500:])
     if run.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) < 1000:
-        print('LỖI: không tạo được MP4')
+        print('LOI: khong tao duoc MP4')
         return 1
-    info = subprocess.run([ffmpeg, '-hide_banner', '-i', out], capture_output=True, text=True).stderr
-    print(info[-800:])
-    ok = re.search(r'Video: h264', info) is not None and re.search(r'Duration: 00:00:0[01]\.', info) is not None
-    print(('ĐẠT' if ok else 'LỖI') + ': %d byte' % os.path.getsize(out))
-    return 0 if ok else 1
+    # Bản ffmpeg tối giản không có bộ đọc MP4, nên kiểm tra thẳng cấu trúc file: hộp ftyp, mã avc1 (H.264), thời lượng trong mvhd.
+    with open(out, 'rb') as handle:
+        data = handle.read()
+    problems = []
+    if data[4:8] != b'ftyp':
+        problems.append('khong co hop ftyp')
+    if b'avc1' not in data or b'avcC' not in data:
+        problems.append('khong phai H.264 (thieu avc1/avcC)')
+    at = data.find(b'mvhd')
+    if at < 0 or data[at + 4] != 0:
+        problems.append('khong doc duoc mvhd')
+    else:
+        scale, length = struct.unpack('>II', data[at + 16:at + 24])
+        seconds = length / float(scale)
+        print('thoi luong trong file: %.2f giay' % seconds)
+        if not 0.9 <= seconds <= 1.1:
+            problems.append('thoi luong sai: %.2f giay (mong doi khoang 1,0)' % seconds)
+    print(('DAT: %d byte' % len(data)) if not problems else 'LOI: ' + '; '.join(problems))
+    return 0 if not problems else 1
 
 
 if __name__ == '__main__':
