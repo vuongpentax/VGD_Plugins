@@ -3250,7 +3250,9 @@
   // ---------- Timeline chuyển động (segment) ----------
   // Nguồn dữ liệu: danh sách segment trong `segments`. Phát và video theo segment khi có (poseParts); chưa có segment thì dùng code bước cũ (startPlayback, videoT).
 
-  var SEG_PX = 40;          // pixel mỗi giây
+  var SEG_PX = 40;          // pixel mỗi giây (Alt + cuộn chuột thu phóng trong khoảng ZOOM_MIN..ZOOM_MAX)
+  var ZOOM_MIN = 10;
+  var ZOOM_MAX = 160;
   var SEG_ROW = 28;         // chiều cao một làn (pixel)
   var GUTTER = 58;          // lề trái (pixel) để ghi tên làn, không đè lên segment
   var SNAP = 0.1;           // kéo thả làm tròn tới 0,1 giây
@@ -3379,7 +3381,8 @@
   function renderRuler(span) {
     tlRuler.textContent = '';
     tlRuler.style.width = GUTTER + span * SEG_PX + 'px';
-    for (var second = 0; second <= span; second += 1) {
+    var every = [1, 2, 5, 10, 30, 60].filter(function (n) { return n * SEG_PX >= 36; })[0] || 120; // thu nhỏ thì vạch thưa ra cho chữ khỏi chồng nhau
+    for (var second = 0; second <= span; second += every) {
       var tick = document.createElement('span');
       tick.className = 'tl-tick';
       tick.style.left = GUTTER + second * SEG_PX + 'px';
@@ -3827,6 +3830,22 @@
     setStatus('Đã cập nhật ' + result.updated + ' segment theo thứ tự lắp' + (result.gone ? '; ' + result.gone + ' segment thuộc bước không còn nữa được giữ nguyên.' : '.'));
   }
   tlButtons.sync.addEventListener('click', segSync);
+  // Alt + cuộn chuột: thu phóng trục thời gian (như D5); thời điểm dưới con trỏ đứng yên.
+  tlScroll.addEventListener('wheel', function (event) {
+    if (!event.altKey) return;
+    event.preventDefault();
+    if (segDrag || shotDrag || segMarquee) return;
+    var next = clamp(Math.round(SEG_PX * Math.exp(-event.deltaY * 0.002) * 100) / 100, ZOOM_MIN, ZOOM_MAX);
+    if (next === SEG_PX) return;
+    var rect = tlScroll.getBoundingClientRect();
+    var offset = event.clientX - rect.left;
+    var time = (offset + tlScroll.scrollLeft - GUTTER) / SEG_PX;
+    SEG_PX = next;
+    renderTimeline();
+    tlScroll.scrollLeft = Math.max(0, GUTTER + time * SEG_PX - offset);
+    placePlayhead();
+  }, { passive: false });
+  tlRuler.title = 'Alt + cuộn chuột: thu phóng timeline; bấm hoặc kéo để tua';
   if (window.ResizeObserver) new ResizeObserver(function () {
     if (segDrag || shotDrag || segMarquee) return; // đang kéo: dựng lại làm mất phần tử đang giữ (thanh cuộn dọc hiện ra khi kéo xuống làn thấp làm đổi bề ngang)
     if (Math.abs(tlScroll.clientWidth - tlWidth) > 1) renderTimeline();
@@ -4096,17 +4115,22 @@
     if (scBlocked) return setStatus('Không thêm được: dữ liệu Scene trong model cần kiểm tra.', true);
     var made = VGDScenes.add(scenes, currentCamera(), hiddenKeyList(), captureThumb(), hiddenTagList());
     if (!made.ok) return setStatus(made.reason, true);
-    var placed = VGDShots.add(shots, made.id);
+    var placed = VGDShots.add(shots, made.id, playheadTime());
     scSelected = made.id;
     shotSelected = placed.id;
     scCommit(made.scenes, placed.shots);
-    setStatus('Đã lưu góc nhìn thành scene "' + VGDScenes.find(scenes, made.id).name + '" và thêm shot ở giây ' + VGDShots.find(shots, placed.id).start + '. Bấm Lưu scene để ghi vào model.');
+    setStatus('Đã lưu góc nhìn thành scene "' + VGDScenes.find(scenes, made.id).name + '" và thêm shot ở giây ' + VGDShots.find(shots, placed.id).start + (clock.active ? ' (tại vạch chạy, trùng shot khác thì sang chỗ trống gần nhất)' : ' (nối vào cuối)') + '. Bấm Lưu scene để ghi vào model.');
+  }
+
+  // Thời điểm vạch chạy khi đang phát hoặc đã tua (shot mới đặt ở đó); chưa dùng vạch chạy thì undefined: nối vào cuối.
+  function playheadTime() {
+    return clock.active ? Math.round(clock.t * 100) / 100 : undefined;
   }
 
   function addShotFromScene() {
     var scene = scSelectedObject();
     if (!scene) return;
-    var placed = VGDShots.add(shots, scene.id);
+    var placed = VGDShots.add(shots, scene.id, playheadTime());
     shotSelected = placed.id;
     shotApply(placed, 'Đã thêm shot của scene "' + scene.name + '".');
   }
@@ -4960,7 +4984,7 @@
     return { scenes: scenes, shots: shots, shotSelected: shotSelected, mode: tlMode, override: !!shotOverride, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
   };
   window.VGD.__timeline = function () {
-    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, zoom: SEG_PX, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
   };
   // Chỉ để kiểm thử: tư thế hiện tại của từng mảnh (đang hiện không, lệch khỏi chỗ lắp bao nhiêu mm).
   window.VGD.__pose = function () {

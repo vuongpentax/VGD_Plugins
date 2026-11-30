@@ -31,6 +31,23 @@ check('thêm: shot mới nối ngay sau shot cuối, thời lượng 4 giây, th
   assert.strictEqual(H.add(r.shots, '').ok, false, 'phải có scene');
 });
 
+check('thêm tại vị trí (vạch chạy): chỗ trống thì đặt đúng chỗ đó; âm thì về 0; không truyền thì nối đuôi', () => {
+  const r = H.add([], 'a', 2.5);
+  assert.strictEqual(H.find(r.shots, r.id).start, 2.5);
+  assert.strictEqual(H.find(H.add([], 'a', -3).shots, 'sh1').start, 0);
+  assert.strictEqual(H.find(H.add(three(), 'a').shots, 'sh4').start, 12);
+  assert.strictEqual(H.find(H.add(three(), 'a', 'x').shots, 'sh4').start, 12, 'giá trị không phải số: nối đuôi');
+});
+
+check('thêm tại vị trí: trùng shot khác thì đẩy tới chỗ trống đủ 4 giây gần nhất phía sau; khoảng trống nhỏ hơn thì bỏ qua', () => {
+  let list = three(); // a 0-4, b 4-8, c 8-12
+  assert.strictEqual(H.find(H.add(list, 'a', 5).shots, 'sh4').start, 12, 'giữa b: sang sau c');
+  list = H.move(list, 'sh3', 20).shots; // c ở 20-24; trống 8-20
+  assert.strictEqual(H.find(H.add(list, 'a', 5).shots, 'sh4').start, 8, 'vạch chạy giữa b: sang sau b');
+  assert.strictEqual(H.find(H.add(list, 'a', 17).shots, 'sh4').start, 24, 'chỗ trống 17-20 chỉ 3 giây: sang sau c');
+  assert.strictEqual(H.find(H.add(list, 'a', 10).shots, 'sh4').start, 10, 'chỗ trống đủ 4 giây thì giữ nguyên');
+});
+
 check('chuẩn hóa: giá trị lạ về mặc định; thời lượng tối thiểu 0,5 giây; thời gian chuyển không quá thời lượng', () => {
   const s = H.normalize({ id: 7, scene: 5, start: -3, duration: 0.1, move: 99 });
   assert.deepStrictEqual([s.id, s.scene, s.start, s.duration, s.move], ['7', '5', 0, 0.5, 0.5]);

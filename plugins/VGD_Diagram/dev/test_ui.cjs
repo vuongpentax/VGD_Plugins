@@ -3359,6 +3359,79 @@ function check(name, ok) {
     check('segment vẫn chạy cùng shot: tới giây 6 thì Đáy đang bay (segment và camera chạy song song)', await (async () => { await seekTo(6); const pose = await page.evaluate(() => window.VGD.__pose()); return pose[0].offset > 0; })());
     await page.evaluate(() => window.VGD.reset());
 
+    let sp = null;
+    // Add Current View đặt tại vạch chạy (chỗ trống), trùng shot khác thì sang chỗ trống gần nhất sau nó
+    await page.evaluate(() => window.VGD.reset());
+    await page.evaluate(() => window.VGD.onScenes({ scenes: [{ id: 'p1', name: 'p1', theta: 0.8, phi: 1.1, dist: 3000, target: [800, 200, 200], hidden: [], hiddenTags: [], thumb: '' }], shots: [{ id: 'sh1', scene: 'p1', start: 0, duration: 4, move: 2 }, { id: 'sh2', scene: 'p1', start: 10, duration: 2, move: 1 }], missing: 0 }));
+    await page.waitForTimeout(100);
+    if ((await sc()).mode !== 'scene') await page.locator('#tl-mode').click();
+    await seekTo(5);
+    await page.keyboard.press('Alt+c');
+    sp = await sc();
+    check('Add Current View tại vạch chạy (giây 5, chỗ trống): shot mới bắt đầu đúng giây 5, báo "tại vạch chạy"', sp.shots.length === 3 && sp.shots[2].start === 5 && (await status()).includes('tại vạch chạy'));
+    await page.evaluate(() => window.VGD.onScenes({ scenes: [{ id: 'p1', name: 'p1', theta: 0.8, phi: 1.1, dist: 3000, target: [800, 200, 200], hidden: [], hiddenTags: [], thumb: '' }], shots: [{ id: 'sh1', scene: 'p1', start: 0, duration: 4, move: 2 }, { id: 'sh2', scene: 'p1', start: 10, duration: 2, move: 1 }], missing: 0 }));
+    await seekTo(8);
+    await page.keyboard.press('Alt+c');
+    sp = await sc();
+    check('Add Current View tại vạch chạy giây 8 (8 đến 12 trùng shot giây 10): sang sau shot đó, giây 12', sp.shots.length === 3 && sp.shots[2].start === 12);
+    await page.evaluate(() => window.VGD.reset());
+    await page.evaluate(() => window.VGD.onScenes({ scenes: [{ id: 'p1', name: 'p1', theta: 0.8, phi: 1.1, dist: 3000, target: [800, 200, 200], hidden: [], hiddenTags: [], thumb: '' }], shots: [{ id: 'sh1', scene: 'p1', start: 0, duration: 4, move: 2 }], missing: 0 }));
+    await page.keyboard.press('Alt+c');
+    sp = await sc();
+    check('Add Current View khi chưa dùng vạch chạy: vẫn nối vào cuối (giây 4), báo "nối vào cuối"', sp.shots.length === 2 && sp.shots[1].start === 4 && (await status()).includes('nối vào cuối'));
+
+    // Thu phóng timeline bằng Alt + cuộn chuột
+    const zoom = async () => (await tl()).zoom;
+    const scrollBox = await page.locator('#tl-scroll').boundingBox();
+    const overX = scrollBox.x + 58 + 2 * 40; // dưới con trỏ là giây 2 (đủ chỗ cuộn khi phóng to; timeline ngắn thì không cuộn quá nội dung)
+    await page.mouse.move(overX, scrollBox.y + 60);
+    check('thu phóng: mặc định 40 pixel mỗi giây', (await zoom()) === 40);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(100);
+    check('thu phóng: cuộn chuột KHÔNG giữ Alt thì không đổi mức thu phóng', (await zoom()) === 40);
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up('Alt');
+    await page.waitForTimeout(100);
+    const zoomedIn = await zoom();
+    check('thu phóng: Alt + cuộn lên thì phóng to (khối shot rộng ra theo đúng tỉ lệ)', zoomedIn > 40 && Math.abs((await page.locator('.tl-shot').first().evaluate((el) => el.offsetWidth)) - 4 * zoomedIn) < 1.5, String(zoomedIn));
+    const timeUnder = async () => { const r = await page.locator('#tl-scroll').boundingBox(); const left = await page.locator('#tl-scroll').evaluate((el) => el.scrollLeft); return (overX - r.x + left - 58) / (await zoom()); };
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, -200);
+    await page.keyboard.up('Alt');
+    await page.waitForTimeout(100);
+    check('thu phóng: thời điểm dưới con trỏ đứng yên khi phóng to (sai số dưới 0,1 giây quanh giây 2)', Math.abs((await timeUnder()) - 2) < 0.1, String(await timeUnder()));
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, 20000);
+    await page.keyboard.up('Alt');
+    await page.waitForTimeout(100);
+    check('thu phóng: thu nhỏ hết cỡ dừng ở 10 pixel mỗi giây (không nhỏ hơn)', (await zoom()) === 10);
+    const ticks = await page.locator('.tl-tick').allTextContents();
+    check('thu phóng: thu nhỏ thì vạch chia thưa ra (cách 5 giây) cho chữ khỏi chồng nhau', ticks[1] === '5s' && ticks[2] === '10s', ticks.slice(0, 4).join(','));
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, -40000);
+    await page.keyboard.up('Alt');
+    await page.waitForTimeout(100);
+    check('thu phóng: phóng to hết cỡ dừng ở 160 pixel mỗi giây (không lớn hơn); vẫn tua được bằng cách bấm thước', (await zoom()) === 160 && (await page.locator('.tl-tick').nth(1).textContent()) === '1s');
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, 40000);
+    await page.keyboard.up('Alt');
+    await page.waitForTimeout(100);
+    check('thu phóng: thu nhỏ lại rồi bấm thước tua vẫn đúng tỉ lệ (giây 3 ở mức đang dùng)', await (async () => {
+      const z = await zoom();
+      const r = await page.locator('#tl-ruler').boundingBox();
+      await page.mouse.click(r.x + 58 + 3 * z, r.y + 10);
+      await page.waitForTimeout(100);
+      return Math.abs((await tl()).clock.t - 3) < 0.1;
+    })());
+    // trả về mức mặc định và dữ liệu như trước đoạn này cho phần video bên dưới
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, -2000);
+    await page.keyboard.up('Alt');
+    await page.evaluate(() => window.VGD.reset());
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+    await page.waitForTimeout(100);
+
     // Video: camera theo shot và nhóm ẩn theo shot (cắt cứng khi shot 3 bắt đầu); quay thời gian thực nên chờ đủ độ dài timeline
     await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
     await page.evaluate(() => {

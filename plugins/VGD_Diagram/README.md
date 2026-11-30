@@ -1,8 +1,14 @@
-# VGD Diagram 0.19.0-beta.21
+# VGD Diagram 0.19.0-beta.22
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.22 (thu phóng timeline, shot tại vạch chạy).** Thay đổi so với 0.19.0-beta.21.
+
+- **Alt + cuộn chuột trên timeline = thu phóng trục thời gian** (như D5): cuộn lên phóng to, cuộn xuống thu nhỏ, từ 10 đến 160 pixel mỗi giây (mặc định 40); thời điểm dưới con trỏ đứng yên khi phóng (trừ khi timeline ngắn, không cuộn quá phần nội dung). Cuộn chuột không giữ Alt thì cuộn bình thường. Thu nhỏ thì vạch chia thưa ra (cách 2, 5, 10, 30 giây) cho chữ khỏi chồng nhau. Mức thu phóng không được nhớ sang lần mở sau. Rê chuột vào thước thời gian có gợi ý cách dùng.
+- **Add Current View (Alt + C) và + Shot từ scene đặt shot tại vạch chạy** khi bạn đã phát hoặc tua (vạch chạy đang hiện); chưa dùng vạch chạy thì vẫn nối vào cuối như trước. Chỗ đó trùng shot khác thì shot mới sang chỗ trống gần nhất phía sau (đủ 4 giây). Dòng trạng thái ghi shot được đặt ở đâu.
+- **Kiểm tra tự động:** `dev/test_shots.cjs` 18, `dev/test_ui.cjs` 685 (Alt + cuộn có và không có Alt, giới hạn 10 và 160, thời điểm dưới con trỏ, vạch chia, bấm thước tua đúng tỉ lệ ở mức đang dùng, shot tại vạch chạy ba trường hợp). **Chưa xác minh trong SketchUp thật:** Alt + cuộn chuột (HtmlDialog có thể giữ cử chỉ này), độ mượt khi thu phóng ở timeline dài.
 
 **0.19.0-beta.21 (xuất MP4 720p báo "Encoding error": đổi mức H.264).** Thay đổi so với 0.19.0-beta.20.
 

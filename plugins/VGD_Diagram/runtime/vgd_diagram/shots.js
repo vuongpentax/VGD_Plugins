@@ -68,10 +68,29 @@
     return shots.map(function (shot) { return shot.id === id ? normalize(Object.assign({}, shot, patch)) : shot; });
   }
 
-  // Thêm shot của scene `sceneId` ngay sau shot cuối.
-  function add(shots, sceneId) {
+  // Chỗ trống đủ `length` giây gần nhất từ `from` trở về sau (bỏ qua khoảng trống nhỏ hơn).
+  function freeSlot(shots, from, length) {
+    var start = from;
+    var moved = true;
+    while (moved) {
+      moved = false;
+      for (var i = 0; i < shots.length; i += 1) {
+        var shot = shots[i];
+        if (shot.start < start + length - EPS && shot.start + shot.duration > start + EPS) {
+          start = shot.start + shot.duration;
+          moved = true;
+        }
+      }
+    }
+    return start;
+  }
+
+  // Thêm shot của scene `sceneId`: ngay sau shot cuối, hoặc (khi có `at`, ví dụ vạch chạy) tại `at`; trùng shot khác thì đẩy tới chỗ trống gần nhất phía sau.
+  function add(shots, sceneId, at) {
     if (typeof sceneId !== 'string' || sceneId === '') return refused('Chọn scene cho shot.');
-    var shot = normalize({ id: nextId(shots), scene: sceneId, start: round(end(shots)) });
+    var wanted = at === undefined || at === null || at === '' || !isFinite(Number(at)) ? end(shots) : Math.max(0, Number(at));
+    var shot = normalize({ id: nextId(shots), scene: sceneId, start: 0 });
+    shot.start = round(freeSlot(shots, round(wanted), shot.duration));
     return { ok: true, reason: '', shots: shots.concat([shot]), id: shot.id };
   }
 
