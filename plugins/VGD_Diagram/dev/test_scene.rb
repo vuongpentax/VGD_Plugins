@@ -190,6 +190,7 @@ module Sketchup
   end
 
   class Layer < LayerFolder
+    attr_accessor :name
   end
 
   class Face
@@ -383,6 +384,26 @@ broken = Sketchup::Material.new(Sketchup::Color.new(1, 2, 3), 1.0, Object.new)
 broken_face = Sketchup::Face.new(square, [[1, 2, 3, 4]])
 broken_face.material = broken
 check 'texture lỗi khi ghi file: không làm hỏng việc lấy hình học, dùng màu', S.build_from([broken_face])['materials'][0]['texture'].nil?
+
+# 5d. Tên tag của từng mảnh (Diagram ẩn / hiện theo tag trong khung 3D): tag của chính nó và của mọi bản cha
+def tagged_group(id, name, tag, entities)
+  group = Sketchup::Group.new(id, name, entities)
+  if tag
+    group.layer = Sketchup::Layer.new(true)
+    group.layer.name = tag
+  end
+  group
+end
+inner = tagged_group(31, 'Con', 'Tường', [tri(6)])
+outer = tagged_group(30, 'Cha', 'Khung', [tri(7), inner])
+plain = Sketchup::Group.new(32, 'Không tag', [tri(8)])
+tags_scene = S.build_from([outer, plain])
+by_name = tags_scene['parts'].each_with_object({}) { |part, h| h[part['name']] = part }
+check 'tag: mảnh có tag của chính nó', by_name['Cha']['tags'] == ['Khung'], by_name['Cha']['tags'].inspect
+check 'tag: mảnh con có tag của bản cha trước, rồi tag của chính nó', by_name['Con']['tags'] == ['Khung', 'Tường'], by_name['Con']['tags'].inspect
+check 'tag: mảnh không có tag thì danh sách rỗng', by_name['Không tag']['tags'] == [], by_name['Không tag']['tags'].inspect
+same = tagged_group(34, 'Lặp', 'Khung', [tagged_group(35, 'Lặp con', 'Khung', [tri(9)])])
+check 'tag: tag lặp ở cha và con chỉ ghi một lần', S.build_from([same])['parts'].find { |p| p['name'] == 'Lặp con' }['tags'] == ['Khung']
 
 # 6. Mô hình rỗng
 empty = S.build(Sketchup::FakeModel.new([]))

@@ -130,5 +130,34 @@ check('so khớp góc nhìn: scene đang áp dụng được nhận ra khi góc 
   assert.strictEqual(S.matches(s, cam({ phi: 1.1 + 2 * Math.PI }), [3]), true, 'góc dọc cách nhau đúng một vòng là cùng góc');
 });
 
+check('tag ẩn: scene nhớ danh sách tag đang ẩn (theo tên); bỏ phần tử lạ, trống và trùng; mặc định rỗng', () => {
+  const r = S.add([], cam(), [], THUMB, ['Tường', 'Sàn', 'Tường', '', null, 5]);
+  assert.deepStrictEqual(S.find(r.scenes, r.id).hiddenTags, ['Tường', 'Sàn']);
+  const r2 = S.add([], cam(), [], THUMB);
+  assert.deepStrictEqual(S.find(r2.scenes, r2.id).hiddenTags, []);
+  assert.deepStrictEqual(S.normalize({ hiddenTags: 'no' }).hiddenTags, []);
+  assert.strictEqual(S.normalize({ hiddenTags: ['x'.repeat(100)] }).hiddenTags[0].length, 60, 'tên tag dài bị cắt ở 60 ký tự');
+});
+
+check('tag ẩn: cập nhật scene ghi đè danh sách tag ẩn; nhân bản giữ nguyên và không dùng chung mảng', () => {
+  let list = S.add([], cam(), [], THUMB, ['A']).scenes;
+  list = S.update(list, list[0].id, cam(), [], THUMB, ['B', 'C']).scenes;
+  assert.deepStrictEqual(list[0].hiddenTags, ['B', 'C']);
+  const r = S.duplicate(list, list[0].id);
+  const copy = S.find(r.scenes, r.id);
+  assert.deepStrictEqual(copy.hiddenTags, ['B', 'C']);
+  copy.hiddenTags.push('D');
+  assert.deepStrictEqual(list[0].hiddenTags, ['B', 'C']);
+});
+
+check('tag ẩn: so khớp scene tính cả tag đang ẩn (thứ tự không quan trọng)', () => {
+  const s = S.add([], cam(), [], THUMB, ['A', 'B']).scenes[0];
+  assert.strictEqual(S.matches(s, cam(), [], ['B', 'A']), true);
+  assert.strictEqual(S.matches(s, cam(), [], ['A']), false);
+  assert.strictEqual(S.matches(s, cam(), []), false, 'không truyền tag nghĩa là không ẩn tag nào');
+  const plain = S.add([], cam(), [], THUMB).scenes[0];
+  assert.strictEqual(S.matches(plain, cam(), []), true, 'scene cũ (không có tag ẩn) vẫn khớp khi không ẩn tag nào');
+});
+
 console.log('\n' + (failed === 0 ? 'TẤT CẢ ĐẠT (' + passed + ')' : 'CÓ ' + failed + ' LỖI / ' + passed + ' đạt'));
 process.exit(failed === 0 ? 0 : 1);

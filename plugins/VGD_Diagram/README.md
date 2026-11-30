@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.16
+# VGD Diagram 0.19.0-beta.17
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.17 (cột trái kiểu D5: Scene, Tag, Object).** Thay đổi so với 0.19.0-beta.16. Đây là bản 1 trong 3 bản đưa giao diện về kiểu D5 (bản 2: cột phải và Export nhỏ ở góc dưới phải; bản 3: làn Shot).
+
+- **Cột trái xếp dọc đúng thứ tự D5:** **Scene** (danh sách góc camera, mở sẵn), **Tag**, **Object**. Thẻ Cây cũ đổi tên thành tab **Object**, bảng **Thứ tự lắp** thành tab thứ hai của cùng bảng (chọn tab nào được nhớ). Không mất tính năng nào của hai bảng cũ.
+- **Tag:** liệt kê các tag có trong mô hình đang xem (theo thứ tự xuất hiện, kèm số mảnh). Nút mắt ẩn / hiện tag **chỉ trong khung 3D của Diagram**: không đổi tag trong SketchUp và không ghi gì vào model. Một mảnh bị ẩn nếu chính nó hoặc nhóm cha của nó mang tag đang ẩn (như SketchUp). Scene **lưu luôn các tag đang ẩn** (theo tên tag); bấm scene thì áp dụng lại. **Hiện tất cả** bỏ cả tag ẩn lẫn nhóm ẩn. Làm mới sơ đồ thì trạng thái ẩn được xóa. Tag tắt sẵn trong SketchUp vẫn không có trong sơ đồ (đúng như cũ).
+- **Object:** mỗi nhóm có nút mắt (ẩn / hiện, từ beta.16) và nút **khóa**. Khóa = **không bấm chọn được trên khung 3D** (tia chọn bỏ qua mảnh đó, mảnh phía sau vẫn chọn được), vẫn hiện bình thường, không đổi gì trong model, chỉ trong phiên mở hộp thoại. Nhóm ẩn (mắt hoặc tag) cũng không bấm chọn được. Khóa nhóm cha thì khóa hết nhóm con.
+- **Kiểm tra tự động:** `dev/test_scenes.cjs` 14, `dev/test_scene.rb` 39 (tên tag của từng mảnh, gồm tag của nhóm cha), `dev/test_ui.cjs` 609 (bảng Tag, ẩn tag, scene lưu và áp dụng tag, khóa và chọn trên 3D, tab Object / Thứ tự lắp). **Chưa xác minh trong SketchUp thật:** tag thật của model (tên tag đọc bằng `entity.layer.name`), độ chật của cột trái khi mở cả Scene, Tag và Object ở cửa sổ nhỏ (danh sách cuộn bên trong), kéo thả trong tab Thứ tự lắp.
 
 **0.19.0-beta.16 (Scene: lưu và chuyển nhanh góc nhìn).** Thay đổi so với 0.19.0-beta.15.
 

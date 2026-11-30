@@ -28,24 +28,32 @@ module VGD
       # Hình học của một danh sách thực thể (phạm vi đã chọn).
       def build_from(entities)
         state = { 'parts' => [], 'materials' => [], 'triangles' => 0, 'truncated' => false, :material_ids => {}, :texture_bytes => 0 }
-        collect(entities, Geom::Transformation.new, nil, state, nil)
+        collect(entities, Geom::Transformation.new, nil, state, nil, [])
         state.delete(:material_ids)
         state.delete(:texture_bytes)
         state
       end
 
       # inherited: vật liệu của bản cha gần nhất (mặt không có vật liệu riêng lấy theo bản chứa nó, như SketchUp).
-      def collect(entities, transform, owner, state, inherited)
+      # tags: tên tag của các bản cha (từ ngoài vào trong), để Diagram ẩn / hiện theo tag trong khung 3D.
+      def collect(entities, transform, owner, state, inherited, tags)
         faces = entities.select { |entity| entity.is_a?(Sketchup::Face) && ModelIO.visible?(entity) }
-        add_part(owner, faces, transform, state, inherited) unless faces.empty?
+        add_part(owner, faces, transform, state, inherited, tags) unless faces.empty?
         entities.each do |entity|
           next unless ModelIO.instance?(entity) && ModelIO.visible?(entity)
           return if state['truncated']
-          collect(ModelIO.children_entities(entity), transform * entity.transformation, entity, state, entity.material || inherited)
+          name = tag_name(entity)
+          collect(ModelIO.children_entities(entity), transform * entity.transformation, entity, state, entity.material || inherited,
+                  name && !tags.include?(name) ? tags + [name] : tags)
         end
       end
 
-      def add_part(owner, faces, transform, state, inherited)
+      def tag_name(entity)
+        layer = entity.respond_to?(:layer) ? entity.layer : nil
+        layer.respond_to?(:name) && !layer.name.to_s.empty? ? layer.name.to_s : nil
+      end
+
+      def add_part(owner, faces, transform, state, inherited, tags)
         rows = []
         faces.each do |face|
           rows << face_rows(face, transform, state, inherited)
@@ -57,7 +65,8 @@ module VGD
           'id' => owner && owner.entityID,
           'name' => owner ? ModelIO.label(owner) : 'Khác',
           'order' => owner && owner.get_attribute(ModelIO::DICT, ModelIO::KEY_ORDER),
-          'positions' => rows.flat_map { |row| row[:positions] }
+          'positions' => rows.flat_map { |row| row[:positions] },
+          'tags' => tags
         }
         part['normals'] = rows.flat_map { |row| row[:normals] } if rows.any? { |row| row[:smooth] }
         part['uvs'] = rows.flat_map { |row| row[:uvs] } if rows.any? { |row| row[:textured] }

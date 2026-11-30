@@ -31,6 +31,16 @@
     });
   }
 
+  // Tên tag đang ẩn trong Diagram (theo tên; tag không còn trong model thì không có tác dụng).
+  function cleanTags(list) {
+    var seen = {};
+    return (Array.isArray(list) ? list : []).filter(function (name) {
+      if (typeof name !== 'string' || name === '' || seen[name]) return false;
+      seen[name] = true;
+      return true;
+    }).slice(0, 500).map(function (name) { return name.slice(0, NAME_LIMIT); });
+  }
+
   function cleanThumb(thumb) {
     return typeof thumb === 'string' && /^data:image\//.test(thumb) && thumb.length <= THUMB_LIMIT ? thumb : '';
   }
@@ -47,6 +57,7 @@
       dist: isNumber(src.dist) && src.dist > 0 ? src.dist : 5000,
       target: target,
       hidden: cleanHidden(src.hidden),
+      hiddenTags: cleanTags(src.hiddenTags),
       thumb: cleanThumb(src.thumb)
     };
   }
@@ -89,22 +100,22 @@
     return (base + ' (' + n + ')').slice(0, NAME_LIMIT);
   }
 
-  function add(scenes, camera, hidden, thumb) {
+  function add(scenes, camera, hidden, thumb, tags) {
     if (!validCamera(camera)) return refused('Góc nhìn không hợp lệ.');
     var scene = normalize({
       id: nextId(scenes), name: freeName(scenes), theta: camera.theta, phi: camera.phi, dist: camera.dist,
-      target: camera.target, hidden: hidden, thumb: thumb
+      target: camera.target, hidden: hidden, hiddenTags: tags, thumb: thumb
     });
     return { ok: true, reason: '', scenes: scenes.concat([scene]), id: scene.id };
   }
 
-  function update(scenes, id, camera, hidden, thumb) {
+  function update(scenes, id, camera, hidden, thumb, tags) {
     var scene = find(scenes, id);
     if (!scene) return refused('Không tìm thấy scene.');
     if (!validCamera(camera)) return refused('Góc nhìn không hợp lệ.');
     var next = normalize({
       id: id, name: scene.name, theta: camera.theta, phi: camera.phi, dist: camera.dist,
-      target: camera.target, hidden: hidden, thumb: thumb
+      target: camera.target, hidden: hidden, hiddenTags: tags, thumb: thumb
     });
     return { ok: true, reason: '', scenes: scenes.map(function (s) { return s.id === id ? next : s; }) };
   }
@@ -163,14 +174,17 @@
   }
 
   // Góc nhìn và nhóm ẩn hiện tại có đúng là của scene này không (để tô sáng scene đang áp dụng).
-  function matches(scene, camera, hidden) {
+  function matches(scene, camera, hidden, tags) {
     if (!validCamera(camera)) return false;
     if (!angleSame(scene.theta, camera.theta) || !angleSame(scene.phi, camera.phi)) return false;
     if (Math.abs(scene.dist - camera.dist) > scene.dist * 1e-6) return false;
     for (var i = 0; i < 3; i += 1) if (Math.abs(scene.target[i] - camera.target[i]) > 1e-3) return false;
     var mine = hiddenKeys(scene).slice().sort();
     var now = (hidden || []).slice().sort();
-    return mine.length === now.length && mine.every(function (key, k) { return key === now[k]; });
+    if (mine.length !== now.length || !mine.every(function (key, k) { return key === now[k]; })) return false;
+    var myTags = scene.hiddenTags.slice().sort();
+    var nowTags = (tags || []).slice().sort();
+    return myTags.length === nowTags.length && myTags.every(function (name, k) { return name === nowTags[k]; });
   }
 
   return {

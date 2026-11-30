@@ -697,22 +697,29 @@ function check(name, ok) {
   await loadOrdering();
   const panel = () => page.evaluate(() => ({
     treeShown: !document.getElementById('tree-wrap').hidden, stepsShown: !document.getElementById('steps-wrap').hidden,
-    treeOpen: document.getElementById('tab-tree').getAttribute('aria-expanded'), stepsOpen: document.getElementById('tab-steps').getAttribute('aria-expanded'),
+    treeOpen: document.getElementById('tab-tree').getAttribute('aria-selected'), stepsOpen: document.getElementById('tab-steps').getAttribute('aria-selected'),
     treeH: document.getElementById('tree-wrap').getBoundingClientRect().height, stepsH: document.getElementById('steps-wrap').getBoundingClientRect().height }));
   let pn = await panel();
-  check('bảng cột trái: mặc định Cây và Thứ tự lắp đều mở, xếp dọc', pn.treeShown && pn.stepsShown && pn.treeOpen === 'true' && pn.stepsOpen === 'true' && pn.treeH > 40 && pn.stepsH > 40);
-  await page.locator('#tab-tree').click();
+  check('bảng cột trái: mặc định tab Object hiện, Thứ tự lắp ẩn (hai tab của một bảng)', pn.treeShown && !pn.stepsShown && pn.treeOpen === 'true' && pn.stepsOpen === 'false' && pn.treeH > 40);
+  await page.locator('#tab-steps').click();
   pn = await panel();
-  check('bảng cột trái: bấm tiêu đề Cây thì gập cây, Thứ tự lắp mở rộng ra', !pn.treeShown && pn.stepsShown && pn.treeOpen === 'false' && pn.stepsH > 100);
+  check('bảng cột trái: bấm tab Thứ tự lắp thì Object ẩn, Thứ tự lắp hiện đủ chỗ', !pn.treeShown && pn.stepsShown && pn.treeOpen === 'false' && pn.stepsOpen === 'true' && pn.stepsH > 100);
   await page.waitForTimeout(400); // localStorage ghi xuống nền chậm một chút; chờ rồi mới tải lại
   await page.waitForTimeout(400); // localStorage ghi nền chậm: chờ rồi mới tải lại
   await page.reload();
   await loadOrdering();
   await page.waitForTimeout(400);
   pn = await panel();
-  check('bảng cột trái: nhớ trạng thái gập sau khi mở lại', !pn.treeShown && pn.stepsShown);
+  check('bảng cột trái: nhớ tab đang chọn sau khi mở lại', !pn.treeShown && pn.stepsShown);
   await page.locator('#tab-tree').click();
-  check('bảng cột trái: bấm lại thì mở Cây', (await panel()).treeShown);
+  check('bảng cột trái: bấm lại tab Object thì hiện Object', (await panel()).treeShown && !(await panel()).stepsShown);
+  check('cột trái kiểu D5: ba bảng Scene, Tag, Object xếp dọc theo thứ tự đó và đều mở mặc định', await page.evaluate(() => {
+    const ids = ['panel-scenes', 'panel-tags', 'panel-object'];
+    const tops = ids.map((id) => document.getElementById(id).getBoundingClientRect().top);
+    return tops[0] < tops[1] && tops[1] < tops[2] && document.getElementById('tab-scenes').getAttribute('aria-expanded') === 'true' && document.getElementById('tab-tags').getAttribute('aria-expanded') === 'true';
+  }));
+  await page.locator('#tab-scenes').click(); // gập Scene và Tag cho bảng thứ tự có đủ chỗ kéo thả (các test bên dưới)
+  await page.locator('#tab-tags').click();
   const table = () => page.evaluate(() => ({
     steps: [...document.querySelectorAll('#steps .step-card:not(.unassigned)')].map((card) => ({
       title: card.querySelector('.step-title').textContent, names: [...card.querySelectorAll('.step-row .name')].map((el) => el.textContent) })),
@@ -734,7 +741,7 @@ function check(name, ok) {
   check('đồng bộ: xóa số trong cây thì Chân về mục chưa có thứ tự', (await table()).unassigned.join(',') === 'Chân');
 
   // Kéo thả: thả vào thẻ bước = cùng bước; thả vào khe giữa các bước = bước mới
-  await page.locator('#tab-tree').click(); // thu gọn cây cho bảng thứ tự có đủ chỗ kéo thả
+  await page.locator('#tab-steps').click(); // sang tab Thứ tự lắp để có đủ chỗ kéo thả
   await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
   tb = await table();
   check('kéo thả: thả Chân vào thẻ Bước 1 thì cùng bước với Đáy', stepsText(tb) === 'Đáy+Chân | Hông+Nóc | Cánh' && tb.inputs['Chân'] === '1');
@@ -879,7 +886,7 @@ function check(name, ok) {
     (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,3,4,5');
   await loadOrdering();
 
-  await page.locator('#tab-tree').click(); // mở lại Cây (đã gập để kéo thả có chỗ)
+  // (tab Thứ tự lắp vẫn đang chọn cho phần kiểm bố cục bên dưới)
 
   // Bố cục ở cỡ nhỏ nhất: thẻ và bảng vừa khung, bảng cuộn bên trong
   await page.setViewportSize({ width: 800, height: 640 });
@@ -955,6 +962,7 @@ function check(name, ok) {
   await page.locator('#color-label').evaluate((el) => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   ap = await app();
   check('màu riêng: màu ván đang lắp và màu nhãn theo ô chọn màu', ap.colors.hot === 0x00ff00 && ap.colors.border === '#ff0000' && ap.tagBorder === '#ff0000');
+  await page.locator('#tab-tree').click(); // tab Object (cây) cho phần trỏ chuột vào tên nhóm
   await page.locator('#tree .name').nth(1).hover();
   ap = await app();
   check('màu riêng: trỏ vào dòng cây thì mảnh tô đúng màu đã chọn', ap.partColorsNow.includes(0x00ff00));
@@ -2736,6 +2744,7 @@ function check(name, ok) {
   await page.locator('#tl-undo').click();
 
   // E) Kéo bước từ bảng Thứ tự lắp thả vào timeline
+  await page.locator('#tab-steps').click(); // thẻ bước nằm trong tab Thứ tự lắp
   await load15([]);
   check('bước: bảng Thứ tự lắp có đủ 3 thẻ bước kéo được', (await page.locator('.step-card[data-step] .step-head[draggable="true"]').count()) === 3);
   const target = await lanesBox();
@@ -2779,6 +2788,7 @@ function check(name, ok) {
 
   {
   // ---- Scene (beta.16): góc nhìn + nhóm đang ẩn, ảnh thu nhỏ, lưu trong model ----
+  await page.locator('#tab-tree').click(); // nút mắt nằm ở tab Object
   await page.setViewportSize({ width: 1040, height: 780 });
   await page.waitForTimeout(250);
   const cube16 = (x, y, z, w) => {
@@ -2796,8 +2806,8 @@ function check(name, ok) {
   await page.evaluate((d) => window.VGD.onScene(d), scene16);
   await page.evaluate(() => window.VGD.onScenes({ scenes: [], missing: 0 }));
   await page.waitForTimeout(200);
-  check('scene: thẻ Scene gập sẵn (hai bảng Cây và Thứ tự lắp giữ nguyên chỗ)', (await page.locator('#tab-scenes').getAttribute('aria-expanded')) === 'false');
-  await page.locator('#tab-scenes').click();
+  if ((await page.locator('#tab-scenes').getAttribute('aria-expanded')) === 'false') await page.locator('#tab-scenes').click();
+  if ((await page.locator('#tab-tags').getAttribute('aria-expanded')) === 'false') await page.locator('#tab-tags').click();
   check('scene: mở thẻ thì thấy danh sách trống kèm hướng dẫn, Lưu scene khóa', !(await page.locator('#sc-empty').isHidden()) && (await page.locator('#sc-save').isDisabled()) && (await page.locator('.sc-row').count()) === 0);
   check('scene: Cập nhật, Nhân bản, Xóa khóa khi chưa chọn scene', (await page.locator('#sc-update').isDisabled()) && (await page.locator('#sc-dup').isDisabled()) && (await page.locator('#sc-del').isDisabled()));
 
@@ -2876,9 +2886,8 @@ function check(name, ok) {
   check('scene: nút ▲ đưa scene lên trước', (await sc()).scenes.map((x) => x.name).join('|') === 'Mặt trước (2)|Mặt trước|Scene 2');
   await page.locator('.sc-row').nth(0).locator('.sc-down').click();
   check('scene: nút ▼ đưa scene xuống sau', (await sc()).scenes.map((x) => x.name).join('|') === 'Mặt trước|Mặt trước (2)|Scene 2');
-  await page.locator('#tab-tree').click(); // ba thẻ cùng mở thì danh sách scene chật: gập Cây và Thứ tự lắp để thấy cả ba hàng
-  await page.locator('#tab-steps').click();
-  await page.waitForTimeout(150);
+  await page.setViewportSize({ width: 1040, height: 1000 }); // cửa sổ cao hơn để danh sách scene thấy cả ba hàng khi kéo thả
+  await page.waitForTimeout(250);
   const from16 = await page.locator('.sc-row').nth(2).boundingBox();
   const to16 = await page.locator('.sc-row').nth(0).boundingBox();
   await page.mouse.move(from16.x + 90, from16.y + from16.height / 2);
@@ -2893,8 +2902,8 @@ function check(name, ok) {
   check('scene: Xóa bỏ scene đang chọn; nút Hoàn tác lấy lại', (await sc()).scenes.length === 2 && !(await page.locator('#sc-undo').isDisabled()));
   await page.locator('#sc-undo').click();
   check('scene: Hoàn tác trả lại scene đã xóa đúng chỗ cũ', (await sc()).scenes.map((x) => x.name).join('|') === 'Scene 2|Mặt trước|Mặt trước (2)');
-  await page.locator('#tab-tree').click();
-  await page.locator('#tab-steps').click();
+  await page.setViewportSize({ width: 1040, height: 780 });
+  await page.waitForTimeout(250);
 
   // Lưu
   await page.evaluate(() => { window.__calls.length = 0; });
@@ -2921,6 +2930,93 @@ function check(name, ok) {
   await page.evaluate((d) => window.VGD.onScene(d), scene16);
   check('scene: nhóm ẩn chỉ áp dụng cho khung 3D chính (mọi mảnh vẫn hiện cho ảnh, video, timeline và chọn)', (await page.evaluate(() => window.VGD.__pose().filter((p) => p.visible).length)) === 3);
   await page.locator('#tab-scenes').click();
+  await page.setViewportSize({ width: 980, height: 760 });
+  await page.waitForTimeout(250);
+  }
+
+  {
+  // ---- Tag và khóa (beta.17): Tag ẩn / hiện chỉ trong Diagram, Object có khóa không cho bấm chọn trên 3D ----
+  await page.setViewportSize({ width: 1040, height: 780 });
+  await page.locator('#tab-tree').click();
+  const cubeT = (x, y, z, w) => {
+    const v = [[x, y, z], [x + w, y, z], [x + w, y + w, z], [x, y + w, z], [x, y, z + w], [x + w, y, z + w], [x + w, y + w, z + w], [x, y + w, z + w]];
+    const f = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 5, 1], [0, 4, 5], [1, 6, 2], [1, 5, 6], [2, 7, 3], [2, 6, 7], [3, 4, 0], [3, 7, 4]];
+    return f.flatMap((t) => t.flatMap((i) => v[i]));
+  };
+  const namesT = ['Đáy', 'Hông', 'Nóc'];
+  const tagsT = [['Khung'], ['Khung', 'Tường'], ['Mái']];
+  const treeT = { nodes: [
+    { key: 100, name: 'Tủ', count: 1, ids: [100], order: null, mixed: false, number: null, children: namesT.map((name, i) => ({ key: 71 + i, name, count: 1, ids: [71 + i], order: i + 1, mixed: false, number: i + 1, children: [] })) }
+  ] };
+  const sceneT = { truncated: false, parts: namesT.map((name, i) => ({ id: 71 + i, name, order: i + 1, tags: tagsT[i], positions: cubeT(i * 700, 0, 0, 400) })) };
+  const stT = () => page.evaluate(() => window.VGD.__scenes());
+  await page.evaluate((d) => window.VGD.onTree(d), treeT);
+  await page.evaluate((d) => window.VGD.onScene(d), sceneT);
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], missing: 0 }));
+  await page.waitForTimeout(200);
+  if ((await page.locator('#tab-scenes').getAttribute('aria-expanded')) === 'false') await page.locator('#tab-scenes').click();
+  if ((await page.locator('#tab-tags').getAttribute('aria-expanded')) === 'false') await page.locator('#tab-tags').click();
+
+  let t = await stT();
+  check('tag: bảng Tag liệt kê đúng các tag của mô hình theo thứ tự xuất hiện, kèm số mảnh', t.tags.map((x) => x.name + 'x' + x.count).join(',') === 'Khungx2,Tườngx1,Máix1' && (await page.locator('.tag-row').count()) === 3 && await page.locator('#tag-empty').isHidden());
+  await page.locator('.tag-row[data-tag="Khung"] .eye').click();
+  t = await stT();
+  check('tag: bấm mắt tag Khung thì ghi nhận tag ẩn (nút bật, dòng mờ), Hiện tất cả bật', t.hiddenTags.join() === 'Khung' && (await page.locator('.tag-row[data-tag="Khung"] .eye').getAttribute('aria-pressed')) === 'true' && !(await page.locator('#sc-showall').isDisabled()));
+  check('tag: ẩn tag KHÔNG đổi tag trong SketchUp (không gửi gì sang Ruby)', !(await page.evaluate(() => window.__calls.some((c) => /tag|layer/i.test(c.name)))));
+  // ảnh thu nhỏ: ẩn tag Khung (hai mảnh) khác ẩn tag Mái (một mảnh) khác không ẩn gì
+  await page.locator('#sc-add').click();
+  await page.locator('.tag-row[data-tag="Khung"] .eye').click();
+  await page.locator('#sc-add').click();
+  await page.locator('.tag-row[data-tag="Mái"] .eye').click();
+  await page.locator('#sc-add').click();
+  t = await stT();
+  const thumbs = t.scenes.map((x) => x.thumb);
+  check('tag: scene nhớ tag đang ẩn (Khung | không | Mái) và ảnh thu nhỏ ba scene khác nhau', t.scenes.map((x) => x.hiddenTags.join('+')).join('|') === 'Khung||Mái' && new Set(thumbs).size === 3);
+  await page.locator('.sc-row').nth(0).click();
+  t = await stT();
+  check('tag: bấm scene 1 thì chỉ tag Khung bị ẩn (nút mắt Mái bỏ ẩn), scene được tô sáng', t.hiddenTags.join() === 'Khung' && (await page.locator('.tag-row[data-tag="Mái"] .eye').getAttribute('aria-pressed')) === 'false' && (await page.locator('.sc-row.active').count()) === 1);
+  await page.locator('.tag-row[data-tag="Tường"] .eye').click();
+  check('tag: ẩn thêm một tag thì không còn scene nào khớp (hết tô sáng)', (await page.locator('.sc-row.active').count()) === 0);
+  await page.locator('#sc-showall').click();
+  t = await stT();
+  check('tag: Hiện tất cả bỏ cả tag ẩn lẫn nhóm ẩn', t.hiddenTags.length === 0 && t.hidden.length === 0 && (await page.locator('.tag-row.is-hidden').count()) === 0);
+  await page.locator('.sc-row').nth(1).click();
+  check('tag: bấm scene 2 (không ẩn tag nào) thì hiện lại mọi thứ', (await stT()).hiddenTags.length === 0);
+  await page.locator('.sc-row').nth(0).click();
+  await page.locator('#sc-update').click();
+  await page.evaluate(() => { window.__calls.length = 0; });
+  await page.locator('#sc-save').click();
+  const savedT = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_scenes').pop());
+  const rowsT = JSON.parse(typeof savedT.args[0] === 'string' ? savedT.args[0] : JSON.stringify(savedT.args[0])).scenes;
+  check('tag: Lưu scene gửi kèm tag ẩn của từng scene', rowsT.map((x) => x.hiddenTags.join('+')).join('|') === 'Khung||Mái');
+  await page.evaluate((list) => window.VGD.onScenes({ scenes: list, missing: 0 }), rowsT);
+  await page.locator('.sc-row').nth(2).click();
+  check('tag: nạp lại từ model rồi bấm scene 3 thì ẩn đúng tag Mái', (await stT()).hiddenTags.join() === 'Mái');
+  await page.locator('#sc-showall').click();
+  await page.evaluate((d) => window.VGD.onTree(d), treeT);
+  await page.evaluate((d) => window.VGD.onScene(d), sceneT);
+  await page.waitForTimeout(150);
+  check('tag: làm mới sơ đồ thì bỏ tag ẩn cũ', (await stT()).hiddenTags.length === 0);
+
+  // Khóa
+  check('khóa: mỗi nhóm có hình học và nhóm cha có nút khóa', (await page.locator('#tree .lock').count()) === 4);
+  const at = (id) => page.evaluate(async (i) => { const p = window.VGD.__partScreen(i); return window.VGD.__partAt(p.x, p.y); }, id);
+  check('khóa: chưa khóa thì bấm vào mảnh trên khung 3D chọn được đúng mảnh', (await at(72)) === 72 && (await at(71)) === 71);
+  await page.locator('#tree .lock[data-key="72"]').click();
+  check('khóa: khóa Hông thì bấm trên 3D không chọn được Hông (nút bật, dòng nghiêng), mảnh khác vẫn chọn được', (await at(72)) === null && (await at(71)) === 71 && (await page.locator('#tree .lock[data-key="72"]').getAttribute('aria-pressed')) === 'true' && (await stT()).locked.join() === '72');
+  check('khóa: khóa KHÔNG ẩn mảnh (vẫn hiện trong khung 3D) và không gửi gì sang Ruby', (await page.evaluate(() => window.VGD.__pose().filter((p) => p.visible).length)) === 3);
+  await page.locator('#tree .lock[data-key="100"]').click();
+  check('khóa: khóa nhóm cha thì khóa hết nhóm con', (await stT()).locked.sort().join() === '71,72,73' && (await at(71)) === null && (await at(73)) === null);
+  await page.locator('#tree .lock[data-key="100"]').click();
+  check('khóa: bấm lại nhóm cha (đang khóa hết) thì mở khóa hết', (await stT()).locked.length === 0 && (await at(72)) === 72);
+  await page.locator('#tree .eye[data-key="72"]').click();
+  check('ẩn nhóm: nhóm đang ẩn cũng không bấm chọn được', (await at(72)) === null);
+  await page.locator('#tree .eye[data-key="72"]').click();
+  await page.locator('.tag-row[data-tag="Tường"] .eye').click();
+  check('tag: mảnh thuộc tag đang ẩn (Hông có tag Tường) không bấm chọn được', (await at(72)) === null && (await at(71)) === 71);
+  await page.locator('.tag-row[data-tag="Khung"] .eye').click();
+  check('tag: ẩn tag của nhóm cha (Khung) thì ẩn cả nhóm con mang tag đó', (await at(71)) === null && (await at(72)) === null && (await at(73)) === 73);
+  await page.locator('#sc-showall').click();
   await page.setViewportSize({ width: 980, height: 760 });
   await page.waitForTimeout(250);
   }

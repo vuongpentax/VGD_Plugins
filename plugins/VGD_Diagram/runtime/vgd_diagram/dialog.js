@@ -85,6 +85,8 @@
   var clockPose = { flying: [], arrowing: [] }; // mảnh đang bay ở khung hình gần nhất (cho mũi tên khi phát)
   var partKeys = null;    // cache: mảnh 3D -> khóa nhóm trong cây, và tâm từng nhóm (cho segment)
   var treeNodes = [];     // cây hiện tại (có số nhãn)
+  var hiddenTags = {};    // tên tag -> true: tag bị ẩn trong khung 3D (chỉ trong Diagram, không đổi tag trong SketchUp; Scene lưu lại)
+  var lockedKeys = {};    // khóa nhóm -> true: nhóm bị khóa, không bấm chọn được trên khung 3D (chỉ trong phiên mở hộp thoại)
   var hiddenKeys = {};    // khóa nhóm -> true: nhóm bị ẩn trong khung 3D (nút mắt trong Cây, Scene lưu lại). KHÔNG ảnh hưởng ảnh và video xuất
   var labelLayer = document.getElementById('labels');
   var stage = document.querySelector('.view-stage');
@@ -249,6 +251,7 @@
       badge.textContent = String(node.number);
     }
     var eye = null;
+    var lock = null;
     if (collectItems([node], [], []).length) {
       eye = document.createElement('button');
       eye.type = 'button';
@@ -258,9 +261,17 @@
       eye.setAttribute('aria-label', 'Ẩn hoặc hiện ' + node.name);
       eye.dataset.key = String(node.key);
       eye.onclick = function () { toggleHidden(node); };
+      lock = document.createElement('button');
+      lock.type = 'button';
+      lock.className = 'lock';
+      lock.textContent = '\u{1F512}';
+      lock.title = 'Khóa ' + node.name + ': không bấm chọn được trên khung 3D (không đổi gì trong model)';
+      lock.setAttribute('aria-label', 'Khóa ' + node.name);
+      lock.dataset.key = String(node.key);
+      lock.onclick = function () { toggleLocked(node); };
     }
     row.dataset.key = String(node.key);
-    row.append(badge || document.createTextNode(''), eye || document.createTextNode(''), name, count, order);
+    row.append(badge || document.createTextNode(''), eye || document.createTextNode(''), lock || document.createTextNode(''), name, count, order);
     item.append(row);
     if (node.children && node.children.length) {
       var children = document.createElement('ul');
@@ -603,8 +614,7 @@
 
   // Hai bảng ở cột trái xếp dọc, mỗi bảng gập được bằng tiêu đề. Trạng thái gập nhớ trong localStorage.
   var PANELS = {
-    tree: { head: tabTree, body: treeWrap },
-    steps: { head: tabSteps, body: stepsWrap },
+    tags: { head: document.getElementById('tab-tags'), body: document.getElementById('tags-wrap') },
     scenes: { head: document.getElementById('tab-scenes'), body: document.getElementById('scenes-wrap') },
     export: { head: document.getElementById('export-head'), body: document.getElementById('export-body') }
   };
@@ -640,13 +650,18 @@
   }
 
   // Mảnh nằm dưới điểm bấm (gần camera nhất), hoặc null.
+  function isPartLocked(part) {
+    var item = itemOfPart(part);
+    return !!item && !!lockedKeys[item.node.key];
+  }
+
   function partAtPointer(event) {
     if (!view) return null;
     var rect = canvas.getBoundingClientRect();
     var point = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     var raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(point, view.camera);
-    var shown = view.parts.filter(function (part) { return part.mesh.visible && !isPartHidden(part); });
+    var shown = view.parts.filter(function (part) { return part.mesh.visible && !isPartHidden(part) && !isPartLocked(part); });
     var hits = raycaster.intersectObjects(shown.map(function (part) { return part.mesh; }), false);
     if (hits.length === 0) return null;
     return shown.filter(function (part) { return part.mesh === hits[0].object; })[0] || null;
@@ -1240,7 +1255,7 @@
 
   // Cập nhật đường guide trong khung 3D (mỗi khung hình).
   function updateGuides() {
-    var shownParts = view ? (hiddenKeyList().length ? view.parts.filter(function (part) { return !isPartHidden(part); }) : view.parts) : [];
+    var shownParts = view ? (anyHidden() ? view.parts.filter(function (part) { return !isPartHidden(part); }) : view.parts) : [];
     var segments = view ? guideSegments(view.camera, canvas.clientWidth, canvas.clientHeight, shownParts) : [];
     while (guideLines.length < segments.length) {
       var line = svgElement('line');
@@ -1450,7 +1465,7 @@
       var visible = false;
       // Khi đang bấm đặt thứ tự trên 3D, nhãn là số BƯỚC và chỉ hiện ở nhóm đã có bước.
       var shownNumber = pickMode ? stepRanks[item.key] : item.number;
-      if (numberSettings.on && shownNumber !== undefined && !hiddenKeys[item.key]) {
+      if (numberSettings.on && shownNumber !== undefined && !isPartHidden(item.part)) {
         anchor.copy(item.part.mesh.position).project(view.camera);
         visible = anchor.z > -1 && anchor.z < 1;
       }
@@ -1590,6 +1605,7 @@
         id: entry.data.id,
         order: entry.data.order,
         name: entry.data.name,
+        tags: entry.data.tags || [],
         mesh: mesh,
         geometry: entry.geometry,
         material: material,
@@ -2093,8 +2109,18 @@
     return Object.keys(hiddenKeys).filter(function (key) { return hiddenKeys[key]; }).map(Number);
   }
 
+  function hiddenTagList() {
+    return Object.keys(hiddenTags).filter(function (name) { return hiddenTags[name]; });
+  }
+
+  // Ẩn nếu chính nhóm bị ẩn (nút mắt trong Object) hoặc một tag của nó hoặc của bản cha bị ẩn (như SketchUp: ẩn tag của nhóm cha là ẩn cả nhóm con).
   function isPartHidden(part) {
-    return !!hiddenKeys[keyOfPart(part)];
+    if (hiddenKeys[keyOfPart(part)]) return true;
+    return (part.tags || []).some(function (name) { return hiddenTags[name]; });
+  }
+
+  function anyHidden() {
+    return hiddenKeyList().length > 0 || hiddenTagList().length > 0;
   }
 
   function itemKeysUnder(node) {
@@ -2112,7 +2138,22 @@
     setHiddenKeys(keys, !allHidden);
   }
 
+  function toggleLocked(node) {
+    var keys = itemKeysUnder(node);
+    var allLocked = keys.length > 0 && keys.every(function (key) { return lockedKeys[key]; });
+    keys.forEach(function (key) { if (allLocked) delete lockedKeys[key]; else lockedKeys[key] = true; });
+    refreshEyes();
+    highlight(null);
+  }
+
   function refreshEyes() {
+    Array.prototype.forEach.call(tree.querySelectorAll('.lock'), function (lock) {
+      var node = findNode(treeNodes, Number(lock.dataset.key));
+      var keys = node ? itemKeysUnder(node) : [];
+      var locked = keys.length > 0 && keys.every(function (key) { return lockedKeys[key]; });
+      lock.setAttribute('aria-pressed', String(locked));
+      lock.parentNode.classList.toggle('is-locked', locked);
+    });
     Array.prototype.forEach.call(tree.querySelectorAll('.eye'), function (eye) {
       var node = findNode(treeNodes, Number(eye.dataset.key));
       var keys = node ? itemKeysUnder(node) : [];
@@ -2132,9 +2173,60 @@
     return null;
   }
 
+  // ---------- Tag (đọc từ SketchUp, ẩn / hiện chỉ trong Diagram) ----------
+  var tagList = document.getElementById('tag-list');
+  var tagEmpty = document.getElementById('tag-empty');
+
+  // Các tag có trong khung 3D (theo thứ tự xuất hiện đầu tiên) và số mảnh dùng tag đó.
+  function tagsInView() {
+    var order = [];
+    var count = {};
+    (view ? view.parts : []).forEach(function (part) {
+      (part.tags || []).forEach(function (name) {
+        if (count[name] === undefined) { count[name] = 0; order.push(name); }
+        count[name] += 1;
+      });
+    });
+    return order.map(function (name) { return { name: name, count: count[name] }; });
+  }
+
+  function toggleTag(name) {
+    if (hiddenTags[name]) delete hiddenTags[name]; else hiddenTags[name] = true;
+    refreshTags();
+  }
+
+  function refreshTags() {
+    if (!tagList) return;
+    var list = tagsInView();
+    tagList.textContent = '';
+    list.forEach(function (tag) {
+      var row = document.createElement('li');
+      row.className = 'tag-row' + (hiddenTags[tag.name] ? ' is-hidden' : '');
+      row.dataset.tag = tag.name;
+      var eye = document.createElement('button');
+      eye.type = 'button';
+      eye.className = 'eye';
+      eye.textContent = '\u{1F441}';
+      eye.title = 'Ẩn hoặc hiện tag ' + tag.name + ' trong khung 3D (không đổi tag trong SketchUp)';
+      eye.setAttribute('aria-label', 'Ẩn hoặc hiện tag ' + tag.name);
+      eye.setAttribute('aria-pressed', String(!!hiddenTags[tag.name]));
+      eye.onclick = function () { toggleTag(tag.name); };
+      var name = document.createElement('span');
+      name.className = 'tag-name';
+      name.textContent = tag.name;
+      var count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = '× ' + tag.count;
+      row.append(eye, name, count);
+      tagList.append(row);
+    });
+    tagEmpty.hidden = list.length > 0;
+    if (typeof updateSceneButtons === 'function') updateSceneButtons();
+  }
+
   // Vẽ khung 3D chính với các nhóm ẩn bị bỏ qua; trả lại hiện / ẩn như cũ sau khi vẽ.
   function renderMain() {
-    var hidden = hiddenKeyList().length ? view.parts.filter(isPartHidden) : [];
+    var hidden = anyHidden() ? view.parts.filter(isPartHidden) : [];
     var before = hidden.map(function (part) { return part.mesh.visible; });
     hidden.forEach(function (part) { part.mesh.visible = false; });
     view.renderer.render(view.scene, view.camera);
@@ -3805,7 +3897,7 @@
 
   function scAdd() {
     if (!view) return setStatus('Chưa có khung 3D để lưu scene.', true);
-    var result = VGDScenes.add(scenes, currentCamera(), hiddenKeyList(), captureThumb());
+    var result = VGDScenes.add(scenes, currentCamera(), hiddenKeyList(), captureThumb(), hiddenTagList());
     if (scApply(result, 'Đã thêm scene. Bấm Lưu scene để ghi vào model.')) scSelected = result.id;
     renderScenes();
   }
@@ -3813,7 +3905,7 @@
   function scUpdate() {
     var scene = scSelectedObject();
     if (!scene || !view) return;
-    scApply(VGDScenes.update(scenes, scene.id, currentCamera(), scHiddenNow(scene), captureThumb()), 'Đã cập nhật scene "' + scene.name + '" theo góc nhìn hiện tại.');
+    scApply(VGDScenes.update(scenes, scene.id, currentCamera(), scHiddenNow(scene), captureThumb(), hiddenTagList()), 'Đã cập nhật scene "' + scene.name + '" theo góc nhìn hiện tại.');
   }
 
   function scDuplicate() {
@@ -3858,7 +3950,10 @@
     view.target.set(scene.target[0], scene.target[1], scene.target[2]);
     hiddenKeys = {};
     VGDScenes.hiddenKeys(scene).forEach(function (key) { hiddenKeys[key] = true; });
+    hiddenTags = {};
+    scene.hiddenTags.forEach(function (name) { hiddenTags[name] = true; });
     refreshEyes();
+    refreshTags();
     // Không dựng lại danh sách: dựng lại làm mất phần tử đang bấm nên bấm đúp để đổi tên không bao giờ tới được.
     Array.prototype.forEach.call(scList.children, function (row) { row.classList.toggle('selected', row.dataset.id === id); });
     scActiveSig = '';
@@ -3945,7 +4040,7 @@
     scButtons.del.disabled = !scene;
     scButtons.undo.disabled = scUndo.length === 0;
     scButtons.save.disabled = !scDirty || scBlocked;
-    scButtons.showAll.disabled = hiddenKeyList().length === 0;
+    scButtons.showAll.disabled = !anyHidden();
   }
 
   function renderScenes() {
@@ -3964,14 +4059,15 @@
   // Tô sáng scene đang khớp góc nhìn và nhóm ẩn hiện tại (chỉ tính lại khi góc nhìn hoặc nút mắt đổi).
   function updateSceneActive() {
     if (!view || !scList || scenes.length === 0) return;
-    var sig = [view.theta, view.phi, view.dist, view.target.x, view.target.y, view.target.z, hiddenKeyList().join(',')].join('|');
+    var sig = [view.theta, view.phi, view.dist, view.target.x, view.target.y, view.target.z, hiddenKeyList().join(','), hiddenTagList().join('\u0001')].join('|');
     if (sig === scActiveSig) return;
     scActiveSig = sig;
     var camera = currentCamera();
     var hidden = hiddenKeyList();
+    var tagsNow = hiddenTagList();
     Array.prototype.forEach.call(scList.children, function (row) {
       var scene = VGDScenes.find(scenes, row.dataset.id);
-      row.classList.toggle('active', !!scene && VGDScenes.matches(scene, camera, hidden));
+      row.classList.toggle('active', !!scene && VGDScenes.matches(scene, camera, hidden, tagsNow));
     });
   }
 
@@ -4002,7 +4098,7 @@
   scButtons.del.addEventListener('click', scDelete);
   scButtons.undo.addEventListener('click', scUndoLast);
   scButtons.save.addEventListener('click', scSave);
-  scButtons.showAll.addEventListener('click', function () { hiddenKeys = {}; refreshEyes(); });
+  scButtons.showAll.addEventListener('click', function () { hiddenKeys = {}; hiddenTags = {}; refreshEyes(); refreshTags(); });
   renderScenes();
 
   // ---------- Thanh chia kéo được (độ rộng cột, chiều cao dải timeline) ----------
@@ -4325,6 +4421,8 @@
       undoStack = [];
       lastPicked = null;
       hiddenKeys = {}; // đổi món hoặc làm mới: khóa nhóm cũ không còn nghĩa
+      lockedKeys = {};
+      hiddenTags = {};
       updateSave();
       tree.textContent = '';
       var nodes = data.nodes || [];
@@ -4341,6 +4439,7 @@
     },
     onScene: function (data) {
       setModel(data);
+      refreshTags();
     },
     onSegments: function (data) {
       segLoad(data);
@@ -4436,8 +4535,19 @@
 
   // Chỉ dùng để kiểm thử tự động (dev/test_ui.cjs): trả về vị trí các mảnh và trạng thái phát.
   // Chỉ để kiểm thử tự động: trạng thái timeline (segment, lịch sử, có thay đổi chưa lưu).
+  // Chỉ để kiểm thử: id mảnh dưới điểm (client x, y) như khi bấm chọn, và vị trí màn hình của một mảnh.
+  window.VGD.__partAt = function (x, y) {
+    var part = partAtPointer({ clientX: x, clientY: y });
+    return part ? part.id : null;
+  };
+  window.VGD.__partScreen = function (id) {
+    var part = view.parts.filter(function (p) { return p.id === id; })[0];
+    var rect = canvas.getBoundingClientRect();
+    var point = part.mesh.position.clone().project(view.camera);
+    return { x: rect.left + (point.x + 1) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height };
+  };
   window.VGD.__scenes = function () {
-    return { scenes: scenes, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList() };
+    return { scenes: scenes, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
   };
   window.VGD.__timeline = function () {
     return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
@@ -4592,15 +4702,28 @@
   if (window.ResizeObserver) new ResizeObserver(updateFrame).observe(stage); // khung 3D đổi cỡ (mở mục Tùy chọn, đổi cỡ cửa sổ) thì khung xuất tính lại
   else window.addEventListener('resize', updateFrame);
 
-  tabTree.addEventListener('click', function () { setPanelOpen('tree', tabTree.getAttribute('aria-expanded') !== 'true', true); });
-  tabSteps.addEventListener('click', function () { setPanelOpen('steps', tabSteps.getAttribute('aria-expanded') !== 'true', true); });
+  // Object và Thứ tự lắp là hai tab của MỘT bảng (kiểu D5): chỉ một tab hiện; tab đang chọn nhớ trong khóa fold.
+  function setObjectTab(name, remember) {
+    var steps = name === 'steps';
+    treeWrap.hidden = steps;
+    stepsWrap.hidden = !steps;
+    tabTree.setAttribute('aria-selected', String(!steps));
+    tabSteps.setAttribute('aria-selected', String(steps));
+    if (!remember) return;
+    var saved = savedPanels();
+    saved.object_tab = name;
+    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
+  }
+  tabTree.addEventListener('click', function () { setObjectTab('tree', true); });
+  tabSteps.addEventListener('click', function () { setObjectTab('steps', true); });
   clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
   undoButton.addEventListener('click', undoSteps);
   clearButton.addEventListener('click', function () { stepOps.clear(); });
   reverseButton.addEventListener('click', function () { stepOps.reverse(); });
-  setPanelOpen('tree', savedPanels().tree !== false, false);
-  setPanelOpen('steps', savedPanels().steps !== false, false);
-  setPanelOpen('scenes', savedPanels().scenes === true, false); // gập sẵn như thẻ Xuất: hai bảng Cây và Thứ tự lắp giữ nguyên chỗ
+  setObjectTab(savedPanels().object_tab === 'steps' ? 'steps' : 'tree', false);
+  setPanelOpen('scenes', savedPanels().scenes !== false, false);
+  setPanelOpen('tags', savedPanels().tags !== false, false);
+  PANELS.tags.head.addEventListener('click', function () { setPanelOpen('tags', PANELS.tags.head.getAttribute('aria-expanded') !== 'true', true); });
   PANELS.scenes.head.addEventListener('click', function () { setPanelOpen('scenes', PANELS.scenes.head.getAttribute('aria-expanded') !== 'true', true); });
   setPanelOpen('export', savedPanels().export === true, false); // thẻ Xuất mặc định gập để khung 3D và thuộc tính có chỗ
   PANELS.export.head.addEventListener('click', function () { setPanelOpen('export', PANELS.export.head.getAttribute('aria-expanded') !== 'true', true); });
