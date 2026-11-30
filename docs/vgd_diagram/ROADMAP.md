@@ -83,6 +83,7 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 - 0.19.0-beta.7: Solo (chạy riêng segment đang chọn), chặn menu chuột phải của trình duyệt và chặn bôi đen chữ (ô nhập vẫn chọn được). `test_ui.cjs` 432.
 - 0.19.0-beta.8: nút Kiểm tra video (chẩn đoán H.264, WebAssembly, Worker, đọc file) để chọn cách xuất MP4. Chưa chọn hướng: ffmpeg.wasm (GPL, cần Worker nạp file), MP4 chứa VP9, hoặc giữ WebM. `test_ui.cjs` 445.
 - 0.19.0-beta.9: nhận khối ống / bo cong đúng hơn (tọa độ 0,01 mm, pháp tuyến mượt), nhận màu / trong suốt / texture của SketchUp (ô bật tắt), timeline chỉ hiện segment của món đang chọn và reset khi đổi món. `test_ui.cjs` 463.
+- 0.19.0-beta.14: MP4 H.264 dựng thẳng trong trình duyệt (WebCodecs + `mp4mux.js`), dựa trên kết quả Kiểm tra video của chủ dự án trên SketchUp 2024; ffmpeg đi kèm giữ làm dự phòng. `test_mp4mux.cjs` 10, `test_ui.cjs` 527.
 - 0.19.0-beta.13: thao tác xem 3D giống SketchUp (chuột giữa xoay, Shift + chuột giữa pan, cuộn zoom về phía con trỏ, nhấp đúp chuột giữa xem vừa, chuột trái chỉ để chọn, xoay không chặn góc dọc). Chưa có phím thay thế cho máy không có chuột giữa. `test_ui.cjs` 508.
 - 0.19.0-beta.12: Rotate (xoay quanh trục Z, góc cố định theo cấu kiện) và Bounce (phình 8 % trong 0,3 giây khi vào chỗ lắp). Pop In / Out và Implode để sau. `test_anim.cjs` 69, `test_ui.cjs` 494.
 - 0.19.0-beta.11: sửa Tải lại code (dọn hằng số của `Mp4Export`, test bắt cảnh báo định nghĩa lại hằng số); sửa hộp thoại giả trong `test_reload.rb`.

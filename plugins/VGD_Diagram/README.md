@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.13
+# VGD Diagram 0.19.0-beta.14
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.14 (MP4 H.264 dựng thẳng trong hộp thoại).** Thay đổi so với 0.19.0-beta.13. Dựa trên kết quả "Kiểm tra video" bạn gửi: SketchUp 2024 (Chrome 112) mã hóa được H.264 bằng WebCodecs.
+
+- **MP4 không còn cần chương trình ngoài.** Nút Video > MP4 vẽ từng khung (đủ khung/giây), mã hóa H.264 Baseline bằng WebCodecs rồi ghép file MP4 bằng bộ ghép tự viết (`mp4mux.js`: hộp ftyp, moov trước mdat nên phát được ngay, thời lượng đúng n / fps). Mức H.264 tự chọn theo kích thước và khung/giây. Có nút **Hủy video** khi đang dựng.
+- **Thứ tự dùng:** 1) H.264 trong trình duyệt; 2) ffmpeg đi kèm (beta.10) nếu cỡ video này trình duyệt không mã hóa được; 3) MP4 bị khóa nếu cả hai không có. Thư mục `ffmpeg/` và mã Ruby `mp4_export.rb` vẫn được giữ làm dự phòng (Mac, hoặc máy khác kết quả kiểm tra); **nếu bản này chạy tốt trên SketchUp của bạn có thể bỏ hẳn, RBZ nhẹ đi khoảng 2,3 MB.**
+- Định dạng gói của bộ mã hóa được nhận ra theo kết quả thật (có cấu hình avcC kèm theo thì là gói có tiền tố độ dài, không thì Annex B tự đổi), để chạy được cả khi Chrome 112 xử lý tùy chọn `avc.format` khác bản mới.
+- **Kiểm tra tự động:** `dev/test_mp4mux.cjs` 10 (cấu trúc hộp MP4, avcC, Annex B), `dev/test_ui.cjs` 527. Với H.264 THẬT do Chromium mã hóa, file MP4 được `ffprobe` đọc: H.264, đúng kích thước, đủ số khung, đúng thời lượng (30 và 60 khung/giây, 568 và 1280 px, cả hai kiểu gói), và chính trình duyệt cũng phát được. CI cài ffprobe để chạy phần này.
+- **Chưa xác minh trong SketchUp thật:** bản Chrome 112 trong SketchUp có chạy đúng cả đường `avc` lẫn `annexb` không (cả hai đã thử trong Chromium mới hơn); chạy với video dài hoặc 4K; trên Mac (SketchUp Mac dùng trình duyệt khác: chưa biết có WebCodecs H.264).
 
 **0.19.0-beta.13 (thao tác xem 3D giống SketchUp).** Thay đổi so với 0.19.0-beta.12. Chưa xác minh trong SketchUp thật; chạy thử trong Chromium bằng chuột giả lập.
 

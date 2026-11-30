@@ -33,6 +33,7 @@ runtime_files = [
     'vgd_diagram/dialog.js',
     'vgd_diagram/segments.js',
     'vgd_diagram/timeline.js',
+    'vgd_diagram/mp4mux.js',
     'vgd_diagram/video_probe_worker.js',
     'vgd_diagram/main.rb',
     'vgd_diagram/reload.rb',

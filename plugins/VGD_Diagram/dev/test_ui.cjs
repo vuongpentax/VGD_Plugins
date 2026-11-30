@@ -1511,7 +1511,92 @@ function check(name, ok) {
   const runDir = await page.evaluate(() => window.VGD.__debug().lastDraw.dir);
   check('video từng khung: video nhìn đúng góc đang xem (Sau phải)', nearDir(runDir, expectedDir(Math.PI / 4, 1.1)));
   check('video từng khung: xong thì ô trạng thái báo đủ khung/giây', (await statusText()).includes('60 khung/giây đủ khung'));
-  await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__setExport({ aspect: '16:9', quality: 'fast', frame: true }); });
+  // ---- MP4 H.264 dựng từng khung ngay trong trình duyệt (WebCodecs + bộ ghép MP4 tự viết) ----
+  const { spawnSync } = require('child_process');
+  const hasProbe = spawnSync('ffprobe', ['-version']).status === 0;
+  const probeFile = (buffer, tag) => {
+    const file = require('path').join(require('os').tmpdir(), 'vgd-test-' + process.pid + '-' + tag + '.mp4');
+    require('fs').writeFileSync(file, buffer);
+    const out = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,profile,width,height,pix_fmt,nb_read_frames,r_frame_rate:format=duration', '-of', 'json', file], { encoding: 'utf8' });
+    require('fs').unlinkSync(file);
+    return { status: out.status, stderr: out.stderr, json: out.status === 0 ? JSON.parse(out.stdout) : null };
+  };
+  const saveMp4Sample = (payload, name) => { if (process.env.VGD_TEST_OUT) require('fs').writeFileSync(process.env.VGD_TEST_OUT + '/' + name, Buffer.from(payload.data.split(',')[1], 'base64')); };
+  await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; window.VGD.__probeH264(); });
+  await page.waitForTimeout(400);
+  check('MP4 H.264: trình duyệt có WebCodecs H.264 thì mục MP4 chọn được (không cần MediaRecorder hay ffmpeg)',
+    await page.evaluate(() => { const o = document.querySelector('#video-format option[value=mp4]'); return !o.disabled && o.textContent === 'MP4'; }));
+  const runMp4 = async (fps, width) => {
+    await page.evaluate(([f, w]) => window.VGD.__setExport({ aspect: '16:9', quality: 'custom', custom: { width: w, fps: f, mbps: 2 } }), [fps, width]);
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+    let call = null;
+    for (let i = 0; i < 300 && !call; i++) {
+      await page.waitForTimeout(200);
+      call = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_video');
+    }
+    return call ? JSON.parse(call.args[0]) : null;
+  };
+  for (const [fps, width] of [[30, 568], [60, 568], [30, 1280]]) {
+    const payload = await runMp4(fps, width);
+    const run = await page.evaluate(() => window.VGD.__debug().videoRun);
+    const bytes = payload ? Buffer.from(payload.data.split(',')[1], 'base64') : Buffer.alloc(0);
+    const tag = fps + 'fps-' + width + 'px';
+    check('MP4 H.264 ' + tag + ': lưu file mp4 (ext mp4, data:video/mp4), có hộp ftyp ở đầu',
+      !!payload && payload.ext === 'mp4' && payload.data.startsWith('data:video/mp4;base64,') && bytes.slice(4, 8).toString() === 'ftyp');
+    check('MP4 H.264 ' + tag + ': mỗi khung một gói, không rớt khung, dùng ' + (run && run.avcFormat), !!run && run.codec.startsWith('avc1.42E0') && run.frames === run.total && run.chunks === run.total && run.total >= fps * 2);
+    const height = Math.round(width * 9 / 16 / 2) * 2;
+    if (hasProbe && payload) {
+      const info = probeFile(bytes, tag);
+      const stream = info.json && info.json.streams[0];
+      check('MP4 H.264 ' + tag + ': ffprobe đọc được, H.264, ' + width + ' × ' + height + ', yuv420p, đủ ' + run.total + ' khung, thời lượng đúng',
+        info.status === 0 && !!stream && stream.codec_name === 'h264' && stream.width === width && stream.height === height && /^yuvj?420p$/.test(stream.pix_fmt) &&
+        Number(stream.nb_read_frames) === run.total && Math.abs(Number(info.json.format.duration) - run.total / fps) < 0.05, info.stderr + JSON.stringify(info.json));
+    } else {
+      console.log('OK   (bỏ qua kiểm ffprobe: máy này không có ffprobe)');
+    }
+    const decoded = payload ? await probe(payload.data) : { error: 'không lưu' };
+    check('MP4 H.264 ' + tag + ': chính trình duyệt cũng mở và phát được file (video ' + width + ' × ' + height + ')', !decoded.error && decoded.w === width && decoded.h === height && Math.abs(decoded.d - run.total / fps) < 0.05, JSON.stringify(decoded));
+    if (payload) saveMp4Sample(payload, 'video-' + tag + '.mp4');
+  }
+  check('MP4 H.264: xong thì ô trạng thái báo H.264 và đủ khung/giây, nút Hủy ẩn', (await statusText()).includes('H.264') && (await statusText()).includes('khung/giây đủ khung') && await page.locator('#video-cancel').isHidden());
+  // Trình duyệt chỉ cho gói Annex B (không hiểu tùy chọn avc.format): phải tự đổi sang MP4
+  await page.evaluate(() => {
+    const Real = window.__realVideoEncoder;
+    window.VideoEncoder = class extends Real {
+      static async isConfigSupported(config) { const copy = Object.assign({}, config); delete copy.avc; const r = await Real.isConfigSupported(copy); return { supported: r.supported, config: r.config }; }
+      configure(config) { const copy = Object.assign({}, config, { avc: { format: 'annexb' } }); return super.configure(copy); }
+    };
+  });
+  const annexb = await runMp4(30, 568);
+  const annexbRun = await page.evaluate(() => window.VGD.__debug().videoRun);
+  check('MP4 H.264: bộ mã hóa trả gói Annex B (không có avcC) thì tự đổi sang MP4 (avcFormat = annexb)', !!annexb && annexbRun.avcFormat === 'annexb', JSON.stringify(annexbRun));
+  if (hasProbe && annexb) {
+    const info = probeFile(Buffer.from(annexb.data.split(',')[1], 'base64'), 'annexb');
+    const stream = info.json && info.json.streams[0];
+    check('MP4 H.264 (Annex B đổi sang MP4): ffprobe đọc được, H.264, đủ khung', info.status === 0 && stream.codec_name === 'h264' && Number(stream.nb_read_frames) === annexbRun.total, info.stderr);
+  }
+  await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
+  // Hủy giữa chừng
+  await page.evaluate(() => { window.VGD.__setExport({ quality: 'custom', custom: { width: 1280, fps: 60, mbps: 4 } }); window.__calls = []; });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  await page.waitForTimeout(300);
+  check('MP4 H.264: đang dựng thì nút Hủy hiện', await page.locator('#video-cancel').isVisible());
+  await page.locator('#video-cancel').click();
+  await page.waitForTimeout(800);
+  check('MP4 H.264: bấm Hủy thì dừng, không lưu file, báo đã hủy, nút Hủy ẩn, dựng lại được',
+    !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video') && (await statusText()).includes('Đã hủy') && await page.locator('#video-cancel').isHidden());
+  // Bộ mã hóa không hỗ trợ cỡ này mà không có ffmpeg: báo rõ
+  await page.evaluate(() => {
+    window.VideoEncoder = class { static isConfigSupported(config) { return Promise.resolve({ supported: config.codec.indexOf('avc1') !== 0 }); } };
+    window.__calls = [];
+  });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  await page.waitForTimeout(500);
+  check('MP4 H.264: không có bộ mã hóa H.264 ở cỡ này (và không có ffmpeg) thì báo rõ, không lưu file',
+    (await statusText()).includes('không mã hóa được H.264') && !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
+  await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__probeH264(); window.VGD.__setExport({ aspect: '16:9', quality: 'fast', frame: true }); });
+  await page.waitForTimeout(200);
   await loadOrdering();
 
   // ---- Tốc độ lắp ráp (nút Phát lắp ráp, video) và công tắc mũi tên ----

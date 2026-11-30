@@ -2420,7 +2420,7 @@
   // Định dạng nào máy không quay được thì khóa trong ô chọn (kèm lời giải thích); đang chọn đúng định dạng đó thì chuyển sang định dạng khác.
   function updateVideoFormats() {
     Array.prototype.forEach.call(videoFormat.options, function (option) {
-      var supported = (option.value === 'mp4' && ffmpegOk) || !!pickVideoType(option.value);
+      var supported = (option.value === 'mp4' && (h264Ok || ffmpegOk)) || !!pickVideoType(option.value);
       option.disabled = !supported;
       option.textContent = VIDEO_LABELS[option.value] + (supported ? '' : ' (máy này không hỗ trợ)');
     });
@@ -2693,61 +2693,157 @@
     reader.readAsDataURL(blob);
   }
 
-  // Dựng video từng khung: khung i vẽ đúng thời điểm i / fps rồi mã hóa, nên máy chậm chỉ lâu hơn chứ video vẫn đủ số khung/giây.
+  // ---------- H.264 (MP4) dựng từng khung ngay trong trình duyệt ----------
+  // SketchUp 2024 (Chrome 112) mã hóa được H.264 bằng WebCodecs, nên MP4 dựng thẳng trong hộp thoại, không cần chương trình ngoài.
+  // Hồ sơ Baseline (không B-frame, nên thứ tự gói = thứ tự hiển thị), mức (level) chọn theo kích thước và khung/giây.
+  var h264Ok = false; // trình duyệt có WebCodecs mã hóa được H.264 (dò lúc mở, xem probeH264)
+  var H264_LEVELS = [ // [mức, số macroblock mỗi khung tối đa, macroblock mỗi giây tối đa] theo bảng mức của H.264
+    [0x1f, 3600, 108000], [0x20, 5120, 216000], [0x28, 8192, 245760], [0x2a, 8704, 522240], [0x32, 22080, 589824], [0x33, 36864, 983040]
+  ];
+
+  function h264Codecs(s) {
+    var frameMb = Math.ceil(s.width / 16) * Math.ceil(s.height / 16);
+    return H264_LEVELS.filter(function (level) { return frameMb <= level[1] && frameMb * s.fps <= level[2]; }).map(function (level) {
+      return 'avc1.42E0' + (level[0] < 16 ? '0' : '') + level[0].toString(16).toUpperCase();
+    });
+  }
+
+  // Chọn bộ mã hóa H.264 dùng được cho kích thước và khung/giây này; null nếu không có. Xin định dạng gói 'avc' (có tiền tố độ dài, kèm avcC)
+  // nếu trình duyệt hiểu tùy chọn avc.format; định dạng thật của gói được nhận dạng lại lúc ghép (encodeMp4InBrowser).
+  function pickH264Config(s) {
+    var codecs = h264Codecs(s);
+    var index = 0;
+    var next = function () {
+      if (index >= codecs.length) return Promise.resolve(null);
+      var base = { codec: codecs[index++], width: s.width, height: s.height, bitrate: s.bps, framerate: s.fps };
+      var wanted = Object.assign({ avc: { format: 'avc' } }, base);
+      return Promise.resolve(window.VideoEncoder.isConfigSupported(wanted)).then(function (result) {
+        if (!result || !result.supported) return next();
+        var avc = !!(result.config && result.config.avc && result.config.avc.format === 'avc');
+        return { config: avc ? wanted : base, avcFormat: avc ? 'avc' : 'annexb' };
+      }, next);
+    };
+    return next();
+  }
+
+  function probeH264() {
+    h264Ok = false;
+    if (!frameEncoderAvailable()) { updateVideoFormats(); return; }
+    pickH264Config({ width: 1280, height: 720, fps: 30, bps: 4000000 }).then(function (choice) {
+      h264Ok = !!choice;
+      updateVideoFormats();
+    }, function () { updateVideoFormats(); });
+  }
+
+  var frameAbort = false; // người dùng bấm Hủy trong lúc dựng từng khung
+
+  // Vẽ từng khung (khung i ở đúng thời điểm i / fps) rồi mã hóa. Trả về Promise {chunks, description}; lỗi hoặc Hủy thì từ chối, đã đóng bộ mã hóa.
+  function encodeFramesWith(s, choice) {
+    var chunks = [];
+    var description = null;
+    var failure = null;
+    frameAbort = false;
+    videoCancel.hidden = false;
+    var encoder = new window.VideoEncoder({
+      output: function (chunk, meta) {
+        var data = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(data);
+        chunks.push({ data: data, time: chunk.timestamp, key: chunk.type === 'key' });
+        if (!description && meta && meta.decoderConfig && meta.decoderConfig.description) description = new Uint8Array(meta.decoderConfig.description.slice ? meta.decoderConfig.description.slice(0) : meta.decoderConfig.description);
+      },
+      error: function (error) { failure = error; }
+    });
+    var finish = function () { videoCancel.hidden = true; };
+    try {
+      encoder.configure(choice.config);
+    } catch (error) {
+      finish();
+      return Promise.reject(error);
+    }
+    var total = Math.ceil(s.total * s.fps);
+    var frameMicro = Math.round(1e6 / s.fps);
+    var keyEvery = 2 * s.fps;
+    var i = 0;
+    var step = function () {
+      if (failure) throw failure;
+      if (frameAbort) throw new Error('Đã hủy xuất video.');
+      var stop = Math.min(total, i + 6);
+      for (; i < stop; i++) {
+        drawTimelineFrame(i / s.fps, s);
+        var frame = new window.VideoFrame(s.canvas, { timestamp: Math.round(i * 1e6 / s.fps), duration: frameMicro });
+        encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
+        frame.close();
+      }
+      videoRun = { frames: i, total: total, fps: s.fps, codec: choice.config.codec };
+      setStatus('Đang dựng video lắp ráp: ' + Math.round(i / total * 100) + ' % (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
+      if (i < total) return sleep(0).then(step);
+      return encoder.flush();
+    };
+    return step().then(function () {
+      if (failure) throw failure;
+      encoder.close();
+      finish();
+      return { chunks: chunks, description: description, frameMicro: frameMicro };
+    }, function (error) {
+      try { encoder.close(); } catch (e) { /* đã đóng */ }
+      finish();
+      throw error;
+    });
+  }
+
+  function videoFailed(s, error) {
+    recording = false;
+    disposeVideo(s);
+    setStatus('Dựng video thất bại: ' + (error && error.message ? error.message : error), true);
+  }
+
+  // Dựng video WebM từng khung: máy chậm chỉ lâu hơn chứ video vẫn đủ số khung/giây.
   function encodeVideoFrames(s, format, fallbackMime) {
     recording = true;
     setStatus('Đang dựng video lắp ráp (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
-    var encoder = null;
     pickFrameCodec(s).then(function (choice) {
       if (!choice) {
         if (!fallbackMime) throw new Error('trình duyệt không mã hóa được video ở kích thước này.');
         recordRealtime(s, format, fallbackMime, ' (bộ mã hóa từng khung không dùng được ở kích thước này nên quay theo thời gian thực, có thể giật)');
         return null;
       }
-      var chunks = [];
-      var failure = null;
-      encoder = new window.VideoEncoder({
-        output: function (chunk) {
-          var data = new Uint8Array(chunk.byteLength);
-          chunk.copyTo(data);
-          chunks.push({ data: data, time: chunk.timestamp, key: chunk.type === 'key' });
-        },
-        error: function (error) { failure = error; }
-      });
-      encoder.configure(choice.config);
-      var total = Math.ceil(s.total * s.fps);
-      var frameMicro = Math.round(1e6 / s.fps);
-      var keyEvery = 2 * s.fps;
-      var i = 0;
-      var step = function () {
-        if (failure) throw failure;
-        var stop = Math.min(total, i + 6);
-        for (; i < stop; i++) {
-          drawTimelineFrame(i / s.fps, s);
-          var frame = new window.VideoFrame(s.canvas, { timestamp: Math.round(i * 1e6 / s.fps), duration: frameMicro });
-          encoder.encode(frame, { keyFrame: i % keyEvery === 0 });
-          frame.close();
-        }
-        videoRun = { frames: i, total: total, fps: s.fps, codec: choice.config.codec };
-        setStatus('Đang dựng video lắp ráp: ' + Math.round(i / total * 100) + ' % (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
-        if (i < total) return sleep(0).then(step);
-        return encoder.flush();
-      };
-      return step().then(function () {
-        if (failure) throw failure;
-        encoder.close();
-        encoder = null;
-        var bytes = buildWebm(chunks, s.width, s.height, choice.codecId, frameMicro);
+      return encodeFramesWith(s, choice).then(function (result) {
+        var bytes = buildWebm(result.chunks, s.width, s.height, choice.codecId, result.frameMicro);
         videoRun.bytes = bytes.length;
-        videoRun.chunks = chunks.length;
+        videoRun.chunks = result.chunks.length;
         finishVideo(s, new Blob([bytes], { type: 'video/webm' }), format, ', ' + s.fps + ' khung/giây đủ khung');
       });
-    }).catch(function (error) {
-      recording = false;
-      if (encoder) { try { encoder.close(); } catch (e) { /* đã đóng */ } }
-      disposeVideo(s);
-      setStatus('Dựng video thất bại: ' + (error && error.message ? error.message : error), true);
-    });
+    }).catch(function (error) { videoFailed(s, error); });
+  }
+
+  // Dựng video MP4 (H.264) từng khung trong trình duyệt. Không có bộ mã hóa H.264 ở kích thước này thì chuyển sang ffmpeg đi kèm (nếu có).
+  function encodeMp4InBrowser(s) {
+    recording = true;
+    setStatus('Đang dựng video MP4 (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
+    pickH264Config(s).then(function (choice) {
+      if (!choice) {
+        if (!ffmpegOk) throw new Error('trình duyệt không mã hóa được H.264 ở kích thước này. Hãy giảm kích thước hoặc chọn WebM.');
+        recording = false;
+        exportMp4(s);
+        return null;
+      }
+      return encodeFramesWith(s, choice).then(function (result) {
+        // Nhận dạng định dạng gói theo kết quả thật: có cấu hình avcC kèm theo là gói có tiền tố độ dài (avc); không có thì là Annex B (mã bắt đầu 00 00 01).
+        var avcFormat = result.description ? 'avc' : 'annexb';
+        var muxed;
+        if (avcFormat === 'avc') {
+          if (result.description.length < 7 || (result.description[4] & 3) !== 3) throw new Error('bộ mã hóa không cho cấu hình H.264 (avcC) hợp lệ.');
+          muxed = { samples: result.chunks, avcC: result.description };
+        } else {
+          muxed = VGDMp4.fromAnnexB(result.chunks);
+        }
+        var bytes = VGDMp4.build({ samples: muxed.samples, width: s.width, height: s.height, fps: s.fps, avcC: muxed.avcC });
+        videoRun.bytes = bytes.length;
+        videoRun.chunks = result.chunks.length;
+        videoRun.avcFormat = avcFormat;
+        finishVideo(s, new Blob([bytes], { type: 'video/mp4' }), 'mp4', ', H.264, ' + s.fps + ' khung/giây đủ khung');
+      });
+    }).catch(function (error) { videoFailed(s, error); });
   }
 
   // Quay theo thời gian thực bằng MediaRecorder (MP4, hoặc máy không có WebCodecs): khung vẽ chậm hơn thời gian cho phép thì bị rớt.
@@ -2788,8 +2884,8 @@
   // ---------- Xuất MP4 bằng ffmpeg đi kèm ----------
   // Vẽ từng khung (đúng thời điểm i / fps, nên đủ khung/giây dù máy chậm), gửi PNG sang Ruby; chờ Ruby báo đã ghi (onMp4Ack) rồi mới gửi khung sau.
   // Ruby ghép bằng ffmpeg và báo tiến độ (onMp4Progress), xong thì onMp4Done, lỗi hoặc Hủy thì onMp4Failed.
-  function exportMp4() {
-    var s = prepareVideo();
+  function exportMp4(prepared) {
+    var s = prepared || prepareVideo();
     if (!s) return;
     recording = true;
     mp4Run = { s: s, total: Math.ceil(s.total * s.fps), next: 0 };
@@ -2823,11 +2919,17 @@
 
   videoCancel.addEventListener('click', function () {
     if (mp4Run) send('mp4_cancel');
+    else frameAbort = true;
   });
 
   // Xuất video: WebM dựng từng khung nếu trình duyệt có WebCodecs (đủ khung/giây); còn lại quay theo thời gian thực bằng MediaRecorder.
   function exportVideo(format) {
     if (recording) return;
+    if (format === 'mp4' && h264Ok) { // ưu tiên dựng thẳng trong trình duyệt (H.264 qua WebCodecs); không được thì ffmpeg đi kèm
+      var prepared = prepareVideo();
+      if (prepared) encodeMp4InBrowser(prepared);
+      return;
+    }
     if (format === 'mp4' && ffmpegOk) {
       exportMp4();
       return;
@@ -3871,6 +3973,7 @@
   };
 
   window.VGD.__refreshVideoFormats = updateVideoFormats;
+  window.VGD.__probeH264 = probeH264; // chỉ để kiểm thử
   // Kiểm thử: hộp bao của mọi mảnh (bố cục tách hết cỡ) chiếu qua camera tự căn vừa khung, trả về khoảng tọa độ chuẩn hóa [-1, 1].
   window.VGD.__fit = function (dir, aspect) {
     placeParts(function () { return 1; });
@@ -3904,6 +4007,7 @@
   numberStyleSelect.addEventListener('change', function () { applyNumbers({ on: numberSettings.on, style: numberStyleSelect.value }); });
   applyNumbers(numberSettings);
   updateVideoFormats();
+  probeH264();
 
   paletteSelect.addEventListener('change', function () { applyExport({ palette: paletteSelect.value }); });
   styleSelect.addEventListener('change', function () { applyExport({ style: styleSelect.value }); });

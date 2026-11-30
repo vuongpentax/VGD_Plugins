@@ -39,6 +39,7 @@ jobs:
           ruby dev/test_scene.rb
           ruby dev/test_formats.rb
           ruby dev/test_phasing.rb
+          ruby dev/test_mp4.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 
@@ -56,9 +57,13 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
           npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
-      - name: Test mô hình segment (Node)
+      - name: Cài ffprobe (kiểm tra file MP4 do trình duyệt dựng)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Test mô hình segment và bộ ghép MP4 (Node)
         working-directory: plugins/VGD_Diagram
-        run: node dev/test_anim.cjs
+        run: |
+          node dev/test_anim.cjs
+          node dev/test_mp4mux.cjs
       - name: Chạy test giao diện
         working-directory: plugins/VGD_Diagram
         env:
