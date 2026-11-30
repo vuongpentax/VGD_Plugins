@@ -1938,6 +1938,64 @@ function check(name, ok) {
     check('ẩn hiện: bỏ tích thì tấm chưa tới giờ ẩn lại', !pz[4].visible);
     await page.evaluate(() => window.VGD.reset());
 
+    // Solo: chạy riêng segment đang chọn
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'pa', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1 },
+      { id: 'pb', name: 'Hông và Nóc', start: 1, duration: 2, members: [62, 63], lane: 1, interval: 1 }] }));
+    await page.waitForTimeout(150);
+    await page.evaluate(() => window.VGD.reset());
+    check('Solo: chưa chọn segment thì nút Solo bị khóa', await page.locator('#tl-solo').isDisabled());
+    await page.locator('.tl-seg[data-id="pb"]').click();
+    check('Solo: chọn segment thì nút Solo mở', !(await page.locator('#tl-solo').isDisabled()));
+    await page.locator('#tl-solo').click();
+    await page.waitForTimeout(500);
+    let soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
+    check('Solo: bắt đầu từ thời điểm bắt đầu của segment (1 giây), đang chạy, ghi nhận segment solo',
+      soloClock.solo === 'pb' && soloClock.running && soloClock.t > 1.2 && soloClock.t < 2.2, JSON.stringify(soloClock));
+    pz = await pose();
+    check('Solo: cấu kiện ngoài segment (Đáy) đứng yên ở chỗ lắp dù theo timeline đầy đủ lúc này nó đang bay', pz[0].visible && pz[0].offset < 0.01 && pz[1].visible && pz[1].offset > 1, JSON.stringify(pz.slice(0, 3)));
+    check('Solo: nút Solo hiện đang bật', (await page.locator('#tl-solo').getAttribute('aria-pressed')) === 'true');
+    await page.waitForTimeout(2200);
+    soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
+    check('Solo: chạy hết segment thì dừng ở cuối segment (3 giây), không chạy tiếp phần còn lại', !soloClock.running && Math.abs(soloClock.t - 3) < 0.02, JSON.stringify(soloClock));
+    check('Solo: dừng thì nút Solo hết bật', (await page.locator('#tl-solo').getAttribute('aria-pressed')) === 'false');
+    await page.locator('#tp-start').click();
+    soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
+    pz = await pose();
+    check('Solo: tua về đầu thì thoát solo, 3D lại theo timeline đầy đủ (Đáy đang ở vị trí tách)', soloClock.solo === null && pz[0].offset > 1, JSON.stringify(soloClock));
+    await page.locator('#tl-solo').click();
+    await page.waitForTimeout(300);
+    await page.locator('#play').click();
+    soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
+    check('Solo: bấm Phát khi đang solo thì thoát solo và chạy timeline đầy đủ', soloClock.solo === null && soloClock.running);
+    await page.locator('#play').click();
+    await page.locator('#tl-solo').click();
+    await page.locator('.tl-seg[data-id="pb"]').click({ button: 'right' });
+    await page.locator('#tl-menu button[data-act="del"]').click();
+    soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
+    check('Solo: xóa segment đang solo thì thoát solo', soloClock.solo === null);
+    await page.evaluate(() => window.VGD.reset());
+
+    // Chặn menu chuột phải của trình duyệt (View page source...) và bôi đen văn bản
+    const rightClick = (selector) => page.evaluate((sel) => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+      document.querySelector(sel).dispatchEvent(event);
+      return event.defaultPrevented;
+    }, selector);
+    check('chuột phải: bị chặn trên khung 3D, cột trái, thanh phát, timeline, ô nhập và chân trang',
+      (await Promise.all(['#view', '#tree-wrap', '.transport', '#tl-ruler', '#tl-name', 'footer', 'header'].map(rightClick))).every(Boolean));
+    check('chọn văn bản: toàn trang không cho bôi đen, ô nhập thì vẫn cho (để sửa chữ)', await page.evaluate(() =>
+      getComputedStyle(document.body).userSelect === 'none' && getComputedStyle(document.getElementById('tl-name')).userSelect !== 'none'
+      && getComputedStyle(document.getElementById('tl-distance')).userSelect !== 'none'));
+    await page.locator('.brand').dblclick();
+    await page.locator('#tl-lanes .tl-lane-name').first().dblclick({ force: true });
+    await page.locator('footer').dblclick();
+    await page.locator('#tp-time').dblclick();
+    check('chọn văn bản: nhấp đúp hay kéo chuột trên chữ không bôi đen được gì', (await page.evaluate(() => window.getSelection().toString())) === '');
+    await page.locator('.tl-seg[data-id="pa"]').click();
+    await page.locator('#tl-name').dblclick();
+    check('ô nhập tên segment vẫn bôi đen được chữ', await page.evaluate(() => document.activeElement.id === 'tl-name' && document.activeElement.selectionEnd > document.activeElement.selectionStart));
+
     const stageWidth = () => page.evaluate(() => document.querySelector('.view-stage').getBoundingClientRect().width);
     const w0 = await stageWidth();
     await page.locator('#hide-left').click();

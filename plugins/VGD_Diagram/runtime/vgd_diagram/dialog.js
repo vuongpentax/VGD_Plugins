@@ -2,6 +2,9 @@
 // Ruby gọi VGD.onTree / onScene / onSuggested / onExport / onToast / onError; giao diện gọi sketchup.<tên>(JSON).
 (function () {
   'use strict';
+  // Chặn menu chuột phải của trình duyệt (View page source, Inspect...). Chuột phải dành cho tính năng của plugin; menu riêng của segment tự mở trong tlLanes.
+  document.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+
   var MAX_ORDER = 9999;
   var EXPLODE = 0.9;      // hệ số đẩy cụm ra khỏi tâm mô hình khi tách tự động (xem explodeDistance)
   var PRESET_PHI = 1.1;   // độ cao camera khi chọn một góc nhìn có sẵn
@@ -77,7 +80,7 @@
 
   var view = null;        // khung 3D: renderer, scene, camera, parts, góc nhìn
   var playing = null;     // {start, count} khi đang phát lắp ráp theo bước cũ (chỉ khi chưa có segment)
-  var clock = { t: 0, running: false, last: 0, active: false }; // đồng hồ timeline: t (giây); active = 3D đang theo timeline thay vì thanh Tách rời
+  var clock = { t: 0, running: false, last: 0, active: false, solo: null, soloEnd: 0 }; // đồng hồ timeline: t (giây); active = 3D đang theo timeline thay vì thanh Tách rời
   var clockPose = { flying: [], arrowing: [] }; // mảnh đang bay ở khung hình gần nhất (cho mũi tên khi phát)
   var partKeys = null;    // cache: mảnh 3D -> khóa nhóm trong cây, và tâm từng nhóm (cho segment)
   var treeNodes = [];     // cây hiện tại (có số nhãn)
@@ -1633,7 +1636,8 @@
   function timelineStates(t) {
     if (!partKeys) buildPartKeys();
     var best = {};
-    segments.forEach(function (seg) {
+    var list = clock.solo ? segments.filter(function (seg) { return seg.id === clock.solo; }) : segments; // solo: chỉ segment đó chạy, cấu kiện khác đứng yên ở chỗ lắp
+    list.forEach(function (seg) {
       var states = VGDSegments.evaluate(seg, t, partKeys.centers);
       var started = t >= seg.start;
       Object.keys(states).forEach(function (key) {
@@ -1714,6 +1718,7 @@
       playButton.textContent = clock.running ? '\u23F8' : '\u25B6';
     }
     var scrubbable = segments.length > 0 && !!view;
+    tlButtons.solo.setAttribute('aria-pressed', String(!!clock.solo && clock.running));
     document.getElementById('tp-start').disabled = !scrubbable;
     document.getElementById('tp-end').disabled = !scrubbable;
     placePlayhead();
@@ -1737,6 +1742,7 @@
   function seek(value) {
     if (!view || segments.length === 0) return;
     stopPlayback();
+    clock.solo = null;
     clock.active = true;
     clock.running = false;
     clock.t = clamp(value, 0, timelineSeconds());
@@ -1746,6 +1752,7 @@
 
   // Về trạng thái bình thường: 3D theo thanh Tách rời, mọi mảnh hiện.
   function leaveClock() {
+    clock.solo = null;
     clock.active = false;
     clock.running = false;
     clock.t = 0;
@@ -1765,12 +1772,13 @@
       startPlayback(); // chưa có segment: phát theo bước cũ
       return;
     }
-    if (clock.running) {
+    if (clock.running && !clock.solo) {
       pauseClock();
       setViewMessage('');
       return;
     }
     stopPlayback();
+    clock.solo = null; // đang solo mà bấm Phát: thoát solo và chạy cả timeline từ thời điểm hiện tại
     if (!clock.active || clock.t >= timelineSeconds()) clock.t = 0;
     clock.active = true;
     clock.running = true;
@@ -1784,12 +1792,26 @@
     var now = performance.now();
     clock.t += (now - clock.last) / 1000;
     clock.last = now;
-    var total = timelineSeconds();
+    var total = clock.solo ? clock.soloEnd : timelineSeconds();
     if (clock.t >= total) {
       clock.t = total;
       clock.running = false;
       setViewMessage('');
     }
+    updateTransport();
+  }
+
+  // Solo: chạy riêng segment đang chọn, từ lúc bắt đầu tới lúc kết thúc của nó, rồi dừng.
+  function soloPlay(seg) {
+    if (!view || !seg) return;
+    stopPlayback();
+    clock.solo = seg.id;
+    clock.soloEnd = seg.start + seg.duration;
+    clock.active = true;
+    clock.running = true;
+    clock.t = seg.start;
+    clock.last = performance.now();
+    setViewMessage('Đang chạy riêng segment "' + seg.name + '".');
     updateTransport();
   }
 
@@ -2248,6 +2270,7 @@
     // Cùng danh sách và cùng thứ tự với "Phát lắp ráp" trong khung 3D, để video khớp với bản xem trước.
     var useTimeline = segments.length > 0; // có segment thì video chạy đúng timeline; chưa có thì theo bước lắp như bản cũ
     pauseClock();
+    clock.solo = null; // video luôn chạy cả timeline, không chạy riêng một segment
     var ordered = orderedParts();
     if (!useTimeline && ordered.length === 0) {
       setStatus('Chưa có chuyển động hay bước lắp để xuất video. Thêm segment trên timeline, hoặc nhập thứ tự lắp.', true);
@@ -2651,7 +2674,7 @@
   var tlButtons = {
     add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
     cut: document.getElementById('tl-cut'), paste: document.getElementById('tl-paste'), dup: document.getElementById('tl-dup'),
-    del: document.getElementById('tl-del'), save: document.getElementById('tl-save')
+    del: document.getElementById('tl-del'), save: document.getElementById('tl-save'), solo: document.getElementById('tl-solo')
   };
 
   function snapTime(value) {
@@ -2800,6 +2823,7 @@
     tlButtons.del.disabled = !seg;
     tlButtons.paste.disabled = !segClipboard;
     tlButtons.save.disabled = !segDirty || segBlocked;
+    tlButtons.solo.disabled = !seg || !view;
   }
 
   function renderTimeline() {
@@ -2821,6 +2845,7 @@
       tlLanes.appendChild(row);
     }
     tlPlayhead.style.height = 21 + lanes * SEG_ROW + 'px';
+    if (clock.solo && !VGDTimeline.find(segments, clock.solo)) { clock.solo = null; clock.running = false; } // segment đang solo bị xóa
     if (segments.length === 0 && clock.active) leaveClock();
     else clock.t = Math.min(clock.t, timelineSeconds());
     renderInspector();
@@ -3058,6 +3083,11 @@
     var button = event.target.closest ? event.target.closest('button[data-template]') : null;
     var seg = segSelectedObject();
     if (button && seg) segApply(VGDTimeline.setTemplate(segments, seg.id, button.dataset.template), 'Đã đổi mẫu chuyển động.');
+  });
+
+  tlButtons.solo.addEventListener('click', function () {
+    if (clock.solo && clock.running) { pauseClock(); return; } // bấm lần nữa khi đang solo thì dừng
+    soloPlay(segSelectedObject());
   });
 
   tlName.addEventListener('change', function () {
@@ -3329,7 +3359,7 @@
   // Chỉ dùng để kiểm thử tự động (dev/test_ui.cjs): trả về vị trí các mảnh và trạng thái phát.
   // Chỉ để kiểm thử tự động: trạng thái timeline (segment, lịch sử, có thay đổi chưa lưu).
   window.VGD.__timeline = function () {
-    return { clock: { t: clock.t, running: clock.running, active: clock.active }, segments: segments, selected: segSelected, undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, segments: segments, selected: segSelected, undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
   };
   // Chỉ để kiểm thử: tư thế hiện tại của từng mảnh (đang hiện không, lệch khỏi chỗ lắp bao nhiêu mm).
   window.VGD.__pose = function () {

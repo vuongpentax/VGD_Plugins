@@ -1,8 +1,17 @@
-# VGD Diagram 0.19.0-beta.6
+# VGD Diagram 0.19.0-beta.7
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.7 (Solo, chặn chuột phải và bôi đen chữ).** Thay đổi so với 0.19.0-beta.6.
+
+- **Solo:** nút **Solo** trên thanh công cụ timeline chạy riêng segment đang chọn, từ lúc bắt đầu tới lúc kết thúc của nó rồi dừng. Các cấu kiện ngoài segment đứng yên ở chỗ lắp. Bấm Solo lần nữa thì dừng. Bấm Phát, tua, hoặc xóa segment đang solo thì thoát solo. Video luôn chạy cả timeline.
+- **Chuột phải:** chặn menu của trình duyệt (View page source, Inspect) trên toàn hộp thoại. Menu riêng của segment trên timeline vẫn mở. Chuột phải để dành cho các tính năng sau này. Hệ quả: trong ô nhập không còn menu chuột phải Dán / Sao chép; dùng Ctrl+V / Ctrl+C.
+- **Chuột trái:** không còn bôi đen văn bản (nhấp đúp hay kéo chuột trên chữ). Các ô nhập vẫn chọn được chữ để sửa.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 432 (Chromium): Solo (khóa khi chưa chọn, chạy từ 1 giây, cấu kiện ngoài segment đứng yên, dừng ở cuối segment, thoát khi tua, bấm Phát hoặc xóa segment), chuột phải bị chặn trên 7 vùng khác nhau, bôi đen bị chặn nhưng ô nhập vẫn chọn được. Đã thử phá cả ba phần: 4 test bắt được lỗi.
+- **Chưa làm:** mẫu Pop In, Pop Out, Implode (chờ phần co giãn ở 0.21); đồng bộ bảng Thứ tự lắp với timeline.
+- **Chưa kiểm tra trong SketchUp thật:** việc chặn menu chuột phải trong `UI::HtmlDialog` (CEF của SketchUp). Phím tắt F12 hoặc Ctrl+U nếu SketchUp có bật thì chưa chặn.
 
 **0.19.0-beta.6 (khoảng cách bay theo đơn vị SketchUp, ẩn / hiện trước và sau).** Thay đổi so với 0.19.0-beta.5. Trong thuộc tính segment thêm:
 

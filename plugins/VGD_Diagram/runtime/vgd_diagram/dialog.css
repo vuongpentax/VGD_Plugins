@@ -92,6 +92,8 @@ footer{display:flex;align-items:center;gap:10px;padding:2px 12px;min-height:18px
 .status.error{color:var(--vgd-danger)}
 
 /* Nút: mặc định là nút phụ (nền trung tính, viền); nút chính (Lưu thứ tự) dùng màu nhấn. */
+body.vgd-ui{-webkit-user-select:none;user-select:none} /* không bôi đen chữ bằng chuột; ô nhập vẫn chọn được chữ để sửa */
+input,textarea,select{-webkit-user-select:text;user-select:text}
 button{font:inherit;border-radius:6px;padding:3px 9px;border:1px solid var(--vgd-border);background:var(--vgd-elevated);color:var(--vgd-text);cursor:pointer}
 button:hover:not(:disabled){border-color:var(--vgd-accent)}
 button.primary{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
@@ -158,6 +160,7 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tl-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;min-width:0}
 .tl-bar button{padding:1px 7px;font-size:11px;white-space:nowrap}
 .tl-bar #tl-save{margin-left:auto}
+.tl-bar #tl-solo[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 .tl-title{color:var(--vgd-accent-strong);margin-right:4px}
 .tl-body{display:flex;gap:10px;flex:1;min-height:0}
 .tl-scroll{position:relative;flex:1;min-width:0;overflow:auto;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface)}
