@@ -2946,7 +2946,11 @@
 
   function h264Codecs(s) {
     var frameMb = Math.ceil(s.width / 16) * Math.ceil(s.height / 16);
-    return H264_LEVELS.filter(function (level) { return frameMb <= level[1] && frameMb * s.fps <= level[2]; }).map(function (level) {
+    var fitting = H264_LEVELS.filter(function (level) { return frameMb <= level[1] && frameMb * s.fps <= level[2]; });
+    // Mức 4.0 trở lên thử trước: có máy (bộ mã hóa phần cứng) báo Encoding error ở mức 3.1 khi khung 1280 × 720 / 30 chạm đúng giới hạn mức 3.1,
+    // trong khi 1920 × 1080 (mức 4.0) vẫn chạy. Mức cao hơn mức tối thiểu vẫn hợp lệ cho người xem.
+    var ordered = fitting.filter(function (level) { return level[0] >= 0x28; }).concat(fitting.filter(function (level) { return level[0] < 0x28; }));
+    return ordered.map(function (level) {
       return 'avc1.42E0' + (level[0] < 16 ? '0' : '') + level[0].toString(16).toUpperCase();
     });
   }
@@ -2974,11 +2978,11 @@
   function pickH264Attempts(s) {
     var found = [];
     var jobs = [];
-    h264Codecs(s).forEach(function (codec) {
-      [null, 'prefer-software'].forEach(function (mode) { jobs.push({ codec: codec, mode: mode }); });
-    });
+    var codecs = h264Codecs(s);
+    codecs.slice(0, 4).forEach(function (codec) { jobs.push({ codec: codec, mode: null }); }); // bộ mã hóa mặc định: lần lượt các mức
+    codecs.slice(0, 2).forEach(function (codec) { jobs.push({ codec: codec, mode: 'prefer-software' }); }); // rồi bộ mã hóa phần mềm
     var next = function (i) {
-      if (i >= jobs.length) return Promise.resolve(found.slice(0, 4)); // tối đa 4 cách (hai mức đầu): các mức cao hơn chỉ khác giới hạn kích thước
+      if (i >= jobs.length) return Promise.resolve(found);
       var base = { codec: jobs[i].codec, width: s.width, height: s.height, bitrate: s.bps, framerate: s.fps };
       if (jobs[i].mode) base.hardwareAcceleration = jobs[i].mode;
       var wanted = Object.assign({ avc: { format: 'avc' } }, base);

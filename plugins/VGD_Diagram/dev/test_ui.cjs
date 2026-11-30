@@ -1609,7 +1609,7 @@ function check(name, ok) {
   check('MP4 H.264: không có bộ mã hóa H.264 ở cỡ này (và không có ffmpeg) thì báo rõ, không lưu file',
     (await statusText()).includes('không mã hóa được H.264') && !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
   // Bộ mã hóa báo "hỗ trợ" nhưng lúc mã hóa thật lại Encoding error (máy thật hay gặp với bộ mã hóa phần cứng): thử cách khác rồi mới báo lỗi
-  const installFlaky = (softwareWorks) => page.evaluate((works) => {
+  const installFlaky = (mode) => page.evaluate((mode) => {
     const Real = window.__realVideoEncoder;
     window.__encAttempts = [];
     window.VideoEncoder = class {
@@ -1617,7 +1617,7 @@ function check(name, ok) {
       constructor(init) { this.init = init; this.real = new Real(init); this.bad = false; this.errored = false; }
       configure(config) {
         window.__encAttempts.push(config.hardwareAcceleration || 'default');
-        this.bad = !(config.hardwareAcceleration === 'prefer-software' && works);
+        this.bad = mode === 'level31' ? /1F$/.test(config.codec) : !(config.hardwareAcceleration === 'prefer-software' && mode === 'software');
         if (!this.bad) this.real.configure(config);
       }
       encode(frame, options) {
@@ -1628,15 +1628,21 @@ function check(name, ok) {
       close() { try { this.real.close(); } catch (e) { /* đã đóng */ } }
       get encodeQueueSize() { return this.bad ? 0 : this.real.encodeQueueSize; }
     };
-  }, softwareWorks);
-  await installFlaky(true);
+  }, mode);
+  await installFlaky('software');
   const flaky = await runMp4(30, 568);
   const attempts = await page.evaluate(() => window.__encAttempts);
-  check('MP4 H.264: cách mặc định báo Encoding error thì tự thử bộ mã hóa phần mềm và xuất được file', !!flaky && attempts[0] === 'default' && attempts[1] === 'prefer-software' && (await page.evaluate(() => window.VGD.__debug().videoRun)).frames === (await page.evaluate(() => window.VGD.__debug().videoRun)).total, JSON.stringify(attempts));
-  await installFlaky(false);
+  check('MP4 H.264: các mức bộ mã hóa mặc định đều báo Encoding error thì tự thử bộ mã hóa phần mềm (cách cuối) và xuất được file', !!flaky && attempts[0] === 'default' && attempts[attempts.length - 1] === 'prefer-software' && attempts.length === 5 && (await page.evaluate(() => window.VGD.__debug().videoRun)).frames === (await page.evaluate(() => window.VGD.__debug().videoRun)).total, JSON.stringify(attempts));
+  await installFlaky('none');
   const hopeless = await runMp4(30, 568);
   check('MP4 H.264: mọi cách đều Encoding error thì báo lỗi kèm số cách đã thử và hướng dẫn, không lưu file, nút Hủy ẩn',
-    !hopeless && (await statusText()).includes('Encoding error') && (await statusText()).includes('đã thử') && (await statusText()).includes('WebM') && await page.locator('#video-cancel').isHidden());
+    !hopeless && (await statusText()).includes('Encoding error') && (await statusText()).includes('đã thử 6') && (await statusText()).includes('WebM') && await page.locator('#video-cancel').isHidden());
+  // Máy báo Encoding error ở mức H.264 3.1 (khung 1280 × 720 / 30 chạm đúng giới hạn mức 3.1) nhưng chạy tốt từ mức 4.0: thử mức 4.0 trước nên xuất được ngay lần đầu
+  await installFlaky('level31');
+  const level31 = await runMp4(30, 1280);
+  const level31Run = await page.evaluate(() => window.VGD.__debug().videoRun);
+  check('MP4 H.264 720p: mức 3.1 hỏng nhưng mức 4.0 chạy được thì xuất được ngay lần đầu, dùng mức 4.0 (avc1.42E028), chỉ một cách mã hóa',
+    !!level31 && level31Run.codec === 'avc1.42E028' && (await page.evaluate(() => window.__encAttempts)).length === 1, JSON.stringify(level31Run));
   await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__probeH264(); window.VGD.__setExport({ aspect: '16:9', quality: 'fast', frame: true }); });
   await page.waitForTimeout(200);
   await loadOrdering();

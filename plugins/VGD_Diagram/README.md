@@ -1,8 +1,14 @@
-# VGD Diagram 0.19.0-beta.20
+# VGD Diagram 0.19.0-beta.21
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.21 (xuất MP4 720p báo "Encoding error": đổi mức H.264).** Thay đổi so với 0.19.0-beta.20.
+
+- **Phát hiện từ máy thật:** bản cũ xuất 720p báo "Encoding error" nhưng xuất 1080p được. Nguyên nhân rất có thể là **mức H.264**: khung 1280 × 720 / 30 khung/giây chạm đúng giới hạn của mức 3.1 (3600 macroblock, 108000 macroblock/giây) và bộ mã hóa của máy này từ chối mức đó; 1080p dùng mức 4.0 nên chạy được.
+- **Sửa:** thử **mức 4.0 trở lên trước** (mức cao hơn mức tối thiểu vẫn hợp lệ cho người xem), mức thấp sau cùng. Vẫn giữ cách của beta.20: khi bộ mã hóa báo lỗi thì thử cách khác (tối đa 6 cách: bộ mã hóa mặc định ở 4 mức đầu, rồi bộ mã hóa phần mềm ở 2 mức đầu), hết cách thì ffmpeg đi kèm hoặc báo lỗi kèm số cách đã thử, và không dồn khung cho bộ mã hóa.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 674: thêm giả lập máy hỏng ở mức 3.1 (720p xuất được ngay lần đầu bằng mức 4.0); sửa hai kiểm tra thử lại theo thứ tự mới. **Chưa xác minh trong SketchUp thật** (đây là suy luận từ việc 720p hỏng còn 1080p được; nếu 720p vẫn lỗi thì cần gửi lại dòng trạng thái, nó ghi "đã thử N cách").
 
 **0.19.0-beta.20 (sửa lỗi xuất MP4 báo "Encoding error").** Thay đổi so với 0.19.0-beta.19.
 
