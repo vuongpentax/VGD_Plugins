@@ -170,6 +170,12 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tl-lane-name{position:absolute;left:4px;top:6px;color:var(--vgd-muted);font-size:11px;white-space:nowrap;pointer-events:none}
 .tl-seg{position:absolute;top:3px;height:22px;box-sizing:border-box;border:1px solid var(--vgd-accent);border-radius:6px;background:var(--vgd-tint);color:var(--vgd-text);padding:2px 14px 0 6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;user-select:none}
 .tl-seg.selected{background:var(--vgd-accent);color:var(--vgd-on-accent)}
+.tl-lanes{position:relative}
+.tl-lanes.drop-over{outline:2px dashed var(--vgd-accent);outline-offset:-2px}
+.tl-marquee{position:absolute;z-index:2;border:1px dashed var(--vgd-accent);background:var(--vgd-tint);opacity:.6;pointer-events:none}
+.tl-seg.stale{border-style:dashed}
+.tl-seg.stale::before{content:"≠ "}
+.step-head[draggable=true]{cursor:grab}
 .tl-seg.invalid{border-style:dashed;border-color:var(--vgd-danger)}
 .tl-grip{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize}
 .tl-form[hidden]{display:none}

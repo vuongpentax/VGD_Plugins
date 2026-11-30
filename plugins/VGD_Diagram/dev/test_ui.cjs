@@ -2619,6 +2619,164 @@ function check(name, ok) {
   }
   await page.emulateMedia({ colorScheme: 'light' });
 
+  {
+  // ---- Timeline beta.15: phủ hết bề ngang, quét chọn nhiều, kéo bước vào timeline, cập nhật từ thứ tự ----
+  const tlState = () => page.evaluate(() => window.VGD.__timeline());
+  const tlSegs = async () => (await tlState()).segments;
+  const tlBlock = (id) => page.locator('.tl-seg[data-id="' + id + '"]');
+  const nodes15 = [
+    { key: 61, name: 'Đáy', count: 1, ids: [61], order: 1, mixed: false, number: 1, children: [] },
+    { key: 62, name: 'Hông', count: 1, ids: [62], order: 2, mixed: false, number: 2, children: [] },
+    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 3, mixed: false, number: 3, children: [] }
+  ];
+  const seed15 = [
+    { id: 's1', name: 'Đáy tủ', start: 0, duration: 3, members: [61], lane: 0 },
+    { id: 's2', name: 'Hông', start: 4, duration: 3, members: [62], lane: 0 },
+    { id: 's3', name: 'Nóc', start: 0, duration: 3, members: [63, 'g9001-9002'], lane: 1 }
+  ];
+  const load15 = async (list, tree) => {
+    await page.evaluate((d) => window.VGD.onTree({ nodes: d }), tree || nodes15);
+    await page.evaluate(() => window.VGD.onScene({ truncated: false, parts: [] }));
+    await page.evaluate((p2) => window.VGD.onSegments(p2), { segments: list, stored: true, missing: 0 });
+    await page.waitForTimeout(120);
+  };
+  const GUT = 58, PX = 40, ROW = 28;
+  const lanesBox = () => page.locator('#tl-lanes').boundingBox();
+  const mouseAt = async (t, laneY) => { const b = await lanesBox(); return { x: b.x + GUT + t * PX, y: b.y + laneY }; };
+  const drag = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 3 });
+    await page.mouse.move(to.x, to.y, { steps: 3 });
+    await page.mouse.up();
+  };
+
+  // A) Dải thời gian phủ hết bề ngang
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(250);
+  await load15(seed15);
+  const fill = () => page.evaluate(() => {
+    const scroll = document.getElementById('tl-scroll').getBoundingClientRect();
+    const rows = document.querySelectorAll('#tl-lanes .tl-lane');
+    const last = rows[rows.length - 1].getBoundingClientRect();
+    const ruler = document.getElementById('tl-ruler').getBoundingClientRect();
+    return { scrollRight: scroll.right, laneRight: last.right, rulerRight: ruler.right, hasHScroll: document.getElementById('tl-scroll').scrollWidth > document.getElementById('tl-scroll').clientWidth + 1 };
+  });
+  let f = await fill();
+  check('timeline beta.15: làn và thước thời gian phủ hết bề ngang bảng (cửa sổ 1280)', f.laneRight >= f.scrollRight - 2 && f.rulerRight >= f.scrollRight - 2, JSON.stringify(f));
+  await page.setViewportSize({ width: 1800, height: 800 });
+  await page.waitForTimeout(400);
+  f = await fill();
+  check('timeline beta.15: mở rộng cửa sổ (1800) thì dải vẽ lại và vẫn phủ hết bề ngang', f.laneRight >= f.scrollRight - 2 && f.rulerRight >= f.scrollRight - 2, JSON.stringify(f));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(400);
+
+  // B) Quét chọn
+  const free = await mouseAt(11, 2 * ROW + 10); // làn trống (làn 3) ở giây 11
+  await drag(free, await mouseAt(0.2, 4));
+  let st = await tlState();
+  check('quét chọn: kéo khung từ chỗ trống phủ cả ba segment thì chọn cả ba', st.selection.length === 3 && (await page.locator('.tl-seg.selected').count()) === 3, JSON.stringify(st.selection));
+  check('quét chọn: khung quét biến mất sau khi nhả chuột', (await page.locator('.tl-marquee').count()) === 0);
+  check('quét chọn: nhiều segment thì ô thuộc tính khóa tên / thời điểm / làn và có ghi chú', (await page.locator('#tl-name').isDisabled()) && (await page.locator('#tl-start').isDisabled()) && !(await page.locator('#tl-multi').isHidden()));
+  await drag(await mouseAt(8, 14), await mouseAt(3.5, 14));
+  st = await tlState();
+  check('quét chọn: khung chỉ giao với Hông (làn 1, từ giây 4) thì chỉ chọn segment đó', st.selection.length === 1 && st.selection[0] === 's2', JSON.stringify(st.selection));
+  await page.mouse.click((await mouseAt(11, 2 * ROW + 10)).x, (await mouseAt(11, 2 * ROW + 10)).y);
+  check('quét chọn: bấm chỗ trống bỏ chọn', (await tlState()).selection.length === 0);
+  await tlBlock('s1').click();
+  await tlBlock('s3').click({ modifiers: ['Control'] });
+  check('chọn nhiều: Ctrl + bấm thêm segment vào lựa chọn', (await tlState()).selection.join() === 's1,s3');
+  await tlBlock('s1').click({ modifiers: ['Control'] });
+  check('chọn nhiều: Ctrl + bấm segment đang chọn thì bỏ nó khỏi lựa chọn', (await tlState()).selection.join() === 's3');
+  await page.keyboard.press('Escape');
+
+  // C) Kéo dời cả nhóm
+  await tlBlock('s2').click();
+  await tlBlock('s3').click({ modifiers: ['Shift'] });
+  const sBox = await tlBlock('s2').boundingBox();
+  await drag({ x: sBox.x + 30, y: sBox.y + 10 }, { x: sBox.x + 30 + 4 * PX, y: sBox.y + 10 });
+  const moved = await tlSegs();
+  const at = (id) => moved.find((x) => x.id === id);
+  check('chọn nhiều: kéo một segment trong nhóm thì cả nhóm dời cùng khoảng (Hông 8 giây, Nóc 4 giây, làn giữ nguyên)', at('s2').start === 8 && at('s3').start === 4 && at('s2').lane === 0 && at('s3').lane === 1 && at('s1').start === 0, JSON.stringify(moved.map((x) => [x.id, x.start, x.lane])));
+  check('chọn nhiều: sau khi dời nhóm vẫn được chọn', (await tlState()).selection.length === 2);
+  await page.locator('#tl-undo').click();
+  check('chọn nhiều: Hoàn tác trả cả nhóm về chỗ cũ trong một lần', (await tlSegs()).find((x) => x.id === 's2').start === 4 && (await tlSegs()).find((x) => x.id === 's3').start === 0);
+  // dời nhóm vào chỗ đè segment ngoài nhóm: từ chối cả nhóm
+  await tlBlock('s1').click();
+  await tlBlock('s3').click({ modifiers: ['Control'] });
+  const s3Box = await tlBlock('s3').boundingBox();
+  const beforeBad = JSON.stringify(await tlSegs());
+  await drag({ x: s3Box.x + 30, y: s3Box.y + 10 }, { x: s3Box.x + 30 + 4 * PX, y: s3Box.y + 10 });
+  check('chọn nhiều: dời nhóm vào chỗ đè segment ngoài nhóm thì từ chối cả nhóm, không đổi gì', JSON.stringify(await tlSegs()) === beforeBad);
+
+  // D) Thao tác cả nhóm: sao chép, dán, nhân bản, cắt, xóa, đổi mẫu hàng loạt
+  await tlBlock('s2').click();
+  await tlBlock('s3').click({ modifiers: ['Control'] });
+  await page.locator('#tl-copy').click();
+  await page.locator('#tl-paste').click();
+  let list = await tlSegs();
+  check('chọn nhiều: Sao chép rồi Dán nhóm thêm đúng 2 segment và chọn luôn hai bản mới', list.length === 5 && (await tlState()).selection.length === 2 && !(await tlState()).selection.includes('s2'));
+  await page.locator('#tl-dup').click();
+  check('chọn nhiều: Nhân bản nhóm thêm 2 segment nữa, không chồng nhau trên cùng làn', (await tlSegs()).length === 7 && (await tlSegs()).every((a, i, all) => all.every((b, j) => i >= j || a.lane !== b.lane || a.start + a.duration <= b.start + 1e-9 || b.start + b.duration <= a.start + 1e-9)));
+  await page.locator('#tl-del').click();
+  check('chọn nhiều: Xóa nhóm bỏ đúng các segment đang chọn', (await tlSegs()).length === 5);
+  await page.locator('#tl-undo').click();
+  await page.locator('#tl-undo').click();
+  await page.locator('#tl-undo').click();
+  check('chọn nhiều: Hoàn tác từng bước trở về đúng 3 segment ban đầu', (await tlSegs()).length === 3);
+  await load15(seed15);
+  await tlBlock('s1').click();
+  await tlBlock('s2').click({ modifiers: ['Control'] });
+  await page.locator('.tpl-grid button[data-template="drop"]').click();
+  const tpl = await tlSegs();
+  check('chọn nhiều: đổi mẫu chuyển động áp dụng cho cả nhóm đang chọn, không đụng segment ngoài', tpl.find((x) => x.id === 's1').template === 'drop' && tpl.find((x) => x.id === 's2').template === 'drop' && tpl.find((x) => x.id === 's3').template !== 'drop');
+  await page.locator('#tl-easing').selectOption('linear');
+  check('chọn nhiều: đổi easing hàng loạt', (await tlSegs()).filter((x) => x.easing === 'linear').map((x) => x.id).sort().join() === 's1,s2');
+  await page.locator('#tl-del').click();
+  await page.locator('#tl-undo').click();
+
+  // E) Kéo bước từ bảng Thứ tự lắp thả vào timeline
+  await load15([]);
+  check('bước: bảng Thứ tự lắp có đủ 3 thẻ bước kéo được', (await page.locator('.step-card[data-step] .step-head[draggable="true"]').count()) === 3);
+  const target = await lanesBox();
+  await page.locator('.step-card[data-step="1"] .step-head').dragTo(page.locator('#tl-lanes'), { targetPosition: { x: GUT + 10 * PX, y: 6 } });
+  list = await tlSegs();
+  check('kéo bước: thả Bước 2 lên timeline tạo một segment cho cả bước, đúng giây 10, làn 1, nhớ số bước', list.length === 1 && list[0].step === 2 && list[0].start === 10 && list[0].lane === 0 && list[0].members.join() === '62' && list[0].name === 'Bước 2', JSON.stringify(list));
+  check('kéo bước: segment mới được chọn và timeline đánh dấu chưa lưu', (await tlState()).selection.join() === list[0].id && (await tlState()).dirty);
+  await page.locator('.step-card[data-step="2"] .step-head').dragTo(page.locator('#tl-lanes'), { targetPosition: { x: GUT + 11 * PX, y: 6 } });
+  list = await tlSegs();
+  check('kéo bước: thả vào chỗ đã có segment thì tự sang làn trống, không bị từ chối', list.length === 2 && list[1].lane === 1 && list[1].start === 11 && list[1].step === 3);
+  await page.locator('.step-card[data-step="0"] .step-to-timeline').click();
+  list = await tlSegs();
+  check('nút "→ TL": đưa cả bước vào cuối timeline (không cần kéo thả)', list.length === 3 && list[2].step === 1 && list[2].start >= 13 && list[2].lane === 0, JSON.stringify(list.map((x) => [x.step, x.start, x.lane])));
+  await page.locator('#tl-save').click();
+  const saved = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_segments').pop());
+  const savedRows = JSON.parse(typeof saved.args[0] === 'string' ? saved.args[0] : JSON.stringify(saved.args[0])).segments;
+  check('lưu: số bước của segment được gửi sang Ruby để lưu cùng segment', savedRows.map((x) => x.step).sort().join() === '1,2,3', JSON.stringify(savedRows.map((x) => x.step)));
+
+  // F) Lệch thứ tự lắp và nút Cập nhật từ thứ tự
+  check('lệch thứ tự: ban đầu timeline khớp bảng nên nút Cập nhật từ thứ tự bị khóa', await page.locator('#tl-sync').isDisabled() && (await page.locator('.tl-seg.stale').count()) === 0);
+  const swapped = [
+    { key: 61, name: 'Đáy', count: 1, ids: [61], order: 2, mixed: false, number: 2, children: [] },
+    { key: 62, name: 'Hông', count: 1, ids: [62], order: 1, mixed: false, number: 1, children: [] },
+    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 3, mixed: false, number: 3, children: [] }
+  ];
+  await page.evaluate((d) => window.VGD.onTree({ nodes: d }), swapped);
+  await page.waitForTimeout(150);
+  check('lệch thứ tự: đổi thứ tự lắp (Đáy ↔ Hông) thì 3 segment bước 1 và 2 bị đánh dấu lệch và nút Cập nhật bật', (await page.locator('.tl-seg.stale').count()) === 2 && !(await page.locator('#tl-sync').isDisabled()) && (await page.locator('#tl-sync').textContent()).includes('(2)'), await page.locator('#tl-sync').textContent());
+  const before15 = await tlSegs();
+  await page.locator('#tl-sync').click();
+  list = await tlSegs();
+  const st1 = list.find((x) => x.step === 1);
+  const st2 = list.find((x) => x.step === 2);
+  check('cập nhật từ thứ tự: segment bước 1 lấy cấu kiện mới (Hông), bước 2 lấy Đáy; thời gian, làn, tên giữ nguyên', st1.members.join() === '62' && st2.members.join() === '61' && st1.start === before15.find((x) => x.step === 1).start && st2.lane === before15.find((x) => x.step === 2).lane && st2.name === 'Bước 2');
+  check('cập nhật từ thứ tự: xong thì hết đánh dấu lệch, nút khóa lại', (await page.locator('.tl-seg.stale').count()) === 0 && (await page.locator('#tl-sync').isDisabled()));
+  await page.locator('#tl-undo').click();
+  check('cập nhật từ thứ tự: Hoàn tác được', (await tlSegs()).find((x) => x.step === 1).members.join() === '61' && (await page.locator('.tl-seg.stale').count()) === 2);
+  await page.setViewportSize({ width: 980, height: 760 });
+  await page.waitForTimeout(250);
+  }
+
   check('không có lỗi JavaScript trên trang', errors.length === 0);
   await browser.close();
   console.log('');

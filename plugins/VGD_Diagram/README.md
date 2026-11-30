@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.14
+# VGD Diagram 0.19.0-beta.15
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.15 (timeline dễ dùng hơn: phủ hết bảng, quét chọn nhiều, kéo bước thả vào).** Thay đổi so với 0.19.0-beta.14.
+
+- **Timeline phủ hết bề ngang.** Thước thời gian và các làn luôn kéo dài đến mép phải của bảng (trước đây dừng ở giữa khi có ít segment); đổi cỡ cửa sổ hoặc kéo thanh chia thì tự vẽ lại.
+- **Kéo bước thả vào timeline.** Kéo tiêu đề "Bước N" trong bảng Thứ tự lắp thả lên timeline: tạo MỘT segment cho cả bước, đặt đúng giây và làn nơi thả, tên "Bước N". Chỗ thả đã có segment thì tự sang làn trống gần nhất (không từ chối). Nút **→ TL** ở mỗi bước đưa cả bước vào cuối timeline, dùng khi kéo thả không chạy trong SketchUp (**chưa xác minh trong SketchUp thật**).
+- **Quét chọn và chọn nhiều.** Kéo khung từ chỗ trống để chọn mọi segment mà khung chạm tới (giữ Ctrl hoặc Shift để cộng thêm); Ctrl / Shift + bấm để thêm hoặc bỏ từng segment; bấm chỗ trống để bỏ chọn. Với nhóm đang chọn: kéo một segment thì cả nhóm dời cùng khoảng (không đi quá mép trái / làn đầu, đè segment ngoài nhóm thì từ chối cả nhóm); Sao chép, Cắt, Dán, Nhân bản, Xóa áp dụng cho cả nhóm (dán đặt cả nhóm sau cùng, không chồng); đổi mẫu chuyển động, easing, nhịp, hiện / ẩn, Rotate / Bounce áp dụng hàng loạt. Tên, thời điểm, làn và cấu kiện chỉ sửa khi chọn một segment. Solo chỉ cho một segment.
+- **Timeline và thứ tự lắp độc lập, có nút đồng bộ.** Segment tạo từ bước nhớ số bước. Khi bảng Thứ tự lắp đổi mà segment không còn giống (khác cấu kiện hoặc bước không còn), segment có viền nét đứt và nút **Cập nhật từ thứ tự (N)** bật; bấm để lấy lại cấu kiện theo bảng (giữ thời gian, làn, mẫu chuyển động, mục ngoài phạm vi; Hoàn tác được). Segment tự tạo không bao giờ bị đổi. Timeline cũ đã lưu từ trước bản này chưa có số bước nên không được đánh dấu lệch; kéo lại bước vào timeline để có.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 86 (hàm thuần chọn nhiều, thả bước, đồng bộ), `dev/test_ui.cjs` 557 (kéo thả thật trong Chromium), `dev/test_phasing.rb` lưu số bước. **Chưa xác minh trong SketchUp thật** (kéo thả HTML5 và sự kiện chuột trong hộp thoại SketchUp).
 
 **0.19.0-beta.14 (MP4 H.264 dựng thẳng trong hộp thoại).** Thay đổi so với 0.19.0-beta.13. Dựa trên kết quả "Kiểm tra video" bạn gửi: SketchUp 2024 (Chrome 112) mã hóa được H.264 bằng WebCodecs.
 

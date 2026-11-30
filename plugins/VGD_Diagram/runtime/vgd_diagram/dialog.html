@@ -70,6 +70,7 @@
     <div class="props-card tl-inspector" id="tl-inspector" role="group" aria-label="Thuộc tính segment"><span class="group-label">Thuộc tính segment</span>
       <p id="tl-empty" class="empty">Chọn một segment để sửa tên, thời điểm, làn và cấu kiện.</p>
       <div id="tl-form" class="tl-form" hidden>
+        <p id="tl-multi" class="count wide" hidden></p>
         <label class="wide">Tên <input id="tl-name" type="text" maxlength="60"></label>
         <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
         <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
@@ -247,12 +248,13 @@
     <strong class="tl-title">Chuyển động</strong>
     <button type="button" id="tl-add" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
     <button type="button" id="tl-undo" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
-    <button type="button" id="tl-copy" disabled title="Sao chép segment đang chọn">Sao chép</button>
-    <button type="button" id="tl-cut" disabled title="Cắt segment đang chọn">Cắt</button>
+    <button type="button" id="tl-copy" disabled title="Sao chép các segment đang chọn">Sao chép</button>
+    <button type="button" id="tl-cut" disabled title="Cắt các segment đang chọn">Cắt</button>
     <button type="button" id="tl-paste" disabled title="Dán tại cuối làn đang chọn">Dán</button>
-    <button type="button" id="tl-dup" disabled title="Nhân bản segment đang chọn">Nhân bản</button>
+    <button type="button" id="tl-dup" disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
     <button type="button" id="tl-solo" disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
-    <button type="button" id="tl-del" disabled title="Xóa segment đang chọn">Xóa</button>
+    <button type="button" id="tl-sync" disabled title="Timeline đang khớp bảng Thứ tự lắp.">Cập nhật từ thứ tự</button>
+    <button type="button" id="tl-del" disabled title="Xóa các segment đang chọn">Xóa</button>
     <span id="tl-info" class="count" role="status" hidden></span>
     <button type="button" id="tl-save" class="primary" disabled title="Ghi segment vào model (chỉ khi bấm mới ghi)">Lưu chuyển động</button>
   </div>

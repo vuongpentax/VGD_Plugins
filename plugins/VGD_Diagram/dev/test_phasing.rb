@@ -180,6 +180,13 @@ check('hiệu ứng phụ: rotate và bounce được lưu và đọc lại nguy
   expect(back['rotate'] == true && back['bounce'] == false, back.inspect)
 end
 
+check('số bước (step) của segment được lưu và đọc lại nguyên vẹn') do
+  rows = [{ 'id' => 'a', 'members' => [1], 'step' => 3 }, { 'id' => 'b', 'members' => [1], 'step' => nil }]
+  data = VGD::Diagram::Phasing.encode(rows, ->(_key) { [101] })
+  back = VGD::Diagram::Phasing.decode(JSON.parse(JSON.generate(data)), ->(pid) { [pid, 1] })['segments']
+  expect(back[0]['step'] == 3 && back[1]['step'].nil?, back.inspect)
+end
+
 # ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
 check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
   rows = [
