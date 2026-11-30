@@ -64,6 +64,7 @@
       distance: finiteOr(source.distance, 0) > 0 ? Number(source.distance) : null, // khoảng cách bay (mm); null = tự tính. Chỉ dùng cho mẫu khác "part"
       rotate: source.rotate === true,   // hiệu ứng phụ: xoay quanh trục đứng Z của chính cấu kiện khi bay
       bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp
+      step: typeof source.step === 'number' && source.step >= 1 && Math.floor(source.step) === source.step ? source.step : null, // số bước lắp mà segment được tạo từ (null = tự tạo)
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
         afterEnd: typeof vis.afterEnd === 'boolean' ? vis.afterEnd : DEFAULTS.afterEnd
@@ -214,6 +215,7 @@
         sort: 'order',
         interval: 1,
         easing: 'ease_out',
+        step: k + 1,
         visibility: { beforeStart: true, afterEnd: true }
       });
     });

@@ -207,6 +207,202 @@
     return { ok: true, reason: '', id: id, segments: segments.concat([seg]) };
   }
 
+  // ---- Chọn nhiều segment ----
+  // Mọi hàm *Many nhận danh sách id; một id lạ hoặc danh sách rỗng thì từ chối cả lô, không đổi gì.
+
+  function pick(segments, ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return null;
+    var picked = [];
+    for (var i = 0; i < ids.length; i += 1) {
+      var seg = find(segments, ids[i]);
+      if (!seg) return null;
+      if (picked.indexOf(seg) === -1) picked.push(seg);
+    }
+    return picked;
+  }
+
+  // Dời cả nhóm cùng một khoảng (giây, làn). Nhóm không đi quá mép trái hoặc làn đầu (giữ nguyên hình); chỉ so trùng với segment ngoài nhóm.
+  function moveMany(segments, ids, deltaStart, deltaLane) {
+    var picked = pick(segments, ids);
+    if (!picked) return refused('Không tìm thấy segment đã chọn.');
+    var minStart = Math.min.apply(null, picked.map(function (s) { return s.start; }));
+    var minLane = Math.min.apply(null, picked.map(function (s) { return s.lane; }));
+    var dt = Math.max(-minStart, round(deltaStart));
+    var dl = Math.max(-minLane, Math.round(deltaLane));
+    var chosen = picked.map(function (s) { return s.id; });
+    var others = segments.filter(function (s) { return chosen.indexOf(s.id) === -1; });
+    var moved = picked.map(function (s) {
+      return S.normalize(Object.assign({}, s, { start: Math.max(0, round(s.start + dt)), lane: s.lane + dl }));
+    });
+    var clash = moved.some(function (m) { return !fits(others, m.id, m.start, m.duration, m.lane); });
+    if (clash) return refused('Chỗ này trùng với segment khác trên làn.');
+    return { ok: true, reason: '', segments: segments.map(function (s) {
+      var i = chosen.indexOf(s.id);
+      return i === -1 ? s : moved[i];
+    }) };
+  }
+
+  function removeMany(segments, ids) {
+    var picked = pick(segments, ids);
+    if (!picked) return refused('Không tìm thấy segment đã chọn.');
+    return { ok: true, reason: '', segments: segments.filter(function (s) { return picked.indexOf(s) === -1; }) };
+  }
+
+  // Nhân bản cả nhóm: đặt sau segment cuối của các làn liên quan, giữ khoảng cách tương đối.
+  function duplicateMany(segments, ids) {
+    var picked = pick(segments, ids);
+    if (!picked) return refused('Không tìm thấy segment đã chọn.');
+    var shift = 0;
+    picked.forEach(function (s) { shift = Math.max(shift, laneEnd(segments, s.lane) - s.start); });
+    shift = Math.ceil(shift * 100 - EPS) / 100;
+    var list = segments.slice();
+    var created = [];
+    picked.forEach(function (s) {
+      var id = nextId(list);
+      list.push(S.normalize(Object.assign({}, s, { id: id, name: s.name + ' (2)', start: round(s.start + shift) })));
+      created.push(id);
+    });
+    return { ok: true, reason: '', segments: list, ids: created };
+  }
+
+  function copyMany(segments, ids) {
+    var picked = pick(segments, ids);
+    if (!picked) return refused('Không tìm thấy segment đã chọn.');
+    return { ok: true, reason: '', segments: segments, clipboard: picked.map(function (s) {
+      return S.normalize(Object.assign({}, s, { id: '' }));
+    }) };
+  }
+
+  function cutMany(segments, ids) {
+    var result = copyMany(segments, ids);
+    if (!result.ok) return result;
+    var picked = pick(segments, ids);
+    return { ok: true, reason: '', clipboard: result.clipboard, segments: segments.filter(function (s) { return picked.indexOf(s) === -1; }) };
+  }
+
+  function clipOrigin(clipboard) {
+    return {
+      start: Math.min.apply(null, clipboard.map(function (s) { return s.start; })),
+      lane: Math.min.apply(null, clipboard.map(function (s) { return s.lane; }))
+    };
+  }
+
+  // Dán nhóm: segment đầu nhất (sớm nhất, làn trên cùng) của nhóm rơi vào (start, lane), phần còn lại giữ khoảng cách.
+  function pasteMany(segments, clipboard, start, lane) {
+    if (!Array.isArray(clipboard) || clipboard.length === 0) return refused('Chưa có gì để dán.');
+    var origin = clipOrigin(clipboard);
+    var list = segments.slice();
+    var created = [];
+    var at0 = Math.max(0, round(start));
+    for (var i = 0; i < clipboard.length; i += 1) {
+      var c = clipboard[i];
+      var id = nextId(list);
+      var s = Math.max(0, round(at0 + c.start - origin.start));
+      var l = Math.max(0, Math.round(lane) + c.lane - origin.lane);
+      if (!fits(list, id, s, c.duration, l)) return refused('Chỗ dán trùng với segment khác trên làn.');
+      list.push(S.normalize(Object.assign({}, c, { id: id, start: s, lane: l })));
+      created.push(id);
+    }
+    return { ok: true, reason: '', segments: list, ids: created };
+  }
+
+  // Thời điểm dán gần nhất không trùng ai khi nhóm bắt đầu ở làn `lane`.
+  function pasteSpot(segments, clipboard, lane) {
+    var origin = clipOrigin(clipboard);
+    var spot = 0;
+    clipboard.forEach(function (c) {
+      var l = Math.max(0, Math.round(lane) + c.lane - origin.lane);
+      spot = Math.max(spot, laneEnd(segments, l) - (c.start - origin.start));
+    });
+    return Math.ceil(spot * 100 - EPS) / 100;
+  }
+
+  // Áp một thao tác từng segment lên cả nhóm; một segment bị từ chối thì từ chối cả lô.
+  function applyMany(segments, ids, operation) {
+    if (!pick(segments, ids)) return refused('Không tìm thấy segment đã chọn.');
+    var list = segments;
+    for (var i = 0; i < ids.length; i += 1) {
+      var result = operation(list, ids[i]);
+      if (!result.ok) return refused(result.reason);
+      list = result.segments;
+    }
+    return { ok: true, reason: '', segments: list };
+  }
+
+  function setTemplateMany(segments, ids, template) {
+    return applyMany(segments, ids, function (list, id) { return setTemplate(list, id, template); });
+  }
+
+  function setMotionMany(segments, ids, patch) {
+    return applyMany(segments, ids, function (list, id) { return setMotion(list, id, patch); });
+  }
+
+  // Các segment giao với khung quét [t0, t1] giây × [lane0, lane1] làn (chạm mép không tính).
+  function inRect(segments, t0, t1, lane0, lane1) {
+    var a = Math.min(t0, t1), b = Math.max(t0, t1);
+    var l0 = Math.min(lane0, lane1), l1 = Math.max(lane0, lane1);
+    return segments.filter(function (s) {
+      return s.lane >= l0 && s.lane <= l1 && s.start < b - EPS && s.start + s.duration > a + EPS;
+    }).map(function (s) { return s.id; });
+  }
+
+  // ---- Thả bước lắp vào timeline ----
+
+  // Tạo một segment chứa cả bước. Chỗ thả đã bị chiếm thì sang làn trống gần nhất (làn lân cận, xa dần); không bao giờ từ chối.
+  function addStep(segments, members, start, lane, step) {
+    var id = nextId(segments);
+    var at = Math.max(0, round(start));
+    var want = Math.max(0, Math.floor(lane));
+    var chosen = -1;
+    for (var d = 0; chosen === -1; d += 1) {
+      if (fits(segments, id, at, DEFAULT_DURATION, want + d)) chosen = want + d;
+      else if (want - d >= 0 && fits(segments, id, at, DEFAULT_DURATION, want - d)) chosen = want - d;
+    }
+    var seg = S.normalize({ id: id, name: 'Bước ' + step, start: at, duration: DEFAULT_DURATION, members: members, lane: chosen, step: step });
+    return { ok: true, reason: '', segments: segments.concat([seg]), id: id, lane: chosen };
+  }
+
+  function sameKeys(a, b) {
+    if (a.length !== b.length) return false;
+    return a.every(function (key) { return b.indexOf(key) !== -1; });
+  }
+
+  function numeric(list) {
+    return list.filter(function (key) { return typeof key === 'number'; });
+  }
+
+  // So segment có dấu bước với thứ tự lắp hiện tại. steps: [[key, ...], ...] (bước n = phần tử n - 1).
+  // mismatched: {id, step, reason: 'differs' | 'gone'}; missingSteps: bước chưa có segment nào mang dấu bước đó.
+  function stepStatus(segments, steps) {
+    var mismatched = [];
+    var seen = {};
+    segments.forEach(function (seg) {
+      if (seg.step === null) return;
+      seen[seg.step] = true;
+      var keys = steps[seg.step - 1];
+      if (!keys) mismatched.push({ id: seg.id, step: seg.step, reason: 'gone' });
+      else if (!sameKeys(numeric(seg.members), numeric(keys))) mismatched.push({ id: seg.id, step: seg.step, reason: 'differs' });
+    });
+    var missingSteps = [];
+    steps.forEach(function (keys, i) { if (!seen[i + 1]) missingSteps.push(i + 1); });
+    return { mismatched: mismatched, missingSteps: missingSteps };
+  }
+
+  // Cập nhật cấu kiện của các segment có dấu bước theo thứ tự lắp hiện tại. Giữ mục ngoài phạm vi, thời gian, làn, mẫu chuyển động.
+  function syncSteps(segments, steps) {
+    var updated = 0, gone = 0;
+    var out = segments.map(function (seg) {
+      if (seg.step === null) return seg;
+      var keys = steps[seg.step - 1];
+      if (!keys) { gone += 1; return seg; }
+      if (sameKeys(numeric(seg.members), numeric(keys))) return seg;
+      updated += 1;
+      var opaque = seg.members.filter(function (key) { return typeof key !== 'number'; });
+      return S.normalize(Object.assign({}, seg, { members: numeric(keys).concat(opaque) }));
+    });
+    return { ok: true, reason: '', segments: out, updated: updated, gone: gone };
+  }
+
   // Số làn cần vẽ (ít nhất 1).
   function laneCount(segments) {
     return segments.reduce(function (max, seg) { return Math.max(max, seg.lane + 1); }, 1);
@@ -233,6 +429,19 @@
     laneCount: laneCount,
     timelineEnd: timelineEnd,
     fits: fits,
-    find: find
+    find: find,
+    moveMany: moveMany,
+    removeMany: removeMany,
+    duplicateMany: duplicateMany,
+    copyMany: copyMany,
+    cutMany: cutMany,
+    pasteMany: pasteMany,
+    pasteSpot: pasteSpot,
+    setTemplateMany: setTemplateMany,
+    setMotionMany: setMotionMany,
+    inRect: inRect,
+    addStep: addStep,
+    stepStatus: stepStatus,
+    syncSteps: syncSteps
   };
 });

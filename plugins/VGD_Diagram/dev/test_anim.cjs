@@ -618,6 +618,208 @@ check('timeline: bật / tắt Rotate và Bounce qua setMotion; giá trị khôn
   [{ rotate: 'yes' }, { bounce: 1 }, { rotate: null }].forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
 });
 
+// ---- Chọn nhiều segment, thả bước vào timeline, đồng bộ từ thứ tự lắp ----
+const many = () => {
+  // làn 0: a (0-3), b (4-7); làn 1: c (1-4); làn 3: d (2-5). Một segment ngoài nhóm: e (làn 0, 10-13)
+  let segs = [];
+  let r;
+  [['a', [1], 0, 0], ['b', [2], 4, 0], ['c', [3], 1, 1], ['d', [4], 2, 3], ['e', [5], 10, 0]].forEach(([name, members, start, lane]) => {
+    r = T.add(segs, members, start, lane);
+    segs = T.rename(r.segments, r.id, name).segments;
+  });
+  return segs;
+};
+const idOf = (segs, name) => segs.find((x) => x.name === name).id;
+const ids = (segs, ...names) => names.map((n) => idOf(segs, n));
+
+check('chọn nhiều: dời cả nhóm giữ nguyên khoảng cách và làn tương đối', () => {
+  const segs = many();
+  const sel = ids(segs, 'a', 'c', 'd');
+  const r = T.moveMany(segs, sel, 5.5, 1);
+  assert.ok(r.ok, r.reason);
+  const at = (n) => T.find(r.segments, idOf(segs, n));
+  assert.deepStrictEqual([at('a').start, at('a').lane], [5.5, 1]);
+  assert.deepStrictEqual([at('c').start, at('c').lane], [6.5, 2]);
+  assert.deepStrictEqual([at('d').start, at('d').lane], [7.5, 4]);
+  assert.deepStrictEqual([at('b').start, at('b').lane, at('e').start], [4, 0, 10], 'segment ngoài nhóm không được đổi');
+});
+
+check('chọn nhiều: dời không đi quá mép trái hoặc làn đầu (giữ nhóm nguyên hình, không bóp méo)', () => {
+  const segs = many();
+  let r = T.moveMany(segs, ids(segs, 'c', 'd'), -9, 0); // mép trái: c về 0, d giữ cách c +1 giây
+  assert.ok(r.ok, r.reason);
+  const at = (list, n) => T.find(list, idOf(segs, n));
+  assert.deepStrictEqual([at(r.segments, 'c').start, at(r.segments, 'c').lane, at(r.segments, 'd').start, at(r.segments, 'd').lane], [0, 1, 1, 3]);
+  r = T.moveMany(segs, ids(segs, 'c', 'd'), 20, -9);    // làn đầu: c về làn 0, d giữ cách c +2 làn
+  assert.ok(r.ok, r.reason);
+  assert.deepStrictEqual([at(r.segments, 'c').start, at(r.segments, 'c').lane, at(r.segments, 'd').start, at(r.segments, 'd').lane], [21, 0, 22, 2]);
+});
+
+check('chọn nhiều: dời vào chỗ trùng segment ngoài nhóm thì từ chối cả nhóm, không đổi gì', () => {
+  const segs = many();
+  const before = JSON.stringify(segs);
+  const r = T.moveMany(segs, ids(segs, 'c', 'd'), 3.5, -1); // c lên làn 0 vào 4,5 đến 7,5: đè b (4 đến 7)
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(JSON.stringify(segs), before);
+});
+
+check('chọn nhiều: các segment trong nhóm không bị coi là trùng nhau khi cùng dời (kể cả nhóm nằm đúng chỗ của nhau)', () => {
+  const segs = many();
+  const r = T.moveMany(segs, ids(segs, 'a', 'b'), 3, 0); // a 3 đến 6, b 7 đến 10: b vào chỗ gần e (10) nhưng không trùng
+  assert.ok(r.ok, r.reason);
+});
+
+check('chọn nhiều: xóa cả nhóm, id lạ bị từ chối, danh sách rỗng bị từ chối', () => {
+  const segs = many();
+  const r = T.removeMany(segs, ids(segs, 'a', 'b'));
+  assert.deepStrictEqual(r.segments.map((x) => x.name).sort(), ['c', 'd', 'e']);
+  assert.strictEqual(T.removeMany(segs, ['khong-co']).ok, false);
+  assert.strictEqual(T.removeMany(segs, []).ok, false);
+});
+
+check('chọn nhiều: nhân bản nhóm đặt cả nhóm sau cùng của các làn liên quan, giữ khoảng cách tương đối, không chồng, trả về id mới', () => {
+  const segs = many();
+  const r = T.duplicateMany(segs, ids(segs, 'a', 'c'));
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(r.segments.length, segs.length + 2);
+  assert.strictEqual(r.ids.length, 2);
+  const [na, nc] = r.ids.map((id) => T.find(r.segments, id));
+  assert.strictEqual(na.lane, 0);
+  assert.strictEqual(nc.lane, 1);
+  assert.ok(na.start >= 13 - 1e-9, 'a (làn 0) phải nằm sau segment cuối của làn 0 (e kết thúc ở 13): ' + na.start);
+  assert.ok(Math.abs((nc.start - na.start) - (1 - 0)) < 1e-9, 'khoảng cách c - a giữ nguyên 1 giây');
+  assert.ok(na.name.endsWith('(2)'));
+  r.segments.forEach((x, i) => r.segments.slice(i + 1).forEach((y) => { if (x.lane === y.lane) assert.ok(x.start + x.duration <= y.start + 1e-9 || y.start + y.duration <= x.start + 1e-9, 'chồng: ' + x.name + ' ' + y.name); }));
+  assert.ok(new Set(r.segments.map((x) => x.id)).size === r.segments.length, 'id trùng');
+});
+
+check('chọn nhiều: sao chép nhóm rồi dán ở thời điểm và làn khác giữ hình dạng nhóm; cắt thì xóa gốc; dán chỗ trùng bị từ chối', () => {
+  const segs = many();
+  const copied = T.copyMany(segs, ids(segs, 'c', 'd'));
+  assert.ok(copied.ok);
+  assert.strictEqual(copied.segments, segs, 'sao chép không đổi danh sách');
+  const pasted = T.pasteMany(segs, copied.clipboard, 20, 5);
+  assert.ok(pasted.ok, pasted.reason);
+  assert.strictEqual(pasted.ids.length, 2);
+  const [p1, p2] = pasted.ids.map((id) => T.find(pasted.segments, id));
+  assert.deepStrictEqual([p1.start, p1.lane, p2.start, p2.lane], [20, 5, 21, 7]);
+  assert.strictEqual(T.pasteMany(segs, copied.clipboard, 3.5, 0).ok, false, 'dán đè b / làn 0');
+  const cut = T.cutMany(segs, ids(segs, 'c', 'd'));
+  assert.strictEqual(cut.segments.length, segs.length - 2);
+  assert.strictEqual(cut.clipboard.length, 2);
+  assert.strictEqual(T.pasteSpot(segs, copied.clipboard, 0) >= 0, true);
+});
+
+check('chọn nhiều: vị trí dán gợi ý (pasteSpot) nằm sau mọi segment của các làn mà nhóm sẽ phủ lên, nên dán không bao giờ trùng', () => {
+  const segs = many();
+  const group = T.copyMany(segs, ids(segs, 'a', 'c')).clipboard;
+  for (let lane = 0; lane < 4; lane++) {
+    const start = T.pasteSpot(segs, group, lane);
+    const r = T.pasteMany(segs, group, start, lane);
+    assert.ok(r.ok, 'làn ' + lane + ': ' + r.reason);
+  }
+});
+
+check('chọn nhiều: đổi mẫu chuyển động và thuộc tính hàng loạt áp dụng cho mọi segment chọn; giá trị sai từ chối cả lô không đổi gì', () => {
+  const segs = many();
+  const sel = ids(segs, 'a', 'b', 'c');
+  let r = T.setTemplateMany(segs, sel, 'drop');
+  assert.ok(r.ok);
+  assert.deepStrictEqual(sel.map((id) => T.find(r.segments, id).template), ['drop', 'drop', 'drop']);
+  assert.strictEqual(T.find(r.segments, idOf(segs, 'd')).template, 'part', 'segment ngoài nhóm giữ nguyên');
+  r = T.setMotionMany(segs, sel, { easing: 'linear', rotate: true, interval: 0.25 });
+  assert.ok(r.ok);
+  sel.forEach((id) => { const x = T.find(r.segments, id); assert.deepStrictEqual([x.easing, x.rotate, x.interval], ['linear', true, 0.25]); });
+  const before = JSON.stringify(segs);
+  assert.strictEqual(T.setMotionMany(segs, sel, { interval: 7 }).ok, false);
+  assert.strictEqual(T.setTemplateMany(segs, sel, 'bay-linh-tinh').ok, false);
+  assert.strictEqual(JSON.stringify(segs), before);
+});
+
+check('chọn nhiều: tìm segment trong khung quét theo thời gian và làn (giao nhau là chọn, chạm mép thì không)', () => {
+  const segs = many();
+  const pick = (t0, t1, l0, l1) => T.inRect(segs, t0, t1, l0, l1).map((id) => T.find(segs, id).name).sort().join('');
+  assert.strictEqual(pick(0, 20, 0, 5), 'abcde');
+  assert.strictEqual(pick(2, 3, 0, 1), 'ac');       // a (0-3) và c (1-4) giao 2..3; b bắt đầu ở 4
+  assert.strictEqual(pick(3, 4, 0, 0), '', 'chạm mép: a kết thúc đúng 3, b bắt đầu đúng 4');
+  assert.strictEqual(pick(2.5, 6, 3, 3), 'd');
+  assert.strictEqual(pick(2.5, 6, 2, 2), '', 'làn 2 trống');
+  assert.strictEqual(pick(6, 2, 1, 0), pick(2, 6, 0, 1), 'khung quét kéo ngược vẫn đúng');
+});
+
+// ---- Thả bước vào timeline ----
+check('thả bước: tạo một segment chứa cả bước, đúng thời điểm và làn, gắn dấu bước và tên "Bước N"', () => {
+  const segs = many();
+  const r = T.addStep(segs, [10, 11, 12], 6, 2, 3);
+  assert.ok(r.ok, r.reason);
+  const x = T.find(r.segments, r.id);
+  assert.deepStrictEqual([x.members, x.start, x.lane, x.step, x.name], [[10, 11, 12], 6, 2, 3, 'Bước 3']);
+  assert.strictEqual(r.lane, 2);
+});
+
+check('thả bước: chỗ thả đã bị segment khác chiếm thì tự sang làn trống gần nhất, không bao giờ từ chối', () => {
+  const segs = many();
+  const r = T.addStep(segs, [10], 4.5, 0, 1); // làn 0 có b (4 đến 7): phải dời xuống làn khác
+  assert.ok(r.ok, r.reason);
+  assert.notStrictEqual(r.lane, 0);
+  const x = T.find(r.segments, r.id);
+  assert.strictEqual(x.start, 4.5);
+  assert.ok(T.fits(segs, '', 4.5, x.duration, r.lane));
+});
+
+check('thả bước: thả ở thời điểm âm thì về 0; làn âm thì về làn 0', () => {
+  const r = T.addStep([], [1], -3, -2, 1);
+  const x = T.find(r.segments, r.id);
+  assert.deepStrictEqual([x.start, x.lane], [0, 0]);
+});
+
+check('bước: segment tạo từ bước nhớ số bước (dữ liệu cũ không có thì null); số bước lạ bị chuẩn hóa về null', () => {
+  assert.strictEqual(S.normalize({ members: [1] }).step, null);
+  assert.strictEqual(S.normalize({ members: [1], step: 4 }).step, 4);
+  [0, -1, 2.5, 'x', NaN].forEach((bad) => assert.strictEqual(S.normalize({ members: [1], step: bad }).step, null, String(bad)));
+  assert.deepStrictEqual(S.fromLegacySteps([[1], [2]], { fly: 1, stagger: 1 }).map((x) => x.step), [1, 2], 'bước cũ chuyển thành segment cũng nhớ số bước');
+});
+
+// ---- Lệch giữa timeline và thứ tự lắp ----
+check('lệch thứ tự: segment khớp thứ tự thì không báo; khác cấu kiện thì báo "differs"; bước không còn thì báo "gone"; segment tự tạo (không có dấu bước) không bao giờ bị báo', () => {
+  let segs = [];
+  let r = T.addStep(segs, [1, 2], 0, 0, 1); segs = r.segments;
+  r = T.addStep(segs, [3], 4, 0, 2); segs = r.segments;
+  r = T.addStep(segs, [9], 8, 0, 5); segs = r.segments;
+  r = T.add(segs, [7], 12, 0); segs = r.segments;                    // tự tạo, không dấu bước
+  const steps = [[2, 1], [3, 4]];                                    // bước 1 khớp (khác thứ tự liệt kê), bước 2 thêm cấu kiện 4, bước 5 không còn
+  const st = T.stepStatus(segs, steps);
+  assert.deepStrictEqual(st.mismatched.map((x) => [x.step, x.reason]).sort(), [[2, 'differs'], [5, 'gone']]);
+  assert.deepStrictEqual(st.missingSteps, [], 'bước 1 và 2 đã có segment');
+  assert.deepStrictEqual(T.stepStatus(segs, [[2, 1], [3, 4], [8]]).missingSteps, [3], 'bước 3 chưa có segment nào');
+  assert.deepStrictEqual(T.stepStatus(segs, [[1, 2], [3]]).mismatched.map((x) => x.step), [5]);
+});
+
+check('lệch thứ tự: cấu kiện ngoài phạm vi ("g...") trong segment không bị tính là khác', () => {
+  let r = T.addStep([], [1, 'g500-501'], 0, 0, 1);
+  assert.strictEqual(T.stepStatus(r.segments, [[1]]).mismatched.length, 0);
+});
+
+check('cập nhật từ thứ tự: segment có dấu bước lấy lại đúng cấu kiện của bước đó (giữ mục ngoài phạm vi, thời gian, làn, mẫu chuyển động); bước không còn thì không đụng; segment tự tạo không đổi', () => {
+  let segs = [];
+  let r = T.addStep(segs, [1, 'g500'], 0, 0, 1); segs = r.segments;
+  const id1 = r.id;
+  segs = T.setTemplate(segs, id1, 'drop').segments;
+  r = T.addStep(segs, [9], 6, 0, 5); segs = r.segments;
+  const id5 = r.id;
+  r = T.add(segs, [7], 12, 0); segs = r.segments;
+  const idManual = r.id;
+  const out = T.syncSteps(segs, [[1, 2, 3]]);
+  const s1 = T.find(out.segments, id1);
+  assert.deepStrictEqual(s1.members.filter((m) => typeof m === 'number').sort(), [1, 2, 3]);
+  assert.ok(s1.members.includes('g500'));
+  assert.deepStrictEqual([s1.start, s1.lane, s1.template], [0, 0, 'drop']);
+  assert.deepStrictEqual(T.find(out.segments, id5).members, [9], 'bước 5 không còn: giữ nguyên');
+  assert.deepStrictEqual(T.find(out.segments, idManual).members, [7]);
+  assert.deepStrictEqual([out.updated, out.gone], [1, 1]);
+  assert.strictEqual(T.syncSteps(out.segments, [[1, 2, 3]]).updated, 0, 'chạy lại không còn gì để cập nhật');
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');
