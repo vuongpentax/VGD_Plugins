@@ -1,0 +1,92 @@
+# Dựng ffmpeg tối giản (LGPL) cho VGD Diagram: ghép ảnh PNG thành MP4 H.264 bằng bộ mã hóa của Windows / macOS.
+# Chạy khi sửa script dựng. Thử thật trên máy Windows và macOS rồi mới ghi file nhị phân vào
+# plugins/VGD_Diagram/runtime/vgd_diagram/ffmpeg/ trên chính nhánh đang chạy.
+name: VGD Diagram dựng ffmpeg
+
+on:
+  push:
+    paths:
+      - 'plugins/VGD_Diagram/dev/ffmpeg/**'
+      - '.github/workflows/vgd-diagram-ffmpeg.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài mingw-w64
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 libz-mingw-w64-dev nasm xz-utils
+      - name: Dựng ffmpeg.exe
+        run: bash plugins/VGD_Diagram/dev/ffmpeg/build.sh win out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-win
+          path: out/ffmpeg.exe
+
+  windows-test:
+    needs: windows-build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-win
+          path: bin
+      - name: Ghép thử MP4 bằng Media Foundation
+        run: python plugins/VGD_Diagram/dev/ffmpeg/smoke.py bin/ffmpeg.exe h264_mf
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng hai bản rồi ghép thành một file chạy cho cả Mac Apple và Mac Intel
+        run: |
+          bash plugins/VGD_Diagram/dev/ffmpeg/build.sh mac-arm64 out/arm64
+          bash plugins/VGD_Diagram/dev/ffmpeg/build.sh mac-x86_64 out/x86_64
+          mkdir -p out/universal
+          lipo -create -output out/universal/ffmpeg out/arm64/ffmpeg out/x86_64/ffmpeg
+          codesign --force -s - out/universal/ffmpeg
+          lipo -info out/universal/ffmpeg
+          ls -l out/universal/ffmpeg
+      - name: Ghép thử MP4 bằng VideoToolbox (phần Apple Silicon)
+        run: python3 plugins/VGD_Diagram/dev/ffmpeg/smoke.py out/universal/ffmpeg h264_videotoolbox
+      - name: Ghép thử phần Intel (qua Rosetta, nếu máy có)
+        continue-on-error: true
+        run: arch -x86_64 python3 plugins/VGD_Diagram/dev/ffmpeg/smoke.py out/universal/ffmpeg h264_videotoolbox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-mac
+          path: out/universal/ffmpeg
+
+  commit:
+    needs: [windows-test, mac]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-win
+          path: dl/win
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-mac
+          path: dl/mac
+      - name: Ghi file nhị phân vào nhánh
+        run: |
+          dest=plugins/VGD_Diagram/runtime/vgd_diagram/ffmpeg
+          mkdir -p "$dest/win" "$dest/mac"
+          cp dl/win/ffmpeg.exe "$dest/win/ffmpeg.exe"
+          cp dl/mac/ffmpeg "$dest/mac/ffmpeg"
+          (cd "$dest" && sha256sum win/ffmpeg.exe mac/ffmpeg > SHA256SUMS && ls -l win mac && cat SHA256SUMS)
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f "$dest"
+          git diff --cached --quiet && { echo "Không có thay đổi"; exit 0; }
+          git commit -m "VGD Diagram: ffmpeg tối giản dựng bằng CI (Windows h264_mf, macOS VideoToolbox)"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
