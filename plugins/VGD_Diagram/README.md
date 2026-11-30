@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.7
+# VGD Diagram 0.19.0-beta.8
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.8 (nút Kiểm tra video, để quyết định cách xuất MP4).** Thay đổi so với 0.19.0-beta.7. Bản này CHƯA xuất được MP4; nó chỉ đo xem máy của bạn làm được cách nào.
+
+- **Bối cảnh:** MP4 hiện bị khóa vì trình duyệt trong SketchUp có vẻ không mã hóa được H.264. Repo `tejaswigowda/ffmpeg-webCLI` chỉ là ứng dụng web (giấy phép GPL-3.0, 288 MB) nạp **ffmpeg.wasm** (`@ffmpeg/core` 0.12.10, GPL-2.0 trở lên, khoảng 31 MB wasm) từ mạng; clone nó vào plugin không giúp gì. Cách dùng được là gói sẵn ba gói npm của ffmpeg.wasm, nhưng cần: thành phần GPL trong RBZ, bằng sáng chế H.264, mã hóa một luồng chậm, và Worker nạp được file cục bộ (chưa biết SketchUp có cho phép không). Chưa đưa gì của ffmpeg vào plugin.
+- **Nút Kiểm tra video** (thẻ Xuất > Tùy chọn xuất > Video, cuối nhóm Video): thử thật mã hóa 5 khung bằng H.264 Baseline và High, VP9, VP8, AV1; hỏi MediaRecorder về MP4 và WebM; thử WebAssembly; thử Worker tạo từ blob, từ file, blob nạp file bằng `importScripts`, module nạp file bằng `import`; thử đọc file cục bộ. Cuối báo cáo là **Kết luận**: H.264 trực tiếp (không cần ffmpeg), ffmpeg.wasm khả thi, MP4 chứa VP9, hoặc giữ WebM. Có nút **Sao chép kết quả**; ô kết quả chọn được chữ để Ctrl+C.
+- **Không ghi gì vào model, không gửi gì về Ruby.** Thêm file nhỏ `video_probe_worker.js` (một dòng `postMessage`) chỉ để thử Worker từ file; xóa được sau khi chốt hướng.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 445 (Chromium): 7 tình huống kết luận (H.264 báo hỗ trợ nhưng mã hóa thử hỏng thì không tính; Worker blob mà không nạp được file thì ffmpeg.wasm không khả thi...), nút chạy ra báo cáo đủ mục, không gửi lệnh về Ruby. Đã thử phá phần kết luận H.264: test bắt được lỗi. Trong Chromium của môi trường kiểm thử, H.264 mã hóa được, nhưng Worker từ file và đọc file cục bộ bị chặn ("origin null"): SketchUp cũng mở trang từ `file://` nên khả năng cao ffmpeg.wasm gặp lỗi tương tự.
+- **Việc cần bạn làm:** cài bản này, mở SketchUp, bấm Kiểm tra video, gửi lại nội dung báo cáo (hoặc ảnh chụp). Chưa có kết quả trong SketchUp thật.
 
 **0.19.0-beta.7 (Solo, chặn chuột phải và bôi đen chữ).** Thay đổi so với 0.19.0-beta.6.
 

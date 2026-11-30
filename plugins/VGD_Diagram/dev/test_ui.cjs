@@ -1996,6 +1996,37 @@ function check(name, ok) {
     await page.locator('#tl-name').dblclick();
     check('ô nhập tên segment vẫn bôi đen được chữ', await page.evaluate(() => document.activeElement.id === 'tl-name' && document.activeElement.selectionEnd > document.activeElement.selectionStart));
 
+    // Kiểm tra khả năng xuất video (chẩn đoán MP4)
+    const verdictOf = (flags) => page.evaluate((f) => window.VGD.__probeVerdict(f), flags);
+    const allNo = { h264Supported: false, h264Encoded: false, wasm: false, workerBlob: false, workerFile: false, workerImport: false, workerModule: false, fetchFile: false, vp9Encoded: true };
+    let vd = await verdictOf(Object.assign({}, allNo, { h264Supported: true, h264Encoded: true }));
+    check('chẩn đoán: mã hóa được H.264 thì kết luận làm MP4 H.264 trực tiếp, không cần ffmpeg', vd.route === 'h264' && /H\.264/.test(vd.text));
+    vd = await verdictOf(Object.assign({}, allNo, { h264Supported: true, h264Encoded: false, wasm: true, workerFile: true, fetchFile: true }));
+    check('chẩn đoán: báo hỗ trợ H.264 nhưng mã hóa thử thất bại thì KHÔNG coi là dùng được H.264', vd.route !== 'h264');
+    vd = await verdictOf(Object.assign({}, allNo, { wasm: true, workerFile: true, fetchFile: true }));
+    check('chẩn đoán: không có H.264 nhưng có WebAssembly, Worker từ file và đọc file thì ffmpeg.wasm khả thi', vd.route === 'wasm');
+    vd = await verdictOf(Object.assign({}, allNo, { wasm: true, workerBlob: true, workerImport: true, fetchFile: true }));
+    check('chẩn đoán: Worker nạp được file qua blob + importScripts cũng đủ cho ffmpeg.wasm', vd.route === 'wasm');
+    vd = await verdictOf(Object.assign({}, allNo, { wasm: true, workerBlob: true, fetchFile: true }));
+    check('chẩn đoán: chỉ có Worker blob, không nạp được file thì ffmpeg.wasm không khả thi', vd.route === 'vp9mp4');
+    vd = await verdictOf(Object.assign({}, allNo, { wasm: true, workerFile: true, fetchFile: false }));
+    check('chẩn đoán: Worker file được nhưng không đọc được file cục bộ thì ffmpeg.wasm không khả thi', vd.route === 'vp9mp4');
+    vd = await verdictOf(Object.assign({}, allNo, { vp9Encoded: false }));
+    check('chẩn đoán: không có gì hết thì giữ WebM', vd.route === 'webm');
+
+    await page.locator('#options-box').evaluate((el) => { el.open = true; });
+    check('chẩn đoán: có nút Kiểm tra video, ô kết quả ẩn cho tới khi chạy', await page.locator('#probe-run').isVisible() && await page.locator('#probe-out').isHidden());
+    await page.evaluate(() => { window.__calls = []; });
+    await page.locator('#probe-run').click();
+    await page.locator('#probe-out').waitFor({ state: 'visible', timeout: 30000 });
+    const report = await page.locator('#probe-out').inputValue();
+    check('chẩn đoán: báo cáo có phiên bản trình duyệt, WebAssembly, Worker, đọc file cục bộ',
+      /Trình duyệt:/.test(report) && /WebAssembly:/.test(report) && /Worker \(blob\):/.test(report) && /Worker \(file\):/.test(report) && /Đọc file cục bộ:/.test(report));
+    check('chẩn đoán: báo cáo liệt kê các codec H.264, VP9, VP8, AV1 và MediaRecorder MP4', ['avc1.42001f', 'avc1.640028', 'vp09.00.50.08', 'vp8', 'av01.0.08M.08'].every((c) => report.includes(c)) && /MediaRecorder video\/mp4/.test(report));
+    check('chẩn đoán: báo cáo kết thúc bằng một kết luận rõ ràng', /Kết luận:/.test(report) && report.trim().split('\n').length > 12);
+    check('chẩn đoán: nút chạy mở lại sau khi xong và ô kết quả cho chọn chữ để sao chép', !(await page.locator('#probe-run').isDisabled()) && (await page.evaluate(() => getComputedStyle(document.getElementById('probe-out')).userSelect)) !== 'none');
+    check('chẩn đoán: không ghi gì vào model (không gửi lệnh nào về Ruby)', !(await page.evaluate(() => window.__calls)).some((c) => /save|export/.test(c.name)));
+
     const stageWidth = () => page.evaluate(() => document.querySelector('.view-stage').getBoundingClientRect().width);
     const w0 = await stageWidth();
     await page.locator('#hide-left').click();
@@ -2015,7 +2046,7 @@ function check(name, ok) {
     await page.locator('#export-head').click();
     check('thẻ Xuất: bấm tiêu đề thì gập lại, nội dung ẩn', await page.locator('#export-body').isHidden());
     await page.locator('#export-head').click();
-    check('thẻ Xuất: bấm lại thì mở, có nút SVG, Ảnh, Video và Tùy chọn xuất', await page.locator('#export-body').isVisible() && (await page.locator('#export-body button', { hasText: 'Video' }).count()) === 1 && (await page.locator('#options-box').count()) === 1);
+    check('thẻ Xuất: bấm lại thì mở, có nút SVG, Ảnh, Video và Tùy chọn xuất', await page.locator('#export-body').isVisible() && (await page.locator('#export-body button', { hasText: /^Video$/ }).count()) === 1 && (await page.locator('#options-box').count()) === 1);
   }
 
   // ---- Bố cục 3 cột + timeline: thanh chia kéo được, nhớ cỡ, khung 3D lớn ----

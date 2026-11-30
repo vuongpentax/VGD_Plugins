@@ -221,6 +221,10 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .export-card .panel-head{padding:2px 2px}
 .export-body{display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
 .export-body[hidden]{display:none}
+.probe-box{display:flex;flex-direction:column;gap:4px}
+.probe-row{display:flex;gap:6px}
+.probe-out{width:100%;box-sizing:border-box;font:11px/1.4 Consolas,Menlo,monospace;resize:vertical;padding:4px 6px;border-radius:6px;border:1px solid var(--vgd-border);background:var(--field);color:var(--vgd-text)}
+.probe-out[hidden]{display:none}
 .options-box{border:0;padding:0;background:transparent}
 .props-card .export-group{flex-wrap:wrap}
 

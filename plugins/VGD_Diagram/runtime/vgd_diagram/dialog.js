@@ -3268,6 +3268,190 @@
 
   applyPanels();
 
+  // ---------- Kiểm tra khả năng xuất video (chẩn đoán MP4) ----------
+  // Trình duyệt trong SketchUp có thể không mã hóa được H.264. Nút "Kiểm tra video" thử THẬT từng thứ cần cho MP4 và đưa ra kết luận.
+  // Chỉ đọc khả năng của trình duyệt: không ghi model, không gửi gì về Ruby.
+
+  // Kết luận từ các kết quả thử (thuần, kiểm thử được). route: 'h264' (mã hóa sẵn), 'wasm' (ffmpeg.wasm khả thi), 'vp9mp4', 'webm'.
+  function probeVerdict(f) {
+    if (f.h264Supported && f.h264Encoded) {
+      return { route: 'h264', text: 'Máy này mã hóa được H.264: có thể làm MP4 H.264 gọn và nhanh, không cần ffmpeg.' };
+    }
+    var canLoadFile = f.fetchFile && (f.workerFile || f.workerImport || f.workerModule);
+    if (f.wasm && canLoadFile) {
+      return { route: 'wasm', text: 'Không có bộ mã hóa H.264 sẵn, nhưng WebAssembly, Worker và đọc file chạy được: ffmpeg.wasm (hướng A) khả thi, cần thử thêm bằng bản thật.' };
+    }
+    if (f.vp9Encoded) {
+      return { route: 'vp9mp4', text: 'Không có H.264 và ffmpeg.wasm không nạp được trong hộp thoại này. Còn MP4 chứa VP9 (hướng B; nhiều phần mềm không mở được) hoặc giữ WebM.' };
+    }
+    return { route: 'webm', text: 'Máy này không mã hóa được H.264 lẫn VP9 từng khung: chỉ còn quay thời gian thực (WebM) hoặc giữ nguyên.' };
+  }
+
+  function withTimeout(promise, ms, fallback) {
+    return new Promise(function (resolve) {
+      var timer = setTimeout(function () { resolve(fallback); }, ms);
+      promise.then(function (value) { clearTimeout(timer); resolve(value); }, function (error) { clearTimeout(timer); resolve({ error: String(error && error.message || error) }); });
+    });
+  }
+
+  // Thử mã hóa 5 khung nhỏ: "hỗ trợ" trên giấy chưa đủ, phải ra được dữ liệu.
+  function probeEncoder(codec) {
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return Promise.resolve({ supported: false, encoded: false, note: 'không có WebCodecs' });
+    var config = { codec: codec, width: 640, height: 360, bitrate: 1000000, framerate: 30 };
+    return withTimeout(VideoEncoder.isConfigSupported(config).then(function (result) {
+      if (!result || !result.supported) return { supported: false, encoded: false, note: 'không hỗ trợ' };
+      var chunks = 0;
+      var failure = '';
+      var encoder = new VideoEncoder({ output: function () { chunks += 1; }, error: function (e) { failure = e.message; } });
+      var canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 360;
+      var ctx = canvas.getContext('2d');
+      encoder.configure(config);
+      for (var i = 0; i < 5; i += 1) {
+        ctx.fillStyle = i % 2 ? '#c08040' : '#406080';
+        ctx.fillRect(0, 0, 640, 360);
+        var frame = new VideoFrame(canvas, { timestamp: i * 33333 });
+        encoder.encode(frame, { keyFrame: i === 0 });
+        frame.close();
+      }
+      return encoder.flush().then(function () {
+        try { encoder.close(); } catch (e) { /* bỏ qua */ }
+        return { supported: true, encoded: chunks > 0 && !failure, note: failure ? 'lỗi: ' + failure : chunks + ' gói dữ liệu' };
+      });
+    }), 6000, { supported: false, encoded: false, note: 'quá thời gian' });
+  }
+
+  function probeWorker(make) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var worker = null;
+      var timer = setTimeout(function () { finish(false, 'quá thời gian'); }, 2500);
+      function finish(ok, note) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { if (worker) worker.terminate(); } catch (e) { /* bỏ qua */ }
+        resolve({ ok: ok, note: note });
+      }
+      try {
+        worker = make();
+        worker.onmessage = function () { finish(true, ''); };
+        worker.onerror = function (event) { finish(false, (event && event.message) || 'bị chặn'); };
+      } catch (e) {
+        finish(false, e.message);
+      }
+    });
+  }
+
+  function blobWorker(code, options) {
+    return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), options);
+  }
+
+  function probeFetch(url) {
+    return withTimeout(fetch(url).then(function (response) { return { ok: response.ok, note: 'fetch' }; }).catch(function () {
+      return new Promise(function (resolve) {
+        try {
+          var request = new XMLHttpRequest();
+          request.open('GET', url);
+          request.onload = function () { resolve({ ok: true, note: 'XMLHttpRequest' }); };
+          request.onerror = function () { resolve({ ok: false, note: 'bị chặn' }); };
+          request.send();
+        } catch (e) { resolve({ ok: false, note: e.message }); }
+      });
+    }), 3000, { ok: false, note: 'quá thời gian' });
+  }
+
+  function probeWasm() {
+    try {
+      if (typeof WebAssembly === 'undefined') return Promise.resolve({ ok: false, note: 'không có' });
+      var bytes = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+      return withTimeout(WebAssembly.instantiate(bytes).then(function () { return { ok: true, note: 'chạy được' }; }), 3000, { ok: false, note: 'quá thời gian' });
+    } catch (e) { return Promise.resolve({ ok: false, note: e.message }); }
+  }
+
+  function yesNo(value) { return value ? 'CÓ' : 'KHÔNG'; }
+
+  var PROBE_CODECS = [
+    ['H.264 Baseline', 'avc1.42001f'], ['H.264 High', 'avc1.640028'], ['VP9', 'vp09.00.50.08'], ['VP8', 'vp8'], ['AV1', 'av01.0.08M.08']
+  ];
+
+  function runProbe() {
+    var fileUrl = new URL('video_probe_worker.js', location.href).href;
+    var lines = ['Trình duyệt: ' + navigator.userAgent, 'Giao thức trang: ' + location.protocol + '  |  số luồng CPU: ' + (navigator.hardwareConcurrency || '?') +
+      '  |  crossOriginIsolated: ' + (window.crossOriginIsolated ? 'có' : 'không') + '  |  SharedArrayBuffer: ' + (typeof SharedArrayBuffer !== 'undefined' ? 'có' : 'không')];
+    var flags = { h264Supported: false, h264Encoded: false, vp9Encoded: false };
+    var pending = PROBE_CODECS.map(function (entry) { return probeEncoder(entry[1]); });
+    return Promise.all(pending).then(function (results) {
+      PROBE_CODECS.forEach(function (entry, i) {
+        var r = results[i];
+        lines.push('Mã hóa ' + entry[0] + ' (' + entry[1] + '): ' + (r.encoded ? 'CÓ (đã thử mã hóa ' + r.note + ')' : (r.supported ? 'báo hỗ trợ nhưng thử thất bại (' + r.note + ')' : 'KHÔNG (' + r.note + ')')));
+        if (entry[1].indexOf('avc1') === 0) {
+          flags.h264Supported = flags.h264Supported || r.supported;
+          flags.h264Encoded = flags.h264Encoded || r.encoded;
+        }
+        if (entry[1].indexOf('vp09') === 0) flags.vp9Encoded = r.encoded;
+      });
+      var recorder = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8'].map(function (type) {
+        return 'MediaRecorder ' + type + ': ' + yesNo(typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type));
+      });
+      lines = lines.concat(recorder);
+      return Promise.all([
+        probeWasm(),
+        probeWorker(function () { return blobWorker('postMessage("ok")'); }),
+        probeWorker(function () { return new Worker(fileUrl); }),
+        probeWorker(function () { return blobWorker('importScripts(' + JSON.stringify(fileUrl) + ')'); }),
+        probeWorker(function () { return blobWorker('import(' + JSON.stringify(fileUrl) + ')', { type: 'module' }); }),
+        probeFetch(fileUrl)
+      ]);
+    }).then(function (rest) {
+      flags.wasm = rest[0].ok;
+      flags.workerBlob = rest[1].ok;
+      flags.workerFile = rest[2].ok;
+      flags.workerImport = rest[3].ok;
+      flags.workerModule = rest[4].ok;
+      flags.fetchFile = rest[5].ok;
+      var describe = function (r) { return yesNo(r.ok) + (r.note ? ' (' + r.note + ')' : ''); };
+      lines.push('WebAssembly: ' + describe(rest[0]));
+      lines.push('Worker (blob): ' + describe(rest[1]));
+      lines.push('Worker (file): ' + describe(rest[2]));
+      lines.push('Worker blob nạp file (importScripts): ' + describe(rest[3]));
+      lines.push('Worker module nạp file (import): ' + describe(rest[4]));
+      lines.push('Đọc file cục bộ: ' + describe(rest[5]));
+      var verdict = probeVerdict(flags);
+      lines.push('');
+      lines.push('Kết luận: ' + verdict.text);
+      return { text: lines.join('\n'), flags: flags, verdict: verdict };
+    });
+  }
+
+  var probeRun = document.getElementById('probe-run');
+  var probeOut = document.getElementById('probe-out');
+  var probeCopy = document.getElementById('probe-copy');
+  probeRun.addEventListener('click', function () {
+    probeRun.disabled = true;
+    probeRun.textContent = 'Đang kiểm tra...';
+    runProbe().then(function (result) {
+      probeOut.value = result.text;
+      probeOut.hidden = false;
+      probeCopy.hidden = false;
+      setStatus('Đã kiểm tra khả năng xuất video. ' + result.verdict.text);
+    }, function (error) {
+      probeOut.value = 'Kiểm tra gặp lỗi: ' + (error && error.message || error);
+      probeOut.hidden = false;
+    }).then(function () {
+      probeRun.disabled = false;
+      probeRun.textContent = 'Kiểm tra video';
+    });
+  });
+  probeCopy.addEventListener('click', function () {
+    probeOut.focus();
+    probeOut.select();
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch (e) { /* bỏ qua */ }
+    setStatus(copied ? 'Đã sao chép kết quả kiểm tra.' : 'Không sao chép tự động được: bấm vào ô kết quả, nhấn Ctrl+A rồi Ctrl+C.', !copied);
+  });
+
   // ---------- Cầu nối với Ruby ----------
 
   window.VGD = {
@@ -3368,6 +3552,7 @@
       return { visible: part.mesh.visible, offset: d.length(), delta: [d.x, d.y, d.z] };
     }) : [];
   };
+  window.VGD.__probeVerdict = probeVerdict; // chỉ để kiểm thử
   window.VGD.__debug = function () {
     return {
       parts: view ? view.parts.length : 0,

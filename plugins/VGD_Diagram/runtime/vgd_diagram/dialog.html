@@ -225,6 +225,9 @@
             <label>Khung/giây<select id="vfps" aria-label="Số khung hình mỗi giây"><option value="30">30</option><option value="60">60</option></select></label>
             <label>Bitrate<select id="vmbps" aria-label="Bitrate video"><option value="2">2 Mbps</option><option value="4">4 Mbps</option><option value="8">8 Mbps</option><option value="16">16 Mbps</option><option value="30">30 Mbps</option></select></label>
           </div>
+          <div class="probe-box"><div class="probe-row"><button type="button" id="probe-run" title="Thử thật khả năng mã hóa H.264, Worker, WebAssembly và đọc file trong hộp thoại này để biết có làm được MP4 không. Không ghi gì vào model.">Kiểm tra video</button>
+            <button type="button" id="probe-copy" hidden>Sao chép kết quả</button></div>
+            <textarea id="probe-out" class="probe-out" rows="10" readonly hidden aria-label="Kết quả kiểm tra video"></textarea></div>
           <p class="hint small">Tỉ lệ khung chọn ở nút góc dưới khung 3D và dùng chung cho ảnh và video. Video WebM dựng từng khung nên luôn đủ khung/giây (máy chậm chỉ lâu hơn); MP4 và máy không hỗ trợ thì quay theo thời gian thực nên có thể giật. Kích thước từ 320 đến 4096 px.</p>
         </div>
       </details>
