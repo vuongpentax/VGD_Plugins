@@ -21,6 +21,10 @@
     fly_out: { dir: 'radial', out: true }
   };
   var MIN_DURATION = 0.2;                               // giây; ngắn hơn thì không chia được nhịp
+  var BOUNCE_SECONDS = 0.3;                             // Bounce: cấu kiện phình rồi về đúng cỡ trong khoảng này sau khi vào chỗ lắp
+  var BOUNCE_AMOUNT = 0.08;                             // phình tối đa 8 %
+  var ROTATE_MIN = Math.PI / 6;                         // Rotate: góc xoay ban đầu của mỗi cấu kiện từ 30 đến 120 độ (một trong hai chiều)
+  var ROTATE_MAX = 2 * Math.PI / 3;
   var DEFAULTS = { duration: 3, interval: 0.5, sort: 'order', easing: 'ease_in_out', beforeStart: false, afterEnd: true };
 
   function clamp(value, low, high) {
@@ -58,6 +62,8 @@
       easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
       template: Object.prototype.hasOwnProperty.call(TEMPLATES, source.template) ? source.template : 'part',
       distance: finiteOr(source.distance, 0) > 0 ? Number(source.distance) : null, // khoảng cách bay (mm); null = tự tính. Chỉ dùng cho mẫu khác "part"
+      rotate: source.rotate === true,   // hiệu ứng phụ: xoay quanh trục đứng Z của chính cấu kiện khi bay
+      bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
         afterEnd: typeof vis.afterEnd === 'boolean' ? vis.afterEnd : DEFAULTS.afterEnd
@@ -142,7 +148,41 @@
     return TEMPLATES[seg.template].out ? progress : 1 - progress;
   }
 
-  // Trạng thái mọi cấu kiện tại thời điểm t (giây): {key: {visible, progress}}.
+  // Góc xoay ban đầu (radian) của một cấu kiện khi bật Rotate: cố định theo định danh (không đổi giữa các lần phát, không giật khi kéo),
+  // khác nhau giữa các cấu kiện, 30 đến 120 độ, theo cả hai chiều. id: số hoặc chuỗi.
+  function rotationAngle(id) {
+    var text = String(id);
+    var hash = 2166136261;                                // FNV-1a rồi trộn thêm để id liền nhau cho góc khác hẳn nhau
+    for (var i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 2246822519) >>> 0;
+    hash ^= hash >>> 13;
+    hash = Math.imul(hash, 3266489917) >>> 0;
+    hash ^= hash >>> 16;
+    var unit = (hash >>> 0) / 4294967296;
+    var sign = (Math.floor(unit * 2048) % 2) === 0 ? 1 : -1;
+    var span = (unit * 1024) % 1;
+    return sign * (ROTATE_MIN + span * (ROTATE_MAX - ROTATE_MIN));
+  }
+
+  // Góc xoay (radian, quanh trục Z) tại tiến độ progress của segment: đủ góc ở chỗ xa, về 0 ở chỗ lắp (cùng hệ số với vị trí bay).
+  function rotationFor(seg, progress, id) {
+    return seg.rotate ? rotationAngle(id) * offsetFactor(seg, progress) + 0 : 0; // + 0: tránh -0
+  }
+
+  // Hệ số phóng của Bounce tại thời điểm t, cho cấu kiện kết thúc ở itemEnd: 1, chỉ phình trong BOUNCE_SECONDS sau khi vào chỗ lắp.
+  // Mẫu rời đi không nhún.
+  function bounceScale(seg, t, itemEnd) {
+    if (!seg.bounce || TEMPLATES[seg.template].out) return 1;
+    var after = t - itemEnd;
+    if (after <= 1e-9 || after >= BOUNCE_SECONDS - 1e-9) return 1; // dung sai số thực: đúng 0,3 giây phải về đúng 1
+    return 1 + BOUNCE_AMOUNT * Math.sin(Math.PI * after / BOUNCE_SECONDS);
+  }
+
+  // Trạng thái mọi cấu kiện tại thời điểm t (giây): {key: {visible, progress, scale}}.
   // progress: 0 = chưa bắt đầu (đang ở chỗ tách), 1 = đã vào chỗ lắp. Vị trí = khoảng tách * (1 - progress).
   // seg phải đã qua normalize().
   function evaluate(seg, t, centers) {
@@ -155,7 +195,7 @@
       else if (t > segmentEnd) visible = seg.visibility.afterEnd;
       else if (t < item.start) visible = seg.visibility.beforeStart;
       else visible = true;
-      state[item.key] = { visible: visible, progress: ease(seg.easing, u) };
+      state[item.key] = { visible: visible, progress: ease(seg.easing, u), scale: visible ? bounceScale(seg, t, item.end) : 1 };
     });
     return state;
   }
@@ -181,7 +221,10 @@
 
   // Thời điểm kết thúc của cả bộ segment (giây).
   function totalDuration(segments) {
-    return segments.reduce(function (end, seg) { return Math.max(end, seg.start + seg.duration); }, 0);
+    return segments.reduce(function (end, seg) {
+      var tail = seg.bounce && !TEMPLATES[seg.template].out ? BOUNCE_SECONDS : 0; // chờ nhịp nhún cuối
+      return Math.max(end, seg.start + seg.duration + tail);
+    }, 0);
   }
 
   return {
@@ -195,6 +238,10 @@
     schedule: schedule,
     evaluate: evaluate,
     offsetFactor: offsetFactor,
+    rotationAngle: rotationAngle,
+    rotationFor: rotationFor,
+    bounceScale: bounceScale,
+    BOUNCE_SECONDS: BOUNCE_SECONDS,
     fromLegacySteps: fromLegacySteps,
     totalDuration: totalDuration
   };

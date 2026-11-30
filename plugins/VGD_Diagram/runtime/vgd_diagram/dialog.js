@@ -1557,6 +1557,12 @@
     return direction ? explodeDistance(part, direction, setting) : 0;
   }
 
+  // Bỏ xoay và phóng của hiệu ứng phụ (Rotate, Bounce): mọi nơi thoát khỏi timeline phải gọi.
+  function resetEffects(part) {
+    part.mesh.rotation.z = 0;
+    part.mesh.scale.setScalar(1);
+  }
+
   function updatePositions() {
     if (!view) return;
     if (clock.active) {
@@ -1564,6 +1570,7 @@
     } else {
       view.parts.forEach(function (part) {
         part.mesh.position.copy(part.center).add(explodedOffset(part, partT(part)));
+        resetEffects(part);
       });
     }
     sliderValue.textContent = slider.value + ' %';
@@ -1757,15 +1764,21 @@
       var hit = states[keyOfPart(part)];
       var visible = true;
       var factor = 0;
+      var angle = 0;
+      var scale = 1;
       if (hit) {
         visible = hit.state.visible;
         factor = VGDSegments.offsetFactor(hit.seg, hit.state.progress);
+        angle = VGDSegments.rotationFor(hit.seg, hit.state.progress, part.id);
+        scale = hit.state.scale;
         if (visible && hit.state.progress > 0 && hit.state.progress < 1) {
           pose.flying.push(part);
           if (hit.state.progress < ARROW_UNTIL && !VGDSegments.TEMPLATES[hit.seg.template].out) pose.arrowing.push(part);
         }
       }
       part.mesh.position.copy(part.center).add(templateOffset(part, hit ? hit.seg : null, factor));
+      part.mesh.rotation.z = angle; // hình học đã dời về tâm cấu kiện nên xoay và phóng quanh chính tâm của nó
+      part.mesh.scale.setScalar(scale);
       part.mesh.visible = visible;
     });
     clockPose = pose;
@@ -1831,7 +1844,7 @@
     clock.active = false;
     clock.running = false;
     clock.t = 0;
-    if (view) view.parts.forEach(function (part) { part.mesh.visible = true; });
+    if (view) view.parts.forEach(function (part) { part.mesh.visible = true; resetEffects(part); });
     updateTransport();
   }
 
@@ -2066,6 +2079,7 @@
   function restoreParts() {
     view.parts.forEach(function (part) {
       part.mesh.visible = true;
+      resetEffects(part);
       paintPart(part, palette.face);
     });
   }
@@ -2789,6 +2803,8 @@
   var tlDistanceUnit = document.getElementById('tl-distance-unit');
   var tlBefore = document.getElementById('tl-before');
   var tlAfter = document.getElementById('tl-after');
+  var tlRotate = document.getElementById('tl-rotate');
+  var tlBounce = document.getElementById('tl-bounce');
   var UNIT_MM = { mm: 1, cm: 10, m: 1000, 'in': 25.4, ft: 304.8 }; // đơn vị chiều dài của file SketchUp -> mm (đơn vị dữ liệu 3D)
   var modelUnit = 'mm';     // đơn vị đang dùng của model, do Ruby gửi (onUnits)
   var tlIntervalValue = document.getElementById('tl-interval-value');
@@ -2898,6 +2914,8 @@
     tlDistance.placeholder = ownDistance ? 'Tự động' : 'Theo Tách rời';
     tlBefore.checked = seg.visibility.beforeStart;
     tlAfter.checked = seg.visibility.afterEnd;
+    tlRotate.checked = seg.rotate;
+    tlBounce.checked = seg.bounce;
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.template === seg.template));
     });
@@ -3177,6 +3195,8 @@
   tlEasing.addEventListener('change', function () { segMotion({ easing: tlEasing.value }, 'Đã đổi easing.'); });
   tlSort.addEventListener('change', function () { segMotion({ sort: tlSort.value }, 'Đã đổi cách sắp xếp.'); });
   tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
+  tlRotate.addEventListener('change', function () { segMotion({ rotate: tlRotate.checked }, tlRotate.checked ? 'Bật xoay (Rotate).' : 'Tắt xoay (Rotate).'); });
+  tlBounce.addEventListener('change', function () { segMotion({ bounce: tlBounce.checked }, tlBounce.checked ? 'Bật nhún (Bounce).' : 'Tắt nhún (Bounce).'); });
   tlInterval.addEventListener('input', function () { tlIntervalValue.textContent = secondsText(Number(tlInterval.value)); });
   tlInterval.addEventListener('change', function () { segMotion({ interval: tlInterval.value }, 'Đã đổi nhịp.'); });
   tlBefore.addEventListener('change', function () { segMotion({ beforeStart: tlBefore.checked }, tlBefore.checked ? 'Cấu kiện hiện trước khi bắt đầu.' : 'Cấu kiện ẩn trước khi bắt đầu.'); });
@@ -3693,7 +3713,7 @@
   window.VGD.__pose = function () {
     return view ? view.parts.map(function (part) {
       var d = part.mesh.position.clone().sub(part.center);
-      return { visible: part.mesh.visible, offset: d.length(), delta: [d.x, d.y, d.z] };
+      return { visible: part.mesh.visible, offset: d.length(), delta: [d.x, d.y, d.z], rotation: part.mesh.rotation.z, scale: part.mesh.scale.x };
     }) : [];
   };
   window.VGD.__probeVerdict = probeVerdict; // chỉ để kiểm thử

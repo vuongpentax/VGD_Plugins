@@ -1,8 +1,17 @@
-# VGD Diagram 0.19.0-beta.11
+# VGD Diagram 0.19.0-beta.12
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.12 (hiệu ứng phụ Rotate và Bounce).** Thay đổi so với 0.19.0-beta.11. Chưa xác minh trong SketchUp thật; chạy thử trong Chromium (WebGL swiftshader).
+
+- **Hai ô mới trong thuộc tính segment, mục "Hiệu ứng phụ"**, mặc định tắt (model và video cũ không đổi), bật tắt được hoàn tác.
+- **Xoay (Rotate):** mỗi cấu kiện bắt đầu lệch một góc từ 30 đến 120 độ (mỗi cấu kiện một góc, một trong hai chiều, cố định nên phát lại hay kéo thanh thời gian đều ra đúng góc đó) quanh trục đứng Z qua tâm của chính nó, rồi xoay dần về góc 0 đúng lúc vào chỗ lắp. Mẫu rời đi (Ascend, Descend, Fly out) thì ngược lại: từ góc 0 xoay dần ra góc ban đầu.
+- **Nhún (Bounce):** ngay khi cấu kiện vào chỗ lắp thì phình lên tối đa 8 % rồi về đúng cỡ trong 0,3 giây. Chỉ cho mẫu đi vào; mẫu rời đi không nhún. Timeline dài thêm 0,3 giây khi có Bounce để nhịp cuối không bị cắt.
+- Chạy chung một chỗ tính tư thế (`poseParts`) nên hiệu ứng có cả ở khung 3D, video WebM và MP4.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 69, `dev/test_ui.cjs` 494, `dev/test_phasing.rb` 19. Đã thử bỏ phần đặt góc xoay: test bắt được.
+- **Chưa làm (để sau, như đã chốt):** Pop In, Pop Out, Implode. **Chưa xác minh:** trông có đẹp không trên model thật (xoay quanh trục Z của từng tấm có thể làm các tấm dài trông lệch), hiệu năng khi có nhiều cấu kiện.
 
 **0.19.0-beta.11 (sửa lỗi của beta.10).** Thay đổi so với 0.19.0-beta.10: sửa `Tải lại code` (bản beta.10 báo cảnh báo "hằng số bị định nghĩa lại" vì chưa dọn module xuất MP4; nay dọn đủ và `dev/test_reload.rb` bắt lỗi này), hộp thoại giả của test có `set_on_closed`. Không đổi hành vi xuất MP4.
 

@@ -2062,6 +2062,57 @@ function check(name, ok) {
     check('Solo: xóa segment đang solo thì thoát solo', soloClock.solo === null);
     await page.evaluate(() => window.VGD.reset());
 
+    // Rotate và Bounce: hiệu ứng phụ của segment
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'drop' }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="ra"]').click();
+    const segRa = async () => (await page.evaluate(() => window.VGD.__timeline().segments)).find((x) => x.id === 'ra');
+    check('Rotate/Bounce: có hai ô tích trong thuộc tính segment, mặc định tắt',
+      (await page.locator('#tl-rotate').count()) === 1 && (await page.locator('#tl-bounce').count()) === 1 &&
+      !(await page.locator('#tl-rotate').isChecked()) && !(await page.locator('#tl-bounce').isChecked()));
+    pz = await atSecond(0.5);
+    check('Rotate: chưa bật thì không xoay và giữ đúng cỡ', pz[0].rotation === 0 && pz[0].scale === 1 && pz[1].rotation === 0, JSON.stringify(pz[0]));
+    await page.locator('#tl-rotate').check();
+    check('Rotate: bật thì ghi vào segment, thao tác hoàn tác được', (await segRa()).rotate === true && (await page.evaluate(() => window.VGD.__timeline().undo)) > 0);
+    pz = await atSecond(0.5);
+    const early = pz[0].rotation;
+    check('Rotate: đang bay thì xoay quanh trục Z một góc đáng kể (hơn 8 độ), mảnh ngoài segment không xoay',
+      Math.abs(early) > 0.14 && Math.abs(early) <= 2.1 && pz[1].rotation === 0 && pz[2].rotation === 0, JSON.stringify(early));
+    pz = await atSecond(0.5);
+    check('Rotate: xem lại cùng thời điểm cho đúng cùng một góc (không ngẫu nhiên mỗi lần)', pz[0].rotation === early);
+    const midAngle = (await atSecond(1.2))[0].rotation;
+    check('Rotate: càng gần chỗ lắp góc càng nhỏ dần về 0', Math.abs(midAngle) < Math.abs(early) && Math.abs(midAngle) > 0);
+    pz = await atSecond(2);
+    check('Rotate: tới chỗ lắp thì góc về đúng 0', Math.abs(pz[0].rotation) < 1e-6, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-rotate').uncheck();
+    pz = await atSecond(0.5);
+    check('Rotate: tắt lại thì không xoay nữa', pz[0].rotation === 0 && (await segRa()).rotate === false);
+    await page.locator('#tl-rotate').check();
+    await atSecond(0.5);
+    await page.evaluate(() => window.VGD.reset());
+    pz = await pose();
+    check('Rotate: về trạng thái thường (bấm đặt lại) thì mọi mảnh hết xoay', pz.every((x) => x.rotation === 0 && x.scale === 1));
+
+    pz = await atSecond(2.15);
+    check('Bounce: chưa bật thì không phình', pz[0].scale === 1);
+    await page.locator('#tl-bounce').check();
+    check('Bounce: bật thì ghi vào segment', (await segRa()).bounce === true);
+    pz = await atSecond(2.15);
+    check('Bounce: ngay sau khi vào chỗ lắp thì phình lên (hơn 3 % và không quá 8 %); mảnh khác không phình',
+      pz[0].scale > 1.03 && pz[0].scale <= 1.0801 && pz[1].scale === 1, JSON.stringify(pz[0].scale));
+    pz = await atSecond(1.5);
+    check('Bounce: đang bay (chưa vào chỗ lắp) thì chưa phình', pz[0].scale === 1);
+    pz = await atSecond(2.5);
+    check('Bounce: sau 0,3 giây về đúng cỡ', pz[0].scale === 1);
+    check('Bounce: tổng thời gian timeline dài thêm 0,3 giây để nhịp nhún không bị cắt', (await page.locator('#tp-time').textContent()).includes('0:02.3'), await page.locator('#tp-time').textContent());
+    await page.locator('#tl-bounce').uncheck();
+    check('Bounce: tắt thì tổng thời gian về 2,0 giây', (await page.locator('#tp-time').textContent()).includes('0:02.0'));
+    await page.evaluate(() => window.VGD.reset());
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'pa', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1 }] })); // trả lại dữ liệu cho các test sau
+    await page.waitForTimeout(150);
+
     // Chặn menu chuột phải của trình duyệt (View page source...) và bôi đen văn bản
     const rightClick = (selector) => page.evaluate((sel) => {
       const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });

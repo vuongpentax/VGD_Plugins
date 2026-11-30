@@ -534,6 +534,90 @@ check('timeline: từ chối ẩn / hiện không phải bật hoặc tắt, kh�
   assert.strictEqual(JSON.stringify(segs), snapshot);
 });
 
+// ---- Rotate và Bounce (hiệu ứng phụ) ----
+check('mặc định: segment mới không bật Rotate và Bounce; dữ liệu cũ (không có hai trường) vẫn mở được', () => {
+  const d = S.normalize({ members: [1] });
+  assert.strictEqual(d.rotate, false);
+  assert.strictEqual(d.bounce, false);
+  assert.strictEqual(S.normalize({ members: [1], rotate: 'có', bounce: 1 }).rotate, false, 'giá trị lạ phải về tắt');
+  assert.strictEqual(S.normalize({ members: [1], rotate: true, bounce: true }).bounce, true);
+});
+
+check('Rotate: góc xoay của mỗi cấu kiện cố định (lặp lại mỗi lần gọi), nằm trong 30..120 độ, đủ hai chiều xoay và khác nhau giữa các cấu kiện', () => {
+  const seen = new Set();
+  let positive = 0;
+  let negative = 0;
+  for (let id = 1; id <= 200; id++) {
+    const angle = S.rotationAngle(id);
+    assert.strictEqual(angle, S.rotationAngle(id), 'không lặp lại được cho id ' + id);
+    const degrees = Math.abs(angle) * 180 / Math.PI;
+    assert.ok(degrees >= 30 - 1e-9 && degrees <= 120 + 1e-9, 'góc ngoài khoảng: ' + degrees);
+    seen.add(angle.toFixed(6));
+    if (angle > 0) positive += 1; else negative += 1;
+  }
+  assert.ok(seen.size > 100, 'góc ít khác nhau: ' + seen.size);
+  assert.ok(positive > 40 && negative > 40, 'thiếu một chiều xoay: ' + positive + '/' + negative);
+  assert.strictEqual(S.rotationAngle('a-1'), S.rotationAngle('a-1'));
+  assert.ok(isFinite(S.rotationAngle('g12-13')) && isFinite(S.rotationAngle(0)));
+});
+
+check('Rotate: tắt thì không xoay; bật với mẫu đi vào: xoay đủ góc lúc bắt đầu, về 0 đúng lúc vào chỗ lắp', () => {
+  const off = seg({ template: 'drop', rotate: false });
+  assert.strictEqual(S.rotationFor(off, 0, 7), 0);
+  const on = seg({ template: 'drop', rotate: true });
+  assert.ok(near(S.rotationFor(on, 0, 7), S.rotationAngle(7)));
+  assert.strictEqual(S.rotationFor(on, 1, 7), 0);
+  assert.ok(near(S.rotationFor(on, 0.25, 7), S.rotationAngle(7) * 0.75));
+});
+
+check('Rotate: mẫu rời đi (ascend): từ 0 đến đủ góc; mẫu Theo Tách rời (part) xoay như mẫu đi vào', () => {
+  const out = seg({ template: 'ascend', rotate: true });
+  assert.strictEqual(S.rotationFor(out, 0, 7), 0);
+  assert.ok(near(S.rotationFor(out, 1, 7), S.rotationAngle(7)));
+  const part = seg({ template: 'part', rotate: true });
+  assert.ok(near(S.rotationFor(part, 0, 7), S.rotationAngle(7)) && S.rotationFor(part, 1, 7) === 0);
+});
+
+check('Bounce: tắt hoặc mẫu rời đi thì luôn 1; bật thì chỉ phình trong 0,3 giây sau khi cấu kiện vào chỗ lắp, đúng cỡ trước và sau', () => {
+  const off = seg({ template: 'drop', bounce: false });
+  const on = seg({ template: 'drop', bounce: true });
+  const out = seg({ template: 'ascend', bounce: true });
+  [0, 1, 2.05, 2.2, 5].forEach((t) => { assert.strictEqual(S.bounceScale(off, t, 2), 1); assert.strictEqual(S.bounceScale(out, t, 2), 1); });
+  assert.strictEqual(S.bounceScale(on, 1.99, 2), 1, 'phình trước khi vào chỗ lắp');
+  assert.strictEqual(S.bounceScale(on, 2, 2), 1);
+  assert.strictEqual(S.bounceScale(on, 2.3, 2), 1, 'phải về đúng cỡ sau 0,3 giây');
+  assert.strictEqual(S.bounceScale(on, 9, 2), 1);
+  assert.ok(near(S.bounceScale(on, 2.15, 2), 1.08), 'đỉnh phình phải là 1,08 ở giữa: ' + S.bounceScale(on, 2.15, 2));
+  for (let t = 2.001; t < 2.3; t += 0.01) { const v = S.bounceScale(on, t, 2); assert.ok(v >= 1 && v <= 1.08 + 1e-9); }
+});
+
+check('evaluate: trả về scale theo Bounce của từng cấu kiện (theo thời điểm kết thúc của chính nó)', () => {
+  const on = seg({ template: 'drop', bounce: true, start: 0, duration: 4, members: [1, 2], interval: 0 });
+  const mid = S.schedule(on, null)[0];
+  const justAfter = S.evaluate(on, mid.end + 0.15, null);
+  assert.ok(justAfter[1].scale > 1.07, 'cấu kiện 1 phải đang phình: ' + justAfter[1].scale);
+  assert.strictEqual(S.evaluate(on, mid.end - 0.2, null)[1].scale, 1);
+  const noBounce = S.evaluate(seg({ template: 'drop', members: [1] }), 2, null);
+  assert.strictEqual(noBounce[1].scale, 1);
+});
+
+check('thời lượng timeline: segment có Bounce kéo dài thêm 0,3 giây để nhịp nhún cuối không bị cắt; không có thì y như cũ', () => {
+  assert.strictEqual(S.totalDuration([seg({ duration: 4 })]), 4);
+  assert.ok(near(S.totalDuration([seg({ duration: 4, bounce: true, template: 'drop' })]), 4.3));
+  assert.strictEqual(S.totalDuration([seg({ duration: 4, bounce: true, template: 'ascend' })]), 4, 'mẫu rời đi không nhún');
+});
+
+check('timeline: bật / tắt Rotate và Bounce qua setMotion; giá trị không phải bật/tắt bị từ chối; các trường khác giữ nguyên', () => {
+  const segs = base();
+  const before = T.find(segs, 's1');
+  const r = T.setMotion(segs, 's1', { rotate: true, bounce: true });
+  assert.ok(r.ok, r.reason);
+  const after = T.find(r.segments, 's1');
+  assert.deepStrictEqual([after.rotate, after.bounce], [true, true]);
+  assert.deepStrictEqual([after.interval, after.easing, after.reverse], [before.interval, before.easing, before.reverse]);
+  [{ rotate: 'yes' }, { bounce: 1 }, { rotate: null }].forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');
