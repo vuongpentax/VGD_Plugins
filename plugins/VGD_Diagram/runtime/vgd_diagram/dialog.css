@@ -271,3 +271,27 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .lock{flex:none;width:18px;font-size:12px;padding:0;border:0;background:transparent;color:var(--vgd-muted);cursor:pointer;line-height:1;opacity:.5}
 .lock[aria-pressed="true"]{color:var(--vgd-accent-strong);opacity:1}
 .row.is-locked .name{font-style:italic}
+
+/* Cột phải kiểu D5: tab Animation (thẻ kiểu có hình) | Thiết lập; Export nhỏ ở góc dưới bên phải, trên dải timeline */
+.rpane{display:flex;flex-direction:column;gap:4px;min-height:0}
+.rpane[hidden]{display:none}
+.tpl-cards{gap:6px}
+.tpl-cards button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;font-size:12px;white-space:normal;line-height:1.2}
+.tpl-cards button:disabled{opacity:.6}
+.tpl-ico{width:100%;max-width:86px;height:auto;color:var(--vgd-accent-strong)}
+.tpl-ico .g{stroke:var(--vgd-border);fill:none;stroke-width:1.5}
+.tpl-ico .b{fill:var(--vgd-accent);stroke:none}
+.tpl-ico .gh{fill:none;stroke:var(--vgd-muted);stroke-width:1.2;stroke-dasharray:3 2}
+.tpl-ico .a{stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tpl-cards button[aria-pressed="true"] .tpl-ico{color:var(--vgd-on-accent)}
+.tpl-cards button[aria-pressed="true"] .tpl-ico .b{fill:var(--vgd-on-accent)}
+.tpl-cards button[aria-pressed="true"] .tpl-ico .gh{stroke:var(--vgd-on-accent)}
+.tpl-cards button[aria-pressed="true"] .tpl-ico .g{stroke:var(--vgd-on-accent)}
+.timeline{--w-export:232px}
+.tl-main{display:flex;gap:10px;flex:1;min-height:0}
+.tl-main .tl-body{flex:1;min-width:0}
+.tl-export{position:relative;flex:none;width:var(--w-export);z-index:6}
+.tl-export .export-card{box-sizing:border-box;position:absolute;left:0;right:0;bottom:0;max-height:100%;overflow-y:auto;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-elevated);padding:2px 6px}
+.tl-export .export-card.opts-open{max-height:min(72vh,560px)}
+.tl-export .export-group .group-label{display:none}
+.tl-export .export-body{gap:4px;padding-bottom:2px}

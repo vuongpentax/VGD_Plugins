@@ -44,10 +44,15 @@ function check(name, ok) {
       return context;
     };
   });
+  // Thẻ kiểu animation nằm ở tab Animation của cột phải; các test thuộc tính segment ở tab Thiết lập (mặc định).
+  const tplClick = async (name) => {
+    await page.locator('#rtab-template').click();
+    await page.locator('[data-template="' + name + '"]').click();
+    await page.locator('#rtab-settings').click();
+  };
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(dialog);
-  await page.locator('#export-head').click(); // thẻ Xuất gập sẵn: mở ra cho các test tùy chọn xuất (trạng thái được nhớ qua các lần mở lại)
   await page.evaluate((data) => window.VGD.onTree(data), sample);
 
   const calls = await page.evaluate(() => window.__calls);
@@ -2071,18 +2076,18 @@ function check(name, ok) {
     await page.evaluate(() => window.VGD.reset());
     await page.locator('.tl-seg[data-id="pb"]').click();
     check('mẫu: chọn segment thì hiện 7 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 7 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
-    await page.locator('[data-template="drop"]').click();
+    await tplClick('drop');
     let segPb = (await page.evaluate(() => window.VGD.__timeline().segments)).find((x) => x.id === 'pb');
     check('mẫu: bấm Rơi xuống đổi mẫu của segment, đánh dấu chưa lưu, ẩn trước khi bắt đầu',
       segPb.template === 'drop' && segPb.visibility.beforeStart === false && (await page.evaluate(() => window.VGD.__timeline().dirty)) && (await page.locator('[data-template="drop"]').getAttribute('aria-pressed')) === 'true');
     await page.locator('#tl-ruler').click({ position: { x: 58 + 40 * 1.4, y: 8 } });
     pz = await pose();
     check('Drop: Hông rơi từ trên xuống, chỉ lệch theo +Z', pz[1].visible && pz[1].delta[2] > 1 && Math.abs(pz[1].delta[0]) < 0.01 && Math.abs(pz[1].delta[1]) < 0.01, JSON.stringify(pz[1]));
-    await page.locator('[data-template="rise"]').click();
+    await tplClick('rise');
     await page.waitForTimeout(80); // 3D cập nhật ở khung hình kế tiếp
     pz = await pose();
     check('Rise: Hông nâng từ dưới lên, lệch theo -Z', pz[1].delta[2] < -1 && Math.abs(pz[1].delta[0]) < 0.01, JSON.stringify(pz[1]));
-    await page.locator('[data-template="ascend"]').click();
+    await tplClick('ascend');
     segPb = (await page.evaluate(() => window.VGD.__timeline().segments)).find((x) => x.id === 'pb');
     check('Ascend: mẫu rời đi nên hiện sẵn trước khi bắt đầu', segPb.visibility.beforeStart === true);
     await page.locator('#tp-start').click();
@@ -2093,12 +2098,12 @@ function check(name, ok) {
     await page.waitForTimeout(80);
     pz = await pose();
     check('Ascend: sau khi kết thúc Hông ở trên cao (+Z) và vẫn hiện', pz[1].visible && pz[1].delta[2] > 1, JSON.stringify(pz[1]));
-    await page.locator('[data-template="fly_out"]').click();
+    await tplClick('fly_out');
     await page.locator('#tp-end').click();
     await page.waitForTimeout(80);
     pz = await pose();
     check('Fly out: sau khi kết thúc Hông bay ra xa tâm mô hình theo hướng ngang', pz[1].offset > 1 && Math.hypot(pz[1].delta[0], pz[1].delta[1]) > 0.1, JSON.stringify(pz[1]));
-    await page.locator('[data-template="part"]').click();
+    await tplClick('part');
     await page.evaluate(() => window.VGD.reset());
 
     // Video theo timeline: có segment thì video chạy đúng timeline (không dùng bước lắp cũ)
@@ -2173,7 +2178,7 @@ function check(name, ok) {
     const statusText = () => page.locator('#status').textContent();
     check('khoảng cách: mẫu "Theo Tách rời" thì ô khoảng cách và ô Tự động bị khóa (dùng mục Tách rời)',
       (await page.locator('#tl-distance').isDisabled()) && (await page.locator('#tl-distance-auto').isDisabled()) && (await page.locator('#tl-distance').getAttribute('placeholder')) === 'Theo Tách rời');
-    await page.locator('[data-template="drop"]').click();
+    await tplClick('drop');
     check('khoảng cách: chọn Rơi xuống thì ô Tự động mở và đang tích, ô số khóa', !(await page.locator('#tl-distance-auto').isDisabled()) && (await page.locator('#tl-distance-auto').isChecked()) && (await page.locator('#tl-distance').isDisabled()));
     await page.locator('#tl-distance-auto').uncheck();
     const startValue = await page.locator('#tl-distance').inputValue();
@@ -2735,7 +2740,7 @@ function check(name, ok) {
   await load15(seed15);
   await tlBlock('s1').click();
   await tlBlock('s2').click({ modifiers: ['Control'] });
-  await page.locator('.tpl-grid button[data-template="drop"]').click();
+  await tplClick('drop');
   const tpl = await tlSegs();
   check('chọn nhiều: đổi mẫu chuyển động áp dụng cho cả nhóm đang chọn, không đụng segment ngoài', tpl.find((x) => x.id === 's1').template === 'drop' && tpl.find((x) => x.id === 's2').template === 'drop' && tpl.find((x) => x.id === 's3').template !== 'drop');
   await page.locator('#tl-easing').selectOption('linear');
@@ -3017,6 +3022,116 @@ function check(name, ok) {
   await page.locator('.tag-row[data-tag="Khung"] .eye').click();
   check('tag: ẩn tag của nhóm cha (Khung) thì ẩn cả nhóm con mang tag đó', (await at(71)) === null && (await at(72)) === null && (await at(73)) === 73);
   await page.locator('#sc-showall').click();
+  await page.setViewportSize({ width: 980, height: 760 });
+  await page.waitForTimeout(250);
+  }
+
+  {
+  // ---- Cột phải kiểu D5, Export nhỏ ở góc dưới phải, phím Space (beta.18) ----
+  await page.setViewportSize({ width: 1040, height: 780 });
+  await page.waitForTimeout(250);
+  const cubeR = (x, y, z, w) => {
+    const v = [[x, y, z], [x + w, y, z], [x + w, y + w, z], [x, y + w, z], [x, y, z + w], [x + w, y, z + w], [x + w, y + w, z + w], [x, y + w, z + w]];
+    const f = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 5, 1], [0, 4, 5], [1, 6, 2], [1, 5, 6], [2, 7, 3], [2, 6, 7], [3, 4, 0], [3, 7, 4]];
+    return f.flatMap((t) => t.flatMap((i) => v[i]));
+  };
+  const tlBlock16 = (id) => page.locator('.tl-seg[data-id="' + id + '"]');
+  const namesR = ['Đáy', 'Hông'];
+  const treeR = { nodes: namesR.map((name, i) => ({ key: 71 + i, name, count: 1, ids: [71 + i], order: i + 1, mixed: false, number: i + 1, children: [] })) };
+  const sceneR = { truncated: false, parts: namesR.map((name, i) => ({ id: 71 + i, name, order: i + 1, tags: [], positions: cubeR(i * 700, 0, 0, 400) })) };
+  const segsR = [{ id: 'r1', name: 'Đáy', start: 0, duration: 2, members: [71], lane: 0 }, { id: 'r2', name: 'Hông', start: 1, duration: 2, members: [72], lane: 1 }];
+  const loadR = async (list) => {
+    await page.evaluate((d) => window.VGD.onTree(d), treeR);
+    await page.evaluate((d) => window.VGD.onScene(d), sceneR);
+    await page.evaluate((l) => window.VGD.onSegments({ segments: l, stored: true, missing: 0 }), list);
+    await page.waitForTimeout(150);
+  };
+  await loadR(segsR);
+  await page.locator('#rtab-settings').click();
+  const pane = () => page.evaluate(() => ({ template: !document.getElementById('rpane-template').hidden, settings: !document.getElementById('rpane-settings').hidden,
+    tSel: document.getElementById('rtab-template').getAttribute('aria-selected'), sSel: document.getElementById('rtab-settings').getAttribute('aria-selected') }));
+  let pr = await pane();
+  check('cột phải: tab Thiết lập hiện (thuộc tính segment, tách rời), tab Animation ẩn', pr.settings && !pr.template && pr.sSel === 'true' && pr.tSel === 'false' && await page.locator('#tl-inspector').isVisible() && await page.locator('.props-explode').isVisible());
+  await page.locator('#rtab-template').click();
+  pr = await pane();
+  check('cột phải: bấm tab Animation thì hiện bảng kiểu animation, ẩn Thiết lập', pr.template && !pr.settings && pr.tSel === 'true' && await page.locator('#tl-templates').isVisible() && !(await page.locator('#tl-inspector').isVisible()));
+  const cards = await page.locator('#tl-templates button').evaluateAll((els) => els.map((el) => ({ t: el.dataset.template, svg: !!el.querySelector('svg.tpl-ico'), label: el.textContent.trim(), left: Math.round(el.getBoundingClientRect().left), w: Math.round(el.getBoundingClientRect().width), disabled: el.disabled })));
+  check('animation: 7 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 7 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
+  check('animation: chưa chọn segment thì thẻ bị khóa và hiện hướng dẫn', cards.every((c) => c.disabled) && await page.locator('#tpl-hint').isVisible());
+  await page.locator('#rtab-settings').click();
+  await tlBlock16('r1').click();
+  await page.locator('#rtab-template').click();
+  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 7 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
+  await page.locator('[data-template="fly_in"]').click();
+  check('animation: bấm thẻ Bay vào thì segment đổi mẫu và thẻ đó sáng lên', (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'r1').template)) === 'fly_in' && (await page.locator('[data-template="fly_in"]').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rtab-settings').click();
+
+  // Export nhỏ ở góc dưới bên phải
+  const dock = async () => page.evaluate(() => {
+    const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, h: b.height }; };
+    return { card: r('#export-card'), tl: r('#timeline'), save: r('#tl-save'), bar: r('.tl-bar'), scroll: r('#tl-scroll'), bodyVisible: !document.getElementById('export-body').hidden };
+  });
+  let dk = await dock();
+  check('Export: thẻ nằm ở góc dưới bên phải của dải timeline, trong khung cửa sổ', dk.card.r <= dk.tl.r + 1 && dk.card.b <= dk.tl.b + 1 && dk.card.l > dk.tl.l + dk.tl.r / 2 && dk.card.r <= 1040);
+  const cardScroll = await page.evaluate(() => { const c = document.getElementById('export-card'); return [c.scrollHeight, c.clientHeight]; });
+  check('Export: không che thanh nút timeline (nút Lưu chuyển động) và không đè lên dải thời gian; thu nhỏ thì không phải cuộn ' + JSON.stringify([cardScroll, Math.round(dk.card.t), Math.round(dk.bar.b)]), dk.card.t >= dk.bar.b - 1 && dk.scroll.r <= dk.card.l + 1 && cardScroll[0] <= cardScroll[1] + 1);
+  check('Export: nút xuất (SVG, Ảnh, Video) thấy ngay khi mở hộp thoại, không phải mở thẻ', dk.bodyVisible && (await page.locator('#export-body button', { hasText: /^Video$/ }).isVisible()));
+  const closedH = dk.card.h;
+  await page.evaluate(() => { document.getElementById('options-box').open = true; });
+  await page.waitForTimeout(200);
+  dk = await dock();
+  check('Export: mở Tùy chọn xuất thì thẻ lớn lên phía trên (đáy giữ nguyên), vẫn trong cửa sổ', dk.card.h > closedH + 100 && dk.card.t >= 0 && dk.card.b <= dk.tl.b + 1);
+  await page.evaluate(() => { document.getElementById('options-box').open = false; });
+  await page.waitForTimeout(200);
+  dk = await dock();
+  check('Export: đóng Tùy chọn thì thẻ thu về cỡ nhỏ', Math.abs(dk.card.h - closedH) < 3);
+
+  // Phím Space = phát / tạm dừng timeline
+  await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+  await page.evaluate(() => window.VGD.reset && window.VGD.reset());
+  const running = () => page.evaluate(() => window.VGD.__timeline().clock.running);
+  check('Space: nút Phát có ghi chú phím Space', (await page.locator('#play').getAttribute('title')).includes('Space'));
+  check('Space: trước khi bấm thì timeline chưa chạy', !(await running()));
+  await page.keyboard.press('Space');
+  check('Space: bấm Space thì timeline bắt đầu phát', await running());
+  await page.keyboard.press('Space');
+  check('Space: bấm lần nữa thì tạm dừng', !(await running()));
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(100);
+  const tMid = await page.evaluate(() => window.VGD.__timeline().clock.t);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Space');
+  check('Space: phát tiếp từ chỗ đang dừng (không về đầu)', (await page.evaluate(() => window.VGD.__timeline().clock.t)) >= tMid - 1e-6);
+  await page.keyboard.press('Space');
+  // đang gõ trong ô nhập chữ: Space là ký tự, không phát
+  await tlBlock16('r1').click();
+  await page.locator('#tl-name').click();
+  await page.locator('#tl-name').press('End');
+  await page.keyboard.press('Space');
+  check('Space: đang gõ trong ô nhập chữ thì là dấu cách, không phát', !(await running()) && (await page.locator('#tl-name').inputValue()).endsWith(' '));
+  await page.locator('#tl-name').fill('Đáy');
+  await page.locator('#tl-name').blur();
+  // đang đứng ở một nút: Space phát và KHÔNG bấm nút đó
+  const segCount = (await page.evaluate(() => window.VGD.__timeline().segments.length));
+  await page.locator('#tl-add').focus();
+  await page.keyboard.press('Space');
+  check('Space: đang đứng ở nút + Segment thì vẫn phát và không bấm nút (số segment không đổi)', await running() && (await page.evaluate(() => window.VGD.__timeline().segments.length)) === segCount);
+  await page.keyboard.press('Space');
+  // đang ở ô chọn: Space dành cho ô chọn
+  await page.locator('#tl-easing').focus();
+  await page.keyboard.press('Space');
+  check('Space: đang ở ô chọn thì không phát', !(await running()));
+  await page.keyboard.press('Escape');
+  await page.locator('#tl-easing').blur();
+  await page.keyboard.press('Control+Space');
+  check('Space: Ctrl + Space không phát', !(await running()));
+  // chưa có gì để phát: không lỗi
+  await page.evaluate(() => window.VGD.onTree({ nodes: [] }));
+  await page.evaluate(() => window.VGD.onScene({ truncated: false, parts: [] }));
+  await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Space');
+  check('Space: chưa có gì để phát thì không phát và không lỗi', !(await running()));
   await page.setViewportSize({ width: 980, height: 760 });
   await page.waitForTimeout(250);
   }

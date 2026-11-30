@@ -3283,6 +3283,12 @@
     var seg = segSelectedObject();
     tlForm.hidden = !seg;
     tlEmpty.hidden = !!seg;
+    // Thẻ kiểu animation chỉ bấm được khi có segment đang chọn.
+    Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
+      button.disabled = !seg;
+      if (!seg) button.setAttribute('aria-pressed', 'false');
+    });
+    document.getElementById('tpl-hint').hidden = !!seg;
     if (!seg) return;
     var count = segSelectedIds().length;
     var multi = count > 1;
@@ -4041,6 +4047,8 @@
     scButtons.undo.disabled = scUndo.length === 0;
     scButtons.save.disabled = !scDirty || scBlocked;
     scButtons.showAll.disabled = !anyHidden();
+    scActiveSig = ''; // ẩn / hiện đổi thì tô sáng scene tính lại ngay, không đợi khung hình sau
+    updateSceneActive();
   }
 
   function renderScenes() {
@@ -4526,6 +4534,24 @@
     updateSave();
   };
   window.VGD.play = togglePlay;
+
+  // Phím Space = phát / tạm dừng timeline (như nút ▶). Bỏ qua khi đang gõ vào ô nhập chữ, ô chọn hoặc vùng soạn thảo
+  // (Space ở đó là ký tự hoặc mở danh sách). Ở nút bấm và ô tick thì vẫn phát (chặn cả keydown lẫn keyup để nút không bị kích hoạt).
+  function typingTarget(element) {
+    if (!element || !element.tagName) return false;
+    var tag = element.tagName.toLowerCase();
+    if (tag === 'textarea' || tag === 'select' || element.isContentEditable) return true;
+    if (tag !== 'input') return false;
+    return ['button', 'checkbox', 'radio', 'range', 'color', 'submit', 'reset'].indexOf((element.type || 'text').toLowerCase()) === -1;
+  }
+  function onSpace(event) {
+    if (event.key !== ' ' && event.code !== 'Space') return;
+    if (event.ctrlKey || event.altKey || event.metaKey || typingTarget(event.target)) return;
+    event.preventDefault();
+    if (event.type === 'keydown' && !event.repeat && !playButton.disabled) togglePlay();
+  }
+  document.addEventListener('keydown', onSpace);
+  document.addEventListener('keyup', onSpace);
   window.VGD.reset = function () {
     stopPlayback();
     leaveClock();
@@ -4714,6 +4740,22 @@
     saved.object_tab = name;
     try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
   }
+  // Cột phải: hai tab Animation (thẻ kiểu animation) và Thiết lập (thuộc tính segment, tách rời); tab đang chọn nhớ trong khóa fold.
+  var rtabTemplate = document.getElementById('rtab-template');
+  var rtabSettings = document.getElementById('rtab-settings');
+  function setRightTab(name, remember) {
+    var template = name === 'template';
+    document.getElementById('rpane-template').hidden = !template;
+    document.getElementById('rpane-settings').hidden = template;
+    rtabTemplate.setAttribute('aria-selected', String(template));
+    rtabSettings.setAttribute('aria-selected', String(!template));
+    if (!remember) return;
+    var saved = savedPanels();
+    saved.right_tab = name;
+    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
+  }
+  rtabTemplate.addEventListener('click', function () { setRightTab('template', true); });
+  rtabSettings.addEventListener('click', function () { setRightTab('settings', true); });
   tabTree.addEventListener('click', function () { setObjectTab('tree', true); });
   tabSteps.addEventListener('click', function () { setObjectTab('steps', true); });
   clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
@@ -4721,11 +4763,18 @@
   clearButton.addEventListener('click', function () { stepOps.clear(); });
   reverseButton.addEventListener('click', function () { stepOps.reverse(); });
   setObjectTab(savedPanels().object_tab === 'steps' ? 'steps' : 'tree', false);
+  setRightTab(savedPanels().right_tab === 'template' ? 'template' : 'settings', false);
   setPanelOpen('scenes', savedPanels().scenes !== false, false);
   setPanelOpen('tags', savedPanels().tags !== false, false);
   PANELS.tags.head.addEventListener('click', function () { setPanelOpen('tags', PANELS.tags.head.getAttribute('aria-expanded') !== 'true', true); });
   PANELS.scenes.head.addEventListener('click', function () { setPanelOpen('scenes', PANELS.scenes.head.getAttribute('aria-expanded') !== 'true', true); });
-  setPanelOpen('export', savedPanels().export === true, false); // thẻ Xuất mặc định gập để khung 3D và thuộc tính có chỗ
+  // Tùy chọn xuất mở ra thì thẻ Xuất lớn lên (phủ lên trên), đóng thì thu về cỡ nhỏ trong dải timeline.
+  (function () {
+    var box = document.getElementById('options-box');
+    var card = document.getElementById('export-card');
+    box.addEventListener('toggle', function () { card.classList.toggle('opts-open', box.open); });
+  }());
+  setPanelOpen('export', savedPanels().export !== false, false); // Export nhỏ ở góc dưới bên phải: mở sẵn phần nút xuất, phần Tùy chọn gập trong đó
   PANELS.export.head.addEventListener('click', function () { setPanelOpen('export', PANELS.export.head.getAttribute('aria-expanded') !== 'true', true); });
   renderSteps();
 

@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.17
+# VGD Diagram 0.19.0-beta.18
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.18 (cột phải kiểu D5, Export nhỏ ở góc, phím Space).** Thay đổi so với 0.19.0-beta.17. Đây là bản 2 trong 3 bản đưa giao diện về kiểu D5 (bản 3: làn Shot và video theo scene).
+
+- **Phím Space = phát / tạm dừng timeline** (như nút ▶; nút có ghi chú "phím Space"). Phát tiếp từ chỗ đang dừng, hết timeline thì Space phát lại từ đầu. Không phát khi đang gõ vào ô nhập chữ hoặc đang ở ô chọn (khi đó Space là dấu cách hoặc mở danh sách) và khi giữ Ctrl / Alt / Cmd. Đang đứng ở một nút thì Space vẫn phát và **không** bấm nút đó. Chưa có gì để phát thì không làm gì.
+- **Cột phải có hai tab:** **Animation** và **Thiết lập** (nhớ tab đã chọn; mặc định Thiết lập). Tab Animation là bảng **7 thẻ kiểu animation lớn, xếp hai cột, mỗi thẻ có hình minh họa** (khối đang vào / ra khỏi chỗ lắp kèm mũi tên chỉ hướng): Theo Tách rời, Rơi xuống, Nâng lên, Bay vào, Bay lên, Hạ xuống, Bay ra. Thẻ chỉ bấm được khi đã chọn segment trên timeline (chưa chọn thì có dòng hướng dẫn); thẻ của kiểu đang dùng sáng lên. Tab Thiết lập giữ thuộc tính segment (tên, thời điểm, easing, nhịp, khoảng cách, hiện / ẩn, hiệu ứng, cấu kiện) và Tách rời / góc nhìn. Hình minh họa là hình tĩnh (D5 dùng hình động); các kiểu Pop In, Pop Out, Implode chưa có.
+- **Export nhỏ ở góc dưới bên phải:** thẻ Xuất dời xuống cạnh phải của dải timeline (dải thời gian ngắn lại cho vừa). Nút **SVG, Ảnh, Video** (và Hủy video) thấy ngay, không phải mở thẻ; bấm tiêu đề "Xuất" để gập. **Tùy chọn xuất…** (màu, kiểu vẽ, đường guide, tốc độ lắp ráp, chất lượng video, kiểm tra video) mở ra thì thẻ lớn lên **phía trên**, phủ lên cột phải, đóng lại thì thu về cỡ nhỏ. Mọi tùy chọn và nút giữ nguyên chức năng. Thu nhỏ dải timeline quá thấp thì thẻ Xuất cuộn bên trong.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 630 (tab cột phải, 7 thẻ có hình và xếp hai cột, thẻ khóa khi chưa chọn segment, đổi mẫu từ thẻ, vị trí thẻ Xuất không che nút Lưu hay dải thời gian, mở / đóng Tùy chọn, Space phát / dừng / không phát trong ô nhập, ô chọn, Ctrl + Space, khi đứng ở nút). **Chưa xác minh trong SketchUp thật:** phím Space (HtmlDialog của SketchUp có thể giữ lại phím trước khi tới hộp thoại; nếu Space không chạy thì cần báo lại), cách hiển thị hình minh họa SVG, và độ vừa của thẻ Xuất ở cỡ cửa sổ nhỏ.
 
 **0.19.0-beta.17 (cột trái kiểu D5: Scene, Tag, Object).** Thay đổi so với 0.19.0-beta.16. Đây là bản 1 trong 3 bản đưa giao diện về kiểu D5 (bản 2: cột phải và Export nhỏ ở góc dưới phải; bản 3: làn Shot).
 
