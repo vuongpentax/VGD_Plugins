@@ -106,6 +106,7 @@
   var colorHot = document.getElementById('color-hot');
   var colorLabel = document.getElementById('color-label');
   var transparentBox = document.getElementById('transparent');
+  var skinBox = document.getElementById('skin');
   var qualitySelect = document.getElementById('quality');
   var customVideo = document.getElementById('custom-video');
   var aspectSelect = document.getElementById('vaspect');
@@ -764,7 +765,7 @@
   // ---------- Bảng màu, kiểu vẽ, chất lượng video ----------
 
   function defaultExportSettings() {
-    return { palette: 'default', style: 'solid', hot: null, label: null, transparent: false, quality: 'fast',
+    return { palette: 'default', style: 'solid', hot: null, label: null, transparent: false, skin: true, quality: 'fast',
       aspect: '16:9', frame: true, arrows: true,
       timing: { mode: 'overlap', fly: 0.7, gap: 0.35, hold: 2 }, // mặc định giữ đúng tốc độ các bản trước
       custom: { width: 1920, height: 1080, fps: 30, mbps: 8 },
@@ -809,6 +810,7 @@
       hot: validColor(raw.hot),
       label: validColor(raw.label),
       transparent: raw.transparent === true,
+      skin: raw.skin !== false,
       quality: QUALITY[raw.quality] || raw.quality === 'custom' ? raw.quality : d.quality,
       aspect: aspect,
       frame: raw.frame !== false,
@@ -924,8 +926,15 @@
   }
 
   // Tô một mảnh. Kiểu Khung cạnh không có mặt để tô nên màu tô (đang lắp, đã lắp) đổi sang màu cạnh.
+  // Màu và texture của SketchUp (part.skin: mảng vật liệu, phần tử cuối là vật liệu theo bảng màu cho chỗ chưa tô) chỉ dùng khi mảnh
+  // đang ở màu thường (palette.face): mảnh đang tô nổi bật (đang lắp) vẫn tô một màu. Kiểu Khung cạnh không có mặt nên không dùng.
+  function skinActive() {
+    return exportSettings.skin && exportSettings.style !== 'wire';
+  }
+
   function paintPart(part, hex) {
     part.material.color.setHex(hex);
+    part.mesh.material = part.skin && skinActive() && hex === palette.face ? part.skin : part.material;
     part.edges.material.color.setHex(exportSettings.style === 'wire' && hex !== palette.face ? hex : palette.edge);
   }
 
@@ -953,6 +962,10 @@
         part.material = makeMaterial();
         part.mesh.material = part.material;
         old.dispose();
+        if (part.skin) {
+          disposeSkin(part);
+          part.skin = buildSkin(part);
+        }
       }
       paintPart(part, palette.face);
     });
@@ -965,6 +978,7 @@
     colorHot.value = hexString(palette.hot);
     colorLabel.value = validColor(palette.border) || '#b48963';
     transparentBox.checked = exportSettings.transparent;
+    skinBox.checked = exportSettings.skin;
     qualitySelect.value = exportSettings.quality;
     var custom = exportSettings.custom;
     customVideo.hidden = exportSettings.quality !== 'custom';
@@ -1355,6 +1369,50 @@
     });
   }
 
+  // Vật liệu từ SketchUp: một vật liệu three.js cho mỗi vật liệu SketchUp (màu, độ trong suốt, texture). Texture là data URL, nạp một lần cho cả mô hình.
+  function loadSkinTexture(url) {
+    var texture = new THREE.TextureLoader().load(url, function (loaded) { loaded.needsUpdate = true; });
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    return texture;
+  }
+
+  function makeSkinMaterial(entry, texture) {
+    var rgb = entry.color || [200, 200, 200];
+    // Vật liệu có texture: màu của SketchUp là màu trung bình của ảnh, nhân với ảnh sẽ tối đi nên dùng màu trắng.
+    var options = { color: texture ? 0xffffff : (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], side: THREE.DoubleSide };
+    if (texture) options.map = texture;
+    if (entry.alpha < 1) {
+      options.transparent = true;
+      options.opacity = Math.max(0.05, entry.alpha);
+    }
+    return exportSettings.style === 'flat' ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options);
+  }
+
+  // Mảng vật liệu của một mảnh: theo chỉ số vật liệu SketchUp, phần tử cuối là vật liệu theo bảng màu (cho tam giác chưa tô, chỉ số -1).
+  function buildSkin(part) {
+    var list = (view.skinSource || []).map(function (entry, i) { return makeSkinMaterial(entry, view.textures[i]); });
+    part.skinOwn = list.slice();
+    list.push(part.material);
+    return list;
+  }
+
+  function disposeSkin(part) {
+    (part.skinOwn || []).forEach(function (material) { material.dispose(); });
+    part.skinOwn = [];
+  }
+
+  // Chia hình học thành nhóm liên tiếp theo vật liệu để một mesh vẽ được nhiều vật liệu.
+  function addMaterialGroups(geometry, mats, defaultIndex) {
+    var start = 0;
+    for (var i = 1; i <= mats.length; i += 1) {
+      if (i === mats.length || mats[i] !== mats[start]) {
+        geometry.addGroup(start * 3, (i - start) * 3, mats[start] < 0 ? defaultIndex : mats[start]);
+        start = i;
+      }
+    }
+  }
+
   function clearParts() {
     labelLayer.textContent = '';
     leaderLayer.textContent = '';
@@ -1364,10 +1422,14 @@
       view.scene.remove(part.mesh);
       part.geometry.dispose();
       part.material.dispose();
+      disposeSkin(part);
       part.edges.geometry.dispose();
       part.edges.material.dispose();
     });
     view.parts = [];
+    (view.textures || []).forEach(function (texture) { if (texture) texture.dispose(); });
+    view.textures = [];
+    view.skinMaterials = [];
     fillPartSelect();
   }
 
@@ -1382,10 +1444,17 @@
       setViewMessage('Model chưa có hình học để hiển thị.');
       return;
     }
+    view.skinSource = data.materials || [];
+    view.textures = view.skinSource.map(function (entry) { return entry.texture ? loadSkinTexture(entry.texture) : null; });
     var box = new THREE.Box3();
     var built = parts.map(function (item) {
       var geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(item.positions, 3));
+      var vertexCount = item.positions.length / 3;
+      // Pháp tuyến SketchUp gửi sang (mặt cong làm mượt) giữ nguyên để ống, bo cong vẽ nhẵn; không có thì tự tính (mặt phẳng).
+      if (item.normals && item.normals.length === item.positions.length) geometry.setAttribute('normal', new THREE.Float32BufferAttribute(item.normals, 3));
+      if (item.uvs && item.uvs.length === vertexCount * 2) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(item.uvs, 2));
+      if (item.mats && item.mats.length * 3 === vertexCount) addMaterialGroups(geometry, item.mats, view.skinSource.length);
       geometry.computeBoundingBox();
       box.union(geometry.boundingBox);
       return { data: item, geometry: geometry };
@@ -1393,7 +1462,7 @@
     built.forEach(function (entry) {
       var center = entry.geometry.boundingBox.getCenter(new THREE.Vector3());
       entry.geometry.translate(-center.x, -center.y, -center.z);
-      entry.geometry.computeVertexNormals();
+      if (!entry.geometry.getAttribute('normal')) entry.geometry.computeVertexNormals();
       var material = makeMaterial();
       var mesh = new THREE.Mesh(entry.geometry, material);
       // Cạnh đen như SketchUp: vẽ các cạnh gấp góc lớn hơn EDGE_ANGLE độ.
@@ -1413,6 +1482,11 @@
         center: center,
         size: entry.geometry.boundingBox.getSize(new THREE.Vector3())
       });
+      if (entry.geometry.groups.length) {
+        var added = view.parts[view.parts.length - 1];
+        added.skin = buildSkin(added);
+        paintPart(added, palette.face);
+      }
     });
     view.target.copy(box.getCenter(new THREE.Vector3()));
     view.center.copy(view.target);
@@ -2930,6 +3004,7 @@
   // Nhận segment từ Ruby. Lần đầu (chưa có dữ liệu trong model) tạo segment từ các bước hiện có, mỗi bước một làn.
   function segLoad(data) {
     var lostEdits = segDirty; // làm mới khi còn thay đổi chưa lưu: báo để người dùng biết
+    leaveClock(); // đổi món hoặc làm mới: ngừng tua, về trạng thái bình thường
     segBlocked = false;
     segUndo = [];
     segSelected = null;
@@ -3570,6 +3645,17 @@
       timing: timing(),
       frame: { hidden: frameBox.hidden, width: frameBox.offsetWidth, height: frameBox.offsetHeight, size: { width: EXPORT_W, height: EXPORT_H } },
       lastDraw: lastDraw,
+      // Chỉ để kiểm thử: vật liệu SketchUp của từng mảnh, và pháp tuyến hình học.
+      skin: { parts: view ? view.parts.map(function (part) {
+        var list = Array.isArray(part.mesh.material) ? part.mesh.material : [part.mesh.material];
+        return { multi: Array.isArray(part.mesh.material), count: list.length, colors: list.map(function (m) { return m.color.getHex(); }),
+          opacity: list.map(function (m) { return m.opacity; }), transparent: list.map(function (m) { return m.transparent; }),
+          types: list.map(function (m) { return m.type; }),
+          hasMap: list.map(function (m) { return !!m.map; }),
+          groups: part.geometry.groups.map(function (g) { return { start: g.start, count: g.count, materialIndex: g.materialIndex }; }) };
+      }) : [] },
+      hasUv: view ? view.parts.map(function (part) { return !!part.geometry.getAttribute('uv'); }) : [],
+      normals: view ? view.parts.map(function (part) { return Array.from(part.geometry.getAttribute('normal').array); }) : [],
       appearance: {
         palette: exportSettings.palette, style: exportSettings.style, quality: exportSettings.quality, transparent: exportSettings.transparent,
         colors: { face: palette.face, edge: palette.edge, hot: palette.hot, past: palette.past, bg: palette.bg, border: palette.border },
@@ -3646,6 +3732,7 @@
   colorLabel.addEventListener('input', function () { applyExport({ label: colorLabel.value }); });
   document.getElementById('colors-reset').addEventListener('click', function () { applyExport({ hot: null, label: null }); });
   transparentBox.addEventListener('change', function () { applyExport({ transparent: transparentBox.checked }); });
+  skinBox.addEventListener('change', function () { applyExport({ skin: skinBox.checked }); });
   qualitySelect.addEventListener('change', function () { applyExport({ quality: qualitySelect.value }); });
   guideModeSelect.addEventListener('change', function () { applyExport({ guide: { mode: guideModeSelect.value } }); });
   guideWeightSelect.addEventListener('change', function () { applyExport({ guide: { weight: guideWeightSelect.value } }); });

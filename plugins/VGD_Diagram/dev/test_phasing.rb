@@ -173,6 +173,61 @@ check('ghi lỗi: hủy thao tác (abort), model không đổi') do
   expect(model.get_attribute(VGD::Diagram::Phasing::DICT, VGD::Diagram::Phasing::KEY).nil?, 'model đã đổi')
 end
 
+# ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
+check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
+  rows = [
+    { 'id' => 'a', 'members' => [1, 2] },
+    { 'id' => 'b', 'members' => ['g500-501'] },
+    { 'id' => 'c', 'members' => ['g600', 3] },
+    { 'id' => 'd', 'members' => [] }
+  ]
+  shown, hidden = VGD::Diagram::Phasing.partition(rows)
+  expect(shown.map { |r| r['id'] } == %w[a c d], shown.inspect)
+  expect(hidden.map { |r| r['id'] } == ['b'], hidden.inspect)
+end
+
+check('partition: không có segment thì cả hai danh sách rỗng') do
+  shown, hidden = VGD::Diagram::Phasing.partition([])
+  expect(shown.empty? && hidden.empty?)
+end
+
+check('merge_hidden: ghép lại segment ẩn khi lưu, giữ nguyên thứ tự: segment hiện trước, ẩn sau') do
+  hidden = [{ 'id' => 'b', 'members' => ['g500'] }]
+  merged = VGD::Diagram::Phasing.merge_hidden([{ 'id' => 'x', 'members' => [1] }], hidden)
+  expect(merged.map { |r| r['id'] } == %w[x b], merged.inspect)
+end
+
+check('merge_hidden: id trùng với segment ẩn thì đổi id của segment đang sửa, id lạ giữ nguyên') do
+  hidden = [{ 'id' => 'step-1', 'members' => ['g500'] }, { 'id' => 'step-1-2', 'members' => ['g501'] }]
+  shown = [{ 'id' => 'step-1', 'members' => [1] }, { 'id' => 'khac', 'members' => [2] }]
+  merged = VGD::Diagram::Phasing.merge_hidden(shown, hidden)
+  ids = merged.map { |r| r['id'] }
+  expect(ids.uniq.size == ids.size, "id trùng: #{ids.inspect}")
+  expect(ids.include?('khac'), ids.inspect)
+  expect(merged.find { |r| r['members'] == [1] }['id'] != 'step-1', 'không đổi id trùng')
+  expect(shown.first['id'] == 'step-1', 'sửa đè dữ liệu gốc')
+end
+
+check('ghi rồi đọc hai món khác nhau: món B không thấy segment của món A, lưu B không làm mất A') do
+  model = FakeModel.new
+  pid_of = { 1 => 101, 2 => 102, 3 => 103 }                    # key nhóm -> persistent_id
+  in_scope = ->(keys) { ->(key) { keys.include?(key) ? [pid_of[key]] : [] } }
+  # Món A (nhóm 1, 2) lưu segment 'a'
+  data = VGD::Diagram::Phasing.encode([{ 'id' => 'a', 'members' => [1, 2] }], in_scope.call([1, 2]))
+  VGD::Diagram::Phasing.write(model, data)
+  # Mở món B (nhóm 3): đọc thấy segment 'a' nhưng thành viên ngoài phạm vi
+  resolve_b = ->(pid) { pid == 103 ? [pid, 3] : [pid, nil] }
+  decoded = VGD::Diagram::Phasing.decode(VGD::Diagram::Phasing.read(model), resolve_b)
+  shown, hidden = VGD::Diagram::Phasing.partition(decoded['segments'])
+  expect(shown.empty? && hidden.size == 1, "shown=#{shown.inspect} hidden=#{hidden.inspect}")
+  # Lưu món B: thêm segment mới, segment A vẫn còn trong model
+  merged = VGD::Diagram::Phasing.merge_hidden([{ 'id' => 'b1', 'members' => [3] }], hidden)
+  VGD::Diagram::Phasing.write(model, VGD::Diagram::Phasing.encode(merged, in_scope.call([3])))
+  stored = VGD::Diagram::Phasing.read(model)['segments']
+  expect(stored.map { |r| r['id'] } == %w[b1 a], stored.inspect)
+  expect(stored.last['members'] == [{ 'pids' => [101] }, { 'pids' => [102] }], stored.last.inspect)
+end
+
 puts "\n#{$passed} đạt, #{$failed} lỗi"
 exit(1) if $failed.positive?
 puts "TẤT CẢ ĐẠT (#{$passed})"

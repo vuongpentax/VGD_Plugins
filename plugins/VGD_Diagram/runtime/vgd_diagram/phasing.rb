@@ -62,6 +62,32 @@ module VGD
         { 'segments' => rows, 'missing' => missing }
       end
 
+      # Chia segment đã giải mã thành (hiện, ẩn). Segment chỉ có thành viên ngoài phạm vi đang chọn (khóa "g...") thuộc về
+      # món khác: không hiện trong timeline của món này, nhưng phải giữ để ghi lại khi lưu. Segment rỗng (chưa có thành viên) thì hiện.
+      def partition(rows)
+        rows.partition do |segment|
+          members = Array(segment['members'])
+          members.empty? || members.any? { |member| !member.is_a?(String) }
+        end
+      end
+
+      # Ghép lại segment ẩn khi lưu (segment đang sửa trước, segment ẩn sau). Id trùng với segment ẩn thì đổi id segment đang sửa,
+      # vì hai món có thể từng tạo cùng id (ví dụ "step-1") và sau này cùng hiện ra trong một phạm vi.
+      def merge_hidden(rows, hidden)
+        taken = hidden.map { |segment| segment['id'].to_s }
+        renamed = rows.map do |segment|
+          id = segment['id'].to_s
+          if taken.include?(id)
+            n = 2
+            n += 1 while taken.include?("#{id}-#{n}") || rows.any? { |other| other['id'].to_s == "#{id}-#{n}" }
+            id = "#{id}-#{n}"
+          end
+          taken << id
+          id == segment['id'].to_s ? segment : segment.merge('id' => id)
+        end
+        renamed + hidden
+      end
+
       def member_list(member)
         return Array(member['pids']).map(&:to_i) if member.is_a?(Hash)
         return [] unless member.is_a?(String) && member.start_with?('g')

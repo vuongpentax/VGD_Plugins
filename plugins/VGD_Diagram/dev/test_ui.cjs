@@ -1589,6 +1589,18 @@ function check(name, ok) {
   check('timeline: chưa có thay đổi thì Lưu bị khóa và thông tin ghi 3 segment', (await page.locator('#tl-save').isDisabled()) && (await page.locator('#tl-info').textContent()).startsWith('3 segment'));
   check('timeline: dữ liệu đã lưu thì không đánh dấu thay đổi', !(await tlState()).dirty);
 
+  // Chọn món mới (nạp lại cây và segment): timeline của món cũ không được còn lại (đang tua, đang chọn, lịch sử sửa)
+  await page.locator('#tl-ruler').click({ position: { x: 100, y: 8 } });
+  await tlBlock('s1').click();
+  await page.locator('#tl-add').click();
+  const oldItem = await tlState();
+  check('chọn món mới (chuẩn bị): timeline đang tua, có segment được chọn và lịch sử sửa', oldItem.clock.active && oldItem.selected !== null && oldItem.undo > 0, JSON.stringify([oldItem.clock, oldItem.selected, oldItem.undo]));
+  await loadTimeline({ segments: [{ id: 'n1', name: 'Món mới', start: 0, duration: 2, members: [61], lane: 0 }], stored: true, missing: 0 });
+  const newItem = await tlState();
+  check('chọn món mới: ngừng tua, bỏ chọn, xóa lịch sử sửa và dấu chưa lưu của món cũ', !newItem.clock.active && !newItem.clock.running && newItem.selected === null && newItem.undo === 0 && !newItem.dirty, JSON.stringify([newItem.clock, newItem.selected, newItem.undo, newItem.dirty]));
+  check('chọn món mới: timeline chỉ còn segment của món mới', (await page.locator('.tl-seg').count()) === 1 && (await tlBlock('n1').count()) === 1);
+  await loadTimeline({ segments: seeded, stored: true, missing: 0 });
+
   // Chưa có dữ liệu trong model: tạo segment từ các bước hiện có, mỗi bước một làn, và chưa lưu
   await loadTimeline({ segments: [], stored: false, missing: 0 });
   const migrated = await tlSegs();
@@ -2026,6 +2038,73 @@ function check(name, ok) {
     check('chẩn đoán: báo cáo kết thúc bằng một kết luận rõ ràng', /Kết luận:/.test(report) && report.trim().split('\n').length > 12);
     check('chẩn đoán: nút chạy mở lại sau khi xong và ô kết quả cho chọn chữ để sao chép', !(await page.locator('#probe-run').isDisabled()) && (await page.evaluate(() => getComputedStyle(document.getElementById('probe-out')).userSelect)) !== 'none');
     check('chẩn đoán: không ghi gì vào model (không gửi lệnh nào về Ruby)', !(await page.evaluate(() => window.__calls)).some((c) => /save|export/.test(c.name)));
+
+    // Màu, texture và pháp tuyến mượt từ SketchUp
+    await page.evaluate(() => window.VGD.reset());
+    const skinScene = (extra) => Object.assign({ truncated: false, materials: [
+      { color: [200, 30, 30], alpha: 1, texture: null },
+      { color: [120, 160, 200], alpha: 0.4, texture: null }], parts: [] }, extra);
+    const tri = (z) => [0, 0, z, 100, 0, z, 0, 100, z];
+    const loadSkin = async () => {
+      await page.evaluate((d) => window.VGD.onScene(d), skinScene({ parts: [
+        { id: 61, name: 'Đỏ và thường', order: null, positions: tri(0).concat(tri(10)), mats: [0, -1] },
+        { id: 62, name: 'Kính', order: null, positions: tri(20), mats: [1] },
+        { id: 63, name: 'Không màu', order: null, positions: tri(30) }] }));
+      await page.waitForTimeout(150);
+    };
+    await loadSkin();
+    await page.evaluate(() => { document.getElementById('options-box').open = true; });
+    const skinInfo = () => page.evaluate(() => window.VGD.__debug().skin);
+    let sk = await skinInfo();
+    check('màu SketchUp: mảnh có màu dùng mảng vật liệu (đỏ + màu nền cho phần chưa tô), mảnh không màu dùng một vật liệu', sk.parts[0].multi && sk.parts[0].count === 3 && !sk.parts[2].multi, JSON.stringify(sk));
+    check('màu SketchUp: màu đỏ của vật liệu đúng (200, 30, 30)', sk.parts[0].colors[0] === ((200 << 16) | (30 << 8) | 30), JSON.stringify(sk.parts[0].colors));
+    check('màu SketchUp: vật liệu kính trong suốt 0,4', sk.parts[1].opacity[1] === 0.4 && sk.parts[1].transparent[1] === true && sk.parts[1].opacity[0] === 1 && sk.parts[1].transparent[0] === false, JSON.stringify(sk.parts[1]));
+    check('màu SketchUp: hình học chia nhóm theo vật liệu (mảnh 1 có 2 nhóm: tam giác đỏ rồi tam giác chưa tô)', sk.parts[0].groups.length === 2 && sk.parts[0].groups[0].materialIndex === 0 && sk.parts[0].groups[1].materialIndex === 2, JSON.stringify(sk.parts[0].groups));
+    check('màu SketchUp: mặc định bật, ô tích trong Tùy chọn xuất', await page.locator('#skin').isChecked());
+    await page.locator('#skin').uncheck();
+    sk = await skinInfo();
+    check('màu SketchUp: tắt ô tích thì mọi mảnh về màu của bảng màu (một vật liệu)', sk.parts.every((p) => !p.multi));
+    await page.locator('#skin').check();
+    sk = await skinInfo();
+    check('màu SketchUp: bật lại thì có màu SketchUp', sk.parts[0].multi);
+    await page.selectOption('#draw-style', 'wire');
+    sk = await skinInfo();
+    check('màu SketchUp: kiểu vẽ Khung cạnh không dùng màu SketchUp (chỉ có cạnh)', sk.parts.every((p) => !p.multi));
+    await page.selectOption('#draw-style', 'flat');
+    sk = await skinInfo();
+    check('màu SketchUp: kiểu vẽ Phẳng vẫn có màu, dùng vật liệu không đổ bóng', sk.parts[0].multi && sk.parts[0].types[0] === 'MeshBasicMaterial', JSON.stringify(sk.parts[0].types));
+    await page.selectOption('#draw-style', 'solid');
+    sk = await skinInfo();
+    check('màu SketchUp: kiểu vẽ Đặc dùng vật liệu đổ bóng', sk.parts[0].multi && sk.parts[0].types[0] === 'MeshLambertMaterial');
+    await page.locator('#skin').uncheck();
+    await page.waitForTimeout(400); // localStorage ghi nền chậm: chờ rồi mới tải lại
+    await page.reload();
+    await loadSkin();
+    await page.evaluate(() => { document.getElementById('options-box').open = true; });
+    check('màu SketchUp: tắt rồi mở lại hộp thoại thì vẫn tắt (được nhớ), mọi mảnh về màu bảng màu', !(await page.locator('#skin').isChecked()) && (await skinInfo()).parts.every((p) => !p.multi));
+    await page.locator('#skin').check();
+
+    // Pháp tuyến mượt: mặt cong dùng pháp tuyến SketchUp, mặt phẳng tự tính
+    const curvedNormals = [0, 0, 1, 0.6, 0, 0.8, 0, 0.6, 0.8];
+    await page.evaluate((n) => window.VGD.onScene({ truncated: false, materials: [], parts: [
+      { id: 61, name: 'Ống', order: null, positions: [0, 0, 0, 100, 0, 0, 0, 100, 0], normals: n },
+      { id: 62, name: 'Tấm', order: null, positions: [0, 0, 50, 100, 0, 50, 0, 100, 50] }] }), curvedNormals);
+    await page.waitForTimeout(150);
+    const normalInfo = await page.evaluate(() => window.VGD.__debug().normals);
+    check('pháp tuyến: mảnh cong giữ đúng pháp tuyến SketchUp gửi (không bị tính lại thành pháp tuyến phẳng)', Math.abs(normalInfo[0][3] - 0.6) < 1e-6 && Math.abs(normalInfo[0][5] - 0.8) < 1e-6, JSON.stringify(normalInfo[0]));
+    check('pháp tuyến: mảnh phẳng không gửi pháp tuyến thì vẫn có pháp tuyến tự tính (hướng +Z)', Math.abs(normalInfo[1][2] - 1) < 1e-6 || Math.abs(normalInfo[1][2] + 1) < 1e-6);
+    // Texture: vật liệu có ảnh thì có map, màu trắng (không nhân tối ảnh), mảnh có uv
+    const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await page.evaluate((u) => window.VGD.onScene({ truncated: false, materials: [{ color: [90, 60, 30], alpha: 1, texture: u }], parts: [
+      { id: 71, name: 'Gỗ', order: null, positions: [0, 0, 0, 100, 0, 0, 0, 100, 0], uvs: [0, 0, 1, 0, 0, 1], mats: [0] }] }), pixel);
+    await page.waitForTimeout(200);
+    const texInfo = await page.evaluate(() => {
+      const part = window.VGD.__debug();
+      return part.skin.parts[0];
+    });
+    check('texture: vật liệu có texture dùng màu trắng và có ảnh (map)', texInfo.multi && texInfo.colors[0] === 0xffffff && texInfo.hasMap[0] === true, JSON.stringify(texInfo));
+    check('texture: mảnh có tọa độ uv', (await page.evaluate(() => window.VGD.__debug().hasUv))[0] === true);
+    await page.evaluate(() => window.VGD.onScene({ truncated: false, materials: [], parts: [] }));
 
     const stageWidth = () => page.evaluate(() => document.querySelector('.view-stage').getBoundingClientRect().width);
     const w0 = await stageWidth();

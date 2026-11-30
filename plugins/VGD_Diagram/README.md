@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.8
+# VGD Diagram 0.19.0-beta.9
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.9 (khối ống / bo cong, màu và texture của SketchUp, timeline không lẫn món cũ).** Thay đổi so với 0.19.0-beta.8. Mọi thay đổi này mới chạy thử bằng đối tượng giả lập và Chromium, **chưa xác minh trong SketchUp thật**.
+
+- **Khối dạng ống và bo cong:** nhận khối từ SketchUp trước đây làm tròn tọa độ đến 1 mm (ống nhỏ bị méo) và coi mọi mặt là phẳng (mặt cong hiện thành các nấc răng cưa). Nay tọa độ giữ đến 0,01 mm và mặt cong (cạnh làm mượt / ẩn) gửi kèm pháp tuyến mượt nên vẽ nhẵn. Nguyên nhân là suy luận từ ảnh bạn gửi, chưa kiểm chứng trên model của bạn.
+- **Màu và texture của SketchUp:** nhận màu, độ trong suốt và ảnh texture của vật liệu (mặt không tô lấy vật liệu của nhóm / thành phần chứa nó; mặt chỉ tô mặt sau thì lấy mặt sau). Ô mới **Dùng màu và texture của SketchUp** (Tùy chọn xuất > Màu và kiểu vẽ, mặc định bật, được nhớ): tắt thì về màu của bảng màu như trước. Kiểu Khung cạnh không dùng màu. Mảnh đang tô nổi bật (đang lắp) vẫn tô một màu. Giới hạn: mỗi texture tối đa 1,5 MB, tổng 8 MB (quá thì dùng màu trung bình của vật liệu); texture đi qua JPEG nên mất nền trong suốt của ảnh.
+- **Timeline chọn món mới:** timeline chỉ còn segment của món đang chọn (segment của món khác vẫn nằm trong model, không bị mất khi lưu); món chưa có segment thì tạo từ các bước như lần đầu; đồng hồ, lựa chọn, lịch sử sửa và dấu "chưa lưu" của món cũ bị xóa. Segment trùng id giữa hai món được đổi id khi lưu.
+- **Kiểm tra tự động:** `dev/test_scene.rb` 35, `dev/test_phasing.rb` 18, `dev/test_ui.cjs` 463, `dev/test_anim.cjs` 61. Đã thử phá phần reset timeline: test bắt được lỗi.
+- **Cần thử trong SketchUp:** ống / bo cong có nhẵn không; vật liệu màu, trong suốt và texture có đúng không (texture đi qua `Texture#write` và `Face#mesh` với UV, chưa chạy trên SketchUp thật); dung lượng dữ liệu khi mô hình nhiều mặt cong (pháp tuyến và UV làm payload lớn hơn); khối có tỉ lệ không đều (nhóm bị kéo giãn) thì pháp tuyến chỉ gần đúng.
 
 **0.19.0-beta.8 (nút Kiểm tra video, để quyết định cách xuất MP4).** Thay đổi so với 0.19.0-beta.7. Bản này CHƯA xuất được MP4; nó chỉ đo xem máy của bạn làm được cách nào.
 

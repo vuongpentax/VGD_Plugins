@@ -110,8 +110,11 @@ module VGD
         end
         raw = Phasing.read(model)
         decoded = Phasing.decode(raw, resolve)
-        send_js('onSegments', 'segments' => decoded['segments'], 'missing' => decoded['missing'], 'stored' => !raw.nil?)
+        # Chỉ hiện segment của món đang chọn; segment của món khác giữ lại để ghi lại khi lưu (không mất, không lẫn vào timeline này).
+        shown, @hidden_segments = Phasing.partition(decoded['segments'])
+        send_js('onSegments', 'segments' => shown, 'missing' => decoded['missing'], 'stored' => !raw.nil? && !shown.empty?)
       rescue ArgumentError => error
+        @hidden_segments = []
         send_js('onSegmentsError', 'message' => error.message)
       end
 
@@ -124,7 +127,7 @@ module VGD
           node = Tree.find(tree, key)
           node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
         end
-        data = Phasing.encode(segments, pids_for)
+        data = Phasing.encode(Phasing.merge_hidden(segments, @hidden_segments || []), pids_for)
         busy { Phasing.write(model, data) }
         send_js('onToast', 'message' => segments_message(segments.size, data['missing']))
       end
