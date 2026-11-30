@@ -64,20 +64,30 @@ module VGD
       end
 
       # Scene: mỗi scene có 'hidden' (nhóm đang ẩn, cùng kiểu thành viên như segment). Dùng lại encode / decode qua trường 'members'.
-      def encode_scenes(scenes, pids_for)
+      # Shot (scene đặt lên timeline) lưu cùng khóa: chỉ giữ trường đã biết, dòng sai bị bỏ.
+      def encode_scenes(scenes, pids_for, shots = [])
         rows = scenes.map { |scene| scene.reject { |k, _| k == 'hidden' }.merge('members' => Array(scene['hidden'])) }
         data = encode(rows, pids_for)
-        { 'format' => FORMAT, 'scenes' => data['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'missing' => data['missing'] }
+        { 'format' => FORMAT, 'scenes' => data['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(shots), 'missing' => data['missing'] }
+      end
+
+      def clean_shots(shots)
+        Array(shots).map do |shot|
+          next unless shot.is_a?(Hash) && shot['scene'].is_a?(String) && !shot['scene'].empty?
+          numbers = %w[start duration move].map { |name| shot[name] }
+          next unless numbers.all? { |value| value.is_a?(Numeric) && value.to_f.finite? }
+          { 'id' => shot['id'].to_s, 'scene' => shot['scene'], 'start' => shot['start'], 'duration' => shot['duration'], 'move' => shot['move'] }
+        end.compact
       end
 
       def decode_scenes(data, resolve)
-        return { 'scenes' => [], 'missing' => 0 } if data.nil?
-        unless data.is_a?(Hash) && data['format'] == FORMAT && data['scenes'].is_a?(Array)
+        return { 'scenes' => [], 'shots' => [], 'missing' => 0 } if data.nil?
+        unless data.is_a?(Hash) && data['format'] == FORMAT && data['scenes'].is_a?(Array) && (!data.key?('shots') || data['shots'].is_a?(Array))
           raise ArgumentError, 'Dữ liệu Scene trong model không đọc được (định dạng khác phiên bản này).'
         end
         rows = data['scenes'].map { |scene| rename_members(scene, 'hidden', 'members') }
         out = decode({ 'format' => FORMAT, 'segments' => rows }, resolve)
-        { 'scenes' => out['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'missing' => out['missing'] }
+        { 'scenes' => out['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(data['shots']), 'missing' => out['missing'] }
       end
 
       def rename_members(row, from, to)

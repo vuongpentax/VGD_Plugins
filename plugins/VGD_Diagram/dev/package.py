@@ -34,6 +34,7 @@ runtime_files = [
     'vgd_diagram/segments.js',
     'vgd_diagram/timeline.js',
     'vgd_diagram/scenes.js',
+    'vgd_diagram/shots.js',
     'vgd_diagram/mp4mux.js',
     'vgd_diagram/video_probe_worker.js',
     'vgd_diagram/main.rb',

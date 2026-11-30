@@ -235,6 +235,31 @@ check('scene: ghi lỗi thì hủy thao tác, model giữ nguyên') do
   expect(model.ops.last == [:abort], model.ops.inspect)
 end
 
+# ---- Shot (scene đặt lên timeline), lưu cùng khóa với Scene ----
+check('shot: ghi cùng scene, đọc lại đủ; dòng sai (không phải hash, thiếu scene, số lạ) bị bỏ, trường lạ không lọt vào model') do
+  shots = [{ 'id' => 'sh1', 'scene' => 'sc1', 'start' => 0, 'duration' => 4, 'move' => 2, 'junk' => 'x' },
+           'rác', { 'id' => 'sh2', 'scene' => '', 'start' => 1, 'duration' => 1, 'move' => 0 },
+           { 'id' => 'sh3', 'scene' => 'sc1', 'start' => 'x', 'duration' => 3, 'move' => 1 },
+           { 'id' => 'sh4', 'scene' => 'sc1', 'start' => 4.5, 'duration' => 3, 'move' => 1 }]
+  data = VGD::Diagram::Phasing.encode_scenes([{ 'id' => 'sc1', 'name' => 'a', 'hidden' => [] }], ->(_key) { [] }, shots)
+  expect(data['shots'].map { |s| s['id'] } == %w[sh1 sh4], data['shots'].inspect)
+  expect(!data['shots'][0].key?('junk'), 'không lưu trường lạ')
+  back = VGD::Diagram::Phasing.decode_scenes(JSON.parse(JSON.generate(data)), ->(_p) { nil })
+  expect(back['shots'] == data['shots'], back['shots'].inspect)
+end
+
+check('shot: dữ liệu cũ không có shots đọc ra rỗng; shots không phải mảng báo lỗi Scene') do
+  old = { 'format' => 1, 'scenes' => [] }
+  expect(VGD::Diagram::Phasing.decode_scenes(old, ->(_p) { nil })['shots'] == [])
+  expect(VGD::Diagram::Phasing.encode_scenes([], ->(_k) { [] })['shots'] == [], 'không truyền shots thì rỗng')
+  begin
+    VGD::Diagram::Phasing.decode_scenes({ 'format' => 1, 'scenes' => [], 'shots' => 5 }, ->(_p) { nil })
+    expect(false, 'phải báo lỗi')
+  rescue ArgumentError => error
+    expect(error.message.include?('Scene'), error.message)
+  end
+end
+
 # ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
 check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
   rows = [

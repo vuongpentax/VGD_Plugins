@@ -109,6 +109,16 @@
       </div>
     </div>
     <div id="rpane-settings" class="rpane" role="tabpanel" aria-labelledby="rtab-settings">
+    <div class="props-card tl-inspector" id="shot-inspector" role="group" aria-label="Thuộc tính shot" hidden><span class="group-label">Thuộc tính shot</span>
+      <p id="shot-empty" class="empty">Chọn một shot trên làn Scene, hoặc bấm Add Current View (Alt + C) để lưu góc nhìn đang xem thành shot mới.</p>
+      <div id="shot-form" class="tl-form" hidden>
+        <label class="wide">Scene <select id="shot-scene" aria-label="Scene của shot"></select></label>
+        <label>Bắt đầu (giây) <input id="shot-start" type="text" inputmode="decimal"></label>
+        <label>Thời lượng (giây) <input id="shot-duration" type="text" inputmode="decimal"></label>
+        <label class="wide">Thời gian chuyển (giây) <input id="shot-move" type="text" inputmode="decimal" title="Camera bay mượt từ shot trước sang shot này trong bấy nhiêu giây (0 = nhảy thẳng), rồi đứng yên tới hết shot"></label>
+        <p class="count wide">Camera bay từ shot trước sang shot này trong thời gian chuyển; cấu kiện ẩn / hiện của scene áp dụng ngay lúc shot bắt đầu.</p>
+      </div>
+    </div>
     <div class="props-card tl-inspector" id="tl-inspector" role="group" aria-label="Thuộc tính segment"><span class="group-label">Thuộc tính segment</span>
       <p id="tl-empty" class="empty">Chọn một segment để sửa tên, thời điểm, làn và cấu kiện.</p>
       <div id="tl-form" class="tl-form" hidden>
@@ -181,23 +191,30 @@
 <div class="splitter-h" id="split-tl" role="separator" aria-orientation="horizontal" aria-label="Đổi chiều cao dải chuyển động" tabindex="0"></div>
 <section class="timeline" id="timeline" aria-label="Timeline chuyển động">
   <div class="tl-bar">
-    <strong class="tl-title">Chuyển động</strong>
-    <button type="button" id="tl-add" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
-    <button type="button" id="tl-undo" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
-    <button type="button" id="tl-copy" disabled title="Sao chép các segment đang chọn">Sao chép</button>
-    <button type="button" id="tl-cut" disabled title="Cắt các segment đang chọn">Cắt</button>
-    <button type="button" id="tl-paste" disabled title="Dán tại cuối làn đang chọn">Dán</button>
-    <button type="button" id="tl-dup" disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
-    <button type="button" id="tl-solo" disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
-    <button type="button" id="tl-sync" disabled title="Timeline đang khớp bảng Thứ tự lắp.">Cập nhật từ thứ tự</button>
-    <button type="button" id="tl-del" disabled title="Xóa các segment đang chọn">Xóa</button>
+    <strong class="tl-title" id="tl-title">Chuyển động</strong>
+    <button type="button" id="tl-mode" aria-pressed="false" title="Switch View: chuyển giữa timeline Animation (hiệu ứng chuyển động) và quản lý Scene (shot, góc camera)">Switch View</button>
+    <button type="button" id="tl-add" class="seg-tool" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
+    <button type="button" id="tl-undo" class="seg-tool" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
+    <button type="button" id="tl-copy" class="seg-tool" disabled title="Sao chép các segment đang chọn">Sao chép</button>
+    <button type="button" id="tl-cut" class="seg-tool" disabled title="Cắt các segment đang chọn">Cắt</button>
+    <button type="button" id="tl-paste" class="seg-tool" disabled title="Dán tại cuối làn đang chọn">Dán</button>
+    <button type="button" id="tl-dup" class="seg-tool" disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
+    <button type="button" id="tl-solo" class="seg-tool" disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
+    <button type="button" id="tl-sync" class="seg-tool" disabled title="Timeline đang khớp bảng Thứ tự lắp.">Cập nhật từ thứ tự</button>
+    <button type="button" id="tl-del" class="seg-tool" disabled title="Xóa các segment đang chọn">Xóa</button>
+    <button type="button" id="tl-addview" class="shot-tool" title="Lưu góc nhìn và nhóm đang ẩn thành scene mới rồi thêm shot vào làn Scene (Alt + C)">Add Current View</button>
+    <button type="button" id="tl-addshot" class="shot-tool" disabled title="Thêm một shot của scene đang chọn trong danh sách Scene (dùng lại góc nhìn đó)">+ Shot từ scene</button>
+    <button type="button" id="tl-shot-undo" class="shot-tool" disabled title="Bỏ thao tác scene / shot gần nhất">Hoàn tác</button>
+    <button type="button" id="tl-shot-del" class="shot-tool" disabled title="Xóa shot đang chọn (scene vẫn còn trong danh sách)">Xóa shot</button>
     <span id="tl-info" class="count" role="status" hidden></span>
-    <button type="button" id="tl-save" class="primary" disabled title="Ghi segment vào model (chỉ khi bấm mới ghi)">Lưu chuyển động</button>
+    <button type="button" id="tl-save" class="primary seg-tool" disabled title="Ghi segment vào model (chỉ khi bấm mới ghi)">Lưu chuyển động</button>
+    <button type="button" id="tl-shot-save" class="primary shot-tool" disabled title="Ghi scene và shot vào model (chỉ khi bấm mới ghi)">Lưu scene</button>
   </div>
   <div class="tl-main">
   <div class="tl-body">
     <div class="tl-scroll" id="tl-scroll">
       <div class="tl-ruler" id="tl-ruler"></div>
+      <div class="tl-shots" id="tl-shots" aria-label="Làn Scene (shot)"></div>
       <div class="tl-lanes" id="tl-lanes"></div>
     </div>
   </div>
@@ -319,6 +336,7 @@
 <script src="segments.js"></script>
 <script src="timeline.js"></script>
 <script src="scenes.js"></script>
+<script src="shots.js"></script>
 <script src="mp4mux.js"></script>
 <script src="dialog.js"></script>
 </body></html>

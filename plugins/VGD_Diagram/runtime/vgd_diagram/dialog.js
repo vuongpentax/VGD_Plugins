@@ -81,7 +81,7 @@
 
   var view = null;        // khung 3D: renderer, scene, camera, parts, góc nhìn
   var playing = null;     // {start, count} khi đang phát lắp ráp theo bước cũ (chỉ khi chưa có segment)
-  var clock = { t: 0, running: false, last: 0, active: false, solo: null, soloEnd: 0 }; // đồng hồ timeline: t (giây); active = 3D đang theo timeline thay vì thanh Tách rời
+  var clock = { t: 0, running: false, last: 0, active: false, solo: null, soloEnd: 0, cameraNow: false }; // đồng hồ timeline: t (giây); active = 3D đang theo timeline thay vì thanh Tách rời
   var clockPose = { flying: [], arrowing: [] }; // mảnh đang bay ở khung hình gần nhất (cho mũi tên khi phát)
   var partKeys = null;    // cache: mảnh 3D -> khóa nhóm trong cây, và tâm từng nhóm (cho segment)
   var treeNodes = [];     // cây hiện tại (có số nhãn)
@@ -1255,7 +1255,7 @@
 
   // Cập nhật đường guide trong khung 3D (mỗi khung hình).
   function updateGuides() {
-    var shownParts = view ? (anyHidden() ? view.parts.filter(function (part) { return !isPartHidden(part); }) : view.parts) : [];
+    var shownParts = view ? (hideActive() ? view.parts.filter(function (part) { return !isPartHidden(part); }) : view.parts) : [];
     var segments = view ? guideSegments(view.camera, canvas.clientWidth, canvas.clientHeight, shownParts) : [];
     while (guideLines.length < segments.length) {
       var line = svgElement('line');
@@ -1694,11 +1694,38 @@
     part.mesh.scale.setScalar(1);
   }
 
+  // Theo shot ở thời điểm t: đặt nhóm ẩn của scene hiện tại; camera chỉ đặt khi đang chạy hoặc vừa tua (để dừng lại vẫn xoay tay được).
+  function applyShot(t, moveCamera) {
+    var found = clock.solo ? null : VGDShots.evaluate(shots, scenes, t);
+    if (!found) {
+      shotOverride = null;
+      return null;
+    }
+    var scene = VGDScenes.find(scenes, found.sceneId);
+    if (!shotOverride || shotOverride.ref !== scene) {
+      var keys = {};
+      var tags = {};
+      VGDScenes.hiddenKeys(scene).forEach(function (key) { keys[key] = true; });
+      scene.hiddenTags.forEach(function (name) { tags[name] = true; });
+      shotOverride = { ref: scene, keys: keys, tags: tags };
+    }
+    if (moveCamera) {
+      view.theta = found.camera.theta;
+      view.phi = found.camera.phi;
+      view.dist = found.camera.dist;
+      view.target.set(found.camera.target[0], found.camera.target[1], found.camera.target[2]);
+    }
+    return found;
+  }
+
   function updatePositions() {
     if (!view) return;
     if (clock.active) {
+      applyShot(clock.t, clock.running || clock.cameraNow);
+      clock.cameraNow = false;
       poseParts(clock.t);
     } else {
+      shotOverride = null;
       view.parts.forEach(function (part) {
         part.mesh.position.copy(part.center).add(explodedOffset(part, partT(part)));
         resetEffects(part);
@@ -1811,7 +1838,7 @@
   }
 
   function updatePlayButton() {
-    playButton.disabled = !view || (segments.length === 0 && orderedParts().length === 0);
+    playButton.disabled = !view || (!hasTimeline() && orderedParts().length === 0);
     updateTimingSummary();
     updateTransport();
   }
@@ -1917,8 +1944,14 @@
     return pose;
   }
 
+  // Dài bằng cái muộn hơn: hiệu ứng segment hoặc shot cuối.
   function timelineSeconds() {
-    return VGDSegments.totalDuration(segments);
+    return Math.max(VGDSegments.totalDuration(segments), VGDShots.end(shots));
+  }
+
+  // Có gì để phát theo đồng hồ: segment hoặc shot.
+  function hasTimeline() {
+    return segments.length > 0 || shots.length > 0;
   }
 
   function clockText(value) {
@@ -1937,7 +1970,7 @@
       playButton.setAttribute('aria-label', label);
       playButton.textContent = clock.running ? '\u23F8' : '\u25B6';
     }
-    var scrubbable = segments.length > 0 && !!view;
+    var scrubbable = hasTimeline() && !!view;
     tlButtons.solo.setAttribute('aria-pressed', String(!!clock.solo && clock.running));
     document.getElementById('tp-start').disabled = !scrubbable;
     document.getElementById('tp-end').disabled = !scrubbable;
@@ -1960,11 +1993,12 @@
   }
 
   function seek(value) {
-    if (!view || segments.length === 0) return;
+    if (!view || !hasTimeline()) return;
     stopPlayback();
     clock.solo = null;
     clock.active = true;
     clock.running = false;
+    clock.cameraNow = true; // tua tới đâu thì camera nhảy tới góc của shot ở đó
     clock.t = clamp(value, 0, timelineSeconds());
     updatePositions();
     updateTransport();
@@ -1976,6 +2010,7 @@
     clock.active = false;
     clock.running = false;
     clock.t = 0;
+    shotOverride = null;
     if (view) view.parts.forEach(function (part) { part.mesh.visible = true; resetEffects(part); });
     updateTransport();
   }
@@ -1988,8 +2023,8 @@
 
   function togglePlay() {
     if (!view) return;
-    if (segments.length === 0) {
-      startPlayback(); // chưa có segment: phát theo bước cũ
+    if (!hasTimeline()) {
+      startPlayback(); // chưa có segment hay shot: phát theo bước cũ
       return;
     }
     if (clock.running && !clock.solo) {
@@ -2115,8 +2150,15 @@
 
   // Ẩn nếu chính nhóm bị ẩn (nút mắt trong Object) hoặc một tag của nó hoặc của bản cha bị ẩn (như SketchUp: ẩn tag của nhóm cha là ẩn cả nhóm con).
   function isPartHidden(part) {
-    if (hiddenKeys[keyOfPart(part)]) return true;
-    return (part.tags || []).some(function (name) { return hiddenTags[name]; });
+    var keys = shotOverride ? shotOverride.keys : hiddenKeys; // đang phát theo shot: nhóm ẩn của scene hiện tại thay cho nút mắt
+    var tags = shotOverride ? shotOverride.tags : hiddenTags;
+    if (keys[keyOfPart(part)]) return true;
+    return (part.tags || []).some(function (name) { return tags[name]; });
+  }
+
+  // Có mảnh nào đang bị ẩn khi vẽ (nút mắt / tag, hoặc scene của shot đang phát).
+  function hideActive() {
+    return !!shotOverride || anyHidden();
   }
 
   function anyHidden() {
@@ -2226,7 +2268,7 @@
 
   // Vẽ khung 3D chính với các nhóm ẩn bị bỏ qua; trả lại hiện / ẩn như cũ sau khi vẽ.
   function renderMain() {
-    var hidden = anyHidden() ? view.parts.filter(isPartHidden) : [];
+    var hidden = hideActive() ? view.parts.filter(isPartHidden) : [];
     var before = hidden.map(function (part) { return part.mesh.visible; });
     hidden.forEach(function (part) { part.mesh.visible = false; });
     view.renderer.render(view.scene, view.camera);
@@ -2238,9 +2280,9 @@
     if (!view) return;
     if (playing) advancePlayback();
     advanceClock();
+    updatePositions();
     placeCamera();
     view.camera.updateMatrixWorld();
-    updatePositions();
     updatePlaybackArrows();
     updateGuides();
     updateLabels();
@@ -2623,7 +2665,8 @@
       return null;
     }
     // Cùng danh sách và cùng thứ tự với "Phát lắp ráp" trong khung 3D, để video khớp với bản xem trước.
-    var useTimeline = segments.length > 0; // có segment thì video chạy đúng timeline; chưa có thì theo bước lắp như bản cũ
+    var useShots = !!VGDShots.evaluate(shots, scenes, 0); // có shot thì camera bay theo các shot; chưa có thì giữ góc đang xem như cũ
+    var useTimeline = segments.length > 0 || useShots; // có segment (hoặc shot) thì video chạy đúng timeline; chưa có thì theo bước lắp như bản cũ
     pauseClock();
     clock.solo = null; // video luôn chạy cả timeline, không chạy riêng một segment
     var ordered = orderedParts();
@@ -2646,13 +2689,15 @@
     var steps = stepOrders();
     var tm = timing();
     var finish = useTimeline ? timelineSeconds() : playSeconds(steps.length, tm);
+    var aspect = quality.width / quality.height;
     return {
       timeline: useTimeline,
+      shots: useShots,
       renderer: renderer,
       glCanvas: renderer.domElement,
       canvas: canvas,
       ctx: canvas.getContext('2d'),
-      camera: viewFrame(quality.width / quality.height),
+      camera: useShots ? shotVideoCamera(aspect) : viewFrame(aspect),
       width: quality.width,
       height: quality.height,
       fps: quality.fps,
@@ -2668,7 +2713,26 @@
     };
   }
 
+  // Camera video theo shot: phối cảnh như khung 3D chính (cùng góc nhìn dọc), đặt lại từng khung theo shot ở thời điểm đó.
+  function shotVideoCamera(aspect) {
+    var camera = new THREE.PerspectiveCamera(view.camera.fov, aspect, view.camera.near, view.camera.far);
+    aimCamera(camera, VGDShots.evaluate(shots, scenes, 0).camera);
+    return camera;
+  }
+
+  function aimCamera(camera, c) {
+    camera.position.set(
+      c.target[0] + c.dist * Math.sin(c.phi) * Math.cos(c.theta),
+      c.target[1] + c.dist * Math.sin(c.phi) * Math.sin(c.theta),
+      c.target[2] + c.dist * Math.cos(c.phi)
+    );
+    camera.up.set(0, 0, Math.sin(c.phi) < 0 ? -1 : 1);
+    camera.lookAt(c.target[0], c.target[1], c.target[2]);
+    camera.updateMatrixWorld();
+  }
+
   function disposeVideo(s) {
+    shotOverride = null;
     clearArrows(s.arrows);
     if (view) restoreParts();
     releaseRenderer(s.renderer);
@@ -2689,9 +2753,12 @@
     var flying;
     var arrowing;
     if (s.timeline) {
+      var found = s.shots ? applyShot(t, false) : null; // đặt nhóm ẩn của scene ở thời điểm t (giữ nguyên chỗ ẩn tới shot kế)
+      if (found) aimCamera(s.camera, found.camera);
       var pose = poseParts(t);
-      flying = pose.flying;
-      arrowing = exportSettings.arrows ? pose.arrowing : [];
+      if (s.shots) view.parts.forEach(function (part) { if (isPartHidden(part)) part.mesh.visible = false; });
+      flying = pose.flying.filter(function (part) { return !s.shots || !isPartHidden(part); });
+      arrowing = exportSettings.arrows ? pose.arrowing.filter(function (part) { return !s.shots || !isPartHidden(part); }) : [];
     } else {
       placeParts(function (part) { return videoT(part, s, t); });
       showParts(function () { return true; });
@@ -2718,8 +2785,8 @@
     ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, s.width, s.height);
     ctx.drawImage(s.glCanvas, 0, 0);
-    var guides = drawGuides(ctx, s.camera, view.parts, s.width, s.height, VIDEO_LABEL_SCALE * s.scale);
-    lastDraw = drawLabels(ctx, s.camera, labels, s.width, s.height, VIDEO_LABEL_SCALE * s.scale, true);
+    var guides = drawGuides(ctx, s.camera, s.shots ? view.parts.filter(function (part) { return !isPartHidden(part); }) : view.parts, s.width, s.height, VIDEO_LABEL_SCALE * s.scale);
+    lastDraw = drawLabels(ctx, s.camera, s.shots ? labels.filter(function (item) { return !isPartHidden(item.part); }) : labels, s.width, s.height, VIDEO_LABEL_SCALE * s.scale, true);
     lastDraw.context = 'video';
     lastDraw.guides = guides.count;
     lastDraw.guideLength = guides.length;
@@ -2864,7 +2931,7 @@
     var reader = new FileReader();
     reader.onload = function () {
       send('save_video', { data: reader.result, ext: format });
-      setStatus(s.timeline ? 'Đã quay video theo timeline (' + segments.length + ' segment)' + (note || '') + '.' : 'Đã quay video lắp ráp (' + s.ordered.length + ' cấu kiện có thứ tự)' + (note || '') + '.');
+      setStatus(s.timeline ? 'Đã quay video theo timeline (' + segments.length + ' segment' + (s.shots ? ', camera theo ' + shots.length + ' shot' : '') + ')' + (note || '') + '.' : 'Đã quay video lắp ráp (' + s.ordered.length + ' cấu kiện có thứ tự)' + (note || '') + '.');
     };
     reader.readAsDataURL(blob);
   }
@@ -3146,6 +3213,13 @@
   var segDirty = false;     // có thay đổi chưa lưu
   var segBlocked = false;   // dữ liệu trong model không đọc được: không cho lưu đè
   var segDrag = null;       // thao tác kéo đang diễn ra
+  var scenes = [];          // danh sách scene đang sửa (phần Scene bên dưới)
+  var shots = [];           // làn Scene: mỗi shot là một scene đặt lên timeline (shots.js)
+  var shotSelected = null;  // id shot đang chọn
+  var shotDrag = null;      // thao tác kéo shot đang diễn ra
+  var shotOverride = null;  // khi phát / tua theo timeline: scene của shot hiện tại, quyết định nhóm ẩn trong khung 3D và video
+  var tlMode = 'animation'; // 'animation' (segment) hoặc 'scene' (shot); nút Switch View đổi qua lại
+  var SHOT_ROW = 26;        // chiều cao làn Scene (pixel)
   var tlRuler = document.getElementById('tl-ruler');
   var tlLanes = document.getElementById('tl-lanes');
   var tlScroll = document.getElementById('tl-scroll');
@@ -3271,6 +3345,8 @@
     block.style.width = Math.max(4, seg.duration * SEG_PX) + 'px';
     block.style.top = '3px';
     block.title = seg.name + ' · ' + seg.members.length + ' cấu kiện · ' + seg.start.toFixed(1) + 's, dài ' + seg.duration.toFixed(1) + 's';
+    var inScene = shotSceneAt(seg.start);
+    if (inScene) block.title += ' · trong scene "' + inScene.name + '"';
     block.textContent = seg.name;
     var grip = document.createElement('span');
     grip.className = 'tl-grip';
@@ -3370,12 +3446,14 @@
   function renderTimeline() {
     segSel = segSelectedIds();
     if (segSel.indexOf(segSelected) === -1) segSelected = segSel.length ? segSel[segSel.length - 1] : null;
-    var end = VGDTimeline.timelineEnd(segments);
+    var end = Math.max(VGDTimeline.timelineEnd(segments), VGDShots.end(shots));
     tlWidth = tlScroll.clientWidth;
     // Dải thời gian luôn phủ hết bề ngang vùng timeline (không dừng ở giữa bảng), dù ít segment.
     var span = Math.max(12, Math.ceil(end) + 4, Math.ceil((tlWidth - GUTTER) / SEG_PX));
     renderRuler(span);
+    renderShotLane(span);
     tlLanes.textContent = '';
+    renderBands(span);
     var lanes = VGDTimeline.laneCount(segments) + 1; // thêm một làn trống để kéo xuống
     for (var lane = 0; lane < lanes; lane += 1) {
       var row = document.createElement('div');
@@ -3389,17 +3467,21 @@
       segments.filter(function (seg) { return seg.lane === lane; }).forEach(function (seg) { row.appendChild(renderBlock(seg)); });
       tlLanes.appendChild(row);
     }
-    tlPlayhead.style.height = 21 + lanes * SEG_ROW + 'px';
+    tlPlayhead.style.height = 21 + SHOT_ROW + lanes * SEG_ROW + 'px';
     if (clock.solo && !VGDTimeline.find(segments, clock.solo)) { clock.solo = null; clock.running = false; } // segment đang solo bị xóa
-    if (segments.length === 0 && clock.active) leaveClock();
+    if (!hasTimeline() && clock.active) leaveClock();
     else clock.t = Math.min(clock.t, timelineSeconds());
     renderInspector();
     updateTimelineButtons();
     updatePlayButton();
-    tlInfo.textContent = segBlocked ? 'Không lưu được: dữ liệu trong model cần kiểm tra.'
-      : segments.length + ' segment' + (segSel.length > 1 ? ' · chọn ' + segSel.length : '') + (segDirty ? ' · có thay đổi chưa lưu' : '');
+    tlInfo.textContent = tlMode === 'scene'
+      ? (scBlocked ? 'Không lưu được: dữ liệu Scene trong model cần kiểm tra.' : shots.length + ' shot' + (scDirty ? ' · scene / shot chưa lưu' : ''))
+      : (segBlocked ? 'Không lưu được: dữ liệu trong model cần kiểm tra.'
+        : segments.length + ' segment' + (segSel.length > 1 ? ' · chọn ' + segSel.length : '') + (segDirty ? ' · có thay đổi chưa lưu' : ''));
     tlInfo.title = tlInfo.textContent;
     updateStepSync();
+    updateShotButtons();
+    renderShotInspector();
   }
 
   // So timeline với bảng Thứ tự lắp: đánh dấu segment lệch và bật nút Cập nhật từ thứ tự. Gọi khi vẽ timeline và khi bảng thứ tự đổi.
@@ -3571,8 +3653,9 @@
       return { id: id, start: one.start, lane: one.lane };
     });
     segDrag = { id: seg.id, group: group, resizing: resizing, x: event.clientX, y: event.clientY, start: seg.start, lane: seg.lane, duration: seg.duration, moved: false, preview: null, collapse: inGroup };
-    event.target.closest('.tl-seg').setPointerCapture(event.pointerId);
-    if (!inGroup && !(segIsSelected(seg.id) && segSelectedIds().length === 1)) segSelect(seg.id);
+    if (!inGroup && !(segIsSelected(seg.id) && segSelectedIds().length === 1)) segSelect(seg.id); // dựng lại timeline nên phải giữ chuột SAU bước này, trên phần tử mới
+    var held = tlLanes.querySelector('.tl-seg[data-id="' + seg.id + '"]');
+    if (held) held.setPointerCapture(event.pointerId);
   });
 
   function marqueeUpdate(event) {
@@ -3693,7 +3776,10 @@
     setStatus('Đã cập nhật ' + result.updated + ' segment theo thứ tự lắp' + (result.gone ? '; ' + result.gone + ' segment thuộc bước không còn nữa được giữ nguyên.' : '.'));
   }
   tlButtons.sync.addEventListener('click', segSync);
-  if (window.ResizeObserver) new ResizeObserver(function () { if (Math.abs(tlScroll.clientWidth - tlWidth) > 1) renderTimeline(); }).observe(tlScroll);
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    if (segDrag || shotDrag || segMarquee) return; // đang kéo: dựng lại làm mất phần tử đang giữ (thanh cuộn dọc hiện ra khi kéo xuống làn thấp làm đổi bề ngang)
+    if (Math.abs(tlScroll.clientWidth - tlWidth) > 1) renderTimeline();
+  }).observe(tlScroll);
 
   tlLanes.addEventListener('dblclick', function (event) {
     var seg = segBlockAt(event);
@@ -3816,7 +3902,7 @@
     seek((event.clientX - tlRuler.getBoundingClientRect().left - GUTTER) / SEG_PX);
   }
   tlRuler.addEventListener('pointerdown', function (event) {
-    if (event.button !== 0 || segments.length === 0) return;
+    if (event.button !== 0 || !hasTimeline()) return;
     seekDrag = true;
     tlRuler.setPointerCapture(event.pointerId);
     seekAt(event);
@@ -3827,12 +3913,245 @@
   document.getElementById('tp-start').addEventListener('click', function () { seek(0); });
   document.getElementById('tp-end').addEventListener('click', function () { seek(timelineSeconds()); });
 
+  // ---------- Làn Scene (shot) trên timeline ----------
+  // Mỗi shot đặt một scene lên timeline: camera bay mượt tới góc của scene trong "thời gian chuyển", đứng yên tới hết shot; nhóm ẩn / hiện của
+  // scene áp dụng ngay lúc shot bắt đầu (cắt cứng, không mờ dần). Shot nối scene theo id nên sửa scene thì mọi shot dùng nó đổi theo.
+  // Dữ liệu và tính toán ở shots.js (thuần, test: dev/test_shots.cjs); lưu cùng Lưu scene.
+
+  var timelineEl = document.getElementById('timeline');
+  var tlShots = document.getElementById('tl-shots');
+  var tlModeButton = document.getElementById('tl-mode');
+  var shotButtons = {
+    addview: document.getElementById('tl-addview'), addshot: document.getElementById('tl-addshot'), undo: document.getElementById('tl-shot-undo'),
+    del: document.getElementById('tl-shot-del'), save: document.getElementById('tl-shot-save')
+  };
+  var shotInspector = document.getElementById('shot-inspector');
+  var shotEmpty = document.getElementById('shot-empty');
+  var shotForm = document.getElementById('shot-form');
+  var shotSceneSelect = document.getElementById('shot-scene');
+  var shotStart = document.getElementById('shot-start');
+  var shotDuration = document.getElementById('shot-duration');
+  var shotMove = document.getElementById('shot-move');
+
+  function shotSelectedObject() {
+    return shotSelected ? VGDShots.find(shots, shotSelected) : null;
+  }
+
+  // Scene mà thời điểm t đang nằm trong (shot hiện tại); null khi chưa có shot.
+  function shotSceneAt(t) {
+    var found = VGDShots.evaluate(shots, scenes, t);
+    return found ? VGDScenes.find(scenes, found.sceneId) : null;
+  }
+
+  function renderShotLane(span) {
+    tlShots.textContent = '';
+    tlShots.style.width = GUTTER + span * SEG_PX + 'px';
+    tlShots.style.height = SHOT_ROW + 'px';
+    var name = document.createElement('span');
+    name.className = 'tl-lane-name';
+    name.textContent = 'Scene';
+    tlShots.appendChild(name);
+    shots.forEach(function (shot) {
+      var scene = VGDScenes.find(scenes, shot.scene);
+      var block = document.createElement('div');
+      block.className = 'tl-shot' + (shot.id === shotSelected ? ' selected' : '');
+      block.dataset.id = shot.id;
+      block.style.left = GUTTER + shot.start * SEG_PX + 'px';
+      block.style.width = Math.max(4, shot.duration * SEG_PX) + 'px';
+      block.textContent = scene ? scene.name : shot.scene;
+      block.title = (scene ? scene.name : shot.scene) + ' · ' + shot.start.toFixed(1) + 's, dài ' + shot.duration.toFixed(1) + 's, chuyển ' + shot.move.toFixed(1) + 's' +
+        (tlMode === 'scene' ? ' · kéo để dời, kéo mép phải để đổi thời lượng' : ' · bấm để tua tới đây; Switch View để sửa');
+      var grip = document.createElement('span');
+      grip.className = 'tl-grip';
+      grip.setAttribute('aria-hidden', 'true');
+      block.appendChild(grip);
+      tlShots.appendChild(block);
+    });
+  }
+
+  // Dải nền mờ dưới các làn chuyển động theo từng shot: nhìn là biết animation nằm trong scene nào.
+  function renderBands(span) {
+    shots.forEach(function (shot, index) {
+      var band = document.createElement('div');
+      band.className = 'tl-band' + (index % 2 ? ' odd' : '');
+      band.style.left = GUTTER + shot.start * SEG_PX + 'px';
+      band.style.width = shot.duration * SEG_PX + 'px';
+      tlLanes.appendChild(band);
+    });
+  }
+
+  function updateShotButtons() {
+    if (!shotButtons) return;
+    shotButtons.addview.disabled = !view || scBlocked;
+    shotButtons.addshot.disabled = !scSelected || scBlocked;
+    shotButtons.undo.disabled = scUndo.length === 0;
+    shotButtons.del.disabled = !shotSelectedObject();
+    shotButtons.save.disabled = !scDirty || scBlocked;
+  }
+
+  function renderShotInspector() {
+    var shot = shotSelectedObject();
+    shotInspector.hidden = tlMode !== 'scene';
+    document.getElementById('tl-inspector').hidden = tlMode === 'scene';
+    shotForm.hidden = !shot;
+    shotEmpty.hidden = !!shot;
+    if (!shot) return;
+    shotSceneSelect.textContent = '';
+    scenes.forEach(function (scene) {
+      var option = document.createElement('option');
+      option.value = scene.id;
+      option.textContent = scene.name;
+      shotSceneSelect.appendChild(option);
+    });
+    shotSceneSelect.value = shot.scene;
+    shotStart.value = String(shot.start);
+    shotDuration.value = String(shot.duration);
+    shotMove.value = String(shot.move);
+  }
+
+  // Chọn shot không dựng lại làn (đang kéo thì dựng lại làm mất phần tử đang giữ).
+  function shotSelect(id) {
+    shotSelected = id;
+    Array.prototype.forEach.call(tlShots.querySelectorAll('.tl-shot'), function (block) {
+      block.classList.toggle('selected', block.dataset.id === id);
+    });
+    updateShotButtons();
+    renderShotInspector();
+  }
+
+  function shotApply(result, okText) {
+    if (!result.ok) {
+      setStatus(result.reason, true);
+      renderTimeline();
+      return false;
+    }
+    scCommit(scenes, result.shots);
+    if (okText) setStatus(okText);
+    return true;
+  }
+
+  function setTlMode(mode) {
+    tlMode = mode;
+    timelineEl.dataset.mode = mode;
+    tlModeButton.setAttribute('aria-pressed', String(mode === 'scene'));
+    document.getElementById('tl-title').textContent = mode === 'scene' ? 'Scene (shot)' : 'Chuyển động';
+    if (mode === 'scene') setRightTab('settings');
+    renderTimeline();
+  }
+
+  // Lưu góc nhìn và nhóm đang ẩn thành scene mới rồi đặt shot của nó ngay sau shot cuối (một thao tác Hoàn tác).
+  function addCurrentView() {
+    if (!view) return setStatus('Chưa có khung 3D để lưu góc nhìn.', true);
+    if (scBlocked) return setStatus('Không thêm được: dữ liệu Scene trong model cần kiểm tra.', true);
+    var made = VGDScenes.add(scenes, currentCamera(), hiddenKeyList(), captureThumb(), hiddenTagList());
+    if (!made.ok) return setStatus(made.reason, true);
+    var placed = VGDShots.add(shots, made.id);
+    scSelected = made.id;
+    shotSelected = placed.id;
+    scCommit(made.scenes, placed.shots);
+    setStatus('Đã lưu góc nhìn thành scene "' + VGDScenes.find(scenes, made.id).name + '" và thêm shot ở giây ' + VGDShots.find(shots, placed.id).start + '. Bấm Lưu scene để ghi vào model.');
+  }
+
+  function addShotFromScene() {
+    var scene = scSelectedObject();
+    if (!scene) return;
+    var placed = VGDShots.add(shots, scene.id);
+    shotSelected = placed.id;
+    shotApply(placed, 'Đã thêm shot của scene "' + scene.name + '".');
+  }
+
+  function deleteShot() {
+    var shot = shotSelectedObject();
+    if (!shot) return;
+    shotSelected = null;
+    shotApply(VGDShots.remove(shots, shot.id), 'Đã xóa shot. Scene vẫn còn trong danh sách; dùng Hoàn tác để lấy lại shot.');
+  }
+
+  tlModeButton.addEventListener('click', function () { setTlMode(tlMode === 'scene' ? 'animation' : 'scene'); });
+  shotButtons.addview.addEventListener('click', addCurrentView);
+  shotButtons.addshot.addEventListener('click', addShotFromScene);
+  shotButtons.undo.addEventListener('click', scUndoLast);
+  shotButtons.del.addEventListener('click', deleteShot);
+  shotButtons.save.addEventListener('click', scSave);
+
+  // Alt + C = Add Current View (như D5), ở cả hai chế độ; không bắt khi đang gõ vào ô nhập.
+  document.addEventListener('keydown', function (event) {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.code !== 'KeyC' || typingTarget(event.target)) return;
+    event.preventDefault();
+    if (!event.repeat) addCurrentView();
+  });
+
+  shotSceneSelect.addEventListener('change', function () {
+    var shot = shotSelectedObject();
+    if (shot) shotApply(VGDShots.setScene(shots, shot.id, shotSceneSelect.value), 'Đã đổi scene của shot.');
+  });
+  shotStart.addEventListener('change', function () {
+    var shot = shotSelectedObject();
+    var value = parseSeconds(shotStart);
+    if (!shot) return;
+    if (value === null) { setStatus('Thời điểm phải là số giây không âm.', true); return renderShotInspector(); }
+    shotApply(VGDShots.move(shots, shot.id, value));
+  });
+  shotDuration.addEventListener('change', function () {
+    var shot = shotSelectedObject();
+    var value = parseSeconds(shotDuration);
+    if (!shot) return;
+    if (value === null || value < 0.5) { setStatus('Thời lượng phải từ 0,5 giây trở lên.', true); return renderShotInspector(); }
+    shotApply(VGDShots.resize(shots, shot.id, value));
+  });
+  shotMove.addEventListener('change', function () {
+    var shot = shotSelectedObject();
+    var value = parseSeconds(shotMove);
+    if (!shot) return;
+    if (value === null) { setStatus('Thời gian chuyển phải là số giây không âm.', true); return renderShotInspector(); }
+    shotApply(VGDShots.setMove(shots, shot.id, value));
+  });
+
+  // Kéo shot: dời (kéo thân) hoặc đổi thời lượng (kéo mép phải); chỉ ở chế độ Scene. Ở chế độ Animation, bấm shot là tua tới đầu shot.
+  tlShots.addEventListener('pointerdown', function (event) {
+    if (event.button !== 0) return;
+    var block = event.target.closest ? event.target.closest('.tl-shot') : null;
+    if (!block) {
+      if (tlMode === 'scene' && shotSelected) shotSelect(null);
+      return;
+    }
+    var shot = VGDShots.find(shots, block.dataset.id);
+    if (!shot) return;
+    if (tlMode !== 'scene') return seek(shot.start);
+    shotDrag = { id: shot.id, resizing: event.target.classList.contains('tl-grip'), x: event.clientX, start: shot.start, duration: shot.duration, moved: false, preview: null };
+    block.setPointerCapture(event.pointerId);
+    shotSelect(shot.id);
+  });
+  tlShots.addEventListener('pointermove', function (event) {
+    if (!shotDrag) return;
+    var dx = event.clientX - shotDrag.x;
+    if (Math.abs(dx) > 3) shotDrag.moved = true;
+    if (!shotDrag.moved) return;
+    var block = tlShots.querySelector('.tl-shot[data-id="' + shotDrag.id + '"]');
+    if (!block) return;
+    if (shotDrag.resizing) {
+      shotDrag.preview = { duration: Math.max(0.5, snapTime(shotDrag.duration + dx / SEG_PX)) };
+      block.style.width = shotDrag.preview.duration * SEG_PX + 'px';
+    } else {
+      shotDrag.preview = { start: Math.max(0, snapTime(shotDrag.start + dx / SEG_PX)) };
+      block.style.left = GUTTER + shotDrag.preview.start * SEG_PX + 'px';
+    }
+  });
+  function shotFinishDrag() {
+    var drag = shotDrag;
+    shotDrag = null;
+    if (!drag || !drag.moved || !drag.preview) return;
+    if (drag.resizing) shotApply(VGDShots.resize(shots, drag.id, drag.preview.duration));
+    else shotApply(VGDShots.move(shots, drag.id, drag.preview.start));
+  }
+  tlShots.addEventListener('pointerup', shotFinishDrag);
+  tlShots.addEventListener('pointercancel', function () { shotDrag = null; renderTimeline(); });
+
   // ---------- Scene: góc nhìn + nhóm đang ẩn ----------
   // Scene tạo trong Diagram (không đụng scene của SketchUp). Danh sách và thao tác ở scenes.js (thuần, test: dev/test_scenes.cjs);
   // lưu trong model chỉ khi bấm Lưu scene (khóa riêng với segment, xem phasing.rb).
 
   var THUMB_WIDTH = 160;
-  var scenes = [];          // danh sách scene đang sửa
   var scSelected = null;    // id scene đang chọn
   var scUndo = [];          // danh sách cũ trước mỗi thao tác
   var scDirty = false;      // có thay đổi chưa lưu
@@ -3872,21 +4191,24 @@
     }
   }
 
-  function scCommit(next) {
-    scUndo.push(scenes);
+  // Lịch sử gồm cả scene và shot (một thao tác = một mục), vì xóa scene kéo theo xóa shot của nó.
+  function scCommit(next, nextShots) {
+    scUndo.push({ scenes: scenes, shots: shots });
     if (scUndo.length > UNDO_LIMIT) scUndo.shift();
     scenes = next;
+    if (nextShots) shots = nextShots;
     scDirty = true;
     renderScenes();
+    renderTimeline();
   }
 
-  function scApply(result, okText) {
+  function scApply(result, okText, nextShots) {
     if (!result.ok) {
       setStatus(result.reason, true);
       renderScenes();
       return false;
     }
-    scCommit(result.scenes);
+    scCommit(result.scenes, nextShots);
     if (okText) setStatus(okText);
     return true;
   }
@@ -3926,20 +4248,24 @@
     var scene = scSelectedObject();
     if (!scene) return;
     scSelected = null;
-    scApply(VGDScenes.remove(scenes, scene.id), 'Đã xóa scene "' + scene.name + '". Dùng Hoàn tác để lấy lại.');
+    var gone = shots.filter(function (shot) { return shot.scene === scene.id; }).length;
+    scApply(VGDScenes.remove(scenes, scene.id), 'Đã xóa scene "' + scene.name + '"' + (gone ? ' và ' + gone + ' shot của nó' : '') + '. Dùng Hoàn tác để lấy lại.', VGDShots.removeScene(shots, scene.id));
   }
 
   function scUndoLast() {
     if (scUndo.length === 0) return;
-    scenes = scUndo.pop();
+    var back = scUndo.pop();
+    scenes = back.scenes;
+    shots = back.shots;
     scDirty = true;
     if (!scSelectedObject()) scSelected = null;
     renderScenes();
+    renderTimeline();
   }
 
   function scSave() {
     if (scBlocked || !scDirty) return;
-    send('save_scenes', { scenes: scenes });
+    send('save_scenes', { scenes: scenes, shots: shots });
     scDirty = false;
     renderScenes();
     setStatus('Đang lưu scene vào model...');
@@ -4047,6 +4373,7 @@
     scButtons.undo.disabled = scUndo.length === 0;
     scButtons.save.disabled = !scDirty || scBlocked;
     scButtons.showAll.disabled = !anyHidden();
+    updateShotButtons();
     scActiveSig = ''; // ẩn / hiện đổi thì tô sáng scene tính lại ngay, không đợi khung hình sau
     updateSceneActive();
   }
@@ -4087,17 +4414,23 @@
     scSelected = null;
     scDirty = false;
     scenes = (data.scenes || []).map(function (raw) { return VGDScenes.normalize(raw); });
+    shots = VGDShots.reconcile((data.shots || []).map(function (raw) { return VGDShots.normalize(raw); }), scenes);
+    shotSelected = null;
     if (lostEdits) setStatus('Làm mới: bỏ các thay đổi scene chưa lưu (đọc lại từ model).', true);
     else if (data.missing) setStatus('Bỏ qua ' + data.missing + ' nhóm ẩn của scene không còn trong model.', true);
     renderScenes();
+    renderTimeline();
   }
 
   function scBlock(message) {
     scBlocked = true;
     scenes = [];
+    shots = [];
+    shotSelected = null;
     scDirty = false;
     setStatus(message, true);
     renderScenes();
+    renderTimeline();
   }
 
   scButtons.add.addEventListener('click', scAdd);
@@ -4573,7 +4906,7 @@
     return { x: rect.left + (point.x + 1) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height };
   };
   window.VGD.__scenes = function () {
-    return { scenes: scenes, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
+    return { scenes: scenes, shots: shots, shotSelected: shotSelected, mode: tlMode, override: !!shotOverride, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
   };
   window.VGD.__timeline = function () {
     return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };

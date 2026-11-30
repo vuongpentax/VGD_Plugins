@@ -64,6 +64,7 @@ jobs:
         run: |
           node dev/test_anim.cjs
           node dev/test_scenes.cjs
+          node dev/test_shots.cjs
           node dev/test_mp4mux.cjs
       - name: Chạy test giao diện
         working-directory: plugins/VGD_Diagram

@@ -41,7 +41,7 @@ module VGD
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
         callback('save_orders') { |json| save_orders(JSON.parse(json).fetch('changes')) }
         callback('save_segments') { |json| save_segments(JSON.parse(json).fetch('segments')) }
-        callback('save_scenes') { |json| save_scenes(JSON.parse(json).fetch('scenes')) }
+        callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots']) }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
         callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
@@ -151,13 +151,13 @@ module VGD
           entity && [entity.entityID, keys[entity.entityID]]
         end
         decoded = Phasing.decode_scenes(Phasing.read_scenes(model), resolve)
-        send_js('onScenes', 'scenes' => decoded['scenes'], 'missing' => decoded['missing'])
+        send_js('onScenes', 'scenes' => decoded['scenes'], 'shots' => decoded['shots'], 'missing' => decoded['missing'])
       rescue ArgumentError => error
         send_js('onScenesError', 'message' => error.message)
       end
 
       # Ghi scene vào model: khóa nhóm ẩn -> persistent_id của từng bản trong phạm vi đang chọn.
-      def save_scenes(scenes)
+      def save_scenes(scenes, shots = [])
         model = Sketchup.active_model
         entities = scope_entities(model)
         tree = ModelIO.read_entities(entities)
@@ -165,9 +165,9 @@ module VGD
           node = Tree.find(tree, key)
           node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
         end
-        data = Phasing.encode_scenes(scenes, pids_for)
+        data = Phasing.encode_scenes(scenes, pids_for, shots)
         busy { Phasing.write_scenes(model, data) }
-        send_js('onToast', 'message' => "Đã lưu #{scenes.size} scene. Dùng Ctrl+Z để hoàn tác.")
+        send_js('onToast', 'message' => "Đã lưu #{scenes.size} scene và #{data['shots'].size} shot. Dùng Ctrl+Z để hoàn tác.")
       end
 
       def segments_message(count, missing)

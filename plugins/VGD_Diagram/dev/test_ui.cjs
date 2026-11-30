@@ -3136,6 +3136,228 @@ function check(name, ok) {
   await page.waitForTimeout(250);
   }
 
+  // ---- Làn Scene (shot), Switch View, camera và nhóm ẩn theo shot (beta.19) ----
+  {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const cube = (x, y, z, w) => {
+      const v = [[x, y, z], [x + w, y, z], [x + w, y + w, z], [x, y + w, z], [x, y, z + w], [x + w, y, z + w], [x + w, y + w, z + w], [x, y + w, z + w]];
+      const f = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 5, 1], [0, 4, 5], [1, 6, 2], [1, 5, 6], [2, 7, 3], [2, 6, 7], [3, 4, 0], [3, 7, 4]];
+      return f.flatMap((t) => t.flatMap((i) => v[i]));
+    };
+    const names = ['Đáy', 'Hông', 'Nóc'];
+    const tree = { nodes: [
+      { key: 100, name: 'Tủ', count: 1, ids: [100], order: null, mixed: false, number: null, children: names.map((name, i) => ({ key: 71 + i, name, count: 1, ids: [71 + i], order: i + 1, mixed: false, number: i + 1, children: [] })) }
+    ] };
+    const model = { truncated: false, parts: names.map((name, i) => ({ id: 71 + i, name, order: i + 1, positions: cube(i * 600, 0, 0, 400) })) };
+    const sc = () => page.evaluate(() => window.VGD.__scenes());
+    const tl = () => page.evaluate(() => window.VGD.__timeline());
+    const status = () => page.locator('#status').textContent();
+    await page.evaluate((d) => window.VGD.onTree(d), tree);
+    await page.evaluate((d) => window.VGD.onScene(d), model);
+    await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
+    await page.evaluate(() => window.VGD.onScenes({ scenes: [], shots: [], missing: 0 }));
+    await page.waitForTimeout(150);
+
+    check('shot: chưa có shot thì làn Scene trống, chế độ Animation, nút Add Current View ẩn', (await page.locator('.tl-shot').count()) === 0 && (await sc()).mode === 'animation' && !(await page.locator('#tl-addview').isVisible()) && (await page.locator('#tl-add').isVisible()) && (await page.locator('#tl-mode').getAttribute('aria-pressed')) === 'false');
+    await page.locator('#tl-mode').click();
+    check('Switch View: sang chế độ Scene thì hiện nút Add Current View và khung thuộc tính shot, ẩn nút segment và khung thuộc tính segment',
+      (await sc()).mode === 'scene' && (await page.locator('#timeline').getAttribute('data-mode')) === 'scene' && (await page.locator('#tl-addview').isVisible()) && !(await page.locator('#tl-add').isVisible()) &&
+      (await page.locator('#shot-inspector').isVisible()) && !(await page.locator('#tl-inspector').isVisible()) && (await page.locator('#tl-mode').getAttribute('aria-pressed')) === 'true');
+
+    // Add Current View (nút và Alt + C): mỗi lần là một scene mới + một shot nối đuôi; góc nhìn khác nhau giữa các lần
+    const orbit = async (dx, dy) => {
+      const box = await page.locator('#view').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down({ button: 'middle' }); // xoay 3D bằng chuột giữa (chuột trái chỉ để chọn)
+      await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 4 });
+      await page.mouse.up({ button: 'middle' });
+    };
+    await page.locator('#tl-addview').click();
+    let st = await sc();
+    check('Add Current View: tạo một scene mới và một shot ở giây 0, dài 4 giây, chuyển 2 giây, đang chọn, có dấu chưa lưu',
+      st.scenes.length === 1 && st.shots.length === 1 && st.shots[0].scene === st.scenes[0].id && st.shots[0].start === 0 && st.shots[0].duration === 4 && st.shots[0].move === 2 && st.shotSelected === st.shots[0].id && st.dirty);
+    check('Add Current View: làn Scene vẽ một khối mang tên scene, đang chọn; khung thuộc tính shot hiện đủ giá trị', (await page.locator('.tl-shot').count()) === 1 && (await page.locator('.tl-shot').textContent()) === st.scenes[0].name && (await page.locator('.tl-shot.selected').count()) === 1 &&
+      (await page.locator('#shot-duration').inputValue()) === '4' && (await page.locator('#shot-move').inputValue()) === '2');
+    await orbit(120, 30);
+    await page.keyboard.press('Alt+c');
+    st = await sc();
+    check('Alt + C: thêm scene và shot thứ hai ngay sau shot đầu (giây 4) với góc nhìn đã xoay khác scene đầu', st.shots.length === 2 && st.shots[1].start === 4 && st.scenes.length === 2 && Math.abs(st.scenes[1].theta - st.scenes[0].theta) > 0.05);
+    check('Add Current View: cả hai lần nằm trong MỘT mục Hoàn tác mỗi lần (2 mục), Hoàn tác bỏ cả scene lẫn shot', st.undo === 2);
+    await page.locator('#tl-shot-undo').click();
+    st = await sc();
+    check('Hoàn tác (làn Scene): bỏ cả scene và shot vừa thêm', st.scenes.length === 1 && st.shots.length === 1 && (await page.locator('.tl-shot').count()) === 1);
+    await page.keyboard.press('Alt+c');
+    await page.locator('#tree .eye[data-key="72"]').click();
+    await orbit(-60, 40);
+    await page.keyboard.press('Alt+c');
+    st = await sc();
+    check('Add Current View: scene ghi cả nhóm đang ẩn (Hông ở scene thứ ba), ba shot nối đuôi giây 0, 4, 8', st.shots.map((x) => x.start).join() === '0,4,8' && st.scenes[2].hidden.join() === '72' && st.scenes[1].hidden.length === 0);
+    check('Add Current View: ba scene hiện trong danh sách Scene bên trái', (await page.locator('.sc-row').count()) === 3);
+    const ids = st.scenes.map((x) => x.id);
+
+    // Camera và nhóm ẩn theo shot khi tua
+    const camPos = () => page.evaluate(() => window.VGD.__debug().camera);
+    const expectPos = (scene) => ({ // __debug().camera là vị trí camera so với tâm nhìn
+      x: scene.dist * Math.sin(scene.phi) * Math.cos(scene.theta),
+      y: scene.dist * Math.sin(scene.phi) * Math.sin(scene.theta),
+      z: scene.dist * Math.cos(scene.phi)
+    });
+    const near = (a, b) => Math.hypot(a[0] - b.x, a[1] - b.y, a[2] - b.z) < 1;
+    const seekTo = async (t) => {
+      const rect = await page.locator('#tl-ruler').boundingBox();
+      await page.mouse.click(rect.x + 58 + t * 40, rect.y + 10);
+      await page.waitForTimeout(120);
+    };
+    await seekTo(1);
+    check('tua tới giây 1 (trong shot đầu): camera đúng góc scene đầu, timeline dài 12 giây dù chưa có segment', near(await camPos(), expectPos(st.scenes[0])) && (await page.locator('#tp-time').textContent()).includes('/ 0:12.0'));
+    await seekTo(7);
+    check('tua tới giây 7 (qua thời gian chuyển của shot 2): camera đúng góc scene thứ hai', near(await camPos(), expectPos(st.scenes[1])));
+    await seekTo(5);
+    const mid = await camPos();
+    const p1 = expectPos(st.scenes[0]);
+    const p2 = expectPos(st.scenes[1]);
+    const total = Math.hypot(p1.x - p2.x, p1.y - p2.y, p1.z - p2.z);
+    const d1 = Math.hypot(mid[0] - p1.x, mid[1] - p1.y, mid[2] - p1.z);
+    check('tua tới giây 5 (giữa lúc bay từ scene 1 sang scene 2): camera ở giữa hai góc, không nhảy', d1 > 1 && d1 < total + 1 && Math.hypot(mid[0] - p2.x, mid[1] - p2.y, mid[2] - p2.z) > 1);
+    const partPicked = async (key) => {
+      const at = await page.evaluate((k) => window.VGD.__partScreen(k), key);
+      return page.evaluate((a) => window.VGD.__partAt(a.x, a.y), at);
+    };
+    await seekTo(7);
+    check('tua: ở shot 2 (scene không ẩn gì) thì Hông được chọn trên 3D dù nút mắt đang ẩn nó', (await sc()).override === true && (await partPicked(72)) === 72);
+    await seekTo(11);
+    check('tua: ở shot 3 (scene ẩn Hông) thì Hông bị ẩn (không chọn được)', (await partPicked(72)) !== 72 && near(await camPos(), expectPos(st.scenes[2])));
+    await page.evaluate(() => window.VGD.reset());
+    await page.waitForTimeout(100);
+    check('thoát timeline: trả về nút mắt của người dùng (Hông vẫn ẩn), không còn theo shot', (await sc()).override === false && (await sc()).hidden.join() === '72' && (await partPicked(72)) !== 72);
+
+    // Phát: camera chạy theo shot, dừng ở cuối
+    await seekTo(11);
+    await page.locator('#play').click();
+    await page.waitForTimeout(300);
+    check('phát: đang chạy theo timeline (chỉ có shot) và camera đứng ở scene cuối', (await tl()).clock.running === true && (await sc()).override === true);
+    await page.waitForTimeout(1500);
+    check('phát: hết timeline (giây 12) thì dừng', !(await tl()).clock.running && (await tl()).clock.t === 12);
+
+    // Sửa shot ở khung thuộc tính
+    await page.locator('.tl-shot').nth(1).click();
+    check('chọn shot: khung thuộc tính hiện scene, bắt đầu, thời lượng, chuyển của shot đó', (await page.locator('#shot-start').inputValue()) === '4' && (await page.locator('#shot-scene').inputValue()) === ids[1]);
+    await page.locator('#shot-start').fill('5');
+    await page.locator('#shot-start').dispatchEvent('change');
+    check('sửa shot: dời tới giây 5 sẽ chồng shot 3 (giây 8) thì từ chối, báo lý do và giữ nguyên', (await status()).includes('trùng') && (await sc()).shots[1].start === 4);
+    await page.locator('#shot-duration').fill('2');
+    await page.locator('#shot-duration').dispatchEvent('change');
+    check('sửa shot: thời lượng 2 giây, thời gian chuyển tự co về 2', (await sc()).shots[1].duration === 2 && (await sc()).shots[1].move === 2);
+    await page.locator('#shot-move').fill('5');
+    await page.locator('#shot-move').dispatchEvent('change');
+    check('sửa shot: thời gian chuyển 5 lớn hơn thời lượng thì từ chối', (await status()).includes('từ 0 đến 2') && (await sc()).shots[1].move === 2);
+    await page.locator('#shot-move').fill('1');
+    await page.locator('#shot-move').dispatchEvent('change');
+    check('sửa shot: thời gian chuyển 1 giây được nhận', (await sc()).shots[1].move === 1);
+    await page.locator('#shot-scene').selectOption(ids[0]);
+    check('sửa shot: đổi scene của shot sang scene đầu', (await sc()).shots[1].scene === ids[0] && (await page.locator('.tl-shot').nth(1).textContent()) === st.scenes[0].name);
+
+    // Kéo thân và kéo mép
+    const block3 = page.locator('.tl-shot').nth(2);
+    let box3 = await block3.boundingBox();
+    await page.mouse.move(box3.x + 30, box3.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box3.x + 30 + 80, box3.y + 10, { steps: 5 });
+    await page.mouse.up();
+    check('kéo shot: dời sang phải 2 giây thì bắt đầu giây 10', (await sc()).shots[2].start === 10);
+    box3 = await page.locator('.tl-shot').nth(2).boundingBox();
+    await page.mouse.move(box3.x + box3.width - 3, box3.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box3.x + box3.width - 3 - 40, box3.y + 10, { steps: 5 });
+    await page.mouse.up();
+    check('kéo mép phải shot: đổi thời lượng 4 → 3 giây', (await sc()).shots[2].duration === 3);
+    await page.locator('.tl-shot').nth(0).click();
+    box3 = await page.locator('.tl-shot').nth(0).boundingBox();
+    await page.mouse.move(box3.x + 30, box3.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box3.x + 30 + 200, box3.y + 10, { steps: 5 });
+    await page.mouse.up();
+    check('kéo shot đè lên shot khác: bị từ chối, báo lý do, vị trí không đổi', (await status()).includes('trùng') && (await sc()).shots[0].start === 0);
+
+    // Xóa shot / xóa scene kéo theo shot
+    await page.locator('.tl-shot').nth(1).click();
+    await page.locator('#tl-shot-del').click();
+    st = await sc();
+    check('xóa shot: còn 2 shot, scene vẫn còn đủ 3', st.shots.length === 2 && st.scenes.length === 3);
+    await page.locator('#tl-shot-undo').click();
+    check('hoàn tác xóa shot: shot trở lại', (await sc()).shots.length === 3);
+    await page.locator('.sc-row').nth(2).click();
+    await page.locator('#sc-del').click();
+    st = await sc();
+    check('xóa scene: shot của scene đó bị xóa theo, báo số shot', st.scenes.length === 2 && st.shots.length === 2 && st.shots.every((x) => x.scene !== ids[2]) && (await status()).includes('1 shot'));
+    await page.locator('#tl-shot-undo').click();
+    st = await sc();
+    check('hoàn tác xóa scene: trở lại cả scene lẫn shot trong một bước', st.scenes.length === 3 && st.shots.length === 3);
+
+    // Lưu: gửi cả scene và shot sang Ruby
+    await page.evaluate(() => { window.__calls = []; });
+    await page.locator('#tl-shot-save').click();
+    const saved = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_scenes').pop());
+    const body = JSON.parse(typeof saved.args[0] === 'string' ? saved.args[0] : JSON.stringify(saved.args[0]));
+    check('Lưu scene: gửi đủ scene và shot sang Ruby, hết dấu chưa lưu', body.scenes.length === 3 && body.shots.length === 3 && body.shots.every((x) => ['id', 'scene', 'start', 'duration', 'move'].every((k) => k in x)) && !(await sc()).dirty && (await page.locator('#tl-shot-save').isDisabled()));
+
+    // Nạp từ model: shot trỏ tới scene không còn thì bị bỏ
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes.slice(0, 2), shots: b.shots, missing: 0 }), body);
+    st = await sc();
+    check('nạp từ model: shot trỏ tới scene không còn bị bỏ, còn lại hiện đủ trên làn Scene', st.shots.length === body.shots.filter((x) => x.scene !== ids[2]).length && (await page.locator('.tl-shot').count()) === st.shots.length && !st.dirty);
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+
+    // Animation nằm trong scene nào: dải nền, tên scene trên segment, và chế độ Animation
+    await page.evaluate(() => window.VGD.onSegments({ segments: [
+      { id: 'sa', name: 'Đáy vào', start: 5, duration: 2, lane: 0, members: [71], template: 'drop' }
+    ], stored: true, missing: 0 }));
+    await page.waitForTimeout(100);
+    st = await sc();
+    check('animation trong scene: mỗi shot có một dải nền mờ dưới các làn chuyển động', (await page.locator('.tl-band').count()) === st.shots.length);
+    const sceneAt5 = st.scenes.find((x) => x.id === (st.shots.slice().sort((a, b) => a.start - b.start).filter((x) => x.start <= 5).pop() || st.shots[0]).scene);
+    check('animation trong scene: chú thích segment cho biết nó nằm trong scene nào', (await page.locator('.tl-seg').first().getAttribute('title')).includes('trong scene "' + sceneAt5.name + '"'));
+    await page.locator('#tl-mode').click();
+    check('Switch View: về chế độ Animation, nút segment hiện lại, khung thuộc tính shot ẩn, làn Scene vẫn hiện', (await sc()).mode === 'animation' && (await page.locator('#tl-add').isVisible()) && !(await page.locator('#shot-inspector').isVisible()) && (await page.locator('.tl-shot').count()) === 3);
+    const block1 = page.locator('.tl-shot').nth(1);
+    await block1.click();
+    check('chế độ Animation: bấm một shot là tua tới đầu shot (không sửa shot)', (await tl()).clock.t === (await sc()).shots[1].start && (await sc()).shots[1].start === 4);
+    check('segment vẫn chạy cùng shot: tới giây 6 thì Đáy đang bay (segment và camera chạy song song)', await (async () => { await seekTo(6); const pose = await page.evaluate(() => window.VGD.__pose()); return pose[0].offset > 0; })());
+    await page.evaluate(() => window.VGD.reset());
+
+    // Video: camera theo shot và nhóm ẩn theo shot (cắt cứng khi shot 3 bắt đầu); quay thời gian thực nên chờ đủ độ dài timeline
+    await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
+    await page.evaluate(() => {
+      window.__rec = {};
+      HTMLCanvasElement.prototype.captureStream = function (fps) { window.__rec.fps = fps; return {}; };
+      window.MediaRecorder = class {
+        constructor() {}
+        start() {}
+        stop() { this.ondataavailable({ data: new Blob(['x'], { type: 'video/webm' }) }); this.onstop(); }
+        static isTypeSupported(type) { return type.indexOf('video/webm') === 0; }
+      };
+      window.VGD.__refreshVideoFormats();
+      window.VGD.__setNumbers({ on: true, style: 'leader' });
+      window.VGD.__setExport({ aspect: '16:9', quality: 'fast' });
+    });
+    await page.evaluate(() => { window.__calls = []; });
+    await page.evaluate(() => window.VGD.onVideo({ format: 'webm' }));
+    const frames = [];
+    for (let i = 0; i < 400; i++) {
+      await page.waitForTimeout(100);
+      const d = await page.evaluate(() => window.VGD.__debug().lastDraw);
+      if (d && d.context === 'video' && d.canvasWidth) frames.push({ dir: d.dir, drawn: d.drawn });
+      if ((await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video')) break;
+    }
+    const last = frames[frames.length - 1];
+    const want = (() => { const s = st.scenes[2]; return [Math.sin(s.phi) * Math.cos(s.theta), Math.sin(s.phi) * Math.sin(s.theta), Math.cos(s.phi)]; })();
+    const first = (() => { const s = st.scenes[0]; return [Math.sin(s.phi) * Math.cos(s.theta), Math.sin(s.phi) * Math.sin(s.theta), Math.cos(s.phi)]; })();
+    check('video theo shot: quay xong, khung cuối nhìn đúng hướng của scene cuối', frames.length > 5 && !!last && last.dir.every((v, i) => Math.abs(v - want[i]) < 0.01));
+    check('video theo shot: khung đầu nhìn đúng hướng scene đầu (trước khi bay sang scene sau)', frames.length > 0 && frames[0].dir.every((v, i) => Math.abs(v - first[i]) < 0.02));
+    const drawnMax = Math.max.apply(null, frames.map((f) => f.drawn));
+    check('video theo shot: nhóm Hông ẩn theo scene cuối (ít hơn một nhãn so với lúc đầu)', drawnMax >= 2 && last.drawn === drawnMax - 1);
+    check('video: xong thì trả khung 3D về bình thường (không còn theo shot), Hông vẫn theo nút mắt', (await sc()).override === false && (await sc()).hidden.join() === '72');
+  }
+
   check('không có lỗi JavaScript trên trang', errors.length === 0);
   await browser.close();
   console.log('');

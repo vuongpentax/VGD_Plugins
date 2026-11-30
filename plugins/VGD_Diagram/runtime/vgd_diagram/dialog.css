@@ -162,6 +162,23 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tl-bar #tl-save{margin-left:auto}
 .tl-bar #tl-solo[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 .tl-title{color:var(--vgd-accent-strong);margin-right:4px}
+@media (max-width:900px){.tl-title{display:none}} /* cửa sổ hẹp: nhường chỗ cho nút Switch View */
+.tl-bar #tl-mode[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.timeline:not([data-mode="scene"]) .shot-tool{display:none}
+.timeline[data-mode="scene"] .seg-tool{display:none}
+.tl-bar #tl-shot-save{margin-left:auto}
+.props-card[hidden]{display:none}
+/* Làn Scene: cùng trục thời gian với các làn chuyển động, nên nhìn là biết animation nằm trong scene nào */
+.tl-shots{position:relative;border-bottom:1px dashed var(--vgd-border);background:var(--vgd-elevated)}
+.tl-shot{position:absolute;top:3px;height:20px;box-sizing:border-box;border:1px solid var(--vgd-accent-strong);border-radius:5px;background:var(--vgd-tint);color:var(--vgd-text);padding:1px 10px 0 6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;cursor:pointer}
+.timeline[data-mode="scene"] .tl-shot{cursor:grab}
+.tl-shot.selected{background:var(--vgd-accent-strong);color:var(--vgd-on-accent)}
+.tl-shot .tl-grip{cursor:ew-resize}
+.timeline:not([data-mode="scene"]) .tl-shot .tl-grip{display:none}
+.timeline[data-mode="scene"] .tl-lanes{opacity:.45;pointer-events:none}
+.tl-band{position:absolute;top:0;bottom:0;z-index:0;pointer-events:none;border-left:1px dashed var(--vgd-accent-strong);border-right:1px dashed var(--vgd-accent-strong);background:var(--vgd-tint);opacity:.35;box-sizing:border-box}
+.tl-band.odd{opacity:.18}
+.tl-lanes .tl-lane{z-index:1}
 .tl-body{display:flex;gap:10px;flex:1;min-height:0}
 .tl-scroll{position:relative;flex:1;min-width:0;overflow:auto;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface)}
 .tl-ruler{position:relative;height:20px;border-bottom:1px solid var(--vgd-border);color:var(--vgd-muted);font-size:11px}
