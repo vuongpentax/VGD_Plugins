@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.19
+# VGD Diagram 0.19.0-beta.20
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.20 (sửa lỗi xuất MP4 báo "Encoding error").** Thay đổi so với 0.19.0-beta.19.
+
+- **Lỗi:** bấm xuất MP4 báo "Dựng video thất bại: Encoding error". Đó là lỗi của chính bộ mã hóa H.264 trong trình duyệt (thường là bộ mã hóa phần cứng): máy báo "hỗ trợ" lúc dò nhưng lúc mã hóa thật lại hỏng. Lỗi này không do làn Shot (đã thử dựng MP4 có và không có shot trong Chromium đều đủ khung); nhiều khả năng bản 0.19.0-beta.14 đến beta.19 đều gặp trên máy này.
+- **Sửa:** (1) khi bộ mã hóa báo lỗi, tự **thử cách khác** (tối đa 4 cách: bộ mã hóa mặc định rồi bộ mã hóa **phần mềm**, theo hai mức H.264 đầu) rồi mới báo lỗi; trong lúc thử, dòng trạng thái ghi "thử cách khác (2 / 4)". Hết cách mà có ffmpeg đi kèm thì chuyển sang ffmpeg; không thì báo lỗi kèm số cách đã thử và gợi ý chọn WebM hoặc giảm kích thước / khung hình. (2) **Không dồn khung** cho bộ mã hóa: chờ khi hàng đợi quá 12 khung (dồn quá nhiều là một nguyên nhân hay gặp của Encoding error ở bộ mã hóa phần cứng).
+- **Chưa xác minh trong SketchUp thật:** bộ mã hóa phần mềm H.264 có sẵn trong trình duyệt của SketchUp hay không (nếu không có thì vẫn báo lỗi và gợi ý WebM). Xuất WebM chưa đổi (vẫn không có bước thử cách khác).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` thêm 2: giả lập bộ mã hóa chỉ chạy được ở chế độ phần mềm (tự thử cách kế và xuất được file), và bộ mã hóa hỏng mọi cách (báo lỗi rõ, không lưu file).
 
 **0.19.0-beta.19 (làn Scene / shot, Switch View, camera chạy theo scene).** Thay đổi so với 0.19.0-beta.18. Đây là bản 3 (cuối) trong 3 bản đưa giao diện về kiểu D5.
 

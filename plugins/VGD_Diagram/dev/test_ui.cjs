@@ -1608,6 +1608,35 @@ function check(name, ok) {
   await page.waitForTimeout(500);
   check('MP4 H.264: không có bộ mã hóa H.264 ở cỡ này (và không có ffmpeg) thì báo rõ, không lưu file',
     (await statusText()).includes('không mã hóa được H.264') && !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
+  // Bộ mã hóa báo "hỗ trợ" nhưng lúc mã hóa thật lại Encoding error (máy thật hay gặp với bộ mã hóa phần cứng): thử cách khác rồi mới báo lỗi
+  const installFlaky = (softwareWorks) => page.evaluate((works) => {
+    const Real = window.__realVideoEncoder;
+    window.__encAttempts = [];
+    window.VideoEncoder = class {
+      static isConfigSupported(config) { return Real.isConfigSupported(config); }
+      constructor(init) { this.init = init; this.real = new Real(init); this.bad = false; this.errored = false; }
+      configure(config) {
+        window.__encAttempts.push(config.hardwareAcceleration || 'default');
+        this.bad = !(config.hardwareAcceleration === 'prefer-software' && works);
+        if (!this.bad) this.real.configure(config);
+      }
+      encode(frame, options) {
+        if (!this.bad) return this.real.encode(frame, options);
+        if (!this.errored) { this.errored = true; setTimeout(() => this.init.error(new DOMException('Encoding error', 'EncodingError')), 0); }
+      }
+      flush() { return this.bad ? Promise.resolve() : this.real.flush(); }
+      close() { try { this.real.close(); } catch (e) { /* đã đóng */ } }
+      get encodeQueueSize() { return this.bad ? 0 : this.real.encodeQueueSize; }
+    };
+  }, softwareWorks);
+  await installFlaky(true);
+  const flaky = await runMp4(30, 568);
+  const attempts = await page.evaluate(() => window.__encAttempts);
+  check('MP4 H.264: cách mặc định báo Encoding error thì tự thử bộ mã hóa phần mềm và xuất được file', !!flaky && attempts[0] === 'default' && attempts[1] === 'prefer-software' && (await page.evaluate(() => window.VGD.__debug().videoRun)).frames === (await page.evaluate(() => window.VGD.__debug().videoRun)).total, JSON.stringify(attempts));
+  await installFlaky(false);
+  const hopeless = await runMp4(30, 568);
+  check('MP4 H.264: mọi cách đều Encoding error thì báo lỗi kèm số cách đã thử và hướng dẫn, không lưu file, nút Hủy ẩn',
+    !hopeless && (await statusText()).includes('Encoding error') && (await statusText()).includes('đã thử') && (await statusText()).includes('WebM') && await page.locator('#video-cancel').isHidden());
   await page.evaluate(() => { window.VideoEncoder = undefined; window.VGD.__probeH264(); window.VGD.__setExport({ aspect: '16:9', quality: 'fast', frame: true }); });
   await page.waitForTimeout(200);
   await loadOrdering();

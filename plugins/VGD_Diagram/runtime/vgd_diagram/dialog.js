@@ -2969,6 +2969,30 @@
     return next();
   }
 
+  // Mọi cách mã hóa H.264 dùng được, theo thứ tự thử: mỗi mức phù hợp với bộ mã hóa mặc định (thường là phần cứng) rồi bộ mã hóa phần mềm.
+  // Máy báo "hỗ trợ" nhưng lúc mã hóa thật lại báo Encoding error (hay gặp ở bộ mã hóa phần cứng) thì còn cách khác để thử.
+  function pickH264Attempts(s) {
+    var found = [];
+    var jobs = [];
+    h264Codecs(s).forEach(function (codec) {
+      [null, 'prefer-software'].forEach(function (mode) { jobs.push({ codec: codec, mode: mode }); });
+    });
+    var next = function (i) {
+      if (i >= jobs.length) return Promise.resolve(found.slice(0, 4)); // tối đa 4 cách (hai mức đầu): các mức cao hơn chỉ khác giới hạn kích thước
+      var base = { codec: jobs[i].codec, width: s.width, height: s.height, bitrate: s.bps, framerate: s.fps };
+      if (jobs[i].mode) base.hardwareAcceleration = jobs[i].mode;
+      var wanted = Object.assign({ avc: { format: 'avc' } }, base);
+      return Promise.resolve(window.VideoEncoder.isConfigSupported(wanted)).then(function (result) {
+        if (result && result.supported) {
+          var avc = !!(result.config && result.config.avc && result.config.avc.format === 'avc');
+          found.push({ config: avc ? wanted : base, avcFormat: avc ? 'avc' : 'annexb', software: jobs[i].mode === 'prefer-software' });
+        }
+        return next(i + 1);
+      }, function () { return next(i + 1); });
+    };
+    return next(0);
+  }
+
   function probeH264() {
     h264Ok = false;
     if (!frameEncoderAvailable()) { updateVideoFormats(); return; }
@@ -3010,6 +3034,7 @@
     var step = function () {
       if (failure) throw failure;
       if (frameAbort) throw new Error('Đã hủy xuất video.');
+      if (typeof encoder.encodeQueueSize === 'number' && encoder.encodeQueueSize > 12) return sleep(4).then(step); // bộ mã hóa chưa theo kịp: chờ, đừng dồn khung (dồn quá dễ gây Encoding error)
       var stop = Math.min(total, i + 6);
       for (; i < stop; i++) {
         drawTimelineFrame(i / s.fps, s);
@@ -3063,30 +3088,52 @@
   function encodeMp4InBrowser(s) {
     recording = true;
     setStatus('Đang dựng video MP4 (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
-    pickH264Config(s).then(function (choice) {
-      if (!choice) {
+    pickH264Attempts(s).then(function (attempts) {
+      if (attempts.length === 0) {
         if (!ffmpegOk) throw new Error('trình duyệt không mã hóa được H.264 ở kích thước này. Hãy giảm kích thước hoặc chọn WebM.');
         recording = false;
         exportMp4(s);
         return null;
       }
-      return encodeFramesWith(s, choice).then(function (result) {
-        // Nhận dạng định dạng gói theo kết quả thật: có cấu hình avcC kèm theo là gói có tiền tố độ dài (avc); không có thì là Annex B (mã bắt đầu 00 00 01).
-        var avcFormat = result.description ? 'avc' : 'annexb';
-        var muxed;
-        if (avcFormat === 'avc') {
-          if (result.description.length < 7 || (result.description[4] & 3) !== 3) throw new Error('bộ mã hóa không cho cấu hình H.264 (avcC) hợp lệ.');
-          muxed = { samples: result.chunks, avcC: result.description };
-        } else {
-          muxed = VGDMp4.fromAnnexB(result.chunks);
+      // Thử lần lượt từng cách; một cách báo lỗi (Encoding error...) thì thử cách kế, hết cách thì ffmpeg đi kèm (nếu có), không thì báo lỗi.
+      var attempt = function (index) {
+        return encodeFramesWith(s, attempts[index]).catch(function (error) {
+          if (frameAbort) throw error; // người dùng Hủy: không thử lại
+          if (index + 1 < attempts.length) {
+            setStatus('Bộ mã hóa H.264 báo lỗi (' + (error && error.message ? error.message : error) + '), thử cách khác (' + (index + 2) + ' / ' + attempts.length + ')...');
+            return attempt(index + 1);
+          }
+          if (ffmpegOk) return null; // chuyển sang ffmpeg đi kèm
+          throw new Error((error && error.message ? error.message : error) + ' (đã thử ' + attempts.length + ' cách mã hóa H.264). Hãy chọn WebM, hoặc giảm kích thước và khung hình.');
+        });
+      };
+      return attempt(0).then(function (result) {
+        if (result === null) {
+          recording = false;
+          exportMp4(s);
+          return null;
         }
-        var bytes = VGDMp4.build({ samples: muxed.samples, width: s.width, height: s.height, fps: s.fps, avcC: muxed.avcC });
-        videoRun.bytes = bytes.length;
-        videoRun.chunks = result.chunks.length;
-        videoRun.avcFormat = avcFormat;
-        finishVideo(s, new Blob([bytes], { type: 'video/mp4' }), 'mp4', ', H.264, ' + s.fps + ' khung/giây đủ khung');
+        return finishMp4(s, result);
       });
     }).catch(function (error) { videoFailed(s, error); });
+  }
+
+  // Ghép gói H.264 đã mã hóa thành MP4 và lưu.
+  function finishMp4(s, result) {
+    // Nhận dạng định dạng gói theo kết quả thật: có cấu hình avcC kèm theo là gói có tiền tố độ dài (avc); không có thì là Annex B (mã bắt đầu 00 00 01).
+    var avcFormat = result.description ? 'avc' : 'annexb';
+    var muxed;
+    if (avcFormat === 'avc') {
+      if (result.description.length < 7 || (result.description[4] & 3) !== 3) throw new Error('bộ mã hóa không cho cấu hình H.264 (avcC) hợp lệ.');
+      muxed = { samples: result.chunks, avcC: result.description };
+    } else {
+      muxed = VGDMp4.fromAnnexB(result.chunks);
+    }
+    var bytes = VGDMp4.build({ samples: muxed.samples, width: s.width, height: s.height, fps: s.fps, avcC: muxed.avcC });
+    videoRun.bytes = bytes.length;
+    videoRun.chunks = result.chunks.length;
+    videoRun.avcFormat = avcFormat;
+    finishVideo(s, new Blob([bytes], { type: 'video/mp4' }), 'mp4', ', H.264, ' + s.fps + ' khung/giây đủ khung');
   }
 
   // Quay theo thời gian thực bằng MediaRecorder (MP4, hoặc máy không có WebCodecs): khung vẽ chậm hơn thời gian cho phép thì bị rớt.
