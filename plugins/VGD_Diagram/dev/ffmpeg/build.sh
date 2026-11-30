@@ -4,7 +4,7 @@
 #   mac-arm64  -> ffmpeg (arm64), mã hóa h264_videotoolbox. Dựng trên macOS.
 #   mac-x86_64 -> ffmpeg (x86_64), mã hóa h264_videotoolbox. Dựng trên macOS.
 # Dùng: bash dev/ffmpeg/build.sh <win|mac-arm64|mac-x86_64> <thư mục ra>
-# Không có x264, không có thư viện ngoài (trừ zlib), không có mạng: giấy phép LGPL 2.1 trở lên.
+# Bản Windows liên kết kiểu cửa sổ (-mwindows): chạy từ SketchUp không bật cửa sổ đen. Không có x264, không có thư viện ngoài (trừ zlib), không có mạng: giấy phép LGPL 2.1 trở lên.
 set -euo pipefail
 
 FFMPEG_VERSION=7.1.1
@@ -33,7 +33,7 @@ case "$TARGET" in
     ../ffmpeg-${FFMPEG_VERSION}/configure "${COMMON[@]}" \
       --enable-cross-compile --cross-prefix=x86_64-w64-mingw32- --arch=x86_64 --target-os=mingw32 \
       --enable-mediafoundation --enable-w32threads --enable-encoder=h264_mf \
-      --enable-lto --extra-cflags=-Os --extra-ldflags=-static
+      --enable-lto --extra-cflags=-Os --extra-ldflags="-static -mwindows"
     BIN=ffmpeg.exe
     ;;
   mac-arm64|mac-x86_64)
