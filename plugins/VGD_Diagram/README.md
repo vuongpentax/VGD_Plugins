@@ -1,8 +1,17 @@
-# VGD Diagram 0.19.0-beta.12
+# VGD Diagram 0.19.0-beta.13
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.13 (thao tác xem 3D giống SketchUp).** Thay đổi so với 0.19.0-beta.12. Chưa xác minh trong SketchUp thật; chạy thử trong Chromium bằng chuột giả lập.
+
+- **Chuột giữa kéo = xoay** quanh tâm nhìn; **Shift + chuột giữa kéo = pan** (dời tâm nhìn, mô hình đi theo con trỏ); **cuộn = zoom về phía con trỏ** (điểm dưới con trỏ đứng yên); **nhấp đúp chuột giữa = xem vừa toàn bộ** (tâm nhìn về giữa mô hình, độ xa về mặc định, giữ góc đang xem). Rê chuột lên khung 3D để xem gợi ý.
+- **Chuột trái không còn xoay** (giống SketchUp): chỉ để bấm chọn khi đặt thứ tự bằng cách bấm trên 3D. **Máy không có chuột giữa (laptop, bàn di chuột) hiện chưa xoay hay pan được**; cần phím thay thế thì báo để làm tiếp.
+- **Xoay không bị chặn góc dọc:** kéo qua đỉnh thì camera lật đầu liền mạch (trước đây dừng ở gần đỉnh).
+- Chọn một góc nhìn có sẵn (ô Góc nhìn) đưa tâm nhìn về giữa mô hình, nên pan xong không bị lạc. Ảnh và video xuất vẫn tự căn vừa toàn bộ theo góc đang xem; pan và zoom không đổi khung xuất.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 508 (kéo trái không xoay, giữa xoay, Shift + giữa pan đúng quãng, zoom về phía con trỏ, lật qua đỉnh và về lại, nhấp đúp, bấm rồi kéo ngay không bị coi là nhấp đúp). Đã thử bỏ phần zoom về phía con trỏ: test bắt được.
+- **Chưa xác minh:** cảm giác tốc độ xoay và pan trên SketchUp thật; chuột giữa trong hộp thoại của SketchUp có nhận đủ sự kiện không (một số chuột / trình điều khiển gửi chuột giữa theo cách khác).
 
 **0.19.0-beta.12 (hiệu ứng phụ Rotate và Bounce).** Thay đổi so với 0.19.0-beta.11. Chưa xác minh trong SketchUp thật; chạy thử trong Chromium (WebGL swiftshader).
 

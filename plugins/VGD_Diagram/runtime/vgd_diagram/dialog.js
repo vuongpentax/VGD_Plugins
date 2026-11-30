@@ -690,6 +690,7 @@
       center: new THREE.Vector3(),
       target: new THREE.Vector3(),
       dist: 5000,
+      home: 5000,   // độ xa mặc định (xem vừa toàn bộ)
       theta: 0.8,
       phi: 1.1
     };
@@ -713,32 +714,116 @@
     updateFrame();
   }
 
+  // Thao tác xem giống SketchUp: chuột giữa kéo = xoay, Shift + chuột giữa kéo = pan, cuộn = zoom về phía con trỏ,
+  // nhấp đúp chuột giữa = xem vừa toàn bộ. Chuột trái chỉ để bấm chọn (khi đặt thứ tự), không xoay.
+  var ORBIT_SPEED = 0.008;       // radian mỗi pixel
+  var DOUBLE_CLICK_MS = 400;     // hai lần bấm chuột giữa cách nhau không quá thời gian này là nhấp đúp
+  var TWO_PI = Math.PI * 2;
+
+  // Hai trục của màn hình trong không gian 3D và nửa chiều cao / rộng của mặt phẳng đi qua tâm nhìn (ở độ xa hiện tại).
+  function viewAxes() {
+    var c = view.camera;
+    c.updateMatrixWorld();
+    var halfHeight = view.dist * Math.tan(c.fov * Math.PI / 360);
+    return {
+      right: new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0),
+      up: new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1),
+      halfHeight: halfHeight,
+      halfWidth: halfHeight * c.aspect
+    };
+  }
+
+  // Xoay quanh tâm nhìn. Góc dọc không bị chặn: qua đỉnh thì camera lật đầu (xem placeCamera), nên chiều kéo ngang phải đảo cho hình vẫn đi theo chuột.
+  function orbitView(dx, dy) {
+    var flipped = Math.sin(view.phi) < 0 ? -1 : 1;
+    view.theta -= dx * ORBIT_SPEED * flipped;
+    var phi = (view.phi - dy * ORBIT_SPEED) % TWO_PI;
+    view.phi = phi < 0 ? phi + TWO_PI : phi;
+  }
+
+  // Pan: dời tâm nhìn trong mặt phẳng màn hình sao cho mô hình ở độ sâu của tâm đi đúng bằng quãng chuột kéo.
+  function panView(dx, dy) {
+    var axes = viewAxes();
+    var perPixel = 2 * axes.halfHeight / Math.max(1, canvas.clientHeight);
+    view.target.addScaledVector(axes.right, -dx * perPixel).addScaledVector(axes.up, dy * perPixel);
+  }
+
+  // Zoom về phía con trỏ: điểm trên mặt phẳng tâm nhìn đang nằm dưới con trỏ vẫn nằm dưới con trỏ sau khi đổi độ xa.
+  function zoomAt(event, factor) {
+    var next = clamp(view.dist * factor, 50, 1e6);
+    var applied = next / view.dist;
+    var rect = canvas.getBoundingClientRect();
+    var nx = (event.clientX - rect.left) / Math.max(1, rect.width) * 2 - 1;
+    var ny = 1 - (event.clientY - rect.top) / Math.max(1, rect.height) * 2;
+    var axes = viewAxes();
+    var offset = axes.right.multiplyScalar(nx * axes.halfWidth).addScaledVector(axes.up, ny * axes.halfHeight);
+    view.target.addScaledVector(offset, 1 - applied);
+    view.dist = next;
+  }
+
+  // Xem vừa toàn bộ: tâm nhìn về giữa mô hình, độ xa về mặc định; giữ nguyên góc đang xem.
+  function zoomExtents() {
+    view.target.copy(view.center);
+    view.dist = view.home;
+  }
+
   function bindOrbit() {
-    var drag = null;
+    var drag = null;     // đang giữ chuột giữa: {x, y, startX, startY, moved}
+    var press = null;    // đang giữ chuột trái (để biết là bấm hay kéo)
+    var lastClick = null; // lần bấm chuột giữa gần nhất mà không kéo: {time, x, y}; hai lần bấm liền nhau là nhấp đúp
+    // Chuột giữa mặc định bật cuộn tự động của trình duyệt: chặn.
+    canvas.addEventListener('mousedown', function (event) { if (event.button === 1) event.preventDefault(); });
+    canvas.addEventListener('auxclick', function (event) { if (event.button === 1) event.preventDefault(); });
     canvas.addEventListener('pointerdown', function (event) {
-      drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
-      canvas.setPointerCapture(event.pointerId);
+      if (event.button === 1) {
+        event.preventDefault();
+        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+      } else if (event.button === 0) {
+        press = { startX: event.clientX, startY: event.clientY, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+      }
     });
     canvas.addEventListener('pointermove', function (event) {
-      if (!drag) {
-        if (pickMode) hoverPick(event);
-        return;
+      if (drag) {
+        var dx = event.clientX - drag.x;
+        var dy = event.clientY - drag.y;
+        if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) drag.moved = true;
+        if (event.shiftKey) panView(dx, dy);
+        else orbitView(dx, dy);
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+      } else if (press) {
+        if (Math.hypot(event.clientX - press.startX, event.clientY - press.startY) > 4) press.moved = true;
+      } else if (pickMode) {
+        hoverPick(event);
       }
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) drag.moved = true;
-      view.theta -= (event.clientX - drag.x) * 0.008;
-      view.phi = clamp(view.phi - (event.clientY - drag.y) * 0.008, 0.05, Math.PI - 0.05);
-      drag.x = event.clientX;
-      drag.y = event.clientY;
     });
     canvas.addEventListener('pointerup', function (event) {
-      var finished = drag;
-      drag = null;
-      if (pickMode && finished && !finished.moved) pickAt(event); // bấm (không kéo) thì đặt thứ tự
+      if (event.button === 1) {
+        // Nhấp đúp = hai lần bấm (không kéo) liền nhau, nhận ở lần nhả thứ hai: bấm xong rồi kéo ngay không bị coi là nhấp đúp.
+        var now = performance.now();
+        if (drag && !drag.moved) {
+          if (lastClick && now - lastClick.time < DOUBLE_CLICK_MS && Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 6) {
+            lastClick = null;
+            zoomExtents();
+          } else {
+            lastClick = { time: now, x: event.clientX, y: event.clientY };
+          }
+        } else {
+          lastClick = null;
+        }
+        drag = null;
+      } else if (event.button === 0) {
+        var finished = press;
+        press = null;
+        if (pickMode && finished && !finished.moved) pickAt(event); // bấm (không kéo) thì đặt thứ tự
+      }
     });
-    canvas.addEventListener('pointercancel', function () { drag = null; });
+    canvas.addEventListener('pointercancel', function () { drag = null; press = null; });
     canvas.addEventListener('wheel', function (event) {
       event.preventDefault();
-      view.dist = clamp(view.dist * Math.exp(event.deltaY * 0.001), 50, 1e6);
+      zoomAt(event, Math.exp(event.deltaY * 0.001));
     }, { passive: false });
   }
 
@@ -751,6 +836,7 @@
       t.y + d * Math.sin(view.phi) * Math.sin(view.theta),
       t.z + d * Math.cos(view.phi)
     );
+    c.up.set(0, 0, Math.sin(view.phi) < 0 ? -1 : 1); // qua đỉnh (góc dọc quá 180 độ) thì camera lật đầu: giữ hình liền mạch
     c.lookAt(t);
   }
 
@@ -1494,6 +1580,7 @@
     // Lùi camera đủ xa để mô hình vẫn vừa khung khi đã tách rời hết.
     view.span = box.getSize(new THREE.Vector3()).length();
     view.dist = Math.max(view.span * 2.3, 500);
+    view.home = view.dist;
     setViewMessage(data.truncated ? 'Mô hình quá lớn: chỉ hiện một phần hình học.' : '');
     partKeys = null;
     updatePlayButton();
@@ -1669,6 +1756,7 @@
       if (theta === undefined || !view) return;
       view.theta = theta;
       view.phi = PRESET_PHI;
+      view.target.copy(view.center); // sau khi pan, góc có sẵn đưa mô hình về giữa khung
     });
   }
   bindExplodeControls();
@@ -3768,6 +3856,8 @@
         return { id: part.id, x: (point.x + 1) / 2 * canvas.clientWidth, y: (1 - point.y) / 2 * canvas.clientHeight };
       }) : [],
       // Vị trí camera so với tâm nhìn, và độ dịch chuyển của từng cụm khi tách hết (100 %).
+      viewState: view ? { theta: view.theta, phi: view.phi, dist: view.dist, home: view.home, target: view.target.toArray(), center: view.center.toArray(),
+        upZ: view.camera.up.z, camera: view.camera.position.toArray() } : null,
       camera: view ? [
         view.camera.position.x - view.target.x,
         view.camera.position.y - view.target.y,

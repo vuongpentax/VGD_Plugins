@@ -869,7 +869,7 @@ function check(name, ok) {
   await page.mouse.down();
   await page.mouse.move(box3d.x + spot.x + 40, box3d.y + spot.y + 25, { steps: 4 });
   await page.mouse.up();
-  check('bấm 3D: kéo để xoay không bị tính là bấm chọn', (await table()).unassigned.join(',') === 'Chân');
+  check('bấm 3D: kéo chuột trái (không phải bấm) không bị tính là bấm chọn', (await table()).unassigned.join(',') === 'Chân');
   await clickPart(0);
   check('bấm 3D: bấm lại cấu kiện đã có thứ tự thì chuyển nó xuống bước mới ở cuối', stepsText(await table()) === 'Hông+Nóc | Cánh | Đáy');
   await page.locator('#click-mode').click();
@@ -1300,14 +1300,14 @@ function check(name, ok) {
     check('góc xuất: ' + name + ' → 4 góc chuẩn vẫn theo trục (trước = [0,-1,0], iso = [1,-1,1])',
       nearDir(log2.find((e) => e.key === 'truoc').dir, [0, -1, 0]) && nearDir(log2.find((e) => e.key === 'iso').dir, [0.577, -0.577, 0.577]));
   }
-  // Xoay tay (kéo chuột) cũng được tính là góc đang xem
+  // Xoay tay (kéo chuột giữa) cũng được tính là góc đang xem
   const stageBox = await page.locator('.view-stage').boundingBox();
   const cx = stageBox.x + stageBox.width / 2;
   const cy = stageBox.y + stageBox.height / 2;
   await page.mouse.move(cx, cy);
-  await page.mouse.down();
+  await page.mouse.down({ button: 'middle' });
   await page.mouse.move(cx + 120, cy + 10, { steps: 6 });
-  await page.mouse.up();
+  await page.mouse.up({ button: 'middle' });
   await exportShots();
   const dragged = await page.evaluate(() => window.VGD.__debug().exportLog.find((e) => e.key === 'gocxem').dir);
   check('góc xuất: xoay tay trong khung 3D rồi xuất thì ảnh theo góc vừa xoay (khác góc đã chọn trước đó)', !nearDir(dragged, expectedDir(-3 * Math.PI / 4, 1.1)) && Math.abs(Math.hypot(...dragged) - 1) < 0.01);
@@ -1324,6 +1324,117 @@ function check(name, ok) {
   }
   check('tự căn: mọi hướng và tỉ lệ đều trọn trong khung (không cắt)', fitOk);
   check('tự căn: hình lấp đầy trên 80 % một chiều của khung (không quá nhỏ)', fitFull);
+
+  // ---- Thao tác xem giống SketchUp: chuột giữa xoay, Shift + chuột giữa pan, cuộn zoom về phía con trỏ, nhấp đúp chuột giữa xem vừa ----
+  await page.evaluate((d) => window.VGD.onTree(d), oneTree);
+  await page.evaluate((d) => window.VGD.onScene(d), scene);
+  await page.waitForTimeout(150);
+  const navState = () => page.evaluate(() => window.VGD.__debug().viewState);
+  const navScreen = () => page.evaluate(() => window.VGD.__debug().screen);
+  const navBox = await page.locator('.view-stage').boundingBox();
+  const ncx = navBox.x + navBox.width / 2;
+  const ncy = navBox.y + navBox.height / 2;
+  const nvSameVec = (a, b, eps = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < eps);
+  const nvHome = await navState();
+  let nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down();
+  await page.mouse.move(ncx + 90, ncy + 60, { steps: 5 });
+  await page.mouse.up();
+  let nvAfter = await navState();
+  check('xem 3D: kéo chuột TRÁI không xoay, không dời, không zoom (chuột trái chỉ để chọn, như SketchUp)',
+    nvAfter.theta === nvNs.theta && nvAfter.phi === nvNs.phi && nvAfter.dist === nvNs.dist && nvSameVec(nvAfter.target, nvNs.target), JSON.stringify([nvNs, nvAfter]));
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(ncx + 90, ncy + 40, { steps: 5 });
+  await page.mouse.up({ button: 'middle' });
+  nvAfter = await navState();
+  check('xem 3D: kéo chuột GIỮA xoay quanh tâm (đổi góc ngang và dọc, không đổi tâm nhìn và độ xa)',
+    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && Math.abs(nvAfter.phi - nvNs.phi) > 0.1 && nvAfter.dist === nvNs.dist && nvSameVec(nvAfter.target, nvNs.target), JSON.stringify([nvNs, nvAfter]));
+  nvNs = await navState();
+  let nvBeforeShot = await navScreen();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(ncx + 80, ncy - 50, { steps: 6 });
+  await page.mouse.up({ button: 'middle' });
+  await page.keyboard.up('Shift');
+  nvAfter = await navState();
+  let nvAfterShot = await navScreen();
+  const nvShiftX = nvAfterShot.reduce((sum, p, i) => sum + (p.x - nvBeforeShot[i].x), 0) / nvAfterShot.length;
+  const nvShiftY = nvAfterShot.reduce((sum, p, i) => sum + (p.y - nvBeforeShot[i].y), 0) / nvAfterShot.length;
+  check('xem 3D: Shift + chuột giữa là pan: góc và độ xa giữ nguyên, tâm nhìn dời',
+    nvAfter.theta === nvNs.theta && nvAfter.phi === nvNs.phi && nvAfter.dist === nvNs.dist && !nvSameVec(nvAfter.target, nvNs.target, 1e-6), JSON.stringify([nvNs, nvAfter]));
+  check('xem 3D: pan làm mô hình đi theo con trỏ (kéo sang phải 80 px, lên 50 px thì hình dời khoảng đó)',
+    nvShiftX > 80 * 0.75 && nvShiftX < 80 * 1.25 && nvShiftY < -50 * 0.75 && nvShiftY > -50 * 1.25, JSON.stringify([nvShiftX, nvShiftY]));
+  // Cuộn: zoom về phía con trỏ. Lấy cấu kiện xa tâm khung nhất làm điểm đặt con trỏ.
+  nvBeforeShot = await navScreen();
+  nvNs = await navState();
+  const nvFarthest = nvBeforeShot.map((p, i) => ({ i, r: Math.hypot(p.x - navBox.width / 2, p.y - navBox.height / 2) })).sort((a, b) => b.r - a.r)[0];
+  const nvCursorX = navBox.x + nvBeforeShot[nvFarthest.i].x;
+  const nvCursorY = navBox.y + nvBeforeShot[nvFarthest.i].y;
+  await page.mouse.move(nvCursorX, nvCursorY);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(120);
+  nvAfter = await navState();
+  nvAfterShot = await navScreen();
+  const nvDrift = Math.hypot(nvAfterShot[nvFarthest.i].x - nvBeforeShot[nvFarthest.i].x, nvAfterShot[nvFarthest.i].y - nvBeforeShot[nvFarthest.i].y);
+  check('xem 3D: cuộn lên thì zoom vào (đến gần hơn)', nvAfter.dist < nvNs.dist * 0.85, JSON.stringify([nvNs.dist, nvAfter.dist]));
+  check('xem 3D: zoom về phía con trỏ: cấu kiện dưới con trỏ gần như đứng yên trên màn hình (khác zoom về giữa khung sẽ trôi xa)',
+    nvFarthest.r > 40 && nvDrift < nvFarthest.r * 0.15 + 6, JSON.stringify({ r: nvFarthest.r, nvDrift }));
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(120);
+  let nvZoomedOut = await navState();
+  check('xem 3D: cuộn xuống thì zoom ra, độ xa giới hạn trong 50 đến 1.000.000', nvZoomedOut.dist > nvAfter.dist && nvZoomedOut.dist >= 50 && nvZoomedOut.dist <= 1e6);
+  // Xoay lật qua đỉnh, không bị chặn góc dọc
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(ncx, ncy - 500, { steps: 10 });
+  await page.mouse.up({ button: 'middle' });
+  nvAfter = await navState();
+  check('xem 3D: kéo dọc đủ xa thì xoay lật qua đỉnh (góc dọc vượt 180 độ, không bị chặn), camera lật đầu nhưng vẫn hợp lệ',
+    nvAfter.phi > Math.PI && nvAfter.phi < 2 * Math.PI && nvAfter.upZ === -1 && nvAfter.camera.every(Number.isFinite), JSON.stringify(nvAfter));
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(ncx, ncy + 500, { steps: 10 });
+  await page.mouse.up({ button: 'middle' });
+  nvAfter = await navState();
+  check('xem 3D: kéo ngược lại thì lật về phía cũ (camera dựng đứng lại)', nvAfter.upZ === 1 && nvAfter.phi >= 0 && nvAfter.phi < Math.PI, JSON.stringify(nvAfter.phi));
+  // Nhấp đúp chuột giữa: xem vừa toàn bộ, giữ góc đang xem
+  await page.keyboard.down('Shift');
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(ncx + 100, ncy + 30, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await page.keyboard.up('Shift');
+  nvNs = await navState();
+  check('xem 3D: trước khi nhấp đúp, tâm nhìn đang lệch khỏi giữa mô hình (đã pan)', !nvSameVec(nvNs.target, nvNs.center, 1e-6), JSON.stringify(nvNs));
+  await page.mouse.click(ncx, ncy, { button: 'middle' });
+  await page.mouse.click(ncx, ncy, { button: 'middle' });
+  await page.waitForTimeout(100);
+  nvAfter = await navState();
+  check('xem 3D: nhấp đúp chuột giữa đưa tâm nhìn về giữa mô hình và độ xa về mặc định, giữ nguyên góc đang xem',
+    nvSameVec(nvAfter.target, nvAfter.center) && nvAfter.dist === nvAfter.home && nvAfter.theta === nvNs.theta && nvAfter.phi === nvNs.phi, JSON.stringify({ nvNs, nvAfter }));
+  await page.mouse.click(ncx, ncy, { button: 'middle' });
+  await page.waitForTimeout(500);
+  await page.mouse.click(ncx, ncy, { button: 'middle' });
+  nvAfter = await navState();
+  check('xem 3D: hai lần bấm chuột giữa cách nhau lâu không tính là nhấp đúp (không làm gì)', nvAfter.dist === nvAfter.home && nvSameVec(nvAfter.target, nvAfter.center));
+  // Chọn góc nhìn có sẵn thì đưa tâm nhìn về giữa mô hình (sau khi pan không bị lạc)
+  await page.keyboard.down('Shift');
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(ncx - 120, ncy - 40, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await page.keyboard.up('Shift');
+  nvNs = await navState();
+  const otherView = (await page.locator('#viewpoint').inputValue()) === 'front_left' ? 'back_right' : 'front_left'; // phải chọn góc khác góc đang chọn thì mới có sự kiện đổi
+  await page.selectOption('#viewpoint', otherView);
+  await page.waitForTimeout(100);
+  nvAfter = await navState();
+  check('xem 3D: chọn góc nhìn có sẵn sau khi pan thì tâm nhìn về giữa mô hình', !nvSameVec(nvNs.target, nvNs.center, 1e-6) && nvSameVec(nvAfter.target, nvAfter.center), JSON.stringify([nvNs.target, nvAfter.target]));
+  check('xem 3D: kéo chuột giữa không làm trang cuộn tự động (mousedown giữa bị chặn mặc định)',
+    await page.evaluate(() => { const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 1 }); document.getElementById('view').dispatchEvent(e); return e.defaultPrevented; }));
 
   // Video dựng từng khung (WebCodecs): đủ số khung theo khung/giây, đúng kích thước và thời lượng, đúng góc đang xem
   await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
