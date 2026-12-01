@@ -72,5 +72,16 @@
     return saved === 'dark' || (!saved && systemIsDark()) ? 'dark' : 'light';
   }
 
+  // Khóa chuột phải: hộp thoại không dùng menu mặc định của trình duyệt (Tải lại, Kiểm tra...), nên chặn.
+  // Giữ menu trong ô nhập (Sao chép / Dán). Plugin có menu chuột phải riêng vẫn chạy bình thường: handler ở phần tử của nó
+  // tự gọi preventDefault và hiện menu; handler này ở cấp tài liệu chỉ thêm một lần preventDefault, không dừng sự kiện.
+  if (global.document && global.document.addEventListener) {
+    global.document.addEventListener('contextmenu', function (event) {
+      var target = event.target;
+      if (target && target.closest && target.closest('input, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+    });
+  }
+
   global.VGDTheme = { start: start, apply: apply, current: current };
 })(window);
