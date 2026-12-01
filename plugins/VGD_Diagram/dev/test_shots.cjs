@@ -163,5 +163,23 @@ check('camera: scene bị thiếu trong giữa chuỗi thì bỏ qua shot đó, 
   assert.strictEqual(e.sceneId, 'a');
 });
 
+check('easing camera: mặc định ease_in_out; giá trị lạ về mặc định; setEase nhận bốn kiểu, từ chối kiểu lạ', () => {
+  const list = three();
+  assert.strictEqual(H.find(list, list[0].id).ease, 'ease_in_out');
+  assert.strictEqual(H.normalize({ scene: 'a', ease: 'bay_vu_vu' }).ease, 'ease_in_out');
+  ['linear', 'ease_in', 'ease_out', 'ease_in_out'].forEach((name) => assert.strictEqual(H.find(H.setEase(list, list[1].id, name).shots, list[1].id).ease, name, name));
+  assert.strictEqual(H.setEase(list, list[1].id, 'x').ok, false);
+  assert.strictEqual(H.setEase(list, 'khong-co', 'linear').ok, false);
+});
+
+check('easing camera: giữa thời gian chuyển (shot b: dist 1000 -> 3000, chuyển 2 giây từ giây 4): linear 2000 (đều), ease_in 1500 (chậm đầu), ease_out 2500 (chậm cuối), ease_in_out 2000', () => {
+  const at = (name, t) => H.evaluate(H.setEase(three(), 'sh2', name).shots, scenes, t).camera.dist;
+  assert.ok(near(at('linear', 5), 2000) && near(at('linear', 4.5), 1500));
+  assert.ok(near(at('ease_in', 5), 1500));
+  assert.ok(near(at('ease_out', 5), 2500));
+  assert.ok(near(at('ease_in_out', 5), 2000));
+  ['linear', 'ease_in', 'ease_out', 'ease_in_out'].forEach((name) => { assert.ok(near(at(name, 4), 1000), name + ' đầu'); assert.ok(near(at(name, 6), 3000), name + ' cuối'); });
+});
+
 console.log('\n' + (failed === 0 ? 'TẤT CẢ ĐẠT (' + passed + ')' : 'CÓ ' + failed + ' LỖI / ' + passed + ' đạt'));
 process.exit(failed === 0 ? 0 : 1);

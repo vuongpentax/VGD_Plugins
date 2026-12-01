@@ -419,6 +419,46 @@ check('mẫu: danh sách có Drop, Rise, Fly in, Ascend, Descend, Fly out; Drop 
   assert.deepStrictEqual([S.TEMPLATES.fly_out.dir, S.TEMPLATES.fly_out.out], ['radial', true]);
 });
 
+check('Pop In / Pop Out: mẫu co giãn tại chỗ (dir scale), Pop In đi vào, Pop Out rời đi; mọi mẫu cũ không đổi hệ số phóng', () => {
+  assert.deepStrictEqual([S.TEMPLATES.pop_in.dir, S.TEMPLATES.pop_in.out], ['scale', false]);
+  assert.deepStrictEqual([S.TEMPLATES.pop_out.dir, S.TEMPLATES.pop_out.out], ['scale', true]);
+  assert.strictEqual(S.normalize({ members: [], template: 'pop_in' }).template, 'pop_in');
+  ['part', 'drop', 'rise', 'fly_in', 'ascend', 'descend', 'fly_out'].forEach((id) => [0, 0.3, 1].forEach((p) => assert.strictEqual(S.popScale(seg({ template: id }), p), 1, id)));
+  assert.ok(near(S.popScale(seg({ template: 'pop_in' }), 0.25), 0.25) && near(S.popScale(seg({ template: 'pop_out' }), 0.25), 0.75));
+  assert.ok(S.popScale(seg({ template: 'pop_in' }), 0) > 0, 'không về đúng 0 (ma trận suy biến)');
+  assert.ok(S.popScale(seg({ template: 'pop_out' }), 1) > 0 && S.popScale(seg({ template: 'pop_out' }), 1) < 0.01);
+});
+
+check('Pop In / Pop Out: evaluate cho scale tăng 0 -> 1 / giảm 1 -> 0 theo tiến độ (easing đều), không dịch chuyển (offsetFactor vẫn theo vào / ra)', () => {
+  const pin = seg({ template: 'pop_in', easing: 'linear', interval: 1, members: [1], start: 0, duration: 4 });
+  const pout = seg({ template: 'pop_out', easing: 'linear', interval: 1, members: [1], start: 0, duration: 4 });
+  assert.ok(S.evaluate(pin, 0, null)[1].scale < 0.01);
+  assert.ok(near(S.evaluate(pin, 2, null)[1].scale, 0.5));
+  assert.ok(near(S.evaluate(pin, 4, null)[1].scale, 1));
+  assert.ok(near(S.evaluate(pout, 0, null)[1].scale, 1));
+  assert.ok(near(S.evaluate(pout, 2, null)[1].scale, 0.5));
+  assert.ok(S.evaluate(pout, 4, null)[1].scale < 0.01);
+  assert.ok(near(S.offsetFactor(pin, 0.5), 0.5) && near(S.offsetFactor(pout, 0.5), 0.5));
+});
+
+check('Pop In kèm Bounce: sau khi vào chỗ lắp vẫn nhún (hệ số nhân với cỡ 1); Pop Out không nhún', () => {
+  const pin = seg({ template: 'pop_in', bounce: true, easing: 'linear', interval: 0, members: [1], start: 0, duration: 4 });
+  assert.ok(S.evaluate(pin, 4.15, null)[1].scale > 1.07);
+  const pout = seg({ template: 'pop_out', bounce: true, easing: 'linear', interval: 0, members: [1], start: 0, duration: 4 });
+  assert.ok(S.evaluate(pout, 4.15, null)[1].scale < 0.01);
+});
+
+check('Ease In: có trong danh sách easing, đi chậm lúc đầu (nửa thời gian mới đi 25 %), setMotion nhận, giá trị lạ vẫn bị từ chối', () => {
+  assert.ok(S.EASINGS.indexOf('ease_in') !== -1);
+  const e = seg({ easing: 'ease_in', interval: 1, members: [1], start: 0, duration: 4 });
+  assert.strictEqual(e.easing, 'ease_in');
+  assert.ok(near(S.evaluate(e, 2, null)[1].progress, 0.25), String(S.evaluate(e, 2, null)[1].progress));
+  assert.ok(near(S.evaluate(e, 4, null)[1].progress, 1));
+  const r = T.add([], [1], 0, 0);
+  assert.ok(T.setMotion(r.segments, r.id, { easing: 'ease_in' }).ok);
+  assert.strictEqual(T.setMotion(r.segments, r.id, { easing: 'ease_vo_van' }).ok, false);
+});
+
 check('mẫu: hệ số dịch khỏi chỗ lắp: mẫu đi vào giảm 1 -> 0, mẫu rời đi tăng 0 -> 1', () => {
   const into = S.normalize({ members: [1], template: 'drop' });
   const away = S.normalize({ members: [1], template: 'ascend' });

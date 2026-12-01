@@ -1895,6 +1895,7 @@
   // các mẫu khác tự có hướng (lên, xuống, từ tâm ra) và khoảng cách tự động.
   function templateOffset(part, seg, factor) {
     var template = seg ? VGDSegments.TEMPLATES[seg.template] : null;
+    if (template && template.dir === 'scale') return new THREE.Vector3(); // Pop In / Pop Out: không dịch chỗ, chỉ phóng / thu
     if (!template || template.dir === null) return explodedOffset(part, factor);
     if (factor <= 0) return new THREE.Vector3();
     var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
@@ -1904,7 +1905,7 @@
   // Khoảng cách bay tự tính (mm) lớn nhất trong các cấu kiện của segment: giá trị khởi đầu khi người dùng bỏ ô Tự động.
   function autoDistanceOf(seg) {
     var template = VGDSegments.TEMPLATES[seg.template];
-    if (!view || !template || template.dir === null) return 0;
+    if (!view || !template || template.dir === null || template.dir === 'scale') return 0;
     var biggest = 0;
     view.parts.forEach(function (part) {
       if (seg.members.indexOf(keyOfPart(part)) === -1) return;
@@ -1932,7 +1933,7 @@
         scale = hit.state.scale;
         if (visible && hit.state.progress > 0 && hit.state.progress < 1) {
           pose.flying.push(part);
-          if (hit.state.progress < ARROW_UNTIL && !VGDSegments.TEMPLATES[hit.seg.template].out) pose.arrowing.push(part);
+          if (hit.state.progress < ARROW_UNTIL && !VGDSegments.TEMPLATES[hit.seg.template].out && VGDSegments.TEMPLATES[hit.seg.template].dir !== 'scale') pose.arrowing.push(part); // Pop không bay nên không có mũi tên
         }
       }
       part.mesh.position.copy(part.center).add(templateOffset(part, hit ? hit.seg : null, factor));
@@ -3435,13 +3436,13 @@
     tlReverse.checked = seg.reverse;
     tlInterval.value = String(seg.interval);
     tlIntervalValue.textContent = secondsText(seg.interval);
-    var ownDistance = seg.template !== 'part'; // mẫu "Theo Tách rời" dùng khoảng cách ở mục Tách rời
+    var ownDistance = seg.template !== 'part' && VGDSegments.TEMPLATES[seg.template].dir !== 'scale'; // "Theo Tách rời" dùng khoảng cách ở mục Tách rời; Pop không bay nên không có khoảng cách
     tlDistanceUnit.textContent = modelUnit;
     tlDistanceAuto.checked = seg.distance === null;
     tlDistanceAuto.disabled = !ownDistance;
     tlDistance.disabled = !ownDistance || seg.distance === null;
     tlDistance.value = seg.distance === null ? '' : secondsText(seg.distance / UNIT_MM[modelUnit]);
-    tlDistance.placeholder = ownDistance ? 'Tự động' : 'Theo Tách rời';
+    tlDistance.placeholder = ownDistance ? 'Tự động' : (seg.template === 'part' ? 'Theo Tách rời' : 'Không bay');
     tlBefore.checked = seg.visibility.beforeStart;
     tlAfter.checked = seg.visibility.afterEnd;
     tlRotate.checked = seg.rotate;
@@ -4002,6 +4003,7 @@
   var shotStart = document.getElementById('shot-start');
   var shotDuration = document.getElementById('shot-duration');
   var shotMove = document.getElementById('shot-move');
+  var shotEase = document.getElementById('shot-ease');
 
   function shotSelectedObject() {
     return shotSelected ? VGDShots.find(shots, shotSelected) : null;
@@ -4077,6 +4079,7 @@
     shotStart.value = String(shot.start);
     shotDuration.value = String(shot.duration);
     shotMove.value = String(shot.move);
+    shotEase.value = shot.ease;
   }
 
   // Chọn shot không dựng lại làn (đang kéo thì dựng lại làm mất phần tử đang giữ).
@@ -4173,6 +4176,10 @@
     if (!shot) return;
     if (value === null || value < 0.5) { setStatus('Thời lượng phải từ 0,5 giây trở lên.', true); return renderShotInspector(); }
     shotApply(VGDShots.resize(shots, shot.id, value));
+  });
+  shotEase.addEventListener('change', function () {
+    var shot = shotSelectedObject();
+    if (shot) shotApply(VGDShots.setEase(shots, shot.id, shotEase.value), 'Đã đổi easing camera của shot.');
   });
   shotMove.addEventListener('change', function () {
     var shot = shotSelectedObject();

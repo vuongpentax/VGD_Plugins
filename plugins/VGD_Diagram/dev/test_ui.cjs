@@ -2110,7 +2110,7 @@ function check(name, ok) {
     // Mẫu chuyển động
     await page.evaluate(() => window.VGD.reset());
     await page.locator('.tl-seg[data-id="pb"]').click();
-    check('mẫu: chọn segment thì hiện 7 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 7 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
+    check('mẫu: chọn segment thì hiện 9 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 9 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
     await tplClick('drop');
     let segPb = (await page.evaluate(() => window.VGD.__timeline().segments)).find((x) => x.id === 'pb');
     check('mẫu: bấm Rơi xuống đổi mẫu của segment, đánh dấu chưa lưu, ẩn trước khi bắt đầu',
@@ -2163,7 +2163,7 @@ function check(name, ok) {
     check('chuyển động: ô Easing, Sắp xếp, Đảo chiều, Nhịp hiện đúng giá trị của segment (êm hai đầu, thứ tự nhập, không đảo, 0,5)',
       (await page.locator('#tl-easing').inputValue()) === 'ease_in_out' && (await page.locator('#tl-sort').inputValue()) === 'order'
       && !(await page.locator('#tl-reverse').isChecked()) && (await page.locator('#tl-interval').inputValue()) === '0.5' && (await page.locator('#tl-interval-value').textContent()) === '0,5');
-    check('chuyển động: có đủ 3 kiểu easing và 5 cách sắp xếp', (await page.locator('#tl-easing option').count()) === 3 && (await page.locator('#tl-sort option').allTextContents()).join('|') === 'Thứ tự nhập|Trục X|Trục Y|Trục Z|Từ tâm ra');
+    check('chuyển động: có đủ 4 kiểu easing và 5 cách sắp xếp', (await page.locator('#tl-easing option').count()) === 4 && (await page.locator('#tl-sort option').allTextContents()).join('|') === 'Thứ tự nhập|Trục X|Trục Y|Trục Z|Từ tâm ra');
 
     // Easing: ở 1/6 thời gian, êm hai đầu mới nhích ít, đều thì đã đi được 1/6
     await page.locator('#tl-interval').fill('1'); // đồng loạt: cả ba cùng chạy trọn 3 giây
@@ -3091,12 +3091,12 @@ function check(name, ok) {
   pr = await pane();
   check('cột phải: bấm tab Animation thì hiện bảng kiểu animation, ẩn Thiết lập', pr.template && !pr.settings && pr.tSel === 'true' && await page.locator('#tl-templates').isVisible() && !(await page.locator('#tl-inspector').isVisible()));
   const cards = await page.locator('#tl-templates button').evaluateAll((els) => els.map((el) => ({ t: el.dataset.template, svg: !!el.querySelector('svg.tpl-ico'), label: el.textContent.trim(), left: Math.round(el.getBoundingClientRect().left), w: Math.round(el.getBoundingClientRect().width), disabled: el.disabled })));
-  check('animation: 7 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 7 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
+  check('animation: 9 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 9 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
   check('animation: chưa chọn segment thì thẻ bị khóa và hiện hướng dẫn', cards.every((c) => c.disabled) && await page.locator('#tpl-hint').isVisible());
   await page.locator('#rtab-settings').click();
   await tlBlock16('r1').click();
   await page.locator('#rtab-template').click();
-  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 7 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
+  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 9 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
   await page.locator('[data-template="fly_in"]').click();
   check('animation: bấm thẻ Bay vào thì segment đổi mẫu và thẻ đó sáng lên', (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'r1').template)) === 'fly_in' && (await page.locator('[data-template="fly_in"]').getAttribute('aria-pressed')) === 'true');
   await page.locator('#rtab-settings').click();
@@ -3360,6 +3360,30 @@ function check(name, ok) {
     await page.evaluate(() => window.VGD.reset());
 
     let sp = null;
+    // Pop In / Pop Out và Ease In (beta.23)
+    check('Pop: tab Animation có thêm hai thẻ Phóng vào (Pop In) và Thu ra (Pop Out), tổng 9 thẻ, mỗi thẻ có hình', (await page.locator('#tl-templates button').count()) === 9 && (await page.locator('[data-template="pop_in"] svg.tpl-ico').count()) === 1 && (await page.locator('[data-template="pop_out"] svg.tpl-ico').count()) === 1);
+    if ((await sc()).mode === 'scene') await page.locator('#tl-mode').click();
+    await page.locator('.tl-seg').first().click();
+    await tplClick('pop_in');
+    const segSa = async () => (await tl()).segments.find((x) => x.id === 'sa');
+    check('Pop In: chọn thẻ thì segment đổi mẫu, ô khoảng cách bay khóa và ghi "Không bay"', (await segSa()).template === 'pop_in' && (await page.locator('#tl-distance').isDisabled()) && (await page.locator('#tl-distance').getAttribute('placeholder')) === 'Không bay');
+    await seekTo(6);
+    let pose = await page.evaluate(() => window.VGD.__pose());
+    check('Pop In: giữa chừng cấu kiện nhỏ hơn đúng cỡ (khoảng nửa) và KHÔNG dời chỗ (độ lệch 0)', pose[0].scale > 0.2 && pose[0].scale < 0.8 && pose[0].offset < 0.01, JSON.stringify(pose[0]));
+    await seekTo(8);
+    pose = await page.evaluate(() => window.VGD.__pose());
+    check('Pop In: sau khi xong cấu kiện đúng cỡ 1', Math.abs(pose[0].scale - 1) < 1e-6 && pose[0].offset < 0.01);
+    await tplClick('pop_out');
+    await seekTo(6);
+    pose = await page.evaluate(() => window.VGD.__pose());
+    check('Pop Out: giữa chừng nhỏ hơn đúng cỡ và không dời chỗ', (await segSa()).template === 'pop_out' && pose[0].scale > 0.2 && pose[0].scale < 0.8 && pose[0].offset < 0.01, JSON.stringify(pose[0]));
+    await seekTo(8);
+    pose = await page.evaluate(() => window.VGD.__pose());
+    check('Pop Out: sau khi xong cấu kiện thu về gần 0', pose[0].scale < 0.01);
+    await page.locator('#tl-easing').selectOption('ease_in');
+    check('Ease In: chọn "Êm đầu" thì ghi vào segment, đánh dấu chưa lưu', (await segSa()).easing === 'ease_in' && (await tl()).dirty);
+    await page.evaluate(() => window.VGD.reset());
+
     // Add Current View đặt tại vạch chạy (chỗ trống), trùng shot khác thì sang chỗ trống gần nhất sau nó
     await page.evaluate(() => window.VGD.reset());
     await page.evaluate(() => window.VGD.onScenes({ scenes: [{ id: 'p1', name: 'p1', theta: 0.8, phi: 1.1, dist: 3000, target: [800, 200, 200], hidden: [], hiddenTags: [], thumb: '' }], shots: [{ id: 'sh1', scene: 'p1', start: 0, duration: 4, move: 2 }, { id: 'sh2', scene: 'p1', start: 10, duration: 2, move: 1 }], missing: 0 }));
@@ -3429,6 +3453,23 @@ function check(name, ok) {
     await page.mouse.wheel(0, -2000);
     await page.keyboard.up('Alt');
     await page.evaluate(() => window.VGD.reset());
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+    await page.waitForTimeout(100);
+
+    // Easing camera của từng shot
+    if ((await sc()).mode !== 'scene') await page.locator('#tl-mode').click();
+    await page.locator('.tl-shot').nth(1).click();
+    check('easing camera: khung thuộc tính shot có ô Easing camera, mặc định Êm hai đầu', (await page.locator('#shot-ease').inputValue()) === 'ease_in_out');
+    await page.locator('#shot-ease').selectOption('linear');
+    check('easing camera: chọn Đều thì ghi vào shot đang chọn, hoàn tác được', (await sc()).shots[1].ease === 'linear' && (await sc()).dirty);
+    await page.locator('#shot-ease').selectOption('ease_in');
+    await page.locator('#tl-shot-undo').click();
+    check('easing camera: Hoàn tác trả về lựa chọn trước (Đều)', (await sc()).shots[1].ease === 'linear');
+    await page.evaluate(() => window.__calls = []);
+    await page.locator('#tl-shot-save').click();
+    const savedEase = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_scenes').pop());
+    const bodyEase = JSON.parse(typeof savedEase.args[0] === 'string' ? savedEase.args[0] : JSON.stringify(savedEase.args[0]));
+    check('easing camera: Lưu scene gửi easing của từng shot sang Ruby', bodyEase.shots.map((x) => x.ease).join() === 'ease_in_out,linear,ease_in_out');
     await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
     await page.waitForTimeout(100);
 

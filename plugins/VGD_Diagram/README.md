@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.22
+# VGD Diagram 0.19.0-beta.23
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.23 (Pop In / Pop Out, Ease In, easing camera từng shot).** Thay đổi so với 0.19.0-beta.22.
+
+- **Hai mẫu chuyển động mới** (tab Animation, 9 thẻ): **Phóng vào (Pop In)** phóng cấu kiện từ cỡ 0 lên đúng cỡ ngay tại chỗ lắp, **Thu ra (Pop Out)** thu từ đúng cỡ về 0. Cả hai không di chuyển chỗ nên ô khoảng cách bay khóa (ghi "Không bay") và không có mũi tên chiều lắp; vẫn dùng được nhịp, sắp xếp, Rotate, Bounce (Pop In nhún sau khi vào cỡ). Cỡ không về đúng 0 mà 0,001 để hình không suy biến. Mẫu cũ không đổi.
+- **Easing mới "Êm đầu" (Ease In)** cho segment: chậm lúc đầu rồi nhanh dần. Bốn kiểu: Êm hai đầu, Đều, Êm cuối, Êm đầu.
+- **Easing camera cho từng shot:** khung Thuộc tính shot có ô **Easing camera** (Êm hai đầu mặc định như trước, Đều, Êm đầu, Êm cuối) cho cách camera bay vào shot đó. Lưu cùng scene (trường `ease` của shot; dữ liệu cũ không có thì là Êm hai đầu).
+- **Chưa làm:** **Implode** (chờ bạn gửi ảnh chụp D5 để biết đúng cách hiểu); Slide 4 hướng, mờ dần (Fade), mẫu camera Orbit / Dolly (đã đưa vào danh sách ứng viên, chưa chọn).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 90, `dev/test_shots.cjs` 20, `dev/test_phasing.rb` 27, `dev/test_ui.cjs` 696 (thẻ và hình Pop, Pop In / Out giữa chừng nhỏ hơn và không dời chỗ, xong thì đúng cỡ / về gần 0, ô khoảng cách khóa, Ease In ghi vào segment, easing camera chọn / hoàn tác / lưu). **Chưa xác minh trong SketchUp thật:** trông Pop In / Pop Out và camera bay theo từng easing trên model thật, hình minh họa SVG hai thẻ mới.
 
 **0.19.0-beta.22 (thu phóng timeline, shot tại vạch chạy).** Thay đổi so với 0.19.0-beta.21.
 

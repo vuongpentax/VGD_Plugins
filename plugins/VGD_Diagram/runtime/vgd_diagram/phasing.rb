@@ -11,6 +11,7 @@ module VGD
 
       DICT = 'VGD_DiagramPhasing'.freeze
       KEY = 'segments'.freeze
+      SHOT_EASES = %w[ease_in_out linear ease_in ease_out].freeze # đường cong camera của shot (khớp shots.js)
       SCENES_KEY = 'scenes'.freeze # Scene (góc nhìn + nhóm đang ẩn): khóa riêng, không đụng segment
       FORMAT = 1
 
@@ -76,7 +77,8 @@ module VGD
           next unless shot.is_a?(Hash) && shot['scene'].is_a?(String) && !shot['scene'].empty?
           numbers = %w[start duration move].map { |name| shot[name] }
           next unless numbers.all? { |value| value.is_a?(Numeric) && value.to_f.finite? }
-          { 'id' => shot['id'].to_s, 'scene' => shot['scene'], 'start' => shot['start'], 'duration' => shot['duration'], 'move' => shot['move'] }
+          ease = SHOT_EASES.include?(shot['ease']) ? shot['ease'] : 'ease_in_out'
+          { 'id' => shot['id'].to_s, 'scene' => shot['scene'], 'start' => shot['start'], 'duration' => shot['duration'], 'move' => shot['move'], 'ease' => ease }
         end.compact
       end
 

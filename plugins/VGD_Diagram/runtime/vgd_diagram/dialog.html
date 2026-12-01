@@ -105,6 +105,8 @@
           <button type="button" data-template="ascend" title="Ascend: từ chỗ lắp bay lên trên" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="18" y="20" width="12" height="8" rx="1.5"/><path class="a" d="M24 18V12M21 14L24 11L27 14"/><rect class="gh" x="18" y="4" width="12" height="8" rx="1.5"/></svg><span>Bay lên</span></button>
           <button type="button" data-template="descend" title="Descend: từ chỗ lắp hạ xuống dưới" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="18" y="12" width="12" height="8" rx="1.5"/><path class="a" d="M24 22V26M21 24L24 27L27 24"/></svg><span>Hạ xuống</span></button>
           <button type="button" data-template="fly_out" title="Fly out: từ chỗ lắp bay ra ngoài mô hình" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="10" y="20" width="12" height="8" rx="1.5"/><path class="a" d="M24 24H34M32 21L35 24L32 27"/><rect class="gh" x="34" y="20" width="12" height="8" rx="1.5"/></svg><span>Bay ra</span></button>
+          <button type="button" data-template="pop_in" title="Pop In: phóng từ cỡ 0 lên đúng cỡ ngay tại chỗ lắp (không di chuyển)" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="6" y="21" width="6" height="4" rx="1"/><path class="a" d="M15 23H22M20 20L23 23L20 26"/><rect class="b" x="27" y="16" width="14" height="10" rx="1.5"/></svg><span>Phóng vào</span></button>
+          <button type="button" data-template="pop_out" title="Pop Out: thu từ đúng cỡ về 0 ngay tại chỗ lắp rồi biến mất" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="6" y="16" width="14" height="10" rx="1.5"/><path class="a" d="M24 23H31M29 20L32 23L29 26"/><rect class="gh" x="36" y="21" width="6" height="4" rx="1"/></svg><span>Thu ra</span></button>
         </div>
       </div>
     </div>
@@ -115,6 +117,7 @@
         <label class="wide">Scene <select id="shot-scene" aria-label="Scene của shot"></select></label>
         <label>Bắt đầu (giây) <input id="shot-start" type="text" inputmode="decimal"></label>
         <label>Thời lượng (giây) <input id="shot-duration" type="text" inputmode="decimal"></label>
+        <label class="wide">Easing camera <select id="shot-ease" aria-label="Easing camera của shot" title="Cách camera bay vào shot này: êm hai đầu, đều, êm đầu (chậm lúc đầu), êm cuối (chậm lúc cuối)"><option value="ease_in_out">Êm hai đầu</option><option value="linear">Đều</option><option value="ease_in">Êm đầu</option><option value="ease_out">Êm cuối</option></select></label>
         <label class="wide">Thời gian chuyển (giây) <input id="shot-move" type="text" inputmode="decimal" title="Camera bay mượt từ shot trước sang shot này trong bấy nhiêu giây (0 = nhảy thẳng), rồi đứng yên tới hết shot"></label>
         <p class="count wide">Camera bay từ shot trước sang shot này trong thời gian chuyển; cấu kiện ẩn / hiện của scene áp dụng ngay lúc shot bắt đầu.</p>
       </div>
@@ -131,6 +134,7 @@
           <option value="ease_in_out">Êm hai đầu</option>
           <option value="linear">Đều</option>
           <option value="ease_out">Êm cuối</option>
+          <option value="ease_in">Êm đầu</option>
         </select></label>
         <label>Sắp xếp <select id="tl-sort" title="Thứ tự các cấu kiện trong segment chạy lần lượt">
           <option value="order">Thứ tự nhập</option>

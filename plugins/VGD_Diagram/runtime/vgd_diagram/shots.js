@@ -13,6 +13,8 @@
   var DEFAULT_MOVE = 2;
   var MIN_DURATION = 0.5;
   var TWO_PI = Math.PI * 2;
+  var EASES = ['ease_in_out', 'linear', 'ease_in', 'ease_out']; // đường cong camera bay vào shot (tên giống easing của segment)
+  var DEFAULT_EASE = 'ease_in_out';
 
   function finiteOr(value, fallback) {
     if (value === null || value === undefined || value === '') return fallback;
@@ -32,7 +34,8 @@
       scene: src.scene === undefined || src.scene === null ? '' : String(src.scene),
       start: Math.max(0, finiteOr(src.start, 0)),
       duration: duration,
-      move: Math.min(duration, Math.max(0, finiteOr(src.move, DEFAULT_MOVE)))
+      move: Math.min(duration, Math.max(0, finiteOr(src.move, DEFAULT_MOVE))),
+      ease: EASES.indexOf(src.ease) !== -1 ? src.ease : DEFAULT_EASE
     };
   }
 
@@ -119,6 +122,13 @@
     return { ok: true, reason: '', shots: replace(shots, id, { move: round(value) }) };
   }
 
+  // Kiểu easing camera khi bay vào shot này.
+  function setEase(shots, id, name) {
+    if (!find(shots, id)) return refused('Không tìm thấy shot.');
+    if (EASES.indexOf(name) === -1) return refused('Kiểu easing không có trong danh sách.');
+    return { ok: true, reason: '', shots: replace(shots, id, { ease: name }) };
+  }
+
   function setScene(shots, id, sceneId) {
     if (!find(shots, id)) return refused('Không tìm thấy shot.');
     if (typeof sceneId !== 'string' || sceneId === '') return refused('Chọn scene cho shot.');
@@ -142,8 +152,11 @@
     return shots.filter(function (s) { return ids[s.scene]; });
   }
 
-  function ease(p) {
-    return p * p * (3 - 2 * p); // chậm đầu, chậm cuối
+  function ease(name, p) {
+    if (name === 'linear') return p;
+    if (name === 'ease_in') return p * p;                    // chậm đầu
+    if (name === 'ease_out') return 1 - (1 - p) * (1 - p);   // chậm cuối
+    return p * p * (3 - 2 * p);                              // ease_in_out: chậm đầu, chậm cuối
   }
 
   // Đi theo đường góc ngắn nhất (không quay gần một vòng khi hai góc cách nhau qua ±π).
@@ -178,7 +191,7 @@
       var p = Math.min(1, Math.max(0, (t - cur.start) / cur.move));
       if (p < 1) {
         var from = byId[list[index - 1].scene];
-        var k = ease(p);
+        var k = ease(cur.ease, p);
         camera = {
           theta: lerpAngle(from.theta, scene.theta, k),
           phi: lerpAngle(from.phi, scene.phi, k),
@@ -191,7 +204,7 @@
   }
 
   return {
-    normalize: normalize, find: find, add: add, move: move, resize: resize, setMove: setMove, setScene: setScene,
+    EASES: EASES, normalize: normalize, find: find, setEase: setEase, add: add, move: move, resize: resize, setMove: setMove, setScene: setScene,
     remove: remove, removeScene: removeScene, reconcile: reconcile, end: end, evaluate: evaluate
   };
 });

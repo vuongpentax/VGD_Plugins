@@ -8,7 +8,7 @@
   'use strict';
 
   var SORTS = ['order', 'x', 'y', 'z', 'radial'];       // thứ tự nhập | trục X, Y, Z | từ tâm ra ngoài
-  var EASINGS = ['ease_in_out', 'linear', 'ease_out'];  // ease_out: kiểu cũ của Phát lắp ráp
+  var EASINGS = ['ease_in_out', 'linear', 'ease_out', 'ease_in'];  // ease_out: kiểu cũ của Phát lắp ráp
   // Mẫu chuyển động. dir: hướng mà cấu kiện xuất phát (hoặc bay tới) so với chỗ lắp: 'up', 'down' (trục Z) hay 'radial' (từ tâm mô hình ra ngoài);
   // null = dùng hướng và khoảng cách đặt ở mục Tách rời của từng cấu kiện (cách của bản cũ). out: true = đi từ chỗ lắp ra xa (rời đi), false = đi từ xa vào chỗ lắp.
   var TEMPLATES = {
@@ -18,8 +18,11 @@
     fly_in: { dir: 'radial', out: false },
     ascend: { dir: 'up', out: true },
     descend: { dir: 'down', out: true },
-    fly_out: { dir: 'radial', out: true }
+    fly_out: { dir: 'radial', out: true },
+    pop_in: { dir: 'scale', out: false },   // dir 'scale': không dịch chỗ, chỉ phóng từ 0 lên đúng cỡ
+    pop_out: { dir: 'scale', out: true }    // thu từ đúng cỡ về 0
   };
+  var POP_MIN = 0.001;                                  // cỡ nhỏ nhất của Pop (không về đúng 0 để ma trận không suy biến)
   var MIN_DURATION = 0.2;                               // giây; ngắn hơn thì không chia được nhịp
   var BOUNCE_SECONDS = 0.3;                             // Bounce: cấu kiện phình rồi về đúng cỡ trong khoảng này sau khi vào chỗ lắp
   var BOUNCE_AMOUNT = 0.08;                             // phình tối đa 8 %
@@ -76,6 +79,7 @@
   function ease(name, p) {
     if (name === 'linear') return p;
     if (name === 'ease_out') return 1 - (1 - p) * (1 - p);
+    if (name === 'ease_in') return p * p;
     return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // ease_in_out (bậc ba)
   }
 
@@ -183,6 +187,13 @@
     return 1 + BOUNCE_AMOUNT * Math.sin(Math.PI * after / BOUNCE_SECONDS);
   }
 
+  // Hệ số phóng của mẫu Pop tại tiến độ progress: Pop In 0 -> 1, Pop Out 1 -> 0; mẫu khác luôn 1.
+  function popScale(seg, progress) {
+    var template = TEMPLATES[seg.template];
+    if (template.dir !== 'scale') return 1;
+    return Math.max(POP_MIN, template.out ? 1 - progress : progress);
+  }
+
   // Trạng thái mọi cấu kiện tại thời điểm t (giây): {key: {visible, progress, scale}}.
   // progress: 0 = chưa bắt đầu (đang ở chỗ tách), 1 = đã vào chỗ lắp. Vị trí = khoảng tách * (1 - progress).
   // seg phải đã qua normalize().
@@ -196,7 +207,8 @@
       else if (t > segmentEnd) visible = seg.visibility.afterEnd;
       else if (t < item.start) visible = seg.visibility.beforeStart;
       else visible = true;
-      state[item.key] = { visible: visible, progress: ease(seg.easing, u), scale: visible ? bounceScale(seg, t, item.end) : 1 };
+      var progress = ease(seg.easing, u);
+      state[item.key] = { visible: visible, progress: progress, scale: visible ? bounceScale(seg, t, item.end) * popScale(seg, progress) : 1 };
     });
     return state;
   }
@@ -243,6 +255,7 @@
     rotationAngle: rotationAngle,
     rotationFor: rotationFor,
     bounceScale: bounceScale,
+    popScale: popScale,
     BOUNCE_SECONDS: BOUNCE_SECONDS,
     fromLegacySteps: fromLegacySteps,
     totalDuration: totalDuration

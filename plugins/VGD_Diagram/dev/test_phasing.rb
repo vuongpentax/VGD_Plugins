@@ -260,6 +260,16 @@ check('shot: dữ liệu cũ không có shots đọc ra rỗng; shots không ph�
   end
 end
 
+check('shot: easing camera lưu và đọc lại; thiếu hoặc lạ thì về ease_in_out') do
+  shots = [{ 'id' => 'sh1', 'scene' => 'sc1', 'start' => 0, 'duration' => 4, 'move' => 2, 'ease' => 'linear' },
+           { 'id' => 'sh2', 'scene' => 'sc1', 'start' => 4, 'duration' => 4, 'move' => 2 },
+           { 'id' => 'sh3', 'scene' => 'sc1', 'start' => 8, 'duration' => 4, 'move' => 2, 'ease' => 'bay_vu_vu' }]
+  data = VGD::Diagram::Phasing.encode_scenes([{ 'id' => 'sc1', 'name' => 'a', 'hidden' => [] }], ->(_key) { [] }, shots)
+  expect(data['shots'].map { |s| s['ease'] } == %w[linear ease_in_out ease_in_out], data['shots'].inspect)
+  back = VGD::Diagram::Phasing.decode_scenes(JSON.parse(JSON.generate(data)), ->(_p) { nil })
+  expect(back['shots'].map { |s| s['ease'] } == %w[linear ease_in_out ease_in_out])
+end
+
 # ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
 check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
   rows = [

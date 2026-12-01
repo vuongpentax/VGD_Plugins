@@ -83,6 +83,7 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 - 0.19.0-beta.7: Solo (chạy riêng segment đang chọn), chặn menu chuột phải của trình duyệt và chặn bôi đen chữ (ô nhập vẫn chọn được). `test_ui.cjs` 432.
 - 0.19.0-beta.8: nút Kiểm tra video (chẩn đoán H.264, WebAssembly, Worker, đọc file) để chọn cách xuất MP4. Chưa chọn hướng: ffmpeg.wasm (GPL, cần Worker nạp file), MP4 chứa VP9, hoặc giữ WebM. `test_ui.cjs` 445.
 - 0.19.0-beta.9: nhận khối ống / bo cong đúng hơn (tọa độ 0,01 mm, pháp tuyến mượt), nhận màu / trong suốt / texture của SketchUp (ô bật tắt), timeline chỉ hiện segment của món đang chọn và reset khi đổi món. `test_ui.cjs` 463.
+- 0.19.0-beta.23: mẫu Pop In / Pop Out (co giãn tại chỗ), easing Ease In cho segment, easing camera cho từng shot. Implode chờ ảnh D5 của chủ dự án. Chưa xác minh trong SketchUp thật.
 - 0.19.0-beta.22: thu phóng timeline bằng Alt + cuộn chuột (10 đến 160 px/giây, vạch chia thưa theo mức), shot mới đặt tại vạch chạy (trùng thì sang chỗ trống gần nhất). Chưa xác minh trong SketchUp thật: Alt + cuộn chuột.
 - 0.19.0-beta.21: xuất MP4 thử mức H.264 4.0 trở lên trước (máy thật hỏng ở mức 3.1 với 720p, 1080p chạy được); thử tối đa 6 cách mã hóa. Chưa xác minh trong SketchUp thật.
 - 0.19.0-beta.20: sửa xuất MP4 báo Encoding error (thử cách mã hóa khác gồm bộ mã hóa phần mềm, không dồn khung cho bộ mã hóa). Chưa xác minh trong SketchUp thật.
