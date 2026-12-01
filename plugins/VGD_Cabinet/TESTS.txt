@@ -2,11 +2,11 @@ VGD_Cabinet 4.5.2 — lệnh kiểm tra và trạng thái xác minh
 
 Chạy lệnh từ thư mục plugins/VGD_Cabinet. Danh sách này mô tả cách chạy; không có test nào được chạy trong lượt đồng bộ tài liệu. Kết quả lịch sử nằm trong VALIDATION.json.
 
-Môi trường theo hồ sơ: Node 24, Ruby 3.2 WebAssembly, JSDOM, Playwright + Edge cục bộ, Python 3 và PowerShell. Cài dependency của cabinet_dev bằng:
+Môi trường theo hồ sơ: Node 24, Ruby 3.2 WebAssembly, JSDOM, Playwright + Chromium (mặc định của Playwright), Python 3 và PowerShell. Cài dependency của cabinet_dev bằng:
 
 pnpm install --dir cabinet_dev --frozen-lockfile
 
-Playwright được khai báo và cài local trong `cabinet_dev` qua `package.json` và `pnpm-lock.yaml`. Nhóm UI test dùng Microsoft Edge đã cài trên Windows, không cần tải browser bundle của Playwright. Riêng `test_ui.cjs` có thể dùng đường dẫn browser khác qua `VGD_BROWSER_PATH`.
+Playwright được khai báo và cài local trong `cabinet_dev` qua `package.json` và `pnpm-lock.yaml`. Nhóm UI test dùng Chromium của Playwright (đổi từ Edge cục bộ; vẫn đặt được trình duyệt khác bằng `VGD_BROWSER_PATH` cho test_ui.cjs). Cần thư mục `outputs/` tồn tại trước khi chạy (`mkdir -p outputs`; thư mục này bị git bỏ qua) và chạy check_ruby.cjs bằng Node 24 (Node 22 làm Ruby WASM bị sập). Nếu `playwright` hoặc `@ruby/wasm-wasi` không nằm trong `cabinet_dev/node_modules` thì đặt `VGD_NODE_MODULES` trỏ tới thư mục node_modules chứa chúng. `test_deploy.py` gọi `pwsh.exe` nên chỉ chạy được trên Windows có PowerShell. Riêng `test_ui.cjs` có thể dùng đường dẫn browser khác qua `VGD_BROWSER_PATH`.
 
 ## Kiểm tra ngoài SketchUp
 

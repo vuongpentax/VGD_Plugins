@@ -21,34 +21,30 @@ const {chromium}=require(resolve('playwright'));
     for(const theme of ['light','dark']){
       await page.emulateMedia({colorScheme:theme});
       await page.evaluate(data=>VGDReference.render(data),mock);
-      await page.locator('.brand-mark img').evaluate(img=>img.decode());
+      await page.locator('#brandMark').evaluate(img=>img.decode());
       assert.strictEqual(await page.locator('.item').count(),2);
       assert.strictEqual(await page.locator('#selectedControls').isVisible(),true);
-      assert.strictEqual(await page.locator('#hideAll').innerText(),'Ẩn tất cả');
+      assert.strictEqual(await page.locator('#hideAllLabel').textContent(),'Ẩn tất cả');
       const tokens=await page.evaluate(()=>{
         const style=getComputedStyle(document.documentElement);
-        return {accent:style.getPropertyValue('--accent').trim(),outline:style.getPropertyValue('--icon-outline').trim(),glyph:document.querySelector('.brand-mark img').currentSrc,stroke:getComputedStyle(document.querySelector('.tools .ui-icon')).stroke};
+        return {accent:style.getPropertyValue('--accent').trim(),outline:style.getPropertyValue('--icon-outline').trim(),glyph:document.querySelector('#brandMark').currentSrc,stroke:getComputedStyle(document.querySelector('.tools .ui-icon')).stroke};
       });
-      assert.strictEqual(tokens.accent,'#A67C58');
-      assert.strictEqual(tokens.outline,theme==='light'?'#292B2D':'#F1EDE6');
+      // Màu lấy từ theme chung: --accent = --vgd-accent-strong, --icon-outline = --vgd-text (xem shared/vgd-theme/vgd-theme.css)
+      assert.strictEqual(tokens.accent,theme==='light'?'#8E6B4C':'#C8A98A');
+      assert.strictEqual(tokens.outline,theme==='light'?'#222222':'#E2E8F0');
       assert(tokens.glyph.endsWith(theme==='light'?'vgd_reference.svg':'vgd_reference_dark.svg'),'Header theme asset mismatch');
-      assert.strictEqual(tokens.stroke,theme==='light'?'rgb(41, 43, 45)':'rgb(241, 237, 230)');
-      assert.strictEqual(await page.locator('#toolbarTheme').inputValue(),'light','Manager theme incorrectly changed the native toolbar setting');
+      assert.strictEqual(tokens.stroke,theme==='light'?'rgb(34, 34, 34)':'rgb(226, 232, 240)');
       assert.strictEqual(await page.locator('.tools button svg').count(),6);
       assert.strictEqual(await page.getByRole('button',{name:'Ẩn ảnh',exact:true}).getAttribute('aria-pressed'),'true');
       assert.strictEqual(await page.getByRole('button',{name:'Khóa ảnh',exact:true}).getAttribute('aria-pressed'),'false');
       await page.mouse.move(1,1);
       await page.screenshot({path:path.join(output,'manager-'+theme+'.png')});
+      // Nút giao diện là nút đổi sáng / tối của theme chung (VGDTheme): bấm một lần thì đổi sang theme còn lại, rồi trả về như ban đầu
+      // (xóa lựa chọn đã lưu để vòng lặp sau vẫn theo theme đang giả lập).
       await page.locator('#appearanceSettings').click();
-      assert.strictEqual(await page.locator('#appearancePanel').isVisible(),true);
-      await page.locator('#toolbarTheme').selectOption('dark');
-      assert.deepStrictEqual(await lastCall(),{name:'setToolbarTheme',args:['dark']});
-      await page.evaluate(data=>VGDReference.render({...data,toolbar_theme:'dark'}),mock);
-      assert.strictEqual(await page.locator('#toolbarTheme').inputValue(),'dark','Saved setting was not restored by Ruby state');
-      await page.mouse.move(1,1);
-      await page.screenshot({path:path.join(output,'manager-'+theme+'-settings.png')});
-      await page.keyboard.press('Escape');
-      assert.strictEqual(await page.locator('#appearancePanel').isVisible(),false);
+      assert.strictEqual(await page.evaluate(()=>VGDTheme.current()),theme==='light'?'dark':'light','Theme button did not switch the theme');
+      await page.evaluate(()=>{localStorage.removeItem('vgd.reference.theme');VGDTheme.apply(null,document.getElementById('appearanceSettings'));});
+      assert.strictEqual(await page.evaluate(()=>VGDTheme.current()),theme,'Theme was not restored to the emulated system theme');
       const actions=[
         ['#add','addImage',[]],['#paste','pasteImage',[]],['#hideAll','hideAll',[]],['#editSelected','editSelected',[]],
         ['#crop','startCrop',['one']],['.item:nth-child(2)','selectReference',['two']],
@@ -65,7 +61,7 @@ const {chromium}=require(resolve('playwright'));
       await page.screenshot({path:path.join(output,'manager-'+theme+'-minimum.png')});
       await page.setViewportSize({width:310,height:455});
       await page.evaluate(()=>VGDReference.render({items:[],selected_id:null,hidden_all:true,opacity_min:10}));
-      assert.strictEqual(await page.locator('#hideAll').innerText(),'Hiện tất cả');
+      assert.strictEqual(await page.locator('#hideAllLabel').textContent(),'Hiện tất cả');
       assert.strictEqual(await page.locator('.empty').innerText(),'Chưa có ảnh tham chiếu nào');
       await page.screenshot({path:path.join(output,'manager-'+theme+'-empty.png')});
     }
