@@ -1,15 +1,22 @@
-# VGD Diagram 0.19.0-beta.24
+# VGD Diagram 0.19.0-beta.25
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.25 (bỏ file ffmpeg đi kèm).** Thay đổi so với 0.19.0-beta.24.
+
+- **Bỏ file nhị phân ffmpeg** (Windows 1,7 MB, macOS 3,4 MB) khỏi plugin; file RBZ nhỏ đi từ 2,6 MB còn khoảng 0,32 MB. MP4 vẫn xuất bằng H.264 ngay trong trình duyệt của SketchUp như trước (bạn đã thử xuất được). **Hệ quả:** máy nào trình duyệt không mã hóa được H.264 ở cỡ video đó thì mục MP4 bị khóa, chỉ còn WebM; trước đây ffmpeg cứu được trường hợp này.
+- **Giữ mã dự phòng** theo yêu cầu: `mp4_export.rb`, các hàm `mp4_*`, `exportMp4`, workflow dựng ffmpeg và giấy phép LGPL vẫn nằm trong repo; thiếu file nhị phân thì giao diện tự không dùng nhánh này. Muốn dùng lại thì đặt đủ hai file nhị phân và `SHA256SUMS` vào `runtime/vgd_diagram/ffmpeg/`, `dev/package.py` sẽ tự đóng gói. Lưu ý: workflow `vgd-diagram-ffmpeg.yml` sẽ tự ghi lại file nhị phân nếu chạy.
+- **Đổi `dev/package.py`:** ffmpeg thành tùy chọn (có đủ hai file thì đóng gói và kiểm SHA-256, không có thì bỏ qua; chỉ có một trong hai thì báo lỗi).
+- **Chưa xác minh** trong SketchUp thật: MP4 sau khi bỏ ffmpeg (đã không đổi đường mã H.264 trong trình duyệt). Bounce nảy theo vị trí chuyển sang beta.26.
 
 **0.19.0-beta.24 (nhập thời gian bằng giây, Trượt 4 hướng, Tháo dỡ).** Thay đổi so với 0.19.0-beta.23.
 
 - **Nhập thời lượng mỗi vật và độ trễ bằng giây** (tab Thiết lập, cạnh thanh Nhịp): ô **Mỗi vật (giây)** và **Cách nhau (giây)**. Tổng thời lượng segment = mỗi vật + (số vật − 1) × độ trễ. Độ trễ bằng 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp. Kéo thanh Nhịp thì hai ô đổi theo ngay. Bị từ chối (có báo, segment không đổi): mỗi vật ≤ 0, độ trễ âm hoặc lớn hơn mỗi vật, tổng dưới 0,2 giây, hoặc kéo dài quá làm trùng segment khác trên làn. Khi chọn nhiều segment hai ô bị khóa.
 - **Trượt 4 hướng** (tab Animation, 13 thẻ): **Trượt từ trái / phải / trước / sau** (Slide), cấu kiện trượt ngang từ phía đó vào chỗ lắp theo trục cố định (trước và sau là chiều sâu của mô hình). Có ô Tự động / nhập tay khoảng cách bay như Rơi xuống.
 - **Nút Tháo dỡ** (cuối tab Animation): đảo cả quá trình lắp thành tháo dỡ: mẫu đi vào thành mẫu rời đi cùng hướng (Rơi xuống thành Bay lên, Nâng lên thành Hạ xuống, Bay vào thành Bay ra, Phóng vào thành Thu ra, Trượt thành Trượt ra, Theo Tách rời thành Rời ra), đảo thứ tự cấu kiện, đổi Êm đầu và Êm cuối, và đổi chỗ "hiện trước / hiện sau". Bấm lần nữa để trở về lắp. Chọn nhiều segment thì cùng chuyển về một trạng thái.
-- **Chưa làm:** Bounce nảy theo vị trí (overshoot, dự kiến beta.25); **Implode** (chờ ảnh chụp D5 của bạn); mờ dần (Fade), mẫu camera Orbit / Dolly (chưa chọn).
+- **Chưa làm:** Bounce nảy theo vị trí (overshoot, dự kiến beta.26); **Implode** (chờ ảnh chụp D5 của bạn); mờ dần (Fade), mẫu camera Orbit / Dolly (chưa chọn).
 - **Kiểm tra tự động:** `dev/test_anim.cjs` 98, `dev/test_shots.cjs` 20, `dev/test_phasing.rb` 27, `dev/test_ui.cjs` 710. **Chưa xác minh trong SketchUp thật:** cả ba tính năng mới (hình các thẻ Trượt, hướng trước / sau trên mô hình thật, Tháo dỡ khi phát và khi xuất video).
 
 **0.19.0-beta.23 (Pop In / Pop Out, Ease In, easing camera từng shot).** Thay đổi so với 0.19.0-beta.22.
