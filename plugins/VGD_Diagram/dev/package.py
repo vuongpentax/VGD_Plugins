@@ -53,8 +53,8 @@ for name in runtime_files:
     if not (runtime / name).is_file():
         raise SystemExit(f'Thiếu file runtime: {name}')
 
-# ffmpeg đi kèm (tùy chọn): từ beta.25 không còn file nhị phân trong repo nên mặc định không đóng gói.
-# Khi CI hoặc người dùng đặt lại đủ cả hai file nhị phân thì đóng gói kèm SHA256SUMS và giấy phép LGPL, và kiểm SHA-256.
+# ffmpeg đi kèm (tùy chọn): có đủ cả hai file nhị phân thì đóng gói kèm SHA256SUMS và giấy phép LGPL và kiểm SHA-256;
+# không có file nào thì bỏ qua (từng bỏ ở beta.25, khôi phục ở beta.28).
 ffmpeg_dir = runtime / 'vgd_diagram' / 'ffmpeg'
 ffmpeg_binaries = ['vgd_diagram/ffmpeg/win/ffmpeg.exe', 'vgd_diagram/ffmpeg/mac/ffmpeg']
 present = [name for name in ffmpeg_binaries if (runtime / name).is_file()]
