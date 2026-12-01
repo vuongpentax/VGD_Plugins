@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
  const defaults=JSON.parse(fs.readFileSync('cabinet_dev/defaults.json'));
  let html=fs.readFileSync('cabinet_work/vgd_cabinet/VGD_Cabinet_UI.html','utf8');
  for(const [key,data] of [['presets_json',{}],['default_json',defaults],['initial_json',defaults]])html=html.replace('#{'+key+'}',()=>JSON.stringify(JSON.stringify(data)).replace(/</g,'\\u003c'));
- const browser=await chromium.launch({headless:true,channel:'msedge'});
+ const browser=await chromium.launch({headless:true});
  try {
   const page=await browser.newPage({viewport:{width:560,height:680}});const errors=[];
   page.on('pageerror',error=>errors.push(error.message));

@@ -7,7 +7,7 @@ let html=fs.readFileSync('cabinet_work/vgd_cabinet/VGD_Cabinet_UI.html','utf8');
 if(!html.includes('<title>VGD Cabinet 4.5.4</title>')||!html.includes('class=\"brand-version\">4.5.4</small>'))throw Error('Cabinet UI version labels must match 4.5.4');
 for(const [key,data] of [['presets_json',presets],['default_json',defaults],['initial_json',defaults]])html=html.replace('#{'+key+'}',()=>JSON.stringify(JSON.stringify(data)).replace(/</g,'\\u003c'));
 fs.writeFileSync('cabinet_dev/preview.html',html);
-const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_PATH ? {executablePath:process.env.VGD_BROWSER_PATH} : {channel:'msedge'})});
+const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_PATH ? {executablePath:process.env.VGD_BROWSER_PATH} : {})});
 try {
 const page=await browser.newPage({viewport:{width:560,height:640}});
 let errors=[];page.on('pageerror',e=>errors.push(e.message));

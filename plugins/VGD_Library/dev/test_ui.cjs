@@ -3,9 +3,9 @@ const { resolve } = require('./dependencies.cjs'), { chromium } = require(resolv
 const version = fs.readFileSync(path.resolve(__dirname,'../runtime/vgd_library.rb'),'utf8').match(/VERSION\s*=\s*'([^']+)'/)[1];
 function assert(ok, message) { if (!ok) throw Error(message); }
 (async () => {
-  const browser = await chromium.launch({ headless: true, ...(process.env.VGD_BROWSER_EXECUTABLE ? { executablePath: process.env.VGD_BROWSER_EXECUTABLE } : { channel: 'msedge' }) });
+  const browser = await chromium.launch({ headless: true, ...(process.env.VGD_BROWSER_EXECUTABLE ? { executablePath: process.env.VGD_BROWSER_EXECUTABLE } : {}) });
   try {
-    const page = await browser.newPage({ viewport: { width: 1120, height: 760 } }); page.setDefaultTimeout(6000);
+    const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1120, height: 760 } }); page.setDefaultTimeout(6000);
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => { window.calls = []; window.sketchup = { vgd: (action, data) => calls.push({ action, args: JSON.parse(data) }) }; });
     await page.goto(pathToFileURL(path.resolve(__dirname,'../runtime/vgd_library/dialog.html')).href);
@@ -104,7 +104,7 @@ function assert(ok, message) { if (!ok) throw Error(message); }
     assert((await page.evaluate(() => calls.at(-1))).args.strategy==='faces','Fix nesting strategy not sent');
     await page.evaluate(() => document.querySelector('main').scrollTop=0); await page.screenshot({path:path.join(out,'vgd_library_tools.png')});
     await page.click('[data-view="models"]'); await page.screenshot({path:path.join(out,'vgd_library_models.png')});
-    const seam=await browser.newPage({viewport:{width:980,height:700}}); seam.on('pageerror',error=>errors.push(error.message));
+    const seam=await browser.newPage({colorScheme:'dark',viewport:{width:980,height:700}}); seam.on('pageerror',error=>errors.push(error.message));
     await seam.addInitScript(() => { window.calls=[];window.sketchup={seam:(action,data)=>calls.push({action,args:JSON.parse(data)})}; });
     await seam.goto(pathToFileURL(path.resolve(__dirname,'../runtime/vgd_library/seamless.html')).href);
     assert(await seam.locator('body').evaluate(el => el.classList.contains('dark')), 'Seamless dialog did not inherit dark default');

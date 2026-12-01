@@ -4,7 +4,7 @@ const {chromium}=require(resolve('playwright'));
 (async()=>{
   const root=path.resolve(__dirname,'..'),output=path.join(root,'outputs','manager-preview');
   fs.mkdirSync(output,{recursive:true});
-  const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE?{executablePath:process.env.VGD_BROWSER_EXECUTABLE}:{channel:'msedge'})});
+  const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE?{executablePath:process.env.VGD_BROWSER_EXECUTABLE}:{})});
   try{
     const page=await browser.newPage({viewport:{width:310,height:455},deviceScaleFactor:1}),errors=[];
     page.on('pageerror',error=>errors.push(error.message));

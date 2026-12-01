@@ -44,7 +44,7 @@ npm test
 npm run package
 ```
 
-Giao diện kiểm tra bằng Playwright + Edge headless, hoặc đặt `VGD_BROWSER_EXECUTABLE` tới Chromium phù hợp. Ruby được kiểm tra cú pháp và chạy fixture bằng Ruby 3.2 WASM. Fixture mô phỏng SketchUp; Windows WASI không hỗ trợ đọc directory entries nên test traversal dùng danh sách entry cố định, còn kiểm tra file và tính toán chạy qua engine.
+Giao diện kiểm tra bằng Playwright + Chromium headless, hoặc đặt `VGD_BROWSER_EXECUTABLE` tới Chromium phù hợp. Ruby được kiểm tra cú pháp và chạy fixture bằng Ruby 3.2 WASM. Fixture mô phỏng SketchUp; Windows WASI không hỗ trợ đọc directory entries nên test traversal dùng danh sách entry cố định, còn kiểm tra file và tính toán chạy qua engine.
 
 Đã kiểm tra tự động: hồi quy `ImageRep.load_file` trả nil khi thành công, chuyển đổi kích thước, bảo toàn tỉ lệ, số liệu không hợp lệ, thứ tự/quét con, bố trí khi ảnh lỗi, cleanup đối tượng lỗi, vật liệu trùng tên, commit/abort, callback dialog, lưu cấu hình, payload UI, theme sáng/tối và cửa sổ 540×500. Kiểm tra bằng ảnh thật: giải mã WebP/GIF/AVIF/ICO/SVG/JFIF và chuyển PNG qua Edge, WebP giữ alpha và kích thước; ảnh hỏng báo lỗi. Bộ đọc ảnh native trong `SketchUpAPI.dll` của SketchUp 2022 đã đọc thành công JPG/PNG/BMP/TIFF/TGA và PNG của sáu định dạng đã chuyển, với tên file tiếng Việt; alpha WebP/AVIF giữ 0–255. WIC script đã được kiểm tra bằng PNG; HEIC chưa có dữ liệu/codec để xác nhận. Ruby fixture kiểm tra kết quả Unicode của hộp thoại một/nhiều file, token conversion, cache cleanup và PNG không hợp lệ. Gói RBZ được mở lại và so từng file với runtime. Chưa xác nhận tạo hình/Undo và thao tác Ctrl/Shift trong SketchUp thực tế: phiên tự động khởi động chưa chạy được RubyStartup trong môi trường hiện tại.
 

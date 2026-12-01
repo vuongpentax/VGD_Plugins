@@ -3,9 +3,9 @@ const { pathToFileURL } = require('url'), { resolve } = require('./dependencies.
 const { chromium } = require(resolve('playwright'));
 (async () => {
   const outputs = path.resolve(__dirname, '../outputs'); fs.mkdirSync(outputs, { recursive: true });
-  const browser = await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {channel:'msedge'})});
+  const browser = await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {})});
   try {
-    const page = await browser.newPage({viewport:{width:860,height:720}}), errors=[];
+    const page = await browser.newPage({colorScheme:'light',viewport:{width:860,height:720}}), errors=[];
     page.setDefaultTimeout(6000);
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => { window.calls=[]; window.sketchup={vgd_importer:(action,data)=>calls.push({action,data:JSON.parse(data)})}; });
@@ -79,7 +79,7 @@ const { chromium } = require(resolve('playwright'));
     await page.fill('#itemsPerRow','0'); const before=await page.evaluate(()=>calls.filter(c=>c.action==='import').length);
     await page.click('#import'); assert((await page.evaluate(()=>calls.filter(c=>c.action==='import').length))===before,'Zero row count sent');
     assert(await page.locator('#status.error').count()===1,'Invalid input feedback missing');
-    await page.fill('#itemsPerRow','10'); await page.click('#theme');
+    await page.fill('#itemsPerRow','10'); await page.click('#theme'); await page.waitForTimeout(100); // plugin lưu cấu hình bằng setTimeout(0): chờ xong rồi mới đọc
     assert(await page.locator('body.dark').count()===1 && (await last()).data.theme==='dark','Theme not persisted');
     await receive('status',{message:'Đã chọn 4 ảnh. Kiểm tra cấu hình rồi nhập.'});
     await page.screenshot({path:path.join(outputs,'vgd_image_importer_dark.png')});

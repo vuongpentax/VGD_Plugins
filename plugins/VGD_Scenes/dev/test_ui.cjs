@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url');
 const {chromium}=require(process.env.VGD_PLAYWRIGHT_MODULE || 'playwright');
 const assert=(ok,text)=>{if(!ok)throw Error(text);};
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {channel:'chrome'})});
+ const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {})});
  try{
   const page=await browser.newPage({viewport:{width:640,height:780}});page.setDefaultTimeout(7000);
   require('./ui_navigation.cjs')(page);
