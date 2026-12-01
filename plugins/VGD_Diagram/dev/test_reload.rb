@@ -106,13 +106,14 @@ end
 
 root = File.expand_path('../runtime/vgd_diagram', __dir__)
 # require (không phải load) để require_relative trong main.rb nhận ra các file đã nạp.
-%w[version tree model_io dialog main].each { |name| require File.join(root, name + '.rb') }
+%w[version core/tree core/model_io ui/dialog main].each { |name| require File.join(root, name + '.rb') }
 
 # Danh sách file nạp nằm ở MỘT nơi (code_files.rb), dùng cho cả lúc mở SketchUp (main.rb) và "Tải lại code" (reload.rb).
 # Thêm file mới mà quên một nơi thì tải lại sẽ thiếu file: các kiểm tra tĩnh dưới đây chặn lỗi đó.
 list = VGD::Diagram::CODE_FILES
-code_files = Dir[File.join(root, '*.rb')].reject { |path| File.basename(path) == 'reload.rb' }
-required = code_files.flat_map { |path| File.read(path, encoding: 'UTF-8').scan(/^\s*require_relative '([^']+)'/).flatten }.uniq - ['code_files']
+code_files = Dir[File.join(root, '**', '*.rb')].reject { |path| File.basename(path) == 'reload.rb' || path.start_with?(File.join(root, 'vendor')) }
+# require_relative có thể trỏ '../x': đưa về tên tính từ thư mục mã (cùng dạng với CODE_FILES).
+required = code_files.flat_map { |path| File.read(path, encoding: 'UTF-8').scan(/^\s*require_relative '([^']+)'/).flatten.map { |rel| File.expand_path(rel, File.dirname(path)).delete_prefix(root + '/').delete_suffix('.rb') } }.uniq - ['code_files']
 check 'danh sách file nạp: mọi file được require_relative đều có trong CODE_FILES', (required - list).empty?
 check 'danh sách file nạp: mọi tên trong CODE_FILES có file thật', list.all? { |name| File.file?(File.join(root, name + '.rb')) }
 check 'danh sách file nạp: main nạp cuối', list.last == 'main'
@@ -197,7 +198,7 @@ Dir.mktmpdir do |dir|
   ensure
     $VERBOSE = verbose
   end
-  File.write(File.join(copy, 'dialog.rb'), "module VGD\n  def broken(\nend\n")
+  File.write(File.join(copy, 'ui', 'dialog.rb'), "module VGD\n  def broken(\nend\n")
   boxes_before = $boxes.size
   reload.call
   check 'lỗi cú pháp: báo lỗi rõ và giữ nguyên bản đang chạy',

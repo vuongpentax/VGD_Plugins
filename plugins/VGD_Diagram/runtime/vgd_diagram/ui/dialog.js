@@ -4804,7 +4804,7 @@
   ];
 
   function runProbe() {
-    var fileUrl = new URL('video_probe_worker.js', location.href).href;
+    var fileUrl = new URL('../anim/video_probe_worker.js', location.href).href;
     var lines = ['Trình duyệt: ' + navigator.userAgent, 'Giao thức trang: ' + location.protocol + '  |  số luồng CPU: ' + (navigator.hardwareConcurrency || '?') +
       '  |  crossOriginIsolated: ' + (window.crossOriginIsolated ? 'có' : 'không') + '  |  SharedArrayBuffer: ' + (typeof SharedArrayBuffer !== 'undefined' ? 'có' : 'không')];
     var flags = { h264Supported: false, h264Encoded: false, vp9Encoded: false };

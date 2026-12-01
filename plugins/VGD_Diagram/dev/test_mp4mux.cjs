@@ -1,8 +1,8 @@
-// Kiểm thử bộ ghép MP4 (runtime/vgd_diagram/mp4mux.js): tách NAL Annex B, dựng avcC, dựng file MP4. Không cần trình duyệt.
+// Kiểm thử bộ ghép MP4 (runtime/vgd_diagram/anim/mp4mux.js): tách NAL Annex B, dựng avcC, dựng file MP4. Không cần trình duyệt.
 // Chạy: node dev/test_mp4mux.cjs (từ thư mục plugin). Kiểm với H.264 thật nằm trong dev/test_ui.cjs (cần Chromium; dùng ffprobe nếu có).
 'use strict';
 const assert = require('assert');
-const M = require('../runtime/vgd_diagram/mp4mux.js');
+const M = require('../runtime/vgd_diagram/anim/mp4mux.js');
 
 let failed = 0;
 let passed = 0;

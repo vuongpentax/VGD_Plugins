@@ -5,7 +5,7 @@ require 'base64'
 $LOADED_FEATURES << 'sketchup.rb'
 module Sketchup; def self.active_model; nil; end; end
 module UI; def self.messagebox(*); end; end
-require File.expand_path('../runtime/vgd_diagram/dialog', __dir__)
+require File.expand_path('../runtime/vgd_diagram/ui/dialog', __dir__)
 
 D = VGD::Diagram::Dialog
 $pass = 0

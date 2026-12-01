@@ -1,6 +1,6 @@
 # encoding: UTF-8
 # Kiểm tra lấy hình học 3D (scene.rb) bằng đối tượng giả lập SketchUp. Chạy từ plugins/VGD_Diagram: ruby dev/test_scene.rb
-$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/core', __dir__)
 
 module Geom
   class Point3d

@@ -86,6 +86,7 @@ Trạng thái: **đang chờ mẫu tham khảo từ chủ dự án** trước kh
 - 0.19.0-beta.23: mẫu Pop In / Pop Out (co giãn tại chỗ), easing Ease In cho segment, easing camera cho từng shot. Implode chờ ảnh D5 của chủ dự án. Chưa xác minh trong SketchUp thật.
 - 0.19.0-beta.24: nhập thời lượng mỗi vật và độ trễ bằng giây, Trượt 4 hướng (Slide), nút Tháo dỡ (đảo quá trình lắp). Bounce nảy theo vị trí dự kiến beta.26. Chưa xác minh trong SketchUp thật.
 - 0.19.0-beta.25: bỏ file nhị phân ffmpeg đi kèm (giữ mã dự phòng và giấy phép); `package.py` coi ffmpeg là tùy chọn.
+- 0.19.0-beta.26: chia thư mục mã thành `core/`, `ui/`, `anim/` (không đổi tính năng). Bounce nảy theo vị trí dự kiến beta.27.
 - 0.19.0-beta.22: thu phóng timeline bằng Alt + cuộn chuột (10 đến 160 px/giây, vạch chia thưa theo mức), shot mới đặt tại vạch chạy (trùng thì sang chỗ trống gần nhất). Chưa xác minh trong SketchUp thật: Alt + cuộn chuột.
 - 0.19.0-beta.21: xuất MP4 thử mức H.264 4.0 trở lên trước (máy thật hỏng ở mức 3.1 với 720p, 1080p chạy được); thử tối đa 6 cách mã hóa. Chưa xác minh trong SketchUp thật.
 - 0.19.0-beta.20: sửa xuất MP4 báo Encoding error (thử cách mã hóa khác gồm bộ mã hóa phần mềm, không dồn khung cho bộ mã hóa). Chưa xác minh trong SketchUp thật.

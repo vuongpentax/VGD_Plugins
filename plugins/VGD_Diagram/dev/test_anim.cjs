@@ -1,8 +1,8 @@
-// Kiểm thử mô hình segment và bộ tính toán chuyển động (runtime/vgd_diagram/segments.js). Không cần trình duyệt.
+// Kiểm thử mô hình segment và bộ tính toán chuyển động (runtime/vgd_diagram/anim/segments.js). Không cần trình duyệt.
 // Chạy: node dev/test_anim.cjs (từ thư mục plugin).
 'use strict';
 const assert = require('assert');
-const S = require('../runtime/vgd_diagram/segments.js');
+const S = require('../runtime/vgd_diagram/anim/segments.js');
 
 let failed = 0;
 let passed = 0;
@@ -259,7 +259,7 @@ check('hiệu năng: 500 cấu kiện, 200 mốc thời gian dưới 2 giây', (
 });
 
 // --- Timeline: thao tác trên segment (timeline.js) ---
-const T = require('../runtime/vgd_diagram/timeline.js');
+const T = require('../runtime/vgd_diagram/anim/timeline.js');
 const base = () => {
   let segs = [];
   let r = T.add(segs, [1], 0, 0); segs = r.segments;               // s1: làn 0, 0 đến 3

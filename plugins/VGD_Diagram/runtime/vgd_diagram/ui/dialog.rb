@@ -1,8 +1,8 @@
 # encoding: UTF-8
 require 'base64'
 require 'fileutils'
-require_relative 'version'
-require_relative 'mp4_export'
+require_relative '../version'
+require_relative '../core/mp4_export'
 module VGD
   module Diagram
     module Dialog
@@ -295,7 +295,7 @@ module VGD
       MP4_POLL_SECONDS = 0.4
 
       def code_dir
-        __dir__.dup.force_encoding(Encoding::UTF_8)
+        File.dirname(__dir__.dup.force_encoding(Encoding::UTF_8)) # thư mục mã (cha của ui/), nơi có ffmpeg/
       end
 
       def mp4_available?

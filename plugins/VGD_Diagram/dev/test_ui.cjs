@@ -3,7 +3,7 @@
 const path = require('path');
 const { chromium } = require(process.env.VGD_PLAYWRIGHT_MODULE || 'playwright');
 
-const dialog = 'file://' + path.resolve(__dirname, '../runtime/vgd_diagram/dialog.html');
+const dialog = 'file://' + path.resolve(__dirname, '../runtime/vgd_diagram/ui/dialog.html');
 const sample = {
   nodes: [
     {
@@ -2592,9 +2592,9 @@ function check(name, ok) {
 
   // ---- Bố cục và theme (chặn tái phát lỗi vỡ bố cục khi hẹp, token không tồn tại, ô chọn kiểu mặc định) ----
   const fs = require('fs');
-  const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/vgd-theme');
+  const themeDir = path.resolve(__dirname, '../runtime/vgd_diagram/ui/vgd-theme');
   const themeCss = fs.readFileSync(path.join(themeDir, 'vgd-theme.css'), 'utf8') + fs.readFileSync(path.join(themeDir, 'vgd-controls.css'), 'utf8');
-  const dialogCss = fs.readFileSync(path.resolve(__dirname, '../runtime/vgd_diagram/dialog.css'), 'utf8');
+  const dialogCss = fs.readFileSync(path.resolve(__dirname, '../runtime/vgd_diagram/ui/dialog.css'), 'utf8');
   const defined = new Set([...themeCss.matchAll(/(--vgd-[a-z-]+)\s*:/g)].map((m) => m[1]));
   const used = [...new Set([...dialogCss.matchAll(/var\((--vgd-[a-z-]+)/g)].map((m) => m[1]))];
   const missing = used.filter((name) => !defined.has(name));

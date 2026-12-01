@@ -1,7 +1,8 @@
 # encoding: UTF-8
 # Kiểm tra logic sơ đồ và đọc/ghi model giả lập (không cần SketchUp).
 # Chạy từ plugins/VGD_Diagram: ruby dev/test_tree.rb
-$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/core', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/ui', __dir__)
 
 # Giả lập tối thiểu các lớp của SketchUp mà model_io.rb dùng.
 module Sketchup

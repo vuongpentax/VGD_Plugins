@@ -10,16 +10,31 @@
 
 ## Cấu trúc
 
-- `tree.rb`: logic thuần (gom cấu kiện, sắp thứ tự, kiểm tra trùng, xuất SVG). Không gọi API SketchUp.
-- `scene.rb`: lấy hình học 3D (mặt, đã đổi về tọa độ thế giới, mm) từ model. Chỉ đọc. Giới hạn 100.000 tam giác. Chỉ lấy đối tượng đang thấy (`ModelIO.visible?`).
-- `model_io.rb`: đọc cây (từ danh sách thực thể đã chọn), vị trí nhóm để đề xuất thứ tự, ghi thuộc tính `VGD_Diagram/order` trong một thao tác (Undo được), chọn cấu kiện.
-- `dialog.rb`, `dialog.html`, `dialog.css`, `dialog.js`: hộp thoại `UI::HtmlDialog`. Giao tiếp Ruby ↔ JS qua `VGD.onTree`, `VGD.onToast`, `VGD.onError` và `sketchup.<tên>(JSON)`.
+Mã nằm trong `runtime/vgd_diagram/`, chia theo vai trò (từ 0.19.0-beta.26). Phần còn lại của file này gọi file bằng tên ngắn (`dialog.js`, `segments.js`, `phasing.rb`...): tra vị trí ở đây.
+
+```text
+runtime/vgd_diagram.rb          loader
+runtime/vgd_diagram/
+├── main.rb  version.rb  code_files.rb  reload.rb     nạp, phiên bản, danh sách file, tải lại code
+├── core/    tree.rb  scene.rb  model_io.rb  phasing.rb  mp4_export.rb    Ruby: logic và đọc / ghi model
+├── ui/      dialog.rb  dialog.html  dialog.css  dialog.js  diagram.svg  vgd-theme/    hộp thoại và giao diện
+├── anim/    segments.js  timeline.js  scenes.js  shots.js  mp4mux.js  video_probe_worker.js    JS thuần (không DOM, test bằng node)
+├── vendor/  three.min.js          thư viện ngoài
+└── ffmpeg/                        giấy phép ffmpeg (không còn file nhị phân)
+```
+
+Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào `core/`, mọi thứ của hộp thoại vào `ui/`, JS không đụng DOM vào `anim/`. HTML gọi script bằng `../vendor/`, `../anim/`; `vgd-theme/` nằm cạnh `dialog.html` nên đường dẫn theme không đổi; `tools/sync_vgd_theme.py` đồng bộ vào `ui/`. Trong `code_files.rb` ghi tên kèm thư mục (`core/tree`, `ui/dialog`).
+
+- `core/tree.rb`: logic thuần (gom cấu kiện, sắp thứ tự, kiểm tra trùng, xuất SVG). Không gọi API SketchUp.
+- `core/scene.rb`: lấy hình học 3D (mặt, đã đổi về tọa độ thế giới, mm) từ model. Chỉ đọc. Giới hạn 100.000 tam giác. Chỉ lấy đối tượng đang thấy (`ModelIO.visible?`).
+- `core/model_io.rb`: đọc cây (từ danh sách thực thể đã chọn), vị trí nhóm để đề xuất thứ tự, ghi thuộc tính `VGD_Diagram/order` trong một thao tác (Undo được), chọn cấu kiện.
+- `ui/dialog.rb`, `ui/dialog.html`, `ui/dialog.css`, `ui/dialog.js`: hộp thoại `UI::HtmlDialog`. Giao tiếp Ruby ↔ JS qua `VGD.onTree`, `VGD.onToast`, `VGD.onError` và `sketchup.<tên>(JSON)`.
 - `code_files.rb`: danh sách file mã (`CODE_FILES`, theo thứ tự nạp, main cuối), MỘT nơi duy nhất cho cả lúc mở SketchUp (`main.rb`) và `reload.rb`. Thêm file mới thì thêm vào đây và vào `dev/package.py` (`dev/test_reload.rb` kiểm tra).
-- `mp4_export.rb`: ghép chuỗi PNG thành MP4 bằng ffmpeg đi kèm (`Mp4Export`, `Mp4Export::Job`). Không gọi API SketchUp.
+- `core/mp4_export.rb`: ghép chuỗi PNG thành MP4 bằng ffmpeg đi kèm (`Mp4Export`, `Mp4Export::Job`). Không gọi API SketchUp.
 - `ffmpeg/`: từ 0.19.0-beta.25 KHÔNG còn file nhị phân (chủ dự án chốt bỏ vì MP4 đã xuất được bằng H.264 trong trình duyệt); chỉ còn `LGPL_NOTICE.txt`, `COPYING.LGPLv2.1` để dùng lại khi đưa ffmpeg trở lại. Mã dự phòng (`mp4_export.rb`, `Dialog#mp4_*`, `exportMp4`) vẫn giữ: thiếu file nhị phân thì `Mp4Export.available?` trả false, giao diện không dùng nhánh này. Đặt lại đủ `win/ffmpeg.exe` và `mac/ffmpeg` kèm `SHA256SUMS` thì `dev/package.py` tự đóng gói và kiểm SHA-256. Cẩn thận: workflow `vgd-diagram-ffmpeg.yml` (chạy khi sửa `dev/ffmpeg/**`) tự dựng và ghi lại file nhị phân vào nhánh.
 - `reload.rb`: đọc lại `code_files.rb` từ đĩa, kiểm tra cú pháp cả bộ file trước khi nạp lại (lỗi thì trả danh sách cũ, bản đang chạy giữ nguyên).
 - `vendor/three.min.js`: three.js r150.1 (MIT). Không sửa, không thay bằng CDN: plugin phải chạy khi không có mạng.
-- `vgd-theme/`: bản copy của `shared/vgd-theme`, đồng bộ bằng `tools/sync_vgd_theme.py`. Không sửa tay.
+- `ui/vgd-theme/`: bản copy của `shared/vgd-theme`, đồng bộ bằng `tools/sync_vgd_theme.py`. Không sửa tay.
 - `.graphifyignore`: loại `vendor/` (three.js đã nén) khỏi đồ thị `graphify-out/`, để đồ thị chỉ còn mã của plugin.
 
 ## Kiểm thử

@@ -40,7 +40,7 @@ module VGD
     end
 
     unless @registered
-      icon = File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'diagram.svg')
+      icon = File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'ui', 'diagram.svg')
       new_command = lambda do |&action|
         command = UI::Command.new('VGD Diagram', &action)
         command.small_icon = command.large_icon = icon

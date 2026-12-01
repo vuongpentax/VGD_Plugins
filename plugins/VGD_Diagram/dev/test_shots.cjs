@@ -1,8 +1,8 @@
-// Kiểm thử làn Shot (runtime/vgd_diagram/shots.js, thuần: không DOM, không SketchUp): shot = một scene đặt lên timeline, camera bay mượt giữa các shot.
+// Kiểm thử làn Shot (runtime/vgd_diagram/anim/shots.js, thuần: không DOM, không SketchUp): shot = một scene đặt lên timeline, camera bay mượt giữa các shot.
 // Chạy: node dev/test_shots.cjs (từ thư mục plugin).
 'use strict';
 const assert = require('assert');
-const H = require('../runtime/vgd_diagram/shots.js');
+const H = require('../runtime/vgd_diagram/anim/shots.js');
 
 let failed = 0;
 let passed = 0;

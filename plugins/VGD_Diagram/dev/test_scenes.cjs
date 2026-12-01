@@ -1,8 +1,8 @@
-// Kiểm thử danh sách Scene của Diagram (runtime/vgd_diagram/scenes.js, thuần: không DOM, không SketchUp).
+// Kiểm thử danh sách Scene của Diagram (runtime/vgd_diagram/anim/scenes.js, thuần: không DOM, không SketchUp).
 // Chạy: node dev/test_scenes.cjs (từ thư mục plugin).
 'use strict';
 const assert = require('assert');
-const S = require('../runtime/vgd_diagram/scenes.js');
+const S = require('../runtime/vgd_diagram/anim/scenes.js');
 
 let failed = 0;
 let passed = 0;

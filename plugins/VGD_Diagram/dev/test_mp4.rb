@@ -1,7 +1,8 @@
 # encoding: UTF-8
 # Kiểm tra phần ghép MP4 bằng ffmpeg (mp4_export.rb). Chạy từ plugins/VGD_Diagram: ruby dev/test_mp4.rb
 # Chạy thật ffmpeg chỉ khi đặt biến VGD_TEST_FFMPEG (đường dẫn bản ffmpeg có bộ mã hóa mpeg4); không thì dùng file giả.
-$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/core', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/ui', __dir__)
 require 'json'
 require 'base64'
 require 'tmpdir'
