@@ -90,6 +90,24 @@
     }) };
   }
 
+  // Đặt thời gian theo giây như D5: thời lượng mỗi cấu kiện và độ trễ giữa hai cấu kiện; đổi cả thời lượng lẫn nhịp của segment.
+  // Từ chối khi giá trị sai hoặc tổng mới chạm segment khác trên cùng làn.
+  function setTiming(segments, id, each, stagger) {
+    var seg = find(segments, id);
+    if (!seg) return refused('Không tìm thấy segment.');
+    var perItem = each === '' || each === null ? NaN : Number(each);
+    var gap = stagger === '' || stagger === null ? NaN : Number(stagger);
+    if (!isFinite(perItem) || perItem <= 0) return refused('Thời lượng mỗi cấu kiện phải lớn hơn 0 giây.');
+    if (!isFinite(gap) || gap < 0) return refused('Độ trễ phải là số giây không âm.');
+    if (gap > perItem + 1e-9) return refused('Độ trễ không được lớn hơn thời lượng mỗi cấu kiện (muốn nối tiếp thì đặt độ trễ bằng thời lượng).');
+    var timing = S.timingFor(seg.members.length, perItem, gap, seg.interval);
+    if (!timing) return refused('Tổng thời lượng của segment phải từ ' + MIN_DURATION + ' giây trở lên.');
+    if (!fits(segments, id, seg.start, timing.duration, seg.lane)) return refused('Thời lượng mới sẽ trùng với segment khác trên làn.');
+    return { ok: true, reason: '', segments: segments.map(function (s) {
+      return s.id === id ? S.normalize(Object.assign({}, s, { duration: timing.duration, interval: timing.interval })) : s;
+    }) };
+  }
+
   // Đổi tên. Tên trống thì giữ tên cũ.
   function rename(segments, id, name) {
     var seg = find(segments, id);
@@ -333,6 +351,28 @@
     return applyMany(segments, ids, function (list, id) { return setTemplate(list, id, template); });
   }
 
+  // Tháo dỡ: đảo cả quá trình lắp. Mẫu đối ngược (vào <-> ra), đảo thứ tự, easing ê đầu <-> ê cuối, ẩn / hiện trước-sau đổi chỗ.
+  // Bấm lần nữa thì trở lại như cũ. Một segment không có mẫu đối ngược thì từ chối cả lô.
+  var MIRROR_EASING = { ease_in: 'ease_out', ease_out: 'ease_in' };
+  function disassemble(segments, id) {
+    var seg = find(segments, id);
+    if (!seg) return refused('Không tìm thấy segment.');
+    var twin = S.reversedTemplate(seg.template);
+    if (!twin) return refused('Mẫu này chưa có bản tháo dỡ.');
+    return { ok: true, reason: '', segments: segments.map(function (s) {
+      return s.id === id ? S.normalize(Object.assign({}, s, {
+        template: twin,
+        reverse: !s.reverse,
+        easing: MIRROR_EASING[s.easing] || s.easing,
+        visibility: { beforeStart: s.visibility.afterEnd, afterEnd: s.visibility.beforeStart }
+      })) : s;
+    }) };
+  }
+
+  function disassembleMany(segments, ids) {
+    return applyMany(segments, ids, disassemble);
+  }
+
   function setMotionMany(segments, ids, patch) {
     return applyMany(segments, ids, function (list, id) { return setMotion(list, id, patch); });
   }
@@ -417,6 +457,7 @@
     add: add,
     move: move,
     resize: resize,
+    setTiming: setTiming,
     rename: rename,
     setMembers: setMembers,
     setTemplate: setTemplate,
@@ -438,6 +479,7 @@
     pasteMany: pasteMany,
     pasteSpot: pasteSpot,
     setTemplateMany: setTemplateMany,
+    disassembleMany: disassembleMany,
     setMotionMany: setMotionMany,
     inRect: inRect,
     addStep: addStep,

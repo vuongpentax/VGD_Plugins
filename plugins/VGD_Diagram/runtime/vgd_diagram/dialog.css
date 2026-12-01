@@ -295,6 +295,8 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tpl-cards{gap:6px}
 .tpl-cards button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;font-size:12px;white-space:normal;line-height:1.2}
 .tpl-cards button:disabled{opacity:.6}
+.tpl-switch{width:100%;margin-top:6px}
+.tpl-switch[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 .tpl-ico{width:100%;max-width:86px;height:auto;color:var(--vgd-accent-strong)}
 .tpl-ico .g{stroke:var(--vgd-border);fill:none;stroke-width:1.5}
 .tpl-ico .b{fill:var(--vgd-accent);stroke:none}

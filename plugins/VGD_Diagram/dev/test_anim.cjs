@@ -419,6 +419,103 @@ check('mẫu: danh sách có Drop, Rise, Fly in, Ascend, Descend, Fly out; Drop 
   assert.deepStrictEqual([S.TEMPLATES.fly_out.dir, S.TEMPLATES.fly_out.out], ['radial', true]);
 });
 
+check('thời gian theo giây: timingOf đọc ra thời lượng mỗi vật và độ trễ; khớp đúng lịch chạy thật (schedule), kể cả nhịp 0 và 1', () => {
+  [0, 0.3, 0.5, 1].forEach((interval) => {
+    const sg = seg({ interval, duration: 6, members: [1, 2, 3, 4] });
+    const t = S.timingOf(sg);
+    const sch = S.schedule(sg, null);
+    assert.ok(near(t.each, sch[0].end - sch[0].start) && near(t.stagger, sch[1].start - sch[0].start) && t.count === 4, JSON.stringify([interval, t]));
+  });
+  const one = S.timingOf(seg({ duration: 3, members: [7] }));
+  assert.ok(near(one.each, 3) && one.stagger === 0 && one.count === 1);
+  assert.ok(S.timingOf(seg({ members: [] })).count === 0);
+});
+
+check('thời gian theo giây: timingFor ví dụ D5 (mỗi vật 1,0 giây, cách nhau 0,2 giây, 3 vật) cho tổng 1,4 giây; lịch chạy đúng 0 - 1,0 / 0,2 - 1,2 / 0,4 - 1,4', () => {
+  const r = S.timingFor(3, 1, 0.2, 0.5);
+  assert.ok(r && near(r.duration, 1.4));
+  const sg = seg({ members: [1, 2, 3], duration: r.duration, interval: r.interval });
+  const sch = S.schedule(sg, null);
+  [[0, 1], [0.2, 1.2], [0.4, 1.4]].forEach(([a, b], i) => assert.ok(near(sch[i].start, a, 1e-6) && near(sch[i].end, b, 1e-6), JSON.stringify(sch[i])));
+  const all = S.timingFor(3, 1, 0, 0.5);
+  assert.ok(all && near(all.duration, 1) && near(all.interval, 1), 'độ trễ 0 là đồng loạt');
+  const seq = S.timingFor(3, 1, 1, 0.5);
+  assert.ok(seq && near(seq.duration, 3) && near(seq.interval, 0), 'độ trễ bằng thời lượng là nối tiếp');
+});
+
+check('thời gian theo giây: timingFor từ chối độ trễ lớn hơn thời lượng, số không dương, tổng quá ngắn; một cấu kiện thì tổng = thời lượng mỗi vật và giữ nhịp cũ', () => {
+  assert.strictEqual(S.timingFor(3, 1, 1.5, 0.5), null);
+  assert.strictEqual(S.timingFor(3, 0, 0, 0.5), null);
+  assert.strictEqual(S.timingFor(3, -1, 0, 0.5), null);
+  assert.strictEqual(S.timingFor(3, 1, -0.1, 0.5), null);
+  assert.strictEqual(S.timingFor(3, NaN, 0, 0.5), null);
+  assert.strictEqual(S.timingFor(0, 1, 0, 0.5), null);
+  assert.strictEqual(S.timingFor(1, 0.1, 0, 0.5), null, 'tổng 0,1 giây ngắn hơn mức tối thiểu 0,2');
+  const one = S.timingFor(1, 2.5, 0, 0.7);
+  assert.ok(near(one.duration, 2.5) && near(one.interval, 0.7));
+});
+
+check('thời gian theo giây: timeline.setTiming đổi thời lượng và nhịp cùng lúc; từ chối giá trị sai, trùng segment khác, không tìm thấy', () => {
+  let r = T.add([], [1, 2, 3], 0, 0);
+  const id = r.id;
+  const ok = T.setTiming(r.segments, id, 1, 0.2);
+  assert.ok(ok.ok);
+  const got = T.find(ok.segments, id);
+  assert.ok(near(got.duration, 1.4) && S.timingOf(got).count === 3 && near(S.timingOf(got).each, 1) && near(S.timingOf(got).stagger, 0.2));
+  assert.strictEqual(T.setTiming(r.segments, id, 1, 2).ok, false, 'độ trễ lớn hơn thời lượng');
+  assert.strictEqual(T.setTiming(r.segments, id, 'x', 0).ok, false);
+  assert.strictEqual(T.setTiming(r.segments, 'khong-co', 1, 0).ok, false);
+  r = T.add(r.segments, [4], 5, 0); // segment khác ở giây 5 trên cùng làn
+  assert.strictEqual(T.setTiming(r.segments, id, 3, 1.5).ok, false, 'tổng 6 giây đè lên segment ở giây 5');
+  assert.ok(T.setTiming(r.segments, id, 2, 0.5).ok, 'tổng 3 giây vẫn vừa');
+});
+
+check('Slide 4 hướng: mẫu trượt ngang từ trái, phải, trước, sau vào chỗ lắp (đi vào), kèm bản rời đi tương ứng', () => {
+  [['slide_left', 'left'], ['slide_right', 'right'], ['slide_front', 'front'], ['slide_back', 'back']].forEach(([id, dir]) => {
+    assert.deepStrictEqual([S.TEMPLATES[id].dir, S.TEMPLATES[id].out], [dir, false], id);
+    assert.deepStrictEqual([S.TEMPLATES[id + '_out'].dir, S.TEMPLATES[id + '_out'].out], [dir, true], id + '_out');
+    assert.strictEqual(S.normalize({ members: [], template: id }).template, id);
+  });
+  assert.deepStrictEqual([S.TEMPLATES.part_out.dir, S.TEMPLATES.part_out.out], [null, true]);
+});
+
+check('Tháo dỡ: reversedTemplate cho mẫu đối ngược (vào <-> ra, cùng hướng), đối xứng hai chiều; mẫu không có cặp thì null', () => {
+  const pairs = { drop: 'ascend', rise: 'descend', fly_in: 'fly_out', pop_in: 'pop_out', part: 'part_out', slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out' };
+  Object.keys(pairs).forEach((a) => {
+    const b = pairs[a];
+    assert.strictEqual(S.reversedTemplate(a), b, a);
+    assert.strictEqual(S.reversedTemplate(b), a, b);
+    assert.notStrictEqual(S.TEMPLATES[a].out, S.TEMPLATES[b].out);
+    assert.strictEqual(S.TEMPLATES[a].dir === 'up' ? 'up' : S.TEMPLATES[a].dir, S.TEMPLATES[a].dir);
+  });
+  assert.strictEqual(S.TEMPLATES.drop.dir, 'up');
+  assert.strictEqual(S.TEMPLATES.ascend.dir, 'up', 'Drop đi vào từ trên; tháo dỡ thì bay lên trên');
+  assert.strictEqual(S.reversedTemplate('khong-co'), null);
+});
+
+check('Tháo dỡ: disassembleMany đảo cả quá trình: mẫu đối ngược, đảo thứ tự, đảo easing Êm đầu <-> Êm cuối, hiện trước / ẩn sau (vật bay đi rồi biến mất); bấm lại trả về mẫu ban đầu', () => {
+  let r = T.add([], [1, 2, 3], 0, 0);
+  r = T.setTemplate(r.segments, r.id, 'drop');
+  r = T.setMotion(r.segments, 's1' === r.segments[0].id ? 's1' : r.segments[0].id, { easing: 'ease_out' });
+  const id = r.segments[0].id;
+  const d = T.disassembleMany(r.segments, [id]);
+  assert.ok(d.ok);
+  const a = T.find(d.segments, id);
+  assert.deepStrictEqual([a.template, a.reverse, a.easing, a.visibility.beforeStart, a.visibility.afterEnd], ['ascend', true, 'ease_in', true, false]);
+  const back = T.find(T.disassembleMany(d.segments, [id]).segments, id);
+  assert.deepStrictEqual([back.template, back.reverse, back.easing, back.visibility.beforeStart, back.visibility.afterEnd], ['drop', false, 'ease_out', false, true]);
+});
+
+check('Tháo dỡ: nhiều segment cùng lúc; một segment không có cặp thì từ chối cả lô; không tìm thấy thì từ chối', () => {
+  let r = T.add([], [1], 0, 0);
+  r = T.add(r.segments, [2], 10, 0);
+  const ids = r.segments.map((x) => x.id);
+  r = T.setTemplateMany(r.segments, ids, 'rise');
+  const both = T.disassembleMany(r.segments, ids);
+  assert.ok(both.ok && ids.every((i) => T.find(both.segments, i).template === 'descend'));
+  assert.strictEqual(T.disassembleMany(r.segments, ['khong-co']).ok, false);
+});
+
 check('Pop In / Pop Out: mẫu co giãn tại chỗ (dir scale), Pop In đi vào, Pop Out rời đi; mọi mẫu cũ không đổi hệ số phóng', () => {
   assert.deepStrictEqual([S.TEMPLATES.pop_in.dir, S.TEMPLATES.pop_in.out], ['scale', false]);
   assert.deepStrictEqual([S.TEMPLATES.pop_out.dir, S.TEMPLATES.pop_out.out], ['scale', true]);

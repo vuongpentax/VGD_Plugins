@@ -20,8 +20,26 @@
     descend: { dir: 'down', out: true },
     fly_out: { dir: 'radial', out: true },
     pop_in: { dir: 'scale', out: false },   // dir 'scale': không dịch chỗ, chỉ phóng từ 0 lên đúng cỡ
-    pop_out: { dir: 'scale', out: true }    // thu từ đúng cỡ về 0
+    pop_out: { dir: 'scale', out: true },   // thu từ đúng cỡ về 0
+    slide_left: { dir: 'left', out: false },     // Slide: trượt ngang từ một trong 4 hướng vào chỗ lắp
+    slide_right: { dir: 'right', out: false },
+    slide_front: { dir: 'front', out: false },
+    slide_back: { dir: 'back', out: false },
+    part_out: { dir: null, out: true },          // như Tách rời nhưng rời đi (cặp tháo dỡ của "part")
+    slide_left_out: { dir: 'left', out: true },
+    slide_right_out: { dir: 'right', out: true },
+    slide_front_out: { dir: 'front', out: true },
+    slide_back_out: { dir: 'back', out: true }
   };
+  // Cặp đi vào <-> rời đi cho nút Tháo dỡ; cùng hướng, ngược chiều.
+  var REVERSED = {
+    drop: 'ascend', rise: 'descend', fly_in: 'fly_out', pop_in: 'pop_out', part: 'part_out',
+    slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out'
+  };
+  Object.keys(REVERSED).forEach(function (key) { REVERSED[REVERSED[key]] = key; });
+  function reversedTemplate(name) {
+    return Object.prototype.hasOwnProperty.call(REVERSED, name) ? REVERSED[name] : null;
+  }
   var POP_MIN = 0.001;                                  // cỡ nhỏ nhất của Pop (không về đúng 0 để ma trận không suy biến)
   var MIN_DURATION = 0.2;                               // giây; ngắn hơn thì không chia được nhịp
   var BOUNCE_SECONDS = 0.3;                             // Bounce: cấu kiện phình rồi về đúng cỡ trong khoảng này sau khi vào chỗ lắp
@@ -187,6 +205,30 @@
     return 1 + BOUNCE_AMOUNT * Math.sin(Math.PI * after / BOUNCE_SECONDS);
   }
 
+  // Thời gian theo giây như D5: thời lượng của MỖI cấu kiện và độ trễ giữa hai cấu kiện liên tiếp, suy từ thời lượng cả segment và nhịp (interval).
+  // Đúng với schedule(): each = T/N + interval * (T - T/N), stagger = (T - each) / (N - 1); nhịp 0 -> stagger = each (nối tiếp), nhịp 1 -> stagger = 0 (đồng loạt).
+  function timingOf(seg) {
+    var n = seg.members.length;
+    if (n === 0) return { each: 0, stagger: 0, count: 0 };
+    var total = seg.duration;
+    var each = n === 1 ? total : total / n + seg.interval * (total - total / n);
+    return { each: each, stagger: n === 1 ? 0 : (total - each) / (n - 1), count: n };
+  }
+
+  // Ngược lại: từ thời lượng mỗi cấu kiện và độ trễ cho ra {duration, interval} của segment (null nếu không hợp lệ).
+  // Hợp lệ khi each > 0, 0 <= stagger <= each (độ trễ lớn hơn thời lượng sẽ để hở giữa hai cấu kiện, segment không biểu diễn được) và tổng >= MIN_DURATION.
+  // keepInterval: nhịp giữ nguyên khi chỉ có một cấu kiện (nhịp không có nghĩa).
+  function timingFor(count, each, stagger, keepInterval) {
+    if (!(count >= 1) || !isFinite(each) || !isFinite(stagger) || each <= 0 || stagger < 0 || stagger > each + 1e-9) return null;
+    var total = each + (count - 1) * stagger;
+    if (total < MIN_DURATION - 1e-9) return null;
+    var duration = Math.round(total * 1000) / 1000;
+    if (count === 1) return { duration: duration, interval: keepInterval };
+    var span = total - total / count;
+    var interval = span < 1e-9 ? keepInterval : clamp((each - total / count) / span, 0, 1);
+    return { duration: duration, interval: interval }; // không làm tròn nhịp: làm tròn là lệch số giây người dùng vừa nhập
+  }
+
   // Hệ số phóng của mẫu Pop tại tiến độ progress: Pop In 0 -> 1, Pop Out 1 -> 0; mẫu khác luôn 1.
   function popScale(seg, progress) {
     var template = TEMPLATES[seg.template];
@@ -245,6 +287,7 @@
     SORTS: SORTS,
     EASINGS: EASINGS,
     TEMPLATES: TEMPLATES,
+    reversedTemplate: reversedTemplate,
     DEFAULTS: DEFAULTS,
     normalize: normalize,
     ease: ease,
@@ -256,6 +299,8 @@
     rotationFor: rotationFor,
     bounceScale: bounceScale,
     popScale: popScale,
+    timingOf: timingOf,
+    timingFor: timingFor,
     BOUNCE_SECONDS: BOUNCE_SECONDS,
     fromLegacySteps: fromLegacySteps,
     totalDuration: totalDuration

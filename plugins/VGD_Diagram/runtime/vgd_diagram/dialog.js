@@ -3292,6 +3292,7 @@
   var tlMembers = document.getElementById('tl-members');
   var tlMulti = document.getElementById('tl-multi');
   var tlTemplates = document.getElementById('tl-templates');
+  var tlDisassemble = document.getElementById('tl-disassemble');
   var tlEasing = document.getElementById('tl-easing');
   var tlSort = document.getElementById('tl-sort');
   var tlReverse = document.getElementById('tl-reverse');
@@ -3306,6 +3307,8 @@
   var UNIT_MM = { mm: 1, cm: 10, m: 1000, 'in': 25.4, ft: 304.8 }; // đơn vị chiều dài của file SketchUp -> mm (đơn vị dữ liệu 3D)
   var modelUnit = 'mm';     // đơn vị đang dùng của model, do Ruby gửi (onUnits)
   var tlIntervalValue = document.getElementById('tl-interval-value');
+  var tlEach = document.getElementById('tl-each');
+  var tlStagger = document.getElementById('tl-stagger');
   var tlButtons = {
     add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
     cut: document.getElementById('tl-cut'), paste: document.getElementById('tl-paste'), dup: document.getElementById('tl-dup'),
@@ -3419,6 +3422,8 @@
       button.disabled = !seg;
       if (!seg) button.setAttribute('aria-pressed', 'false');
     });
+    tlDisassemble.disabled = !seg || !VGDSegments.reversedTemplate(seg.template);
+    if (!seg) tlDisassemble.setAttribute('aria-pressed', 'false');
     document.getElementById('tpl-hint').hidden = !!seg;
     if (!seg) return;
     var count = segSelectedIds().length;
@@ -3436,20 +3441,26 @@
     tlReverse.checked = seg.reverse;
     tlInterval.value = String(seg.interval);
     tlIntervalValue.textContent = secondsText(seg.interval);
-    var ownDistance = seg.template !== 'part' && VGDSegments.TEMPLATES[seg.template].dir !== 'scale'; // "Theo Tách rời" dùng khoảng cách ở mục Tách rời; Pop không bay nên không có khoảng cách
+    showTiming(seg, seg.interval);
+    tlEach.disabled = multi;
+    tlStagger.disabled = multi;
+    var tplDir = VGDSegments.TEMPLATES[seg.template].dir;
+    var ownDistance = tplDir !== null && tplDir !== 'scale'; // "Theo Tách rời" (cả bản rời đi) dùng khoảng cách ở mục Tách rời; Pop không bay nên không có khoảng cách
     tlDistanceUnit.textContent = modelUnit;
     tlDistanceAuto.checked = seg.distance === null;
     tlDistanceAuto.disabled = !ownDistance;
     tlDistance.disabled = !ownDistance || seg.distance === null;
     tlDistance.value = seg.distance === null ? '' : secondsText(seg.distance / UNIT_MM[modelUnit]);
-    tlDistance.placeholder = ownDistance ? 'Tự động' : (seg.template === 'part' ? 'Theo Tách rời' : 'Không bay');
+    tlDistance.placeholder = ownDistance ? 'Tự động' : (tplDir === null ? 'Theo Tách rời' : 'Không bay');
     tlBefore.checked = seg.visibility.beforeStart;
     tlAfter.checked = seg.visibility.afterEnd;
     tlRotate.checked = seg.rotate;
     tlBounce.checked = seg.bounce;
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
-      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template));
+      // Bản rời đi của Trượt và Theo Tách rời không có thẻ riêng: sáng thẻ gốc.
+      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template || button.dataset.template + '_out' === seg.template));
     });
+    tlDisassemble.setAttribute('aria-pressed', String(VGDSegments.TEMPLATES[seg.template].out));
     tlMembers.textContent = '';
     var numeric = items.map(function (entry) { return entry.node.key; });
     numeric.forEach(function (key) {
@@ -3898,7 +3909,27 @@
   tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
   tlRotate.addEventListener('change', function () { segMotion({ rotate: tlRotate.checked }, tlRotate.checked ? 'Bật xoay (Rotate).' : 'Tắt xoay (Rotate).'); });
   tlBounce.addEventListener('change', function () { segMotion({ bounce: tlBounce.checked }, tlBounce.checked ? 'Bật nhún (Bounce).' : 'Tắt nhún (Bounce).'); });
-  tlInterval.addEventListener('input', function () { tlIntervalValue.textContent = secondsText(Number(tlInterval.value)); });
+  // Thời lượng mỗi cấu kiện và độ trễ (giây, như D5) suy từ thời lượng segment và nhịp; hiện theo thanh trượt khi đang kéo.
+  function showTiming(seg, interval) {
+    var timing = VGDSegments.timingOf(Object.assign({}, seg, { interval: interval }));
+    tlEach.value = timing.count ? String(Math.round(timing.each * 100) / 100) : '';
+    tlStagger.value = timing.count ? String(Math.round(timing.stagger * 100) / 100) : '';
+  }
+
+  function applyTiming() {
+    var seg = segSelectedObject();
+    if (!seg) return;
+    var each = parseSeconds(tlEach);
+    var stagger = parseSeconds(tlStagger);
+    segApply(VGDTimeline.setTiming(segments, seg.id, each, stagger), 'Đã đặt thời gian: mỗi vật ' + secondsText(each === null ? 0 : each) + ' giây, cách nhau ' + secondsText(stagger === null ? 0 : stagger) + ' giây.');
+  }
+  tlEach.addEventListener('change', applyTiming);
+  tlStagger.addEventListener('change', applyTiming);
+  tlInterval.addEventListener('input', function () {
+    tlIntervalValue.textContent = secondsText(Number(tlInterval.value));
+    var seg = segSelectedObject();
+    if (seg) showTiming(seg, Number(tlInterval.value));
+  });
   tlInterval.addEventListener('change', function () { segMotion({ interval: tlInterval.value }, 'Đã đổi nhịp.'); });
   tlBefore.addEventListener('change', function () { segMotion({ beforeStart: tlBefore.checked }, tlBefore.checked ? 'Cấu kiện hiện trước khi bắt đầu.' : 'Cấu kiện ẩn trước khi bắt đầu.'); });
   tlAfter.addEventListener('change', function () { segMotion({ afterEnd: tlAfter.checked }, tlAfter.checked ? 'Cấu kiện hiện sau khi kết thúc.' : 'Cấu kiện ẩn sau khi kết thúc.'); });
@@ -3926,6 +3957,19 @@
     var button = event.target.closest ? event.target.closest('button[data-template]') : null;
     var ids = segSelectedIds();
     if (button && ids.length) segApply(VGDTimeline.setTemplateMany(segments, ids, button.dataset.template), ids.length > 1 ? 'Đã đổi mẫu chuyển động của ' + ids.length + ' segment.' : 'Đã đổi mẫu chuyển động.');
+  });
+
+  // Tháo dỡ: đích = trạng thái ngược của segment chính; chỉ đảo những segment chưa ở trạng thái đích, nên chọn lẫn lộn vẫn ra cùng một kết quả.
+  tlDisassemble.addEventListener('click', function () {
+    var main = segSelectedObject();
+    if (!main) return;
+    var target = !VGDSegments.TEMPLATES[main.template].out;
+    var ids = segSelectedIds().filter(function (id) {
+      var seg = VGDTimeline.find(segments, id);
+      return seg && VGDSegments.TEMPLATES[seg.template].out !== target;
+    });
+    if (!ids.length) return;
+    segApply(VGDTimeline.disassembleMany(segments, ids), target ? 'Đã chuyển sang tháo dỡ.' : 'Đã chuyển về lắp.');
   });
 
   tlButtons.solo.addEventListener('click', function () {
