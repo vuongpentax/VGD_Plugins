@@ -8,7 +8,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các c
 
 - **Khôi phục file ffmpeg** (Windows 1,7 MB, macOS 3,4 MB, kèm `SHA256SUMS` và giấy phép LGPL) đúng bản đã bỏ ở beta.25 (SHA-256 khớp). File RBZ lại nặng khoảng 2,6 MB.
 - **Lý do:** trên máy của bạn (SketchUp 2024, Chrome 112) bộ mã hóa H.264 trong trình duyệt từ chối 1080p ở 60 khung/giây và 2560 × 1440 kể cả ở 30 khung/giây, nên MP4 mức Rất cao không xuất được. Khi trình duyệt không mã hóa được cỡ đã chọn, plugin chuyển sang ffmpeg đi kèm (mã hóa bằng bộ mã hóa H.264 của Windows qua `h264_mf`, vẽ từng khung rồi ghép) thay vì báo lỗi.
-- **Chưa xác minh trong SketchUp thật:** ffmpeg có chạy được trên máy bạn và có mã hóa được 2560 × 1440 hay không. Bộ mã hóa của Windows có thể có giới hạn riêng. Nếu vẫn lỗi, thông báo sẽ nêu lý do từ ffmpeg. Đường ffmpeg này từng chỉ được kiểm tra bằng ffmpeg giả và chưa từng thử trong SketchUp thật.
+- **Đã xác minh thủ công (chủ dự án, SketchUp 2024 trên Windows):** với ffmpeg đi kèm, MP4 xuất được ở mức Rất cao (2560 × 1440). **Chưa xác minh:** macOS; Windows Defender / Smart App Control trên máy khác. (Dòng cũ:) ffmpeg có chạy được trên máy bạn và có mã hóa được 2560 × 1440 hay không. Bộ mã hóa của Windows có thể có giới hạn riêng. Nếu vẫn lỗi, thông báo sẽ nêu lý do từ ffmpeg. Đường ffmpeg này từng chỉ được kiểm tra bằng ffmpeg giả và chưa từng thử trong SketchUp thật.
 - **Không đổi mã:** chỉ khôi phục file và `dev/package.py`; thông báo lỗi chi tiết của beta.27 vẫn dùng khi không có ffmpeg (ví dụ macOS không có bản này cho cỡ đó).
 
 **0.19.0-beta.27 (báo rõ khi MP4 mức cao không xuất được).** Thay đổi so với 0.19.0-beta.26.
