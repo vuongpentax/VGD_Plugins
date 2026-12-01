@@ -1608,6 +1608,20 @@ function check(name, ok) {
   await page.waitForTimeout(500);
   check('MP4 H.264: không có bộ mã hóa H.264 ở cỡ này (và không có ffmpeg) thì báo rõ, không lưu file',
     (await statusText()).includes('không mã hóa được H.264') && !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'));
+  // Máy chỉ mã hóa H.264 tới 1920 px: chọn Rất cao thì lỗi nêu đúng cỡ bị từ chối và gợi ý các mức dùng được, KHÔNG tự đổi mức
+  await page.evaluate(() => {
+    window.VideoEncoder = class { static isConfigSupported(config) { return Promise.resolve({ supported: config.codec.indexOf('avc1') !== 0 || config.width <= 1920 }); } };
+    window.VGD.__setExport({ quality: 'ultra' });
+    window.__calls = [];
+  });
+  await page.evaluate(() => window.VGD.onVideo({ format: 'mp4' }));
+  await page.waitForTimeout(500);
+  const ultraMsg = await statusText();
+  check('MP4 H.264 (Rất cao bị từ chối): lỗi nêu đúng cỡ 2560 × 1440 và 60 khung/giây, gợi ý Cao và Chuẩn, không gợi ý Rất cao, không lưu file',
+    ultraMsg.includes('2560 × 1440, 60 khung/giây') && ultraMsg.includes('Cao · 1080p 60 khung') && ultraMsg.includes('Chuẩn · 1080p') && !ultraMsg.includes('Rất cao ·') &&
+    !(await page.evaluate(() => window.__calls)).some((c) => c.name === 'save_video'), ultraMsg);
+  check('MP4 H.264 (Rất cao bị từ chối): không tự đổi mức Chất lượng', (await page.locator('#quality').inputValue()) === 'ultra');
+  await page.evaluate(() => { window.VGD.__setExport({ quality: 'custom', custom: { width: 1280, fps: 60, mbps: 4 } }); });
   // Bộ mã hóa báo "hỗ trợ" nhưng lúc mã hóa thật lại Encoding error (máy thật hay gặp với bộ mã hóa phần cứng): thử cách khác rồi mới báo lỗi
   const installFlaky = (mode) => page.evaluate((mode) => {
     const Real = window.__realVideoEncoder;

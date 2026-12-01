@@ -1033,7 +1033,11 @@
   // Mức dựng sẵn lấy cạnh ngắn = 720 / 1080 / 1440 px, cạnh dài theo tỉ lệ (16:9 cho đúng 1280 x 720, 1920 x 1080...).
   function videoSettings() {
     var custom = exportSettings.quality === 'custom';
-    var base = custom ? exportSettings.custom : QUALITY[exportSettings.quality];
+    return videoSettingsOf(custom ? exportSettings.custom : QUALITY[exportSettings.quality], custom);
+  }
+
+  // Cỡ, khung/giây, bitrate của một mức chất lượng (dựng sẵn hoặc tùy chọn) theo tỉ lệ khung đang chọn.
+  function videoSettingsOf(base, custom) {
     var width = base.width;
     var height = base.height;
     if (!custom) {
@@ -3089,13 +3093,37 @@
     }).catch(function (error) { videoFailed(s, error); });
   }
 
+  // Các mức Chất lượng dựng sẵn thấp hơn cỡ đang lỗi mà bộ mã hóa H.264 của máy chấp nhận (tên như trong danh sách). Chỉ hỏi isConfigSupported, không mã hóa thử.
+  function mp4Suggestions(s) {
+    var labels = [];
+    var keys = ['ultra', 'high', 'standard', 'fast'].filter(function (key) {
+      var spec = videoSettingsOf(QUALITY[key], false);
+      return spec.width * spec.height * spec.fps < s.width * s.height * s.fps;
+    });
+    var next = function (i) {
+      if (i >= keys.length) return Promise.resolve(labels);
+      var option = document.querySelector('#quality option[value="' + keys[i] + '"]');
+      return pickH264Config(videoSettingsOf(QUALITY[keys[i]], false)).then(function (choice) {
+        if (choice && option) labels.push(option.textContent);
+        return next(i + 1);
+      }, function () { return next(i + 1); });
+    };
+    return next(0);
+  }
+
   // Dựng video MP4 (H.264) từng khung trong trình duyệt. Không có bộ mã hóa H.264 ở kích thước này thì chuyển sang ffmpeg đi kèm (nếu có).
   function encodeMp4InBrowser(s) {
     recording = true;
     setStatus('Đang dựng video MP4 (' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây)...');
     pickH264Attempts(s).then(function (attempts) {
       if (attempts.length === 0) {
-        if (!ffmpegOk) throw new Error('trình duyệt không mã hóa được H.264 ở kích thước này. Hãy giảm kích thước hoặc chọn WebM.');
+        if (!ffmpegOk) {
+          // Không đổi mức đã chọn; chỉ báo rõ cỡ bị từ chối và các mức thấp hơn mà máy này mã hóa được.
+          return mp4Suggestions(s).then(function (labels) {
+            throw new Error('máy này không mã hóa được H.264 ở ' + s.width + ' × ' + s.height + ', ' + s.fps + ' khung/giây.' +
+              (labels.length ? ' MP4 xuất được trên máy này: ' + labels.join('; ') + '. Hãy chọn một mức đó hoặc chọn WebM.' : ' Hãy giảm kích thước hoặc chọn WebM.'));
+          });
+        }
         recording = false;
         exportMp4(s);
         return null;

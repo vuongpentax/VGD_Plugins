@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.26
+# VGD Diagram 0.19.0-beta.27
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.27 (báo rõ khi MP4 mức cao không xuất được).** Thay đổi so với 0.19.0-beta.26.
+
+- **Lỗi bạn gặp:** chọn Chất lượng **Rất cao** (2560 × 1440, 60 khung/giây) rồi xuất MP4 thì báo "trình duyệt không mã hóa được H.264 ở kích thước này". Bộ mã hóa H.264 của SketchUp trên máy đó từ chối cỡ này và không còn ffmpeg dự phòng. **Nguyên nhân gốc chưa xác định** (suy đoán: bộ mã hóa của máy giới hạn ở khoảng 1080p); đã nhờ bạn bấm nút Kiểm tra video để biết chính xác.
+- **Sửa:** theo yêu cầu của bạn, plugin **không tự đổi mức**. Thông báo lỗi nay nêu đúng cỡ bị từ chối ("máy này không mã hóa được H.264 ở 2560 × 1440, 60 khung/giây") và tự dò các mức thấp hơn rồi liệt kê mức máy này xuất MP4 được, ví dụ "MP4 xuất được trên máy này: Cao · 1080p 60 khung; Chuẩn · 1080p; Nhanh · 720p. Hãy chọn một mức đó hoặc chọn WebM." Việc dò chỉ hỏi bộ mã hóa có chấp nhận không, không mã hóa thử.
+- **Không sửa được bằng code:** nếu máy không mã hóa được 1440p thì mức Rất cao vẫn không xuất được MP4 (WebM thì có thể).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` thêm 2 kiểm tra (máy chỉ mã hóa tới 1920 px: lỗi nêu đúng cỡ, gợi ý Cao và Chuẩn, không gợi ý Rất cao, không lưu file, không tự đổi mức). **Chưa xác minh trong SketchUp thật.**
 
 **0.19.0-beta.26 (sắp xếp lại thư mục mã, không đổi tính năng).** Thay đổi so với 0.19.0-beta.25.
 
@@ -23,7 +30,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các c
 - **Nhập thời lượng mỗi vật và độ trễ bằng giây** (tab Thiết lập, cạnh thanh Nhịp): ô **Mỗi vật (giây)** và **Cách nhau (giây)**. Tổng thời lượng segment = mỗi vật + (số vật − 1) × độ trễ. Độ trễ bằng 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp. Kéo thanh Nhịp thì hai ô đổi theo ngay. Bị từ chối (có báo, segment không đổi): mỗi vật ≤ 0, độ trễ âm hoặc lớn hơn mỗi vật, tổng dưới 0,2 giây, hoặc kéo dài quá làm trùng segment khác trên làn. Khi chọn nhiều segment hai ô bị khóa.
 - **Trượt 4 hướng** (tab Animation, 13 thẻ): **Trượt từ trái / phải / trước / sau** (Slide), cấu kiện trượt ngang từ phía đó vào chỗ lắp theo trục cố định (trước và sau là chiều sâu của mô hình). Có ô Tự động / nhập tay khoảng cách bay như Rơi xuống.
 - **Nút Tháo dỡ** (cuối tab Animation): đảo cả quá trình lắp thành tháo dỡ: mẫu đi vào thành mẫu rời đi cùng hướng (Rơi xuống thành Bay lên, Nâng lên thành Hạ xuống, Bay vào thành Bay ra, Phóng vào thành Thu ra, Trượt thành Trượt ra, Theo Tách rời thành Rời ra), đảo thứ tự cấu kiện, đổi Êm đầu và Êm cuối, và đổi chỗ "hiện trước / hiện sau". Bấm lần nữa để trở về lắp. Chọn nhiều segment thì cùng chuyển về một trạng thái.
-- **Chưa làm:** Bounce nảy theo vị trí (overshoot, dự kiến beta.27); **Implode** (chờ ảnh chụp D5 của bạn); mờ dần (Fade), mẫu camera Orbit / Dolly (chưa chọn).
+- **Chưa làm:** Bounce nảy theo vị trí (overshoot, dự kiến beta.28); **Implode** (chờ ảnh chụp D5 của bạn); mờ dần (Fade), mẫu camera Orbit / Dolly (chưa chọn).
 - **Kiểm tra tự động:** `dev/test_anim.cjs` 98, `dev/test_shots.cjs` 20, `dev/test_phasing.rb` 27, `dev/test_ui.cjs` 710. **Chưa xác minh trong SketchUp thật:** cả ba tính năng mới (hình các thẻ Trượt, hướng trước / sau trên mô hình thật, Tháo dỡ khi phát và khi xuất video).
 
 **0.19.0-beta.23 (Pop In / Pop Out, Ease In, easing camera từng shot).** Thay đổi so với 0.19.0-beta.22.
