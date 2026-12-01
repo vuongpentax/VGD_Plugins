@@ -1,4 +1,6 @@
-# VGD Cabinet Draw 1.0.1
+# VGD Cabinet Draw 1.0.2-beta.1
+
+**1.0.2-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
 
 VGD Cabinet Draw là extension SketchUp (2022 trở lên) cho quy trình dựng tủ bán tự động: người dùng chủ động chọn mặt trước, vị trí đợt/vách, cách chia cánh, hướng mở, ngăn kéo và tay nắm. Preview hiện trong viewport; mỗi công cụ chỉ ghi hình học vào model khi người dùng click hoặc nhấn Enter.
 
@@ -97,6 +99,7 @@ Menu chuột phải **VGD Cabinet** có thêm các lệnh theo đối tượng (
 | Bản | Nội dung chính |
 |---|---|
 | 1.0.1 | Gom menu vào Extensions → VGD, toolbar VGD CDR, loader và thư mục viết thường, Tải lại code thống nhất. |
+| 1.0.2-beta.1 | Bản thử: khóa chuột phải và khóa bôi chữ trong hộp thoại (theme chung). |
 | 1.0.0 | Phát hành ổn định từ mã beta.70; tên extension đổi từ "VGD_Cabinet Draw" thành "VGD Cabinet Draw" để khớp quy tắc catalog của VGD Center. |
 | beta.70 | Chia cánh thủ công bắt điểm đúng ở góc nhìn nghiêng (đo trên mặt trước thùng tủ). |
 | beta.69 | Preview chỉ hiện số; Quét & dời tấm: chọn xong click tiếp theo là kéo luôn. |
