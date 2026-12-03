@@ -23,7 +23,7 @@ def check(label, cond); puts "#{cond ? 'PASS' : 'FAIL'}  #{label}"; end
 def raises?(msg = nil); yield; false; rescue ArgumentError => e; msg ? e.message.include?(msg) : true; end
 
 keys = T::COLUMN_KEYS
-check 'có đủ cột kiểu Auto Info, cột Ảnh, cột Ảnh vị trí, 7 cột mới và 2 cột Mặt trước, 1 cột Ghi chú số đo, 5 cột Khối lượng tính, 2 cột Ảnh phụ (48 cột, không trùng)', keys.size == 48 && keys.uniq.size == keys.size && %w[calc_category calc_method calc_qty calc_unit calc_total].all? { |k| keys.include?(k) }
+check 'có đủ cột kiểu Auto Info, cột Ảnh, cột Ảnh vị trí, 7 cột mới và 2 cột Mặt trước, 1 cột Ghi chú số đo, 5 cột Khối lượng tính, 2 cột Ảnh phụ, 2 cột Cao độ (50 cột, không trùng)', keys.size == 50 && keys.uniq.size == keys.size && %w[calc_category calc_method calc_qty calc_unit calc_total].all? { |k| keys.include?(k) }
 check 'mọi cột của preset có sẵn đều hợp lệ', T::BUILT_IN_PRESETS.all? { |p| p['columns'].all? { |c| keys.include?(c) } }
 check 'preset có sẵn có nhóm hợp lệ', T::BUILT_IN_PRESETS.all? { |p| p['group'].empty? || VGD::BIM::Tags::GROUPS.include?(p['group']) }
 check 'có 12 preset có sẵn, 4 preset BIM đứng đầu', T::BUILT_IN_PRESETS.size == 12 && T::BUILT_IN_PRESETS.first(4).map { |p| p['name'] } == ['Tất cả', 'Phần thô', 'Hoàn thiện', 'Đồ rời']
@@ -159,4 +159,21 @@ base = T.base_point(record)
 check 'cao độ đáy và tâm đáy: đúng mm (tâm X 304,8; tâm Y 546,1; đáy Z 762,0)', base == [304.8, 546.1, 762.0]
 check 'cao độ đáy và tâm đáy: chỉ tính hộp bao một lần cho món', $bb_calls == 1
 T.define_singleton_method(:bounding_box) { |rec| orig_bb.call(rec) }
+
+# Cao độ gốc trục: Z của gốc hệ trục của món (inch -> mm, đã gồm các group cha), và cao độ tính từ sàn tầng.
+FakeOrigin = Struct.new(:z)
+FakeTransform = Struct.new(:origin)
+rec_z = ->(inches) { {transform: FakeTransform.new(FakeOrigin.new(inches))} }
+check 'cao độ gốc trục: 100 inch = 2540,0 mm', T.origin_z(rec_z.call(100.0)) == 2540.0
+check 'cao độ gốc trục: dưới cốt 0 là số âm (-10 inch = -254,0 mm)', T.origin_z(rec_z.call(-10.0)) == -254.0
+check 'cao độ gốc trục: đúng cốt 0 là 0,0 (không phải -0,0)', T.origin_z(rec_z.call(-0.0)).to_s == '0.0'
+check 'cao độ gốc trục: làm tròn 0,1 mm', T.origin_z(rec_z.call(1.0 / 3)) == 8.5
+check 'cao độ gốc trục: không có biến đổi hoặc lỗi thì nil, không ném lỗi', T.origin_z({}).nil? && T.origin_z({transform: Object.new}).nil? && T.origin_z(nil).nil?
+check 'cao độ gốc trục: số vô hạn thì nil', T.origin_z(rec_z.call(Float::INFINITY)).nil?
+check 'cao độ từ sàn tầng: 3350 - 3000 = 350', T.origin_above_floor(3350.0, 3000.0) == 350.0
+check 'cao độ từ sàn tầng: dưới sàn tầng là số âm', T.origin_above_floor(2900.0, 3000.0) == -100.0
+check 'cao độ từ sàn tầng: đúng sàn là 0,0 (không phải -0,0)', T.origin_above_floor(3000.0, 3000.0).to_s == '0.0'
+check 'cao độ từ sàn tầng: thiếu cao độ món hoặc chưa có tầng thì nil', T.origin_above_floor(nil, 3000.0).nil? && T.origin_above_floor(3350.0, nil).nil?
+check 'hai cột cao độ là cột số, không sửa tay, có đơn vị mm ở cuối nhãn (đổi theo đơn vị chiều dài)', %w[elev_origin elev_level].all? { |k| c = T::COLUMNS.find { |x| x[:key] == k }; c && c[:kind] == 'number' && !c[:editable] && c[:label].end_with?(' mm') }
+check 'cao độ không có trong preset có sẵn (mặc định ẩn, người dùng tự tick)', T::BUILT_IN_PRESETS.none? { |p| p['columns'].any? { |c| c.start_with?('elev_') } }
 puts 'Done'

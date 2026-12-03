@@ -46,6 +46,8 @@ module VGD
         {key: 'lenXZ', label: '(X) x (Z) mm', kind: 'text'},
         {key: 'lenXY', label: '(X) x (Y) mm', kind: 'text'},
         {key: 'lenXYZ', label: '(X) x (Y) x (Z) mm', kind: 'text'},
+        {key: 'elev_origin', label: 'Cao độ gốc trục (cốt 0) mm', kind: 'number'},
+        {key: 'elev_level', label: 'Cao độ gốc trục (sàn tầng) mm', kind: 'number'},
         {key: 'areaXZ', label: 'Diện tích (X*Z) m²', kind: 'sum'},
         {key: 'areaXY', label: 'Diện tích (X*Y) m²', kind: 'sum'},
         {key: 'areaFace', label: 'Diện tích mặt m²', kind: 'sum'},
@@ -282,6 +284,7 @@ module VGD
         library = MaterialLibrary.read # thư viện vật liệu (trên máy), đọc một lần cho cả bảng
         levels = Levels.read(model) # tầng của công trình (lưu trong model); đọc một lần cho cả bảng
         level_names = levels.to_h { |level| [level['id'], level['name']] }
+        level_floors = levels.to_h { |level| [level['id'], level['elevation']] } # cao độ sàn tầng (mm so với cốt 0)
         room_names = Rooms.read(model).to_h { |room| [room['id'], room['number'].empty? ? room['name'] : "#{room['number']} · #{room['name']}"] }
         records.each_with_index do |record, i|
           lid = Levels.entity_level(record[:entity])
@@ -291,6 +294,8 @@ module VGD
           rows[i][:level_id] = lid
           rows[i][:level] = lid.empty? ? rows[i][:struct_level].to_s : level_names.fetch(lid, '(tầng đã xóa)') # món chưa gán tầng BIM thì hiện tầng của VGD Structure
           rows[i][:base_x], rows[i][:base_y], rows[i][:base_z] = base_point(record) # tâm đáy và cao độ đáy món (mm, thế giới) để gợi ý phòng và tầng
+          rows[i][:elev_origin] = origin_z(record)
+          rows[i][:elev_level] = origin_above_floor(rows[i][:elev_origin], level_floors[lid]) # chưa gán tầng (hoặc tầng đã xóa) thì để trống
           rid = Rooms.entity_room(record[:entity])
           rows[i][:room_id] = rid
           rows[i][:room] = rid.empty? ? '' : room_names.fetch(rid, '(phòng đã xóa)')
@@ -312,6 +317,20 @@ module VGD
         [((box.min.x.to_f + box.max.x.to_f) / 2 * scale).round(1), ((box.min.y.to_f + box.max.y.to_f) / 2 * scale).round(1), (box.min.z.to_f * scale).round(1)]
       rescue StandardError
         [nil, nil, nil]
+      end
+
+      # Cao độ Z (mm, so với cốt 0 của model) của gốc hệ trục của món, đã tính cả các group cha bên ngoài (record[:transform] là biến đổi thế giới). Không đo được thì nil.
+      def self.origin_z(record)
+        z = record[:transform].origin.z.to_f * Geometry::INCH_MM
+        z.finite? ? (z.round(1) + 0.0) : nil
+      rescue StandardError
+        nil
+      end
+
+      # Cao độ gốc trục tính từ sàn tầng (mm). Thiếu cao độ món hoặc cao độ sàn tầng thì nil.
+      def self.origin_above_floor(origin, floor)
+        return nil unless origin.is_a?(Numeric) && floor.is_a?(Numeric)
+        (origin - floor).round(1) + 0.0
       end
 
       # Bỏ dòng gắn tag loại trừ (tên tag đã chuẩn hóa) và mọi món nằm trong nó. Chỉ xét các đối tượng được đọc (từ path[skip..]),

@@ -130,6 +130,13 @@ Nút ⚙ ở thanh đầu chỉ để chọn **ngôn ngữ** (Tiếng Việt / E
 
 **Diện tích chiếu** (hình chiếu xuống mặt phẳng ngang, hợp cho phòng và khu vực; chỉ tính khi bật công tắc **Diện tích chiếu** ở chân trang, hoặc tự bật khi bạn hiện cột này), **Loại IFC** (đọc phân loại IFC có sẵn), **Xuất xứ**, **Liên kết** (nút ↗ mở bằng trình duyệt; chỉ nhận http hoặc https), **Quy cách**, **Đơn giá** (bạn tự nhập, chỉ số, ví dụ 1250000 hoặc 12,5) và **Thành tiền** (= đơn giá x số lượng, dòng tổng cộng cộng dồn). Nhấp đúp vào ô để nhập. Liên kết, Quy cách, Đơn giá được lưu riêng cho bảng, không đổi dữ liệu dùng chung với các plugin VGD khác.
 
+### Hai cột Cao độ (bản thử)
+
+Tick trong ngăn **Chọn cột** (mặc định ẩn):
+- **Cao độ gốc trục (cốt 0):** cao độ của điểm gốc hệ trục của group / component so với cốt 0.0 của model. Số âm là thấp hơn cốt 0. Nếu món nằm trong group khác, vị trí của group cha đã được tính.
+- **Cao độ gốc trục (sàn tầng):** cao độ trên bằng cột trước trừ cao độ sàn của tầng đã gán cho món (đặt trong Quản lý tầng). Món chưa gán tầng thì ô để trống: dùng nút gán tầng tự động hoặc chọn tầng ở cột Tầng trước.
+- Mốc là **gốc trục**, không phải đáy món. Tủ có trục ở góc dưới thì chính là mặt đáy; trục đặt giữa hoặc trên thì số khác mặt đáy.
+
 ## Số đo thân: bỏ tay nắm khỏi kích thước
 
 Số đo Rộng / Dài / Cao trong Bảng khối lượng tính theo kích thước **đã phóng to (scale)** của đối tượng: khối dài 1 m kéo thành 2 m thì bảng ghi 2 m.

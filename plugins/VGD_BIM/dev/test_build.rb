@@ -36,6 +36,7 @@ module VGD; module BIM
     end
   end
   module Geometry
+    INCH_MM = 25.4 # như core/geometry.rb
     def self.dimensions(_e, _t, measure: nil); {width: 1000.0, depth: 500.0, height: 2000.0}; end
     def self.definition(e); Defn.new(e); end
     def self.path_transform(_path); Tr.new; end # không có group đang mở: đơn vị
@@ -133,5 +134,38 @@ File.write(File.join(ENV['VGD_BIM_DATA_DIR'], 'tag_quantity.json'), JSON.generat
 calc_rows = VGD::BIM::Table.build(m, [calc_door, calc_wall], false)[:rows]
 ok('ghi đè theo tag đọc từ file: tường theo mét dài (Rộng 1 m)', calc_rows[1].values_at(:calc_method, :calc_qty, :calc_source) == ['length', 1.0, 'tag'] && calc_rows[0][:calc_method] == 'count')
 File.delete(File.join(ENV['VGD_BIM_DATA_DIR'], 'tag_quantity.json'))
+
+# Cao độ gốc trục (Table.build): từ cốt 0 và từ sàn tầng của tầng đã gán (cao độ sàn lưu trong model).
+class ElevTr < Tr
+  Origin = Struct.new(:z)
+  def initialize(z_in); @z = z_in; end
+  def origin; Origin.new(@z); end
+end
+class AttrGroup < Sketchup::Group
+  def initialize(n, level = nil); super(n); @level = level; end
+  def get_attribute(dict, key, default = nil); dict == 'VGD_BIM_LOC' && key == 'level' && @level ? @level : default; end
+end
+class LevelModel < Model
+  def initialize(levels); super(); @levels = levels; end
+  def get_attribute(dict, key, default = nil); dict == 'VGD_BIM_MODEL' && key == 'levels' ? JSON.generate(@levels) : default; end
+end
+require File.join(ROOT, 'core/levels')
+f1, f2 = 'lv_aaaaaaaa', 'lv_bbbbbbbb'
+lm = LevelModel.new([{'id' => f1, 'name' => 'Tầng 1', 'elevation' => 0.0, 'height' => 3000.0}, {'id' => f2, 'name' => 'Tầng 2', 'elevation' => 3000.0, 'height' => 3000.0}])
+elev_rows = lambda do |entity, z_in|
+  VGD::BIM::Table.build(lm, [entity], false, context: {path: [], transform: ElevTr.new(z_in)})[:rows][0]
+end
+r2 = elev_rows.call(AttrGroup.new('Tủ tầng 2', f2), 3350.0 / 25.4)
+ok('cao độ: món cao 3350 mm, gán Tầng 2 (sàn 3000): từ cốt 0 = 3350, từ sàn tầng = 350', r2[:elev_origin] == 3350.0 && r2[:elev_level] == 350.0)
+r1 = elev_rows.call(AttrGroup.new('Tủ tầng 1', f1), 900.0 / 25.4)
+ok('cao độ: gán Tầng 1 (sàn 0): hai cao độ bằng nhau', r1[:elev_origin] == 900.0 && r1[:elev_level] == 900.0)
+rn = elev_rows.call(AttrGroup.new('Chưa tầng'), 3350.0 / 25.4)
+ok('cao độ: món chưa gán tầng: có cao độ từ cốt 0, cao độ từ sàn tầng để trống', rn[:elev_origin] == 3350.0 && rn[:elev_level].nil?)
+rd = elev_rows.call(AttrGroup.new('Tầng đã xóa', 'lv_cccccccc'), 3350.0 / 25.4)
+ok('cao độ: tầng đã xóa khỏi danh sách: cao độ từ sàn tầng để trống', rd[:elev_origin] == 3350.0 && rd[:elev_level].nil?)
+rb = elev_rows.call(AttrGroup.new('Dưới sàn', f2), 2700.0 / 25.4)
+ok('cao độ: món thấp hơn sàn tầng đã gán: cao độ từ sàn tầng là số âm (-300)', rb[:elev_level] == -300.0)
+rz = VGD::BIM::Table.build(lm, [AttrGroup.new('Không biến đổi', f2)], false)[:rows][0]
+ok('cao độ: không đo được vị trí (không có biến đổi): cả hai cột để trống, bảng vẫn dựng', rz.key?(:elev_origin) && rz[:elev_origin].nil? && rz[:elev_level].nil?)
 
 puts $fails.zero? ? 'Done: tất cả PASS' : "Done: #{$fails} FAIL"

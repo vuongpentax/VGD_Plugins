@@ -2,6 +2,17 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.6: đã kiểm tra tự động
+
+Hai cột Cao độ gốc trục (từ cốt 0 và từ sàn tầng).
+
+- `dev/test_table.rb` (14 kiểm tra mới): `Table.origin_z` đổi inch sang mm, làm tròn 0,1, số âm, không ra -0,0, không có biến đổi hoặc số vô hạn thì nil; `Table.origin_above_floor` (350, âm, 0,0, thiếu dữ liệu thì nil); hai cột là cột số không sửa tay, nhãn có đơn vị mm, không nằm trong preset có sẵn; tổng số cột 50. `dev/test_preset.rb`: 50 cột.
+- `dev/test_build.rb` (6 kiểm tra mới, `Table.build` với model giả có danh sách tầng): món gán Tầng 2 (sàn 3000) cao 3350 cho 3350 / 350; Tầng 1 (sàn 0) hai số bằng nhau; chưa gán tầng và tầng đã xóa thì cột sàn tầng trống; thấp hơn sàn thì âm; không đo được vị trí thì cả hai trống mà bảng vẫn dựng.
+- `dev/test_ui_elevation.cjs` (13 kiểm tra, Chromium): cột mặc định ẩn, tick hiện, số âm, ô trống, căn phải, sắp xếp, xuất Excel / PDF quy đổi đơn vị như Rộng / Sâu / Cao, đổi sang mét.
+- `dev/test_ui*.cjs`, `dev/test_report_page.cjs`, `ruby dev/run_tests.rb`: đạt.
+
+**Chưa xác minh trong SketchUp thật:** giá trị cao độ với group lồng nhiều cấp, có xoay / co giãn, đang mở sửa group, và component có trục không ở gốc; so sánh số với thước đo của SketchUp (Tape Measure / Entity Info); cao độ sàn tầng khớp với tầng đã đặt.
+
 ## Bản 1.1.2-beta.5: đã kiểm tra tự động
 
 Menu chuột phải của Bảng khối lượng (tiêu đề cột, dòng, dòng nhóm).
