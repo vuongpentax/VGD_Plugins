@@ -1,13 +1,22 @@
 # encoding: UTF-8
 # Kiểm tra logic sơ đồ và đọc/ghi model giả lập (không cần SketchUp).
 # Chạy từ plugins/VGD_Diagram: ruby dev/test_tree.rb
-$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/core', __dir__)
+$LOAD_PATH.unshift File.expand_path('../runtime/vgd_diagram/ui', __dir__)
 
 # Giả lập tối thiểu các lớp của SketchUp mà model_io.rb dùng.
 module Sketchup
   class Entity
     attr_reader :entityID, :attributes
-    attr_accessor :name
+    attr_accessor :name, :hidden, :layer, :locked
+
+    def hidden?
+      @hidden ? true : false
+    end
+
+    def locked?
+      @locked ? true : false
+    end
 
     def initialize(id, name = '')
       @entityID = id
@@ -64,6 +73,10 @@ module Sketchup
 
     def clear
       @items = []
+    end
+
+    def to_a
+      @items.dup
     end
 
     def add(list)
@@ -158,32 +171,24 @@ check 'vượt 9999 bị từ chối', raises?('từ 1 đến') { T.parse_order(
 check 'chữ bị từ chối', raises?('phải là số nguyên') { T.parse_order('abc') }
 check 'số thập phân bị từ chối', raises?('phải là số nguyên') { T.parse_order('1.5') }
 
-# 6. Kiểm tra trùng số thứ tự trong cùng cấp
+# 6. Kiểm tra số thứ tự: số trùng nghĩa là "cùng bước" (cho phép); chỉ chặn giá trị sai và khóa không tồn tại
 tree = T.build([raw(30, 'Đáy'), raw(31, 'Hông'), raw(32, 'Nóc')])
 key_day = T.find(tree, 30)['key']
 key_side = T.find(tree, 31)['key']
 key_top = T.find(tree, 32)['key']
-plan_ok = T.plan(tree, { key_day => '1', key_side => '2' })
-check 'số thứ tự không trùng thì qua', plan_ok == { key_day => 1, key_side => 2 }
-duplicate_message = begin
-  T.plan(tree, { key_day => '1', key_side => '1' })
-  ''
-rescue ArgumentError => error
-  error.message
-end
-check 'trùng số trong cùng cấp thì báo lỗi kèm cả hai tên',
-      duplicate_message.include?('trùng') && duplicate_message.include?("'Đáy'") && duplicate_message.include?("'Hông'")
+check 'thứ tự khác nhau thì qua', T.plan(tree, { key_day => '1', key_side => '2' }) == { key_day => 1, key_side => 2 }
+check 'hai cấu kiện cùng số là cùng một bước: được phép', T.plan(tree, { key_day => '1', key_side => '1' }) == { key_day => 1, key_side => 1 }
 existing = T.build([raw(40, 'A', 5), raw(41, 'B')])
-check 'đặt B thành 5 khi A đã có 5 cùng cấp thì báo lỗi',
-      raises?('Thứ tự 5 trùng') { T.plan(existing, { T.find(existing, 41)['key'] => '5' }) }
+check 'đặt B thành 5 khi A đã có 5 thì qua (cùng bước)', T.plan(existing, { T.find(existing, 41)['key'] => '5' }) == { T.find(existing, 41)['key'] => 5 }
 check 'để trống một cấu kiện thì qua', T.plan(tree, { key_top => '' }) == { key_top => nil }
 check 'khóa không tồn tại thì báo làm mới', raises?('làm mới') { T.plan(tree, { 999_999 => '1' }) }
+check 'giá trị sai vẫn bị chặn khi lưu', raises?('phải là số nguyên') { T.plan(tree, { key_day => 'x' }) }
+check 'số 0 vẫn bị chặn khi lưu', raises?('từ 1 đến') { T.plan(tree, { key_day => '0' }) }
 
-# 7. Cây lồng nhau: số thứ tự ở cấp con chỉ so với anh em cùng cấp
+# 7. Cây lồng nhau: số thứ tự là thứ tự chung cho mọi cấp, nên nút ở cấp con có thể dùng số của cấp khác
 nested = T.build([raw(50, 'Tủ', nil, [raw(51, 'Cánh', 1), raw(52, 'Hộc', 1)])])
 cabinet_children = T.find(nested, 50)['children']
-check 'cấp con: hai nút cùng số 1 nhưng khác cấp thì không cần nút cha đổi',
-      T.plan(nested, { T.find(nested, 50)['children'].first['key'] => '2' }) == { cabinet_children.first['key'] => 2 }
+check 'cấp con: đặt số cho nút con qua kiểm tra', T.plan(nested, { cabinet_children.first['key'] => '2' }) == { cabinet_children.first['key'] => 2 }
 
 # 8. Xuất SVG
 svg = T.svg(T.build([raw(60, 'Thân', 1, [raw(61, 'Đáy <lớn>', nil), raw(62, 'Cánh & kính')]), raw(63, 'Chân'), raw(64, 'Chân')]))
@@ -206,22 +211,28 @@ check 'CSV: tên có dấu phẩy được đặt trong ngoặc kép', csv.inclu
 check 'CSV: chỉ liệt kê nhóm được đánh số (1 tiêu đề + 3 dòng)', csv.split("\r\n").size == 4
 check 'CSV: nhóm không có hình học không xuất hiện', !csv.include?('Tủ')
 
-# 8c. Đề xuất thứ tự theo lớp group: từ dưới lên, mỗi lớp đánh lại từ 1
+# 8c. Đề xuất thứ tự: MỘT dãy chung cho mọi cấu kiện có hình học, từ dưới lên; cùng độ cao thì cùng bước
 layered = T.build([raw(80, 'Nóc', nil), raw(81, 'Đáy', nil), raw(82, 'Giữa', nil, [raw(83, 'Cao', nil), raw(84, 'Thấp', nil)])])
+layered = T.number(layered, [80, 81, 83, 84]) # 'Giữa' chỉ chứa nhóm con, không có hình học
 positions = { 80 => [900.0, 0.0, 0.0], 81 => [0.0, 0.0, 0.0], 82 => [400.0, 0.0, 0.0] }
 key_of = ->(id) { T.find(layered, id)['key'] }
 positions[key_of.call(83)] = [700.0, 0.0, 0.0]
 positions[key_of.call(84)] = [100.0, 0.0, 0.0]
 suggested = T.suggest(layered, positions)
-check 'đề xuất: lớp ngoài sắp từ thấp lên cao (Đáy 1, Giữa 2, Nóc 3)',
-      suggested[key_of.call(81)] == 1 && suggested[key_of.call(82)] == 2 && suggested[key_of.call(80)] == 3
-check 'đề xuất: lớp con đánh lại từ 1 (Thấp 1, Cao 2)',
-      suggested[key_of.call(84)] == 1 && suggested[key_of.call(83)] == 2
-tied = T.build([raw(90, 'B'), raw(91, 'A')])
-tie_keys = tied.map { |n| n['key'] }
-check 'đề xuất: cùng vị trí thì theo tên',
-      T.suggest(tied, { 90 => [0.0, 0.0, 0.0], 91 => [0.0, 0.0, 0.0] }).values.sort == [1, 2] &&
-      T.suggest(tied, { 90 => [0.0, 0.0, 0.0], 91 => [0.0, 0.0, 0.0] })[91] == 1
+check 'đề xuất: dãy chung từ dưới lên qua mọi cấp (Đáy 1, Thấp 2, Cao 3, Nóc 4)',
+      suggested[key_of.call(81)] == 1 && suggested[key_of.call(84)] == 2 && suggested[key_of.call(83)] == 3 && suggested[key_of.call(80)] == 4
+check 'đề xuất: nhóm không có hình học (Giữa) không được số', !suggested.key?(key_of.call(82)) && suggested.size == 4
+close_pair = T.number(T.build([raw(90, 'B'), raw(91, 'A'), raw(92, 'C')]), [90, 91, 92])
+close_keys = close_pair.to_h { |n| [n['name'], n['key']] }
+tied = T.suggest(close_pair, { close_keys['B'] => [0.0, 0.0, 0.0], close_keys['A'] => [0.1, 5.0, 0.0], close_keys['C'] => [0.5, 0.0, 0.0] })
+check 'đề xuất: cao độ chênh dưới dung sai cùng một bước, chênh nhiều thì sang bước sau',
+      tied[close_keys['B']] == 1 && tied[close_keys['A']] == 1 && tied[close_keys['C']] == 2
+chain = T.number(T.build([raw(95, 'A'), raw(96, 'B'), raw(97, 'C')]), [95, 96, 97])
+chain_keys = chain.to_h { |n| [n['name'], n['key']] }
+steps = T.suggest(chain, { chain_keys['A'] => [0.0, 0.0, 0.0], chain_keys['B'] => [0.15, 0.0, 0.0], chain_keys['C'] => [0.3, 0.0, 0.0] })
+check 'đề xuất: dung sai tính từ đầu bước, không nối chuỗi (0, 0,15 cùng bước; 0,3 sang bước 2)',
+      steps[chain_keys['A']] == 1 && steps[chain_keys['B']] == 1 && steps[chain_keys['C']] == 2
+check 'đề xuất: không có nút nào thì trả rỗng', T.suggest([], {}) == {}
 
 # 9. Đọc cây từ model giả lập
 body_def = Sketchup::ComponentDefinition.new('Thân tủ', [])
@@ -263,6 +274,59 @@ check 'lỗi khi ghi: hủy thao tác (abort) và báo lỗi ra ngoài', failed
 sel_model = Sketchup::FakeModel.new([cab1, cab2])
 count = M.select(sel_model, [100, 103, 999])
 check 'chọn: bỏ id đã mất, chọn đủ bản còn lại', count == 2 && sel_model.selection.items == [cab1, cab2]
+
+# 13. Vùng làm việc gắn với đúng file SketchUp lúc bấm Làm mới. entityID chỉ có nghĩa trong một model:
+# đổi sang file khác khi hộp thoại còn mở thì không được trỏ nhầm đối tượng trùng số của file mới.
+require 'dialog'
+D = VGD::Diagram::Dialog
+model_a = Sketchup::FakeModel.new([cab1, cab2])
+model_a.selection.add([cab1])
+other_cab = Sketchup::Group.new(cab1.entityID, 'Tủ của file khác') # cùng entityID với cab1, nằm ở model khác
+model_b = Sketchup::FakeModel.new([other_cab])
+$active_model = model_a
+Sketchup.define_singleton_method(:active_model) { $active_model }
+D.refresh_scope
+check 'vùng làm việc: lấy đúng đối tượng đang chọn của model hiện tại', D.scope_entities(model_a) == [cab1]
+$active_model = model_b
+check 'đổi sang file khác: vùng làm việc cũ không trỏ nhầm đối tượng trùng entityID', D.scope_entities(model_b).empty?
+check 'đổi sang file khác: thông báo yêu cầu chọn lại rồi Làm mới', D.scope_message(D.scope_entities(model_b), []).include?('Làm mới')
+$active_model = model_a
+check 'quay lại file cũ: vùng làm việc vẫn còn', D.scope_entities(model_a) == [cab1]
+
+# 14. Đối tượng bị khóa: Lưu thứ tự bỏ qua và báo, không ghi lên đối tượng khóa
+lock_def = Sketchup::ComponentDefinition.new('Khóa', [])
+free = Sketchup::ComponentInstance.new(400, lock_def, 'Khóa')
+locked = Sketchup::ComponentInstance.new(401, lock_def, 'Khóa')
+locked.locked = true
+lock_model = Sketchup::FakeModel.new([free, locked])
+lock_tree = M.read_tree(lock_model)
+lock_result = M.apply_orders(lock_model, lock_tree, { lock_tree.first['key'] => 5 })
+check 'khóa: bản không khóa nhận thứ tự', free.get_attribute(M::DICT, M::KEY_ORDER) == 5
+check 'khóa: bản bị khóa không bị ghi', locked.get_attribute(M::DICT, M::KEY_ORDER).nil?
+check 'khóa: trả số bản đã ghi và số bản bỏ qua', lock_result == { saved: 1, skipped: 1 }
+check 'khóa: vẫn là một thao tác Undo', lock_model.log == [[:start, 'VGD Diagram: thứ tự lắp'], [:commit]]
+check 'khóa: thông báo nêu số đối tượng bị khóa và cách xử lý',
+      D.save_message(lock_result).include?('1 đối tượng bị khóa') && D.save_message(lock_result).include?('mở khóa')
+check 'khóa: không có đối tượng khóa thì thông báo như cũ', D.save_message({ saved: 2, skipped: 0 }) == 'Đã lưu thứ tự lắp. Dùng Ctrl+Z để hoàn tác.'
+
+# 15. CSV: tên bắt đầu bằng = + - @ không được thành công thức khi mở bằng Excel (thêm dấu nháy đơn phía trước)
+risky_ids = [500, 501, 502, 503, 504]
+risky = T.number(T.build([raw(500, '=SUM(A1)'), raw(501, '+84 Chân'), raw(502, '-Tủ'), raw(503, '@Ngoài'), raw(504, 'Bình thường')]), risky_ids)
+risky_csv = T.csv(risky)
+check 'CSV: tên bắt đầu bằng = + - @ có dấu nháy đơn phía trước',
+      ["'=SUM(A1)", "'+84 Chân", "'-Tủ", "'@Ngoài"].all? { |cell| risky_csv.include?(",#{cell},") }
+check 'CSV: không còn ô nào bắt đầu bằng = + - @', ['=SUM(A1)', '+84 Chân', '-Tủ', '@Ngoài'].none? { |cell| risky_csv.include?(",#{cell},") }
+check 'CSV: tên bình thường giữ nguyên', risky_csv.include?(',Bình thường,')
+check 'CSV: tên nguy hiểm có dấu phẩy vẫn đặt trong ngoặc kép', T.csv(T.number(T.build([raw(510, '=a,b')]), [510])).include?("\"'=a,b\"")
+
+# 15. Đơn vị chiều dài của file SketchUp (để hiện khoảng cách bay đúng đơn vị)
+UnitsModel = Struct.new(:options)
+{ 0 => 'in', 1 => 'ft', 2 => 'mm', 3 => 'cm', 4 => 'm' }.each do |code, unit|
+  check "đơn vị chiều dài: mã #{code} là #{unit}", D.length_unit(UnitsModel.new({ 'UnitsOptions' => { 'LengthUnit' => code } })) == unit
+end
+check 'đơn vị chiều dài: mã lạ thì dùng mm', D.length_unit(UnitsModel.new({ 'UnitsOptions' => { 'LengthUnit' => 9 } })) == 'mm'
+check 'đơn vị chiều dài: model không có tùy chọn đơn vị thì dùng mm', D.length_unit(UnitsModel.new({})) == 'mm'
+check 'đơn vị chiều dài: model giả lập không có options thì dùng mm', D.length_unit(Object.new) == 'mm'
 
 puts
 puts $fail.empty? ? "TẤT CẢ ĐẠT (#{$pass})" : "CÓ #{$fail.size} LỖI: #{$fail.inspect}"

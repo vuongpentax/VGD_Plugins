@@ -1,4 +1,6 @@
-# VGD Image Importer 1.1.2
+# VGD Image Importer 1.1.3-beta.1
+
+**1.1.3-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
 
 Phiên bản hiện tại 1.1.2, chi tiết ở [RELEASE_NOTES_v1.1.2.md](RELEASE_NOTES_v1.1.2.md). Kiểm tra: tự động (cú pháp Ruby, JSON, đóng gói RBZ); đã được người phát hành dùng thử trong SketchUp. Các kết quả PASS, ngày tháng và lượt cài ở các mục lịch sử bên dưới thuộc các bản cũ.
 
@@ -42,7 +44,7 @@ npm test
 npm run package
 ```
 
-Giao diện kiểm tra bằng Playwright + Edge headless, hoặc đặt `VGD_BROWSER_EXECUTABLE` tới Chromium phù hợp. Ruby được kiểm tra cú pháp và chạy fixture bằng Ruby 3.2 WASM. Fixture mô phỏng SketchUp; Windows WASI không hỗ trợ đọc directory entries nên test traversal dùng danh sách entry cố định, còn kiểm tra file và tính toán chạy qua engine.
+Giao diện kiểm tra bằng Playwright + Chromium headless, hoặc đặt `VGD_BROWSER_EXECUTABLE` tới Chromium phù hợp. Ruby được kiểm tra cú pháp và chạy fixture bằng Ruby 3.2 WASM. Fixture mô phỏng SketchUp; Windows WASI không hỗ trợ đọc directory entries nên test traversal dùng danh sách entry cố định, còn kiểm tra file và tính toán chạy qua engine.
 
 Đã kiểm tra tự động: hồi quy `ImageRep.load_file` trả nil khi thành công, chuyển đổi kích thước, bảo toàn tỉ lệ, số liệu không hợp lệ, thứ tự/quét con, bố trí khi ảnh lỗi, cleanup đối tượng lỗi, vật liệu trùng tên, commit/abort, callback dialog, lưu cấu hình, payload UI, theme sáng/tối và cửa sổ 540×500. Kiểm tra bằng ảnh thật: giải mã WebP/GIF/AVIF/ICO/SVG/JFIF và chuyển PNG qua Edge, WebP giữ alpha và kích thước; ảnh hỏng báo lỗi. Bộ đọc ảnh native trong `SketchUpAPI.dll` của SketchUp 2022 đã đọc thành công JPG/PNG/BMP/TIFF/TGA và PNG của sáu định dạng đã chuyển, với tên file tiếng Việt; alpha WebP/AVIF giữ 0–255. WIC script đã được kiểm tra bằng PNG; HEIC chưa có dữ liệu/codec để xác nhận. Ruby fixture kiểm tra kết quả Unicode của hộp thoại một/nhiều file, token conversion, cache cleanup và PNG không hợp lệ. Gói RBZ được mở lại và so từng file với runtime. Chưa xác nhận tạo hình/Undo và thao tác Ctrl/Shift trong SketchUp thực tế: phiên tự động khởi động chưa chạy được RubyStartup trong môi trường hiện tại.
 

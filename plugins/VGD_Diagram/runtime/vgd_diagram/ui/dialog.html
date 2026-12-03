@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VGD Diagram</title><link rel="stylesheet" href="vgd-theme/vgd-theme.css"><link rel="stylesheet" href="vgd-theme/vgd-controls.css"><link rel="stylesheet" href="dialog.css"></head>
+<body class="vgd-ui">
+<header><div class="brand-block"><div class="brand"><b>VGD</b><span>Diagram</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div><div class="head-tools"><button id="hide-left" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Cây và Thứ tự lắp" aria-label="Ẩn hoặc hiện cột trái">&#9703;</button><button id="hide-right" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Thuộc tính" aria-label="Ẩn hoặc hiện cột phải">&#9704;</button><button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button></div></header>
+<main class="workspace">
+  <section class="side" aria-label="Sơ đồ cây">
+    <div class="toolbar">
+      <button type="button" onclick="VGD.refresh()">Làm mới</button>
+      <button type="button" onclick="VGD.suggestOrders()">Đề xuất thứ tự</button>
+      <button type="button" onclick="VGD.checkDiagram()">Kiểm tra</button>
+    </div>
+    <section class="panel" id="panel-scenes">
+      <button type="button" id="tab-scenes" class="panel-head" aria-expanded="true" aria-controls="scenes-wrap"><span class="chev" aria-hidden="true"></span>Scene</button>
+      <div id="scenes-wrap" class="scenes-wrap" role="region" aria-labelledby="tab-scenes">
+        <div class="scenes-tools">
+          <button type="button" id="sc-add" title="Lưu góc nhìn đang xem và các nhóm đang ẩn thành một scene mới">+ Scene</button>
+          <button type="button" id="sc-update" disabled title="Ghi góc nhìn và nhóm đang ẩn hiện tại đè lên scene đang chọn">Cập nhật</button>
+          <button type="button" id="sc-dup" disabled title="Nhân bản scene đang chọn">Nhân bản</button>
+          <button type="button" id="sc-del" disabled title="Xóa scene đang chọn">Xóa</button>
+          <button type="button" id="sc-undo" disabled title="Bỏ thao tác gần nhất trong danh sách scene">Hoàn tác</button>
+          <button type="button" id="sc-showall" disabled title="Hiện lại mọi nhóm đang ẩn trong khung 3D">Hiện tất cả</button>
+        </div>
+        <ul id="sc-list" class="sc-list" aria-label="Danh sách scene"></ul>
+        <p id="sc-empty" class="empty">Xoay khung 3D tới góc cần lưu (ẩn bớt tag hoặc nhóm nếu muốn) rồi bấm + Scene.</p>
+        <div class="sc-foot"><span id="sc-info" class="count" role="status"></span><button type="button" id="sc-save" class="primary" disabled title="Ghi các scene vào model (chỉ khi bấm mới ghi)">Lưu scene</button></div>
+      </div>
+    </section>
+    <section class="panel" id="panel-tags">
+      <button type="button" id="tab-tags" class="panel-head" aria-expanded="true" aria-controls="tags-wrap"><span class="chev" aria-hidden="true"></span>Tag</button>
+      <div id="tags-wrap" class="tags-wrap" role="region" aria-labelledby="tab-tags">
+        <ul id="tag-list" class="tag-list" aria-label="Danh sách tag"></ul>
+        <p id="tag-empty" class="empty">Chưa có tag nào trong mô hình đang xem.</p>
+      </div>
+    </section>
+    <section class="panel" id="panel-object">
+      <div class="tab-row" role="tablist" aria-label="Object và thứ tự lắp">
+        <button type="button" id="tab-tree" class="tab-btn" role="tab" aria-selected="true" aria-controls="tree-wrap">Object</button>
+        <button type="button" id="tab-steps" class="tab-btn" role="tab" aria-selected="false" aria-controls="steps-wrap">Thứ tự lắp</button>
+      </div>
+      <div id="tree-wrap" class="tree-wrap" role="tabpanel" aria-labelledby="tab-tree"><ul id="tree" class="tree"></ul><p id="empty" class="empty" hidden>Model chưa có nhóm hoặc component nào.</p></div>
+      <div id="steps-wrap" class="steps-wrap" role="tabpanel" aria-labelledby="tab-steps" hidden>
+      <div class="steps-tools">
+        <button type="button" id="click-mode" aria-pressed="false" title="Bấm lần lượt từng cấu kiện trên khung 3D theo thứ tự lắp">Bấm trên 3D</button>
+        <button type="button" id="steps-undo" disabled title="Bỏ lần sửa gần nhất trong bảng hoặc lần bấm gần nhất">Hoàn tác</button>
+        <button type="button" id="steps-reverse" disabled title="Đảo thứ tự các bước: bước đầu thành bước cuối (ví dụ lắp từ trong ra ngoài thay vì từ ngoài vào trong). Chưa lưu, hoàn tác được">Đảo thứ tự</button>
+        <button type="button" id="steps-clear" title="Bỏ thứ tự của mọi cấu kiện (chưa lưu, hoàn tác được)">Xóa hết</button>
+      </div>
+      <div id="steps" class="steps"></div>
+      <div id="unassigned" class="unassigned-box"></div>
+      </div>
+    </section>
+    <div class="side-foot"><button type="button" id="save" class="primary" disabled onclick="VGD.saveOrders()">Lưu thứ tự</button></div>
+  </section>
+  <div class="splitter" id="split-left" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột cây" tabindex="0"></div>
+  <section class="view" aria-label="Mô hình 3D">
+    <div class="view-stage">
+      <canvas id="view" title="Chuột giữa: xoay · Shift + chuột giữa: pan · Cuộn: zoom về phía con trỏ · Nhấp đúp chuột giữa: xem vừa toàn bộ" aria-label="Mô hình 3D của đối tượng"></canvas>
+      <svg id="guides" class="guides" aria-hidden="true"></svg>
+      <svg id="leaders" class="leaders" aria-hidden="true"></svg>
+      <div id="labels" class="labels" aria-hidden="true"></div>
+      <div class="number-bar" role="group" aria-label="Hiển thị số" title="Áp dụng cho cả ảnh và video xuất">
+        <span class="vgd-switch-item"><button type="button" id="numbers-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện số trên mô hình"></button><span id="numbers-label" class="vgd-switch-label">Số</span></span>
+        <select id="number-style" aria-label="Kiểu hiển thị số">
+          <option value="dot">Chấm số</option>
+          <option value="name">Số. tên</option>
+          <option value="leader">Nhãn có đường dẫn</option>
+        </select>
+      </div>
+      <div id="frame" class="frame" aria-hidden="true"><span id="frame-label" class="frame-label"></span></div>
+      <div class="frame-bar" role="group" aria-label="Khung xuất" title="Khung cho biết tỉ lệ ảnh và video sẽ xuất; ảnh và video lấy đúng góc đang xem, tự căn vừa khung">
+        <span class="vgd-switch-item"><button type="button" id="frame-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện khung xuất"></button><span id="frame-switch-label" class="vgd-switch-label">Khung</span></span>
+        <select id="vaspect" aria-label="Tỉ lệ khung xuất (ảnh và video)">
+          <option value="16:9">16:9</option>
+          <option value="4:3">4:3</option>
+          <option value="1:1">1:1 (vuông)</option>
+          <option value="9:16">9:16 (dọc)</option>
+          <option value="21:9">21:9</option>
+          <option value="free">Tự do</option>
+        </select>
+      </div>
+      <p id="view-msg" class="view-msg" role="status"></p>
+    </div>
+    <div class="transport" role="group" aria-label="Phát chuyển động">
+      <button type="button" id="tp-start" class="tp-btn" title="Về đầu timeline" aria-label="Về đầu">&#9198;</button>
+      <button type="button" id="play" class="tp-btn tp-play" title="Phát / tạm dừng chuyển động theo timeline (phím Space)" onclick="VGD.play()" disabled aria-label="Phát">&#9654;</button>
+      <button type="button" id="tp-end" class="tp-btn" title="Tới cuối timeline" aria-label="Tới cuối">&#9197;</button>
+      <span id="tp-time" class="tp-time" role="timer" aria-label="Thời gian hiện tại và tổng">0:00.0 / 0:00.0</span>
+      <button type="button" id="tp-reset" class="tp-reset" title="Về đầu, bỏ phát và đưa cấu kiện về chỗ lắp" onclick="VGD.reset()">Đặt lại</button>
+    </div>
+  </section>
+  <div class="splitter" id="split-right" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột thuộc tính" tabindex="0"></div>
+  <aside class="props" aria-label="Thuộc tính, tách rời và xuất">
+    <div class="tab-row" role="tablist" aria-label="Animation và thiết lập">
+      <button type="button" id="rtab-template" class="tab-btn" role="tab" aria-selected="false" aria-controls="rpane-template">Animation</button>
+      <button type="button" id="rtab-settings" class="tab-btn" role="tab" aria-selected="true" aria-controls="rpane-settings">Thiết lập</button>
+    </div>
+    <div id="rpane-template" class="rpane" role="tabpanel" aria-labelledby="rtab-template" hidden>
+      <div class="props-card"><span class="group-label">Kiểu animation</span>
+        <p id="tpl-hint" class="empty">Chọn một segment trên timeline rồi bấm kiểu animation để áp dụng.</p>
+        <div id="tl-templates" class="tpl-grid tpl-cards" role="group" aria-label="Mẫu chuyển động">
+          <button type="button" data-template="part" title="Theo hướng và khoảng cách đặt ở mục Tách rời" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="18" y="16" width="12" height="8" rx="1.5"/><path class="a" d="M20 14L14 8M28 14L34 8M20 26L14 32M28 26L34 32"/></svg><span>Theo Tách rời</span></button>
+          <button type="button" data-template="drop" title="Drop: rơi từ trên xuống chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="18" y="6" width="12" height="8" rx="1.5"/><path class="a" d="M24 16V22M21 20L24 23L27 20"/><rect class="b" x="18" y="20" width="12" height="8" rx="1.5"/></svg><span>Rơi xuống</span></button>
+          <button type="button" data-template="rise" title="Rise: nâng từ dưới lên chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 30H44"/><rect class="gh" x="18" y="20" width="12" height="8" rx="1.5"/><path class="a" d="M24 18V12M21 14L24 11L27 14"/><rect class="b" x="18" y="2" width="12" height="8" rx="1.5"/></svg><span>Nâng lên</span></button>
+          <button type="button" data-template="fly_in" title="Fly in: bay từ ngoài mô hình vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="4" y="18" width="12" height="8" rx="1.5"/><path class="a" d="M18 22H25M23 19L26 22L23 25"/><rect class="b" x="28" y="20" width="12" height="8" rx="1.5"/></svg><span>Bay vào</span></button>
+          <button type="button" data-template="ascend" title="Ascend: từ chỗ lắp bay lên trên" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="18" y="20" width="12" height="8" rx="1.5"/><path class="a" d="M24 18V12M21 14L24 11L27 14"/><rect class="gh" x="18" y="4" width="12" height="8" rx="1.5"/></svg><span>Bay lên</span></button>
+          <button type="button" data-template="descend" title="Descend: từ chỗ lắp hạ xuống dưới" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="18" y="12" width="12" height="8" rx="1.5"/><path class="a" d="M24 22V26M21 24L24 27L27 24"/></svg><span>Hạ xuống</span></button>
+          <button type="button" data-template="fly_out" title="Fly out: từ chỗ lắp bay ra ngoài mô hình" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="10" y="20" width="12" height="8" rx="1.5"/><path class="a" d="M24 24H34M32 21L35 24L32 27"/><rect class="gh" x="34" y="20" width="12" height="8" rx="1.5"/></svg><span>Bay ra</span></button>
+          <button type="button" data-template="pop_in" title="Pop In: phóng từ cỡ 0 lên đúng cỡ ngay tại chỗ lắp (không di chuyển)" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="6" y="21" width="6" height="4" rx="1"/><path class="a" d="M15 23H22M20 20L23 23L20 26"/><rect class="b" x="27" y="16" width="14" height="10" rx="1.5"/></svg><span>Phóng vào</span></button>
+          <button type="button" data-template="pop_out" title="Pop Out: thu từ đúng cỡ về 0 ngay tại chỗ lắp rồi biến mất" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="6" y="16" width="14" height="10" rx="1.5"/><path class="a" d="M24 23H31M29 20L32 23L29 26"/><rect class="gh" x="36" y="21" width="6" height="4" rx="1"/></svg><span>Thu ra</span></button>
+          <button type="button" data-template="slide_left" title="Slide trái: trượt ngang từ bên trái vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="3" y="18" width="10" height="8" rx="1.5"/><path class="a" d="M15 22H24M22 19L25 22L22 25"/><rect class="b" x="28" y="18" width="12" height="8" rx="1.5"/></svg><span>Trượt từ trái</span></button>
+          <button type="button" data-template="slide_right" title="Slide phải: trượt ngang từ bên phải vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="8" y="18" width="12" height="8" rx="1.5"/><path class="a" d="M34 22H25M27 19L24 22L27 25"/><rect class="gh" x="35" y="18" width="10" height="8" rx="1.5"/></svg><span>Trượt từ phải</span></button>
+          <button type="button" data-template="slide_front" title="Slide trước: trượt từ phía trước (gần người xem) vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="16" y="10" width="14" height="9" rx="1.5"/><rect class="gh" x="6" y="19" width="10" height="7" rx="1.5"/><path class="a" d="M17 24L24 19M20 19H24V23"/></svg><span>Trượt từ trước</span></button>
+          <button type="button" data-template="slide_back" title="Slide sau: trượt từ phía sau (xa người xem) vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="14" y="16" width="14" height="9" rx="1.5"/><rect class="gh" x="30" y="6" width="10" height="7" rx="1.5"/><path class="a" d="M30 12L23 17M27 17H23V13"/></svg><span>Trượt từ sau</span></button>
+        </div>
+        <button type="button" id="tl-disassemble" class="tpl-switch" aria-pressed="false" disabled title="Đảo cả quá trình lắp thành tháo dỡ: mẫu đi vào thành rời đi (cùng hướng), đảo thứ tự và easing, ẩn / hiện trước sau đổi chỗ. Bấm lại để trở về lắp.">Tháo dỡ</button>
+      </div>
+    </div>
+    <div id="rpane-settings" class="rpane" role="tabpanel" aria-labelledby="rtab-settings">
+    <div class="props-card tl-inspector" id="shot-inspector" role="group" aria-label="Thuộc tính shot" hidden><span class="group-label">Thuộc tính shot</span>
+      <p id="shot-empty" class="empty">Chọn một shot trên làn Scene, hoặc bấm Add Current View (Alt + C) để lưu góc nhìn đang xem thành shot mới.</p>
+      <div id="shot-form" class="tl-form" hidden>
+        <label class="wide">Scene <select id="shot-scene" aria-label="Scene của shot"></select></label>
+        <label>Bắt đầu (giây) <input id="shot-start" type="text" inputmode="decimal"></label>
+        <label>Thời lượng (giây) <input id="shot-duration" type="text" inputmode="decimal"></label>
+        <label class="wide">Easing camera <select id="shot-ease" aria-label="Easing camera của shot" title="Cách camera bay vào shot này: êm hai đầu, đều, êm đầu (chậm lúc đầu), êm cuối (chậm lúc cuối)"><option value="ease_in_out">Êm hai đầu</option><option value="linear">Đều</option><option value="ease_in">Êm đầu</option><option value="ease_out">Êm cuối</option></select></label>
+        <label class="wide">Thời gian chuyển (giây) <input id="shot-move" type="text" inputmode="decimal" title="Camera bay mượt từ shot trước sang shot này trong bấy nhiêu giây (0 = nhảy thẳng), rồi đứng yên tới hết shot"></label>
+        <p class="count wide">Camera bay từ shot trước sang shot này trong thời gian chuyển; cấu kiện ẩn / hiện của scene áp dụng ngay lúc shot bắt đầu.</p>
+      </div>
+    </div>
+    <div class="props-card tl-inspector" id="tl-inspector" role="group" aria-label="Thuộc tính segment"><span class="group-label">Thuộc tính segment</span>
+      <p id="tl-empty" class="empty">Chọn một segment để sửa tên, thời điểm, làn và cấu kiện.</p>
+      <div id="tl-form" class="tl-form" hidden>
+        <p id="tl-multi" class="count wide" hidden></p>
+        <label class="wide">Tên <input id="tl-name" type="text" maxlength="60"></label>
+        <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
+        <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
+        <label>Làn <input id="tl-lane" type="text" inputmode="numeric"></label>
+        <label>Easing <select id="tl-easing" title="Đường cong tốc độ của mỗi cấu kiện">
+          <option value="ease_in_out">Êm hai đầu</option>
+          <option value="linear">Đều</option>
+          <option value="ease_out">Êm cuối</option>
+          <option value="ease_in">Êm đầu</option>
+        </select></label>
+        <label>Sắp xếp <select id="tl-sort" title="Thứ tự các cấu kiện trong segment chạy lần lượt">
+          <option value="order">Thứ tự nhập</option>
+          <option value="x">Trục X</option>
+          <option value="y">Trục Y</option>
+          <option value="z">Trục Z</option>
+          <option value="radial">Từ tâm ra</option>
+        </select></label>
+        <label class="wide tl-check" title="Chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ)"><input type="checkbox" id="tl-reverse" class="vgd-checkbox"> Đảo chiều</label>
+        <label>Mỗi vật (giây) <input id="tl-each" type="text" inputmode="decimal" title="Thời gian để MỘT cấu kiện đi trọn từ lúc bắt đầu tới khi nằm yên (như D5)"></label>
+        <label>Cách nhau (giây) <input id="tl-stagger" type="text" inputmode="decimal" title="Độ trễ giữa lúc bắt đầu của hai cấu kiện liên tiếp: 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp (không lớn hơn)"></label>
+        <label class="wide">Nhịp <span class="tl-interval-row"><input type="range" id="tl-interval" min="0" max="1" step="0.01" aria-label="Nhịp: 0 là nối tiếp, 1 là đồng loạt"><span id="tl-interval-value" class="count">0,50</span></span>
+          <span class="tl-scale"><span>Nối tiếp</span><span>Đồng loạt</span></span></label>
+        <div class="wide tl-distance"><span class="tl-sub">Khoảng cách bay</span>
+          <span class="tl-distance-row"><input id="tl-distance" type="text" inputmode="decimal" aria-label="Khoảng cách bay"><span id="tl-distance-unit" class="count">mm</span>
+          <label class="tl-check"><input type="checkbox" id="tl-distance-auto" class="vgd-checkbox"> Tự động</label></span></div>
+        <fieldset class="tl-visibility wide"><legend>Hiện cấu kiện</legend>
+          <label class="tl-check"><input type="checkbox" id="tl-before" class="vgd-checkbox"> Trước khi bắt đầu</label>
+          <label class="tl-check"><input type="checkbox" id="tl-after" class="vgd-checkbox"> Sau khi kết thúc</label>
+        </fieldset>
+        <fieldset class="tl-visibility wide"><legend>Hiệu ứng phụ</legend>
+          <label class="tl-check" title="Mỗi cấu kiện xoay quanh trục đứng của chính nó, về đúng hướng khi vào chỗ lắp"><input type="checkbox" id="tl-rotate" class="vgd-checkbox"> Xoay (Rotate)</label>
+          <label class="tl-check" title="Khi vào chỗ lắp, cấu kiện phình nhẹ rồi về đúng cỡ (mẫu rời đi không nhún)"><input type="checkbox" id="tl-bounce" class="vgd-checkbox"> Nhún (Bounce)</label>
+        </fieldset>
+        <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend><div id="tl-members"></div></fieldset>
+      </div>
+    </div>
+    <div class="props-card props-explode"><span class="group-label">Tách rời và góc nhìn</span>
+      <div class="explode-row">
+        <label for="explode">Tách rời</label>
+        <input type="range" id="explode" min="0" max="100" value="0" aria-label="Tách rời các cấu kiện">
+        <span id="explode-value" class="count">0 %</span>
+      </div>
+      <div class="explode-options">
+        <label>Cụm<select id="explode-part" aria-label="Cụm cần chỉnh" disabled></select></label>
+        <label>Hướng tách<select id="explode-dir" aria-label="Hướng tách cho cụm đã chọn" disabled>
+          <option value="auto">Tự động</option>
+          <option value="still">Giữ nguyên</option>
+          <option value="front">Trước</option>
+          <option value="back">Sau</option>
+          <option value="left">Trái</option>
+          <option value="right">Phải</option>
+          <option value="up">Lên</option>
+          <option value="down">Xuống</option>
+        </select></label>
+        <label>Góc nhìn<select id="viewpoint" aria-label="Góc nhìn" disabled>
+          <option value="current">Góc đang xem</option>
+          <option value="front_left">Trước trái</option>
+          <option value="front_right">Trước phải</option>
+          <option value="back_left">Sau trái</option>
+          <option value="back_right">Sau phải</option>
+        </select></label>
+        <label>Khoảng cách (mm)<input type="number" id="explode-distance" min="0" step="1" aria-label="Khoảng cách tách (mm)" disabled></label>
+        <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="explode-auto" checked disabled> Tự động</label>
+      </div>
+    </div>
+    </div>
+  </aside>
+</main>
+<div class="splitter-h" id="split-tl" role="separator" aria-orientation="horizontal" aria-label="Đổi chiều cao dải chuyển động" tabindex="0"></div>
+<section class="timeline" id="timeline" aria-label="Timeline chuyển động">
+  <div class="tl-bar">
+    <strong class="tl-title" id="tl-title">Chuyển động</strong>
+    <button type="button" id="tl-mode" aria-pressed="false" title="Switch View: chuyển giữa timeline Animation (hiệu ứng chuyển động) và quản lý Scene (shot, góc camera)">Switch View</button>
+    <button type="button" id="tl-add" class="seg-tool" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
+    <button type="button" id="tl-undo" class="seg-tool" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
+    <button type="button" id="tl-copy" class="seg-tool" disabled title="Sao chép các segment đang chọn">Sao chép</button>
+    <button type="button" id="tl-cut" class="seg-tool" disabled title="Cắt các segment đang chọn">Cắt</button>
+    <button type="button" id="tl-paste" class="seg-tool" disabled title="Dán tại cuối làn đang chọn">Dán</button>
+    <button type="button" id="tl-dup" class="seg-tool" disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
+    <button type="button" id="tl-solo" class="seg-tool" disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
+    <button type="button" id="tl-sync" class="seg-tool" disabled title="Timeline đang khớp bảng Thứ tự lắp.">Cập nhật từ thứ tự</button>
+    <button type="button" id="tl-del" class="seg-tool" disabled title="Xóa các segment đang chọn">Xóa</button>
+    <button type="button" id="tl-addview" class="shot-tool" title="Lưu góc nhìn và nhóm đang ẩn thành scene mới rồi thêm shot vào làn Scene (Alt + C)">Add Current View</button>
+    <button type="button" id="tl-addshot" class="shot-tool" disabled title="Thêm một shot của scene đang chọn trong danh sách Scene (dùng lại góc nhìn đó)">+ Shot từ scene</button>
+    <button type="button" id="tl-shot-undo" class="shot-tool" disabled title="Bỏ thao tác scene / shot gần nhất">Hoàn tác</button>
+    <button type="button" id="tl-shot-del" class="shot-tool" disabled title="Xóa shot đang chọn (scene vẫn còn trong danh sách)">Xóa shot</button>
+    <span id="tl-info" class="count" role="status" hidden></span>
+    <button type="button" id="tl-save" class="primary seg-tool" disabled title="Ghi segment vào model (chỉ khi bấm mới ghi)">Lưu chuyển động</button>
+    <button type="button" id="tl-shot-save" class="primary shot-tool" disabled title="Ghi scene và shot vào model (chỉ khi bấm mới ghi)">Lưu scene</button>
+  </div>
+  <div class="tl-main">
+  <div class="tl-body">
+    <div class="tl-scroll" id="tl-scroll">
+      <div class="tl-ruler" id="tl-ruler"></div>
+      <div class="tl-shots" id="tl-shots" aria-label="Làn Scene (shot)"></div>
+      <div class="tl-lanes" id="tl-lanes"></div>
+    </div>
+  </div>
+  <div class="tl-export">
+    <section class="export-card" id="export-card">
+      <button type="button" id="export-head" class="panel-head" aria-expanded="false" aria-controls="export-body"><span class="chev" aria-hidden="true"></span>Xuất</button>
+      <div id="export-body" class="export-body" hidden>
+        <div class="action-group export-group" role="group" aria-label="Xuất">
+          <span class="group-label">Xuất</span>
+          <button type="button" onclick="VGD.exportSvg()">SVG</button>
+          <span class="combo"><button type="button" onclick="VGD.exportViews()">Ảnh</button><select id="image-format" aria-label="Định dạng ảnh"><option value="png">PNG</option><option value="jpg">JPG</option></select></span>
+          <span class="combo"><button type="button" onclick="VGD.exportVideo()">Video</button><select id="video-format" aria-label="Định dạng video"><option value="webm">WebM</option><option value="mp4">MP4</option></select></span>
+          <button type="button" id="video-cancel" hidden title="Dừng xuất video MP4 đang chạy">Hủy video</button>
+        </div>
+    <details id="options-box" class="options-box">
+        <summary title="Tùy chọn xuất: màu, kiểu vẽ, tốc độ lắp ráp, chất lượng video">Tùy chọn xuất…</summary>
+        <div class="options-group">
+          <span class="group-label">Màu và kiểu vẽ (khung 3D, ảnh và video)</span>
+          <div class="explode-options">
+            <label>Bảng màu<select id="palette" aria-label="Bảng màu">
+              <option value="default">Mặc định</option>
+              <option value="dark">Tối</option>
+              <option value="blueprint">Bản vẽ xanh</option>
+              <option value="wood">Gỗ ấm</option>
+              <option value="blue">Xanh dương</option>
+            </select></label>
+            <label>Kiểu vẽ<select id="draw-style" aria-label="Kiểu vẽ ván">
+              <option value="solid">Đặc</option>
+              <option value="flat">Phẳng (không đổ bóng)</option>
+              <option value="wire">Khung cạnh</option>
+            </select></label>
+            <label>Màu ván đang lắp<input type="color" id="color-hot" aria-label="Màu ván đang lắp"></label>
+            <label>Màu nhãn<input type="color" id="color-label" aria-label="Màu nhãn và đường nối"></label>
+            <button type="button" id="colors-reset" title="Trả màu ván đang lắp và màu nhãn về màu của bảng màu">Về màu mặc định</button>
+          </div>
+          <div class="explode-options">
+            <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="skin"> Dùng màu và texture của SketchUp</label>
+            <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="transparent"> Nền trong suốt khi xuất ảnh PNG</label>
+          </div>
+        </div>
+        <div class="options-group">
+          <span class="group-label">Đường guide nét đứt (từ vị trí đang tách về chỗ gắn)</span>
+          <div class="explode-options">
+            <label>Kiểu<select id="guide-mode" aria-label="Kiểu đường guide">
+              <option value="off">Không có</option>
+              <option value="center">Một đường ở tâm</option>
+              <option value="corners">Từ các góc</option>
+            </select></label>
+            <label>Độ đậm<select id="guide-weight" aria-label="Độ đậm đường guide">
+              <option value="thin">Mảnh</option>
+              <option value="normal">Vừa</option>
+              <option value="thick">Đậm</option>
+            </select></label>
+            <label>Độ dài nét<select id="guide-dash" aria-label="Độ dài nét đứt">
+              <option value="short">Ngắn</option>
+              <option value="normal">Vừa</option>
+              <option value="long">Dài</option>
+            </select></label>
+          </div>
+        </div>
+        <div class="options-group">
+          <span class="group-label">Tốc độ lắp ráp (nút Phát lắp ráp, video) và mũi tên</span>
+          <div class="explode-options">
+            <label>Cấu kiện bay vào (giây)<input type="text" inputmode="decimal" id="t-fly" maxlength="5" aria-label="Thời gian một cấu kiện bay vào (giây)" title="Từ 0,2 đến 10 giây"></label>
+            <label>Kiểu nối bước<select id="t-mode" aria-label="Kiểu nối giữa các bước" title="Nối tiếp: bước trước bay xong, nghỉ một lúc rồi mới tới bước sau. Chồng lên nhau: bước sau bắt đầu khi bước trước chưa bay xong">
+              <option value="overlap">Chồng lên nhau</option>
+              <option value="sequence">Nối tiếp</option>
+            </select></label>
+            <label><span id="t-gap-label">Bước sau bắt đầu sau (giây)</span><input type="text" inputmode="decimal" id="t-gap" maxlength="5" aria-label="Khoảng cách giữa hai bước (giây)" title="Từ 0 đến 10 giây"></label>
+            <label>Giữ hình cuối video (giây)<input type="text" inputmode="decimal" id="t-hold" maxlength="5" aria-label="Thời gian giữ hình lắp xong ở cuối video (giây)" title="Từ 0 đến 10 giây"></label>
+          </div>
+          <span id="t-summary" class="count" role="status"></span>
+          <div class="explode-options">
+            <span class="vgd-switch-item"><button type="button" id="arrows-switch" class="vgd-switch" role="switch" aria-checked="true" aria-label="Hiện mũi tên chiều lắp"></button><span id="arrows-label" class="vgd-switch-label">Mũi tên chiều lắp (ảnh theo bước, video, phát lắp ráp)</span></span>
+          </div>
+        </div>
+        <div class="options-group">
+          <span class="group-label">Video</span>
+          <div class="explode-options">
+            <label>Chất lượng<select id="quality" aria-label="Chất lượng video">
+              <option value="fast">Nhanh · 720p</option>
+              <option value="standard">Chuẩn · 1080p</option>
+              <option value="high">Cao · 1080p 60 khung</option>
+              <option value="ultra">Rất cao · 1440p 60 khung</option>
+              <option value="custom">Tùy chọn...</option>
+            </select></label>
+            <span id="video-summary" class="count" role="status"></span>
+          </div>
+          <div id="custom-video" class="explode-options" hidden>
+            <label>Rộng (px)<input type="text" inputmode="numeric" id="vwidth" maxlength="4" aria-label="Chiều rộng video (px)"></label>
+            <label>Cao (px)<input type="text" inputmode="numeric" id="vheight" maxlength="4" aria-label="Chiều cao video (px)"></label>
+            <label>Khung/giây<select id="vfps" aria-label="Số khung hình mỗi giây"><option value="30">30</option><option value="60">60</option></select></label>
+            <label>Bitrate<select id="vmbps" aria-label="Bitrate video"><option value="2">2 Mbps</option><option value="4">4 Mbps</option><option value="8">8 Mbps</option><option value="16">16 Mbps</option><option value="30">30 Mbps</option></select></label>
+          </div>
+          <div class="probe-box"><div class="probe-row"><button type="button" id="probe-run" title="Thử thật khả năng mã hóa H.264, Worker, WebAssembly và đọc file trong hộp thoại này để biết có làm được MP4 không. Không ghi gì vào model.">Kiểm tra video</button>
+            <button type="button" id="probe-copy" hidden>Sao chép kết quả</button></div>
+            <textarea id="probe-out" class="probe-out" rows="10" readonly hidden aria-label="Kết quả kiểm tra video"></textarea></div>
+          <p class="hint small">Tỉ lệ khung chọn ở nút góc dưới khung 3D và dùng chung cho ảnh và video. Video WebM và MP4 dựng từng khung nên luôn đủ khung/giây (máy chậm chỉ lâu hơn). MP4 dựng thẳng trong hộp thoại bằng bộ mã hóa H.264 của trình duyệt (WebCodecs); không có thì dùng ffmpeg đi kèm plugin; cả hai không có thì MP4 bị khóa. WebM không có WebCodecs thì quay theo thời gian thực nên có thể giật. Kích thước từ 320 đến 4096 px.</p>
+        </div>
+      </details>
+      </div>
+    </section>
+  </div>
+  </div>
+</section>
+<menu id="tl-menu" class="tl-menu" hidden>
+  <li><button type="button" data-act="rename">Đổi tên</button></li>
+  <li><button type="button" data-act="copy">Sao chép</button></li>
+  <li><button type="button" data-act="cut">Cắt</button></li>
+  <li><button type="button" data-act="paste">Dán</button></li>
+  <li><button type="button" data-act="dup">Nhân bản</button></li>
+  <li><button type="button" data-act="del">Xóa</button></li>
+</menu>
+<footer>
+  <span id="status" class="status" role="status" aria-live="polite"></span>
+</footer>
+<script src="../vendor/three.min.js"></script>
+<script src="vgd-theme/vgd-theme.js"></script>
+<script src="../anim/segments.js"></script>
+<script src="../anim/timeline.js"></script>
+<script src="../anim/scenes.js"></script>
+<script src="../anim/shots.js"></script>
+<script src="../anim/mp4mux.js"></script>
+<script src="dialog.js"></script>
+</body></html>

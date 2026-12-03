@@ -2,6 +2,7 @@ require 'json'
 require 'fileutils'
 require_relative 'settings'
 require_relative 'storage'
+require_relative 'sidecar'
 
 module VGD
   module BIM
@@ -30,7 +31,14 @@ module VGD
       @session = {}.compare_by_identity # file chưa lưu: cài đặt giữ tạm trong phiên (theo model; Ruby 2.7 của SketchUp 2022 chưa có WeakMap#delete)
 
       # Thư mục cạnh file SketchUp (chứa settings.json và ảnh), hoặc nil nếu file chưa lưu / model không có đường dẫn.
+      # Save As sang tên khác thì thư mục đổi tên theo file: Sidecar chép ảnh và cài đặt từ thư mục cũ sang (xem core/sidecar.rb).
       def self.folder(model)
+        dir = raw_folder(model)
+        Sidecar.arrive(model, dir) if model.respond_to?(:path)
+        dir
+      end
+
+      def self.raw_folder(model)
         return nil unless model.respond_to?(:path)
         path = model.path.to_s
         return nil if path.empty?

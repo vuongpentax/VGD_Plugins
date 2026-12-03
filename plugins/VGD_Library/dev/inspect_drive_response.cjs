@@ -11,7 +11,7 @@ const { pathToFileURL } = require('url');
   console.log(JSON.stringify({ status: response.status, type: response.headers.get('content-type'), bytes: Buffer.byteLength(raw), html: /^\s*<(?:!doctype|html)/i.test(raw) }));
   let error; try { JSON.parse(raw); } catch (e) { error = e.message; }
   if (!error) throw Error('Expected folder web page, not a JSON catalog');
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1120, height: 760 } });
     await page.addInitScript(() => { window.sketchup = { vgd() {} }; });

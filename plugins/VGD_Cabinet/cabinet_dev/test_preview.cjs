@@ -16,7 +16,7 @@ const {chromium}=require('playwright');
  ctx.fillStyle='#63492f';ctx.font='12px sans-serif';ctx.fillText('VGD · Preview fixture 1600 × 600 × 2700 · Shaker / X',24,26);
  </script>`;
  fs.writeFileSync('outputs/preview_canvas.html',html);
- const browser=await chromium.launch({headless:true,channel:'msedge'});
+ const browser=await chromium.launch({headless:true});
  try {
   const page=await browser.newPage({viewport:{width:640,height:660}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.setContent(html);await page.screenshot({path:'outputs/preview_canvas.png'});

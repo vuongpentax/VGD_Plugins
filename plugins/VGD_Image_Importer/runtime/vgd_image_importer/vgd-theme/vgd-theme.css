@@ -36,3 +36,9 @@ body.vgd-ui { font-family: "Manrope VGD", Manrope, "Segoe UI", Arial, sans-serif
 .vgd-theme-btn { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--vgd-border); background: var(--vgd-surface); color: var(--vgd-muted); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .vgd-theme-btn:hover { color: var(--vgd-accent-strong); border-color: var(--vgd-accent); }
 .vgd-theme-btn:focus-visible { outline: 2px solid var(--vgd-accent); outline-offset: 2px; }
+
+/* Khóa bôi chữ: kéo chuột trái trong hộp thoại không bôi xanh chữ hay cả bảng (không có chức năng).
+   Ô nhập, vùng soạn thảo và vùng thêm class .vgd-selectable (nhật ký, thông báo lỗi người dùng cần chép) vẫn chọn được chữ.
+   Chỉ dùng selector loại (body) để quy tắc riêng của plugin (class, id) luôn thắng khi cần mở lại việc chọn chữ. */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable="true"], .vgd-selectable { -webkit-user-select: text; user-select: text; }

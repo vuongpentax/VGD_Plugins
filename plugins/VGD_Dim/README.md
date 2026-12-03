@@ -1,6 +1,8 @@
-# VGD Dim · 4.0.2
+# VGD Dim · 4.0.3-beta.1
 
-Phiên bản hiện tại 4.0.2, chi tiết ở [RELEASE_NOTES_v4.0.2.md](RELEASE_NOTES_v4.0.2.md). Kiểm tra: tự động bằng mô phỏng (các test trong `dev/` chạy với SketchUp giả lập); đã được người phát hành dùng thử trong SketchUp (các test tự động chạy với SketchUp giả lập). Các kết quả PASS, ngày tháng và lượt cài ở các mục lịch sử bên dưới thuộc các bản cũ.
+**4.0.3-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
+
+Phiên bản thử 4.0.3-beta.1 (bản ổn định gần nhất 4.0.2, chi tiết ở [RELEASE_NOTES_v4.0.2.md](RELEASE_NOTES_v4.0.2.md)). Kiểm tra: tự động bằng mô phỏng (các test trong `dev/` chạy với SketchUp giả lập); đã được người phát hành dùng thử trong SketchUp (các test tự động chạy với SketchUp giả lập). Các kết quả PASS, ngày tháng và lượt cài ở các mục lịch sử bên dưới thuộc các bản cũ.
 
 Tiếp tục từ **VGD_Dim_6.rbz (Claude 3.2.0)** theo yêu cầu 07/10/2026. Sidebar 6 mục và scope chung; giữ palette T+ / VGD, có theme sáng/tối. Đọc [DEVELOPMENT_NOTES.md](DEVELOPMENT_NOTES.md) cho rà soát/giới hạn/checklist native.
 

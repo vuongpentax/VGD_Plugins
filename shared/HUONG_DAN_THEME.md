@@ -135,3 +135,13 @@ File CSS nằm trong bộ theme nên `python tools/sync_vgd_theme.py` đã chép
 - Chỉ dùng hiệu ứng để giải thích thay đổi (bật / tắt, đổi chỗ, mở ngăn). Không thêm hiệu ứng trang trí.
 
 **Kiểm tra:** đo hiệu ứng giữa chừng (ví dụ đọc `left` của đầu gạt sau 60 ms phải nằm giữa 2 và 20 px) và thử phá code để chắc test báo lỗi đúng. Phần chưa kiểm trong HtmlDialog thật (độ mượt, kéo thả HTML5 trong SketchUp) phải ghi là chưa xác minh.
+
+## 10. Khóa chuột phải và khóa bôi chữ (mọi hộp thoại)
+
+Hộp thoại không có chức năng cho chuột phải mặc định của trình duyệt và cho việc kéo chuột trái bôi xanh chữ, nên theme chung khóa cả hai (đã chốt với chủ dự án):
+
+- **Chuột phải:** `vgd-theme/vgd-theme.js` chặn `contextmenu` ở cấp tài liệu. Trong ô nhập (`input`, `textarea`, vùng `contenteditable`) vẫn giữ menu Sao chép / Dán. Plugin có menu chuột phải riêng thì tự xử lý ở phần tử của nó (gọi `preventDefault` rồi hiện menu); khóa chung không ngăn việc đó.
+- **Bôi chữ:** `vgd-theme/vgd-theme.css` đặt `user-select: none` cho `body`; `input`, `textarea`, `select`, `[contenteditable="true"]` và class **`.vgd-selectable`** vẫn chọn được chữ. Vùng người dùng cần chép chữ (nhật ký, thông báo lỗi) thì thêm class `vgd-selectable`. Chỉ dùng selector loại cho khóa chung để quy tắc riêng của plugin (class, id) luôn thắng khi cần mở lại việc chọn chữ.
+- **Không sửa tay trong từng plugin:** sửa ở `shared/vgd-theme`, rồi `python tools/sync_vgd_theme.py` và `python tools/sync_vgd_theme.py --check`.
+- **Kiểm tra:** `node tests/test_theme_locks.cjs` từ gốc repo (Chromium, mở từng hộp thoại bằng `file://`). Chỉ kiểm hành vi của trang, không thay cho thử trong SketchUp thật. Ô nhập tạo động sau khi tải trang chưa được kiểm.
+- **Ngoại lệ đã biết:** VGD Diagram tự chặn chuột phải toàn trang, kể cả trong ô nhập (mã riêng trong `dialog.js`); bản hiện tại của nó chưa theo quy tắc "giữ menu trong ô nhập". VGD Cabinet (bản cũ) không dùng theme chung nên không có hai khóa này.

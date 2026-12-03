@@ -9,7 +9,7 @@ const luminance=hex=>{const rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/
   assert.strictEqual(manifest.version,version);assert.deepStrictEqual(manifest.preview_sizes,[16,24,32]);
   const sources=Object.fromEntries(['light','dark'].map(theme=>[theme,fs.readFileSync(path.join(folder,manifest.icons.reference.files[theme]),'utf8')]));
   fs.mkdirSync(output,{recursive:true});
-  const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE?{executablePath:process.env.VGD_BROWSER_EXECUTABLE}:{channel:'msedge'})});
+  const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE?{executablePath:process.env.VGD_BROWSER_EXECUTABLE}:{})});
   try{
     const page=await browser.newPage({viewport:{width:1000,height:650},deviceScaleFactor:1}),errors=[];
     page.on('pageerror',error=>errors.push(error.message));

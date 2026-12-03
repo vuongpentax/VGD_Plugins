@@ -15,7 +15,7 @@ end
 
 module VGD
   module Pack
-    PLUGIN_VERSION = '0.1.7'.freeze unless const_defined?(:PLUGIN_VERSION)
+    PLUGIN_VERSION = '0.1.8'.freeze unless const_defined?(:PLUGIN_VERSION)
     ROOT = File.dirname(__FILE__.dup.force_encoding(Encoding::UTF_8)).freeze unless const_defined?(:ROOT)
 
     # Danh sách file nạp, dùng chung cho lúc khởi động và lúc "Tải lại code".

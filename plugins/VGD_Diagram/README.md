@@ -1,8 +1,366 @@
-# VGD Diagram 0.10.4-beta.1
+# VGD Diagram 0.19.0-beta.28
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.28 (khôi phục ffmpeg đi kèm).** Thay đổi so với 0.19.0-beta.27.
+
+- **Khôi phục file ffmpeg** (Windows 1,7 MB, macOS 3,4 MB, kèm `SHA256SUMS` và giấy phép LGPL) đúng bản đã bỏ ở beta.25 (SHA-256 khớp). File RBZ lại nặng khoảng 2,6 MB.
+- **Lý do:** trên máy của bạn (SketchUp 2024, Chrome 112) bộ mã hóa H.264 trong trình duyệt từ chối 1080p ở 60 khung/giây và 2560 × 1440 kể cả ở 30 khung/giây, nên MP4 mức Rất cao không xuất được. Khi trình duyệt không mã hóa được cỡ đã chọn, plugin chuyển sang ffmpeg đi kèm (mã hóa bằng bộ mã hóa H.264 của Windows qua `h264_mf`, vẽ từng khung rồi ghép) thay vì báo lỗi.
+- **Đã xác minh thủ công (chủ dự án, SketchUp 2024 trên Windows):** với ffmpeg đi kèm, MP4 xuất được ở mức Rất cao (2560 × 1440). **Chưa xác minh:** macOS; Windows Defender / Smart App Control trên máy khác. (Dòng cũ:) ffmpeg có chạy được trên máy bạn và có mã hóa được 2560 × 1440 hay không. Bộ mã hóa của Windows có thể có giới hạn riêng. Nếu vẫn lỗi, thông báo sẽ nêu lý do từ ffmpeg. Đường ffmpeg này từng chỉ được kiểm tra bằng ffmpeg giả và chưa từng thử trong SketchUp thật.
+- **Không đổi mã:** chỉ khôi phục file và `dev/package.py`; thông báo lỗi chi tiết của beta.27 vẫn dùng khi không có ffmpeg (ví dụ macOS không có bản này cho cỡ đó).
+
+**0.19.0-beta.27 (báo rõ khi MP4 mức cao không xuất được).** Thay đổi so với 0.19.0-beta.26.
+
+- **Lỗi bạn gặp:** chọn Chất lượng **Rất cao** (2560 × 1440, 60 khung/giây) rồi xuất MP4 thì báo "trình duyệt không mã hóa được H.264 ở kích thước này". Bộ mã hóa H.264 của SketchUp trên máy đó từ chối cỡ này và không còn ffmpeg dự phòng. **Nguyên nhân gốc chưa xác định** (suy đoán: bộ mã hóa của máy giới hạn ở khoảng 1080p); đã nhờ bạn bấm nút Kiểm tra video để biết chính xác.
+- **Sửa:** theo yêu cầu của bạn, plugin **không tự đổi mức**. Thông báo lỗi nay nêu đúng cỡ bị từ chối ("máy này không mã hóa được H.264 ở 2560 × 1440, 60 khung/giây") và tự dò các mức thấp hơn rồi liệt kê mức máy này xuất MP4 được, ví dụ "MP4 xuất được trên máy này: Cao · 1080p 60 khung; Chuẩn · 1080p; Nhanh · 720p. Hãy chọn một mức đó hoặc chọn WebM." Việc dò chỉ hỏi bộ mã hóa có chấp nhận không, không mã hóa thử.
+- **Không sửa được bằng code:** nếu máy không mã hóa được 1440p thì mức Rất cao vẫn không xuất được MP4 (WebM thì có thể).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` thêm 2 kiểm tra (máy chỉ mã hóa tới 1920 px: lỗi nêu đúng cỡ, gợi ý Cao và Chuẩn, không gợi ý Rất cao, không lưu file, không tự đổi mức). **Chưa xác minh trong SketchUp thật.**
+
+**0.19.0-beta.26 (sắp xếp lại thư mục mã, không đổi tính năng).** Thay đổi so với 0.19.0-beta.25.
+
+- **Thư mục mã chia theo vai trò** (`runtime/vgd_diagram/`): `core/` (Ruby: `tree`, `scene`, `model_io`, `phasing`, `mp4_export`), `ui/` (hộp thoại: `dialog.rb / html / css / js`, biểu tượng, `vgd-theme/`), `anim/` (JS thuần: `segments`, `timeline`, `scenes`, `shots`, `mp4mux`, worker kiểm tra video). Ở cấp trên chỉ còn `main`, `version`, `code_files`, `reload`, `vendor/`, `ffmpeg/`. Trước đây 23 file nằm chung một thư mục.
+- **Không đổi hành vi:** chỉ di chuyển file và sửa đường dẫn (`code_files.rb`, `require_relative`, đường dẫn script trong HTML, test, `package.py`, công cụ đồng bộ theme).
+- **Khi cài đè lên bản cũ:** file cũ ở vị trí cũ (ví dụ `vgd_diagram/tree.rb`) vẫn còn trên đĩa nhưng không còn được nạp, vô hại. Sau khi cài nên **mở lại SketchUp** một lần (không dùng Tải lại code) để chắc chắn nạp đúng bộ file mới.
+- **Chưa xác minh trong SketchUp thật:** nạp plugin, mở hộp thoại, Tải lại code với cấu trúc mới (đã kiểm tra bằng giả lập và Chromium).
+
+**0.19.0-beta.25 (bỏ file ffmpeg đi kèm).** Thay đổi so với 0.19.0-beta.24.
+
+- **Bỏ file nhị phân ffmpeg** (Windows 1,7 MB, macOS 3,4 MB) khỏi plugin; file RBZ nhỏ đi từ 2,6 MB còn khoảng 0,32 MB. MP4 vẫn xuất bằng H.264 ngay trong trình duyệt của SketchUp như trước (bạn đã thử xuất được). **Hệ quả:** máy nào trình duyệt không mã hóa được H.264 ở cỡ video đó thì mục MP4 bị khóa, chỉ còn WebM; trước đây ffmpeg cứu được trường hợp này.
+- **Giữ mã dự phòng** theo yêu cầu: `mp4_export.rb`, các hàm `mp4_*`, `exportMp4`, workflow dựng ffmpeg và giấy phép LGPL vẫn nằm trong repo; thiếu file nhị phân thì giao diện tự không dùng nhánh này. Muốn dùng lại thì đặt đủ hai file nhị phân và `SHA256SUMS` vào `runtime/vgd_diagram/ffmpeg/`, `dev/package.py` sẽ tự đóng gói. Lưu ý: workflow `vgd-diagram-ffmpeg.yml` sẽ tự ghi lại file nhị phân nếu chạy.
+- **Đổi `dev/package.py`:** ffmpeg thành tùy chọn (có đủ hai file thì đóng gói và kiểm SHA-256, không có thì bỏ qua; chỉ có một trong hai thì báo lỗi).
+- **Chưa xác minh** trong SketchUp thật: MP4 sau khi bỏ ffmpeg (đã không đổi đường mã H.264 trong trình duyệt). Bounce nảy theo vị trí chuyển sang beta.26.
+
+**0.19.0-beta.24 (nhập thời gian bằng giây, Trượt 4 hướng, Tháo dỡ).** Thay đổi so với 0.19.0-beta.23.
+
+- **Nhập thời lượng mỗi vật và độ trễ bằng giây** (tab Thiết lập, cạnh thanh Nhịp): ô **Mỗi vật (giây)** và **Cách nhau (giây)**. Tổng thời lượng segment = mỗi vật + (số vật − 1) × độ trễ. Độ trễ bằng 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp. Kéo thanh Nhịp thì hai ô đổi theo ngay. Bị từ chối (có báo, segment không đổi): mỗi vật ≤ 0, độ trễ âm hoặc lớn hơn mỗi vật, tổng dưới 0,2 giây, hoặc kéo dài quá làm trùng segment khác trên làn. Khi chọn nhiều segment hai ô bị khóa.
+- **Trượt 4 hướng** (tab Animation, 13 thẻ): **Trượt từ trái / phải / trước / sau** (Slide), cấu kiện trượt ngang từ phía đó vào chỗ lắp theo trục cố định (trước và sau là chiều sâu của mô hình). Có ô Tự động / nhập tay khoảng cách bay như Rơi xuống.
+- **Nút Tháo dỡ** (cuối tab Animation): đảo cả quá trình lắp thành tháo dỡ: mẫu đi vào thành mẫu rời đi cùng hướng (Rơi xuống thành Bay lên, Nâng lên thành Hạ xuống, Bay vào thành Bay ra, Phóng vào thành Thu ra, Trượt thành Trượt ra, Theo Tách rời thành Rời ra), đảo thứ tự cấu kiện, đổi Êm đầu và Êm cuối, và đổi chỗ "hiện trước / hiện sau". Bấm lần nữa để trở về lắp. Chọn nhiều segment thì cùng chuyển về một trạng thái.
+- **Chưa làm:** Bounce nảy theo vị trí (overshoot, dự kiến beta.29); **Implode** (chờ ảnh chụp D5 của bạn); mờ dần (Fade), mẫu camera Orbit / Dolly (chưa chọn).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 98, `dev/test_shots.cjs` 20, `dev/test_phasing.rb` 27, `dev/test_ui.cjs` 710. **Chưa xác minh trong SketchUp thật:** cả ba tính năng mới (hình các thẻ Trượt, hướng trước / sau trên mô hình thật, Tháo dỡ khi phát và khi xuất video).
+
+**0.19.0-beta.23 (Pop In / Pop Out, Ease In, easing camera từng shot).** Thay đổi so với 0.19.0-beta.22.
+
+- **Hai mẫu chuyển động mới** (tab Animation, 9 thẻ): **Phóng vào (Pop In)** phóng cấu kiện từ cỡ 0 lên đúng cỡ ngay tại chỗ lắp, **Thu ra (Pop Out)** thu từ đúng cỡ về 0. Cả hai không di chuyển chỗ nên ô khoảng cách bay khóa (ghi "Không bay") và không có mũi tên chiều lắp; vẫn dùng được nhịp, sắp xếp, Rotate, Bounce (Pop In nhún sau khi vào cỡ). Cỡ không về đúng 0 mà 0,001 để hình không suy biến. Mẫu cũ không đổi.
+- **Easing mới "Êm đầu" (Ease In)** cho segment: chậm lúc đầu rồi nhanh dần. Bốn kiểu: Êm hai đầu, Đều, Êm cuối, Êm đầu.
+- **Easing camera cho từng shot:** khung Thuộc tính shot có ô **Easing camera** (Êm hai đầu mặc định như trước, Đều, Êm đầu, Êm cuối) cho cách camera bay vào shot đó. Lưu cùng scene (trường `ease` của shot; dữ liệu cũ không có thì là Êm hai đầu).
+- **Chưa làm:** **Implode** (chờ bạn gửi ảnh chụp D5 để biết đúng cách hiểu); Slide 4 hướng, mờ dần (Fade), mẫu camera Orbit / Dolly (đã đưa vào danh sách ứng viên, chưa chọn).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 90, `dev/test_shots.cjs` 20, `dev/test_phasing.rb` 27, `dev/test_ui.cjs` 696 (thẻ và hình Pop, Pop In / Out giữa chừng nhỏ hơn và không dời chỗ, xong thì đúng cỡ / về gần 0, ô khoảng cách khóa, Ease In ghi vào segment, easing camera chọn / hoàn tác / lưu). **Chưa xác minh trong SketchUp thật:** trông Pop In / Pop Out và camera bay theo từng easing trên model thật, hình minh họa SVG hai thẻ mới.
+
+**0.19.0-beta.22 (thu phóng timeline, shot tại vạch chạy).** Thay đổi so với 0.19.0-beta.21.
+
+- **Alt + cuộn chuột trên timeline = thu phóng trục thời gian** (như D5): cuộn lên phóng to, cuộn xuống thu nhỏ, từ 10 đến 160 pixel mỗi giây (mặc định 40); thời điểm dưới con trỏ đứng yên khi phóng (trừ khi timeline ngắn, không cuộn quá phần nội dung). Cuộn chuột không giữ Alt thì cuộn bình thường. Thu nhỏ thì vạch chia thưa ra (cách 2, 5, 10, 30 giây) cho chữ khỏi chồng nhau. Mức thu phóng không được nhớ sang lần mở sau. Rê chuột vào thước thời gian có gợi ý cách dùng.
+- **Add Current View (Alt + C) và + Shot từ scene đặt shot tại vạch chạy** khi bạn đã phát hoặc tua (vạch chạy đang hiện); chưa dùng vạch chạy thì vẫn nối vào cuối như trước. Chỗ đó trùng shot khác thì shot mới sang chỗ trống gần nhất phía sau (đủ 4 giây). Dòng trạng thái ghi shot được đặt ở đâu.
+- **Kiểm tra tự động:** `dev/test_shots.cjs` 18, `dev/test_ui.cjs` 685 (Alt + cuộn có và không có Alt, giới hạn 10 và 160, thời điểm dưới con trỏ, vạch chia, bấm thước tua đúng tỉ lệ ở mức đang dùng, shot tại vạch chạy ba trường hợp). **Chưa xác minh trong SketchUp thật:** Alt + cuộn chuột (HtmlDialog có thể giữ cử chỉ này), độ mượt khi thu phóng ở timeline dài.
+
+**0.19.0-beta.21 (xuất MP4 720p báo "Encoding error": đổi mức H.264).** Thay đổi so với 0.19.0-beta.20.
+
+- **Phát hiện từ máy thật:** bản cũ xuất 720p báo "Encoding error" nhưng xuất 1080p được. Nguyên nhân rất có thể là **mức H.264**: khung 1280 × 720 / 30 khung/giây chạm đúng giới hạn của mức 3.1 (3600 macroblock, 108000 macroblock/giây) và bộ mã hóa của máy này từ chối mức đó; 1080p dùng mức 4.0 nên chạy được.
+- **Sửa:** thử **mức 4.0 trở lên trước** (mức cao hơn mức tối thiểu vẫn hợp lệ cho người xem), mức thấp sau cùng. Vẫn giữ cách của beta.20: khi bộ mã hóa báo lỗi thì thử cách khác (tối đa 6 cách: bộ mã hóa mặc định ở 4 mức đầu, rồi bộ mã hóa phần mềm ở 2 mức đầu), hết cách thì ffmpeg đi kèm hoặc báo lỗi kèm số cách đã thử, và không dồn khung cho bộ mã hóa.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 674: thêm giả lập máy hỏng ở mức 3.1 (720p xuất được ngay lần đầu bằng mức 4.0); sửa hai kiểm tra thử lại theo thứ tự mới. **Chưa xác minh trong SketchUp thật** (đây là suy luận từ việc 720p hỏng còn 1080p được; nếu 720p vẫn lỗi thì cần gửi lại dòng trạng thái, nó ghi "đã thử N cách").
+
+**0.19.0-beta.20 (sửa lỗi xuất MP4 báo "Encoding error").** Thay đổi so với 0.19.0-beta.19.
+
+- **Lỗi:** bấm xuất MP4 báo "Dựng video thất bại: Encoding error". Đó là lỗi của chính bộ mã hóa H.264 trong trình duyệt (thường là bộ mã hóa phần cứng): máy báo "hỗ trợ" lúc dò nhưng lúc mã hóa thật lại hỏng. Lỗi này không do làn Shot (đã thử dựng MP4 có và không có shot trong Chromium đều đủ khung); nhiều khả năng bản 0.19.0-beta.14 đến beta.19 đều gặp trên máy này.
+- **Sửa:** (1) khi bộ mã hóa báo lỗi, tự **thử cách khác** (tối đa 4 cách: bộ mã hóa mặc định rồi bộ mã hóa **phần mềm**, theo hai mức H.264 đầu) rồi mới báo lỗi; trong lúc thử, dòng trạng thái ghi "thử cách khác (2 / 4)". Hết cách mà có ffmpeg đi kèm thì chuyển sang ffmpeg; không thì báo lỗi kèm số cách đã thử và gợi ý chọn WebM hoặc giảm kích thước / khung hình. (2) **Không dồn khung** cho bộ mã hóa: chờ khi hàng đợi quá 12 khung (dồn quá nhiều là một nguyên nhân hay gặp của Encoding error ở bộ mã hóa phần cứng).
+- **Chưa xác minh trong SketchUp thật:** bộ mã hóa phần mềm H.264 có sẵn trong trình duyệt của SketchUp hay không (nếu không có thì vẫn báo lỗi và gợi ý WebM). Xuất WebM chưa đổi (vẫn không có bước thử cách khác).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` thêm 2: giả lập bộ mã hóa chỉ chạy được ở chế độ phần mềm (tự thử cách kế và xuất được file), và bộ mã hóa hỏng mọi cách (báo lỗi rõ, không lưu file).
+
+**0.19.0-beta.19 (làn Scene / shot, Switch View, camera chạy theo scene).** Thay đổi so với 0.19.0-beta.18. Đây là bản 3 (cuối) trong 3 bản đưa giao diện về kiểu D5.
+
+- **Làn Scene (shot) ngay trên các làn chuyển động, cùng trục thời gian.** Mỗi **shot** là một scene đặt lên timeline (mặc định dài 4 giây, camera bay 2 giây). Nhờ chung trục nên nhìn là biết animation nằm trong scene nào: dưới các làn chuyển động có dải nền mờ theo từng shot, và rê chuột vào một segment thì chú thích ghi "trong scene ..." (theo thời điểm bắt đầu của segment).
+- **Switch View** (nút ở thanh timeline) đổi giữa hai chế độ. **Animation** (mặc định): sửa segment như cũ; làn Scene chỉ để xem, bấm vào một shot thì tua tới đầu shot. **Scene**: các nút segment ẩn, làn chuyển động mờ đi, hiện nút **Add Current View**, **+ Shot từ scene**, **Hoàn tác**, **Xóa shot**, **Lưu scene**; cột phải hiện khung **Thuộc tính shot** (scene, bắt đầu, thời lượng, thời gian chuyển). Kéo thân shot để dời, kéo mép phải để đổi thời lượng (làm tròn 0,1 giây; không cho chồng shot khác, báo lý do và giữ nguyên).
+- **Add Current View (hoặc Alt + C, ở cả hai chế độ):** lưu góc nhìn và nhóm / tag đang ẩn thành **scene mới** (có trong danh sách Scene bên trái) rồi đặt **shot** của nó ngay sau shot cuối. Là một mục Hoàn tác (bỏ cả scene lẫn shot).
+- **Phát, tua và xuất video theo shot:** có shot thì camera **bay mượt** (ease-in-out) từ góc của shot trước sang góc của shot này trong "thời gian chuyển", rồi đứng yên tới hết shot; trước shot đầu giữ góc shot đầu, sau shot cuối giữ góc shot cuối, khoảng trống giữa hai shot giữ góc shot trước. Nhóm / tag ẩn của scene áp dụng **ngay lúc shot bắt đầu (cắt cứng, không mờ dần)**; muốn mờ dần thì dùng hiệu ứng của từng segment. Hiệu ứng segment vẫn chạy bình thường cùng lúc. Video dài bằng cái muộn hơn giữa hiệu ứng cuối và shot cuối (cộng thời gian giữ hình cuối như cũ). Chưa có shot nào thì mọi thứ như trước (video theo góc đang xem, căn vừa khung). Có shot thì video dùng camera phối cảnh giống khung 3D (cùng góc nhìn dọc) nên bố cục khung hơi khác khi tỉ lệ khung video khác tỉ lệ khung 3D; không còn tự căn vừa khung tách rời.
+- **Khác D5 (cố ý):** shot nối scene bằng id nên **sửa một scene (nút Cập nhật) thì mọi shot dùng scene đó đổi theo**; D5 thì sửa shot trước không cập nhật shot sau. Xóa scene thì shot của nó bị xóa theo (Hoàn tác lấy lại cả hai). **Ẩn / hiện bằng nút mắt và tag trước đây chỉ là xem; bây giờ khi video / timeline có shot, nhóm ẩn của scene ảnh hưởng cả video.** Đang phát hoặc tua theo shot thì nút mắt tạm không có tác dụng trên 3D (thoát timeline thì trả lại như cũ).
+- **Lưu:** shot lưu cùng scene bằng nút **Lưu scene** (khóa `scenes`, thêm mảng `shots`; dữ liệu cũ không có `shots` đọc ra rỗng). Không lưu chung với "Lưu chuyển động". Gửi file .skp sang máy khác vẫn giữ đủ (lưu trong model).
+- **Kiểm tra tự động:** `dev/test_shots.cjs` 16 (thêm, dời, đổi thời lượng, thời gian chuyển, nội suy camera, góc ngắn nhất qua ±π, khoảng trống), `dev/test_phasing.rb` 26 (lưu và đọc `shots`, bỏ dòng sai), `dev/test_ui.cjs` (Switch View, Add Current View và Alt + C, tua đúng camera và nhóm ẩn theo shot, phát, sửa / kéo shot, xóa scene kéo theo shot, lưu, nạp, dải nền, quay video thật qua MediaRecorder giả: hướng camera khung đầu / cuối và nhãn của nhóm ẩn). **Chưa xác minh trong SketchUp thật:** Alt + C (HtmlDialog có thể giữ phím), kéo shot bằng chuột, bay camera mượt khi xem trong SketchUp, video dài (quay thời gian thực), và chênh lệch khung hình giữa video và khung 3D khi tỉ lệ khác nhau.
+- **Chưa làm:** thu phóng timeline bằng Alt + cuộn chuột, mờ dần cấu kiện theo shot, đặt shot tại vạch chạy (hiện nối vào cuối).
+
+**0.19.0-beta.18 (cột phải kiểu D5, Export nhỏ ở góc, phím Space).** Thay đổi so với 0.19.0-beta.17. Đây là bản 2 trong 3 bản đưa giao diện về kiểu D5 (bản 3 đã có ở 0.19.0-beta.19).
+
+- **Phím Space = phát / tạm dừng timeline** (như nút ▶; nút có ghi chú "phím Space"). Phát tiếp từ chỗ đang dừng, hết timeline thì Space phát lại từ đầu. Không phát khi đang gõ vào ô nhập chữ hoặc đang ở ô chọn (khi đó Space là dấu cách hoặc mở danh sách) và khi giữ Ctrl / Alt / Cmd. Đang đứng ở một nút thì Space vẫn phát và **không** bấm nút đó. Chưa có gì để phát thì không làm gì.
+- **Cột phải có hai tab:** **Animation** và **Thiết lập** (nhớ tab đã chọn; mặc định Thiết lập). Tab Animation là bảng **7 thẻ kiểu animation lớn, xếp hai cột, mỗi thẻ có hình minh họa** (khối đang vào / ra khỏi chỗ lắp kèm mũi tên chỉ hướng): Theo Tách rời, Rơi xuống, Nâng lên, Bay vào, Bay lên, Hạ xuống, Bay ra. Thẻ chỉ bấm được khi đã chọn segment trên timeline (chưa chọn thì có dòng hướng dẫn); thẻ của kiểu đang dùng sáng lên. Tab Thiết lập giữ thuộc tính segment (tên, thời điểm, easing, nhịp, khoảng cách, hiện / ẩn, hiệu ứng, cấu kiện) và Tách rời / góc nhìn. Hình minh họa là hình tĩnh (D5 dùng hình động); các kiểu Pop In, Pop Out, Implode chưa có.
+- **Export nhỏ ở góc dưới bên phải:** thẻ Xuất dời xuống cạnh phải của dải timeline (dải thời gian ngắn lại cho vừa). Nút **SVG, Ảnh, Video** (và Hủy video) thấy ngay, không phải mở thẻ; bấm tiêu đề "Xuất" để gập. **Tùy chọn xuất…** (màu, kiểu vẽ, đường guide, tốc độ lắp ráp, chất lượng video, kiểm tra video) mở ra thì thẻ lớn lên **phía trên**, phủ lên cột phải, đóng lại thì thu về cỡ nhỏ. Mọi tùy chọn và nút giữ nguyên chức năng. Thu nhỏ dải timeline quá thấp thì thẻ Xuất cuộn bên trong.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 630 (tab cột phải, 7 thẻ có hình và xếp hai cột, thẻ khóa khi chưa chọn segment, đổi mẫu từ thẻ, vị trí thẻ Xuất không che nút Lưu hay dải thời gian, mở / đóng Tùy chọn, Space phát / dừng / không phát trong ô nhập, ô chọn, Ctrl + Space, khi đứng ở nút). **Chưa xác minh trong SketchUp thật:** phím Space (HtmlDialog của SketchUp có thể giữ lại phím trước khi tới hộp thoại; nếu Space không chạy thì cần báo lại), cách hiển thị hình minh họa SVG, và độ vừa của thẻ Xuất ở cỡ cửa sổ nhỏ.
+
+**0.19.0-beta.17 (cột trái kiểu D5: Scene, Tag, Object).** Thay đổi so với 0.19.0-beta.16. Đây là bản 1 trong 3 bản đưa giao diện về kiểu D5 (bản 2: cột phải và Export nhỏ ở góc dưới phải; bản 3: làn Shot).
+
+- **Cột trái xếp dọc đúng thứ tự D5:** **Scene** (danh sách góc camera, mở sẵn), **Tag**, **Object**. Thẻ Cây cũ đổi tên thành tab **Object**, bảng **Thứ tự lắp** thành tab thứ hai của cùng bảng (chọn tab nào được nhớ). Không mất tính năng nào của hai bảng cũ.
+- **Tag:** liệt kê các tag có trong mô hình đang xem (theo thứ tự xuất hiện, kèm số mảnh). Nút mắt ẩn / hiện tag **chỉ trong khung 3D của Diagram**: không đổi tag trong SketchUp và không ghi gì vào model. Một mảnh bị ẩn nếu chính nó hoặc nhóm cha của nó mang tag đang ẩn (như SketchUp). Scene **lưu luôn các tag đang ẩn** (theo tên tag); bấm scene thì áp dụng lại. **Hiện tất cả** bỏ cả tag ẩn lẫn nhóm ẩn. Làm mới sơ đồ thì trạng thái ẩn được xóa. Tag tắt sẵn trong SketchUp vẫn không có trong sơ đồ (đúng như cũ).
+- **Object:** mỗi nhóm có nút mắt (ẩn / hiện, từ beta.16) và nút **khóa**. Khóa = **không bấm chọn được trên khung 3D** (tia chọn bỏ qua mảnh đó, mảnh phía sau vẫn chọn được), vẫn hiện bình thường, không đổi gì trong model, chỉ trong phiên mở hộp thoại. Nhóm ẩn (mắt hoặc tag) cũng không bấm chọn được. Khóa nhóm cha thì khóa hết nhóm con.
+- **Kiểm tra tự động:** `dev/test_scenes.cjs` 14, `dev/test_scene.rb` 39 (tên tag của từng mảnh, gồm tag của nhóm cha), `dev/test_ui.cjs` 609 (bảng Tag, ẩn tag, scene lưu và áp dụng tag, khóa và chọn trên 3D, tab Object / Thứ tự lắp). **Chưa xác minh trong SketchUp thật:** tag thật của model (tên tag đọc bằng `entity.layer.name`), độ chật của cột trái khi mở cả Scene, Tag và Object ở cửa sổ nhỏ (danh sách cuộn bên trong), kéo thả trong tab Thứ tự lắp.
+
+**0.19.0-beta.16 (Scene: lưu và chuyển nhanh góc nhìn).** Thay đổi so với 0.19.0-beta.15.
+
+- **Thẻ Scene** (cột trái, gập sẵn, mở bằng tiêu đề **Scene**): một scene lưu **góc nhìn 3D** (xoay, zoom, pan) và **các nhóm đang ẩn**, kèm **ảnh thu nhỏ**. **+ Scene** lưu từ khung 3D đang xem; bấm một scene để khung 3D về đúng góc và ẩn đúng nhóm; **Cập nhật** ghi đè scene đang chọn theo góc đang xem; **Nhân bản**, **Xóa**, **Hoàn tác**; bấm đúp tên để đổi tên (tên không trùng, không trống); sắp xếp bằng ▲ ▼ hoặc kéo thả hàng. Scene đang khớp góc nhìn hiện tại có dấu ●. **Lưu scene** mới ghi vào model (khóa riêng `VGD_DiagramPhasing/scenes`, không đụng segment; một thao tác, Ctrl+Z hoàn tác được).
+- **Nút mắt trong Cây:** ẩn / hiện từng nhóm (hoặc cả nhóm cha) **chỉ trong khung 3D** và ảnh thu nhỏ của scene. Ảnh xuất, video, timeline, bấm chọn vẫn thấy đủ mọi mảnh (chưa đổi hành vi xuất). **Hiện tất cả** bỏ mọi nhóm đang ẩn. Làm mới sơ đồ thì trạng thái ẩn được xóa.
+- **Chưa làm (làn Shot đã có từ 0.19.0-beta.19):** nhập từ scene của SketchUp (đã chọn: scene tạo riêng trong Diagram, không đụng scene SketchUp).
+- **Kiểm tra tự động:** `dev/test_scenes.cjs` 11 (thêm, cập nhật, đổi tên, xóa, nhân bản, sắp xếp, so khớp góc nhìn), `dev/test_phasing.rb` 24 (lưu scene, nhóm ẩn bằng `persistent_id`, không đụng segment), `dev/test_ui.cjs` 589 (nút mắt, ảnh thu nhỏ khác nhau khi ẩn nhóm, kéo thả hàng, lưu, nạp, dữ liệu hỏng). **Chưa xác minh trong SketchUp thật:** ảnh thu nhỏ (chụp từ khung 3D bằng canvas), kéo thả hàng scene, lưu và đọc lại scene trong model, và độ chật của cột trái khi mở cả ba thẻ ở cửa sổ nhỏ.
+
+**0.19.0-beta.15 (timeline dễ dùng hơn: phủ hết bảng, quét chọn nhiều, kéo bước thả vào).** Thay đổi so với 0.19.0-beta.14.
+
+- **Timeline phủ hết bề ngang.** Thước thời gian và các làn luôn kéo dài đến mép phải của bảng (trước đây dừng ở giữa khi có ít segment); đổi cỡ cửa sổ hoặc kéo thanh chia thì tự vẽ lại.
+- **Kéo bước thả vào timeline.** Kéo tiêu đề "Bước N" trong bảng Thứ tự lắp thả lên timeline: tạo MỘT segment cho cả bước, đặt đúng giây và làn nơi thả, tên "Bước N". Chỗ thả đã có segment thì tự sang làn trống gần nhất (không từ chối). Nút **→ TL** ở mỗi bước đưa cả bước vào cuối timeline, dùng khi kéo thả không chạy trong SketchUp (**chưa xác minh trong SketchUp thật**).
+- **Quét chọn và chọn nhiều.** Kéo khung từ chỗ trống để chọn mọi segment mà khung chạm tới (giữ Ctrl hoặc Shift để cộng thêm); Ctrl / Shift + bấm để thêm hoặc bỏ từng segment; bấm chỗ trống để bỏ chọn. Với nhóm đang chọn: kéo một segment thì cả nhóm dời cùng khoảng (không đi quá mép trái / làn đầu, đè segment ngoài nhóm thì từ chối cả nhóm); Sao chép, Cắt, Dán, Nhân bản, Xóa áp dụng cho cả nhóm (dán đặt cả nhóm sau cùng, không chồng); đổi mẫu chuyển động, easing, nhịp, hiện / ẩn, Rotate / Bounce áp dụng hàng loạt. Tên, thời điểm, làn và cấu kiện chỉ sửa khi chọn một segment. Solo chỉ cho một segment.
+- **Timeline và thứ tự lắp độc lập, có nút đồng bộ.** Segment tạo từ bước nhớ số bước. Khi bảng Thứ tự lắp đổi mà segment không còn giống (khác cấu kiện hoặc bước không còn), segment có viền nét đứt và nút **Cập nhật từ thứ tự (N)** bật; bấm để lấy lại cấu kiện theo bảng (giữ thời gian, làn, mẫu chuyển động, mục ngoài phạm vi; Hoàn tác được). Segment tự tạo không bao giờ bị đổi. Timeline cũ đã lưu từ trước bản này chưa có số bước nên không được đánh dấu lệch; kéo lại bước vào timeline để có.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 86 (hàm thuần chọn nhiều, thả bước, đồng bộ), `dev/test_ui.cjs` 557 (kéo thả thật trong Chromium), `dev/test_phasing.rb` lưu số bước. **Chưa xác minh trong SketchUp thật** (kéo thả HTML5 và sự kiện chuột trong hộp thoại SketchUp).
+
+**0.19.0-beta.14 (MP4 H.264 dựng thẳng trong hộp thoại).** Thay đổi so với 0.19.0-beta.13. Dựa trên kết quả "Kiểm tra video" bạn gửi: SketchUp 2024 (Chrome 112) mã hóa được H.264 bằng WebCodecs.
+
+- **MP4 không còn cần chương trình ngoài.** Nút Video > MP4 vẽ từng khung (đủ khung/giây), mã hóa H.264 Baseline bằng WebCodecs rồi ghép file MP4 bằng bộ ghép tự viết (`mp4mux.js`: hộp ftyp, moov trước mdat nên phát được ngay, thời lượng đúng n / fps). Mức H.264 tự chọn theo kích thước và khung/giây. Có nút **Hủy video** khi đang dựng.
+- **Thứ tự dùng:** 1) H.264 trong trình duyệt; 2) ffmpeg đi kèm (beta.10) nếu cỡ video này trình duyệt không mã hóa được; 3) MP4 bị khóa nếu cả hai không có. Thư mục `ffmpeg/` và mã Ruby `mp4_export.rb` vẫn được giữ làm dự phòng (Mac, hoặc máy khác kết quả kiểm tra); **nếu bản này chạy tốt trên SketchUp của bạn có thể bỏ hẳn, RBZ nhẹ đi khoảng 2,3 MB.**
+- Định dạng gói của bộ mã hóa được nhận ra theo kết quả thật (có cấu hình avcC kèm theo thì là gói có tiền tố độ dài, không thì Annex B tự đổi), để chạy được cả khi Chrome 112 xử lý tùy chọn `avc.format` khác bản mới.
+- **Kiểm tra tự động:** `dev/test_mp4mux.cjs` 10 (cấu trúc hộp MP4, avcC, Annex B), `dev/test_ui.cjs` 527. Với H.264 THẬT do Chromium mã hóa, file MP4 được `ffprobe` đọc: H.264, đúng kích thước, đủ số khung, đúng thời lượng (30 và 60 khung/giây, 568 và 1280 px, cả hai kiểu gói), và chính trình duyệt cũng phát được. CI cài ffprobe để chạy phần này.
+- **Chưa xác minh trong SketchUp thật:** bản Chrome 112 trong SketchUp có chạy đúng cả đường `avc` lẫn `annexb` không (cả hai đã thử trong Chromium mới hơn); chạy với video dài hoặc 4K; trên Mac (SketchUp Mac dùng trình duyệt khác: chưa biết có WebCodecs H.264).
+
+**0.19.0-beta.13 (thao tác xem 3D giống SketchUp).** Thay đổi so với 0.19.0-beta.12. Chưa xác minh trong SketchUp thật; chạy thử trong Chromium bằng chuột giả lập.
+
+- **Chuột giữa kéo = xoay** quanh tâm nhìn; **Shift + chuột giữa kéo = pan** (dời tâm nhìn, mô hình đi theo con trỏ); **cuộn = zoom về phía con trỏ** (điểm dưới con trỏ đứng yên); **nhấp đúp chuột giữa = xem vừa toàn bộ** (tâm nhìn về giữa mô hình, độ xa về mặc định, giữ góc đang xem). Rê chuột lên khung 3D để xem gợi ý.
+- **Chuột trái không còn xoay** (giống SketchUp): chỉ để bấm chọn khi đặt thứ tự bằng cách bấm trên 3D. **Máy không có chuột giữa (laptop, bàn di chuột) hiện chưa xoay hay pan được**; cần phím thay thế thì báo để làm tiếp.
+- **Xoay không bị chặn góc dọc:** kéo qua đỉnh thì camera lật đầu liền mạch (trước đây dừng ở gần đỉnh).
+- Chọn một góc nhìn có sẵn (ô Góc nhìn) đưa tâm nhìn về giữa mô hình, nên pan xong không bị lạc. Ảnh và video xuất vẫn tự căn vừa toàn bộ theo góc đang xem; pan và zoom không đổi khung xuất.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 508 (kéo trái không xoay, giữa xoay, Shift + giữa pan đúng quãng, zoom về phía con trỏ, lật qua đỉnh và về lại, nhấp đúp, bấm rồi kéo ngay không bị coi là nhấp đúp). Đã thử bỏ phần zoom về phía con trỏ: test bắt được.
+- **Chưa xác minh:** cảm giác tốc độ xoay và pan trên SketchUp thật; chuột giữa trong hộp thoại của SketchUp có nhận đủ sự kiện không (một số chuột / trình điều khiển gửi chuột giữa theo cách khác).
+
+**0.19.0-beta.12 (hiệu ứng phụ Rotate và Bounce).** Thay đổi so với 0.19.0-beta.11. Chưa xác minh trong SketchUp thật; chạy thử trong Chromium (WebGL swiftshader).
+
+- **Hai ô mới trong thuộc tính segment, mục "Hiệu ứng phụ"**, mặc định tắt (model và video cũ không đổi), bật tắt được hoàn tác.
+- **Xoay (Rotate):** mỗi cấu kiện bắt đầu lệch một góc từ 30 đến 120 độ (mỗi cấu kiện một góc, một trong hai chiều, cố định nên phát lại hay kéo thanh thời gian đều ra đúng góc đó) quanh trục đứng Z qua tâm của chính nó, rồi xoay dần về góc 0 đúng lúc vào chỗ lắp. Mẫu rời đi (Ascend, Descend, Fly out) thì ngược lại: từ góc 0 xoay dần ra góc ban đầu.
+- **Nhún (Bounce):** ngay khi cấu kiện vào chỗ lắp thì phình lên tối đa 8 % rồi về đúng cỡ trong 0,3 giây. Chỉ cho mẫu đi vào; mẫu rời đi không nhún. Timeline dài thêm 0,3 giây khi có Bounce để nhịp cuối không bị cắt.
+- Chạy chung một chỗ tính tư thế (`poseParts`) nên hiệu ứng có cả ở khung 3D, video WebM và MP4.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 69, `dev/test_ui.cjs` 494, `dev/test_phasing.rb` 19. Đã thử bỏ phần đặt góc xoay: test bắt được.
+- **Chưa làm (để sau, như đã chốt):** Pop In, Pop Out, Implode. **Chưa xác minh:** trông có đẹp không trên model thật (xoay quanh trục Z của từng tấm có thể làm các tấm dài trông lệch), hiệu năng khi có nhiều cấu kiện.
+
+**0.19.0-beta.11 (sửa lỗi của beta.10).** Thay đổi so với 0.19.0-beta.10: sửa `Tải lại code` (bản beta.10 báo cảnh báo "hằng số bị định nghĩa lại" vì chưa dọn module xuất MP4; nay dọn đủ và `dev/test_reload.rb` bắt lỗi này), hộp thoại giả của test có `set_on_closed`. Không đổi hành vi xuất MP4.
+
+**0.19.0-beta.10 (xuất MP4 bằng ffmpeg đi kèm).** Thay đổi so với 0.19.0-beta.9. Mọi thứ mới chạy thử bằng đối tượng giả lập, Chromium và máy chạy CI của GitHub, **chưa xác minh trong SketchUp thật**.
+
+- **Xuất MP4:** chọn MP4 ở nút Video. Cửa sổ vẽ từng khung (đúng thời điểm i / số khung giây nên luôn đủ khung), gửi sang Ruby; Ruby ghép bằng ffmpeg đi kèm rồi chép file về nơi bạn chọn. Có thanh tiến độ trên dòng trạng thái và nút **Hủy video**. Ruby chạy bản sao ffmpeg trong thư mục tạm chỉ có ký tự ASCII, xóa sau khi xong.
+- **ffmpeg đi kèm** (`ffmpeg/`, FFmpeg 7.1.1, LGPL 2.1, xem `LGPL_NOTICE.txt`): bản dựng tối giản, không có x264, nên **video do hệ điều hành nén**: Windows 64-bit dùng Media Foundation (`h264_mf`), macOS (Apple Silicon và Intel) dùng VideoToolbox (`h264_videotoolbox`). Windows 1,7 MB, macOS 3,4 MB; RBZ tăng khoảng 2,3 MB. Dựng và thử tự động bằng `.github/workflows/vgd-diagram-ffmpeg.yml`: máy Windows và macOS của GitHub đã ghép thử 30 khung PNG ra MP4 H.264 đúng thời lượng.
+- **Không dùng được thì báo rõ, không hỏng:** hệ khác Windows / macOS hoặc thiếu file thì mục MP4 vẫn như trước (chỉ chọn được khi trình duyệt tự quay được MP4). Windows bản "N" (thiếu Media Feature Pack) hoặc bộ mã hóa lỗi thì thông báo lỗi kèm gợi ý xuất WebM.
+- **Kiểm tra tự động:** `dev/test_mp4.rb` 18 (dòng lệnh, kiểm tra khung, tiến độ, Hủy, ffmpeg giả thành công / lỗi, và ffmpeg thật bản Linux với bộ mã hóa mpeg4 khi đặt `VGD_TEST_FFMPEG`), `dev/test_ui.cjs` 478, `dev/test_anim.cjs` 61 (beta.11: `dev/test_reload.rb` 28). Đã thử phá phần dọn trạng thái sau khi xong: test bắt được lỗi.
+- **Cần thử trong SketchUp thật (chưa xác minh):** Ruby có chạy được ffmpeg từ thư mục tạm không; macOS có chặn file chạy chưa ký (đã ký tạm) không; Windows có hiện cửa sổ đen không (bản Windows liên kết kiểu cửa sổ nên đáng ra không); đường dẫn lưu có dấu tiếng Việt; thời gian ghép với video dài hoặc 4K; bản macOS Intel chỉ thử qua Rosetta.
+
+**0.19.0-beta.9 (khối ống / bo cong, màu và texture của SketchUp, timeline không lẫn món cũ).** Thay đổi so với 0.19.0-beta.8. Mọi thay đổi này mới chạy thử bằng đối tượng giả lập và Chromium, **chưa xác minh trong SketchUp thật**.
+
+- **Khối dạng ống và bo cong:** nhận khối từ SketchUp trước đây làm tròn tọa độ đến 1 mm (ống nhỏ bị méo) và coi mọi mặt là phẳng (mặt cong hiện thành các nấc răng cưa). Nay tọa độ giữ đến 0,01 mm và mặt cong (cạnh làm mượt / ẩn) gửi kèm pháp tuyến mượt nên vẽ nhẵn. Nguyên nhân là suy luận từ ảnh bạn gửi, chưa kiểm chứng trên model của bạn.
+- **Màu và texture của SketchUp:** nhận màu, độ trong suốt và ảnh texture của vật liệu (mặt không tô lấy vật liệu của nhóm / thành phần chứa nó; mặt chỉ tô mặt sau thì lấy mặt sau). Ô mới **Dùng màu và texture của SketchUp** (Tùy chọn xuất > Màu và kiểu vẽ, mặc định bật, được nhớ): tắt thì về màu của bảng màu như trước. Kiểu Khung cạnh không dùng màu. Mảnh đang tô nổi bật (đang lắp) vẫn tô một màu. Giới hạn: mỗi texture tối đa 1,5 MB, tổng 8 MB (quá thì dùng màu trung bình của vật liệu); texture đi qua JPEG nên mất nền trong suốt của ảnh.
+- **Timeline chọn món mới:** timeline chỉ còn segment của món đang chọn (segment của món khác vẫn nằm trong model, không bị mất khi lưu); món chưa có segment thì tạo từ các bước như lần đầu; đồng hồ, lựa chọn, lịch sử sửa và dấu "chưa lưu" của món cũ bị xóa. Segment trùng id giữa hai món được đổi id khi lưu.
+- **Kiểm tra tự động:** `dev/test_scene.rb` 35, `dev/test_phasing.rb` 18, `dev/test_ui.cjs` 463, `dev/test_anim.cjs` 61. Đã thử phá phần reset timeline: test bắt được lỗi.
+- **Cần thử trong SketchUp:** ống / bo cong có nhẵn không; vật liệu màu, trong suốt và texture có đúng không (texture đi qua `Texture#write` và `Face#mesh` với UV, chưa chạy trên SketchUp thật); dung lượng dữ liệu khi mô hình nhiều mặt cong (pháp tuyến và UV làm payload lớn hơn); khối có tỉ lệ không đều (nhóm bị kéo giãn) thì pháp tuyến chỉ gần đúng.
+
+**0.19.0-beta.8 (nút Kiểm tra video, để quyết định cách xuất MP4).** Thay đổi so với 0.19.0-beta.7. Bản này CHƯA xuất được MP4; nó chỉ đo xem máy của bạn làm được cách nào.
+
+- **Bối cảnh:** MP4 hiện bị khóa vì trình duyệt trong SketchUp có vẻ không mã hóa được H.264. Repo `tejaswigowda/ffmpeg-webCLI` chỉ là ứng dụng web (giấy phép GPL-3.0, 288 MB) nạp **ffmpeg.wasm** (`@ffmpeg/core` 0.12.10, GPL-2.0 trở lên, khoảng 31 MB wasm) từ mạng; clone nó vào plugin không giúp gì. Cách dùng được là gói sẵn ba gói npm của ffmpeg.wasm, nhưng cần: thành phần GPL trong RBZ, bằng sáng chế H.264, mã hóa một luồng chậm, và Worker nạp được file cục bộ (chưa biết SketchUp có cho phép không). Chưa đưa gì của ffmpeg vào plugin.
+- **Nút Kiểm tra video** (thẻ Xuất > Tùy chọn xuất > Video, cuối nhóm Video): thử thật mã hóa 5 khung bằng H.264 Baseline và High, VP9, VP8, AV1; hỏi MediaRecorder về MP4 và WebM; thử WebAssembly; thử Worker tạo từ blob, từ file, blob nạp file bằng `importScripts`, module nạp file bằng `import`; thử đọc file cục bộ. Cuối báo cáo là **Kết luận**: H.264 trực tiếp (không cần ffmpeg), ffmpeg.wasm khả thi, MP4 chứa VP9, hoặc giữ WebM. Có nút **Sao chép kết quả**; ô kết quả chọn được chữ để Ctrl+C.
+- **Không ghi gì vào model, không gửi gì về Ruby.** Thêm file nhỏ `video_probe_worker.js` (một dòng `postMessage`) chỉ để thử Worker từ file; xóa được sau khi chốt hướng.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 445 (Chromium): 7 tình huống kết luận (H.264 báo hỗ trợ nhưng mã hóa thử hỏng thì không tính; Worker blob mà không nạp được file thì ffmpeg.wasm không khả thi...), nút chạy ra báo cáo đủ mục, không gửi lệnh về Ruby. Đã thử phá phần kết luận H.264: test bắt được lỗi. Trong Chromium của môi trường kiểm thử, H.264 mã hóa được, nhưng Worker từ file và đọc file cục bộ bị chặn ("origin null"): SketchUp cũng mở trang từ `file://` nên khả năng cao ffmpeg.wasm gặp lỗi tương tự.
+- **Việc cần bạn làm:** cài bản này, mở SketchUp, bấm Kiểm tra video, gửi lại nội dung báo cáo (hoặc ảnh chụp). Chưa có kết quả trong SketchUp thật.
+
+**0.19.0-beta.7 (Solo, chặn chuột phải và bôi đen chữ).** Thay đổi so với 0.19.0-beta.6.
+
+- **Solo:** nút **Solo** trên thanh công cụ timeline chạy riêng segment đang chọn, từ lúc bắt đầu tới lúc kết thúc của nó rồi dừng. Các cấu kiện ngoài segment đứng yên ở chỗ lắp. Bấm Solo lần nữa thì dừng. Bấm Phát, tua, hoặc xóa segment đang solo thì thoát solo. Video luôn chạy cả timeline.
+- **Chuột phải:** chặn menu của trình duyệt (View page source, Inspect) trên toàn hộp thoại. Menu riêng của segment trên timeline vẫn mở. Chuột phải để dành cho các tính năng sau này. Hệ quả: trong ô nhập không còn menu chuột phải Dán / Sao chép; dùng Ctrl+V / Ctrl+C.
+- **Chuột trái:** không còn bôi đen văn bản (nhấp đúp hay kéo chuột trên chữ). Các ô nhập vẫn chọn được chữ để sửa.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 432 (Chromium): Solo (khóa khi chưa chọn, chạy từ 1 giây, cấu kiện ngoài segment đứng yên, dừng ở cuối segment, thoát khi tua, bấm Phát hoặc xóa segment), chuột phải bị chặn trên 7 vùng khác nhau, bôi đen bị chặn nhưng ô nhập vẫn chọn được. Đã thử phá cả ba phần: 4 test bắt được lỗi.
+- **Chưa làm:** mẫu Pop In, Pop Out, Implode (chờ phần co giãn ở 0.21); đồng bộ bảng Thứ tự lắp với timeline.
+- **Chưa kiểm tra trong SketchUp thật:** việc chặn menu chuột phải trong `UI::HtmlDialog` (CEF của SketchUp). Phím tắt F12 hoặc Ctrl+U nếu SketchUp có bật thì chưa chặn.
+
+**0.19.0-beta.6 (khoảng cách bay theo đơn vị SketchUp, ẩn / hiện trước và sau).** Thay đổi so với 0.19.0-beta.5. Trong thuộc tính segment thêm:
+
+- **Khoảng cách bay:** ô số kèm đơn vị của file SketchUp đang mở (Model Info > Units: mm, cm, m, in, ft) và ô **Tự động**. Tự động là cách tính cũ (đẩy ra khỏi tâm cộng nửa kích thước cấu kiện). Bỏ tích Tự động thì ô số mở, lấy số tự tính làm điểm xuất phát để sửa; mọi cấu kiện trong segment bay đúng khoảng cách đó. Nhập dấu phẩy hoặc dấu chấm đều được; chữ, số 0, số âm bị từ chối và báo. Mẫu **Theo Tách rời** không dùng ô này (dùng khoảng cách ở mục Tách rời), nên ô bị khóa.
+- **Hiện cấu kiện:** hai ô **Trước khi bắt đầu** và **Sau khi kết thúc**. Mặc định như D5: mẫu đi vào ẩn trước, hiện sau; mẫu rời đi hiện sẵn trước.
+- **Ruby:** `Dialog.length_unit` đọc đơn vị chiều dài của model và gửi `onUnits` mỗi lần làm mới. Không đọc được thì dùng mm. Dữ liệu 3D và dữ liệu lưu trong model luôn là mm; đơn vị chỉ để hiển thị và nhập.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 418 (Chromium): khóa ô khi dùng Theo Tách rời, nhập 2000 mm bay đúng 2000 mm theo +Z, đổi đơn vị m, ft, in (1,5 m = 1500 mm; 1500 mm hiện 4,92 ft; 10 in = 254 mm), đơn vị lạ bị bỏ qua, nhập chữ và số 0 bị từ chối, ẩn hiện trước và sau. `dev/test_anim.cjs` 61, `dev/test_tree.rb` 68. Đã thử phá phần khoảng cách và đơn vị: 8 test bắt được lỗi.
+- **Chưa làm:** mẫu Pop In, Pop Out, Implode; đồng bộ bảng Thứ tự lắp với timeline.
+- **Chưa kiểm tra trong SketchUp thật:** `model.options['UnitsOptions']['LengthUnit']` trả đúng mã đơn vị (0 in, 1 ft, 2 mm, 3 cm, 4 m) trên SketchUp 2022 trở lên; chỉ mới thử bằng đối tượng giả lập. Định dạng hiển thị dạng "feet và inch" của SketchUp được hiện thành feet thập phân.
+
+**0.19.0-beta.5 (nhịp, easing, sắp xếp theo trục).** Thay đổi so với 0.19.0-beta.4. Trong thuộc tính segment (cột phải), dưới Mẫu chuyển động, thêm:
+
+- **Easing:** Êm hai đầu (mặc định), Đều, Êm cuối. Đổi đường cong tốc độ của từng cấu kiện.
+- **Nhịp:** thanh trượt 0 đến 1. 0 là **nối tiếp** (mỗi cấu kiện chạy riêng, nối đuôi nhau), 1 là **đồng loạt** (cả nhóm cùng bay). Số hiện bên phải thanh; chỉ ghi vào segment khi nhả chuột, để Hoàn tác không bị đầy.
+- **Sắp xếp:** Thứ tự nhập, Trục X, Trục Y, Trục Z, Từ tâm ra. Quyết định cấu kiện nào chạy trước khi nhịp không phải đồng loạt. Cấu kiện cùng tọa độ giữ thứ tự nhập.
+- **Đảo chiều:** chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ). Tôi thêm ô này vì mỗi trục đều cần chiều ngược; D5 cũng có.
+- Mỗi thay đổi là một thao tác Hoàn tác được và đánh dấu chưa lưu; giá trị sai bị từ chối chứ không âm thầm đưa về mặc định. Khung 3D, video và dữ liệu lưu trong model đều dùng các trường này sẵn (đã có từ 0.18).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 399 (Chromium): giá trị hiển thị, easing (Đều đi xa hơn Êm hai đầu ở 1/6 thời gian), nhịp 0 và 1, trục X, đảo chiều, trục Z cùng độ cao, Hoàn tác. `dev/test_anim.cjs` 56. Đã thử phá phần đảo chiều: 4 test bắt được lỗi.
+- **Chưa làm:** ẩn / hiện trước và sau khi chạy, khoảng cách bay theo đơn vị SketchUp, mẫu Pop In / Pop Out / Implode, đồng bộ bảng Thứ tự lắp.
+- **Chưa kiểm tra trong SketchUp thật:** thứ tự trục X, Y, Z theo trục của model trong SketchUp (tính từ tâm từng nhóm, đơn vị mm); chạy trên mô hình lớn.
+
+**0.19.0-beta.4 (giao diện gọn kiểu D5, phát theo timeline, mẫu chuyển động).** Thay đổi so với 0.19.0-beta.3.
+
+- **Gọn hơn, khung 3D to hơn:** chữ và nút nhỏ (12 px), thẻ thấp, cột mặc định hẹp (trái 230, phải 240, timeline 150 px). Cột trái xếp **dọc** hai bảng có tiêu đề gập được: **Cây** và **Thứ tự lắp**. Hai nút ở góc trên phải **ẩn / hiện cột trái và cột phải** (nhớ cho lần mở sau). Công tắc **Số** và **Khung** nhỏ lại, nằm hai góc trên của khung 3D.
+- **Thuộc tính ở cột phải:** bảng thuộc tính segment chuyển khỏi dải timeline sang đầu cột phải (như D5), timeline được rộng hết ngang. **Xuất** và **Tùy chọn xuất** gộp thành một thẻ **Xuất** gập (mặc định đóng).
+- **Thanh phát:** giữa khung 3D và timeline có nút **Phát / Tạm dừng**, **về đầu**, **tới cuối**, thời gian `0:01.8 / 0:04.0` và nút Đặt lại. Có segment thì Phát chạy theo timeline: **vạch chạy** trên timeline, cấu kiện bay theo nhịp, ẩn hiện trước và sau theo từng segment. Bấm hoặc kéo trên thước thời gian để tua. Một cấu kiện nằm trong nhiều segment thì lấy segment đã bắt đầu gần nhất. Cấu kiện không thuộc segment nào đứng yên ở chỗ lắp. Chưa có segment thì Phát lắp ráp vẫn chạy theo bước cũ.
+- **Mẫu chuyển động** (trong thuộc tính segment): **Theo Tách rời** (như cũ), **Rơi xuống** (Drop), **Nâng lên** (Rise), **Bay vào** (Fly in), **Bay lên** (Ascend), **Hạ xuống** (Descend), **Bay ra** (Fly out). Rơi xuống và Nâng lên đi theo trục Z; Bay vào và Bay ra theo hướng từ tâm mô hình; ba mẫu rời đi (Bay lên, Hạ xuống, Bay ra) hiện sẵn ở chỗ lắp rồi rời đi. Khoảng cách tự tính (chưa chỉnh được theo segment).
+- **Video theo timeline:** khi có segment, video chạy đúng timeline (cùng bộ tính với khung 3D). Chưa có segment thì video dùng bước lắp như cũ. Các mục tốc độ lắp ráp trong Tùy chọn xuất chỉ còn tác dụng cho trường hợp chưa có segment và khi tạo segment từ bước cũ lần đầu.
+- **Sửa khi kiểm tra:** phím nhớ trạng thái gập bảng dùng khóa riêng, trước đó trùng khóa với cỡ thanh chia. Các test "nhớ sau khi mở lại" từng chập chờn vì một đoạn khởi tạo của test đọc `localStorage` quá sớm; đã bỏ.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 388 (Chromium): bảng cột trái gập, thanh phát, tua, phát hết, tạm dừng, vạch chạy, ẩn hiện cột, thẻ Xuất, từng mẫu (hướng và ẩn hiện), video theo timeline. Đã thử phá phần ẩn hiện và vị trí: 2 test bắt được lỗi. `dev/test_anim.cjs` 51, `dev/test_phasing.rb` 13.
+- **Chưa làm:** bảng Thứ tự lắp chưa đồng bộ với timeline (sửa bảng sau khi đã có segment thì timeline giữ nguyên); chưa có thanh trượt nhịp, easing, sắp xếp theo trục, khoảng cách, đảo chiều trong giao diện (đã có trong mô hình); mẫu Pop In, Pop Out, Implode.
+- **Chưa kiểm tra trong SketchUp thật:** ý nghĩa các mẫu là do tôi định nghĩa theo tên gọi của D5, chưa đối chiếu với D5; phát và tua mượt trong `UI::HtmlDialog` với mô hình lớn; ẩn / hiện cột; kéo thả.
+
+**0.19.0-beta.3 (bố cục kiểu D5: khung 3D lớn, cột và timeline kéo được).** Thay đổi so với 0.19.0-beta.2.
+
+- **Ba cột:** cây và Thứ tự lắp bên trái; **khung 3D lớn nhất** ở giữa; cột phải gồm nhóm **Xuất**, **Tách rời và góc nhìn** và **Tùy chọn xuất** (gập). Dải **Chuyển động** nằm dưới cùng, trải suốt chiều ngang.
+- **Kéo giãn:** kéo thanh chia để đổi độ rộng cột trái, cột phải và chiều cao dải timeline. Thanh chia cũng điều khiển được bằng bàn phím (mũi tên, Shift để bước lớn) và nhấp đúp để về mặc định. Cỡ được nhớ cho lần mở sau. Khung 3D luôn còn tối thiểu 240 px.
+- **Cỡ cửa sổ:** mặc định 1040 × 780; tối thiểu **800 × 640** (chiều cao giảm từ 760 theo yêu cầu, chiều rộng tối thiểu tăng từ 720 lên 800 để ba cột không chồng nhau).
+- **Sửa khi kiểm tra:** giá trị kích thước video bị `NaN` do trùng tên hằng số với giới hạn kích thước xuất (đã đổi tên thanh chia thành `PANEL_*`); thanh "Số" và "Khung" trên khung 3D xuống dòng khi khung hẹp.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 356 (Chromium): bố cục mặc định (khung 3D ≥ 400 × 300 px), kéo từng thanh chia và kiểm tra độ rộng đổi đúng, giới hạn khi kéo quá mức, bàn phím, nhớ cỡ sau khi tải lại, nhấp đúp về mặc định, cỡ 800 × 640 không tràn. Đã phá chiều kéo của thanh chia: 3 test bắt được.
+- **Chưa làm (beta.4):** Phát lắp ráp và video vẫn chạy theo bước cũ; bảng Thứ tự lắp chưa đồng bộ với timeline.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước): kéo thanh chia trong `UI::HtmlDialog`.
+
+**0.19.0-beta.2 (timeline chuyển động nhiều làn).** Thay đổi so với 0.19.0-beta.1. Dải **Chuyển động** nằm dưới cùng cửa sổ, trải suốt chiều ngang.
+
+- **Segment trên làn:** mỗi segment là một khối trên làn (Làn 1, 2, 3...). Kéo khối để dời thời điểm và đổi làn (kéo xuống). Kéo mép phải để đổi thời lượng. Không cho chồng lên segment khác trên cùng làn; thao tác bị từ chối sẽ báo lý do và giữ nguyên.
+- **Thuộc tính** (bên phải dải): tên, bắt đầu, thời lượng, làn, và danh sách cấu kiện. Một cấu kiện có thể nằm trong nhiều segment. Cấu kiện ngoài phạm vi đang chọn được giữ nguyên khi sửa.
+- **Thao tác:** + Segment, Hoàn tác, Sao chép, Cắt, Dán (vào cuối làn đang chọn), Nhân bản (đặt sau các segment của làn), Xóa. Chuột phải trên segment có menu tương tự; bấm đúp để đổi tên.
+- **Lưu chuyển động:** chỉ ghi vào model khi bấm nút; ghi trong một thao tác (Ctrl+Z hoàn tác). Cấu kiện không còn trong model được bỏ và báo.
+- **Dữ liệu cũ:** lần đầu chưa có segment, dải tự tạo từ các bước hiện có, mỗi bước một làn. Chưa lưu cho tới khi bấm **Lưu chuyển động**. Làm mới khi còn thay đổi chưa lưu thì báo rõ là bỏ thay đổi đó.
+- **Cửa sổ:** chiều cao tối thiểu tăng lên 760 px để chứa dải timeline. Ở cỡ hẹp, danh sách cấu kiện trong thuộc tính phải cuộn.
+- **Chưa làm (beta.3):** Phát lắp ráp và video vẫn chạy theo bước cũ, chưa đọc segment. Bảng "Thứ tự lắp" chưa hiển thị số segment của mỗi cấu kiện, và vẫn ghi thuộc tính thứ tự cũ, nên chưa đồng bộ với timeline.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 344 (Chromium): hiện segment và làn, dữ liệu cũ tạo từ bước, dữ liệu hỏng khóa lưu, thêm, đổi tên, kéo dời và đổi thời lượng bằng chuột, từ chối khi chồng lên nhau, nhân bản, cắt và dán, xóa và hoàn tác, menu chuột phải, cấu kiện ngoài phạm vi, lưu, cảnh báo làm mới, bố cục 720 và 980. Đã thử phá kiểm tra chồng lấn: 8 test bắt được. `dev/test_anim.cjs` 46, `dev/test_phasing.rb` 12.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước): kéo thả trong `UI::HtmlDialog`, và `persistent_id` giữ qua lần lưu và mở lại.
+
+**0.19.0-beta.1 (lưu segment trong model, tầng dữ liệu).** Thay đổi so với 0.18.0-beta.1. Bản này chưa có giao diện timeline; timeline nằm ở 0.19.0-beta.2.
+
+- **Lưu segment trong model:** thuộc tính `VGD_DiagramPhasing` (một chuỗi JSON). Cấu kiện được định danh bằng `persistent_id`, giữ qua các lần lưu và mở lại.
+- **Cấu kiện không tìm thấy** (đã xóa, gộp nhóm, mở file khác) bị bỏ khỏi segment và được đếm; không tự đoán cấu kiện thay thế.
+- **Dữ liệu hỏng hoặc định dạng khác:** báo lỗi rõ, model không bị đổi.
+- **Ghi trong một thao tác** (Undo được); lỗi thì hủy thao tác.
+- **Kiểm tra tự động:** `dev/test_phasing.rb` 9 (đối tượng giả lập): mã hóa và giải mã, cấu kiện thiếu, khứ hồi JSON, định dạng lạ, JSON hỏng, ghi lỗi thì hủy thao tác. Đã thử phá đếm cấu kiện thiếu và thao tác hủy: test bắt được cả hai.
+- **Chưa kiểm tra trong SketchUp thật:** `persistent_id` giữ qua lần lưu và mở lại; hành vi khi nhóm hoặc gộp cấu kiện (`onPidChanged`) chưa xử lý, sẽ làm ở beta.2.
+
+**0.18.0-beta.1 (mô hình segment và bộ tính toán chuyển động).** Thay đổi so với 0.17.0-beta.2:
+
+- **Bước 1 của chuyển động kiểu D5:** thêm mô-đun thuần `segments.js` (chưa có giao diện mới). Một **segment** là một nhóm cấu kiện cùng bay theo một nhịp. Mô-đun gồm:
+  - **Sắp thứ tự:** theo thứ tự nhập, theo trục X, Y, Z, hoặc từ tâm cụm ra ngoài; có **đảo chiều**. Cấu kiện thiếu tọa độ xếp cuối.
+  - **Nhịp:** một thanh trượt từ 0 (nối tiếp, từng cấu kiện chạy riêng) đến 1 (đồng loạt). Cấu kiện cuối luôn kết thúc đúng lúc segment kết thúc, không vượt khỏi thanh thời gian.
+  - **Kiểu chuyển động (easing):** Ease In Out (mặc định), Linear, Ease Out (kiểu cũ của Phát lắp ráp).
+  - **Ẩn/hiện:** mặc định segment mới **ẩn trước khi bắt đầu** và **hiện sau khi kết thúc**.
+- **Bước cũ thành segment:** mỗi bước hiện có được coi là một segment đồng loạt, nên tương thích với cách phát lắp ráp và video cũ. Test kiểm tra vị trí khớp công thức hiện tại tại mọi thời điểm.
+- **Chưa đổi hành vi:** Phát lắp ráp, video và ảnh vẫn chạy bằng code cũ. Lưu segment vào model (thuộc tính `VGD_DiagramPhasing`, định danh bằng `persistent_id`) và giao diện timeline chuyển sang 0.19.0.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 29 (Node, không cần trình duyệt): chuẩn hóa dữ liệu lạ, ba kiểu nhịp, thanh trượt ở giữa, bất biến cho 300 trường hợp ngẫu nhiên, sắp theo trục và đảo chiều, easing, hiện/ẩn, tương thích với công thức hiện tại, và hiệu năng 500 cấu kiện. Đã thử phá nhịp, đảo chiều và easing: test bắt được cả ba.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
+
+**0.17.0-beta.2 (sửa lỗi khung 3D bị kéo giãn).** Thay đổi so với 0.17.0-beta.1:
+
+- **Sửa lỗi:** khung 3D bị kéo giãn / bóp méo và mô hình lệch khỏi ô khung xuất khi mở hoặc đóng mục Tùy chọn xuất, hoặc khi đổi cỡ cửa sổ từ nhỏ sang lớn. Nguyên nhân: bộ vẽ chỉ được đặt lại khi cửa sổ đổi cỡ, không đặt lại khi chính khung 3D đổi cỡ (ví dụ mở Tùy chọn làm khung thấp từ 532 px xuống 180 px mà bộ vẽ vẫn giữ 532 px). Nay khung 3D được theo dõi bằng `ResizeObserver` nên bộ vẽ luôn khớp cỡ khung.
+- **Lộ trình:** thêm `docs/vgd_diagram/ROADMAP.md` (giao diện kiểu editor video, làm từng đợt, bản phác bố cục, quyết định còn mở). Đợt dựng bố cục mới chờ mẫu tham khảo của chủ dự án.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 312 (thêm: bộ vẽ khớp cỡ khung ở cửa sổ nhỏ, lớn, mở và đóng Tùy chọn xuất; mô hình vẫn giữa ô khung). Đã thử bỏ `ResizeObserver` để chắc test bắt lỗi; đã xem ảnh chụp trước và sau khi sửa.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
+
+**0.17.0-beta.1 (tốc độ lắp ráp, công tắc mũi tên).** Thay đổi so với 0.16.0-beta.2:
+
+- **Tốc độ lắp ráp** (Tùy chọn xuất → nhóm "Tốc độ lắp ráp"), dùng chung cho nút **Phát lắp ráp** và **video**, nhớ cho lần mở sau:
+  - **Cấu kiện bay vào (giây):** thời gian một cấu kiện bay về chỗ lắp (0,2 đến 10).
+  - **Kiểu nối bước:** **Chồng lên nhau** (bước sau bắt đầu khi bước trước chưa bay xong, như các bản trước) hoặc **Nối tiếp** (bước trước bay xong, nghỉ một lúc rồi mới tới bước sau).
+  - **Bước sau bắt đầu sau / Nghỉ giữa hai bước (giây):** nhãn đổi theo kiểu nối. Chồng lên nhau: khoảng cách từ lúc bước này bắt đầu tới lúc bước sau bắt đầu. Nối tiếp: khoảng nghỉ sau khi bước trước bay xong (0 đến 10).
+  - **Giữ hình cuối video (giây):** thời gian giữ hình lắp xong ở cuối video (0 đến 10).
+  - Dòng bên dưới báo ngay tổng thời lượng: "N bước: phát lắp ráp X giây, video Y giây". Nhập số bằng dấu phẩy hoặc dấu chấm; không phải số thì trả lại giá trị cũ; quá giới hạn thì lấy mức giới hạn.
+  - **Mặc định giữ đúng tốc độ các bản trước** (bay 0,7 giây, bước sau cách 0,35 giây, chồng lên nhau, giữ hình cuối 2 giây), nên video cũ không đổi. Nút Phát lắp ráp chốt tốc độ lúc bấm phát; đổi cài đặt giữa chừng chỉ áp dụng cho lần phát sau.
+- **Công tắc Mũi tên chiều lắp** (cùng nhóm): bật / tắt mũi tên ở **ảnh theo bước**, **video** và **nút Phát lắp ráp** (trước đây nút Phát lắp ráp không có mũi tên; nay có, hiện ở 80% đầu thời gian bay như trong video). Mặc định bật. Tắt giữa lúc đang phát thì mũi tên biến mất ngay.
+- **Lưu ý:** Phát lắp ráp, ảnh theo bước và video đọc thứ tự **đã lưu** (bấm **Lưu thứ tự**), như trước.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 307 (Chromium): giá trị mặc định, nhập dấu phẩy / chữ / vượt giới hạn, tổng thời lượng, nhớ sau khi mở lại, đo thời gian phát thật (chồng lên nhau và nối tiếp), vị trí cấu kiện lúc 1 giây ở kiểu nối tiếp, số khung video dựng từng khung đúng theo thời lượng (105 khung và 24 khung ở 30 khung/giây), mũi tên trong phát, ảnh theo bước, video và khi tắt giữa chừng. Đã thử phá kiểu nối tiếp và công tắc mũi tên ở cả bốn nơi để chắc test bắt lỗi; đã xem ảnh chụp nhóm mới.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
+
+**0.16.0-beta.2 (nút Đảo thứ tự).** Thay đổi so với 0.16.0-beta.1:
+
+- **Nút Đảo thứ tự** (thẻ Thứ tự lắp, cạnh Hoàn tác và Xóa hết): đảo cả dãy bước, bước đầu thành bước cuối, bước hai thành bước kế cuối... (ví dụ đang lắp từ ngoài vào trong thì bấm một lần để lắp từ trong ra ngoài). Các cấu kiện cùng bước vẫn cùng bước; cấu kiện chưa có thứ tự giữ nguyên. Chỉ sửa trong bảng, chưa ghi vào model cho tới khi bấm **Lưu thứ tự**; Hoàn tác được; đảo hai lần về như cũ. Nút bị khóa khi có dưới 2 bước. Phát lắp ráp, video và ảnh theo bước đọc thứ tự đã lưu, nên bấm **Lưu thứ tự** rồi mới thấy thứ tự mới ở đó.
+- **Thanh Khung ở góc khung 3D gọn hơn:** nhãn "Khung xuất" rút thành "Khung" và tên tỉ lệ ngắn lại (16:9, 21:9, Tự do), để không che khung 3D ở cỡ cửa sổ nhỏ nhất.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 281 (thêm: đảo thứ tự đúng bước và số trong cây, nội dung Lưu chỉ gồm nhóm đổi số, Hoàn tác, đảo hai lần, khóa nút khi không có bước). Đã xem ảnh chụp ở cỡ 720 × 560.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước).
+
+**0.16.0-beta.1 (khung xuất, xuất theo góc nhìn, video dựng từng khung).** Thay đổi so với 0.15.0-beta.1:
+
+- **Khung xuất trên khung 3D:** hình chữ nhật đúng tỉ lệ ảnh và video sẽ xuất, căn giữa khung 3D, phần ngoài khung tối đi (kiểu khung render). Nút ở góc dưới bên phải khung 3D: công tắc **Khung** (bật / tắt, nhớ cho lần mở sau) và ô chọn tỉ lệ **16:9, 4:3, 1:1, 9:16, 21:9, Tự do**. Đổi tỉ lệ hoặc đổi cỡ cửa sổ thì khung đổi theo ngay. Chọn "Tự do" thì chuyển sang chất lượng video Tùy chọn để nhập kích thước.
+- **Một tỉ lệ chung cho ảnh và video:** ảnh xuất không còn cố định 4:3; cạnh dài 1600 px, cạnh kia theo tỉ lệ (16:9 → 1600 × 900, 4:3 → 1600 × 1200, 1:1 → 1600 × 1600, 9:16 → 900 × 1600, 21:9 → 1600 × 686). Video các mức Nhanh / Chuẩn / Cao / Rất cao lấy cạnh ngắn 720 / 1080 / 1080 / 1440 px, cạnh dài theo tỉ lệ (16:9 vẫn đúng 1280 × 720, 1920 × 1080...). **Lưu ý:** mặc định là 16:9, nên ảnh xuất bản này là 1600 × 900 thay vì 1600 × 1200 như các bản trước (chọn 4:3 để về như cũ). Cỡ nhãn trên ảnh tỉ lệ theo cạnh ngắn của ảnh.
+- **Xuất theo góc đang xem:** ảnh theo cụm, ảnh theo bước và video nhìn đúng hướng khung 3D đang xem (ô **Góc nhìn**: Trước trái / Trước phải / Sau trái / Sau phải, hoặc góc đã xoay tay), thay vì góc iso cố định; dùng cho món đồ không thẳng theo trục tọa độ. Hình tự phóng to / thu nhỏ vừa khung (chừa lề cho nhãn, không cắt cấu kiện kể cả khi tách rời xa hay lúc bay vào trong video). Ảnh tổng quan giữ 4 góc chuẩn (trước, phải, trên, iso theo trục) và **thêm ảnh `gocxem`** là góc đang xem.
+- **Video dựng từng khung (WebM):** nếu trình duyệt có WebCodecs, mỗi khung được vẽ đúng thời điểm i / fps rồi mã hóa (VP9, hoặc VP8 nếu cần) và ghép thành file WebM, nên video luôn đủ khung/giây và mượt, máy chậm chỉ dựng lâu hơn (có hiện phần trăm). MP4 và máy không có WebCodecs (hoặc không mã hóa được cỡ đó) vẫn quay theo thời gian thực bằng MediaRecorder như trước, có thể giật; khi đó thanh trạng thái nói rõ.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 273 (Chromium): khung xuất (tỉ lệ, căn giữa, trong khung 3D, cỡ nhỏ nhất, công tắc, nhớ), kích thước ảnh theo tỉ lệ (đọc kích thước từ file PNG), cỡ video theo tỉ lệ, hướng nhìn của ảnh xuất và video theo từng Góc nhìn và theo xoay tay, tự căn vừa khung ở nhiều hướng và tỉ lệ, video từng khung ở 30 và 60 khung/giây (mỗi khung một gói, đúng cỡ, đúng thời lượng, đúng EBML, trình duyệt mở được), bộ mã hóa lỗi, và dự phòng quay thời gian thực. Đã đọc file WebM bằng ffprobe: 81 khung ở 30 khung/giây và 162 khung ở 60 khung/giây, đúng số khung, VP9. Đã thử phá hướng xuất và lề tự căn để chắc test bắt lỗi; đã xem ảnh chụp khung xuất, ảnh xuất và một khung hình lấy từ video.
+- **Chưa kiểm tra trong SketchUp thật:** trình duyệt trong `UI::HtmlDialog` có WebCodecs (VideoEncoder) không và có mã hóa VP9 / VP8 ở 1080p, 1440p không (không có thì tự quay lại cách cũ), tốc độ dựng ở cỡ lớn, hiển thị khung xuất, và các mục chưa kiểm tra ở các bản trước. MP4 chưa dựng từng khung (vẫn thời gian thực).
+
+**0.15.0-beta.1 (đường guide nét đứt).** Thay đổi so với 0.14.0-beta.1:
+
+- **Đường guide nét đứt:** khi các cấu kiện đang tách rời, vẽ đường nét đứt từ vị trí đang tách về đúng chỗ gắn của nó (kiểu bản vẽ tách rời trục đo). Hiện ở khung 3D khi kéo Tách rời, ảnh tổng quan, ảnh theo bước và video lắp ráp; ảnh theo cụm không vẽ guide. Tách rời bằng 0 thì không có đường nào; video thì đường ngắn dần và biến mất khi cấu kiện vào chỗ.
+- **Tùy chọn xuất, nhóm "Đường guide nét đứt":** **Kiểu** (Không có / Một đường ở tâm / Từ các góc, mặc định **Từ các góc**: nối các góc ngoài cùng của ván về chỗ gắn), **Độ đậm** (Mảnh / Vừa / Đậm), **Độ dài nét đứt** (Ngắn / Vừa / Dài). Tắt kiểu thì hai ô còn lại bị khóa. Màu guide theo bảng màu. Mọi lựa chọn được nhớ cho lần mở sau.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 234 (Chromium): giá trị mặc định, số đường theo từng kiểu, đầu đường đúng vị trí đang tách và đầu kia đúng chỗ gắn của chính ván đó (đã thử phá để chắc test bắt lỗi tọa độ), độ đậm và nét đứt, màu theo bảng màu, nhớ lại, ảnh tổng quan / theo cụm / theo bước, khung video. Đã xem ảnh chụp khung 3D và ảnh xuất.
+- **Giới hạn:** guide vẽ **phủ lên** hình 3D (không bị mặt ván che như đường ẩn trong bản vẽ kiến trúc), nên kiểu "Từ các góc" với nhiều ván trông khá dày; khi đó dùng "Một đường ở tâm" hoặc giảm độ đậm.
+- **Chưa kiểm tra trong SketchUp thật:** hiển thị trong `UI::HtmlDialog`, và các mục chưa kiểm tra ở các bản trước.
+
+**0.14.0-beta.1 (bảng màu, kiểu vẽ, nền trong suốt, chất lượng video).** Thay đổi so với 0.13.0-beta.2:
+
+- **Mục gập "Tùy chọn xuất"** (cột phải, dưới hàng Xuất). Mọi lựa chọn được nhớ cho lần mở sau.
+- **Bảng màu** (dùng chung cho khung 3D, ảnh và video): **Mặc định** (như trước: khung 3D và nhãn theo theme giao diện, ảnh nền trắng), **Tối**, **Bản vẽ xanh** (nền xanh đậm, nét trắng), **Gỗ ấm**, **Xanh dương**. Mỗi bảng gồm nền, màu ván, màu cạnh, màu ván đang lắp, màu ván đã lắp, màu nhãn và chữ.
+- **Kiểu vẽ:** **Đặc** (như trước, có đổ bóng), **Phẳng** (không đổ bóng), **Khung cạnh** (chỉ vẽ cạnh, mặt ẩn; vẫn bấm chọn được trên khung 3D).
+- **Màu riêng:** ô chọn **Màu ván đang lắp** (màu ván đang bay vào, mũi tên và khi trỏ vào dòng cây) và **Màu nhãn** (viền nhãn, đường nối, chấm), ghi đè lên bảng màu; nút **Về màu mặc định** trả lại màu của bảng màu.
+- **Nền trong suốt:** tick **Nền trong suốt khi xuất ảnh PNG** thì ảnh PNG không có nền (ghép vào bản vẽ, Canva, Photoshop). Không áp dụng cho JPG và video (JPG, video luôn có nền theo bảng màu).
+- **Chất lượng video:** ô **Chất lượng**: **Nhanh** 1280 × 720, 30 khung/giây, 4 Mbps (như trước, mặc định); **Chuẩn** 1920 × 1080, 30, 8 Mbps; **Cao** 1920 × 1080, 60, 14 Mbps; **Rất cao** 2560 × 1440, 60, 24 Mbps; hoặc **Tùy chọn**: chọn tỉ lệ (16:9, 4:3, 1:1, 9:16 dọc, 21:9, Tự do), nhập rộng / cao (320 đến 4096 px, làm tròn thành số chẵn, đổi cạnh này thì cạnh kia đổi theo tỉ lệ), khung/giây (30 hoặc 60) và bitrate (2 đến 30 Mbps). Dòng bên cạnh cho biết cài đặt đang dùng. Cỡ nhãn và chữ trong video tỉ lệ theo cạnh ngắn của khung. Dùng cho cả WebM và MP4. Video quay theo thời gian thực nên mức Cao trở lên trên máy yếu có thể quay giật.
+- **Sửa kèm:** dòng chú thích dưới video ("Đang lắp: ...") trước đây tính vị trí theo khung ảnh 1600 × 1200 nên nằm ngoài khung video 1280 × 720 (không thấy); nay nằm đúng đáy khung.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 211 (Chromium): bảng màu, kiểu vẽ (kể cả bấm chọn khi Khung cạnh), màu riêng, đọc điểm ảnh của PNG để kiểm nền trong suốt, mức chất lượng, nhập tay tỉ lệ / kích thước / số chẵn / giới hạn, nhớ lại, và quay video thử với bộ quay giả lập (đúng kích thước, khung/giây, bitrate, chú thích trong khung). Đã thử phá nền trong suốt và việc đổi tỉ lệ để chắc test bắt lỗi; đã xem ảnh chụp giao diện và ảnh xuất ở các bảng màu.
+- **Chưa kiểm tra trong SketchUp thật:** trình duyệt trong SketchUp có quay được 1080p / 1440p / 60 khung mượt không (kiểm bằng bộ quay giả lập, không phải bộ quay thật ở kích thước lớn), bố cục mục gập, và các mục chưa kiểm tra ở các bản trước.
+
+**0.13.0-beta.2 (nhãn dạt hai bên, chữ video nhỏ lại).** Thay đổi so với 0.13.0-beta.1:
+
+- **Nhãn có đường dẫn dạt hai bên:** kiểu này nay xếp nhãn thành hai cột sát mép trái và mép phải, chữ **đứng yên**; chỉ đường nối và chấm chạy theo cấu kiện. Áp dụng cho khung 3D, ảnh xuất và video. Nhãn chia đều hai cột theo vị trí ngang của cấu kiện, trong cột xếp theo độ cao để đường nối không bắt chéo, nhãn nào cũng không chồng nhau và nằm trong khung. Tên dài quá 36% bề rộng khung thì cắt bớt (…).
+- **Chữ không chạy theo ván:** vị trí nhãn tính theo chỗ LẮP của cấu kiện, nên kéo thanh Tách rời hay phát video thì chữ đứng yên, còn đầu đường nối bay theo cấu kiện (đổi góc nhìn thì nhãn được xếp lại). Ảnh xuất (không chuyển động) xếp theo vị trí hiện tại của cấu kiện.
+- **Chữ video nhỏ lại:** nhãn trong video cao khoảng 28 px (cỡ chữ 15,6 px) thay vì 44 px; ảnh xuất giữ 44 px. Đường nối cũng mảnh hơn theo tỉ lệ. Kiểu chấm số và "số. tên" cũng nhỏ lại trong video.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 168 (Chromium): chia cột, sát mép, không chồng, thứ tự theo độ cao, chữ đứng yên khi điểm neo đổi, cắt tên dài, kéo Tách rời trong khung 3D, và quay video thử (chữ không đổi suốt video, đường nối đổi, nhãn nhỏ hơn ảnh). Đã thử phá chế độ "theo chỗ lắp" của video để chắc test bắt lỗi; đã xem khung video chụp từ bộ vẽ thật.
+- **Chưa kiểm tra trong SketchUp thật** (như các mục trước). Lưu ý: nhãn sát mép khung nên đường nối khá dài khi mô hình nhỏ trong khung.
+
+**0.13.0-beta.1 (cách đặt thứ tự lắp mới).** Thay đổi so với 0.12.0-beta.1:
+
+- **Một dãy thứ tự chung:** thứ tự lắp nay là MỘT dãy cho mọi cấu kiện có hình học, không còn tính riêng theo từng cấp. Các cấu kiện **cùng số là cùng một bước** (được phép trùng, trước đây báo lỗi). Phát lắp ráp, video, ảnh theo bước và CSV đều theo dãy này; cấu kiện cùng bước bay vào cùng lúc. Nhóm chỉ chứa nhóm con (không có hình học) không cần thứ tự và bị bỏ qua.
+- **Thẻ Thứ tự lắp (cột trái, cạnh thẻ Cây):** mỗi bước là một thẻ. Kéo một dòng thả vào **thẻ** thì cùng bước, thả vào **khe giữa hai thẻ** thì thành bước mới, thả vào mục **Chưa có thứ tự** thì bỏ thứ tự. Mỗi thẻ có ▲ ▼ (đổi chỗ bước), **Gộp lên** (nhập vào bước trên); mỗi dòng có **Tách** (ra bước riêng), ✕ (bỏ thứ tự), **+** (thêm vào cuối). Số bước luôn được đánh lại liên tục 1, 2, 3. Thẻ **Cây** vẫn có ô nhập số như cũ và luôn khớp với bảng.
+- **Bấm trên khung 3D:** nút **Bấm trên 3D** (trong thẻ Thứ tự lắp) bật chế độ đặt thứ tự bằng cách bấm lần lượt từng cấu kiện: mỗi lần bấm là một bước mới ở cuối, giữ **Shift** khi bấm thì cùng bước với cấu kiện vừa bấm, bấm lại cấu kiện đã có thứ tự thì chuyển nó xuống cuối. Nhãn trên mô hình hiện số bước (chỉ ở cấu kiện đã bấm). Kéo chuột để xoay không bị tính là bấm.
+- **Hoàn tác / Xóa hết:** **Hoàn tác** bỏ lần sửa gần nhất trong bảng, lần bấm 3D hoặc lần đề xuất (tối đa 50 lần); **Xóa hết** bỏ thứ tự của mọi cấu kiện (chưa lưu, hoàn tác được). Chỉ khi bấm **Lưu thứ tự** mới ghi vào model (Ctrl+Z hoàn tác được).
+- **Đề xuất thứ tự:** nay đề xuất MỘT dãy chung từ dưới lên theo độ cao thấp nhất của cấu kiện; cấu kiện chênh cao không quá khoảng 5 mm cùng một bước (không còn đánh lại từ 1 ở từng lớp, nên cánh tủ không còn bị xếp lẫn với thân). Đây chỉ là gợi ý để sửa tiếp, không biết cấu kiện nào lắp trước về mặt kỹ thuật.
+- **Dữ liệu cũ:** thứ tự đã lưu bởi các bản trước vẫn đọc được, nhưng vì trước đây số chỉ cần không trùng trong cùng cấp nên có thể có cấu kiện ở các cấp khác nhau trùng số, nay hiểu là cùng bước. Nếu thấy lẫn, bấm **Đề xuất thứ tự** để lập lại rồi chỉnh.
+- **Kiểm tra tự động:** `dev/test_tree.rb` 60, `dev/test_reload.rb` 27, `dev/test_scene.rb` 16, `dev/test_formats.rb` 11, `dev/test_ui.cjs` 157 (Chromium: thẻ, kéo thả thật bằng chuột, các nút, hoàn tác, bấm 3D có Shift và kéo xoay, hạng bước khi phát, bố cục 720 × 560). Đã thử phá hạng bước và việc phân biệt bấm với kéo để chắc test bắt lỗi; đã xem ảnh chụp thẻ mới ở hai theme và cỡ nhỏ nhất.
+- **Chưa kiểm tra trong SketchUp thật:** kéo thả (HTML5 drag and drop) trong `UI::HtmlDialog` trên Windows, bấm chọn trên khung 3D, và các mục chưa kiểm tra ở các bản trước. Nếu kéo thả không chạy, dùng các nút ▲ ▼ Gộp lên Tách + hoặc ô nhập ở thẻ Cây.
+
+**0.12.0-beta.1 (bỏ ffmpeg, video MP4 khi máy hỗ trợ).** Thay đổi so với 0.11.0-beta.1:
+
+- **Bỏ hẳn ffmpeg:** không còn xuất PNG chuỗi khung hình, ghép MP4 bằng ffmpeg, mục gập ffmpeg, thanh tiến trình ghép và nút Hủy ở chân cửa sổ. Plugin không còn gọi chương trình ngoài nào. Đường dẫn ffmpeg đã lưu trong cài đặt SketchUp ở các bản trước không còn được dùng (vô hại, không cần xóa).
+- **Video:** ô định dạng còn **WebM** và **MP4**, đều quay trực tiếp bằng trình duyệt trong hộp thoại (MediaRecorder), 1280×720, 30 khung/giây. Plugin tự dò trình duyệt quay được định dạng nào: định dạng không quay được thì khóa trong ô chọn, kèm ghi chú "(máy này không hỗ trợ)". Gõ đuôi `.mp4` trong hộp lưu khi máy không hỗ trợ thì báo rõ và không lưu. Phần dò MP4 chưa biết kết quả trên SketchUp của bạn: nếu bị khóa thì dùng WebM.
+- **Kiểm tra tự động:** `dev/test_tree.rb` 56, `dev/test_reload.rb` 27, `dev/test_scene.rb` 16, `dev/test_formats.rb` 11, `dev/test_ui.cjs` 119 (Chromium; MP4 được kiểm bằng bộ quay giả lập, vì Chromium kiểm thử không phải trình duyệt của SketchUp). `dev/test_ffmpeg.rb` đã xóa cùng ffmpeg.
+- **Chưa kiểm tra trong SketchUp thật:** MP4 có quay được không, WebM trong SketchUp, và các mục của 0.10.5 đến 0.11.0.
+- **Các mục phiên bản cũ bên dưới ghi đúng thời điểm của chúng;** phần ffmpeg, PNG chuỗi khung hình trong đó không còn áp dụng.
+
+**0.11.0-beta.1 (công tắc và kiểu hiển thị số).** Thay đổi so với 0.10.6-beta.1:
+
+- **Công tắc Số:** góc trên trái khung 3D có nút gạt **Số** (bấm nút gạt hoặc chữ "Số"). Tắt thì khung 3D, ảnh và video xuất đều không có nhãn số.
+- **3 kiểu hiển thị:** **Chấm số** (như trước), **Số. tên** (ví dụ `2. Hông`, tên dài hơn 24 ký tự thì cắt), **Nhãn có đường dẫn** (nhãn dời ra ngoài, nối với cấu kiện bằng đường mảnh kèm chấm; các nhãn tự tránh chồng nhau, nằm trong khung và né thanh điều khiển).
+- **Dùng chung:** một lựa chọn cho khung 3D, ảnh (tổng quan, cụm, bước) và video. Lựa chọn được nhớ cho lần mở sau (lưu trong trình duyệt của hộp thoại; không lưu được thì dùng mặc định: bật, chấm số).
+- **Sửa kèm:** nhãn trong video trước đây tính vị trí theo khung ảnh 1600 × 1200 nên lệch trên khung video 1280 × 720; nay tính theo đúng khung video.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 131 (Chromium): công tắc, 3 kiểu, không chồng nhau và nằm trong khung, né thanh điều khiển ở cỡ 720 × 560, nhớ lựa chọn, ảnh xuất có / không nhãn / đường dẫn đúng. Đã thử phá phần né vùng cấm để chắc test bắt lỗi; đã xem ảnh chụp ở cỡ 980 × 680 và 720 × 560.
+- **Chưa kiểm tra trong SketchUp thật:** hiển thị trong HtmlDialog (phông chữ và độ rộng nhãn), cùng các mục của 0.10.5 và 0.10.6 ở dưới. Nhãn nhiều và dày vẫn có thể chạm nhau trong khung nhỏ (nên phóng to cửa sổ).
+
+**0.10.6-beta.1 (bỏ qua đối tượng ẩn, ghép MP4 chạy nền, CSV an toàn, đối tượng khóa, CI).** Thay đổi so với 0.10.5-beta.1:
+
+- **Đối tượng ẩn:** cây và khung 3D chỉ gồm những gì đang thấy trong SketchUp: bỏ qua đối tượng ẩn (Edit > Hide), đối tượng trên tag đã tắt và trên tag nằm trong thư mục tag đã tắt (kể cả con và mặt bên trong). Muốn đưa vào sơ đồ thì hiện lại rồi bấm **Làm mới**.
+- **Ghép MP4 chạy nền:** SketchUp không còn đứng khi ghép. Chân cửa sổ hiện thanh tiến trình, phần trăm và nút **Hủy**; nhóm Xuất bị khóa trong lúc ghép. Hủy, đóng hộp thoại hoặc ffmpeg đứng (120 giây không thêm khung nào) thì ffmpeg bị dừng, file MP4 dở bị xóa, ảnh khung hình được giữ lại. Đang ghép thì không tải lại code. Cách làm: `Process.spawn` ghi tiến trình ra file tạm, bộ hẹn giờ của SketchUp đọc mỗi 0,3 giây (không dùng luồng Ruby).
+- **Đối tượng bị khóa:** **Lưu thứ tự** không ghi lên đối tượng bị khóa và báo "Bỏ qua N đối tượng bị khóa (mở khóa rồi lưu lại)".
+- **CSV an toàn:** tên bắt đầu bằng `=`, `+`, `-`, `@` được thêm dấu nháy đơn phía trước trong file CSV để Excel không hiểu là công thức. Tên trong model không đổi.
+- **CI:** `.github/workflows/vgd-diagram-tests.yml` chạy test Ruby (cài ffmpeg thật), quy ước repo và giao diện Playwright khi đẩy code có thay đổi trong plugin.
+- **Kiểm tra tự động:** `dev/test_tree.rb` 56, `dev/test_reload.rb` 27, `dev/test_scene.rb` 16, `dev/test_formats.rb` 6, `dev/test_ffmpeg.rb` 66 (ffmpeg thật, gồm hủy, ffmpeg đứng, đóng hộp thoại), `dev/test_ui.cjs` 113 (Chromium). Test giao diện đã được thử phá để chắc bắt đúng lỗi; đã xem ảnh chụp trạng thái đang ghép ở cả hai theme.
+- **Chưa kiểm tra trong SketchUp thật:** ghép nền trên Windows (`Process.spawn`, `Process.wait2` không chặn, bộ hẹn giờ, có thể thấy cửa sổ dòng lệnh đen trong lúc ghép), cách nhận biết ẩn / tag / thư mục tag (`Layer#visible?`, `Layer#folder`), ghi thuộc tính lên đối tượng khóa, và các mục của 0.10.5-beta.1 (bố cục trong HtmlDialog, nút bật / tắt, icon, giải phóng WebGL).
+
+**0.10.5-beta.1 (rà soát lỗi, theo chuẩn repo, bố cục giao diện).** Thay đổi so với 0.10.4-beta.1:
+
+- **Sửa lỗi tên file:** gõ đuôi viết hoa trong hộp lưu (`Anh.PNG`) không còn làm tên ảnh thành `Anh.PNG-truoc.png`.
+- **Sửa lỗi ghép MP4:** tên file hoặc thư mục có dấu `%` (ví dụ `tu 50%`) trước đây làm ffmpeg không mở được chuỗi khung hình; nay ghép được.
+- **Đổi file SketchUp khi hộp thoại đang mở:** vùng làm việc cũ không còn trỏ nhầm đối tượng của file mới (phải chọn lại rồi bấm Làm mới).
+- **Xuất ảnh và video nhiều lần:** trả hẳn context WebGL sau mỗi lần xuất, để không mất khung 3D chính vì vượt giới hạn của trình duyệt. Chưa kiểm tra trong SketchUp thật.
+- **Nút trên thanh VGD DGM là nút bật / tắt:** bấm khi hộp thoại đang đóng thì mở, bấm lại thì đóng. Mục menu vẫn chỉ mở.
+- **Một danh sách file nạp** (`runtime/vgd_diagram/code_files.rb`) dùng cho cả lúc mở SketchUp và Tải lại code; có test chặn quên file.
+- **Icon** theo quy tắc icon của repo (nét 1,8 px, nét chính than `#292B2D`, điểm nhấn `#B48963`). Chưa xem trên thanh công cụ SketchUp thật.
+- **Giao diện:** sắp xếp lại theo nhóm chức năng. Cột trái: Làm mới, Đề xuất thứ tự, Kiểm tra, cây cấu kiện, rồi Lưu thứ tự ngay dưới cây. Cột phải: khung 3D, Tách rời, hàng Phát lắp ráp / Đặt lại và nhóm **Xuất** (SVG, Ảnh, Video; ô chọn định dạng ghép liền với nút), mục gập **Ghép MP4 bằng ffmpeg**. Gợi ý xoay / phóng nằm ở chân cửa sổ cho đến khi có thông báo.
+- **Theme:** ô chọn, ô nhập, thanh trượt, ô tick và nút theo token và chuẩn điều khiển chung (`vgd-controls.css`); trước đây dùng token `--vgd-input` không tồn tại nên ô nhập không có nền. Có viền focus 2 px.
+- **Cỡ cửa sổ:** tối thiểu 720 × 560 (trước là 360 × 480, ở cỡ nhỏ bố cục bị vỡ). Cỡ mặc định 980 × 680 giữ nguyên.
+- **Đồ thị mã nguồn** (`graphify-out/`) loại thư viện three.js (`.graphifyignore`), chỉ còn mã của plugin.
+- **Kiểm tra tự động:** `dev/test_tree.rb` 46, `dev/test_reload.rb` 27, `dev/test_scene.rb` 11, `dev/test_formats.rb` 6, `dev/test_ffmpeg.rb` 47 (ffmpeg thật), `dev/test_ui.cjs` 103 (Chromium: gồm bố cục ở 980×680, 720×560, 1280×800, sáng và tối, và giải phóng WebGL). Đã xem ảnh chụp giao diện ở cả hai theme.
+- **Chưa kiểm tra trong SketchUp thật** (bố cục trong HtmlDialog, nút bật / tắt, icon, cỡ tối thiểu).
 
 **0.10.4-beta.1 (tách rời theo cụm: hướng, khoảng cách và góc nhìn).** Thay đổi so với 0.10.3-beta.1:
 
@@ -15,7 +373,6 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các c
 - **Kiểm tra tự động:** Chromium (`dev/test_ui.cjs`, 72/72), gồm danh sách, hướng riêng, "Giữ nguyên", khoảng cách nhập tay, bật/tắt Tự động và góc camera. Đã xem ảnh tủ mẫu 6 tấm tách 100 % trong Chromium: các tấm không chồng nhau.
 - **Chưa kiểm tra trong SketchUp thật.**
 
-**0.10.3-beta.1 (bỏ MP4 khi quay trực tiếp; sửa lỗi xuất WebM; báo lỗi ffmpeg chi tiết).** Thay đổi so với 0.10.2-beta.1:
 **0.10.3-beta.1 (bỏ MP4 khi quay trực tiếp; sửa lỗi xuất WebM; báo lỗi ffmpeg chi tiết hơn).** Thay đổi so với 0.10.2-beta.1:
 
 - **Bỏ MP4 trong danh sách video:** trình duyệt SketchUp không quay được MP4, nên tùy chọn này đã bỏ. Danh sách còn **WebM** (quay trực tiếp) và **PNG (chuỗi khung hình)**. Muốn có MP4 thì chọn PNG rồi ghép bằng ffmpeg.
@@ -100,27 +457,27 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 ## Cách dùng
 
 1. Chọn đối tượng (nhóm hoặc component) trong model.
-2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** hoặc nút trên thanh **VGD DGM**, rồi bấm **Làm mới**.
+2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** (chỉ mở) hoặc nút trên thanh **VGD DGM** (bấm lần nữa thì đóng), rồi bấm **Làm mới**.
 3. Cây hiện các cấu kiện ở cấp đầu, bên trong là cấu kiện con.
    - Bấm tên để chọn các bản đó trong model.
-   - Nhập thứ tự lắp (số nguyên 1 đến 9999) rồi bấm **Lưu thứ tự**. Có thể dùng Ctrl+Z để hoàn tác.
-   - Hoặc bấm **Đề xuất thứ tự** để điền sẵn theo lớp group, rồi kiểm tra và lưu.
-   - Số thứ tự chỉ cần không trùng giữa các cấu kiện **cùng cấp**.
-4. **Xuất SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
-5. **Xuất ảnh** chọn một thư mục. Plugin lưu:
+   - Đặt thứ tự lắp: nhập số (1 đến 9999) ở thẻ **Cây**, hoặc dùng thẻ **Thứ tự lắp** (kéo thả, các nút, hoặc **Bấm trên 3D**), rồi bấm **Lưu thứ tự**. Có thể dùng Ctrl+Z để hoàn tác.
+   - Hoặc bấm **Đề xuất thứ tự** để điền sẵn một dãy chung từ dưới lên, rồi kiểm tra và lưu.
+   - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
+4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
+5. **Ảnh** chọn nơi lưu. Plugin lưu:
    - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
    - ảnh theo cụm (`cum-01`...), mỗi nhóm cấp đầu một ảnh;
    - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
    - file `danh-sach.csv`.
 6. **Kiểm tra** báo các điều cần sửa trước khi xuất (nhóm chưa có thứ tự, quá nhiều nhãn trên một ảnh).
-7. **Định dạng:** chọn PNG hoặc JPG (ảnh) và MP4 hoặc WebM (video) cạnh nút tương ứng; hoặc gõ đuôi file trong hộp lưu.
+7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
 
 ## Mô hình 3D
 
-- Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp.
+- Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
 - **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
-- **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt từ 1 đến hết. Cấu kiện chưa có thứ tự theo thanh trượt.
-- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm.
+- **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc). Cấu kiện chưa có thứ tự theo thanh trượt.
+- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
 - Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
 - Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
 - Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
@@ -129,8 +486,8 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 
 - Các cấu kiện **cùng tên và cùng cấu trúc con** được gom thành một dòng kèm số lượng (ví dụ "Chân × 4").
 - Dòng con chỉ hiện theo **một bản đại diện**. Khi bấm một dòng, chỉ các bản thuộc đại diện đó được chọn.
-- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
-- Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu thứ tự.
+- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm; là MỘT dãy chung cho mọi cấp, số trùng là cùng bước. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
+- Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu thứ tự, và bỏ qua đối tượng bị khóa.
 
 ## Cài đặt và tải lại
 
@@ -146,6 +503,7 @@ Chạy từ thư mục `plugins/VGD_Diagram`:
 ruby dev/test_tree.rb
 ruby dev/test_reload.rb
 ruby dev/test_scene.rb
+ruby dev/test_formats.rb
 node dev/test_ui.cjs
 ```
 

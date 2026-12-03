@@ -4,7 +4,7 @@ if(!deps)throw Error('Set VGD_NODE_MODULES');
 const {chromium}=require(path.join(deps,'playwright'));
 const assert=(v,m)=>{if(!v)throw Error(m)};
 (async()=>{
- const browser=await chromium.launch({headless:true,channel:'msedge'});
+ const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:760,height:760}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
