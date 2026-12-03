@@ -651,6 +651,46 @@ function inlineEdit(td,row,col){
   };
   input.onblur=()=>finish(true);
 }
+// ---- Nhập cao độ (hai cột Cao độ gốc trục): gõ số theo đơn vị đang hiện của bảng, Enter thì Ruby dời món tới đúng cao độ (core/elevation.rb) ----
+const ELEV_FIELDS=new Set(['elev_origin','elev_level']);
+// Chữ gõ -> số, theo dấu thập phân của preset; chấp nhận dấu ngăn hàng nghìn như bảng đang hiện (3.350 = 3350 khi dấu thập phân là ","). Không phải số thì null.
+function parseElevationText(text){
+  const s=String(text).trim().replace(/\s+/g,'').replace(/[−–]/g,'-');
+  if(!/^-?[\d.,]+$/.test(s)||!/\d/.test(s))return null;
+  const dec=workSettings().decimal_separator===','?',':'.',thou=dec===','?'.':',';
+  const count=c=>s.split(c).length-1;
+  let t=s;
+  if(count(dec)&&count(thou)){if(count(dec)>1||s.lastIndexOf(dec)<s.lastIndexOf(thou))return null;t=s.split(thou).join('');}
+  else if(count(thou)){
+    const grouped=new RegExp('^-?\\d{1,3}(\\'+thou+'\\d{3})+$').test(s);
+    if(!grouped&&count(thou)>1)return null;
+    t=grouped?s.split(thou).join(''):s.replace(thou,dec);
+  }else if(count(dec)>1)return null;
+  const value=Number(t.replace(dec,'.'));
+  return Number.isFinite(value)?value:null;
+}
+// Chỉ Enter mới dời món (đổi hình học model): bấm ra ngoài hay Esc là hủy, khác các ô chữ.
+function elevationEdit(td,row,col){
+  closeMenu();
+  const field=col.editable;
+  if(field==='elev_level'&&row[field]==null)return message('Món chưa gán tầng nên không nhập được cao độ từ sàn tầng. Hãy gán tầng trước.',true);
+  const shown=row[field]==null?'':number(toUnit(row[field]),3);
+  const input=node('input');input.type='text';input.value=shown;input.maxLength=20;input.inputMode='decimal';input.setAttribute('aria-label',withUnit(col.label));
+  td.classList.add('editing');td.replaceChildren(input);input.focus();input.select();
+  let done=false;
+  const finish=commit=>{
+    if(done)return;done=true;
+    const text=input.value.trim();
+    if(commit&&text&&text!==shown){
+      const value=parseElevationText(text);
+      if(value==null)message('Hãy nhập một số theo đơn vị đang hiện của cột (mm, cm, m...).',true);
+      else call('table_set_elevation',JSON.stringify({indexes:editTargets(row),field,value:Math.round(value/(LENGTH_FACTORS[workSettings().length_unit]||1)*1e6)/1e6}));
+    }
+    renderGrid($('grid-host'));
+  };
+  input.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();finish(true);}else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();finish(false);}};
+  input.onblur=()=>finish(false);
+}
 function menuItems(field){
   const d=tableState.data,choices=d.choices||{tags:[],materials:[]};
   if(field==='status')return Object.entries(d.statuses||{}).map(([value,label])=>({value,label}));
@@ -722,7 +762,8 @@ function formulaEdit(td,row){
 function editCell(td,row,col){
   if(!col.editable)return;
   if(row.locked&&!row.members)return message('Đối tượng đang bị khóa nên không sửa được.',true);
-  if(['name','description','owner','url','size','price'].includes(col.editable)||col.editable.startsWith('custom_'))inlineEdit(td,row,col);else menuEdit(td,row,col);
+  if(ELEV_FIELDS.has(col.editable))elevationEdit(td,row,col);
+  else if(['name','description','owner','url','size','price'].includes(col.editable)||col.editable.startsWith('custom_'))inlineEdit(td,row,col);else menuEdit(td,row,col);
 }
 // Đổi tên tiêu đề cột (lưu theo preset). Để trống hoặc trùng tên gốc thì dùng lại tên gốc.
 function editHeader(th,col){
@@ -1017,6 +1058,7 @@ function renderGrid(host){
           if(row.url){const open=node('button','↗','cell-open');open.type='button';open.title='Mở link';open.setAttribute('aria-label','Mở link');open.onclick=e=>{e.stopPropagation();call('open_url',row.url);};open.ondblclick=e=>e.stopPropagation();td.append(open);}
         }
         else td.textContent=cellText(row,col.key);
+        if(ELEV_FIELDS.has(col.key))td.title=exportText('Nhấp đúp, nhập cao độ rồi bấm Enter: món sẽ được dời lên / xuống tới đúng cao độ này.');
         if(col.key==='front_state'&&row.front_note)td.title=row.front_note; // lý do tự động chọn mặt trước, để duyệt
         if(col.key==='vgd_id'&&row.vgd_id)td.title=row.vgd_id;
         if(col.key==='mat_cost'&&row.mat_note)td.title=exportText(row.mat_note);

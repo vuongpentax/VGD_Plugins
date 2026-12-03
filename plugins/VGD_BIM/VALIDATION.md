@@ -2,6 +2,16 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.7: đã kiểm tra tự động
+
+Nhập cao độ trong bảng để dời món (`core/elevation.rb`, `ui/elevation_actions.rb`).
+
+- `dev/test_elevation.rb` (45 kiểm tra, SketchUp giả lập với ma trận 4×4 tự cài đặt độc lập: nhân, nghịch đảo Gauss-Jordan): kiểm tra giá trị nhập (chữ, NaN, vô hạn, ngoài ±1 km); kế hoạch dời (cốt 0, sàn tầng, số âm, món khóa, nhiều bản sao, không đo được, dung sai 0,05 mm, đích vượt giới hạn); dời món ở gốc model có xoay (X, Y và ma trận xoay không đổi); món trong group cha xoay 90° và co giãn ×2 (Z thế giới đúng, X, Y thế giới không đổi, cha không bị dời); chọn cả cha và con (con đã đúng cao độ không bị cha kéo lệch, thử phá bằng đảo thứ tự hoặc bỏ nhóm "đã đúng" thì test bắt được); một bước hoàn tác; hỏi xác nhận từ 20 món (từ chối thì không dời); từ chối cột lạ, giá trị chữ, ngoài giới hạn, bảng cũ, món đã xóa, đổi model; vị trí ngang lệch sau khi dời thì hủy cả đợt (hoàn trả món đã dời).
+- `dev/test_ui_elevation.cjs` (+36 kiểm tra, Chromium): nhấp đúp mở ô nhập với số theo đơn vị của bảng; chỉ Enter gửi `table_set_elevation`, Esc / Tab / bấm ra ngoài hủy; Enter không đổi số thì không gửi; các cách gõ số (`2.400`, `2400,5`, `-120`, dấu − Unicode, dấu thập phân "."), chữ sai không gửi và báo; món chưa gán tầng không mở ô sàn tầng; chọn nhiều dòng gửi cho mọi dòng; đơn vị mét đổi đúng sang mm; món khóa; menu chuột phải → Sửa ô này.
+- `dev/test_table.rb`, `dev/test_build.rb`: cập nhật kiểm tra cột sửa được (hai cột cao độ giờ editable). `ruby dev/run_tests.rb` và mọi `dev/test_ui*.cjs`, `test_report_page.cjs`: đạt.
+
+**Chưa xác minh trong SketchUp thật** (đây là chỗ BIM đổi hình học nên cần thử kỹ): gán `Instance#transformation=` cho Group / ComponentInstance rồi so cao độ với thước đo; dời món trong group đang mở sửa, group lồng nhiều cấp, có xoay / co giãn; món trong component nhiều bản sao có bị bỏ qua đúng không (`definition.instances.size`, nhất là Group sao chép chưa Make Unique); Ctrl+Z trả lại cả đợt trong một bước; hộp `UI.messagebox` xác nhận từ 20 món; dời hàng trăm món có chậm không; dời món rồi bảng làm mới đúng; món cha và con cùng chọn; component động (Dynamic Components) có tự đặt lại vị trí khi dời không.
+
 ## Bản 1.1.2-beta.6: đã kiểm tra tự động
 
 Hai cột Cao độ gốc trục (từ cốt 0 và từ sàn tầng).

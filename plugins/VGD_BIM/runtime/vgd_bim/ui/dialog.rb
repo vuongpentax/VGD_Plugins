@@ -1,6 +1,7 @@
 require 'json'
 require_relative 'image_actions'
 require_relative 'front_actions'
+require_relative 'elevation_actions'
 require_relative 'tag_auto'
 require_relative 'tag_sample'
 require_relative 'tag_manager'
@@ -17,6 +18,7 @@ module VGD
       class Dialog
         include ImageActions
         include FrontActions
+        include ElevationActions
         include TagAuto
         include TagManager
         # 5 tab: Bảng khối lượng · Thông tin · Quét & xuất · Phân loại (gồm Quy tắc, Kiểm tra) · Soạn tag. Ảnh nằm trong cột Ảnh của bảng.
@@ -127,6 +129,7 @@ module VGD
           @dialog.add_action_callback('table_order') { |_ctx, payload| safely { table_order(JSON.parse(payload)) } }
           register_image_callbacks
           register_front_callbacks
+          register_elevation_callbacks
           register_tag_auto_callbacks
           register_tag_manager_callbacks
           @dialog.set_on_closed { @closed = true; @capture[:cancel] = true if @capture; @ready = false; @generation += 1; cleanup_table_view; tm_paint_shutdown; detach; ::UI.stop_timer(@selection_timer) if @selection_timer }

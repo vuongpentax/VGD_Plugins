@@ -137,6 +137,21 @@ Tick trong ngăn **Chọn cột** (mặc định ẩn):
 - **Cao độ gốc trục (sàn tầng):** cao độ trên bằng cột trước trừ cao độ sàn của tầng đã gán cho món (đặt trong Quản lý tầng). Món chưa gán tầng thì ô để trống: dùng nút gán tầng tự động hoặc chọn tầng ở cột Tầng trước.
 - Mốc là **gốc trục**, không phải đáy món. Tủ có trục ở góc dưới thì chính là mặt đáy; trục đặt giữa hoặc trên thì số khác mặt đáy.
 
+### Nhập cao độ để dời món (bản thử)
+
+Hai cột trên nhập được:
+1. Nhấp đúp ô cao độ của món (hoặc chuột phải → **Sửa ô này**).
+2. Gõ cao độ mới **theo đơn vị đang hiện của bảng** (tiêu đề cột ghi mm, cm hay m), ví dụ `2400` hoặc `2,4` nếu bảng đang hiện bằng mét. Dấu thập phân theo cài đặt Preset.
+3. Bấm **Enter**: món được dời lên / xuống tới đúng cao độ đó. Esc, Tab hoặc bấm ra ngoài là hủy, vì việc này đổi hình trong model.
+
+- Cột **cốt 0**: gốc trục của món tới đúng cao độ gõ so với cốt 0.0. Cột **sàn tầng**: tới cao độ sàn của tầng đã gán cho món cộng số gõ (gõ 500 với món Tầng 2 sàn 3000 thì món lên 3500 so với cốt 0). Món chưa gán tầng không nhập được ở cột sàn tầng: hãy gán tầng trước.
+- Chỉ đổi chiều cao: món đi thẳng lên / xuống, không xoay, không dịch ngang. Món nằm trong group cha xoay hoặc co giãn vẫn tới đúng cao độ thế giới.
+- Chọn nhiều dòng rồi nhập một lần: mỗi món đều tới đúng cao độ đó (không giữ khoảng cách cao thấp giữa chúng). Từ 20 món trở lên có hộp hỏi xác nhận.
+- Bỏ qua và báo: món bị khóa (hoặc nằm trong group bị khóa), món nằm trong group / component có nhiều bản sao (dời sẽ kéo cả các bản sao: hãy Make Unique trước), món không đo được vị trí.
+- Một lần nhập là một bước **Ctrl+Z**. Nhập nhầm đơn vị (ví dụ gõ 3350 khi bảng đang hiện bằng mét) bị chặn nếu cao độ vượt ±1.000 m; còn lại hãy nhìn đơn vị ở tiêu đề cột trước khi bấm Enter. Thông báo sau khi dời luôn ghi cao độ bằng mm.
+- Món cửa, lỗ mở gắn vào tường hoặc món khác nằm cạnh **không tự đi theo** món được dời.
+- Gán tầng (nhãn) không tự đổi sau khi dời: dời món lên tầng trên xong, dùng **Gán tầng theo cao độ** nếu muốn nhãn tầng khớp lại.
+
 ## Số đo thân: bỏ tay nắm khỏi kích thước
 
 Số đo Rộng / Dài / Cao trong Bảng khối lượng tính theo kích thước **đã phóng to (scale)** của đối tượng: khối dài 1 m kéo thành 2 m thì bảng ghi 2 m.

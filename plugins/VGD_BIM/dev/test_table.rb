@@ -174,6 +174,6 @@ check 'cao độ từ sàn tầng: 3350 - 3000 = 350', T.origin_above_floor(3350
 check 'cao độ từ sàn tầng: dưới sàn tầng là số âm', T.origin_above_floor(2900.0, 3000.0) == -100.0
 check 'cao độ từ sàn tầng: đúng sàn là 0,0 (không phải -0,0)', T.origin_above_floor(3000.0, 3000.0).to_s == '0.0'
 check 'cao độ từ sàn tầng: thiếu cao độ món hoặc chưa có tầng thì nil', T.origin_above_floor(nil, 3000.0).nil? && T.origin_above_floor(3350.0, nil).nil?
-check 'hai cột cao độ là cột số, không sửa tay, có đơn vị mm ở cuối nhãn (đổi theo đơn vị chiều dài)', %w[elev_origin elev_level].all? { |k| c = T::COLUMNS.find { |x| x[:key] == k }; c && c[:kind] == 'number' && !c[:editable] && c[:label].end_with?(' mm') }
+check 'hai cột cao độ là cột số, nhập được để dời món (editable cùng tên khóa), có đơn vị mm ở cuối nhãn (đổi theo đơn vị chiều dài)', %w[elev_origin elev_level].all? { |k| c = T::COLUMNS.find { |x| x[:key] == k }; c && c[:kind] == 'number' && c[:editable] == k && c[:label].end_with?(' mm') }
 check 'cao độ không có trong preset có sẵn (mặc định ẩn, người dùng tự tick)', T::BUILT_IN_PRESETS.none? { |p| p['columns'].any? { |c| c.start_with?('elev_') } }
 puts 'Done'

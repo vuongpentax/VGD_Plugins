@@ -119,6 +119,10 @@ const VGD_I18N=(()=>{
     'Ảnh':'Photo','Loại':'Type','Họ':'Family','Tên':'Name','Mô tả':'Description','Rộng (X) mm':'Width (X) mm','Dài (Y) mm':'Length (Y) mm','Cao (Z) mm':'Height (Z) mm','Cao độ gốc trục (cốt 0) mm':'Axis origin elevation (datum 0) mm','Cao độ gốc trục (sàn tầng) mm':'Axis origin elevation (level floor) mm',
     '(X) x (Z) mm':'(X) x (Z) mm','(X) x (Y) mm':'(X) x (Y) mm','(X) x (Y) x (Z) mm':'(X) x (Y) x (Z) mm','Diện tích (X*Z) m²':'Area (X*Z) m²','Diện tích (X*Y) m²':'Area (X*Y) m²',
     'Diện tích mặt m²':'Face area m²','Thể tích m³':'Volume m³','Phân loại thẻ':'Tag classification','Hiện hữu':'Existing','Dùng lại':'Reused','Tạm thời':'Temporary','Loại bỏ':'Removed',
+    // --- Nhập cao độ trong bảng ---
+    'Nhấp đúp, nhập cao độ rồi bấm Enter: món sẽ được dời lên / xuống tới đúng cao độ này.':'Double-click, type an elevation and press Enter: the item moves up / down to exactly that elevation.',
+    'Món chưa gán tầng nên không nhập được cao độ từ sàn tầng. Hãy gán tầng trước.':'This item has no level assigned, so an elevation above the level floor cannot be entered. Assign a level first.',
+    'Hãy nhập một số theo đơn vị đang hiện của cột (mm, cm, m...).':'Enter a number in the unit shown in the column (mm, cm, m...).',
     // --- Menu chuột phải của bảng ---
     'Sắp xếp tăng dần':'Sort ascending','Sắp xếp giảm dần':'Sort descending','Bỏ sắp xếp':'Clear sort','Ẩn cột này':'Hide this column','Đổi tên cột…':'Rename column…','Về tên gốc':'Restore original name',
     'Nhóm theo cột này':'Group by this column','Bỏ nhóm':'Ungroup','Vừa độ rộng nội dung':'Fit width to content','Đặt lại độ rộng':'Reset width','Chọn cột…':'Choose columns…',
