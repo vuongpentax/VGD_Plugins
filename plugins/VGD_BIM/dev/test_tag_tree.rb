@@ -309,10 +309,33 @@ probe.tm_paint_stop
 ok('thoát khi không bật: chỉ báo trạng thái tắt', probe.last('tag_paint') == {active: false, name: ''})
 ok('tên tag sai bị từ chối, không bật công cụ', error_of { probe.tm_paint_start('name' => 5) }.include?('không hợp lệ') && error_of { probe.tm_paint_start('name' => 'x' * 61) }.include?('quá dài') && model.tool.nil?)
 probe.tm_paint_start('name' => 'A. WALL')
-model.active_path = [Object.new]
-w = FEnt.new(tags[2])
-model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[Object.new, w]]))
-ok('đang mở sửa một group: đổ cho đối tượng ở cấp đang mở', w.layer.equal?(tags[0]))
+# Group đang mở sửa: PickHelper#path_at có thể trả đường dẫn từ gốc model (gồm group đang mở) HOẶC tương đối với group đang mở (chưa biết
+# SketchUp thật trả kiểu nào), công cụ phải đổ đúng ở cả hai. Fake có `parent` giống SketchUp (phần tử trả về định nghĩa chứa nó).
+class FGroupDef; end
+class FOpen < FEnt; attr_reader :entities; def initialize; super(nil); @entities = Struct.new(:parent).new(FGroupDef.new); self.definition = @entities.parent; @id = (FOpen.next_id += 1); end; def entityID; @id; end; class << self; attr_accessor :next_id; end; self.next_id = 6; end
+class FChild < FEnt; attr_accessor :parent; def entityID; (@id ||= (rand(1_000_000) + 100)); end; end
+opened = FOpen.new
+inside = ->(layer) { FChild.new(layer).tap { |c| c.parent = opened.entities.parent } }
+model.active_path = [opened]
+w = inside.(tags[2])
+model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[opened, w]]))
+ok('đang mở sửa một group, đường pick từ gốc model: đổ cho đối tượng ở cấp đang mở', w.layer.equal?(tags[0]))
+w2 = inside.(tags[2])
+model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[w2]]))
+ok('đang mở sửa một group, đường pick tương đối với group đang mở (chỉ có group con): vẫn đổ được', w2.layer.equal?(tags[0]))
+w3 = inside.(tags[2]); face = FChild.new(tags[2]); face.parent = w3.definition = FDef.new
+model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[w3, face]]))
+ok('đường pick tương đối [group con, mặt]: cấp trên cùng là group con, không phải mặt bên trong', w3.layer.equal?(tags[0]) && face.layer.equal?(tags[2]))
+outside = FChild.new(tags[2]); outside.parent = FGroupDef.new
+model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[outside]]))
+ok('đối tượng không thuộc group đang mở (đường dẫn không khớp cả hai kiểu): không đổ nhầm', outside.layer.equal?(tags[2]))
+other = FOpen.new; stranger = FChild.new(tags[2]); stranger.parent = other.entities.parent
+model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[other, stranger]]))
+ok('đường pick từ gốc model nhưng trong group khác với group đang mở: không đổ nhầm', stranger.layer.equal?(tags[2]))
+model.active_path = []
+root_child = FChild.new(tags[2])
+model.tool.onLButtonDown(0, 1, 1, FPickView.new(model, [[root_child]]))
+ok('không mở group nào: đường pick như cũ, đổ bình thường', root_child.layer.equal?(tags[0]))
 probe.tm_paint_stop
 VGD::BIM::Settings.update('pinned_tags' => [], 'recent_tags' => [])
 

@@ -2,6 +2,16 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.8: đã kiểm tra tự động
+
+Sửa công cụ hút / đổ tag khi đang mở sửa group (`ui/tag_sample.rb`: `pick_path`, `full_path`).
+
+- Nguyên nhân (suy ra từ mã, chưa tái hiện trong SketchUp): `pick_path` dùng `path.size <= độ sâu` và `path[độ sâu]` nên chỉ đúng khi `PickHelper#path_at` trả đường dẫn đầy đủ từ gốc model; nếu SketchUp trả đường dẫn tính từ group đang mở thì bấm vào group con (đường dẫn dài 1) bị bỏ qua hoàn toàn. Đây đúng là điểm "đường pick có gồm các group đang mở không" từng ghi là chưa xác minh.
+- `dev/test_tag_tree.rb` (6 kiểm tra trong khối đổ tag khi mở sửa group, 5 mới và 1 viết lại cho đủ hai kiểu đường pick; viết trước khi sửa và đã thấy lỗi tái hiện): đường pick đầy đủ và đường pick tương đối đều đổ được lên group con ở cấp đang mở; đường pick tương đối `[group con, mặt]` đổ group con, không đổ mặt bên trong; đối tượng ngoài group đang mở (cả hai kiểu đường dẫn) không bị đổ nhầm; không mở group nào thì như cũ. Thử phá nhánh đường pick tương đối thì 2 kiểm tra báo lỗi. Phát hiện thêm: code cũ có thể đổ nhầm đối tượng của group khác khi đường pick đầy đủ nhưng không đi qua group đang mở; nay bị bỏ qua.
+- `ruby dev/run_tests.rb` và mọi `dev/test_ui*.cjs`: đạt.
+
+**Chưa xác minh trong SketchUp thật:** SketchUp trả đường pick kiểu nào (đầy đủ hay tương đối) và công cụ sau sửa đổ đúng khi mở sửa group một cấp, nhiều cấp, group trong component; tô sáng đúng vị trí khi mở sửa group; so sánh định nghĩa cha bằng `entityID` hoạt động trên đối tượng thật. Nếu vẫn không đổ được, lỗi còn nằm chỗ khác (cần log từ Ruby Console).
+
 ## Bản 1.1.2-beta.7: đã kiểm tra tự động
 
 Nhập cao độ trong bảng để dời món (`core/elevation.rb`, `ui/elevation_actions.rb`).
@@ -197,7 +207,7 @@ Beta.44: (1) đổi chế độ bằng Alt mượt hơn: nhận phím qua cả `
 
 - `dev/test_tag_tree.rb`: Alt / Ctrl qua cờ chuột, báo trùng phím + cờ chỉ tính một lần, thả rồi nhấn lại đổi tiếp, lần thả bị mất vẫn tính lần nhấn sau (đồng hồ giả); tô sáng khung bao đúng vị trí thế giới ở cấp trên cùng và trong cùng (cộng dồn biến đổi các group), mặt / cạnh (tam giác và cạnh), không tô ở chế độ hút và khi chuột ở chỗ trống, lỗi chiếu không làm hỏng công cụ; chữ tiếng Anh của nhãn và dòng trạng thái. Đạt.
 
-**Chưa xác minh trong SketchUp thật:** nguyên nhân thật khiến Alt đôi lúc phải nhấn hai lần (nghi thanh menu Windows lấy phím Alt khi thả; cách sửa mới chưa thử); đường pick (`PickHelper#path_at`) có gồm các group đang mở không (công cụ dựa vào đó để chọn cấp và tính vị trí tô sáng); khung tô sáng đúng vị trí khi đang mở sửa group và khi camera phối cảnh; tốc độ khi rê chuột trên model lớn (mỗi lần rê chế độ đổ có một lần pick và tính lại khung, mặt lớn có nhiều tam giác); `Face#mesh`, `View#text_bounds` ở SketchUp 2022.
+**Chưa xác minh trong SketchUp thật:** nguyên nhân thật khiến Alt đôi lúc phải nhấn hai lần (nghi thanh menu Windows lấy phím Alt khi thả; cách sửa mới chưa thử); đường pick (`PickHelper#path_at`) có gồm các group đang mở không (từ beta.8 công cụ nhận cả hai kiểu, xem bản beta.8; vẫn cần xác minh kiểu thật); khung tô sáng đúng vị trí khi đang mở sửa group và khi camera phối cảnh; tốc độ khi rê chuột trên model lớn (mỗi lần rê chế độ đổ có một lần pick và tính lại khung, mặt lớn có nhiều tam giác); `Face#mesh`, `View#text_bounds` ở SketchUp 2022.
 
 ### Bản 1.1.1-beta.43 (trước đó)
 

@@ -245,15 +245,31 @@ module VGD
 
         # Đường pick đầu tiên đi vào được cấp đang mở: [phần tử ngoài cùng ... phần tử trong cùng]; nil nếu không trúng gì.
         def pick_path(view, x, y)
-          depth = depth_of(view)
+          active = view.model.active_path || []
           helper = view.pick_helper
           helper.do_pick(x, y)
           (0...helper.count).each do |i|
-            path = helper.path_at(i)
-            next if path.nil? || path.size <= depth
-            return path if path[depth].respond_to?(:layer)
+            path = full_path(helper.path_at(i), active)
+            next if path.nil? || path.size <= active.size
+            return path if path[active.size].respond_to?(:layer)
           end
           nil
+        end
+
+        # Đưa đường pick về dạng đầy đủ từ gốc model. PickHelper#path_at có thể gồm các group đang mở (đầy đủ) hoặc chỉ tính từ group
+        # đang mở (tương đối); SketchUp thật trả kiểu nào chưa được xác minh nên nhận cả hai. Đầy đủ: bắt đầu bằng đúng các group đang mở.
+        # Tương đối: phần tử đầu là con trực tiếp của group đang mở. Không khớp kiểu nào (ngoài group đang mở): bỏ, không đoán.
+        def full_path(path, active)
+          return nil if path.nil? || path.empty?
+          return path if active.empty?
+          return path if path.size >= active.size && active.each_with_index.all? { |entity, i| same_entity?(entity, path[i]) }
+          opened = active.last
+          container = opened.respond_to?(:definition) ? opened.definition : opened.entities.parent
+          path.first.respond_to?(:parent) && same_entity?(path.first.parent, container) ? active + path : nil
+        end
+
+        def same_entity?(a, b)
+          a.equal?(b) || (a.respond_to?(:entityID) && b.respond_to?(:entityID) && a.entityID == b.entityID)
         end
 
         def container?(entity)
