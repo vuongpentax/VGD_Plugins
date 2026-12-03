@@ -325,6 +325,9 @@ button.danger{background:var(--danger,#b3412d);border-color:var(--danger,#b3412d
 .sheet-rename{flex:none;width:150px;height:26px;margin-top:2px;box-sizing:border-box;font-size:12px}
 .sheet-menu button.danger{background:transparent;color:var(--danger,#d9534f);border-color:var(--danger,#d9534f)}
 .sheet-menu button.danger:hover,.sheet-menu button.danger[data-sure]{background:var(--danger,#b3412d);color:#fff;filter:none}
+.ctx-menu{max-height:calc(100vh - 8px);overflow:auto;min-width:200px}
+.ctx-menu button{text-align:left}
+.ctx-sep{height:1px;margin:4px 2px;background:var(--border)}
 /* Ngăn Cập nhật ảnh: Ảnh vị trí / Ảnh 3 / Ảnh 4 gập sẵn */
 .cap-more{margin-top:8px;border-top:1px solid var(--border);padding-top:6px}.cap-more>summary{cursor:pointer;font-size:12px;color:var(--muted);list-style:none}.cap-more>summary::-webkit-details-marker{display:none}.cap-more>summary::before{content:'▸ '}.cap-more[open]>summary::before{content:'▾ '}
 .tm-more{position:relative;display:inline-flex}.tm-more-list{position:absolute;top:calc(100% + 4px);right:0;z-index:30;display:flex;flex-direction:column;gap:4px;min-width:170px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 30px #0005}.tm-more-list[hidden]{display:none}.tm-more-list button{width:100%;justify-content:flex-start;text-align:left}

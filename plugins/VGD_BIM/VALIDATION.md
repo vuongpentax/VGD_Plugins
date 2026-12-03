@@ -2,6 +2,16 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.5: đã kiểm tra tự động
+
+Menu chuột phải của Bảng khối lượng (tiêu đề cột, dòng, dòng nhóm).
+
+- `dev/test_ui_context.cjs` (39 kiểm tra, Chromium): menu cột đủ mục, mục mờ đúng lúc, sắp xếp / bỏ sắp xếp, vừa độ rộng và đặt lại, đổi tên cột và về tên gốc, ẩn cột, mở Chọn cột, Esc và bấm ngoài đóng menu; chuột phải dòng chưa chọn gửi `table_select` có `quiet`, dòng đã trong vùng chọn không gửi lại, Thu phóng tới món gửi `table_zoom` cho cả vùng chọn, Sửa ô này mờ với ô không sửa được, chuột phải trong ô nhập không hiện menu, Chọn các dòng cùng giá trị, menu dòng nhóm (chọn, thu gọn, mở, bỏ nhóm); mọi mục có bản dịch tiếng Anh.
+- `dev/test_dialog_logic.rb`: `table_select` với `quiet` không đổi camera dù công tắc Thu phóng đang bật, không `quiet` vẫn thu phóng, `table_zoom` thu phóng bất kể công tắc và không đổi lựa chọn, chỉ số lạ / danh sách trống bị từ chối.
+- `dev/test_ui*.cjs`, `dev/test_report_page.cjs`, `ruby dev/run_tests.rb`: đạt.
+
+**Chưa xác minh trong SketchUp thật:** sự kiện chuột phải trong hộp thoại SketchUp (Windows / Mac), vị trí menu gần mép cửa sổ, camera thật khi chọn bằng chuột phải (không nhảy) và khi Thu phóng tới món, mục Dán ảnh từ clipboard và Chụp lại ảnh từ menu, việc bảng có bị vẽ lại làm mất menu sau khi Ruby trả lời lệnh chọn dòng hay không.
+
 ## Bản 1.1.2-beta.2: đã kiểm tra tự động
 
 Mục menu **Hút / đổ tag** (`VGD::BIM.toggle_tag_paint`) để đặt phím tắt (SketchUp chỉ cho đặt phím tắt cho lệnh có trong menu). Tag = tag gần đây đầu tiên còn có trong file (`recent_tags`), không có thì chế độ hút. Cửa sổ Soạn tag đang đóng: `ui/tag_paint_runner.rb` (`UI::TagPaintRunner` dùng lại phần hút / đổ của `TagManager`, không gửi gì cho cửa sổ); đang mở: `UI::Dialog#paint_shortcut`. Mở cửa sổ Soạn tag hoặc tải lại code thì công cụ bật bằng phím tắt thoát trước.

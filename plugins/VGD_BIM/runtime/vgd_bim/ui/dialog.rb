@@ -80,6 +80,7 @@ module VGD
           @dialog.add_action_callback('export_tags') { |_ctx, kind| safely { export_tags(kind) } }
           @dialog.add_action_callback('import_tags') { |_ctx, kind| safely { import_tags(kind) } }
           @dialog.add_action_callback('table_select') { |_ctx, payload| safely { table_select(JSON.parse(payload)) } }
+          @dialog.add_action_callback('table_zoom') { |_ctx, payload| safely { table_zoom(JSON.parse(payload)) } }
           @dialog.add_action_callback('table_edit') { |_ctx, payload| safely { table_edit(JSON.parse(payload)) } }
           @dialog.add_action_callback('table_commit_calc') { |_ctx, payload| safely { table_commit_calc(JSON.parse(payload)) } }
           @dialog.add_action_callback('table_option') { |_ctx, payload| safely { table_option(JSON.parse(payload)) } }
@@ -544,10 +545,17 @@ module VGD
             # Chỉ cô lập / zoom khi chọn đối tượng khác, không làm lại khi bấm ô khác của cùng dòng.
             # Cô lập chỉ có khi chọn đúng một dòng.
             if records.size == 1 then apply_isolation(records.first) if @table_options[:isolate] else restore_isolation end
-            zoom_to_bounds(Geometry.world_bounds(mirrored)) if @table_options[:zoom]
+            zoom_to_bounds(Geometry.world_bounds(mirrored)) if @table_options[:zoom] && payload['quiet'] != true # quiet: chuột phải chọn dòng, không đổi camera
           end
           emit('message', {text: 'Các dòng nằm ở cấp lồng khác nhau nên SketchUp chỉ chọn dòng cuối. Đổi tên vẫn áp dụng cho mọi dòng đã chọn trong bảng.'}) if mirrored.size < records.size
           show_outline
+        end
+        # Menu chuột phải "Thu phóng tới món": thu phóng tới các dòng đã chọn, bất kể công tắc "Thu phóng đối tượng". Chỉ đổi camera, không đổi model.
+        def table_zoom(payload)
+          check_model!
+          records = table_indexes(payload).map { |index| @table_records.fetch(index) { raise 'Bảng đã cũ. Hãy làm mới bảng.' } }
+          raise 'Đối tượng không còn tồn tại. Hãy làm mới bảng.' unless records.all? { |record| record[:path].all?(&:valid?) }
+          zoom_to_bounds(Geometry.world_bounds(records))
         end
         def table_indexes(payload)
           list = payload['indexes']
