@@ -15,12 +15,12 @@ end
 
 module VGD
   module Pack
-    PLUGIN_VERSION = '0.1.9'.freeze unless const_defined?(:PLUGIN_VERSION)
+    PLUGIN_VERSION = '0.2.0-beta.1'.freeze unless const_defined?(:PLUGIN_VERSION)
     ROOT = File.dirname(__FILE__.dup.force_encoding(Encoding::UTF_8)).freeze unless const_defined?(:ROOT)
 
     # Danh sách file nạp, dùng chung cho lúc khởi động và lúc "Tải lại code".
-    CODE_FILES = %w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr scanner
-                    research/enscape_inspector ui/dialog].freeze unless const_defined?(:CODE_FILES)
+    CODE_FILES = %w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr adapters/enscape_files scanner
+                    zip_writer collector research/enscape_inspector ui/dialog].freeze unless const_defined?(:CODE_FILES)
     CODE_FILES.each { |name| require File.join(ROOT, name) }
 
     # Nạp lại mã mà không cần mở lại SketchUp. Kiểm tra cú pháp cả bộ file trước: có lỗi thì giữ nguyên bản đang chạy.

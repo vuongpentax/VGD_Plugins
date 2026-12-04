@@ -1,0 +1,104 @@
+# encoding: UTF-8
+# Test Collect (gom texture), đọc map phụ Enscape và ghi zip bằng dữ liệu giả lập (không cần SketchUp hay Enscape).
+# Chạy từ plugins/VGD_Package: ruby test/test_collect.rb. Cấu trúc XML Enscape dựng theo research/PHASE0_ENSCAPE_FINDINGS.md, chưa đối chiếu Enscape thật.
+require 'tmpdir'
+require 'json'
+require 'digest'
+require 'time'
+require 'base64'
+$LOADED_FEATURES << 'sketchup.rb'
+module Sketchup
+  def self.version; '24.0.0'; end
+  class Material; end
+  class Texture; end
+end
+module VGD; module Pack; PLUGIN_VERSION = 'test'; end; end
+%w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr adapters/enscape_files scanner zip_writer collector].each do |f|
+  require File.expand_path("../vgd_package/#{f}", __dir__)
+end
+$pass = 0; $fail = []
+def check(name, cond); cond ? ($pass += 1) : ($fail << name); puts "#{cond ? 'OK  ' : 'FAIL'} #{name}"; end
+
+class FakeDict
+  def initialize(h); @h = h; end
+  def [](k); @h[k]; end
+  def each_pair(&b); @h.each_pair(&b); end
+end
+class FakeTexture
+  attr_reader :filename
+  def initialize(filename, bytes = nil); @filename = filename; @bytes = bytes; end
+  def write(path, *); File.binwrite(path, @bytes); end
+  def valid?; true; end
+end
+class FakeMaterial
+  attr_reader :name, :texture
+  def initialize(name, texture: nil, dicts: {}); @name = name; @texture = texture; @dicts = dicts; end
+  def attribute_dictionary(n); @dicts[n] && FakeDict.new(@dicts[n]); end
+end
+FakeModel = Struct.new(:path, :materials)
+
+def enscape_xml(channels)
+  nodes = channels.map { |tag, path| "<#{tag}><Filepath>#{path}</Filepath></#{tag}>" }.join
+  "<MaterialData><Textures>#{nodes}</Textures><BumpMapType>Normal</BumpMapType></MaterialData>"
+end
+
+Dir.mktmpdir do |root|
+  a = File.join(root, 'a'); b = File.join(root, 'b'); out = File.join(root, 'out')
+  [a, b, out].each { |d| Dir.mkdir(d) }
+  File.binwrite(File.join(a, 'wood.jpg'), 'WOOD-A')
+  File.binwrite(File.join(b, 'wood.jpg'), 'WOOD-B')
+  File.binwrite(File.join(a, 'rough.png'), 'ROUGH')
+  File.binwrite(File.join(a, 'mask.png'), 'MASK')
+  skp = File.join(a, 'room.skp')
+  embedded = Base64.strict_encode64('EMBEDDED-HEIGHT')
+  tex_xml = "<SerializedEmbeddedTexture><FilenameHint>C:\\old\\height_map.jpg</FilenameHint><Base64Content>#{embedded}</Base64Content></SerializedEmbeddedTexture>"
+  m1 = FakeMaterial.new('Gỗ', texture: FakeTexture.new(File.join(a, 'wood.jpg')),
+    dicts: { 'Enscape.Material' => { 'MaterialData' => enscape_xml('RoughnessTexture' => 'rough.png', 'MaskTexture' => 'mask.png', 'BumpTexture' => 'C:\\missing\\bump.jpg') },
+             'Enscape.TextureData' => { 'HeightTextureData' => tex_xml } })
+  m2 = FakeMaterial.new('Sàn', texture: FakeTexture.new(File.join(b, 'wood.jpg')))
+  m3 = FakeMaterial.new('Nhúng', texture: FakeTexture.new('C:\\gone\\inside.png', 'INSIDE'))
+  model = FakeModel.new(skp, [m1, m2, m3])
+
+  refs = VGD::Pack::Adapters::EnscapeFiles.file_references(m1)
+  check 'Enscape: đọc 3 đường dẫn kênh phụ', refs.map { |r| r[:channel] }.sort == %w[bump mask roughness]
+  check 'Enscape: vật liệu không có dữ liệu → rỗng', VGD::Pack::Adapters::EnscapeFiles.file_references(m2) == []
+  check 'Enscape: ảnh nhúng giải mã Base64', VGD::Pack::Adapters::EnscapeFiles.embedded_images(m1).first[:data] == 'EMBEDDED-HEIGHT'
+  bad = FakeMaterial.new('Hỏng', dicts: { 'Enscape.Material' => { 'MaterialData' => '<không đóng' } })
+  check 'Enscape: XML hỏng không gây lỗi', VGD::Pack::Adapters::EnscapeFiles.file_references(bad) == []
+
+  plan = VGD::Pack::Collector.plan(model)
+  names = plan[:items].select { |i| i[:status] == 'OK' }.map { |i| File.basename(i[:source]) }.sort
+  check 'plan: gom đủ file có thật (cả nhúng SketchUp và nhúng Enscape)', names == %w[height_map.jpg inside.png mask.png rough.png wood.jpg wood.jpg]
+  check 'plan: file Enscape thiếu được báo', plan[:missing].map { |i| i[:channel] } == ['bump']
+  check 'plan: phát hiện trùng tên khác nội dung', plan[:conflicts].map { |c| c[:name] } == ['wood.jpg']
+  check 'plan: tính dung lượng', plan[:total_bytes] == 'WOOD-A'.size + 'WOOD-B'.size + 5 + 4 + 15 + 6
+  before = Dir.glob(File.join(root, '**', '*')).reject { |p| p.start_with?(plan[:tmpdir]) }.sort
+  result = VGD::Pack::Collector.run(plan, out, on_conflict: :overwrite, zip: true)
+  maps = File.join(out, 'maps')
+  check 'run: tạo thư mục maps với file đã gom', %w[_vgd_collect.json height_map.jpg inside.png mask.png rough.png wood.jpg] == Dir.children(maps).sort
+  check 'run: ghi đè khi trùng tên (file sau thắng)', File.binread(File.join(maps, 'wood.jpg')) == 'WOOD-B'
+  check 'run: không đụng file gốc', File.binread(File.join(a, 'wood.jpg')) == 'WOOD-A' && Dir.glob(File.join(root, '**', '*')).reject { |p| p.start_with?(out) || p.start_with?(plan[:tmpdir]) }.sort == before.reject { |p| p.start_with?(out) }
+  check 'run: dọn thư mục tạm', !Dir.exist?(plan[:tmpdir])
+  manifest = JSON.parse(File.read(File.join(maps, '_vgd_collect.json'), encoding: 'UTF-8'))
+  check 'manifest: có đủ mục, file thiếu để trống', manifest['entries'].size == 7 && manifest['entries'].count { |e| e['file'].nil? } == 1 && manifest['entries'].any? { |e| e['file'] == 'maps/rough.png' }
+  check 'run: có file zip', File.file?(File.join(out, 'maps.zip')) && result[:zip] == File.join(out, 'maps.zip')
+  if system('which unzip > /dev/null 2>&1')
+    check 'zip: unzip -t báo hợp lệ', system('unzip', '-tq', File.join(out, 'maps.zip'), out: File::NULL)
+    listing = `unzip -Z1 #{File.join(out, 'maps.zip')}`.split("\n").sort
+    check 'zip: tên bên trong có tiền tố maps/', listing.include?('maps/rough.png') && listing.all? { |n| n.start_with?('maps/') }
+    Dir.mktmpdir { |x| system('unzip', '-q', File.join(out, 'maps.zip'), '-d', x); check 'zip: giải nén đúng nội dung', File.binread(File.join(x, 'maps', 'height_map.jpg')) == 'EMBEDDED-HEIGHT' }
+  else
+    puts 'BỎ QUA kiểm tra zip bằng unzip (máy không có unzip)'
+  end
+
+  out2 = File.join(root, 'out2'); Dir.mkdir(out2)
+  VGD::Pack::Collector.run(VGD::Pack::Collector.plan(model), out2, on_conflict: :rename)
+  check 'run :rename: giữ cả hai file wood', File.binread(File.join(out2, 'maps', 'wood.jpg')) == 'WOOD-A' && File.binread(File.join(out2, 'maps', 'wood_2.jpg')) == 'WOOD-B'
+  VGD::Pack::Collector.run(VGD::Pack::Collector.plan(model), out2, on_conflict: :overwrite)
+  check 'chạy lại vào cùng thư mục: không lỗi', File.exist?(File.join(out2, 'maps', 'wood.jpg'))
+  empty = VGD::Pack::Collector.plan(FakeModel.new('', []))
+  check 'model không texture: plan rỗng', empty[:items].empty? && empty[:conflicts].empty?
+  VGD::Pack::Collector.discard(empty)
+end
+puts $fail.empty? ? "TẤT CẢ ĐẠT (#{$pass})" : "CÓ #{$fail.size} LỖI: #{$fail.inspect}"
+exit($fail.empty? ? 0 : 1)

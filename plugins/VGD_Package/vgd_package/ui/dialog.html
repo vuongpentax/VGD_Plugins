@@ -22,8 +22,13 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/><path d="M5 4 19 20"/></svg>
         <span><strong>Kiểm tra Enscape</strong><small>Đọc thuộc tính và xuất báo cáo</small></span>
       </button>
+      <button class="action-button" onclick="sketchup.collect(document.getElementById('zipSwitch').getAttribute('aria-checked'))" title="Gom texture vào thư mục maps">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6m-2.5-2.5L12 16l2.5-2.5"/></svg>
+        <span><strong>Collect</strong><small>Gom texture vào thư mục maps</small></span>
+      </button>
+      <span class="vgd-switch-item"><button class="vgd-switch" id="zipSwitch" type="button" role="switch" aria-checked="false" aria-label="Xuất thêm file zip"></button><span class="vgd-switch-label">Xuất thêm file zip</span></span>
     </section>
-    <p class="notice">Giai đoạn hiện tại chỉ đọc dữ liệu. Chức năng đóng gói và liên kết lại sẽ được bổ sung sau khi kiểm chứng.</p>
+    <p class="notice">Collect chỉ sao chép file và ghi danh sách, không sửa model. Chưa đổi đường dẫn map Enscape trong model (chưa kiểm chứng với Enscape thật).</p>
     <div id="message" role="status"></div>
     <section id="summary" class="summary"></section>
     <section class="table-wrap">
