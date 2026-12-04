@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url');
 const {chromium}=require(process.env.VGD_PLAYWRIGHT_MODULE || 'playwright');
 const assert=(ok,text)=>{if(!ok)throw Error(text);};
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {})});
+ const browser=await chromium.launch({headless:true,ignoreDefaultArgs:['--hide-scrollbars'],...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {})});
  try{
   const page=await browser.newPage({viewport:{width:640,height:780}});page.setDefaultTimeout(7000);
   require('./ui_navigation.cjs')(page);
@@ -21,6 +21,12 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   assert(await page.locator('#generate').isDisabled(),'Double generate possible');await sync();
   await page.click('[data-tab="scenes"]');
   assert(await page.locator('#sceneList img').count()===0&&!await page.evaluate(()=>window.injected),'Scene name rendered executable HTML');
+  const kit=await page.evaluate(()=>{const box=e=>{const r=e.getBoundingClientRect();return [r.width,r.height]},sw=document.getElementById('onlyVGD'),row=document.querySelector('.scene-row input[type=checkbox]'),main=document.querySelector('main'),c=getComputedStyle(main);
+   return {vgdUi:document.body.classList.contains('vgd-ui'),sw:box(sw),row:box(row),swClass:sw.className,rowClass:row.className,dur:getComputedStyle(sw).transitionDuration,
+    bar:main.offsetWidth-main.clientWidth-parseFloat(c.borderLeftWidth)-parseFloat(c.borderRightWidth),h1:getComputedStyle(document.querySelector('.tab:not([hidden]) h1')).fontSize,lh:getComputedStyle(document.body).lineHeight,bodyFs:getComputedStyle(document.body).fontSize}});
+  assert(kit.vgdUi&&Math.abs(kit.sw[0]-40)<.5&&Math.abs(kit.sw[1]-22)<.5,'Option checkbox must be a 40x22 switch: '+JSON.stringify(kit));
+  assert(Math.abs(kit.row[0]-15)<.5&&Math.abs(kit.row[1]-15)<.5&&kit.rowClass==='vgd-checkbox','Scene row selection must be the 15x15 tick box: '+JSON.stringify(kit));
+  assert(/^0\.18s(, 0\.18s)*$/.test(kit.dur)&&kit.bar===0&&kit.h1==='17px'&&kit.lh==='normal'&&kit.bodyFs==='13px','Switch 180ms, no vertical scrollbar, original sizes kept: '+JSON.stringify(kit));
   await page.locator('.scene-row').first().locator('input[type=checkbox]').check();
   await page.locator('.scene-row').first().locator('.scene-name').dblclick();await page.fill('#renameInput','Tên mới "A"');await page.click('#modalConfirm');call=await last();
   assert(call.action==='rename'&&call.id==='101'&&call.name==='Tên mới "A"','Rename uses unsafe names instead of IDs');await sync();

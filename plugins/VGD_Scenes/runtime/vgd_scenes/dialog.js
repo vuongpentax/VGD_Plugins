@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const scene of transfer.scenes) {
       const row = document.createElement('div'); row.className = 'transfer-row';
       const label = document.createElement('label');
-      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = transferSelected.has(scene.id); check.setAttribute('aria-label','Nhập ' + scene.name);
+      const check = document.createElement('input'); check.type = 'checkbox'; check.className = 'vgd-checkbox'; check.checked = transferSelected.has(scene.id); check.setAttribute('aria-label','Nhập ' + scene.name);
       check.addEventListener('change', () => { check.checked ? transferSelected.add(scene.id) : transferSelected.delete(scene.id); renderTransfer(); });
       const name = document.createElement('span'); name.className = 'transfer-name'; name.textContent = scene.name; name.title = scene.name;
       const detail = document.createElement('small'); detail.textContent = mode === 'new' ? 'Tạo mới' : scene.ambiguous ? 'Trùng nhiều · cần kiểm tra' : scene.match ? (mode === 'skip' ? 'Bỏ qua: ' : 'Cập nhật: ') + scene.match : 'Tạo mới'; detail.title = detail.textContent;
@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!scenes.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = context && context.scenes.length ? 'Không có scene khớp bộ lọc.' : 'Chưa có scene. Tạo ở mục Góc nhìn hoặc Mặt cắt.'; list.append(empty); }
     for (const scene of scenes) {
       const row = document.createElement('div'); row.className = 'scene-row' + (scene.selected ? ' current' : '') + (selected.has(scene.id)?' marked':''); row.dataset.id = scene.id; row.dataset.model=context.model;
-      const check = document.createElement('input'); check.type = 'checkbox'; check.checked = selected.has(scene.id); check.setAttribute('aria-label','Chọn ' + scene.name);
+      const check = document.createElement('input'); check.type = 'checkbox'; check.className = 'vgd-checkbox'; check.checked = selected.has(scene.id); check.setAttribute('aria-label','Chọn ' + scene.name);
       check.addEventListener('click', event => { if(event.shiftKey) selectRange(scene.id);else{check.checked?selected.add(scene.id):selected.delete(scene.id);selectionAnchor=scene.id;} updateSelectionRows();enable(); });
       const name = document.createElement('button'); name.className = 'scene-name'; name.textContent = scene.name; name.title = 'Bấm mở · bấm đúp đổi tên: '+scene.name;
       name.addEventListener('click', event => {
@@ -500,7 +500,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ['X', 'Y', 'Z'].forEach(value => axis.add(new Option(value, value))); axis.value = cut.axis;
     const percent = document.createElement('input'); percent.className = 'cut-percent'; percent.type = 'number'; percent.min = '0'; percent.max = '100'; percent.value = String(cut.percent);
     const label = document.createElement('label'); label.className = 'check';
-    const flip = document.createElement('input'); flip.type = 'checkbox'; flip.className = 'cut-flip'; flip.checked = !!cut.flip;
+    const flip = document.createElement('input'); flip.type = 'checkbox'; flip.className = 'cut-flip vgd-switch-input'; flip.checked = !!cut.flip;
     label.append(flip, document.createTextNode('Đảo'));
     const remove = document.createElement('button'); remove.className = 'cut-remove'; remove.type = 'button'; remove.textContent = '×'; remove.setAttribute('aria-label', 'Xóa mặt cắt');
     remove.addEventListener('click', () => row.remove());

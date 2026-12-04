@@ -45,7 +45,6 @@ label:last-child{margin-bottom:0px}
 select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;height:31px;padding:5px 8px;min-width:0px;width:60%;font-size:12px}
 input:not([type="checkbox"]):not([type="range"]){color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:4px;height:31px;padding:5px 8px;min-width:0px;width:60%;font-size:12px}
 input[type="number"]{text-align:right}
-input[type="checkbox"]{accent-color:var(--accent);width:15px;height:15px;flex-shrink:0;margin:0px}
 .check{justify-content:flex-start;gap:8px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fields label{display:block;min-width:0px;margin-bottom:0px;font-size:11px}
@@ -77,7 +76,6 @@ button[aria-pressed="true"]#toggleFrame{background:var(--tint);border-color:var(
 .row-frame input{margin-top:3px;width:100% !important;height:27px !important;padding:3px 5px !important;font-size:11px !important}
 #groupQuery{flex:1 1 0%;min-width:100px}
 .transfer-card{max-height:calc(-40px + 100vh);display:flex;flex-direction:column;overflow:auto;padding:16px}
-.transfer-card input[type="checkbox"]{margin:0px;width:15px !important}
 .transfer-list{border:1px solid var(--line);border-radius:3px;min-height:70px;max-height:240px;overflow:auto;flex:1 1 auto}
 .transfer-row{display:flex;align-items:center;gap:8px;padding:9px;border-bottom:1px solid var(--line)}
 .transfer-row:last-child{border:0px}
@@ -99,7 +97,7 @@ button[aria-pressed="true"]#toggleFrame{background:var(--tint);border-color:var(
 button.scene-name:focus-visible{outline:1px solid var(--accent)}
 :root{--bg:var(--vgd-bg);--surface:var(--vgd-surface);--card:var(--surface);--tile:var(--vgd-elevated);--elevated:var(--vgd-elevated);--text:var(--vgd-text);--muted:var(--vgd-muted);--line:var(--vgd-border);--accent:var(--vgd-accent-strong);--accent-dark:var(--vgd-accent-strong);--accent-strong:var(--vgd-accent-strong);--tint:var(--vgd-tint);--danger:var(--vgd-danger);--btn:var(--vgd-accent-strong);--btn-hover:var(--vgd-accent);--primary-text:var(--vgd-on-accent)}
 .hint{margin:10px 0px 0px;font-size:11px}
-h2{letter-spacing:0.7px;text-transform:uppercase;color:var(--muted);margin:0px 0px 12px;font-size:11px}
+.vgd-ui h2{letter-spacing:0.7px;text-transform:uppercase;color:var(--muted);margin:0px 0px 12px;font-size:11px}
 .presets button{padding:4px 8px;min-height:25px;font-size:11px}
 .list-actions button{padding:4px 8px;min-height:26px;font-size:11px}
 footer button{min-height:26px;font-size:11px}
@@ -149,9 +147,9 @@ nav button::after{content:"";position:absolute;top:19px;left:calc(50% + 40px);ri
 .nav-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .nav-copy strong{font-size:11px;line-height:1.2;color:inherit}
 .nav-copy small{font-size:9px;line-height:1.25;color:var(--muted)}
-main{flex:1 1 0%;min-height:0px;overflow:auto;scrollbar-gutter:stable;grid-area:3 / 2;padding:14px 14px 18px;min-width:0px}
+main{flex:1 1 0%;min-height:0px;overflow:auto;grid-area:3 / 2;padding:14px 14px 18px;min-width:0px}
 footer{flex-shrink:0;background:var(--card);border-top:1px solid var(--line);box-shadow:rgba(0, 0, 0, 0.067) 0px -4px 14px;grid-area:4 / 2;padding:10px 14px;min-width:0px;max-height:210px}
-h1{font-weight:650;margin:0px 0px 5px;letter-spacing:-0.3px;font-size:17px}
+.vgd-ui h1{font-weight:650;margin:0px 0px 5px;letter-spacing:-0.3px;font-size:17px}
 p{color:var(--muted);line-height:1.6;margin:5px 0px 14px;font-size:12px;margin-bottom:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:11px;margin-bottom:10px}
 .view-grid{display:grid;gap:7px;grid-template-columns:repeat(4, minmax(0px, 1fr))}
@@ -225,11 +223,15 @@ header,.context{padding-left:12px;padding-right:12px}
 .cut-row .check { margin: 0; white-space: nowrap; }
 .cut-row .cut-remove { padding: 2px 0; }
 
-.sheet-stage{position:relative;width:100%;background:#fff;border:1px solid var(--line);margin:8px 0;overflow:hidden;touch-action:none}
+.sheet-stage{position:relative;width:100%;background:var(--vgd-paper);border:1px solid var(--line);margin:8px 0;overflow:hidden;touch-action:none}
 .sheet-stage .reserve{position:absolute;left:0;right:0;bottom:0;background:rgba(120,120,120,.18);pointer-events:none}
-.sheet-box{position:absolute;box-sizing:border-box;border:1px solid var(--accent);background:rgba(0,150,200,.12);color:#123;font-size:10px;line-height:1.2;padding:2px;cursor:move;overflow:hidden;user-select:none}
+.sheet-box{position:absolute;box-sizing:border-box;border:1px solid var(--accent);background:rgba(0,150,200,.12);color:var(--vgd-paper-ink);font-size:10px;line-height:1.2;padding:2px;cursor:move;overflow:hidden;user-select:none}
 .sheet-box.active{outline:2px solid var(--accent)}
 .sheet-rows{display:grid;gap:4px}
 .sheet-row{display:grid;grid-template-columns:1fr 64px 64px 78px;gap:4px;align-items:center;font-size:11px}
 .sheet-row input,.sheet-row select{width:100%;min-width:0;padding:2px 4px}
 .sheet-row.head{color:var(--muted)}
+/* Bản xem trước khổ giấy: giấy luôn trắng, mực luôn tối ở cả hai theme. */
+:root{--vgd-paper:#FFFFFF;--vgd-paper-ink:#112233}
+/* Theme chung đặt line-height riêng cho body; Scenes giữ giá trị cũ (normal). */
+body.vgd-ui{line-height:normal}
