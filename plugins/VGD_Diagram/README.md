@@ -1,15 +1,20 @@
-# VGD Diagram 0.19.0-beta.30
+# VGD Diagram 0.19.0-beta.31
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.31 (chọn cấu kiện cho segment bằng cách bấm trên 3D).** Thay đổi so với 0.19.0-beta.30.
+
+- **Nút Chọn trên 3D** (trong "Cấu kiện trong segment", chỉ khi chọn đúng một segment): bật rồi bấm cấu kiện trên khung 3D thì thêm vào segment, bấm lại thì bỏ. Rê chuột thì cấu kiện sáng lên. Bật "Bấm trên 3D" (đặt thứ tự) thì chế độ này tự tắt, và ngược lại.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 737. **Chưa xác minh trong SketchUp thật:** bấm chọn trên khung 3D của hộp thoại SketchUp.
 
 **0.19.0-beta.30 (học thêm từ video Phasing Animation của D5).** Thay đổi so với 0.19.0-beta.29.
 
 - **Ba nút nhịp nhanh** (tab Thiết lập, trên thanh Nhịp): **Đồng loạt** (nhịp 1), **Tầng tầng** (0,5, kiểu D5 khuyên dùng) và **Nối tiếp** (0). Nút sáng khi nhịp đang đúng giá trị đó; kéo thanh trượt sang giá trị khác thì không nút nào sáng. Không đổi dữ liệu lưu: chỉ đặt `interval`.
 - **Rotate có tùy chọn** (hiện khi bật Xoay): **Trục xoay** X / Y / Z (mặc định Z như cũ), **Góc (độ)** từ 1 đến 360, **Góc tự động** (mặc định, đúng như bản cũ: mỗi cấu kiện một góc 30 đến 120 độ, theo hai chiều), **Ngẫu nhiên** (khi nhập góc: mỗi cấu kiện một góc ngẫu nhiên từ 1/4 đến đủ góc đó, cố định theo từng cấu kiện nên không đổi giữa các lần phát). Không bật Ngẫu nhiên thì mọi cấu kiện cùng một góc. Dữ liệu cũ đọc ra như trước. Trường mới trong segment: `rotateAxis`, `rotateAngle` (null = tự động), `rotateRandom`.
 - **Shift + bấm ô cấu kiện** trong "Cấu kiện trong segment" chọn hoặc bỏ cả khoảng từ ô bấm trước tới ô này (như Shift chọn khoảng của D5).
-- **Còn khác D5 (chưa làm):** thêm cấu kiện vào segment bằng cách bấm trực tiếp trên khung 3D hoặc chọn cả nhóm / layer, phím G chọn cả nhóm, Implode / Explode, nhiều Clip, Camera Movement. Video D5 không giải thích Implode / Explode.
+- **Còn khác D5 (chưa làm):** chọn cả nhóm / layer một lần, phím G chọn cả nhóm, Implode / Explode, nhiều Clip, Camera Movement. Video D5 không giải thích Implode / Explode.
 - **Kiểm tra tự động:** `dev/test_anim.cjs` 101, `dev/test_ui.cjs` thêm kiểm tra nút nhịp nhanh, tùy chọn Rotate và Shift chọn khoảng. **Chưa xác minh trong SketchUp thật:** hình dáng xoay quanh trục X / Y trên model thật, độ vừa của các ô mới ở cửa sổ nhỏ.
 
 **0.19.0-beta.29 (theme chung đầy đủ).** Thay đổi so với 0.19.0-beta.28.

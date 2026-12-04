@@ -58,6 +58,7 @@ main.workspace{--w-left:230px;--w-right:240px;flex:1;display:grid;grid-template-
 .step-gap.over::before{background:var(--vgd-accent);opacity:.35;border:1px dashed var(--vgd-accent)}
 .steps-empty{margin:8px;color:var(--vgd-muted)}
 .view-stage.picking #view{cursor:crosshair}
+#tl-pick3d[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 
 .tree,.tree ul{list-style:none;margin:0;padding:0}
 .tree ul{margin-left:18px;border-left:1px dashed var(--vgd-border);padding-left:8px}

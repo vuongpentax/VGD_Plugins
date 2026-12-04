@@ -142,6 +142,7 @@
   var items = [];         // {node, path}: các nhóm có hình học (có số nhãn), theo thứ tự cây; bảng thứ tự lắp liệt kê đúng các nhóm này
   var undoStack = [];     // ảnh chụp {values, pending} trước mỗi lần sửa bằng bảng, đề xuất hoặc bấm trên 3D
   var stepRanks = {};     // key -> số bước hiện tại (1, 2, ...) của nhóm đã có thứ tự
+  var segPick = false;    // đang bấm cấu kiện trên khung 3D để thêm / bỏ khỏi segment đang chọn
   var pickMode = false;   // đang đặt thứ tự bằng cách bấm trên khung 3D
   var lastPicked = null;  // key nhóm vừa bấm (để Shift + bấm cho cùng bước)
   var dragKey = null;     // key nhóm đang được kéo trong bảng
@@ -639,6 +640,7 @@
   // ---------- Đặt thứ tự bằng cách bấm trên khung 3D ----------
 
   function setPickMode(on) {
+    if (on && segPick) setSegPick(false);
     pickMode = !!on;
     lastPicked = null;
     clickModeButton.setAttribute('aria-pressed', String(pickMode));
@@ -646,6 +648,33 @@
     highlight(null);
     setViewMessage(pickMode ? PICK_HELP : '');
     if (view) updateLabels();
+  }
+
+  // Chọn cấu kiện cho segment bằng cách bấm trên khung 3D: bấm cấu kiện chưa có thì thêm, đã có thì bỏ.
+  function setSegPick(on) {
+    on = !!on && !!segSelectedObject() && segSelectedIds().length === 1;
+    if (on && pickMode) setPickMode(false);
+    segPick = on;
+    var button = document.getElementById('tl-pick3d');
+    button.setAttribute('aria-pressed', String(on));
+    stage.classList.toggle('picking', on || pickMode);
+    highlight(null);
+    setViewMessage(on ? 'Bấm cấu kiện trên khung 3D để thêm vào hoặc bỏ khỏi segment đang chọn.' : '');
+  }
+
+  function segPickAt(event) {
+    var seg = segSelectedObject();
+    var part = partAtPointer(event);
+    if (!seg || !part) return;
+    var item = itemOfPart(part);
+    if (!item) {
+      setStatus('Cấu kiện này không có trong cây nên không thêm vào segment được.', true);
+      return;
+    }
+    var key = item.node.key;
+    var has = seg.members.indexOf(key) !== -1;
+    var members = has ? seg.members.filter(function (m) { return m !== key; }) : seg.members.concat([key]);
+    segApply(VGDTimeline.setMembers(segments, seg.id, members), (has ? 'Đã bỏ ' : 'Đã thêm ') + item.node.name + (has ? ' khỏi segment.' : ' vào segment.'));
   }
 
   // Mảnh nằm dưới điểm bấm (gần camera nhất), hoặc null.
@@ -836,7 +865,7 @@
         drag.y = event.clientY;
       } else if (press) {
         if (Math.hypot(event.clientX - press.startX, event.clientY - press.startY) > 4) press.moved = true;
-      } else if (pickMode) {
+      } else if (pickMode || segPick) {
         hoverPick(event);
       }
     });
@@ -859,6 +888,7 @@
         var finished = press;
         press = null;
         if (pickMode && finished && !finished.moved) pickAt(event); // bấm (không kéo) thì đặt thứ tự
+        else if (segPick && finished && !finished.moved) segPickAt(event);
       }
     });
     canvas.addEventListener('pointercancel', function () { drag = null; press = null; });
@@ -3451,6 +3481,7 @@
     var seg = segSelectedObject();
     tlForm.hidden = !seg;
     tlEmpty.hidden = !!seg;
+    if (segPick && (!seg || segSelectedIds().length !== 1)) setSegPick(false);
     // Thẻ kiểu animation chỉ bấm được khi có segment đang chọn.
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       button.disabled = !seg;
@@ -5293,6 +5324,7 @@
   tabTree.addEventListener('click', function () { setObjectTab('tree', true); });
   tabSteps.addEventListener('click', function () { setObjectTab('steps', true); });
   clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
+  document.getElementById('tl-pick3d').addEventListener('click', function () { setSegPick(!segPick); });
   undoButton.addEventListener('click', undoSteps);
   clearButton.addEventListener('click', function () { stepOps.clear(); });
   reverseButton.addEventListener('click', function () { stepOps.reverse(); });

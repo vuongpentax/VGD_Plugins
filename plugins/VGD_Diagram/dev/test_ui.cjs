@@ -2400,6 +2400,23 @@ function check(name, ok) {
       check('Cấu kiện: Shift + bấm ô cuối chọn cả khoảng từ ô đầu đến ô cuối', (await segRa()).members.length === nBoxes, JSON.stringify((await segRa()).members));
       await memberBoxes.nth(1).click({ modifiers: ['Shift'] });
       check('Cấu kiện: Shift + bấm ô giữa (đang chọn) bỏ chọn khoảng từ ô cuối tới ô giữa', (await segRa()).members.length === 1, JSON.stringify((await segRa()).members));
+      // Chọn trên 3D: bấm cấu kiện thì thêm, bấm lại thì bỏ
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+      check('Chọn trên 3D: mặc định tắt', (await page.locator('#tl-pick3d').getAttribute('aria-pressed')) === 'false');
+      await page.locator('#tl-pick3d').click();
+      check('Chọn trên 3D: bật thì nút sáng và khung 3D có hướng dẫn', (await page.locator('#tl-pick3d').getAttribute('aria-pressed')) === 'true' && (await page.locator('#view-msg').textContent()).includes('segment'));
+      await clickPart(0);
+      check('Chọn trên 3D: bấm một cấu kiện thì thêm vào segment', (await segRa()).members.length === 1, JSON.stringify((await segRa()).members));
+      await clickPart(1);
+      check('Chọn trên 3D: bấm cấu kiện thứ hai thì có hai', (await segRa()).members.length === 2);
+      await clickPart(0);
+      check('Chọn trên 3D: bấm lại cấu kiện đầu thì bỏ khỏi segment', (await segRa()).members.length === 1);
+      await page.locator('#tl-pick3d').click();
+      await clickPart(2);
+      check('Chọn trên 3D: tắt rồi thì bấm 3D không đổi segment', (await segRa()).members.length === 1);
       await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
         { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'drop' }] }));
       await page.waitForTimeout(150);
