@@ -1,17 +1,17 @@
 # Graph Report - VGD_Package  (2026-12-04)
 
 ## Corpus Check
-- 24 files · ~9,033 words
+- 25 files · ~9,473 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: .woff2 2, (none) 1)
 
 ## Summary
-- 204 nodes · 278 edges · 20 communities (16 shown, 4 thin omitted)
+- 210 nodes · 283 edges · 21 communities (17 shown, 4 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 4 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `eb87777d`
+- Built from commit: `ef10ffd8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -34,18 +34,19 @@
 - UI::HtmlDialog
 - VGD::Pack::Adapters::EnscapeFiles
 - .write
+- test_dialog.cjs
 
 ## God Nodes (most connected - your core abstractions)
 1. `VGD::Pack::Collector` - 14 edges
 2. `VGD::Pack::Research::EnscapeInspector` - 11 edges
-3. `VGD::Pack::Compatibility` - 10 edges
-4. `VGD::Pack::UI` - 10 edges
+3. `VGD::Pack::UI` - 10 edges
+4. `VGD::Pack::Compatibility` - 10 edges
 5. `UI::HtmlDialog` - 9 edges
 6. `VGD::Pack::Asset` - 8 edges
 7. `VGD Package` - 7 edges
-8. `Sketchup` - 6 edges
+8. `VGD Package 0.2.0-beta.2 — Bản thử` - 6 edges
 9. `UI` - 6 edges
-10. `start()` - 6 edges
+10. `Sketchup` - 6 edges
 
 ## Surprising Connections (you probably didn't know these)
 - None detected - all connections are within the same source files.
@@ -53,10 +54,10 @@
 ## Import Cycles
 - None detected.
 
-## Communities (20 total, 4 thin omitted)
+## Communities (21 total, 4 thin omitted)
 
 ### Community 0 - "VGD::Pack::UI"
-Cohesion: 0.17
+Cohesion: 0.19
 Nodes (5): UI, UI::Menu, VGD, VGD::Pack, VGD::Pack::UI
 
 ### Community 1 - "VGD::Pack::Compatibility"
@@ -89,7 +90,7 @@ Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), wri
 
 ### Community 8 - "VGD Package 0.2.0-beta.1 — Bản thử"
 Cohesion: 0.29
-Nodes (6): Chức năng hiện tại, Cài đặt, Kiểm thử, Tương thích API, Tải lại code, VGD Package 0.2.0-beta.1 — Bản thử
+Nodes (6): Chức năng hiện tại, Cài đặt, Kiểm thử, Tương thích API, Tải lại code, VGD Package 0.2.0-beta.2 — Bản thử
 
 ### Community 9 - "Phase 0 — Enscape data findings"
 Cohesion: 0.33
@@ -108,7 +109,7 @@ Cohesion: 0.20
 Nodes (3): Sketchup, Sketchup::Material, Sketchup::Texture
 
 ### Community 16 - "VGD::Pack::Collector"
-Cohesion: 0.30
+Cohesion: 0.26
 Nodes (3): VGD, VGD::Pack, VGD::Pack::Collector
 
 ### Community 18 - "VGD::Pack::Adapters::EnscapeFiles"
@@ -119,6 +120,10 @@ Nodes (4): VGD, VGD::Pack, VGD::Pack::Adapters, VGD::Pack::Adapters::EnscapeFile
 Cohesion: 0.40
 Nodes (3): VGD, VGD::Pack, VGD::Pack::ZipWriter
 
+### Community 20 - "test_dialog.cjs"
+Cohesion: 0.33
+Nodes (3): { chromium }, fail, path
+
 ## Knowledge Gaps
 - **4 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -126,10 +131,10 @@ Nodes (3): VGD, VGD::Pack, VGD::Pack::ZipWriter
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `VGD::Pack::Asset` connect `VGD::Pack::Asset` to `VGD::Pack::Scanner`, `test_scan.rb`?**
-  _High betweenness centrality (0.153) - this node is a cross-community bridge._
+  _High betweenness centrality (0.144) - this node is a cross-community bridge._
 - **Should `test_collect.rb` be split into smaller, more focused modules?**
   _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
 - **Why does `UI` connect `VGD::Pack::UI` to `UI::HtmlDialog`, `Sketchup`?**
-  _High betweenness centrality (0.108) - this node is a cross-community bridge._
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Should `test_scan.rb` be split into smaller, more focused modules?**
   _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
