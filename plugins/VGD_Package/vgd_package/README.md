@@ -1,6 +1,6 @@
-# VGD Package 0.2.0-beta.1 — Bản thử
+# VGD Package 0.2.0-beta.2 — Bản thử
 
-**0.2.0-beta.1 (nút Collect).** Thêm nút **Collect**: gom texture của model vào thư mục `maps` do người dùng chọn (kèm tùy chọn xuất `maps.zip` để gửi sang máy khác). Gom gồm: texture màu nền và PBR của SketchUp, texture nhúng trong .skp (xuất ra file), file map phụ Enscape (đường dẫn trong `Enscape.Material`) và ảnh map phụ Enscape nhúng (`Enscape.TextureData`). Có file `maps/_vgd_collect.json` ghi danh sách. Quy tắc: file trùng tên trong `maps` bị ghi đè; nếu hai file *khác nội dung* trùng tên thì hỏi ghi đè hay thêm số thứ tự; file thiếu trên máy này được bỏ qua và báo. **Không sửa model và chưa đổi đường dẫn map Enscape**: chưa chứng minh được Enscape tải lại map khi đổi đường dẫn, nên bước đó chờ có người thử với Enscape thật. Texture của SketchUp nằm sẵn trong file .skp nên không cần đổi đường dẫn. Kiểm tra tự động: `ruby test/test_collect.rb` (dữ liệu giả, cấu trúc Enscape dựng theo `research/PHASE0_ENSCAPE_FINDINGS.md`), `ruby test/test_scan.rb`, `ruby test/test_reload.rb`. **Chưa thử trong SketchUp thật, chưa thử với Enscape thật, chưa có test Chromium cho nút mới.** Bản thử, chưa phát hành.
+**0.2.0-beta.2 (nút Collect; beta.1 + thêm test giao diện Chromium).** Thêm nút **Collect**: gom texture của model vào thư mục `maps` do người dùng chọn (kèm tùy chọn xuất `maps.zip` để gửi sang máy khác). Gom gồm: texture màu nền và PBR của SketchUp, texture nhúng trong .skp (xuất ra file), file map phụ Enscape (đường dẫn trong `Enscape.Material`) và ảnh map phụ Enscape nhúng (`Enscape.TextureData`). Có file `maps/_vgd_collect.json` ghi danh sách. Quy tắc: file trùng tên trong `maps` bị ghi đè; nếu hai file *khác nội dung* trùng tên thì hỏi ghi đè hay thêm số thứ tự; file thiếu trên máy này được bỏ qua và báo. **Không sửa model và chưa đổi đường dẫn map Enscape**: chưa chứng minh được Enscape tải lại map khi đổi đường dẫn, nên bước đó chờ có người thử với Enscape thật. Texture của SketchUp nằm sẵn trong file .skp nên không cần đổi đường dẫn. Kiểm tra tự động: `ruby test/test_collect.rb` (dữ liệu giả, cấu trúc Enscape dựng theo `research/PHASE0_ENSCAPE_FINDINGS.md`), `ruby test/test_scan.rb`, `ruby test/test_reload.rb`, `node test/test_dialog.cjs` (Chromium: nút Collect, công tắc zip, không có thanh cuộn dọc). **Chưa thử trong SketchUp thật, chưa thử với Enscape thật.** Bản thử, chưa phát hành.
 
 Trước đó, **0.1.9 (theme chung đầy đủ)**, chỉ đổi giao diện; chi tiết bên dưới.
 
@@ -14,7 +14,7 @@ Plugin độc lập cho SketchUp 2022 trở lên. Phiên bản này có lớp nh
 
 ## Cài đặt
 
-Cài gói RBZ 0.2.0-beta.1 qua Extension Manager (bản 0.1.3 đã xác minh riêng; từ 0.1.9 trở đi chưa xác minh trong SketchUp); artifact không nằm trong thư mục source này. Mở tại Extensions → VGD → VGD Package → Mở VGD Package.
+Cài gói RBZ 0.2.0-beta.2 qua Extension Manager (bản 0.1.3 đã xác minh riêng; từ 0.1.9 trở đi chưa xác minh trong SketchUp); artifact không nằm trong thư mục source này. Mở tại Extensions → VGD → VGD Package → Mở VGD Package.
 
 ## Chức năng hiện tại
 

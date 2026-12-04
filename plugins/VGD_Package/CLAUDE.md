@@ -18,6 +18,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 - Tải lại code: `ruby test/test_reload.rb` (chạy từ `plugins/VGD_Package`; giả lập SketchUp, kiểm tra mục menu, không nhân đôi giao diện, lỗi file giữ bản đang chạy).
 - Gom texture, đọc map phụ Enscape và zip: `ruby test/test_collect.rb` (dữ liệu giả; cấu trúc Enscape chưa đối chiếu Enscape thật).
+- Giao diện: `node test/test_dialog.cjs` (Chromium, giả lập `sketchup`; cần Playwright).
 - Quét và tương thích API: `ruby test/test_scan.rb` (giả lập SketchUp; kiểm tra `Compatibility`, `Asset`, `Scanner`, adapter texture).
 - Theo `vgd_package/README.md` đã kiểm tra cú pháp JavaScript, cấu trúc RBZ, tài nguyên giao diện và SHA-256; chưa chạy smoke test trong SketchUp.
 - Khi thêm hoặc sửa chức năng, ghi rõ cách kiểm tra đã dùng và phần chưa xác minh.
