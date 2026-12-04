@@ -6,7 +6,7 @@
   'use strict';
   var host = null, S = null, A = null;
   var TOOLS = ['line', 'polyline', 'rect', 'circle', 'arc', 'dim', 'text', 'level'];
-  var GOOD = '#2F7BFF', BAD = '#E5484D', INK = '#6B7A99';
+  var ST = (function () { var cs = getComputedStyle(document.documentElement), o = {}; ['good', 'bad', 'ok-close', 'note'].forEach(function (k) { o[k] = cs.getPropertyValue('--st-' + k).trim(); }); return o; })(), GOOD = ST.good, BAD = ST.bad, INK = ST.note;
   var opt = {line: {ortho: false}, polyline: {ortho: false}, dim: {ortho: false}, text: {h: 250}, level: {z: null}};
   var tool = null, pts = [], target = null, note = '', promptToken = 0, prompting = false;
   var NAMES = {line: 'Nét', poly: 'Đa tuyến', circle: 'Đường tròn', arc: 'Cung', text: 'Chữ', dim: 'Kích thước', mark: 'Cốt cao độ'};
@@ -244,7 +244,7 @@
   function ghost() {
     var g = [], p = target && target.p; if (!tool) return g;
     pts.forEach(function (q) { g.push({t: 'dot', p: q, color: GOOD, r: 4}); });
-    if (p) g.push({t: 'dot', p: p, color: target.close ? '#2FA84F' : GOOD, r: target.close ? 7 : 5});
+    if (p) g.push({t: 'dot', p: p, color: target.close ? ST['ok-close'] : GOOD, r: target.close ? 7 : 5});
     if (!p || !pts.length) return g;
     var a = pts[0];
     if (tool === 'line') { g.push({t: 'line', a: pts[0], b: p, color: GOOD, width: 2}); g.push({t: 'text', p: p, text: r1(dist(pts[0], p)) + ' mm'}); }

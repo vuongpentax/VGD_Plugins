@@ -1,3 +1,8 @@
+/* Màu bản vẽ: khớp bộ tag mẫu của VGD BIM, KHÔNG đổi theo theme sáng / tối. Đây là nơi duy nhất giữ mã màu hex của giao diện; CSS dùng var(--st-...), JS đọc bằng getComputedStyle (xem COLORS ở plan_view.js, elevation_view.js, section_view.js). */
+:root {
+  --st-column: #66DD00; --st-beam: #00AABA; --st-wall: #FF9966; --st-slab: #BA3300; --st-ceiling: #9900FF; --st-stair: #FFBA00; --st-door: #FF7766; --st-window: #CCBAED; --st-grid: #BA00CC; --st-suobj: #8A93A0; --st-section: #D9534F; --st-footing: #999999; --st-roof: #FF6600; --st-purlin: #B8860B; --st-glass: #3FA9DC; --st-room: #8E6BBF; --st-geom: #666666;
+  --st-good: #2F7BFF; --st-bad: #E5484D; --st-ok: #1FA84F; --st-ok-close: #2FA84F; --st-warn: #F5A524; --st-guide: #00A6D6; --st-note: #6B7A99; --st-purlin-edit: #B07A00; --st-white: #FFFFFF;
+}
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; }
@@ -15,17 +20,17 @@ main .form.wide { grid-column: 1 / -1; max-width: 900px; }
 .issues { margin: 0 0 8px; padding-left: 18px; color: var(--vgd-danger); font-size: 12px; max-height: 90px; overflow-y: auto; }
 .issues:empty { display: none; }
 svg#plan2 { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan2 .axis { stroke: #BA00CC; stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .6; }
+svg#plan2 .axis { stroke: var(--st-grid); stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .6; }
 svg#plan2 .ghost { fill: transparent; stroke: var(--vgd-muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan2 .ghost:hover { stroke: var(--vgd-accent); fill: var(--vgd-tint); }
-svg#plan2 .col { fill: #66DD00; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; fill-opacity: .85; }
+svg#plan2 .col { fill: var(--st-column); stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; fill-opacity: .85; }
 svg#plan2 .col.sel { stroke: var(--vgd-accent); stroke-width: 3; }
 svg#plan2 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; pointer-events: none; }
 table.axes select { width: 100%; height: 28px; }
 table.axes td.note { color: var(--vgd-muted); font-size: 11px; white-space: nowrap; }
 #col-editor label { display: flex; margin: 6px 0; }
 #col-editor select { flex: 1; }
-.form { overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+.form { overflow-y: auto; padding-right: 4px; }
 .preview { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 fieldset { border: 1px solid var(--vgd-border); border-radius: 6px; background: var(--vgd-surface); margin: 0 0 12px; padding: 8px 12px 12px; }
 legend { font-weight: 700; padding: 0 6px; }
@@ -51,8 +56,8 @@ table.axes input.name { width: 60px; text-align: center; font-weight: 700; }
 table.axes td.pos { color: var(--vgd-muted); white-space: nowrap; text-align: right; }
 table.axes button.del { width: 28px; padding: 0; }
 svg#plan { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan .axis { stroke: #BA00CC; stroke-width: 1.2; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; }
-svg#plan .bubble { stroke: #BA00CC; stroke-width: 1.2; fill: var(--vgd-surface); vector-effect: non-scaling-stroke; }
+svg#plan .axis { stroke: var(--st-grid); stroke-width: 1.2; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; }
+svg#plan .bubble { stroke: var(--st-grid); stroke-width: 1.2; fill: var(--vgd-surface); vector-effect: non-scaling-stroke; }
 svg#plan text { fill: var(--vgd-text); font-weight: 700; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
 svg#plan .node { fill: var(--vgd-accent); }
 .summary { margin: 8px 0; min-height: 1.4em; }
@@ -63,40 +68,40 @@ footer { padding: 6px 16px; border-top: 1px solid var(--vgd-border); background:
 @media (max-width: 800px) { main { grid-template-columns: 1fr; overflow-y: auto; } }
 
 svg#plan3 { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan3 .axis { stroke: #BA00CC; stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
+svg#plan3 .axis { stroke: var(--st-grid); stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
 svg#plan3 .span { fill: transparent; stroke: var(--vgd-muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan3 .span:hover { stroke: var(--vgd-accent); fill: var(--vgd-tint); }
-svg#plan3 .beam { fill: #00AABA; fill-opacity: .8; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
+svg#plan3 .beam { fill: var(--st-beam); fill-opacity: .8; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan3 .beam.sel { stroke: var(--vgd-accent); stroke-width: 3; }
-svg#plan3 .colref { fill: #66DD00; fill-opacity: .7; stroke: var(--vgd-muted); vector-effect: non-scaling-stroke; pointer-events: none; }
+svg#plan3 .colref { fill: var(--st-column); fill-opacity: .7; stroke: var(--vgd-muted); vector-effect: non-scaling-stroke; pointer-events: none; }
 svg#plan3 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; pointer-events: none; }
 
 
 svg#plan4 { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan4 .axis { stroke: #BA00CC; stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
+svg#plan4 .axis { stroke: var(--st-grid); stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
 svg#plan4 .span { fill: transparent; stroke: var(--vgd-muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan4 .span:hover { stroke: var(--vgd-accent); fill: var(--vgd-tint); }
-svg#plan4 .wall { fill: #FF9966; fill-opacity: .85; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
+svg#plan4 .wall { fill: var(--st-wall); fill-opacity: .85; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan4 .wall.sel { stroke: var(--vgd-accent); stroke-width: 3; }
-svg#plan4 .colref { fill: #66DD00; fill-opacity: .7; stroke: var(--vgd-muted); vector-effect: non-scaling-stroke; pointer-events: none; }
+svg#plan4 .colref { fill: var(--st-column); fill-opacity: .7; stroke: var(--vgd-muted); vector-effect: non-scaling-stroke; pointer-events: none; }
 svg#plan4 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; pointer-events: none; }
 
 svg#plan5 { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan5 .axis { stroke: #BA00CC; stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
+svg#plan5 .axis { stroke: var(--st-grid); stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
 svg#plan5 .cellghost { fill: transparent; stroke: var(--vgd-muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan5 .cellghost:hover { stroke: var(--vgd-accent); fill: var(--vgd-tint); }
 svg#plan5 .cell { stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; fill-opacity: .55; }
-svg#plan5 .cell.slab { fill: #BA3300; }
-svg#plan5 .cell.ceiling { fill: #9900FF; }
+svg#plan5 .cell.slab { fill: var(--st-slab); }
+svg#plan5 .cell.ceiling { fill: var(--st-ceiling); }
 svg#plan5 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; pointer-events: none; }
 
 svg#plan6 { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan6 .axis { stroke: #BA00CC; stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
+svg#plan6 .axis { stroke: var(--st-grid); stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .45; }
 svg#plan6 .cellghost { fill: transparent; stroke: var(--vgd-muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan6 .cellghost:hover { stroke: var(--vgd-accent); fill: var(--vgd-tint); }
 svg#plan6 .cell { stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; fill-opacity: .55; }
-svg#plan6 .cell.slab { fill: #BA3300; }
-svg#plan6 .cell.ceiling { fill: #9900FF; }
+svg#plan6 .cell.slab { fill: var(--st-slab); }
+svg#plan6 .cell.ceiling { fill: var(--st-ceiling); }
 svg#plan6 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; pointer-events: none; }
 
 table.axes td.num { text-align: right; padding-right: 12px; }
@@ -104,13 +109,13 @@ table.axes td.num { text-align: right; padding-right: 12px; }
 #all-table { max-width: 720px; }
 
 svg#plan7 { flex: 1; min-height: 220px; width: 100%; background: var(--vgd-surface); border: 1px solid var(--vgd-border); border-radius: 6px; }
-svg#plan7 .axis { stroke: #BA00CC; stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .4; }
-svg#plan7 .wallbase { fill: #FF9966; fill-opacity: .55; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
+svg#plan7 .axis { stroke: var(--st-grid); stroke-width: 1; stroke-dasharray: 14 3 2 3; fill: none; vector-effect: non-scaling-stroke; opacity: .4; }
+svg#plan7 .wallbase { fill: var(--st-wall); fill-opacity: .55; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
 svg#plan7 .wallbase:hover { fill-opacity: .85; }
 svg#plan7 .wallbase.sel { stroke: var(--vgd-accent); stroke-width: 3; }
-svg#plan7 .door { fill: #FF7766; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
-svg#plan7 .window { fill: #CCBAED; stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
-svg#plan7 .colref { fill: #66DD00; fill-opacity: .7; stroke: var(--vgd-muted); vector-effect: non-scaling-stroke; pointer-events: none; }
+svg#plan7 .door { fill: var(--st-door); stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
+svg#plan7 .window { fill: var(--st-window); stroke: var(--vgd-text); vector-effect: non-scaling-stroke; cursor: pointer; }
+svg#plan7 .colref { fill: var(--st-column); fill-opacity: .7; stroke: var(--vgd-muted); vector-effect: non-scaling-stroke; pointer-events: none; }
 svg#plan7 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; pointer-events: none; }
 #opening-list .oprow { display: grid; grid-template-columns: 1fr 110px auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 #opening-list .oprow select, #opening-list .oprow input[type=number] { width: 100%; }
@@ -118,7 +123,7 @@ svg#plan7 text { fill: var(--vgd-muted); font-size: 11px; text-anchor: middle; p
 /* Tab Mặt bằng: bố cục theo cửa sổ mặt bằng của VTBim */
 main.plan-tab { display: flex; flex-direction: column; gap: 0; padding: 0; }
 main.plan-tab[hidden] { display: none; }
-.pv-top { display: flex; align-items: center; gap: 2px; padding: 3px 8px; border-bottom: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow-x: auto; scrollbar-width: none; }
+.pv-top { display: flex; align-items: center; gap: 2px; padding: 3px 8px; border-bottom: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow-x: auto; }
 .pv-sep { width: 1px; height: 22px; background: var(--vgd-border); margin: 0 5px; flex: none; }
 .pv-grp { display: inline-flex; gap: 1px; }
 .pv-grow { flex: 1; }
@@ -133,14 +138,14 @@ main.plan-tab[hidden] { display: none; }
 .pv-menu[hidden] { display: none; }
 .pv-menu label { display: flex; margin: 0; padding: 4px 12px; }
 .pv-menu label:hover { background: var(--vgd-tint); }
-.pv-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 4px 8px 0; background: var(--vgd-bg); border-bottom: 1px solid var(--vgd-border); overflow-x: auto; scrollbar-width: none; }
+.pv-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 4px 8px 0; background: var(--vgd-bg); border-bottom: 1px solid var(--vgd-border); overflow-x: auto; }
 .pv-tab { height: 26px; padding: 0 12px; border: 1px solid var(--vgd-border); border-bottom: 0; border-radius: 5px 5px 0 0; background: var(--vgd-elevated); color: var(--vgd-muted); white-space: nowrap; }
 .pv-tab[aria-selected=true] { height: 28px; background: var(--vgd-surface); color: var(--vgd-text); font-weight: 700; }
 .pv-mid { flex: 1; min-height: 0; display: flex; }
-.pv-side { flex: none; width: 70px; display: flex; flex-direction: column; padding: 2px 0; border-right: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.pv-side { flex: none; width: 70px; display: flex; flex-direction: column; padding: 2px 0; border-right: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow-y: auto; overflow-x: hidden; }
 .pv-side-grp { display: grid; grid-template-columns: repeat(2, 30px); gap: 1px; justify-content: center; padding: 0 0 4px; border-bottom: 1px solid var(--vgd-border); }
 .pv-side-grp > i { grid-column: 1 / -1; font: 10px sans-serif; font-style: normal; color: var(--vgd-muted); padding: 3px 4px 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-props { flex: none; width: 210px; padding: 8px 10px; border-right: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow-y: auto; scrollbar-width: thin; }
+.pv-props { flex: none; width: 210px; padding: 8px 10px; border-right: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow-y: auto; }
 .pv-props[hidden] { display: none; }
 .pv-props h3 { margin: 0 0 4px; font-size: 12px; color: var(--vgd-muted); font-weight: 600; }
 .pv-ptitle { margin: 0 0 6px; font-weight: 700; }
@@ -170,7 +175,7 @@ main.plan-tab[hidden] { display: none; }
 .pv-key-msg.warn { color: var(--vgd-muted); }
 .pv-key-src { color: var(--vgd-muted); font-size: 11px; white-space: nowrap; }
 .pv-keys-foot { margin-top: 8px; text-align: right; }
-.pv-options { display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--vgd-border); background: var(--vgd-tint); overflow-x: auto; scrollbar-width: none; }
+.pv-options { display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-bottom: 1px solid var(--vgd-border); background: var(--vgd-tint); overflow-x: auto; }
 .pv-options[hidden] { display: none; }
 .pv-options b { color: var(--vgd-accent-strong); white-space: nowrap; }
 .pv-options label { margin: 0; gap: 4px; white-space: nowrap; font-size: 12px; }
@@ -183,7 +188,7 @@ main.plan-tab[hidden] { display: none; }
 .pv-issues { margin: 0; padding-left: 16px; font-size: 11px; color: var(--vgd-danger); }
 .pv-dim-input { position: absolute; z-index: 25; height: 24px; padding: 0 6px; text-align: center; border: 2px solid var(--vgd-accent); }
 .pv-dim-input.bad { border-color: var(--vgd-danger); }
-.pv-browser { flex: none; width: 220px; padding: 6px 4px 8px 6px; border-right: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow: auto; scrollbar-width: thin; }
+.pv-browser { flex: none; width: 220px; padding: 6px 4px 8px 6px; border-right: 1px solid var(--vgd-border); background: var(--vgd-surface); overflow: auto; }
 .pv-browser[hidden] { display: none; }
 .pb-head { display: flex; flex-direction: column; gap: 4px; padding: 0 4px 6px; }
 .pb-head h3 { margin: 0; font-size: 12px; color: var(--vgd-muted); font-weight: 600; }
@@ -201,10 +206,10 @@ main.plan-tab[hidden] { display: none; }
 .pb-count { flex: none; margin: 0 4px; font-size: 10px; color: var(--vgd-muted); }
 .pb-empty { margin: 8px 4px; font-size: 12px; color: var(--vgd-muted); }
 
-.layers-editor { margin-top: 8px; padding: 8px; border: 1px solid var(--vgd-border, #ccc); border-radius: 6px; }
+.layers-editor { margin-top: 8px; padding: 8px; border: 1px solid var(--vgd-border); border-radius: 6px; }
 .layers-head { margin-bottom: 6px; font-weight: 600; }
-.layers-sum { margin-top: 6px; color: var(--vgd-muted, #666); }
-.layers-sum.error { color: var(--vgd-danger, #c0392b); }
+.layers-sum { margin-top: 6px; color: var(--vgd-muted); }
+.layers-sum.error { color: var(--vgd-danger); }
 /* Móng của tầng: móng băng, bảng gán loại móng cho từng cột (gói dòng, không làm rộng bảng tầng) */
 #level-footing-editor label.footing-strip { display: inline-flex; align-items: center; gap: 4px; margin: 8px 10px 0 0; }
 #footing-assign { margin-top: 8px; }
@@ -213,21 +218,21 @@ main.plan-tab[hidden] { display: none; }
 button.layers-btn { white-space: nowrap; }
 /* Chọn đỉnh lưới cho đường bao mái theo đường bao */
 .roof-pick { display: block; width: 100%; max-width: 420px; height: auto; margin: 6px 0; }
-.roof-pick-axis { stroke: var(--vgd-border, #bbb); stroke-width: 12; stroke-dasharray: 60 60; }
-.roof-pick-name { fill: var(--vgd-muted, #666); }
-.roof-pick-area { fill: var(--vgd-tint, rgba(180, 137, 99, .18)); stroke: var(--vgd-accent, #b48963); stroke-width: 28; stroke-linejoin: round; }
-.roof-pt { fill: var(--vgd-surface, #fff); stroke: var(--vgd-accent, #b48963); stroke-width: 18; cursor: pointer; }
-.roof-pt.on { fill: var(--vgd-accent, #b48963); }
+.roof-pick-axis { stroke: var(--vgd-border); stroke-width: 12; stroke-dasharray: 60 60; }
+.roof-pick-name { fill: var(--vgd-muted); }
+.roof-pick-area { fill: var(--vgd-tint); stroke: var(--vgd-accent); stroke-width: 28; stroke-linejoin: round; }
+.roof-pt { fill: var(--vgd-surface); stroke: var(--vgd-accent); stroke-width: 18; cursor: pointer; }
+.roof-pt.on { fill: var(--vgd-accent); }
 .roof-pt:hover, .roof-pt:focus { stroke-width: 36; outline: none; }
-.roof-pick-num { fill: #fff; pointer-events: none; font-weight: 600; }
+.roof-pick-num { fill: var(--st-white); pointer-events: none; font-weight: 600; }
 
 /* Ribbon theo tab (kiểu Revit): hàng tab, rồi các nhóm có tên với nhãn dưới nút */
 .pv-ribbon { background: var(--vgd-surface); border-bottom: 1px solid var(--vgd-border); }
-.pv-rb-tabs { display: flex; gap: 2px; padding: 2px 8px 0; border-bottom: 1px solid var(--vgd-border); overflow-x: auto; scrollbar-width: none; }
+.pv-rb-tabs { display: flex; gap: 2px; padding: 2px 8px 0; border-bottom: 1px solid var(--vgd-border); overflow-x: auto; }
 .pv-rb-tab { padding: 3px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; background: transparent; color: var(--vgd-muted); cursor: pointer; font: inherit; font-size: 12px; transition: background-color 150ms, color 150ms; }
 .pv-rb-tab[aria-selected="true"] { background: var(--vgd-elevated); color: var(--vgd-text); border-color: var(--vgd-border); font-weight: 600; }
 .pv-rb-body { background: var(--vgd-elevated); }
-.pv-rb-panel { display: flex; align-items: stretch; gap: 0; padding: 3px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; height: 54px; box-sizing: border-box; }
+.pv-rb-panel { display: flex; align-items: stretch; gap: 0; padding: 3px 8px; overflow-x: auto; overflow-y: hidden; height: 54px; box-sizing: border-box; }
 .pv-rb-panel[hidden] { display: none; }
 .pv-rb-grp { display: flex; flex-direction: column; align-items: center; padding: 0 8px; border-right: 1px solid var(--vgd-border); }
 .pv-rb-btns { display: flex; flex-wrap: wrap; gap: 1px; align-items: center; justify-content: center; flex: 1; }
@@ -235,7 +240,7 @@ button.layers-btn { white-space: nowrap; }
 .pv-side[hidden] { display: none; }
 
 /* View Control Bar: thanh nhỏ ngay dưới khung vẽ mặt bằng */
-.pv-viewbar { display: flex; align-items: center; gap: 12px; padding: 2px 8px; border-top: 1px solid var(--vgd-border); background: var(--vgd-surface); font-size: 12px; overflow-x: auto; scrollbar-width: none; }
+.pv-viewbar { display: flex; align-items: center; gap: 12px; padding: 2px 8px; border-top: 1px solid var(--vgd-border); background: var(--vgd-surface); font-size: 12px; overflow-x: auto; }
 .pv-vb-item { display: inline-flex; align-items: center; gap: 4px; color: var(--vgd-muted); white-space: nowrap; }
 .pv-vb-item select { height: 22px; font-size: 12px; }
 .pv-vb-btn { height: 22px; padding: 0 8px; border: 1px solid var(--vgd-border); border-radius: 4px; background: transparent; color: var(--vgd-text); cursor: pointer; font: inherit; font-size: 12px; transition: background-color 150ms, border-color 150ms; }
@@ -269,7 +274,7 @@ button.layers-btn { white-space: nowrap; }
 .pb-rename { flex: 1; min-width: 0; height: 22px; font-size: 12px; }
 
 /* Phòng của tầng (H8): thẻ phòng, lưới ô để chọn */
-#level-rooms-editor .room-card { border: 1px solid var(--vgd-border, #ccc); border-radius: 6px; padding: 8px; margin: 8px 0; }
+#level-rooms-editor .room-card { border: 1px solid var(--vgd-border); border-radius: 6px; padding: 8px; margin: 8px 0; }
 #level-rooms-editor .room-cells { border-collapse: separate; border-spacing: 3px; margin: 6px 0; }
 #level-rooms-editor .room-cell { min-width: 56px; padding: 4px 6px; font-size: 11px; }
-#level-rooms-editor .room-cell.on { background: var(--vgd-accent, #8E6BBF); color: #fff; }
+#level-rooms-editor .room-cell.on { background: var(--vgd-accent); color: var(--vgd-on-accent); }

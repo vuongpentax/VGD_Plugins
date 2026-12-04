@@ -28,6 +28,21 @@ const F=JSON.parse(execFileSync('ruby',[path.resolve(__dirname,'ui_fixture.rb')]
 
   ok((await calls('ready')).length===1,'mở cửa sổ: giao diện báo ready cho Ruby một lần');
   await receive('state',F.state);await receive('preview',F.preview);
+  // ---- Chuẩn theme chung: bộ điều khiển, nút gạt 40 x 22, màu chỉ qua token (--vgd-*, --st-*) ----
+  {const fs=require('fs'),dir=path.resolve(__dirname,'../runtime/vgd_structure/html');
+   const std=await page.evaluate(()=>({links:[...document.querySelectorAll('link[rel=stylesheet]')].map(l=>l.getAttribute('href')),cls:document.getElementById('both').className,dur:getComputedStyle(document.getElementById('both')).transitionDuration,
+     tok:['column','beam','wall','slab','ceiling','stair','door','window','grid','suobj','section','footing','roof','purlin','glass','room','geom','good','bad','ok','ok-close','warn','guide','note','purlin-edit','white'].filter(k=>!/^#[0-9a-fA-F]{6}$/.test(getComputedStyle(document.documentElement).getPropertyValue('--st-'+k).trim()))}));
+   const box=await page.locator('#both').boundingBox();
+   ok(std.links.includes('vgd-theme/vgd-controls.css')&&std.cls.includes('vgd-switch-input')&&Math.round(box.width)===40&&Math.round(box.height)===22,'tùy chọn Ký hiệu hai đầu trục là nút gạt chung 40 x 22 (vgd-controls.css đã nạp)');
+   ok(/^0\.18s(, 0\.18s)*$/.test(std.dur),'nút gạt chạy hiệu ứng 180 ms');
+   ok(std.tok.length===0,'đủ token màu bản vẽ --st-* trong style.css'+(std.tok.length?': thiếu '+std.tok.join(','):''));
+   const css=fs.readFileSync(path.join(dir,'style.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/:root\s*\{[^}]*\}/,'');
+   const cssHex=(css.match(/#[0-9a-fA-F]{3,8}\b/g)||[]).filter(h=>!/^#000[0-9a-f]$/i.test(h));
+   ok(cssHex.length===0,'style.css: màu hex chỉ nằm ở khối :root (--st-*), còn lại dùng token'+(cssHex.length?': '+cssHex.join(','):''));
+   const pv=fs.readFileSync(path.join(dir,'plan_view.js'),'utf8'),at=k=>pv.indexOf("if (visible."+k+") section(");
+   ok(at('glass')>at('beam')&&at('glass')>at('footing')&&at('glass')<at('wall'),'thứ tự vẽ mặt bằng: vách kính phủ lên dầm (dầm treo dưới sàn), dưới tường');
+   const bad=[];for(const f of ['plan_view.js','plan_edit.js','plan_modify.js','plan_notes.js','plan_section.js','elevation_view.js','section_view.js','marks2d.js'])if(/#[0-9a-fA-F]{3,8}\b/.test(fs.readFileSync(path.join(dir,f),'utf8')))bad.push(f);
+   ok(bad.length===0,'JS vẽ bản vẽ không còn mã màu hex (đọc từ --st-*)'+(bad.length?': '+bad.join(','):''));}
   ok(JSON.stringify(await names('x'))==='["1","2","3","4"]' && JSON.stringify(await names('y'))==='["A","B","C"]','bảng trục: 4 trục đứng 1-4 và 3 trục ngang A-C');
   ok(JSON.stringify(await spans('x'))==='["0","4200","4200","4200"]' && JSON.stringify(await positions('x'))==='["0","4200","8400","12600"]','nhịp và vị trí cộng dồn đúng; trục đầu không sửa được nhịp');
   ok(await page.locator('#axes-x tr:nth-child(2) td:nth-child(2) input').isDisabled(),'ô nhịp của trục đầu bị khóa (luôn 0)');

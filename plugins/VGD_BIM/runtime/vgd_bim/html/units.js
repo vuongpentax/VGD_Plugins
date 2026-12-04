@@ -32,13 +32,13 @@ function number(value,digits=1){
   const trimmed=(frac||'').replace(/0+$/,'');
   return groupDigits(whole)+(trimmed?workSettings().decimal_separator+trimmed:'');
 }
-const LEN_KEYS=new Set(['lenX','lenY','lenZ']);
+const LEN_KEYS=new Set(['lenX','lenY','lenZ','elev_origin','elev_level']); // chiều dài đổi theo đơn vị; hai cột cao độ có thể âm (dưới cốt 0 / dưới sàn tầng)
 const AREA_KEYS=new Set(['areaXZ','areaXY','areaFace','areaProjected']);
 // Giá trị của cột theo đơn vị đang dùng (cột không có đơn vị đổi được thì giữ nguyên).
 function scaledValue(key,value){return LEN_KEYS.has(key)?toUnit(value):AREA_KEYS.has(key)?toArea(value):key==='volume'?toVolume(value):value;}
 function digitsFor(key){
   const s=workSettings();
-  if(key.startsWith('len'))return s.length_digits;
+  if(key.startsWith('len')||LEN_KEYS.has(key))return s.length_digits;
   if(AREA_KEYS.has(key))return s.area_digits;
   if(key==='volume')return s.volume_digits;
   if(key==='price'||key==='total'||key==='calc_total'||key==='mat_price'||key==='mat_cost')return s.currency==='VND'?0:2;

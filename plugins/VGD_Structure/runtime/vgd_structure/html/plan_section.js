@@ -5,7 +5,7 @@
   'use strict';
   var host = null, A = null;
   var tool = null, pts = [], target = null, note = '';
-  var COLOR = '#D9534F';
+  var ST = (function () { var cs = getComputedStyle(document.documentElement), o = {}; ['good', 'section'].forEach(function (k) { o[k] = cs.getPropertyValue('--st-' + k).trim(); }); return o; })(), COLOR = ST.section;
 
   function lvl() { return A.level(); }
   function box() { var l = lvl(); if (!l.sections) l.sections = {}; return l.sections; }
@@ -53,12 +53,12 @@
   function ghost() {
     var g = [];
     if (!tool) return g;
-    if (pts.length === 1 && target) g.push({t: 'line', a: pts[0], b: target.p, color: '#2F7BFF', width: 3});
+    if (pts.length === 1 && target) g.push({t: 'line', a: pts[0], b: target.p, color: ST.good, width: 3});
     if (pts.length === 2) {
-      g.push({t: 'line', a: pts[0], b: pts[1], color: '#2F7BFF', width: 3});
-      if (target) { var n = normalOf(pts[0], pts[1]), m = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2], side = ((target.p[0] - pts[0][0]) * n[0] + (target.p[1] - pts[0][1]) * n[1]) >= 0 ? 1 : -1; g.push({t: 'line', a: m, b: [m[0] + n[0] * 600 * side, m[1] + n[1] * 600 * side], color: '#2F7BFF', width: 3}); }
-    } else if (target && pts.length === 0) g.push({t: 'dot', p: target.p, color: '#2F7BFF', r: 5});
-    pts.forEach(function (p) { g.push({t: 'dot', p: p, color: '#2F7BFF', r: 5}); });
+      g.push({t: 'line', a: pts[0], b: pts[1], color: ST.good, width: 3});
+      if (target) { var n = normalOf(pts[0], pts[1]), m = [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2], side = ((target.p[0] - pts[0][0]) * n[0] + (target.p[1] - pts[0][1]) * n[1]) >= 0 ? 1 : -1; g.push({t: 'line', a: m, b: [m[0] + n[0] * 600 * side, m[1] + n[1] * 600 * side], color: ST.good, width: 3}); }
+    } else if (target && pts.length === 0) g.push({t: 'dot', p: target.p, color: ST.good, r: 5});
+    pts.forEach(function (p) { g.push({t: 'dot', p: p, color: ST.good, r: 5}); });
     return g;
   }
 

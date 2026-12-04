@@ -4,7 +4,7 @@ if(!deps)throw Error('Set VGD_NODE_MODULES');
 const {chromium}=require(path.join(deps,'playwright'));
 const assert=(v,m)=>{if(!v)throw Error(m)};
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,ignoreDefaultArgs:['--hide-scrollbars']});
  try{
   const page=await browser.newPage({viewport:{width:760,height:760}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -79,6 +79,17 @@ const assert=(v,m)=>{if(!v)throw Error(m)};
   await page.click('#theme');const chosen=systemDark?'light':'dark';assert(await page.evaluate(()=>document.documentElement.getAttribute('data-theme'))===chosen,'Theme toggle missing');
   await page.reload();assert(await page.evaluate(()=>document.documentElement.getAttribute('data-theme'))===chosen,'Theme choice not remembered');
   await page.locator('#tab-smart').focus();await page.keyboard.press('ArrowDown');assert(await page.locator('#tab-font').getAttribute('aria-selected')==='true','Keyboard tabs missing');
+  await nav('smart');await page.waitForTimeout(300);
+  const kit=await page.evaluate(()=>{const e=document.getElementById('sd.do_h'),r=e.getBoundingClientRect(),main=document.querySelector('main'),c=getComputedStyle(main),h2=getComputedStyle(document.querySelector('.function-panel:not([hidden]) h2'));
+   return {vgdUi:document.body.classList.contains('vgd-ui'),w:r.width,h:r.height,dur:getComputedStyle(e).transitionDuration,left:parseFloat(getComputedStyle(e,'::after').left),checked:e.checked,scrollable:main.scrollHeight>main.clientHeight,bar:main.offsetWidth-main.clientWidth-parseFloat(c.borderLeftWidth)-parseFloat(c.borderRightWidth),h2:h2.fontSize}});
+  assert(kit.vgdUi,'Body needs class vgd-ui for the shared controls');
+  assert(Math.abs(kit.w-40)<.5&&Math.abs(kit.h-22)<.5,'Switch must be 40x22: '+kit.w+'x'+kit.h);
+  assert(/^0\.18s(, 0\.18s)*$/.test(kit.dur)&&kit.checked&&kit.left===20,'Switch effect 180ms and handle at 20px when on: '+JSON.stringify(kit));
+  assert(kit.scrollable&&kit.bar===0,'Main must scroll without a vertical scrollbar: '+JSON.stringify(kit));
+  assert(kit.h2==='12px','Compact section title must stay 12px: '+kit.h2);
+  await page.locator('[id="sd.do_h"]').uncheck();await page.waitForTimeout(300);
+  assert(await page.evaluate(()=>parseFloat(getComputedStyle(document.getElementById('sd.do_h'),'::after').left))===2,'Switch handle must slide back to 2px when off');
+  await page.locator('[id="sd.do_h"]').check();
   const out=path.resolve(__dirname,'../outputs');fs.mkdirSync(out,{recursive:true});
   for(const theme of ['light','dark']) for(const [width,height] of [[760,760],[740,740],[540,700],[360,600]]){
    await page.setViewportSize({width,height});await page.evaluate(t=>{VGDTheme.apply(t);VGD.mountScope()},theme);

@@ -26,10 +26,6 @@ const DIALOGS = [
   'plugins/VGD_Transform/runtime/vgd_transform/html/index.html',
 ];
 
-// Ngoại lệ đã biết (in ra rõ, không tính đạt hay lỗi): hộp thoại tự chặn chuột phải cả trong ô nhập bằng mã riêng.
-// VGD Diagram đang tạm dừng nên chưa sửa; gỡ khỏi danh sách này khi sửa xong.
-const INPUT_MENU_EXCEPTIONS = ['plugins/VGD_Diagram/runtime/vgd_diagram/ui/dialog.html'];
-
 (async () => {
   const browser = await chromium.launch();
   let pass = 0;
@@ -62,11 +58,7 @@ const INPUT_MENU_EXCEPTIONS = ['plugins/VGD_Diagram/runtime/vgd_diagram/ui/dialo
     if (info.field === null) {
       console.log('SKIP ' + relative + ': không có ô nhập sẵn trong trang (ô tạo động chưa kiểm)');
     } else {
-      if (INPUT_MENU_EXCEPTIONS.includes(relative) && info.field === true) {
-        console.log('BIẾT TRƯỚC ' + relative + ': chuột phải trong ô nhập bị chặn bởi mã riêng của plugin (ngoại lệ đã ghi, chưa sửa)');
-      } else {
-        check(relative + ': chuột phải trong ô nhập KHÔNG bị chặn (giữ Sao chép / Dán)', info.field === false, JSON.stringify(info));
-      }
+      check(relative + ': chuột phải trong ô nhập KHÔNG bị chặn (giữ Sao chép / Dán)', info.field === false, JSON.stringify(info));
       check(relative + ': ô nhập vẫn bôi chữ được (user-select: text)', info.fieldSelect === 'text', JSON.stringify(info));
     }
     await page.close();

@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VGD Center · Bản xem trước</title>
   <link rel="stylesheet" href="vgd-theme/vgd-theme.css">
+  <link rel="stylesheet" href="vgd-theme/vgd-controls.css">
   <style>
     /* Colours and fonts come from vgd-theme/vgd-theme.css; only Center-specific tokens are listed here. */
     :root { --bg:var(--vgd-bg);--surface:var(--vgd-surface);--elevated:var(--vgd-elevated);--border:var(--vgd-border);--text:var(--vgd-text);--muted:var(--vgd-muted);--accent:var(--vgd-accent);--accent-strong:var(--vgd-accent-strong);--tint:var(--vgd-tint);--danger:var(--vgd-danger);--success:var(--vgd-success);--on-accent:var(--vgd-on-accent);}
+    /* Mã QR cần nền trắng để máy quét đọc được, ở cả hai theme. */
+    :root { --qr-paper:#FFFFFF; }
     :root, :root[data-theme="light"] { --tile:#f0ede8;--donate-accent:#a67c58;--logo-face:#f7f7f5;--logo-outline:#a47d5c;--success-soft:rgba(80,114,71,.13);--success-border:rgba(80,114,71,.5);--accent-line:rgba(142,107,76,.3);--accent-glow:rgba(142,107,76,.055);--accent-glow-soft:rgba(142,107,76,.04);--shadow:0 18px 48px rgba(37,31,25,.11);}
     :root[data-theme="dark"] { --tile:#242220;--donate-accent:#a67c58;--logo-face:#1e1e1e;--logo-outline:#c8a98a;--success-soft:rgba(168,198,157,.14);--success-border:rgba(168,198,157,.5);--accent-line:rgba(180,137,99,.35);--accent-glow:rgba(180,137,99,.05);--accent-glow-soft:rgba(180,137,99,.04);--shadow:0 18px 48px rgba(0,0,0,.28);}
     @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tile:#242220;--donate-accent:#a67c58;--logo-face:#1e1e1e;--logo-outline:#c8a98a;--success-soft:rgba(168,198,157,.14);--success-border:rgba(168,198,157,.5);--accent-line:rgba(180,137,99,.35);--accent-glow:rgba(180,137,99,.05);--accent-glow-soft:rgba(180,137,99,.04);--shadow:0 18px 48px rgba(0,0,0,.28);} }
@@ -43,7 +46,7 @@
     .donate-title{display:flex;align-items:center;gap:5px;color:var(--donate-accent);font-size:10px;font-weight:700;letter-spacing:.01em}
     .donate-title svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .donate-qr-button{display:block;padding:0;border:0;border-radius:4px;background:transparent;cursor:zoom-in}
-    .donate-qr{display:block;width:122px;height:122px;border:1px solid var(--donate-accent);border-radius:4px;background:#fff}
+    .donate-qr{display:block;width:122px;height:122px;border:1px solid var(--donate-accent);border-radius:4px;background:var(--qr-paper)}
     .donate-lightbox{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:22px;background:rgba(0,0,0,.72)}
     .donate-lightbox.open{display:grid}
     .donate-lightbox-panel{position:relative;width:min(430px,90vw);padding:12px;border:1px solid var(--donate-accent);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
@@ -57,7 +60,7 @@
     .page.active{display:block}
     .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:17px}
     .eyebrow{margin:0 0 4px;color:var(--accent-strong);font-size:9px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
-    h1{margin:0;font-size:22px;line-height:1.2;letter-spacing:-.02em}
+    .vgd-ui h1{margin:0;font-weight:700;font-size:22px;line-height:1.2;letter-spacing:-.02em}
     .page-intro{margin:6px 0 0;color:var(--muted);font-size:12px}
     .button-row{display:flex;align-items:center;gap:8px}
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 12px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-weight:650;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
@@ -151,10 +154,6 @@
     .setting-value{color:var(--accent-strong);font-size:10px;font-weight:650;text-align:right}
     .toggle{position:relative;width:34px;height:19px;flex:none;border:1px solid var(--accent);border-radius:10px;background:var(--tint);cursor:pointer}
     .toggle:after{content:"";position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:var(--accent-strong)}
-    .switch{position:relative;display:inline-flex;width:34px;height:19px;flex:none;border:1px solid var(--border);border-radius:10px;background:var(--elevated);cursor:pointer}
-    .switch:after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--muted);transition:transform .16s,background .16s}
-    .switch.on{border-color:var(--accent);background:var(--tint)}
-    .switch.on:after{transform:translateX(15px);background:var(--accent-strong)}
     .footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;border-top:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:10px}
     .footer-left{display:flex;align-items:center;gap:8px;min-width:0}
     .footer-left .status-dot{width:6px;height:6px}
@@ -177,7 +176,7 @@
   </style>
   <link rel="stylesheet" href="manager/manager.css">
 </head>
-<body>
+<body class="vgd-ui">
   <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
     <symbol id="brand-logo" viewBox="0 0 180 180"><path d="M90 18 153 54 90 89Z" fill="var(--accent-strong)"/><path d="M53 131 90 152V162L53 141Z" fill="var(--accent-strong)"/><path d="M90 18 27 54V126L90 162C126 149 153 129 153 101V54Z" fill="none" stroke="var(--logo-outline)" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M90 18V89L153 54M27 54 90 89V162M53 99V141L90 162M53 99 90 120V152" fill="none" stroke="var(--logo-outline)" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></symbol>
@@ -309,7 +308,7 @@
             <div class="mgr-ver-row">
               <label><span>Từ bản</span> <select id="mgrSrc"></select></label>
               <label><span>Sang bản</span> <select id="mgrDst"></select></label>
-              <label class="mgr-opt"><input type="checkbox" id="mgrOverwrite"> <span>Ghi đè nếu plugin đã tồn tại ở bản đích</span></label>
+              <label class="mgr-opt"><input type="checkbox" class="vgd-switch-input" id="mgrOverwrite"> <span>Ghi đè nếu plugin đã tồn tại ở bản đích</span></label>
             </div>
             <div class="mgr-toolbar">
               <input type="text" id="mgrMQ">
@@ -340,7 +339,7 @@
             </div>
             <div class="setting-row">
               <div><strong>Tự động cập nhật VGD Center</strong><span>Tự kiểm tra và cài bản VGD Center stable mới khi mở SketchUp.</span></div>
-              <button type="button" class="switch" id="autoUpdateToggle" role="switch" aria-checked="true" aria-label="Tự động cập nhật VGD Center"></button>
+              <button type="button" class="vgd-switch" id="autoUpdateToggle" role="switch" aria-checked="true" aria-label="Tự động cập nhật VGD Center"></button>
             </div>
             <div class="center-update-row settings-update-row">
               <div><strong id="centerUpdateTitle">Cập nhật VGD Center</strong><span id="centerUpdateStatus">Đang kiểm tra phiên bản mới…</span><small id="centerLastCheck">Lần kiểm tra cập nhật Center gần nhất: Chưa kiểm tra</small></div>
@@ -493,7 +492,6 @@
         installAllButton.disabled = pendingInstalls === 0;
         installAllButton.querySelector('span').textContent = pendingInstalls ? tr(`Cài tất cả (${pendingInstalls})`, `Install all (${pendingInstalls})`) : tr('Đã cài đủ', 'All installed');
         document.getElementById('centerVersionSetting').textContent = currentState.version || '—';
-        document.getElementById('autoUpdateToggle').classList.toggle('on', settings.auto_update !== false);
         document.getElementById('autoUpdateToggle').setAttribute('aria-checked', settings.auto_update !== false ? 'true' : 'false');
         document.querySelectorAll('[data-language]').forEach(button => button.setAttribute('aria-pressed', button.dataset.language === (settings.language || 'vi') ? 'true' : 'false'));
         renderCenterUpdate();
@@ -630,7 +628,7 @@
       document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDonateQr(); });
       document.getElementById('syncBtn').addEventListener('click', () => requestNative('refresh_catalog'));
       document.getElementById('autoUpdateToggle').addEventListener('click', () => {
-        const currentlyEnabled = !document.getElementById('autoUpdateToggle').classList.contains('on');
+        const currentlyEnabled = document.getElementById('autoUpdateToggle').getAttribute('aria-checked') !== 'true';
         requestNative('set_auto_update', currentlyEnabled);
       });
       document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', () => requestNative('set_language', button.dataset.language)));

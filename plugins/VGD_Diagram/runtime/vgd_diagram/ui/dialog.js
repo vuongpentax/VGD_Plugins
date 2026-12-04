@@ -2,8 +2,7 @@
 // Ruby gọi VGD.onTree / onScene / onSuggested / onExport / onToast / onError; giao diện gọi sketchup.<tên>(JSON).
 (function () {
   'use strict';
-  // Chặn menu chuột phải của trình duyệt (View page source, Inspect...). Chuột phải dành cho tính năng của plugin; menu riêng của segment tự mở trong tlLanes.
-  document.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+  // Menu chuột phải của trình duyệt do vgd-theme.js chặn (giữ trong ô nhập để Sao chép / Dán); menu riêng của segment tự mở trong tlLanes.
 
   var MAX_ORDER = 9999;
   var EXPLODE = 0.9;      // hệ số đẩy cụm ra khỏi tâm mô hình khi tách tự động (xem explodeDistance)

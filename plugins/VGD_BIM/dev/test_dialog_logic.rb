@@ -284,6 +284,24 @@ eye, target, up = cam.set_args
 ok('chọn nhiều dòng: camera nhìn vào tâm hộp bao thế giới của các đối tượng đã chọn (501,5; 20,5; 0,5), không phải tọa độ cục bộ gần gốc',
    target == [501.5, 20.5, 0.5] && up == [0.0, 0.0, 1.0] && pm.active_view.assigned.equal?(cam))
 ok('chọn nhiều dòng: mắt lùi sau tâm theo hướng nhìn cũ (cùng x, z với tâm, y nhỏ hơn)', eye[0] == 501.5 && eye[2] == 0.5 && eye[1] < 20.5)
+# Chuột phải vào dòng (menu của bảng): chọn dòng nhưng không đổi camera (quiet); lệnh Thu phóng tới món thì đổi camera dù có quiet hay không
+saved_view = cam.set_args.map(&:dup)
+pd.table_select({'indexes' => [1], 'quiet' => true})
+ok('chọn dòng kiểu quiet (chuột phải): SketchUp vẫn chọn đúng đối tượng', pm.selection.to_a == [pents[1]])
+ok('chọn dòng kiểu quiet: camera không đổi dù công tắc Thu phóng đối tượng đang bật', cam.set_args == saved_view)
+pd.table_select({'indexes' => [0], 'quiet' => false})
+ok('chọn dòng không quiet: vẫn thu phóng như trước (công tắc bật)', cam.set_args != saved_view)
+pd.table_select({'indexes' => [1], 'quiet' => true})
+pd.instance_variable_get(:@table_options)[:zoom] = false
+before_zoom = cam.set_args.map(&:dup)
+pd.table_zoom({'indexes' => [0, 2]})
+ok('Thu phóng tới món: thu phóng tới các dòng đã chọn dù công tắc Thu phóng đối tượng đang tắt', cam.set_args != before_zoom && cam.set_args[1] == [501.5, 20.5, 0.5])
+ok('Thu phóng tới món: không đổi lựa chọn trong SketchUp', pm.selection.to_a == [pents[1]])
+bad_zoom = ->(payload) { begin; pd.table_zoom(payload); nil; rescue StandardError => e; e.message; end }
+ok('Thu phóng tới món: chỉ số dòng không có trong bảng bị từ chối', bad_zoom.call({'indexes' => [99]}).to_s.include?('Bảng đã cũ'))
+ok('Thu phóng tới món: danh sách trống bị từ chối', !bad_zoom.call({'indexes' => []}).nil?)
+pd.instance_variable_get(:@table_options)[:zoom] = true
+pd.table_select({'indexes' => [0, 2], 'field' => 'instance'})
 # Ngữ cảnh lúc quét được nhớ: bấm dòng con làm active_path đổi, nhưng dựng lại bảng vẫn dùng ngữ cảnh lúc quét
 parent.define_singleton_method(:transformation) { Geom::Transformation.new([5, 0, 0]) }
 other_parent.define_singleton_method(:transformation) { Geom::Transformation.new([7, 0, 0]) }

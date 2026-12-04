@@ -1,17 +1,17 @@
-# Graph Report - VGD_BIM  (2026-12-02)
+# Graph Report - VGD_BIM  (2026-12-03)
 
 ## Corpus Check
-- 178 files · ~321,252 words
+- 183 files · ~332,816 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: .css 4, (none) 2, .woff2 2)
 
 ## Summary
-- 3853 nodes · 6588 edges · 287 communities (159 shown, 128 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 211 edges (avg confidence: 0.88)
+- 3990 nodes · 6828 edges · 308 communities (165 shown, 143 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 231 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `181d2b6b`
+- Built from commit: `bc6f9143`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,11 +21,11 @@
 - rename.js
 - tag_auto.js
 - app.js
-- .run
+- .normalize
 - units.js
 - View
 - images.js
-- node
+- VGD::BIM::XlsxFormulas
 - .normalize
 - test_tag_folders.rb
 - test_image_actions.rb
@@ -42,9 +42,9 @@
 - Kiểm thử
 - VGD::BIM::Table
 - VGD::BIM::UI::ImageActions
-- VGD::BIM::FolderRules
+- VGD::BIM::TagRules
 - message
-- renderGrid
+- Quy tắc riêng
 - Sketchup::ComponentInstance
 - TestGroup
 - VGD::BIM::RoomDetect
@@ -84,11 +84,11 @@
 - VGD::BIM
 - test_table_report.rb
 - Hướng dẫn kiểm tra VGD BIM trên SketchUp (bản 1.1.1-beta.24)
-- VGD::BIM::Formula
+- VGD::BIM::Quantity
 - VGD::BIM::Images
 - VGD::BIM::VgdId
 - .selection_changed
-- VGD::BIM::Rooms
+- .table_build
 - test_capture.rb
 - test_front.rb
 - View
@@ -101,7 +101,7 @@
 - test_loader_menu.rb
 - Sketchup::Camera
 - VGD::BIM::RoomVolume
-- toggleSide
+- .part_of
 - Sketchup::Group
 - LevelModel
 - VGD::BIM::Data
@@ -118,7 +118,7 @@
 - Probe
 - VGD::BIM
 - VGD::BIM::CheckRules
-- .register
+- test_ui_context.cjs
 - VGD::BIM::StructureSource
 - DimBox
 - UI
@@ -171,7 +171,6 @@
 - EditEnt
 - IdEnt
 - OrderModel
-- VGD::BIM::Levels
 - FakeDefinition
 - FakeInstance
 - VGD::BIM
@@ -217,100 +216,121 @@
 - VGD::BIM
 - Sketchup
 - FComponent
-- .write
+- toolbar
 - test_bim.rb
 - Axes
 - Sketchup::AttrDict
-- RenameEnt
+- FBounds
 - ShiftTransform
 - Sketchup
 - UI
 - FTag
 - .tm_isolate
 - test_paste_keys.rb
-- Sketchup
+- VGD::BIM::XlsxReader
 - VGD::BIM::UI::TagPaintRunner
 - 4. Ba trạng thái dữ liệu
-- .entities
+- .run
 - FakeEntities
 - FakeInst
 - VGD
-- VGD::BIM::TagRules
-- VGD::BIM::LegacyMigration
-- VGD::BIM
+- .validate
+- VGD::BIM::Locale
+- test_ui_elevation.cjs
 - 78. Recommended User Workflow
 - RELEASE_NOTES_v1.1.1.md
 - i18n.js
 - VGD_BIM — Đặc tả gốc (v0.1)
 - test_xlsx_formulas.rb
-- VGD::BIM::Sidecar
-- .table_assign_codes
+- VGD::BIM::SheetLock
+- VGD::BIM::ObjectCode
 - Geom
-- .tag_state
+- .suggest
 - VGD::BIM::Front
 - VGD::BIM::RoomDetectProbe
 - ToggleStub
-- test_rename_window.rb
+- data_bridge.rb
 - UI::HtmlDialog
 - VGD::BIM::PhotoSettings
 - Sketchup::Selection
 - test_room_openings.rb
 - Sketchup::Group
+- .table_set_elevation
 - .build
-- FakeEntity
+- VGD
 - RenameStub
 - FakeLayers
 - FakeMaterials
 - FakeModel
 - VGD::BIM::RoomOpenings
-- PickEnt
+- VGD
 - Geom
 - Geom::BoundingBox
 - UI::Toolbar
 - FakeInstance
 - FakeGroup
 - Sketchup
-- VGD::BIM::UI::SelectionObserver
-- test_preset_custom.rb
-- VGD::BIM::UI::Dialog
-- VGD
-- VGD
+- .normalize
 - test_sheet_lock.rb
-- VGD::BIM::ClipboardImage
+- .register
 - RELEASE_NOTES_v1.1.2.md
+- VGD::BIM::FolderRules
 - VGD
 - Geom::Point3d
+- VGD::BIM::Formula::Parser
+- VGD
+- VGD
+- VGD
+- VGD::BIM::Formula
+- Geom::Transformation
+- Sketchup::Group
+- VGD::BIM::ClipboardImage
+- PickEnt
+- test_elevation.rb
+- FakeDialog
+- test_rename_window.rb
+- Sketchup
+- VGD::BIM
+- .write
+- FakeModel
+- VGD::BIM::TagCatalog
+- VGD::BIM::UI::Dialog
+- FakeEntity
+- VGD::BIM::UI::SelectionObserver
+- RenameEnt
+- Sketchup
+- VGD::BIM::Xlsx::Styles
 - VGD
 - VGD
 
 ## God Nodes (most connected - your core abstractions)
-1. `VGD::BIM::UI::Dialog` - 142 edges
-2. `node()` - 59 edges
+1. `VGD::BIM::UI::Dialog` - 144 edges
+2. `node()` - 61 edges
 3. `VGD::BIM::UI::TagManager` - 57 edges
-4. `tableView()` - 48 edges
-5. `VGD::BIM::UI::TagPaintTool` - 47 edges
-6. `Kiểm thử` - 47 edges
-7. `call()` - 42 edges
-8. `Quy tắc riêng` - 37 edges
-9. `VGD::BIM::Table` - 36 edges
-10. `button()` - 34 edges
+4. `Kiểm thử` - 51 edges
+5. `tableView()` - 51 edges
+6. `Quy tắc riêng` - 50 edges
+7. `VGD::BIM::UI::TagPaintTool` - 49 edges
+8. `call()` - 44 edges
+9. `VGD::BIM::Table` - 38 edges
+10. `renderGrid()` - 38 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Bản 1.1.1-beta.15: đã kiểm tra tự động` --references--> `renderGrid()`  [INFERRED]
-  VALIDATION.md → runtime/vgd_bim/html/app.js
 - `Bản 1.1.1-beta.18: đã kiểm tra tự động` --references--> `foldText()`  [INFERRED]
+  VALIDATION.md → runtime/vgd_bim/html/app.js
+- `Bản 1.1.1-beta.15: đã kiểm tra tự động` --references--> `renderGrid()`  [INFERRED]
   VALIDATION.md → runtime/vgd_bim/html/app.js
 - `Cấu trúc` --references--> `tagEditor()`  [INFERRED]
   CLAUDE.md → runtime/vgd_bim/html/tag_auto.js
 - `Quy tắc riêng` --references--> `Overlay`  [INFERRED]
   CLAUDE.md → dev/test_overlay.rb
-- `Quy tắc riêng` --references--> `calcUnit()`  [INFERRED]
+- `Quy tắc riêng` --references--> `bridgePanel()`  [INFERRED]
   CLAUDE.md → runtime/vgd_bim/html/app.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (287 total, 128 thin omitted)
+## Communities (308 total, 143 thin omitted)
 
 ### Community 1 - "SPECIFICATION.md"
 Cohesion: 0.02
@@ -325,12 +345,12 @@ Cohesion: 0.06
 Nodes (64): acceptTagDrop(), AUTO_BASED, AUTO_SCOPE, autoTagCard(), byName(), catalogCard(), catalogState, closeStyleMenu() (+56 more)
 
 ### Community 4 - "app.js"
-Cohesion: 0.05
-Nodes (60): advancedKeys, BRIDGE_STATUS, bridgeOptions(), CALC_SOURCES, calcDigits(), calcNeeds(), calcUnit(), CATEGORY_LABELS (+52 more)
+Cohesion: 0.04
+Nodes (67): advancedKeys, BRIDGE_STATUS, CALC_SOURCES, calcDigits(), calcNeeds(), calcUnit(), CATEGORY_LABELS, cellText() (+59 more)
 
-### Community 5 - ".run"
-Cohesion: 0.06
-Nodes (19): VGDBIMNativeTest, VGD, VGD::BIM, VGD::BIM::Schema, VGD, VGD::BIM, VGD::BIM::Converter, VGD (+11 more)
+### Community 5 - ".normalize"
+Cohesion: 0.20
+Nodes (6): VGD, VGD::BIM, VGD::BIM::Schema, VGD, VGD::BIM, VGD::BIM::MappingRules
 
 ### Community 6 - "units.js"
 Cohesion: 0.07
@@ -344,13 +364,13 @@ Nodes (13): Ent, Geom, Geom::Point3d, Helper, Model, RootTransform, Sel, Sketchu
 Cohesion: 0.06
 Nodes (57): bindImageTarget(), capturePayload(), captureState, closePhotoPop(), closePreviewBoard(), eyeIcon(), fillImages(), guarded() (+49 more)
 
-### Community 9 - "node"
+### Community 9 - "VGD::BIM::XlsxFormulas"
 Cohesion: 0.20
-Nodes (28): badge(), call(), card(), cell(), dimensions(), displayValue(), editMapping(), editRule() (+20 more)
+Nodes (4): VGD, VGD::BIM, VGD::BIM::XlsxFormulas, VGD::BIM::XlsxFormulas::Sheet
 
 ### Community 10 - ".normalize"
-Cohesion: 0.07
-Nodes (14): VGD, VGD::BIM, VGD::BIM::MeasureProbe, VGD::BIM::MeasureProbe::Context, VGD::BIM::MeasureProbe::Part, VGD, VGD::BIM, VGD::BIM::Measure (+6 more)
+Cohesion: 0.32
+Nodes (3): VGD, VGD::BIM, VGD::BIM::Settings
 
 ### Community 11 - "test_tag_folders.rb"
 Cohesion: 0.05
@@ -358,7 +378,7 @@ Nodes (15): FFolder, FModel, FTag, FTags, OldTags, Probe, Sketchup, Sketchup::Co
 
 ### Community 12 - "test_image_actions.rb"
 Cohesion: 0.05
-Nodes (15): error_of(), events(), FakeDialog, FakeModel, global_settings_text(), Sketchup, Sketchup::Entity, Sketchup::SelectionObserver (+7 more)
+Nodes (17): error_of(), events(), FakeDialog, FakeModel, global_settings_text(), Sketchup, Sketchup::Entity, Sketchup::SelectionObserver (+9 more)
 
 ### Community 13 - "Geom::Transformation"
 Cohesion: 0.06
@@ -376,14 +396,6 @@ Nodes (7): Sketchup, Sketchup::AppObserver, Sketchup::Color, Sketchup::Face, Ske
 Cohesion: 0.20
 Nodes (3): Sketchup, Sketchup::Edge, Sketchup::Face
 
-### Community 17 - "VGD::BIM::Data"
-Cohesion: 0.24
-Nodes (3): VGD, VGD::BIM, VGD::BIM::Data
-
-### Community 18 - "VGD::BIM::DataBridge"
-Cohesion: 0.08
-Nodes (9): VGD, VGD::BIM, VGD::BIM::DataBridge, VGD::BIM::DataBridge::Error, VGD::BIM::Table::Extras, VGD, VGD::BIM, VGD::BIM::XlsxReader (+1 more)
-
 ### Community 19 - "UI"
 Cohesion: 0.18
 Nodes (3): UI, UI::Command, UI::MenuNode
@@ -392,29 +404,29 @@ Nodes (3): UI, UI::Command, UI::MenuNode
 Cohesion: 0.11
 Nodes (6): VGD, VGD::BIM, VGD::BIM::UI, VGD::BIM::UI::BoundsOverlay, VGD::BIM::UI::BoundsPreview, VGD::BIM::UI::OutlineDrawing
 
-### Community 21 - "VGD::BIM::Xlsx"
-Cohesion: 0.08
-Nodes (9): VGD, VGD::BIM, VGD::BIM::XlsxFormulas, VGD::BIM::XlsxFormulas::Sheet, VGD, VGD::BIM, VGD::BIM::Xlsx, VGD::BIM::Xlsx::Styles (+1 more)
-
 ### Community 22 - "test_table.rb"
 Cohesion: 0.06
-Nodes (14): BoxBounds, BoxEntity, BoxPoint, FakeBox, Sketchup, Sketchup::ComponentInstance, Sketchup::Face, Sketchup::Group (+6 more)
+Nodes (16): BoxBounds, BoxEntity, BoxPoint, FakeBox, FakeOrigin, FakeTransform, Sketchup, Sketchup::ComponentInstance (+8 more)
 
 ### Community 23 - "Kiểm thử"
-Cohesion: 0.05
-Nodes (42): Bản 1.1.1-beta.10: đã kiểm tra tự động, Bản 1.1.1-beta.11: đã kiểm tra tự động, Bản 1.1.1-beta.12: đã kiểm tra tự động, Bản 1.1.1-beta.13: đã kiểm tra tự động, Bản 1.1.1-beta.14: đã kiểm tra tự động, Bản 1.1.1-beta.15: đã kiểm tra tự động, Bản 1.1.1-beta.16: đã kiểm tra tự động, Bản 1.1.1-beta.17: đã kiểm tra tự động (+34 more)
+Cohesion: 0.04
+Nodes (46): Bản 1.1.1-beta.10: đã kiểm tra tự động, Bản 1.1.1-beta.11: đã kiểm tra tự động, Bản 1.1.1-beta.12: đã kiểm tra tự động, Bản 1.1.1-beta.13: đã kiểm tra tự động, Bản 1.1.1-beta.14: đã kiểm tra tự động, Bản 1.1.1-beta.15: đã kiểm tra tự động, Bản 1.1.1-beta.16: đã kiểm tra tự động, Bản 1.1.1-beta.17: đã kiểm tra tự động (+38 more)
 
-### Community 26 - "VGD::BIM::FolderRules"
-Cohesion: 0.16
-Nodes (3): VGD, VGD::BIM, VGD::BIM::FolderRules
+### Community 25 - "VGD::BIM::UI::ImageActions"
+Cohesion: 0.14
+Nodes (4): VGD, VGD::BIM, VGD::BIM::UI, VGD::BIM::UI::ImageActions
+
+### Community 26 - "VGD::BIM::TagRules"
+Cohesion: 0.23
+Nodes (3): VGD, VGD::BIM, VGD::BIM::TagRules
 
 ### Community 27 - "message"
-Cohesion: 0.12
-Nodes (31): activateSheet(), addSheet(), applyRowsLock(), applySheetExclude(), bindSheetDrag(), closeSheetMenu(), deleteSheet(), ensureSheets() (+23 more)
+Cohesion: 0.10
+Nodes (37): activateSheet(), addSheet(), applyRowsLock(), applySheetExclude(), bindSheetDrag(), closeSheetMenu(), deleteSheet(), editHeader() (+29 more)
 
-### Community 28 - "renderGrid"
-Cohesion: 0.15
-Nodes (24): clearRowDrag(), clickRow(), colLabel(), commitManualOrder(), dropRows(), editHeader(), exportColumn(), imageIcon() (+16 more)
+### Community 28 - "Quy tắc riêng"
+Cohesion: 0.12
+Nodes (35): Quy tắc riêng, clearRowDrag(), clickRow(), commitManualOrder(), dropRows(), editCell(), editTargets(), elevationEdit() (+27 more)
 
 ### Community 29 - "Sketchup::ComponentInstance"
 Cohesion: 0.08
@@ -437,12 +449,12 @@ Cohesion: 0.16
 Nodes (3): VGD, VGD::BIM, VGD::BIM::CustomColumns
 
 ### Community 34 - "VGD::BIM::Preset"
-Cohesion: 0.17
+Cohesion: 0.20
 Nodes (3): VGD, VGD::BIM, VGD::BIM::Preset
 
 ### Community 35 - "tableView"
-Cohesion: 0.14
-Nodes (23): applyListOrder(), applyPreset(), buildColumnPanel(), captureTargets(), dropColumn(), ensureProjected(), filteredRows(), flipList() (+15 more)
+Cohesion: 0.21
+Nodes (20): applyListOrder(), applyPreset(), buildColumnPanel(), buildSide(), closeColumns(), closeTablePanel(), dropColumn(), ensureProjected() (+12 more)
 
 ### Community 36 - "test_tags.rb"
 Cohesion: 0.11
@@ -453,8 +465,8 @@ Cohesion: 0.15
 Nodes (9): FakeDefinition, FakeFace, Layer, Loop_, Pt, room_walls(), Shift, Vert (+1 more)
 
 ### Community 38 - "formulaEdit"
-Cohesion: 0.26
-Nodes (13): closeMenu(), commitEdit(), editCell(), editTargets(), formulaEdit(), inlineEdit(), menuEdit(), menuItems() (+5 more)
+Cohesion: 0.21
+Nodes (15): closeCtxMenu(), closeMenu(), commitEdit(), formulaEdit(), inlineEdit(), keyCtxMenu(), menuEdit(), menuItems() (+7 more)
 
 ### Community 39 - "VGD::BIM::Snapshots"
 Cohesion: 0.22
@@ -472,25 +484,21 @@ Nodes (4): Geom, Geom::Point3d, Geom::Transformation, Geom::Vector3d
 Cohesion: 0.15
 Nodes (8): del_world(), excel_world(), FDef, FSel, OldModel, paint_world(), ::UI, world()
 
-### Community 45 - "VGD::BIM::TableReport"
-Cohesion: 0.19
-Nodes (3): VGD, VGD::BIM, VGD::BIM::TableReport
-
 ### Community 47 - "VGD::BIM::Tags"
 Cohesion: 0.18
 Nodes (3): VGD, VGD::BIM, VGD::BIM::Tags
 
 ### Community 48 - "FEnt"
-Cohesion: 0.14
-Nodes (5): FBounds, FBox, FEdge, FEnt, FFace
+Cohesion: 0.13
+Nodes (6): FChild, FEdge, FEnt, FFace, FGroupDef, FOpen
 
 ### Community 49 - "test_dialog_logic.rb"
 Cohesion: 0.12
 Nodes (9): EditLayer, EditLayers, EditMat, EditModel, FakeView, LogicModel, OpeningLayer, RBox (+1 more)
 
 ### Community 51 - "VGD_BIM — Hướng dẫn nhanh"
-Cohesion: 0.12
-Nodes (17): Bóc khối lượng nhanh (Bảng khối lượng), Các cột mới của Bảng khối lượng, Cửa sổ và cập nhật, Cửa sổ Đổi tên, Gắn dữ liệu hạng mục (Thông tin), Gắn tag tự động theo tên, Mặt trước của món (bản thử), Preset, đơn vị và ảnh (nút Preset ở thanh đầu) (+9 more)
+Cohesion: 0.10
+Nodes (20): Bóc khối lượng nhanh (Bảng khối lượng), Các cột mới của Bảng khối lượng, Cửa sổ và cập nhật, Cửa sổ Đổi tên, Gắn dữ liệu hạng mục (Thông tin), Gắn tag tự động theo tên, Hai cột Cao độ (bản thử), Menu chuột phải trong Bảng khối lượng (bản thử) (+12 more)
 
 ### Community 53 - "VGD::BIM::Rename"
 Cohesion: 0.21
@@ -521,8 +529,8 @@ Cohesion: 0.13
 Nodes (3): FakeModel, VGD, VGD::BIM
 
 ### Community 60 - "node"
-Cohesion: 0.18
-Nodes (32): Quy tắc riêng, alignLines(), alignSection(), bridgePanel(), bridgePreview(), button(), capturePanel(), checksPanel() (+24 more)
+Cohesion: 0.14
+Nodes (46): badge(), bridgeOptions(), bridgePanel(), bridgePreview(), button(), call(), capturePanel(), card() (+38 more)
 
 ### Community 61 - "FakeAttrs"
 Cohesion: 0.15
@@ -548,24 +556,20 @@ Nodes (4): build(), payload(), VGD, VGD::BIM
 Cohesion: 0.14
 Nodes (13): 0. Chuẩn bị (làm một lần), 10. Kết thúc: sao lưu và ghi lại, 1. Cài đặt và cơ bản (ưu tiên cao), 2. Bảng khối lượng: sửa dữ liệu và tìm kiếm, 3. Sheet: thêm, kéo đổi chỗ, khóa (ưu tiên cao), 4. Xuất Excel và PDF (ưu tiên cao), 5. Preset (ưu tiên trung bình), 6. Ảnh (ưu tiên trung bình) (+5 more)
 
-### Community 69 - "VGD::BIM::Formula"
-Cohesion: 0.10
-Nodes (9): VGD::BIM::ClipboardImage::Empty, VGD, VGD::BIM, VGD::BIM::Formula, VGD::BIM::Formula::Parser, VGD::BIM::Formula::Undefined, VGD, VGD::BIM (+1 more)
-
-### Community 70 - "VGD::BIM::Images"
-Cohesion: 0.18
-Nodes (3): VGD::BIM::UI, VGD::BIM::UI::Capture, VGD::BIM::Images
+### Community 69 - "VGD::BIM::Quantity"
+Cohesion: 0.26
+Nodes (3): VGD, VGD::BIM, VGD::BIM::Quantity
 
 ### Community 71 - "VGD::BIM::VgdId"
-Cohesion: 0.23
+Cohesion: 0.19
 Nodes (3): VGD, VGD::BIM, VGD::BIM::VgdId
 
 ### Community 72 - ".selection_changed"
-Cohesion: 0.21
+Cohesion: 0.13
 Nodes (4): VGD, VGD::BIM, VGD::BIM::UI, VGD::BIM::UI::SelectionObserver
 
-### Community 73 - "VGD::BIM::Rooms"
-Cohesion: 0.11
+### Community 73 - ".table_build"
+Cohesion: 0.12
 Nodes (3): VGD, VGD::BIM, VGD::BIM::Rooms
 
 ### Community 74 - "test_capture.rb"
@@ -593,24 +597,24 @@ Cohesion: 0.15
 Nodes (9): ALLOWED, {chromium}, {execFileSync}, F, fs, path, {pathToFileURL}, presets (+1 more)
 
 ### Community 80 - "test_ui_images.cjs"
-Cohesion: 0.15
+Cohesion: 0.17
 Nodes (8): {chromium}, {execFileSync}, F, fs, path, {pathToFileURL}, presets, rows
 
 ### Community 81 - "test_ui_sheets.cjs"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (10): {chromium}, {execFileSync}, F, fs, NAMES, path, {pathToFileURL}, presets (+2 more)
 
 ### Community 82 - "VGD::BIM::UI::FrontActions"
-Cohesion: 0.16
+Cohesion: 0.22
 Nodes (4): VGD, VGD::BIM, VGD::BIM::UI, VGD::BIM::UI::FrontActions
 
 ### Community 85 - "VGD::BIM::RoomVolume"
 Cohesion: 0.25
 Nodes (3): VGD, VGD::BIM, VGD::BIM::RoomVolume
 
-### Community 86 - "toggleSide"
-Cohesion: 0.36
-Nodes (9): buildSide(), closeColumns(), closeTablePanel(), markSideButtons(), openSide(), sideKind(), toggleColumns(), toggleExclude() (+1 more)
+### Community 86 - ".part_of"
+Cohesion: 0.24
+Nodes (4): VGD, VGD::BIM, VGD::BIM::MeasureProbe, VGD::BIM::MeasureProbe::Part
 
 ### Community 88 - "LevelModel"
 Cohesion: 0.17
@@ -652,9 +656,9 @@ Nodes (9): Sketchup, Sketchup::ComponentInstance, Sketchup::Face, Sketchup::Grou
 Cohesion: 0.31
 Nodes (3): VGD, VGD::BIM, VGD::BIM::CheckRules
 
-### Community 103 - ".register"
-Cohesion: 0.40
-Nodes (3): VGD, VGD::BIM, VGD::BIM::BridgeProvider
+### Community 103 - "test_ui_context.cjs"
+Cohesion: 0.17
+Nodes (10): {chromium}, {execFileSync}, F, fs, NAMES, path, {pathToFileURL}, presets (+2 more)
 
 ### Community 104 - "VGD::BIM::StructureSource"
 Cohesion: 0.13
@@ -670,7 +674,7 @@ Nodes (3): FakeBounds, Layer, VGD::BIM::Geometry
 
 ### Community 110 - "VGD BIM 1.1.1-beta.38"
 Cohesion: 0.20
-Nodes (8): API, Cài đặt, Dữ liệu lưu trên máy, Kiểm thử, Preset, đơn vị và ảnh, Sử dụng, VGD BIM 1.1.2-beta.4, Ý nghĩa dữ liệu và giới hạn
+Nodes (8): API, Cài đặt, Dữ liệu lưu trên máy, Kiểm thử, Preset, đơn vị và ảnh, Sử dụng, VGD BIM 1.1.2-beta.8, Ý nghĩa dữ liệu và giới hạn
 
 ### Community 111 - "VGD::BIM::MaterialLibrary"
 Cohesion: 0.24
@@ -713,8 +717,8 @@ Cohesion: 0.25
 Nodes (4): {chromium}, fs, path, {pathToFileURL}
 
 ### Community 130 - "VGD::BIM::ModelSettings"
-Cohesion: 0.23
-Nodes (3): VGD, VGD::BIM, VGD::BIM::ModelSettings
+Cohesion: 0.07
+Nodes (15): VGD, VGD::BIM, VGD::BIM::LegacyMigration, VGD, VGD::BIM, VGD::BIM::ModelSettings, VGD, VGD::BIM (+7 more)
 
 ### Community 131 - "VGD::BIM::Scanner"
 Cohesion: 0.28
@@ -736,29 +740,21 @@ Nodes (5): plan_for(), record(), Sketchup, Sketchup::Face, Sketchup::Group
 Cohesion: 0.25
 Nodes (3): VGD, VGD::BIM, VGD::BIM::Rename
 
-### Community 145 - ".shoot"
-Cohesion: 0.16
-Nodes (5): VGD_BIM 1.1.0, VGD, VGD::BIM, VGD::BIM::UI, VGD::BIM::UI::Capture
-
 ### Community 146 - "vgd-theme.js"
 Cohesion: 0.54
 Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), writeSaved()
 
 ### Community 147 - "VGD::BIM::UI::RenameWindow"
-Cohesion: 0.05
-Nodes (17): VGD, VGD::BIM, VGD::BIM::RenameList, menu(), VGD, VGD::BIM, VGD, VGD::BIM (+9 more)
+Cohesion: 0.07
+Nodes (11): VGD, VGD::BIM, VGD::BIM::RenameList, menu(), VGD, VGD::BIM, VGD, VGD::BIM (+3 more)
 
 ### Community 148 - "34. Preset mặc định"
 Cohesion: 0.25
 Nodes (8): 34. Preset mặc định, Kitchen Base, Kitchen Upper, Light, Socket, Switch, Wall Paint, Wardrobe
 
 ### Community 149 - "test_build.rb"
-Cohesion: 0.29
-Nodes (3): FakeMeasure, Lay, Model
-
-### Community 157 - "VGD::BIM::Levels"
-Cohesion: 0.16
-Nodes (3): VGD, VGD::BIM, VGD::BIM::Levels
+Cohesion: 0.18
+Nodes (6): ElevTr, ElevTr::Origin, FakeMeasure, Lay, LevelModel, Model
 
 ### Community 160 - "VGD::BIM"
 Cohesion: 0.29
@@ -777,7 +773,7 @@ Cohesion: 0.29
 Nodes (3): VGD, VGD::BIM, VGD::BIM::Data
 
 ### Community 170 - "VGD::BIM::TagExcel"
-Cohesion: 0.21
+Cohesion: 0.23
 Nodes (3): VGD, VGD::BIM, VGD::BIM::TagExcel
 
 ### Community 171 - "test_sidecar.rb"
@@ -797,8 +793,8 @@ Cohesion: 0.29
 Nodes (7): 14. quantity_method, area, assembly, count, length, manual, volume
 
 ### Community 176 - "Sketchup"
-Cohesion: 0.33
-Nodes (3): Sketchup, Sketchup::ComponentInstance, Sketchup::Face
+Cohesion: 0.22
+Nodes (4): AttrGroup, Sketchup, Sketchup::ComponentInstance, Sketchup::Face
 
 ### Community 182 - "Geom"
 Cohesion: 0.33
@@ -832,9 +828,9 @@ Nodes (3): VGD, VGD::BIM, VGD::BIM::Data
 Cohesion: 0.40
 Nodes (3): Sketchup, Sketchup::Color, Sketchup::Overlay
 
-### Community 203 - ".write"
-Cohesion: 0.31
-Nodes (3): VGD, VGD::BIM, VGD::BIM::Storage
+### Community 203 - "toolbar"
+Cohesion: 0.24
+Nodes (12): alignLines(), alignSection(), captureTargets(), filteredRows(), foldText(), frontManualTargets(), frontPanel(), frontTargets() (+4 more)
 
 ### Community 209 - "Sketchup"
 Cohesion: 0.50
@@ -844,49 +840,53 @@ Nodes (4): Sketchup, Sketchup::ComponentInstance, Sketchup::Face, Sketchup::Grou
 Cohesion: 0.23
 Nodes (3): VGD, VGD::BIM, VGD::BIM::TagTree
 
-### Community 214 - "Sketchup"
-Cohesion: 0.22
-Nodes (6): Sketchup, Sketchup::AppObserver, Sketchup::ComponentInstance, Sketchup::Group, Sketchup::Model, Sketchup::SelectionObserver
+### Community 214 - "VGD::BIM::XlsxReader"
+Cohesion: 0.21
+Nodes (4): VGD, VGD::BIM, VGD::BIM::XlsxReader, VGD::BIM::XlsxReader::Error
 
 ### Community 215 - "VGD::BIM::UI::TagPaintRunner"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (4): VGD, VGD::BIM, VGD::BIM::UI, VGD::BIM::UI::TagPaintRunner
 
 ### Community 216 - "4. Ba trạng thái dữ liệu"
 Cohesion: 0.50
 Nodes (4): 4.1 VGD Native, 4.2 Mapped Data, 4.3 Raw Data, 4. Ba trạng thái dữ liệu
 
-### Community 224 - "VGD::BIM::TagRules"
-Cohesion: 0.23
-Nodes (3): VGD, VGD::BIM, VGD::BIM::TagRules
+### Community 217 - ".run"
+Cohesion: 0.24
+Nodes (4): VGDBIMNativeTest, VGD, VGD::BIM, VGD::BIM::Converter
 
-### Community 225 - "VGD::BIM::LegacyMigration"
-Cohesion: 0.33
-Nodes (3): VGD, VGD::BIM, VGD::BIM::LegacyMigration
+### Community 224 - ".validate"
+Cohesion: 0.38
+Nodes (3): VGD, VGD::BIM, VGD::BIM::Validator
 
-### Community 226 - "VGD::BIM"
-Cohesion: 0.22
-Nodes (4): VGD, VGD::BIM, VGD::BIM::Data, VGD::BIM::Settings
+### Community 225 - "VGD::BIM::Locale"
+Cohesion: 0.24
+Nodes (3): VGD, VGD::BIM, VGD::BIM::Locale
+
+### Community 226 - "test_ui_elevation.cjs"
+Cohesion: 0.17
+Nodes (10): {chromium}, {execFileSync}, F, fs, NAMES, path, {pathToFileURL}, presets (+2 more)
 
 ### Community 227 - "78. Recommended User Workflow"
 Cohesion: 0.67
 Nodes (3): 78. Recommended User Workflow, File VGD, File đối tác
 
-### Community 240 - "VGD::BIM::Sidecar"
-Cohesion: 0.36
-Nodes (3): VGD, VGD::BIM, VGD::BIM::Sidecar
+### Community 240 - "VGD::BIM::SheetLock"
+Cohesion: 0.33
+Nodes (3): VGD, VGD::BIM, VGD::BIM::SheetLock
 
-### Community 241 - ".table_assign_codes"
-Cohesion: 0.29
+### Community 241 - "VGD::BIM::ObjectCode"
+Cohesion: 0.33
 Nodes (3): VGD, VGD::BIM, VGD::BIM::ObjectCode
 
 ### Community 242 - "Geom"
 Cohesion: 0.33
 Nodes (3): Geom, Geom::Point3d, Geom::Transformation
 
-### Community 243 - ".tag_state"
+### Community 243 - ".suggest"
 Cohesion: 0.20
-Nodes (3): VGD, VGD::BIM, VGD::BIM::TagCatalog
+Nodes (6): VGD, VGD::BIM, VGD::BIM::Detector, VGD, VGD::BIM, VGD::BIM::Mapping
 
 ### Community 244 - "VGD::BIM::Front"
 Cohesion: 0.05
@@ -896,25 +896,29 @@ Nodes (12): VGD, VGD::BIM, VGD::BIM::FrontAlign, VGD, VGD::BIM, VGD::BIM::FrontP
 Cohesion: 0.29
 Nodes (3): VGD, VGD::BIM, VGD::BIM::RoomDetectProbe
 
+### Community 247 - "data_bridge.rb"
+Cohesion: 0.40
+Nodes (3): VGD, VGD::BIM, VGD::BIM::DataBridge::Error
+
 ### Community 249 - "VGD::BIM::PhotoSettings"
-Cohesion: 0.24
+Cohesion: 0.31
 Nodes (3): VGD, VGD::BIM, VGD::BIM::PhotoSettings
 
 ### Community 251 - "test_room_openings.rb"
 Cohesion: 0.17
 Nodes (6): FakeDef, FakeModel, Layer, Sketchup, Sketchup::ComponentInstance, Sketchup::Group
 
+### Community 254 - ".table_set_elevation"
+Cohesion: 0.10
+Nodes (10): VGD, VGD::BIM, VGD::BIM::Elevation, VGD, VGD::BIM, VGD::BIM::Levels, VGD, VGD::BIM (+2 more)
+
 ### Community 255 - ".build"
-Cohesion: 0.11
-Nodes (9): VGD, VGD::BIM, VGD::BIM::Locale, VGD, VGD::BIM, VGD::BIM::ReportExporter, VGD, VGD::BIM (+1 more)
+Cohesion: 0.20
+Nodes (6): VGD, VGD::BIM, VGD::BIM::ReportExporter, VGD, VGD::BIM, VGD::BIM::RawScanner
 
 ### Community 261 - "VGD::BIM::RoomOpenings"
 Cohesion: 0.29
 Nodes (3): VGD, VGD::BIM, VGD::BIM::RoomOpenings
-
-### Community 262 - "PickEnt"
-Cohesion: 0.22
-Nodes (4): PickEnt, WDefinition, WEntities, WLocalBounds
 
 ### Community 263 - "Geom"
 Cohesion: 0.29
@@ -924,47 +928,87 @@ Nodes (3): Geom, Geom::Point3d, Geom::Transformation
 Cohesion: 0.50
 Nodes (4): Sketchup, Sketchup::ComponentInstance, Sketchup::Face, Sketchup::Group
 
-### Community 274 - "test_preset_custom.rb"
-Cohesion: 0.33
-Nodes (3): reset_machine!(), VGD, VGD::BIM
-
-### Community 276 - "VGD"
-Cohesion: 0.50
-Nodes (3): VGD, VGD::BIM, VGD::BIM::UI
+### Community 273 - ".normalize"
+Cohesion: 0.19
+Nodes (4): VGD::BIM::MeasureProbe::Context, VGD, VGD::BIM, VGD::BIM::Measure
 
 ### Community 280 - "test_sheet_lock.rb"
 Cohesion: 0.20
 Nodes (3): FakeDefinition, FakeItem, FakeModel
 
-### Community 281 - "VGD::BIM::ClipboardImage"
-Cohesion: 0.33
-Nodes (3): VGD, VGD::BIM, VGD::BIM::ClipboardImage
+### Community 281 - ".register"
+Cohesion: 0.40
+Nodes (3): VGD, VGD::BIM, VGD::BIM::BridgeProvider
 
-### Community 286 - "VGD"
-Cohesion: 0.50
-Nodes (3): VGD, VGD::BIM, VGD::BIM::UI
+### Community 283 - "VGD::BIM::FolderRules"
+Cohesion: 0.17
+Nodes (3): VGD, VGD::BIM, VGD::BIM::FolderRules
 
 ### Community 287 - "VGD"
 Cohesion: 0.50
 Nodes (3): VGD, VGD::BIM, VGD::BIM::UI
 
+### Community 288 - "VGD"
+Cohesion: 0.50
+Nodes (3): VGD, VGD::BIM, VGD::BIM::UI
+
+### Community 290 - "VGD::BIM::Formula"
+Cohesion: 0.27
+Nodes (3): VGD, VGD::BIM, VGD::BIM::Formula
+
+### Community 291 - "Geom::Transformation"
+Cohesion: 0.20
+Nodes (3): Geom, Geom::Point3d, Geom::Transformation
+
+### Community 293 - "VGD::BIM::ClipboardImage"
+Cohesion: 0.20
+Nodes (5): VGD, VGD::BIM, VGD::BIM::ClipboardImage, VGD::BIM::ClipboardImage::Empty, VGD::BIM::Formula::Undefined
+
+### Community 295 - "PickEnt"
+Cohesion: 0.22
+Nodes (4): PickEnt, WDefinition, WEntities, WLocalBounds
+
+### Community 296 - "test_elevation.rb"
+Cohesion: 0.22
+Nodes (4): UI, VGD, VGD::BIM, VGD::BIM::UI
+
+### Community 299 - "Sketchup"
+Cohesion: 0.22
+Nodes (6): Sketchup, Sketchup::AppObserver, Sketchup::ComponentInstance, Sketchup::Group, Sketchup::Model, Sketchup::SelectionObserver
+
+### Community 300 - "VGD::BIM"
+Cohesion: 0.22
+Nodes (4): VGD, VGD::BIM, VGD::BIM::Data, VGD::BIM::Settings
+
+### Community 301 - ".write"
+Cohesion: 0.16
+Nodes (6): reset_machine!(), VGD, VGD::BIM, VGD, VGD::BIM, VGD::BIM::Storage
+
+### Community 303 - "VGD::BIM::TagCatalog"
+Cohesion: 0.25
+Nodes (3): VGD, VGD::BIM, VGD::BIM::TagCatalog
+
+### Community 312 - "VGD"
+Cohesion: 0.50
+Nodes (3): VGD, VGD::BIM, VGD::BIM::UI
+
 ## Knowledge Gaps
-- **128 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **143 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `VGD::BIM::UI::Dialog` connect `VGD::BIM::UI::Dialog` to `VGD::BIM::UI::TagManager`, `.run`, `VGD::BIM::Snapshots`, `.selection_changed`, `VGD::BIM::Rooms`, `VGD::BIM::VgdId`, `VGD::BIM::UI::TagAuto`, `test_front_actions.rb`, `.table_assign_codes`, `VGD::BIM::UI::FrontActions`, `VGD::BIM::UI::RenameWindow`, `VGD::BIM::Front`, `.tag_state`, `VGD::BIM::UI::ImageActions`, `VGD::BIM::Levels`, `VGD::BIM::UI::Dialog`?**
-  _High betweenness centrality (0.169) - this node is a cross-community bridge._
+- **Why does `VGD::BIM::UI::Dialog` connect `VGD::BIM::UI::Dialog` to `VGD::BIM::UI::TagManager`, `VGD::BIM::Snapshots`, `.selection_changed`, `.table_build`, `VGD::BIM::VgdId`, `VGD::BIM::UI::TagAuto`, `test_front_actions.rb`, `VGD::BIM::TagCatalog`, `VGD::BIM::UI::FrontActions`, `VGD::BIM::UI::RenameWindow`, `VGD::BIM::UI::Dialog`, `VGD::BIM::Front`, `VGD::BIM::UI::ImageActions`, `.run`, `.table_set_elevation`?**
+  _High betweenness centrality (0.211) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `tableView()` (e.g. with `Quy tắc riêng` and `receive()`) actually correct?**
   _`tableView()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `SPECIFICATION.md` be split into smaller, more focused modules?**
   _Cohesion score 0.023255813953488372 - nodes in this community are weakly interconnected._
-- **Why does `Overlay` connect `UI` to `test_overlay.rb`, `node`, `VGD::BIM::UI::OutlineDrawing`?**
-  _High betweenness centrality (0.120) - this node is a cross-community bridge._
+- **Why does `Overlay` connect `UI` to `test_overlay.rb`, `Quy tắc riêng`, `VGD::BIM::UI::OutlineDrawing`?**
+  _High betweenness centrality (0.141) - this node is a cross-community bridge._
 - **Should `tag_auto.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06394230769230769 - nodes in this community are weakly interconnected._
-- **Why does `Quy tắc riêng` connect `node` to `rename.js`, `tableView`, `app.js`, `tag_auto.js`, `formulaEdit`, `units.js`, `images.js`, `UI`, `toggleSide`, `message`, `renderGrid`?**
-  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+- **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `rename.js`, `tableView`, `app.js`, `tag_auto.js`, `formulaEdit`, `units.js`, `images.js`, `UI`, `toolbar`, `message`, `node`?**
+  _High betweenness centrality (0.131) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.047540983606557376 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04433713784021071 - nodes in this community are weakly interconnected._

@@ -1,8 +1,10 @@
-# VGD Dim · 4.0.3-beta.1
+# VGD Dim · 4.0.3-beta.2
 
-**4.0.3-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
+**4.0.3-beta.2 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: 17 ô tick thành nút gạt 40 × 22 px (hiệu ứng 180 ms, vẫn là checkbox nên không đổi cách lưu hay đọc), không hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột), tiêu đề mục giữ cỡ 12 px. Bỏ khai báo trùng `--vgd-on-accent` trong `dialog.css` (lấy từ theme chung). Chỉ đổi giao diện; không đổi tính năng. Kiểm tra tự động: `node dev/test_ui.cjs` (Chromium, có thử đột biến: bỏ link controls hoặc bỏ class nút gạt thì test báo lỗi), `ruby dev/test_reload.rb`, `ruby dev/test_toolbar.rb`, `dev/check_ruby.cjs`, `python dev/package.py`; **chưa thử trong SketchUp thật**; `dev/test_deploy.py` cần Windows (PowerShell) nên chưa chạy ở đây. Bản thử, chưa phát hành, chưa gửi RBZ.
 
-Phiên bản thử 4.0.3-beta.1 (bản ổn định gần nhất 4.0.2, chi tiết ở [RELEASE_NOTES_v4.0.2.md](RELEASE_NOTES_v4.0.2.md)). Kiểm tra: tự động bằng mô phỏng (các test trong `dev/` chạy với SketchUp giả lập); đã được người phát hành dùng thử trong SketchUp (các test tự động chạy với SketchUp giả lập). Các kết quả PASS, ngày tháng và lượt cài ở các mục lịch sử bên dưới thuộc các bản cũ.
+Trước đó, **4.0.3-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
+
+Phiên bản thử 4.0.3-beta.2 (bản ổn định gần nhất 4.0.2, chi tiết ở [RELEASE_NOTES_v4.0.2.md](RELEASE_NOTES_v4.0.2.md)). Kiểm tra: tự động bằng mô phỏng (các test trong `dev/` chạy với SketchUp giả lập); đã được người phát hành dùng thử trong SketchUp (các test tự động chạy với SketchUp giả lập). Các kết quả PASS, ngày tháng và lượt cài ở các mục lịch sử bên dưới thuộc các bản cũ.
 
 Tiếp tục từ **VGD_Dim_6.rbz (Claude 3.2.0)** theo yêu cầu 07/10/2026. Sidebar 6 mục và scope chung; giữ palette T+ / VGD, có theme sáng/tối. Đọc [DEVELOPMENT_NOTES.md](DEVELOPMENT_NOTES.md) cho rà soát/giới hạn/checklist native.
 
@@ -29,7 +31,7 @@ Lịch sử files.zip 3.0 và các snapshot runtime V6 được giữ ở repo n
 
 Gói tạo theo version trong runtime/vgd_dim/version.rb; source ZIP cùng phiên bản. Extension/toolbar tên **VGD Dim**, loader vgd_dim.rb và namespace VGD::Dim tiếp tục dùng để tránh tạo plugin thứ hai. Cài bằng Extension Manager → Install Extension, rồi khởi động lại SketchUp để nhận toolbar mới.
 
-dev/deploy.ps1 chỉ cài whitelist 34 file vào SU2022, sao lưu và kiểm tra SHA256. Trong app đang mở có thể dùng Extensions → VGD → VGD Dim → Tải lại code. Khởi động lại SketchUp để tên extension/toolbar cập nhật hoàn toàn.
+dev/deploy.ps1 chỉ cài whitelist 35 file vào SU2022, sao lưu và kiểm tra SHA256. Trong app đang mở có thể dùng Extensions → VGD → VGD Dim → Tải lại code. Khởi động lại SketchUp để tên extension/toolbar cập nhật hoàn toàn.
 
 Ruby Console:
 
@@ -39,7 +41,7 @@ load File.join(Sketchup.find_support_file('Plugins'), 'vgd_dim', 'reload.rb')
 
 ## Kiểm tra
 
-check_ruby.cjs: cú pháp; scopes/filters/dedup; style/Units tách riêng; rebuild/metadata/failure; Smart yaw/mirror/scale/section/normals, ownership/replacement/Scene rollback, one-touch/persistence; preset/auto/animation và native bridge mô phỏng. test_store.rb: cấu hình SU2022/Unicode/kiểu JSON, khởi động khi dữ liệu hỏng. test_ui.cjs: 6 bảng, callback vùng và Dim thủ công, payload, keyboard, scope chung, busy, theme lưu lại, toàn bộ bảng ở 760/740/540/360px. test_deploy.py: whitelist 34 file/backup/cài lặp/guard/Cabinet; test_update_installer.ps1: cập nhật trong fixture, giữ file ngoài whitelist và bản sao cũ.
+check_ruby.cjs: cú pháp; scopes/filters/dedup; style/Units tách riêng; rebuild/metadata/failure; Smart yaw/mirror/scale/section/normals, ownership/replacement/Scene rollback, one-touch/persistence; preset/auto/animation và native bridge mô phỏng. test_store.rb: cấu hình SU2022/Unicode/kiểu JSON, khởi động khi dữ liệu hỏng. test_ui.cjs: 6 bảng, callback vùng và Dim thủ công, payload, keyboard, scope chung, busy, theme lưu lại, toàn bộ bảng ở 760/740/540/360px. test_deploy.py: whitelist 35 file/backup/cài lặp/guard/Cabinet; test_update_installer.ps1: cập nhật trong fixture, giữ file ngoài whitelist và bản sao cũ.
 
 ## Thay đổi 3.3.0-beta.8
 

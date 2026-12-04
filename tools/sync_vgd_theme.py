@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'shared' / 'vgd-theme'
 TARGETS = [
     'plugins/VGD_BIM/runtime/vgd_bim/html',
+    'plugins/VGD_Cabinet/runtime/vgd_cabinet',
     'plugins/VGD_Cabinet_Draw/runtime/vgd_cabinet_draw',
     'plugins/VGD_Center/vgd_center',
     'plugins/VGD_Dim/runtime/vgd_dim',

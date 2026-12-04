@@ -19,6 +19,7 @@ runtime_files = ['vgd_dim.rb'] + ['vgd_dim/' + name for name in [
     'probe.rb', 'dialog.rb', 'dialog.html', 'dialog.css', 'dialog.js', 'dim.svg',
     'smart_dim.svg', 'version.rb',
     'vgd-theme/vgd-theme.css',
+    'vgd-theme/vgd-controls.css',
     'vgd-theme/vgd-theme.js',
     'vgd-theme/fonts/manrope-latin-wght-normal.woff2',
     'vgd-theme/fonts/manrope-vietnamese-wght-normal.woff2',

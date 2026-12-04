@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   // Màu theo bộ tag mẫu của VGD BIM.
-  var COLORS = {column: '#66DD00', beam: '#00AABA', wall: '#FF9966', slab: '#BA3300', ceiling: '#9900FF', stair: '#FFBA00', door: '#FF7766', window: '#CCBAED', grid: '#BA00CC', suobj: '#8A93A0', section: '#D9534F', footing: '#999999', roof: '#FF6600', purlin: '#B8860B', glass: '#3FA9DC', room: '#8E6BBF'};
+  // Màu bản vẽ lấy từ --st-* trong style.css (khớp tag mẫu VGD BIM, không đổi theo theme).
+  var COLORS = (function () { var cs = getComputedStyle(document.documentElement), o = {}; ['column', 'beam', 'wall', 'slab', 'ceiling', 'stair', 'door', 'window', 'grid', 'suobj', 'section', 'footing', 'roof', 'purlin', 'glass', 'room', 'geom', 'good', 'bad', 'ok', 'ok-close', 'warn', 'guide', 'note', 'purlin-edit', 'white'].forEach(function (k) { o[k] = cs.getPropertyValue('--st-' + k).trim(); }); return o; })();
   var LAYERS = [['grid', 'Lưới trục'], ['footing', 'Móng'], ['slab', 'Sàn'], ['roof', 'Mái'], ['ceiling', 'Trần'], ['stair', 'Cầu thang'], ['beam', 'Dầm'], ['wall', 'Tường'], ['opening', 'Cửa'], ['glass', 'Vách kính'], ['room', 'Phòng'], ['column', 'Cột'], ['suobj', 'Đối tượng SketchUp chưa nhận'], ['section', 'Mặt cắt'], ['note', 'Ghi chú và nét 2D']];
   // Biểu tượng tự vẽ (nét 24 × 24). Bố cục theo cửa sổ mặt bằng của VTBim: thanh trên (chọn, sửa), cột công cụ bên trái, tab theo tầng, bảng thuộc tính, thanh trạng thái.
   var ICON = {
@@ -170,7 +171,7 @@
     eye.innerHTML = svg('eye') + '<b>▾</b>';
     var menu = el('div', {class: 'pv-menu', id: 'pv-layers', hidden: ''}, disp);
     LAYERS.forEach(function (l) {
-      var lab = el('label', {}, menu), box = el('input', {type: 'checkbox', 'data-layer': l[0]}, lab);
+      var lab = el('label', {}, menu), box = el('input', {type: 'checkbox', class: 'vgd-checkbox', 'data-layer': l[0]}, lab);
       box.checked = visible[l[0]]; el('span', {text: l[1]}, lab);
       box.onchange = function () { visible[l[0]] = box.checked; hover = null; draw(); renderProps(); };
     });
@@ -211,7 +212,7 @@
     var f = el('div', {class: 'pv-filter', id: 'pv-filter', role: 'group', 'aria-label': 'Lọc vùng chọn'}, box); el('h3', {text: 'Lọc vùng chọn', class: 'pv-edit-h'}, f);
     var kinds = LAYERS.filter(function (l) { return by[l[0]]; });
     kinds.forEach(function (l) {
-      var lab = el('label', {class: 'pv-filter-row'}, f), cb = el('input', {type: 'checkbox', 'data-filter': l[0]}, lab); cb.checked = !filterOff[l[0]];
+      var lab = el('label', {class: 'pv-filter-row'}, f), cb = el('input', {type: 'checkbox', class: 'vgd-checkbox', 'data-filter': l[0]}, lab); cb.checked = !filterOff[l[0]];
       el('span', {text: l[1] + ' (' + by[l[0]] + ')'}, lab);
       cb.disabled = !filterOff[l[0]] && kinds.filter(function (k) { return !filterOff[k[0]]; }).length <= 1; // luôn còn ít nhất một loại được chọn
       cb.onchange = function () {
@@ -265,7 +266,7 @@
           if (f.kind === 'select') { c = el('select', {'data-field': f.id}, lab); f.values.forEach(function (v) { c.append(new Option(v[1], v[0])); }); c.value = f.value; c.onchange = function () { f.apply(c.value); }; }
           else if (f.kind === 'text') { c = el('input', {type: 'text', maxlength: '200', 'data-field': f.id}, lab); c.value = f.value; c.onchange = function () { f.apply(c.value); }; }
           else if (f.kind === 'number') { c = el('input', {type: 'number', step: 'any', 'data-field': f.id}, lab); c.value = f.value; c.onchange = function () { if (c.value !== '') f.apply(Number(c.value)); }; }
-          else { c = el('input', {type: 'checkbox', 'data-field': f.id}, lab); c.checked = !!f.value; c.onchange = function () { f.apply(c.checked); }; }
+          else { c = el('input', {type: 'checkbox', class: 'vgd-switch-input', 'data-field': f.id}, lab); c.checked = !!f.value; c.onchange = function () { f.apply(c.checked); }; }
         });
       }
     }
@@ -284,7 +285,7 @@
     h.options(tool).forEach(function (o) {
       var lab = el('label', {}, bar); el('span', {text: o.label}, lab); var c;
       if (o.kind === 'number') { c = el('input', {type: 'number', 'data-opt': o.id, min: String(o.min), max: String(o.max), step: '1', 'aria-label': o.label}, lab); c.value = o.value; c.onchange = function () { h.setOption(tool, o.id, c.value); renderOptions(); }; }
-      else if (o.kind === 'checkbox') { c = el('input', {type: 'checkbox', 'data-opt': o.id, 'aria-label': o.label}, lab); c.checked = !!o.value; c.onchange = function () { h.setOption(tool, o.id, c.checked); canvas.focus(); }; }
+      else if (o.kind === 'checkbox') { c = el('input', {type: 'checkbox', class: 'vgd-switch-input', 'data-opt': o.id, 'aria-label': o.label}, lab); c.checked = !!o.value; c.onchange = function () { h.setOption(tool, o.id, c.checked); canvas.focus(); }; }
       else { c = el('select', {'data-opt': o.id, 'aria-label': o.label}, lab); o.values.forEach(function (v) { c.append(new Option(v[1], v[0])); }); c.value = o.value; c.onchange = function () { h.setOption(tool, o.id, c.value); renderOptions(); canvas.focus(); }; }
     });
     if (!h.options(tool).length) el('span', {class: 'pv-opt-note', text: NOTES[tool] || ''}, bar);
@@ -724,7 +725,7 @@
     i.layers.forEach(function (l) { var f1 = f + l.t / total; fillStroke(wallBand(i, f, f1), l.color, 0.85, null, 0.6); f = f1; });
   }
   function fillStroke(poly, color, alpha, dash, width, holes) {
-    if (vstyle !== 'color') { color = css('--vgd-text', '#222'); alpha = 0; width = vstyle === 'wire' ? 0.7 : (width || 1); } // đơn sắc / khung dây: chỉ nét, không tô
+    if (vstyle !== 'color') { color = css('--vgd-text'); alpha = 0; width = vstyle === 'wire' ? 0.7 : (width || 1); } // đơn sắc / khung dây: chỉ nét, không tô
     path(poly); (holes || []).forEach(function (h) { h.forEach(function (p, i) { var q = toScreen(p[0], p[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); }); // lỗ là vòng con, tô theo quy tắc chẵn lẻ
     ctx.globalAlpha = alpha; ctx.fillStyle = color; if (alpha > 0) ctx.fill('evenodd'); ctx.globalAlpha = 1;
     ctx.setLineDash(dash || []); ctx.lineWidth = width || 1; ctx.strokeStyle = color; ctx.stroke(); ctx.setLineDash([]);
@@ -740,7 +741,7 @@
   }
   function drawStairArrow(i) {
     var pts = stairPath(i); if (!pts || pts.length < 2) return;
-    var q = pts.map(function (p) { return toScreen(p[0], p[1]); }), n = q.length, color = vstyle === 'color' ? '#B07A00' : css('--vgd-text', '#222');
+    var q = pts.map(function (p) { return toScreen(p[0], p[1]); }), n = q.length, color = vstyle === 'color' ? COLORS['purlin-edit'] : css('--vgd-text');
     var dx = q[n - 1][0] - q[n - 2][0], dy = q[n - 1][1] - q[n - 2][1], len = Math.hypot(dx, dy); if (!(len > 6)) return;
     var ux = dx / len, uy = dy / len;
     ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.9;
@@ -753,7 +754,7 @@
   function draw() {
     if (!ctx) return;
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    var bg = css('--vgd-surface', '#fff'), ink = css('--vgd-text', '#222'), muted = css('--vgd-muted', '#777');
+    var bg = css('--vgd-surface'), ink = css('--vgd-text'), muted = css('--vgd-muted');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, size.w, size.h);
     if (!data || !data.ok) { ctx.fillStyle = muted; ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText((data && data.error) || 'Chưa có lưới trục hợp lệ.', size.w / 2, size.h / 2); updateStatus(); return; }
     if (visible.suobj) suObjs.filter(function (o) { return o.level === currentId && !hid('suobj', String(o.id)); }).forEach(function (o) { fillStroke(o.footprint, COLORS[o.kind === 'door' || o.kind === 'window' ? o.kind : o.kind] || COLORS.suobj, 0.1, [4, 3], 1.2); });
@@ -764,24 +765,25 @@
     // Xà gồ (mái một dốc / hai dốc): tim xà gồ nét đứt mảnh, cùng nhóm hiện / ẩn với mái; chỉ để xem.
     if (visible.roof && data.roofs && data.roofs.purlins) data.roofs.purlins.forEach(function (q) {
       var a = toScreen(q.a[0], q.a[1]), b = toScreen(q.b[0], q.b[1]);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineWidth = 0.6; ctx.strokeStyle = vstyle === 'color' ? COLORS.purlin : css('--vgd-text', '#222'); ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineWidth = 0.6; ctx.strokeStyle = vstyle === 'color' ? COLORS.purlin : css('--vgd-text'); ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
     });
     // Phòng: ô của phòng tô nhạt, nhãn tên và diện tích ở ô lớn nhất; chỉ để xem.
     if (visible.room) section('rooms').forEach(function (i) {
       i.rects.forEach(function (r) { fillStroke(rectPoly(r[0], r[1]), COLORS.room, 0.1, null, 0); });
       var q = toScreen(i.label[0], i.label[1]), text = i.name + ' · ' + (i.floor_area != null ? i.floor_area : i.area_grid).toFixed(1) + ' m²';
-      ctx.save(); ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = vstyle === 'color' ? COLORS.room : css('--vgd-text', '#222'); ctx.fillText(text, q[0], q[1]); ctx.restore();
+      ctx.save(); ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = vstyle === 'color' ? COLORS.room : css('--vgd-text'); ctx.fillText(text, q[0], q[1]); ctx.restore();
     });
     // Vách kính: dải xanh theo nhịp, vạch ngắn ở chỗ chia tấm; chỉ để xem.
-    if (visible.glass) section('glass_walls').forEach(function (i) {
-      var a = toScreen(i.a[0], i.a[1]), b = toScreen(i.b[0], i.b[1]);
-      ctx.save(); ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(3, 80 * view.s); ctx.strokeStyle = vstyle === 'color' ? COLORS.glass : css('--vgd-text', '#222');
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
-    });
     if (visible.slab) section('slabs').forEach(function (i) { if (hid('slab', i.ref)) return; fillStroke(i.polygon || rectPoly(i.min, i.max), COLORS.slab, 0.12, null, 1, i.holes); });
     if (visible.stair) section('stairs').forEach(function (i) { if (hid('stair', i.ref)) return; var bad = !!(i.conflicts && i.conflicts.length); fillStroke(i.polygon, bad ? themeColor(GHOST_BAD) : COLORS.stair, bad ? 0.22 : 0.12, bad ? null : [5, 4], bad ? 2 : 1, null); (i.steps || []).forEach(function (st) { fillStroke(st.poly, COLORS.stair, 0.05, null, 0.5, null); }); drawStairArrow(i); });
     if (visible.ceiling) section('ceilings').forEach(function (i) { if (hid('ceiling', i.ref)) return; fillStroke(i.polygon, COLORS.ceiling, 0.08, [5, 4], 1, i.holes); });
     if (visible.beam) section('beams').forEach(function (i) { if (hid('beam', i.ref)) return; fillStroke(i.poly || rectPoly(i.min, i.max), COLORS.beam, 0.25, [6, 3], 1); });
+    // Vách kính là tường mỏng đứng trên sàn nên vẽ phủ lên dầm (dầm treo dưới sàn), cùng lớp với tường.
+    if (visible.glass) section('glass_walls').forEach(function (i) {
+      var a = toScreen(i.a[0], i.a[1]), b = toScreen(i.b[0], i.b[1]);
+      ctx.save(); ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(3, 80 * view.s); ctx.strokeStyle = vstyle === 'color' ? COLORS.glass : css('--vgd-text');
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
+    });
     if (visible.wall) section('walls').forEach(function (i) { if (hid('wall', i.ref)) return; fillStroke(i.poly || rectPoly(i.min, i.max), COLORS.wall, 0.8, null, 1); if (detail !== 'low' && vstyle === 'color') drawWallLayers(i); });
     if (visible.opening) section('openings').forEach(function (i) { if (!hid('opening', i.ref)) drawOpening(i, bg); });
     if (visible.column) section('columns').forEach(function (i) { if (hid('column', i.ref)) return; fillStroke(i.poly || rectPoly([i.center[0] - i.w / 2, i.center[1] - i.d / 2], [i.center[0] + i.w / 2, i.center[1] + i.d / 2]), COLORS.column, 0.9, null, 1.5); });
@@ -789,8 +791,8 @@
     drawTags(ink);
     if (visible.section && sections) sections.draw({ctx: ctx, toScreen: toScreen, scale: view.s, hidden: function (id) { return hid('section', id); }});
     if (visible.note && notes) notes.draw({ctx: ctx, toScreen: toScreen, scale: view.s, hidden: function (id) { return hid('note', id); }});
-    if (hover && vis(hover)) { path(hover.poly); ctx.lineWidth = 2; ctx.strokeStyle = css('--vgd-accent', '#1e88e5'); ctx.stroke(); }
-    visibleSelection().forEach(function (x) { path(x.poly); ctx.lineWidth = 3; ctx.setLineDash([6, 3]); ctx.strokeStyle = css('--vgd-accent', '#1e88e5'); ctx.stroke(); ctx.setLineDash([]); });
+    if (hover && vis(hover)) { path(hover.poly); ctx.lineWidth = 2; ctx.strokeStyle = css('--vgd-accent'); ctx.stroke(); }
+    visibleSelection().forEach(function (x) { path(x.poly); ctx.lineWidth = 3; ctx.setLineDash([6, 3]); ctx.strokeStyle = css('--vgd-accent'); ctx.stroke(); ctx.setLineDash([]); });
     drawBadges();
     drawOverlay(bg, ink);
     drawDims(bg, ink);
@@ -798,9 +800,9 @@
     updateStatus();
     scheduleGhost();
   }
-  var GUIDE_COLOR = '#00A6D6', MEASURE_COLOR = '#E5484D', GHOST_GOOD = '#2F7BFF', GHOST_BAD = '#E5484D';
+  var GUIDE_COLOR = COLORS.guide, MEASURE_COLOR = COLORS.bad, GHOST_GOOD = COLORS.good, GHOST_BAD = COLORS.bad;
   // Màu xem trước (hợp lệ / sai) lấy từ theme chung (shared/vgd-theme): màu nhấn và màu cảnh báo; các công cụ vẽ vẫn khai báo hai màu cũ, đổi tại đây một nơi.
-  function themeColor(c) { return c === GHOST_GOOD ? css('--vgd-accent', '#B48963') : c === GHOST_BAD ? css('--vgd-danger', '#A73D36') : c; }
+  function themeColor(c) { return c === GHOST_GOOD ? css('--vgd-accent') : c === GHOST_BAD ? css('--vgd-danger') : c; }
   function screenLine(l) { var r = Math.hypot(size.w, size.h) / view.s * 1.5, a = toScreen(l.p[0] - l.d[0] * r, l.p[1] - l.d[1] * r), b = toScreen(l.p[0] + l.d[0] * r, l.p[1] + l.d[1] * r); return [a, b]; }
   function strokeLine(l, color, dash) { var q = screenLine(l); ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); ctx.lineTo(q[1][0], q[1][1]); ctx.lineWidth = 1; ctx.strokeStyle = color; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); }
   function tag(text, x, y, bg, ink, color) {
@@ -836,11 +838,11 @@
       }
     }
     if (box) {
-      var x = Math.min(box.x0, box.x1), y = Math.min(box.y0, box.y1), w = Math.abs(box.x1 - box.x0), h = Math.abs(box.y1 - box.y0), win = box.x1 >= box.x0, col = win ? '#2F7BFF' : '#1FA84F';
+      var x = Math.min(box.x0, box.x1), y = Math.min(box.y0, box.y1), w = Math.abs(box.x1 - box.x0), h = Math.abs(box.y1 - box.y0), win = box.x1 >= box.x0, col = win ? COLORS.good : COLORS.ok;
       ctx.globalAlpha = 0.12; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.setLineDash(win ? [] : [6, 4]); ctx.lineWidth = 1; ctx.strokeStyle = col; ctx.strokeRect(x + 0.5, y + 0.5, w, h); ctx.setLineDash([]);
     }
     if (snap && snapOn && usesSnap()) {
-      var c = toScreen(snap.p[0], snap.p[1]); ctx.lineWidth = 1.8; ctx.strokeStyle = snap.rank === 0 ? '#1FA84F' : snap.rank === 1 ? '#E5484D' : snap.rank === 2 ? '#F5A524' : '#2F7BFF';
+      var c = toScreen(snap.p[0], snap.p[1]); ctx.lineWidth = 1.8; ctx.strokeStyle = snap.rank === 0 ? COLORS.ok : snap.rank === 1 ? COLORS.bad : snap.rank === 2 ? COLORS.warn : COLORS.good;
       ctx.beginPath();
       if (snap.rank === 0) ctx.rect(c[0] - 5, c[1] - 5, 10, 10);
       else if (snap.rank === 1) { ctx.moveTo(c[0] - 5, c[1] - 5); ctx.lineTo(c[0] + 5, c[1] + 5); ctx.moveTo(c[0] + 5, c[1] - 5); ctx.lineTo(c[0] - 5, c[1] + 5); }
@@ -854,7 +856,7 @@
     dimHits = []; lastDims = []; var sel = visibleSelection();
     if (tool !== 'select' || sel.length !== 1 || !modify) return;
     lastDims = modify.tempDims(sel[0]); lastDims.forEach(function (d) {
-      var a = toScreen(d.a[0], d.a[1]), b = toScreen(d.b[0], d.b[1]), f = toScreen(d.from[0], d.from[1]), t = toScreen(d.to[0], d.to[1]), color = d.editable ? '#2F7BFF' : '#8A93A0';
+      var a = toScreen(d.a[0], d.a[1]), b = toScreen(d.b[0], d.b[1]), f = toScreen(d.from[0], d.from[1]), t = toScreen(d.to[0], d.to[1]), color = d.editable ? COLORS.good : COLORS.suobj;
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath();
       ctx.moveTo(f[0], f[1]); ctx.lineTo(a[0], a[1]); ctx.moveTo(t[0], t[1]); ctx.lineTo(b[0], b[1]); ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]); // dây gióng
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
@@ -903,8 +905,8 @@
       badgesDrawn++;
       var b = bboxOf(sh.poly), p = toScreen(b[2], b[3]), r = 4.5;
       ctx.beginPath(); ctx.arc(p[0] + 2, p[1] - 2, r, 0, Math.PI * 2);
-      if (st === 'stale') { ctx.fillStyle = '#F5A524'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#fff'; ctx.stroke(); }
-      else { ctx.fillStyle = css('--vgd-surface', '#fff'); ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = st === 'missing' ? '#E5484D' : '#8A93A0'; ctx.stroke(); }
+      if (st === 'stale') { ctx.fillStyle = COLORS.warn; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = COLORS.white; ctx.stroke(); }
+      else { ctx.fillStyle = css('--vgd-surface'); ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = st === 'missing' ? COLORS.bad : COLORS.suobj; ctx.stroke(); }
     });
   }
   // Ký hiệu mặt đứng (kiểu Revit): bốn ký hiệu quanh khung lưới, tam giác chỉ hướng nhìn vào công trình; bấm thì mở mặt đứng hướng đó (opts.openElevation).
@@ -918,7 +920,7 @@
       var p = toScreen(m[1][0], m[1][1]), q = toScreen(m[1][0] + m[2][0], m[1][1] + m[2][1]), e = 30; // ngoài khung nhìn thì kéo vào sát mép (không đổi vừa khung)
       p = [Math.min(Math.max(p[0], e + 22), size.w - e - 22), Math.min(Math.max(p[1], e), size.h - e)]; // lề ngang chừa chỗ cho chữ Tây / Đông q = [p[0] + (q[0] - toScreen(m[1][0], m[1][1])[0]), p[1] + (q[1] - toScreen(m[1][0], m[1][1])[1])];
       var len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, d = [(q[0] - p[0]) / len, (q[1] - p[1]) / len], n = [-d[1], d[0]];
-      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fillStyle = css('--vgd-surface', '#fff'); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fillStyle = css('--vgd-surface'); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = ink; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p[0] + d[0] * (r + 9), p[1] + d[1] * (r + 9)); ctx.lineTo(p[0] + n[0] * r, p[1] + n[1] * r); ctx.lineTo(p[0] - n[0] * r, p[1] - n[1] * r); ctx.closePath(); ctx.fillStyle = ink; ctx.fill();
       ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m[3], p[0] - d[0] * (r + 18), p[1] - d[1] * (r + 9)); ctx.textBaseline = 'alphabetic';
       elvMarks.push({dir: m[0], x: p[0], y: p[1]});
@@ -933,7 +935,7 @@
       a.bubbles.forEach(function (b) {
         var c = toScreen(b.center[0], b.center[1]), r = b.radius * view.s;
         if (r < 2) return;
-        ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.fillStyle = css('--vgd-surface', '#fff'); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = COLORS.grid; ctx.stroke();
+        ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.fillStyle = css('--vgd-surface'); ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = COLORS.grid; ctx.stroke();
         var fs = a.text_height * view.s;
         if (fs >= 6) { ctx.fillStyle = ink; ctx.font = Math.round(fs) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.name, c[0], c[1]); }
       });

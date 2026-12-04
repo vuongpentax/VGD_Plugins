@@ -1,12 +1,14 @@
-# VGD Cabinet Draw 1.0.2-beta.1
+# VGD Cabinet Draw 1.0.2-beta.2
 
-**1.0.2-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
+**1.0.2-beta.2 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: 14 tùy chọn bật/tắt thành nút gạt 40 × 22 px (hiệu ứng 180 ms, vẫn là checkbox nên không đổi cách đọc/ghi); ô bật/tắt từng ván và ô "trùm hông" là ô tick chuẩn 15 × 15; trang không hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột). Hai file theme chung nay nạp trước khối CSS riêng của hộp thoại để quy tắc riêng luôn thắng; tiêu đề, cỡ chữ và khoảng cách giữ nguyên (đã so computed style trước/sau, chỉ khác ở các ô tick, nút gạt và bề rộng do bỏ thanh cuộn). Chỉ đổi giao diện. Kiểm tra tự động: `node dev/test_ui_theme.cjs` (Chromium; có thử đột biến), các `test/test_*.rb` (giả lập SketchUp); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ.
+
+Trước đó, **1.0.2-beta.1 (khóa chuột phải và khóa bôi chữ).** Hộp thoại không còn hiện menu chuột phải mặc định của trình duyệt (Tải lại, Kiểm tra...); riêng trong ô nhập vẫn giữ Sao chép / Dán. Kéo chuột trái không còn bôi xanh chữ hay cả bảng (ô nhập vẫn chọn được chữ). Menu chuột phải riêng của plugin (nếu có) vẫn chạy. Thay đổi nằm ở theme chung (`vgd-theme/vgd-theme.css` và `vgd-theme.js`), không đổi tính năng khác. Vùng cần chép chữ bằng chuột thì thêm class `vgd-selectable`. Kiểm tra tự động: `node tests/test_theme_locks.cjs` (Chromium, từ gốc repo); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa đóng gói.
 
 VGD Cabinet Draw là extension SketchUp (2022 trở lên) cho quy trình dựng tủ bán tự động: người dùng chủ động chọn mặt trước, vị trí đợt/vách, cách chia cánh, hướng mở, ngăn kéo và tay nắm. Preview hiện trong viewport; mỗi công cụ chỉ ghi hình học vào model khi người dùng click hoặc nhấn Enter.
 
 Extension đăng ký độc lập với VGD_Cabinet (cũ, ở `plugins/VGD_Cabinet`): dùng dictionary model `VGD_Cabinet_Draw` và thư mục dữ liệu `%APPDATA%/VGD/SketchUp/VGD_Cabinet_Draw`, không đọc dictionary hay preset của bản cũ.
 
-**Trạng thái:** bản 1.0.1 (ổn định), kế tiếp 1.0.0 (cùng mã với beta.70, tên extension "VGD Cabinet Draw"); xem `RELEASE_NOTES_v1.0.1.md` cho thay đổi so với 1.0.0. Kiểm thử tự động bằng giả lập SketchUp (`test/`); chưa kiểm thử thủ công đầy đủ trong SketchUp thật, chỉ có vài mục người dùng đã xác nhận (xem "Điều chưa kiểm chứng").
+**Trạng thái:** bản 1.0.1 (ổn định), bản trước là 1.0.0 (cùng mã với beta.70, tên extension "VGD Cabinet Draw"); xem `RELEASE_NOTES_v1.0.1.md` cho thay đổi so với 1.0.0. Kiểm thử tự động bằng giả lập SketchUp (`test/`); chưa kiểm thử thủ công đầy đủ trong SketchUp thật, chỉ có vài mục người dùng đã xác nhận (xem "Điều chưa kiểm chứng").
 
 ## Cài và đóng gói
 
@@ -84,7 +86,7 @@ Menu chuột phải **VGD Cabinet** có thêm các lệnh theo đối tượng (
 
 - Chạy từ thư mục `test/`, mỗi file một lệnh, ví dụ `ruby test_build.rb`. Có 25 file `test_*.rb` (giả lập SketchUp trong `mock_su.rb`). Mặc định test trỏ tới `../runtime/vgd_cabinet_draw`; riêng `test_back_modes.rb`, `test_panel_model.rb`, `test_rails.rb` bắt buộc truyền đường dẫn: `ruby test_rails.rb ../runtime/vgd_cabinet_draw`.
 - Công cụ chẩn đoán chỉ đọc, chạy trong Ruby Console của SketchUp thật: `dev/check_parts_solid.rb` (tấm có là khối kín không), `dev/check_feature_sizes.rb` (chi tiết nhỏ có giữ mm sau Scale), `dev/dump_part_structure.rb` (cấu trúc một tấm).
-- `dev/native_smoke.rb` chỉ chạy trong SketchUp thật; chưa đối chiếu với bản hiện tại.
+- `dev/native_smoke.rb` chỉ chạy trong SketchUp thật; chưa đối chiếu với bản hiện tại. Hiện file này còn so `VERSION` với `'1.0.0-beta.1'` nên lệch với phiên bản hiện hành: cần sửa trước khi chạy trong SketchUp thật.
 
 ## Điều chưa kiểm chứng
 
@@ -99,6 +101,7 @@ Menu chuột phải **VGD Cabinet** có thêm các lệnh theo đối tượng (
 | Bản | Nội dung chính |
 |---|---|
 | 1.0.1 | Gom menu vào Extensions → VGD, toolbar VGD CDR, loader và thư mục viết thường, Tải lại code thống nhất. |
+| 1.0.2-beta.2 | Bản thử: theme chung đầy đủ (nút gạt 40 × 22, ô tick chuẩn, ẩn thanh cuộn dọc); chỉ đổi giao diện. |
 | 1.0.2-beta.1 | Bản thử: khóa chuột phải và khóa bôi chữ trong hộp thoại (theme chung). |
 | 1.0.0 | Phát hành ổn định từ mã beta.70; tên extension đổi từ "VGD_Cabinet Draw" thành "VGD Cabinet Draw" để khớp quy tắc catalog của VGD Center. |
 | beta.70 | Chia cánh thủ công bắt điểm đúng ở góc nhìn nghiêng (đo trên mặt trước thùng tủ). |

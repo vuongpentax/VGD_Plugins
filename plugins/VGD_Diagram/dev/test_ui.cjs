@@ -2377,8 +2377,17 @@ function check(name, ok) {
       document.querySelector(sel).dispatchEvent(event);
       return event.defaultPrevented;
     }, selector);
-    check('chuột phải: bị chặn trên khung 3D, cột trái, thanh phát, timeline, ô nhập và chân trang',
-      (await Promise.all(['#view', '#tree-wrap', '.transport', '#tl-ruler', '#tl-name', 'footer', 'header'].map(rightClick))).every(Boolean));
+    check('chuột phải: bị chặn trên khung 3D, cột trái, thanh phát, timeline và chân trang',
+      (await Promise.all(['#view', '#tree-wrap', '.transport', '#tl-ruler', 'footer', 'header'].map(rightClick))).every(Boolean));
+    check('chuột phải trong ô nhập được giữ (Sao chép / Dán), theo bộ theme chung', !(await rightClick('#tl-name')));
+    {
+      // Màu giao diện chỉ qua token --vgd-*: dialog.css, dialog.html không có hex; dialog.js chỉ còn bảng màu xuất hình (PALETTES), màu mặc định ô chọn màu và mẫu thử bộ mã hóa video.
+      const fs = require('fs'), ui = path.resolve(__dirname, '../runtime/vgd_diagram/ui');
+      const hex = (text) => (text.match(/(?<!&)#[0-9a-fA-F]{3,8}\b/g) || []);
+      const js = fs.readFileSync(path.join(ui, 'dialog.js'), 'utf8').replace(/  var PALETTES = \{[\s\S]*?\n  \};/, '').replace("'#b48963'", "''").replace("'#c08040' : '#406080'", "1 : 0");
+      const left = { css: hex(fs.readFileSync(path.join(ui, 'dialog.css'), 'utf8')), html: hex(fs.readFileSync(path.join(ui, 'dialog.html'), 'utf8')), js: hex(js) };
+      check('màu: dialog.css, dialog.html, dialog.js không còn mã hex ngoài bảng màu xuất hình' + (left.css.length + left.html.length + left.js.length ? ' ' + JSON.stringify(left) : ''), left.css.length + left.html.length + left.js.length === 0);
+    }
     check('chọn văn bản: toàn trang không cho bôi đen, ô nhập thì vẫn cho (để sửa chữ)', await page.evaluate(() =>
       getComputedStyle(document.body).userSelect === 'none' && getComputedStyle(document.getElementById('tl-name')).userSelect !== 'none'
       && getComputedStyle(document.getElementById('tl-distance')).userSelect !== 'none'));
