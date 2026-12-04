@@ -1,8 +1,14 @@
-# VGD Diagram 0.19.0-beta.28
+# VGD Diagram 0.19.0-beta.29
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.29 (theme chung đầy đủ).** Thay đổi so với 0.19.0-beta.28.
+
+- **Chuột phải trong ô nhập giữ menu Sao chép / Dán:** bỏ lệnh chặn chuột phải riêng trong `dialog.js`; `vgd-theme.js` chặn menu trình duyệt trên mọi vùng khác và chừa ô nhập (menu riêng của segment trong timeline vẫn mở như trước).
+- Giao diện đã dùng `vgd-controls.css`, `body.vgd-ui` và `vgd-checkbox`; `dialog.css` và `dialog.html` không có mã màu hex. Trong `dialog.js` hex chỉ còn ở bảng màu xuất hình `PALETTES` (kiểu xuất do người dùng chọn, không đổi theo theme), màu mặc định của ô chọn màu và mẫu thử bộ mã hóa video; `dev/test_ui.cjs` kiểm tra điều này.
+- Chưa xác minh trong SketchUp thật.
 
 **0.19.0-beta.28 (khôi phục ffmpeg đi kèm).** Thay đổi so với 0.19.0-beta.27.
 
