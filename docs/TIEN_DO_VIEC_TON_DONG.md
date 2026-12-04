@@ -11,6 +11,7 @@ Ghi để phiên sau không làm trùng. Việc xong thì ghi ngày, commit ho�
 | Cabinet: màu riêng theo theme, khóa chuột phải | 04/12/2026 | 3 dòng màu là token theo theme (chấp nhận); khóa chuột phải kiểm ở `plugins/VGD_Cabinet/dev/test_theme.cjs` (Cabinet dựng HTML bằng Ruby nên không nằm trong `tests/test_theme_locks.cjs`) |
 | Test Ruby của Structure / BIM "lỗi" | 04/12/2026 | Không phải lỗi mã: do môi trường không đặt UTF-8. Chạy với `LC_ALL=C.UTF-8` thì đạt hết |
 | Ghi chú phát hành BIM thiếu dòng beta.3 | 04/12/2026 | `plugins/VGD_BIM/RELEASE_NOTES_v1.1.2.md` |
+| Chép việc còn lại từ 3 nhánh `claude/vgd-{cabinet-draw,library,package}-standards` sang nhánh làm việc | 04/12/2026 | Test mới `plugins/VGD_Library/dev/test_pixels.rb`, `plugins/VGD_Package/test/test_scan.rb`, sửa nhỏ giữ hành vi (`pixels.rb`, `asset.rb`, `compatibility.rb`), README Cabinet Draw (ghi lệch `native_smoke.rb`). Bỏ commit ghi tiến độ HANDOFF của Library (xung đột, chỉ là ghi chú). Ba nhánh đó có thể xóa |
 | Rà thứ tự vẽ mặt bằng Structure | 04/12/2026 | Vách kính từng bị dầm che, nay vẽ phủ lên dầm (0.30.0-beta.13); test thứ tự vẽ trong `dev/test_ui.cjs` |
 
 ## Còn mở
