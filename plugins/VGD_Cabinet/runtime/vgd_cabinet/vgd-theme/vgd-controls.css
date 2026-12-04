@@ -40,7 +40,7 @@
 
 /* ---- Nút gạt dạng ô tick: <input type="checkbox" class="vgd-switch-input"> cùng cỡ 40 x 22 với .vgd-switch ----
    Dùng khi giữ nguyên checkbox (đọc .checked, sự kiện change, nhãn <label>) mà vẫn muốn nút gạt chuẩn. */
-.vgd-switch-input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; min-width: 40px; margin: 0; padding: 0; border-radius: 11px; border: 1px solid var(--vgd-border); background: var(--vgd-elevated); cursor: pointer; transition: background var(--vgd-dur-switch) ease, border-color var(--vgd-dur-switch) ease; }
+.vgd-switch-input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; min-width: 40px; min-height: 22px; margin: 0; padding: 0; border-radius: 11px; border: 1px solid var(--vgd-border); background: var(--vgd-elevated); cursor: pointer; transition: background var(--vgd-dur-switch) ease, border-color var(--vgd-dur-switch) ease; }
 .vgd-switch-input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--vgd-muted); transition: left var(--vgd-dur-switch) var(--vgd-ease), background var(--vgd-dur-switch) ease; }
 .vgd-switch-input:hover { border-color: var(--vgd-accent); }
 .vgd-switch-input:checked { background: var(--vgd-accent); border-color: var(--vgd-accent); }
