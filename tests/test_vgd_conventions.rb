@@ -2,7 +2,7 @@
 # Kiểm tra quy ước chung của các plugin VGD (đọc mã, không cần SketchUp). Chạy từ gốc repo:
 #   ruby tests/test_vgd_conventions.rb
 ROOT = File.expand_path('..', __dir__)
-SKIP_DIRS = %w[/dev/ /test/ /cabinet_dev/ /outputs/ /node_modules/ /claude_v6_reference/].freeze
+SKIP_DIRS = %w[/dev/ /test/ /outputs/ /node_modules/ /claude_v6_reference/].freeze
 rubies = Dir.glob(File.join(ROOT, 'plugins', '**', '*.rb')).reject { |f| SKIP_DIRS.any? { |d| f.include?(d) } }
 $fails = []
 def check(name, ok, detail = nil)

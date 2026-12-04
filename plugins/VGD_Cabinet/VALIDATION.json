@@ -15,7 +15,7 @@
   "deployment_live": "PASS actual SketchUp 2022 install on 2026-10-12: 23/23 Cabinet files SHA256-verified; four retired VGD utility files were backed up then removed. T+ loader was not present. SketchUp restart/native run of the clean package is pending.",
   "deployment_fixture": {
     "date": "2026-10-14",
-    "test": "cabinet_dev/test_deploy.py",
+    "test": "dev/test_deploy.py",
     "status": "PASS",
     "exit_code": 0,
     "scope": "Chạy PowerShell sync script với APPDATA trong fixture tạm; xác minh 23 file runtime, backup/retire tplus_cabinet.rb, giữ nguyên byte-by-byte utilities.rb, combine.svg, untag.svg và logo.svg, deploy lặp lại, chặn foreign loader, giữ nguyên plugin khác cùng dữ liệu preset/library.",
@@ -460,5 +460,13 @@
       "model_closed_or_saved_by_agent": false,
       "limitations": "Model Untitled hiện modified=true và chứa 3 entity top-level; không mở/tạo/chuyển/lưu/đóng model qua MCP vì thao tác đó có thể ảnh hưởng tài liệu chưa lưu. Computer Use không cung cấp capture sau một lượt phục hồi, vì vậy không thể thao tác an toàn trên model thử riêng hoặc xác minh UI/save-reopen. Không ghi PASS cho các mục này."
     }
-  ]
+  ],
+  "folder_rename_4_5_5_beta_1": {
+    "date": "2026-12-04",
+    "status": "PASS tự động; chưa thử trong SketchUp thật",
+    "scope": "Đổi cabinet_work thành runtime và cabinet_dev thành dev; nâng phiên bản 4.5.5-beta.1. Không đổi mã chạy ngoài số phiên bản.",
+    "baseline_before_rename": "PASS check_ruby, test_dom, test_payload, test_ui, test_upgrade_ui, test_preview, test_description, test_manifest (Node 24, Chromium của Playwright)",
+    "after_rename": "PASS cùng bộ test và tests/test_vgd_conventions.rb",
+    "not_run": "dev/test_deploy.py (cần PowerShell trên Windows): đường dẫn trong sync_sketchup_2022.ps1 đã đổi nhưng chưa chạy thử"
+  }
 }

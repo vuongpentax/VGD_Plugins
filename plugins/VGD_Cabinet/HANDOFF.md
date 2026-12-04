@@ -2,9 +2,9 @@
 
 ## Baseline và cấu trúc
 
-Baseline hiện tại là **VGD_Cabinet 4.5.2**. Runtime triển khai nằm trong `cabinet_work/`; `cabinet_dev/` chứa kiểm thử, stub, fixture, nguồn giao diện, generator và công cụ đóng gói/triển khai. Loader `cabinet_work/vgd_cabinet.rb` đăng ký `vgd_cabinet/main43.rb`; tên `main43.rb` là tên file hiện hành dù đã cũ.
+Baseline hiện tại là **VGD_Cabinet 4.5.2**. Runtime triển khai nằm trong `runtime/`; `dev/` chứa kiểm thử, stub, fixture, nguồn giao diện, generator và công cụ đóng gói/triển khai. Loader `runtime/vgd_cabinet.rb` đăng ký `vgd_cabinet/main43.rb`; tên `main43.rb` là tên file hiện hành dù đã cũ.
 
-Gói RBZ có whitelist 23 file và công cụ đồng bộ nhắm SketchUp 2022. `cabinet_work/vgd_cabinet/VGD_Cabinet_UI.html` được sinh từ `cabinet_dev/redesign_ui.cjs`, `ui_beta1.html`, `menu.css` và `menu.js`; cần giữ các nguồn này đồng bộ khi sửa UI. Generator tạo thư mục output cục bộ, không có `outputs/` được lưu trong repository.
+Gói RBZ có whitelist 23 file và công cụ đồng bộ nhắm SketchUp 2022. `runtime/vgd_cabinet/VGD_Cabinet_UI.html` được sinh từ `dev/redesign_ui.cjs`, `ui_beta1.html`, `menu.css` và `menu.js`; cần giữ các nguồn này đồng bộ khi sửa UI. Generator tạo thư mục output cục bộ, không có `outputs/` được lưu trong repository.
 
 ## Quy tắc dữ liệu và hình học
 

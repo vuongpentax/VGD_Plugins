@@ -1,7 +1,7 @@
 // One-time migration from the retained beta.1 UI; preserves field IDs and callbacks.
 const fs=require('fs');
 const {JSDOM}=require('./dependencies.cjs').load('jsdom');
-const dom=new JSDOM(fs.readFileSync('cabinet_dev/ui_beta1.html','utf8'));
+const dom=new JSDOM(fs.readFileSync('dev/ui_beta1.html','utf8'));
 const d=dom.window.document;
 const q=s=>d.querySelector(s);
 const el=(tag,attrs={},html='')=>{const e=d.createElement(tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,v);e.innerHTML=html;return e};
@@ -14,7 +14,7 @@ const scripts=[...d.querySelectorAll('script')];
 d.body.classList.add('dark');d.documentElement.style.colorScheme='dark';
 const header=q('.header');
 const brandMark='<svg class="brand-mark" viewBox="0 0 180 180" aria-hidden="true"><rect x="3" y="3" width="174" height="174" rx="25" fill="var(--vgd-brand-tile)" stroke="var(--vgd-border)" stroke-width="1.5"/><path d="M90 18 27 54 90 89Z" fill="var(--vgd-brand-right)"/><path d="M90 18 153 54 90 89Z" fill="var(--vgd-brand-roof)"/><path d="M27 54 90 89V162L27 126Z" fill="var(--vgd-brand-left)"/><path d="M90 89 153 54V101C153 129 126 149 90 162Z" fill="var(--vgd-brand-right)"/><path d="M53 99 90 120V162L53 141Z" fill="var(--vgd-brand-shadow)"/><path d="M53 131 90 152V162L53 141Z" fill="var(--vgd-brand-roof)"/><path d="M90 18 27 54V126L90 162C126 149 153 129 153 101V54Z" fill="none" stroke="var(--vgd-brand-outline)" stroke-width="1.5" stroke-linejoin="round"/><path d="M90 18V89L153 54M27 54 90 89V162M53 99V141L90 162M53 99 90 120V152" fill="none" stroke="var(--vgd-brand-accent)" stroke-width="1.5" stroke-linejoin="round"/><path d="M27 54 90 18 153 54 90 89Z" fill="none" stroke="var(--vgd-brand-accent)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-header.querySelector('.header-left').innerHTML=brandMark+'<span class="brand-copy"><strong class="brand-wordmark">VGD</strong><span class="brand-product">CABINET</span><small class="brand-version">4.5.4</small></span>';
+header.querySelector('.header-left').innerHTML=brandMark+'<span class="brand-copy"><strong class="brand-wordmark">VGD</strong><span class="brand-product">CABINET</span><small class="brand-version">4.5.5-beta.1</small></span>';
 const themeButton=q('#btn_theme');themeButton.title='Chuyển sang giao diện sáng';themeButton.setAttribute('aria-label',themeButton.title);themeButton.innerHTML='<span id="theme_icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></span>';
 const preset=q('.preset-section');const save=details('Lưu / xóa mẫu tủ');save.querySelector('summary').textContent='Lưu / xóa mẫu tủ';save.append(q('.preset-row'));preset.append(save);
 save.querySelector('summary').textContent='Lưu / đổi tên / xóa mẫu tủ';
@@ -150,8 +150,8 @@ d.querySelectorAll('.form-group').forEach(g=>{const l=g.querySelector('label'),i
 d.querySelectorAll('.sub-title').forEach(e=>e.remove());
 d.querySelectorAll('.card-body').forEach(e=>e.classList.remove('card-body'));
 d.body.append(...scripts);
-const css=fs.readFileSync('cabinet_dev/menu.css','utf8');d.head.append(el('style',{},css));
-const js=fs.readFileSync('cabinet_dev/menu.js','utf8');scripts[0].textContent=js+'\n'+scripts[0].textContent;
+const css=fs.readFileSync('dev/menu.css','utf8');d.head.append(el('style',{},css));
+const js=fs.readFileSync('dev/menu.js','utf8');scripts[0].textContent=js+'\n'+scripts[0].textContent;
 let html=dom.serialize();
 const values={shadow_gap_h:20,door_gap:0,door_top_gap:0,door_gap_outer:0,door_gap_left:0,door_gap_right:0,door_gap_top:0,door_gap_bottom:0,door_gap_between:0,drawer_gap:25,drawer_gap_outer:0,drawer_gap_left:0,drawer_gap_right:0,drawer_gap_top:0,drawer_gap_bottom:0,drawer_gap_between:25};
 for(const [id,value]of Object.entries(values)){
@@ -160,7 +160,7 @@ for(const [id,value]of Object.entries(values)){
   html=html.replace(new RegExp("(getNumValue\\('"+id+"',\\s*)[0-9.]+(\\))",'g'),'$1'+value+'$2');
   html=html.replace(new RegExp('(id="'+id+'"[^>]*value=")[0-9.]+','g'),'$1'+value);
 }
-html=html.replace('VGD_Cabinet UI v4.3.0 beta','VGD Cabinet 4.5.4');
+html=html.replace('VGD_Cabinet UI v4.3.0 beta','VGD Cabinet 4.5.5-beta.1');
 html=html.replace("document.getElementById('btn_update').disabled = !selectedPid;","document.getElementById('btn_update').disabled = !selectedPid;\n      document.getElementById('selection_mode').textContent = selectedPid ? 'Đang sửa tủ đã chọn' : 'Tạo tủ mới';\n      refreshContextUI();");
 html=html.replace("'Đã chọn tủ VGD. Nhập thông số rồi bấm CẬP NHẬT TỦ.'", "'Đã chọn tủ VGD. Xem trước hình học mới; Enter áp dụng, Esc hủy.'");
 html=html.replace('        renderDrawerGapUI();\n      } finally', '        renderDrawerGapUI();\n        refreshContextUI();\n      } finally');
@@ -294,5 +294,5 @@ replaceFunction('applyTheme',`function applyTheme(theme) {
       setThemeButton(theme);
     }`);
 html=html.replace("el.style.color = error ? '#c33434' : '';","el.style.color = error ? 'var(--vgd-danger)' : '';");
-fs.writeFileSync('cabinet_work/vgd_cabinet/VGD_Cabinet_UI.html',html.replace(/[ \t]+$/gm,'').replace(/\r?\n/g,'\r\n'));
-console.log('UI migrated; original control count:',new JSDOM(fs.readFileSync('cabinet_dev/ui_beta1.html','utf8')).window.document.querySelectorAll('input,select').length,'new:',d.querySelectorAll('input,select').length);
+fs.writeFileSync('runtime/vgd_cabinet/VGD_Cabinet_UI.html',html.replace(/[ \t]+$/gm,'').replace(/\r?\n/g,'\r\n'));
+console.log('UI migrated; original control count:',new JSDOM(fs.readFileSync('dev/ui_beta1.html','utf8')).window.document.querySelectorAll('input,select').length,'new:',d.querySelectorAll('input,select').length);

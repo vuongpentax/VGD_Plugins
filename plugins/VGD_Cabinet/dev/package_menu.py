@@ -6,15 +6,15 @@ import json
 root = Path(__file__).resolve().parents[1]
 out = root / 'outputs/vgd_cabinet_modeling'
 out.mkdir(parents=True, exist_ok=True)
-version = '4.5.4'
+version = '4.5.5-beta.1'
 files = ['vgd_cabinet.rb'] + ['vgd_cabinet/' + name for name in [
     'main43.rb', 'geometry_engine.rb', 'modeling_rules.rb', 'modeling.rb', 'pano.rb','component_sharing.rb','frame_divisions.rb','rail_joinery.rb','preview_mesh.rb','library_store.rb', 'model_data.rb', 'box_conversion.rb', 'preset_store.rb', 'description_import.rb',
     'defaults.rb', 'draw_tool.rb', 'ui_renderer.rb', 'VGD_Cabinet_UI.html',
     'reload.rb', 'cabinet.svg', 'HUONG_DAN.txt']]
 assert len(files) == 22
-runtime = (root / 'cabinet_work/vgd_cabinet/main43.rb').read_text(encoding='utf-8')
-bootstrap = (root / 'cabinet_work/vgd_cabinet.rb').read_text(encoding='utf-8')
-ui = (root / 'cabinet_work/vgd_cabinet/VGD_Cabinet_UI.html').read_text(encoding='utf-8')
+runtime = (root / 'runtime/vgd_cabinet/main43.rb').read_text(encoding='utf-8')
+bootstrap = (root / 'runtime/vgd_cabinet.rb').read_text(encoding='utf-8')
+ui = (root / 'runtime/vgd_cabinet/VGD_Cabinet_UI.html').read_text(encoding='utf-8')
 assert f"VERSION = '{version}'" in runtime
 assert f"ex.version     = '{version}'" in bootstrap
 assert f"<title>VGD Cabinet {version}</title>" in ui
@@ -24,20 +24,20 @@ rbz = out / f'VGD_Cabinet_v{version}.rbz'
 source = out / f'VGD_Cabinet_v{version}_source.zip'
 with ZipFile(rbz, 'w', ZIP_DEFLATED) as z:
     for file in files:
-        z.write(root / 'cabinet_work' / file, file)
+        z.write(root / 'runtime' / file, file)
 with ZipFile(source, 'w', ZIP_DEFLATED) as z:
     for file in files:
-        z.write(root / 'cabinet_work' / file, 'cabinet_work/' + file)
+        z.write(root / 'runtime' / file, 'runtime/' + file)
     for file in ['check_ruby.cjs', 'dependencies.cjs', 'sketchup_stub.rb', 'test_geometry.rb','test_upgrade.rb','test_library.rb','test_upgrade_ui.cjs','test_preview.cjs','native_upgrade.rb', 'test_vgd_features.rb', 'test_presets.rb', 'test_deploy.py', 'test_manifest.py',
                  'test_dom.cjs', 'test_payload.cjs', 'test_ui.cjs', 'test_description.rb', 'test_description.cjs', 'description_partial_fixture.json',
                  'defaults.json', 'presets.json', 'redesign_ui.cjs',
                  'ui_beta1.html', 'menu.css', 'menu.js', 'package_menu.py',
                  'sketchup_ui_stub.rb', 'test_commands.rb',
                  'package.json', 'pnpm-lock.yaml', 'test_reload.rb', 'sync_sketchup_2022.ps1']:
-        z.write(root / 'cabinet_dev' / file, 'cabinet_dev/' + file)
+        z.write(root / 'dev' / file, 'dev/' + file)
     z.write(root / 'HANDOFF.md', 'HANDOFF.md')
     z.write(root / 'CLAUDE.md', 'CLAUDE.md')
-    for file in ['README.md','PANO_RESEARCH.md','UPGRADE_RESEARCH.md','VALIDATION.json','RELEASE_NOTES_v4.5.4.md']:
+    for file in ['README.md','PANO_RESEARCH.md','UPGRADE_RESEARCH.md','VALIDATION.json','RELEASE_NOTES_v4.5.5.md']:
         z.write(root/file,file)
     z.write(root / 'TESTS.txt', 'TESTS.txt')
 for path in [rbz, source]:
@@ -46,7 +46,7 @@ for path in [rbz, source]:
     print(path, path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest())
 with ZipFile(rbz) as z:
     assert set(z.namelist())==set(files)
-    assert all(z.read(name)==(root/'cabinet_work'/name).read_bytes() for name in files)
+    assert all(z.read(name)==(root/'runtime'/name).read_bytes() for name in files)
 sha_path = out / 'SHA256.json'
 hashes = json.loads(sha_path.read_text(encoding='utf-8')) if sha_path.exists() else {}
 hashes.update({p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [rbz,source]})

@@ -5,24 +5,24 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 ## Thông tin plugin
 
 - Tên extension: VGD Cabinet (bản đang phát hành trong catalog của VGD Center, khác VGD Cabinet Draw). Namespace: `VGD_Cabinet`.
-- Loader: `cabinet_work/vgd_cabinet.rb`.
-- Phiên bản: `VERSION` trong `cabinet_work/vgd_cabinet/main43.rb`.
+- Loader: `runtime/vgd_cabinet.rb`.
+- Phiên bản: `VERSION` trong `runtime/vgd_cabinet/main43.rb`.
 - SketchUp tối thiểu: 2022. Chỉ deploy vào SketchUp 2022.
 
 ## Cấu trúc
 
-- `cabinet_work/`: mã nguồn hiện hành (`vgd_cabinet.rb` và thư mục `vgd_cabinet/`).
-- `cabinet_dev/`: test, bộ sinh giao diện (`redesign_ui.cjs`), `package_menu.py`, `sync_sketchup_2022.ps1`, `package.json`.
+- `runtime/`: mã nguồn hiện hành (`vgd_cabinet.rb` và thư mục `vgd_cabinet/`).
+- `dev/`: test, bộ sinh giao diện (`redesign_ui.cjs`), `package_menu.py`, `sync_sketchup_2022.ps1`, `package.json`.
 
 ## Kiểm thử
 
-- Lệnh kiểm tra và trạng thái xác minh: `TESTS.txt` (chạy từ `plugins/VGD_Cabinet`; cài dependency bằng `pnpm install --dir cabinet_dev --frozen-lockfile`).
+- Lệnh kiểm tra và trạng thái xác minh: `TESTS.txt` (chạy từ `plugins/VGD_Cabinet`; cài dependency bằng `pnpm install --dir dev --frozen-lockfile`).
 - Phân biệt kết quả giả lập WASM/stub với kiểm tra trong SketchUp thật.
 
 ## Đóng gói
 
-- `python cabinet_dev/package_menu.py` tạo RBZ và source ZIP trong `outputs/vgd_cabinet_modeling/` (git bỏ qua).
-- Đổi giao diện qua `cabinet_dev/redesign_ui.cjs`, `menu.js`, `menu.css`, rồi sinh lại HTML trước khi đóng gói.
+- `python dev/package_menu.py` tạo RBZ và source ZIP trong `outputs/vgd_cabinet_modeling/` (git bỏ qua).
+- Đổi giao diện qua `dev/redesign_ui.cjs`, `menu.js`, `menu.css`, rồi sinh lại HTML trước khi đóng gói.
 
 ## Tài liệu đọc trước khi sửa
 
@@ -30,7 +30,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 ## Quy tắc riêng
 
-Read HANDOFF.md before editing. Current source is cabinet_work; tests/generator/package/deploy are cabinet_dev.
+Read HANDOFF.md before editing. Current source is runtime; tests/generator/package/deploy are dev.
 - Communicate in Vietnamese. Keep the extension name VGD_Cabinet, namespace VGD_Cabinet, loader vgd_cabinet.rb.
 - Preserve construction rules inherited from T+ Cabinet; the old handoff is an archive, not active runtime.
 - Only deploy this Cabinet into SketchUp 2022. Explicit own-file whitelist; back up/retire only tplus_cabinet.rb. Do not modify other plugins, their data, or other SketchUp versions.

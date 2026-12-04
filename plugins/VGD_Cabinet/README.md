@@ -1,6 +1,8 @@
-# VGD Cabinet 4.5.4
+# VGD Cabinet 4.5.5-beta.1
 
-VGD_Cabinet là plugin dựng và sửa tủ cho SketchUp, mục tiêu từ SketchUp 2022. Runtime 4.5.4 tập trung vào hình học tủ, giao diện `HtmlDialog`, preview, preset, thư viện và chuyển hộp thành tủ. VGD_EXPLODE và VGD_UNTAG không còn nằm trong runtime, menu hay gói Cabinet 4.5.3.
+Bản thử 4.5.5-beta.1 chỉ đổi tên thư mục trong repository (`cabinet_work/` thành `runtime/`, `cabinet_dev/` thành `dev/`) và nâng số phiên bản; hành vi và nội dung gói RBZ không đổi (xem `RELEASE_NOTES_v4.5.5.md`). Chưa thử trong SketchUp thật.
+
+VGD_Cabinet là plugin dựng và sửa tủ cho SketchUp, mục tiêu từ SketchUp 2022. Runtime 4.5.5-beta.1 tập trung vào hình học tủ, giao diện `HtmlDialog`, preview, preset, thư viện và chuyển hộp thành tủ. VGD_EXPLODE và VGD_UNTAG không còn nằm trong runtime, menu hay gói Cabinet 4.5.3.
 
 ## Cấu trúc repository
 
@@ -10,11 +12,11 @@ VGD_Plugins/
 ├── docs/, tools/, tests/, archive/
 └── plugins/VGD_Cabinet/
     ├── CLAUDE.md, HANDOFF.md, README.md
-    ├── cabinet_work/  # loader và runtime được đóng gói
-    └── cabinet_dev/   # test, fixture, nguồn UI, generator và công cụ
+    ├── runtime/  # loader và runtime được đóng gói
+    └── dev/      # test, fixture, nguồn UI, generator và công cụ
 ```
 
-`cabinet_work/vgd_cabinet.rb` là loader; runtime chính là `cabinet_work/vgd_cabinet/main43.rb`. `cabinet_dev/` không thuộc runtime. HTML được đóng gói tại `cabinet_work/vgd_cabinet/VGD_Cabinet_UI.html`, sinh từ generator/template và `menu.css`/`menu.js`. Repository hiện không lưu thư mục `outputs/`; `cabinet_dev/package_menu.py` tạo output cục bộ tại `outputs/vgd_cabinet_modeling/` khi được chạy.
+`runtime/vgd_cabinet.rb` là loader; runtime chính là `runtime/vgd_cabinet/main43.rb`. `dev/` không thuộc runtime. HTML được đóng gói tại `runtime/vgd_cabinet/VGD_Cabinet_UI.html`, sinh từ generator/template và `menu.css`/`menu.js`. Repository hiện không lưu thư mục `outputs/`; `dev/package_menu.py` tạo output cục bộ tại `outputs/vgd_cabinet_modeling/` khi được chạy.
 
 ## Tính năng
 
@@ -29,7 +31,7 @@ Cabinet T+ cũ được nhận diện qua dictionary `TPlus_Cabinet`; cabinet m�
 
 ## Tạo gói và kiểm tra
 
-Không có thư mục build được lưu sẵn trong repository. Từ thư mục `plugins/VGD_Cabinet`, `python cabinet_dev/package_menu.py` tạo RBZ và source ZIP trong `outputs/vgd_cabinet_modeling/`. Các test và điều kiện chạy được ghi trong [TESTS.txt](TESTS.txt); kết quả đã ghi nhận nằm trong [VALIDATION.json](VALIDATION.json).
+Không có thư mục build được lưu sẵn trong repository. Từ thư mục `plugins/VGD_Cabinet`, `python dev/package_menu.py` tạo RBZ và source ZIP trong `outputs/vgd_cabinet_modeling/`. Các test và điều kiện chạy được ghi trong [TESTS.txt](TESTS.txt); kết quả đã ghi nhận nằm trong [VALIDATION.json](VALIDATION.json).
 
 Hồ sơ native hiện kế thừa các kiểm tra trên runtime 4.5.1. Gói 4.5.2 đã được ghi nhận triển khai đủ file và xác minh checksum tại SketchUp 2022, nhưng chưa khởi động lại/chạy native với gói sạch. Undo trên model, đóng/mở lại model và UI batch mới còn chờ xác minh. Bản 4.5.3 chỉ được kiểm tra tự động (cú pháp Ruby, JSON, đóng gói RBZ và source ZIP), chưa chạy lại trong SketchUp 2022; chi tiết thay đổi ở [RELEASE_NOTES_v4.5.3.md](RELEASE_NOTES_v4.5.3.md). Xem [HANDOFF.md](HANDOFF.md) để biết rõ phạm vi và chênh lệch deploy cần xử lý.
 
