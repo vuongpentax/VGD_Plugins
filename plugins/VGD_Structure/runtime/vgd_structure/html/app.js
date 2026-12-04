@@ -302,7 +302,7 @@
       box.appendChild(dir);
       // Tường thu hồi: tùy chọn của mái một dốc / hai dốc; loại tường chọn từ danh sách loại tường (dày theo loại)
       var gwrap = document.createElement('label'); gwrap.className = 'layers-head';
-      var gcheck = document.createElement('input'); gcheck.type = 'checkbox'; gcheck.id = 'roof-gable'; gcheck.checked = !!l.roof.gable_wall;
+      var gcheck = document.createElement('input'); gcheck.type = 'checkbox'; gcheck.className = 'vgd-switch-input'; gcheck.id = 'roof-gable'; gcheck.checked = !!l.roof.gable_wall;
       gwrap.append(gcheck, document.createTextNode(' Tường thu hồi (cắt theo đáy mái)'));
       gcheck.onchange = function () {
         if (gcheck.checked) l.roof.gable_wall = {type: state.wallTypes[0].id}; else delete l.roof.gable_wall;
@@ -318,7 +318,7 @@
       }
       // Xà gồ: tùy chọn của mái một dốc / hai dốc; tiết diện và khoảng cách (theo mặt dốc) chọn từ danh sách
       var pwrap = document.createElement('label'); pwrap.className = 'layers-head';
-      var pcheck = document.createElement('input'); pcheck.type = 'checkbox'; pcheck.id = 'roof-purlin'; pcheck.checked = !!l.roof.purlin;
+      var pcheck = document.createElement('input'); pcheck.type = 'checkbox'; pcheck.className = 'vgd-switch-input'; pcheck.id = 'roof-purlin'; pcheck.checked = !!l.roof.purlin;
       pwrap.append(pcheck, document.createTextNode(' Xà gồ (dưới tấm mái, song song đường đồng mức)'));
       pcheck.onchange = function () {
         if (pcheck.checked) l.roof.purlin = {section: '50x100', spacing: 800}; else delete l.roof.purlin;
@@ -653,7 +653,7 @@
     var head = document.createElement('div'); head.className = 'layers-head';
     head.textContent = 'Móng của “' + l.name + '”: đế hình hộp dưới chân mọi cột của tầng, tâm trùng tâm cột, đỉnh đế = chân cột. Đặt tầng móng dưới tầng trệt: cột của tầng móng là cổ cột, dầm là giằng móng. Có thể thêm loại móng riêng cho từng cột, giật cấp và móng băng dưới tường.';
     box.appendChild(head);
-    var lab = document.createElement('label'), on = document.createElement('input'); on.type = 'checkbox'; on.checked = !!l.footing; on.id = 'footing-on';
+    var lab = document.createElement('label'), on = document.createElement('input'); on.type = 'checkbox'; on.className = 'vgd-switch-input'; on.checked = !!l.footing; on.id = 'footing-on';
     on.onchange = function () { l.footing = on.checked ? {l: 1200, w: 1200, h: 400} : null; renderLevels(); changed(); };
     lab.append(on, document.createTextNode(' Có móng đơn dưới cột')); box.appendChild(lab);
     if (!l.footing) return;
@@ -672,7 +672,7 @@
     var sizeRow = function (src, labels, nameCell, onDelete) {
       var row = tbl.insertRow(); row.appendChild(nameCell);
       [['l', labels[0]], ['w', labels[1]], ['h', labels[2]]].forEach(function (k) { row.insertCell().appendChild(numCell(src[k[0]], function (v) { src[k[0]] = v; check(); }, k[1])); });
-      var st = document.createElement('input'); st.type = 'checkbox'; st.checked = !!src.step; st.className = 'footing-step'; st.setAttribute('aria-label', labels[3]);
+      var st = document.createElement('input'); st.type = 'checkbox'; st.checked = !!src.step; st.className = 'footing-step vgd-checkbox'; st.setAttribute('aria-label', labels[3]);
       st.onchange = function () { if (st.checked) src.step = {l: Math.max(FOOTING_SIZE[0], src.l - 400), w: Math.max(FOOTING_SIZE[0], src.w - 400), h: 300}; else delete src.step; refresh(); };
       row.insertCell().appendChild(st);
       [['l', 'Dài bậc trên '], ['w', 'Rộng bậc trên '], ['h', 'Dày bậc trên ']].forEach(function (k) {
@@ -706,7 +706,7 @@
     };
     box.appendChild(add);
     // Móng băng dưới mọi tường của tầng.
-    var slab = document.createElement('label'), son = document.createElement('input'); son.type = 'checkbox'; son.checked = !!f.strip; son.id = 'footing-strip-on';
+    var slab = document.createElement('label'), son = document.createElement('input'); son.type = 'checkbox'; son.className = 'vgd-switch-input'; son.checked = !!f.strip; son.id = 'footing-strip-on';
     son.onchange = function () { if (son.checked) f.strip = {w: 600, h: 300}; else delete f.strip; refresh(); };
     slab.className = 'footing-strip'; slab.append(son, document.createTextNode(' Móng băng dưới tường')); box.appendChild(slab);
     if (f.strip) {
@@ -1343,11 +1343,11 @@
       sel.onchange = function () { e.type = sel.value; changed(); renderOpeningEditor(); };
       pos.type = 'number'; pos.step = 'any'; pos.value = e.pos; pos.setAttribute('aria-label', 'Vị trí tâm cửa ' + id);
       pos.oninput = function () { e.pos = pos.value === '' ? NaN : Number(pos.value); changed(); };
-      box.type = 'checkbox'; box.checked = !!e.flip; box.setAttribute('aria-label', 'Đổi mặt cánh ' + id);
+      box.type = 'checkbox'; box.className = 'vgd-checkbox'; box.checked = !!e.flip; box.setAttribute('aria-label', 'Đổi mặt cánh ' + id);
       box.onchange = function () { e.flip = box.checked; changed(); };
       flip.append(box, document.createTextNode(' Đổi mặt'));
       var hinge = document.createElement('label'), hbox = document.createElement('input'), isDoor = (state.openingTypes.filter(function (t) { return t.id === e.type; })[0] || {}).kind === 'door';
-      hbox.type = 'checkbox'; hbox.checked = !!e.mirror; hbox.setAttribute('aria-label', 'Bản lề ở cuối cửa ' + id);
+      hbox.type = 'checkbox'; hbox.className = 'vgd-checkbox'; hbox.checked = !!e.mirror; hbox.setAttribute('aria-label', 'Bản lề ở cuối cửa ' + id);
       hbox.onchange = function () { if (hbox.checked) e.mirror = true; else delete e.mirror; changed(); };
       hinge.append(hbox, document.createTextNode(' Bản lề cuối')); hinge.hidden = !isDoor;
       del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.title = 'Xóa cửa này';

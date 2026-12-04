@@ -14,7 +14,8 @@
   function settle(ms) { quick = true; clearTimeout(quickTimer); quickTimer = setTimeout(function () { quick = false; draw(); }, ms); }
   // Hướng nhìn: nhãn, và cách đổi tọa độ trục lưới sang ngang s (s = dấu * tọa độ trục). Giả định hướng Bắc của model là +Y (mặc định SketchUp).
   var DIRS = {south: {label: 'Nam', axis: 'x', sign: 1}, north: {label: 'Bắc', axis: 'x', sign: -1}, west: {label: 'Tây', axis: 'y', sign: -1}, east: {label: 'Đông', axis: 'y', sign: 1}};
-  var COLORS = {column: '#66DD00', beam: '#00AABA', wall: '#FF9966', slab: '#BA3300', ceiling: '#9900FF', door: '#FF7766', window: '#CCBAED', opening: '#FF7766', suobj: '#8A93A0', geom: '#666666', footing: '#999999', roof: '#FF6600', stair: '#FFBA00', purlin: '#B8860B'};
+  // Màu bản vẽ lấy từ --st-* trong style.css (khớp tag mẫu VGD BIM, không đổi theme); opening dùng màu cửa.
+  var COLORS = (function () { var cs = getComputedStyle(document.documentElement), o = {}; ['column', 'beam', 'wall', 'slab', 'ceiling', 'stair', 'door', 'window', 'grid', 'suobj', 'section', 'footing', 'roof', 'purlin', 'glass', 'room', 'geom'].forEach(function (k) { o[k] = cs.getPropertyValue('--st-' + k).trim(); }); return o; })(); COLORS.opening = COLORS.door;
   var TAG_KIND = function (tag) { var k = null; Object.keys(tagNames).forEach(function (kind) { if (String(tagNames[kind]).toLowerCase() === String(tag || '').toLowerCase()) k = kind; }); return k; };
 
   function $(id) { return document.getElementById(id); }
@@ -66,7 +67,7 @@
   function draw() {
     if (!ctx) return;
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    var bg = css('--vgd-surface', '#fff'), ink = css('--vgd-text', '#222'), muted = css('--vgd-muted', '#777'), accent = css('--vgd-accent', '#B48963');
+    var bg = css('--vgd-surface'), ink = css('--vgd-text'), muted = css('--vgd-muted'), accent = css('--vgd-accent');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, size.w, size.h);
     if (!result) { ctx.fillStyle = muted; ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(dir ? 'Đang chờ kết quả từ SketchUp...' : 'Chọn hướng nhìn: Nam, Bắc, Đông hoặc Tây.', size.w / 2, size.h / 2); return; }
     var left = toWorld(0, 0)[0], right = toWorld(size.w, 0)[0];
@@ -84,8 +85,8 @@
     var axes = gridAxes();
     axes.forEach(function (a) {
       var top = toScreen(a.s, bounds()[3] + 800), bot = toScreen(a.s, bounds()[1] - 300); top[1] = Math.max(top[1], 24); // vòng tên trục luôn trong khung nhìn
-      ctx.strokeStyle = '#BA00CC'; ctx.globalAlpha = 0.5; ctx.setLineDash([10, 3, 2, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(bot[0], bot[1]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.arc(top[0], top[1] - 11, 10, 0, Math.PI * 2); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = '#BA00CC'; ctx.stroke(); ctx.fillStyle = ink; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.name, top[0], top[1] - 11); ctx.textBaseline = 'alphabetic';
+      ctx.strokeStyle = COLORS.grid; ctx.globalAlpha = 0.5; ctx.setLineDash([10, 3, 2, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.lineTo(bot[0], bot[1]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(top[0], top[1] - 11, 10, 0, Math.PI * 2); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = COLORS.grid; ctx.stroke(); ctx.fillStyle = ink; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.name, top[0], top[1] - 11); ctx.textBaseline = 'alphabetic';
     });
     if (result.bounds) VGDMarks.dimensions(ctx, {levels: S.levels, bounds: [result.bounds.s0, result.bounds.z0, result.bounds.s1, result.bounds.z1], axes: axes, toScreen: toScreen, color: muted});
     VGDMarks.levels(ctx, Object.assign({part: 'labels'}, lv));

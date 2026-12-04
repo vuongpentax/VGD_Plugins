@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var host = null, S = null, A = null;
-  var OK = '#2F7BFF', BAD = '#E5484D', NODE_PX = 16, AXIS_PX = 10, GAP = 50, NODE_EPS = 1;
+  var ST = (function () { var cs = getComputedStyle(document.documentElement), o = {}; ['good', 'bad'].forEach(function (k) { o[k] = cs.getPropertyValue('--st-' + k).trim(); }); return o; })(), OK = ST.good, BAD = ST.bad, NODE_PX = 16, AXIS_PX = 10, GAP = 50, NODE_EPS = 1;
   var TOOLS = ['move', 'copy', 'array', 'mirror', 'match', 'offset', 'align', 'trim', 'rotate', 'unlock'];
   var ONE_SHOT_KEEP = ['match', 'align', 'trim']; // công cụ giữ nguyên sau mỗi lần bấm (Esc mới kết thúc)
   var PICKS = {column: 'picks', beam: 'beamPicks', wall: 'wallPicks', slab: 'slabPicks', ceiling: 'ceilingPicks'};

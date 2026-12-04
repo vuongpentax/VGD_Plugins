@@ -1,5 +1,6 @@
 # VGD Structure 0.30.0 (beta)
 
+- **Theme chung đầy đủ (beta.12):** nạp `vgd-controls.css`; tùy chọn là nút gạt 40 × 22, ô tick dùng `vgd-checkbox`; mã màu hex chỉ ở khối `:root` (`--st-*`) của `style.css`, JS vẽ đọc token; giá trị màu không đổi.
 - **Móng băng (H4):** tick "Móng băng dưới tường" ở bảng Móng của tầng móng (rộng, dày): dải móng dưới mọi tường ngang / dọc, tự cắt phần trùng đế cột nên không chồng khối. Tường xiên chưa hỗ trợ (có cảnh báo).
 - **Loại móng có tên, chọn riêng từng cột:** "+ Thêm loại móng", rồi gán loại cho từng cột; cột để "Mặc định" dùng kích thước chung.
 - **Móng giật cấp:** đế hai bậc, bậc trên nhỏ hơn hoặc bằng bậc dưới.

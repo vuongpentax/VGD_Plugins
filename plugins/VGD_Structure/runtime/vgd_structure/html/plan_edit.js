@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var host = null, S = null, A = null;
-  var GOOD = '#2F7BFF', BAD = '#E5484D', TOL_NODE = 14, TOL_COLUMN = 28, TOL_SPAN = 12, OPENING_GAP = 50;
+  var ST = (function () { var cs = getComputedStyle(document.documentElement), o = {}; ['good', 'bad', 'ok-close'].forEach(function (k) { o[k] = cs.getPropertyValue('--st-' + k).trim(); }); return o; })(), GOOD = ST.good, BAD = ST.bad, TOL_NODE = 14, TOL_COLUMN = 28, TOL_SPAN = 12, OPENING_GAP = 50;
   var DESIGN = ['grid', 'column', 'beam', 'wall', 'slab', 'ceiling', 'stair', 'footing', 'door', 'window'];
   var PICKS = {column: 'picks', beam: 'beamPicks', wall: 'wallPicks', slab: 'slabPicks', ceiling: 'ceilingPicks', opening: 'openingPicks', stair: 'stairPicks', footing: 'freeFootings'};
   var opt = {footing: {kind: 'pad', l: '1200', w: '1000', h: '400', rot: '0', sw: '600', sh: '300', angle: 'ortho', align: 'c'}, stair: {shape: 'L', align: 'c'}, column: {type: '', x: 'auto', y: 'auto', mode: 'grid', rot: '0'}, beam: {type: '', p: 'auto', mode: 'grid', angle: 'ortho', align: 'c'}, wall: {type: '', p: 'auto', mode: 'grid', angle: 'ortho', align: 'c'}, door: {type: '', hand: '0'}, window: {type: '', flip: '0'}, grid: {dir: 'x'}, slab: {mode: 'grid', edges: 'free', part: 'outer'}, ceiling: {mode: 'grid', edges: 'free', part: 'outer'}};
@@ -518,7 +518,7 @@
         for (var q = 0; q + 1 < pts.length; q++) g.push({t: 'line', a: pts[q], b: pts[q + 1], color: GOOD, width: 3});
         if (target && target.close && ring) g.push({t: 'line', a: ring.pts[ring.pts.length - 1], b: ring.pts[0], color: GOOD, width: 3});
         (ring ? ring.pts : []).forEach(function (pp) { g.push({t: 'dot', p: pp, color: GOOD, r: 4}); });
-        if (target && target.free) g.push({t: 'dot', p: target.free, color: target.close ? '#2FA84F' : GOOD, r: target.close ? 7 : 5});
+        if (target && target.free) g.push({t: 'dot', p: target.free, color: target.close ? ST['ok-close'] : GOOD, r: target.close ? 7 : 5});
         return g;
       }
       if (tool === 'footing' && opt.footing.kind === 'pad') {
