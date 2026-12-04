@@ -1,17 +1,17 @@
-# Graph Report - VGD_Center  (2026-11-26)
+# Graph Report - VGD_Center  (2026-12-04)
 
 ## Corpus Check
-- 46 files · ~40,169 words
+- 48 files · ~41,174 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: .css 3, .woff2 2, (none) 1)
 
 ## Summary
-- 420 nodes · 717 edges · 43 communities (13 shown, 30 thin omitted)
+- 433 nodes · 728 edges · 46 communities (14 shown, 32 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 31 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6808f66b`
+- Built from commit: `3d8abfa8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,7 +21,7 @@
 - UI::HtmlDialog
 - Sketchup
 - manager.js
-- VGD::Center::Manager
+- .write
 - package.py
 - UI::HtmlDialog
 - test_center.rb
@@ -55,18 +55,21 @@
 - RELEASE_NOTES_v1.2.4.md
 - RELEASE_NOTES_v1.2.5.md
 - RELEASE_NOTES_v1.2.6.md
+- test_ui_theme.cjs
+- VGD
+- RELEASE_NOTES_v1.2.7.md
 
 ## God Nodes (most connected - your core abstractions)
 1. `VGD::Center` - 53 edges
 2. `VGD::Center::Manager::Toggle` - 43 edges
-3. `VGD::Center::Manager` - 18 edges
-4. `byId()` - 18 edges
+3. `byId()` - 18 edges
+4. `VGD::Center::Manager` - 18 edges
 5. `init()` - 16 edges
 6. `UI::HtmlDialog` - 12 edges
 7. `drawToggle()` - 11 edges
-8. `main()` - 10 edges
+8. `Sketchup` - 10 edges
 9. `UI::HtmlDialog` - 10 edges
-10. `Sketchup` - 10 edges
+10. `main()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Cấu trúc` --references--> `main()`  [INFERRED]
@@ -77,7 +80,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (43 total, 30 thin omitted)
+## Communities (46 total, 32 thin omitted)
 
 ### Community 2 - "UI::HtmlDialog"
 Cohesion: 0.05
@@ -91,9 +94,9 @@ Nodes (12): Cấu trúc, Kiểm thử, Quy tắc riêng, Thông tin plugin, Tài
 Cohesion: 0.19
 Nodes (34): applyAttributes(), bind(), bulk(), bulkNames(), byId(), call(), collect(), drawToggle() (+26 more)
 
-### Community 5 - "VGD::Center::Manager"
-Cohesion: 0.11
-Nodes (7): VGD, VGD::Center, VGD::Center::Manager, VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::Log
+### Community 5 - ".write"
+Cohesion: 0.29
+Nodes (4): VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::Log
 
 ### Community 6 - "package.py"
 Cohesion: 0.15
@@ -131,23 +134,27 @@ Nodes (3): VGD, VGD::Center, VGD::Center::Manager
 Cohesion: 0.50
 Nodes (3): VGD, VGD::Center, VGD::Center::Manager
 
+### Community 43 - "test_ui_theme.cjs"
+Cohesion: 0.18
+Nodes (6): assert, { chromium }, fs, path, { pathToFileURL }, root
+
 ## Knowledge Gaps
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **32 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `VGD::Center` connect `VGD::Center` to `menu`?**
-  _High betweenness centrality (0.019) - this node is a cross-community bridge._
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `init()` (e.g. with `manager.js` and `drawToggle()`) actually correct?**
   _`init()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `VGD::Center` be split into smaller, more focused modules?**
   _Cohesion score 0.1025974025974026 - nodes in this community are weakly interconnected._
 - **Why does `VGD::Center::Manager::Toggle` connect `VGD::Center::Manager::Toggle` to `VGD`?**
-  _High betweenness centrality (0.015) - this node is a cross-community bridge._
+  _High betweenness centrality (0.014) - this node is a cross-community bridge._
 - **Should `VGD::Center::Manager::Toggle` be split into smaller, more focused modules?**
-  _Cohesion score 0.12050739957716702 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08346134152585766 - nodes in this community are weakly interconnected._
 - **Why does `Sketchup::Http::Request` connect `VGD::Center` to `UI::HtmlDialog`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
+  _High betweenness centrality (0.012) - this node is a cross-community bridge._
 - **Should `UI::HtmlDialog` be split into smaller, more focused modules?**
   _Cohesion score 0.05 - nodes in this community are weakly interconnected._

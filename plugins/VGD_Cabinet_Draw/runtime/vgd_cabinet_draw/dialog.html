@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VGD Cabinet Draw</title>
+<link rel="stylesheet" href="vgd-theme/vgd-theme.css"><link rel="stylesheet" href="vgd-theme/vgd-controls.css">
 <style>
 :root{--bg:var(--vgd-bg);--panel:var(--vgd-surface);--line:var(--vgd-border);--text:var(--vgd-text);--muted:var(--vgd-muted);--accent:var(--vgd-accent);--warm:var(--vgd-accent-strong)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px "Manrope VGD",Manrope,"Segoe UI",Arial,sans-serif}header{position:sticky;top:0;z-index:2;background:var(--vgd-elevated);border-bottom:1px solid var(--line);padding:14px 16px;display:flex;align-items:center;gap:10px}header b{font-size:16px;letter-spacing:.3px}header small{margin-left:auto;color:var(--muted)}.brand{width:28px;height:28px;border:1px solid var(--vgd-muted);border-radius:7px;display:grid;place-items:center;color:var(--accent);font-weight:700}.wrap{padding:14px;max-width:620px;margin:auto}.intro{color:var(--muted);line-height:1.55;margin:3px 2px 14px}.section{margin:12px 0 16px}.section h2{font-size:13px;margin:0 0 8px;color:var(--accent);font-weight:650}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tool{background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:10px;text-align:left;min-height:55px;cursor:pointer}.tool:hover{border-color:var(--accent);background:var(--vgd-elevated)}.tool strong{display:block;font-size:13px}.tool span{display:block;color:var(--muted);font-size:11px;margin-top:4px}.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.field label{display:block;color:var(--muted);font-size:11px;margin:0 0 4px}.field input,.field select,.preset input{width:100%;background:var(--vgd-bg);color:var(--text);border:1px solid var(--vgd-border);border-radius:6px;padding:8px;font:inherit}.actions{display:flex;gap:8px;margin-top:10px}.button{border:1px solid var(--line);background:var(--vgd-elevated);color:var(--text);border-radius:6px;padding:8px 11px;cursor:pointer}.button.primary{background:var(--vgd-tint);border-color:var(--vgd-accent-strong)}.preset-row{display:flex;gap:7px}.preset-row input{flex:1;min-width:0}.preset-list{display:grid;gap:6px;margin-top:10px}.preset-item{display:flex;align-items:center;gap:7px;background:var(--vgd-bg);border:1px solid var(--line);border-radius:6px;padding:7px}.preset-item span{flex:1;overflow:hidden;text-overflow:ellipsis}.preset-item button{padding:5px 7px}.status{position:sticky;bottom:0;background:var(--vgd-surface);border-top:1px solid var(--line);padding:10px 14px;color:var(--vgd-text);min-height:38px;font-size:12px}.status-row{display:flex;gap:8px;align-items:center}.status-row #status{flex:1}details summary{cursor:pointer;color:var(--muted);padding:6px 0}.note{font-size:11px;color:var(--muted);line-height:1.5}.switch{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--muted)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px "Manrope VGD",Manrope,"Segoe UI",Arial,sans-serif}body.vgd-ui{line-height:normal}header{position:sticky;top:0;z-index:2;background:var(--vgd-elevated);border-bottom:1px solid var(--line);padding:14px 16px;display:flex;align-items:center;gap:10px}header b{font-size:16px;letter-spacing:.3px}header small{margin-left:auto;color:var(--muted)}.brand{width:28px;height:28px;border:1px solid var(--vgd-muted);border-radius:7px;display:grid;place-items:center;color:var(--accent);font-weight:700}.wrap{padding:14px;max-width:620px;margin:auto}.intro{color:var(--muted);line-height:1.55;margin:3px 2px 14px}.section{margin:12px 0 16px}.section h2{font-size:13px;margin:0 0 8px;color:var(--accent);font-weight:650}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tool{background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:10px;text-align:left;min-height:55px;cursor:pointer}.tool:hover{border-color:var(--accent);background:var(--vgd-elevated)}.tool strong{display:block;font-size:13px}.tool span{display:block;color:var(--muted);font-size:11px;margin-top:4px}.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px;margin:8px 0}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.field label{display:block;color:var(--muted);font-size:11px;margin:0 0 4px}.field input,.field select,.preset input{width:100%;background:var(--vgd-bg);color:var(--text);border:1px solid var(--vgd-border);border-radius:6px;padding:8px;font:inherit}.actions{display:flex;gap:8px;margin-top:10px}.button{border:1px solid var(--line);background:var(--vgd-elevated);color:var(--text);border-radius:6px;padding:8px 11px;cursor:pointer}.button.primary{background:var(--vgd-tint);border-color:var(--vgd-accent-strong)}.preset-row{display:flex;gap:7px}.preset-row input{flex:1;min-width:0}.preset-list{display:grid;gap:6px;margin-top:10px}.preset-item{display:flex;align-items:center;gap:7px;background:var(--vgd-bg);border:1px solid var(--line);border-radius:6px;padding:7px}.preset-item span{flex:1;overflow:hidden;text-overflow:ellipsis}.preset-item button{padding:5px 7px}.status{position:sticky;bottom:0;background:var(--vgd-surface);border-top:1px solid var(--line);padding:10px 14px;color:var(--vgd-text);min-height:38px;font-size:12px}.status-row{display:flex;gap:8px;align-items:center}.status-row #status{flex:1}details summary{cursor:pointer;color:var(--muted);padding:6px 0}.note{font-size:11px;color:var(--muted);line-height:1.5}.switch{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--muted)}
 .panels{display:grid;grid-template-columns:1.25fr .7fr .85fr;gap:6px 8px;align-items:end}.panels .head{color:var(--muted);font-size:11px}.panels .name{display:flex;gap:6px;align-items:center}.panels input[type=number]{width:100%;background:var(--vgd-bg);color:var(--text);border:1px solid var(--vgd-border);border-radius:6px;padding:6px;font:inherit}.cover{grid-column:1 / -1;display:flex;gap:14px;color:var(--muted);font-size:11px;margin:-2px 0 4px 22px}.cover label{display:flex;gap:5px;align-items:center}
-.tabs{display:flex;gap:4px;padding:8px 12px 0;background:var(--vgd-elevated);border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{background:transparent;border:1px solid transparent;border-bottom:none;color:var(--muted);padding:8px 10px;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;font:inherit}.tabs button.on{background:var(--bg);color:var(--accent);border-color:var(--line);font-weight:650}.tab{display:none}.tab.on{display:block}.presetbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.presetbar select{flex:1 1 150px;min-width:0;background:var(--vgd-bg);color:var(--text);border:1px solid var(--vgd-border);border-radius:6px;padding:8px;font:inherit}.presetbar .button{padding:6px 8px}.mrow{display:flex;gap:6px;align-items:center;background:var(--vgd-bg);border:1px solid var(--line);border-radius:6px;padding:6px 7px;margin-top:5px}.mrow span{flex:1;overflow:hidden;text-overflow:ellipsis}.mrow .button{padding:4px 7px}.sub{margin:12px 0 4px;color:var(--accent);font-weight:650}.warn{color:var(--vgd-danger);font-size:11px;line-height:1.5;margin:6px 0}
+.tabs{display:flex;gap:4px;padding:8px 12px 0;background:var(--vgd-elevated);border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{background:transparent;border:1px solid transparent;border-bottom:none;color:var(--muted);padding:8px 10px;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;font:inherit}.tabs button.on{background:var(--bg);color:var(--accent);border-color:var(--line);font-weight:650}.tab{display:none}.tab.on{display:block}.presetbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.presetbar select{flex:1 1 150px;min-width:0;background:var(--vgd-bg);color:var(--text);border:1px solid var(--vgd-border);border-radius:6px;padding:8px;font:inherit}.presetbar .button{padding:6px 8px}.mrow{display:flex;gap:6px;align-items:center;background:var(--vgd-bg);border:1px solid var(--line);border-radius:6px;padding:6px 7px;margin-top:5px}.mrow span{flex:1;overflow:hidden;text-overflow:ellipsis}.mrow .button{padding:4px 7px}.sub{margin:12px 0 4px;color:var(--accent);font-weight:650}.vgd-ui h2.sub{margin:12px 0 4px;font-size:1.5em;font-weight:650}.warn{color:var(--vgd-danger);font-size:11px;line-height:1.5;margin:6px 0}
 </style>
-<link rel="stylesheet" href="vgd-theme/vgd-theme.css"></head>
-<body>
-<header><div class="brand">V</div><b>VGD Cabinet Draw</b><small>1.0.2-beta.1</small><button id="themeBtn" class="vgd-theme-btn" type="button" aria-pressed="false" style="margin-left:auto"></button></header>
+</head>
+<body class="vgd-ui">
+<header><div class="brand">V</div><b>VGD Cabinet Draw</b><small>1.0.2-beta.2</small><button id="themeBtn" class="vgd-theme-btn" type="button" aria-pressed="false" style="margin-left:auto"></button></header>
 <nav class="tabs" id="tabs">
 <button data-tab="box" class="on">1 · Box → Board</button><button data-tab="panel">2 · Đợt / vách</button><button data-tab="door">3 · Cánh tủ</button><button data-tab="drawer">4 · Ngăn kéo</button><button data-tab="settings">5 · Setting chung</button></nav>
 <main class="wrap">
@@ -25,14 +26,14 @@
 <div class="field"><label>Độ ngậm rãnh (mm)</label><input data-key="back_groove_depth" type="number" step="any" min="0" value="8.75"></div>
 <div class="field"><label>Lớp ván che sau rãnh (mm)</label><input data-key="back_lip" type="number" step="any" min="0" value="10"></div>
 </div>
-<label class="switch"><input data-key="sync_front" type="checkbox" checked> Đồng bộ mặt trước cho tất cả box đã chọn</label>
-<label class="switch"><input data-key="keep_source" type="checkbox"> Giữ lại box gốc</label></div>
+<label class="switch"><input class="vgd-switch-input" data-key="sync_front" type="checkbox" checked> Đồng bộ mặt trước cho tất cả box đã chọn</label>
+<label class="switch"><input class="vgd-switch-input" data-key="keep_source" type="checkbox"> Giữ lại box gốc</label></div>
 <h2 class="sub">Tủ bếp và thùng tủ lạnh</h2>
 <div class="card" data-group="box"><div class="fields">
 <div class="field"><label>Nóc tủ bếp dưới</label><select data-key="top_mode"><option value="auto">Tự theo loại tủ (bếp dưới = 2 thanh giằng)</option><option value="rails">2 thanh giằng (trước nằm, sau đứng)</option><option value="full">Nóc nguyên tấm</option></select></div>
 <div class="field"><label>Bản xà trước (mm)</label><input data-key="top_rail_width" type="number" step="any" min="30" value="100"></div>
 <div class="field"><label>Xà trước</label><select data-key="rail_front_orient"><option value="flat">Nằm</option><option value="upright">Đứng</option></select></div>
-<label class="switch"><input data-key="rail_front_double" type="checkbox"> Xà trước kép (2 bản)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="rail_front_double" type="checkbox"> Xà trước kép (2 bản)</label>
 <div class="field"><label>Xà sau</label><select data-key="rail_back_orient"><option value="flat">Nằm</option><option value="upright">Đứng</option></select></div>
 <div class="field"><label>Bản xà sau (mm)</label><input data-key="rail_back_width" type="number" step="any" min="30" value="100"></div>
 <div class="field"><label>Ngưỡng tách tủ (mm)</label><input data-key="split_height" type="number" step="any" min="1000" value="2400"></div>
@@ -46,18 +47,18 @@
 <div class="field"><label>Khe hở trên tủ lạnh (mm)</label><input data-key="fridge_top_gap" type="number" step="any" min="0" value="80"></div>
 <div class="field"><label>Khe hở sau tủ lạnh (mm)</label><input data-key="fridge_back_gap" type="number" step="any" min="0" value="50"></div>
 </div>
-<label class="switch"><input data-key="hang_rail" type="checkbox" checked> Tủ bếp trên có xà treo (áp hậu, dưới nóc, để bắt ke/vít treo tường)</label>
-<label class="switch"><input data-key="toe_kick_back" type="checkbox" checked> Có ván chân sau (đỡ phía sau thân tủ)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="hang_rail" type="checkbox" checked> Tủ bếp trên có xà treo (áp hậu, dưới nóc, để bắt ke/vít treo tường)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="toe_kick_back" type="checkbox" checked> Có ván chân sau (đỡ phía sau thân tủ)</label>
 <p class="note">Đổi Loại tủ sẽ đặt lại chân, phào, hông chạm đất theo loại đó (sửa lại được). Tủ bếp dưới: vẽ box cao tới mặt dưới mặt đá (thường 820–860 mm gồm mặt đá ⇒ box ≈ 800–830), sâu 550–620; chân 100, len chân lùi 50. Tủ bếp trên: sâu 300–350, cao 700–800, đáy cách mặt bếp 450–600. Thùng tủ lạnh: vẽ box là cả thùng; lòng thùng phải ≥ rộng tủ lạnh + 2 khe, sâu ≥ tủ lạnh + khe sau, đáy hộc trên đặt ở cao tủ lạnh + khe trên. Phần tủ lạnh không có đáy và hậu (thông gió), có khối "Tủ lạnh (tham chiếu)" ở tag VGD_CD_REFERENCE để kiểm tra.</p></div>
 <h2 class="sub">Chân cao và phào trần</h2>
 <div class="card" data-group="box"><div class="fields">
 <div class="field"><label>Chân cao (mm) — 0 là không có chân</label><input data-key="leg_height" type="number" step="any" min="0" value="40"></div>
 <div class="field"><label>Khe tách trần / cao phào (mm) — 0 là không có</label><input data-key="ceiling_strip_height" type="number" step="any" min="0" value="20"></div>
 </div>
-<label class="switch"><input data-key="sides_to_floor" type="checkbox"> Hông chạm đất (hông kéo xuống sàn, đáy giữ ở độ cao chân, ván chân nằm giữa hai hông)</label>
-<label class="switch"><input data-key="sides_to_ceiling" type="checkbox"> Hông đụng trần (hông kéo lên đỉnh box, phào nằm giữa hai hông)</label>
-<label class="switch"><input data-key="toe_kick_enabled" type="checkbox" checked> Tạo ván che chân (ốp chân)</label>
-<label class="switch"><input data-key="cornice_enabled" type="checkbox" checked> Tạo phào trần che khe tách trần</label>
+<label class="switch"><input class="vgd-switch-input" data-key="sides_to_floor" type="checkbox"> Hông chạm đất (hông kéo xuống sàn, đáy giữ ở độ cao chân, ván chân nằm giữa hai hông)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="sides_to_ceiling" type="checkbox"> Hông đụng trần (hông kéo lên đỉnh box, phào nằm giữa hai hông)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="toe_kick_enabled" type="checkbox" checked> Tạo ván che chân (ốp chân)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="cornice_enabled" type="checkbox" checked> Tạo phào trần che khe tách trần</label>
 <details><summary>Ván chân và phào: dày, lùi mặt trước</summary><div class="fields" style="margin-top:8px">
 <div class="field"><label>Dày ván chân (mm)</label><input data-key="toe_kick_thickness" type="number" step="any" min="3" placeholder="= dày ván"></div>
 <div class="field"><label>Lùi ván chân (mm)</label><input data-key="toe_kick_setback" type="number" step="any" min="0" value="50"></div>
@@ -73,13 +74,13 @@
 <details><summary>Tấm ván: bật/tắt, dày riêng, lùi mặt trước, trùm hông</summary><div class="card" data-group="box">
 <div class="panels">
 <div class="head">Tấm</div><div class="head">Dày (mm)</div><div class="head">Lùi trước (mm)</div>
-<div class="name"><input data-key="panels.side_left.enabled" type="checkbox" checked> Hông trái</div><input data-key="panels.side_left.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.side_left.front_offset" type="number" step="any" min="0" value="0">
-<div class="name"><input data-key="panels.side_right.enabled" type="checkbox" checked> Hông phải</div><input data-key="panels.side_right.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.side_right.front_offset" type="number" step="any" min="0" value="0">
-<div class="name"><input data-key="panels.top.enabled" type="checkbox" checked> Nóc</div><input data-key="panels.top.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.top.front_offset" type="number" step="any" min="0" value="0">
-<div class="cover"><label><input data-key="panels.top.cover_left" type="checkbox"> Nóc trùm hông trái</label><label><input data-key="panels.top.cover_right" type="checkbox"> Nóc trùm hông phải</label></div>
-<div class="name"><input data-key="panels.bottom.enabled" type="checkbox" checked> Đáy</div><input data-key="panels.bottom.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.bottom.front_offset" type="number" step="any" min="0" value="0">
-<div class="cover"><label><input data-key="panels.bottom.cover_left" type="checkbox"> Đáy trùm hông trái</label><label><input data-key="panels.bottom.cover_right" type="checkbox"> Đáy trùm hông phải</label></div>
-<div class="name"><input data-key="panels.back.enabled" type="checkbox" checked> Hậu</div><input data-key="panels.back.thickness" type="number" step="any" min="1" placeholder="mặc định"><span></span>
+<div class="name"><input class="vgd-checkbox" data-key="panels.side_left.enabled" type="checkbox" checked> Hông trái</div><input data-key="panels.side_left.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.side_left.front_offset" type="number" step="any" min="0" value="0">
+<div class="name"><input class="vgd-checkbox" data-key="panels.side_right.enabled" type="checkbox" checked> Hông phải</div><input data-key="panels.side_right.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.side_right.front_offset" type="number" step="any" min="0" value="0">
+<div class="name"><input class="vgd-checkbox" data-key="panels.top.enabled" type="checkbox" checked> Nóc</div><input data-key="panels.top.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.top.front_offset" type="number" step="any" min="0" value="0">
+<div class="cover"><label><input class="vgd-checkbox" data-key="panels.top.cover_left" type="checkbox"> Nóc trùm hông trái</label><label><input class="vgd-checkbox" data-key="panels.top.cover_right" type="checkbox"> Nóc trùm hông phải</label></div>
+<div class="name"><input class="vgd-checkbox" data-key="panels.bottom.enabled" type="checkbox" checked> Đáy</div><input data-key="panels.bottom.thickness" type="number" step="any" min="3" placeholder="mặc định"><input data-key="panels.bottom.front_offset" type="number" step="any" min="0" value="0">
+<div class="cover"><label><input class="vgd-checkbox" data-key="panels.bottom.cover_left" type="checkbox"> Đáy trùm hông trái</label><label><input class="vgd-checkbox" data-key="panels.bottom.cover_right" type="checkbox"> Đáy trùm hông phải</label></div>
+<div class="name"><input class="vgd-checkbox" data-key="panels.back.enabled" type="checkbox" checked> Hậu</div><input data-key="panels.back.thickness" type="number" step="any" min="1" placeholder="mặc định"><span></span>
 </div>
 <p class="note">Để trống ô dày thì dùng dày ván chung (hậu dùng dày hậu chung). Rãnh hậu chỉ là kích thước hậu (hậu ngậm vào hông/nóc/đáy), ván vẫn là khối sạch không khoét. Nóc hoặc đáy đã trùm hông thì hậu không ngậm vào tấm đó.</p>
 </div></details>
@@ -94,7 +95,7 @@
 <div class="field"><label>Hướng khi chưa trỏ chuột</label><select data-key="panel_axis"><option value="horizontal">Đợt ngang</option><option value="vertical">Vách đứng</option></select></div>
 <div class="field"><label>Đợt lùi so với mép trước (mm)</label><input data-key="shelf_front_setback" type="number" step="any" min="0" value="20"></div>
 <div class="field"><label>Cánh của tủ (để tính độ lùi đợt)</label><select data-key="panel_door_fit"><option value="auto">Tự đọc từ tủ (chưa có cánh = phủ)</option><option value="phu">Cánh phủ</option><option value="lot">Cánh lọt (đợt lùi thêm dày cánh)</option></select></div></div>
-<label class="switch"><input data-key="panel_limit" type="checkbox" checked> Giới hạn trong ô (đợt/vách chỉ chạy trong ô đang trỏ, không đè vách/đợt có sẵn)</label>
+<label class="switch"><input class="vgd-switch-input" data-key="panel_limit" type="checkbox" checked> Giới hạn trong ô (đợt/vách chỉ chạy trong ô đang trỏ, không đè vách/đợt có sẵn)</label>
 <p class="note">Đợt và vách dừng sát mặt trước tấm hậu. Vách bằng mặt trước thùng tủ; đợt lùi theo ô trên (cộng dày cánh nếu cánh lọt). Gõ số mm để đặt tấm cách mép dưới/trái của ô. Trong lúc dùng: trỏ chuột vào hông thì chia vách, trỏ vào nóc hoặc đáy thì chia đợt. Phím Tab đổi giữa thông thủy, lọt lòng, phủ bì. Gõ /n để chia thành n ô bằng nhau. Đã đặt tấm đầu tiên thì hướng bị khóa; Backspace bỏ hết để mở khóa.</p></div>
 <div class="actions"><button class="tool" data-tool="panel"><strong>Chạy: Đợt / vách</strong><span>Rê chuột xem trước, click đặt</span></button></div>
 </section>
@@ -118,7 +119,7 @@
 <div class="field"><label>Số cột kính</label><input data-key="glass_columns" type="number" min="1" max="8" value="1"></div>
 <div class="field"><label>Độ lõm panel (mm)</label><input data-key="panel_recess" type="number" step="any" value="8"></div>
 </div>
-<label class="switch"><input data-key="door_show_dims" type="checkbox"> Hiện kích thước từng cánh khi xem trước</label></div>
+<label class="switch"><input class="vgd-switch-input" data-key="door_show_dims" type="checkbox"> Hiện kích thước từng cánh khi xem trước</label></div>
 <p class="note">Mở / đóng cánh: click từng cánh, rê chuột trái/phải chọn góc, click chốt rồi click cánh khác (mỗi cánh một góc riêng). Chọn sẵn nhiều cánh thì lần lượt từng cánh. Ctrl+click để gom nhiều cánh dùng chung một góc. Esc bỏ cánh đang chỉnh, Enter kết thúc.</p>
 <div class="grid"><button class="tool" data-tool="door"><strong>Chạy: Chia cánh</strong><span>Chia vùng trên mặt tủ</span></button><button class="tool" data-tool="opening"><strong>Chạy: Mở / đóng cánh</strong><span>Rê chuột chọn góc, click chốt</span></button></div>
 </section>
@@ -137,14 +138,14 @@
 <div class="field"><label>Dày đáy thùng (mm)</label><input data-key="drawer_bottom_thickness" type="number" step="any" min="3" value="8"></div>
 <div class="field"><label>Chế độ ngăn kéo</label><select data-key="drawer_mode"><option value="full">Mặt hộc + thùng kéo</option><option value="front_only">Chỉ mặt hộc</option><option value="box_only">Chỉ thùng kéo</option></select></div>
 </div>
-<label class="switch"><input data-key="drawer_show_dims" type="checkbox"> Hiện kích thước mặt hộc khi xem trước</label></div>
+<label class="switch"><input class="vgd-switch-input" data-key="drawer_show_dims" type="checkbox"> Hiện kích thước mặt hộc khi xem trước</label></div>
 <div class="actions"><button class="tool" data-tool="drawer"><strong>Chạy: Ngăn kéo</strong><span>Tạo mặt và thùng kéo</span></button></div>
 </section>
 
 <section class="tab" id="tab-settings">
 <p class="intro">Thông số dùng chung cho cả bốn công cụ, và quản lý danh sách setting đã lưu của từng công cụ.</p>
 <h2 class="sub">Tự cập nhật tủ</h2>
-<div class="card"><label class="switch"><input id="autoStretch" type="checkbox" checked> Kéo Scale xong thì tủ tự cập nhật theo kích thước mới</label>
+<div class="card"><label class="switch"><input class="vgd-switch-input" id="autoStretch" type="checkbox" checked> Kéo Scale xong thì tủ tự cập nhật theo kích thước mới</label>
 <p class="note">Ván, khấu, cắt, bo, vật liệu và texture được giữ nguyên, chỉ co giãn theo kích thước mới. Tắt đi thì sau khi Scale, mở Box → Board, chọn tủ rồi bấm Enter để cập nhật.</p></div>
 <h2 class="sub">Thông số gốc dùng chung</h2>
 <div class="card" data-group="base"><div class="fields">
