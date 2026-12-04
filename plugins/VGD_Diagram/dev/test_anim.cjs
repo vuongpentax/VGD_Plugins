@@ -755,6 +755,39 @@ check('timeline: bật / tắt Rotate và Bounce qua setMotion; giá trị khôn
   [{ rotate: 'yes' }, { bounce: 1 }, { rotate: null }].forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
 });
 
+check('Rotate: mặc định trục z, góc tự động (như bản cũ); góc lạ bị đưa về mặc định', () => {
+  const d = S.normalize({ members: [1] });
+  assert.deepStrictEqual([d.rotateAxis, d.rotateAngle, d.rotateRandom], ['z', null, false]);
+  const bad = S.normalize({ members: [1], rotateAxis: 'w', rotateAngle: 400, rotateRandom: 'có' });
+  assert.deepStrictEqual([bad.rotateAxis, bad.rotateAngle, bad.rotateRandom], ['z', null, false]);
+  const auto = seg({ template: 'drop', rotate: true });
+  assert.strictEqual(S.rotationFor(auto, 0, 7), S.rotationAngle(7), 'tự động giữ đúng góc cũ');
+});
+
+check('Rotate: góc cụ thể cho mọi cấu kiện cùng góc; Random cho góc khác nhau nhưng không quá góc đó, ổn định theo id', () => {
+  const fixed = seg({ template: 'drop', rotate: true, rotateAngle: 90 });
+  [1, 2, 3, 'a'].forEach((id) => assert.ok(near(S.rotationFor(fixed, 0, id), Math.PI / 2), 'id ' + id));
+  assert.ok(near(S.rotationFor(fixed, 1, 1), 0), 'về 0 ở chỗ lắp');
+  const rnd = seg({ template: 'drop', rotate: true, rotateAngle: 120, rotateRandom: true });
+  const values = [1, 2, 3, 4, 5, 6, 7, 8].map((id) => S.rotationFor(rnd, 0, id));
+  assert.ok(new Set(values.map((v) => v.toFixed(4))).size > 4, 'phải khác nhau');
+  values.forEach((v) => assert.ok(Math.abs(v) <= 2 * Math.PI / 3 + 1e-9 && Math.abs(v) >= Math.PI / 6 - 1e-9, 'trong khoảng ' + v));
+  assert.strictEqual(S.rotationFor(rnd, 0, 3), S.rotationFor(rnd, 0, 3));
+  assert.strictEqual(S.rotationFor(seg({ template: 'drop', rotate: false, rotateAngle: 90 }), 0, 1), 0, 'tắt Rotate thì không xoay');
+});
+
+check('timeline: setMotion nhận trục, góc, Random; giá trị sai bị từ chối', () => {
+  const segs = base();
+  const r = T.setMotion(segs, 's1', { rotate: true, rotateAxis: 'x', rotateAngle: 45, rotateRandom: true });
+  assert.ok(r.ok, r.reason);
+  const a = T.find(r.segments, 's1');
+  assert.deepStrictEqual([a.rotateAxis, a.rotateAngle, a.rotateRandom], ['x', 45, true]);
+  const back = T.setMotion(r.segments, 's1', { rotateAngle: null });
+  assert.ok(back.ok && T.find(back.segments, 's1').rotateAngle === null, 'null = tự động');
+  [{ rotateAxis: 'w' }, { rotateAxis: 1 }, { rotateAngle: 0 }, { rotateAngle: 361 }, { rotateAngle: 'abc' }, { rotateAngle: NaN }, { rotateRandom: 1 }]
+    .forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
+});
+
 // ---- Chọn nhiều segment, thả bước vào timeline, đồng bộ từ thứ tự lắp ----
 const many = () => {
   // làn 0: a (0-3), b (4-7); làn 1: c (1-4); làn 3: d (2-5). Một segment ngoài nhóm: e (làn 0, 10-13)

@@ -151,6 +151,10 @@
         <label class="wide tl-check" title="Chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ)"><input type="checkbox" id="tl-reverse" class="vgd-checkbox"> Đảo chiều</label>
         <label>Mỗi vật (giây) <input id="tl-each" type="text" inputmode="decimal" title="Thời gian để MỘT cấu kiện đi trọn từ lúc bắt đầu tới khi nằm yên (như D5)"></label>
         <label>Cách nhau (giây) <input id="tl-stagger" type="text" inputmode="decimal" title="Độ trễ giữa lúc bắt đầu của hai cấu kiện liên tiếp: 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp (không lớn hơn)"></label>
+        <div class="wide tl-presets" role="group" aria-label="Kiểu nhịp nhanh"><span class="tl-sub">Kiểu nhịp</span>
+          <button type="button" data-interval="1" title="Mọi cấu kiện chạy cùng lúc (như Simultaneous của D5)">Đồng loạt</button>
+          <button type="button" data-interval="0.5" title="Cấu kiện chạy lần lượt, chồng lên nhau mượt (như Cascading của D5, nên dùng)">Tầng tầng</button>
+          <button type="button" data-interval="0" title="Cấu kiện sau chỉ chạy khi cấu kiện trước xong (như Sequential của D5)">Nối tiếp</button></div>
         <label class="wide">Nhịp <span class="tl-interval-row"><input type="range" id="tl-interval" min="0" max="1" step="0.01" aria-label="Nhịp: 0 là nối tiếp, 1 là đồng loạt"><span id="tl-interval-value" class="count">0,50</span></span>
           <span class="tl-scale"><span>Nối tiếp</span><span>Đồng loạt</span></span></label>
         <div class="wide tl-distance"><span class="tl-sub">Khoảng cách bay</span>
@@ -162,6 +166,12 @@
         </fieldset>
         <fieldset class="tl-visibility wide"><legend>Hiệu ứng phụ</legend>
           <label class="tl-check" title="Mỗi cấu kiện xoay quanh trục đứng của chính nó, về đúng hướng khi vào chỗ lắp"><input type="checkbox" id="tl-rotate" class="vgd-checkbox"> Xoay (Rotate)</label>
+          <div class="tl-rotate-opts" id="tl-rotate-opts">
+            <label>Trục xoay <select id="tl-rotate-axis"><option value="z">Z (đứng)</option><option value="x">X</option><option value="y">Y</option></select></label>
+            <label>Góc (độ) <input id="tl-rotate-angle" type="text" inputmode="decimal" title="Góc xoay ban đầu của mỗi cấu kiện, từ 1 đến 360 độ"></label>
+            <label class="tl-check"><input type="checkbox" id="tl-rotate-auto" class="vgd-checkbox"> Góc tự động</label>
+            <label class="tl-check" title="Mỗi cấu kiện một góc ngẫu nhiên, tối đa bằng góc đã nhập (cần nhập góc)"><input type="checkbox" id="tl-rotate-random" class="vgd-checkbox"> Ngẫu nhiên</label>
+          </div>
           <label class="tl-check" title="Khi vào chỗ lắp, cấu kiện phình nhẹ rồi về đúng cỡ (mẫu rời đi không nhún)"><input type="checkbox" id="tl-bounce" class="vgd-checkbox"> Nhún (Bounce)</label>
         </fieldset>
         <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend><div id="tl-members"></div></fieldset>

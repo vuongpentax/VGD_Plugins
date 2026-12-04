@@ -46,6 +46,7 @@
   var BOUNCE_AMOUNT = 0.08;                             // phình tối đa 8 %
   var ROTATE_MIN = Math.PI / 6;                         // Rotate: góc xoay ban đầu của mỗi cấu kiện từ 30 đến 120 độ (một trong hai chiều)
   var ROTATE_MAX = 2 * Math.PI / 3;
+  var ROTATE_AXES = ['x', 'y', 'z'];
   var DEFAULTS = { duration: 3, interval: 0.5, sort: 'order', easing: 'ease_in_out', beforeStart: false, afterEnd: true };
 
   function clamp(value, low, high) {
@@ -83,7 +84,10 @@
       easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
       template: Object.prototype.hasOwnProperty.call(TEMPLATES, source.template) ? source.template : 'part',
       distance: finiteOr(source.distance, 0) > 0 ? Number(source.distance) : null, // khoảng cách bay (mm); null = tự tính. Chỉ dùng cho mẫu khác "part"
-      rotate: source.rotate === true,   // hiệu ứng phụ: xoay quanh trục đứng Z của chính cấu kiện khi bay
+      rotate: source.rotate === true,   // hiệu ứng phụ: xoay quanh trục của chính cấu kiện khi bay
+      rotateAxis: ROTATE_AXES.indexOf(source.rotateAxis) !== -1 ? source.rotateAxis : 'z', // trục xoay: x, y hoặc z (mặc định z, đứng)
+      rotateAngle: finiteOr(source.rotateAngle, 0) >= 1 && Number(source.rotateAngle) <= 360 ? Number(source.rotateAngle) : null, // góc xoay (độ); null = tự động (ngẫu nhiên 30 đến 120 độ như bản cũ)
+      rotateRandom: source.rotateRandom === true, // chỉ dùng khi có góc cụ thể: mỗi cấu kiện một góc ngẫu nhiên tối đa bằng góc đó
       bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp
       step: typeof source.step === 'number' && source.step >= 1 && Math.floor(source.step) === source.step ? source.step : null, // số bước lắp mà segment được tạo từ (null = tự tạo)
       visibility: {
@@ -171,9 +175,11 @@
     return TEMPLATES[seg.template].out ? progress : 1 - progress;
   }
 
-  // Góc xoay ban đầu (radian) của một cấu kiện khi bật Rotate: cố định theo định danh (không đổi giữa các lần phát, không giật khi kéo),
-  // khác nhau giữa các cấu kiện, 30 đến 120 độ, theo cả hai chiều. id: số hoặc chuỗi.
-  function rotationAngle(id) {
+  // Góc xoay ban đầu (radian) của một cấu kiện khi bật Rotate: cố định theo định danh (không đổi giữa các lần phát, không giật khi kéo).
+  // Không truyền seg hoặc seg.rotateAngle null: tự động, khác nhau giữa các cấu kiện, 30 đến 120 độ, theo cả hai chiều (như bản cũ).
+  // seg.rotateAngle có số: đúng góc đó cho mọi cấu kiện; thêm rotateRandom: mỗi cấu kiện một góc ngẫu nhiên từ 1/4 đến đủ góc đó, hai chiều.
+  // id: số hoặc chuỗi.
+  function rotationAngle(id, seg) {
     var text = String(id);
     var hash = 2166136261;                                // FNV-1a rồi trộn thêm để id liền nhau cho góc khác hẳn nhau
     for (var i = 0; i < text.length; i++) {
@@ -188,12 +194,16 @@
     var unit = (hash >>> 0) / 4294967296;
     var sign = (Math.floor(unit * 2048) % 2) === 0 ? 1 : -1;
     var span = (unit * 1024) % 1;
+    if (seg && seg.rotateAngle !== null && seg.rotateAngle !== undefined) {
+      var full = seg.rotateAngle * Math.PI / 180;
+      return seg.rotateRandom ? sign * full * (0.25 + 0.75 * span) : full;
+    }
     return sign * (ROTATE_MIN + span * (ROTATE_MAX - ROTATE_MIN));
   }
 
-  // Góc xoay (radian, quanh trục Z) tại tiến độ progress của segment: đủ góc ở chỗ xa, về 0 ở chỗ lắp (cùng hệ số với vị trí bay).
+  // Góc xoay (radian, quanh trục seg.rotateAxis) tại tiến độ progress của segment: đủ góc ở chỗ xa, về 0 ở chỗ lắp (cùng hệ số với vị trí bay).
   function rotationFor(seg, progress, id) {
-    return seg.rotate ? rotationAngle(id) * offsetFactor(seg, progress) + 0 : 0; // + 0: tránh -0
+    return seg.rotate ? rotationAngle(id, seg) * offsetFactor(seg, progress) + 0 : 0; // + 0: tránh -0
   }
 
   // Hệ số phóng của Bounce tại thời điểm t, cho cấu kiện kết thúc ở itemEnd: 1, chỉ phình trong BOUNCE_SECONDS sau khi vào chỗ lắp.
@@ -297,6 +307,7 @@
     offsetFactor: offsetFactor,
     rotationAngle: rotationAngle,
     rotationFor: rotationFor,
+    ROTATE_AXES: ROTATE_AXES,
     bounceScale: bounceScale,
     popScale: popScale,
     timingOf: timingOf,

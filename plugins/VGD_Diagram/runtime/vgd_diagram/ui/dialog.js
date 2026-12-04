@@ -1693,7 +1693,7 @@
 
   // Bỏ xoay và phóng của hiệu ứng phụ (Rotate, Bounce): mọi nơi thoát khỏi timeline phải gọi.
   function resetEffects(part) {
-    part.mesh.rotation.z = 0;
+    part.mesh.rotation.set(0, 0, 0);
     part.mesh.scale.setScalar(1);
   }
 
@@ -1940,7 +1940,8 @@
         }
       }
       part.mesh.position.copy(part.center).add(templateOffset(part, hit ? hit.seg : null, factor));
-      part.mesh.rotation.z = angle; // hình học đã dời về tâm cấu kiện nên xoay và phóng quanh chính tâm của nó
+      part.mesh.rotation.set(0, 0, 0);
+      if (angle) part.mesh.rotation[hit.seg.rotateAxis] = angle; // hình học đã dời về tâm cấu kiện nên xoay và phóng quanh chính tâm của nó
       part.mesh.scale.setScalar(scale);
       part.mesh.visible = visible;
     });
@@ -3331,6 +3332,12 @@
   var tlAfter = document.getElementById('tl-after');
   var tlRotate = document.getElementById('tl-rotate');
   var tlBounce = document.getElementById('tl-bounce');
+  var lastMemberBox = -1; // ô cấu kiện vừa bấm (danh sách vẽ lại sau mỗi thay đổi nên giữ ở ngoài): Shift + bấm ô khác chọn / bỏ cả khoảng (như D5)
+  var tlRotateOpts = document.getElementById('tl-rotate-opts');
+  var tlRotateAxis = document.getElementById('tl-rotate-axis');
+  var tlRotateAngle = document.getElementById('tl-rotate-angle');
+  var tlRotateAuto = document.getElementById('tl-rotate-auto');
+  var tlRotateRandom = document.getElementById('tl-rotate-random');
   var UNIT_MM = { mm: 1, cm: 10, m: 1000, 'in': 25.4, ft: 304.8 }; // đơn vị chiều dài của file SketchUp -> mm (đơn vị dữ liệu 3D)
   var modelUnit = 'mm';     // đơn vị đang dùng của model, do Ruby gửi (onUnits)
   var tlIntervalValue = document.getElementById('tl-interval-value');
@@ -3468,6 +3475,7 @@
     tlReverse.checked = seg.reverse;
     tlInterval.value = String(seg.interval);
     tlIntervalValue.textContent = secondsText(seg.interval);
+    markIntervalPreset(seg.interval);
     showTiming(seg, seg.interval);
     tlEach.disabled = multi;
     tlStagger.disabled = multi;
@@ -3482,6 +3490,14 @@
     tlBefore.checked = seg.visibility.beforeStart;
     tlAfter.checked = seg.visibility.afterEnd;
     tlRotate.checked = seg.rotate;
+    tlRotateOpts.hidden = !seg.rotate;
+    tlRotateAxis.value = seg.rotateAxis;
+    tlRotateAuto.checked = seg.rotateAngle === null;
+    tlRotateAngle.disabled = seg.rotateAngle === null;
+    tlRotateAngle.value = seg.rotateAngle === null ? '' : String(seg.rotateAngle);
+    tlRotateAngle.placeholder = 'Tự động';
+    tlRotateRandom.checked = seg.rotateRandom;
+    tlRotateRandom.disabled = seg.rotateAngle === null; // góc tự động đã là ngẫu nhiên theo từng cấu kiện
     tlBounce.checked = seg.bounce;
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       // Bản rời đi của Trượt và Theo Tách rời không có thẻ riêng: sáng thẻ gốc.
@@ -3490,12 +3506,19 @@
     tlDisassemble.setAttribute('aria-pressed', String(VGDSegments.TEMPLATES[seg.template].out));
     tlMembers.textContent = '';
     var numeric = items.map(function (entry) { return entry.node.key; });
-    numeric.forEach(function (key) {
+    numeric.forEach(function (key, boxIndex) {
       var label = document.createElement('label');
       var box = document.createElement('input');
       box.type = 'checkbox';
       box.className = 'vgd-checkbox';
       box.checked = seg.members.indexOf(key) !== -1;
+      box.addEventListener('click', function (event) {
+        var boxes = tlMembers.querySelectorAll('input[type=checkbox]');
+        if (event.shiftKey && lastMemberBox !== -1 && lastMemberBox !== boxIndex) {
+          for (var i = Math.min(lastMemberBox, boxIndex); i <= Math.max(lastMemberBox, boxIndex); i++) if (boxes[i]) boxes[i].checked = box.checked;
+        }
+        lastMemberBox = boxIndex;
+      });
       box.addEventListener('change', function () { segSetMembers(); });
       label.appendChild(box);
       label.appendChild(document.createTextNode(' ' + memberName(key)));
@@ -3935,6 +3958,22 @@
   tlSort.addEventListener('change', function () { segMotion({ sort: tlSort.value }, 'Đã đổi cách sắp xếp.'); });
   tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
   tlRotate.addEventListener('change', function () { segMotion({ rotate: tlRotate.checked }, tlRotate.checked ? 'Bật xoay (Rotate).' : 'Tắt xoay (Rotate).'); });
+  tlRotateAxis.addEventListener('change', function () { segMotion({ rotateAxis: tlRotateAxis.value }, 'Đã đổi trục xoay.'); });
+  tlRotateRandom.addEventListener('change', function () { segMotion({ rotateRandom: tlRotateRandom.checked }, tlRotateRandom.checked ? 'Xoay ngẫu nhiên từng cấu kiện.' : 'Mọi cấu kiện xoay cùng một góc.'); });
+  tlRotateAuto.addEventListener('change', function () {
+    if (tlRotateAuto.checked) segMotion({ rotateAngle: null }, 'Góc xoay tự động.');
+    else segMotion({ rotateAngle: 90 }, 'Góc xoay đặt tay (90 độ); sửa số trong ô.');
+  });
+  tlRotateAngle.addEventListener('change', function () {
+    var text = tlRotateAngle.value.trim().replace(',', '.');
+    var value = /^\d+(\.\d+)?$/.test(text) ? Number(text) : NaN;
+    if (!(value >= 1 && value <= 360)) {
+      setStatus('Góc xoay phải là số từ 1 đến 360 độ.', true);
+      renderInspector();
+      return;
+    }
+    segMotion({ rotateAngle: value }, 'Đã đổi góc xoay.');
+  });
   tlBounce.addEventListener('change', function () { segMotion({ bounce: tlBounce.checked }, tlBounce.checked ? 'Bật nhún (Bounce).' : 'Tắt nhún (Bounce).'); });
   // Thời lượng mỗi cấu kiện và độ trễ (giây, như D5) suy từ thời lượng segment và nhịp; hiện theo thanh trượt khi đang kéo.
   function showTiming(seg, interval) {
@@ -3952,7 +3991,16 @@
   }
   tlEach.addEventListener('change', applyTiming);
   tlStagger.addEventListener('change', applyTiming);
+  // Ba nút nhịp nhanh (D5: Simultaneous / Cascading / Sequential): chỉ đặt giá trị `interval`, thanh trượt vẫn tinh chỉnh tiếp.
+  var intervalPresets = Array.prototype.slice.call(document.querySelectorAll('.tl-presets button'));
+  function markIntervalPreset(value) {
+    intervalPresets.forEach(function (b) { b.setAttribute('aria-pressed', Number(b.dataset.interval) === Number(value) ? 'true' : 'false'); });
+  }
+  intervalPresets.forEach(function (b) {
+    b.addEventListener('click', function () { segMotion({ interval: b.dataset.interval }, 'Đã đổi kiểu nhịp: ' + b.textContent + '.'); });
+  });
   tlInterval.addEventListener('input', function () {
+    markIntervalPreset(Number(tlInterval.value));
     tlIntervalValue.textContent = secondsText(Number(tlInterval.value));
     var seg = segSelectedObject();
     if (seg) showTiming(seg, Number(tlInterval.value));
@@ -5068,7 +5116,7 @@
   window.VGD.__pose = function () {
     return view ? view.parts.map(function (part) {
       var d = part.mesh.position.clone().sub(part.center);
-      return { visible: part.mesh.visible, offset: d.length(), delta: [d.x, d.y, d.z], rotation: part.mesh.rotation.z, scale: part.mesh.scale.x };
+      return { visible: part.mesh.visible, offset: d.length(), delta: [d.x, d.y, d.z], rotation: part.mesh.rotation.x || part.mesh.rotation.y || part.mesh.rotation.z, axis: part.mesh.rotation.x ? "x" : part.mesh.rotation.y ? "y" : "z", scale: part.mesh.scale.x };
     }) : [];
   };
   window.VGD.__probeVerdict = probeVerdict; // chỉ để kiểm thử

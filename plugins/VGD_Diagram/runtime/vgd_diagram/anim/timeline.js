@@ -131,7 +131,7 @@
   }
 
   // Đổi nhịp, easing, cách sắp xếp, đảo chiều, khoảng cách bay (mm, null = tự tính), ẩn / hiện trước và sau.
-  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, bounce}.
+  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, rotateAxis, rotateAngle (độ, null = tự động), rotateRandom, bounce}.
   // Giá trị sai bị từ chối (không âm thầm đưa về mặc định như normalize), để giao diện báo được.
   function setMotion(segments, id, patch) {
     var seg = find(segments, id);
@@ -172,6 +172,19 @@
         if (typeof patch[flags[f]] !== 'boolean') return refused('Rotate và Bounce phải là bật hoặc tắt.');
         next[flags[f]] = patch[flags[f]];
       }
+    }
+    if ('rotateAxis' in patch) {
+      if (S.ROTATE_AXES.indexOf(patch.rotateAxis) === -1) return refused('Trục xoay phải là x, y hoặc z.');
+      next.rotateAxis = patch.rotateAxis;
+    }
+    if ('rotateAngle' in patch) {
+      var angle = patch.rotateAngle;
+      if (angle !== null && !(typeof angle === 'number' && isFinite(angle) && angle >= 1 && angle <= 360)) return refused('Góc xoay phải từ 1 đến 360 độ (hoặc để tự động).');
+      next.rotateAngle = angle;
+    }
+    if ('rotateRandom' in patch) {
+      if (typeof patch.rotateRandom !== 'boolean') return refused('Ngẫu nhiên phải là bật hoặc tắt.');
+      next.rotateRandom = patch.rotateRandom;
     }
     return { ok: true, reason: '', segments: segments.map(function (s2) {
       return s2.id === id ? S.normalize(Object.assign({}, s2, next)) : s2;
