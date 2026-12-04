@@ -1,53 +1,26 @@
-<!DOCTYPE html><html style="color-scheme: dark;"><head>
+<!DOCTYPE html><html><head>
   <meta charset="utf-8">
-  <title>VGD Cabinet 4.5.5-beta.1</title>
+  <title>VGD Cabinet 4.5.5-beta.2</title>
+  <style>#{vgd_theme_css}</style>
+  <style>#{vgd_controls_css}</style>
+  <script>#{vgd_theme_js}</script>
   <style>
-    :root {
-      --bg-main: #FFFFFF;
-      --bg-soft: #F7F7F5;
-      --bg-dark: #2B2B2B;
-      --primary: #B48963;
-      --primary-light: #C8A98A;
-      --primary-dark: #8E6B4C;
-      --text-main: #222222;
-      --text-secondary: #6F6F6F;
-      --text-light: #999999;
-      --border: #E5E5E5;
-      --radius: 3px;
-    }
-    body.dark {
-      --bg-main: #1E1E1E;
-      --bg-soft: #121212;
-      --bg-dark: #2B2B2B;
-      --primary: #B48963;
-      --primary-light: #C8A98A;
-      --primary-dark: #8E6B4C;
-      --text-main: #E2E8F0;
-      --text-secondary: #94A3B8;
-      --text-light: #64748B;
-      --border: #3A3A3A;
-    }
-    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: inherit; }
     body { background: var(--bg-soft); margin: 0; padding: 12px; color: var(--text-main); user-select: none; font-size: 11px; transition: background-color 0.2s, color 0.2s; }
 
-    .header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; margin-bottom: 12px; background: var(--bg-dark); color: #fff; border-radius: var(--radius); font-weight: 700; font-size: 12px; letter-spacing: 0.5px; border-top: 3px solid var(--primary); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+    .header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; margin-bottom: 12px; background: var(--bg-dark); color: var(--vgd-text); border-radius: var(--radius); font-weight: 700; font-size: 12px; letter-spacing: 0.5px; border-top: 3px solid var(--primary); box-shadow: none; }
     .header-left { display: flex; align-items: center; gap: 8px; }
 
     button { cursor: pointer; border: none; border-radius: var(--radius); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: all 0.15s; padding: 6px 10px; height: 28px; }
     button:active { transform: translateY(1px); }
-    .btn-icon { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 0 6px; height: 22px; font-size: 10px; }
-    .btn-icon:hover { background: rgba(255,255,255,0.2); }
 
-    .btn-update { background: var(--primary); color: #FFF; font-size: 12px; font-weight: 700; flex: 2; height: 34px; box-shadow: 0 2px 4px rgba(180,137,99,0.3); }
+    .btn-update { background: var(--primary); color: var(--vgd-on-accent); font-size: 12px; font-weight: 700; flex: 2; height: 34px; box-shadow: none; }
     .btn-update:hover { background: var(--primary-dark); }
-    .btn-tool { background: var(--bg-dark); color: #FFF; flex: 1; height: 34px; border: 1px solid var(--border); }
+    .btn-tool { background: var(--bg-dark); color: var(--vgd-text); flex: 1; height: 34px; border: 1px solid var(--border); }
     .btn-tool:hover { opacity: 0.9; }
 
     .btn-secondary { background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border); }
     .btn-secondary:hover { background: var(--border); }
-    .btn-danger { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
-    .btn-danger:hover { background: #fecaca; }
-    body.dark .btn-danger { background: #451a1a; border-color: #7f1d1d; color: #fca5a5; }
 
     .preset-section { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .preset-row { display: flex; gap: 6px; }
@@ -76,7 +49,13 @@
     input[type="number"]:focus, input[type="text"]:focus, select:focus { border-color: var(--primary); background: var(--bg-main); }
     input[type="text"] { text-align: left; }
 
-    input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+    input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 22px; min-width: 40px; margin: 0; border-radius: 11px; border: 1px solid var(--vgd-border); background: var(--vgd-elevated); cursor: pointer; transition: background var(--vgd-dur-switch) ease, border-color var(--vgd-dur-switch) ease; }
+    input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--vgd-muted); transition: left var(--vgd-dur-switch) var(--vgd-ease), background var(--vgd-dur-switch) ease; }
+    input[type="checkbox"]:hover { border-color: var(--vgd-accent); }
+    input[type="checkbox"]:checked { background: var(--vgd-accent); border-color: var(--vgd-accent); }
+    input[type="checkbox"]:checked::after { left: 20px; background: var(--vgd-on-accent); }
+    input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
+    @media (prefers-reduced-motion: reduce) { input[type="checkbox"], input[type="checkbox"]::after { transition: none; } }
     .checkbox-row { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .checkbox-row label { cursor: pointer; flex: none; font-weight: 600; }
 
@@ -87,42 +66,27 @@
     .master-switch-container { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-secondary); margin-bottom: 12px; justify-content: flex-end; }
     .card-switch { position: relative; display: inline-block; width: 24px; height: 12px; margin: 0; flex: none; vertical-align: middle; }
     .card-switch input { opacity: 0; width: 0; height: 0; }
-    .card-switch .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #A0A0A0; transition: .2s; border-radius: 12px; }
-    .card-switch .slider:before { position: absolute; content: ""; height: 8px; width: 8px; left: 2px; bottom: 2px; background-color: #ffffff; transition: .2s; border-radius: 50%; }
+    .card-switch .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--vgd-muted); transition: .2s; border-radius: 12px; }
+    .card-switch .slider:before { position: absolute; content: ""; height: 8px; width: 8px; left: 2px; bottom: 2px; background-color: var(--vgd-on-accent); transition: .2s; border-radius: 50%; }
     .card-switch input:checked + .slider { background-color: var(--primary); }
     .card-switch input:checked + .slider:before { transform: translateX(12px); }
   </style>
 <style>/* Compact menu shell. Only the settings pane scrolls. */
+:root,:root[data-theme="light"]{--vgd-danger-bg:#F8EAE8;--vgd-brand-tile:#F0EDE8;--vgd-brand-outline:#A47D5C;--vgd-brand-left:#F0EDE8;--vgd-brand-right:#F7F7F5;--vgd-brand-roof:#8E6B4C;--vgd-brand-shadow:#F7F7F5;--vgd-brand-accent:#A47D5C}
+:root[data-theme="dark"]{--vgd-danger-bg:#3B2423;--vgd-brand-tile:#242220;--vgd-brand-outline:#C8A98A;--vgd-brand-left:#242220;--vgd-brand-right:#1E1E1E;--vgd-brand-roof:#B48963;--vgd-brand-shadow:#121212;--vgd-brand-accent:#C8A98A}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--vgd-danger-bg:#3B2423;--vgd-brand-tile:#242220;--vgd-brand-outline:#C8A98A;--vgd-brand-left:#242220;--vgd-brand-right:#1E1E1E;--vgd-brand-roof:#B48963;--vgd-brand-shadow:#121212;--vgd-brand-accent:#C8A98A}}
 :root{
-  color-scheme:dark;
-  --vgd-bg:#121212;--vgd-surface:#1E1E1E;--vgd-elevated:#2B2B2B;--vgd-border:#3A3A3A;
-  --vgd-text:#E2E8F0;--vgd-muted:#A7B0BD;--vgd-accent:#B48963;--vgd-accent-strong:#C8A98A;
-  --vgd-tint:#372C24;--vgd-danger:#E79C91;--vgd-danger-bg:#3B2423;--vgd-success:#A8C69D;
-  --vgd-brand-tile:#242220;--vgd-brand-outline:#C8A98A;--vgd-brand-left:#242220;
-  --vgd-brand-right:#1E1E1E;--vgd-brand-roof:#B48963;--vgd-brand-shadow:#121212;--vgd-brand-accent:#C8A98A;
   --bg-main:var(--vgd-surface);--bg-soft:var(--vgd-bg);--bg-dark:var(--vgd-elevated);--bg-card:var(--vgd-surface);
   --primary:var(--vgd-accent);--primary-light:var(--vgd-accent-strong);--primary-dark:var(--vgd-accent-strong);
   --text-main:var(--vgd-text);--text-secondary:var(--vgd-muted);--text-light:var(--vgd-muted);--border:var(--vgd-border);--radius:4px;
 }
-body:not(.dark){
-  color-scheme:light;
-  --vgd-bg:#F7F7F5;--vgd-surface:#FFFFFF;--vgd-elevated:#F0EEE9;--vgd-border:#E5E5E5;
-  --vgd-text:#222222;--vgd-muted:#6F6F6F;--vgd-accent:#B48963;--vgd-accent-strong:#8E6B4C;
-  --vgd-tint:#F3ECE5;--vgd-danger:#A73D36;--vgd-danger-bg:#F8EAE8;--vgd-success:#507247;
-  --vgd-brand-tile:#F0EDE8;--vgd-brand-outline:#A47D5C;--vgd-brand-left:#F0EDE8;
-  --vgd-brand-right:#F7F7F5;--vgd-brand-roof:#8E6B4C;--vgd-brand-shadow:#F7F7F5;--vgd-brand-accent:#A47D5C;
-  --bg-main:var(--vgd-surface);--bg-soft:var(--vgd-bg);--bg-dark:var(--vgd-elevated);--bg-card:var(--vgd-surface);
-  --primary:var(--vgd-accent);--primary-light:var(--vgd-accent-strong);--primary-dark:var(--vgd-accent-strong);
-  --text-main:var(--vgd-text);--text-secondary:var(--vgd-muted);--text-light:var(--vgd-muted);--border:var(--vgd-border);
-}
 html,body{height:100%;overflow:hidden}
-body{padding:0;display:flex;flex-direction:column;font-size:12px}
+body.vgd-ui{padding:0;display:flex;flex-direction:column;font-size:12px;line-height:normal}
 [hidden]{display:none!important}
 .header{margin:0;border-radius:0;padding:10px 14px;min-height:45px;flex-shrink:0}
-.header small{font-size:10px;font-weight:400;color:#cfb89f;margin-left:8px}
+.header small{font-size:10px;font-weight:400;color:var(--vgd-muted);margin-left:8px}
 .context-bar{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:9px 14px;background:var(--bg-main);border-bottom:1px solid var(--border);flex-shrink:0}
-#selection_mode{font-weight:650;color:var(--primary-dark)}
-body.dark #selection_mode{color:var(--primary-light)}
+#selection_mode{font-weight:650;color:var(--vgd-accent-strong)}
 #size_summary{font-size:11px;color:var(--text-secondary);white-space:nowrap}
 .workspace{display:flex;flex:1;min-height:0;overflow:hidden}
 .side-menu{width:130px;flex-shrink:0;background:var(--bg-main);border-right:1px solid var(--border);padding:12px 7px;display:flex;flex-direction:column;gap:5px;overflow-y:auto}
@@ -130,12 +94,11 @@ body.dark #selection_mode{color:var(--primary-light)}
 .menu-button{width:100%;justify-content:flex-start;gap:8px;padding:10px 8px;height:42px;flex-shrink:0;background:transparent;color:var(--text-secondary);font-size:12px;font-weight:500;border-left:3px solid transparent;border-radius:4px}
 .menu-button svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 .menu-button:hover{background:var(--bg-soft);color:var(--text-main)}
-.menu-button[aria-current="page"]{border-left-color:var(--primary);color:var(--primary-dark);background:#f3ece5;font-weight:700}
-body.dark .menu-button[aria-current="page"]{background:#372c24;color:var(--primary-light)}
+.menu-button[aria-current="page"]{border-left-color:var(--primary);color:var(--primary-dark);background:var(--vgd-tint);font-weight:700}
 .menu-note{margin-top:auto;padding:20px 10px 0;font-size:9px;line-height:1.8;letter-spacing:.5px;color:var(--text-light)}
 .menu-note span{letter-spacing:0;font-size:10px}
-#settings_content{flex:1;min-width:0;overflow:auto;padding:15px 16px 18px;scrollbar-gutter:stable}
-h2{font-size:17px;font-weight:650;margin:0 0 14px;letter-spacing:-.3px}
+#settings_content{flex:1;min-width:0;overflow:auto;padding:15px 16px 18px}
+.vgd-ui h2{font-size:17px;font-weight:650;margin:0 0 14px;letter-spacing:-.3px}
 h3{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-secondary);margin:0 0 10px}
 .settings-section{margin:16px 0}
 .form-group{min-height:28px;margin-bottom:8px;gap:8px}
@@ -157,7 +120,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visi
 .hint,p{font-size:11px!important;line-height:1.5!important;color:var(--text-secondary);margin:10px 0}
 .subnav{display:flex;gap:4px;margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .subnav button{color:var(--text-secondary);background:var(--bg-main);border:1px solid var(--border);font-weight:500;padding:5px 9px}
-.subnav button[aria-pressed="true"]{background:var(--bg-dark);color:#fff;border-color:var(--bg-dark)}
+.subnav button[aria-pressed="true"]{background:var(--bg-dark);color:var(--vgd-text);border-color:var(--bg-dark)}
 .fixed-actions{flex-shrink:0;padding:8px 12px 12px;background:var(--bg-main);border-top:1px solid var(--border)}
 #model_status{line-height:1.45;font-size:11px;max-height:48px;overflow:auto;user-select:text}
 .fixed-actions .checkbox-row{margin:7px 0 9px}.fixed-actions label{font-size:11px;color:var(--text-secondary)}
@@ -181,7 +144,7 @@ button:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
 .library-item{display:flex;flex-direction:column;gap:4px;padding:10px;text-align:left;background:var(--bg-card);border:1px solid var(--border);color:var(--text-main);overflow-wrap:anywhere}
 .library-item[aria-pressed="true"]{border-color:var(--primary);box-shadow:inset 3px 0 var(--primary)}
 .library-item span{font-size:11px;font-weight:400;color:var(--text-secondary)}
-#library_thumbnail{display:block;max-width:100%;max-height:220px;object-fit:contain;margin:10px auto;background:#eee;border-radius:4px}
+#library_thumbnail{display:block;max-width:100%;max-height:220px;object-fit:contain;margin:10px auto;background:var(--vgd-elevated);border-radius:4px}
 #library_thumbnail[hidden]{display:none}
 #page_library button{max-width:100%;white-space:normal}
 @media(max-width:500px){.side-menu{width:115px}.menu-button{padding-left:4px;padding-right:4px;gap:5px;font-size:11px}.menu-button svg{width:16px;height:16px}#settings_content{padding:12px}label{font-size:11px}.context-bar{padding:8px 12px}}
@@ -196,10 +159,7 @@ body{background:var(--vgd-bg);color:var(--vgd-text)}
 .brand-product{font-size:11px;font-weight:650;letter-spacing:.8px;color:var(--vgd-text)}
 .brand-version{font-size:9px;font-weight:450;color:var(--vgd-muted);letter-spacing:0}
 .header small{color:var(--vgd-muted);margin-left:0}
-.btn-icon{width:32px;height:32px;padding:0;background:transparent;border:1px solid var(--vgd-border);color:var(--vgd-text);border-radius:4px}
-.btn-icon:hover{background:var(--vgd-tint);border-color:var(--vgd-accent)}
-.btn-icon svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.btn-update{background:var(--vgd-accent);color:#fff;box-shadow:none;border:1px solid var(--vgd-accent)}
+.btn-update{background:var(--vgd-accent);color:var(--vgd-on-accent);box-shadow:none;border:1px solid var(--vgd-accent)}
 .btn-update:hover{background:var(--vgd-accent-strong);border-color:var(--vgd-accent-strong)}
 .btn-tool{background:var(--vgd-elevated);color:var(--vgd-text);border:1px solid var(--vgd-border)}
 .btn-tool:hover{background:var(--vgd-tint);border-color:var(--vgd-accent);opacity:1}
@@ -240,9 +200,9 @@ button:disabled{opacity:.55}
   .menu-button svg{width:20px;height:20px}
 }
 </style></head>
-<body class="dark"><div class="header">
-    <div class="header-left"><svg class="brand-mark" viewBox="0 0 180 180" aria-hidden="true"><rect x="3" y="3" width="174" height="174" rx="25" fill="var(--vgd-brand-tile)" stroke="var(--vgd-border)" stroke-width="1.5"></rect><path d="M90 18 27 54 90 89Z" fill="var(--vgd-brand-right)"></path><path d="M90 18 153 54 90 89Z" fill="var(--vgd-brand-roof)"></path><path d="M27 54 90 89V162L27 126Z" fill="var(--vgd-brand-left)"></path><path d="M90 89 153 54V101C153 129 126 149 90 162Z" fill="var(--vgd-brand-right)"></path><path d="M53 99 90 120V162L53 141Z" fill="var(--vgd-brand-shadow)"></path><path d="M53 131 90 152V162L53 141Z" fill="var(--vgd-brand-roof)"></path><path d="M90 18 27 54V126L90 162C126 149 153 129 153 101V54Z" fill="none" stroke="var(--vgd-brand-outline)" stroke-width="1.5" stroke-linejoin="round"></path><path d="M90 18V89L153 54M27 54 90 89V162M53 99V141L90 162M53 99 90 120V152" fill="none" stroke="var(--vgd-brand-accent)" stroke-width="1.5" stroke-linejoin="round"></path><path d="M27 54 90 18 153 54 90 89Z" fill="none" stroke="var(--vgd-brand-accent)" stroke-width="1.5" stroke-linejoin="round"></path></svg><span class="brand-copy"><strong class="brand-wordmark">VGD</strong><span class="brand-product">CABINET</span><small class="brand-version">4.5.5-beta.1</small></span></div>
-    <button id="btn_theme" onclick="toggleTheme()" class="btn-icon" title="Chuyển sang giao diện sáng" aria-label="Chuyển sang giao diện sáng"><span id="theme_icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg></span></button>
+<body class="vgd-ui"><div class="header">
+    <div class="header-left"><svg class="brand-mark" viewBox="0 0 180 180" aria-hidden="true"><rect x="3" y="3" width="174" height="174" rx="25" fill="var(--vgd-brand-tile)" stroke="var(--vgd-border)" stroke-width="1.5"></rect><path d="M90 18 27 54 90 89Z" fill="var(--vgd-brand-right)"></path><path d="M90 18 153 54 90 89Z" fill="var(--vgd-brand-roof)"></path><path d="M27 54 90 89V162L27 126Z" fill="var(--vgd-brand-left)"></path><path d="M90 89 153 54V101C153 129 126 149 90 162Z" fill="var(--vgd-brand-right)"></path><path d="M53 99 90 120V162L53 141Z" fill="var(--vgd-brand-shadow)"></path><path d="M53 131 90 152V162L53 141Z" fill="var(--vgd-brand-roof)"></path><path d="M90 18 27 54V126L90 162C126 149 153 129 153 101V54Z" fill="none" stroke="var(--vgd-brand-outline)" stroke-width="1.5" stroke-linejoin="round"></path><path d="M90 18V89L153 54M27 54 90 89V162M53 99V141L90 162M53 99 90 120V152" fill="none" stroke="var(--vgd-brand-accent)" stroke-width="1.5" stroke-linejoin="round"></path><path d="M27 54 90 18 153 54 90 89Z" fill="none" stroke="var(--vgd-brand-accent)" stroke-width="1.5" stroke-linejoin="round"></path></svg><span class="brand-copy"><strong class="brand-wordmark">VGD</strong><span class="brand-product">CABINET</span><small class="brand-version">4.5.5-beta.2</small></span></div>
+    <button id="btn_theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button>
   </div><div class="context-bar"><span id="selection_mode">Tạo tủ mới</span><span id="size_summary"></span></div><div id="description_draft_notice" hidden="" role="status"></div><div class="workspace"><nav class="side-menu" aria-label="Nhóm thông số"><button type="button" class="menu-button" data-page="general" aria-controls="page_general" aria-label="Tổng thể — Kích thước, preset và ghép module" title="Tổng thể — Kích thước, preset và ghép module" onclick="selectPage('general')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 0V4m-8 10v4m8-4v4"></path></svg><span class="menu-copy"><span class="menu-label">Tổng thể</span><small class="menu-description">Kích thước, preset và ghép module</small></span></button><button type="button" class="menu-button" data-page="frame" aria-controls="page_frame" aria-label="Thùng tủ — Hông, nóc, đáy, hậu và chân" title="Thùng tủ — Hông, nóc, đáy, hậu và chân" onclick="selectPage('frame')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17H5zM5 8h14M5 16h14"></path></svg><span class="menu-copy"><span class="menu-label">Thùng tủ</span><small class="menu-description">Hông, nóc, đáy, hậu và chân</small></span></button><button type="button" class="menu-button" data-page="compartments" aria-controls="page_compartments" aria-label="Chia khoang — Vách, đợt và chia tầng" title="Chia khoang — Vách, đợt và chia tầng" onclick="selectPage('compartments')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17H5zM12 3.5v17"></path></svg><span class="menu-copy"><span class="menu-label">Chia khoang</span><small class="menu-description">Vách, đợt và chia tầng</small></span></button><button type="button" class="menu-button" data-page="doors" aria-controls="page_doors" aria-label="Cánh tủ — Cánh, kính, pano và móc tay" title="Cánh tủ — Cánh, kính, pano và móc tay" onclick="selectPage('doors')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17H5zM12 3.5v17M9 11v2m6-2v2"></path></svg><span class="menu-copy"><span class="menu-label">Cánh tủ</span><small class="menu-description">Cánh, kính, pano và móc tay</small></span></button><button type="button" class="menu-button" data-page="drawers" aria-controls="page_drawers" aria-label="Ngăn kéo — Bố trí, khung và mặt hộc" title="Ngăn kéo — Bố trí, khung và mặt hộc" onclick="selectPage('drawers')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17H5zM5 9h14M5 14.5h14M9 6v1m6-1v1m-6 5.5v1m6-1v1m-6 5.5v1m6-1v1"></path></svg><span class="menu-copy"><span class="menu-label">Ngăn kéo</span><small class="menu-description">Bố trí, khung và mặt hộc</small></span></button><button type="button" class="menu-button" data-page="description" aria-controls="page_description" aria-label="Dựng từ mô tả — Tạo tủ từ cấu hình JSON" title="Dựng từ mô tả — Tạo tủ từ cấu hình JSON" onclick="selectPage('description')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h8l4 4v13H5v-17h2m7 0v4h4M8 12h8M8 16h5"></path></svg><span class="menu-copy"><span class="menu-label">Dựng từ mô tả</span><small class="menu-description">Tạo tủ từ cấu hình JSON</small></span></button><button type="button" class="menu-button" data-page="library" aria-controls="page_library" aria-label="Thư viện — Lưu và đặt lại mẫu tủ" title="Thư viện — Lưu và đặt lại mẫu tủ" onclick="selectPage('library')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6h6l2 2h9v11h-17zM3.5 10h17"></path></svg><span class="menu-copy"><span class="menu-label">Thư viện</span><small class="menu-description">Lưu và đặt lại mẫu tủ</small></span></button><div class="menu-note">DỰNG HÌNH<br><span>Đơn vị: mm</span></div></nav><main id="settings_content"><section id="page_general" class="menu-page" hidden=""><h2>Tổng thể</h2><div class="preset-section">
     <select id="preset_select" onchange="loadPreset()" style="width: 100%; text-align-last: left; text-align: left; height: 28px;">
       <option value="">-- Chọn mẫu tủ --</option>
@@ -516,16 +476,6 @@ function selectSubpage(group,name) {
   document.querySelectorAll('[data-subpanel="'+group+'"]').forEach(function(p){p.hidden=p!==page;});
   document.querySelectorAll('[data-subgroup="'+group+'"]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.subtab===name));});
   document.getElementById('settings_content').scrollTop=0;
-}
-function setThemeButton(theme) {
-  var button=document.getElementById('btn_theme'),icon=document.getElementById('theme_icon');
-  if(!button||!icon)return;
-  var target=theme==='dark'?'light':'dark';
-  button.title='Chuyển sang giao diện '+(target==='light'?'sáng':'tối');
-  button.setAttribute('aria-label',button.title);
-  icon.innerHTML=theme==='dark'
-    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>'
-    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"/></svg>';
 }
 function refreshContextUI() {
   var byId=function(id){return document.getElementById(id);};
@@ -1379,32 +1329,12 @@ function returnToSelectedCabinet() {
     });
 
     function initTheme() {
-      var theme='dark';
       try {
-        var saved=localStorage.getItem('vgd_cabinet_theme');
-        if(saved==='dark'||saved==='light')theme=saved;
-        else {
-          var legacy=localStorage.getItem('vgd_theme');
-          if(legacy==='dark'||legacy==='light') {
-            theme=legacy;
-            localStorage.setItem('vgd_cabinet_theme',theme);
-          }
-        }
+        // Khóa cũ vgd_theme (bản trước): chép sang khóa của Cabinet một lần, rồi bộ theme chung lo phần còn lại.
+        var legacy=localStorage.getItem('vgd_theme');
+        if(!localStorage.getItem('vgd_cabinet_theme')&&(legacy==='dark'||legacy==='light'))localStorage.setItem('vgd_cabinet_theme',legacy);
       } catch(e) {}
-      applyTheme(theme);
-    }
-
-    function toggleTheme() {
-      var nextTheme=document.body.classList.contains('dark')?'light':'dark';
-      applyTheme(nextTheme);
-      try { localStorage.setItem('vgd_cabinet_theme',nextTheme); } catch(e) {}
-    }
-
-    function applyTheme(theme) {
-      theme=theme==='light'?'light':'dark';
-      document.body.classList.toggle('dark',theme==='dark');
-      document.documentElement.style.colorScheme=theme;
-      setThemeButton(theme);
+      VGDTheme.start({key:'vgd_cabinet_theme',button:document.getElementById('btn_theme')});
     }
 
     document.addEventListener('DOMContentLoaded', function() {

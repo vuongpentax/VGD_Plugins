@@ -6,12 +6,13 @@ import json
 root = Path(__file__).resolve().parents[1]
 out = root / 'outputs/vgd_cabinet_modeling'
 out.mkdir(parents=True, exist_ok=True)
-version = '4.5.5-beta.1'
+version = '4.5.5-beta.2'
 files = ['vgd_cabinet.rb'] + ['vgd_cabinet/' + name for name in [
     'main43.rb', 'geometry_engine.rb', 'modeling_rules.rb', 'modeling.rb', 'pano.rb','component_sharing.rb','frame_divisions.rb','rail_joinery.rb','preview_mesh.rb','library_store.rb', 'model_data.rb', 'box_conversion.rb', 'preset_store.rb', 'description_import.rb',
     'defaults.rb', 'draw_tool.rb', 'ui_renderer.rb', 'VGD_Cabinet_UI.html',
-    'reload.rb', 'cabinet.svg', 'HUONG_DAN.txt']]
-assert len(files) == 22
+    'reload.rb', 'cabinet.svg', 'HUONG_DAN.txt',
+    'vgd-theme/vgd-theme.css', 'vgd-theme/vgd-controls.css', 'vgd-theme/vgd-theme.js', 'vgd-theme/fonts/manrope-latin-wght-normal.woff2', 'vgd-theme/fonts/manrope-vietnamese-wght-normal.woff2', 'vgd-theme/fonts/LICENSE']]
+assert len(files) == 28
 runtime = (root / 'runtime/vgd_cabinet/main43.rb').read_text(encoding='utf-8')
 bootstrap = (root / 'runtime/vgd_cabinet.rb').read_text(encoding='utf-8')
 ui = (root / 'runtime/vgd_cabinet/VGD_Cabinet_UI.html').read_text(encoding='utf-8')
@@ -29,7 +30,7 @@ with ZipFile(source, 'w', ZIP_DEFLATED) as z:
     for file in files:
         z.write(root / 'runtime' / file, 'runtime/' + file)
     for file in ['check_ruby.cjs', 'dependencies.cjs', 'sketchup_stub.rb', 'test_geometry.rb','test_upgrade.rb','test_library.rb','test_upgrade_ui.cjs','test_preview.cjs','native_upgrade.rb', 'test_vgd_features.rb', 'test_presets.rb', 'test_deploy.py', 'test_manifest.py',
-                 'test_dom.cjs', 'test_payload.cjs', 'test_ui.cjs', 'test_description.rb', 'test_description.cjs', 'description_partial_fixture.json',
+                 'test_dom.cjs', 'test_payload.cjs', 'test_ui.cjs', 'test_theme.cjs', 'ui_template.cjs', 'test_description.rb', 'test_description.cjs', 'description_partial_fixture.json',
                  'defaults.json', 'presets.json', 'redesign_ui.cjs',
                  'ui_beta1.html', 'menu.css', 'menu.js', 'package_menu.py',
                  'sketchup_ui_stub.rb', 'test_commands.rb',

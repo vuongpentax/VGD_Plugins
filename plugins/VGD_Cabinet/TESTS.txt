@@ -19,6 +19,7 @@ node dev/test_ui.cjs
 node dev/test_upgrade_ui.cjs
 node dev/test_preview.cjs
 node dev/test_description.cjs
+node dev/test_theme.cjs
 python dev/test_deploy.py
 python dev/test_manifest.py
 

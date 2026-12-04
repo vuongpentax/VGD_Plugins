@@ -58,6 +58,9 @@ const {RubyVM}=require('./dependencies.cjs').load('@ruby/wasm-wasi/dist/vm');
  const {vm:reloadVM}=await makeVM();
  reloadVM.eval('require "json"');
  const runtimeSources=Object.fromEntries(fs.readdirSync(root).filter(n=>n.endsWith('.rb')||n==='VGD_Cabinet_UI.html').map(name=>['/vgd/'+name,fs.readFileSync(root+name,'utf8')]));
+ const themeRoot=root+'vgd-theme/';
+ for(const name of ['vgd-theme.css','vgd-controls.css','vgd-theme.js'])runtimeSources['/vgd/vgd-theme/'+name]=fs.readFileSync(themeRoot+name,'utf8');
+ for(const name of fs.readdirSync(themeRoot+'fonts').filter(n=>n.endsWith('.woff2')))runtimeSources['/vgd/vgd-theme/fonts/'+name]=fs.readFileSync(themeRoot+'fonts/'+name).toString('base64'); // nhị phân: test_reload giải mã khi đọc
  const rubyLiteral=value=>JSON.stringify(value).replace(/#/g,'\\#');
  reloadVM.eval('$fixture_sources=JSON.parse('+rubyLiteral(JSON.stringify(runtimeSources))+')');
  reloadVM.eval(fs.readFileSync('dev/sketchup_ui_stub.rb','utf8'));

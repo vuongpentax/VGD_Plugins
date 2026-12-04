@@ -52,6 +52,8 @@ Quy tắc dùng: nút chính dùng màu nhấn; nút phụ dùng nền trung tí
 6. Thay mọi màu cứng bằng `var(--vgd-…)`. Không để màu hex trong CSS riêng của plugin.
 7. Kiểm tra cả hai theme ở kích thước cửa sổ SketchUp thường dùng.
 
+**Plugin dùng `set_html` (không có file HTML trên đĩa, ví dụ VGD Cabinet):** `<link>` và `<script src>` không tìm được file. Cách làm: vẫn để bản sao `vgd-theme/` trong thư mục mã (đã khai báo trong `TARGETS`, nên `--check` kiểm được), đặt placeholder `#{vgd_theme_css}`, `#{vgd_controls_css}`, `#{vgd_theme_js}` trong mẫu HTML và để bộ dựng HTML nhúng nội dung file vào lúc mở hộp thoại; phông `url("fonts/...")` đổi thành `data:font/woff2;base64,...`. Mẫu: `plugins/VGD_Cabinet/runtime/vgd_cabinet/ui_renderer.rb`. Mọi file `vgd-theme/` cần dùng phải có trong danh sách đóng gói và cài đặt của plugin.
+
 Kit đã cung cấp sẵn: `color-scheme`, font Manrope (bundle sẵn, không cần mạng), cỡ chữ 13 px cho nội dung, 18 px cho tiêu đề dialog (`h1`), 15 px cho tiêu đề mục (`h2`).
 
 ## 4. Hiện trạng các plugin
@@ -59,6 +61,7 @@ Kit đã cung cấp sẵn: `color-scheme`, font Manrope (bundle sẵn, không c�
 | Plugin | File dialog | Key lưu theme | Nút |
 |---|---|---|---|
 | VGD Dim | `runtime/VGD_Dim/dialog.js` | `vgd.dim.theme` | `#theme` |
+| VGD Cabinet | `runtime/vgd_cabinet/VGD_Cabinet_UI.html` | `vgd_cabinet_theme` | `#btn_theme` |
 | VGD Cabinet Draw | `runtime/VGD_Cabinet_Draw/dialog.html` | `vgd.cabinet_draw.theme` | `#themeBtn` |
 | VGD Center | `VGD_Center/dialog.html` | `vgd-center-theme` | `#themeBtn` |
 | VGD Scenes | `runtime/vgd_scenes/dialog.js` | `VGD.Scenes.Theme` | `#theme` |
@@ -84,7 +87,7 @@ Các file còn màu hex cứng (không tính bản thử và `guides/`):
 - `plugins/VGD_Library/runtime/vgd_library/seamless.html`
 - `plugins/VGD_Reference/runtime/vgd_reference/ui/web/style.css`
 
-Các file `VGD_Cabinet/` (cũ, v4.5.x) cũng còn màu cứng, nhưng plugin này được ghi là không đưa vào đợt theme chung.
+VGD Cabinet đã theo theme chung từ bản 4.5.5-beta.2 (chỉ còn 3 dòng màu riêng cho logo và nền nút xóa, định nghĩa theo từng theme).
 
 Kiểm tra nhanh: `grep -rlE "#[0-9A-Fa-f]{6}\b" plugins --include=*.css --include=*.html --include=*.js`
 
@@ -96,7 +99,7 @@ Kiểm tra nhanh: `grep -rlE "#[0-9A-Fa-f]{6}\b" plugins --include=*.css --inclu
 
 ## 7. Trước khi phát hành
 
-- `python tools/sync_vgd_theme.py --check` phải báo đủ số bản copy khớp (hiện là 9/9).
+- `python tools/sync_vgd_theme.py --check` phải báo đủ số bản copy khớp (hiện là 13/13).
 - Mở dialog trong SketchUp ở cả hai theme. Ghi rõ đã thử thủ công hay chưa, và chưa thử thì không được ghi là đã thử.
 - Kiểm tra icon ở cỡ thật trên toolbar (xem `VGD_ICON_SYSTEM_RULES.md`).
 
@@ -112,7 +115,7 @@ Kiểm tra nhanh: `grep -rlE "#[0-9A-Fa-f]{6}\b" plugins --include=*.css --inclu
 
 Rút ra từ VGD_BIM (bản 1.1.0-beta.19) và tab Quản lý của VGD Center. Mã dùng chung là `shared/vgd-theme/vgd-controls.css`, xem mẫu chạy được ở `shared/vgd-ui/vgd-controls-preview.html`. Khi sửa hoặc làm mới dialog của một plugin, áp theo chuẩn này; không tự đặt số đo khác.
 
-File CSS nằm trong bộ theme nên `python tools/sync_vgd_theme.py` đã chép nó vào `vgd-theme/` của cả 9 plugin (không sửa bản copy). Plugin nào dùng thì thêm sau `vgd-theme.css`: `<link rel="stylesheet" href="vgd-theme/vgd-controls.css">` và để `<body class="vgd-ui">`. Nếu plugin có danh sách file đóng gói riêng (ví dụ VGD Dim `dev/package.py`), thêm `vgd-theme/vgd-controls.css` vào danh sách đó khi bắt đầu dùng. Plugin chưa dùng thì file chỉ nằm trong source, không ảnh hưởng giao diện.
+File CSS nằm trong bộ theme nên `python tools/sync_vgd_theme.py` đã chép nó vào `vgd-theme/` của mọi plugin trong `TARGETS` (không sửa bản copy). Plugin nào dùng thì thêm sau `vgd-theme.css`: `<link rel="stylesheet" href="vgd-theme/vgd-controls.css">` và để `<body class="vgd-ui">`. Nếu plugin có danh sách file đóng gói riêng (ví dụ VGD Dim `dev/package.py`), thêm `vgd-theme/vgd-controls.css` vào danh sách đó khi bắt đầu dùng. Plugin chưa dùng thì file chỉ nằm trong source, không ảnh hưởng giao diện.
 
 **Nút gạt** (`.vgd-switch`, `<button role="switch" aria-checked>`):
 - Cỡ cố định **40 x 22 px**, bo 11 px, viền 1 px. Đầu gạt **16 x 16 px**, cách mép 2 px, gạt sang `left: 20px`.

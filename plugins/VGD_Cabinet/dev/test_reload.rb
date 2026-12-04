@@ -5,11 +5,16 @@ $fixture_loads = []
 class << File
   alias_method :fixture_realpath, :realpath
   alias_method :fixture_read, :read
+  alias_method :fixture_binread, :binread
   def realpath(path, *)
     expanded = expand_path(path)
     return expanded if expanded == '/vgd' || $fixture_sources.key?(expanded)
     raise Errno::ENOENT, expanded if expanded.start_with?('/vgd/')
     fixture_realpath(path)
+  end
+  def binread(path, *args)
+    return $fixture_sources.fetch(path).unpack1('m') if $fixture_sources.key?(path)
+    fixture_binread(path, *args)
   end
   def read(path, **options)
     return $fixture_sources.fetch(path) if $fixture_sources.key?(path)
@@ -60,20 +65,20 @@ VGD_Cabinet.instance_variable_set(:@dialog, old_dialog)
 VGD_Cabinet.instance_variable_set(:@observed_model, old_model)
 VGD_Cabinet.instance_variable_set(:@observer, old_observer)
 Kernel.load('/vgd/reload.rb')
-assert(VGD_Cabinet.reload_extension, 'VGD Cabinet 4.5.5-beta.1 bootstrap reload failed')
-assert(VGD_Cabinet::VERSION == '4.5.5-beta.1', 'Version did not update')
+assert(VGD_Cabinet.reload_extension, 'VGD Cabinet 4.5.5-beta.2 bootstrap reload failed')
+assert(VGD_Cabinet::VERSION == '4.5.5-beta.2', 'Version did not update')
 assert(UI.toolbars.size == 1 && old_toolbar.items.size == 1,
-       'VGD Cabinet 4.5.5-beta.1 should have one toolbar with one modeling command')
+       'VGD Cabinet 4.5.5-beta.2 should have one toolbar with one modeling command')
 assert(old_toolbar.items.first.equal?(old_main_command) && old_main_command.name.include?('Dựng hình'),
-       'VGD Cabinet 4.5.5-beta.1 did not reuse its modeling command')
+       'VGD Cabinet 4.5.5-beta.2 did not reuse its modeling command')
 extensions = UI.menus.fetch('Extensions')
 assert(extensions.items.size == 2 && extensions.items.first.equal?(old_main_command),
-       'VGD Cabinet 4.5.5-beta.1 duplicated or lost the draw menu command')
+       'VGD Cabinet 4.5.5-beta.2 duplicated or lost the draw menu command')
 vgd_menu = extensions.items.last
-assert(vgd_menu.name == 'VGD' && vgd_menu.items.size == 1, 'VGD Cabinet 4.5.5-beta.1 should add one VGD menu')
+assert(vgd_menu.name == 'VGD' && vgd_menu.items.size == 1, 'VGD Cabinet 4.5.5-beta.2 should add one VGD menu')
 menu = vgd_menu.items.last
 assert(menu.name == 'VGD Cabinet' && menu.items.size == 1 && menu.items.first.name == 'Tải lại code',
-       'VGD Cabinet 4.5.5-beta.1 submenu should contain only Reload')
+       'VGD Cabinet 4.5.5-beta.2 submenu should contain only Reload')
 reload_command = menu.items.first
 assert(!old_dialog.visible? && VGD_Cabinet.dialog_visible?, 'Dialog was not closed/reopened')
 assert(!old_model.selection.observers.include?(old_observer), 'Old VGD observer leaked')
@@ -83,7 +88,7 @@ assert(UI.context_handlers.empty?, 'Context handler duplicated during beta 4 mig
 new_dialog = VGD_Cabinet.dialog
 old_dialog.closed_callback.call
 assert(VGD_Cabinet.dialog.equal?(new_dialog), 'Late old close callback cleared the new dialog')
-puts 'PASS reload bootstrap: 4.5.5-beta.1 draw toolbar reused, Reload submenu added, dialog recreated, old VGD observer detached, foreign observer retained'
+puts 'PASS reload bootstrap: 4.5.5-beta.2 draw toolbar reused, Reload submenu added, dialog recreated, old VGD observer detached, foreign observer retained'
 
 # Change code and HTML on disk, invoke the actual menu callback, and reload twice.
 defaults_original = $fixture_sources.fetch('/vgd/defaults.rb')

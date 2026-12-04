@@ -1,8 +1,8 @@
-# VGD Cabinet 4.5.5-beta.1
+# VGD Cabinet 4.5.5-beta.2
 
-Bản thử 4.5.5-beta.1 chỉ đổi tên thư mục trong repository (`cabinet_work/` thành `runtime/`, `cabinet_dev/` thành `dev/`) và nâng số phiên bản; hành vi và nội dung gói RBZ không đổi (xem `RELEASE_NOTES_v4.5.5.md`). Chưa thử trong SketchUp thật.
+Các bản thử 4.5.5 chưa đổi tính năng dựng tủ. **beta.1:** đổi tên thư mục trong repository (`cabinet_work/` thành `runtime/`, `cabinet_dev/` thành `dev/`). **beta.2:** giao diện theo bộ theme chung của VGD (phông Manrope, theo giờ Windows lần đầu mở, nút gạt 40 × 22, ẩn thanh cuộn dọc, khóa chuột phải và bôi chữ trên nền). Gói RBZ thêm thư mục `vgd_cabinet/vgd-theme/` (28 file thay vì 22). Chi tiết: `RELEASE_NOTES_v4.5.5.md`. Mới kiểm tra tự động, chưa thử trong SketchUp thật.
 
-VGD_Cabinet là plugin dựng và sửa tủ cho SketchUp, mục tiêu từ SketchUp 2022. Runtime 4.5.5-beta.1 tập trung vào hình học tủ, giao diện `HtmlDialog`, preview, preset, thư viện và chuyển hộp thành tủ. VGD_EXPLODE và VGD_UNTAG không còn nằm trong runtime, menu hay gói Cabinet 4.5.3.
+VGD_Cabinet là plugin dựng và sửa tủ cho SketchUp, mục tiêu từ SketchUp 2022. Runtime 4.5.5-beta.2 tập trung vào hình học tủ, giao diện `HtmlDialog`, preview, preset, thư viện và chuyển hộp thành tủ. VGD_EXPLODE và VGD_UNTAG không còn nằm trong runtime, menu hay gói Cabinet 4.5.3.
 
 ## Cấu trúc repository
 
@@ -16,7 +16,7 @@ VGD_Plugins/
     └── dev/      # test, fixture, nguồn UI, generator và công cụ
 ```
 
-`runtime/vgd_cabinet.rb` là loader; runtime chính là `runtime/vgd_cabinet/main43.rb`. `dev/` không thuộc runtime. HTML được đóng gói tại `runtime/vgd_cabinet/VGD_Cabinet_UI.html`, sinh từ generator/template và `menu.css`/`menu.js`. Repository hiện không lưu thư mục `outputs/`; `dev/package_menu.py` tạo output cục bộ tại `outputs/vgd_cabinet_modeling/` khi được chạy.
+`runtime/vgd_cabinet.rb` là loader; runtime chính là `runtime/vgd_cabinet/main43.rb`. `dev/` không thuộc runtime. HTML được đóng gói tại `runtime/vgd_cabinet/VGD_Cabinet_UI.html`, sửa trực tiếp trong file này (không sinh lại bằng `dev/redesign_ui.cjs`, xem `CLAUDE.md`). Bộ theme chung nằm ở `runtime/vgd_cabinet/vgd-theme/` (do `tools/sync_vgd_theme.py` chép, không sửa tay) và được `ui_renderer.rb` nhúng vào trang lúc mở hộp thoại. Repository hiện không lưu thư mục `outputs/`; `dev/package_menu.py` tạo output cục bộ tại `outputs/vgd_cabinet_modeling/` khi được chạy.
 
 ## Tính năng
 

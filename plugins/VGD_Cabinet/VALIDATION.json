@@ -468,5 +468,13 @@
     "baseline_before_rename": "PASS check_ruby, test_dom, test_payload, test_ui, test_upgrade_ui, test_preview, test_description, test_manifest (Node 24, Chromium của Playwright)",
     "after_rename": "PASS cùng bộ test và tests/test_vgd_conventions.rb",
     "not_run": "dev/test_deploy.py (cần PowerShell trên Windows): đường dẫn trong sync_sketchup_2022.ps1 đã đổi nhưng chưa chạy thử"
+  },
+  "theme_4_5_5_beta_2": {
+    "date": "2026-12-04",
+    "status": "PASS tự động; chưa thử trong SketchUp thật",
+    "scope": "Giao diện theo bộ theme chung: vgd-theme.css/js, vgd-controls.css, phông Manrope nhúng bởi ui_renderer.rb; nút gạt 40x22 trên input checkbox; ẩn thanh cuộn dọc; khóa chuột phải và bôi chữ; theo Windows lần đầu; giữ khóa vgd_cabinet_theme và đọc khóa cũ vgd_theme; HTML sửa trực tiếp, không chạy redesign_ui.cjs.",
+    "automated": "PASS check_ruby (gồm test_reload với file theme), test_dom, test_payload, test_ui, test_upgrade_ui, test_preview, test_description, test_manifest (28 file), test_theme.cjs (UIRenderer Ruby thật + Chromium: token hai theme, Manrope nạp từ dữ liệu nhúng, nút gạt 40x22 và đầu gạt giữa 2 và 20 px sau 60 ms, giảm chuyển động, không thanh cuộn dọc, chuột phải bị khóa trên nền và giữ trong ô nhập)",
+    "mutation_checks": "4 lần phá (bỏ class vgd-ui, bỏ transition đầu gạt, nút gạt 36x20, overflow-y scroll) đều làm test_theme.cjs báo lỗi đúng chỗ",
+    "not_run": "dev/test_deploy.py (cần PowerShell trên Windows). Chưa xem trong HtmlDialog thật: phông Manrope từ dữ liệu nhúng, độ mượt hiệu ứng, kích thước 440x420 tối thiểu, hai giao diện sáng / tối."
   }
 }

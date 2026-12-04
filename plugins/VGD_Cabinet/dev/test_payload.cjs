@@ -2,7 +2,7 @@ const fs=require('fs'),assert=require('assert');
 const {JSDOM}=require('./dependencies.cjs').load('jsdom');
 const defaults=JSON.parse(fs.readFileSync('dev/defaults.json'));
 const presets=JSON.parse(fs.readFileSync('dev/presets.json'));
-function open(path){let html=fs.readFileSync(path,'utf8');for(const [key,data] of [['presets_json',presets],['default_json',defaults],['initial_json',defaults]])html=html.replace('#{'+key+'}',()=>JSON.stringify(JSON.stringify(data)).replace(/</g,'\\u003c'));return new JSDOM(html,{runScripts:'dangerously',url:'https://vgd.test'});}
+function open(path){let html=require('./ui_template.cjs').inlineTheme(fs.readFileSync(path,'utf8'));for(const [key,data] of [['presets_json',presets],['default_json',defaults],['initial_json',defaults]])html=html.replace('#{'+key+'}',()=>JSON.stringify(JSON.stringify(data)).replace(/</g,'\\u003c'));return new JSDOM(html,{runScripts:'dangerously',url:'https://vgd.test'});}
 const old=open('dev/ui_beta1.html'),now=open('runtime/vgd_cabinet/VGD_Cabinet_UI.html');
 setTimeout(()=>{try{
   const oldIDs=[...old.window.document.querySelectorAll('input,select')].map(e=>e.id).filter(id=>id!=='master_card_toggle').sort();
