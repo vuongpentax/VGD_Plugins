@@ -4,7 +4,7 @@ const {chromium}=require(resolve('playwright'));
 (async()=>{
   const root=path.resolve(__dirname,'..'),output=path.join(root,'outputs','manager-preview');
   fs.mkdirSync(output,{recursive:true});
-  const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE?{executablePath:process.env.VGD_BROWSER_EXECUTABLE}:{})});
+  const browser=await chromium.launch({headless:true,ignoreDefaultArgs:['--hide-scrollbars'],...(process.env.VGD_BROWSER_EXECUTABLE?{executablePath:process.env.VGD_BROWSER_EXECUTABLE}:{})});
   try{
     const page=await browser.newPage({viewport:{width:310,height:455},deviceScaleFactor:1}),errors=[];
     page.on('pageerror',error=>errors.push(error.message));
@@ -18,6 +18,12 @@ const {chromium}=require(resolve('playwright'));
       ],selected_id:'one',hidden_all:false,opacity_min:10
     };
     const lastCall=()=>page.evaluate(()=>calls.at(-1));
+    {
+      const many=Array.from({length:14},(_,i)=>({id:'m'+i,name:'Ảnh '+i+'.png',thumbnail,width:1600,height:900,visible:true,locked:false,opacity:100,selected:i===0}));
+      await page.evaluate(data=>VGDReference.render(data),{...mock,items:many,selected_id:'m0'});
+      const kit=await page.evaluate(()=>{const main=document.querySelector('main'),c=getComputedStyle(main);return {vgdUi:document.body.classList.contains('vgd-ui'),scrollable:main.scrollHeight>main.clientHeight,bar:main.offsetWidth-main.clientWidth-parseFloat(c.borderLeftWidth)-parseFloat(c.borderRightWidth),lh:getComputedStyle(document.body).lineHeight,fs:getComputedStyle(document.body).fontSize};});
+      assert(kit.vgdUi&&kit.scrollable&&kit.bar===0&&kit.lh==='normal'&&kit.fs==='13px','List must scroll without a vertical scrollbar and keep its sizes: '+JSON.stringify(kit));
+    }
     for(const theme of ['light','dark']){
       await page.emulateMedia({colorScheme:theme});
       await page.evaluate(data=>VGDReference.render(data),mock);

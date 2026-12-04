@@ -18,6 +18,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 13px "Manrope VGD", Manrope, "Segoe UI", Arial, sans-serif; }
 body { display: flex; flex-direction: column; }
+/* Theme chung đặt line-height riêng cho body; Reference giữ giá trị cũ (normal). */
+body.vgd-ui { line-height: normal; }
 button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; border-radius: 7px; padding: 7px 9px; cursor: pointer; }
 button:hover { border-color: var(--accent); background: var(--hover); }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

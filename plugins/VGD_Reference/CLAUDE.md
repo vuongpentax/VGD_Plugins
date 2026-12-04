@@ -36,3 +36,4 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - Tải web và bộ chuyển đổi chạy trên worker thread; các thread này không bao giờ gọi API SketchUp, model hay HtmlDialog. Kết quả về timer chính qua Queue.
 - Ảnh đầu vào tối đa 20 MiB và 32 triệu pixel.
 - `ReferenceOverlay#getExtents` phải trả hộp rỗng (`Geom::BoundingBox.new`), không trả `model.bounds`: hộp bao của model gồm cả đối tượng đã ẩn nên Zoom Extents sẽ tính cả chúng. Test: `ruby dev/overlay_extents_fixture.rb` (chạy từ `plugins/VGD_Reference`).
+- Giao diện dùng bộ theme chung `runtime/vgd_reference/ui/web/vgd-theme/` (bản sao do `tools/sync_vgd_theme.py` chép, không sửa tay): `<body class="vgd-ui">`, kèm `body.vgd-ui { line-height: normal; }` để giữ khoảng cách cũ. Hộp thoại không có ô tick hay nút gạt. Màu riêng theo theme (`--hover`, `--selected`, `--thumb`, `--danger-soft`, `--shadow`) khai báo ở ba khối token đầu `style.css`.
