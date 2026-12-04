@@ -206,6 +206,12 @@ check 'xà L: không xuyên nhau', clashes(c).empty?, clashes(c).first(3).inspec
     check "xà #{prof} sau cánh #{fit}: mặt trước lùi đúng dày cánh (17.5)", near(bb(xa)[1], 17.5), bb(xa).inspect
   end
 end
+%w[lot thong_thuy].each do |fit|
+  c = cab('door_fit' => fit)
+  reselect(c); dl = V::Tools::DoorTool.new({ 'door_fit' => fit }); dl.activate; dl.commit(v)
+  V::Operations.wardrobe([c], V::Schema.merge_settings({ 'door_fit' => fit }), [])
+  check "hộc tủ áo sau cánh #{fit}: không chạm cánh", clashes(c).empty?, clashes(c).first(3).inspect
+end
 c = cab
 V::Operations.wardrobe([c], V::Schema.merge_settings({}), [])
 check 'hộc tủ áo: không xuyên nhau', clashes(c).empty?, clashes(c).first(3).inspect

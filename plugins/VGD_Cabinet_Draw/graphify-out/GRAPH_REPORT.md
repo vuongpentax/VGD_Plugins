@@ -1,23 +1,22 @@
 # Graph Report - VGD_Cabinet_Draw  (2026-12-04)
 
 ## Corpus Check
-- 75 files · ~125,327 words
+- 75 files · ~125,445 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: .woff2 2, (none) 1)
 
 ## Summary
-- 1569 nodes · 3801 edges · 89 communities (37 shown, 52 thin omitted)
+- 1569 nodes · 3805 edges · 82 communities (38 shown, 44 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 50 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `eb87777d`
+- Built from commit: `5c3b839d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - VGD_Cabinet_Draw::ContextMenu
-- VGD_Cabinet_Draw::Operations
 - VGD_Cabinet_Draw::PresetHud
 - .set_status
 - VGD_Cabinet_Draw::Tools::SweepTool
@@ -47,7 +46,7 @@
 - Face
 - test_sweep_tool.rb
 - .cabinets_from_box
-- .inner
+- VGD_Cabinet_Draw::Operations
 - test_door_regions.rb
 - test_drawers.rb
 - Geom::Vector3d
@@ -76,22 +75,18 @@
 - mock_su.rb
 - test_theme.rb
 - test_door_layout.rb
-- .build_drawers
 - test_minibar.rb
 - VGD_Cabinet_Draw::PanelTools
 - test_screen_pick.rb
 - RELEASE_NOTES_v1.0.0.md
 - RELEASE_NOTES_v1.0.1.md
 - vgd_cabinet_draw.rb
-- VGD_Cabinet_Draw::ModelData
 - parts_named
 - test_ui_theme.cjs
 - VGD_Cabinet_Draw::DoorGeometry
 - RELEASE_NOTES_v1.0.2.md
-- .opening_type_of
 - .apply_axis
-- Base
-- VGD_Cabinet_Draw::Interior::Cell
+- .cabinet?
 - Geom
 - .read_only_scan
 - VGD_Cabinet_Draw
@@ -111,19 +106,19 @@
 ## Surprising Connections (you probably didn't know these)
 - `Co giãn khi Scale` --references--> `transform_by_vectors()`  [INFERRED]
   README.md → test/mock_su.rb
-- `world_pt()` --calls--> `Geom::Point3d`  [EXTRACTED]
-  test/test_door_regions.rb → test/mock_su.rb
 - `shelves()` --calls--> `parts_named()`  [INFERRED]
   test/test_removal.rb → test/test_build.rb
 - `partition_centre()` --calls--> `parts_named()`  [INFERRED]
   test/test_stretch.rb → test/test_build.rb
 - `dot_z()` --calls--> `parts_named()`  [INFERRED]
   test/test_sweep_tool.rb → test/test_build.rb
+- `vach_x()` --calls--> `parts_named()`  [INFERRED]
+  test/test_sweep_tool.rb → test/test_build.rb
 
 ## Import Cycles
 - None detected.
 
-## Communities (89 total, 52 thin omitted)
+## Communities (82 total, 44 thin omitted)
 
 ### Community 0 - "VGD_Cabinet_Draw::ContextMenu"
 Cohesion: 0.05
@@ -182,8 +177,8 @@ Cohesion: 0.23
 Nodes (11): bay_group(), bay_part(), box_part(), boxes(), cab(), container(), fronts(), groups() (+3 more)
 
 ### Community 28 - "VGD_Cabinet_Draw::Tools"
-Cohesion: 0.15
-Nodes (3): VGD_Cabinet_Draw, VGD_Cabinet_Draw::Tools, VGD_Cabinet_Draw::Tools::SelectAndApplyTool
+Cohesion: 0.11
+Nodes (4): VGD_Cabinet_Draw, VGD_Cabinet_Draw::Tools, VGD_Cabinet_Draw::Tools::NotchTool, VGD_Cabinet_Draw::Tools::SelectAndApplyTool
 
 ### Community 30 - "test_sweep_tool.rb"
 Cohesion: 0.15
@@ -192,6 +187,10 @@ Nodes (4): add_panel(), new_cab(), ortho!(), OrthoCamera
 ### Community 31 - ".cabinets_from_box"
 Cohesion: 0.15
 Nodes (4): VGD_Cabinet_DrawNativeSmoke, VGD_Cabinet_Draw, VGD_Cabinet_Draw::Geometry::BodyBounds, VGD_Cabinet_Draw::Geometry::Frame
+
+### Community 32 - "VGD_Cabinet_Draw::Operations"
+Cohesion: 0.05
+Nodes (9): VGD_Cabinet_Draw, VGD_Cabinet_Draw::DrawerBay, VGD_Cabinet_Draw, VGD_Cabinet_Draw::Interior, VGD_Cabinet_Draw::Interior::Cell, VGD_Cabinet_Draw::Interior::Side, VGD_Cabinet_Draw, VGD_Cabinet_Draw::Links (+1 more)
 
 ### Community 33 - "test_door_regions.rb"
 Cohesion: 0.18
@@ -274,21 +273,21 @@ Cohesion: 0.25
 Nodes (4): assert, { chromium }, path, { pathToFileURL }
 
 ## Knowledge Gaps
-- **52 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **44 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Geom::Point3d` connect `Geom::Point3d` to `VGD_Cabinet_Draw::Operations`, `VGD_Cabinet_Draw::PresetHud`, `.set_status`, `VGD_Cabinet_Draw::Tools::SweepTool`, `VGD_Cabinet_Draw::Tools::BoxTool`, `VGD_Cabinet_Draw::Tools::PanelTool`, `test_build.rb`, `VGD_Cabinet_Draw::Tools::EditCabinetTool`, `VGD_Cabinet_Draw::Tools::ScaleTool`, `VGD_Cabinet_Draw::Preview`, `VGD_Cabinet_Draw::Rebuild`, `VGD_Cabinet_Draw::Geometry`, `VGD_Cabinet_Draw::Tools::FaceBoardTool`, `VGD_Cabinet_Draw::Tools::Base`, `VGD_Cabinet_Draw::Tools::DrawerTool`, `test_sweep_tool.rb`, `.cabinets_from_box`, `.inner`, `test_door_regions.rb`, `Geom::Vector3d`, `VGD_Cabinet_Draw::Tools::OpeningTool`, `test_command_flow.rb`, `VGD_Cabinet_Draw::Tools::CutTool`, `length`, `test_hud.rb`, `test_mock.rb`, `.build_drawers`, `.world_transform`, `Geom`?**
-  _High betweenness centrality (0.209) - this node is a cross-community bridge._
+- **Why does `Geom::Point3d` connect `Geom::Point3d` to `VGD_Cabinet_Draw::PresetHud`, `.set_status`, `VGD_Cabinet_Draw::Tools::SweepTool`, `VGD_Cabinet_Draw::Tools::BoxTool`, `VGD_Cabinet_Draw::Tools::PanelTool`, `test_build.rb`, `VGD_Cabinet_Draw::Tools::EditCabinetTool`, `VGD_Cabinet_Draw::Tools::ScaleTool`, `VGD_Cabinet_Draw::Preview`, `VGD_Cabinet_Draw::Rebuild`, `VGD_Cabinet_Draw::Geometry`, `VGD_Cabinet_Draw::Tools::FaceBoardTool`, `VGD_Cabinet_Draw::Tools::Base`, `VGD_Cabinet_Draw::Tools::DrawerTool`, `test_sweep_tool.rb`, `.cabinets_from_box`, `VGD_Cabinet_Draw::Operations`, `test_door_regions.rb`, `Geom::Vector3d`, `VGD_Cabinet_Draw::Tools::OpeningTool`, `test_command_flow.rb`, `VGD_Cabinet_Draw::Tools::CutTool`, `length`, `test_hud.rb`, `test_mock.rb`, `Geom`?**
+  _High betweenness centrality (0.157) - this node is a cross-community bridge._
 - **Should `VGD_Cabinet_Draw::ContextMenu` be split into smaller, more focused modules?**
   _Cohesion score 0.05307950727883538 - nodes in this community are weakly interconnected._
-- **Why does `VGD_Cabinet_Draw::Tools::SweepTool` connect `VGD_Cabinet_Draw::Tools::SweepTool` to `VGD_Cabinet_Draw::PresetHud`, `.set_status`, `VGD_Cabinet_Draw`, `.status`, `.run`?**
+- **Why does `Geom::Transformation` connect `VGD_Cabinet_Draw::Tools::OpeningTool` to `VGD_Cabinet_Draw::Operations`, `VGD_Cabinet_Draw::Tools::BoxTool`, `VGD_Cabinet_Draw::Tools::EditCabinetTool`, `VGD_Cabinet_Draw::Rebuild`, `length`, `.apply_axis`, `VGD_Cabinet_Draw::Geometry`, `Geom`, `test_stretch.rb`, `.cabinets_from_box`?**
   _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Should `VGD_Cabinet_Draw::PresetHud` be split into smaller, more focused modules?**
   _Cohesion score 0.08591466978375219 - nodes in this community are weakly interconnected._
-- **Why does `VGD_Cabinet_Draw::DoorLayout::Layout` connect `VGD_Cabinet_Draw::DoorLayout::Layout` to `.set_status`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+- **Why does `VGD_Cabinet_Draw::Rebuild` connect `VGD_Cabinet_Draw::Rebuild` to `VGD_Cabinet_Draw::Operations`, `VGD_Cabinet_Draw::Tools::PanelTool`, `VGD_Cabinet_Draw::Tools::EditCabinetTool`, `.shell_for`, `.run`, `.role_of`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 - **Should `.set_status` be split into smaller, more focused modules?**
   _Cohesion score 0.07106293285155074 - nodes in this community are weakly interconnected._
 - **Should `VGD_Cabinet_Draw::Tools::SweepTool` be split into smaller, more focused modules?**

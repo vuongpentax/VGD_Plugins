@@ -34,8 +34,8 @@ module VGD_Cabinet_Draw
       shell.definition.entities.to_a.select { |e| (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && e.valid? }
     end
 
-    # Trong khối này (chỉ dùng cho việc ĐỌC, như vẽ xem trước) kết quả quét tấm vỏ tủ được nhớ lại, tránh quét lặp
-    # (mỗi lần quét đọc dữ liệu từng tấm). Hết khối là bỏ; không bao giờ bọc quanh đoạn sửa model.
+    # Trong khối này (dùng cho việc ĐỌC như vẽ xem trước, hoặc đoạn dựng chỉ THÊM chi tiết bên trong mà không đổi tấm vỏ tủ) kết quả quét tấm vỏ tủ được nhớ lại, tránh quét lặp
+    # (mỗi lần quét đọc dữ liệu từng tấm). Hết khối là bỏ; không bọc quanh đoạn thêm/xóa/dời tấm vỏ tủ.
     def read_only_scan
       return yield if @scan_memo
       @scan_memo = {}

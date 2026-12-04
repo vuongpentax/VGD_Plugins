@@ -3318,7 +3318,8 @@ module VGD_Cabinet_Draw
       z1 = [z1, cell.z1].min
       t = settings.fetch('board_thickness', 17.5).to_f.mm
       raise 'Khoang tủ áo quá nhỏ.' if x1 - x0 < 2 * t + 50.mm || z1 - z0 < 2 * t + 50.mm
-      y0 = cell.y0
+      # Cánh lọt / thông thủy nằm trong thùng tủ: hộc lùi sau mặt cánh một đoạn bằng dày cánh (như xà chặn, vách).
+      y0 = cell.y0 + Rebuild.partition_setback(root, nil, t.to_mm)
       y1 = Interior.back_limit(shell, z0, z1)
       g = shell.definition.entities.add_group
       g.name = 'Hộc Tủ Áo'
