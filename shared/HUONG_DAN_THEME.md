@@ -58,38 +58,39 @@ Kit đã cung cấp sẵn: `color-scheme`, font Manrope (bundle sẵn, không c�
 
 ## 4. Hiện trạng các plugin
 
-| Plugin | File dialog | Key lưu theme | Nút |
-|---|---|---|---|
-| VGD Dim | `runtime/VGD_Dim/dialog.js` | `vgd.dim.theme` | `#theme` |
-| VGD Cabinet | `runtime/vgd_cabinet/VGD_Cabinet_UI.html` | `vgd_cabinet_theme` | `#btn_theme` |
-| VGD Cabinet Draw | `runtime/VGD_Cabinet_Draw/dialog.html` | `vgd.cabinet_draw.theme` | `#themeBtn` |
-| VGD Center | `VGD_Center/dialog.html` | `vgd-center-theme` | `#themeBtn` |
-| VGD Scenes | `runtime/vgd_scenes/dialog.js` | `VGD.Scenes.Theme` | `#theme` |
-| VGD Library | `runtime/vgd_library/dialog.js` và `seamless.js` | `VGD.Library.Theme` | `#themeToggle` |
-| VGD Image Importer | `runtime/vgd_image_importer/dialog.js` | `vgd.image_importer.theme` | `#theme` |
-| VGD_BIM | `runtime/vgd_bim/html/app.js` | `VGD_BIM_theme` | `#theme` |
-| VGD Reference | `runtime/vgd_reference/ui/web/app.js` | `vgd.reference.theme` | `#appearanceSettings` |
-| VGD Package | `VGD_Package/ui/dialog.js` | `vgd-package-theme` | `#themeButton` |
+Mọi plugin có giao diện đều dùng bộ theme chung (`vgd-theme.css`, `vgd-controls.css`, `vgd-theme.js`; 13 bản sao do `tools/sync_vgd_theme.py` chép) và `<body class="vgd-ui">`.
+
+| Plugin | File dialog | Key lưu theme |
+|---|---|---|
+| VGD Dim | `runtime/vgd_dim/dialog.html` | `vgd.dim.theme` |
+| VGD Cabinet | `runtime/vgd_cabinet/VGD_Cabinet_UI.html` (nhúng bằng `ui_renderer.rb`) | `vgd_cabinet_theme` |
+| VGD Cabinet Draw | `runtime/vgd_cabinet_draw/dialog.html` | `vgd.cabinet_draw.theme` |
+| VGD Center | `vgd_center/dialog.html` | `vgd-center-theme` |
+| VGD Scenes | `runtime/vgd_scenes/dialog.html` | `VGD.Scenes.Theme` |
+| VGD Library | `runtime/vgd_library/dialog.html`, `seamless.html` | `VGD.Library.Theme` |
+| VGD Image Importer | `runtime/vgd_image_importer/dialog.html` | `vgd.image_importer.theme` |
+| VGD BIM | `runtime/vgd_bim/html/index.html`, `rename.html` | `VGD_BIM_theme` |
+| VGD Reference | `runtime/vgd_reference/ui/web/index.html` | `vgd.reference.theme` |
+| VGD Package | `vgd_package/ui/dialog.html` | `vgd-package-theme` |
+| VGD Structure | `runtime/vgd_structure/html/index.html` | `vgd.structure.theme` |
+| VGD Diagram | `runtime/vgd_diagram/ui/dialog.html` | `vgd.diagram.theme` |
+| VGD Transform | `runtime/vgd_transform/html/index.html` | `vgd.transform.theme` |
 
 **Quy tắc về key (đã chốt):**
 - Plugin đang có: giữ nguyên key cũ, không đổi tên. Đổi tên sẽ làm người dùng mất lựa chọn đã lưu: họ mở lại sẽ thấy theme mặc định của Windows.
 - Plugin mới hoặc làm lại từ đầu: dùng `vgd.<tên_plugin>.theme`, ví dụ `vgd.cabinet_draw.theme`.
 
-## 5. Việc còn lại theo hiện trạng
+## 5. Màu hex còn lại (đã chấp nhận)
 
-Các file còn màu hex cứng (không tính bản thử và `guides/`):
+Đã chuyển mọi plugin sang token `--vgd-*` và chuẩn điều khiển (mục 9). Mã hex chỉ còn ở các chỗ sau, đều có chủ đích:
 
-- `plugins/VGD_Cabinet_Draw/runtime/VGD_Cabinet_Draw/dialog.html`
-- `plugins/VGD_Center/VGD_Center/dialog.html`
-- `plugins/VGD_Dim/runtime/VGD_Dim/dialog.css`
-- `plugins/VGD_Image_Importer/runtime/vgd_image_importer/dialog.css`
-- `plugins/VGD_Library/runtime/vgd_library/dialog.css`
-- `plugins/VGD_Library/runtime/vgd_library/seamless.html`
-- `plugins/VGD_Reference/runtime/vgd_reference/ui/web/style.css`
+- **Token riêng theo từng theme** (ba khối: sáng, `[data-theme=dark]`, và `@media (prefers-color-scheme: dark)` cho `:root:not([data-theme=light])`): Dim (`--vgd-tile`, `--vgd-input`, logo), Center, Cabinet (logo, nền nút xóa), Reference (`--hover`, `--selected`, `--thumb`).
+- **Màu chức năng cố định**: giấy trắng của QR (Center), giấy xem trước (Scenes, `--vgd-paper`).
+- **Màu bản vẽ của VGD Structure**: khối `:root` đầu `style.css` (`--st-*`, khớp bộ tag mẫu của VGD BIM, không đổi theo theme); CSS dùng `var(--st-...)`, JS đọc bằng `getComputedStyle`, không viết hex trong JS vẽ.
+- **Dữ liệu, không phải màu giao diện**: màu mặc định của lớp tường / hoàn thiện (Structure `app.js`) và màu mặc định tag (BIM, ô `<input type=color>` cần `#rrggbb`); bảng màu kiểu xuất hình `PALETTES`, màu ô chọn màu và mẫu thử bộ mã hóa video của Diagram.
+- Bóng đổ và lớp phủ mờ dạng `#0004` (độ trong suốt cố định), nền caro `#8883` của BIM.
 
-VGD Cabinet đã theo theme chung từ bản 4.5.5-beta.2 (chỉ còn 3 dòng màu riêng cho logo và nền nút xóa, định nghĩa theo từng theme).
-
-Kiểm tra nhanh: `grep -rlE "#[0-9A-Fa-f]{6}\b" plugins --include=*.css --include=*.html --include=*.js`
+Test từng plugin kiểm các điều trên (`dev/test_ui*.cjs`, `dev/test_theme.cjs` của Cabinet). Kiểm tra nhanh: `grep -rlE "#[0-9A-Fa-f]{6}\b" plugins --include=*.css --include=*.html --include=*.js` rồi loại `node_modules`, `outputs`, `graphify-out`, `reference`, `vgd-theme/` và các file thử `dev/preview*.html`.
 
 ## 6. Quyết định đã chốt và việc còn mở
 
@@ -122,6 +123,7 @@ File CSS nằm trong bộ theme nên `python tools/sync_vgd_theme.py` đã chép
 - Tắt: nền `--vgd-elevated`, đầu gạt `--vgd-muted`. Bật: nền và viền `--vgd-accent`, đầu gạt `--vgd-on-accent`.
 - Chữ nhãn 12 px (gọn: 11 px), màu muted khi tắt, màu chữ chính khi bật; bấm vào chữ cũng gạt. Có `aria-label`, viền focus 2 px.
 - Dùng nút gạt cho tuỳ chọn bật / tắt có hiệu lực ngay. Danh sách chọn nhiều mục dùng **ô tick** (`.vgd-checkbox`, 15 x 15 px).
+- Tuỳ chọn vẫn là `<input type="checkbox">` (để giữ `id`, `checked`, `change`) thì dùng **`.vgd-switch-input`**: cùng cỡ 40 x 22 và cùng hiệu ứng như `.vgd-switch`, không cần JS đổi `aria-checked`.
 
 **Thanh cuộn:**
 - **Không hiện thanh cuộn dọc ở bất kỳ đâu** (khung chính, bảng, danh sách, bảng thả xuống). Người dùng vẫn cuộn bằng con lăn chuột; thanh dọc dễ bị lăn nhầm và làm giao diện rối.
@@ -147,4 +149,4 @@ Hộp thoại không có chức năng cho chuột phải mặc định của tr�
 - **Bôi chữ:** `vgd-theme/vgd-theme.css` đặt `user-select: none` cho `body`; `input`, `textarea`, `select`, `[contenteditable="true"]` và class **`.vgd-selectable`** vẫn chọn được chữ. Vùng người dùng cần chép chữ (nhật ký, thông báo lỗi) thì thêm class `vgd-selectable`. Chỉ dùng selector loại cho khóa chung để quy tắc riêng của plugin (class, id) luôn thắng khi cần mở lại việc chọn chữ.
 - **Không sửa tay trong từng plugin:** sửa ở `shared/vgd-theme`, rồi `python tools/sync_vgd_theme.py` và `python tools/sync_vgd_theme.py --check`.
 - **Kiểm tra:** `node tests/test_theme_locks.cjs` từ gốc repo (Chromium, mở từng hộp thoại bằng `file://`). Chỉ kiểm hành vi của trang, không thay cho thử trong SketchUp thật. Ô nhập tạo động sau khi tải trang chưa được kiểm.
-- **Ngoại lệ đã biết:** VGD Diagram tự chặn chuột phải toàn trang, kể cả trong ô nhập (mã riêng trong `dialog.js`); bản hiện tại của nó chưa theo quy tắc "giữ menu trong ô nhập". VGD Cabinet (bản cũ) không dùng theme chung nên không có hai khóa này.
+- **Ngoại lệ:** không còn. Plugin không được tự chặn `contextmenu` toàn trang bằng mã riêng (sẽ chặn cả ô nhập); chỉ gắn handler ở phần tử có menu riêng.
