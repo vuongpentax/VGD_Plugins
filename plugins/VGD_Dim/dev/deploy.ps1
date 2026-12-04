@@ -26,6 +26,7 @@ $ownedFiles = @(
     'vgd_dim\dialog.css',
     'vgd_dim\dialog.js',
     'vgd_dim\vgd-theme\vgd-theme.css',
+    'vgd_dim\vgd-theme\vgd-controls.css',
     'vgd_dim\vgd-theme\vgd-theme.js',
     'vgd_dim\vgd-theme\fonts\manrope-latin-wght-normal.woff2',
     'vgd_dim\vgd-theme\fonts\manrope-vietnamese-wght-normal.woff2',

@@ -1,13 +1,13 @@
-/* Shared colours and fonts come from vgd-theme/vgd-theme.css. Only Dim-specific tokens are defined here. */
+/* Shared colours, fonts, switches and scrollbars come from vgd-theme/ (vgd-theme.css, vgd-controls.css). Only Dim-specific tokens are defined here. */
 :root,:root[data-theme="light"]{
-  --vgd-tile:#F0EDE8;--vgd-input:#FFFFFF;--vgd-on-accent:#FFFFFF;--vgd-logo-face:#F7F7F5;--vgd-logo-outline:#A47D5C;
+  --vgd-tile:#F0EDE8;--vgd-input:#FFFFFF;--vgd-logo-face:#F7F7F5;--vgd-logo-outline:#A47D5C;
 }
 :root[data-theme="dark"]{
-  --vgd-tile:#242220;--vgd-input:#181818;--vgd-on-accent:#121212;--vgd-logo-face:#1E1E1E;--vgd-logo-outline:#C8A98A;
+  --vgd-tile:#242220;--vgd-input:#181818;--vgd-logo-face:#1E1E1E;--vgd-logo-outline:#C8A98A;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --vgd-tile:#242220;--vgd-input:#181818;--vgd-on-accent:#121212;--vgd-logo-face:#1E1E1E;--vgd-logo-outline:#C8A98A;
+    --vgd-tile:#242220;--vgd-input:#181818;--vgd-logo-face:#1E1E1E;--vgd-logo-outline:#C8A98A;
   }
 }
 *{box-sizing:border-box}
@@ -57,10 +57,10 @@ nav{display:flex;flex-direction:column;gap:4px}
   color:var(--vgd-accent-strong);background:var(--vgd-tint);border-color:var(--vgd-accent);
 }
 .sidebar-foot{margin-top:auto;padding:8px 4px;color:var(--vgd-muted);font-size:9px;letter-spacing:.1em;line-height:1.7}
-main{flex:1;min-width:0;min-height:0;overflow-y:auto;padding:16px 18px 22px;scrollbar-gutter:stable}
+main{flex:1;min-width:0;min-height:0;overflow-y:auto;padding:16px 18px 22px}
 .function-panel[hidden]{display:none}
 .panel-heading{margin-bottom:14px}
-.panel-heading h1{margin:0 0 3px;font-size:20px;line-height:1.3}
+.panel-heading h1{margin:0 0 3px;font-size:20px;font-weight:700;line-height:1.3}
 .panel-heading p{margin:0 0 7px;color:var(--vgd-muted);font-size:11px}
 .scope-badge{
   display:inline-flex;padding:3px 8px;color:var(--vgd-accent-strong);font-size:10px;font-weight:600;
@@ -70,7 +70,7 @@ section{
   margin-top:10px;padding:0 14px 14px;background:var(--vgd-surface);
   border:1px solid var(--vgd-border);border-radius:6px;
 }
-h2{margin:14px 0 12px;font-size:12px;font-weight:650}
+.vgd-ui h2{margin:14px 0 12px;font-size:12px;font-weight:650}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:30px;margin:6px 0}
 .row>label:first-child{flex:0 0 105px;color:var(--vgd-muted)}
 .row>label.inline{flex:0 0 auto;color:var(--vgd-muted)}
@@ -91,7 +91,7 @@ input[type="color"]{
   width:36px;height:28px;padding:2px;background:var(--vgd-input);
   border:1px solid var(--vgd-border);border-radius:4px;cursor:pointer;
 }
-input[type="checkbox"],input[type="radio"]{margin:0;accent-color:var(--vgd-accent)}
+input[type="radio"]{margin:0;accent-color:var(--vgd-accent)}
 .chk{display:flex;align-items:center;gap:7px;cursor:pointer}
 .chk.auto{margin-top:12px}
 button{
