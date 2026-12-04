@@ -1,4 +1,6 @@
-# VGD Structure 0.30.0-beta.12
+# VGD Structure 0.30.0-beta.13
+
+**0.30.0-beta.13 (thứ tự vẽ vách kính trên mặt bằng).** Rà mặt bằng với dữ liệu đủ loại (cột, dầm, tường, cửa, sàn, trần, cầu thang, mái, móng đơn / băng, vách kính, phòng): vách kính trước đây bị vẽ DƯỚI sàn và dầm nên bị dầm cùng nhịp che. Nay vẽ phủ lên dầm, dưới tường (vách kính là tường mỏng đứng trên sàn, dầm treo dưới sàn). Các lớp khác giữ nguyên. Kiểm bằng giả lập trên Chromium, chưa so với model trong SketchUp thật.
 
 **0.30.0-beta.12 (theme chung đầy đủ).** Giao diện nạp bộ điều khiển chung `vgd-theme/vgd-controls.css`: tùy chọn bật / tắt là nút gạt 40 × 22 (`vgd-switch-input`), ô tick của danh sách / bảng là `vgd-checkbox`, thanh cuộn dọc ẩn. Mã màu hex chỉ còn nằm ở khối `:root` đầu `style.css` (token `--st-*`: màu bản vẽ khớp tag mẫu VGD BIM, không đổi theo theme); CSS dùng `var(--st-...)`, các file JS vẽ (`plan_view.js`, `plan_edit.js`, `plan_modify.js`, `plan_notes.js`, `plan_section.js`, `elevation_view.js`, `section_view.js`) đọc token bằng `getComputedStyle`. Giá trị màu giữ nguyên. Hàng tùy chọn có nút gạt cao hơn 3 px so với ô tick cũ. Màu mặc định của các lớp tường / hoàn thiện (`app.js`, ô chọn màu `<input type=color>` cần dạng `#rrggbb`) là dữ liệu, không phải màu giao diện nên giữ nguyên. Chưa xác minh trong SketchUp thật.
 

@@ -39,6 +39,8 @@ const F=JSON.parse(execFileSync('ruby',[path.resolve(__dirname,'ui_fixture.rb')]
    const css=fs.readFileSync(path.join(dir,'style.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/:root\s*\{[^}]*\}/,'');
    const cssHex=(css.match(/#[0-9a-fA-F]{3,8}\b/g)||[]).filter(h=>!/^#000[0-9a-f]$/i.test(h));
    ok(cssHex.length===0,'style.css: màu hex chỉ nằm ở khối :root (--st-*), còn lại dùng token'+(cssHex.length?': '+cssHex.join(','):''));
+   const pv=fs.readFileSync(path.join(dir,'plan_view.js'),'utf8'),at=k=>pv.indexOf("if (visible."+k+") section(");
+   ok(at('glass')>at('beam')&&at('glass')>at('footing')&&at('glass')<at('wall'),'thứ tự vẽ mặt bằng: vách kính phủ lên dầm (dầm treo dưới sàn), dưới tường');
    const bad=[];for(const f of ['plan_view.js','plan_edit.js','plan_modify.js','plan_notes.js','plan_section.js','elevation_view.js','section_view.js','marks2d.js'])if(/#[0-9a-fA-F]{3,8}\b/.test(fs.readFileSync(path.join(dir,f),'utf8')))bad.push(f);
    ok(bad.length===0,'JS vẽ bản vẽ không còn mã màu hex (đọc từ --st-*)'+(bad.length?': '+bad.join(','):''));}
   ok(JSON.stringify(await names('x'))==='["1","2","3","4"]' && JSON.stringify(await names('y'))==='["A","B","C"]','bảng trục: 4 trục đứng 1-4 và 3 trục ngang A-C');
