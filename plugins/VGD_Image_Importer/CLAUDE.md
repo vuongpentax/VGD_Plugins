@@ -37,3 +37,4 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - Không sửa hoặc deploy các plugin VGD khác.
 - Vật liệu nhập phải tạo mới, không đổi texture của vật liệu có sẵn.
 - Số ảnh mỗi hàng tính theo ảnh nhập thành công. Khi tất cả ảnh lỗi, abort operation.
+- Giao diện dùng bộ theme chung `runtime/vgd_image_importer/vgd-theme/` (bản sao do `tools/sync_vgd_theme.py` chép, không sửa tay): `<body class="vgd-ui">`, ô tick là `<input type="checkbox" class="vgd-switch-input">` (nút gạt 40 × 22), tiêu đề h1/h2 viết `.vgd-ui h1`/`.vgd-ui h2` để giữ cỡ riêng. Danh sách file deploy trong `dev/deploy.ps1` phải có `vgd-controls.css`.

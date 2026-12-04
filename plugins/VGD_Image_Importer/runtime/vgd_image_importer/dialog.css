@@ -59,12 +59,6 @@ input, select {
   background: var(--vgd-surface);
   color: var(--vgd-text);
 }
-input[type="checkbox"] {
-  width: 15px;
-  min-height: 15px;
-  margin: 0;
-  accent-color: var(--vgd-accent);
-}
 label { display: block; margin-bottom: 6px; color: var(--vgd-muted); font-size: 11px; }
 .check { display: flex; align-items: center; gap: 8px; line-height: 1.5; }
 .check input { flex: 0 0 auto; }
@@ -78,7 +72,7 @@ label { display: block; margin-bottom: 6px; color: var(--vgd-muted); font-size: 
   color: var(--vgd-on-accent);
   font-weight: 650;
 }
-.primary:hover { border-color: var(--vgd-active); background: var(--vgd-active); color: #121212; }
+.primary:hover { border-color: var(--vgd-active); background: var(--vgd-active); color: var(--vgd-on-accent); }
 
 header {
   display: flex;
@@ -121,8 +115,8 @@ main {
 .source-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 24px 22px; }
 .settings-pane { min-width: 0; padding: 24px 18px; overflow: auto; border-left: 1px solid var(--vgd-border); background: var(--vgd-bg); }
 .eyebrow { margin: 0 0 8px; color: var(--vgd-active); font-size: 9px; font-weight: 650; letter-spacing: 1.5px; }
-h1 { margin: 0; font-size: 22px; font-weight: 550; letter-spacing: -.4px; }
-h2 { margin: 0 0 18px; font-size: 19px; font-weight: 550; }
+.vgd-ui h1 { margin: 0; font-size: 22px; font-weight: 550; letter-spacing: -.4px; }
+.vgd-ui h2 { margin: 0 0 18px; font-size: 19px; font-weight: 550; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
 .badge { padding: 5px 8px; border-radius: 4px; background: var(--vgd-tint); color: var(--vgd-active); font-size: 11px; white-space: nowrap; }
 .source-actions { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -203,7 +197,7 @@ dialog::backdrop { background: #0008; }
   .source-pane { padding: 18px 12px; }
   .settings-pane { padding: 18px 12px; }
   header, footer { padding-right: 14px; padding-left: 14px; }
-  h1 { font-size: 18px; }
+  .vgd-ui h1 { font-size: 18px; }
   .source-actions { flex-direction: column; gap: 6px; }
   .heading { flex-wrap: wrap; margin-bottom: 14px; }
   .thumb { width: 36px; height: 36px; flex-basis: 36px; }

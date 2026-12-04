@@ -3,7 +3,7 @@ const { pathToFileURL } = require('url'), { resolve } = require('./dependencies.
 const { chromium } = require(resolve('playwright'));
 (async () => {
   const outputs = path.resolve(__dirname, '../outputs'); fs.mkdirSync(outputs, { recursive: true });
-  const browser = await chromium.launch({headless:true,...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {})});
+  const browser = await chromium.launch({headless:true,ignoreDefaultArgs:['--hide-scrollbars'],...(process.env.VGD_BROWSER_EXECUTABLE ? {executablePath:process.env.VGD_BROWSER_EXECUTABLE} : {})});
   try {
     const page = await browser.newPage({colorScheme:'light',viewport:{width:860,height:720}}), errors=[];
     page.setDefaultTimeout(6000);
@@ -18,6 +18,13 @@ const { chromium } = require(resolve('playwright'));
     await receive('settings',{theme:'light',importType:'comp_2d',version:'1.1.0-beta.5'});
     await page.check('#recursive'); await page.click('#chooseFolder');
     assert.deepStrictEqual((await last()).data,{kind:'folder',recursive:true},'Recursive folder callback wrong');
+    await page.waitForTimeout(300);
+    const kit = await page.evaluate(() => { const e=document.getElementById('recursive'), r=e.getBoundingClientRect(), pane=document.querySelector('.settings-pane'), c=getComputedStyle(pane);
+      return {vgdUi:document.body.classList.contains('vgd-ui'), w:r.width, h:r.height, dur:getComputedStyle(e).transitionDuration, left:parseFloat(getComputedStyle(e,'::after').left), h1:getComputedStyle(document.querySelector('h1')).fontSize, h2:getComputedStyle(document.getElementById('settingsTitle')).fontSize,
+        bar:pane.offsetWidth-pane.clientWidth-parseFloat(c.borderLeftWidth)-parseFloat(c.borderRightWidth)}; });
+    assert(kit.vgdUi && Math.abs(kit.w-40)<.5 && Math.abs(kit.h-22)<.5, 'Switch must be 40x22 under body.vgd-ui: '+JSON.stringify(kit));
+    assert(/^0\.18s(, 0\.18s)*$/.test(kit.dur) && kit.left===20, 'Switch effect 180ms, handle at 20px when on: '+JSON.stringify(kit));
+    assert(kit.bar===0 && kit.h1==='22px' && kit.h2==='19px', 'No vertical scrollbar and the importer heading sizes must stay: '+JSON.stringify(kit));
     await page.click('#chooseFiles'); assert((await last()).data.kind==='files','File picker callback wrong');
     assert(!(await page.locator('.source-pane>.hint').innerText()).includes('Cancel'),'Old cancel-to-finish flow still documented');
     // Decode real lossless WebP with transparency, then inspect actual PNG bytes.
