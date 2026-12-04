@@ -224,6 +224,13 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   await openOptions();
   const sw=await page.locator('.menubar .sw').first().evaluate(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height}));
   ok(Math.round(sw.w)===40 && Math.round(sw.h)===22,'nút gạt cùng kích thước với tab Quản lý của Center (40 x 22)');
+  // Chuẩn theme chung: nút gạt và ô tick dùng class của bộ điều khiển chung; thanh cuộn dọc ẩn; không còn mã màu hex trong CSS.
+  const std=await page.evaluate(()=>({links:[...document.querySelectorAll('link[rel=stylesheet]')].map(l=>l.getAttribute('href')),ui:document.body.classList.contains('vgd-ui'),swAll:[...document.querySelectorAll('.sw')].every(e=>e.classList.contains('vgd-switch')),cbAll:[...document.querySelectorAll('input.cb')].every(e=>e.classList.contains('vgd-checkbox')),dur:getComputedStyle(document.querySelector('.menubar .sw')).transitionDuration,main:(()=>{const m=document.querySelector('main');return m.offsetWidth-m.clientWidth;})()}));
+  ok(std.links.includes('vgd-theme/vgd-controls.css')&&std.ui&&std.swAll&&std.cbAll,'nút gạt / ô tick dùng class chung vgd-switch, vgd-checkbox; trang nạp vgd-controls.css và có body.vgd-ui');
+  ok(/^0\.18s(, 0\.18s)*$/.test(std.dur)&&std.main===0,'hiệu ứng nút gạt 180 ms, khung chính không có thanh cuộn dọc');
+  for(const f of ['style.css','rename.css']){const css=fs.readFileSync(path.resolve(__dirname,'../runtime/vgd_bim/html/'+f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+    const hex=(css.match(/#[0-9a-fA-F]{3,8}\b/g)||[]).filter(h=>!/^#(0{3,4}|000[0-9a-f])$/i.test(h)&&!/^#(888|8883)$/i.test(h));
+    ok(hex.length===0,'màu trong '+f+' chỉ dùng token --vgd-* (bóng đổ, lớp phủ #000x và nền caro #8883 được giữ)'+(hex.length?': '+hex.join(','):''));}
   await receive('table',table());
   await receive('config',config('information'));
   ok(await page.evaluate(()=>!document.body.classList.contains('table-mode')),'sang tab khác: bỏ chế độ bảng, trang chính cuộn bình thường');

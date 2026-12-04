@@ -1,4 +1,6 @@
-# VGD BIM 1.1.2-beta.8
+# VGD BIM 1.1.2-beta.9
+
+**1.1.2-beta.9 (theme chung đầy đủ).** Giao diện Bảng khối lượng nạp bộ điều khiển chung `vgd-theme/vgd-controls.css` và dùng `body.vgd-ui`: nút gạt và ô tick lấy kiểu từ bộ chung (nút gạt 40 × 22, hiệu ứng 180 ms, ô tick 15 × 15), thanh cuộn dọc ẩn do bộ chung quản. Không còn mã màu hex trong `style.css`, `rename.css` (trừ bóng đổ, lớp phủ mờ và nền caro). Hai chỗ nhìn hơi khác: nút / viền Xóa (danger) dùng màu `--vgd-danger` của theme (tối: hồng nhạt, chữ tối) thay vì đỏ cố định; ô chọn đang chọn trong danh sách tùy chọn dùng nền `--vgd-tint` đặc thay vì nâu trong suốt; chú thích nổi của cửa sổ Đổi tên đảo màu theo theme. Chưa xác minh trong SketchUp thật.
 
 **1.1.2-beta.8 (sửa đổ tag trong group).** Sửa lỗi công cụ **hút / đổ tag** không làm gì khi đang mở sửa (nhấp đúp vào) một group rồi bấm đổ lên group con: công cụ giả định đường pick của SketchUp luôn tính từ gốc model, nên khi đường pick chỉ tính từ group đang mở thì mọi cú bấm bị bỏ qua (không tô sáng, không đổi tag). Nay công cụ nhận cả hai kiểu đường pick, đổ đúng cấp **group / component con đầu tiên** của cấp đang mở, và không đổ nhầm đối tượng nằm ngoài group đang mở. Chưa xác minh trong SketchUp thật (xem VALIDATION).
 

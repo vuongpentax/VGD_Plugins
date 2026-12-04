@@ -20,7 +20,7 @@ function catalogCard(data,parent){
   };
   clusters.forEach(cluster=>{
     const row=node('div',undefined,'catalog-row');
-    const box=node('input',undefined,'cb');box.type='checkbox';box.checked=catalogState.selected.has(cluster.group);box.setAttribute('aria-label',cluster.group);
+    const box=node('input',undefined,'cb vgd-checkbox');box.type='checkbox';box.checked=catalogState.selected.has(cluster.group);box.setAttribute('aria-label',cluster.group);
     box.onchange=()=>{if(box.checked)catalogState.selected.add(cluster.group);else catalogState.selected.delete(cluster.group);paint();};
     const details=node('details');const summary=node('summary');
     summary.append(node('b',cluster.group),node('span',`${english||!cluster.label_vi?'':cluster.label_vi+' · '}${cluster.count} tag`,'muted'));
@@ -116,7 +116,7 @@ function renderRuleCard(kind,c){
       const s=node('select');s.setAttribute('aria-label',control[1]);control[2].forEach(([v,text])=>s.append(new Option(text,v)));s.value=state[control[3]];s.onchange=()=>{state[control[3]]=s.value;paintRulePlan(kind);};
       l.append(node('span',control[1]),s);
     }else{
-      const b=node('input',undefined,'cb');b.type='checkbox';b.checked=state[control[2]];b.onchange=()=>{state[control[2]]=b.checked;paintRulePlan(kind);};
+      const b=node('input',undefined,'cb vgd-checkbox');b.type='checkbox';b.checked=state[control[2]];b.onchange=()=>{state[control[2]]=b.checked;paintRulePlan(kind);};
       l.append(b,node('span',control[1]));
     }
     opts.append(l);
@@ -527,7 +527,7 @@ function openTreeMenu(kind,item,x,y){
     const count=()=>{summary.textContent=`Loại trừ scene (${treeState.exclude.size})`;};count();
     const list=node('div',undefined,'tm-menu-list');
     scenes.forEach(s=>{
-      const row=node('label',undefined,'tm-menu-scene'),box=node('input',undefined,'cb');box.type='checkbox';box.checked=treeState.exclude.has(s.name);box.disabled=!s.saves_tags;
+      const row=node('label',undefined,'tm-menu-scene'),box=node('input',undefined,'cb vgd-checkbox');box.type='checkbox';box.checked=treeState.exclude.has(s.name);box.disabled=!s.saves_tags;
       box.onchange=()=>{if(box.checked)treeState.exclude.add(s.name);else treeState.exclude.delete(s.name);count();};
       row.append(box,node('span',s.name,'tm-menu-name'),node('span',!s.saves_tags?'không lưu tag':hiddenIn(s).includes(item.id)?'đang ẩn':'đang hiện','muted'));
       list.append(row);
@@ -711,7 +711,7 @@ function paintTagExcel(){
   const tbody=node('tbody');
   data.rows.forEach((row,i)=>{
     const tr=node('tr',undefined,row.exists?'exists':'');
-    const box1=node('input',undefined,'cb');box1.type='checkbox';box1.checked=excelState.selected.has(i);box1.setAttribute('aria-label',row.name);
+    const box1=node('input',undefined,'cb vgd-checkbox');box1.type='checkbox';box1.checked=excelState.selected.has(i);box1.setAttribute('aria-label',row.name);
     box1.onchange=()=>{if(box1.checked)excelState.selected.add(i);else excelState.selected.delete(i);paintTagExcelActions();};
     cell(tr,box1);cell(tr,row.name);
     const swatch=node('span',undefined,'tm-swatch');if(row.color)swatch.style.background=row.color;
@@ -722,7 +722,7 @@ function paintTagExcel(){
   });
   table.append(tbody);wrap.append(table);box.append(wrap);
   const opts=node('div',undefined,'auto-opts');
-  const over=node('label',undefined,'auto-opt'),overBox=node('input',undefined,'cb');overBox.type='checkbox';overBox.checked=excelState.overwrite;overBox.onchange=()=>{excelState.overwrite=overBox.checked;};
+  const over=node('label',undefined,'auto-opt'),overBox=node('input',undefined,'cb vgd-checkbox');overBox.type='checkbox';overBox.checked=excelState.overwrite;overBox.onchange=()=>{excelState.overwrite=overBox.checked;};
   over.append(overBox,node('span','Cập nhật cả tag đã có (màu, kiểu nét, thư mục); mặc định chỉ tạo tag mới'));opts.append(over);box.append(opts);
   const actions=node('div',undefined,'actions');actions.id='tag-excel-actions';box.append(actions);
   paintTagExcelActions();

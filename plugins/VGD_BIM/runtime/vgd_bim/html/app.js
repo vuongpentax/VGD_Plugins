@@ -1782,7 +1782,7 @@ function renderColumnList(list){
     const alias=custom&&custom!==standard?custom:'';
     if(q&&!foldText(`${standard} ${alias}`).includes(q))return;
     const item=node('div',undefined,'pop-col');item.dataset.key=key;
-    const box=node('input',undefined,'cb');box.type='checkbox';box.checked=tableState.visible.has(key);
+    const box=node('input',undefined,'cb vgd-checkbox');box.type='checkbox';box.checked=tableState.visible.has(key);
     box.onchange=()=>{if(box.checked)tableState.visible.add(key);else tableState.visible.delete(key);if(box.checked&&key==='areaProjected')ensureProjected();refreshColumns();};
     const label=node('label');label.append(box,node('span',standard,'cs-name'));
     if(alias)label.append(node('span',`hiện trong bảng: ${alias}`,'cs-alias'));
@@ -1847,7 +1847,7 @@ function buildColumnPanel(side){
   add.title='Thêm cột mới: thuộc tính tùy chọn, thuộc tính động hoặc cột tự nhập';add.setAttribute('aria-label','Thêm cột');
   head.append(search,add,close);
   const bar=node('div',undefined,'cs-all');
-  const allBox=node('input',undefined,'cb');allBox.type='checkbox';allBox.setAttribute('aria-label','Chọn tất cả cột');
+  const allBox=node('input',undefined,'cb vgd-checkbox');allBox.type='checkbox';allBox.setAttribute('aria-label','Chọn tất cả cột');
   allBox.onchange=()=>{
     tableState.visible=allBox.checked?new Set(tableState.data.columns.map(c=>c.key)):new Set();ensureProjected();
     side.querySelectorAll('.pop-col input').forEach(b=>{b.checked=allBox.checked;});
@@ -1884,7 +1884,7 @@ function renderExcludeList(list){
   if(!items.length)list.append(node('p',modelTags().length?'Không có tag nào khớp.':'Không có tag nào trong model.','muted pp-note'));
   items.forEach(({name,missing})=>{
     const item=node('div',undefined,'pop-col');item.dataset.key=name;
-    const box=node('input',undefined,'cb');box.type='checkbox';box.checked=excludedTags().has(name);
+    const box=node('input',undefined,'cb vgd-checkbox');box.type='checkbox';box.checked=excludedTags().has(name);
     box.onchange=()=>{const set=new Set(excludedTags());if(box.checked)set.add(name);else set.delete(name);tableState.excludeTags=set;saveExcluded();};
     const label=node('label');label.append(box,node('span',name+(missing?' (không có trong model)':''),'cs-name'+(missing?' muted':'')));
     item.append(label);list.append(item);
@@ -1915,7 +1915,7 @@ function buildExcludePanel(side){
   head.append(search,close);
   const note=node('p','Phần nằm trên tag được tick không tính vào Rộng / Dài / Cao của Bảng khối lượng.','muted pp-note');
   const bar=node('div',undefined,'cs-all');
-  const allBox=node('input',undefined,'cb');allBox.type='checkbox';allBox.setAttribute('aria-label','Chọn tất cả tag');
+  const allBox=node('input',undefined,'cb vgd-checkbox');allBox.type='checkbox';allBox.setAttribute('aria-label','Chọn tất cả tag');
   allBox.onchange=()=>{
     const set=new Set(excludedTags());
     excludeNames().filter(item=>!item.missing||allBox.checked===false).forEach(item=>{if(allBox.checked)set.add(item.name);else set.delete(item.name);});
@@ -1996,7 +1996,7 @@ const toggleExclude=()=>toggleSide('exclude');
 // Nút gạt (công tắc) giống tab Quản lý của VGD Center: bấm vào nút hoặc chữ đều gạt.
 function toggleButton(text,on,handler){
   const item=node('div',undefined,'sw-item');
-  const sw=node('button',undefined,'sw');sw.type='button';sw.setAttribute('role','switch');sw.setAttribute('aria-checked',String(!!on));sw.setAttribute('aria-label',text);
+  const sw=node('button',undefined,'sw vgd-switch');sw.type='button';sw.setAttribute('role','switch');sw.setAttribute('aria-checked',String(!!on));sw.setAttribute('aria-label',text);
   const label=node('span',text,'sw-label');
   sw.onclick=handler;label.onclick=handler;
   item.append(sw,label);return item;

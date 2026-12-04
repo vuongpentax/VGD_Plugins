@@ -2,6 +2,13 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.9: đã kiểm tra tự động
+
+Theme chung đầy đủ cho giao diện (`html/index.html`, `style.css`, `rename.css`, `app.js`, `tag_auto.js`).
+
+- Đã xác minh tự động (Chromium, không phải SketchUp): `dev/test_ui_images.cjs` (thêm kiểm tra: trang nạp `vgd-controls.css`, `body.vgd-ui`, `.sw` có `vgd-switch`, `input.cb` có `vgd-checkbox`, nút gạt 180 ms, không thanh cuộn dọc, không hex trong `style.css` / `rename.css`); gỡ link `vgd-controls.css` thì 8 kiểm tra thất bại. Chạy đủ `test_ui`, `test_ui_context`, `test_ui_elevation`, `test_ui_en`, `test_ui_images`, `test_ui_rename`, `test_ui_sheets`, `test_report_page`: đạt. So sánh computed style trước / sau trên `index.html` và `rename.html`: chỉ khác phần đã nêu ở README.
+- Chưa xác minh: độ mượt nút gạt và hiển thị thật trong `UI::HtmlDialog` của SketchUp.
+
 ## Bản 1.1.2-beta.8: đã kiểm tra tự động
 
 Sửa công cụ hút / đổ tag khi đang mở sửa group (`ui/tag_sample.rb`: `pick_path`, `full_path`).

@@ -82,7 +82,7 @@
   .entry button:hover { color: var(--vgd-text); }
 
   .rn-status { flex: none; height: 24px; display: flex; align-items: center; padding: 0 10px; font-size: 12px; color: var(--vgd-muted); background: var(--vgd-surface); border-top: 0.5px solid var(--line); }
-  .tip { position: fixed; z-index: 50; padding: 3px 7px; border-radius: 4px; background: rgba(0,0,0,.82); color: #fff; font-size: 11px; pointer-events: none; white-space: nowrap; }
+  .tip { position: fixed; z-index: 50; padding: 3px 7px; border-radius: 4px; background: var(--vgd-text); color: var(--vgd-bg); font-size: 11px; pointer-events: none; white-space: nowrap; }
   .rn-status.err { color: var(--vgd-danger); }
   .lock { color: var(--vgd-muted); font-style: italic; }
   .set-hint { font-weight: 400; color: var(--vgd-muted); font-size: 11px; }

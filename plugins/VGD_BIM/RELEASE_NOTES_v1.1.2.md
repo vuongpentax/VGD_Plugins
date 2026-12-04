@@ -1,5 +1,6 @@
 # VGD_BIM 1.1.2
 
+- **Theme chung đầy đủ (beta.9):** nạp `vgd-controls.css` + `body.vgd-ui`; nút gạt / ô tick dùng class chung (`vgd-switch`, `vgd-checkbox`); hết mã màu hex trong `style.css` và `rename.css` (trừ bóng đổ, lớp phủ mờ, nền caro). Nút Xóa dùng `--vgd-danger`, ô đang chọn dùng `--vgd-tint`, chú thích nổi của Đổi tên đảo màu theo theme.
 - **Sửa đổ tag trong group (beta.8):** công cụ hút / đổ tag đổ được lên group con khi đang mở sửa một group (trước đó bấm không có phản ứng); không đổ nhầm đối tượng nằm ngoài group đang mở.
 - **Nhập cao độ để dời món (beta.7):** hai cột Cao độ gốc trục nhập được (nhấp đúp, gõ số theo đơn vị của bảng, Enter): món được dời lên / xuống tới đúng cao độ so với cốt 0 hoặc so với sàn tầng đã gán. Chỉ đổi Z; một bước Ctrl+Z; bỏ qua và báo món khóa, món trong group nhiều bản sao; từ 20 món hỏi xác nhận; Esc / bấm ra ngoài là hủy.
 - **Hai cột Cao độ (beta.6):** cột **Cao độ gốc trục (cốt 0)** (cao độ gốc trục của group so với cốt 0.0) và **Cao độ gốc trục (sàn tầng)** (so với cao độ sàn của tầng đã gán). Tick trong Chọn cột, mặc định ẩn.
