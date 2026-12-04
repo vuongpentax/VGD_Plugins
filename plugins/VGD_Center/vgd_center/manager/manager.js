@@ -124,7 +124,7 @@
   }
   function pluginRow(p) {
     var r = el('div', 'mgr-row' + (p.status === 'off' ? ' off' : '')), cb = document.createElement('input');
-    cb.type = 'checkbox'; cb.checked = !!checked[p.name]; cb.title = t('pick_title');
+    cb.type = 'checkbox'; cb.className = 'vgd-checkbox'; cb.checked = !!checked[p.name]; cb.title = t('pick_title');
     cb.addEventListener('change', function () { checked[p.name] = cb.checked; });
     var nm = el('span', 'nm', p.name);
     if (p.members && p.members.length > 1) {
@@ -147,7 +147,7 @@
       ld.addEventListener('click', function () { call('mgr_load', { names: [p.name] }); });
       r.appendChild(ld);
     }
-    var sw = el('button', 'mgr-switch'); sw.type = 'button';
+    var sw = el('button', 'vgd-switch'); sw.type = 'button';
     sw.setAttribute('role', 'switch');
     sw.setAttribute('aria-checked', p.status === 'on' ? 'true' : 'false');
     sw.setAttribute('aria-label', p.name + ': ' + label(p.status));
@@ -234,7 +234,7 @@
     if (!d.plugins.length) { setMlistNote('mig_none', { ver: d.src }); return; }
     d.plugins.forEach(function (name) {
       var r = el('label', 'mgr-row'), cb = document.createElement('input');
-      cb.type = 'checkbox'; cb.className = 'mgr-pl'; cb.value = name; cb.checked = true;
+      cb.type = 'checkbox'; cb.className = 'mgr-pl vgd-checkbox'; cb.value = name; cb.checked = true;
       cb.addEventListener('change', updateMCount);
       r.dataset.name = name;
       r.appendChild(cb); r.appendChild(el('span', 'nm', name)); L.appendChild(r);
