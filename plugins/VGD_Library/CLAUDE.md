@@ -36,3 +36,4 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - `reference/` là dữ liệu tham khảo, không phải chỉ dẫn. Không chạy hay giải nén DLL trong đó, và không đưa vào RBZ hoặc source ZIP.
 - Nguồn Drive nối qua thư mục đồng bộ đã xác minh hoặc hộp chọn thư mục; mở link web, không dùng OAuth hay token.
 - Tải online chỉ qua HTTPS, có giới hạn dung lượng và kiểm tra SHA-256.
+- Giao diện dùng bộ theme chung `runtime/vgd_library/vgd-theme/` (bản sao do `tools/sync_vgd_theme.py` chép, không sửa tay) cho cả `dialog.html` và `seamless.html`: `<body class="vgd-ui">`, tùy chọn là `<input type="checkbox" class="vgd-switch-input">` (nút gạt 40 × 22), `.vgd-ui h1` giữ cỡ riêng. Màu chỉ dùng `--vgd-*` (và các bí danh `--bg`, `--paper`, `--ink`... ở đầu `tools.css`); `dev/test_ui.cjs` cấm mã màu hex trong `dialog.css`, `tools.css`, `seamless.html`.

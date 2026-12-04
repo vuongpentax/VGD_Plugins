@@ -3,7 +3,7 @@ const { resolve } = require('./dependencies.cjs'), { chromium } = require(resolv
 const version = fs.readFileSync(path.resolve(__dirname,'../runtime/vgd_library.rb'),'utf8').match(/VERSION\s*=\s*'([^']+)'/)[1];
 function assert(ok, message) { if (!ok) throw Error(message); }
 (async () => {
-  const browser = await chromium.launch({ headless: true, ...(process.env.VGD_BROWSER_EXECUTABLE ? { executablePath: process.env.VGD_BROWSER_EXECUTABLE } : {}) });
+  const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'], ...(process.env.VGD_BROWSER_EXECUTABLE ? { executablePath: process.env.VGD_BROWSER_EXECUTABLE } : {}) });
   try {
     const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1120, height: 760 } }); page.setDefaultTimeout(6000);
     const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -102,6 +102,13 @@ function assert(ok, message) { if (!ok) throw Error(message); }
     assert((await page.locator('#auditResult').innerText()).includes('123') && !await page.evaluate(() => window.injected),'Nesting audit unsafe or missing');
     await page.selectOption('#nestStrategy','faces'); await page.click('#toolsPanel [data-action="fix_nesting"]');
     assert((await page.evaluate(() => calls.at(-1))).args.strategy==='faces','Fix nesting strategy not sent');
+    await page.waitForTimeout(300);
+    const kit = await page.evaluate(() => { const sw=document.getElementById('keepSize'), r=sw.getBoundingClientRect(), box=e=>{const c=getComputedStyle(e);return e.offsetWidth-e.clientWidth-parseFloat(c.borderLeftWidth)-parseFloat(c.borderRightWidth);};
+      return {vgdUi:document.body.classList.contains('vgd-ui'), w:r.width, h:r.height, dur:getComputedStyle(sw).transitionDuration, left:parseFloat(getComputedStyle(sw,'::after').left), main:box(document.querySelector('main')), side:box(document.querySelector('.sidebar')), insp:box(document.querySelector('.inspector')), lh:getComputedStyle(document.body).lineHeight}; });
+    const hex=['dialog.css','tools.css','seamless.html'].flatMap(name=>fs.readFileSync(path.resolve(__dirname,'../runtime/vgd_library',name),'utf8').match(/#[0-9A-Fa-f]{3,8}\b/g)||[]);
+    assert(kit.vgdUi && Math.abs(kit.w-40)<.5 && Math.abs(kit.h-22)<.5, 'Option checkbox must be a 40x22 switch: '+JSON.stringify(kit));
+    assert(/^0\.18s(, 0\.18s)*$/.test(kit.dur) && kit.main===0 && kit.side===0 && kit.insp===0 && kit.lh==='normal', 'Switch effect 180ms, no vertical scrollbars, original line height: '+JSON.stringify(kit));
+    assert(hex.length===0, 'Library CSS must use --vgd-* tokens, not hex: '+hex.join(','));
     await page.evaluate(() => document.querySelector('main').scrollTop=0); await page.screenshot({path:path.join(out,'vgd_library_tools.png')});
     await page.click('[data-view="models"]'); await page.screenshot({path:path.join(out,'vgd_library_models.png')});
     const seam=await browser.newPage({colorScheme:'dark',viewport:{width:980,height:700}}); seam.on('pageerror',error=>errors.push(error.message));
