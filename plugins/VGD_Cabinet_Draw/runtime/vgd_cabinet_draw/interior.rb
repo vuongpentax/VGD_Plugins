@@ -34,8 +34,29 @@ module VGD_Cabinet_Draw
       shell.definition.entities.to_a.select { |e| (e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)) && e.valid? }
     end
 
+    # Trong khối này (chỉ dùng cho việc ĐỌC, như vẽ xem trước) kết quả quét tấm vỏ tủ được nhớ lại, tránh quét lặp
+    # (mỗi lần quét đọc dữ liệu từng tấm). Hết khối là bỏ; không bao giờ bọc quanh đoạn sửa model.
+    def read_only_scan
+      return yield if @scan_memo
+      @scan_memo = {}
+      begin
+        yield
+      ensure
+        @scan_memo = nil
+      end
+    end
+
+    def scan_memo(key, shell)
+      return yield unless @scan_memo
+      @scan_memo.fetch([key, shell]) { @scan_memo[[key, shell]] = yield }
+    end
+
     # Các tấm vỏ tủ: { role => [x0,y0,z0,x1,y1,z1] }.
     def carcass(shell)
+      scan_memo(:carcass, shell) { scan_carcass(shell) }
+    end
+
+    def scan_carcass(shell)
       out = {}
       containers(shell).each do |entity|
         role = role_of(entity)

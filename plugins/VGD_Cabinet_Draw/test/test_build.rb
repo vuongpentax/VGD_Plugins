@@ -196,6 +196,16 @@ check 'xà I: không xuyên nhau', clashes(c).empty?, clashes(c).first(3).inspec
 c = cab
 V::Operations.blockers([c], V::Schema.merge_settings({ 'blocker_profile' => 'L' }), [])
 check 'xà L: không xuyên nhau', clashes(c).empty?, clashes(c).first(3).inspect
+%w[lot thong_thuy].each do |fit|
+  %w[C I L].each do |prof|
+    c = cab('door_fit' => fit)
+    reselect(c); dl = V::Tools::DoorTool.new({ 'door_fit' => fit }); dl.activate; dl.commit(v)
+    V::Operations.blockers([c], V::Schema.merge_settings({ 'blocker_profile' => prof, 'door_fit' => fit }), [])
+    check "xà #{prof} sau cánh #{fit}: không chạm cánh", clashes(c).empty?, clashes(c).first(3).inspect
+    xa = groups(shell(c).definition.entities).find { |g| g.name.start_with?('Xà') }
+    check "xà #{prof} sau cánh #{fit}: mặt trước lùi đúng dày cánh (17.5)", near(bb(xa)[1], 17.5), bb(xa).inspect
+  end
+end
 c = cab
 V::Operations.wardrobe([c], V::Schema.merge_settings({}), [])
 check 'hộc tủ áo: không xuyên nhau', clashes(c).empty?, clashes(c).first(3).inspect
