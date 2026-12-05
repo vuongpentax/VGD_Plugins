@@ -49,9 +49,27 @@ Sketchup::Http::Request.status = 500
 F.submit(payload) { |ok, reason| results << [ok, reason] }
 check 'mã 500: báo lỗi kèm mã', results.last == [false, 'Máy chủ trả về mã 500.']
 
+require 'tmpdir'
+Dir.mktmpdir do |dir|
+  png = File.join(dir, 'a.png'); File.binwrite(png, "\x89PNG\r\n\x1a\nabc".b)
+  fake = File.join(dir, 'b.png'); File.binwrite(fake, 'không phải ảnh')
+  exe = File.join(dir, 'c.exe'); File.binwrite(exe, 'x')
+  big = File.join(dir, 'd.jpg'); File.binwrite(big, "\xFF\xD8\xFF".b + 'a'.b * (3 * 1024 * 1024))
+  image, err = F.read_image(png)
+  check 'ảnh PNG hợp lệ: base64, đúng loại', err.nil? && image['type'] == 'image/png' && image['data'].unpack1('m0').start_with?("\x89PNG".b)
+  check 'đuôi png nhưng nội dung giả bị từ chối', F.read_image(fake)[0].nil?
+  check 'đuôi lạ bị từ chối', F.read_image(exe)[0].nil?
+  check 'file không tồn tại bị từ chối', F.read_image(File.join(dir, 'z.png'))[0].nil?
+  check 'vượt tổng 3 MB bị từ chối', F.read_image(big, [image])[0].nil?
+  check 'quá 3 ảnh bị từ chối', F.read_image(png, [image, image, image])[0].nil?
+  with, = F.build_payload(good, app, [image])
+  check 'payload có images, không lộ trường size', with['images'].size == 1 && !with['images'][0].key?('size')
+  check 'payload không ảnh thì không có images', !payload.key?('images')
+end
+
 html = File.read(File.join(__dir__, '..', 'vgd_center', 'dialog.html'), encoding: 'UTF-8')
 check 'giao diện có trang Góp ý, gọi submit_feedback, nhận feedbackResult',
-      html.include?('id="page-feedback"') && html.include?('window.sketchup.submit_feedback') && html.include?('window.VGD.feedbackResult')
+      html.include?('id="page-feedback"') && html.include?('window.sketchup.submit_feedback') && html.include?('window.VGD.feedbackResult') && html.include?('pick_feedback_image')
 check 'giao diện Góp ý có tiếng Anh', html.include?("'Gửi góp ý':'Send feedback'")
 
 puts "\nĐạt: #{$pass}   Không đạt: #{$fail.size}"

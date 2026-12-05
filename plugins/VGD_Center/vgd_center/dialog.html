@@ -156,6 +156,10 @@
     .fb-types{display:flex;gap:6px;flex-wrap:wrap}
     .fb-types button{min-height:30px;padding:0 12px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
     .fb-types button[aria-pressed="true"]{border-color:var(--accent);background:var(--tint);color:var(--accent-strong)}
+    .fb-label{display:block;font-size:11px;font-weight:650;margin-bottom:5px}
+    .fb-images{display:grid;gap:4px;margin-bottom:6px}
+    .fb-images div{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:11px}
+    .fb-images button{border:0;background:transparent;color:var(--danger);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
     .fb-error{color:var(--danger);font-size:11px;min-height:14px}
     .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--border)}
     .setting-row:first-of-type{border-top:0}
@@ -349,6 +353,10 @@
             <label><span>Tiêu đề</span><input id="fbTitle" type="text" maxlength="120"></label>
             <label><span>Mô tả chi tiết</span><textarea id="fbMessage" maxlength="4000"></textarea><small>Nêu các bước làm, kết quả mong đợi và kết quả thực tế.</small></label>
             <label><span>Email hoặc Zalo (không bắt buộc)</span><input id="fbContact" type="text" maxlength="120"><small>Chỉ để VGD liên hệ lại khi cần.</small></label>
+            <div><span class="fb-label">Ảnh chụp màn hình (không bắt buộc)</span>
+              <div class="fb-images" id="fbImages"></div>
+              <button type="button" class="btn small" id="fbAddImage">Thêm ảnh</button>
+              <small>Tối đa 3 ảnh PNG hoặc JPG, tổng 3 MB.</small></div>
             <small>Khi gửi, VGD nhận kèm phiên bản VGD Center, phiên bản SketchUp và hệ điều hành. Không gửi dữ liệu model.</small>
             <div class="fb-error" id="fbError" role="alert"></div>
             <div class="button-row"><button type="submit" class="btn primary" id="fbSubmit">Gửi góp ý</button></div>
@@ -413,7 +421,7 @@
       const originalTextNodes = new WeakMap();
       const englishText = {'Hướng dẫn':'Guide',
         'Ủng hộ VGD':'Support VGD',
-        'Trung tâm plugin SketchUp':'SketchUp Plugin Center','Tổng quan':'Overview','Góp ý':'Feedback','HÒM THƯ GÓP Ý':'FEEDBACK BOX','Góp ý và báo lỗi':'Feedback and bug reports','Gửi góp ý hoặc báo lỗi trực tiếp tới VGD. Càng mô tả rõ, lỗi càng nhanh được sửa.':'Send feedback or bug reports straight to VGD. The clearer the description, the faster it gets fixed.','Báo lỗi':'Bug report','Đề xuất tính năng':'Feature idea','Khác':'Other','Plugin liên quan':'Related plugin','Không rõ / chung':'Unknown / general','Tiêu đề':'Title','Mô tả chi tiết':'Details','Nêu các bước làm, kết quả mong đợi và kết quả thực tế.':'Describe the steps, the expected result and the actual result.','Email hoặc Zalo (không bắt buộc)':'Email or Zalo (optional)','Chỉ để VGD liên hệ lại khi cần.':'Only used by VGD to reply if needed.','Khi gửi, VGD nhận kèm phiên bản VGD Center, phiên bản SketchUp và hệ điều hành. Không gửi dữ liệu model.':'VGD also receives the VGD Center version, SketchUp version and operating system. No model data is sent.','Gửi góp ý':'Send feedback','Kho plugin':'Plugin catalog','Quản lý':'Manage','Cài đặt':'Settings',
+        'Trung tâm plugin SketchUp':'SketchUp Plugin Center','Tổng quan':'Overview','Góp ý':'Feedback','HÒM THƯ GÓP Ý':'FEEDBACK BOX','Góp ý và báo lỗi':'Feedback and bug reports','Gửi góp ý hoặc báo lỗi trực tiếp tới VGD. Càng mô tả rõ, lỗi càng nhanh được sửa.':'Send feedback or bug reports straight to VGD. The clearer the description, the faster it gets fixed.','Báo lỗi':'Bug report','Đề xuất tính năng':'Feature idea','Khác':'Other','Plugin liên quan':'Related plugin','Không rõ / chung':'Unknown / general','Tiêu đề':'Title','Mô tả chi tiết':'Details','Nêu các bước làm, kết quả mong đợi và kết quả thực tế.':'Describe the steps, the expected result and the actual result.','Email hoặc Zalo (không bắt buộc)':'Email or Zalo (optional)','Chỉ để VGD liên hệ lại khi cần.':'Only used by VGD to reply if needed.','Khi gửi, VGD nhận kèm phiên bản VGD Center, phiên bản SketchUp và hệ điều hành. Không gửi dữ liệu model.':'VGD also receives the VGD Center version, SketchUp version and operating system. No model data is sent.','Gửi góp ý':'Send feedback','Ảnh chụp màn hình (không bắt buộc)':'Screenshots (optional)','Thêm ảnh':'Add image','Tối đa 3 ảnh PNG hoặc JPG, tổng 3 MB.':'Up to 3 PNG or JPG images, 3 MB in total.','Kho plugin':'Plugin catalog','Quản lý':'Manage','Cài đặt':'Settings',
         'Quản lý mọi plugin':'Manage every plugin','Quản lý plugin':'Manage plugins','MỌI PLUGIN TRONG SKETCHUP':'ALL SKETCHUP PLUGINS','Mở thư mục Plugins':'Open Plugins folder','Mở thư mục đã tắt':'Open disabled folder','Đang bật':'Enabled','Đã tắt':'Disabled','Bộ plugin':'Plugin sets','Thư mục Plugins đang quản lý':'Managed Plugins folder','Bật/tắt':'Enable/disable','Chuyển plugin':'Migrate','Chọn hết đang hiện':'Select all shown','Bỏ chọn hết':'Clear selection','Lưu mục đã chọn thành bộ':'Save selection as a set','Xuất các bộ ra file':'Export sets to file','Nhập bộ từ file':'Import sets from file','Từ bản':'From version','Sang bản':'To version','Ghi đè nếu plugin đã tồn tại ở bản đích':'Overwrite if the plugin already exists in the destination version','Xuất gói .rbz tổng':'Export bundle .rbz',
         'Quản lý plugin VGD và cập nhật ngay trong SketchUp.':'Manage VGD plugins and updates in SketchUp.',
         'VGD · PLUGIN CENTER':'VGD · PLUGIN CENTER','Chào mừng đến với VGD Center':'Welcome to VGD Center',
@@ -732,6 +740,21 @@
         fbSending = true; fbSubmit.disabled = true; setStatus(tr('Đang gửi góp ý…', 'Sending feedback…'));
         window.sketchup.submit_feedback(JSON.stringify({type: fbType, plugin: document.getElementById('fbPlugin').value, title, message, contact: document.getElementById('fbContact').value.trim()}));
       });
+      document.getElementById('fbAddImage').addEventListener('click', () => { if (window.sketchup && typeof window.sketchup.pick_feedback_image === 'function') window.sketchup.pick_feedback_image(); });
+      window.VGD.feedbackImages = list => {
+        const box = document.getElementById('fbImages');
+        box.textContent = '';
+        list.forEach((image, index) => {
+          const row = document.createElement('div');
+          const name = document.createElement('span');
+          name.textContent = image.name + ' · ' + (image.size / 1024 < 1024 ? Math.round(image.size / 1024) + ' KB' : (image.size / 1048576).toFixed(1) + ' MB');
+          const remove = document.createElement('button');
+          remove.type = 'button'; remove.textContent = tr('Bỏ', 'Remove');
+          remove.addEventListener('click', () => window.sketchup.remove_feedback_image(index));
+          row.append(name, remove);
+          box.append(row);
+        });
+      };
       window.VGD.feedbackResult = (ok, reason) => {
         fbSending = false; fbSubmit.disabled = false;
         if (ok) {

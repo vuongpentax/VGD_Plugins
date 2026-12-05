@@ -13,10 +13,15 @@ module VGD
       MAX_MESSAGE = 4000
       MAX_CONTACT = 120
       TIMEOUT = 15.0
+      # Ảnh đính kèm: PNG hoặc JPEG, tối đa 3 ảnh, tổng 3 MB (mã hóa base64 thành khoảng 4 MB, dưới giới hạn 4,5 MB của Vercel).
+      MAX_IMAGES = 3
+      MAX_IMAGES_BYTES = 3 * 1024 * 1024
+      IMAGE_TYPES = { 'png' => ['image/png', "\x89PNG".b], 'jpg' => ['image/jpeg', "\xFF\xD8\xFF".b],
+                      'jpeg' => ['image/jpeg', "\xFF\xD8\xFF".b] }.freeze
       PLUGIN_ID_PATTERN = /\A[a-z][a-z0-9_]{1,39}\z/
 
       # Trả về [payload, lỗi]. Dữ liệu từ giao diện là dữ liệu không tin cậy: chỉ nhận đúng các trường đã khai báo.
-      def self.build_payload(input, app)
+      def self.build_payload(input, app, images = [])
         data = input.is_a?(Hash) ? input : {}
         type = data['type'].to_s
         title = data['title'].to_s.strip
@@ -34,7 +39,29 @@ module VGD
         payload = { 'type' => type, 'title' => title, 'message' => message, 'app' => app }
         payload['contact'] = contact unless contact.empty?
         payload['plugin'] = plugin unless plugin.empty?
+        payload['images'] = images.map { |image| image.reject { |key, _| key == 'size' } } unless images.empty?
         [payload, nil]
+      end
+
+      # Đọc một ảnh người dùng chọn. Trả về [ảnh, lỗi]; kiểm tra đuôi file, đầu file (không tin đuôi) và dung lượng.
+      def self.read_image(path, current = [])
+        path = path.to_s
+        name = File.basename(path)
+        type, magic = IMAGE_TYPES[File.extname(path).delete('.').downcase]
+        return [nil, 'Chỉ nhận ảnh PNG hoặc JPG.'] unless type
+        return [nil, "Tối đa #{MAX_IMAGES} ảnh."] if current.size >= MAX_IMAGES
+        return [nil, 'Không đọc được file ảnh.'] unless File.file?(path)
+
+        size = File.size(path)
+        return [nil, 'Ảnh rỗng.'] if size.zero?
+        return [nil, 'Tổng dung lượng ảnh tối đa 3 MB.'] if current.sum { |image| image['size'] } + size > MAX_IMAGES_BYTES
+
+        bytes = File.binread(path)
+        return [nil, 'File không phải ảnh PNG hoặc JPG hợp lệ.'] unless bytes.start_with?(magic)
+
+        [{ 'name' => name[0, 80], 'type' => type, 'size' => size, 'data' => [bytes].pack('m0') }, nil]
+      rescue SystemCallError => error
+        [nil, "Không đọc được file ảnh: #{error.message}"]
       end
 
       # Gọi khối đúng một lần với [true, nil] hoặc [false, lý do].

@@ -157,6 +157,8 @@ module VGD
         dialog.add_action_callback('refresh_center_update') { |_context| refresh_center_update }
         dialog.add_action_callback('open_guide') { |_context, plugin_id| open_guide(plugin_id) }
         dialog.add_action_callback('open_website') { |_context| UI.openURL(WEBSITE_URL) }
+        dialog.add_action_callback('pick_feedback_image') { |_context| pick_feedback_image }
+        dialog.add_action_callback('remove_feedback_image') { |_context, index| remove_feedback_image(index) }
         dialog.add_action_callback('submit_feedback') { |_context, json| submit_feedback(json) }
         dialog.add_action_callback('uninstall_plugin') do |_context, plugin_id|
           uninstall_plugin(plugin_id)
@@ -856,14 +858,41 @@ module VGD
           'center_version' => VERSION, 'sketchup_version' => Sketchup.version.to_s,
           'os' => RUBY_PLATFORM, 'language' => Sketchup.read_default(SETTINGS_KEY, 'language', 'auto').to_s
         }
-        payload, error = Feedback.build_payload(input, app)
+        payload, error = Feedback.build_payload(input, app, @feedback_images || [])
         return feedback_result(false, error) unless payload
 
         @feedback_sending = true
         Feedback.submit(payload) do |ok, reason|
           @feedback_sending = false
+          @feedback_images = [] if ok
+          send_feedback_images if ok
           feedback_result(ok, reason)
         end
+      end
+
+      def pick_feedback_image
+        path = UI.openpanel('Chọn ảnh chụp màn hình', '', 'Ảnh|*.png;*.jpg;*.jpeg||')
+        return unless path
+
+        @feedback_images ||= []
+        image, error = Feedback.read_image(path, @feedback_images)
+        return feedback_result(false, error) unless image
+
+        @feedback_images << image
+        send_feedback_images
+      end
+
+      def remove_feedback_image(index)
+        (@feedback_images || []).delete_at(index.to_i)
+        send_feedback_images
+      end
+
+      # Giao diện chỉ nhận tên và dung lượng; dữ liệu ảnh ở lại phía Ruby.
+      def send_feedback_images
+        return unless @dialog
+
+        list = (@feedback_images || []).map { |image| { 'name' => image['name'], 'size' => image['size'] } }
+        @dialog.execute_script("window.VGD && window.VGD.feedbackImages(#{JSON.generate(list)});")
       end
 
       def feedback_result(ok, reason)
