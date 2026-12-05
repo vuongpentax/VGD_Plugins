@@ -1,6 +1,8 @@
-# VGD Package 0.2.0-beta.6 — Bản thử
+# VGD Package 0.2.0-beta.7 — Bản thử
 
-**0.2.0-beta.6 (List Assets và sửa hàng loạt, theo script Collect Asset của 3ds Max).** Thêm: lọc bảng tài nguyên (Tất cả / Có / Thiếu / Trong SKP) và nút *Xuất danh sách (CSV)* (UTF-8 có BOM để Excel đọc đúng tiếng Việt); mục **Nâng cao** (đóng sẵn) gồm *Set path* (đặt mọi đường dẫn map Enscape về một thư mục), *Strip paths* (chỉ giữ tên file; chưa kiểm chứng Enscape có tìm lại được không) và *Del missing* (xóa đường dẫn của file không còn). Cả ba chỉ sửa chữ đường dẫn trong dữ liệu Enscape của vật liệu, xem trước số lượng, xác nhận, một bước Ctrl+Z, không đụng file. Kiểm tra tự động: `test_collect.rb` (47), `test_reload.rb` (11), `test_scan.rb` (17), `test_dialog.cjs` (22). Chưa thử trong SketchUp/Enscape thật.
+**0.2.0-beta.7 (giao diện gọn lại theo bố cục script Collect Asset).** Hộp thoại chia hai cột: bên trái các nhóm *Quét*, *Collect* (ba công tắc: đổi đường dẫn Enscape, chỉ đối tượng đang chọn, copy .skp; nút *Collect* và *Tạo zip*), *Tìm map thiếu*, *Nâng cao* (đóng sẵn: Set path, Strip paths, Del missing); bên phải số liệu, bộ lọc, bảng tài nguyên và *Xuất CSV*; chân hộp thoại có thông báo (rê chuột để đọc đủ) và nút *Nhật ký*. Công tắc được nhớ giữa các lần mở. Chức năng không đổi so với beta.6 (nút zip thay cho công tắc zip). Kiểm tra tự động: `test_collect.rb` (47), `test_reload.rb` (11), `test_scan.rb` (17), `test_dialog.cjs` (24, kể cả không tràn trang ở 900x640 và 720x480). Chưa thử trong SketchUp/Enscape thật.
+
+Trước đó, **0.2.0-beta.6 (List Assets và sửa hàng loạt)**: lọc, xuất CSV, Set path / Strip paths / Del missing.
 
 Trước đó, **0.2.0-beta.5 (hoàn thiện Collect)**: gom theo vật chọn, hỏi từng file trùng, tiến độ, nhật ký, copy .skp.
 
@@ -22,7 +24,7 @@ Plugin độc lập cho SketchUp 2022 trở lên. Phiên bản này có lớp nh
 
 ## Cài đặt
 
-Cài gói RBZ 0.2.0-beta.6 qua Extension Manager (bản 0.1.3 đã xác minh riêng; từ 0.1.9 trở đi chưa xác minh trong SketchUp); artifact không nằm trong thư mục source này. Mở tại Extensions → VGD → VGD Package → Mở VGD Package.
+Cài gói RBZ 0.2.0-beta.7 qua Extension Manager (bản 0.1.3 đã xác minh riêng; từ 0.1.9 trở đi chưa xác minh trong SketchUp); artifact không nằm trong thư mục source này. Mở tại Extensions → VGD → VGD Package → Mở VGD Package.
 
 ## Chức năng hiện tại
 

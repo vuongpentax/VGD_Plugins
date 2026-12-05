@@ -12,53 +12,57 @@
     <div class="capabilities" id="capabilities"></div>
     <button class="vgd-theme-btn" id="themeButton" type="button" aria-pressed="false"></button>
   </header>
-  <main>
-    <section class="actions" aria-label="Công cụ dự án">
-      <button class="action-button primary" onclick="sketchup.scan()" title="Quét texture trong model">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2M8.2 10.8h5.2M10.8 8.2V13.4"/></svg>
-        <span><strong>Quét dự án</strong><small>Kiểm tra texture của SketchUp và PBR</small></span>
-      </button>
-      <button class="action-button" onclick="sketchup.inspectEnscape()" title="Kiểm tra dữ liệu Enscape chỉ đọc">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/><path d="M5 4 19 20"/></svg>
-        <span><strong>Kiểm tra Enscape</strong><small>Đọc thuộc tính và xuất báo cáo</small></span>
-      </button>
-      <button class="action-button" onclick="VGDPack.collect()" title="Gom texture vào thư mục maps">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6m-2.5-2.5L12 16l2.5-2.5"/></svg>
-        <span><strong>Collect</strong><small>Gom texture vào thư mục maps</small></span>
-      </button>
-      <button class="action-button" onclick="sketchup.resolve(document.getElementById('subSwitch').getAttribute('aria-checked'))" title="Tìm map Enscape bị thiếu trong một thư mục rồi nối lại đường dẫn">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M8 10.5h5"/></svg>
-        <span><strong>Tìm &amp; nối lại</strong><small>Tìm map Enscape thiếu trong thư mục</small></span>
-      </button>
-      <span class="vgd-switch-item"><button class="vgd-switch" id="subSwitch" type="button" role="switch" aria-checked="true" aria-label="Tìm cả trong thư mục con"></button><span class="vgd-switch-label">Tìm cả thư mục con</span></span>
-      <span class="vgd-switch-item"><button class="vgd-switch" id="zipSwitch" type="button" role="switch" aria-checked="false" aria-label="Xuất thêm file zip"></button><span class="vgd-switch-label">Xuất thêm file zip (kèm file .skp)</span></span>
-      <span class="vgd-switch-item"><button class="vgd-switch" id="relinkSwitch" type="button" role="switch" aria-checked="true" aria-label="Đổi đường dẫn map Enscape về maps"></button><span class="vgd-switch-label">Đổi đường dẫn map Enscape về maps/</span></span>
-      <span class="vgd-switch-item"><button class="vgd-switch" id="selSwitch" type="button" role="switch" aria-checked="false" aria-label="Chỉ gom đối tượng đang chọn"></button><span class="vgd-switch-label">Chỉ gom đối tượng đang chọn</span></span>
-      <span class="vgd-switch-item"><button class="vgd-switch" id="skpSwitch" type="button" role="switch" aria-checked="false" aria-label="Copy file skp vào thư mục gom"></button><span class="vgd-switch-label">Copy file .skp vào thư mục gom</span></span>
-      <button class="action-button" onclick="sketchup.openLog()" title="Mở nhật ký của lần Collect gần nhất"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z"/><path d="M9 11h7M9 15h7"/></svg><span><strong>Nhật ký</strong><small>Mở log lần gom gần nhất</small></span></button>
-    </section>
-    <details class="advanced">
-      <summary>Nâng cao: sửa hàng loạt đường dẫn map Enscape</summary>
-      <div class="actions">
-        <button class="action-button" onclick="sketchup.bulk('set_path')" title="Đổi mọi đường dẫn map Enscape sang một thư mục"><span><strong>Set path</strong><small>Đặt mọi map Enscape về một thư mục</small></span></button>
-        <button class="action-button" onclick="sketchup.bulk('strip')" title="Chỉ giữ tên file trong đường dẫn"><span><strong>Strip paths</strong><small>Chỉ giữ tên file</small></span></button>
-        <button class="action-button" onclick="sketchup.bulk('delete_missing')" title="Xóa đường dẫn của map không còn file"><span><strong>Del missing</strong><small>Xóa đường dẫn của file thiếu</small></span></button>
+  <main class="layout">
+    <aside class="panel">
+      <section class="card">
+        <h2>Quét</h2>
+        <div class="row">
+          <button class="btn primary" type="button" onclick="sketchup.scan()" title="Quét texture SketchUp, PBR và map phụ Enscape">Quét dự án</button>
+          <button class="btn" type="button" onclick="sketchup.inspectEnscape()" title="Xuất báo cáo dữ liệu Enscape (chỉ đọc)">Báo cáo Enscape</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Collect</h2>
+        <label class="vgd-switch-item"><button class="vgd-switch" id="relinkSwitch" type="button" role="switch" aria-checked="true" aria-label="Đổi đường dẫn map Enscape về maps"></button><span class="vgd-switch-label">Đổi đường dẫn map Enscape về maps/</span></label>
+        <label class="vgd-switch-item"><button class="vgd-switch" id="selSwitch" type="button" role="switch" aria-checked="false" aria-label="Chỉ gom đối tượng đang chọn"></button><span class="vgd-switch-label">Chỉ đối tượng đang chọn</span></label>
+        <label class="vgd-switch-item"><button class="vgd-switch" id="skpSwitch" type="button" role="switch" aria-checked="false" aria-label="Copy file skp vào thư mục gom"></button><span class="vgd-switch-label">Copy file .skp vào thư mục gom</span></label>
+        <div class="row">
+          <button class="btn primary" type="button" onclick="VGDPack.collect(false)" title="Gom texture vào thư mục maps trong thư mục bạn chọn">Collect</button>
+          <button class="btn" type="button" onclick="VGDPack.collect(true)" title="Gom texture và tạo maps.zip kèm file .skp để gửi sang máy khác">Tạo zip</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Tìm map thiếu</h2>
+        <label class="vgd-switch-item"><button class="vgd-switch" id="subSwitch" type="button" role="switch" aria-checked="true" aria-label="Tìm cả trong thư mục con"></button><span class="vgd-switch-label">Tìm cả thư mục con</span></label>
+        <div class="row"><button class="btn" type="button" onclick="VGDPack.resolve()" title="Chọn thư mục (ví dụ maps), tìm map Enscape thiếu theo tên file và nối lại đường dẫn">Tìm &amp; nối lại</button></div>
+      </section>
+      <details class="card advanced">
+        <summary>Nâng cao</summary>
+        <div class="row">
+          <button class="btn" type="button" onclick="sketchup.bulk('set_path')" title="Đặt mọi đường dẫn map Enscape về một thư mục">Set path</button>
+          <button class="btn" type="button" onclick="sketchup.bulk('strip')" title="Chỉ giữ tên file trong đường dẫn map Enscape">Strip paths</button>
+          <button class="btn" type="button" onclick="sketchup.bulk('delete_missing')" title="Xóa đường dẫn của map Enscape không còn file">Del missing</button>
+        </div>
+      </details>
+    </aside>
+    <section class="results" aria-label="Kết quả quét">
+      <div id="summary" class="summary"></div>
+      <div class="chips" role="group" aria-label="Lọc danh sách">
+        <button class="chip" type="button" data-filter="" aria-pressed="true">Tất cả</button>
+        <button class="chip" type="button" data-filter="OK" aria-pressed="false">Có</button>
+        <button class="chip" type="button" data-filter="MISSING" aria-pressed="false">Thiếu</button>
+        <button class="chip" type="button" data-filter="EMBEDDED" aria-pressed="false">Trong SKP</button>
+        <button class="chip end" type="button" onclick="sketchup.exportList()">Xuất CSV</button>
       </div>
-    </details>
-    <p class="notice">Collect sao chép file vào maps/. Khi bật nút gạt đổi đường dẫn, map Enscape trong model được đổi thành maps/&lt;tên file&gt; (hoàn tác bằng Ctrl+Z; chưa kiểm chứng với Enscape thật). Texture SketchUp nằm sẵn trong file .skp nên không cần đổi. Nhớ lưu model sau khi Collect.</p>
-    <div id="message" role="status"></div>
-    <section id="summary" class="summary"></section>
-    <div class="chips" role="group" aria-label="Lọc danh sách">
-      <button class="chip" type="button" data-filter="" aria-pressed="true">Tất cả</button>
-      <button class="chip" type="button" data-filter="OK" aria-pressed="false">Có</button>
-      <button class="chip" type="button" data-filter="MISSING" aria-pressed="false">Thiếu</button>
-      <button class="chip" type="button" data-filter="EMBEDDED" aria-pressed="false">Trong SKP</button>
-      <button class="chip" type="button" onclick="sketchup.exportList()">Xuất danh sách (CSV)</button>
-    </div>
-    <section class="table-wrap">
-      <table><thead><tr><th>Vật liệu</th><th>Kênh</th><th>Nguồn</th><th>Trạng thái</th><th>Đường dẫn hiện tại</th></tr></thead><tbody id="assets"></tbody></table>
+      <div class="table-wrap">
+        <table><thead><tr><th>Vật liệu</th><th>Kênh</th><th>Nguồn</th><th>Trạng thái</th><th>Đường dẫn hiện tại</th></tr></thead><tbody id="assets"></tbody></table>
+      </div>
     </section>
   </main>
+  <footer>
+    <div id="message" role="status">Sẵn sàng. Texture SketchUp nằm sẵn trong file .skp; Collect lo các map phụ Enscape.</div>
+    <button class="btn small" type="button" onclick="sketchup.openLog()" title="Mở nhật ký lần Collect gần nhất">Nhật ký</button>
+  </footer>
   <script src="vgd-theme/vgd-theme.js"></script><script src="dialog.js"></script>
 </body>
 </html>
