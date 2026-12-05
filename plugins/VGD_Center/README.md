@@ -1,4 +1,8 @@
-# VGD Center 1.2.7-beta.2
+# VGD Center 1.2.7-beta.4
+
+**1.2.7-beta.4 (tab Góp ý, dán ảnh bằng Ctrl+V).** Thêm dán ảnh chụp bằng Ctrl+V vào form; nếu cài đè mà chưa mở lại SketchUp, form báo rõ cần mở lại hoặc Tải lại code.
+
+**1.2.7-beta.3 (thêm tab Góp ý).** Tab "Góp ý" gửi báo lỗi, đề xuất kèm tối đa 3 ảnh chụp lên VGD Web (`/api/feedback`); VGD Web chưa sẵn sàng nên gửi sẽ báo lỗi kết nối cho tới khi có phía nhận. Chưa thử trong SketchUp thật.
 
 **1.2.7-beta.2 (theme chung đầy đủ).** Dùng chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: nút gạt "Tự động cập nhật VGD Center" (trang Cài đặt) đổi từ 34 × 19 sang 40 × 22 px theo chuẩn, dùng chung với nút gạt bật/tắt ở tab Quản lý (bỏ bản CSS riêng `.mgr-switch`); tùy chọn "Ghi đè" là nút gạt 40 × 22; ô chọn trong danh sách plugin là ô tick chuẩn 15 × 15; không hiện thanh cuộn dọc. Nền trắng của mã QR dùng token `--qr-paper` (mã QR luôn cần nền trắng). Cỡ chữ giữ nguyên. Chỉ đổi giao diện. Kiểm tra tự động: `ruby dev/test_center.rb` và các `dev/test_manager_*.rb`, `dev/test_guides.rb`, `ruby dev/test_reload.rb`, `node dev/test_ui_theme.cjs` (Chromium; có thử đột biến); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ; không đổi `shared/vgd-center/`.
 

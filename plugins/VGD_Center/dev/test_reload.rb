@@ -60,10 +60,10 @@ Dir.mktmpdir do |dir|
   FileUtils.cp(File.expand_path('../vgd_center.rb', __dir__), dir)
   main = File.join(dir, 'vgd_center', 'main.rb')
   main_src = File.read(main, encoding: 'UTF-8')
-  # CODE_FILES phải gồm mọi file Ruby của tab Quản lý và main.
+  # CODE_FILES phải gồm mọi file Ruby của tab Quản lý, feedback và main.
   listed = main_src[/CODE_FILES = %w\[(.*?)\]/m, 1].split
-  actual = Dir.glob(File.join(dir, 'vgd_center', 'manager', '*.rb')).map { |f| "manager/#{File.basename(f, '.rb')}" } + ['main']
-  check 'CODE_FILES gồm mọi file .rb của manager/ và main', listed.sort == actual.sort
+  actual = Dir.glob(File.join(dir, 'vgd_center', 'manager', '*.rb')).map { |f| "manager/#{File.basename(f, '.rb')}" } + ['feedback', 'main']
+  check 'CODE_FILES gồm mọi file .rb của manager/, feedback và main', listed.sort == actual.sort
   load main
   check 'khởi động: có mục Tải lại code', $items.map(&:first).include?('Tải lại code')
   reload = $items.find { |n, _| n == 'Tải lại code' }[1]

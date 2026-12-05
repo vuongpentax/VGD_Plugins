@@ -100,3 +100,12 @@ Mã, HANDOFF và hướng dẫn kiểm thử thủ công của Plugin Manager xe
 - [SketchUp Ruby API — Sketchup::Http::Request](https://ruby.sketchup.com/Sketchup/Http/Request.html)
 - [SketchUp extension requirements](https://ruby.sketchup.com/file.extension_requirements.html)
 - [GitHub Docs — Linking to releases and assets](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
+
+## Hòm thư góp ý (Center → VGD Web)
+
+Tab "Góp ý" của Center gửi góp ý và báo lỗi lên VGD Web (`plugins/VGD_Center/vgd_center/feedback.rb`). Đây là hợp đồng API để VGD Web làm phía nhận; Center đã viết sẵn, chưa thử với máy chủ thật.
+
+- Yêu cầu: `POST https://vgdtools.vercel.app/api/feedback`, `Content-Type: application/json`, thân JSON UTF-8.
+- Trường: `type` (`bug` | `idea` | `other`, bắt buộc), `title` (1–120 ký tự, bắt buộc), `message` (1–4000 ký tự, bắt buộc), `contact` (≤120 ký tự, tùy chọn, email hoặc Zalo), `plugin` (id plugin trong catalog, tùy chọn), `app` (`center_version`, `sketchup_version`, `os`, `language`), `images` (tùy chọn, tối đa 3 phần tử `{name, type, data}`: `type` là `image/png` hoặc `image/jpeg`, `data` là base64; tổng ảnh gốc ≤ 3 MB nên thân yêu cầu dưới khoảng 4,2 MB, trong giới hạn 4,5 MB của Vercel). VGD Web phải kiểm tra lại loại ảnh bằng nội dung file, không tin `type`.
+- Phản hồi: mã 2xx là đã nhận (Center báo thành công); mọi mã khác Center báo "Chưa gửi được" kèm mã. Nên trả `{"ok":true,"id":"..."}`.
+- Phía VGD Web phải tự kiểm tra lại mọi trường (không tin Center), giới hạn tần suất theo IP để chống spam, và không cần CORS vì Center gọi từ Ruby, không từ trình duyệt.
