@@ -84,7 +84,7 @@ Dir.mktmpdir do |root|
   before = Dir.glob(File.join(root, '**', '*')).reject { |p| p.start_with?(plan[:tmpdir]) }.sort
   result = VGD::Pack::Collector.run(plan, out, on_conflict: :overwrite, zip: true)
   maps = File.join(out, 'maps')
-  check 'run: tạo thư mục maps với file đã gom', %w[_vgd_collect.json height_map.jpg inside.png mask.png rough.png wood.jpg] == Dir.children(maps).sort
+  check 'run: tạo thư mục maps với file đã gom', %w[_vgd_collect.json _vgd_collect.log height_map.jpg inside.png mask.png rough.png wood.jpg] == Dir.children(maps).sort
   check 'run: ghi đè khi trùng tên (file sau thắng)', File.binread(File.join(maps, 'wood.jpg')) == 'WOOD-B'
   check 'run: không đụng file gốc', File.binread(File.join(a, 'wood.jpg')) == 'WOOD-A' && Dir.glob(File.join(root, '**', '*')).reject { |p| p.start_with?(out) || p.start_with?(plan[:tmpdir]) }.sort == before.reject { |p| p.start_with?(out) }
   check 'run: dọn thư mục tạm', !Dir.exist?(plan[:tmpdir])
@@ -139,6 +139,36 @@ Dir.mktmpdir do |root|
   check 'resolve: một bước hoàn tác', rmodel2.ops == [:start, :commit]
   rep = VGD::Pack::Scanner.new.report(rmodel2)
   check 'scan: có dòng Enscape với trạng thái OK/MISSING', rep['assets'].count { |a| a['source_type'] == 'enscape' } == 3 && rep['summary']['MISSING'] == 1 && rep['summary']['OK'] == 2
+  # Giai đoạn 1: trùng tên theo từng file, giữ file cũ, bỏ qua, tiến độ, nhật ký, copy .skp, gom theo vật liệu chọn
+  seen = []
+  out4 = File.join(root, 'out4'); FileUtils.mkdir_p(File.join(out4, 'maps'))
+  File.binwrite(File.join(out4, 'maps', 'wood.jpg'), 'OLD-ON-DISK')
+  p4 = VGD::Pack::Collector.plan(model)
+  check 'existing_conflicts: đếm file đã có trong maps khác nội dung', VGD::Pack::Collector.existing_conflicts(p4, out4) == 2
+  steps = []
+  r4 = VGD::Pack::Collector.run(p4, out4, on_conflict: ->(i) { seen << i[:name]; seen.size == 1 ? :keep : :skip }, progress: ->(d, t, n) { steps << [d, t] })
+  check 'resolver: được hỏi cho từng file trùng (có tên)', seen == ['wood.jpg', 'wood.jpg']
+  check 'resolver :keep giữ file cũ trên đĩa', File.binread(File.join(out4, 'maps', 'wood.jpg')) == 'OLD-ON-DISK'
+  check 'tiến độ gọi cho từng mục', steps.last == [steps.size, steps.size] && steps.size == p4[:items].size
+  check 'nhật ký: có file log và các mục chính', File.file?(r4[:log_file]) && r4[:log].any? { |l| l.start_with?('BỎ QUA') } && r4[:log].any? { |l| l.start_with?('THIẾU') } && r4[:log].last.start_with?('Xong')
+  out5 = File.join(root, 'out5'); Dir.mkdir(out5)
+  skpmodel = FakeModel.new(File.join(root, 'x', 'room.skp'), [m1, m2])
+  r5 = VGD::Pack::Collector.run(VGD::Pack::Collector.plan(skpmodel), out5, copy_skp: true, model: skpmodel)
+  check 'copy_skp: có bản sao .skp trong thư mục đích', File.file?(File.join(out5, 'room.skp')) && r5[:skp] == File.join(out5, 'room.skp')
+  same = FakeModel.new(File.join(out5, 'room.skp'), [m2])
+  File.write(File.join(out5, 'room.skp'), 'ĐANG MỞ')
+  r6 = VGD::Pack::Collector.run(VGD::Pack::Collector.plan(same), out5, copy_skp: true, model: same)
+  check 'copy_skp: không đè lên chính file đang mở', File.read(File.join(out5, 'room.skp'), encoding: 'UTF-8') == 'ĐANG MỞ' && r6[:skp].nil? && r6[:log].any? { |l| l.include?('trùng đúng file đang mở') }
+  Ent = Struct.new(:material, :back_material, :entities, :definition)
+  Defn = Struct.new(:entities)
+  inner = Ent.new(m2, nil, nil, nil)
+  group = Ent.new(nil, nil, [inner], nil)
+  comp = Ent.new(m3, nil, nil, Defn.new([Ent.new(m1, nil, nil, nil)]))
+  found = VGD::Pack::Collector.materials_of([group, comp])
+  check 'materials_of: đi vào group và component, không trùng lặp', found.map(&:name).sort == %w[Gỗ Nhúng Sàn].sort
+  sel_plan = VGD::Pack::Collector.plan(model, only: [m2])
+  check 'plan(only:): chỉ gom vật liệu được chọn', sel_plan[:items].map { |i| i[:material] } == ['Sàn']
+  VGD::Pack::Collector.discard(sel_plan)
   empty = VGD::Pack::Collector.plan(FakeModel.new('', []))
   check 'model không texture: plan rỗng', empty[:items].empty? && empty[:conflicts].empty?
   VGD::Pack::Collector.discard(empty)

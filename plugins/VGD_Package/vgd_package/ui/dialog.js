@@ -8,7 +8,7 @@
   const statusNames = { OK: 'OK · Có', EMBEDDED: 'EMBEDDED · Trong SKP', MISSING: 'MISSING · Thiếu', UNKNOWN: 'UNKNOWN · Chưa rõ' };
   const summaryNames = { OK: 'Có', EMBEDDED: 'Trong SKP', MISSING: 'Thiếu', UNKNOWN: 'Chưa rõ' };
   const root = document.documentElement;
-  ['zipSwitch', 'relinkSwitch', 'subSwitch'].forEach((id) => el(id).addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); }));
+  ['zipSwitch', 'relinkSwitch', 'subSwitch', 'selSwitch', 'skpSwitch'].forEach((id) => el(id).addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); }));
   VGDTheme.start({ key: 'vgd-package-theme', button: el('themeButton') });
   window.VGDPack = {
     showScan(data) {
@@ -21,9 +21,10 @@
       el('message').textContent = `Đã quét ${data.assets.length} tài nguyên.`;
     },
     showResearch(result) { el('message').textContent = `Đã xuất báo cáo chỉ đọc gồm ${result.entries} mục: ${result.path}`; },
+    collect() { sketchup.collect(...['zipSwitch', 'relinkSwitch', 'selSwitch', 'skpSwitch'].map((id) => el(id).getAttribute('aria-checked'))); },
     showMessage(message) { el('message').textContent = message; },
     showCollect(result) {
-      el('message').textContent = `Đã gom ${result.copied} file vào ${result.maps_dir}` + (result.missing ? `; bỏ qua ${result.missing} file thiếu` : '') + (result.relinked != null ? `; đã đổi ${result.relinked} đường dẫn Enscape` : '') + (result.zip ? `; zip: ${result.zip}` : '') + '. Nhớ lưu model (Ctrl+S).';
+      el('message').textContent = `Đã gom ${result.copied} file vào ${result.maps_dir}` + (result.missing ? `; bỏ qua ${result.missing} file thiếu` : '') + (result.relinked != null ? `; đã đổi ${result.relinked} đường dẫn Enscape` : '') + (result.errors ? `; ${result.errors} lỗi (xem Nhật ký)` : '') + (result.skp ? `; .skp: ${result.skp}` : '') + (result.zip ? `; zip: ${result.zip}` : '') + '. Nhớ lưu model (Ctrl+S).';
     },
     showError(message) { el('message').textContent = `Có lỗi xảy ra: ${message}`; }
   };

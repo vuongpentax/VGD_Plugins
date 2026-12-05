@@ -19,7 +19,8 @@ module VGD
         @dialog.set_file(File.join(ROOT, 'ui', 'dialog.html'))
         @dialog.add_action_callback('scan') { |_context| scan_project }
         @dialog.add_action_callback('inspectEnscape') { |_context| inspect_enscape }
-        @dialog.add_action_callback('collect') { |_context, zip, relink| collect(zip.to_s == 'true', relink.to_s == 'true') }
+        @dialog.add_action_callback('collect') { |_context, zip, relink, selected, skp| collect(zip.to_s == 'true', relink.to_s == 'true', selected.to_s == 'true', skp.to_s == 'true') }
+        @dialog.add_action_callback('openLog') { |_context| open_log }
         @dialog.add_action_callback('resolve') { |_context, subfolders| resolve_missing(subfolders.to_s == 'true') }
         @dialog.add_action_callback('close') { |_context| @dialog.close }
         @dialog.show
@@ -60,28 +61,65 @@ module VGD
         show_error(e)
       end
 
-      # Gom texture vào <thư mục chọn>/maps (+ maps.zip nếu chọn). Có chọn relink thì đổi đường dẫn map Enscape trong model thành maps/<tên> (Ctrl+Z được).
-      def collect(zip, relink)
+      # Gom texture vào <thư mục chọn>/maps (+ maps.zip, + bản sao .skp nếu chọn). Có chọn relink thì đổi đường dẫn map Enscape
+      # trong model thành maps/<tên> (Ctrl+Z được). selected: chỉ gom vật liệu của đối tượng đang chọn.
+      def collect(zip, relink, selected, copy_skp)
         model = Sketchup.active_model
-        plan = Collector.plan(model)
+        only = nil
+        if selected
+          only = Collector.materials_of(model.selection)
+          return notify(nil, 'Chưa chọn đối tượng nào có vật liệu để gom.') if only.empty?
+        end
+        plan = Collector.plan(model, only: only)
         return notify(plan, 'Không có texture nào để gom.') if plan[:items].empty?
         start = model.path.to_s.empty? ? nil : File.dirname(model.path)
         dir = ::UI.select_directory(title: 'Chọn thư mục để gom texture (sẽ tạo thư mục maps trong đó)', directory: start)
         return Collector.discard(plan) unless dir
-        sketch = format('%.1f', plan[:total_bytes] / 1_048_576.0)
-        question = "Gom #{plan[:items].size - plan[:missing].size} file (#{sketch} MB) vào:\n#{File.join(dir, Collector::FOLDER)}" \
-                   "#{zip ? "\nvà tạo #{Collector::FOLDER}.zip" : ''}\n\n#{plan[:missing].size} file bị thiếu trên máy này sẽ được bỏ qua." \
-                   "\nFile cùng tên trong thư mục maps sẽ bị ghi đè." \
-                   "#{relink ? "\n\nĐường dẫn map Enscape trong model sẽ đổi thành maps/<tên file> (hoàn tác bằng Ctrl+Z). Chưa kiểm chứng với Enscape thật; nên thử trên bản sao model." : ''}" \
-                   "#{relink && start && File.expand_path(dir) != File.expand_path(start) ? "\n\nLƯU Ý: thư mục này khác thư mục chứa file .skp, nên trên máy này Enscape sẽ không thấy maps/. Bản zip thì đúng." : ''}"
-        return Collector.discard(plan) unless ::UI.messagebox(question, ::MB_OKCANCEL) == ::IDOK
-        mode = conflict_mode(plan)
-        return Collector.discard(plan) unless mode
-        result = Collector.run(plan, dir, on_conflict: mode, zip: zip, relink: relink ? model : nil)
-        @dialog.execute_script("window.VGDPack.showCollect(#{JSON.generate(result)})")
+        return Collector.discard(plan) unless confirm_collect(plan, dir, start, zip, relink, copy_skp)
+        resolver = conflict_resolver(plan[:conflicts].size + Collector.existing_conflicts(plan, dir))
+        progress = ->(done, total, name) { Sketchup.status_text = "VGD Package: gom #{done}/#{total} #{name}" }
+        result = Collector.run(plan, dir, on_conflict: resolver, zip: zip, relink: relink ? model : nil, model: model,
+                               copy_skp: copy_skp, progress: progress)
+        @last_log = result[:log_file]
+        Sketchup.status_text = 'VGD Package: gom xong'
+        @dialog.execute_script("window.VGDPack.showCollect(#{JSON.generate(result.reject { |k, _| k == :log })})")
       rescue StandardError => e
         Collector.discard(plan)
         show_error(e)
+      end
+
+      def confirm_collect(plan, dir, start, zip, relink, copy_skp)
+        sketch = format('%.1f', plan[:total_bytes] / 1_048_576.0)
+        question = "Gom #{plan[:items].size - plan[:missing].size} file (#{sketch} MB) vào:\n#{File.join(dir, Collector::FOLDER)}" \
+                   "#{zip ? "\nvà tạo #{Collector::FOLDER}.zip (kèm file .skp)" : ''}#{copy_skp ? "\nvà copy file .skp vào #{dir}" : ''}" \
+                   "\n\n#{plan[:missing].size} file bị thiếu trên máy này sẽ được bỏ qua." \
+                   "#{relink ? "\n\nĐường dẫn map Enscape trong model sẽ đổi thành maps/<tên file> (hoàn tác bằng Ctrl+Z). Chưa kiểm chứng với Enscape thật; nên thử trên bản sao model." : ''}" \
+                   "#{relink && start && File.expand_path(dir) != File.expand_path(start) ? "\n\nLƯU Ý: thư mục này khác thư mục chứa file .skp, nên trên máy này Enscape sẽ không thấy maps/. Bản zip thì đúng." : ''}"
+        ::UI.messagebox(question, ::MB_OKCANCEL) == ::IDOK
+      end
+
+      # Mỗi file trùng tên khác nội dung hỏi một lần; nếu còn nhiều file trùng thì hỏi thêm "áp dụng cho tất cả".
+      def conflict_resolver(total_conflicts)
+        remembered = nil
+        lambda do |info|
+          next remembered if remembered
+          text = "File \"#{info[:name]}\" (vật liệu: #{info[:material]}) trùng tên với một file KHÁC nội dung.\n\n" \
+                 "Có: ghi đè\nKhông: đổi tên (thêm số thứ tự)\nHủy: giữ file cũ, không chép"
+          choice = case ::UI.messagebox(text, ::MB_YESNOCANCEL)
+                   when ::IDYES then :overwrite
+                   when ::IDNO then :rename
+                   else :keep
+                   end
+          if total_conflicts > 1 && ::UI.messagebox('Áp dụng lựa chọn này cho các file trùng tên còn lại?', ::MB_YESNO) == ::IDYES
+            remembered = choice
+          end
+          choice
+        end
+      end
+
+      def open_log
+        return ::UI.messagebox('Chưa có nhật ký. Hãy chạy Collect trước.') unless @last_log && File.file?(@last_log)
+        ::UI.openURL("file:///#{@last_log.tr('\\', '/')}")
       end
 
       # Tìm map Enscape thiếu trong thư mục người dùng chọn (thường là thư mục maps vừa giải nén) và nối lại.
@@ -99,18 +137,6 @@ module VGD
         @dialog.execute_script("window.VGDPack.showMessage('Đã nối lại #{result[:relinked]} đường dẫn map Enscape; còn thiếu #{result[:still_missing]}. Nhớ lưu model (Ctrl+S).')")
       rescue StandardError => e
         show_error(e)
-      end
-
-      def conflict_mode(plan)
-        return :overwrite if plan[:conflicts].empty?
-        names = plan[:conflicts].first(8).map { |c| "• #{c[:name]} (#{c[:materials].join(', ')})" }.join("\n")
-        text = "Có #{plan[:conflicts].size} tên file trùng nhưng nội dung KHÁC nhau:\n#{names}\n\n" \
-               "Có: ghi đè (file sau đè file trước, một vật liệu sẽ hiện sai texture)\n" \
-               "Không: thêm số thứ tự vào tên (wood.jpg, wood_2.jpg)\nHủy: dừng, không gom."
-        case ::UI.messagebox(text, ::MB_YESNOCANCEL)
-        when ::IDYES then :overwrite
-        when ::IDNO then :rename
-        end
       end
 
       def notify(plan, message)

@@ -22,7 +22,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/><path d="M5 4 19 20"/></svg>
         <span><strong>Kiểm tra Enscape</strong><small>Đọc thuộc tính và xuất báo cáo</small></span>
       </button>
-      <button class="action-button" onclick="sketchup.collect(document.getElementById('zipSwitch').getAttribute('aria-checked'), document.getElementById('relinkSwitch').getAttribute('aria-checked'))" title="Gom texture vào thư mục maps">
+      <button class="action-button" onclick="VGDPack.collect()" title="Gom texture vào thư mục maps">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6m-2.5-2.5L12 16l2.5-2.5"/></svg>
         <span><strong>Collect</strong><small>Gom texture vào thư mục maps</small></span>
       </button>
@@ -33,6 +33,9 @@
       <span class="vgd-switch-item"><button class="vgd-switch" id="subSwitch" type="button" role="switch" aria-checked="true" aria-label="Tìm cả trong thư mục con"></button><span class="vgd-switch-label">Tìm cả thư mục con</span></span>
       <span class="vgd-switch-item"><button class="vgd-switch" id="zipSwitch" type="button" role="switch" aria-checked="false" aria-label="Xuất thêm file zip"></button><span class="vgd-switch-label">Xuất thêm file zip (kèm file .skp)</span></span>
       <span class="vgd-switch-item"><button class="vgd-switch" id="relinkSwitch" type="button" role="switch" aria-checked="true" aria-label="Đổi đường dẫn map Enscape về maps"></button><span class="vgd-switch-label">Đổi đường dẫn map Enscape về maps/</span></span>
+      <span class="vgd-switch-item"><button class="vgd-switch" id="selSwitch" type="button" role="switch" aria-checked="false" aria-label="Chỉ gom đối tượng đang chọn"></button><span class="vgd-switch-label">Chỉ gom đối tượng đang chọn</span></span>
+      <span class="vgd-switch-item"><button class="vgd-switch" id="skpSwitch" type="button" role="switch" aria-checked="false" aria-label="Copy file skp vào thư mục gom"></button><span class="vgd-switch-label">Copy file .skp vào thư mục gom</span></span>
+      <button class="action-button" onclick="sketchup.openLog()" title="Mở nhật ký của lần Collect gần nhất"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z"/><path d="M9 11h7M9 15h7"/></svg><span><strong>Nhật ký</strong><small>Mở log lần gom gần nhất</small></span></button>
     </section>
     <p class="notice">Collect sao chép file vào maps/. Khi bật nút gạt đổi đường dẫn, map Enscape trong model được đổi thành maps/&lt;tên file&gt; (hoàn tác bằng Ctrl+Z; chưa kiểm chứng với Enscape thật). Texture SketchUp nằm sẵn trong file .skp nên không cần đổi. Nhớ lưu model sau khi Collect.</p>
     <div id="message" role="status"></div>

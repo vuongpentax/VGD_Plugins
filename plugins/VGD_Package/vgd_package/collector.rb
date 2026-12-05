@@ -13,13 +13,16 @@ module VGD
     module Collector
       FOLDER = 'maps'
       MANIFEST = '_vgd_collect.json'
+      LOG = '_vgd_collect.log'
       module_function
 
       # => { items:, conflicts:, total_bytes:, missing:, tmpdir: }
-      def plan(model)
+      # only: nil (cả model) hoặc danh sách vật liệu cần gom (ví dụ materials_of(selection)).
+      def plan(model, only: nil)
         tmpdir = Dir.mktmpdir('vgd_collect')
         items = []
-        model.materials.each do |material|
+        materials = only ? model.materials.select { |m| only.any? { |o| o.equal?(m) } } : model.materials
+        materials.each do |material|
           sketchup_items(material, tmpdir, items)
           enscape_items(material, model, tmpdir, items)
         end
@@ -34,41 +37,114 @@ module VGD
         }
       end
 
+      # Vật liệu đang dùng bởi các đối tượng (mặt, nhóm, component, kể cả lồng nhau).
+      def materials_of(entities)
+        found = []
+        seen = {}
+        walk = lambda do |list|
+          list.each do |entity|
+            [:material, :back_material].each do |getter|
+              material = entity.respond_to?(getter) ? entity.public_send(getter) : nil
+              found << material if material && found.none? { |m| m.equal?(material) }
+            end
+            definition = entity.respond_to?(:definition) ? entity.definition : nil
+            children = definition ? definition.entities : (entity.respond_to?(:entities) ? entity.entities : nil)
+            next unless children
+            key = definition || entity
+            next if seen[key.object_id]
+            seen[key.object_id] = true
+            walk.call(children)
+          end
+        end
+        walk.call(entities)
+        found
+      end
+
       def discard(plan)
         FileUtils.rm_rf(plan[:tmpdir]) if plan && plan[:tmpdir]
       end
 
-      # on_conflict: :overwrite (ghi đè file trùng tên) hoặc :rename (thêm _2, _3...)
+      # on_conflict: khi hai file KHÁC nội dung cùng tên (trong cùng đợt hoặc đã có sẵn trong maps/):
+      #   :overwrite (ghi đè), :keep (giữ file cũ, không chép), :rename (thêm _2, _3...), :skip (bỏ qua file này);
+      #   hoặc một Proc nhận { name:, source:, material: } và trả về một trong bốn giá trị trên.
       # relink: model => đổi đường dẫn map Enscape trong model thành `maps/<tên file>` (một bước Ctrl+Z; chưa kiểm chứng với Enscape thật).
-      # zip: gói `maps/` (và bản sao .skp đã đổi đường dẫn nếu có model) thành maps.zip.
-      def run(plan, dest_dir, on_conflict: :overwrite, zip: false, relink: nil)
+      # model: dùng để lưu bản sao .skp (vào maps.zip nếu zip, vào thư mục đích nếu copy_skp); relink cũng được tính là model.
+      # progress: Proc nhận (đã làm, tổng, tên file). Nhật ký ghi ở result[:log] và maps/_vgd_collect.log.
+      def run(plan, dest_dir, on_conflict: :overwrite, zip: false, relink: nil, model: nil, copy_skp: false, progress: nil)
         maps_dir = File.join(dest_dir, FOLDER)
         FileUtils.mkdir_p(maps_dir)
+        resolver = on_conflict.respond_to?(:call) ? on_conflict : ->(_info) { on_conflict }
+        log = ["Bắt đầu gom #{Time.now.iso8601}", "Thư mục đích: #{maps_dir}"]
         used = {}
-        entries = plan[:items].map do |item|
-          next item.merge(file: nil) unless item[:status] == 'OK'
-          name = target_name(item, used, on_conflict)
-          target = File.join(maps_dir, name)
-          FileUtils.cp(item[:source], target) unless File.exist?(target) && File.identical?(item[:source], target)
-          item.merge(file: name)
+        errors = 0
+        total = plan[:items].size
+        entries = plan[:items].each_with_index.map do |item, index|
+          progress.call(index + 1, total, base_name(item[:source])) if progress
+          unless item[:status] == 'OK'
+            log << "THIẾU  #{item[:material]} / #{item[:channel]}: #{item[:original]}"
+            next item.merge(file: nil)
+          end
+          begin
+            name, copy = target_name(item, used, maps_dir, resolver)
+            unless name
+              log << "BỎ QUA #{item[:original]}"
+              next item.merge(file: nil)
+            end
+            target = File.join(maps_dir, name)
+            if copy && !(File.exist?(target) && File.identical?(item[:source], target))
+              FileUtils.cp(item[:source], target)
+              log << "CHÉP   #{item[:source]} -> #{target}"
+            else
+              log << "GIỮ    #{target} (đã có, dùng lại)"
+            end
+            item.merge(file: name)
+          rescue StandardError => e
+            errors += 1
+            log << "LỖI    #{item[:source]}: #{e.message}"
+            item.merge(file: nil)
+          end
         end
         manifest = File.join(maps_dir, MANIFEST)
         File.write(manifest, JSON.pretty_generate(manifest_data(entries)), encoding: 'UTF-8')
-        result = { maps_dir: maps_dir, copied: entries.count { |e| e[:file] }, missing: plan[:missing].size, manifest: manifest }
+        result = { maps_dir: maps_dir, copied: entries.count { |e| e[:file] }, missing: plan[:missing].size, errors: errors, manifest: manifest }
         result[:relinked] = relink_model(relink, plan[:refs], entries) if relink
+        log << "Đã đổi #{result[:relinked]} đường dẫn Enscape trong model." if relink
+        skp_model = relink || model
+        skp = skp_model && ((zip || copy_skp) ? save_skp_copy(skp_model, plan[:tmpdir], log) : nil)
+        if copy_skp && skp
+          target = File.join(dest_dir, File.basename(skp))
+          if same_file?(target, skp_model.path)
+            log << "BỎ QUA copy .skp: trùng đúng file đang mở (#{target})"
+          else
+            FileUtils.cp(skp, target)
+            result[:skp] = target
+            log << "CHÉP   .skp -> #{target}"
+          end
+        end
         if zip
           files = entries.map { |e| e[:file] }.compact.uniq + [MANIFEST]
           zip_entries = files.map { |name| ["#{FOLDER}/#{name}", File.join(maps_dir, name)] }
-          if relink
-            skp = File.join(plan[:tmpdir], skp_name(relink))
-            relink.save_copy(skp)
-            zip_entries.unshift([File.basename(skp), skp])
-          end
+          zip_entries.unshift([File.basename(skp), skp]) if skp
           result[:zip] = ZipWriter.write(File.join(dest_dir, "#{FOLDER}.zip"), zip_entries)
+          log << "ZIP    #{result[:zip]}"
         end
+        log << "Xong: chép #{result[:copied]}, thiếu #{result[:missing]}, lỗi #{errors}."
+        result[:log] = log
+        result[:log_file] = File.join(maps_dir, LOG)
+        File.write(result[:log_file], log.join("\n") + "\n", encoding: 'UTF-8')
         result
       ensure
         discard(plan)
+      end
+
+      # Số file đã có sẵn trong dest_dir/maps với cùng tên nhưng nội dung khác (để biết có nên hỏi "áp dụng cho tất cả").
+      def existing_conflicts(plan, dest_dir)
+        maps_dir = File.join(dest_dir, FOLDER)
+        plan[:items].count do |item|
+          next false unless item[:status] == 'OK'
+          target = File.join(maps_dir, base_name(item[:source]))
+          File.file?(target) && Digest::SHA256.file(target).hexdigest != Digest::SHA256.file(item[:source]).hexdigest
+        end
       end
 
       # Tìm các map phụ Enscape đang thiếu (không mở được ở đường dẫn đã lưu) trong `folder` theo TÊN FILE,
@@ -210,20 +286,53 @@ module VGD
         end
       end
 
-      def target_name(item, used, on_conflict)
+      # => [tên file trong maps/, có cần chép không]; tên nil nghĩa là bỏ qua file này.
+      def target_name(item, used, maps_dir, resolver)
         name = base_name(item[:source])
         key = name.downcase
         sha = Digest::SHA256.file(item[:source]).hexdigest
-        if on_conflict == :rename && used[key] && used[key] != sha
-          ext = File.extname(name)
-          stem = File.basename(name, ext)
-          n = 2
-          n += 1 while used.key?("#{stem}_#{n}#{ext}".downcase) && used["#{stem}_#{n}#{ext}".downcase] != sha
-          name = "#{stem}_#{n}#{ext}"
-          key = name.downcase
+        existing = used[key] || existing_sha(File.join(maps_dir, name))
+        if existing && existing != sha
+          action = resolver.call(name: name, source: item[:source], material: item[:material])
+          case action
+          when :skip then return [nil, false]
+          when :keep then used[key] ||= existing; return [name, false]
+          when :rename
+            name = free_name(name, sha, used, maps_dir)
+            key = name.downcase
+          end
         end
         used[key] = sha
-        name
+        [name, true]
+      end
+
+      def existing_sha(path)
+        File.file?(path) ? Digest::SHA256.file(path).hexdigest : nil
+      end
+
+      def free_name(name, sha, used, maps_dir)
+        ext = File.extname(name)
+        stem = File.basename(name, ext)
+        n = 2
+        loop do
+          candidate = "#{stem}_#{n}#{ext}"
+          taken = used[candidate.downcase] || existing_sha(File.join(maps_dir, candidate))
+          return candidate if taken.nil? || taken == sha
+          n += 1
+        end
+      end
+
+      def save_skp_copy(model, tmpdir, log)
+        path = File.join(tmpdir, skp_name(model))
+        model.save_copy(path)
+        path
+      rescue StandardError => e
+        log << "LỖI    không lưu được bản sao .skp: #{e.message}"
+        nil
+      end
+
+      def same_file?(a, b)
+        b.to_s != '' && File.expand_path(a).casecmp?(File.expand_path(b.to_s.tr('\\', '/')))
       end
 
       def manifest_data(entries)
