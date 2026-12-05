@@ -1,4 +1,6 @@
-# VGD BIM 1.1.2-beta.9
+# VGD BIM 1.1.2-beta.10
+
+**1.1.2-beta.10 (ghi chú trực tiếp trên ảnh).** Chuột phải vào một ô ảnh đã có ảnh (cột Ảnh, Ảnh vị trí, Ảnh 3, Ảnh 4) → **Sửa / ghi chú ảnh…** mở trình sửa ngay trong cửa sổ: bút, mũi tên, khung, hình tròn, chữ, chọn màu và độ dày, hoàn tác / làm lại, xóa hết ghi chú. **Lưu (ghi đè ảnh)** gộp ghi chú vào ảnh (giữ cỡ gốc) và ghi đè file ảnh cũ (chủ dự án chọn không giữ bản gốc), nên ô ảnh, xuất Excel và PDF đều thấy ghi chú. Chụp lại ảnh (↻) sẽ mất ghi chú. Chưa thử trong SketchUp thật.
 
 **1.1.2-beta.9 (theme chung đầy đủ).** Giao diện Bảng khối lượng nạp bộ điều khiển chung `vgd-theme/vgd-controls.css` và dùng `body.vgd-ui`: nút gạt và ô tick lấy kiểu từ bộ chung (nút gạt 40 × 22, hiệu ứng 180 ms, ô tick 15 × 15), thanh cuộn dọc ẩn do bộ chung quản. Không còn mã màu hex trong `style.css`, `rename.css` (trừ bóng đổ, lớp phủ mờ và nền caro). Hai chỗ nhìn hơi khác: nút / viền Xóa (danger) dùng màu `--vgd-danger` của theme (tối: hồng nhạt, chữ tối) thay vì đỏ cố định; ô chọn đang chọn trong danh sách tùy chọn dùng nền `--vgd-tint` đặc thay vì nâu trong suốt; chú thích nổi của cửa sổ Đổi tên đảo màu theo theme. Chưa xác minh trong SketchUp thật.
 

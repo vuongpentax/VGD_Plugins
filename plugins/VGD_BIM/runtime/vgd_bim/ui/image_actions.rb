@@ -27,6 +27,7 @@ module VGD
           @dialog.add_action_callback('image_delete') { |_ctx, pid| safely { image_delete(pid) } }
           @dialog.add_action_callback('image_location_delete') { |_ctx, pid| safely { image_delete(pid, :location) } }
           Images::EXTRA_KINDS.each { |kind| @dialog.add_action_callback("image_#{kind}_delete") { |_ctx, pid| safely { image_delete(pid, kind) } } }
+          @dialog.add_action_callback('image_edit_load') { |_ctx, payload| safely { image_edit_load(JSON.parse(payload)) } }
           @dialog.add_action_callback('image_full') { |_ctx, payload| safely { image_full(JSON.parse(payload)) } }
         end
 
@@ -286,6 +287,17 @@ module VGD
             items[pid.to_s] = url if url
           end
           emit('image_data', {items: items})
+        end
+
+        # Trình sửa ảnh ghi chú: gửi ảnh hiện có (đúng loại) dạng data URL để vẽ lên canvas không bị chặn như file:///.
+        # Lưu lại dùng chính image_set. payload: {'pid', 'kind'}.
+        def image_edit_load(payload)
+          check_model!
+          pid = known_pid!(payload['pid'])
+          kind = capture_kind!(payload['kind'])
+          url = Images.data_url(Images.path(@model, pid, kind))
+          raise 'Đối tượng chưa có ảnh để ghi chú.' unless url
+          emit('image_edit_data', {pid: pid, kind: kind.to_s, url: url})
         end
 
         # Mã đối tượng giao diện gửi lên phải là của một đối tượng đang có trong bảng.

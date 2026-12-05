@@ -1,0 +1,78 @@
+// Test giao diện: trình sửa / ghi chú ảnh (chuột phải ô ảnh → vẽ lên canvas → Lưu gửi image_set). Không có Ruby thật: kiểm tra các lệnh giao diện gửi đi.
+// Phần lưu file PNG và hiển thị lại trong SketchUp thật chưa xác minh.
+// Chạy: node dev/test_ui_image_editor.cjs (đặt VGD_PLAYWRIGHT_MODULE nếu cần; cần ruby để lấy dữ liệu thật)
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),{execFileSync}=require('child_process');
+const {chromium}=require(process.env.VGD_PLAYWRIGHT_MODULE || 'playwright');
+let failed=0;
+const ok=(cond,msg)=>{console.log((cond?'PASS  ':'FAIL  ')+msg);if(!cond){failed++;process.exitCode=1;}};
+const F=JSON.parse(execFileSync('ruby',[path.resolve(__dirname,'ui_fixture.rb')],{encoding:'utf8'}));
+const presets=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../runtime/vgd_bim/config/presets.json'),'utf8'));
+const config=(mode,o={})=>({mode,version:'1.1.0',language:'vi',file:'C:\\data\\images',app:{settings:{language:'vi',exclude_words:'tay nắm, handle'},dir:'C:\\data\\images',dir_exists:true,saved:true},preset_info:F.preset_info,table:{columns:F.columns,presets:F.presets,view:{}},fields:F.fields,categories:F.categories,units:F.units,methods:F.methods,presets,locale:F.vi,vi_en:null,scan_options:{scope:'model',faces:true},...o});
+const rows=[0,1,2].map(i=>({index:i,entity_type:'Nhóm',definition:'Cabinet',name:'Cab '+i,description:i===1?'cab nhỏ':'',lenX:1200,lenY:600,lenZ:800,areaXZ:0.96,areaXY:0.72,areaFace:2.1,areaProjected:1.5,volume:0.5,ifc:i?'':'IfcFurniture',tag:'',tag_group:'Phần thô',material:'',status:'new',owner:i?'':'Hafele',url:i?'':'https://vgd.vn/tu',size:'',price:i?null:2500000,total:i?null:2500000,locked:false,quantity:1,parents:[],parent:'',pid:900+i,has_image:i!==1,image_stamp:7,image_url:i!==1?`file:///C:/khong/co/${900+i}.png?v=7`:null}));
+const table=(o={})=>({columns:F.columns,presets:F.presets,groups:F.groups,statuses:F.statuses,options:{zoom:true,isolate:false,deep:false,projected:false,isolating:false},rows,selected:[],hint:null,view:{},choices:{tags:[],materials:[]},...o});
+const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+(async()=>{
+ const browser=await chromium.launch({headless:true,channel:process.env.VGD_BROWSER_CHANNEL||undefined,ignoreDefaultArgs:['--hide-scrollbars']}); // Playwright mặc định ẩn mọi thanh cuộn; bật lại để kiểm tra thật
+ try{
+  const page=await browser.newPage({viewport:{width:1100,height:800}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+
+  await page.addInitScript(()=>{try{localStorage.setItem('vgd.bim.tools.open',JSON.stringify({export:true,table:true,data:true,site:true,check:true}));}catch(_){}window.calls=[];window.sketchup=new Proxy({}, {get:(_,name)=>(...args)=>window.calls.push({name,args})})});
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../runtime/vgd_bim/html/index.html')).href);
+  const receive=(event,data)=>page.evaluate(([e,d])=>window.VGD.receive(e,d),[event,data]);
+  const calls=name=>page.evaluate(n=>window.calls.filter(c=>c.name===n).map(c=>({name:c.name,args:c.args})),name);
+  const last=async name=>{const c=await calls(name);return c.length?c[c.length-1]:null;};
+  await receive('config',config('table'));await receive('table',table());
+  const cell=i=>page.locator('.grid tbody tr').nth(i).locator('td[data-key="image"]');
+  const menuTexts=()=>page.locator('.ctx-menu button').allInnerTexts();
+  // Chuột phải vào ô ảnh có ảnh: có mục sửa; ô không có ảnh thì không.
+  await cell(0).click({button:'right'});
+  ok((await menuTexts()).includes('Sửa / ghi chú ảnh…'),'chuột phải ô có ảnh: có mục "Sửa / ghi chú ảnh…"');
+  await page.keyboard.press('Escape');await page.mouse.click(5,5);
+  await cell(1).click({button:'right'});
+  ok(!(await menuTexts()).includes('Sửa / ghi chú ảnh…'),'ô chưa có ảnh: không có mục sửa ảnh');
+  await page.mouse.click(5,5);
+  await cell(0).click({button:'right'});
+  await page.locator('.ctx-menu button',{hasText:'Sửa / ghi chú ảnh…'}).click();
+  const req=await last('image_edit_load');
+  ok(req&&JSON.parse(req.args[0]).pid===900&&JSON.parse(req.args[0]).kind==='full','mục sửa gửi image_edit_load đúng mã món và loại ảnh');
+  // Ruby gửi ảnh 400x300 màu xám; vẽ một nét và một khung rồi lưu.
+  const gray=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=300;const x=c.getContext('2d');x.fillStyle='#888';x.fillRect(0,0,400,300);return c.toDataURL('image/png');});
+  await receive('image_edit_data',{pid:900,kind:'full',url:gray});
+  await page.waitForSelector('.ied canvas');
+  ok(await page.evaluate(()=>{const c=document.querySelector('.ied canvas');return c.width===400&&c.height===300;}),'canvas có đúng cỡ ảnh gốc');
+  await page.locator('.ied-bar button',{hasText:'Lưu'}).click();
+  ok((await page.locator('#message').innerText()).includes('Chưa có ghi chú')&&!(await last('image_set')),'chưa vẽ gì thì bấm Lưu không ghi đè ảnh');
+  const box=await page.locator('.ied canvas').boundingBox();
+  await page.mouse.move(box.x+20,box.y+20);await page.mouse.down();await page.mouse.move(box.x+120,box.y+90);await page.mouse.up();
+  await page.locator('.ied-bar button',{hasText:'Khung'}).click();
+  await page.mouse.move(box.x+200,box.y+100);await page.mouse.down();await page.mouse.move(box.x+300,box.y+200);await page.mouse.up();
+  await page.locator('.ied-bar button',{hasText:'Hoàn tác'}).click();
+  await page.locator('.ied-bar button',{hasText:'Làm lại'}).click();
+  await page.locator('.ied-bar button',{hasText:'Chữ'}).click();
+  await page.mouse.click(box.x+50,box.y+250);await page.keyboard.type('Sửa ở đây');await page.keyboard.press('Enter');
+  const px=await page.evaluate(()=>{const c=document.querySelector('.ied canvas'),d=c.getContext('2d').getImageData(0,0,400,300).data;let red=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]<90&&d[i+2]<90)red++;return red;});
+  ok(px>100,'ghi chú (nét, khung, chữ) đã vẽ lên canvas');
+  await page.locator('.ied-bar button',{hasText:'Lưu'}).click();
+  const saved=await last('image_set');
+  const payload=saved&&JSON.parse(saved.args[0]);
+  ok(payload&&payload.pid===900&&!payload.kind&&payload.full.length>200,'Lưu gửi image_set với PNG đã ghi chú (ảnh chính, không kèm kind)');
+  const dims=await page.evaluate(async b64=>{const i=new Image();i.src='data:image/png;base64,'+b64;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,i.width,i.height).data;let red=0;for(let k=0;k<d.length;k+=4)if(d[k]>200&&d[k+1]<90&&d[k+2]<90)red++;return {w:i.width,h:i.height,red};},payload.full);
+  ok(dims.w===400&&dims.h===300&&dims.red>100,'PNG đã lưu giữ cỡ gốc và chứa ghi chú');
+  ok(await page.locator('.ied').count()===0,'đóng trình sửa sau khi lưu');
+  // Ảnh vị trí: gửi kind và Esc hủy không ghi.
+  await receive('image_edit_data',{pid:901,kind:'location',url:gray});
+  await page.waitForSelector('.ied canvas');
+  await page.keyboard.press('Escape');
+  ok(await page.locator('.ied').count()===0,'Esc đóng trình sửa không lưu');
+  await receive('image_edit_data',{pid:901,kind:'location',url:gray});
+  await page.waitForSelector('.ied canvas');
+  const b2=await page.locator('.ied canvas').boundingBox();
+  await page.mouse.move(b2.x+10,b2.y+10);await page.mouse.down();await page.mouse.move(b2.x+80,b2.y+80);await page.mouse.up();
+  await page.locator('.ied-bar button',{hasText:'Lưu'}).click();
+  const p2=JSON.parse((await last('image_set')).args[0]);
+  ok(p2.pid===901&&p2.kind==='location','ảnh vị trí: image_set mang kind=location');
+  ok(errors.length===0,'không có lỗi JS: '+errors.join('; '));
+ }finally{await browser.close();}
+ process.exit(failed?1:0);
+})();

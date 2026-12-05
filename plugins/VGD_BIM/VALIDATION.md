@@ -2,6 +2,14 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.10: đã kiểm tra tự động
+
+Trình sửa / ghi chú ảnh (`html/image_editor.js`, `UI::ImageActions#image_edit_load`).
+
+- Đã xác minh tự động (Chromium, không phải SketchUp): `dev/test_ui_image_editor.cjs` (mục menu chuột phải chỉ hiện khi ô có ảnh, gửi `image_edit_load`, canvas đúng cỡ gốc, vẽ nét / khung / chữ, hoàn tác, Lưu gửi `image_set` với PNG chứa ghi chú, ảnh vị trí gửi `kind`, Esc hủy, không lỗi JS); `test_ui_en`, `test_ui_context`, `test_ui_images` vẫn đạt; cú pháp Ruby đạt.
+- Chưa xác minh: đọc ảnh và ghi đè file PNG thật trong SketchUp (`image_edit_load`, `image_set`), nét vẽ bằng chuột thật trong `UI::HtmlDialog`, hiển thị lại ô ảnh sau khi lưu.
+- Lưu ý: `test_storage_replace.rb` và `test_xlsx_formulas.rb` báo lỗi cả trước thay đổi này (môi trường cloud: mã hóa US-ASCII, quyền root), không do thay đổi.
+
 ## Bản 1.1.2-beta.9: đã kiểm tra tự động
 
 Theme chung đầy đủ cho giao diện (`html/index.html`, `style.css`, `rename.css`, `app.js`, `tag_auto.js`).
