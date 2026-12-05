@@ -50,6 +50,31 @@ module VGD
           []
         end
 
+        # Đổi các <Filepath> của vật liệu theo bảng { đường dẫn cũ => đường dẫn mới }, chỉ thay đúng chữ cần đổi
+        # trong chuỗi XML gốc (không dựng lại XML nên giữ nguyên mọi phần khác). Trả về số đường dẫn đã đổi.
+        def relink(material, mapping)
+          xml = dictionary_value(material, 'Enscape.Material', 'MaterialData')
+          return 0 unless xml.is_a?(String)
+          count = 0
+          updated = xml.gsub(%r{(<Filepath>)([^<]*)(</Filepath>)}) do
+            head, old, tail = Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3)
+            new_path = mapping[unescape(old).strip]
+            next Regexp.last_match(0) unless new_path
+            count += 1
+            "#{head}#{escape(new_path)}#{tail}"
+          end
+          material.set_attribute('Enscape.Material', 'MaterialData', updated) if count.positive?
+          count
+        end
+
+        def unescape(text)
+          text.gsub('&lt;', '<').gsub('&gt;', '>').gsub('&quot;', '"').gsub('&apos;', "'").gsub('&amp;', '&')
+        end
+
+        def escape(text)
+          text.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+        end
+
         def dictionary_value(material, dictionary_name, key)
           dictionary = material.attribute_dictionary(dictionary_name)
           dictionary && dictionary[key]

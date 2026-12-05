@@ -8,7 +8,7 @@
   const statusNames = { OK: 'OK · Có', EMBEDDED: 'EMBEDDED · Trong SKP', MISSING: 'MISSING · Thiếu', UNKNOWN: 'UNKNOWN · Chưa rõ' };
   const summaryNames = { OK: 'Có', EMBEDDED: 'Trong SKP', MISSING: 'Thiếu', UNKNOWN: 'Chưa rõ' };
   const root = document.documentElement;
-  el('zipSwitch').addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); });
+  ['zipSwitch', 'relinkSwitch'].forEach((id) => el(id).addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); }));
   VGDTheme.start({ key: 'vgd-package-theme', button: el('themeButton') });
   window.VGDPack = {
     showScan(data) {
@@ -23,7 +23,7 @@
     showResearch(result) { el('message').textContent = `Đã xuất báo cáo chỉ đọc gồm ${result.entries} mục: ${result.path}`; },
     showMessage(message) { el('message').textContent = message; },
     showCollect(result) {
-      el('message').textContent = `Đã gom ${result.copied} file vào ${result.maps_dir}` + (result.missing ? `; bỏ qua ${result.missing} file thiếu` : '') + (result.zip ? `; zip: ${result.zip}` : '') + '.';
+      el('message').textContent = `Đã gom ${result.copied} file vào ${result.maps_dir}` + (result.missing ? `; bỏ qua ${result.missing} file thiếu` : '') + (result.relinked != null ? `; đã đổi ${result.relinked} đường dẫn Enscape` : '') + (result.zip ? `; zip: ${result.zip}` : '') + '. Nhớ lưu model (Ctrl+S).';
     },
     showError(message) { el('message').textContent = `Có lỗi xảy ra: ${message}`; }
   };

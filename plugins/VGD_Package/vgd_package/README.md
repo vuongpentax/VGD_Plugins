@@ -1,6 +1,8 @@
-# VGD Package 0.2.0-beta.2 — Bản thử
+# VGD Package 0.2.0-beta.3 — Bản thử
 
-**0.2.0-beta.2 (nút Collect; beta.1 + thêm test giao diện Chromium).** Thêm nút **Collect**: gom texture của model vào thư mục `maps` do người dùng chọn (kèm tùy chọn xuất `maps.zip` để gửi sang máy khác). Gom gồm: texture màu nền và PBR của SketchUp, texture nhúng trong .skp (xuất ra file), file map phụ Enscape (đường dẫn trong `Enscape.Material`) và ảnh map phụ Enscape nhúng (`Enscape.TextureData`). Có file `maps/_vgd_collect.json` ghi danh sách. Quy tắc: file trùng tên trong `maps` bị ghi đè; nếu hai file *khác nội dung* trùng tên thì hỏi ghi đè hay thêm số thứ tự; file thiếu trên máy này được bỏ qua và báo. **Không sửa model và chưa đổi đường dẫn map Enscape**: chưa chứng minh được Enscape tải lại map khi đổi đường dẫn, nên bước đó chờ có người thử với Enscape thật. Texture của SketchUp nằm sẵn trong file .skp nên không cần đổi đường dẫn. Kiểm tra tự động: `ruby test/test_collect.rb` (dữ liệu giả, cấu trúc Enscape dựng theo `research/PHASE0_ENSCAPE_FINDINGS.md`), `ruby test/test_scan.rb`, `ruby test/test_reload.rb`, `node test/test_dialog.cjs` (Chromium: nút Collect, công tắc zip, không có thanh cuộn dọc). **Chưa thử trong SketchUp thật, chưa thử với Enscape thật.** Bản thử, chưa phát hành.
+**0.2.0-beta.3 (bộ cài hoàn chỉnh hơn).** Thêm **nút trên thanh công cụ `VGD PKG`** (icon `package.svg`): bấm khi hộp thoại đóng thì mở, bấm lại thì đóng; menu Extensions → VGD → VGD Package → Mở VGD Package dùng cùng lệnh. Menu và thanh công cụ chỉ có hiệu lực sau khi mở lại SketchUp. **Collect** nay có hai công tắc: *Đổi đường dẫn map Enscape về maps/* (mặc định bật) và *Xuất thêm file zip (kèm file .skp)*. Gom file vào `maps/` như cũ (texture SketchUp, texture nhúng, map phụ Enscape và ảnh Enscape nhúng; file trùng tên bị ghi đè, khác nội dung thì hỏi). Khi bật đổi đường dẫn, các `<Filepath>` của Enscape trong model thành `maps/<tên file>` (một bước Ctrl+Z; chỉ thay đúng chữ đường dẫn, giữ nguyên phần XML khác); file thiếu giữ nguyên. Khi xuất zip, `maps.zip` chứa bản sao .skp (đã đổi đường dẫn) cạnh thư mục `maps/`, giải nén ra là mở được. Texture SketchUp nằm sẵn trong .skp nên không đổi. **Chưa kiểm chứng:** Enscape có đọc đường dẫn tương đối `maps/...` hay không (chưa thử với Enscape thật; nên thử trên bản sao model), chưa thử trong SketchUp thật. Kiểm tra tự động: `ruby test/test_collect.rb` (27), `ruby test/test_reload.rb` (11), `ruby test/test_scan.rb` (17), `node test/test_dialog.cjs` (12, Chromium). Bản thử, chưa phát hành.
+
+Trước đó, **0.2.0-beta.2/1 (nút Collect, chưa đổi đường dẫn)**: gom file vào `maps/` và zip.
 
 Trước đó, **0.1.9 (theme chung đầy đủ)**, chỉ đổi giao diện; chi tiết bên dưới.
 
@@ -14,7 +16,7 @@ Plugin độc lập cho SketchUp 2022 trở lên. Phiên bản này có lớp nh
 
 ## Cài đặt
 
-Cài gói RBZ 0.2.0-beta.2 qua Extension Manager (bản 0.1.3 đã xác minh riêng; từ 0.1.9 trở đi chưa xác minh trong SketchUp); artifact không nằm trong thư mục source này. Mở tại Extensions → VGD → VGD Package → Mở VGD Package.
+Cài gói RBZ 0.2.0-beta.3 qua Extension Manager (bản 0.1.3 đã xác minh riêng; từ 0.1.9 trở đi chưa xác minh trong SketchUp); artifact không nằm trong thư mục source này. Mở tại Extensions → VGD → VGD Package → Mở VGD Package.
 
 ## Chức năng hiện tại
 

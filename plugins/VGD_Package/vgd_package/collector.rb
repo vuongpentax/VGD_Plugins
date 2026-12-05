@@ -23,10 +23,11 @@ module VGD
           sketchup_items(material, tmpdir, items)
           enscape_items(material, model, tmpdir, items)
         end
+        refs = items.select { |item| item[:origin] == 'enscape' && item[:status] == 'OK' }
         items = items.uniq { |item| [item[:source].downcase] }
         found = items.select { |item| item[:status] == 'OK' }
         {
-          items: items, tmpdir: tmpdir,
+          items: items, refs: refs, tmpdir: tmpdir,
           missing: items.reject { |item| item[:status] == 'OK' },
           conflicts: find_conflicts(found),
           total_bytes: found.sum { |item| File.size(item[:source]) }
@@ -38,7 +39,9 @@ module VGD
       end
 
       # on_conflict: :overwrite (ghi đè file trùng tên) hoặc :rename (thêm _2, _3...)
-      def run(plan, dest_dir, on_conflict: :overwrite, zip: false)
+      # relink: model => đổi đường dẫn map Enscape trong model thành `maps/<tên file>` (một bước Ctrl+Z; chưa kiểm chứng với Enscape thật).
+      # zip: gói `maps/` (và bản sao .skp đã đổi đường dẫn nếu có model) thành maps.zip.
+      def run(plan, dest_dir, on_conflict: :overwrite, zip: false, relink: nil)
         maps_dir = File.join(dest_dir, FOLDER)
         FileUtils.mkdir_p(maps_dir)
         used = {}
@@ -52,14 +55,47 @@ module VGD
         manifest = File.join(maps_dir, MANIFEST)
         File.write(manifest, JSON.pretty_generate(manifest_data(entries)), encoding: 'UTF-8')
         result = { maps_dir: maps_dir, copied: entries.count { |e| e[:file] }, missing: plan[:missing].size, manifest: manifest }
+        result[:relinked] = relink_model(relink, plan[:refs], entries) if relink
         if zip
           files = entries.map { |e| e[:file] }.compact.uniq + [MANIFEST]
-          result[:zip] = ZipWriter.write(File.join(dest_dir, "#{FOLDER}.zip"),
-                                         files.map { |name| ["#{FOLDER}/#{name}", File.join(maps_dir, name)] })
+          zip_entries = files.map { |name| ["#{FOLDER}/#{name}", File.join(maps_dir, name)] }
+          if relink
+            skp = File.join(plan[:tmpdir], skp_name(relink))
+            relink.save_copy(skp)
+            zip_entries.unshift([File.basename(skp), skp])
+          end
+          result[:zip] = ZipWriter.write(File.join(dest_dir, "#{FOLDER}.zip"), zip_entries)
         end
         result
       ensure
         discard(plan)
+      end
+
+      # Đổi đường dẫn map Enscape của mọi vật liệu đã gom thành `maps/<tên>`. Trả về số đường dẫn đã đổi.
+      def relink_model(model, refs, entries)
+        names = entries.each_with_object({}) { |e, h| h[e[:source].downcase] = e[:file] if e[:file] }
+        by_material = refs.group_by { |ref| ref[:material_object] }
+        changed = 0
+        model.start_operation('VGD Package: Collect', true)
+        begin
+          by_material.each do |material, list|
+            mapping = list.each_with_object({}) do |ref, h|
+              file = names[ref[:source].downcase]
+              h[ref[:original].strip] = "#{FOLDER}/#{file}" if file
+            end
+            changed += Adapters::EnscapeFiles.relink(material, mapping)
+          end
+          model.commit_operation
+        rescue StandardError
+          model.abort_operation
+          raise
+        end
+        changed
+      end
+
+      def skp_name(model)
+        path = model.path.to_s
+        path.empty? ? 'VGD_Package_model.skp' : File.basename(path.tr('\\', '/'))
       end
 
       def sketchup_items(material, tmpdir, items)
@@ -82,7 +118,7 @@ module VGD
           source = resolve(ref[:path], model)
           status = source ? 'OK' : 'MISSING'
           found_names << base_name(ref[:path]).downcase if source
-          items << { origin: 'enscape', material: ref[:material_name], channel: ref[:channel],
+          items << { origin: 'enscape', material: ref[:material_name], material_object: material, channel: ref[:channel],
                      original: ref[:path], source: (source || ref[:path]), status: status }
         end
         Adapters::EnscapeFiles.embedded_images(material).each do |image|

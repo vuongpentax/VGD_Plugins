@@ -24,11 +24,12 @@ const check = (name, ok) => { ok ? pass++ : fail.push(name); console.log(`${ok ?
   const sw = await page.locator('#zipSwitch').boundingBox();
   check('công tắc cỡ chuẩn 40 x 22', Math.round(sw.width) === 40 && Math.round(sw.height) === 22);
   await page.locator('.action-button', { hasText: 'Collect' }).click();
-  check('Collect (zip tắt) gửi "false"', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["collect","false"]');
+  check('công tắc đổi đường dẫn mặc định bật', (await page.getAttribute('#relinkSwitch', 'aria-checked')) === 'true');
+  check('Collect (zip tắt, đổi đường dẫn bật) gửi false, true', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["collect","false","true"]');
   await page.click('#zipSwitch');
   check('bấm công tắc → bật', (await page.getAttribute('#zipSwitch', 'aria-checked')) === 'true');
   await page.locator('.action-button', { hasText: 'Collect' }).click();
-  check('Collect (zip bật) gửi "true"', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["collect","true"]');
+  check('Collect (zip bật) gửi true, true', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["collect","true","true"]');
   await page.evaluate(() => window.VGDPack.showCollect({ copied: 5, missing: 2, maps_dir: 'D:/p/maps', zip: 'D:/p/maps.zip' }));
   const msg = await page.textContent('#message');
   check('hiện kết quả gom', msg.includes('5 file') && msg.includes('D:/p/maps') && msg.includes('2 file thiếu') && msg.includes('maps.zip'));

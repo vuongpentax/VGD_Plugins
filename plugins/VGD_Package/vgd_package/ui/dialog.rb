@@ -19,11 +19,16 @@ module VGD
         @dialog.set_file(File.join(ROOT, 'ui', 'dialog.html'))
         @dialog.add_action_callback('scan') { |_context| scan_project }
         @dialog.add_action_callback('inspectEnscape') { |_context| inspect_enscape }
-        @dialog.add_action_callback('collect') { |_context, zip| collect(zip.to_s == 'true') }
+        @dialog.add_action_callback('collect') { |_context, zip, relink| collect(zip.to_s == 'true', relink.to_s == 'true') }
         @dialog.add_action_callback('close') { |_context| @dialog.close }
         @dialog.show
       rescue StandardError => e
         ::UI.messagebox("VGD Package không thể mở giao diện.\n#{e.message}")
+      end
+
+      # Nút toolbar: đang đóng thì mở, đang mở thì đóng.
+      def toggle
+        dialog_open? ? close_dialog : show
       end
 
       def dialog_open?
@@ -54,8 +59,8 @@ module VGD
         show_error(e)
       end
 
-      # Gom texture vào <thư mục chọn>/maps (+ maps.zip nếu chọn). Không sửa model.
-      def collect(zip)
+      # Gom texture vào <thư mục chọn>/maps (+ maps.zip nếu chọn). Có chọn relink thì đổi đường dẫn map Enscape trong model thành maps/<tên> (Ctrl+Z được).
+      def collect(zip, relink)
         model = Sketchup.active_model
         plan = Collector.plan(model)
         return notify(plan, 'Không có texture nào để gom.') if plan[:items].empty?
@@ -65,11 +70,13 @@ module VGD
         sketch = format('%.1f', plan[:total_bytes] / 1_048_576.0)
         question = "Gom #{plan[:items].size - plan[:missing].size} file (#{sketch} MB) vào:\n#{File.join(dir, Collector::FOLDER)}" \
                    "#{zip ? "\nvà tạo #{Collector::FOLDER}.zip" : ''}\n\n#{plan[:missing].size} file bị thiếu trên máy này sẽ được bỏ qua." \
-                   "\nFile cùng tên trong thư mục maps sẽ bị ghi đè."
+                   "\nFile cùng tên trong thư mục maps sẽ bị ghi đè." \
+                   "#{relink ? "\n\nĐường dẫn map Enscape trong model sẽ đổi thành maps/<tên file> (hoàn tác bằng Ctrl+Z). Chưa kiểm chứng với Enscape thật; nên thử trên bản sao model." : ''}" \
+                   "#{relink && start && File.expand_path(dir) != File.expand_path(start) ? "\n\nLƯU Ý: thư mục này khác thư mục chứa file .skp, nên trên máy này Enscape sẽ không thấy maps/. Bản zip thì đúng." : ''}"
         return Collector.discard(plan) unless ::UI.messagebox(question, ::MB_OKCANCEL) == ::IDOK
         mode = conflict_mode(plan)
         return Collector.discard(plan) unless mode
-        result = Collector.run(plan, dir, on_conflict: mode, zip: zip)
+        result = Collector.run(plan, dir, on_conflict: mode, zip: zip, relink: relink ? model : nil)
         @dialog.execute_script("window.VGDPack.showCollect(#{JSON.generate(result)})")
       rescue StandardError => e
         Collector.discard(plan)

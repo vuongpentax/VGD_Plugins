@@ -34,8 +34,16 @@ class FakeMaterial
   attr_reader :name, :texture
   def initialize(name, texture: nil, dicts: {}); @name = name; @texture = texture; @dicts = dicts; end
   def attribute_dictionary(n); @dicts[n] && FakeDict.new(@dicts[n]); end
+  def set_attribute(d, k, v); @dicts[d][k] = v; end
 end
-FakeModel = Struct.new(:path, :materials)
+class FakeModel
+  attr_reader :path, :materials, :ops
+  def initialize(path, materials); @path = path; @materials = materials; @ops = []; end
+  def start_operation(*); @ops << :start; end
+  def commit_operation; @ops << :commit; end
+  def abort_operation; @ops << :abort; end
+  def save_copy(to); File.binwrite(to, "SKP:#{@materials.map { |m| m.attribute_dictionary('Enscape.Material') && m.attribute_dictionary('Enscape.Material')['MaterialData'] }.join('|')}"); end
+end
 
 def enscape_xml(channels)
   nodes = channels.map { |tag, path| "<#{tag}><Filepath>#{path}</Filepath></#{tag}>" }.join
@@ -96,6 +104,26 @@ Dir.mktmpdir do |root|
   check 'run :rename: giữ cả hai file wood', File.binread(File.join(out2, 'maps', 'wood.jpg')) == 'WOOD-A' && File.binread(File.join(out2, 'maps', 'wood_2.jpg')) == 'WOOD-B'
   VGD::Pack::Collector.run(VGD::Pack::Collector.plan(model), out2, on_conflict: :overwrite)
   check 'chạy lại vào cùng thư mục: không lỗi', File.exist?(File.join(out2, 'maps', 'wood.jpg'))
+  # Đổi đường dẫn Enscape + zip kèm .skp
+  out3 = File.join(root, 'out3'); Dir.mkdir(out3)
+  m4 = FakeMaterial.new('Dùng chung', dicts: { 'Enscape.Material' => { 'MaterialData' => enscape_xml('RoughnessTexture' => 'rough.png') } })
+  rmodel = FakeModel.new(skp, [m1, m4])
+  rplan = VGD::Pack::Collector.plan(rmodel)
+  rres = VGD::Pack::Collector.run(rplan, out3, zip: true, relink: rmodel)
+  after = m1.attribute_dictionary('Enscape.Material')['MaterialData']
+  check 'relink: đổi đường dẫn tồn tại về maps/<tên>', after.include?('<Filepath>maps/rough.png</Filepath>') && after.include?('<Filepath>maps/mask.png</Filepath>')
+  check 'relink: giữ nguyên đường dẫn thiếu và phần XML khác', after.include?('C:\\missing\\bump.jpg') && after.include?('<BumpMapType>Normal</BumpMapType>')
+  check 'relink: vật liệu dùng chung file cũng được đổi', m4.attribute_dictionary('Enscape.Material')['MaterialData'].include?('maps/rough.png') && rres[:relinked] == 3
+  check 'relink: gói trong một bước hoàn tác', rmodel.ops == [:start, :commit]
+  if system('which unzip > /dev/null 2>&1')
+    Dir.mktmpdir do |x|
+      system('unzip', '-q', File.join(out3, 'maps.zip'), '-d', x)
+      check 'zip: có file .skp đã đổi đường dẫn cạnh thư mục maps', File.read(File.join(x, 'room.skp')).include?('maps/rough.png') && File.file?(File.join(x, 'maps', 'rough.png'))
+    end
+  end
+  check 'relink: bảng rỗng không đổi gì', VGD::Pack::Adapters::EnscapeFiles.relink(m1, {}) == 0
+  x_material = FakeMaterial.new('Ký tự', dicts: { 'Enscape.Material' => { 'MaterialData' => enscape_xml('MaskTexture' => 'D:\\a&amp;b\\m.png') } })
+  check 'relink: đường dẫn có &amp; so khớp đúng', VGD::Pack::Adapters::EnscapeFiles.relink(x_material, 'D:\\a&b\\m.png' => 'maps/m.png') == 1 && x_material.attribute_dictionary('Enscape.Material')['MaterialData'].include?('<Filepath>maps/m.png</Filepath>')
   empty = VGD::Pack::Collector.plan(FakeModel.new('', []))
   check 'model không texture: plan rỗng', empty[:items].empty? && empty[:conflicts].empty?
   VGD::Pack::Collector.discard(empty)

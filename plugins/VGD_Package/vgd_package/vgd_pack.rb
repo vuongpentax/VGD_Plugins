@@ -15,7 +15,7 @@ end
 
 module VGD
   module Pack
-    PLUGIN_VERSION = '0.2.0-beta.2'.freeze unless const_defined?(:PLUGIN_VERSION)
+    PLUGIN_VERSION = '0.2.0-beta.3'.freeze unless const_defined?(:PLUGIN_VERSION)
     ROOT = File.dirname(__FILE__.dup.force_encoding(Encoding::UTF_8)).freeze unless const_defined?(:ROOT)
 
     # Danh sách file nạp, dùng chung cho lúc khởi động và lúc "Tải lại code".
@@ -58,7 +58,16 @@ module VGD
         ::UI.messagebox('VGD Package cần SketchUp 2022 trở lên.')
       else
         menu = ::VGD.menu.add_submenu('VGD Package')
-        menu.add_item('Mở VGD Package') { UI.show }
+        command = ::UI::Command.new('Mở VGD Package') { UI.toggle }
+        command.small_icon = command.large_icon = File.join(ROOT, 'package.svg')
+        command.tooltip = 'VGD Package'
+        command.status_bar_text = 'Quét texture, gom texture và map Enscape vào thư mục maps (bấm lần nữa để đóng).'
+        command.set_validation_proc { UI.dialog_open? ? ::MF_CHECKED : ::MF_UNCHECKED }
+        menu.add_item(command)
+        toolbar = ::UI::Toolbar.new('VGD PKG')
+        toolbar.add_item(command)
+        toolbar.restore
+        toolbar.show if toolbar.get_last_state == ::TB_NEVER_SHOWN # lần đầu cài: hiện sẵn thanh công cụ
         menu.add_item('Tải lại code') { reload }
       end
       file_loaded(__FILE__)
