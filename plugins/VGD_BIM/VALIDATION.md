@@ -2,6 +2,10 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2 (chốt)
+
+Giống mã 1.1.2-beta.14, chỉ đổi số phiên bản. Các mục "chưa xác minh trong SketchUp thật" ở các bản beta bên dưới vẫn còn hiệu lực.
+
 ## Bản 1.1.2-beta.14: đã kiểm tra tự động
 
 Kiểu nét chỉ còn biểu tượng. Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (danh sách không có chữ, tên nằm ở tooltip). Chưa xác minh trong SketchUp thật.

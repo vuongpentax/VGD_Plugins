@@ -1,4 +1,6 @@
-# VGD BIM 1.1.2-beta.13
+# VGD BIM 1.1.2
+
+**1.1.2 (bản ổn định).** Chốt từ 1.1.2-beta.14, không đổi mã so với beta.14. Gồm toàn bộ thay đổi từ beta.1 đến beta.14 bên dưới (đáng chú ý: menu chuột phải của bảng, hai cột Cao độ và nhập cao độ để dời món, theme chung, trình sửa / ghi chú ảnh). Các phần chưa xác minh trong SketchUp thật xem `VALIDATION.md`.
 
 **1.1.2-beta.14 (kiểu nét chỉ còn biểu tượng).** Danh sách Kiểu nét chỉ hiện nét mẫu, không còn chữ (tên hiện khi rê chuột).
 
