@@ -353,6 +353,7 @@ function rowMenu(e,row,td,col,host){
     {sep:true},
     {text:'Chụp lại ảnh',disabled:captureState.busy,fn:()=>runCapture(targets,false,undefined,kindArg)},
   ];
+  if(imgKind&&row.pid&&members.length===1&&row[imgField(imgKind).has])entries.push({text:'Sửa / ghi chú ảnh…',fn:()=>call('image_edit_load',JSON.stringify({pid:row.pid,kind:imgKind}))});
   if(imgKind&&row.pid&&members.length===1)entries.push({text:'Dán ảnh từ clipboard',fn:()=>guarded(pasteImageFromClipboard(row.pid,imgKind))});
   if(row.url)entries.push({text:'Mở link',fn:()=>call('open_url',row.url)});
   entries.push({sep:true},{text:'Chọn các dòng cùng giá trị ô này',disabled:!sameKey||!value,fn:()=>pickRows([...new Set(tableState.shownRows.filter(r=>valueOf(r)===value).flatMap(membersOf))],'')});
@@ -2393,6 +2394,7 @@ window.VGD={receive(event,data){
   if(event==='preview_done')receivePreviewDone(data);
   if(event==='image_data')receiveImageData(data);
   if(event==='clipboard_image')receiveClipboardImage(data);
+  if(event==='image_edit_data')openImageEditor(data);
   if(event==='paste_keys'&&imagesState.keysDone)imagesState.keysDone(!!data.ok);
   if(event==='tag_rules')receiveTagRules(data);
   if(event==='tag_auto_plan')receiveTagAutoPlan(data);

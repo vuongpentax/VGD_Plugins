@@ -1,5 +1,10 @@
 # VGD_BIM 1.1.2
 
+- **Kiểu nét chỉ còn biểu tượng (beta.14):** danh sách Kiểu nét hiện nét mẫu, không chữ.
+- **Ghi chú ảnh: kiểu nét và thanh công cụ gọn (beta.13):** Liền / Nét đứt / Chấm / Gạch-chấm / Gạch-chấm-chấm cho đường, mũi tên, bút, khung, tròn; hàng biểu tượng + hàng tùy chọn.
+- **Ghi chú ảnh nâng cấp (beta.12):** công cụ Chọn (dời, đổi cỡ, đổi màu, xóa từng ghi chú), Đường thẳng, Tô sáng, Số bước tự tăng, Làm mờ; Hoàn tác / Làm lại cho mọi thao tác.
+- **Nút Mở thư mục ảnh (beta.11):** sáng ngay sau lần chụp ảnh đầu tiên, không cần mở lại bảng.
+- **Ghi chú trực tiếp trên ảnh (beta.10):** chuột phải ô ảnh → Sửa / ghi chú ảnh…; vẽ bút, mũi tên, khung, tròn, chữ; Lưu ghi đè ảnh (không giữ bản gốc), ô ảnh và file xuất thấy ghi chú ngay.
 - **Theme chung đầy đủ (beta.9):** nạp `vgd-controls.css` + `body.vgd-ui`; nút gạt / ô tick dùng class chung (`vgd-switch`, `vgd-checkbox`); hết mã màu hex trong `style.css` và `rename.css` (trừ bóng đổ, lớp phủ mờ, nền caro). Nút Xóa dùng `--vgd-danger`, ô đang chọn dùng `--vgd-tint`, chú thích nổi của Đổi tên đảo màu theo theme.
 - **Sửa đổ tag trong group (beta.8):** công cụ hút / đổ tag đổ được lên group con khi đang mở sửa một group (trước đó bấm không có phản ứng); không đổ nhầm đối tượng nằm ngoài group đang mở.
 - **Nhập cao độ để dời món (beta.7):** hai cột Cao độ gốc trục nhập được (nhấp đúp, gõ số theo đơn vị của bảng, Enter): món được dời lên / xuống tới đúng cao độ so với cốt 0 hoặc so với sàn tầng đã gán. Chỉ đổi Z; một bước Ctrl+Z; bỏ qua và báo món khóa, món trong group nhiều bản sao; từ 20 món hỏi xác nhận; Esc / bấm ra ngoài là hủy.

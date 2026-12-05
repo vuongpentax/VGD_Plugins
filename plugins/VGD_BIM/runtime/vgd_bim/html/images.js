@@ -251,6 +251,7 @@ function imagesProgress(data){
 }
 function imagesDone(data){
   captureState.busy=false;syncBusy();
+  if(data.ok>0&&config&&config.app&&config.app.saved&&!config.app.dir_exists){config.app.dir_exists=true;if(openPanel==='preset-panel')presetPanel($('preset-panel'));} // chụp được ảnh thì thư mục ảnh đã được tạo: nút Mở thư mục ảnh sáng ngay
   const head=data.cancelled?`Đã dừng: chụp được ${data.ok}/${data.total} ảnh.`:`Đã chụp ${data.ok}/${data.total} ảnh.`;
   const note=(data.notes&&data.notes.length)?` Lưu ý: ${data.notes.join('; ')}.`:'';
   message((data.errors.length?`${head} Lỗi: ${data.errors.join(' | ')}`:head)+note,data.errors.length>0&&data.ok===0);

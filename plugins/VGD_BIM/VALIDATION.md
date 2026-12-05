@@ -2,6 +2,34 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2 (chốt)
+
+Giống mã 1.1.2-beta.14, chỉ đổi số phiên bản. Các mục "chưa xác minh trong SketchUp thật" ở các bản beta bên dưới vẫn còn hiệu lực.
+
+## Bản 1.1.2-beta.14: đã kiểm tra tự động
+
+Kiểu nét chỉ còn biểu tượng. Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (danh sách không có chữ, tên nằm ở tooltip). Chưa xác minh trong SketchUp thật.
+
+## Bản 1.1.2-beta.13: đã kiểm tra tự động
+
+Kiểu nét và thanh công cụ gọn của trình ghi chú ảnh. Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (danh sách 5 kiểu nét, ẩn / hiện theo công cụ, chọn Nét đứt thì đường vẽ ra nhiều đoạn rời), `test_ui_en`, `test_ui_images`; xem ảnh chụp màn hình thanh công cụ trong Chromium. Chưa xác minh: hiển thị trong `UI::HtmlDialog` của SketchUp thật, kiểu Chấm / Gạch-chấm với nét rất mảnh hoặc rất dày.
+
+## Bản 1.1.2-beta.12: đã kiểm tra tự động
+
+Trình ghi chú ảnh nâng cấp (`html/image_editor.js`). Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (số bước, tô sáng, chọn và dời, đổi màu, xóa, hoàn tác, làm mờ kéo không lỗi, Lưu gửi `image_set`), `test_ui_en`. Chưa có test tự động cho: kéo góc đổi cỡ, phím Delete / Ctrl+Z, hiệu ứng mosaic có đủ mờ (chỉ kiểm tra không lỗi). Chưa xác minh trong SketchUp thật.
+
+## Bản 1.1.2-beta.11: đã kiểm tra tự động
+
+Nút Mở thư mục ảnh sáng sau lần chụp đầu (`imagesDone` ở `html/images.js`). Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (nút mờ khi chưa có thư mục, sáng sau `images_done` có ảnh). Chưa xác minh trong SketchUp thật.
+
+## Bản 1.1.2-beta.10: đã kiểm tra tự động
+
+Trình sửa / ghi chú ảnh (`html/image_editor.js`, `UI::ImageActions#image_edit_load`).
+
+- Đã xác minh tự động (Chromium, không phải SketchUp): `dev/test_ui_image_editor.cjs` (mục menu chuột phải chỉ hiện khi ô có ảnh, gửi `image_edit_load`, canvas đúng cỡ gốc, vẽ nét / khung / chữ, hoàn tác, Lưu gửi `image_set` với PNG chứa ghi chú, ảnh vị trí gửi `kind`, Esc hủy, không lỗi JS); `test_ui_en`, `test_ui_context`, `test_ui_images` vẫn đạt; cú pháp Ruby đạt.
+- Chưa xác minh: đọc ảnh và ghi đè file PNG thật trong SketchUp (`image_edit_load`, `image_set`), nét vẽ bằng chuột thật trong `UI::HtmlDialog`, hiển thị lại ô ảnh sau khi lưu.
+- Lưu ý: `test_storage_replace.rb` và `test_xlsx_formulas.rb` báo lỗi cả trước thay đổi này (môi trường cloud: mã hóa US-ASCII, quyền root), không do thay đổi.
+
 ## Bản 1.1.2-beta.9: đã kiểm tra tự động
 
 Theme chung đầy đủ cho giao diện (`html/index.html`, `style.css`, `rename.css`, `app.js`, `tag_auto.js`).

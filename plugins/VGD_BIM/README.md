@@ -1,4 +1,16 @@
-# VGD BIM 1.1.2-beta.9
+# VGD BIM 1.1.2
+
+**1.1.2 (bản ổn định).** Chốt từ 1.1.2-beta.14, không đổi mã so với beta.14. Gồm toàn bộ thay đổi từ beta.1 đến beta.14 bên dưới (đáng chú ý: menu chuột phải của bảng, hai cột Cao độ và nhập cao độ để dời món, theme chung, trình sửa / ghi chú ảnh). Các phần chưa xác minh trong SketchUp thật xem `VALIDATION.md`.
+
+**1.1.2-beta.14 (kiểu nét chỉ còn biểu tượng).** Danh sách Kiểu nét chỉ hiện nét mẫu, không còn chữ (tên hiện khi rê chuột).
+
+**1.1.2-beta.13 (ghi chú ảnh: kiểu nét, thanh công cụ gọn).** Đường, mũi tên, bút, khung và hình tròn có thêm **Kiểu nét**: Liền, Nét đứt, Chấm, Gạch-chấm, Gạch-chấm-chấm (danh sách có xem trước từng kiểu; đang chọn một ghi chú thì đổi kiểu nét của chính ghi chú đó). Thanh công cụ gọn lại: hàng trên chỉ có biểu tượng công cụ (tên hiện khi rê chuột) và nút hoàn tác / làm lại / xóa / Lưu / Hủy; hàng dưới là tùy chọn (màu, độ dày, kiểu nét), kiểu nét tự ẩn khi công cụ không có nét viền. Giữ 10 công cụ cần thiết, chưa thêm bong bóng chú thích, cắt, phóng to, nhãn dán (xem ShareX). Chưa thử trong SketchUp thật.
+
+**1.1.2-beta.12 (ghi chú ảnh nâng cấp).** Trình sửa ảnh thêm công cụ **Chọn** (bấm một ghi chú để kéo dời, kéo góc / đầu mút để đổi cỡ, đổi màu và độ dày, phím Delete hoặc nút **Xóa ghi chú chọn** để xóa từng cái), **Đường thẳng**, **Tô sáng** (bán trong suốt), **Số bước** (①②③ tự tăng theo thứ tự vẽ) và **Làm mờ** (mosaic, để che thông tin). Hoàn tác / làm lại (Ctrl+Z, Ctrl+Y) áp cho mọi thao tác kể cả dời, đổi cỡ, đổi màu. Ý tưởng tham khảo cách làm của các công cụ chụp / ghi chú màn hình như ShareX, mã tự viết. Làm mờ chỉ thấy rõ sau khi Lưu; ghi chú đã lưu vào ảnh thì không sửa lại từng cái được nữa. Chưa thử trong SketchUp thật.
+
+**1.1.2-beta.11 (nút Mở thư mục ảnh).** Sau lần chụp ảnh đầu tiên của một file, nút **↗ Mở thư mục ảnh** sáng ngay, không cần tắt mở lại bảng. Chưa thử trong SketchUp thật.
+
+**1.1.2-beta.10 (ghi chú trực tiếp trên ảnh).** Chuột phải vào một ô ảnh đã có ảnh (cột Ảnh, Ảnh vị trí, Ảnh 3, Ảnh 4) → **Sửa / ghi chú ảnh…** mở trình sửa ngay trong cửa sổ: bút, mũi tên, khung, hình tròn, chữ, chọn màu và độ dày, hoàn tác / làm lại, xóa hết ghi chú. **Lưu (ghi đè ảnh)** gộp ghi chú vào ảnh (giữ cỡ gốc) và ghi đè file ảnh cũ (chủ dự án chọn không giữ bản gốc), nên ô ảnh, xuất Excel và PDF đều thấy ghi chú. Chụp lại ảnh (↻) sẽ mất ghi chú. Chưa thử trong SketchUp thật.
 
 **1.1.2-beta.9 (theme chung đầy đủ).** Giao diện Bảng khối lượng nạp bộ điều khiển chung `vgd-theme/vgd-controls.css` và dùng `body.vgd-ui`: nút gạt và ô tick lấy kiểu từ bộ chung (nút gạt 40 × 22, hiệu ứng 180 ms, ô tick 15 × 15), thanh cuộn dọc ẩn do bộ chung quản. Không còn mã màu hex trong `style.css`, `rename.css` (trừ bóng đổ, lớp phủ mờ và nền caro). Hai chỗ nhìn hơi khác: nút / viền Xóa (danger) dùng màu `--vgd-danger` của theme (tối: hồng nhạt, chữ tối) thay vì đỏ cố định; ô chọn đang chọn trong danh sách tùy chọn dùng nền `--vgd-tint` đặc thay vì nâu trong suốt; chú thích nổi của cửa sổ Đổi tên đảo màu theo theme. Chưa xác minh trong SketchUp thật.
 
