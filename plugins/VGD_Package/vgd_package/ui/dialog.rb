@@ -20,6 +20,7 @@ module VGD
         @dialog.add_action_callback('scan') { |_context| scan_project }
         @dialog.add_action_callback('inspectEnscape') { |_context| inspect_enscape }
         @dialog.add_action_callback('collect') { |_context, zip, relink| collect(zip.to_s == 'true', relink.to_s == 'true') }
+        @dialog.add_action_callback('resolve') { |_context, subfolders| resolve_missing(subfolders.to_s == 'true') }
         @dialog.add_action_callback('close') { |_context| @dialog.close }
         @dialog.show
       rescue StandardError => e
@@ -80,6 +81,23 @@ module VGD
         @dialog.execute_script("window.VGDPack.showCollect(#{JSON.generate(result)})")
       rescue StandardError => e
         Collector.discard(plan)
+        show_error(e)
+      end
+
+      # Tìm map Enscape thiếu trong thư mục người dùng chọn (thường là thư mục maps vừa giải nén) và nối lại.
+      def resolve_missing(subfolders)
+        model = Sketchup.active_model
+        start = model.path.to_s.empty? ? nil : File.dirname(model.path)
+        dir = ::UI.select_directory(title: 'Chọn thư mục chứa map (ví dụ thư mục maps) để tìm map Enscape bị thiếu', directory: start)
+        return unless dir
+        preview = Collector.resolve(model, dir, subfolders: subfolders)
+        return notify(nil, 'Không có map Enscape nào bị thiếu.') if preview[:found].zero? && preview[:still_missing].zero?
+        return notify(nil, "Không tìm thấy file nào trong thư mục đã chọn (còn thiếu #{preview[:still_missing]}).") if preview[:found].zero?
+        question = "Tìm thấy #{preview[:found]} map thiếu trong:\n#{dir}\n(còn #{preview[:still_missing]} chưa thấy).\n\nĐổi đường dẫn trong model sang các file này? Hoàn tác bằng Ctrl+Z."
+        return unless ::UI.messagebox(question, ::MB_OKCANCEL) == ::IDOK
+        result = Collector.resolve(model, dir, subfolders: subfolders, apply: true)
+        @dialog.execute_script("window.VGDPack.showMessage('Đã nối lại #{result[:relinked]} đường dẫn map Enscape; còn thiếu #{result[:still_missing]}. Nhớ lưu model (Ctrl+S).')")
+      rescue StandardError => e
         show_error(e)
       end
 

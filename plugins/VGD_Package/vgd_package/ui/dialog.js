@@ -3,12 +3,12 @@
   'use strict';
   const el = (id) => document.getElementById(id);
   const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const channelNames = { diffuse: 'Màu nền', normal: 'Pháp tuyến', roughness: 'Độ nhám', ao: 'Che sáng môi trường', metallic: 'Kim loại' };
-  const sourceNames = { sketchup: 'SketchUp', sketchup_pbr: 'SketchUp PBR' };
+  const channelNames = { diffuse: 'Màu nền', normal: 'Pháp tuyến', roughness: 'Độ nhám', ao: 'Che sáng môi trường', metallic: 'Kim loại', bump: 'Bump (Enscape)', mask: 'Mask (Enscape)' };
+  const sourceNames = { sketchup: 'SketchUp', sketchup_pbr: 'SketchUp PBR', enscape: 'Enscape' };
   const statusNames = { OK: 'OK · Có', EMBEDDED: 'EMBEDDED · Trong SKP', MISSING: 'MISSING · Thiếu', UNKNOWN: 'UNKNOWN · Chưa rõ' };
   const summaryNames = { OK: 'Có', EMBEDDED: 'Trong SKP', MISSING: 'Thiếu', UNKNOWN: 'Chưa rõ' };
   const root = document.documentElement;
-  ['zipSwitch', 'relinkSwitch'].forEach((id) => el(id).addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); }));
+  ['zipSwitch', 'relinkSwitch', 'subSwitch'].forEach((id) => el(id).addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); }));
   VGDTheme.start({ key: 'vgd-package-theme', button: el('themeButton') });
   window.VGDPack = {
     showScan(data) {

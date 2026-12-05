@@ -71,6 +71,42 @@ module VGD
         discard(plan)
       end
 
+      # Tìm các map phụ Enscape đang thiếu (không mở được ở đường dẫn đã lưu) trong `folder` theo TÊN FILE,
+      # rồi (apply: true) đổi đường dẫn trong model thành đường dẫn đầy đủ của file tìm thấy (một bước Ctrl+Z).
+      # Dùng ở máy nhận sau khi giải nén zip, nhất là khi Enscape không nhận đường dẫn tương đối `maps/...`.
+      # => { found:, still_missing:, relinked: } (relinked chỉ có khi apply)
+      def resolve(model, folder, subfolders: true, apply: false)
+        index = {}
+        pattern = subfolders ? '**/*' : '*'
+        Dir.glob(pattern, base: folder).sort.each do |relative|
+          full = File.join(folder, relative)
+          index[base_name(full).downcase] ||= full if File.file?(full)
+        end
+        plan = {}
+        total = found = 0
+        model.materials.each do |material|
+          Adapters::EnscapeFiles.file_references(material).each do |ref|
+            next if resolve_path(ref[:path], model)
+            total += 1
+            hit = index[base_name(ref[:path]).downcase]
+            next unless hit
+            found += 1
+            (plan[material] ||= {})[ref[:path]] = hit
+          end
+        end
+        result = { found: found, still_missing: total - found }
+        return result unless apply && !plan.empty?
+        model.start_operation('VGD Package: Nối lại map thiếu', true)
+        begin
+          result[:relinked] = plan.sum { |material, mapping| Adapters::EnscapeFiles.relink(material, mapping) }
+          model.commit_operation
+        rescue StandardError
+          model.abort_operation
+          raise
+        end
+        result
+      end
+
       # Đổi đường dẫn map Enscape của mọi vật liệu đã gom thành `maps/<tên>`. Trả về số đường dẫn đã đổi.
       def relink_model(model, refs, entries)
         names = entries.each_with_object({}) { |e, h| h[e[:source].downcase] = e[:file] if e[:file] }
@@ -115,7 +151,7 @@ module VGD
       def enscape_items(material, model, tmpdir, items)
         found_names = []
         Adapters::EnscapeFiles.file_references(material).each do |ref|
-          source = resolve(ref[:path], model)
+          source = resolve_path(ref[:path], model)
           status = source ? 'OK' : 'MISSING'
           found_names << base_name(ref[:path]).downcase if source
           items << { origin: 'enscape', material: ref[:material_name], material_object: material, channel: ref[:channel],
@@ -132,7 +168,7 @@ module VGD
         end
       end
 
-      def resolve(path, model)
+      def resolve_path(path, model)
         candidates = [path]
         model_dir = model.path.to_s.empty? ? nil : File.dirname(model.path)
         candidates << File.join(model_dir, path) if model_dir

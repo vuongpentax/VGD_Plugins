@@ -26,6 +26,8 @@ const check = (name, ok) => { ok ? pass++ : fail.push(name); console.log(`${ok ?
   await page.locator('.action-button', { hasText: 'Collect' }).click();
   check('công tắc đổi đường dẫn mặc định bật', (await page.getAttribute('#relinkSwitch', 'aria-checked')) === 'true');
   check('Collect (zip tắt, đổi đường dẫn bật) gửi false, true', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["collect","false","true"]');
+  await page.locator('.action-button', { hasText: 'Tìm & nối lại' }).click();
+  check('Tìm & nối lại gửi resolve với "thư mục con" mặc định bật', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["resolve","true"]');
   await page.click('#zipSwitch');
   check('bấm công tắc → bật', (await page.getAttribute('#zipSwitch', 'aria-checked')) === 'true');
   await page.locator('.action-button', { hasText: 'Collect' }).click();

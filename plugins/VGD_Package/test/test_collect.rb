@@ -2,6 +2,7 @@
 # Test Collect (gom texture), đọc map phụ Enscape và ghi zip bằng dữ liệu giả lập (không cần SketchUp hay Enscape).
 # Chạy từ plugins/VGD_Package: ruby test/test_collect.rb. Cấu trúc XML Enscape dựng theo research/PHASE0_ENSCAPE_FINDINGS.md, chưa đối chiếu Enscape thật.
 require 'tmpdir'
+require 'fileutils'
 require 'json'
 require 'digest'
 require 'time'
@@ -13,7 +14,7 @@ module Sketchup
   class Texture; end
 end
 module VGD; module Pack; PLUGIN_VERSION = 'test'; end; end
-%w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr adapters/enscape_files scanner zip_writer collector].each do |f|
+%w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr adapters/enscape_files scanner zip_writer collector scanner].each do |f|
   require File.expand_path("../vgd_package/#{f}", __dir__)
 end
 $pass = 0; $fail = []
@@ -124,6 +125,20 @@ Dir.mktmpdir do |root|
   check 'relink: bảng rỗng không đổi gì', VGD::Pack::Adapters::EnscapeFiles.relink(m1, {}) == 0
   x_material = FakeMaterial.new('Ký tự', dicts: { 'Enscape.Material' => { 'MaterialData' => enscape_xml('MaskTexture' => 'D:\\a&amp;b\\m.png') } })
   check 'relink: đường dẫn có &amp; so khớp đúng', VGD::Pack::Adapters::EnscapeFiles.relink(x_material, 'D:\\a&b\\m.png' => 'maps/m.png') == 1 && x_material.attribute_dictionary('Enscape.Material')['MaterialData'].include?('<Filepath>maps/m.png</Filepath>')
+  # Tìm và nối lại map thiếu (máy nhận)
+  recv = File.join(root, 'recv'); Dir.mkdir(recv); FileUtils.mkdir_p(File.join(recv, 'maps', 'sub'))
+  File.binwrite(File.join(recv, 'maps', 'ROUGH.png'), 'R'); File.binwrite(File.join(recv, 'maps', 'sub', 'mask.png'), 'M')
+  m5 = FakeMaterial.new('Máy khác', dicts: { 'Enscape.Material' => { 'MaterialData' => enscape_xml('RoughnessTexture' => 'maps/rough.png', 'MaskTexture' => 'D:\\old\\mask.png', 'BumpTexture' => 'D:\\old\\none.png') } })
+  rmodel2 = FakeModel.new(File.join(recv, 'x.skp'), [m5])
+  dry = VGD::Pack::Collector.resolve(rmodel2, File.join(recv, 'maps'), subfolders: true)
+  check 'resolve (xem trước): tìm thấy 2, còn thiếu 1, chưa đổi gì', dry == { found: 2, still_missing: 1 } && rmodel2.ops.empty?
+  check 'resolve: không tìm thư mục con khi tắt', VGD::Pack::Collector.resolve(rmodel2, File.join(recv, 'maps'), subfolders: false)[:found] == 1
+  done = VGD::Pack::Collector.resolve(rmodel2, File.join(recv, 'maps'), subfolders: true, apply: true)
+  xml5 = m5.attribute_dictionary('Enscape.Material')['MaterialData']
+  check 'resolve: đổi sang đường dẫn đầy đủ của file tìm thấy (không phân biệt hoa thường)', done[:relinked] == 2 && xml5.include?(File.join(recv, 'maps', 'ROUGH.png')) && xml5.include?(File.join(recv, 'maps', 'sub', 'mask.png')) && xml5.include?('D:\\old\\none.png')
+  check 'resolve: một bước hoàn tác', rmodel2.ops == [:start, :commit]
+  rep = VGD::Pack::Scanner.new.report(rmodel2)
+  check 'scan: có dòng Enscape với trạng thái OK/MISSING', rep['assets'].count { |a| a['source_type'] == 'enscape' } == 3 && rep['summary']['MISSING'] == 1 && rep['summary']['OK'] == 2
   empty = VGD::Pack::Collector.plan(FakeModel.new('', []))
   check 'model không texture: plan rỗng', empty[:items].empty? && empty[:conflicts].empty?
   VGD::Pack::Collector.discard(empty)
