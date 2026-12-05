@@ -125,8 +125,9 @@
     if (!seg) return refused('Không tìm thấy segment.');
     if (!Object.prototype.hasOwnProperty.call(S.TEMPLATES, template)) return refused('Mẫu chuyển động không có trong danh sách.');
     var out = S.TEMPLATES[template].out;
+    var hinge = S.TEMPLATES[template].dir === 'hinge'; // cánh cửa luôn hiện cả trước và sau khi chuyển động
     return { ok: true, reason: '', segments: segments.map(function (s) {
-      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out, afterEnd: s.visibility.afterEnd } })) : s;
+      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out || hinge, afterEnd: hinge ? true : s.visibility.afterEnd } })) : s;
     }) };
   }
 
@@ -181,6 +182,19 @@
       var angle = patch.rotateAngle;
       if (angle !== null && !(typeof angle === 'number' && isFinite(angle) && angle >= 1 && angle <= 360)) return refused('Góc xoay phải từ 1 đến 360 độ (hoặc để tự động).');
       next.rotateAngle = angle;
+    }
+    if ('hinge' in patch) {
+      if (S.HINGES.indexOf(patch.hinge) === -1) return refused('Cạnh bản lề phải là trái, phải, trên hoặc dưới.');
+      next.hinge = patch.hinge;
+    }
+    if ('openAngle' in patch) {
+      var open = patch.openAngle;
+      if (!(typeof open === 'number' && isFinite(open) && open >= S.DOOR_ANGLE_MIN && open <= S.DOOR_ANGLE_MAX)) return refused('Góc mở phải từ ' + S.DOOR_ANGLE_MIN + ' đến ' + S.DOOR_ANGLE_MAX + ' độ.');
+      next.openAngle = open;
+    }
+    if ('openFlip' in patch) {
+      if (typeof patch.openFlip !== 'boolean') return refused('Mở vào trong phải là bật hoặc tắt.');
+      next.openFlip = patch.openFlip;
     }
     if ('rotateRandom' in patch) {
       if (typeof patch.rotateRandom !== 'boolean') return refused('Ngẫu nhiên phải là bật hoặc tắt.');

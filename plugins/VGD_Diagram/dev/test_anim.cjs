@@ -788,6 +788,45 @@ check('timeline: setMotion nhận trục, góc, Random; giá trị sai bị từ
     .forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
 });
 
+check('Mở cánh: mẫu door_open / door_close là cặp đảo, không dời chỗ; mặc định bản lề trái, 90 độ, mở ra ngoài', () => {
+  assert.strictEqual(S.TEMPLATES.door_open.dir, 'hinge');
+  assert.strictEqual(S.TEMPLATES.door_open.out, true);
+  assert.strictEqual(S.TEMPLATES.door_close.out, false);
+  assert.strictEqual(S.reversedTemplate('door_open'), 'door_close');
+  assert.strictEqual(S.reversedTemplate('door_close'), 'door_open');
+  const d = S.normalize({ members: [1], template: 'door_open' });
+  assert.deepStrictEqual([d.hinge, d.openAngle, d.openFlip], ['left', 90, false]);
+  const bad = S.normalize({ members: [1], hinge: 'giữa', openAngle: 500, openFlip: 1 });
+  assert.deepStrictEqual([bad.hinge, bad.openAngle, bad.openFlip], ['left', 90, false]);
+  const ok = S.normalize({ members: [1], hinge: 'bottom', openAngle: 110, openFlip: true });
+  assert.deepStrictEqual([ok.hinge, ok.openAngle, ok.openFlip], ['bottom', 110, true]);
+});
+
+check('Mở cánh: tiến độ 0 là đóng, hệ số mở tăng dần tới 1; Đóng cánh ngược lại; Rotate / Bounce không cộng thêm', () => {
+  const open = seg({ template: 'door_open', rotate: true, bounce: true, members: [1], start: 0, duration: 2, interval: 0 });
+  assert.strictEqual(S.offsetFactor(open, 0), 0);
+  assert.strictEqual(S.offsetFactor(open, 1), 1);
+  const close = seg({ template: 'door_close', members: [1], start: 0, duration: 2, interval: 0 });
+  assert.strictEqual(S.offsetFactor(close, 0), 1);
+  assert.strictEqual(S.offsetFactor(close, 1), 0);
+  assert.strictEqual(S.rotationFor(open, 0.5, 1), 0, 'Rotate bị bỏ qua với Mở cánh');
+  assert.strictEqual(S.bounceScale(open, 2.1, 2), 1);
+});
+
+check('timeline: đổi sang Mở cánh thì cánh hiện cả trước và sau; setMotion nhận bản lề, góc mở, mở vào trong, giá trị sai bị từ chối', () => {
+  const segs = base();
+  const r = T.setTemplate(segs, 's1', 'door_open');
+  assert.ok(r.ok, r.reason);
+  const a = T.find(r.segments, 's1');
+  assert.deepStrictEqual([a.template, a.visibility.beforeStart, a.visibility.afterEnd], ['door_open', true, true]);
+  const m = T.setMotion(r.segments, 's1', { hinge: 'right', openAngle: 110, openFlip: true });
+  assert.ok(m.ok, m.reason);
+  const b = T.find(m.segments, 's1');
+  assert.deepStrictEqual([b.hinge, b.openAngle, b.openFlip], ['right', 110, true]);
+  [{ hinge: 'x' }, { hinge: null }, { openAngle: 0 }, { openAngle: 181 }, { openAngle: '90' }, { openAngle: NaN }, { openFlip: 'có' }]
+    .forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
+});
+
 // ---- Chọn nhiều segment, thả bước vào timeline, đồng bộ từ thứ tự lắp ----
 const many = () => {
   // làn 0: a (0-3), b (4-7); làn 1: c (1-4); làn 3: d (2-5). Một segment ngoài nhóm: e (làn 0, 10-13)

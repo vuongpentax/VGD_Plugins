@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.31
+# VGD Diagram 0.19.0-beta.32
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.32 (Mở cánh: xoay cánh quanh bản lề).** Thay đổi so với 0.19.0-beta.31.
+
+- **Mẫu mới "Mở cánh"** (tab Animation, thẻ thứ 14), dùng để mở / đóng cánh tủ, cửa ra vào trong chuyển động. **Cách dùng:** (1) chọn segment trên timeline (hoặc thêm segment mới và chọn các cánh trong "Cấu kiện trong segment", mỗi cánh là một nhóm / component riêng trong model); (2) tab Animation, bấm thẻ **Mở cánh**; (3) tab Thiết lập, mục **Mở cánh**: chọn **Bản lề** (Trái, Phải, Trên, Dưới), **Góc mở** (1 đến 180 độ, mặc định 90), tùy chọn **Mở vào trong** (mặc định mở ra ngoài); (4) phát để xem. Muốn cánh đóng lại thì thêm segment sau đó và bấm nút **Tháo dỡ** (đổi thành **Đóng cánh**, thẻ Mở cánh vẫn sáng); hoặc bấm Tháo dỡ cho chính segment đó để chỉ có chuyển động đóng.
+- **Cách hiểu hướng:** "ngoài" là phía xa tâm của cả mô hình; Trái / Phải nhìn từ phía ngoài vào cánh (như đứng trước cánh); Trên là cánh lật lên, Dưới là cánh hạ xuống. Mặt cánh là chiều mỏng nhất theo trục ngang; bản lề đặt ở mép của cả nhóm (hộp bao của mọi mảnh trong nhóm), nên cánh gồm nhiều mảnh (tay nắm...) xoay chung một khối.
+- Cánh luôn hiện trước và sau khi chuyển động; không có khoảng cách bay, không có mũi tên chiều lắp; Rotate và Bounce không áp dụng cho mẫu này. Nhịp, easing, sắp xếp, đảo chiều hoạt động như segment thường (nhiều cánh mở lần lượt hoặc cùng lúc). Dữ liệu lưu thêm `hinge`, `openAngle`, `openFlip` trong segment.
+- **Chưa làm:** bản lề đặt theo vị trí bản lề thật của Cabinet Draw (hiện luôn chọn tay); cánh đôi tự mở hai chiều (chọn hai cánh vào hai segment khác nhau, bản lề Trái và Phải).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 104, `dev/test_ui.cjs` 751 (thêm kiểm tra Mở cánh). **Chưa xác minh trong SketchUp thật:** hướng mở đúng trên cánh thật của bạn (nếu cánh mở ngược phía, bật "Mở vào trong"), cánh nhiều mảnh.
 
 **0.19.0-beta.31 (chọn cấu kiện cho segment bằng cách bấm trên 3D).** Thay đổi so với 0.19.0-beta.30.
 

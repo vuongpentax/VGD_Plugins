@@ -1897,7 +1897,17 @@
     Object.keys(sums).forEach(function (key) {
       centers[key] = [sums[key].x / sums[key].n, sums[key].y / sums[key].n, sums[key].z / sums[key].n];
     });
-    partKeys = { map: map, centers: centers };
+    // Hộp bao (tọa độ thế giới, ở chỗ lắp) của từng nhóm và của cả mô hình, để tìm bản lề cho Mở cánh.
+    var bounds = {};
+    var whole = new THREE.Box3();
+    view.parts.forEach(function (part) {
+      var box = part.geometry.boundingBox.clone().translate(part.center);
+      whole.union(box);
+      var key = map.get(part);
+      if (key === null || key === undefined) return;
+      if (bounds[key]) bounds[key].union(box); else bounds[key] = box;
+    });
+    partKeys = { map: map, centers: centers, bounds: bounds, whole: whole, frames: {} };
   }
 
   function keyOfPart(part) {
@@ -1924,11 +1934,55 @@
     return best;
   }
 
+  // Bản lề của một nhóm (cánh) trong segment Mở cánh: trục, điểm trên trục, vectơ từ bản lề tới cạnh tự do, hướng ra ngoài (mô hình thế giới, Z đứng).
+  // Mặt cánh là hướng mỏng nhất trong hai trục ngang; "ngoài" là phía xa tâm mô hình; trái / phải nhìn từ phía ngoài vào.
+  function hingeFrame(key, hinge) {
+    if (!partKeys) buildPartKeys();
+    var cacheKey = key + '|' + hinge;
+    if (partKeys.frames[cacheKey]) return partKeys.frames[cacheKey];
+    var box = partKeys.bounds[key];
+    if (!box) return null;
+    var size = box.getSize(new THREE.Vector3());
+    var center = box.getCenter(new THREE.Vector3());
+    var model = partKeys.whole.getCenter(new THREE.Vector3());
+    var alongX = size.x <= size.y;                       // cánh mỏng theo X: mặt hướng X
+    var normal = alongX ? new THREE.Vector3(Math.sign(center.x - model.x) || 1, 0, 0) : new THREE.Vector3(0, Math.sign(center.y - model.y) || -1, 0);
+    var up = new THREE.Vector3(0, 0, 1);
+    var right = new THREE.Vector3().crossVectors(normal.clone().negate(), up);
+    var width = alongX ? size.y : size.x;
+    var frame = { normal: normal };
+    if (hinge === 'left' || hinge === 'right') {
+      var side = hinge === 'left' ? -1 : 1;
+      frame.axis = up;
+      frame.pivot = center.clone().addScaledVector(right, side * width / 2);
+      frame.free = right.clone().multiplyScalar(-side * width);
+    } else {
+      var edge = hinge === 'top' ? 1 : -1;
+      frame.axis = right;
+      frame.pivot = center.clone().addScaledVector(up, edge * size.z / 2);
+      frame.free = up.clone().multiplyScalar(-edge * size.z);
+    }
+    // Chiều dương của góc sao cho cạnh tự do đi ra ngoài.
+    frame.sign = new THREE.Vector3().crossVectors(frame.axis, frame.free).dot(normal) >= 0 ? 1 : -1;
+    partKeys.frames[cacheKey] = frame;
+    return frame;
+  }
+
+  // Xoay một mảnh quanh bản lề của nhóm nó thuộc về khi segment Mở cánh chạy ở hệ số factor (0 = đóng, 1 = mở hết góc).
+  function applyHinge(part, seg, factor) {
+    var frame = factor > 0 ? hingeFrame(keyOfPart(part), seg.hinge) : null;
+    if (!frame) return;
+    var radians = frame.sign * (seg.openFlip ? -1 : 1) * seg.openAngle * Math.PI / 180 * factor;
+    var q = new THREE.Quaternion().setFromAxisAngle(frame.axis, radians);
+    part.mesh.position.copy(part.center).sub(frame.pivot).applyQuaternion(q).add(frame.pivot);
+    part.mesh.quaternion.copy(q);
+  }
+
   // Vị trí của một mảnh khi segment đang chạy ở hệ số factor (0 = chỗ lắp, 1 = xa nhất). Mẫu "part" dùng cài đặt Tách rời của từng cấu kiện;
   // các mẫu khác tự có hướng (lên, xuống, từ tâm ra) và khoảng cách tự động.
   function templateOffset(part, seg, factor) {
     var template = seg ? VGDSegments.TEMPLATES[seg.template] : null;
-    if (template && template.dir === 'scale') return new THREE.Vector3(); // Pop In / Pop Out: không dịch chỗ, chỉ phóng / thu
+    if (template && (template.dir === 'scale' || template.dir === 'hinge')) return new THREE.Vector3(); // Pop và Mở cánh: không dịch chỗ (Mở cánh xoay quanh bản lề, xem applyHinge). Pop In / Pop Out: không dịch chỗ, chỉ phóng / thu
     if (!template || template.dir === null) return explodedOffset(part, factor);
     if (factor <= 0) return new THREE.Vector3();
     var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
@@ -1938,7 +1992,7 @@
   // Khoảng cách bay tự tính (mm) lớn nhất trong các cấu kiện của segment: giá trị khởi đầu khi người dùng bỏ ô Tự động.
   function autoDistanceOf(seg) {
     var template = VGDSegments.TEMPLATES[seg.template];
-    if (!view || !template || template.dir === null || template.dir === 'scale') return 0;
+    if (!view || !template || template.dir === null || template.dir === 'scale' || template.dir === 'hinge') return 0;
     var biggest = 0;
     view.parts.forEach(function (part) {
       if (seg.members.indexOf(keyOfPart(part)) === -1) return;
@@ -1966,12 +2020,13 @@
         scale = hit.state.scale;
         if (visible && hit.state.progress > 0 && hit.state.progress < 1) {
           pose.flying.push(part);
-          if (hit.state.progress < ARROW_UNTIL && !VGDSegments.TEMPLATES[hit.seg.template].out && VGDSegments.TEMPLATES[hit.seg.template].dir !== 'scale') pose.arrowing.push(part); // Pop không bay nên không có mũi tên
+          if (hit.state.progress < ARROW_UNTIL && !VGDSegments.TEMPLATES[hit.seg.template].out && VGDSegments.TEMPLATES[hit.seg.template].dir !== 'scale' && VGDSegments.TEMPLATES[hit.seg.template].dir !== 'hinge') pose.arrowing.push(part); // Pop không bay nên không có mũi tên
         }
       }
       part.mesh.position.copy(part.center).add(templateOffset(part, hit ? hit.seg : null, factor));
       part.mesh.rotation.set(0, 0, 0);
-      if (angle) part.mesh.rotation[hit.seg.rotateAxis] = angle; // hình học đã dời về tâm cấu kiện nên xoay và phóng quanh chính tâm của nó
+      if (hit && VGDSegments.TEMPLATES[hit.seg.template].dir === 'hinge') applyHinge(part, hit.seg, visible ? factor : 0);
+      else if (angle) part.mesh.rotation[hit.seg.rotateAxis] = angle; // hình học đã dời về tâm cấu kiện nên xoay và phóng quanh chính tâm của nó
       part.mesh.scale.setScalar(scale);
       part.mesh.visible = visible;
     });
@@ -3363,6 +3418,10 @@
   var tlRotate = document.getElementById('tl-rotate');
   var tlBounce = document.getElementById('tl-bounce');
   var lastMemberBox = -1; // ô cấu kiện vừa bấm (danh sách vẽ lại sau mỗi thay đổi nên giữ ở ngoài): Shift + bấm ô khác chọn / bỏ cả khoảng (như D5)
+  var tlDoorOpts = document.getElementById('tl-door-opts');
+  var tlHinge = document.getElementById('tl-hinge');
+  var tlOpenAngle = document.getElementById('tl-open-angle');
+  var tlOpenFlip = document.getElementById('tl-open-flip');
   var tlRotateOpts = document.getElementById('tl-rotate-opts');
   var tlRotateAxis = document.getElementById('tl-rotate-axis');
   var tlRotateAngle = document.getElementById('tl-rotate-angle');
@@ -3477,6 +3536,12 @@
     return block;
   }
 
+  // Nút Tháo dỡ sáng khi segment đang ở bản "tháo": mẫu rời đi, riêng Mở cánh / Đóng cánh thì "Đóng cánh" mới là bản đảo.
+  function isDismantledTemplate(name) {
+    var template = VGDSegments.TEMPLATES[name];
+    return template.dir === 'hinge' ? name === 'door_close' : template.out;
+  }
+
   function renderInspector() {
     var seg = segSelectedObject();
     tlForm.hidden = !seg;
@@ -3511,7 +3576,7 @@
     tlEach.disabled = multi;
     tlStagger.disabled = multi;
     var tplDir = VGDSegments.TEMPLATES[seg.template].dir;
-    var ownDistance = tplDir !== null && tplDir !== 'scale'; // "Theo Tách rời" (cả bản rời đi) dùng khoảng cách ở mục Tách rời; Pop không bay nên không có khoảng cách
+    var ownDistance = tplDir !== null && tplDir !== 'scale' && tplDir !== 'hinge'; // "Theo Tách rời" (cả bản rời đi) dùng khoảng cách ở mục Tách rời; Pop không bay nên không có khoảng cách
     tlDistanceUnit.textContent = modelUnit;
     tlDistanceAuto.checked = seg.distance === null;
     tlDistanceAuto.disabled = !ownDistance;
@@ -3520,6 +3585,11 @@
     tlDistance.placeholder = ownDistance ? 'Tự động' : (tplDir === null ? 'Theo Tách rời' : 'Không bay');
     tlBefore.checked = seg.visibility.beforeStart;
     tlAfter.checked = seg.visibility.afterEnd;
+    var isDoor = VGDSegments.TEMPLATES[seg.template].dir === 'hinge';
+    tlDoorOpts.hidden = !isDoor;
+    tlHinge.value = seg.hinge;
+    tlOpenAngle.value = String(seg.openAngle);
+    tlOpenFlip.checked = seg.openFlip;
     tlRotate.checked = seg.rotate;
     tlRotateOpts.hidden = !seg.rotate;
     tlRotateAxis.value = seg.rotateAxis;
@@ -3532,9 +3602,9 @@
     tlBounce.checked = seg.bounce;
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       // Bản rời đi của Trượt và Theo Tách rời không có thẻ riêng: sáng thẻ gốc.
-      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template || button.dataset.template + '_out' === seg.template));
+      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template || button.dataset.template + '_out' === seg.template || (button.dataset.template === 'door_open' && seg.template === 'door_close')));
     });
-    tlDisassemble.setAttribute('aria-pressed', String(VGDSegments.TEMPLATES[seg.template].out));
+    tlDisassemble.setAttribute('aria-pressed', String(isDismantledTemplate(seg.template)));
     tlMembers.textContent = '';
     var numeric = items.map(function (entry) { return entry.node.key; });
     numeric.forEach(function (key, boxIndex) {
@@ -3989,6 +4059,18 @@
   tlSort.addEventListener('change', function () { segMotion({ sort: tlSort.value }, 'Đã đổi cách sắp xếp.'); });
   tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
   tlRotate.addEventListener('change', function () { segMotion({ rotate: tlRotate.checked }, tlRotate.checked ? 'Bật xoay (Rotate).' : 'Tắt xoay (Rotate).'); });
+  tlHinge.addEventListener('change', function () { segMotion({ hinge: tlHinge.value }, 'Đã đổi cạnh bản lề.'); });
+  tlOpenFlip.addEventListener('change', function () { segMotion({ openFlip: tlOpenFlip.checked }, tlOpenFlip.checked ? 'Cánh mở vào trong.' : 'Cánh mở ra ngoài.'); });
+  tlOpenAngle.addEventListener('change', function () {
+    var text = tlOpenAngle.value.trim().replace(',', '.');
+    var value = /^\d+(\.\d+)?$/.test(text) ? Number(text) : NaN;
+    if (!(value >= VGDSegments.DOOR_ANGLE_MIN && value <= VGDSegments.DOOR_ANGLE_MAX)) {
+      setStatus('Góc mở phải là số từ ' + VGDSegments.DOOR_ANGLE_MIN + ' đến ' + VGDSegments.DOOR_ANGLE_MAX + ' độ.', true);
+      renderInspector();
+      return;
+    }
+    segMotion({ openAngle: value }, 'Đã đổi góc mở.');
+  });
   tlRotateAxis.addEventListener('change', function () { segMotion({ rotateAxis: tlRotateAxis.value }, 'Đã đổi trục xoay.'); });
   tlRotateRandom.addEventListener('change', function () { segMotion({ rotateRandom: tlRotateRandom.checked }, tlRotateRandom.checked ? 'Xoay ngẫu nhiên từng cấu kiện.' : 'Mọi cấu kiện xoay cùng một góc.'); });
   tlRotateAuto.addEventListener('change', function () {
@@ -4069,10 +4151,10 @@
   tlDisassemble.addEventListener('click', function () {
     var main = segSelectedObject();
     if (!main) return;
-    var target = !VGDSegments.TEMPLATES[main.template].out;
+    var target = !isDismantledTemplate(main.template);
     var ids = segSelectedIds().filter(function (id) {
       var seg = VGDTimeline.find(segments, id);
-      return seg && VGDSegments.TEMPLATES[seg.template].out !== target;
+      return seg && isDismantledTemplate(seg.template) !== target;
     });
     if (!ids.length) return;
     segApply(VGDTimeline.disassembleMany(segments, ids), target ? 'Đã chuyển sang tháo dỡ.' : 'Đã chuyển về lắp.');
