@@ -1,0 +1,52 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>BIM · Sửa nhanh bằng nhấp đúp</title>
+<link rel="stylesheet" href="../common.css"><style>
+#center{left:200px;top:10px;width:880px;height:700px}#center iframe{width:878px;height:668px}
+</style></head><body>
+<div id="stage"><div id="world">
+ <div class="win dark cwin" id="center"><div class="title"><span>VGD_BIM</span><span>—&nbsp;&nbsp;☐&nbsp;&nbsp;✕</span></div><iframe id="cf" title="VGD_BIM"></iframe></div>
+ <div id="spot"></div>
+</div>
+<div class="cap" id="c1"><span>Bước 1</span>Nhấp đúp vào ô Tên để gõ ngay trong bảng</div>
+<div class="cap" id="c2"><span>Bước 2</span>Nhấn Enter: tên mới được ghi vào model</div>
+<div class="cap wrap" id="c3"><span>Bước 3</span>Nhấp đúp ô Vật liệu (hoặc Tag, Tình trạng) để chọn từ danh sách có ô tìm kiếm</div>
+<div class="cap wrap" id="c4">Chọn nhiều dòng rồi sửa một ô: áp cho cả vùng chọn · một bước Ctrl+Z · đối tượng khóa được bỏ qua</div>
+<div id="rip"></div>
+<svg id="cur" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>
+</div>
+<script src="../common.js"></script><script src="bim.js"></script><script>
+const DUR=28;let M,T={},rName,rMat,phase=-1;
+window.CENTER_READY=mountBim('cf','table');
+const NEWNAME='Tủ bếp dưới (bản A)',MATS=['Gỗ sồi','Gỗ óc chó','Kính trong','Inox'];
+const q=s=>W.document.querySelector(s);
+const cell=(r,key)=>q(`.grid tbody tr:nth-child(${r+1}) td[data-key="${key}"]`);
+const dbl=td=>td.closest('tr').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,target:td})) ;
+function dblAt(td){td.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))}
+const tableWith=(name,mat)=>{const t=bimTable({choices:{tags:[],materials:MATS}});t.rows[0].name=name;t.rows[2].material=mat;return t};
+async function setPhase(p){
+ if(p===phase)return;phase=p;
+ W.VGD.receive('table',tableWith(p>=2?NEWNAME:'Tủ bếp dưới',p>=5?'Gỗ sồi':''));await sleep(150);
+ if(p===1)dblAt(cell(0,'instance'));
+ if(p===3||p===4)dblAt(cell(2,'material'))}
+async function init(){
+ W.VGD.receive('table',tableWith('Tủ bếp dưới',''));await sleep(200);
+ T.name=aim(RC(cell(0,'instance')),.5);T.mat=aim(RC(cell(2,'material')),.5);
+ const a=RC(cell(0,'instance'));rName={x:a.x,y:a.y,w:a.w,h:a.h};const b=RC(cell(2,'material'));rMat={x:b.x,y:b.y,w:b.w,h:b.h};
+ T.item=T.mat;
+ M=[{a:.6,b:1.8,f:{x:1060,y:690},t:T.name,arc:-40},{a:9.0,b:10.0,f:T.name,t:T.mat,arc:25},{a:21.0,b:22.5,f:T.mat,t:{x:640,y:560},arc:20}];
+ await render(0)}
+async function render(t){
+ setWorld({s:1,x:0,y:0});
+ const p=t<2.6?0:t<7.4?1:t<10.2?2:t<12.0?3:t<14.6?4:5;
+ await setPhase(p);
+ if(p===1){const i=q('.grid input');if(i){const n=Math.min(NEWNAME.length,Math.floor(Math.max(0,t-3.8)/.12));i.value=n>0?NEWNAME.slice(0,n):'Tủ bếp dưới';if(t>=3.8&&n===0)i.value='Tủ bếp dưới'}}
+ if(p===4){const hi=[...W.document.querySelectorAll('.cell-item')].find(x=>x.textContent.startsWith('Gỗ sồi'));if(hi)hi.classList.toggle('fx-hover',true)}
+ const sp=$('spot');let rr=null,o=0;
+ if(t<7.4){rr=rName;o=E(P(t,1.0,1.5))*(1-E(P(t,6.9,7.4)))}else if(t>=10.2&&t<16.0){rr=rMat;o=E(P(t,10.4,10.9))*(1-E(P(t,15.4,16.0)))}
+ if(rr)sp.style.cssText+=`;opacity:${o};left:${rr.x-4}px;top:${rr.y-4}px;width:${rr.w+8}px;height:${rr.h+8}px`;else sp.style.opacity=0;
+ const pr=[[2.4,2.7],[11.2,11.5]];
+ drawCursor({s:1,x:0,y:0},pos(M,t),t,.6,26.6,pr.some(([a,b])=>pulse(t,a,b))?1:0,Math.max(...pr.map(([a,b])=>P(t,a,a+.4)*(t>a-.2&&t<b+1.0?1:0))));
+ cap($('c1'),t,.8,6.0,0);cap($('c2'),t,6.2,9.8,0);cap($('c3'),t,10.2,16.2,0);cap($('c4'),t,17.0,26.4,0);
+ for(const k of [1,2,3,4])$('c'+k).style.top='38px';
+ $('stage').style.opacity=1-E(P(t,27.6,28))}
+start();
+</script></body></html>

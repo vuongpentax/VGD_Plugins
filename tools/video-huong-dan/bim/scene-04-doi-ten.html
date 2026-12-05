@@ -1,0 +1,61 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>BIM · Đổi tên hàng loạt</title>
+<link rel="stylesheet" href="../common.css"><style>
+#center{left:380px;top:84px;width:520px;height:620px}#center iframe{width:518px;height:588px}
+</style></head><body>
+<div id="stage"><div id="world">
+ <div class="win dark cwin" id="center"><div class="title"><span>VGD BIM · Đổi tên</span><span>—&nbsp;&nbsp;☐&nbsp;&nbsp;✕</span></div><iframe id="cf" title="VGD BIM Đổi tên"></iframe></div>
+ <div id="spot"></div>
+</div>
+<div class="cap wrap" id="c1"><span>Bước 1</span>Chọn các món trong SketchUp rồi bấm nút Đổi tên trên thanh công cụ VGD BIM</div>
+<div class="cap" id="c2"><span>Bước 2</span>Bấm một mẫu Tiền tố: cột Tên mới hiện ngay</div>
+<div class="cap" id="c3"><span>Bước 3</span>Hoặc điền “Thay → Bằng” để tìm và thay chữ trong tên</div>
+<div class="cap" id="c4"><span>Bước 4</span>Bấm “Áp dụng”: cả đợt là một bước hoàn tác</div>
+<div class="cap wrap" id="c5">Món bị khóa được bỏ qua · Ctrl+Z để hoàn tác</div>
+<div id="rip"></div>
+<svg id="cur" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>
+</div>
+<script src="../common.js"></script><script>
+const DUR=30;let M,T={},rRows,rFoot,sig='';
+const NAMES=['Tủ bếp dưới','Tủ bếp trên','Bàn ăn','Ghế ăn','Sofa 3 chỗ','Cửa chính'];
+const items=(renamed)=>NAMES.map((n,i)=>({id:100+i,def_id:200+i,definition:n,name:renamed&&i<2?(i?'Nội thất Tủ bar trên':'Nội thất Tủ bar dưới'):n,locked:i===5}));
+window.CENTER_READY=(async()=>{
+ await mountApp('../../../plugins/VGD_BIM/runtime/vgd_bim/html/rename.html','cf','VGD_BIM_theme',{stub:true});
+ W.VGD.receive('config',{language:'vi',templates:{prefix:['Nội thất','Bếp'],name:[],suffix:['Mới']}});
+ W.VGD.receive('items',{items:items(false),total:6,more:false});
+})();
+const ev=(el,o)=>el.dispatchEvent(new MouseEvent('click',Object.assign({bubbles:true},o)));
+const rowEl=i=>W.document.querySelector(`.rn-row[data-key="i${100+i}"]`);
+const chip=()=>[...W.document.querySelectorAll('.set[data-part="prefix"] .chip')].find(c=>c.textContent.startsWith('Nội thất'));
+// đặt trạng thái theo thời gian: chọn dòng, tiền tố, Thay/Bằng, đã áp dụng
+function setState(sel,prefix,find,repl,applied){
+ const k=[sel,prefix,find,repl,applied].join('|');if(k===sig)return;sig=k;
+ if(applied){W.VGD.receive('items',{items:items(true),total:6,more:false});W.VGD.receive('applied',{text:'Đã đổi tên 2 món.'});return}
+ W.VGD.receive('items',{items:items(false),total:6,more:false});
+ W.eval(`state.sel=new Set(${JSON.stringify([0,1].slice(0,sel).map(i=>'i'+(100+i)))});state.last=null;
+  ${prefix?"[100,101].slice(0,"+sel+").forEach(id=>setPart(id,'prefix','Nội thất'));":''}
+  $('find').value=${JSON.stringify(find)};$('repl').value=${JSON.stringify(repl)};render();`);
+ if(find&&!applied)W.VGD.receive('message',{text:'Tên mới hiện ở cột Tên mới; chưa áp dụng.'})}
+async function init(){
+ W.VGD.receive('items',{items:items(false),total:6,more:false});await sleep(200);
+ T.r1=aim(RC(rowEl(0)),.4);T.r2=aim(RC(rowEl(1)),.4);T.chip=aim(RC(chip()),.5);T.find=aim(RC('#find'),.5);T.repl=aim(RC('#repl'),.5);T.apply=aim(RC('#apply'),.5);
+ const a=RC(rowEl(0)),b=RC(rowEl(5));rRows={x:a.x-4,y:a.y-4,w:a.w+8,h:b.y+b.h-a.y+8};
+ const f=RC('.swap'),ap=RC('#apply');rFoot={x:f.x,y:f.y,w:ap.x+ap.w-f.x,h:f.h+4};
+ M=[{a:.6,b:1.6,f:{x:1060,y:690},t:T.r1,arc:-40},{a:3.0,b:3.8,f:T.r1,t:T.r2,arc:15},{a:5.6,b:7.0,f:T.r2,t:T.chip,arc:25},{a:12.0,b:13.0,f:T.chip,t:T.find,arc:-25},{a:14.4,b:15.2,f:T.find,t:T.repl,arc:15},{a:18.2,b:19.6,f:T.repl,t:T.apply,arc:-20},{a:24.4,b:26.0,f:T.apply,t:{x:200,y:540},arc:30}];
+ await render(0)}
+async function render(t){
+ setWorld({s:1,x:0,y:0});
+ const sel=t<2.0?0:t<3.6?1:2,prefix=t>=7.4&&t<20.6;
+ const ftxt='bếp',rtxt='bar';const nf=t<13.2?0:Math.min(3,Math.floor((t-13.2)/.35)+1),nr=t<15.4?0:Math.min(3,Math.floor((t-15.4)/.35)+1);
+ const applied=t>=20.9;
+ setState(applied?0:sel,prefix,applied?'':ftxt.slice(0,nf),applied?'':rtxt.slice(0,nr),applied);
+ const ap=W.document.getElementById('apply');if(ap){ap.classList.toggle('fx-hover',t>=19.6&&t<21);ap.style.transform=`scale(${1-.05*pulse(t,19.9,20.25)})`}
+ const sp=$('spot');let rr=null,o=0;
+ if(t<5.2){rr=rRows;o=E(P(t,1.2,1.7))*(1-E(P(t,4.6,5.2)))}else if(t>=12.4&&t<18.4){rr=rFoot;o=E(P(t,12.6,13.1))*(1-E(P(t,17.8,18.3)))}
+ if(rr)sp.style.cssText+=`;opacity:${o};left:${rr.x-4}px;top:${rr.y-4}px;width:${rr.w+8}px;height:${rr.h+8}px`;else sp.style.opacity=0;
+ const pr=[[1.9,2.2],[3.5,3.8],[7.0,7.3],[19.9,20.25]];
+ drawCursor({s:1,x:0,y:0},pos(M,t),t,.6,28.6,pr.some(([a,b])=>pulse(t,a,b))?1:0,Math.max(...pr.map(([a,b])=>P(t,a,a+.4)*(t>a-.2&&t<b+1.0?1:0))));
+ cap($('c1'),t,.8,5.0,0);cap($('c2'),t,5.4,11.8,0);cap($('c3'),t,12.2,18.4,0);cap($('c4'),t,18.8,24.0,0);cap($('c5'),t,24.4,28.6,0);
+ for(const k of [1,2,3,4,5])$('c'+k).style.top='18px';
+ $('stage').style.opacity=1-E(P(t,29.6,30))}
+start();
+</script></body></html>
