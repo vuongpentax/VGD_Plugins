@@ -125,13 +125,14 @@
     if (!seg) return refused('Không tìm thấy segment.');
     if (!Object.prototype.hasOwnProperty.call(S.TEMPLATES, template)) return refused('Mẫu chuyển động không có trong danh sách.');
     var out = S.TEMPLATES[template].out;
+    var hinge = S.TEMPLATES[template].dir === 'hinge'; // cánh cửa luôn hiện cả trước và sau khi chuyển động
     return { ok: true, reason: '', segments: segments.map(function (s) {
-      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out, afterEnd: s.visibility.afterEnd } })) : s;
+      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out || hinge, afterEnd: hinge ? true : s.visibility.afterEnd } })) : s;
     }) };
   }
 
   // Đổi nhịp, easing, cách sắp xếp, đảo chiều, khoảng cách bay (mm, null = tự tính), ẩn / hiện trước và sau.
-  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, bounce}.
+  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, rotateAxis, rotateAngle (độ, null = tự động), rotateRandom, bounce}.
   // Giá trị sai bị từ chối (không âm thầm đưa về mặc định như normalize), để giao diện báo được.
   function setMotion(segments, id, patch) {
     var seg = find(segments, id);
@@ -172,6 +173,32 @@
         if (typeof patch[flags[f]] !== 'boolean') return refused('Rotate và Bounce phải là bật hoặc tắt.');
         next[flags[f]] = patch[flags[f]];
       }
+    }
+    if ('rotateAxis' in patch) {
+      if (S.ROTATE_AXES.indexOf(patch.rotateAxis) === -1) return refused('Trục xoay phải là x, y hoặc z.');
+      next.rotateAxis = patch.rotateAxis;
+    }
+    if ('rotateAngle' in patch) {
+      var angle = patch.rotateAngle;
+      if (angle !== null && !(typeof angle === 'number' && isFinite(angle) && angle >= 1 && angle <= 360)) return refused('Góc xoay phải từ 1 đến 360 độ (hoặc để tự động).');
+      next.rotateAngle = angle;
+    }
+    if ('hinge' in patch) {
+      if (S.HINGES.indexOf(patch.hinge) === -1) return refused('Cạnh bản lề phải là trái, phải, trên hoặc dưới.');
+      next.hinge = patch.hinge;
+    }
+    if ('openAngle' in patch) {
+      var open = patch.openAngle;
+      if (!(typeof open === 'number' && isFinite(open) && open >= S.DOOR_ANGLE_MIN && open <= S.DOOR_ANGLE_MAX)) return refused('Góc mở phải từ ' + S.DOOR_ANGLE_MIN + ' đến ' + S.DOOR_ANGLE_MAX + ' độ.');
+      next.openAngle = open;
+    }
+    if ('openFlip' in patch) {
+      if (typeof patch.openFlip !== 'boolean') return refused('Mở vào trong phải là bật hoặc tắt.');
+      next.openFlip = patch.openFlip;
+    }
+    if ('rotateRandom' in patch) {
+      if (typeof patch.rotateRandom !== 'boolean') return refused('Ngẫu nhiên phải là bật hoặc tắt.');
+      next.rotateRandom = patch.rotateRandom;
     }
     return { ok: true, reason: '', segments: segments.map(function (s2) {
       return s2.id === id ? S.normalize(Object.assign({}, s2, next)) : s2;

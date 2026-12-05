@@ -2124,7 +2124,7 @@ function check(name, ok) {
     // Mẫu chuyển động
     await page.evaluate(() => window.VGD.reset());
     await page.locator('.tl-seg[data-id="pb"]').click();
-    check('mẫu: chọn segment thì hiện 13 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 13 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
+    check('mẫu: chọn segment thì hiện 13 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 14 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
     await tplClick('drop');
     let segPb = (await page.evaluate(() => window.VGD.__timeline().segments)).find((x) => x.id === 'pb');
     check('mẫu: bấm Rơi xuống đổi mẫu của segment, đánh dấu chưa lưu, ẩn trước khi bắt đầu',
@@ -2351,6 +2351,125 @@ function check(name, ok) {
     await page.evaluate(() => window.VGD.reset());
     pz = await pose();
     check('Rotate: về trạng thái thường (bấm đặt lại) thì mọi mảnh hết xoay', pz.every((x) => x.rotation === 0 && x.scale === 1));
+
+    check('Rotate tùy chọn: bật Rotate thì hiện trục, góc, góc tự động, ngẫu nhiên (mặc định Z, tự động)',
+      !(await page.locator('#tl-rotate-opts').isHidden()) && (await page.locator('#tl-rotate-axis').inputValue()) === 'z' && (await page.locator('#tl-rotate-auto').isChecked()) && (await page.locator('#tl-rotate-angle').isDisabled()));
+    await page.locator('#tl-rotate-axis').selectOption('x');
+    check('Rotate tùy chọn: đổi trục x ghi vào segment', (await segRa()).rotateAxis === 'x');
+    pz = await atSecond(0.5);
+    check('Rotate tùy chọn: xoay quanh trục X (không phải Z)', pz[0].axis === 'x' && Math.abs(pz[0].rotation) > 0.14, JSON.stringify(pz[0]));
+    await page.locator('#tl-rotate-auto').uncheck();
+    check('Rotate tùy chọn: bỏ góc tự động thì ô góc nhập được, mặc định 90', !(await page.locator('#tl-rotate-angle').isDisabled()) && (await page.locator('#tl-rotate-angle').inputValue()) === '90' && (await segRa()).rotateAngle === 90);
+    await page.locator('#tl-rotate-angle').fill('45');
+    await page.locator('#tl-rotate-angle').press('Tab');
+    check('Rotate tùy chọn: nhập 45 độ thì ghi 45', (await segRa()).rotateAngle === 45);
+    pz = await atSecond(0.2);
+    check('Rotate tùy chọn: góc cố định không vượt 45 độ (0,785 rad)', Math.abs(pz[0].rotation) > 0.1 && Math.abs(pz[0].rotation) <= Math.PI / 4 + 1e-6, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-rotate-angle').fill('500');
+    await page.locator('#tl-rotate-angle').press('Tab');
+    check('Rotate tùy chọn: góc ngoài 1 đến 360 bị từ chối, giữ 45', (await segRa()).rotateAngle === 45 && (await page.locator('#tl-rotate-angle').inputValue()) === '45');
+    await page.locator('#tl-rotate-random').check();
+    check('Rotate tùy chọn: Ngẫu nhiên ghi vào segment', (await segRa()).rotateRandom === true);
+    await page.locator('#tl-rotate-auto').check();
+    check('Rotate tùy chọn: bật lại góc tự động thì góc về null', (await segRa()).rotateAngle === null);
+    await page.locator('#tl-rotate-axis').selectOption('z');
+    await page.evaluate(() => window.VGD.reset());
+    pz = await pose();
+    check('Rotate tùy chọn: đặt lại thì mọi mảnh hết xoay trên cả ba trục', pz.every((x) => x.rotation === 0));
+    // Ba nút nhịp nhanh
+    check('Nhịp nhanh: có 3 nút, nút "Đồng loạt" sáng khi nhịp = 1', (await page.locator('.tl-presets button').count()) === 3 && (await page.locator('.tl-presets button[data-interval="1"]').getAttribute('aria-pressed')) === 'true');
+    await page.locator('.tl-presets button[data-interval="0"]').click();
+    check('Nhịp nhanh: bấm "Nối tiếp" thì nhịp = 0, thanh trượt và nút sáng theo', (await segRa()).interval === 0 && (await page.locator('#tl-interval').inputValue()) === '0' && (await page.locator('.tl-presets button[data-interval="0"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('.tl-presets button[data-interval="1"]').getAttribute('aria-pressed')) === 'false');
+    await page.locator('.tl-presets button[data-interval="0.5"]').click();
+    check('Nhịp nhanh: bấm "Tầng tầng" thì nhịp = 0,5', (await segRa()).interval === 0.5);
+    await page.locator('#tl-interval').fill('0.3');
+    check('Nhịp nhanh: kéo thanh sang giá trị khác thì không nút nào sáng', (await page.locator('.tl-presets button[aria-pressed="true"]').count()) === 0);
+    await page.locator('.tl-presets button[data-interval="1"]').click();
+    check('Nhịp nhanh: bấm "Đồng loạt" thì nhịp = 1 (trả lại cho các test sau)', (await segRa()).interval === 1);
+
+    // Shift + bấm ô cấu kiện: chọn cả khoảng
+    const memberBoxes = page.locator('#tl-members input[type=checkbox]');
+    const nBoxes = await memberBoxes.count();
+    if (nBoxes >= 3) {
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+      await memberBoxes.nth(0).click();
+      await memberBoxes.nth(nBoxes - 1).click({ modifiers: ['Shift'] });
+      check('Cấu kiện: Shift + bấm ô cuối chọn cả khoảng từ ô đầu đến ô cuối', (await segRa()).members.length === nBoxes, JSON.stringify((await segRa()).members));
+      await memberBoxes.nth(1).click({ modifiers: ['Shift'] });
+      check('Cấu kiện: Shift + bấm ô giữa (đang chọn) bỏ chọn khoảng từ ô cuối tới ô giữa', (await segRa()).members.length === 1, JSON.stringify((await segRa()).members));
+      // Chọn trên 3D: bấm cấu kiện thì thêm, bấm lại thì bỏ
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+      check('Chọn trên 3D: mặc định tắt', (await page.locator('#tl-pick3d').getAttribute('aria-pressed')) === 'false');
+      await page.locator('#tl-pick3d').click();
+      check('Chọn trên 3D: bật thì nút sáng và khung 3D có hướng dẫn', (await page.locator('#tl-pick3d').getAttribute('aria-pressed')) === 'true' && (await page.locator('#view-msg').textContent()).includes('segment'));
+      await clickPart(0);
+      check('Chọn trên 3D: bấm một cấu kiện thì thêm vào segment', (await segRa()).members.length === 1, JSON.stringify((await segRa()).members));
+      await clickPart(1);
+      check('Chọn trên 3D: bấm cấu kiện thứ hai thì có hai', (await segRa()).members.length === 2);
+      await clickPart(0);
+      check('Chọn trên 3D: bấm lại cấu kiện đầu thì bỏ khỏi segment', (await segRa()).members.length === 1);
+      await page.locator('#tl-pick3d').click();
+      await clickPart(2);
+      check('Chọn trên 3D: tắt rồi thì bấm 3D không đổi segment', (await segRa()).members.length === 1);
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+    }
+    // Mở cánh: xoay quanh bản lề
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'ra', name: 'Cánh', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'door_open' }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="ra"]').click();
+    check('Mở cánh: có thẻ "Mở cánh" sáng khi segment dùng mẫu này; ô bản lề, góc mở hiện ra (mặc định trái, 90)',
+      (await page.locator('[data-template="door_open"]').getAttribute('aria-pressed')) === 'true' && !(await page.locator('#tl-door-opts').isHidden()) &&
+      (await page.locator('#tl-hinge').inputValue()) === 'left' && (await page.locator('#tl-open-angle').inputValue()) === '90');
+    pz = await atSecond(0);
+    check('Mở cánh: lúc bắt đầu cánh còn đóng (không xoay, không dời), vẫn hiện', pz[0].visible && pz[0].rotation === 0 && pz[0].offset < 1e-6, JSON.stringify(pz[0]));
+    pz = await atSecond(1);
+    check('Mở cánh: giữa chừng cánh đã xoay và đổi vị trí quanh bản lề', pz[0].rotation !== 0 && pz[0].offset > 0.5 && pz[0].visible, JSON.stringify(pz[0]));
+    const midLeft = pz[0].rotation;
+    pz = await atSecond(2);
+    check('Mở cánh: hết segment cánh mở đúng 90 độ', Math.abs(Math.abs(pz[0].rotation) - Math.PI / 2) < 1e-3, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-hinge').selectOption('right');
+    pz = await atSecond(1);
+    check('Mở cánh: bản lề phải xoay ngược chiều với bản lề trái (cùng mở ra ngoài)', (await segRa()).hinge === 'right' && pz[0].rotation * midLeft < 0, JSON.stringify([pz[0].rotation, midLeft]));
+    await page.locator('#tl-open-flip').check();
+    pz = await atSecond(1);
+    check('Mở cánh: Mở vào trong đảo chiều xoay', (await segRa()).openFlip === true && pz[0].rotation * midLeft > 0, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-open-flip').uncheck();
+    await page.locator('#tl-open-angle').fill('120');
+    await page.locator('#tl-open-angle').press('Tab');
+    pz = await atSecond(2);
+    check('Mở cánh: góc mở 120 độ', (await segRa()).openAngle === 120 && Math.abs(Math.abs(pz[0].rotation) - 2 * Math.PI / 3) < 1e-3, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-open-angle').fill('400');
+    await page.locator('#tl-open-angle').press('Tab');
+    check('Mở cánh: góc ngoài 1 đến 180 bị từ chối, giữ 120', (await segRa()).openAngle === 120 && (await page.locator('#tl-open-angle').inputValue()) === '120');
+    await page.locator('#tl-hinge').selectOption('top');
+    pz = await atSecond(1);
+    check('Mở cánh: bản lề trên xoay quanh trục ngang', (await segRa()).hinge === 'top' && pz[0].axis !== 'z' && pz[0].rotation !== 0, JSON.stringify(pz[0]));
+    await page.locator('#rtab-template').click();
+    check('Mở cánh: nút Tháo dỡ chưa sáng với Mở cánh (đây là bản gốc)', (await page.locator('#tl-disassemble').getAttribute('aria-pressed')) === 'false');
+    await page.locator('#tl-disassemble').click();
+    await page.locator('#rtab-settings').click();
+    check('Mở cánh: nút Tháo dỡ đổi thành Đóng cánh (thẻ vẫn sáng)', (await segRa()).template === 'door_close' && (await page.locator('[data-template="door_open"]').getAttribute('aria-pressed')) === 'true');
+    pz = await atSecond(0);
+    check('Đóng cánh: lúc bắt đầu cánh đang mở', pz[0].rotation !== 0, JSON.stringify(pz[0]));
+    pz = await atSecond(2);
+    check('Đóng cánh: hết segment cánh đã đóng', Math.abs(pz[0].rotation) < 1e-6 && pz[0].offset < 1e-6, JSON.stringify(pz[0]));
+    await page.evaluate(() => window.VGD.reset());
+    pz = await pose();
+    check('Mở cánh: đặt lại thì mọi mảnh về chỗ cũ', pz.every((x) => x.rotation === 0 && x.offset < 1e-6));
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'drop' }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="ra"]').click();
 
     pz = await atSecond(2.15);
     check('Bounce: chưa bật thì không phình', pz[0].scale === 1);
@@ -3114,12 +3233,12 @@ function check(name, ok) {
   pr = await pane();
   check('cột phải: bấm tab Animation thì hiện bảng kiểu animation, ẩn Thiết lập', pr.template && !pr.settings && pr.tSel === 'true' && await page.locator('#tl-templates').isVisible() && !(await page.locator('#tl-inspector').isVisible()));
   const cards = await page.locator('#tl-templates button').evaluateAll((els) => els.map((el) => ({ t: el.dataset.template, svg: !!el.querySelector('svg.tpl-ico'), label: el.textContent.trim(), left: Math.round(el.getBoundingClientRect().left), w: Math.round(el.getBoundingClientRect().width), disabled: el.disabled })));
-  check('animation: 13 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 13 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
+  check('animation: 13 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 14 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
   check('animation: chưa chọn segment thì thẻ bị khóa và hiện hướng dẫn', cards.every((c) => c.disabled) && await page.locator('#tpl-hint').isVisible());
   await page.locator('#rtab-settings').click();
   await tlBlock16('r1').click();
   await page.locator('#rtab-template').click();
-  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 13 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
+  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 14 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
   await page.locator('[data-template="fly_in"]').click();
   check('animation: bấm thẻ Bay vào thì segment đổi mẫu và thẻ đó sáng lên', (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'r1').template)) === 'fly_in' && (await page.locator('[data-template="fly_in"]').getAttribute('aria-pressed')) === 'true');
   await page.locator('#rtab-settings').click();
@@ -3384,7 +3503,7 @@ function check(name, ok) {
 
     let sp = null;
     // Pop In / Pop Out và Ease In (beta.23)
-    check('Pop: tab Animation có thêm hai thẻ Phóng vào (Pop In) và Thu ra (Pop Out), tổng 13 thẻ, mỗi thẻ có hình', (await page.locator('#tl-templates button').count()) === 13 && (await page.locator('[data-template="pop_in"] svg.tpl-ico').count()) === 1 && (await page.locator('[data-template="pop_out"] svg.tpl-ico').count()) === 1);
+    check('Pop: tab Animation có thêm hai thẻ Phóng vào (Pop In) và Thu ra (Pop Out), tổng 14 thẻ, mỗi thẻ có hình', (await page.locator('#tl-templates button').count()) === 14 && (await page.locator('[data-template="pop_in"] svg.tpl-ico').count()) === 1 && (await page.locator('[data-template="pop_out"] svg.tpl-ico').count()) === 1);
     if ((await sc()).mode === 'scene') await page.locator('#tl-mode').click();
     await page.locator('.tl-seg').first().click();
     await tplClick('pop_in');

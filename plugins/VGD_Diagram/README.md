@@ -1,8 +1,29 @@
-# VGD Diagram 0.19.0-beta.29
+# VGD Diagram 0.19.0-beta.32
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.32 (Mở cánh: xoay cánh quanh bản lề).** Thay đổi so với 0.19.0-beta.31.
+
+- **Mẫu mới "Mở cánh"** (tab Animation, thẻ thứ 14), dùng để mở / đóng cánh tủ, cửa ra vào trong chuyển động. **Cách dùng:** (1) chọn segment trên timeline (hoặc thêm segment mới và chọn các cánh trong "Cấu kiện trong segment", mỗi cánh là một nhóm / component riêng trong model); (2) tab Animation, bấm thẻ **Mở cánh**; (3) tab Thiết lập, mục **Mở cánh**: chọn **Bản lề** (Trái, Phải, Trên, Dưới), **Góc mở** (1 đến 180 độ, mặc định 90), tùy chọn **Mở vào trong** (mặc định mở ra ngoài); (4) phát để xem. Muốn cánh đóng lại thì thêm segment sau đó và bấm nút **Tháo dỡ** (đổi thành **Đóng cánh**, thẻ Mở cánh vẫn sáng); hoặc bấm Tháo dỡ cho chính segment đó để chỉ có chuyển động đóng.
+- **Cách hiểu hướng:** "ngoài" là phía xa tâm của cả mô hình; Trái / Phải nhìn từ phía ngoài vào cánh (như đứng trước cánh); Trên là cánh lật lên, Dưới là cánh hạ xuống. Mặt cánh là chiều mỏng nhất theo trục ngang; bản lề đặt ở mép của cả nhóm (hộp bao của mọi mảnh trong nhóm), nên cánh gồm nhiều mảnh (tay nắm...) xoay chung một khối.
+- Cánh luôn hiện trước và sau khi chuyển động; không có khoảng cách bay, không có mũi tên chiều lắp; Rotate và Bounce không áp dụng cho mẫu này. Nhịp, easing, sắp xếp, đảo chiều hoạt động như segment thường (nhiều cánh mở lần lượt hoặc cùng lúc). Dữ liệu lưu thêm `hinge`, `openAngle`, `openFlip` trong segment.
+- **Chưa làm:** bản lề đặt theo vị trí bản lề thật của Cabinet Draw (hiện luôn chọn tay); cánh đôi tự mở hai chiều (chọn hai cánh vào hai segment khác nhau, bản lề Trái và Phải).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 104, `dev/test_ui.cjs` 751 (thêm kiểm tra Mở cánh). **Chưa xác minh trong SketchUp thật:** hướng mở đúng trên cánh thật của bạn (nếu cánh mở ngược phía, bật "Mở vào trong"), cánh nhiều mảnh.
+
+**0.19.0-beta.31 (chọn cấu kiện cho segment bằng cách bấm trên 3D).** Thay đổi so với 0.19.0-beta.30.
+
+- **Nút Chọn trên 3D** (trong "Cấu kiện trong segment", chỉ khi chọn đúng một segment): bật rồi bấm cấu kiện trên khung 3D thì thêm vào segment, bấm lại thì bỏ. Rê chuột thì cấu kiện sáng lên. Bật "Bấm trên 3D" (đặt thứ tự) thì chế độ này tự tắt, và ngược lại.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 737. **Chưa xác minh trong SketchUp thật:** bấm chọn trên khung 3D của hộp thoại SketchUp.
+
+**0.19.0-beta.30 (học thêm từ video Phasing Animation của D5).** Thay đổi so với 0.19.0-beta.29.
+
+- **Ba nút nhịp nhanh** (tab Thiết lập, trên thanh Nhịp): **Đồng loạt** (nhịp 1), **Tầng tầng** (0,5, kiểu D5 khuyên dùng) và **Nối tiếp** (0). Nút sáng khi nhịp đang đúng giá trị đó; kéo thanh trượt sang giá trị khác thì không nút nào sáng. Không đổi dữ liệu lưu: chỉ đặt `interval`.
+- **Rotate có tùy chọn** (hiện khi bật Xoay): **Trục xoay** X / Y / Z (mặc định Z như cũ), **Góc (độ)** từ 1 đến 360, **Góc tự động** (mặc định, đúng như bản cũ: mỗi cấu kiện một góc 30 đến 120 độ, theo hai chiều), **Ngẫu nhiên** (khi nhập góc: mỗi cấu kiện một góc ngẫu nhiên từ 1/4 đến đủ góc đó, cố định theo từng cấu kiện nên không đổi giữa các lần phát). Không bật Ngẫu nhiên thì mọi cấu kiện cùng một góc. Dữ liệu cũ đọc ra như trước. Trường mới trong segment: `rotateAxis`, `rotateAngle` (null = tự động), `rotateRandom`.
+- **Shift + bấm ô cấu kiện** trong "Cấu kiện trong segment" chọn hoặc bỏ cả khoảng từ ô bấm trước tới ô này (như Shift chọn khoảng của D5).
+- **Còn khác D5 (chưa làm):** chọn cả nhóm / layer một lần, phím G chọn cả nhóm, Implode / Explode, nhiều Clip, Camera Movement. Video D5 không giải thích Implode / Explode.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 101, `dev/test_ui.cjs` thêm kiểm tra nút nhịp nhanh, tùy chọn Rotate và Shift chọn khoảng. **Chưa xác minh trong SketchUp thật:** hình dáng xoay quanh trục X / Y trên model thật, độ vừa của các ô mới ở cửa sổ nhỏ.
 
 **0.19.0-beta.29 (theme chung đầy đủ).** Thay đổi so với 0.19.0-beta.28.
 

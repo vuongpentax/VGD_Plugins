@@ -755,6 +755,78 @@ check('timeline: bật / tắt Rotate và Bounce qua setMotion; giá trị khôn
   [{ rotate: 'yes' }, { bounce: 1 }, { rotate: null }].forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
 });
 
+check('Rotate: mặc định trục z, góc tự động (như bản cũ); góc lạ bị đưa về mặc định', () => {
+  const d = S.normalize({ members: [1] });
+  assert.deepStrictEqual([d.rotateAxis, d.rotateAngle, d.rotateRandom], ['z', null, false]);
+  const bad = S.normalize({ members: [1], rotateAxis: 'w', rotateAngle: 400, rotateRandom: 'có' });
+  assert.deepStrictEqual([bad.rotateAxis, bad.rotateAngle, bad.rotateRandom], ['z', null, false]);
+  const auto = seg({ template: 'drop', rotate: true });
+  assert.strictEqual(S.rotationFor(auto, 0, 7), S.rotationAngle(7), 'tự động giữ đúng góc cũ');
+});
+
+check('Rotate: góc cụ thể cho mọi cấu kiện cùng góc; Random cho góc khác nhau nhưng không quá góc đó, ổn định theo id', () => {
+  const fixed = seg({ template: 'drop', rotate: true, rotateAngle: 90 });
+  [1, 2, 3, 'a'].forEach((id) => assert.ok(near(S.rotationFor(fixed, 0, id), Math.PI / 2), 'id ' + id));
+  assert.ok(near(S.rotationFor(fixed, 1, 1), 0), 'về 0 ở chỗ lắp');
+  const rnd = seg({ template: 'drop', rotate: true, rotateAngle: 120, rotateRandom: true });
+  const values = [1, 2, 3, 4, 5, 6, 7, 8].map((id) => S.rotationFor(rnd, 0, id));
+  assert.ok(new Set(values.map((v) => v.toFixed(4))).size > 4, 'phải khác nhau');
+  values.forEach((v) => assert.ok(Math.abs(v) <= 2 * Math.PI / 3 + 1e-9 && Math.abs(v) >= Math.PI / 6 - 1e-9, 'trong khoảng ' + v));
+  assert.strictEqual(S.rotationFor(rnd, 0, 3), S.rotationFor(rnd, 0, 3));
+  assert.strictEqual(S.rotationFor(seg({ template: 'drop', rotate: false, rotateAngle: 90 }), 0, 1), 0, 'tắt Rotate thì không xoay');
+});
+
+check('timeline: setMotion nhận trục, góc, Random; giá trị sai bị từ chối', () => {
+  const segs = base();
+  const r = T.setMotion(segs, 's1', { rotate: true, rotateAxis: 'x', rotateAngle: 45, rotateRandom: true });
+  assert.ok(r.ok, r.reason);
+  const a = T.find(r.segments, 's1');
+  assert.deepStrictEqual([a.rotateAxis, a.rotateAngle, a.rotateRandom], ['x', 45, true]);
+  const back = T.setMotion(r.segments, 's1', { rotateAngle: null });
+  assert.ok(back.ok && T.find(back.segments, 's1').rotateAngle === null, 'null = tự động');
+  [{ rotateAxis: 'w' }, { rotateAxis: 1 }, { rotateAngle: 0 }, { rotateAngle: 361 }, { rotateAngle: 'abc' }, { rotateAngle: NaN }, { rotateRandom: 1 }]
+    .forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
+});
+
+check('Mở cánh: mẫu door_open / door_close là cặp đảo, không dời chỗ; mặc định bản lề trái, 90 độ, mở ra ngoài', () => {
+  assert.strictEqual(S.TEMPLATES.door_open.dir, 'hinge');
+  assert.strictEqual(S.TEMPLATES.door_open.out, true);
+  assert.strictEqual(S.TEMPLATES.door_close.out, false);
+  assert.strictEqual(S.reversedTemplate('door_open'), 'door_close');
+  assert.strictEqual(S.reversedTemplate('door_close'), 'door_open');
+  const d = S.normalize({ members: [1], template: 'door_open' });
+  assert.deepStrictEqual([d.hinge, d.openAngle, d.openFlip], ['left', 90, false]);
+  const bad = S.normalize({ members: [1], hinge: 'giữa', openAngle: 500, openFlip: 1 });
+  assert.deepStrictEqual([bad.hinge, bad.openAngle, bad.openFlip], ['left', 90, false]);
+  const ok = S.normalize({ members: [1], hinge: 'bottom', openAngle: 110, openFlip: true });
+  assert.deepStrictEqual([ok.hinge, ok.openAngle, ok.openFlip], ['bottom', 110, true]);
+});
+
+check('Mở cánh: tiến độ 0 là đóng, hệ số mở tăng dần tới 1; Đóng cánh ngược lại; Rotate / Bounce không cộng thêm', () => {
+  const open = seg({ template: 'door_open', rotate: true, bounce: true, members: [1], start: 0, duration: 2, interval: 0 });
+  assert.strictEqual(S.offsetFactor(open, 0), 0);
+  assert.strictEqual(S.offsetFactor(open, 1), 1);
+  const close = seg({ template: 'door_close', members: [1], start: 0, duration: 2, interval: 0 });
+  assert.strictEqual(S.offsetFactor(close, 0), 1);
+  assert.strictEqual(S.offsetFactor(close, 1), 0);
+  assert.strictEqual(S.rotationFor(open, 0.5, 1), 0, 'Rotate bị bỏ qua với Mở cánh');
+  assert.strictEqual(S.bounceScale(open, 2.1, 2), 1);
+});
+
+check('timeline: đổi sang Mở cánh thì cánh hiện cả trước và sau; setMotion nhận bản lề, góc mở, mở vào trong, giá trị sai bị từ chối', () => {
+  const segs = base();
+  const r = T.setTemplate(segs, 's1', 'door_open');
+  assert.ok(r.ok, r.reason);
+  const a = T.find(r.segments, 's1');
+  assert.deepStrictEqual([a.template, a.visibility.beforeStart, a.visibility.afterEnd], ['door_open', true, true]);
+  const m = T.setMotion(r.segments, 's1', { hinge: 'right', openAngle: 110, openFlip: true });
+  assert.ok(m.ok, m.reason);
+  const b = T.find(m.segments, 's1');
+  assert.deepStrictEqual([b.hinge, b.openAngle, b.openFlip], ['right', 110, true]);
+  [{ hinge: 'x' }, { hinge: null }, { openAngle: 0 }, { openAngle: 181 }, { openAngle: '90' }, { openAngle: NaN }, { openFlip: 'có' }]
+    .forEach((patch) => assert.strictEqual(T.setMotion(segs, 's1', patch).ok, false, JSON.stringify(patch)));
+});
+
 // ---- Chọn nhiều segment, thả bước vào timeline, đồng bộ từ thứ tự lắp ----
 const many = () => {
   // làn 0: a (0-3), b (4-7); làn 1: c (1-4); làn 3: d (2-5). Một segment ngoài nhóm: e (làn 0, 10-13)
