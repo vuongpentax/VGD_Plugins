@@ -7,6 +7,7 @@ require 'tmpdir'
 require 'securerandom'
 # Tab "Quản lý" (bật/tắt plugin, chuyển plugin giữa các bản SketchUp, xuất gói .rbz tổng)
 require File.join(File.dirname(__FILE__), 'manager', 'core')
+require File.join(File.dirname(__FILE__), 'feedback')
 
 # Menu Extensions > VGD dùng chung: mọi plugin VGD lấy cùng một menu (SketchUp không gộp các menu trùng tên).
 module VGD
@@ -59,7 +60,7 @@ module VGD
     MAX_ARCHIVE_FILES = 5000
     # Danh sách file nạp lại khi "Tải lại code" (tab Quản lý nạp theo manager/core.rb, main nạp cuối).
     CODE_FILES = %w[manager/text manager/zip_writer manager/logger manager/linker manager/core manager/toggle
-                    manager/callbacks main].freeze unless const_defined?(:CODE_FILES, false)
+                    manager/callbacks feedback main].freeze unless const_defined?(:CODE_FILES, false)
 
     class << self
       # Nạp lại mã mà không cần mở lại SketchUp. Kiểm tra cú pháp cả bộ file trước: có lỗi thì giữ nguyên bản đang chạy.
@@ -156,6 +157,7 @@ module VGD
         dialog.add_action_callback('refresh_center_update') { |_context| refresh_center_update }
         dialog.add_action_callback('open_guide') { |_context, plugin_id| open_guide(plugin_id) }
         dialog.add_action_callback('open_website') { |_context| UI.openURL(WEBSITE_URL) }
+        dialog.add_action_callback('submit_feedback') { |_context, json| submit_feedback(json) }
         dialog.add_action_callback('uninstall_plugin') do |_context, plugin_id|
           uninstall_plugin(plugin_id)
         end
@@ -839,6 +841,35 @@ module VGD
       def installed_version_for(plugin_id)
         return nil if Array(@uninstalled_ids).include?(plugin_id.to_s)
         (@installed_versions || {})[plugin_id.to_s]
+      end
+
+      # Hòm thư góp ý: kiểm tra rồi gửi lên VGD Web; kết quả trả về giao diện qua window.VGD.feedbackResult.
+      def submit_feedback(json)
+        return if @feedback_sending
+
+        input = begin
+          JSON.parse(json.to_s)
+        rescue JSON::ParserError
+          nil
+        end
+        app = {
+          'center_version' => VERSION, 'sketchup_version' => Sketchup.version.to_s,
+          'os' => RUBY_PLATFORM, 'language' => Sketchup.read_default(SETTINGS_KEY, 'language', 'auto').to_s
+        }
+        payload, error = Feedback.build_payload(input, app)
+        return feedback_result(false, error) unless payload
+
+        @feedback_sending = true
+        Feedback.submit(payload) do |ok, reason|
+          @feedback_sending = false
+          feedback_result(ok, reason)
+        end
+      end
+
+      def feedback_result(ok, reason)
+        return unless @dialog
+
+        @dialog.execute_script("window.VGD && window.VGD.feedbackResult(#{ok ? 'true' : 'false'}, #{JSON.generate(reason.to_s)});")
       end
 
       def notify(kind, title, message)
