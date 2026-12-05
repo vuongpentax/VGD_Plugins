@@ -109,3 +109,12 @@ Tab "Góp ý" của Center gửi góp ý và báo lỗi lên VGD Web (`plugins/V
 - Trường: `type` (`bug` | `idea` | `other`, bắt buộc), `title` (1–120 ký tự, bắt buộc), `message` (1–4000 ký tự, bắt buộc), `contact` (≤120 ký tự, tùy chọn, email hoặc Zalo), `plugin` (id plugin trong catalog, tùy chọn), `app` (`center_version`, `sketchup_version`, `os`, `language`), `images` (tùy chọn, tối đa 3 phần tử `{name, type, data}`: `type` là `image/png` hoặc `image/jpeg`, `data` là base64; tổng ảnh gốc ≤ 3 MB nên thân yêu cầu dưới khoảng 4,2 MB, trong giới hạn 4,5 MB của Vercel). VGD Web phải kiểm tra lại loại ảnh bằng nội dung file, không tin `type`.
 - Phản hồi: mã 2xx là đã nhận (Center báo thành công); mọi mã khác Center báo "Chưa gửi được" kèm mã. Nên trả `{"ok":true,"id":"..."}`.
 - Phía VGD Web phải tự kiểm tra lại mọi trường (không tin Center), giới hạn tần suất theo IP để chống spam, và không cần CORS vì Center gọi từ Ruby, không từ trình duyệt.
+
+### Xem góp ý trong Center (chỉ chủ dự án)
+
+Tab Góp ý có mục "Góp ý đã nhận (dành cho chủ dự án)". Chủ dự án nhập mã quản trị; Center không lưu mã. Hợp đồng API VGD Web phải có:
+
+- Yêu cầu: `GET https://vgdtools.vercel.app/api/admin/feedback?limit=50`, header `Authorization: Bearer <mã quản trị>` (cùng mã `FEEDBACK_ADMIN_PASSWORD` của trang admin). Mã không được đặt trong địa chỉ.
+- Phản hồi 200: `{"items":[{"id","type","title","message","contact","plugin","status","created_at","app":{"center_version","sketchup_version"},"images":[...]}]}`, mới nhất trước, tối đa 50. `images` chỉ cần danh sách (Center chỉ đếm số ảnh, không tải ảnh).
+- Mã sai: 401 hoặc 403. VGD Web phải giới hạn số lần thử sai (chống dò mã) và không ghi mã vào nhật ký.
+- Center hiển thị mọi trường bằng văn bản thuần (không HTML) và cắt độ dài.

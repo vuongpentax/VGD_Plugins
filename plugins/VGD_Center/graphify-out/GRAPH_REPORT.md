@@ -1,17 +1,17 @@
 # Graph Report - VGD_Center  (2026-12-05)
 
 ## Corpus Check
-- 53 files · ~45,371 words
+- 53 files · ~47,186 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: .woff2 2, (none) 1)
 
 ## Summary
-- 455 nodes · 759 edges · 47 communities (16 shown, 31 thin omitted)
+- 458 nodes · 765 edges · 45 communities (14 shown, 31 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 31 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `91f39c76`
+- Built from commit: `ccfd7d99`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -29,8 +29,6 @@
 - UI::HtmlDialog
 - VGD::Center::Manager::Linker
 - vgd-theme.js
-- VGD::Center::Manager
-- .write
 - VGD
 - VGD
 - VGD
@@ -61,7 +59,7 @@
 - .submit_feedback
 
 ## God Nodes (most connected - your core abstractions)
-1. `VGD::Center` - 59 edges
+1. `VGD::Center` - 60 edges
 2. `VGD::Center::Manager::Toggle` - 43 edges
 3. `VGD::Center::Manager` - 18 edges
 4. `byId()` - 18 edges
@@ -81,7 +79,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (47 total, 31 thin omitted)
+## Communities (45 total, 31 thin omitted)
 
 ### Community 2 - "UI::HtmlDialog"
 Cohesion: 0.05
@@ -96,8 +94,8 @@ Cohesion: 0.19
 Nodes (34): applyAttributes(), bind(), bulk(), bulkNames(), byId(), call(), collect(), drawToggle() (+26 more)
 
 ### Community 5 - "VGD::Center::Manager"
-Cohesion: 0.11
-Nodes (7): VGD, VGD::Center, VGD::Center::Manager, VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::Log
+Cohesion: 0.07
+Nodes (15): VGD, VGD::Center, VGD::Center::Manager, VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::Log, VGD (+7 more)
 
 ### Community 6 - "package.py"
 Cohesion: 0.15
@@ -119,14 +117,6 @@ Nodes (4): VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::Linker
 Cohesion: 0.54
 Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), writeSaved()
 
-### Community 13 - "VGD::Center::Manager"
-Cohesion: 0.29
-Nodes (4): VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::Text
-
-### Community 14 - ".write"
-Cohesion: 0.33
-Nodes (4): VGD, VGD::Center, VGD::Center::Manager, VGD::Center::Manager::ZipWriter
-
 ### Community 17 - "VGD"
 Cohesion: 0.50
 Nodes (3): VGD, VGD::Center, VGD::Center::Manager
@@ -144,7 +134,7 @@ Cohesion: 0.25
 Nodes (4): Sketchup, Sketchup::Http, Sketchup::Http::Request, Sketchup::Http::Request::Response
 
 ### Community 46 - ".submit_feedback"
-Cohesion: 0.29
+Cohesion: 0.24
 Nodes (3): VGD, VGD::Center, VGD::Center::Feedback
 
 ## Knowledge Gaps
@@ -154,11 +144,11 @@ Nodes (3): VGD, VGD::Center, VGD::Center::Feedback
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `VGD::Center` connect `VGD::Center` to `menu`?**
-  _High betweenness centrality (0.019) - this node is a cross-community bridge._
+  _High betweenness centrality (0.020) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `init()` (e.g. with `manager.js` and `drawToggle()`) actually correct?**
   _`init()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `VGD::Center` be split into smaller, more focused modules?**
-  _Cohesion score 0.09818819403857393 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.096045197740113 - nodes in this community are weakly interconnected._
 - **Why does `VGD::Center::Manager::Toggle` connect `VGD::Center::Manager::Toggle` to `VGD`?**
   _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `VGD::Center::Manager::Toggle` be split into smaller, more focused modules?**

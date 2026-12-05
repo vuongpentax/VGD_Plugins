@@ -160,6 +160,12 @@
     .fb-images{display:grid;gap:4px;margin-bottom:6px}
     .fb-images div{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:11px}
     .fb-images button{border:0;background:transparent;color:var(--danger);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+    .fb-admin{margin-top:12px}.fb-admin summary{cursor:pointer;padding:12px 14px;font-size:11px;font-weight:650}
+    .fb-admin-body{display:grid;gap:8px;padding:0 14px 14px}.fb-hint{margin:0;color:var(--muted);font-size:11px}
+    .fb-admin-row{display:flex;gap:8px}.fb-admin-row input{flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font:inherit;font-size:11px;padding:8px 10px;outline:0}
+    .fb-list{display:grid;gap:6px}.fb-item{border:1px solid var(--border);border-radius:4px;padding:8px 10px;font-size:11px}
+    .fb-item summary{cursor:pointer;padding:0;display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}.fb-item .tag{color:var(--accent-strong);font-weight:650}
+    .fb-item pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:8px 0 0}.fb-item .meta{color:var(--muted);margin-top:6px}
     .fb-error{color:var(--danger);font-size:11px;min-height:14px}
     .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--border)}
     .setting-row:first-of-type{border-top:0}
@@ -361,6 +367,15 @@
             <div class="fb-error" id="fbError" role="alert"></div>
             <div class="button-row"><button type="submit" class="btn primary" id="fbSubmit">Gửi góp ý</button></div>
           </form>
+          <details class="card fb-admin" id="fbAdmin">
+            <summary>Góp ý đã nhận (dành cho chủ dự án)</summary>
+            <div class="fb-admin-body">
+              <p class="fb-hint">Nhập mã quản trị của VGD Web để xem danh sách. Mã chỉ dùng cho lần xem này và không được lưu lại.</p>
+              <div class="fb-admin-row"><input id="fbCode" type="password" autocomplete="off" maxlength="200" aria-label="Mã quản trị"><button type="button" class="btn small" id="fbLoad">Xem góp ý</button></div>
+              <div class="fb-error" id="fbListError" role="alert"></div>
+              <div class="fb-list" id="fbList"></div>
+            </div>
+          </details>
         </section>
 
         <section class="page" id="page-settings" data-view="settings">
@@ -421,7 +436,7 @@
       const originalTextNodes = new WeakMap();
       const englishText = {'Hướng dẫn':'Guide',
         'Ủng hộ VGD':'Support VGD',
-        'Trung tâm plugin SketchUp':'SketchUp Plugin Center','Tổng quan':'Overview','Góp ý':'Feedback','HÒM THƯ GÓP Ý':'FEEDBACK BOX','Góp ý và báo lỗi':'Feedback and bug reports','Gửi góp ý hoặc báo lỗi trực tiếp tới VGD. Càng mô tả rõ, lỗi càng nhanh được sửa.':'Send feedback or bug reports straight to VGD. The clearer the description, the faster it gets fixed.','Báo lỗi':'Bug report','Đề xuất tính năng':'Feature idea','Khác':'Other','Plugin liên quan':'Related plugin','Không rõ / chung':'Unknown / general','Tiêu đề':'Title','Mô tả chi tiết':'Details','Nêu các bước làm, kết quả mong đợi và kết quả thực tế.':'Describe the steps, the expected result and the actual result.','Email hoặc Zalo (không bắt buộc)':'Email or Zalo (optional)','Chỉ để VGD liên hệ lại khi cần.':'Only used by VGD to reply if needed.','Khi gửi, VGD nhận kèm phiên bản VGD Center, phiên bản SketchUp và hệ điều hành. Không gửi dữ liệu model.':'VGD also receives the VGD Center version, SketchUp version and operating system. No model data is sent.','Gửi góp ý':'Send feedback','Ảnh chụp màn hình (không bắt buộc)':'Screenshots (optional)','Thêm ảnh':'Add image','Tối đa 3 ảnh PNG hoặc JPG, tổng 3 MB. Có thể dán ảnh bằng Ctrl+V.':'Up to 3 PNG or JPG images, 3 MB in total. You can paste an image with Ctrl+V.','Kho plugin':'Plugin catalog','Quản lý':'Manage','Cài đặt':'Settings',
+        'Trung tâm plugin SketchUp':'SketchUp Plugin Center','Tổng quan':'Overview','Góp ý':'Feedback','HÒM THƯ GÓP Ý':'FEEDBACK BOX','Góp ý và báo lỗi':'Feedback and bug reports','Gửi góp ý hoặc báo lỗi trực tiếp tới VGD. Càng mô tả rõ, lỗi càng nhanh được sửa.':'Send feedback or bug reports straight to VGD. The clearer the description, the faster it gets fixed.','Báo lỗi':'Bug report','Đề xuất tính năng':'Feature idea','Khác':'Other','Plugin liên quan':'Related plugin','Không rõ / chung':'Unknown / general','Tiêu đề':'Title','Mô tả chi tiết':'Details','Nêu các bước làm, kết quả mong đợi và kết quả thực tế.':'Describe the steps, the expected result and the actual result.','Email hoặc Zalo (không bắt buộc)':'Email or Zalo (optional)','Chỉ để VGD liên hệ lại khi cần.':'Only used by VGD to reply if needed.','Khi gửi, VGD nhận kèm phiên bản VGD Center, phiên bản SketchUp và hệ điều hành. Không gửi dữ liệu model.':'VGD also receives the VGD Center version, SketchUp version and operating system. No model data is sent.','Gửi góp ý':'Send feedback','Góp ý đã nhận (dành cho chủ dự án)':'Received feedback (project owner)','Nhập mã quản trị của VGD Web để xem danh sách. Mã chỉ dùng cho lần xem này và không được lưu lại.':'Enter the VGD Web admin code to view the list. The code is used for this view only and is not stored.','Xem góp ý':'View feedback','Ảnh chụp màn hình (không bắt buộc)':'Screenshots (optional)','Thêm ảnh':'Add image','Tối đa 3 ảnh PNG hoặc JPG, tổng 3 MB. Có thể dán ảnh bằng Ctrl+V.':'Up to 3 PNG or JPG images, 3 MB in total. You can paste an image with Ctrl+V.','Kho plugin':'Plugin catalog','Quản lý':'Manage','Cài đặt':'Settings',
         'Quản lý mọi plugin':'Manage every plugin','Quản lý plugin':'Manage plugins','MỌI PLUGIN TRONG SKETCHUP':'ALL SKETCHUP PLUGINS','Mở thư mục Plugins':'Open Plugins folder','Mở thư mục đã tắt':'Open disabled folder','Đang bật':'Enabled','Đã tắt':'Disabled','Bộ plugin':'Plugin sets','Thư mục Plugins đang quản lý':'Managed Plugins folder','Bật/tắt':'Enable/disable','Chuyển plugin':'Migrate','Chọn hết đang hiện':'Select all shown','Bỏ chọn hết':'Clear selection','Lưu mục đã chọn thành bộ':'Save selection as a set','Xuất các bộ ra file':'Export sets to file','Nhập bộ từ file':'Import sets from file','Từ bản':'From version','Sang bản':'To version','Ghi đè nếu plugin đã tồn tại ở bản đích':'Overwrite if the plugin already exists in the destination version','Xuất gói .rbz tổng':'Export bundle .rbz',
         'Quản lý plugin VGD và cập nhật ngay trong SketchUp.':'Manage VGD plugins and updates in SketchUp.',
         'VGD · PLUGIN CENTER':'VGD · PLUGIN CENTER','Chào mừng đến với VGD Center':'Welcome to VGD Center',
@@ -774,6 +789,38 @@
           remove.addEventListener('click', () => window.sketchup.remove_feedback_image(index));
           row.append(name, remove);
           box.append(row);
+        });
+      };
+      const fbListError = document.getElementById('fbListError');
+      let fbListing = false;
+      document.getElementById('fbLoad').addEventListener('click', () => {
+        if (fbListing) return;
+        fbListError.textContent = '';
+        const code = document.getElementById('fbCode').value;
+        if (!code.trim()) { fbListError.textContent = tr('Hãy nhập mã quản trị.', 'Please enter the admin code.'); return; }
+        if (!window.sketchup || typeof window.sketchup.load_feedback_list !== 'function') { feedbackReady(); fbListError.textContent = fbError.textContent; return; }
+        fbListing = true; document.getElementById('fbLoad').disabled = true;
+        window.sketchup.load_feedback_list(code);
+      });
+      const fbTypeNames = {bug: ['Báo lỗi', 'Bug'], idea: ['Đề xuất', 'Idea'], other: ['Khác', 'Other']};
+      window.VGD.feedbackList = (items, reason) => {
+        fbListing = false; document.getElementById('fbLoad').disabled = false;
+        const box = document.getElementById('fbList');
+        box.textContent = '';
+        if (!items) { fbListError.textContent = reason; return; }
+        document.getElementById('fbCode').value = '';
+        fbListError.textContent = items.length ? '' : tr('Chưa có góp ý nào.', 'No feedback yet.');
+        items.forEach(item => {
+          const det = document.createElement('details'); det.className = 'fb-item';
+          const sum = document.createElement('summary');
+          const names = fbTypeNames[item.type] || fbTypeNames.other;
+          [[tr(names[0], names[1]), 'tag'], [item.title, ''], [item.created_at.slice(0, 10), 'meta']].forEach(([text, cls]) => {
+            const span = document.createElement('span'); span.textContent = text; if (cls) span.className = cls; sum.append(span);
+          });
+          const body = document.createElement('pre'); body.textContent = item.message;
+          const meta = document.createElement('div'); meta.className = 'meta';
+          meta.textContent = [item.status, item.plugin, item.contact, item.center_version && 'Center ' + item.center_version, item.sketchup_version && 'SketchUp ' + item.sketchup_version, item.images ? item.images + ' ' + tr('ảnh (xem trên VGD Web)', 'image(s) (see VGD Web)') : ''].filter(Boolean).join(' · ');
+          det.append(sum, body, meta); box.append(det);
         });
       };
       window.VGD.feedbackResult = (ok, reason) => {
