@@ -37,9 +37,24 @@
       <span class="vgd-switch-item"><button class="vgd-switch" id="skpSwitch" type="button" role="switch" aria-checked="false" aria-label="Copy file skp vào thư mục gom"></button><span class="vgd-switch-label">Copy file .skp vào thư mục gom</span></span>
       <button class="action-button" onclick="sketchup.openLog()" title="Mở nhật ký của lần Collect gần nhất"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6Z"/><path d="M9 11h7M9 15h7"/></svg><span><strong>Nhật ký</strong><small>Mở log lần gom gần nhất</small></span></button>
     </section>
+    <details class="advanced">
+      <summary>Nâng cao: sửa hàng loạt đường dẫn map Enscape</summary>
+      <div class="actions">
+        <button class="action-button" onclick="sketchup.bulk('set_path')" title="Đổi mọi đường dẫn map Enscape sang một thư mục"><span><strong>Set path</strong><small>Đặt mọi map Enscape về một thư mục</small></span></button>
+        <button class="action-button" onclick="sketchup.bulk('strip')" title="Chỉ giữ tên file trong đường dẫn"><span><strong>Strip paths</strong><small>Chỉ giữ tên file</small></span></button>
+        <button class="action-button" onclick="sketchup.bulk('delete_missing')" title="Xóa đường dẫn của map không còn file"><span><strong>Del missing</strong><small>Xóa đường dẫn của file thiếu</small></span></button>
+      </div>
+    </details>
     <p class="notice">Collect sao chép file vào maps/. Khi bật nút gạt đổi đường dẫn, map Enscape trong model được đổi thành maps/&lt;tên file&gt; (hoàn tác bằng Ctrl+Z; chưa kiểm chứng với Enscape thật). Texture SketchUp nằm sẵn trong file .skp nên không cần đổi. Nhớ lưu model sau khi Collect.</p>
     <div id="message" role="status"></div>
     <section id="summary" class="summary"></section>
+    <div class="chips" role="group" aria-label="Lọc danh sách">
+      <button class="chip" type="button" data-filter="" aria-pressed="true">Tất cả</button>
+      <button class="chip" type="button" data-filter="OK" aria-pressed="false">Có</button>
+      <button class="chip" type="button" data-filter="MISSING" aria-pressed="false">Thiếu</button>
+      <button class="chip" type="button" data-filter="EMBEDDED" aria-pressed="false">Trong SKP</button>
+      <button class="chip" type="button" onclick="sketchup.exportList()">Xuất danh sách (CSV)</button>
+    </div>
     <section class="table-wrap">
       <table><thead><tr><th>Vật liệu</th><th>Kênh</th><th>Nguồn</th><th>Trạng thái</th><th>Đường dẫn hiện tại</th></tr></thead><tbody id="assets"></tbody></table>
     </section>

@@ -27,6 +27,16 @@ module VGD
         }
       end
 
+      CSV_COLUMNS = %w[material_name channel source_type status filename filesize current_path].freeze
+
+      # Danh sách tài nguyên dạng CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt).
+      def self.to_csv(report)
+        quote = ->(value) { "\"#{value.to_s.gsub('"', '""')}\"" }
+        lines = [CSV_COLUMNS.map { |c| quote.call(c) }.join(',')]
+        report['assets'].each { |row| lines << CSV_COLUMNS.map { |c| quote.call(row[c]) }.join(',') }
+        "\uFEFF#{lines.join("\r\n")}\r\n"
+      end
+
       private
 
       # Map phụ Enscape (đường dẫn trong Enscape.Material): OK nếu file mở được, MISSING nếu không.

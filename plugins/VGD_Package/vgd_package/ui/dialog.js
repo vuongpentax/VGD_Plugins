@@ -9,6 +9,17 @@
   const summaryNames = { OK: 'Có', EMBEDDED: 'Trong SKP', MISSING: 'Thiếu', UNKNOWN: 'Chưa rõ' };
   const root = document.documentElement;
   ['zipSwitch', 'relinkSwitch', 'subSwitch', 'selSwitch', 'skpSwitch'].forEach((id) => el(id).addEventListener('click', (event) => { const b = event.currentTarget; b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); }));
+  let lastAssets = [];
+  let filter = '';
+  const renderAssets = () => {
+    const rows = lastAssets.filter((asset) => !filter || asset.status === filter);
+    el('assets').innerHTML = rows.map((asset) => `<tr><td>${esc(asset.material_name)}</td><td>${esc(channelNames[asset.channel] || asset.channel)}</td><td>${esc(sourceNames[asset.source_type] || asset.source_type)}</td><td><span class="status ${esc(asset.status).toLowerCase()}">${esc(statusNames[asset.status] || asset.status)}</span></td><td class="path" title="${esc(asset.current_path)}">${esc(asset.current_path || '—')}</td></tr>`).join('');
+  };
+  document.querySelectorAll('.chip[data-filter]').forEach((chip) => chip.addEventListener('click', () => {
+    filter = chip.dataset.filter;
+    document.querySelectorAll('.chip[data-filter]').forEach((other) => other.setAttribute('aria-pressed', other === chip ? 'true' : 'false'));
+    renderAssets();
+  }));
   VGDTheme.start({ key: 'vgd-package-theme', button: el('themeButton') });
   window.VGDPack = {
     showScan(data) {
@@ -17,7 +28,8 @@
       el('capabilities').innerHTML = `<span>Texture SketchUp <b>${caps.native_texture ? 'Có' : 'Không'}</b></span><span>API PBR <b>${caps.native_pbr_api ? 'Có' : 'Không'}</b></span><span>Enscape <b>Chỉ đọc</b></span>`;
       const counts = data.summary || {};
       el('summary').innerHTML = Object.keys(counts).length ? Object.entries(counts).map(([key, value]) => `<div class="count"><strong>${esc(value)}</strong><span>${esc(summaryNames[key] || key)}</span></div>`).join('') : '<span>Chưa tìm thấy texture trong các vật liệu.</span>';
-      el('assets').innerHTML = (data.assets || []).map((asset) => `<tr><td>${esc(asset.material_name)}</td><td>${esc(channelNames[asset.channel] || asset.channel)}</td><td>${esc(sourceNames[asset.source_type] || asset.source_type)}</td><td><span class="status ${esc(asset.status).toLowerCase()}">${esc(statusNames[asset.status] || asset.status)}</span></td><td class="path" title="${esc(asset.current_path)}">${esc(asset.current_path || '—')}</td></tr>`).join('');
+      lastAssets = data.assets || [];
+      renderAssets();
       el('message').textContent = `Đã quét ${data.assets.length} tài nguyên.`;
     },
     showResearch(result) { el('message').textContent = `Đã xuất báo cáo chỉ đọc gồm ${result.entries} mục: ${result.path}`; },

@@ -22,6 +22,8 @@ module VGD
         @dialog.add_action_callback('collect') { |_context, zip, relink, selected, skp| collect(zip.to_s == 'true', relink.to_s == 'true', selected.to_s == 'true', skp.to_s == 'true') }
         @dialog.add_action_callback('openLog') { |_context| open_log }
         @dialog.add_action_callback('resolve') { |_context, subfolders| resolve_missing(subfolders.to_s == 'true') }
+        @dialog.add_action_callback('exportList') { |_context| export_list }
+        @dialog.add_action_callback('bulk') { |_context, mode| bulk(mode.to_s) }
         @dialog.add_action_callback('close') { |_context| @dialog.close }
         @dialog.show
       rescue StandardError => e
@@ -45,6 +47,44 @@ module VGD
         model = Sketchup.active_model
         data = Scanner.new.report(model)
         @dialog.execute_script("window.VGDPack.showScan(#{JSON.generate(data)})")
+      rescue StandardError => e
+        show_error(e)
+      end
+
+      # Xuất danh sách tài nguyên (cả map Enscape) ra file CSV.
+      def export_list
+        model = Sketchup.active_model
+        path = ::UI.savepanel('Xuất danh sách tài nguyên', model.path.to_s.empty? ? nil : File.dirname(model.path), 'VGD_Package_assets.csv')
+        return unless path
+        File.write(path, Scanner.to_csv(Scanner.new.report(model)), encoding: 'UTF-8')
+        @dialog.execute_script("window.VGDPack.showMessage('Đã xuất danh sách: #{path.gsub('\\', '/').gsub("'", "\\\\'")}')")
+      rescue StandardError => e
+        show_error(e)
+      end
+
+      BULK_MODES = {
+        'set_path' => [:set_path, 'đổi MỌI đường dẫn map Enscape sang thư mục đã chọn'],
+        'strip' => [:strip, 'chỉ giữ TÊN FILE trong đường dẫn map Enscape (Enscape có tìm lại được hay không chưa kiểm chứng)'],
+        'delete_missing' => [:delete_missing, 'XÓA đường dẫn của các map Enscape không còn file']
+      }.freeze
+
+      # Sửa hàng loạt đường dẫn Enscape: xem trước số lượng, xác nhận, rồi làm trong một bước Ctrl+Z.
+      def bulk(key)
+        mode, description = BULK_MODES[key]
+        return unless mode
+        model = Sketchup.active_model
+        folder = nil
+        if mode == :set_path
+          start = model.path.to_s.empty? ? nil : File.dirname(model.path)
+          folder = ::UI.select_directory(title: 'Chọn thư mục đặt đường dẫn map Enscape', directory: start)
+          return unless folder
+        end
+        count = Collector.bulk_paths(model, mode, folder: folder)[:count]
+        return notify(nil, 'Không có đường dẫn nào cần đổi.') if count.zero?
+        question = "Sẽ #{description}: #{count} đường dẫn.\nHoàn tác bằng Ctrl+Z. Nên làm trên bản sao model."
+        return unless ::UI.messagebox(question, ::MB_OKCANCEL) == ::IDOK
+        done = Collector.bulk_paths(model, mode, folder: folder, apply: true)[:count]
+        @dialog.execute_script("window.VGDPack.showMessage('Đã sửa #{done} đường dẫn map Enscape. Nhớ lưu model (Ctrl+S).')")
       rescue StandardError => e
         show_error(e)
       end

@@ -169,6 +169,20 @@ Dir.mktmpdir do |root|
   sel_plan = VGD::Pack::Collector.plan(model, only: [m2])
   check 'plan(only:): chỉ gom vật liệu được chọn', sel_plan[:items].map { |i| i[:material] } == ['Sàn']
   VGD::Pack::Collector.discard(sel_plan)
+  # Giai đoạn 2: sửa hàng loạt + CSV
+  mk = ->(n) { FakeMaterial.new(n, dicts: { 'Enscape.Material' => { 'MaterialData' => enscape_xml('RoughnessTexture' => File.join(a, 'rough.png'), 'BumpTexture' => 'D:\\\\gone\\\\b.jpg') } }) }
+  bm = mk.call('BM'); bmodel = FakeModel.new(skp, [bm])
+  check 'bulk xóa file thiếu: xem trước đếm 1, chưa đổi', VGD::Pack::Collector.bulk_paths(bmodel, :delete_missing)[:count] == 1 && bm.attribute_dictionary('Enscape.Material')['MaterialData'].include?('gone')
+  VGD::Pack::Collector.bulk_paths(bmodel, :delete_missing, apply: true)
+  x = bm.attribute_dictionary('Enscape.Material')['MaterialData']
+  check 'bulk xóa file thiếu: chỉ xóa đường dẫn thiếu', x.include?('<BumpTexture><Filepath></Filepath>') && x.include?(File.join(a, 'rough.png')) && bmodel.ops == [:start, :commit]
+  VGD::Pack::Collector.bulk_paths(bmodel, :strip, apply: true)
+  check 'bulk strip: chỉ còn tên file', bm.attribute_dictionary('Enscape.Material')['MaterialData'].include?('<RoughnessTexture><Filepath>rough.png</Filepath>')
+  r = VGD::Pack::Collector.bulk_paths(bmodel, :set_path, folder: '/new/dir', apply: true)
+  check 'bulk set_path: đặt về thư mục', r[:count] == 1 && bm.attribute_dictionary('Enscape.Material')['MaterialData'].include?('<Filepath>/new/dir/rough.png</Filepath>')
+  check 'bulk: chế độ lạ báo lỗi', (VGD::Pack::Collector.bulk_paths(bmodel, :xoa) rescue :loi) == :loi
+  csv = VGD::Pack::Scanner.to_csv('assets' => [{ 'material_name' => 'A"B', 'channel' => 'diffuse', 'source_type' => 'sketchup', 'status' => 'OK', 'filename' => 'a.jpg', 'filesize' => 5, 'current_path' => 'C:/a,b.jpg' }])
+  check 'CSV: BOM, tiêu đề, dấu ngoặc kép được thoát', csv.start_with?("\uFEFF\"material_name\"") && csv.include?('"A""B"') && csv.include?('"C:/a,b.jpg"')
   empty = VGD::Pack::Collector.plan(FakeModel.new('', []))
   check 'model không texture: plan rỗng', empty[:items].empty? && empty[:conflicts].empty?
   VGD::Pack::Collector.discard(empty)

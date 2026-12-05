@@ -183,6 +183,37 @@ module VGD
         result
       end
 
+      # Sửa hàng loạt đường dẫn map Enscape (chỉ chữ trong XML, không đụng file):
+      #   :set_path => đổi mọi đường dẫn sang `folder/<tên file>`; :strip => chỉ giữ tên file;
+      #   :delete_missing => xóa đường dẫn của file không mở được.
+      # apply: false chỉ đếm (xem trước). => { count: } (một bước Ctrl+Z khi apply)
+      def bulk_paths(model, mode, folder: nil, apply: false)
+        plan = {}
+        model.materials.each do |material|
+          Adapters::EnscapeFiles.file_references(material).each do |ref|
+            new_path = case mode
+                       when :set_path then File.join(folder, base_name(ref[:path]))
+                       when :strip then base_name(ref[:path])
+                       when :delete_missing then resolve_path(ref[:path], model) ? nil : ''
+                       else raise ArgumentError, "mode không hợp lệ: #{mode}"
+                       end
+            next if new_path.nil? || new_path == ref[:path]
+            (plan[material] ||= {})[ref[:path]] = new_path
+          end
+        end
+        count = plan.sum { |_material, mapping| mapping.size }
+        return { count: count } unless apply && count.positive?
+        model.start_operation("VGD Package: #{mode}", true)
+        begin
+          changed = plan.sum { |material, mapping| Adapters::EnscapeFiles.relink(material, mapping) }
+          model.commit_operation
+        rescue StandardError
+          model.abort_operation
+          raise
+        end
+        { count: changed }
+      end
+
       # Đổi đường dẫn map Enscape của mọi vật liệu đã gom thành `maps/<tên>`. Trả về số đường dẫn đã đổi.
       def relink_model(model, refs, entries)
         names = entries.each_with_object({}) { |e, h| h[e[:source].downcase] = e[:file] if e[:file] }

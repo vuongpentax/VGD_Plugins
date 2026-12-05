@@ -1,4 +1,4 @@
-# VGD Package 0.2.0-beta.5 (bản thử)
+# VGD Package 0.2.0-beta.6 (bản thử)
 
 - Nút **VGD PKG** trên thanh công cụ (bấm mở, bấm lại đóng).
 - **Collect**: gom texture SketchUp, texture nhúng và map phụ Enscape vào thư mục `maps/`, danh sách ghi trong `maps/_vgd_collect.json`.
@@ -8,3 +8,4 @@
 - Mới trong beta.4: nút **Tìm & nối lại**: chọn thư mục (ví dụ `maps` vừa giải nén), plugin tìm các map Enscape bị thiếu theo tên file (có tùy chọn tìm cả thư mục con) và đổi đường dẫn sang file tìm thấy (Ctrl+Z được). Dùng ở máy nhận nếu Enscape không đọc đường dẫn tương đối `maps/...`.
 - Bảng quét hiển thị thêm các map phụ Enscape (OK / MISSING).
 - Mới trong beta.5: công tắc **Chỉ gom đối tượng đang chọn**; **hỏi từng file trùng tên** (ghi đè / đổi tên / giữ file cũ) kèm "áp dụng cho tất cả"; tiến độ trên thanh trạng thái; nút **Nhật ký** (file `maps/_vgd_collect.log`); công tắc **Copy file .skp** vào thư mục gom.
+- Mới trong beta.6: **lọc danh sách** (Tất cả / Có / Thiếu / Trong SKP) và **Xuất danh sách (CSV)**; mục **Nâng cao** với *Set path*, *Strip paths*, *Del missing* cho map Enscape (xem trước số lượng, xác nhận, Ctrl+Z được).

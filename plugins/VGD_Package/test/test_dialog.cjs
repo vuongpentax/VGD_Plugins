@@ -45,6 +45,19 @@ const check = (name, ok) => { ok ? pass++ : fail.push(name); console.log(`${ok ?
   check('hiện thông báo thường', (await page.textContent('#message')).startsWith('Không có texture'));
   const assets = Array.from({ length: 40 }, (_, i) => ({ material_name: `M${i}`, channel: 'diffuse', source_type: 'sketchup', status: 'OK', current_path: `C:/t/${i}.jpg` }));
   await page.evaluate((a) => window.VGDPack.showScan({ capabilities: {}, summary: { OK: 40 }, assets: a, model: '' }), assets);
+  await page.evaluate((a) => window.VGDPack.showScan({ capabilities: {}, summary: {}, model: '', assets: a.map((x, i) => ({ ...x, status: i < 10 ? 'MISSING' : 'OK' })) }), assets);
+  await page.click('.chip[data-filter="MISSING"]');
+  check('lọc "Thiếu" chỉ còn dòng thiếu', (await page.locator('#assets tr').count()) === 10 && (await page.getAttribute('.chip[data-filter="MISSING"]', 'aria-pressed')) === 'true');
+  await page.click('.chip[data-filter=""]');
+  check('lọc "Tất cả" hiện lại 40 dòng', (await page.locator('#assets tr').count()) === 40);
+  await page.click('.chip:has-text("Xuất danh sách")');
+  check('nút xuất CSV gọi exportList', JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === '["exportList"]');
+  check('mục Nâng cao đóng sẵn', !(await page.locator('details.advanced').evaluate((d) => d.open)));
+  await page.click('details.advanced summary');
+  for (const mode of ['set_path', 'strip', 'delete_missing']) {
+    await page.click(`details.advanced button[onclick*="${mode}"]`);
+    check(`nút ${mode} gọi bulk`, JSON.stringify(await page.evaluate(() => window.calls.at(-1))) === `["bulk","${mode}"]`);
+  }
   const wrap = await page.evaluate(() => { const w = document.querySelector('.table-wrap'); return { scrolls: w.scrollHeight > w.clientHeight, bar: w.offsetWidth - w.clientWidth - 2 * w.clientLeft }; });
   check('bảng dài cuộn được nhưng không hiện thanh cuộn dọc', wrap.scrolls && wrap.bar === 0);
   check('không lỗi JavaScript sau khi thao tác', errors.length === 0);
