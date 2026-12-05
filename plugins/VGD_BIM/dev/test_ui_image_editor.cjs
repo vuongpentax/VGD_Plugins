@@ -45,11 +45,11 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   ok((await page.locator('#message').innerText()).includes('Chưa có ghi chú')&&!(await last('image_set')),'chưa vẽ gì thì bấm Lưu không ghi đè ảnh');
   const box=await page.locator('.ied canvas').boundingBox();
   await page.mouse.move(box.x+20,box.y+20);await page.mouse.down();await page.mouse.move(box.x+120,box.y+90);await page.mouse.up();
-  await page.locator('.ied-bar button',{hasText:'Khung'}).click();
+  await page.locator('.ied-bar [data-tool="rect"]').click();
   await page.mouse.move(box.x+200,box.y+100);await page.mouse.down();await page.mouse.move(box.x+300,box.y+200);await page.mouse.up();
-  await page.locator('.ied-bar button',{hasText:'Hoàn tác'}).click();
-  await page.locator('.ied-bar button',{hasText:'Làm lại'}).click();
-  await page.locator('.ied-bar button',{hasText:'Chữ'}).click();
+  await page.locator('.ied-bar [data-act="undo"]').click();
+  await page.locator('.ied-bar [data-act="redo"]').click();
+  await page.locator('.ied-bar [data-tool="text"]').click();
   await page.mouse.click(box.x+50,box.y+250);await page.keyboard.type('Sửa ở đây');await page.keyboard.press('Enter');
   const px=await page.evaluate(()=>{const c=document.querySelector('.ied canvas'),d=c.getContext('2d').getImageData(0,0,400,300).data;let red=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]<90&&d[i+2]<90)red++;return red;});
   ok(px>100,'ghi chú (nét, khung, chữ) đã vẽ lên canvas');
@@ -64,7 +64,8 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   await receive('image_edit_data',{pid:900,kind:'full',url:gray});
   await page.waitForSelector('.ied canvas');
   const bx=await page.locator('.ied canvas').boundingBox();
-  const tool=name=>page.locator('.ied-bar button',{hasText:name}).first().click();
+  const TOOLS={'Số bước':'step','Tô sáng':'highlight','Chọn':'select','Làm mờ':'blur','Đường':'line'};
+  const tool=name=>page.locator(`.ied-bar [data-tool="${TOOLS[name]}"]`).click();
   const countColor=(r,g,b2,tolr=40)=>page.evaluate(([r,g,b2,t])=>{const c=document.querySelector('.ied canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-r)<t&&Math.abs(d[i+1]-g)<t&&Math.abs(d[i+2]-b2)<t)n++;return n;},[r,g,b2,tolr]);
   await tool('Số bước');
   await page.mouse.click(bx.x+60,bx.y+60);await page.mouse.click(bx.x+160,bx.y+60);
@@ -82,15 +83,29 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   ok(before>0&&after>before+30,'Chọn: kéo dời vòng số bước xuống dưới (y '+before.toFixed(0)+' → '+after.toFixed(0)+')');
   await page.locator('.ied-bar button[title="#1e88e5"]').click();
   ok(await countColor(30,136,229)>200,'đổi màu ghi chú đang chọn sang xanh');
-  await page.locator('.ied-bar button',{hasText:'Xóa ghi chú chọn'}).click();
+  await page.locator('.ied-bar [data-act="delete"]').click();
   const afterDel=await countColor(30,136,229);
   ok(afterDel<50,'xóa ghi chú đang chọn: vòng xanh biến mất');
-  await page.locator('.ied-bar button',{hasText:'Hoàn tác'}).click();
+  await page.locator('.ied-bar [data-act="undo"]').click();
   ok(await countColor(30,136,229)>200,'Hoàn tác đưa ghi chú đã xóa trở lại');
   // Làm mờ: vùng có nhiều chi tiết (vạch đỏ) phải bị gộp thành khối.
   await tool('Làm mờ');
   await page.mouse.move(bx.x+10,bx.y+10);await page.mouse.down();await page.mouse.move(bx.x+110,bx.y+110);await page.mouse.up();
   ok(true,'Làm mờ: kéo vùng không lỗi');
+  // Kiểu nét: chỉ hiện cho công cụ có nét viền; chọn Nét đứt thì đường vẽ ra có chỗ hở.
+  await tool('Làm mờ');
+  ok(await page.locator('.ied-dash').isHidden(),'công cụ Làm mờ: ẩn ô kiểu nét (thanh tùy chọn gọn)');
+  await tool('Đường');
+  ok(await page.locator('.ied-dash').isVisible(),'công cụ Đường: hiện ô kiểu nét');
+  await page.locator('.ied-dash-btn').click();
+  const names=await page.locator('.ied-dash-opt').allInnerTexts();
+  ok(JSON.stringify(names.map(x=>x.trim()))===JSON.stringify(['Liền','Nét đứt','Chấm','Gạch-chấm','Gạch-chấm-chấm']),'danh sách kiểu nét: Liền, Nét đứt, Chấm, Gạch-chấm, Gạch-chấm-chấm');
+  await page.locator('.ied-dash-opt[data-dash="dash"]').click();
+  ok(await page.locator('.ied-dash-list').isHidden(),'chọn kiểu nét thì đóng danh sách');
+  await page.locator('.ied-bar button[title="#43a047"]').click();
+  await page.mouse.move(bx.x+20,bx.y+270);await page.mouse.down();await page.mouse.move(bx.x+380,bx.y+270);await page.mouse.up();
+  const runs=await page.evaluate(()=>{const c=document.querySelector('.ied canvas'),g=c.getContext('2d');let best=0;for(let y=Math.round(c.height*0.9)-6;y<=Math.round(c.height*0.9)+6;y++){const d=g.getImageData(0,y,c.width,1).data;let on=0,runs=0,prev=false;for(let x=0;x<c.width;x++){const i=x*4,green=d[i+1]>120&&d[i]<110&&d[i+2]<110;if(green&&!prev)runs++;prev=green;on+=green?1:0;}if(runs>best)best=runs;}return best;});
+  ok(runs>=5,'đường nét đứt vẽ ra nhiều đoạn rời nhau ('+runs+' đoạn)');
   // Lưu không chứa khung chọn (xanh dương nét đứt #1e88e5 chỉ là khung chọn khi ghi chú không phải màu xanh).
   await tool('Chọn');
   await page.locator('.ied-bar button',{hasText:'Lưu'}).click();

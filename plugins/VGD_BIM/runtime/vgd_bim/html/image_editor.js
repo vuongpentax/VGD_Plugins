@@ -3,7 +3,11 @@
 // Ruby gửi ảnh hiện có dạng data URL (sự kiện image_edit_data); lưu thì gộp ghi chú vào ảnh (cỡ gốc) rồi ghi đè bằng lệnh image_set có sẵn.
 // Mỗi ghi chú là một đối tượng trong ed.shapes (vẽ lại từ đầu mỗi lần) nên chọn, dời, đổi cỡ, đổi màu, xóa từng cái được; lịch sử là bản chụp của cả danh sách.
 // Dùng các hàm chung của app.js / images.js (node, button, call, message, PNG_SAFE_CHARS) vào lúc gọi.
-const EDITOR_TOOLS=[['select','⌖ Chọn'],['pen','✎ Bút'],['line','╱ Đường'],['arrow','➚ Mũi tên'],['rect','▭ Khung'],['ellipse','◯ Tròn'],['highlight','▮ Tô sáng'],['text','T Chữ'],['step','① Số bước'],['blur','▦ Làm mờ']];
+// Thanh công cụ gọn: hàng 1 chỉ có biểu tượng (tên hiện khi rê chuột) + thao tác; hàng 2 là tùy chọn của công cụ (màu, độ dày, kiểu nét).
+const EDITOR_TOOLS=[['select','⌖','Chọn: bấm ghi chú để dời, đổi cỡ, đổi màu, xóa'],['pen','✎','Bút vẽ tay'],['line','╱','Đường thẳng'],['arrow','➚','Mũi tên'],['rect','▭','Khung chữ nhật'],['ellipse','◯','Hình tròn'],['highlight','▮','Tô sáng'],['text','T','Chữ'],['step','①','Số bước (tự tăng)'],['blur','▦','Làm mờ (che thông tin)']];
+// Kiểu nét: mẫu gạch / hở tính theo bề dày nét; svg là mẫu xem trước trong danh sách chọn.
+const EDITOR_DASHES=[['solid','Liền',[],''],['dash','Nét đứt',[3,3],'6 4'],['dot','Chấm',[0.1,2.5],'1 4'],['dashdot','Gạch-chấm',[3,2.5,0.1,2.5],'8 4 1 4'],['dashdotdot','Gạch-chấm-chấm',[3,2.5,0.1,2.5,0.1,2.5],'8 4 1 4 1 4']];
+const EDITOR_DASH_TOOLS=new Set(['pen','line','arrow','rect','ellipse']); // loại ghi chú có nét viền; tô sáng, làm mờ, chữ, số bước thì không
 const EDITOR_COLORS=['#e53935','#fdd835','#43a047','#1e88e5','#000000','#ffffff'];
 const EDITOR_BOX=new Set(['rect','ellipse','highlight','blur']);   // kéo từ góc này sang góc kia, có 4 góc để đổi cỡ
 const EDITOR_LINE=new Set(['line','arrow']);                       // hai đầu để đổi
@@ -13,6 +17,7 @@ const editorUnit=canvas=>Math.max(1,Math.max(canvas.width,canvas.height)/500);
 const editorLight=color=>color==='#ffffff'||color==='#fdd835';
 function drawShape(ctx,s,unit){
   ctx.save();ctx.strokeStyle=ctx.fillStyle=s.color;ctx.lineWidth=s.size*unit;ctx.lineCap=ctx.lineJoin='round';
+  const dash=EDITOR_DASH_TOOLS.has(s.type)&&EDITOR_DASHES.find(d=>d[0]===s.dash);if(dash&&dash[2].length)ctx.setLineDash(dash[2].map(k=>k*ctx.lineWidth));
   if(s.type==='pen'){ctx.beginPath();s.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(s.points.length===1)ctx.lineTo(s.points[0][0]+0.01,s.points[0][1]);ctx.stroke();}
   else if(s.type==='line'){ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();}
   else if(s.type==='rect')ctx.strokeRect(s.x1,s.y1,s.x2-s.x1,s.y2-s.y1);
@@ -28,7 +33,7 @@ function drawShape(ctx,s,unit){
   }
   else if(s.type==='arrow'){
     const a=Math.atan2(s.y2-s.y1,s.x2-s.x1),head=Math.max(10,s.size*unit*4);
-    ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();ctx.setLineDash([]);
     ctx.beginPath();ctx.moveTo(s.x2,s.y2);ctx.lineTo(s.x2-head*Math.cos(a-0.45),s.y2-head*Math.sin(a-0.45));ctx.lineTo(s.x2-head*Math.cos(a+0.45),s.y2-head*Math.sin(a+0.45));ctx.closePath();ctx.fill();
   }
   else if(s.type==='step'){
@@ -79,6 +84,7 @@ function shapeResize(s,handle,x,y){
   if(handle==='p1'||handle==='a'||handle==='b')s.y1=y;else s.y2=y;
 }
 function editorRender(ed,extra){
+  if(ed.refreshOptions)ed.refreshOptions();
   const ctx=ed.canvas.getContext('2d'),unit=editorUnit(ed.canvas);
   ctx.clearRect(0,0,ed.canvas.width,ed.canvas.height);ctx.drawImage(ed.bg,0,0);
   let step=0;
@@ -108,13 +114,13 @@ function openImageEditor(data){
 }
 function buildImageEditor(data,bg){
   const canvas=node('canvas');canvas.width=bg.naturalWidth;canvas.height=bg.naturalHeight;
-  const ed=imageEditor={pid:data.pid,kind:data.kind,bg,canvas,shapes:[],past:[],future:[],selected:null,tool:'pen',color:EDITOR_COLORS[0],size:3,drag:null,textBox:null};
+  const ed=imageEditor={pid:data.pid,kind:data.kind,bg,canvas,shapes:[],past:[],future:[],selected:null,tool:'pen',color:EDITOR_COLORS[0],size:3,dash:'solid',drag:null,textBox:null};
   const root=node('div',undefined,'ied');root.setAttribute('role','dialog');root.setAttribute('aria-label','Sửa / ghi chú ảnh');
-  const bar=node('div',undefined,'ied-bar'),toolButtons={};
+  const bar=node('div',undefined,'ied-bar'),toolRow=node('div',undefined,'ied-row'),optRow=node('div',undefined,'ied-row ied-opts'),toolButtons={};
   const setTool=key=>{commitEditorText(ed);ed.tool=key;if(key!=='select')ed.selected=null;EDITOR_TOOLS.forEach(([k])=>toolButtons[k].classList.toggle('on',k===key));canvas.style.cursor=key==='select'?'default':'crosshair';editorRender(ed);};
-  EDITOR_TOOLS.forEach(([key,label])=>{const b=button(label,()=>setTool(key));b.type='button';toolButtons[key]=b;bar.append(b);});
+  EDITOR_TOOLS.forEach(([key,glyph,title])=>{const b=button(glyph,()=>setTool(key),'ied-tool');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.dataset.tool=key;toolButtons[key]=b;toolRow.append(b);});
   toolButtons.pen.classList.add('on');
-  // Đổi màu / độ dày khi đang chọn một ghi chú thì áp cho ghi chú đó (một bước hoàn tác cho mỗi lần kéo hoặc bấm); không chọn gì thì áp cho nét vẽ tiếp theo.
+  // Đổi màu / độ dày / kiểu nét khi đang chọn một ghi chú thì áp cho ghi chú đó (một bước hoàn tác cho mỗi lần đổi); không chọn gì thì áp cho nét vẽ tiếp theo.
   const applyToSelected=change=>{const s=ed.shapes[ed.selected];if(!s)return;editorRemember(ed);change(s);editorRender(ed);};
   const color=node('input');color.type='color';color.value=ed.color;color.title='Màu nét';
   const setColor=c=>{ed.color=c;color.value=c;applyToSelected(s=>{s.color=c;});};
@@ -123,14 +129,28 @@ function buildImageEditor(data,bg){
   const size=node('input');size.type='range';size.min='1';size.max='10';size.value=String(ed.size);size.title='Độ dày nét / cỡ chữ';
   size.oninput=()=>{ed.size=Number(size.value);const s=ed.shapes[ed.selected];if(s){if(!size._remembered){editorRemember(ed);size._remembered=true;}s.size=ed.size;editorRender(ed);}};
   size.onchange=()=>{size._remembered=false;};
-  const undo=button('↶ Hoàn tác',()=>editorRestore(ed,ed.past,ed.future));
-  const redo=button('↷ Làm lại',()=>editorRestore(ed,ed.future,ed.past));
-  const del=button('Xóa ghi chú chọn',()=>deleteSelected(ed));
-  const clear=button('Xóa hết ghi chú',()=>{commitEditorText(ed);if(ed.shapes.length){editorRemember(ed);ed.shapes=[];ed.selected=null;editorRender(ed);}});
+  // Kiểu nét: danh sách chọn có xem trước từng kiểu (select thường không vẽ được nét mẫu).
+  const dashWrap=node('div',undefined,'ied-dash'),dashList=node('div',undefined,'ied-dash-list');dashList.hidden=true;
+  const dashSample=(d,wide)=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width',wide?'64':'48');svg.setAttribute('height','10');svg.setAttribute('aria-hidden','true');const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1','1');l.setAttribute('x2',wide?'63':'47');l.setAttribute('y1','5');l.setAttribute('y2','5');l.setAttribute('stroke','currentColor');l.setAttribute('stroke-width','2');if(d[3])l.setAttribute('stroke-dasharray',d[3]);svg.append(l);return svg;};
+  const dashBtn=button('',()=>{dashList.hidden=!dashList.hidden;},'ied-dash-btn');dashBtn.type='button';dashBtn.title='Kiểu nét';dashBtn.setAttribute('aria-haspopup','listbox');
+  const showDash=()=>{const d=EDITOR_DASHES.find(x=>x[0]===ed.dash)||EDITOR_DASHES[0];dashBtn.replaceChildren(node('span',d[1]),dashSample(d,false));};
+  EDITOR_DASHES.forEach(d=>{const o=button('',()=>{ed.dash=d[0];dashList.hidden=true;showDash();applyToSelected(s=>{s.dash=d[0];});},'ied-dash-opt');o.type='button';o.dataset.dash=d[0];o.append(node('span',d[1]),dashSample(d,true));dashList.append(o);});
+  showDash();dashWrap.append(dashBtn,dashList);
+  ed.onOutside=e=>{if(!dashWrap.contains(e.target))dashList.hidden=true;};
+  document.addEventListener('pointerdown',ed.onOutside,true);
+  // Chỉ hiện kiểu nét khi công cụ (hoặc ghi chú đang chọn) có nét viền, để thanh tùy chọn không thừa nút.
+  ed.refreshOptions=()=>{const s=ed.shapes[ed.selected],type=ed.tool==='select'?(s&&s.type):ed.tool;dashWrap.hidden=!EDITOR_DASH_TOOLS.has(type);size.hidden=type==='blur'||(ed.tool==='select'&&!s);};
+  const undo=button('↶',()=>editorRestore(ed,ed.past,ed.future),'ied-tool');undo.title='Hoàn tác (Ctrl+Z)';
+  const redo=button('↷',()=>editorRestore(ed,ed.future,ed.past),'ied-tool');redo.title='Làm lại (Ctrl+Y)';
+  const del=button('⌫',()=>deleteSelected(ed),'ied-tool');del.title='Xóa ghi chú đang chọn (Delete)';
+  const clear=button('🗑',()=>{commitEditorText(ed);if(ed.shapes.length){editorRemember(ed);ed.shapes=[];ed.selected=null;editorRender(ed);}},'ied-tool');clear.title='Xóa hết ghi chú';
   const save=button('Lưu (ghi đè ảnh)',()=>saveImageEditor(ed),'primary');
   const cancel=button('Hủy',()=>closeImageEditor());
   [undo,redo,del,clear,save,cancel].forEach(b=>{b.type='button';});
-  bar.append(color,...swatches,size,undo,redo,del,clear,save,cancel);
+  undo.dataset.act='undo';redo.dataset.act='redo';del.dataset.act='delete';clear.dataset.act='clear';
+  toolRow.append(node('span',undefined,'ied-sep'),undo,redo,del,clear,node('span',undefined,'ied-grow'),save,cancel);
+  optRow.append(color,...swatches,size,dashWrap);
+  bar.append(toolRow,optRow);
   const stage=node('div',undefined,'ied-stage');stage.append(canvas);ed.stage=stage;
   root.append(bar,stage);document.body.append(root);ed.root=root;
   editorRender(ed);
@@ -145,12 +165,12 @@ function buildImageEditor(data,bg){
       if(grip){editorRemember(ed);ed.drag={mode:'resize',handle:grip[0],shape:sel};return;}
       let hit=null;for(let i=ed.shapes.length-1;i>=0;i--)if(shapeHit(ctx,ed.shapes[i],x,y,tol,unit)){hit=i;break;}
       ed.selected=hit;
-      if(hit!==null){const s=ed.shapes[hit];ed.color=s.color;color.value=s.color;ed.size=s.size;size.value=String(s.size);editorRemember(ed);ed.drag={mode:'move',shape:s,x,y,moved:false};}
+      if(hit!==null){const s=ed.shapes[hit];ed.color=s.color;color.value=s.color;ed.size=s.size;size.value=String(s.size);ed.dash=s.dash||'solid';showDash();editorRemember(ed);ed.drag={mode:'move',shape:s,x,y,moved:false};}
       editorRender(ed);return;
     }
     ed.selected=null;
     if(ed.tool==='step'){editorRemember(ed);ed.shapes.push({type:'step',color:ed.color,size:ed.size,x1:x,y1:y});ed.selected=null;editorRender(ed);return;}
-    ed.drag=ed.tool==='pen'?{mode:'draw',shape:{type:'pen',color:ed.color,size:ed.size,points:[[x,y]]}}:{mode:'draw',shape:{type:ed.tool,color:ed.color,size:ed.size,x1:x,y1:y,x2:x,y2:y}};
+    ed.drag=ed.tool==='pen'?{mode:'draw',shape:{type:'pen',color:ed.color,size:ed.size,dash:ed.dash,points:[[x,y]]}}:{mode:'draw',shape:{type:ed.tool,color:ed.color,size:ed.size,dash:ed.dash,x1:x,y1:y,x2:x,y2:y}};
   };
   canvas.onpointermove=e=>{
     const d=ed.drag;if(!d)return;const [x,y]=editorPoint(ed,e);
@@ -193,7 +213,7 @@ function commitEditorText(ed){
 }
 function closeImageEditor(){
   if(!imageEditor)return;
-  document.removeEventListener('keydown',imageEditor.onKey,true);imageEditor.root.remove();imageEditor=null;
+  document.removeEventListener('keydown',imageEditor.onKey,true);document.removeEventListener('pointerdown',imageEditor.onOutside,true);imageEditor.root.remove();imageEditor=null;
 }
 // Gộp ghi chú vào ảnh ở cỡ gốc (không có khung chọn); quá lớn so với giới hạn của Ruby (~8 MB) thì thu nhỏ dần như khi dán ảnh.
 function saveImageEditor(ed){

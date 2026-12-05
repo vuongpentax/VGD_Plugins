@@ -328,9 +328,17 @@ button.danger{background:var(--error);border-color:var(--error);color:var(--vgd-
 /* Cửa sổ Soạn tag riêng (VGD::BIM.open_tags): chỉ một chức năng nên ẩn thanh tab và nút Preset của Bảng khối lượng. */
 .tags-window nav,.tags-window #preset-btn{display:none}
 .ied{position:fixed;inset:0;z-index:90;background:#000b;display:flex;flex-direction:column;align-items:center;padding:8px;gap:8px}
-.ied-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px}
+.ied-bar{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;max-width:100%;box-sizing:border-box}
+.ied-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ied-opts{padding-top:6px;border-top:1px solid var(--border)}
+.ied-grow{flex:1}.ied-sep{width:1px;height:22px;background:var(--border);margin:0 4px}
+.ied-bar .ied-tool{width:32px;min-height:0;height:32px;padding:0;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .ied-bar button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .ied-bar input[type=color]{width:34px;height:28px;padding:0}
+.ied-dash{position:relative}
+.ied-dash-btn,.ied-dash-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:200px;white-space:nowrap}
+.ied-dash-list{position:absolute;top:100%;left:0;z-index:5;margin-top:4px;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 10px 30px #0005;display:flex;flex-direction:column;gap:2px}
+.ied-dash-list[hidden]{display:none}
 .ied-stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;max-width:100%}
 .ied-stage canvas{max-width:100%;max-height:100%;cursor:crosshair;touch-action:none}
 .ied-text{position:absolute;min-width:80px;font:bold 16px sans-serif;background:var(--surface);border:1px dashed var(--accent);padding:0 2px}
