@@ -1,5 +1,7 @@
 # VGD BIM 1.1.2-beta.13
 
+**1.1.2-beta.14 (kiểu nét chỉ còn biểu tượng).** Danh sách Kiểu nét chỉ hiện nét mẫu, không còn chữ (tên hiện khi rê chuột).
+
 **1.1.2-beta.13 (ghi chú ảnh: kiểu nét, thanh công cụ gọn).** Đường, mũi tên, bút, khung và hình tròn có thêm **Kiểu nét**: Liền, Nét đứt, Chấm, Gạch-chấm, Gạch-chấm-chấm (danh sách có xem trước từng kiểu; đang chọn một ghi chú thì đổi kiểu nét của chính ghi chú đó). Thanh công cụ gọn lại: hàng trên chỉ có biểu tượng công cụ (tên hiện khi rê chuột) và nút hoàn tác / làm lại / xóa / Lưu / Hủy; hàng dưới là tùy chọn (màu, độ dày, kiểu nét), kiểu nét tự ẩn khi công cụ không có nét viền. Giữ 10 công cụ cần thiết, chưa thêm bong bóng chú thích, cắt, phóng to, nhãn dán (xem ShareX). Chưa thử trong SketchUp thật.
 
 **1.1.2-beta.12 (ghi chú ảnh nâng cấp).** Trình sửa ảnh thêm công cụ **Chọn** (bấm một ghi chú để kéo dời, kéo góc / đầu mút để đổi cỡ, đổi màu và độ dày, phím Delete hoặc nút **Xóa ghi chú chọn** để xóa từng cái), **Đường thẳng**, **Tô sáng** (bán trong suốt), **Số bước** (①②③ tự tăng theo thứ tự vẽ) và **Làm mờ** (mosaic, để che thông tin). Hoàn tác / làm lại (Ctrl+Z, Ctrl+Y) áp cho mọi thao tác kể cả dời, đổi cỡ, đổi màu. Ý tưởng tham khảo cách làm của các công cụ chụp / ghi chú màn hình như ShareX, mã tự viết. Làm mờ chỉ thấy rõ sau khi Lưu; ghi chú đã lưu vào ảnh thì không sửa lại từng cái được nữa. Chưa thử trong SketchUp thật.

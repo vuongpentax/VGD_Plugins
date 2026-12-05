@@ -98,8 +98,9 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   await tool('Đường');
   ok(await page.locator('.ied-dash').isVisible(),'công cụ Đường: hiện ô kiểu nét');
   await page.locator('.ied-dash-btn').click();
-  const names=await page.locator('.ied-dash-opt').allInnerTexts();
-  ok(JSON.stringify(names.map(x=>x.trim()))===JSON.stringify(['Liền','Nét đứt','Chấm','Gạch-chấm','Gạch-chấm-chấm']),'danh sách kiểu nét: Liền, Nét đứt, Chấm, Gạch-chấm, Gạch-chấm-chấm');
+  const names=await page.locator('.ied-dash-opt').evaluateAll(els=>els.map(e=>e.title));
+  ok((await page.locator('.ied-dash-opt').allInnerTexts()).every(x=>!x.trim()),'danh sách kiểu nét chỉ có biểu tượng, không có chữ');
+  ok(JSON.stringify(names)===JSON.stringify(['Liền','Nét đứt','Chấm','Gạch-chấm','Gạch-chấm-chấm']),'danh sách kiểu nét: Liền, Nét đứt, Chấm, Gạch-chấm, Gạch-chấm-chấm');
   await page.locator('.ied-dash-opt[data-dash="dash"]').click();
   ok(await page.locator('.ied-dash-list').isHidden(),'chọn kiểu nét thì đóng danh sách');
   await page.locator('.ied-bar button[title="#43a047"]').click();

@@ -1,5 +1,6 @@
 # VGD_BIM 1.1.2
 
+- **Kiểu nét chỉ còn biểu tượng (beta.14):** danh sách Kiểu nét hiện nét mẫu, không chữ.
 - **Ghi chú ảnh: kiểu nét và thanh công cụ gọn (beta.13):** Liền / Nét đứt / Chấm / Gạch-chấm / Gạch-chấm-chấm cho đường, mũi tên, bút, khung, tròn; hàng biểu tượng + hàng tùy chọn.
 - **Ghi chú ảnh nâng cấp (beta.12):** công cụ Chọn (dời, đổi cỡ, đổi màu, xóa từng ghi chú), Đường thẳng, Tô sáng, Số bước tự tăng, Làm mờ; Hoàn tác / Làm lại cho mọi thao tác.
 - **Nút Mở thư mục ảnh (beta.11):** sáng ngay sau lần chụp ảnh đầu tiên, không cần mở lại bảng.

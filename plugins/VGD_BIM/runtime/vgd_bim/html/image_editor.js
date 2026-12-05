@@ -133,8 +133,8 @@ function buildImageEditor(data,bg){
   const dashWrap=node('div',undefined,'ied-dash'),dashList=node('div',undefined,'ied-dash-list');dashList.hidden=true;
   const dashSample=(d,wide)=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width',wide?'64':'48');svg.setAttribute('height','10');svg.setAttribute('aria-hidden','true');const l=document.createElementNS('http://www.w3.org/2000/svg','line');l.setAttribute('x1','1');l.setAttribute('x2',wide?'63':'47');l.setAttribute('y1','5');l.setAttribute('y2','5');l.setAttribute('stroke','currentColor');l.setAttribute('stroke-width','2');if(d[3])l.setAttribute('stroke-dasharray',d[3]);svg.append(l);return svg;};
   const dashBtn=button('',()=>{dashList.hidden=!dashList.hidden;},'ied-dash-btn');dashBtn.type='button';dashBtn.title='Kiểu nét';dashBtn.setAttribute('aria-haspopup','listbox');
-  const showDash=()=>{const d=EDITOR_DASHES.find(x=>x[0]===ed.dash)||EDITOR_DASHES[0];dashBtn.replaceChildren(node('span',d[1]),dashSample(d,false));};
-  EDITOR_DASHES.forEach(d=>{const o=button('',()=>{ed.dash=d[0];dashList.hidden=true;showDash();applyToSelected(s=>{s.dash=d[0];});},'ied-dash-opt');o.type='button';o.dataset.dash=d[0];o.append(node('span',d[1]),dashSample(d,true));dashList.append(o);});
+  const showDash=()=>{const d=EDITOR_DASHES.find(x=>x[0]===ed.dash)||EDITOR_DASHES[0];dashBtn.replaceChildren(dashSample(d,false));dashBtn.title='Kiểu nét: '+d[1];};
+  EDITOR_DASHES.forEach(d=>{const o=button('',()=>{ed.dash=d[0];dashList.hidden=true;showDash();applyToSelected(s=>{s.dash=d[0];});},'ied-dash-opt');o.type='button';o.dataset.dash=d[0];o.title=d[1];o.setAttribute('aria-label',d[1]);o.append(dashSample(d,true));dashList.append(o);});
   showDash();dashWrap.append(dashBtn,dashList);
   ed.onOutside=e=>{if(!dashWrap.contains(e.target))dashList.hidden=true;};
   document.addEventListener('pointerdown',ed.onOutside,true);

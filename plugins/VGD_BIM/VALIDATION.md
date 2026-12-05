@@ -2,6 +2,10 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.14: đã kiểm tra tự động
+
+Kiểu nét chỉ còn biểu tượng. Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (danh sách không có chữ, tên nằm ở tooltip). Chưa xác minh trong SketchUp thật.
+
 ## Bản 1.1.2-beta.13: đã kiểm tra tự động
 
 Kiểu nét và thanh công cụ gọn của trình ghi chú ảnh. Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (danh sách 5 kiểu nét, ẩn / hiện theo công cụ, chọn Nét đứt thì đường vẽ ra nhiều đoạn rời), `test_ui_en`, `test_ui_images`; xem ảnh chụp màn hình thanh công cụ trong Chromium. Chưa xác minh: hiển thị trong `UI::HtmlDialog` của SketchUp thật, kiểu Chấm / Gạch-chấm với nét rất mảnh hoặc rất dày.
