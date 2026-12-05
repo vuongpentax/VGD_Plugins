@@ -12,11 +12,13 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 ## Cấu trúc
 
-- `vgd_package/`: `vgd_pack.rb`, `asset.rb`, `scanner.rb`, `compatibility.rb`, `adapters/`, `ui/` (HtmlDialog), `research/` (kết quả khảo sát Enscape), `build_package.ps1`, `README.md`.
+- `vgd_package/`: `vgd_pack.rb`, `package.svg` (icon toolbar `VGD PKG`), `asset.rb`, `scanner.rb`, `collector.rb` (gom texture), `zip_writer.rb`, `compatibility.rb`, `adapters/` (gồm `enscape_files.rb`), `ui/` (HtmlDialog), `research/` (kết quả khảo sát Enscape), `build_package.ps1`, `README.md`.
 
 ## Kiểm thử
 
 - Tải lại code: `ruby test/test_reload.rb` (chạy từ `plugins/VGD_Package`; giả lập SketchUp, kiểm tra mục menu, không nhân đôi giao diện, lỗi file giữ bản đang chạy).
+- Gom texture, đọc map phụ Enscape và zip: `ruby test/test_collect.rb` (dữ liệu giả; cấu trúc Enscape chưa đối chiếu Enscape thật).
+- Giao diện: `node test/test_dialog.cjs` (Chromium, giả lập `sketchup`; cần Playwright).
 - Quét và tương thích API: `ruby test/test_scan.rb` (giả lập SketchUp; kiểm tra `Compatibility`, `Asset`, `Scanner`, adapter texture).
 - Theo `vgd_package/README.md` đã kiểm tra cú pháp JavaScript, cấu trúc RBZ, tài nguyên giao diện và SHA-256; chưa chạy smoke test trong SketchUp.
 - Khi thêm hoặc sửa chức năng, ghi rõ cách kiểm tra đã dùng và phần chưa xác minh.
@@ -31,5 +33,5 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 ## Quy tắc riêng
 
-- Quét dự án chỉ đọc, không ghi file. Kiểm tra Enscape hiện chỉ ở chế độ đọc; không relink khi chưa có báo cáo từ model Enscape thật.
+- Quét dự án chỉ đọc, không ghi file. Collect copy file ra thư mục người dùng chọn; chỉ khi người dùng bật công tắc mới đổi `<Filepath>` Enscape trong model thành `maps/<tên>` (một bước Ctrl+Z), bằng cách thay đúng chữ trong chuỗi XML gốc. Việc Enscape nhận đường dẫn tương đối chưa được kiểm chứng với Enscape thật. Kiểm tra Enscape hiện chỉ ở chế độ đọc; không relink khi chưa có báo cáo từ model Enscape thật.
 - Báo cáo có thể chứa đường dẫn tuyệt đối và giá trị attribute: không đưa báo cáo thật của người dùng vào repo.
