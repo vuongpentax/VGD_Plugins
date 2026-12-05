@@ -160,6 +160,7 @@ module VGD
         dialog.add_action_callback('pick_feedback_image') { |_context| pick_feedback_image }
         dialog.add_action_callback('paste_feedback_image') { |_context, base64| paste_feedback_image(base64) }
         dialog.add_action_callback('remove_feedback_image') { |_context, index| remove_feedback_image(index) }
+        dialog.add_action_callback('load_feedback_list') { |_context, code| load_feedback_list(code) }
         dialog.add_action_callback('submit_feedback') { |_context, json| submit_feedback(json) }
         dialog.add_action_callback('uninstall_plugin') do |_context, plugin_id|
           uninstall_plugin(plugin_id)
@@ -911,6 +912,19 @@ module VGD
 
         list = (@feedback_images || []).map { |image| { 'name' => image['name'], 'size' => image['size'] } }
         @dialog.execute_script("window.VGD && window.VGD.feedbackImages(#{JSON.generate(list)});")
+      end
+
+      # Chủ dự án xem danh sách góp ý đã nhận. Mã quản trị chỉ dùng cho lần gọi này, không lưu lại.
+      def load_feedback_list(code)
+        return if @feedback_listing
+
+        @feedback_listing = true
+        Feedback.fetch_list(code) do |items, reason|
+          @feedback_listing = false
+          next unless @dialog
+
+          @dialog.execute_script("window.VGD && window.VGD.feedbackList(#{JSON.generate(items)}, #{JSON.generate(reason.to_s)});")
+        end
       end
 
       def feedback_result(ok, reason)

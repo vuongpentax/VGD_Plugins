@@ -13,6 +13,10 @@ module VGD
       MAX_MESSAGE = 4000
       MAX_CONTACT = 120
       TIMEOUT = 15.0
+      # Danh sách góp ý cho chủ dự án (cần mã quản trị, gửi trong header, không đưa vào địa chỉ).
+      LIST_ENDPOINT = 'https://vgdtools.vercel.app/api/admin/feedback?limit=50'.freeze
+      MAX_LIST_ITEMS = 50
+      MAX_LIST_TEXT = 4000
       # Ảnh đính kèm: PNG hoặc JPEG, tối đa 3 ảnh, tổng 3 MB (mã hóa base64 thành khoảng 4 MB, dưới giới hạn 4,5 MB của Vercel).
       MAX_IMAGES = 3
       MAX_IMAGES_BYTES = 3 * 1024 * 1024
@@ -67,6 +71,58 @@ module VGD
         return [nil, 'File không phải ảnh PNG hoặc JPG hợp lệ.'] unless type
 
         [{ 'name' => name.to_s[0, 80], 'type' => type, 'size' => bytes.bytesize, 'data' => [bytes].pack('m0') }, nil]
+      end
+
+      # Chuẩn hóa phản hồi danh sách từ VGD Web thành mảng nhỏ gọn cho giao diện (dữ liệu từ mạng là không tin cậy:
+      # chỉ lấy đúng các trường biết, cắt độ dài, không giữ dữ liệu ảnh).
+      def self.parse_list(body)
+        data = JSON.parse(body.to_s)
+        items = data.is_a?(Hash) ? data['items'] : nil
+        return nil unless items.is_a?(Array)
+
+        items.first(MAX_LIST_ITEMS).select { |item| item.is_a?(Hash) }.map do |item|
+          app = item['app'].is_a?(Hash) ? item['app'] : {}
+          text = ->(value, max = 200) { value.to_s[0, max] }
+          { 'id' => text.call(item['id'], 60), 'type' => text.call(item['type'], 10), 'status' => text.call(item['status'], 30),
+            'title' => text.call(item['title'], MAX_TITLE), 'message' => text.call(item['message'], MAX_LIST_TEXT),
+            'contact' => text.call(item['contact'], MAX_CONTACT), 'plugin' => text.call(item['plugin'], 40),
+            'created_at' => text.call(item['created_at'], 40), 'images' => item['images'].is_a?(Array) ? item['images'].size : 0,
+            'center_version' => text.call(app['center_version'], 30), 'sketchup_version' => text.call(app['sketchup_version'], 30) }
+        end
+      rescue JSON::ParserError
+        nil
+      end
+
+      # Gọi khối đúng một lần với [mảng góp ý, nil] hoặc [nil, lý do].
+      def self.fetch_list(code, &done)
+        finished = false
+        finish = lambda do |items, reason|
+          next if finished
+          finished = true
+          done.call(items, reason)
+        end
+        return finish.call(nil, 'Hãy nhập mã quản trị.') if code.to_s.strip.empty? || code.to_s.length > 200
+
+        request = Sketchup::Http::Request.new(LIST_ENDPOINT)
+        request.headers = { 'Authorization' => "Bearer #{code.to_s.strip}" }
+        started = request.start do |_request, response|
+          status = response && response.status_code
+          if status == 200
+            items = parse_list(response.body)
+            items ? finish.call(items, nil) : finish.call(nil, 'Máy chủ trả về dữ liệu không đúng định dạng.')
+          elsif [401, 403].include?(status)
+            finish.call(nil, 'Mã quản trị không đúng.')
+          elsif status == 404
+            finish.call(nil, 'VGD Web chưa có chức năng xem góp ý (mã 404).')
+          else
+            finish.call(nil, status ? "Máy chủ trả về mã #{status}." : 'Không kết nối được máy chủ.')
+          end
+        end
+        return finish.call(nil, 'Không kết nối được máy chủ.') unless started
+
+        UI.start_timer(TIMEOUT, false) { finish.call(nil, 'Hết thời gian chờ máy chủ.') }
+      rescue StandardError => error
+        finish.call(nil, error.message)
       end
 
       # Gọi khối đúng một lần với [true, nil] hoặc [false, lý do].
