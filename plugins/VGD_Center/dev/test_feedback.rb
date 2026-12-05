@@ -62,6 +62,10 @@ Dir.mktmpdir do |dir|
   check 'file không tồn tại bị từ chối', F.read_image(File.join(dir, 'z.png'))[0].nil?
   check 'vượt tổng 3 MB bị từ chối', F.read_image(big, [image])[0].nil?
   check 'quá 3 ảnh bị từ chối', F.read_image(png, [image, image, image])[0].nil?
+  pasted, perr = F.image_from_bytes("\x89PNG\r\nxyz".b, 'anh-dan-1')
+  check 'ảnh dán: nhận theo nội dung PNG', perr.nil? && pasted['type'] == 'image/png'
+  check 'ảnh dán sai nội dung bị từ chối', F.image_from_bytes('abc', 'x')[0].nil?
+  check 'ảnh dán rỗng bị từ chối', F.image_from_bytes('', 'x')[0].nil?
   with, = F.build_payload(good, app, [image])
   check 'payload có images, không lộ trường size', with['images'].size == 1 && !with['images'][0].key?('size')
   check 'payload không ảnh thì không có images', !payload.key?('images')
@@ -69,7 +73,7 @@ end
 
 html = File.read(File.join(__dir__, '..', 'vgd_center', 'dialog.html'), encoding: 'UTF-8')
 check 'giao diện có trang Góp ý, gọi submit_feedback, nhận feedbackResult',
-      html.include?('id="page-feedback"') && html.include?('window.sketchup.submit_feedback') && html.include?('window.VGD.feedbackResult') && html.include?('pick_feedback_image')
+      html.include?('id="page-feedback"') && html.include?('window.sketchup.submit_feedback') && html.include?('window.VGD.feedbackResult') && html.include?('pick_feedback_image') && html.include?('paste_feedback_image') && html.include?('addEventListener(\'paste\'')
 check 'giao diện Góp ý có tiếng Anh', html.include?("'Gửi góp ý':'Send feedback'")
 
 puts "\nĐạt: #{$pass}   Không đạt: #{$fail.size}"

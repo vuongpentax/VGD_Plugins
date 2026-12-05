@@ -1,17 +1,17 @@
 # Graph Report - VGD_Center  (2026-12-05)
 
 ## Corpus Check
-- 53 files · ~44,937 words
+- 53 files · ~45,371 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: .woff2 2, (none) 1)
 
 ## Summary
-- 453 nodes · 752 edges · 47 communities (16 shown, 31 thin omitted)
+- 455 nodes · 759 edges · 47 communities (16 shown, 31 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 31 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d178a63b`
+- Built from commit: `91f39c76`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -61,7 +61,7 @@
 - .submit_feedback
 
 ## God Nodes (most connected - your core abstractions)
-1. `VGD::Center` - 58 edges
+1. `VGD::Center` - 59 edges
 2. `VGD::Center::Manager::Toggle` - 43 edges
 3. `VGD::Center::Manager` - 18 edges
 4. `byId()` - 18 edges
@@ -154,11 +154,11 @@ Nodes (3): VGD, VGD::Center, VGD::Center::Feedback
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `VGD::Center` connect `VGD::Center` to `menu`?**
-  _High betweenness centrality (0.018) - this node is a cross-community bridge._
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `init()` (e.g. with `manager.js` and `drawToggle()`) actually correct?**
   _`init()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `VGD::Center` be split into smaller, more focused modules?**
-  _Cohesion score 0.09921355111917725 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09818819403857393 - nodes in this community are weakly interconnected._
 - **Why does `VGD::Center::Manager::Toggle` connect `VGD::Center::Manager::Toggle` to `VGD`?**
   _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `VGD::Center::Manager::Toggle` be split into smaller, more focused modules?**

@@ -1,4 +1,6 @@
-# VGD Center 1.2.7-beta.3
+# VGD Center 1.2.7-beta.4
+
+**1.2.7-beta.4 (tab Góp ý, dán ảnh bằng Ctrl+V).** Thêm dán ảnh chụp bằng Ctrl+V vào form; nếu cài đè mà chưa mở lại SketchUp, form báo rõ cần mở lại hoặc Tải lại code.
 
 **1.2.7-beta.3 (thêm tab Góp ý).** Tab "Góp ý" gửi báo lỗi, đề xuất kèm tối đa 3 ảnh chụp lên VGD Web (`/api/feedback`); VGD Web chưa sẵn sàng nên gửi sẽ báo lỗi kết nối cho tới khi có phía nhận. Chưa thử trong SketchUp thật.
 

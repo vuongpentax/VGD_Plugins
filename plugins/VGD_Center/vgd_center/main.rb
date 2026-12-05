@@ -18,7 +18,7 @@ end
 
 module VGD
   module Center
-    VERSION = '1.2.7-beta.3'.freeze
+    VERSION = '1.2.7-beta.4'.freeze
     SETTINGS_KEY = 'VGD Center'.freeze
     CATALOG_URL = 'https://raw.githubusercontent.com/vuongpentax/VGD_Plugins/main/shared/vgd-center/catalog.json'.freeze
     CENTER_UPDATE_URL = 'https://raw.githubusercontent.com/vuongpentax/VGD_Plugins/main/shared/vgd-center/center-update.json'.freeze
@@ -158,6 +158,7 @@ module VGD
         dialog.add_action_callback('open_guide') { |_context, plugin_id| open_guide(plugin_id) }
         dialog.add_action_callback('open_website') { |_context| UI.openURL(WEBSITE_URL) }
         dialog.add_action_callback('pick_feedback_image') { |_context| pick_feedback_image }
+        dialog.add_action_callback('paste_feedback_image') { |_context, base64| paste_feedback_image(base64) }
         dialog.add_action_callback('remove_feedback_image') { |_context, index| remove_feedback_image(index) }
         dialog.add_action_callback('submit_feedback') { |_context, json| submit_feedback(json) }
         dialog.add_action_callback('uninstall_plugin') do |_context, plugin_id|
@@ -876,6 +877,23 @@ module VGD
 
         @feedback_images ||= []
         image, error = Feedback.read_image(path, @feedback_images)
+        return feedback_result(false, error) unless image
+
+        @feedback_images << image
+        send_feedback_images
+      end
+
+      # Ảnh dán bằng Ctrl+V: giao diện gửi base64, Ruby giải mã rồi kiểm tra như ảnh chọn từ file.
+      def paste_feedback_image(base64)
+        @feedback_images ||= []
+        bytes = begin
+          base64.to_s.unpack1('m0')
+        rescue ArgumentError
+          nil
+        end
+        return feedback_result(false, 'Không đọc được ảnh đã dán.') unless bytes
+
+        image, error = Feedback.image_from_bytes(bytes, "anh-dan-#{@feedback_images.size + 1}", @feedback_images)
         return feedback_result(false, error) unless image
 
         @feedback_images << image

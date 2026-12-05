@@ -43,25 +43,30 @@ module VGD
         [payload, nil]
       end
 
-      # Đọc một ảnh người dùng chọn. Trả về [ảnh, lỗi]; kiểm tra đuôi file, đầu file (không tin đuôi) và dung lượng.
+      # Đọc một ảnh người dùng chọn. Trả về [ảnh, lỗi].
       def self.read_image(path, current = [])
         path = path.to_s
-        name = File.basename(path)
-        type, magic = IMAGE_TYPES[File.extname(path).delete('.').downcase]
-        return [nil, 'Chỉ nhận ảnh PNG hoặc JPG.'] unless type
+        return [nil, 'Chỉ nhận ảnh PNG hoặc JPG.'] unless IMAGE_TYPES.key?(File.extname(path).delete('.').downcase)
         return [nil, "Tối đa #{MAX_IMAGES} ảnh."] if current.size >= MAX_IMAGES
         return [nil, 'Không đọc được file ảnh.'] unless File.file?(path)
+        return [nil, 'Tổng dung lượng ảnh tối đa 3 MB.'] if current.sum { |image| image['size'] } + File.size(path) > MAX_IMAGES_BYTES
 
-        size = File.size(path)
-        return [nil, 'Ảnh rỗng.'] if size.zero?
-        return [nil, 'Tổng dung lượng ảnh tối đa 3 MB.'] if current.sum { |image| image['size'] } + size > MAX_IMAGES_BYTES
-
-        bytes = File.binread(path)
-        return [nil, 'File không phải ảnh PNG hoặc JPG hợp lệ.'] unless bytes.start_with?(magic)
-
-        [{ 'name' => name[0, 80], 'type' => type, 'size' => size, 'data' => [bytes].pack('m0') }, nil]
+        image_from_bytes(File.binread(path), File.basename(path), current)
       rescue SystemCallError => error
         [nil, "Không đọc được file ảnh: #{error.message}"]
+      end
+
+      # Ảnh từ dữ liệu thô (file hoặc dán bằng Ctrl+V). Loại ảnh lấy theo đầu file, không tin đuôi hay loại do người gửi khai.
+      def self.image_from_bytes(bytes, name, current = [])
+        bytes = bytes.b
+        return [nil, "Tối đa #{MAX_IMAGES} ảnh."] if current.size >= MAX_IMAGES
+        return [nil, 'Ảnh rỗng.'] if bytes.empty?
+        return [nil, 'Tổng dung lượng ảnh tối đa 3 MB.'] if current.sum { |image| image['size'] } + bytes.bytesize > MAX_IMAGES_BYTES
+
+        type, = IMAGE_TYPES.values.find { |_mime, magic| bytes.start_with?(magic) }
+        return [nil, 'File không phải ảnh PNG hoặc JPG hợp lệ.'] unless type
+
+        [{ 'name' => name.to_s[0, 80], 'type' => type, 'size' => bytes.bytesize, 'data' => [bytes].pack('m0') }, nil]
       end
 
       # Gọi khối đúng một lần với [true, nil] hoặc [false, lý do].
