@@ -1,5 +1,6 @@
 # VGD_BIM 1.1.2
 
+- **Ghi chú ảnh nâng cấp (beta.12):** công cụ Chọn (dời, đổi cỡ, đổi màu, xóa từng ghi chú), Đường thẳng, Tô sáng, Số bước tự tăng, Làm mờ; Hoàn tác / Làm lại cho mọi thao tác.
 - **Nút Mở thư mục ảnh (beta.11):** sáng ngay sau lần chụp ảnh đầu tiên, không cần mở lại bảng.
 - **Ghi chú trực tiếp trên ảnh (beta.10):** chuột phải ô ảnh → Sửa / ghi chú ảnh…; vẽ bút, mũi tên, khung, tròn, chữ; Lưu ghi đè ảnh (không giữ bản gốc), ô ảnh và file xuất thấy ghi chú ngay.
 - **Theme chung đầy đủ (beta.9):** nạp `vgd-controls.css` + `body.vgd-ui`; nút gạt / ô tick dùng class chung (`vgd-switch`, `vgd-checkbox`); hết mã màu hex trong `style.css` và `rename.css` (trừ bóng đổ, lớp phủ mờ, nền caro). Nút Xóa dùng `--vgd-danger`, ô đang chọn dùng `--vgd-tint`, chú thích nổi của Đổi tên đảo màu theo theme.

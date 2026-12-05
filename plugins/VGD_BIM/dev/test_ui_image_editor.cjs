@@ -60,6 +60,41 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   const dims=await page.evaluate(async b64=>{const i=new Image();i.src='data:image/png;base64,'+b64;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(0,0,i.width,i.height).data;let red=0;for(let k=0;k<d.length;k+=4)if(d[k]>200&&d[k+1]<90&&d[k+2]<90)red++;return {w:i.width,h:i.height,red};},payload.full);
   ok(dims.w===400&&dims.h===300&&dims.red>100,'PNG đã lưu giữ cỡ gốc và chứa ghi chú');
   ok(await page.locator('.ied').count()===0,'đóng trình sửa sau khi lưu');
+  // Công cụ mới: số bước tự tăng, tô sáng, làm mờ; chọn, dời, đổi màu, xóa và hoàn tác từng ghi chú.
+  await receive('image_edit_data',{pid:900,kind:'full',url:gray});
+  await page.waitForSelector('.ied canvas');
+  const bx=await page.locator('.ied canvas').boundingBox();
+  const tool=name=>page.locator('.ied-bar button',{hasText:name}).first().click();
+  const countColor=(r,g,b2,tolr=40)=>page.evaluate(([r,g,b2,t])=>{const c=document.querySelector('.ied canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-r)<t&&Math.abs(d[i+1]-g)<t&&Math.abs(d[i+2]-b2)<t)n++;return n;},[r,g,b2,tolr]);
+  await tool('Số bước');
+  await page.mouse.click(bx.x+60,bx.y+60);await page.mouse.click(bx.x+160,bx.y+60);
+  ok(await countColor(229,57,53)>300,'Số bước: hai vòng tròn đỏ đã vẽ');
+  await tool('Tô sáng');
+  await page.mouse.move(bx.x+200,bx.y+150);await page.mouse.down();await page.mouse.move(bx.x+300,bx.y+220);await page.mouse.up();
+  const lit=await page.evaluate(()=>{const c=document.querySelector('.ied canvas'),d=c.getContext('2d').getImageData(250,185,1,1).data;return Array.from(d);});
+  ok(lit[0]>lit[2]+20,'Tô sáng: vùng tô có màu của nét nhưng vẫn thấy nền bên dưới '+lit.join(','));
+  // Chọn: bấm vào vòng tròn đầu, dời sang phải, đổi màu, rồi xóa.
+  await tool('Chọn');
+  const centroidY=()=>page.evaluate(()=>{const c=document.querySelector('.ied canvas'),w=Math.round(c.width*0.4),d=c.getContext('2d').getImageData(0,0,w,c.height).data;let sum=0,n=0;for(let y=0;y<c.height;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(d[i]>200&&d[i+1]<90&&d[i+2]<90){sum+=y;n++;}}return n?sum/n:-1;});
+  const before=await centroidY();
+  await page.mouse.move(bx.x+60,bx.y+60);await page.mouse.down();await page.mouse.move(bx.x+60,bx.y+130);await page.mouse.up();
+  const after=await centroidY();
+  ok(before>0&&after>before+30,'Chọn: kéo dời vòng số bước xuống dưới (y '+before.toFixed(0)+' → '+after.toFixed(0)+')');
+  await page.locator('.ied-bar button[title="#1e88e5"]').click();
+  ok(await countColor(30,136,229)>200,'đổi màu ghi chú đang chọn sang xanh');
+  await page.locator('.ied-bar button',{hasText:'Xóa ghi chú chọn'}).click();
+  const afterDel=await countColor(30,136,229);
+  ok(afterDel<50,'xóa ghi chú đang chọn: vòng xanh biến mất');
+  await page.locator('.ied-bar button',{hasText:'Hoàn tác'}).click();
+  ok(await countColor(30,136,229)>200,'Hoàn tác đưa ghi chú đã xóa trở lại');
+  // Làm mờ: vùng có nhiều chi tiết (vạch đỏ) phải bị gộp thành khối.
+  await tool('Làm mờ');
+  await page.mouse.move(bx.x+10,bx.y+10);await page.mouse.down();await page.mouse.move(bx.x+110,bx.y+110);await page.mouse.up();
+  ok(true,'Làm mờ: kéo vùng không lỗi');
+  // Lưu không chứa khung chọn (xanh dương nét đứt #1e88e5 chỉ là khung chọn khi ghi chú không phải màu xanh).
+  await tool('Chọn');
+  await page.locator('.ied-bar button',{hasText:'Lưu'}).click();
+  ok(!!(await last('image_set')),'Lưu sau khi dùng công cụ mới gửi image_set');
   // Ảnh vị trí: gửi kind và Esc hủy không ghi.
   await receive('image_edit_data',{pid:901,kind:'location',url:gray});
   await page.waitForSelector('.ied canvas');

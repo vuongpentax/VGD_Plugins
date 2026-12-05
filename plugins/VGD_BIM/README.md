@@ -1,4 +1,6 @@
-# VGD BIM 1.1.2-beta.11
+# VGD BIM 1.1.2-beta.12
+
+**1.1.2-beta.12 (ghi chú ảnh nâng cấp).** Trình sửa ảnh thêm công cụ **Chọn** (bấm một ghi chú để kéo dời, kéo góc / đầu mút để đổi cỡ, đổi màu và độ dày, phím Delete hoặc nút **Xóa ghi chú chọn** để xóa từng cái), **Đường thẳng**, **Tô sáng** (bán trong suốt), **Số bước** (①②③ tự tăng theo thứ tự vẽ) và **Làm mờ** (mosaic, để che thông tin). Hoàn tác / làm lại (Ctrl+Z, Ctrl+Y) áp cho mọi thao tác kể cả dời, đổi cỡ, đổi màu. Ý tưởng tham khảo cách làm của các công cụ chụp / ghi chú màn hình như ShareX, mã tự viết. Làm mờ chỉ thấy rõ sau khi Lưu; ghi chú đã lưu vào ảnh thì không sửa lại từng cái được nữa. Chưa thử trong SketchUp thật.
 
 **1.1.2-beta.11 (nút Mở thư mục ảnh).** Sau lần chụp ảnh đầu tiên của một file, nút **↗ Mở thư mục ảnh** sáng ngay, không cần tắt mở lại bảng. Chưa thử trong SketchUp thật.
 
