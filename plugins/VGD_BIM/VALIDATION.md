@@ -2,6 +2,10 @@
 
 Tóm tắt trạng thái kiểm chứng của VGD_BIM. Các bước kiểm tra trên SketchUp thật (làm theo thứ tự, ghi kết quả) nằm ở `KIEM_TRA_TREN_SKETCHUP.md`. Mọi kết quả dưới đây là **mô phỏng ngoài SketchUp**; chưa có kiểm chứng nào của bản 1.1.0 trong SketchUp thật.
 
+## Bản 1.1.2-beta.11: đã kiểm tra tự động
+
+Nút Mở thư mục ảnh sáng sau lần chụp đầu (`imagesDone` ở `html/images.js`). Đã xác minh tự động: `dev/test_ui_image_editor.cjs` (nút mờ khi chưa có thư mục, sáng sau `images_done` có ảnh). Chưa xác minh trong SketchUp thật.
+
 ## Bản 1.1.2-beta.10: đã kiểm tra tự động
 
 Trình sửa / ghi chú ảnh (`html/image_editor.js`, `UI::ImageActions#image_edit_load`).

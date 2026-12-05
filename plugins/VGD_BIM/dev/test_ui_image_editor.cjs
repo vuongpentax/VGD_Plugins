@@ -72,6 +72,13 @@ const PNG1='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
   await page.locator('.ied-bar button',{hasText:'Lưu'}).click();
   const p2=JSON.parse((await last('image_set')).args[0]);
   ok(p2.pid===901&&p2.kind==='location','ảnh vị trí: image_set mang kind=location');
+  // Nút Mở thư mục ảnh: file đã lưu nhưng chưa có thư mục -> mờ; chụp xong (images_done có ảnh) -> sáng ngay, không cần mở lại bảng.
+  await receive('config',config('table',{app:{settings:{language:'vi',exclude_words:''},dir:'C:\\data\\images',dir_exists:false,saved:true}}));await receive('table',table());
+  await page.click('#preset-btn');
+  const openBtn=()=>page.locator('#preset-panel button[aria-label="Mở thư mục ảnh"]');
+  ok(await openBtn().isDisabled(),'chưa có thư mục ảnh: nút Mở thư mục ảnh mờ');
+  await receive('images_done',{done:1,total:1,ok:1,errors:[],notes:[],cancelled:false});
+  ok(await openBtn().isEnabled(),'chụp được ảnh: nút Mở thư mục ảnh sáng ngay');
   ok(errors.length===0,'không có lỗi JS: '+errors.join('; '));
  }finally{await browser.close();}
  process.exit(failed?1:0);

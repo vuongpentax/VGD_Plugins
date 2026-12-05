@@ -1,4 +1,6 @@
-# VGD BIM 1.1.2-beta.10
+# VGD BIM 1.1.2-beta.11
+
+**1.1.2-beta.11 (nút Mở thư mục ảnh).** Sau lần chụp ảnh đầu tiên của một file, nút **↗ Mở thư mục ảnh** sáng ngay, không cần tắt mở lại bảng. Chưa thử trong SketchUp thật.
 
 **1.1.2-beta.10 (ghi chú trực tiếp trên ảnh).** Chuột phải vào một ô ảnh đã có ảnh (cột Ảnh, Ảnh vị trí, Ảnh 3, Ảnh 4) → **Sửa / ghi chú ảnh…** mở trình sửa ngay trong cửa sổ: bút, mũi tên, khung, hình tròn, chữ, chọn màu và độ dày, hoàn tác / làm lại, xóa hết ghi chú. **Lưu (ghi đè ảnh)** gộp ghi chú vào ảnh (giữ cỡ gốc) và ghi đè file ảnh cũ (chủ dự án chọn không giữ bản gốc), nên ô ảnh, xuất Excel và PDF đều thấy ghi chú. Chụp lại ảnh (↻) sẽ mất ghi chú. Chưa thử trong SketchUp thật.
 
