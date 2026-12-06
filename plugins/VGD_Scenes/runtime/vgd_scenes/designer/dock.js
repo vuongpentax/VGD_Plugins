@@ -1,5 +1,5 @@
 // Layout: where each tray (panel) sits. Pure (no DOM), so node can test it: node dev/test_designer_dock.cjs
-// A config is { docks: { left: [ids], right: [ids], hidden: [ids] }, open: { id: bool }, widths: { left, right }, scenes: 'list' | 'thumb' }.
+// A config is { docks: { left: [ids], right: [ids], hidden: [ids] }, open: { id: bool }, widths: { left, right }, scenes: 'list' | 'thumb', pages: 'list' | 'thumb' }.
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -11,9 +11,10 @@
 
   function defaults() {
     return {
-      docks: { left: ['pages', 'scenes'], right: ['model', 'setup', 'arrange', 'zones', 'texts', 'export'], hidden: [] },
-      open: { pages: true, scenes: true, model: true, setup: true, arrange: true, zones: false, texts: false, export: false },
-      widths: { left: 260, right: 320 }, scenes: 'list'
+      // LayOut's Default Tray sits on the right, the left dock starts empty.
+      docks: { left: [], right: ['model', 'pages', 'scenes', 'zones'], hidden: [] },
+      open: { model: true, pages: true, scenes: true, zones: false },
+      widths: { left: 280, right: 300 }, scenes: 'list', pages: 'list'
     };
   }
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -25,7 +26,7 @@
   // Rebuilds a config from saved data (which may be old, damaged or from another version): unknown trays are dropped,
   // a tray listed twice keeps its first place, a tray the saved data lacks goes to its default dock.
   function normalize(saved, known) {
-    var base = defaults(), out = { docks: { left: [], right: [], hidden: [] }, open: {}, widths: {}, scenes: 'list' };
+    var base = defaults(), out = { docks: { left: [], right: [], hidden: [] }, open: {}, widths: {}, scenes: 'list', pages: 'list' };
     var seen = {};
     var data = saved && typeof saved === 'object' ? saved : {};
     DOCKS.forEach(function (dock) {
@@ -46,7 +47,7 @@
     });
     out.widths.left = clampWidth(data.widths && data.widths.left, base.widths.left);
     out.widths.right = clampWidth(data.widths && data.widths.right, base.widths.right);
-    out.scenes = data.scenes === 'list' || data.scenes === 'thumb' ? data.scenes : base.scenes;
+    ['scenes', 'pages'].forEach(function (key) { out[key] = data[key] === 'list' || data[key] === 'thumb' ? data[key] : base[key]; });
     return out;
   }
 

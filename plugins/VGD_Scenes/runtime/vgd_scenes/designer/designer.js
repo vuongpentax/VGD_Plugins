@@ -1,14 +1,19 @@
 'use strict';
+// VGD Layout: arranged and named like LayOut (menus, main toolbar, Default Tray, Document Setup, Pages panel, status bar).
+// Every [data-cmd] button (menus, toolbar, panel bars) runs through run(); Ruby is reached only by send().
 document.addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id);
   const SIDES = ['top', 'bottom', 'left', 'right'];
   const SIDE_IDS = { top: 'mTop', bottom: 'mBottom', left: 'mLeft', right: 'mRight' };
   const SCALES = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200];
   const PX_PER_MM = 96 / 25.4;          // LayOut shows 100% as real size on a 96 dpi screen
+  const ZOOM_MIN = 0.4, ZOOM_MAX = 12;  // pixels per paper mm
   let state = null, plan = null, page = 0, stale = false, busy = false, exported = false;
+  let names = [], autos = [];           // per page: name typed by hand, automatic name from the last plan
   let zones = [], selected = null;      // selected: { type: 'view', id } or { type: 'zone', index }
+  let clip = null;                      // Edit > Cut: { type: 'view', entry } or { type: 'zone', zone }
   let views = {}, geoms = {}, requested = new Set(), redrawTimer = null;
-  let tool = 'select', zoomK = null, ui = null;    // zoomK: pixels per paper mm, null = fit the page
+  let tool = 'select', zoomK = null, ui = null, showMargins = true;    // zoomK: pixels per paper mm, null = fit the page
   VGDTheme.start({ key: 'VGD.Scenes.Theme', button: $('theme') });
 
   const status = (text, error) => { $('status').textContent = text || 'Thao tác không thành công.'; $('status').classList.toggle('error', !!error); };
@@ -17,38 +22,48 @@ document.addEventListener('DOMContentLoaded', () => {
   const selectedIds = () => [...document.querySelectorAll('#scenes input:checked')].map(box => box.value);
   const entries = () => (plan && plan.sheets[page]) || [];
   const round1 = value => Math.round(value * 10) / 10;
+  const cmdButtons = cmd => document.querySelectorAll('[data-cmd="' + cmd + '"]');
+  const pageName = index => names[index] || autos[index] || 'Trang ' + (index + 1);
 
   function collectDoc() {
     return { v: 1, paper: $('paper').value, margins: margins(), scale_set: $('scaleSet').value, one_per_sheet: $('onePer').checked, zones: zones.map(z => ({ ...z })),
-      ids: selectedIds(), project: $('project').value, page_names: pageNames(), name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value };
+      ids: selectedIds(), project: $('project').value, page_names: names.slice(0, 20), name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value };
   }
-  function pageNames() { return [...document.querySelectorAll('#texts [data-page-name]')].map(input => input.value); }
   function send(action, extra) {
     if (!state || busy) return;
     if (!window.sketchup) { status('Bản xem trước: thao tác thực hiện trong SketchUp.'); return; }
     busy = true; enable();
     window.sketchup.action(JSON.stringify({ action, model: state.model, ...extra }));
   }
+  // Greys out what cannot run now, as LayOut does in its menus.
   function enable() {
-    $('plan').disabled = busy || !state || selectedIds().length === 0;
-    $('save').disabled = busy || !state;
+    const item = selectedItem(), many = plan ? plan.sheets.length : 0;
+    const can = {
+      plan: !busy && !!state && selectedIds().length > 0, save: !busy && !!state, setup: !!state, export: !!plan && !stale,
+      openPdf: exported && !busy, openLayout: exported && !busy, cut: !!item, delete: !!item, paste: !!clip && (clip.type === 'zone' || !!plan), selectNone: !!selected,
+      addPage: !!plan && many < VGDSheetOps.MAX_PAGES, deletePage: many > 1, pageUp: !!plan && page > 0, pageDown: !!plan && page < many - 1,
+      prevPage: !!plan && page > 0, nextPage: !!plan && page < many - 1,
+      alignLeft: !!item, alignHcenter: !!item, alignRight: !!item, alignTop: !!item, alignVcenter: !!item, alignBottom: !!item
+    };
+    Object.entries(can).forEach(([cmd, ok]) => cmdButtons(cmd).forEach(button => { button.disabled = !ok; }));
     $('export').disabled = busy || !plan || stale;
-    $('openPdf').hidden = $('openLayout').hidden = !exported;
   }
-  function markStale() { if (plan) { stale = true; $('stale').hidden = false; } exported = false; enable(); drawStage(); }
+  function markStale() { if (plan) { stale = true; $('stale').hidden = false; } exported = false; drawStage(); }
 
   function applyDoc(doc) {
     $('paper').value = doc.paper; $('scaleSet').value = doc.scale_set; $('onePer').checked = doc.one_per_sheet;
     SIDES.forEach(side => { $(SIDE_IDS[side]).value = doc.margins[side]; });
     syncPreset();
     $('project').value = doc.project; $('name').value = doc.name; $('pdf').checked = doc.pdf; $('dims').checked = doc.dims; $('render').value = doc.render;
-    zones = doc.zones.map(z => ({ ...z }));
+    zones = doc.zones.map(z => ({ ...z })); names = (doc.page_names || []).slice(); autos = [];
     drawScenes(doc.ids); drawZones();
   }
   function syncPreset() {
     const iso = state.presets.iso, now = margins();
     $('preset').value = SIDES.every(side => iso[side] === now[side]) ? 'iso' : 'custom';
   }
+
+  // ---- Scenes panel: list or thumbnails (the scenes the auto layout uses).
   const THUMB_W = 180, THUMB_H = 120;
   function drawScenes(ids) {
     ids = ids || selectedIds();
@@ -66,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try { drawn = !!(data && window.VGDViewer && VGDViewer.drawFit(canvas, view, view.key, data)); } catch (error) { drawn = false; }
         let picture = canvas;
         if (!drawn) { picture = document.createElement('div'); picture.className = 'blank'; picture.textContent = view || requested.has(scene.id) ? 'Không có hình' : '…'; }
-        const caption = document.createElement('span'); caption.className = 'cap'; text.className = ''; const name = document.createElement('em'); name.textContent = scene.name;
+        const caption = document.createElement('span'); caption.className = 'cap'; const name = document.createElement('em'); name.textContent = scene.name;
         caption.append(input, name); label.append(picture, caption);
       } else { label.append(input, text); }
       box.append(label);
@@ -108,9 +123,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   function removeZone(index) {
-    zones.splice(index, 1);
+    const zone = zones.splice(index, 1)[0];
     if (selected && selected.type === 'zone') selected = null;
     drawZones(); markStale();
+    return zone;
   }
   function clampZone(zone) {
     const paper = paperSize();
@@ -138,9 +154,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const stage = $('stage'); stage.replaceChildren();
     const paper = paperSize(), m = margins(), k = currentK();
     stage.style.width = Math.round(paper[0] * k) + 'px'; stage.style.height = Math.round(paper[1] * k) + 'px';
-    const frame = document.createElement('div'); frame.className = 'frame';
-    frame.style.left = m.left * k + 'px'; frame.style.top = m.top * k + 'px'; frame.style.width = Math.max(0, paper[0] - m.left - m.right) * k + 'px'; frame.style.height = Math.max(0, paper[1] - m.top - m.bottom) * k + 'px';
-    stage.append(frame);
+    if (showMargins) {
+      const frame = document.createElement('div'); frame.className = 'frame';
+      frame.style.left = m.left * k + 'px'; frame.style.top = m.top * k + 'px'; frame.style.width = Math.max(0, paper[0] - m.left - m.right) * k + 'px'; frame.style.height = Math.max(0, paper[1] - m.top - m.bottom) * k + 'px';
+      stage.append(frame);
+    }
     const list = entries();
     zones.forEach((zone, index) => {
       const box = document.createElement('div'); box.className = 'zone-box' + (list.some(entry => overlap(entry, zone)) ? ' warn' : '') + (selected && selected.type === 'zone' && selected.index === index ? ' sel' : ''); box.textContent = zone.name;
@@ -156,8 +174,10 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (error) { /* the view has no recorded size: only its frame is drawn */ }
       box.addEventListener('pointerdown', event => pick(event, { type: 'view', id: entry.id }, entry, box, k));
     });
-    drawPages(); drawViewTray(); drawTexts(); drawMeasure(); fetchGeometry(list);
-    $('zoom').value = zoomK ? (['0.5', '0.75', '1', '1.5', '2'].find(v => Math.abs(Number(v) * PX_PER_MM - zoomK) < 0.01) || 'fit') : 'fit';
+    drawPages(); drawViewTray(); drawTexts(); drawMeasure(); fetchGeometry(list); enable();
+    const match = [...$('zoom').options].find(option => option.value !== 'fit' && zoomK && Math.abs(Number(option.value) * PX_PER_MM - zoomK) < 0.01);
+    $('zoom').value = match ? match.value : 'fit';
+    if (zoomK && !match) $('zoom').options[0].textContent = Math.round(zoomK / PX_PER_MM * 100) + '%'; else $('zoom').options[0].textContent = 'Zoom to Fit';
   }
   function place(box, item, k) { box.style.left = item.x * k + 'px'; box.style.top = item.y * k + 'px'; box.style.width = item.w * k + 'px'; box.style.height = item.h * k + 'px'; }
 
@@ -185,7 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tool !== 'select' || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation(); box.setPointerCapture(event.pointerId);
     const first = !(selected && JSON.stringify(selected) === JSON.stringify(what));
-    selected = what; document.querySelectorAll('.sel').forEach(el => el.classList.remove('sel')); box.classList.add('sel'); drawMeasure(); drawViewTray();
+    selected = what; document.querySelectorAll('#stage .sel').forEach(el => el.classList.remove('sel')); box.classList.add('sel'); drawMeasure(); drawViewTray(); enable();
     const sx = event.clientX, sy = event.clientY, bx = item.x, by = item.y; let moved = false;
     const clamp = what.type === 'zone' ? () => clampZone(item) : () => clampEntry(item);
     const move = e => {
@@ -203,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tool = name;
     document.querySelectorAll('#tools [data-tool]').forEach(button => button.classList.toggle('active', button.dataset.tool === name));
     $('work').classList.toggle('pan', name === 'pan'); $('work').classList.toggle('tool-select', name === 'select');
-    status(name === 'pan' ? 'Pan: kéo để dịch tờ giấy, lăn chuột để zoom.' : 'Select: nhấp để chọn, kéo để di chuyển, phím mũi tên dịch 1 mm (Shift: 10 mm), Delete xóa vùng chừa.');
+    status(name === 'pan' ? 'Pan: kéo để dịch tờ giấy, lăn chuột để zoom.' : 'Select: nhấp để chọn, kéo để di chuyển, phím mũi tên dịch 1 mm (Shift: 10 mm).');
   }
   document.querySelectorAll('#tools [data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
   $('work').addEventListener('pointerdown', event => {
@@ -214,7 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const move = e => { work.scrollLeft = left - (e.clientX - sx); work.scrollTop = top - (e.clientY - sy); };
       const up = () => { work.classList.remove('grabbing'); work.removeEventListener('pointermove', move); work.removeEventListener('pointerup', up); };
       work.addEventListener('pointermove', move); work.addEventListener('pointerup', up);
-    } else if (tool === 'select' && event.target === $('work') || event.target === $('board')) {
+    } else if (tool === 'select' && [$('work'), $('board'), $('stage')].includes(event.target) || event.target.classList.contains('frame')) {
       if (selected) { selected = null; drawStage(); }
     }
   });
@@ -223,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('work').addEventListener('wheel', event => {
     event.preventDefault();
     const k = currentK(), rect = $('stage').getBoundingClientRect(), px = (event.clientX - rect.left) / k, py = (event.clientY - rect.top) / k;
-    zoomK = Math.min(Math.max(k * Math.pow(1.0015, -event.deltaY), 0.4), 12);
+    zoomK = Math.min(Math.max(k * Math.pow(1.0015, -event.deltaY), ZOOM_MIN), ZOOM_MAX);
     cancelAnimationFrame(wheelFrame);
     wheelFrame = requestAnimationFrame(() => {
       drawStage();
@@ -232,25 +252,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }, { passive: false });
   $('zoom').addEventListener('change', () => { zoomK = $('zoom').value === 'fit' ? null : Number($('zoom').value) * PX_PER_MM; drawStage(); });
-  window.addEventListener('resize', drawStage);
+  window.addEventListener('resize', () => { if (state) drawStage(); });
 
-  // ---- Keyboard like LayOut: V select, H pan, arrows nudge, Delete, Esc.
-  document.addEventListener('keydown', event => {
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) || event.ctrlKey || event.metaKey) return;
-    const key = event.key.toLowerCase();
-    if (key === 'v') setTool('select');
-    else if (key === 'h') setTool('pan');
-    else if (key === 'escape') { selected = null; drawStage(); }
-    else if (key === 'delete' && selected && selected.type === 'zone') { removeZone(selected.index); event.preventDefault(); }
-    else if (key.startsWith('arrow') && selectedItem()) {
-      const item = selectedItem(), step = event.shiftKey ? 10 : 1;
-      item.x += key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0; item.y += key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
-      if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
-      event.preventDefault();
-    }
-  });
-
-  // ---- Measurements box (below left): position of the selection; zones can also be sized here.
+  // ---- Measurements box (status bar, left): position of the selection; zones can also be sized here.
   function drawMeasure() {
     const item = selectedItem(), zone = selected && selected.type === 'zone';
     [['mx', 'x', true], ['my', 'y', true], ['mw', 'w', zone], ['mh', 'h', zone]].forEach(([id, key, editable]) => {
@@ -263,32 +267,73 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
   }));
 
-  // ---- Trays on the right: Pages and SketchUp Model (the selected view).
+  // ---- Pages panel: list rows (double-click renames, as in LayOut) or thumbnails.
   function drawPages() {
-    const box = $('pages'); box.replaceChildren();
+    const box = $('pages'), thumbs = ui.pages === 'thumb'; box.replaceChildren(); box.classList.toggle('thumbs', thumbs);
+    $('pgList').classList.toggle('on', !thumbs); $('pgThumb').classList.toggle('on', thumbs);
     $('noPages').hidden = !!plan; $('pageCount').textContent = plan ? '(' + plan.sheets.length + ')' : '';
     if (!plan) return;
-    const paper = paperSize(), m = margins(), pct = (value, total) => (value / total * 100) + '%';
+    const paper = paperSize(), pct = (value, total) => (value / total * 100) + '%';
     plan.sheets.forEach((sheet, index) => {
-      const card = document.createElement('button'); card.className = 'page-card' + (index === page ? ' active' : ''); card.type = 'button';
-      card.title = 'Trang ' + (index + 1) + ': ' + sheet.length + ' view';
-      const thumb = document.createElement('div'); thumb.className = 'thumb'; thumb.style.aspectRatio = paper[0] + ' / ' + paper[1];
-      const add = (item, extra) => { const el = document.createElement('i'); if (extra) el.className = extra; el.style.left = pct(item.x, paper[0]); el.style.top = pct(item.y, paper[1]); el.style.width = pct(item.w, paper[0]); el.style.height = pct(item.h, paper[1]); thumb.append(el); };
-      zones.forEach(zone => add(zone, 'z')); sheet.forEach(entry => add(entry));
-      const name = document.createElement('small'); name.textContent = (index + 1) + '/' + plan.sheets.length + ' · ' + sheet.length + ' view';
-      card.append(thumb, name); card.addEventListener('click', () => { page = index; selected = null; drawStage(); });
+      const card = document.createElement('button'); card.type = 'button'; card.dataset.page = String(index);
+      card.className = (thumbs ? 'page-card' : 'page-row') + (index === page ? ' active' : '');
+      card.title = pageName(index) + ': ' + sheet.length + ' view' + (thumbs ? '' : '. Nhấp đúp để đổi tên.');
+      const label = document.createElement('span'); label.className = 'pname'; label.textContent = (index + 1) + '. ' + pageName(index);
+      if (thumbs) {
+        const thumb = document.createElement('div'); thumb.className = 'thumb'; thumb.style.aspectRatio = paper[0] + ' / ' + paper[1];
+        const add = (item, extra) => { const el = document.createElement('i'); if (extra) el.className = extra; el.style.left = pct(item.x, paper[0]); el.style.top = pct(item.y, paper[1]); el.style.width = pct(item.w, paper[0]); el.style.height = pct(item.h, paper[1]); thumb.append(el); };
+        zones.forEach(zone => add(zone, 'z')); sheet.forEach(entry => add(entry));
+        card.append(thumb, label);
+      } else {
+        const count = document.createElement('small'); count.textContent = sheet.length + ' view';
+        card.append(label, count);
+      }
+      card.addEventListener('click', () => goPage(index));
       box.append(card);
     });
   }
+  function renamePage(card, index) {
+    const input = document.createElement('input'); input.maxLength = 80; input.value = names[index] || ''; input.placeholder = autos[index] || 'Trang ' + (index + 1);
+    input.setAttribute('aria-label', 'Tên trang ' + (index + 1));
+    card.replaceChildren(input); input.focus(); input.select();
+    let done = false;
+    const finish = keep => { if (done) return; done = true; if (keep) { while (names.length <= index) names.push(''); names[index] = input.value.trim(); } drawStage(); };
+    input.addEventListener('keydown', event => { event.stopPropagation(); if (event.key === 'Enter') finish(true); else if (event.key === 'Escape') finish(false); });
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('click', event => event.stopPropagation());
+  }
+  // Rows are rebuilt on every draw, so the double-click is caught on the panel.
+  $('pages').addEventListener('dblclick', event => {
+    const row = event.target.closest('.page-row'); if (row) renamePage(row, Number(row.dataset.page));
+  });
+  function goPage(index) {
+    if (!plan || index < 0 || index >= plan.sheets.length || index === page) return;
+    if (index !== page) selected = null;
+    page = index; drawStage();
+  }
+  // A page edit through VGDSheetOps: the plan, the typed names and the automatic names move together.
+  function pageEdit(op, ...args) {
+    if (!plan) return;
+    try {
+      const out = VGDSheetOps[op](plan, names, page, ...args);
+      autos = VGDSheetOps[op](plan, autos, page, ...args).names;
+      plan = out.plan; names = out.names; page = out.page; selected = null; exported = false;
+      drawStage();
+    } catch (error) { status(error.message, true); }
+  }
+  $('pgList').addEventListener('click', () => { ui.pages = 'list'; saveUi(); drawPages(); });
+  $('pgThumb').addEventListener('click', () => { ui.pages = 'thumb'; saveUi(); drawPages(); });
+
+  // ---- SketchUp Model panel: the selected view.
   function drawViewTray() {
     const entry = selected && selected.type === 'view' ? entries().find(item => item.id === selected.id) : null;
     $('noView').hidden = !!entry; $('viewTray').hidden = !entry;
     if (!entry) return;
     $('vName').textContent = entry.label; $('vName').title = entry.label;
     const options = SCALES.includes(entry.scale) ? SCALES : [...SCALES, entry.scale].sort((a, b) => a - b);
-    $('vScale').replaceChildren(...options.map(value => new Option(String(value), String(value)))); $('vScale').value = String(entry.scale);
+    $('vScale').replaceChildren(...options.map(value => new Option('1:' + value, String(value)))); $('vScale').value = String(entry.scale);
     const view = views[entry.id];
-    $('vNote').textContent = view && view.perspective ? 'Camera phối cảnh: LayOut không có tỷ lệ cho kiểu này; ở đây vẽ song song.' : '';
+    $('vNote').textContent = view && view.perspective ? 'Camera phối cảnh: LayOut không có tỷ lệ cho kiểu này; ở đây vẽ song song.' : 'Ortho, Preserve Scale on Resize: luôn bật.';
   }
   $('vScale').addEventListener('change', () => {
     const entry = selectedItem(); if (!entry || !plan) return;
@@ -297,32 +342,146 @@ document.addEventListener('DOMContentLoaded', () => {
     if (entry.w > paper[0] || entry.h > paper[1]) status(entry.label + ': ở 1:' + denominator + ' không vừa khổ giấy.', true);
     clampEntry(entry); drawStage();
   });
+
+  // ---- Document Setup › Auto-Text: one name per page (the same names as the Pages panel).
   function drawTexts() {
-    const box = $('texts'), kept = pageNames(); box.replaceChildren();
+    const box = $('texts'); box.replaceChildren();
     $('saveReminder').hidden = !(state && state.needs_save); $('saveReminder').textContent = state ? state.save_reminder : '';
-    if (!plan || !plan.texts) return;
-    plan.texts.forEach((text, index) => {
+    if (!plan) return;
+    plan.sheets.forEach((sheet, index) => {
       const label = document.createElement('label'), input = document.createElement('input');
-      label.append(document.createTextNode('Tờ ' + text.sheet)); input.dataset.pageName = '1'; input.maxLength = 80; input.placeholder = text.page_name;
-      input.value = kept[index] !== undefined ? kept[index] : (plan.typed_names && plan.typed_names[index]) || ''; label.append(input); box.append(label);
+      label.append(document.createTextNode('<PageName> trang ' + (index + 1))); input.maxLength = 80; input.placeholder = autos[index] || 'Trang ' + (index + 1);
+      input.value = names[index] || '';
+      input.addEventListener('change', () => { while (names.length <= index) names.push(''); names[index] = input.value.trim(); drawPages(); });
+      label.append(input); box.append(label);
     });
   }
   function showPlan(next) {
     plan = next; stale = false; $('stale').hidden = true; page = 0; selected = null; exported = false;
-    drawStage(); enable();
+    names = (next.typed_names || []).slice(0, next.sheets.length); while (names.length < next.sheets.length) names.push('');
+    autos = next.sheets.map((sheet, index) => (next.texts && next.texts[index] && next.texts[index].page_name) || '');
+    drawStage();
   }
 
   // ---- Arrange: align the selected view or zone to the printable area (inside the margins).
   function align(kind) {
     const item = selectedItem(); if (!item) return;
     const paper = paperSize(), m = margins(), left = m.left, top = m.top, right = paper[0] - m.right, bottom = paper[1] - m.bottom;
-    if (kind === 'left') item.x = left; else if (kind === 'right') item.x = right - item.w; else if (kind === 'hcenter') item.x = (left + right - item.w) / 2;
-    else if (kind === 'top') item.y = top; else if (kind === 'bottom') item.y = bottom - item.h; else if (kind === 'vcenter') item.y = (top + bottom - item.h) / 2;
+    if (kind === 'Left') item.x = left; else if (kind === 'Right') item.x = right - item.w; else if (kind === 'Hcenter') item.x = (left + right - item.w) / 2;
+    else if (kind === 'Top') item.y = top; else if (kind === 'Bottom') item.y = bottom - item.h; else if (kind === 'Vcenter') item.y = (top + bottom - item.h) / 2;
     if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
   }
-  document.querySelectorAll('[data-align]').forEach(button => button.addEventListener('click', () => align(button.dataset.align)));
 
-  // ---- Trays: placed in the left or right dock, moved by dragging or the ⇄ button, hidden with ×, docks resized by their edge.
+  // ---- Edit: Cut, Paste, Delete. A view taken off the drawing can be pasted on any page; a scene stays on the drawing once.
+  function takeSelected(keep) {
+    if (!selected) return;
+    if (selected.type === 'zone') {
+      const zone = removeZone(selected.index); if (keep) clip = { type: 'zone', zone };
+    } else {
+      try {
+        const out = VGDSheetOps.removeView(plan, page, selected.id);
+        plan = out.plan; selected = null; exported = false; if (keep) clip = { type: 'view', entry: out.entry };
+      } catch (error) { status(error.message, true); }
+    }
+    drawStage();
+  }
+  function paste() {
+    if (!clip) return;
+    if (clip.type === 'zone') {
+      if (zones.length >= 20) { status('Tối đa 20 vùng chừa.', true); return; }
+      const zone = { ...clip.zone }; clampZone(zone); zones.push(zone); selected = { type: 'zone', index: zones.length - 1 }; drawZones(); markStale(); return;
+    }
+    try {
+      plan = VGDSheetOps.pasteView(plan, page, clip.entry, paperSize()).plan;
+      selected = { type: 'view', id: clip.entry.id }; clip = null; exported = false; drawStage();
+    } catch (error) { status(error.message, true); }
+  }
+
+  // ---- Dialogs: Document Setup (sections on the left) and Export.
+  function openModal(id) { closeMenus(); $(id).hidden = false; const first = $(id).querySelector('select, input, button'); if (first) first.focus(); }
+  function closeModal(id) { $(id).hidden = true; }
+  const openModalId = () => ['setupDlg', 'exportDlg'].find(id => !$(id).hidden);
+  document.querySelectorAll('.setup-nav [data-sec]').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.setup-nav [data-sec]').forEach(other => { other.classList.toggle('on', other === tab); other.setAttribute('aria-selected', String(other === tab)); });
+    document.querySelectorAll('.setup-body [data-sec]').forEach(section => { section.hidden = section.dataset.sec !== tab.dataset.sec; });
+  }));
+  $('setupClose').addEventListener('click', () => closeModal('setupDlg'));
+  $('exportCancel').addEventListener('click', () => closeModal('exportDlg'));
+  document.querySelectorAll('.modal').forEach(modal => modal.addEventListener('pointerdown', event => { if (event.target === modal) closeModal(modal.id); }));
+  $('export').addEventListener('click', () => {
+    if (!plan || stale) return;
+    closeModal('exportDlg');
+    send('export', { plan: { ...plan, sheets: plan.sheets }, name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value });
+  });
+
+  // ---- Commands: one place for menus, toolbar and panel buttons.
+  const zoomBy = factor => { zoomK = Math.min(Math.max(currentK() * factor, ZOOM_MIN), ZOOM_MAX); drawStage(); };
+  const COMMANDS = {
+    setup: () => openModal('setupDlg'),
+    save: () => send('save', { doc: collectDoc() }),
+    export: () => { if (stale) { status('Đã đổi thiết lập: bấm Dàn tự động trước khi xuất.', true); return; } if (plan) openModal('exportDlg'); },
+    openPdf: () => send('open', { what: 'pdf' }),
+    openLayout: () => send('open', { what: 'layout' }),
+    cut: () => takeSelected(true), paste, delete: () => takeSelected(false),
+    selectNone: () => { selected = null; drawStage(); },
+    zoomIn: () => zoomBy(1.25), zoomOut: () => zoomBy(1 / 1.25), zoomFit: () => { zoomK = null; drawStage(); }, zoom100: () => { zoomK = PX_PER_MM; drawStage(); },
+    margins: () => { showMargins = !showMargins; cmdButtons('margins').forEach(button => button.setAttribute('aria-checked', String(showMargins))); drawStage(); },
+    plan: () => send('plan', { doc: collectDoc() }),
+    addPage: () => pageEdit('addPage'), deletePage: () => pageEdit('deletePage'),
+    pageUp: () => pageEdit('movePage', -1), pageDown: () => pageEdit('movePage', 1),
+    prevPage: () => goPage(page - 1), nextPage: () => goPage(page + 1),
+    trayReset: () => { ui = VGDDock.normalize(null, TRAY_IDS); saveUi(); applyUi(); }
+  };
+  ['Left', 'Hcenter', 'Right', 'Top', 'Vcenter', 'Bottom'].forEach(kind => { COMMANDS['align' + kind] = () => align(kind); });
+  function run(cmd) { if (COMMANDS[cmd]) COMMANDS[cmd](); }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-cmd]');
+    if (!button || button.disabled) return;
+    if (button.closest('.menu-pop')) closeMenus();
+    run(button.dataset.cmd);
+  });
+
+  // ---- Menu bar: click a title to open; while one is open, hovering another title switches to it; outside click or Esc closes.
+  const menus = [...document.querySelectorAll('#menus .menu')];
+  function closeMenus() { menus.forEach(menu => menu.classList.remove('open')); }
+  menus.forEach(menu => {
+    const title = menu.querySelector('.menu-title');
+    title.setAttribute('aria-haspopup', 'true');
+    title.addEventListener('click', () => { const open = menu.classList.contains('open'); closeMenus(); if (!open) { enable(); menu.classList.add('open'); } });
+    title.addEventListener('mouseenter', () => { if (menus.some(other => other !== menu && other.classList.contains('open'))) { closeMenus(); enable(); menu.classList.add('open'); } });
+  });
+  document.addEventListener('pointerdown', event => { if (!event.target.closest('#menus')) closeMenus(); });
+
+  // ---- Keyboard as in LayOut: Space select, H pan, arrows nudge, Delete, Esc, Ctrl+X/V/S, PgUp/PgDn.
+  document.addEventListener('keydown', event => {
+    const key = event.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) && event.target.type !== 'checkbox';
+    if (key === 'escape') {
+      if (menus.some(menu => menu.classList.contains('open'))) closeMenus();
+      else if (openModalId()) closeModal(openModalId());
+      else if (!typing && selected) run('selectNone');
+      return;
+    }
+    if (event.ctrlKey || event.metaKey) {
+      const cmd = { s: 'save', x: 'cut', v: 'paste' }[key];
+      if (!cmd || (typing && cmd !== 'save') || openModalId()) return;
+      event.preventDefault(); const button = cmdButtons(cmd)[0]; if (button && !button.disabled) run(cmd);
+      return;
+    }
+    if (typing || openModalId()) return;
+    if (key === ' ' || key === 'v') { setTool('select'); event.preventDefault(); }
+    else if (key === 'h') setTool('pan');
+    else if (key === 'delete' || key === 'backspace') { if (selected) { run('delete'); event.preventDefault(); } }
+    else if (key === 'pageup') { run('prevPage'); event.preventDefault(); }
+    else if (key === 'pagedown') { run('nextPage'); event.preventDefault(); }
+    else if (key.startsWith('arrow') && selectedItem()) {
+      const item = selectedItem(), step = event.shiftKey ? 10 : 1;
+      item.x += key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0; item.y += key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
+      if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
+      event.preventDefault();
+    }
+  });
+
+  // ---- Trays: placed in the left or right dock, moved by dragging or the ⇄ button, hidden with × or the Window menu, docks resized by their edge.
   const TRAY_IDS = [...document.querySelectorAll('[data-tray]')].map(el => el.dataset.tray);
   const UI_KEY = 'VGD.Scenes.Layout.Ui.v1';
   function loadUi() {
@@ -331,6 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return VGDDock.normalize(saved, TRAY_IDS);
   }
   function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (error) { /* private mode: the layout is just not remembered */ } }
+  // Kept here once: replaceChildren detaches trays, so they cannot be looked up in the document afterwards.
   const TRAY_EL = Object.fromEntries(TRAY_IDS.map(id => [id, document.querySelector('[data-tray="' + id + '"]')]));
   const trayEl = id => TRAY_EL[id];
   const trayTitle = id => trayEl(id).querySelector('.tt').firstChild.textContent.trim();
@@ -339,7 +499,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const tray = trayEl(id), summary = tray.querySelector('summary'), tools = document.createElement('span'); tools.className = 'tray-tools';
       const move = document.createElement('button'), hide = document.createElement('button'); move.type = hide.type = 'button';
       move.className = 'tmove'; move.textContent = '⇄'; move.title = 'Chuyển sang bên kia'; move.setAttribute('aria-label', 'Chuyển bảng ' + trayTitle(id) + ' sang bên kia');
-      hide.className = 'thide'; hide.textContent = '×'; hide.title = 'Tắt bảng (bật lại ở nút Bảng)'; hide.setAttribute('aria-label', 'Tắt bảng ' + trayTitle(id));
+      hide.className = 'thide'; hide.textContent = '×'; hide.title = 'Đóng bảng (mở lại ở menu Window)'; hide.setAttribute('aria-label', 'Đóng bảng ' + trayTitle(id));
       [move, hide].forEach(button => button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); }));
       move.addEventListener('click', () => { ui = VGDDock.move(ui, id, VGDDock.otherDock(VGDDock.dockOf(ui, id))); saveUi(); applyUi(); });
       hide.addEventListener('click', () => { ui = VGDDock.toggle(ui, id); saveUi(); applyUi(); });
@@ -352,26 +512,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function applyUi() {
     ['left', 'right'].forEach(side => {
-      const dock = $(side === 'left' ? 'dockLeft' : 'dockRight'); dock.replaceChildren();
-      ui.docks[side].forEach(id => { const tray = trayEl(id); tray.open = ui.open[id]; dock.append(tray); });
+      const body = $(side === 'left' ? 'dockLeft' : 'dockRight').querySelector('.dock-body'); body.replaceChildren();
+      ui.docks[side].forEach(id => { const tray = trayEl(id); tray.open = ui.open[id]; body.append(tray); });
       $('app').classList.toggle('no-' + side, ui.docks[side].length === 0);
       if (ui.docks[side].length) $('app').style.setProperty(side === 'left' ? '--dl' : '--dr', ui.widths[side] + 'px'); else $('app').style.removeProperty(side === 'left' ? '--dl' : '--dr');
     });
     ui.docks.hidden.forEach(id => $('trayStore').append(trayEl(id)));
     drawTrayMenu();
-    if (state) drawStage();
+    if (state) { drawScenes(); drawStage(); }
   }
+  // Window menu: one tick per tray, like LayOut's list of panels.
   function drawTrayMenu() {
     const list = $('trayList'); list.replaceChildren();
     TRAY_IDS.forEach(id => {
-      const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
-      input.type = 'checkbox'; input.className = 'vgd-checkbox'; input.checked = VGDDock.dockOf(ui, id) !== 'hidden'; text.textContent = trayTitle(id);
-      input.addEventListener('change', () => { ui = VGDDock.toggle(ui, id); saveUi(); applyUi(); });
-      label.append(input, text); list.append(label);
+      const button = document.createElement('button'), shown = VGDDock.dockOf(ui, id) !== 'hidden';
+      button.type = 'button'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', String(shown)); button.dataset.trayToggle = id;
+      button.textContent = trayTitle(id);
+      button.addEventListener('click', () => { ui = VGDDock.toggle(ui, id); saveUi(); applyUi(); });
+      list.append(button);
     });
   }
-  $('trayReset').addEventListener('click', () => { ui = VGDDock.normalize(null, TRAY_IDS); saveUi(); applyUi(); });
-  document.addEventListener('click', event => { const menu = $('trayMenu'); if (menu.open && !menu.contains(event.target)) menu.open = false; });
   // Dropping a tray on a dock: before the first tray whose middle is below the pointer.
   ['dockLeft', 'dockRight'].forEach(id => {
     const dock = $(id), side = dock.dataset.dock;
@@ -388,19 +548,16 @@ document.addEventListener('DOMContentLoaded', () => {
     event.preventDefault(); split.setPointerCapture(event.pointerId); split.classList.add('drag');
     const side = split.dataset.split, start = ui.widths[side], sx = event.clientX;
     const move = e => { ui = VGDDock.withWidth(ui, side, start + (side === 'left' ? e.clientX - sx : sx - e.clientX)); $('app').style.setProperty(side === 'left' ? '--dl' : '--dr', ui.widths[side] + 'px'); };
-    const up = () => { split.classList.remove('drag'); split.removeEventListener('pointermove', move); split.removeEventListener('pointerup', up); saveUi(); drawStage(); };
+    const up = () => { split.classList.remove('drag'); split.removeEventListener('pointermove', move); split.removeEventListener('pointerup', up); saveUi(); if (state) drawStage(); };
     split.addEventListener('pointermove', move); split.addEventListener('pointerup', up);
   }));
-  $('zoomIn').addEventListener('click', () => { zoomK = Math.min(currentK() * 1.25, 12); drawStage(); });
-  $('zoomOut').addEventListener('click', () => { zoomK = Math.max(currentK() / 1.25, 0.4); drawStage(); });
-  $('zoomFit').addEventListener('click', () => { zoomK = null; drawStage(); });
 
   // ---- Messages from Ruby.
   window.VGDDesigner = { receive(event, data) {
     if (event === 'state') {
       state = data; $('paper').replaceChildren(...Object.keys(data.papers).map(key => new Option(key.replace('_L', ' ngang').replace('_P', ' đứng'), key)));
-      views = {}; geoms = {}; requested.clear(); if (window.VGDViewer) VGDViewer.clear();
-      plan = null; selected = null; applyDoc(data.doc); drawStage(); enable(); status('Chọn scene rồi bấm Dàn tự động.'); return;
+      views = {}; geoms = {}; requested.clear(); clip = null; if (window.VGDViewer) VGDViewer.clear();
+      plan = null; selected = null; applyDoc(data.doc); drawStage(); status('Chọn scene rồi bấm Dàn tự động.'); return;
     }
     if (data && data.views) {
       Object.assign(views, data.views); Object.assign(geoms, data.geoms || {});
@@ -413,7 +570,7 @@ document.addEventListener('DOMContentLoaded', () => {
     status(data && data.message, !(data && data.success)); enable();
   } };
 
-  // ---- Document setup and export controls.
+  // ---- Document Setup fields.
   const changed = () => { syncPreset(); markStale(); };
   ['paper', 'scaleSet', 'onePer'].forEach(id => $(id).addEventListener('change', () => { if (id === 'paper') { zones.forEach(clampZone); drawZones(); } markStale(); }));
   SIDES.forEach(side => $(SIDE_IDS[side]).addEventListener('change', changed));
@@ -423,14 +580,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (zones.length >= 20) { status('Tối đa 20 vùng chừa.', true); return; }
     const zone = { name: 'Khung tên', x: paper[0] - m.right - w, y: paper[1] - m.bottom - h, w, h }; clampZone(zone); zones.push(zone); drawZones(); markStale();
   });
-  $('project').addEventListener('change', () => { if (plan) drawTexts(); });
-  $('plan').addEventListener('click', () => send('plan', { doc: collectDoc() }));
-  $('save').addEventListener('click', () => send('save', { doc: collectDoc() }));
-  $('export').addEventListener('click', () => { if (plan && !stale) send('export', { plan, name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value }); });
-  $('openPdf').addEventListener('click', () => send('open', { what: 'pdf' }));
-  $('openLayout').addEventListener('click', () => send('open', { what: 'layout' }));
   if (window.VGDViewer) VGDViewer.onTexture(() => { clearTimeout(redrawTimer); redrawTimer = setTimeout(drawStage, 60); });
   ui = loadUi(); decorateTrays(); applyUi();
-  setTool('select');
+  setTool('select'); enable();
   if (window.sketchup) window.sketchup.ready();
 });

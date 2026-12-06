@@ -220,4 +220,4 @@ Menu **Extensions → VGD → VGD Scenes → Tải lại code** nạp lại mã 
 
 ## Layout (bản đầu)
 
-Hộp thoại lớn để dàn scene lên giấy: bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, dàn tự động, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Hiện model 3D trong khung view (song song, chưa cắt mặt cắt), chưa đưa chữ tự động sang LayOut, chưa thử trong SketchUp/LayOut thật.
+Hộp thoại lớn xếp giống LayOut (menu File/Edit/View/Arrange/Pages/Window, Default Tray bên phải, Document Setup, quản lý trang, Cut/Paste view giữa các trang) để dàn scene lên giấy: bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, dàn tự động, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Hiện model 3D trong khung view (song song, chưa cắt mặt cắt), chưa đưa chữ tự động sang LayOut, chưa thử trong SketchUp/LayOut thật.

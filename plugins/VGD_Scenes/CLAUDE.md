@@ -12,7 +12,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 ## Cấu trúc
 
-- `runtime/`: loader và thư mục `vgd_scenes/`. Layout: `designer.rb` (hộp thoại riêng, lưu bố cục trong model, dàn trang), `designer_scene.rb` (hình học 3D và camera của scene, chỉ đọc), `designer/` (`designer.html/css/js`, giao diện dùng theme chung qua `../vgd-theme`; `ortho.js` tính khung nhìn trực giao; `viewer.js` vẽ model bằng three.js; `dock.js` luật xếp bảng trái/phải/ẩn, thuần túy; `vendor/three.min.js` r150 copy từ VGD Diagram, không sửa), `layout_doc.rb` (luật lề, tỉ lệ, tự điền chữ, vùng chừa; thuần túy, không gọi SketchUp).
+- `runtime/`: loader và thư mục `vgd_scenes/`. Layout: `designer.rb` (hộp thoại riêng, lưu bố cục trong model, dàn trang), `designer_scene.rb` (hình học 3D và camera của scene, chỉ đọc), `designer/` (`designer.html/css/js`, giao diện dùng theme chung qua `../vgd-theme`; `ortho.js` tính khung nhìn trực giao; `viewer.js` vẽ model bằng three.js; `dock.js` luật xếp bảng trái/phải/ẩn, thuần túy; `sheet_ops.js` thêm/xóa/dời trang, cắt/dán view, thuần túy; `vendor/three.min.js` r150 copy từ VGD Diagram, không sửa), `layout_doc.rb` (luật lề, tỉ lệ, tự điền chữ, vùng chừa; thuần túy, không gọi SketchUp).
 - `dev/`: test, `package.py`, `deploy.ps1`, `native_smoke.rb`, `check_ruby27.py`, `package.json`.
 - `research/`: tư liệu nghiên cứu.
 
@@ -21,7 +21,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - Tải lại code: `ruby dev/test_reload.rb` (chạy từ `plugins/VGD_Scenes`; giả lập SketchUp, kiểm tra mục menu, không nhân đôi giao diện, lỗi file giữ bản đang chạy).
 - Từ `plugins/VGD_Scenes/dev`: `npm install` một lần, rồi `npm test` (cần Node 20+ và Chromium của Playwright). Có thể chạy riêng `npm run test:ruby`. Thư viện Node chỉ phục vụ kiểm tra, không cần cho runtime.
 - Từ gốc repo, nếu có SketchUp 2022 và Python 3.8+: `python plugins/VGD_Scenes/dev/check_ruby27.py` để kiểm tra thêm bằng Ruby 2.7.2 của SketchUp 2022 (đường dẫn khác đặt qua biến môi trường, xem README).
-- Layout giả lập (không cần SketchUp): `dev/test_layout_doc.rb`, `dev/test_designer_flow.rb`, `dev/test_designer_dialog.rb`, `dev/test_designer_scene.rb` (chạy trong `npm run test:ruby`), `node dev/test_designer_ortho.cjs`, `node dev/test_designer_dock.cjs` và `node dev/test_designer_ui.cjs`, `node dev/test_designer_dock_ui.cjs` (giao diện, Chromium).
+- Layout giả lập (không cần SketchUp): `dev/test_layout_doc.rb`, `dev/test_designer_flow.rb`, `dev/test_designer_dialog.rb`, `dev/test_designer_scene.rb` (chạy trong `npm run test:ruby`), `node dev/test_designer_ortho.cjs`, `node dev/test_designer_dock.cjs`, `node dev/test_designer_sheet_ops.cjs` và `node dev/test_designer_ui.cjs`, `node dev/test_designer_dock_ui.cjs` (giao diện, Chromium).
 - Chưa xác minh native: tạo scene và export trong SketchUp thật, LayOut API; xem `HANDOFF.md` mục "Kiểm tra và việc cần tiếp tục".
 
 ## Đóng gói
