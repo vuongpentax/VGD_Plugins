@@ -14,7 +14,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   const receive=(event,data)=>page.evaluate(([e,d])=>VGDDesigner.receive(e,d),[event,data]);
   const last=()=>page.evaluate(()=>calls.filter(c=>c.action!=='ready').at(-1));
   await receive('state',state);
-  await page.evaluate(()=>document.querySelectorAll('details').forEach(d=>{d.open=true;}));
+  await page.evaluate(()=>document.querySelectorAll('details.tray').forEach(d=>{d.open=true;}));
   // Theme standard: 40x22 switches, no vertical scrollbar on the paper area or the page, ISO margins by default.
   const kit=await page.evaluate(()=>['onePer','pdf','dims'].map(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();return [r.width,r.height,e.className.includes('vgd-switch-input'),getComputedStyle(e).transitionDuration];}));
   kit.forEach(k=>assert(Math.abs(k[0]-40)<.5&&Math.abs(k[1]-22)<.5&&k[2]&&/^0\.18s/.test(k[3]),'Switches must be the 40x22 standard at 180ms: '+JSON.stringify(kit)));
@@ -40,7 +40,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   const entry=(id,label,x,y)=>({id,name:label,label,role:'VIEW',scale:10,x,y,w:60,h:40,sheet:1,extent_mm:[400,250]});
   const plan={paper:'A3_L',denominator:10,sheets:[[entry('101','Tủ_FRONT',20,10),entry('102','Tủ_TOP',300,230)]],warnings:[],area:[20,10,390,277],margin_mm:0,pad_model_mm:450,texts:[{project:'',sheet:'01/01',page_name:'Trang 1',needs_save:true}],typed_names:[]};
   await receive('result',{success:true,doc,plan,message:'Đã dàn 2 view lên 1 trang.'});
-  const drawn=await page.evaluate(()=>({views:document.querySelectorAll('.view-box').length,objs:document.querySelectorAll('.view-box .obj').length,zones:document.querySelectorAll('.zone-box').length,warn:document.querySelectorAll('.zone-box.warn').length,frame:!!document.querySelector('.frame'),text:document.querySelectorAll('#texts input').length,reminder:!document.getElementById('saveReminder').hidden,exp:!document.getElementById('export').disabled,pages:document.querySelectorAll('#pages .page-row').length}));
+  const drawn=await page.evaluate(()=>({views:document.querySelectorAll('.view-box').length,objs:document.querySelectorAll('.view-box .obj').length,zones:document.querySelectorAll('.zone-box').length,warn:document.querySelectorAll('.zone-box.warn').length,frame:!!document.querySelector('.frame'),text:document.querySelectorAll('#texts input').length,reminder:!document.getElementById('saveReminder').hidden,exp:!document.getElementById('export').disabled,pages:document.querySelectorAll('#pages .page-card').length}));
   assert(drawn.views===2&&drawn.objs===2&&drawn.zones===1&&drawn.frame&&drawn.text===1&&drawn.reminder&&drawn.exp&&drawn.pages===1,'Paper drawing wrong: '+JSON.stringify(drawn));
   assert(drawn.warn===1,'The view touching the free-space zone must flag it: '+JSON.stringify(drawn));
   // The dialog asks Ruby for the 3D data of the scenes on the sheet, then draws the model inside the viewport.
@@ -60,10 +60,11 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   } else console.log('NOTE: no WebGL in this browser; model drawing not checked, frames still shown');
   assert(await page.evaluate(()=>document.querySelectorAll('.view-box').length)===2,'Frames must stay after the model is drawn');
   // LayOut-like frame: tools on the left, trays on the right, measurements and zoom below.
-  const frame=await page.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect(),t=r('tools'),w=r('work'),s=r('side'),f=document.querySelector('footer').getBoundingClientRect();
-   return {toolsLeft:t.left<w.left&&t.width<60,sideRight:s.left>=w.right-1,footBelow:f.top>=w.bottom-1,trays:[...document.querySelectorAll('#side summary')].map(e=>e.textContent.trim().split(' ')[0]).join()};});
-  assert(frame.toolsLeft&&frame.sideRight&&frame.footBelow,'Tools left, trays right, measurements below: '+JSON.stringify(frame));
-  assert(frame.trays.startsWith('Pages,SketchUp,Document,Scenes'),'Tray order must follow LayOut: '+frame.trays);
+  const frame=await page.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect(),t=r('tools'),w=r('work'),l=r('dockLeft'),d=r('dockRight'),f=document.querySelector('footer').getBoundingClientRect();
+   return {toolsTop:t.bottom<=w.top+1&&t.width>150,leftDock:l.right<=w.left+8&&l.width>200,rightDock:d.left>=w.right-8&&d.width>250,footBelow:f.top>=w.bottom-1,
+    left:[...document.querySelectorAll('#dockLeft summary .tt')].map(e=>e.textContent.trim().split(' ')[0]).join(),right:[...document.querySelectorAll('#dockRight summary .tt')].map(e=>e.textContent.trim().split(' ')[0]).join()};});
+  assert(frame.toolsTop&&frame.leftDock&&frame.rightDock&&frame.footBelow,'Tools on top, trays left and right, measurements below: '+JSON.stringify(frame));
+  assert(frame.left==='Pages,Scenes'&&frame.right.startsWith('SketchUp,Document,Arrange'),'Default trays follow LayOut: '+JSON.stringify(frame));
   assert(await page.evaluate(()=>[...document.querySelectorAll('#tools button:disabled')].length===3&&document.querySelector('#tools .active').dataset.tool==='select'),'Select is the active tool; Rectangle, Text, Dimension wait for the next step');
   // Select tool: click selects (outline, measurements, SketchUp Model tray), arrows nudge, drag moves.
   const box=page.locator('.view-box').first();let b=await box.boundingBox();

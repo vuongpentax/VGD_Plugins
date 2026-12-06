@@ -104,5 +104,17 @@
     return { position: [0, 1, 2].map(function (i) { return target[i] - basis.d[i] * back; }), target: target, up: basis.up, halfWidth: f.halfWidth, halfHeight: f.halfHeight, near: 1, far: 2 * back + 1000 };
   }
 
-  return { paperMm: paperMm, modelMm: modelMm, frustum: frustum, pixelsPerModelMm: pixelsPerModelMm, objectRect: objectRect, fitScale: fitScale, viewBasis: viewBasis, corners: corners, cameraSetup: cameraSetup };
+  // Camera that shows a whole box in a window of the given aspect ratio (w / h), 10% margin: for scene thumbnails.
+  function fitSetup(camera, bounds, aspect) {
+    var basis = viewBasis(camera), points = corners(bounds), ratio = positive(aspect, 'Tỷ lệ khung');
+    var range = function (axis) { var v = points.map(function (p) { return dot(p, axis); }); return [Math.min.apply(null, v), Math.max.apply(null, v)]; };
+    var u = range(basis.right), v = range(basis.up), depth = range(basis.d);
+    var middle = [(u[0] + u[1]) / 2, (v[0] + v[1]) / 2, (depth[0] + depth[1]) / 2];
+    var target = [0, 1, 2].map(function (i) { return basis.right[i] * middle[0] + basis.up[i] * middle[1] + basis.d[i] * middle[2]; });
+    var halfWidth = Math.max((u[1] - u[0]) / 2 * 1.1, (v[1] - v[0]) / 2 * 1.1 * ratio, 1), halfHeight = halfWidth / ratio;
+    var back = (depth[1] - depth[0]) / 2 + 1000;
+    return { position: [0, 1, 2].map(function (i) { return target[i] - basis.d[i] * back; }), target: target, up: basis.up, halfWidth: halfWidth, halfHeight: halfHeight, near: 1, far: 2 * back + 1000 };
+  }
+
+  return { fitSetup: fitSetup, paperMm: paperMm, modelMm: modelMm, frustum: frustum, pixelsPerModelMm: pixelsPerModelMm, objectRect: objectRect, fitScale: fitScale, viewBasis: viewBasis, corners: corners, cameraSetup: cameraSetup };
 });

@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let state = null, plan = null, page = 0, stale = false, busy = false, exported = false;
   let zones = [], selected = null;      // selected: { type: 'view', id } or { type: 'zone', index }
   let views = {}, geoms = {}, requested = new Set(), redrawTimer = null;
-  let tool = 'select', zoomK = null;    // zoomK: pixels per paper mm, null = fit the page
+  let tool = 'select', zoomK = null, ui = null;    // zoomK: pixels per paper mm, null = fit the page
   VGDTheme.start({ key: 'VGD.Scenes.Theme', button: $('theme') });
 
   const status = (text, error) => { $('status').textContent = text || 'Thao tác không thành công.'; $('status').classList.toggle('error', !!error); };
@@ -49,17 +49,44 @@ document.addEventListener('DOMContentLoaded', () => {
     const iso = state.presets.iso, now = margins();
     $('preset').value = SIDES.every(side => iso[side] === now[side]) ? 'iso' : 'custom';
   }
+  const THUMB_W = 180, THUMB_H = 120;
   function drawScenes(ids) {
-    const box = $('scenes'); box.replaceChildren();
+    ids = ids || selectedIds();
+    const box = $('scenes'), thumbs = ui.scenes === 'thumb'; box.replaceChildren(); box.classList.toggle('thumbs', thumbs);
+    $('scList').classList.toggle('on', !thumbs); $('scThumb').classList.toggle('on', thumbs);
     state.scenes.forEach(scene => {
       const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
       input.type = 'checkbox'; input.className = 'vgd-checkbox'; input.value = scene.id; input.checked = ids.includes(scene.id);
-      text.textContent = scene.name; label.append(input, text); box.append(label);
-      input.addEventListener('change', () => { $('sceneCount').textContent = '(' + selectedIds().length + ' đã chọn)'; markStale(); });
+      text.textContent = scene.name;
+      if (thumbs) {
+        label.className = 'scene-card' + (input.checked ? ' on' : ''); label.title = scene.name;
+        const view = views[scene.id], data = view && geoms[view.key], canvas = document.createElement('canvas');
+        canvas.width = THUMB_W; canvas.height = THUMB_H;
+        let drawn = false;
+        try { drawn = !!(data && window.VGDViewer && VGDViewer.drawFit(canvas, view, view.key, data)); } catch (error) { drawn = false; }
+        let picture = canvas;
+        if (!drawn) { picture = document.createElement('div'); picture.className = 'blank'; picture.textContent = view || requested.has(scene.id) ? 'Không có hình' : '…'; }
+        const caption = document.createElement('span'); caption.className = 'cap'; text.className = ''; const name = document.createElement('em'); name.textContent = scene.name;
+        caption.append(input, name); label.append(picture, caption);
+      } else { label.append(input, text); }
+      box.append(label);
+      input.addEventListener('change', () => { label.classList.toggle('on', input.checked); $('sceneCount').textContent = '(' + selectedIds().length + ' đã chọn)'; markStale(); });
     });
     $('sceneCount').textContent = '(' + selectedIds().length + ' đã chọn)';
     if (!state.scenes.length) { const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = 'Chưa có scene do VGD tạo. Tạo scene ở bảng VGD Scenes trước.'; box.append(hint); }
+    if (thumbs) fetchSceneViews();
   }
+  // Thumbnails need the model of every listed scene: asked in groups of 20, only once per scene.
+  function fetchSceneViews() {
+    if (!state || !window.sketchup) return;
+    const missing = state.scenes.map(scene => scene.id).filter(id => !views[id] && !requested.has(id));
+    for (let i = 0; i < missing.length; i += 20) {
+      const group = missing.slice(i, i + 20); group.forEach(id => requested.add(id));
+      window.sketchup.action(JSON.stringify({ action: 'geometry', model: state.model, ids: group }));
+    }
+  }
+  $('scList').addEventListener('click', () => { ui.scenes = 'list'; saveUi(); drawScenes(); });
+  $('scThumb').addEventListener('click', () => { ui.scenes = 'thumb'; saveUi(); drawScenes(); });
 
   // ---- Free-space zones: numeric fields in the tray, boxes on the paper.
   function drawZones() {
@@ -241,12 +268,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const box = $('pages'); box.replaceChildren();
     $('noPages').hidden = !!plan; $('pageCount').textContent = plan ? '(' + plan.sheets.length + ')' : '';
     if (!plan) return;
+    const paper = paperSize(), m = margins(), pct = (value, total) => (value / total * 100) + '%';
     plan.sheets.forEach((sheet, index) => {
-      const row = document.createElement('button'); row.className = 'page-row' + (index === page ? ' active' : ''); row.type = 'button';
-      const name = document.createElement('span'), meta = document.createElement('small');
-      name.textContent = 'Trang ' + (index + 1) + '/' + plan.sheets.length; meta.textContent = sheet.length + ' view';
-      row.append(name, meta); row.addEventListener('click', () => { page = index; selected = null; drawStage(); });
-      box.append(row);
+      const card = document.createElement('button'); card.className = 'page-card' + (index === page ? ' active' : ''); card.type = 'button';
+      card.title = 'Trang ' + (index + 1) + ': ' + sheet.length + ' view';
+      const thumb = document.createElement('div'); thumb.className = 'thumb'; thumb.style.aspectRatio = paper[0] + ' / ' + paper[1];
+      const add = (item, extra) => { const el = document.createElement('i'); if (extra) el.className = extra; el.style.left = pct(item.x, paper[0]); el.style.top = pct(item.y, paper[1]); el.style.width = pct(item.w, paper[0]); el.style.height = pct(item.h, paper[1]); thumb.append(el); };
+      zones.forEach(zone => add(zone, 'z')); sheet.forEach(entry => add(entry));
+      const name = document.createElement('small'); name.textContent = (index + 1) + '/' + plan.sheets.length + ' · ' + sheet.length + ' view';
+      card.append(thumb, name); card.addEventListener('click', () => { page = index; selected = null; drawStage(); });
+      box.append(card);
     });
   }
   function drawViewTray() {
@@ -281,6 +312,89 @@ document.addEventListener('DOMContentLoaded', () => {
     drawStage(); enable();
   }
 
+  // ---- Arrange: align the selected view or zone to the printable area (inside the margins).
+  function align(kind) {
+    const item = selectedItem(); if (!item) return;
+    const paper = paperSize(), m = margins(), left = m.left, top = m.top, right = paper[0] - m.right, bottom = paper[1] - m.bottom;
+    if (kind === 'left') item.x = left; else if (kind === 'right') item.x = right - item.w; else if (kind === 'hcenter') item.x = (left + right - item.w) / 2;
+    else if (kind === 'top') item.y = top; else if (kind === 'bottom') item.y = bottom - item.h; else if (kind === 'vcenter') item.y = (top + bottom - item.h) / 2;
+    if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
+  }
+  document.querySelectorAll('[data-align]').forEach(button => button.addEventListener('click', () => align(button.dataset.align)));
+
+  // ---- Trays: placed in the left or right dock, moved by dragging or the ⇄ button, hidden with ×, docks resized by their edge.
+  const TRAY_IDS = [...document.querySelectorAll('[data-tray]')].map(el => el.dataset.tray);
+  const UI_KEY = 'VGD.Scenes.Layout.Ui.v1';
+  function loadUi() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(UI_KEY)); } catch (error) { saved = null; }
+    return VGDDock.normalize(saved, TRAY_IDS);
+  }
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (error) { /* private mode: the layout is just not remembered */ } }
+  const TRAY_EL = Object.fromEntries(TRAY_IDS.map(id => [id, document.querySelector('[data-tray="' + id + '"]')]));
+  const trayEl = id => TRAY_EL[id];
+  const trayTitle = id => trayEl(id).querySelector('.tt').firstChild.textContent.trim();
+  function decorateTrays() {
+    TRAY_IDS.forEach(id => {
+      const tray = trayEl(id), summary = tray.querySelector('summary'), tools = document.createElement('span'); tools.className = 'tray-tools';
+      const move = document.createElement('button'), hide = document.createElement('button'); move.type = hide.type = 'button';
+      move.className = 'tmove'; move.textContent = '⇄'; move.title = 'Chuyển sang bên kia'; move.setAttribute('aria-label', 'Chuyển bảng ' + trayTitle(id) + ' sang bên kia');
+      hide.className = 'thide'; hide.textContent = '×'; hide.title = 'Tắt bảng (bật lại ở nút Bảng)'; hide.setAttribute('aria-label', 'Tắt bảng ' + trayTitle(id));
+      [move, hide].forEach(button => button.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); }));
+      move.addEventListener('click', () => { ui = VGDDock.move(ui, id, VGDDock.otherDock(VGDDock.dockOf(ui, id))); saveUi(); applyUi(); });
+      hide.addEventListener('click', () => { ui = VGDDock.toggle(ui, id); saveUi(); applyUi(); });
+      tools.append(move, hide); summary.append(tools);
+      summary.draggable = true;
+      summary.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'move'; tray.classList.add('dragged'); $('app').classList.add('dragging'); });
+      summary.addEventListener('dragend', () => { tray.classList.remove('dragged'); $('app').classList.remove('dragging'); document.querySelectorAll('.dock.over').forEach(dock => dock.classList.remove('over')); });
+      tray.addEventListener('toggle', () => { if (ui.open[id] !== tray.open) { ui.open[id] = tray.open; saveUi(); } });
+    });
+  }
+  function applyUi() {
+    ['left', 'right'].forEach(side => {
+      const dock = $(side === 'left' ? 'dockLeft' : 'dockRight'); dock.replaceChildren();
+      ui.docks[side].forEach(id => { const tray = trayEl(id); tray.open = ui.open[id]; dock.append(tray); });
+      $('app').classList.toggle('no-' + side, ui.docks[side].length === 0);
+      if (ui.docks[side].length) $('app').style.setProperty(side === 'left' ? '--dl' : '--dr', ui.widths[side] + 'px'); else $('app').style.removeProperty(side === 'left' ? '--dl' : '--dr');
+    });
+    ui.docks.hidden.forEach(id => $('trayStore').append(trayEl(id)));
+    drawTrayMenu();
+    if (state) drawStage();
+  }
+  function drawTrayMenu() {
+    const list = $('trayList'); list.replaceChildren();
+    TRAY_IDS.forEach(id => {
+      const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
+      input.type = 'checkbox'; input.className = 'vgd-checkbox'; input.checked = VGDDock.dockOf(ui, id) !== 'hidden'; text.textContent = trayTitle(id);
+      input.addEventListener('change', () => { ui = VGDDock.toggle(ui, id); saveUi(); applyUi(); });
+      label.append(input, text); list.append(label);
+    });
+  }
+  $('trayReset').addEventListener('click', () => { ui = VGDDock.normalize(null, TRAY_IDS); saveUi(); applyUi(); });
+  document.addEventListener('click', event => { const menu = $('trayMenu'); if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  // Dropping a tray on a dock: before the first tray whose middle is below the pointer.
+  ['dockLeft', 'dockRight'].forEach(id => {
+    const dock = $(id), side = dock.dataset.dock;
+    dock.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; dock.classList.add('over'); });
+    dock.addEventListener('dragleave', event => { if (!dock.contains(event.relatedTarget)) dock.classList.remove('over'); });
+    dock.addEventListener('drop', event => {
+      event.preventDefault(); dock.classList.remove('over'); $('app').classList.remove('dragging');
+      const id = event.dataTransfer.getData('text/plain'); if (!TRAY_IDS.includes(id)) return;
+      const before = [...dock.querySelectorAll('[data-tray]')].find(tray => tray.dataset.tray !== id && event.clientY < tray.getBoundingClientRect().top + tray.getBoundingClientRect().height / 2);
+      ui = VGDDock.move(ui, id, side, before ? before.dataset.tray : null); saveUi(); applyUi();
+    });
+  });
+  document.querySelectorAll('[data-split]').forEach(split => split.addEventListener('pointerdown', event => {
+    event.preventDefault(); split.setPointerCapture(event.pointerId); split.classList.add('drag');
+    const side = split.dataset.split, start = ui.widths[side], sx = event.clientX;
+    const move = e => { ui = VGDDock.withWidth(ui, side, start + (side === 'left' ? e.clientX - sx : sx - e.clientX)); $('app').style.setProperty(side === 'left' ? '--dl' : '--dr', ui.widths[side] + 'px'); };
+    const up = () => { split.classList.remove('drag'); split.removeEventListener('pointermove', move); split.removeEventListener('pointerup', up); saveUi(); drawStage(); };
+    split.addEventListener('pointermove', move); split.addEventListener('pointerup', up);
+  }));
+  $('zoomIn').addEventListener('click', () => { zoomK = Math.min(currentK() * 1.25, 12); drawStage(); });
+  $('zoomOut').addEventListener('click', () => { zoomK = Math.max(currentK() / 1.25, 0.4); drawStage(); });
+  $('zoomFit').addEventListener('click', () => { zoomK = null; drawStage(); });
+
   // ---- Messages from Ruby.
   window.VGDDesigner = { receive(event, data) {
     if (event === 'state') {
@@ -291,7 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (data && data.views) {
       Object.assign(views, data.views); Object.assign(geoms, data.geoms || {});
       if (data.warnings && data.warnings.length) status(data.warnings.join(' '), true);
-      clearTimeout(redrawTimer); redrawTimer = setTimeout(drawStage, 30); return;
+      clearTimeout(redrawTimer); redrawTimer = setTimeout(() => { drawStage(); if (ui.scenes === 'thumb') drawScenes(); }, 30); return;
     }
     busy = false;
     if (data && data.plan) showPlan(data.plan);
@@ -316,6 +430,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('openPdf').addEventListener('click', () => send('open', { what: 'pdf' }));
   $('openLayout').addEventListener('click', () => send('open', { what: 'layout' }));
   if (window.VGDViewer) VGDViewer.onTexture(() => { clearTimeout(redrawTimer); redrawTimer = setTimeout(drawStage, 60); });
+  ui = loadUi(); decorateTrays(); applyUi();
   setTool('select');
   if (window.sketchup) window.sketchup.ready();
 });

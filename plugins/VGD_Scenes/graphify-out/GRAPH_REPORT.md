@@ -1,29 +1,29 @@
 # Graph Report - VGD_Scenes  (2026-12-06)
 
 ## Corpus Check
-- 73 files · ~66,034 words
+- 76 files · ~69,507 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .woff2 2)
 
 ## Summary
-- 885 nodes · 1566 edges · 69 communities (37 shown, 32 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 54 edges (avg confidence: 0.85)
+- 921 nodes · 1628 edges · 76 communities (42 shown, 34 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 63 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b6b5868a`
+- Built from commit: `671efa5c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- .dispatch
+- VGD::Scenes::SceneStore
 - dialog.js
 - VGD::Scenes::ExportJob
 - VGD::Scenes::SceneTransfer
 - designer.js
 - UI
 - VGD Scenes 1.6.3-beta.1 — SketchUp 2022–2026.2
-- VGD::Scenes::SectionSet
+- VGD::Scenes
 - Sketchup
 - Sketchup::Camera
 - UI
@@ -31,13 +31,13 @@
 - Sketchup::Page
 - .dispatch
 - package.json
-- Sketchup::Entity
+- .write
 - .apply
-- VGD::Scenes::FrameTool
+- .find
 - check_ruby27.py
 - Sketchup::SectionPlane
 - Sketchup::Model
-- Sketchup::Page
+- Sketchup::Entity
 - test_cleanup_ui.cjs
 - VGD Scenes
 - check_ruby.cjs
@@ -70,55 +70,58 @@
 - UI::Toolbar
 - VGD::Scenes::DesignerScene
 - viewer.js
+- .update
+- .read
+- dock.js
+- test_designer_dock.cjs
+- VGD::ScenesClippingLab
+- .apply_frame
+- ref_path
 
 ## God Nodes (most connected - your core abstractions)
 1. `VGD::Scenes::SceneStore` - 24 edges
 2. `VGD::Scenes::SceneTransfer` - 24 edges
 3. `VGD::Scenes` - 23 edges
 4. `Bàn giao VGD Scenes` - 21 edges
-5. `Sketchup` - 20 edges
-6. `Geom::Vector3d` - 20 edges
+5. `Geom::Vector3d` - 20 edges
+6. `Sketchup` - 20 edges
 7. `receive()` - 20 edges
 8. `Sketchup::Camera` - 17 edges
 9. `VGD Scenes 1.6.3-beta.1 — SketchUp 2022–2026.2` - 17 edges
-10. `UI` - 16 edges
+10. `Geom::Point3d` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `product()` --calls--> `Geom::Point3d`  [EXTRACTED]
+  dev/test_engine.rb → dev/fixture.rb
+- `product()` --calls--> `Geom::BoundingBox`  [EXTRACTED]
+  dev/test_engine.rb → dev/fixture.rb
+- `product()` --calls--> `Sketchup::Group`  [EXTRACTED]
+  dev/test_engine.rb → dev/fixture.rb
 - `product()` --calls--> `Sketchup::Definition`  [EXTRACTED]
   dev/test_engine.rb → dev/fixture.rb
 - `product()` --calls--> `Sketchup::Entities`  [EXTRACTED]
-  dev/test_engine.rb → dev/fixture.rb
-- `wardrobe_model()` --calls--> `Sketchup::Model`  [EXTRACTED]
-  dev/test_dim_bridge.rb → dev/fixture.rb
-- `product()` --calls--> `Geom::BoundingBox`  [EXTRACTED]
-  dev/test_engine.rb → dev/fixture.rb
-- `product()` --calls--> `Geom::Point3d`  [EXTRACTED]
   dev/test_engine.rb → dev/fixture.rb
 
 ## Import Cycles
 - None detected.
 
-## Communities (69 total, 32 thin omitted)
-
-### Community 0 - ".dispatch"
-Cohesion: 0.09
-Nodes (8): VGD, VGD::Scenes, VGD::Scenes::SceneFrame, VGD, VGD::Scenes, VGD::Scenes::Geometry, VGD::Scenes::SceneStore, VGD::Scenes::ViewState
+## Communities (76 total, 34 thin omitted)
 
 ### Community 1 - "dialog.js"
 Cohesion: 0.07
 Nodes (71): addCutRow(), applyCamera(), applyRatioInput(), applySetPreset(), cameraMode(), chipText(), clearTransfer(), closeModal() (+63 more)
 
 ### Community 2 - "VGD::Scenes::ExportJob"
-Cohesion: 0.07
-Nodes (20): Geom::Bounds2d, Layout, Layout::Document, Layout::Image, Layout::Page, Layout::PageInfo, Layout::Pages, Sketchup::Styles (+12 more)
+Cohesion: 0.05
+Nodes (20): Geom::Bounds2d, Layout, Layout::Document, Layout::Image, Layout::Page, Layout::PageInfo, Layout::Pages, FakeDimDoc (+12 more)
 
 ### Community 3 - "VGD::Scenes::SceneTransfer"
 Cohesion: 0.06
 Nodes (11): Geom, Geom::BoundingBox, Geom::Point3d, Geom::Transformation, Geom::Vector3d, VGD, VGD::Scenes, VGD::Scenes::CameraControl (+3 more)
 
 ### Community 4 - "designer.js"
-Cohesion: 0.17
-Nodes (25): applyDoc(), clampEntry(), clampZone(), collectDoc(), drawMeasure(), drawModel(), drawPages(), drawScenes() (+17 more)
+Cohesion: 0.14
+Nodes (31): align(), applyDoc(), applyUi(), clampEntry(), clampZone(), collectDoc(), decorateTrays(), drawMeasure() (+23 more)
 
 ### Community 5 - "UI"
 Cohesion: 0.17
@@ -128,13 +131,9 @@ Nodes (3): UI, UI::Command, UI::Menu
 Cohesion: 0.07
 Nodes (25): Clipping — thí nghiệm riêng, chưa tích hợp, Bỏ khung xám trước khi gửi SKP (1.2.1), Chuyển góc scene từ A sang B, Cách dùng, Cập nhật view bằng một nút, Dọn gọn và an toàn preview (1.5.2), Giao diện gọn và thao tác scene (1.5.0), Khung tự lưu và camera xem trước (1.3.0) (+17 more)
 
-### Community 7 - "VGD::Scenes::SectionSet"
+### Community 7 - "VGD::Scenes"
 Cohesion: 0.11
-Nodes (7): VGD, VGD::Scenes, VGD::Scenes::ScalePlan, VGD::Scenes::SectionSet, VGD, VGD::Scenes, VGD::Scenes::SheetLayout
-
-### Community 9 - "Sketchup::Camera"
-Cohesion: 0.14
-Nodes (3): VGD, VGD::ScenesClippingLab, Sketchup::Camera
+Nodes (5): VGD, VGD::Scenes, VGD::Scenes::SheetLayout, VGD, VGD::Scenes
 
 ### Community 10 - "UI"
 Cohesion: 0.09
@@ -145,20 +144,32 @@ Cohesion: 0.09
 Nodes (22): 1.5.0 · Sidebar, preview mặt cắt, thao tác nhiều scene, 1.5.2 · Hợp nhất bản cài 1.5.1, dọn CSS/DOM và preview, 1.6.3-beta.1 · Mỗi view một trang (dàn trang LayOut), Baseline lịch sử 1.2.2, Bàn giao VGD Scenes, Cài và phạm vi bảo vệ, Kiểm tra bản Claude ngày 04/10/2026, Kiểm tra và việc cần tiếp tục (+14 more)
 
 ### Community 13 - ".dispatch"
-Cohesion: 0.08
-Nodes (9): menu(), VGD, VGD::Scenes, VGD::Scenes::SaveGuard, VGD, VGD::Scenes, VGD::Scenes::SectionPreview, VGD (+1 more)
+Cohesion: 0.18
+Nodes (4): menu(), VGD, VGD::Scenes, VGD::Scenes::SaveGuard
 
 ### Community 14 - "package.json"
 Cohesion: 0.16
 Nodes (14): devDependencies, playwright@1.58.2, @ruby/3.2-wasm-wasi@2.10.1, @ruby/wasm-wasi@2.10.1, name, private, scripts, test (+6 more)
 
+### Community 15 - ".write"
+Cohesion: 0.23
+Nodes (3): VGD, VGD::Scenes, VGD::Scenes::Geometry
+
 ### Community 16 - ".apply"
+Cohesion: 0.19
+Nodes (6): VGD, VGD::Dim, VGD::Dim::SmartDim, VGD, VGD::Scenes, VGD::Scenes::DimBridge
+
+### Community 17 - ".find"
 Cohesion: 0.21
-Nodes (5): VGD::Dim, VGD::Dim::SmartDim, VGD, VGD::Scenes, VGD::Scenes::DimBridge
+Nodes (4): VGD, VGD::Scenes, VGD::Scenes::ScalePlan, VGD::Scenes::SectionSet
 
 ### Community 19 - "Sketchup::SectionPlane"
 Cohesion: 0.24
 Nodes (4): Sketchup::ComponentInstance, Sketchup::Definition, Sketchup::Image, Sketchup::SectionPlane
+
+### Community 21 - "Sketchup::Entity"
+Cohesion: 0.13
+Nodes (3): Sketchup::Entity, Sketchup::Group, Sketchup::Pages
 
 ### Community 22 - "test_cleanup_ui.cjs"
 Cohesion: 0.22
@@ -209,31 +220,31 @@ Cohesion: 0.32
 Nodes (3): VGD, VGD::Scenes, VGD::Scenes::TitleBlock
 
 ### Community 36 - "Sketchup"
-Cohesion: 0.16
-Nodes (9): Sketchup, Sketchup::Axes, Sketchup::Drawingelement, Sketchup::Entities, Sketchup::Layer, Sketchup::Layers, Sketchup::ModelObserver, Sketchup::Selection (+1 more)
+Cohesion: 0.14
+Nodes (10): Sketchup, Sketchup::Axes, Sketchup::Drawingelement, Sketchup::Entities, Sketchup::Layer, Sketchup::Layers, Sketchup::ModelObserver, Sketchup::Selection (+2 more)
 
 ### Community 39 - "ref_path"
-Cohesion: 0.33
+Cohesion: 0.40
 Nodes (3): {chromium}, path, {pathToFileURL}
 
 ### Community 56 - "test_designer_ortho.cjs"
-Cohesion: 0.13
-Nodes (14): assert(), b, bi, box, cam, f, iso, isoSet (+6 more)
+Cohesion: 0.12
+Nodes (15): assert(), b, bi, box, cam, f, fit, iso (+7 more)
 
 ### Community 57 - "ortho.js"
-Cohesion: 0.25
-Nodes (17): cameraSetup(), corners(), cross(), dot(), finite(), fitScale(), frustum(), modelMm() (+9 more)
+Cohesion: 0.26
+Nodes (18): cameraSetup(), corners(), cross(), dot(), finite(), fitScale(), fitSetup(), frustum() (+10 more)
 
 ### Community 60 - "test_reload.rb"
 Cohesion: 0.17
 Nodes (3): Geom, Numeric, SketchupExtension
 
 ### Community 62 - "product"
-Cohesion: 0.18
-Nodes (5): Sketchup::Group, VGD, wardrobe_model(), product(), TestScenes
+Cohesion: 0.25
+Nodes (3): wardrobe_model(), product(), TestScenes
 
 ### Community 63 - "Sketchup::FakeMesh"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (5): Sketchup, Sketchup::ComponentInstance, Sketchup::Face, Sketchup::FakeMesh, Sketchup::Material
 
 ### Community 64 - "ref_path"
@@ -245,26 +256,42 @@ Cohesion: 0.25
 Nodes (3): VGD, VGD::Scenes, VGD::Scenes::DesignerScene
 
 ### Community 68 - "viewer.js"
-Cohesion: 0.83
-Nodes (3): build(), draw(), ensureRenderer()
+Cohesion: 0.60
+Nodes (5): build(), draw(), drawFit(), ensureRenderer(), render()
+
+### Community 69 - ".update"
+Cohesion: 0.21
+Nodes (4): VGD, VGD::Scenes, VGD::Scenes::SectionPreview, VGD::Scenes::ViewState
+
+### Community 71 - "dock.js"
+Cohesion: 0.38
+Nodes (8): clampWidth(), clone(), defaults(), dockOf(), move(), normalize(), toggle(), withWidth()
+
+### Community 72 - "test_designer_dock.cjs"
+Cohesion: 0.22
+Nodes (6): c, d, dock, known, odd, path
+
+### Community 75 - "ref_path"
+Cohesion: 0.33
+Nodes (3): {chromium}, path, {pathToFileURL}
 
 ## Knowledge Gaps
-- **32 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Sketchup` connect `Sketchup` to `VGD::Scenes::ExportJob`, `Sketchup::View`, `Sketchup::Camera`, `Sketchup::Page`, `Sketchup::Entity`, `Sketchup::SectionPlane`, `Sketchup::Model`, `Sketchup::Page`, `product`?**
-  _High betweenness centrality (0.072) - this node is a cross-community bridge._
-- **Should `.dispatch` be split into smaller, more focused modules?**
-  _Cohesion score 0.08548168249660787 - nodes in this community are weakly interconnected._
-- **Why does `UI::HtmlDialog` connect `UI::HtmlDialog` to `VGD::Scenes::LayoutDoc`, `.dispatch`, `UI`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `Sketchup` connect `Sketchup` to `VGD::Scenes::ExportJob`, `Sketchup::View`, `Sketchup::Camera`, `Sketchup::Page`, `Sketchup::SectionPlane`, `Sketchup::Model`, `Sketchup::Entity`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
 - **Should `dialog.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06553128470936691 - nodes in this community are weakly interconnected._
-- **Why does `Sketchup::Camera` connect `Sketchup::Camera` to `.dispatch`, `Sketchup::View`, `VGD::Scenes::SceneTransfer`, `Sketchup`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+- **Why does `UI::HtmlDialog` connect `UI::HtmlDialog` to `VGD::Scenes::LayoutDoc`, `.dispatch`, `UI`?**
+  _High betweenness centrality (0.062) - this node is a cross-community bridge._
 - **Should `VGD::Scenes::ExportJob` be split into smaller, more focused modules?**
-  _Cohesion score 0.0660377358490566 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.053763440860215055 - nodes in this community are weakly interconnected._
+- **Why does `Sketchup::Camera` connect `Sketchup::Camera` to `Sketchup::View`, `VGD::Scenes::SceneTransfer`, `Sketchup`, `VGD::ScenesClippingLab`, `.apply_frame`, `.write`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
 - **Should `VGD::Scenes::SceneTransfer` be split into smaller, more focused modules?**
-  _Cohesion score 0.06105834464043419 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05970149253731343 - nodes in this community are weakly interconnected._
+- **Should `designer.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.1411764705882353 - nodes in this community are weakly interconnected._

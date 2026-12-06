@@ -51,4 +51,10 @@ throws(() => ortho.viewBasis({ eye: [0, 0, 0], target: [0, 0, 0], up: [0, 0, 1] 
 throws(() => ortho.viewBasis({ eye: [0, 0, 0], target: [0, 0, 5], up: [0, 0, 1] }), 'camera looking along its up vector');
 throws(() => ortho.cameraSetup({ eye: [0, -1, 0], target: [0, 0, 0], up: [0, 0, 1] }, [[0, 0], [1, 1, 1]], { x: 0, y: 0, w: 10, h: 10, scale: 10 }), 'bad box');
 
+// Thumbnail camera: the whole 1000 x 800 front of the box fits a 3:2 window with 10% margin, centred.
+const fit = ortho.fitSetup({ eye: [0, -5000, 400], target: [0, 0, 400], up: [0, 0, 1] }, box, 1.5);
+assert(near(fit.halfHeight * 1.5, fit.halfWidth) && fit.halfWidth >= 500 * 1.1 - 1e-6 && fit.halfHeight >= 400 * 1.1 - 1e-6, 'fitSetup covers the box: ' + JSON.stringify(fit));
+assert(near(fit.target[0], 500) && near(fit.target[2], 400), 'fitSetup centres the box');
+throws(() => ortho.fitSetup({ eye: [0, -1, 0], target: [0, 0, 0], up: [0, 0, 1] }, box, 0), 'zero aspect');
+
 console.log('PASS: designer orthographic maths — paper/model length, camera frustum, pixels per mm, object rectangle, smallest fitting scale in either scale set, camera set-up from a SketchUp camera');

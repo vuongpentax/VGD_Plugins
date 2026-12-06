@@ -51,9 +51,19 @@
   // Draws `data` for viewport `entry` (paper mm, scale) as seen by `camera` ({eye, target, up}) into `canvas`.
   // Returns false when nothing could be drawn (no WebGL, no geometry): the caller keeps its plain frame.
   function draw(canvas, entry, view, key, data) {
+    if (!data || !data.bounds || !data.parts.length) return false;
+    return render(canvas, VGDOrtho.cameraSetup(view.camera, data.bounds, entry), key, data);
+  }
+
+  // The whole model fitted into the canvas (scene thumbnails, no paper scale).
+  function drawFit(canvas, view, key, data) {
+    if (!data || !data.bounds || !data.parts.length) return false;
+    return render(canvas, VGDOrtho.fitSetup(view.camera, data.bounds, canvas.width / canvas.height), key, data);
+  }
+
+  function render(canvas, setup, key, data) {
     var gl = ensureRenderer();
-    if (!gl || !data || !data.bounds || !data.parts.length) return false;
-    var setup = VGDOrtho.cameraSetup(view.camera, data.bounds, entry);
+    if (!gl) return false;
     var camera = new THREE.OrthographicCamera(-setup.halfWidth, setup.halfWidth, setup.halfHeight, -setup.halfHeight, setup.near, setup.far);
     camera.position.set(setup.position[0], setup.position[1], setup.position[2]);
     camera.up.set(setup.up[0], setup.up[1], setup.up[2]);
@@ -68,5 +78,5 @@
     return true;
   }
 
-  root.VGDViewer = { draw: draw, available: function () { return !!ensureRenderer(); }, onTexture: function (fn) { onTexture = fn; }, clear: function () { built = {}; } };
+  root.VGDViewer = { draw: draw, drawFit: drawFit, available: function () { return !!ensureRenderer(); }, onTexture: function (fn) { onTexture = fn; }, clear: function () { built = {}; } };
 })(typeof self !== 'undefined' ? self : this);
