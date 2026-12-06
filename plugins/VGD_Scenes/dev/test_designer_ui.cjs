@@ -14,6 +14,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   const receive=(event,data)=>page.evaluate(([e,d])=>VGDDesigner.receive(e,d),[event,data]);
   const last=()=>page.evaluate(()=>calls.filter(c=>c.action!=='ready').at(-1));
   await receive('state',state);
+  await page.evaluate(()=>document.querySelectorAll('details').forEach(d=>{d.open=true;}));
   // Theme standard: 40x22 switches, no vertical scrollbar on the paper area or the page, ISO margins by default.
   const kit=await page.evaluate(()=>['onePer','pdf','dims'].map(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();return [r.width,r.height,e.className.includes('vgd-switch-input'),getComputedStyle(e).transitionDuration];}));
   kit.forEach(k=>assert(Math.abs(k[0]-40)<.5&&Math.abs(k[1]-22)<.5&&k[2]&&/^0\.18s/.test(k[3]),'Switches must be the 40x22 standard at 180ms: '+JSON.stringify(kit)));
@@ -39,8 +40,8 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   const entry=(id,label,x,y)=>({id,name:label,label,role:'VIEW',scale:10,x,y,w:60,h:40,sheet:1,extent_mm:[400,250]});
   const plan={paper:'A3_L',denominator:10,sheets:[[entry('101','Tủ_FRONT',20,10),entry('102','Tủ_TOP',300,230)]],warnings:[],area:[20,10,390,277],margin_mm:0,pad_model_mm:450,texts:[{project:'',sheet:'01/01',page_name:'Trang 1',needs_save:true}],typed_names:[]};
   await receive('result',{success:true,doc,plan,message:'Đã dàn 2 view lên 1 trang.'});
-  const drawn=await page.evaluate(()=>({views:document.querySelectorAll('.view-box').length,objs:document.querySelectorAll('.view-box .obj').length,zones:document.querySelectorAll('.zone-box').length,warn:document.querySelectorAll('.zone-box.warn').length,frame:!!document.querySelector('.frame'),text:document.querySelectorAll('#texts input').length,reminder:!document.getElementById('saveReminder').hidden,exp:!document.getElementById('export').disabled,rows:document.querySelectorAll('.vrow:not(.head)').length}));
-  assert(drawn.views===2&&drawn.objs===2&&drawn.zones===1&&drawn.frame&&drawn.text===1&&drawn.reminder&&drawn.exp&&drawn.rows===2,'Paper drawing wrong: '+JSON.stringify(drawn));
+  const drawn=await page.evaluate(()=>({views:document.querySelectorAll('.view-box').length,objs:document.querySelectorAll('.view-box .obj').length,zones:document.querySelectorAll('.zone-box').length,warn:document.querySelectorAll('.zone-box.warn').length,frame:!!document.querySelector('.frame'),text:document.querySelectorAll('#texts input').length,reminder:!document.getElementById('saveReminder').hidden,exp:!document.getElementById('export').disabled,pages:document.querySelectorAll('#pages .page-row').length}));
+  assert(drawn.views===2&&drawn.objs===2&&drawn.zones===1&&drawn.frame&&drawn.text===1&&drawn.reminder&&drawn.exp&&drawn.pages===1,'Paper drawing wrong: '+JSON.stringify(drawn));
   assert(drawn.warn===1,'The view touching the free-space zone must flag it: '+JSON.stringify(drawn));
   // The dialog asks Ruby for the 3D data of the scenes on the sheet, then draws the model inside the viewport.
   const asked=await page.evaluate(()=>calls.filter(c=>c.action==='geometry'));
@@ -58,11 +59,47 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
    assert(canv[0].filled>0.2&&canv[0].filled<0.6,'The model must fill the viewport at the paper scale (about 42%): '+JSON.stringify(canv[0]));
   } else console.log('NOTE: no WebGL in this browser; model drawing not checked, frames still shown');
   assert(await page.evaluate(()=>document.querySelectorAll('.view-box').length)===2,'Frames must stay after the model is drawn');
-  // Drag a view: it moves, stays on the paper, and the rows follow.
-  const box=page.locator('.view-box').first(),b=await box.boundingBox();
+  // LayOut-like frame: tools on the left, trays on the right, measurements and zoom below.
+  const frame=await page.evaluate(()=>{const r=id=>document.getElementById(id).getBoundingClientRect(),t=r('tools'),w=r('work'),s=r('side'),f=document.querySelector('footer').getBoundingClientRect();
+   return {toolsLeft:t.left<w.left&&t.width<60,sideRight:s.left>=w.right-1,footBelow:f.top>=w.bottom-1,trays:[...document.querySelectorAll('#side summary')].map(e=>e.textContent.trim().split(' ')[0]).join()};});
+  assert(frame.toolsLeft&&frame.sideRight&&frame.footBelow,'Tools left, trays right, measurements below: '+JSON.stringify(frame));
+  assert(frame.trays.startsWith('Pages,SketchUp,Document,Scenes'),'Tray order must follow LayOut: '+frame.trays);
+  assert(await page.evaluate(()=>[...document.querySelectorAll('#tools button:disabled')].length===3&&document.querySelector('#tools .active').dataset.tool==='select'),'Select is the active tool; Rectangle, Text, Dimension wait for the next step');
+  // Select tool: click selects (outline, measurements, SketchUp Model tray), arrows nudge, drag moves.
+  const box=page.locator('.view-box').first();let b=await box.boundingBox();
+  await page.mouse.click(b.x+20,b.y+20);
+  let sel=await page.evaluate(()=>({n:document.querySelectorAll('.view-box.sel').length,mx:document.getElementById('mx').value,mw:document.getElementById('mw').disabled,tray:!document.getElementById('viewTray').hidden,name:document.getElementById('vName').textContent,scale:document.getElementById('vScale').value}));
+  assert(sel.n===1&&sel.mx==='20'&&sel.mw&&sel.tray&&sel.name==='Tủ_FRONT'&&sel.scale==='10','Clicking a view must select it: '+JSON.stringify(sel));
+  await page.keyboard.press('ArrowRight');await page.keyboard.press('Shift+ArrowDown');
+  sel=await page.evaluate(()=>[document.getElementById('mx').value,document.getElementById('my').value]);
+  assert(sel[0]==='21'&&sel[1]==='20','Arrow keys nudge 1 mm, Shift 10 mm: '+sel);
+  b=await page.locator('.view-box').first().boundingBox();
   await page.mouse.move(b.x+10,b.y+10);await page.mouse.down();await page.mouse.move(b.x+110,b.y+60,{steps:4});await page.mouse.up();
-  const moved=await page.evaluate(()=>[...document.querySelector('.vrow:not(.head)').querySelectorAll('input')].map(i=>Number(i.value)));
-  assert(moved[0]>20&&moved[1]>10,'Dragging must move the view and update its row: '+moved);
+  const moved=await page.evaluate(()=>[Number(document.getElementById('mx').value),Number(document.getElementById('my').value)]);
+  assert(moved[0]>21&&moved[1]>20,'Dragging must move the view and update the measurements: '+moved);
+  await page.fill('#mx','40');await page.locator('#mx').dispatchEvent('change');
+  assert(await page.evaluate(()=>document.getElementById('mx').value)==='40','Typing a position in the measurements box must move the view');
+  // Scale of the selected view from the SketchUp Model tray.
+  await page.selectOption('#vScale','20');
+  assert(await page.evaluate(()=>document.querySelector('.view-box.sel').textContent.includes('1:20')),'Changing the scale in the tray must redraw the view');
+  // A zone is selected the same way and can be sized in the measurements box; Delete removes it.
+  const zb=await page.locator('.zone-box').boundingBox();await page.mouse.click(zb.x+5,zb.y+5);
+  assert(await page.evaluate(()=>!document.getElementById('mw').disabled&&document.querySelectorAll('.zone-box.sel').length===1),'A zone must be selected with editable size');
+  await page.evaluate(()=>document.activeElement&&document.activeElement.blur());await page.keyboard.press('Delete');
+  assert(await page.evaluate(()=>document.querySelectorAll('.zone-box').length)===0,'Delete must remove the selected zone');
+  // Pan tool and zoom.
+  await page.keyboard.press('h');
+  assert(await page.evaluate(()=>document.querySelector('#tools .active').dataset.tool==='pan'&&document.getElementById('work').classList.contains('pan')),'H must switch to the Pan tool');
+  const w0=await page.evaluate(()=>document.getElementById('stage').getBoundingClientRect().width);
+  await page.selectOption('#zoom','2');
+  const w1=await page.evaluate(()=>document.getElementById('stage').getBoundingClientRect().width);
+  assert(Math.abs(w1-420*2*96/25.4)<2,'Zoom 200% must show the paper at twice real size: '+w1);
+  await page.mouse.move(600,400);await page.mouse.wheel(0,-300);
+  const w2=await page.evaluate(()=>document.getElementById('stage').getBoundingClientRect().width);
+  assert(w2>w1,'The wheel must zoom in: '+w1+' -> '+w2);
+  await page.selectOption('#zoom','fit');
+  assert(Math.abs(await page.evaluate(()=>document.getElementById('stage').getBoundingClientRect().width)-w0)<2,'Fit must restore the whole page');
+  await page.keyboard.press('v');
   // A changed margin makes the plan stale: export is disabled until planned again.
   await page.fill('#mTop','30');await page.locator('#mTop').blur();
   assert(await page.locator('#export').isDisabled()&&await page.locator('#stale').isVisible(),'A changed setting must make the plan stale and block export');
