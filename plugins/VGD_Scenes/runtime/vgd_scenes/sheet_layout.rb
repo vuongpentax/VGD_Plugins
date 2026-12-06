@@ -61,11 +61,11 @@ module VGD
       # 'reserve_bottom_mm' (kept free, e.g. for a title block) and 'pad_model_mm'.
       def self.plan(items, options)
         raise ArgumentError, 'Không có scene để dàn trang.' if items.empty?
-        area_w, area_h = ScalePlan.drawing_area(options)
-        reserve = options.fetch('reserve_bottom_mm', 0.0).to_f
-        usable_h = area_h - reserve
-        raise ArgumentError, 'Vùng khung tên quá cao so với khổ giấy.' if usable_h < MIN_AREA_MM
+        frame = frame_of(options)
+        area_w = frame[:w]
+        usable_h = frame[:h]
         pad = options.fetch('pad_model_mm', DIM_PAD_MODEL_MM).to_f
+        return plan_one_per_sheet(items, options, frame, pad) if options['one_per_sheet']
         free = items.reject { |item| item['scale'] }
         fits = lambda { |d| free.all? { |item| w, h = size(item, d, pad); w <= area_w + 1e-6 && h <= usable_h + 1e-6 } }
         if options['scale_mode'] == 'fixed'
@@ -80,7 +80,6 @@ module VGD
         end
         entries = items.map { |item| { item: item, denominator: (item['scale'] || base).to_f, size: size(item, (item['scale'] || base).to_f, pad) } }
         pages = pack(entries, area_w, usable_h)
-        margin = options['paper_margin'].to_f
         warnings = []
         sheets = pages.each_with_index.map do |page, index|
           page.map do |entry|
@@ -89,13 +88,64 @@ module VGD
               warnings << "#{entry[:item]['name']}: không vừa khổ giấy ở 1:#{format_scale(entry[:denominator])}. Hãy chọn khổ lớn hơn hoặc tỷ lệ nhỏ hơn."
             end
             { 'id' => entry[:item]['id'], 'name' => entry[:item]['name'], 'role' => entry[:item]['role'], 'label' => entry[:item]['label'],
-              'scale' => entry[:denominator], 'x' => (margin + entry[:x]).round(2), 'y' => (margin + entry[:y]).round(2),
+              'scale' => entry[:denominator], 'x' => (frame[:x] + entry[:x]).round(2), 'y' => (frame[:y] + entry[:y]).round(2),
               'w' => w.round(2), 'h' => h.round(2), 'sheet' => index + 1, 'extent_mm' => entry[:item]['extent_mm'] }
           end
         end
         warnings << "Bộ này cần #{sheets.length} trang ở tỷ lệ 1:#{format_scale(base)}." if sheets.length > 1
-        { 'paper' => options['paper'], 'denominator' => base, 'sheets' => sheets, 'warnings' => warnings,
-          'area' => [margin, margin, area_w, usable_h], 'reserve_bottom_mm' => reserve, 'pad_model_mm' => pad }
+        plan_result(options, base, sheets, warnings, frame, pad)
+      end
+
+      # Printable frame on paper: the paper margin plus the free space asked for on each side (title block, symbols).
+      def self.frame_of(options)
+        area_w, area_h = ScalePlan.drawing_area(options)
+        margin = options['paper_margin'].to_f
+        free = %w[top bottom left right].each_with_object({}) do |side, hash|
+          value = options.fetch("reserve_#{side}_mm", 0.0).to_f
+          raise ArgumentError, 'Phần chừa lề không được âm.' unless value >= 0
+          hash[side.to_sym] = value
+        end
+        width = area_w - free[:left] - free[:right]
+        height = area_h - free[:top] - free[:bottom]
+        raise ArgumentError, 'Vùng chừa lề quá lớn so với khổ giấy.' if width < MIN_AREA_MM || height < MIN_AREA_MM
+        { x: margin + free[:left], y: margin + free[:top], w: width, h: height, margin: margin, free: free }
+      end
+
+      def self.plan_result(options, denominator, sheets, warnings, frame, pad)
+        { 'paper' => options['paper'], 'denominator' => denominator, 'sheets' => sheets, 'warnings' => warnings,
+          'area' => [frame[:x], frame[:y], frame[:w], frame[:h]], 'margin_mm' => frame[:margin], 'reserve_top_mm' => frame[:free][:top],
+          'reserve_bottom_mm' => frame[:free][:bottom], 'reserve_left_mm' => frame[:free][:left], 'reserve_right_mm' => frame[:free][:right],
+          'pad_model_mm' => pad }
+      end
+
+      # One view per sheet: each view is placed at the margin corner of its own sheet. In auto mode it gets the smallest
+      # standard scale at which it fits (the largest one, with a warning, when none fits); in fixed mode the fixed
+      # denominator. A scale stored on the scene is kept, as in the packed layout.
+      def self.plan_one_per_sheet(items, options, frame, pad)
+        area_w = frame[:w]
+        usable_h = frame[:h]
+        if items.length > MAX_SHEETS
+          raise ArgumentError, "Chế độ mỗi view một trang tối đa #{MAX_SHEETS} trang; bộ này có #{items.length} view. Hãy chia thành nhiều bộ."
+        end
+        fixed = options['scale_mode'] == 'fixed'
+        if fixed
+          base = options['scale_denominator'].to_f
+          raise ArgumentError, 'Tỷ lệ cố định cần mẫu số lớn hơn 0.' unless base > 0
+        end
+        warnings = []
+        sheets = items.each_with_index.map do |item, index|
+          denominator = (item['scale'] || (fixed ? base : nil) ||
+            ScalePlan::STANDARD.find { |d| w, h = size(item, d, pad); w <= area_w + 1e-6 && h <= usable_h + 1e-6 } ||
+            ScalePlan::STANDARD.last).to_f
+          w, h = size(item, denominator, pad)
+          if w > area_w + 1e-6 || h > usable_h + 1e-6
+            warnings << "#{item['name']}: không vừa khổ giấy ở 1:#{format_scale(denominator)}. Hãy chọn khổ lớn hơn hoặc tỷ lệ nhỏ hơn."
+          end
+          [{ 'id' => item['id'], 'name' => item['name'], 'role' => item['role'], 'label' => item['label'], 'scale' => denominator,
+             'x' => frame[:x].round(2), 'y' => frame[:y].round(2), 'w' => w.round(2), 'h' => h.round(2), 'sheet' => index + 1,
+             'extent_mm' => item['extent_mm'] }]
+        end
+        plan_result(options, sheets.first.first['scale'], sheets, warnings, frame, pad)
       end
 
       MAX_SHEETS = 20
@@ -127,11 +177,38 @@ module VGD
             end
             sheet = SectionSet.sheet(page)
             { 'id' => page.persistent_id.to_s, 'name' => page.name, 'role' => sheet['role'] || 'VIEW', 'label' => sheet['name'] || page.name,
-              'scale' => scale, 'x' => x.round(2), 'y' => y.round(2), 'w' => w.round(2), 'h' => h.round(2), 'sheet' => index + 1 }
+              'scale' => scale, 'x' => x.round(2), 'y' => y.round(2), 'w' => w.round(2), 'h' => h.round(2), 'sheet' => index + 1,
+              'extent_mm' => recorded_extent(page) }
           end
         end
         raise ArgumentError, 'Chưa có view nào trên bản dàn trang.' if sheets.all?(&:empty?)
         { 'paper' => raw['paper'], 'denominator' => raw['denominator'].to_f, 'sheets' => sheets, 'warnings' => [] }
+      end
+
+      # The size the scene recorded for itself, or nil (the dialog's own number is never trusted).
+      def self.recorded_extent(page)
+        extent = (JSON.parse(page.get_attribute(DICT, 'scale', '{}')) rescue {})['extent_mm']
+        extent if extent.is_a?(Array) && extent.length == 2 && extent.all? { |value| value.is_a?(Numeric) && value > 0 }
+      end
+
+      DIM_OFFSET_MIN_MM = 3.0
+      DIM_OFFSET_MAX_MM = 10.0
+
+      # Overall width and height dimensions for one placed view, in paper millimetres from the top-left corner. The object is
+      # centred in its viewport. 'outward' points away from the object (y grows downwards). Returns nil when there is no real
+      # size to show: ISO views (their projected size is not a dimension), a scene without a recorded size, or a bad scale.
+      def self.dimensions(entry)
+        extent = entry['extent_mm']
+        scale = entry['scale'].to_f
+        return nil unless extent.is_a?(Array) && extent.length == 2 && extent.all? { |value| value.is_a?(Numeric) && value > 0 } && scale > 0
+        return nil if entry['label'].to_s.upcase == 'ISO'
+        ow = extent[0] / scale
+        oh = extent[1] / scale
+        left = entry['x'].to_f + (entry['w'].to_f - ow) / 2.0
+        top = entry['y'].to_f + (entry['h'].to_f - oh) / 2.0
+        offset = [[DIM_PAD_MODEL_MM / scale / 2.0, DIM_OFFSET_MIN_MM].max, DIM_OFFSET_MAX_MM].min
+        { 'width' => { 'from' => [left, top + oh], 'to' => [left + ow, top + oh], 'length_mm' => extent[0], 'offset' => offset, 'outward' => [0.0, 1.0] },
+          'height' => { 'from' => [left, top + oh], 'to' => [left, top], 'length_mm' => extent[1], 'offset' => offset, 'outward' => [-1.0, 0.0] } }
       end
 
       def self.format_scale(value)

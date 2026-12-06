@@ -15,6 +15,13 @@ module VGD
         defined?(::Layout::Document) && ::Layout::Document.instance_methods.include?(:export)
       end
 
+      RENDER_MODES = { 'vector' => :VECTOR_RENDER, 'hybrid' => :HYBRID_RENDER, 'raster' => :RASTER_RENDER }.freeze
+
+      # Vector is the default (sharpest, but its cache makes heavy models large); anything unknown falls back to it.
+      def self.render_mode(name)
+        ::Layout::SketchUpModel.const_get(RENDER_MODES.fetch(name.to_s, :VECTOR_RENDER))
+      end
+
       def self.inches(mm)
         mm.to_f / 25.4
       end
@@ -46,7 +53,8 @@ module VGD
       end
 
       # plan: result of SheetLayout.plan. folder: where the .skp copy, .layout and .pdf are written.
-      # options: 'name' (file base name), 'title_block' (TitleBlock.import result or nil), 'pdf' (export a PDF), 'render' ('vector' default, or 'hybrid').
+      # options: 'name' (file base name), 'title_block' (TitleBlock.import result or nil), 'pdf' (export a PDF), 'render' ('vector' default, 'hybrid' or 'raster'),
+      # 'dims' (add overall width/height dimensions in LayOut).
       # Returns { 'layout', 'pdf', 'skp', 'sheets', 'warnings' }.
       def self.build(model, plan, folder, options = {})
         raise 'SketchUp này không có LayOut API.' unless available?
@@ -58,6 +66,7 @@ module VGD
         raise 'Không lưu được bản sao model cho LayOut.' unless save_clean_copy(model, skp)
         scene_names = ['Last saved SketchUp View'] + model.pages.map(&:name)
         warnings = []
+        skipped = []
         title = options['title_block']
         if title && title['paper'] && title['paper'] != plan['paper']
           warnings << "Khung tên là khổ #{title['paper']} nhưng bộ đang dàn ở #{plan['paper']}; ảnh khung tên bị co giãn theo trang."
@@ -69,7 +78,11 @@ module VGD
         info.height = inches(paper[1])
         info.top_margin = info.bottom_margin = info.left_margin = info.right_margin = 0
         layer = doc.layers.first
-        render = options['render'] == 'hybrid' ? ::Layout::SketchUpModel::HYBRID_RENDER : ::Layout::SketchUpModel::VECTOR_RENDER
+        if options['dims']
+          doc.units = ::Layout::Document::DECIMAL_MILLIMETERS
+          doc.precision = 1.0
+        end
+        render = render_mode(options['render'])
 
         plan['sheets'].each_with_index do |entries, index|
           page = index.zero? ? doc.pages.first : doc.pages.add("Sheet #{index + 1}")
@@ -78,9 +91,18 @@ module VGD
             image = ::Layout::Image.new(title['png'], ::Geom::Bounds2d.new(0, 0, inches(paper[0]), inches(paper[1])))
             doc.add_entity(image, layer, page)
           end
-          entries.each { |entry| add_viewport(doc, layer, page, skp, scene_names, entry, paper, render, warnings) }
+          entries.each do |entry|
+            next unless add_viewport(doc, layer, page, skp, scene_names, entry, paper, render, warnings)
+            next unless options['dims']
+            if SheetLayout.dimensions(entry)
+              add_dimensions(doc, layer, page, entry)
+            else
+              skipped << entry['name']
+            end
+          end
         end
 
+        warnings << "Không thêm dim cho: #{skipped.join(', ')} (view ISO hoặc scene chưa có kích thước)." unless skipped.empty?
         layout_path = File.join(folder, "#{base}.layout")
         doc.save(layout_path)
         result = { 'layout' => layout_path, 'skp' => skp, 'sheets' => plan['sheets'].length, 'warnings' => warnings }
@@ -97,7 +119,7 @@ module VGD
         index = scene_names.index(entry['name'])
         unless index
           warnings << "#{entry['name']}: không thấy scene trong model nên bỏ qua."
-          return
+          return false
         end
         bounds = ::Geom::Bounds2d.new(inches(entry['x']), inches(entry['y']), inches(entry['w']), inches(entry['h']))
         viewport = ::Layout::SketchUpModel.new(skp, bounds)
@@ -111,6 +133,34 @@ module VGD
         top = [inches(entry['y'] + entry['h'] + 1.0), inches(paper[1] - LABEL_HEIGHT_MM)].min
         text = ::Layout::FormattedText.new(caption, ::Geom::Point2d.new(inches(entry['x']), top), ::Layout::FormattedText::ANCHOR_TYPE_TOP_LEFT)
         doc.add_entity(text, layer, page)
+        true
+      end
+
+      # Overall width and height dimensions drawn in LayOut (so the user can edit them there). The dimension shows the model
+      # length: it carries the viewport scale instead of the paper length.
+      def self.add_dimensions(doc, layer, page, entry)
+        SheetLayout.dimensions(entry).each_value do |spec|
+          doc.add_entity(linear_dimension(spec, entry['scale'].to_f), layer, page)
+        end
+      end
+
+      # Which side of the points a positive height lands on is not documented, so it is measured: if the dimension line
+      # falls on the object's side, the dimension is made again with a negative height.
+      def self.linear_dimension(spec, scale)
+        from = ::Geom::Point2d.new(inches(spec['from'][0]), inches(spec['from'][1]))
+        to = ::Geom::Point2d.new(inches(spec['to'][0]), inches(spec['to'][1]))
+        height = inches(spec['offset'])
+        dim = ::Layout::LinearDimension.new(from, to, height)
+        begin
+          line = dim.start_offset_point
+          moved = (line.x - from.x) * spec['outward'][0] + (line.y - from.y) * spec['outward'][1]
+          dim = ::Layout::LinearDimension.new(from, to, -height) if moved < 0
+        rescue StandardError
+          nil
+        end
+        dim.auto_scale = false
+        dim.scale = 1.0 / scale
+        dim
       end
     end
   end

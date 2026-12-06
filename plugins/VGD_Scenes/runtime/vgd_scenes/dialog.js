@@ -581,10 +581,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function sheetSelectedIds() { return context ? context.scenes.filter(scene => selected.has(scene.id)).map(scene => scene.id) : []; }
   function sheetPlanPayload(ids) {
     const set = readSet();
-    return { ids: ids, settings: set.options, reserve_bottom_mm: Number($('sheetReserve').value) || 0, use_title_block: !!sheetTitle };
+    return { ids: ids, settings: set.options, reserve_bottom_mm: Number($('sheetReserve').value) || 0, reserve_top_mm: Number($('sheetReserveTop').value) || 0, reserve_left_mm: Number($('sheetReserveLeft').value) || 0, reserve_right_mm: Number($('sheetReserveRight').value) || 0, one_per_sheet: $('sheetOnePer').checked, use_title_block: !!sheetTitle };
   }
   function sheetExportPayload() {
-    return { plan: sheetPlan, name: $('sheetName').value, pdf: $('sheetPdf').checked, use_title_block: !!sheetTitle };
+    return { plan: sheetPlan, name: $('sheetName').value, pdf: $('sheetPdf').checked, dims: $('sheetDims').checked, render: $('sheetRender').value, use_title_block: !!sheetTitle };
   }
   function sheetEnable() {
     $('sheetTitleClear').disabled = !context || busy || !sheetTitle;
@@ -616,9 +616,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const paper = SHEET_PAPER[sheetPlan.paper] || [420, 297];
     const k = stage.clientWidth / paper[0];
     stage.style.height = Math.round(paper[1] * k) + 'px';
-    if (sheetPlan.reserve_bottom_mm > 0) {
+    // Free space on each side: from the paper edge, margin included. Positions are set inline so no new CSS is needed.
+    for (const [side, edges] of [['top', ['left', 'right', 'top']], ['bottom', ['left', 'right', 'bottom']], ['left', ['top', 'bottom', 'left']], ['right', ['top', 'bottom', 'right']]]) {
+      const free = sheetPlan['reserve_' + side + '_mm'] || 0;
+      if (!(free > 0)) continue;
       const band = document.createElement('div'); band.className = 'reserve';
-      band.style.height = Math.round(sheetPlan.reserve_bottom_mm * k) + 'px'; stage.append(band);
+      ['left', 'right', 'top', 'bottom'].forEach(edge => { band.style[edge] = edges.includes(edge) ? '0px' : 'auto'; });
+      band.style[side === 'top' || side === 'bottom' ? 'height' : 'width'] = Math.round((free + (sheetPlan.margin_mm || 0)) * k) + 'px';
+      stage.append(band);
     }
     const entries = sheetPlan.sheets[sheetPage] || [];
     const head = document.createElement('div'); head.className = 'sheet-row head';

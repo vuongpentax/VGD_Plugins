@@ -4,6 +4,16 @@ Baseline source 1.5.3-beta.4: 20 file runtime khớp RBZ local trong repo nguồ
 
 Các mục phiên bản cũ bên dưới là lịch sử trước baseline beta.4.
 
+## 1.6.3-beta.1 · Mỗi view một trang (dàn trang LayOut)
+
+Thêm `one_per_sheet` vào `SheetLayout.plan` (nhánh `plan_one_per_sheet`, nhánh cũ không đổi) và nút gạt `sheetOnePer` ở tab Dàn trang; `sheet_plan` trong `main.rb` đọc trường này từ dialog. `sanitize` không đổi (chỉ kiểm plan đã dàn). Mặc định tắt. Tỷ lệ: tỷ lệ chuẩn nhỏ nhất vừa vùng in cho từng view; tỷ lệ riêng của scene thắng; chế độ cố định dùng một mẫu số, view không vừa chỉ cảnh báo. Tối đa `MAX_SHEETS` (20) view, vượt thì báo lỗi.
+
+Dim tổng trong LayOut (nút gạt `sheetDims`, mặc định tắt; `main.rb` truyền `dims` vào `SheetBuilder.build`): `SheetLayout.dimensions` tính hai dim (rộng ở đáy, cao ở cạnh trái, đặt vật thể ở giữa viewport), `SheetBuilder.add_dimensions` vẽ `Layout::LinearDimension` với `scale = 1/tỷ lệ`, `auto_scale = false`, tài liệu đặt mm. `sanitize` giờ trả thêm `extent_mm` đọc từ model. View ISO bị bỏ qua và có cảnh báo. Phía của chiều offset trong LayOut không được tài liệu nêu nên code tự đo `start_offset_point` và đảo dấu khi dim rơi vào trong vật thể. **Chưa xác minh trong LayOut thật:** (1) vật thể có nằm giữa viewport đúng như tính không, (2) dim nằm ngoài vật thể, (3) số hiển thị đúng kích thước mô hình và theo mm, (4) `start_offset_point` hoạt động trên dim chưa được thêm vào tài liệu. Nếu dim lệch vị trí hay sai số, báo lại, đừng tự chỉnh.
+
+Chừa lề bốn phía: `SheetLayout.frame_of` tính vùng in = khổ giấy trừ lề giấy trừ phần chừa từng phía (`reserve_top/bottom/left/right_mm`, mặc định 0, không âm, vùng còn lại tối thiểu 50 mm, lỗi `Vùng chừa lề quá lớn so với khổ giấy.`); `plan` ghi thêm `margin_mm` và bốn khóa chừa; vị trí bắt đầu từ góc trái trên của vùng này. Xem trước vẽ dải từ mép giấy (lề + phần chừa); dải phía dưới cũ trước đây chỉ vẽ phần chừa, nay tính cả lề giấy cho đúng. `sanitize` vẫn chỉ kiểm khung nằm trong khổ giấy, nên kéo tay view vào vùng chừa vẫn được. Lựa chọn Kiểu vẽ viewport (`render`: vector, hybrid, raster; lạ thì về vector) chưa thử trong LayOut thật; chưa đo mức giảm dung lượng.
+
+Đã xác minh tự động: `test_sheet_layout.rb` (một view mỗi trang, trong vùng in, tỷ lệ nhỏ nhất vừa, 7 và 20 view, 21 view báo lỗi, chế độ cố định, vượt khổ, dải khung tên, tắt thì kết quả y như cũ); `test_sheet_ui.cjs` (nút gạt 40 × 22, tắt mặc định, 180 ms, không thanh cuộn dọc, màu chữ đổi theo theme, payload `one_per_sheet`). **Chưa xác minh:** dàn trang và xuất `.layout` trong SketchUp 2024 + LayOut 2024, hiển thị dim, khung xám/tối, giao diện sáng và tối trong SketchUp thật. Cần người dùng làm theo các bước thủ công của kế hoạch KE_HOACH_GIAO_CODE_261205 (mục 9) rồi ghi kết quả vào đây.
+
 ## 1.5.2 · Hợp nhất bản cài 1.5.1, dọn CSS/DOM và preview
 
 Đã cài SU22 ngày 05/10/2026 lúc 16:05 +07; 17 file khớp nguồn, 8.162 file plugin khác không đổi SHA256. Backup 1.5.1: `outputs/install_20261005_160427_302/`. Không reload SketchUp hoặc sửa model đang mở; lưu công việc rồi khởi động lại để nạp 1.5.2.
@@ -177,3 +187,9 @@ RBZ là ZIP của **nội dung runtime/** (loader và thư mục ngang hàng), k
 - Đã cài 1.1.0 SU22 lúc 2026-10-03 11:17 +07:00, backup outputs/install_20261003_111743_242; 16 file khớp nguồn, 7.914 file khác hash không đổi; legacy_loader_retired=false (đã tắt từ trước). Toolbar mới cần restart SU; không thay đổi phiên model đang mở.
 
 Cài SU2022 ngày 04/10/2026 lúc 18:19 (Asia/Bangkok): 17 runtime file khớp SHA256; 19.867 file plugin khác không đổi. Backup: outputs/install_20261004_181828_694/. Gói: VGD_Scenes_v1.5.0.rbz. Đóng/mở lại SU2022 để nạp 1.5.0.
+
+## Nền Layout Designer (giai đoạn 0, chưa có giao diện)
+
+- Đã có: `layout_doc.rb` (lề ISO/thủ công, tỉ lệ, số tờ, tự điền dự án/tờ/tên trang, vùng chừa) và `designer/ortho.js` (tính khung nhìn trực giao); test giả lập `test_layout_doc.rb`, `test_designer_flow.rb`, `test_designer_ortho.cjs`.
+- Đã xác minh tự động bằng giả lập: luật tính toán và luồng chọn → chia trang → kiểm tra.
+- Chưa xác minh (cần máy có SketchUp/LayOut): thẻ auto-text của LayOut, xuất PNG xem trước, số tam giác model thật, WebGL trên SketchUp 2022, độ khớp bản vẽ với LayOut.

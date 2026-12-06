@@ -5,6 +5,7 @@ require_relative 'utils'
 require_relative 'dim_bridge'
 require_relative 'section_set'
 require_relative 'sheet_layout'
+require_relative 'layout_doc'
 require_relative 'title_block'
 require_relative 'sheet_builder'
 require_relative 'geometry'
@@ -22,9 +23,9 @@ end
 
 module VGD
   module Scenes
-    VERSION = '1.6.2-beta.5'.freeze unless const_defined?(:VERSION, false)
+    VERSION = '1.6.3-beta.1'.freeze unless const_defined?(:VERSION, false)
     # Danh sách file nạp lại khi "Tải lại code" (trùng các require_relative ở đầu file, main nạp cuối).
-    CODE_FILES = %w[utils dim_bridge section_set sheet_layout title_block sheet_builder geometry scenes frame export
+    CODE_FILES = %w[utils dim_bridge section_set sheet_layout layout_doc title_block sheet_builder geometry scenes frame export
                     transfer camera main].freeze unless const_defined?(:CODE_FILES, false)
     # Clears the section preview before SketchUp saves, so Ctrl+S never writes it.
     class SaveGuard < Sketchup::ModelObserver
@@ -212,9 +213,9 @@ module VGD
         paper = @title_block && @title_block['paper']
         opts = opts.merge('paper' => paper) if paper && data['use_title_block']
         items = SheetLayout.items(model, ids)
-        reserve = data['reserve_bottom_mm'].to_f
-        plan = SheetLayout.plan(items, opts.merge('reserve_bottom_mm' => reserve))
-        { success: true, plan: plan, message: plan['warnings'].empty? ? "Đã dàn #{items.length} view lên #{plan['sheets'].length} trang, tỷ lệ 1:#{SheetLayout.format_scale(plan['denominator'])}." : plan['warnings'].join(' ') }
+        free = %w[top bottom left right].to_h { |side| ["reserve_#{side}_mm", data["reserve_#{side}_mm"].to_f] }
+        plan = SheetLayout.plan(items, opts.merge(free).merge('one_per_sheet' => data['one_per_sheet'] == true))
+        { success: true, plan: plan, message: plan['warnings'].empty? ? "Đã dàn #{items.length} view lên #{plan['sheets'].length} trang, #{data['one_per_sheet'] == true ? 'mỗi view một trang' : "tỷ lệ 1:#{SheetLayout.format_scale(plan['denominator'])}"}." : plan['warnings'].join(' ') }
       end
 
       def sheet_export(model, data)
@@ -226,7 +227,7 @@ module VGD
         raise ArgumentError, 'Thư mục đích không tồn tại.' unless File.directory?(folder)
         name = clean_filename(data['name'].to_s.strip.empty? ? (model.title.empty? ? 'VGD_Sheets' : model.title) : data['name'].to_s)
         folder = output_directory(folder, DEFAULTS.merge('date_folder' => false))
-        built = SheetBuilder.build(model, plan, folder, 'name' => name, 'title_block' => data['use_title_block'] ? @title_block : nil, 'pdf' => data['pdf'] != false)
+        built = SheetBuilder.build(model, plan, folder, 'name' => name, 'title_block' => data['use_title_block'] ? @title_block : nil, 'pdf' => data['pdf'] != false, 'dims' => data['dims'] == true, 'render' => data['render'])
         @sheet_result = built
         @output_folder = folder
         detail = built['warnings'].empty? ? '' : " Lưu ý: #{built['warnings'].join(' ')}"
