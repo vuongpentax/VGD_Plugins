@@ -97,7 +97,7 @@ module VGD
         plan_result(options, base, sheets, warnings, frame, pad)
       end
 
-      # Denominators the planner may choose from: the option 'scales' (Layout Designer) or the plugin's practical set.
+      # Denominators the planner may choose from: the option 'scales' (Layout) or the plugin's practical set.
       def self.scale_set(options)
         scales = options['scales'] || ScalePlan::STANDARD
         raise ArgumentError, 'Dãy tỷ lệ không hợp lệ.' unless scales.is_a?(Array) && !scales.empty? && scales.all? { |d| d.is_a?(Numeric) && d > 0 }

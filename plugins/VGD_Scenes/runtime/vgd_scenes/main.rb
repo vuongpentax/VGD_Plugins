@@ -444,7 +444,7 @@ module VGD
         @toolbar.add_item(open_command); @toolbar.add_item(quick_command); @toolbar.add_item(capture_command)
         @toolbar.add_item(copy_command); @toolbar.add_item(paste_command)
         menu.add_item(copy_command); menu.add_item(paste_command)
-        menu.add_item('VGD · Layout Designer') { Designer.open }
+        menu.add_item('VGD · Layout') { Designer.open }
         menu.add_item('VGD · Xuất toàn bộ góc scene ra JSON') { transfer_command('saveScenes') }
         menu.add_item('VGD · Nhập góc scene từ JSON') { transfer_command('loadScenes') }
         menu.add_item('VGD · Bỏ khung xám tất cả scene để gửi SKP') { cleanup_frames_command }

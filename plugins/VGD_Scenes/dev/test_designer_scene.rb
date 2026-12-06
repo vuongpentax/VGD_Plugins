@@ -1,4 +1,4 @@
-# Layout Designer 3D data (fake SketchUp model with fake faces): triangles in world mm, materials, hidden objects, limits.
+# Layout 3D data (fake SketchUp model with fake faces): triangles in world mm, materials, hidden objects, limits.
 s = VGD::Scenes
 module Sketchup
   class ComponentInstance; attr_accessor :material; end

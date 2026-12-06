@@ -1,7 +1,7 @@
 # Graph Report - VGD_Scenes  (2026-12-06)
 
 ## Corpus Check
-- 73 files · ~64,793 words
+- 73 files · ~64,768 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .woff2 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a83c9f38`
+- Built from commit: `d9cd025a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -76,17 +76,17 @@
 2. `VGD::Scenes::SceneTransfer` - 24 edges
 3. `VGD::Scenes` - 23 edges
 4. `Bàn giao VGD Scenes` - 21 edges
-5. `Geom::Vector3d` - 20 edges
-6. `Sketchup` - 20 edges
+5. `Sketchup` - 20 edges
+6. `Geom::Vector3d` - 20 edges
 7. `receive()` - 20 edges
 8. `VGD Scenes 1.6.3-beta.1 — SketchUp 2022–2026.2` - 17 edges
 9. `Sketchup::Camera` - 17 edges
-10. `UI` - 16 edges
+10. `VGD::Scenes::LayoutDoc` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `product()` --calls--> `Sketchup::Entities`  [EXTRACTED]
-  dev/test_engine.rb → dev/fixture.rb
 - `product()` --calls--> `Sketchup::Definition`  [EXTRACTED]
+  dev/test_engine.rb → dev/fixture.rb
+- `product()` --calls--> `Sketchup::Entities`  [EXTRACTED]
   dev/test_engine.rb → dev/fixture.rb
 - `wardrobe_model()` --calls--> `Sketchup::Model`  [EXTRACTED]
   dev/test_dim_bridge.rb → dev/fixture.rb

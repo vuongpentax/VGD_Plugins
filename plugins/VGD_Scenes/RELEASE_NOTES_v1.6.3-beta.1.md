@@ -7,4 +7,4 @@
 
 Kiểm tra: tự động bằng mô phỏng và Chromium; chưa thử trong SketchUp và LayOut thật.
 
-- Layout Designer (bản đầu): hộp thoại lớn để dàn scene lên giấy với bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Chưa hiện model 3D, chưa thử trong SketchUp/LayOut thật.
+- Layout (bản đầu): hộp thoại lớn để dàn scene lên giấy với bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Chưa hiện model 3D, chưa thử trong SketchUp/LayOut thật.

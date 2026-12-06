@@ -1,4 +1,4 @@
-# Layout Designer, pure rules (no SketchUp, no LayOut): margin presets, scale sets, auto-text values, free-space zones.
+# Layout, pure rules (no SketchUp, no LayOut): margin presets, scale sets, auto-text values, free-space zones.
 s = VGD::Scenes
 doc = s::LayoutDoc
 

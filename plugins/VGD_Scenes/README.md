@@ -218,6 +218,6 @@ Nút toolbar với icon bốn ô tạo/cập nhật ISO, TOP, FRONT, RIGHT từ 
 
 Menu **Extensions → VGD → VGD Scenes → Tải lại code** nạp lại mã sau khi cài đè bản mới mà không cần mở lại SketchUp (không cho tải lại khi đang xuất; lỗi file thì giữ bản đang chạy). Menu và toolbar mới chỉ có tác dụng sau khi mở lại SketchUp. Kiểm tra: `ruby dev/test_reload.rb` (chạy từ `plugins/VGD_Scenes`, bằng giả lập SketchUp).
 
-## Layout Designer (bản đầu)
+## Layout (bản đầu)
 
 Hộp thoại lớn để dàn scene lên giấy: bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, dàn tự động, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Hiện model 3D trong khung view (song song, chưa cắt mặt cắt), chưa đưa chữ tự động sang LayOut, chưa thử trong SketchUp/LayOut thật.

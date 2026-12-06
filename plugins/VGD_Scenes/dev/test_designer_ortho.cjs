@@ -1,4 +1,4 @@
-// Layout Designer: orthographic viewport maths (pure, no DOM, no three.js). Run: node test_designer_ortho.cjs
+// Layout: orthographic viewport maths (pure, no DOM, no three.js). Run: node test_designer_ortho.cjs
 const path = require('path');
 const ortho = require(path.resolve(__dirname, '../runtime/vgd_scenes/designer/ortho.js'));
 const assert = (ok, text) => { if (!ok) throw Error(text); };

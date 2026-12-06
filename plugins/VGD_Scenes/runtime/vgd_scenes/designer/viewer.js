@@ -1,4 +1,4 @@
-// Layout Designer: draws a scene's model into its viewport with an orthographic camera at the exact paper scale.
+// Layout: draws a scene's model into its viewport with an orthographic camera at the exact paper scale.
 // One shared WebGL renderer; each viewport has its own 2D canvas. Needs THREE (vendor/three.min.js) and VGDOrtho.
 (function (root) {
   'use strict';

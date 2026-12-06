@@ -1,4 +1,4 @@
-// Layout Designer: orthographic viewport maths. Pure (no DOM, no three.js), so node can test it: node dev/test_designer_ortho.cjs
+// Layout: orthographic viewport maths. Pure (no DOM, no three.js), so node can test it: node dev/test_designer_ortho.cjs
 // Lengths are millimetres. A viewport at 1:d shows d model mm for every paper mm.
 (function (root, factory) {
   var api = factory();

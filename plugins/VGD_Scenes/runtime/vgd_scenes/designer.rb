@@ -2,7 +2,7 @@
 
 module VGD
   module Scenes
-    # Layout Designer: a large dialog that lays scenes on paper (margins, free-space zones, auto plan) and exports through
+    # Layout: a large dialog that lays scenes on paper (margins, free-space zones, auto plan) and exports through
     # SheetBuilder. The document is kept in the model; the plan is rebuilt by SheetLayout, so the dialog never decides geometry.
     module Designer
       ATTRIBUTE = 'layout_doc'
@@ -15,7 +15,7 @@ module VGD
 
       def self.save(model, raw)
         doc = LayoutDoc.sanitize_doc(raw)
-        model.start_operation('VGD Layout Designer: lưu bố cục', true)
+        model.start_operation('VGD Layout: lưu bố cục', true)
         model.set_attribute(DICT, ATTRIBUTE, JSON.generate(doc))
         model.commit_operation
         { success: true, doc: doc, message: 'Đã lưu bố cục trong file SketchUp.' }
@@ -61,7 +61,7 @@ module VGD
             send_event('state', state(Sketchup.active_model))
             return
           end
-          @dialog = ::UI::HtmlDialog.new(dialog_title: "VGD Layout Designer · #{VERSION}", preferences_key: 'VGD.Scenes.Designer.v1',
+          @dialog = ::UI::HtmlDialog.new(dialog_title: "VGD Layout · #{VERSION}", preferences_key: 'VGD.Scenes.Designer.v1',
             scrollable: false, resizable: true, width: 1180, height: 800, min_width: 900, min_height: 600, style: ::UI::HtmlDialog::STYLE_DIALOG)
           @dialog.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'designer', 'designer.html'))
           @dialog.add_action_callback('ready') { |_context, _payload| send_event('state', state(Sketchup.active_model)) }
@@ -76,7 +76,7 @@ module VGD
           data = JSON.parse(payload)
           raise ArgumentError, 'Dữ liệu giao diện không hợp lệ.' unless data.is_a?(Hash)
           model = Sketchup.active_model
-          raise ArgumentError, 'Model đã đổi. Mở lại Layout Designer.' unless data['model'].to_s == model.object_id.to_s
+          raise ArgumentError, 'Model đã đổi. Mở lại Layout.' unless data['model'].to_s == model.object_id.to_s
           case data['action']
           when 'plan' then Designer.plan(model, data['doc'])
           when 'save' then Designer.save(model, data['doc'])

@@ -1,4 +1,4 @@
-/* VGD Layout Designer. Colours, fonts and controls come from ../vgd-theme. */
+/* VGD Layout. Colours, fonts and controls come from ../vgd-theme. */
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}

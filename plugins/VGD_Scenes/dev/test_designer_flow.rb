@@ -1,4 +1,4 @@
-# Layout Designer, simulated flow (fake SketchUp model and fake LayOut): scenes -> margins -> plan -> checked plan -> auto text -> dimensions.
+# Layout, simulated flow (fake SketchUp model and fake LayOut): scenes -> margins -> plan -> checked plan -> auto text -> dimensions.
 # What this cannot show: how the real LayOut draws the viewports or reads auto text. That is checked by hand (HANDOFF.md).
 s = VGD::Scenes
 m = Sketchup::Model.new; Sketchup.active_model = m

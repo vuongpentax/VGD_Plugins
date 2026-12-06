@@ -3,7 +3,7 @@ require 'tmpdir'
 
 module VGD
   module Scenes
-    # Geometry and camera of VGD scenes for the Layout Designer, read only. Faces become triangles in world millimetres, so the dialog
+    # Geometry and camera of VGD scenes for the Layout, read only. Faces become triangles in world millimetres, so the dialog
     # can draw each viewport with an orthographic camera at the exact paper scale. Section cuts and smooth shading are not carried over.
     module DesignerScene
       MAX_TRIANGLES = 100_000

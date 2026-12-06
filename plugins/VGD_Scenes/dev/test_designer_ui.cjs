@@ -80,6 +80,6 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   for(const theme of ['light','dark']){await page.evaluate(n=>document.documentElement.setAttribute('data-theme',n),theme);colors[theme]=await page.evaluate(()=>getComputedStyle(document.querySelector('label:has(#onePer)')).color+'|'+getComputedStyle(document.body).backgroundColor);}
   assert(colors.light!==colors.dark,'Colours must follow the theme: '+JSON.stringify(colors));
   assert(!errors.length,'Page errors: '+errors.join('; '));
-  console.log('PASS: Layout Designer dialog — theme switches 40x22, ISO margins by default and custom table, zones, plan payload, paper drawing with object outlines and zone warning, drag, stale plan blocks export, export/save payloads, both themes');
+  console.log('PASS: Layout dialog — theme switches 40x22, ISO margins by default and custom table, zones, plan payload, paper drawing with object outlines and zone warning, drag, stale plan blocks export, export/save payloads, both themes');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

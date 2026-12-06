@@ -1,4 +1,4 @@
-# Layout Designer dialog back end (fake SketchUp model): stored document, plan with margins/zones/scale set, auto text, request handling.
+# Layout dialog back end (fake SketchUp model): stored document, plan with margins/zones/scale set, auto text, request handling.
 s = VGD::Scenes
 doc = s::LayoutDoc
 

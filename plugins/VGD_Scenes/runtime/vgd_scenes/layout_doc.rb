@@ -2,7 +2,7 @@
 
 module VGD
   module Scenes
-    # Layout Designer, pure rules (no SketchUp, no LayOut): margin presets, scale sets, auto-text values and free-space zones.
+    # Layout, pure rules (no SketchUp, no LayOut): margin presets, scale sets, auto-text values and free-space zones.
     # Sizes are millimetres on paper, measured from the top-left corner.
     module LayoutDoc
       # ISO 5457 / TCVN 7285: left margin 20 mm (frame included, for filing), 10 mm on the other sides.
