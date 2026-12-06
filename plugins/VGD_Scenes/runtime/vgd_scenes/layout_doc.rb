@@ -42,7 +42,8 @@ module VGD
       # The document stored in the model: everything the Designer dialog edits except the plan itself.
       def self.default_doc
         { 'v' => DOC_VERSION, 'paper' => 'A3_L', 'margins' => preset('iso'), 'scale_set' => 'practical', 'one_per_sheet' => false,
-          'zones' => [], 'ids' => [], 'project' => '', 'page_names' => [], 'name' => '', 'pdf' => true, 'dims' => false, 'render' => 'vector' }
+          'zones' => [], 'ids' => [], 'project' => '', 'page_names' => [], 'name' => '', 'pdf' => true, 'dims' => false, 'render' => 'vector',
+          'auto_dim' => 'off', 'dim_min_mm' => AutoDim::MIN_DEFAULT_MM, 'dim_exclude_tags' => [] }
       end
 
       # Rebuilds a document from untrusted data (the dialog, or a model written by another version): unknown keys are dropped,
@@ -63,6 +64,19 @@ module VGD
         if raw.key?('render')
           raise ArgumentError, 'Kiểu vẽ viewport không hợp lệ.' unless RENDERS.include?(raw['render'])
           doc['render'] = raw['render']
+        end
+        if raw.key?('auto_dim')
+          raise ArgumentError, 'Kiểu dim tự động không hợp lệ.' unless AutoDim::MODES.include?(raw['auto_dim'])
+          doc['auto_dim'] = raw['auto_dim']
+        end
+        if raw.key?('dim_min_mm')
+          min = number(raw['dim_min_mm'], 'Dim tối thiểu')
+          raise ArgumentError, "Dim tối thiểu cần nằm trong #{AutoDim::MIN_RANGE.min.to_i}–#{AutoDim::MIN_RANGE.max.to_i} mm." unless AutoDim::MIN_RANGE.cover?(min)
+          doc['dim_min_mm'] = min.round(1)
+        end
+        if raw.key?('dim_exclude_tags')
+          raise ArgumentError, 'Danh sách tag loại trừ không hợp lệ.' unless raw['dim_exclude_tags'].is_a?(Array) && raw['dim_exclude_tags'].length <= AutoDim::TAGS_MAX
+          doc['dim_exclude_tags'] = raw['dim_exclude_tags'].map { |tag| clean(tag, AutoDim::TAG_MAX) }.reject(&:empty?).uniq
         end
         paper = ScalePlan::PAPERS.fetch(doc['paper'])
         doc['zones'] = sanitize_zones(raw['zones'], paper)

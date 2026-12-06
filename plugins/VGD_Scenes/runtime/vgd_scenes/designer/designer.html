@@ -130,6 +130,10 @@
       <section data-sec="auto" hidden>
         <label>Dãy tỷ lệ<select id="scaleSet"><option value="practical">Thực dụng (15, 25, 30…)</option><option value="iso">ISO 5455 (1, 2, 5, 10…)</option></select></label>
         <label class="check"><input id="onePer" type="checkbox" class="vgd-switch-input">Mỗi view một trang</label>
+        <label>Dim tự động khi dàn trang<select id="autoDim"><option value="off">Không dim</option><option value="outer">Dim phủ bì</option><option value="two">Dim 2 tầng (từng phần + phủ bì)</option></select></label>
+        <label>Bỏ qua đoạn dim ngắn hơn (mm)<input id="dimMin" type="number" min="1" max="500" step="1" value="10"></label>
+        <label>Tag loại trừ dim (cách nhau bằng dấu phẩy)<input id="dimTags" maxlength="400" placeholder="Ví dụ: VGD_TAY NAM"></label>
+        <p class="hint">Chỉ dim phần view nhìn thấy (view bỏ cánh sẽ dim ngăn bên trong). Chi tiết thuộc tag loại trừ vẫn được vẽ nhưng không tính vào dim. Dim là ghi chú sửa được trên trang; không dùng chung với "Thêm dim tổng trong LayOut".</p>
       </section>
     </div>
   </div>

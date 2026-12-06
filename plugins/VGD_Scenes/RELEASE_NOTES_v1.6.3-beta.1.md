@@ -7,4 +7,4 @@
 
 Kiểm tra: tự động bằng mô phỏng và Chromium; chưa thử trong SketchUp và LayOut thật.
 
-- Layout (bản đầu): hộp thoại lớn để dàn scene lên giấy với bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Giao diện xếp giống LayOut: thanh menu, Default Tray bên phải, Document Setup và Export là hộp thoại, bảng Pages thêm/xóa/đổi thứ tự/đổi tên trang, Cut/Paste view giữa các trang, công cụ Text (có chữ tự động) và Dimension, chữ dưới mỗi view sửa được. Hiện model 3D trong khung view (song song), chưa thử trong SketchUp/LayOut thật.
+- Layout (bản đầu): hộp thoại lớn để dàn scene lên giấy với bảng lề ISO/TCVN hoặc tự nhập, vùng chừa, kéo view, lưu bố cục trong file SketchUp, xuất PDF/LayOut. Giao diện xếp giống LayOut: thanh menu, Default Tray bên phải, Document Setup và Export là hộp thoại, bảng Pages thêm/xóa/đổi thứ tự/đổi tên trang, Cut/Paste view giữa các trang, công cụ Text (có chữ tự động) và Dimension, chữ dưới mỗi view sửa được, dim tự động khi dàn trang (phủ bì hoặc 2 tầng, chỉ dim phần nhìn thấy, tag loại trừ, mức dim tối thiểu). Hiện model 3D trong khung view (song song), chưa thử trong SketchUp/LayOut thật.

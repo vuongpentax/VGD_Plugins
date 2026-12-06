@@ -34,7 +34,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function collectDoc() {
     return { v: 1, paper: $('paper').value, margins: margins(), scale_set: $('scaleSet').value, one_per_sheet: $('onePer').checked, zones: zones.map(z => ({ ...z })),
-      ids: selectedIds(), project: $('project').value, page_names: names.slice(0, 20), name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value };
+      ids: selectedIds(), project: $('project').value, page_names: names.slice(0, 20), name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value,
+      auto_dim: $('autoDim').value, dim_min_mm: Number($('dimMin').value) || 10, dim_exclude_tags: $('dimTags').value.split(',').map(t => t.trim()).filter(Boolean) };
   }
   function send(action, extra) {
     if (!state || busy) return;
@@ -83,6 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     SIDES.forEach(side => { $(SIDE_IDS[side]).value = doc.margins[side]; });
     syncPreset();
     $('project').value = doc.project; $('name').value = doc.name; $('pdf').checked = doc.pdf; $('dims').checked = doc.dims; $('render').value = doc.render;
+    $('autoDim').value = doc.auto_dim || 'off'; $('dimMin').value = doc.dim_min_mm || 10; $('dimTags').value = (doc.dim_exclude_tags || []).join(', ');
     zones = doc.zones.map(z => ({ ...z })); names = (doc.page_names || []).slice(); autos = [];
     drawScenes(doc.ids); drawZones();
   }

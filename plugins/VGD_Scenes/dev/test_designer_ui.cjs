@@ -38,12 +38,12 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   await page.click('#setupClose');await page.click('#addZone');
   const zone=await page.evaluate(()=>[...document.querySelectorAll('#zones .zone input')].map(i=>i.value));
   assert(zone.length===5&&zone[0]==='Khung tên'&&Number(zone[1])+Number(zone[3])<=410.01&&Number(zone[2])+Number(zone[4])<=287.01,'A new zone must sit inside the margins at the bottom right: '+zone);
-  await menu('file','setup');await section('auto');await page.selectOption('#scaleSet','iso');await page.click('label:has(#onePer)');
+  await menu('file','setup');await section('auto');await page.selectOption('#scaleSet','iso');await page.click('label:has(#onePer)');await page.selectOption('#autoDim','two');await page.fill('#dimMin','12');await page.fill('#dimTags','VGD_TAY NAM, ,Tag 2');
   await section('autotext');await page.fill('#project','Nhà A');await page.locator('#project').dispatchEvent('change');
   await page.keyboard.press('Escape');
   assert(await page.locator('#setupDlg').isHidden(),'Esc must close Document Setup');
   await page.click('#plan');let call=await last();
-  assert(call.action==='plan'&&call.model==='m1'&&call.doc.paper==='A3_L'&&call.doc.margins.left===20&&call.doc.scale_set==='iso'&&call.doc.one_per_sheet===true&&call.doc.ids.join()==='101,102'&&call.doc.zones.length===1&&call.doc.project==='Nhà A','Plan payload wrong: '+JSON.stringify(call));
+  assert(call.action==='plan'&&call.model==='m1'&&call.doc.paper==='A3_L'&&call.doc.margins.left===20&&call.doc.scale_set==='iso'&&call.doc.one_per_sheet===true&&call.doc.ids.join()==='101,102'&&call.doc.zones.length===1&&call.doc.project==='Nhà A'&&call.doc.auto_dim==='two'&&call.doc.dim_min_mm===12&&call.doc.dim_exclude_tags.join('|')==='VGD_TAY NAM|Tag 2','Plan payload wrong: '+JSON.stringify(call));
   // Plan comes back: boxes, object outlines, zone overlap warning, page names.
   const entry=(id,label,x,y)=>({id,name:label,label,role:'VIEW',scale:10,x,y,w:60,h:40,sheet:1,extent_mm:[400,250]});
   const plan={paper:'A3_L',denominator:10,sheets:[[entry('101','Tủ_FRONT',20,10),entry('102','Tủ_TOP',300,230)]],warnings:[],area:[20,10,390,277],margin_mm:0,pad_model_mm:450,texts:[{project:'',sheet:'01/01',page_name:'Trang 1',needs_save:true}],typed_names:[]};

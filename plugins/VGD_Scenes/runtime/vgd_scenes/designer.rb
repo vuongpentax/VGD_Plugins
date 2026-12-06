@@ -73,12 +73,38 @@ module VGD
           end
         end
         plan['items'] = Array.new(plan['sheets'].length) { [] }
+        plan['warnings'] += auto_dims(model, doc, plan)
         with_texts(model, doc, plan)
         plan['warnings'] += plan['sheets'].each_with_index.flat_map do |sheet, index|
           hit = LayoutDoc.overlapping(sheet, doc['zones'])
           hit.empty? ? [] : ["Trang #{index + 1}: #{hit.join(', ')} chạm vùng chừa."]
         end
         { success: true, doc: doc, plan: plan, message: plan['warnings'].empty? ? "Đã dàn #{items.length} view lên #{plan['sheets'].length} trang." : plan['warnings'].join(' ') }
+      end
+
+      # Dimension notes for the views of the plan (ISO and perspective views have none). A view that cannot be measured is
+      # reported, never stops the plan.
+      def self.auto_dims(model, doc, plan)
+        return [] if doc['auto_dim'] == 'off'
+        paper = SheetBuilder::PAPER_MM[plan['paper']]
+        warnings = []
+        found = {}
+        counter = 0
+        plan['sheets'].each_with_index do |sheet, index|
+          sheet.each do |entry|
+            next if entry['label'].to_s.upcase == 'ISO'
+            begin
+              page = SceneStore.find(model, entry['id'])
+              measured = found.fetch(entry['id']) { found[entry['id']] = AutoDim.parts(model, page, doc['dim_exclude_tags']) }
+              notes = AutoDim.items(entry, measured, doc['auto_dim'], doc['dim_min_mm'], paper)
+              warnings << "#{entry['name']}: chưa đo được dim tự động (scene không do VGD tạo hoặc là view phối cảnh)." if measured.nil?
+              notes.each { |note| plan['items'][index] << note.merge('id' => "a#{counter += 1}") }
+            rescue StandardError => e
+              warnings << "#{entry['name']}: không dim tự động được (#{e.message})."
+            end
+          end
+        end
+        warnings
       end
 
       def self.options_of(doc)
