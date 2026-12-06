@@ -7,7 +7,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 .brand{display:flex;align-items:center;gap:10px}.brand img{width:34px;height:34px;border-radius:6px}.brand-copy{display:flex;flex-direction:column}.brand-copy small{color:var(--vgd-muted)}
 :root:not([data-theme="dark"]) .logo-dark{display:none}:root[data-theme="dark"] .logo-light{display:none}
 .bar{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--vgd-border);background:var(--vgd-surface)}
-.bar label{display:flex;align-items:center;gap:6px;margin:0}#stale{color:var(--vgd-danger);font-size:12px}
+.bar label{display:flex;align-items:center;gap:6px;margin:0}.bar select{width:auto;min-width:110px}#stale{color:var(--vgd-danger);font-size:12px}
 .body{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
 aside{overflow:auto;padding:12px;border-right:1px solid var(--vgd-border);min-height:0}
 main{overflow:auto;padding:12px;min-width:0;min-height:0}
