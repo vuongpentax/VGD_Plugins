@@ -47,6 +47,26 @@ assert(iso['sheets'].length == 2 && iso['sheets'].flatten.all? { |e| [1, 2, 5, 1
 rejects('no scene chosen') { s::Designer.plan(m, doc.default_doc) }
 rejects('margins too large for the paper') { s::Designer.plan(m, plan_doc.merge('margins' => { 'top' => 150, 'bottom' => 150, 'left' => 0, 'right' => 0 })) }
 
+# --- Save keeps the pages as they are on screen (hand edits included) and gives them back when the dialog opens again.
+edited = JSON.parse(JSON.generate(plan))
+edited['sheets'][0][0]['x'] = 30.0
+edited['sheets'] << []
+s::Designer.save(m, plan_doc, edited)
+back = s::Designer.state(m)
+assert(back[:plan] && back[:plan]['sheets'].length == plan['sheets'].length + 1 && back[:plan]['sheets'][0][0]['x'] == 30.0 && back[:plan_warning].nil?, 'Saved pages must come back with hand edits and blank pages')
+assert(back[:plan]['texts'].length == back[:plan]['sheets'].length && back[:plan]['pad_model_mm'] == plan['pad_model_mm'], 'Saved pages get their auto text and padding back')
+kept = m.get_attribute(s::DICT, 'layout_plan')
+off = JSON.parse(JSON.generate(edited)); off['sheets'][0][0]['x'] = 5000
+rejects('pages off the paper are not saved') { s::Designer.save(m, plan_doc, off) }
+assert(m.get_attribute(s::DICT, 'layout_plan') == kept, 'A refused save must keep the saved pages')
+m.set_attribute(s::DICT, 'layout_plan', JSON.generate(edited.merge('sheets' => [[edited['sheets'][0][0].merge('id' => '999999')]])))
+gone = s::Designer.state(m)
+assert(gone[:plan].nil? && gone[:plan_warning].to_s.include?('dàn tự động lại'), 'Pages naming a deleted scene must ask for a new auto layout')
+s::Designer.save(m, plan_doc)
+assert(s::Designer.state(m)[:plan].nil? && s::Designer.state(m)[:plan_warning].nil?, 'Saving without pages clears them')
+via = s::Designer.handle(JSON.generate('action' => 'save', 'model' => m.object_id.to_s, 'doc' => plan_doc, 'plan' => edited))
+assert(via[:success] && s::Designer.state(m)[:plan]['sheets'].length == edited['sheets'].length, 'The save request carries the pages')
+
 # --- Requests from the dialog: wrong model and unknown action answer with a message, never raise.
 bad = s::Designer.handle(JSON.generate('action' => 'plan', 'model' => 'other', 'doc' => plan_doc))
 assert(bad[:success] == false && bad[:message].include?('Model đã đổi'), 'A request for another model must be refused')
@@ -55,4 +75,4 @@ assert(bad[:success] == false, 'Unknown action must be refused')
 ok = s::Designer.handle(JSON.generate('action' => 'plan', 'model' => m.object_id.to_s, 'doc' => plan_doc))
 assert(ok[:success] && ok[:plan]['sheets'].flatten.length == 2, 'A valid plan request must succeed')
 assert(s::Designer.handle('not json')[:success] == false, 'Bad JSON must be refused')
-puts 'PASS: designer dialog back end — stored document rebuilt and kept on refusal, plan with ISO/manual margins, scale set, zones, auto text, request checks'
+puts 'PASS: designer dialog back end — stored document rebuilt and kept on refusal, plan with ISO/manual margins, scale set, zones, auto text, saved pages with hand edits, request checks'

@@ -29,6 +29,7 @@
     <div class="menu" data-menu="window"><button class="menu-title" type="button">Window</button><div class="menu-pop" role="menu">
       <div id="trayList"></div><hr><button data-cmd="trayReset" role="menuitem">Đặt lại Default Tray</button></div></div>
   </nav>
+  <span id="unsaved" hidden title="Bấm File › Save (Ctrl+S) để giữ bố cục cho lần mở sau">● Chưa lưu</span>
   <span id="stale" hidden>Đã đổi thiết lập: bấm Dàn tự động để áp dụng.</span>
   <button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button>
 </div>
@@ -121,6 +122,12 @@
   <label class="check"><input id="dims" type="checkbox" class="vgd-switch-input">Thêm dim tổng trong LayOut</label>
   <p class="hint">Kiểu vẽ lấy ở SketchUp Model › Render.</p>
   <div class="modal-foot"><button id="exportCancel">Cancel</button><button id="export" class="primary" disabled>Export</button></div>
+</div></div>
+<!-- Asked before an auto layout replaces pages edited by hand. -->
+<div id="replanDlg" class="modal" hidden><div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="replanTitle" aria-describedby="replanText">
+  <h2 id="replanTitle">Dàn tự động lại?</h2>
+  <p id="replanText">Các trang sẽ được dàn lại từ đầu. Những gì đã chỉnh tay trên trang (vị trí và tỷ lệ view, trang thêm, view đã cắt/dán) sẽ bị bỏ. Thiết lập giấy, vùng chừa và tên trang được giữ.</p>
+  <div class="modal-foot"><button id="replanCancel">Cancel</button><button id="replanOk" class="primary">Dàn lại</button></div>
 </div></div>
 <script src="../vgd-theme/vgd-theme.js"></script><script src="vendor/three.min.js"></script><script src="ortho.js"></script><script src="viewer.js"></script><script src="dock.js"></script><script src="sheet_ops.js"></script><script src="designer.js"></script>
 </body></html>

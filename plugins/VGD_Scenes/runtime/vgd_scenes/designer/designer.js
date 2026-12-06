@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const PX_PER_MM = 96 / 25.4;          // LayOut shows 100% as real size on a 96 dpi screen
   const ZOOM_MIN = 0.4, ZOOM_MAX = 12;  // pixels per paper mm
   let state = null, plan = null, page = 0, stale = false, busy = false, exported = false;
+  let edited = false, unsaved = false;  // edited: pages changed by hand since the auto layout; unsaved: changes not yet saved in the model
   let names = [], autos = [];           // per page: name typed by hand, automatic name from the last plan
   let zones = [], selected = null;      // selected: { type: 'view', id } or { type: 'zone', index }
   let clip = null;                      // Edit > Cut: { type: 'view', entry } or { type: 'zone', zone }
@@ -48,7 +49,10 @@ document.addEventListener('DOMContentLoaded', () => {
     Object.entries(can).forEach(([cmd, ok]) => cmdButtons(cmd).forEach(button => { button.disabled = !ok; }));
     $('export').disabled = busy || !plan || stale;
   }
-  function markStale() { if (plan) { stale = true; $('stale').hidden = false; } exported = false; drawStage(); }
+  function markStale() { if (plan) { stale = true; $('stale').hidden = false; } exported = false; dirty(); drawStage(); }
+  function dirty() { unsaved = true; $('unsaved').hidden = false; }
+  function saved() { unsaved = false; $('unsaved').hidden = true; }
+  function handEdit() { edited = true; exported = false; dirty(); }
 
   function applyDoc(doc) {
     $('paper').value = doc.paper; $('scaleSet').value = doc.scale_set; $('onePer').checked = doc.one_per_sheet;
@@ -214,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const up = () => {
       box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up);
-      if (moved) { if (what.type === 'zone') { drawZones(); markStale(); } else drawStage(); }
+      if (moved) { if (what.type === 'zone') { drawZones(); markStale(); } else { handEdit(); drawStage(); } }
       else if (first) drawStage();
     };
     box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
@@ -264,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
   [['mx', 'x'], ['my', 'y'], ['mw', 'w'], ['mh', 'h']].forEach(([id, key]) => $(id).addEventListener('change', () => {
     const item = selectedItem(); if (!item) return;
     item[key] = Number($(id).value) || 0;
-    if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
+    if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); handEdit(); drawStage(); }
   }));
 
   // ---- Pages panel: list rows (double-click renames, as in LayOut) or thumbnails.
@@ -297,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     input.setAttribute('aria-label', 'Tên trang ' + (index + 1));
     card.replaceChildren(input); input.focus(); input.select();
     let done = false;
-    const finish = keep => { if (done) return; done = true; if (keep) { while (names.length <= index) names.push(''); names[index] = input.value.trim(); } drawStage(); };
+    const finish = keep => { if (done) return; done = true; if (keep && input.value.trim() !== (names[index] || '')) { while (names.length <= index) names.push(''); names[index] = input.value.trim(); dirty(); } drawStage(); };
     input.addEventListener('keydown', event => { event.stopPropagation(); if (event.key === 'Enter') finish(true); else if (event.key === 'Escape') finish(false); });
     input.addEventListener('blur', () => finish(true));
     input.addEventListener('click', event => event.stopPropagation());
@@ -317,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const out = VGDSheetOps[op](plan, names, page, ...args);
       autos = VGDSheetOps[op](plan, autos, page, ...args).names;
-      plan = out.plan; names = out.names; page = out.page; selected = null; exported = false;
+      plan = out.plan; names = out.names; page = out.page; selected = null; handEdit();
       drawStage();
     } catch (error) { status(error.message, true); }
   }
@@ -340,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const denominator = Number($('vScale').value), pad = plan.pad_model_mm || 450, paper = paperSize();
     entry.scale = denominator; entry.w = Math.round((entry.extent_mm[0] + 2 * pad) / denominator * 100) / 100; entry.h = Math.round((entry.extent_mm[1] + 2 * pad) / denominator * 100) / 100;
     if (entry.w > paper[0] || entry.h > paper[1]) status(entry.label + ': ở 1:' + denominator + ' không vừa khổ giấy.', true);
-    clampEntry(entry); drawStage();
+    clampEntry(entry); handEdit(); drawStage();
   });
 
   // ---- Document Setup › Auto-Text: one name per page (the same names as the Pages panel).
@@ -352,12 +356,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const label = document.createElement('label'), input = document.createElement('input');
       label.append(document.createTextNode('<PageName> trang ' + (index + 1))); input.maxLength = 80; input.placeholder = autos[index] || 'Trang ' + (index + 1);
       input.value = names[index] || '';
-      input.addEventListener('change', () => { while (names.length <= index) names.push(''); names[index] = input.value.trim(); drawPages(); });
+      input.addEventListener('change', () => { while (names.length <= index) names.push(''); names[index] = input.value.trim(); dirty(); drawPages(); });
       label.append(input); box.append(label);
     });
   }
-  function showPlan(next) {
-    plan = next; stale = false; $('stale').hidden = true; page = 0; selected = null; exported = false;
+  // fromSave: pages saved earlier, possibly edited by hand, so a new auto layout asks first.
+  function showPlan(next, fromSave) {
+    plan = next; stale = !!fromSave && next.paper !== $('paper').value; $('stale').hidden = !stale; page = 0; selected = null; exported = false; edited = !!fromSave;
     names = (next.typed_names || []).slice(0, next.sheets.length); while (names.length < next.sheets.length) names.push('');
     autos = next.sheets.map((sheet, index) => (next.texts && next.texts[index] && next.texts[index].page_name) || '');
     drawStage();
@@ -369,7 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const paper = paperSize(), m = margins(), left = m.left, top = m.top, right = paper[0] - m.right, bottom = paper[1] - m.bottom;
     if (kind === 'Left') item.x = left; else if (kind === 'Right') item.x = right - item.w; else if (kind === 'Hcenter') item.x = (left + right - item.w) / 2;
     else if (kind === 'Top') item.y = top; else if (kind === 'Bottom') item.y = bottom - item.h; else if (kind === 'Vcenter') item.y = (top + bottom - item.h) / 2;
-    if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
+    if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); handEdit(); drawStage(); }
   }
 
   // ---- Edit: Cut, Paste, Delete. A view taken off the drawing can be pasted on any page; a scene stays on the drawing once.
@@ -380,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       try {
         const out = VGDSheetOps.removeView(plan, page, selected.id);
-        plan = out.plan; selected = null; exported = false; if (keep) clip = { type: 'view', entry: out.entry };
+        plan = out.plan; selected = null; handEdit(); if (keep) clip = { type: 'view', entry: out.entry };
       } catch (error) { status(error.message, true); }
     }
     drawStage();
@@ -393,14 +398,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     try {
       plan = VGDSheetOps.pasteView(plan, page, clip.entry, paperSize()).plan;
-      selected = { type: 'view', id: clip.entry.id }; clip = null; exported = false; drawStage();
+      selected = { type: 'view', id: clip.entry.id }; clip = null; handEdit(); drawStage();
     } catch (error) { status(error.message, true); }
   }
 
   // ---- Dialogs: Document Setup (sections on the left) and Export.
   function openModal(id) { closeMenus(); $(id).hidden = false; const first = $(id).querySelector('select, input, button'); if (first) first.focus(); }
   function closeModal(id) { $(id).hidden = true; }
-  const openModalId = () => ['setupDlg', 'exportDlg'].find(id => !$(id).hidden);
+  const openModalId = () => ['setupDlg', 'exportDlg', 'replanDlg'].find(id => !$(id).hidden);
+  $('replanCancel').addEventListener('click', () => closeModal('replanDlg'));
+  $('replanOk').addEventListener('click', () => { closeModal('replanDlg'); send('plan', { doc: collectDoc() }); });
   document.querySelectorAll('.setup-nav [data-sec]').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('.setup-nav [data-sec]').forEach(other => { other.classList.toggle('on', other === tab); other.setAttribute('aria-selected', String(other === tab)); });
     document.querySelectorAll('.setup-body [data-sec]').forEach(section => { section.hidden = section.dataset.sec !== tab.dataset.sec; });
@@ -418,7 +425,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const zoomBy = factor => { zoomK = Math.min(Math.max(currentK() * factor, ZOOM_MIN), ZOOM_MAX); drawStage(); };
   const COMMANDS = {
     setup: () => openModal('setupDlg'),
-    save: () => send('save', { doc: collectDoc() }),
+    save: () => send('save', { doc: collectDoc(), plan }),
     export: () => { if (stale) { status('Đã đổi thiết lập: bấm Dàn tự động trước khi xuất.', true); return; } if (plan) openModal('exportDlg'); },
     openPdf: () => send('open', { what: 'pdf' }),
     openLayout: () => send('open', { what: 'layout' }),
@@ -426,7 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selectNone: () => { selected = null; drawStage(); },
     zoomIn: () => zoomBy(1.25), zoomOut: () => zoomBy(1 / 1.25), zoomFit: () => { zoomK = null; drawStage(); }, zoom100: () => { zoomK = PX_PER_MM; drawStage(); },
     margins: () => { showMargins = !showMargins; cmdButtons('margins').forEach(button => button.setAttribute('aria-checked', String(showMargins))); drawStage(); },
-    plan: () => send('plan', { doc: collectDoc() }),
+    plan: () => { if (plan && edited) openModal('replanDlg'); else send('plan', { doc: collectDoc() }); },
     addPage: () => pageEdit('addPage'), deletePage: () => pageEdit('deletePage'),
     pageUp: () => pageEdit('movePage', -1), pageDown: () => pageEdit('movePage', 1),
     prevPage: () => goPage(page - 1), nextPage: () => goPage(page + 1),
@@ -476,7 +483,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (key.startsWith('arrow') && selectedItem()) {
       const item = selectedItem(), step = event.shiftKey ? 10 : 1;
       item.x += key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0; item.y += key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
-      if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); drawStage(); }
+      if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); handEdit(); drawStage(); }
       event.preventDefault();
     }
   });
@@ -557,7 +564,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event === 'state') {
       state = data; $('paper').replaceChildren(...Object.keys(data.papers).map(key => new Option(key.replace('_L', ' ngang').replace('_P', ' đứng'), key)));
       views = {}; geoms = {}; requested.clear(); clip = null; if (window.VGDViewer) VGDViewer.clear();
-      plan = null; selected = null; applyDoc(data.doc); drawStage(); status('Chọn scene rồi bấm Dàn tự động.'); return;
+      plan = null; selected = null; edited = false; stale = false; $('stale').hidden = true; applyDoc(data.doc); saved();
+      if (data.plan) { showPlan(data.plan, true); status('Đã mở bố cục đã lưu: ' + data.plan.sheets.length + ' trang.'); }
+      else { drawStage(); status(data.plan_warning || 'Chọn scene rồi bấm Dàn tự động.', !!data.plan_warning); }
+      return;
     }
     if (data && data.views) {
       Object.assign(views, data.views); Object.assign(geoms, data.geoms || {});
@@ -565,7 +575,8 @@ document.addEventListener('DOMContentLoaded', () => {
       clearTimeout(redrawTimer); redrawTimer = setTimeout(() => { drawStage(); if (ui.scenes === 'thumb') drawScenes(); }, 30); return;
     }
     busy = false;
-    if (data && data.plan) showPlan(data.plan);
+    if (data && data.plan) { showPlan(data.plan); dirty(); }
+    if (data && data.saved) saved();
     if (data && data.sheet) exported = true;
     status(data && data.message, !(data && data.success)); enable();
   } };

@@ -6,6 +6,7 @@ module VGD
     # SheetBuilder. The document is kept in the model; the plan is rebuilt by SheetLayout, so the dialog never decides geometry.
     module Designer
       ATTRIBUTE = 'layout_doc'
+      PLAN_ATTRIBUTE = 'layout_plan'   # the pages as last saved, hand edits included
 
       def self.load(model)
         LayoutDoc.sanitize_doc(JSON.parse(model.get_attribute(DICT, ATTRIBUTE, '{}')))
@@ -13,23 +14,50 @@ module VGD
         LayoutDoc.default_doc
       end
 
-      def self.save(model, raw)
+      # Saves the settings and, when given, the pages as they are on screen (checked like an export), so the next opening shows them.
+      def self.save(model, raw, raw_plan = nil)
         doc = LayoutDoc.sanitize_doc(raw)
+        plan = raw_plan && keep_pad(SheetLayout.sanitize(model, raw_plan), raw_plan)
         model.start_operation('VGD Layout: lưu bố cục', true)
         model.set_attribute(DICT, ATTRIBUTE, JSON.generate(doc))
+        model.set_attribute(DICT, PLAN_ATTRIBUTE, plan ? JSON.generate(plan) : '')
         model.commit_operation
-        { success: true, doc: doc, message: 'Đã lưu bố cục trong file SketchUp.' }
+        { success: true, saved: true, doc: doc, message: plan ? "Đã lưu bố cục #{plan['sheets'].length} trang trong file SketchUp." : 'Đã lưu thiết lập trong file SketchUp (chưa có trang).' }
       rescue StandardError
         model.abort_operation
         raise
       end
 
+      # The saved pages, checked again against the scenes now in the model. Returns [plan or nil, warning or nil].
+      def self.saved_plan(model, doc)
+        text = model.get_attribute(DICT, PLAN_ATTRIBUTE, '').to_s
+        return [nil, nil] if text.empty?
+        raw = JSON.parse(text)
+        [with_texts(model, doc, keep_pad(SheetLayout.sanitize(model, raw), raw)), nil]
+      rescue StandardError => e
+        [nil, "Bố cục đã lưu không mở được (#{e.message}). Hãy dàn tự động lại."]
+      end
+
+      def self.keep_pad(plan, raw)
+        pad = raw['pad_model_mm']
+        plan['pad_model_mm'] = pad.to_f if pad.is_a?(Numeric) && pad.finite? && pad >= 0 && pad <= 5000
+        plan
+      end
+
+      def self.with_texts(model, doc, plan)
+        names = SceneStore.list(model).to_h { |scene| [scene[:id], scene[:group]] }
+        plan['texts'] = LayoutDoc.sheet_texts(doc, model.path, plan['sheets'].map { |sheet| names[sheet.first && sheet.first['id']] })
+        plan['typed_names'] = doc['page_names']
+        plan
+      end
+
       def self.state(model)
         doc = load(model)
+        plan, plan_warning = saved_plan(model, doc)
         scenes = SceneStore.list(model).select { |scene| scene[:owned] }
         { model: model.object_id.to_s, title: model.title.empty? ? 'Model chưa lưu' : model.title, doc: doc, scenes: scenes,
           papers: ScalePlan::PAPERS.transform_values { |size| size.map(&:to_f) }, presets: LayoutDoc::MARGIN_PRESETS,
-          needs_save: model.path.to_s.empty?, save_reminder: LayoutDoc::SAVE_REMINDER }
+          needs_save: model.path.to_s.empty?, save_reminder: LayoutDoc::SAVE_REMINDER, plan: plan, plan_warning: plan_warning }
       end
 
       # Plan for the scenes of the document, inside the margins, with the views that touch a free-space zone named.
@@ -38,9 +66,7 @@ module VGD
         items = SheetLayout.items(model, doc['ids'])
         options = options_of(doc)
         plan = SheetLayout.plan(items, options)
-        names = SceneStore.list(model).to_h { |scene| [scene[:id], scene[:group]] }
-        plan['texts'] = LayoutDoc.sheet_texts(doc, model.path, plan['sheets'].map { |sheet| names[sheet.first && sheet.first['id']] })
-        plan['typed_names'] = doc['page_names']
+        with_texts(model, doc, plan)
         plan['warnings'] += plan['sheets'].each_with_index.flat_map do |sheet, index|
           hit = LayoutDoc.overlapping(sheet, doc['zones'])
           hit.empty? ? [] : ["Trang #{index + 1}: #{hit.join(', ')} chạm vùng chừa."]
@@ -79,7 +105,7 @@ module VGD
           raise ArgumentError, 'Model đã đổi. Mở lại Layout.' unless data['model'].to_s == model.object_id.to_s
           case data['action']
           when 'plan' then Designer.plan(model, data['doc'])
-          when 'save' then Designer.save(model, data['doc'])
+          when 'save' then Designer.save(model, data['doc'], data['plan'])
           when 'geometry'
             found = DesignerScene.scenes(model, data['ids'])
             { success: true, views: found['views'], geoms: found['geoms'], warnings: found['warnings'] }

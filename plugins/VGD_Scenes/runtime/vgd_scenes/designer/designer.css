@@ -35,6 +35,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 .menu-pop label{margin:0;padding:3px 10px;justify-content:flex-start}
 .menu-note{margin:4px 10px;font-size:11px;color:var(--vgd-muted)}
 #stale{color:var(--vgd-danger);font-size:11px;margin-right:6px}
+#unsaved{color:var(--vgd-accent-strong);font-size:11px;font-weight:700;margin-right:6px}
+#replanText{margin:0 0 4px;line-height:1.45}
 .vgd-theme-btn{width:24px;height:24px;min-width:24px;min-height:24px;font-size:12px}
 
 /* Main toolbar */
