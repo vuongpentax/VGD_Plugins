@@ -75,4 +75,7 @@ assert(bad[:success] == false, 'Unknown action must be refused')
 ok = s::Designer.handle(JSON.generate('action' => 'plan', 'model' => m.object_id.to_s, 'doc' => plan_doc))
 assert(ok[:success] && ok[:plan]['sheets'].flatten.length == 2, 'A valid plan request must succeed')
 assert(s::Designer.handle('not json')[:success] == false, 'Bad JSON must be refused')
-puts 'PASS: designer dialog back end — stored document rebuilt and kept on refusal, plan with ISO/manual margins, scale set, zones, auto text, saved pages with hand edits, request checks'
+item = s::Designer.handle(JSON.generate('action' => 'item', 'model' => m.object_id.to_s, 'id' => ids[1]))
+assert(item[:success] && item[:item]['id'] == ids[1] && item[:item]['extent_mm'].length == 2 && item[:item]['label'], 'The item request gives one scene for a view frame')
+assert(s::Designer.handle(JSON.generate('action' => 'item', 'model' => m.object_id.to_s, 'id' => '999999'))[:success] == false, 'A missing scene must be refused')
+puts 'PASS: designer dialog back end — stored document rebuilt and kept on refusal, plan with ISO/manual margins, scale set, zones, auto text, saved pages with hand edits, scene item for a frame, request checks'

@@ -113,7 +113,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 .view-box:hover{border-color:var(--vgd-accent)}
 .view-box .tag{position:relative;opacity:.7}
 .sel{outline:1px solid var(--vgd-accent-strong);outline-offset:0;border-color:var(--vgd-accent-strong)}
-.sel::after{content:"";position:absolute;inset:-1px;pointer-events:none;background:linear-gradient(var(--vgd-accent-strong),var(--vgd-accent-strong)) 0 0/6px 6px no-repeat,linear-gradient(var(--vgd-accent-strong),var(--vgd-accent-strong)) 100% 0/6px 6px no-repeat,linear-gradient(var(--vgd-accent-strong),var(--vgd-accent-strong)) 0 100%/6px 6px no-repeat,linear-gradient(var(--vgd-accent-strong),var(--vgd-accent-strong)) 100% 100%/6px 6px no-repeat}
+.handle{position:absolute;width:8px;height:8px;background:var(--vgd-accent-strong);border:1px solid var(--vgd-paper);z-index:2;touch-action:none}
+.handle.nw{left:0;top:0;cursor:nwse-resize}.handle.ne{right:0;top:0;cursor:nesw-resize}.handle.sw{left:0;bottom:0;cursor:nesw-resize}.handle.se{right:0;bottom:0;cursor:nwse-resize}
 .tool-select .view-box,.tool-select .zone-box{cursor:move}
 .obj{position:absolute;border:1px solid var(--vgd-paper-ink);background:rgba(17,34,51,.08);pointer-events:none}
 

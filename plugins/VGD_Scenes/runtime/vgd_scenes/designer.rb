@@ -109,6 +109,9 @@ module VGD
           when 'geometry'
             found = DesignerScene.scenes(model, data['ids'])
             { success: true, views: found['views'], geoms: found['geoms'], warnings: found['warnings'] }
+          when 'item'
+            # One scene's data for a view frame (Layout: double-click a view to show another scene).
+            { success: true, item: SheetLayout.items(model, [data['id'].to_s]).first, message: 'Đã đổi scene của view.' }
           when 'export' then Scenes.sheet_export(model, data.merge('use_title_block' => false))
           when 'open'
             Scenes.sheet_open(data['what'])

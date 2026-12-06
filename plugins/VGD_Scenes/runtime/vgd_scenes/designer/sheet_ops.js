@@ -67,5 +67,25 @@
     return { plan: next };
   }
 
-  return { MAX_PAGES: MAX_PAGES, addPage: addPage, deletePage: deletePage, movePage: movePage, removeView: removeView, pasteView: pasteView };
+  // A frame dragged by one corner ('nw', 'ne', 'sw', 'se') by dx, dy paper mm: the opposite corner stays put,
+  // the size stays at least `min` mm and the frame stays on the paper. Returns { x, y, w, h } rounded to 0.1 mm.
+  function resizeBox(box, corner, dx, dy, min, paper) {
+    var left = box.x, top = box.y, right = box.x + box.w, bottom = box.y + box.h;
+    if (corner.indexOf('w') >= 0) left = Math.min(Math.max(0, left + dx), right - min); else right = Math.max(Math.min(paper[0], right + dx), left + min);
+    if (corner.indexOf('n') >= 0) top = Math.min(Math.max(0, top + dy), bottom - min); else bottom = Math.max(Math.min(paper[1], bottom + dy), top + min);
+    var r = function (v) { return Math.round(v * 10) / 10; };
+    return { x: r(left), y: r(top), w: r(right - left), h: r(bottom - top) };
+  }
+
+  // Shows another scene in a view frame, as LayOut's scene list for a viewport: the frame and scale stay, the scene changes.
+  function swapScene(plan, index, id, item) {
+    check(plan, index);
+    if (item.id !== id && plan.sheets.some(function (sheet) { return sheet.some(function (e) { return e.id === item.id; }); })) throw new Error(item.label + ' đã có trên bản vẽ.');
+    var next = copy(plan), entry = next.sheets[index].find(function (e) { return e.id === id; });
+    if (!entry) throw new Error('View không có trên trang này.');
+    ['id', 'name', 'role', 'label', 'extent_mm'].forEach(function (key) { entry[key] = item[key]; });
+    return { plan: next };
+  }
+
+  return { resizeBox: resizeBox, swapScene: swapScene, MAX_PAGES: MAX_PAGES, addPage: addPage, deletePage: deletePage, movePage: movePage, removeView: removeView, pasteView: pasteView };
 });

@@ -11,6 +11,7 @@
       <hr><button data-cmd="export" role="menuitem">Export (LayOut + PDF)…</button>
       <button data-cmd="openPdf" role="menuitem">Mở PDF vừa xuất</button><button data-cmd="openLayout" role="menuitem">Mở trong LayOut</button></div></div>
     <div class="menu" data-menu="edit"><button class="menu-title" type="button">Edit</button><div class="menu-pop" role="menu">
+      <button data-cmd="undo" role="menuitem">Undo<kbd>Ctrl+Z</kbd></button><button data-cmd="redo" role="menuitem">Redo<kbd>Ctrl+Y</kbd></button><hr>
       <button data-cmd="cut" role="menuitem">Cut<kbd>Ctrl+X</kbd></button><button data-cmd="paste" role="menuitem">Paste<kbd>Ctrl+V</kbd></button>
       <button data-cmd="delete" role="menuitem">Delete<kbd>Delete</kbd></button><hr><button data-cmd="selectNone" role="menuitem">Select None<kbd>Esc</kbd></button></div></div>
     <div class="menu" data-menu="view"><button class="menu-title" type="button">View</button><div class="menu-pop" role="menu">
@@ -122,6 +123,13 @@
   <label class="check"><input id="dims" type="checkbox" class="vgd-switch-input">Thêm dim tổng trong LayOut</label>
   <p class="hint">Kiểu vẽ lấy ở SketchUp Model › Render.</p>
   <div class="modal-foot"><button id="exportCancel">Cancel</button><button id="export" class="primary" disabled>Export</button></div>
+</div></div>
+<!-- Double-click a view: another scene in the same frame, as LayOut's scene list for a viewport. -->
+<div id="sceneDlg" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sceneTitle">
+  <h2 id="sceneTitle">Scene của view</h2>
+  <label>Scene<select id="swapScene"></select></label>
+  <p class="hint">Khung và tỷ lệ giữ nguyên. Scene đã có trên bản vẽ không chọn được.</p>
+  <div class="modal-foot"><button id="swapCancel">Cancel</button><button id="swapOk" class="primary">OK</button></div>
 </div></div>
 <!-- Asked before an auto layout replaces pages edited by hand. -->
 <div id="replanDlg" class="modal" hidden><div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="replanTitle" aria-describedby="replanText">

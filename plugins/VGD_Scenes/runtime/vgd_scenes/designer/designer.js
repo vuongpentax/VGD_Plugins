@@ -9,7 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const PX_PER_MM = 96 / 25.4;          // LayOut shows 100% as real size on a 96 dpi screen
   const ZOOM_MIN = 0.4, ZOOM_MAX = 12;  // pixels per paper mm
   let state = null, plan = null, page = 0, stale = false, busy = false, exported = false;
-  let edited = false, unsaved = false;  // edited: pages changed by hand since the auto layout; unsaved: changes not yet saved in the model
+  let edited = false, unsaved = false;
+  let history = [], at = -1, swapping = null;   // Undo/Redo snapshots of the pages; swapping: the view whose scene is being changed  // edited: pages changed by hand since the auto layout; unsaved: changes not yet saved in the model
   let names = [], autos = [];           // per page: name typed by hand, automatic name from the last plan
   let zones = [], selected = null;      // selected: { type: 'view', id } or { type: 'zone', index }
   let clip = null;                      // Edit > Cut: { type: 'view', entry } or { type: 'zone', zone }
@@ -40,6 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function enable() {
     const item = selectedItem(), many = plan ? plan.sheets.length : 0;
     const can = {
+      undo: at > 0, redo: at < history.length - 1,
       plan: !busy && !!state && selectedIds().length > 0, save: !busy && !!state, setup: !!state, export: !!plan && !stale,
       openPdf: exported && !busy, openLayout: exported && !busy, cut: !!item, delete: !!item, paste: !!clip && (clip.type === 'zone' || !!plan), selectNone: !!selected,
       addPage: !!plan && many < VGDSheetOps.MAX_PAGES, deletePage: many > 1, pageUp: !!plan && page > 0, pageDown: !!plan && page < many - 1,
@@ -50,7 +52,23 @@ document.addEventListener('DOMContentLoaded', () => {
     $('export').disabled = busy || !plan || stale;
   }
   function markStale() { if (plan) { stale = true; $('stale').hidden = false; } exported = false; dirty(); drawStage(); }
-  function dirty() { unsaved = true; $('unsaved').hidden = false; }
+  function dirty() { unsaved = true; $('unsaved').hidden = false; commit(); }
+  // ---- Undo/Redo (Edit menu): snapshots of the pages, names and zones after each change, at most 60.
+  const snapshot = () => JSON.stringify({ plan, names, page, zones, edited });
+  function commit() {
+    const now = snapshot(); if (history[at] === now) return;
+    history = history.slice(0, at + 1); history.push(now);
+    if (history.length > 60) history.shift();
+    at = history.length - 1;
+  }
+  function resetHistory() { history = [snapshot()]; at = 0; }
+  function restore(index) {
+    if (index < 0 || index >= history.length) return;
+    at = index; const data = JSON.parse(history[at]);
+    plan = data.plan; names = data.names; page = data.page; zones = data.zones; edited = data.edited;
+    selected = null; exported = false; unsaved = true; $('unsaved').hidden = false;
+    drawZones(); drawStage();
+  }
   function saved() { unsaved = false; $('unsaved').hidden = true; }
   function handEdit() { edited = true; exported = false; dirty(); }
 
@@ -167,11 +185,13 @@ document.addEventListener('DOMContentLoaded', () => {
     zones.forEach((zone, index) => {
       const box = document.createElement('div'); box.className = 'zone-box' + (list.some(entry => overlap(entry, zone)) ? ' warn' : '') + (selected && selected.type === 'zone' && selected.index === index ? ' sel' : ''); box.textContent = zone.name;
       place(box, zone, k); stage.append(box);
+      if (box.classList.contains('sel')) addHandles(box, { type: 'zone', index }, zone, k);
       box.addEventListener('pointerdown', event => pick(event, { type: 'zone', index }, zone, box, k));
     });
     list.forEach(entry => {
       const box = document.createElement('div'); box.className = 'view-box' + (selected && selected.type === 'view' && selected.id === entry.id ? ' sel' : ''); box.textContent = entry.label + ' 1:' + entry.scale;
-      place(box, entry, k); stage.append(box);
+      box.dataset.id = entry.id; place(box, entry, k); stage.append(box);
+      if (box.classList.contains('sel')) addHandles(box, { type: 'view', id: entry.id }, entry, k);
       if (!drawModel(box, entry)) try {
         const rect = VGDOrtho.objectRect(entry), obj = document.createElement('div'); obj.className = 'obj';
         obj.style.left = (rect.x - entry.x) * k + 'px'; obj.style.top = (rect.y - entry.y) * k + 'px'; obj.style.width = rect.w * k + 'px'; obj.style.height = rect.h * k + 'px'; box.append(obj);
@@ -209,7 +229,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tool !== 'select' || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation(); box.setPointerCapture(event.pointerId);
     const first = !(selected && JSON.stringify(selected) === JSON.stringify(what));
-    selected = what; document.querySelectorAll('#stage .sel').forEach(el => el.classList.remove('sel')); box.classList.add('sel'); drawMeasure(); drawViewTray(); enable();
+    if (first) {
+      document.querySelectorAll('#stage .sel').forEach(el => el.classList.remove('sel')); document.querySelectorAll('#stage .handle').forEach(el => el.remove());
+      selected = what; box.classList.add('sel'); addHandles(box, what, item, k); drawMeasure(); drawViewTray(); enable();
+    }
     const sx = event.clientX, sy = event.clientY, bx = item.x, by = item.y; let moved = false;
     const clamp = what.type === 'zone' ? () => clampZone(item) : () => clampEntry(item);
     const move = e => {
@@ -219,10 +242,50 @@ document.addEventListener('DOMContentLoaded', () => {
     const up = () => {
       box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); box.removeEventListener('pointercancel', up);
       if (moved) { if (what.type === 'zone') { drawZones(); markStale(); } else { handEdit(); drawStage(); } }
-      else if (first) drawStage();
     };
     box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
   }
+  // Corner handles of the selection: drag to resize the frame (the model keeps its scale, as Preserve Scale on Resize).
+  function addHandles(box, what, item, k) {
+    ['nw', 'ne', 'sw', 'se'].forEach(corner => {
+      const handle = document.createElement('i'); handle.className = 'handle ' + corner; handle.title = 'Kéo để đổi cỡ khung';
+      handle.addEventListener('pointerdown', event => resize(event, corner, what, item, box, k));
+      box.append(handle);
+    });
+  }
+  function resize(event, corner, what, item, box, k) {
+    if (tool !== 'select' || event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation(); event.target.setPointerCapture(event.pointerId);
+    const handle = event.target, sx = event.clientX, sy = event.clientY, start = { x: item.x, y: item.y, w: item.w, h: item.h };
+    const min = what.type === 'zone' ? 5 : 10;
+    const move = e => { Object.assign(item, VGDSheetOps.resizeBox(start, corner, (e.clientX - sx) / k, (e.clientY - sy) / k, min, paperSize())); place(box, item, k); drawMeasure(); };
+    const up = () => {
+      handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+      if (item.x === start.x && item.y === start.y && item.w === start.w && item.h === start.h) return;
+      if (what.type === 'zone') { drawZones(); markStale(); return; }
+      handEdit(); drawStage();
+      try {
+        const rect = VGDOrtho.objectRect(item);
+        if (rect.w > item.w + 0.05 || rect.h > item.h + 0.05) status(item.label + ': khung nhỏ hơn vật thể ở 1:' + item.scale + ', phần ngoài khung sẽ bị cắt.', true);
+      } catch (error) { /* no recorded size: nothing to compare */ }
+    };
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+  }
+  // Double-click a view: choose another scene for that frame.
+  $('stage').addEventListener('dblclick', event => {
+    const box = event.target.closest('.view-box'); if (!box || tool !== 'select' || !state) return;
+    const taken = new Set(plan.sheets.flat().map(entry => entry.id)), id = box.dataset.id;
+    const free = state.scenes.filter(scene => scene.id === id || !taken.has(scene.id));
+    if (free.length < 2) { status('Không còn scene nào chưa có trên bản vẽ.', true); return; }
+    $('swapScene').replaceChildren(...free.map(scene => new Option(scene.name, scene.id))); $('swapScene').value = id;
+    swapping = { page, id }; openModal('sceneDlg');
+  });
+  $('swapCancel').addEventListener('click', () => { swapping = null; closeModal('sceneDlg'); });
+  $('swapOk').addEventListener('click', () => {
+    closeModal('sceneDlg');
+    if (!swapping || $('swapScene').value === swapping.id) { swapping = null; return; }
+    send('item', { id: $('swapScene').value });
+  });
   function setTool(name) {
     tool = name;
     document.querySelectorAll('#tools [data-tool]').forEach(button => button.classList.toggle('active', button.dataset.tool === name));
@@ -405,7 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---- Dialogs: Document Setup (sections on the left) and Export.
   function openModal(id) { closeMenus(); $(id).hidden = false; const first = $(id).querySelector('select, input, button'); if (first) first.focus(); }
   function closeModal(id) { $(id).hidden = true; }
-  const openModalId = () => ['setupDlg', 'exportDlg', 'replanDlg'].find(id => !$(id).hidden);
+  const openModalId = () => ['setupDlg', 'exportDlg', 'replanDlg', 'sceneDlg'].find(id => !$(id).hidden);
   $('replanCancel').addEventListener('click', () => closeModal('replanDlg'));
   $('replanOk').addEventListener('click', () => { closeModal('replanDlg'); send('plan', { doc: collectDoc() }); });
   document.querySelectorAll('.setup-nav [data-sec]').forEach(tab => tab.addEventListener('click', () => {
@@ -430,6 +493,7 @@ document.addEventListener('DOMContentLoaded', () => {
     openPdf: () => send('open', { what: 'pdf' }),
     openLayout: () => send('open', { what: 'layout' }),
     cut: () => takeSelected(true), paste, delete: () => takeSelected(false),
+    undo: () => restore(at - 1), redo: () => restore(at + 1),
     selectNone: () => { selected = null; drawStage(); },
     zoomIn: () => zoomBy(1.25), zoomOut: () => zoomBy(1 / 1.25), zoomFit: () => { zoomK = null; drawStage(); }, zoom100: () => { zoomK = PX_PER_MM; drawStage(); },
     margins: () => { showMargins = !showMargins; cmdButtons('margins').forEach(button => button.setAttribute('aria-checked', String(showMargins))); drawStage(); },
@@ -469,7 +533,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (event.ctrlKey || event.metaKey) {
-      const cmd = { s: 'save', x: 'cut', v: 'paste' }[key];
+      const cmd = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : { s: 'save', x: 'cut', v: 'paste', y: 'redo' }[key];
       if (!cmd || (typing && cmd !== 'save') || openModalId()) return;
       event.preventDefault(); const button = cmdButtons(cmd)[0]; if (button && !button.disabled) run(cmd);
       return;
@@ -565,8 +629,10 @@ document.addEventListener('DOMContentLoaded', () => {
       state = data; $('paper').replaceChildren(...Object.keys(data.papers).map(key => new Option(key.replace('_L', ' ngang').replace('_P', ' đứng'), key)));
       views = {}; geoms = {}; requested.clear(); clip = null; if (window.VGDViewer) VGDViewer.clear();
       plan = null; selected = null; edited = false; stale = false; $('stale').hidden = true; applyDoc(data.doc); saved();
+      swapping = null;
       if (data.plan) { showPlan(data.plan, true); status('Đã mở bố cục đã lưu: ' + data.plan.sheets.length + ' trang.'); }
       else { drawStage(); status(data.plan_warning || 'Chọn scene rồi bấm Dàn tự động.', !!data.plan_warning); }
+      resetHistory(); enable();
       return;
     }
     if (data && data.views) {
@@ -577,6 +643,14 @@ document.addEventListener('DOMContentLoaded', () => {
     busy = false;
     if (data && data.plan) { showPlan(data.plan); dirty(); }
     if (data && data.saved) saved();
+    if (data && data.item && swapping) {
+      try {
+        plan = VGDSheetOps.swapScene(plan, swapping.page, swapping.id, data.item).plan;
+        if (swapping.page === page) selected = { type: 'view', id: data.item.id };
+        handEdit(); drawStage();
+      } catch (error) { data = { success: false, message: error.message }; }
+      swapping = null;
+    } else if (!(data && data.success)) swapping = null;
     if (data && data.sheet) exported = true;
     status(data && data.message, !(data && data.success)); enable();
   } };
