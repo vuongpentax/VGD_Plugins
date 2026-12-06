@@ -19,6 +19,62 @@ module VGD
       ZONE_MIN_MM = 5.0
       ZONES_MAX = 20
 
+      PAPERS = %w[A4_L A4_P A3_L A3_P A2_L A2_P A1_L A1_P].freeze
+      RENDERS = %w[vector hybrid raster].freeze
+      DOC_VERSION = 1
+      IDS_MAX = 200
+      PAGE_NAMES_MAX = 20
+
+      # The document stored in the model: everything the Designer dialog edits except the plan itself.
+      def self.default_doc
+        { 'v' => DOC_VERSION, 'paper' => 'A3_L', 'margins' => preset('iso'), 'scale_set' => 'practical', 'one_per_sheet' => false,
+          'zones' => [], 'ids' => [], 'project' => '', 'page_names' => [], 'name' => '', 'pdf' => true, 'dims' => false, 'render' => 'vector' }
+      end
+
+      # Rebuilds a document from untrusted data (the dialog, or a model written by another version): unknown keys are dropped,
+      # missing ones take the default, bad values raise.
+      def self.sanitize_doc(raw)
+        raise ArgumentError, 'Bố cục không hợp lệ.' unless raw.is_a?(Hash)
+        doc = default_doc
+        if raw.key?('paper')
+          raise ArgumentError, 'Khổ giấy không hợp lệ.' unless PAPERS.include?(raw['paper'])
+          doc['paper'] = raw['paper']
+        end
+        doc['margins'] = margins(raw['margins']) if raw.key?('margins')
+        if raw.key?('scale_set')
+          scales(raw['scale_set'])
+          doc['scale_set'] = raw['scale_set']
+        end
+        %w[one_per_sheet pdf dims].each { |key| doc[key] = raw[key] == true if raw.key?(key) }
+        if raw.key?('render')
+          raise ArgumentError, 'Kiểu vẽ viewport không hợp lệ.' unless RENDERS.include?(raw['render'])
+          doc['render'] = raw['render']
+        end
+        paper = ScalePlan::PAPERS.fetch(doc['paper'])
+        doc['zones'] = sanitize_zones(raw['zones'], paper)
+        if raw.key?('ids')
+          raise ArgumentError, 'Danh sách scene không hợp lệ.' unless raw['ids'].is_a?(Array) && raw['ids'].length <= IDS_MAX
+          doc['ids'] = raw['ids'].map(&:to_s).uniq
+        end
+        doc['project'] = clean(raw['project'], PAGE_NAME_MAX)
+        doc['name'] = clean(raw['name'], PAGE_NAME_MAX)
+        if raw.key?('page_names')
+          raise ArgumentError, 'Tên trang không hợp lệ.' unless raw['page_names'].is_a?(Array) && raw['page_names'].length <= PAGE_NAMES_MAX
+          doc['page_names'] = raw['page_names'].map { |name| clean(name, PAGE_NAME_MAX) }
+        end
+        doc
+      end
+
+      # Auto text of every sheet: the file name unless typed by hand, "01/05", the page name typed for that sheet or the name of
+      # the object on it. groups: the object name of each sheet (may be nil).
+      def self.sheet_texts(doc, path, groups)
+        count = groups.length
+        groups.each_with_index.map do |group, index|
+          overrides = { 'project' => doc['project'].to_s, 'page_name' => doc['page_names'][index].to_s }
+          with_overrides(auto_values(path, index + 1, count, group), overrides)
+        end
+      end
+
       def self.number(value, label)
         result = Float(value)
         raise ArgumentError, "#{label} không hợp lệ." unless result.finite?

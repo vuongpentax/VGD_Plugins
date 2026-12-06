@@ -683,6 +683,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sheetPage').addEventListener('change', () => { sheetPage = Number($('sheetPage').value) || 0; sheetRender(); });
   $('sheetTitleBlock').addEventListener('click', () => send('sheetTitleBlock'));
   $('sheetTitleClear').addEventListener('click', () => { sheetTitle = null; $('sheetTitleInfo').textContent = 'Chưa có khung tên. Bản vẽ sẽ có giấy trắng.'; sheetEnable(); });
+  $('openDesigner').addEventListener('click', () => send('openDesigner', {}, false));
   $('sheetPlan').addEventListener('click', () => { try { send('sheetPlan', sheetPlanPayload(sheetSelectedIds())); } catch (error) { status(error.message, true); } });
   $('sheetExport').addEventListener('click', () => { if (sheetPlan) send('sheetExport', sheetExportPayload()); });
   $('sheetOpenPdf').addEventListener('click', () => send('sheetOpen', { what: 'pdf' }, false));

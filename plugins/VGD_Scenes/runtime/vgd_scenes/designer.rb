@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+module VGD
+  module Scenes
+    # Layout Designer: a large dialog that lays scenes on paper (margins, free-space zones, auto plan) and exports through
+    # SheetBuilder. The document is kept in the model; the plan is rebuilt by SheetLayout, so the dialog never decides geometry.
+    module Designer
+      ATTRIBUTE = 'layout_doc'
+
+      def self.load(model)
+        LayoutDoc.sanitize_doc(JSON.parse(model.get_attribute(DICT, ATTRIBUTE, '{}')))
+      rescue StandardError
+        LayoutDoc.default_doc
+      end
+
+      def self.save(model, raw)
+        doc = LayoutDoc.sanitize_doc(raw)
+        model.start_operation('VGD Layout Designer: lưu bố cục', true)
+        model.set_attribute(DICT, ATTRIBUTE, JSON.generate(doc))
+        model.commit_operation
+        { success: true, doc: doc, message: 'Đã lưu bố cục trong file SketchUp.' }
+      rescue StandardError
+        model.abort_operation
+        raise
+      end
+
+      def self.state(model)
+        doc = load(model)
+        scenes = SceneStore.list(model).select { |scene| scene[:owned] }
+        { model: model.object_id.to_s, title: model.title.empty? ? 'Model chưa lưu' : model.title, doc: doc, scenes: scenes,
+          papers: ScalePlan::PAPERS.transform_values { |size| size.map(&:to_f) }, presets: LayoutDoc::MARGIN_PRESETS,
+          needs_save: model.path.to_s.empty?, save_reminder: LayoutDoc::SAVE_REMINDER }
+      end
+
+      # Plan for the scenes of the document, inside the margins, with the views that touch a free-space zone named.
+      def self.plan(model, raw)
+        doc = LayoutDoc.sanitize_doc(raw)
+        items = SheetLayout.items(model, doc['ids'])
+        options = options_of(doc)
+        plan = SheetLayout.plan(items, options)
+        names = SceneStore.list(model).to_h { |scene| [scene[:id], scene[:group]] }
+        plan['texts'] = LayoutDoc.sheet_texts(doc, model.path, plan['sheets'].map { |sheet| names[sheet.first && sheet.first['id']] })
+        plan['typed_names'] = doc['page_names']
+        plan['warnings'] += plan['sheets'].each_with_index.flat_map do |sheet, index|
+          hit = LayoutDoc.overlapping(sheet, doc['zones'])
+          hit.empty? ? [] : ["Trang #{index + 1}: #{hit.join(', ')} chạm vùng chừa."]
+        end
+        { success: true, doc: doc, plan: plan, message: plan['warnings'].empty? ? "Đã dàn #{items.length} view lên #{plan['sheets'].length} trang." : plan['warnings'].join(' ') }
+      end
+
+      def self.options_of(doc)
+        Scenes.options('paper' => doc['paper'], 'scale_mode' => 'auto')
+              .merge(LayoutDoc.plan_options(doc['margins']))
+              .merge('one_per_sheet' => doc['one_per_sheet'], 'scales' => LayoutDoc.scales(doc['scale_set']))
+      end
+
+      class << self
+        def open
+          if @dialog && @dialog.visible?
+            @dialog.bring_to_front
+            send_event('state', state(Sketchup.active_model))
+            return
+          end
+          @dialog = ::UI::HtmlDialog.new(dialog_title: "VGD Layout Designer · #{VERSION}", preferences_key: 'VGD.Scenes.Designer.v1',
+            scrollable: false, resizable: true, width: 1180, height: 800, min_width: 900, min_height: 600, style: ::UI::HtmlDialog::STYLE_DIALOG)
+          @dialog.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'designer', 'designer.html'))
+          @dialog.add_action_callback('ready') { |_context, _payload| send_event('state', state(Sketchup.active_model)) }
+          @dialog.add_action_callback('action') do |_context, payload|
+            send_event('result', handle(payload))
+          end
+          @dialog.set_on_closed { @dialog = nil }
+          @dialog.show
+        end
+
+        def handle(payload)
+          data = JSON.parse(payload)
+          raise ArgumentError, 'Dữ liệu giao diện không hợp lệ.' unless data.is_a?(Hash)
+          model = Sketchup.active_model
+          raise ArgumentError, 'Model đã đổi. Mở lại Layout Designer.' unless data['model'].to_s == model.object_id.to_s
+          case data['action']
+          when 'plan' then Designer.plan(model, data['doc'])
+          when 'save' then Designer.save(model, data['doc'])
+          when 'export' then Scenes.sheet_export(model, data.merge('use_title_block' => false))
+          when 'open'
+            Scenes.sheet_open(data['what'])
+            { success: true, message: 'Đã mở file vừa xuất.' }
+          else raise ArgumentError, 'Thao tác không tồn tại.'
+          end
+        rescue StandardError => e
+          { success: false, message: e.message }
+        end
+
+        def send_event(event, data)
+          return unless @dialog && @dialog.visible?
+          @dialog.execute_script("window.VGDDesigner && window.VGDDesigner.receive(#{event.to_json}, #{data.to_json});")
+        rescue StandardError => e
+          puts "[VGD Scenes] Designer: #{e.message}"
+        end
+      end
+    end
+  end
+end

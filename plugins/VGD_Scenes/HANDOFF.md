@@ -188,8 +188,12 @@ RBZ là ZIP của **nội dung runtime/** (loader và thư mục ngang hàng), k
 
 Cài SU2022 ngày 04/10/2026 lúc 18:19 (Asia/Bangkok): 17 runtime file khớp SHA256; 19.867 file plugin khác không đổi. Backup: outputs/install_20261004_181828_694/. Gói: VGD_Scenes_v1.5.0.rbz. Đóng/mở lại SU2022 để nạp 1.5.0.
 
-## Nền Layout Designer (giai đoạn 0, chưa có giao diện)
+## Layout Designer (giai đoạn 1, bản đầu)
 
 - Đã có: `layout_doc.rb` (lề ISO/thủ công, tỉ lệ, số tờ, tự điền dự án/tờ/tên trang, vùng chừa) và `designer/ortho.js` (tính khung nhìn trực giao); test giả lập `test_layout_doc.rb`, `test_designer_flow.rb`, `test_designer_ortho.cjs`.
 - Đã xác minh tự động bằng giả lập: luật tính toán và luồng chọn → chia trang → kiểm tra.
 - Chưa xác minh (cần máy có SketchUp/LayOut): thẻ auto-text của LayOut, xuất PNG xem trước, số tam giác model thật, WebGL trên SketchUp 2022, độ khớp bản vẽ với LayOut.
+- Bản đầu đã có hộp thoại riêng (nút "Mở Layout Designer" ở tab Dàn trang, hoặc menu VGD Scenes): khổ giấy, bảng lề (preset ISO/TCVN hoặc tự nhập), dãy tỷ lệ, mỗi view một trang, danh sách scene, vùng chừa kéo hoặc nhập số, dàn tự động, kéo view trên giấy, đổi tỷ lệ, lưu bố cục trong file SketchUp, xuất qua SheetBuilder (PDF/LayOut, dim tổng, kiểu vẽ viewport).
+- Khung view trên giấy hiện là khung phác kèm ô vật thể tính từ kích thước ghi sẵn của scene; CHƯA hiện model 3D (cần giai đoạn 0 trên máy thật).
+- Tên dự án, số tờ, tên trang chỉ để xem trước và sửa tay; CHƯA đưa sang auto-text của LayOut. Vùng chừa chưa được xuất sang LayOut.
+- Test tự động: `test_designer_dialog.rb`, `test_designer_ui.cjs`. Chưa thử trong SketchUp thật.

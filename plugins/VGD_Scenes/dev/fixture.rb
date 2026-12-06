@@ -202,6 +202,8 @@ module Sketchup
       @options={'PageOptions'=>{'ShowTransition'=>true}};@events=[]
     end
     def title;'Model test';end
+    attr_writer :path
+    def path;@path || '';end
     def start_operation(label,*_);@events << [:start,label];end
     def commit_operation;@events << [:commit];end
     def abort_operation;@events << [:abort];end

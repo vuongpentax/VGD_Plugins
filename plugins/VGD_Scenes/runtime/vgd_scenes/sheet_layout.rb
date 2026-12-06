@@ -72,8 +72,9 @@ module VGD
           base = options['scale_denominator'].to_f
           raise ArgumentError, 'Tỷ lệ cố định cần mẫu số lớn hơn 0.' unless base > 0
         else
-          smallest = ScalePlan::STANDARD.find { |d| fits.call(d) } || ScalePlan::STANDARD.last
-          single_page = ScalePlan::STANDARD.select { |d| d >= smallest }.find do |d|
+          scales = scale_set(options)
+          smallest = scales.find { |d| fits.call(d) } || scales.last
+          single_page = scales.select { |d| d >= smallest }.find do |d|
             pack(items.map { |item| { size: size(item, item['scale'] || d, pad) } }, area_w, usable_h).length == 1
           end
           base = (single_page || smallest).to_f
@@ -94,6 +95,13 @@ module VGD
         end
         warnings << "Bộ này cần #{sheets.length} trang ở tỷ lệ 1:#{format_scale(base)}." if sheets.length > 1
         plan_result(options, base, sheets, warnings, frame, pad)
+      end
+
+      # Denominators the planner may choose from: the option 'scales' (Layout Designer) or the plugin's practical set.
+      def self.scale_set(options)
+        scales = options['scales'] || ScalePlan::STANDARD
+        raise ArgumentError, 'Dãy tỷ lệ không hợp lệ.' unless scales.is_a?(Array) && !scales.empty? && scales.all? { |d| d.is_a?(Numeric) && d > 0 }
+        scales.sort
       end
 
       # Printable frame on paper: the paper margin plus the free space asked for on each side (title block, symbols).
@@ -132,11 +140,12 @@ module VGD
           base = options['scale_denominator'].to_f
           raise ArgumentError, 'Tỷ lệ cố định cần mẫu số lớn hơn 0.' unless base > 0
         end
+        scales = scale_set(options)
         warnings = []
         sheets = items.each_with_index.map do |item, index|
           denominator = (item['scale'] || (fixed ? base : nil) ||
-            ScalePlan::STANDARD.find { |d| w, h = size(item, d, pad); w <= area_w + 1e-6 && h <= usable_h + 1e-6 } ||
-            ScalePlan::STANDARD.last).to_f
+            scales.find { |d| w, h = size(item, d, pad); w <= area_w + 1e-6 && h <= usable_h + 1e-6 } ||
+            scales.last).to_f
           w, h = size(item, denominator, pad)
           if w > area_w + 1e-6 || h > usable_h + 1e-6
             warnings << "#{item['name']}: không vừa khổ giấy ở 1:#{format_scale(denominator)}. Hãy chọn khổ lớn hơn hoặc tỷ lệ nhỏ hơn."

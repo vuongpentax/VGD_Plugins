@@ -6,6 +6,7 @@ require_relative 'dim_bridge'
 require_relative 'section_set'
 require_relative 'sheet_layout'
 require_relative 'layout_doc'
+require_relative 'designer'
 require_relative 'title_block'
 require_relative 'sheet_builder'
 require_relative 'geometry'
@@ -26,7 +27,7 @@ module VGD
     VERSION = '1.6.3-beta.1'.freeze unless const_defined?(:VERSION, false)
     # Danh sách file nạp lại khi "Tải lại code" (trùng các require_relative ở đầu file, main nạp cuối).
     CODE_FILES = %w[utils dim_bridge section_set sheet_layout layout_doc title_block sheet_builder geometry scenes frame export
-                    transfer camera main].freeze unless const_defined?(:CODE_FILES, false)
+                    transfer camera designer main].freeze unless const_defined?(:CODE_FILES, false)
     # Clears the section preview before SketchUp saves, so Ctrl+S never writes it.
     class SaveGuard < Sketchup::ModelObserver
       def onPreSaveModel(model)
@@ -99,6 +100,7 @@ module VGD
                  when 'sheetPlan' then sheet_plan(model, data)
                  when 'sheetExport' then sheet_export(model, data)
                  when 'sheetOpen' then sheet_open(data['what'])
+                 when 'openDesigner' then Designer.open && nil
                  when 'sectionPreview' then SectionPreview.update(model, data.fetch('settings'))
                  when 'sectionCancel' then { success: true, message: 'Đã tắt xem trước mặt cắt.' }
                  when 'copyView' then SceneTransfer.copy_view(model)
@@ -441,6 +443,7 @@ module VGD
         @toolbar.add_item(open_command); @toolbar.add_item(quick_command); @toolbar.add_item(capture_command)
         @toolbar.add_item(copy_command); @toolbar.add_item(paste_command)
         menu.add_item(copy_command); menu.add_item(paste_command)
+        menu.add_item('VGD · Layout Designer') { Designer.open }
         menu.add_item('VGD · Xuất toàn bộ góc scene ra JSON') { transfer_command('saveScenes') }
         menu.add_item('VGD · Nhập góc scene từ JSON') { transfer_command('loadScenes') }
         menu.add_item('VGD · Bỏ khung xám tất cả scene để gửi SKP') { cleanup_frames_command }
