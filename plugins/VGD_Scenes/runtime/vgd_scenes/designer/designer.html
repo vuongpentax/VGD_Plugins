@@ -40,8 +40,8 @@
   <span class="sep"></span>
   <button class="tool" disabled title="Line: chưa có" aria-label="Line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/></svg></button>
   <button class="tool" disabled title="Rectangle: chưa có" aria-label="Rectangle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/></svg></button>
-  <button class="tool" disabled title="Text: chưa có" aria-label="Text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16m-3 0h6"/></svg></button>
-  <button class="tool" disabled title="Dimension: chưa có" aria-label="Dimension"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v8M20 8v8M4 12h16m-13-3-3 3 3 3m10-6 3 3-3 3"/></svg></button>
+  <button data-tool="text" class="tool" title="Text (T): nhấp lên trang để ghi chú, có chữ tự động như số trang" aria-label="Text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16m-3 0h6"/></svg></button>
+  <button data-tool="dim" class="tool" title="Dimension (D): nhấp hai điểm để đo, tự bắt vào góc vật thể" aria-label="Dimension"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v8M20 8v8M4 12h16m-13-3-3 3 3 3m10-6 3 3-3 3"/></svg></button>
   <span class="sep"></span>
   <button data-cmd="addPage" class="tool" title="Add Page" aria-label="Add Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM12 10v7m-3.5-3.5h7"/></svg></button>
   <button data-cmd="prevPage" class="tool" title="Previous Page (PgUp)" aria-label="Previous Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
@@ -62,9 +62,28 @@
     <div id="viewTray" hidden>
       <label>Scene<strong id="vName" class="vname"></strong></label>
       <label>Scale<select id="vScale"></select></label>
+      <label>Chú thích<input id="vCaption" maxlength="80" title="Chữ nằm dưới view, ví dụ Mặt bằng, Mặt cắt A-A, Phối cảnh"></label>
+      <label class="check"><input id="vShowScale" type="checkbox" class="vgd-switch-input">Hiện tỷ lệ cạnh chú thích</label>
       <p class="hint" id="vNote">Ortho, Preserve Scale on Resize: luôn bật.</p>
     </div>
     <label>Render<select id="render" title="Áp dụng cho cả bộ"><option value="vector">Vector</option><option value="hybrid">Hybrid</option><option value="raster">Raster</option></select></label>
+  </div></details>
+  <details class="tray" data-tray="notes"><summary><span class="tt">Ghi chú</span></summary><div class="tray-body">
+    <p class="hint" id="noItem">Chọn công cụ Text (T) hoặc Dimension (D) rồi nhấp lên trang.</p>
+    <div id="textTray" hidden>
+      <textarea id="nText" rows="3" maxlength="300" aria-label="Nội dung ghi chú"></textarea>
+      <label>Cỡ chữ (pt)<input id="nSize" type="number" min="6" max="72" step="1"></label>
+      <div class="tokens" role="group" aria-label="Chữ tự động">
+        <button type="button" data-token="PageNumber" title="Số trang">Số trang</button><button type="button" data-token="PageCount" title="Tổng số trang">Tổng trang</button><button type="button" data-token="PageName" title="Tên trang">Tên trang</button><button type="button" data-token="FileName" title="Tên file .layout">Tên file</button><button type="button" data-token="Date" title="Ngày hiện tại">Ngày</button>
+      </div>
+      <p class="hint">Chữ tự động do LayOut điền khi mở file; ở đây chỉ hiển thị thử.</p>
+    </div>
+    <div id="dimTray" hidden>
+      <label>Giá trị<strong id="dValue" class="vname"></strong></label>
+      <label>Khoảng đặt (mm)<input id="dOffset" type="number" min="-200" max="200" step="1" title="Âm: đặt sang phía bên kia"></label>
+      <label>Tỷ lệ<select id="dScale"></select></label>
+      <p class="hint">Giá trị = độ dài trên giấy nhân tỷ lệ. Vẽ trong khung view thì lấy tỷ lệ của view đó.</p>
+    </div>
   </div></details>
   <details class="tray" data-tray="pages"><summary><span class="tt">Pages <small id="pageCount"></small></span></summary><div class="tray-body">
     <div class="panel-bar">

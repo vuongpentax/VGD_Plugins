@@ -44,4 +44,21 @@ const s1 = swapped.plan.sheets[0][0], o1 = plan.sheets[0][0];
 assert(s1.id === '9' && s1.label === 'Tủ_LEFT' && s1.extent_mm[1] === 700 && s1.x === o1.x && s1.w === o1.w && s1.scale === o1.scale && o1.id === '1', 'Swap keeps the frame: ' + JSON.stringify(s1));
 throws(() => ops.swapScene(plan, 0, '1', { id: '2', label: 'Tủ_TOP' }), 'a scene already on the drawing');
 
-console.log('PASS: Layout page and view edits — add, delete, move pages with their names, cut and paste a view between pages, corner resize, scene swap, limits');
+// Notes follow their page and have unique codes.
+const withNotes = { ...plan, items: [[{ id: 'n1', type: 'text', x: 5, y: 5, text: 'a', size: 10 }], []] };
+let n = ops.addPage(withNotes, [], 0);
+assert(n.plan.items.length === 3 && n.plan.items[0].length === 1 && n.plan.items[1].length === 0, 'A new page gets an empty note list and the others keep theirs');
+n = ops.movePage(withNotes, [], 0, 1);
+assert(n.plan.items[1].length === 1 && n.plan.items[0].length === 0, 'Notes move with their page');
+n = ops.deletePage(withNotes, [], 0);
+assert(n.plan.sheets.length === 1 && n.plan.items.length === 1 && n.plan.items[0].length === 0, 'Deleting a page deletes its notes');
+assert(ops.addPage(plan, [], 0).plan.items.length === 3, 'A plan without notes gets the lists when pages change');
+assert(ops.newItemId(withNotes) === 'n2' && ops.newItemId(plan) === 'n1', 'Next free note code');
+const added = ops.addItem(withNotes, 1, { id: 'n2', type: 'dim', x1: 0, y1: 0, x2: 50, y2: 0, offset: 10, scale: 1 });
+assert(added.plan.items[1].length === 1 && withNotes.items[1].length === 0, 'Add a note, original untouched');
+const gone = ops.removeItem(added.plan, 1, 'n2');
+assert(gone.item.type === 'dim' && gone.plan.items[1].length === 0, 'Remove a note and keep it for the clipboard');
+throws(() => ops.removeItem(withNotes, 1, 'n1'), 'note not on that page');
+throws(() => ops.addItem({ ...withNotes, items: [Array.from({ length: 60 }, (_, i) => ({ id: 'n' + i })), []] }, 0, { id: 'x' }), 'more than 60 notes on a page');
+
+console.log('PASS: Layout page and view edits — add, delete, move pages with their names, cut and paste a view between pages, corner resize, scene swap, notes with their pages, limits');

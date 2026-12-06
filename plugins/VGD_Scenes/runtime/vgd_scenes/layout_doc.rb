@@ -25,6 +25,20 @@ module VGD
       IDS_MAX = 200
       PAGE_NAMES_MAX = 20
 
+      # Notes drawn on a page (Text and Dimension tools) and the caption under each view.
+      CAPTION_MAX = 80
+      ITEMS_MAX = 60
+      TEXT_MAX = 300
+      TEXT_SIZE_RANGE = (6.0..72.0).freeze
+      DIM_OFFSET_MAX_MM = 200.0
+      DIM_MIN_MM = 1.0
+      DIM_SCALE_MAX = 1000.0
+      # Auto-text words a note may hold; LayOut fills them in (see SheetBuilder).
+      AUTO_TOKENS = %w[PageNumber PageCount PageName FileName Date].freeze
+      # What the text under a view says unless the user types another: the kind of drawing, in Vietnamese.
+      DEFAULT_CAPTIONS = { 'FRONT' => 'Mặt đứng trước', 'BACK' => 'Mặt đứng sau', 'LEFT' => 'Mặt đứng trái', 'RIGHT' => 'Mặt đứng phải',
+                           'TOP' => 'Mặt bằng', 'BOTTOM' => 'Mặt bằng trần', 'ISO' => 'Phối cảnh' }.freeze
+
       # The document stored in the model: everything the Designer dialog edits except the plan itself.
       def self.default_doc
         { 'v' => DOC_VERSION, 'paper' => 'A3_L', 'margins' => preset('iso'), 'scale_set' => 'practical', 'one_per_sheet' => false,
@@ -159,6 +173,61 @@ module VGD
         raise ArgumentError, 'Danh sách vùng chừa không hợp lệ.' unless raw.is_a?(Array)
         raise ArgumentError, "Tối đa #{ZONES_MAX} vùng chừa." if raw.length > ZONES_MAX
         raw.map { |zone| sanitize_zone(zone, paper) }
+      end
+
+      def self.default_caption(role, label)
+        return clean("Mặt cắt #{label}", CAPTION_MAX) if role == 'SECTION'
+        DEFAULT_CAPTIONS.fetch(label.to_s.upcase) { clean(label, CAPTION_MAX) }
+      end
+
+      def self.in_paper?(x, y, paper)
+        x >= -0.01 && y >= -0.01 && x <= paper[0] + 0.01 && y <= paper[1] + 0.01
+      end
+
+      # One note on a page. type 'text': position (top-left), size in points, content with optional auto-text words.
+      # type 'dim': two points, offset of the dimension line (mm, signed), scale denominator (the value shown is paper length x scale).
+      def self.sanitize_item(raw, paper)
+        raise ArgumentError, 'Ghi chú không hợp lệ.' unless raw.is_a?(Hash)
+        id = raw['id'].to_s
+        raise ArgumentError, 'Mã ghi chú không hợp lệ.' unless id.match?(/\A[A-Za-z0-9_-]{1,20}\z/)
+        case raw['type']
+        when 'text'
+          x = number(raw['x'], 'Chữ: x')
+          y = number(raw['y'], 'Chữ: y')
+          raise ArgumentError, 'Chữ nằm ngoài khổ giấy.' unless in_paper?(x, y, paper)
+          text = raw['text'].to_s.gsub(/\r\n?/, "\n").gsub(/[[:cntrl:]&&[^\n]]/, ' ').strip[0, TEXT_MAX]
+          raise ArgumentError, 'Chữ ghi chú đang trống.' if text.empty?
+          size = number(raw.fetch('size', 10), 'Cỡ chữ')
+          raise ArgumentError, "Cỡ chữ cần nằm trong #{TEXT_SIZE_RANGE.min.to_i}–#{TEXT_SIZE_RANGE.max.to_i} pt." unless TEXT_SIZE_RANGE.cover?(size)
+          { 'id' => id, 'type' => 'text', 'x' => x.round(2), 'y' => y.round(2), 'text' => text, 'size' => size.round(1) }
+        when 'dim'
+          x1, y1, x2, y2 = %w[x1 y1 x2 y2].map { |key| number(raw[key], "Dim: #{key}") }
+          raise ArgumentError, 'Dim nằm ngoài khổ giấy.' unless in_paper?(x1, y1, paper) && in_paper?(x2, y2, paper)
+          raise ArgumentError, "Dim ngắn hơn #{DIM_MIN_MM.to_i} mm." unless Math.hypot(x2 - x1, y2 - y1) >= DIM_MIN_MM
+          offset = number(raw.fetch('offset', 10), 'Khoảng đặt dim')
+          raise ArgumentError, "Khoảng đặt dim tối đa #{DIM_OFFSET_MAX_MM.to_i} mm." unless offset.abs <= DIM_OFFSET_MAX_MM
+          scale = number(raw.fetch('scale', 1), 'Tỷ lệ dim')
+          raise ArgumentError, "Tỷ lệ dim cần nằm trong 1–#{DIM_SCALE_MAX.to_i}." unless scale >= 1 && scale <= DIM_SCALE_MAX
+          { 'id' => id, 'type' => 'dim', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2), 'offset' => offset.round(1), 'scale' => scale.round(2) }
+        else raise ArgumentError, 'Loại ghi chú không tồn tại.'
+        end
+      end
+
+      # The notes of every sheet: a list per sheet (missing ones are empty), codes unique over the whole drawing.
+      def self.sanitize_items(raw, sheet_count, paper)
+        return Array.new(sheet_count) { [] } if raw.nil?
+        raise ArgumentError, 'Danh sách ghi chú không hợp lệ.' unless raw.is_a?(Array) && raw.length <= sheet_count && raw.all?(Array)
+        seen = {}
+        lists = raw.map do |list|
+          raise ArgumentError, "Tối đa #{ITEMS_MAX} ghi chú mỗi trang." if list.length > ITEMS_MAX
+          list.map do |item|
+            clean = sanitize_item(item, paper)
+            raise ArgumentError, 'Hai ghi chú trùng mã.' if seen[clean['id']]
+            seen[clean['id']] = true
+            clean
+          end
+        end
+        lists + Array.new(sheet_count - lists.length) { [] }
       end
 
       # Names of the views that overlap a zone. Touching edges do not count. Reported, not blocked (a hand-placed view is allowed).

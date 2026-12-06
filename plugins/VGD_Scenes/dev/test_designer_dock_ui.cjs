@@ -18,16 +18,16 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   const windowMenu=()=>page.click('.menu[data-menu="window"] .menu-title');
   await load();await page.evaluate(()=>localStorage.clear());await load();
   let w=await where();
-  assert(w.left===''&&w.right==='model,pages,scenes,zones'&&w.hidden===''&&parseFloat(w.dl)<2,'Default placement (Default Tray on the right, left dock closed): '+JSON.stringify(w));
+  assert(w.left===''&&w.right==='model,notes,pages,scenes,zones'&&w.hidden===''&&parseFloat(w.dl)<2,'Default placement (Default Tray on the right, left dock closed): '+JSON.stringify(w));
   // Move to the other side with the arrow button: the left dock opens.
   await page.click('[data-tray="zones"] .tmove');w=await where();
-  assert(w.left==='zones'&&w.right==='model,pages,scenes'&&parseFloat(w.dl)>200,'The ⇄ button must move a tray to the other dock: '+JSON.stringify(w));
+  assert(w.left==='zones'&&w.right==='model,notes,pages,scenes'&&parseFloat(w.dl)>200,'The ⇄ button must move a tray to the other dock: '+JSON.stringify(w));
   // Hide with × and show again from the Window menu.
   await page.click('[data-tray="scenes"] .thide');w=await where();
   assert(w.hidden==='scenes'&&!w.right.includes('scenes'),'The × button must hide a tray: '+JSON.stringify(w));
   await windowMenu();
   const ticks=await page.evaluate(()=>[...document.querySelectorAll('#trayList [data-tray-toggle]')].map(b=>b.dataset.trayToggle+':'+b.getAttribute('aria-checked')).join());
-  assert(ticks==='model:true,pages:true,scenes:false,zones:true','The Window menu must list all trays, the hidden one unticked: '+ticks);
+  assert(ticks==='model:true,notes:true,pages:true,scenes:false,zones:true','The Window menu must list all trays, the hidden one unticked: '+ticks);
   await page.click('#trayList [data-tray-toggle="scenes"]');w=await where();
   assert(w.hidden===''&&w.right.endsWith('scenes'),'Ticking a tray in the Window menu must show it again: '+JSON.stringify(w));
   // Drag a tray by its header to the other dock, above another tray.
@@ -37,7 +37,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   assert(w.left==='model,zones','Dragging a tray header onto another tray must place it before: '+JSON.stringify(w));
   // The layout is remembered after the dialog is opened again.
   await load();w=await where();
-  assert(w.left==='model,zones'&&w.right==='pages,scenes','The layout must be remembered: '+JSON.stringify(w));
+  assert(w.left==='model,zones'&&w.right==='notes,pages,scenes','The layout must be remembered: '+JSON.stringify(w));
   // Closing a tray's body is remembered too.
   await page.locator('[data-tray="zones"] summary .tt').click();await page.waitForTimeout(150);
   await load();assert(await page.evaluate(()=>document.querySelector('[data-tray="zones"]').open)===true,'An opened tray stays opened');
@@ -55,7 +55,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   assert(await page.evaluate(()=>document.getElementById('app').classList.contains('no-right')&&document.getElementById('dockRight').getBoundingClientRect().width<2),'An empty dock must close up');
   // Reset.
   await windowMenu();await page.click('.menu[data-menu="window"] [data-cmd="trayReset"]');w=await where();
-  assert(w.left===''&&w.right==='model,pages,scenes,zones'&&w.hidden==='','Reset must restore the default layout: '+JSON.stringify(w));
+  assert(w.left===''&&w.right==='model,notes,pages,scenes,zones'&&w.hidden==='','Reset must restore the default layout: '+JSON.stringify(w));
   // Scenes: list or thumbnails.
   await page.evaluate(()=>{calls.length=0;});
   await page.click('#scThumb');

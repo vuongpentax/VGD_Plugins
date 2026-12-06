@@ -187,11 +187,20 @@ module VGD
             sheet = SectionSet.sheet(page)
             { 'id' => page.persistent_id.to_s, 'name' => page.name, 'role' => sheet['role'] || 'VIEW', 'label' => sheet['name'] || page.name,
               'scale' => scale, 'x' => x.round(2), 'y' => y.round(2), 'w' => w.round(2), 'h' => h.round(2), 'sheet' => index + 1,
-              'extent_mm' => recorded_extent(page) }
+              'extent_mm' => recorded_extent(page), 'caption' => entry['caption'].is_a?(String) ? LayoutDoc.clean(entry['caption'], LayoutDoc::CAPTION_MAX) : nil,
+              'show_scale' => entry['show_scale'] != false }
           end
         end
         raise ArgumentError, 'Chưa có view nào trên bản dàn trang.' if sheets.all?(&:empty?)
-        { 'paper' => raw['paper'], 'denominator' => raw['denominator'].to_f, 'sheets' => sheets, 'warnings' => [] }
+        { 'paper' => raw['paper'], 'denominator' => raw['denominator'].to_f, 'sheets' => sheets, 'warnings' => [],
+          'items' => LayoutDoc.sanitize_items(raw['items'], sheets.length, paper), 'page_names' => sanitize_page_names(raw['page_names'], sheets.length) }
+      end
+
+      # Page names that LayOut will show (and fill into its <PageName> text); blank means "Sheet N".
+      def self.sanitize_page_names(raw, count)
+        raise ArgumentError, 'Tên trang không hợp lệ.' unless raw.nil? || (raw.is_a?(Array) && raw.length <= count)
+        names = Array(raw).map { |name| LayoutDoc.clean(name, LayoutDoc::PAGE_NAME_MAX) }
+        names + Array.new(count - names.length, '')
       end
 
       # The size the scene recorded for itself, or nil (the dialog's own number is never trusted).

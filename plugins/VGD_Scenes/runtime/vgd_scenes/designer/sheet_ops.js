@@ -6,12 +6,18 @@
   else root.VGDSheetOps = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var MAX_PAGES = 20;
+  var MAX_PAGES = 20, MAX_ITEMS = 60;
 
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function check(plan, index) {
     if (!plan || !Array.isArray(plan.sheets)) throw new Error('Chưa có bản dàn trang.');
     if (index !== undefined && !(index >= 0 && index < plan.sheets.length)) throw new Error('Trang không tồn tại.');
+  }
+  // Notes (text, dimensions) are kept per page in plan.items, always one list per page.
+  function withItems(plan) {
+    var next = copy(plan);
+    next.items = plan.sheets.map(function (sheet, index) { return plan.items && plan.items[index] ? copy(plan.items[index]) : []; });
+    return next;
   }
   // Page names travel with their page; missing names stay empty (the automatic name is used).
   function names(list, count) { var out = Array.isArray(list) ? list.slice(0, count) : []; while (out.length < count) out.push(''); return out; }
@@ -20,8 +26,8 @@
   function addPage(plan, pageNames, index) {
     check(plan, index);
     if (plan.sheets.length >= MAX_PAGES) throw new Error('Tối đa ' + MAX_PAGES + ' trang.');
-    var next = copy(plan), list = names(pageNames, plan.sheets.length);
-    next.sheets.splice(index + 1, 0, []); list.splice(index + 1, 0, '');
+    var next = withItems(plan), list = names(pageNames, plan.sheets.length);
+    next.sheets.splice(index + 1, 0, []); next.items.splice(index + 1, 0, []); list.splice(index + 1, 0, '');
     return { plan: next, names: list, page: index + 1 };
   }
 
@@ -29,8 +35,8 @@
   function deletePage(plan, pageNames, index) {
     check(plan, index);
     if (plan.sheets.length <= 1) throw new Error('Bản vẽ cần ít nhất một trang.');
-    var next = copy(plan), list = names(pageNames, plan.sheets.length);
-    next.sheets.splice(index, 1); list.splice(index, 1);
+    var next = withItems(plan), list = names(pageNames, plan.sheets.length);
+    next.sheets.splice(index, 1); next.items.splice(index, 1); list.splice(index, 1);
     return { plan: next, names: list, page: Math.min(index, next.sheets.length - 1) };
   }
 
@@ -39,8 +45,9 @@
     check(plan, index);
     var to = index + step, list = names(pageNames, plan.sheets.length);
     if (to < 0 || to >= plan.sheets.length) return { plan: plan, names: list, page: index };
-    var next = copy(plan);
+    var next = withItems(plan);
     var sheet = next.sheets.splice(index, 1)[0]; next.sheets.splice(to, 0, sheet);
+    var notes = next.items.splice(index, 1)[0]; next.items.splice(to, 0, notes);
     var name = list.splice(index, 1)[0]; list.splice(to, 0, name);
     return { plan: next, names: list, page: to };
   }
@@ -67,6 +74,30 @@
     return { plan: next };
   }
 
+  // The next free code for a note ('n1', 'n2', ...), unique over the whole drawing.
+  function newItemId(plan) {
+    var top = 0;
+    (plan.items || []).forEach(function (list) { list.forEach(function (item) { var m = /^n(\d+)$/.exec(item.id); if (m) top = Math.max(top, Number(m[1])); }); });
+    return 'n' + (top + 1);
+  }
+
+  // Puts a note on a page. Returns { plan }.
+  function addItem(plan, index, item) {
+    check(plan, index);
+    var next = withItems(plan);
+    if (next.items[index].length >= MAX_ITEMS) throw new Error('Tối đa ' + MAX_ITEMS + ' ghi chú mỗi trang.');
+    next.items[index].push(copy(item));
+    return { plan: next };
+  }
+
+  // Takes a note off a page. Returns { plan, item } (item for the clipboard).
+  function removeItem(plan, index, id) {
+    check(plan, index);
+    var next = withItems(plan), at = next.items[index].findIndex(function (item) { return item.id === id; });
+    if (at < 0) throw new Error('Ghi chú không có trên trang này.');
+    return { plan: next, item: next.items[index].splice(at, 1)[0] };
+  }
+
   // A frame dragged by one corner ('nw', 'ne', 'sw', 'se') by dx, dy paper mm: the opposite corner stays put,
   // the size stays at least `min` mm and the frame stays on the paper. Returns { x, y, w, h } rounded to 0.1 mm.
   function resizeBox(box, corner, dx, dy, min, paper) {
@@ -84,8 +115,9 @@
     var next = copy(plan), entry = next.sheets[index].find(function (e) { return e.id === id; });
     if (!entry) throw new Error('View không có trên trang này.');
     ['id', 'name', 'role', 'label', 'extent_mm'].forEach(function (key) { entry[key] = item[key]; });
+    if (item.caption !== undefined) entry.caption = item.caption;
     return { plan: next };
   }
 
-  return { resizeBox: resizeBox, swapScene: swapScene, MAX_PAGES: MAX_PAGES, addPage: addPage, deletePage: deletePage, movePage: movePage, removeView: removeView, pasteView: pasteView };
+  return { withItems: withItems, newItemId: newItemId, addItem: addItem, removeItem: removeItem, MAX_ITEMS: MAX_ITEMS, resizeBox: resizeBox, swapScene: swapScene, MAX_PAGES: MAX_PAGES, addPage: addPage, deletePage: deletePage, movePage: movePage, removeView: removeView, pasteView: pasteView };
 });

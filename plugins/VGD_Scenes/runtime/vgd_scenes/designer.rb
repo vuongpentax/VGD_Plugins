@@ -66,6 +66,13 @@ module VGD
         items = SheetLayout.items(model, doc['ids'])
         options = options_of(doc)
         plan = SheetLayout.plan(items, options)
+        plan['sheets'].each do |sheet|
+          sheet.each do |entry|
+            entry['caption'] = LayoutDoc.default_caption(entry['role'], entry['label'])
+            entry['show_scale'] = true
+          end
+        end
+        plan['items'] = Array.new(plan['sheets'].length) { [] }
         with_texts(model, doc, plan)
         plan['warnings'] += plan['sheets'].each_with_index.flat_map do |sheet, index|
           hit = LayoutDoc.overlapping(sheet, doc['zones'])
@@ -111,7 +118,9 @@ module VGD
             { success: true, views: found['views'], geoms: found['geoms'], warnings: found['warnings'] }
           when 'item'
             # One scene's data for a view frame (Layout: double-click a view to show another scene).
-            { success: true, item: SheetLayout.items(model, [data['id'].to_s]).first, message: 'Đã đổi scene của view.' }
+            item = SheetLayout.items(model, [data['id'].to_s]).first
+            item['caption'] = LayoutDoc.default_caption(item['role'], item['label'])
+            { success: true, item: item, message: 'Đã đổi scene của view. Chú thích đặt lại theo scene mới.' }
           when 'export' then Scenes.sheet_export(model, data.merge('use_title_block' => false))
           when 'open'
             Scenes.sheet_open(data['what'])

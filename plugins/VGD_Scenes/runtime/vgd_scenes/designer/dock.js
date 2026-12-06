@@ -12,8 +12,8 @@
   function defaults() {
     return {
       // LayOut's Default Tray sits on the right, the left dock starts empty.
-      docks: { left: [], right: ['model', 'pages', 'scenes', 'zones'], hidden: [] },
-      open: { model: true, pages: true, scenes: true, zones: false },
+      docks: { left: [], right: ['model', 'notes', 'pages', 'scenes', 'zones'], hidden: [] },
+      open: { model: true, notes: true, pages: true, scenes: true, zones: false },
       widths: { left: 280, right: 300 }, scenes: 'list', pages: 'list'
     };
   }

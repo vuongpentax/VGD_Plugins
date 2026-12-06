@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const ZOOM_MIN = 0.4, ZOOM_MAX = 12;  // pixels per paper mm
   let state = null, plan = null, page = 0, stale = false, busy = false, exported = false;
   let edited = false, unsaved = false;
+  let dimDraft = null, draftStart = null;       // Dimension tool: the line being drawn (paper mm) and where the pointer went down (screen px)
   let history = [], at = -1, swapping = null;   // Undo/Redo snapshots of the pages; swapping: the view whose scene is being changed  // edited: pages changed by hand since the auto layout; unsaved: changes not yet saved in the model
   let names = [], autos = [];           // per page: name typed by hand, automatic name from the last plan
   let zones = [], selected = null;      // selected: { type: 'view', id } or { type: 'zone', index }
@@ -24,6 +25,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const selectedIds = () => [...document.querySelectorAll('#scenes input:checked')].map(box => box.value);
   const entries = () => (plan && plan.sheets[page]) || [];
   const round1 = value => Math.round(value * 10) / 10;
+  const PT_MM = 25.4 / 72;              // one typographic point in mm
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const itemsOf = () => (plan && plan.items && plan.items[page]) || [];
+  const noteById = id => itemsOf().find(item => item.id === id) || null;
   const cmdButtons = cmd => document.querySelectorAll('[data-cmd="' + cmd + '"]');
   const pageName = index => names[index] || autos[index] || 'Trang ' + (index + 1);
 
@@ -39,14 +44,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   // Greys out what cannot run now, as LayOut does in its menus.
   function enable() {
-    const item = selectedItem(), many = plan ? plan.sheets.length : 0;
+    const item = selectedItem(), many = plan ? plan.sheets.length : 0, aligns = !!item && selected.type !== 'item';
     const can = {
       undo: at > 0, redo: at < history.length - 1,
       plan: !busy && !!state && selectedIds().length > 0, save: !busy && !!state, setup: !!state, export: !!plan && !stale,
       openPdf: exported && !busy, openLayout: exported && !busy, cut: !!item, delete: !!item, paste: !!clip && (clip.type === 'zone' || !!plan), selectNone: !!selected,
       addPage: !!plan && many < VGDSheetOps.MAX_PAGES, deletePage: many > 1, pageUp: !!plan && page > 0, pageDown: !!plan && page < many - 1,
       prevPage: !!plan && page > 0, nextPage: !!plan && page < many - 1,
-      alignLeft: !!item, alignHcenter: !!item, alignRight: !!item, alignTop: !!item, alignVcenter: !!item, alignBottom: !!item
+      alignLeft: aligns, alignHcenter: aligns, alignRight: aligns, alignTop: aligns, alignVcenter: aligns, alignBottom: aligns
     };
     Object.entries(can).forEach(([cmd, ok]) => cmdButtons(cmd).forEach(button => { button.disabled = !ok; }));
     $('export').disabled = busy || !plan || stale;
@@ -64,8 +69,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function resetHistory() { history = [snapshot()]; at = 0; }
   function restore(index) {
     if (index < 0 || index >= history.length) return;
-    at = index; const data = JSON.parse(history[at]);
-    plan = data.plan; names = data.names; page = data.page; zones = data.zones; edited = data.edited;
+    // Undo shows the page where the undone change was made, Redo the page of the restored state.
+    const shown = JSON.parse(history[index < at ? at : index]).page, data = JSON.parse(history[index]); at = index;
+    plan = data.plan; names = data.names; zones = data.zones; edited = data.edited; page = Math.min(shown, plan ? plan.sheets.length - 1 : 0);
     selected = null; exported = false; unsaved = true; $('unsaved').hidden = false;
     drawZones(); drawStage();
   }
@@ -163,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function selectedItem() {
     if (!selected) return null;
     if (selected.type === 'view') return entries().find(entry => entry.id === selected.id) || null;
+    if (selected.type === 'item') return noteById(selected.id);
     return zones[selected.index] || null;
   }
 
@@ -198,7 +205,19 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (error) { /* the view has no recorded size: only its frame is drawn */ }
       box.addEventListener('pointerdown', event => pick(event, { type: 'view', id: entry.id }, entry, box, k));
     });
-    drawPages(); drawViewTray(); drawTexts(); drawMeasure(); fetchGeometry(list); enable();
+    list.forEach(entry => {
+      const text = captionOf(entry); if (!text) return;
+      const cap = document.createElement('div'); cap.className = 'cap-box'; cap.textContent = text;
+      cap.style.left = entry.x * k + 'px'; cap.style.top = Math.min(entry.y + entry.h + 1, paper[1] - 6) * k + 'px'; cap.style.maxWidth = Math.max(10, paper[0] - entry.x) * k + 'px';
+      cap.style.fontSize = 10 * PT_MM * k + 'px'; stage.append(cap);
+    });
+    itemsOf().filter(item => item.type === 'text').forEach(item => {
+      const box = document.createElement('div'); box.className = 'note-box' + (selected && selected.type === 'item' && selected.id === item.id ? ' sel' : ''); box.dataset.note = item.id;
+      box.textContent = expandAuto(item.text, page); box.style.left = item.x * k + 'px'; box.style.top = item.y * k + 'px'; box.style.fontSize = item.size * PT_MM * k + 'px';
+      stage.append(box); box.addEventListener('pointerdown', event => pickNote(event, item, k));
+    });
+    renderDims(k);
+    drawPages(); drawViewTray(); drawNoteTray(); drawTexts(); drawMeasure(); fetchGeometry(list); enable();
     const match = [...$('zoom').options].find(option => option.value !== 'fit' && zoomK && Math.abs(Number(option.value) * PX_PER_MM - zoomK) < 0.01);
     $('zoom').value = match ? match.value : 'fit';
     if (zoomK && !match) $('zoom').options[0].textContent = Math.round(zoomK / PX_PER_MM * 100) + '%'; else $('zoom').options[0].textContent = 'Zoom to Fit';
@@ -231,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const first = !(selected && JSON.stringify(selected) === JSON.stringify(what));
     if (first) {
       document.querySelectorAll('#stage .sel').forEach(el => el.classList.remove('sel')); document.querySelectorAll('#stage .handle').forEach(el => el.remove());
-      selected = what; box.classList.add('sel'); addHandles(box, what, item, k); drawMeasure(); drawViewTray(); enable();
+      selected = what; box.classList.add('sel'); addHandles(box, what, item, k); renderDims(k); drawMeasure(); drawViewTray(); drawNoteTray(); enable();
     }
     const sx = event.clientX, sy = event.clientY, bx = item.x, by = item.y; let moved = false;
     const clamp = what.type === 'zone' ? () => clampZone(item) : () => clampEntry(item);
@@ -286,11 +305,185 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!swapping || $('swapScene').value === swapping.id) { swapping = null; return; }
     send('item', { id: $('swapScene').value });
   });
+  // ---- Notes: captions, Text and Dimension.
+  const CAPTION_NAMES = { FRONT: 'Mặt đứng trước', BACK: 'Mặt đứng sau', LEFT: 'Mặt đứng trái', RIGHT: 'Mặt đứng phải', TOP: 'Mặt bằng', BOTTOM: 'Mặt bằng trần', ISO: 'Phối cảnh' };
+  const defaultCaption = (role, label) => role === 'SECTION' ? ('Mặt cắt ' + label).trim() : (CAPTION_NAMES[String(label).toUpperCase()] || String(label));
+  // The text under a view, as SheetBuilder writes it: the typed caption and the scale, or the old "name  scale" when no caption was set.
+  function captionOf(entry) {
+    const scale = '1:' + entry.scale;
+    if (entry.caption == null) return entry.label + '  ' + scale;
+    return [entry.caption, entry.show_scale === false ? '' : scale].filter(Boolean).join('  ');
+  }
+  // LayOut fills auto-text words in; the dialog shows a trial value.
+  function expandAuto(text, index) {
+    const now = new Date(), date = [now.getDate(), now.getMonth() + 1, now.getFullYear()].map((v, i) => i < 2 ? String(v).padStart(2, '0') : v).join('/');
+    const file = $('name').value.trim() || (state && state.title) || '';
+    const values = { PageNumber: String(index + 1), PageCount: String(plan ? plan.sheets.length : 1), PageName: pageName(index), FileName: file, Date: date };
+    return text.replace(/<(PageNumber|PageCount|PageName|FileName|Date)>/g, (whole, word) => values[word]);
+  }
+  const paperPoint = (event, k) => {
+    const rect = $('stage').getBoundingClientRect(), paper = paperSize();
+    return [round1(Math.min(Math.max(0, (event.clientX - rect.left) / k), paper[0])), round1(Math.min(Math.max(0, (event.clientY - rect.top) / k), paper[1]))];
+  };
+  // Dimensions catch the corners of a view's frame and of its object, within 10 screen pixels.
+  function snapPoint(point, k) {
+    let best = point, gap = 10 / k;
+    entries().forEach(entry => {
+      const spots = [[entry.x, entry.y], [entry.x + entry.w, entry.y], [entry.x, entry.y + entry.h], [entry.x + entry.w, entry.y + entry.h]];
+      try { const r = VGDOrtho.objectRect(entry); spots.push([r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]); } catch (error) { /* no recorded size */ }
+      spots.forEach(spot => { const d = Math.hypot(spot[0] - point[0], spot[1] - point[1]); if (d < gap) { gap = d; best = [round1(spot[0]), round1(spot[1])]; } });
+    });
+    return best;
+  }
+  const scaleAt = (x, y) => { const hit = entries().find(entry => x >= entry.x && x <= entry.x + entry.w && y >= entry.y && y <= entry.y + entry.h); return hit ? hit.scale : 1; };
+  function svgEl(name, attrs) { const el = document.createElementNS(SVG_NS, name); Object.entries(attrs || {}).forEach(([key, value]) => el.setAttribute(key, value)); return el; }
+  // One dimension: extension lines, the line at the offset with ticks, and the value (paper length x scale) along it.
+  function dimGroup(item, kind, k) {
+    const { x1, y1, x2, y2, offset } = item, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, ux = dx / len, uy = dy / len;
+    const q1 = [x1 + nx * offset, y1 + ny * offset], q2 = [x2 + nx * offset, y2 + ny * offset], over = offset === 0 ? 0 : Math.sign(offset) * 1.5;
+    const group = svgEl('g', { class: kind || '' }), line = (a, b, cls) => svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: cls || 'ln' });
+    group.append(line([x1, y1], [q1[0] + nx * over, q1[1] + ny * over]), line([x2, y2], [q2[0] + nx * over, q2[1] + ny * over]), line(q1, q2));
+    [q1, q2].forEach(q => { const t = 1.4 / Math.SQRT2; group.append(line([q[0] - (ux + nx) * t, q[1] - (uy + ny) * t], [q[0] + (ux + nx) * t, q[1] + (uy + ny) * t])); });
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI; if (angle > 90) angle -= 180; else if (angle <= -90) angle += 180;
+    const label = svgEl('text', { transform: 'translate(' + (q1[0] + q2[0]) / 2 + ' ' + (q1[1] + q2[1]) / 2 + ') rotate(' + angle + ')', dy: -0.8 });
+    label.textContent = String(Math.round(len * item.scale)); group.append(label);
+    if (kind !== 'draft') {
+      const hit = line(q1, q2, 'hit'); group.append(hit); hit.addEventListener('pointerdown', event => pickNote(event, item, k));
+      const spine = line([x1, y1], [x2, y2], 'hit'); group.append(spine); spine.addEventListener('pointerdown', event => pickNote(event, item, k));
+    }
+    if (kind === 'on') [['1', x1, y1], ['2', x2, y2]].forEach(([end, x, y]) => {
+      const dot = svgEl('circle', { cx: x, cy: y, r: 4 / k, class: 'end' }); group.append(dot); dot.addEventListener('pointerdown', event => dragEnd(event, item, end, k));
+    });
+    return group;
+  }
+  function renderDims(k) {
+    const old = $('stage').querySelector('.dims'); if (old) old.remove();
+    const paper = paperSize(), svg = svgEl('svg', { class: 'dims', viewBox: '0 0 ' + paper[0] + ' ' + paper[1], preserveAspectRatio: 'none' });
+    itemsOf().filter(item => item.type === 'dim').forEach(item => svg.append(dimGroup(item, selected && selected.type === 'item' && selected.id === item.id ? 'on' : '', k)));
+    if (dimDraft) svg.append(dimGroup({ ...dimDraft, offset: 0, scale: scaleAt(dimDraft.x1, dimDraft.y1) }, 'draft', k));
+    $('stage').append(svg);
+  }
+  // Moves a note by dx, dy mm from `from`, keeping every point on the paper.
+  function moveNote(item, from, dx, dy) {
+    const paper = paperSize();
+    if (item.type === 'text') { item.x = round1(Math.min(Math.max(0, from.x + dx), paper[0] - 1)); item.y = round1(Math.min(Math.max(0, from.y + dy), paper[1] - 1)); return; }
+    dx = Math.min(Math.max(dx, -Math.min(from.x1, from.x2)), paper[0] - Math.max(from.x1, from.x2));
+    dy = Math.min(Math.max(dy, -Math.min(from.y1, from.y2)), paper[1] - Math.max(from.y1, from.y2));
+    item.x1 = round1(from.x1 + dx); item.x2 = round1(from.x2 + dx); item.y1 = round1(from.y1 + dy); item.y2 = round1(from.y2 + dy);
+  }
+  function pickNote(event, item, k) {
+    if (tool !== 'select' || event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation();
+    const stage = $('stage'), first = !(selected && selected.type === 'item' && selected.id === item.id);
+    stage.setPointerCapture(event.pointerId);
+    if (first) {
+      selected = { type: 'item', id: item.id }; document.querySelectorAll('#stage .sel').forEach(el => el.classList.remove('sel')); document.querySelectorAll('#stage .handle').forEach(el => el.remove());
+      document.querySelectorAll('.note-box').forEach(el => el.classList.toggle('sel', el.dataset.note === item.id));
+      renderDims(k); drawMeasure(); drawViewTray(); drawNoteTray(); enable();
+    }
+    const from = { ...item }, sx = event.clientX, sy = event.clientY; let moved = false;
+    const move = e => {
+      if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 3) return;
+      moved = true; moveNote(item, from, (e.clientX - sx) / k, (e.clientY - sy) / k);
+      const box = document.querySelector('.note-box[data-note="' + item.id + '"]');
+      if (box) { box.style.left = item.x * k + 'px'; box.style.top = item.y * k + 'px'; } else renderDims(k);
+      drawMeasure();
+    };
+    const up = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up); if (moved) { handEdit(); drawStage(); } };
+    stage.addEventListener('pointermove', move); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  }
+  // Drag one end of the selected dimension.
+  function dragEnd(event, item, end, k) {
+    if (tool !== 'select' || event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation();
+    const stage = $('stage'), other = end === '1' ? '2' : '1'; stage.setPointerCapture(event.pointerId);
+    const from = { x: item['x' + end], y: item['y' + end] }; let moved = false;
+    const move = e => {
+      const p = snapPoint(paperPoint(e, k), k);
+      if (Math.hypot(p[0] - item['x' + other], p[1] - item['y' + other]) < 1) return;
+      item['x' + end] = p[0]; item['y' + end] = p[1]; moved = true; renderDims(k); drawMeasure(); drawNoteTray();
+    };
+    const up = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up); if (moved) { handEdit(); drawStage(); } else { item['x' + end] = from.x; item['y' + end] = from.y; } };
+    stage.addEventListener('pointermove', move); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  }
+  function addNote(item) {
+    plan = VGDSheetOps.addItem(plan, page, item).plan;
+    selected = { type: 'item', id: item.id }; handEdit(); setTool('select'); drawStage();
+  }
+  $('stage').addEventListener('pointerdown', event => {
+    if (event.button !== 0 || (tool !== 'text' && tool !== 'dim')) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!plan) { status('Chưa có trang để ghi chú: bấm Dàn tự động trước.', true); return; }
+    const k = currentK(), point = snapPoint(paperPoint(event, k), k);
+    try {
+      if (tool === 'text') {
+        addNote({ id: VGDSheetOps.newItemId(plan), type: 'text', x: point[0], y: point[1], text: 'Ghi chú', size: 10 });
+        status('Đã thêm ghi chú: gõ nội dung ở bảng Ghi chú.'); $('nText').focus(); $('nText').select();
+      } else if (!dimDraft) {
+        dimDraft = { x1: point[0], y1: point[1], x2: point[0], y2: point[1] }; draftStart = { x: event.clientX, y: event.clientY }; renderDims(k); status('Dimension: nhấp điểm thứ hai (Esc để hủy).');
+      } else finishDim(point);
+    } catch (error) { status(error.message, true); }
+  });
+  $('stage').addEventListener('pointermove', event => {
+    if (tool !== 'dim' || !dimDraft) return;
+    const k = currentK(), point = snapPoint(paperPoint(event, k), k); dimDraft.x2 = point[0]; dimDraft.y2 = point[1]; renderDims(k);
+  });
+  $('stage').addEventListener('pointerup', event => {
+    if (tool === 'dim' && dimDraft && draftStart && Math.hypot(event.clientX - draftStart.x, event.clientY - draftStart.y) > 8) finishDim(snapPoint(paperPoint(event, currentK()), currentK()));
+  });
+  function finishDim(point) {
+    const draft = dimDraft; dimDraft = null; draftStart = null;
+    if (Math.hypot(point[0] - draft.x1, point[1] - draft.y1) < 1) { renderDims(currentK()); status('Dim cần dài hơn 1 mm.', true); return; }
+    try {
+      addNote({ id: VGDSheetOps.newItemId(plan), type: 'dim', x1: draft.x1, y1: draft.y1, x2: point[0], y2: point[1], offset: 10, scale: scaleAt(draft.x1, draft.y1) });
+      status('Đã thêm dim: chỉnh khoảng đặt và tỷ lệ ở bảng Ghi chú.');
+    } catch (error) { status(error.message, true); renderDims(currentK()); }
+  }
+  // Ghi chú panel: the selected text or dimension.
+  function drawNoteTray() {
+    const item = selected && selected.type === 'item' ? noteById(selected.id) : null, text = !!item && item.type === 'text', dim = !!item && item.type === 'dim';
+    $('noItem').hidden = !!item; $('textTray').hidden = !text; $('dimTray').hidden = !dim;
+    if (text) { if (document.activeElement !== $('nText')) $('nText').value = item.text; if (document.activeElement !== $('nSize')) $('nSize').value = item.size; }
+    if (dim) {
+      const options = [...new Set([1, ...SCALES, item.scale])].sort((a, b) => a - b);
+      $('dScale').replaceChildren(...options.map(value => new Option('1:' + value, String(value)))); $('dScale').value = String(item.scale);
+      if (document.activeElement !== $('dOffset')) $('dOffset').value = item.offset;
+      $('dValue').textContent = Math.round(Math.hypot(item.x2 - item.x1, item.y2 - item.y1) * item.scale) + ' mm';
+    }
+  }
+  const selectedNote = type => { const item = selected && selected.type === 'item' ? noteById(selected.id) : null; return item && item.type === type ? item : null; };
+  // Typing shows in the box at once; the change is kept (and undoable) when the field is left.
+  $('nText').addEventListener('input', () => {
+    const item = selectedNote('text'); if (!item || !$('nText').value.trim()) return;
+    item.text = $('nText').value; const box = document.querySelector('.note-box[data-note="' + item.id + '"]'); if (box) box.textContent = expandAuto(item.text, page); drawMeasure();
+  });
+  $('nText').addEventListener('change', () => {
+    const item = selectedNote('text'); if (!item) return;
+    if (!$('nText').value.trim()) { $('nText').value = item.text; status('Chữ ghi chú không được để trống (dùng Delete để xóa).', true); return; }
+    item.text = $('nText').value; handEdit(); drawStage();
+  });
+  $('nSize').addEventListener('change', () => {
+    const item = selectedNote('text'); if (!item) return;
+    item.size = Math.min(Math.max(Number($('nSize').value) || 10, 6), 72); handEdit(); drawStage();
+  });
+  document.querySelectorAll('[data-token]').forEach(button => button.addEventListener('click', () => {
+    const item = selectedNote('text'); if (!item) return;
+    const field = $('nText'), at = field.selectionStart == null ? field.value.length : field.selectionStart, tag = '<' + button.dataset.token + '>';
+    field.value = (field.value.slice(0, at) + tag + field.value.slice(field.selectionEnd == null ? at : field.selectionEnd)).slice(0, 300);
+    item.text = field.value; handEdit(); drawStage(); field.focus(); field.setSelectionRange(at + tag.length, at + tag.length);
+  }));
+  $('dOffset').addEventListener('change', () => {
+    const item = selectedNote('dim'); if (!item) return;
+    item.offset = Math.min(Math.max(Number($('dOffset').value) || 0, -200), 200); handEdit(); drawStage();
+  });
+  $('dScale').addEventListener('change', () => { const item = selectedNote('dim'); if (!item) return; item.scale = Number($('dScale').value) || 1; handEdit(); drawStage(); });
   function setTool(name) {
+    if (name !== 'dim' && dimDraft) { dimDraft = null; draftStart = null; if (state) renderDims(currentK()); }
     tool = name;
     document.querySelectorAll('#tools [data-tool]').forEach(button => button.classList.toggle('active', button.dataset.tool === name));
-    $('work').classList.toggle('pan', name === 'pan'); $('work').classList.toggle('tool-select', name === 'select');
-    status(name === 'pan' ? 'Pan: kéo để dịch tờ giấy, lăn chuột để zoom.' : 'Select: nhấp để chọn, kéo để di chuyển, phím mũi tên dịch 1 mm (Shift: 10 mm).');
+    $('work').classList.toggle('pan', name === 'pan'); $('work').classList.toggle('tool-select', name === 'select'); $('work').classList.toggle('tool-draw', name === 'text' || name === 'dim');
+    status({ pan: 'Pan: kéo để dịch tờ giấy, lăn chuột để zoom.', text: 'Text: nhấp lên trang để đặt ghi chú.', dim: 'Dimension: nhấp hai điểm để đo (tự bắt vào góc vật thể).' }[name]
+      || 'Select: nhấp để chọn, kéo để di chuyển, phím mũi tên dịch 1 mm (Shift: 10 mm).');
   }
   document.querySelectorAll('#tools [data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
   $('work').addEventListener('pointerdown', event => {
@@ -323,13 +516,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Measurements box (status bar, left): position of the selection; zones can also be sized here.
   function drawMeasure() {
-    const item = selectedItem(), zone = selected && selected.type === 'zone';
+    const item = selectedItem(), zone = selected && selected.type === 'zone', note = selected && selected.type === 'item';
+    if (note && item) {
+      // A note has no frame of its own: its box is measured, only a text can be placed by number.
+      let box = { x: item.x, y: item.y, w: 0, h: 0 };
+      if (item.type === 'dim') box = { x: Math.min(item.x1, item.x2), y: Math.min(item.y1, item.y2), w: Math.abs(item.x2 - item.x1), h: Math.abs(item.y2 - item.y1) };
+      else { const el = document.querySelector('.note-box[data-note="' + item.id + '"]'), k = currentK(); if (el) box = { ...box, w: el.offsetWidth / k, h: el.offsetHeight / k }; }
+      [['mx', 'x', item.type === 'text'], ['my', 'y', item.type === 'text'], ['mw', 'w', false], ['mh', 'h', false]].forEach(([id, key, editable]) => { $(id).disabled = !editable; $(id).value = round1(box[key]); });
+      return;
+    }
     [['mx', 'x', true], ['my', 'y', true], ['mw', 'w', zone], ['mh', 'h', zone]].forEach(([id, key, editable]) => {
       $(id).disabled = !item || !editable; $(id).value = item ? round1(item[key]) : '';
     });
   }
   [['mx', 'x'], ['my', 'y'], ['mw', 'w'], ['mh', 'h']].forEach(([id, key]) => $(id).addEventListener('change', () => {
     const item = selectedItem(); if (!item) return;
+    if (selected.type === 'item') { if (item.type === 'text' && (key === 'x' || key === 'y')) { moveNote(item, { ...item, [key]: Number($(id).value) || 0 }, 0, 0); handEdit(); drawStage(); } return; }
     item[key] = Number($(id).value) || 0;
     if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); handEdit(); drawStage(); }
   }));
@@ -399,9 +601,12 @@ document.addEventListener('DOMContentLoaded', () => {
     $('vName').textContent = entry.label; $('vName').title = entry.label;
     const options = SCALES.includes(entry.scale) ? SCALES : [...SCALES, entry.scale].sort((a, b) => a - b);
     $('vScale').replaceChildren(...options.map(value => new Option('1:' + value, String(value)))); $('vScale').value = String(entry.scale);
+    $('vCaption').value = entry.caption == null ? '' : entry.caption; $('vCaption').placeholder = entry.label; $('vShowScale').checked = entry.show_scale !== false;
     const view = views[entry.id];
     $('vNote').textContent = view && view.perspective ? 'Camera phối cảnh: LayOut không có tỷ lệ cho kiểu này; ở đây vẽ song song.' : 'Ortho, Preserve Scale on Resize: luôn bật.';
   }
+  $('vCaption').addEventListener('change', () => { const entry = selectedItem(); if (!entry || selected.type !== 'view') return; entry.caption = $('vCaption').value.trim(); handEdit(); drawStage(); });
+  $('vShowScale').addEventListener('change', () => { const entry = selectedItem(); if (!entry || selected.type !== 'view') return; entry.show_scale = $('vShowScale').checked; handEdit(); drawStage(); });
   $('vScale').addEventListener('change', () => {
     const entry = selectedItem(); if (!entry || !plan) return;
     const denominator = Number($('vScale').value), pad = plan.pad_model_mm || 450, paper = paperSize();
@@ -425,7 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   // fromSave: pages saved earlier, possibly edited by hand, so a new auto layout asks first.
   function showPlan(next, fromSave) {
-    plan = next; stale = !!fromSave && next.paper !== $('paper').value; $('stale').hidden = !stale; page = 0; selected = null; exported = false; edited = !!fromSave;
+    plan = VGDSheetOps.withItems(next); stale = !!fromSave && next.paper !== $('paper').value; $('stale').hidden = !stale; page = 0; selected = null; exported = false; edited = !!fromSave;
     names = (next.typed_names || []).slice(0, next.sheets.length); while (names.length < next.sheets.length) names.push('');
     autos = next.sheets.map((sheet, index) => (next.texts && next.texts[index] && next.texts[index].page_name) || '');
     drawStage();
@@ -445,6 +650,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!selected) return;
     if (selected.type === 'zone') {
       const zone = removeZone(selected.index); if (keep) clip = { type: 'zone', zone };
+    } else if (selected.type === 'item') {
+      try {
+        const out = VGDSheetOps.removeItem(plan, page, selected.id);
+        plan = out.plan; selected = null; handEdit(); if (keep) clip = { type: 'item', item: out.item };
+      } catch (error) { status(error.message, true); }
     } else {
       try {
         const out = VGDSheetOps.removeView(plan, page, selected.id);
@@ -458,6 +668,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (clip.type === 'zone') {
       if (zones.length >= 20) { status('Tối đa 20 vùng chừa.', true); return; }
       const zone = { ...clip.zone }; clampZone(zone); zones.push(zone); selected = { type: 'zone', index: zones.length - 1 }; drawZones(); markStale(); return;
+    }
+    if (clip.type === 'item') {
+      try {
+        const item = { ...clip.item, id: VGDSheetOps.newItemId(plan) }; moveNote(item, { ...item }, 5, 5);
+        plan = VGDSheetOps.addItem(plan, page, item).plan; selected = { type: 'item', id: item.id }; handEdit(); drawStage();
+      } catch (error) { status(error.message, true); }
+      return;
     }
     try {
       plan = VGDSheetOps.pasteView(plan, page, clip.entry, paperSize()).plan;
@@ -481,7 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('export').addEventListener('click', () => {
     if (!plan || stale) return;
     closeModal('exportDlg');
-    send('export', { plan: { ...plan, sheets: plan.sheets }, name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value });
+    send('export', { plan: { ...plan, page_names: plan.sheets.map((sheet, index) => pageName(index)) }, name: $('name').value, pdf: $('pdf').checked, dims: $('dims').checked, render: $('render').value });
   });
 
   // ---- Commands: one place for menus, toolbar and panel buttons.
@@ -529,6 +746,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (key === 'escape') {
       if (menus.some(menu => menu.classList.contains('open'))) closeMenus();
       else if (openModalId()) closeModal(openModalId());
+      else if (dimDraft) { dimDraft = null; draftStart = null; renderDims(currentK()); status('Đã hủy dim.'); }
       else if (!typing && selected) run('selectNone');
       return;
     }
@@ -541,11 +759,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typing || openModalId()) return;
     if (key === ' ' || key === 'v') { setTool('select'); event.preventDefault(); }
     else if (key === 'h') setTool('pan');
+    else if (key === 't') setTool('text');
+    else if (key === 'd') setTool('dim');
     else if (key === 'delete' || key === 'backspace') { if (selected) { run('delete'); event.preventDefault(); } }
     else if (key === 'pageup') { run('prevPage'); event.preventDefault(); }
     else if (key === 'pagedown') { run('nextPage'); event.preventDefault(); }
     else if (key.startsWith('arrow') && selectedItem()) {
       const item = selectedItem(), step = event.shiftKey ? 10 : 1;
+      if (selected.type === 'item') {
+        moveNote(item, { ...item }, key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0, key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0);
+        handEdit(); drawStage(); event.preventDefault(); return;
+      }
       item.x += key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0; item.y += key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
       if (selected.type === 'zone') { clampZone(item); drawZones(); markStale(); } else { clampEntry(item); handEdit(); drawStage(); }
       event.preventDefault();

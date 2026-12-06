@@ -67,6 +67,28 @@ assert(s::Designer.state(m)[:plan].nil? && s::Designer.state(m)[:plan_warning].n
 via = s::Designer.handle(JSON.generate('action' => 'save', 'model' => m.object_id.to_s, 'doc' => plan_doc, 'plan' => edited))
 assert(via[:success] && s::Designer.state(m)[:plan]['sheets'].length == edited['sheets'].length, 'The save request carries the pages')
 
+# --- Captions, notes and page names travel with the saved pages and come back checked.
+assert(entries.map { |e| e['caption'] }.sort == ['Mặt bằng', 'Mặt đứng trước'] && entries.all? { |e| e['show_scale'] == true } && plan['items'] == Array.new(plan['sheets'].length) { [] }, "A new plan gives default captions and no notes: #{entries.map { |e| e['caption'] }}")
+noted = JSON.parse(JSON.generate(plan))
+noted['sheets'][0][0]['caption'] = 'Mặt bằng tầng 1'
+noted['sheets'][0][0]['show_scale'] = false
+noted['items'][0] = [{ 'id' => 'n1', 'type' => 'text', 'x' => 30, 'y' => 30, 'text' => 'Tờ <PageNumber>', 'size' => 12 },
+                     { 'id' => 'n2', 'type' => 'dim', 'x1' => 30, 'y1' => 40, 'x2' => 130, 'y2' => 40, 'offset' => -10, 'scale' => 20 }]
+noted['page_names'] = ['Tầng 1']
+s::Designer.save(m, plan_doc, noted)
+kept_plan = s::Designer.state(m)[:plan]
+assert(kept_plan['sheets'][0][0]['caption'] == 'Mặt bằng tầng 1' && kept_plan['sheets'][0][0]['show_scale'] == false && kept_plan['items'][0].length == 2, 'Saved captions and notes must come back')
+assert(kept_plan['items'][0][1]['offset'] == -10.0 && kept_plan['page_names'] == ['Tầng 1'] + [''] * (kept_plan['sheets'].length - 1), 'Saved dimension and page names')
+bad_note = JSON.parse(JSON.generate(noted)); bad_note['items'][0][0]['x'] = 9999
+rejects('a note off the paper is not saved') { s::Designer.save(m, plan_doc, bad_note) }
+bad_note = JSON.parse(JSON.generate(noted)); bad_note['items'][0][0]['text'] = ''
+rejects('an empty note is not saved') { s::Designer.save(m, plan_doc, bad_note) }
+old_plan = JSON.parse(JSON.generate(plan)); old_plan['sheets'].each { |sheet| sheet.each { |e| e.delete('caption'); e.delete('show_scale') } }; old_plan.delete('items')
+s::Designer.save(m, plan_doc, old_plan)
+back = s::Designer.state(m)[:plan]
+assert(back['sheets'].flatten.all? { |e| e['caption'].nil? } && back['items'].flatten.empty?, 'A plan without captions or notes (older version) still opens')
+s::Designer.save(m, plan_doc)
+
 # --- Requests from the dialog: wrong model and unknown action answer with a message, never raise.
 bad = s::Designer.handle(JSON.generate('action' => 'plan', 'model' => 'other', 'doc' => plan_doc))
 assert(bad[:success] == false && bad[:message].include?('Model đã đổi'), 'A request for another model must be refused')
@@ -78,4 +100,4 @@ assert(s::Designer.handle('not json')[:success] == false, 'Bad JSON must be refu
 item = s::Designer.handle(JSON.generate('action' => 'item', 'model' => m.object_id.to_s, 'id' => ids[1]))
 assert(item[:success] && item[:item]['id'] == ids[1] && item[:item]['extent_mm'].length == 2 && item[:item]['label'], 'The item request gives one scene for a view frame')
 assert(s::Designer.handle(JSON.generate('action' => 'item', 'model' => m.object_id.to_s, 'id' => '999999'))[:success] == false, 'A missing scene must be refused')
-puts 'PASS: designer dialog back end — stored document rebuilt and kept on refusal, plan with ISO/manual margins, scale set, zones, auto text, saved pages with hand edits, scene item for a frame, request checks'
+puts 'PASS: designer dialog back end — stored document rebuilt and kept on refusal, plan with ISO/manual margins, scale set, zones, auto text, saved pages with hand edits, scene item for a frame, captions and notes saved, request checks'

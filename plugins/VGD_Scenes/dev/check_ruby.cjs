@@ -28,6 +28,7 @@ const {WASI}=require('wasi');
  vm.eval(fs.readFileSync(path.join(__dirname,'test_sheet_layout.rb'),'utf8'));
  vm.eval(fs.readFileSync(path.join(__dirname,'test_sheet_dims.rb'),'utf8'));
  vm.eval(fs.readFileSync(path.join(__dirname,'test_layout_doc.rb'),'utf8'));
+ vm.eval(fs.readFileSync(path.join(__dirname,'test_sheet_items.rb'),'utf8'));
  vm.eval(fs.readFileSync(path.join(__dirname,'test_designer_flow.rb'),'utf8'));
  vm.eval(fs.readFileSync(path.join(__dirname,'test_designer_dialog.rb'),'utf8'));
  vm.eval(fs.readFileSync(path.join(__dirname,'test_designer_scene.rb'),'utf8'));
