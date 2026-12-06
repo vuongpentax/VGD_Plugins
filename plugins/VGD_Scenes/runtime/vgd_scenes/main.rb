@@ -6,6 +6,7 @@ require_relative 'dim_bridge'
 require_relative 'section_set'
 require_relative 'sheet_layout'
 require_relative 'layout_doc'
+require_relative 'designer_scene'
 require_relative 'designer'
 require_relative 'title_block'
 require_relative 'sheet_builder'
@@ -27,7 +28,7 @@ module VGD
     VERSION = '1.6.3-beta.1'.freeze unless const_defined?(:VERSION, false)
     # Danh sách file nạp lại khi "Tải lại code" (trùng các require_relative ở đầu file, main nạp cuối).
     CODE_FILES = %w[utils dim_bridge section_set sheet_layout layout_doc title_block sheet_builder geometry scenes frame export
-                    transfer camera designer main].freeze unless const_defined?(:CODE_FILES, false)
+                    transfer camera designer_scene designer main].freeze unless const_defined?(:CODE_FILES, false)
     # Clears the section preview before SketchUp saves, so Ctrl+S never writes it.
     class SaveGuard < Sketchup::ModelObserver
       def onPreSaveModel(model)

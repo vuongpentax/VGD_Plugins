@@ -34,4 +34,21 @@ assert(ortho.fitScale([4500, 2000], 450, [390, 267], practical) === 15 && ortho.
 assert(ortho.fitScale([1e9, 1e9], 450, [390, 267], isoSet) === 200, 'nothing fits: the largest denominator');
 throws(() => ortho.fitScale([1000, 800], 450, [390, 267], []), 'empty scale set');
 
-console.log('PASS: designer orthographic maths — paper/model length, camera frustum, pixels per mm, object rectangle, smallest fitting scale in either scale set');
+// Camera set-up from a SketchUp camera: front view (looking along +Y, up +Z) of a 1000 x 600 x 800 box at 1:10 in a 145 x 95 mm viewport.
+const b = ortho.viewBasis({ eye: [0, -5000, 400], target: [0, 0, 400], up: [0, 0, 1] });
+assert(near(b.d[1], 1) && near(b.right[0], 1) && near(b.up[2], 1), 'viewBasis front: ' + JSON.stringify(b));
+const box = [[0, 0, 0], [1000, 600, 800]];
+assert(ortho.corners(box).length === 8, 'eight corners');
+const cam = ortho.cameraSetup({ eye: [0, -5000, 400], target: [0, 0, 400], up: [0, 0, 1] }, box, { x: 0, y: 0, w: 145, h: 95, scale: 10 });
+assert(near(cam.target[0], 500) && near(cam.target[2], 400) && near(cam.target[1], 300), 'camera aims at the box centre: ' + JSON.stringify(cam.target));
+assert(near(cam.halfWidth, 725) && near(cam.halfHeight, 475) && cam.position[1] < cam.target[1] && cam.far > cam.near, 'camera frustum and position: ' + JSON.stringify(cam));
+// An isometric look: the centre of the projected box still sits on the camera axis.
+const iso = ortho.cameraSetup({ eye: [-3000, -3000, 3000], target: [500, 300, 400], up: [0, 0, 1] }, box, { x: 0, y: 0, w: 100, h: 100, scale: 20 });
+const bi = ortho.viewBasis({ eye: [-3000, -3000, 3000], target: [500, 300, 400], up: [0, 0, 1] });
+const off = [0, 1, 2].map(i => iso.target[i] - 0);
+assert(Math.abs(off[0] * bi.right[0] + off[1] * bi.right[1] + off[2] * bi.right[2]) < 1000, 'isometric centre on axis');
+throws(() => ortho.viewBasis({ eye: [0, 0, 0], target: [0, 0, 0], up: [0, 0, 1] }), 'camera looking at itself');
+throws(() => ortho.viewBasis({ eye: [0, 0, 0], target: [0, 0, 5], up: [0, 0, 1] }), 'camera looking along its up vector');
+throws(() => ortho.cameraSetup({ eye: [0, -1, 0], target: [0, 0, 0], up: [0, 0, 1] }, [[0, 0], [1, 1, 1]], { x: 0, y: 0, w: 10, h: 10, scale: 10 }), 'bad box');
+
+console.log('PASS: designer orthographic maths — paper/model length, camera frustum, pixels per mm, object rectangle, smallest fitting scale in either scale set, camera set-up from a SketchUp camera');

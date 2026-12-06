@@ -194,6 +194,6 @@ Cài SU2022 ngày 04/10/2026 lúc 18:19 (Asia/Bangkok): 17 runtime file khớp S
 - Đã xác minh tự động bằng giả lập: luật tính toán và luồng chọn → chia trang → kiểm tra.
 - Chưa xác minh (cần máy có SketchUp/LayOut): thẻ auto-text của LayOut, xuất PNG xem trước, số tam giác model thật, WebGL trên SketchUp 2022, độ khớp bản vẽ với LayOut.
 - Bản đầu đã có hộp thoại riêng (nút "Mở Layout Designer" ở tab Dàn trang, hoặc menu VGD Scenes): khổ giấy, bảng lề (preset ISO/TCVN hoặc tự nhập), dãy tỷ lệ, mỗi view một trang, danh sách scene, vùng chừa kéo hoặc nhập số, dàn tự động, kéo view trên giấy, đổi tỷ lệ, lưu bố cục trong file SketchUp, xuất qua SheetBuilder (PDF/LayOut, dim tổng, kiểu vẽ viewport).
-- Khung view trên giấy hiện là khung phác kèm ô vật thể tính từ kích thước ghi sẵn của scene; CHƯA hiện model 3D (cần giai đoạn 0 trên máy thật).
+- Model 3D trong khung view (bản 2): Ruby gửi tam giác (mm, có màu và texture, tối đa 100.000 tam giác) và camera của scene; trang HTML vẽ bằng three.js với camera trực giao đúng tỷ lệ giấy, vật thể đặt giữa khung. Giới hạn: chưa cắt theo mặt cắt, chưa làm mịn mặt cong, luôn vẽ song song (ISO phối cảnh sẽ khác LayOut), chưa theo trạng thái ẩn/hiện tag riêng của từng scene. Chưa thử WebGL của SketchUp 2022 và model thật; không có WebGL thì vẫn hiện khung phác.
 - Tên dự án, số tờ, tên trang chỉ để xem trước và sửa tay; CHƯA đưa sang auto-text của LayOut. Vùng chừa chưa được xuất sang LayOut.
 - Test tự động: `test_designer_dialog.rb`, `test_designer_ui.cjs`. Chưa thử trong SketchUp thật.

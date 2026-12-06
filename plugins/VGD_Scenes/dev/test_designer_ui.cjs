@@ -42,6 +42,22 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   const drawn=await page.evaluate(()=>({views:document.querySelectorAll('.view-box').length,objs:document.querySelectorAll('.view-box .obj').length,zones:document.querySelectorAll('.zone-box').length,warn:document.querySelectorAll('.zone-box.warn').length,frame:!!document.querySelector('.frame'),text:document.querySelectorAll('#texts input').length,reminder:!document.getElementById('saveReminder').hidden,exp:!document.getElementById('export').disabled,rows:document.querySelectorAll('.vrow:not(.head)').length}));
   assert(drawn.views===2&&drawn.objs===2&&drawn.zones===1&&drawn.frame&&drawn.text===1&&drawn.reminder&&drawn.exp&&drawn.rows===2,'Paper drawing wrong: '+JSON.stringify(drawn));
   assert(drawn.warn===1,'The view touching the free-space zone must flag it: '+JSON.stringify(drawn));
+  // The dialog asks Ruby for the 3D data of the scenes on the sheet, then draws the model inside the viewport.
+  const asked=await page.evaluate(()=>calls.filter(c=>c.action==='geometry'));
+  assert(asked.length>=1&&asked[0].ids.join()==='101,102','The dialog must ask for the geometry of the scenes on the sheet: '+JSON.stringify(asked));
+  const quad=[0,0,0,400,0,0,400,0,250,0,0,0,400,0,250,0,0,250];
+  const geom={parts:[{positions:quad}],materials:[],bounds:[[0,0,0],[400,0,250]],triangles:2,truncated:false};
+  const cam={eye:[200,-5000,125],target:[200,0,125],up:[0,0,1]};
+  await receive('result',{success:true,views:{'101':{key:'k1',camera:cam,perspective:false},'102':{key:'k1',camera:cam,perspective:false}},geoms:{k1:geom},warnings:[]});
+  await page.waitForFunction(()=>document.querySelectorAll('.view-box canvas').length===2,null,{timeout:5000}).catch(()=>{});
+  const webgl=await page.evaluate(()=>{try{return !!document.createElement('canvas').getContext('webgl')}catch(e){return false}});
+  const canv=await page.evaluate(()=>[...document.querySelectorAll('.view-box canvas')].map(c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>0)n++;return {w:c.width,h:c.height,filled:n/(c.width*c.height)};}));
+  if(webgl){
+   assert(canv.length===2&&canv.every(c=>c.filled>0.001),'With WebGL each viewport must show its model: '+JSON.stringify(canv));
+   // 400 x 250 model mm at 1:10 is 40 x 25 paper mm of a 60 x 40 viewport: about 40*25/(60*40) = 0.42 of the box.
+   assert(canv[0].filled>0.2&&canv[0].filled<0.6,'The model must fill the viewport at the paper scale (about 42%): '+JSON.stringify(canv[0]));
+  } else console.log('NOTE: no WebGL in this browser; model drawing not checked, frames still shown');
+  assert(await page.evaluate(()=>document.querySelectorAll('.view-box').length)===2,'Frames must stay after the model is drawn');
   // Drag a view: it moves, stays on the paper, and the rows follow.
   const box=page.locator('.view-box').first(),b=await box.boundingBox();
   await page.mouse.move(b.x+10,b.y+10);await page.mouse.down();await page.mouse.move(b.x+110,b.y+60,{steps:4});await page.mouse.up();

@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const SCALES = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200];
   let state = null, plan = null, page = 0, stale = false, busy = false, exported = false;
   let zones = [], active = null;
+  let views = {}, geoms = {}, requested = new Set(), redrawTimer = null;
   VGDTheme.start({ key: 'VGD.Scenes.Theme', button: $('theme') });
 
   const status = (text, error) => { $('status').textContent = text || 'Thao tác không thành công.'; $('status').classList.toggle('error', !!error); };
@@ -100,13 +101,32 @@ document.addEventListener('DOMContentLoaded', () => {
     entries.forEach(entry => {
       const box = document.createElement('div'); box.className = 'view-box' + (active === entry.id ? ' active' : ''); box.textContent = entry.label + ' 1:' + entry.scale;
       place(box, entry, k); stage.append(box);
-      try {
+      const drawn = drawModel(box, entry);
+      if (!drawn) try {
         const rect = VGDOrtho.objectRect(entry), obj = document.createElement('div'); obj.className = 'obj';
         obj.style.left = (rect.x - entry.x) * k + 'px'; obj.style.top = (rect.y - entry.y) * k + 'px'; obj.style.width = rect.w * k + 'px'; obj.style.height = rect.h * k + 'px'; box.append(obj);
       } catch (error) { /* the view has no recorded size: only its frame is drawn */ }
       box.addEventListener('pointerdown', event => { active = entry.id; drag(event, entry, box, k, () => clampEntry(entry), () => drawRows()); });
     });
-    drawRows(); drawTexts();
+    drawRows(); drawTexts(); fetchGeometry(entries);
+  }
+  // The model of a scene inside its viewport, when its geometry is here. Pixels follow the box so the paper scale is exact.
+  function drawModel(box, entry) {
+    const view = views[entry.id], data = view && geoms[view.key];
+    if (!data || !window.VGDViewer) return false;
+    const canvas = document.createElement('canvas'), ratio = window.devicePixelRatio || 1, k = box.offsetWidth / entry.w;
+    canvas.width = Math.max(1, Math.round(entry.w * k * ratio)); canvas.height = Math.max(1, Math.round(entry.h * k * ratio));
+    canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
+    let ok = false;
+    try { ok = VGDViewer.draw(canvas, entry, view, view.key, data); } catch (error) { ok = false; }
+    if (ok) box.prepend(canvas);
+    return ok;
+  }
+  function fetchGeometry(entries) {
+    const missing = entries.map(entry => entry.id).filter(id => !views[id] && !requested.has(id));
+    if (!missing.length || !state || !window.sketchup) return;
+    missing.forEach(id => requested.add(id));
+    window.sketchup.action(JSON.stringify({ action: 'geometry', model: state.model, ids: missing }));
   }
   function place(box, item, k) { box.style.left = item.x * k + 'px'; box.style.top = item.y * k + 'px'; box.style.width = item.w * k + 'px'; box.style.height = item.h * k + 'px'; }
   function clampEntry(entry) {
@@ -167,7 +187,13 @@ document.addEventListener('DOMContentLoaded', () => {
   window.VGDDesigner = { receive(event, data) {
     if (event === 'state') {
       state = data; $('paper').replaceChildren(...Object.keys(data.papers).map(key => new Option(key.replace('_L', ' ngang').replace('_P', ' đứng'), key)));
+      views = {}; geoms = {}; requested.clear(); if (window.VGDViewer) VGDViewer.clear();
       plan = null; applyDoc(data.doc); drawStage(); enable(); status('Chọn scene rồi bấm Dàn tự động.'); return;
+    }
+    if (data && data.views) {
+      Object.assign(views, data.views); Object.assign(geoms, data.geoms || {});
+      if (data.warnings && data.warnings.length) status(data.warnings.join(' '), true);
+      clearTimeout(redrawTimer); redrawTimer = setTimeout(drawStage, 30); return;
     }
     busy = false;
     if (data && data.plan) showPlan(data.plan);
@@ -194,5 +220,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('openPdf').addEventListener('click', () => send('open', { what: 'pdf' }));
   $('openLayout').addEventListener('click', () => send('open', { what: 'layout' }));
   window.addEventListener('resize', drawStage);
+  if (window.VGDViewer) VGDViewer.onTexture(() => { clearTimeout(redrawTimer); redrawTimer = setTimeout(drawStage, 60); });
   if (window.sketchup) window.sketchup.ready();
 });

@@ -80,6 +80,9 @@ module VGD
           case data['action']
           when 'plan' then Designer.plan(model, data['doc'])
           when 'save' then Designer.save(model, data['doc'])
+          when 'geometry'
+            found = DesignerScene.scenes(model, data['ids'])
+            { success: true, views: found['views'], geoms: found['geoms'], warnings: found['warnings'] }
           when 'export' then Scenes.sheet_export(model, data.merge('use_title_block' => false))
           when 'open'
             Scenes.sheet_open(data['what'])
