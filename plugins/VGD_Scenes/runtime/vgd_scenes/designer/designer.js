@@ -361,17 +361,56 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     return group;
   }
+  // Corners of a line, dimension or rectangle: the two ends that can be dragged.
+  const endPoint = (item, end) => item.type === 'rect' ? (end === '1' ? [item.x, item.y] : [item.x + item.w, item.y + item.h]) : [item['x' + end], item['y' + end]];
+  // Moves one end to p (a rectangle keeps the opposite corner and may not shrink below 1 mm). Returns false when it would be too small.
+  function setEnd(item, end, p) {
+    if (item.type === 'rect') {
+      const fx = end === '1' ? item.x + item.w : item.x, fy = end === '1' ? item.y + item.h : item.y;
+      if (Math.abs(p[0] - fx) < 1 || Math.abs(p[1] - fy) < 1) return false;
+      item.x = round1(Math.min(p[0], fx)); item.y = round1(Math.min(p[1], fy)); item.w = round1(Math.abs(p[0] - fx)); item.h = round1(Math.abs(p[1] - fy)); return true;
+    }
+    const other = end === '1' ? '2' : '1';
+    if (Math.hypot(p[0] - item['x' + other], p[1] - item['y' + other]) < 1) return false;
+    item['x' + end] = p[0]; item['y' + end] = p[1]; return true;
+  }
+  // A line or a rectangle drawn on the page, in the colour and weight of the item (a rectangle is filled when it has a fill).
+  function shapeGroup(item, kind, k) {
+    const weight = Math.max(1, (item.weight || 0.5) * PT_MM * k).toFixed(2);
+    const group = svgEl('g', { class: kind || '', style: '--dc:' + (item.color || DEFAULT_COLOR) + ';--dw:' + weight + 'px' });
+    const shape = item.type === 'rect' || (kind === 'draft' && item.kind === 'rect');
+    let a, b;
+    if (shape) {
+      const x = kind === 'draft' ? Math.min(item.x1, item.x2) : item.x, y = kind === 'draft' ? Math.min(item.y1, item.y2) : item.y;
+      const w = kind === 'draft' ? Math.abs(item.x2 - item.x1) : item.w, h = kind === 'draft' ? Math.abs(item.y2 - item.y1) : item.h;
+      const body = svgEl('rect', { x, y, width: w, height: h, class: 'ln' }); if (item.fill) body.style.fill = item.fill; group.append(body);
+      a = [x, y]; b = [x + w, y + h];
+      if (kind !== 'draft') { const hit = svgEl('rect', { x, y, width: w, height: h, class: item.fill ? 'hitfill' : 'hit' }); group.append(hit); hit.addEventListener('pointerdown', event => pickNote(event, item, k)); }
+    } else {
+      a = [item.x1, item.y1]; b = [item.x2, item.y2];
+      group.append(svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'ln' }));
+      if (kind !== 'draft') { const hit = svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'hit' }); group.append(hit); hit.addEventListener('pointerdown', event => pickNote(event, item, k)); }
+    }
+    if (kind === 'on') [['1', a], ['2', b]].forEach(([end, p]) => {
+      const dot = svgEl('circle', { cx: p[0], cy: p[1], r: 4 / k, class: 'end' }); group.append(dot); dot.addEventListener('pointerdown', event => dragEnd(event, item, end, k));
+    });
+    return group;
+  }
   function renderDims(k) {
     const old = $('stage').querySelector('.dims'); if (old) old.remove();
     const paper = paperSize(), svg = svgEl('svg', { class: 'dims', viewBox: '0 0 ' + paper[0] + ' ' + paper[1], preserveAspectRatio: 'none' });
-    itemsOf().filter(item => item.type === 'dim' && layerShown(item.layer)).forEach(item => svg.append(dimGroup(item, selected && selected.type === 'item' && selected.id === item.id ? 'on' : '', k)));
-    if (dimDraft) svg.append(dimGroup({ ...dimDraft, offset: 0, scale: scaleAt(dimDraft.x1, dimDraft.y1) }, 'draft', k));
+    itemsOf().filter(item => item.type !== 'text' && layerShown(item.layer)).forEach(item => {
+      const on = selected && selected.type === 'item' && selected.id === item.id ? 'on' : '';
+      svg.append(item.type === 'dim' ? dimGroup(item, on, k) : shapeGroup(item, on, k));
+    });
+    if (dimDraft) svg.append(dimDraft.kind === 'dim' ? dimGroup({ ...dimDraft, offset: 0, scale: scaleAt(dimDraft.x1, dimDraft.y1) }, 'draft', k) : shapeGroup({ ...dimDraft, type: dimDraft.kind, color: DEFAULT_COLOR, weight: 0.5 }, 'draft', k));
     $('stage').append(svg);
   }
   // Moves a note by dx, dy mm from `from`, keeping every point on the paper.
   function moveNote(item, from, dx, dy) {
     const paper = paperSize();
     if (item.type === 'text') { item.x = round1(Math.min(Math.max(0, from.x + dx), paper[0] - 1)); item.y = round1(Math.min(Math.max(0, from.y + dy), paper[1] - 1)); return; }
+    if (item.type === 'rect') { item.x = round1(Math.min(Math.max(0, from.x + dx), paper[0] - from.w)); item.y = round1(Math.min(Math.max(0, from.y + dy), paper[1] - from.h)); return; }
     dx = Math.min(Math.max(dx, -Math.min(from.x1, from.x2)), paper[0] - Math.max(from.x1, from.x2));
     dy = Math.min(Math.max(dy, -Math.min(from.y1, from.y2)), paper[1] - Math.max(from.y1, from.y2));
     item.x1 = round1(from.x1 + dx); item.x2 = round1(from.x2 + dx); item.y1 = round1(from.y1 + dy); item.y2 = round1(from.y2 + dy);
@@ -402,14 +441,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function dragEnd(event, item, end, k) {
     if (tool !== 'select' || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
-    const stage = $('stage'), other = end === '1' ? '2' : '1'; stage.setPointerCapture(event.pointerId);
-    const from = { x: item['x' + end], y: item['y' + end] }; let moved = false;
+    const stage = $('stage'); stage.setPointerCapture(event.pointerId);
+    const before = { ...item }; let moved = false;
     const move = e => {
       const p = snapPoint(paperPoint(e, k), k);
-      if (Math.hypot(p[0] - item['x' + other], p[1] - item['y' + other]) < 1) return;
-      item['x' + end] = p[0]; item['y' + end] = p[1]; moved = true; renderDims(k); drawMeasure(); drawNoteTray();
+      if (!setEnd(item, end, p)) return;
+      moved = true; renderDims(k); drawMeasure(); drawNoteTray();
     };
-    const up = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up); if (moved) { handEdit(); drawStage(); } else { item['x' + end] = from.x; item['y' + end] = from.y; } };
+    const up = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up); if (moved) { handEdit(); drawStage(); } else Object.assign(item, before); };
     stage.addEventListener('pointermove', move); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   }
   function addNote(item) {
@@ -417,7 +456,7 @@ document.addEventListener('DOMContentLoaded', () => {
     selected = { type: 'item', id: item.id }; handEdit(); setTool('select'); drawStage();
   }
   $('stage').addEventListener('pointerdown', event => {
-    if (event.button !== 0 || (tool !== 'text' && tool !== 'dim')) return;
+    if (event.button !== 0 || !['text', 'dim', 'line', 'rect'].includes(tool)) return;
     event.preventDefault(); event.stopPropagation();
     if (!plan) { status('Chưa có trang để ghi chú: bấm Dàn tự động trước.', true); return; }
     const k = currentK(), point = snapPoint(paperPoint(event, k), k);
@@ -426,20 +465,30 @@ document.addEventListener('DOMContentLoaded', () => {
         addNote({ id: VGDSheetOps.newItemId(plan), type: 'text', x: point[0], y: point[1], text: 'Ghi chú', size: 10, color: DEFAULT_COLOR, layer: newLayer('texts') });
         status('Đã thêm ghi chú: gõ nội dung ở bảng Ghi chú.'); $('nText').focus(); $('nText').select();
       } else if (!dimDraft) {
-        dimDraft = { x1: point[0], y1: point[1], x2: point[0], y2: point[1] }; draftStart = { x: event.clientX, y: event.clientY }; renderDims(k); status('Dimension: nhấp điểm thứ hai (Esc để hủy).');
+        dimDraft = { kind: tool, x1: point[0], y1: point[1], x2: point[0], y2: point[1] }; draftStart = { x: event.clientX, y: event.clientY }; renderDims(k);
+        status({ dim: 'Dimension: nhấp điểm thứ hai', line: 'Line: nhấp điểm cuối', rect: 'Rectangle: nhấp góc đối diện' }[tool] + ' (Esc để hủy).');
       } else finishDim(point);
     } catch (error) { status(error.message, true); }
   });
   $('stage').addEventListener('pointermove', event => {
-    if (tool !== 'dim' || !dimDraft) return;
+    if (!dimDraft || tool !== dimDraft.kind) return;
     const k = currentK(), point = snapPoint(paperPoint(event, k), k); dimDraft.x2 = point[0]; dimDraft.y2 = point[1]; renderDims(k);
   });
   $('stage').addEventListener('pointerup', event => {
-    if (tool === 'dim' && dimDraft && draftStart && Math.hypot(event.clientX - draftStart.x, event.clientY - draftStart.y) > 8) finishDim(snapPoint(paperPoint(event, currentK()), currentK()));
+    if (dimDraft && tool === dimDraft.kind && draftStart && Math.hypot(event.clientX - draftStart.x, event.clientY - draftStart.y) > 8) finishDim(snapPoint(paperPoint(event, currentK()), currentK()));
   });
   function finishDim(point) {
     const draft = dimDraft; dimDraft = null; draftStart = null;
-    if (Math.hypot(point[0] - draft.x1, point[1] - draft.y1) < 1) { renderDims(currentK()); status('Dim cần dài hơn 1 mm.', true); return; }
+    if (draft.kind === 'rect') {
+      if (Math.abs(point[0] - draft.x1) < 1 || Math.abs(point[1] - draft.y1) < 1) { renderDims(currentK()); status('Khung cần rộng và cao hơn 1 mm.', true); return; }
+      addNote({ id: VGDSheetOps.newItemId(plan), type: 'rect', x: round1(Math.min(draft.x1, point[0])), y: round1(Math.min(draft.y1, point[1])), w: round1(Math.abs(point[0] - draft.x1)), h: round1(Math.abs(point[1] - draft.y1)), color: DEFAULT_COLOR, weight: 0.5, fill: null, layer: newLayer('shapes') });
+      status('Đã thêm khung: chỉnh màu, nét, màu tô ở bảng Ghi chú.'); return;
+    }
+    if (Math.hypot(point[0] - draft.x1, point[1] - draft.y1) < 1) { renderDims(currentK()); status((draft.kind === 'line' ? 'Đường' : 'Dim') + ' cần dài hơn 1 mm.', true); return; }
+    if (draft.kind === 'line') {
+      addNote({ id: VGDSheetOps.newItemId(plan), type: 'line', x1: draft.x1, y1: draft.y1, x2: point[0], y2: point[1], color: DEFAULT_COLOR, weight: 0.5, layer: newLayer('shapes') });
+      status('Đã thêm đường: chỉnh màu và nét ở bảng Ghi chú.'); return;
+    }
     try {
       addNote({ id: VGDSheetOps.newItemId(plan), type: 'dim', x1: draft.x1, y1: draft.y1, x2: point[0], y2: point[1], offset: 10, scale: scaleAt(draft.x1, draft.y1), color: DEFAULT_COLOR, size: 8, weight: 0.5, layer: newLayer('dims') });
       status('Đã thêm dim: chỉnh khoảng đặt và tỷ lệ ở bảng Ghi chú.');
@@ -447,8 +496,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   // Ghi chú panel: the selected text or dimension.
   function drawNoteTray() {
-    const item = selected && selected.type === 'item' ? noteById(selected.id) : null, text = !!item && item.type === 'text', dim = !!item && item.type === 'dim';
-    $('noItem').hidden = !!item; $('textTray').hidden = !text; $('dimTray').hidden = !dim;
+    const item = selected && selected.type === 'item' ? noteById(selected.id) : null, text = !!item && item.type === 'text', dim = !!item && item.type === 'dim', shape = !!item && (item.type === 'line' || item.type === 'rect');
+    $('noItem').hidden = !!item; $('textTray').hidden = !text; $('dimTray').hidden = !dim; $('shapeTray').hidden = !shape;
+    if (shape) {
+      $('sInfo').textContent = item.type === 'rect' ? Math.round(item.w * 10) / 10 + ' × ' + Math.round(item.h * 10) / 10 + ' mm' : Math.round(Math.hypot(item.x2 - item.x1, item.y2 - item.y1) * 10) / 10 + ' mm';
+      $('sColor').value = item.color || DEFAULT_COLOR; fillLayers($('sLayer'), item.layer);
+      if (document.activeElement !== $('sWeight')) $('sWeight').value = item.weight == null ? 0.5 : item.weight;
+      $('sFillRow').hidden = item.type !== 'rect'; $('sFillOn').checked = !!item.fill; $('sFill').value = item.fill || '#dddddd'; $('sFill').disabled = !item.fill;
+    }
     if (text) {
       if (document.activeElement !== $('nText')) $('nText').value = item.text; if (document.activeElement !== $('nSize')) $('nSize').value = item.size;
       $('nColor').value = item.color || DEFAULT_COLOR; fillLayers($('nLayer'), item.layer);
@@ -490,11 +545,11 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('dScale').addEventListener('change', () => { const item = selectedNote('dim'); if (!item) return; item.scale = Number($('dScale').value) || 1; handEdit(); drawStage(); });
   function setTool(name) {
-    if (name !== 'dim' && dimDraft) { dimDraft = null; draftStart = null; if (state) renderDims(currentK()); }
+    if (dimDraft && name !== dimDraft.kind) { dimDraft = null; draftStart = null; if (state) renderDims(currentK()); }
     tool = name;
     document.querySelectorAll('#tools [data-tool]').forEach(button => button.classList.toggle('active', button.dataset.tool === name));
-    $('work').classList.toggle('pan', name === 'pan'); $('work').classList.toggle('tool-select', name === 'select'); $('work').classList.toggle('tool-draw', name === 'text' || name === 'dim');
-    status({ pan: 'Pan: kéo để dịch tờ giấy, lăn chuột để zoom.', text: 'Text: nhấp lên trang để đặt ghi chú.', dim: 'Dimension: nhấp hai điểm để đo (tự bắt vào góc vật thể).' }[name]
+    $('work').classList.toggle('pan', name === 'pan'); $('work').classList.toggle('tool-select', name === 'select'); $('work').classList.toggle('tool-draw', ['text', 'dim', 'line', 'rect'].includes(name));
+    status({ pan: 'Pan: kéo để dịch tờ giấy, lăn chuột để zoom.', text: 'Text: nhấp lên trang để đặt ghi chú.', dim: 'Dimension: nhấp hai điểm để đo (tự bắt vào góc vật thể).', line: 'Line: nhấp hai điểm hoặc kéo để vẽ đường.', rect: 'Rectangle: nhấp hai góc hoặc kéo để vẽ khung.' }[name]
       || 'Select: nhấp để chọn, kéo để di chuyển, phím mũi tên dịch 1 mm (Shift: 10 mm).');
   }
   document.querySelectorAll('#tools [data-tool]').forEach(button => button.addEventListener('click', () => setTool(button.dataset.tool)));
@@ -532,7 +587,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (note && item) {
       // A note has no frame of its own: its box is measured, only a text can be placed by number.
       let box = { x: item.x, y: item.y, w: 0, h: 0 };
-      if (item.type === 'dim') box = { x: Math.min(item.x1, item.x2), y: Math.min(item.y1, item.y2), w: Math.abs(item.x2 - item.x1), h: Math.abs(item.y2 - item.y1) };
+      if (item.type === 'rect') box = { x: item.x, y: item.y, w: item.w, h: item.h };
+      else if (item.type === 'dim' || item.type === 'line') box = { x: Math.min(item.x1, item.x2), y: Math.min(item.y1, item.y2), w: Math.abs(item.x2 - item.x1), h: Math.abs(item.y2 - item.y1) };
       else { const el = document.querySelector('.note-box[data-note="' + item.id + '"]'), k = currentK(); if (el) box = { ...box, w: el.offsetWidth / k, h: el.offsetHeight / k }; }
       [['mx', 'x', item.type === 'text'], ['my', 'y', item.type === 'text'], ['mw', 'w', false], ['mh', 'h', false]].forEach(([id, key, editable]) => { $(id).disabled = !editable; $(id).value = round1(box[key]); });
       return;
@@ -628,6 +684,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const setNote = (type, key, value) => { const item = selectedNote(type); if (!item) return; item[key] = value; clearHidden(); handEdit(); drawStage(); };
   $('nColor').addEventListener('change', () => setNote('text', 'color', $('nColor').value));
   $('nLayer').addEventListener('change', () => setNote('text', 'layer', $('nLayer').value));
+  const shapeNote = () => selectedNote('line') || selectedNote('rect');
+  const setShape = (key, value) => { const item = shapeNote(); if (!item) return; item[key] = value; clearHidden(); handEdit(); drawStage(); };
+  $('sColor').addEventListener('change', () => setShape('color', $('sColor').value));
+  $('sLayer').addEventListener('change', () => setShape('layer', $('sLayer').value));
+  $('sWeight').addEventListener('change', () => setShape('weight', clampNumber($('sWeight').value, 0.1, 5, 0.5)));
+  $('sFillOn').addEventListener('change', () => setShape('fill', $('sFillOn').checked ? $('sFill').value : null));
+  $('sFill').addEventListener('change', () => setShape('fill', $('sFillOn').checked ? $('sFill').value : null));
   $('dColor').addEventListener('change', () => setNote('dim', 'color', $('dColor').value));
   $('dLayer').addEventListener('change', () => setNote('dim', 'layer', $('dLayer').value));
   $('dSize').addEventListener('change', () => setNote('dim', 'size', clampNumber($('dSize').value, 2, 72, 8)));
@@ -709,7 +772,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // fromSave: pages saved earlier, possibly edited by hand, so a new auto layout asks first.
   function showPlan(next, fromSave) {
     if (!next.layers) next.layers = [{ id: 'views', name: 'Views', visible: true, locked: false }, { id: 'captions', name: 'Chú thích view', visible: true, locked: false },
-      { id: 'dims', name: 'Dim', visible: true, locked: false }, { id: 'texts', name: 'Text', visible: true, locked: false }];
+      { id: 'dims', name: 'Dim', visible: true, locked: false }, { id: 'texts', name: 'Text', visible: true, locked: false }, { id: 'shapes', name: 'Hình', visible: true, locked: false }];
     plan = VGDSheetOps.withItems(next); layerSel = null; stale = !!fromSave && next.paper !== $('paper').value; $('stale').hidden = !stale; page = 0; selected = null; exported = false; edited = !!fromSave;
     names = (next.typed_names || []).slice(0, next.sheets.length); while (names.length < next.sheets.length) names.push('');
     autos = next.sheets.map((sheet, index) => (next.texts && next.texts[index] && next.texts[index].page_name) || '');
@@ -826,7 +889,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (key === 'escape') {
       if (menus.some(menu => menu.classList.contains('open'))) closeMenus();
       else if (openModalId()) closeModal(openModalId());
-      else if (dimDraft) { dimDraft = null; draftStart = null; renderDims(currentK()); status('Đã hủy dim.'); }
+      else if (dimDraft) { dimDraft = null; draftStart = null; renderDims(currentK()); status('Đã hủy.'); }
       else if (!typing && selected) run('selectNone');
       return;
     }
@@ -841,6 +904,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (key === 'h') setTool('pan');
     else if (key === 't') setTool('text');
     else if (key === 'd') setTool('dim');
+    else if (key === 'l') setTool('line');
+    else if (key === 'r') setTool('rect');
     else if (key === 'delete' || key === 'backspace') { if (selected) { run('delete'); event.preventDefault(); } }
     else if (key === 'pageup') { run('prevPage'); event.preventDefault(); }
     else if (key === 'pagedown') { run('nextPage'); event.preventDefault(); }

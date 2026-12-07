@@ -158,3 +158,4 @@ textarea{font:inherit;color:var(--vgd-text);background:var(--vgd-bg);border:1px 
 .layer-row small{color:var(--vgd-muted);min-width:18px;text-align:right}
 .layer-row .ib{width:24px;height:24px;flex:none}
 .layer-row .ib[aria-pressed="false"]{opacity:.4}
+.dims .hitfill{fill:transparent;stroke:transparent;stroke-width:10px;vector-effect:non-scaling-stroke;pointer-events:all;cursor:move}

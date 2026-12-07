@@ -141,7 +141,7 @@ builder.lock_layers(mapped, [{ 'id' => 'views', 'locked' => false }, { 'id' => '
 assert(mapped['dims'].locked == true && mapped['views'].locked == false, 'Locked layers are locked at the end')
 
 layers = doc_rules.sanitize_layers(nil)
-assert(layers.map { |l| l['id'] } == %w[views captions dims texts] && layers.all? { |l| l['visible'] && !l['locked'] }, 'Four default layers')
+assert(layers.map { |l| l['id'] } == %w[views captions dims texts shapes] && layers.all? { |l| l['visible'] && !l['locked'] }, 'Five default layers')
 kept = doc_rules.sanitize_layers([{ 'id' => 'a1', 'name' => ' Tầng 1 ', 'visible' => false, 'locked' => true }, { 'id' => 'b', 'name' => '' }])
 assert(kept[0] == { 'id' => 'a1', 'name' => 'Tầng 1', 'visible' => false, 'locked' => true } && kept[1]['name'] == 'b' && kept[1]['visible'], 'Layer names, hidden and locked are kept')
 rejects('no layer') { doc_rules.sanitize_layers([]) }
@@ -156,4 +156,36 @@ assert(dim['color'] == '#000000' && dim['size'] == 8.0 && dim['weight'] == 0.5 &
 rejects('bad colour') { doc_rules.sanitize_item({ 'id' => 'a', 'type' => 'text', 'x' => 1, 'y' => 1, 'text' => 'x', 'color' => 'red' }, paper) }
 rejects('dim size') { doc_rules.sanitize_item({ 'id' => 'd', 'type' => 'dim', 'x1' => 1, 'y1' => 1, 'x2' => 50, 'y2' => 1, 'size' => 1 }, paper) }
 rejects('dim weight') { doc_rules.sanitize_item({ 'id' => 'd', 'type' => 'dim', 'x1' => 1, 'y1' => 1, 'x2' => 50, 'y2' => 1, 'weight' => 9 }, paper) }
+# --- Line and Rectangle: checks from the dialog, and what is asked of LayOut.
+module Geom; class Bounds2d; attr_reader :x, :y, :w, :h; def initialize(x, y, w, h); @x = x; @y = y; @w = w; @h = h; end; end; end unless defined?(Geom::Bounds2d)
+module Layout
+  class FormattedText; class Style; attr_accessor :solid_filled, :fill_color, :pattern_filled; end; end
+  class FakeShape
+    attr_reader :args
+    attr_writer :style
+    def initialize(*args); @args = args; end
+    def style; @style ||= Layout::FormattedText::Style.new; end
+  end
+  class Path < FakeShape; end
+  class Rectangle < FakeShape; end
+end
+line = doc_rules.sanitize_item({ 'id' => 'l1', 'type' => 'line', 'x1' => 10, 'y1' => 10, 'x2' => 100, 'y2' => 10, 'color' => '#FF0000', 'weight' => 1 }, paper)
+assert(line == { 'id' => 'l1', 'type' => 'line', 'x1' => 10.0, 'y1' => 10.0, 'x2' => 100.0, 'y2' => 10.0, 'color' => '#ff0000', 'weight' => 1.0, 'layer' => 'shapes' }, "Line wrong: #{line}")
+box = doc_rules.sanitize_item({ 'id' => 'r1', 'type' => 'rect', 'x' => 10, 'y' => 20, 'w' => 50, 'h' => 30, 'fill' => '#EEEEEE' }, paper)
+assert(box['fill'] == '#eeeeee' && box['weight'] == 0.5 && box['layer'] == 'shapes' && box['color'] == '#000000', "Rectangle wrong: #{box}")
+assert(doc_rules.sanitize_item({ 'id' => 'r2', 'type' => 'rect', 'x' => 1, 'y' => 1, 'w' => 5, 'h' => 5 }, paper)['fill'].nil?, 'No fill by default')
+rejects('short line') { doc_rules.sanitize_item({ 'id' => 'l', 'type' => 'line', 'x1' => 1, 'y1' => 1, 'x2' => 1.2, 'y2' => 1 }, paper) }
+rejects('line off paper') { doc_rules.sanitize_item({ 'id' => 'l', 'type' => 'line', 'x1' => 1, 'y1' => 1, 'x2' => 900, 'y2' => 1 }, paper) }
+rejects('rectangle off paper') { doc_rules.sanitize_item({ 'id' => 'r', 'type' => 'rect', 'x' => 400, 'y' => 1, 'w' => 50, 'h' => 5 }, paper) }
+rejects('tiny rectangle') { doc_rules.sanitize_item({ 'id' => 'r', 'type' => 'rect', 'x' => 1, 'y' => 1, 'w' => 0.5, 'h' => 5 }, paper) }
+rejects('bad fill') { doc_rules.sanitize_item({ 'id' => 'r', 'type' => 'rect', 'x' => 1, 'y' => 1, 'w' => 5, 'h' => 5, 'fill' => 'grey' }, paper) }
+shape_doc = FakeNoteDoc.new
+builder.add_line(shape_doc, :layer, :page, line, [])
+path = shape_doc.added.first
+assert(path.is_a?(Layout::Path) && near(path.args[0].x, 10 / 25.4) && near(path.args[1].x, 100 / 25.4) && path.style.stroke_color.rgb == [255, 0, 0] && path.style.stroke_width == 1.0, 'Line: points in inches, colour and weight')
+builder.add_rect(shape_doc, :layer, :page, box, [])
+rectangle = shape_doc.added.last
+assert(rectangle.is_a?(Layout::Rectangle) && near(rectangle.args[0].width, 50 / 25.4) && rectangle.style.solid_filled == true && rectangle.style.fill_color.rgb == [238, 238, 238] && rectangle.style.pattern_filled == false, 'Rectangle: bounds in inches, fill')
+builder.add_rect(shape_doc, :layer, :page, box.merge('fill' => nil), [])
+assert(shape_doc.added.last.style.solid_filled == false, 'Rectangle without a fill colour is an outline only')
 puts 'PASS: notes on a page — colour, size and layers, captions under views, auto-text tags from the document, text and free dimension for LayOut, checks of notes from the dialog'

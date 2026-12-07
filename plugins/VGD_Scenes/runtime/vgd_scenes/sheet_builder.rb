@@ -108,7 +108,12 @@ module VGD
           end
           Array(items[index]).each do |item|
             target = layers[item['layer']] || layer
-            item['type'] == 'text' ? add_text(doc, target, page, item, tags || {}, warnings) : add_free_dimension(doc, target, page, item, warnings)
+            case item['type']
+            when 'text' then add_text(doc, target, page, item, tags || {}, warnings)
+            when 'line' then add_line(doc, target, page, item, warnings)
+            when 'rect' then add_rect(doc, target, page, item, warnings)
+            else add_free_dimension(doc, target, page, item, warnings)
+            end
           end
         end
         lock_layers(layers, plan['layers'] || LayoutDoc.default_layers)
@@ -255,6 +260,34 @@ module VGD
         dim = linear_dimension(spec, item['scale'].to_f)
         style_dimension(dim, item, warnings)
         doc.add_entity(dim, layer, page)
+      end
+
+      # A line drawn on the page: a straight path with the colour and weight picked in the dialog.
+      def self.add_line(doc, layer, page, item, warnings)
+        path = ::Layout::Path.new(::Geom::Point2d.new(inches(item['x1']), inches(item['y1'])), ::Geom::Point2d.new(inches(item['x2']), inches(item['y2'])))
+        style_shape(path, item, false, warnings)
+        doc.add_entity(path, layer, page)
+      end
+
+      # A rectangle drawn on the page: an outline, filled when the dialog gave a fill colour.
+      def self.add_rect(doc, layer, page, item, warnings)
+        rectangle = ::Layout::Rectangle.new(::Geom::Bounds2d.new(inches(item['x']), inches(item['y']), inches(item['w']), inches(item['h'])))
+        style_shape(rectangle, item, true, warnings)
+        doc.add_entity(rectangle, layer, page)
+      end
+
+      def self.style_shape(entity, item, closed, warnings)
+        style = entity.style
+        style.stroke_color = color_of(item['color'])
+        style.stroke_width = item['weight'].to_f
+        if closed
+          style.solid_filled = !item['fill'].nil?
+          style.fill_color = color_of(item['fill']) if item['fill']
+          style.pattern_filled = false
+        end
+        entity.style = style
+      rescue StandardError
+        warnings << 'Không đặt được màu hoặc nét cho một hình; LayOut dùng kiểu mặc định.'
       end
 
       # Colour (lines and numbers), number size and line weight of a dimension.

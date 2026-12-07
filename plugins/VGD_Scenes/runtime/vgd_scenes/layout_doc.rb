@@ -43,7 +43,7 @@ module VGD
       DIM_WEIGHT_DEFAULT = 0.5
       CAPTION_SIZE_DEFAULT = 10.0
       DEFAULT_LAYERS = [{ 'id' => 'views', 'name' => 'Views' }, { 'id' => 'captions', 'name' => 'Chú thích view' },
-                        { 'id' => 'dims', 'name' => 'Dim' }, { 'id' => 'texts', 'name' => 'Text' }].freeze
+                        { 'id' => 'dims', 'name' => 'Dim' }, { 'id' => 'texts', 'name' => 'Text' }, { 'id' => 'shapes', 'name' => 'Hình' }].freeze
       # Auto-text words a note may hold; LayOut fills them in (see SheetBuilder).
       AUTO_TOKENS = %w[PageNumber PageCount PageName FileName Date].freeze
       # What the text under a view says unless the user types another: the kind of drawing, in Vietnamese.
@@ -275,6 +275,20 @@ module VGD
           { 'id' => id, 'type' => 'dim', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2), 'offset' => offset.round(1), 'scale' => scale.round(2),
             'color' => sanitize_color(raw['color'], 'Dim'), 'size' => sanitize_size(raw['size'], DIM_TEXT_SIZE_RANGE, DIM_TEXT_SIZE_DEFAULT, 'Cỡ chữ dim'),
             'weight' => sanitize_size(raw['weight'], DIM_WEIGHT_RANGE, DIM_WEIGHT_DEFAULT, 'Nét dim'), 'layer' => layer_of(raw['layer'], layers, 'dims') }
+        when 'line'
+          x1, y1, x2, y2 = %w[x1 y1 x2 y2].map { |key| number(raw[key], "Đường: #{key}") }
+          raise ArgumentError, 'Đường nằm ngoài khổ giấy.' unless in_paper?(x1, y1, paper) && in_paper?(x2, y2, paper)
+          raise ArgumentError, "Đường ngắn hơn #{DIM_MIN_MM.to_i} mm." unless Math.hypot(x2 - x1, y2 - y1) >= DIM_MIN_MM
+          { 'id' => id, 'type' => 'line', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2),
+            'color' => sanitize_color(raw['color'], 'Đường'), 'weight' => sanitize_size(raw['weight'], DIM_WEIGHT_RANGE, DIM_WEIGHT_DEFAULT, 'Nét đường'),
+            'layer' => layer_of(raw['layer'], layers, 'shapes') }
+        when 'rect'
+          x, y, w, h = %w[x y w h].map { |key| number(raw[key], "Khung: #{key}") }
+          raise ArgumentError, 'Khung nằm ngoài khổ giấy.' unless in_paper?(x, y, paper) && in_paper?(x + w, y + h, paper)
+          raise ArgumentError, "Khung nhỏ hơn #{DIM_MIN_MM.to_i} mm." unless w >= DIM_MIN_MM && h >= DIM_MIN_MM
+          { 'id' => id, 'type' => 'rect', 'x' => x.round(2), 'y' => y.round(2), 'w' => w.round(2), 'h' => h.round(2),
+            'color' => sanitize_color(raw['color'], 'Khung'), 'weight' => sanitize_size(raw['weight'], DIM_WEIGHT_RANGE, DIM_WEIGHT_DEFAULT, 'Nét khung'),
+            'fill' => raw['fill'].nil? ? nil : sanitize_color(raw['fill'], 'Màu tô'), 'layer' => layer_of(raw['layer'], layers, 'shapes') }
         else raise ArgumentError, 'Loại ghi chú không tồn tại.'
         end
       end

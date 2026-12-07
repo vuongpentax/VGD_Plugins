@@ -74,7 +74,7 @@ assert(seen_tags == ['VGD_TAY NAM'], 'Excluded tags must reach the measuring')
 assert(notes.length == 4 && notes.map { |n| n['id'] }.uniq.length == 4, "Front view must get 4 dimension notes, got #{notes.length}")
 assert(result[:plan]['sheets'].flatten.count { |e| e['label'].upcase == 'ISO' } == 1, 'ISO view is on the plan')
 assert(s::SheetLayout.sanitize(m, result[:plan])['items'].flatten.length == 4, 'Auto dimensions must pass the plan check')
-assert(result[:plan]['layers'].map { |l| l['id'] } == %w[views captions dims texts], 'The plan carries the four default layers')
+assert(result[:plan]['layers'].map { |l| l['id'] } == %w[views captions dims texts shapes], 'The plan carries the four default layers')
 assert(notes.all? { |n| n['layer'] == 'dims' && n['color'] == '#000000' && n['size'] == 8.0 }, 'Auto dimensions sit on the Dim layer, black, 8 pt')
 front = result[:plan]['sheets'].flatten.first
 assert(front['layer'] == 'views' && front['cap_layer'] == 'captions' && front['cap_color'] == '#000000' && front['cap_size'] == 10.0, 'Views and captions start on their own layers')

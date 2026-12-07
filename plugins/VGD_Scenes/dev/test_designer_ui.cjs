@@ -75,7 +75,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
   assert(frame.left===''&&frame.right==='SketchUp,Ghi,Layers,Pages,Scenes,Vùng','Default Tray follows LayOut: '+JSON.stringify(frame));
   const menusShown=await page.evaluate(()=>[...document.querySelectorAll('#menus .menu-title')].map(b=>b.textContent).join());
   assert(menusShown==='File,Edit,View,Arrange,Pages,Window','Menus follow LayOut: '+menusShown);
-  assert(await page.evaluate(()=>[...document.querySelectorAll('#tools button:disabled:not([data-cmd])')].length===2&&document.querySelector('#tools .active').dataset.tool==='select'),'Select is the active tool; Line and Rectangle wait for the next step, Text and Dimension work');
+  assert(await page.evaluate(()=>[...document.querySelectorAll('#tools button:disabled:not([data-cmd])')].length===0&&document.querySelectorAll('#tools [data-tool]').length===6&&document.querySelector('#tools .active').dataset.tool==='select'),'Select is the active tool; Select, Pan, Line, Rectangle, Text and Dimension all work');
   // Select tool: click selects (outline, measurements, SketchUp Model tray), arrows nudge, drag moves.
   const box=page.locator('.view-box').first();let b=await box.boundingBox();
   await page.mouse.click(b.x+20,b.y+20);
