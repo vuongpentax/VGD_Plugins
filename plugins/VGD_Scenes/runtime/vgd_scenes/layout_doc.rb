@@ -33,6 +33,17 @@ module VGD
       DIM_OFFSET_MAX_MM = 200.0
       DIM_MIN_MM = 1.0
       DIM_SCALE_MAX = 1000.0
+      # Layers of the drawing, as in LayOut: every view, caption, text and dimension sits on one; a layer can be hidden or locked.
+      LAYERS_MAX = 12
+      LAYER_NAME_MAX = 40
+      DEFAULT_COLOR = '#000000'
+      DIM_TEXT_SIZE_RANGE = (2.0..72.0).freeze
+      DIM_TEXT_SIZE_DEFAULT = 8.0
+      DIM_WEIGHT_RANGE = (0.1..5.0).freeze
+      DIM_WEIGHT_DEFAULT = 0.5
+      CAPTION_SIZE_DEFAULT = 10.0
+      DEFAULT_LAYERS = [{ 'id' => 'views', 'name' => 'Views' }, { 'id' => 'captions', 'name' => 'Chú thích view' },
+                        { 'id' => 'dims', 'name' => 'Dim' }, { 'id' => 'texts', 'name' => 'Text' }].freeze
       # Auto-text words a note may hold; LayOut fills them in (see SheetBuilder).
       AUTO_TOKENS = %w[PageNumber PageCount PageName FileName Date].freeze
       # What the text under a view says unless the user types another: the kind of drawing, in Vietnamese.
@@ -200,7 +211,45 @@ module VGD
 
       # One note on a page. type 'text': position (top-left), size in points, content with optional auto-text words.
       # type 'dim': two points, offset of the dimension line (mm, signed), scale denominator (the value shown is paper length x scale).
-      def self.sanitize_item(raw, paper)
+      def self.default_layers
+        DEFAULT_LAYERS.map { |layer| layer.merge('visible' => true, 'locked' => false) }
+      end
+
+      # Layers from the dialog (or nil: the default four). Codes are lowercase letters, digits and underscore; at least one layer stays.
+      def self.sanitize_layers(raw)
+        return default_layers if raw.nil?
+        raise ArgumentError, 'Danh sách layer không hợp lệ.' unless raw.is_a?(Array) && !raw.empty? && raw.length <= LAYERS_MAX
+        seen = {}
+        raw.map do |layer|
+          raise ArgumentError, 'Layer không hợp lệ.' unless layer.is_a?(Hash)
+          id = layer['id'].to_s
+          raise ArgumentError, 'Mã layer không hợp lệ.' unless id.match?(/\A[a-z0-9_]{1,12}\z/)
+          raise ArgumentError, 'Hai layer trùng mã.' if seen[id]
+          seen[id] = true
+          name = clean(layer['name'], LAYER_NAME_MAX)
+          { 'id' => id, 'name' => name.empty? ? id : name, 'visible' => layer['visible'] != false, 'locked' => layer['locked'] == true }
+        end
+      end
+
+      # The layer a thing sits on: the one it names, else the preferred one, else the first.
+      def self.layer_of(raw, layers, preferred)
+        ids = layers.map { |layer| layer['id'] }
+        ids.include?(raw) ? raw : (ids.include?(preferred) ? preferred : ids.first)
+      end
+
+      def self.sanitize_color(raw, label)
+        return DEFAULT_COLOR if raw.nil?
+        raise ArgumentError, "#{label}: màu cần dạng #rrggbb." unless raw.is_a?(String) && raw.match?(/\A#[0-9a-fA-F]{6}\z/)
+        raw.downcase
+      end
+
+      def self.sanitize_size(raw, range, default, label)
+        value = number(raw.nil? ? default : raw, label)
+        raise ArgumentError, "#{label} cần nằm trong #{range.min}–#{range.max}." unless range.cover?(value)
+        value.round(2)
+      end
+
+      def self.sanitize_item(raw, paper, layers = default_layers)
         raise ArgumentError, 'Ghi chú không hợp lệ.' unless raw.is_a?(Hash)
         id = raw['id'].to_s
         raise ArgumentError, 'Mã ghi chú không hợp lệ.' unless id.match?(/\A[A-Za-z0-9_-]{1,20}\z/)
@@ -213,7 +262,8 @@ module VGD
           raise ArgumentError, 'Chữ ghi chú đang trống.' if text.empty?
           size = number(raw.fetch('size', 10), 'Cỡ chữ')
           raise ArgumentError, "Cỡ chữ cần nằm trong #{TEXT_SIZE_RANGE.min.to_i}–#{TEXT_SIZE_RANGE.max.to_i} pt." unless TEXT_SIZE_RANGE.cover?(size)
-          { 'id' => id, 'type' => 'text', 'x' => x.round(2), 'y' => y.round(2), 'text' => text, 'size' => size.round(1) }
+          { 'id' => id, 'type' => 'text', 'x' => x.round(2), 'y' => y.round(2), 'text' => text, 'size' => size.round(1),
+            'color' => sanitize_color(raw['color'], 'Chữ'), 'layer' => layer_of(raw['layer'], layers, 'texts') }
         when 'dim'
           x1, y1, x2, y2 = %w[x1 y1 x2 y2].map { |key| number(raw[key], "Dim: #{key}") }
           raise ArgumentError, 'Dim nằm ngoài khổ giấy.' unless in_paper?(x1, y1, paper) && in_paper?(x2, y2, paper)
@@ -222,20 +272,22 @@ module VGD
           raise ArgumentError, "Khoảng đặt dim tối đa #{DIM_OFFSET_MAX_MM.to_i} mm." unless offset.abs <= DIM_OFFSET_MAX_MM
           scale = number(raw.fetch('scale', 1), 'Tỷ lệ dim')
           raise ArgumentError, "Tỷ lệ dim cần nằm trong 1–#{DIM_SCALE_MAX.to_i}." unless scale >= 1 && scale <= DIM_SCALE_MAX
-          { 'id' => id, 'type' => 'dim', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2), 'offset' => offset.round(1), 'scale' => scale.round(2) }
+          { 'id' => id, 'type' => 'dim', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2), 'offset' => offset.round(1), 'scale' => scale.round(2),
+            'color' => sanitize_color(raw['color'], 'Dim'), 'size' => sanitize_size(raw['size'], DIM_TEXT_SIZE_RANGE, DIM_TEXT_SIZE_DEFAULT, 'Cỡ chữ dim'),
+            'weight' => sanitize_size(raw['weight'], DIM_WEIGHT_RANGE, DIM_WEIGHT_DEFAULT, 'Nét dim'), 'layer' => layer_of(raw['layer'], layers, 'dims') }
         else raise ArgumentError, 'Loại ghi chú không tồn tại.'
         end
       end
 
       # The notes of every sheet: a list per sheet (missing ones are empty), codes unique over the whole drawing.
-      def self.sanitize_items(raw, sheet_count, paper)
+      def self.sanitize_items(raw, sheet_count, paper, layers = default_layers)
         return Array.new(sheet_count) { [] } if raw.nil?
         raise ArgumentError, 'Danh sách ghi chú không hợp lệ.' unless raw.is_a?(Array) && raw.length <= sheet_count && raw.all?(Array)
         seen = {}
         lists = raw.map do |list|
           raise ArgumentError, "Tối đa #{ITEMS_MAX} ghi chú mỗi trang." if list.length > ITEMS_MAX
           list.map do |item|
-            clean = sanitize_item(item, paper)
+            clean = sanitize_item(item, paper, layers)
             raise ArgumentError, 'Hai ghi chú trùng mã.' if seen[clean['id']]
             seen[clean['id']] = true
             clean

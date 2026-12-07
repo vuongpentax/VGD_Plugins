@@ -70,8 +70,13 @@ module VGD
           sheet.each do |entry|
             entry['caption'] = LayoutDoc.default_caption(entry['role'], entry['label'])
             entry['show_scale'] = true
+            entry['layer'] = 'views'
+            entry['cap_layer'] = 'captions'
+            entry['cap_color'] = LayoutDoc::DEFAULT_COLOR
+            entry['cap_size'] = LayoutDoc::CAPTION_SIZE_DEFAULT
           end
         end
+        plan['layers'] = LayoutDoc.default_layers
         plan['items'] = Array.new(plan['sheets'].length) { [] }
         plan['warnings'] += auto_dims(model, doc, plan)
         with_texts(model, doc, plan)

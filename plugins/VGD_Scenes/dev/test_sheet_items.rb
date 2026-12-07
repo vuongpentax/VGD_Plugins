@@ -89,7 +89,7 @@ end
 # --- Notes arriving from the dialog are checked.
 paper = [420.0, 297.0]
 t = doc_rules.sanitize_item({ 'id' => 'a1', 'type' => 'text', 'x' => 30, 'y' => 40, 'text' => "  Ghi chú\r\ndòng 2 ", 'size' => 12 }, paper)
-assert(t == { 'id' => 'a1', 'type' => 'text', 'x' => 30.0, 'y' => 40.0, 'text' => "Ghi chú\ndòng 2", 'size' => 12.0 }, "Text note wrong: #{t}")
+assert(t == { 'id' => 'a1', 'type' => 'text', 'x' => 30.0, 'y' => 40.0, 'text' => "Ghi chú\ndòng 2", 'size' => 12.0, 'color' => '#000000', 'layer' => 'texts' }, "Text note wrong: #{t}")
 d = doc_rules.sanitize_item({ 'id' => 'd1', 'type' => 'dim', 'x1' => 10, 'y1' => 10, 'x2' => 110, 'y2' => 10 }, paper)
 assert(d['offset'] == 10.0 && d['scale'] == 1.0, 'Dimension defaults')
 rejects('empty text') { doc_rules.sanitize_item({ 'id' => 'a', 'type' => 'text', 'x' => 1, 'y' => 1, 'text' => ' ' }, paper) }
@@ -110,4 +110,50 @@ rejects('too many notes on a page') { doc_rules.sanitize_items([Array.new(61) { 
 # --- Default captions say what kind of drawing it is.
 assert(doc_rules.default_caption('VIEW', 'TOP') == 'Mặt bằng' && doc_rules.default_caption('VIEW', 'FRONT') == 'Mặt đứng trước' && doc_rules.default_caption('VIEW', 'ISO') == 'Phối cảnh', 'View captions')
 assert(doc_rules.default_caption('SECTION', 'A-A') == 'Mặt cắt A-A' && doc_rules.default_caption('VIEW', 'Tủ bếp') == 'Tủ bếp', 'Section and unknown captions')
-puts 'PASS: notes on a page — captions under views, auto-text tags from the document, text and free dimension for LayOut, checks of notes from the dialog'
+# --- Colour, size and layers (what LayOut would be asked, against fakes; the real API is not available here).
+module Sketchup; class Color; attr_reader :rgb; def initialize(*rgb); @rgb = rgb; end; end; end unless defined?(Sketchup::Color)
+module Layout
+  class FormattedText; class Style; attr_accessor :text_color, :stroke_color, :stroke_width; end; end
+  class LinearDimension; attr_writer :style; def style; @style ||= Layout::FormattedText::Style.new; end; end
+  class FakeLayer; attr_accessor :name, :visible, :locked; def initialize(name = 'Layer'); @name = name; @visible = true; @locked = false; end; end
+  class FakeLayers
+    include Enumerable
+    def initialize; @list = [FakeLayer.new('Default')]; end
+    def first; @list.first; end
+    def each(&block); @list.each(&block); end
+    def add(name); layer = FakeLayer.new(name); @list << layer; layer; end
+    def to_a; @list.dup; end
+  end
+end
+styled = FakeNoteDoc.new
+builder.add_text(styled, :layer, :page, { 'text' => 'Đỏ', 'x' => 10.0, 'y' => 10.0, 'size' => 12.0, 'color' => '#ff0000' }, {}, [])
+assert(styled.added.first.applied.text_color.rgb == [255, 0, 0] && styled.added.first.applied.font_size == 12.0, 'Text colour and size reach LayOut')
+Layout::LinearDimension.flip_side = false
+dim_doc = FakeNoteDoc.new
+builder.add_free_dimension(dim_doc, :layer, :page, { 'x1' => 20.0, 'y1' => 100.0, 'x2' => 120.0, 'y2' => 100.0, 'offset' => 10.0, 'scale' => 20.0, 'color' => '#00ff80', 'size' => 9.0, 'weight' => 0.35 }, [])
+dim_style = dim_doc.added.first.style
+assert(dim_style.text_color.rgb == [0, 255, 128] && dim_style.stroke_color.rgb == [0, 255, 128] && dim_style.font_size == 9.0 && dim_style.stroke_width == 0.35, 'Dimension colour, number size and weight reach LayOut')
+fake = Struct.new(:layers).new(Layout::FakeLayers.new)
+mapped = builder.build_layers(fake, [{ 'id' => 'views', 'name' => 'Khung', 'visible' => true, 'locked' => false }, { 'id' => 'dims', 'name' => 'Dim', 'visible' => false, 'locked' => true }], [])
+assert(mapped['views'].equal?(fake.layers.first) && mapped['views'].name == 'Khung' && mapped['dims'].name == 'Dim' && mapped['dims'].visible == false, 'LayOut layers follow the plan; the first is renamed, the others added')
+assert(mapped['dims'].locked == false, 'Layers are locked only after everything is added')
+builder.lock_layers(mapped, [{ 'id' => 'views', 'locked' => false }, { 'id' => 'dims', 'locked' => true }])
+assert(mapped['dims'].locked == true && mapped['views'].locked == false, 'Locked layers are locked at the end')
+
+layers = doc_rules.sanitize_layers(nil)
+assert(layers.map { |l| l['id'] } == %w[views captions dims texts] && layers.all? { |l| l['visible'] && !l['locked'] }, 'Four default layers')
+kept = doc_rules.sanitize_layers([{ 'id' => 'a1', 'name' => ' Tầng 1 ', 'visible' => false, 'locked' => true }, { 'id' => 'b', 'name' => '' }])
+assert(kept[0] == { 'id' => 'a1', 'name' => 'Tầng 1', 'visible' => false, 'locked' => true } && kept[1]['name'] == 'b' && kept[1]['visible'], 'Layer names, hidden and locked are kept')
+rejects('no layer') { doc_rules.sanitize_layers([]) }
+rejects('layer code') { doc_rules.sanitize_layers([{ 'id' => 'A B' }]) }
+rejects('layer twice') { doc_rules.sanitize_layers([{ 'id' => 'a' }, { 'id' => 'a' }]) }
+rejects('too many layers') { doc_rules.sanitize_layers(Array.new(13) { |i| { 'id' => "l#{i}" } }) }
+assert(doc_rules.layer_of('zz', kept, 'b') == 'b' && doc_rules.layer_of('zz', kept, 'q') == 'a1' && doc_rules.layer_of('a1', kept, 'b') == 'a1', 'A missing layer falls back to the preferred, then the first')
+text = doc_rules.sanitize_item({ 'id' => 'a', 'type' => 'text', 'x' => 1, 'y' => 1, 'text' => 'x', 'color' => '#AABBCC', 'layer' => 'a1' }, paper, kept)
+assert(text['color'] == '#aabbcc' && text['layer'] == 'a1', 'Text colour and layer kept')
+dim = doc_rules.sanitize_item({ 'id' => 'd', 'type' => 'dim', 'x1' => 1, 'y1' => 1, 'x2' => 50, 'y2' => 1 }, paper)
+assert(dim['color'] == '#000000' && dim['size'] == 8.0 && dim['weight'] == 0.5 && dim['layer'] == 'dims', 'Dimension defaults: black, 8 pt, 0.5, layer dims')
+rejects('bad colour') { doc_rules.sanitize_item({ 'id' => 'a', 'type' => 'text', 'x' => 1, 'y' => 1, 'text' => 'x', 'color' => 'red' }, paper) }
+rejects('dim size') { doc_rules.sanitize_item({ 'id' => 'd', 'type' => 'dim', 'x1' => 1, 'y1' => 1, 'x2' => 50, 'y2' => 1, 'size' => 1 }, paper) }
+rejects('dim weight') { doc_rules.sanitize_item({ 'id' => 'd', 'type' => 'dim', 'x1' => 1, 'y1' => 1, 'x2' => 50, 'y2' => 1, 'weight' => 9 }, paper) }
+puts 'PASS: notes on a page — colour, size and layers, captions under views, auto-text tags from the document, text and free dimension for LayOut, checks of notes from the dialog'

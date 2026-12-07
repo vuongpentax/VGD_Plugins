@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const selectedIds = () => [...document.querySelectorAll('#scenes input:checked')].map(box => box.value);
   const entries = () => (plan && plan.sheets[page]) || [];
   const round1 = value => Math.round(value * 10) / 10;
+  const DEFAULT_COLOR = '#000000';
   const PT_MM = 25.4 / 72;              // one typographic point in mm
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const itemsOf = () => (plan && plan.items && plan.items[page]) || [];
@@ -198,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
       box.addEventListener('pointerdown', event => pick(event, { type: 'zone', index }, zone, box, k));
     });
     list.forEach(entry => {
+      if (!layerShown(entry.layer)) return;
       const box = document.createElement('div'); box.className = 'view-box' + (selected && selected.type === 'view' && selected.id === entry.id ? ' sel' : ''); box.textContent = entry.label + ' 1:' + entry.scale;
       box.dataset.id = entry.id; place(box, entry, k); stage.append(box);
       if (box.classList.contains('sel')) addHandles(box, { type: 'view', id: entry.id }, entry, k);
@@ -208,18 +210,18 @@ document.addEventListener('DOMContentLoaded', () => {
       box.addEventListener('pointerdown', event => pick(event, { type: 'view', id: entry.id }, entry, box, k));
     });
     list.forEach(entry => {
-      const text = captionOf(entry); if (!text) return;
-      const cap = document.createElement('div'); cap.className = 'cap-box'; cap.textContent = text;
+      const text = captionOf(entry); if (!text || !layerShown(entry.cap_layer)) return;
+      const cap = document.createElement('div'); cap.className = 'cap-box'; cap.textContent = text; cap.style.color = entry.cap_color || DEFAULT_COLOR;
       cap.style.left = entry.x * k + 'px'; cap.style.top = Math.min(entry.y + entry.h + 1, paper[1] - 6) * k + 'px'; cap.style.maxWidth = Math.max(10, paper[0] - entry.x) * k + 'px';
-      cap.style.fontSize = 10 * PT_MM * k + 'px'; stage.append(cap);
+      cap.style.fontSize = (entry.cap_size || 10) * PT_MM * k + 'px'; stage.append(cap);
     });
-    itemsOf().filter(item => item.type === 'text').forEach(item => {
+    itemsOf().filter(item => item.type === 'text' && layerShown(item.layer)).forEach(item => {
       const box = document.createElement('div'); box.className = 'note-box' + (selected && selected.type === 'item' && selected.id === item.id ? ' sel' : ''); box.dataset.note = item.id;
-      box.textContent = expandAuto(item.text, page); box.style.left = item.x * k + 'px'; box.style.top = item.y * k + 'px'; box.style.fontSize = item.size * PT_MM * k + 'px';
+      box.textContent = expandAuto(item.text, page); box.style.left = item.x * k + 'px'; box.style.top = item.y * k + 'px'; box.style.fontSize = item.size * PT_MM * k + 'px'; box.style.color = item.color || DEFAULT_COLOR;
       stage.append(box); box.addEventListener('pointerdown', event => pickNote(event, item, k));
     });
     renderDims(k);
-    drawPages(); drawViewTray(); drawNoteTray(); drawTexts(); drawMeasure(); fetchGeometry(list); enable();
+    drawPages(); drawViewTray(); drawNoteTray(); drawLayers(); drawTexts(); drawMeasure(); fetchGeometry(list); enable();
     const match = [...$('zoom').options].find(option => option.value !== 'fit' && zoomK && Math.abs(Number(option.value) * PX_PER_MM - zoomK) < 0.01);
     $('zoom').value = match ? match.value : 'fit';
     if (zoomK && !match) $('zoom').options[0].textContent = Math.round(zoomK / PX_PER_MM * 100) + '%'; else $('zoom').options[0].textContent = 'Zoom to Fit';
@@ -248,6 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---- Selecting and moving (Select tool); the Pan tool drags the board instead.
   function pick(event, what, item, box, k) {
     if (tool !== 'select' || event.button !== 0) return;
+    if (what.type === 'view' && layerLocked(item.layer)) { status('View nằm trên layer đã khóa.', true); return; }
     event.preventDefault(); event.stopPropagation(); box.setPointerCapture(event.pointerId);
     const first = !(selected && JSON.stringify(selected) === JSON.stringify(what));
     if (first) {
@@ -343,12 +346,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function dimGroup(item, kind, k) {
     const { x1, y1, x2, y2, offset } = item, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, ux = dx / len, uy = dy / len;
     const q1 = [x1 + nx * offset, y1 + ny * offset], q2 = [x2 + nx * offset, y2 + ny * offset], over = offset === 0 ? 0 : Math.sign(offset) * 1.5;
-    const group = svgEl('g', { class: kind || '' }), line = (a, b, cls) => svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: cls || 'ln' });
+    const group = svgEl('g', { class: kind || '', style: '--dc:' + (item.color || DEFAULT_COLOR) + ';--dw:' + Math.max(1, (item.weight || 0.5) * PT_MM * k).toFixed(2) + 'px' }), line = (a, b, cls) => svgEl('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: cls || 'ln' });
     group.append(line([x1, y1], [q1[0] + nx * over, q1[1] + ny * over]), line([x2, y2], [q2[0] + nx * over, q2[1] + ny * over]), line(q1, q2));
     [q1, q2].forEach(q => { const t = 1.4 / Math.SQRT2; group.append(line([q[0] - (ux + nx) * t, q[1] - (uy + ny) * t], [q[0] + (ux + nx) * t, q[1] + (uy + ny) * t])); });
     let angle = Math.atan2(dy, dx) * 180 / Math.PI; if (angle > 90) angle -= 180; else if (angle <= -90) angle += 180;
     const label = svgEl('text', { transform: 'translate(' + (q1[0] + q2[0]) / 2 + ' ' + (q1[1] + q2[1]) / 2 + ') rotate(' + angle + ')', dy: -0.8 });
-    label.textContent = String(Math.round(len * item.scale)); group.append(label);
+    label.textContent = String(Math.round(len * item.scale)); label.style.fontSize = (item.size || 8) * PT_MM + 'px'; group.append(label);
     if (kind !== 'draft') {
       const hit = line(q1, q2, 'hit'); group.append(hit); hit.addEventListener('pointerdown', event => pickNote(event, item, k));
       const spine = line([x1, y1], [x2, y2], 'hit'); group.append(spine); spine.addEventListener('pointerdown', event => pickNote(event, item, k));
@@ -361,7 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderDims(k) {
     const old = $('stage').querySelector('.dims'); if (old) old.remove();
     const paper = paperSize(), svg = svgEl('svg', { class: 'dims', viewBox: '0 0 ' + paper[0] + ' ' + paper[1], preserveAspectRatio: 'none' });
-    itemsOf().filter(item => item.type === 'dim').forEach(item => svg.append(dimGroup(item, selected && selected.type === 'item' && selected.id === item.id ? 'on' : '', k)));
+    itemsOf().filter(item => item.type === 'dim' && layerShown(item.layer)).forEach(item => svg.append(dimGroup(item, selected && selected.type === 'item' && selected.id === item.id ? 'on' : '', k)));
     if (dimDraft) svg.append(dimGroup({ ...dimDraft, offset: 0, scale: scaleAt(dimDraft.x1, dimDraft.y1) }, 'draft', k));
     $('stage').append(svg);
   }
@@ -375,6 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function pickNote(event, item, k) {
     if (tool !== 'select' || event.button !== 0) return;
+    if (layerLocked(item.layer)) { status('Ghi chú nằm trên layer đã khóa.', true); return; }
     event.preventDefault(); event.stopPropagation();
     const stage = $('stage'), first = !(selected && selected.type === 'item' && selected.id === item.id);
     stage.setPointerCapture(event.pointerId);
@@ -419,7 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const k = currentK(), point = snapPoint(paperPoint(event, k), k);
     try {
       if (tool === 'text') {
-        addNote({ id: VGDSheetOps.newItemId(plan), type: 'text', x: point[0], y: point[1], text: 'Ghi chú', size: 10 });
+        addNote({ id: VGDSheetOps.newItemId(plan), type: 'text', x: point[0], y: point[1], text: 'Ghi chú', size: 10, color: DEFAULT_COLOR, layer: newLayer('texts') });
         status('Đã thêm ghi chú: gõ nội dung ở bảng Ghi chú.'); $('nText').focus(); $('nText').select();
       } else if (!dimDraft) {
         dimDraft = { x1: point[0], y1: point[1], x2: point[0], y2: point[1] }; draftStart = { x: event.clientX, y: event.clientY }; renderDims(k); status('Dimension: nhấp điểm thứ hai (Esc để hủy).');
@@ -437,7 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const draft = dimDraft; dimDraft = null; draftStart = null;
     if (Math.hypot(point[0] - draft.x1, point[1] - draft.y1) < 1) { renderDims(currentK()); status('Dim cần dài hơn 1 mm.', true); return; }
     try {
-      addNote({ id: VGDSheetOps.newItemId(plan), type: 'dim', x1: draft.x1, y1: draft.y1, x2: point[0], y2: point[1], offset: 10, scale: scaleAt(draft.x1, draft.y1) });
+      addNote({ id: VGDSheetOps.newItemId(plan), type: 'dim', x1: draft.x1, y1: draft.y1, x2: point[0], y2: point[1], offset: 10, scale: scaleAt(draft.x1, draft.y1), color: DEFAULT_COLOR, size: 8, weight: 0.5, layer: newLayer('dims') });
       status('Đã thêm dim: chỉnh khoảng đặt và tỷ lệ ở bảng Ghi chú.');
     } catch (error) { status(error.message, true); renderDims(currentK()); }
   }
@@ -445,11 +449,17 @@ document.addEventListener('DOMContentLoaded', () => {
   function drawNoteTray() {
     const item = selected && selected.type === 'item' ? noteById(selected.id) : null, text = !!item && item.type === 'text', dim = !!item && item.type === 'dim';
     $('noItem').hidden = !!item; $('textTray').hidden = !text; $('dimTray').hidden = !dim;
-    if (text) { if (document.activeElement !== $('nText')) $('nText').value = item.text; if (document.activeElement !== $('nSize')) $('nSize').value = item.size; }
+    if (text) {
+      if (document.activeElement !== $('nText')) $('nText').value = item.text; if (document.activeElement !== $('nSize')) $('nSize').value = item.size;
+      $('nColor').value = item.color || DEFAULT_COLOR; fillLayers($('nLayer'), item.layer);
+    }
     if (dim) {
       const options = [...new Set([1, ...SCALES, item.scale])].sort((a, b) => a - b);
       $('dScale').replaceChildren(...options.map(value => new Option('1:' + value, String(value)))); $('dScale').value = String(item.scale);
       if (document.activeElement !== $('dOffset')) $('dOffset').value = item.offset;
+      $('dColor').value = item.color || DEFAULT_COLOR; fillLayers($('dLayer'), item.layer);
+      if (document.activeElement !== $('dSize')) $('dSize').value = item.size == null ? 8 : item.size;
+      if (document.activeElement !== $('dWeight')) $('dWeight').value = item.weight == null ? 0.5 : item.weight;
       $('dValue').textContent = Math.round(Math.hypot(item.x2 - item.x1, item.y2 - item.y1) * item.scale) + ' mm';
     }
   }
@@ -603,11 +613,25 @@ document.addEventListener('DOMContentLoaded', () => {
     $('vName').textContent = entry.label; $('vName').title = entry.label;
     const options = SCALES.includes(entry.scale) ? SCALES : [...SCALES, entry.scale].sort((a, b) => a - b);
     $('vScale').replaceChildren(...options.map(value => new Option('1:' + value, String(value)))); $('vScale').value = String(entry.scale);
+    fillLayers($('vLayer'), entry.layer); fillLayers($('vCapLayer'), entry.cap_layer); $('vCapColor').value = entry.cap_color || DEFAULT_COLOR; $('vCapSize').value = entry.cap_size || 10;
     $('vCaption').value = entry.caption == null ? '' : entry.caption; $('vCaption').placeholder = entry.label; $('vShowScale').checked = entry.show_scale !== false;
     const view = views[entry.id];
     $('vNote').textContent = view && view.perspective ? 'Camera phối cảnh: LayOut không có tỷ lệ cho kiểu này; ở đây vẽ song song.' : 'Ortho, Preserve Scale on Resize: luôn bật.';
   }
   $('vCaption').addEventListener('change', () => { const entry = selectedItem(); if (!entry || selected.type !== 'view') return; entry.caption = $('vCaption').value.trim(); handEdit(); drawStage(); });
+  // Look and layer of the selected view or note: the change is kept (and undoable) as soon as the field changes.
+  const setView = (key, value) => { const entry = selectedItem(); if (!entry || selected.type !== 'view') return; entry[key] = value; clearHidden(); handEdit(); drawStage(); };
+  $('vLayer').addEventListener('change', () => setView('layer', $('vLayer').value));
+  $('vCapLayer').addEventListener('change', () => setView('cap_layer', $('vCapLayer').value));
+  $('vCapColor').addEventListener('change', () => setView('cap_color', $('vCapColor').value));
+  $('vCapSize').addEventListener('change', () => setView('cap_size', clampNumber($('vCapSize').value, 6, 72, 10)));
+  const setNote = (type, key, value) => { const item = selectedNote(type); if (!item) return; item[key] = value; clearHidden(); handEdit(); drawStage(); };
+  $('nColor').addEventListener('change', () => setNote('text', 'color', $('nColor').value));
+  $('nLayer').addEventListener('change', () => setNote('text', 'layer', $('nLayer').value));
+  $('dColor').addEventListener('change', () => setNote('dim', 'color', $('dColor').value));
+  $('dLayer').addEventListener('change', () => setNote('dim', 'layer', $('dLayer').value));
+  $('dSize').addEventListener('change', () => setNote('dim', 'size', clampNumber($('dSize').value, 2, 72, 8)));
+  $('dWeight').addEventListener('change', () => setNote('dim', 'weight', clampNumber($('dWeight').value, 0.1, 5, 0.5)));
   $('vShowScale').addEventListener('change', () => { const entry = selectedItem(); if (!entry || selected.type !== 'view') return; entry.show_scale = $('vShowScale').checked; handEdit(); drawStage(); });
   $('vScale').addEventListener('change', () => {
     const entry = selectedItem(); if (!entry || !plan) return;
@@ -615,6 +639,58 @@ document.addEventListener('DOMContentLoaded', () => {
     entry.scale = denominator; entry.w = Math.round((entry.extent_mm[0] + 2 * pad) / denominator * 100) / 100; entry.h = Math.round((entry.extent_mm[1] + 2 * pad) / denominator * 100) / 100;
     if (entry.w > paper[0] || entry.h > paper[1]) status(entry.label + ': ở 1:' + denominator + ' không vừa khổ giấy.', true);
     clampEntry(entry); handEdit(); drawStage();
+  });
+
+  // ---- Layers (LayOut's Layers panel): every view, caption, text and dimension sits on one. A hidden layer is not drawn (nor exported to
+  // PDF); a locked one cannot be picked. Things on a deleted layer move to the first layer.
+  let layerSel = null;
+  const clampNumber = (value, low, high, fallback) => Math.min(Math.max(Number(value) || fallback, low), high);
+  const layerList = () => (plan && plan.layers) || [];
+  const layerOf = id => layerList().find(layer => layer.id === id) || layerList()[0] || { id: '', visible: true, locked: false };
+  const layerShown = id => layerOf(id).visible !== false;
+  const layerLocked = id => layerOf(id).locked === true;
+  const newLayer = preferred => layerOf(layerList().some(layer => layer.id === preferred && !layer.locked) ? preferred : (layerList().find(layer => !layer.locked) || {}).id).id;
+  const fillLayers = (select, value) => { select.replaceChildren(...layerList().map(layer => new Option(layer.name, layer.id))); select.value = layerOf(value).id; };
+  const everyThing = () => plan ? [...plan.sheets.flat().flatMap(entry => [{ owner: entry, key: 'layer' }, { owner: entry, key: 'cap_layer' }]),
+    ...(plan.items || []).flat().map(item => ({ owner: item, key: 'layer' }))] : [];
+  // A selection on a layer that was just hidden or locked is let go.
+  function clearHidden() {
+    const thing = selected && selected.type !== 'zone' ? selectedItem() : null;
+    if (thing && (selected.type === 'view' || selected.type === 'item') && (!layerShown(thing.layer) || layerLocked(thing.layer))) selected = null;
+  }
+  function drawLayers() {
+    const box = $('layerList'); box.replaceChildren();
+    $('noLayers').hidden = !!plan; $('layerCount').textContent = plan ? '(' + layerList().length + ')' : '';
+    $('layerAdd').disabled = !plan || layerList().length >= 12; $('layerDel').disabled = !plan || layerList().length < 2 || !layerList().some(layer => layer.id === layerSel);
+    layerList().forEach(layer => {
+      const row = document.createElement('div'); row.className = 'layer-row' + (layerSel === layer.id ? ' active' : ''); row.dataset.layer = layer.id;
+      const toggle = (title, on, path, apply) => {
+        const button = document.createElement('button'); button.className = 'ib'; button.title = title; button.setAttribute('aria-label', title); button.setAttribute('aria-pressed', String(on));
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+        button.addEventListener('click', event => { event.stopPropagation(); apply(); clearHidden(); handEdit(); drawStage(); }); return button;
+      };
+      const eye = toggle('Hiện / ẩn layer', layer.visible !== false, layer.visible !== false ? 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' : 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 4l16 16', () => { layer.visible = layer.visible === false; });
+      const lock = toggle('Khóa / mở khóa layer', layer.locked === true, layer.locked ? 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z' : 'M7 11V8a5 5 0 0 1 9.5-1.6M5 11h14v9H5z', () => { layer.locked = !layer.locked; });
+      lock.dataset.lock = '1'; eye.dataset.eye = '1';
+      const name = document.createElement('input'); name.value = layer.name; name.maxLength = 40; name.setAttribute('aria-label', 'Tên layer');
+      name.addEventListener('change', () => { layer.name = name.value.trim().slice(0, 40) || layer.name; handEdit(); drawStage(); });
+      const count = document.createElement('small'); count.title = 'Số thứ trên layer này, ở trang đang xem';
+      count.textContent = String(entries().filter(entry => layerOf(entry.layer).id === layer.id).length + entries().filter(entry => layerOf(entry.cap_layer).id === layer.id).length + itemsOf().filter(item => layerOf(item.layer).id === layer.id).length);
+      row.append(eye, lock, name, count); row.addEventListener('click', () => { layerSel = layer.id; drawLayers(); }); box.append(row);
+    });
+  }
+  $('layerAdd').addEventListener('click', () => {
+    if (!plan || layerList().length >= 12) return;
+    const taken = new Set(layerList().map(layer => layer.id)); let n = 1; while (taken.has('l' + n)) n++;
+    plan.layers.push({ id: 'l' + n, name: 'Layer ' + (layerList().length + 1), visible: true, locked: false }); layerSel = 'l' + n; handEdit(); drawStage();
+    status('Đã thêm layer. Chọn view hoặc ghi chú rồi đổi Layer ở bảng của nó.');
+  });
+  $('layerDel').addEventListener('click', () => {
+    if (!plan || layerList().length < 2) return;
+    const index = layerList().findIndex(layer => layer.id === layerSel); if (index < 0) return;
+    const gone = layerList()[index].id; plan.layers.splice(index, 1); const first = plan.layers[0].id;
+    everyThing().forEach(({ owner, key }) => { if (owner[key] === gone) owner[key] = first; });
+    layerSel = null; clearHidden(); handEdit(); drawStage(); status('Đã xóa layer; đồ trên layer đó chuyển sang layer "' + plan.layers[0].name + '".');
   });
 
   // ---- Document Setup › Auto-Text: one name per page (the same names as the Pages panel).
@@ -632,7 +708,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   // fromSave: pages saved earlier, possibly edited by hand, so a new auto layout asks first.
   function showPlan(next, fromSave) {
-    plan = VGDSheetOps.withItems(next); stale = !!fromSave && next.paper !== $('paper').value; $('stale').hidden = !stale; page = 0; selected = null; exported = false; edited = !!fromSave;
+    if (!next.layers) next.layers = [{ id: 'views', name: 'Views', visible: true, locked: false }, { id: 'captions', name: 'Chú thích view', visible: true, locked: false },
+      { id: 'dims', name: 'Dim', visible: true, locked: false }, { id: 'texts', name: 'Text', visible: true, locked: false }];
+    plan = VGDSheetOps.withItems(next); layerSel = null; stale = !!fromSave && next.paper !== $('paper').value; $('stale').hidden = !stale; page = 0; selected = null; exported = false; edited = !!fromSave;
     names = (next.typed_names || []).slice(0, next.sheets.length); while (names.length < next.sheets.length) names.push('');
     autos = next.sheets.map((sheet, index) => (next.texts && next.texts[index] && next.texts[index].page_name) || '');
     drawStage();

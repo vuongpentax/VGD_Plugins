@@ -64,6 +64,10 @@
       <label>Scale<select id="vScale"></select></label>
       <label>Chú thích<input id="vCaption" maxlength="80" title="Chữ nằm dưới view, ví dụ Mặt bằng, Mặt cắt A-A, Phối cảnh"></label>
       <label class="check"><input id="vShowScale" type="checkbox" class="vgd-switch-input">Hiện tỷ lệ cạnh chú thích</label>
+      <label>Layer của view<select id="vLayer"></select></label>
+      <label>Layer chú thích<select id="vCapLayer"></select></label>
+      <label>Màu chú thích<input id="vCapColor" type="color"></label>
+      <label>Cỡ chú thích (pt)<input id="vCapSize" type="number" min="6" max="72" step="1"></label>
       <p class="hint" id="vNote">Ortho, Preserve Scale on Resize: luôn bật.</p>
     </div>
     <label>Render<select id="render" title="Áp dụng cho cả bộ"><option value="vector">Vector</option><option value="hybrid">Hybrid</option><option value="raster">Raster</option></select></label>
@@ -73,6 +77,8 @@
     <div id="textTray" hidden>
       <textarea id="nText" rows="3" maxlength="300" aria-label="Nội dung ghi chú"></textarea>
       <label>Cỡ chữ (pt)<input id="nSize" type="number" min="6" max="72" step="1"></label>
+      <label>Màu chữ<input id="nColor" type="color"></label>
+      <label>Layer<select id="nLayer"></select></label>
       <div class="tokens" role="group" aria-label="Chữ tự động">
         <button type="button" data-token="PageNumber" title="Số trang">Số trang</button><button type="button" data-token="PageCount" title="Tổng số trang">Tổng trang</button><button type="button" data-token="PageName" title="Tên trang">Tên trang</button><button type="button" data-token="FileName" title="Tên file .layout">Tên file</button><button type="button" data-token="Date" title="Ngày hiện tại">Ngày</button>
       </div>
@@ -82,8 +88,21 @@
       <label>Giá trị<strong id="dValue" class="vname"></strong></label>
       <label>Khoảng đặt (mm)<input id="dOffset" type="number" min="-200" max="200" step="1" title="Âm: đặt sang phía bên kia"></label>
       <label>Tỷ lệ<select id="dScale"></select></label>
+      <label>Màu dim<input id="dColor" type="color"></label>
+      <label>Cỡ số (pt)<input id="dSize" type="number" min="2" max="72" step="0.5"></label>
+      <label>Nét (pt)<input id="dWeight" type="number" min="0.1" max="5" step="0.05"></label>
+      <label>Layer<select id="dLayer"></select></label>
       <p class="hint">Giá trị = độ dài trên giấy nhân tỷ lệ. Vẽ trong khung view thì lấy tỷ lệ của view đó.</p>
     </div>
+  </div></details>
+  <details class="tray" data-tray="layers"><summary><span class="tt">Layers <small id="layerCount"></small></span></summary><div class="tray-body">
+    <div class="panel-bar">
+      <button id="layerAdd" class="ib" title="Thêm layer" aria-label="Add Layer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="layerDel" class="ib" title="Xóa layer đang chọn (đồ trên layer chuyển sang layer đầu)" aria-label="Delete Layer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div id="layerList" class="layers"></div>
+    <p class="hint" id="noLayers">Chưa có trang. Bấm Dàn tự động trước.</p>
+    <p class="hint">Mắt: hiện hoặc ẩn. Khóa: không chọn hay kéo được. Layer ẩn không vẽ và không có trong PDF.</p>
   </div></details>
   <details class="tray" data-tray="pages"><summary><span class="tt">Pages <small id="pageCount"></small></span></summary><div class="tray-body">
     <div class="panel-bar">

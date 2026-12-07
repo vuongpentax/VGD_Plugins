@@ -80,7 +80,8 @@ module VGD
         add = lambda do |x1, y1, x2, y2, offset|
           next if Math.hypot(x2 - x1, y2 - y1) < LayoutDoc::DIM_MIN_MM
           next unless [x1, x2].all? { |x| x >= 0 && x <= paper[0] } && [y1, y2].all? { |y| y >= 0 && y <= paper[1] }
-          notes << { 'type' => 'dim', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2), 'offset' => offset.round(1), 'scale' => scale }
+          notes << { 'type' => 'dim', 'x1' => x1.round(2), 'y1' => y1.round(2), 'x2' => x2.round(2), 'y2' => y2.round(2), 'offset' => offset.round(1), 'scale' => scale,
+                    'color' => LayoutDoc::DEFAULT_COLOR, 'size' => LayoutDoc::DIM_TEXT_SIZE_DEFAULT, 'weight' => LayoutDoc::DIM_WEIGHT_DEFAULT, 'layer' => 'dims' }
         end
         yb = py.call(bottom)
         xr = px.call(right)

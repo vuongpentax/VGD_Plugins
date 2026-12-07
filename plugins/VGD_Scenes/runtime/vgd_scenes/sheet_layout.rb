@@ -168,6 +168,7 @@ module VGD
         raise ArgumentError, 'Chưa có trang nào để xuất.' if raw['sheets'].empty?
         raise ArgumentError, "Tối đa #{MAX_SHEETS} trang." if raw['sheets'].length > MAX_SHEETS
         seen = {}
+        layers = LayoutDoc.sanitize_layers(raw['layers'])
         sheets = raw['sheets'].each_with_index.map do |entries, index|
           raise ArgumentError, 'Bản dàn trang không hợp lệ.' unless entries.is_a?(Array)
           raise ArgumentError, "Trang #{index + 1} có quá nhiều view." if entries.length > MAX_ENTRIES
@@ -188,12 +189,14 @@ module VGD
             { 'id' => page.persistent_id.to_s, 'name' => page.name, 'role' => sheet['role'] || 'VIEW', 'label' => sheet['name'] || page.name,
               'scale' => scale, 'x' => x.round(2), 'y' => y.round(2), 'w' => w.round(2), 'h' => h.round(2), 'sheet' => index + 1,
               'extent_mm' => recorded_extent(page), 'caption' => entry['caption'].is_a?(String) ? LayoutDoc.clean(entry['caption'], LayoutDoc::CAPTION_MAX) : nil,
-              'show_scale' => entry['show_scale'] != false }
+              'show_scale' => entry['show_scale'] != false, 'layer' => LayoutDoc.layer_of(entry['layer'], layers, 'views'),
+              'cap_layer' => LayoutDoc.layer_of(entry['cap_layer'], layers, 'captions'), 'cap_color' => LayoutDoc.sanitize_color(entry['cap_color'], 'Chú thích'),
+              'cap_size' => LayoutDoc.sanitize_size(entry['cap_size'], LayoutDoc::TEXT_SIZE_RANGE, LayoutDoc::CAPTION_SIZE_DEFAULT, 'Cỡ chữ chú thích') }
           end
         end
         raise ArgumentError, 'Chưa có view nào trên bản dàn trang.' if sheets.all?(&:empty?)
         { 'paper' => raw['paper'], 'denominator' => raw['denominator'].to_f, 'sheets' => sheets, 'warnings' => [],
-          'items' => LayoutDoc.sanitize_items(raw['items'], sheets.length, paper), 'page_names' => sanitize_page_names(raw['page_names'], sheets.length) }
+          'layers' => layers, 'items' => LayoutDoc.sanitize_items(raw['items'], sheets.length, paper, layers), 'page_names' => sanitize_page_names(raw['page_names'], sheets.length) }
       end
 
       # Page names that LayOut will show (and fill into its <PageName> text); blank means "Sheet N".

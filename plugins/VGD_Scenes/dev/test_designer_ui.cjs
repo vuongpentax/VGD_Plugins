@@ -72,7 +72,7 @@ const assert=(ok,text)=>{if(!ok)throw Error(text);};
    return {toolsTop:t.bottom<=w.top+1&&t.width>150,leftDock:l.right<=w.left+8&&l.width>200,rightDock:d.left>=w.right-8&&d.width>250,footBelow:f.top>=w.bottom-1,
     noLeft:document.getElementById('app').classList.contains('no-left'),left:[...document.querySelectorAll('#dockLeft summary .tt')].map(e=>e.textContent.trim().split(' ')[0]).join(),right:[...document.querySelectorAll('#dockRight summary .tt')].map(e=>e.textContent.trim().split(' ')[0]).join()};});
   assert(frame.toolsTop&&frame.rightDock&&frame.footBelow&&frame.noLeft,'Toolbar on top, Default Tray on the right, left dock empty, measurements below: '+JSON.stringify(frame));
-  assert(frame.left===''&&frame.right==='SketchUp,Ghi,Pages,Scenes,Vùng','Default Tray follows LayOut: '+JSON.stringify(frame));
+  assert(frame.left===''&&frame.right==='SketchUp,Ghi,Layers,Pages,Scenes,Vùng','Default Tray follows LayOut: '+JSON.stringify(frame));
   const menusShown=await page.evaluate(()=>[...document.querySelectorAll('#menus .menu-title')].map(b=>b.textContent).join());
   assert(menusShown==='File,Edit,View,Arrange,Pages,Window','Menus follow LayOut: '+menusShown);
   assert(await page.evaluate(()=>[...document.querySelectorAll('#tools button:disabled:not([data-cmd])')].length===2&&document.querySelector('#tools .active').dataset.tool==='select'),'Select is the active tool; Line and Rectangle wait for the next step, Text and Dimension work');

@@ -80,7 +80,8 @@ module VGD
         info.width = inches(paper[0])
         info.height = inches(paper[1])
         info.top_margin = info.bottom_margin = info.left_margin = info.right_margin = 0
-        layer = doc.layers.first
+        layers = build_layers(doc, plan['layers'] || LayoutDoc.default_layers, warnings)
+        layer = layers.values.first
         if options['dims'] || has_dim
           doc.units = ::Layout::Document::DECIMAL_MILLIMETERS
           doc.precision = 1.0
@@ -97,18 +98,20 @@ module VGD
             doc.add_entity(image, layer, page)
           end
           entries.each do |entry|
-            next unless add_viewport(doc, layer, page, skp, scene_names, entry, paper, render, warnings)
+            next unless add_viewport(doc, layers, page, skp, scene_names, entry, paper, render, warnings)
             next unless options['dims']
             if SheetLayout.dimensions(entry)
-              add_dimensions(doc, layer, page, entry)
+              add_dimensions(doc, layers['dims'] || layer, page, entry)
             else
               skipped << entry['name']
             end
           end
           Array(items[index]).each do |item|
-            item['type'] == 'text' ? add_text(doc, layer, page, item, tags || {}, warnings) : add_free_dimension(doc, layer, page, item)
+            target = layers[item['layer']] || layer
+            item['type'] == 'text' ? add_text(doc, target, page, item, tags || {}, warnings) : add_free_dimension(doc, target, page, item, warnings)
           end
         end
+        lock_layers(layers, plan['layers'] || LayoutDoc.default_layers)
 
         warnings << "Không thêm dim cho: #{skipped.join(', ')} (view ISO hoặc scene chưa có kích thước)." unless skipped.empty?
         layout_path = File.join(folder, "#{base}.layout")
@@ -123,7 +126,39 @@ module VGD
         result
       end
 
-      def self.add_viewport(doc, layer, page, skp, scene_names, entry, paper, render, warnings)
+      # LayOut layers from the plan's layers: the document's first layer is renamed to the first one, the others are added. Hidden
+      # layers stay in the file but are not drawn (nor exported to PDF). Returns { id => Layout::Layer }. Locking waits until
+      # everything is added (see lock_layers).
+      def self.build_layers(doc, defs, warnings)
+        map = {}
+        defs.each_with_index do |definition, index|
+          layer = index.zero? ? doc.layers.first : doc.layers.add(definition['name'])
+          begin
+            layer.name = definition['name'] if layer.respond_to?(:name=)
+            layer.visible = definition['visible'] if layer.respond_to?(:visible=)
+          rescue StandardError
+            warnings << "Không đặt được tên hoặc ẩn/hiện cho layer #{definition['name']}."
+          end
+          map[definition['id']] = layer
+        end
+        map
+      end
+
+      def self.lock_layers(layers, defs)
+        defs.each do |definition|
+          next unless definition['locked']
+          layer = layers[definition['id']]
+          layer.locked = true if layer && layer.respond_to?(:locked=)
+        rescue StandardError
+          next
+        end
+      end
+
+      def self.color_of(hex)
+        ::Sketchup::Color.new(*hex.to_s.delete('#').scan(/../).map { |pair| pair.to_i(16) })
+      end
+
+      def self.add_viewport(doc, layers, page, skp, scene_names, entry, paper, render, warnings)
         index = scene_names.index(entry['name'])
         unless index
           warnings << "#{entry['name']}: không thấy scene trong model nên bỏ qua."
@@ -131,6 +166,7 @@ module VGD
         end
         bounds = ::Geom::Bounds2d.new(inches(entry['x']), inches(entry['y']), inches(entry['w']), inches(entry['h']))
         viewport = ::Layout::SketchUpModel.new(skp, bounds)
+        layer = layers[entry['layer']] || layers.values.first
         doc.add_entity(viewport, layer, page)
         viewport.current_scene = index
         viewport.perspective = false
@@ -141,7 +177,8 @@ module VGD
         unless caption.empty?
           top = [inches(entry['y'] + entry['h'] + 1.0), inches(paper[1] - LABEL_HEIGHT_MM)].min
           text = ::Layout::FormattedText.new(caption, ::Geom::Point2d.new(inches(entry['x']), top), ::Layout::FormattedText::ANCHOR_TYPE_TOP_LEFT)
-          doc.add_entity(text, layer, page)
+          style_text(text, entry['cap_size'], entry['cap_color'], warnings)
+          doc.add_entity(text, layers[entry['cap_layer']] || layer, page)
         end
         true
       end
@@ -192,26 +229,44 @@ module VGD
       def self.add_text(doc, layer, page, item, tags, warnings)
         content = expand_auto_text(item['text'], tags, warnings)
         text = ::Layout::FormattedText.new(content, ::Geom::Point2d.new(inches(item['x']), inches(item['y'])), ::Layout::FormattedText::ANCHOR_TYPE_TOP_LEFT)
-        begin
-          length = text.plain_text.length
-          style = text.style(0, length)
-          style.font_size = item['size'].to_f
-          text.apply_style(style, 0, length)
-        rescue StandardError
-          warnings << 'Không đặt được cỡ chữ cho một ghi chú; LayOut dùng cỡ mặc định.'
-        end
+        style_text(text, item['size'], item['color'], warnings)
         doc.add_entity(text, layer, page)
       end
 
+      # Size and colour are a style on the whole text; if LayOut refuses it the text still goes in, with its default look.
+      def self.style_text(text, size, color, warnings)
+        length = text.plain_text.length
+        style = text.style(0, length)
+        style.font_size = size.to_f if size
+        style.text_color = color_of(color) if color
+        text.apply_style(style, 0, length)
+      rescue StandardError
+        warnings << 'Không đặt được cỡ chữ hoặc màu cho một chữ; LayOut dùng kiểu mặc định.'
+      end
+
       # A dimension drawn by hand on the page: the offset side is the one the dialog shows (the normal of from->to turned left on screen).
-      def self.add_free_dimension(doc, layer, page, item)
+      def self.add_free_dimension(doc, layer, page, item, warnings = [])
         dx = item['x2'] - item['x1']
         dy = item['y2'] - item['y1']
         length = Math.hypot(dx, dy)
         side = item['offset'] >= 0 ? 1.0 : -1.0
         spec = { 'from' => [item['x1'], item['y1']], 'to' => [item['x2'], item['y2']], 'offset' => item['offset'].abs,
                  'outward' => [side * -dy / length, side * dx / length] }
-        doc.add_entity(linear_dimension(spec, item['scale'].to_f), layer, page)
+        dim = linear_dimension(spec, item['scale'].to_f)
+        style_dimension(dim, item, warnings)
+        doc.add_entity(dim, layer, page)
+      end
+
+      # Colour (lines and numbers), number size and line weight of a dimension.
+      def self.style_dimension(dim, item, warnings)
+        style = dim.style
+        style.text_color = color_of(item['color'])
+        style.stroke_color = color_of(item['color'])
+        style.font_size = item['size'].to_f
+        style.stroke_width = item['weight'].to_f
+        dim.style = style
+      rescue StandardError
+        warnings << 'Không đặt được màu, cỡ chữ hoặc nét cho một dim; LayOut dùng kiểu mặc định.'
       end
 
       # Overall width and height dimensions drawn in LayOut (so the user can edit them there). The dimension shows the model
