@@ -50,6 +50,8 @@
   var MAX_TAGS = 15;      // số nhãn tối đa trên một ảnh
   var MOVE_SECONDS = 0.9;    // thời gian một cấu kiện bay vào chỗ
   var HOLD_SECONDS = 0.7;    // thời gian giữ hình sau mỗi bước
+  // Video xuất ra không có mũi tên chiều lắp và dòng chữ chú thích dưới khung (chủ dự án muốn video không có chữ). Đặt true để bật lại khi nâng cấp phần này.
+  var VIDEO_ARROWS_AND_CAPTION = false;
   var ARROW_UNTIL = 0.8;     // mũi tên hiện trong 80% đầu của mỗi bước
   var EXPORT_VIEWS = [
     { key: 'truoc', dir: [0, -1, 0], up: [0, 0, 1] },
@@ -2861,6 +2863,7 @@
         return p > 0 && p < ARROW_UNTIL;
       });
     }
+    if (!VIDEO_ARROWS_AND_CAPTION) arrowing = [];
     colorParts(function () { return palette.face; });
     var changed = arrowing.length !== s.arrowParts.length ||
       arrowing.some(function (part, i) { return part !== s.arrowParts[i]; });
@@ -2886,7 +2889,9 @@
     lastDraw.canvasWidth = s.width;
     lastDraw.canvasHeight = s.height;
     var captionScale = 0.9 * s.scale;
-    if (flying.length) {
+    if (!VIDEO_ARROWS_AND_CAPTION) {
+      lastDraw.captionY = undefined; // video không có chữ chú thích
+    } else if (flying.length) {
       var names = flying.map(function (part) { return part.name; });
       var unique = names.filter(function (name, i) { return names.indexOf(name) === i; });
       lastDraw.captionY = drawCaption(ctx, ('Đang lắp: ' + unique.join(', ')).slice(0, 90), s.width, s.height, captionScale);

@@ -1090,13 +1090,13 @@ function check(name, ok) {
   let rec = await recordWith('standard');
   check('video thật mức Chuẩn: khung 1920 × 1080, quay 30 khung/giây, 8 Mbps',
     !!rec.frame && rec.frame.canvasWidth === 1920 && rec.frame.canvasHeight === 1080 && rec.rec.fps === 30 && rec.rec.bps === 8000000);
-  check('video thật: nhãn và chú thích lớn theo khung (1080p cao hơn 720p) và chú thích nằm trong khung',
-    !!rec.frame && rec.frame.height > 40 && rec.frame.height < 46 && rec.frame.captionY > 0 && rec.frame.captionY <= rec.frame.canvasHeight);
+  check('video thật: nhãn lớn theo khung (1080p cao hơn 720p) và không có dòng chú thích dưới khung',
+    !!rec.frame && rec.frame.height > 40 && rec.frame.height < 46 && rec.frame.captionY === undefined);
   await page.evaluate(() => window.VGD.__setExport({ aspect: '9:16', custom: { width: 720 } }));
   rec = await recordWith('custom');
   check('video thật tùy chọn dọc: khung 720 × 1280, 60 khung/giây, 16 Mbps',
     !!rec.frame && rec.frame.canvasWidth === 720 && rec.frame.canvasHeight === 1280 && rec.rec.fps === 60 && rec.rec.bps === 16000000);
-  check('video thật: khung dọc thì cỡ nhãn theo cạnh ngắn (720 → 28 px)', !!rec.frame && rec.frame.height > 27 && rec.frame.height < 30 && rec.frame.captionY <= rec.frame.canvasHeight);
+  check('video thật: khung dọc thì cỡ nhãn theo cạnh ngắn (720 → 28 px)', !!rec.frame && rec.frame.height > 27 && rec.frame.height < 30 && rec.frame.captionY === undefined);
   await page.evaluate(() => window.VGD.__setExport({ quality: 'fast', palette: 'default', style: 'solid' }));
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
   await loadOrdering();
@@ -1814,8 +1814,8 @@ function check(name, ok) {
     }
     return most;
   };
-  check('mũi tên: bật thì video có mũi tên khi cấu kiện bay vào', (await videoArrows(true)) >= 1);
-  check('mũi tên: tắt thì video không có mũi tên nào', (await videoArrows(false)) === 0);
+  check('video: không có mũi tên chiều lắp dù công tắc mũi tên đang bật (chủ dự án muốn video không có chữ và mũi tên)', (await videoArrows(true)) === 0);
+  check('video: công tắc mũi tên tắt thì vẫn không có mũi tên', (await videoArrows(false)) === 0);
   await page.evaluate(() => window.VGD.__setExport({ arrows: true }));
   await page.waitForTimeout(400); // localStorage ghi nền chậm: chờ rồi mới tải lại
   await page.reload();

@@ -1,8 +1,14 @@
-# VGD Diagram 0.19.0-beta.32
+# VGD Diagram 0.19.0-beta.33
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.33 (video không có mũi tên và dòng chữ chú thích).** Thay đổi so với 0.19.0-beta.32.
+
+- **Video xuất ra không còn mũi tên chiều lắp** và **không còn dòng chữ dưới khung** ("Đang lắp: ...", "Lắp ráp hoàn chỉnh"), theo yêu cầu của chủ dự án (video không có chữ). Đã ẩn bằng một hằng `VIDEO_ARROWS_AND_CAPTION = false` trong `ui/dialog.js`, code vẽ vẫn giữ để nâng cấp sau (đổi thành `true` là bật lại).
+- **Không đổi:** mũi tên trong khung 3D khi xem, ảnh xuất (SVG, ảnh tổng quan, theo bước), nhãn số trên mô hình và đường guide. Công tắc "Hiện mũi tên chiều lắp" trong Tùy chọn xuất vẫn dùng cho khung 3D và ảnh, nhưng không còn tác dụng với video.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` sửa các kiểm tra video cũ (mũi tên, chú thích) thành "không có". **Chưa xác minh trong SketchUp thật.**
 
 **0.19.0-beta.32 (Mở cánh: xoay cánh quanh bản lề).** Thay đổi so với 0.19.0-beta.31.
 
