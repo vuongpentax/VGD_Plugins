@@ -6,7 +6,7 @@ Bảy đoạn animation ngắn hướng dẫn dùng VGD Center. Mỗi đoạn l�
 
 | File xuất | Mã nguồn | Nội dung | Dài |
 |---|---|---|---|
-| `01-cai-plugin.mp4` | `scene-01-cai-plugin.html` | Cài plugin từ Kho | 25 giây |
+| `01-cai-plugin.mp4` | `scene-01-cai-plugin.html` | Cài plugin từ Kho, kèm nút Cài tất cả ở Tổng quan | 33 giây |
 | `02-cap-nhat-go.mp4` | `scene-02-cap-nhat-go.html` | Cập nhật và gỡ plugin | 25 giây |
 | `03-mo-huong-dan.mp4` | `scene-03-huong-dan.html` | Mở Hướng dẫn của plugin | 15 giây |
 | `04-quan-ly-bat-tat.mp4` | `scene-04-quan-ly-bat-tat.html` | Tab Quản lý: bật/tắt, Nạp ngay | 25 giây |
