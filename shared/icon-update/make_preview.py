@@ -4,7 +4,7 @@ T = {
  'dark': dict(page='#191A1B', panel='#222426', line='#393B3D', text='#F1EDE8', muted='#B4ADA6', o='#F1EDE6', a='#B48963',
               top='#292B2D', left='#222426', right='#343638', inner='#191A1B'),
  'light': dict(page='#F3F1ED', panel='#FFFFFF', line='#DED9D2', text='#282522', muted='#726C65', o='#292B2D', a='#B48963',
-              top='#F3F1ED', left='#242220', right='#3A3835', inner='#191817'),
+              top='#FFFFFF', left='#E9E4DC', right='#F3F0EA', inner='#D6D0C6'),
 }
 A='fill="none" stroke-linecap="round" stroke-linejoin="round"'
 def logo(t):
@@ -21,7 +21,7 @@ def logo(t):
 def icon(name,t):
     c=T[t]; o=f'stroke="{c["o"]}" stroke-width="1.8" {A}'; a=f'stroke="{c["a"]}" stroke-width="1.8" {A}'
     d={
-     'bim':f'<path {o} d="M3.5 10 12 4l8.5 6v10h-17z"/><path {a} d="M10.2 12.5h6M10.2 15.5h6M10.2 18.5h6M7.5 12.5h.01M7.5 15.5h.01M7.5 18.5h.01"/>',
+     'bim':f'<path {o} d="M3.5 10 12 3.5l8.5 6.5v11h-17z"/><path {a} d="M10.5 11.8h5.7M10.5 14.6h5.7M10.5 17.4h5.7M7.6 11.8h.01M7.6 14.6h.01M7.6 17.4h.01"/>',
      'rename':f'<rect {o} x="2.5" y="5.5" width="19" height="13" rx="2"/><path {o} d="M6 12h4.5"/><path {a} d="M15 8.5v7m-1.7-7h3.4m-3.4 7h3.4"/>',
      'tag':f'<path {o} d="M13 3.5h6a1.5 1.5 0 0 1 1.5 1.5v6l-8.9 8.9a1.6 1.6 0 0 1-2.2 0l-5.3-5.3a1.6 1.6 0 0 1 0-2.2z"/><circle {a} cx="16.3" cy="7.7" r="1.4"/><path {a} d="M7.6 11.9l4.5 4.5"/>',
      'scan':f'<path {o} d="M3.5 4.5h11v15h-11zM6.5 8h5m-5 3h5m-5 3h3"/><circle {a} cx="18.2" cy="16.4" r="2.5"/><path {a} d="m20 18.2 1.7 1.7"/>',
