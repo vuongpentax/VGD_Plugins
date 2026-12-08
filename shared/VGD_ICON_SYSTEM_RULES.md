@@ -50,3 +50,18 @@ Màu áp dụng cho icon trong preview, không thay thế toàn bộ token giao 
 2. Xem icon trong gallery, toolbar và ở các cỡ 16/24/32 px.
 3. Chuyển qua cả nền sáng và tối; kiểm tra tương phản, nét nối, nét chồng và khoảng cách.
 4. Chỉ sau khi được duyệt mới xuất hoặc đồng bộ icon vào plugin runtime.
+
+## 6. Phong cách logo và icon đã chốt (cập nhật 08/12/2026)
+
+Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi icon nằm trong `paths`). Người dùng duyệt từng plugin qua ảnh xem trước rồi mới đồng bộ vào runtime; không tự sửa SVG trong plugin khi chưa được duyệt.
+
+- **Hình dạng:** lưới 24 × 24, nét 1,8 px bo tròn, không nền, một ý chính mỗi icon. Nét viền dùng màu nét chính, phần "dữ liệu / thao tác" dùng nét nhấn nâu đồng `#B48963`.
+- **Không chồng nét:** hai nét không nối với nhau phải cách nhau ít nhất khoảng 1,2 đơn vị (tính cả bề dày nét). Lỗi từng gặp: dòng dữ liệu chạm viền đáy ngôi nhà (BIM), mũi tên xoay đè lên hình vuông (Xoay map), vòng xoáy đặc trong tag (Dọn tag con). Luôn xem icon ở cỡ phóng to 4 lần và ở 16 px.
+- **Biểu tượng plugin nên có hình riêng:** BIM = ngôi nhà + danh sách dữ liệu có chấm đầu dòng. Công cụ của plugin kế thừa hình của plugin (Đổi tên = khung tên + con trỏ gõ chữ, Soạn tag = thẻ tag có lỗ treo, Quét/kiểm tra = tài liệu + kính lúp).
+- **Logo VGD (khối đa diện, ô cửa mở, mặt cong bên phải):** lưới 180 × 180, không có nền vuông. Nét viền 6, các mặt phẳng tô tông trung tính, riêng mặt trên bên phải và bậc cửa dưới cùng màu `#B48963`. Màu tô các mặt theo biến `--logo-top / --logo-left / --logo-right / --logo-inner`:
+  - Nền tối: `#292B2D`, `#222426`, `#343638`, `#191A1B`; nét `#F1EDE6`.
+  - Nền sáng: `#FFFFFF`, `#E9E4DC`, `#F3F0EA`, `#D6D0C6`; nét `#292B2D`. Không dùng các mảng đậm của logo Center trên nền sáng vì quá đen.
+  - Logo chỉ dùng cỡ lớn; ở 16 px chi tiết bị mờ, nên dùng icon đơn giản trên toolbar.
+- **Logo VGD Center cũ** vẫn giữ nguyên, không vẽ lại.
+- **Quy trình làm với người dùng:** làm theo từng plugin (VGD và BIM xong trước), xuất PNG xem trước có cả nền sáng và tối ở cỡ 64/32/24/16 px, người dùng duyệt rồi mới làm plugin tiếp theo. Công cụ vẽ chỉ cần Python + `cairosvg`, không bắt buộc VectorCraft.
+- **Việc còn lại:** duyệt thêm các plugin khác (Dim, Cabinet, Cabinet Draw, Library, Image Importer, Scenes), rồi mới xuất SVG vào runtime từng plugin (đổi `#A67C58` sang `#B48963`, tăng phiên bản theo `CLAUDE.md`).
