@@ -71,9 +71,29 @@ Dir.mktmpdir do |dir|
   check 'payload không ảnh thì không có images', !payload.key?('images')
 end
 
+Sketchup::Http::Request.status = 200
+list_body = JSON.generate('items' => [{ 'id' => 'a1', 'type' => 'bug', 'title' => 'T', 'message' => 'M' * 5000, 'contact' => 'x', 'status' => 'new',
+                                         'app' => { 'center_version' => '1.2.7' }, 'images' => [{ 'data' => 'AAAA' }], 'evil' => 1 }, 'rác'])
+parsed = F.parse_list(list_body)
+check 'danh sách: chỉ giữ trường biết, cắt độ dài, bỏ mục rác, chỉ đếm ảnh',
+      parsed.size == 1 && parsed[0]['message'].size == 4000 && parsed[0]['images'] == 1 && !parsed[0].key?('evil') && parsed[0]['center_version'] == '1.2.7'
+check 'danh sách: phản hồi sai định dạng bị từ chối', F.parse_list('không phải json').nil? && F.parse_list('{"items":5}').nil?
+res = nil
+F.fetch_list('') { |i, r| res = [i, r] }
+check 'danh sách: thiếu mã quản trị thì không gọi mạng', res[0].nil? && res[1].include?('mã quản trị')
+{ 401 => 'không đúng', 404 => 'chưa có chức năng', 500 => 'mã 500' }.each do |code, text|
+  Sketchup::Http::Request.status = code
+  F.fetch_list('abc') { |i, r| res = [i, r] }
+  check "danh sách: mã #{code} báo đúng lý do", res[0].nil? && res[1].include?(text)
+end
+Sketchup::Http::Request.status = 200
+Sketchup::Http::Request.last = nil
+F.fetch_list('abc') { |i, r| res = [i, r] }
+check 'danh sách: mã gửi trong header Authorization, không nằm trong địa chỉ', Sketchup::Http::Request.last.headers['Authorization'] == 'Bearer abc' && !Sketchup::Http::Request.last.url.include?('abc')
+
 html = File.read(File.join(__dir__, '..', 'vgd_center', 'dialog.html'), encoding: 'UTF-8')
 check 'giao diện có trang Góp ý, gọi submit_feedback, nhận feedbackResult',
-      html.include?('id="page-feedback"') && html.include?('window.sketchup.submit_feedback') && html.include?('window.VGD.feedbackResult') && html.include?('pick_feedback_image') && html.include?('paste_feedback_image') && html.include?('addEventListener(\'paste\'')
+      html.include?('id="page-feedback"') && html.include?('window.sketchup.submit_feedback') && html.include?('window.VGD.feedbackResult') && html.include?('pick_feedback_image') && html.include?('load_feedback_list') && html.include?('paste_feedback_image') && html.include?('addEventListener(\'paste\'')
 check 'giao diện Góp ý có tiếng Anh', html.include?("'Gửi góp ý':'Send feedback'")
 
 puts "\nĐạt: #{$pass}   Không đạt: #{$fail.size}"
