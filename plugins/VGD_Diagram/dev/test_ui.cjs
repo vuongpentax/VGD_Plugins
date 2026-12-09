@@ -1465,6 +1465,85 @@ function check(name, ok) {
   check('xem 3D: kéo chuột giữa không làm trang cuộn tự động (mousedown giữa bị chặn mặc định)',
     await page.evaluate(() => { const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 1 }); document.getElementById('view').dispatchEvent(e); return e.defaultPrevented; }));
 
+  // ---- Di chuyển kiểu D5: Orbit (chuột phải) và Fly (chuột phải quay đầu, WASD bay), nút chuyển ----
+  await page.evaluate(() => { try { window.localStorage.removeItem('vgd.diagram.nav'); } catch (e) {} });
+  check('di chuyển: có nút Orbit / Fly, mặc định Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
+  check('di chuyển: chuột phải trên khung 3D không mở menu trình duyệt',
+    await page.evaluate(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }); document.getElementById('view').dispatchEvent(e); return e.defaultPrevented; }));
+  await page.evaluate(() => document.getElementById('view').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx + 90, ncy + 40, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  nvAfter = await navState();
+  check('Orbit: kéo chuột PHẢI xoay quanh tâm (đổi góc, không đổi tâm nhìn và độ xa)',
+    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && nvAfter.dist === nvNs.dist && nvSameVec(nvAfter.target, nvNs.target), JSON.stringify([nvNs, nvAfter]));
+  nvNs = await navState();
+  await page.keyboard.down('Shift');
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx - 100, ncy - 30, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  await page.keyboard.up('Shift');
+  nvAfter = await navState();
+  check('Orbit: Shift + chuột phải kéo = pan (tâm nhìn dời, góc giữ nguyên)', !nvSameVec(nvAfter.target, nvNs.target, 1e-3) && nvAfter.theta === nvNs.theta && nvAfter.phi === nvNs.phi);
+  await page.selectOption('#viewpoint', (await page.locator('#viewpoint').inputValue()) === 'front_left' ? 'back_right' : 'front_left');
+  await page.waitForTimeout(100);
+  await page.mouse.move(ncx, ncy);
+  nvNs = await navState();
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyW');
+  nvAfter = await navState();
+  check('Orbit: phím W không làm gì', nvSameVec(nvAfter.target, nvNs.target));
+  await page.click('#nav-mode');
+  check('Fly: bấm nút chuyển sang Fly và nhớ lựa chọn', (await page.locator('#nav-mode').textContent()) === 'Fly' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.nav'))) === 'fly');
+  const flyPos = async () => page.evaluate(() => { const v = window.VGD.__debug().viewState; const s = (a) => Math.sin(a); const c = (a) => Math.cos(a);
+    return [v.target[0] + v.dist * s(v.phi) * c(v.theta), v.target[1] + v.dist * s(v.phi) * s(v.theta), v.target[2] + v.dist * c(v.phi)]; });
+  let fp0 = await flyPos();
+  nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx + 80, ncy - 30, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  let fp1 = await flyPos();
+  nvAfter = await navState();
+  check('Fly: chuột phải kéo quay đầu tại chỗ (vị trí camera giữ nguyên, hướng nhìn đổi)', nvSameVec(fp0, fp1, 1e-3) && Math.abs(nvAfter.theta - nvNs.theta) > 0.3, JSON.stringify([fp0, fp1]));
+  await page.mouse.move(ncx, ncy);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('KeyW');
+  const fp2 = await flyPos();
+  const forwardMoved = Math.hypot(fp2[0] - fp1[0], fp2[1] - fp1[1], fp2[2] - fp1[2]);
+  check('Fly: giữ W bay tới (camera dời)', forwardMoved > 1, String(forwardMoved));
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('Shift');
+  const fp3 = await flyPos();
+  const fastMoved = Math.hypot(fp3[0] - fp2[0], fp3[1] - fp2[1], fp3[2] - fp2[2]);
+  check('Fly: giữ Shift thì bay nhanh hơn rõ rệt', fastMoved > forwardMoved * 2, JSON.stringify([forwardMoved, fastMoved]));
+  await page.keyboard.down('KeyE');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyE');
+  const fp4 = await flyPos();
+  check('Fly: giữ E bay lên (Z tăng)', fp4[2] > fp3[2] + 1, JSON.stringify([fp3[2], fp4[2]]));
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(100);
+  const fp5 = await flyPos();
+  check('Fly: cuộn lên thì tiến tới', Math.hypot(fp5[0] - fp4[0], fp5[1] - fp4[1], fp5[2] - fp4[2]) > 1);
+  await page.mouse.move(5, 5);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(200);
+  await page.keyboard.up('KeyW');
+  const fp6 = await flyPos();
+  check('Fly: chuột không ở trên khung 3D thì W không bay', nvSameVec(fp5, fp6, 1e-6));
+  await page.mouse.move(ncx, ncy);
+  await page.click('#nav-mode');
+  check('Orbit: bấm nút lần nữa trở lại Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
+
   // Video dựng từng khung (WebCodecs): đủ số khung theo khung/giây, đúng kích thước và thời lượng, đúng góc đang xem
   await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
   check('video từng khung: trình duyệt thử có WebCodecs (VideoEncoder)', await page.evaluate(() => typeof window.VideoEncoder === 'function'));

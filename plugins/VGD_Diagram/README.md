@@ -1,8 +1,17 @@
-# VGD Diagram 0.19.0-beta.34
+# VGD Diagram 0.19.0-beta.35
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.35 (di chuyển trong khung 3D giống D5 Render: Orbit và Fly).** Thay đổi so với 0.19.0-beta.34.
+
+- **Nút Orbit / Fly** ở góc trên bên phải khung 3D; lựa chọn được nhớ cho lần mở sau (mặc định Orbit).
+- **Orbit:** chuột phải kéo = xoay quanh mô hình; Shift + chuột phải kéo = pan; cuộn = zoom về phía con trỏ.
+- **Fly:** chuột phải kéo = quay đầu tại chỗ; **W A S D** = tiến / sang trái / lùi / sang phải (theo hướng nhìn); **E / Q** = bay lên / xuống; giữ **Shift** = nhanh gấp 4; giữ **Space** = chậm; Shift + Space = gấp 2; **chuột phải + cuộn** = chỉnh tốc độ; cuộn (không giữ chuột phải) = tiến / lùi. Phím bay chỉ nhận khi con trỏ đang ở trên khung 3D (hoặc đang giữ chuột phải) và không đang gõ chữ. Trong Fly, Space không bật / tắt phát khi đang bay.
+- **Giữ nguyên:** chuột giữa xoay / Shift + chuột giữa pan / nhấp đúp chuột giữa xem vừa toàn bộ vẫn dùng ở cả hai kiểu; góc nhìn có sẵn, cảnh đã lưu, xuất ảnh và video dùng đúng góc đang xem như trước.
+- **Chưa làm:** bấm cả hai nút chuột để lên / xuống của D5.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` thêm kiểm tra chuột phải (Orbit, pan), nút chuyển, WASD / Shift / E / cuộn ở Fly. **Chưa xác minh trong SketchUp thật:** hộp thoại SketchUp có nhận phím W A S D và chuột phải như trình duyệt không (nếu không nhận, dùng Orbit hoặc chuột giữa), cảm giác tốc độ bay trên model của bạn.
 
 **0.19.0-beta.34 (model lớn không còn bị mất phần hình học).** Thay đổi so với 0.19.0-beta.33.
 

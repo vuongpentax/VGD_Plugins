@@ -840,8 +840,99 @@
     view.dist = view.home;
   }
 
+  // Kiểu di chuyển giống D5 Render. Orbit: chuột phải kéo = xoay, Shift + chuột phải = pan, cuộn = zoom về con trỏ.
+  // Fly: chuột phải kéo = quay đầu tại chỗ, W A S D = tới / trái / lùi / phải, E / Q = lên / xuống, Shift = nhanh gấp 4,
+  // Space = chậm, Shift + Space = gấp 2, chuột phải + cuộn = chỉnh tốc độ, cuộn = tiến / lùi. Chuột giữa vẫn dùng như cũ ở cả hai kiểu.
+  var NAV_KEY = 'vgd.diagram.nav';
+  var navMode = 'orbit';
+  try { if (window.localStorage.getItem(NAV_KEY) === 'fly') navMode = 'fly'; } catch (e) { /* bỏ qua */ }
+  var navKeys = {};       // phím đang giữ (theo event.code)
+  var rightDown = false;  // đang giữ chuột phải trên khung 3D
+  var pointerOverView = false;
+  var flySpeed = 1;       // hệ số tốc độ bay, chỉnh bằng chuột phải + cuộn
+  var FLY_BASE = 0.5;     // tốc độ gốc: nửa kích thước mô hình mỗi giây
+  var FLY_CODES = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, KeyQ: 1, KeyE: 1 };
+
+  function cameraPosition() {
+    var t = view.target;
+    return new THREE.Vector3(
+      t.x + view.dist * Math.sin(view.phi) * Math.cos(view.theta),
+      t.y + view.dist * Math.sin(view.phi) * Math.sin(view.theta),
+      t.z + view.dist * Math.cos(view.phi));
+  }
+
+  function setNavMode(mode) {
+    navMode = mode === 'fly' ? 'fly' : 'orbit';
+    navKeys = {};
+    try { window.localStorage.setItem(NAV_KEY, navMode); } catch (e) { /* bỏ qua */ }
+    if (navMode === 'fly' && view && Math.sin(view.phi) < 0) { // Fly không lật đầu: cùng vị trí nhìn, chỉ bỏ lật
+      view.phi = TWO_PI - view.phi;
+      view.theta += Math.PI;
+    }
+    var button = document.getElementById('nav-mode');
+    if (button) {
+      button.textContent = navMode === 'fly' ? 'Fly' : 'Orbit';
+      button.setAttribute('aria-pressed', navMode === 'fly' ? 'true' : 'false');
+      button.title = navMode === 'fly'
+        ? 'Đang ở kiểu Fly (bấm để chuyển Orbit): chuột phải kéo = quay đầu · W A S D = di chuyển · E / Q = lên / xuống · Shift = nhanh · Space = chậm · chuột phải + cuộn = chỉnh tốc độ · cuộn = tiến / lùi'
+        : 'Đang ở kiểu Orbit (bấm để chuyển Fly): chuột phải kéo = xoay · Shift + chuột phải = pan · cuộn = zoom về phía con trỏ';
+    }
+  }
+
+  // Fly: quay đầu tại chỗ, camera đứng yên, tâm nhìn dời theo hướng mới.
+  function lookView(dx, dy) {
+    var position = cameraPosition();
+    orbitView(dx, dy);
+    view.phi = clamp(view.phi, 0.05, Math.PI - 0.05);
+    var t = view.target;
+    t.set(
+      position.x - view.dist * Math.sin(view.phi) * Math.cos(view.theta),
+      position.y - view.dist * Math.sin(view.phi) * Math.sin(view.theta),
+      position.z - view.dist * Math.cos(view.phi));
+  }
+
+  // Dời camera (và tâm nhìn theo) dọc hướng nhìn: tiến = dương.
+  function dolly(amount) {
+    var forward = view.target.clone().sub(cameraPosition()).normalize();
+    view.target.addScaledVector(forward, amount);
+  }
+
+  function flyMove(dt) {
+    if (navMode !== 'fly' || !view) return;
+    var x = (navKeys.KeyD ? 1 : 0) - (navKeys.KeyA ? 1 : 0);
+    var y = (navKeys.KeyW ? 1 : 0) - (navKeys.KeyS ? 1 : 0);
+    var z = (navKeys.KeyE ? 1 : 0) - (navKeys.KeyQ ? 1 : 0);
+    if (!x && !y && !z) return;
+    var factor = 1;
+    var shift = navKeys.ShiftLeft || navKeys.ShiftRight;
+    if (shift && navKeys.Space) factor = 2;
+    else if (shift) factor = 4;
+    else if (navKeys.Space) factor = 0.25;
+    var step = (view.span || 1000) * FLY_BASE * flySpeed * factor * Math.min(dt, 0.1);
+    var forward = view.target.clone().sub(cameraPosition()).normalize();
+    var right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 0, 1));
+    if (right.lengthSq() < 1e-8) right.set(1, 0, 0); else right.normalize();
+    view.target.addScaledVector(forward, y * step).addScaledVector(right, x * step).addScaledVector(new THREE.Vector3(0, 0, 1), z * step);
+  }
+
+  function flyKey(event) {
+    if (navMode !== 'fly') return;
+    var down = event.type === 'keydown';
+    var code = event.code;
+    if (!FLY_CODES[code] && code !== 'ShiftLeft' && code !== 'ShiftRight' && code !== 'Space') return;
+    if (!down) { delete navKeys[code]; return; }
+    if (event.ctrlKey || event.altKey || event.metaKey || typingTarget(event.target)) return;
+    if (!rightDown && !pointerOverView) return;
+    navKeys[code] = true;
+    if (FLY_CODES[code]) event.preventDefault();
+  }
+  document.addEventListener('keydown', flyKey);
+  document.addEventListener('keyup', flyKey);
+  window.addEventListener('blur', function () { navKeys = {}; rightDown = false; });
+
   function bindOrbit() {
     var drag = null;     // đang giữ chuột giữa: {x, y, startX, startY, moved}
+    var rdrag = null;    // đang giữ chuột phải: {x, y}
     var press = null;    // đang giữ chuột trái (để biết là bấm hay kéo)
     var lastClick = null; // lần bấm chuột giữa gần nhất mà không kéo: {time, x, y}; hai lần bấm liền nhau là nhấp đúp
     // Chuột giữa mặc định bật cuộn tự động của trình duyệt: chặn.
@@ -852,13 +943,29 @@
         event.preventDefault();
         drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
         canvas.setPointerCapture(event.pointerId);
+      } else if (event.button === 2) {
+        event.preventDefault();
+        rdrag = { x: event.clientX, y: event.clientY };
+        rightDown = true;
+        canvas.setPointerCapture(event.pointerId);
       } else if (event.button === 0) {
         press = { startX: event.clientX, startY: event.clientY, moved: false };
         canvas.setPointerCapture(event.pointerId);
       }
     });
+    canvas.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+    canvas.addEventListener('pointerenter', function () { pointerOverView = true; });
+    canvas.addEventListener('pointerleave', function () { pointerOverView = false; });
     canvas.addEventListener('pointermove', function (event) {
-      if (drag) {
+      if (rdrag) {
+        var rx = event.clientX - rdrag.x;
+        var ry = event.clientY - rdrag.y;
+        if (navMode === 'fly') lookView(rx, ry);
+        else if (event.shiftKey) panView(rx, ry);
+        else orbitView(rx, ry);
+        rdrag.x = event.clientX;
+        rdrag.y = event.clientY;
+      } else if (drag) {
         var dx = event.clientX - drag.x;
         var dy = event.clientY - drag.y;
         if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) drag.moved = true;
@@ -873,7 +980,10 @@
       }
     });
     canvas.addEventListener('pointerup', function (event) {
-      if (event.button === 1) {
+      if (event.button === 2) {
+        rdrag = null;
+        rightDown = false;
+      } else if (event.button === 1) {
         // Nhấp đúp = hai lần bấm (không kéo) liền nhau, nhận ở lần nhả thứ hai: bấm xong rồi kéo ngay không bị coi là nhấp đúp.
         var now = performance.now();
         if (drag && !drag.moved) {
@@ -894,11 +1004,19 @@
         else if (segPick && finished && !finished.moved) segPickAt(event);
       }
     });
-    canvas.addEventListener('pointercancel', function () { drag = null; press = null; });
+    canvas.addEventListener('pointercancel', function () { drag = null; press = null; rdrag = null; rightDown = false; });
     canvas.addEventListener('wheel', function (event) {
       event.preventDefault();
-      zoomAt(event, Math.exp(event.deltaY * 0.001));
+      if (navMode === 'fly') {
+        if (rightDown) flySpeed = clamp(flySpeed * Math.exp(-event.deltaY * 0.002), 0.1, 10);
+        else dolly(-event.deltaY * 0.002 * (view.span || 1000) * 0.25);
+      } else {
+        zoomAt(event, Math.exp(event.deltaY * 0.001));
+      }
     }, { passive: false });
+    var navButton = document.getElementById('nav-mode');
+    if (navButton) navButton.addEventListener('click', function () { setNavMode(navMode === 'fly' ? 'orbit' : 'fly'); });
+    setNavMode(navMode);
   }
 
   function placeCamera() {
@@ -2368,9 +2486,13 @@
     hidden.forEach(function (part, i) { part.mesh.visible = before[i]; });
   }
 
-  function loop() {
+  var lastFrameTime = 0;
+  function loop(now) {
     requestAnimationFrame(loop);
     if (!view) return;
+    var frameDt = lastFrameTime ? (now - lastFrameTime) / 1000 : 0;
+    lastFrameTime = now;
+    flyMove(frameDt);
     if (playing) advancePlayback();
     advanceClock();
     updatePositions();
@@ -5218,6 +5340,7 @@
     if (event.key !== ' ' && event.code !== 'Space') return;
     if (event.ctrlKey || event.altKey || event.metaKey || typingTarget(event.target)) return;
     event.preventDefault();
+    if (navMode === 'fly' && (rightDown || navKeys.Space || Object.keys(navKeys).length)) return; // Space là phím chỉnh tốc độ khi đang bay
     if (event.type === 'keydown' && !event.repeat && !playButton.disabled) togglePlay();
   }
   document.addEventListener('keydown', onSpace);
