@@ -86,3 +86,6 @@ Theo tài liệu SketchUp Ruby API (`UI::Command#small_icon=`, `large_icon=`): t
 - SVG đưa vào plugin phải ghi màu trực tiếp trên từng phần tử (`stroke="#292B2D"`), không dùng thẻ `<style>`, lớp CSS, biến CSS `var(--...)`, gradient, filter hay clip-path vì bộ vẽ SVG của SketchUp trên Windows không hỗ trợ. Nên ghi `width="24" height="24"` trên thẻ `<svg>`.
 - Hộp thoại HTML trong plugin có thể dùng SVG trực tiếp, kể cả biến CSS.
 - Bản `paths` trong file xem trước dùng lớp CSS để đổi sáng / tối; khi xuất sang plugin phải đổi thành màu cố định (nền sáng `#292B2D`, nền tối `#F1EDE6`, nhấn `#B48963`).
+- **Chỉ dùng nét, không tô đặc:** mọi hình trong icon là nét (đường viền hoặc đường), không tô đặc (ví dụ giọt sơn của Đổ tag là đường viền rỗng, không phải giọt đặc). Ngoại lệ: logo VGD (các mảng phẳng của khối). Điểm tròn nhỏ dùng nét rỗng hoặc nét cực ngắn đầu tròn.
+- **Đổ tag (thùng sơn nghiêng):** giữ hình con trỏ cũ; hai cạnh cong (góc trên trái và góc dưới phải của thân thùng) chỉ cong nhẹ, bán kính nhỏ, đoạn thẳng dài hơn.
+- **Icon còn tô đặc, chưa đổi sang nét (09/12/2026):** `dim` (hai chấm đầu), `trace` (ba điểm neo), `cd_resize` (điểm neo), `ref` (đầu ghim), `tf_move` / `tf_rotate` (chấm giữa), `tf_scale` (ô nhỏ tô mờ). Chờ người dùng quyết định, riêng bộ Transform người dùng yêu cầu giữ hình kiểu cũ.
