@@ -62,7 +62,7 @@ Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi ic
   - Nền tối: `#292B2D`, `#222426`, `#343638`, `#191A1B`; nét `#F1EDE6`.
   - Nền sáng: `#FFFFFF`, `#E9E4DC`, `#F3F0EA`, `#D6D0C6`; nét `#292B2D`. Không dùng các mảng đậm của logo Center trên nền sáng vì quá đen.
   - Logo chỉ dùng cỡ lớn; ở 16 px chi tiết bị mờ, nên dùng icon đơn giản trên toolbar.
-- **Logo VGD Center cũ** vẫn giữ nguyên, không vẽ lại.
+- **Icon VGD Center chính là logo VGD** (một hình duy nhất, id `center` trong preview). Không còn logo Center riêng.
 - **Quy trình làm với người dùng:** làm theo từng plugin (VGD và BIM xong trước), xuất PNG xem trước có cả nền sáng và tối ở cỡ 64/32/24/16 px, người dùng duyệt rồi mới làm plugin tiếp theo. Công cụ vẽ chỉ cần Python + `cairosvg`, không bắt buộc VectorCraft.
 - **Việc còn lại:** duyệt thêm các plugin khác (Dim, Cabinet, Cabinet Draw, Library, Image Importer, Scenes), rồi mới xuất SVG vào runtime từng plugin (đổi `#A67C58` sang `#B48963`, tăng phiên bản theo `CLAUDE.md`).
 - **Đang thử (09/12/2026, chờ duyệt):** đưa mọi nét về 1,0 trên lưới 24, bằng nét logo Center cũ (7,5 trên lưới 180). `VGD_ICON_SYSTEM_PREVIEW.html` đang dùng nét 1,0 và logo VGD nét 7,5. Nếu người dùng không duyệt, quay lại nét 1,8 (commit trước đó trong nhánh `claude/icon-update-vgd-bim`). Khi duyệt thì sửa lại mục 1 (1,8 → 1,0).
