@@ -67,6 +67,38 @@ module VGD
         end
       end
 
+      SCENE_SINGLE_TRIANGLES = 20_000   # nhỏ hơn mức này gửi một lần như cũ; lớn hơn thì chia nhiều đợt
+      SCENE_CHUNK_BYTES = 1_500_000     # mỗi đợt (execute_script) tối đa khoảng bằng này, trừ một mảnh đơn lẻ lớn hơn
+
+      # Gửi hình học sang hộp thoại. Model lớn (hàng trăm nghìn tam giác) không nhét vào một lệnh execute_script
+      # (chuỗi quá dài làm đơ hoặc mất dữ liệu): chia vật liệu và mảnh thành nhiều đợt, giao diện ghép lại rồi mới dựng.
+      def send_scene(scene)
+        return send_js('onScene', scene) if scene['triangles'].to_i <= SCENE_SINGLE_TRIANGLES
+        send_js('onSceneBegin', {})
+        send_scene_chunks('materials', scene['materials'] || [])
+        send_scene_chunks('parts', scene['parts'] || [])
+        send_js('onSceneEnd', 'triangles' => scene['triangles'], 'truncated' => scene['truncated'])
+      end
+
+      def send_scene_chunks(key, items)
+        return unless @dlg
+        strings = []
+        size = 0
+        flush = lambda do
+          next if strings.empty?
+          @dlg.execute_script("VGD.onSceneChunk({\"#{key}\":[#{strings.join(',')}]})")
+          strings = []
+          size = 0
+        end
+        items.each do |item|
+          text = JSON.generate(item)
+          flush.call if !strings.empty? && size + text.bytesize > SCENE_CHUNK_BYTES
+          strings << text
+          size += text.bytesize
+        end
+        flush.call
+      end
+
       def send_js(fn, data)
         @dlg.execute_script("VGD.#{fn}(#{JSON.generate(data)})") if @dlg
       end
@@ -106,7 +138,7 @@ module VGD
         scene = Scene.build_from(entities)
         tree = numbered_tree(model, entities, scene)
         send_js('onTree', 'nodes' => tree, 'message' => scope_message(entities, tree))
-        send_js('onScene', scene)
+        send_scene(scene)
         send_js('onUnits', 'unit' => length_unit(model))
         push_segments(model, entities)
         push_scenes(model, entities)

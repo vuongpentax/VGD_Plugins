@@ -144,6 +144,7 @@
   var items = [];         // {node, path}: các nhóm có hình học (có số nhãn), theo thứ tự cây; bảng thứ tự lắp liệt kê đúng các nhóm này
   var undoStack = [];     // ảnh chụp {values, pending} trước mỗi lần sửa bằng bảng, đề xuất hoặc bấm trên 3D
   var stepRanks = {};     // key -> số bước hiện tại (1, 2, ...) của nhóm đã có thứ tự
+  var pendingScene = null;  // hình học đang nhận từng đợt (model lớn)
   var segPick = false;    // đang bấm cấu kiện trên khung 3D để thêm / bỏ khỏi segment đang chọn
   var pickMode = false;   // đang đặt thứ tự bằng cách bấm trên khung 3D
   var lastPicked = null;  // key nhóm vừa bấm (để Shift + bấm cho cùng bước)
@@ -1660,7 +1661,7 @@
     view.span = box.getSize(new THREE.Vector3()).length();
     view.dist = Math.max(view.span * 2.3, 500);
     view.home = view.dist;
-    setViewMessage(data.truncated ? 'Mô hình quá lớn: chỉ hiện một phần hình học.' : '');
+    setViewMessage(data.truncated ? 'Mô hình rất lớn (hơn ' + (data.triangles || 0).toLocaleString('vi-VN') + ' tam giác): chỉ hiện một phần hình học.' : '');
     partKeys = null;
     updatePlayButton();
     fillPartSelect();
@@ -5100,6 +5101,23 @@
     onScene: function (data) {
       setModel(data);
       refreshTags();
+    },
+    // Model lớn: Ruby gửi hình học nhiều đợt (onSceneBegin, onSceneChunk..., onSceneEnd) rồi mới dựng một lần.
+    onSceneBegin: function () {
+      pendingScene = { parts: [], materials: [] };
+    },
+    onSceneChunk: function (data) {
+      if (!pendingScene) return;
+      if (data.materials) pendingScene.materials = pendingScene.materials.concat(data.materials);
+      if (data.parts) pendingScene.parts = pendingScene.parts.concat(data.parts);
+    },
+    onSceneEnd: function (data) {
+      if (!pendingScene) return;
+      var scene = pendingScene;
+      pendingScene = null;
+      scene.triangles = data.triangles;
+      scene.truncated = !!data.truncated;
+      window.VGD.onScene(scene);
     },
     onSegments: function (data) {
       segLoad(data);

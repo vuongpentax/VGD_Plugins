@@ -26,7 +26,7 @@ runtime/vgd_diagram/
 Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào `core/`, mọi thứ của hộp thoại vào `ui/`, JS không đụng DOM vào `anim/`. HTML gọi script bằng `../vendor/`, `../anim/`; `vgd-theme/` nằm cạnh `dialog.html` nên đường dẫn theme không đổi; `tools/sync_vgd_theme.py` đồng bộ vào `ui/`. Trong `code_files.rb` ghi tên kèm thư mục (`core/tree`, `ui/dialog`).
 
 - `core/tree.rb`: logic thuần (gom cấu kiện, sắp thứ tự, kiểm tra trùng, xuất SVG). Không gọi API SketchUp.
-- `core/scene.rb`: lấy hình học 3D (mặt, đã đổi về tọa độ thế giới, mm) từ model. Chỉ đọc. Giới hạn 100.000 tam giác. Chỉ lấy đối tượng đang thấy (`ModelIO.visible?`).
+- `core/scene.rb`: lấy hình học 3D (mặt, đã đổi về tọa độ thế giới, mm) từ model. Chỉ đọc. Giới hạn 1.000.000 tam giác (`Scene::MAX_TRIANGLES`); model lớn hơn 20.000 tam giác gửi sang hộp thoại nhiều đợt. Chỉ lấy đối tượng đang thấy (`ModelIO.visible?`).
 - `core/model_io.rb`: đọc cây (từ danh sách thực thể đã chọn), vị trí nhóm để đề xuất thứ tự, ghi thuộc tính `VGD_Diagram/order` trong một thao tác (Undo được), chọn cấu kiện.
 - `ui/dialog.rb`, `ui/dialog.html`, `ui/dialog.css`, `ui/dialog.js`: hộp thoại `UI::HtmlDialog`. Giao tiếp Ruby ↔ JS qua `VGD.onTree`, `VGD.onToast`, `VGD.onError` và `sketchup.<tên>(JSON)`.
 - `code_files.rb`: danh sách file mã (`CODE_FILES`, theo thứ tự nạp, main cuối), MỘT nơi duy nhất cho cả lúc mở SketchUp (`main.rb`) và `reload.rb`. Thêm file mới thì thêm vào đây và vào `dev/package.py` (`dev/test_reload.rb` kiểm tra).
@@ -42,6 +42,7 @@ Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào 
 - `ruby dev/test_tree.rb`: logic và model giả lập.
 - `ruby dev/test_reload.rb`: menu, toolbar, tải lại nhiều lần, lỗi cú pháp.
 - `ruby dev/test_scene.rb`: lấy hình học 3D từ model giả lập.
+- `ruby dev/test_scene_send.rb`: gửi hình học sang hộp thoại (`Dialog.send_scene`): model nhỏ một lần, model lớn chia đợt `onSceneBegin` / `onSceneChunk` / `onSceneEnd`.
 - `ruby dev/test_formats.rb`: đuôi file và định dạng khi lưu.
 - `timeline.js` (thuần, `dev/test_anim.cjs`): thao tác trên danh sách segment (`add`, `move`, `resize`, `rename`, `duplicate`, `copy`, `cut`, `paste`, `remove`, `setMembers`). Mỗi thao tác trả về danh sách MỚI; từ chối khi chồng lên segment khác trên cùng làn. `dialog.js` (mục "Timeline chuyển động") giữ `segments`, lịch sử `segUndo`, và vẽ dải; Lưu gửi `save_segments`, Ruby đọc / ghi qua `Phasing`. Dữ liệu cũ tạo bằng `fromLegacySteps`, mỗi bước một làn. `setTemplate` đổi mẫu chuyển động (và đặt `beforeStart` = mẫu có rời đi). `setMotion` đổi `interval` (0..1, làm tròn 0,01), `easing`, `sort`, `reverse`: giá trị sai bị TỪ CHỐI (khác `normalize`, vốn âm thầm về mặc định). Thanh trượt nhịp chỉ ghi khi `change` (nhả chuột), không ghi mỗi lần `input`. `setMotion` cũng nhận `distance` (mm, null = tự tính, từ chối ≤ 0 hoặc quá `MAX_DISTANCE`), `beforeStart`, `afterEnd`. Hook kiểm thử: `window.VGD.__timeline()` (kèm `clock`), `window.VGD.__pose()` (hiện / ẩn và độ lệch từng mảnh).
 - `node dev/test_mp4mux.cjs`: bộ ghép MP4 (`mp4mux.js`), không cần trình duyệt.

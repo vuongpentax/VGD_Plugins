@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.33
+# VGD Diagram 0.19.0-beta.34
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.34 (model lớn không còn bị mất phần hình học).** Thay đổi so với 0.19.0-beta.33.
+
+- **Lỗi:** mở model lớn thì mất một phần model, vì Diagram dừng đọc hình học ở **100.000 tam giác** và bỏ phần còn lại (theo thứ tự duyệt trong model, nên mất cả cụm cấu kiện về sau).
+- **Sửa:** giới hạn nâng lên **1.000.000 tam giác** (gấp 10 lần). Để model lớn không làm đơ hộp thoại, hình học trên 20.000 tam giác được gửi sang hộp thoại **chia nhiều đợt** (mỗi đợt khoảng 1,5 MB) rồi ghép lại mới dựng, thay vì một lệnh rất dài; model nhỏ gửi như cũ. Phần đọc hình học cũng bớt tốn bộ nhớ (không giữ pháp tuyến và tọa độ texture cho mặt phẳng không cần).
+- **Vẫn còn giới hạn:** quá 1.000.000 tam giác thì vẫn cắt và hiện thông báo "Mô hình rất lớn (hơn N tam giác): chỉ hiện một phần hình học". Nếu model của bạn vượt mức này, hãy chọn một phần model (cụm cần làm sơ đồ) rồi bấm Làm mới thay vì chọn cả model.
+- **Kiểm tra tự động:** `dev/test_scene_send.rb` mới (chia đợt, ghép đủ, đúng thứ tự), `dev/test_ui.cjs` thêm kiểm tra nhận hình học nhiều đợt, `dev/test_scene.rb` giữ nguyên (39). **Chưa xác minh trong SketchUp thật:** tốc độ và bộ nhớ khi mở model hàng trăm nghìn tam giác, và việc `execute_script` nhận chuỗi 1,5 MB mỗi đợt trên máy của bạn. Nếu mở model lớn vẫn chậm hoặc đơ, báo mình kèm số tam giác để chỉnh mức chia đợt và mức giới hạn.
 
 **0.19.0-beta.33 (video không có mũi tên và dòng chữ chú thích).** Thay đổi so với 0.19.0-beta.32.
 

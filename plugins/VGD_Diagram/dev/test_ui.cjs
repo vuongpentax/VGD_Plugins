@@ -208,6 +208,22 @@ function check(name, ok) {
   check('mô hình rỗng: thông báo không có hình học',
     (await page.locator('#view-msg').textContent()).includes('chưa có hình học'));
 
+  // Model lớn: hình học gửi nhiều đợt rồi mới dựng một lần
+  await page.evaluate(() => {
+    window.VGD.onSceneBegin({});
+    window.VGD.onSceneChunk({ parts: [{ id: 1, name: 'A', order: null, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] }] });
+  });
+  check('model lớn: nhận đợt đầu thì chưa dựng (còn thông báo không có hình học)', (await page.locator('#view-msg').textContent()).includes('chưa có hình học'));
+  await page.evaluate(() => {
+    window.VGD.onSceneChunk({ parts: [{ id: 2, name: 'B', order: null, positions: [5, 0, 0, 6, 0, 0, 5, 1, 0] }] });
+    window.VGD.onSceneEnd({ triangles: 2, truncated: false });
+  });
+  check('model lớn: gửi từng đợt rồi kết thúc thì dựng đủ 2 mảnh', (await page.evaluate(() => window.VGD.__debug().parts)) === 2);
+  await page.evaluate(() => { window.VGD.onSceneBegin({}); window.VGD.onSceneChunk({ parts: [{ id: 1, name: 'A', order: null, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] }] }); window.VGD.onSceneEnd({ triangles: 1500000, truncated: true }); });
+  check('model lớn bị cắt: thông báo nêu số tam giác và nói chỉ hiện một phần', (await page.locator('#view-msg').textContent()).includes('chỉ hiện một phần'));
+  await page.evaluate(() => window.VGD.onSceneChunk({ parts: [] })); // đợt lạc khi chưa Begin: bỏ qua, không lỗi
+  await page.evaluate(() => window.VGD.onScene({ truncated: true, parts: [] }));
+
   // ---- Số nhãn: trên cây (badge) và trên mô hình 3D (tag), khớp nhau ----
   const numbered = {
     nodes: [

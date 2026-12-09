@@ -8,7 +8,7 @@ module VGD
     module Scene
       extend self
 
-      MAX_TRIANGLES = 100_000
+      MAX_TRIANGLES = 1_000_000            # trên mức này dừng đọc và báo truncated (trước đây 100.000: model lớn bị mất phần sau)
       MM_PER_INCH = 25.4
       MAX_TEXTURE_BYTES = 1_500_000        # mỗi texture lớn hơn thì bỏ, dùng màu trung bình của vật liệu
       MAX_TEXTURE_TOTAL = 8_000_000        # tổng dung lượng texture gửi sang hộp thoại
@@ -68,8 +68,8 @@ module VGD
           'positions' => rows.flat_map { |row| row[:positions] },
           'tags' => tags
         }
-        part['normals'] = rows.flat_map { |row| row[:normals] } if rows.any? { |row| row[:smooth] }
-        part['uvs'] = rows.flat_map { |row| row[:uvs] } if rows.any? { |row| row[:textured] }
+        part['normals'] = rows.flat_map { |row| row[:smooth] ? row[:normals] : row[:flat] * (row[:positions].size / 3) } if rows.any? { |row| row[:smooth] }
+        part['uvs'] = rows.flat_map { |row| row[:textured] ? row[:uvs] : [0.0, 0.0] * (row[:positions].size / 3) } if rows.any? { |row| row[:textured] }
         mats = rows.flat_map { |row| [row[:material]] * row[:triangles] }
         part['mats'] = mats if mats.any? { |index| index >= 0 }
         state['parts'] << part
@@ -93,7 +93,7 @@ module VGD
         flags = (smooth ? FLAG_NORMALS : 0) | (textured ? (back ? FLAG_UV_BACK : FLAG_UV_FRONT) : 0)
         mesh = face.mesh(flags)
         flat = transform_vector(transform, face.normal)
-        row = { positions: [], normals: [], uvs: [], triangles: 0, smooth: smooth, textured: textured, material: material_index }
+        row = { positions: [], normals: [], uvs: [], triangles: 0, smooth: smooth, textured: textured, material: material_index, flat: flat }
         mesh.polygons.each do |polygon|
           corners = polygon.map do |signed|
             index = signed.abs
@@ -110,8 +110,8 @@ module VGD
             row[:triangles] += 1
             [corners[0], corners[k], corners[k + 1]].each do |corner|
               row[:positions].concat(corner[:point])
-              row[:normals].concat(corner[:normal])
-              row[:uvs].concat(corner[:uv])
+              row[:normals].concat(corner[:normal]) if smooth   # mặt phẳng: pháp tuyến lấy từ row[:flat] khi cần (add_part), đỡ tốn bộ nhớ với model lớn
+              row[:uvs].concat(corner[:uv]) if textured
             end
           end
         end

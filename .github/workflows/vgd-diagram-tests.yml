@@ -37,6 +37,7 @@ jobs:
           ruby dev/test_tree.rb
           ruby dev/test_reload.rb
           ruby dev/test_scene.rb
+          ruby dev/test_scene_send.rb
           ruby dev/test_formats.rb
           ruby dev/test_phasing.rb
           ruby dev/test_mp4.rb
