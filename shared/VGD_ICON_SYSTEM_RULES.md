@@ -91,3 +91,14 @@ Theo tài liệu SketchUp Ruby API (`UI::Command#small_icon=`, `large_icon=`): t
 - **Icon còn tô đặc, chưa đổi sang nét (09/12/2026):** `dim` (hai chấm đầu), `trace` (ba điểm neo), `cd_resize` (điểm neo), `ref` (đầu ghim), `tf_move` / `tf_rotate` (chấm giữa), `tf_scale` (ô nhỏ tô mờ). Chờ người dùng quyết định, riêng bộ Transform người dùng yêu cầu giữ hình kiểu cũ.
 - **Ngoại lệ thứ tự vẽ:** khi chính hình nhấn là vật nằm phía trên (ví dụ kính lúp đè lên tờ giấy trong icon Quét / kiểm tra), vẽ nét nhấn sau cùng để nó nằm trên; nét của vật phía dưới được cắt hở quanh vật đó (không tô nền che) để nhìn rõ chỗ chồng.
 - **Đổ tag:** hình lon sơn dùng lại đúng hình gốc của con trỏ trong plugin (`tag_paint.svg`), không biến thành lon đứng hay lon nghiêng tự vẽ. Đã thử lon đứng, lon nghiêng 45° và lon cong nhẹ; người dùng chọn hình gốc.
+
+## 9. Cỡ và canh giữa (chuẩn đồng đều, 09/12/2026)
+
+Để các icon đứng cạnh nhau không bị to nhỏ, mọi icon trong lưới 24 × 24 đo bằng khung bao thực tế (đã tính cả bề dày nét), rồi chuẩn hóa như sau:
+
+- **Diện tích tương đương:** căn bậc hai của (rộng × cao) của khung bao ≈ **17** (cho phép 15,5 đến 17,5). Icon vuông thì khoảng 17 × 17. Icon dẹt (ngang) và icon cao hẹp được phóng nhẹ lên (tối đa khoảng 1,14 lần) để không nhỏ hơn hẳn các icon vuông.
+- **Giới hạn cạnh dài:** cạnh dài nhất của khung bao không quá **20** (lề tối thiểu 2 mỗi bên). Hình nào quá to (ống hút, lon sơn) được thu nhỏ lại.
+- **Canh giữa:** tâm khung bao của icon nằm ở (12, 12), lệch không quá 0,5.
+- **Bề dày nét không đổi:** khi phóng hoặc thu một icon, bề dày nét vẫn là 1,0 (bù lại bằng cách chia bề dày cho hệ số phóng). Icon nào cần phóng hoặc thu thì bọc trong một nhóm `<g transform="translate() scale()">`; không sửa từng tọa độ.
+- **Kiểm tra:** dùng ảnh khung lưới (ô 24 × 24 và vùng an toàn 20 × 20 nét đứt) để xem các icon cạnh nhau, rồi đo lại khung bao bằng script. Khi thêm icon mới, đo và chuẩn hóa theo đúng các bước trên. Script nằm trong `shared/icon-update/` (`normalize.py` chuẩn hóa, `keyline.py` dựng ảnh khung lưới, `measure.py` đo).
+- **Ngoại lệ:** logo VGD (id `center`) cho cạnh dài đến 20 vì có hình cao; bề dày nét của logo thu theo hệ số phóng (khoảng 0,9) chứ không bù lại.
