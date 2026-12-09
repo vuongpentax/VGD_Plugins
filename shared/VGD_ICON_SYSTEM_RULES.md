@@ -66,3 +66,11 @@ Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi ic
 - **Quy trình làm với người dùng:** làm theo từng plugin (VGD và BIM xong trước), xuất PNG xem trước có cả nền sáng và tối ở cỡ 64/32/24/16 px, người dùng duyệt rồi mới làm plugin tiếp theo. Công cụ vẽ chỉ cần Python + `cairosvg`, không bắt buộc VectorCraft.
 - **Việc còn lại:** duyệt thêm các plugin khác (Dim, Cabinet, Cabinet Draw, Library, Image Importer, Scenes), rồi mới xuất SVG vào runtime từng plugin (đổi `#A67C58` sang `#B48963`, tăng phiên bản theo `CLAUDE.md`).
 - **Đang thử (09/12/2026, chờ duyệt):** đưa mọi nét về 1,0 trên lưới 24, bằng nét logo Center cũ (7,5 trên lưới 180). `VGD_ICON_SYSTEM_PREVIEW.html` đang dùng nét 1,0 và logo VGD nét 7,5. Nếu người dùng không duyệt, quay lại nét 1,8 (commit trước đó trong nhánh `claude/icon-update-vgd-bim`). Khi duyệt thì sửa lại mục 1 (1,8 → 1,0).
+
+## 7. Rà soát icon theo plugin (09/12/2026)
+
+Đã có trong bộ chung: Dim, Cabinet, Cabinet Draw (8 nút), Library, Image Importer, Scenes, BIM (6), Center (= logo VGD), Reference (icon chính), Structure (lưới trục + 9 công cụ vẽ), Transform (3 nút), Diagram (icon chính). Nhóm icon Library `fit` dùng chung hình Auto Scale.
+
+Chưa có icon, nên không cần vẽ: VGD Package (chỉ có menu), VGD DC Exporter (chỉ có menu), các mục menu của Reference và Library (Dán ảnh, Ẩn/Hiện tất cả, Thêm nguồn online...).
+
+Chưa đồng bộ vào runtime: các id `cd_*`, `st_*`, `tf_*`, `ref`, `diagram`, `bim_pick`, `bim_qty` mới chỉ nằm trong bản xem trước, chờ người dùng duyệt.

@@ -44,7 +44,7 @@ refresh:`<path class="outline" d="M19 8a7 7 0 0 0-12-2L5 8m0-4v4h4M5 16a7 7 0 0 
 import:`<path class="outline" d="M3.5 4.5h17v15h-17zM5.5 16.8l4-4.1 3.1 2.8 2.3-2.1 3.1 3.4"/><path class="accent" d="M16.5 6.5v3.6m-1.8-1.8h3.6"/>`,
 camera:`<path class="outline" d="M3.5 8.5h4l1.5-2h6l1.5 2h4v10h-17z"/><circle class="accent" cx="12" cy="13.5" r="3.1"/>`,
 views:`<path class="outline" d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/><path class="accent" d="M7 3v2m10-2v2M7 19v2m10-2v2"/>`,
-updateview:`<path class="outline" d="M3.5 8.5h4l1.5-2h6l1.5 2h4v10h-17z"/><circle class="outline" cx="12" cy="13.5" r="3.1"/><path class="accent" d="M18.5 4.5a3.5 3.5 0 1 1-1.2 6.8m1.2-6.8v2.5H16"/>`,
+updateview:`<path class="outline" d="M2.5 8.5h2.8l1-1.8h4.4l1 1.8h2.8v9h-12z"/><circle class="outline" cx="8.5" cy="13" r="2.2"/><path class="accent" d="M21.5 16a2.5 2.5 0 1 1-.8-1.8m.8-1.4v1.7h-1.7"/>`,
 copy:`<path class="outline" d="M8 4h12v13H8zM4 7v13h13"/><path class="accent" d="M11 8h6m-6 3h6m-6 3h4"/>`,
 paste:`<path class="outline" d="M6 7h12v13H6zM9 4h6v4H9z"/><path class="accent" d="M12 11v5m-2-2 2 2 2-2"/>`,
 bim:`<path class="outline" d="M3.5 10 12 3.5l8.5 6.5v11h-17z"/><path class="accent" d="M10.5 11.8h5.7m-5.7 2.8h5.7m-5.7 2.8h5.7M7.6 11.8h.01m-.01 2.8h.01m-.01 2.8h.01"/>`,
@@ -54,16 +54,46 @@ const data=[
 ['VGD DIM',[['dim','Bảng Dim'],['smart','Smart Dim']]],
 ['VGD CABINET',[['cabinet','Dựng tủ'],['explode','Rã nhóm tủ'],['untag','Dọn tag con']]],
 ['VGD LIBRARY',[['library','Thư viện vật liệu'],['models','Thư viện model'],['reapply','Tô lại vật liệu'],['rotate','Xoay map 90°'],['rotateface','Xoay map từng mặt'],['random','Xoay ngẫu nhiên'],['shuffle','Dịch vân ngẫu nhiên'],['swap','Thay nhanh vật liệu'],['replace','Thay nhanh đối tượng'],['clear','Xóa vật liệu'],['autoscale','Auto Scale'],['restore','Phục hồi map'],['audit','Kiểm tra map lồng'],['flow','Flowmap'],['trace','Convert line'],['seamless','Map seamless'],['aux','Xuất ảnh phụ'],['refresh','Cập nhật danh mục']]],
+['VGD CABINET DRAW',[['cd_box','Box → Board'],['cd_panel','Chia đợt / vách'],['cd_door','Cánh tủ'],['cd_drawer','Ngăn kéo'],['cd_resize','Scale VGD'],['cd_sweep','Quét & dời tấm'],['cd_pick','VGD Chọn'],['cd_settings','Setting']]],
+['VGD STRUCTURE',[['st_grid','Lưới trục'],['st_column','Vẽ cột'],['st_beam','Vẽ dầm'],['st_wall','Vẽ tường'],['st_slab','Vẽ sàn'],['st_ceiling','Vẽ trần'],['st_footing','Vẽ móng'],['st_stair','Vẽ thang'],['st_door','Vẽ cửa đi'],['st_window','Vẽ cửa sổ']]],
+['VGD TRANSFORM',[['tf_move','Dời'],['tf_rotate','Xoay'],['tf_scale','Scale']]],
+['VGD REFERENCE',[['ref','Quản lý ảnh tham chiếu']]],
+['VGD DIAGRAM',[['diagram','Sơ đồ cây lắp ráp']]],
 ['VGD IMAGE IMPORTER',[['import','Nhập ảnh / texture']]],
 ['VGD SCENES',[['camera','Mở VGD Scenes'],['views','Tạo 4 góc nhìn'],['updateview','Lưu / cập nhật view'],['copy','Copy camera'],['paste','Paste camera']]],
-['VGD BIM',[['bim','Thông tin mô hình'],['rename','Đổi tên'],['tag','Soạn tag'],['scan','Quét / kiểm tra']]],
+['VGD BIM',[['bim','Thông tin mô hình'],['rename','Đổi tên'],['tag','Soạn tag'],['bim_pick','Hút / đổ tag'],['bim_qty','Bảng khối lượng'],['scan','Quét / kiểm tra']]],
 ['VGD CENTER',[['center','Mở VGD Center']]]
 ];
 const svg=(id)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${paths[id]}</svg>`;
 paths.rename=`<rect class="outline" x="2.5" y="5.5" width="19" height="13" rx="2"/><path class="outline" d="M6 12h4.5"/><path class="accent" d="M15 8.5v7m-1.7-7h3.4m-3.4 7h3.4"/>`;
 paths.tag=`<path class="outline" d="M13 3.5h6a1.5 1.5 0 0 1 1.5 1.5v6l-8.9 8.9a1.6 1.6 0 0 1-2.2 0l-5.3-5.3a1.6 1.6 0 0 1 0-2.2z"/><circle class="accent" cx="16.3" cy="7.7" r="1.4"/><path class="accent" d="M7.6 11.9l4.5 4.5"/>`;
 paths.center=`<g transform="scale(.133333)" stroke-linejoin="round" stroke-linecap="round"><path d="M90 18 27 54 90 89Z" fill="var(--logo-top)"/><path d="M90 18 153 54 90 89Z" fill="var(--center-accent)"/><path d="M27 54 90 89V162L27 126Z" fill="var(--logo-left)"/><path d="M90 89 153 54V101C153 129 126 149 90 162Z" fill="var(--logo-right)"/><path d="M53 99 90 120V162L53 141Z" fill="var(--logo-inner)"/><path d="M53 131 90 152V162L53 141Z" fill="var(--center-accent)"/><path d="M90 18 27 54V126L90 162C126 149 153 129 153 101V54Z" fill="none" stroke="var(--icon-outline)" stroke-width="7.5"/><path d="M90 18V89L153 54M27 54 90 89V162M53 99V141L90 162M53 99 90 120V152" fill="none" stroke="var(--icon-outline)" stroke-width="7.5"/></g>`;
-const mainVisuals=[["VGD Dim","dim"],["VGD Cabinet","cabinet"],["VGD Image Importer","import"],["VGD Scenes","camera"],["VGD_BIM","bim"],["VGD Library","library"],["VGD Cabinet Draw · chờ duyệt","cabinetdraw"],["VGD · Logo chính / icon VGD Center","center"]];
+paths.cd_box=`<path class="outline" d="M12 3.5l7.5 4v9l-7.5 4-7.5-4v-9z"/><path class="accent" d="M4.5 7.5 12 11.5l7.5-4M12 11.5v9"/>`;
+paths.cd_panel=`<path class="outline" d="M5 3.5h14v17H5z"/><path class="accent" d="M5 12h14M9 8h6"/>`;
+paths.cd_door=`<path class="outline" d="M5 3.5h14v17H5z"/><path class="accent" d="M19 3.5l-7 2.5v12l7 2.5M9 12h.01"/>`;
+paths.cd_drawer=`<path class="outline" d="M3.5 5.5h17v13h-17z"/><path class="accent" d="M6.5 9h11v6h-11zM10.5 12h3"/>`;
+paths.cd_resize=`<path class="outline" d="M3.5 10.5h10v10h-10z"/><path class="accent" d="M13.5 10.5 20.5 3.5m0 0H16m4.5 0V8"/><circle class="fill-accent" cx="3.5" cy="20.5" r="1.1"/>`;
+paths.cd_sweep=`<path class="outline" d="M3.5 4.5h9v15h-9zM8 8v8"/><path class="accent" d="M15.5 12h5m-2-2 2 2-2 2"/>`;
+paths.cd_pick=`<path class="outline" d="M6 4l11 6.5-4.8 1.5L10 17.2z"/><path class="accent" d="M16 16.5h.01M18.8 13.5h.01M19 18.8h.01"/>`;
+paths.cd_settings=`<path class="outline" d="M4 7h3.2m3.6 0H20M4 12h8.2m3.6 0H20M4 17h2.2m3.6 0H20"/><circle class="accent" cx="9" cy="7" r="1.8"/><circle class="accent" cx="14" cy="12" r="1.8"/><circle class="accent" cx="8" cy="17" r="1.8"/>`;
+paths.bim_pick=`<path class="outline" d="M12.5 5h6.3a1.2 1.2 0 0 1 1.2 1.2v6.3l-7 7a1.3 1.3 0 0 1-1.8 0l-4.7-4.7a1.3 1.3 0 0 1 0-1.8z"/><path class="accent" d="M4 3.5v5m-1.8-1.8L4 8.5l1.8-1.8"/>`;
+paths.bim_qty=`<path class="outline" d="M3.5 4.5h17v15h-17z"/><path class="accent" d="M3.5 9.5h17M9.5 9.5v10M3.5 14.5h17"/>`;
+paths.ref=`<path class="outline" d="M3.5 8.5h13v11h-13z"/><path class="accent" d="m5.5 17 3-3 2.4 2 2-2 1.6 1.6M16.5 8.5 18 6.5"/><circle class="fill-accent" cx="19" cy="5" r="1.6"/>`;
+paths.st_grid=`<path class="outline" d="M8.5 5v15M15.5 5v15M4 9.5h16M4 15.5h16"/><circle class="accent" cx="8.5" cy="3.6" r="1.4"/><circle class="accent" cx="15.5" cy="3.6" r="1.4"/><circle class="accent" cx="2.6" cy="9.5" r="1.4"/><circle class="accent" cx="2.6" cy="15.5" r="1.4"/>`;
+paths.st_column=`<path class="outline" d="M8.5 3.5h7v15h-7z"/><path class="accent" d="M5.5 20.5h13"/>`;
+paths.st_beam=`<path class="outline" d="M3.5 8.5h17v5h-17z"/><path class="accent" d="M6 13.5v6m12-6v6"/>`;
+paths.st_wall=`<path class="outline" d="M3.5 5.5h17v13h-17z"/><path class="accent" d="M3.5 9.8h17M3.5 14.2h17M9 5.5v4.3M15 9.8v4.4M9 14.2v4.3"/>`;
+paths.st_slab=`<path class="outline" d="M3.5 10 12 6l8.5 4v3L12 17l-8.5-4zM12 14v3"/><path class="accent" d="M7 10l5-2.3 5 2.3"/>`;
+paths.st_ceiling=`<path class="outline" d="M3.5 5.5h17v3h-17z"/><path class="accent" d="M7 8.5v4h10v-4M5 15.5h14"/>`;
+paths.st_footing=`<path class="outline" d="M10 3.5v8M14 3.5v8M4 11.5h16v5H4z"/><path class="accent" d="M2.5 20.5h19"/>`;
+paths.st_stair=`<path class="outline" d="M3.5 20.5v-4h4v-4h4v-4h4v-4"/><path class="accent" d="M15.5 4.5h5v16h-17"/>`;
+paths.st_door=`<path class="outline" d="M6.5 3.5h11v17h-11z"/><path class="accent" d="M9.5 7h5v4.5h-5zM9.5 14.5h5v3h-5z"/>`;
+paths.st_window=`<path class="outline" d="M4.5 4.5h15v15h-15z"/><path class="accent" d="M12 4.5v15M4.5 12h15"/>`;
+paths.tf_move=`<path class="outline" d="M12 3.5v17M3.5 12h17"/><path class="accent" d="M9.5 6 12 3.5 14.5 6M9.5 18l2.5 2.5 2.5-2.5M6 9.5 3.5 12 6 14.5M18 9.5l2.5 2.5-2.5 2.5"/>`;
+paths.tf_rotate=`<path class="outline" d="M20 12a8 8 0 1 1-2.4-5.7"/><path class="accent" d="M18.8 3v3.8H15M12 12h.01"/>`;
+paths.tf_scale=`<path class="outline" d="M4.5 10.5h9v9h-9z"/><path class="accent" d="M13.5 10.5 20 4m0 0h-4.5M20 4v4.5"/>`;
+paths.diagram=`<path class="outline" d="M9 3.5h6v4H9zM3.5 16.5h6v4h-6zM14.5 16.5h6v4h-6z"/><path class="accent" d="M12 7.5v4M6.5 11.5h11M6.5 11.5v5M17.5 11.5v5"/>`;
+const mainVisuals=[["VGD Dim","dim"],["VGD Cabinet","cabinet"],["VGD Image Importer","import"],["VGD Scenes","camera"],["VGD_BIM","bim"],["VGD Library","library"],["VGD Cabinet Draw","cabinetdraw"],["VGD Reference","ref"],["VGD Diagram","diagram"],["VGD Structure","st_grid"],["VGD Transform","tf_move"],["VGD · Logo chính / icon VGD Center","center"]];
 const mainGallery=document.createElement("section");mainGallery.className="section";mainGallery.innerHTML=`<h2>Biểu tượng plugin chính · hình đã chốt</h2><p class="sub">Sáu biểu tượng plugin đã chốt và logo VGD Center cũ; các công cụ phía dưới kế thừa hình tượng riêng của từng plugin.</p><div class="grid">${mainVisuals.map(([name,id])=>`<article class="item"><div class="glyph">${svg(id)}</div><div><div class="name">${name}</div><div class="group">Biểu tượng chính</div></div></article>`).join("")}</div>`;
 document.getElementById("catalog").prepend(mainGallery);
 const toolbar=document.querySelector('#toolbar');data.forEach(([g,items])=>items.forEach(([id])=>{toolbar.insertAdjacentHTML('beforeend',`<div class="tool" title="${id}">${svg(id)}</div>`)}));
