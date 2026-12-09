@@ -58,7 +58,7 @@ const data=[
 ['VGD LIBRARY',[['library','Thư viện vật liệu'],['models','Thư viện model'],['reapply','Tô lại vật liệu'],['rotate','Xoay map 90°'],['rotateface','Xoay map từng mặt'],['random','Xoay ngẫu nhiên'],['shuffle','Dịch vân ngẫu nhiên'],['swap','Thay nhanh vật liệu'],['replace','Thay nhanh đối tượng'],['clear','Xóa vật liệu'],['autoscale','Auto Scale'],['restore','Phục hồi map'],['audit','Kiểm tra map lồng'],['flow','Flowmap'],['trace','Convert line'],['seamless','Map seamless'],['aux','Xuất ảnh phụ'],['refresh','Cập nhật danh mục']]],
 ['VGD IMAGE IMPORTER',[['import','Nhập ảnh / texture']]],
 ['VGD SCENES',[['camera','Mở VGD Scenes'],['views','Tạo 4 góc nhìn'],['updateview','Lưu / cập nhật view'],['copy','Copy camera'],['paste','Paste camera']]],
-['VGD BIM',[['bim','Thông tin mô hình'],['rename','Đổi tên'],['tag','Soạn tag'],['bim_pick','Hút / đổ tag'],['bim_qty','Bảng khối lượng'],['scan','Quét / kiểm tra']]],
+['VGD BIM',[['bim','Thông tin mô hình'],['rename','Đổi tên'],['tag','Soạn tag'],['bim_sample','Hút tag'],['bim_paint','Đổ tag'],['bim_qty','Bảng khối lượng'],['scan','Quét / kiểm tra']]],
 ['VGD REFERENCE',[['ref','Quản lý ảnh tham chiếu']]],
 ['VGD DIAGRAM',[['diagram','Sơ đồ cây lắp ráp']]],
 ['VGD STRUCTURE',[['st_grid','Lưới trục'],['st_column','Vẽ cột'],['st_beam','Vẽ dầm'],['st_wall','Vẽ tường'],['st_slab','Vẽ sàn'],['st_ceiling','Vẽ trần'],['st_footing','Vẽ móng'],['st_stair','Vẽ thang'],['st_door','Vẽ cửa đi'],['st_window','Vẽ cửa sổ']]],
@@ -76,7 +76,8 @@ paths.cd_resize=`<path class="outline" d="M3.5 10.5h10v10h-10z"/><path class="ac
 paths.cd_sweep=`<path class="outline" d="M3.5 4.5h9v15h-9zM8 8v8"/><path class="accent" d="M15.5 12h5m-2-2 2 2-2 2"/>`;
 paths.cd_pick=`<path class="outline" d="M6 4l11 6.5-4.8 1.5L10 17.2z"/><path class="accent" d="M16 16.5h.01M18.8 13.5h.01M19 18.8h.01"/>`;
 paths.cd_settings=`<path class="outline" d="M4 7h3.2m3.6 0H20M4 12h8.2m3.6 0H20M4 17h2.2m3.6 0H20"/><circle class="accent" cx="9" cy="7" r="1.8"/><circle class="accent" cx="14" cy="12" r="1.8"/><circle class="accent" cx="8" cy="17" r="1.8"/>`;
-paths.bim_pick=`<path class="outline" d="M3 6.5h7.2l4.3 4.3-5.9 5.9a1.3 1.3 0 0 1-1.8 0L3 11.8z"/><path class="accent" d="M6.2 9.8h.01M19.5 4v16M17.5 6l2-2 2 2M17.5 18l2 2 2-2"/>`;
+paths.bim_sample=`<g transform="scale(.75)"><path class="outline" style="stroke-width:1.333" d="M26.2 3 12.8 16.4 10.6 20.6 11.4 21.4 15.6 19.2 29 5.8C29.8 5 29.8 3.7 29 3 28.2 2.2 27 2.2 26.2 3Z"/><path class="outline" style="stroke-width:1.333" d="M20.5 5.8 26.2 11.5"/><path class="accent" style="stroke-width:1.333" d="M13.2 17.6 14.6 19"/><circle class="accent" style="stroke-width:1.333" cx="6" cy="26" r="4"/></g>`;
+paths.bim_paint=`<g transform="scale(.75)"><path class="outline" style="stroke-width:1.333" d="M28.6 17.5V19C27.4 24 23.6 27.8 18.7 29H17.2L5.9 17.5V16C7.1 11 10.9 7.2 15.8 6H17.2L28.6 17.5Z"/><path class="outline" style="stroke-width:1.333" d="M24.3 6.2 17.3 13.3"/><path class="accent" style="stroke-width:1.333" d="M7.6 18.9H27.6"/><path class="accent" style="stroke-width:1.333" d="M4.5 21.5 6 24 7.5 27.5 6.5 29.5 4.5 30.5 2.5 29.5 1.5 27.5 3 24Z"/></g>`;
 paths.bim_qty=`<path class="outline" d="M3.5 4.5h17v15h-17z"/><path class="accent" d="M3.5 9.5h17M9.5 9.5v10M3.5 14.5h17"/>`;
 paths.ref=`<path class="outline" d="M3.5 8.5h13v11h-13z"/><path class="accent" d="m5.5 17 3-3 2.4 2 2-2 1.6 1.6M16.5 8.5 18 6.5"/><circle class="fill-accent" cx="19" cy="5" r="1.6"/>`;
 paths.st_grid=`<path class="outline" d="M8.5 5v15M15.5 5v15M4 9.5h16M4 15.5h16"/><circle class="accent" cx="8.5" cy="3.6" r="1.4"/><circle class="accent" cx="15.5" cy="3.6" r="1.4"/><circle class="accent" cx="2.6" cy="9.5" r="1.4"/><circle class="accent" cx="2.6" cy="15.5" r="1.4"/>`;

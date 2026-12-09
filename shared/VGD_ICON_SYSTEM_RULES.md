@@ -74,3 +74,4 @@ Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi ic
 Chưa có icon, nên không cần vẽ: VGD Package (chỉ có menu), VGD DC Exporter (chỉ có menu), các mục menu của Reference và Library (Dán ảnh, Ẩn/Hiện tất cả, Thêm nguồn online...).
 
 Chưa đồng bộ vào runtime: các id `cd_*`, `st_*`, `tf_*`, `ref`, `diagram`, `bim_pick`, `bim_qty` mới chỉ nằm trong bản xem trước, chờ người dùng duyệt.
+- **Hút tag / Đổ tag (BIM):** lấy đúng hình của con trỏ có sẵn trong plugin (`plugins/VGD_BIM/runtime/vgd_bim/assets/cursors/tag_sample.svg` là ống hút có vòng tròn điểm hút, `tag_paint.svg` là thùng sơn nghiêng có giọt sơn). Chỉ đổi sang nét 1,0 và hai màu chuẩn, không vẽ lại hình. Trước khi vẽ icon cho một chức năng, luôn tìm icon hoặc con trỏ đã có trong plugin và giữ hình đó.
