@@ -76,3 +76,13 @@ Chưa có icon, nên không cần vẽ: VGD Package (chỉ có menu), VGD DC Exp
 Chưa đồng bộ vào runtime: các id `cd_*`, `st_*`, `tf_*`, `ref`, `diagram`, `bim_pick`, `bim_qty` mới chỉ nằm trong bản xem trước, chờ người dùng duyệt.
 - **Hút tag / Đổ tag (BIM):** lấy đúng hình của con trỏ có sẵn trong plugin (`plugins/VGD_BIM/runtime/vgd_bim/assets/cursors/tag_sample.svg` là ống hút có vòng tròn điểm hút, `tag_paint.svg` là thùng sơn nghiêng có giọt sơn). Chỉ đổi sang nét 1,0 và hai màu chuẩn, không vẽ lại hình. Trước khi vẽ icon cho một chức năng, luôn tìm icon hoặc con trỏ đã có trong plugin và giữ hình đó.
 - **Nét cong phải mượt:** dùng cung tròn hoặc Bézier liên tục (hai đoạn nối nhau có cùng hướng tiếp tuyến tại điểm nối); không xấp xỉ đường cong bằng nhiều đoạn thẳng. Chỗ nhọn chủ ý (đỉnh giọt, góc thùng, mũi tên) thì giữ góc. Đã sửa giọt sơn và thân thùng của icon Đổ tag theo quy tắc này.
+- **Thứ tự vẽ (nét nhấn nằm dưới, cả nền sáng và tối):** trong mỗi icon, mọi phần nét nhấn nâu đồng `#B48963` được vẽ trước, nét chính vẽ sau, nên nét chính luôn đè lên nét nhấn ở chỗ giao nhau. Khi thêm icon mới trong `paths`, đặt các phần `class="accent"` / `class="fill-accent"` đứng trước các phần `class="outline"`. Logo VGD (mảng tô nhiều lớp) giữ thứ tự riêng.
+
+## 8. Định dạng khi đưa icon vào plugin SketchUp
+
+Theo tài liệu SketchUp Ruby API (`UI::Command#small_icon=`, `large_icon=`): từ SketchUp 2016 dùng ảnh vector; Windows dùng SVG, Mac dùng PDF (từ SketchUp 2027 Mac mới dùng được SVG). Một file vector dùng được cho cả icon lớn (32 × 32, chừa lề 4 px) và nhỏ (24 × 24). Vì repo hỗ trợ SketchUp 2022 trở lên nên **không cần PNG**.
+
+- Xuất **SVG** cho Windows và **PDF** cho Mac (chọn theo `Sketchup.platform == :platform_win`).
+- SVG đưa vào plugin phải ghi màu trực tiếp trên từng phần tử (`stroke="#292B2D"`), không dùng thẻ `<style>`, lớp CSS, biến CSS `var(--...)`, gradient, filter hay clip-path vì bộ vẽ SVG của SketchUp trên Windows không hỗ trợ. Nên ghi `width="24" height="24"` trên thẻ `<svg>`.
+- Hộp thoại HTML trong plugin có thể dùng SVG trực tiếp, kể cả biến CSS.
+- Bản `paths` trong file xem trước dùng lớp CSS để đổi sáng / tối; khi xuất sang plugin phải đổi thành màu cố định (nền sáng `#292B2D`, nền tối `#F1EDE6`, nhấn `#B48963`).
