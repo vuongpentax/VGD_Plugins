@@ -75,3 +75,4 @@ Chưa có icon, nên không cần vẽ: VGD Package (chỉ có menu), VGD DC Exp
 
 Chưa đồng bộ vào runtime: các id `cd_*`, `st_*`, `tf_*`, `ref`, `diagram`, `bim_pick`, `bim_qty` mới chỉ nằm trong bản xem trước, chờ người dùng duyệt.
 - **Hút tag / Đổ tag (BIM):** lấy đúng hình của con trỏ có sẵn trong plugin (`plugins/VGD_BIM/runtime/vgd_bim/assets/cursors/tag_sample.svg` là ống hút có vòng tròn điểm hút, `tag_paint.svg` là thùng sơn nghiêng có giọt sơn). Chỉ đổi sang nét 1,0 và hai màu chuẩn, không vẽ lại hình. Trước khi vẽ icon cho một chức năng, luôn tìm icon hoặc con trỏ đã có trong plugin và giữ hình đó.
+- **Nét cong phải mượt:** dùng cung tròn hoặc Bézier liên tục (hai đoạn nối nhau có cùng hướng tiếp tuyến tại điểm nối); không xấp xỉ đường cong bằng nhiều đoạn thẳng. Chỗ nhọn chủ ý (đỉnh giọt, góc thùng, mũi tên) thì giữ góc. Đã sửa giọt sơn và thân thùng của icon Đổ tag theo quy tắc này.
