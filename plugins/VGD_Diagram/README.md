@@ -1,8 +1,90 @@
 # VGD Diagram 0.19.0-beta.42
 
-Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
+Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
+
+- **Bản thử 0.19.0-beta.42, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
+- **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
+
+## Tính năng
+
+- **Sơ đồ và thứ tự lắp:** cây cấu kiện (gom bản giống nhau kèm số lượng), nhãn số trên cây và trên mô hình 3D. **Số thứ tự lắp lấy theo timeline** (như D5): mỗi segment "đi vào" là một bước, bắt đầu sớm hơn thì số nhỏ hơn; tab Thứ tự lắp chỉ để xem. **Đề xuất thứ tự** tạo sẵn timeline từ dưới lên. Xuất sơ đồ SVG, ảnh theo cụm và theo bước, danh sách CSV.
+- **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit / Fly), tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
+- **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / Z, Delete), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
+- **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
+- **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
+- **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
+
+## Cách dùng
+
+1. Chọn đối tượng (nhóm hoặc component) trong model.
+2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** (chỉ mở) hoặc nút trên thanh **VGD DGM** (bấm lần nữa thì đóng), rồi bấm **Làm mới**.
+3. Cây hiện các cấu kiện ở cấp đầu, bên trong là cấu kiện con.
+   - Bấm tên để chọn các bản đó trong model.
+   - Thứ tự lắp lấy theo timeline (clip đầu tiên): segment đi vào bắt đầu sớm hơn thì số nhỏ hơn, cùng lúc thì làn trên trước. Sửa timeline rồi bấm **Lưu chuyển động** để ghi số vào model (Ctrl+Z trong SketchUp để hoàn tác).
+   - Hoặc bấm **Đề xuất thứ tự** để tạo sẵn timeline từ dưới lên (mỗi bước một segment), rồi chỉnh và lưu.
+   - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
+4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
+5. **Ảnh** chọn nơi lưu. Plugin lưu:
+   - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
+   - ảnh theo cụm (`cum-01`...), mỗi nhóm cấp đầu một ảnh;
+   - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
+   - file `danh-sach.csv`.
+6. **Kiểm tra** báo các điều cần sửa trước khi xuất (nhóm chưa có thứ tự, quá nhiều nhãn trên một ảnh).
+7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
+
+## Mô hình 3D
+
+- Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
+- **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
+- **Phát:** có timeline thì phát theo timeline (và shot nếu có). Chưa có timeline thì các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc); cấu kiện chưa có thứ tự theo thanh trượt.
+- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
+- Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
+- Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
+- Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
+
+## Quy tắc gom và thứ tự (giả định cần xác nhận)
+
+- Các cấu kiện **cùng tên và cùng cấu trúc con** được gom thành một dòng kèm số lượng (ví dụ "Chân × 4").
+- Dòng con chỉ hiện theo **một bản đại diện**. Khi bấm một dòng, chỉ các bản thuộc đại diện đó được chọn.
+- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm; là MỘT dãy chung cho mọi cấp, số trùng là cùng bước. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
+- Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu chuyển động, và bỏ qua đối tượng bị khóa.
+
+## Cài đặt và tải lại
+
+- Cài file `VGD_Diagram_v<phiên bản>.rbz` qua Extension Manager.
+- Nút **Tải lại code** (Extensions → VGD → VGD Diagram → Tải lại code) nạp lại mã sau khi cài bản mới. Không tải lại khi đang ghi thứ tự lắp.
+- Menu và toolbar chỉ đổi sau khi **mở lại SketchUp**.
+
+## Kiểm thử
+
+Chạy từ thư mục `plugins/VGD_Diagram`:
+
+```bash
+ruby dev/test_tree.rb
+ruby dev/test_reload.rb
+ruby dev/test_scene.rb
+ruby dev/test_scene_send.rb
+ruby dev/test_formats.rb
+ruby dev/test_phasing.rb
+ruby dev/test_mp4.rb
+node dev/test_anim.cjs
+node dev/test_shots.cjs
+node dev/test_scenes.cjs
+node dev/test_mp4mux.cjs
+node dev/test_ui.cjs
+```
+
+Đóng gói: `python dev/package.py` (tạo RBZ và SHA-256 trong `outputs/`, không commit).
+
+## Lịch sử các bản thử
+
+Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở trên.
+
+<details>
+<summary>Xem lịch sử</summary>
 
 **0.19.0-beta.42 (số thứ tự lắp lấy theo timeline, như D5).** Thay đổi so với 0.19.0-beta.41.
 
@@ -557,64 +639,4 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 
 **0.4.0-beta.1 (phạm vi theo đối tượng đã chọn, đề xuất thứ tự, xuất ảnh bằng style mặc định).** Thay đổi so với 0.3.0-beta.1:
 
-- **Phạm vi:** sơ đồ, mô hình 3D và xuất ảnh chỉ làm việc với **đối tượng đang chọn** trong model, không phải cả model. Đổi lựa chọn thì bấm **Làm mới** để cập nhật.
-- **Đề xuất thứ tự:** điền sẵn số lắp cho mọi nhóm, theo từng lớp group (cùng cấp đánh 1, 2, 3... từ dưới lên, theo độ cao thấp nhất của nhóm). Chưa lưu: kiểm tra rồi bấm **Lưu thứ tự**.
-- **Xuất ảnh các góc:** vẽ bằng three.js theo **style mặc định SketchUp giả lập** (mặt xám trắng, cạnh đen, nền trắng), phối cảnh song song, kèm nhãn số. Không còn dùng `View#write_image` nên không phụ thuộc camera hay style của SketchUp.
-- **Đã kiểm tra tự động:** logic gom nhóm, sắp thứ tự, đề xuất theo lớp, số trùng, đánh số và CSV, đọc/ghi model giả lập, lấy hình học, menu và Tải lại code, giao diện, khung 3D, nhãn số và xuất 4 ảnh trong Chromium (`dev/`).
-- **Chưa kiểm tra trong SketchUp thật.** Cần thử trên SketchUp 2022 (Windows), đặc biệt khung 3D (WebGL) trong hộp thoại SketchUp.
-- **Chưa làm:** sơ đồ mũi tên hướng lắp, SVG vector đúng style SketchUp, dùng đúng style đang bật của model.
-
-## Cách dùng
-
-1. Chọn đối tượng (nhóm hoặc component) trong model.
-2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** (chỉ mở) hoặc nút trên thanh **VGD DGM** (bấm lần nữa thì đóng), rồi bấm **Làm mới**.
-3. Cây hiện các cấu kiện ở cấp đầu, bên trong là cấu kiện con.
-   - Bấm tên để chọn các bản đó trong model.
-   - Đặt thứ tự lắp: nhập số (1 đến 9999) ở thẻ **Cây**, hoặc dùng thẻ **Thứ tự lắp** (kéo thả, các nút, hoặc **Bấm trên 3D**), rồi bấm **Lưu thứ tự**. Có thể dùng Ctrl+Z để hoàn tác.
-   - Hoặc bấm **Đề xuất thứ tự** để điền sẵn một dãy chung từ dưới lên, rồi kiểm tra và lưu.
-   - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
-4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
-5. **Ảnh** chọn nơi lưu. Plugin lưu:
-   - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
-   - ảnh theo cụm (`cum-01`...), mỗi nhóm cấp đầu một ảnh;
-   - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
-   - file `danh-sach.csv`.
-6. **Kiểm tra** báo các điều cần sửa trước khi xuất (nhóm chưa có thứ tự, quá nhiều nhãn trên một ảnh).
-7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
-
-## Mô hình 3D
-
-- Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
-- **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
-- **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc). Cấu kiện chưa có thứ tự theo thanh trượt.
-- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
-- Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
-- Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
-- Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
-
-## Quy tắc gom và thứ tự (giả định cần xác nhận)
-
-- Các cấu kiện **cùng tên và cùng cấu trúc con** được gom thành một dòng kèm số lượng (ví dụ "Chân × 4").
-- Dòng con chỉ hiện theo **một bản đại diện**. Khi bấm một dòng, chỉ các bản thuộc đại diện đó được chọn.
-- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm; là MỘT dãy chung cho mọi cấp, số trùng là cùng bước. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
-- Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu thứ tự, và bỏ qua đối tượng bị khóa.
-
-## Cài đặt và tải lại
-
-- Cài file `VGD_Diagram_v<phiên bản>.rbz` qua Extension Manager.
-- Nút **Tải lại code** (Extensions → VGD → VGD Diagram → Tải lại code) nạp lại mã sau khi cài bản mới. Không tải lại khi đang ghi thứ tự lắp.
-- Menu và toolbar chỉ đổi sau khi **mở lại SketchUp**.
-
-## Kiểm thử
-
-Chạy từ thư mục `plugins/VGD_Diagram`:
-
-```bash
-ruby dev/test_tree.rb
-ruby dev/test_reload.rb
-ruby dev/test_scene.rb
-ruby dev/test_formats.rb
-node dev/test_ui.cjs
-```
-
-Đóng gói: `python dev/package.py` (tạo RBZ và SHA-256 trong `outputs/`, không commit).
+</details>
