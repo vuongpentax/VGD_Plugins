@@ -2099,6 +2099,13 @@
     part.mesh.quaternion.copy(q);
   }
 
+  // Hướng bay của mẫu: từ tâm ra (Gom vào / Nổ ra), hướng người dùng chọn (Bay vào / Bay ra) hoặc hướng cố định của mẫu.
+  function templateDir(template, seg) {
+    if (template.dir === 'radial') return 'auto';
+    if (template.dir === 'pick') return seg.flyDir;
+    return template.dir;
+  }
+
   // Vị trí của một mảnh khi segment đang chạy ở hệ số factor (0 = chỗ lắp, 1 = xa nhất). Mẫu "part" dùng cài đặt Tách rời của từng cấu kiện;
   // các mẫu khác tự có hướng (lên, xuống, từ tâm ra) và khoảng cách tự động.
   function templateOffset(part, seg, factor) {
@@ -2106,7 +2113,7 @@
     if (template && (template.dir === 'scale' || template.dir === 'hinge')) return new THREE.Vector3(); // Pop và Mở cánh: không dịch chỗ (Mở cánh xoay quanh bản lề, xem applyHinge). Pop In / Pop Out: không dịch chỗ, chỉ phóng / thu
     if (!template || template.dir === null) return explodedOffset(part, factor);
     if (factor <= 0) return new THREE.Vector3();
-    var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
+    var direction = explodeDirection(part, templateDir(template, seg));
     return direction.multiplyScalar(explodeDistance(part, direction, { distance: seg.distance }) * factor);
   }
 
@@ -2117,7 +2124,7 @@
     var biggest = 0;
     view.parts.forEach(function (part) {
       if (seg.members.indexOf(keyOfPart(part)) === -1) return;
-      var direction = explodeDirection(part, template.dir === 'radial' ? 'auto' : template.dir);
+      var direction = explodeDirection(part, templateDir(template, seg));
       biggest = Math.max(biggest, explodeDistance(part, direction, { distance: null }));
     });
     return biggest;
@@ -3547,6 +3554,9 @@
   var tlBounce = document.getElementById('tl-bounce');
   var lastMemberBox = -1; // ô cấu kiện vừa bấm (danh sách vẽ lại sau mỗi thay đổi nên giữ ở ngoài): Shift + bấm ô khác chọn / bỏ cả khoảng (như D5)
   var tlDoorOpts = document.getElementById('tl-door-opts');
+  var tlFlyOpts = document.getElementById('tl-fly-opts');
+  var tlFlyDir = document.getElementById('tl-fly-dir');
+  var tlOrder = document.getElementById('tl-order');
   var tlHinge = document.getElementById('tl-hinge');
   var tlOpenAngle = document.getElementById('tl-open-angle');
   var tlOpenFlip = document.getElementById('tl-open-flip');
@@ -3715,6 +3725,8 @@
     tlAfter.checked = seg.visibility.afterEnd;
     var isDoor = VGDSegments.TEMPLATES[seg.template].dir === 'hinge';
     tlDoorOpts.hidden = !isDoor;
+    tlFlyOpts.hidden = VGDSegments.TEMPLATES[seg.template].dir !== 'pick';
+    tlFlyDir.value = seg.flyDir;
     tlHinge.value = seg.hinge;
     tlOpenAngle.value = String(seg.openAngle);
     tlOpenFlip.checked = seg.openFlip;
@@ -3730,9 +3742,11 @@
     tlBounce.checked = seg.bounce;
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       // Bản rời đi của Trượt và Theo Tách rời không có thẻ riêng: sáng thẻ gốc.
-      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template || button.dataset.template + '_out' === seg.template || (button.dataset.template === 'door_open' && seg.template === 'door_close')));
+      var ownCard = !!tlTemplates.querySelector('[data-template="' + seg.template + '"]'); // mẫu rời đi có thẻ riêng (Bay ra) thì không sáng thẻ gốc
+      button.setAttribute('aria-pressed', String(button.dataset.template === seg.template || (!ownCard && button.dataset.template + '_out' === seg.template) || (button.dataset.template === 'door_open' && seg.template === 'door_close')));
     });
     tlDisassemble.setAttribute('aria-pressed', String(isDismantledTemplate(seg.template)));
+    renderMemberOrder(seg);
     tlMembers.textContent = '';
     var numeric = items.map(function (entry) { return entry.node.key; });
     numeric.forEach(function (key, boxIndex) {
@@ -3762,14 +3776,94 @@
     });
   }
 
+  // Thứ tự chạy của cấu kiện trong segment (như danh sách đối tượng của D5): thứ tự bấm chọn, kéo thả hoặc ▲ ▼ để đổi, × để bỏ.
+  // Chỉ có tác dụng khi Sắp xếp = Thứ tự danh sách; sắp theo trục thì ghi chú cho biết.
+  var orderDrag = -1;
+  function segMoveMember(seg, from, to) {
+    var numeric = seg.members.filter(function (key) { return typeof key === 'number'; });
+    if (from < 0 || from >= numeric.length || to < 0 || to >= numeric.length || from === to) return;
+    var moved = numeric.splice(from, 1)[0];
+    numeric.splice(to, 0, moved);
+    var opaque = seg.members.filter(function (key) { return typeof key !== 'number'; });
+    segApply(VGDTimeline.setMembers(segments, seg.id, numeric.concat(opaque)), 'Đã đổi thứ tự: ' + memberName(moved) + ' chạy thứ ' + (to + 1) + '.');
+  }
+  function segRemoveMember(seg, key) {
+    segApply(VGDTimeline.setMembers(segments, seg.id, seg.members.filter(function (m) { return m !== key; })), 'Đã bỏ ' + memberName(key) + ' khỏi segment.');
+  }
+  function renderMemberOrder(seg) {
+    tlOrder.textContent = '';
+    var numeric = seg.members.filter(function (key) { return typeof key === 'number'; });
+    if (numeric.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'count';
+      empty.textContent = 'Chưa có cấu kiện. Tick ở danh sách dưới hoặc bấm Chọn trên 3D.';
+      tlOrder.appendChild(empty);
+      return;
+    }
+    if (seg.sort !== 'order') {
+      var note = document.createElement('p');
+      note.className = 'count';
+      note.textContent = 'Đang sắp theo ' + (seg.sort === 'radial' ? 'khoảng cách từ tâm' : 'trục ' + seg.sort.toUpperCase()) + ': thứ tự dưới đây chỉ dùng khi Sắp xếp là Theo danh sách.';
+      tlOrder.appendChild(note);
+    }
+    numeric.forEach(function (key, index) {
+      var row = document.createElement('div');
+      row.className = 'tl-order-row';
+      row.draggable = true;
+      row.dataset.key = String(key);
+      var name = document.createElement('span');
+      name.className = 'tl-order-name';
+      name.textContent = (index + 1) + '. ' + memberName(key);
+      row.appendChild(name);
+      [['▲', 'Lên trước', index - 1], ['▼', 'Xuống sau', index + 1]].forEach(function (spec) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tl-order-btn';
+        button.textContent = spec[0];
+        button.title = spec[1];
+        button.setAttribute('aria-label', spec[1] + ': ' + memberName(key));
+        button.disabled = spec[2] < 0 || spec[2] >= numeric.length;
+        button.addEventListener('click', function () { segMoveMember(seg, index, spec[2]); });
+        row.appendChild(button);
+      });
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'tl-order-btn';
+      remove.textContent = '×';
+      remove.title = 'Bỏ khỏi segment';
+      remove.setAttribute('aria-label', 'Bỏ ' + memberName(key) + ' khỏi segment');
+      remove.addEventListener('click', function () { segRemoveMember(seg, key); });
+      row.appendChild(remove);
+      row.addEventListener('dragstart', function (event) {
+        orderDrag = index;
+        event.dataTransfer.effectAllowed = 'move';
+        try { event.dataTransfer.setData('text/plain', String(key)); } catch (e) { /* bỏ qua */ }
+      });
+      row.addEventListener('dragover', function (event) { if (orderDrag !== -1) { event.preventDefault(); row.classList.add('drop-target'); } });
+      row.addEventListener('dragleave', function () { row.classList.remove('drop-target'); });
+      row.addEventListener('drop', function (event) {
+        event.preventDefault();
+        row.classList.remove('drop-target');
+        var from = orderDrag;
+        orderDrag = -1;
+        segMoveMember(seg, from, index);
+      });
+      row.addEventListener('dragend', function () { orderDrag = -1; });
+      tlOrder.appendChild(row);
+    });
+  }
+
   // Lấy danh sách cấu kiện từ các ô đánh dấu, giữ nguyên mục ngoài phạm vi.
   function segSetMembers() {
     var seg = segSelectedObject();
     if (!seg) return;
     var boxes = tlMembers.querySelectorAll('input[type=checkbox]');
     var keys = items.map(function (entry) { return entry.node.key; });
-    var picked = [];
-    keys.forEach(function (key, index) { if (boxes[index] && boxes[index].checked) picked.push(key); });
+    var checked = {};
+    keys.forEach(function (key, index) { if (boxes[index] && boxes[index].checked) checked[key] = true; });
+    // Giữ thứ tự đang có (thứ tự bấm chọn, như D5); cấu kiện mới tick thêm vào cuối, theo thứ tự cây.
+    var picked = seg.members.filter(function (key) { return typeof key === 'number' && checked[key]; });
+    keys.forEach(function (key) { if (checked[key] && picked.indexOf(key) === -1) picked.push(key); });
     var opaque = seg.members.filter(function (member) { return typeof member !== 'number'; });
     segApply(VGDTimeline.setMembers(segments, seg.id, picked.concat(opaque)), 'Đã cập nhật cấu kiện của segment.');
   }
@@ -3788,7 +3882,27 @@
 
   var tlWidth = 0;          // bề ngang vùng timeline lúc vẽ gần nhất (vẽ lại khi cửa sổ hoặc thanh chia đổi cỡ)
 
+  // Báo Ruby phần chưa lưu (để hỏi lưu khi đóng hộp thoại). Chỉ tính thay đổi do người dùng sửa (có lịch sử Hoàn tác):
+  // segment tự tạo từ các bước lúc mở lần đầu không bị coi là việc chưa lưu. Gửi chậm một nhịp và chỉ khi nội dung đổi.
+  var unsavedSent = '';
+  var unsavedTimer = null;
+  function reportUnsaved() {
+    if (unsavedTimer) return;
+    unsavedTimer = setTimeout(function () {
+      unsavedTimer = null;
+      var data = {
+        segments: segDirty && segUndo.length > 0 ? segments : null,
+        scenes: scDirty && scUndo.length > 0 ? { scenes: scenes, shots: shots } : null
+      };
+      var text = JSON.stringify(data);
+      if (text === unsavedSent) return;
+      unsavedSent = text;
+      send('unsaved', data);
+    }, 300);
+  }
+
   function renderTimeline() {
+    reportUnsaved();
     segSel = segSelectedIds();
     if (segSel.indexOf(segSelected) === -1) segSelected = segSel.length ? segSel[segSel.length - 1] : null;
     var end = Math.max(VGDTimeline.timelineEnd(segments), VGDShots.end(shots));
@@ -4188,6 +4302,7 @@
   tlReverse.addEventListener('change', function () { segMotion({ reverse: tlReverse.checked }, tlReverse.checked ? 'Đã đảo chiều.' : 'Đã bỏ đảo chiều.'); });
   tlRotate.addEventListener('change', function () { segMotion({ rotate: tlRotate.checked }, tlRotate.checked ? 'Bật xoay (Rotate).' : 'Tắt xoay (Rotate).'); });
   tlHinge.addEventListener('change', function () { segMotion({ hinge: tlHinge.value }, 'Đã đổi cạnh bản lề.'); });
+  tlFlyDir.addEventListener('change', function () { segMotion({ flyDir: tlFlyDir.value }, 'Đã đổi hướng bay.'); });
   tlOpenFlip.addEventListener('change', function () { segMotion({ openFlip: tlOpenFlip.checked }, tlOpenFlip.checked ? 'Cánh mở vào trong.' : 'Cánh mở ra ngoài.'); });
   tlOpenAngle.addEventListener('change', function () {
     var text = tlOpenAngle.value.trim().replace(',', '.');
@@ -4821,6 +4936,7 @@
   }
 
   function renderScenes() {
+    reportUnsaved();
     if (scSelected && !VGDScenes.find(scenes, scSelected)) scSelected = null;
     scList.textContent = '';
     scenes.forEach(function (scene, index) { scList.append(scRow(scene, index)); });

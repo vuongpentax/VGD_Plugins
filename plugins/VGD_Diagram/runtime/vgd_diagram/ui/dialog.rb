@@ -17,9 +17,33 @@ module VGD
       end
 
       def close
+        return false if @dlg && @dlg.visible? && !confirm_close # lưu lỗi: giữ hộp thoại mở
+        @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
         mp4_discard
         @dlg.close if @dlg
         @dlg = nil
+      end
+
+      # Trước khi đóng (nút X, nút toolbar, Tải lại code): còn segment hoặc scene chưa lưu thì hỏi có lưu vào model không.
+      # Dữ liệu chưa lưu do giao diện gửi sang mỗi lần sửa (callback 'unsaved'), vì lúc đóng không đọc ngược từ JS được.
+      # Luôn cho đóng (trả true), trừ khi lưu bị lỗi: giữ hộp thoại mở để không mất việc.
+      def confirm_close
+        return true if @close_confirmed
+        data = @unsaved
+        @unsaved = nil
+        return true unless data && (data['segments'] || data['scenes'])
+        parts = []
+        parts << 'chuyển động (segment)' if data['segments']
+        parts << 'scene / shot' if data['scenes']
+        answer = UI.messagebox("Có thay đổi #{parts.join(' và ')} chưa lưu.\n\nLưu vào model trước khi đóng?", MB_YESNO)
+        return true unless answer == IDYES
+        save_segments(data['segments']) if data['segments']
+        save_scenes(data['scenes']['scenes'], data['scenes']['shots']) if data['scenes']
+        true
+      rescue StandardError => error
+        @unsaved = data
+        UI.messagebox("Lưu thất bại: #{error.message}\nHộp thoại được giữ mở để bạn bấm Lưu lại.")
+        false
       end
 
       def show
@@ -30,6 +54,8 @@ module VGD
         @dlg = UI::HtmlDialog.new(dialog_title: 'VGD Diagram', preferences_key: 'VGDDiagram',
                                   width: 1040, height: 780, min_width: 800, min_height: 640,
                                   resizable: true, style: UI::HtmlDialog::STYLE_DIALOG)
+        @unsaved = nil
+        @close_confirmed = false
         @dlg.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'dialog.html'))
         callback('ready') do
           refresh_scope
@@ -42,6 +68,7 @@ module VGD
         callback('save_orders') { |json| save_orders(JSON.parse(json).fetch('changes')) }
         callback('save_segments') { |json| save_segments(JSON.parse(json).fetch('segments')) }
         callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots']) }
+        callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] ? data : nil }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
         callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
@@ -53,6 +80,7 @@ module VGD
         callback('mp4_frame') { |json| mp4_guard { mp4_frame(JSON.parse(json)) } }
         callback('mp4_encode') { mp4_guard { mp4_encode } }
         callback('mp4_cancel') { mp4_cancel }
+        @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard }
         @dlg.show
       end

@@ -127,7 +127,7 @@
     var out = S.TEMPLATES[template].out;
     var hinge = S.TEMPLATES[template].dir === 'hinge'; // cánh cửa luôn hiện cả trước và sau khi chuyển động
     return { ok: true, reason: '', segments: segments.map(function (s) {
-      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out || hinge, afterEnd: hinge ? true : s.visibility.afterEnd } })) : s;
+      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, name: S.autoName(s, template), visibility: { beforeStart: out || hinge, afterEnd: hinge ? true : s.visibility.afterEnd } })) : s;
     }) };
   }
 
@@ -195,6 +195,10 @@
     if ('openFlip' in patch) {
       if (typeof patch.openFlip !== 'boolean') return refused('Mở vào trong phải là bật hoặc tắt.');
       next.openFlip = patch.openFlip;
+    }
+    if ('flyDir' in patch) {
+      if (S.FLY_DIRS.indexOf(patch.flyDir) === -1) return refused('Hướng bay phải là trên, dưới, trái, phải, trước hoặc sau.');
+      next.flyDir = patch.flyDir;
     }
     if ('rotateRandom' in patch) {
       if (typeof patch.rotateRandom !== 'boolean') return refused('Ngẫu nhiên phải là bật hoặc tắt.');
@@ -389,6 +393,7 @@
     return { ok: true, reason: '', segments: segments.map(function (s) {
       return s.id === id ? S.normalize(Object.assign({}, s, {
         template: twin,
+        name: S.autoName(s, twin),
         reverse: !s.reverse,
         easing: MIRROR_EASING[s.easing] || s.easing,
         visibility: { beforeStart: s.visibility.afterEnd, afterEnd: s.visibility.beforeStart }

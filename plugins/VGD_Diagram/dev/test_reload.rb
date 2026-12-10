@@ -12,6 +12,10 @@ $dialogs = []
 $toolbars = 0
 $toolbar_items = []
 ::TB_NEVER_SHOWN = 0
+::MB_YESNO = 4
+::IDYES = 6
+::IDNO = 7
+$answer = nil
 
 module Sketchup
   def self.active_model
@@ -70,6 +74,8 @@ module UI
     def set_file(*); end
     def add_action_callback(*); end
     def set_on_closed(*); end
+    def set_can_close(&block); @can_close = block; end
+    def can_close; @can_close ? @can_close.call : true; end
     def execute_script(*); end
     def visible?; @visible; end
     def show; @visible = true; end
@@ -84,8 +90,9 @@ module UI
     Menu.new([name])
   end
 
-  def self.messagebox(text)
+  def self.messagebox(text, *)
     $boxes << text
+    $answer
   end
 end
 
@@ -205,6 +212,33 @@ Dir.mktmpdir do |dir|
         $boxes.size == boxes_before + 1 && $boxes.last.start_with?('Tải lại thất bại') && $boxes.last.include?('giữ nguyên')
   check 'lỗi cú pháp: hàm của bản đang chạy vẫn dùng được', VGD::Diagram.respond_to?(:show_dialog)
 end
+
+# Đóng hộp thoại khi còn segment / scene chưa lưu: hỏi, trả lời Có thì lưu rồi đóng, Không thì đóng luôn.
+dlg_mod = VGD::Diagram::Dialog
+saved = []
+dlg_mod.define_singleton_method(:save_segments) { |list| saved << [:segments, list] }
+dlg_mod.define_singleton_method(:save_scenes) { |list, shots| saved << [:scenes, list, shots] }
+VGD::Diagram.show_dialog
+win = $dialogs.last
+boxes_before = $boxes.size
+check 'đóng khi không có gì chưa lưu: không hỏi', win.can_close == true && $boxes.size == boxes_before
+dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => nil })
+$answer = IDNO
+check 'chưa lưu, chọn Không: vẫn đóng, không lưu', win.can_close == true && saved.empty? && $boxes.last.include?('chưa lưu')
+dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => { 'scenes' => [{ 'id' => 'a' }], 'shots' => [] } })
+$answer = IDYES
+check 'chưa lưu, chọn Có: lưu cả segment và scene rồi đóng',
+      win.can_close == true && saved == [[:segments, [{ 'id' => 's1' }]], [:scenes, [{ 'id' => 'a' }], []]]
+dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's2' }], 'scenes' => nil })
+dlg_mod.define_singleton_method(:save_segments) { |_list| raise 'hỏng' }
+check 'lưu bị lỗi: giữ hộp thoại mở (không đóng) và báo lỗi', win.can_close == false && $boxes.last.start_with?('Lưu thất bại')
+dlg_mod.define_singleton_method(:save_segments) { |list| saved << [:segments, list] }
+saved.clear
+boxes_before = $boxes.size
+VGD::Diagram::Dialog.close
+check 'đóng bằng nút toolbar: hỏi một lần (khối đóng cửa sổ không hỏi lại) và lưu',
+      $boxes.size == boxes_before + 1 && saved == [[:segments, [{ 'id' => 's2' }]]] && win.can_close == true && $boxes.size == boxes_before + 1
+$answer = nil
 
 puts
 puts $fail.empty? ? "TẤT CẢ ĐẠT (#{$pass})" : "CÓ #{$fail.size} LỖI: #{$fail.inspect}"

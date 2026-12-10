@@ -1,8 +1,18 @@
-# VGD Diagram 0.19.0-beta.35
+# VGD Diagram 0.19.0-beta.36
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.36 (Animation khớp D5 hơn: đợt 1).** Thay đổi so với 0.19.0-beta.35. Đối chiếu với Phasing Animation của D5 2.9; danh sách điểm khác và các đợt sau xem kế hoạch của chủ dự án.
+
+- **Hỏi lưu khi đóng hộp thoại:** còn segment hoặc scene / shot đã sửa mà chưa bấm Lưu thì khi đóng (nút X, nút toolbar, Tải lại code) hiện câu hỏi "Lưu vào model trước khi đóng?". Có = lưu rồi đóng, Không = đóng và bỏ thay đổi. Nếu lưu bị lỗi thì hộp thoại được giữ mở. Segment tự tạo từ các bước lúc mở lần đầu (chưa sửa gì) không bị hỏi. Thứ tự lắp (tab Thứ tự lắp) chưa lưu thì chưa được hỏi.
+- **Tên mẫu theo D5:** thẻ "Bay vào / Bay ra" cũ (bay theo hướng từ tâm mô hình) đổi tên thành **Gom vào / Nổ ra** (Implode / Explode của D5). Chuyển động không đổi, segment đã lưu vẫn chạy như cũ.
+- **Mẫu mới Bay vào / Bay ra** (Fly in / Fly out của D5): bay từ / về **một hướng bạn chọn** ở tab Thiết lập, mục "Bay vào / Bay ra": Trái, Phải, Trước, Sau, Trên, Dưới (mặc định Trái). Khoảng cách bay tự động hoặc nhập tay như các mẫu khác. Tab Animation có 16 thẻ.
+- **Thứ tự chạy trong segment như D5:** cấu kiện chạy theo **thứ tự bạn bấm chọn** (tick hoặc Chọn trên 3D). Danh sách "Cấu kiện trong segment" có phần thứ tự ở trên: kéo thả dòng hoặc bấm ▲ ▼ để đổi chỗ, × để bỏ; phần "Thêm / bỏ" bên dưới giữ các ô tick như cũ. Thứ tự này dùng khi Sắp xếp là **Theo danh sách** (tên mới của "Thứ tự nhập"); sắp theo trục thì có ghi chú.
+- **Tên segment theo mẫu:** segment còn tên mặc định ("Segment", "Segment 2"...) khi chọn mẫu thì tự đổi tên theo mẫu (ví dụ "Rơi xuống"), Tháo dỡ đổi theo mẫu đối ngược. Tên bạn tự đặt thì giữ nguyên.
+- **Sửa lỗi nhỏ:** mục "Mở cánh" ở tab Thiết lập lẽ ra chỉ hiện với mẫu Mở / Đóng cánh nhưng trước đây luôn hiện; nay ẩn đúng.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 106 (thêm Bay vào / ra, tên theo mẫu), `dev/test_reload.rb` 33 (thêm hỏi lưu khi đóng), `dev/test_ui.cjs` 782 (thêm kiểm tra thẻ mới, mục Hướng, thứ tự kéo thả, báo chưa lưu). **Chưa xác minh trong SketchUp thật:** hộp hỏi lưu khi bấm nút X của cửa sổ (`set_can_close`; trên SketchUp 2026.2 có lỗi đã biết của SketchUp khi khối này trả về "không đóng", chỉ xảy ra khi lưu lỗi), kéo thả dòng trong hộp thoại SketchUp.
 
 **0.19.0-beta.35 (di chuyển trong khung 3D giống D5 Render: Orbit và Fly).** Thay đổi so với 0.19.0-beta.34.
 

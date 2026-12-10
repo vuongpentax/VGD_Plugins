@@ -31,8 +31,12 @@
     slide_front_out: { dir: 'front', out: true },
     slide_back_out: { dir: 'back', out: true },
     door_open: { dir: 'hinge', out: true },      // Mở cánh: xoay quanh cạnh bản lề từ đóng ra mở (không dời chỗ, không bay); progress 0 = đóng
-    door_close: { dir: 'hinge', out: false }     // Đóng cánh: từ mở về đóng
+    door_close: { dir: 'hinge', out: false },    // Đóng cánh: từ mở về đóng
+    fly_to: { dir: 'pick', out: false },         // Bay vào (Fly in của D5): bay từ một hướng người dùng chọn (flyDir) vào chỗ lắp
+    fly_to_out: { dir: 'pick', out: true }       // Bay ra (Fly out của D5): từ chỗ lắp bay về hướng đã chọn
   };
+  // Hướng của Bay vào / Bay ra: phía mà cấu kiện bay từ đó tới (vào) hoặc bay về đó (ra). Trên, dưới, trái, phải, trước, sau theo trục SketchUp.
+  var FLY_DIRS = ['up', 'down', 'left', 'right', 'front', 'back'];
   var HINGES = ['left', 'right', 'top', 'bottom'];   // cạnh bản lề: nhìn từ phía ngoài của cánh
   var DOOR_ANGLE_MIN = 1;
   var DOOR_ANGLE_MAX = 180;
@@ -40,9 +44,21 @@
   var REVERSED = {
     drop: 'ascend', rise: 'descend', fly_in: 'fly_out', pop_in: 'pop_out', part: 'part_out',
     slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out',
-    door_open: 'door_close'
+    door_open: 'door_close', fly_to: 'fly_to_out'
   };
   Object.keys(REVERSED).forEach(function (key) { REVERSED[REVERSED[key]] = key; });
+  // Tên hiển thị của mẫu (như thẻ ở tab Animation); dùng làm tên mặc định của segment, như D5 đặt tên thanh animation theo mẫu.
+  var TEMPLATE_NAMES = {
+    part: 'Theo Tách rời', part_out: 'Tách rời ra', drop: 'Rơi xuống', rise: 'Nâng lên', fly_in: 'Gom vào', fly_out: 'Nổ ra',
+    ascend: 'Bay lên', descend: 'Hạ xuống', pop_in: 'Phóng vào', pop_out: 'Thu ra',
+    slide_left: 'Trượt từ trái', slide_right: 'Trượt từ phải', slide_front: 'Trượt từ trước', slide_back: 'Trượt từ sau',
+    slide_left_out: 'Trượt ra trái', slide_right_out: 'Trượt ra phải', slide_front_out: 'Trượt ra trước', slide_back_out: 'Trượt ra sau',
+    door_open: 'Mở cánh', door_close: 'Đóng cánh', fly_to: 'Bay vào', fly_to_out: 'Bay ra'
+  };
+  // Tên segment khi đổi sang mẫu next: tên còn mặc định ("Segment" hoặc tên của mẫu cũ) thì theo tên mẫu mới; tên người dùng tự đặt thì giữ.
+  function autoName(seg, next) {
+    return /^Segment( \d+)?$/.test(seg.name) || seg.name === TEMPLATE_NAMES[seg.template] ? TEMPLATE_NAMES[next] : seg.name;
+  }
   function reversedTemplate(name) {
     return Object.prototype.hasOwnProperty.call(REVERSED, name) ? REVERSED[name] : null;
   }
@@ -95,7 +111,8 @@
       rotateAngle: finiteOr(source.rotateAngle, 0) >= 1 && Number(source.rotateAngle) <= 360 ? Number(source.rotateAngle) : null, // góc xoay (độ); null = tự động (ngẫu nhiên 30 đến 120 độ như bản cũ)
       hinge: HINGES.indexOf(source.hinge) !== -1 ? source.hinge : 'left', // Mở cánh: cạnh bản lề
       openAngle: finiteOr(source.openAngle, 0) >= DOOR_ANGLE_MIN && Number(source.openAngle) <= DOOR_ANGLE_MAX ? Number(source.openAngle) : 90, // Mở cánh: góc mở (độ)
-      openFlip: source.openFlip === true,   // Mở cánh: mở vào trong (ngược phía ngoài)
+      openFlip: source.openFlip === true,
+      flyDir: FLY_DIRS.indexOf(source.flyDir) !== -1 ? source.flyDir : 'left', // Bay vào / Bay ra: hướng   // Mở cánh: mở vào trong (ngược phía ngoài)
       rotateRandom: source.rotateRandom === true, // chỉ dùng khi có góc cụ thể: mỗi cấu kiện một góc ngẫu nhiên tối đa bằng góc đó
       bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp
       step: typeof source.step === 'number' && source.step >= 1 && Math.floor(source.step) === source.step ? source.step : null, // số bước lắp mà segment được tạo từ (null = tự tạo)
@@ -308,6 +325,8 @@
     EASINGS: EASINGS,
     TEMPLATES: TEMPLATES,
     reversedTemplate: reversedTemplate,
+    TEMPLATE_NAMES: TEMPLATE_NAMES,
+    autoName: autoName,
     DEFAULTS: DEFAULTS,
     normalize: normalize,
     ease: ease,
@@ -319,6 +338,7 @@
     rotationFor: rotationFor,
     ROTATE_AXES: ROTATE_AXES,
     HINGES: HINGES,
+    FLY_DIRS: FLY_DIRS,
     DOOR_ANGLE_MIN: DOOR_ANGLE_MIN,
     DOOR_ANGLE_MAX: DOOR_ANGLE_MAX,
     bounceScale: bounceScale,

@@ -480,7 +480,7 @@ check('Slide 4 hướng: mẫu trượt ngang từ trái, phải, trước, sau 
 });
 
 check('Tháo dỡ: reversedTemplate cho mẫu đối ngược (vào <-> ra, cùng hướng), đối xứng hai chiều; mẫu không có cặp thì null', () => {
-  const pairs = { drop: 'ascend', rise: 'descend', fly_in: 'fly_out', pop_in: 'pop_out', part: 'part_out', slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out' };
+  const pairs = { drop: 'ascend', rise: 'descend', fly_in: 'fly_out', fly_to: 'fly_to_out', pop_in: 'pop_out', part: 'part_out', slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out' };
   Object.keys(pairs).forEach((a) => {
     const b = pairs[a];
     assert.strictEqual(S.reversedTemplate(a), b, a);
@@ -1027,6 +1027,36 @@ check('cập nhật từ thứ tự: segment có dấu bước lấy lại đún
   assert.deepStrictEqual(T.find(out.segments, idManual).members, [7]);
   assert.deepStrictEqual([out.updated, out.gone], [1, 1]);
   assert.strictEqual(T.syncSteps(out.segments, [[1, 2, 3]]).updated, 0, 'chạy lại không còn gì để cập nhật');
+});
+
+check('Bay vào / Bay ra (Fly in / out của D5): mẫu hướng tự chọn, flyDir mặc định trái, giá trị lạ về trái; setMotion từ chối hướng sai', () => {
+  assert.deepStrictEqual([S.TEMPLATES.fly_to.dir, S.TEMPLATES.fly_to.out, S.TEMPLATES.fly_to_out.out], ['pick', false, true]);
+  assert.deepStrictEqual(S.FLY_DIRS, ['up', 'down', 'left', 'right', 'front', 'back']);
+  assert.strictEqual(seg({ template: 'fly_to' }).flyDir, 'left');
+  assert.strictEqual(seg({ template: 'fly_to', flyDir: 'xx' }).flyDir, 'left');
+  assert.strictEqual(seg({ template: 'fly_to', flyDir: 'up' }).flyDir, 'up');
+  let r = T.add([], [1, 2], 0, 0);
+  r = T.setTemplate(r.segments, r.segments[0].id, 'fly_to');
+  const id = r.segments[0].id;
+  assert.strictEqual(T.setMotion(r.segments, id, { flyDir: 'front' }).segments[0].flyDir, 'front');
+  assert.strictEqual(T.setMotion(r.segments, id, { flyDir: 'nghieng' }).ok, false);
+  assert.strictEqual(T.setTemplate(r.segments, id, 'fly_to_out').segments[0].visibility.beforeStart, true, 'Bay ra hiện sẵn trước khi bắt đầu');
+});
+
+check('tên segment theo mẫu (như D5): tên mặc định đổi theo mẫu, tên tự đặt giữ nguyên, Tháo dỡ đổi theo mẫu đối ngược', () => {
+  let r = T.add([], [1], 0, 0);
+  const id = r.segments[0].id;
+  assert.ok(/^Segment/.test(r.segments[0].name));
+  r = T.setTemplate(r.segments, id, 'drop');
+  assert.strictEqual(r.segments[0].name, 'Rơi xuống');
+  r = T.setTemplate(r.segments, id, 'fly_in');
+  assert.strictEqual(r.segments[0].name, 'Gom vào');
+  r = T.disassembleMany(r.segments, [id]);
+  assert.strictEqual(r.segments[0].name, 'Nổ ra');
+  r = T.rename(r.segments, id, 'Lắp hông');
+  r = T.setTemplate(r.segments, id, 'pop_in');
+  assert.strictEqual(r.segments[0].name, 'Lắp hông');
+  Object.keys(S.TEMPLATES).forEach((key) => assert.ok(S.TEMPLATE_NAMES[key], 'mẫu ' + key + ' phải có tên'));
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
