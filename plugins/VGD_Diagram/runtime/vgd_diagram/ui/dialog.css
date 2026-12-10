@@ -376,3 +376,10 @@ details.props-explode>*+*{margin-top:4px}
 @keyframes tpl-in{0%{transform:var(--tf);opacity:var(--op,1)}60%,100%{transform:none;opacity:1}}
 @keyframes tpl-out{0%,25%{transform:none;opacity:1}85%,100%{transform:var(--tf);opacity:var(--op,1)}}
 @media (prefers-reduced-motion:reduce){.tpl-cards button:hover .tpl-ico .b{animation:none}}
+/* Dải timeline gọn như D5: thao tác segment qua chuột phải và phím tắt; công tắc Camera tự do cạnh thanh phát. */
+.tl-menu button{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.tl-menu kbd{font:inherit;font-size:11px;color:var(--vgd-muted)}
+.tp-free{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;font-size:12px;white-space:nowrap}
+.tp-free-ico{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+@media (max-width:1000px){.tp-free-text{display:none}.transport{gap:4px}.tp-time{min-width:0;font-size:11px}.tp-btn{min-width:28px;padding:4px 5px}.tp-play{min-width:36px}.tp-reset,.tp-free{padding:3px 6px}}
+.tp-free[aria-pressed=true]{background:var(--vgd-tint);border-color:var(--vgd-accent);color:var(--vgd-text)}

@@ -1966,6 +1966,19 @@
   }
 
   // Theo shot ở thời điểm t: đặt nhóm ẩn của scene hiện tại; camera chỉ đặt khi đang chạy hoặc vừa tua (để dừng lại vẫn xoay tay được).
+  // Camera tự do khi phát (Free Camera Playback của D5): bật thì khung 3D không đặt camera theo shot (vẫn ẩn / hiện theo scene). Video không đổi.
+  var freeCamera = false;
+  function setFreeCamera(on, remember) {
+    freeCamera = !!on;
+    var button = document.getElementById('tp-free');
+    button.setAttribute('aria-pressed', String(freeCamera));
+    if (!remember) return;
+    var saved = savedPanels();
+    saved.free_camera = freeCamera;
+    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
+    setStatus(freeCamera ? 'Camera tự do: khi phát, camera không chạy theo shot.' : 'Camera chạy theo shot khi phát.');
+  }
+
   function applyShot(t, moveCamera) {
     var found = clock.solo ? null : VGDShots.evaluate(shots, scenes, t);
     if (!found) {
@@ -1992,7 +2005,7 @@
   function updatePositions() {
     if (!view) return;
     if (clock.active) {
-      applyShot(clock.t, clock.running || clock.cameraNow);
+      applyShot(clock.t, (clock.running || clock.cameraNow) && !freeCamera);
       clock.cameraNow = false;
       poseParts(clock.t);
     } else {
@@ -4182,9 +4195,9 @@
   }
 
   // Dán: nhóm đặt ở làn của segment chính, ngay sau các segment đang có (không chồng).
-  function segPaste() {
+  function segPaste(atLane) {
     var seg = segSelectedObject();
-    var lane = seg ? seg.lane : 0;
+    var lane = typeof atLane === 'number' ? atLane : (seg ? seg.lane : 0);
     if (!segClipboard) return setStatus('Chưa có gì để dán.', true);
     var result = VGDTimeline.pasteMany(segments, segClipboard, VGDTimeline.pasteSpot(segments, segClipboard, lane), lane);
     if (segApply(result, 'Đã dán ' + plural(segClipboard.length, 'segment') + '.')) segSelectMany(result.ids);
@@ -4258,6 +4271,25 @@
   tlButtons.dup.addEventListener('click', segDuplicate);
   tlButtons.del.addEventListener('click', segDelete);
   tlButtons.save.addEventListener('click', segSave);
+
+  // Phím tắt của timeline (thay hàng nút, như D5): Ctrl + C / X / V / D, Delete hoặc Backspace = xóa, Ctrl + Z = hoàn tác.
+  // Chỉ khi đang ở chế độ Animation, không gõ chữ, không đang chọn cấu kiện. SketchUp có thể bắt một số phím trước hộp thoại.
+  document.addEventListener('keydown', function (event) {
+    if (tlMode !== 'animation' || editSeg || typingTarget(event.target) || event.altKey) return;
+    var ctrl = event.ctrlKey || event.metaKey;
+    var key = (event.key || '').toLowerCase();
+    var run = null;
+    if (ctrl && key === 'c') run = segCopy;
+    else if (ctrl && key === 'x') run = segCut;
+    else if (ctrl && key === 'v') run = function () { segPaste(); };
+    else if (ctrl && key === 'd') run = segDuplicate;
+    else if (ctrl && key === 'z' && !event.shiftKey) run = segUndoLast;
+    else if (!ctrl && (key === 'delete' || key === 'backspace')) run = segDelete;
+    if (!run) return;
+    if (key !== 'z' && key !== 'v' && segSelectedIds().length === 0) return; // không chọn gì thì để phím đi tiếp
+    event.preventDefault();
+    run();
+  });
 
   // Vị trí con trỏ trong vùng làn: giây (đã trừ lề tên làn) và chỉ số làn.
   function lanePoint(event) {
@@ -4442,11 +4474,19 @@
     tlName.select();
   });
 
+  // Chuột phải trên segment: đủ thao tác; trên chỗ trống: chỉ Dán (vào làn được bấm), như D5.
+  var menuLane = null;
   tlLanes.addEventListener('contextmenu', function (event) {
     var seg = segBlockAt(event);
-    if (!seg) return;
     event.preventDefault();
-    if (!segIsSelected(seg.id)) segSelect(seg.id);
+    if (!seg && !segClipboard) return;
+    if (seg && !segIsSelected(seg.id)) segSelect(seg.id);
+    menuLane = seg ? null : lanePoint(event).lane;
+    var count = segSelectedIds().length;
+    Array.prototype.forEach.call(tlMenu.querySelectorAll('button[data-act]'), function (button) {
+      var act = button.dataset.act;
+      button.disabled = act === 'paste' ? !segClipboard : (!seg || ((act === 'rename' || act === 'solo') && (count !== 1 || (act === 'solo' && tlButtons.solo.disabled))));
+    });
     tlMenu.hidden = false;
     // Menu không được tràn ra ngoài cửa sổ: nếu bấm gần mép thì đẩy menu vào trong.
     var left = Math.min(event.clientX, window.innerWidth - tlMenu.offsetWidth - 4);
@@ -4458,10 +4498,11 @@
   tlMenu.addEventListener('click', function (event) {
     var act = event.target.dataset ? event.target.dataset.act : null;
     tlMenu.hidden = true;
-    if (act === 'rename') { tlName.focus(); tlName.select(); }
+    if (act === 'rename') { setRightTab('settings', false); tlName.focus(); tlName.select(); }
+    else if (act === 'solo') tlButtons.solo.click();
     else if (act === 'copy') segCopy();
     else if (act === 'cut') segCut();
-    else if (act === 'paste') segPaste();
+    else if (act === 'paste') segPaste(menuLane);
     else if (act === 'dup') segDuplicate();
     else if (act === 'del') segDelete();
   });
@@ -5686,7 +5727,7 @@
     return { scenes: scenes, shots: shots, shotSelected: shotSelected, mode: tlMode, override: !!shotOverride, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
   };
   window.VGD.__timeline = function () {
-    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, zoom: SEG_PX, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, free: freeCamera, zoom: SEG_PX, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
   };
   // Chỉ để kiểm thử: tư thế hiện tại của từng mảnh (đang hiện không, lệch khỏi chỗ lắp bao nhiêu mm).
   window.VGD.__pose = function () {
@@ -5875,6 +5916,8 @@
   reverseButton.addEventListener('click', function () { stepOps.reverse(); });
   setObjectTab(savedPanels().object_tab === 'steps' ? 'steps' : 'tree', false);
   setRightTab(savedPanels().right_tab === 'template' ? 'template' : 'settings', false);
+  setFreeCamera(savedPanels().free_camera === true, false);
+  document.getElementById('tp-free').addEventListener('click', function () { setFreeCamera(!freeCamera, true); });
   // Mục gập Thời gian (bảng segment) và Tách rời: mở sẵn, nhớ trạng thái trong khóa fold.
   [['tl-time', 'seg_time'], ['explode-box', 'explode']].forEach(function (pair) {
     var box = document.getElementById(pair[0]);

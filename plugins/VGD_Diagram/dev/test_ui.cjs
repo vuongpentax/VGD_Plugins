@@ -50,6 +50,8 @@ function check(name, ok) {
     await page.locator('[data-template="' + name + '"]').click();
     await page.locator('#rtab-settings').click();
   };
+  // Thao tác segment bằng phím tắt (dải timeline gọn như D5, không còn hàng nút). Bỏ focus ô nhập trước để phím tới timeline.
+  const segKey = async (key) => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await page.keyboard.press(key); await page.waitForTimeout(30); };
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(dialog);
@@ -2105,28 +2107,46 @@ function check(name, ok) {
   // Nhân bản, cắt, dán, xóa, hoàn tác
   await loadTimeline({ segments: seeded, stored: true, missing: 0 });
   await tlBlock('s1').click();
-  await page.locator('#tl-dup').click();
+  await segKey('Control+d');
   const dup = (await tlSegs()).filter((x) => x.name === 'Đáy tủ (2)');
-  check('timeline: nhân bản đặt bản sao ngay sau các segment của làn 0 (không chồng)', dup.length === 1 && dup[0].start === 7 && dup[0].lane === 0);
+  check('timeline: Ctrl + D nhân bản, đặt bản sao ngay sau các segment của làn 0 (không chồng)', dup.length === 1 && dup[0].start === 7 && dup[0].lane === 0);
   await tlBlock('s1').click();
-  await page.locator('#tl-del').click();
+  await segKey('Delete');
   check('timeline: xóa segment đang chọn; Hoàn tác lấy lại', !(await tlSegs()).some((x) => x.id === 's1') && !(await page.locator('#tl-undo').isDisabled()));
   await page.locator('#tl-undo').click();
   check('timeline: Hoàn tác trả lại segment đã xóa', (await tlSegs()).some((x) => x.id === 's1'));
   await tlBlock('s2').click();
-  await page.locator('#tl-cut').click();
-  check('timeline: cắt segment thì biến khỏi dải và nút Dán bật', !(await tlSegs()).some((x) => x.id === 's2') && !(await page.locator('#tl-paste').isDisabled()));
+  await segKey('Control+x');
+  check('timeline: Ctrl + X cắt segment thì biến khỏi dải và có trong bộ nhớ tạm', !(await tlSegs()).some((x) => x.id === 's2') && (await page.evaluate(() => (window.VGD.__timeline().clipboard || []).length)) === 1);
   await tlBlock('s1').click();
-  await page.locator('#tl-paste').click();
+  await segKey('Control+v');
   const pasted = (await tlSegs()).find((x) => x.name === 'Hông' && x.id !== 's2');
-  check('timeline: dán đặt bản sao cuối làn đang chọn và giữ cấu kiện', pasted && pasted.members[0] === 62 && pasted.lane === 0);
+  check('timeline: Ctrl + V dán, đặt bản sao cuối làn đang chọn và giữ cấu kiện', pasted && pasted.members[0] === 62 && pasted.lane === 0);
 
   // Menu chuột phải
   await loadTimeline({ segments: seeded, stored: true, missing: 0 });
   await tlBlock('s3').click({ button: 'right' });
-  check('timeline: chuột phải lên segment mở menu có Đổi tên, Sao chép, Cắt, Dán, Nhân bản, Xóa', !(await page.locator('#tl-menu').isHidden()) && (await page.locator('#tl-menu button').count()) === 6);
+  check('timeline: chuột phải lên segment mở menu có Đổi tên, Xem riêng, Sao chép, Cắt, Dán, Nhân bản, Xóa (kèm phím tắt)', !(await page.locator('#tl-menu').isHidden()) && (await page.locator('#tl-menu button').count()) === 7 && (await page.locator('#tl-menu kbd').count()) === 5);
   await page.locator('#tl-menu button[data-act="del"]').click();
   check('timeline: menu Xóa xóa segment và đóng menu', !(await tlSegs()).some((x) => x.id === 's3') && (await page.locator('#tl-menu').isHidden()));
+  check('dải timeline gọn như D5: không còn nút Sao chép, Cắt, Dán, Nhân bản, Solo, Xóa; còn + Segment, Hoàn tác, Lưu', await page.evaluate(() => ['tl-copy', 'tl-cut', 'tl-paste', 'tl-dup', 'tl-solo', 'tl-del'].every((id) => document.getElementById(id).offsetParent === null) && ['tl-add', 'tl-undo', 'tl-save'].every((id) => document.getElementById(id).offsetParent !== null)));
+  await segKey('Control+z');
+  check('phím tắt: Ctrl + Z hoàn tác (lấy lại segment vừa xóa)', (await tlSegs()).some((x) => x.id === 's3'));
+  await tlBlock('s1').click();
+  await segKey('Control+c');
+  const lanesRect = await page.locator('#tl-lanes').boundingBox();
+  const rowH = await page.evaluate(() => document.querySelector('#tl-lanes .tl-lane').getBoundingClientRect().height);
+  await page.mouse.click(lanesRect.x + lanesRect.width - 30, lanesRect.y + rowH * 1.5, { button: 'right' });
+  const emptyMenu = await page.locator('#tl-menu button').evaluateAll((els) => els.filter((b) => !b.disabled).map((b) => b.dataset.act));
+  check('chuột phải chỗ trống: menu chỉ bật Dán', !(await page.locator('#tl-menu').isHidden()) && emptyMenu.join() === 'paste', emptyMenu.join());
+  const beforePaste = (await tlSegs()).length;
+  await page.locator('#tl-menu button[data-act="paste"]').click();
+  const pastedEmpty = (await tlSegs()).filter((x) => x.members[0] === 61 && x.id !== 's1');
+  check('chuột phải chỗ trống: Dán đặt bản sao vào đúng làn được bấm (làn 2)', (await tlSegs()).length === beforePaste + 1 && pastedEmpty.length === 1 && pastedEmpty[0].lane === 1, JSON.stringify(pastedEmpty));
+  await segKey('Control+z');
+  await page.mouse.click(lanesRect.x + lanesRect.width - 30, lanesRect.y + rowH * 1.5);
+  await segKey('Delete');
+  check('phím tắt: không chọn segment nào thì Delete không xóa gì', (await tlSegs()).length === beforePaste);
 
   // Cấu kiện trong segment: nhiều segment có thể chứa cùng một cấu kiện; nhóm ngoài phạm vi được giữ
   await tlBlock('s1').click();
@@ -2399,32 +2419,32 @@ function check(name, ok) {
       { id: 'pb', name: 'Hông và Nóc', start: 1, duration: 2, members: [62, 63], lane: 1, interval: 1 }] }));
     await page.waitForTimeout(150);
     await page.evaluate(() => window.VGD.reset());
-    check('Solo: chưa chọn segment thì nút Solo bị khóa', await page.locator('#tl-solo').isDisabled());
+    check('Solo: chưa chọn segment thì nút Xem riêng bị khóa', await page.locator('#tl-preview').isDisabled());
     await page.locator('.tl-seg[data-id="pb"]').click();
-    check('Solo: chọn segment thì nút Solo mở', !(await page.locator('#tl-solo').isDisabled()));
-    await page.locator('#tl-solo').click();
+    check('Solo: chọn segment thì nút Xem riêng mở', !(await page.locator('#tl-preview').isDisabled()));
+    await page.locator('#tl-preview').click();
     await page.waitForTimeout(500);
     let soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     check('Solo: bắt đầu từ thời điểm bắt đầu của segment (1 giây), đang chạy, ghi nhận segment solo',
       soloClock.solo === 'pb' && soloClock.running && soloClock.t > 1.2 && soloClock.t < 2.2, JSON.stringify(soloClock));
     pz = await pose();
     check('Solo: cấu kiện ngoài segment (Đáy) đứng yên ở chỗ lắp dù theo timeline đầy đủ lúc này nó đang bay', pz[0].visible && pz[0].offset < 0.01 && pz[1].visible && pz[1].offset > 1, JSON.stringify(pz.slice(0, 3)));
-    check('Solo: nút Solo hiện đang bật', (await page.locator('#tl-solo').getAttribute('aria-pressed')) === 'true');
+    check('Solo: nút Xem riêng hiện đang bật', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'true');
     await page.waitForTimeout(2200);
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     check('Solo: chạy hết segment thì dừng ở cuối segment (3 giây), không chạy tiếp phần còn lại', !soloClock.running && Math.abs(soloClock.t - 3) < 0.02, JSON.stringify(soloClock));
-    check('Solo: dừng thì nút Solo hết bật', (await page.locator('#tl-solo').getAttribute('aria-pressed')) === 'false');
+    check('Solo: dừng thì nút Xem riêng hết bật', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'false');
     await page.locator('#tp-start').click();
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     pz = await pose();
     check('Solo: tua về đầu thì thoát solo, 3D lại theo timeline đầy đủ (Đáy đang ở vị trí tách)', soloClock.solo === null && pz[0].offset > 1, JSON.stringify(soloClock));
-    await page.locator('#tl-solo').click();
+    await page.locator('#tl-preview').click();
     await page.waitForTimeout(300);
     await page.locator('#play').click();
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     check('Solo: bấm Phát khi đang solo thì thoát solo và chạy timeline đầy đủ', soloClock.solo === null && soloClock.running);
     await page.locator('#play').click();
-    await page.locator('#tl-solo').click();
+    await page.locator('#tl-preview').click();
     await page.locator('.tl-seg[data-id="pb"]').click({ button: 'right' });
     await page.locator('#tl-menu button[data-act="del"]').click();
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
@@ -3087,13 +3107,13 @@ function check(name, ok) {
   // D) Thao tác cả nhóm: sao chép, dán, nhân bản, cắt, xóa, đổi mẫu hàng loạt
   await tlBlock('s2').click();
   await tlBlock('s3').click({ modifiers: ['Control'] });
-  await page.locator('#tl-copy').click();
-  await page.locator('#tl-paste').click();
+  await segKey('Control+c');
+  await segKey('Control+v');
   let list = await tlSegs();
   check('chọn nhiều: Sao chép rồi Dán nhóm thêm đúng 2 segment và chọn luôn hai bản mới', list.length === 5 && (await tlState()).selection.length === 2 && !(await tlState()).selection.includes('s2'));
-  await page.locator('#tl-dup').click();
+  await segKey('Control+d');
   check('chọn nhiều: Nhân bản nhóm thêm 2 segment nữa, không chồng nhau trên cùng làn', (await tlSegs()).length === 7 && (await tlSegs()).every((a, i, all) => all.every((b, j) => i >= j || a.lane !== b.lane || a.start + a.duration <= b.start + 1e-9 || b.start + b.duration <= a.start + 1e-9)));
-  await page.locator('#tl-del').click();
+  await segKey('Delete');
   check('chọn nhiều: Xóa nhóm bỏ đúng các segment đang chọn', (await tlSegs()).length === 5);
   await page.locator('#tl-undo').click();
   await page.locator('#tl-undo').click();
@@ -3107,7 +3127,7 @@ function check(name, ok) {
   check('chọn nhiều: đổi mẫu chuyển động áp dụng cho cả nhóm đang chọn, không đụng segment ngoài', tpl.find((x) => x.id === 's1').template === 'drop' && tpl.find((x) => x.id === 's2').template === 'drop' && tpl.find((x) => x.id === 's3').template !== 'drop');
   await page.locator('#tl-easing').selectOption('linear');
   check('chọn nhiều: đổi easing hàng loạt', (await tlSegs()).filter((x) => x.easing === 'linear').map((x) => x.id).sort().join() === 's1,s2');
-  await page.locator('#tl-del').click();
+  await segKey('Delete');
   await page.locator('#tl-undo').click();
 
   // E) Kéo bước từ bảng Thứ tự lắp thả vào timeline
@@ -3658,6 +3678,17 @@ function check(name, ok) {
     check('phát: đang chạy theo timeline (chỉ có shot) và camera đứng ở scene cuối', (await tl()).clock.running === true && (await sc()).override === true);
     await page.waitForTimeout(1500);
     check('phát: hết timeline (giây 12) thì dừng', !(await tl()).clock.running && (await tl()).clock.t === 12);
+
+    // Camera tự do khi phát (Free Camera Playback của D5)
+    check('Camera tự do: nút cạnh thanh phát, mặc định tắt', await page.locator('#tp-free').isVisible() && (await page.locator('#tp-free').getAttribute('aria-pressed')) === 'false' && (await tl()).free === false);
+    await page.locator('#tp-free').click();
+    await seekTo(1);
+    check('Camera tự do: bật thì tua về giây 1 camera KHÔNG nhảy về scene đầu (vẫn ở góc cũ), ẩn / hiện vẫn theo shot', (await tl()).free === true && (await page.locator('#tp-free').getAttribute('aria-pressed')) === 'true' &&
+      !near(await camPos(), expectPos(st.scenes[0])) && near(await camPos(), expectPos(st.scenes[2])) && (await sc()).override === true);
+    check('Camera tự do: nhớ trong khóa fold', (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.diagram.fold')).free_camera)) === true);
+    await page.locator('#tp-free').click();
+    await seekTo(1);
+    check('Camera tự do: tắt thì camera lại chạy theo shot', near(await camPos(), expectPos(st.scenes[0])));
 
     // Sửa shot ở khung thuộc tính
     await page.locator('.tl-shot').nth(1).click();

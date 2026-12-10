@@ -86,6 +86,7 @@
       <button type="button" id="play" class="tp-btn tp-play" title="Phát / tạm dừng chuyển động theo timeline (phím Space)" onclick="VGD.play()" disabled aria-label="Phát">&#9654;</button>
       <button type="button" id="tp-end" class="tp-btn" title="Tới cuối timeline" aria-label="Tới cuối">&#9197;</button>
       <span id="tp-time" class="tp-time" role="timer" aria-label="Thời gian hiện tại và tổng">0:00.0 / 0:00.0</span>
+      <button type="button" id="tp-free" class="tp-free" aria-pressed="false" title="Camera tự do khi phát (Free Camera Playback của D5): bật thì khi phát camera không chạy theo shot, bạn xoay / bay tự do; ẩn hiện của scene vẫn theo shot. Video xuất vẫn theo shot." aria-label="Camera tự do"><svg class="tp-free-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4.5" width="9" height="7" rx="1.5"/><path d="M10.5 7L14.5 5V11L10.5 9"/></svg><span class="tp-free-text">Camera tự do</span></button>
       <button type="button" id="tp-reset" class="tp-reset" title="Về đầu, bỏ phát và đưa cấu kiện về chỗ lắp" onclick="VGD.reset()">Đặt lại</button>
     </div>
   </section>
@@ -248,13 +249,13 @@
     <button type="button" id="tl-mode" aria-pressed="false" title="Switch View: chuyển giữa timeline Animation (hiệu ứng chuyển động) và quản lý Scene (shot, góc camera)">Switch View</button>
     <button type="button" id="tl-add" class="seg-tool" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
     <button type="button" id="tl-undo" class="seg-tool" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
-    <button type="button" id="tl-copy" class="seg-tool" disabled title="Sao chép các segment đang chọn">Sao chép</button>
-    <button type="button" id="tl-cut" class="seg-tool" disabled title="Cắt các segment đang chọn">Cắt</button>
-    <button type="button" id="tl-paste" class="seg-tool" disabled title="Dán tại cuối làn đang chọn">Dán</button>
-    <button type="button" id="tl-dup" class="seg-tool" disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
-    <button type="button" id="tl-solo" class="seg-tool" disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
+    <button type="button" id="tl-copy" class="seg-tool" hidden disabled title="Sao chép các segment đang chọn">Sao chép</button>
+    <button type="button" id="tl-cut" class="seg-tool" hidden disabled title="Cắt các segment đang chọn">Cắt</button>
+    <button type="button" id="tl-paste" class="seg-tool" hidden disabled title="Dán tại cuối làn đang chọn">Dán</button>
+    <button type="button" id="tl-dup" class="seg-tool" hidden disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
+    <button type="button" id="tl-solo" class="seg-tool" hidden disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
     <button type="button" id="tl-sync" class="seg-tool" disabled title="Timeline đang khớp bảng Thứ tự lắp.">Cập nhật từ thứ tự</button>
-    <button type="button" id="tl-del" class="seg-tool" disabled title="Xóa các segment đang chọn">Xóa</button>
+    <button type="button" id="tl-del" class="seg-tool" hidden disabled title="Xóa các segment đang chọn">Xóa</button>
     <button type="button" id="tl-addview" class="shot-tool" title="Lưu góc nhìn và nhóm đang ẩn thành scene mới rồi thêm shot vào làn Scene (Alt + C)">Add Current View</button>
     <button type="button" id="tl-addshot" class="shot-tool" disabled title="Thêm một shot của scene đang chọn trong danh sách Scene (dùng lại góc nhìn đó)">+ Shot từ scene</button>
     <button type="button" id="tl-shot-undo" class="shot-tool" disabled title="Bỏ thao tác scene / shot gần nhất">Hoàn tác</button>
@@ -375,11 +376,12 @@
 </section>
 <menu id="tl-menu" class="tl-menu" hidden>
   <li><button type="button" data-act="rename">Đổi tên</button></li>
-  <li><button type="button" data-act="copy">Sao chép</button></li>
-  <li><button type="button" data-act="cut">Cắt</button></li>
-  <li><button type="button" data-act="paste">Dán</button></li>
-  <li><button type="button" data-act="dup">Nhân bản</button></li>
-  <li><button type="button" data-act="del">Xóa</button></li>
+  <li><button type="button" data-act="solo">Xem riêng (Solo)</button></li>
+  <li><button type="button" data-act="copy">Sao chép <kbd>Ctrl + C</kbd></button></li>
+  <li><button type="button" data-act="cut">Cắt <kbd>Ctrl + X</kbd></button></li>
+  <li><button type="button" data-act="paste">Dán <kbd>Ctrl + V</kbd></button></li>
+  <li><button type="button" data-act="dup">Nhân bản <kbd>Ctrl + D</kbd></button></li>
+  <li><button type="button" data-act="del">Xóa <kbd>Delete</kbd></button></li>
 </menu>
 <footer>
   <span id="status" class="status" role="status" aria-live="polite"></span>

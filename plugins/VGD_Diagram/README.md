@@ -1,8 +1,18 @@
-# VGD Diagram 0.19.0-beta.38
+# VGD Diagram 0.19.0-beta.39
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.39 (dải timeline gọn như D5, Camera tự do khi phát).** Thay đổi so với 0.19.0-beta.38.
+
+- **Dải timeline gọn:** bỏ các nút Sao chép, Cắt, Dán, Nhân bản, Solo, Xóa khỏi hàng nút (còn Switch View, + Segment, Hoàn tác, Cập nhật từ thứ tự, Lưu chuyển động). Các thao tác này nay làm như D5:
+  - **Chuột phải lên segment:** Đổi tên, Xem riêng (Solo), Sao chép, Cắt, Dán, Nhân bản, Xóa (menu ghi kèm phím tắt).
+  - **Chuột phải vào chỗ trống của một làn:** Dán vào đúng làn đó (khi đã sao chép hoặc cắt).
+  - **Phím tắt:** Ctrl + C / X / V / D, Delete (hoặc Backspace) để xóa, Ctrl + Z để hoàn tác. Chỉ có tác dụng khi đang chọn segment (Ctrl + Z, Ctrl + V thì luôn), không gõ chữ trong ô nhập, ở chế độ Animation.
+  - Xem riêng cũng có nút ở bảng Thuộc tính (từ beta.38).
+- **Camera tự do** (Free Camera Playback của D5): nút cạnh thanh phát. Bật thì khi phát hoặc tua, camera không chạy theo shot nữa, bạn xoay / bay tự do; ẩn / hiện của scene vẫn theo shot. Video xuất vẫn theo shot như cũ. Lựa chọn được nhớ cho lần sau. Cửa sổ hẹp thì nút chỉ còn hình máy quay.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 822 (các test cũ dùng nút nay dùng phím tắt; thêm menu chỗ trống, Ctrl + Z, Delete khi không chọn gì, Camera tự do). **Chưa xác minh trong SketchUp thật:** SketchUp có thể bắt Ctrl + C / V / Z, Delete trước hộp thoại (nếu phím không ăn, dùng chuột phải); xoay camera tự do trong lúc phát.
 
 **0.19.0-beta.38 (cột phải và bảng segment giống D5).** Thay đổi so với 0.19.0-beta.37.
 
