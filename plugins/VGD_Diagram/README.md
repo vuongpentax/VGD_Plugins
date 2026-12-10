@@ -1,18 +1,18 @@
-# VGD Diagram 0.19.0-beta.42
+# VGD Diagram 0.19.0-beta.43
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.42, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.43, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
 ## Tính năng
 
 - **Sơ đồ và thứ tự lắp:** cây cấu kiện (gom bản giống nhau kèm số lượng), nhãn số trên cây và trên mô hình 3D. **Số thứ tự lắp lấy theo timeline** (như D5): mỗi segment "đi vào" là một bước, bắt đầu sớm hơn thì số nhỏ hơn; tab Thứ tự lắp chỉ để xem. **Đề xuất thứ tự** tạo sẵn timeline từ dưới lên. Xuất sơ đồ SVG, ảnh theo cụm và theo bước, danh sách CSV.
-- **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit / Fly), tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
-- **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / Z, Delete), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
+- **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit / Fly / Walk đi bộ trên mặt sàn), tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
+- **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
 - **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
@@ -26,6 +26,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
    - Thứ tự lắp lấy theo timeline (clip đầu tiên): segment đi vào bắt đầu sớm hơn thì số nhỏ hơn, cùng lúc thì làn trên trước. Sửa timeline rồi bấm **Lưu chuyển động** để ghi số vào model (Ctrl+Z trong SketchUp để hoàn tác).
    - Hoặc bấm **Đề xuất thứ tự** để tạo sẵn timeline từ dưới lên (mỗi bước một segment), rồi chỉnh và lưu.
    - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
+   - Nhóm mẹ (chỉ chứa nhóm con, không có hình riêng) hiện số nhỏ nhất của các nhóm con, chữ mờ, chỉ để xem.
 4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
 5. **Ảnh** chọn nơi lưu. Plugin lưu:
    - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
@@ -85,6 +86,15 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.43 (góp ý sau khi thử beta.42: phím tắt, nhóm mẹ, kiểu Walk).** Thay đổi so với 0.19.0-beta.42.
+
+- **Space luôn phát / dừng**, kể cả khi đang ở ô chọn hay đang bay Fly; chỉ trừ khi đang gõ chữ / số. Fly không còn dùng Space để bay chậm (Shift vẫn nhanh gấp 4).
+- **Ctrl + A** chọn mọi segment của clip đang mở (chế độ Animation).
+- **Ctrl + Shift + Z = làm lại** (cả Animation và Scene). **Ctrl + Z** nay chạy cả ở chế độ Scene, lúc đang chọn cấu kiện, và ngay sau khi Enter trong ô số (con trỏ còn trong ô); đang gõ dở thì Ctrl + Z chỉ hoàn tác chữ trong ô.
+- **Nhóm mẹ hiện số thứ tự:** nhóm chỉ chứa nhóm con (không có số nhãn) hiện số nhỏ nhất của các nhóm con, chữ mờ, viền nét đứt, chỉ để xem, không ghi vào model.
+- **Kiểu Walk (như D5):** nút ở góc khung 3D đổi vòng Orbit → Fly → Walk. Vào Walk thì camera rơi xuống mặt ngay bên dưới (không có gì bên dưới thì xuống đáy mô hình), nhìn ngang, mắt cao **1,6 m**; **E / Q** nâng / hạ tầm mắt trong **0,8 đến 2,5 m** (nhớ cho lần sau); **W A S D** đi trên mặt phẳng; **không xuyên vật thể** (đi men theo khi vướng), tự bước lên bậc thấp hơn 0,4 m; chuột phải kéo = nhìn quanh; Shift = nhanh gấp 4; chuột phải + cuộn = chỉnh tốc độ; cuộn = tiến / lùi. Khác D5: Space không dùng để đi chậm (Space luôn phát).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 809 (Space ở ô chọn, Ctrl + A, làm lại, Ctrl + Z ở Scene / lúc chọn cấu kiện / trong ô số, số nhóm mẹ, Walk: rơi xuống, mắt 1,6 m, đi ngang giữ cao độ, E / Q trong giới hạn, không xuyên mô hình). **Chưa xác minh trong SketchUp thật:** SketchUp có bắt mất Ctrl + A / Ctrl + Shift + Z trước hộp thoại không; cảm giác tốc độ đi và va chạm trên model thật.
 
 **0.19.0-beta.42 (số thứ tự lắp lấy theo timeline, như D5).** Thay đổi so với 0.19.0-beta.41.
 

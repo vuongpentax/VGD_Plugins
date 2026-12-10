@@ -233,6 +233,10 @@
     var original = node.order === null || node.order === undefined ? '' : String(node.order);
     order.value = original;
     var entry = { key: node.key, input: order, original: original, mixed: !!node.mixed };
+    if (!node.number) { // nhóm mẹ (không có hình riêng): số tự lấy từ nhóm con (refreshParentOrders), chỉ để xem
+      order.classList.add('derived');
+      order.title = 'Nhóm mẹ: hiện số nhỏ nhất của các nhóm con bên trong (chỉ để xem, không ghi vào model)';
+    }
     entries[node.key] = entry;
     entry.row = row;
 
@@ -334,7 +338,29 @@
       changed = true;
     });
     if (changed) renderSteps();
+    refreshParentOrders();
     return Object.keys(pending).length;
+  }
+
+  // Nhóm mẹ (không có số nhãn) hiện số nhỏ nhất của các nhóm con, để cây không còn ô trống ở các nhóm lớn.
+  // Chỉ hiển thị: không vào pending, không ghi vào model. Trả về số nhỏ nhất trong nhánh (hoặc null).
+  function refreshParentOrders() {
+    function walk(node) {
+      var best = null;
+      (node.children || []).forEach(function (child) {
+        var value = walk(child);
+        if (value !== null && (best === null || value < best)) best = value;
+      });
+      var entry = entries[node.key];
+      if (!entry) return best;
+      if (node.number) {
+        var own = entry.input.value === '' ? null : Number(entry.input.value);
+        return own !== null && !isNaN(own) && (best === null || own < best) ? own : best;
+      }
+      entry.input.value = best === null ? '' : String(best);
+      return best;
+    }
+    treeNodes.forEach(walk);
   }
 
   function pendingOrderList() {
@@ -753,9 +779,22 @@
   // Kiểu di chuyển giống D5 Render. Orbit: chuột phải kéo = xoay, Shift + chuột phải = pan, cuộn = zoom về con trỏ.
   // Fly: chuột phải kéo = quay đầu tại chỗ, W A S D = tới / trái / lùi / phải, E / Q = lên / xuống, Shift = nhanh gấp 4,
   // chuột phải + cuộn = chỉnh tốc độ, cuộn = tiến / lùi (Space luôn là phát / dừng). Chuột giữa vẫn dùng như cũ ở cả hai kiểu.
+  // Walk (như D5): camera rơi xuống mặt bên dưới, mắt cao 1,6 m (Q / E chỉnh trong 0,8 đến 2,5 m), W A S D đi trên mặt phẳng,
+  // không xuyên vật thể (va chạm), tự lên xuống bậc thấp, chuột phải kéo = nhìn quanh, Shift = nhanh gấp 4.
   var NAV_KEY = 'vgd.diagram.nav';
+  var NAV_MODES = ['orbit', 'fly', 'walk'];
+  var NAV_NAMES = { orbit: 'Orbit', fly: 'Fly', walk: 'Walk' };
   var navMode = 'orbit';
-  try { if (window.localStorage.getItem(NAV_KEY) === 'fly') navMode = 'fly'; } catch (e) { /* bỏ qua */ }
+  try { if (NAV_MODES.indexOf(window.localStorage.getItem(NAV_KEY)) !== -1) navMode = window.localStorage.getItem(NAV_KEY); } catch (e) { /* bỏ qua */ }
+  var EYE_KEY = 'vgd.diagram.eye';
+  var EYE_MIN = 800;      // mm, như D5
+  var EYE_MAX = 2500;
+  var walkEye = 1600;     // chiều cao mắt (mm) ở kiểu Walk
+  try { var savedEye = Number(window.localStorage.getItem(EYE_KEY)); if (savedEye >= EYE_MIN && savedEye <= EYE_MAX) walkEye = savedEye; } catch (e) { /* bỏ qua */ }
+  var WALK_SPEED = 1400;  // mm mỗi giây khi đi thường
+  var WALK_STEP = 400;    // bậc cao tối đa tự bước lên được (mm); cao hơn là vật cản
+  var WALK_RADIUS = 250;  // khoảng cách giữ với vật cản (mm)
+  var walkLanded = false; // đã rơi xuống mặt sàn sau khi vào Walk (hoặc sau khi mô hình đổi)
   var navKeys = {};       // phím đang giữ (theo event.code)
   var rightDown = false;  // đang giữ chuột phải trên khung 3D
   var pointerOverView = false;
@@ -771,22 +810,128 @@
       t.z + view.dist * Math.cos(view.phi));
   }
 
+  var NAV_TITLES = {
+    orbit: 'Đang ở kiểu Orbit (bấm để chuyển Fly): chuột phải kéo = xoay · Shift + chuột phải = pan · cuộn = zoom về phía con trỏ',
+    fly: 'Đang ở kiểu Fly (bấm để chuyển Walk): chuột phải kéo = quay đầu · W A S D = di chuyển · E / Q = lên / xuống · Shift = nhanh · chuột phải + cuộn = chỉnh tốc độ · cuộn = tiến / lùi',
+    walk: 'Đang ở kiểu Walk (bấm để chuyển Orbit): đi bộ trên mặt sàn, không xuyên vật thể · chuột phải kéo = nhìn quanh · W A S D = đi · E / Q = nâng / hạ tầm mắt (0,8 đến 2,5 m) · Shift = nhanh · chuột phải + cuộn = chỉnh tốc độ · cuộn = tiến / lùi'
+  };
+
   function setNavMode(mode) {
-    navMode = mode === 'fly' ? 'fly' : 'orbit';
+    navMode = NAV_MODES.indexOf(mode) !== -1 ? mode : 'orbit';
     navKeys = {};
     try { window.localStorage.setItem(NAV_KEY, navMode); } catch (e) { /* bỏ qua */ }
-    if (navMode === 'fly' && view && Math.sin(view.phi) < 0) { // Fly không lật đầu: cùng vị trí nhìn, chỉ bỏ lật
+    if (navMode !== 'orbit' && view && Math.sin(view.phi) < 0) { // Fly / Walk không lật đầu: cùng vị trí nhìn, chỉ bỏ lật
       view.phi = TWO_PI - view.phi;
       view.theta += Math.PI;
     }
+    walkLanded = false;
+    if (navMode === 'walk') walkLand();
     var button = document.getElementById('nav-mode');
     if (button) {
-      button.textContent = navMode === 'fly' ? 'Fly' : 'Orbit';
-      button.setAttribute('aria-pressed', navMode === 'fly' ? 'true' : 'false');
-      button.title = navMode === 'fly'
-        ? 'Đang ở kiểu Fly (bấm để chuyển Orbit): chuột phải kéo = quay đầu · W A S D = di chuyển · E / Q = lên / xuống · Shift = nhanh · chuột phải + cuộn = chỉnh tốc độ · cuộn = tiến / lùi'
-        : 'Đang ở kiểu Orbit (bấm để chuyển Fly): chuột phải kéo = xoay · Shift + chuột phải = pan · cuộn = zoom về phía con trỏ';
+      button.textContent = NAV_NAMES[navMode];
+      button.setAttribute('aria-pressed', navMode === 'orbit' ? 'false' : 'true');
+      button.title = NAV_TITLES[navMode];
     }
+  }
+
+  // ---- Walk ----
+  // Vật cản của kiểu Walk: các mảnh đang hiện trong khung 3D.
+  function walkMeshes() {
+    return view.parts.filter(function (part) { return part.mesh.visible && !isPartHidden(part); }).map(function (part) { return part.mesh; });
+  }
+
+  // Cao độ mặt đứng dưới điểm (x, y), tìm từ độ cao top trở xuống; không có gì bên dưới thì là mặt sàn (đáy mô hình).
+  function walkGroundAt(x, y, top) {
+    var ray = new THREE.Raycaster(new THREE.Vector3(x, y, top), new THREE.Vector3(0, 0, -1));
+    var hits = ray.intersectObjects(walkMeshes(), false);
+    return hits.length ? Math.max(hits[0].point.z, view.floor) : view.floor;
+  }
+
+  // Đặt camera đứng trên mặt (tâm nhìn dời theo, hướng nhìn giữ nguyên).
+  function walkPlace(x, y, feet) {
+    var offset = view.target.clone().sub(cameraPosition());
+    view.target.set(x, y, feet + walkEye).add(offset);
+  }
+
+  // Cao độ chân hiện tại (camera trừ tầm mắt).
+  function walkFeet() {
+    return cameraPosition().z - walkEye;
+  }
+
+  // Vào Walk: rơi xuống mặt ngay dưới camera (như D5), nhìn ngang. Chưa có mô hình thì chờ.
+  function walkLand() {
+    if (!view || view.floor === undefined) return;
+    walkLanded = true;
+    var position = cameraPosition();
+    var feet = walkGroundAt(position.x, position.y, position.z);
+    view.phi = Math.PI / 2;
+    view.dist = Math.min(view.dist, Math.max(view.span || 1000, 1000));
+    var t = view.target;
+    t.set(
+      position.x - view.dist * Math.cos(view.theta),
+      position.y - view.dist * Math.sin(view.theta),
+      position.z);
+    walkPlace(position.x, position.y, feet);
+  }
+
+  // Có vật cản trên đường đi một đoạn len theo hướng dir (vector ngang đã chuẩn hóa) không: dò ở ngang mắt và ngang gối (trên bậc).
+  function walkBlocked(position, dir, len) {
+    var meshes = walkMeshes();
+    var feet = position.z - walkEye;
+    return [position.z, feet + WALK_STEP + 1].some(function (z) {
+      var ray = new THREE.Raycaster(new THREE.Vector3(position.x, position.y, z), dir, 0, len + WALK_RADIUS);
+      return ray.intersectObjects(meshes, false).length > 0;
+    });
+  }
+
+  // Đi một đoạn (mm) theo hướng ngang dir; vướng thì thử trượt dọc từng trục (đi men theo tường).
+  function walkStep(dir, len) {
+    if (!walkLanded) walkLand();
+    if (len <= 0 || !walkLanded) return;
+    var position = cameraPosition();
+    var tries = [dir, new THREE.Vector3(Math.sign(dir.x), 0, 0), new THREE.Vector3(0, Math.sign(dir.y), 0)];
+    for (var i = 0; i < tries.length; i++) {
+      var d = tries[i];
+      if (d.lengthSq() === 0) continue;
+      var step = i === 0 ? len : len * Math.abs(i === 1 ? dir.x : dir.y);
+      if (step < 1e-6 || walkBlocked(position, d, step)) continue;
+      var x = position.x + d.x * step;
+      var y = position.y + d.y * step;
+      walkPlace(x, y, walkGroundAt(x, y, walkFeet() + WALK_STEP));
+      return;
+    }
+  }
+
+  function walkForward() {
+    var forward = view.target.clone().sub(cameraPosition());
+    forward.z = 0;
+    if (forward.lengthSq() < 1e-8) forward.set(Math.cos(view.theta + Math.PI), Math.sin(view.theta + Math.PI), 0);
+    return forward.normalize();
+  }
+
+  function walkMove(dt) {
+    if (!walkLanded) walkLand();
+    if (!walkLanded) return;
+    var x = (navKeys.KeyD ? 1 : 0) - (navKeys.KeyA ? 1 : 0);
+    var y = (navKeys.KeyW ? 1 : 0) - (navKeys.KeyS ? 1 : 0);
+    var z = (navKeys.KeyE ? 1 : 0) - (navKeys.KeyQ ? 1 : 0);
+    if (z) {
+      var eye = clamp(walkEye + z * 800 * Math.min(dt, 0.1), EYE_MIN, EYE_MAX);
+      if (eye !== walkEye) {
+        var position = cameraPosition();
+        var feet = walkFeet();
+        walkEye = eye;
+        walkPlace(position.x, position.y, feet);
+        setStatus('Tầm mắt: ' + (walkEye / 1000).toFixed(2).replace('.', ',') + ' m');
+        try { window.localStorage.setItem(EYE_KEY, String(Math.round(walkEye))); } catch (e) { /* bỏ qua */ }
+      }
+    }
+    if (!x && !y) return;
+    var factor = navKeys.ShiftLeft || navKeys.ShiftRight ? 4 : 1;
+    var forward = walkForward();
+    var right = new THREE.Vector3(forward.y, -forward.x, 0);
+    var dir = forward.multiplyScalar(y).add(right.multiplyScalar(x)).normalize();
+    walkStep(dir, WALK_SPEED * flySpeed * factor * Math.min(dt, 0.1));
   }
 
   // Fly: quay đầu tại chỗ, camera đứng yên, tâm nhìn dời theo hướng mới.
@@ -808,6 +953,7 @@
   }
 
   function flyMove(dt) {
+    if (navMode === 'walk' && view) return walkMove(dt);
     if (navMode !== 'fly' || !view) return;
     var x = (navKeys.KeyD ? 1 : 0) - (navKeys.KeyA ? 1 : 0);
     var y = (navKeys.KeyW ? 1 : 0) - (navKeys.KeyS ? 1 : 0);
@@ -824,7 +970,7 @@
   }
 
   function flyKey(event) {
-    if (navMode !== 'fly') return;
+    if (navMode === 'orbit') return;
     var down = event.type === 'keydown';
     var code = event.code;
     if (!FLY_CODES[code] && code !== 'ShiftLeft' && code !== 'ShiftRight') return;
@@ -868,7 +1014,7 @@
       if (rdrag) {
         var rx = event.clientX - rdrag.x;
         var ry = event.clientY - rdrag.y;
-        if (navMode === 'fly') lookView(rx, ry);
+        if (navMode !== 'orbit') lookView(rx, ry);
         else if (event.shiftKey) panView(rx, ry);
         else orbitView(rx, ry);
         rdrag.x = event.clientX;
@@ -914,15 +1060,16 @@
     canvas.addEventListener('pointercancel', function () { drag = null; press = null; rdrag = null; rightDown = false; });
     canvas.addEventListener('wheel', function (event) {
       event.preventDefault();
-      if (navMode === 'fly') {
+      if (navMode !== 'orbit') {
         if (rightDown) flySpeed = clamp(flySpeed * Math.exp(-event.deltaY * 0.002), 0.1, 10);
+        else if (navMode === 'walk') walkStep(event.deltaY < 0 ? walkForward() : walkForward().negate(), Math.abs(event.deltaY) * 2);
         else dolly(-event.deltaY * 0.002 * (view.span || 1000) * 0.25);
       } else {
         zoomAt(event, Math.exp(event.deltaY * 0.001));
       }
     }, { passive: false });
     var navButton = document.getElementById('nav-mode');
-    if (navButton) navButton.addEventListener('click', function () { setNavMode(navMode === 'fly' ? 'orbit' : 'fly'); });
+    if (navButton) navButton.addEventListener('click', function () { setNavMode(NAV_MODES[(NAV_MODES.indexOf(navMode) + 1) % NAV_MODES.length]); });
     setNavMode(navMode);
   }
 
@@ -1683,6 +1830,8 @@
     view.center.copy(view.target);
     // Lùi camera đủ xa để mô hình vẫn vừa khung khi đã tách rời hết.
     view.span = box.getSize(new THREE.Vector3()).length();
+    view.floor = box.min.z; // mặt sàn của kiểu Walk: đáy mô hình
+    walkLanded = false;
     view.dist = Math.max(view.span * 2.3, 500);
     view.home = view.dist;
     setViewMessage(data.truncated ? 'Mô hình rất lớn (hơn ' + (data.triangles || 0).toLocaleString('vi-VN') + ' tam giác): chỉ hiện một phần hình học.' : '');
@@ -5643,6 +5792,7 @@
       emptyMessage.textContent = data.message || 'Model chưa có nhóm hoặc component nào.';
       emptyMessage.hidden = nodes.length > 0 && !data.message;
       nodes.forEach(function (node) { renderNode(node, tree); });
+      refreshParentOrders();
       refreshEyes();
       renderSteps();
       if (!data.message) setStatus('');
@@ -5774,6 +5924,11 @@
     var rect = canvas.getBoundingClientRect();
     var point = part.mesh.position.clone().project(view.camera);
     return { x: rect.left + (point.x + 1) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height };
+  };
+  window.VGD.__walk = function () {
+    var position = cameraPosition();
+    var inside = view.parts.some(function (part) { return new THREE.Box3().setFromObject(part.mesh).expandByScalar(-1).containsPoint(position); });
+    return { floor: view.floor, eye: walkEye, z: position.z, phi: view.phi, inside: inside, ground: walkGroundAt(position.x, position.y, position.z) };
   };
   window.VGD.__scenes = function () {
     return { clips: clips, clip: activeClip, shotsAll: allShots(), scenes: scenes, shots: shots, shotSelected: shotSelected, mode: tlMode, override: !!shotOverride, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };

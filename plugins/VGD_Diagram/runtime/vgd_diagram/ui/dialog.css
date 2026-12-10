@@ -393,3 +393,4 @@ details.props-explode>*+*{margin-top:4px}
 /* Thứ tự lắp chỉ để xem: số lấy từ timeline (0.19.0-beta.42) */
 .steps-note{margin:4px 2px 8px;font-size:11px;color:var(--vgd-muted);line-height:1.45}
 .tree .order[readonly]{cursor:default;background:transparent}
+.tree .order.derived{opacity:.55;border-style:dashed}

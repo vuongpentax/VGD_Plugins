@@ -717,6 +717,8 @@ function check(name, ok) {
   check('bảng: gom đúng theo bước (Đáy | Hông + Nóc | Cánh), Chân chưa có thứ tự', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
   check('bảng: tiêu đề bước đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
   check('bảng: nhóm không có hình học (Tủ) không có trong bảng', !(await page.locator('#steps .step-row .name', { hasText: 'Tủ' }).count()));
+  check('cây: nhóm mẹ (Tủ) hiện số nhỏ nhất của nhóm con, mờ, chỉ để xem, không tính là thay đổi', tb.inputs['Tủ'] === '1' && tb.changed === 0 &&
+    await page.locator('#tree input.order.derived[aria-label="Thứ tự lắp của Tủ"]').count() === 1, JSON.stringify(tb.inputs));
   check('bảng chỉ để xem: không kéo thả, không nút sửa, có ghi chú số lấy theo timeline',
     (await page.locator('#steps [draggable="true"], #steps .step-up, #steps .step-add, #steps .step-remove, .step-gap, #click-mode, #steps-undo').count()) === 0 &&
     (await page.locator('#steps-note').textContent()).includes('timeline'));
@@ -1350,7 +1352,7 @@ function check(name, ok) {
 
   // ---- Di chuyển kiểu D5: Orbit (chuột phải) và Fly (chuột phải quay đầu, WASD bay), nút chuyển ----
   await page.evaluate(() => { try { window.localStorage.removeItem('vgd.diagram.nav'); } catch (e) {} });
-  check('di chuyển: có nút Orbit / Fly, mặc định Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
+  check('di chuyển: có nút Orbit / Fly / Walk, mặc định Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
   check('di chuyển: chuột phải trên khung 3D không mở menu trình duyệt',
     await page.evaluate(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }); document.getElementById('view').dispatchEvent(e); return e.defaultPrevented; }));
   await page.evaluate(() => document.getElementById('view').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
@@ -1424,6 +1426,37 @@ function check(name, ok) {
   const fp6 = await flyPos();
   check('Fly: chuột không ở trên khung 3D thì W không bay', nvSameVec(fp5, fp6, 1e-6));
   await page.mouse.move(ncx, ncy);
+  await page.click('#nav-mode');
+  let wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: bấm nút lần nữa chuyển sang Walk, nhớ lựa chọn', (await page.locator('#nav-mode').textContent()) === 'Walk' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.nav'))) === 'walk');
+  check('Walk: rơi xuống mặt bên dưới, mắt cao 1,6 m, nhìn ngang', Math.abs(wk.z - wk.ground - 1600) < 1 && Math.abs(wk.phi - Math.PI / 2) < 1e-6, JSON.stringify(wk));
+  await page.mouse.move(ncx, ncy);
+  let wp0 = await flyPos();
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyD');
+  let wp1 = await flyPos();
+  check('Walk: giữ D đi sang ngang, cao độ mắt không đổi', Math.hypot(wp1[0] - wp0[0], wp1[1] - wp0[1]) > 50 && Math.abs(wp1[2] - wp0[2]) < 1, JSON.stringify([wp0, wp1]));
+  await page.keyboard.down('KeyE');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyE');
+  wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: giữ E nâng tầm mắt (không quá 2,5 m), nhớ chiều cao', wk.eye > 1600 && wk.eye <= 2500 && Math.abs(wk.z - wk.ground - wk.eye) < 1 && Number(await page.evaluate(() => window.localStorage.getItem('vgd.diagram.eye'))) === Math.round(wk.eye), JSON.stringify(wk));
+  await page.keyboard.down('KeyQ');
+  await page.waitForTimeout(3000);
+  await page.keyboard.up('KeyQ');
+  wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: giữ Q hạ tầm mắt, thấp nhất 0,8 m', wk.eye === 800, JSON.stringify(wk));
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(4000);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('Shift');
+  wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: đi thẳng vào mô hình thì bị chặn, không xuyên vào trong cấu kiện', !wk.inside, JSON.stringify(wk));
+  await page.keyboard.down('KeyE');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyE');
   await page.click('#nav-mode');
   check('Orbit: bấm nút lần nữa trở lại Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
 
