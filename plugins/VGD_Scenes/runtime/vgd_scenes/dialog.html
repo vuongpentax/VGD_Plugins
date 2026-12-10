@@ -90,9 +90,11 @@
 <div class="card"><h2>Khung tên</h2>
 <div class="inline wrap"><button id="sheetTitleBlock">Chọn PDF khung tên…</button><button id="sheetTitleClear" disabled>Bỏ khung tên</button></div>
 <small id="sheetTitleInfo">Chưa có khung tên. Bản vẽ sẽ có giấy trắng.</small>
-<label>Chừa dải phía dưới cho khung tên (mm)<input id="sheetReserve" type="number" min="0" max="300" value="0"></label>
+<div class="fields"><label>Chừa phía trên (mm)<input id="sheetReserveTop" type="number" min="0" max="300" value="0"></label><label>Chừa phía dưới (mm)<input id="sheetReserve" type="number" min="0" max="300" value="0"></label><label>Chừa bên trái (mm)<input id="sheetReserveLeft" type="number" min="0" max="300" value="0"></label><label>Chừa bên phải (mm)<input id="sheetReserveRight" type="number" min="0" max="300" value="0"></label></div>
 <p class="hint">Khung tên nên là PDF khổ A4–A1 cùng khổ với bản vẽ. Khổ giấy và tỷ lệ lấy từ mục Mặt cắt.</p></div>
 <div class="card"><h2>Sắp xếp</h2>
+<label class="check"><input class="vgd-switch-input" id="sheetOnePer" type="checkbox">Mỗi view một trang</label>
+<button id="openDesigner">Mở Layout (bàn vẽ lớn)</button>
 <button id="sheetPlan" data-needs-scenes>Dàn tự động các scene đã chọn</button>
 <label>Trang<select id="sheetPage"></select></label>
 <div id="sheetStage" class="sheet-stage" aria-label="Khổ giấy xem trước"></div>
@@ -101,6 +103,8 @@
 <div class="card"><h2>Xuất</h2>
 <label>Tên file<input id="sheetName" maxlength="80" placeholder="Để trống: lấy theo tên model"></label>
 <label class="check"><input class="vgd-switch-input" id="sheetPdf" type="checkbox" checked>Xuất kèm PDF</label>
+<label class="check"><input class="vgd-switch-input" id="sheetDims" type="checkbox">Thêm dim tổng trong LayOut</label>
+<label>Kiểu vẽ viewport<select id="sheetRender"><option value="vector">Vector (nét sắc, file nặng)</option><option value="hybrid">Hybrid</option><option value="raster">Raster (file nhẹ hơn)</option></select></label>
 <div class="inline wrap"><button id="sheetOpenPdf" hidden>Mở PDF</button><button id="sheetOpenLayout" hidden>Mở trong LayOut</button></div></div>
 <button id="sheetExport" class="primary wide" disabled>Xuất bản vẽ</button>
 </section>
