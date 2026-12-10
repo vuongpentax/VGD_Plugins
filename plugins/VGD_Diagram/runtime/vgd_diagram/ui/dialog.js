@@ -4707,6 +4707,8 @@
   var shotDuration = document.getElementById('shot-duration');
   var shotMove = document.getElementById('shot-move');
   var shotEase = document.getElementById('shot-ease');
+  var shotMotion = document.getElementById('shot-motion');
+  var camTemplates = document.getElementById('cam-templates');
 
   function shotSelectedObject() {
     return shotSelected ? VGDShots.find(shots, shotSelected) : null;
@@ -4770,6 +4772,9 @@
     document.getElementById('tl-inspector').hidden = tlMode === 'scene';
     shotForm.hidden = !shot;
     shotEmpty.hidden = !!shot;
+    Array.prototype.forEach.call(camTemplates.querySelectorAll('button[data-motion]'), function (button) {
+      button.setAttribute('aria-pressed', String(!!shot && button.dataset.motion === shot.motion));
+    });
     if (tlMode === 'scene') followSelection(shot ? 'shot:' + shot.id : '');
     if (!shot) return;
     shotSceneSelect.textContent = '';
@@ -4784,6 +4789,7 @@
     shotDuration.value = String(shot.duration);
     shotMove.value = String(shot.move);
     shotEase.value = shot.ease;
+    shotMotion.value = shot.motion;
   }
 
   // Chọn shot không dựng lại làn (đang kéo thì dựng lại làm mất phần tử đang giữ).
@@ -4893,6 +4899,33 @@
     if (!shot) return;
     if (value === null || value < 0.5) { setStatus('Thời lượng phải từ 0,5 giây trở lên.', true); return renderShotInspector(); }
     shotApply(VGDShots.resize(shots, shot.id, value));
+  });
+  shotMotion.addEventListener('change', function () {
+    var shot = shotSelectedObject();
+    if (shot) shotApply(VGDShots.setMotion(shots, shot.id, shotMotion.value), 'Đã đổi chuyển động camera của shot.');
+  });
+  // Thẻ Camera ở tab Mẫu (Camera Movement của D5): có shot đang chọn thì đặt chuyển động cho shot đó; chưa có thì lưu góc đang xem
+  // thành scene + shot mới mang chuyển động đó (một mục Hoàn tác). Chuyển timeline sang chế độ Scene để thấy shot.
+  camTemplates.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('button[data-motion]') : null;
+    if (!button) return;
+    var motion = button.dataset.motion;
+    var shot = tlMode === 'scene' ? shotSelectedObject() : null;
+    if (shot) {
+      shotApply(VGDShots.setMotion(shots, shot.id, motion), 'Đã đặt chuyển động camera: ' + button.textContent.trim() + '.');
+      return;
+    }
+    if (!view) return setStatus('Chưa có khung 3D để lưu góc nhìn.', true);
+    if (scBlocked) return setStatus('Không thêm được: dữ liệu Scene trong model cần kiểm tra.', true);
+    var made = VGDScenes.add(scenes, currentCamera(), hiddenKeyList(), captureThumb(), hiddenTagList());
+    if (!made.ok) return setStatus(made.reason, true);
+    var placed = VGDShots.add(shots, made.id, playheadTime());
+    var withMotion = VGDShots.setMotion(placed.shots, placed.id, motion);
+    scSelected = made.id;
+    shotSelected = placed.id;
+    if (tlMode !== 'scene') setTlMode('scene');
+    scCommit(made.scenes, withMotion.shots);
+    setStatus('Đã lưu góc đang xem thành shot mới (giây ' + VGDShots.find(shots, placed.id).start + ') với chuyển động camera: ' + button.textContent.trim() + '. Bấm Lưu scene để ghi vào model.');
   });
   shotEase.addEventListener('change', function () {
     var shot = shotSelectedObject();

@@ -3946,6 +3946,32 @@ function check(name, ok) {
     await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
     await page.waitForTimeout(100);
 
+    // Camera chuyển động theo mẫu (Camera Movement của D5)
+    if ((await sc()).mode !== 'scene') await page.locator('#tl-mode').click();
+    await page.locator('.tl-shot').nth(1).click();
+    check('camera chuyển động: bảng shot có ô Chuyển động camera, mặc định Đứng yên', (await page.locator('#shot-motion').inputValue()) === 'none');
+    await page.locator('#rtab-template').click();
+    check('camera chuyển động: tab Mẫu có 7 thẻ Camera, thẻ Đứng yên đang sáng', (await page.locator('#cam-templates button').count()) === 7 && (await page.locator('[data-motion="none"]').getAttribute('aria-pressed')) === 'true');
+    await page.locator('[data-motion="orbit_left"]').click();
+    check('camera chuyển động: đang chọn shot thì bấm Quay trái đặt cho shot đó, thẻ sáng, ô chọn đổi theo', (await sc()).shots[1].motion === 'orbit_left' && (await page.locator('[data-motion="orbit_left"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('#shot-motion').inputValue()) === 'orbit_left');
+    await page.locator('#tl-shot-undo').click();
+    check('camera chuyển động: Hoàn tác trả về Đứng yên', (await sc()).shots[1].motion === 'none');
+    await page.locator('#tl-mode').click(); // về chế độ Animation: không có shot đang chọn
+    const shotCount = (await sc()).shots.length;
+    await page.locator('#rtab-template').click();
+    await page.locator('[data-motion="push_in"]').click();
+    const madeCam = await sc();
+    check('camera chuyển động: chưa chọn shot thì bấm Tiến lại gần lưu góc đang xem thành shot mới có chuyển động đó, chuyển sang chế độ Scene', madeCam.shots.length === shotCount + 1 && madeCam.shots[madeCam.shots.length - 1].motion === 'push_in' && madeCam.mode === 'scene');
+    await page.evaluate(() => window.__calls = []);
+    await page.locator('#tl-shot-save').click();
+    const savedCam = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_scenes').pop());
+    const bodyCam = JSON.parse(typeof savedCam.args[0] === 'string' ? savedCam.args[0] : JSON.stringify(savedCam.args[0]));
+    check('camera chuyển động: Lưu scene gửi chuyển động của từng shot sang Ruby', bodyCam.shots[bodyCam.shots.length - 1].motion === 'push_in' && bodyCam.shots[0].motion === 'none');
+    await page.locator('#tl-shot-undo').click();
+    check('camera chuyển động: Hoàn tác bỏ cả scene và shot mới (một bước)', (await sc()).shots.length === shotCount);
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+    await page.waitForTimeout(100);
+
     // Video: camera theo shot và nhóm ẩn theo shot (cắt cứng khi shot 3 bắt đầu); quay thời gian thực nên chờ đủ độ dài timeline
     await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
     await page.evaluate(() => {

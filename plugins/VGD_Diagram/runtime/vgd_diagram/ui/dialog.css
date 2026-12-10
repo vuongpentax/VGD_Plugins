@@ -383,3 +383,11 @@ details.props-explode>*+*{margin-top:4px}
 .tp-free-ico{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
 @media (max-width:1000px){.tp-free-text{display:none}.transport{gap:4px}.tp-time{min-width:0;font-size:11px}.tp-btn{min-width:28px;padding:4px 5px}.tp-play{min-width:36px}.tp-reset,.tp-free{padding:3px 6px}}
 .tp-free[aria-pressed=true]{background:var(--vgd-tint);border-color:var(--vgd-accent);color:var(--vgd-text)}
+/* Thẻ Camera chuyển động: hình động khi rê chuột (khối nhìn qua camera dời / to nhỏ ngược chiều camera). */
+[data-motion=orbit_left] .tpl-ico .b{--tf:translateX(8px)}
+[data-motion=orbit_right] .tpl-ico .b{--tf:translateX(-8px)}
+[data-motion=push_in] .tpl-ico .b{--tf:scale(.6)}
+[data-motion=pull_out] .tpl-ico .b{--tf:scale(1.4)}
+[data-motion=rise] .tpl-ico .b{--tf:translateY(5px)}
+[data-motion=lower] .tpl-ico .b{--tf:translateY(-5px)}
+[data-motion=none] .tpl-ico .b{--tf:none}

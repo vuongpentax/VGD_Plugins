@@ -126,6 +126,18 @@
         </div>
         <button type="button" id="tl-disassemble" class="tpl-switch" aria-pressed="false" disabled title="Đảo cả quá trình lắp thành tháo dỡ: mẫu đi vào thành rời đi (cùng hướng), đảo thứ tự và easing, ẩn / hiện trước sau đổi chỗ. Bấm lại để trở về lắp.">Tháo dỡ</button>
       </div>
+      <div class="props-card"><span class="group-label">Camera chuyển động</span>
+        <p id="cam-hint" class="empty">Chọn một shot rồi bấm để đặt chuyển động camera. Chưa chọn shot thì lưu góc đang xem thành shot mới với chuyển động đó (như D5).</p>
+        <div id="cam-templates" class="tpl-grid tpl-cards" role="group" aria-label="Mẫu chuyển động camera">
+          <button type="button" data-motion="orbit_left" title="Quay quanh mô hình sang trái 40 độ" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="19" y="14" width="10" height="10" rx="1.5"/><path class="a" d="M38 12C33 5 15 5 10 12M10 12L10 7M10 12L15 12"/></svg><span>Quay trái</span></button>
+          <button type="button" data-motion="orbit_right" title="Quay quanh mô hình sang phải 40 độ" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="19" y="14" width="10" height="10" rx="1.5"/><path class="a" d="M10 12C15 5 33 5 38 12M38 12L38 7M38 12L33 12"/></svg><span>Quay phải</span></button>
+          <button type="button" data-motion="push_in" title="Camera tiến lại gần 30 %" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="28" y="12" width="12" height="12" rx="1.5"/><path class="a" d="M6 18H22M18 14L22 18L18 22"/></svg><span>Tiến lại gần</span></button>
+          <button type="button" data-motion="pull_out" title="Camera lùi ra xa 30 %" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="28" y="12" width="12" height="12" rx="1.5"/><path class="a" d="M22 18H6M10 14L6 18L10 22"/></svg><span>Lùi ra xa</span></button>
+          <button type="button" data-motion="rise" title="Camera nâng lên nhìn từ trên cao hơn 15 độ" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="19" y="16" width="10" height="9" rx="1.5"/><path class="a" d="M9 22V6M5 10L9 6L13 10"/></svg><span>Nâng lên cao</span></button>
+          <button type="button" data-motion="lower" title="Camera hạ xuống nhìn thấp hơn 15 độ" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="19" y="16" width="10" height="9" rx="1.5"/><path class="a" d="M9 6V22M5 18L9 22L13 18"/></svg><span>Hạ xuống thấp</span></button>
+          <button type="button" data-motion="none" title="Camera đứng yên ở góc của scene (như cũ)" aria-pressed="false"><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="19" y="14" width="10" height="10" rx="1.5"/><path class="a" d="M7 10H13M35 10H41"/></svg><span>Đứng yên</span></button>
+        </div>
+      </div>
     </div>
     <div id="rpane-settings" class="rpane" role="tabpanel" aria-labelledby="rtab-settings">
     <div class="props-card tl-inspector" id="shot-inspector" role="group" aria-label="Thuộc tính shot" hidden><span class="group-label">Thuộc tính shot</span>
@@ -135,6 +147,7 @@
         <label>Bắt đầu (giây) <input id="shot-start" type="text" inputmode="decimal"></label>
         <label>Thời lượng (giây) <input id="shot-duration" type="text" inputmode="decimal"></label>
         <label class="wide">Easing camera <select id="shot-ease" aria-label="Easing camera của shot" title="Cách camera bay vào shot này: êm hai đầu, đều, êm đầu (chậm lúc đầu), êm cuối (chậm lúc cuối)"><option value="ease_in_out">Êm hai đầu</option><option value="linear">Đều</option><option value="ease_in">Êm đầu</option><option value="ease_out">Êm cuối</option></select></label>
+        <label class="wide">Chuyển động camera <select id="shot-motion" aria-label="Chuyển động camera trong shot" title="Sau khi camera tới góc của scene, nó chạy tiếp tới hết shot (như Camera Movement của D5)"><option value="none">Đứng yên</option><option value="orbit_left">Quay quanh sang trái</option><option value="orbit_right">Quay quanh sang phải</option><option value="push_in">Tiến lại gần</option><option value="pull_out">Lùi ra xa</option><option value="rise">Nâng lên cao</option><option value="lower">Hạ xuống thấp</option></select></label>
         <label class="wide">Thời gian chuyển (giây) <input id="shot-move" type="text" inputmode="decimal" title="Camera bay mượt từ shot trước sang shot này trong bấy nhiêu giây (0 = nhảy thẳng), rồi đứng yên tới hết shot"></label>
         <p class="count wide">Camera bay từ shot trước sang shot này trong thời gian chuyển; cấu kiện ẩn / hiện của scene áp dụng ngay lúc shot bắt đầu.</p>
       </div>

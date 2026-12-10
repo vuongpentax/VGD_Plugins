@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.39
+# VGD Diagram 0.19.0-beta.40
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.40 (camera chuyển động theo mẫu, như Camera Movement của D5).** Thay đổi so với 0.19.0-beta.39.
+
+- **Mỗi shot có thể có chuyển động camera:** sau khi camera bay tới góc của scene, nó chạy tiếp (êm hai đầu) tới hết shot. Có 7 kiểu: Đứng yên (như cũ, mặc định), Quay quanh sang trái / phải 40 độ, Tiến lại gần / Lùi ra xa 30 % khoảng cách, Nâng lên cao / Hạ xuống thấp 15 độ. Shot sau bay vào từ đúng chỗ shot trước dừng lại nên không bị giật.
+- **Chọn kiểu:** ở tab Mẫu có mục **Camera chuyển động** (7 thẻ, rê chuột có hình động), hoặc ô **Chuyển động camera** trong bảng thuộc tính shot. Đang chọn một shot thì bấm thẻ là đặt cho shot đó; chưa chọn shot thì Diagram lưu góc đang xem thành scene + shot mới mang chuyển động đó và chuyển timeline sang chế độ Scene (một bước Hoàn tác).
+- **Lưu:** kiểu chuyển động lưu cùng shot khi bấm Lưu scene; shot cũ đọc ra là Đứng yên. Phát, tua và video đều theo chuyển động này (trừ khi bật Camera tự do khi phát).
+- **Kiểm tra tự động:** `dev/test_shots.cjs` 23 (thêm chuyển động camera), `dev/test_phasing.rb` 28 (lưu / đọc kiểu chuyển động), `dev/test_ui.cjs` 829. **Chưa xác minh trong SketchUp thật:** cảm giác tốc độ và lượng quay / tiến trên model thật (lượng đang cố định, chưa chỉnh được).
 
 **0.19.0-beta.39 (dải timeline gọn như D5, Camera tự do khi phát).** Thay đổi so với 0.19.0-beta.38.
 
