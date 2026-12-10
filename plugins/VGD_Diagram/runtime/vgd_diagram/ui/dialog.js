@@ -2307,6 +2307,8 @@
     }
     var scrubbable = hasTimeline() && !!view;
     tlButtons.solo.setAttribute('aria-pressed', String(!!clock.solo && clock.running));
+    tlPreview.setAttribute('aria-pressed', String(!!clock.solo && clock.running));
+    tlPreview.textContent = clock.solo && clock.running ? '\u23F8 Dừng xem' : '\u25B6 Xem riêng';
     document.getElementById('tp-start').disabled = !scrubbable;
     document.getElementById('tp-end').disabled = !scrubbable;
     placePlayhead();
@@ -3671,6 +3673,9 @@
   var tlAfter = document.getElementById('tl-after');
   var tlRotate = document.getElementById('tl-rotate');
   var tlBounce = document.getElementById('tl-bounce');
+  var tlLand = document.getElementById('tl-land');
+  var tlKind = document.getElementById('tl-kind');
+  var tlPreview = document.getElementById('tl-preview');
   var lastMemberBox = -1; // ô cấu kiện vừa bấm (danh sách vẽ lại sau mỗi thay đổi nên giữ ở ngoài): Shift + bấm ô khác chọn / bỏ cả khoảng (như D5)
   var tlDoorOpts = document.getElementById('tl-door-opts');
   var tlFlyOpts = document.getElementById('tl-fly-opts');
@@ -3814,6 +3819,7 @@
     tlDisassemble.disabled = !seg || !VGDSegments.reversedTemplate(seg.template);
     if (!seg) tlDisassemble.setAttribute('aria-pressed', 'false');
     document.getElementById('tpl-hint').hidden = !!seg;
+    followSelection(seg ? 'seg:' + seg.id : '');
     if (!seg) return;
     var count = segSelectedIds().length;
     var multi = count > 1;
@@ -3861,6 +3867,12 @@
     tlRotateRandom.checked = seg.rotateRandom;
     tlRotateRandom.disabled = seg.rotateAngle === null; // góc tự động đã là ngẫu nhiên theo từng cấu kiện
     tlBounce.checked = seg.bounce;
+    var canLand = VGDSegments.landsWithBounce(Object.assign({}, seg, { land: true }));
+    tlLand.checked = seg.land && canLand;
+    tlLand.disabled = !canLand;
+    tlEasing.disabled = seg.land && canLand; // Nảy thay easing (như D5)
+    tlEasing.title = tlEasing.disabled ? 'Đang bật Nảy khi chạm: đường nảy thay cho easing' : 'Đường cong tốc độ của mỗi cấu kiện';
+    fillKindSelect(seg.template);
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
       // Bản rời đi của Trượt và Theo Tách rời không có thẻ riêng: sáng thẻ gốc.
       var ownCard = !!tlTemplates.querySelector('[data-template="' + seg.template + '"]'); // mẫu rời đi có thẻ riêng (Bay ra) thì không sáng thẻ gốc
@@ -3895,6 +3907,32 @@
       note.textContent = memberName(member) + ' (giữ nguyên)';
       tlMembers.appendChild(note);
     });
+  }
+
+  // Ô Kiểu ở đầu bảng segment (như ô đổi mẫu của D5): cùng danh sách với các thẻ ở tab Mẫu; mẫu không có thẻ (bản rời đi) thêm tạm một dòng.
+  function fillKindSelect(template) {
+    tlKind.textContent = '';
+    var cards = Array.prototype.map.call(tlTemplates.querySelectorAll('button[data-template]'), function (b) { return b.dataset.template; });
+    if (cards.indexOf(template) === -1) cards.push(template);
+    cards.forEach(function (key) {
+      var option = document.createElement('option');
+      option.value = key;
+      option.textContent = VGDSegments.TEMPLATE_NAMES[key] || key;
+      tlKind.appendChild(option);
+    });
+    tlKind.value = template;
+  }
+
+  // Cột phải theo lựa chọn (như D5): chọn segment hoặc shot thì tự sang tab Thuộc tính, bỏ chọn hết thì về tab Mẫu.
+  // Chỉ đổi khi lựa chọn đổi, để người dùng vẫn tự bấm tab được.
+  var followKey = null;
+  function followSelection(key) {
+    if (key === followKey) return;
+    var before = followKey;
+    followKey = key;
+    if (before === null || !rtabTemplate || editSeg) return; // lần vẽ đầu: giữ tab đã nhớ
+    if (key) setRightTab('settings', false);
+    else if (before) setRightTab('template', false);
   }
 
   // Thứ tự chạy của cấu kiện trong segment (như danh sách đối tượng của D5): thứ tự bấm chọn, kéo thả hoặc ▲ ▼ để đổi, × để bỏ.
@@ -4000,6 +4038,7 @@
     tlButtons.paste.disabled = !segClipboard;
     tlButtons.save.disabled = !segDirty || segBlocked;
     tlButtons.solo.disabled = count !== 1 || !view;
+    tlPreview.disabled = tlButtons.solo.disabled;
   }
 
   var tlWidth = 0;          // bề ngang vùng timeline lúc vẽ gần nhất (vẽ lại khi cửa sổ hoặc thanh chia đổi cỡ)
@@ -4469,7 +4508,7 @@
     }
     segMotion({ rotateAngle: value }, 'Đã đổi góc xoay.');
   });
-  tlBounce.addEventListener('change', function () { segMotion({ bounce: tlBounce.checked }, tlBounce.checked ? 'Bật nhún (Bounce).' : 'Tắt nhún (Bounce).'); });
+  tlBounce.addEventListener('change', function () { segMotion({ bounce: tlBounce.checked }, tlBounce.checked ? 'Bật phình (Scale bounce).' : 'Tắt phình (Scale bounce).'); });
   // Thời lượng mỗi cấu kiện và độ trễ (giây, như D5) suy từ thời lượng segment và nhịp; hiện theo thanh trượt khi đang kéo.
   function showTiming(seg, interval) {
     var timing = VGDSegments.timingOf(Object.assign({}, seg, { interval: interval }));
@@ -4542,6 +4581,14 @@
     if (!ids.length) return;
     segApply(VGDTimeline.disassembleMany(segments, ids), target ? 'Đã chuyển sang tháo dỡ.' : 'Đã chuyển về lắp.');
   });
+
+  tlPreview.addEventListener('click', function () { tlButtons.solo.click(); });
+  tlKind.addEventListener('change', function () {
+    var ids = segSelectedIds();
+    if (!ids.length) return;
+    segApply(VGDTimeline.setTemplateMany(segments, ids, tlKind.value), ids.length > 1 ? 'Đã đổi mẫu chuyển động của ' + ids.length + ' segment.' : 'Đã đổi mẫu chuyển động.');
+  });
+  tlLand.addEventListener('change', function () { segMotion({ land: tlLand.checked }, tlLand.checked ? 'Bật nảy khi chạm (Bounce).' : 'Tắt nảy khi chạm (Bounce).'); });
 
   tlButtons.solo.addEventListener('click', function () {
     if (clock.solo && clock.running) { pauseClock(); return; } // bấm lần nữa khi đang solo thì dừng
@@ -4682,6 +4729,7 @@
     document.getElementById('tl-inspector').hidden = tlMode === 'scene';
     shotForm.hidden = !shot;
     shotEmpty.hidden = !!shot;
+    if (tlMode === 'scene') followSelection(shot ? 'shot:' + shot.id : '');
     if (!shot) return;
     shotSceneSelect.textContent = '';
     scenes.forEach(function (scene) {
@@ -5802,7 +5850,7 @@
     saved.object_tab = name;
     try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
   }
-  // Cột phải: hai tab Animation (thẻ kiểu animation) và Thiết lập (thuộc tính segment, tách rời); tab đang chọn nhớ trong khóa fold.
+  // Cột phải: hai tab Mẫu (thẻ kiểu animation) và Thuộc tính (bảng segment / shot); tab đang chọn nhớ trong khóa fold. Tách rời là mục gập riêng dưới hai tab.
   var rtabTemplate = document.getElementById('rtab-template');
   var rtabSettings = document.getElementById('rtab-settings');
   function setRightTab(name, remember) {
@@ -5827,6 +5875,16 @@
   reverseButton.addEventListener('click', function () { stepOps.reverse(); });
   setObjectTab(savedPanels().object_tab === 'steps' ? 'steps' : 'tree', false);
   setRightTab(savedPanels().right_tab === 'template' ? 'template' : 'settings', false);
+  // Mục gập Thời gian (bảng segment) và Tách rời: mở sẵn, nhớ trạng thái trong khóa fold.
+  [['tl-time', 'seg_time'], ['explode-box', 'explode']].forEach(function (pair) {
+    var box = document.getElementById(pair[0]);
+    box.open = savedPanels()[pair[1]] !== false;
+    box.addEventListener('toggle', function () {
+      var saved = savedPanels();
+      saved[pair[1]] = box.open;
+      try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
+    });
+  });
   setPanelOpen('scenes', savedPanels().scenes !== false, false);
   setPanelOpen('tags', savedPanels().tags !== false, false);
   PANELS.tags.head.addEventListener('click', function () { setPanelOpen('tags', PANELS.tags.head.getAttribute('aria-expanded') !== 'true', true); });

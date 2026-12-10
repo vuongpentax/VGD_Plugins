@@ -132,7 +132,7 @@
   }
 
   // Đổi nhịp, easing, cách sắp xếp, đảo chiều, khoảng cách bay (mm, null = tự tính), ẩn / hiện trước và sau.
-  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, rotateAxis, rotateAngle (độ, null = tự động), rotateRandom, bounce}.
+  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, rotateAxis, rotateAngle (độ, null = tự động), rotateRandom, bounce, land}.
   // Giá trị sai bị từ chối (không âm thầm đưa về mặc định như normalize), để giao diện báo được.
   function setMotion(segments, id, patch) {
     var seg = find(segments, id);
@@ -167,7 +167,7 @@
       if (typeof patch.reverse !== 'boolean') return refused('Đảo chiều phải là bật hoặc tắt.');
       next.reverse = patch.reverse;
     }
-    var flags = ['rotate', 'bounce'];
+    var flags = ['rotate', 'bounce', 'land'];
     for (var f = 0; f < flags.length; f++) {
       if (flags[f] in patch) {
         if (typeof patch[flags[f]] !== 'boolean') return refused('Rotate và Bounce phải là bật hoặc tắt.');

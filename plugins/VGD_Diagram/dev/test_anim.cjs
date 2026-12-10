@@ -1059,6 +1059,24 @@ check('tên segment theo mẫu (như D5): tên mặc định đổi theo mẫu, 
   Object.keys(S.TEMPLATES).forEach((key) => assert.ok(S.TEMPLATE_NAMES[key], 'mẫu ' + key + ' phải có tên'));
 });
 
+check('Nảy khi chạm (land): bật ở mẫu đi vào có bay thì tiến độ chạm 1 rồi bật lên, kết thúc đúng chỗ lắp; mẫu rời đi, Pop, Mở cánh không nảy', () => {
+  assert.strictEqual(S.normalize({ members: [1] }).land, false);
+  assert.strictEqual(S.normalize({ members: [1], land: 'có' }).land, false);
+  const on = seg({ template: 'drop', land: true, interval: 1, members: [1], start: 0, duration: 4, easing: 'linear' });
+  assert.ok(S.landsWithBounce(on));
+  ['ascend', 'pop_in', 'door_open'].forEach((t) => assert.ok(!S.landsWithBounce(seg({ template: t, land: true })), t));
+  assert.ok(!S.landsWithBounce(seg({ template: 'drop' })));
+  const p = (t) => S.evaluate(on, t, {})[1].progress;
+  assert.strictEqual(p(0), 0);
+  assert.ok(near(p(4), 1), 'cuối phải ở chỗ lắp');
+  assert.ok(near(p(4 / 2.75), 1), 'chạm lần đầu ở 1/2,75');
+  assert.ok(p(4 * 1.5 / 2.75) < 0.8, 'phải bật lên sau lần chạm đầu: ' + p(4 * 1.5 / 2.75));
+  for (let t = 0; t <= 4; t += 0.05) assert.ok(p(t) <= 1 + 1e-9, 'không xuyên qua chỗ lắp');
+  let r = T.setMotion([on], 's', { land: false });
+  assert.ok(r.ok && r.segments[0].land === false);
+  assert.ok(!T.setMotion([on], 's', { land: 1 }).ok);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 if (failed) process.exit(1);
 console.log('TẤT CẢ ĐẠT (' + passed + ')');

@@ -47,7 +47,7 @@
     door_open: 'door_close', fly_to: 'fly_to_out'
   };
   Object.keys(REVERSED).forEach(function (key) { REVERSED[REVERSED[key]] = key; });
-  // Tên hiển thị của mẫu (như thẻ ở tab Animation); dùng làm tên mặc định của segment, như D5 đặt tên thanh animation theo mẫu.
+  // Tên hiển thị của mẫu (như thẻ ở tab Mẫu); dùng làm tên mặc định của segment, như D5 đặt tên thanh animation theo mẫu.
   var TEMPLATE_NAMES = {
     part: 'Theo Tách rời', part_out: 'Tách rời ra', drop: 'Rơi xuống', rise: 'Nâng lên', fly_in: 'Gom vào', fly_out: 'Nổ ra',
     ascend: 'Bay lên', descend: 'Hạ xuống', pop_in: 'Phóng vào', pop_out: 'Thu ra',
@@ -114,7 +114,8 @@
       openFlip: source.openFlip === true,
       flyDir: FLY_DIRS.indexOf(source.flyDir) !== -1 ? source.flyDir : 'left', // Bay vào / Bay ra: hướng   // Mở cánh: mở vào trong (ngược phía ngoài)
       rotateRandom: source.rotateRandom === true, // chỉ dùng khi có góc cụ thể: mỗi cấu kiện một góc ngẫu nhiên tối đa bằng góc đó
-      bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp
+      bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp (Scale bounce của D5)
+      land: source.land === true,       // hiệu ứng phụ: nảy khi chạm chỗ lắp (Bounce của D5), chỉ mẫu đi vào có bay
       step: typeof source.step === 'number' && source.step >= 1 && Math.floor(source.step) === source.step ? source.step : null, // số bước lắp mà segment được tạo từ (null = tự tạo)
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
@@ -129,6 +130,22 @@
     if (name === 'ease_out') return 1 - (1 - p) * (1 - p);
     if (name === 'ease_in') return p * p;
     return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // ease_in_out (bậc ba)
+  }
+
+  // Nảy khi chạm chỗ lắp (Bounce của D5): đường cong nảy ba lần, giảm dần, kết thúc đúng 1.
+  function bounceOut(p) {
+    var n = 7.5625, d = 2.75;
+    if (p < 1 / d) return n * p * p;
+    if (p < 2 / d) { p -= 1.5 / d; return n * p * p + 0.75; }
+    if (p < 2.5 / d) { p -= 2.25 / d; return n * p * p + 0.9375; }
+    p -= 2.625 / d;
+    return n * p * p + 0.984375;
+  }
+
+  // Segment này có nảy khi chạm không: bật land, mẫu đi vào và có bay (không áp cho Pop và Mở cánh).
+  function landsWithBounce(seg) {
+    var template = TEMPLATES[seg.template];
+    return seg.land === true && !template.out && template.dir !== 'scale' && template.dir !== 'hinge';
   }
 
   function centroid(items) {
@@ -286,7 +303,7 @@
       else if (t > segmentEnd) visible = seg.visibility.afterEnd;
       else if (t < item.start) visible = seg.visibility.beforeStart;
       else visible = true;
-      var progress = ease(seg.easing, u);
+      var progress = landsWithBounce(seg) ? bounceOut(u) : ease(seg.easing, u); // Nảy thay easing (như D5)
       state[item.key] = { visible: visible, progress: progress, scale: visible ? bounceScale(seg, t, item.end) * popScale(seg, progress) : 1 };
     });
     return state;
@@ -342,6 +359,8 @@
     DOOR_ANGLE_MIN: DOOR_ANGLE_MIN,
     DOOR_ANGLE_MAX: DOOR_ANGLE_MAX,
     bounceScale: bounceScale,
+    bounceOut: bounceOut,
+    landsWithBounce: landsWithBounce,
     popScale: popScale,
     timingOf: timingOf,
     timingFor: timingFor,

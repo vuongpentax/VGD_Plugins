@@ -91,9 +91,9 @@
   </section>
   <div class="splitter" id="split-right" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột thuộc tính" tabindex="0"></div>
   <aside class="props" aria-label="Thuộc tính, tách rời và xuất">
-    <div class="tab-row" role="tablist" aria-label="Animation và thiết lập">
-      <button type="button" id="rtab-template" class="tab-btn" role="tab" aria-selected="false" aria-controls="rpane-template">Animation</button>
-      <button type="button" id="rtab-settings" class="tab-btn" role="tab" aria-selected="true" aria-controls="rpane-settings">Thiết lập</button>
+    <div class="tab-row" role="tablist" aria-label="Mẫu và thuộc tính">
+      <button type="button" id="rtab-template" class="tab-btn" role="tab" aria-selected="false" aria-controls="rpane-template">Mẫu</button>
+      <button type="button" id="rtab-settings" class="tab-btn" role="tab" aria-selected="true" aria-controls="rpane-settings">Thuộc tính</button>
     </div>
     <div id="edit-objects" class="props-card eo-panel" role="group" aria-label="Chọn cấu kiện cho segment" hidden><span class="group-label">Chọn cấu kiện</span>
       <p id="eo-title" class="eo-title"></p>
@@ -115,7 +115,7 @@
           <button type="button" data-template="fly_out" title="Nổ ra (Explode của D5): từ chỗ lắp bay tỏa ra mọi phía, xa khỏi tâm mô hình" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="18" y="12" width="12" height="10" rx="1.5"/><path class="a" d="M15 17H5M8 14L5 17L8 20M33 17H43M40 14L43 17L40 20M24 10V3M21 6L24 3L27 6"/></svg><span>Nổ ra</span></button>
           <button type="button" data-template="pop_in" title="Pop In: phóng từ cỡ 0 lên đúng cỡ ngay tại chỗ lắp (không di chuyển)" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="6" y="21" width="6" height="4" rx="1"/><path class="a" d="M15 23H22M20 20L23 23L20 26"/><rect class="b" x="27" y="16" width="14" height="10" rx="1.5"/></svg><span>Phóng vào</span></button>
           <button type="button" data-template="pop_out" title="Pop Out: thu từ đúng cỡ về 0 ngay tại chỗ lắp rồi biến mất" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="6" y="16" width="14" height="10" rx="1.5"/><path class="a" d="M24 23H31M29 20L32 23L29 26"/><rect class="gh" x="36" y="21" width="6" height="4" rx="1"/></svg><span>Thu ra</span></button>
-          <button type="button" data-template="fly_to" title="Bay vào (Fly in của D5): bay từ một hướng bạn chọn (mục Bay vào / Bay ra ở tab Thiết lập) vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="4" y="4" width="10" height="7" rx="1.5"/><path class="a" d="M15 11L24 18M20 18H24V14"/><rect class="b" x="24" y="18" width="12" height="8" rx="1.5"/></svg><span>Bay vào</span></button>
+          <button type="button" data-template="fly_to" title="Bay vào (Fly in của D5): bay từ một hướng bạn chọn (mục Bay vào / Bay ra ở tab Thuộc tính) vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="4" y="4" width="10" height="7" rx="1.5"/><path class="a" d="M15 11L24 18M20 18H24V14"/><rect class="b" x="24" y="18" width="12" height="8" rx="1.5"/></svg><span>Bay vào</span></button>
           <button type="button" data-template="fly_to_out" title="Bay ra (Fly out của D5): từ chỗ lắp bay về một hướng bạn chọn" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="8" y="18" width="12" height="8" rx="1.5"/><path class="a" d="M22 16L31 9M27 9H31V13"/><rect class="gh" x="33" y="3" width="10" height="7" rx="1.5"/></svg><span>Bay ra</span></button>
           <button type="button" data-template="slide_left" title="Slide trái: trượt ngang từ bên trái vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="3" y="18" width="10" height="8" rx="1.5"/><path class="a" d="M15 22H24M22 19L25 22L22 25"/><rect class="b" x="28" y="18" width="12" height="8" rx="1.5"/></svg><span>Trượt từ trái</span></button>
           <button type="button" data-template="slide_right" title="Slide phải: trượt ngang từ bên phải vào chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="8" y="18" width="12" height="8" rx="1.5"/><path class="a" d="M34 22H25M27 19L24 22L27 25"/><rect class="gh" x="35" y="18" width="10" height="8" rx="1.5"/></svg><span>Trượt từ phải</span></button>
@@ -143,15 +143,15 @@
       <div id="tl-form" class="tl-form" hidden>
         <p id="tl-multi" class="count wide" hidden></p>
         <label class="wide">Tên <input id="tl-name" type="text" maxlength="60"></label>
-        <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
-        <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
-        <label>Làn <input id="tl-lane" type="text" inputmode="numeric"></label>
+        <label class="wide">Kiểu <select id="tl-kind" title="Đổi kiểu animation của segment (như bấm thẻ ở tab Mẫu)"></select></label>
         <label>Easing <select id="tl-easing" title="Đường cong tốc độ của mỗi cấu kiện">
           <option value="ease_in_out">Êm hai đầu</option>
           <option value="linear">Đều</option>
           <option value="ease_out">Êm cuối</option>
           <option value="ease_in">Êm đầu</option>
         </select></label>
+        <button type="button" id="tl-preview" class="tl-preview" aria-pressed="false" title="Xem riêng segment này (Solo): các cấu kiện khác đứng yên ở chỗ lắp">▶ Xem riêng</button>
+        <p class="tl-head wide">Thuộc tính</p>
         <label>Sắp xếp <select id="tl-sort" title="Thứ tự các cấu kiện trong segment chạy lần lượt">
           <option value="order">Theo danh sách</option>
           <option value="x">Trục X</option>
@@ -159,9 +159,12 @@
           <option value="z">Trục Z</option>
           <option value="radial">Từ tâm ra</option>
         </select></label>
-        <label class="wide tl-check" title="Chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ)"><input type="checkbox" id="tl-reverse" class="vgd-checkbox"> Đảo chiều</label>
-        <label>Mỗi vật (giây) <input id="tl-each" type="text" inputmode="decimal" title="Thời gian để MỘT cấu kiện đi trọn từ lúc bắt đầu tới khi nằm yên (như D5)"></label>
-        <label>Cách nhau (giây) <input id="tl-stagger" type="text" inputmode="decimal" title="Độ trễ giữa lúc bắt đầu của hai cấu kiện liên tiếp: 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp (không lớn hơn)"></label>
+        <label class="tl-check" title="Chạy ngược thứ tự đã sắp (ví dụ trục X từ lớn xuống nhỏ)"><input type="checkbox" id="tl-reverse" class="vgd-checkbox"> Đảo chiều</label>
+        <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend>
+          <button type="button" id="tl-pick3d" aria-pressed="false" title="Bật rồi bấm cấu kiện trên khung 3D để thêm vào hoặc bỏ khỏi segment đang chọn (như D5)">Chọn trên 3D</button>
+          <button type="button" id="tl-edit-objects" title="Mở chế độ chọn cấu kiện như D5: cột phải chỉ còn danh sách đã chọn và nút Xong">Sửa cấu kiện</button>
+          <div id="tl-order" class="tl-order" role="list" aria-label="Thứ tự chạy trong segment"></div>
+          <span class="tl-sub">Thêm / bỏ</span><div id="tl-members"></div></fieldset>
         <div class="wide tl-presets" role="group" aria-label="Kiểu nhịp nhanh"><span class="tl-sub">Kiểu nhịp</span>
           <button type="button" data-interval="1" title="Mọi cấu kiện chạy cùng lúc (như Simultaneous của D5)">Đồng loạt</button>
           <button type="button" data-interval="0.5" title="Cấu kiện chạy lần lượt, chồng lên nhau mượt (như Cascading của D5, nên dùng)">Tầng tầng</button>
@@ -171,10 +174,6 @@
         <div class="wide tl-distance"><span class="tl-sub">Khoảng cách bay</span>
           <span class="tl-distance-row"><input id="tl-distance" type="text" inputmode="decimal" aria-label="Khoảng cách bay"><span id="tl-distance-unit" class="count">mm</span>
           <label class="tl-check"><input type="checkbox" id="tl-distance-auto" class="vgd-checkbox"> Tự động</label></span></div>
-        <fieldset class="tl-visibility wide"><legend>Hiện cấu kiện</legend>
-          <label class="tl-check"><input type="checkbox" id="tl-before" class="vgd-checkbox"> Trước khi bắt đầu</label>
-          <label class="tl-check"><input type="checkbox" id="tl-after" class="vgd-checkbox"> Sau khi kết thúc</label>
-        </fieldset>
         <fieldset class="tl-visibility wide" id="tl-fly-opts" hidden><legend>Bay vào / Bay ra</legend>
           <label>Hướng <select id="tl-fly-dir" title="Bay vào: phía cấu kiện bay tới từ đó. Bay ra: phía cấu kiện bay về."><option value="left">Trái</option><option value="right">Phải</option><option value="front">Trước</option><option value="back">Sau</option><option value="up">Trên</option><option value="down">Dưới</option></select></label>
         </fieldset>
@@ -183,7 +182,12 @@
           <label>Góc mở (độ) <input id="tl-open-angle" type="text" inputmode="decimal" title="Từ 1 đến 180 độ"></label>
           <label class="tl-check" title="Mặc định cánh mở ra phía ngoài; bật để mở vào trong"><input type="checkbox" id="tl-open-flip" class="vgd-checkbox"> Mở vào trong</label>
         </fieldset>
-        <fieldset class="tl-visibility wide"><legend>Hiệu ứng phụ</legend>
+        <fieldset class="tl-visibility wide"><legend>Hiện cấu kiện</legend>
+          <label class="tl-check"><input type="checkbox" id="tl-before" class="vgd-checkbox"> Trước khi bắt đầu</label>
+          <label class="tl-check"><input type="checkbox" id="tl-after" class="vgd-checkbox"> Sau khi kết thúc</label>
+        </fieldset>
+        <p class="tl-head wide">Hiệu ứng</p>
+        <fieldset class="tl-visibility wide"><legend>Xoay, nảy, phình</legend>
           <label class="tl-check" title="Mỗi cấu kiện xoay quanh trục đứng của chính nó, về đúng hướng khi vào chỗ lắp"><input type="checkbox" id="tl-rotate" class="vgd-checkbox"> Xoay (Rotate)</label>
           <div class="tl-rotate-opts" id="tl-rotate-opts">
             <label>Trục xoay <select id="tl-rotate-axis"><option value="z">Z (đứng)</option><option value="x">X</option><option value="y">Y</option></select></label>
@@ -191,16 +195,22 @@
             <label class="tl-check"><input type="checkbox" id="tl-rotate-auto" class="vgd-checkbox"> Góc tự động</label>
             <label class="tl-check" title="Mỗi cấu kiện một góc ngẫu nhiên, tối đa bằng góc đã nhập (cần nhập góc)"><input type="checkbox" id="tl-rotate-random" class="vgd-checkbox"> Ngẫu nhiên</label>
           </div>
-          <label class="tl-check" title="Khi vào chỗ lắp, cấu kiện phình nhẹ rồi về đúng cỡ (mẫu rời đi không nhún)"><input type="checkbox" id="tl-bounce" class="vgd-checkbox"> Nhún (Bounce)</label>
+          <label class="tl-check" id="tl-land-row" title="Cấu kiện chạm chỗ lắp thì nảy lên vài lần rồi nằm yên (Bounce của D5). Thay cho easing; chỉ mẫu đi vào có bay."><input type="checkbox" id="tl-land" class="vgd-checkbox"> Nảy khi chạm (Bounce)</label>
+          <label class="tl-check" title="Khi vào chỗ lắp, cấu kiện phình nhẹ rồi về đúng cỡ (Scale bounce của D5; mẫu rời đi không phình)"><input type="checkbox" id="tl-bounce" class="vgd-checkbox"> Phình (Scale bounce)</label>
         </fieldset>
-        <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend>
-          <button type="button" id="tl-pick3d" aria-pressed="false" title="Bật rồi bấm cấu kiện trên khung 3D để thêm vào hoặc bỏ khỏi segment đang chọn (như D5)">Chọn trên 3D</button>
-          <button type="button" id="tl-edit-objects" title="Mở chế độ chọn cấu kiện như D5: cột phải chỉ còn danh sách đã chọn và nút Xong">Sửa cấu kiện</button>
-          <div id="tl-order" class="tl-order" role="list" aria-label="Thứ tự chạy trong segment"></div>
-          <span class="tl-sub">Thêm / bỏ</span><div id="tl-members"></div></fieldset>
+        <details id="tl-time" class="tl-time wide" open><summary title="Thời điểm, thời lượng và làn (cũng chỉnh được bằng cách kéo trên timeline)">Thời gian</summary>
+          <div class="tl-form">
+            <label>Bắt đầu (giây) <input id="tl-start" type="text" inputmode="decimal"></label>
+            <label>Thời lượng (giây) <input id="tl-duration" type="text" inputmode="decimal"></label>
+            <label>Làn <input id="tl-lane" type="text" inputmode="numeric"></label>
+            <label>Mỗi vật (giây) <input id="tl-each" type="text" inputmode="decimal" title="Thời gian để MỘT cấu kiện đi trọn từ lúc bắt đầu tới khi nằm yên (như D5)"></label>
+            <label>Cách nhau (giây) <input id="tl-stagger" type="text" inputmode="decimal" title="Độ trễ giữa lúc bắt đầu của hai cấu kiện liên tiếp: 0 là đồng loạt, bằng thời lượng mỗi vật là nối tiếp (không lớn hơn)"></label>
+          </div>
+        </details>
       </div>
     </div>
-    <div class="props-card props-explode"><span class="group-label">Tách rời và góc nhìn</span>
+    </div>
+    <details id="explode-box" class="props-card props-explode" open><summary class="group-label" title="Bấm để gập / mở">Tách rời và góc nhìn</summary>
       <div class="explode-row">
         <label for="explode">Tách rời</label>
         <input type="range" id="explode" min="0" max="100" value="0" aria-label="Tách rời các cấu kiện">
@@ -228,8 +238,7 @@
         <label>Khoảng cách (mm)<input type="number" id="explode-distance" min="0" step="1" aria-label="Khoảng cách tách (mm)" disabled></label>
         <label class="explode-auto"><input type="checkbox" class="vgd-checkbox" id="explode-auto" checked disabled> Tự động</label>
       </div>
-    </div>
-    </div>
+    </details>
   </aside>
 </main>
 <div class="splitter-h" id="split-tl" role="separator" aria-orientation="horizontal" aria-label="Đổi chiều cao dải chuyển động" tabindex="0"></div>

@@ -1,8 +1,17 @@
-# VGD Diagram 0.19.0-beta.37
+# VGD Diagram 0.19.0-beta.38
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.38 (cột phải và bảng segment giống D5).** Thay đổi so với 0.19.0-beta.37.
+
+- **Cột phải:** hai tab đổi tên thành **Mẫu** (thẻ kiểu animation, trước là "Animation") và **Thuộc tính** (trước là "Thiết lập"). Như D5: chọn một segment hoặc shot thì cột phải tự sang Thuộc tính, bỏ chọn hết thì tự về Mẫu. Bạn vẫn bấm tab tay được.
+- **Tách rời và góc nhìn** thành mục gập riêng dưới hai tab, lúc nào cũng thấy; bấm tiêu đề để gập / mở (nhớ cho lần sau).
+- **Bảng segment xếp theo D5:** trên cùng là Tên, **Kiểu** (ô chọn để đổi kiểu, như bấm thẻ), Easing, nút **▶ Xem riêng** (chạy riêng segment này, như Solo). Rồi nhóm **Thuộc tính**: Sắp xếp, Cấu kiện, Nhịp, Khoảng cách, Hướng / Mở cánh, Hiện cấu kiện. Rồi nhóm **Hiệu ứng**. Cuối cùng là mục gập **Thời gian** (Bắt đầu, Thời lượng, Làn, Mỗi vật, Cách nhau; mở sẵn, nhớ trạng thái).
+- **Hiệu ứng mới: Nảy khi chạm (Bounce của D5):** cấu kiện chạm chỗ lắp thì nảy lên vài lần rồi nằm yên. Dùng được với mẫu đi vào có bay (Rơi xuống, Nâng lên, Gom vào, Bay vào, Trượt, Theo Tách rời); khóa với mẫu rời đi, Phóng vào và Mở cánh. Khi bật, đường nảy thay cho Easing (ô Easing bị khóa). Hiệu ứng cũ "Nhún" đổi tên thành **Phình (Scale bounce)**, hoạt động như cũ.
+- **Thẻ mẫu có hình động:** rê chuột lên thẻ thì khối trong hình chạy theo kiểu đó (mẫu rời đi chạy ngược).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 107 (thêm Nảy khi chạm), `dev/test_ui.cjs` 813 (thêm tab, tự chuyển tab, thứ tự bảng, ô Kiểu, Xem riêng, Nảy, mục gập, hình động). **Chưa xác minh trong SketchUp thật:** hình động khi rê chuột và mục gập trong hộp thoại SketchUp, cảm giác nảy trên model thật. Dữ liệu `land` lưu cùng segment; bản cũ hơn mở model sẽ bỏ qua hiệu ứng này.
 
 **0.19.0-beta.37 (chọn cấu kiện cho segment giống D5: Edit Objects).** Thay đổi so với 0.19.0-beta.36.
 

@@ -3442,6 +3442,49 @@ function check(name, ok) {
   await page.locator('#rtab-settings').click();
   check('Bay vào: đổi sang Gom vào thì mục Hướng ẩn', await page.locator('#tl-fly-opts').isHidden());
 
+  // Đợt 3: cột phải và bảng segment kiểu D5.
+  check('cột phải: hai tab tên Mẫu và Thuộc tính', (await page.locator('#rtab-template').textContent()).trim() === 'Mẫu' && (await page.locator('#rtab-settings').textContent()).trim() === 'Thuộc tính');
+  const heads = await page.locator('#tl-form .tl-head').allTextContents();
+  check('bảng segment: thứ tự D5 (Tên, Kiểu, Easing, Xem riêng, rồi nhóm Thuộc tính, Hiệu ứng, cuối là Thời gian gập được)', heads.join('|') === 'Thuộc tính|Hiệu ứng' && await page.locator('#tl-kind').isVisible() && await page.locator('#tl-preview').isVisible() &&
+    await page.evaluate(() => { const f = document.getElementById('tl-form'); const kids = Array.from(f.children); const at = (sel) => kids.indexOf(f.querySelector(sel).closest('#tl-form > *')); return at('#tl-name') < at('#tl-kind') && at('#tl-kind') < at('#tl-easing') && at('#tl-easing') < at('.tl-head') && at('.tl-members') < at('#tl-rotate') && at('#tl-rotate') < at('#tl-time') && kids[kids.length - 1].id === 'tl-time'; }));
+  check('bảng segment: Bắt đầu, Thời lượng, Làn, Mỗi vật, Cách nhau nằm trong mục Thời gian (mở sẵn)', await page.evaluate(() => ['tl-start', 'tl-duration', 'tl-lane', 'tl-each', 'tl-stagger'].every((id) => document.getElementById(id).closest('#tl-time')) && document.getElementById('tl-time').open));
+  check('bảng segment: ô Kiểu cho biết kiểu đang dùng (Gom vào)', (await page.locator('#tl-kind').inputValue()) === 'fly_in' && (await page.locator('#tl-kind option').count()) === 16);
+  await page.selectOption('#tl-kind', 'drop');
+  check('bảng segment: đổi ô Kiểu thì segment đổi mẫu và thẻ ở tab Mẫu sáng theo', (await r1Seg()).template === 'drop' && (await page.locator('[data-template="drop"]').getAttribute('aria-pressed')) === 'true');
+  check('Nảy khi chạm: có ô Nảy và Phình, Rơi xuống bật được Nảy', await page.locator('#tl-land').isEnabled() && !(await page.locator('#tl-land').isChecked()) && (await page.locator('label:has(#tl-bounce)').textContent()).includes('Phình'));
+  await page.locator('#tl-land').check();
+  check('Nảy khi chạm: bật thì ghi land vào segment, khóa Easing (đường nảy thay easing)', (await r1Seg()).land === true && await page.locator('#tl-easing').isDisabled());
+  await page.selectOption('#tl-kind', 'pop_in');
+  check('Nảy khi chạm: mẫu Phóng vào (không bay) thì ô Nảy bị khóa, Easing mở lại', await page.locator('#tl-land').isDisabled() && await page.locator('#tl-easing').isEnabled());
+  await page.selectOption('#tl-kind', 'drop');
+  await page.locator('#tl-land').uncheck();
+  check('Nảy khi chạm: tắt thì land về false, Easing mở lại', (await r1Seg()).land === false && await page.locator('#tl-easing').isEnabled());
+  await page.selectOption('#tl-kind', 'fly_in');
+  await page.locator('#tl-preview').click();
+  await page.waitForTimeout(100);
+  check('Xem riêng: bấm thì chạy riêng segment (Solo), nút đổi thành Dừng xem', (await page.evaluate(() => window.VGD.__timeline().clock.solo)) === 'r1' && (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#tl-preview').click();
+  check('Xem riêng: bấm lại thì dừng', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'false');
+  await page.locator('#tl-time summary').click();
+  check('Thời gian: bấm tiêu đề thì gập, nhớ trong khóa fold', !(await page.evaluate(() => document.getElementById('tl-time').open)) && (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.diagram.fold')).seg_time)) === false);
+  await page.locator('#tl-time summary').click();
+  const laneBox = await page.locator('#tl-lanes').boundingBox();
+  await page.mouse.click(laneBox.x + laneBox.width - 15, laneBox.y + 8);
+  pr = await pane();
+  check('cột phải: bỏ chọn segment thì tự về tab Mẫu (như D5)', (await page.evaluate(() => window.VGD.__timeline().selection.length)) === 0 && pr.template && pr.tSel === 'true');
+  await tlBlock16('r1').click();
+  pr = await pane();
+  check('cột phải: chọn segment thì tự sang tab Thuộc tính', pr.settings && pr.sSel === 'true' && await page.locator('#tl-form').isVisible());
+  check('Tách rời: là mục gập riêng dưới hai tab, luôn thấy', await page.locator('#explode-box').isVisible() && (await page.evaluate(() => document.getElementById('explode-box').parentElement.classList.contains('props'))));
+  await page.locator('#rtab-template').click();
+  await page.locator('[data-template="drop"]').hover();
+  const animIn = await page.evaluate(() => getComputedStyle(document.querySelector('[data-template="drop"] .tpl-ico .b')).animationName);
+  await page.locator('[data-template="ascend"]').hover();
+  const animOut = await page.evaluate(() => getComputedStyle(document.querySelector('[data-template="ascend"] .tpl-ico .b')).animationName);
+  const animIdle = await page.evaluate(() => getComputedStyle(document.querySelector('[data-template="drop"] .tpl-ico .b')).animationName);
+  check('thẻ mẫu: rê chuột thì hình chạy (mẫu vào chạy tới chỗ lắp, mẫu ra chạy ngược), rời chuột thì đứng yên', animIn === 'tpl-in' && animOut === 'tpl-out' && animIdle === 'none', [animIn, animOut, animIdle].join(','));
+  await page.locator('#rtab-settings').click();
+
   // Export nhỏ ở góc dưới bên phải
   const dock = async () => page.evaluate(() => {
     const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, h: b.height }; };
