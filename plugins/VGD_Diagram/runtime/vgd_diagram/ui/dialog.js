@@ -752,7 +752,7 @@
 
   // Kiểu di chuyển giống D5 Render. Orbit: chuột phải kéo = xoay, Shift + chuột phải = pan, cuộn = zoom về con trỏ.
   // Fly: chuột phải kéo = quay đầu tại chỗ, W A S D = tới / trái / lùi / phải, E / Q = lên / xuống, Shift = nhanh gấp 4,
-  // Space = chậm, Shift + Space = gấp 2, chuột phải + cuộn = chỉnh tốc độ, cuộn = tiến / lùi. Chuột giữa vẫn dùng như cũ ở cả hai kiểu.
+  // chuột phải + cuộn = chỉnh tốc độ, cuộn = tiến / lùi (Space luôn là phát / dừng). Chuột giữa vẫn dùng như cũ ở cả hai kiểu.
   var NAV_KEY = 'vgd.diagram.nav';
   var navMode = 'orbit';
   try { if (window.localStorage.getItem(NAV_KEY) === 'fly') navMode = 'fly'; } catch (e) { /* bỏ qua */ }
@@ -784,7 +784,7 @@
       button.textContent = navMode === 'fly' ? 'Fly' : 'Orbit';
       button.setAttribute('aria-pressed', navMode === 'fly' ? 'true' : 'false');
       button.title = navMode === 'fly'
-        ? 'Đang ở kiểu Fly (bấm để chuyển Orbit): chuột phải kéo = quay đầu · W A S D = di chuyển · E / Q = lên / xuống · Shift = nhanh · Space = chậm · chuột phải + cuộn = chỉnh tốc độ · cuộn = tiến / lùi'
+        ? 'Đang ở kiểu Fly (bấm để chuyển Orbit): chuột phải kéo = quay đầu · W A S D = di chuyển · E / Q = lên / xuống · Shift = nhanh · chuột phải + cuộn = chỉnh tốc độ · cuộn = tiến / lùi'
         : 'Đang ở kiểu Orbit (bấm để chuyển Fly): chuột phải kéo = xoay · Shift + chuột phải = pan · cuộn = zoom về phía con trỏ';
     }
   }
@@ -815,9 +815,7 @@
     if (!x && !y && !z) return;
     var factor = 1;
     var shift = navKeys.ShiftLeft || navKeys.ShiftRight;
-    if (shift && navKeys.Space) factor = 2;
-    else if (shift) factor = 4;
-    else if (navKeys.Space) factor = 0.25;
+    if (shift) factor = 4;
     var step = (view.span || 1000) * FLY_BASE * flySpeed * factor * Math.min(dt, 0.1);
     var forward = view.target.clone().sub(cameraPosition()).normalize();
     var right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 0, 1));
@@ -829,7 +827,7 @@
     if (navMode !== 'fly') return;
     var down = event.type === 'keydown';
     var code = event.code;
-    if (!FLY_CODES[code] && code !== 'ShiftLeft' && code !== 'ShiftRight' && code !== 'Space') return;
+    if (!FLY_CODES[code] && code !== 'ShiftLeft' && code !== 'ShiftRight') return;
     if (!down) { delete navKeys[code]; return; }
     if (event.ctrlKey || event.altKey || event.metaKey || typingTarget(event.target)) return;
     if (!rightDown && !pointerOverView) return;
@@ -3435,6 +3433,7 @@
   var segClipboard = null;  // các segment vừa cắt hoặc sao chép (mảng)
   var segMarquee = null;    // khung quét chọn đang kéo
   var segUndo = [];         // các danh sách cũ trước mỗi thao tác
+  var segRedo = [];         // các danh sách vừa bị Hoàn tác (Ctrl + Shift + Z làm lại); thao tác mới thì xóa
   var segDirty = false;     // có thay đổi chưa lưu
   var segBlocked = false;   // dữ liệu trong model không đọc được: không cho lưu đè
   var segDrag = null;       // thao tác kéo đang diễn ra
@@ -3541,6 +3540,7 @@
   function segCommit(next) {
     segUndo.push(segments);
     if (segUndo.length > UNDO_LIMIT) segUndo.shift();
+    segRedo = [];
     segments = next;
     segDirty = true;
     renderTimeline();
@@ -3569,6 +3569,11 @@
     segSel = ids.slice();
     segSelected = segSel.length ? segSel[segSel.length - 1] : null;
     renderTimeline();
+  }
+
+  function segSelectAll() {
+    segSelectMany(segments.map(function (seg) { return seg.id; }));
+    if (segments.length) setStatus('Đã chọn ' + plural(segments.length, 'segment') + ' của clip.');
   }
 
   function segIsSelected(id) {
@@ -3994,10 +3999,26 @@
 
   function segUndoLast() {
     if (segUndo.length === 0) return;
+    segRedo.push(segments);
     segments = segUndo.pop();
+    segAfterHistory();
+  }
+
+  function segRedoLast() {
+    if (segRedo.length === 0) return;
+    segUndo.push(segments);
+    segments = segRedo.pop();
+    segAfterHistory();
+  }
+
+  // Sau Hoàn tác / Làm lại: bỏ chọn segment không còn; đang chọn cấu kiện cho segment đã mất thì thoát chế độ đó.
+  function segAfterHistory() {
     segDirty = true;
-    if (!segSelectedObject()) segSelected = null;
+    segSel = segSel.filter(function (id) { return VGDTimeline.find(segments, id); });
+    if (!segSelectedObject()) segSelected = segSel.length ? segSel[segSel.length - 1] : null;
+    if (editSeg && !VGDTimeline.find(segments, editSeg)) exitEditObjects();
     renderTimeline();
+    if (editSeg) renderEditObjects();
   }
 
   // Lưu: chỉ ghi khi người dùng bấm. Ruby ghi trong một thao tác và báo số cấu kiện bị bỏ.
@@ -4039,6 +4060,7 @@
     leaveClock(); // đổi món hoặc làm mới: ngừng tua, về trạng thái bình thường
     segBlocked = false;
     segUndo = [];
+    segRedo = [];
     segSelected = null;
     segSel = [];
     segDirty = false;
@@ -4086,8 +4108,25 @@
   tlButtons.del.addEventListener('click', segDelete);
   tlButtons.save.addEventListener('click', segSave);
 
-  // Phím tắt của timeline (thay hàng nút, như D5): Ctrl + C / X / V / D, Delete hoặc Backspace = xóa, Ctrl + Z = hoàn tác.
-  // Chỉ khi đang ở chế độ Animation, không gõ chữ, không đang chọn cấu kiện. SketchUp có thể bắt một số phím trước hộp thoại.
+  // Ô nhập đang có chữ gõ dở (chưa Enter / rời ô): khi đó Ctrl + Z là hoàn tác chữ trong ô. Đã nhận giá trị (change) hoặc
+  // chưa gõ gì thì Ctrl + Z / Ctrl + Shift + Z là hoàn tác / làm lại của timeline.
+  var fieldEdited = false;
+  document.addEventListener('focusin', function () { fieldEdited = false; });
+  document.addEventListener('input', function () { fieldEdited = true; });
+  document.addEventListener('change', function () { fieldEdited = false; });
+
+  // Ctrl + Z = hoàn tác, Ctrl + Shift + Z = làm lại: cả chế độ Animation (kể cả lúc chọn cấu kiện) lẫn Scene.
+  document.addEventListener('keydown', function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.code !== 'KeyZ') return;
+    if (typingTarget(event.target) && fieldEdited) return;
+    event.preventDefault();
+    if (typingTarget(event.target)) event.target.blur();
+    if (tlMode === 'scene') (event.shiftKey ? scRedoLast : scUndoLast)();
+    else (event.shiftKey ? segRedoLast : segUndoLast)();
+  });
+
+  // Phím tắt của timeline (thay hàng nút, như D5): Ctrl + C / X / V / D, Delete hoặc Backspace = xóa, Ctrl + A = chọn tất cả
+  // segment của clip. Chỉ khi đang ở chế độ Animation, không gõ chữ, không đang chọn cấu kiện. SketchUp có thể bắt một số phím trước hộp thoại.
   document.addEventListener('keydown', function (event) {
     if (tlMode !== 'animation' || editSeg || typingTarget(event.target) || event.altKey) return;
     var ctrl = event.ctrlKey || event.metaKey;
@@ -4097,10 +4136,10 @@
     else if (ctrl && key === 'x') run = segCut;
     else if (ctrl && key === 'v') run = function () { segPaste(); };
     else if (ctrl && key === 'd') run = segDuplicate;
-    else if (ctrl && key === 'z' && !event.shiftKey) run = segUndoLast;
+    else if (ctrl && key === 'a') run = segSelectAll;
     else if (!ctrl && (key === 'delete' || key === 'backspace')) run = segDelete;
     if (!run) return;
-    if (key !== 'z' && key !== 'v' && segSelectedIds().length === 0) return; // không chọn gì thì để phím đi tiếp
+    if (key !== 'a' && key !== 'v' && segSelectedIds().length === 0) return; // không chọn gì thì để phím đi tiếp
     event.preventDefault();
     run();
   });
@@ -4760,6 +4799,7 @@
   var THUMB_WIDTH = 160;
   var scSelected = null;    // id scene đang chọn
   var scUndo = [];          // danh sách cũ trước mỗi thao tác
+  var scRedo = [];          // các mục vừa bị Hoàn tác (Ctrl + Shift + Z làm lại)
   var scDirty = false;      // có thay đổi chưa lưu
   var scBlocked = false;    // dữ liệu trong model không đọc được: không cho lưu đè
   var scDragId = null;      // scene đang kéo để đổi chỗ
@@ -4801,6 +4841,7 @@
   function scCommit(next, nextShots) {
     scUndo.push({ scenes: scenes, shots: shots });
     if (scUndo.length > UNDO_LIMIT) scUndo.shift();
+    scRedo = [];
     scenes = next;
     if (nextShots) shots = nextShots;
     scDirty = true;
@@ -4860,11 +4901,22 @@
 
   function scUndoLast() {
     if (scUndo.length === 0) return;
-    var back = scUndo.pop();
+    scRedo.push({ scenes: scenes, shots: shots });
+    scRestore(scUndo.pop());
+  }
+
+  function scRedoLast() {
+    if (scRedo.length === 0) return;
+    scUndo.push({ scenes: scenes, shots: shots });
+    scRestore(scRedo.pop());
+  }
+
+  function scRestore(back) {
     scenes = back.scenes;
     shots = back.shots;
     scDirty = true;
     if (!scSelectedObject()) scSelected = null;
+    if (shotSelected && !shots.some(function (shot) { return shot.id === shotSelected; })) shotSelected = null;
     renderScenes();
     renderTimeline();
   }
@@ -5019,6 +5071,7 @@
     var lostEdits = scDirty;
     scBlocked = false;
     scUndo = [];
+    scRedo = [];
     scSelected = null;
     scDirty = false;
     scTouched = false;
@@ -5134,6 +5187,8 @@
     if (scUndo.length) scTouched = true;
     segUndo = [];
     scUndo = [];
+    segRedo = [];
+    scRedo = [];
     segSelected = null;
     segSel = [];
     shotSelected = null;
@@ -5679,8 +5734,8 @@
   };
   window.VGD.play = togglePlay;
 
-  // Phím Space = phát / tạm dừng timeline (như nút ▶). Bỏ qua khi đang gõ vào ô nhập chữ, ô chọn hoặc vùng soạn thảo
-  // (Space ở đó là ký tự hoặc mở danh sách). Ở nút bấm và ô tick thì vẫn phát (chặn cả keydown lẫn keyup để nút không bị kích hoạt).
+  // Phím Space = phát / tạm dừng timeline (như nút ▶), cả khi đang bay Fly. Chỉ bỏ qua khi đang gõ chữ / số (textEntry).
+  // Ở nút bấm, ô tick, ô chọn thì vẫn phát (chặn cả keydown lẫn keyup để nút không bị kích hoạt, danh sách không mở).
   function typingTarget(element) {
     if (!element || !element.tagName) return false;
     var tag = element.tagName.toLowerCase();
@@ -5688,11 +5743,14 @@
     if (tag !== 'input') return false;
     return ['button', 'checkbox', 'radio', 'range', 'color', 'submit', 'reset'].indexOf((element.type || 'text').toLowerCase()) === -1;
   }
+  // Ô đang gõ chữ / số (Space là dấu cách). Ô chọn (select) không tính: ở đó Space vẫn phát, không mở danh sách.
+  function textEntry(element) {
+    return typingTarget(element) && element.tagName.toLowerCase() !== 'select';
+  }
   function onSpace(event) {
     if (event.key !== ' ' && event.code !== 'Space') return;
-    if (event.ctrlKey || event.altKey || event.metaKey || typingTarget(event.target)) return;
+    if (event.ctrlKey || event.altKey || event.metaKey || textEntry(event.target)) return;
     event.preventDefault();
-    if (navMode === 'fly' && (rightDown || navKeys.Space || Object.keys(navKeys).length)) return; // Space là phím chỉnh tốc độ khi đang bay
     if (event.type === 'keydown' && !event.repeat && !playButton.disabled) togglePlay();
   }
   document.addEventListener('keydown', onSpace);

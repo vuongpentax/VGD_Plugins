@@ -748,6 +748,25 @@ function check(name, ok) {
   await segKey('Control+z');
   tb = await table();
   check('Hoàn tác trên timeline trả số cũ, không còn gì chưa lưu', stepsText(tb) === 'Chân | Đáy+Hông | Cánh' && tb.changed === 0);
+  await segKey('Control+Shift+z');
+  tb = await table();
+  check('Ctrl + Shift + Z: làm lại lần dời segment Chân', stepsText(tb) === 'Đáy+Hông | Cánh | Chân' && (await page.evaluate(() => window.VGD.__timeline().undo)) > 0);
+  await segKey('Control+Shift+z');
+  check('Ctrl + Shift + Z: hết lịch sử làm lại thì không đổi', stepsText(await table()) === 'Đáy+Hông | Cánh | Chân');
+  await segKey('Control+z');
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.locator('#tl-start').fill('6');
+  await page.locator('#tl-start').press('Enter');
+  await page.keyboard.press('Control+z'); // con trỏ vẫn trong ô Bắt đầu, đã Enter
+  check('Ctrl + Z ngay sau khi Enter trong ô số (con trỏ còn trong ô): hoàn tác của timeline', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
+  await page.locator('#tl-start').fill('7');
+  await page.keyboard.press('Control+z'); // đang gõ dở: hoàn tác chữ trong ô
+  check('Ctrl + Z khi đang gõ dở trong ô: không đụng timeline', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh' && (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 's1').start)) !== 7);
+  await page.locator('#tl-start').press('Escape');
+  await segKey('Control+a');
+  const allSel = await page.evaluate(() => ({ sel: window.VGD.__timeline().selection.length, n: window.VGD.__timeline().segments.length }));
+  check('Ctrl + A: chọn mọi segment của clip', allSel.n > 1 && allSel.sel === allSel.n, JSON.stringify(allSel));
+  await page.locator('.tl-seg[data-id="s1"]').click();
   await page.evaluate(() => window.VGD.onScenes({ scenes: [], shots: [], missing: 0, clips: [{ id: 'c1', name: 'Một' }, { id: 'c2', name: 'Hai' }] }));
   await page.locator('#tl-clip').selectOption('c2');
   check('chỉ clip đầu quyết định số: mở clip khác (trống) số vẫn giữ', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
@@ -2477,6 +2496,10 @@ function check(name, ok) {
       await page.evaluate(() => [...document.querySelectorAll('#tree .name')].find((b) => b.textContent === 'Tủ').click());
       eo = await eoSegs();
       check('Chọn cấu kiện: bấm tên nhóm cha (không có số) trong cây thì thêm mọi cấu kiện bên trong', eo[0].members.length === 5, JSON.stringify(eo[0].members));
+      await page.keyboard.press('Control+z');
+      check('Chọn cấu kiện: Ctrl + Z hoàn tác lần chọn vừa rồi, vẫn ở chế độ chọn', JSON.stringify((await eoSegs())[0].members) === '[65]' && await page.locator('#edit-objects').isVisible());
+      await page.keyboard.press('Control+Shift+z');
+      check('Chọn cấu kiện: Ctrl + Shift + Z làm lại', (await eoSegs())[0].members.length === 5);
       await page.keyboard.press('Enter');
       check('Chọn cấu kiện: Enter = Xong, trở về bảng thuộc tính (tab Thiết lập), bỏ tô cây', await page.locator('#edit-objects').isHidden() && await page.locator('#tl-inspector').isVisible() && (await page.locator('#rtab-settings').getAttribute('aria-selected')) === 'true' && (await page.locator('#tree .row.in-seg').count()) === 0);
       await page.locator('#tl-edit-objects').click();
@@ -3387,8 +3410,9 @@ function check(name, ok) {
   // đang ở ô chọn: Space dành cho ô chọn
   await page.locator('#tl-easing').focus();
   await page.keyboard.press('Space');
-  check('Space: đang ở ô chọn thì không phát', !(await running()));
-  await page.keyboard.press('Escape');
+  check('Space: đang ở ô chọn vẫn phát (chỉ trừ khi gõ chữ)', await running());
+  await page.keyboard.press('Space');
+  check('Space: ở ô chọn bấm lần nữa thì dừng', !(await running()));
   await page.locator('#tl-easing').blur();
   await page.keyboard.press('Control+Space');
   check('Space: Ctrl + Space không phát', !(await running()));
@@ -3453,6 +3477,12 @@ function check(name, ok) {
     await page.locator('#tl-shot-undo').click();
     st = await sc();
     check('Hoàn tác (làn Scene): bỏ cả scene và shot vừa thêm', st.scenes.length === 1 && st.shots.length === 1 && (await page.locator('.tl-shot').count()) === 1);
+    await segKey('Control+Shift+z');
+    st = await sc();
+    check('Ctrl + Shift + Z (chế độ Scene): làm lại scene và shot vừa hoàn tác', st.scenes.length === 2 && st.shots.length === 2);
+    await segKey('Control+z');
+    st = await sc();
+    check('Ctrl + Z (chế độ Scene): hoàn tác bằng phím', st.scenes.length === 1 && st.shots.length === 1);
     await page.keyboard.press('Alt+c');
     await page.locator('#tree .eye[data-key="72"]').click();
     await orbit(-60, 40);
