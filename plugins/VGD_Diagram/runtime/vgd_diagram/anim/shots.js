@@ -42,7 +42,8 @@
       duration: duration,
       move: Math.min(duration, Math.max(0, finiteOr(src.move, DEFAULT_MOVE))),
       ease: EASES.indexOf(src.ease) !== -1 ? src.ease : DEFAULT_EASE,
-      motion: MOTIONS.indexOf(src.motion) !== -1 ? src.motion : 'none'
+      motion: MOTIONS.indexOf(src.motion) !== -1 ? src.motion : 'none',
+      clip: typeof src.clip === 'string' && src.clip ? src.clip : 'c1' // clip chứa shot
     };
   }
 

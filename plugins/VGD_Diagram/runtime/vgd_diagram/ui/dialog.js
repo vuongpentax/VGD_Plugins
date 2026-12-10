@@ -3651,6 +3651,13 @@
   var segDrag = null;       // thao tác kéo đang diễn ra
   var scenes = [];          // danh sách scene đang sửa (phần Scene bên dưới)
   var shots = [];           // làn Scene: mỗi shot là một scene đặt lên timeline (shots.js)
+  // Clip (xem phần Clip bên dưới): segments / shots chỉ giữ clip đang mở, clip khác nằm ở segOther / shotsOther.
+  var clips = [{ id: 'c1', name: 'Clip 1' }];
+  var activeClip = 'c1';
+  var segOther = [];
+  var shotsOther = [];
+  var segTouched = false;   // đã sửa segment ở clip vừa rời (lịch sử Hoàn tác đã xóa): vẫn hỏi lưu khi đóng
+  var scTouched = false;
   var shotSelected = null;  // id shot đang chọn
   var shotDrag = null;      // thao tác kéo shot đang diễn ra
   var shotOverride = null;  // khi phát / tua theo timeline: scene của shot hiện tại, quyết định nhóm ẩn trong khung 3D và video
@@ -4065,8 +4072,8 @@
     unsavedTimer = setTimeout(function () {
       unsavedTimer = null;
       var data = {
-        segments: segDirty && segUndo.length > 0 ? segments : null,
-        scenes: scDirty && scUndo.length > 0 ? { scenes: scenes, shots: shots } : null
+        segments: segDirty && (segUndo.length > 0 || segTouched) ? allSegments() : null,
+        scenes: scDirty && (scUndo.length > 0 || scTouched) ? { scenes: scenes, shots: allShots(), clips: clips } : null
       };
       var text = JSON.stringify(data);
       if (text === unsavedSent) return;
@@ -4222,8 +4229,9 @@
   // Lưu: chỉ ghi khi người dùng bấm. Ruby ghi trong một thao tác và báo số cấu kiện bị bỏ.
   function segSave() {
     if (segBlocked || !segDirty) return;
-    send('save_segments', { segments: segments });
+    send('save_segments', { segments: allSegments() });
     segDirty = false;
+    segTouched = false;
     renderTimeline();
     setStatus('Đang lưu chuyển động vào model...');
   }
@@ -4237,14 +4245,17 @@
     segSelected = null;
     segSel = [];
     segDirty = false;
+    segTouched = false;
     var list = (data.segments || []).map(function (raw) { return VGDSegments.normalize(raw); });
     if (!data.stored && list.length === 0) {
       list = VGDSegments.fromLegacySteps(currentModel().steps, timing()).map(function (seg, lane) {
-        return Object.assign({}, seg, { lane: lane });
+        return Object.assign({}, seg, { lane: lane, clip: activeClip });
       });
       segDirty = list.length > 0;
     }
-    segments = list;
+    segments = list.filter(function (seg) { return seg.clip === activeClip; });
+    segOther = list.filter(function (seg) { return seg.clip !== activeClip; });
+    ensureClips();
     if (lostEdits) setStatus('Làm mới: bỏ các thay đổi chuyển động chưa lưu (đọc lại từ model).', true);
     else if (data.missing) setStatus('Bỏ qua ' + data.missing + ' cấu kiện không còn trong model.', true);
     renderTimeline();
@@ -4253,6 +4264,8 @@
   function segBlock(message) {
     segBlocked = true;
     segments = [];
+    segOther = [];
+    renderClips();
     segDirty = false;
     setStatus(message, true);
     renderTimeline();
@@ -5097,8 +5110,9 @@
 
   function scSave() {
     if (scBlocked || !scDirty) return;
-    send('save_scenes', { scenes: scenes, shots: shots });
+    send('save_scenes', { scenes: scenes, shots: allShots(), clips: clips });
     scDirty = false;
+    scTouched = false;
     renderScenes();
     setStatus('Đang lưu scene vào model...');
   }
@@ -5246,9 +5260,14 @@
     scUndo = [];
     scSelected = null;
     scDirty = false;
+    scTouched = false;
     scenes = (data.scenes || []).map(function (raw) { return VGDScenes.normalize(raw); });
-    shots = VGDShots.reconcile((data.shots || []).map(function (raw) { return VGDShots.normalize(raw); }), scenes);
+    var shotAll = VGDShots.reconcile((data.shots || []).map(function (raw) { return VGDShots.normalize(raw); }), scenes);
+    clips = cleanClips(data.clips);
+    shots = shotAll.filter(function (shot) { return shot.clip === activeClip; });
+    shotsOther = shotAll.filter(function (shot) { return shot.clip !== activeClip; });
     shotSelected = null;
+    ensureClips();
     if (lostEdits) setStatus('Làm mới: bỏ các thay đổi scene chưa lưu (đọc lại từ model).', true);
     else if (data.missing) setStatus('Bỏ qua ' + data.missing + ' nhóm ẩn của scene không còn trong model.', true);
     renderScenes();
@@ -5259,12 +5278,215 @@
     scBlocked = true;
     scenes = [];
     shots = [];
+    shotsOther = [];
+    renderClips();
     shotSelected = null;
     scDirty = false;
     setStatus(message, true);
     renderScenes();
     renderTimeline();
   }
+
+  // ---------- Clip: nhiều đoạn phim trong một model (như Clip của D5) ----------
+  // Mỗi clip có segment và shot riêng, dùng chung danh sách scene. segments / shots chỉ giữ clip đang mở; clip khác nằm ở
+  // segOther / shotsOther, ghép lại khi lưu (segment lưu bằng Lưu chuyển động; shot và danh sách clip lưu bằng Lưu scene).
+  // Dữ liệu cũ không có clip = Clip 1 (id c1). Đổi clip xóa lịch sử Hoàn tác (mỗi clip một danh sách) nhưng giữ dấu chưa lưu.
+  var clipDelArmed = false; // Xóa clip: bấm lần đầu chỉ hỏi lại
+  var tlClip = document.getElementById('tl-clip');
+  var tlClipName = document.getElementById('tl-clip-name');
+  var tlClipMore = document.getElementById('tl-clip-more');
+  var clipMenu = document.getElementById('clip-menu');
+
+  function stampClip(list) {
+    return list.map(function (item) { return item.clip === activeClip ? item : Object.assign({}, item, { clip: activeClip }); });
+  }
+  function allSegments() { return segOther.concat(stampClip(segments)); }
+  function allShots() { return VGDShots.reconcile(shotsOther, scenes).concat(stampClip(shots)); }
+  function clipFind(id) { return clips.filter(function (clip) { return clip.id === id; })[0] || null; }
+
+  function cleanClips(raw) {
+    var seen = {};
+    return (Array.isArray(raw) ? raw : []).filter(function (clip) {
+      if (!clip || typeof clip.id !== 'string' || !clip.id || seen[clip.id]) return false;
+      seen[clip.id] = true;
+      return true;
+    }).map(function (clip) { return { id: clip.id, name: String(clip.name || '').trim().slice(0, 60) || clip.id }; });
+  }
+
+  function nextClipId() {
+    var max = 0;
+    clips.forEach(function (clip) { var m = /^c(\d+)$/.exec(clip.id); if (m) max = Math.max(max, Number(m[1])); });
+    return 'c' + (max + 1);
+  }
+
+  function freeClipName(base) {
+    var names = clips.map(function (clip) { return clip.name; });
+    if (names.indexOf(base) === -1) return base;
+    for (var n = 2; ; n += 1) if (names.indexOf(base + ' (' + n + ')') === -1) return base + ' (' + n + ')';
+  }
+
+  // Clip có trong dữ liệu mà thiếu tên (dữ liệu cũ) thì thêm vào danh sách; clip đang mở không còn thì mở clip đầu.
+  function ensureClips() {
+    [segments, segOther, shots, shotsOther].forEach(function (list) {
+      list.forEach(function (item) {
+        if (!clipFind(item.clip)) clips.push({ id: item.clip, name: item.clip === 'c1' ? 'Clip 1' : 'Clip ' + (clips.length + 1) });
+      });
+    });
+    if (clips.length === 0) clips.push({ id: 'c1', name: 'Clip 1' });
+    if (!clipFind(activeClip)) {
+      var segAll = allSegments();
+      var shotAll = allShots();
+      activeClip = clips[0].id;
+      splitClips(segAll, shotAll);
+    }
+    renderClips();
+  }
+
+  function splitClips(segAll, shotAll) {
+    segments = segAll.filter(function (seg) { return seg.clip === activeClip; });
+    segOther = segAll.filter(function (seg) { return seg.clip !== activeClip; });
+    shots = shotAll.filter(function (shot) { return shot.clip === activeClip; });
+    shotsOther = shotAll.filter(function (shot) { return shot.clip !== activeClip; });
+  }
+
+  function renderClips() {
+    tlClip.innerHTML = '';
+    clips.forEach(function (clip) {
+      var option = document.createElement('option');
+      option.value = clip.id;
+      option.textContent = clip.name;
+      tlClip.appendChild(option);
+    });
+    tlClip.value = activeClip;
+    var blocked = segBlocked || scBlocked;
+    tlClip.disabled = blocked;
+    tlClipMore.disabled = blocked;
+  }
+
+  // Mở clip khác: ngừng phát, bỏ chọn, xóa lịch sử Hoàn tác của clip cũ.
+  function openClip(id) {
+    if (!clipFind(id)) return;
+    var segAll = allSegments();
+    var shotAll = allShots();
+    leaveClock();
+    if (segUndo.length) segTouched = true;
+    if (scUndo.length) scTouched = true;
+    segUndo = [];
+    scUndo = [];
+    segSelected = null;
+    segSel = [];
+    shotSelected = null;
+    activeClip = id;
+    splitClips(segAll, shotAll);
+    renderClips();
+    renderScenes();
+    renderTimeline();
+  }
+
+  function clipsChanged(alsoSegments) {
+    scDirty = true;
+    scTouched = true;
+    if (alsoSegments) { segDirty = true; segTouched = true; }
+  }
+
+  function clipAdd(copy) {
+    if (segBlocked || scBlocked) return;
+    var from = clipFind(activeClip);
+    var id = nextClipId();
+    clips.push({ id: id, name: freeClipName(copy ? from.name + ' (bản sao)' : 'Clip ' + (clips.length + 1)) });
+    if (copy) {
+      segOther = segOther.concat(segments.map(function (seg) { return Object.assign({}, seg, { clip: id }); }));
+      shotsOther = shotsOther.concat(shots.map(function (shot) { return Object.assign({}, shot, { clip: id }); }));
+    }
+    clipsChanged(copy && segments.length > 0);
+    openClip(id);
+    setStatus(copy ? 'Đã nhân bản clip. Bấm Lưu chuyển động và Lưu scene để ghi vào model.' : 'Đã thêm clip mới. Bấm Lưu scene để ghi danh sách clip vào model.');
+  }
+
+  function clipRenameStart() {
+    if (segBlocked || scBlocked) return;
+    tlClipName.value = clipFind(activeClip).name;
+    tlClip.hidden = true;
+    tlClipName.hidden = false;
+    tlClipName.focus();
+    tlClipName.select();
+  }
+
+  function clipRenameEnd(keep) {
+    if (tlClipName.hidden) return;
+    var name = tlClipName.value.trim().slice(0, 60);
+    var clip = clipFind(activeClip);
+    tlClipName.hidden = true;
+    tlClip.hidden = false;
+    if (keep && name && clip && name !== clip.name) {
+      clip.name = name;
+      clipsChanged(false);
+      renderScenes();
+      renderTimeline();
+      setStatus('Đã đổi tên clip. Bấm Lưu scene để ghi vào model.');
+    }
+    renderClips();
+  }
+
+  function clipDelete() {
+    if (segBlocked || scBlocked || clips.length <= 1) return;
+    var id = activeClip;
+    var index = clips.indexOf(clipFind(id));
+    var hadSegments = segments.length > 0;
+    openClip(clips[index === 0 ? 1 : index - 1].id);
+    clips = clips.filter(function (clip) { return clip.id !== id; });
+    segOther = segOther.filter(function (seg) { return seg.clip !== id; });
+    shotsOther = shotsOther.filter(function (shot) { return shot.clip !== id; });
+    clipsChanged(hadSegments);
+    renderClips();
+    renderScenes();
+    renderTimeline();
+    setStatus('Đã xóa clip. Bấm Lưu scene' + (hadSegments ? ' và Lưu chuyển động' : '') + ' để ghi vào model (chưa lưu thì Làm mới để lấy lại).');
+  }
+
+  tlClip.addEventListener('change', function () { openClip(tlClip.value); });
+  tlClipName.addEventListener('keydown', function (event) {
+    event.stopPropagation();
+    if (event.key === 'Enter') { event.preventDefault(); clipRenameEnd(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); clipRenameEnd(false); }
+  });
+  tlClipName.addEventListener('blur', function () { clipRenameEnd(true); });
+
+  function clipMenuArm(on) {
+    clipDelArmed = on;
+    var del = clipMenu.querySelector('button[data-act="del"]');
+    del.classList.toggle('confirm', on);
+    del.textContent = on ? 'Bấm lại để xóa "' + clipFind(activeClip).name + '"' : 'Xóa clip';
+  }
+
+  tlClipMore.addEventListener('click', function () {
+    if (!clipMenu.hidden) { clipMenu.hidden = true; return; }
+    clipMenuArm(false);
+    clipMenu.querySelector('button[data-act="del"]').disabled = clips.length <= 1;
+    clipMenu.hidden = false;
+    var box = tlClipMore.getBoundingClientRect();
+    var left = Math.min(box.left, window.innerWidth - clipMenu.offsetWidth - 4);
+    var top = box.top - clipMenu.offsetHeight - 2;
+    clipMenu.style.left = Math.max(4, left) + 'px';
+    clipMenu.style.top = Math.max(4, top < 4 ? box.bottom + 2 : top) + 'px';
+  });
+
+  clipMenu.addEventListener('click', function (event) {
+    var act = event.target.closest ? (event.target.closest('button[data-act]') || {}).dataset : null;
+    act = act ? act.act : null;
+    if (!act) return;
+    if (act === 'del' && !clipDelArmed) { clipMenuArm(true); return; }
+    clipMenu.hidden = true;
+    if (act === 'add') clipAdd(false);
+    else if (act === 'dup') clipAdd(true);
+    else if (act === 'rename') clipRenameStart();
+    else if (act === 'del') clipDelete();
+  });
+
+  document.addEventListener('pointerdown', function (event) {
+    if (!clipMenu.hidden && !clipMenu.contains(event.target) && event.target !== tlClipMore) clipMenu.hidden = true;
+  });
+  renderClips();
 
   scButtons.add.addEventListener('click', scAdd);
   scButtons.update.addEventListener('click', scUpdate);
@@ -5757,10 +5979,10 @@
     return { x: rect.left + (point.x + 1) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height };
   };
   window.VGD.__scenes = function () {
-    return { scenes: scenes, shots: shots, shotSelected: shotSelected, mode: tlMode, override: !!shotOverride, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
+    return { clips: clips, clip: activeClip, shotsAll: allShots(), scenes: scenes, shots: shots, shotSelected: shotSelected, mode: tlMode, override: !!shotOverride, selected: scSelected, undo: scUndo.length, dirty: scDirty, blocked: scBlocked, hidden: hiddenKeyList(), hiddenTags: hiddenTagList(), locked: Object.keys(lockedKeys).map(Number), tags: tagsInView() };
   };
   window.VGD.__timeline = function () {
-    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, free: freeCamera, zoom: SEG_PX, segments: segments, selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
+    return { clock: { t: clock.t, running: clock.running, active: clock.active, solo: clock.solo }, free: freeCamera, zoom: SEG_PX, segments: segments, segmentsAll: allSegments(), selected: segSelected, selection: segSel.slice(), undo: segUndo.length, dirty: segDirty, blocked: segBlocked, clipboard: segClipboard };
   };
   // Chỉ để kiểm thử: tư thế hiện tại của từng mảnh (đang hiện không, lệch khỏi chỗ lắp bao nhiêu mm).
   window.VGD.__pose = function () {

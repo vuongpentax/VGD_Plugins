@@ -1,8 +1,15 @@
-# VGD Diagram 0.19.0-beta.40
+# VGD Diagram 0.19.0-beta.41
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.41 (nhiều Clip trong một model, như Clip của D5).** Thay đổi so với 0.19.0-beta.40.
+
+- **Clip:** mỗi clip là một đoạn phim riêng, có segment và shot riêng; danh sách scene (góc nhìn) dùng chung cho mọi clip. Ô chọn clip nằm cạnh chữ "Chuyển động" ở dải timeline; nút **⋯** bên cạnh có: Clip mới (trống), Nhân bản clip (chép segment và shot của clip đang mở), Đổi tên clip (gõ tên, Enter để lưu, Esc để bỏ), Xóa clip (bấm hai lần để chắc chắn; không xóa được clip cuối cùng).
+- **Phát, tua, xuất video** theo clip đang mở. Đổi clip thì dừng phát, bỏ chọn và xóa lịch sử Hoàn tác của clip cũ (thay đổi chưa lưu vẫn giữ, vẫn được hỏi lưu khi đóng).
+- **Lưu:** segment của mọi clip lưu bằng Lưu chuyển động; shot và danh sách clip (tên) lưu bằng Lưu scene. Dữ liệu cũ đọc ra là một clip "Clip 1", không mất gì. Lưu ý: model đã lưu nhiều clip mà mở bằng bản cũ hơn (beta.40 trở về trước) thì segment và shot của mọi clip hiện chung một timeline.
+- **Kiểm tra tự động:** `dev/test_phasing.rb` 29 (lưu / đọc clip, dữ liệu cũ), `dev/test_ui.cjs` 844 (chọn, thêm, đổi tên, xóa, nhân bản clip, lưu đủ mọi clip). **Chưa xác minh trong SketchUp thật:** lưu và mở lại model có nhiều clip.
 
 **0.19.0-beta.40 (camera chuyển động theo mẫu, như Camera Movement của D5).** Thay đổi so với 0.19.0-beta.39.
 

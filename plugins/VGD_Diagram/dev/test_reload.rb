@@ -217,7 +217,7 @@ end
 dlg_mod = VGD::Diagram::Dialog
 saved = []
 dlg_mod.define_singleton_method(:save_segments) { |list| saved << [:segments, list] }
-dlg_mod.define_singleton_method(:save_scenes) { |list, shots| saved << [:scenes, list, shots] }
+dlg_mod.define_singleton_method(:save_scenes) { |list, shots, clips| saved << [:scenes, list, shots, clips] }
 VGD::Diagram.show_dialog
 win = $dialogs.last
 boxes_before = $boxes.size
@@ -225,10 +225,10 @@ check 'đóng khi không có gì chưa lưu: không hỏi', win.can_close == tru
 dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => nil })
 $answer = IDNO
 check 'chưa lưu, chọn Không: vẫn đóng, không lưu', win.can_close == true && saved.empty? && $boxes.last.include?('chưa lưu')
-dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => { 'scenes' => [{ 'id' => 'a' }], 'shots' => [] } })
+dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => { 'scenes' => [{ 'id' => 'a' }], 'shots' => [], 'clips' => [{ 'id' => 'c1', 'name' => 'Clip 1' }] } })
 $answer = IDYES
-check 'chưa lưu, chọn Có: lưu cả segment và scene rồi đóng',
-      win.can_close == true && saved == [[:segments, [{ 'id' => 's1' }]], [:scenes, [{ 'id' => 'a' }], []]]
+check 'chưa lưu, chọn Có: lưu cả segment và scene (kèm danh sách clip) rồi đóng',
+      win.can_close == true && saved == [[:segments, [{ 'id' => 's1' }]], [:scenes, [{ 'id' => 'a' }], [], [{ 'id' => 'c1', 'name' => 'Clip 1' }]]]
 dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's2' }], 'scenes' => nil })
 dlg_mod.define_singleton_method(:save_segments) { |_list| raise 'hỏng' }
 check 'lưu bị lỗi: giữ hộp thoại mở (không đóng) và báo lỗi', win.can_close == false && $boxes.last.start_with?('Lưu thất bại')

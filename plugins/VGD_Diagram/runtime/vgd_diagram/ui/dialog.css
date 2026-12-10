@@ -391,3 +391,10 @@ details.props-explode>*+*{margin-top:4px}
 [data-motion=rise] .tpl-ico .b{--tf:translateY(5px)}
 [data-motion=lower] .tpl-ico .b{--tf:translateY(-5px)}
 [data-motion=none] .tpl-ico .b{--tf:none}
+
+/* Clip (nhiều đoạn phim): chọn clip + nút thao tác ở dải timeline */
+.tl-clip{display:inline-flex;align-items:center;gap:2px;min-width:0}
+.tl-clip select,.tl-clip input{font-size:11px;padding:1px 4px;max-width:120px;min-width:64px}
+.tl-clip input[hidden],.tl-clip select[hidden]{display:none}
+.tl-bar .tl-clip button{padding:1px 6px}
+#clip-menu button.confirm{color:var(--vgd-danger)}

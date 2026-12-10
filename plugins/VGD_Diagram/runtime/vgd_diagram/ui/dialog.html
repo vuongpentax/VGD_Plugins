@@ -259,6 +259,11 @@
 <section class="timeline" id="timeline" aria-label="Timeline chuyển động">
   <div class="tl-bar">
     <strong class="tl-title" id="tl-title">Chuyển động</strong>
+    <span class="tl-clip" title="Clip: mỗi clip là một đoạn phim riêng (segment và shot riêng), dùng chung danh sách scene">
+      <select id="tl-clip" aria-label="Clip đang mở"></select>
+      <input type="text" id="tl-clip-name" maxlength="60" aria-label="Tên clip" hidden>
+      <button type="button" id="tl-clip-more" aria-haspopup="menu" aria-label="Thao tác clip" title="Clip mới, nhân bản, đổi tên, xóa">⋯</button>
+    </span>
     <button type="button" id="tl-mode" aria-pressed="false" title="Switch View: chuyển giữa timeline Animation (hiệu ứng chuyển động) và quản lý Scene (shot, góc camera)">Switch View</button>
     <button type="button" id="tl-add" class="seg-tool" title="Thêm một segment mới ở cuối timeline">+ Segment</button>
     <button type="button" id="tl-undo" class="seg-tool" disabled title="Bỏ thao tác gần nhất trên timeline">Hoàn tác</button>
@@ -395,6 +400,12 @@
   <li><button type="button" data-act="paste">Dán <kbd>Ctrl + V</kbd></button></li>
   <li><button type="button" data-act="dup">Nhân bản <kbd>Ctrl + D</kbd></button></li>
   <li><button type="button" data-act="del">Xóa <kbd>Delete</kbd></button></li>
+</menu>
+<menu id="clip-menu" class="tl-menu" hidden>
+  <li><button type="button" data-act="add">Clip mới</button></li>
+  <li><button type="button" data-act="dup">Nhân bản clip</button></li>
+  <li><button type="button" data-act="rename">Đổi tên clip</button></li>
+  <li><button type="button" data-act="del">Xóa clip</button></li>
 </menu>
 <footer>
   <span id="status" class="status" role="status" aria-live="polite"></span>

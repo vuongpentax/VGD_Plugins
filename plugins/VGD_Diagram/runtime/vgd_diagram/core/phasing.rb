@@ -67,10 +67,21 @@ module VGD
 
       # Scene: mỗi scene có 'hidden' (nhóm đang ẩn, cùng kiểu thành viên như segment). Dùng lại encode / decode qua trường 'members'.
       # Shot (scene đặt lên timeline) lưu cùng khóa: chỉ giữ trường đã biết, dòng sai bị bỏ.
-      def encode_scenes(scenes, pids_for, shots = [])
+      # Clip (nhiều đoạn phim trong một model, như D5): danh sách { id, name }; segment và shot ghi 'clip' = id. Dữ liệu cũ không có clip = Clip 1 (c1).
+      def encode_scenes(scenes, pids_for, shots = [], clips = [])
         rows = scenes.map { |scene| scene.reject { |k, _| k == 'hidden' }.merge('members' => Array(scene['hidden'])) }
         data = encode(rows, pids_for)
-        { 'format' => FORMAT, 'scenes' => data['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(shots), 'missing' => data['missing'] }
+        { 'format' => FORMAT, 'scenes' => data['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(shots), 'clips' => clean_clips(clips), 'missing' => data['missing'] }
+      end
+
+      def clean_clips(clips)
+        seen = {}
+        Array(clips).map do |clip|
+          next unless clip.is_a?(Hash) && clip['id'].is_a?(String) && !clip['id'].empty? && !seen[clip['id']]
+          seen[clip['id']] = true
+          name = clip['name'].to_s.strip
+          { 'id' => clip['id'], 'name' => name.empty? ? clip['id'] : name[0, 60] }
+        end.compact
       end
 
       def clean_shots(shots)
@@ -80,18 +91,19 @@ module VGD
           next unless numbers.all? { |value| value.is_a?(Numeric) && value.to_f.finite? }
           ease = SHOT_EASES.include?(shot['ease']) ? shot['ease'] : 'ease_in_out'
           motion = SHOT_MOTIONS.include?(shot['motion']) ? shot['motion'] : 'none'
-          { 'id' => shot['id'].to_s, 'scene' => shot['scene'], 'start' => shot['start'], 'duration' => shot['duration'], 'move' => shot['move'], 'ease' => ease, 'motion' => motion }
+          clip = shot['clip'].is_a?(String) && !shot['clip'].empty? ? shot['clip'] : 'c1'
+          { 'id' => shot['id'].to_s, 'scene' => shot['scene'], 'start' => shot['start'], 'duration' => shot['duration'], 'move' => shot['move'], 'ease' => ease, 'motion' => motion, 'clip' => clip }
         end.compact
       end
 
       def decode_scenes(data, resolve)
-        return { 'scenes' => [], 'shots' => [], 'missing' => 0 } if data.nil?
+        return { 'scenes' => [], 'shots' => [], 'clips' => [], 'missing' => 0 } if data.nil?
         unless data.is_a?(Hash) && data['format'] == FORMAT && data['scenes'].is_a?(Array) && (!data.key?('shots') || data['shots'].is_a?(Array))
           raise ArgumentError, 'Dữ liệu Scene trong model không đọc được (định dạng khác phiên bản này).'
         end
         rows = data['scenes'].map { |scene| rename_members(scene, 'hidden', 'members') }
         out = decode({ 'format' => FORMAT, 'segments' => rows }, resolve)
-        { 'scenes' => out['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(data['shots']), 'missing' => out['missing'] }
+        { 'scenes' => out['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(data['shots']), 'clips' => clean_clips(data['clips']), 'missing' => out['missing'] }
       end
 
       def rename_members(row, from, to)

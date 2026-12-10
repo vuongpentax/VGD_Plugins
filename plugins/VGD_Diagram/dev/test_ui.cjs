@@ -3972,6 +3972,56 @@ function check(name, ok) {
     await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
     await page.waitForTimeout(100);
 
+    // Nhiều Clip (như D5): mỗi clip segment và shot riêng, dùng chung scene
+    if ((await sc()).mode === 'scene') await page.locator('#tl-mode').click();
+    check('clip: dữ liệu chưa có clip thì chỉ có Clip 1', (await page.locator('#tl-clip option').count()) === 1 && (await page.locator('#tl-clip option').first().textContent()) === 'Clip 1');
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 's1', name: 'Toàn bộ', start: 0, duration: 1, members: [], lane: 0 },
+      { id: 's1', name: 'Chỉ cánh', start: 0, duration: 2, members: [], lane: 0, clip: 'c2' }] }));
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, clips: [{ id: 'c1', name: 'Toàn cảnh' }, { id: 'c2', name: 'Cận cảnh' }], missing: 0 }), body);
+    await page.waitForTimeout(100);
+    const clipOpts = await page.locator('#tl-clip option').allTextContents();
+    check('clip: đọc danh sách clip từ model, mở clip đầu', clipOpts.join() === 'Toàn cảnh,Cận cảnh' && (await sc()).clip === 'c1');
+    check('clip: timeline chỉ hiện segment và shot của clip đang mở', (await tl()).segments.map((x) => x.name).join() === 'Toàn bộ' && (await tl()).segmentsAll.length === 2 && (await sc()).shots.length === body.shots.length);
+    await page.locator('#tl-clip').selectOption('c2');
+    check('clip: đổi sang Cận cảnh thì thấy segment của nó, làn shot trống, lịch sử Hoàn tác xóa', (await tl()).segments.map((x) => x.name).join() === 'Chỉ cánh' && (await sc()).shots.length === 0 && (await tl()).undo === 0 && (await sc()).shotsAll.length === body.shots.length);
+    await page.locator('#tl-clip-more').click();
+    check('clip: nút ⋯ mở menu 4 mục', await page.locator('#clip-menu').isVisible() && (await page.locator('#clip-menu button').count()) === 4);
+    await page.locator('#clip-menu [data-act="add"]').click();
+    check('clip: Clip mới thêm clip thứ ba trống và mở nó, scene chưa lưu', (await page.locator('#tl-clip option').count()) === 3 && (await sc()).clip === 'c3' && (await tl()).segments.length === 0 && (await sc()).dirty === true);
+    await page.locator('#tl-clip-more').click();
+    await page.locator('#clip-menu [data-act="rename"]').click();
+    check('clip: Đổi tên hiện ô nhập thay ô chọn', await page.locator('#tl-clip-name').isVisible() && !(await page.locator('#tl-clip').isVisible()));
+    await page.locator('#tl-clip-name').fill('Phim chậm');
+    await page.locator('#tl-clip-name').press('Enter');
+    check('clip: Enter lưu tên mới', (await page.locator('#tl-clip option:checked').textContent()) === 'Phim chậm' && await page.locator('#tl-clip').isVisible());
+    await page.locator('#tl-clip-more').click();
+    await page.locator('#clip-menu [data-act="del"]').click();
+    check('clip: Xóa bấm lần đầu chỉ hỏi lại, chưa xóa', (await page.locator('#clip-menu [data-act="del"]').textContent()).indexOf('Bấm lại') === 0 && await page.locator('#clip-menu').isVisible() && (await sc()).clips.length === 3);
+    await page.locator('#clip-menu [data-act="del"]').click();
+    check('clip: bấm lại thì xóa, mở clip liền trước', (await sc()).clips.map((x) => x.id).join() === 'c1,c2' && (await sc()).clip === 'c2' && await page.locator('#clip-menu').isHidden());
+    await page.evaluate(() => { window.__calls = []; });
+    await page.locator('#tl-clip-more').click();
+    await page.locator('#clip-menu [data-act="dup"]').click();
+    check('clip: Nhân bản chép segment sang clip mới, chuyển động chưa lưu', (await sc()).clip === 'c3' && (await tl()).segments.map((x) => x.name).join() === 'Chỉ cánh' && (await tl()).dirty === true);
+    await page.waitForTimeout(450);
+    const unsavedClip = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'unsaved').pop();
+    const unsavedBody = unsavedClip ? JSON.parse(unsavedClip.args[0]) : null;
+    check('clip: hỏi lưu khi đóng gửi đủ mọi clip (kể cả khi lịch sử Hoàn tác đã xóa lúc đổi clip)', !!unsavedBody && unsavedBody.segments.length === 3 && unsavedBody.scenes.clips.length === 3);
+    await page.locator('#tl-save').click();
+    const segSavedClip = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_segments').pop();
+    const segBody = JSON.parse(segSavedClip.args[0]);
+    check('clip: Lưu chuyển động gửi segment của mọi clip, mỗi cái ghi clip của nó', segBody.segments.map((x) => x.clip).sort().join() === 'c1,c2,c3');
+    await page.locator('#tl-mode').click();
+    await page.locator('#tl-shot-save').click();
+    const scSavedClip = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_scenes').pop();
+    const scBody = JSON.parse(scSavedClip.args[0]);
+    check('clip: Lưu scene gửi danh sách clip và shot của mọi clip', scBody.clips.map((x) => x.name).join() === 'Toàn cảnh,Cận cảnh,Cận cảnh (bản sao)' && scBody.shots.length === body.shots.length && scBody.shots.every((x) => x.clip === 'c1'));
+    await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+    await page.waitForTimeout(100);
+    check('clip: đọc lại dữ liệu cũ (không có clip) thì về Clip 1 với đủ shot', (await sc()).clip === 'c1' && (await sc()).clips.length === 1 && (await sc()).shots.length === body.shots.length);
+
     // Video: camera theo shot và nhóm ẩn theo shot (cắt cứng khi shot 3 bắt đầu); quay thời gian thực nên chờ đủ độ dài timeline
     await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
     await page.evaluate(() => {

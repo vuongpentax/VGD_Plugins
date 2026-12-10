@@ -280,6 +280,20 @@ check('shot: chuyển động camera lưu và đọc lại; thiếu hoặc lạ 
   expect(back['shots'].map { |s| s['motion'] } == %w[orbit_left none none])
 end
 
+check('clip: danh sách clip và clip của shot lưu, đọc lại; dữ liệu cũ thiếu clip thì shot về c1, danh sách rỗng') do
+  shots = [{ 'id' => 'sh1', 'scene' => 'sc1', 'start' => 0, 'duration' => 4, 'move' => 2, 'clip' => 'c2' },
+           { 'id' => 'sh2', 'scene' => 'sc1', 'start' => 4, 'duration' => 4, 'move' => 2 }]
+  clips = [{ 'id' => 'c1', 'name' => 'Toàn cảnh' }, { 'id' => 'c2', 'name' => '  ' }, { 'id' => 'c2', 'name' => 'trùng' }, 'rác', { 'name' => 'thiếu id' }]
+  data = VGD::Diagram::Phasing.encode_scenes([{ 'id' => 'sc1', 'name' => 'a', 'hidden' => [] }], ->(_key) { [] }, shots, clips)
+  expect(data['shots'].map { |s| s['clip'] } == %w[c2 c1], data['shots'].inspect)
+  expect(data['clips'] == [{ 'id' => 'c1', 'name' => 'Toàn cảnh' }, { 'id' => 'c2', 'name' => 'c2' }], data['clips'].inspect)
+  back = VGD::Diagram::Phasing.decode_scenes(JSON.parse(JSON.generate(data)), ->(_p) { nil })
+  expect(back['clips'] == data['clips'] && back['shots'].map { |s| s['clip'] } == %w[c2 c1])
+  old = { 'format' => 1, 'scenes' => [], 'shots' => [{ 'id' => 'x', 'scene' => 'sc1', 'start' => 0, 'duration' => 1, 'move' => 1 }] }
+  read = VGD::Diagram::Phasing.decode_scenes(old, ->(_p) { nil })
+  expect(read['clips'] == [] && read['shots'][0]['clip'] == 'c1', read.inspect)
+end
+
 # ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
 check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
   rows = [

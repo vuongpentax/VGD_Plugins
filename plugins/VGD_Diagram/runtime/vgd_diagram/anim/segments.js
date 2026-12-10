@@ -112,6 +112,7 @@
       hinge: HINGES.indexOf(source.hinge) !== -1 ? source.hinge : 'left', // Mở cánh: cạnh bản lề
       openAngle: finiteOr(source.openAngle, 0) >= DOOR_ANGLE_MIN && Number(source.openAngle) <= DOOR_ANGLE_MAX ? Number(source.openAngle) : 90, // Mở cánh: góc mở (độ)
       openFlip: source.openFlip === true,
+      clip: typeof source.clip === 'string' && source.clip ? source.clip : 'c1', // clip chứa segment (nhiều clip trong một model)
       flyDir: FLY_DIRS.indexOf(source.flyDir) !== -1 ? source.flyDir : 'left', // Bay vào / Bay ra: hướng   // Mở cánh: mở vào trong (ngược phía ngoài)
       rotateRandom: source.rotateRandom === true, // chỉ dùng khi có góc cụ thể: mỗi cấu kiện một góc ngẫu nhiên tối đa bằng góc đó
       bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp (Scale bounce của D5)
