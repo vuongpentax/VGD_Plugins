@@ -6,7 +6,7 @@ Bảy đoạn animation ngắn hướng dẫn dùng VGD Center. Mỗi đoạn l�
 
 | File xuất | Mã nguồn | Nội dung | Dài |
 |---|---|---|---|
-| `01-cai-plugin.mp4` | `scene-01-cai-plugin.html` | Cài plugin từ Kho | 25 giây |
+| `01-cai-plugin.mp4` | `scene-01-cai-plugin.html` | Cài plugin từ Kho, kèm nút Cài tất cả ở Tổng quan | 33 giây |
 | `02-cap-nhat-go.mp4` | `scene-02-cap-nhat-go.html` | Cập nhật và gỡ plugin | 25 giây |
 | `03-mo-huong-dan.mp4` | `scene-03-huong-dan.html` | Mở Hướng dẫn của plugin | 15 giây |
 | `04-quan-ly-bat-tat.mp4` | `scene-04-quan-ly-bat-tat.html` | Tab Quản lý: bật/tắt, Nạp ngay | 25 giây |
@@ -86,3 +86,11 @@ Mã dùng chung: `common.js` (sân khấu, camera, con trỏ, chú thích, nhún
 ## Trang hướng dẫn (Pages)
 
 Trang `guides/<id>/` hiển thị khung xem rộng tới 1280 px (danh sách chương nằm ngang phía trên), có nút tạm dừng/phát, thanh tua thời gian và phím tắt (Dấu cách: tạm dừng/phát; mũi tên trái/phải: lùi/tiến 3 giây). Mã điều khiển nằm ở `window.__ctl` trong `common.js` (chỉ bật khi mở với `?play`); quay MP4 (`render.js`) không dùng đoạn này.
+
+## Bản dọc 9:16 cho story (có âm thanh hiệu ứng)
+
+```bash
+node tools/video-huong-dan/render_vertical.js tools/video-huong-dan/scene-01-cai-plugin.html 01-cai-plugin_doc.mp4 30
+```
+
+Quay 1080×1920: phóng cửa sổ plugin vừa chiều rộng, chú thích chữ lớn nằm bên dưới (chừa mép trên và dưới cho giao diện story). Âm thanh tự tổng hợp bằng `sound_fx.py` từ nhật ký từng khung hình: tiếng click khi bấm, tiếng vút khi chuột di chuyển, tiếng quét tần số khi zoom vào hoặc ra. Chỉ có hiệu ứng, không có nhạc. Cần Python 3 có numpy và ffmpeg.
