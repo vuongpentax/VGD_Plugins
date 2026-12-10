@@ -870,7 +870,8 @@
       fov.value = view.camera.fov;
       mouse.value = mouseSpeed;
       eye.value = walkEye / 1000;
-      document.getElementById('cam-fov-value').textContent = Math.round(view.camera.fov) + '°';
+      var fovInput = document.getElementById('cam-fov-input');
+      if (document.activeElement !== fovInput) fovInput.value = String(Math.round(view.camera.fov));
       document.getElementById('cam-mouse-value').textContent = decimal(mouseSpeed, 1) + '×';
       document.getElementById('cam-eye-value').textContent = decimal(walkEye / 1000, 2) + ' m';
     }
@@ -881,6 +882,18 @@
     }
     button.addEventListener('click', function () { setOpen(panel.hidden); });
     fov.addEventListener('input', function () { setFov(fov.value); show(); });
+    // Ô nhập số FOV: Enter hoặc rời ô thì áp dụng; ngoài 15 đến 90 thì đưa về giới hạn gần nhất, không phải số thì giữ góc cũ.
+    var fovInput = document.getElementById('cam-fov-input');
+    function applyFovInput() {
+      var value = Number(String(fovInput.value).replace(',', '.'));
+      if (fovInput.value.trim() !== '' && isFinite(value)) setFov(value);
+      fovInput.blur();
+      show();
+    }
+    fovInput.addEventListener('change', applyFovInput);
+    fovInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); applyFovInput(); }
+    });
     mouse.addEventListener('input', function () { setMouseSpeed(mouse.value); show(); });
     eye.addEventListener('input', function () { setWalkEye(Number(eye.value) * 1000); show(); });
     document.getElementById('cam-reset').addEventListener('click', function () {

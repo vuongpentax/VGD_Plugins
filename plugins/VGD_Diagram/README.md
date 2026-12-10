@@ -1,10 +1,10 @@
-# VGD Diagram 0.19.0-beta.44
+# VGD Diagram 0.19.0-beta.45
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.44, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.45, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
@@ -86,6 +86,11 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.45 (nhập số FOV).** Thay đổi so với 0.19.0-beta.44.
+
+- Bảng Camera: cạnh thanh **Góc nhìn (FOV)** có ô nhập số (độ). Gõ số rồi Enter hoặc rời ô thì áp dụng; ngoài 15 đến 90 thì đưa về giới hạn gần nhất; gõ chữ thì giữ góc cũ.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 821 (nhập 72, nhập 150 thành 90, nhập chữ giữ nguyên). **Chưa xác minh trong SketchUp thật.**
 
 **0.19.0-beta.44 (camera như D5: xoay quanh điểm dưới con trỏ, nút Camera).** Thay đổi so với 0.19.0-beta.43.
 

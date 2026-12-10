@@ -1373,10 +1373,21 @@ function check(name, ok, detail) {
   check('Camera: có nút máy ảnh ở góc khung 3D, bảng đóng sẵn', await page.locator('#cam-btn').isVisible() && await page.locator('#cam-panel').isHidden());
   await page.click('#cam-btn');
   check('Camera: bấm nút thì mở bảng, hiện FOV 35°, tốc độ chuột 1,0×, tầm mắt 1,60 m',
-    await page.locator('#cam-panel').isVisible() && (await page.locator('#cam-fov-value').textContent()) === '35°' && (await page.locator('#cam-mouse-value').textContent()) === '1,0×' && (await page.locator('#cam-eye-value').textContent()) === '1,60 m',
-    JSON.stringify([await page.locator('#cam-fov-value').textContent(), await page.locator('#cam-mouse-value').textContent(), await page.locator('#cam-eye-value').textContent()]));
+    await page.locator('#cam-panel').isVisible() && (await page.locator('#cam-fov-input').inputValue()) === '35' && (await page.locator('#cam-mouse-value').textContent()) === '1,0×' && (await page.locator('#cam-eye-value').textContent()) === '1,60 m',
+    JSON.stringify([await page.locator('#cam-fov-input').inputValue(), await page.locator('#cam-mouse-value').textContent(), await page.locator('#cam-eye-value').textContent()]));
   await page.locator('#cam-fov').fill('60');
-  check('Camera: kéo FOV thì camera đổi góc nhìn và nhớ cho lần sau', (await page.evaluate(() => window.VGD.__debug().fov)) === 60 && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.fov'))) === '60' && (await page.locator('#cam-fov-value').textContent()) === '60°');
+  check('Camera: kéo FOV thì camera đổi góc nhìn và nhớ cho lần sau', (await page.evaluate(() => window.VGD.__debug().fov)) === 60 && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.fov'))) === '60' && (await page.locator('#cam-fov-input').inputValue()) === '60');
+  await page.locator('#cam-fov-input').fill('72');
+  await page.locator('#cam-fov-input').press('Enter');
+  check('Camera: nhập số FOV 72 rồi Enter thì camera đổi theo, thanh kéo khớp', (await page.evaluate(() => window.VGD.__debug().fov)) === 72 && (await page.locator('#cam-fov').inputValue()) === '72');
+  await page.locator('#cam-fov-input').fill('150');
+  await page.locator('#cam-fov-input').press('Enter');
+  check('Camera: nhập FOV quá 90 thì đưa về 90', (await page.evaluate(() => window.VGD.__debug().fov)) === 90 && (await page.locator('#cam-fov-input').inputValue()) === '90');
+  await page.locator('#cam-fov-input').fill('abc');
+  await page.locator('#cam-fov-input').press('Enter');
+  check('Camera: nhập chữ thì giữ góc cũ', (await page.evaluate(() => window.VGD.__debug().fov)) === 90 && (await page.locator('#cam-fov-input').inputValue()) === '90');
+  await page.locator('#cam-fov-input').fill('60');
+  await page.locator('#cam-fov-input').press('Enter');
   await page.locator('#cam-mouse').fill('0.5');
   check('Camera: tốc độ chuột 0,5× được nhớ', (await page.locator('#cam-mouse-value').textContent()) === '0,5×' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.mouse'))) === '0.5');
   await page.keyboard.press('Escape');
