@@ -64,7 +64,6 @@
   var entries = {};       // key -> {input, original, mixed}: ô nhập thứ tự của từng nhóm
   var tree = document.getElementById('tree');
   var status = document.getElementById('status');
-  var saveButton = document.getElementById('save');
   var slider = document.getElementById('explode');
   var sliderValue = document.getElementById('explode-value');
   var playButton = document.getElementById('play');
@@ -97,10 +96,6 @@
   var stepsWrap = document.getElementById('steps-wrap');
   var stepsBox = document.getElementById('steps');
   var unassignedBox = document.getElementById('unassigned');
-  var clickModeButton = document.getElementById('click-mode');
-  var undoButton = document.getElementById('steps-undo');
-  var clearButton = document.getElementById('steps-clear');
-  var reverseButton = document.getElementById('steps-reverse');
   var leaderLayer = document.getElementById('leaders');
   var numbersSwitch = document.getElementById('numbers-switch');
   var numberStyleSelect = document.getElementById('number-style');
@@ -140,15 +135,11 @@
   var exportTransparent = false;             // lần xuất ảnh hiện tại có nền trong suốt không (chỉ PNG)
   var FOLD_KEY = 'vgd.diagram.fold';  // bảng cột trái nào đang gập
   var UNDO_LIMIT = 50;
-  var PICK_HELP = 'Bấm từng cấu kiện theo thứ tự lắp. Giữ Shift để cho cùng bước với cấu kiện vừa bấm.';
   var items = [];         // {node, path}: các nhóm có hình học (có số nhãn), theo thứ tự cây; bảng thứ tự lắp liệt kê đúng các nhóm này
-  var undoStack = [];     // ảnh chụp {values, pending} trước mỗi lần sửa bằng bảng, đề xuất hoặc bấm trên 3D
+  var orderReady = false; // đã có segment của cây hiện tại: được tính số thứ tự từ timeline
   var stepRanks = {};     // key -> số bước hiện tại (1, 2, ...) của nhóm đã có thứ tự
   var pendingScene = null;  // hình học đang nhận từng đợt (model lớn)
   var segPick = false;    // đang bấm cấu kiện trên khung 3D để thêm / bỏ khỏi segment đang chọn
-  var pickMode = false;   // đang đặt thứ tự bằng cách bấm trên khung 3D
-  var lastPicked = null;  // key nhóm vừa bấm (để Shift + bấm cho cùng bước)
-  var dragKey = null;     // key nhóm đang được kéo trong bảng
   var NUMBER_STYLES = ['dot', 'name', 'leader']; // chấm số | nhãn "số. tên" | nhãn có đường dẫn
   var NAME_MAX = 24;      // tên dài hơn thì cắt bớt trên nhãn
   var numberSettings = loadNumberSettings(); // {on, style}: dùng chung cho khung 3D, ảnh và video xuất
@@ -172,10 +163,6 @@
 
   function setViewMessage(text) {
     viewMessage.textContent = text || '';
-  }
-
-  function updateSave() {
-    saveButton.disabled = Object.keys(pending).length === 0;
   }
 
   function clamp(value, low, high) {
@@ -202,7 +189,6 @@
     }
     if (checked === entry.original && !entry.mixed) delete pending[entry.key];
     else pending[entry.key] = checked;
-    updateSave();
     return true;
   }
 
@@ -241,15 +227,14 @@
     order.className = 'order';
     order.setAttribute('aria-label', 'Thứ tự lắp của ' + node.name);
     order.placeholder = node.mixed ? 'nhiều số' : '—';
+    order.readOnly = true; // số thứ tự lấy từ timeline (applyTimelineOrder), không gõ tay
+    order.tabIndex = -1;
+    order.title = 'Số thứ tự lắp theo timeline (sửa thứ tự trên timeline)';
     var original = node.order === null || node.order === undefined ? '' : String(node.order);
     order.value = original;
     var entry = { key: node.key, input: order, original: original, mixed: !!node.mixed };
     entries[node.key] = entry;
     entry.row = row;
-    order.oninput = function () {
-      if (applyOrder(entry, order.value)) setStatus('');
-      renderSteps();
-    };
 
     var badge = null;
     if (node.number) {
@@ -289,8 +274,9 @@
   }
 
   // ---------- Bảng thứ tự lắp ----------
-  // Thứ tự lắp là MỘT dãy chung cho mọi nhóm có hình học; nhóm cùng số là cùng một bước. Nguồn dữ liệu duy nhất là các ô nhập
-  // trong cây (entries): bảng, kéo thả và bấm trên 3D chỉ đọc và ghi các ô đó, nên luôn khớp với thẻ Cây.
+  // Thứ tự lắp là MỘT dãy chung cho mọi nhóm có hình học; nhóm cùng số là cùng một bước. Từ 0.19.0-beta.42 số lấy từ timeline
+  // (như D5, timeline là nơi duy nhất định thứ tự): applyTimelineOrder ghi số vào các ô (chỉ đọc) trong cây (entries); bảng
+  // Thứ tự lắp chỉ hiển thị. Số ghi vào model cùng lúc với Lưu chuyển động (save_segments nhận thêm orders).
 
   function collectItems(nodes, path, out) {
     nodes.forEach(function (node) {
@@ -322,135 +308,54 @@
     return { steps: Object.keys(byOrder).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return byOrder[k]; }) };
   }
 
-  function takeSnapshot() {
-    var values = {};
-    Object.keys(entries).forEach(function (key) { values[key] = entries[key].input.value; });
-    return { values: values, pending: Object.assign({}, pending) };
+  // Segment quyết định số: clip đầu tiên trong danh sách (các clip khác chỉ để làm video).
+  function numberingSegments() {
+    var first = clips[0] ? clips[0].id : activeClip;
+    return first === activeClip ? segments : segOther.filter(function (seg) { return seg.clip === first; });
   }
 
-  function pushUndo(snapshot) {
-    undoStack.push(snapshot);
-    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
-  }
-
-  function markEntry(entry) {
-    entry.input.classList.toggle('invalid', checkOrder(entry.input.value) === null);
-    entry.input.classList.toggle('changed', Object.prototype.hasOwnProperty.call(pending, entry.key));
-  }
-
-  // Ghi các bước vào ô nhập (đánh lại số 1, 2, 3... liên tục; nhóm ngoài các bước thì để trống). Trả về true nếu có gì đổi.
-  function commitModel(model, clearMixed) {
-    var steps = model.steps.filter(function (keys) { return keys.length > 0; });
+  // Tính số thứ tự từ timeline (VGDTimeline.orderSteps) và ghi vào ô của cây; khác số đang lưu thì vào pending (chờ Lưu chuyển động).
+  // Chỉ chạy khi segment của cây hiện tại đã về (orderReady) và đọc được. Trả về số cấu kiện có số khác số đang lưu.
+  function applyTimelineOrder() {
+    if (!orderReady || segBlocked || items.length === 0) return 0;
     var desired = {};
-    steps.forEach(function (keys, i) { keys.forEach(function (key) { desired[key] = String(i + 1); }); });
-    var snapshot = takeSnapshot();
-    var writes = items.filter(function (item) {
-      var key = item.node.key;
-      var want = desired[key] === undefined ? '' : desired[key];
-      var mixedClear = clearMixed && want === '' && entries[key].mixed && !Object.prototype.hasOwnProperty.call(pending, key);
-      return snapshot.values[key] !== want || mixedClear;
+    VGDTimeline.orderSteps(numberingSegments())
+      .map(function (keys) { return keys.filter(function (key) { return itemIndex(key) !== -1; }); })
+      .filter(function (keys) { return keys.length > 0; })
+      .forEach(function (keys, i) { keys.forEach(function (key) { desired[key] = String(i + 1); }); });
+    var changed = false;
+    items.forEach(function (item) {
+      var entry = entries[item.node.key];
+      if (!entry) return;
+      var want = desired[item.node.key] || '';
+      if (entry.input.value === want && (want !== '' || !entry.mixed || pending.hasOwnProperty(entry.key))) return;
+      entry.input.value = want;
+      applyOrder(entry, want);
+      changed = true;
     });
-    if (writes.length === 0) return false;
-    pushUndo(snapshot);
-    writes.forEach(function (item) {
-      var key = item.node.key;
-      var text = desired[key] === undefined ? '' : desired[key];
-      entries[key].input.value = text;
-      applyOrder(entries[key], text);
-    });
-    renderSteps();
-    return true;
+    if (changed) renderSteps();
+    return Object.keys(pending).length;
   }
 
-  function undoSteps() {
-    var snapshot = undoStack.pop();
-    if (!snapshot) return;
-    Object.keys(entries).forEach(function (key) { entries[key].input.value = snapshot.values[key]; });
-    pending = snapshot.pending;
-    Object.keys(entries).forEach(function (key) { markEntry(entries[key]); });
-    updateSave();
-    renderSteps();
-  }
-
-  function sortByTree(keys) {
-    keys.sort(function (a, b) { return itemIndex(a) - itemIndex(b); });
-  }
-
-  function removeFromModel(model, key) {
-    model.steps.forEach(function (keys) {
-      var at = keys.indexOf(key);
-      if (at !== -1) keys.splice(at, 1);
+  function pendingOrderList() {
+    return Object.keys(pending).map(function (key) {
+      var value = pending[key];
+      return { key: Number(key), order: value === '' ? null : Number(value) };
     });
   }
 
-  function stepIndexOfKey(model, key) {
-    for (var i = 0; i < model.steps.length; i++) if (model.steps[i].indexOf(key) !== -1) return i;
-    return -1;
+  // Sau khi gửi lưu: số đang hiện thành số đã lưu (không đọc lại cây từ Ruby để khỏi mất thay đổi scene chưa lưu).
+  function markOrdersSaved() {
+    Object.keys(pending).forEach(function (key) {
+      var entry = entries[key];
+      if (!entry) return;
+      entry.original = pending[key];
+      entry.mixed = false;
+      entry.input.placeholder = '—';
+      entry.input.classList.remove('changed');
+    });
+    pending = {};
   }
-
-  // Các thao tác trên bảng. Mỗi thao tác dựng lại các bước từ ô nhập, sửa, rồi ghi lại.
-  var stepOps = {
-    join: function (key, stepIndex) {      // thả vào thẻ một bước: cùng bước
-      var model = currentModel();
-      var target = model.steps[stepIndex];
-      if (!target || target.indexOf(key) !== -1) return;
-      removeFromModel(model, key);
-      target.push(key);
-      sortByTree(target);
-      commitModel(model);
-    },
-    newStep: function (key, gapIndex) {    // thả vào khe giữa các bước: bước mới ở đó
-      var model = currentModel();
-      var before = model.steps[gapIndex] || null;
-      removeFromModel(model, key);
-      model.steps.splice(before ? model.steps.indexOf(before) : model.steps.length, 0, [key]);
-      commitModel(model);
-    },
-    unassign: function (key) {
-      var model = currentModel();
-      removeFromModel(model, key);
-      commitModel(model);
-    },
-    move: function (stepIndex, delta) {
-      var model = currentModel();
-      var other = stepIndex + delta;
-      if (other < 0 || other >= model.steps.length) return;
-      var held = model.steps[stepIndex];
-      model.steps[stepIndex] = model.steps[other];
-      model.steps[other] = held;
-      commitModel(model);
-    },
-    mergeUp: function (stepIndex) {
-      var model = currentModel();
-      if (stepIndex < 1 || stepIndex >= model.steps.length) return;
-      var merged = model.steps[stepIndex - 1].concat(model.steps[stepIndex]);
-      sortByTree(merged);
-      model.steps.splice(stepIndex - 1, 2, merged);
-      commitModel(model);
-    },
-    split: function (key) {                // tách một nhóm ra bước riêng ngay sau bước cũ
-      var model = currentModel();
-      var at = stepIndexOfKey(model, key);
-      if (at === -1 || model.steps[at].length < 2) return;
-      removeFromModel(model, key);
-      model.steps.splice(at + 1, 0, [key]);
-      commitModel(model);
-    },
-    append: function (key) {               // thêm vào cuối thành bước mới
-      var model = currentModel();
-      removeFromModel(model, key);
-      model.steps.push([key]);
-      commitModel(model);
-    },
-    reverse: function () {                 // đảo cả dãy bước: bước đầu thành bước cuối; nhóm chưa có thứ tự giữ nguyên
-      var model = currentModel();
-      model.steps.reverse();
-      commitModel(model);
-    },
-    clear: function () {
-      commitModel({ steps: [] }, true);
-    }
-  };
 
   function miniButton(className, text, label, onclick, disabled) {
     var button = document.createElement('button');
@@ -464,50 +369,14 @@
     return button;
   }
 
-  // Cho một phần tử nhận thả: tô viền khi kéo qua, gọi onDrop(key) khi thả.
-  function bindDrop(element, onDrop) {
-    element.addEventListener('dragover', function (event) {
-      if (dragKey === null) return;
-      event.preventDefault();
-      element.classList.add('over');
-    });
-    element.addEventListener('dragleave', function (event) {
-      if (!element.contains(event.relatedTarget)) element.classList.remove('over');
-    });
-    element.addEventListener('drop', function (event) {
-      event.preventDefault();
-      element.classList.remove('over');
-      var key = dragKey;
-      dragKey = null;
-      stepsBox.classList.remove('dragging');
-      if (key !== null) onDrop(key);
-    });
-  }
-
   function stepRow(item, controls) {
     var node = item.node;
     var row = document.createElement('div');
     row.className = 'step-row';
     row.setAttribute('data-key', String(node.key));
-    row.draggable = true;
     row.title = item.path ? item.path + ' › ' + node.name : node.name;
-    row.addEventListener('dragstart', function (event) {
-      dragKey = node.key;
-      event.dataTransfer.setData('text/plain', String(node.key));
-      event.dataTransfer.effectAllowed = 'move';
-      stepsBox.classList.add('dragging');
-    });
-    row.addEventListener('dragend', function () {
-      dragKey = null;
-      stepsBox.classList.remove('dragging');
-      Array.prototype.forEach.call(stepsWrap.querySelectorAll('.over'), function (el) { el.classList.remove('over'); });
-    });
     row.onmouseenter = function () { highlight(idsOf(node)); };
     row.onmouseleave = function () { highlight(null); };
-    var grip = document.createElement('span');
-    grip.className = 'step-grip';
-    grip.setAttribute('aria-hidden', 'true');
-    grip.textContent = '⋮⋮';
     var badge = document.createElement('span');
     badge.className = 'step-badge';
     badge.textContent = String(node.number);
@@ -518,18 +387,9 @@
     var count = document.createElement('span');
     count.className = 'count';
     count.textContent = node.count > 1 ? '× ' + node.count : '';
-    row.append(grip, badge, name, count);
+    row.append(badge, name, count);
     controls.forEach(function (control) { row.append(control); });
     return row;
-  }
-
-  function stepGap(index) {
-    var gap = document.createElement('div');
-    gap.className = 'step-gap';
-    gap.setAttribute('data-gap', String(index));
-    gap.title = 'Thả vào đây để tạo bước mới';
-    bindDrop(gap, function (key) { stepOps.newStep(key, index); });
-    return gap;
   }
 
   function stepCard(keys, index, total) {
@@ -541,31 +401,9 @@
     var title = document.createElement('span');
     title.className = 'step-title';
     title.textContent = 'Bước ' + (index + 1);
-    head.draggable = true;
-    head.title = 'Kéo cả bước này thả vào timeline';
-    head.addEventListener('dragstart', function (event) {
-      dragStep = index + 1;
-      event.dataTransfer.setData('text/plain', 'Bước ' + (index + 1));
-      event.dataTransfer.effectAllowed = 'copy';
-    });
-    head.addEventListener('dragend', function () {
-      dragStep = null;
-      tlLanes.classList.remove('drop-over');
-    });
-    head.append(title,
-      miniButton('step-to-timeline', '→ TL', 'Đưa cả Bước ' + (index + 1) + ' vào cuối timeline', function () { segAddStepToEnd(index + 1); }),
-      miniButton('step-up', '▲', 'Đưa bước ' + (index + 1) + ' lên trước', function () { stepOps.move(index, -1); }, index === 0),
-      miniButton('step-down', '▼', 'Đưa bước ' + (index + 1) + ' xuống sau', function () { stepOps.move(index, 1); }, index === total - 1),
-      miniButton('step-merge', 'Gộp lên', 'Gộp bước ' + (index + 1) + ' vào bước trên', function () { stepOps.mergeUp(index); }, index === 0));
+    head.append(title);
     card.append(head);
-    keys.forEach(function (key) {
-      var item = items[itemIndex(key)];
-      var controls = [];
-      if (keys.length > 1) controls.push(miniButton('step-split', 'Tách', 'Tách ' + item.node.name + ' ra bước riêng', function () { stepOps.split(key); }));
-      controls.push(miniButton('step-remove', '✕', 'Bỏ thứ tự của ' + item.node.name, function () { stepOps.unassign(key); }));
-      card.append(stepRow(item, controls));
-    });
-    bindDrop(card, function (key) { stepOps.join(key, index); });
+    keys.forEach(function (key) { card.append(stepRow(items[itemIndex(key)], [])); });
     return card;
   }
 
@@ -587,10 +425,8 @@
         mixed.textContent = 'nhiều số';
         controls.push(mixed);
       }
-      controls.push(miniButton('step-add', '+', 'Thêm ' + item.node.name + ' vào cuối thành bước mới', function () { stepOps.append(item.node.key); }));
       card.append(stepRow(item, controls));
     });
-    bindDrop(card, function (key) { stepOps.unassign(key); });
     return card;
   }
 
@@ -598,10 +434,6 @@
     var model = currentModel();
     stepRanks = {};
     model.steps.forEach(function (keys, i) { keys.forEach(function (key) { stepRanks[key] = i + 1; }); });
-    undoButton.disabled = undoStack.length === 0;
-    clearButton.disabled = items.length === 0;
-    reverseButton.disabled = model.steps.length < 2;
-    clickModeButton.disabled = items.length === 0;
     stepsBox.textContent = '';
     unassignedBox.textContent = '';
     if (items.length === 0) {
@@ -611,12 +443,10 @@
       stepsBox.append(empty);
       return;
     }
-    stepsBox.append(stepGap(0));
     model.steps.forEach(function (keys, i) {
-      stepsBox.append(stepCard(keys, i, model.steps.length), stepGap(i + 1));
+      stepsBox.append(stepCard(keys, i, model.steps.length));
     });
     unassignedBox.append(unassignedCard(items.filter(function (item) { return stepRanks[item.node.key] === undefined; })));
-    updateStepSync();
   }
 
   // Hai bảng ở cột trái xếp dọc, mỗi bảng gập được bằng tiêu đề. Trạng thái gập nhớ trong localStorage.
@@ -644,27 +474,13 @@
     } catch (e) { return {}; }
   }
 
-  // ---------- Đặt thứ tự bằng cách bấm trên khung 3D ----------
-
-  function setPickMode(on) {
-    if (on && segPick) setSegPick(false);
-    pickMode = !!on;
-    lastPicked = null;
-    clickModeButton.setAttribute('aria-pressed', String(pickMode));
-    stage.classList.toggle('picking', pickMode);
-    highlight(null);
-    setViewMessage(pickMode ? PICK_HELP : '');
-    if (view) updateLabels();
-  }
-
   // Chọn cấu kiện cho segment bằng cách bấm trên khung 3D: bấm cấu kiện chưa có thì thêm, đã có thì bỏ.
   function setSegPick(on) {
     on = !!on && !!segSelectedObject() && segSelectedIds().length === 1;
-    if (on && pickMode) setPickMode(false);
     segPick = on;
     var button = document.getElementById('tl-pick3d');
     button.setAttribute('aria-pressed', String(on));
-    stage.classList.toggle('picking', on || pickMode);
+    stage.classList.toggle('picking', on);
     highlight(null);
     setViewMessage(on ? 'Bấm cấu kiện trên khung 3D để thêm vào hoặc bỏ khỏi segment đang chọn.' : '');
   }
@@ -818,29 +634,6 @@
   function itemOfPart(part) {
     if (!part || part.id === null || part.id === undefined) return null;
     return items.filter(function (item) { return item.node.ids.indexOf(part.id) !== -1; })[0] || null;
-  }
-
-  function pickAt(event) {
-    var part = partAtPointer(event);
-    if (!part) return;
-    var item = itemOfPart(part);
-    if (!item) {
-      setStatus('Cấu kiện này không có trong cây nên không đặt thứ tự được.', true);
-      return;
-    }
-    var key = item.node.key;
-    var model = currentModel();
-    var join = event.shiftKey && lastPicked !== null && lastPicked !== key ? model.steps[stepIndexOfKey(model, lastPicked)] : null;
-    removeFromModel(model, key);
-    if (join) {
-      join.push(key);
-      sortByTree(join);
-    } else {
-      model.steps.push([key]);
-    }
-    commitModel(model);
-    lastPicked = key;
-    setStatus('Bước ' + stepRanks[key] + ': ' + item.node.name + '.');
   }
 
   function hoverPick(event) {
@@ -1092,7 +885,7 @@
         drag.y = event.clientY;
       } else if (press) {
         if (Math.hypot(event.clientX - press.startX, event.clientY - press.startY) > 4) press.moved = true;
-      } else if (pickMode || segPick) {
+      } else if (segPick) {
         hoverPick(event);
       }
     });
@@ -1117,8 +910,7 @@
       } else if (event.button === 0) {
         var finished = press;
         press = null;
-        if (pickMode && finished && !finished.moved) pickAt(event); // bấm (không kéo) thì đặt thứ tự
-        else if (segPick && finished && !finished.moved) segPickAt(event);
+        if (segPick && finished && !finished.moved) segPickAt(event);
       }
     });
     canvas.addEventListener('pointercancel', function () { drag = null; press = null; rdrag = null; rightDown = false; });
@@ -1734,8 +1526,7 @@
     var points = [];
     labels.forEach(function (item) {
       var visible = false;
-      // Khi đang bấm đặt thứ tự trên 3D, nhãn là số BƯỚC và chỉ hiện ở nhóm đã có bước.
-      var shownNumber = pickMode ? stepRanks[item.key] : item.number;
+      var shownNumber = item.number;
       if (numberSettings.on && shownNumber !== undefined && !isPartHidden(item.part)) {
         anchor.copy(item.part.mesh.position).project(view.camera);
         visible = anchor.z > -1 && anchor.z < 1;
@@ -1902,7 +1693,6 @@
     fillPartSelect();
     updatePositions();
     rebuildLabels();
-    if (pickMode) setViewMessage(PICK_HELP);
   }
 
   // Vị trí t của một cấu kiện: 1 = đang tách hết, 0 = đã lắp. Khi phát lắp ráp thì theo thứ tự.
@@ -3644,7 +3434,6 @@
   var segSel = [];          // mọi id đang chọn (chọn nhiều); luôn chứa segSelected khi có
   var segClipboard = null;  // các segment vừa cắt hoặc sao chép (mảng)
   var segMarquee = null;    // khung quét chọn đang kéo
-  var dragStep = null;      // số bước đang kéo từ bảng Thứ tự lắp sang timeline
   var segUndo = [];         // các danh sách cũ trước mỗi thao tác
   var segDirty = false;     // có thay đổi chưa lưu
   var segBlocked = false;   // dữ liệu trong model không đọc được: không cho lưu đè
@@ -3717,8 +3506,7 @@
   var tlButtons = {
     add: document.getElementById('tl-add'), undo: document.getElementById('tl-undo'), copy: document.getElementById('tl-copy'),
     cut: document.getElementById('tl-cut'), paste: document.getElementById('tl-paste'), dup: document.getElementById('tl-dup'),
-    del: document.getElementById('tl-del'), save: document.getElementById('tl-save'), solo: document.getElementById('tl-solo'),
-    sync: document.getElementById('tl-sync')
+    del: document.getElementById('tl-del'), save: document.getElementById('tl-save'), solo: document.getElementById('tl-solo')
   };
 
   function snapTime(value) {
@@ -4056,7 +3844,7 @@
     tlButtons.dup.disabled = count === 0;
     tlButtons.del.disabled = count === 0;
     tlButtons.paste.disabled = !segClipboard;
-    tlButtons.save.disabled = !segDirty || segBlocked;
+    tlButtons.save.disabled = !(segDirty || Object.keys(pending).length > 0) || segBlocked;
     tlButtons.solo.disabled = count !== 1 || !view;
     tlPreview.disabled = tlButtons.solo.disabled;
   }
@@ -4073,6 +3861,7 @@
       unsavedTimer = null;
       var data = {
         segments: segDirty && (segUndo.length > 0 || segTouched) ? allSegments() : null,
+        orders: segDirty && (segUndo.length > 0 || segTouched) ? pendingOrderList() : null,
         scenes: scDirty && (scUndo.length > 0 || scTouched) ? { scenes: scenes, shots: allShots(), clips: clips } : null
       };
       var text = JSON.stringify(data);
@@ -4111,6 +3900,7 @@
     if (clock.solo && !VGDTimeline.find(segments, clock.solo)) { clock.solo = null; clock.running = false; } // segment đang solo bị xóa
     if (!hasTimeline() && clock.active) leaveClock();
     else clock.t = Math.min(clock.t, timelineSeconds());
+    applyTimelineOrder(); // số thứ tự lắp theo timeline (trước khi bật / khóa nút Lưu chuyển động)
     renderInspector();
     updateTimelineButtons();
     updatePlayButton();
@@ -4119,24 +3909,8 @@
       : (segBlocked ? 'Không lưu được: dữ liệu trong model cần kiểm tra.'
         : segments.length + ' segment' + (segSel.length > 1 ? ' · chọn ' + segSel.length : '') + (segDirty ? ' · có thay đổi chưa lưu' : ''));
     tlInfo.title = tlInfo.textContent;
-    updateStepSync();
     updateShotButtons();
     renderShotInspector();
-  }
-
-  // So timeline với bảng Thứ tự lắp: đánh dấu segment lệch và bật nút Cập nhật từ thứ tự. Gọi khi vẽ timeline và khi bảng thứ tự đổi.
-  function updateStepSync() {
-    if (!tlButtons || !tlButtons.sync) return;
-    var status = VGDTimeline.stepStatus(segments, currentModel().steps);
-    var stale = status.mismatched.map(function (entry) { return entry.id; });
-    Array.prototype.forEach.call(tlLanes.querySelectorAll('.tl-seg'), function (block) {
-      block.classList.toggle('stale', stale.indexOf(block.dataset.id) !== -1);
-    });
-    tlButtons.sync.disabled = stale.length === 0;
-    tlButtons.sync.textContent = 'Cập nhật từ thứ tự' + (stale.length ? ' (' + stale.length + ')' : '');
-    tlButtons.sync.title = stale.length
-      ? stale.length + ' segment không còn giống thứ tự lắp (viền nét đứt). Bấm để lấy lại cấu kiện theo bảng Thứ tự lắp; thời gian, làn và mẫu chuyển động giữ nguyên.'
-      : 'Timeline đang khớp bảng Thứ tự lắp.';
   }
 
   function segAdd() {
@@ -4228,12 +4002,35 @@
 
   // Lưu: chỉ ghi khi người dùng bấm. Ruby ghi trong một thao tác và báo số cấu kiện bị bỏ.
   function segSave() {
-    if (segBlocked || !segDirty) return;
-    send('save_segments', { segments: allSegments() });
+    if (segBlocked || !(segDirty || Object.keys(pending).length > 0)) return;
+    send('save_segments', { segments: allSegments(), orders: pendingOrderList() });
+    markOrdersSaved();
     segDirty = false;
     segTouched = false;
     renderTimeline();
     setStatus('Đang lưu chuyển động vào model...');
+  }
+
+  // Đề xuất thứ tự (Ruby tính: từ dưới lên, cùng độ cao cùng bước) thành timeline mới của clip đầu tiên: mỗi bước một segment,
+  // mỗi bước một làn như lúc tạo từ thứ tự cũ. Thay timeline cũ của clip đó trong một thao tác (Hoàn tác được).
+  function suggestTimeline(changes) {
+    if (segBlocked) return setStatus('Không tạo được timeline: dữ liệu chuyển động trong model cần kiểm tra.', true);
+    var byOrder = {};
+    changes.forEach(function (change) {
+      if (change.order && itemIndex(change.key) !== -1) (byOrder[change.order] = byOrder[change.order] || []).push(change.key);
+    });
+    var steps = Object.keys(byOrder).map(Number).sort(function (a, b) { return a - b; }).map(function (order) {
+      return byOrder[order].sort(function (a, b) { return itemIndex(a) - itemIndex(b); });
+    });
+    if (steps.length === 0) return setStatus('Không có cấu kiện nào để đề xuất thứ tự.', true);
+    var first = clips[0].id;
+    if (activeClip !== first) openClip(first);
+    segSelected = null;
+    segSel = [];
+    segCommit(VGDSegments.fromLegacySteps(steps, timing()).map(function (seg, lane) {
+      return Object.assign({}, seg, { lane: lane, clip: first });
+    }));
+    setStatus('Đã tạo ' + steps.length + ' segment theo thứ tự đề xuất (từ dưới lên, cùng độ cao cùng bước) cho ' + clips[0].name + '. Dùng Hoàn tác để lấy lại timeline cũ; bấm Lưu chuyển động để ghi.');
   }
 
   // Nhận segment từ Ruby. Lần đầu (chưa có dữ liệu trong model) tạo segment từ các bước hiện có, mỗi bước một làn.
@@ -4255,14 +4052,18 @@
     }
     segments = list.filter(function (seg) { return seg.clip === activeClip; });
     segOther = list.filter(function (seg) { return seg.clip !== activeClip; });
+    orderReady = true;
     ensureClips();
+    renderTimeline();
+    var differs = Object.keys(pending).length;
     if (lostEdits) setStatus('Làm mới: bỏ các thay đổi chuyển động chưa lưu (đọc lại từ model).', true);
     else if (data.missing) setStatus('Bỏ qua ' + data.missing + ' cấu kiện không còn trong model.', true);
-    renderTimeline();
+    else if (differs) setStatus('Số thứ tự lắp theo timeline khác số đang lưu ở ' + differs + ' cấu kiện. Bấm Lưu chuyển động để ghi số mới; chưa lưu thì model giữ số cũ.', true);
   }
 
   function segBlock(message) {
     segBlocked = true;
+    orderReady = false;
     segments = [];
     segOther = [];
     renderClips();
@@ -4418,46 +4219,6 @@
     renderTimeline();
   });
 
-  // Kéo bước từ bảng Thứ tự lắp thả vào timeline: một segment cho cả bước, đặt đúng chỗ thả (chỗ bị chiếm thì sang làn trống gần nhất).
-  function segAddStepAt(step, time, lane) {
-    var keys = (currentModel().steps[step - 1] || []).slice();
-    if (keys.length === 0) return setStatus('Bước ' + step + ' không còn cấu kiện.', true);
-    var result = VGDTimeline.addStep(segments, keys, time, lane, step);
-    segCommit(result.segments);
-    segSelect(result.id);
-    setStatus('Đã đưa Bước ' + step + ' (' + keys.length + ' cấu kiện) vào timeline, làn ' + (result.lane + 1) + (result.lane !== lane ? ' (làn ' + (lane + 1) + ' đã có segment)' : '') + '.');
-  }
-
-  function segAddStepToEnd(step) {
-    segAddStepAt(step, VGDTimeline.timelineEnd(segments), 0);
-  }
-
-  tlLanes.addEventListener('dragover', function (event) {
-    if (dragStep === null) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-    tlLanes.classList.add('drop-over');
-  });
-  tlLanes.addEventListener('dragleave', function (event) {
-    if (!tlLanes.contains(event.relatedTarget)) tlLanes.classList.remove('drop-over');
-  });
-  tlLanes.addEventListener('drop', function (event) {
-    tlLanes.classList.remove('drop-over');
-    if (dragStep === null) return;
-    event.preventDefault();
-    var step = dragStep;
-    dragStep = null;
-    var at = lanePoint(event);
-    segAddStepAt(step, Math.max(0, snapTime(at.time)), at.lane);
-  });
-
-  function segSync() {
-    var result = VGDTimeline.syncSteps(segments, currentModel().steps);
-    if (result.updated === 0) return setStatus(result.gone ? result.gone + ' segment thuộc bước không còn nữa: giữ nguyên, bạn có thể xóa.' : 'Timeline đã khớp bảng Thứ tự lắp.');
-    segCommit(result.segments);
-    setStatus('Đã cập nhật ' + result.updated + ' segment theo thứ tự lắp' + (result.gone ? '; ' + result.gone + ' segment thuộc bước không còn nữa được giữ nguyên.' : '.'));
-  }
-  tlButtons.sync.addEventListener('click', segSync);
   // Alt + cuộn chuột: thu phóng trục thời gian (như D5); thời điểm dưới con trỏ đứng yên.
   tlScroll.addEventListener('wheel', function (event) {
     if (!event.altKey) return;
@@ -5814,12 +5575,10 @@
     onTree: function (data) {
       pending = {};
       entries = {};
-      undoStack = [];
-      lastPicked = null;
       hiddenKeys = {}; // đổi món hoặc làm mới: khóa nhóm cũ không còn nghĩa
       lockedKeys = {};
       hiddenTags = {};
-      updateSave();
+      orderReady = false; // số thứ tự chỉ tính lại từ timeline sau khi nhận segment của cây mới (onSegments)
       tree.textContent = '';
       var nodes = data.nodes || [];
       treeNodes = nodes;
@@ -5867,17 +5626,7 @@
       scBlock(data.message);
     },
     onSuggested: function (data) {
-      var count = 0;
-      var snapshot = takeSnapshot();
-      (data.changes || []).forEach(function (change) {
-        var entry = entries[change.key];
-        if (!entry) return;
-        entry.input.value = String(change.order);
-        if (applyOrder(entry, entry.input.value)) count += 1;
-      });
-      if (count > 0) pushUndo(snapshot);
-      renderSteps();
-      setStatus('Đã đề xuất thứ tự cho ' + count + ' nhóm: một dãy chung từ dưới lên, cùng độ cao thì cùng bước. Kiểm tra (hoặc sửa ở thẻ Thứ tự lắp) rồi bấm Lưu thứ tự.');
+      suggestTimeline(data.changes || []);
     },
     onExport: function (data) {
       exportImages(data.format || 'png');
@@ -5927,16 +5676,6 @@
   window.VGD.checkDiagram = function () {
     var warnings = diagramWarnings();
     setStatus(warnings.length ? 'Cảnh báo: ' + warnings.join(' ') : 'Không có cảnh báo.', warnings.length > 0);
-  };
-  window.VGD.saveOrders = function () {
-    var items = Object.keys(pending).map(function (key) {
-      var value = pending[key];
-      return { key: Number(key), order: value === '' ? null : Number(value) };
-    });
-    if (items.length === 0) return;
-    send('save_orders', { changes: items });
-    pending = {};
-    updateSave();
   };
   window.VGD.play = togglePlay;
 
@@ -6164,11 +5903,7 @@
   rtabSettings.addEventListener('click', function () { setRightTab('settings', true); });
   tabTree.addEventListener('click', function () { setObjectTab('tree', true); });
   tabSteps.addEventListener('click', function () { setObjectTab('steps', true); });
-  clickModeButton.addEventListener('click', function () { setPickMode(!pickMode); });
   document.getElementById('tl-pick3d').addEventListener('click', function () { setSegPick(!segPick); });
-  undoButton.addEventListener('click', undoSteps);
-  clearButton.addEventListener('click', function () { stepOps.clear(); });
-  reverseButton.addEventListener('click', function () { stepOps.reverse(); });
   setObjectTab(savedPanels().object_tab === 'steps' ? 'steps' : 'tree', false);
   setRightTab(savedPanels().right_tab === 'template' ? 'template' : 'settings', false);
   setFreeCamera(savedPanels().free_camera === true, false);

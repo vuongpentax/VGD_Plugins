@@ -1,8 +1,18 @@
-# VGD Diagram 0.19.0-beta.41
+# VGD Diagram 0.19.0-beta.42
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.42 (số thứ tự lắp lấy theo timeline, như D5).** Thay đổi so với 0.19.0-beta.41.
+
+- **Timeline là nơi duy nhất định thứ tự lắp.** Mỗi segment "đi vào" (Rơi xuống, Nâng lên, Gom vào, Bay vào, Trượt, Theo Tách rời) là một bước; segment bắt đầu sớm hơn có số nhỏ hơn, bắt đầu cùng lúc thì làn trên trước; mọi cấu kiện trong một segment chung số. Segment rời đi, Mở / Đóng cánh và Phóng vào không tạo số. Cấu kiện nằm trong nhiều segment lấy lần đi vào sớm nhất; cấu kiện không có trên timeline thì chưa có số.
+- **Clip đầu tiên** trong danh sách quyết định số; các clip khác chỉ để làm video.
+- **Số đổi ngay khi sửa timeline** (dời, thêm, xóa segment, Hoàn tác), và được **ghi vào model khi bấm Lưu chuyển động** (cùng lúc với segment). Sơ đồ SVG, CSV, ảnh, Phát lắp ráp đọc số đã lưu như trước.
+- **Bảng Thứ tự lắp chỉ để xem** (có ghi chú), ô số trong cây chỉ đọc. Đã bỏ: nút Lưu thứ tự, Bấm trên 3D, Hoàn tác / Đảo thứ tự / Xóa hết của bảng, kéo thả trong bảng, kéo bước sang timeline, nút Cập nhật từ thứ tự.
+- **Đề xuất thứ tự** nay tạo timeline mới cho clip đầu (mỗi bước một segment, mỗi bước một làn), thay timeline cũ của clip đó; dùng Hoàn tác để lấy lại.
+- **Model cũ:** chưa có timeline thì timeline được tạo từ thứ tự cũ (số không đổi). Đã có timeline mà số lệch thì thanh trạng thái báo số cấu kiện bị lệch; model giữ số cũ cho tới khi bạn bấm Lưu chuyển động. ⚠️ Số trên sơ đồ / ảnh có thể khác bản đã gửi trước đây.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 101 (cách đánh số từ timeline; bỏ test kéo bước / đồng bộ cũ), `dev/test_tree.rb` 68, `dev/test_reload.rb` 34 (đóng hộp thoại lưu kèm số), `dev/test_ui.cjs` 792 (số theo timeline, lưu kèm số, Hoàn tác, clip đầu, Đề xuất tạo segment; bỏ các test sửa bảng cũ). **Chưa xác minh trong SketchUp thật:** ghi số lên cấu kiện khi Lưu chuyển động (một hay hai bước Ctrl+Z trong SketchUp), model cũ có số lệch.
 
 **0.19.0-beta.41 (nhiều Clip trong một model, như Clip của D5).** Thay đổi so với 0.19.0-beta.40.
 

@@ -956,79 +956,6 @@ check('chọn nhiều: tìm segment trong khung quét theo thời gian và làn 
   assert.strictEqual(pick(6, 2, 1, 0), pick(2, 6, 0, 1), 'khung quét kéo ngược vẫn đúng');
 });
 
-// ---- Thả bước vào timeline ----
-check('thả bước: tạo một segment chứa cả bước, đúng thời điểm và làn, gắn dấu bước và tên "Bước N"', () => {
-  const segs = many();
-  const r = T.addStep(segs, [10, 11, 12], 6, 2, 3);
-  assert.ok(r.ok, r.reason);
-  const x = T.find(r.segments, r.id);
-  assert.deepStrictEqual([x.members, x.start, x.lane, x.step, x.name], [[10, 11, 12], 6, 2, 3, 'Bước 3']);
-  assert.strictEqual(r.lane, 2);
-});
-
-check('thả bước: chỗ thả đã bị segment khác chiếm thì tự sang làn trống gần nhất, không bao giờ từ chối', () => {
-  const segs = many();
-  const r = T.addStep(segs, [10], 4.5, 0, 1); // làn 0 có b (4 đến 7): phải dời xuống làn khác
-  assert.ok(r.ok, r.reason);
-  assert.notStrictEqual(r.lane, 0);
-  const x = T.find(r.segments, r.id);
-  assert.strictEqual(x.start, 4.5);
-  assert.ok(T.fits(segs, '', 4.5, x.duration, r.lane));
-});
-
-check('thả bước: thả ở thời điểm âm thì về 0; làn âm thì về làn 0', () => {
-  const r = T.addStep([], [1], -3, -2, 1);
-  const x = T.find(r.segments, r.id);
-  assert.deepStrictEqual([x.start, x.lane], [0, 0]);
-});
-
-check('bước: segment tạo từ bước nhớ số bước (dữ liệu cũ không có thì null); số bước lạ bị chuẩn hóa về null', () => {
-  assert.strictEqual(S.normalize({ members: [1] }).step, null);
-  assert.strictEqual(S.normalize({ members: [1], step: 4 }).step, 4);
-  [0, -1, 2.5, 'x', NaN].forEach((bad) => assert.strictEqual(S.normalize({ members: [1], step: bad }).step, null, String(bad)));
-  assert.deepStrictEqual(S.fromLegacySteps([[1], [2]], { fly: 1, stagger: 1 }).map((x) => x.step), [1, 2], 'bước cũ chuyển thành segment cũng nhớ số bước');
-});
-
-// ---- Lệch giữa timeline và thứ tự lắp ----
-check('lệch thứ tự: segment khớp thứ tự thì không báo; khác cấu kiện thì báo "differs"; bước không còn thì báo "gone"; segment tự tạo (không có dấu bước) không bao giờ bị báo', () => {
-  let segs = [];
-  let r = T.addStep(segs, [1, 2], 0, 0, 1); segs = r.segments;
-  r = T.addStep(segs, [3], 4, 0, 2); segs = r.segments;
-  r = T.addStep(segs, [9], 8, 0, 5); segs = r.segments;
-  r = T.add(segs, [7], 12, 0); segs = r.segments;                    // tự tạo, không dấu bước
-  const steps = [[2, 1], [3, 4]];                                    // bước 1 khớp (khác thứ tự liệt kê), bước 2 thêm cấu kiện 4, bước 5 không còn
-  const st = T.stepStatus(segs, steps);
-  assert.deepStrictEqual(st.mismatched.map((x) => [x.step, x.reason]).sort(), [[2, 'differs'], [5, 'gone']]);
-  assert.deepStrictEqual(st.missingSteps, [], 'bước 1 và 2 đã có segment');
-  assert.deepStrictEqual(T.stepStatus(segs, [[2, 1], [3, 4], [8]]).missingSteps, [3], 'bước 3 chưa có segment nào');
-  assert.deepStrictEqual(T.stepStatus(segs, [[1, 2], [3]]).mismatched.map((x) => x.step), [5]);
-});
-
-check('lệch thứ tự: cấu kiện ngoài phạm vi ("g...") trong segment không bị tính là khác', () => {
-  let r = T.addStep([], [1, 'g500-501'], 0, 0, 1);
-  assert.strictEqual(T.stepStatus(r.segments, [[1]]).mismatched.length, 0);
-});
-
-check('cập nhật từ thứ tự: segment có dấu bước lấy lại đúng cấu kiện của bước đó (giữ mục ngoài phạm vi, thời gian, làn, mẫu chuyển động); bước không còn thì không đụng; segment tự tạo không đổi', () => {
-  let segs = [];
-  let r = T.addStep(segs, [1, 'g500'], 0, 0, 1); segs = r.segments;
-  const id1 = r.id;
-  segs = T.setTemplate(segs, id1, 'drop').segments;
-  r = T.addStep(segs, [9], 6, 0, 5); segs = r.segments;
-  const id5 = r.id;
-  r = T.add(segs, [7], 12, 0); segs = r.segments;
-  const idManual = r.id;
-  const out = T.syncSteps(segs, [[1, 2, 3]]);
-  const s1 = T.find(out.segments, id1);
-  assert.deepStrictEqual(s1.members.filter((m) => typeof m === 'number').sort(), [1, 2, 3]);
-  assert.ok(s1.members.includes('g500'));
-  assert.deepStrictEqual([s1.start, s1.lane, s1.template], [0, 0, 'drop']);
-  assert.deepStrictEqual(T.find(out.segments, id5).members, [9], 'bước 5 không còn: giữ nguyên');
-  assert.deepStrictEqual(T.find(out.segments, idManual).members, [7]);
-  assert.deepStrictEqual([out.updated, out.gone], [1, 1]);
-  assert.strictEqual(T.syncSteps(out.segments, [[1, 2, 3]]).updated, 0, 'chạy lại không còn gì để cập nhật');
-});
-
 check('Bay vào / Bay ra (Fly in / out của D5): mẫu hướng tự chọn, flyDir mặc định trái, giá trị lạ về trái; setMotion từ chối hướng sai', () => {
   assert.deepStrictEqual([S.TEMPLATES.fly_to.dir, S.TEMPLATES.fly_to.out, S.TEMPLATES.fly_to_out.out], ['pick', false, true]);
   assert.deepStrictEqual(S.FLY_DIRS, ['up', 'down', 'left', 'right', 'front', 'back']);
@@ -1075,6 +1002,21 @@ check('Nảy khi chạm (land): bật ở mẫu đi vào có bay thì tiến đ�
   let r = T.setMotion([on], 's', { land: false });
   assert.ok(r.ok && r.segments[0].land === false);
   assert.ok(!T.setMotion([on], 's', { land: 1 }).ok);
+});
+
+check('số thứ tự từ timeline: segment đi vào xếp theo lúc bắt đầu rồi làn; rời đi, cánh, phóng vào không tính; cấu kiện lấy lần vào sớm nhất', () => {
+  const seg = (o) => S.normalize(Object.assign({ duration: 1 }, o));
+  const steps = T.orderSteps([
+    seg({ id: 'a', start: 2, lane: 0, members: [3, 4], template: 'drop' }),
+    seg({ id: 'b', start: 0, lane: 1, members: [1, 'g9'], template: 'fly_to' }),
+    seg({ id: 'c', start: 0, lane: 0, members: [2], template: 'slide_left' }),
+    seg({ id: 'd', start: 1, lane: 0, members: [5], template: 'fly_out' }),
+    seg({ id: 'e', start: 1, lane: 2, members: [6], template: 'door_open' }),
+    seg({ id: 'f', start: 1, lane: 3, members: [7], template: 'pop_in' }),
+    seg({ id: 'g', start: 5, lane: 0, members: [1, 8], template: 'part' }),
+    seg({ id: 'h', start: 6, lane: 0, members: [1], template: 'rise' })
+  ]);
+  assert.deepStrictEqual(steps, [[2], [1], [3, 4], [8]]);
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');

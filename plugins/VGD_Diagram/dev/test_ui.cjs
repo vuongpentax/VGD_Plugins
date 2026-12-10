@@ -63,35 +63,8 @@ function check(name, ok) {
   check('nhóm con hiện đúng (Đáy, Cánh)', (await page.locator('#tree ul li .name').allTextContents()).join(',') === 'Đáy,Cánh');
   check('nhóm không đồng nhất hiện ô trống với gợi ý "nhiều số"',
     (await page.locator('input.order').nth(2).getAttribute('placeholder')) === 'nhiều số');
-  check('nút Lưu thứ tự ban đầu bị khóa', await page.locator('#save').isDisabled());
-
-  // Nhập không hợp lệ: đánh dấu đỏ, báo lỗi, không cho lưu.
-  const chainInput = page.locator('input.order').nth(3);
-  await chainInput.fill('0');
-  check('nhập 0: ô đỏ (invalid)', await chainInput.evaluate((el) => el.classList.contains('invalid')));
-  check('nhập 0: báo lỗi phạm vi', (await page.locator('#status').textContent()).includes('từ 1 đến 9999'));
-  check('nhập 0: vẫn không cho lưu', await page.locator('#save').isDisabled());
-
-  // Nhập đúng số khác: đánh dấu đã đổi, cho lưu.
-  await chainInput.fill('5');
-  check('nhập 5: ô được đánh dấu đã đổi', await chainInput.evaluate((el) => el.classList.contains('changed')));
-  check('nhập 5: cho phép lưu', !(await page.locator('#save').isDisabled()));
-
-  // Đưa về đúng giá trị cũ: không còn thay đổi, nút lưu khóa lại.
-  await chainInput.fill('3');
-  check('nhập lại 3 (giá trị cũ): nút lưu khóa lại', await page.locator('#save').isDisabled());
-
-  // Nhập thứ tự cho nhóm Đáy rồi lưu: gửi đúng khóa và số.
-  await page.locator('input.order').nth(0).fill('');
-  await page.locator('input.order').nth(1).fill('7');
-  await page.evaluate(() => { window.__calls = []; });
-  await page.locator('#save').click();
-  const saved = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders');
-  const payload = saved ? JSON.parse(saved.args[0]) : null;
-  check('lưu: gửi save_orders', !!saved);
-  // Chỉ Đáy đổi (1 → 7); Tủ để trống nhưng vốn trống, Chân đã đưa về 3 nên không còn là thay đổi.
-  check('lưu: chỉ gửi đúng thay đổi Đáy: khóa 51, số 7',
-    !!payload && payload.changes.length === 1 && payload.changes[0].key === 51 && payload.changes[0].order === 7);
+  check('thứ tự lắp lấy từ timeline: không còn nút Lưu thứ tự, ô số trong cây chỉ đọc',
+    (await page.locator('#save').count()) === 0 && (await page.locator('input.order').evaluateAll((els) => els.every((el) => el.readOnly))));
 
   // Bấm tên: gửi select với khóa nhóm.
   await page.evaluate(() => { window.__calls = []; });
@@ -102,11 +75,6 @@ function check(name, ok) {
   // Ruby báo lỗi: hiện thông báo lỗi.
   await page.evaluate(() => window.VGD.onError({ message: 'Thứ tự 3 trùng.' }));
   check('onError: hiện thông báo lỗi', (await page.locator('#status').textContent()) === 'Thứ tự 3 trùng.');
-
-  // Chữ không phải số bị chặn ở giao diện.
-  await page.evaluate((data) => window.VGD.onTree(data), sample);
-  await page.locator('input.order').nth(0).fill('abc');
-  check('nhập chữ: ô đỏ', await page.locator('input.order').nth(0).evaluate((el) => el.classList.contains('invalid')));
 
   // ---- Khung 3D: vẽ mô hình, tách rời, phát lắp ráp theo thứ tự ----
   const scene = {
@@ -257,11 +225,6 @@ function check(name, ok) {
   await page.evaluate(() => { window.__calls = []; });
   await page.locator('button', { hasText: 'Đề xuất thứ tự' }).click();
   check('đề xuất: gửi suggest_orders về Ruby', (await page.evaluate(() => window.__calls)).some((c) => c.name === 'suggest_orders'));
-  await page.evaluate(() => window.VGD.onSuggested({ changes: [{ key: 51, order: 1 }, { key: 52, order: 2 }] }));
-  const values = await page.locator('input.order').evaluateAll((els) => els.map((el) => el.value));
-  check('đề xuất: điền số vào ô nhập (Đáy = 1, Cánh = 2)', values[1] === '1' && values[2] === '2');
-  check('đề xuất: chưa lưu, nút Lưu thứ tự mở để kiểm tra', !(await page.locator('#save').isDisabled()));
-  check('đề xuất: báo số nhóm đã điền', (await page.locator('#status').textContent()).includes('cho 2 nhóm'));
 
   await page.evaluate(() => window.VGD.onTree({ nodes: [], message: 'Hãy chọn đối tượng trong model rồi bấm Làm mới.' }));
   check('phạm vi trống: hiện hướng dẫn chọn đối tượng',
@@ -748,113 +711,60 @@ function check(name, ok) {
       title: card.querySelector('.step-title').textContent, names: [...card.querySelectorAll('.step-row .name')].map((el) => el.textContent) })),
     unassigned: [...document.querySelectorAll('#steps-wrap .step-card.unassigned .step-row .name')].map((el) => el.textContent),
     inputs: Object.fromEntries([...document.querySelectorAll('#tree input.order')].map((el) => [el.getAttribute('aria-label').replace('Thứ tự lắp của ', ''), el.value])),
-    saveDisabled: document.getElementById('save').disabled, undoDisabled: document.getElementById('steps-undo').disabled }));
+    tlSaveDisabled: document.getElementById('tl-save').disabled, changed: document.querySelectorAll('#tree input.order.changed').length }));
   const stepsText = (t) => t.steps.map((st) => st.names.join('+')).join(' | ');
   let tb = await table();
   check('bảng: gom đúng theo bước (Đáy | Hông + Nóc | Cánh), Chân chưa có thứ tự', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
   check('bảng: tiêu đề bước đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
   check('bảng: nhóm không có hình học (Tủ) không có trong bảng', !(await page.locator('#steps .step-row .name', { hasText: 'Tủ' }).count()));
-  check('bảng: ban đầu chưa có thay đổi (Lưu và Hoàn tác bị khóa)', tb.saveDisabled && tb.undoDisabled);
+  check('bảng chỉ để xem: không kéo thả, không nút sửa, có ghi chú số lấy theo timeline',
+    (await page.locator('#steps [draggable="true"], #steps .step-up, #steps .step-add, #steps .step-remove, .step-gap, #click-mode, #steps-undo').count()) === 0 &&
+    (await page.locator('#steps-note').textContent()).includes('timeline'));
 
-  // Đồng bộ với ô nhập trong cây
-  await page.locator('input.order[aria-label="Thứ tự lắp của Chân"]').fill('3');
+  // Số thứ tự lấy từ timeline (như D5): segment đi vào xếp theo lúc bắt đầu, rồi làn
+  await page.locator('#tab-steps').click();
+  const segsOrd = (list) => page.evaluate((l) => window.VGD.onSegments({ stored: true, missing: 0, segments: l }), list);
+  await segsOrd([
+    { id: 's1', name: 'A', start: 0, duration: 1, lane: 0, members: [65], template: 'drop' },
+    { id: 's2', name: 'B', start: 1, duration: 1, lane: 0, members: [61, 62], template: 'fly_to' },
+    { id: 's3', name: 'C', start: 1, duration: 1, lane: 1, members: [64], template: 'slide_left' },
+    { id: 's4', name: 'D', start: 0, duration: 1, lane: 1, members: [63], template: 'fly_out' },
+    { id: 's5', name: 'E', start: 3, duration: 1, lane: 0, members: [64], template: 'door_open' }]);
   tb = await table();
-  check('đồng bộ: nhập 3 cho Chân trong cây thì bảng đưa Chân vào bước 3', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân' && tb.unassigned.length === 0);
-  await page.locator('input.order[aria-label="Thứ tự lắp của Chân"]').fill('');
-  check('đồng bộ: xóa số trong cây thì Chân về mục chưa có thứ tự', (await table()).unassigned.join(',') === 'Chân');
-
-  // Kéo thả: thả vào thẻ bước = cùng bước; thả vào khe giữa các bước = bước mới
-  await page.locator('#tab-steps').click(); // sang tab Thứ tự lắp để có đủ chỗ kéo thả
-  await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
-  tb = await table();
-  check('kéo thả: thả Chân vào thẻ Bước 1 thì cùng bước với Đáy', stepsText(tb) === 'Đáy+Chân | Hông+Nóc | Cánh' && tb.inputs['Chân'] === '1');
-  check('kéo thả: đã sửa thì cho Lưu và cho Hoàn tác', !tb.saveDisabled && !tb.undoDisabled);
-  await page.locator('.step-row[data-key="63"]').dragTo(page.locator('.step-gap[data-gap="0"]'));
-  tb = await table();
-  check('kéo thả: thả Nóc vào khe trên cùng thì thành Bước 1 mới, các bước sau đánh lại số',
-    stepsText(tb) === 'Nóc | Đáy+Chân | Hông | Cánh' && tb.inputs['Nóc'] === '1' && tb.inputs['Đáy'] === '2' && tb.inputs['Chân'] === '2' && tb.inputs['Hông'] === '3' && tb.inputs['Cánh'] === '4');
-  await page.locator('.step-row[data-key="62"]').dragTo(page.locator('.step-card.unassigned'));
-  tb = await table();
-  check('kéo thả: thả Hông vào mục chưa có thứ tự thì bỏ thứ tự, bước rỗng biến mất và số được dồn lại',
-    stepsText(tb) === 'Nóc | Đáy+Chân | Cánh' && tb.unassigned.join(',') === 'Hông' && tb.inputs['Hông'] === '' && tb.inputs['Cánh'] === '3');
-  await page.locator('.step-row[data-key="62"]').dragTo(page.locator('.step-gap[data-gap="3"]'));
-  tb = await table();
-  check('kéo thả: thả vào khe cuối thì thành bước mới ở cuối', stepsText(tb) === 'Nóc | Đáy+Chân | Cánh | Hông' && tb.inputs['Hông'] === '4');
-
-  // Nút thay cho kéo thả
-  await page.locator('.step-card[data-step="1"] .step-up').click();
-  tb = await table();
-  check('nút ▲: đưa bước 2 lên trước bước 1', stepsText(tb) === 'Đáy+Chân | Nóc | Cánh | Hông' && tb.inputs['Nóc'] === '2');
-  await page.locator('.step-card[data-step="0"] .step-down').click();
-  check('nút ▼: đưa bước 1 xuống sau bước 2', stepsText(await table()) === 'Nóc | Đáy+Chân | Cánh | Hông');
-  await page.locator('.step-card[data-step="1"] .step-merge').click();
-  check('nút Gộp lên: bước 2 nhập vào bước 1 (trong bước xếp theo thứ tự cây)', stepsText(await table()) === 'Đáy+Nóc+Chân | Cánh | Hông');
-  await page.locator('.step-row[data-key="61"] .step-split').click();
-  tb = await table();
-  check('nút Tách: Đáy ra bước riêng ngay sau bước cũ', stepsText(tb) === 'Nóc+Chân | Đáy | Cánh | Hông');
-  await page.locator('.step-row[data-key="65"] .step-remove').click();
-  tb = await table();
-  check('nút ✕: bỏ thứ tự của Chân', tb.unassigned.join(',') === 'Chân' && tb.inputs['Chân'] === '');
-  await page.locator('.step-row[data-key="65"] .step-add').click();
-  tb = await table();
-  check('nút +: thêm Chân thành bước mới ở cuối', stepsText(tb) === 'Nóc | Đáy | Cánh | Hông | Chân' && tb.unassigned.length === 0);
-  check('nút: bước đầu không có nút ▲ và Gộp lên dùng được, bước cuối không có ▼ (khóa)',
-    await page.evaluate(() => document.querySelector('.step-card[data-step="0"] .step-up').disabled && document.querySelector('.step-card[data-step="0"] .step-merge').disabled && document.querySelector('.step-card[data-step="4"] .step-down').disabled));
-
-  // Lưu: gửi đúng thay đổi so với giá trị ban đầu
+  check('timeline → số: Chân (bắt đầu 0) | Đáy + Hông (giây 1, làn 1) | Cánh (giây 1, làn 2); Nóc chỉ rời đi nên chưa có thứ tự, Mở cánh không tính',
+    stepsText(tb) === 'Chân | Đáy+Hông | Cánh' && tb.unassigned.join(',') === 'Nóc' && tb.inputs['Chân'] === '1' && tb.inputs['Đáy'] === '2' && tb.inputs['Nóc'] === '' && tb.inputs['Cánh'] === '3');
+  check('timeline → số: khác số đang lưu thì báo và mở nút Lưu chuyển động', !tb.tlSaveDisabled && (await page.locator('#status').textContent()).includes('khác số đang lưu ở 3 cấu kiện'));
   await page.evaluate(() => { window.__calls = []; });
-  await page.locator('#save').click();
-  const savedOrd = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders').args[0]).changes;
-  const expectOrd = { 61: 2, 62: 4, 63: 1, 65: 5 }; // Đáy 1→2, Hông 2→4, Nóc 2→1, Chân →5; Cánh vẫn là 3 nên không gửi
-  check('lưu từ bảng: chỉ gửi các cấu kiện đã đổi số, đúng giá trị mới',
-    savedOrd.length === 4 && savedOrd.every((c) => expectOrd[c.key] === c.order));
-  await loadOrdering(); // Ruby gửi lại cây sau khi lưu: làm mới trạng thái
-
-  // Hoàn tác từng bước đưa về nguyên trạng
-  await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
-  await page.locator('.step-row[data-key="61"]').dragTo(page.locator('.step-card[data-step="2"]'));
-  let undone = 0;
-  while (!(await page.locator('#steps-undo').isDisabled()) && undone < 10) { await page.locator('#steps-undo').click(); undone++; }
+  await page.locator('#tl-save').click();
+  const segSavedOrd = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_segments').args[0]);
+  check('Lưu chuyển động gửi kèm số mới, chỉ cấu kiện đổi số (Đáy 1 → 2, Nóc bỏ số, Chân → 1)',
+    JSON.stringify(segSavedOrd.orders.map((c) => [c.key, c.order]).sort()) === JSON.stringify([[61, 2], [63, null], [65, 1]]) && segSavedOrd.segments.length === 5);
+  check('sau khi lưu: nút Lưu chuyển động khóa, ô số không còn đánh dấu đổi', (await table()).tlSaveDisabled && (await table()).changed === 0);
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.locator('#tl-start').fill('5');
+  await page.locator('#tl-start').press('Enter');
   tb = await table();
-  check('hoàn tác: bấm hết thì về đúng trạng thái ban đầu, Lưu khóa lại', undone === 2 && stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân' && tb.saveDisabled);
-
-  // Đề xuất từ Ruby có thể có số trùng (cùng bước)
+  check('dời segment Chân ra sau (giây 5) thì số đổi ngay: Đáy + Hông | Cánh | Chân, chờ Lưu chuyển động', stepsText(tb) === 'Đáy+Hông | Cánh | Chân' && tb.inputs['Chân'] === '3' && !tb.tlSaveDisabled);
+  await segKey('Control+z');
+  tb = await table();
+  check('Hoàn tác trên timeline trả số cũ, không còn gì chưa lưu', stepsText(tb) === 'Chân | Đáy+Hông | Cánh' && tb.changed === 0);
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], shots: [], missing: 0, clips: [{ id: 'c1', name: 'Một' }, { id: 'c2', name: 'Hai' }] }));
+  await page.locator('#tl-clip').selectOption('c2');
+  check('chỉ clip đầu quyết định số: mở clip khác (trống) số vẫn giữ', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
+  await page.evaluate(() => { window.__calls = []; });
+  await page.locator('button', { hasText: 'Đề xuất thứ tự' }).click();
+  check('đề xuất: gửi suggest_orders về Ruby', (await page.evaluate(() => window.__calls)).some((c) => c.name === 'suggest_orders'));
   await page.evaluate(() => window.VGD.onSuggested({ changes: [{ key: 61, order: 1 }, { key: 62, order: 2 }, { key: 63, order: 2 }, { key: 64, order: 3 }, { key: 65, order: 3 }] }));
   tb = await table();
-  check('đề xuất: nhận số trùng và hiện đúng thành các bước cùng nhóm', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân');
+  const sugTl = await page.evaluate(() => ({ clip: window.VGD.__scenes().clip, segs: window.VGD.__timeline().segments.map((x) => x.members.join('+')) }));
+  check('đề xuất: thay timeline của clip đầu bằng 3 segment (mỗi bước một segment) và số theo đó', sugTl.clip === 'c1' && sugTl.segs.join(' | ') === '61 | 62+63 | 64+65' && stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân');
+  await segKey('Control+z');
+  check('đề xuất: Hoàn tác lấy lại timeline cũ', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], shots: [], missing: 0 }));
   await loadOrdering();
-
-  // Xóa hết thứ tự
-  await page.locator('#steps-clear').click();
-  tb = await table();
-  check('xóa hết: mọi cấu kiện về mục chưa có thứ tự, hoàn tác được', tb.steps.length === 0 && tb.unassigned.length === 5 && !tb.undoDisabled);
-  await page.locator('#steps-undo').click();
-  check('xóa hết: hoàn tác trả lại các bước', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  await loadOrdering();
-
-  // Đảo thứ tự: bước đầu thành bước cuối (lắp từ trong ra ngoài thay vì ngoài vào trong)
-  check('đảo thứ tự: có nút, bật khi có từ 2 bước trở lên', await page.locator('#steps-reverse').isEnabled());
-  await page.locator('#steps-reverse').click();
-  tb = await table();
-  check('đảo thứ tự: Đáy | Hông+Nóc | Cánh thành Cánh | Hông+Nóc | Đáy, Chân vẫn chưa có thứ tự', stepsText(tb) === 'Cánh | Hông+Nóc | Đáy' && tb.unassigned.join(',') === 'Chân');
-  check('đảo thứ tự: số trong cây đổi theo (Cánh 1, Hông 2, Nóc 2, Đáy 3), bật Lưu và Hoàn tác', tb.inputs['Cánh'] === '1' && tb.inputs['Hông'] === '2' && tb.inputs['Nóc'] === '2' && tb.inputs['Đáy'] === '3' && !tb.saveDisabled && !tb.undoDisabled);
-  check('đảo thứ tự: tiêu đề bước vẫn đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
-  await page.evaluate(() => { window.__calls = []; });
-  await page.locator('#save').click();
-  const reversedSave = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders').args[0]);
-  check('đảo thứ tự: Lưu chỉ gửi các nhóm đổi số (Đáy → 3, Cánh → 1)',
-    JSON.stringify(reversedSave.changes.map((c) => [c.key, c.order]).sort()) === JSON.stringify([[61, 3], [64, 1]].sort()));
-  await loadOrdering();
-  await page.locator('#steps-reverse').click();
-  await page.locator('#steps-undo').click();
-  check('đảo thứ tự: hoàn tác trả lại thứ tự cũ', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  await page.locator('#steps-reverse').click();
-  await page.locator('#steps-reverse').click();
-  check('đảo thứ tự: đảo hai lần về đúng thứ tự cũ', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  await loadOrdering();
-  await page.locator('#steps-clear').click();
-  check('đảo thứ tự: không còn bước nào thì nút bị khóa', await page.locator('#steps-reverse').isDisabled());
-  await page.locator('#steps-undo').click();
+  await page.evaluate(() => window.VGD.onSegments({ stored: false, missing: 0, segments: [] })); // model chưa có timeline: tạo từ thứ tự cũ
+  check('model cũ chưa có timeline: tạo timeline từ thứ tự đang lưu, số không đổi', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh' && (await table()).changed === 0);
+  await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] })); // không timeline: Phát lắp ráp theo số đang lưu (cách cũ)
   await loadOrdering();
 
   // Phát lắp ráp: cấu kiện cùng bước bay cùng lúc
@@ -863,67 +773,17 @@ function check(name, ok) {
   check('phát lắp ráp: cấu kiện cùng số cùng một hạng (0, 1, 1, 2), 3 bước', JSON.stringify(ranksNow.ranks) === '[0,1,1,2,null]' && ranksNow.steps === 3);
   await page.evaluate(() => window.VGD.reset());
 
-  // Bấm lần lượt trên khung 3D
-  const clickPart = async (index, options) => {
-    const point = await page.evaluate((i) => window.VGD.__debug().screen[i], index);
-    const box = await page.locator('#view').boundingBox();
-    if (options && options.shift) await page.keyboard.down('Shift');
-    await page.mouse.click(box.x + point.x, box.y + point.y);
-    if (options && options.shift) await page.keyboard.up('Shift');
-    await page.waitForTimeout(80);
-  };
-  await page.locator('#steps-clear').click();
-  check('bấm 3D: mặc định tắt, nút chưa nhấn', (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'false');
-  await clickPart(0);
-  check('bấm 3D: khi tắt chế độ, bấm vào cấu kiện không đặt thứ tự', (await table()).steps.length === 0);
-  await page.locator('#click-mode').click();
-  check('bấm 3D: bật chế độ thì nút ở trạng thái nhấn và có hướng dẫn trong khung 3D',
-    (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'true' && (await page.locator('#view-msg').textContent()).includes('Shift'));
-  await clickPart(0);
-  await clickPart(1);
-  await clickPart(2, { shift: true });
-  await clickPart(3);
-  tb = await table();
-  check('bấm 3D: bấm lần lượt Đáy, Hông, (Shift) Nóc, Cánh cho ra các bước Đáy | Hông+Nóc | Cánh', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
-  check('bấm 3D: nhãn trên mô hình hiện số bước, cấu kiện chưa bấm không có nhãn',
-    (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,2,3');
-  await page.locator('#steps-undo').click();
-  tb = await table();
-  check('bấm 3D: Hoàn tác bỏ lần bấm cuối (Cánh về chưa có thứ tự)', stepsText(tb) === 'Đáy | Hông+Nóc' && tb.unassigned.join(',') === 'Cánh,Chân');
-  await clickPart(3);
-  const box3d = await page.locator('#view').boundingBox();
-  await page.mouse.click(box3d.x + 6, box3d.y + box3d.height - 6);
-  check('bấm 3D: bấm ra ngoài mô hình thì không đổi gì', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  const spot = await page.evaluate(() => window.VGD.__debug().screen[4]);
-  await page.mouse.move(box3d.x + spot.x, box3d.y + spot.y);
-  await page.mouse.down();
-  await page.mouse.move(box3d.x + spot.x + 40, box3d.y + spot.y + 25, { steps: 4 });
-  await page.mouse.up();
-  check('bấm 3D: kéo chuột trái (không phải bấm) không bị tính là bấm chọn', (await table()).unassigned.join(',') === 'Chân');
-  await clickPart(0);
-  check('bấm 3D: bấm lại cấu kiện đã có thứ tự thì chuyển nó xuống bước mới ở cuối', stepsText(await table()) === 'Hông+Nóc | Cánh | Đáy');
-  await page.locator('#click-mode').click();
-  await page.waitForTimeout(150);
-  check('bấm 3D: tắt chế độ thì nhãn về số cây (1..5) và nút nhả',
-    (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'false' &&
-    (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,3,4,5');
-  await loadOrdering();
-
   // (tab Thứ tự lắp vẫn đang chọn cho phần kiểm bố cục bên dưới)
 
   // Bố cục ở cỡ nhỏ nhất: thẻ và bảng vừa khung, bảng cuộn bên trong
   await page.setViewportSize({ width: 800, height: 640 });
   await page.waitForTimeout(200);
   const ordFit = await page.evaluate(() => {
-    const save = document.getElementById('save').getBoundingClientRect();
     const footer = document.querySelector('footer').getBoundingClientRect();
     const wrap = document.getElementById('steps-wrap').getBoundingClientRect();
-    const tabs = document.getElementById('tab-steps').getBoundingClientRect();
-    return { saveInView: save.bottom <= footer.top + 1 && save.top >= 0, overflow: document.documentElement.scrollHeight > innerHeight, wrapH: wrap.height, tabsH: tabs.height,
-      wrapInside: wrap.bottom <= save.top + 1 };
+    return { overflow: document.documentElement.scrollHeight > innerHeight, wrapH: wrap.height, wrapInside: wrap.bottom <= footer.top + 1 };
   });
-  check('bố cục: ở 800 × 640 bảng thứ tự vừa khung, nút Lưu thấy được, không tràn trang',
-    ordFit.saveInView && !ordFit.overflow && ordFit.wrapInside && ordFit.wrapH >= 150);
+  check('bố cục: ở 800 × 640 bảng thứ tự vừa khung, không tràn trang', !ordFit.overflow && ordFit.wrapInside && ordFit.wrapH >= 150);
   await page.setViewportSize({ width: 980, height: 760 });
 
   // ---- Tùy chọn xuất: bảng màu, kiểu vẽ, màu riêng, nền trong suốt, chất lượng video ----
@@ -967,15 +827,17 @@ function check(name, ok) {
   await page.selectOption('#draw-style', 'wire');
   ap = await app();
   check('kiểu vẽ Khung cạnh: mặt ẩn, chỉ còn cạnh', ap.visible.every((v) => v === false) && ap.edgesVisible.every((v) => v));
-  await page.locator('#steps-clear').click();
-  await page.locator('#click-mode').click();
+  await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [{ id: 's1', name: 'A', start: 0, duration: 1, lane: 0, members: [], template: 'drop' }] }));
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.locator('#tl-pick3d').click();
   const spotWire = await page.evaluate(() => window.VGD.__debug().screen[1]);
   const boxWire = await page.locator('#view').boundingBox();
   await page.mouse.click(boxWire.x + spotWire.x, boxWire.y + spotWire.y);
   await page.waitForTimeout(80);
-  check('kiểu vẽ Khung cạnh: vẫn bấm chọn được cấu kiện trên khung 3D', (await table()).steps.map((st) => st.names.join('+')).join('|') === 'Hông');
-  await page.locator('#click-mode').click();
-  await page.locator('#steps-undo').click();
+  check('kiểu vẽ Khung cạnh: vẫn bấm chọn được cấu kiện trên khung 3D', (await page.evaluate(() => window.VGD.__timeline().segments[0].members)).join() === '62');
+  await page.locator('#tl-pick3d').click();
+  await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] }));
+  await loadOrdering();
   await page.selectOption('#draw-style', 'solid');
   ap = await app();
   check('kiểu vẽ Đặc: trở lại vật liệu đổ bóng', ap.materials.every((m) => m === 'MeshLambertMaterial') && ap.visible.every((v) => v));
@@ -1998,8 +1860,8 @@ function check(name, ok) {
   const tlStatus = () => page.locator('#status').textContent();
   const timelineNodes = [
     { key: 61, name: 'Đáy', count: 1, ids: [61], order: 1, mixed: false, number: 1, children: [] },
-    { key: 62, name: 'Hông', count: 1, ids: [62], order: 2, mixed: false, number: 2, children: [] },
-    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 3, mixed: false, number: 3, children: [] }
+    { key: 62, name: 'Hông', count: 1, ids: [62], order: 3, mixed: false, number: 2, children: [] },
+    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 2, mixed: false, number: 3, children: [] }
   ];
   const seeded = [
     { id: 's1', name: 'Đáy tủ', start: 0, duration: 3, members: [61], lane: 0 },
@@ -2561,6 +2423,14 @@ function check(name, ok) {
       await loadRa([m1[0]], 'x');
       check('Thứ tự: đang sắp theo trục thì có ghi chú thứ tự danh sách không dùng', (await page.locator('#tl-order').textContent()).includes('chỉ dùng khi Sắp xếp là Theo danh sách'));
       // Chọn trên 3D: bấm cấu kiện thì thêm, bấm lại thì bỏ
+      const clickPart = async (index, options) => {
+        const point = await page.evaluate((i) => window.VGD.__debug().screen[i], index);
+        const box = await page.locator('#view').boundingBox();
+        if (options && options.shift) await page.keyboard.down('Shift');
+        await page.mouse.click(box.x + point.x, box.y + point.y);
+        if (options && options.shift) await page.keyboard.up('Shift');
+        await page.waitForTimeout(80);
+      };
       await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
         { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [], lane: 0, interval: 1, template: 'drop' }] }));
       await page.waitForTimeout(150);
@@ -2966,9 +2836,6 @@ function check(name, ok) {
       return {
         overflowX: root.scrollWidth > innerWidth, overflowY: root.scrollHeight > innerHeight,
         tree: box('.tree-wrap').height, stage: box('.view-stage').height, stray: stray,
-        saveInSide: document.querySelector('.side').contains(document.getElementById('save')),
-        saveBelowTree: box('#save').top >= box('.tree-wrap').bottom - 1,
-        saveLeftOfView: box('#save').right <= box('.view').left + 1,
         footerInView: box('footer').bottom <= innerHeight + 1
       };
     });
@@ -2976,7 +2843,6 @@ function check(name, ok) {
     check('bố cục ' + tag + ': không tràn trang', !lay.overflowX && !lay.overflowY);
     check('bố cục ' + tag + ': danh sách cây còn đủ chỗ (>= 50 px) và khung 3D (>= 200 px)', lay.tree >= 50 && lay.stage >= 200);
     check('bố cục ' + tag + ': không điều khiển nào bị cắt mép' + (lay.stray.length ? ' (' + lay.stray.join(', ') + ')' : ''), lay.stray.length === 0);
-    check('bố cục ' + tag + ': Lưu thứ tự nằm dưới danh sách ở cột trái', lay.saveInSide && lay.saveBelowTree && lay.saveLeftOfView);
     check('bố cục ' + tag + ': chân cửa sổ nằm trong khung nhìn', lay.footerInView);
   }
 
@@ -3000,7 +2866,7 @@ function check(name, ok) {
         selectBg: style('#explode-dir', 'backgroundColor'), surface: probe('--vgd-surface'),
         bg: probe('--vgd-bg'), body: style('body', 'backgroundColor'),
         selectAppearance: style('#explode-dir', 'appearance'), checkAppearance: style('#explode-auto', 'appearance'),
-        saveBg: style('#save', 'backgroundColor'), accent: probe('--vgd-accent'),
+        saveBg: style('#tl-save', 'backgroundColor'), accent: probe('--vgd-accent'),
         quietBg: style('.toolbar button', 'backgroundColor'), elevated: probe('--vgd-elevated')
       };
     });
@@ -3130,45 +2996,6 @@ function check(name, ok) {
   await segKey('Delete');
   await page.locator('#tl-undo').click();
 
-  // E) Kéo bước từ bảng Thứ tự lắp thả vào timeline
-  await page.locator('#tab-steps').click(); // thẻ bước nằm trong tab Thứ tự lắp
-  await load15([]);
-  check('bước: bảng Thứ tự lắp có đủ 3 thẻ bước kéo được', (await page.locator('.step-card[data-step] .step-head[draggable="true"]').count()) === 3);
-  const target = await lanesBox();
-  await page.locator('.step-card[data-step="1"] .step-head').dragTo(page.locator('#tl-lanes'), { targetPosition: { x: GUT + 10 * PX, y: 6 } });
-  list = await tlSegs();
-  check('kéo bước: thả Bước 2 lên timeline tạo một segment cho cả bước, đúng giây 10, làn 1, nhớ số bước', list.length === 1 && list[0].step === 2 && list[0].start === 10 && list[0].lane === 0 && list[0].members.join() === '62' && list[0].name === 'Bước 2', JSON.stringify(list));
-  check('kéo bước: segment mới được chọn và timeline đánh dấu chưa lưu', (await tlState()).selection.join() === list[0].id && (await tlState()).dirty);
-  await page.locator('.step-card[data-step="2"] .step-head').dragTo(page.locator('#tl-lanes'), { targetPosition: { x: GUT + 11 * PX, y: 6 } });
-  list = await tlSegs();
-  check('kéo bước: thả vào chỗ đã có segment thì tự sang làn trống, không bị từ chối', list.length === 2 && list[1].lane === 1 && list[1].start === 11 && list[1].step === 3);
-  await page.locator('.step-card[data-step="0"] .step-to-timeline').click();
-  list = await tlSegs();
-  check('nút "→ TL": đưa cả bước vào cuối timeline (không cần kéo thả)', list.length === 3 && list[2].step === 1 && list[2].start >= 13 && list[2].lane === 0, JSON.stringify(list.map((x) => [x.step, x.start, x.lane])));
-  await page.locator('#tl-save').click();
-  const saved = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_segments').pop());
-  const savedRows = JSON.parse(typeof saved.args[0] === 'string' ? saved.args[0] : JSON.stringify(saved.args[0])).segments;
-  check('lưu: số bước của segment được gửi sang Ruby để lưu cùng segment', savedRows.map((x) => x.step).sort().join() === '1,2,3', JSON.stringify(savedRows.map((x) => x.step)));
-
-  // F) Lệch thứ tự lắp và nút Cập nhật từ thứ tự
-  check('lệch thứ tự: ban đầu timeline khớp bảng nên nút Cập nhật từ thứ tự bị khóa', await page.locator('#tl-sync').isDisabled() && (await page.locator('.tl-seg.stale').count()) === 0);
-  const swapped = [
-    { key: 61, name: 'Đáy', count: 1, ids: [61], order: 2, mixed: false, number: 2, children: [] },
-    { key: 62, name: 'Hông', count: 1, ids: [62], order: 1, mixed: false, number: 1, children: [] },
-    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 3, mixed: false, number: 3, children: [] }
-  ];
-  await page.evaluate((d) => window.VGD.onTree({ nodes: d }), swapped);
-  await page.waitForTimeout(150);
-  check('lệch thứ tự: đổi thứ tự lắp (Đáy ↔ Hông) thì 3 segment bước 1 và 2 bị đánh dấu lệch và nút Cập nhật bật', (await page.locator('.tl-seg.stale').count()) === 2 && !(await page.locator('#tl-sync').isDisabled()) && (await page.locator('#tl-sync').textContent()).includes('(2)'), await page.locator('#tl-sync').textContent());
-  const before15 = await tlSegs();
-  await page.locator('#tl-sync').click();
-  list = await tlSegs();
-  const st1 = list.find((x) => x.step === 1);
-  const st2 = list.find((x) => x.step === 2);
-  check('cập nhật từ thứ tự: segment bước 1 lấy cấu kiện mới (Hông), bước 2 lấy Đáy; thời gian, làn, tên giữ nguyên', st1.members.join() === '62' && st2.members.join() === '61' && st1.start === before15.find((x) => x.step === 1).start && st2.lane === before15.find((x) => x.step === 2).lane && st2.name === 'Bước 2');
-  check('cập nhật từ thứ tự: xong thì hết đánh dấu lệch, nút khóa lại', (await page.locator('.tl-seg.stale').count()) === 0 && (await page.locator('#tl-sync').isDisabled()));
-  await page.locator('#tl-undo').click();
-  check('cập nhật từ thứ tự: Hoàn tác được', (await tlSegs()).find((x) => x.step === 1).members.join() === '61' && (await page.locator('.tl-seg.stale').count()) === 2);
   await page.setViewportSize({ width: 980, height: 760 });
   await page.waitForTimeout(250);
   }

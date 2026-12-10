@@ -23,7 +23,6 @@ main.workspace{--w-left:230px;--w-right:240px;flex:1;display:grid;grid-template-
 .toolbar{display:flex;gap:4px;flex-wrap:wrap}
 .toolbar button{flex:1 1 auto;padding:2px 6px;white-space:nowrap}
 .tree-wrap{--field:var(--vgd-bg);flex:1;overflow-y:auto;min-height:60px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);padding:6px}
-.side-foot{display:flex;justify-content:flex-end}
 /* Hai bảng xếp dọc ở cột trái (Cây, Thứ tự lắp), mỗi bảng có tiêu đề gập được như D5. Bảng mở chia đều chiều cao còn lại. */
 .panel{display:flex;flex-direction:column;flex:1 1 0;min-height:0;gap:4px}
 .panel.collapsed{flex:none}
@@ -36,8 +35,7 @@ main.workspace{--w-left:230px;--w-right:240px;flex:1;display:grid;grid-template-
 
 /* Bảng thứ tự lắp: mỗi bước là một thẻ; thả vào thẻ = cùng bước, thả vào khe giữa các thẻ = bước mới */
 .steps-wrap{--field:var(--vgd-bg);flex:1;display:flex;flex-direction:column;gap:6px;min-height:60px;overflow-y:auto;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);padding:6px}
-.steps-tools{display:flex;gap:6px;flex-wrap:wrap}
-.steps-tools button,.step-card button{padding:2px 8px;font-size:12px}
+.step-card button{padding:2px 8px;font-size:12px}
 #click-mode[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 .steps{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
 .unassigned-box{flex:none;max-height:38%;overflow-y:auto} /* luôn thấy được để thả vào */
@@ -51,11 +49,7 @@ main.workspace{--w-left:230px;--w-right:240px;flex:1;display:grid;grid-template-
 .step-row .name{cursor:inherit}
 .step-row .step-badge{cursor:inherit}
 .step-row[draggable="true"]:active{cursor:grabbing}
-.step-grip{color:var(--vgd-muted);font-size:12px;letter-spacing:-2px;flex:none;user-select:none}
 .step-mixed{color:var(--vgd-muted);font-size:11px;white-space:nowrap}
-.step-gap{position:relative;height:10px}
-.step-gap::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px;border-radius:6px}
-.step-gap.over::before{background:var(--vgd-accent);opacity:.35;border:1px dashed var(--vgd-accent)}
 .steps-empty{margin:8px;color:var(--vgd-muted)}
 .view-stage.picking #view{cursor:crosshair}
 #tl-pick3d[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
@@ -191,10 +185,7 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tl-seg{position:absolute;top:3px;height:22px;box-sizing:border-box;border:1px solid var(--vgd-accent);border-radius:6px;background:var(--vgd-tint);color:var(--vgd-text);padding:2px 14px 0 6px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;user-select:none}
 .tl-seg.selected{background:var(--vgd-accent);color:var(--vgd-on-accent)}
 .tl-lanes{position:relative}
-.tl-lanes.drop-over{outline:2px dashed var(--vgd-accent);outline-offset:-2px}
 .tl-marquee{position:absolute;z-index:2;border:1px dashed var(--vgd-accent);background:var(--vgd-tint);opacity:.6;pointer-events:none}
-.tl-seg.stale{border-style:dashed}
-.tl-seg.stale::before{content:"≠ "}
 .step-head[draggable=true]{cursor:grab}
 .tl-seg.invalid{border-style:dashed;border-color:var(--vgd-danger)}
 .tl-grip{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize}
@@ -398,3 +389,7 @@ details.props-explode>*+*{margin-top:4px}
 .tl-clip input[hidden],.tl-clip select[hidden]{display:none}
 .tl-bar .tl-clip button{padding:1px 6px}
 #clip-menu button.confirm{color:var(--vgd-danger)}
+
+/* Thứ tự lắp chỉ để xem: số lấy từ timeline (0.19.0-beta.42) */
+.steps-note{margin:4px 2px 8px;font-size:11px;color:var(--vgd-muted);line-height:1.45}
+.tree .order[readonly]{cursor:default;background:transparent}

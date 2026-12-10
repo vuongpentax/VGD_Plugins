@@ -306,8 +306,8 @@ check 'khóa: bản bị khóa không bị ghi', locked.get_attribute(M::DICT, M
 check 'khóa: trả số bản đã ghi và số bản bỏ qua', lock_result == { saved: 1, skipped: 1 }
 check 'khóa: vẫn là một thao tác Undo', lock_model.log == [[:start, 'VGD Diagram: thứ tự lắp'], [:commit]]
 check 'khóa: thông báo nêu số đối tượng bị khóa và cách xử lý',
-      D.save_message(lock_result).include?('1 đối tượng bị khóa') && D.save_message(lock_result).include?('mở khóa')
-check 'khóa: không có đối tượng khóa thì thông báo như cũ', D.save_message({ saved: 2, skipped: 0 }) == 'Đã lưu thứ tự lắp. Dùng Ctrl+Z để hoàn tác.'
+      D.orders_message(2, lock_result).include?('1 đối tượng bị khóa') && D.orders_message(2, lock_result).include?('mở khóa')
+check 'khóa: không có đối tượng khóa thì chỉ báo đã cập nhật số', D.orders_message(2, { saved: 2, skipped: 0 }) == ' Đã cập nhật số thứ tự lắp theo timeline (2 cấu kiện).'
 
 # 15. CSV: tên bắt đầu bằng = + - @ không được thành công thức khi mở bằng Excel (thêm dấu nháy đơn phía trước)
 risky_ids = [500, 501, 502, 503, 504]

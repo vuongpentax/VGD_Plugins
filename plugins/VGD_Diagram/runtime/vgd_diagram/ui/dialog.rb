@@ -37,7 +37,7 @@ module VGD
         parts << 'scene / shot' if data['scenes']
         answer = UI.messagebox("Có thay đổi #{parts.join(' và ')} chưa lưu.\n\nLưu vào model trước khi đóng?", MB_YESNO)
         return true unless answer == IDYES
-        save_segments(data['segments']) if data['segments']
+        save_segments(data['segments'], data['orders']) if data['segments']
         save_scenes(data['scenes']['scenes'], data['scenes']['shots'], data['scenes']['clips']) if data['scenes']
         true
       rescue StandardError => error
@@ -65,8 +65,7 @@ module VGD
         end
         callback('refresh') { refresh_scope && push_tree }
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
-        callback('save_orders') { |json| save_orders(JSON.parse(json).fetch('changes')) }
-        callback('save_segments') { |json| save_segments(JSON.parse(json).fetch('segments')) }
+        callback('save_segments') { |json| parsed = JSON.parse(json); save_segments(parsed.fetch('segments'), parsed['orders']) }
         callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots'], parsed['clips']) }
         callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] ? data : nil }
         callback('suggest_orders') { suggest_orders }
@@ -190,7 +189,8 @@ module VGD
       end
 
       # Ghi segment vào model: khóa nhóm -> persistent_id của từng bản trong phạm vi đang chọn.
-      def save_segments(segments)
+      # orders: số thứ tự lắp tính từ timeline ([{key, order}], order nil = bỏ số), ghi lên cấu kiện cùng lúc (không đọc lại cây).
+      def save_segments(segments, orders = nil)
         model = Sketchup.active_model
         entities = scope_entities(model)
         tree = ModelIO.read_entities(entities)
@@ -200,7 +200,21 @@ module VGD
         end
         data = Phasing.encode(Phasing.merge_hidden(segments, @hidden_segments || []), pids_for)
         busy { Phasing.write(model, data) }
-        send_js('onToast', 'message' => segments_message(segments.size, data['missing']))
+        message = segments_message(segments.size, data['missing'])
+        message += timeline_orders(model, orders) if orders.is_a?(Array) && !orders.empty?
+        send_js('onToast', 'message' => message)
+      end
+
+      def timeline_orders(model, orders)
+        changes = orders.to_h { |item| [item.fetch('key'), item.fetch('order')] }
+        tree = scope_tree(model)
+        orders_message(changes.size, busy { ModelIO.apply_orders(model, tree, Tree.plan(tree, changes)) })
+      end
+
+      def orders_message(count, result)
+        text = " Đã cập nhật số thứ tự lắp theo timeline (#{count} cấu kiện)."
+        return text if result[:skipped].zero?
+        text + " Bỏ qua #{result[:skipped]} đối tượng bị khóa (mở khóa rồi bấm Lưu chuyển động lại)."
       end
 
       # Scene (góc nhìn + nhóm đang ẩn) đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
@@ -272,21 +286,6 @@ module VGD
         raise ArgumentError, 'Không tìm thấy cấu kiện, hãy làm mới sơ đồ.' unless node
         count = ModelIO.select(model, node['ids'])
         send_js('onToast', 'message' => "Đã chọn #{count} bản \"#{node['name']}\" trong model.")
-      end
-
-      def save_orders(items)
-        model = Sketchup.active_model
-        changes = items.to_h { |item| [item.fetch('key'), item.fetch('order')] }
-        tree = scope_tree(model)
-        normalized = Tree.plan(tree, changes)
-        result = busy { ModelIO.apply_orders(model, tree, normalized) }
-        push_tree
-        send_js('onToast', 'message' => save_message(result))
-      end
-
-      def save_message(result)
-        return 'Đã lưu thứ tự lắp. Dùng Ctrl+Z để hoàn tác.' if result[:skipped].zero?
-        "Đã lưu thứ tự lắp. Bỏ qua #{result[:skipped]} đối tượng bị khóa (mở khóa rồi lưu lại). Dùng Ctrl+Z để hoàn tác."
       end
 
       def export_svg

@@ -216,7 +216,8 @@ end
 # Đóng hộp thoại khi còn segment / scene chưa lưu: hỏi, trả lời Có thì lưu rồi đóng, Không thì đóng luôn.
 dlg_mod = VGD::Diagram::Dialog
 saved = []
-dlg_mod.define_singleton_method(:save_segments) { |list| saved << [:segments, list] }
+saved_orders = []
+dlg_mod.define_singleton_method(:save_segments) { |list, orders = nil| saved << [:segments, list]; saved_orders << orders }
 dlg_mod.define_singleton_method(:save_scenes) { |list, shots, clips| saved << [:scenes, list, shots, clips] }
 VGD::Diagram.show_dialog
 win = $dialogs.last
@@ -225,14 +226,15 @@ check 'đóng khi không có gì chưa lưu: không hỏi', win.can_close == tru
 dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => nil })
 $answer = IDNO
 check 'chưa lưu, chọn Không: vẫn đóng, không lưu', win.can_close == true && saved.empty? && $boxes.last.include?('chưa lưu')
-dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'scenes' => { 'scenes' => [{ 'id' => 'a' }], 'shots' => [], 'clips' => [{ 'id' => 'c1', 'name' => 'Clip 1' }] } })
+dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's1' }], 'orders' => [{ 'key' => 7, 'order' => 1 }], 'scenes' => { 'scenes' => [{ 'id' => 'a' }], 'shots' => [], 'clips' => [{ 'id' => 'c1', 'name' => 'Clip 1' }] } })
 $answer = IDYES
 check 'chưa lưu, chọn Có: lưu cả segment và scene (kèm danh sách clip) rồi đóng',
       win.can_close == true && saved == [[:segments, [{ 'id' => 's1' }]], [:scenes, [{ 'id' => 'a' }], [], [{ 'id' => 'c1', 'name' => 'Clip 1' }]]]
+check 'chưa lưu, chọn Có: số thứ tự theo timeline lưu cùng segment', saved_orders.last == [{ 'key' => 7, 'order' => 1 }]
 dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's2' }], 'scenes' => nil })
-dlg_mod.define_singleton_method(:save_segments) { |_list| raise 'hỏng' }
+dlg_mod.define_singleton_method(:save_segments) { |_list, _orders = nil| raise 'hỏng' }
 check 'lưu bị lỗi: giữ hộp thoại mở (không đóng) và báo lỗi', win.can_close == false && $boxes.last.start_with?('Lưu thất bại')
-dlg_mod.define_singleton_method(:save_segments) { |list| saved << [:segments, list] }
+dlg_mod.define_singleton_method(:save_segments) { |list, _orders = nil| saved << [:segments, list] }
 saved.clear
 boxes_before = $boxes.size
 VGD::Diagram::Dialog.close

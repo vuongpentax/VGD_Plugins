@@ -6,7 +6,7 @@
   <section class="side" aria-label="Sơ đồ cây">
     <div class="toolbar">
       <button type="button" onclick="VGD.refresh()">Làm mới</button>
-      <button type="button" onclick="VGD.suggestOrders()">Đề xuất thứ tự</button>
+      <button type="button" onclick="VGD.suggestOrders()" title="Tạo timeline của clip đầu tiên theo thứ tự đề xuất: từ dưới lên, cùng độ cao thì cùng bước (thay timeline cũ, Hoàn tác được)">Đề xuất thứ tự</button>
       <button type="button" onclick="VGD.checkDiagram()">Kiểm tra</button>
     </div>
     <section class="panel" id="panel-scenes">
@@ -39,17 +39,11 @@
       </div>
       <div id="tree-wrap" class="tree-wrap" role="tabpanel" aria-labelledby="tab-tree"><ul id="tree" class="tree"></ul><p id="empty" class="empty" hidden>Model chưa có nhóm hoặc component nào.</p></div>
       <div id="steps-wrap" class="steps-wrap" role="tabpanel" aria-labelledby="tab-steps" hidden>
-      <div class="steps-tools">
-        <button type="button" id="click-mode" aria-pressed="false" title="Bấm lần lượt từng cấu kiện trên khung 3D theo thứ tự lắp">Bấm trên 3D</button>
-        <button type="button" id="steps-undo" disabled title="Bỏ lần sửa gần nhất trong bảng hoặc lần bấm gần nhất">Hoàn tác</button>
-        <button type="button" id="steps-reverse" disabled title="Đảo thứ tự các bước: bước đầu thành bước cuối (ví dụ lắp từ trong ra ngoài thay vì từ ngoài vào trong). Chưa lưu, hoàn tác được">Đảo thứ tự</button>
-        <button type="button" id="steps-clear" title="Bỏ thứ tự của mọi cấu kiện (chưa lưu, hoàn tác được)">Xóa hết</button>
-      </div>
+      <p class="steps-note" id="steps-note">Số thứ tự lấy theo timeline (clip đầu tiên): segment đi vào bắt đầu sớm hơn thì số nhỏ hơn. Muốn đổi thứ tự, kéo segment trên timeline rồi bấm Lưu chuyển động.</p>
       <div id="steps" class="steps"></div>
       <div id="unassigned" class="unassigned-box"></div>
       </div>
     </section>
-    <div class="side-foot"><button type="button" id="save" class="primary" disabled onclick="VGD.saveOrders()">Lưu thứ tự</button></div>
   </section>
   <div class="splitter" id="split-left" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột cây" tabindex="0"></div>
   <section class="view" aria-label="Mô hình 3D">
@@ -272,7 +266,6 @@
     <button type="button" id="tl-paste" class="seg-tool" hidden disabled title="Dán tại cuối làn đang chọn">Dán</button>
     <button type="button" id="tl-dup" class="seg-tool" hidden disabled title="Nhân bản các segment đang chọn">Nhân bản</button>
     <button type="button" id="tl-solo" class="seg-tool" hidden disabled aria-pressed="false" title="Solo: chạy riêng segment đang chọn, các cấu kiện khác đứng yên ở chỗ lắp">Solo</button>
-    <button type="button" id="tl-sync" class="seg-tool" disabled title="Timeline đang khớp bảng Thứ tự lắp.">Cập nhật từ thứ tự</button>
     <button type="button" id="tl-del" class="seg-tool" hidden disabled title="Xóa các segment đang chọn">Xóa</button>
     <button type="button" id="tl-addview" class="shot-tool" title="Lưu góc nhìn và nhóm đang ẩn thành scene mới rồi thêm shot vào làn Scene (Alt + C)">Add Current View</button>
     <button type="button" id="tl-addshot" class="shot-tool" disabled title="Thêm một shot của scene đang chọn trong danh sách Scene (dùng lại góc nhìn đó)">+ Shot từ scene</button>
