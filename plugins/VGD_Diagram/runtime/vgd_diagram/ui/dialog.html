@@ -95,9 +95,16 @@
       <button type="button" id="rtab-template" class="tab-btn" role="tab" aria-selected="false" aria-controls="rpane-template">Animation</button>
       <button type="button" id="rtab-settings" class="tab-btn" role="tab" aria-selected="true" aria-controls="rpane-settings">Thiết lập</button>
     </div>
+    <div id="edit-objects" class="props-card eo-panel" role="group" aria-label="Chọn cấu kiện cho segment" hidden><span class="group-label">Chọn cấu kiện</span>
+      <p id="eo-title" class="eo-title"></p>
+      <p class="eo-help">Bấm cấu kiện trên khung 3D, tên trong cây Object hoặc tên tag để thêm / bỏ. Thứ tự chạy là thứ tự bấm; kéo dòng hoặc ▲ ▼ để đổi.</p>
+      <button type="button" id="eo-group" aria-pressed="false" title="Bật thì bấm một cấu kiện sẽ thêm hoặc bỏ cả nhóm chứa nó (phím G)">Chọn cả nhóm (G)</button>
+      <div id="eo-order" class="tl-order" role="list" aria-label="Cấu kiện đã chọn, theo thứ tự chạy"></div>
+      <button type="button" id="eo-done" class="primary" title="Kết thúc chọn cấu kiện (Enter)">Xong</button>
+    </div>
     <div id="rpane-template" class="rpane" role="tabpanel" aria-labelledby="rtab-template" hidden>
       <div class="props-card"><span class="group-label">Kiểu animation</span>
-        <p id="tpl-hint" class="empty">Chọn một segment trên timeline rồi bấm kiểu animation để áp dụng.</p>
+        <p id="tpl-hint" class="empty">Bấm một kiểu để tạo segment mới rồi chọn cấu kiện (như D5). Đang chọn segment thì bấm kiểu để đổi kiểu cho segment đó.</p>
         <div id="tl-templates" class="tpl-grid tpl-cards" role="group" aria-label="Mẫu chuyển động">
           <button type="button" data-template="part" title="Theo hướng và khoảng cách đặt ở mục Tách rời" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="b" x="18" y="16" width="12" height="8" rx="1.5"/><path class="a" d="M20 14L14 8M28 14L34 8M20 26L14 32M28 26L34 32"/></svg><span>Theo Tách rời</span></button>
           <button type="button" data-template="drop" title="Drop: rơi từ trên xuống chỗ lắp" disabled><svg class="tpl-ico" viewBox="0 0 48 32" aria-hidden="true"><path class="g" d="M4 28H44"/><rect class="gh" x="18" y="6" width="12" height="8" rx="1.5"/><path class="a" d="M24 16V22M21 20L24 23L27 20"/><rect class="b" x="18" y="20" width="12" height="8" rx="1.5"/></svg><span>Rơi xuống</span></button>
@@ -188,6 +195,7 @@
         </fieldset>
         <fieldset class="tl-members"><legend>Cấu kiện trong segment</legend>
           <button type="button" id="tl-pick3d" aria-pressed="false" title="Bật rồi bấm cấu kiện trên khung 3D để thêm vào hoặc bỏ khỏi segment đang chọn (như D5)">Chọn trên 3D</button>
+          <button type="button" id="tl-edit-objects" title="Mở chế độ chọn cấu kiện như D5: cột phải chỉ còn danh sách đã chọn và nút Xong">Sửa cấu kiện</button>
           <div id="tl-order" class="tl-order" role="list" aria-label="Thứ tự chạy trong segment"></div>
           <span class="tl-sub">Thêm / bỏ</span><div id="tl-members"></div></fieldset>
       </div>

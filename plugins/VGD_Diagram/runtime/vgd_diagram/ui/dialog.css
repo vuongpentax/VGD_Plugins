@@ -328,3 +328,14 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tl-export .export-card.opts-open{max-height:min(72vh,560px)}
 .tl-export .export-group .group-label{display:none}
 .tl-export .export-body{gap:4px;padding-bottom:2px}
+
+/* Chọn cấu kiện cho segment (như Edit Objects của D5): cột phải chỉ còn bảng chọn và nút Xong; cây và tag bấm được để thêm. */
+.props.editing .tab-row,.props.editing .rpane{display:none}
+.eo-panel{display:flex;flex-direction:column;gap:6px}
+.eo-panel[hidden]{display:none}
+.eo-help{margin:0;color:var(--vgd-muted);font-size:12px;white-space:normal}
+.eo-title{margin:0;font-weight:600;color:var(--vgd-text)}
+.eo-panel #eo-group[aria-pressed="true"]{border-color:var(--vgd-accent);color:var(--vgd-accent)}
+.eo-panel #eo-done{align-self:flex-end}
+.row.in-seg{background:var(--vgd-tint);box-shadow:inset 3px 0 0 var(--vgd-accent)}
+.pickable .name,.pickable .tag-name{cursor:copy}

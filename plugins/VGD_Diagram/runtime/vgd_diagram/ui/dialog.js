@@ -223,7 +223,10 @@
     name.className = 'name';
     name.textContent = node.name;
     name.title = 'Chọn ' + node.name + ' trong model';
-    name.onclick = function () { send('select', { key: node.key }); };
+    name.onclick = function () {
+      if (editSeg) eoToggleNode(node); // đang chọn cấu kiện cho segment (như Edit Objects của D5)
+      else send('select', { key: node.key });
+    };
     name.onmouseenter = function () { highlight(idsOf(node)); };
     name.onmouseleave = function () { highlight(null); };
 
@@ -242,6 +245,7 @@
     order.value = original;
     var entry = { key: node.key, input: order, original: original, mixed: !!node.mixed };
     entries[node.key] = entry;
+    entry.row = row;
     order.oninput = function () {
       if (applyOrder(entry, order.value)) setStatus('');
       renderSteps();
@@ -674,10 +678,123 @@
       setStatus('Cấu kiện này không có trong cây nên không thêm vào segment được.', true);
       return;
     }
+    if (editSeg && eoGroup) return eoToggleNode(eoParentOf(item.node.key) || item.node);
     var key = item.node.key;
     var has = seg.members.indexOf(key) !== -1;
     var members = has ? seg.members.filter(function (m) { return m !== key; }) : seg.members.concat([key]);
     segApply(VGDTimeline.setMembers(segments, seg.id, members), (has ? 'Đã bỏ ' : 'Đã thêm ') + item.node.name + (has ? ' khỏi segment.' : ' vào segment.'));
+  }
+
+  // ---------- Chọn cấu kiện cho segment (như chế độ Edit Objects của D5) ----------
+  // Bấm thẻ mẫu khi chưa chọn segment: tạo segment mới và vào chế độ này. Cột phải chỉ còn danh sách đã chọn và nút Xong;
+  // bấm trên khung 3D, trong cây Object hoặc tên tag để thêm / bỏ. Phím G: chọn cả nhóm (bấm một cấu kiện thì lấy cả nhóm chứa nó).
+  var editSeg = null;  // id segment đang chọn cấu kiện
+  var eoGroup = false; // chọn cả nhóm
+  var EO_HELP = 'Bấm cấu kiện để thêm / bỏ · G: chọn cả nhóm · Enter: Xong';
+
+  function eoSegment() {
+    return editSeg ? VGDTimeline.find(segments, editSeg) : null;
+  }
+
+  // Mọi id mảnh của các cấu kiện đang có trong segment (để tô màu trên 3D).
+  function eoMemberIds() {
+    var seg = eoSegment();
+    if (!seg) return [];
+    var ids = [];
+    items.forEach(function (entry) { if (seg.members.indexOf(entry.node.key) !== -1) ids = ids.concat(idsOf(entry.node)); });
+    return ids;
+  }
+
+  // Các cấu kiện (nhóm có số) nằm trong một nút cây, theo thứ tự cây; chính nút đó nếu nó là cấu kiện.
+  function eoKeysOf(node) {
+    return node.number ? [node.key] : collectItems(node.children || [], [], []).map(function (entry) { return entry.node.key; });
+  }
+
+  // Nút cha gần nhất của một nhóm trong cây (null nếu ở gốc).
+  function eoParentOf(key) {
+    var found = null;
+    (function walk(nodes, parent) {
+      nodes.forEach(function (node) {
+        if (found) return;
+        if (node.key === key) { found = parent; return; }
+        walk(node.children || [], node);
+      });
+    })(treeNodes, null);
+    return found;
+  }
+
+  function eoTagKeys(tagName) {
+    var keys = [];
+    (view ? view.parts : []).forEach(function (part) {
+      if ((part.tags || []).indexOf(tagName) === -1) return;
+      var item = itemOfPart(part);
+      if (item && keys.indexOf(item.node.key) === -1) keys.push(item.node.key);
+    });
+    return items.map(function (entry) { return entry.node.key; }).filter(function (key) { return keys.indexOf(key) !== -1; });
+  }
+
+  // Bấm một nút cây: thêm các cấu kiện của nó (từng cái, như D5); chế độ G thì lấy cả nhóm cha.
+  function eoToggleNode(node) {
+    if (eoGroup && node.number) node = eoParentOf(node.key) || node;
+    eoToggleKeys(eoKeysOf(node), node.name);
+  }
+
+  // Tất cả đã có thì bỏ hết; còn thiếu thì thêm phần thiếu vào cuối danh sách (thứ tự bấm).
+  function eoToggleKeys(keys, label) {
+    var seg = eoSegment();
+    if (!seg || keys.length === 0) return;
+    var all = keys.every(function (key) { return seg.members.indexOf(key) !== -1; });
+    var members = all ? seg.members.filter(function (key) { return keys.indexOf(key) === -1; })
+      : seg.members.concat(keys.filter(function (key) { return seg.members.indexOf(key) === -1; }));
+    segApply(VGDTimeline.setMembers(segments, seg.id, members), (all ? 'Đã bỏ ' : 'Đã thêm ') + label + (keys.length > 1 ? ' (' + keys.length + ' cấu kiện)' : '') + (all ? ' khỏi segment.' : ' vào segment.'));
+  }
+
+  function enterEditObjects(id) {
+    editSeg = id;
+    eoGroup = false;
+    if (typeof leaveClock === 'function') leaveClock();
+    if (segSelected !== id || segSelectedIds().length !== 1) segSelect(id); else renderTimeline();
+    setSegPick(true);
+    setViewMessage(EO_HELP);
+    renderEditObjects();
+  }
+
+  function exitEditObjects() {
+    if (!editSeg) return;
+    editSeg = null;
+    eoGroup = false;
+    setSegPick(false);
+    renderEditObjects();
+    setRightTab('settings', false);
+    var seg = segSelectedObject();
+    if (seg) setStatus('Xong: ' + seg.name + ' có ' + seg.members.filter(function (m) { return typeof m === 'number'; }).length + ' cấu kiện.');
+  }
+
+  // Vẽ bảng chọn cấu kiện ở cột phải, tô cây Object và khung 3D.
+  function renderEditObjects() {
+    var seg = eoSegment();
+    var panel = document.getElementById('edit-objects');
+    document.querySelector('aside.props').classList.toggle('editing', !!seg);
+    panel.hidden = !seg;
+    Object.keys(entries).forEach(function (key) {
+      var entry = entries[key];
+      if (entry.row) entry.row.classList.toggle('in-seg', !!seg && seg.members.indexOf(entry.key) !== -1);
+    });
+    if (tagList) tagList.classList.toggle('pickable', !!seg);
+    if (tree) tree.classList.toggle('pickable', !!seg);
+    highlight(null);
+    if (!seg) return;
+    var kind = VGDSegments.TEMPLATE_NAMES[seg.template] || '';
+    document.getElementById('eo-title').textContent = seg.name === kind ? kind : seg.name + ' · ' + kind;
+    var groupButton = document.getElementById('eo-group');
+    groupButton.setAttribute('aria-pressed', String(eoGroup));
+    renderMemberOrder(seg, document.getElementById('eo-order'));
+  }
+
+  function eoSetGroup(on) {
+    eoGroup = !!on;
+    renderEditObjects();
+    setViewMessage(eoGroup ? 'Chọn cả nhóm: bấm một cấu kiện là lấy cả nhóm chứa nó · G: tắt' : EO_HELP);
   }
 
   // Mảnh nằm dưới điểm bấm (gần camera nhất), hoặc null.
@@ -2349,8 +2466,9 @@
 
   function highlight(ids) {
     if (!view) return;
+    var chosen = editSeg ? eoMemberIds() : []; // chế độ chọn cấu kiện: cấu kiện đã chọn luôn tô màu
     view.parts.forEach(function (part) {
-      var on = !!ids && part.id !== null && part.id !== undefined && ids.indexOf(part.id) !== -1;
+      var on = part.id !== null && part.id !== undefined && ((!!ids && ids.indexOf(part.id) !== -1) || chosen.indexOf(part.id) !== -1);
       paintPart(part, on ? palette.hot : palette.face);
     });
   }
@@ -2474,6 +2592,7 @@
       var name = document.createElement('span');
       name.className = 'tag-name';
       name.textContent = tag.name;
+      name.onclick = function () { if (editSeg) eoToggleKeys(eoTagKeys(tag.name), 'tag ' + tag.name); };
       var count = document.createElement('span');
       count.className = 'count';
       count.textContent = '× ' + tag.count;
@@ -3684,10 +3803,12 @@
     var seg = segSelectedObject();
     tlForm.hidden = !seg;
     tlEmpty.hidden = !!seg;
+    if (editSeg && (!seg || seg.id !== editSeg || segSelectedIds().length !== 1)) { editSeg = null; eoGroup = false; renderEditObjects(); }
     if (segPick && (!seg || segSelectedIds().length !== 1)) setSegPick(false);
-    // Thẻ kiểu animation chỉ bấm được khi có segment đang chọn.
+    if (editSeg) renderEditObjects();
+    // Thẻ kiểu animation: chưa chọn segment thì bấm để tạo segment mới (như D5); đang chọn thì đổi kiểu cho segment đó.
     Array.prototype.forEach.call(tlTemplates.querySelectorAll('button'), function (button) {
-      button.disabled = !seg;
+      button.disabled = false;
       if (!seg) button.setAttribute('aria-pressed', 'false');
     });
     tlDisassemble.disabled = !seg || !VGDSegments.reversedTemplate(seg.template);
@@ -3790,7 +3911,8 @@
   function segRemoveMember(seg, key) {
     segApply(VGDTimeline.setMembers(segments, seg.id, seg.members.filter(function (m) { return m !== key; })), 'Đã bỏ ' + memberName(key) + ' khỏi segment.');
   }
-  function renderMemberOrder(seg) {
+  function renderMemberOrder(seg, box) {
+    var tlOrder = box || document.getElementById('tl-order');
     tlOrder.textContent = '';
     var numeric = seg.members.filter(function (key) { return typeof key === 'number'; });
     if (numeric.length === 0) {
@@ -3968,6 +4090,23 @@
         setStatus('Đã thêm segment ở làn ' + (lane + 1) + '. Chọn cấu kiện ở khung bên phải.');
         return;
       }
+    }
+    setStatus('Không tìm được chỗ trống để thêm segment.', true);
+  }
+
+  // Như D5: bấm một kiểu animation khi chưa chọn segment thì tạo segment mới (cuối timeline, làn còn trống), đặt kiểu đó
+  // rồi vào chế độ chọn cấu kiện. Một bước Hoàn tác.
+  function segCreateFromTemplate(template) {
+    var end = VGDTimeline.timelineEnd(segments);
+    for (var lane = 0; lane <= VGDTimeline.laneCount(segments); lane += 1) {
+      var result = VGDTimeline.add(segments, [], end, lane);
+      if (!result.ok) continue;
+      var typed = VGDTimeline.setTemplate(result.segments, result.id, template);
+      if (!typed.ok) return setStatus(typed.reason, true);
+      segCommit(typed.segments);
+      enterEditObjects(result.id);
+      setStatus('Đã tạo ' + VGDSegments.TEMPLATE_NAMES[template] + ' ở làn ' + (lane + 1) + '. Bấm cấu kiện để thêm, xong thì bấm Xong.');
+      return;
     }
     setStatus('Không tìm được chỗ trống để thêm segment.', true);
   }
@@ -4387,6 +4526,7 @@
   tlTemplates.addEventListener('click', function (event) {
     var button = event.target.closest ? event.target.closest('button[data-template]') : null;
     var ids = segSelectedIds();
+    if (button && !ids.length) return segCreateFromTemplate(button.dataset.template);
     if (button && ids.length) segApply(VGDTimeline.setTemplateMany(segments, ids, button.dataset.template), ids.length > 1 ? 'Đã đổi mẫu chuyển động của ' + ids.length + ' segment.' : 'Đã đổi mẫu chuyển động.');
   });
 
@@ -4626,6 +4766,19 @@
   shotButtons.undo.addEventListener('click', scUndoLast);
   shotButtons.del.addEventListener('click', deleteShot);
   shotButtons.save.addEventListener('click', scSave);
+
+  // Chế độ chọn cấu kiện: G = chọn cả nhóm, Enter / Esc = Xong.
+  document.addEventListener('keydown', function (event) {
+    if (!editSeg || event.ctrlKey || event.altKey || event.metaKey || typingTarget(event.target)) return;
+    if (event.code === 'KeyG' && !event.repeat) { event.preventDefault(); eoSetGroup(!eoGroup); }
+    else if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); exitEditObjects(); }
+  });
+  document.getElementById('eo-done').addEventListener('click', exitEditObjects);
+  document.getElementById('eo-group').addEventListener('click', function () { eoSetGroup(!eoGroup); });
+  document.getElementById('tl-edit-objects').addEventListener('click', function () {
+    var seg = segSelectedObject();
+    if (seg && segSelectedIds().length === 1) enterEditObjects(seg.id);
+  });
 
   // Alt + C = Add Current View (như D5), ở cả hai chế độ; không bắt khi đang gõ vào ô nhập.
   document.addEventListener('keydown', function (event) {

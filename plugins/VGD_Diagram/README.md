@@ -1,8 +1,16 @@
-# VGD Diagram 0.19.0-beta.36
+# VGD Diagram 0.19.0-beta.37
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
 
 ## Trạng thái
+
+**0.19.0-beta.37 (chọn cấu kiện cho segment giống D5: Edit Objects).** Thay đổi so với 0.19.0-beta.36.
+
+- **Bấm thẻ kiểu khi chưa chọn segment** (tab Animation) thì tạo segment mới với kiểu đó và vào ngay chế độ **Chọn cấu kiện** (như Edit Objects của D5). Đang chọn một segment thì bấm thẻ vẫn đổi kiểu như cũ.
+- **Chế độ Chọn cấu kiện:** cột phải thay bằng khung "Chọn cấu kiện" (tên segment, danh sách thứ tự ▲ ▼ ×, kéo thả). Bấm cấu kiện trên khung 3D, tên trong cây Object hoặc tên tag để thêm / bỏ; thứ tự chạy là thứ tự bấm. Cấu kiện đã chọn được tô màu trên cây và trên 3D.
+- **G = Chọn cả nhóm** (nút "Chọn cả nhóm (G)"): bấm một cấu kiện là lấy cả nhóm chứa nó (từng cấu kiện trong nhóm). Bấm tên một nhóm trong cây cũng lấy cả nhóm.
+- **Xong:** nút Xong, phím Enter hoặc Esc để thoát chế độ chọn. Muốn sửa lại sau: nút **Sửa cấu kiện** ở tab Thiết lập.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 797 (thêm tạo segment từ thẻ, bấm 3D / cây, chế độ nhóm, Enter, Sửa cấu kiện, Hoàn tác). **Chưa xác minh trong SketchUp thật:** phím G / Enter / Esc trong hộp thoại SketchUp. Bấm tên tag để chọn chưa có kiểm tra tự động (mô hình thử không có tag).
 
 **0.19.0-beta.36 (Animation khớp D5 hơn: đợt 1).** Thay đổi so với 0.19.0-beta.35. Đối chiếu với Phasing Animation của D5 2.9; danh sách điểm khác và các đợt sau xem kế hoạch của chủ dự án.
 
