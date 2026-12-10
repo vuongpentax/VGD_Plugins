@@ -113,6 +113,17 @@ input::placeholder{color:var(--vgd-muted)}
 .leaders circle{fill:var(--tag-border,var(--vgd-accent))}
 .nav-mode{position:absolute;top:6px;right:6px;padding:2px 10px;font-size:11px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);cursor:pointer;z-index:2}
 .nav-mode[aria-pressed="true"]{border-color:var(--vgd-accent,var(--vgd-border));font-weight:600}
+.cam-btn{position:absolute;top:6px;right:74px;display:flex;align-items:center;justify-content:center;width:28px;height:22px;padding:0;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);color:var(--vgd-text);cursor:pointer;z-index:2}
+.cam-btn[aria-expanded="true"]{border-color:var(--vgd-accent,var(--vgd-border))}
+.cam-panel{position:absolute;top:34px;right:6px;width:250px;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--vgd-border);border-radius:10px;background:var(--vgd-surface);box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:12px;z-index:5}
+.cam-panel[hidden]{display:none}
+.cam-title{font-weight:600}
+.cam-row{display:flex;flex-direction:column;gap:2px}
+.cam-slider{display:flex;align-items:center;gap:8px}
+.cam-slider input[type=range]{flex:1;min-width:0;accent-color:var(--vgd-accent)}
+.cam-slider .count{min-width:44px;text-align:right}
+.cam-reset{align-self:flex-end;padding:2px 10px;font-size:11px}
+.orbit-pivot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid var(--vgd-accent);border-radius:50%;background:var(--vgd-surface);pointer-events:none;z-index:2}
 .number-bar{position:absolute;top:6px;left:6px;display:flex;flex-wrap:wrap;max-width:calc(50% - 10px);align-items:center;gap:5px;padding:2px 6px;font-size:11px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface)}
 .number-bar select{padding-top:1px;padding-bottom:1px;font-size:11px}
 .frame{position:absolute;pointer-events:none;box-sizing:border-box;border:1.5px solid var(--vgd-accent);border-radius:2px;box-shadow:0 0 0 100vmax rgba(0,0,0,.16)} /* khung tỉ lệ xuất: phần ngoài khung tối đi */

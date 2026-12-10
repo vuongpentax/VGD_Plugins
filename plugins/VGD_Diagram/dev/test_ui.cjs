@@ -19,9 +19,9 @@ const sample = {
 
 let pass = 0;
 const failed = [];
-function check(name, ok) {
+function check(name, ok, detail) {
   ok ? pass++ : failed.push(name);
-  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`);
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${!ok && detail ? '\n     ' + detail : ''}`);
 }
 
 (async () => {
@@ -1263,8 +1263,10 @@ function check(name, ok) {
   await page.mouse.move(ncx + 90, ncy + 40, { steps: 5 });
   await page.mouse.up({ button: 'middle' });
   nvAfter = await navState();
-  check('xem 3D: kéo chuột GIỮA xoay quanh tâm (đổi góc ngang và dọc, không đổi tâm nhìn và độ xa)',
-    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && Math.abs(nvAfter.phi - nvNs.phi) > 0.1 && nvAfter.dist === nvNs.dist && nvSameVec(nvAfter.target, nvNs.target), JSON.stringify([nvNs, nvAfter]));
+  let nvPivot = await page.evaluate(() => window.VGD.__pivot());
+  const nvDistTo = (st, p) => Math.hypot(st.camera[0] - p[0], st.camera[1] - p[1], st.camera[2] - p[2]);
+  check('xem 3D: kéo chuột GIỮA xoay quanh điểm trên mô hình dưới con trỏ (như D5): đổi góc, camera cách điểm đó không đổi',
+    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && Math.abs(nvAfter.phi - nvNs.phi) > 0.1 && nvAfter.dist === nvNs.dist && !!nvPivot && Math.abs(nvDistTo(nvAfter, nvPivot) - nvDistTo(nvNs, nvPivot)) < 1e-3, JSON.stringify([nvNs, nvAfter, nvPivot]));
   nvNs = await navState();
   let nvBeforeShot = await navScreen();
   await page.keyboard.down('Shift');
@@ -1284,7 +1286,7 @@ function check(name, ok) {
   // Cuộn: zoom về phía con trỏ. Lấy cấu kiện xa tâm khung nhất làm điểm đặt con trỏ.
   nvBeforeShot = await navScreen();
   nvNs = await navState();
-  const nvFarthest = nvBeforeShot.map((p, i) => ({ i, r: Math.hypot(p.x - navBox.width / 2, p.y - navBox.height / 2) })).sort((a, b) => b.r - a.r)[0];
+  const nvFarthest = nvBeforeShot.map((p, i) => ({ i, r: Math.hypot(p.x - navBox.width / 2, p.y - navBox.height / 2), inside: p.x > 10 && p.y > 40 && p.x < navBox.width - 10 && p.y < navBox.height - 40 })).filter((p) => p.inside).sort((a, b) => b.r - a.r)[0];
   const nvCursorX = navBox.x + nvBeforeShot[nvFarthest.i].x;
   const nvCursorY = navBox.y + nvBeforeShot[nvFarthest.i].y;
   await page.mouse.move(nvCursorX, nvCursorY);
@@ -1293,7 +1295,7 @@ function check(name, ok) {
   nvAfter = await navState();
   nvAfterShot = await navScreen();
   const nvDrift = Math.hypot(nvAfterShot[nvFarthest.i].x - nvBeforeShot[nvFarthest.i].x, nvAfterShot[nvFarthest.i].y - nvBeforeShot[nvFarthest.i].y);
-  check('xem 3D: cuộn lên thì zoom vào (đến gần hơn)', nvAfter.dist < nvNs.dist * 0.85, JSON.stringify([nvNs.dist, nvAfter.dist]));
+  check('xem 3D: cuộn lên thì zoom vào (đến gần hơn)', nvAfter.dist < nvNs.dist * 0.85, JSON.stringify([nvNs.dist, nvAfter.dist, nvCursorX, nvCursorY, await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || e.className); }, [nvCursorX, nvCursorY])]));
   check('xem 3D: zoom về phía con trỏ: cấu kiện dưới con trỏ gần như đứng yên trên màn hình (khác zoom về giữa khung sẽ trôi xa)',
     nvFarthest.r > 40 && nvDrift < nvFarthest.r * 0.15 + 6, JSON.stringify({ r: nvFarthest.r, nvDrift }));
   await page.mouse.wheel(0, 300);
@@ -1362,8 +1364,37 @@ function check(name, ok) {
   await page.mouse.move(ncx + 90, ncy + 40, { steps: 5 });
   await page.mouse.up({ button: 'right' });
   nvAfter = await navState();
-  check('Orbit: kéo chuột PHẢI xoay quanh tâm (đổi góc, không đổi tâm nhìn và độ xa)',
-    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && nvAfter.dist === nvNs.dist && nvSameVec(nvAfter.target, nvNs.target), JSON.stringify([nvNs, nvAfter]));
+  nvPivot = await page.evaluate(() => window.VGD.__pivot());
+  check('Orbit: kéo chuột PHẢI xoay quanh điểm dưới con trỏ (đổi góc, camera cách điểm đó không đổi)',
+    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && nvAfter.dist === nvNs.dist && Math.abs(nvDistTo(nvAfter, nvPivot) - nvDistTo(nvNs, nvPivot)) < 1e-3, JSON.stringify([nvNs, nvAfter, nvPivot]));
+  await page.waitForTimeout(80);
+  check('Orbit: thả chuột thì ẩn dấu tâm xoay', await page.locator('#orbit-pivot').isHidden());
+  // Bảng Camera (nút máy ảnh, như D5): FOV, tốc độ chuột, tầm mắt Walk
+  check('Camera: có nút máy ảnh ở góc khung 3D, bảng đóng sẵn', await page.locator('#cam-btn').isVisible() && await page.locator('#cam-panel').isHidden());
+  await page.click('#cam-btn');
+  check('Camera: bấm nút thì mở bảng, hiện FOV 35°, tốc độ chuột 1,0×, tầm mắt 1,60 m',
+    await page.locator('#cam-panel').isVisible() && (await page.locator('#cam-fov-value').textContent()) === '35°' && (await page.locator('#cam-mouse-value').textContent()) === '1,0×' && (await page.locator('#cam-eye-value').textContent()) === '1,60 m',
+    JSON.stringify([await page.locator('#cam-fov-value').textContent(), await page.locator('#cam-mouse-value').textContent(), await page.locator('#cam-eye-value').textContent()]));
+  await page.locator('#cam-fov').fill('60');
+  check('Camera: kéo FOV thì camera đổi góc nhìn và nhớ cho lần sau', (await page.evaluate(() => window.VGD.__debug().fov)) === 60 && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.fov'))) === '60' && (await page.locator('#cam-fov-value').textContent()) === '60°');
+  await page.locator('#cam-mouse').fill('0.5');
+  check('Camera: tốc độ chuột 0,5× được nhớ', (await page.locator('#cam-mouse-value').textContent()) === '0,5×' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.mouse'))) === '0.5');
+  await page.keyboard.press('Escape');
+  check('Camera: Esc đóng bảng', await page.locator('#cam-panel').isHidden());
+  nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx + 90, ncy, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  nvAfter = await navState();
+  const slowTurn = Math.abs(nvAfter.theta - nvNs.theta);
+  check('Camera: tốc độ chuột 0,5× thì cùng quãng kéo xoay chậm còn một nửa', Math.abs(slowTurn - 90 * 0.008 * 0.5) < 0.02, String(slowTurn));
+  await page.click('#cam-btn');
+  await page.click('#cam-reset');
+  check('Camera: Mặc định trả FOV 35°, tốc độ 1,0×', (await page.evaluate(() => window.VGD.__debug().fov)) === 35 && (await page.locator('#cam-mouse-value').textContent()) === '1,0×');
+  await page.mouse.click(5, 5);
+  check('Camera: bấm ra ngoài thì đóng bảng', await page.locator('#cam-panel').isHidden());
+  await page.mouse.move(ncx, ncy);
   nvNs = await navState();
   await page.keyboard.down('Shift');
   await page.mouse.down({ button: 'right' });
@@ -2475,6 +2506,8 @@ function check(name, ok) {
       await loadRa([m1[0]], 'x');
       check('Thứ tự: đang sắp theo trục thì có ghi chú thứ tự danh sách không dùng', (await page.locator('#tl-order').textContent()).includes('chỉ dùng khi Sắp xếp là Theo danh sách'));
       // Chọn trên 3D: bấm cấu kiện thì thêm, bấm lại thì bỏ
+      await page.selectOption('#viewpoint', (await page.locator('#viewpoint').inputValue()) === 'front_left' ? 'back_right' : 'front_left');
+      await page.waitForTimeout(100);
       const clickPart = async (index, options) => {
         const point = await page.evaluate((i) => window.VGD.__debug().screen[i], index);
         const box = await page.locator('#view').boundingBox();

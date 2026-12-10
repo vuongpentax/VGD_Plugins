@@ -1,17 +1,17 @@
-# VGD Diagram 0.19.0-beta.43
+# VGD Diagram 0.19.0-beta.44
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.43, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.44, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
 ## Tính năng
 
 - **Sơ đồ và thứ tự lắp:** cây cấu kiện (gom bản giống nhau kèm số lượng), nhãn số trên cây và trên mô hình 3D. **Số thứ tự lắp lấy theo timeline** (như D5): mỗi segment "đi vào" là một bước, bắt đầu sớm hơn thì số nhỏ hơn; tab Thứ tự lắp chỉ để xem. **Đề xuất thứ tự** tạo sẵn timeline từ dưới lên. Xuất sơ đồ SVG, ảnh theo cụm và theo bước, danh sách CSV.
-- **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit / Fly / Walk đi bộ trên mặt sàn), tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
+- **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit xoay quanh điểm dưới con trỏ / Fly / Walk đi bộ trên mặt sàn), nút máy ảnh chỉnh góc nhìn FOV, tốc độ chuột, tầm mắt Walk, tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
 - **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
@@ -86,6 +86,12 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.44 (camera như D5: xoay quanh điểm dưới con trỏ, nút Camera).** Thay đổi so với 0.19.0-beta.43.
+
+- **Xoay quanh điểm dưới con trỏ (như D5):** trước đây Orbit luôn xoay quanh tâm nhìn (giữa mô hình lúc mở, rồi dời theo pan / Fly), nên dễ bị văng. Nay bấm chuột phải (Orbit) hoặc chuột giữa lên mô hình thì xoay quanh đúng điểm đó; bấm ra nền thì xoay quanh cấu kiện gần giữa màn hình nhất. Trong lúc kéo có dấu tròn nhỏ đánh dấu tâm xoay. Không nhảy hình khi bắt đầu kéo.
+- **Nút máy ảnh** ở góc trên bên phải khung 3D (cạnh nút Orbit / Fly / Walk) mở bảng **Camera**: **Góc nhìn (FOV)** 15° đến 90° (mặc định 35°, theo chiều dọc; áp dụng cả ảnh và video xuất), **Tốc độ chuột** 0,2× đến 2× (xoay ở Orbit, quay đầu ở Fly / Walk), **Tầm mắt (Walk)** 0,8 đến 2,5 m, nút **Mặc định**. Nhớ cho lần mở sau. Esc hoặc bấm ra ngoài để đóng.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 818 (xoay quanh điểm: camera giữ khoảng cách tới điểm xoay; bảng Camera mở / đóng, FOV đổi và nhớ, tốc độ 0,5× xoay chậm một nửa, Mặc định). **Chưa xác minh trong SketchUp thật:** cảm giác xoay và tốc độ chuột trên model thật.
 
 **0.19.0-beta.43 (góp ý sau khi thử beta.42: phím tắt, nhóm mẹ, kiểu Walk).** Thay đổi so với 0.19.0-beta.42.
 

@@ -689,7 +689,7 @@
     var sun = new THREE.DirectionalLight(0xffffff, 0.7);
     sun.position.set(1, -2, 3);
     scene.add(sun);
-    var camera = new THREE.PerspectiveCamera(35, 1, 1, 1e7);
+    var camera = new THREE.PerspectiveCamera(startFov, 1, 1, 1e7);
     camera.up.set(0, 0, 1); // SketchUp dùng trục Z hướng lên
     view = {
       renderer: renderer,
@@ -725,7 +725,25 @@
 
   // Thao tác xem giống SketchUp: chuột giữa kéo = xoay, Shift + chuột giữa kéo = pan, cuộn = zoom về phía con trỏ,
   // nhấp đúp chuột giữa = xem vừa toàn bộ. Chuột trái chỉ để bấm chọn (khi đặt thứ tự), không xoay.
-  var ORBIT_SPEED = 0.008;       // radian mỗi pixel
+  var ORBIT_SPEED = 0.008;       // radian mỗi pixel (nhân với tốc độ chuột của bảng Camera)
+  // Bảng Camera (nút máy ảnh ở góc khung 3D, như D5): góc nhìn FOV (độ, theo chiều dọc) và tốc độ chuột; nhớ cho lần mở sau.
+  var FOV_KEY = 'vgd.diagram.fov';
+  var MOUSE_KEY = 'vgd.diagram.mouse';
+  var FOV_DEFAULT = 35;
+  var FOV_MIN = 15;
+  var FOV_MAX = 90;
+  var MOUSE_MIN = 0.2;
+  var MOUSE_MAX = 2;
+  var mouseSpeed = 1;
+  var startFov = FOV_DEFAULT;
+  try {
+    var savedFov = Number(window.localStorage.getItem(FOV_KEY));
+    if (savedFov >= FOV_MIN && savedFov <= FOV_MAX) startFov = savedFov;
+    var savedMouse = Number(window.localStorage.getItem(MOUSE_KEY));
+    if (savedMouse >= MOUSE_MIN && savedMouse <= MOUSE_MAX) mouseSpeed = savedMouse;
+  } catch (e) { /* bỏ qua */ }
+  var orbitPivot = null;         // điểm đang xoay quanh (như D5: điểm trên mô hình dưới con trỏ lúc bấm), null khi không xoay
+  var lastPivot = null;          // điểm xoay của lần kéo gần nhất (chỉ để kiểm thử)
   var DOUBLE_CLICK_MS = 400;     // hai lần bấm chuột giữa cách nhau không quá thời gian này là nhấp đúp
   var TWO_PI = Math.PI * 2;
 
@@ -744,10 +762,139 @@
 
   // Xoay quanh tâm nhìn. Góc dọc không bị chặn: qua đỉnh thì camera lật đầu (xem placeCamera), nên chiều kéo ngang phải đảo cho hình vẫn đi theo chuột.
   function orbitView(dx, dy) {
+    var speed = ORBIT_SPEED * mouseSpeed;
     var flipped = Math.sin(view.phi) < 0 ? -1 : 1;
-    view.theta -= dx * ORBIT_SPEED * flipped;
-    var phi = (view.phi - dy * ORBIT_SPEED) % TWO_PI;
+    view.theta -= dx * speed * flipped;
+    var phi = (view.phi - dy * speed) % TWO_PI;
     view.phi = phi < 0 ? phi + TWO_PI : phi;
+  }
+
+  // Ba trục của camera (phải, lên, sau) tính từ góc hiện tại, như placeCamera (kể cả khi lật đầu).
+  function cameraBasis() {
+    var back = new THREE.Vector3(Math.sin(view.phi) * Math.cos(view.theta), Math.sin(view.phi) * Math.sin(view.theta), Math.cos(view.phi));
+    var right = new THREE.Vector3(0, 0, Math.sin(view.phi) < 0 ? -1 : 1).cross(back);
+    if (right.lengthSq() < 1e-10) right.set(-Math.sin(view.theta), Math.cos(view.theta), 0);
+    right.normalize();
+    return { right: right, up: new THREE.Vector3().crossVectors(back, right), back: back };
+  }
+
+  // Xoay quanh một điểm (như D5): camera quay như orbitView nhưng điểm pivot đứng yên trên màn hình, không nhảy hình.
+  function orbitAround(dx, dy, pivot) {
+    if (!pivot) return orbitView(dx, dy);
+    var before = cameraBasis();
+    var offset = view.target.clone().sub(pivot);
+    var a = offset.dot(before.right);
+    var b = offset.dot(before.up);
+    var c = offset.dot(before.back);
+    orbitView(dx, dy);
+    var after = cameraBasis();
+    view.target.copy(pivot).addScaledVector(after.right, a).addScaledVector(after.up, b).addScaledVector(after.back, c);
+  }
+
+  // Điểm xoay khi bắt đầu kéo (như D5): điểm trên mô hình dưới con trỏ; bấm ra nền thì tâm của cấu kiện gần giữa màn hình nhất;
+  // không có gì thì tâm nhìn hiện tại.
+  function pickPivot(event) {
+    var rect = canvas.getBoundingClientRect();
+    var point = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    var raycaster = new THREE.Raycaster();
+    view.camera.updateMatrixWorld();
+    raycaster.setFromCamera(point, view.camera);
+    var shown = view.parts.filter(function (part) { return part.mesh.visible && !isPartHidden(part); });
+    var hits = raycaster.intersectObjects(shown.map(function (part) { return part.mesh; }), false);
+    if (hits.length) return (lastPivot = hits[0].point.clone());
+    var best = null;
+    var bestDistance = Infinity;
+    shown.forEach(function (part) {
+      var center = new THREE.Box3().setFromObject(part.mesh).getCenter(new THREE.Vector3());
+      var screen = center.clone().project(view.camera);
+      if (screen.z < -1 || screen.z > 1) return;
+      var distance = screen.x * screen.x + screen.y * screen.y;
+      if (distance < bestDistance) { bestDistance = distance; best = center; }
+    });
+    return (lastPivot = best || view.target.clone());
+  }
+
+  // Dấu điểm xoay trên màn hình trong lúc kéo (như biểu tượng tâm xoay của D5).
+  function updatePivotMarker() {
+    var marker = document.getElementById('orbit-pivot');
+    if (!marker) return;
+    if (!orbitPivot) { marker.hidden = true; return; }
+    var screen = orbitPivot.clone().project(view.camera);
+    marker.hidden = screen.z < -1 || screen.z > 1;
+    marker.style.left = ((screen.x + 1) / 2 * canvas.clientWidth) + 'px';
+    marker.style.top = ((1 - screen.y) / 2 * canvas.clientHeight) + 'px';
+  }
+
+  function setFov(value) {
+    var fov = clamp(Math.round(Number(value) || FOV_DEFAULT), FOV_MIN, FOV_MAX);
+    view.camera.fov = fov;
+    view.camera.updateProjectionMatrix();
+    updateFrame();
+    try { window.localStorage.setItem(FOV_KEY, String(fov)); } catch (e) { /* bỏ qua */ }
+    return fov;
+  }
+
+  function setMouseSpeed(value) {
+    mouseSpeed = clamp(Math.round((Number(value) || 1) * 10) / 10, MOUSE_MIN, MOUSE_MAX);
+    try { window.localStorage.setItem(MOUSE_KEY, String(mouseSpeed)); } catch (e) { /* bỏ qua */ }
+    return mouseSpeed;
+  }
+
+  function setWalkEye(mm) {
+    var eye = clamp(Math.round(Number(mm) || 1600), EYE_MIN, EYE_MAX);
+    if (navMode === 'walk' && walkLanded) {
+      var position = cameraPosition();
+      var feet = walkFeet();
+      walkEye = eye;
+      walkPlace(position.x, position.y, feet);
+    } else {
+      walkEye = eye;
+    }
+    try { window.localStorage.setItem(EYE_KEY, String(walkEye)); } catch (e) { /* bỏ qua */ }
+    return walkEye;
+  }
+
+  function decimal(value, digits) {
+    return value.toFixed(digits).replace('.', ',');
+  }
+
+  // Bảng Camera: mở / đóng bằng nút máy ảnh, Esc hoặc bấm ra ngoài.
+  function bindCameraPanel() {
+    var button = document.getElementById('cam-btn');
+    var panel = document.getElementById('cam-panel');
+    if (!button || !panel) return;
+    var fov = document.getElementById('cam-fov');
+    var mouse = document.getElementById('cam-mouse');
+    var eye = document.getElementById('cam-eye');
+    function show() {
+      fov.value = view.camera.fov;
+      mouse.value = mouseSpeed;
+      eye.value = walkEye / 1000;
+      document.getElementById('cam-fov-value').textContent = Math.round(view.camera.fov) + '°';
+      document.getElementById('cam-mouse-value').textContent = decimal(mouseSpeed, 1) + '×';
+      document.getElementById('cam-eye-value').textContent = decimal(walkEye / 1000, 2) + ' m';
+    }
+    function setOpen(open) {
+      panel.hidden = !open;
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) show();
+    }
+    button.addEventListener('click', function () { setOpen(panel.hidden); });
+    fov.addEventListener('input', function () { setFov(fov.value); show(); });
+    mouse.addEventListener('input', function () { setMouseSpeed(mouse.value); show(); });
+    eye.addEventListener('input', function () { setWalkEye(Number(eye.value) * 1000); show(); });
+    document.getElementById('cam-reset').addEventListener('click', function () {
+      setFov(FOV_DEFAULT);
+      setMouseSpeed(1);
+      setWalkEye(1600);
+      show();
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (!panel.hidden && !panel.contains(event.target) && !button.contains(event.target)) setOpen(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !panel.hidden) setOpen(false);
+    });
   }
 
   // Pan: dời tâm nhìn trong mặt phẳng màn hình sao cho mô hình ở độ sâu của tâm đi đúng bằng quãng chuột kéo.
@@ -995,11 +1142,11 @@
     canvas.addEventListener('pointerdown', function (event) {
       if (event.button === 1) {
         event.preventDefault();
-        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
+        drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false, pivot: pickPivot(event) };
         canvas.setPointerCapture(event.pointerId);
       } else if (event.button === 2) {
         event.preventDefault();
-        rdrag = { x: event.clientX, y: event.clientY };
+        rdrag = { x: event.clientX, y: event.clientY, pivot: navMode === 'orbit' ? pickPivot(event) : null };
         rightDown = true;
         canvas.setPointerCapture(event.pointerId);
       } else if (event.button === 0) {
@@ -1015,16 +1162,16 @@
         var rx = event.clientX - rdrag.x;
         var ry = event.clientY - rdrag.y;
         if (navMode !== 'orbit') lookView(rx, ry);
-        else if (event.shiftKey) panView(rx, ry);
-        else orbitView(rx, ry);
+        else if (event.shiftKey) { orbitPivot = null; panView(rx, ry); }
+        else { orbitPivot = rdrag.pivot; orbitAround(rx, ry, rdrag.pivot); }
         rdrag.x = event.clientX;
         rdrag.y = event.clientY;
       } else if (drag) {
         var dx = event.clientX - drag.x;
         var dy = event.clientY - drag.y;
         if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) drag.moved = true;
-        if (event.shiftKey) panView(dx, dy);
-        else orbitView(dx, dy);
+        if (event.shiftKey) { orbitPivot = null; panView(dx, dy); }
+        else { if (drag.moved) orbitPivot = drag.pivot; orbitAround(dx, dy, drag.pivot); }
         drag.x = event.clientX;
         drag.y = event.clientY;
       } else if (press) {
@@ -1037,6 +1184,7 @@
       if (event.button === 2) {
         rdrag = null;
         rightDown = false;
+        orbitPivot = null;
       } else if (event.button === 1) {
         // Nhấp đúp = hai lần bấm (không kéo) liền nhau, nhận ở lần nhả thứ hai: bấm xong rồi kéo ngay không bị coi là nhấp đúp.
         var now = performance.now();
@@ -1051,13 +1199,14 @@
           lastClick = null;
         }
         drag = null;
+        orbitPivot = null;
       } else if (event.button === 0) {
         var finished = press;
         press = null;
         if (segPick && finished && !finished.moved) segPickAt(event);
       }
     });
-    canvas.addEventListener('pointercancel', function () { drag = null; press = null; rdrag = null; rightDown = false; });
+    canvas.addEventListener('pointercancel', function () { drag = null; press = null; rdrag = null; rightDown = false; orbitPivot = null; });
     canvas.addEventListener('wheel', function (event) {
       event.preventDefault();
       if (navMode !== 'orbit') {
@@ -1071,6 +1220,7 @@
     var navButton = document.getElementById('nav-mode');
     if (navButton) navButton.addEventListener('click', function () { setNavMode(NAV_MODES[(NAV_MODES.indexOf(navMode) + 1) % NAV_MODES.length]); });
     setNavMode(navMode);
+    bindCameraPanel();
   }
 
   function placeCamera() {
@@ -2576,6 +2726,7 @@
     updatePositions();
     placeCamera();
     view.camera.updateMatrixWorld();
+    updatePivotMarker();
     updatePlaybackArrows();
     updateGuides();
     updateLabels();
@@ -5925,6 +6076,9 @@
     var point = part.mesh.position.clone().project(view.camera);
     return { x: rect.left + (point.x + 1) / 2 * rect.width, y: rect.top + (1 - point.y) / 2 * rect.height };
   };
+  window.VGD.__pivot = function () {
+    return lastPivot ? [lastPivot.x, lastPivot.y, lastPivot.z] : null;
+  };
   window.VGD.__walk = function () {
     var position = cameraPosition();
     var inside = view.parts.some(function (part) { return new THREE.Box3().setFromObject(part.mesh).expandByScalar(-1).containsPoint(position); });
@@ -5995,6 +6149,7 @@
         return { id: part.id, x: (point.x + 1) / 2 * canvas.clientWidth, y: (1 - point.y) / 2 * canvas.clientHeight };
       }) : [],
       // Vị trí camera so với tâm nhìn, và độ dịch chuyển của từng cụm khi tách hết (100 %).
+      fov: view ? view.camera.fov : null,
       viewState: view ? { theta: view.theta, phi: view.phi, dist: view.dist, home: view.home, target: view.target.toArray(), center: view.center.toArray(),
         upZ: view.camera.up.z, camera: view.camera.position.toArray() } : null,
       camera: view ? [

@@ -48,7 +48,16 @@
   <div class="splitter" id="split-left" role="separator" aria-orientation="vertical" aria-label="Đổi độ rộng cột cây" tabindex="0"></div>
   <section class="view" aria-label="Mô hình 3D">
     <div class="view-stage">
-      <canvas id="view" title="Chuột phải hoặc chuột giữa: xoay · Shift + chuột: pan · Cuộn: zoom về phía con trỏ · Nhấp đúp chuột giữa: xem vừa toàn bộ · Nút Orbit / Fly: đổi kiểu di chuyển" aria-label="Mô hình 3D của đối tượng"></canvas>
+      <canvas id="view" title="Chuột phải hoặc chuột giữa: xoay · Shift + chuột: pan · Cuộn: zoom về phía con trỏ · Xoay quanh điểm trên mô hình dưới con trỏ · Nhấp đúp chuột giữa: xem vừa toàn bộ · Nút Orbit / Fly / Walk: đổi kiểu di chuyển · Nút máy ảnh: FOV, tốc độ chuột" aria-label="Mô hình 3D của đối tượng"></canvas>
+      <button type="button" id="cam-btn" class="cam-btn" title="Camera: góc nhìn (FOV), tốc độ chuột, tầm mắt Walk" aria-label="Thiết lập camera" aria-expanded="false" aria-controls="cam-panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      <div id="cam-panel" class="cam-panel" role="dialog" aria-label="Thiết lập camera" hidden>
+        <div class="cam-title">Camera</div>
+        <label class="cam-row" title="Góc nhìn theo chiều dọc: nhỏ = nhìn hẹp, vật to (như zoom); lớn = nhìn rộng. Áp dụng cho cả ảnh và video xuất">Góc nhìn (FOV)<span class="cam-slider"><input type="range" id="cam-fov" min="15" max="90" step="1"><span id="cam-fov-value" class="count"></span></span></label>
+        <label class="cam-row" title="Tốc độ xoay khi kéo chuột (Orbit, Fly, Walk)">Tốc độ chuột<span class="cam-slider"><input type="range" id="cam-mouse" min="0.2" max="2" step="0.1"><span id="cam-mouse-value" class="count"></span></span></label>
+        <label class="cam-row" title="Chiều cao mắt ở kiểu Walk (phím E / Q cũng chỉnh được)">Tầm mắt (Walk)<span class="cam-slider"><input type="range" id="cam-eye" min="0.8" max="2.5" step="0.05"><span id="cam-eye-value" class="count"></span></span></label>
+        <button type="button" id="cam-reset" class="cam-reset">Mặc định</button>
+      </div>
+      <div id="orbit-pivot" class="orbit-pivot" hidden aria-hidden="true"></div>
       <button type="button" id="nav-mode" class="nav-mode" aria-pressed="false">Orbit</button>
       <svg id="guides" class="guides" aria-hidden="true"></svg>
       <svg id="leaders" class="leaders" aria-hidden="true"></svg>
