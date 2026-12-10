@@ -3466,6 +3466,7 @@ function check(name, ok) {
   await page.locator('#tl-preview').click();
   check('Xem riêng: bấm lại thì dừng', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'false');
   await page.locator('#tl-time summary').click();
+  await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem('vgd.diagram.fold')).seg_time === false; } catch (e) { return false; } }, null, { timeout: 2000 }).catch(() => {}); // sự kiện toggle chạy sau, không cùng lượt với cú bấm
   check('Thời gian: bấm tiêu đề thì gập, nhớ trong khóa fold', !(await page.evaluate(() => document.getElementById('tl-time').open)) && (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.diagram.fold')).seg_time)) === false);
   await page.locator('#tl-time summary').click();
   const laneBox = await page.locator('#tl-lanes').boundingBox();
