@@ -167,12 +167,13 @@ module Sketchup
   end
 
   class Material
-    attr_reader :color, :alpha, :texture
+    attr_reader :color, :alpha, :texture, :display_name
 
-    def initialize(color, alpha = 1.0, texture = nil)
+    def initialize(color, alpha = 1.0, texture = nil, display_name = 'Vật liệu')
       @color = color
       @alpha = alpha
       @texture = texture
+      @display_name = display_name
     end
   end
 
@@ -343,13 +344,14 @@ mixed_normals = S.build_from([mixed_part])['parts'][0]
 check 'mảnh có cả mặt cong và mặt phẳng: pháp tuyến đủ cho mọi đỉnh (mặt phẳng dùng pháp tuyến của mặt)', mixed_normals['normals'].size == mixed_normals['positions'].size && mixed_normals['normals'][-3, 3] == [0.0, 0.0, 1.0]
 
 # 5f. Màu của SketchUp: bảng vật liệu + chỉ số vật liệu từng tam giác; mặt không vật liệu lấy theo bản chứa nó
-red = Sketchup::Material.new(Sketchup::Color.new(200, 30, 30))
+red = Sketchup::Material.new(Sketchup::Color.new(200, 30, 30), 1.0, nil, 'Gỗ đỏ')
 glass = Sketchup::Material.new(Sketchup::Color.new(120, 160, 200), 0.4)
 painted = Sketchup::Face.new(square, [[1, 2, 3, 4]])
 painted.material = red
 plain = Sketchup::Face.new(square, [[1, 2, 3, 4]])
 colored = S.build_from([Sketchup::Group.new(41, 'Hai mặt', [painted, plain])])
 check 'màu: bảng vật liệu có đúng một mục đỏ, không trùng khi dùng lại', colored['materials'].size == 1 && colored['materials'][0]['color'] == [200, 30, 30] && colored['materials'][0]['alpha'] == 1.0
+check 'màu: vật liệu gửi kèm tên hiển thị (để chỉnh vật liệu theo tên)', colored['materials'][0]['name'] == 'Gỗ đỏ'
 check 'màu: mỗi tam giác có chỉ số vật liệu (hai tam giác đỏ, hai tam giác chưa tô là -1)', colored['parts'][0]['mats'] == [0, 0, -1, -1], colored['parts'][0]['mats'].inspect
 inherit_group = Sketchup::Group.new(42, 'Bản đã tô', [plain])
 inherit_group.material = glass

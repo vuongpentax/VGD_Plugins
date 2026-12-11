@@ -1,10 +1,10 @@
-# VGD Diagram 0.19.0-beta.45
+# VGD Diagram 0.19.0-beta.46
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.45, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.46, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
@@ -12,10 +12,11 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
 
 - **Sơ đồ và thứ tự lắp:** cây cấu kiện (gom bản giống nhau kèm số lượng), nhãn số trên cây và trên mô hình 3D. **Số thứ tự lắp lấy theo timeline** (như D5): mỗi segment "đi vào" là một bước, bắt đầu sớm hơn thì số nhỏ hơn; tab Thứ tự lắp chỉ để xem. **Đề xuất thứ tự** tạo sẵn timeline từ dưới lên. Xuất sơ đồ SVG, ảnh theo cụm và theo bước, danh sách CSV.
 - **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit xoay quanh điểm dưới con trỏ / Fly / Walk đi bộ trên mặt sàn), nút máy ảnh chỉnh góc nhìn FOV, tốc độ chuột, tầm mắt Walk, tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
+- **Môi trường (như Environment của D5):** tab **Môi trường** ở cột phải chỉnh ánh sáng (hướng và độ cao mặt trời, độ sáng mặt trời, ánh sáng nền, đổ bóng) và vật liệu cơ bản theo từng vật liệu SketchUp (màu, độ bóng, kim loại, độ trong). Chỉ đổi cách hiển thị trong VGD Diagram, không sửa vật liệu SketchUp; ảnh và video xuất dùng cùng thiết lập.
 - **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
-- **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
+- **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip, môi trường lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
 
 ## Cách dùng
 
@@ -86,6 +87,14 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.46 (ánh sáng và vật liệu cơ bản).** Thay đổi so với 0.19.0-beta.45.
+
+- Cột phải có tab mới **Môi trường** (như Environment của D5).
+- **Ánh sáng:** Hướng mặt trời (0° đến 360°), Độ cao mặt trời (5° đến 90°), Độ sáng mặt trời và Ánh sáng nền (0 đến 2), nút gạt **Đổ bóng** (mặc định tắt; bóng rơi xuống mặt sàn ở đáy mô hình), nút **Ánh sáng mặc định**.
+- **Vật liệu:** chọn một vật liệu SketchUp của mô hình theo tên, chỉnh **Màu** (vật liệu có ảnh texture thì nhuộm ảnh), **Độ bóng**, **Kim loại**, **Độ trong**; nút **Bỏ chỉnh vật liệu này**. Vật liệu đã chỉnh có chữ "(đã chỉnh)". Cần bật "Màu SketchUp" (có nút bật ngay trong tab).
+- **Lưu môi trường** ghi vào model (khóa `environment`), không sửa vật liệu SketchUp; đóng hộp thoại khi chưa lưu thì được hỏi. Ảnh và video xuất dùng cùng ánh sáng, bóng và vật liệu.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 842 (độ sáng, hướng mặt trời, đổ bóng, vật liệu bóng / kim loại / màu / trong, lưu, nhận dữ liệu sai từ model), `dev/test_phasing.rb` 32, `dev/test_scene.rb` 40, `dev/test_reload.rb` 35. **Chưa xác minh trong SketchUp thật:** đổ bóng và vật liệu bóng trên máy yếu (có thể chậm), ảnh / video xuất có bóng, lưu / mở lại model.
 
 **0.19.0-beta.45 (nhập số FOV).** Thay đổi so với 0.19.0-beta.44.
 

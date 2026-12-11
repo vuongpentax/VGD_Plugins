@@ -2728,8 +2728,8 @@ function check(name, ok, detail) {
     // Màu, texture và pháp tuyến mượt từ SketchUp
     await page.evaluate(() => window.VGD.reset());
     const skinScene = (extra) => Object.assign({ truncated: false, materials: [
-      { color: [200, 30, 30], alpha: 1, texture: null },
-      { color: [120, 160, 200], alpha: 0.4, texture: null }], parts: [] }, extra);
+      { name: 'Gỗ đỏ', color: [200, 30, 30], alpha: 1, texture: null },
+      { name: 'Kính', color: [120, 160, 200], alpha: 0.4, texture: null }], parts: [] }, extra);
     const tri = (z) => [0, 0, z, 100, 0, z, 0, 100, z];
     const loadSkin = async () => {
       await page.evaluate((d) => window.VGD.onScene(d), skinScene({ parts: [
@@ -2769,6 +2769,73 @@ function check(name, ok, detail) {
     await page.evaluate(() => { document.getElementById('options-box').open = true; });
     check('màu SketchUp: tắt rồi mở lại hộp thoại thì vẫn tắt (được nhớ), mọi mảnh về màu bảng màu', !(await page.locator('#skin').isChecked()) && (await skinInfo()).parts.every((p) => !p.multi));
     await page.locator('#skin').check();
+
+    // Tab Môi trường: ánh sáng và vật liệu cơ bản (lưu theo model, không sửa vật liệu SketchUp)
+    {
+      const envInfo = () => page.evaluate(() => window.VGD.__debug().env);
+      const lastUnsaved = async () => { const list = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'unsaved'); return list.length ? JSON.parse(list[list.length - 1].args[0]) : {}; };
+      const slide = (id, value) => page.evaluate(([i, v]) => { const el = document.getElementById(i); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, [id, value]);
+      await page.evaluate(() => { window.__calls = []; document.getElementById('options-box').open = false; });
+      await page.locator('#rtab-env').click();
+      check('môi trường: tab Môi trường hiện bảng ánh sáng và vật liệu, ẩn tab khác', await page.locator('#rpane-env').isVisible() && (await page.locator('#rtab-env').getAttribute('aria-selected')) === 'true');
+      let ev = await envInfo();
+      check('môi trường: mặc định độ sáng 0,7 / 0,75, không đổ bóng, nút Lưu tắt', Math.abs(ev.sun - 0.7) < 1e-6 && Math.abs(ev.ambient - 0.75) < 1e-6 && !ev.shadows && !ev.ground && await page.locator('#env-save').isDisabled(), JSON.stringify(ev));
+      await slide('env-sun', 1.5);
+      await slide('env-ambient', 0.3);
+      await slide('env-elevation', 90);
+      ev = await envInfo();
+      check('môi trường: kéo thanh trượt đổi độ sáng mặt trời và môi trường ngay', Math.abs(ev.sun - 1.5) < 1e-6 && Math.abs(ev.ambient - 0.3) < 1e-6, JSON.stringify(ev));
+      check('môi trường: độ cao 90° thì mặt trời chiếu thẳng từ trên xuống', ev.sunDir[2] > 0.999, JSON.stringify(ev.sunDir));
+      await slide('env-elevation', 30);
+      await slide('env-azimuth', 0);
+      ev = await envInfo();
+      check('môi trường: hướng 0°, cao 30° thì mặt trời nằm phía +X, nghiêng 30°', Math.abs(ev.sunDir[0] - Math.cos(Math.PI / 6)) < 1e-3 && Math.abs(ev.sunDir[1]) < 1e-3 && Math.abs(ev.sunDir[2] - 0.5) < 1e-3, JSON.stringify(ev.sunDir));
+      await page.waitForTimeout(400); // báo chưa lưu gửi sau 300 ms
+      check('môi trường: có thay đổi thì nút Lưu môi trường bật và báo chưa lưu khi đóng', !(await page.locator('#env-save').isDisabled()) && !!(await lastUnsaved()).env);
+      await page.locator('#env-shadows').click();
+      ev = await envInfo();
+      check('môi trường: bật Đổ bóng thì bộ vẽ đổ bóng, mặt nhận bóng hiện, mảnh đổ bóng', ev.shadows && ev.ground && ev.castShadow && (await page.locator('#env-shadows').getAttribute('aria-checked')) === 'true', JSON.stringify(ev));
+      // Vật liệu: danh sách theo tên SketchUp, chỉnh độ bóng / kim loại / màu / trong suốt
+      check('vật liệu: danh sách có Gỗ đỏ và Kính', JSON.stringify(await page.locator('#env-mat option').evaluateAll((o) => o.map((x) => x.value))) === '["Gỗ đỏ","Kính"]');
+      check('vật liệu: ô màu lấy màu SketchUp (#c81e1e)', (await page.locator('#env-color').inputValue()) === '#c81e1e');
+      await slide('env-gloss', 0.8);
+      await slide('env-metal', 0.5);
+      sk = await skinInfo();
+      check('vật liệu: chỉnh độ bóng / kim loại thì vật liệu Gỗ đỏ thành loại PBR với độ nhám 0,2, kim loại 0,5', sk.parts[0].types[0] === 'MeshStandardMaterial' && Math.abs(sk.parts[0].roughness[0] - 0.2) < 1e-6 && Math.abs(sk.parts[0].metalness[0] - 0.5) < 1e-6, JSON.stringify(sk.parts[0]));
+      check('vật liệu: vật liệu khác (Kính) và phần chưa tô không đổi', sk.parts[1].types[1] === 'MeshLambertMaterial' && sk.parts[0].types[2] === 'MeshLambertMaterial', JSON.stringify(sk.parts[1].types));
+      await page.locator('#env-color').evaluate((el) => { el.value = '#00ff00'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+      sk = await skinInfo();
+      check('vật liệu: đổi màu thì mảnh đổi màu theo', sk.parts[0].colors[0] === 0x00ff00, JSON.stringify(sk.parts[0].colors));
+      check('vật liệu: tên trong danh sách đánh dấu (đã chỉnh)', /đã chỉnh/.test(await page.locator('#env-mat option[value="Gỗ đỏ"]').textContent()));
+      await page.selectOption('#env-mat', 'Kính');
+      check('vật liệu: chọn Kính thì độ trong suốt hiện 60 %', (await page.locator('#env-clear-value').textContent()).trim() === '60 %' && await page.locator('#env-mat-reset').isDisabled());
+      await slide('env-clear', 0);
+      sk = await skinInfo();
+      check('vật liệu: kéo trong suốt về 0 thì Kính đục hẳn', sk.parts[1].opacity[1] === 1 && sk.parts[1].transparent[1] === false, JSON.stringify(sk.parts[1]));
+      await page.locator('#env-mat-reset').click();
+      sk = await skinInfo();
+      check('vật liệu: Đặt lại thì Kính về trong suốt 0,4 như SketchUp', sk.parts[1].opacity[1] === 0.4);
+      // Lưu
+      await page.locator('#env-save').click();
+      const saved = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_env').pop();
+      const savedEnv = saved ? JSON.parse(saved.args[0]).env : null;
+      check('môi trường: Lưu gửi save_env có ánh sáng và vật liệu đã chỉnh (chỉ Gỗ đỏ)', !!savedEnv && savedEnv.shadows === true && savedEnv.sun === 1.5 && savedEnv.azimuth === 0
+        && JSON.stringify(Object.keys(savedEnv.materials)) === '["Gỗ đỏ"]' && savedEnv.materials['Gỗ đỏ'].color === '#00ff00', JSON.stringify(savedEnv));
+      await page.waitForTimeout(400);
+      check('môi trường: sau khi lưu thì nút Lưu tắt, không còn báo chưa lưu', await page.locator('#env-save').isDisabled() && !(await lastUnsaved()).env);
+      // Nhận từ model (mở lại): dữ liệu sai bị bỏ, phần đúng giữ
+      await page.evaluate(() => window.VGD.onEnv({ env: { azimuth: 90, elevation: 200, sun: 'x', shadows: false, materials: { 'Kính': { opacity: 1, color: 'đỏ' }, '': { color: '#ffffff' } } } }));
+      ev = await envInfo();
+      check('môi trường: nhận từ model thì giới hạn độ cao 90°, giá trị sai về mặc định, màu sai bị bỏ', ev.saved.azimuth === 90 && ev.saved.elevation === 90 && ev.saved.sun === 0.7 && !ev.shadows && !ev.ground
+        && JSON.stringify(ev.saved.materials) === '{"Kính":{"opacity":1}}', JSON.stringify(ev.saved));
+      sk = await skinInfo();
+      check('môi trường: nhận từ model thì dựng lại vật liệu (Gỗ đỏ về màu gốc, Kính đục)', sk.parts[0].colors[0] === ((200 << 16) | (30 << 8) | 30) && sk.parts[1].opacity[1] === 1, JSON.stringify(sk.parts.map((p) => p.colors)));
+      await page.locator('#env-light-reset').click();
+      ev = await envInfo();
+      check('môi trường: Đặt lại ánh sáng về mặc định (giữ vật liệu)', ev.saved.azimuth === 297 && ev.saved.elevation === 53 && Object.keys(ev.saved.materials).length === 1);
+      await page.evaluate(() => window.VGD.onEnv({ env: null }));
+      await page.locator('#rtab-settings').click();
+    }
 
     // Pháp tuyến mượt: mặt cong dùng pháp tuyến SketchUp, mặt phẳng tự tính
     const curvedNormals = [0, 0, 1, 0.6, 0, 0.8, 0, 0.6, 0.8];

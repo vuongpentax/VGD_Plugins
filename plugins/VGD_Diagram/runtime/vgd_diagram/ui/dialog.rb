@@ -31,14 +31,16 @@ module VGD
         return true if @close_confirmed
         data = @unsaved
         @unsaved = nil
-        return true unless data && (data['segments'] || data['scenes'])
+        return true unless data && (data['segments'] || data['scenes'] || data['env'])
         parts = []
         parts << 'chuyển động (segment)' if data['segments']
         parts << 'scene / shot' if data['scenes']
+        parts << 'môi trường (ánh sáng, vật liệu)' if data['env']
         answer = UI.messagebox("Có thay đổi #{parts.join(' và ')} chưa lưu.\n\nLưu vào model trước khi đóng?", MB_YESNO)
         return true unless answer == IDYES
         save_segments(data['segments'], data['orders']) if data['segments']
         save_scenes(data['scenes']['scenes'], data['scenes']['shots'], data['scenes']['clips']) if data['scenes']
+        save_env(data['env']) if data['env']
         true
       rescue StandardError => error
         @unsaved = data
@@ -67,7 +69,8 @@ module VGD
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
         callback('save_segments') { |json| parsed = JSON.parse(json); save_segments(parsed.fetch('segments'), parsed['orders']) }
         callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots'], parsed['clips']) }
-        callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] ? data : nil }
+        callback('save_env') { |json| save_env(JSON.parse(json).fetch('env')) }
+        callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] || data['env'] ? data : nil }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
         callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
@@ -169,6 +172,7 @@ module VGD
         send_js('onUnits', 'unit' => length_unit(model))
         push_segments(model, entities)
         push_scenes(model, entities)
+        send_js('onEnv', 'env' => Phasing.read_env(model))
       end
 
       # Segment chuyển động đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
@@ -242,6 +246,12 @@ module VGD
         data = Phasing.encode_scenes(scenes, pids_for, shots, clips)
         busy { Phasing.write_scenes(model, data) }
         send_js('onToast', 'message' => "Đã lưu #{scenes.size} scene và #{data['shots'].size} shot. Dùng Ctrl+Z để hoàn tác.")
+      end
+
+      # Môi trường (ánh sáng, chỉnh vật liệu) ghi vào model trong một thao tác; vật liệu gốc SketchUp không đổi.
+      def save_env(env)
+        busy { Phasing.write_env(Sketchup.active_model, env) }
+        send_js('onToast', 'message' => 'Đã lưu môi trường (ánh sáng, vật liệu) vào model. Dùng Ctrl+Z để hoàn tác.')
       end
 
       def segments_message(count, missing)

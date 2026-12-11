@@ -14,6 +14,11 @@ module VGD
       SHOT_EASES = %w[ease_in_out linear ease_in ease_out].freeze # đường cong camera của shot (khớp shots.js)
       SHOT_MOTIONS = %w[none orbit_left orbit_right push_in pull_out rise lower].freeze # chuyển động camera trong shot (khớp shots.js MOTIONS)
       SCENES_KEY = 'scenes'.freeze # Scene (góc nhìn + nhóm đang ẩn): khóa riêng, không đụng segment
+      ENV_KEY = 'environment'.freeze # Môi trường của khung 3D (ánh sáng, chỉnh vật liệu): khóa riêng, không đổi vật liệu gốc SketchUp
+      ENV_DEFAULT = { 'azimuth' => 297, 'elevation' => 53, 'sun' => 0.7, 'ambient' => 0.75, 'shadows' => false }.freeze
+      ENV_LIMITS = { 'azimuth' => [0, 360], 'elevation' => [5, 90], 'sun' => [0, 2], 'ambient' => [0, 2] }.freeze
+      ENV_MATERIAL_LIMITS = { 'roughness' => [0, 1], 'metalness' => [0, 1], 'opacity' => [0.05, 1] }.freeze
+      ENV_MAX_MATERIALS = 500
       FORMAT = 1
 
       # Một thành viên segment là một nhóm cấu kiện (cùng tên, nhiều bản) hoặc một mục "g<pid>-<pid>" giữ nguyên
@@ -104,6 +109,54 @@ module VGD
         rows = data['scenes'].map { |scene| rename_members(scene, 'hidden', 'members') }
         out = decode({ 'format' => FORMAT, 'segments' => rows }, resolve)
         { 'scenes' => out['segments'].map { |row| rename_members(row, 'members', 'hidden') }, 'shots' => clean_shots(data['shots']), 'clips' => clean_clips(data['clips']), 'missing' => out['missing'] }
+      end
+
+      # Môi trường: giữ số trong giới hạn (sai thì về mặc định), vật liệu chỉnh theo TÊN vật liệu SketchUp
+      # ({ 'tên' => { 'color' => '#rrggbb' hoặc nil, 'roughness', 'metalness', 'opacity' } }); dòng sai bị bỏ.
+      def clean_env(raw)
+        raw = {} unless raw.is_a?(Hash)
+        out = {}
+        ENV_LIMITS.each do |name, (low, high)|
+          value = raw[name]
+          out[name] = value.is_a?(Numeric) && value.to_f.finite? ? value.to_f.clamp(low, high) : ENV_DEFAULT[name]
+        end
+        out['shadows'] = raw['shadows'] == true
+        out['materials'] = clean_env_materials(raw['materials'])
+        out
+      end
+
+      def clean_env_materials(raw)
+        return {} unless raw.is_a?(Hash)
+        out = {}
+        raw.each do |name, value|
+          break if out.size >= ENV_MAX_MATERIALS
+          next unless name.is_a?(String) && !name.empty? && value.is_a?(Hash)
+          row = {}
+          row['color'] = value['color'].downcase if value['color'].is_a?(String) && value['color'].match?(/\A#[0-9a-fA-F]{6}\z/)
+          ENV_MATERIAL_LIMITS.each do |key, (low, high)|
+            number = value[key]
+            row[key] = number.to_f.clamp(low, high) if number.is_a?(Numeric) && number.to_f.finite?
+          end
+          out[name[0, 200]] = row unless row.empty?
+        end
+        out
+      end
+
+      def read_env(model)
+        raw = model.get_attribute(DICT, ENV_KEY)
+        return clean_env(nil) if raw.nil? || raw.to_s.empty?
+        clean_env(JSON.parse(raw))
+      rescue JSON::ParserError
+        clean_env(nil) # hỏng thì dùng mặc định, không chặn sơ đồ
+      end
+
+      def write_env(model, env)
+        model.start_operation('VGD Diagram: môi trường', true)
+        model.set_attribute(DICT, ENV_KEY, JSON.generate(clean_env(env)))
+        model.commit_operation
+      rescue StandardError
+        model.abort_operation
+        raise
       end
 
       def rename_members(row, from, to)

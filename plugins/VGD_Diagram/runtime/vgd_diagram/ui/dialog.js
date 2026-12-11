@@ -685,10 +685,18 @@
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     var scene = new THREE.Scene();
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    var ambient = new THREE.AmbientLight(0xffffff, 0.75);
+    scene.add(ambient);
     var sun = new THREE.DirectionalLight(0xffffff, 0.7);
     sun.position.set(1, -2, 3);
+    sun.shadow.mapSize.set(2048, 2048);
     scene.add(sun);
+    scene.add(sun.target);
+    // Mặt nhận bóng (chỉ hiện bóng, trong suốt) ở đáy mô hình; chỉ bật khi Đổ bóng.
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    ground.receiveShadow = true;
+    ground.visible = false;
+    scene.add(ground);
     var camera = new THREE.PerspectiveCamera(startFov, 1, 1, 1e7);
     camera.up.set(0, 0, 1); // SketchUp dùng trục Z hướng lên
     view = {
@@ -696,6 +704,9 @@
       scene: scene,
       camera: camera,
       parts: [],
+      sun: sun,
+      ambient: ambient,
+      ground: ground,
       center: new THREE.Vector3(),
       target: new THREE.Vector3(),
       dist: 5000,
@@ -1879,14 +1890,24 @@
 
   function makeSkinMaterial(entry, texture) {
     var rgb = entry.color || [200, 200, 200];
+    var tweak = envMaterialOf(entry);
     // Vật liệu có texture: màu của SketchUp là màu trung bình của ảnh, nhân với ảnh sẽ tối đi nên dùng màu trắng.
     var options = { color: texture ? 0xffffff : (rgb[0] << 16) | (rgb[1] << 8) | rgb[2], side: THREE.DoubleSide };
     if (texture) options.map = texture;
-    if (entry.alpha < 1) {
+    if (tweak.color) options.color = parseInt(tweak.color.slice(1), 16); // chỉnh màu trong tab Môi trường (có texture thì nhuộm ảnh)
+    var opacity = tweak.opacity !== undefined ? tweak.opacity : entry.alpha;
+    if (opacity < 1) {
       options.transparent = true;
-      options.opacity = Math.max(0.05, entry.alpha);
+      options.opacity = Math.max(0.05, opacity);
     }
-    return exportSettings.style === 'flat' ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options);
+    if (exportSettings.style === 'flat') return new THREE.MeshBasicMaterial(options);
+    if (tweak.roughness === undefined && tweak.metalness === undefined) return new THREE.MeshLambertMaterial(options);
+    options.roughness = tweak.roughness !== undefined ? tweak.roughness : 1;
+    options.metalness = tweak.metalness !== undefined ? tweak.metalness : 0;
+    options.envMap = envCube(); // phản chiếu bầu trời đơn giản để độ bóng / kim loại thấy được
+    // Bầu trời cũng chiếu sáng mặt khuếch tán: giữ yếu với vật liệu không kim loại để màu không bị bạc đi so với vật liệu thường.
+    options.envMapIntensity = 0.25 + 0.75 * options.metalness;
+    return new THREE.MeshStandardMaterial(options);
   }
 
   // Mảng vật liệu của một mảnh: theo chỉ số vật liệu SketchUp, phần tử cuối là vật liệu theo bảng màu (cho tam giác chưa tô, chỉ số -1).
@@ -1900,6 +1921,122 @@
   function disposeSkin(part) {
     (part.skinOwn || []).forEach(function (material) { material.dispose(); });
     part.skinOwn = [];
+  }
+
+  // ---------- Môi trường: ánh sáng và chỉnh vật liệu (tab Môi trường, như Environment của D5) ----------
+  // Lưu vào model (khóa environment, nút Lưu môi trường); vật liệu gốc SketchUp không đổi. Ảnh và video xuất dùng cùng thiết lập.
+  // Mặt trời: hướng (độ, 0 = trục X, ngược chiều kim đồng hồ nhìn từ trên) và độ cao (độ so với mặt đất).
+  var ENV_DEFAULT = { azimuth: 297, elevation: 53, sun: 0.7, ambient: 0.75, shadows: false, materials: {} };
+  var ENV_LIMITS = { azimuth: [0, 360], elevation: [5, 90], sun: [0, 2], ambient: [0, 2] };
+  var ENV_MATERIAL_LIMITS = { roughness: [0, 1], metalness: [0, 1], opacity: [0.05, 1] };
+  var env = cleanEnv(null);
+  var envDirty = false;
+  var envMaterialName = null; // vật liệu đang chọn trong tab Môi trường
+
+  function cleanEnv(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    var out = {};
+    Object.keys(ENV_LIMITS).forEach(function (key) {
+      var value = raw[key];
+      out[key] = typeof value === 'number' && isFinite(value) ? clamp(value, ENV_LIMITS[key][0], ENV_LIMITS[key][1]) : ENV_DEFAULT[key];
+    });
+    out.shadows = raw.shadows === true;
+    out.materials = {};
+    var mats = raw.materials && typeof raw.materials === 'object' ? raw.materials : {};
+    Object.keys(mats).forEach(function (name) {
+      var value = mats[name];
+      if (!name || !value || typeof value !== 'object') return;
+      var row = {};
+      if (typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)) row.color = value.color.toLowerCase();
+      Object.keys(ENV_MATERIAL_LIMITS).forEach(function (key) {
+        if (typeof value[key] === 'number' && isFinite(value[key])) row[key] = clamp(value[key], ENV_MATERIAL_LIMITS[key][0], ENV_MATERIAL_LIMITS[key][1]);
+      });
+      if (Object.keys(row).length) out.materials[name] = row;
+    });
+    return out;
+  }
+
+  function envMaterialOf(entry) {
+    return (entry && entry.name && env.materials[entry.name]) || {};
+  }
+
+  // Bầu trời giả (trắng ở trên, xám ở dưới) làm ảnh phản chiếu cho vật liệu bóng / kim loại. Ảnh canvas thường nên dùng được cho
+  // cả bộ vẽ của ảnh và video xuất (mỗi bộ vẽ tự nạp lại).
+  function envCube() {
+    if (view.envCube) return view.envCube;
+    function face(top, bottom) {
+      var c = document.createElement('canvas');
+      c.width = c.height = 64;
+      var g = c.getContext('2d');
+      var grad = g.createLinearGradient(0, 0, 0, 64);
+      grad.addColorStop(0, top);
+      grad.addColorStop(1, bottom);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return c;
+    }
+    var white = 'rgb(255,255,255)', grey = 'rgb(122,122,122)';
+    var side = face(white, 'rgb(138,138,138)');
+    view.envCube = new THREE.CubeTexture([side, side, face(white, white), face(grey, grey), side, side]);
+    view.envCube.needsUpdate = true;
+    return view.envCube;
+  }
+
+  // Đặt đèn theo env: hướng, độ cao, độ sáng; đổ bóng (bộ vẽ, mặt trời, mặt nhận bóng ở đáy mô hình).
+  function applyLights() {
+    if (!view || !view.sun) return;
+    var az = env.azimuth * Math.PI / 180;
+    var el = env.elevation * Math.PI / 180;
+    var dir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el));
+    var center = view.center.clone();
+    var radius = Math.max((view.span || 1000) * 1.2, 500); // đủ chỗ cho cả khi tách rời
+    view.sun.position.copy(center).addScaledVector(dir, radius * 2);
+    view.sun.target.position.copy(center);
+    view.sun.intensity = env.sun;
+    view.ambient.intensity = env.ambient;
+    var cam = view.sun.shadow.camera;
+    cam.left = -radius; cam.right = radius; cam.top = radius; cam.bottom = -radius;
+    cam.near = radius * 0.1;
+    cam.far = radius * 4;
+    cam.updateProjectionMatrix();
+    view.sun.shadow.bias = -0.0005;
+    view.sun.shadow.normalBias = radius * 0.002;
+    view.sun.castShadow = env.shadows;
+    var floor = view.floor !== undefined ? view.floor : 0;
+    view.ground.position.set(center.x, center.y, floor - 0.5);
+    view.ground.scale.set(radius * 4, radius * 4, 1);
+    view.ground.visible = env.shadows;
+    if (view.renderer.shadowMap.enabled !== env.shadows) {
+      view.renderer.shadowMap.enabled = env.shadows;
+      view.parts.forEach(function (part) {
+        part.material.needsUpdate = true;
+        (part.skinOwn || []).forEach(function (material) { material.needsUpdate = true; });
+      });
+    }
+  }
+
+  // Bộ vẽ riêng của ảnh và video xuất: bật đổ bóng như khung 3D.
+  function prepareRenderer(renderer) {
+    renderer.shadowMap.enabled = env.shadows;
+    return renderer;
+  }
+
+  // Dựng lại vật liệu SketchUp của mọi mảnh (sau khi chỉnh vật liệu hoặc nhận môi trường từ model).
+  function rebuildSkins() {
+    if (!view) return;
+    view.parts.forEach(function (part) {
+      if (!part.skin) return;
+      disposeSkin(part);
+      part.skin = buildSkin(part);
+      paintPart(part, palette.face);
+    });
+    highlight(null);
+  }
+
+  function envChanged() {
+    envDirty = true;
+    renderEnvPanel();
+    reportUnsaved();
   }
 
   // Chia hình học thành nhóm liên tiếp theo vật liệu để một mesh vẽ được nhiều vật liệu.
@@ -1965,6 +2102,8 @@
       if (!entry.geometry.getAttribute('normal')) entry.geometry.computeVertexNormals();
       var material = makeMaterial();
       var mesh = new THREE.Mesh(entry.geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       // Cạnh đen như SketchUp: vẽ các cạnh gấp góc lớn hơn EDGE_ANGLE độ.
       var edgeGeometry = new THREE.EdgesGeometry(entry.geometry, EDGE_ANGLE);
       var edgeMaterial = new THREE.LineBasicMaterial({ color: palette.edge });
@@ -1995,6 +2134,7 @@
     view.span = box.getSize(new THREE.Vector3()).length();
     view.floor = box.min.z; // mặt sàn của kiểu Walk: đáy mô hình
     walkLanded = false;
+    applyLights();
     view.dist = Math.max(view.span * 2.3, 500);
     view.home = view.dist;
     setViewMessage(data.truncated ? 'Mô hình rất lớn (hơn ' + (data.triangles || 0).toLocaleString('vi-VN') + ' tam giác): chỉ hiện một phần hình học.' : '');
@@ -3001,6 +3141,7 @@
         preserveDrawingBuffer: true,
         alpha: exportTransparent
       });
+      prepareRenderer(renderer);
       renderer.setPixelRatio(1);
       renderer.setSize(EXPORT_W, EXPORT_H, false);
       renderer.setClearColor(new THREE.Color(palette.bg), exportTransparent ? 0 : 1);
@@ -3137,6 +3278,7 @@
       preserveDrawingBuffer: true
     });
     var quality = videoSettings();
+    prepareRenderer(renderer);
     renderer.setPixelRatio(1);
     renderer.setSize(quality.width, quality.height, false);
     renderer.setClearColor(new THREE.Color(palette.bg), 1);
@@ -4180,7 +4322,8 @@
       var data = {
         segments: segDirty && (segUndo.length > 0 || segTouched) ? allSegments() : null,
         orders: segDirty && (segUndo.length > 0 || segTouched) ? pendingOrderList() : null,
-        scenes: scDirty && (scUndo.length > 0 || scTouched) ? { scenes: scenes, shots: allShots(), clips: clips } : null
+        scenes: scDirty && (scUndo.length > 0 || scTouched) ? { scenes: scenes, shots: allShots(), clips: clips } : null,
+        env: envDirty ? env : null
       };
       var text = JSON.stringify(data);
       if (text === unsavedSent) return;
@@ -5988,6 +6131,15 @@
     onSegmentsError: function (data) {
       segBlock(data.message);
     },
+    onEnv: function (data) {
+      env = cleanEnv(data.env);
+      envDirty = false;
+      envMaterialName = null;
+      applyLights();
+      rebuildSkins();
+      renderEnvPanel();
+      reportUnsaved();
+    },
     onScenes: function (data) {
       scLoad(data);
     },
@@ -6135,6 +6287,8 @@
           opacity: list.map(function (m) { return m.opacity; }), transparent: list.map(function (m) { return m.transparent; }),
           types: list.map(function (m) { return m.type; }),
           hasMap: list.map(function (m) { return !!m.map; }),
+          roughness: list.map(function (m) { return m.roughness === undefined ? null : m.roughness; }),
+          metalness: list.map(function (m) { return m.metalness === undefined ? null : m.metalness; }),
           groups: part.geometry.groups.map(function (g) { return { start: g.start, count: g.count, materialIndex: g.materialIndex }; }) };
       }) : [] },
       hasUv: view ? view.parts.map(function (part) { return !!part.geometry.getAttribute('uv'); }) : [],
@@ -6163,6 +6317,11 @@
       }) : [],
       // Vị trí camera so với tâm nhìn, và độ dịch chuyển của từng cụm khi tách hết (100 %).
       fov: view ? view.camera.fov : null,
+      env: { saved: JSON.parse(JSON.stringify(env)), dirty: envDirty,
+        sun: view ? view.sun.intensity : null, ambient: view ? view.ambient.intensity : null,
+        sunDir: view ? view.sun.position.clone().sub(view.sun.target.position).normalize().toArray() : null,
+        shadows: view ? view.renderer.shadowMap.enabled : null, ground: view ? view.ground.visible : null,
+        castShadow: view ? view.parts.every(function (part) { return part.mesh.castShadow; }) : null },
       viewState: view ? { theta: view.theta, phi: view.phi, dist: view.dist, home: view.home, target: view.target.toArray(), center: view.center.toArray(),
         upZ: view.camera.up.z, camera: view.camera.position.toArray() } : null,
       camera: view ? [
@@ -6220,7 +6379,121 @@
   colorLabel.addEventListener('input', function () { applyExport({ label: colorLabel.value }); });
   document.getElementById('colors-reset').addEventListener('click', function () { applyExport({ hot: null, label: null }); });
   transparentBox.addEventListener('change', function () { applyExport({ transparent: transparentBox.checked }); });
-  skinBox.addEventListener('change', function () { applyExport({ skin: skinBox.checked }); });
+  skinBox.addEventListener('change', function () { applyExport({ skin: skinBox.checked }); renderEnvPanel(); });
+
+  // ---------- Tab Môi trường: điều khiển ----------
+  var envEls = {};
+  ['azimuth', 'elevation', 'sun', 'ambient', 'shadows', 'light-reset', 'skin-note', 'skin-on', 'mat-empty', 'mat-form', 'mat', 'color', 'color-note',
+    'gloss', 'metal', 'clear', 'mat-reset', 'save'].forEach(function (id) { envEls[id] = document.getElementById('env-' + id); });
+  function envValue(id, text) { document.getElementById('env-' + id + '-value').textContent = text; }
+  function percent(value) { return Math.round(value * 100) + ' %'; }
+
+  // Danh sách vật liệu SketchUp của mô hình (theo tên, không trùng).
+  function envMaterialList() {
+    var seen = {};
+    return ((view && view.skinSource) || []).filter(function (entry) {
+      if (!entry.name || seen[entry.name]) return false;
+      seen[entry.name] = true;
+      return true;
+    });
+  }
+
+  function hexOf(rgb) {
+    return '#' + (rgb || [200, 200, 200]).map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join('');
+  }
+
+  function renderEnvPanel() {
+    if (!envEls || !envEls.azimuth) return;
+    envEls.azimuth.value = env.azimuth;
+    envEls.elevation.value = env.elevation;
+    envEls.sun.value = env.sun;
+    envEls.ambient.value = env.ambient;
+    envValue('azimuth', Math.round(env.azimuth) + '°');
+    envValue('elevation', Math.round(env.elevation) + '°');
+    envValue('sun', decimal(env.sun, 2));
+    envValue('ambient', decimal(env.ambient, 2));
+    envEls.shadows.setAttribute('aria-checked', String(env.shadows));
+    envEls.save.disabled = !envDirty;
+    var list = envMaterialList();
+    envEls['skin-note'].hidden = list.length === 0 || exportSettings.skin;
+    envEls['mat-empty'].hidden = list.length > 0;
+    envEls['mat-form'].hidden = list.length === 0;
+    if (list.length === 0) return;
+    if (!list.some(function (entry) { return entry.name === envMaterialName; })) envMaterialName = list[0].name;
+    if (envEls.mat.options.length !== list.length || list.some(function (entry, i) { return envEls.mat.options[i].value !== entry.name; })) {
+      envEls.mat.textContent = '';
+      list.forEach(function (entry) {
+        var option = document.createElement('option');
+        option.value = entry.name;
+        option.textContent = entry.name;
+        envEls.mat.append(option);
+      });
+    }
+    var entry = list.filter(function (item) { return item.name === envMaterialName; })[0];
+    var tweak = envMaterialOf(entry);
+    envEls.mat.value = envMaterialName;
+    envEls.mat.options[envEls.mat.selectedIndex].textContent = entry.name + (Object.keys(tweak).length ? ' (đã chỉnh)' : '');
+    envEls.color.value = tweak.color || hexOf(entry.color);
+    envEls['color-note'].textContent = entry.texture ? 'nhuộm ảnh' : '';
+    var gloss = 1 - (tweak.roughness !== undefined ? tweak.roughness : 1);
+    var metal = tweak.metalness !== undefined ? tweak.metalness : 0;
+    var clear = 1 - (tweak.opacity !== undefined ? tweak.opacity : Math.max(0.05, entry.alpha));
+    envEls.gloss.value = gloss;
+    envEls.metal.value = metal;
+    envEls.clear.value = clear;
+    envValue('gloss', percent(gloss));
+    envValue('metal', percent(metal));
+    envValue('clear', percent(clear));
+    envEls['mat-reset'].disabled = Object.keys(tweak).length === 0;
+  }
+
+  function setEnvLight(key, value) {
+    env[key] = value;
+    applyLights();
+    envChanged();
+  }
+  ['azimuth', 'elevation', 'sun', 'ambient'].forEach(function (key) {
+    envEls[key].addEventListener('input', function () { setEnvLight(key, Number(envEls[key].value)); });
+  });
+  envEls.shadows.addEventListener('click', function () { setEnvLight('shadows', !env.shadows); });
+  envEls['light-reset'].addEventListener('click', function () {
+    ['azimuth', 'elevation', 'sun', 'ambient', 'shadows'].forEach(function (key) { env[key] = ENV_DEFAULT[key]; });
+    applyLights();
+    envChanged();
+  });
+  envEls['skin-on'].addEventListener('click', function () {
+    skinBox.checked = true;
+    applyExport({ skin: true });
+    renderEnvPanel();
+  });
+  envEls.mat.addEventListener('change', function () { envMaterialName = envEls.mat.value; renderEnvPanel(); });
+
+  // Chỉnh một thuộc tính của vật liệu đang chọn (giá trị null = bỏ chỉnh thuộc tính đó).
+  function setEnvMaterial(key, value) {
+    if (!envMaterialName) return;
+    var row = Object.assign({}, env.materials[envMaterialName] || {});
+    if (value === null) delete row[key]; else row[key] = value;
+    if (Object.keys(row).length) env.materials[envMaterialName] = row; else delete env.materials[envMaterialName];
+    rebuildSkins();
+    envChanged();
+  }
+  envEls.color.addEventListener('input', function () { setEnvMaterial('color', envEls.color.value.toLowerCase()); });
+  envEls.gloss.addEventListener('input', function () { setEnvMaterial('roughness', 1 - Number(envEls.gloss.value)); });
+  envEls.metal.addEventListener('input', function () { setEnvMaterial('metalness', Number(envEls.metal.value)); });
+  envEls.clear.addEventListener('input', function () { setEnvMaterial('opacity', Math.max(0.05, 1 - Number(envEls.clear.value))); });
+  envEls['mat-reset'].addEventListener('click', function () {
+    delete env.materials[envMaterialName];
+    rebuildSkins();
+    envChanged();
+  });
+  envEls.save.addEventListener('click', function () {
+    if (!envDirty) return;
+    send('save_env', { env: env });
+    envDirty = false;
+    renderEnvPanel();
+    reportUnsaved();
+  });
+  renderEnvPanel();
   qualitySelect.addEventListener('change', function () { applyExport({ quality: qualitySelect.value }); });
   guideModeSelect.addEventListener('change', function () { applyExport({ guide: { mode: guideModeSelect.value } }); });
   guideWeightSelect.addEventListener('change', function () { applyExport({ guide: { weight: guideWeightSelect.value } }); });
@@ -6267,14 +6540,17 @@
     try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(saved)); } catch (e) { /* bỏ qua */ }
   }
   // Cột phải: hai tab Mẫu (thẻ kiểu animation) và Thuộc tính (bảng segment / shot); tab đang chọn nhớ trong khóa fold. Tách rời là mục gập riêng dưới hai tab.
+  // Tab thứ ba Môi trường (ánh sáng, vật liệu), như tab Environment của D5.
   var rtabTemplate = document.getElementById('rtab-template');
   var rtabSettings = document.getElementById('rtab-settings');
+  var rtabEnv = document.getElementById('rtab-env');
   function setRightTab(name, remember) {
-    var template = name === 'template';
-    document.getElementById('rpane-template').hidden = !template;
-    document.getElementById('rpane-settings').hidden = template;
-    rtabTemplate.setAttribute('aria-selected', String(template));
-    rtabSettings.setAttribute('aria-selected', String(!template));
+    if (name !== 'template' && name !== 'env') name = 'settings';
+    ['template', 'settings', 'env'].forEach(function (tab) {
+      document.getElementById('rpane-' + tab).hidden = tab !== name;
+      document.getElementById('rtab-' + tab).setAttribute('aria-selected', String(tab === name));
+    });
+    if (name === 'env') renderEnvPanel();
     if (!remember) return;
     var saved = savedPanels();
     saved.right_tab = name;
@@ -6282,11 +6558,12 @@
   }
   rtabTemplate.addEventListener('click', function () { setRightTab('template', true); });
   rtabSettings.addEventListener('click', function () { setRightTab('settings', true); });
+  rtabEnv.addEventListener('click', function () { setRightTab('env', true); });
   tabTree.addEventListener('click', function () { setObjectTab('tree', true); });
   tabSteps.addEventListener('click', function () { setObjectTab('steps', true); });
   document.getElementById('tl-pick3d').addEventListener('click', function () { setSegPick(!segPick); });
   setObjectTab(savedPanels().object_tab === 'steps' ? 'steps' : 'tree', false);
-  setRightTab(savedPanels().right_tab === 'template' ? 'template' : 'settings', false);
+  setRightTab(savedPanels().right_tab, false);
   setFreeCamera(savedPanels().free_camera === true, false);
   document.getElementById('tp-free').addEventListener('click', function () { setFreeCamera(!freeCamera, true); });
   // Mục gập Thời gian (bảng segment) và Tách rời: mở sẵn, nhớ trạng thái trong khóa fold.

@@ -407,3 +407,12 @@ details.props-explode>*+*{margin-top:4px}
 .steps-note{margin:4px 2px 8px;font-size:11px;color:var(--vgd-muted);line-height:1.45}
 .tree .order[readonly]{cursor:default;background:transparent}
 .tree .order.derived{opacity:.55;border-style:dashed}
+.env-card{display:flex;flex-direction:column;gap:8px}
+.env-row{display:flex;flex-direction:column;gap:2px}
+.env-slider{display:flex;align-items:center;gap:8px}
+.env-slider input[type=range]{flex:1;min-width:0;accent-color:var(--vgd-accent)}
+.env-slider .count{min-width:48px;text-align:right}
+.env-color-row input[type=color]{width:48px;height:24px;padding:0;border:1px solid var(--vgd-border);border-radius:6px;background:none}
+.env-reset{align-self:flex-start;font-size:11px}
+.env-note{font-size:11px}
+.env-save{width:100%;margin-top:4px}

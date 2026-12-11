@@ -231,6 +231,11 @@ $answer = IDYES
 check 'chưa lưu, chọn Có: lưu cả segment và scene (kèm danh sách clip) rồi đóng',
       win.can_close == true && saved == [[:segments, [{ 'id' => 's1' }]], [:scenes, [{ 'id' => 'a' }], [], [{ 'id' => 'c1', 'name' => 'Clip 1' }]]]
 check 'chưa lưu, chọn Có: số thứ tự theo timeline lưu cùng segment', saved_orders.last == [{ 'key' => 7, 'order' => 1 }]
+dlg_mod.define_singleton_method(:save_env) { |env| saved << [:env, env] }
+saved.clear
+dlg_mod.instance_variable_set(:@unsaved, { 'env' => { 'sun' => 1.2 } })
+check 'chỉ môi trường chưa lưu: vẫn hỏi (nhắc ánh sáng, vật liệu), chọn Có thì lưu môi trường',
+      win.can_close == true && saved == [[:env, { 'sun' => 1.2 }]] && $boxes.last.include?('môi trường')
 dlg_mod.instance_variable_set(:@unsaved, { 'segments' => [{ 'id' => 's2' }], 'scenes' => nil })
 dlg_mod.define_singleton_method(:save_segments) { |_list, _orders = nil| raise 'hỏng' }
 check 'lưu bị lỗi: giữ hộp thoại mở (không đóng) và báo lỗi', win.can_close == false && $boxes.last.start_with?('Lưu thất bại')

@@ -349,6 +349,32 @@ check('ghi rồi đọc hai món khác nhau: món B không thấy segment của 
   expect(stored.last['members'] == [{ 'pids' => [101] }, { 'pids' => [102] }], stored.last.inspect)
 end
 
+P = VGD::Diagram::Phasing
+check('môi trường: chưa lưu thì đọc ra mặc định (mặt trời 297° / 53°, không đổ bóng, chưa chỉnh vật liệu)') do
+  env = P.read_env(FakeModel.new)
+  expect(env == P::ENV_DEFAULT.merge('materials' => {}), env.inspect)
+end
+
+check('môi trường: giới hạn số, bỏ giá trị sai, vật liệu theo tên, màu chuẩn hóa chữ thường') do
+  env = P.clean_env('azimuth' => 400, 'elevation' => 1, 'sun' => 'x', 'ambient' => 1.2, 'shadows' => 'yes',
+                    'materials' => { 'Gỗ' => { 'color' => '#AABBCC', 'roughness' => 2, 'metalness' => -1, 'opacity' => 0 },
+                                     'Sai' => { 'color' => 'red' }, '' => { 'roughness' => 0.5 }, 'Kính' => 'x' })
+  expect(env['azimuth'] == 360 && env['elevation'] == 5 && env['sun'] == 0.7 && env['ambient'] == 1.2 && env['shadows'] == false, env.inspect)
+  expect(env['materials'] == { 'Gỗ' => { 'color' => '#aabbcc', 'roughness' => 1.0, 'metalness' => 0.0, 'opacity' => 0.05 } }, env['materials'].inspect)
+end
+
+check('môi trường: ghi trong một thao tác, không đụng segment và scene; JSON hỏng thì dùng mặc định') do
+  model = FakeModel.new
+  P.write_scenes(model, { 'format' => 1, 'scenes' => [{ 'id' => 'sc1' }], 'missing' => 0 })
+  P.write_env(model, 'sun' => 1.5, 'shadows' => true, 'materials' => { 'Gỗ' => { 'roughness' => 0.3 } })
+  expect(P.read_scenes(model)['scenes'] == [{ 'id' => 'sc1' }])
+  env = P.read_env(model)
+  expect(env['sun'] == 1.5 && env['shadows'] == true && env['materials'] == { 'Gỗ' => { 'roughness' => 0.3 } }, env.inspect)
+  expect(model.ops.last == [:commit] && model.ops.include?([:start, 'VGD Diagram: môi trường']), model.ops.inspect)
+  model.set_attribute(P::DICT, P::ENV_KEY, '{hỏng')
+  expect(P.read_env(model)['sun'] == 0.7)
+end
+
 puts "\n#{$passed} đạt, #{$failed} lỗi"
 exit(1) if $failed.positive?
 puts "TẤT CẢ ĐẠT (#{$passed})"

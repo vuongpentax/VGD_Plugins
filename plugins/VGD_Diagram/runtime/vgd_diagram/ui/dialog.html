@@ -98,6 +98,7 @@
     <div class="tab-row" role="tablist" aria-label="Mẫu và thuộc tính">
       <button type="button" id="rtab-template" class="tab-btn" role="tab" aria-selected="false" aria-controls="rpane-template">Mẫu</button>
       <button type="button" id="rtab-settings" class="tab-btn" role="tab" aria-selected="true" aria-controls="rpane-settings">Thuộc tính</button>
+      <button type="button" id="rtab-env" class="tab-btn" role="tab" aria-selected="false" aria-controls="rpane-env" title="Ánh sáng và vật liệu của khung 3D (cả ảnh và video xuất)">Môi trường</button>
     </div>
     <div id="edit-objects" class="props-card eo-panel" role="group" aria-label="Chọn cấu kiện cho segment" hidden><span class="group-label">Chọn cấu kiện</span>
       <p id="eo-title" class="eo-title"></p>
@@ -226,6 +227,30 @@
         </details>
       </div>
     </div>
+    </div>
+    <div id="rpane-env" class="rpane" role="tabpanel" aria-labelledby="rtab-env" hidden>
+      <div class="props-card env-card"><span class="group-label">Ánh sáng</span>
+        <label class="env-row" title="Hướng mặt trời nhìn từ trên xuống, tính bằng độ">Hướng mặt trời<span class="env-slider"><input type="range" id="env-azimuth" min="0" max="360" step="1"><span id="env-azimuth-value" class="count"></span></span></label>
+        <label class="env-row" title="Mặt trời càng thấp thì bóng càng dài">Độ cao mặt trời<span class="env-slider"><input type="range" id="env-elevation" min="5" max="90" step="1"><span id="env-elevation-value" class="count"></span></span></label>
+        <label class="env-row">Độ sáng mặt trời<span class="env-slider"><input type="range" id="env-sun" min="0" max="2" step="0.05"><span id="env-sun-value" class="count"></span></span></label>
+        <label class="env-row" title="Ánh sáng đều mọi phía, làm sáng chỗ khuất">Ánh sáng nền<span class="env-slider"><input type="range" id="env-ambient" min="0" max="2" step="0.05"><span id="env-ambient-value" class="count"></span></span></label>
+        <span class="vgd-switch-item" title="Đổ bóng làm khung 3D nặng hơn với model lớn"><button type="button" id="env-shadows" class="vgd-switch" role="switch" aria-checked="false" aria-label="Đổ bóng"></button><span class="vgd-switch-label">Đổ bóng</span></span>
+        <button type="button" id="env-light-reset" class="env-reset">Ánh sáng mặc định</button>
+      </div>
+      <div class="props-card env-card"><span class="group-label">Vật liệu</span>
+        <p id="env-skin-note" class="empty" hidden>Vật liệu chỉ hiện khi bật màu và texture của SketchUp. <button type="button" id="env-skin-on">Bật</button></p>
+        <p id="env-mat-empty" class="empty" hidden>Mô hình chưa có vật liệu SketchUp nào.</p>
+        <div id="env-mat-form" hidden>
+          <label class="env-row">Vật liệu<select id="env-mat" aria-label="Vật liệu cần chỉnh"></select></label>
+          <label class="env-row env-color-row">Màu<span class="env-slider"><input type="color" id="env-color" aria-label="Màu vật liệu"><span id="env-color-note" class="count"></span></span></label>
+          <label class="env-row" title="0 = mờ (như gỗ thô), 100 = bóng gương">Độ bóng<span class="env-slider"><input type="range" id="env-gloss" min="0" max="1" step="0.05"><span id="env-gloss-value" class="count"></span></span></label>
+          <label class="env-row">Kim loại<span class="env-slider"><input type="range" id="env-metal" min="0" max="1" step="0.05"><span id="env-metal-value" class="count"></span></span></label>
+          <label class="env-row" title="0 = đặc, 95 = gần như trong suốt (kính)">Độ trong<span class="env-slider"><input type="range" id="env-clear" min="0" max="0.95" step="0.05"><span id="env-clear-value" class="count"></span></span></label>
+          <button type="button" id="env-mat-reset" class="env-reset">Bỏ chỉnh vật liệu này</button>
+        </div>
+        <p class="empty env-note">Chỉ đổi cách hiển thị trong VGD Diagram, vật liệu gốc trong SketchUp giữ nguyên.</p>
+      </div>
+      <button type="button" id="env-save" class="primary env-save" disabled>Lưu môi trường</button>
     </div>
     <details id="explode-box" class="props-card props-explode" open><summary class="group-label" title="Bấm để gập / mở">Tách rời và góc nhìn</summary>
       <div class="explode-row">

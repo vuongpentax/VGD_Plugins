@@ -148,6 +148,7 @@ module VGD
         return state[:material_ids][key] if state[:material_ids].key?(key)
         color = material.color
         entry = {
+          'name' => material.display_name.to_s,
           'color' => [color.red, color.green, color.blue],
           'alpha' => material.alpha.to_f,
           'texture' => texture_data(material, state)
