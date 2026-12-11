@@ -1901,7 +1901,21 @@
       options.opacity = Math.max(0.05, opacity);
     }
     if (exportSettings.style === 'flat') return new THREE.MeshBasicMaterial(options);
-    if (tweak.roughness === undefined && tweak.metalness === undefined) return new THREE.MeshLambertMaterial(options);
+    var bumpMap = envBumpMap(tweak, texture);
+    if (tweak.roughness === undefined && tweak.metalness === undefined && !bumpMap && !tweak.emissive) return new THREE.MeshLambertMaterial(options);
+    // Bump (như Normal của D5): ảnh Normal (xanh tím) dùng normalMap; ảnh đen trắng hoặc tự tạo từ texture dùng bumpMap.
+    // Độ gồ ghề âm thì lõm (đảo chiều). bumpScale tính theo mm vì mô hình vẽ theo mm.
+    if (bumpMap && tweak.bumpImage && tweak.bumpType === 'normal') {
+      options.normalMap = bumpMap;
+      options.normalScale = new THREE.Vector2(tweak.bump, tweak.bump);
+    } else if (bumpMap) {
+      options.bumpMap = bumpMap;
+      options.bumpScale = tweak.bump * BUMP_MM;
+    }
+    if (tweak.emissive) {
+      options.emissive = parseInt(tweak.emissive.slice(1), 16);
+      options.emissiveIntensity = tweak.emissiveIntensity !== undefined ? tweak.emissiveIntensity : 1;
+    }
     options.roughness = tweak.roughness !== undefined ? tweak.roughness : 1;
     options.metalness = tweak.metalness !== undefined ? tweak.metalness : 0;
     options.envMap = envCube(); // phản chiếu bầu trời đơn giản để độ bóng / kim loại thấy được
@@ -1910,8 +1924,58 @@
     return new THREE.MeshStandardMaterial(options);
   }
 
+  // Ảnh dùng làm bump của một vật liệu: ảnh người dùng chọn (envImages), hoặc chính ảnh texture (tự tạo, như D5 khi để trống ô Normal).
+  function envBumpMap(tweak, texture) {
+    if (!tweak.bump) return null;
+    if (tweak.bumpImage) return envImageTexture(tweak.bumpImage);
+    return texture || null;
+  }
+
+  function envImageTexture(id) {
+    if (!envImages[id]) return null;
+    view.envTextures = view.envTextures || {};
+    if (!view.envTextures[id] || view.envTextures[id].url !== envImages[id]) {
+      var texture = loadSkinTexture(envImages[id]);
+      texture.url = envImages[id];
+      view.envTextures[id] = texture;
+    }
+    return view.envTextures[id];
+  }
+
+  // Vật liệu không có texture mà có ảnh bump chọn tay: tam giác của vật liệu đó lấy tọa độ ảnh bọc kiểu hộp (chiếu theo trục gần pháp
+  // tuyến nhất), một ô ảnh = bumpSize mm. Tam giác có texture giữ uv của SketchUp.
+  function boxUvForBump(part) {
+    var mats = part.mats;
+    if (!mats) return;
+    var boxed = (view.skinSource || []).map(function (entry) {
+      var tweak = envMaterialOf(entry);
+      return !entry.texture && tweak.bump && tweak.bumpImage ? (tweak.bumpSize || BUMP_SIZE_DEFAULT) : 0;
+    });
+    if (!boxed.some(Boolean)) return;
+    var pos = part.geometry.getAttribute('position');
+    var normal = part.geometry.getAttribute('normal');
+    var uv = part.geometry.getAttribute('uv');
+    if (!uv) {
+      uv = new THREE.Float32BufferAttribute(new Float32Array(pos.count * 2), 2);
+      part.geometry.setAttribute('uv', uv);
+    }
+    for (var t = 0; t < mats.length; t += 1) {
+      var size = mats[t] >= 0 ? boxed[mats[t]] : 0;
+      if (!size) continue;
+      var nx = Math.abs(normal.getX(t * 3)), ny = Math.abs(normal.getY(t * 3)), nz = Math.abs(normal.getZ(t * 3));
+      for (var k = 0; k < 3; k += 1) {
+        var i = t * 3 + k, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (nz >= nx && nz >= ny) uv.setXY(i, x / size, y / size);
+        else if (nx >= ny) uv.setXY(i, y / size, z / size);
+        else uv.setXY(i, x / size, z / size);
+      }
+    }
+    uv.needsUpdate = true;
+  }
+
   // Mảng vật liệu của một mảnh: theo chỉ số vật liệu SketchUp, phần tử cuối là vật liệu theo bảng màu (cho tam giác chưa tô, chỉ số -1).
   function buildSkin(part) {
+    boxUvForBump(part);
     var list = (view.skinSource || []).map(function (entry, i) { return makeSkinMaterial(entry, view.textures[i]); });
     part.skinOwn = list.slice();
     list.push(part.material);
@@ -1926,9 +1990,14 @@
   // ---------- Môi trường: ánh sáng và chỉnh vật liệu (tab Môi trường, như Environment của D5) ----------
   // Lưu vào model (khóa environment, nút Lưu môi trường); vật liệu gốc SketchUp không đổi. Ảnh và video xuất dùng cùng thiết lập.
   // Mặt trời: hướng (độ, 0 = trục X, ngược chiều kim đồng hồ nhìn từ trên) và độ cao (độ so với mặt đất).
-  var ENV_DEFAULT = { azimuth: 297, elevation: 53, sun: 0.7, ambient: 0.75, shadows: false, materials: {} };
+  var ENV_DEFAULT = { azimuth: 297, elevation: 53, sun: 0.7, ambient: 0.75, shadows: false, softShadows: true, materials: {} };
   var ENV_LIMITS = { azimuth: [0, 360], elevation: [5, 90], sun: [0, 2], ambient: [0, 2] };
-  var ENV_MATERIAL_LIMITS = { roughness: [0, 1], metalness: [0, 1], opacity: [0.05, 1] };
+  // Phải khớp Ruby Phasing::ENV_MATERIAL_LIMITS. bump: -1..1 (âm = lõm); bumpSize: mm một ô ảnh khi bọc hộp; emissiveIntensity: cường độ phát sáng.
+  var ENV_MATERIAL_LIMITS = { roughness: [0, 1], metalness: [0, 1], opacity: [0.05, 1], bump: [-1, 1], bumpSize: [10, 10000], emissiveIntensity: [0, 10] };
+  var BUMP_MM = 5; // độ gồ ghề 1 = lồi khoảng 5 mm (ảnh đen trắng / tự tạo)
+  var BUMP_SIZE_DEFAULT = 600;
+  var BUMP_IMAGE_MAX = 1024; // ảnh bump chọn tay thu về cạnh dài tối đa này trước khi lưu vào model
+  var envImages = {}; // id ảnh bump → data URL (lưu cùng model, khóa riêng)
   var env = cleanEnv(null);
   var envDirty = false;
   var envMaterialName = null; // vật liệu đang chọn trong tab Môi trường
@@ -1941,13 +2010,18 @@
       out[key] = typeof value === 'number' && isFinite(value) ? clamp(value, ENV_LIMITS[key][0], ENV_LIMITS[key][1]) : ENV_DEFAULT[key];
     });
     out.shadows = raw.shadows === true;
+    out.softShadows = raw.softShadows !== false;
     out.materials = {};
     var mats = raw.materials && typeof raw.materials === 'object' ? raw.materials : {};
     Object.keys(mats).forEach(function (name) {
       var value = mats[name];
       if (!name || !value || typeof value !== 'object') return;
       var row = {};
-      if (typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)) row.color = value.color.toLowerCase();
+      ['color', 'emissive'].forEach(function (key) {
+        if (typeof value[key] === 'string' && /^#[0-9a-f]{6}$/i.test(value[key])) row[key] = value[key].toLowerCase();
+      });
+      if (typeof value.bumpImage === 'string' && /^[a-z0-9_-]{1,40}$/.test(value.bumpImage)) row.bumpImage = value.bumpImage;
+      if (value.bumpType === 'normal' || value.bumpType === 'height') row.bumpType = value.bumpType;
       Object.keys(ENV_MATERIAL_LIMITS).forEach(function (key) {
         if (typeof value[key] === 'number' && isFinite(value[key])) row[key] = clamp(value[key], ENV_MATERIAL_LIMITS[key][0], ENV_MATERIAL_LIMITS[key][1]);
       });
@@ -2002,12 +2076,20 @@
     view.sun.shadow.bias = -0.0005;
     view.sun.shadow.normalBias = radius * 0.002;
     view.sun.castShadow = env.shadows;
+    // Bóng mềm: bản đồ bóng lớn hơn (nét hơn) và lọc mềm viền.
+    var mapSize = env.softShadows ? 4096 : 2048;
+    if (view.sun.shadow.mapSize.x !== mapSize) {
+      view.sun.shadow.mapSize.set(mapSize, mapSize);
+      if (view.sun.shadow.map) { view.sun.shadow.map.dispose(); view.sun.shadow.map = null; }
+    }
+    var shadowType = env.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     var floor = view.floor !== undefined ? view.floor : 0;
     view.ground.position.set(center.x, center.y, floor - 0.5);
     view.ground.scale.set(radius * 4, radius * 4, 1);
     view.ground.visible = env.shadows;
-    if (view.renderer.shadowMap.enabled !== env.shadows) {
+    if (view.renderer.shadowMap.enabled !== env.shadows || view.renderer.shadowMap.type !== shadowType) {
       view.renderer.shadowMap.enabled = env.shadows;
+      view.renderer.shadowMap.type = shadowType;
       view.parts.forEach(function (part) {
         part.material.needsUpdate = true;
         (part.skinOwn || []).forEach(function (material) { material.needsUpdate = true; });
@@ -2018,6 +2100,7 @@
   // Bộ vẽ riêng của ảnh và video xuất: bật đổ bóng như khung 3D.
   function prepareRenderer(renderer) {
     renderer.shadowMap.enabled = env.shadows;
+    renderer.shadowMap.type = env.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     return renderer;
   }
 
@@ -2031,6 +2114,36 @@
       paintPart(part, palette.face);
     });
     highlight(null);
+  }
+
+  // Đọc ảnh bump người dùng chọn, thu về cạnh dài tối đa BUMP_IMAGE_MAX (để model không nặng), trả data URL (null nếu hỏng).
+  function readBumpImage(file, done) {
+    var reader = new FileReader();
+    reader.onerror = function () { done(null); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { done(null); };
+      img.onload = function () {
+        var scale = Math.min(1, BUMP_IMAGE_MAX / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        done(c.toDataURL('image/jpeg', 0.92)); // JPEG nhẹ hơn PNG nhiều, đủ cho bump
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Chỉ lưu ảnh bump còn được vật liệu nào dùng.
+  function usedEnvImages() {
+    var out = {};
+    Object.keys(env.materials).forEach(function (name) {
+      var id = env.materials[name].bumpImage;
+      if (id && envImages[id]) out[id] = envImages[id];
+    });
+    return out;
   }
 
   function envChanged() {
@@ -2115,6 +2228,7 @@
         order: entry.data.order,
         name: entry.data.name,
         tags: entry.data.tags || [],
+        mats: entry.data.mats && entry.data.mats.length * 9 === entry.data.positions.length ? entry.data.mats : null,
         mesh: mesh,
         geometry: entry.geometry,
         material: material,
@@ -4323,7 +4437,8 @@
         segments: segDirty && (segUndo.length > 0 || segTouched) ? allSegments() : null,
         orders: segDirty && (segUndo.length > 0 || segTouched) ? pendingOrderList() : null,
         scenes: scDirty && (scUndo.length > 0 || scTouched) ? { scenes: scenes, shots: allShots(), clips: clips } : null,
-        env: envDirty ? env : null
+        env: envDirty ? env : null,
+        env_images: envDirty ? usedEnvImages() : null
       };
       var text = JSON.stringify(data);
       if (text === unsavedSent) return;
@@ -6133,6 +6248,10 @@
     },
     onEnv: function (data) {
       env = cleanEnv(data.env);
+      envImages = {};
+      Object.keys(data.images || {}).forEach(function (id) {
+        if (/^[a-z0-9_-]{1,40}$/.test(id) && typeof data.images[id] === 'string' && /^data:image\//.test(data.images[id])) envImages[id] = data.images[id];
+      });
       envDirty = false;
       envMaterialName = null;
       applyLights();
@@ -6289,9 +6408,15 @@
           hasMap: list.map(function (m) { return !!m.map; }),
           roughness: list.map(function (m) { return m.roughness === undefined ? null : m.roughness; }),
           metalness: list.map(function (m) { return m.metalness === undefined ? null : m.metalness; }),
+          bump: list.map(function (m) { return m.bumpMap ? m.bumpScale : null; }),
+          normal: list.map(function (m) { return m.normalMap ? m.normalScale.x : null; }),
+          bumpIsMap: list.map(function (m) { return !!m.bumpMap && m.bumpMap === m.map; }),
+          emissive: list.map(function (m) { return m.emissive ? m.emissive.getHex() : null; }),
+          emissiveIntensity: list.map(function (m) { return m.emissive ? m.emissiveIntensity : null; }),
           groups: part.geometry.groups.map(function (g) { return { start: g.start, count: g.count, materialIndex: g.materialIndex }; }) };
       }) : [] },
       hasUv: view ? view.parts.map(function (part) { return !!part.geometry.getAttribute('uv'); }) : [],
+      uvs: view ? view.parts.map(function (part) { var uv = part.geometry.getAttribute('uv'); return uv ? Array.from(uv.array) : null; }) : [],
       normals: view ? view.parts.map(function (part) { return Array.from(part.geometry.getAttribute('normal').array); }) : [],
       appearance: {
         palette: exportSettings.palette, style: exportSettings.style, quality: exportSettings.quality, transparent: exportSettings.transparent,
@@ -6320,7 +6445,8 @@
       env: { saved: JSON.parse(JSON.stringify(env)), dirty: envDirty,
         sun: view ? view.sun.intensity : null, ambient: view ? view.ambient.intensity : null,
         sunDir: view ? view.sun.position.clone().sub(view.sun.target.position).normalize().toArray() : null,
-        shadows: view ? view.renderer.shadowMap.enabled : null, ground: view ? view.ground.visible : null,
+        shadows: view ? view.renderer.shadowMap.enabled : null, soft: view ? view.renderer.shadowMap.type === THREE.PCFSoftShadowMap : null,
+        mapSize: view ? view.sun.shadow.mapSize.x : null, images: Object.keys(envImages), ground: view ? view.ground.visible : null,
         castShadow: view ? view.parts.every(function (part) { return part.mesh.castShadow; }) : null },
       viewState: view ? { theta: view.theta, phi: view.phi, dist: view.dist, home: view.home, target: view.target.toArray(), center: view.center.toArray(),
         upZ: view.camera.up.z, camera: view.camera.position.toArray() } : null,
@@ -6383,8 +6509,9 @@
 
   // ---------- Tab Môi trường: điều khiển ----------
   var envEls = {};
-  ['azimuth', 'elevation', 'sun', 'ambient', 'shadows', 'light-reset', 'skin-note', 'skin-on', 'mat-empty', 'mat-form', 'mat', 'color', 'color-note',
-    'gloss', 'metal', 'clear', 'mat-reset', 'save'].forEach(function (id) { envEls[id] = document.getElementById('env-' + id); });
+  ['azimuth', 'elevation', 'sun', 'ambient', 'shadows', 'soft', 'light-reset', 'skin-note', 'skin-on', 'mat-empty', 'mat-form', 'mat', 'color', 'color-note',
+    'gloss', 'metal', 'clear', 'bump', 'bump-src', 'bump-pick', 'bump-name', 'bump-file', 'bump-size', 'bump-size-row', 'bump-note',
+    'glow', 'glow-color', 'glow-color-row', 'glow-power', 'glow-power-row', 'mat-reset', 'save'].forEach(function (id) { envEls[id] = document.getElementById('env-' + id); });
   function envValue(id, text) { document.getElementById('env-' + id + '-value').textContent = text; }
   function percent(value) { return Math.round(value * 100) + ' %'; }
 
@@ -6413,6 +6540,8 @@
     envValue('sun', decimal(env.sun, 2));
     envValue('ambient', decimal(env.ambient, 2));
     envEls.shadows.setAttribute('aria-checked', String(env.shadows));
+    envEls.soft.setAttribute('aria-checked', String(env.softShadows));
+    envEls.soft.disabled = !env.shadows;
     envEls.save.disabled = !envDirty;
     var list = envMaterialList();
     envEls['skin-note'].hidden = list.length === 0 || exportSettings.skin;
@@ -6444,6 +6573,28 @@
     envValue('gloss', percent(gloss));
     envValue('metal', percent(metal));
     envValue('clear', percent(clear));
+    var bump = tweak.bump || 0;
+    envEls.bump.value = bump;
+    envValue('bump', percent(bump));
+    var source = tweak.bumpImage ? (tweak.bumpType || 'height') : 'texture';
+    envEls['bump-src'].value = source;
+    envEls['bump-pick'].parentNode.hidden = source === 'texture';
+    envEls['bump-name'].textContent = tweak.bumpImage ? (envImages[tweak.bumpImage] ? 'đã có ảnh' : 'mất ảnh, chọn lại') : 'chưa chọn ảnh';
+    envEls['bump-size-row'].hidden = source === 'texture' || !!entry.texture;
+    if (document.activeElement !== envEls['bump-size']) envEls['bump-size'].value = Math.round(tweak.bumpSize || BUMP_SIZE_DEFAULT);
+    var note = '';
+    if (bump && source === 'texture' && !entry.texture) note = 'Vật liệu này không có ảnh texture: chọn ảnh Normal hoặc ảnh đen trắng để có bump.';
+    else if (bump && exportSettings.style === 'flat') note = 'Kiểu vẽ Phẳng không hiện bump và phát sáng.';
+    envEls['bump-note'].textContent = note;
+    envEls['bump-note'].hidden = !note;
+    var glow = !!tweak.emissive;
+    envEls.glow.setAttribute('aria-checked', String(glow));
+    envEls['glow-color-row'].hidden = !glow;
+    envEls['glow-power-row'].hidden = !glow;
+    envEls['glow-color'].value = tweak.emissive || tweak.color || hexOf(entry.color);
+    var power = tweak.emissiveIntensity !== undefined ? tweak.emissiveIntensity : 1;
+    envEls['glow-power'].value = power;
+    envValue('glow-power', decimal(power, 1));
     envEls['mat-reset'].disabled = Object.keys(tweak).length === 0;
   }
 
@@ -6456,8 +6607,9 @@
     envEls[key].addEventListener('input', function () { setEnvLight(key, Number(envEls[key].value)); });
   });
   envEls.shadows.addEventListener('click', function () { setEnvLight('shadows', !env.shadows); });
+  envEls.soft.addEventListener('click', function () { setEnvLight('softShadows', !env.softShadows); });
   envEls['light-reset'].addEventListener('click', function () {
-    ['azimuth', 'elevation', 'sun', 'ambient', 'shadows'].forEach(function (key) { env[key] = ENV_DEFAULT[key]; });
+    ['azimuth', 'elevation', 'sun', 'ambient', 'shadows', 'softShadows'].forEach(function (key) { env[key] = ENV_DEFAULT[key]; });
     applyLights();
     envChanged();
   });
@@ -6468,11 +6620,13 @@
   });
   envEls.mat.addEventListener('change', function () { envMaterialName = envEls.mat.value; renderEnvPanel(); });
 
-  // Chỉnh một thuộc tính của vật liệu đang chọn (giá trị null = bỏ chỉnh thuộc tính đó).
+  // Chỉnh thuộc tính của vật liệu đang chọn (giá trị null = bỏ chỉnh thuộc tính đó). key là tên hoặc một bảng {tên: giá trị}.
   function setEnvMaterial(key, value) {
     if (!envMaterialName) return;
     var row = Object.assign({}, env.materials[envMaterialName] || {});
-    if (value === null) delete row[key]; else row[key] = value;
+    var patch = typeof key === 'object' ? key : {};
+    if (typeof key !== 'object') patch[key] = value;
+    Object.keys(patch).forEach(function (name) { if (patch[name] === null) delete row[name]; else row[name] = patch[name]; });
     if (Object.keys(row).length) env.materials[envMaterialName] = row; else delete env.materials[envMaterialName];
     rebuildSkins();
     envChanged();
@@ -6481,6 +6635,46 @@
   envEls.gloss.addEventListener('input', function () { setEnvMaterial('roughness', 1 - Number(envEls.gloss.value)); });
   envEls.metal.addEventListener('input', function () { setEnvMaterial('metalness', Number(envEls.metal.value)); });
   envEls.clear.addEventListener('input', function () { setEnvMaterial('opacity', Math.max(0.05, 1 - Number(envEls.clear.value))); });
+  envEls.bump.addEventListener('input', function () {
+    var value = Number(envEls.bump.value);
+    setEnvMaterial('bump', Math.abs(value) < 1e-6 ? null : value);
+  });
+  envEls['bump-src'].addEventListener('change', function () {
+    var source = envEls['bump-src'].value;
+    if (source === 'texture') { setEnvMaterial({ bumpImage: null, bumpType: null, bumpSize: null }); return; }
+    var tweak = env.materials[envMaterialName] || {};
+    setEnvMaterial('bumpType', source);
+    if (!tweak.bumpImage) envEls['bump-file'].click();
+  });
+  envEls['bump-pick'].addEventListener('click', function () { envEls['bump-file'].click(); });
+  envEls['bump-file'].addEventListener('change', function () {
+    var file = envEls['bump-file'].files && envEls['bump-file'].files[0];
+    envEls['bump-file'].value = '';
+    if (!file) return;
+    var material = envMaterialName;
+    readBumpImage(file, function (url) {
+      if (!url) { setStatus('Không đọc được ảnh ' + file.name + '.', true); return; }
+      var id = 'b' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      envImages[id] = url;
+      var tweak = env.materials[material] || {};
+      var type = envEls['bump-src'].value;
+      if (type === 'texture') type = /normal|nrm|_n\./i.test(file.name) ? 'normal' : 'height';
+      envMaterialName = material;
+      setEnvMaterial({ bumpImage: id, bumpType: type, bump: tweak.bump || 0.5 });
+    });
+  });
+  envEls['bump-size'].addEventListener('change', function () {
+    var text = envEls['bump-size'].value.trim();
+    if (!/^\d+$/.test(text)) { renderEnvPanel(); return; }
+    setEnvMaterial('bumpSize', clamp(Number(text), ENV_MATERIAL_LIMITS.bumpSize[0], ENV_MATERIAL_LIMITS.bumpSize[1]));
+  });
+  envEls.glow.addEventListener('click', function () {
+    var tweak = env.materials[envMaterialName] || {};
+    if (tweak.emissive) setEnvMaterial({ emissive: null, emissiveIntensity: null });
+    else setEnvMaterial('emissive', envEls['glow-color'].value.toLowerCase());
+  });
+  envEls['glow-color'].addEventListener('input', function () { setEnvMaterial('emissive', envEls['glow-color'].value.toLowerCase()); });
+  envEls['glow-power'].addEventListener('input', function () { setEnvMaterial('emissiveIntensity', Number(envEls['glow-power'].value)); });
   envEls['mat-reset'].addEventListener('click', function () {
     delete env.materials[envMaterialName];
     rebuildSkins();
@@ -6488,7 +6682,7 @@
   });
   envEls.save.addEventListener('click', function () {
     if (!envDirty) return;
-    send('save_env', { env: env });
+    send('save_env', { env: env, images: usedEnvImages() });
     envDirty = false;
     renderEnvPanel();
     reportUnsaved();

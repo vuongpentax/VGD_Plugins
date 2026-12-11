@@ -40,7 +40,7 @@ module VGD
         return true unless answer == IDYES
         save_segments(data['segments'], data['orders']) if data['segments']
         save_scenes(data['scenes']['scenes'], data['scenes']['shots'], data['scenes']['clips']) if data['scenes']
-        save_env(data['env']) if data['env']
+        save_env(data['env'], data['env_images']) if data['env']
         true
       rescue StandardError => error
         @unsaved = data
@@ -69,7 +69,7 @@ module VGD
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
         callback('save_segments') { |json| parsed = JSON.parse(json); save_segments(parsed.fetch('segments'), parsed['orders']) }
         callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots'], parsed['clips']) }
-        callback('save_env') { |json| save_env(JSON.parse(json).fetch('env')) }
+        callback('save_env') { |json| data = JSON.parse(json); save_env(data.fetch('env'), data['images']) }
         callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] || data['env'] ? data : nil }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
@@ -172,7 +172,7 @@ module VGD
         send_js('onUnits', 'unit' => length_unit(model))
         push_segments(model, entities)
         push_scenes(model, entities)
-        send_js('onEnv', 'env' => Phasing.read_env(model))
+        send_js('onEnv', 'env' => Phasing.read_env(model), 'images' => Phasing.read_env_images(model))
       end
 
       # Segment chuyển động đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
@@ -249,8 +249,8 @@ module VGD
       end
 
       # Môi trường (ánh sáng, chỉnh vật liệu) ghi vào model trong một thao tác; vật liệu gốc SketchUp không đổi.
-      def save_env(env)
-        busy { Phasing.write_env(Sketchup.active_model, env) }
+      def save_env(env, images = nil)
+        busy { Phasing.write_env(Sketchup.active_model, env, images) }
         send_js('onToast', 'message' => 'Đã lưu môi trường (ánh sáng, vật liệu) vào model. Dùng Ctrl+Z để hoàn tác.')
       end
 

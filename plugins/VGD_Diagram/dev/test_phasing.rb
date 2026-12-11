@@ -363,6 +363,15 @@ check('môi trường: giới hạn số, bỏ giá trị sai, vật liệu theo
   expect(env['materials'] == { 'Gỗ' => { 'color' => '#aabbcc', 'roughness' => 1.0, 'metalness' => 0.0, 'opacity' => 0.05 } }, env['materials'].inspect)
 end
 
+check('môi trường: bóng mềm mặc định bật; bump, phát sáng, ảnh bump được giữ khi đúng, bỏ khi sai') do
+  expect(P.clean_env(nil)['softShadows'] == true && P.clean_env('softShadows' => false)['softShadows'] == false)
+  env = P.clean_env('materials' => { 'Đá' => { 'bump' => -3, 'bumpSize' => 5, 'bumpType' => 'normal', 'bumpImage' => 'img1',
+                                               'emissive' => '#FFCC00', 'emissiveIntensity' => 20 },
+                                     'Sai' => { 'bumpType' => 'x', 'bumpImage' => '../a.png', 'emissive' => 'vàng' } })
+  expect(env['materials'] == { 'Đá' => { 'emissive' => '#ffcc00', 'bumpImage' => 'img1', 'bumpType' => 'normal', 'bump' => -1.0,
+                                         'bumpSize' => 10.0, 'emissiveIntensity' => 10.0 } }, env['materials'].inspect)
+end
+
 check('môi trường: ghi trong một thao tác, không đụng segment và scene; JSON hỏng thì dùng mặc định') do
   model = FakeModel.new
   P.write_scenes(model, { 'format' => 1, 'scenes' => [{ 'id' => 'sc1' }], 'missing' => 0 })
@@ -373,6 +382,20 @@ check('môi trường: ghi trong một thao tác, không đụng segment và sce
   expect(model.ops.last == [:commit] && model.ops.include?([:start, 'VGD Diagram: môi trường']), model.ops.inspect)
   model.set_attribute(P::DICT, P::ENV_KEY, '{hỏng')
   expect(P.read_env(model)['sun'] == 0.7)
+end
+
+check('môi trường: ảnh bump lưu khóa riêng, chỉ giữ ảnh còn dùng và đúng dạng; lưu không kèm ảnh thì giữ ảnh cũ') do
+  model = FakeModel.new
+  url = 'data:image/jpeg;base64,QUJD'
+  P.write_env(model, { 'materials' => { 'Đá' => { 'bump' => 0.5, 'bumpImage' => 'b1' } } },
+              'b1' => url, 'b2' => url, 'b3' => 'javascript:x')
+  expect(P.read_env_images(model) == { 'b1' => url }, P.read_env_images(model).inspect)
+  P.write_env(model, 'sun' => 1, 'materials' => { 'Đá' => { 'bump' => 0.5, 'bumpImage' => 'b1' } })
+  expect(P.read_env_images(model) == { 'b1' => url })
+  P.write_env(model, 'materials' => {})
+  expect(P.read_env_images(model).empty?)
+  model.set_attribute(P::DICT, P::ENV_IMAGES_KEY, '{hỏng')
+  expect(P.read_env_images(model) == {})
 end
 
 puts "\n#{$passed} đạt, #{$failed} lỗi"

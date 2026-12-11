@@ -2795,6 +2795,12 @@ function check(name, ok, detail) {
       await page.locator('#env-shadows').click();
       ev = await envInfo();
       check('môi trường: bật Đổ bóng thì bộ vẽ đổ bóng, mặt nhận bóng hiện, mảnh đổ bóng', ev.shadows && ev.ground && ev.castShadow && (await page.locator('#env-shadows').getAttribute('aria-checked')) === 'true', JSON.stringify(ev));
+      check('bóng mềm: mặc định bật (lọc mềm, bản đồ bóng 4096)', ev.soft && ev.mapSize === 4096 && (await page.locator('#env-soft').getAttribute('aria-checked')) === 'true', JSON.stringify(ev));
+      await page.locator('#env-soft').click();
+      ev = await envInfo();
+      check('bóng mềm: tắt thì bóng thường (2048), bật lại thì về 4096', !ev.soft && ev.mapSize === 2048 && ev.saved.softShadows === false, JSON.stringify(ev));
+      await page.locator('#env-soft').click();
+      check('bóng mềm: bật lại', (await envInfo()).mapSize === 4096);
       // Vật liệu: danh sách theo tên SketchUp, chỉnh độ bóng / kim loại / màu / trong suốt
       check('vật liệu: danh sách có Gỗ đỏ và Kính', JSON.stringify(await page.locator('#env-mat option').evaluateAll((o) => o.map((x) => x.value))) === '["Gỗ đỏ","Kính"]');
       check('vật liệu: ô màu lấy màu SketchUp (#c81e1e)', (await page.locator('#env-color').inputValue()) === '#c81e1e');
@@ -2815,19 +2821,61 @@ function check(name, ok, detail) {
       await page.locator('#env-mat-reset').click();
       sk = await skinInfo();
       check('vật liệu: Đặt lại thì Kính về trong suốt 0,4 như SketchUp', sk.parts[1].opacity[1] === 0.4);
+      // Bump và phát sáng (Gỗ đỏ: không có texture)
+      await page.selectOption('#env-mat', 'Gỗ đỏ');
+      await slide('env-bump', 0.6);
+      sk = await skinInfo();
+      check('bump: vật liệu không texture, nguồn Tự tạo từ texture thì chưa có bump và có lời nhắc chọn ảnh', sk.parts[0].bump[0] === null && sk.parts[0].normal[0] === null && await page.locator('#env-bump-note').isVisible(), JSON.stringify(sk.parts[0]));
+      check('bump: nguồn Tự tạo thì ẩn nút Chọn ảnh và ô cỡ ảnh', await page.locator('#env-bump-pick').isHidden() && await page.locator('#env-bump-size').isHidden());
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+      await page.selectOption('#env-bump-src', 'normal');
+      await page.setInputFiles('#env-bump-file', { name: 'da_normal.png', mimeType: 'image/png', buffer: png });
+      await page.waitForTimeout(300);
+      ev = await envInfo();
+      sk = await skinInfo();
+      const tweakNow = ev.saved.materials['Gỗ đỏ'];
+      check('bump: chọn ảnh Normal thì có ảnh, vật liệu dùng normalMap với độ gồ ghề đang đặt (0,6)', ev.images.length === 1 && tweakNow.bumpImage === ev.images[0] && tweakNow.bumpType === 'normal'
+        && Math.abs(sk.parts[0].normal[0] - 0.6) < 1e-6 && sk.parts[0].bump[0] === null, JSON.stringify([tweakNow, sk.parts[0].normal]));
+      let uvs = (await page.evaluate(() => window.VGD.__debug().uvs))[0];
+      check('bump: vật liệu không texture bọc ảnh kiểu hộp (tam giác Gỗ đỏ có uv theo mm / 600, tam giác chưa tô giữ 0)', !!uvs && Math.abs(Math.abs(uvs[2]) - 50 / 600) < 1e-4 && uvs.slice(6, 12).every((v) => v === 0), JSON.stringify(uvs));
+      check('bump: hiện ô Cỡ ảnh (mm) = 600 và tên ảnh', await page.locator('#env-bump-size').isVisible() && (await page.locator('#env-bump-size').inputValue()) === '600' && /đã có ảnh/.test(await page.locator('#env-bump-name').textContent()));
+      await page.fill('#env-bump-size', '300');
+      await page.locator('#env-bump-size').press('Enter');
+      uvs = (await page.evaluate(() => window.VGD.__debug().uvs))[0];
+      check('bump: cỡ ảnh 300 mm thì ảnh lặp dày gấp đôi', Math.abs(Math.abs(uvs[2]) - 50 / 300) < 1e-4, JSON.stringify(uvs.slice(0, 6)));
+      await slide('env-bump', -0.4);
+      sk = await skinInfo();
+      check('bump: kéo sang âm thì lõm (normalScale âm)', Math.abs(sk.parts[0].normal[0] + 0.4) < 1e-6);
+      await page.selectOption('#env-bump-src', 'height');
+      sk = await skinInfo();
+      check('bump: đổi sang Ảnh đen trắng thì dùng bumpMap, độ cao theo mm (-0,4 × 5)', Math.abs(sk.parts[0].bump[0] + 2) < 1e-6 && sk.parts[0].normal[0] === null, JSON.stringify(sk.parts[0].bump));
+      // Phát sáng
+      check('phát sáng: mặc định tắt, ẩn màu và cường độ', (await page.locator('#env-glow').getAttribute('aria-checked')) === 'false' && await page.locator('#env-glow-power').isHidden());
+      await page.locator('#env-glow').click();
+      sk = await skinInfo();
+      check('phát sáng: bật thì mặt tự sáng theo màu vật liệu, cường độ 1', sk.parts[0].emissive[0] === 0x00ff00 && sk.parts[0].emissiveIntensity[0] === 1 && await page.locator('#env-glow-power').isVisible(), JSON.stringify([sk.parts[0].emissive, sk.parts[0].emissiveIntensity]));
+      await slide('env-glow-power', 3);
+      await page.locator('#env-glow-color').evaluate((el) => { el.value = '#ffcc00'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+      sk = await skinInfo();
+      check('phát sáng: đổi cường độ 3 và màu vàng', sk.parts[0].emissiveIntensity[0] === 3 && sk.parts[0].emissive[0] === 0xffcc00);
+      await page.waitForTimeout(400);
+      const unsavedEnv = await lastUnsaved();
+      check('bump: báo chưa lưu gửi kèm ảnh bump đang dùng', !!unsavedEnv.env_images && Object.keys(unsavedEnv.env_images).length === 1 && /^data:image\/jpeg;base64,/.test(Object.values(unsavedEnv.env_images)[0]));
       // Lưu
       await page.locator('#env-save').click();
       const saved = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_env').pop();
       const savedEnv = saved ? JSON.parse(saved.args[0]).env : null;
+      check('môi trường: Lưu gửi kèm ảnh bump (chỉ ảnh đang dùng)', !!saved && Object.keys(JSON.parse(saved.args[0]).images).length === 1);
       check('môi trường: Lưu gửi save_env có ánh sáng và vật liệu đã chỉnh (chỉ Gỗ đỏ)', !!savedEnv && savedEnv.shadows === true && savedEnv.sun === 1.5 && savedEnv.azimuth === 0
         && JSON.stringify(Object.keys(savedEnv.materials)) === '["Gỗ đỏ"]' && savedEnv.materials['Gỗ đỏ'].color === '#00ff00', JSON.stringify(savedEnv));
       await page.waitForTimeout(400);
       check('môi trường: sau khi lưu thì nút Lưu tắt, không còn báo chưa lưu', await page.locator('#env-save').isDisabled() && !(await lastUnsaved()).env);
       // Nhận từ model (mở lại): dữ liệu sai bị bỏ, phần đúng giữ
-      await page.evaluate(() => window.VGD.onEnv({ env: { azimuth: 90, elevation: 200, sun: 'x', shadows: false, materials: { 'Kính': { opacity: 1, color: 'đỏ' }, '': { color: '#ffffff' } } } }));
+      await page.evaluate(() => window.VGD.onEnv({ env: { azimuth: 90, elevation: 200, sun: 'x', shadows: false, materials: { 'Kính': { opacity: 1, color: 'đỏ' }, '': { color: '#ffffff' } } },
+        images: { b1: 'data:image/png;base64,AA', 'x y': 'data:image/png;base64,AA', b2: 'javascript:1' } }));
       ev = await envInfo();
       check('môi trường: nhận từ model thì giới hạn độ cao 90°, giá trị sai về mặc định, màu sai bị bỏ', ev.saved.azimuth === 90 && ev.saved.elevation === 90 && ev.saved.sun === 0.7 && !ev.shadows && !ev.ground
-        && JSON.stringify(ev.saved.materials) === '{"Kính":{"opacity":1}}', JSON.stringify(ev.saved));
+        && JSON.stringify(ev.saved.materials) === '{"Kính":{"opacity":1}}' && JSON.stringify(ev.images) === '["b1"]', JSON.stringify(ev));
       sk = await skinInfo();
       check('môi trường: nhận từ model thì dựng lại vật liệu (Gỗ đỏ về màu gốc, Kính đục)', sk.parts[0].colors[0] === ((200 << 16) | (30 << 8) | 30) && sk.parts[1].opacity[1] === 1, JSON.stringify(sk.parts.map((p) => p.colors)));
       await page.locator('#env-light-reset').click();

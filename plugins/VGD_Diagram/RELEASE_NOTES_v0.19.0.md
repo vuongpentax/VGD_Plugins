@@ -12,7 +12,7 @@ Bản phát hành đầu tiên của VGD Diagram: vẽ sơ đồ cây lắp ráp
 - **Scene, shot, camera:** lưu góc nhìn và nhóm đang ẩn; làn shot (Add Current View, Alt + C); camera bay giữa shot, easing và chuyển động camera (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát.
 - **Nhiều Clip** trong một model, mỗi clip timeline và shot riêng, dùng chung scene.
 - **Khung 3D:** xoay, lia, thu phóng giống SketchUp; di chuyển Orbit / Fly / Walk như D5 (Orbit xoay quanh điểm dưới con trỏ; Walk đi bộ trên mặt sàn, mắt 1,6 m, không xuyên vật thể); nút Camera chỉnh góc nhìn FOV, tốc độ chuột, tầm mắt Walk; tách rời theo cụm; bảng màu, kiểu vẽ, màu và texture của SketchUp; ẩn / khóa nhóm, bảng Tag.
-- **Môi trường (như D5):** tab Môi trường chỉnh ánh sáng (hướng, độ cao, độ sáng mặt trời, ánh sáng nền, đổ bóng) và vật liệu cơ bản theo từng vật liệu SketchUp (màu, độ bóng, kim loại, độ trong); không sửa vật liệu SketchUp, ảnh và video xuất dùng cùng thiết lập.
+- **Môi trường (như D5):** tab Môi trường chỉnh ánh sáng (hướng, độ cao, độ sáng mặt trời, ánh sáng nền, đổ bóng, bóng mềm) và vật liệu theo từng vật liệu SketchUp (màu, độ bóng, kim loại, độ trong, bump từ texture hoặc ảnh tự chọn lưu trong model, phát sáng); render raster nhẹ; không sửa vật liệu SketchUp, ảnh và video xuất dùng cùng thiết lập.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, có ffmpeg đi kèm).
 - **An toàn dữ liệu:** chỉ ghi vào model khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu; Tải lại code không cần mở lại SketchUp.
 

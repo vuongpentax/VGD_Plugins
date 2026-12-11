@@ -15,10 +15,17 @@ module VGD
       SHOT_MOTIONS = %w[none orbit_left orbit_right push_in pull_out rise lower].freeze # chuyển động camera trong shot (khớp shots.js MOTIONS)
       SCENES_KEY = 'scenes'.freeze # Scene (góc nhìn + nhóm đang ẩn): khóa riêng, không đụng segment
       ENV_KEY = 'environment'.freeze # Môi trường của khung 3D (ánh sáng, chỉnh vật liệu): khóa riêng, không đổi vật liệu gốc SketchUp
-      ENV_DEFAULT = { 'azimuth' => 297, 'elevation' => 53, 'sun' => 0.7, 'ambient' => 0.75, 'shadows' => false }.freeze
+      ENV_DEFAULT = { 'azimuth' => 297, 'elevation' => 53, 'sun' => 0.7, 'ambient' => 0.75, 'shadows' => false, 'softShadows' => true }.freeze
       ENV_LIMITS = { 'azimuth' => [0, 360], 'elevation' => [5, 90], 'sun' => [0, 2], 'ambient' => [0, 2] }.freeze
-      ENV_MATERIAL_LIMITS = { 'roughness' => [0, 1], 'metalness' => [0, 1], 'opacity' => [0.05, 1] }.freeze
+      # bump: độ gồ ghề -1..1 (âm = lõm, như Normal của D5); bumpSize: cỡ một ô ảnh bump khi bọc kiểu hộp (mm);
+      # emissiveIntensity: cường độ phát sáng (màu phát sáng là khóa emissive).
+      ENV_MATERIAL_LIMITS = { 'roughness' => [0, 1], 'metalness' => [0, 1], 'opacity' => [0.05, 1],
+                              'bump' => [-1, 1], 'bumpSize' => [10, 10_000], 'emissiveIntensity' => [0, 10] }.freeze
+      ENV_BUMP_TYPES = %w[normal height].freeze
       ENV_MAX_MATERIALS = 500
+      ENV_IMAGES_KEY = 'environment_images'.freeze # ảnh bump người dùng chọn (data URL), lưu riêng để khóa environment gọn
+      ENV_IMAGE_MAX_BYTES = 4_000_000 # mỗi ảnh (dialog đã thu về 1024 px, JPEG thường dưới 0,5 MB)
+      ENV_IMAGE_PATTERN = %r{\Adata:image/(png|jpeg);base64,[A-Za-z0-9+/=]+\z}.freeze
       FORMAT = 1
 
       # Một thành viên segment là một nhóm cấu kiện (cùng tên, nhiều bản) hoặc một mục "g<pid>-<pid>" giữ nguyên
@@ -121,6 +128,7 @@ module VGD
           out[name] = value.is_a?(Numeric) && value.to_f.finite? ? value.to_f.clamp(low, high) : ENV_DEFAULT[name]
         end
         out['shadows'] = raw['shadows'] == true
+        out['softShadows'] = raw['softShadows'] != false # mặc định bật
         out['materials'] = clean_env_materials(raw['materials'])
         out
       end
@@ -132,7 +140,11 @@ module VGD
           break if out.size >= ENV_MAX_MATERIALS
           next unless name.is_a?(String) && !name.empty? && value.is_a?(Hash)
           row = {}
-          row['color'] = value['color'].downcase if value['color'].is_a?(String) && value['color'].match?(/\A#[0-9a-fA-F]{6}\z/)
+          %w[color emissive].each do |key|
+            row[key] = value[key].downcase if value[key].is_a?(String) && value[key].match?(/\A#[0-9a-fA-F]{6}\z/)
+          end
+          row['bumpImage'] = value['bumpImage'] if value['bumpImage'].is_a?(String) && value['bumpImage'].match?(/\A[a-z0-9_-]{1,40}\z/)
+          row['bumpType'] = value['bumpType'] if ENV_BUMP_TYPES.include?(value['bumpType'])
           ENV_MATERIAL_LIMITS.each do |key, (low, high)|
             number = value[key]
             row[key] = number.to_f.clamp(low, high) if number.is_a?(Numeric) && number.to_f.finite?
@@ -150,9 +162,30 @@ module VGD
         clean_env(nil) # hỏng thì dùng mặc định, không chặn sơ đồ
       end
 
-      def write_env(model, env)
+      # Ảnh bump đang dùng: chỉ giữ ảnh có vật liệu trỏ tới và đúng dạng data URL ảnh.
+      def clean_env_images(raw, env)
+        return {} unless raw.is_a?(Hash)
+        used = env['materials'].values.map { |row| row['bumpImage'] }.compact
+        raw.select do |id, url|
+          used.include?(id) && url.is_a?(String) && url.bytesize <= ENV_IMAGE_MAX_BYTES && url.match?(ENV_IMAGE_PATTERN)
+        end
+      end
+
+      def read_env_images(model)
+        raw = model.get_attribute(DICT, ENV_IMAGES_KEY)
+        return {} if raw.nil? || raw.to_s.empty?
+        clean_env_images(JSON.parse(raw), read_env(model))
+      rescue JSON::ParserError
+        {}
+      end
+
+      # images nil = giữ ảnh đã lưu (chỉ những ảnh còn được dùng).
+      def write_env(model, env, images = nil)
+        env = clean_env(env)
+        images = clean_env_images(images.nil? ? read_env_images(model) : images, env)
         model.start_operation('VGD Diagram: môi trường', true)
-        model.set_attribute(DICT, ENV_KEY, JSON.generate(clean_env(env)))
+        model.set_attribute(DICT, ENV_KEY, JSON.generate(env))
+        model.set_attribute(DICT, ENV_IMAGES_KEY, JSON.generate(images))
         model.commit_operation
       rescue StandardError
         model.abort_operation

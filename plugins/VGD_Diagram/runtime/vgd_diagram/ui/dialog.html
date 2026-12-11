@@ -229,12 +229,14 @@
     </div>
     </div>
     <div id="rpane-env" class="rpane" role="tabpanel" aria-labelledby="rtab-env" hidden>
+      <button type="button" id="env-save" class="primary env-save" disabled>Lưu môi trường</button>
       <div class="props-card env-card"><span class="group-label">Ánh sáng</span>
         <label class="env-row" title="Hướng mặt trời nhìn từ trên xuống, tính bằng độ">Hướng mặt trời<span class="env-slider"><input type="range" id="env-azimuth" min="0" max="360" step="1"><span id="env-azimuth-value" class="count"></span></span></label>
         <label class="env-row" title="Mặt trời càng thấp thì bóng càng dài">Độ cao mặt trời<span class="env-slider"><input type="range" id="env-elevation" min="5" max="90" step="1"><span id="env-elevation-value" class="count"></span></span></label>
         <label class="env-row">Độ sáng mặt trời<span class="env-slider"><input type="range" id="env-sun" min="0" max="2" step="0.05"><span id="env-sun-value" class="count"></span></span></label>
         <label class="env-row" title="Ánh sáng đều mọi phía, làm sáng chỗ khuất">Ánh sáng nền<span class="env-slider"><input type="range" id="env-ambient" min="0" max="2" step="0.05"><span id="env-ambient-value" class="count"></span></span></label>
         <span class="vgd-switch-item" title="Đổ bóng làm khung 3D nặng hơn với model lớn"><button type="button" id="env-shadows" class="vgd-switch" role="switch" aria-checked="false" aria-label="Đổ bóng"></button><span class="vgd-switch-label">Đổ bóng</span></span>
+        <span class="vgd-switch-item" title="Bóng nét hơn, viền mềm (nặng hơn một chút)"><button type="button" id="env-soft" class="vgd-switch" role="switch" aria-checked="true" aria-label="Bóng mềm"></button><span class="vgd-switch-label">Bóng mềm</span></span>
         <button type="button" id="env-light-reset" class="env-reset">Ánh sáng mặc định</button>
       </div>
       <div class="props-card env-card"><span class="group-label">Vật liệu</span>
@@ -246,11 +248,24 @@
           <label class="env-row" title="0 = mờ (như gỗ thô), 100 = bóng gương">Độ bóng<span class="env-slider"><input type="range" id="env-gloss" min="0" max="1" step="0.05"><span id="env-gloss-value" class="count"></span></span></label>
           <label class="env-row">Kim loại<span class="env-slider"><input type="range" id="env-metal" min="0" max="1" step="0.05"><span id="env-metal-value" class="count"></span></span></label>
           <label class="env-row" title="0 = đặc, 95 = gần như trong suốt (kính)">Độ trong<span class="env-slider"><input type="range" id="env-clear" min="0" max="0.95" step="0.05"><span id="env-clear-value" class="count"></span></span></label>
+          <span class="env-sub">Bump (gồ ghề)</span>
+          <label class="env-row" title="0 = phẳng; kéo sang âm thì lõm thay vì lồi (như Normal của D5)">Độ gồ ghề<span class="env-slider"><input type="range" id="env-bump" min="-1" max="1" step="0.05"><span id="env-bump-value" class="count"></span></span></label>
+          <label class="env-row">Ảnh bump<select id="env-bump-src" aria-label="Nguồn ảnh bump">
+            <option value="texture">Tự tạo từ texture</option>
+            <option value="normal">Ảnh Normal (xanh tím)</option>
+            <option value="height">Ảnh đen trắng</option>
+          </select></label>
+          <span class="env-pick"><button type="button" id="env-bump-pick">Chọn ảnh…</button><span id="env-bump-name" class="count"></span><input type="file" id="env-bump-file" accept="image/*" hidden></span>
+          <label class="env-row" id="env-bump-size-row" title="Vật liệu không có texture: ảnh bump lặp lại mỗi ô vuông cạnh này">Cỡ ảnh (mm)<input type="text" id="env-bump-size" inputmode="numeric" maxlength="5"></label>
+          <p id="env-bump-note" class="empty env-note" hidden></p>
+          <span class="env-sub">Phát sáng</span>
+          <span class="vgd-switch-item" title="Mặt vật liệu tự sáng (không chiếu sáng vật bên cạnh)"><button type="button" id="env-glow" class="vgd-switch" role="switch" aria-checked="false" aria-label="Phát sáng"></button><span class="vgd-switch-label">Phát sáng</span></span>
+          <label class="env-row env-color-row" id="env-glow-color-row">Màu phát sáng<span class="env-slider"><input type="color" id="env-glow-color" aria-label="Màu phát sáng"></span></label>
+          <label class="env-row" id="env-glow-power-row">Cường độ<span class="env-slider"><input type="range" id="env-glow-power" min="0" max="10" step="0.1"><span id="env-glow-power-value" class="count"></span></span></label>
           <button type="button" id="env-mat-reset" class="env-reset">Bỏ chỉnh vật liệu này</button>
         </div>
         <p class="empty env-note">Chỉ đổi cách hiển thị trong VGD Diagram, vật liệu gốc trong SketchUp giữ nguyên.</p>
       </div>
-      <button type="button" id="env-save" class="primary env-save" disabled>Lưu môi trường</button>
     </div>
     <details id="explode-box" class="props-card props-explode" open><summary class="group-label" title="Bấm để gập / mở">Tách rời và góc nhìn</summary>
       <div class="explode-row">

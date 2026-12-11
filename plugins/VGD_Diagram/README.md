@@ -1,10 +1,10 @@
-# VGD Diagram 0.19.0-beta.46
+# VGD Diagram 0.19.0-beta.47
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.46, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.47, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
@@ -12,7 +12,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
 
 - **Sơ đồ và thứ tự lắp:** cây cấu kiện (gom bản giống nhau kèm số lượng), nhãn số trên cây và trên mô hình 3D. **Số thứ tự lắp lấy theo timeline** (như D5): mỗi segment "đi vào" là một bước, bắt đầu sớm hơn thì số nhỏ hơn; tab Thứ tự lắp chỉ để xem. **Đề xuất thứ tự** tạo sẵn timeline từ dưới lên. Xuất sơ đồ SVG, ảnh theo cụm và theo bước, danh sách CSV.
 - **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit xoay quanh điểm dưới con trỏ / Fly / Walk đi bộ trên mặt sàn), nút máy ảnh chỉnh góc nhìn FOV, tốc độ chuột, tầm mắt Walk, tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
-- **Môi trường (như Environment của D5):** tab **Môi trường** ở cột phải chỉnh ánh sáng (hướng và độ cao mặt trời, độ sáng mặt trời, ánh sáng nền, đổ bóng) và vật liệu cơ bản theo từng vật liệu SketchUp (màu, độ bóng, kim loại, độ trong). Chỉ đổi cách hiển thị trong VGD Diagram, không sửa vật liệu SketchUp; ảnh và video xuất dùng cùng thiết lập.
+- **Môi trường (như Environment của D5):** tab **Môi trường** ở cột phải chỉnh ánh sáng (hướng và độ cao mặt trời, độ sáng mặt trời, ánh sáng nền, đổ bóng, bóng mềm) và vật liệu theo từng vật liệu SketchUp (màu, độ bóng, kim loại, độ trong, bump từ texture hoặc ảnh tự chọn, phát sáng). Render raster thời gian thực (WebGL), không path tracing. Chỉ đổi cách hiển thị trong VGD Diagram, không sửa vật liệu SketchUp; ảnh và video xuất dùng cùng thiết lập.
 - **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
@@ -87,6 +87,14 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.47 (bóng mềm, bump, phát sáng).** Thay đổi so với 0.19.0-beta.46.
+
+- **Bóng mềm** (công tắc dưới Đổ bóng, mặc định bật): bóng nét hơn (bản đồ bóng 4096) và viền mềm.
+- **Bump (gồ ghề)**, như mục Normal của D5: thanh **Độ gồ ghề** (âm thì lõm); **Ảnh bump** chọn Tự tạo từ texture (dùng chính ảnh texture của vật liệu), Ảnh Normal (xanh tím) hoặc Ảnh đen trắng, nút **Chọn ảnh…**. Ảnh chọn được thu về tối đa 1024 px (JPEG) và **lưu trong model** (gửi file .skp đi máy khác vẫn còn). Vật liệu không có texture thì ảnh bọc kiểu hộp, ô **Cỡ ảnh (mm)** (mặc định 600).
+- **Phát sáng** (như Emissive của D5): công tắc, màu, cường độ 0 đến 10. Mặt vật liệu tự sáng nhưng không chiếu sáng vật khác, chưa có quầng sáng (bloom).
+- Nút **Lưu môi trường** dời lên đầu tab cho dễ thấy.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 858, `dev/test_phasing.rb` 34, `dev/test_reload.rb` 35. **Chưa xác minh trong SketchUp thật:** chọn ảnh bằng hộp chọn file trong hộp thoại SketchUp, độ đậm bump trên texture thật, lưu / mở lại model có ảnh bump, ảnh / video xuất.
 
 **0.19.0-beta.46 (ánh sáng và vật liệu cơ bản).** Thay đổi so với 0.19.0-beta.45.
 

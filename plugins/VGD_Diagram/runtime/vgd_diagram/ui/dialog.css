@@ -415,4 +415,11 @@ details.props-explode>*+*{margin-top:4px}
 .env-color-row input[type=color]{width:48px;height:24px;padding:0;border:1px solid var(--vgd-border);border-radius:6px;background:none}
 .env-reset{align-self:flex-start;font-size:11px}
 .env-note{font-size:11px}
-.env-save{width:100%;margin-top:4px}
+.env-save{width:100%;margin-bottom:2px}
+.env-sub{margin-top:4px;padding-top:6px;border-top:1px solid var(--vgd-border);color:var(--vgd-muted);font-size:11px}
+.env-pick{display:flex;align-items:center;gap:8px;min-width:0}
+.env-pick .count{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#env-bump-size{width:72px}
+.env-row[hidden],.env-pick[hidden]{display:none}
+#env-mat-form{display:flex;flex-direction:column;gap:8px}
+#env-mat-form[hidden]{display:none}
