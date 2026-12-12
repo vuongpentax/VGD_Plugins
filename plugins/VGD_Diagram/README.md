@@ -1,10 +1,10 @@
-# VGD Diagram 0.19.0-beta.48
+# VGD Diagram 0.19.0-beta.49
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.48, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.49, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
@@ -34,7 +34,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
    - ảnh theo cụm (`cum-01`...), mỗi nhóm cấp đầu một ảnh;
    - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
    - file `danh-sach.csv`.
-6. **Kiểm tra** báo các điều cần sửa trước khi xuất (nhóm chưa có thứ tự, quá nhiều nhãn trên một ảnh).
+6. **Kiểm tra** báo nhóm chưa có thứ tự lắp (theo timeline đang mở) trước khi xuất. Không giới hạn số nhãn trên một ảnh.
 7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
 
 ## Mô hình 3D
@@ -87,6 +87,12 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.49 (bỏ giới hạn 15 nhãn khi Kiểm tra).** Thay đổi so với 0.19.0-beta.48.
+
+- **Kiểm tra** không còn báo "Tổng quan có N nhãn (tối đa 15), nên xuất theo cụm" và "Bước k có N nhãn, nên tách bước". Ảnh xuất vẫn vẽ đủ mọi nhãn như trước.
+- Cảnh báo "N nhóm chưa có thứ tự lắp" nay tính theo số đang hiện trên cây (theo timeline đang mở, kể cả vừa Đề xuất thứ tự mà chưa Lưu chuyển động), không theo số đã lưu trong model.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 860 (20 nhóm không còn cảnh báo nhãn; Đề xuất xong thì hết cảnh báo). **Chưa xác minh trong SketchUp thật.**
 
 **0.19.0-beta.48 (bỏ giới hạn số tam giác).** Thay đổi so với 0.19.0-beta.47.
 

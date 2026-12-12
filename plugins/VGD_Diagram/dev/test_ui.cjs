@@ -2725,6 +2725,22 @@ function check(name, ok, detail) {
     check('chẩn đoán: nút chạy mở lại sau khi xong và ô kết quả cho chọn chữ để sao chép', !(await page.locator('#probe-run').isDisabled()) && (await page.evaluate(() => getComputedStyle(document.getElementById('probe-out')).userSelect)) !== 'none');
     check('chẩn đoán: không ghi gì vào model (không gửi lệnh nào về Ruby)', !(await page.evaluate(() => window.__calls)).some((c) => /save|export/.test(c.name)));
 
+    {
+      // 20 nhóm: không còn cảnh báo quá 15 nhãn; Đề xuất thứ tự (chưa lưu) thì hết cảnh báo chưa có thứ tự
+      const many = Array.from({ length: 20 }, (_, i) => i);
+      await page.evaluate((m) => window.VGD.onTree({ nodes: m.map((i) => ({ key: 500 + i, name: 'Tấm ' + i, count: 1, ids: [500 + i], order: null, mixed: false, number: i + 1, children: [] })) }), many);
+      await page.evaluate((m) => window.VGD.onScene({ parts: m.map((i) => ({ id: 500 + i, name: 'Tấm ' + i, order: null, positions: [i * 10, 0, 0, i * 10 + 5, 0, 0, i * 10, 5, 0] })) }), many);
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] }));
+      await page.waitForTimeout(100);
+      await page.evaluate(() => window.VGD.checkDiagram());
+      const before = await page.locator('#status').textContent();
+      check('kiểm tra: 20 nhóm chưa có thứ tự thì báo 20, không còn cảnh báo quá 15 nhãn', before.includes('20 nhóm chưa có thứ tự') && !before.includes('nhãn'), before);
+      await page.evaluate((m) => window.VGD.onSuggested({ changes: m.map((i) => ({ key: 500 + i, order: i + 1 })) }), many);
+      await page.waitForTimeout(100);
+      await page.evaluate(() => window.VGD.checkDiagram());
+      const after = await page.locator('#status').textContent();
+      check('kiểm tra: sau Đề xuất thứ tự (chưa lưu) thì không còn cảnh báo', after.includes('Không có cảnh báo'), after);
+    }
     // Màu, texture và pháp tuyến mượt từ SketchUp
     await page.evaluate(() => window.VGD.reset());
     const skinScene = (extra) => Object.assign({ truncated: false, materials: [

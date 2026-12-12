@@ -47,7 +47,6 @@
   var IMAGE_LONG_SIDE = 1600; // cạnh dài của ảnh xuất (px); cạnh kia theo tỉ lệ khung
   var EXPORT_W = 1600;        // kích thước ảnh xuất hiện tại, do updateFrame đặt theo tỉ lệ
   var EXPORT_H = 1200;
-  var MAX_TAGS = 15;      // số nhãn tối đa trên một ảnh
   var MOVE_SECONDS = 0.9;    // thời gian một cấu kiện bay vào chỗ
   var HOLD_SECONDS = 0.7;    // thời gian giữ hình sau mỗi bước
   // Video xuất ra không có mũi tên chiều lắp và dòng chữ chú thích dưới khung (chủ dự án muốn video không có chữ). Đặt true để bật lại khi nâng cấp phần này.
@@ -3226,15 +3225,10 @@
   // Cảnh báo về mô hình sơ đồ (dùng cho nút Kiểm tra và sau khi xuất).
   function diagramWarnings() {
     var warnings = [];
-    var unassigned = labels.filter(function (item) { return item.part.order === null || item.part.order === undefined; }).length;
+    // Theo số đang hiện trên cây (timeline hiện tại, kể cả chưa Lưu chuyển động), không theo số đã lưu trong model.
+    var unassigned = labels.filter(function (item) { return stepRanks[item.key] === undefined; }).length;
     if (unassigned) warnings.push(unassigned + ' nhóm chưa có thứ tự lắp.');
-    var drawnLabels = numberSettings.on ? labels : []; // tắt số thì ảnh không có nhãn, không cần cảnh báo nhãn nhiều
-    if (drawnLabels.length > MAX_TAGS) warnings.push('Tổng quan có ' + drawnLabels.length + ' nhãn (tối đa ' + MAX_TAGS + '), nên xuất theo cụm.');
-    stepOrders().forEach(function (k) {
-      var count = drawnLabels.filter(function (item) { return item.part.order === k; }).length;
-      if (count > MAX_TAGS) warnings.push('Bước ' + k + ' có ' + count + ' nhãn, nên tách bước.');
-    });
-    return warnings;
+    return warnings; // không giới hạn số nhãn trên một ảnh (người dùng yêu cầu bỏ cảnh báo quá 15 nhãn)
   }
 
   // Xuất: 4 góc chuẩn (tổng quan), từng cụm (iso), từng bước lắp (iso). Mỗi ảnh gửi về Ruby ghi ra file.
