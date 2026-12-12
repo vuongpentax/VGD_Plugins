@@ -1,8 +1,244 @@
-# VGD Diagram 0.19.0-beta.29
+# VGD Diagram 0.19.0-beta.49
 
-Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng: các cấu kiện, số lượng và thứ tự lắp, để khách hàng và thợ lắp đặt dễ hiểu mô hình.
+Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
+
+- **Bản thử 0.19.0-beta.49, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
+- **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
+
+## Tính năng
+
+- **Sơ đồ và thứ tự lắp:** cây cấu kiện (gom bản giống nhau kèm số lượng), nhãn số trên cây và trên mô hình 3D. **Số thứ tự lắp lấy theo timeline** (như D5): mỗi segment "đi vào" là một bước, bắt đầu sớm hơn thì số nhỏ hơn; tab Thứ tự lắp chỉ để xem. **Đề xuất thứ tự** tạo sẵn timeline từ dưới lên. Xuất sơ đồ SVG, ảnh theo cụm và theo bước, danh sách CSV.
+- **Khung 3D:** xoay, lia, thu phóng giống SketchUp (Orbit xoay quanh điểm dưới con trỏ / Fly / Walk đi bộ trên mặt sàn), nút máy ảnh chỉnh góc nhìn FOV, tốc độ chuột, tầm mắt Walk, tách rời theo cụm (hướng, khoảng cách), bảng màu, kiểu vẽ (đặc, phẳng, khung cạnh), màu và texture của SketchUp, ẩn / khóa từng nhóm, bảng Tag.
+- **Môi trường (như Environment của D5):** tab **Môi trường** ở cột phải chỉnh ánh sáng (hướng và độ cao mặt trời, độ sáng mặt trời, ánh sáng nền, đổ bóng, bóng mềm) và vật liệu theo từng vật liệu SketchUp (màu, độ bóng, kim loại, độ trong, bump từ texture hoặc ảnh tự chọn, phát sáng). Render raster thời gian thực (WebGL), không path tracing. Chỉ đổi cách hiển thị trong VGD Diagram, không sửa vật liệu SketchUp; ảnh và video xuất dùng cùng thiết lập.
+- **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
+- **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
+- **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
+- **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip, môi trường lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
+
+## Cách dùng
+
+1. Chọn đối tượng (nhóm hoặc component) trong model.
+2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** (chỉ mở) hoặc nút trên thanh **VGD DGM** (bấm lần nữa thì đóng), rồi bấm **Làm mới**.
+3. Cây hiện các cấu kiện ở cấp đầu, bên trong là cấu kiện con.
+   - Bấm tên để chọn các bản đó trong model.
+   - Thứ tự lắp lấy theo timeline (clip đầu tiên): segment đi vào bắt đầu sớm hơn thì số nhỏ hơn, cùng lúc thì làn trên trước. Sửa timeline rồi bấm **Lưu chuyển động** để ghi số vào model (Ctrl+Z trong SketchUp để hoàn tác).
+   - Hoặc bấm **Đề xuất thứ tự** để tạo sẵn timeline từ dưới lên (mỗi bước một segment), rồi chỉnh và lưu.
+   - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
+   - Nhóm mẹ (chỉ chứa nhóm con, không có hình riêng) hiện số nhỏ nhất của các nhóm con, chữ mờ, chỉ để xem.
+4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
+5. **Ảnh** chọn nơi lưu. Plugin lưu:
+   - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
+   - ảnh theo cụm (`cum-01`...), mỗi nhóm cấp đầu một ảnh;
+   - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
+   - file `danh-sach.csv`.
+6. **Kiểm tra** báo nhóm chưa có thứ tự lắp (theo timeline đang mở) trước khi xuất. Không giới hạn số nhãn trên một ảnh.
+7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
+
+## Mô hình 3D
+
+- Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
+- **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
+- **Phát:** có timeline thì phát theo timeline (và shot nếu có). Chưa có timeline thì các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc); cấu kiện chưa có thứ tự theo thanh trượt.
+- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
+- Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
+- Không giới hạn số tam giác: đọc hết mọi cấu kiện đang thấy (model rất lớn mở chậm hơn). Model trên 20.000 tam giác được gửi sang hộp thoại nhiều đợt.
+- Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
+
+## Quy tắc gom và thứ tự (giả định cần xác nhận)
+
+- Các cấu kiện **cùng tên và cùng cấu trúc con** được gom thành một dòng kèm số lượng (ví dụ "Chân × 4").
+- Dòng con chỉ hiện theo **một bản đại diện**. Khi bấm một dòng, chỉ các bản thuộc đại diện đó được chọn.
+- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm; là MỘT dãy chung cho mọi cấp, số trùng là cùng bước. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
+- Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu chuyển động, và bỏ qua đối tượng bị khóa.
+
+## Cài đặt và tải lại
+
+- Cài file `VGD_Diagram_v<phiên bản>.rbz` qua Extension Manager.
+- Nút **Tải lại code** (Extensions → VGD → VGD Diagram → Tải lại code) nạp lại mã sau khi cài bản mới. Không tải lại khi đang ghi thứ tự lắp.
+- Menu và toolbar chỉ đổi sau khi **mở lại SketchUp**.
+
+## Kiểm thử
+
+Chạy từ thư mục `plugins/VGD_Diagram`:
+
+```bash
+ruby dev/test_tree.rb
+ruby dev/test_reload.rb
+ruby dev/test_scene.rb
+ruby dev/test_scene_send.rb
+ruby dev/test_formats.rb
+ruby dev/test_phasing.rb
+ruby dev/test_mp4.rb
+node dev/test_anim.cjs
+node dev/test_shots.cjs
+node dev/test_scenes.cjs
+node dev/test_mp4mux.cjs
+node dev/test_ui.cjs
+```
+
+Đóng gói: `python dev/package.py` (tạo RBZ và SHA-256 trong `outputs/`, không commit).
+
+## Lịch sử các bản thử
+
+Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở trên.
+
+<details>
+<summary>Xem lịch sử</summary>
+
+**0.19.0-beta.49 (bỏ giới hạn 15 nhãn khi Kiểm tra).** Thay đổi so với 0.19.0-beta.48.
+
+- **Kiểm tra** không còn báo "Tổng quan có N nhãn (tối đa 15), nên xuất theo cụm" và "Bước k có N nhãn, nên tách bước". Ảnh xuất vẫn vẽ đủ mọi nhãn như trước.
+- Cảnh báo "N nhóm chưa có thứ tự lắp" nay tính theo số đang hiện trên cây (theo timeline đang mở, kể cả vừa Đề xuất thứ tự mà chưa Lưu chuyển động), không theo số đã lưu trong model.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 860 (20 nhóm không còn cảnh báo nhãn; Đề xuất xong thì hết cảnh báo). **Chưa xác minh trong SketchUp thật.**
+
+**0.19.0-beta.48 (bỏ giới hạn số tam giác).** Thay đổi so với 0.19.0-beta.47.
+
+- Khung 3D trước đây chỉ đọc tối đa 1.000.000 tam giác; model lớn hơn thì các cấu kiện phía sau không có hình, không được đánh số nên **Đề xuất thứ tự** bỏ sót. Nay bỏ giới hạn: đọc hết mọi cấu kiện đang thấy, Đề xuất thứ tự gồm đủ.
+- Lưu ý: model rất lớn (vài triệu tam giác) sẽ mở chậm hơn và tốn bộ nhớ hơn. Cấu kiện bị ẩn hoặc tag đang tắt vẫn không được đưa vào (như trước).
+- **Kiểm tra tự động:** `dev/test_scene.rb` 40 (300 cấu kiện đọc đủ), `dev/test_scene_send.rb` 4, `dev/test_ui.cjs` 858. **Chưa xác minh trong SketchUp thật** với model của bạn.
+
+**0.19.0-beta.47 (bóng mềm, bump, phát sáng).** Thay đổi so với 0.19.0-beta.46.
+
+- **Bóng mềm** (công tắc dưới Đổ bóng, mặc định bật): bóng nét hơn (bản đồ bóng 4096) và viền mềm.
+- **Bump (gồ ghề)**, như mục Normal của D5: thanh **Độ gồ ghề** (âm thì lõm); **Ảnh bump** chọn Tự tạo từ texture (dùng chính ảnh texture của vật liệu), Ảnh Normal (xanh tím) hoặc Ảnh đen trắng, nút **Chọn ảnh…**. Ảnh chọn được thu về tối đa 1024 px (JPEG) và **lưu trong model** (gửi file .skp đi máy khác vẫn còn). Vật liệu không có texture thì ảnh bọc kiểu hộp, ô **Cỡ ảnh (mm)** (mặc định 600).
+- **Phát sáng** (như Emissive của D5): công tắc, màu, cường độ 0 đến 10. Mặt vật liệu tự sáng nhưng không chiếu sáng vật khác, chưa có quầng sáng (bloom).
+- Nút **Lưu môi trường** dời lên đầu tab cho dễ thấy.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 858, `dev/test_phasing.rb` 34, `dev/test_reload.rb` 35. **Chưa xác minh trong SketchUp thật:** chọn ảnh bằng hộp chọn file trong hộp thoại SketchUp, độ đậm bump trên texture thật, lưu / mở lại model có ảnh bump, ảnh / video xuất.
+
+**0.19.0-beta.46 (ánh sáng và vật liệu cơ bản).** Thay đổi so với 0.19.0-beta.45.
+
+- Cột phải có tab mới **Môi trường** (như Environment của D5).
+- **Ánh sáng:** Hướng mặt trời (0° đến 360°), Độ cao mặt trời (5° đến 90°), Độ sáng mặt trời và Ánh sáng nền (0 đến 2), nút gạt **Đổ bóng** (mặc định tắt; bóng rơi xuống mặt sàn ở đáy mô hình), nút **Ánh sáng mặc định**.
+- **Vật liệu:** chọn một vật liệu SketchUp của mô hình theo tên, chỉnh **Màu** (vật liệu có ảnh texture thì nhuộm ảnh), **Độ bóng**, **Kim loại**, **Độ trong**; nút **Bỏ chỉnh vật liệu này**. Vật liệu đã chỉnh có chữ "(đã chỉnh)". Cần bật "Màu SketchUp" (có nút bật ngay trong tab).
+- **Lưu môi trường** ghi vào model (khóa `environment`), không sửa vật liệu SketchUp; đóng hộp thoại khi chưa lưu thì được hỏi. Ảnh và video xuất dùng cùng ánh sáng, bóng và vật liệu.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 842 (độ sáng, hướng mặt trời, đổ bóng, vật liệu bóng / kim loại / màu / trong, lưu, nhận dữ liệu sai từ model), `dev/test_phasing.rb` 32, `dev/test_scene.rb` 40, `dev/test_reload.rb` 35. **Chưa xác minh trong SketchUp thật:** đổ bóng và vật liệu bóng trên máy yếu (có thể chậm), ảnh / video xuất có bóng, lưu / mở lại model.
+
+**0.19.0-beta.45 (nhập số FOV).** Thay đổi so với 0.19.0-beta.44.
+
+- Bảng Camera: cạnh thanh **Góc nhìn (FOV)** có ô nhập số (độ). Gõ số rồi Enter hoặc rời ô thì áp dụng; ngoài 15 đến 90 thì đưa về giới hạn gần nhất; gõ chữ thì giữ góc cũ.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 821 (nhập 72, nhập 150 thành 90, nhập chữ giữ nguyên). **Chưa xác minh trong SketchUp thật.**
+
+**0.19.0-beta.44 (camera như D5: xoay quanh điểm dưới con trỏ, nút Camera).** Thay đổi so với 0.19.0-beta.43.
+
+- **Xoay quanh điểm dưới con trỏ (như D5):** trước đây Orbit luôn xoay quanh tâm nhìn (giữa mô hình lúc mở, rồi dời theo pan / Fly), nên dễ bị văng. Nay bấm chuột phải (Orbit) hoặc chuột giữa lên mô hình thì xoay quanh đúng điểm đó; bấm ra nền thì xoay quanh cấu kiện gần giữa màn hình nhất. Trong lúc kéo có dấu tròn nhỏ đánh dấu tâm xoay. Không nhảy hình khi bắt đầu kéo.
+- **Nút máy ảnh** ở góc trên bên phải khung 3D (cạnh nút Orbit / Fly / Walk) mở bảng **Camera**: **Góc nhìn (FOV)** 15° đến 90° (mặc định 35°, theo chiều dọc; áp dụng cả ảnh và video xuất), **Tốc độ chuột** 0,2× đến 2× (xoay ở Orbit, quay đầu ở Fly / Walk), **Tầm mắt (Walk)** 0,8 đến 2,5 m, nút **Mặc định**. Nhớ cho lần mở sau. Esc hoặc bấm ra ngoài để đóng.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 818 (xoay quanh điểm: camera giữ khoảng cách tới điểm xoay; bảng Camera mở / đóng, FOV đổi và nhớ, tốc độ 0,5× xoay chậm một nửa, Mặc định). **Chưa xác minh trong SketchUp thật:** cảm giác xoay và tốc độ chuột trên model thật.
+
+**0.19.0-beta.43 (góp ý sau khi thử beta.42: phím tắt, nhóm mẹ, kiểu Walk).** Thay đổi so với 0.19.0-beta.42.
+
+- **Space luôn phát / dừng**, kể cả khi đang ở ô chọn hay đang bay Fly; chỉ trừ khi đang gõ chữ / số. Fly không còn dùng Space để bay chậm (Shift vẫn nhanh gấp 4).
+- **Ctrl + A** chọn mọi segment của clip đang mở (chế độ Animation).
+- **Ctrl + Shift + Z = làm lại** (cả Animation và Scene). **Ctrl + Z** nay chạy cả ở chế độ Scene, lúc đang chọn cấu kiện, và ngay sau khi Enter trong ô số (con trỏ còn trong ô); đang gõ dở thì Ctrl + Z chỉ hoàn tác chữ trong ô.
+- **Nhóm mẹ hiện số thứ tự:** nhóm chỉ chứa nhóm con (không có số nhãn) hiện số nhỏ nhất của các nhóm con, chữ mờ, viền nét đứt, chỉ để xem, không ghi vào model.
+- **Kiểu Walk (như D5):** nút ở góc khung 3D đổi vòng Orbit → Fly → Walk. Vào Walk thì camera rơi xuống mặt ngay bên dưới (không có gì bên dưới thì xuống đáy mô hình), nhìn ngang, mắt cao **1,6 m**; **E / Q** nâng / hạ tầm mắt trong **0,8 đến 2,5 m** (nhớ cho lần sau); **W A S D** đi trên mặt phẳng; **không xuyên vật thể** (đi men theo khi vướng), tự bước lên bậc thấp hơn 0,4 m; chuột phải kéo = nhìn quanh; Shift = nhanh gấp 4; chuột phải + cuộn = chỉnh tốc độ; cuộn = tiến / lùi. Khác D5: Space không dùng để đi chậm (Space luôn phát).
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 809 (Space ở ô chọn, Ctrl + A, làm lại, Ctrl + Z ở Scene / lúc chọn cấu kiện / trong ô số, số nhóm mẹ, Walk: rơi xuống, mắt 1,6 m, đi ngang giữ cao độ, E / Q trong giới hạn, không xuyên mô hình). **Chưa xác minh trong SketchUp thật:** SketchUp có bắt mất Ctrl + A / Ctrl + Shift + Z trước hộp thoại không; cảm giác tốc độ đi và va chạm trên model thật.
+
+**0.19.0-beta.42 (số thứ tự lắp lấy theo timeline, như D5).** Thay đổi so với 0.19.0-beta.41.
+
+- **Timeline là nơi duy nhất định thứ tự lắp.** Mỗi segment "đi vào" (Rơi xuống, Nâng lên, Gom vào, Bay vào, Trượt, Theo Tách rời) là một bước; segment bắt đầu sớm hơn có số nhỏ hơn, bắt đầu cùng lúc thì làn trên trước; mọi cấu kiện trong một segment chung số. Segment rời đi, Mở / Đóng cánh và Phóng vào không tạo số. Cấu kiện nằm trong nhiều segment lấy lần đi vào sớm nhất; cấu kiện không có trên timeline thì chưa có số.
+- **Clip đầu tiên** trong danh sách quyết định số; các clip khác chỉ để làm video.
+- **Số đổi ngay khi sửa timeline** (dời, thêm, xóa segment, Hoàn tác), và được **ghi vào model khi bấm Lưu chuyển động** (cùng lúc với segment). Sơ đồ SVG, CSV, ảnh, Phát lắp ráp đọc số đã lưu như trước.
+- **Bảng Thứ tự lắp chỉ để xem** (có ghi chú), ô số trong cây chỉ đọc. Đã bỏ: nút Lưu thứ tự, Bấm trên 3D, Hoàn tác / Đảo thứ tự / Xóa hết của bảng, kéo thả trong bảng, kéo bước sang timeline, nút Cập nhật từ thứ tự.
+- **Đề xuất thứ tự** nay tạo timeline mới cho clip đầu (mỗi bước một segment, mỗi bước một làn), thay timeline cũ của clip đó; dùng Hoàn tác để lấy lại.
+- **Model cũ:** chưa có timeline thì timeline được tạo từ thứ tự cũ (số không đổi). Đã có timeline mà số lệch thì thanh trạng thái báo số cấu kiện bị lệch; model giữ số cũ cho tới khi bạn bấm Lưu chuyển động. ⚠️ Số trên sơ đồ / ảnh có thể khác bản đã gửi trước đây.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 101 (cách đánh số từ timeline; bỏ test kéo bước / đồng bộ cũ), `dev/test_tree.rb` 68, `dev/test_reload.rb` 34 (đóng hộp thoại lưu kèm số), `dev/test_ui.cjs` 792 (số theo timeline, lưu kèm số, Hoàn tác, clip đầu, Đề xuất tạo segment; bỏ các test sửa bảng cũ). **Chưa xác minh trong SketchUp thật:** ghi số lên cấu kiện khi Lưu chuyển động (một hay hai bước Ctrl+Z trong SketchUp), model cũ có số lệch.
+
+**0.19.0-beta.41 (nhiều Clip trong một model, như Clip của D5).** Thay đổi so với 0.19.0-beta.40.
+
+- **Clip:** mỗi clip là một đoạn phim riêng, có segment và shot riêng; danh sách scene (góc nhìn) dùng chung cho mọi clip. Ô chọn clip nằm cạnh chữ "Chuyển động" ở dải timeline; nút **⋯** bên cạnh có: Clip mới (trống), Nhân bản clip (chép segment và shot của clip đang mở), Đổi tên clip (gõ tên, Enter để lưu, Esc để bỏ), Xóa clip (bấm hai lần để chắc chắn; không xóa được clip cuối cùng).
+- **Phát, tua, xuất video** theo clip đang mở. Đổi clip thì dừng phát, bỏ chọn và xóa lịch sử Hoàn tác của clip cũ (thay đổi chưa lưu vẫn giữ, vẫn được hỏi lưu khi đóng).
+- **Lưu:** segment của mọi clip lưu bằng Lưu chuyển động; shot và danh sách clip (tên) lưu bằng Lưu scene. Dữ liệu cũ đọc ra là một clip "Clip 1", không mất gì. Lưu ý: model đã lưu nhiều clip mà mở bằng bản cũ hơn (beta.40 trở về trước) thì segment và shot của mọi clip hiện chung một timeline.
+- **Kiểm tra tự động:** `dev/test_phasing.rb` 29 (lưu / đọc clip, dữ liệu cũ), `dev/test_ui.cjs` 844 (chọn, thêm, đổi tên, xóa, nhân bản clip, lưu đủ mọi clip). **Chưa xác minh trong SketchUp thật:** lưu và mở lại model có nhiều clip.
+
+**0.19.0-beta.40 (camera chuyển động theo mẫu, như Camera Movement của D5).** Thay đổi so với 0.19.0-beta.39.
+
+- **Mỗi shot có thể có chuyển động camera:** sau khi camera bay tới góc của scene, nó chạy tiếp (êm hai đầu) tới hết shot. Có 7 kiểu: Đứng yên (như cũ, mặc định), Quay quanh sang trái / phải 40 độ, Tiến lại gần / Lùi ra xa 30 % khoảng cách, Nâng lên cao / Hạ xuống thấp 15 độ. Shot sau bay vào từ đúng chỗ shot trước dừng lại nên không bị giật.
+- **Chọn kiểu:** ở tab Mẫu có mục **Camera chuyển động** (7 thẻ, rê chuột có hình động), hoặc ô **Chuyển động camera** trong bảng thuộc tính shot. Đang chọn một shot thì bấm thẻ là đặt cho shot đó; chưa chọn shot thì Diagram lưu góc đang xem thành scene + shot mới mang chuyển động đó và chuyển timeline sang chế độ Scene (một bước Hoàn tác).
+- **Lưu:** kiểu chuyển động lưu cùng shot khi bấm Lưu scene; shot cũ đọc ra là Đứng yên. Phát, tua và video đều theo chuyển động này (trừ khi bật Camera tự do khi phát).
+- **Kiểm tra tự động:** `dev/test_shots.cjs` 23 (thêm chuyển động camera), `dev/test_phasing.rb` 28 (lưu / đọc kiểu chuyển động), `dev/test_ui.cjs` 829. **Chưa xác minh trong SketchUp thật:** cảm giác tốc độ và lượng quay / tiến trên model thật (lượng đang cố định, chưa chỉnh được).
+
+**0.19.0-beta.39 (dải timeline gọn như D5, Camera tự do khi phát).** Thay đổi so với 0.19.0-beta.38.
+
+- **Dải timeline gọn:** bỏ các nút Sao chép, Cắt, Dán, Nhân bản, Solo, Xóa khỏi hàng nút (còn Switch View, + Segment, Hoàn tác, Cập nhật từ thứ tự, Lưu chuyển động). Các thao tác này nay làm như D5:
+  - **Chuột phải lên segment:** Đổi tên, Xem riêng (Solo), Sao chép, Cắt, Dán, Nhân bản, Xóa (menu ghi kèm phím tắt).
+  - **Chuột phải vào chỗ trống của một làn:** Dán vào đúng làn đó (khi đã sao chép hoặc cắt).
+  - **Phím tắt:** Ctrl + C / X / V / D, Delete (hoặc Backspace) để xóa, Ctrl + Z để hoàn tác. Chỉ có tác dụng khi đang chọn segment (Ctrl + Z, Ctrl + V thì luôn), không gõ chữ trong ô nhập, ở chế độ Animation.
+  - Xem riêng cũng có nút ở bảng Thuộc tính (từ beta.38).
+- **Camera tự do** (Free Camera Playback của D5): nút cạnh thanh phát. Bật thì khi phát hoặc tua, camera không chạy theo shot nữa, bạn xoay / bay tự do; ẩn / hiện của scene vẫn theo shot. Video xuất vẫn theo shot như cũ. Lựa chọn được nhớ cho lần sau. Cửa sổ hẹp thì nút chỉ còn hình máy quay.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 822 (các test cũ dùng nút nay dùng phím tắt; thêm menu chỗ trống, Ctrl + Z, Delete khi không chọn gì, Camera tự do). **Chưa xác minh trong SketchUp thật:** SketchUp có thể bắt Ctrl + C / V / Z, Delete trước hộp thoại (nếu phím không ăn, dùng chuột phải); xoay camera tự do trong lúc phát.
+
+**0.19.0-beta.38 (cột phải và bảng segment giống D5).** Thay đổi so với 0.19.0-beta.37.
+
+- **Cột phải:** hai tab đổi tên thành **Mẫu** (thẻ kiểu animation, trước là "Animation") và **Thuộc tính** (trước là "Thiết lập"). Như D5: chọn một segment hoặc shot thì cột phải tự sang Thuộc tính, bỏ chọn hết thì tự về Mẫu. Bạn vẫn bấm tab tay được.
+- **Tách rời và góc nhìn** thành mục gập riêng dưới hai tab, lúc nào cũng thấy; bấm tiêu đề để gập / mở (nhớ cho lần sau).
+- **Bảng segment xếp theo D5:** trên cùng là Tên, **Kiểu** (ô chọn để đổi kiểu, như bấm thẻ), Easing, nút **▶ Xem riêng** (chạy riêng segment này, như Solo). Rồi nhóm **Thuộc tính**: Sắp xếp, Cấu kiện, Nhịp, Khoảng cách, Hướng / Mở cánh, Hiện cấu kiện. Rồi nhóm **Hiệu ứng**. Cuối cùng là mục gập **Thời gian** (Bắt đầu, Thời lượng, Làn, Mỗi vật, Cách nhau; mở sẵn, nhớ trạng thái).
+- **Hiệu ứng mới: Nảy khi chạm (Bounce của D5):** cấu kiện chạm chỗ lắp thì nảy lên vài lần rồi nằm yên. Dùng được với mẫu đi vào có bay (Rơi xuống, Nâng lên, Gom vào, Bay vào, Trượt, Theo Tách rời); khóa với mẫu rời đi, Phóng vào và Mở cánh. Khi bật, đường nảy thay cho Easing (ô Easing bị khóa). Hiệu ứng cũ "Nhún" đổi tên thành **Phình (Scale bounce)**, hoạt động như cũ.
+- **Thẻ mẫu có hình động:** rê chuột lên thẻ thì khối trong hình chạy theo kiểu đó (mẫu rời đi chạy ngược).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 107 (thêm Nảy khi chạm), `dev/test_ui.cjs` 813 (thêm tab, tự chuyển tab, thứ tự bảng, ô Kiểu, Xem riêng, Nảy, mục gập, hình động). **Chưa xác minh trong SketchUp thật:** hình động khi rê chuột và mục gập trong hộp thoại SketchUp, cảm giác nảy trên model thật. Dữ liệu `land` lưu cùng segment; bản cũ hơn mở model sẽ bỏ qua hiệu ứng này.
+
+**0.19.0-beta.37 (chọn cấu kiện cho segment giống D5: Edit Objects).** Thay đổi so với 0.19.0-beta.36.
+
+- **Bấm thẻ kiểu khi chưa chọn segment** (tab Animation) thì tạo segment mới với kiểu đó và vào ngay chế độ **Chọn cấu kiện** (như Edit Objects của D5). Đang chọn một segment thì bấm thẻ vẫn đổi kiểu như cũ.
+- **Chế độ Chọn cấu kiện:** cột phải thay bằng khung "Chọn cấu kiện" (tên segment, danh sách thứ tự ▲ ▼ ×, kéo thả). Bấm cấu kiện trên khung 3D, tên trong cây Object hoặc tên tag để thêm / bỏ; thứ tự chạy là thứ tự bấm. Cấu kiện đã chọn được tô màu trên cây và trên 3D.
+- **G = Chọn cả nhóm** (nút "Chọn cả nhóm (G)"): bấm một cấu kiện là lấy cả nhóm chứa nó (từng cấu kiện trong nhóm). Bấm tên một nhóm trong cây cũng lấy cả nhóm.
+- **Xong:** nút Xong, phím Enter hoặc Esc để thoát chế độ chọn. Muốn sửa lại sau: nút **Sửa cấu kiện** ở tab Thiết lập.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 797 (thêm tạo segment từ thẻ, bấm 3D / cây, chế độ nhóm, Enter, Sửa cấu kiện, Hoàn tác). **Chưa xác minh trong SketchUp thật:** phím G / Enter / Esc trong hộp thoại SketchUp. Bấm tên tag để chọn chưa có kiểm tra tự động (mô hình thử không có tag).
+
+**0.19.0-beta.36 (Animation khớp D5 hơn: đợt 1).** Thay đổi so với 0.19.0-beta.35. Đối chiếu với Phasing Animation của D5 2.9; danh sách điểm khác và các đợt sau xem kế hoạch của chủ dự án.
+
+- **Hỏi lưu khi đóng hộp thoại:** còn segment hoặc scene / shot đã sửa mà chưa bấm Lưu thì khi đóng (nút X, nút toolbar, Tải lại code) hiện câu hỏi "Lưu vào model trước khi đóng?". Có = lưu rồi đóng, Không = đóng và bỏ thay đổi. Nếu lưu bị lỗi thì hộp thoại được giữ mở. Segment tự tạo từ các bước lúc mở lần đầu (chưa sửa gì) không bị hỏi. Thứ tự lắp (tab Thứ tự lắp) chưa lưu thì chưa được hỏi.
+- **Tên mẫu theo D5:** thẻ "Bay vào / Bay ra" cũ (bay theo hướng từ tâm mô hình) đổi tên thành **Gom vào / Nổ ra** (Implode / Explode của D5). Chuyển động không đổi, segment đã lưu vẫn chạy như cũ.
+- **Mẫu mới Bay vào / Bay ra** (Fly in / Fly out của D5): bay từ / về **một hướng bạn chọn** ở tab Thiết lập, mục "Bay vào / Bay ra": Trái, Phải, Trước, Sau, Trên, Dưới (mặc định Trái). Khoảng cách bay tự động hoặc nhập tay như các mẫu khác. Tab Animation có 16 thẻ.
+- **Thứ tự chạy trong segment như D5:** cấu kiện chạy theo **thứ tự bạn bấm chọn** (tick hoặc Chọn trên 3D). Danh sách "Cấu kiện trong segment" có phần thứ tự ở trên: kéo thả dòng hoặc bấm ▲ ▼ để đổi chỗ, × để bỏ; phần "Thêm / bỏ" bên dưới giữ các ô tick như cũ. Thứ tự này dùng khi Sắp xếp là **Theo danh sách** (tên mới của "Thứ tự nhập"); sắp theo trục thì có ghi chú.
+- **Tên segment theo mẫu:** segment còn tên mặc định ("Segment", "Segment 2"...) khi chọn mẫu thì tự đổi tên theo mẫu (ví dụ "Rơi xuống"), Tháo dỡ đổi theo mẫu đối ngược. Tên bạn tự đặt thì giữ nguyên.
+- **Sửa lỗi nhỏ:** mục "Mở cánh" ở tab Thiết lập lẽ ra chỉ hiện với mẫu Mở / Đóng cánh nhưng trước đây luôn hiện; nay ẩn đúng.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 106 (thêm Bay vào / ra, tên theo mẫu), `dev/test_reload.rb` 33 (thêm hỏi lưu khi đóng), `dev/test_ui.cjs` 782 (thêm kiểm tra thẻ mới, mục Hướng, thứ tự kéo thả, báo chưa lưu). **Chưa xác minh trong SketchUp thật:** hộp hỏi lưu khi bấm nút X của cửa sổ (`set_can_close`; trên SketchUp 2026.2 có lỗi đã biết của SketchUp khi khối này trả về "không đóng", chỉ xảy ra khi lưu lỗi), kéo thả dòng trong hộp thoại SketchUp.
+
+**0.19.0-beta.35 (di chuyển trong khung 3D giống D5 Render: Orbit và Fly).** Thay đổi so với 0.19.0-beta.34.
+
+- **Nút Orbit / Fly** ở góc trên bên phải khung 3D; lựa chọn được nhớ cho lần mở sau (mặc định Orbit).
+- **Orbit:** chuột phải kéo = xoay quanh mô hình; Shift + chuột phải kéo = pan; cuộn = zoom về phía con trỏ.
+- **Fly:** chuột phải kéo = quay đầu tại chỗ; **W A S D** = tiến / sang trái / lùi / sang phải (theo hướng nhìn); **E / Q** = bay lên / xuống; giữ **Shift** = nhanh gấp 4; giữ **Space** = chậm; Shift + Space = gấp 2; **chuột phải + cuộn** = chỉnh tốc độ; cuộn (không giữ chuột phải) = tiến / lùi. Phím bay chỉ nhận khi con trỏ đang ở trên khung 3D (hoặc đang giữ chuột phải) và không đang gõ chữ. Trong Fly, Space không bật / tắt phát khi đang bay.
+- **Giữ nguyên:** chuột giữa xoay / Shift + chuột giữa pan / nhấp đúp chuột giữa xem vừa toàn bộ vẫn dùng ở cả hai kiểu; góc nhìn có sẵn, cảnh đã lưu, xuất ảnh và video dùng đúng góc đang xem như trước.
+- **Chưa làm:** bấm cả hai nút chuột để lên / xuống của D5.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` thêm kiểm tra chuột phải (Orbit, pan), nút chuyển, WASD / Shift / E / cuộn ở Fly. **Chưa xác minh trong SketchUp thật:** hộp thoại SketchUp có nhận phím W A S D và chuột phải như trình duyệt không (nếu không nhận, dùng Orbit hoặc chuột giữa), cảm giác tốc độ bay trên model của bạn.
+
+**0.19.0-beta.34 (model lớn không còn bị mất phần hình học).** Thay đổi so với 0.19.0-beta.33.
+
+- **Lỗi:** mở model lớn thì mất một phần model, vì Diagram dừng đọc hình học ở **100.000 tam giác** và bỏ phần còn lại (theo thứ tự duyệt trong model, nên mất cả cụm cấu kiện về sau).
+- **Sửa:** giới hạn nâng lên **1.000.000 tam giác** (gấp 10 lần). Để model lớn không làm đơ hộp thoại, hình học trên 20.000 tam giác được gửi sang hộp thoại **chia nhiều đợt** (mỗi đợt khoảng 1,5 MB) rồi ghép lại mới dựng, thay vì một lệnh rất dài; model nhỏ gửi như cũ. Phần đọc hình học cũng bớt tốn bộ nhớ (không giữ pháp tuyến và tọa độ texture cho mặt phẳng không cần).
+- **Vẫn còn giới hạn:** quá 1.000.000 tam giác thì vẫn cắt và hiện thông báo "Mô hình rất lớn (hơn N tam giác): chỉ hiện một phần hình học". Nếu model của bạn vượt mức này, hãy chọn một phần model (cụm cần làm sơ đồ) rồi bấm Làm mới thay vì chọn cả model.
+- **Kiểm tra tự động:** `dev/test_scene_send.rb` mới (chia đợt, ghép đủ, đúng thứ tự), `dev/test_ui.cjs` thêm kiểm tra nhận hình học nhiều đợt, `dev/test_scene.rb` giữ nguyên (39). **Chưa xác minh trong SketchUp thật:** tốc độ và bộ nhớ khi mở model hàng trăm nghìn tam giác, và việc `execute_script` nhận chuỗi 1,5 MB mỗi đợt trên máy của bạn. Nếu mở model lớn vẫn chậm hoặc đơ, báo mình kèm số tam giác để chỉnh mức chia đợt và mức giới hạn.
+
+**0.19.0-beta.33 (video không có mũi tên và dòng chữ chú thích).** Thay đổi so với 0.19.0-beta.32.
+
+- **Video xuất ra không còn mũi tên chiều lắp** và **không còn dòng chữ dưới khung** ("Đang lắp: ...", "Lắp ráp hoàn chỉnh"), theo yêu cầu của chủ dự án (video không có chữ). Đã ẩn bằng một hằng `VIDEO_ARROWS_AND_CAPTION = false` trong `ui/dialog.js`, code vẽ vẫn giữ để nâng cấp sau (đổi thành `true` là bật lại).
+- **Không đổi:** mũi tên trong khung 3D khi xem, ảnh xuất (SVG, ảnh tổng quan, theo bước), nhãn số trên mô hình và đường guide. Công tắc "Hiện mũi tên chiều lắp" trong Tùy chọn xuất vẫn dùng cho khung 3D và ảnh, nhưng không còn tác dụng với video.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` sửa các kiểm tra video cũ (mũi tên, chú thích) thành "không có". **Chưa xác minh trong SketchUp thật.**
+
+**0.19.0-beta.32 (Mở cánh: xoay cánh quanh bản lề).** Thay đổi so với 0.19.0-beta.31.
+
+- **Mẫu mới "Mở cánh"** (tab Animation, thẻ thứ 14), dùng để mở / đóng cánh tủ, cửa ra vào trong chuyển động. **Cách dùng:** (1) chọn segment trên timeline (hoặc thêm segment mới và chọn các cánh trong "Cấu kiện trong segment", mỗi cánh là một nhóm / component riêng trong model); (2) tab Animation, bấm thẻ **Mở cánh**; (3) tab Thiết lập, mục **Mở cánh**: chọn **Bản lề** (Trái, Phải, Trên, Dưới), **Góc mở** (1 đến 180 độ, mặc định 90), tùy chọn **Mở vào trong** (mặc định mở ra ngoài); (4) phát để xem. Muốn cánh đóng lại thì thêm segment sau đó và bấm nút **Tháo dỡ** (đổi thành **Đóng cánh**, thẻ Mở cánh vẫn sáng); hoặc bấm Tháo dỡ cho chính segment đó để chỉ có chuyển động đóng.
+- **Cách hiểu hướng:** "ngoài" là phía xa tâm của cả mô hình; Trái / Phải nhìn từ phía ngoài vào cánh (như đứng trước cánh); Trên là cánh lật lên, Dưới là cánh hạ xuống. Mặt cánh là chiều mỏng nhất theo trục ngang; bản lề đặt ở mép của cả nhóm (hộp bao của mọi mảnh trong nhóm), nên cánh gồm nhiều mảnh (tay nắm...) xoay chung một khối.
+- Cánh luôn hiện trước và sau khi chuyển động; không có khoảng cách bay, không có mũi tên chiều lắp; Rotate và Bounce không áp dụng cho mẫu này. Nhịp, easing, sắp xếp, đảo chiều hoạt động như segment thường (nhiều cánh mở lần lượt hoặc cùng lúc). Dữ liệu lưu thêm `hinge`, `openAngle`, `openFlip` trong segment.
+- **Chưa làm:** bản lề đặt theo vị trí bản lề thật của Cabinet Draw (hiện luôn chọn tay); cánh đôi tự mở hai chiều (chọn hai cánh vào hai segment khác nhau, bản lề Trái và Phải).
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 104, `dev/test_ui.cjs` 751 (thêm kiểm tra Mở cánh). **Chưa xác minh trong SketchUp thật:** hướng mở đúng trên cánh thật của bạn (nếu cánh mở ngược phía, bật "Mở vào trong"), cánh nhiều mảnh.
+
+**0.19.0-beta.31 (chọn cấu kiện cho segment bằng cách bấm trên 3D).** Thay đổi so với 0.19.0-beta.30.
+
+- **Nút Chọn trên 3D** (trong "Cấu kiện trong segment", chỉ khi chọn đúng một segment): bật rồi bấm cấu kiện trên khung 3D thì thêm vào segment, bấm lại thì bỏ. Rê chuột thì cấu kiện sáng lên. Bật "Bấm trên 3D" (đặt thứ tự) thì chế độ này tự tắt, và ngược lại.
+- **Kiểm tra tự động:** `dev/test_ui.cjs` 737. **Chưa xác minh trong SketchUp thật:** bấm chọn trên khung 3D của hộp thoại SketchUp.
+
+**0.19.0-beta.30 (học thêm từ video Phasing Animation của D5).** Thay đổi so với 0.19.0-beta.29.
+
+- **Ba nút nhịp nhanh** (tab Thiết lập, trên thanh Nhịp): **Đồng loạt** (nhịp 1), **Tầng tầng** (0,5, kiểu D5 khuyên dùng) và **Nối tiếp** (0). Nút sáng khi nhịp đang đúng giá trị đó; kéo thanh trượt sang giá trị khác thì không nút nào sáng. Không đổi dữ liệu lưu: chỉ đặt `interval`.
+- **Rotate có tùy chọn** (hiện khi bật Xoay): **Trục xoay** X / Y / Z (mặc định Z như cũ), **Góc (độ)** từ 1 đến 360, **Góc tự động** (mặc định, đúng như bản cũ: mỗi cấu kiện một góc 30 đến 120 độ, theo hai chiều), **Ngẫu nhiên** (khi nhập góc: mỗi cấu kiện một góc ngẫu nhiên từ 1/4 đến đủ góc đó, cố định theo từng cấu kiện nên không đổi giữa các lần phát). Không bật Ngẫu nhiên thì mọi cấu kiện cùng một góc. Dữ liệu cũ đọc ra như trước. Trường mới trong segment: `rotateAxis`, `rotateAngle` (null = tự động), `rotateRandom`.
+- **Shift + bấm ô cấu kiện** trong "Cấu kiện trong segment" chọn hoặc bỏ cả khoảng từ ô bấm trước tới ô này (như Shift chọn khoảng của D5).
+- **Còn khác D5 (chưa làm):** chọn cả nhóm / layer một lần, phím G chọn cả nhóm, Implode / Explode, nhiều Clip, Camera Movement. Video D5 không giải thích Implode / Explode.
+- **Kiểm tra tự động:** `dev/test_anim.cjs` 101, `dev/test_ui.cjs` thêm kiểm tra nút nhịp nhanh, tùy chọn Rotate và Shift chọn khoảng. **Chưa xác minh trong SketchUp thật:** hình dáng xoay quanh trục X / Y trên model thật, độ vừa của các ô mới ở cửa sổ nhỏ.
 
 **0.19.0-beta.29 (theme chung đầy đủ).** Thay đổi so với 0.19.0-beta.28.
 
@@ -453,64 +689,4 @@ ffmpeg -framerate 30 -i lap-rap-khung-%05d.png -c:v libx264 -pix_fmt yuv420p lap
 
 **0.4.0-beta.1 (phạm vi theo đối tượng đã chọn, đề xuất thứ tự, xuất ảnh bằng style mặc định).** Thay đổi so với 0.3.0-beta.1:
 
-- **Phạm vi:** sơ đồ, mô hình 3D và xuất ảnh chỉ làm việc với **đối tượng đang chọn** trong model, không phải cả model. Đổi lựa chọn thì bấm **Làm mới** để cập nhật.
-- **Đề xuất thứ tự:** điền sẵn số lắp cho mọi nhóm, theo từng lớp group (cùng cấp đánh 1, 2, 3... từ dưới lên, theo độ cao thấp nhất của nhóm). Chưa lưu: kiểm tra rồi bấm **Lưu thứ tự**.
-- **Xuất ảnh các góc:** vẽ bằng three.js theo **style mặc định SketchUp giả lập** (mặt xám trắng, cạnh đen, nền trắng), phối cảnh song song, kèm nhãn số. Không còn dùng `View#write_image` nên không phụ thuộc camera hay style của SketchUp.
-- **Đã kiểm tra tự động:** logic gom nhóm, sắp thứ tự, đề xuất theo lớp, số trùng, đánh số và CSV, đọc/ghi model giả lập, lấy hình học, menu và Tải lại code, giao diện, khung 3D, nhãn số và xuất 4 ảnh trong Chromium (`dev/`).
-- **Chưa kiểm tra trong SketchUp thật.** Cần thử trên SketchUp 2022 (Windows), đặc biệt khung 3D (WebGL) trong hộp thoại SketchUp.
-- **Chưa làm:** sơ đồ mũi tên hướng lắp, SVG vector đúng style SketchUp, dùng đúng style đang bật của model.
-
-## Cách dùng
-
-1. Chọn đối tượng (nhóm hoặc component) trong model.
-2. Bấm **Extensions → VGD → VGD Diagram → VGD Diagram** (chỉ mở) hoặc nút trên thanh **VGD DGM** (bấm lần nữa thì đóng), rồi bấm **Làm mới**.
-3. Cây hiện các cấu kiện ở cấp đầu, bên trong là cấu kiện con.
-   - Bấm tên để chọn các bản đó trong model.
-   - Đặt thứ tự lắp: nhập số (1 đến 9999) ở thẻ **Cây**, hoặc dùng thẻ **Thứ tự lắp** (kéo thả, các nút, hoặc **Bấm trên 3D**), rồi bấm **Lưu thứ tự**. Có thể dùng Ctrl+Z để hoàn tác.
-   - Hoặc bấm **Đề xuất thứ tự** để điền sẵn một dãy chung từ dưới lên, rồi kiểm tra và lưu.
-   - Cấu kiện cùng số là cùng một bước. Số thứ tự chung cho mọi cấp.
-4. Nhóm **Xuất** dưới khung 3D: **SVG** lưu sơ đồ thành file ảnh vector (vẽ bằng plugin).
-5. **Ảnh** chọn nơi lưu. Plugin lưu:
-   - 4 ảnh tổng quan (`truoc`, `phai`, `tren`, `iso`) theo trạng thái mô hình 3D hiện tại;
-   - ảnh theo cụm (`cum-01`...), mỗi nhóm cấp đầu một ảnh;
-   - ảnh theo bước (`buoc-01`...), mỗi số thứ tự lắp một ảnh;
-   - file `danh-sach.csv`.
-6. **Kiểm tra** báo các điều cần sửa trước khi xuất (nhóm chưa có thứ tự, quá nhiều nhãn trên một ảnh).
-7. **Định dạng:** chọn PNG hoặc JPG (ảnh), WebM hoặc MP4 (video, MP4 chỉ chọn được khi máy hỗ trợ) ở ô liền bên nút **Ảnh** / **Video**; hoặc gõ đuôi file trong hộp lưu.
-
-## Mô hình 3D
-
-- Hình học lấy từ các mặt của đối tượng đã chọn, chỉ đọc. Model không bị đổi khi tách rời hay phát lắp ráp. Đối tượng đang ẩn hoặc trên tag đã tắt không có trong sơ đồ.
-- **Tách rời:** mặc định (Hướng tách "Tự động") mỗi cụm đi ra xa tâm mô hình, cộng nửa kích thước của cụm và một khe hở nhỏ. Có thể đặt hướng tách cố định (Trước, Sau, Trái, Phải, Lên, Xuống) hoặc Giữ nguyên cho từng cụm, và nhập khoảng cách tay (mm). Khi chọn một hướng cố định, cụm nằm phía ngược với hướng đó vẫn chỉ được đẩy đi theo kích thước của chính nó.
-- **Phát lắp ráp:** các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc). Cấu kiện chưa có thứ tự theo thanh trượt.
-- Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
-- Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
-- Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
-- Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
-
-## Quy tắc gom và thứ tự (giả định cần xác nhận)
-
-- Các cấu kiện **cùng tên và cùng cấu trúc con** được gom thành một dòng kèm số lượng (ví dụ "Chân × 4").
-- Dòng con chỉ hiện theo **một bản đại diện**. Khi bấm một dòng, chỉ các bản thuộc đại diện đó được chọn.
-- Thứ tự lắp lưu thành thuộc tính trong model (dictionary `VGD_Diagram`, khóa `order`). Thứ tự áp cho mọi bản trong nhóm; là MỘT dãy chung cho mọi cấp, số trùng là cùng bước. Khi các bản có thứ tự khác nhau, ô hiện "nhiều số".
-- Plugin **chỉ đọc** hình học. Chỉ thêm/xóa thuộc tính thứ tự khi bạn bấm Lưu thứ tự, và bỏ qua đối tượng bị khóa.
-
-## Cài đặt và tải lại
-
-- Cài file `VGD_Diagram_v<phiên bản>.rbz` qua Extension Manager.
-- Nút **Tải lại code** (Extensions → VGD → VGD Diagram → Tải lại code) nạp lại mã sau khi cài bản mới. Không tải lại khi đang ghi thứ tự lắp.
-- Menu và toolbar chỉ đổi sau khi **mở lại SketchUp**.
-
-## Kiểm thử
-
-Chạy từ thư mục `plugins/VGD_Diagram`:
-
-```bash
-ruby dev/test_tree.rb
-ruby dev/test_reload.rb
-ruby dev/test_scene.rb
-ruby dev/test_formats.rb
-node dev/test_ui.cjs
-```
-
-Đóng gói: `python dev/package.py` (tạo RBZ và SHA-256 trong `outputs/`, không commit).
+</details>

@@ -19,9 +19,9 @@ const sample = {
 
 let pass = 0;
 const failed = [];
-function check(name, ok) {
+function check(name, ok, detail) {
   ok ? pass++ : failed.push(name);
-  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`);
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${!ok && detail ? '\n     ' + detail : ''}`);
 }
 
 (async () => {
@@ -50,6 +50,8 @@ function check(name, ok) {
     await page.locator('[data-template="' + name + '"]').click();
     await page.locator('#rtab-settings').click();
   };
+  // Thao tác segment bằng phím tắt (dải timeline gọn như D5, không còn hàng nút). Bỏ focus ô nhập trước để phím tới timeline.
+  const segKey = async (key) => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await page.keyboard.press(key); await page.waitForTimeout(30); };
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(dialog);
@@ -61,35 +63,8 @@ function check(name, ok) {
   check('nhóm con hiện đúng (Đáy, Cánh)', (await page.locator('#tree ul li .name').allTextContents()).join(',') === 'Đáy,Cánh');
   check('nhóm không đồng nhất hiện ô trống với gợi ý "nhiều số"',
     (await page.locator('input.order').nth(2).getAttribute('placeholder')) === 'nhiều số');
-  check('nút Lưu thứ tự ban đầu bị khóa', await page.locator('#save').isDisabled());
-
-  // Nhập không hợp lệ: đánh dấu đỏ, báo lỗi, không cho lưu.
-  const chainInput = page.locator('input.order').nth(3);
-  await chainInput.fill('0');
-  check('nhập 0: ô đỏ (invalid)', await chainInput.evaluate((el) => el.classList.contains('invalid')));
-  check('nhập 0: báo lỗi phạm vi', (await page.locator('#status').textContent()).includes('từ 1 đến 9999'));
-  check('nhập 0: vẫn không cho lưu', await page.locator('#save').isDisabled());
-
-  // Nhập đúng số khác: đánh dấu đã đổi, cho lưu.
-  await chainInput.fill('5');
-  check('nhập 5: ô được đánh dấu đã đổi', await chainInput.evaluate((el) => el.classList.contains('changed')));
-  check('nhập 5: cho phép lưu', !(await page.locator('#save').isDisabled()));
-
-  // Đưa về đúng giá trị cũ: không còn thay đổi, nút lưu khóa lại.
-  await chainInput.fill('3');
-  check('nhập lại 3 (giá trị cũ): nút lưu khóa lại', await page.locator('#save').isDisabled());
-
-  // Nhập thứ tự cho nhóm Đáy rồi lưu: gửi đúng khóa và số.
-  await page.locator('input.order').nth(0).fill('');
-  await page.locator('input.order').nth(1).fill('7');
-  await page.evaluate(() => { window.__calls = []; });
-  await page.locator('#save').click();
-  const saved = (await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders');
-  const payload = saved ? JSON.parse(saved.args[0]) : null;
-  check('lưu: gửi save_orders', !!saved);
-  // Chỉ Đáy đổi (1 → 7); Tủ để trống nhưng vốn trống, Chân đã đưa về 3 nên không còn là thay đổi.
-  check('lưu: chỉ gửi đúng thay đổi Đáy: khóa 51, số 7',
-    !!payload && payload.changes.length === 1 && payload.changes[0].key === 51 && payload.changes[0].order === 7);
+  check('thứ tự lắp lấy từ timeline: không còn nút Lưu thứ tự, ô số trong cây chỉ đọc',
+    (await page.locator('#save').count()) === 0 && (await page.locator('input.order').evaluateAll((els) => els.every((el) => el.readOnly))));
 
   // Bấm tên: gửi select với khóa nhóm.
   await page.evaluate(() => { window.__calls = []; });
@@ -100,11 +75,6 @@ function check(name, ok) {
   // Ruby báo lỗi: hiện thông báo lỗi.
   await page.evaluate(() => window.VGD.onError({ message: 'Thứ tự 3 trùng.' }));
   check('onError: hiện thông báo lỗi', (await page.locator('#status').textContent()) === 'Thứ tự 3 trùng.');
-
-  // Chữ không phải số bị chặn ở giao diện.
-  await page.evaluate((data) => window.VGD.onTree(data), sample);
-  await page.locator('input.order').nth(0).fill('abc');
-  check('nhập chữ: ô đỏ', await page.locator('input.order').nth(0).evaluate((el) => el.classList.contains('invalid')));
 
   // ---- Khung 3D: vẽ mô hình, tách rời, phát lắp ráp theo thứ tự ----
   const scene = {
@@ -208,6 +178,22 @@ function check(name, ok) {
   check('mô hình rỗng: thông báo không có hình học',
     (await page.locator('#view-msg').textContent()).includes('chưa có hình học'));
 
+  // Model lớn: hình học gửi nhiều đợt rồi mới dựng một lần
+  await page.evaluate(() => {
+    window.VGD.onSceneBegin({});
+    window.VGD.onSceneChunk({ parts: [{ id: 1, name: 'A', order: null, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] }] });
+  });
+  check('model lớn: nhận đợt đầu thì chưa dựng (còn thông báo không có hình học)', (await page.locator('#view-msg').textContent()).includes('chưa có hình học'));
+  await page.evaluate(() => {
+    window.VGD.onSceneChunk({ parts: [{ id: 2, name: 'B', order: null, positions: [5, 0, 0, 6, 0, 0, 5, 1, 0] }] });
+    window.VGD.onSceneEnd({ triangles: 2, truncated: false });
+  });
+  check('model lớn: gửi từng đợt rồi kết thúc thì dựng đủ 2 mảnh', (await page.evaluate(() => window.VGD.__debug().parts)) === 2);
+  await page.evaluate(() => { window.VGD.onSceneBegin({}); window.VGD.onSceneChunk({ parts: [{ id: 1, name: 'A', order: null, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] }] }); window.VGD.onSceneEnd({ triangles: 1500000 }); });
+  check('model rất lớn (1,5 triệu tam giác): dựng đủ, không còn báo chỉ hiện một phần', (await page.evaluate(() => window.VGD.__debug().parts)) === 1 && !(await page.locator('#view-msg').textContent()).includes('một phần'));
+  await page.evaluate(() => window.VGD.onSceneChunk({ parts: [] })); // đợt lạc khi chưa Begin: bỏ qua, không lỗi
+  await page.evaluate(() => window.VGD.onScene({ truncated: true, parts: [] }));
+
   // ---- Số nhãn: trên cây (badge) và trên mô hình 3D (tag), khớp nhau ----
   const numbered = {
     nodes: [
@@ -239,11 +225,6 @@ function check(name, ok) {
   await page.evaluate(() => { window.__calls = []; });
   await page.locator('button', { hasText: 'Đề xuất thứ tự' }).click();
   check('đề xuất: gửi suggest_orders về Ruby', (await page.evaluate(() => window.__calls)).some((c) => c.name === 'suggest_orders'));
-  await page.evaluate(() => window.VGD.onSuggested({ changes: [{ key: 51, order: 1 }, { key: 52, order: 2 }] }));
-  const values = await page.locator('input.order').evaluateAll((els) => els.map((el) => el.value));
-  check('đề xuất: điền số vào ô nhập (Đáy = 1, Cánh = 2)', values[1] === '1' && values[2] === '2');
-  check('đề xuất: chưa lưu, nút Lưu thứ tự mở để kiểm tra', !(await page.locator('#save').isDisabled()));
-  check('đề xuất: báo số nhóm đã điền', (await page.locator('#status').textContent()).includes('cho 2 nhóm'));
 
   await page.evaluate(() => window.VGD.onTree({ nodes: [], message: 'Hãy chọn đối tượng trong model rồi bấm Làm mới.' }));
   check('phạm vi trống: hiện hướng dẫn chọn đối tượng',
@@ -730,113 +711,81 @@ function check(name, ok) {
       title: card.querySelector('.step-title').textContent, names: [...card.querySelectorAll('.step-row .name')].map((el) => el.textContent) })),
     unassigned: [...document.querySelectorAll('#steps-wrap .step-card.unassigned .step-row .name')].map((el) => el.textContent),
     inputs: Object.fromEntries([...document.querySelectorAll('#tree input.order')].map((el) => [el.getAttribute('aria-label').replace('Thứ tự lắp của ', ''), el.value])),
-    saveDisabled: document.getElementById('save').disabled, undoDisabled: document.getElementById('steps-undo').disabled }));
+    tlSaveDisabled: document.getElementById('tl-save').disabled, changed: document.querySelectorAll('#tree input.order.changed').length }));
   const stepsText = (t) => t.steps.map((st) => st.names.join('+')).join(' | ');
   let tb = await table();
   check('bảng: gom đúng theo bước (Đáy | Hông + Nóc | Cánh), Chân chưa có thứ tự', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
   check('bảng: tiêu đề bước đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
   check('bảng: nhóm không có hình học (Tủ) không có trong bảng', !(await page.locator('#steps .step-row .name', { hasText: 'Tủ' }).count()));
-  check('bảng: ban đầu chưa có thay đổi (Lưu và Hoàn tác bị khóa)', tb.saveDisabled && tb.undoDisabled);
+  check('cây: nhóm mẹ (Tủ) hiện số nhỏ nhất của nhóm con, mờ, chỉ để xem, không tính là thay đổi', tb.inputs['Tủ'] === '1' && tb.changed === 0 &&
+    await page.locator('#tree input.order.derived[aria-label="Thứ tự lắp của Tủ"]').count() === 1, JSON.stringify(tb.inputs));
+  check('bảng chỉ để xem: không kéo thả, không nút sửa, có ghi chú số lấy theo timeline',
+    (await page.locator('#steps [draggable="true"], #steps .step-up, #steps .step-add, #steps .step-remove, .step-gap, #click-mode, #steps-undo').count()) === 0 &&
+    (await page.locator('#steps-note').textContent()).includes('timeline'));
 
-  // Đồng bộ với ô nhập trong cây
-  await page.locator('input.order[aria-label="Thứ tự lắp của Chân"]').fill('3');
+  // Số thứ tự lấy từ timeline (như D5): segment đi vào xếp theo lúc bắt đầu, rồi làn
+  await page.locator('#tab-steps').click();
+  const segsOrd = (list) => page.evaluate((l) => window.VGD.onSegments({ stored: true, missing: 0, segments: l }), list);
+  await segsOrd([
+    { id: 's1', name: 'A', start: 0, duration: 1, lane: 0, members: [65], template: 'drop' },
+    { id: 's2', name: 'B', start: 1, duration: 1, lane: 0, members: [61, 62], template: 'fly_to' },
+    { id: 's3', name: 'C', start: 1, duration: 1, lane: 1, members: [64], template: 'slide_left' },
+    { id: 's4', name: 'D', start: 0, duration: 1, lane: 1, members: [63], template: 'fly_out' },
+    { id: 's5', name: 'E', start: 3, duration: 1, lane: 0, members: [64], template: 'door_open' }]);
   tb = await table();
-  check('đồng bộ: nhập 3 cho Chân trong cây thì bảng đưa Chân vào bước 3', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân' && tb.unassigned.length === 0);
-  await page.locator('input.order[aria-label="Thứ tự lắp của Chân"]').fill('');
-  check('đồng bộ: xóa số trong cây thì Chân về mục chưa có thứ tự', (await table()).unassigned.join(',') === 'Chân');
-
-  // Kéo thả: thả vào thẻ bước = cùng bước; thả vào khe giữa các bước = bước mới
-  await page.locator('#tab-steps').click(); // sang tab Thứ tự lắp để có đủ chỗ kéo thả
-  await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
-  tb = await table();
-  check('kéo thả: thả Chân vào thẻ Bước 1 thì cùng bước với Đáy', stepsText(tb) === 'Đáy+Chân | Hông+Nóc | Cánh' && tb.inputs['Chân'] === '1');
-  check('kéo thả: đã sửa thì cho Lưu và cho Hoàn tác', !tb.saveDisabled && !tb.undoDisabled);
-  await page.locator('.step-row[data-key="63"]').dragTo(page.locator('.step-gap[data-gap="0"]'));
-  tb = await table();
-  check('kéo thả: thả Nóc vào khe trên cùng thì thành Bước 1 mới, các bước sau đánh lại số',
-    stepsText(tb) === 'Nóc | Đáy+Chân | Hông | Cánh' && tb.inputs['Nóc'] === '1' && tb.inputs['Đáy'] === '2' && tb.inputs['Chân'] === '2' && tb.inputs['Hông'] === '3' && tb.inputs['Cánh'] === '4');
-  await page.locator('.step-row[data-key="62"]').dragTo(page.locator('.step-card.unassigned'));
-  tb = await table();
-  check('kéo thả: thả Hông vào mục chưa có thứ tự thì bỏ thứ tự, bước rỗng biến mất và số được dồn lại',
-    stepsText(tb) === 'Nóc | Đáy+Chân | Cánh' && tb.unassigned.join(',') === 'Hông' && tb.inputs['Hông'] === '' && tb.inputs['Cánh'] === '3');
-  await page.locator('.step-row[data-key="62"]').dragTo(page.locator('.step-gap[data-gap="3"]'));
-  tb = await table();
-  check('kéo thả: thả vào khe cuối thì thành bước mới ở cuối', stepsText(tb) === 'Nóc | Đáy+Chân | Cánh | Hông' && tb.inputs['Hông'] === '4');
-
-  // Nút thay cho kéo thả
-  await page.locator('.step-card[data-step="1"] .step-up').click();
-  tb = await table();
-  check('nút ▲: đưa bước 2 lên trước bước 1', stepsText(tb) === 'Đáy+Chân | Nóc | Cánh | Hông' && tb.inputs['Nóc'] === '2');
-  await page.locator('.step-card[data-step="0"] .step-down').click();
-  check('nút ▼: đưa bước 1 xuống sau bước 2', stepsText(await table()) === 'Nóc | Đáy+Chân | Cánh | Hông');
-  await page.locator('.step-card[data-step="1"] .step-merge').click();
-  check('nút Gộp lên: bước 2 nhập vào bước 1 (trong bước xếp theo thứ tự cây)', stepsText(await table()) === 'Đáy+Nóc+Chân | Cánh | Hông');
-  await page.locator('.step-row[data-key="61"] .step-split').click();
-  tb = await table();
-  check('nút Tách: Đáy ra bước riêng ngay sau bước cũ', stepsText(tb) === 'Nóc+Chân | Đáy | Cánh | Hông');
-  await page.locator('.step-row[data-key="65"] .step-remove').click();
-  tb = await table();
-  check('nút ✕: bỏ thứ tự của Chân', tb.unassigned.join(',') === 'Chân' && tb.inputs['Chân'] === '');
-  await page.locator('.step-row[data-key="65"] .step-add').click();
-  tb = await table();
-  check('nút +: thêm Chân thành bước mới ở cuối', stepsText(tb) === 'Nóc | Đáy | Cánh | Hông | Chân' && tb.unassigned.length === 0);
-  check('nút: bước đầu không có nút ▲ và Gộp lên dùng được, bước cuối không có ▼ (khóa)',
-    await page.evaluate(() => document.querySelector('.step-card[data-step="0"] .step-up').disabled && document.querySelector('.step-card[data-step="0"] .step-merge').disabled && document.querySelector('.step-card[data-step="4"] .step-down').disabled));
-
-  // Lưu: gửi đúng thay đổi so với giá trị ban đầu
+  check('timeline → số: Chân (bắt đầu 0) | Đáy + Hông (giây 1, làn 1) | Cánh (giây 1, làn 2); Nóc chỉ rời đi nên chưa có thứ tự, Mở cánh không tính',
+    stepsText(tb) === 'Chân | Đáy+Hông | Cánh' && tb.unassigned.join(',') === 'Nóc' && tb.inputs['Chân'] === '1' && tb.inputs['Đáy'] === '2' && tb.inputs['Nóc'] === '' && tb.inputs['Cánh'] === '3');
+  check('timeline → số: khác số đang lưu thì báo và mở nút Lưu chuyển động', !tb.tlSaveDisabled && (await page.locator('#status').textContent()).includes('khác số đang lưu ở 3 cấu kiện'));
   await page.evaluate(() => { window.__calls = []; });
-  await page.locator('#save').click();
-  const savedOrd = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders').args[0]).changes;
-  const expectOrd = { 61: 2, 62: 4, 63: 1, 65: 5 }; // Đáy 1→2, Hông 2→4, Nóc 2→1, Chân →5; Cánh vẫn là 3 nên không gửi
-  check('lưu từ bảng: chỉ gửi các cấu kiện đã đổi số, đúng giá trị mới',
-    savedOrd.length === 4 && savedOrd.every((c) => expectOrd[c.key] === c.order));
-  await loadOrdering(); // Ruby gửi lại cây sau khi lưu: làm mới trạng thái
-
-  // Hoàn tác từng bước đưa về nguyên trạng
-  await page.locator('.step-row[data-key="65"]').dragTo(page.locator('.step-card[data-step="0"]'));
-  await page.locator('.step-row[data-key="61"]').dragTo(page.locator('.step-card[data-step="2"]'));
-  let undone = 0;
-  while (!(await page.locator('#steps-undo').isDisabled()) && undone < 10) { await page.locator('#steps-undo').click(); undone++; }
+  await page.locator('#tl-save').click();
+  const segSavedOrd = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_segments').args[0]);
+  check('Lưu chuyển động gửi kèm số mới, chỉ cấu kiện đổi số (Đáy 1 → 2, Nóc bỏ số, Chân → 1)',
+    JSON.stringify(segSavedOrd.orders.map((c) => [c.key, c.order]).sort()) === JSON.stringify([[61, 2], [63, null], [65, 1]]) && segSavedOrd.segments.length === 5);
+  check('sau khi lưu: nút Lưu chuyển động khóa, ô số không còn đánh dấu đổi', (await table()).tlSaveDisabled && (await table()).changed === 0);
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.locator('#tl-start').fill('5');
+  await page.locator('#tl-start').press('Enter');
   tb = await table();
-  check('hoàn tác: bấm hết thì về đúng trạng thái ban đầu, Lưu khóa lại', undone === 2 && stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân' && tb.saveDisabled);
-
-  // Đề xuất từ Ruby có thể có số trùng (cùng bước)
+  check('dời segment Chân ra sau (giây 5) thì số đổi ngay: Đáy + Hông | Cánh | Chân, chờ Lưu chuyển động', stepsText(tb) === 'Đáy+Hông | Cánh | Chân' && tb.inputs['Chân'] === '3' && !tb.tlSaveDisabled);
+  await segKey('Control+z');
+  tb = await table();
+  check('Hoàn tác trên timeline trả số cũ, không còn gì chưa lưu', stepsText(tb) === 'Chân | Đáy+Hông | Cánh' && tb.changed === 0);
+  await segKey('Control+Shift+z');
+  tb = await table();
+  check('Ctrl + Shift + Z: làm lại lần dời segment Chân', stepsText(tb) === 'Đáy+Hông | Cánh | Chân' && (await page.evaluate(() => window.VGD.__timeline().undo)) > 0);
+  await segKey('Control+Shift+z');
+  check('Ctrl + Shift + Z: hết lịch sử làm lại thì không đổi', stepsText(await table()) === 'Đáy+Hông | Cánh | Chân');
+  await segKey('Control+z');
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.locator('#tl-start').fill('6');
+  await page.locator('#tl-start').press('Enter');
+  await page.keyboard.press('Control+z'); // con trỏ vẫn trong ô Bắt đầu, đã Enter
+  check('Ctrl + Z ngay sau khi Enter trong ô số (con trỏ còn trong ô): hoàn tác của timeline', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
+  await page.locator('#tl-start').fill('7');
+  await page.keyboard.press('Control+z'); // đang gõ dở: hoàn tác chữ trong ô
+  check('Ctrl + Z khi đang gõ dở trong ô: không đụng timeline', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh' && (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 's1').start)) !== 7);
+  await page.locator('#tl-start').press('Escape');
+  await segKey('Control+a');
+  const allSel = await page.evaluate(() => ({ sel: window.VGD.__timeline().selection.length, n: window.VGD.__timeline().segments.length }));
+  check('Ctrl + A: chọn mọi segment của clip', allSel.n > 1 && allSel.sel === allSel.n, JSON.stringify(allSel));
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], shots: [], missing: 0, clips: [{ id: 'c1', name: 'Một' }, { id: 'c2', name: 'Hai' }] }));
+  await page.locator('#tl-clip').selectOption('c2');
+  check('chỉ clip đầu quyết định số: mở clip khác (trống) số vẫn giữ', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
+  await page.evaluate(() => { window.__calls = []; });
+  await page.locator('button', { hasText: 'Đề xuất thứ tự' }).click();
+  check('đề xuất: gửi suggest_orders về Ruby', (await page.evaluate(() => window.__calls)).some((c) => c.name === 'suggest_orders'));
   await page.evaluate(() => window.VGD.onSuggested({ changes: [{ key: 61, order: 1 }, { key: 62, order: 2 }, { key: 63, order: 2 }, { key: 64, order: 3 }, { key: 65, order: 3 }] }));
   tb = await table();
-  check('đề xuất: nhận số trùng và hiện đúng thành các bước cùng nhóm', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân');
+  const sugTl = await page.evaluate(() => ({ clip: window.VGD.__scenes().clip, segs: window.VGD.__timeline().segments.map((x) => x.members.join('+')) }));
+  check('đề xuất: thay timeline của clip đầu bằng 3 segment (mỗi bước một segment) và số theo đó', sugTl.clip === 'c1' && sugTl.segs.join(' | ') === '61 | 62+63 | 64+65' && stepsText(tb) === 'Đáy | Hông+Nóc | Cánh+Chân');
+  await segKey('Control+z');
+  check('đề xuất: Hoàn tác lấy lại timeline cũ', stepsText(await table()) === 'Chân | Đáy+Hông | Cánh');
+  await page.evaluate(() => window.VGD.onScenes({ scenes: [], shots: [], missing: 0 }));
   await loadOrdering();
-
-  // Xóa hết thứ tự
-  await page.locator('#steps-clear').click();
-  tb = await table();
-  check('xóa hết: mọi cấu kiện về mục chưa có thứ tự, hoàn tác được', tb.steps.length === 0 && tb.unassigned.length === 5 && !tb.undoDisabled);
-  await page.locator('#steps-undo').click();
-  check('xóa hết: hoàn tác trả lại các bước', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  await loadOrdering();
-
-  // Đảo thứ tự: bước đầu thành bước cuối (lắp từ trong ra ngoài thay vì ngoài vào trong)
-  check('đảo thứ tự: có nút, bật khi có từ 2 bước trở lên', await page.locator('#steps-reverse').isEnabled());
-  await page.locator('#steps-reverse').click();
-  tb = await table();
-  check('đảo thứ tự: Đáy | Hông+Nóc | Cánh thành Cánh | Hông+Nóc | Đáy, Chân vẫn chưa có thứ tự', stepsText(tb) === 'Cánh | Hông+Nóc | Đáy' && tb.unassigned.join(',') === 'Chân');
-  check('đảo thứ tự: số trong cây đổi theo (Cánh 1, Hông 2, Nóc 2, Đáy 3), bật Lưu và Hoàn tác', tb.inputs['Cánh'] === '1' && tb.inputs['Hông'] === '2' && tb.inputs['Nóc'] === '2' && tb.inputs['Đáy'] === '3' && !tb.saveDisabled && !tb.undoDisabled);
-  check('đảo thứ tự: tiêu đề bước vẫn đánh số liên tục', tb.steps.map((st) => st.title).join(',') === 'Bước 1,Bước 2,Bước 3');
-  await page.evaluate(() => { window.__calls = []; });
-  await page.locator('#save').click();
-  const reversedSave = JSON.parse((await page.evaluate(() => window.__calls)).find((c) => c.name === 'save_orders').args[0]);
-  check('đảo thứ tự: Lưu chỉ gửi các nhóm đổi số (Đáy → 3, Cánh → 1)',
-    JSON.stringify(reversedSave.changes.map((c) => [c.key, c.order]).sort()) === JSON.stringify([[61, 3], [64, 1]].sort()));
-  await loadOrdering();
-  await page.locator('#steps-reverse').click();
-  await page.locator('#steps-undo').click();
-  check('đảo thứ tự: hoàn tác trả lại thứ tự cũ', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  await page.locator('#steps-reverse').click();
-  await page.locator('#steps-reverse').click();
-  check('đảo thứ tự: đảo hai lần về đúng thứ tự cũ', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  await loadOrdering();
-  await page.locator('#steps-clear').click();
-  check('đảo thứ tự: không còn bước nào thì nút bị khóa', await page.locator('#steps-reverse').isDisabled());
-  await page.locator('#steps-undo').click();
+  await page.evaluate(() => window.VGD.onSegments({ stored: false, missing: 0, segments: [] })); // model chưa có timeline: tạo từ thứ tự cũ
+  check('model cũ chưa có timeline: tạo timeline từ thứ tự đang lưu, số không đổi', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh' && (await table()).changed === 0);
+  await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] })); // không timeline: Phát lắp ráp theo số đang lưu (cách cũ)
   await loadOrdering();
 
   // Phát lắp ráp: cấu kiện cùng bước bay cùng lúc
@@ -845,67 +794,17 @@ function check(name, ok) {
   check('phát lắp ráp: cấu kiện cùng số cùng một hạng (0, 1, 1, 2), 3 bước', JSON.stringify(ranksNow.ranks) === '[0,1,1,2,null]' && ranksNow.steps === 3);
   await page.evaluate(() => window.VGD.reset());
 
-  // Bấm lần lượt trên khung 3D
-  const clickPart = async (index, options) => {
-    const point = await page.evaluate((i) => window.VGD.__debug().screen[i], index);
-    const box = await page.locator('#view').boundingBox();
-    if (options && options.shift) await page.keyboard.down('Shift');
-    await page.mouse.click(box.x + point.x, box.y + point.y);
-    if (options && options.shift) await page.keyboard.up('Shift');
-    await page.waitForTimeout(80);
-  };
-  await page.locator('#steps-clear').click();
-  check('bấm 3D: mặc định tắt, nút chưa nhấn', (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'false');
-  await clickPart(0);
-  check('bấm 3D: khi tắt chế độ, bấm vào cấu kiện không đặt thứ tự', (await table()).steps.length === 0);
-  await page.locator('#click-mode').click();
-  check('bấm 3D: bật chế độ thì nút ở trạng thái nhấn và có hướng dẫn trong khung 3D',
-    (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'true' && (await page.locator('#view-msg').textContent()).includes('Shift'));
-  await clickPart(0);
-  await clickPart(1);
-  await clickPart(2, { shift: true });
-  await clickPart(3);
-  tb = await table();
-  check('bấm 3D: bấm lần lượt Đáy, Hông, (Shift) Nóc, Cánh cho ra các bước Đáy | Hông+Nóc | Cánh', stepsText(tb) === 'Đáy | Hông+Nóc | Cánh' && tb.unassigned.join(',') === 'Chân');
-  check('bấm 3D: nhãn trên mô hình hiện số bước, cấu kiện chưa bấm không có nhãn',
-    (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,2,3');
-  await page.locator('#steps-undo').click();
-  tb = await table();
-  check('bấm 3D: Hoàn tác bỏ lần bấm cuối (Cánh về chưa có thứ tự)', stepsText(tb) === 'Đáy | Hông+Nóc' && tb.unassigned.join(',') === 'Cánh,Chân');
-  await clickPart(3);
-  const box3d = await page.locator('#view').boundingBox();
-  await page.mouse.click(box3d.x + 6, box3d.y + box3d.height - 6);
-  check('bấm 3D: bấm ra ngoài mô hình thì không đổi gì', stepsText(await table()) === 'Đáy | Hông+Nóc | Cánh');
-  const spot = await page.evaluate(() => window.VGD.__debug().screen[4]);
-  await page.mouse.move(box3d.x + spot.x, box3d.y + spot.y);
-  await page.mouse.down();
-  await page.mouse.move(box3d.x + spot.x + 40, box3d.y + spot.y + 25, { steps: 4 });
-  await page.mouse.up();
-  check('bấm 3D: kéo chuột trái (không phải bấm) không bị tính là bấm chọn', (await table()).unassigned.join(',') === 'Chân');
-  await clickPart(0);
-  check('bấm 3D: bấm lại cấu kiện đã có thứ tự thì chuyển nó xuống bước mới ở cuối', stepsText(await table()) === 'Hông+Nóc | Cánh | Đáy');
-  await page.locator('#click-mode').click();
-  await page.waitForTimeout(150);
-  check('bấm 3D: tắt chế độ thì nhãn về số cây (1..5) và nút nhả',
-    (await page.locator('#click-mode').getAttribute('aria-pressed')) === 'false' &&
-    (await page.evaluate(() => [...document.querySelectorAll('#labels .tag')].filter((el) => el.style.display !== 'none').map((el) => el.textContent).sort().join(','))) === '1,2,3,4,5');
-  await loadOrdering();
-
   // (tab Thứ tự lắp vẫn đang chọn cho phần kiểm bố cục bên dưới)
 
   // Bố cục ở cỡ nhỏ nhất: thẻ và bảng vừa khung, bảng cuộn bên trong
   await page.setViewportSize({ width: 800, height: 640 });
   await page.waitForTimeout(200);
   const ordFit = await page.evaluate(() => {
-    const save = document.getElementById('save').getBoundingClientRect();
     const footer = document.querySelector('footer').getBoundingClientRect();
     const wrap = document.getElementById('steps-wrap').getBoundingClientRect();
-    const tabs = document.getElementById('tab-steps').getBoundingClientRect();
-    return { saveInView: save.bottom <= footer.top + 1 && save.top >= 0, overflow: document.documentElement.scrollHeight > innerHeight, wrapH: wrap.height, tabsH: tabs.height,
-      wrapInside: wrap.bottom <= save.top + 1 };
+    return { overflow: document.documentElement.scrollHeight > innerHeight, wrapH: wrap.height, wrapInside: wrap.bottom <= footer.top + 1 };
   });
-  check('bố cục: ở 800 × 640 bảng thứ tự vừa khung, nút Lưu thấy được, không tràn trang',
-    ordFit.saveInView && !ordFit.overflow && ordFit.wrapInside && ordFit.wrapH >= 150);
+  check('bố cục: ở 800 × 640 bảng thứ tự vừa khung, không tràn trang', !ordFit.overflow && ordFit.wrapInside && ordFit.wrapH >= 150);
   await page.setViewportSize({ width: 980, height: 760 });
 
   // ---- Tùy chọn xuất: bảng màu, kiểu vẽ, màu riêng, nền trong suốt, chất lượng video ----
@@ -949,15 +848,17 @@ function check(name, ok) {
   await page.selectOption('#draw-style', 'wire');
   ap = await app();
   check('kiểu vẽ Khung cạnh: mặt ẩn, chỉ còn cạnh', ap.visible.every((v) => v === false) && ap.edgesVisible.every((v) => v));
-  await page.locator('#steps-clear').click();
-  await page.locator('#click-mode').click();
+  await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [{ id: 's1', name: 'A', start: 0, duration: 1, lane: 0, members: [], template: 'drop' }] }));
+  await page.locator('.tl-seg[data-id="s1"]').click();
+  await page.locator('#tl-pick3d').click();
   const spotWire = await page.evaluate(() => window.VGD.__debug().screen[1]);
   const boxWire = await page.locator('#view').boundingBox();
   await page.mouse.click(boxWire.x + spotWire.x, boxWire.y + spotWire.y);
   await page.waitForTimeout(80);
-  check('kiểu vẽ Khung cạnh: vẫn bấm chọn được cấu kiện trên khung 3D', (await table()).steps.map((st) => st.names.join('+')).join('|') === 'Hông');
-  await page.locator('#click-mode').click();
-  await page.locator('#steps-undo').click();
+  check('kiểu vẽ Khung cạnh: vẫn bấm chọn được cấu kiện trên khung 3D', (await page.evaluate(() => window.VGD.__timeline().segments[0].members)).join() === '62');
+  await page.locator('#tl-pick3d').click();
+  await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] }));
+  await loadOrdering();
   await page.selectOption('#draw-style', 'solid');
   ap = await app();
   check('kiểu vẽ Đặc: trở lại vật liệu đổ bóng', ap.materials.every((m) => m === 'MeshLambertMaterial') && ap.visible.every((v) => v));
@@ -1090,13 +991,13 @@ function check(name, ok) {
   let rec = await recordWith('standard');
   check('video thật mức Chuẩn: khung 1920 × 1080, quay 30 khung/giây, 8 Mbps',
     !!rec.frame && rec.frame.canvasWidth === 1920 && rec.frame.canvasHeight === 1080 && rec.rec.fps === 30 && rec.rec.bps === 8000000);
-  check('video thật: nhãn và chú thích lớn theo khung (1080p cao hơn 720p) và chú thích nằm trong khung',
-    !!rec.frame && rec.frame.height > 40 && rec.frame.height < 46 && rec.frame.captionY > 0 && rec.frame.captionY <= rec.frame.canvasHeight);
+  check('video thật: nhãn lớn theo khung (1080p cao hơn 720p) và không có dòng chú thích dưới khung',
+    !!rec.frame && rec.frame.height > 40 && rec.frame.height < 46 && rec.frame.captionY === undefined);
   await page.evaluate(() => window.VGD.__setExport({ aspect: '9:16', custom: { width: 720 } }));
   rec = await recordWith('custom');
   check('video thật tùy chọn dọc: khung 720 × 1280, 60 khung/giây, 16 Mbps',
     !!rec.frame && rec.frame.canvasWidth === 720 && rec.frame.canvasHeight === 1280 && rec.rec.fps === 60 && rec.rec.bps === 16000000);
-  check('video thật: khung dọc thì cỡ nhãn theo cạnh ngắn (720 → 28 px)', !!rec.frame && rec.frame.height > 27 && rec.frame.height < 30 && rec.frame.captionY <= rec.frame.canvasHeight);
+  check('video thật: khung dọc thì cỡ nhãn theo cạnh ngắn (720 → 28 px)', !!rec.frame && rec.frame.height > 27 && rec.frame.height < 30 && rec.frame.captionY === undefined);
   await page.evaluate(() => window.VGD.__setExport({ quality: 'fast', palette: 'default', style: 'solid' }));
   await page.evaluate(() => window.VGD.__setNumbers({ on: true, style: 'dot' }));
   await loadOrdering();
@@ -1362,8 +1263,10 @@ function check(name, ok) {
   await page.mouse.move(ncx + 90, ncy + 40, { steps: 5 });
   await page.mouse.up({ button: 'middle' });
   nvAfter = await navState();
-  check('xem 3D: kéo chuột GIỮA xoay quanh tâm (đổi góc ngang và dọc, không đổi tâm nhìn và độ xa)',
-    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && Math.abs(nvAfter.phi - nvNs.phi) > 0.1 && nvAfter.dist === nvNs.dist && nvSameVec(nvAfter.target, nvNs.target), JSON.stringify([nvNs, nvAfter]));
+  let nvPivot = await page.evaluate(() => window.VGD.__pivot());
+  const nvDistTo = (st, p) => Math.hypot(st.camera[0] - p[0], st.camera[1] - p[1], st.camera[2] - p[2]);
+  check('xem 3D: kéo chuột GIỮA xoay quanh điểm trên mô hình dưới con trỏ (như D5): đổi góc, camera cách điểm đó không đổi',
+    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && Math.abs(nvAfter.phi - nvNs.phi) > 0.1 && nvAfter.dist === nvNs.dist && !!nvPivot && Math.abs(nvDistTo(nvAfter, nvPivot) - nvDistTo(nvNs, nvPivot)) < 1e-3, JSON.stringify([nvNs, nvAfter, nvPivot]));
   nvNs = await navState();
   let nvBeforeShot = await navScreen();
   await page.keyboard.down('Shift');
@@ -1383,7 +1286,7 @@ function check(name, ok) {
   // Cuộn: zoom về phía con trỏ. Lấy cấu kiện xa tâm khung nhất làm điểm đặt con trỏ.
   nvBeforeShot = await navScreen();
   nvNs = await navState();
-  const nvFarthest = nvBeforeShot.map((p, i) => ({ i, r: Math.hypot(p.x - navBox.width / 2, p.y - navBox.height / 2) })).sort((a, b) => b.r - a.r)[0];
+  const nvFarthest = nvBeforeShot.map((p, i) => ({ i, r: Math.hypot(p.x - navBox.width / 2, p.y - navBox.height / 2), inside: p.x > 10 && p.y > 40 && p.x < navBox.width - 10 && p.y < navBox.height - 40 })).filter((p) => p.inside).sort((a, b) => b.r - a.r)[0];
   const nvCursorX = navBox.x + nvBeforeShot[nvFarthest.i].x;
   const nvCursorY = navBox.y + nvBeforeShot[nvFarthest.i].y;
   await page.mouse.move(nvCursorX, nvCursorY);
@@ -1392,7 +1295,7 @@ function check(name, ok) {
   nvAfter = await navState();
   nvAfterShot = await navScreen();
   const nvDrift = Math.hypot(nvAfterShot[nvFarthest.i].x - nvBeforeShot[nvFarthest.i].x, nvAfterShot[nvFarthest.i].y - nvBeforeShot[nvFarthest.i].y);
-  check('xem 3D: cuộn lên thì zoom vào (đến gần hơn)', nvAfter.dist < nvNs.dist * 0.85, JSON.stringify([nvNs.dist, nvAfter.dist]));
+  check('xem 3D: cuộn lên thì zoom vào (đến gần hơn)', nvAfter.dist < nvNs.dist * 0.85, JSON.stringify([nvNs.dist, nvAfter.dist, nvCursorX, nvCursorY, await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || e.className); }, [nvCursorX, nvCursorY])]));
   check('xem 3D: zoom về phía con trỏ: cấu kiện dưới con trỏ gần như đứng yên trên màn hình (khác zoom về giữa khung sẽ trôi xa)',
     nvFarthest.r > 40 && nvDrift < nvFarthest.r * 0.15 + 6, JSON.stringify({ r: nvFarthest.r, nvDrift }));
   await page.mouse.wheel(0, 300);
@@ -1448,6 +1351,156 @@ function check(name, ok) {
   check('xem 3D: chọn góc nhìn có sẵn sau khi pan thì tâm nhìn về giữa mô hình', !nvSameVec(nvNs.target, nvNs.center, 1e-6) && nvSameVec(nvAfter.target, nvAfter.center), JSON.stringify([nvNs.target, nvAfter.target]));
   check('xem 3D: kéo chuột giữa không làm trang cuộn tự động (mousedown giữa bị chặn mặc định)',
     await page.evaluate(() => { const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 1 }); document.getElementById('view').dispatchEvent(e); return e.defaultPrevented; }));
+
+  // ---- Di chuyển kiểu D5: Orbit (chuột phải) và Fly (chuột phải quay đầu, WASD bay), nút chuyển ----
+  await page.evaluate(() => { try { window.localStorage.removeItem('vgd.diagram.nav'); } catch (e) {} });
+  check('di chuyển: có nút Orbit / Fly / Walk, mặc định Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
+  check('di chuyển: chuột phải trên khung 3D không mở menu trình duyệt',
+    await page.evaluate(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }); document.getElementById('view').dispatchEvent(e); return e.defaultPrevented; }));
+  await page.evaluate(() => document.getElementById('view').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+  nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx + 90, ncy + 40, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  nvAfter = await navState();
+  nvPivot = await page.evaluate(() => window.VGD.__pivot());
+  check('Orbit: kéo chuột PHẢI xoay quanh điểm dưới con trỏ (đổi góc, camera cách điểm đó không đổi)',
+    Math.abs(nvAfter.theta - nvNs.theta) > 0.3 && nvAfter.dist === nvNs.dist && Math.abs(nvDistTo(nvAfter, nvPivot) - nvDistTo(nvNs, nvPivot)) < 1e-3, JSON.stringify([nvNs, nvAfter, nvPivot]));
+  await page.waitForTimeout(80);
+  check('Orbit: thả chuột thì ẩn dấu tâm xoay', await page.locator('#orbit-pivot').isHidden());
+  // Bảng Camera (nút máy ảnh, như D5): FOV, tốc độ chuột, tầm mắt Walk
+  check('Camera: có nút máy ảnh ở góc khung 3D, bảng đóng sẵn', await page.locator('#cam-btn').isVisible() && await page.locator('#cam-panel').isHidden());
+  await page.click('#cam-btn');
+  check('Camera: bấm nút thì mở bảng, hiện FOV 35°, tốc độ chuột 1,0×, tầm mắt 1,60 m',
+    await page.locator('#cam-panel').isVisible() && (await page.locator('#cam-fov-input').inputValue()) === '35' && (await page.locator('#cam-mouse-value').textContent()) === '1,0×' && (await page.locator('#cam-eye-value').textContent()) === '1,60 m',
+    JSON.stringify([await page.locator('#cam-fov-input').inputValue(), await page.locator('#cam-mouse-value').textContent(), await page.locator('#cam-eye-value').textContent()]));
+  await page.locator('#cam-fov').fill('60');
+  check('Camera: kéo FOV thì camera đổi góc nhìn và nhớ cho lần sau', (await page.evaluate(() => window.VGD.__debug().fov)) === 60 && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.fov'))) === '60' && (await page.locator('#cam-fov-input').inputValue()) === '60');
+  await page.locator('#cam-fov-input').fill('72');
+  await page.locator('#cam-fov-input').press('Enter');
+  check('Camera: nhập số FOV 72 rồi Enter thì camera đổi theo, thanh kéo khớp', (await page.evaluate(() => window.VGD.__debug().fov)) === 72 && (await page.locator('#cam-fov').inputValue()) === '72');
+  await page.locator('#cam-fov-input').fill('150');
+  await page.locator('#cam-fov-input').press('Enter');
+  check('Camera: nhập FOV quá 90 thì đưa về 90', (await page.evaluate(() => window.VGD.__debug().fov)) === 90 && (await page.locator('#cam-fov-input').inputValue()) === '90');
+  await page.locator('#cam-fov-input').fill('abc');
+  await page.locator('#cam-fov-input').press('Enter');
+  check('Camera: nhập chữ thì giữ góc cũ', (await page.evaluate(() => window.VGD.__debug().fov)) === 90 && (await page.locator('#cam-fov-input').inputValue()) === '90');
+  await page.locator('#cam-fov-input').fill('60');
+  await page.locator('#cam-fov-input').press('Enter');
+  await page.locator('#cam-mouse').fill('0.5');
+  check('Camera: tốc độ chuột 0,5× được nhớ', (await page.locator('#cam-mouse-value').textContent()) === '0,5×' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.mouse'))) === '0.5');
+  await page.keyboard.press('Escape');
+  check('Camera: Esc đóng bảng', await page.locator('#cam-panel').isHidden());
+  nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx + 90, ncy, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  nvAfter = await navState();
+  const slowTurn = Math.abs(nvAfter.theta - nvNs.theta);
+  check('Camera: tốc độ chuột 0,5× thì cùng quãng kéo xoay chậm còn một nửa', Math.abs(slowTurn - 90 * 0.008 * 0.5) < 0.02, String(slowTurn));
+  await page.click('#cam-btn');
+  await page.click('#cam-reset');
+  check('Camera: Mặc định trả FOV 35°, tốc độ 1,0×', (await page.evaluate(() => window.VGD.__debug().fov)) === 35 && (await page.locator('#cam-mouse-value').textContent()) === '1,0×');
+  await page.mouse.click(5, 5);
+  check('Camera: bấm ra ngoài thì đóng bảng', await page.locator('#cam-panel').isHidden());
+  await page.mouse.move(ncx, ncy);
+  nvNs = await navState();
+  await page.keyboard.down('Shift');
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx - 100, ncy - 30, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  await page.keyboard.up('Shift');
+  nvAfter = await navState();
+  check('Orbit: Shift + chuột phải kéo = pan (tâm nhìn dời, góc giữ nguyên)', !nvSameVec(nvAfter.target, nvNs.target, 1e-3) && nvAfter.theta === nvNs.theta && nvAfter.phi === nvNs.phi);
+  await page.selectOption('#viewpoint', (await page.locator('#viewpoint').inputValue()) === 'front_left' ? 'back_right' : 'front_left');
+  await page.waitForTimeout(100);
+  await page.mouse.move(ncx, ncy);
+  nvNs = await navState();
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyW');
+  nvAfter = await navState();
+  check('Orbit: phím W không làm gì', nvSameVec(nvAfter.target, nvNs.target));
+  await page.click('#nav-mode');
+  check('Fly: bấm nút chuyển sang Fly và nhớ lựa chọn', (await page.locator('#nav-mode').textContent()) === 'Fly' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.nav'))) === 'fly');
+  const flyPos = async () => page.evaluate(() => { const v = window.VGD.__debug().viewState; const s = (a) => Math.sin(a); const c = (a) => Math.cos(a);
+    return [v.target[0] + v.dist * s(v.phi) * c(v.theta), v.target[1] + v.dist * s(v.phi) * s(v.theta), v.target[2] + v.dist * c(v.phi)]; });
+  let fp0 = await flyPos();
+  nvNs = await navState();
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(ncx + 80, ncy - 30, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  let fp1 = await flyPos();
+  nvAfter = await navState();
+  check('Fly: chuột phải kéo quay đầu tại chỗ (vị trí camera giữ nguyên, hướng nhìn đổi)', nvSameVec(fp0, fp1, 1e-3) && Math.abs(nvAfter.theta - nvNs.theta) > 0.3, JSON.stringify([fp0, fp1]));
+  await page.mouse.move(ncx, ncy);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('KeyW');
+  const fp2 = await flyPos();
+  const forwardMoved = Math.hypot(fp2[0] - fp1[0], fp2[1] - fp1[1], fp2[2] - fp1[2]);
+  check('Fly: giữ W bay tới (camera dời)', forwardMoved > 1, String(forwardMoved));
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('Shift');
+  const fp3 = await flyPos();
+  const fastMoved = Math.hypot(fp3[0] - fp2[0], fp3[1] - fp2[1], fp3[2] - fp2[2]);
+  check('Fly: giữ Shift thì bay nhanh hơn rõ rệt', fastMoved > forwardMoved * 2, JSON.stringify([forwardMoved, fastMoved]));
+  await page.keyboard.down('KeyE');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyE');
+  const fp4 = await flyPos();
+  check('Fly: giữ E bay lên (Z tăng)', fp4[2] > fp3[2] + 1, JSON.stringify([fp3[2], fp4[2]]));
+  await page.mouse.move(ncx, ncy);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(100);
+  const fp5 = await flyPos();
+  check('Fly: cuộn lên thì tiến tới', Math.hypot(fp5[0] - fp4[0], fp5[1] - fp4[1], fp5[2] - fp4[2]) > 1);
+  await page.mouse.move(5, 5);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(200);
+  await page.keyboard.up('KeyW');
+  const fp6 = await flyPos();
+  check('Fly: chuột không ở trên khung 3D thì W không bay', nvSameVec(fp5, fp6, 1e-6));
+  await page.mouse.move(ncx, ncy);
+  await page.click('#nav-mode');
+  let wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: bấm nút lần nữa chuyển sang Walk, nhớ lựa chọn', (await page.locator('#nav-mode').textContent()) === 'Walk' && (await page.evaluate(() => window.localStorage.getItem('vgd.diagram.nav'))) === 'walk');
+  check('Walk: rơi xuống mặt bên dưới, mắt cao 1,6 m, nhìn ngang', Math.abs(wk.z - wk.ground - 1600) < 1 && Math.abs(wk.phi - Math.PI / 2) < 1e-6, JSON.stringify(wk));
+  await page.mouse.move(ncx, ncy);
+  let wp0 = await flyPos();
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyD');
+  let wp1 = await flyPos();
+  check('Walk: giữ D đi sang ngang, cao độ mắt không đổi', Math.hypot(wp1[0] - wp0[0], wp1[1] - wp0[1]) > 50 && Math.abs(wp1[2] - wp0[2]) < 1, JSON.stringify([wp0, wp1]));
+  await page.keyboard.down('KeyE');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyE');
+  wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: giữ E nâng tầm mắt (không quá 2,5 m), nhớ chiều cao', wk.eye > 1600 && wk.eye <= 2500 && Math.abs(wk.z - wk.ground - wk.eye) < 1 && Number(await page.evaluate(() => window.localStorage.getItem('vgd.diagram.eye'))) === Math.round(wk.eye), JSON.stringify(wk));
+  await page.keyboard.down('KeyQ');
+  await page.waitForTimeout(3000);
+  await page.keyboard.up('KeyQ');
+  wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: giữ Q hạ tầm mắt, thấp nhất 0,8 m', wk.eye === 800, JSON.stringify(wk));
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(4000);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('Shift');
+  wk = await page.evaluate(() => window.VGD.__walk());
+  check('Walk: đi thẳng vào mô hình thì bị chặn, không xuyên vào trong cấu kiện', !wk.inside, JSON.stringify(wk));
+  await page.keyboard.down('KeyE');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyE');
+  await page.click('#nav-mode');
+  check('Orbit: bấm nút lần nữa trở lại Orbit', (await page.locator('#nav-mode').textContent()) === 'Orbit');
 
   // Video dựng từng khung (WebCodecs): đủ số khung theo khung/giây, đúng kích thước và thời lượng, đúng góc đang xem
   await page.evaluate(() => { window.VideoEncoder = window.__realVideoEncoder; });
@@ -1814,8 +1867,8 @@ function check(name, ok) {
     }
     return most;
   };
-  check('mũi tên: bật thì video có mũi tên khi cấu kiện bay vào', (await videoArrows(true)) >= 1);
-  check('mũi tên: tắt thì video không có mũi tên nào', (await videoArrows(false)) === 0);
+  check('video: không có mũi tên chiều lắp dù công tắc mũi tên đang bật (chủ dự án muốn video không có chữ và mũi tên)', (await videoArrows(true)) === 0);
+  check('video: công tắc mũi tên tắt thì vẫn không có mũi tên', (await videoArrows(false)) === 0);
   await page.evaluate(() => window.VGD.__setExport({ arrows: true }));
   await page.waitForTimeout(400); // localStorage ghi nền chậm: chờ rồi mới tải lại
   await page.reload();
@@ -1901,8 +1954,8 @@ function check(name, ok) {
   const tlStatus = () => page.locator('#status').textContent();
   const timelineNodes = [
     { key: 61, name: 'Đáy', count: 1, ids: [61], order: 1, mixed: false, number: 1, children: [] },
-    { key: 62, name: 'Hông', count: 1, ids: [62], order: 2, mixed: false, number: 2, children: [] },
-    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 3, mixed: false, number: 3, children: [] }
+    { key: 62, name: 'Hông', count: 1, ids: [62], order: 3, mixed: false, number: 2, children: [] },
+    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 2, mixed: false, number: 3, children: [] }
   ];
   const seeded = [
     { id: 's1', name: 'Đáy tủ', start: 0, duration: 3, members: [61], lane: 0 },
@@ -2010,28 +2063,46 @@ function check(name, ok) {
   // Nhân bản, cắt, dán, xóa, hoàn tác
   await loadTimeline({ segments: seeded, stored: true, missing: 0 });
   await tlBlock('s1').click();
-  await page.locator('#tl-dup').click();
+  await segKey('Control+d');
   const dup = (await tlSegs()).filter((x) => x.name === 'Đáy tủ (2)');
-  check('timeline: nhân bản đặt bản sao ngay sau các segment của làn 0 (không chồng)', dup.length === 1 && dup[0].start === 7 && dup[0].lane === 0);
+  check('timeline: Ctrl + D nhân bản, đặt bản sao ngay sau các segment của làn 0 (không chồng)', dup.length === 1 && dup[0].start === 7 && dup[0].lane === 0);
   await tlBlock('s1').click();
-  await page.locator('#tl-del').click();
+  await segKey('Delete');
   check('timeline: xóa segment đang chọn; Hoàn tác lấy lại', !(await tlSegs()).some((x) => x.id === 's1') && !(await page.locator('#tl-undo').isDisabled()));
   await page.locator('#tl-undo').click();
   check('timeline: Hoàn tác trả lại segment đã xóa', (await tlSegs()).some((x) => x.id === 's1'));
   await tlBlock('s2').click();
-  await page.locator('#tl-cut').click();
-  check('timeline: cắt segment thì biến khỏi dải và nút Dán bật', !(await tlSegs()).some((x) => x.id === 's2') && !(await page.locator('#tl-paste').isDisabled()));
+  await segKey('Control+x');
+  check('timeline: Ctrl + X cắt segment thì biến khỏi dải và có trong bộ nhớ tạm', !(await tlSegs()).some((x) => x.id === 's2') && (await page.evaluate(() => (window.VGD.__timeline().clipboard || []).length)) === 1);
   await tlBlock('s1').click();
-  await page.locator('#tl-paste').click();
+  await segKey('Control+v');
   const pasted = (await tlSegs()).find((x) => x.name === 'Hông' && x.id !== 's2');
-  check('timeline: dán đặt bản sao cuối làn đang chọn và giữ cấu kiện', pasted && pasted.members[0] === 62 && pasted.lane === 0);
+  check('timeline: Ctrl + V dán, đặt bản sao cuối làn đang chọn và giữ cấu kiện', pasted && pasted.members[0] === 62 && pasted.lane === 0);
 
   // Menu chuột phải
   await loadTimeline({ segments: seeded, stored: true, missing: 0 });
   await tlBlock('s3').click({ button: 'right' });
-  check('timeline: chuột phải lên segment mở menu có Đổi tên, Sao chép, Cắt, Dán, Nhân bản, Xóa', !(await page.locator('#tl-menu').isHidden()) && (await page.locator('#tl-menu button').count()) === 6);
+  check('timeline: chuột phải lên segment mở menu có Đổi tên, Xem riêng, Sao chép, Cắt, Dán, Nhân bản, Xóa (kèm phím tắt)', !(await page.locator('#tl-menu').isHidden()) && (await page.locator('#tl-menu button').count()) === 7 && (await page.locator('#tl-menu kbd').count()) === 5);
   await page.locator('#tl-menu button[data-act="del"]').click();
   check('timeline: menu Xóa xóa segment và đóng menu', !(await tlSegs()).some((x) => x.id === 's3') && (await page.locator('#tl-menu').isHidden()));
+  check('dải timeline gọn như D5: không còn nút Sao chép, Cắt, Dán, Nhân bản, Solo, Xóa; còn + Segment, Hoàn tác, Lưu', await page.evaluate(() => ['tl-copy', 'tl-cut', 'tl-paste', 'tl-dup', 'tl-solo', 'tl-del'].every((id) => document.getElementById(id).offsetParent === null) && ['tl-add', 'tl-undo', 'tl-save'].every((id) => document.getElementById(id).offsetParent !== null)));
+  await segKey('Control+z');
+  check('phím tắt: Ctrl + Z hoàn tác (lấy lại segment vừa xóa)', (await tlSegs()).some((x) => x.id === 's3'));
+  await tlBlock('s1').click();
+  await segKey('Control+c');
+  const lanesRect = await page.locator('#tl-lanes').boundingBox();
+  const rowH = await page.evaluate(() => document.querySelector('#tl-lanes .tl-lane').getBoundingClientRect().height);
+  await page.mouse.click(lanesRect.x + lanesRect.width - 30, lanesRect.y + rowH * 1.5, { button: 'right' });
+  const emptyMenu = await page.locator('#tl-menu button').evaluateAll((els) => els.filter((b) => !b.disabled).map((b) => b.dataset.act));
+  check('chuột phải chỗ trống: menu chỉ bật Dán', !(await page.locator('#tl-menu').isHidden()) && emptyMenu.join() === 'paste', emptyMenu.join());
+  const beforePaste = (await tlSegs()).length;
+  await page.locator('#tl-menu button[data-act="paste"]').click();
+  const pastedEmpty = (await tlSegs()).filter((x) => x.members[0] === 61 && x.id !== 's1');
+  check('chuột phải chỗ trống: Dán đặt bản sao vào đúng làn được bấm (làn 2)', (await tlSegs()).length === beforePaste + 1 && pastedEmpty.length === 1 && pastedEmpty[0].lane === 1, JSON.stringify(pastedEmpty));
+  await segKey('Control+z');
+  await page.mouse.click(lanesRect.x + lanesRect.width - 30, lanesRect.y + rowH * 1.5);
+  await segKey('Delete');
+  check('phím tắt: không chọn segment nào thì Delete không xóa gì', (await tlSegs()).length === beforePaste);
 
   // Cấu kiện trong segment: nhiều segment có thể chứa cùng một cấu kiện; nhóm ngoài phạm vi được giữ
   await tlBlock('s1').click();
@@ -2054,6 +2125,22 @@ function check(name, ok) {
   check('timeline: sau khi lưu không còn đánh dấu thay đổi và Lưu bị khóa', !(await tlState()).dirty && (await page.locator('#tl-save').isDisabled()));
   await page.evaluate(() => window.VGD.onToast({ message: 'Đã lưu 4 segment chuyển động. Dùng Ctrl+Z để hoàn tác.' }));
   check('timeline: thông báo lưu hiện ở ô trạng thái', (await tlStatus()).includes('Đã lưu 4 segment'));
+  // Báo Ruby phần chưa lưu (để hỏi khi đóng hộp thoại): chỉ khi người dùng có sửa
+  const lastUnsaved = async () => { const list = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'unsaved'); return list.length ? JSON.parse(list[list.length - 1].args[0]) : null; };
+  await page.evaluate(() => { window.__calls = []; });
+  await page.locator('#tl-add').click();
+  await page.waitForTimeout(450);
+  const un1 = await lastUnsaved();
+  check('chưa lưu: sửa timeline thì báo Ruby danh sách segment chưa lưu', !!un1 && Array.isArray(un1.segments) && un1.segments.length === 5 && un1.scenes === null, JSON.stringify(un1 && un1.segments && un1.segments.length));
+  await page.locator('#tl-save').click();
+  await page.waitForTimeout(450);
+  const un2 = await lastUnsaved();
+  check('chưa lưu: bấm Lưu xong thì báo không còn gì chưa lưu', !!un2 && un2.segments === null);
+  await loadTimeline({ segments: [], stored: false, missing: 0 });
+  await page.evaluate(() => { window.__calls = []; });
+  await page.waitForTimeout(450);
+  const un3 = await lastUnsaved();
+  check('chưa lưu: segment tự tạo khi mở lần đầu (chưa sửa gì) không bị coi là chưa lưu', un3 === null || un3.segments === null, JSON.stringify(un3));
 
   // Bố cục: dải timeline nằm trọn trong cửa sổ, không tràn ngang trang
   await page.setViewportSize({ width: 800, height: 640 });
@@ -2124,7 +2211,7 @@ function check(name, ok) {
     // Mẫu chuyển động
     await page.evaluate(() => window.VGD.reset());
     await page.locator('.tl-seg[data-id="pb"]').click();
-    check('mẫu: chọn segment thì hiện 13 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 13 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
+    check('mẫu: chọn segment thì hiện 13 mẫu, "Theo Tách rời" đang chọn', (await page.locator('#tl-templates button').count()) === 16 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true');
     await tplClick('drop');
     let segPb = (await page.evaluate(() => window.VGD.__timeline().segments)).find((x) => x.id === 'pb');
     check('mẫu: bấm Rơi xuống đổi mẫu của segment, đánh dấu chưa lưu, ẩn trước khi bắt đầu',
@@ -2177,7 +2264,7 @@ function check(name, ok) {
     check('chuyển động: ô Easing, Sắp xếp, Đảo chiều, Nhịp hiện đúng giá trị của segment (êm hai đầu, thứ tự nhập, không đảo, 0,5)',
       (await page.locator('#tl-easing').inputValue()) === 'ease_in_out' && (await page.locator('#tl-sort').inputValue()) === 'order'
       && !(await page.locator('#tl-reverse').isChecked()) && (await page.locator('#tl-interval').inputValue()) === '0.5' && (await page.locator('#tl-interval-value').textContent()) === '0,5');
-    check('chuyển động: có đủ 4 kiểu easing và 5 cách sắp xếp', (await page.locator('#tl-easing option').count()) === 4 && (await page.locator('#tl-sort option').allTextContents()).join('|') === 'Thứ tự nhập|Trục X|Trục Y|Trục Z|Từ tâm ra');
+    check('chuyển động: có đủ 4 kiểu easing và 5 cách sắp xếp', (await page.locator('#tl-easing option').count()) === 4 && (await page.locator('#tl-sort option').allTextContents()).join('|') === 'Theo danh sách|Trục X|Trục Y|Trục Z|Từ tâm ra');
 
     // Easing: ở 1/6 thời gian, êm hai đầu mới nhích ít, đều thì đã đi được 1/6
     await page.locator('#tl-interval').fill('1'); // đồng loạt: cả ba cùng chạy trọn 3 giây
@@ -2288,32 +2375,32 @@ function check(name, ok) {
       { id: 'pb', name: 'Hông và Nóc', start: 1, duration: 2, members: [62, 63], lane: 1, interval: 1 }] }));
     await page.waitForTimeout(150);
     await page.evaluate(() => window.VGD.reset());
-    check('Solo: chưa chọn segment thì nút Solo bị khóa', await page.locator('#tl-solo').isDisabled());
+    check('Solo: chưa chọn segment thì nút Xem riêng bị khóa', await page.locator('#tl-preview').isDisabled());
     await page.locator('.tl-seg[data-id="pb"]').click();
-    check('Solo: chọn segment thì nút Solo mở', !(await page.locator('#tl-solo').isDisabled()));
-    await page.locator('#tl-solo').click();
+    check('Solo: chọn segment thì nút Xem riêng mở', !(await page.locator('#tl-preview').isDisabled()));
+    await page.locator('#tl-preview').click();
     await page.waitForTimeout(500);
     let soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     check('Solo: bắt đầu từ thời điểm bắt đầu của segment (1 giây), đang chạy, ghi nhận segment solo',
       soloClock.solo === 'pb' && soloClock.running && soloClock.t > 1.2 && soloClock.t < 2.2, JSON.stringify(soloClock));
     pz = await pose();
     check('Solo: cấu kiện ngoài segment (Đáy) đứng yên ở chỗ lắp dù theo timeline đầy đủ lúc này nó đang bay', pz[0].visible && pz[0].offset < 0.01 && pz[1].visible && pz[1].offset > 1, JSON.stringify(pz.slice(0, 3)));
-    check('Solo: nút Solo hiện đang bật', (await page.locator('#tl-solo').getAttribute('aria-pressed')) === 'true');
+    check('Solo: nút Xem riêng hiện đang bật', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'true');
     await page.waitForTimeout(2200);
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     check('Solo: chạy hết segment thì dừng ở cuối segment (3 giây), không chạy tiếp phần còn lại', !soloClock.running && Math.abs(soloClock.t - 3) < 0.02, JSON.stringify(soloClock));
-    check('Solo: dừng thì nút Solo hết bật', (await page.locator('#tl-solo').getAttribute('aria-pressed')) === 'false');
+    check('Solo: dừng thì nút Xem riêng hết bật', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'false');
     await page.locator('#tp-start').click();
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     pz = await pose();
     check('Solo: tua về đầu thì thoát solo, 3D lại theo timeline đầy đủ (Đáy đang ở vị trí tách)', soloClock.solo === null && pz[0].offset > 1, JSON.stringify(soloClock));
-    await page.locator('#tl-solo').click();
+    await page.locator('#tl-preview').click();
     await page.waitForTimeout(300);
     await page.locator('#play').click();
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
     check('Solo: bấm Phát khi đang solo thì thoát solo và chạy timeline đầy đủ', soloClock.solo === null && soloClock.running);
     await page.locator('#play').click();
-    await page.locator('#tl-solo').click();
+    await page.locator('#tl-preview').click();
     await page.locator('.tl-seg[data-id="pb"]').click({ button: 'right' });
     await page.locator('#tl-menu button[data-act="del"]').click();
     soloClock = await page.evaluate(() => window.VGD.__timeline().clock);
@@ -2351,6 +2438,213 @@ function check(name, ok) {
     await page.evaluate(() => window.VGD.reset());
     pz = await pose();
     check('Rotate: về trạng thái thường (bấm đặt lại) thì mọi mảnh hết xoay', pz.every((x) => x.rotation === 0 && x.scale === 1));
+
+    check('Rotate tùy chọn: bật Rotate thì hiện trục, góc, góc tự động, ngẫu nhiên (mặc định Z, tự động)',
+      !(await page.locator('#tl-rotate-opts').isHidden()) && (await page.locator('#tl-rotate-axis').inputValue()) === 'z' && (await page.locator('#tl-rotate-auto').isChecked()) && (await page.locator('#tl-rotate-angle').isDisabled()));
+    await page.locator('#tl-rotate-axis').selectOption('x');
+    check('Rotate tùy chọn: đổi trục x ghi vào segment', (await segRa()).rotateAxis === 'x');
+    pz = await atSecond(0.5);
+    check('Rotate tùy chọn: xoay quanh trục X (không phải Z)', pz[0].axis === 'x' && Math.abs(pz[0].rotation) > 0.14, JSON.stringify(pz[0]));
+    await page.locator('#tl-rotate-auto').uncheck();
+    check('Rotate tùy chọn: bỏ góc tự động thì ô góc nhập được, mặc định 90', !(await page.locator('#tl-rotate-angle').isDisabled()) && (await page.locator('#tl-rotate-angle').inputValue()) === '90' && (await segRa()).rotateAngle === 90);
+    await page.locator('#tl-rotate-angle').fill('45');
+    await page.locator('#tl-rotate-angle').press('Tab');
+    check('Rotate tùy chọn: nhập 45 độ thì ghi 45', (await segRa()).rotateAngle === 45);
+    pz = await atSecond(0.2);
+    check('Rotate tùy chọn: góc cố định không vượt 45 độ (0,785 rad)', Math.abs(pz[0].rotation) > 0.1 && Math.abs(pz[0].rotation) <= Math.PI / 4 + 1e-6, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-rotate-angle').fill('500');
+    await page.locator('#tl-rotate-angle').press('Tab');
+    check('Rotate tùy chọn: góc ngoài 1 đến 360 bị từ chối, giữ 45', (await segRa()).rotateAngle === 45 && (await page.locator('#tl-rotate-angle').inputValue()) === '45');
+    await page.locator('#tl-rotate-random').check();
+    check('Rotate tùy chọn: Ngẫu nhiên ghi vào segment', (await segRa()).rotateRandom === true);
+    await page.locator('#tl-rotate-auto').check();
+    check('Rotate tùy chọn: bật lại góc tự động thì góc về null', (await segRa()).rotateAngle === null);
+    await page.locator('#tl-rotate-axis').selectOption('z');
+    await page.evaluate(() => window.VGD.reset());
+    pz = await pose();
+    check('Rotate tùy chọn: đặt lại thì mọi mảnh hết xoay trên cả ba trục', pz.every((x) => x.rotation === 0));
+    // Ba nút nhịp nhanh
+    check('Nhịp nhanh: có 3 nút, nút "Đồng loạt" sáng khi nhịp = 1', (await page.locator('.tl-presets button').count()) === 3 && (await page.locator('.tl-presets button[data-interval="1"]').getAttribute('aria-pressed')) === 'true');
+    await page.locator('.tl-presets button[data-interval="0"]').click();
+    check('Nhịp nhanh: bấm "Nối tiếp" thì nhịp = 0, thanh trượt và nút sáng theo', (await segRa()).interval === 0 && (await page.locator('#tl-interval').inputValue()) === '0' && (await page.locator('.tl-presets button[data-interval="0"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('.tl-presets button[data-interval="1"]').getAttribute('aria-pressed')) === 'false');
+    await page.locator('.tl-presets button[data-interval="0.5"]').click();
+    check('Nhịp nhanh: bấm "Tầng tầng" thì nhịp = 0,5', (await segRa()).interval === 0.5);
+    await page.locator('#tl-interval').fill('0.3');
+    check('Nhịp nhanh: kéo thanh sang giá trị khác thì không nút nào sáng', (await page.locator('.tl-presets button[aria-pressed="true"]').count()) === 0);
+    await page.locator('.tl-presets button[data-interval="1"]').click();
+    check('Nhịp nhanh: bấm "Đồng loạt" thì nhịp = 1 (trả lại cho các test sau)', (await segRa()).interval === 1);
+
+    // Shift + bấm ô cấu kiện: chọn cả khoảng
+    const memberBoxes = page.locator('#tl-members input[type=checkbox]');
+    const nBoxes = await memberBoxes.count();
+    if (nBoxes >= 3) {
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+      await memberBoxes.nth(0).click();
+      await memberBoxes.nth(nBoxes - 1).click({ modifiers: ['Shift'] });
+      check('Cấu kiện: Shift + bấm ô cuối chọn cả khoảng từ ô đầu đến ô cuối', (await segRa()).members.length === nBoxes, JSON.stringify((await segRa()).members));
+      await memberBoxes.nth(1).click({ modifiers: ['Shift'] });
+      check('Cấu kiện: Shift + bấm ô giữa (đang chọn) bỏ chọn khoảng từ ô cuối tới ô giữa', (await segRa()).members.length === 1, JSON.stringify((await segRa()).members));
+      // Thứ tự trong segment (như D5): theo thứ tự bấm chọn, ▲ ▼ và kéo thả để đổi, × để bỏ
+      const loadRa = async (members, sort) => {
+        await page.evaluate((a) => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+          { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: a.members, lane: 0, interval: 1, template: 'drop', sort: a.sort || 'order' }] }), { members, sort });
+        await page.waitForTimeout(150);
+        await page.locator('.tl-seg[data-id="ra"]').click();
+      };
+      const orderRows = async () => page.locator('#tl-order .tl-order-row').evaluateAll((els) => els.map((el) => Number(el.dataset.key)));
+      await loadRa([]);
+      await memberBoxes.nth(2).click();
+      await memberBoxes.nth(0).click();
+      const m1 = (await segRa()).members;
+      check('Thứ tự: tick ô thứ 3 rồi ô thứ 1 thì thứ tự chạy theo lần bấm (ô 3 trước)', m1.length === 2 && JSON.stringify(await orderRows()) === JSON.stringify(m1) && (await page.locator('#tl-order .tl-order-name').first().textContent()).startsWith('1. '), JSON.stringify(m1));
+      await page.locator('#tl-order .tl-order-row').first().locator('button[title="Xuống sau"]').click();
+      const m2 = (await segRa()).members;
+      check('Thứ tự: bấm ▼ ở dòng đầu thì đổi chỗ hai cấu kiện', JSON.stringify(m2) === JSON.stringify([m1[1], m1[0]]), JSON.stringify(m2));
+      await page.locator('#tl-order .tl-order-row').first().locator('button[title="Lên trước"]').isDisabled().then((d) => check('Thứ tự: dòng đầu không có ▲ (bị khóa)', d));
+      await page.locator('#tl-order .tl-order-row').first().locator('button[title="Bỏ khỏi segment"]').click();
+      check('Thứ tự: bấm × thì bỏ cấu kiện khỏi segment', JSON.stringify((await segRa()).members) === JSON.stringify([m1[0]]));
+      await loadRa([]);
+      await memberBoxes.nth(0).click();
+      await memberBoxes.nth(1).click();
+      await memberBoxes.nth(2).click();
+      const three = (await segRa()).members;
+      await page.locator('#tl-order .tl-order-row').nth(2).dragTo(page.locator('#tl-order .tl-order-row').first());
+      const dragged = (await segRa()).members;
+      check('Thứ tự: kéo dòng cuối lên dòng đầu thì cấu kiện cuối chạy đầu tiên', three.length === 3 && JSON.stringify(dragged) === JSON.stringify([three[2], three[0], three[1]]), JSON.stringify([three, dragged]));
+      await loadRa([m1[0]], 'x');
+      check('Thứ tự: đang sắp theo trục thì có ghi chú thứ tự danh sách không dùng', (await page.locator('#tl-order').textContent()).includes('chỉ dùng khi Sắp xếp là Theo danh sách'));
+      // Chọn trên 3D: bấm cấu kiện thì thêm, bấm lại thì bỏ
+      await page.selectOption('#viewpoint', (await page.locator('#viewpoint').inputValue()) === 'front_left' ? 'back_right' : 'front_left');
+      await page.waitForTimeout(100);
+      const clickPart = async (index, options) => {
+        const point = await page.evaluate((i) => window.VGD.__debug().screen[i], index);
+        const box = await page.locator('#view').boundingBox();
+        if (options && options.shift) await page.keyboard.down('Shift');
+        await page.mouse.click(box.x + point.x, box.y + point.y);
+        if (options && options.shift) await page.keyboard.up('Shift');
+        await page.waitForTimeout(80);
+      };
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+      check('Chọn trên 3D: mặc định tắt', (await page.locator('#tl-pick3d').getAttribute('aria-pressed')) === 'false');
+      await page.locator('#tl-pick3d').click();
+      check('Chọn trên 3D: bật thì nút sáng và khung 3D có hướng dẫn', (await page.locator('#tl-pick3d').getAttribute('aria-pressed')) === 'true' && (await page.locator('#view-msg').textContent()).includes('segment'));
+      await clickPart(0);
+      check('Chọn trên 3D: bấm một cấu kiện thì thêm vào segment', (await segRa()).members.length === 1, JSON.stringify((await segRa()).members));
+      await clickPart(1);
+      check('Chọn trên 3D: bấm cấu kiện thứ hai thì có hai', (await segRa()).members.length === 2);
+      await clickPart(0);
+      check('Chọn trên 3D: bấm lại cấu kiện đầu thì bỏ khỏi segment', (await segRa()).members.length === 1);
+      await page.locator('#tl-pick3d').click();
+      await clickPart(2);
+      check('Chọn trên 3D: tắt rồi thì bấm 3D không đổi segment', (await segRa()).members.length === 1);
+      // Như D5: chưa chọn segment, bấm thẻ kiểu thì tạo segment mới và vào chế độ Chọn cấu kiện (danh sách + nút Xong)
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] }));
+      await page.waitForTimeout(150);
+      await page.locator('#rtab-template').click();
+      check('Chọn cấu kiện: chưa chọn segment thì thẻ kiểu vẫn bấm được (để tạo mới)', !(await page.locator('[data-template="drop"]').isDisabled()) && await page.locator('#tpl-hint').isVisible());
+      await page.locator('[data-template="drop"]').click();
+      const eoSegs = async () => page.evaluate(() => window.VGD.__timeline().segments);
+      let eo = await eoSegs();
+      check('Chọn cấu kiện: bấm thẻ Rơi xuống tạo một segment mới kiểu đó, tên theo kiểu', eo.length === 1 && eo[0].template === 'drop' && eo[0].name === 'Rơi xuống' && eo[0].members.length === 0, JSON.stringify(eo));
+      check('Chọn cấu kiện: cột phải chỉ còn bảng chọn và nút Xong (ẩn tab và thuộc tính)', await page.locator('#edit-objects').isVisible() && await page.locator('#eo-done').isVisible() && await page.locator('#tl-inspector').isHidden() && await page.locator('#rtab-template').isHidden());
+      check('Chọn cấu kiện: khung 3D có hướng dẫn', (await page.locator('#view-msg').textContent()).includes('G: chọn cả nhóm'));
+      await clickPart(1);
+      eo = await eoSegs();
+      check('Chọn cấu kiện: bấm trên 3D thì thêm, danh sách bên phải có 1 dòng, cây tô dòng đó', eo[0].members.length === 1 && (await page.locator('#eo-order .tl-order-row').count()) === 1 && (await page.locator('#tree .row.in-seg').count()) === 1, JSON.stringify(eo[0].members));
+      await page.evaluate(() => [...document.querySelectorAll('#tree .name')].find((b) => b.textContent === 'Chân').click());
+      eo = await eoSegs();
+      check('Chọn cấu kiện: bấm tên trong cây Object thì thêm vào cuối', eo[0].members.length === 2 && eo[0].members[1] === 65, JSON.stringify(eo[0].members));
+      await page.mouse.move(5, 5);
+      await page.keyboard.press('g');
+      check('Chọn cấu kiện: phím G bật chọn cả nhóm', (await page.locator('#eo-group').getAttribute('aria-pressed')) === 'true');
+      await clickPart(0);
+      eo = await eoSegs();
+      check('Chọn cả nhóm: bấm một cấu kiện trong Tủ thì thêm mọi cấu kiện của Tủ (từng cái, như D5)', eo[0].members.length === 5 && [61, 62, 63, 64, 65].every((k) => eo[0].members.includes(k)), JSON.stringify(eo[0].members));
+      await clickPart(0);
+      eo = await eoSegs();
+      check('Chọn cả nhóm: bấm lại thì bỏ cả nhóm, còn Chân', JSON.stringify(eo[0].members) === '[65]', JSON.stringify(eo[0].members));
+      await page.keyboard.press('g');
+      await page.evaluate(() => [...document.querySelectorAll('#tree .name')].find((b) => b.textContent === 'Tủ').click());
+      eo = await eoSegs();
+      check('Chọn cấu kiện: bấm tên nhóm cha (không có số) trong cây thì thêm mọi cấu kiện bên trong', eo[0].members.length === 5, JSON.stringify(eo[0].members));
+      await page.keyboard.press('Control+z');
+      check('Chọn cấu kiện: Ctrl + Z hoàn tác lần chọn vừa rồi, vẫn ở chế độ chọn', JSON.stringify((await eoSegs())[0].members) === '[65]' && await page.locator('#edit-objects').isVisible());
+      await page.keyboard.press('Control+Shift+z');
+      check('Chọn cấu kiện: Ctrl + Shift + Z làm lại', (await eoSegs())[0].members.length === 5);
+      await page.keyboard.press('Enter');
+      check('Chọn cấu kiện: Enter = Xong, trở về bảng thuộc tính (tab Thiết lập), bỏ tô cây', await page.locator('#edit-objects').isHidden() && await page.locator('#tl-inspector').isVisible() && (await page.locator('#rtab-settings').getAttribute('aria-selected')) === 'true' && (await page.locator('#tree .row.in-seg').count()) === 0);
+      await page.locator('#tl-edit-objects').click();
+      check('Chọn cấu kiện: nút Sửa cấu kiện mở lại chế độ chọn', await page.locator('#edit-objects').isVisible() && (await page.locator('#tree .row.in-seg').count()) === 5);
+      await page.locator('#eo-done').click();
+      check('Chọn cấu kiện: nút Xong thoát chế độ chọn; bấm 3D không còn đổi segment', await page.locator('#edit-objects').isHidden());
+      await clickPart(1);
+      check('Chọn cấu kiện: sau Xong bấm 3D không đổi danh sách', (await eoSegs())[0].members.length === 5);
+      await page.locator('#tl-undo').click();
+      await page.locator('#tl-undo').click();
+      await page.locator('#tl-undo').click();
+      await page.locator('#tl-undo').click();
+      await page.locator('#tl-undo').click();
+      await page.locator('#tl-undo').click();
+      check('Chọn cấu kiện: tạo segment từ thẻ là một bước Hoàn tác (hoàn tác hết thì không còn segment)', (await eoSegs()).length === 0, JSON.stringify(await eoSegs()));
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+        { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'drop' }] }));
+      await page.waitForTimeout(150);
+      await page.locator('.tl-seg[data-id="ra"]').click();
+    }
+    // Mở cánh: xoay quanh bản lề
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'ra', name: 'Cánh', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'door_open' }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="ra"]').click();
+    check('Mở cánh: có thẻ "Mở cánh" sáng khi segment dùng mẫu này; ô bản lề, góc mở hiện ra (mặc định trái, 90)',
+      (await page.locator('[data-template="door_open"]').getAttribute('aria-pressed')) === 'true' && !(await page.locator('#tl-door-opts').isHidden()) &&
+      (await page.locator('#tl-hinge').inputValue()) === 'left' && (await page.locator('#tl-open-angle').inputValue()) === '90');
+    pz = await atSecond(0);
+    check('Mở cánh: lúc bắt đầu cánh còn đóng (không xoay, không dời), vẫn hiện', pz[0].visible && pz[0].rotation === 0 && pz[0].offset < 1e-6, JSON.stringify(pz[0]));
+    pz = await atSecond(1);
+    check('Mở cánh: giữa chừng cánh đã xoay và đổi vị trí quanh bản lề', pz[0].rotation !== 0 && pz[0].offset > 0.5 && pz[0].visible, JSON.stringify(pz[0]));
+    const midLeft = pz[0].rotation;
+    pz = await atSecond(2);
+    check('Mở cánh: hết segment cánh mở đúng 90 độ', Math.abs(Math.abs(pz[0].rotation) - Math.PI / 2) < 1e-3, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-hinge').selectOption('right');
+    pz = await atSecond(1);
+    check('Mở cánh: bản lề phải xoay ngược chiều với bản lề trái (cùng mở ra ngoài)', (await segRa()).hinge === 'right' && pz[0].rotation * midLeft < 0, JSON.stringify([pz[0].rotation, midLeft]));
+    await page.locator('#tl-open-flip').check();
+    pz = await atSecond(1);
+    check('Mở cánh: Mở vào trong đảo chiều xoay', (await segRa()).openFlip === true && pz[0].rotation * midLeft > 0, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-open-flip').uncheck();
+    await page.locator('#tl-open-angle').fill('120');
+    await page.locator('#tl-open-angle').press('Tab');
+    pz = await atSecond(2);
+    check('Mở cánh: góc mở 120 độ', (await segRa()).openAngle === 120 && Math.abs(Math.abs(pz[0].rotation) - 2 * Math.PI / 3) < 1e-3, JSON.stringify(pz[0].rotation));
+    await page.locator('#tl-open-angle').fill('400');
+    await page.locator('#tl-open-angle').press('Tab');
+    check('Mở cánh: góc ngoài 1 đến 180 bị từ chối, giữ 120', (await segRa()).openAngle === 120 && (await page.locator('#tl-open-angle').inputValue()) === '120');
+    await page.locator('#tl-hinge').selectOption('top');
+    pz = await atSecond(1);
+    check('Mở cánh: bản lề trên xoay quanh trục ngang', (await segRa()).hinge === 'top' && pz[0].axis !== 'z' && pz[0].rotation !== 0, JSON.stringify(pz[0]));
+    await page.locator('#rtab-template').click();
+    check('Mở cánh: nút Tháo dỡ chưa sáng với Mở cánh (đây là bản gốc)', (await page.locator('#tl-disassemble').getAttribute('aria-pressed')) === 'false');
+    await page.locator('#tl-disassemble').click();
+    await page.locator('#rtab-settings').click();
+    check('Mở cánh: nút Tháo dỡ đổi thành Đóng cánh (thẻ vẫn sáng)', (await segRa()).template === 'door_close' && (await page.locator('[data-template="door_open"]').getAttribute('aria-pressed')) === 'true');
+    pz = await atSecond(0);
+    check('Đóng cánh: lúc bắt đầu cánh đang mở', pz[0].rotation !== 0, JSON.stringify(pz[0]));
+    pz = await atSecond(2);
+    check('Đóng cánh: hết segment cánh đã đóng', Math.abs(pz[0].rotation) < 1e-6 && pz[0].offset < 1e-6, JSON.stringify(pz[0]));
+    await page.evaluate(() => window.VGD.reset());
+    pz = await pose();
+    check('Mở cánh: đặt lại thì mọi mảnh về chỗ cũ', pz.every((x) => x.rotation === 0 && x.offset < 1e-6));
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 'ra', name: 'Đáy', start: 0, duration: 2, members: [61], lane: 0, interval: 1, template: 'drop' }] }));
+    await page.waitForTimeout(150);
+    await page.locator('.tl-seg[data-id="ra"]').click();
 
     pz = await atSecond(2.15);
     check('Bounce: chưa bật thì không phình', pz[0].scale === 1);
@@ -2431,11 +2725,27 @@ function check(name, ok) {
     check('chẩn đoán: nút chạy mở lại sau khi xong và ô kết quả cho chọn chữ để sao chép', !(await page.locator('#probe-run').isDisabled()) && (await page.evaluate(() => getComputedStyle(document.getElementById('probe-out')).userSelect)) !== 'none');
     check('chẩn đoán: không ghi gì vào model (không gửi lệnh nào về Ruby)', !(await page.evaluate(() => window.__calls)).some((c) => /save|export/.test(c.name)));
 
+    {
+      // 20 nhóm: không còn cảnh báo quá 15 nhãn; Đề xuất thứ tự (chưa lưu) thì hết cảnh báo chưa có thứ tự
+      const many = Array.from({ length: 20 }, (_, i) => i);
+      await page.evaluate((m) => window.VGD.onTree({ nodes: m.map((i) => ({ key: 500 + i, name: 'Tấm ' + i, count: 1, ids: [500 + i], order: null, mixed: false, number: i + 1, children: [] })) }), many);
+      await page.evaluate((m) => window.VGD.onScene({ parts: m.map((i) => ({ id: 500 + i, name: 'Tấm ' + i, order: null, positions: [i * 10, 0, 0, i * 10 + 5, 0, 0, i * 10, 5, 0] })) }), many);
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [] }));
+      await page.waitForTimeout(100);
+      await page.evaluate(() => window.VGD.checkDiagram());
+      const before = await page.locator('#status').textContent();
+      check('kiểm tra: 20 nhóm chưa có thứ tự thì báo 20, không còn cảnh báo quá 15 nhãn', before.includes('20 nhóm chưa có thứ tự') && !before.includes('nhãn'), before);
+      await page.evaluate((m) => window.VGD.onSuggested({ changes: m.map((i) => ({ key: 500 + i, order: i + 1 })) }), many);
+      await page.waitForTimeout(100);
+      await page.evaluate(() => window.VGD.checkDiagram());
+      const after = await page.locator('#status').textContent();
+      check('kiểm tra: sau Đề xuất thứ tự (chưa lưu) thì không còn cảnh báo', after.includes('Không có cảnh báo'), after);
+    }
     // Màu, texture và pháp tuyến mượt từ SketchUp
     await page.evaluate(() => window.VGD.reset());
     const skinScene = (extra) => Object.assign({ truncated: false, materials: [
-      { color: [200, 30, 30], alpha: 1, texture: null },
-      { color: [120, 160, 200], alpha: 0.4, texture: null }], parts: [] }, extra);
+      { name: 'Gỗ đỏ', color: [200, 30, 30], alpha: 1, texture: null },
+      { name: 'Kính', color: [120, 160, 200], alpha: 0.4, texture: null }], parts: [] }, extra);
     const tri = (z) => [0, 0, z, 100, 0, z, 0, 100, z];
     const loadSkin = async () => {
       await page.evaluate((d) => window.VGD.onScene(d), skinScene({ parts: [
@@ -2475,6 +2785,121 @@ function check(name, ok) {
     await page.evaluate(() => { document.getElementById('options-box').open = true; });
     check('màu SketchUp: tắt rồi mở lại hộp thoại thì vẫn tắt (được nhớ), mọi mảnh về màu bảng màu', !(await page.locator('#skin').isChecked()) && (await skinInfo()).parts.every((p) => !p.multi));
     await page.locator('#skin').check();
+
+    // Tab Môi trường: ánh sáng và vật liệu cơ bản (lưu theo model, không sửa vật liệu SketchUp)
+    {
+      const envInfo = () => page.evaluate(() => window.VGD.__debug().env);
+      const lastUnsaved = async () => { const list = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'unsaved'); return list.length ? JSON.parse(list[list.length - 1].args[0]) : {}; };
+      const slide = (id, value) => page.evaluate(([i, v]) => { const el = document.getElementById(i); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, [id, value]);
+      await page.evaluate(() => { window.__calls = []; document.getElementById('options-box').open = false; });
+      await page.locator('#rtab-env').click();
+      check('môi trường: tab Môi trường hiện bảng ánh sáng và vật liệu, ẩn tab khác', await page.locator('#rpane-env').isVisible() && (await page.locator('#rtab-env').getAttribute('aria-selected')) === 'true');
+      let ev = await envInfo();
+      check('môi trường: mặc định độ sáng 0,7 / 0,75, không đổ bóng, nút Lưu tắt', Math.abs(ev.sun - 0.7) < 1e-6 && Math.abs(ev.ambient - 0.75) < 1e-6 && !ev.shadows && !ev.ground && await page.locator('#env-save').isDisabled(), JSON.stringify(ev));
+      await slide('env-sun', 1.5);
+      await slide('env-ambient', 0.3);
+      await slide('env-elevation', 90);
+      ev = await envInfo();
+      check('môi trường: kéo thanh trượt đổi độ sáng mặt trời và môi trường ngay', Math.abs(ev.sun - 1.5) < 1e-6 && Math.abs(ev.ambient - 0.3) < 1e-6, JSON.stringify(ev));
+      check('môi trường: độ cao 90° thì mặt trời chiếu thẳng từ trên xuống', ev.sunDir[2] > 0.999, JSON.stringify(ev.sunDir));
+      await slide('env-elevation', 30);
+      await slide('env-azimuth', 0);
+      ev = await envInfo();
+      check('môi trường: hướng 0°, cao 30° thì mặt trời nằm phía +X, nghiêng 30°', Math.abs(ev.sunDir[0] - Math.cos(Math.PI / 6)) < 1e-3 && Math.abs(ev.sunDir[1]) < 1e-3 && Math.abs(ev.sunDir[2] - 0.5) < 1e-3, JSON.stringify(ev.sunDir));
+      await page.waitForTimeout(400); // báo chưa lưu gửi sau 300 ms
+      check('môi trường: có thay đổi thì nút Lưu môi trường bật và báo chưa lưu khi đóng', !(await page.locator('#env-save').isDisabled()) && !!(await lastUnsaved()).env);
+      await page.locator('#env-shadows').click();
+      ev = await envInfo();
+      check('môi trường: bật Đổ bóng thì bộ vẽ đổ bóng, mặt nhận bóng hiện, mảnh đổ bóng', ev.shadows && ev.ground && ev.castShadow && (await page.locator('#env-shadows').getAttribute('aria-checked')) === 'true', JSON.stringify(ev));
+      check('bóng mềm: mặc định bật (lọc mềm, bản đồ bóng 4096)', ev.soft && ev.mapSize === 4096 && (await page.locator('#env-soft').getAttribute('aria-checked')) === 'true', JSON.stringify(ev));
+      await page.locator('#env-soft').click();
+      ev = await envInfo();
+      check('bóng mềm: tắt thì bóng thường (2048), bật lại thì về 4096', !ev.soft && ev.mapSize === 2048 && ev.saved.softShadows === false, JSON.stringify(ev));
+      await page.locator('#env-soft').click();
+      check('bóng mềm: bật lại', (await envInfo()).mapSize === 4096);
+      // Vật liệu: danh sách theo tên SketchUp, chỉnh độ bóng / kim loại / màu / trong suốt
+      check('vật liệu: danh sách có Gỗ đỏ và Kính', JSON.stringify(await page.locator('#env-mat option').evaluateAll((o) => o.map((x) => x.value))) === '["Gỗ đỏ","Kính"]');
+      check('vật liệu: ô màu lấy màu SketchUp (#c81e1e)', (await page.locator('#env-color').inputValue()) === '#c81e1e');
+      await slide('env-gloss', 0.8);
+      await slide('env-metal', 0.5);
+      sk = await skinInfo();
+      check('vật liệu: chỉnh độ bóng / kim loại thì vật liệu Gỗ đỏ thành loại PBR với độ nhám 0,2, kim loại 0,5', sk.parts[0].types[0] === 'MeshStandardMaterial' && Math.abs(sk.parts[0].roughness[0] - 0.2) < 1e-6 && Math.abs(sk.parts[0].metalness[0] - 0.5) < 1e-6, JSON.stringify(sk.parts[0]));
+      check('vật liệu: vật liệu khác (Kính) và phần chưa tô không đổi', sk.parts[1].types[1] === 'MeshLambertMaterial' && sk.parts[0].types[2] === 'MeshLambertMaterial', JSON.stringify(sk.parts[1].types));
+      await page.locator('#env-color').evaluate((el) => { el.value = '#00ff00'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+      sk = await skinInfo();
+      check('vật liệu: đổi màu thì mảnh đổi màu theo', sk.parts[0].colors[0] === 0x00ff00, JSON.stringify(sk.parts[0].colors));
+      check('vật liệu: tên trong danh sách đánh dấu (đã chỉnh)', /đã chỉnh/.test(await page.locator('#env-mat option[value="Gỗ đỏ"]').textContent()));
+      await page.selectOption('#env-mat', 'Kính');
+      check('vật liệu: chọn Kính thì độ trong suốt hiện 60 %', (await page.locator('#env-clear-value').textContent()).trim() === '60 %' && await page.locator('#env-mat-reset').isDisabled());
+      await slide('env-clear', 0);
+      sk = await skinInfo();
+      check('vật liệu: kéo trong suốt về 0 thì Kính đục hẳn', sk.parts[1].opacity[1] === 1 && sk.parts[1].transparent[1] === false, JSON.stringify(sk.parts[1]));
+      await page.locator('#env-mat-reset').click();
+      sk = await skinInfo();
+      check('vật liệu: Đặt lại thì Kính về trong suốt 0,4 như SketchUp', sk.parts[1].opacity[1] === 0.4);
+      // Bump và phát sáng (Gỗ đỏ: không có texture)
+      await page.selectOption('#env-mat', 'Gỗ đỏ');
+      await slide('env-bump', 0.6);
+      sk = await skinInfo();
+      check('bump: vật liệu không texture, nguồn Tự tạo từ texture thì chưa có bump và có lời nhắc chọn ảnh', sk.parts[0].bump[0] === null && sk.parts[0].normal[0] === null && await page.locator('#env-bump-note').isVisible(), JSON.stringify(sk.parts[0]));
+      check('bump: nguồn Tự tạo thì ẩn nút Chọn ảnh và ô cỡ ảnh', await page.locator('#env-bump-pick').isHidden() && await page.locator('#env-bump-size').isHidden());
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+      await page.selectOption('#env-bump-src', 'normal');
+      await page.setInputFiles('#env-bump-file', { name: 'da_normal.png', mimeType: 'image/png', buffer: png });
+      await page.waitForTimeout(300);
+      ev = await envInfo();
+      sk = await skinInfo();
+      const tweakNow = ev.saved.materials['Gỗ đỏ'];
+      check('bump: chọn ảnh Normal thì có ảnh, vật liệu dùng normalMap với độ gồ ghề đang đặt (0,6)', ev.images.length === 1 && tweakNow.bumpImage === ev.images[0] && tweakNow.bumpType === 'normal'
+        && Math.abs(sk.parts[0].normal[0] - 0.6) < 1e-6 && sk.parts[0].bump[0] === null, JSON.stringify([tweakNow, sk.parts[0].normal]));
+      let uvs = (await page.evaluate(() => window.VGD.__debug().uvs))[0];
+      check('bump: vật liệu không texture bọc ảnh kiểu hộp (tam giác Gỗ đỏ có uv theo mm / 600, tam giác chưa tô giữ 0)', !!uvs && Math.abs(Math.abs(uvs[2]) - 50 / 600) < 1e-4 && uvs.slice(6, 12).every((v) => v === 0), JSON.stringify(uvs));
+      check('bump: hiện ô Cỡ ảnh (mm) = 600 và tên ảnh', await page.locator('#env-bump-size').isVisible() && (await page.locator('#env-bump-size').inputValue()) === '600' && /đã có ảnh/.test(await page.locator('#env-bump-name').textContent()));
+      await page.fill('#env-bump-size', '300');
+      await page.locator('#env-bump-size').press('Enter');
+      uvs = (await page.evaluate(() => window.VGD.__debug().uvs))[0];
+      check('bump: cỡ ảnh 300 mm thì ảnh lặp dày gấp đôi', Math.abs(Math.abs(uvs[2]) - 50 / 300) < 1e-4, JSON.stringify(uvs.slice(0, 6)));
+      await slide('env-bump', -0.4);
+      sk = await skinInfo();
+      check('bump: kéo sang âm thì lõm (normalScale âm)', Math.abs(sk.parts[0].normal[0] + 0.4) < 1e-6);
+      await page.selectOption('#env-bump-src', 'height');
+      sk = await skinInfo();
+      check('bump: đổi sang Ảnh đen trắng thì dùng bumpMap, độ cao theo mm (-0,4 × 5)', Math.abs(sk.parts[0].bump[0] + 2) < 1e-6 && sk.parts[0].normal[0] === null, JSON.stringify(sk.parts[0].bump));
+      // Phát sáng
+      check('phát sáng: mặc định tắt, ẩn màu và cường độ', (await page.locator('#env-glow').getAttribute('aria-checked')) === 'false' && await page.locator('#env-glow-power').isHidden());
+      await page.locator('#env-glow').click();
+      sk = await skinInfo();
+      check('phát sáng: bật thì mặt tự sáng theo màu vật liệu, cường độ 1', sk.parts[0].emissive[0] === 0x00ff00 && sk.parts[0].emissiveIntensity[0] === 1 && await page.locator('#env-glow-power').isVisible(), JSON.stringify([sk.parts[0].emissive, sk.parts[0].emissiveIntensity]));
+      await slide('env-glow-power', 3);
+      await page.locator('#env-glow-color').evaluate((el) => { el.value = '#ffcc00'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+      sk = await skinInfo();
+      check('phát sáng: đổi cường độ 3 và màu vàng', sk.parts[0].emissiveIntensity[0] === 3 && sk.parts[0].emissive[0] === 0xffcc00);
+      await page.waitForTimeout(400);
+      const unsavedEnv = await lastUnsaved();
+      check('bump: báo chưa lưu gửi kèm ảnh bump đang dùng', !!unsavedEnv.env_images && Object.keys(unsavedEnv.env_images).length === 1 && /^data:image\/jpeg;base64,/.test(Object.values(unsavedEnv.env_images)[0]));
+      // Lưu
+      await page.locator('#env-save').click();
+      const saved = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_env').pop();
+      const savedEnv = saved ? JSON.parse(saved.args[0]).env : null;
+      check('môi trường: Lưu gửi kèm ảnh bump (chỉ ảnh đang dùng)', !!saved && Object.keys(JSON.parse(saved.args[0]).images).length === 1);
+      check('môi trường: Lưu gửi save_env có ánh sáng và vật liệu đã chỉnh (chỉ Gỗ đỏ)', !!savedEnv && savedEnv.shadows === true && savedEnv.sun === 1.5 && savedEnv.azimuth === 0
+        && JSON.stringify(Object.keys(savedEnv.materials)) === '["Gỗ đỏ"]' && savedEnv.materials['Gỗ đỏ'].color === '#00ff00', JSON.stringify(savedEnv));
+      await page.waitForTimeout(400);
+      check('môi trường: sau khi lưu thì nút Lưu tắt, không còn báo chưa lưu', await page.locator('#env-save').isDisabled() && !(await lastUnsaved()).env);
+      // Nhận từ model (mở lại): dữ liệu sai bị bỏ, phần đúng giữ
+      await page.evaluate(() => window.VGD.onEnv({ env: { azimuth: 90, elevation: 200, sun: 'x', shadows: false, materials: { 'Kính': { opacity: 1, color: 'đỏ' }, '': { color: '#ffffff' } } },
+        images: { b1: 'data:image/png;base64,AA', 'x y': 'data:image/png;base64,AA', b2: 'javascript:1' } }));
+      ev = await envInfo();
+      check('môi trường: nhận từ model thì giới hạn độ cao 90°, giá trị sai về mặc định, màu sai bị bỏ', ev.saved.azimuth === 90 && ev.saved.elevation === 90 && ev.saved.sun === 0.7 && !ev.shadows && !ev.ground
+        && JSON.stringify(ev.saved.materials) === '{"Kính":{"opacity":1}}' && JSON.stringify(ev.images) === '["b1"]', JSON.stringify(ev));
+      sk = await skinInfo();
+      check('môi trường: nhận từ model thì dựng lại vật liệu (Gỗ đỏ về màu gốc, Kính đục)', sk.parts[0].colors[0] === ((200 << 16) | (30 << 8) | 30) && sk.parts[1].opacity[1] === 1, JSON.stringify(sk.parts.map((p) => p.colors)));
+      await page.locator('#env-light-reset').click();
+      ev = await envInfo();
+      check('môi trường: Đặt lại ánh sáng về mặc định (giữ vật liệu)', ev.saved.azimuth === 297 && ev.saved.elevation === 53 && Object.keys(ev.saved.materials).length === 1);
+      await page.evaluate(() => window.VGD.onEnv({ env: null }));
+      await page.locator('#rtab-settings').click();
+    }
 
     // Pháp tuyến mượt: mặt cong dùng pháp tuyến SketchUp, mặt phẳng tự tính
     const curvedNormals = [0, 0, 1, 0.6, 0, 0.8, 0, 0.6, 0.8];
@@ -2642,9 +3067,6 @@ function check(name, ok) {
       return {
         overflowX: root.scrollWidth > innerWidth, overflowY: root.scrollHeight > innerHeight,
         tree: box('.tree-wrap').height, stage: box('.view-stage').height, stray: stray,
-        saveInSide: document.querySelector('.side').contains(document.getElementById('save')),
-        saveBelowTree: box('#save').top >= box('.tree-wrap').bottom - 1,
-        saveLeftOfView: box('#save').right <= box('.view').left + 1,
         footerInView: box('footer').bottom <= innerHeight + 1
       };
     });
@@ -2652,7 +3074,6 @@ function check(name, ok) {
     check('bố cục ' + tag + ': không tràn trang', !lay.overflowX && !lay.overflowY);
     check('bố cục ' + tag + ': danh sách cây còn đủ chỗ (>= 50 px) và khung 3D (>= 200 px)', lay.tree >= 50 && lay.stage >= 200);
     check('bố cục ' + tag + ': không điều khiển nào bị cắt mép' + (lay.stray.length ? ' (' + lay.stray.join(', ') + ')' : ''), lay.stray.length === 0);
-    check('bố cục ' + tag + ': Lưu thứ tự nằm dưới danh sách ở cột trái', lay.saveInSide && lay.saveBelowTree && lay.saveLeftOfView);
     check('bố cục ' + tag + ': chân cửa sổ nằm trong khung nhìn', lay.footerInView);
   }
 
@@ -2676,7 +3097,7 @@ function check(name, ok) {
         selectBg: style('#explode-dir', 'backgroundColor'), surface: probe('--vgd-surface'),
         bg: probe('--vgd-bg'), body: style('body', 'backgroundColor'),
         selectAppearance: style('#explode-dir', 'appearance'), checkAppearance: style('#explode-auto', 'appearance'),
-        saveBg: style('#save', 'backgroundColor'), accent: probe('--vgd-accent'),
+        saveBg: style('#tl-save', 'backgroundColor'), accent: probe('--vgd-accent'),
         quietBg: style('.toolbar button', 'backgroundColor'), elevated: probe('--vgd-elevated')
       };
     });
@@ -2783,13 +3204,13 @@ function check(name, ok) {
   // D) Thao tác cả nhóm: sao chép, dán, nhân bản, cắt, xóa, đổi mẫu hàng loạt
   await tlBlock('s2').click();
   await tlBlock('s3').click({ modifiers: ['Control'] });
-  await page.locator('#tl-copy').click();
-  await page.locator('#tl-paste').click();
+  await segKey('Control+c');
+  await segKey('Control+v');
   let list = await tlSegs();
   check('chọn nhiều: Sao chép rồi Dán nhóm thêm đúng 2 segment và chọn luôn hai bản mới', list.length === 5 && (await tlState()).selection.length === 2 && !(await tlState()).selection.includes('s2'));
-  await page.locator('#tl-dup').click();
+  await segKey('Control+d');
   check('chọn nhiều: Nhân bản nhóm thêm 2 segment nữa, không chồng nhau trên cùng làn', (await tlSegs()).length === 7 && (await tlSegs()).every((a, i, all) => all.every((b, j) => i >= j || a.lane !== b.lane || a.start + a.duration <= b.start + 1e-9 || b.start + b.duration <= a.start + 1e-9)));
-  await page.locator('#tl-del').click();
+  await segKey('Delete');
   check('chọn nhiều: Xóa nhóm bỏ đúng các segment đang chọn', (await tlSegs()).length === 5);
   await page.locator('#tl-undo').click();
   await page.locator('#tl-undo').click();
@@ -2803,48 +3224,9 @@ function check(name, ok) {
   check('chọn nhiều: đổi mẫu chuyển động áp dụng cho cả nhóm đang chọn, không đụng segment ngoài', tpl.find((x) => x.id === 's1').template === 'drop' && tpl.find((x) => x.id === 's2').template === 'drop' && tpl.find((x) => x.id === 's3').template !== 'drop');
   await page.locator('#tl-easing').selectOption('linear');
   check('chọn nhiều: đổi easing hàng loạt', (await tlSegs()).filter((x) => x.easing === 'linear').map((x) => x.id).sort().join() === 's1,s2');
-  await page.locator('#tl-del').click();
+  await segKey('Delete');
   await page.locator('#tl-undo').click();
 
-  // E) Kéo bước từ bảng Thứ tự lắp thả vào timeline
-  await page.locator('#tab-steps').click(); // thẻ bước nằm trong tab Thứ tự lắp
-  await load15([]);
-  check('bước: bảng Thứ tự lắp có đủ 3 thẻ bước kéo được', (await page.locator('.step-card[data-step] .step-head[draggable="true"]').count()) === 3);
-  const target = await lanesBox();
-  await page.locator('.step-card[data-step="1"] .step-head').dragTo(page.locator('#tl-lanes'), { targetPosition: { x: GUT + 10 * PX, y: 6 } });
-  list = await tlSegs();
-  check('kéo bước: thả Bước 2 lên timeline tạo một segment cho cả bước, đúng giây 10, làn 1, nhớ số bước', list.length === 1 && list[0].step === 2 && list[0].start === 10 && list[0].lane === 0 && list[0].members.join() === '62' && list[0].name === 'Bước 2', JSON.stringify(list));
-  check('kéo bước: segment mới được chọn và timeline đánh dấu chưa lưu', (await tlState()).selection.join() === list[0].id && (await tlState()).dirty);
-  await page.locator('.step-card[data-step="2"] .step-head').dragTo(page.locator('#tl-lanes'), { targetPosition: { x: GUT + 11 * PX, y: 6 } });
-  list = await tlSegs();
-  check('kéo bước: thả vào chỗ đã có segment thì tự sang làn trống, không bị từ chối', list.length === 2 && list[1].lane === 1 && list[1].start === 11 && list[1].step === 3);
-  await page.locator('.step-card[data-step="0"] .step-to-timeline').click();
-  list = await tlSegs();
-  check('nút "→ TL": đưa cả bước vào cuối timeline (không cần kéo thả)', list.length === 3 && list[2].step === 1 && list[2].start >= 13 && list[2].lane === 0, JSON.stringify(list.map((x) => [x.step, x.start, x.lane])));
-  await page.locator('#tl-save').click();
-  const saved = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_segments').pop());
-  const savedRows = JSON.parse(typeof saved.args[0] === 'string' ? saved.args[0] : JSON.stringify(saved.args[0])).segments;
-  check('lưu: số bước của segment được gửi sang Ruby để lưu cùng segment', savedRows.map((x) => x.step).sort().join() === '1,2,3', JSON.stringify(savedRows.map((x) => x.step)));
-
-  // F) Lệch thứ tự lắp và nút Cập nhật từ thứ tự
-  check('lệch thứ tự: ban đầu timeline khớp bảng nên nút Cập nhật từ thứ tự bị khóa', await page.locator('#tl-sync').isDisabled() && (await page.locator('.tl-seg.stale').count()) === 0);
-  const swapped = [
-    { key: 61, name: 'Đáy', count: 1, ids: [61], order: 2, mixed: false, number: 2, children: [] },
-    { key: 62, name: 'Hông', count: 1, ids: [62], order: 1, mixed: false, number: 1, children: [] },
-    { key: 63, name: 'Nóc', count: 1, ids: [63], order: 3, mixed: false, number: 3, children: [] }
-  ];
-  await page.evaluate((d) => window.VGD.onTree({ nodes: d }), swapped);
-  await page.waitForTimeout(150);
-  check('lệch thứ tự: đổi thứ tự lắp (Đáy ↔ Hông) thì 3 segment bước 1 và 2 bị đánh dấu lệch và nút Cập nhật bật', (await page.locator('.tl-seg.stale').count()) === 2 && !(await page.locator('#tl-sync').isDisabled()) && (await page.locator('#tl-sync').textContent()).includes('(2)'), await page.locator('#tl-sync').textContent());
-  const before15 = await tlSegs();
-  await page.locator('#tl-sync').click();
-  list = await tlSegs();
-  const st1 = list.find((x) => x.step === 1);
-  const st2 = list.find((x) => x.step === 2);
-  check('cập nhật từ thứ tự: segment bước 1 lấy cấu kiện mới (Hông), bước 2 lấy Đáy; thời gian, làn, tên giữ nguyên', st1.members.join() === '62' && st2.members.join() === '61' && st1.start === before15.find((x) => x.step === 1).start && st2.lane === before15.find((x) => x.step === 2).lane && st2.name === 'Bước 2');
-  check('cập nhật từ thứ tự: xong thì hết đánh dấu lệch, nút khóa lại', (await page.locator('.tl-seg.stale').count()) === 0 && (await page.locator('#tl-sync').isDisabled()));
-  await page.locator('#tl-undo').click();
-  check('cập nhật từ thứ tự: Hoàn tác được', (await tlSegs()).find((x) => x.step === 1).members.join() === '61' && (await page.locator('.tl-seg.stale').count()) === 2);
   await page.setViewportSize({ width: 980, height: 760 });
   await page.waitForTimeout(250);
   }
@@ -3114,14 +3496,72 @@ function check(name, ok) {
   pr = await pane();
   check('cột phải: bấm tab Animation thì hiện bảng kiểu animation, ẩn Thiết lập', pr.template && !pr.settings && pr.tSel === 'true' && await page.locator('#tl-templates').isVisible() && !(await page.locator('#tl-inspector').isVisible()));
   const cards = await page.locator('#tl-templates button').evaluateAll((els) => els.map((el) => ({ t: el.dataset.template, svg: !!el.querySelector('svg.tpl-ico'), label: el.textContent.trim(), left: Math.round(el.getBoundingClientRect().left), w: Math.round(el.getBoundingClientRect().width), disabled: el.disabled })));
-  check('animation: 13 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 13 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
-  check('animation: chưa chọn segment thì thẻ bị khóa và hiện hướng dẫn', cards.every((c) => c.disabled) && await page.locator('#tpl-hint').isVisible());
+  check('animation: 13 thẻ kiểu, mỗi thẻ có hình minh họa và tên, xếp hai cột', cards.length === 16 && cards.every((c) => c.svg && c.label.length > 3) && new Set(cards.map((c) => c.left)).size === 2 && cards.every((c) => c.w > 60), JSON.stringify(cards.map((c) => [c.t, c.left, c.w])));
+  check('animation: chưa chọn segment thì thẻ vẫn bấm được (bấm là tạo segment mới, như D5) và hiện hướng dẫn', cards.every((c) => !c.disabled) && await page.locator('#tpl-hint').isVisible());
   await page.locator('#rtab-settings').click();
   await tlBlock16('r1').click();
   await page.locator('#rtab-template').click();
-  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 13 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
+  check('animation: chọn segment thì thẻ bấm được, "Theo Tách rời" đang chọn, hướng dẫn ẩn', (await page.locator('#tl-templates button:enabled').count()) === 16 && (await page.locator('[data-template="part"]').getAttribute('aria-pressed')) === 'true' && await page.locator('#tpl-hint').isHidden());
   await page.locator('[data-template="fly_in"]').click();
-  check('animation: bấm thẻ Bay vào thì segment đổi mẫu và thẻ đó sáng lên', (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'r1').template)) === 'fly_in' && (await page.locator('[data-template="fly_in"]').getAttribute('aria-pressed')) === 'true');
+  check('animation: bấm thẻ Gom vào thì segment đổi mẫu và thẻ đó sáng lên', (await page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'r1').template)) === 'fly_in' && (await page.locator('[data-template="fly_in"]').getAttribute('aria-pressed')) === 'true');
+  check('animation: thẻ Gom vào / Nổ ra là Implode / Explode của D5', (await page.locator('[data-template="fly_in"]').textContent()).trim() === 'Gom vào' && (await page.locator('[data-template="fly_out"]').textContent()).trim() === 'Nổ ra');
+  await page.locator('[data-template="fly_to"]').click();
+  const r1Seg = async () => page.evaluate(() => window.VGD.__timeline().segments.find((x) => x.id === 'r1'));
+  check('Bay vào (Fly in của D5): bấm thẻ thì mẫu fly_to, chỉ thẻ đó sáng (không sáng Bay ra)', (await r1Seg()).template === 'fly_to' && (await page.locator('[data-template="fly_to"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-template="fly_to_out"]').getAttribute('aria-pressed')) === 'false');
+  await page.locator('[data-template="fly_to_out"]').click();
+  check('Bay ra: bấm thẻ thì chỉ thẻ Bay ra sáng', (await r1Seg()).template === 'fly_to_out' && (await page.locator('[data-template="fly_to"]').getAttribute('aria-pressed')) === 'false' && (await page.locator('[data-template="fly_to_out"]').getAttribute('aria-pressed')) === 'true');
+  await page.locator('[data-template="fly_to"]').click();
+  await page.locator('#rtab-settings').click();
+  check('Bay vào: tab Thiết lập có mục Hướng (mặc định Trái), mẫu khác thì ẩn', await page.locator('#tl-fly-opts').isVisible() && (await page.locator('#tl-fly-dir').inputValue()) === 'left');
+  await page.selectOption('#tl-fly-dir', 'up');
+  check('Bay vào: chọn hướng Trên thì ghi vào segment', (await r1Seg()).flyDir === 'up');
+  await page.locator('#rtab-template').click();
+  await page.locator('[data-template="fly_in"]').click();
+  await page.locator('#rtab-settings').click();
+  check('Bay vào: đổi sang Gom vào thì mục Hướng ẩn', await page.locator('#tl-fly-opts').isHidden());
+
+  // Đợt 3: cột phải và bảng segment kiểu D5.
+  check('cột phải: hai tab tên Mẫu và Thuộc tính', (await page.locator('#rtab-template').textContent()).trim() === 'Mẫu' && (await page.locator('#rtab-settings').textContent()).trim() === 'Thuộc tính');
+  const heads = await page.locator('#tl-form .tl-head').allTextContents();
+  check('bảng segment: thứ tự D5 (Tên, Kiểu, Easing, Xem riêng, rồi nhóm Thuộc tính, Hiệu ứng, cuối là Thời gian gập được)', heads.join('|') === 'Thuộc tính|Hiệu ứng' && await page.locator('#tl-kind').isVisible() && await page.locator('#tl-preview').isVisible() &&
+    await page.evaluate(() => { const f = document.getElementById('tl-form'); const kids = Array.from(f.children); const at = (sel) => kids.indexOf(f.querySelector(sel).closest('#tl-form > *')); return at('#tl-name') < at('#tl-kind') && at('#tl-kind') < at('#tl-easing') && at('#tl-easing') < at('.tl-head') && at('.tl-members') < at('#tl-rotate') && at('#tl-rotate') < at('#tl-time') && kids[kids.length - 1].id === 'tl-time'; }));
+  check('bảng segment: Bắt đầu, Thời lượng, Làn, Mỗi vật, Cách nhau nằm trong mục Thời gian (mở sẵn)', await page.evaluate(() => ['tl-start', 'tl-duration', 'tl-lane', 'tl-each', 'tl-stagger'].every((id) => document.getElementById(id).closest('#tl-time')) && document.getElementById('tl-time').open));
+  check('bảng segment: ô Kiểu cho biết kiểu đang dùng (Gom vào)', (await page.locator('#tl-kind').inputValue()) === 'fly_in' && (await page.locator('#tl-kind option').count()) === 16);
+  await page.selectOption('#tl-kind', 'drop');
+  check('bảng segment: đổi ô Kiểu thì segment đổi mẫu và thẻ ở tab Mẫu sáng theo', (await r1Seg()).template === 'drop' && (await page.locator('[data-template="drop"]').getAttribute('aria-pressed')) === 'true');
+  check('Nảy khi chạm: có ô Nảy và Phình, Rơi xuống bật được Nảy', await page.locator('#tl-land').isEnabled() && !(await page.locator('#tl-land').isChecked()) && (await page.locator('label:has(#tl-bounce)').textContent()).includes('Phình'));
+  await page.locator('#tl-land').check();
+  check('Nảy khi chạm: bật thì ghi land vào segment, khóa Easing (đường nảy thay easing)', (await r1Seg()).land === true && await page.locator('#tl-easing').isDisabled());
+  await page.selectOption('#tl-kind', 'pop_in');
+  check('Nảy khi chạm: mẫu Phóng vào (không bay) thì ô Nảy bị khóa, Easing mở lại', await page.locator('#tl-land').isDisabled() && await page.locator('#tl-easing').isEnabled());
+  await page.selectOption('#tl-kind', 'drop');
+  await page.locator('#tl-land').uncheck();
+  check('Nảy khi chạm: tắt thì land về false, Easing mở lại', (await r1Seg()).land === false && await page.locator('#tl-easing').isEnabled());
+  await page.selectOption('#tl-kind', 'fly_in');
+  await page.locator('#tl-preview').click();
+  await page.waitForTimeout(100);
+  check('Xem riêng: bấm thì chạy riêng segment (Solo), nút đổi thành Dừng xem', (await page.evaluate(() => window.VGD.__timeline().clock.solo)) === 'r1' && (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#tl-preview').click();
+  check('Xem riêng: bấm lại thì dừng', (await page.locator('#tl-preview').getAttribute('aria-pressed')) === 'false');
+  await page.locator('#tl-time summary').click();
+  await page.waitForFunction(() => { try { return JSON.parse(localStorage.getItem('vgd.diagram.fold')).seg_time === false; } catch (e) { return false; } }, null, { timeout: 2000 }).catch(() => {}); // sự kiện toggle chạy sau, không cùng lượt với cú bấm
+  check('Thời gian: bấm tiêu đề thì gập, nhớ trong khóa fold', !(await page.evaluate(() => document.getElementById('tl-time').open)) && (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.diagram.fold')).seg_time)) === false);
+  await page.locator('#tl-time summary').click();
+  const laneBox = await page.locator('#tl-lanes').boundingBox();
+  await page.mouse.click(laneBox.x + laneBox.width - 15, laneBox.y + 8);
+  pr = await pane();
+  check('cột phải: bỏ chọn segment thì tự về tab Mẫu (như D5)', (await page.evaluate(() => window.VGD.__timeline().selection.length)) === 0 && pr.template && pr.tSel === 'true');
+  await tlBlock16('r1').click();
+  pr = await pane();
+  check('cột phải: chọn segment thì tự sang tab Thuộc tính', pr.settings && pr.sSel === 'true' && await page.locator('#tl-form').isVisible());
+  check('Tách rời: là mục gập riêng dưới hai tab, luôn thấy', await page.locator('#explode-box').isVisible() && (await page.evaluate(() => document.getElementById('explode-box').parentElement.classList.contains('props'))));
+  await page.locator('#rtab-template').click();
+  await page.locator('[data-template="drop"]').hover();
+  const animIn = await page.evaluate(() => getComputedStyle(document.querySelector('[data-template="drop"] .tpl-ico .b')).animationName);
+  await page.locator('[data-template="ascend"]').hover();
+  const animOut = await page.evaluate(() => getComputedStyle(document.querySelector('[data-template="ascend"] .tpl-ico .b')).animationName);
+  const animIdle = await page.evaluate(() => getComputedStyle(document.querySelector('[data-template="drop"] .tpl-ico .b')).animationName);
+  check('thẻ mẫu: rê chuột thì hình chạy (mẫu vào chạy tới chỗ lắp, mẫu ra chạy ngược), rời chuột thì đứng yên', animIn === 'tpl-in' && animOut === 'tpl-out' && animIdle === 'none', [animIn, animOut, animIdle].join(','));
   await page.locator('#rtab-settings').click();
 
   // Export nhỏ ở góc dưới bên phải
@@ -3178,8 +3618,9 @@ function check(name, ok) {
   // đang ở ô chọn: Space dành cho ô chọn
   await page.locator('#tl-easing').focus();
   await page.keyboard.press('Space');
-  check('Space: đang ở ô chọn thì không phát', !(await running()));
-  await page.keyboard.press('Escape');
+  check('Space: đang ở ô chọn vẫn phát (chỉ trừ khi gõ chữ)', await running());
+  await page.keyboard.press('Space');
+  check('Space: ở ô chọn bấm lần nữa thì dừng', !(await running()));
   await page.locator('#tl-easing').blur();
   await page.keyboard.press('Control+Space');
   check('Space: Ctrl + Space không phát', !(await running()));
@@ -3244,6 +3685,12 @@ function check(name, ok) {
     await page.locator('#tl-shot-undo').click();
     st = await sc();
     check('Hoàn tác (làn Scene): bỏ cả scene và shot vừa thêm', st.scenes.length === 1 && st.shots.length === 1 && (await page.locator('.tl-shot').count()) === 1);
+    await segKey('Control+Shift+z');
+    st = await sc();
+    check('Ctrl + Shift + Z (chế độ Scene): làm lại scene và shot vừa hoàn tác', st.scenes.length === 2 && st.shots.length === 2);
+    await segKey('Control+z');
+    st = await sc();
+    check('Ctrl + Z (chế độ Scene): hoàn tác bằng phím', st.scenes.length === 1 && st.shots.length === 1);
     await page.keyboard.press('Alt+c');
     await page.locator('#tree .eye[data-key="72"]').click();
     await orbit(-60, 40);
@@ -3296,6 +3743,17 @@ function check(name, ok) {
     check('phát: đang chạy theo timeline (chỉ có shot) và camera đứng ở scene cuối', (await tl()).clock.running === true && (await sc()).override === true);
     await page.waitForTimeout(1500);
     check('phát: hết timeline (giây 12) thì dừng', !(await tl()).clock.running && (await tl()).clock.t === 12);
+
+    // Camera tự do khi phát (Free Camera Playback của D5)
+    check('Camera tự do: nút cạnh thanh phát, mặc định tắt', await page.locator('#tp-free').isVisible() && (await page.locator('#tp-free').getAttribute('aria-pressed')) === 'false' && (await tl()).free === false);
+    await page.locator('#tp-free').click();
+    await seekTo(1);
+    check('Camera tự do: bật thì tua về giây 1 camera KHÔNG nhảy về scene đầu (vẫn ở góc cũ), ẩn / hiện vẫn theo shot', (await tl()).free === true && (await page.locator('#tp-free').getAttribute('aria-pressed')) === 'true' &&
+      !near(await camPos(), expectPos(st.scenes[0])) && near(await camPos(), expectPos(st.scenes[2])) && (await sc()).override === true);
+    check('Camera tự do: nhớ trong khóa fold', (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.diagram.fold')).free_camera)) === true);
+    await page.locator('#tp-free').click();
+    await seekTo(1);
+    check('Camera tự do: tắt thì camera lại chạy theo shot', near(await camPos(), expectPos(st.scenes[0])));
 
     // Sửa shot ở khung thuộc tính
     await page.locator('.tl-shot').nth(1).click();
@@ -3384,7 +3842,7 @@ function check(name, ok) {
 
     let sp = null;
     // Pop In / Pop Out và Ease In (beta.23)
-    check('Pop: tab Animation có thêm hai thẻ Phóng vào (Pop In) và Thu ra (Pop Out), tổng 13 thẻ, mỗi thẻ có hình', (await page.locator('#tl-templates button').count()) === 13 && (await page.locator('[data-template="pop_in"] svg.tpl-ico').count()) === 1 && (await page.locator('[data-template="pop_out"] svg.tpl-ico').count()) === 1);
+    check('Pop: tab Animation có thêm hai thẻ Phóng vào (Pop In) và Thu ra (Pop Out), tổng 16 thẻ, mỗi thẻ có hình', (await page.locator('#tl-templates button').count()) === 16 && (await page.locator('[data-template="pop_in"] svg.tpl-ico').count()) === 1 && (await page.locator('[data-template="pop_out"] svg.tpl-ico').count()) === 1);
     if ((await sc()).mode === 'scene') await page.locator('#tl-mode').click();
     await page.locator('.tl-seg').first().click();
     await tplClick('pop_in');
@@ -3552,6 +4010,82 @@ function check(name, ok) {
     check('easing camera: Lưu scene gửi easing của từng shot sang Ruby', bodyEase.shots.map((x) => x.ease).join() === 'ease_in_out,linear,ease_in_out');
     await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
     await page.waitForTimeout(100);
+
+    // Camera chuyển động theo mẫu (Camera Movement của D5)
+    if ((await sc()).mode !== 'scene') await page.locator('#tl-mode').click();
+    await page.locator('.tl-shot').nth(1).click();
+    check('camera chuyển động: bảng shot có ô Chuyển động camera, mặc định Đứng yên', (await page.locator('#shot-motion').inputValue()) === 'none');
+    await page.locator('#rtab-template').click();
+    check('camera chuyển động: tab Mẫu có 7 thẻ Camera, thẻ Đứng yên đang sáng', (await page.locator('#cam-templates button').count()) === 7 && (await page.locator('[data-motion="none"]').getAttribute('aria-pressed')) === 'true');
+    await page.locator('[data-motion="orbit_left"]').click();
+    check('camera chuyển động: đang chọn shot thì bấm Quay trái đặt cho shot đó, thẻ sáng, ô chọn đổi theo', (await sc()).shots[1].motion === 'orbit_left' && (await page.locator('[data-motion="orbit_left"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('#shot-motion').inputValue()) === 'orbit_left');
+    await page.locator('#tl-shot-undo').click();
+    check('camera chuyển động: Hoàn tác trả về Đứng yên', (await sc()).shots[1].motion === 'none');
+    await page.locator('#tl-mode').click(); // về chế độ Animation: không có shot đang chọn
+    const shotCount = (await sc()).shots.length;
+    await page.locator('#rtab-template').click();
+    await page.locator('[data-motion="push_in"]').click();
+    const madeCam = await sc();
+    check('camera chuyển động: chưa chọn shot thì bấm Tiến lại gần lưu góc đang xem thành shot mới có chuyển động đó, chuyển sang chế độ Scene', madeCam.shots.length === shotCount + 1 && madeCam.shots[madeCam.shots.length - 1].motion === 'push_in' && madeCam.mode === 'scene');
+    await page.evaluate(() => window.__calls = []);
+    await page.locator('#tl-shot-save').click();
+    const savedCam = await page.evaluate(() => window.__calls.filter((c) => c.name === 'save_scenes').pop());
+    const bodyCam = JSON.parse(typeof savedCam.args[0] === 'string' ? savedCam.args[0] : JSON.stringify(savedCam.args[0]));
+    check('camera chuyển động: Lưu scene gửi chuyển động của từng shot sang Ruby', bodyCam.shots[bodyCam.shots.length - 1].motion === 'push_in' && bodyCam.shots[0].motion === 'none');
+    await page.locator('#tl-shot-undo').click();
+    check('camera chuyển động: Hoàn tác bỏ cả scene và shot mới (một bước)', (await sc()).shots.length === shotCount);
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+    await page.waitForTimeout(100);
+
+    // Nhiều Clip (như D5): mỗi clip segment và shot riêng, dùng chung scene
+    if ((await sc()).mode === 'scene') await page.locator('#tl-mode').click();
+    check('clip: dữ liệu chưa có clip thì chỉ có Clip 1', (await page.locator('#tl-clip option').count()) === 1 && (await page.locator('#tl-clip option').first().textContent()) === 'Clip 1');
+    await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [
+      { id: 's1', name: 'Toàn bộ', start: 0, duration: 1, members: [], lane: 0 },
+      { id: 's1', name: 'Chỉ cánh', start: 0, duration: 2, members: [], lane: 0, clip: 'c2' }] }));
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, clips: [{ id: 'c1', name: 'Toàn cảnh' }, { id: 'c2', name: 'Cận cảnh' }], missing: 0 }), body);
+    await page.waitForTimeout(100);
+    const clipOpts = await page.locator('#tl-clip option').allTextContents();
+    check('clip: đọc danh sách clip từ model, mở clip đầu', clipOpts.join() === 'Toàn cảnh,Cận cảnh' && (await sc()).clip === 'c1');
+    check('clip: timeline chỉ hiện segment và shot của clip đang mở', (await tl()).segments.map((x) => x.name).join() === 'Toàn bộ' && (await tl()).segmentsAll.length === 2 && (await sc()).shots.length === body.shots.length);
+    await page.locator('#tl-clip').selectOption('c2');
+    check('clip: đổi sang Cận cảnh thì thấy segment của nó, làn shot trống, lịch sử Hoàn tác xóa', (await tl()).segments.map((x) => x.name).join() === 'Chỉ cánh' && (await sc()).shots.length === 0 && (await tl()).undo === 0 && (await sc()).shotsAll.length === body.shots.length);
+    await page.locator('#tl-clip-more').click();
+    check('clip: nút ⋯ mở menu 4 mục', await page.locator('#clip-menu').isVisible() && (await page.locator('#clip-menu button').count()) === 4);
+    await page.locator('#clip-menu [data-act="add"]').click();
+    check('clip: Clip mới thêm clip thứ ba trống và mở nó, scene chưa lưu', (await page.locator('#tl-clip option').count()) === 3 && (await sc()).clip === 'c3' && (await tl()).segments.length === 0 && (await sc()).dirty === true);
+    await page.locator('#tl-clip-more').click();
+    await page.locator('#clip-menu [data-act="rename"]').click();
+    check('clip: Đổi tên hiện ô nhập thay ô chọn', await page.locator('#tl-clip-name').isVisible() && !(await page.locator('#tl-clip').isVisible()));
+    await page.locator('#tl-clip-name').fill('Phim chậm');
+    await page.locator('#tl-clip-name').press('Enter');
+    check('clip: Enter lưu tên mới', (await page.locator('#tl-clip option:checked').textContent()) === 'Phim chậm' && await page.locator('#tl-clip').isVisible());
+    await page.locator('#tl-clip-more').click();
+    await page.locator('#clip-menu [data-act="del"]').click();
+    check('clip: Xóa bấm lần đầu chỉ hỏi lại, chưa xóa', (await page.locator('#clip-menu [data-act="del"]').textContent()).indexOf('Bấm lại') === 0 && await page.locator('#clip-menu').isVisible() && (await sc()).clips.length === 3);
+    await page.locator('#clip-menu [data-act="del"]').click();
+    check('clip: bấm lại thì xóa, mở clip liền trước', (await sc()).clips.map((x) => x.id).join() === 'c1,c2' && (await sc()).clip === 'c2' && await page.locator('#clip-menu').isHidden());
+    await page.evaluate(() => { window.__calls = []; });
+    await page.locator('#tl-clip-more').click();
+    await page.locator('#clip-menu [data-act="dup"]').click();
+    check('clip: Nhân bản chép segment sang clip mới, chuyển động chưa lưu', (await sc()).clip === 'c3' && (await tl()).segments.map((x) => x.name).join() === 'Chỉ cánh' && (await tl()).dirty === true);
+    await page.waitForTimeout(450);
+    const unsavedClip = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'unsaved').pop();
+    const unsavedBody = unsavedClip ? JSON.parse(unsavedClip.args[0]) : null;
+    check('clip: hỏi lưu khi đóng gửi đủ mọi clip (kể cả khi lịch sử Hoàn tác đã xóa lúc đổi clip)', !!unsavedBody && unsavedBody.segments.length === 3 && unsavedBody.scenes.clips.length === 3);
+    await page.locator('#tl-save').click();
+    const segSavedClip = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_segments').pop();
+    const segBody = JSON.parse(segSavedClip.args[0]);
+    check('clip: Lưu chuyển động gửi segment của mọi clip, mỗi cái ghi clip của nó', segBody.segments.map((x) => x.clip).sort().join() === 'c1,c2,c3');
+    await page.locator('#tl-mode').click();
+    await page.locator('#tl-shot-save').click();
+    const scSavedClip = (await page.evaluate(() => window.__calls)).filter((c) => c.name === 'save_scenes').pop();
+    const scBody = JSON.parse(scSavedClip.args[0]);
+    check('clip: Lưu scene gửi danh sách clip và shot của mọi clip', scBody.clips.map((x) => x.name).join() === 'Toàn cảnh,Cận cảnh,Cận cảnh (bản sao)' && scBody.shots.length === body.shots.length && scBody.shots.every((x) => x.clip === 'c1'));
+    await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));
+    await page.evaluate((b) => window.VGD.onScenes({ scenes: b.scenes, shots: b.shots, missing: 0 }), body);
+    await page.waitForTimeout(100);
+    check('clip: đọc lại dữ liệu cũ (không có clip) thì về Clip 1 với đủ shot', (await sc()).clip === 'c1' && (await sc()).clips.length === 1 && (await sc()).shots.length === body.shots.length);
 
     // Video: camera theo shot và nhóm ẩn theo shot (cắt cứng khi shot 3 bắt đầu); quay thời gian thực nên chờ đủ độ dài timeline
     await page.evaluate(() => window.VGD.onSegments({ segments: [], stored: true, missing: 0 }));

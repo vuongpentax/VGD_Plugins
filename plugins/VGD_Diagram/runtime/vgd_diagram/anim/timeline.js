@@ -125,13 +125,14 @@
     if (!seg) return refused('Không tìm thấy segment.');
     if (!Object.prototype.hasOwnProperty.call(S.TEMPLATES, template)) return refused('Mẫu chuyển động không có trong danh sách.');
     var out = S.TEMPLATES[template].out;
+    var hinge = S.TEMPLATES[template].dir === 'hinge'; // cánh cửa luôn hiện cả trước và sau khi chuyển động
     return { ok: true, reason: '', segments: segments.map(function (s) {
-      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, visibility: { beforeStart: out, afterEnd: s.visibility.afterEnd } })) : s;
+      return s.id === id ? S.normalize(Object.assign({}, s, { template: template, name: S.autoName(s, template), visibility: { beforeStart: out || hinge, afterEnd: hinge ? true : s.visibility.afterEnd } })) : s;
     }) };
   }
 
   // Đổi nhịp, easing, cách sắp xếp, đảo chiều, khoảng cách bay (mm, null = tự tính), ẩn / hiện trước và sau.
-  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, bounce}.
+  // patch chỉ chứa các trường cần đổi: {interval, easing, sort, reverse, distance, beforeStart, afterEnd, rotate, rotateAxis, rotateAngle (độ, null = tự động), rotateRandom, bounce, land}.
   // Giá trị sai bị từ chối (không âm thầm đưa về mặc định như normalize), để giao diện báo được.
   function setMotion(segments, id, patch) {
     var seg = find(segments, id);
@@ -166,12 +167,42 @@
       if (typeof patch.reverse !== 'boolean') return refused('Đảo chiều phải là bật hoặc tắt.');
       next.reverse = patch.reverse;
     }
-    var flags = ['rotate', 'bounce'];
+    var flags = ['rotate', 'bounce', 'land'];
     for (var f = 0; f < flags.length; f++) {
       if (flags[f] in patch) {
         if (typeof patch[flags[f]] !== 'boolean') return refused('Rotate và Bounce phải là bật hoặc tắt.');
         next[flags[f]] = patch[flags[f]];
       }
+    }
+    if ('rotateAxis' in patch) {
+      if (S.ROTATE_AXES.indexOf(patch.rotateAxis) === -1) return refused('Trục xoay phải là x, y hoặc z.');
+      next.rotateAxis = patch.rotateAxis;
+    }
+    if ('rotateAngle' in patch) {
+      var angle = patch.rotateAngle;
+      if (angle !== null && !(typeof angle === 'number' && isFinite(angle) && angle >= 1 && angle <= 360)) return refused('Góc xoay phải từ 1 đến 360 độ (hoặc để tự động).');
+      next.rotateAngle = angle;
+    }
+    if ('hinge' in patch) {
+      if (S.HINGES.indexOf(patch.hinge) === -1) return refused('Cạnh bản lề phải là trái, phải, trên hoặc dưới.');
+      next.hinge = patch.hinge;
+    }
+    if ('openAngle' in patch) {
+      var open = patch.openAngle;
+      if (!(typeof open === 'number' && isFinite(open) && open >= S.DOOR_ANGLE_MIN && open <= S.DOOR_ANGLE_MAX)) return refused('Góc mở phải từ ' + S.DOOR_ANGLE_MIN + ' đến ' + S.DOOR_ANGLE_MAX + ' độ.');
+      next.openAngle = open;
+    }
+    if ('openFlip' in patch) {
+      if (typeof patch.openFlip !== 'boolean') return refused('Mở vào trong phải là bật hoặc tắt.');
+      next.openFlip = patch.openFlip;
+    }
+    if ('flyDir' in patch) {
+      if (S.FLY_DIRS.indexOf(patch.flyDir) === -1) return refused('Hướng bay phải là trên, dưới, trái, phải, trước hoặc sau.');
+      next.flyDir = patch.flyDir;
+    }
+    if ('rotateRandom' in patch) {
+      if (typeof patch.rotateRandom !== 'boolean') return refused('Ngẫu nhiên phải là bật hoặc tắt.');
+      next.rotateRandom = patch.rotateRandom;
     }
     return { ok: true, reason: '', segments: segments.map(function (s2) {
       return s2.id === id ? S.normalize(Object.assign({}, s2, next)) : s2;
@@ -362,6 +393,7 @@
     return { ok: true, reason: '', segments: segments.map(function (s) {
       return s.id === id ? S.normalize(Object.assign({}, s, {
         template: twin,
+        name: S.autoName(s, twin),
         reverse: !s.reverse,
         easing: MIRROR_EASING[s.easing] || s.easing,
         visibility: { beforeStart: s.visibility.afterEnd, afterEnd: s.visibility.beforeStart }
@@ -386,61 +418,31 @@
     }).map(function (s) { return s.id; });
   }
 
-  // ---- Thả bước lắp vào timeline ----
-
-  // Tạo một segment chứa cả bước. Chỗ thả đã bị chiếm thì sang làn trống gần nhất (làn lân cận, xa dần); không bao giờ từ chối.
-  function addStep(segments, members, start, lane, step) {
-    var id = nextId(segments);
-    var at = Math.max(0, round(start));
-    var want = Math.max(0, Math.floor(lane));
-    var chosen = -1;
-    for (var d = 0; chosen === -1; d += 1) {
-      if (fits(segments, id, at, DEFAULT_DURATION, want + d)) chosen = want + d;
-      else if (want - d >= 0 && fits(segments, id, at, DEFAULT_DURATION, want - d)) chosen = want - d;
-    }
-    var seg = S.normalize({ id: id, name: 'Bước ' + step, start: at, duration: DEFAULT_DURATION, members: members, lane: chosen, step: step });
-    return { ok: true, reason: '', segments: segments.concat([seg]), id: id, lane: chosen };
-  }
-
-  function sameKeys(a, b) {
-    if (a.length !== b.length) return false;
-    return a.every(function (key) { return b.indexOf(key) !== -1; });
-  }
-
   function numeric(list) {
     return list.filter(function (key) { return typeof key === 'number'; });
   }
 
-  // So segment có dấu bước với thứ tự lắp hiện tại. steps: [[key, ...], ...] (bước n = phần tử n - 1).
-  // mismatched: {id, step, reason: 'differs' | 'gone'}; missingSteps: bước chưa có segment nào mang dấu bước đó.
-  function stepStatus(segments, steps) {
-    var mismatched = [];
-    var seen = {};
-    segments.forEach(function (seg) {
-      if (seg.step === null) return;
-      seen[seg.step] = true;
-      var keys = steps[seg.step - 1];
-      if (!keys) mismatched.push({ id: seg.id, step: seg.step, reason: 'gone' });
-      else if (!sameKeys(numeric(seg.members), numeric(keys))) mismatched.push({ id: seg.id, step: seg.step, reason: 'differs' });
-    });
-    var missingSteps = [];
-    steps.forEach(function (keys, i) { if (!seen[i + 1]) missingSteps.push(i + 1); });
-    return { mismatched: mismatched, missingSteps: missingSteps };
+  // Số thứ tự lắp lấy từ timeline (timeline là nơi duy nhất định thứ tự, như D5): mỗi segment "đi vào" là một bước, xếp theo
+  // thời điểm bắt đầu, cùng lúc thì làn trên trước. Segment rời đi, Mở / Đóng cánh và Phóng vào không tạo số. Cấu kiện nằm trong
+  // nhiều segment lấy segment đi vào sớm nhất. Chỉ tính khóa số (khóa "g..." ngoài phạm vi bỏ qua). Trả về [[key, ...], ...].
+  function entersForOrder(seg) {
+    var tpl = S.TEMPLATES[seg.template];
+    return !!tpl && !tpl.out && tpl.dir !== 'hinge' && tpl.dir !== 'scale';
   }
 
-  // Cập nhật cấu kiện của các segment có dấu bước theo thứ tự lắp hiện tại. Giữ mục ngoài phạm vi, thời gian, làn, mẫu chuyển động.
-  function syncSteps(segments, steps) {
-    var updated = 0, gone = 0;
-    var out = segments.map(function (seg) {
-      if (seg.step === null) return seg;
-      var keys = steps[seg.step - 1];
-      if (!keys) { gone += 1; return seg; }
-      if (sameKeys(numeric(seg.members), numeric(keys))) return seg;
-      updated += 1;
-      var opaque = seg.members.filter(function (key) { return typeof key !== 'number'; });
-      return S.normalize(Object.assign({}, seg, { members: numeric(keys).concat(opaque) }));
-    });
-    return { ok: true, reason: '', segments: out, updated: updated, gone: gone };
+  function orderSteps(segments) {
+    var taken = {};
+    return segments.map(function (seg, index) { return { seg: seg, index: index }; })
+      .filter(function (row) { return entersForOrder(row.seg); })
+      .sort(function (a, b) { return a.seg.start - b.seg.start || a.seg.lane - b.seg.lane || a.index - b.index; })
+      .map(function (row) {
+        return numeric(row.seg.members).filter(function (key) {
+          if (taken[key]) return false;
+          taken[key] = true;
+          return true;
+        });
+      })
+      .filter(function (keys) { return keys.length > 0; });
   }
 
   // Số làn cần vẽ (ít nhất 1).
@@ -482,8 +484,7 @@
     disassembleMany: disassembleMany,
     setMotionMany: setMotionMany,
     inRect: inRect,
-    addStep: addStep,
-    stepStatus: stepStatus,
-    syncSteps: syncSteps
+    entersForOrder: entersForOrder,
+    orderSteps: orderSteps
   };
 });

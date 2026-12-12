@@ -15,6 +15,12 @@
   var TWO_PI = Math.PI * 2;
   var EASES = ['ease_in_out', 'linear', 'ease_in', 'ease_out']; // đường cong camera bay vào shot (tên giống easing của segment)
   var DEFAULT_EASE = 'ease_in_out';
+  // Camera chuyển động theo mẫu (Camera Movement của D5): sau khi camera tới scene của shot, nó chạy tiếp một đoạn tới hết shot.
+  // Lượng cố định, tương đối với góc của scene: quay quanh 40 độ, tiến / lùi 30 % khoảng cách, nâng / hạ 15 độ.
+  var MOTIONS = ['none', 'orbit_left', 'orbit_right', 'push_in', 'pull_out', 'rise', 'lower'];
+  var ORBIT_ANGLE = 40 * Math.PI / 180;
+  var PUSH_RATIO = 0.3;
+  var RISE_ANGLE = 15 * Math.PI / 180;
 
   function finiteOr(value, fallback) {
     if (value === null || value === undefined || value === '') return fallback;
@@ -35,7 +41,9 @@
       start: Math.max(0, finiteOr(src.start, 0)),
       duration: duration,
       move: Math.min(duration, Math.max(0, finiteOr(src.move, DEFAULT_MOVE))),
-      ease: EASES.indexOf(src.ease) !== -1 ? src.ease : DEFAULT_EASE
+      ease: EASES.indexOf(src.ease) !== -1 ? src.ease : DEFAULT_EASE,
+      motion: MOTIONS.indexOf(src.motion) !== -1 ? src.motion : 'none',
+      clip: typeof src.clip === 'string' && src.clip ? src.clip : 'c1' // clip chứa shot
     };
   }
 
@@ -129,6 +137,13 @@
     return { ok: true, reason: '', shots: replace(shots, id, { ease: name }) };
   }
 
+  // Kiểu chuyển động camera trong shot ('none' = đứng yên như cũ).
+  function setMotion(shots, id, name) {
+    if (!find(shots, id)) return refused('Không tìm thấy shot.');
+    if (MOTIONS.indexOf(name) === -1) return refused('Kiểu chuyển động camera không có trong danh sách.');
+    return { ok: true, reason: '', shots: replace(shots, id, { motion: name }) };
+  }
+
   function setScene(shots, id, sceneId) {
     if (!find(shots, id)) return refused('Không tìm thấy shot.');
     if (typeof sceneId !== 'string' || sceneId === '') return refused('Chọn scene cho shot.');
@@ -175,6 +190,27 @@
     return { theta: scene.theta, phi: scene.phi, dist: scene.dist, target: scene.target.slice() };
   }
 
+  // Camera của scene sau khi chạy kiểu chuyển động `motion` được k (0 = đúng góc scene, 1 = hết đoạn chạy).
+  // Nâng / hạ đổi góc dọc phi (phi nhỏ = nhìn từ trên cao hơn), giữ trong (0,05; π − 0,05) để không lật camera.
+  function applyMotion(camera, motion, k) {
+    var out = { theta: camera.theta, phi: camera.phi, dist: camera.dist, target: camera.target.slice() };
+    if (motion === 'orbit_left') out.theta = camera.theta - ORBIT_ANGLE * k;
+    else if (motion === 'orbit_right') out.theta = camera.theta + ORBIT_ANGLE * k;
+    else if (motion === 'push_in') out.dist = camera.dist * (1 - PUSH_RATIO * k);
+    else if (motion === 'pull_out') out.dist = camera.dist * (1 + PUSH_RATIO * k);
+    else if (motion === 'rise') out.phi = Math.max(0.05, camera.phi - RISE_ANGLE * k);
+    else if (motion === 'lower') out.phi = Math.min(Math.PI - 0.05, camera.phi + RISE_ANGLE * k);
+    return out;
+  }
+
+  // Tiến độ chuyển động camera trong shot tại t: chạy từ lúc camera tới nơi (start + move, shot đầu thì từ start) tới hết shot, êm hai đầu.
+  function motionProgress(shot, t, first) {
+    var from = shot.start + (first ? 0 : shot.move);
+    var span = shot.start + shot.duration - from;
+    if (span <= EPS) return t >= from ? 1 : 0;
+    return ease('ease_in_out', Math.min(1, Math.max(0, (t - from) / span)));
+  }
+
   // Camera và scene đang áp dụng ở thời điểm t: {camera, sceneId, shotId} hoặc null khi chưa có shot nào dùng được.
   // Shot hiện tại = shot bắt đầu muộn nhất mà start <= t (khoảng trống giữ shot trước; trước shot đầu thì shot đầu).
   function evaluate(shots, scenes, t) {
@@ -186,11 +222,11 @@
     list.forEach(function (shot, i) { if (shot.start <= t + EPS) index = i; });
     var cur = list[index];
     var scene = byId[cur.scene];
-    var camera = cameraOf(scene);
+    var camera = applyMotion(cameraOf(scene), cur.motion, motionProgress(cur, t, index === 0));
     if (index > 0 && cur.move > EPS) {
       var p = Math.min(1, Math.max(0, (t - cur.start) / cur.move));
       if (p < 1) {
-        var from = byId[list[index - 1].scene];
+        var from = applyMotion(cameraOf(byId[list[index - 1].scene]), list[index - 1].motion, 1); // bay từ chỗ shot trước dừng lại (sau chuyển động của nó)
         var k = ease(cur.ease, p);
         camera = {
           theta: lerpAngle(from.theta, scene.theta, k),
@@ -204,7 +240,7 @@
   }
 
   return {
-    EASES: EASES, normalize: normalize, find: find, setEase: setEase, add: add, move: move, resize: resize, setMove: setMove, setScene: setScene,
+    EASES: EASES, MOTIONS: MOTIONS, normalize: normalize, find: find, setEase: setEase, setMotion: setMotion, applyMotion: applyMotion, add: add, move: move, resize: resize, setMove: setMove, setScene: setScene,
     remove: remove, removeScene: removeScene, reconcile: reconcile, end: end, evaluate: evaluate
   };
 });
