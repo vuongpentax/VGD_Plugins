@@ -107,7 +107,7 @@ module VGD
         send_js('onSceneBegin', {})
         send_scene_chunks('materials', scene['materials'] || [])
         send_scene_chunks('parts', scene['parts'] || [])
-        send_js('onSceneEnd', 'triangles' => scene['triangles'], 'truncated' => scene['truncated'])
+        send_js('onSceneEnd', 'triangles' => scene['triangles'])
       end
 
       def send_scene_chunks(key, items)

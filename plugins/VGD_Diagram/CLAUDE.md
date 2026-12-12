@@ -26,7 +26,7 @@ runtime/vgd_diagram/
 Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào `core/`, mọi thứ của hộp thoại vào `ui/`, JS không đụng DOM vào `anim/`. HTML gọi script bằng `../vendor/`, `../anim/`; `vgd-theme/` nằm cạnh `dialog.html` nên đường dẫn theme không đổi; `tools/sync_vgd_theme.py` đồng bộ vào `ui/`. Trong `code_files.rb` ghi tên kèm thư mục (`core/tree`, `ui/dialog`).
 
 - `core/tree.rb`: logic thuần (gom cấu kiện, sắp thứ tự, kiểm tra trùng, xuất SVG). Không gọi API SketchUp.
-- `core/scene.rb`: lấy hình học 3D (mặt, đã đổi về tọa độ thế giới, mm) từ model. Chỉ đọc. Giới hạn 1.000.000 tam giác (`Scene::MAX_TRIANGLES`); model lớn hơn 20.000 tam giác gửi sang hộp thoại nhiều đợt. Chỉ lấy đối tượng đang thấy (`ModelIO.visible?`).
+- `core/scene.rb`: lấy hình học 3D (mặt, đã đổi về tọa độ thế giới, mm) từ model. Chỉ đọc. Không giới hạn số tam giác (đọc hết; giới hạn cũ làm cấu kiện phía sau không được đánh số, không được Đề xuất thứ tự); model lớn hơn 20.000 tam giác gửi sang hộp thoại nhiều đợt. Chỉ lấy đối tượng đang thấy (`ModelIO.visible?`).
 - `core/model_io.rb`: đọc cây (từ danh sách thực thể đã chọn), vị trí nhóm để đề xuất thứ tự, ghi thuộc tính `VGD_Diagram/order` trong một thao tác (Undo được), chọn cấu kiện.
 - `ui/dialog.rb`, `ui/dialog.html`, `ui/dialog.css`, `ui/dialog.js`: hộp thoại `UI::HtmlDialog`. Giao tiếp Ruby ↔ JS qua `VGD.onTree`, `VGD.onToast`, `VGD.onError` và `sketchup.<tên>(JSON)`.
 - `code_files.rb`: danh sách file mã (`CODE_FILES`, theo thứ tự nạp, main cuối), MỘT nơi duy nhất cho cả lúc mở SketchUp (`main.rb`) và `reload.rb`. Thêm file mới thì thêm vào đây và vào `dev/package.py` (`dev/test_reload.rb` kiểm tra).

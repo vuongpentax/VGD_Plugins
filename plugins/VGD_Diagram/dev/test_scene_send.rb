@@ -37,7 +37,7 @@ NAMES = ->(dlg) { dlg.sent.map { |line| line[/\A\w+/] } }
 
 def scene_of(part_count, numbers_per_part, triangles)
   parts = (1..part_count).map { |i| { 'id' => i, 'name' => "P#{i}", 'order' => nil, 'tags' => [], 'positions' => Array.new(numbers_per_part) { |k| (k % 97) * 1.25 } } }
-  { 'parts' => parts, 'materials' => [{ 'color' => [1, 2, 3], 'alpha' => 1, 'texture' => nil }], 'triangles' => triangles, 'truncated' => false }
+  { 'parts' => parts, 'materials' => [{ 'color' => [1, 2, 3], 'alpha' => 1, 'texture' => nil }], 'triangles' => triangles }
 end
 
 check('model nhỏ: gửi một lần bằng onScene như cũ') do
@@ -59,11 +59,10 @@ check('model lớn: chia nhiều đợt, mỗi đợt không vượt giới hạ
   expect(chunks.all? { |l| l.bytesize <= D::SCENE_CHUNK_BYTES + 400_000 }, 'có đợt quá lớn')
 end
 
-check('model lớn: ghép lại đủ mọi mảnh và vật liệu, đúng thứ tự, kèm tổng tam giác và truncated') do
+check('model lớn: ghép lại đủ mọi mảnh và vật liệu, đúng thứ tự, kèm tổng tam giác') do
   dlg = FakeDialog.new
   D.instance_variable_set(:@dlg, dlg)
   scene = scene_of(12, 30_000, 123_456)
-  scene['truncated'] = true
   D.send_scene(scene)
   parts = []
   materials = []
@@ -78,12 +77,12 @@ check('model lớn: ghép lại đủ mọi mảnh và vật liệu, đúng th�
   expect(parts.map { |p| p['id'] } == (1..12).to_a, parts.map { |p| p['id'] }.inspect)
   expect(parts.first['positions'] == scene['parts'].first['positions'], 'dữ liệu mảnh bị đổi')
   expect(materials.size == 1, 'thiếu vật liệu')
-  expect(end_data == { 'triangles' => 123_456, 'truncated' => true }, end_data.inspect)
+  expect(end_data == { 'triangles' => 123_456 }, end_data.inspect)
 end
 
-check('giới hạn tam giác của Scene đã nâng lên 1.000.000') do
+check('Scene không còn giới hạn số tam giác') do
   require 'scene'
-  expect(VGD::Diagram::Scene::MAX_TRIANGLES == 1_000_000)
+  expect(!VGD::Diagram::Scene.const_defined?(:MAX_TRIANGLES))
 end
 
 puts "\n#{$failed.zero? ? 'TẤT CẢ ĐẠT' : "CÓ #{$failed} LỖI"} (#{$passed})"

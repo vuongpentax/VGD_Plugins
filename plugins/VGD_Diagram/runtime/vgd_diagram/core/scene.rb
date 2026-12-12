@@ -8,7 +8,6 @@ module VGD
     module Scene
       extend self
 
-      MAX_TRIANGLES = 1_000_000            # trên mức này dừng đọc và báo truncated (trước đây 100.000: model lớn bị mất phần sau)
       MM_PER_INCH = 25.4
       MAX_TEXTURE_BYTES = 1_500_000        # mỗi texture lớn hơn thì bỏ, dùng màu trung bình của vật liệu
       MAX_TEXTURE_TOTAL = 8_000_000        # tổng dung lượng texture gửi sang hộp thoại
@@ -16,7 +15,8 @@ module VGD
       FLAG_UV_BACK = 2
       FLAG_NORMALS = 4
 
-      # Trả về {'parts' => [...], 'materials' => [...], 'triangles' => n, 'truncated' => bool}.
+      # Trả về {'parts' => [...], 'materials' => [...], 'triangles' => n}. Không giới hạn số tam giác: đọc hết mọi mặt đang thấy
+      # (giới hạn cũ làm cấu kiện phía sau không có số, không được Đề xuất thứ tự).
       # Mỗi mảnh: id, name, order, positions (mm, làm tròn 0,01, bộ ba đỉnh x y z của từng tam giác) và tùy chọn:
       #   normals (pháp tuyến từng đỉnh, chỉ khi mảnh có mặt cong làm mượt), uvs (u v từng đỉnh, khi có texture),
       #   mats (chỉ số vật liệu của từng tam giác, -1 là không có).
@@ -27,7 +27,7 @@ module VGD
 
       # Hình học của một danh sách thực thể (phạm vi đã chọn).
       def build_from(entities)
-        state = { 'parts' => [], 'materials' => [], 'triangles' => 0, 'truncated' => false, :material_ids => {}, :texture_bytes => 0 }
+        state = { 'parts' => [], 'materials' => [], 'triangles' => 0, :material_ids => {}, :texture_bytes => 0 }
         collect(entities, Geom::Transformation.new, nil, state, nil, [])
         state.delete(:material_ids)
         state.delete(:texture_bytes)
@@ -41,7 +41,6 @@ module VGD
         add_part(owner, faces, transform, state, inherited, tags) unless faces.empty?
         entities.each do |entity|
           next unless ModelIO.instance?(entity) && ModelIO.visible?(entity)
-          return if state['truncated']
           name = tag_name(entity)
           collect(ModelIO.children_entities(entity), transform * entity.transformation, entity, state, entity.material || inherited,
                   name && !tags.include?(name) ? tags + [name] : tags)
@@ -57,7 +56,6 @@ module VGD
         rows = []
         faces.each do |face|
           rows << face_rows(face, transform, state, inherited)
-          break if state['truncated']
         end
         rows.reject! { |row| row[:positions].empty? }
         return if rows.empty?
@@ -102,10 +100,6 @@ module VGD
               uv: textured ? uv_of(mesh, index, back) : [0.0, 0.0] }
           end
           (1...corners.size - 1).each do |k|
-            if state['triangles'] >= MAX_TRIANGLES
-              state['truncated'] = true
-              return row
-            end
             state['triangles'] += 1
             row[:triangles] += 1
             [corners[0], corners[k], corners[k + 1]].each do |corner|

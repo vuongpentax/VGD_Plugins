@@ -1,10 +1,10 @@
-# VGD Diagram 0.19.0-beta.47
+# VGD Diagram 0.19.0-beta.48
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.47, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.19.0-beta.48, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
@@ -44,7 +44,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
 - **Phát:** có timeline thì phát theo timeline (và shot nếu có). Chưa có timeline thì các cấu kiện có thứ tự lắp được lắp lần lượt theo bước từ nhỏ đến lớn (cùng số thì bay cùng lúc); cấu kiện chưa có thứ tự theo thanh trượt.
 - Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
 - Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
-- Giới hạn: tối đa 100.000 tam giác. Mô hình lớn hơn sẽ bị cắt bớt và có thông báo.
+- Không giới hạn số tam giác: đọc hết mọi cấu kiện đang thấy (model rất lớn mở chậm hơn). Model trên 20.000 tam giác được gửi sang hộp thoại nhiều đợt.
 - Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
 
 ## Quy tắc gom và thứ tự (giả định cần xác nhận)
@@ -87,6 +87,12 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.19.0-beta.48 (bỏ giới hạn số tam giác).** Thay đổi so với 0.19.0-beta.47.
+
+- Khung 3D trước đây chỉ đọc tối đa 1.000.000 tam giác; model lớn hơn thì các cấu kiện phía sau không có hình, không được đánh số nên **Đề xuất thứ tự** bỏ sót. Nay bỏ giới hạn: đọc hết mọi cấu kiện đang thấy, Đề xuất thứ tự gồm đủ.
+- Lưu ý: model rất lớn (vài triệu tam giác) sẽ mở chậm hơn và tốn bộ nhớ hơn. Cấu kiện bị ẩn hoặc tag đang tắt vẫn không được đưa vào (như trước).
+- **Kiểm tra tự động:** `dev/test_scene.rb` 40 (300 cấu kiện đọc đủ), `dev/test_scene_send.rb` 4, `dev/test_ui.cjs` 858. **Chưa xác minh trong SketchUp thật** với model của bạn.
 
 **0.19.0-beta.47 (bóng mềm, bump, phát sáng).** Thay đổi so với 0.19.0-beta.46.
 

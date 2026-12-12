@@ -2251,7 +2251,7 @@
     applyLights();
     view.dist = Math.max(view.span * 2.3, 500);
     view.home = view.dist;
-    setViewMessage(data.truncated ? 'Mô hình rất lớn (hơn ' + (data.triangles || 0).toLocaleString('vi-VN') + ' tam giác): chỉ hiện một phần hình học.' : '');
+    setViewMessage('');
     partKeys = null;
     updatePlayButton();
     fillPartSelect();
@@ -6237,7 +6237,6 @@
       var scene = pendingScene;
       pendingScene = null;
       scene.triangles = data.triangles;
-      scene.truncated = !!data.truncated;
       window.VGD.onScene(scene);
     },
     onSegments: function (data) {

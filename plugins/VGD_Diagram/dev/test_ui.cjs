@@ -189,8 +189,8 @@ function check(name, ok, detail) {
     window.VGD.onSceneEnd({ triangles: 2, truncated: false });
   });
   check('model lớn: gửi từng đợt rồi kết thúc thì dựng đủ 2 mảnh', (await page.evaluate(() => window.VGD.__debug().parts)) === 2);
-  await page.evaluate(() => { window.VGD.onSceneBegin({}); window.VGD.onSceneChunk({ parts: [{ id: 1, name: 'A', order: null, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] }] }); window.VGD.onSceneEnd({ triangles: 1500000, truncated: true }); });
-  check('model lớn bị cắt: thông báo nêu số tam giác và nói chỉ hiện một phần', (await page.locator('#view-msg').textContent()).includes('chỉ hiện một phần'));
+  await page.evaluate(() => { window.VGD.onSceneBegin({}); window.VGD.onSceneChunk({ parts: [{ id: 1, name: 'A', order: null, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] }] }); window.VGD.onSceneEnd({ triangles: 1500000 }); });
+  check('model rất lớn (1,5 triệu tam giác): dựng đủ, không còn báo chỉ hiện một phần', (await page.evaluate(() => window.VGD.__debug().parts)) === 1 && !(await page.locator('#view-msg').textContent()).includes('một phần'));
   await page.evaluate(() => window.VGD.onSceneChunk({ parts: [] })); // đợt lạc khi chưa Begin: bỏ qua, không lỗi
   await page.evaluate(() => window.VGD.onScene({ truncated: true, parts: [] }));
 
