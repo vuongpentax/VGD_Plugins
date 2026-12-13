@@ -21,7 +21,9 @@ const INPUTS = [
   { ao: { on: false, intensity: 0.33, radius: 9 }, bloom: { on: true, strength: 1.234, threshold: -1, radius: 0.5 } },
   { ao: { on: 0, intensity: 'x' }, bloom: { on: 1, strength: 99, radius: 2 } },
   { ssr: { on: true, opacity: 0.333, distance: 0, thickness: 1 }, smaa: { on: true } },
-  { ssr: { on: 'yes', distance: 12.3 }, smaa: { on: 1 } }
+  { ssr: { on: 'yes', distance: 12.3 }, smaa: { on: 1 } },
+  { dof: { on: true, focus: 0, blur: 0.123 }, vignette: { on: true, darkness: 9, offset: 0.77 } },
+  { dof: { on: 1, focus: 1234 }, vignette: { on: 'x', offset: -1 } }
 ];
 if (process.argv.includes('--write-cases')) {
   const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
@@ -72,6 +74,10 @@ check('AO, bloom chỉ bật khi đúng true; kẹp giới hạn', !E.normalize(
 check('SSR và khử răng cưa cao mặc định tắt, chỉ bật khi đúng true', same(d.ssr, { on: false, opacity: 0.5, distance: 10, thickness: 0.02 }) &&
   !d.smaa.on && !E.normalize({ ssr: { on: 1 }, smaa: { on: 'x' } }).ssr.on && E.normalize({ smaa: { on: true } }).smaa.on &&
   E.normalize({ ssr: { distance: 12.3 } }).ssr.distance === 12.5);
+check('DOF và tối viền mặc định tắt, chỉ bật khi đúng true, kẹp giới hạn', same(d.dof, { on: false, focus: 5, blur: 0.3 }) &&
+  same(d.vignette, { on: false, darkness: 0.6, offset: 1 }) && !E.normalize({ dof: { on: 1 } }).dof.on &&
+  E.normalize({ vignette: { on: true } }).vignette.on && E.normalize({ dof: { focus: 0 } }).dof.focus === 0.2 &&
+  E.normalize({ dof: { focus: 999 } }).dof.focus === 200);
 check('đủ 5 bầu trời, có nhãn', E.SKY_MODES.length === 5 && E.SKY_MODES.every((m) => E.SKY_LABELS[m] && E.skyLook(m)));
 check('Phòng chụp và HDRI không dùng bầu trời vật lý; Trời quang, Chiều tà, U ám có', !E.skyLook('studio').sky && !E.skyLook('hdri').sky &&
   ['clear', 'sunset', 'overcast'].every((m) => E.skyLook(m).sky && E.skyLook(m).sky.turbidity > 0));

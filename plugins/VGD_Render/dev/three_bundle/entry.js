@@ -14,6 +14,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 
 window.THREE = Object.assign({}, core, { GLTFLoader, OrbitControls, RoomEnvironment, Sky, HDRLoader, RectAreaLightUniformsLib,
-  EffectComposer, RenderPass, GTAOPass, UnrealBloomPass, OutputPass, SSRPass, SMAAPass });
+  EffectComposer, RenderPass, GTAOPass, UnrealBloomPass, OutputPass, SSRPass, SMAAPass,
+  BokehPass, ShaderPass, VignetteShader });

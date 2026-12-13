@@ -552,7 +552,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   // Ảnh .hdr nhỏ hợp lệ (Radiance, 4 x 2 điểm ảnh, không nén).
   const hdrBytes = Buffer.concat([Buffer.from('#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 4\n', 'latin1'), Buffer.from(new Array(8).fill([128, 128, 160, 129]).flat())]);
   await page.locator('#rd-hdri-file').setInputFiles({ name: 'studio.hdr', mimeType: 'application/octet-stream', buffer: hdrBytes });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => { const h = VGDRender.debug().env.hdri; return h.textures.length + h.failed.length > 0; }, null, { timeout: 15000 }).catch(() => {}); // HDRLoader đọc bất đồng bộ: chờ xong (máy CI chậm)
   ev = (await state(page)).env;
   let envSave2 = await last('render_env_save');
   const hdriId = envSave2.settings.sky.hdri;
@@ -581,7 +581,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const hg = await last('render_library_get');
   const hdrUrl = 'data:image/vnd.radiance;base64,' + hdrBytes.toString('base64');
   await page.evaluate((d) => VGD.onRenderLibraryFile({ seq: d.seq, index: 0, count: 1, name: 'sky_a_1k.hdr', data: d.url, done: true }), { seq: hg.seq, url: hdrUrl });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => { const h = VGDRender.debug().env.hdri; const c = window.__calls.filter((x) => x.name === 'render_env_save').pop(); const id = c && JSON.parse(c.args[0]).settings.sky.hdri; return (id && h.textures.length === 1 && h.textures[0] === id) || h.failed.length > 0; }, null, { timeout: 15000 }).catch(() => {}); // HDRLoader đọc bất đồng bộ: chờ xong (máy CI chậm)
   envSave2 = await last('render_env_save');
   ev = (await state(page)).env;
   check('thư viện HDRI: tải về, dùng ảnh mới, chỉ giữ ảnh đang dùng', hg.source === 'polyhaven_hdri' && hg.id === 'sky_a' &&
@@ -592,7 +592,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
     geo: d.geo, sketchup: null, seq: d.seq }), { geo: geo, seq: envSave2.seq });
   check('ảnh HDRI trong model: xin Ruby một lần', (await last('render_env_hdri')).id === 'iold1' && (await calls(page, 'render_env_hdri')) === 1);
   await page.evaluate((url) => VGD.onRenderEnvHdri({ id: 'iold1', data: url, done: true }), hdrUrl);
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => { const h = VGDRender.debug().env.hdri; return h.textures.indexOf('iold1') >= 0 || h.failed.indexOf('iold1') >= 0; }, null, { timeout: 15000 }).catch(() => {}); // HDRLoader đọc bất đồng bộ: chờ xong (máy CI chậm)
   ev = (await state(page)).env;
   check('Ruby gửi ảnh: dùng làm môi trường, sương mù tầm nhìn 120 m', ev.hdri.textures.includes('iold1') && ev.sky.background === 'texture' &&
         ev.fog && Math.abs(ev.fog.density - Math.sqrt(3) / 120) < 1e-9);
@@ -738,6 +738,25 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   pd = (await state(page)).post;
   check('tắt SSR và SMAA: về lượt vẽ thường', !pd.ssr.enabled && pd.ssr.renderPass && !pd.smaa.enabled &&
         await page.locator('#rd-ssr-opacity').isDisabled());
+  // Độ sâu trường ảnh và tối viền (0.20.0-beta.18).
+  check('DOF tắt: khóa nút Lấy nét giữa khung', await page.locator('#rd-dof-center').isDisabled());
+  await page.locator('#rd-dof-on').click();
+  await page.locator('#rd-dof-blur-num').fill('1');
+  await page.locator('#rd-dof-blur-num').press('Enter');
+  await page.locator('#rd-dof-center').click();
+  pd = (await state(page)).post;
+  ps = (await last('render_env_save')).settings;
+  check('bật DOF, độ nhòe 1, lấy nét giữa khung: khoảng lấy nét theo vật giữa khung, lưu', pd.dof.enabled && ps.dof.on === true && ps.dof.blur === 1 &&
+        ps.dof.focus > 0.2 && ps.dof.focus < 200 && Math.abs(pd.dof.focus - ps.dof.focus) < 1e-9 && Math.abs(pd.dof.aperture - 0.004) < 1e-9 &&
+        (await page.evaluate(() => VGDRender.colors())) > 3);
+  await page.locator('#rd-vignette-on').click();
+  pd = (await state(page)).post;
+  check('bật tối viền: sau OutputPass, SMAA vẫn cuối nếu có, lưu', pd.vignette.enabled && pd.vignette.afterOutput && pd.vignette.darkness === 0.6 &&
+        (await last('render_env_save')).settings.vignette.on === true && (await page.evaluate(() => VGDRender.colors())) > 3);
+  await page.locator('#rd-dof-on').click();
+  await page.locator('#rd-vignette-on').click();
+  pd = (await state(page)).post;
+  check('tắt DOF và tối viền', !pd.dof.enabled && !pd.vignette.enabled && (await last('render_env_save')).settings.vignette.on === false);
   await page.locator('#rd-quality button[data-quality="low"]').click();
   pd = (await state(page)).post;
   check('chất lượng Thấp: không chạy hậu kỳ, có nhắc', !pd.on && !pd.effects && (await page.locator('#rd-post-hint').textContent()).includes('Thấp'));

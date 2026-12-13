@@ -37,7 +37,9 @@
   const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
   // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
   // ssr, smaa: chỉ tạo khi lần đầu bật (SSR tốn nhiều bộ nhớ). ssrSelects: mảng dùng chung, sửa tại chỗ (gán mảng mới thì dựng lại shader).
-  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null };
+  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null };
+  const DOF_APERTURE = 0.004; // độ nhòe 1: vật cách điểm nét 2,5 m nhòe hết mức
+  const DOF_MAXBLUR = [0.004, 0.012]; // nhòe tối đa = 0,004 + 0,012 × độ nhòe (tỉ lệ khung)
   const SSR_ROUGHNESS = 0.4; // mặt nhám hơn mức này không phản chiếu màn hình (kim loại > 0,5 thì luôn phản chiếu)
   const hdri = { urls: {}, parts: {}, textures: {}, requested: {}, loading: {}, failed: {}, sent: {} }; // sent: Ruby đã có ảnh
   const hdriLib = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, getting: null, parts: '' };
@@ -304,6 +306,17 @@
       envSlider('ssr', 'thickness', 'Độ dày', 'Độ dày coi như vật chắn tia phản chiếu (m): lớn thì ít lỗ hổng, nhỏ thì sắc hơn', ' m') +
       '<p class="rd-hint">Chỉ mặt có độ nhám dưới 0,4 hoặc kim loại mới phản chiếu. Vật ngoài màn hình không có trong phản chiếu.</p>' +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Độ sâu trường ảnh (DOF)</span>' +
+      envSwitch('rd-dof-on', 'Bật', 'Chỉ vùng ở khoảng lấy nét rõ, gần hơn hay xa hơn thì nhòe như ảnh chụp máy ảnh') +
+      envSlider('dof', 'focus', 'Lấy nét', 'Khoảng cách từ máy ảnh tới chỗ rõ nét nhất (m)', ' m') +
+      envSlider('dof', 'blur', 'Độ nhòe', 'Vùng ngoài nét nhòe nhiều hay ít') +
+      '<button type="button" id="rd-dof-center" class="rd-reset" title="Đặt khoảng lấy nét bằng khoảng tới vật ở giữa khung render">Lấy nét giữa khung</button>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Tối viền (vignette)</span>' +
+      envSwitch('rd-vignette-on', 'Bật', 'Bốn góc khung tối dần, mắt dồn vào giữa ảnh') +
+      envSlider('vignette', 'darkness', 'Độ tối', 'Độ tối ở các góc') +
+      envSlider('vignette', 'offset', 'Độ lan', 'Vùng tối lan vào giữa nhiều hay ít') +
+      '</div>' +
       '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
       envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
       '</div>' +
@@ -322,7 +335,8 @@
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
-      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
+      'rd-dof-on', 'rd-dof-center', 'rd-vignette-on'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -413,6 +427,9 @@
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-ssr-on'].addEventListener('click', () => changeEnv('ssr', 'on', el['rd-ssr-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-smaa-on'].addEventListener('click', () => changeEnv('smaa', 'on', el['rd-smaa-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-dof-on'].addEventListener('click', () => changeEnv('dof', 'on', el['rd-dof-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-vignette-on'].addEventListener('click', () => changeEnv('vignette', 'on', el['rd-vignette-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-dof-center'].addEventListener('click', focusCenter);
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       lights.placing = lights.placing === b.dataset.lightAdd ? null : b.dataset.lightAdd;
       lights.lastType = b.dataset.lightAdd;
@@ -1515,7 +1532,7 @@
 
   // ---- Hậu kỳ: AO (GTAOPass) và tỏa sáng (UnrealBloomPass), tông màu và sRGB làm ở OutputPass cuối.
   function postOn(settings) {
-    return !!(quality && quality.effects && (settings.ao.on || settings.bloom.on || settings.ssr.on || settings.smaa.on));
+    return !!(quality && quality.effects && ['ao', 'bloom', 'ssr', 'smaa', 'dof', 'vignette'].some((key) => settings[key].on));
   }
 
   function ensurePost() {
@@ -1544,28 +1561,57 @@
     post.bloom.strength = settings.bloom.strength;
     post.bloom.threshold = settings.bloom.threshold;
     post.bloom.radius = settings.bloom.radius;
-    if (settings.ssr.on && !post.ssr) {
-      const size = renderer.getSize(new THREE.Vector2());
-      const ratio = renderer.getPixelRatio();
-      post.ssr = new THREE.SSRPass({ renderer: renderer, scene: scene, camera: camera, width: size.x * ratio, height: size.y * ratio, selects: post.ssrSelects });
-      post.ssr.beautyRenderTarget.depthTexture.type = THREE.UnsignedIntType; // 16 bit không đủ cho mặt cắt 0,05 đến 5000 m
-      post.composer.insertPass(post.ssr, 1); // thay RenderPass: SSR tự vẽ cảnh
-      post.composer.setSize(size.x, size.y);
+    const size = renderer.getSize(new THREE.Vector2());
+    const ratio = renderer.getPixelRatio();
+    let added = false;
+    const make = (key, on, create) => { // lượt nặng chỉ tạo khi lần đầu bật
+      if (on && !post[key]) {
+        post[key] = create();
+        added = true;
+      }
+      if (post[key]) post[key].enabled = on;
+      return post[key];
+    };
+    const ssr = make('ssr', settings.ssr.on, () => {
+      const pass = new THREE.SSRPass({ renderer: renderer, scene: scene, camera: camera, width: size.x * ratio, height: size.y * ratio, selects: post.ssrSelects });
+      pass.beautyRenderTarget.depthTexture.type = THREE.UnsignedIntType; // 16 bit không đủ cho mặt cắt 0,05 đến 5000 m
+      return pass;
+    });
+    if (ssr) {
+      ssr.opacity = settings.ssr.opacity;
+      ssr.maxDistance = settings.ssr.distance;
+      ssr.thickness = settings.ssr.thickness;
     }
-    if (post.ssr) {
-      post.ssr.enabled = settings.ssr.on;
-      post.ssr.opacity = settings.ssr.opacity;
-      post.ssr.maxDistance = settings.ssr.distance;
-      post.ssr.thickness = settings.ssr.thickness;
+    post.render.enabled = !settings.ssr.on; // SSR tự vẽ cảnh
+    const dof = make('dof', settings.dof.on, () => new THREE.BokehPass(scene, camera, {}));
+    if (dof) { // nhòe = (khoảng lấy nét - độ sâu) × aperture, tối đa maxblur (tỉ lệ khung)
+      dof.uniforms.focus.value = settings.dof.focus;
+      dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE;
+      dof.uniforms.maxblur.value = DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1];
     }
-    post.render.enabled = !settings.ssr.on;
-    if (settings.smaa.on && !post.smaa) {
-      const size = renderer.getSize(new THREE.Vector2());
-      post.smaa = new THREE.SMAAPass();
-      post.composer.addPass(post.smaa); // sau OutputPass: làm mịn trên màu đã ra màn hình
-      post.composer.setSize(size.x, size.y);
+    const vignette = make('vignette', settings.vignette.on, () => new THREE.ShaderPass(THREE.VignetteShader));
+    if (vignette) {
+      vignette.uniforms.darkness.value = settings.vignette.darkness;
+      vignette.uniforms.offset.value = settings.vignette.offset;
     }
-    if (post.smaa) post.smaa.enabled = settings.smaa.on;
+    make('smaa', settings.smaa.on, () => new THREE.SMAAPass());
+    // Thứ tự cố định; tối viền và SMAA sau OutputPass (làm trên màu đã ra màn hình).
+    post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.vignette, post.smaa].filter(Boolean);
+    if (added) post.composer.setSize(size.x, size.y); // đặt cỡ cho lượt vừa tạo
+  }
+
+  // Lấy nét theo vật ở giữa khung: khoảng cách theo hướng nhìn (như độ sâu BokehPass dùng), không phải theo tia.
+  function focusCenter() {
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    raycaster.near = 0;
+    raycaster.far = Infinity;
+    const hit = modelRoot ? raycaster.intersectObject(modelRoot, true)[0] : null;
+    if (!hit) {
+      setMsg('Giữa khung không có vật nào để lấy nét.');
+      return;
+    }
+    changeEnv('dof', 'focus', hit.point.clone().sub(camera.position).dot(dir), true);
   }
 
   // SSRPass chỉ đọc thông số máy ảnh lúc tạo / đổi cỡ: chép lại trước mỗi lần vẽ (góc nhìn, mặt cắt gần, 2 điểm tụ đổi được).
@@ -1601,6 +1647,10 @@
       ssr: post.ssr ? { enabled: post.ssr.enabled, opacity: post.ssr.opacity, maxDistance: post.ssr.maxDistance, thickness: post.ssr.thickness,
         selects: post.ssrSelects.length, renderPass: post.render.enabled } : null,
       smaa: post.smaa ? { enabled: post.smaa.enabled, last: post.composer.passes[post.composer.passes.length - 1] === post.smaa } : null,
+      dof: post.dof ? { enabled: post.dof.enabled, focus: post.dof.uniforms.focus.value, aperture: post.dof.uniforms.aperture.value,
+        maxblur: post.dof.uniforms.maxblur.value } : null,
+      vignette: post.vignette ? { enabled: post.vignette.enabled, darkness: post.vignette.uniforms.darkness.value, offset: post.vignette.uniforms.offset.value,
+        afterOutput: post.composer.passes.indexOf(post.vignette) > post.composer.passes.indexOf(post.output) } : null,
       passes: post.composer ? post.composer.passes.length : 0 };
   }
 
@@ -2056,6 +2106,11 @@
     el['rd-bloom-on'].setAttribute('aria-checked', settings.bloom.on ? 'true' : 'false');
     el['rd-ssr-on'].setAttribute('aria-checked', settings.ssr.on ? 'true' : 'false');
     el['rd-smaa-on'].setAttribute('aria-checked', settings.smaa.on ? 'true' : 'false');
+    el['rd-dof-on'].setAttribute('aria-checked', settings.dof.on ? 'true' : 'false');
+    el['rd-vignette-on'].setAttribute('aria-checked', settings.vignette.on ? 'true' : 'false');
+    ['focus', 'blur'].forEach((k) => { stage.querySelector('#rd-dof-' + k).disabled = stage.querySelector('#rd-dof-' + k + '-num').disabled = !settings.dof.on; });
+    el['rd-dof-center'].disabled = !settings.dof.on;
+    ['darkness', 'offset'].forEach((k) => { stage.querySelector('#rd-vignette-' + k).disabled = stage.querySelector('#rd-vignette-' + k + '-num').disabled = !settings.vignette.on; });
     ['opacity', 'distance', 'thickness'].forEach((k) => { stage.querySelector('#rd-ssr-' + k).disabled = stage.querySelector('#rd-ssr-' + k + '-num').disabled = !settings.ssr.on; });
     ['intensity', 'radius'].forEach((k) => { stage.querySelector('#rd-ao-' + k).disabled = stage.querySelector('#rd-ao-' + k + '-num').disabled = !settings.ao.on; });
     ['strength', 'threshold', 'radius'].forEach((k) => { stage.querySelector('#rd-bloom-' + k).disabled = stage.querySelector('#rd-bloom-' + k + '-num').disabled = !settings.bloom.on; });
