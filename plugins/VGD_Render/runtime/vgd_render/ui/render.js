@@ -89,6 +89,12 @@
   // khi nó tới trong lần gửi model kế tiếp. group: đèn three.js và dấu đèn (ngoài modelRoot: không vào hộp bao, không dò).
   const lights = { list: [], selected: null, placing: null, local: {}, pending: {}, seq: 0, group: null, want: null, rectReady: false, skipped: 0, lastType: 'spot' };
   let markerGeometry = null;
+  // Mô hình thư viện (tab Mô hình, từ 0.20.0-beta.24): hộp thay thế trong model là node có extras.asset {id, name, size},
+  // pid. loaded: id → {template (gốc ở giữa đáy, mét), size, name} hoặc {error}; parts / waiting: đang tải từ Ruby;
+  // placing: mô hình đang chờ bấm lên khung; drop: điểm thả của mô hình đang tải; wrappers: bản vẽ gắn vào node (bỏ
+  // trước khi dọn model: hình và vật liệu dùng chung với template).
+  const assets = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, loaded: {}, parts: {}, waiting: {}, placing: null,
+    drop: null, dragging: null, wrappers: [], added: null };
   // Xuất (tab Xuất, anim/render_output.js, từ 0.20.0-beta.20). job: lần xuất đang chạy (chọn nơi lưu, vẽ, gửi file);
   // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
   const OUT_KEY = 'vgd.render.output';
@@ -219,6 +225,7 @@
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-mats" data-tab="mats" aria-controls="rd-pane-mats">Vật liệu</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-lights" data-tab="lights" aria-controls="rd-pane-lights">Đèn</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-assets" data-tab="assets" aria-controls="rd-pane-assets">Mô hình</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hậu kỳ</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-out" data-tab="out" aria-controls="rd-pane-out">Xuất</button>' +
       '</div>' +
@@ -315,6 +322,16 @@
       '<div class="props-card"><span class="group-label">Sương mù</span>' +
       envSwitch('rd-fog-on', 'Bật', 'Phủ sương theo khoảng cách tới máy ảnh') +
       envSlider('fog', 'distance', 'Tầm nhìn', 'Quá khoảng này vật gần như chìm hẳn trong sương', ' m') +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-assets" role="tabpanel" aria-labelledby="rd-tab-assets" hidden>' +
+      '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
+      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
+      '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
+      '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
       '</div>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-lights" role="tabpanel" aria-labelledby="rd-tab-lights" hidden>' +
@@ -433,7 +450,8 @@
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
-      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-tab-assets', 'rd-pane-assets', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
+      'rd-asset-more', 'rd-asset-status'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -519,6 +537,27 @@
       if (file) readHdriFile(file);
     });
     el['rd-tab-lights'].addEventListener('click', () => setTab('lights'));
+    el['rd-tab-assets'].addEventListener('click', () => setTab('assets'));
+    el['rd-asset-search'].addEventListener('click', () => assetSearch(0));
+    el['rd-asset-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') assetSearch(0); });
+    el['rd-asset-more'].addEventListener('click', () => assetSearch(assets.page + 1));
+    // Kéo một mô hình từ danh sách thả vào khung: đặt tại điểm thả (tải xong mới đặt).
+    el['render-canvas'].addEventListener('dragover', (event) => {
+      if (!assets.dragging) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    });
+    el['render-canvas'].addEventListener('drop', (event) => {
+      const item = assets.dragging;
+      assets.dragging = null;
+      if (!item) return;
+      event.preventDefault();
+      assets.drop = { id: item.id, x: event.clientX, y: event.clientY };
+      assets.placing = null;
+      requestAsset(item.id, item.name);
+      if (assets.loaded[item.id] && assets.loaded[item.id].template) placeDropped();
+      renderAssets();
+    });
     el['rd-tab-post'].addEventListener('click', () => setTab('post'));
     el['rd-tab-out'].addEventListener('click', () => setTab('out'));
     OUT_SELECTS.forEach((key) => {
@@ -588,6 +627,10 @@
         lights.placing = null;
         renderLights();
       }
+      if (event.key === 'Escape' && assets.placing) {
+        assets.placing = null;
+        renderAssets();
+      }
     }, true);
     el['rd-hdri-search'].addEventListener('click', () => hdriSearch(0));
     el['rd-hdri-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') hdriSearch(0); });
@@ -630,6 +673,7 @@
       pickStart = null;
       if (moved >= 5) return;
       if (lights.placing) placeLightAt(event.clientX, event.clientY);
+      else if (assets.placing) placeAssetAt(event.clientX, event.clientY, assets.placing);
       else if (!el['rd-pane-lights'].hidden) pickLightAt(event.clientX, event.clientY);
       else pickMaterialAt(event.clientX, event.clientY);
     });
@@ -683,7 +727,7 @@
     writeJson(PANEL_KEY, panels);
   }
 
-  const TABS = ['camera', 'views', 'mats', 'env', 'lights', 'post', 'out'];
+  const TABS = ['camera', 'views', 'mats', 'env', 'lights', 'assets', 'post', 'out'];
   const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env]';
 
   function setTab(name) {
@@ -699,7 +743,9 @@
     if (tab === 'mats' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
     if ((tab === 'env' || tab === 'post') && !env.loaded && hooks.requestEnv) hooks.requestEnv();
     if (tab !== 'lights') lights.placing = null;
+    if (tab !== 'assets') assets.placing = null;
     renderLights();
+    renderAssets();
     if (tab === 'out') {
       if (!views.loaded && hooks.requestViews) hooks.requestViews(); // video bay qua các góc nhìn
       renderOut();
@@ -1048,6 +1094,10 @@
     raycaster.far = Infinity;
     const hit = raycaster.intersectObject(modelRoot, true).find((h) => h.object.isMesh && !Array.isArray(h.object.material));
     if (!hit) return;
+    if (hit.object.userData.vgdAsset) {
+      setMsg('Đây là mô hình thư viện: vật liệu của nó không sửa được trong tab Vật liệu.');
+      return;
+    }
     const key = baseOf(hit.object.material).userData.vgd;
     if (!key) {
       setMsg('Mặt này chưa gán vật liệu trong SketchUp. Gán một vật liệu trong SketchUp rồi chọn lại.');
@@ -2706,6 +2756,239 @@
     useHdri(url, getting.name + ' (Poly Haven, CC0)');
   }
 
+  // ---- Mô hình thư viện (Poly Haven, CC0; tab Mô hình): tìm như thư viện HDRI (nguồn polyhaven_model). Ruby gửi một
+  // file .gltf tự chứa; hộp bao của mô hình (gốc ở giữa đáy, mét) là cỡ hộp thay thế đặt trong SketchUp.
+  function assetSearch(page) {
+    if (!hooks.librarySearch) return;
+    assets.seq = ++libSeq;
+    assets.query = el['rd-asset-q'].value.trim();
+    assets.page = page;
+    if (!page) assets.items = [];
+    assets.busy = true;
+    el['rd-asset-status'].textContent = 'Đang tìm trên Poly Haven...';
+    renderAssets();
+    hooks.librarySearch({ seq: assets.seq, source: 'polyhaven_model', query: assets.query, page: page });
+  }
+
+  function onAssetList(d) {
+    assets.busy = false;
+    if (d.error) {
+      assets.more = false;
+      el['rd-asset-status'].textContent = String(d.error);
+    } else {
+      const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
+        .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || '') }));
+      assets.items = assets.items.concat(items);
+      assets.more = !!d.more;
+      el['rd-asset-status'].textContent = assets.items.length ? assets.items.length + ' mô hình từ Poly Haven (CC0).' : 'Không tìm thấy mô hình nào.';
+    }
+    renderAssets();
+  }
+
+  function renderAssets() {
+    if (!stage) return;
+    const list = el['rd-asset-list'];
+    list.textContent = '';
+    assets.items.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-lib-item';
+      li.draggable = true;
+      li.title = 'Kéo thả vào khung render để đặt ' + item.name;
+      li.addEventListener('dragstart', (event) => {
+        assets.dragging = item;
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData('text/plain', item.name);
+        }
+      });
+      li.addEventListener('dragend', () => { assets.dragging = null; });
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-lib-thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      thumb.draggable = false;
+      if (/^https:\/\//.test(item.thumb || '')) thumb.src = item.thumb;
+      const name = document.createElement('span');
+      name.className = 'rd-lib-name';
+      name.textContent = item.name;
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rd-reset rd-lib-use';
+      use.dataset.assetId = item.id;
+      use.setAttribute('aria-pressed', assets.placing === item.id ? 'true' : 'false');
+      use.textContent = assets.waiting[item.id] ? 'Đang tải...' : 'Đặt';
+      use.title = 'Tải ' + item.name + ' rồi bấm lên một mặt trong khung render để đặt';
+      use.addEventListener('click', () => {
+        assets.placing = assets.placing === item.id ? null : item.id;
+        if (assets.placing) requestAsset(item.id, item.name);
+        renderAssets();
+      });
+      li.appendChild(thumb);
+      li.appendChild(name);
+      li.appendChild(use);
+      list.appendChild(li);
+    });
+    el['rd-asset-more'].hidden = !assets.more || assets.busy;
+    el['rd-asset-search'].disabled = assets.busy;
+    el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null || assets.placing !== null);
+    if (assets.placing) {
+      const item = assets.items.find((i) => i.id === assets.placing);
+      el['rd-asset-status'].textContent = (assets.waiting[assets.placing] ? 'Đang tải mô hình. ' : '') + 'Bấm lên một mặt trong khung render để đặt ' +
+        (item ? item.name : 'mô hình') + ' (Esc để thôi).';
+    }
+  }
+
+  function requestAsset(id, name) {
+    if (!hooks.assetGet || assets.waiting[id] || (assets.loaded[id] && assets.loaded[id].template)) return;
+    assets.waiting[id] = name || id;
+    assets.parts[id] = '';
+    delete assets.loaded[id]; // thử lại sau lỗi
+    hooks.assetGet({ id: id });
+  }
+
+  function assetFailed(id, message) {
+    assets.loaded[id] = { error: message };
+    delete assets.waiting[id];
+    delete assets.parts[id];
+    if (assets.placing === id) assets.placing = null;
+    if (assets.drop && assets.drop.id === id) assets.drop = null;
+    setMsg(message, true);
+    el['rd-asset-status'].textContent = message;
+    renderAssets();
+  }
+
+  // Đọc file .gltf tự chứa, dời mô hình về gốc ở giữa đáy hộp bao; xong thì vẽ lại các bản đặt đang chờ, đặt bản vừa thả.
+  function parseAsset(id) {
+    const name = assets.waiting[id];
+    const text = assets.parts[id];
+    delete assets.parts[id];
+    const fail = (error) => assetFailed(id, 'Không đọc được mô hình ' + name + ': ' + (error && error.message ? error.message : error));
+    try {
+      new THREE.GLTFLoader().parse(text, '', (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        if (box.isEmpty()) {
+          fail('mô hình rỗng');
+          return;
+        }
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        root.position.sub(new THREE.Vector3(center.x, box.min.y, center.z));
+        const template = new THREE.Group();
+        template.add(root);
+        template.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.userData.vgdAsset = id;
+          if (obj.material && obj.material.map) obj.material.map.anisotropy = quality.anisotropy;
+        });
+        const round = (v) => Math.max(0.001, Math.round(v * 10000) / 10000);
+        assets.loaded[id] = { template: template, size: [round(size.x), round(size.y), round(size.z)], name: name };
+        delete assets.waiting[id];
+        if (modelRoot) {
+          rebuildAssets(modelRoot);
+          bounds = new THREE.Box3().setFromObject(modelRoot);
+          fitShadow();
+          dirty = true;
+        }
+        if (assets.drop && assets.drop.id === id) placeDropped();
+        el['rd-asset-status'].textContent = 'Đã tải ' + name + '.';
+        renderAssets();
+      }, fail);
+    } catch (error) {
+      fail(error); // GLTFLoader ném lỗi ngay khi dữ liệu không phải glTF
+    }
+  }
+
+  function placeDropped() {
+    const drop = assets.drop;
+    assets.drop = null;
+    if (drop) placeAssetAt(drop.x, drop.y, drop.id);
+  }
+
+  // Điểm bấm trên mặt của model (không trúng mặt nào thì mặt phẳng đáy của model), gửi Ruby đặt hộp thay thế.
+  function placeAssetAt(clientX, clientY, id) {
+    const got = assets.loaded[id];
+    if (!got || !got.template) {
+      setMsg('Mô hình đang tải, chờ xong rồi bấm lại.');
+      return;
+    }
+    if (!modelRoot || !hooks.addAsset) return;
+    screenRay(clientX, clientY);
+    const hit = raycaster.intersectObject(modelRoot, true).find((h) => h.object.isMesh && h.face);
+    let point = hit ? hit.point : null;
+    if (!point) {
+      const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(bounds && !bounds.isEmpty() ? bounds.min.y : 0));
+      point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
+    }
+    if (!point) {
+      setMsg('Bấm lên một mặt của model để đặt mô hình.');
+      return;
+    }
+    assets.placing = null;
+    assets.added = got.name;
+    hooks.addAsset({ id: id, name: got.name, size: got.size, point: point.toArray() });
+    setMsg('Đang thêm ' + got.name + ' vào model...');
+    renderAssets();
+  }
+
+  function clearAssets() {
+    assets.wrappers.forEach((g) => {
+      if (g.parent) g.parent.remove(g);
+      g.traverse((obj) => {
+        if (!obj.userData.placeholder) return;
+        obj.geometry.dispose();
+        obj.material.dispose();
+      });
+    });
+    assets.wrappers = [];
+  }
+
+  // Gắn mô hình vào từng node hộp thay thế (cùng vị trí, hướng, tỉ lệ của bản đặt). Node ở hệ SketchUp (inch, Z lên):
+  // đổi mét sang inch và Y lên thành Z lên. Mô hình chưa tải thì vẽ tạm khung hộp và xin Ruby.
+  function rebuildAssets(root) {
+    clearAssets();
+    const nodes = [];
+    root.traverse((obj) => {
+      const d = obj.userData;
+      if (d && d.asset && typeof d.pid === 'number' && typeof d.asset.id === 'string') nodes.push(obj);
+    });
+    nodes.forEach((node) => {
+      const a = node.userData.asset;
+      const got = assets.loaded[a.id];
+      let shape;
+      if (got && got.template) {
+        shape = got.template.clone();
+      } else {
+        const s = Array.isArray(a.size) && a.size.length === 3 ? a.size : [1, 1, 1];
+        shape = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s[0], s[1], s[2])),
+          new THREE.LineBasicMaterial({ color: new THREE.Color(0.55, 0.6, 0.65), toneMapped: false }));
+        shape.position.y = s[1] / 2;
+        shape.userData.placeholder = true;
+        shape.raycast = () => {};
+        if (!got || !got.error) requestAsset(a.id, a.name);
+      }
+      const g = new THREE.Group();
+      g.scale.setScalar(1 / 0.0254);
+      g.rotation.x = Math.PI / 2;
+      g.userData.assetPid = node.userData.pid;
+      g.userData.assetId = a.id;
+      g.userData.real = !shape.userData.placeholder;
+      g.add(shape);
+      node.add(g);
+      assets.wrappers.push(g);
+    });
+    root.updateMatrixWorld(true);
+  }
+
+  function countMeshes(obj) {
+    let n = 0;
+    obj.traverse((o) => { if (o.isMesh) n++; });
+    return n;
+  }
+
   // ---- Đèn: dựng đèn three.js theo node đèn của model (vị trí, hướng của bản đặt; chiếu theo trục -Z của bản đặt).
   function lightSettings(entry) {
     const raw = Object.prototype.hasOwnProperty.call(lights.local, entry.pid) ? lights.local[entry.pid] : entry.base;
@@ -2867,7 +3150,7 @@
   function renderLights() {
     if (!stage) return;
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lightAdd === lights.placing ? 'true' : 'false'));
-    el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null);
+    el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null || assets.placing !== null);
     el['rd-light-hint'].textContent = lights.placing ?
       'Bấm lên một mặt trong khung render để đặt ' + VGDRenderLights.LABELS[lights.placing].toLowerCase() + ' (Esc để thôi).' :
       'Bấm loại đèn rồi bấm lên một mặt trong khung render: đèn chiếu ra từ mặt đó (trần: chiếu xuống). Đèn là component trong model SketchUp, Ctrl+Z được.';
@@ -3153,6 +3436,7 @@
   function setModel(root, update) {
     const resolved = resolveMeshes(root);
     missingMeshes = resolved.missing;
+    clearAssets();
     disposeModel(cacheResources(resolved.cache));
     meshCache = resolved.cache;
     modelRoot = root;
@@ -3162,6 +3446,7 @@
     scene.add(modelRoot);
     modelRoot.updateMatrixWorld(true);
     rebuildLights(modelRoot);
+    rebuildAssets(modelRoot);
     bounds = new THREE.Box3().setFromObject(modelRoot);
     fitShadow();
     stats = Object.assign({}, stats, inst);
@@ -3431,6 +3716,24 @@
       applyEnv();
     },
     // Kết quả thêm / xóa đèn: {pid} (đèn vừa thêm: chọn khi tới cùng model) | {error}.
+    // Mô hình thư viện từng đoạn: {id, data, done} (file .gltf tự chứa) hoặc {id, error}.
+    onAsset: function (data) {
+      const d = data || {};
+      if (!stage || typeof d.id !== 'string' || !assets.waiting[d.id]) return;
+      if (d.error) {
+        assetFailed(d.id, String(d.error));
+        return;
+      }
+      assets.parts[d.id] = (assets.parts[d.id] || '') + (typeof d.data === 'string' ? d.data : '');
+      if (d.done) parseAsset(d.id);
+    },
+    onAssetResult: function (data) {
+      const d = data || {};
+      const added = assets.added;
+      assets.added = null;
+      if (d.error) setMsg(String(d.error), true);
+      else if (added) setMsg('Đã thêm ' + added + ' (hộp thay thế trong SketchUp, Ctrl+Z được).');
+    },
     onLightResult: function (data) {
       const d = data || {};
       if (d.error) setMsg(String(d.error), true);
@@ -3521,6 +3824,7 @@
     onLibrary: function (data) {
       const d = data || {};
       if (stage && d.seq === hdriLib.seq) return onHdriLibrary(d);
+      if (stage && d.seq === assets.seq) return onAssetList(d);
       if (d.seq !== lib.seq || !stage) return;
       lib.busy = false;
       if (d.error) {
@@ -3630,6 +3934,13 @@
         post: postDebug(),
         out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
+        assets: { placing: assets.placing, waiting: Object.keys(assets.waiting), items: assets.items.length,
+          loaded: Object.keys(assets.loaded).filter((id) => assets.loaded[id].template).map((id) => ({ id: id, size: assets.loaded[id].size })),
+          failed: Object.keys(assets.loaded).filter((id) => assets.loaded[id].error),
+          placed: assets.wrappers.map((g) => { const p = new THREE.Vector3(); g.getWorldPosition(p);
+            const b = new THREE.Box3().setFromObject(g);
+            return { pid: g.userData.assetPid, id: g.userData.assetId, real: g.userData.real, position: p.toArray(), meshes: countMeshes(g),
+              size: b.getSize(new THREE.Vector3()).toArray(), bottom: b.min.y }; }) },
         lights: { selected: lights.selected, placing: lights.placing, pending: Object.keys(lights.pending).length, skipped: lights.skipped,
           list: lights.list.map((e) => ({ pid: e.pid, type: e.type, settings: lightSettings(e), intensity: e.obj.intensity, visible: e.obj.visible,
             color: e.obj.color.toArray(), position: e.obj.position.toArray(), angle: e.obj.angle, width: e.obj.width, height: e.obj.height,

@@ -33,6 +33,7 @@ runtime_files = [
     'vgd_render/core/render_library.rb',
     'vgd_render/core/render_env.rb',
     'vgd_render/core/render_lights.rb',
+    'vgd_render/core/render_assets.rb',
     'vgd_render/core/render_views.rb',
     'vgd_render/core/render_output.rb',
     'vgd_render/core/live_sync.rb',

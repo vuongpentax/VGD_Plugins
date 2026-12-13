@@ -1,10 +1,10 @@
-# VGD Render 0.20.0-beta.23
+# VGD Render 0.20.0-beta.24
 
 Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render) kiêm **sơ đồ lắp ráp**. Đổi tên từ VGD Diagram ở 0.20.0-beta.2: mọi tính năng của Diagram giữ nguyên. Vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.20.0-beta.23, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0, 1, 2 vật liệu, 3 ánh sáng và môi trường, 4 hậu kỳ, 5 xuất ảnh, video, ảnh 360° của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.24, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0, 1, 2 vật liệu, 3 ánh sáng và môi trường, 4 hậu kỳ, 5 xuất ảnh, video, ảnh 360°, 6 thư viện mô hình của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Từ VGD Diagram chuyển sang:** gỡ VGD Diagram trong Extension Manager rồi cài VGD Render. **Không đọc dữ liệu của Diagram:** model đã làm bằng Diagram mở bằng VGD Render không còn thứ tự lắp, timeline, scene, clip, môi trường (dữ liệu nay lưu ở mục `VGD_Render`, `VGD_RenderPhasing`); cỡ cửa sổ và thiết lập giao diện về mặc định.
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
@@ -84,6 +84,7 @@ ruby dev/test_render_env.rb
 ruby dev/test_render_lights.rb
 ruby dev/test_light_tool.rb
 ruby dev/test_render_output.rb
+ruby dev/test_render_assets.rb
 node dev/test_anim.cjs
 node dev/test_shots.cjs
 node dev/test_scenes.cjs
@@ -106,6 +107,15 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.24 (thư viện mô hình glTF, giai đoạn 6 phần 1).** Thay đổi so với 0.20.0-beta.23.
+
+- Tab **Mô hình** mới: tìm mô hình CC0 trên Poly Haven (bàn ghế, cây chậu, đồ trang trí...), bấm **Đặt** rồi bấm lên một mặt trong khung render, hoặc kéo thả từ danh sách vào khung. Mô hình tải một lần, lưu trên máy (cùng thư mục với vật liệu thư viện), lần sau không tải lại.
+- Trong SketchUp chỉ đặt một **hộp thay thế** nhẹ (6 mặt, đúng cỡ mô hình, gốc ở giữa đáy), tên định nghĩa `VGD Mô hình: <tên>`. Dời, xoay, chép, xóa hộp như component thường; khung render vẽ mô hình thật đúng chỗ hộp. Thêm mô hình là một thao tác, Ctrl+Z được.
+- Mô hình chưa tải xong (hoặc tải lỗi) thì khung render vẽ khung hộp xám tại chỗ đó.
+- Giới hạn: địa chỉ và dạng dữ liệu mô hình của Poly Haven theo tài liệu công khai, chưa thử với máy chủ thật (máy build bị chặn mạng). Mô hình glTF 1k, tối đa 64 file, 120 MB. Bấm lên mô hình thật trong khung không chọn được vật liệu của nó. Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test thêm: `dev/test_render_assets.rb` (đọc file mô hình, cache, file .gltf tự chứa, đặt hộp, xuất node mô hình, callback); phần Mô hình thư viện trong `dev/test_render_ui.cjs`.
+- Sửa test giao diện video (từ beta.22): đặt Tỉ lệ 16:9 trước khi xuất, vì cỡ video theo mục Tỉ lệ như ảnh (Theo khung thì theo khung xem). Mã plugin không đổi.
 
 **0.20.0-beta.23 (ảnh 360°, giai đoạn 5 phần 4).** Thay đổi so với 0.20.0-beta.22.
 

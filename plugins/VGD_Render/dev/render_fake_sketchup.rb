@@ -53,7 +53,7 @@ module Geom
 
     def initialize(values = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], zaxis = nil)
       if values.is_a?(Point3d)
-        x, y, z = Geom.arbitrary_axes(zaxis)
+        x, y, z = zaxis ? Geom.arbitrary_axes(zaxis) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]] # chỉ gốc: dời
         values = x.to_a + [0] + y.to_a + [0] + z.to_a + [0] + values.to_a + [1]
       end
       @values = values

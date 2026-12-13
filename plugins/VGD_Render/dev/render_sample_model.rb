@@ -85,6 +85,15 @@ if $PROGRAM_NAME == __FILE__
     rect = lights.place(model, 'rect', [3.0, 2.4, -1.0], [0, -1, 0])
     lights.write(model, rect.persistent_id, 'width' => 2)
   end
+  # --assets: hai hộp thay thế của một mô hình thư viện (rộng 0,5, cao 0,9, sâu 0,4 m) trên sàn, bản thứ hai xoay 90°.
+  if ARGV.include?('--assets')
+    assets = VGD::Render::RenderAssets
+    asset = { 'id' => 'ghe_thu', 'name' => 'Ghế thử', 'size' => [0.5, 0.9, 0.4] }
+    assets.place(model, asset, [1.0, 0.0, -1.0])
+    turned = assets.place(model, asset, [2.0, 0.0, -1.0])
+    o = turned.transformation.to_a[12, 3]
+    turned.instance_variable_set(:@transformation, Geom::Transformation.new([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0] + o + [1]))
+  end
   data, stats, known = VGD::Render::ModelExport.build(model)
   puts JSON.generate(write.call(path, data, stats, false))
   # --live: thêm hai bản cập nhật LiveSync như Ruby gửi: không đổi gì (_same) và ghế bị sửa hình, dời một ghế (_chair).

@@ -15,13 +15,20 @@ module VGD
       extend self
 
       # polyhaven_hdri: ảnh bầu trời HDRI của Poly Haven cho tab Môi trường (từ 0.20.0-beta.13), tải bản 1k .hdr.
-      SOURCES = %w[polyhaven ambientcg polyhaven_hdri].freeze
+      # polyhaven_model: mô hình glTF của Poly Haven cho tab Mô hình (từ 0.20.0-beta.24), tải bản 1k (file .gltf, .bin
+      # và ảnh trong textures/), giữ đúng đường dẫn tương đối.
+      SOURCES = %w[polyhaven ambientcg polyhaven_hdri polyhaven_model].freeze
       HOSTS = %w[api.polyhaven.com dl.polyhaven.org cdn.polyhaven.com ambientcg.com].freeze
       ID_PATTERN = /\A[A-Za-z0-9_-]{1,80}\z/.freeze
       PAGE_SIZE = 24
       LIST_MAX_BYTES = 20_000_000 # danh sách Poly Haven (mọi texture) cỡ 1 đến 3 MB
       FILE_MAX_BYTES = 60_000_000 # một ảnh 1K hoặc một zip 1K-JPG của ambientCG
       IMAGE_EXT = /\.(jpe?g|png|hdr)\z/i.freeze
+      MODEL_EXT = /\.(gltf|bin|jpe?g|png)\z/i.freeze
+      # Đường dẫn tương đối của một file trong mô hình: các đoạn chữ, số, . _ - ngăn bằng /, không có đoạn . hay ..
+      MODEL_PATH = %r{\A(?!.*(?:\A|/)\.{1,2}(?:/|\z))[A-Za-z0-9_.-]{1,120}(?:/[A-Za-z0-9_.-]{1,120}){0,4}\z}.freeze
+      MODEL_FILES_MAX = 64
+      MODEL_MAX_BYTES = 120_000_000 # tổng các file của một mô hình 1k
       # Ảnh Poly Haven cần cho vật liệu (khóa trong /files/<id>), theo thứ tự; arm thay cho rough + metal khi không có.
       POLYHAVEN_MAPS = %w[Diffuse nor_gl Rough AO Metal arm].freeze
 
@@ -30,6 +37,7 @@ module VGD
         case source
         when 'polyhaven' then 'https://api.polyhaven.com/assets?t=textures'
         when 'polyhaven_hdri' then 'https://api.polyhaven.com/assets?t=hdris'
+        when 'polyhaven_model' then 'https://api.polyhaven.com/assets?t=models'
         when 'ambientcg'
           q = query.to_s.strip[0, 60].gsub(/[^\p{L}\p{N} _-]/, '')
           'https://ambientcg.com/api/v2/full_json?type=Material&include=downloadData,imageData' \
@@ -92,6 +100,32 @@ module VGD
         url = res && res['hdr']['url']
         raise ArgumentError, 'Ảnh này không có bản HDR 1K để tải.' unless url.is_a?(String) && allowed_url?(url)
         [{ 'name' => File.basename(url.split('?').first), 'url' => url }]
+      end
+
+      # /files/<id> của một mô hình Poly Haven: {gltf: {1k: {gltf: {url, include: {đường dẫn tương đối: {url}}}}}}.
+      # Trả về [{name, url}]: file .gltf trước (name = tên file), rồi các file đi kèm (name = đường dẫn tương đối).
+      def parse_polyhaven_model(raw)
+        data = JSON.parse(raw)
+        gltf = data.is_a?(Hash) && data['gltf'].is_a?(Hash) ? data['gltf'] : nil
+        raise ArgumentError, 'Poly Haven trả về dữ liệu không như dự kiến.' unless gltf
+        res = [gltf['1k'], gltf['2k']].find { |r| r.is_a?(Hash) && r['gltf'].is_a?(Hash) }
+        main = res && res['gltf']
+        url = main && main['url']
+        raise ArgumentError, 'Mô hình này không có bản glTF 1K để tải.' unless url.is_a?(String) && allowed_url?(url)
+        name = File.basename(url.split('?').first)
+        raise ArgumentError, 'Tên file mô hình không hợp lệ.' unless model_path?(name) && name.downcase.end_with?('.gltf')
+        include = main['include'].is_a?(Hash) ? main['include'] : {}
+        raise ArgumentError, 'Mô hình có quá nhiều file đi kèm.' if include.size > MODEL_FILES_MAX
+        files = include.map do |path, entry|
+          link = entry.is_a?(Hash) ? entry['url'] : nil
+          raise ArgumentError, "file đi kèm không hợp lệ (#{path.to_s[0, 60]})." unless model_path?(path) && link.is_a?(String) && allowed_url?(link)
+          { 'name' => path, 'url' => link }
+        end
+        [{ 'name' => name, 'url' => url }] + files
+      end
+
+      def model_path?(path)
+        path.is_a?(String) && path.match?(MODEL_PATH) && path.match?(MODEL_EXT)
       end
 
       # Danh sách ambientCG: {foundAssets: [{assetId, displayName, previewImage, downloadFolders}], nextPageHttp}.
@@ -167,6 +201,54 @@ module VGD
           File.rename("#{path}.part", path)
         end
         cached(source, id)
+      end
+
+      # Mô hình đã có trong cache: [{name (đường dẫn tương đối), data}] (rỗng nếu chưa tải đủ: không có file .gltf).
+      def cached_model(id)
+        dir = cache_dir('polyhaven_model', id)
+        return [] unless File.directory?(dir)
+        files = Dir.glob('**/*', base: dir).sort.select { |n| model_path?(n) && File.file?(File.join(dir, n)) }
+        return [] unless files.any? { |n| n.downcase.end_with?('.gltf') && !n.include?('/') }
+        files.map { |n| { 'name' => n, 'data' => File.binread(File.join(dir, n)) } }
+      end
+
+      # Ghi các file của mô hình vào cache, giữ đường dẫn tương đối; file .gltf ghi sau cùng (có nó là đã tải đủ).
+      def store_model(id, files)
+        dir = cache_dir('polyhaven_model', id)
+        files.sort_by { |f| f['name'].to_s.downcase.end_with?('.gltf') ? 1 : 0 }.each do |f|
+          raise ArgumentError, 'Tên file mô hình không hợp lệ.' unless model_path?(f['name'])
+          path = File.join(dir, f['name'])
+          FileUtils.mkdir_p(File.dirname(path))
+          File.binwrite("#{path}.part", f['data'])
+          File.rename("#{path}.part", path)
+        end
+        cached_model(id)
+      end
+
+      # Một file .gltf tự chứa (buffer và ảnh thành data URI) từ các file của mô hình, để giao diện đọc không cần mạng
+      # hay đường dẫn trên máy. Thiếu file đi kèm thì báo lỗi.
+      def embed_gltf(files)
+        main = files.find { |f| f['name'].to_s.downcase.end_with?('.gltf') && !f['name'].include?('/') }
+        raise ArgumentError, 'thiếu file .gltf.' unless main
+        raise ArgumentError, 'mô hình quá lớn.' if files.sum { |f| f['data'].bytesize } > MODEL_MAX_BYTES
+        gltf = JSON.parse(main['data'].dup.force_encoding(Encoding::UTF_8))
+        raise ArgumentError, 'file .gltf không đúng khuôn.' unless gltf.is_a?(Hash)
+        by_name = files.to_h { |f| [f['name'], f['data']] }
+        %w[buffers images].each do |key|
+          next unless gltf[key].is_a?(Array)
+          gltf[key].each do |item|
+            next unless item.is_a?(Hash) && item['uri'].is_a?(String) && !item['uri'].start_with?('data:')
+            path = item['uri'].gsub(/%([0-9A-Fa-f]{2})/) { Regexp.last_match(1).hex.chr }.sub(%r{\A\./}, '')
+            data = by_name[path]
+            raise ArgumentError, "thiếu file #{path[0, 60]}." unless data
+            type = if key == 'buffers' then 'application/octet-stream'
+                   elsif path.downcase.end_with?('.png') then 'image/png'
+                   else 'image/jpeg'
+                   end
+            item['uri'] = "data:#{type};base64,#{[data].pack('m0')}"
+          end
+        end
+        JSON.generate(gltf)
       end
 
       # Data URL của một ảnh (giao diện đọc như ảnh người dùng chọn).

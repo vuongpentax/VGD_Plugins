@@ -117,6 +117,8 @@ module VGD
         callback('render_light_save') { |json| save_render_light(JSON.parse(json)) }
         callback('render_light_delete') { |json| delete_render_light(JSON.parse(json)) }
         callback('render_light_tool') { |json| light_tool(JSON.parse(json)) }
+        callback('render_asset_get') { |json| asset_get(JSON.parse(json)) }
+        callback('render_asset_add') { |json| add_render_asset(JSON.parse(json)) }
         callback('render_out_begin') { |json| render_out_begin(JSON.parse(json)) }
         callback('render_out_part') { |json| render_out_guard { render_out_part(JSON.parse(json)) } }
         callback('render_out_end') { render_out_end }
@@ -511,6 +513,50 @@ module VGD
         end
       rescue StandardError => e
         fail_with.call(e.message)
+      end
+
+      # ---- Mô hình thư viện (tab Mô hình, core/render_assets.rb): tìm như thư viện vật liệu (nguồn polyhaven_model).
+      # Tải mô hình (hoặc đọc cache) rồi gửi một file .gltf tự chứa từng đoạn: VGD.onRenderAsset {id, data, done} hoặc
+      # {id, error}.
+      def asset_get(data)
+        id = data['id'].to_s
+        fail_with = ->(message) { send_js('onRenderAsset', 'id' => id, 'error' => "Không tải được mô hình: #{message}") }
+        files = RenderLibrary.cached_model(id)
+        return send_asset(id, files) unless files.empty?
+        http_get(RenderLibrary.files_url(id), RenderLibrary::LIST_MAX_BYTES) do |body, error|
+          next fail_with.call(error) if error
+          begin
+            download_all(RenderLibrary.parse_polyhaven_model(body), []) do |got, err|
+              next fail_with.call(err) if err
+              begin
+                send_asset(id, RenderLibrary.store_model(id, got))
+              rescue StandardError => e
+                fail_with.call(e.message)
+              end
+            end
+          rescue StandardError => e
+            fail_with.call(e.message)
+          end
+        end
+      rescue StandardError => e
+        fail_with.call(e.message)
+      end
+
+      def send_asset(id, files)
+        text = RenderLibrary.embed_gltf(files)
+        (0...text.size).step(RENDER_CHUNK) do |offset|
+          send_js('onRenderAsset', 'id' => id, 'data' => text[offset, RENDER_CHUNK], 'done' => offset + RENDER_CHUNK >= text.size)
+        end
+      end
+
+      # Thêm hộp thay thế của mô hình tại điểm bấm (như thêm đèn): gửi lại phần đổi ngay. VGD.onRenderAssetResult {pid} |
+      # {error}.
+      def add_render_asset(data)
+        instance = busy { RenderAssets.place(Sketchup.active_model, data, data['point']) }
+        send_js('onRenderAssetResult', 'pid' => instance.persistent_id)
+        send_render_model(false)
+      rescue StandardError => e
+        send_js('onRenderAssetResult', 'error' => "Không thêm được mô hình: #{e.message}")
       end
 
       # Tải lần lượt từng ảnh (Poly Haven): xong hết thì gọi khối với [{name, data}], lỗi thì dừng.

@@ -6875,6 +6875,8 @@
           saveLight: function (pid, settings, seq) { send('render_light_save', { pid: pid, settings: settings, seq: seq }); },
           deleteLight: function (pid) { send('render_light_delete', { pid: pid }); },
           lightTool: function (type) { send('render_light_tool', { type: type }); },
+          assetGet: function (data) { send('render_asset_get', data); },
+          addAsset: function (data) { send('render_asset_add', data); },
           outBegin: function (data) { send('render_out_begin', data); },
           outPart: function (data) { send('render_out_part', data); },
           outEnd: function () { send('render_out_end', {}); },
@@ -6950,6 +6952,8 @@
   };
   window.VGD.onRenderEnvHdri = function (data) { if (window.VGDRender) window.VGDRender.onEnvHdri(data); };
   window.VGD.onRenderLightResult = function (data) { if (window.VGDRender) window.VGDRender.onLightResult(data); };
+  window.VGD.onRenderAsset = function (data) { if (window.VGDRender) window.VGDRender.onAsset(data); };
+  window.VGD.onRenderAssetResult = function (data) { if (window.VGDRender) window.VGDRender.onAssetResult(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
   ['Out', 'OutAck', 'OutDone', 'OutFailed'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };

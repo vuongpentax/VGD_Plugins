@@ -700,6 +700,95 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-tab-camera').click();
   check('rời tab Đèn: ẩn dấu đèn', (await state(page)).lights.list.every((l) => !l.marker));
 
+  // ---- Mô hình thư viện (0.20.0-beta.24): node hộp thay thế trong model; khung vẽ khung hộp, tải glTF rồi thay bằng mô hình thật.
+  const assetFile = path.join(tmp, 'mohinh.glb');
+  execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), assetFile, '2', '0', '--assets']);
+  const assetModel = { b64: fs.readFileSync(assetFile).toString('base64'), meta: JSON.parse(fs.readFileSync(assetFile.replace(/\.glb$/, '.json'))) };
+  // glTF tự chứa: hộp 1 × 2 × 0,5 m (Y lên) quanh gốc, buffer data URI.
+  const gltfBox = (() => {
+    const p = [];
+    for (const x of [-0.5, 0.5]) for (const y of [-1, 1]) for (const z of [-0.25, 0.25]) p.push(x, y, z);
+    const idx = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
+    const buf = Buffer.concat([Buffer.from(new Float32Array(p).buffer), Buffer.from(new Uint16Array(idx).buffer)]);
+    return JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }], materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.6, 0.4, 0.2, 1] } }],
+      buffers: [{ byteLength: buf.length, uri: 'data:application/octet-stream;base64,' + buf.toString('base64') }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 96 }, { buffer: 0, byteOffset: 96, byteLength: 72 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [-0.5, -1, -0.25], max: [0.5, 1, 0.25] },
+        { bufferView: 1, componentType: 5123, count: 36, type: 'SCALAR' }] });
+  })();
+  const sendAsset = (id) => page.evaluate(({ id, text }) => {
+    const half = Math.floor(text.length / 2);
+    VGD.onRenderAsset({ id: id, data: text.slice(0, half) });
+    VGD.onRenderAsset({ id: id, data: text.slice(half), done: true });
+  }, { id: id, text: gltfBox });
+  const nAssetGet = await calls(page, 'render_asset_get');
+  await send(page, assetModel, 50000);
+  let av = (await state(page)).assets;
+  const r2 = (a) => a.map((v) => Math.round(v * 100) / 100).join();
+  check('mô hình: 2 hộp thay thế, xin Ruby tải mô hình một lần', assetModel.meta.stats.assets === 2 && av.placed.length === 2 &&
+        av.placed.every((a) => !a.real && a.meshes === 0 && a.id === 'ghe_thu') && (await calls(page, 'render_asset_get')) === nAssetGet + 1 &&
+        (await last('render_asset_get')).id === 'ghe_thu' && av.waiting.join() === 'ghe_thu');
+  check('khung hộp: đúng chỗ, đúng cỡ (0,5 × 0,9 × 0,4 m), bản xoay 90° đổi rộng / sâu', r2(av.placed[0].position) === '1,0,-1' &&
+        r2(av.placed[0].size) === '0.5,0.9,0.4' && r2(av.placed[1].size) === '0.4,0.9,0.5' && Math.abs(av.placed[0].bottom) < 1e-3);
+  await sendAsset('ghe_thu');
+  await page.waitForFunction(() => VGD.__render().state.assets.loaded.length === 1);
+  av = (await state(page)).assets;
+  check('tải xong: thay khung bằng mô hình thật, gốc ở giữa đáy, Y lên thành Z lên', av.placed.every((a) => a.real && a.meshes === 1) &&
+        r2(av.loaded[0].size) === '1,2,0.5' && r2(av.placed[0].size) === '1,2,0.5' && r2(av.placed[1].size) === '0.5,2,1' &&
+        Math.abs(av.placed[0].bottom) < 1e-3 && r2(av.placed[0].position) === '1,0,-1' && av.waiting.length === 0);
+  await send(page, assetModel, 50000);
+  av = (await state(page)).assets;
+  check('gửi lại model: dùng mô hình đã tải, không xin lại', av.placed.length === 2 && av.placed.every((a) => a.real) &&
+        (await calls(page, 'render_asset_get')) === nAssetGet + 1);
+  await page.locator('#rd-tab-assets').click();
+  await page.locator('#rd-asset-q').fill('ghe');
+  await page.locator('#rd-asset-search').click();
+  const as = await last('render_library_search');
+  check('tab Mô hình: tìm trên Poly Haven loại mô hình', as.source === 'polyhaven_model' && as.query === 'ghe' && as.page === 0 &&
+        await page.locator('#rd-asset-search').isDisabled());
+  await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq, source: 'polyhaven_model', more: false, items: [
+    { id: 'ghe_thu', name: 'Ghế thử', thumb: '' }, { id: 'den', name: 'Đèn bàn', thumb: '' }, { id: 'hong', name: 'Hỏng', thumb: '' }] }), as.seq);
+  check('danh sách 3 mô hình, kéo thả được', (await page.locator('#rd-asset-list .rd-lib-name').allTextContents()).join('|') === 'Ghế thử|Đèn bàn|Hỏng' &&
+        (await page.locator('#rd-asset-list li').first().getAttribute('draggable')) === 'true' && (await state(page)).assets.items === 3);
+  await page.locator('#rd-asset-list button[data-asset-id="den"]').click();
+  av = (await state(page)).assets;
+  check('bấm Đặt: tải mô hình, nút Đang tải..., chờ bấm lên khung', av.placing === 'den' && (await last('render_asset_get')).id === 'den' &&
+        (await page.locator('#rd-asset-list button[data-asset-id="den"]').textContent()) === 'Đang tải...' &&
+        (await page.locator('#render-canvas').getAttribute('class')).includes('rd-placing'));
+  const abox = await page.locator('#render-canvas').boundingBox();
+  const nAdd = await calls(page, 'render_asset_add');
+  await page.mouse.click(abox.x + abox.width / 2, abox.y + abox.height * 0.75);
+  check('bấm khi chưa tải xong: báo chờ, chưa thêm', (await calls(page, 'render_asset_add')) === nAdd &&
+        (await page.locator('#render-msg').textContent()).includes('đang tải'));
+  await sendAsset('den');
+  await page.waitForFunction(() => VGD.__render().state.assets.loaded.length === 2);
+  check('tải xong: nút về Đặt (đang chọn)', (await page.locator('#rd-asset-list button[data-asset-id="den"]').textContent()) === 'Đặt' &&
+        (await page.locator('#rd-asset-list button[data-asset-id="den"]').getAttribute('aria-pressed')) === 'true');
+  await page.mouse.click(abox.x + abox.width / 2, abox.y + abox.height * 0.75);
+  const aa = await last('render_asset_add');
+  check('bấm lên khung: gửi Ruby mã, tên, cỡ mô hình, điểm; thôi chờ', aa && aa.id === 'den' && aa.name === 'Đèn bàn' && r2(aa.size) === '1,2,0.5' &&
+        aa.point.length === 3 && aa.point.every(Number.isFinite) && (await state(page)).assets.placing === null);
+  await page.evaluate(() => VGD.onRenderAssetResult({ pid: 999 }));
+  check('Ruby đã thêm: báo đã thêm, Ctrl+Z được', (await page.locator('#render-msg').textContent()).includes('Đã thêm Đèn bàn'));
+  await page.locator('#rd-asset-list button[data-asset-id="hong"]').click();
+  await page.evaluate(() => VGD.onRenderAsset({ id: 'hong', error: 'Không tải được mô hình: HTTP 404' }));
+  av = (await state(page)).assets;
+  check('tải lỗi: báo lỗi, thôi chờ, nút về Đặt', av.failed.join() === 'hong' && av.placing === null &&
+        (await page.locator('#render-msg').textContent()).includes('HTTP 404') &&
+        (await page.locator('#rd-asset-list button[data-asset-id="hong"]').textContent()) === 'Đặt');
+  await page.locator('#rd-asset-list button[data-asset-id="ghe_thu"]').click();
+  await page.keyboard.press('Escape');
+  check('Esc: thôi đặt mô hình', (await state(page)).assets.placing === null);
+  await page.locator('#rd-asset-list button[data-asset-id="ghe_thu"]').click();
+  await page.locator('#rd-tab-camera').click();
+  check('rời tab Mô hình: thôi đặt', (await state(page)).assets.placing === null &&
+        !(await page.locator('#render-canvas').getAttribute('class') || '').includes('rd-placing'));
+  await page.evaluate(() => VGD.onRenderAssetResult({ error: 'Không thêm được mô hình: hỏng' }));
+  check('thêm lỗi: báo lỗi', (await page.locator('#render-msg').textContent()).includes('Không thêm được mô hình'));
+  await send(page, litModel, 50000); // các phần sau chạy trên model đèn như trước
+  check('đổi model: bỏ mô hình cũ', (await state(page)).assets.placed.length === 0);
+
   // ---- Hậu kỳ (0.20.0-beta.16): mặc định tắt hết (vẽ thẳng như trước); mức Thấp không chạy hậu kỳ.
   await page.locator('#rd-tab-post').click();
   let pd = (await state(page)).post;
@@ -960,6 +1049,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-out-vsize').selectOption('720');
   await page.locator('#rd-out-fps').selectOption('24');
   await page.locator('#rd-out-seconds').selectOption('2');
+  await page.locator('#rd-out-aspect').selectOption('16:9'); // video theo Tỉ lệ như ảnh; khung 1200 × 780 không phải 16:9
   od = (await state(page)).out;
   check('video: 720p, 24 khung / giây, 2 giây mỗi đoạn: 49 khung, nhớ cho lần sau', od.settings.vsize === '720' && od.settings.fps === 24 &&
         od.settings.seconds === 2 && (await page.locator('#rd-out-vinfo').textContent()).includes('49 khung') &&
@@ -1001,6 +1091,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   } else {
     console.log('OK   (bỏ qua dựng video: trình duyệt này không mã hóa được H.264)');
   }
+  await page.locator('#rd-out-aspect').selectOption('frame');
   // Không có bộ mã hóa: báo rõ, không hỏi nơi lưu.
   const begins0 = await calls(page, 'render_out_begin');
   await page.evaluate(() => { window.__saveEncoder = window.VideoEncoder; window.VideoEncoder = undefined; });

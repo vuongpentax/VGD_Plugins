@@ -2,6 +2,7 @@
 require 'tmpdir'
 require_relative 'render_materials'
 require_relative 'render_lights'
+require_relative 'render_assets'
 # Đọc model SketchUp thành dữ liệu cho GlbWriter (chỉ đọc, không đổi model). Dùng cho chế độ Render (ui/render.js).
 # Ẩn / hiện theo đúng quy tắc của sơ đồ (ModelIO.visible?).
 #
@@ -10,6 +11,7 @@ require_relative 'render_lights'
 # riêng lấy vật liệu của bản chứa nó (như SketchUp), nên cùng một định nghĩa có thể ra nhiều mesh khi bản cha khác màu.
 # Đơn vị giữ nguyên inch trong mesh và node; node gốc đổi sang mét và trục Y hướng lên (quy ước glTF).
 # Đèn (RenderLights, từ 0.20.0-beta.14): bản đặt của định nghĩa đèn thành node không hình, extras {light, pid}.
+# Mô hình thư viện (RenderAssets, từ 0.20.0-beta.24): hộp thay thế thành node không hình, extras {asset, pid}.
 module VGD
   module Render
     module ModelExport
@@ -35,7 +37,7 @@ module VGD
         @materials = []
         @material_ids = {}
         @stats = { 'triangles' => 0, 'new_triangles' => 0, 'meshes' => 0, 'new_meshes' => 0, 'nodes' => 0,
-                   'instances' => 0, 'textures' => 0, 'skipped_textures' => 0, 'lights' => 0 }
+                   'instances' => 0, 'textures' => 0, 'skipped_textures' => 0, 'lights' => 0, 'assets' => 0 }
         root = add_node('SketchUp', ROOT_MATRIX.dup)
         add_contents(model.entities, :model, nil, root)
         @stats['meshes'] = @sent.count { |_key, info| !info['empty'] }
@@ -106,6 +108,12 @@ module VGD
           if light
             @stats['lights'] += 1
             @nodes[child]['extras'] = { 'light' => light, 'pid' => entity.persistent_id }
+            next
+          end
+          asset = RenderAssets.asset_of(entity)
+          if asset
+            @stats['assets'] += 1
+            @nodes[child]['extras'] = { 'asset' => asset, 'pid' => entity.persistent_id }
             next
           end
           @stats['instances'] += 1
