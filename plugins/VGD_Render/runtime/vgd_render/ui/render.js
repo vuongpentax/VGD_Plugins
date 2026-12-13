@@ -156,6 +156,7 @@
       '<input type="file" id="rd-mat-files" accept="image/png,image/jpeg" multiple hidden>' +
       '<input type="file" id="rd-mat-file" accept="image/png,image/jpeg" hidden>' +
       '<button type="button" id="rd-mat-reset" class="rd-reset" title="Bỏ thiết lập của Render, vật liệu hiện như trong SketchUp. Ctrl+Z trong SketchUp để hoàn tác">Về như SketchUp</button>' +
+      '<button type="button" id="rd-mat-writeback" class="rd-reset" title="Ghi màu và ảnh màu đang chỉnh vào chính vật liệu SketchUp (model SketchUp đổi theo). Ctrl+Z trong SketchUp để hoàn tác">Ghi vào vật liệu SketchUp</button>' +
       '</div>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Vật liệu trong model</span>' +
@@ -170,7 +171,7 @@
       'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
       'rd-tab-camera', 'rd-tab-views', 'rd-pane-camera', 'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
       'rd-pages-empty', 'rd-tab-mats', 'rd-pane-mats', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
-      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -236,6 +237,12 @@
     }));
     el['rd-mat-template'].addEventListener('change', () => chooseTemplate(el['rd-mat-template'].value));
     el['rd-mat-reset'].addEventListener('click', () => { if (mats.selected) commitMaterial(mats.selected, null); });
+    el['rd-mat-writeback'].addEventListener('click', () => {
+      if (!mats.selected || !canWriteBack(mats.selected) || !hooks.writebackMaterial) return;
+      mats.seq += 1;
+      hooks.writebackMaterial(mats.selected, mats.seq);
+      setMsg('Đang ghi vào vật liệu SketchUp...', false);
+    });
     el['rd-mat-files'].addEventListener('change', () => {
       const files = Array.prototype.slice.call(el['rd-mat-files'].files || []);
       el['rd-mat-files'].value = '';
@@ -673,6 +680,12 @@
     renderMaterials();
   }
 
+  // Ghi ngược vào vật liệu SketchUp được khi thiết lập đã lưu (không còn lần sửa chờ Ruby) và có màu đặt hoặc ảnh màu.
+  function canWriteBack(key) {
+    const s = mats.settings[key];
+    return !!s && !Object.prototype.hasOwnProperty.call(mats.local, key) && (s.color != null || !!(s.maps && s.maps.color));
+  }
+
   // Lưu thiết lập của một vật liệu (settings null = về như SketchUp): áp ngay, gửi Ruby ghi model. Ảnh mới (Ruby chưa có)
   // gửi lên trước.
   function commitMaterial(key, settings) {
@@ -1028,6 +1041,7 @@
     el['rd-mat-hint'].hidden = !!info;
     if (!info) return;
     const settings = effective(info.key);
+    el['rd-mat-writeback'].disabled = !canWriteBack(info.key);
     const shown = JSON.stringify([info, settings, imgs.textures.size, Object.keys(imgs.urls).length]);
     if (mats.shown === shown) return; // không vẽ lại bảng đang kéo
     mats.shown = shown;
@@ -1533,6 +1547,7 @@
       if (!stage) return;
       renderMaterials();
       if (d.error) setMsg(d.error, true);
+      else if (d.notice) setMsg(String(d.notice), false);
     },
     // Ảnh vật liệu đã lưu trong model, từng đoạn: {id, data, done}.
     onImage: function (data) {

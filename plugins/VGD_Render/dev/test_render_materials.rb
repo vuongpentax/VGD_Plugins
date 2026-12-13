@@ -253,5 +253,74 @@ check 'gửi ảnh cho giao diện: từng đoạn, đoạn cuối done, ghép l
       parts[0, 2].map { |p| p['data'] }.join == long && parts[2]['data'] == PNG
 D.render_mode(false)
 
+# --- Ghi ngược vào vật liệu SketchUp (0.20.0-beta.9)
+require 'zlib'
+def png_data(w, h)
+  chunk = ->(type, data) { [data.bytesize].pack('N') + type + data + [Zlib.crc32(type + data)].pack('N') }
+  raw = ([0] + [200, 100, 50] * w).pack('C*') * h
+  png = "\x89PNG\r\n\x1a\n".b + chunk.call('IHDR', [w, h, 8, 2, 0, 0, 0].pack('NNCCCCC')) +
+        chunk.call('IDAT', Zlib::Deflate.deflate(raw)) + chunk.call('IEND', '')
+  'data:image/png;base64,' + [png].pack('m0')
+end
+wb = SampleModel.build(chairs: 1)
+plain = Sketchup::Material.new('Gạch', [90, 90, 90], pid: 501)
+tex = Sketchup::Material.new('Gỗ có ảnh', [90, 90, 90], pid: 502, texture: Sketchup::Texture.new('go.jpg', 'x'))
+wb.materials << plain << tex
+wide = png_data(8, 4)
+RM.write(wb, 'p501', { 'template' => 'generic', 'maps' => { 'color' => 'iw1', 'normal' => 'iw2' }, 'boxSize' => 500, 'uvScale' => 2,
+                       'uvRotate' => 30 }, 'iw1' => wide, 'iw2' => PNG)
+wb.operations.clear
+map, mat, notes = RM.write_back(wb, 'p501')
+check 'ghi ảnh màu vào vật liệu không texture: thành texture, cỡ ô = Cỡ ô x Cỡ ảnh = 1000 mm, cao theo tỉ lệ ảnh 2:1',
+      mat.equal?(plain) && plain.texture && (plain.texture.width * 25.4 - 1000).abs < 0.01 && (plain.texture.height * 25.4 - 500).abs < 0.01
+check 'ghi xong: thiết lập Render bỏ ảnh màu và trải ảnh (nay theo SketchUp), giữ ảnh Normal; ảnh màu xóa khỏi model',
+      map['p501'] == { 'template' => 'generic', 'color' => nil, 'roughness' => 0.6, 'metalness' => 0.0, 'specular' => 0.5, 'opacity' => 1.0,
+                       'maps' => { 'normal' => 'iw2' } } && wb.get_attribute(RM::IMAGE_DICT, 'iw1').nil? && wb.get_attribute(RM::IMAGE_DICT, 'iw2') == PNG
+check 'ghi xong: một thao tác có tên (Ctrl+Z trả cả hai), báo xoay / dời không ghi được',
+      wb.operations == [[:start, 'VGD Render: ghi vào vật liệu SketchUp'], [:commit]] && notes.size == 1 && notes[0].include?('xoay')
+check 'ghi xong: không để lại file tạm', Dir.glob(File.join(Dir.tmpdir, "vgd_render_writeback_#{Process.pid}_*")).empty?
+RM.write(wb, 'p502', { 'template' => 'metal', 'color' => '#336699', 'maps' => { 'color' => 'iw3' }, 'uvScale' => 0.5 }, 'iw3' => wide)
+_m, mat, notes = RM.write_back(wb, 'p502')
+check 'vật liệu đã có texture: cỡ ô = cỡ texture cũ (1 m) x Cỡ ảnh 0,5; màu đặt thành màu vật liệu; không có lời báo',
+      (mat.texture.width * 25.4 - 500).abs < 0.01 && [mat.color.red, mat.color.green, mat.color.blue] == [0x33, 0x66, 0x99] && notes.empty?
+RM.write(wb, 'p501', RM.read(wb)['p501'].merge('color' => '#ff0000', 'uvScale' => 3))
+RM.write_back(wb, 'p501')
+check 'chỉ có màu đặt: đổi màu vật liệu, giữ texture và trải ảnh (không ghi ảnh)',
+      [plain.color.red, plain.color.green] == [255, 0] && RM.read(wb)['p501']['uvScale'] == 3.0 && RM.read(wb)['p501']['color'].nil?
+n_ops = wb.operations.size
+errs = [['p501', 'Chưa có màu'], ['p999', 'chưa chỉnh'], ['bad key', 'Khóa']].map do |k, text|
+  RM.write_back(wb, k)
+  false
+rescue ArgumentError => e
+  e.message.include?(text)
+end
+RM.write(wb, 'p77x', { 'template' => 'generic', 'color' => '#000000' })
+gone = begin
+  RM.write_back(wb, 'p77x')
+  false
+rescue ArgumentError => e
+  e.message.include?('Không tìm thấy')
+end
+check 'ghi ngược: chưa có gì để ghi, chưa chỉnh, khóa sai, vật liệu đã xóa thì báo, không mở thao tác',
+      errs.all? && gone && wb.operations.size == n_ops + 2
+
+$model = wb
+D.render_mode(true)
+D.send_render_model(true)
+RM.write(wb, 'p501', { 'template' => 'generic', 'maps' => { 'color' => 'iw5' } }, 'iw5' => wide)
+dlg.sent.clear
+D.writeback_render_material('key' => 'p501', 'seq' => 12)
+out = dlg.calls('onRenderMaterials')
+check 'giao diện bấm Ghi vào vật liệu SketchUp: gửi lại phần hình đổi (phần đổi, không gửi đủ), bảng kèm seq và lời báo',
+      dlg.calls('onRenderBegin').size == 1 && dlg.calls('onRenderBegin')[0]['update'] == true && out.last['seq'] == 12 &&
+      out.last['notice'].include?('Gạch') && !out.last['error'] && !D.busy?
+dlg.sent.clear
+D.writeback_render_material('key' => 'p501', 'seq' => 13)
+out = dlg.calls('onRenderMaterials')
+check 'ghi ngược lỗi: gửi bảng kèm lỗi và seq, không gửi hình', out.size == 1 && out[0]['error'].include?('Không ghi được') &&
+                                                             out[0]['seq'] == 13 && dlg.calls('onRenderBegin').empty?
+D.render_mode(false)
+D.stop_live
+
 puts "\n#{$pass} đạt, #{$fail.size} lỗi"
 exit($fail.empty? ? 0 : 1)

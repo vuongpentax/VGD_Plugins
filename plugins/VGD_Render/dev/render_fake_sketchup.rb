@@ -104,11 +104,19 @@ module Sketchup
   end
 
   class Texture
-    attr_reader :filename
+    attr_reader :filename, :width, :height, :image_width, :image_height
 
+    # Cỡ ảnh đọc từ đầu file PNG (khác thì 100 x 100); cỡ ô mặc định 1 m như SketchUp đặt theo ảnh (đủ cho test).
     def initialize(filename, bytes)
       @filename = filename
       @bytes = bytes
+      png = bytes.to_s.b
+      @image_width, @image_height = png.start_with?("\x89PNG".b) && png.size >= 24 ? png[16, 8].unpack('NN') : [100, 100]
+      @width = @height = 39.37
+    end
+
+    def size=(value)
+      @width, @height = value
     end
 
     def write(path)
@@ -129,6 +137,15 @@ module Sketchup
       @color = Color.new(*rgb)
       @alpha = alpha
       @texture = texture
+    end
+
+    def color=(value)
+      @color = value
+    end
+
+    # Như SketchUp: gán đường dẫn ảnh; file không có thì không đổi.
+    def texture=(path)
+      @texture = Texture.new(File.basename(path), File.binread(path)) if File.exist?(path)
     end
   end
 

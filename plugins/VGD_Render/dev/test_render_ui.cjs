@@ -423,26 +423,41 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
                                  VGD.onRenderImage({ id: 'iruby1', data: url.slice(20), done: true }); }, urlRuby);
   await page.waitForFunction((k) => VGDRender.debug().materials.byKey[k].maps.indexOf('map') >= 0, otherKey, { timeout: 10000 });
   check('nhận ảnh từ Ruby từng đoạn: ghép lại, khung vẽ ảnh màu', (await state(page)).materials.images.loaded.indexOf('iruby1') >= 0);
+  // Ghi ngược vào vật liệu SketchUp (0.20.0-beta.9): chỉ khi thiết lập đã lưu và có màu đặt / ảnh màu.
+  await page.locator('#rd-mat-list .rd-item-name').nth(1).click();
+  check('vật liệu còn lần sửa chưa được Ruby xác nhận: nút Ghi tắt', await page.locator('#rd-mat-writeback').isDisabled());
+  await page.locator('#rd-mat-list .rd-item-name').nth(2).click();
+  check('nút Ghi vào vật liệu SketchUp: bật khi đã lưu và có ảnh màu', await page.locator('#rd-mat-writeback').isEnabled());
+  await page.locator('#rd-mat-writeback').click();
+  const wbCall = await page.evaluate(() => { const c = window.__calls.filter((x) => x.name === 'render_material_writeback').pop(); return c ? JSON.parse(c.args[0]) : null; });
+  check('bấm Ghi: gửi Ruby khóa vật liệu và seq', wbCall && wbCall.key === otherKey && wbCall.seq > 0);
+  await page.evaluate(({ list, key, seq }) => VGD.onRenderMaterials({ materials: list, settings: { [key]: { template: 'generic' } }, seq: seq,
+                                                                      notice: 'Đã ghi vào vật liệu SketchUp "X".' }),
+                      { list: matList, key: otherKey, seq: wbCall.seq });
+  check('Ruby ghi xong: hiện lời báo, nút tắt (không còn màu / ảnh màu để ghi)',
+        (await page.locator('#render-msg').textContent()).includes('Đã ghi vào vật liệu SketchUp') && await page.locator('#rd-mat-writeback').isDisabled());
   await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, images: [], seq: 99 }), matList);
   mv = (await state(page)).materials;
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
   await page.locator('#rd-tab-camera').click();
   await page.locator('#render-fit').click();
   const box = await page.locator('#render-canvas').boundingBox();
-  // Dò lưới điểm trên khung tới khi trúng một mặt có vật liệu (mặt chưa gán vật liệu thì chỉ báo, không mở tab).
-  let picked = false;
-  for (let gy = 1; gy < 6 && !picked; gy++) {
-    for (let gx = 1; gx < 6 && !picked; gx++) {
-      await page.mouse.click(box.x + box.width * gx / 6, box.y + box.height * gy / 6);
-      picked = (await state(page)).materials.tab;
+  // Mẫu có nhiều mặt chưa gán vật liệu: dò lưới (tia như khi bấm, hook pickInfo) tìm điểm trúng mặt có vật liệu, rồi bấm thật.
+  const spot = await page.evaluate((b) => {
+    for (let gy = 1; gy < 24; gy++) {
+      for (let gx = 1; gx < 24; gx++) {
+        const x = b.x + b.width * gx / 24;
+        const y = b.y + b.height * gy / 24;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && info.first.length && info.first[0].key) return { x: x, y: y, key: info.first[0].key };
+      }
     }
-  }
+    return null;
+  }, box);
+  if (spot) await page.mouse.click(spot.x, spot.y);
   mv = (await state(page)).materials;
-  check('bấm lên vật thể (ống hút màu): mở tab Vật liệu, chọn vật liệu dưới con trỏ', picked && matKeys.indexOf(mv.selected) >= 0);
-  if (!picked) {
-    const diag = await page.evaluate((b) => [[2, 2], [3, 3], [1, 4]].map(([gx, gy]) => VGDRender.pickInfo(b.x + b.width * gx / 6, b.y + b.height * gy / 6)), box);
-    console.log('  chẩn đoán ống hút màu: ' + JSON.stringify({ box: box, msg: await page.locator('#render-msg').textContent(), diag: diag }));
-  }
+  check('bấm lên vật thể (ống hút màu): mở tab Vật liệu, chọn đúng vật liệu dưới con trỏ', !!spot && mv.tab && mv.selected === spot.key);
+  if (!spot) console.log('  chẩn đoán ống hút màu: không điểm nào trên lưới 23 x 23 trúng mặt có vật liệu');
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.down();
   await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });

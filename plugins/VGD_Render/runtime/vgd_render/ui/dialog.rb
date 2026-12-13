@@ -104,6 +104,7 @@ module VGD
         callback('render_material_save') { |json| save_render_material(JSON.parse(json)) }
         callback('render_image_part') { |json| receive_image_part(JSON.parse(json)) }
         callback('render_images') { |json| send_images(JSON.parse(json)['ids']) }
+        callback('render_material_writeback') { |json| writeback_render_material(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -306,6 +307,20 @@ module VGD
         push_materials('seq' => seq)
       rescue StandardError => e
         push_materials('seq' => seq, 'error' => "Không lưu được vật liệu: #{e.message}")
+      end
+
+      # Ghi màu / ảnh màu của thiết lập Render vào vật liệu SketchUp ({key, seq}). Vật liệu SketchUp đổi nên gửi lại phần
+      # hình dùng nó ngay (kể cả khi tắt LiveSync), rồi gửi bảng kèm seq và lời báo.
+      def writeback_render_material(data)
+        seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
+        model = Sketchup.active_model
+        _map, material, notes = busy { RenderMaterials.write_back(model, data['key']) }
+        @tracker.changes.material(material.entityID) if @tracker && @tracker.model.equal?(model)
+        send_render_model(false)
+        text = "Đã ghi vào vật liệu SketchUp \"#{material.display_name}\" (Ctrl+Z trong SketchUp để hoàn tác)"
+        push_materials('seq' => seq, 'notice' => text + (notes.empty? ? '.' : "; #{notes.join('; ')}."))
+      rescue StandardError => e
+        push_materials('seq' => seq, 'error' => "Không ghi được vào vật liệu SketchUp: #{e.message}")
       end
 
       # Ảnh PBR gửi lên từng đoạn (như GLB gửi xuống) trước lần lưu thiết lập dùng nó: {id, data, done}. Chỉ giữ trong bộ nhớ

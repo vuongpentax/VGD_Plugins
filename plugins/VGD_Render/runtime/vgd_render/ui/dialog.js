@@ -6857,6 +6857,7 @@
           saveViews: function (views) { send('render_views_save', { views: views }); },
           requestMaterials: function () { send('render_materials', {}); },
           saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); },
+          writebackMaterial: function (key, seq) { send('render_material_writeback', { key: key, seq: seq }); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
