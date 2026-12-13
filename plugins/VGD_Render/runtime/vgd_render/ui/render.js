@@ -1590,7 +1590,8 @@
   }
 
   function applyPost(settings) {
-    if (!camera || !postOn(settings)) return;
+    // Đã có bộ hậu kỳ thì luôn cập nhật từng lượt (kể cả khi vừa tắt hết), để lần bật lại không còn lượt cũ đang bật.
+    if (!camera || (!postOn(settings) && !post.composer)) return;
     ensurePost();
     post.gtao.enabled = settings.ao.on;
     post.gtao.blendIntensity = settings.ao.intensity;

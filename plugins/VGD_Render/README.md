@@ -110,6 +110,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - Tab **Hậu kỳ** thêm **Chỉnh màu**: **Tương phản**, **Bão hòa** (-1 là đen trắng), **Nhiệt độ màu** (âm: lạnh, ngả xanh; dương: ấm, ngả vàng), **Độ nét**. Cả bốn mặc định 0 (giữ nguyên); khác 0 là chạy, không cần công tắc. Nút **Về mặc định** đưa cả bốn về 0.
 - Chỉnh màu làm trên màu đã ra màn hình (sau tông màu ACES), trước tối viền và khử răng cưa. Lưu vào model cùng thiết lập Môi trường; mức chất lượng Thấp không chạy.
 - Test thêm: giới hạn chỉnh màu trong `dev/test_render_env.cjs`, `dev/test_render_env.rb`; phần Chỉnh màu trong `dev/test_render_ui.cjs`.
+- Sửa: tắt hết hiệu ứng thì các lượt hậu kỳ đã tạo cũng được ghi là tắt (trước đây vẫn ghi bật dù không chạy; không ảnh hưởng hình).
 - **Chưa xác minh:** màu sau chỉnh chỉ kiểm tra là có chạy và ra hình, chưa so mắt trên màn hình thật.
 
 **0.20.0-beta.18 (độ sâu trường ảnh và tối viền, giai đoạn 4 phần 3).** Thay đổi so với 0.20.0-beta.17.
