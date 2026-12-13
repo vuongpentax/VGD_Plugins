@@ -668,12 +668,24 @@
 
   // ---------- Khung 3D ----------
 
+  // three.js r187 (từ 0.20.0) đổi cách tính màu và ánh sáng so với r150: tự đổi màu sRGB sang tuyến tính, và đèn theo
+  // đơn vị vật lý (tối hơn khoảng π lần với cùng độ sáng). Khung sơ đồ giữ đúng hình như bản r150: tắt tự đổi màu,
+  // ghi màu ra không đổi (keepLegacyLook), nhân độ sáng đèn với LIGHT_SCALE. Độ sáng lưu trong model (env.sun,
+  // env.ambient) giữ nguyên số cũ.
+  var LIGHT_SCALE = Math.PI;
+  var SOFT_SHADOW_RADIUS = 3;
+  function keepLegacyLook(renderer) {
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    return renderer;
+  }
+
   function createView() {
     if (view) return view;
     if (!window.THREE) {
-      setViewMessage('Không tải được thư viện 3D (three.min.js).');
+      setViewMessage('Không tải được thư viện 3D (three.bundle.js).');
       return null;
     }
+    THREE.ColorManagement.enabled = false;
     var renderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
@@ -681,12 +693,13 @@
       setViewMessage('Máy này không mở được khung 3D (WebGL): ' + error.message);
       return null;
     }
+    keepLegacyLook(renderer);
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     var scene = new THREE.Scene();
-    var ambient = new THREE.AmbientLight(0xffffff, 0.75);
+    var ambient = new THREE.AmbientLight(0xffffff, 0.75 * LIGHT_SCALE);
     scene.add(ambient);
-    var sun = new THREE.DirectionalLight(0xffffff, 0.7);
+    var sun = new THREE.DirectionalLight(0xffffff, 0.7 * LIGHT_SCALE);
     sun.position.set(1, -2, 3);
     sun.shadow.mapSize.set(2048, 2048);
     scene.add(sun);
@@ -2065,8 +2078,8 @@
     var radius = Math.max((view.span || 1000) * 1.2, 500); // đủ chỗ cho cả khi tách rời
     view.sun.position.copy(center).addScaledVector(dir, radius * 2);
     view.sun.target.position.copy(center);
-    view.sun.intensity = env.sun;
-    view.ambient.intensity = env.ambient;
+    view.sun.intensity = env.sun * LIGHT_SCALE;
+    view.ambient.intensity = env.ambient * LIGHT_SCALE;
     var cam = view.sun.shadow.camera;
     cam.left = -radius; cam.right = radius; cam.top = radius; cam.bottom = -radius;
     cam.near = radius * 0.1;
@@ -2081,7 +2094,9 @@
       view.sun.shadow.mapSize.set(mapSize, mapSize);
       if (view.sun.shadow.map) { view.sun.shadow.map.dispose(); view.sun.shadow.map = null; }
     }
-    var shadowType = env.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    // three.js r187 bỏ PCFSoftShadowMap: bóng mềm = PCFShadowMap lọc rộng hơn (shadow.radius, đơn vị điểm ảnh bản đồ bóng).
+    var shadowType = THREE.PCFShadowMap;
+    view.sun.shadow.radius = env.softShadows ? SOFT_SHADOW_RADIUS : 1;
     var floor = view.floor !== undefined ? view.floor : 0;
     view.ground.position.set(center.x, center.y, floor - 0.5);
     view.ground.scale.set(radius * 4, radius * 4, 1);
@@ -2098,8 +2113,9 @@
 
   // Bộ vẽ riêng của ảnh và video xuất: bật đổ bóng như khung 3D.
   function prepareRenderer(renderer) {
+    keepLegacyLook(renderer);
     renderer.shadowMap.enabled = env.shadows;
-    renderer.shadowMap.type = env.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     return renderer;
   }
 
@@ -6439,9 +6455,9 @@
       // Vị trí camera so với tâm nhìn, và độ dịch chuyển của từng cụm khi tách hết (100 %).
       fov: view ? view.camera.fov : null,
       env: { saved: JSON.parse(JSON.stringify(env)), dirty: envDirty,
-        sun: view ? view.sun.intensity : null, ambient: view ? view.ambient.intensity : null,
+        sun: view ? view.sun.intensity / LIGHT_SCALE : null, ambient: view ? view.ambient.intensity / LIGHT_SCALE : null,
         sunDir: view ? view.sun.position.clone().sub(view.sun.target.position).normalize().toArray() : null,
-        shadows: view ? view.renderer.shadowMap.enabled : null, soft: view ? view.renderer.shadowMap.type === THREE.PCFSoftShadowMap : null,
+        shadows: view ? view.renderer.shadowMap.enabled : null, soft: view ? view.sun.shadow.radius > 1 : null,
         mapSize: view ? view.sun.shadow.mapSize.x : null, images: Object.keys(envImages), ground: view ? view.ground.visible : null,
         castShadow: view ? view.parts.every(function (part) { return part.mesh.castShadow; }) : null },
       viewState: view ? { theta: view.theta, phi: view.phi, dist: view.dist, home: view.home, target: view.target.toArray(), center: view.center.toArray(),

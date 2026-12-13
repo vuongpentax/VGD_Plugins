@@ -1,8 +1,8 @@
-// Dựng runtime/vgd_render/vendor/three.bundle.js. Đích chrome88 = trình duyệt của SketchUp 2022/2023 (CEF 88).
+// Dựng runtime/vgd_diagram/vendor/three.bundle.js. Đích chrome88 = trình duyệt của SketchUp 2022/2023 (CEF 88).
 import { build } from 'esbuild';
 import { readFileSync, copyFileSync } from 'node:fs';
 
-const out = new URL('../../runtime/vgd_render/vendor/', import.meta.url);
+const out = new URL('../../runtime/vgd_diagram/vendor/', import.meta.url);
 const version = JSON.parse(readFileSync(new URL('node_modules/three/package.json', import.meta.url))).version;
 await build({
   entryPoints: [new URL('entry.js', import.meta.url).pathname],

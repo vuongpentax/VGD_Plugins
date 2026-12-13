@@ -40,7 +40,7 @@ runtime_files = [
     'vgd_diagram/main.rb',
     'vgd_diagram/reload.rb',
     'vgd_diagram/ui/diagram.svg',
-    'vgd_diagram/vendor/three.min.js',
+    'vgd_diagram/vendor/three.bundle.js',
     'vgd_diagram/vendor/THREE_LICENSE.txt',
     'vgd_diagram/ui/vgd-theme/vgd-theme.css',
     'vgd_diagram/ui/vgd-theme/vgd-theme.js',
