@@ -78,6 +78,7 @@ Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào 
 - `ruby dev/test_render_assets.rb`: mô hình thư viện (`RenderLibrary.parse_polyhaven_model` / `store_model` / `cached_model` / `embed_gltf`, `RenderAssets.place` / `asset_of`, xuất node mô hình) và Dialog (`render_asset_get` / `render_asset_add`).
 - `ruby dev/test_render_scatter.rb`: vùng rải (`RenderScatter`: làm sạch theo dữ liệu chung, giới hạn khớp JS, tạo từ nhóm đang chọn, chọn sai báo lỗi, sửa / bỏ một thao tác, xuất node) và Dialog (`render_scatter_add` / `save` / `delete`).
 - `node dev/test_render_scatter.cjs`: `anim/render_scatter.js` (`normalize` theo dữ liệu chung, rải đều theo diện tích, chỉ mặt nằm ngang, cùng `seed` cùng chỗ, giới hạn `MAX_POINTS`).
+- `node dev/shot_render_ui.cjs <thư mục>`: chụp ảnh giao diện (Render từng tab, nền tối, sơ đồ lắp ráp) trên model mẫu giả lập, không kiểm tra gì; CI chạy sau test giao diện và tải ảnh lên artifact `vgd-render-screenshots`.
 - `ruby dev/test_render_output.rb`: `RenderOutput` (tên mặc định, ghi từng phần, sai thứ tự, hủy, đổi tên đè) và Dialog (`render_out_*`, hủy hộp lưu, báo lỗi).
 - `node dev/test_render_output.cjs`: `anim/render_output.js` (cỡ ảnh theo tỉ lệ, chia mảnh, lệch khử răng cưa, `tileUv`, chia phần, ảnh kênh, màu vùng).
 - `node dev/test_render_views.cjs`: `anim/render_views.js` (thêm, đổi tên, cập nhật, xóa, làm sạch) và `anim/render_quality.js` (thông số Thấp / Vừa / Cao).

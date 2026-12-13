@@ -91,3 +91,14 @@ jobs:
         run: |
           node dev/test_ui.cjs
           node dev/test_render_ui.cjs
+      - name: Chụp ảnh giao diện (xem nhanh, trình duyệt giả lập)
+        working-directory: plugins/VGD_Render
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+        run: node dev/shot_render_ui.cjs "$RUNNER_TEMP/vgd-render-shots"
+      - name: Tải ảnh giao diện lên (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vgd-render-screenshots
+          path: ${{ runner.temp }}/vgd-render-shots/*.png
+          retention-days: 7
