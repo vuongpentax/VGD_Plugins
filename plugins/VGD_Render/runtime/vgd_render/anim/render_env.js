@@ -1,0 +1,164 @@
+// Môi trường của chế độ Render (giai đoạn 3 kế hoạch VGD Render, như Environment của D5). Thuần: không DOM, không
+// three.js. Mặt trời theo ngày, giờ và vị trí địa lý của model (Geo-location của SketchUp).
+// Thiết lập lưu trong model (core/render_env.rb, cùng giới hạn); dev/render_env_cases.json là dữ liệu chung cho test hai
+// bên, sinh từ normalize ở đây: đổi giới hạn thì sinh lại (node dev/test_render_env.cjs --write-cases).
+// Kiểm thử: node dev/test_render_env.cjs.
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.VGDRenderEnv = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // Thông số mặt trời: [nhỏ nhất, lớn nhất, bước, mặc định]. follow = theo giờ đổ bóng của SketchUp (Shadows).
+  var SUN = {
+    month: [1, 12, 1, 6],
+    day: [1, 31, 1, 21],
+    hour: [0, 24, 0.25, 15],
+    intensity: [0, 5, 0.05, 1]
+  };
+  var DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  var DEG = Math.PI / 180;
+
+  function round(value, step) {
+    return Math.round(value / step) * step;
+  }
+
+  function clampField(range, value) {
+    if (typeof value !== 'number' || !isFinite(value)) return range[3];
+    var v = Math.min(range[1], Math.max(range[0], value));
+    return Math.round(round(v - range[0], range[2]) * 1e6) / 1e6 + range[0];
+  }
+
+  function defaults() {
+    return { sun: { follow: true, month: SUN.month[3], day: SUN.day[3], hour: SUN.hour[3], intensity: SUN.intensity[3] } };
+  }
+
+  // Thiết lập hợp lệ từ dữ liệu bất kỳ (giá trị sai về mặc định, ngày quá số ngày của tháng thì về ngày cuối tháng).
+  function normalize(raw) {
+    var out = defaults();
+    var sun = raw && typeof raw === 'object' && raw.sun && typeof raw.sun === 'object' ? raw.sun : {};
+    out.sun.follow = sun.follow !== false;
+    Object.keys(SUN).forEach(function (key) { out.sun[key] = clampField(SUN[key], sun[key]); });
+    out.sun.day = Math.min(out.sun.day, DAYS[out.sun.month - 1]);
+    return out;
+  }
+
+  function dayOfYear(month, day) {
+    var n = day;
+    for (var m = 1; m < month; m++) n += DAYS[m - 1];
+    return n;
+  }
+
+  // Vị trí mặt trời (công thức của NOAA, sai khoảng 0,5°): độ cao (độ, âm = dưới chân trời) và phương vị (độ, tính từ
+  // hướng Bắc theo chiều kim đồng hồ). lat / lon theo độ (Đông dương), tz giờ lệch so với UTC, hour giờ đồng hồ tại chỗ.
+  function solarPosition(lat, lon, tz, month, day, hour) {
+    var gamma = 2 * Math.PI / 365 * (dayOfYear(month, day) - 1 + (hour - 12) / 24);
+    var eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma) -
+      0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+    var decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma) - 0.006758 * Math.cos(2 * gamma) +
+      0.000907 * Math.sin(2 * gamma) - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+    var solarMinutes = hour * 60 + eqtime + 4 * lon - 60 * tz;
+    var ha = (solarMinutes / 4 - 180) * DEG;
+    var phi = lat * DEG;
+    var cosZen = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(ha);
+    var elevation = 90 - Math.acos(Math.max(-1, Math.min(1, cosZen))) / DEG;
+    var azimuth = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(phi) - Math.tan(decl) * Math.cos(phi)) / DEG + 180;
+    return { elevation: elevation, azimuth: ((azimuth % 360) + 360) % 360 };
+  }
+
+  // Hướng tới mặt trời trong hệ của khung render (Y lên; trục X, -Z của khung = trục đỏ, xanh lá của SketchUp).
+  // north: góc hướng Bắc của SketchUp (độ, lệch khỏi trục xanh lá theo chiều kim đồng hồ nhìn từ trên xuống).
+  function sunVector(elevation, azimuth, north) {
+    var a = (north || 0) * DEG;
+    var az = azimuth * DEG;
+    var el = elevation * DEG;
+    var flat = Math.cos(el);
+    // Hệ SketchUp: Bắc = (sin a, cos a), Đông = (cos a, -sin a).
+    var x = flat * (Math.cos(az) * Math.sin(a) + Math.sin(az) * Math.cos(a));
+    var y = flat * (Math.cos(az) * Math.cos(a) - Math.sin(az) * Math.sin(a));
+    return [x, Math.sin(el), -y];
+  }
+
+  // Ngược lại: hướng tới mặt trời (khung render) ra độ cao và phương vị.
+  function angles(vector, north) {
+    var len = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]) || 1;
+    var x = vector[0] / len;
+    var y = -vector[2] / len;
+    var a = (north || 0) * DEG;
+    var n = x * Math.sin(a) + y * Math.cos(a);
+    var e = x * Math.cos(a) - y * Math.sin(a);
+    var az = Math.atan2(e, n) / DEG;
+    return { elevation: Math.asin(Math.max(-1, Math.min(1, vector[1] / len))) / DEG, azimuth: ((az % 360) + 360) % 360 };
+  }
+
+  function mix(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function clamp01(t) {
+    return Math.max(0, Math.min(1, t));
+  }
+
+  // Ánh sáng theo độ cao mặt trời: thấp thì vàng cam và yếu, cao thì trắng; dưới chân trời thì tắt, ánh sáng nền còn ít.
+  // Trả: color [r, g, b] 0..1 (sRGB), sun (cường độ đèn mặt trời), ambient (ánh sáng nền), env (độ phản chiếu môi trường).
+  function sunLook(elevation, intensity) {
+    var mult = typeof intensity === 'number' && isFinite(intensity) ? intensity : 1;
+    var warm = clamp01(elevation / 30);
+    var up = clamp01((elevation + 2) / 10);
+    var day = clamp01((elevation + 8) / 20);
+    return {
+      color: [1, mix(0.62, 0.98, warm), mix(0.38, 0.94, warm)],
+      sun: Math.round(2.5 * mult * up * up * (3 - 2 * up) * 1e4) / 1e4,
+      ambient: Math.round(0.8 * mix(0.12, 1, day) * 1e4) / 1e4,
+      env: Math.round(0.5 * mix(0.15, 1, day) * 1e4) / 1e4,
+      up: elevation > -2
+    };
+  }
+
+  // Hướng gần nhất trong 8 hướng (tiếng Việt).
+  var COMPASS = ['Bắc', 'Đông Bắc', 'Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc'];
+  function compass(azimuth) {
+    return COMPASS[Math.round((((azimuth % 360) + 360) % 360) / 45) % 8];
+  }
+
+  function hourText(hour) {
+    var minutes = Math.round(hour * 60);
+    var h = Math.floor(minutes / 60);
+    var m = minutes % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  // Giờ gõ tay: "15:30", "15,5", "15.5" hoặc "15" ra số giờ (15.5); sai thì NaN.
+  function parseHour(text) {
+    var t = String(text).trim();
+    var m = /^(\d{1,2})\s*[:hH]\s*(\d{1,2})?$/.exec(t);
+    if (m) return Number(m[1]) + (m[2] ? Number(m[2]) / 60 : 0);
+    return /^\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
+  }
+
+  // Mặt trời đang dùng: theo SketchUp (hướng SketchUp tính sẵn, ngày giờ để hiển thị) hoặc tự tính theo ngày giờ đặt.
+  // geo: {lat, lon, tz, north}; sketchup: {month, day, hour, direction [x, y, z] khung render} hoặc null.
+  function resolveSun(settings, geo, sketchup) {
+    var s = normalize(settings).sun;
+    var g = geo || {};
+    var north = typeof g.north === 'number' ? g.north : 0;
+    if (s.follow && sketchup && Array.isArray(sketchup.direction)) {
+      var a = angles(sketchup.direction, north);
+      return { follow: true, month: sketchup.month, day: sketchup.day, hour: sketchup.hour, elevation: a.elevation,
+        azimuth: a.azimuth, vector: sunVector(a.elevation, a.azimuth, north) };
+    }
+    var pos = solarPosition(num(g.lat, 0), num(g.lon, 0), num(g.tz, 0), s.month, s.day, s.hour);
+    return { follow: false, month: s.month, day: s.day, hour: s.hour, elevation: pos.elevation, azimuth: pos.azimuth,
+      vector: sunVector(pos.elevation, pos.azimuth, north) };
+  }
+
+  function num(value, fallback) {
+    return typeof value === 'number' && isFinite(value) ? value : fallback;
+  }
+
+  return {
+    SUN: SUN, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    sunVector: sunVector, angles: angles, sunLook: sunLook, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
+  };
+});

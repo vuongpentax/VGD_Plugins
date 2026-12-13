@@ -19,6 +19,7 @@ same('render_camera.js', 'js');
 same('../anim/render_views.js', 'js');
 same('../anim/render_quality.js', 'js');
 same('../anim/render_materials.js', 'js');
+same('../anim/render_env.js', 'js');
 same('dialog.js', 'js');
 same('dialog.css', 'css');
 same('../vendor/three.bundle.js', 'js');

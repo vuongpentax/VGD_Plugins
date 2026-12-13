@@ -22,6 +22,11 @@
   let speedTimer = null;
   let lastFrame = 0;
   let sun = null;
+  let hemi = null; // ánh sáng nền (trời / đất), mạnh yếu theo độ cao mặt trời
+  // Môi trường (tab Môi trường, anim/render_env.js, từ 0.20.0-beta.12): thiết lập lưu trong model (Ruby giữ bản gốc), vị
+  // trí địa lý và giờ đổ bóng của SketchUp (chỉ đọc). local: bản đang chỉnh chưa được Ruby xác nhận (như mats.local).
+  const env = { settings: null, geo: null, sketchup: null, loaded: false, seq: 0, pending: null, local: null, sun: null };
+  const sunDir = new THREE.Vector3(0.55, 1, 0.75).normalize(); // hướng tới mặt trời (khung render)
   let modelRoot = null;
   let bounds = null;
   let sketchupCamera = null;
@@ -70,6 +75,14 @@
       '<span class="rd-value"><input type="text" id="rd-' + key + '-num" data-key="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + unit + '</span></span></label>';
   }
 
+  // Hàng thanh kéo của bảng Môi trường (giới hạn theo VGDRenderEnv.SUN).
+  function envSlider(key, label, tip) {
+    const range = VGDRenderEnv.SUN[key];
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="rd-sun-' + key + '" data-sun="' + key + '" min="' + range[0] + '" max="' + range[1] + '" step="' + range[2] + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="rd-sun-' + key + '-num" data-sun="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)"></span></span></label>';
+  }
+
   // Bố cục kiểu D5: thanh công cụ trên cùng, khung render chiếm phần lớn, bảng thuộc tính bên phải (tab Camera).
   function build(container, dialogHooks) {
     hooks = dialogHooks || {};
@@ -114,6 +127,7 @@
       '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-camera" data-tab="camera" aria-controls="rd-pane-camera">Camera</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-views" data-tab="views" aria-controls="rd-pane-views">Góc nhìn</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-mats" data-tab="mats" aria-controls="rd-pane-mats">Vật liệu</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-camera" role="tabpanel" aria-labelledby="rd-tab-camera">' +
       '<div class="props-card"><span class="group-label">Ống kính</span>' +
@@ -176,6 +190,19 @@
       '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
       '</div>' +
       '</div>' +
+      '<div class="rd-pane" id="rd-pane-env" role="tabpanel" aria-labelledby="rd-tab-env" hidden>' +
+      '<div class="props-card"><span class="group-label">Mặt trời</span>' +
+      '<div class="rd-row"><span class="rd-label">Ngày giờ</span><span class="rd-seg" role="group" aria-label="Ngày giờ của mặt trời">' +
+      '<button type="button" id="rd-sun-follow" aria-pressed="true" title="Theo ngày giờ trong cửa sổ Shadows của SketchUp (đổi trong SketchUp thì khung render đổi theo)">Theo SketchUp</button>' +
+      '<button type="button" id="rd-sun-custom" aria-pressed="false" title="Tự đặt ngày giờ cho khung render, không đổi Shadows của SketchUp">Tự chỉnh</button>' +
+      '</span></div>' +
+      envSlider('month', 'Tháng', 'Tháng trong năm') + envSlider('day', 'Ngày', 'Ngày trong tháng') +
+      envSlider('hour', 'Giờ', 'Giờ đồng hồ tại vị trí của model (múi giờ trong Geo-location)') +
+      envSlider('intensity', 'Độ sáng', 'Độ sáng của nắng (1 là mặc định)') +
+      '<p id="rd-sun-info" class="rd-hint"></p>' +
+      '<p id="rd-geo-info" class="rd-hint"></p>' +
+      '</div>' +
+      '</div>' +
       '</aside>' +
       '</div>';
     container.appendChild(stage);
@@ -184,7 +211,8 @@
       'rd-tab-camera', 'rd-tab-views', 'rd-pane-camera', 'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
       'rd-pages-empty', 'rd-tab-mats', 'rd-pane-mats', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
       'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
-      'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status',
+      'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -200,7 +228,7 @@
     scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     scene.environmentIntensity = 0.5;
-    const hemi = new THREE.HemisphereLight(new THREE.Color(0xe8f0ff).convertSRGBToLinear(), new THREE.Color(0x8a7f72).convertSRGBToLinear(), 0.8);
+    hemi = new THREE.HemisphereLight(new THREE.Color(0xe8f0ff).convertSRGBToLinear(), new THREE.Color(0x8a7f72).convertSRGBToLinear(), 0.8);
     sun = new THREE.DirectionalLight(0xffffff, 2.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
@@ -209,6 +237,7 @@
     sun.shadow.radius = 2;
     scene.add(hemi, sun, sun.target);
     applyQuality(readQuality());
+    applyEnv();
 
     camera = new THREE.PerspectiveCamera(35, 1, 0.05, 5000);
     nav = VGDRenderCamera.create({
@@ -242,6 +271,21 @@
     el['rd-tab-views'].addEventListener('click', () => setTab('views'));
     el['rd-view-add'].addEventListener('click', addView);
     el['rd-tab-mats'].addEventListener('click', () => setTab('mats'));
+    el['rd-tab-env'].addEventListener('click', () => setTab('env'));
+    el['rd-sun-follow'].addEventListener('click', () => changeSun('follow', true, true));
+    el['rd-sun-custom'].addEventListener('click', () => changeSun('follow', false, true));
+    stage.querySelectorAll('#rd-pane-env input[data-sun]').forEach((input) => {
+      const key = input.dataset.sun;
+      const commit = (done) => {
+        const value = key === 'hour' && input.type !== 'range' ? VGDRenderEnv.parseHour(input.value) :
+          Number(String(input.value).replace(',', '.'));
+        if (isFinite(value)) changeSun(key, value, done);
+        else renderEnv();
+      };
+      input.addEventListener(input.type === 'range' ? 'input' : 'change', () => commit(input.type !== 'range'));
+      if (input.type === 'range') input.addEventListener('change', () => commit(true));
+      else input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
     el['rd-mat-template'].replaceChildren(...[['', 'Theo SketchUp (chưa chỉnh)']].concat(VGDRenderMaterials.TEMPLATE_IDS.map((id) => [id, VGDRenderMaterials.label(id)])).map((pair) => {
       const option = document.createElement('option');
       option.value = pair[0];
@@ -284,10 +328,10 @@
       const d = VGDRenderCamera.DEFAULTS;
       ['exposure', 'clip', 'speed', 'eye', 'mouse'].forEach((key) => nav.set(key, d[key]));
     });
-    stage.querySelectorAll('.rd-slider input[type="range"]').forEach((input) => {
+    stage.querySelectorAll('.rd-slider input[type="range"][data-key]').forEach((input) => {
       input.addEventListener('input', () => nav.set(input.dataset.key, input.value));
     });
-    stage.querySelectorAll('.rd-value input').forEach((input) => {
+    stage.querySelectorAll('.rd-value input[data-key]').forEach((input) => {
       const commit = () => { if (!nav.set(input.dataset.key, input.value.replace(',', '.'))) syncPanel(); };
       input.addEventListener('change', commit);
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
@@ -330,7 +374,7 @@
     writeJson(PANEL_KEY, panels);
   }
 
-  const TABS = ['camera', 'views', 'mats'];
+  const TABS = ['camera', 'views', 'mats', 'env'];
 
   function setTab(name) {
     const tab = TABS.indexOf(name) >= 0 ? name : 'camera';
@@ -343,6 +387,7 @@
     writeJson(PANEL_KEY, panels);
     if (tab === 'views' && !views.loaded && hooks.requestViews) hooks.requestViews();
     if (tab === 'mats' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
+    if (tab === 'env' && !env.loaded && hooks.requestEnv) hooks.requestEnv();
   }
 
   // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
@@ -1205,6 +1250,76 @@
     return !!hitFirst(from, dir, dist);
   }
 
+  // ---- Môi trường: mặt trời theo ngày giờ và vị trí (VGDRenderEnv). Thiết lập đang dùng = bản đang chỉnh hoặc bản Ruby.
+  function envSettings() {
+    return VGDRenderEnv.normalize(env.local || env.settings);
+  }
+
+  function applyEnv() {
+    if (!sun) return;
+    const settings = envSettings();
+    const r = VGDRenderEnv.resolveSun(settings, env.geo, env.sketchup);
+    const look = VGDRenderEnv.sunLook(r.elevation, settings.sun.intensity);
+    env.sun = { elevation: r.elevation, azimuth: r.azimuth, month: r.month, day: r.day, hour: r.hour, follow: r.follow, look: look };
+    sunDir.fromArray(r.vector).normalize();
+    sun.color.setRGB(look.color[0], look.color[1], look.color[2]).convertSRGBToLinear();
+    sun.intensity = look.sun;
+    sun.visible = look.up;
+    hemi.intensity = look.ambient;
+    scene.environmentIntensity = look.env;
+    fitShadow();
+    dirty = true;
+  }
+
+  // Sửa một thông số mặt trời. done: lưu (nhả thanh kéo, nhập số, bấm nút); không thì chỉ xem trước.
+  function changeSun(key, value, done) {
+    const next = envSettings();
+    const toCustom = (key === 'follow' && value === false) || (key !== 'follow' && key !== 'intensity');
+    if (toCustom && next.sun.follow && env.sun && env.sun.follow) {
+      // Bỏ theo SketchUp: bắt đầu từ ngày giờ đang thấy, không nhảy về ngày giờ cũ.
+      ['month', 'day', 'hour'].forEach((k) => { if (typeof env.sun[k] === 'number') next.sun[k] = env.sun[k]; });
+    }
+    next.sun[key] = value;
+    if (toCustom) next.sun.follow = false; // kéo ngày giờ = tự chỉnh
+    env.local = VGDRenderEnv.normalize(next);
+    applyEnv();
+    renderEnv();
+    if (!done || !hooks.saveEnv) return;
+    env.seq += 1;
+    env.pending = env.seq;
+    hooks.saveEnv(env.local, env.seq);
+  }
+
+  function renderEnv() {
+    if (!stage) return;
+    const settings = envSettings();
+    const s = env.sun || {};
+    const follow = settings.sun.follow;
+    el['rd-sun-follow'].setAttribute('aria-pressed', follow ? 'true' : 'false');
+    el['rd-sun-custom'].setAttribute('aria-pressed', follow ? 'false' : 'true');
+    const shown = { month: s.month || settings.sun.month, day: s.day || settings.sun.day,
+      hour: typeof s.hour === 'number' ? s.hour : settings.sun.hour, intensity: settings.sun.intensity };
+    stage.querySelectorAll('#rd-pane-env input[data-sun]').forEach((input) => {
+      const key = input.dataset.sun;
+      if (document.activeElement === input && input.type !== 'range') return;
+      input.value = input.type === 'range' ? shown[key] : (key === 'hour' ? VGDRenderEnv.hourText(shown[key]) : numberText(shown[key]));
+    });
+    const geo = env.geo;
+    if (typeof s.elevation === 'number') {
+      el['rd-sun-info'].textContent = s.elevation > -2 ?
+        'Mặt trời cao ' + Math.round(s.elevation) + '°, hướng ' + VGDRenderEnv.compass(s.azimuth) + ' (' + Math.round(s.azimuth) + '°), ngày ' +
+        shown.day + '/' + shown.month + ' lúc ' + VGDRenderEnv.hourText(shown.hour) + '.' :
+        'Mặt trời đã lặn (' + shown.day + '/' + shown.month + ' lúc ' + VGDRenderEnv.hourText(shown.hour) + '): chỉ còn ánh sáng nền.';
+    }
+    if (!geo) el['rd-geo-info'].textContent = 'Đang đọc vị trí của model...';
+    else {
+      const place = [geo.city, geo.country].filter(Boolean).join(', ');
+      const where = (place ? place + ' ' : '') + '(' + numberText(geo.lat) + '°, ' + numberText(geo.lon) + '°), múi giờ ' +
+        (geo.tz >= 0 ? '+' : '') + numberText(geo.tz) + ', hướng Bắc lệch ' + numberText(geo.north) + '°.';
+      el['rd-geo-info'].textContent = (geo.located ? 'Vị trí: ' : 'Model chưa đặt vị trí địa lý (Window > Model Info > Geo-location), đang dùng: ') + where;
+    }
+  }
+
   function setMsg(text, error) {
     el['render-msg'].textContent = text || '';
     el['render-msg'].classList.toggle('error', !!error);
@@ -1331,6 +1446,8 @@
       if (meshes.length < 2) return;
       const first = meshes[0];
       const inst = new THREE.InstancedMesh(first.geometry, first.material, meshes.length);
+      inst.castShadow = first.castShadow; // InstancedMesh mới mặc định không đổ / nhận bóng (lỗi trước 0.20.0-beta.12)
+      inst.receiveShadow = first.receiveShadow;
       meshes.forEach((mesh, i) => {
         inst.setMatrixAt(i, mesh.matrixWorld);
         mesh.parent.remove(mesh);
@@ -1383,13 +1500,13 @@
     dirty = true;
   }
 
-  // Mặt trời tạm (giai đoạn 3 sẽ theo giờ và vị trí): chiếu xiên từ trên cao, hộp bóng ôm vừa model.
+  // Mặt trời chiếu theo hướng sunDir (applyEnv), hộp bóng ôm vừa model.
   function fitShadow() {
     if (!bounds || bounds.isEmpty()) return;
     const center = bounds.getCenter(new THREE.Vector3());
     const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.5);
     sun.target.position.copy(center);
-    sun.position.copy(center).add(new THREE.Vector3(0.55, 1, 0.75).normalize().multiplyScalar(radius * 2));
+    sun.position.copy(center).add(sunDir.clone().multiplyScalar(radius * 2));
     const cam = sun.shadow.camera;
     cam.left = cam.bottom = -radius;
     cam.right = cam.top = radius;
@@ -1600,6 +1717,24 @@
       if (d.error) setMsg(d.error, true);
       else if (d.message) setMsg(d.message);
     },
+    // Môi trường từ Ruby: {settings, geo, sketchup, seq?, error?}. Gửi sau mỗi lần nạp đủ model, lưu, hoàn tác, đổi
+    // Shadows / Geo-location trong SketchUp.
+    onEnv: function (data) {
+      const d = data || {};
+      env.settings = VGDRenderEnv.normalize(d.settings);
+      env.geo = d.geo && typeof d.geo === 'object' ? d.geo : null;
+      env.sketchup = d.sketchup && Array.isArray(d.sketchup.direction) ? d.sketchup : null;
+      env.loaded = true;
+      const seq = typeof d.seq === 'number' ? d.seq : null;
+      if (env.pending === null || (seq !== null && seq >= env.pending)) {
+        env.local = null;
+        env.pending = null;
+      }
+      applyEnv();
+      if (!stage) return;
+      renderEnv();
+      if (d.error) setMsg(d.error, true);
+    },
     // Vật liệu từ Ruby: {materials, settings, seq?, error?}. Gửi sau mỗi lần nạp model, lưu, hoàn tác trong SketchUp.
     onMaterials: function (data) {
       const d = data || {};
@@ -1743,7 +1878,10 @@
           shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
         views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point })),
           pending: views.pending, editing: views.editing },
-        materials: materialsDebug()
+        materials: materialsDebug(),
+        env: { loaded: env.loaded, settings: envSettings(), sun: env.sun, dir: sunDir.toArray(), sunIntensity: sun.intensity,
+          sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: scene.environmentIntensity, pending: env.pending,
+          instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) }
       };
     },
     // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.

@@ -1,0 +1,137 @@
+{
+  "cases": [
+    {
+      "input": null,
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        }
+      }
+    },
+    {
+      "input": {},
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": "x"
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": false
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": false,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": false,
+          "month": 2,
+          "day": 31,
+          "hour": 7.3,
+          "intensity": 1.234
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": false,
+          "month": 2,
+          "day": 28,
+          "hour": 7.25,
+          "intensity": 1.25
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": 0,
+          "month": 13,
+          "day": 0,
+          "hour": 25,
+          "intensity": -1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 12,
+          "day": 1,
+          "hour": 24,
+          "intensity": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "month": "a",
+          "day": null,
+          "hour": null,
+          "intensity": 2
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 2
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": false,
+          "month": 4,
+          "day": 31,
+          "hour": 23.9,
+          "intensity": 4.99
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": false,
+          "month": 4,
+          "day": 30,
+          "hour": 24,
+          "intensity": 5
+        }
+      }
+    }
+  ]
+}

@@ -6814,8 +6814,9 @@
   var renderLive = { live: true, view: false }; // Ruby gửi (onRenderLive) trước cả khi render.js được nạp
   var renderViews = null; // danh sách góc nhìn Ruby gửi (onRenderViews) trước khi khung render dựng xong
   var IMAGE_CHUNK = 2000000; // ký tự mỗi lần gửi ảnh vật liệu lên Ruby
+  var renderEnv = null; // môi trường Ruby gửi (onRenderEnv) trước khi khung render dựng xong
   var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
-  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', 'render_camera.js', 'render.js'];
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6860,6 +6861,8 @@
           writebackMaterial: function (key, seq) { send('render_material_writeback', { key: key, seq: seq }); },
           librarySearch: function (data) { send('render_library_search', data); },
           libraryGet: function (data) { send('render_library_get', data); },
+          requestEnv: function () { send('render_env', {}); },
+          saveEnv: function (settings, seq) { send('render_env_save', { settings: settings, seq: seq }); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
@@ -6871,6 +6874,7 @@
         window.VGDRender.onLive(renderLive);
         if (renderViews) window.VGDRender.onViews(renderViews);
         if (renderMaterials) window.VGDRender.onMaterials(renderMaterials);
+        if (renderEnv) window.VGDRender.onEnv(renderEnv);
       }
       done();
       return;
@@ -6920,6 +6924,10 @@
   window.VGD.onRenderMaterials = function (data) {
     renderMaterials = { materials: data.materials, settings: data.settings, images: data.images }; // lỗi và số thứ tự chỉ dùng một lần
     if (window.VGDRender) window.VGDRender.onMaterials(data);
+  };
+  window.VGD.onRenderEnv = function (data) {
+    renderEnv = { settings: data.settings, geo: data.geo, sketchup: data.sketchup };
+    if (window.VGDRender) window.VGDRender.onEnv(data);
   };
   window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };
   // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.

@@ -7,6 +7,7 @@ require_relative '../core/glb_writer'
 require_relative '../core/model_export'
 require_relative '../core/render_views'
 require_relative '../core/render_materials'
+require_relative '../core/render_env'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -107,6 +108,8 @@ module VGD
         callback('render_material_writeback') { |json| writeback_render_material(JSON.parse(json)) }
         callback('render_library_search') { |json| library_search(JSON.parse(json)) }
         callback('render_library_get') { |json| library_get(JSON.parse(json)) }
+        callback('render_env') { push_env }
+        callback('render_env_save') { |json| save_render_env(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -188,6 +191,7 @@ module VGD
           (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
           send_js('onRenderEnd', {})
           push_views if full
+          push_env if full
           push_materials # vật liệu SketchUp thêm / xóa / đổi tên đi kèm thay đổi hình
         rescue StandardError => error
           send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
@@ -260,6 +264,7 @@ module VGD
         stop_live
         @tracker = LiveSync::Tracker.new(model, on_pages: method(:pages_changed), on_undo: method(:undone)) { live_changed }
         watch_view
+        watch_env(model)
       end
 
       # ---- Góc nhìn (tab Góc nhìn của khung render): Scene SketchUp (chỉ đọc) và góc nhìn đã lưu trong model.
@@ -323,6 +328,55 @@ module VGD
         push_materials('seq' => seq, 'notice' => text + (notes.empty? ? '.' : "; #{notes.join('; ')}."))
       rescue StandardError => e
         push_materials('seq' => seq, 'error' => "Không ghi được vào vật liệu SketchUp: #{e.message}")
+      end
+
+      # ---- Môi trường (tab Môi trường của khung render, core/render_env.rb): mặt trời theo ngày, giờ, vị trí địa lý.
+      ENV_DELAY = 0.2 # giây: gom nhiều lần báo khi kéo thanh giờ trong cửa sổ Shadows của SketchUp
+
+      def push_env(extra = {})
+        return unless @dlg
+        send_js('onRenderEnv', RenderEnv.payload(Sketchup.active_model).merge(extra))
+      end
+
+      # Giao diện gửi CẢ thiết lập môi trường ({settings, seq}) mỗi lần chỉnh xong. Lỗi thì gửi lại bản trong model.
+      def save_render_env(data)
+        seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
+        busy { RenderEnv.write(Sketchup.active_model, data['settings']) }
+        push_env('seq' => seq)
+      rescue StandardError => e
+        push_env('seq' => seq, 'error' => "Không lưu được môi trường: #{e.message}")
+      end
+
+      # Đổi giờ đổ bóng, vị trí địa lý trong SketchUp: gửi lại (mặt trời Theo SketchUp đi theo ngay).
+      class EnvWatcher
+        def initialize(&block)
+          @block = block
+        end
+
+        def onShadowInfoChanged(_info, _type)
+          @block.call
+        end
+      end
+
+      def watch_env(model)
+        unwatch_env
+        return unless model.respond_to?(:shadow_info) && model.shadow_info
+        @env_watch = [model.shadow_info, EnvWatcher.new { env_changed }]
+        @env_watch[0].add_observer(@env_watch[1])
+      end
+
+      def unwatch_env
+        @env_watch[0].remove_observer(@env_watch[1]) if @env_watch
+        @env_watch = nil
+        stop_timer(:@env_timer)
+      end
+
+      def env_changed
+        return if @env_timer
+        @env_timer = UI.start_timer(ENV_DELAY, false) do
+          @env_timer = nil
+          push_env if @render_on
+        end
       end
 
       # ---- Thư viện vật liệu CC0 (core/render_library.rb): tìm và tải qua Sketchup::Http::Request (không chặn SketchUp).
@@ -459,13 +513,16 @@ module VGD
         return if @undo_timer
         @undo_timer = UI.start_timer(UNDO_DELAY, false) do
           @undo_timer = nil
-          push_materials if @render_on
+          next unless @render_on
+          push_materials
+          push_env
         end
       end
 
       def stop_live
         @tracker.stop if @tracker
         @tracker = nil
+        unwatch_env
         @render_known = nil
         unwatch_view
         stop_timer(:@live_timer)

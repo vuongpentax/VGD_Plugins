@@ -105,6 +105,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const dbg = await state(page);
   check('nạp được model GLB gửi từng đoạn', dbg.loaded);
   check('12 ghế giống nhau gom thành MỘT nhóm vẽ chung 12 bản', JSON.stringify(dbg.instanced) === '[12]');
+  check('vật vẽ chung đổ và nhận bóng (lỗi trước 0.20.0-beta.12)', dbg.env.instancedShadow === true);
   check('mọi mesh có UV', dbg.hasUv);
   const drawn = await page.evaluate(() => { VGDRender.colors(); return VGDRender.debug().calls; });
   check('số lần vẽ ít hơn số bản đặt (instancing có tác dụng)', drawn > 0 && drawn < dbg.stats.instances);
@@ -497,6 +498,40 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });
   await page.mouse.up();
   check('kéo chuột trái trên khung: không đổi vật liệu đang chọn', (await state(page)).materials.selected === mv.selected);
+  await page.locator('#rd-tab-camera').click();
+
+  // ---- Môi trường (0.20.0-beta.12): mặt trời theo ngày giờ và vị trí của model.
+  await page.locator('#rd-tab-env').click();
+  check('tab Môi trường: mở bảng, xin Ruby một lần', await page.locator('#rd-pane-env').isVisible() && (await calls(page, 'render_env')) === 1);
+  const geo = { lat: 21.03, lon: 105.85, tz: 7, north: 0, city: 'Hà Nội', country: 'Việt Nam', located: true };
+  const skpDir = await page.evaluate(() => VGDRenderEnv.sunVector(40, 135, 0));
+  await page.evaluate((d) => VGD.onRenderEnv({ settings: { sun: { follow: true } }, geo: d.geo, sketchup: { month: 3, day: 4, hour: 9.5, direction: d.dir } }),
+    { geo: geo, dir: skpDir });
+  let ev = (await state(page)).env;
+  check('Theo SketchUp: mặt trời theo hướng SketchUp, hiện ngày giờ và vị trí', ev.loaded && Math.abs(ev.sun.elevation - 40) < 1e-6 &&
+        Math.abs(ev.dir[1] - Math.sin(40 * Math.PI / 180)) < 1e-6 && ev.sunVisible &&
+        (await page.locator('#rd-sun-info').textContent()).includes('Đông Nam') &&
+        (await page.locator('#rd-sun-info').textContent()).includes('4/3 lúc 09:30') &&
+        (await page.locator('#rd-geo-info').textContent()).includes('Hà Nội') &&
+        (await page.locator('#rd-sun-follow').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-sun-hour-num').fill('18:30');
+  await page.locator('#rd-sun-hour-num').press('Enter');
+  const envSave = await page.evaluate(() => { const c = window.__calls.filter((x) => x.name === 'render_env_save').pop(); return c ? JSON.parse(c.args[0]) : null; });
+  ev = (await state(page)).env;
+  check('gõ giờ 18:30: chuyển Tự chỉnh từ ngày đang thấy, lưu một lần', !!envSave && envSave.settings.sun.follow === false &&
+        envSave.settings.sun.hour === 18.5 && envSave.settings.sun.month === 3 && envSave.settings.sun.day === 4 &&
+        (await calls(page, 'render_env_save')) === 1 && (await page.locator('#rd-sun-custom').getAttribute('aria-pressed')) === 'true');
+  check('Hà Nội 4/3 lúc 18:30: mặt trời đã lặn, tắt đèn mặt trời, ánh sáng nền yếu', !ev.sunVisible && ev.sun.elevation < 0 &&
+        ev.ambient < 0.5 && (await page.locator('#rd-sun-info').textContent()).includes('đã lặn'));
+  await page.evaluate((d) => VGD.onRenderEnv({ settings: { sun: { follow: true } }, geo: d, sketchup: null, seq: 0 }), geo);
+  check('bản cũ của Ruby (seq nhỏ hơn) không ghi đè bản đang lưu', (await state(page)).env.settings.sun.follow === false);
+  await page.evaluate((d) => VGD.onRenderEnv({ settings: { sun: { follow: false, month: 6, day: 21, hour: 12, intensity: 1 } }, geo: d.geo, sketchup: null, seq: d.seq }),
+    { geo: geo, seq: envSave ? envSave.seq : -1 });
+  ev = (await state(page)).env;
+  check('Ruby xác nhận: theo bản trong model (trưa hè, mặt trời gần đỉnh đầu)', ev.pending === null && ev.sun.elevation > 80 && ev.sunVisible &&
+        ev.sunIntensity === 2.5);
+  await page.locator('#rd-sun-follow').click();
+  check('bấm Theo SketchUp: lưu follow', (await page.evaluate(() => JSON.parse(window.__calls.filter((x) => x.name === 'render_env_save').pop().args[0]).settings.sun.follow)) === true);
   await page.locator('#rd-tab-camera').click();
 
   // ---- Mức chất lượng (0.20.0-beta.6): Thấp tắt bóng và giảm độ phân giải, Cao như beta.5.

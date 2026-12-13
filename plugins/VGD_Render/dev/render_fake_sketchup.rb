@@ -310,6 +310,28 @@ module Sketchup
     end
   end
 
+  # Như Sketchup::ShadowInfo: đọc bằng [] (Latitude, Longitude, TZOffset, NorthAngle, City, Country, ShadowTime,
+  # SunDirection), gắn observer (onShadowInfoChanged). Mặc định: Boulder (Colorado), như model mới của SketchUp.
+  class ShadowInfo
+    include Observable
+
+    def initialize(values = {})
+      @values = {
+        'Latitude' => 40.01, 'Longitude' => -105.28, 'TZOffset' => -7.0, 'NorthAngle' => 0.0,
+        'City' => 'Boulder', 'Country' => 'USA', 'ShadowTime' => Time.utc(2002, 11, 8, 13, 30),
+        'SunDirection' => Geom::Vector3d.new(-0.3, -0.6, 0.74)
+      }.merge(values)
+    end
+
+    def [](key)
+      @values[key]
+    end
+
+    def []=(key, value)
+      @values[key] = value
+    end
+  end
+
   class Model
     include Observable
     attr_reader :entities, :active_view
@@ -335,6 +357,16 @@ module Sketchup
     def pages
       @pages ||= Collection.new([])
     end
+
+    def shadow_info
+      @shadow_info ||= ShadowInfo.new
+    end
+
+    def georeferenced?
+      @georeferenced ? true : false
+    end
+
+    attr_writer :georeferenced
 
     # Thuộc tính model và thao tác (Ctrl+Z): ghi lại để test kiểm tra số lần mở / chốt / hủy.
     def attributes

@@ -1,0 +1,103 @@
+// Kiểm thử anim/render_env.js (mặt trời theo ngày giờ và vị trí, thuần). Chạy từ plugins/VGD_Render:
+// node dev/test_render_env.cjs. Thêm --write-cases để sinh lại dev/render_env_cases.json (dữ liệu chung với Ruby)
+// sau khi đổi giới hạn, rồi chạy lại cả hai test.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const E = require(path.join(__dirname, '..', 'runtime', 'vgd_render', 'anim', 'render_env.js'));
+const casesFile = path.join(__dirname, 'render_env_cases.json');
+
+const INPUTS = [
+  null, {}, { sun: 'x' }, { sun: { follow: false } },
+  { sun: { follow: false, month: 2, day: 31, hour: 7.3, intensity: 1.234 } },
+  { sun: { follow: 0, month: 13, day: 0, hour: 25, intensity: -1 } },
+  { sun: { month: 'a', day: null, hour: NaN, intensity: 2 } },
+  { sun: { follow: false, month: 4, day: 31, hour: 23.9, intensity: 4.99 } }
+];
+if (process.argv.includes('--write-cases')) {
+  const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
+  fs.writeFileSync(casesFile, JSON.stringify({ cases: cases }, null, 2) + '\n');
+  console.log('Đã ghi ' + casesFile);
+}
+const shared = JSON.parse(fs.readFileSync(casesFile, 'utf8'));
+
+let pass = 0;
+const fail = [];
+function check(name, ok) {
+  if (ok) { pass++; console.log('OK   ' + name); } else { fail.push(name); console.log('FAIL ' + name); }
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const near = (a, b, tol) => Math.abs(a - b) < (tol || 1e-6);
+
+// --- Bộ dữ liệu chung với Ruby (dev/test_render_env.rb đọc cùng file)
+check('bộ chung: đủ trường hợp', shared.cases.length === INPUTS.length);
+shared.cases.forEach((c, i) => check('bộ chung #' + i + ': normalize khớp', same(E.normalize(c.input), c.expected)));
+
+// --- normalize
+const d = E.defaults();
+check('mặc định: theo SketchUp, 21/6 lúc 15:00, độ sáng 1', same(d, { sun: { follow: true, month: 6, day: 21, hour: 15, intensity: 1 } }));
+const n = E.normalize({ sun: { follow: false, month: 2, day: 31, hour: 7.3, intensity: 1.234 } });
+check('normalize: ngày quá số ngày của tháng về ngày cuối tháng', n.sun.day === 28);
+check('normalize: giờ theo bước 15 phút, độ sáng theo bước 0,05', n.sun.hour === 7.25 && n.sun.intensity === 1.25);
+check('normalize: ngoài khoảng thì kẹp lại', same(E.normalize({ sun: { month: 13, hour: 25, intensity: -1 } }).sun,
+  { follow: true, month: 12, day: 21, hour: 24, intensity: 0 }));
+check('normalize: không sửa bản gốc', (() => { const raw = { sun: { month: 2, day: 30 } }; E.normalize(raw); return raw.sun.day === 30; })());
+
+// --- Vị trí mặt trời (so với bảng NOAA, sai dưới 1°)
+let p = E.solarPosition(39.74, -105.18, -7, 12, 21, 12);
+check('Denver 21/12 trưa: cao khoảng 26,6°, hướng Nam', near(p.elevation, 26.6, 1) && near(p.azimuth, 180, 3));
+p = E.solarPosition(0, 0, 0, 3, 20, 12);
+check('xích đạo, xuân phân, trưa: gần đỉnh đầu', p.elevation > 86);
+p = E.solarPosition(10.78, 106.7, 7, 6, 21, 6.5);
+check('TP.HCM 21/6 lúc 6:30: vừa mọc, hướng Đông Bắc', p.elevation > 0 && p.elevation < 15 && p.azimuth > 50 && p.azimuth < 80);
+p = E.solarPosition(21.03, 105.85, 7, 12, 21, 17.5);
+check('Hà Nội 21/12 lúc 17:30: đã lặn', p.elevation < 0);
+p = E.solarPosition(-33.87, 151.21, 10, 6, 21, 12);
+check('Sydney 21/6 trưa: mặt trời ở hướng Bắc', p.azimuth < 20 || p.azimuth > 340);
+
+// --- Hướng trong khung render (X = trục đỏ, -Z = trục xanh lá, Y lên)
+let v = E.sunVector(0, 0, 0);
+check('Bắc khi North 0 = trục xanh lá (-Z)', near(v[0], 0) && near(v[1], 0) && near(v[2], -1));
+v = E.sunVector(0, 90, 0);
+check('Đông khi North 0 = trục đỏ (+X)', near(v[0], 1) && near(v[2], 0));
+v = E.sunVector(90, 123, 40);
+check('đỉnh đầu = trục Y', near(v[1], 1));
+v = E.sunVector(0, 0, 90);
+check('North 90: Bắc nằm theo trục đỏ', near(v[0], 1) && near(v[2], 0));
+const okTrip = [[10, 30, 0], [45, 200, 15], [70, 300, -30], [5, 95, 123]].every((c) => {
+  const a = E.angles(E.sunVector(c[0], c[1], c[2]), c[2]);
+  return near(a.elevation, c[0], 1e-6) && near(a.azimuth, c[1], 1e-6);
+});
+check('angles là phép ngược của sunVector', okTrip);
+
+// --- Màu và độ sáng
+const noon = E.sunLook(60, 1);
+const low = E.sunLook(5, 1);
+const night = E.sunLook(-10, 1);
+check('trưa: nắng trắng, mạnh 2,5', noon.sun === 2.5 && noon.color[2] > 0.9 && noon.up);
+check('sáng sớm: vàng cam, yếu hơn', low.color[2] < 0.6 && low.sun < noon.sun && low.sun > 0);
+check('ban đêm: tắt mặt trời, ánh sáng nền yếu nhưng còn', !night.up && night.sun === 0 && night.ambient > 0 && night.ambient < noon.ambient);
+check('độ sáng nhân cường độ nắng', E.sunLook(60, 2).sun === 5);
+
+// --- Chữ
+check('8 hướng', E.compass(0) === 'Bắc' && E.compass(90) === 'Đông' && E.compass(200) === 'Nam' && E.compass(350) === 'Bắc' && E.compass(-45) === 'Tây Bắc');
+check('giờ ra chữ', E.hourText(15) === '15:00' && E.hourText(7.25) === '07:15' && E.hourText(0) === '00:00');
+check('giờ gõ tay', E.parseHour('15:30') === 15.5 && E.parseHour('7,25') === 7.25 && E.parseHour('9') === 9 &&
+  E.parseHour('8h') === 8 && isNaN(E.parseHour('abc')) && isNaN(E.parseHour('')));
+
+// --- resolveSun
+const geo = { lat: 21.03, lon: 105.85, tz: 7, north: 0 };
+const skp = { month: 1, day: 2, hour: 9.5, direction: E.sunVector(30, 120, 0) };
+let r = E.resolveSun({ sun: { follow: true } }, geo, skp);
+check('Theo SketchUp: dùng hướng SketchUp tính, ngày giờ của SketchUp', r.follow && near(r.elevation, 30) && near(r.azimuth, 120) &&
+  r.month === 1 && r.day === 2 && r.hour === 9.5);
+r = E.resolveSun({ sun: { follow: true } }, geo, null);
+check('Theo SketchUp nhưng chưa có dữ liệu: tự tính theo ngày giờ đặt', !r.follow && r.month === 6);
+r = E.resolveSun({ sun: { follow: false, month: 12, day: 21, hour: 12 } }, geo, skp);
+const ex = E.solarPosition(21.03, 105.85, 7, 12, 21, 12);
+check('Tự chỉnh: tính theo vị trí model', !r.follow && near(r.elevation, ex.elevation) && near(r.vector[1], Math.sin(ex.elevation * Math.PI / 180)));
+r = E.resolveSun(null, null, null);
+check('thiếu hết dữ liệu: vẫn ra hướng hợp lệ', r.vector.every((x) => isFinite(x)));
+
+console.log('\n' + pass + ' đạt, ' + fail.length + ' lỗi');
+process.exit(fail.length ? 1 : 0);

@@ -46,6 +46,7 @@ jobs:
           ruby dev/test_render_views.rb
           ruby dev/test_render_materials.rb
           ruby dev/test_render_library.rb
+          ruby dev/test_render_env.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 
@@ -72,6 +73,7 @@ jobs:
           node dev/test_scenes.cjs
           node dev/test_render_views.cjs
           node dev/test_render_materials.cjs
+          node dev/test_render_env.cjs
           node dev/test_shots.cjs
           node dev/test_mp4mux.cjs
       - name: Chạy test giao diện
