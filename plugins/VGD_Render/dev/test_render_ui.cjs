@@ -696,10 +696,14 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-tab-camera').click();
   check('rời tab Đèn: ẩn dấu đèn', (await state(page)).lights.list.every((l) => !l.marker));
 
-  // ---- Hậu kỳ (0.20.0-beta.16): AO mặc định bật, bloom tắt; mức Thấp không chạy hậu kỳ.
+  // ---- Hậu kỳ (0.20.0-beta.16): mặc định tắt hết (vẽ thẳng như trước); mức Thấp không chạy hậu kỳ.
   await page.locator('#rd-tab-post').click();
   let pd = (await state(page)).post;
-  check('tab Hậu kỳ: AO bật, chạy qua bộ hậu kỳ, vẫn vẽ ra hình', pd.on && pd.created && pd.ao.enabled && !pd.bloom.enabled && pd.passes === 4 &&
+  check('tab Hậu kỳ: mặc định tắt hết, chưa tạo bộ hậu kỳ', !pd.on && !pd.created && (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'false');
+  await page.locator('#rd-ao-on').click();
+  pd = (await state(page)).post;
+  check('bật AO: chạy qua bộ hậu kỳ, vẫn vẽ ra hình, lưu', pd.on && pd.created && pd.ao.enabled && !pd.bloom.enabled && pd.passes === 4 &&
+        (await last('render_env_save')).settings.ao.on === true &&
         (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'true' && (await page.evaluate(() => VGDRender.colors())) > 3);
   await page.locator('#rd-bloom-on').click();
   await page.locator('#rd-bloom-strength-num').fill('1.5');
@@ -716,11 +720,31 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('tắt cả AO và bloom: vẽ thẳng như trước, khóa thanh kéo', !pd.on && (await last('render_env_save')).settings.ao.on === false &&
         await page.locator('#rd-ao-intensity').isDisabled() && (await page.evaluate(() => VGDRender.colors())) > 3);
   await page.locator('#rd-ao-on').click();
+  // Phản chiếu màn hình và khử răng cưa cao (0.20.0-beta.17).
+  await page.locator('#rd-ssr-on').click();
+  await page.locator('#rd-ssr-distance-num').fill('20');
+  await page.locator('#rd-ssr-distance-num').press('Enter');
+  const ssrColors = await page.evaluate(() => VGDRender.colors());
+  pd = (await state(page)).post;
+  ps = (await last('render_env_save')).settings;
+  check('bật SSR, tầm 20 m: SSR thay lượt vẽ thường, vẫn ra hình, lưu', pd.on && pd.ssr.enabled && !pd.ssr.renderPass && pd.ssr.maxDistance === 20 &&
+        typeof pd.ssr.selects === 'number' && ssrColors > 3 && ps.ssr.on === true && ps.ssr.distance === 20);
+  await page.locator('#rd-smaa-on').click();
+  pd = (await state(page)).post;
+  check('khử răng cưa Cao: thêm SMAA sau cùng, lưu', pd.smaa.enabled && pd.smaa.last && (await last('render_env_save')).settings.smaa.on === true &&
+        (await page.evaluate(() => VGDRender.colors())) > 3);
+  await page.locator('#rd-ssr-on').click();
+  await page.locator('#rd-smaa-on').click();
+  pd = (await state(page)).post;
+  check('tắt SSR và SMAA: về lượt vẽ thường', !pd.ssr.enabled && pd.ssr.renderPass && !pd.smaa.enabled &&
+        await page.locator('#rd-ssr-opacity').isDisabled());
   await page.locator('#rd-quality button[data-quality="low"]').click();
   pd = (await state(page)).post;
   check('chất lượng Thấp: không chạy hậu kỳ, có nhắc', !pd.on && !pd.effects && (await page.locator('#rd-post-hint').textContent()).includes('Thấp'));
   await page.locator('#rd-quality button[data-quality="high"]').click();
   check('về Cao: chạy lại AO', (await state(page)).post.on);
+  await page.locator('#rd-ao-on').click();
+  check('tắt AO: thôi chạy hậu kỳ (phần sau đo như trước)', !(await state(page)).post.on);
   await page.locator('#rd-tab-camera').click();
 
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).

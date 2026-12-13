@@ -29,6 +29,9 @@
   // dò (m). Bloom: vùng sáng hơn ngưỡng tỏa ra xung quanh.
   var AO = { intensity: [0, 1, 0.05, 0.8], radius: [0.05, 2, 0.05, 0.5] };
   var BLOOM = { strength: [0, 3, 0.05, 0.3], threshold: [0, 2, 0.05, 0.85], radius: [0, 1, 0.05, 0.4] };
+  // Phản chiếu màn hình (SSR, từ 0.20.0-beta.17): chỉ mặt bóng phản chiếu thứ đang thấy trên màn hình. opacity = độ rõ,
+  // distance = tầm phản chiếu (m), thickness = độ dày coi như vật chắn (m). smaa: khử răng cưa cao (thêm SMAA sau cùng).
+  var SSR = { opacity: [0, 1, 0.05, 0.5], distance: [0.5, 50, 0.5, 10], thickness: [0.005, 0.5, 0.005, 0.02] };
   var IMAGE_ID = /^i[a-z0-9]{1,24}$/;
   var DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var DEG = Math.PI / 180;
@@ -48,8 +51,10 @@
       sun: { follow: true, month: SUN.month[3], day: SUN.day[3], hour: SUN.hour[3], intensity: SUN.intensity[3] },
       sky: { mode: 'studio', hdri: null, hdriName: '', rotation: SKY.rotation[3], strength: SKY.strength[3], background: true },
       fog: { on: false, distance: FOG.distance[3] },
-      ao: { on: true, intensity: AO.intensity[3], radius: AO.radius[3] },
-      bloom: { on: false, strength: BLOOM.strength[3], threshold: BLOOM.threshold[3], radius: BLOOM.radius[3] }
+      ao: { on: false, intensity: AO.intensity[3], radius: AO.radius[3] },
+      bloom: { on: false, strength: BLOOM.strength[3], threshold: BLOOM.threshold[3], radius: BLOOM.radius[3] },
+      ssr: { on: false, opacity: SSR.opacity[3], distance: SSR.distance[3], thickness: SSR.thickness[3] },
+      smaa: { on: false }
     };
   }
 
@@ -74,11 +79,15 @@
     out.fog.on = fog.on === true;
     out.fog.distance = clampField(FOG.distance, fog.distance);
     var ao = part(raw, 'ao');
-    out.ao.on = ao.on !== false;
+    out.ao.on = ao.on === true;
     Object.keys(AO).forEach(function (key) { out.ao[key] = clampField(AO[key], ao[key]); });
     var bloom = part(raw, 'bloom');
     out.bloom.on = bloom.on === true;
     Object.keys(BLOOM).forEach(function (key) { out.bloom[key] = clampField(BLOOM[key], bloom[key]); });
+    var ssr = part(raw, 'ssr');
+    out.ssr.on = ssr.on === true;
+    Object.keys(SSR).forEach(function (key) { out.ssr[key] = clampField(SSR[key], ssr[key]); });
+    out.smaa.on = part(raw, 'smaa').on === true;
     return out;
   }
 
@@ -220,7 +229,7 @@
   }
 
   return {
-    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
     sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });

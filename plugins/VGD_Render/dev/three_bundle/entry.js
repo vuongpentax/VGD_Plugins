@@ -12,6 +12,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 window.THREE = Object.assign({}, core, { GLTFLoader, OrbitControls, RoomEnvironment, Sky, HDRLoader, RectAreaLightUniformsLib,
-  EffectComposer, RenderPass, GTAOPass, UnrealBloomPass, OutputPass });
+  EffectComposer, RenderPass, GTAOPass, UnrealBloomPass, OutputPass, SSRPass, SMAAPass });

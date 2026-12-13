@@ -23,7 +23,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -32,6 +32,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -58,7 +67,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -67,6 +76,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -95,7 +113,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -104,6 +122,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -134,7 +161,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -143,6 +170,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -177,7 +213,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -186,6 +222,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -220,7 +265,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -229,6 +274,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -262,7 +316,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -271,6 +325,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -305,7 +368,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -314,6 +377,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -351,7 +423,7 @@
           "distance": 125
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -360,6 +432,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -398,7 +479,7 @@
           "distance": 5
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -407,6 +488,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -439,7 +529,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -448,6 +538,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -485,7 +584,7 @@
           "distance": 5000
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -494,6 +593,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -526,7 +634,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -535,6 +643,15 @@
           "strength": 0.3,
           "threshold": 0.85,
           "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -582,6 +699,15 @@
           "strength": 1.25,
           "threshold": 0,
           "radius": 0.5
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     },
@@ -618,7 +744,7 @@
           "distance": 300
         },
         "ao": {
-          "on": true,
+          "on": false,
           "intensity": 0.8,
           "radius": 0.5
         },
@@ -627,6 +753,121 @@
           "strength": 3,
           "threshold": 0.85,
           "radius": 1
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        }
+      }
+    },
+    {
+      "input": {
+        "ssr": {
+          "on": true,
+          "opacity": 0.333,
+          "distance": 0,
+          "thickness": 1
+        },
+        "smaa": {
+          "on": true
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": true,
+          "opacity": 0.35,
+          "distance": 0.5,
+          "thickness": 0.5
+        },
+        "smaa": {
+          "on": true
+        }
+      }
+    },
+    {
+      "input": {
+        "ssr": {
+          "on": "yes",
+          "distance": 12.3
+        },
+        "smaa": {
+          "on": 1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 12.5,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
         }
       }
     }

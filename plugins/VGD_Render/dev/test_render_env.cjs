@@ -19,7 +19,9 @@ const INPUTS = [
   { sky: { mode: 'sunset', hdri: 'BAD id', rotation: -5, strength: -1 }, fog: { on: true, distance: 99999 } },
   { sky: { mode: 'x', hdri: 'i9', hdriName: 'a'.repeat(100) } },
   { ao: { on: false, intensity: 0.33, radius: 9 }, bloom: { on: true, strength: 1.234, threshold: -1, radius: 0.5 } },
-  { ao: { on: 0, intensity: 'x' }, bloom: { on: 1, strength: 99, radius: 2 } }
+  { ao: { on: 0, intensity: 'x' }, bloom: { on: 1, strength: 99, radius: 2 } },
+  { ssr: { on: true, opacity: 0.333, distance: 0, thickness: 1 }, smaa: { on: true } },
+  { ssr: { on: 'yes', distance: 12.3 }, smaa: { on: 1 } }
 ];
 if (process.argv.includes('--write-cases')) {
   const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
@@ -62,11 +64,14 @@ check('xoay theo bước 1°, độ sáng bầu trời 0..3', E.normalize({ sky:
   E.normalize({ sky: { strength: 7 } }).sky.strength === 3);
 check('sương mù chỉ bật khi đúng true; tầm nhìn 5..5000 m', !E.normalize({ fog: { on: 1 } }).fog.on &&
   E.normalize({ fog: { on: true, distance: 2 } }).fog.distance === 5);
-check('hậu kỳ mặc định: AO bật, bloom tắt', same(d.ao, { on: true, intensity: 0.8, radius: 0.5 }) &&
+check('hậu kỳ mặc định tắt cả AO và bloom (vẽ như trước)', same(d.ao, { on: false, intensity: 0.8, radius: 0.5 }) &&
   same(d.bloom, { on: false, strength: 0.3, threshold: 0.85, radius: 0.4 }));
-check('AO chỉ tắt khi đúng false; bloom chỉ bật khi đúng true; kẹp giới hạn', E.normalize({ ao: { on: 0 } }).ao.on &&
-  !E.normalize({ ao: { on: false } }).ao.on && !E.normalize({ bloom: { on: 1 } }).bloom.on &&
+check('AO, bloom chỉ bật khi đúng true; kẹp giới hạn', !E.normalize({ ao: { on: 1 } }).ao.on &&
+  E.normalize({ ao: { on: true } }).ao.on && !E.normalize({ bloom: { on: 1 } }).bloom.on &&
   E.normalize({ ao: { radius: 9 } }).ao.radius === 2 && E.normalize({ bloom: { strength: 1.234 } }).bloom.strength === 1.25);
+check('SSR và khử răng cưa cao mặc định tắt, chỉ bật khi đúng true', same(d.ssr, { on: false, opacity: 0.5, distance: 10, thickness: 0.02 }) &&
+  !d.smaa.on && !E.normalize({ ssr: { on: 1 }, smaa: { on: 'x' } }).ssr.on && E.normalize({ smaa: { on: true } }).smaa.on &&
+  E.normalize({ ssr: { distance: 12.3 } }).ssr.distance === 12.5);
 check('đủ 5 bầu trời, có nhãn', E.SKY_MODES.length === 5 && E.SKY_MODES.every((m) => E.SKY_LABELS[m] && E.skyLook(m)));
 check('Phòng chụp và HDRI không dùng bầu trời vật lý; Trời quang, Chiều tà, U ám có', !E.skyLook('studio').sky && !E.skyLook('hdri').sky &&
   ['clear', 'sunset', 'overcast'].every((m) => E.skyLook(m).sky && E.skyLook(m).sky.turbidity > 0));

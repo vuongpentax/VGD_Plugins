@@ -25,6 +25,8 @@ module VGD
       # Hậu kỳ (từ 0.20.0-beta.16): che khuất môi trường (AO), tỏa sáng (bloom).
       AO = { 'intensity' => [0, 1, 0.05, 0.8], 'radius' => [0.05, 2, 0.05, 0.5] }.freeze
       BLOOM = { 'strength' => [0, 3, 0.05, 0.3], 'threshold' => [0, 2, 0.05, 0.85], 'radius' => [0, 1, 0.05, 0.4] }.freeze
+      # Phản chiếu màn hình (SSR) và khử răng cưa cao (SMAA, chỉ bật / tắt), từ 0.20.0-beta.17.
+      SSR = { 'opacity' => [0, 1, 0.05, 0.5], 'distance' => [0.5, 50, 0.5, 10], 'thickness' => [0.005, 0.5, 0.005, 0.02] }.freeze
       DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].freeze
       IMAGE_DICT = 'VGD_RenderEnvImages'.freeze
       IMAGE_ID = /\Ai[a-z0-9]{1,24}\z/.freeze
@@ -37,8 +39,10 @@ module VGD
           'sun' => { 'follow' => true }.merge(SUN.transform_values { |range| range[3] }),
           'sky' => { 'mode' => 'studio', 'hdri' => nil, 'hdriName' => '' }.merge(SKY.transform_values { |range| range[3] }).merge('background' => true),
           'fog' => { 'on' => false, 'distance' => FOG['distance'][3] },
-          'ao' => { 'on' => true }.merge(AO.transform_values { |range| range[3] }),
-          'bloom' => { 'on' => false }.merge(BLOOM.transform_values { |range| range[3] })
+          'ao' => { 'on' => false }.merge(AO.transform_values { |range| range[3] }),
+          'bloom' => { 'on' => false }.merge(BLOOM.transform_values { |range| range[3] }),
+          'ssr' => { 'on' => false }.merge(SSR.transform_values { |range| range[3] }),
+          'smaa' => { 'on' => false }
         }
       end
 
@@ -60,11 +64,15 @@ module VGD
         out['fog']['on'] = fog['on'] == true
         out['fog']['distance'] = clamp(FOG['distance'], fog['distance'])
         ao = part(raw, 'ao')
-        out['ao']['on'] = ao['on'] != false
+        out['ao']['on'] = ao['on'] == true
         AO.each { |key, range| out['ao'][key] = clamp(range, ao[key]) }
         bloom = part(raw, 'bloom')
         out['bloom']['on'] = bloom['on'] == true
         BLOOM.each { |key, range| out['bloom'][key] = clamp(range, bloom[key]) }
+        ssr = part(raw, 'ssr')
+        out['ssr']['on'] = ssr['on'] == true
+        SSR.each { |key, range| out['ssr'][key] = clamp(range, ssr[key]) }
+        out['smaa']['on'] = part(raw, 'smaa')['on'] == true
         out
       end
 

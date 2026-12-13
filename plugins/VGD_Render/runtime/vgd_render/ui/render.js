@@ -36,7 +36,9 @@
   let pmrem = null;
   const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
   // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
-  const post = { composer: null, render: null, gtao: null, bloom: null, output: null };
+  // ssr, smaa: chỉ tạo khi lần đầu bật (SSR tốn nhiều bộ nhớ). ssrSelects: mảng dùng chung, sửa tại chỗ (gán mảng mới thì dựng lại shader).
+  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null };
+  const SSR_ROUGHNESS = 0.4; // mặt nhám hơn mức này không phản chiếu màn hình (kim loại > 0,5 thì luôn phản chiếu)
   const hdri = { urls: {}, parts: {}, textures: {}, requested: {}, loading: {}, failed: {}, sent: {} }; // sent: Ruby đã có ảnh
   const hdriLib = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, getting: null, parts: '' };
   // Đèn (tab Đèn, anim/render_lights.js, từ 0.20.0-beta.14): đèn là bản đặt trong model (node có extras.light, pid =
@@ -295,6 +297,16 @@
       envSlider('bloom', 'threshold', 'Ngưỡng', 'Chỉ chỗ sáng hơn ngưỡng này mới tỏa (thấp: tỏa nhiều chỗ)') +
       envSlider('bloom', 'radius', 'Độ lan', 'Quầng tỏa lan rộng hay gọn') +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Phản chiếu màn hình (SSR)</span>' +
+      envSwitch('rd-ssr-on', 'Bật', 'Mặt bóng (sàn bóng, kính, kim loại) phản chiếu rõ những vật đang thấy trên màn hình') +
+      envSlider('ssr', 'opacity', 'Độ rõ', 'Phản chiếu rõ hay mờ') +
+      envSlider('ssr', 'distance', 'Tầm', 'Khoảng xa nhất (m) còn thấy trong phản chiếu', ' m') +
+      envSlider('ssr', 'thickness', 'Độ dày', 'Độ dày coi như vật chắn tia phản chiếu (m): lớn thì ít lỗ hổng, nhỏ thì sắc hơn', ' m') +
+      '<p class="rd-hint">Chỉ mặt có độ nhám dưới 0,4 hoặc kim loại mới phản chiếu. Vật ngoài màn hình không có trong phản chiếu.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
+      envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
+      '</div>' +
       '<p id="rd-post-hint" class="rd-hint"></p>' +
       '</div>' +
       '</aside>' +
@@ -310,7 +322,7 @@
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
-      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-post-hint'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -399,6 +411,8 @@
     el['rd-tab-post'].addEventListener('click', () => setTab('post'));
     el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-ssr-on'].addEventListener('click', () => changeEnv('ssr', 'on', el['rd-ssr-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-smaa-on'].addEventListener('click', () => changeEnv('smaa', 'on', el['rd-smaa-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       lights.placing = lights.placing === b.dataset.lightAdd ? null : b.dataset.lightAdd;
       lights.lastType = b.dataset.lightAdd;
@@ -1501,7 +1515,7 @@
 
   // ---- Hậu kỳ: AO (GTAOPass) và tỏa sáng (UnrealBloomPass), tông màu và sRGB làm ở OutputPass cuối.
   function postOn(settings) {
-    return !!(quality && quality.effects && (settings.ao.on || settings.bloom.on));
+    return !!(quality && quality.effects && (settings.ao.on || settings.bloom.on || settings.ssr.on || settings.smaa.on));
   }
 
   function ensurePost() {
@@ -1530,12 +1544,51 @@
     post.bloom.strength = settings.bloom.strength;
     post.bloom.threshold = settings.bloom.threshold;
     post.bloom.radius = settings.bloom.radius;
+    if (settings.ssr.on && !post.ssr) {
+      const size = renderer.getSize(new THREE.Vector2());
+      const ratio = renderer.getPixelRatio();
+      post.ssr = new THREE.SSRPass({ renderer: renderer, scene: scene, camera: camera, width: size.x * ratio, height: size.y * ratio, selects: post.ssrSelects });
+      post.ssr.beautyRenderTarget.depthTexture.type = THREE.UnsignedIntType; // 16 bit không đủ cho mặt cắt 0,05 đến 5000 m
+      post.composer.insertPass(post.ssr, 1); // thay RenderPass: SSR tự vẽ cảnh
+      post.composer.setSize(size.x, size.y);
+    }
+    if (post.ssr) {
+      post.ssr.enabled = settings.ssr.on;
+      post.ssr.opacity = settings.ssr.opacity;
+      post.ssr.maxDistance = settings.ssr.distance;
+      post.ssr.thickness = settings.ssr.thickness;
+    }
+    post.render.enabled = !settings.ssr.on;
+    if (settings.smaa.on && !post.smaa) {
+      const size = renderer.getSize(new THREE.Vector2());
+      post.smaa = new THREE.SMAAPass();
+      post.composer.addPass(post.smaa); // sau OutputPass: làm mịn trên màu đã ra màn hình
+      post.composer.setSize(size.x, size.y);
+    }
+    if (post.smaa) post.smaa.enabled = settings.smaa.on;
+  }
+
+  // SSRPass chỉ đọc thông số máy ảnh lúc tạo / đổi cỡ: chép lại trước mỗi lần vẽ (góc nhìn, mặt cắt gần, 2 điểm tụ đổi được).
+  // Mặt phản chiếu chọn lại mỗi lần (vật liệu đổi được bất cứ lúc nào).
+  function prepareSsr() {
+    const u = post.ssr.ssrMaterial.uniforms;
+    u.cameraNear.value = camera.near;
+    u.cameraFar.value = camera.far;
+    u.cameraProjectionMatrix.value.copy(camera.projectionMatrix);
+    u.cameraInverseProjectionMatrix.value.copy(camera.projectionMatrixInverse);
+    post.ssrSelects.length = 0;
+    if (!modelRoot) return;
+    modelRoot.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      if ([].concat(obj.material).some((m) => m && (m.roughness < SSR_ROUGHNESS || m.metalness > 0.5))) post.ssrSelects.push(obj);
+    });
   }
 
   function draw() {
     const settings = envSettings();
     if (postOn(settings)) {
       if (!post.composer) applyPost(settings);
+      if (post.ssr && post.ssr.enabled) prepareSsr();
       post.composer.render();
     } else renderer.render(scene, camera);
   }
@@ -1545,6 +1598,9 @@
     return { on: on, created: !!post.composer, effects: !!(quality && quality.effects),
       ao: post.gtao ? { enabled: post.gtao.enabled, intensity: post.gtao.blendIntensity, radius: post.gtao.gtaoMaterial.uniforms.radius.value } : null,
       bloom: post.bloom ? { enabled: post.bloom.enabled, strength: post.bloom.strength, threshold: post.bloom.threshold, radius: post.bloom.radius } : null,
+      ssr: post.ssr ? { enabled: post.ssr.enabled, opacity: post.ssr.opacity, maxDistance: post.ssr.maxDistance, thickness: post.ssr.thickness,
+        selects: post.ssrSelects.length, renderPass: post.render.enabled } : null,
+      smaa: post.smaa ? { enabled: post.smaa.enabled, last: post.composer.passes[post.composer.passes.length - 1] === post.smaa } : null,
       passes: post.composer ? post.composer.passes.length : 0 };
   }
 
@@ -1998,6 +2054,9 @@
     el['rd-fog-on'].setAttribute('aria-checked', settings.fog.on ? 'true' : 'false');
     el['rd-ao-on'].setAttribute('aria-checked', settings.ao.on ? 'true' : 'false');
     el['rd-bloom-on'].setAttribute('aria-checked', settings.bloom.on ? 'true' : 'false');
+    el['rd-ssr-on'].setAttribute('aria-checked', settings.ssr.on ? 'true' : 'false');
+    el['rd-smaa-on'].setAttribute('aria-checked', settings.smaa.on ? 'true' : 'false');
+    ['opacity', 'distance', 'thickness'].forEach((k) => { stage.querySelector('#rd-ssr-' + k).disabled = stage.querySelector('#rd-ssr-' + k + '-num').disabled = !settings.ssr.on; });
     ['intensity', 'radius'].forEach((k) => { stage.querySelector('#rd-ao-' + k).disabled = stage.querySelector('#rd-ao-' + k + '-num').disabled = !settings.ao.on; });
     ['strength', 'threshold', 'radius'].forEach((k) => { stage.querySelector('#rd-bloom-' + k).disabled = stage.querySelector('#rd-bloom-' + k + '-num').disabled = !settings.bloom.on; });
     el['rd-post-hint'].textContent = quality && !quality.effects ? 'Mức chất lượng Thấp không chạy hậu kỳ. Chọn Vừa hoặc Cao để thấy AO và tỏa sáng.' :
