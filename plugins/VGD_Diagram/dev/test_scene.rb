@@ -167,12 +167,13 @@ module Sketchup
   end
 
   class Material
-    attr_reader :color, :alpha, :texture
+    attr_reader :color, :alpha, :texture, :display_name
 
-    def initialize(color, alpha = 1.0, texture = nil)
+    def initialize(color, alpha = 1.0, texture = nil, display_name = 'Vật liệu')
       @color = color
       @alpha = alpha
       @texture = texture
+      @display_name = display_name
     end
   end
 
@@ -250,7 +251,7 @@ scene = S.build(model)
 check 'một hình vuông cho hai tam giác (18 số)', scene['parts'].size == 1 && scene['parts'][0]['positions'].size == 18
 check 'đỉnh (1,0,0) inch đổi thành 25,4 mm (giữ phần lẻ, không làm tròn về mm nguyên)', scene['parts'][0]['positions'][3, 3] == [25.4, 0, 0]
 check 'phần Khác không có id khi là mặt gốc', scene['parts'][0]['id'].nil? && scene['parts'][0]['name'] == 'Khác'
-check 'không vượt giới hạn', scene['truncated'] == false && scene['triangles'] == 2
+check 'đếm đủ tam giác', scene['triangles'] == 2 && !scene.key?('truncated')
 
 # 2. Biến đổi lồng nhau: cha dịch x=1, con dịch y=2 (inch)
 child_face = Sketchup::Face.new([P.new(0, 0, 0), P.new(1, 0, 0), P.new(0, 1, 0)], [[1, 2, 3]])
@@ -272,13 +273,11 @@ ordered.set_attribute(VGD::Diagram::ModelIO::DICT, VGD::Diagram::ModelIO::KEY_OR
 ordered_scene = S.build(Sketchup::FakeModel.new([ordered]))
 check 'mảnh lấy đúng thứ tự lắp và tên', ordered_scene['parts'][0]['order'] == 4 && ordered_scene['parts'][0]['name'] == 'Chân'
 
-# 5. Giới hạn số tam giác: dừng và báo đã cắt
-S.send(:remove_const, :MAX_TRIANGLES)
-S.const_set(:MAX_TRIANGLES, 3)
-capped = S.build(Sketchup::FakeModel.new([quad, Sketchup::Face.new(square, [[1, 2, 3, 4]])]))
-check 'vượt giới hạn: dừng ở đúng giới hạn và báo truncated', capped['truncated'] && capped['triangles'] == 3
-S.send(:remove_const, :MAX_TRIANGLES)
-S.const_set(:MAX_TRIANGLES, 100_000)
+# 5. Không giới hạn số tam giác: model nhiều cấu kiện thì đọc hết, cấu kiện cuối vẫn có hình học (để được đánh số, Đề xuất thứ tự)
+many = (1..300).map { |i| Sketchup::Group.new(1000 + i, "Tấm #{i}", [Sketchup::Face.new(square, [[1, 2, 3, 4]])]) }
+all = S.build(Sketchup::FakeModel.new(many))
+check 'không giới hạn: đọc đủ 300 cấu kiện, 600 tam giác, không còn hằng giới hạn',
+      all['parts'].size == 300 && all['parts'].last['id'] == 1300 && all['triangles'] == 600 && !S.const_defined?(:MAX_TRIANGLES)
 
 # 5b. Hình học của một danh sách thực thể (phạm vi đã chọn) giống hình học cả model khi danh sách là toàn bộ
 check 'phạm vi đã chọn: build_from(danh sách) cho cùng kết quả với build(model)',
@@ -343,13 +342,14 @@ mixed_normals = S.build_from([mixed_part])['parts'][0]
 check 'mảnh có cả mặt cong và mặt phẳng: pháp tuyến đủ cho mọi đỉnh (mặt phẳng dùng pháp tuyến của mặt)', mixed_normals['normals'].size == mixed_normals['positions'].size && mixed_normals['normals'][-3, 3] == [0.0, 0.0, 1.0]
 
 # 5f. Màu của SketchUp: bảng vật liệu + chỉ số vật liệu từng tam giác; mặt không vật liệu lấy theo bản chứa nó
-red = Sketchup::Material.new(Sketchup::Color.new(200, 30, 30))
+red = Sketchup::Material.new(Sketchup::Color.new(200, 30, 30), 1.0, nil, 'Gỗ đỏ')
 glass = Sketchup::Material.new(Sketchup::Color.new(120, 160, 200), 0.4)
 painted = Sketchup::Face.new(square, [[1, 2, 3, 4]])
 painted.material = red
 plain = Sketchup::Face.new(square, [[1, 2, 3, 4]])
 colored = S.build_from([Sketchup::Group.new(41, 'Hai mặt', [painted, plain])])
 check 'màu: bảng vật liệu có đúng một mục đỏ, không trùng khi dùng lại', colored['materials'].size == 1 && colored['materials'][0]['color'] == [200, 30, 30] && colored['materials'][0]['alpha'] == 1.0
+check 'màu: vật liệu gửi kèm tên hiển thị (để chỉnh vật liệu theo tên)', colored['materials'][0]['name'] == 'Gỗ đỏ'
 check 'màu: mỗi tam giác có chỉ số vật liệu (hai tam giác đỏ, hai tam giác chưa tô là -1)', colored['parts'][0]['mats'] == [0, 0, -1, -1], colored['parts'][0]['mats'].inspect
 inherit_group = Sketchup::Group.new(42, 'Bản đã tô', [plain])
 inherit_group.material = glass

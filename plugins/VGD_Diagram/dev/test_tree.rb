@@ -154,6 +154,16 @@ check 'dòng gom giữ đủ 4 id', nodes.first['ids'].sort == [1, 2, 3, 4]
 different = [raw(5, 'Thân', nil, [raw(6, 'Đợt')]), raw(7, 'Thân', nil, [])]
 check 'cùng tên, khác con thì tách hai dòng', T.build(different).size == 2
 
+# 2b. Hai cánh giống nhau, mỗi cánh có Kính riêng (khác định nghĩa): Kính của CẢ HAI cánh nằm dưới "Cánh × 2"
+sashes = [raw(20, 'Cánh', nil, [raw(21, 'Kính')]), raw(22, 'Cánh', nil, [raw(23, 'Kính')])]
+sash = T.build(sashes).first
+glass = sash['children'].first
+check 'cánh × 2 có Kính × 2 giữ id của cả hai cánh (Lưu chuyển động ghi số cho cả hai)',
+      sash['count'] == 2 && sash['children'].size == 1 && glass['count'] == 2 && glass['ids'].sort == [21, 23]
+numbered = T.number(T.build(sashes), [21, 23])
+check 'Kính của cánh thứ hai cũng được đánh số (cùng số với Kính cánh đầu)', numbered.first['children'].first['number'] == 1
+check 'CSV ghi Kính số lượng 2', T.csv(numbered).include?('Kính,2')
+
 # 3. Sắp theo thứ tự lắp: có số trước (tăng dần), chưa đặt xuống cuối
 sorted = T.build([raw(10, 'C', nil), raw(11, 'B', 2), raw(12, 'A', 1)])
 check 'sắp theo thứ tự lắp, chưa đặt xuống cuối', sorted.map { |n| n['name'] } == %w[A B C]
@@ -306,8 +316,8 @@ check 'khóa: bản bị khóa không bị ghi', locked.get_attribute(M::DICT, M
 check 'khóa: trả số bản đã ghi và số bản bỏ qua', lock_result == { saved: 1, skipped: 1 }
 check 'khóa: vẫn là một thao tác Undo', lock_model.log == [[:start, 'VGD Diagram: thứ tự lắp'], [:commit]]
 check 'khóa: thông báo nêu số đối tượng bị khóa và cách xử lý',
-      D.save_message(lock_result).include?('1 đối tượng bị khóa') && D.save_message(lock_result).include?('mở khóa')
-check 'khóa: không có đối tượng khóa thì thông báo như cũ', D.save_message({ saved: 2, skipped: 0 }) == 'Đã lưu thứ tự lắp. Dùng Ctrl+Z để hoàn tác.'
+      D.orders_message(2, lock_result).include?('1 đối tượng bị khóa') && D.orders_message(2, lock_result).include?('mở khóa')
+check 'khóa: không có đối tượng khóa thì chỉ báo đã cập nhật số', D.orders_message(2, { saved: 2, skipped: 0 }) == ' Đã cập nhật số thứ tự lắp theo timeline (2 cấu kiện).'
 
 # 15. CSV: tên bắt đầu bằng = + - @ không được thành công thức khi mở bằng Excel (thêm dấu nháy đơn phía trước)
 risky_ids = [500, 501, 502, 503, 504]

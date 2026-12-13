@@ -29,14 +29,36 @@
     slide_left_out: { dir: 'left', out: true },
     slide_right_out: { dir: 'right', out: true },
     slide_front_out: { dir: 'front', out: true },
-    slide_back_out: { dir: 'back', out: true }
+    slide_back_out: { dir: 'back', out: true },
+    door_open: { dir: 'hinge', out: true },      // Mở cánh: xoay quanh cạnh bản lề từ đóng ra mở (không dời chỗ, không bay); progress 0 = đóng
+    door_close: { dir: 'hinge', out: false },    // Đóng cánh: từ mở về đóng
+    fly_to: { dir: 'pick', out: false },         // Bay vào (Fly in của D5): bay từ một hướng người dùng chọn (flyDir) vào chỗ lắp
+    fly_to_out: { dir: 'pick', out: true }       // Bay ra (Fly out của D5): từ chỗ lắp bay về hướng đã chọn
   };
+  // Hướng của Bay vào / Bay ra: phía mà cấu kiện bay từ đó tới (vào) hoặc bay về đó (ra). Trên, dưới, trái, phải, trước, sau theo trục SketchUp.
+  var FLY_DIRS = ['up', 'down', 'left', 'right', 'front', 'back'];
+  var HINGES = ['left', 'right', 'top', 'bottom'];   // cạnh bản lề: nhìn từ phía ngoài của cánh
+  var DOOR_ANGLE_MIN = 1;
+  var DOOR_ANGLE_MAX = 180;
   // Cặp đi vào <-> rời đi cho nút Tháo dỡ; cùng hướng, ngược chiều.
   var REVERSED = {
     drop: 'ascend', rise: 'descend', fly_in: 'fly_out', pop_in: 'pop_out', part: 'part_out',
-    slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out'
+    slide_left: 'slide_left_out', slide_right: 'slide_right_out', slide_front: 'slide_front_out', slide_back: 'slide_back_out',
+    door_open: 'door_close', fly_to: 'fly_to_out'
   };
   Object.keys(REVERSED).forEach(function (key) { REVERSED[REVERSED[key]] = key; });
+  // Tên hiển thị của mẫu (như thẻ ở tab Mẫu); dùng làm tên mặc định của segment, như D5 đặt tên thanh animation theo mẫu.
+  var TEMPLATE_NAMES = {
+    part: 'Theo Tách rời', part_out: 'Tách rời ra', drop: 'Rơi xuống', rise: 'Nâng lên', fly_in: 'Gom vào', fly_out: 'Nổ ra',
+    ascend: 'Bay lên', descend: 'Hạ xuống', pop_in: 'Phóng vào', pop_out: 'Thu ra',
+    slide_left: 'Trượt từ trái', slide_right: 'Trượt từ phải', slide_front: 'Trượt từ trước', slide_back: 'Trượt từ sau',
+    slide_left_out: 'Trượt ra trái', slide_right_out: 'Trượt ra phải', slide_front_out: 'Trượt ra trước', slide_back_out: 'Trượt ra sau',
+    door_open: 'Mở cánh', door_close: 'Đóng cánh', fly_to: 'Bay vào', fly_to_out: 'Bay ra'
+  };
+  // Tên segment khi đổi sang mẫu next: tên còn mặc định ("Segment" hoặc tên của mẫu cũ) thì theo tên mẫu mới; tên người dùng tự đặt thì giữ.
+  function autoName(seg, next) {
+    return /^Segment( \d+)?$/.test(seg.name) || seg.name === TEMPLATE_NAMES[seg.template] ? TEMPLATE_NAMES[next] : seg.name;
+  }
   function reversedTemplate(name) {
     return Object.prototype.hasOwnProperty.call(REVERSED, name) ? REVERSED[name] : null;
   }
@@ -46,6 +68,7 @@
   var BOUNCE_AMOUNT = 0.08;                             // phình tối đa 8 %
   var ROTATE_MIN = Math.PI / 6;                         // Rotate: góc xoay ban đầu của mỗi cấu kiện từ 30 đến 120 độ (một trong hai chiều)
   var ROTATE_MAX = 2 * Math.PI / 3;
+  var ROTATE_AXES = ['x', 'y', 'z'];
   var DEFAULTS = { duration: 3, interval: 0.5, sort: 'order', easing: 'ease_in_out', beforeStart: false, afterEnd: true };
 
   function clamp(value, low, high) {
@@ -83,8 +106,17 @@
       easing: EASINGS.indexOf(source.easing) !== -1 ? source.easing : DEFAULTS.easing,
       template: Object.prototype.hasOwnProperty.call(TEMPLATES, source.template) ? source.template : 'part',
       distance: finiteOr(source.distance, 0) > 0 ? Number(source.distance) : null, // khoảng cách bay (mm); null = tự tính. Chỉ dùng cho mẫu khác "part"
-      rotate: source.rotate === true,   // hiệu ứng phụ: xoay quanh trục đứng Z của chính cấu kiện khi bay
-      bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp
+      rotate: source.rotate === true,   // hiệu ứng phụ: xoay quanh trục của chính cấu kiện khi bay
+      rotateAxis: ROTATE_AXES.indexOf(source.rotateAxis) !== -1 ? source.rotateAxis : 'z', // trục xoay: x, y hoặc z (mặc định z, đứng)
+      rotateAngle: finiteOr(source.rotateAngle, 0) >= 1 && Number(source.rotateAngle) <= 360 ? Number(source.rotateAngle) : null, // góc xoay (độ); null = tự động (ngẫu nhiên 30 đến 120 độ như bản cũ)
+      hinge: HINGES.indexOf(source.hinge) !== -1 ? source.hinge : 'left', // Mở cánh: cạnh bản lề
+      openAngle: finiteOr(source.openAngle, 0) >= DOOR_ANGLE_MIN && Number(source.openAngle) <= DOOR_ANGLE_MAX ? Number(source.openAngle) : 90, // Mở cánh: góc mở (độ)
+      openFlip: source.openFlip === true,
+      clip: typeof source.clip === 'string' && source.clip ? source.clip : 'c1', // clip chứa segment (nhiều clip trong một model)
+      flyDir: FLY_DIRS.indexOf(source.flyDir) !== -1 ? source.flyDir : 'left', // Bay vào / Bay ra: hướng   // Mở cánh: mở vào trong (ngược phía ngoài)
+      rotateRandom: source.rotateRandom === true, // chỉ dùng khi có góc cụ thể: mỗi cấu kiện một góc ngẫu nhiên tối đa bằng góc đó
+      bounce: source.bounce === true,   // hiệu ứng phụ: phình nhẹ rồi về đúng cỡ khi vào chỗ lắp (Scale bounce của D5)
+      land: source.land === true,       // hiệu ứng phụ: nảy khi chạm chỗ lắp (Bounce của D5), chỉ mẫu đi vào có bay
       step: typeof source.step === 'number' && source.step >= 1 && Math.floor(source.step) === source.step ? source.step : null, // số bước lắp mà segment được tạo từ (null = tự tạo)
       visibility: {
         beforeStart: typeof vis.beforeStart === 'boolean' ? vis.beforeStart : DEFAULTS.beforeStart,
@@ -99,6 +131,22 @@
     if (name === 'ease_out') return 1 - (1 - p) * (1 - p);
     if (name === 'ease_in') return p * p;
     return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; // ease_in_out (bậc ba)
+  }
+
+  // Nảy khi chạm chỗ lắp (Bounce của D5): đường cong nảy ba lần, giảm dần, kết thúc đúng 1.
+  function bounceOut(p) {
+    var n = 7.5625, d = 2.75;
+    if (p < 1 / d) return n * p * p;
+    if (p < 2 / d) { p -= 1.5 / d; return n * p * p + 0.75; }
+    if (p < 2.5 / d) { p -= 2.25 / d; return n * p * p + 0.9375; }
+    p -= 2.625 / d;
+    return n * p * p + 0.984375;
+  }
+
+  // Segment này có nảy khi chạm không: bật land, mẫu đi vào và có bay (không áp cho Pop và Mở cánh).
+  function landsWithBounce(seg) {
+    var template = TEMPLATES[seg.template];
+    return seg.land === true && !template.out && template.dir !== 'scale' && template.dir !== 'hinge';
   }
 
   function centroid(items) {
@@ -171,9 +219,11 @@
     return TEMPLATES[seg.template].out ? progress : 1 - progress;
   }
 
-  // Góc xoay ban đầu (radian) của một cấu kiện khi bật Rotate: cố định theo định danh (không đổi giữa các lần phát, không giật khi kéo),
-  // khác nhau giữa các cấu kiện, 30 đến 120 độ, theo cả hai chiều. id: số hoặc chuỗi.
-  function rotationAngle(id) {
+  // Góc xoay ban đầu (radian) của một cấu kiện khi bật Rotate: cố định theo định danh (không đổi giữa các lần phát, không giật khi kéo).
+  // Không truyền seg hoặc seg.rotateAngle null: tự động, khác nhau giữa các cấu kiện, 30 đến 120 độ, theo cả hai chiều (như bản cũ).
+  // seg.rotateAngle có số: đúng góc đó cho mọi cấu kiện; thêm rotateRandom: mỗi cấu kiện một góc ngẫu nhiên từ 1/4 đến đủ góc đó, hai chiều.
+  // id: số hoặc chuỗi.
+  function rotationAngle(id, seg) {
     var text = String(id);
     var hash = 2166136261;                                // FNV-1a rồi trộn thêm để id liền nhau cho góc khác hẳn nhau
     for (var i = 0; i < text.length; i++) {
@@ -188,18 +238,23 @@
     var unit = (hash >>> 0) / 4294967296;
     var sign = (Math.floor(unit * 2048) % 2) === 0 ? 1 : -1;
     var span = (unit * 1024) % 1;
+    if (seg && seg.rotateAngle !== null && seg.rotateAngle !== undefined) {
+      var full = seg.rotateAngle * Math.PI / 180;
+      return seg.rotateRandom ? sign * full * (0.25 + 0.75 * span) : full;
+    }
     return sign * (ROTATE_MIN + span * (ROTATE_MAX - ROTATE_MIN));
   }
 
-  // Góc xoay (radian, quanh trục Z) tại tiến độ progress của segment: đủ góc ở chỗ xa, về 0 ở chỗ lắp (cùng hệ số với vị trí bay).
+  // Góc xoay (radian, quanh trục seg.rotateAxis) tại tiến độ progress của segment: đủ góc ở chỗ xa, về 0 ở chỗ lắp (cùng hệ số với vị trí bay).
   function rotationFor(seg, progress, id) {
-    return seg.rotate ? rotationAngle(id) * offsetFactor(seg, progress) + 0 : 0; // + 0: tránh -0
+    if (TEMPLATES[seg.template].dir === 'hinge') return 0; // Mở cánh tự xoay quanh bản lề, không cộng Rotate
+    return seg.rotate ? rotationAngle(id, seg) * offsetFactor(seg, progress) + 0 : 0; // + 0: tránh -0
   }
 
   // Hệ số phóng của Bounce tại thời điểm t, cho cấu kiện kết thúc ở itemEnd: 1, chỉ phình trong BOUNCE_SECONDS sau khi vào chỗ lắp.
   // Mẫu rời đi không nhún.
   function bounceScale(seg, t, itemEnd) {
-    if (!seg.bounce || TEMPLATES[seg.template].out) return 1;
+    if (!seg.bounce || TEMPLATES[seg.template].out || TEMPLATES[seg.template].dir === 'hinge') return 1;
     var after = t - itemEnd;
     if (after <= 1e-9 || after >= BOUNCE_SECONDS - 1e-9) return 1; // dung sai số thực: đúng 0,3 giây phải về đúng 1
     return 1 + BOUNCE_AMOUNT * Math.sin(Math.PI * after / BOUNCE_SECONDS);
@@ -249,7 +304,7 @@
       else if (t > segmentEnd) visible = seg.visibility.afterEnd;
       else if (t < item.start) visible = seg.visibility.beforeStart;
       else visible = true;
-      var progress = ease(seg.easing, u);
+      var progress = landsWithBounce(seg) ? bounceOut(u) : ease(seg.easing, u); // Nảy thay easing (như D5)
       state[item.key] = { visible: visible, progress: progress, scale: visible ? bounceScale(seg, t, item.end) * popScale(seg, progress) : 1 };
     });
     return state;
@@ -288,6 +343,8 @@
     EASINGS: EASINGS,
     TEMPLATES: TEMPLATES,
     reversedTemplate: reversedTemplate,
+    TEMPLATE_NAMES: TEMPLATE_NAMES,
+    autoName: autoName,
     DEFAULTS: DEFAULTS,
     normalize: normalize,
     ease: ease,
@@ -297,7 +354,14 @@
     offsetFactor: offsetFactor,
     rotationAngle: rotationAngle,
     rotationFor: rotationFor,
+    ROTATE_AXES: ROTATE_AXES,
+    HINGES: HINGES,
+    FLY_DIRS: FLY_DIRS,
+    DOOR_ANGLE_MIN: DOOR_ANGLE_MIN,
+    DOOR_ANGLE_MAX: DOOR_ANGLE_MAX,
     bounceScale: bounceScale,
+    bounceOut: bounceOut,
+    landsWithBounce: landsWithBounce,
     popScale: popScale,
     timingOf: timingOf,
     timingFor: timingFor,

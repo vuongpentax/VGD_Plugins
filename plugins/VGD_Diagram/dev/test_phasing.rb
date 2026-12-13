@@ -270,6 +270,30 @@ check('shot: easing camera lưu và đọc lại; thiếu hoặc lạ thì về 
   expect(back['shots'].map { |s| s['ease'] } == %w[linear ease_in_out ease_in_out])
 end
 
+check('shot: chuyển động camera lưu và đọc lại; thiếu hoặc lạ thì về none') do
+  shots = [{ 'id' => 'sh1', 'scene' => 'sc1', 'start' => 0, 'duration' => 4, 'move' => 2, 'motion' => 'orbit_left' },
+           { 'id' => 'sh2', 'scene' => 'sc1', 'start' => 4, 'duration' => 4, 'move' => 2 },
+           { 'id' => 'sh3', 'scene' => 'sc1', 'start' => 8, 'duration' => 4, 'move' => 2, 'motion' => 'quay_tit' }]
+  data = VGD::Diagram::Phasing.encode_scenes([{ 'id' => 'sc1', 'name' => 'a', 'hidden' => [] }], ->(_key) { [] }, shots)
+  expect(data['shots'].map { |s| s['motion'] } == %w[orbit_left none none], data['shots'].inspect)
+  back = VGD::Diagram::Phasing.decode_scenes(JSON.parse(JSON.generate(data)), ->(_p) { nil })
+  expect(back['shots'].map { |s| s['motion'] } == %w[orbit_left none none])
+end
+
+check('clip: danh sách clip và clip của shot lưu, đọc lại; dữ liệu cũ thiếu clip thì shot về c1, danh sách rỗng') do
+  shots = [{ 'id' => 'sh1', 'scene' => 'sc1', 'start' => 0, 'duration' => 4, 'move' => 2, 'clip' => 'c2' },
+           { 'id' => 'sh2', 'scene' => 'sc1', 'start' => 4, 'duration' => 4, 'move' => 2 }]
+  clips = [{ 'id' => 'c1', 'name' => 'Toàn cảnh' }, { 'id' => 'c2', 'name' => '  ' }, { 'id' => 'c2', 'name' => 'trùng' }, 'rác', { 'name' => 'thiếu id' }]
+  data = VGD::Diagram::Phasing.encode_scenes([{ 'id' => 'sc1', 'name' => 'a', 'hidden' => [] }], ->(_key) { [] }, shots, clips)
+  expect(data['shots'].map { |s| s['clip'] } == %w[c2 c1], data['shots'].inspect)
+  expect(data['clips'] == [{ 'id' => 'c1', 'name' => 'Toàn cảnh' }, { 'id' => 'c2', 'name' => 'c2' }], data['clips'].inspect)
+  back = VGD::Diagram::Phasing.decode_scenes(JSON.parse(JSON.generate(data)), ->(_p) { nil })
+  expect(back['clips'] == data['clips'] && back['shots'].map { |s| s['clip'] } == %w[c2 c1])
+  old = { 'format' => 1, 'scenes' => [], 'shots' => [{ 'id' => 'x', 'scene' => 'sc1', 'start' => 0, 'duration' => 1, 'move' => 1 }] }
+  read = VGD::Diagram::Phasing.decode_scenes(old, ->(_p) { nil })
+  expect(read['clips'] == [] && read['shots'][0]['clip'] == 'c1', read.inspect)
+end
+
 # ---- Phạm vi: chọn món mới thì timeline chỉ có segment của món đó ----
 check('partition: segment có thành viên trong phạm vi ở lại, segment chỉ có thành viên ngoài phạm vi bị ẩn') do
   rows = [
@@ -323,6 +347,55 @@ check('ghi rồi đọc hai món khác nhau: món B không thấy segment của 
   stored = VGD::Diagram::Phasing.read(model)['segments']
   expect(stored.map { |r| r['id'] } == %w[b1 a], stored.inspect)
   expect(stored.last['members'] == [{ 'pids' => [101] }, { 'pids' => [102] }], stored.last.inspect)
+end
+
+P = VGD::Diagram::Phasing
+check('môi trường: chưa lưu thì đọc ra mặc định (mặt trời 297° / 53°, không đổ bóng, chưa chỉnh vật liệu)') do
+  env = P.read_env(FakeModel.new)
+  expect(env == P::ENV_DEFAULT.merge('materials' => {}), env.inspect)
+end
+
+check('môi trường: giới hạn số, bỏ giá trị sai, vật liệu theo tên, màu chuẩn hóa chữ thường') do
+  env = P.clean_env('azimuth' => 400, 'elevation' => 1, 'sun' => 'x', 'ambient' => 1.2, 'shadows' => 'yes',
+                    'materials' => { 'Gỗ' => { 'color' => '#AABBCC', 'roughness' => 2, 'metalness' => -1, 'opacity' => 0 },
+                                     'Sai' => { 'color' => 'red' }, '' => { 'roughness' => 0.5 }, 'Kính' => 'x' })
+  expect(env['azimuth'] == 360 && env['elevation'] == 5 && env['sun'] == 0.7 && env['ambient'] == 1.2 && env['shadows'] == false, env.inspect)
+  expect(env['materials'] == { 'Gỗ' => { 'color' => '#aabbcc', 'roughness' => 1.0, 'metalness' => 0.0, 'opacity' => 0.05 } }, env['materials'].inspect)
+end
+
+check('môi trường: bóng mềm mặc định bật; bump, phát sáng, ảnh bump được giữ khi đúng, bỏ khi sai') do
+  expect(P.clean_env(nil)['softShadows'] == true && P.clean_env('softShadows' => false)['softShadows'] == false)
+  env = P.clean_env('materials' => { 'Đá' => { 'bump' => -3, 'bumpSize' => 5, 'bumpType' => 'normal', 'bumpImage' => 'img1',
+                                               'emissive' => '#FFCC00', 'emissiveIntensity' => 20 },
+                                     'Sai' => { 'bumpType' => 'x', 'bumpImage' => '../a.png', 'emissive' => 'vàng' } })
+  expect(env['materials'] == { 'Đá' => { 'emissive' => '#ffcc00', 'bumpImage' => 'img1', 'bumpType' => 'normal', 'bump' => -1.0,
+                                         'bumpSize' => 10.0, 'emissiveIntensity' => 10.0 } }, env['materials'].inspect)
+end
+
+check('môi trường: ghi trong một thao tác, không đụng segment và scene; JSON hỏng thì dùng mặc định') do
+  model = FakeModel.new
+  P.write_scenes(model, { 'format' => 1, 'scenes' => [{ 'id' => 'sc1' }], 'missing' => 0 })
+  P.write_env(model, 'sun' => 1.5, 'shadows' => true, 'materials' => { 'Gỗ' => { 'roughness' => 0.3 } })
+  expect(P.read_scenes(model)['scenes'] == [{ 'id' => 'sc1' }])
+  env = P.read_env(model)
+  expect(env['sun'] == 1.5 && env['shadows'] == true && env['materials'] == { 'Gỗ' => { 'roughness' => 0.3 } }, env.inspect)
+  expect(model.ops.last == [:commit] && model.ops.include?([:start, 'VGD Diagram: môi trường']), model.ops.inspect)
+  model.set_attribute(P::DICT, P::ENV_KEY, '{hỏng')
+  expect(P.read_env(model)['sun'] == 0.7)
+end
+
+check('môi trường: ảnh bump lưu khóa riêng, chỉ giữ ảnh còn dùng và đúng dạng; lưu không kèm ảnh thì giữ ảnh cũ') do
+  model = FakeModel.new
+  url = 'data:image/jpeg;base64,QUJD'
+  P.write_env(model, { 'materials' => { 'Đá' => { 'bump' => 0.5, 'bumpImage' => 'b1' } } },
+              'b1' => url, 'b2' => url, 'b3' => 'javascript:x')
+  expect(P.read_env_images(model) == { 'b1' => url }, P.read_env_images(model).inspect)
+  P.write_env(model, 'sun' => 1, 'materials' => { 'Đá' => { 'bump' => 0.5, 'bumpImage' => 'b1' } })
+  expect(P.read_env_images(model) == { 'b1' => url })
+  P.write_env(model, 'materials' => {})
+  expect(P.read_env_images(model).empty?)
+  model.set_attribute(P::DICT, P::ENV_IMAGES_KEY, '{hỏng')
+  expect(P.read_env_images(model) == {})
 end
 
 puts "\n#{$passed} đạt, #{$failed} lỗi"

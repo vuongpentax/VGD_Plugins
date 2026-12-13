@@ -181,5 +181,36 @@ check('easing camera: giữa thời gian chuyển (shot b: dist 1000 -> 3000, ch
   ['linear', 'ease_in', 'ease_out', 'ease_in_out'].forEach((name) => { assert.ok(near(at(name, 4), 1000), name + ' đầu'); assert.ok(near(at(name, 6), 3000), name + ' cuối'); });
 });
 
+check('chuyển động camera: mặc định none; lạ về none; setMotion nhận 7 kiểu, từ chối kiểu lạ', () => {
+  const list = three();
+  assert.strictEqual(list[0].motion, 'none');
+  assert.strictEqual(H.normalize({ scene: 'a', motion: 'xoay' }).motion, 'none');
+  H.MOTIONS.forEach((m) => assert.strictEqual(H.find(H.setMotion(list, list[0].id, m).shots, list[0].id).motion, m));
+  assert.strictEqual(H.setMotion(list, list[0].id, 'x').ok, false);
+  assert.strictEqual(H.setMotion(list, 'khong-co', 'none').ok, false);
+});
+
+check('chuyển động camera: shot đầu quay quanh trái 40 độ từ đầu tới hết shot; tiến gần 30 %; nâng lên 15 độ; không chuyển động thì như cũ', () => {
+  const one = (motion) => [H.normalize({ id: 'sh1', scene: 'a', start: 0, duration: 4, move: 2, motion })];
+  const deg = Math.PI / 180;
+  assert.ok(near(H.evaluate(one('orbit_left'), scenes, 0).camera.theta, 0));
+  assert.ok(near(H.evaluate(one('orbit_left'), scenes, 4).camera.theta, -40 * deg));
+  assert.ok(near(H.evaluate(one('orbit_left'), scenes, 2).camera.theta, -20 * deg), 'giữa shot đi được nửa');
+  assert.ok(near(H.evaluate(one('orbit_right'), scenes, 9).camera.theta, 40 * deg), 'sau shot cuối giữ chỗ dừng');
+  assert.ok(near(H.evaluate(one('push_in'), scenes, 4).camera.dist, 700));
+  assert.ok(near(H.evaluate(one('pull_out'), scenes, 4).camera.dist, 1300));
+  assert.ok(near(H.evaluate(one('rise'), scenes, 4).camera.phi, 1 - 15 * deg));
+  assert.ok(near(H.evaluate(one('lower'), scenes, 4).camera.phi, 1 + 15 * deg));
+  assert.ok(near(H.evaluate(one('none'), scenes, 3).camera.theta, 0) && near(H.evaluate(one('none'), scenes, 3).camera.dist, 1000));
+});
+
+check('chuyển động camera: shot sau chỉ chạy sau thời gian chuyển; camera bay vào từ chỗ shot trước dừng lại (không giật)', () => {
+  const list = [H.normalize({ id: 'sh1', scene: 'a', start: 0, duration: 4, move: 2, motion: 'push_in' }),
+    H.normalize({ id: 'sh2', scene: 'b', start: 4, duration: 4, move: 2, motion: 'pull_out' })];
+  assert.ok(near(H.evaluate(list, scenes, 4).camera.dist, 700), 'đầu shot 2 = chỗ shot 1 dừng (700), không nhảy về 1000');
+  assert.ok(near(H.evaluate(list, scenes, 6).camera.dist, 3000), 'hết thời gian chuyển: đúng góc scene b, chưa chạy');
+  assert.ok(near(H.evaluate(list, scenes, 8).camera.dist, 3900), 'cuối shot 2: lùi 30 %');
+});
+
 console.log('\n' + (failed === 0 ? 'TẤT CẢ ĐẠT (' + passed + ')' : 'CÓ ' + failed + ' LỖI / ' + passed + ' đạt'));
 process.exit(failed === 0 ? 0 : 1);

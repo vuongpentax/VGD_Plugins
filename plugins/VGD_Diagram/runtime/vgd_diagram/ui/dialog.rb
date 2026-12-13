@@ -17,9 +17,35 @@ module VGD
       end
 
       def close
+        return false if @dlg && @dlg.visible? && !confirm_close # lưu lỗi: giữ hộp thoại mở
+        @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
         mp4_discard
         @dlg.close if @dlg
         @dlg = nil
+      end
+
+      # Trước khi đóng (nút X, nút toolbar, Tải lại code): còn segment hoặc scene chưa lưu thì hỏi có lưu vào model không.
+      # Dữ liệu chưa lưu do giao diện gửi sang mỗi lần sửa (callback 'unsaved'), vì lúc đóng không đọc ngược từ JS được.
+      # Luôn cho đóng (trả true), trừ khi lưu bị lỗi: giữ hộp thoại mở để không mất việc.
+      def confirm_close
+        return true if @close_confirmed
+        data = @unsaved
+        @unsaved = nil
+        return true unless data && (data['segments'] || data['scenes'] || data['env'])
+        parts = []
+        parts << 'chuyển động (segment)' if data['segments']
+        parts << 'scene / shot' if data['scenes']
+        parts << 'môi trường (ánh sáng, vật liệu)' if data['env']
+        answer = UI.messagebox("Có thay đổi #{parts.join(' và ')} chưa lưu.\n\nLưu vào model trước khi đóng?", MB_YESNO)
+        return true unless answer == IDYES
+        save_segments(data['segments'], data['orders']) if data['segments']
+        save_scenes(data['scenes']['scenes'], data['scenes']['shots'], data['scenes']['clips']) if data['scenes']
+        save_env(data['env'], data['env_images']) if data['env']
+        true
+      rescue StandardError => error
+        @unsaved = data
+        UI.messagebox("Lưu thất bại: #{error.message}\nHộp thoại được giữ mở để bạn bấm Lưu lại.")
+        false
       end
 
       def show
@@ -30,6 +56,8 @@ module VGD
         @dlg = UI::HtmlDialog.new(dialog_title: 'VGD Diagram', preferences_key: 'VGDDiagram',
                                   width: 1040, height: 780, min_width: 800, min_height: 640,
                                   resizable: true, style: UI::HtmlDialog::STYLE_DIALOG)
+        @unsaved = nil
+        @close_confirmed = false
         @dlg.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'dialog.html'))
         callback('ready') do
           refresh_scope
@@ -39,9 +67,10 @@ module VGD
         end
         callback('refresh') { refresh_scope && push_tree }
         callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
-        callback('save_orders') { |json| save_orders(JSON.parse(json).fetch('changes')) }
-        callback('save_segments') { |json| save_segments(JSON.parse(json).fetch('segments')) }
-        callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots']) }
+        callback('save_segments') { |json| parsed = JSON.parse(json); save_segments(parsed.fetch('segments'), parsed['orders']) }
+        callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots'], parsed['clips']) }
+        callback('save_env') { |json| data = JSON.parse(json); save_env(data.fetch('env'), data['images']) }
+        callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] || data['env'] ? data : nil }
         callback('suggest_orders') { suggest_orders }
         callback('export') { export_svg }
         callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
@@ -53,6 +82,7 @@ module VGD
         callback('mp4_frame') { |json| mp4_guard { mp4_frame(JSON.parse(json)) } }
         callback('mp4_encode') { mp4_guard { mp4_encode } }
         callback('mp4_cancel') { mp4_cancel }
+        @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard }
         @dlg.show
       end
@@ -65,6 +95,38 @@ module VGD
             send_js('onError', 'message' => error.message)
           end
         end
+      end
+
+      SCENE_SINGLE_TRIANGLES = 20_000   # nhỏ hơn mức này gửi một lần như cũ; lớn hơn thì chia nhiều đợt
+      SCENE_CHUNK_BYTES = 1_500_000     # mỗi đợt (execute_script) tối đa khoảng bằng này, trừ một mảnh đơn lẻ lớn hơn
+
+      # Gửi hình học sang hộp thoại. Model lớn (hàng trăm nghìn tam giác) không nhét vào một lệnh execute_script
+      # (chuỗi quá dài làm đơ hoặc mất dữ liệu): chia vật liệu và mảnh thành nhiều đợt, giao diện ghép lại rồi mới dựng.
+      def send_scene(scene)
+        return send_js('onScene', scene) if scene['triangles'].to_i <= SCENE_SINGLE_TRIANGLES
+        send_js('onSceneBegin', {})
+        send_scene_chunks('materials', scene['materials'] || [])
+        send_scene_chunks('parts', scene['parts'] || [])
+        send_js('onSceneEnd', 'triangles' => scene['triangles'])
+      end
+
+      def send_scene_chunks(key, items)
+        return unless @dlg
+        strings = []
+        size = 0
+        flush = lambda do
+          next if strings.empty?
+          @dlg.execute_script("VGD.onSceneChunk({\"#{key}\":[#{strings.join(',')}]})")
+          strings = []
+          size = 0
+        end
+        items.each do |item|
+          text = JSON.generate(item)
+          flush.call if !strings.empty? && size + text.bytesize > SCENE_CHUNK_BYTES
+          strings << text
+          size += text.bytesize
+        end
+        flush.call
       end
 
       def send_js(fn, data)
@@ -106,10 +168,11 @@ module VGD
         scene = Scene.build_from(entities)
         tree = numbered_tree(model, entities, scene)
         send_js('onTree', 'nodes' => tree, 'message' => scope_message(entities, tree))
-        send_js('onScene', scene)
+        send_scene(scene)
         send_js('onUnits', 'unit' => length_unit(model))
         push_segments(model, entities)
         push_scenes(model, entities)
+        send_js('onEnv', 'env' => Phasing.read_env(model), 'images' => Phasing.read_env_images(model))
       end
 
       # Segment chuyển động đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
@@ -130,7 +193,8 @@ module VGD
       end
 
       # Ghi segment vào model: khóa nhóm -> persistent_id của từng bản trong phạm vi đang chọn.
-      def save_segments(segments)
+      # orders: số thứ tự lắp tính từ timeline ([{key, order}], order nil = bỏ số), ghi lên cấu kiện cùng lúc (không đọc lại cây).
+      def save_segments(segments, orders = nil)
         model = Sketchup.active_model
         entities = scope_entities(model)
         tree = ModelIO.read_entities(entities)
@@ -140,7 +204,21 @@ module VGD
         end
         data = Phasing.encode(Phasing.merge_hidden(segments, @hidden_segments || []), pids_for)
         busy { Phasing.write(model, data) }
-        send_js('onToast', 'message' => segments_message(segments.size, data['missing']))
+        message = segments_message(segments.size, data['missing'])
+        message += timeline_orders(model, orders) if orders.is_a?(Array) && !orders.empty?
+        send_js('onToast', 'message' => message)
+      end
+
+      def timeline_orders(model, orders)
+        changes = orders.to_h { |item| [item.fetch('key'), item.fetch('order')] }
+        tree = scope_tree(model)
+        orders_message(changes.size, busy { ModelIO.apply_orders(model, tree, Tree.plan(tree, changes)) })
+      end
+
+      def orders_message(count, result)
+        text = " Đã cập nhật số thứ tự lắp theo timeline (#{count} cấu kiện)."
+        return text if result[:skipped].zero?
+        text + " Bỏ qua #{result[:skipped]} đối tượng bị khóa (mở khóa rồi bấm Lưu chuyển động lại)."
       end
 
       # Scene (góc nhìn + nhóm đang ẩn) đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
@@ -151,13 +229,13 @@ module VGD
           entity && [entity.entityID, keys[entity.entityID]]
         end
         decoded = Phasing.decode_scenes(Phasing.read_scenes(model), resolve)
-        send_js('onScenes', 'scenes' => decoded['scenes'], 'shots' => decoded['shots'], 'missing' => decoded['missing'])
+        send_js('onScenes', 'scenes' => decoded['scenes'], 'shots' => decoded['shots'], 'clips' => decoded['clips'], 'missing' => decoded['missing'])
       rescue ArgumentError => error
         send_js('onScenesError', 'message' => error.message)
       end
 
       # Ghi scene vào model: khóa nhóm ẩn -> persistent_id của từng bản trong phạm vi đang chọn.
-      def save_scenes(scenes, shots = [])
+      def save_scenes(scenes, shots = [], clips = [])
         model = Sketchup.active_model
         entities = scope_entities(model)
         tree = ModelIO.read_entities(entities)
@@ -165,9 +243,15 @@ module VGD
           node = Tree.find(tree, key)
           node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
         end
-        data = Phasing.encode_scenes(scenes, pids_for, shots)
+        data = Phasing.encode_scenes(scenes, pids_for, shots, clips)
         busy { Phasing.write_scenes(model, data) }
         send_js('onToast', 'message' => "Đã lưu #{scenes.size} scene và #{data['shots'].size} shot. Dùng Ctrl+Z để hoàn tác.")
+      end
+
+      # Môi trường (ánh sáng, chỉnh vật liệu) ghi vào model trong một thao tác; vật liệu gốc SketchUp không đổi.
+      def save_env(env, images = nil)
+        busy { Phasing.write_env(Sketchup.active_model, env, images) }
+        send_js('onToast', 'message' => 'Đã lưu môi trường (ánh sáng, vật liệu) vào model. Dùng Ctrl+Z để hoàn tác.')
       end
 
       def segments_message(count, missing)
@@ -212,21 +296,6 @@ module VGD
         raise ArgumentError, 'Không tìm thấy cấu kiện, hãy làm mới sơ đồ.' unless node
         count = ModelIO.select(model, node['ids'])
         send_js('onToast', 'message' => "Đã chọn #{count} bản \"#{node['name']}\" trong model.")
-      end
-
-      def save_orders(items)
-        model = Sketchup.active_model
-        changes = items.to_h { |item| [item.fetch('key'), item.fetch('order')] }
-        tree = scope_tree(model)
-        normalized = Tree.plan(tree, changes)
-        result = busy { ModelIO.apply_orders(model, tree, normalized) }
-        push_tree
-        send_js('onToast', 'message' => save_message(result))
-      end
-
-      def save_message(result)
-        return 'Đã lưu thứ tự lắp. Dùng Ctrl+Z để hoàn tác.' if result[:skipped].zero?
-        "Đã lưu thứ tự lắp. Bỏ qua #{result[:skipped]} đối tượng bị khóa (mở khóa rồi lưu lại). Dùng Ctrl+Z để hoàn tác."
       end
 
       def export_svg

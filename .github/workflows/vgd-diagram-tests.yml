@@ -37,6 +37,7 @@ jobs:
           ruby dev/test_tree.rb
           ruby dev/test_reload.rb
           ruby dev/test_scene.rb
+          ruby dev/test_scene_send.rb
           ruby dev/test_formats.rb
           ruby dev/test_phasing.rb
           ruby dev/test_mp4.rb
@@ -45,7 +46,7 @@ jobs:
 
   giao-dien:
     name: Test giao diện (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # ubuntu-latest (26.04) thiếu gói font cho playwright install --with-deps
     env:
       PLAYWRIGHT_VERSION: '1.63.0'
     steps:
