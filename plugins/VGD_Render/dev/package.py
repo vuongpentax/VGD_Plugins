@@ -36,6 +36,8 @@ runtime_files = [
     'vgd_render/ui/dialog.js',
     'vgd_render/ui/render.js',
     'vgd_render/ui/render_camera.js',
+    'vgd_render/ui/vgd_logo_light.svg',
+    'vgd_render/ui/vgd_logo_dark.svg',
     'vgd_render/anim/segments.js',
     'vgd_render/anim/timeline.js',
     'vgd_render/anim/scenes.js',

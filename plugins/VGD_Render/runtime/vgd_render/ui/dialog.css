@@ -5,7 +5,14 @@ body.vgd-ui{font-size:12px} /* chữ nhỏ kiểu D5: bảng gọn, khung 3D to 
 body{display:flex;flex-direction:column}
 header{display:flex;align-items:center;justify-content:space-between;padding:3px 10px;border-bottom:1px solid var(--vgd-border)}
 .brand{display:flex;gap:8px;align-items:baseline}
-.brand-block{display:flex;flex-direction:column;gap:2px}
+.brand-block{display:flex;align-items:center;gap:8px}
+.brand-copy{display:flex;flex-direction:column;gap:2px}
+/* Logo VGD (bộ icon chung): bản nền sáng / nền tối đổi theo theme, kể cả theme theo hệ thống. */
+.brand-logo{display:block;width:30px;height:30px;flex:none}
+.logo-dark{display:none}
+:root[data-theme="dark"] .logo-dark{display:block}
+:root[data-theme="dark"] .logo-light{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo-dark{display:block}:root:not([data-theme="light"]) .logo-light{display:none}}
 .ver{color:var(--vgd-muted);font-size:11px}
 .brand b{color:var(--vgd-accent-strong);letter-spacing:.08em}
 /* Ba cột: cây (trái), khung 3D (giữa, lớn nhất), thuộc tính và xuất (phải). Độ rộng cột lấy từ biến, người dùng kéo được. */

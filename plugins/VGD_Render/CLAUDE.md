@@ -18,7 +18,7 @@ runtime/vgd_render.rb          loader
 runtime/vgd_render/
 ├── main.rb  version.rb  code_files.rb  reload.rb     nạp, phiên bản, danh sách file, tải lại code
 ├── core/    tree.rb  scene.rb  model_io.rb  phasing.rb  mp4_export.rb  glb_writer.rb  model_export.rb  live_sync.rb    Ruby: logic và đọc / ghi model
-├── ui/      dialog.rb  dialog.html  dialog.css  dialog.js  render.js  render_camera.js  render.svg  sync.svg  live_sync.svg  view_sync.svg  vgd-theme/    hộp thoại và giao diện
+├── ui/      dialog.rb  dialog.html  dialog.css  dialog.js  render.js  render_camera.js  render.svg  sync.svg  live_sync.svg  view_sync.svg  vgd_logo_*.svg  vgd-theme/    hộp thoại và giao diện
 ├── anim/    segments.js  timeline.js  scenes.js  shots.js  mp4mux.js  video_probe_worker.js    JS thuần (không DOM, test bằng node)
 ├── vendor/  three.bundle.js       thư viện ngoài (three.js r187 đã gom, dựng bằng dev/three_bundle/)
 └── ffmpeg/                        giấy phép ffmpeg (không còn file nhị phân)

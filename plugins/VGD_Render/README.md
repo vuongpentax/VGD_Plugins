@@ -1,10 +1,10 @@
-# VGD Render 0.20.0-beta.4
+# VGD Render 0.20.0-beta.5
 
 Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render) kiêm **sơ đồ lắp ráp**. Đổi tên từ VGD Diagram ở 0.20.0-beta.2: mọi tính năng của Diagram giữ nguyên. Vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.20.0-beta.4, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0 của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.5, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0 của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Từ VGD Diagram chuyển sang:** gỡ VGD Diagram trong Extension Manager rồi cài VGD Render. **Không đọc dữ liệu của Diagram:** model đã làm bằng Diagram mở bằng VGD Render không còn thứ tự lắp, timeline, scene, clip, môi trường (dữ liệu nay lưu ở mục `VGD_Render`, `VGD_RenderPhasing`); cỡ cửa sổ và thiết lập giao diện về mặc định.
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
@@ -94,6 +94,12 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.5 (bộ icon và logo theo bộ icon chung VGD).** Thay đổi so với 0.20.0-beta.4.
+
+- Vẽ lại 4 icon toolbar VGD RND (VGD Render, Đồng bộ sang Render, LiveSync, Đồng bộ góc nhìn) theo quy tắc trong `shared/VGD_ICON_SYSTEM_RULES.md` (nét 1,0, không tô, cỡ và canh giữa chuẩn), tham khảo ý hình Material Symbols của Google. Bộ SVG đã thêm vào `shared/VGD_ICON_SYSTEM_PREVIEW.html` (nhóm VGD RENDER). Icon mới chỉ hiện sau khi mở lại SketchUp.
+- Thanh tiêu đề cửa sổ có logo VGD (đổi theo nền sáng / tối) như VGD Scenes.
+- Chưa có bản PDF cho SketchUp trên Mac (như các icon cũ của plugin). Chưa xem trong SketchUp thật.
 
 **0.20.0-beta.4 (màn hình Render toàn cửa sổ như D5, điều hướng và Camera).** Thay đổi so với 0.20.0-beta.3.
 

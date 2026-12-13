@@ -5,7 +5,7 @@ Tài liệu này ghi lại các quy tắc cho bộ icon đang được duyệt t
 ## 1. Nguyên tắc chung
 
 - Dùng SVG `viewBox="0 0 24 24"` cho icon lệnh.
-- Giữ nét chính đồng nhất, stroke khoảng `1.8 px`, đầu nét và góc nối bo tròn (`stroke-linecap: round`, `stroke-linejoin: round`).
+- Giữ nét chính đồng nhất, stroke `1,0` (đã chốt 13/12/2026, bằng nét logo Center cũ), đầu nét và góc nối bo tròn (`stroke-linecap: round`, `stroke-linejoin: round`).
 - Các đoạn tạo thành cùng một hình phải nối đúng điểm; tránh khe hở ngoài ý muốn, nét đè lên nhau và chi tiết quá nhỏ.
 - Glyph không có nền hoặc khung trang trí. Chỉ vẽ hình vật thể hay dấu hiệu cần thiết để hiểu chức năng.
 - Giữ hình đơn giản, vẫn nhận ra được ở cỡ 16–24 px. Một icon chỉ nên có một ý chính.
@@ -55,7 +55,7 @@ Màu áp dụng cho icon trong preview, không thay thế toàn bộ token giao 
 
 Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi icon nằm trong `paths`). Người dùng duyệt từng plugin qua ảnh xem trước rồi mới đồng bộ vào runtime; không tự sửa SVG trong plugin khi chưa được duyệt.
 
-- **Hình dạng:** lưới 24 × 24, nét 1,8 px bo tròn, không nền, một ý chính mỗi icon. Nét viền dùng màu nét chính, phần "dữ liệu / thao tác" dùng nét nhấn nâu đồng `#B48963`.
+- **Hình dạng:** lưới 24 × 24, nét 1,0 bo tròn, không nền, một ý chính mỗi icon. Nét viền dùng màu nét chính, phần "dữ liệu / thao tác" dùng nét nhấn nâu đồng `#B48963`.
 - **Không chồng nét:** hai nét không nối với nhau phải cách nhau ít nhất khoảng 1,2 đơn vị (tính cả bề dày nét). Lỗi từng gặp: dòng dữ liệu chạm viền đáy ngôi nhà (BIM), mũi tên xoay đè lên hình vuông (Xoay map), vòng xoáy đặc trong tag (Dọn tag con). Luôn xem icon ở cỡ phóng to 4 lần và ở 16 px.
 - **Biểu tượng plugin nên có hình riêng:** BIM = ngôi nhà + danh sách dữ liệu có chấm đầu dòng. Công cụ của plugin kế thừa hình của plugin (Đổi tên = khung tên + con trỏ gõ chữ, Soạn tag = thẻ tag có lỗ treo, Quét/kiểm tra = tài liệu + kính lúp).
 - **Logo VGD (khối đa diện, ô cửa mở, mặt cong bên phải):** lưới 180 × 180, không có nền vuông. Nét viền 6, các mặt phẳng tô tông trung tính, riêng mặt trên bên phải và bậc cửa dưới cùng màu `#B48963`. Màu tô các mặt theo biến `--logo-top / --logo-left / --logo-right / --logo-inner`:
@@ -64,12 +64,12 @@ Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi ic
   - Logo chỉ dùng cỡ lớn; ở 16 px chi tiết bị mờ, nên dùng icon đơn giản trên toolbar.
 - **Icon VGD Center chính là logo VGD** (một hình duy nhất, id `center` trong preview). Không còn logo Center riêng.
 - **Quy trình làm với người dùng:** làm theo từng plugin (VGD và BIM xong trước), xuất PNG xem trước có cả nền sáng và tối ở cỡ 64/32/24/16 px, người dùng duyệt rồi mới làm plugin tiếp theo. Công cụ vẽ chỉ cần Python + `cairosvg`, không bắt buộc VectorCraft.
-- **Việc còn lại:** duyệt thêm các plugin khác (Dim, Cabinet, Cabinet Draw, Library, Image Importer, Scenes), rồi mới xuất SVG vào runtime từng plugin (đổi `#A67C58` sang `#B48963`, tăng phiên bản theo `CLAUDE.md`).
-- **Đang thử (09/12/2026, chờ duyệt):** đưa mọi nét về 1,0 trên lưới 24, bằng nét logo Center cũ (7,5 trên lưới 180). `VGD_ICON_SYSTEM_PREVIEW.html` đang dùng nét 1,0 và logo VGD nét 7,5. Nếu người dùng không duyệt, quay lại nét 1,8 (commit trước đó trong nhánh `claude/icon-update-vgd-bim`). Khi duyệt thì sửa lại mục 1 (1,8 → 1,0).
+- **Việc còn lại:** các plugin đã có đủ icon trong bộ chung; còn xuất SVG vào runtime từng plugin (đổi `#A67C58` sang `#B48963`, tăng phiên bản theo `CLAUDE.md`).
+- **Nét 1,0 đã chốt (13/12/2026):** mọi nét về 1,0 trên lưới 24 (tương đương 7,5 trên lưới logo 180). Bộ 61 icon trong `VGD_ICON_SYSTEM_PREVIEW.html` đã theo chuẩn này; xem thêm mục 7-9 (rà soát, định dạng xuất SVG/PDF, cỡ và canh giữa). Phần xuất SVG riêng từng icon vào runtime plugin làm ở phiên khác, chưa đồng bộ.
 
 ## 7. Rà soát icon theo plugin (09/12/2026)
 
-Đã có trong bộ chung: Dim, Cabinet, Cabinet Draw (8 nút), Library, Image Importer, Scenes, BIM (6), Center (= logo VGD), Reference (icon chính), Structure (lưới trục + 9 công cụ vẽ), Transform (3 nút), Diagram (icon chính). Nhóm icon Library `fit` dùng chung hình Auto Scale.
+Đã có trong bộ chung: Dim, Cabinet, Cabinet Draw (8 nút), Library, Image Importer, Scenes, BIM (6), Center (= logo VGD), Reference (icon chính), Structure (lưới trục + 9 công cụ vẽ), Transform (3 nút), Render (icon chính + 3 nút đồng bộ; Diagram gộp vào Render, id `diagram` giữ cho chế độ Sơ đồ lắp ráp). Nhóm icon Library `fit` dùng chung hình Auto Scale.
 
 Chưa có icon, nên không cần vẽ: VGD Package (chỉ có menu), VGD DC Exporter (chỉ có menu), các mục menu của Reference và Library (Dán ảnh, Ẩn/Hiện tất cả, Thêm nguồn online...).
 
@@ -102,3 +102,9 @@ Theo tài liệu SketchUp Ruby API (`UI::Command#small_icon=`, `large_icon=`): t
 - **Bề dày nét không đổi:** khi phóng hoặc thu một icon, bề dày nét vẫn là 1,0 (bù lại bằng cách chia bề dày cho hệ số phóng). Icon nào cần phóng hoặc thu thì bọc trong một nhóm `<g transform="translate() scale()">`; không sửa từng tọa độ.
 - **Kiểm tra:** dùng ảnh khung lưới (ô 24 × 24 và vùng an toàn 20 × 20 nét đứt) để xem các icon cạnh nhau, rồi đo lại khung bao bằng script. Khi thêm icon mới, đo và chuẩn hóa theo đúng các bước trên. Script nằm trong `shared/icon-update/` (`normalize.py` chuẩn hóa, `keyline.py` dựng ảnh khung lưới, `measure.py` đo).
 - **Ngoại lệ:** logo VGD (id `center`) cho cạnh dài đến 20 vì có hình cao; bề dày nét của logo thu theo hệ số phóng (khoảng 0,9) chứ không bù lại.
+
+## 10. VGD Render (13/12/2026)
+
+- VGD Diagram gộp vào **VGD Render** (toolbar VGD RND). Biểu tượng chính `render` = khối hộp isometric + mặt trời nét nhấn (gợi "render có ánh sáng"); ba nút `rd_sync` (Đồng bộ sang Render: hai cung tròn, mũi tên nét nhấn), `rd_live` (LiveSync: hai cung tròn có mũi tên + tia sét nét nhấn), `rd_view` (Đồng bộ góc nhìn: máy quay, ống kính nét nhấn).
+- Tham khảo ý hình của Material Symbols (Google): `deployed_code` + `light_mode`, `sync`, `bolt`, `videocam`; vẽ lại theo chuẩn VGD (nét 1,0, không tô, cỡ và canh giữa mục 9), không chép path của Google.
+- Đã xuất vào runtime VGD Render (SVG nền sáng, màu ghi trực tiếp). Thanh tiêu đề hộp thoại dùng logo VGD (`vgd_logo_light.svg` / `vgd_logo_dark.svg`, đổi theo theme) như VGD Scenes.
