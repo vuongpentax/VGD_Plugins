@@ -63,6 +63,21 @@
       '}'
     ].join('\n')
   };
+  // Tối viền như VignetteShader của three.js, thêm uvOffset / uvScale để khi xuất từng mảnh vẫn tính theo cả ảnh (mặc định 0 / 1).
+  const VIGNETTE_SHADER = {
+    uniforms: { tDiffuse: { value: null }, offset: { value: 1 }, darkness: { value: 1 }, uvOffset: { value: new THREE.Vector2(0, 0) },
+      uvScale: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform float offset; uniform float darkness; uniform vec2 uvOffset; uniform vec2 uvScale; uniform sampler2D tDiffuse;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec4 texel = texture2D(tDiffuse, vUv);',
+      '  vec2 uv = (uvOffset + vUv * uvScale - vec2(0.5)) * vec2(offset);',
+      '  gl_FragColor = vec4(mix(texel.rgb, vec3(1.0 - darkness), dot(uv, uv)), texel.a);',
+      '}'
+    ].join('\n')
+  };
   const DOF_APERTURE = 0.004; // độ nhòe 1: vật cách điểm nét 2,5 m nhòe hết mức
   const DOF_MAXBLUR = [0.004, 0.012]; // nhòe tối đa = 0,004 + 0,012 × độ nhòe (tỉ lệ khung)
   const SSR_ROUGHNESS = 0.4; // mặt nhám hơn mức này không phản chiếu màn hình (kim loại > 0,5 thì luôn phản chiếu)
@@ -74,6 +89,11 @@
   // khi nó tới trong lần gửi model kế tiếp. group: đèn three.js và dấu đèn (ngoài modelRoot: không vào hộp bao, không dò).
   const lights = { list: [], selected: null, placing: null, local: {}, pending: {}, seq: 0, group: null, want: null, rectReady: false, skipped: 0, lastType: 'spot' };
   let markerGeometry = null;
+  // Xuất (tab Xuất, anim/render_output.js, từ 0.20.0-beta.20). job: lần xuất đang chạy (chọn nơi lưu, vẽ, gửi file);
+  // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
+  const OUT_KEY = 'vgd.render.output';
+  const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
+  const out = { job: null, rendering: false, last: null, tile: 0 };
   let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
   let modelRoot = null;
   let bounds = null;
@@ -141,6 +161,11 @@
       '<span class="rd-value"><input type="text" id="' + id + '-num" data-light="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
   }
 
+  function outSelect(key, label, tip, options) {
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span><select id="rd-out-' + key + '" aria-label="' + label + '">' +
+      options.map((o) => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select></label>';
+  }
+
   function envSwitch(id, label, tip) {
     return '<div class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
       '<button type="button" id="' + id + '" class="vgd-switch" role="switch" aria-checked="false" aria-label="' + label + '"></button></div>';
@@ -193,6 +218,7 @@
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-lights" data-tab="lights" aria-controls="rd-pane-lights">Đèn</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hậu kỳ</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-out" data-tab="out" aria-controls="rd-pane-out">Xuất</button>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-camera" role="tabpanel" aria-labelledby="rd-tab-camera">' +
       '<div class="props-card"><span class="group-label">Ống kính</span>' +
@@ -354,6 +380,23 @@
       '</div>' +
       '<p id="rd-post-hint" class="rd-hint"></p>' +
       '</div>' +
+      '<div class="rd-pane" id="rd-pane-out" role="tabpanel" aria-labelledby="rd-tab-out" hidden>' +
+      '<div class="props-card"><span class="group-label">Ảnh</span>' +
+      outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
+      outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
+        VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
+      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, lâu hơn',
+        VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
+      outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
+      '<p id="rd-out-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
+      '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
+      '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
+      '</div>' +
+      '<p id="rd-out-hint" class="rd-hint">Ảnh lớn được vẽ từng mảnh rồi ghép lại, nên khung xem đứng yên trong lúc xuất.</p>' +
+      '</div>' +
       '</aside>' +
       '</div>';
     container.appendChild(stage);
@@ -368,7 +411,9 @@
       'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
-      'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
+      'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
+      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -455,6 +500,17 @@
     });
     el['rd-tab-lights'].addEventListener('click', () => setTab('lights'));
     el['rd-tab-post'].addEventListener('click', () => setTab('post'));
+    el['rd-tab-out'].addEventListener('click', () => setTab('out'));
+    ['size', 'aspect', 'samples', 'format'].forEach((key) => {
+      el['rd-out-' + key].addEventListener('change', () => {
+        const next = outSettings();
+        next[key] = key === 'samples' ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
+        writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
+        renderOut();
+      });
+    });
+    el['rd-out-image'].addEventListener('click', startImage);
+    el['rd-out-cancel'].addEventListener('click', () => cancelOut('Đã hủy xuất.'));
     el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-ssr-on'].addEventListener('click', () => changeEnv('ssr', 'on', el['rd-ssr-on'].getAttribute('aria-checked') !== 'true', true));
@@ -596,7 +652,7 @@
     writeJson(PANEL_KEY, panels);
   }
 
-  const TABS = ['camera', 'views', 'mats', 'env', 'lights', 'post'];
+  const TABS = ['camera', 'views', 'mats', 'env', 'lights', 'post', 'out'];
   const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env]';
 
   function setTab(name) {
@@ -613,6 +669,7 @@
     if ((tab === 'env' || tab === 'post') && !env.loaded && hooks.requestEnv) hooks.requestEnv();
     if (tab !== 'lights') lights.placing = null;
     renderLights();
+    if (tab === 'out') renderOut();
   }
 
   // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
@@ -1628,7 +1685,7 @@
       dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE;
       dof.uniforms.maxblur.value = DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1];
     }
-    const vignette = make('vignette', settings.vignette.on, () => new THREE.ShaderPass(THREE.VignetteShader));
+    const vignette = make('vignette', settings.vignette.on, () => new THREE.ShaderPass(VIGNETTE_SHADER));
     if (vignette) {
       vignette.uniforms.darkness.value = settings.vignette.darkness;
       vignette.uniforms.offset.value = settings.vignette.offset;
@@ -1700,6 +1757,220 @@
       vignette: post.vignette ? { enabled: post.vignette.enabled, darkness: post.vignette.uniforms.darkness.value, offset: post.vignette.uniforms.offset.value,
         afterOutput: post.composer.passes.indexOf(post.vignette) > post.composer.passes.indexOf(post.output) } : null,
       passes: post.composer ? post.composer.passes.length : 0 };
+  }
+
+  // ---- Xuất ảnh (tab Xuất): vẽ lại góc đang xem ở cỡ lớn, từng mảnh (setViewOffset), mỗi mảnh cộng dồn nhiều khung lệch
+  // dưới điểm ảnh (khử răng cưa), ghép vào một canvas rồi gửi Ruby ghi file từng đoạn (chờ Ruby trả lời mới gửi đoạn kế).
+  function outSettings() {
+    return VGDRenderOutput.normalize(readJson(OUT_KEY));
+  }
+
+  function outSize() {
+    return VGDRenderOutput.dimensions(outSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+  }
+
+  function outTile() {
+    return out.tile || VGDRenderOutput.TILE;
+  }
+
+  function renderOut() {
+    const s = outSettings();
+    const busy = !!out.job;
+    ['size', 'aspect', 'samples', 'format'].forEach((key) => {
+      el['rd-out-' + key].value = String(s[key]);
+      el['rd-out-' + key].disabled = busy;
+    });
+    const d = outSize();
+    const n = VGDRenderOutput.tiles(d.width, d.height, outTile()).length;
+    el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') + '.';
+    el['rd-out-image'].disabled = busy || !modelRoot;
+    el['rd-out-run'].hidden = !busy;
+  }
+
+  function setOutProgress(text) {
+    el['rd-out-progress'].textContent = text;
+  }
+
+  function startImage() {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = outSettings();
+    const d = outSize();
+    out.job = { kind: 'image', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null };
+    setOutProgress('Chọn nơi lưu...');
+    renderOut();
+    hooks.outBegin({ kind: 'image', format: s.format, width: d.width, height: d.height });
+  }
+
+  // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
+  function outReady(data) {
+    const job = out.job;
+    if (!job) return;
+    if (!data || !data.ok) {
+      endOut(data && data.error ? data.error : '', !!(data && data.error));
+      return;
+    }
+    job.format = data.format === 'jpg' ? 'jpg' : 'png';
+    renderImage(job)
+      .then((canvas) => canvasBase64(canvas, job.format))
+      .then((b64) => sendOut(job, '', job.format, b64))
+      .then(() => { if (hooks.outEnd) hooks.outEnd(); })
+      .catch((error) => {
+        if (job.cancelled) return;
+        if (hooks.outCancel) hooks.outCancel();
+        endOut('Xuất ảnh thất bại: ' + (error && error.message ? error.message : error), true);
+      });
+  }
+
+  function endOut(message, isError) {
+    out.job = null;
+    renderOut();
+    if (message) setMsg(message, isError);
+    dirty = true;
+  }
+
+  function cancelOut(message) {
+    const job = out.job;
+    if (!job) return;
+    job.cancelled = true;
+    if (job.fail) job.fail(new Error('cancelled'));
+    if (hooks.outCancel) hooks.outCancel();
+    endOut(message || '');
+  }
+
+  function canvasBase64(canvas, format) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('trình duyệt không mã hóa được ảnh cỡ này'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('không đọc được ảnh đã vẽ'));
+        reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+        reader.readAsDataURL(blob);
+      }, format === 'jpg' ? 'image/jpeg' : 'image/png', 0.92);
+    });
+  }
+
+  // Gửi một file từng đoạn; mỗi đoạn chờ Ruby trả lời (onOutAck) rồi mới gửi đoạn kế.
+  function sendOut(job, key, ext, b64) {
+    const parts = VGDRenderOutput.chunks(b64, OUT_CHUNK);
+    return parts.reduce((chain, part, i) => chain.then(() => new Promise((resolve, reject) => {
+      if (job.cancelled) {
+        reject(new Error('cancelled'));
+        return;
+      }
+      job.ack = resolve;
+      job.fail = reject;
+      setOutProgress('Đang ghi file' + (parts.length > 1 ? ' ' + Math.round(100 * i / parts.length) + '%' : '') + '...');
+      hooks.outPart({ key: key, ext: ext, index: i, data: part, done: i === parts.length - 1 });
+    })), Promise.resolve());
+  }
+
+  // Vẽ job.width × job.height theo góc đang xem. Hậu kỳ: mỗi mảnh vẽ thêm lề rồi bỏ (hiệu ứng lấy điểm bên cạnh không lộ
+  // đường nối); độ nhòe DOF nhân theo tỉ lệ cả ảnh / mảnh, tối viền tính theo vị trí trong cả ảnh.
+  function renderImage(job) {
+    const W = job.width;
+    const H = job.height;
+    const settings = envSettings();
+    const usePost = postOn(settings);
+    if (usePost && !post.composer) applyPost(settings);
+    const margin = usePost ? VGDRenderOutput.MARGIN : 0;
+    const tiles = VGDRenderOutput.tiles(W, H, outTile());
+    const jit = VGDRenderOutput.jitter(job.settings.samples);
+    const view = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null;
+    const saved = { ratio: renderer.getPixelRatio(), aspect: camera.aspect, view: view };
+    const shift = view ? view.offsetY / view.fullHeight * H : 0; // dời ống kính của góc 2 điểm tụ
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const started = performance.now();
+    out.rendering = true;
+    setLoading('Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
+    renderer.setPixelRatio(1);
+    if (post.composer) post.composer.setPixelRatio(1);
+    const restore = () => {
+      camera.aspect = saved.aspect;
+      if (saved.view) camera.setViewOffset(saved.view.fullWidth, saved.view.fullHeight, saved.view.offsetX, saved.view.offsetY, saved.view.width, saved.view.height);
+      else camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(saved.ratio);
+      if (post.composer) post.composer.setPixelRatio(saved.ratio);
+      if (post.vignette) {
+        post.vignette.uniforms.uvOffset.value.set(0, 0);
+        post.vignette.uniforms.uvScale.value.set(1, 1);
+      }
+      out.rendering = false;
+      setLoading('');
+      resize();
+      applyPost(envSettings()); // trả độ nhòe DOF về như khung xem
+    };
+    let i = 0;
+    return new Promise((resolve, reject) => {
+      const step = () => {
+        if (job.cancelled) {
+          restore();
+          reject(new Error('cancelled'));
+          return;
+        }
+        if (i >= tiles.length) {
+          restore();
+          out.last = { kind: job.kind, width: W, height: H, tiles: tiles.length, samples: jit.length, margin: margin, ms: Math.round(performance.now() - started) };
+          resolve(canvas);
+          return;
+        }
+        try {
+          drawTile(tiles[i], W, H, margin, shift, jit, settings, ctx);
+        } catch (error) {
+          restore();
+          reject(error);
+          return;
+        }
+        i += 1;
+        setOutProgress('Đang vẽ mảnh ' + i + ' / ' + tiles.length + (jit.length > 1 ? ' (' + jit.length + ' khung mỗi mảnh)' : '') + '...');
+        setTimeout(step, 0); // nhường để chữ tiến độ và nút Hủy còn chạy
+      };
+      setOutProgress('Đang vẽ...');
+      setTimeout(step, 0);
+    });
+  }
+
+  function drawTile(t, W, H, margin, shift, jit, settings, ctx) {
+    const tw = t.w + 2 * margin;
+    const th = t.h + 2 * margin;
+    renderer.setSize(tw, th, false);
+    if (post.composer) post.composer.setSize(tw, th);
+    if (post.dof && post.dof.enabled) {
+      const k = W / tw;
+      post.dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE * k;
+      post.dof.uniforms.maxblur.value = (DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1]) * k;
+    }
+    if (post.vignette) {
+      const uv = VGDRenderOutput.tileUv(t, margin, W, H);
+      post.vignette.uniforms.uvOffset.value.fromArray(uv.offset);
+      post.vignette.uniforms.uvScale.value.fromArray(uv.scale);
+    }
+    const gl = renderer.getContext();
+    const px = new Uint8Array(tw * th * 4);
+    const sum = jit.length > 1 ? new Uint16Array(t.w * t.h * 4) : null;
+    const image = ctx.createImageData(t.w, t.h);
+    jit.forEach((j) => {
+      camera.setViewOffset(W, H, t.x - margin + j[0], t.y - margin + shift + j[1], tw, th);
+      camera.updateProjectionMatrix();
+      draw();
+      renderer.setRenderTarget(null);
+      gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let r = 0; r < t.h; r++) { // readPixels đọc từ dưới lên; bỏ lề
+        const src = ((th - 1 - margin - r) * tw + margin) * 4;
+        const dst = r * t.w * 4;
+        if (sum) for (let k = 0; k < t.w * 4; k++) sum[dst + k] += px[src + k];
+        else image.data.set(px.subarray(src, src + t.w * 4), dst);
+      }
+    });
+    if (sum) for (let k = 0; k < sum.length; k++) image.data[k] = Math.round(sum[k] / jit.length);
+    for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
+    ctx.putImageData(image, t.x, t.y);
   }
 
   // Sương mù kiểu hàm mũ bình phương: ở tầm nhìn d, vật chìm 95% (mật độ = căn 3 / d). Màu theo nền, tối dần ban đêm.
@@ -2201,6 +2472,7 @@
 
   function resize() {
     if (!active) return;
+    if (out.rendering) return; // vẽ xong các mảnh, renderImage tự đặt lại cỡ
     const w = Math.max(1, el['rd-view'].clientWidth);
     const h = Math.max(1, el['rd-view'].clientHeight);
     renderer.setSize(w, h, false);
@@ -2447,6 +2719,7 @@
         // Khung render thiếu hình mà Ruby tưởng đã có (ví dụ trang vừa nạp lại): xin gửi đủ.
         if (missingMeshes && hooks.request) hooks.request(true);
         renderStats();
+        renderOut(); // nút Xuất ảnh chỉ bật khi có model
         statsStale = true; // số tam giác / lần vẽ chỉ có sau lần vẽ đầu
       }, fail);
     } catch (error) {
@@ -2477,6 +2750,7 @@
     requestAnimationFrame(loop);
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
     lastFrame = now;
+    if (out.rendering) return; // đang xuất: khung vẽ dùng cho từng mảnh ảnh
     if (active && dt) nav.update(dt);
     if (active) updateSkyMaps();
     if (!active || !dirty) return;
@@ -2634,6 +2908,29 @@
       else if (typeof d.pid === 'number') lights.want = d.pid;
     },
     // Ruby đã ghi thiết lập đèn: {pid, seq, settings} | {pid, seq, error}. Lỗi thì bỏ lần sửa, về bản trong model.
+    onOut: outReady,
+    onOutAck: function () {
+      const job = out.job;
+      if (!job || !job.ack) return;
+      const next = job.ack;
+      job.ack = null;
+      job.fail = null;
+      next();
+    },
+    onOutDone: function (data) {
+      if (!out.job) return;
+      const files = (data && data.files) || [];
+      endOut(files.length ? 'Đã lưu ' + files.join(', ') + ' vào ' + data.folder + '.' : '');
+    },
+    onOutFailed: function (data) {
+      const job = out.job;
+      if (!job) return;
+      job.cancelled = true;
+      if (job.fail) job.fail(new Error('failed'));
+      endOut('Không ghi được file: ' + ((data && data.message) || ''), true);
+    },
+    // Hook kiểm thử: cạnh mảnh khi xuất (0 = mặc định).
+    setOutTile: function (n) { out.tile = Math.max(0, Math.floor(n) || 0); if (stage) renderOut(); },
     onLightSaved: function (data) {
       const d = data || {};
       const entry = lightEntry(d.pid);
@@ -2802,6 +3099,8 @@
           fog: scene.fog ? { density: scene.fog.density } : null,
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
         post: postDebug(),
+        out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
+          progress: el['rd-out-progress'].textContent },
         lights: { selected: lights.selected, placing: lights.placing, pending: Object.keys(lights.pending).length, skipped: lights.skipped,
           list: lights.list.map((e) => ({ pid: e.pid, type: e.type, settings: lightSettings(e), intensity: e.obj.intensity, visible: e.obj.visible,
             color: e.obj.color.toArray(), position: e.obj.position.toArray(), angle: e.obj.angle, width: e.obj.width, height: e.obj.height,

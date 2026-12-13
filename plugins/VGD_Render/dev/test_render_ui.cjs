@@ -78,7 +78,11 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const page = await browser.newPage({ viewport: { width: 1200, height: 780 }, deviceScaleFactor: shots ? 2 : 1 });
   await page.addInitScript(() => {
     window.__calls = [];
-    window.sketchup = new Proxy({}, { get: (_t, name) => (...args) => window.__calls.push({ name, args }) });
+    // __fake[tên]: giả Ruby trả lời ngay (xuất ảnh chờ Ruby trả lời từng đoạn).
+    window.sketchup = new Proxy({}, { get: (_t, name) => (...args) => {
+      window.__calls.push({ name, args });
+      if (window.__fake && window.__fake[name]) window.__fake[name](...args);
+    } });
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -781,6 +785,128 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('về Cao: chạy lại AO', (await state(page)).post.on);
   await page.locator('#rd-ao-on').click();
   check('tắt AO: thôi chạy hậu kỳ (phần sau đo như trước)', !(await state(page)).post.on);
+  await page.locator('#rd-tab-camera').click();
+
+  // ---- Xuất ảnh (0.20.0-beta.20): vẽ lại góc đang xem ở cỡ lớn, từng mảnh, cộng dồn nhiều khung; gửi Ruby từng đoạn.
+  await page.evaluate(() => {
+    window.__out = [];
+    window.__fake = {
+      render_out_part: (json) => {
+        const d = JSON.parse(json);
+        window.__out.push(d);
+        setTimeout(() => VGD.onRenderOutAck({ key: d.key, index: d.index }), 0);
+      },
+      render_out_end: () => setTimeout(() => VGD.onRenderOutDone({ folder: 'C:/anh', files: ['mau-render.png'] }), 0)
+    };
+  });
+  await page.locator('#rd-tab-out').click();
+  let od = (await state(page)).out;
+  check('tab Xuất: mặc định 4K theo khung, 8 khung cộng dồn, PNG; ghi cỡ ảnh', od.settings.size === '4k' && od.settings.aspect === 'frame' &&
+        od.settings.samples === 8 && od.settings.format === 'png' && od.size.width === 3840 &&
+        (await page.locator('#rd-out-info').textContent()).startsWith('3840 × ' + od.size.height) && await page.locator('#rd-out-image').isEnabled());
+  await page.locator('#rd-out-size').selectOption('fhd');
+  await page.locator('#rd-out-samples').selectOption('1');
+  od = (await state(page)).out;
+  check('chọn Full HD, 1 khung: nhớ cho lần sau', od.size.width === 1920 && od.settings.samples === 1 &&
+        JSON.parse(await page.evaluate(() => localStorage.getItem('vgd.render.output'))).size === 'fhd');
+  await page.locator('#rd-out-aspect').selectOption('1:1');
+  od = (await state(page)).out;
+  check('tỉ lệ 1:1: 1920 × 1920', od.size.width === 1920 && od.size.height === 1920);
+  await page.locator('#rd-out-aspect').selectOption('frame');
+  // Một lần xuất: tile = cạnh mảnh (hook kiểm thử), Ruby giả chọn nơi lưu rồi trả lời từng đoạn.
+  const exportOnce = async (tile, format) => {
+    await page.evaluate((t) => { window.__out = []; VGDRender.setOutTile(t); }, tile);
+    const begins = await calls(page, 'render_out_begin');
+    await page.locator('#rd-out-image').click();
+    await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, begins);
+    await page.evaluate((f) => VGD.onRenderOut({ ok: true, format: f, name: 'mau-render.' + f }), format || 'png');
+    await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 });
+    return page.evaluate(() => ({ last: VGDRender.debug().out.last, b64: window.__out.map((p) => p.data).join(''), parts: window.__out.length,
+      keys: window.__out.map((p) => p.key + '.' + p.ext), ordered: window.__out.every((p, i) => p.index === i),
+      done: window.__out.length > 0 && window.__out[window.__out.length - 1].done && window.__out.slice(0, -1).every((p) => !p.done) }));
+  };
+  // So hai ảnh PNG (base64): cỡ, sai khác trung bình mỗi kênh, số màu.
+  const compare = (a, b) => page.evaluate(async ({ a, b }) => {
+    const load = async (b64) => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      return { w: img.width, h: img.height, d: x.getImageData(0, 0, img.width, img.height).data };
+    };
+    const A = await load(a);
+    const B = await load(b);
+    let sum = 0;
+    const colors = new Set();
+    for (let i = 0; i < A.d.length; i += 4) {
+      for (let k = 0; k < 3; k++) sum += Math.abs(A.d[i + k] - B.d[i + k]);
+      if (i % 64 === 0) colors.add(A.d[i] >> 3 << 10 | A.d[i + 1] >> 3 << 5 | A.d[i + 2] >> 3);
+    }
+    return { w: A.w, h: A.h, same: A.w === B.w && A.h === B.h, mean: sum / (A.d.length / 4 * 3), colors: colors.size };
+  }, { a: a, b: b });
+  const camBefore = (await state(page)).camera;
+  const one = await exportOnce(4096);
+  const begin = await last('render_out_begin');
+  check('Xuất ảnh: hỏi Ruby nơi lưu (ảnh, PNG, 1920)', begin.kind === 'image' && begin.format === 'png' && begin.width === 1920);
+  check('xuất Full HD một mảnh: đủ cỡ, gửi từng đoạn đúng thứ tự, đoạn cuối đánh dấu xong, ghi file chính', one.last.width === 1920 &&
+        one.last.tiles === 1 && one.last.samples === 1 && one.parts >= 1 && one.ordered && one.done && one.keys.every((k) => k === '.png') &&
+        one.b64.startsWith('iVBORw0KGgo'));
+  const camAfter = (await state(page)).camera;
+  check('xuất xong: khung xem về như cũ (máy ảnh, không còn vẽ mảnh), báo đã lưu', JSON.stringify(camAfter) === JSON.stringify(camBefore) &&
+        !(await state(page)).out.rendering && (await page.locator('#render-msg').textContent()).includes('mau-render.png') &&
+        await page.locator('#rd-out-run').isHidden());
+  const tiled = await exportOnce(256);
+  let cmp = await compare(one.b64, tiled.b64);
+  check('xuất từng mảnh 256: ' + tiled.last.tiles + ' mảnh, ghép lại giống ảnh một mảnh (sai khác ' + cmp.mean.toFixed(2) + ')',
+        tiled.last.tiles > 20 && cmp.same && cmp.w === 1920 && cmp.mean < 1 && cmp.colors > 5);
+  await page.locator('#rd-tab-post').click();
+  await page.locator('#rd-vignette-on').click();
+  await page.locator('#rd-tab-out').click();
+  const vOne = await exportOnce(4096);
+  const vTiled = await exportOnce(256);
+  cmp = await compare(vOne.b64, vTiled.b64);
+  const vDiff = await compare(one.b64, vOne.b64);
+  check('tối viền + từng mảnh: tính theo cả ảnh, có lề ' + vTiled.last.margin + ' (sai khác ' + cmp.mean.toFixed(2) + ')',
+        vTiled.last.margin > 0 && cmp.same && cmp.mean < 1.5 && vDiff.mean > 1);
+  await page.locator('#rd-tab-post').click();
+  await page.locator('#rd-vignette-on').click();
+  await page.locator('#rd-tab-out').click();
+  await page.locator('#rd-out-samples').selectOption('4');
+  const four = await exportOnce(4096);
+  cmp = await compare(one.b64, four.b64);
+  check('4 khung cộng dồn: ảnh mịn hơn nhưng gần như cũ (sai khác ' + cmp.mean.toFixed(2) + ')', four.last.samples === 4 && cmp.mean > 0 && cmp.mean < 8);
+  await page.locator('#rd-out-samples').selectOption('1');
+  await page.locator('#rd-out-format').selectOption('jpg');
+  const jpg = await exportOnce(4096, 'jpg');
+  check('JPG: gửi file .jpg', (await last('render_out_begin')).format === 'jpg' && jpg.keys.every((k) => k === '.jpg') && jpg.b64.startsWith('/9j/'));
+  await page.locator('#rd-out-format').selectOption('png');
+  // Hủy hộp lưu, hủy giữa chừng, Ruby báo lỗi ghi.
+  const partsBefore = await calls(page, 'render_out_part');
+  await page.locator('#rd-out-image').click();
+  await page.evaluate(() => VGD.onRenderOut({ cancelled: true }));
+  await page.waitForTimeout(100);
+  check('bỏ hộp lưu: không vẽ, không gửi', !(await state(page)).out.busy && (await calls(page, 'render_out_part')) === partsBefore &&
+        await page.locator('#rd-out-image').isEnabled());
+  await page.evaluate(() => { window.__out = []; VGDRender.setOutTile(128); });
+  await page.locator('#rd-out-image').click();
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
+  await page.waitForFunction(() => /mảnh/.test(VGDRender.debug().out.progress), null, { timeout: 60000 });
+  await page.locator('#rd-out-cancel').click();
+  await page.waitForTimeout(200);
+  od = (await state(page)).out;
+  check('Hủy giữa chừng: dừng vẽ, báo Ruby bỏ file dở, khung xem về như cũ', !od.busy && !od.rendering && (await calls(page, 'render_out_cancel')) >= 1 &&
+        (await page.evaluate(() => window.__out.length)) === 0 && JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore));
+  await page.evaluate(() => {
+    VGDRender.setOutTile(4096);
+    window.__fake.render_out_part = () => setTimeout(() => VGD.onRenderOutFailed({ message: 'Đĩa đầy' }), 0);
+  });
+  await page.locator('#rd-out-image').click();
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
+  await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 120000 });
+  check('Ruby báo lỗi ghi: thôi chờ, báo lỗi', (await page.locator('#render-msg').textContent()).includes('Đĩa đầy') && await page.locator('#rd-out-image').isEnabled());
+  await page.evaluate(() => { VGDRender.setOutTile(0); window.__fake = null; });
   await page.locator('#rd-tab-camera').click();
 
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).

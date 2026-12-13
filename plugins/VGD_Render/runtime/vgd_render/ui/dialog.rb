@@ -8,6 +8,7 @@ require_relative '../core/model_export'
 require_relative '../core/render_views'
 require_relative '../core/render_materials'
 require_relative '../core/render_env'
+require_relative '../core/render_output'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -26,6 +27,7 @@ module VGD
         return false if @dlg && @dlg.visible? && !confirm_close # lưu lỗi: giữ hộp thoại mở
         @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
         mp4_discard
+        render_out_discard
         stop_live
         @dlg.close if @dlg
         @dlg = nil
@@ -115,8 +117,12 @@ module VGD
         callback('render_light_save') { |json| save_render_light(JSON.parse(json)) }
         callback('render_light_delete') { |json| delete_render_light(JSON.parse(json)) }
         callback('render_light_tool') { |json| light_tool(JSON.parse(json)) }
+        callback('render_out_begin') { |json| render_out_begin(JSON.parse(json)) }
+        callback('render_out_part') { |json| render_out_guard { render_out_part(JSON.parse(json)) } }
+        callback('render_out_end') { render_out_end }
+        callback('render_out_cancel') { render_out_discard }
         @dlg.set_can_close { confirm_close }
-        @dlg.set_on_closed { mp4_discard; stop_live }
+        @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live }
         @dlg.show
       end
 
@@ -970,6 +976,46 @@ module VGD
       rescue StandardError => error
         mp4_discard
         send_js('onMp4Failed', 'message' => error.message)
+      end
+
+      # Xuất từ khung Render (tab Xuất, render_output.rb): chọn nơi lưu, giao diện gửi từng đoạn, mỗi đoạn trả lời
+      # onRenderOutAck để giao diện gửi đoạn kế (không dồn hàng chục MB vào hàng đợi một lúc).
+      def render_out_begin(data)
+        spec = RenderOutput::KINDS[data['kind']]
+        raise ArgumentError, "Loại xuất không hợp lệ: #{data['kind']}" unless spec
+        fallback = spec[:formats].include?(data['format']) ? data['format'] : spec[:formats].first
+        chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
+        return send_js('onRenderOut', 'cancelled' => true) unless chosen
+        path, format = resolve_format(chosen, spec[:formats], fallback)
+        render_out_discard
+        @render_out = RenderOutput::Job.new(path)
+        send_js('onRenderOut', 'ok' => true, 'format' => format, 'name' => File.basename(path))
+      end
+
+      def render_out_part(data)
+        raise 'Chưa chọn nơi lưu.' unless @render_out
+        busy { @render_out.write(data['key'].to_s, data['ext'], data['index'], data['data'], data['done']) }
+        send_js('onRenderOutAck', 'key' => data['key'].to_s, 'index' => data['index'])
+      end
+
+      def render_out_end
+        job = @render_out
+        @render_out = nil
+        return unless job
+        send_js('onRenderOutDone', 'folder' => job.folder, 'files' => job.files.map { |f| File.basename(f) })
+      end
+
+      def render_out_discard
+        @render_out.discard if @render_out
+        @render_out = nil
+      end
+
+      # Lỗi khi ghi: bỏ file dở và báo để giao diện thôi chờ đoạn trả lời.
+      def render_out_guard
+        yield
+      rescue StandardError => error
+        render_out_discard
+        send_js('onRenderOutFailed', 'message' => error.message)
       end
 
       # Tên ảnh chỉ gồm chữ thường, số và dấu gạch ngang (ví dụ truoc, cum-01, buoc-02).

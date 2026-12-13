@@ -6816,7 +6816,7 @@
   var IMAGE_CHUNK = 2000000; // ký tự mỗi lần gửi ảnh vật liệu lên Ruby
   var renderEnv = null; // môi trường Ruby gửi (onRenderEnv) trước khi khung render dựng xong
   var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
-  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_lights.js', 'render_camera.js', 'render.js'];
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_lights.js', '../anim/render_output.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6868,6 +6868,10 @@
           saveLight: function (pid, settings, seq) { send('render_light_save', { pid: pid, settings: settings, seq: seq }); },
           deleteLight: function (pid) { send('render_light_delete', { pid: pid }); },
           lightTool: function (type) { send('render_light_tool', { type: type }); },
+          outBegin: function (data) { send('render_out_begin', data); },
+          outPart: function (data) { send('render_out_part', data); },
+          outEnd: function () { send('render_out_end', {}); },
+          outCancel: function () { send('render_out_cancel', {}); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
@@ -6937,6 +6941,9 @@
   window.VGD.onRenderEnvHdri = function (data) { if (window.VGDRender) window.VGDRender.onEnvHdri(data); };
   window.VGD.onRenderLightResult = function (data) { if (window.VGDRender) window.VGDRender.onLightResult(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
+  ['Out', 'OutAck', 'OutDone', 'OutFailed'].forEach(function (name) {
+    window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };
+  });
 
   window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };
   // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.

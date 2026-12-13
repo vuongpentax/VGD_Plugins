@@ -532,3 +532,7 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 #render-canvas.rd-placing{cursor:crosshair}
 .rd-hdri-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--vgd-muted)}
 .rd-row .vgd-switch{margin-left:auto}
+.rd-side .tab-row{flex-wrap:wrap}
+.rd-side .tab-btn{padding:3px 6px}
+#rd-pane-out select{font-size:12px;padding:2px 4px}
+.rd-out-run[hidden],#rd-out-run[hidden]{display:none}

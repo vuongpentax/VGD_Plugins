@@ -21,7 +21,7 @@ VGD::Render::Dialog.close if defined?(VGD::Render::Dialog)
 # Bỏ hằng số cũ để nạp lại đúng giá trị mới (tránh cảnh báo khi định nghĩa lại).
 VGD::Render.send(:remove_const, :VERSION) if VGD::Render.const_defined?(:VERSION, false)
 # Mp4Export có thể chưa tồn tại khi tải lại từ bản cũ hơn (chưa có file này): bỏ qua nếu chưa có.
-%i[Tree ModelIO Scene Phasing Mp4Export GlbWriter RenderMaterials RenderLibrary RenderLights ModelExport RenderViews RenderEnv LiveSync Dialog LightTool].each do |name|
+%i[Tree ModelIO Scene Phasing Mp4Export GlbWriter RenderMaterials RenderLibrary RenderLights ModelExport RenderViews RenderEnv RenderOutput LiveSync Dialog LightTool].each do |name|
   next unless VGD::Render.const_defined?(name, false)
   mod = VGD::Render.const_get(name, false)
   mod.constants(false).each { |constant| mod.send(:remove_const, constant) }
