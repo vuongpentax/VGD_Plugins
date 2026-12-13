@@ -6823,7 +6823,7 @@
   var IMAGE_CHUNK = 2000000; // ký tự mỗi lần gửi ảnh vật liệu lên Ruby
   var renderEnv = null; // môi trường Ruby gửi (onRenderEnv) trước khi khung render dựng xong
   var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
-  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_lights.js', '../anim/render_output.js', 'render_camera.js', 'render.js'];
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_lights.js', '../anim/render_output.js', '../anim/render_scatter.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6877,6 +6877,9 @@
           lightTool: function (type) { send('render_light_tool', { type: type }); },
           assetGet: function (data) { send('render_asset_get', data); },
           addAsset: function (data) { send('render_asset_add', data); },
+          addScatter: function (settings) { send('render_scatter_add', { settings: settings }); },
+          saveScatter: function (pid, settings, seq) { send('render_scatter_save', { pid: pid, settings: settings, seq: seq }); },
+          deleteScatter: function (pid) { send('render_scatter_delete', { pid: pid }); },
           outBegin: function (data) { send('render_out_begin', data); },
           outPart: function (data) { send('render_out_part', data); },
           outEnd: function () { send('render_out_end', {}); },
@@ -6954,6 +6957,8 @@
   window.VGD.onRenderLightResult = function (data) { if (window.VGDRender) window.VGDRender.onLightResult(data); };
   window.VGD.onRenderAsset = function (data) { if (window.VGDRender) window.VGDRender.onAsset(data); };
   window.VGD.onRenderAssetResult = function (data) { if (window.VGDRender) window.VGDRender.onAssetResult(data); };
+  window.VGD.onRenderScatterResult = function (data) { if (window.VGDRender) window.VGDRender.onScatterResult(data); };
+  window.VGD.onRenderScatterSaved = function (data) { if (window.VGDRender) window.VGDRender.onScatterSaved(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
   ['Out', 'OutAck', 'OutDone', 'OutFailed'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };

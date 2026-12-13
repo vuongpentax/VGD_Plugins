@@ -51,6 +51,7 @@ jobs:
           ruby dev/test_light_tool.rb
           ruby dev/test_render_output.rb
           ruby dev/test_render_assets.rb
+          ruby dev/test_render_scatter.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 
@@ -79,6 +80,7 @@ jobs:
           node dev/test_render_materials.cjs
           node dev/test_render_env.cjs
           node dev/test_render_lights.cjs
+          node dev/test_render_scatter.cjs
           node dev/test_render_output.cjs
           node dev/test_shots.cjs
           node dev/test_mp4mux.cjs

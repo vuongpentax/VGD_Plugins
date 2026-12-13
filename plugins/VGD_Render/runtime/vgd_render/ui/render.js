@@ -95,6 +95,11 @@
   // trước khi dọn model: hình và vật liệu dùng chung với template).
   const assets = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, loaded: {}, parts: {}, waiting: {}, placing: null,
     drop: null, dragging: null, wrappers: [], added: null };
+  // Vùng rải (tab Mô hình, anim/render_scatter.js, từ 0.20.0-beta.25): node có extras.scatter (nhóm trong model, pid =
+  // persistent_id). list: {pid, base (thiết lập trong model), tris (tam giác của vùng, tọa độ khung render), area, wanted,
+  // count, drawn}; local / pending theo seq như đèn; want: vùng vừa tạo, chọn khi tới cùng model; adding: mô hình đang
+  // tải để thêm vào vùng đang chọn. group: InstancedMesh của mô hình rải (con của modelRoot, ở hệ thế giới).
+  const scatter = { list: [], selected: null, local: {}, pending: {}, seq: 0, want: null, adding: null, group: null };
   // Xuất (tab Xuất, anim/render_output.js, từ 0.20.0-beta.20). job: lần xuất đang chạy (chọn nơi lưu, vẽ, gửi file);
   // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
   const OUT_KEY = 'vgd.render.output';
@@ -167,6 +172,14 @@
     return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
       '<span class="rd-slider"><input type="range" id="' + id + '" data-light="' + key + '" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" aria-label="' + label + '">' +
       '<span class="rd-value"><input type="text" id="' + id + '-num" data-light="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
+  }
+
+  function scatterSlider(key, label, tip, unit) {
+    const r = VGDRenderScatter.FIELDS[key];
+    const id = 'rd-scatter-' + key;
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="' + id + '" data-scatter="' + key + '" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="' + id + '-num" data-scatter="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
   }
 
   function outSelect(key, label, tip, options) {
@@ -333,6 +346,22 @@
       '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
       '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Rải trên vùng</span>' +
+      '<button type="button" id="rd-scatter-add" class="rd-reset" title="Chọn trong SketchUp một nhóm có mặt (bãi cỏ, sân, luống cây) rồi bấm">Tạo vùng rải từ nhóm đang chọn</button>' +
+      '<p class="rd-hint">Cây, cỏ, đá chỉ vẽ trong khung render, rải lên các mặt nằm ngang của nhóm; model SketchUp vẫn nhẹ. Ctrl+Z được.</p>' +
+      '<ul id="rd-scatter-list" class="rd-list" aria-label="Vùng rải trong model"></ul>' +
+      '<p id="rd-scatter-empty" class="rd-hint">Model chưa có vùng rải.</p>' +
+      '</div>' +
+      '<div class="props-card" id="rd-scatter-edit" hidden><span class="group-label" id="rd-scatter-name"></span>' +
+      '<ul id="rd-scatter-items" class="rd-list" aria-label="Mô hình rải trong vùng"></ul>' +
+      scatterSlider('density', 'Mật độ', 'Số mô hình trên mỗi m² mặt của vùng', ' /m²') +
+      scatterSlider('scaleMin', 'Cỡ nhỏ nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
+      scatterSlider('scaleMax', 'Cỡ lớn nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
+      envSwitch('rd-scatter-rotate', 'Xoay ngẫu nhiên', 'Mỗi mô hình xoay một góc ngẫu nhiên quanh trục đứng') +
+      '<div class="rd-row"><span class="rd-label">Kiểu rải</span><button type="button" id="rd-scatter-reseed" class="rd-reset" title="Rải lại ở chỗ khác (cùng mật độ)">Đổi kiểu rải</button></div>' +
+      '<p id="rd-scatter-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-scatter-delete" class="rd-reset" title="Bỏ vùng rải (giữ nguyên nhóm và mặt trong SketchUp)">Bỏ vùng rải</button>' +
+      '</div>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-lights" role="tabpanel" aria-labelledby="rd-tab-lights" hidden>' +
       '<div class="props-card"><span class="group-label">Thêm đèn</span>' +
@@ -451,7 +480,8 @@
       'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
       'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-tab-assets', 'rd-pane-assets', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
-      'rd-asset-more', 'rd-asset-status'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-asset-more', 'rd-asset-status', 'rd-scatter-add', 'rd-scatter-list', 'rd-scatter-empty', 'rd-scatter-edit', 'rd-scatter-name',
+      'rd-scatter-items', 'rd-scatter-rotate', 'rd-scatter-reseed', 'rd-scatter-info', 'rd-scatter-delete'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -541,6 +571,31 @@
     el['rd-asset-search'].addEventListener('click', () => assetSearch(0));
     el['rd-asset-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') assetSearch(0); });
     el['rd-asset-more'].addEventListener('click', () => assetSearch(assets.page + 1));
+    el['rd-scatter-add'].addEventListener('click', () => {
+      if (hooks.addScatter) hooks.addScatter(VGDRenderScatter.defaults());
+    });
+    el['rd-scatter-delete'].addEventListener('click', () => {
+      if (!scatter.selected || !hooks.deleteScatter) return;
+      hooks.deleteScatter(scatter.selected);
+      scatter.selected = null;
+      renderAssets();
+    });
+    el['rd-scatter-rotate'].addEventListener('click', () => changeScatter('rotate', el['rd-scatter-rotate'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-scatter-reseed'].addEventListener('click', () => {
+      const entry = scatterEntry(scatter.selected);
+      if (entry) changeScatter('seed', scatterSettings(entry).seed % VGDRenderScatter.FIELDS.seed[1] + 1, true);
+    });
+    stage.querySelectorAll('#rd-scatter-edit input[data-scatter]').forEach((input) => {
+      const key = input.dataset.scatter;
+      const commit = (done) => {
+        const value = Number(String(input.value).replace(',', '.'));
+        if (!isFinite(value)) renderAssets();
+        else changeScatter(key, value, done);
+      };
+      input.addEventListener(input.type === 'range' ? 'input' : 'change', () => commit(input.type !== 'range'));
+      if (input.type === 'range') input.addEventListener('change', () => commit(true));
+      else input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
     // Kéo một mô hình từ danh sách thả vào khung: đặt tại điểm thả (tải xong mới đặt).
     el['render-canvas'].addEventListener('dragover', (event) => {
       if (!assets.dragging) return;
@@ -2826,6 +2881,20 @@
       li.appendChild(thumb);
       li.appendChild(name);
       li.appendChild(use);
+      const area = scatterEntry(scatter.selected);
+      if (area) {
+        const inArea = scatterSettings(area).items.some((i) => i.id === item.id);
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'rd-reset rd-lib-use';
+        add.dataset.scatterId = item.id;
+        add.setAttribute('aria-pressed', inArea || (scatter.adding && scatter.adding.id === item.id) ? 'true' : 'false');
+        add.disabled = inArea;
+        add.textContent = 'Rải';
+        add.title = 'Thêm ' + item.name + ' vào vùng rải đang chọn';
+        add.addEventListener('click', () => addScatterItem(item.id, item.name));
+        li.appendChild(add);
+      }
       list.appendChild(li);
     });
     el['rd-asset-more'].hidden = !assets.more || assets.busy;
@@ -2836,6 +2905,7 @@
       el['rd-asset-status'].textContent = (assets.waiting[assets.placing] ? 'Đang tải mô hình. ' : '') + 'Bấm lên một mặt trong khung render để đặt ' +
         (item ? item.name : 'mô hình') + ' (Esc để thôi).';
     }
+    renderScatter();
   }
 
   function requestAsset(id, name) {
@@ -2852,6 +2922,7 @@
     delete assets.parts[id];
     if (assets.placing === id) assets.placing = null;
     if (assets.drop && assets.drop.id === id) assets.drop = null;
+    if (scatter.adding && scatter.adding.id === id) scatter.adding = null;
     setMsg(message, true);
     el['rd-asset-status'].textContent = message;
     renderAssets();
@@ -2889,11 +2960,13 @@
         delete assets.waiting[id];
         if (modelRoot) {
           rebuildAssets(modelRoot);
+          rebuildScatter();
           bounds = new THREE.Box3().setFromObject(modelRoot);
           fitShadow();
           dirty = true;
         }
         if (assets.drop && assets.drop.id === id) placeDropped();
+        if (scatter.adding && scatter.adding.id === id) addScatterItem(id, name);
         el['rd-asset-status'].textContent = 'Đã tải ' + name + '.';
         renderAssets();
       }, fail);
@@ -2981,6 +3054,223 @@
       assets.wrappers.push(g);
     });
     root.updateMatrixWorld(true);
+  }
+
+  // ---- Vùng rải: đọc tam giác của từng vùng trước khi gom instancing (nhóm lặp lại có thể bị gom), rải bằng
+  // VGDRenderScatter.sample, mỗi mesh của mô hình một InstancedMesh. Mô hình chưa tải thì xin Ruby, tải xong vẽ lại.
+  function scatterEntry(pid) {
+    for (let i = 0; i < scatter.list.length; i++) if (scatter.list[i].pid === pid) return scatter.list[i];
+    return null;
+  }
+
+  function scatterSettings(entry) {
+    const raw = Object.prototype.hasOwnProperty.call(scatter.local, entry.pid) ? scatter.local[entry.pid] : entry.base;
+    return VGDRenderScatter.normalize(raw);
+  }
+
+  function areaTriangles(node) {
+    const out = [];
+    const v = new THREE.Vector3();
+    node.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
+      const pos = obj.geometry.attributes.position;
+      const index = obj.geometry.index;
+      const n = index ? index.count : pos.count;
+      for (let i = 0; i + 2 < n; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          v.fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(obj.matrixWorld);
+          out.push(v.x, v.y, v.z);
+        }
+      }
+    });
+    return new Float32Array(out);
+  }
+
+  function collectScatter(root) {
+    root.updateMatrixWorld(true);
+    const list = [];
+    root.traverse((obj) => {
+      const d = obj.userData;
+      if (d && d.scatter && typeof d.pid === 'number') {
+        list.push({ pid: d.pid, base: VGDRenderScatter.normalize(d.scatter), tris: areaTriangles(obj), area: 0, wanted: 0, count: 0, drawn: 0 });
+      }
+    });
+    scatter.list = list;
+    if (scatter.want !== null && scatterEntry(scatter.want)) {
+      scatter.selected = scatter.want;
+      scatter.want = null;
+    }
+    if (!scatterEntry(scatter.selected)) scatter.selected = null;
+  }
+
+  function clearScatter() {
+    if (!scatter.group) return;
+    scatter.group.children.forEach((inst) => inst.dispose()); // hình, vật liệu là của mô hình đã tải: giữ lại
+    if (scatter.group.parent) scatter.group.parent.remove(scatter.group);
+    scatter.group = null;
+  }
+
+  function rebuildScatter() {
+    clearScatter();
+    if (!modelRoot) return;
+    const group = new THREE.Group();
+    group.name = 'scatter';
+    group.matrixAutoUpdate = false;
+    group.matrix.copy(modelRoot.matrixWorld).invert();
+    const up = new THREE.Vector3(0, 1, 0);
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    const place = new THREE.Matrix4();
+    const m = new THREE.Matrix4();
+    scatter.list.forEach((entry) => {
+      const s = scatterSettings(entry);
+      const r = VGDRenderScatter.sample(entry.tris, s);
+      entry.area = r.area;
+      entry.wanted = r.wanted;
+      entry.count = r.points.length;
+      entry.drawn = 0;
+      s.items.forEach((item, index) => {
+        const points = r.points.filter((p) => p.item === index);
+        if (!points.length) return;
+        const got = assets.loaded[item.id];
+        if (!got || !got.template) {
+          if (!got || !got.error) requestAsset(item.id, item.name);
+          return;
+        }
+        got.template.updateMatrixWorld(true);
+        got.template.traverse((mesh) => {
+          if (!mesh.isMesh) return;
+          const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, points.length);
+          points.forEach((p, i) => {
+            q.setFromAxisAngle(up, p.rotation);
+            place.compose(pos.set(p.x, p.y, p.z), q, size.setScalar(p.scale));
+            inst.setMatrixAt(i, m.multiplyMatrices(place, mesh.matrixWorld));
+          });
+          inst.instanceMatrix.needsUpdate = true;
+          inst.computeBoundingSphere();
+          inst.castShadow = true;
+          inst.receiveShadow = true;
+          inst.userData.vgdAsset = item.id;
+          inst.userData.scatterPid = entry.pid;
+          group.add(inst);
+        });
+        entry.drawn += points.length;
+      });
+    });
+    if (!group.children.length) return;
+    modelRoot.add(group);
+    group.updateMatrixWorld(true);
+    scatter.group = group;
+  }
+
+  // Vẽ lại sau khi đổi thiết lập (hộp bao đổi theo: bóng đổ ôm cả mô hình rải).
+  function refreshScatter() {
+    rebuildScatter();
+    if (modelRoot) {
+      bounds = new THREE.Box3().setFromObject(modelRoot);
+      fitShadow();
+    }
+    dirty = true;
+  }
+
+  // Sửa một thông số của vùng đang chọn. done: lưu (Ruby ghi vào nhóm); không thì chỉ xem trước.
+  function changeScatter(key, value, done) {
+    const entry = scatterEntry(scatter.selected);
+    if (!entry) return;
+    const next = scatterSettings(entry);
+    next[key] = value;
+    scatter.local[entry.pid] = VGDRenderScatter.normalize(next);
+    refreshScatter();
+    renderAssets();
+    if (!done || !hooks.saveScatter) return;
+    scatter.seq += 1;
+    scatter.pending[entry.pid] = scatter.seq;
+    hooks.saveScatter(entry.pid, scatter.local[entry.pid], scatter.seq);
+  }
+
+  // Thêm một mô hình thư viện vào vùng đang chọn (cần cỡ của mô hình: chưa tải thì tải xong mới thêm).
+  function addScatterItem(id, name) {
+    const entry = scatterEntry(scatter.selected);
+    const pending = scatter.adding;
+    scatter.adding = null;
+    if (!entry || (pending && pending.pid !== entry.pid)) { // không còn vùng, hoặc đã chọn vùng khác trong lúc tải
+      renderAssets();
+      return;
+    }
+    const got = assets.loaded[id];
+    if (!got || !got.template) {
+      scatter.adding = { id: id, pid: entry.pid };
+      requestAsset(id, name);
+      el['rd-asset-status'].textContent = 'Đang tải ' + name + ' để rải.';
+      renderAssets();
+      return;
+    }
+    const items = scatterSettings(entry).items;
+    if (items.some((i) => i.id === id)) return;
+    if (items.length >= VGDRenderScatter.MAX_ITEMS) {
+      setMsg('Mỗi vùng rải tối đa ' + VGDRenderScatter.MAX_ITEMS + ' loại mô hình.', true);
+      return;
+    }
+    changeScatter('items', items.concat([{ id: id, name: got.name, size: got.size }]), true);
+  }
+
+  function renderScatter() {
+    const names = VGDRenderScatter.names(scatter.list);
+    el['rd-scatter-list'].replaceChildren(...scatter.list.map((entry, i) => {
+      const li = document.createElement('li');
+      li.className = 'rd-item';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rd-item-name';
+      btn.textContent = names[i] + ' (' + entry.count + ' mô hình)';
+      btn.setAttribute('aria-pressed', entry.pid === scatter.selected ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        scatter.selected = scatter.selected === entry.pid ? null : entry.pid;
+        renderAssets();
+      });
+      li.appendChild(btn);
+      return li;
+    }));
+    el['rd-scatter-empty'].hidden = scatter.list.length > 0;
+    const entry = scatterEntry(scatter.selected);
+    el['rd-scatter-edit'].hidden = !entry;
+    if (!entry) return;
+    const s = scatterSettings(entry);
+    el['rd-scatter-name'].textContent = names[scatter.list.indexOf(entry)];
+    el['rd-scatter-items'].replaceChildren(...s.items.map((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-item';
+      const label = document.createElement('span');
+      label.className = 'rd-item-name';
+      label.textContent = item.name;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'rd-reset';
+      remove.dataset.scatterRemove = item.id;
+      remove.textContent = 'Bỏ';
+      remove.title = 'Bỏ ' + item.name + ' khỏi vùng rải';
+      remove.addEventListener('click', () => changeScatter('items', scatterSettings(entry).items.filter((i) => i.id !== item.id), true));
+      li.appendChild(label);
+      li.appendChild(remove);
+      return li;
+    }));
+    el['rd-scatter-rotate'].setAttribute('aria-checked', s.rotate ? 'true' : 'false');
+    stage.querySelectorAll('#rd-scatter-edit input[data-scatter]').forEach((input) => {
+      const value = s[input.dataset.scatter];
+      if (value === undefined || document.activeElement === input) return;
+      input.value = input.type === 'range' ? value : String(value).replace('.', ',');
+    });
+    const area = String(Math.round(entry.area * 10) / 10).replace('.', ',');
+    let info;
+    if (!(entry.area > 0)) info = 'Nhóm này không có mặt nằm ngang để rải.';
+    else if (!s.items.length) info = 'Mặt rải được ' + area + ' m². Bấm Rải ở một mô hình trong danh sách trên để thêm vào vùng.';
+    else {
+      info = entry.count + ' mô hình trên ' + area + ' m².';
+      if (entry.wanted > entry.count) info += ' Khung render vẽ tối đa ' + VGDRenderScatter.MAX_POINTS + ' mô hình một vùng.';
+      if (entry.drawn < entry.count) info += ' Đang tải mô hình...';
+    }
+    el['rd-scatter-info'].textContent = info;
   }
 
   function countMeshes(obj) {
@@ -3437,16 +3727,20 @@
     const resolved = resolveMeshes(root);
     missingMeshes = resolved.missing;
     clearAssets();
+    clearScatter();
     disposeModel(cacheResources(resolved.cache));
     meshCache = resolved.cache;
     modelRoot = root;
     prepareMaterials(modelRoot);
+    collectScatter(modelRoot);
     const inst = buildInstances(modelRoot);
     applyAllMaterials();
     scene.add(modelRoot);
     modelRoot.updateMatrixWorld(true);
     rebuildLights(modelRoot);
     rebuildAssets(modelRoot);
+    rebuildScatter();
+    renderAssets();
     bounds = new THREE.Box3().setFromObject(modelRoot);
     fitShadow();
     stats = Object.assign({}, stats, inst);
@@ -3727,6 +4021,28 @@
       assets.parts[d.id] = (assets.parts[d.id] || '') + (typeof d.data === 'string' ? d.data : '');
       if (d.done) parseAsset(d.id);
     },
+    // Kết quả tạo / bỏ vùng rải: {pid} (vùng vừa tạo: chọn khi tới cùng model) | {} | {error}.
+    onScatterResult: function (data) {
+      const d = data || {};
+      if (d.error) setMsg(String(d.error), true);
+      else if (typeof d.pid === 'number') scatter.want = d.pid;
+    },
+    // Ruby đã ghi thiết lập vùng rải: {pid, seq, settings} | {pid, seq, error}. Lỗi thì bỏ lần sửa, về bản trong model.
+    onScatterSaved: function (data) {
+      const d = data || {};
+      const entry = scatterEntry(d.pid);
+      const latest = scatter.pending[d.pid] === undefined || (typeof d.seq === 'number' && d.seq >= scatter.pending[d.pid]);
+      if (latest) {
+        delete scatter.pending[d.pid];
+        delete scatter.local[d.pid];
+      }
+      if (entry && d.settings && !d.error) entry.base = VGDRenderScatter.normalize(d.settings);
+      if (d.error) setMsg(String(d.error), true);
+      if (stage) {
+        refreshScatter();
+        renderAssets();
+      }
+    },
     onAssetResult: function (data) {
       const d = data || {};
       const added = assets.added;
@@ -3934,6 +4250,12 @@
         post: postDebug(),
         out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
+        scatter: { selected: scatter.selected, pending: Object.keys(scatter.pending).length, adding: scatter.adding ? scatter.adding.id : null,
+          meshes: scatter.group ? scatter.group.children.length : 0,
+          list: scatter.list.map((e) => ({ pid: e.pid, settings: scatterSettings(e), tris: e.tris.length / 9, area: e.area, wanted: e.wanted,
+            count: e.count, drawn: e.drawn })),
+          points: scatter.group ? scatter.group.children.map((inst) => { const mm = new THREE.Matrix4(); const p = new THREE.Vector3(); inst.getMatrixAt(0, mm);
+            p.setFromMatrixPosition(mm).applyMatrix4(inst.matrixWorld); return { id: inst.userData.vgdAsset, count: inst.count, first: p.toArray() }; }) : [] },
         assets: { placing: assets.placing, waiting: Object.keys(assets.waiting), items: assets.items.length,
           loaded: Object.keys(assets.loaded).filter((id) => assets.loaded[id].template).map((id) => ({ id: id, size: assets.loaded[id].size })),
           failed: Object.keys(assets.loaded).filter((id) => assets.loaded[id].error),

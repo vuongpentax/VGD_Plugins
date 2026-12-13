@@ -410,6 +410,11 @@ module Sketchup
       find_pid(@entities, pid)
     end
 
+    # Vùng chọn (Sketchup::Selection chỉ cần to_a ở đây): mảng thường.
+    def selection
+      @selection ||= []
+    end
+
     # Mọi định nghĩa có trong cây (tính khi gọi, như model.definitions của SketchUp).
     def definitions
       @definitions ||= Collection.new(collect_definitions(@entities, []))

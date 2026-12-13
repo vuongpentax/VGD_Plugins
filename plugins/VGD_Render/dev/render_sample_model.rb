@@ -1,12 +1,13 @@
 # encoding: UTF-8
 # Model mẫu dựng bằng SketchUp giả lập (render_fake_sketchup.rb), dùng cho test xuất GLB và test giao diện.
-# Chạy riêng để ghi file GLB: ruby dev/render_sample_model.rb <đường dẫn.glb> [số bản ghế] [số mặt mỗi ghế] [--live] [--lights]
+# Chạy riêng để ghi file GLB: ruby dev/render_sample_model.rb <đường dẫn.glb> [số bản ghế] [số mặt mỗi ghế] [--live] [--lights] [--assets] [--scatter]
 require 'zlib'
 require 'json'
 require_relative 'render_fake_sketchup'
 require_relative '../runtime/vgd_render/core/model_io'
 require_relative '../runtime/vgd_render/core/glb_writer'
 require_relative '../runtime/vgd_render/core/model_export'
+require_relative '../runtime/vgd_render/core/render_scatter'
 
 module SampleModel
   module_function
@@ -93,6 +94,15 @@ if $PROGRAM_NAME == __FILE__
     turned = assets.place(model, asset, [2.0, 0.0, -1.0])
     o = turned.transformation.to_a[12, 3]
     turned.instance_variable_set(:@transformation, Geom::Transformation.new([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0] + o + [1]))
+  end
+  # --scatter: nhóm bãi cỏ 2 × 1 m (mặt úp như mặt vẽ trên mặt đất của SketchUp) là vùng rải mô hình ghe_thu, 5 cái / m².
+  if ARGV.include?('--scatter')
+    m = 1 / 0.0254
+    lawn = Sketchup::ComponentDefinition.new('Bãi cỏ', [Sketchup::Face.new([[0, 0, 0], [0, m, 0], [2 * m, m, 0], [2 * m, 0, 0]], [0, 0, -1])])
+    group = Sketchup::Group.new(lawn, Geom::Transformation.translation(3 * m, 2 * m, 1.5))
+    model.entities << group
+    model.selection << group
+    VGD::Render::RenderScatter.create(model, 'items' => [{ 'id' => 'ghe_thu', 'name' => 'Ghế thử', 'size' => [0.5, 0.9, 0.4] }], 'density' => 5, 'seed' => 3)
   end
   data, stats, known = VGD::Render::ModelExport.build(model)
   puts JSON.generate(write.call(path, data, stats, false))

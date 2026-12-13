@@ -119,6 +119,9 @@ module VGD
         callback('render_light_tool') { |json| light_tool(JSON.parse(json)) }
         callback('render_asset_get') { |json| asset_get(JSON.parse(json)) }
         callback('render_asset_add') { |json| add_render_asset(JSON.parse(json)) }
+        callback('render_scatter_add') { |json| add_render_scatter(JSON.parse(json)) }
+        callback('render_scatter_save') { |json| save_render_scatter(JSON.parse(json)) }
+        callback('render_scatter_delete') { |json| delete_render_scatter(JSON.parse(json)) }
         callback('render_out_begin') { |json| render_out_begin(JSON.parse(json)) }
         callback('render_out_part') { |json| render_out_guard { render_out_part(JSON.parse(json)) } }
         callback('render_out_end') { render_out_end }
@@ -401,6 +404,32 @@ module VGD
         send_render_model(false)
       rescue StandardError => e
         send_js('onRenderLightResult', 'error' => "Không xóa được đèn: #{e.message}")
+      end
+
+      # Vùng rải (tab Mô hình): tạo từ nhóm đang chọn trong SketchUp, sửa, bỏ. Kết quả VGD.onRenderScatterResult
+      # ({pid} | {} | {error}) rồi gửi lại model; lưu thiết lập trả VGD.onRenderScatterSaved {pid, seq, settings | error}.
+      def add_render_scatter(data)
+        instance = busy { RenderScatter.create(Sketchup.active_model, data['settings']) }
+        send_js('onRenderScatterResult', 'pid' => instance.persistent_id)
+        send_render_model(false)
+      rescue StandardError => e
+        send_js('onRenderScatterResult', 'error' => "Không tạo được vùng rải: #{e.message}")
+      end
+
+      def save_render_scatter(data)
+        seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
+        settings = busy { RenderScatter.write(Sketchup.active_model, data['pid'], data['settings']) }
+        send_js('onRenderScatterSaved', 'pid' => data['pid'], 'seq' => seq, 'settings' => settings)
+      rescue StandardError => e
+        send_js('onRenderScatterSaved', 'pid' => data['pid'], 'seq' => seq, 'error' => "Không lưu được vùng rải: #{e.message}")
+      end
+
+      def delete_render_scatter(data)
+        busy { RenderScatter.delete(Sketchup.active_model, data['pid']) }
+        send_js('onRenderScatterResult', {})
+        send_render_model(false)
+      rescue StandardError => e
+        send_js('onRenderScatterResult', 'error' => "Không bỏ được vùng rải: #{e.message}")
       end
 
       # Nút Đặt trong SketchUp của tab Đèn: bật công cụ Đặt đèn với loại đang chọn (bấm trong khung nhìn SketchUp).

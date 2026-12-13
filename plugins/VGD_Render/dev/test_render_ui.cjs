@@ -786,8 +786,72 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         !(await page.locator('#render-canvas').getAttribute('class') || '').includes('rd-placing'));
   await page.evaluate(() => VGD.onRenderAssetResult({ error: 'Không thêm được mô hình: hỏng' }));
   check('thêm lỗi: báo lỗi', (await page.locator('#render-msg').textContent()).includes('Không thêm được mô hình'));
+  // ---- Vùng rải (0.20.0-beta.25): nhóm bãi cỏ 2 × 1 m rải mô hình ghe_thu (đã tải ở trên), 5 cái / m², kiểu 3.
+  const scatFile = path.join(tmp, 'rai.glb');
+  execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), scatFile, '2', '0', '--assets', '--scatter']);
+  const scatModel = { b64: fs.readFileSync(scatFile).toString('base64'), meta: JSON.parse(fs.readFileSync(scatFile.replace(/\.glb$/, '.json'))) };
+  await send(page, scatModel, 50000);
+  let sv2 = (await state(page)).scatter;
+  const sp = sv2.list.length ? sv2.list[0].pid : null;
+  check('vùng rải: đọc 1 vùng 2 m², rải 10 mô hình đã tải (mỗi mesh một InstancedMesh)', scatModel.meta.stats.scatter === 1 && sv2.list.length === 1 &&
+        Math.abs(sv2.list[0].area - 2) < 1e-3 && sv2.list[0].count === 10 && sv2.list[0].drawn === 10 && sv2.meshes === 1 && sv2.points[0].count === 10);
+  const fp = sv2.points.length ? sv2.points[0].first : [0, 0, 0];
+  // Gốc mô hình ở giữa đáy hộp (mesh nhấc lên 1 m), cỡ 80..120 %: tâm mesh cao 1,5 inch + 0,8..1,2 m.
+  check('mô hình rải nằm trên mặt bãi cỏ (x 3..5, z -3..-2, đáy cao 1,5 inch)', fp[0] >= 3 - 1e-6 && fp[0] <= 5 + 1e-6 && fp[2] >= -3 - 1e-6 &&
+        fp[2] <= -2 + 1e-6 && fp[1] >= 1.5 * 0.0254 + 0.8 - 1e-4 && fp[1] <= 1.5 * 0.0254 + 1.2 + 1e-4);
+  await page.locator('#rd-tab-assets').click();
+  check('tab Mô hình: danh sách vùng rải, chưa chọn thì ẩn bảng sửa', (await page.locator('#rd-scatter-list .rd-item').allTextContents()).join('|') === 'Vùng rải 1 (10 mô hình)' &&
+        await page.locator('#rd-scatter-edit').isHidden() && await page.locator('#rd-scatter-empty').isHidden() &&
+        (await page.locator('#rd-asset-list button[data-scatter-id]').count()) === 0);
+  await page.locator('#rd-scatter-list .rd-item-name').first().click();
+  check('chọn vùng: bảng sửa có mô hình, mật độ 5, thông tin; danh sách mô hình hiện nút Rải', (await state(page)).scatter.selected === sp &&
+        await page.locator('#rd-scatter-edit').isVisible() && (await page.locator('#rd-scatter-items .rd-item-name').allTextContents()).join() === 'Ghế thử' &&
+        (await page.locator('#rd-scatter-density-num').inputValue()) === '5' && (await page.locator('#rd-scatter-info').textContent()).startsWith('10 mô hình trên 2 m²') &&
+        (await page.locator('#rd-asset-list button[data-scatter-id]').count()) === 3 && await page.locator('#rd-asset-list button[data-scatter-id="ghe_thu"]').isDisabled());
+  await page.locator('#rd-scatter-density-num').fill('10');
+  await page.locator('#rd-scatter-density-num').press('Enter');
+  let ss = await last('render_scatter_save');
+  sv2 = (await state(page)).scatter;
+  check('mật độ 10: vẽ ngay 20 mô hình, lưu kèm pid, seq', ss.pid === sp && ss.settings.density === 10 && typeof ss.seq === 'number' &&
+        sv2.list[0].count === 20 && sv2.pending === 1);
+  await page.evaluate((d) => VGD.onRenderScatterSaved({ pid: d.pid, seq: d.seq, settings: d.settings }), ss);
+  check('Ruby đã ghi: hết chờ, giữ 20 mô hình', (await state(page)).scatter.pending === 0 && (await state(page)).scatter.list[0].count === 20);
+  const first0 = (await state(page)).scatter.points[0].first;
+  await page.locator('#rd-scatter-reseed').click();
+  ss = await last('render_scatter_save');
+  check('Đổi kiểu rải: kiểu 4, chỗ khác, vẫn 20', ss.settings.seed === 4 && (await state(page)).scatter.list[0].count === 20 &&
+        JSON.stringify((await state(page)).scatter.points[0].first) !== JSON.stringify(first0));
+  await page.locator('#rd-scatter-rotate').click();
+  check('tắt xoay ngẫu nhiên: lưu', (await last('render_scatter_save')).settings.rotate === false &&
+        (await page.locator('#rd-scatter-rotate').getAttribute('aria-checked')) === 'false');
+  await page.locator('#rd-asset-list button[data-scatter-id="den"]').click();
+  ss = await last('render_scatter_save');
+  sv2 = (await state(page)).scatter;
+  check('Rải thêm Đèn bàn (đã tải): 2 loại kèm cỡ, 2 InstancedMesh', ss.settings.items.map((i) => i.id).join() === 'ghe_thu,den' &&
+        JSON.stringify(ss.settings.items[1].size) === '[1,2,0.5]' && sv2.meshes === 2 && sv2.list[0].drawn === 20);
+  await page.locator('#rd-scatter-items button[data-scatter-remove="den"]').click();
+  ss = await last('render_scatter_save');
+  check('Bỏ Đèn bàn khỏi vùng: còn 1 loại', ss.settings.items.map((i) => i.id).join() === 'ghe_thu' && (await state(page)).scatter.meshes === 1);
+  await page.evaluate((d) => VGD.onRenderScatterSaved({ pid: d.pid, seq: d.seq, error: 'Không lưu được vùng rải: khóa' }), ss);
+  sv2 = (await state(page)).scatter;
+  check('lưu lỗi: báo lỗi, về bản trong model (10 / m², kiểu 3, xoay)', sv2.pending === 0 && sv2.list[0].settings.density === 10 &&
+        sv2.list[0].settings.seed === 3 && sv2.list[0].settings.rotate === true && (await page.locator('#render-msg').textContent()).includes('Không lưu được vùng rải'));
+  await page.locator('#rd-scatter-add').click();
+  check('Tạo vùng rải: gửi Ruby thiết lập mặc định', JSON.stringify((await last('render_scatter_add')).settings) ===
+        JSON.stringify({ items: [], rotate: true, density: 2, scaleMin: 80, scaleMax: 120, seed: 1 }));
+  await page.locator('#rd-scatter-list .rd-item-name').first().click();
+  await page.evaluate((pid) => VGD.onRenderScatterResult({ pid: pid }), sp);
+  await send(page, scatModel, 50000);
+  check('vùng vừa tạo tới cùng model: chọn vùng đó', (await state(page)).scatter.selected === sp && await page.locator('#rd-scatter-edit').isVisible());
+  await page.evaluate(() => VGD.onRenderScatterResult({ error: 'Không tạo được vùng rải: Hãy chọn đúng một nhóm' }));
+  check('tạo lỗi: báo lỗi', (await page.locator('#render-msg').textContent()).includes('Hãy chọn đúng một nhóm'));
+  await page.locator('#rd-scatter-delete').click();
+  check('Bỏ vùng rải: gửi Ruby pid, bỏ chọn', (await last('render_scatter_delete')).pid === sp && (await state(page)).scatter.selected === null &&
+        await page.locator('#rd-scatter-edit').isHidden());
+  await page.locator('#rd-tab-camera').click();
   await send(page, litModel, 50000); // các phần sau chạy trên model đèn như trước
-  check('đổi model: bỏ mô hình cũ', (await state(page)).assets.placed.length === 0);
+  check('đổi model: bỏ mô hình cũ, vùng rải cũ', (await state(page)).assets.placed.length === 0 && (await state(page)).scatter.list.length === 0 &&
+        (await state(page)).scatter.meshes === 0);
 
   // ---- Hậu kỳ (0.20.0-beta.16): mặc định tắt hết (vẽ thẳng như trước); mức Thấp không chạy hậu kỳ.
   await page.locator('#rd-tab-post').click();
