@@ -15,7 +15,7 @@ const DIALOGS = [
   'plugins/VGD_Cabinet_Draw/runtime/vgd_cabinet_draw/dialog.html',
   'plugins/VGD_Center/vgd_center/dialog.html',
   'plugins/VGD_Dim/runtime/vgd_dim/dialog.html',
-  'plugins/VGD_Diagram/runtime/vgd_diagram/ui/dialog.html',
+  'plugins/VGD_Render/runtime/vgd_render/ui/dialog.html',
   'plugins/VGD_Image_Importer/runtime/vgd_image_importer/dialog.html',
   'plugins/VGD_Library/runtime/vgd_library/dialog.html',
   'plugins/VGD_Library/runtime/vgd_library/seamless.html',

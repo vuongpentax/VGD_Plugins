@@ -1,0 +1,512 @@
+# encoding: UTF-8
+require 'base64'
+require 'fileutils'
+require_relative '../version'
+require_relative '../core/mp4_export'
+require_relative '../core/glb_writer'
+require_relative '../core/model_export'
+module VGD
+  module Render
+    module Dialog
+      extend self
+
+      def visible?
+        @dlg && @dlg.visible?
+      end
+
+      def busy?
+        @busy || @render_busy ? true : false
+      end
+
+      def close
+        return false if @dlg && @dlg.visible? && !confirm_close # lưu lỗi: giữ hộp thoại mở
+        @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
+        mp4_discard
+        @dlg.close if @dlg
+        @dlg = nil
+      end
+
+      # Trước khi đóng (nút X, nút toolbar, Tải lại code): còn segment hoặc scene chưa lưu thì hỏi có lưu vào model không.
+      # Dữ liệu chưa lưu do giao diện gửi sang mỗi lần sửa (callback 'unsaved'), vì lúc đóng không đọc ngược từ JS được.
+      # Luôn cho đóng (trả true), trừ khi lưu bị lỗi: giữ hộp thoại mở để không mất việc.
+      def confirm_close
+        return true if @close_confirmed
+        data = @unsaved
+        @unsaved = nil
+        return true unless data && (data['segments'] || data['scenes'] || data['env'])
+        parts = []
+        parts << 'chuyển động (segment)' if data['segments']
+        parts << 'scene / shot' if data['scenes']
+        parts << 'môi trường (ánh sáng, vật liệu)' if data['env']
+        answer = UI.messagebox("Có thay đổi #{parts.join(' và ')} chưa lưu.\n\nLưu vào model trước khi đóng?", MB_YESNO)
+        return true unless answer == IDYES
+        save_segments(data['segments'], data['orders']) if data['segments']
+        save_scenes(data['scenes']['scenes'], data['scenes']['shots'], data['scenes']['clips']) if data['scenes']
+        save_env(data['env'], data['env_images']) if data['env']
+        true
+      rescue StandardError => error
+        @unsaved = data
+        UI.messagebox("Lưu thất bại: #{error.message}\nHộp thoại được giữ mở để bạn bấm Lưu lại.")
+        false
+      end
+
+      def show
+        if visible?
+          @dlg.bring_to_front
+          return
+        end
+        @dlg = UI::HtmlDialog.new(dialog_title: 'VGD Render', preferences_key: 'VGDRender',
+                                  width: 1040, height: 780, min_width: 800, min_height: 640,
+                                  resizable: true, style: UI::HtmlDialog::STYLE_DIALOG)
+        @unsaved = nil
+        @close_confirmed = false
+        @dlg.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'dialog.html'))
+        callback('ready') do
+          refresh_scope
+          push_tree
+          send_js('onVersion', 'version' => VERSION)
+          send_js('onFfmpeg', 'ok' => mp4_available?)
+        end
+        callback('refresh') { refresh_scope && push_tree }
+        callback('select') { |json| select_group(JSON.parse(json).fetch('key')) }
+        callback('save_segments') { |json| parsed = JSON.parse(json); save_segments(parsed.fetch('segments'), parsed['orders']) }
+        callback('save_scenes') { |json| parsed = JSON.parse(json); save_scenes(parsed.fetch('scenes'), parsed['shots'], parsed['clips']) }
+        callback('save_env') { |json| data = JSON.parse(json); save_env(data.fetch('env'), data['images']) }
+        callback('unsaved') { |json| data = JSON.parse(json); @unsaved = data['segments'] || data['scenes'] || data['env'] ? data : nil }
+        callback('suggest_orders') { suggest_orders }
+        callback('export') { export_svg }
+        callback('export_views') { |json| start_export(JSON.parse(json || '{}')) }
+        callback('save_image') { |json| save_image(JSON.parse(json)) }
+        callback('export_done') { finish_export }
+        callback('export_video') { |json| start_video(JSON.parse(json || '{}')) }
+        callback('save_video') { |json| save_video(JSON.parse(json)) }
+        callback('mp4_begin') { |json| mp4_guard { mp4_begin(JSON.parse(json)) } }
+        callback('mp4_frame') { |json| mp4_guard { mp4_frame(JSON.parse(json)) } }
+        callback('mp4_encode') { mp4_guard { mp4_encode } }
+        callback('mp4_cancel') { mp4_cancel }
+        callback('render_model') { send_render_model }
+        @dlg.set_can_close { confirm_close }
+        @dlg.set_on_closed { mp4_discard }
+        @dlg.show
+      end
+
+      def callback(name, &block)
+        @dlg.add_action_callback(name) do |_context, payload|
+          begin
+            block.call(payload)
+          rescue StandardError => error
+            send_js('onError', 'message' => error.message)
+          end
+        end
+      end
+
+      SCENE_SINGLE_TRIANGLES = 20_000   # nhỏ hơn mức này gửi một lần như cũ; lớn hơn thì chia nhiều đợt
+      SCENE_CHUNK_BYTES = 1_500_000     # mỗi đợt (execute_script) tối đa khoảng bằng này, trừ một mảnh đơn lẻ lớn hơn
+
+      # Gửi hình học sang hộp thoại. Model lớn (hàng trăm nghìn tam giác) không nhét vào một lệnh execute_script
+      # (chuỗi quá dài làm đơ hoặc mất dữ liệu): chia vật liệu và mảnh thành nhiều đợt, giao diện ghép lại rồi mới dựng.
+      def send_scene(scene)
+        return send_js('onScene', scene) if scene['triangles'].to_i <= SCENE_SINGLE_TRIANGLES
+        send_js('onSceneBegin', {})
+        send_scene_chunks('materials', scene['materials'] || [])
+        send_scene_chunks('parts', scene['parts'] || [])
+        send_js('onSceneEnd', 'triangles' => scene['triangles'])
+      end
+
+      def send_scene_chunks(key, items)
+        return unless @dlg
+        strings = []
+        size = 0
+        flush = lambda do
+          next if strings.empty?
+          @dlg.execute_script("VGD.onSceneChunk({\"#{key}\":[#{strings.join(',')}]})")
+          strings = []
+          size = 0
+        end
+        items.each do |item|
+          text = JSON.generate(item)
+          flush.call if !strings.empty? && size + text.bytesize > SCENE_CHUNK_BYTES
+          strings << text
+          size += text.bytesize
+        end
+        flush.call
+      end
+
+      RENDER_CHUNK = 2_000_000 # ký tự base64 mỗi lần execute_script (bội số của 4: giao diện giải mã riêng từng đoạn)
+
+      # Chế độ Render: đọc CẢ model đang mở (mọi thứ đang thấy, không theo phạm vi đã chọn của sơ đồ), ghi GLB và gửi
+      # sang giao diện từng đoạn base64 (HtmlDialog không có kênh nhị phân; trang mở bằng file:// nên JS không đọc được
+      # file tạm). Trong lúc gửi busy? đúng (chặn Tải lại code).
+      def send_render_model
+        return if @render_busy
+        @render_busy = true
+        begin
+          model = Sketchup.active_model
+          started = Time.now
+          data, stats = ModelExport.build(model)
+          glb = GlbWriter.build(**data)
+          stats['export_ms'] = ((Time.now - started) * 1000).round
+          stats['bytes'] = glb.bytesize
+          encoded = [glb].pack('m0')
+          send_js('onRenderBegin', 'stats' => stats, 'camera' => ModelExport.camera(model.active_view))
+          (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
+          send_js('onRenderEnd', {})
+        rescue StandardError => error
+          send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
+        ensure
+          @render_busy = false
+        end
+      end
+
+      def send_js(fn, data)
+        @dlg.execute_script("VGD.#{fn}(#{JSON.generate(data)})") if @dlg
+      end
+
+      # Phạm vi = các đối tượng đang chọn trong model lúc bấm Làm mới.
+      # Đổi lựa chọn trong model thì phải bấm Làm mới để cập nhật.
+      def refresh_scope
+        @scope_model = Sketchup.active_model
+        @scope_ids = @scope_model.selection.to_a.map(&:entityID)
+        true
+      end
+
+      # entityID chỉ có nghĩa trong đúng model lúc bấm Làm mới. Đã đổi sang file SketchUp khác thì phạm vi cũ bị bỏ
+      # (không tìm theo số trong model mới, vì có thể trùng số với đối tượng khác).
+      def scope_entities(model)
+        return [] unless @scope_model.equal?(model)
+        (@scope_ids || []).map { |id| model.find_entity_by_id(id) }.compact
+      end
+
+      def scope_tree(model)
+        ModelIO.read_entities(scope_entities(model))
+      end
+
+      # Đơn vị chiều dài của file SketchUp đang mở (cài đặt Model Info > Units), để giao diện hiện khoảng cách đúng đơn vị đó.
+      # Không đọc được thì dùng mm (đơn vị trong dữ liệu 3D).
+      LENGTH_UNITS = { 0 => 'in', 1 => 'ft', 2 => 'mm', 3 => 'cm', 4 => 'm' }.freeze
+
+      def length_unit(model)
+        LENGTH_UNITS.fetch(model.options['UnitsOptions']['LengthUnit'], 'mm')
+      rescue StandardError
+        'mm'
+      end
+
+      def push_tree
+        model = Sketchup.active_model
+        entities = scope_entities(model)
+        scene = Scene.build_from(entities)
+        tree = numbered_tree(model, entities, scene)
+        send_js('onTree', 'nodes' => tree, 'message' => scope_message(entities, tree))
+        send_scene(scene)
+        send_js('onUnits', 'unit' => length_unit(model))
+        push_segments(model, entities)
+        push_scenes(model, entities)
+        send_js('onEnv', 'env' => Phasing.read_env(model), 'images' => Phasing.read_env_images(model))
+      end
+
+      # Segment chuyển động đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
+      def push_segments(model, entities)
+        keys = node_keys_by_entity(ModelIO.read_entities(entities))
+        resolve = lambda do |pid|
+          entity = model.find_entity_by_persistent_id(pid)
+          entity && [entity.entityID, keys[entity.entityID]]
+        end
+        raw = Phasing.read(model)
+        decoded = Phasing.decode(raw, resolve)
+        # Chỉ hiện segment của món đang chọn; segment của món khác giữ lại để ghi lại khi lưu (không mất, không lẫn vào timeline này).
+        shown, @hidden_segments = Phasing.partition(decoded['segments'])
+        send_js('onSegments', 'segments' => shown, 'missing' => decoded['missing'], 'stored' => !raw.nil? && !shown.empty?)
+      rescue ArgumentError => error
+        @hidden_segments = []
+        send_js('onSegmentsError', 'message' => error.message)
+      end
+
+      # Ghi segment vào model: khóa nhóm -> persistent_id của từng bản trong phạm vi đang chọn.
+      # orders: số thứ tự lắp tính từ timeline ([{key, order}], order nil = bỏ số), ghi lên cấu kiện cùng lúc (không đọc lại cây).
+      def save_segments(segments, orders = nil)
+        model = Sketchup.active_model
+        entities = scope_entities(model)
+        tree = ModelIO.read_entities(entities)
+        pids_for = lambda do |key|
+          node = Tree.find(tree, key)
+          node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
+        end
+        data = Phasing.encode(Phasing.merge_hidden(segments, @hidden_segments || []), pids_for)
+        busy { Phasing.write(model, data) }
+        message = segments_message(segments.size, data['missing'])
+        message += timeline_orders(model, orders) if orders.is_a?(Array) && !orders.empty?
+        send_js('onToast', 'message' => message)
+      end
+
+      def timeline_orders(model, orders)
+        changes = orders.to_h { |item| [item.fetch('key'), item.fetch('order')] }
+        tree = scope_tree(model)
+        orders_message(changes.size, busy { ModelIO.apply_orders(model, tree, Tree.plan(tree, changes)) })
+      end
+
+      def orders_message(count, result)
+        text = " Đã cập nhật số thứ tự lắp theo timeline (#{count} cấu kiện)."
+        return text if result[:skipped].zero?
+        text + " Bỏ qua #{result[:skipped]} đối tượng bị khóa (mở khóa rồi bấm Lưu chuyển động lại)."
+      end
+
+      # Scene (góc nhìn + nhóm đang ẩn) đọc từ model. Lỗi đọc thì báo, không làm hỏng sơ đồ (model giữ nguyên).
+      def push_scenes(model, entities)
+        keys = node_keys_by_entity(ModelIO.read_entities(entities))
+        resolve = lambda do |pid|
+          entity = model.find_entity_by_persistent_id(pid)
+          entity && [entity.entityID, keys[entity.entityID]]
+        end
+        decoded = Phasing.decode_scenes(Phasing.read_scenes(model), resolve)
+        send_js('onScenes', 'scenes' => decoded['scenes'], 'shots' => decoded['shots'], 'clips' => decoded['clips'], 'missing' => decoded['missing'])
+      rescue ArgumentError => error
+        send_js('onScenesError', 'message' => error.message)
+      end
+
+      # Ghi scene vào model: khóa nhóm ẩn -> persistent_id của từng bản trong phạm vi đang chọn.
+      def save_scenes(scenes, shots = [], clips = [])
+        model = Sketchup.active_model
+        entities = scope_entities(model)
+        tree = ModelIO.read_entities(entities)
+        pids_for = lambda do |key|
+          node = Tree.find(tree, key)
+          node ? node['ids'].map { |id| model.find_entity_by_id(id) }.compact.map(&:persistent_id) : []
+        end
+        data = Phasing.encode_scenes(scenes, pids_for, shots, clips)
+        busy { Phasing.write_scenes(model, data) }
+        send_js('onToast', 'message' => "Đã lưu #{scenes.size} scene và #{data['shots'].size} shot. Dùng Ctrl+Z để hoàn tác.")
+      end
+
+      # Môi trường (ánh sáng, chỉnh vật liệu) ghi vào model trong một thao tác; vật liệu gốc SketchUp không đổi.
+      def save_env(env, images = nil)
+        busy { Phasing.write_env(Sketchup.active_model, env, images) }
+        send_js('onToast', 'message' => 'Đã lưu môi trường (ánh sáng, vật liệu) vào model. Dùng Ctrl+Z để hoàn tác.')
+      end
+
+      def segments_message(count, missing)
+        return "Đã lưu #{count} segment chuyển động. Dùng Ctrl+Z để hoàn tác." if missing.zero?
+        "Đã lưu #{count} segment. Bỏ qua #{missing} cấu kiện không còn trong model."
+      end
+
+      def node_keys_by_entity(nodes, keys = {})
+        nodes.each do |node|
+          node['ids'].each { |id| keys[id] = node['key'] }
+          node_keys_by_entity(node['children'], keys)
+        end
+        keys
+      end
+
+      def scope_message(entities, tree)
+        return 'Hãy chọn đối tượng trong model rồi bấm Làm mới.' if entities.empty?
+        return 'Vùng chọn không có nhóm hoặc component nào.' if tree.empty?
+        nil
+      end
+
+      # Cây có số nhãn cho các nhóm có hình học; khớp với số hiện trên mô hình 3D.
+      def numbered_tree(model, entities = scope_entities(model), scene = Scene.build_from(entities))
+        ids = scene['parts'].map { |part| part['id'] }.compact
+        Tree.number(ModelIO.read_entities(entities), ids)
+      end
+
+      def suggest_orders
+        model = Sketchup.active_model
+        tree = numbered_tree(model)
+        suggested = Tree.suggest(tree, ModelIO.node_positions(model, tree))
+        send_js('onSuggested', 'changes' => suggested.map { |key, order| { 'key' => key, 'order' => order } })
+      end
+
+      def base_name(model)
+        model.path.to_s.empty? ? 'so-do' : File.basename(model.path, '.skp')
+      end
+
+      def select_group(key)
+        model = Sketchup.active_model
+        node = Tree.find(scope_tree(model), key)
+        raise ArgumentError, 'Không tìm thấy cấu kiện, hãy làm mới sơ đồ.' unless node
+        count = ModelIO.select(model, node['ids'])
+        send_js('onToast', 'message' => "Đã chọn #{count} bản \"#{node['name']}\" trong model.")
+      end
+
+      def export_svg
+        path = UI.savepanel('Xuất sơ đồ lắp ráp', '', 'so-do-lap-rap.svg')
+        return unless path
+        path += '.svg' unless path.downcase.end_with?('.svg')
+        busy { File.write(path, Tree.svg(scope_tree(Sketchup.active_model)), mode: 'wb') }
+        send_js('onToast', 'message' => "Đã xuất sơ đồ: #{path}")
+      end
+
+      # Xuất ảnh các góc: giao diện vẽ bằng three.js (style mặc định SketchUp giả lập), rồi gửi từng ảnh về đây ghi ra file.
+      IMAGE_FORMATS = %w[png jpg].freeze
+      VIDEO_FORMATS = %w[webm mp4].freeze
+
+      # Đuôi file người dùng gõ trong hộp lưu quyết định định dạng; không gõ thì dùng định dạng đã chọn.
+      # Trả về [đường dẫn đã chuẩn hóa, định dạng].
+      def resolve_format(path, allowed, fallback)
+        ext = File.extname(path).delete('.').downcase
+        return ["#{path}.#{fallback}", fallback] if ext.empty?
+        raise ArgumentError, "Định dạng .#{ext} không được hỗ trợ. Chọn: #{allowed.join(', ')}." unless allowed.include?(ext)
+        [path, ext]
+      end
+
+      def start_export(payload)
+        model = Sketchup.active_model
+        fallback = IMAGE_FORMATS.include?(payload['format']) ? payload['format'] : 'png'
+        chosen = UI.savepanel('Lưu ảnh các góc, cụm và bước', '', "#{base_name(model)}.#{fallback}")
+        return unless chosen
+        path, format = resolve_format(chosen, IMAGE_FORMATS, fallback)
+        @export = {
+          'folder' => File.dirname(path),
+          'base' => File.basename(path, File.extname(path)),
+          'format' => format,
+          'files' => []
+        }
+        send_js('onExport', 'format' => format)
+      end
+
+      # Video lắp ráp: chọn nơi lưu, giao diện quay bằng MediaRecorder rồi gửi file về đây (MP4 chỉ khi máy hỗ trợ).
+      VIDEO_EXT = %w[webm mp4].freeze
+
+      def start_video(payload)
+        model = Sketchup.active_model
+        fallback = VIDEO_FORMATS.include?(payload['format']) ? payload['format'] : 'webm'
+        chosen = UI.savepanel('Lưu video lắp ráp', '', "#{base_name(model)}-lap-rap.#{fallback}")
+        return unless chosen
+        path, format = resolve_format(chosen, VIDEO_FORMATS, fallback)
+        @video = { 'path' => path, 'format' => format }
+        send_js('onVideo', 'format' => format)
+      end
+
+      # Video quay trong giao diện (WebM hoặc MP4): ghi file vào đường dẫn người dùng đã chọn khi bắt đầu xuất.
+      def save_video(payload)
+        raise 'Chưa chọn nơi lưu video.' unless @video && @video['path']
+        ext = payload.fetch('ext')
+        raise ArgumentError, "Định dạng video không khớp: #{ext}" unless VIDEO_EXT.include?(ext) && ext == @video['format']
+        path = @video['path']
+        data = payload.fetch('data').sub(%r{\Adata:video/[a-z0-9.+-]+;base64,}, '')
+        busy { File.binwrite(path, Base64.decode64(data)) }
+        @video = nil
+        send_js('onToast', 'message' => "Đã lưu video: #{path}")
+      end
+
+      # Video MP4 bằng ffmpeg đi kèm (xem mp4_export.rb): giao diện vẽ từng khung PNG gửi sang, Ruby ghép nền rồi chuyển file về nơi đã chọn.
+      MP4_LIMITS = { 'width' => 16..8192, 'height' => 16..8192, 'fps' => 1..120, 'bps' => 100_000..200_000_000, 'total' => 1..36_000 }.freeze
+      MP4_POLL_SECONDS = 0.4
+
+      def code_dir
+        File.dirname(__dir__.dup.force_encoding(Encoding::UTF_8)) # thư mục mã (cha của ui/), nơi có ffmpeg/
+      end
+
+      def mp4_available?
+        Mp4Export.available?(Mp4Export.platform, code_dir)
+      end
+
+      def mp4_begin(payload)
+        raise 'Chưa chọn nơi lưu video MP4.' unless @video && @video['path'] && @video['format'] == 'mp4'
+        platform = Mp4Export.platform
+        raise 'Máy này chưa có ffmpeg đi kèm để xuất MP4.' unless mp4_available?
+        values = MP4_LIMITS.map do |key, range|
+          value = Integer(payload.fetch(key))
+          raise ArgumentError, "Thông số video không hợp lệ: #{key} = #{value}." unless range.cover?(value)
+          [key, value]
+        end.to_h
+        mp4_discard
+        @mp4 = Mp4Export.new_job(width: values['width'], height: values['height'], fps: values['fps'], bps: values['bps'],
+                                 total: values['total'], exe: Mp4Export.binary(platform, code_dir), platform: platform)
+        send_js('onMp4Ready', {})
+      end
+
+      def mp4_frame(payload)
+        raise 'Không có phiên ghép MP4 đang chạy.' unless @mp4
+        index = Integer(payload.fetch('index'))
+        busy { @mp4.write_frame(index, payload.fetch('data')) }
+        send_js('onMp4Ack', 'index' => index)
+      end
+
+      def mp4_encode
+        raise 'Không có phiên ghép MP4 đang chạy.' unless @mp4
+        @mp4.start
+        @mp4_timer = UI.start_timer(MP4_POLL_SECONDS, true) { mp4_poll }
+      end
+
+      def mp4_poll
+        return unless @mp4
+        state = @mp4.poll
+        case state[:status]
+        when :running
+          send_js('onMp4Progress', 'fraction' => state[:progress])
+        when :done
+          mp4_finish
+        when :failed
+          message = state[:message]
+          mp4_discard
+          send_js('onMp4Failed', 'message' => message)
+        end
+      end
+
+      # Chuyển file đã ghép về nơi người dùng chọn. Thất bại (ví dụ file đang mở) thì báo rõ, không để mất công ghép: file vẫn nằm ở thư mục tạm cho tới khi đóng.
+      def mp4_finish
+        target = @video && @video['path']
+        busy { FileUtils.mv(@mp4.output, target) }
+        mp4_discard
+        @video = nil
+        send_js('onMp4Done', 'path' => target)
+      rescue StandardError => error
+        message = "Ghép xong nhưng không lưu được vào #{target}: #{error.message}"
+        mp4_discard
+        send_js('onMp4Failed', 'message' => message)
+      end
+
+      def mp4_cancel
+        mp4_discard
+        send_js('onMp4Failed', 'cancelled' => true, 'message' => 'Đã hủy xuất MP4.')
+      end
+
+      # Dừng bộ hẹn giờ, dừng ffmpeg nếu còn chạy và xóa thư mục tạm.
+      def mp4_discard
+        UI.stop_timer(@mp4_timer) if @mp4_timer
+        @mp4_timer = nil
+        @mp4.cancel if @mp4
+        @mp4 = nil
+      end
+
+      # Lỗi trong lúc ghép: dọn sạch và báo để giao diện thôi chờ (nếu không, giao diện đứng chờ khung tiếp theo).
+      def mp4_guard
+        yield
+      rescue StandardError => error
+        mp4_discard
+        send_js('onMp4Failed', 'message' => error.message)
+      end
+
+      # Tên ảnh chỉ gồm chữ thường, số và dấu gạch ngang (ví dụ truoc, cum-01, buoc-02).
+      IMAGE_KEY = /\A[a-z]+(-\d+)?\z/
+
+      def save_image(payload)
+        raise 'Chưa chọn nơi lưu ảnh.' unless @export
+        key = payload.fetch('key')
+        raise ArgumentError, "Tên ảnh không hợp lệ: #{key}" unless IMAGE_KEY.match?(key)
+        ext = @export['format']
+        path = File.join(@export['folder'], "#{@export['base']}-#{key}.#{ext}")
+        data = payload.fetch('data').sub(%r{\Adata:image/[a-z]+;base64,}, '')
+        busy { File.binwrite(path, Base64.decode64(data)) }
+        @export['files'] << path
+      end
+
+      def finish_export
+        export = @export
+        @export = nil
+        return unless export
+        csv_path = File.join(export['folder'], "#{export['base']}-danh-sach.csv")
+        busy { File.write(csv_path, Tree.csv(numbered_tree(Sketchup.active_model)), mode: 'wb') }
+        send_js('onToast', 'message' => "Đã xuất #{export['files'].size} ảnh và danh sách vào #{export['folder']}.")
+      end
+
+      # Đánh dấu đang ghi model hoặc file để việc tải lại code không chạy giữa chừng.
+      def busy
+        @busy = true
+        yield
+      ensure
+        @busy = false
+      end
+    end
+  end
+end

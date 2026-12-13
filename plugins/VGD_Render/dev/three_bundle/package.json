@@ -1,0 +1,10 @@
+{
+  "name": "vgd-render-three-bundle",
+  "private": true,
+  "description": "Dựng vendor/three.bundle.js cho VGD Render (chạy: npm ci && node build.mjs).",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}
