@@ -5,6 +5,7 @@ require_relative '../version'
 require_relative '../core/mp4_export'
 require_relative '../core/glb_writer'
 require_relative '../core/model_export'
+require_relative '../core/render_views'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -96,6 +97,8 @@ module VGD
         callback('render_mode') { |json| render_mode(JSON.parse(json).fetch('on')) }
         callback('render_live') { |json| self.live = JSON.parse(json).fetch('on') }
         callback('render_view_sync') { |json| self.view_sync = JSON.parse(json).fetch('on') }
+        callback('render_views') { push_views }
+        callback('render_views_save') { |json| save_render_views(JSON.parse(json).fetch('views')) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -176,6 +179,7 @@ module VGD
           send_js('onRenderBegin', meta)
           (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
           send_js('onRenderEnd', {})
+          push_views if full
         rescue StandardError => error
           send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
         ensure
@@ -245,8 +249,37 @@ module VGD
 
       def start_live(model)
         stop_live
-        @tracker = LiveSync::Tracker.new(model) { live_changed }
+        @tracker = LiveSync::Tracker.new(model, on_pages: method(:pages_changed)) { live_changed }
         watch_view
+      end
+
+      # ---- Góc nhìn (tab Góc nhìn của khung render): Scene SketchUp (chỉ đọc) và góc nhìn đã lưu trong model.
+      PAGES_DELAY = 0.3 # giây: gom nhiều lần báo của SketchUp (thêm Scene báo cả thêm lẫn đổi nội dung)
+
+      def push_views(message = nil, error: nil)
+        return unless @dlg
+        data = RenderViews.payload(Sketchup.active_model)
+        data['message'] = message if message
+        data['error'] = error if error
+        send_js('onRenderViews', data)
+      end
+
+      # Giao diện gửi CẢ danh sách góc nhìn đã lưu sau mỗi lần lưu / đổi tên / xóa / cập nhật. Lỗi thì gửi lại bản đang
+      # có trong model kèm lời báo (giao diện không bị kẹt ở trạng thái đang lưu).
+      def save_render_views(views)
+        saved = nil
+        busy { saved = RenderViews.write(Sketchup.active_model, views) }
+        push_views("Đã lưu #{saved.size} góc nhìn vào model. Dùng Ctrl+Z trong SketchUp để hoàn tác.")
+      rescue StandardError => e
+        push_views(nil, error: "Không lưu được góc nhìn: #{e.message}")
+      end
+
+      def pages_changed
+        return if @pages_timer
+        @pages_timer = UI.start_timer(PAGES_DELAY, false) do
+          @pages_timer = nil
+          push_views if @render_on
+        end
       end
 
       def stop_live
@@ -256,6 +289,7 @@ module VGD
         unwatch_view
         stop_timer(:@live_timer)
         stop_timer(:@view_timer)
+        stop_timer(:@pages_timer)
       end
 
       def live_changed

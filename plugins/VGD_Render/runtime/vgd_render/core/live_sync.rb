@@ -165,14 +165,37 @@ module VGD
         end
       end
 
-      # Gắn / gỡ mọi observer trên một model. on_change: gọi mỗi khi có thay đổi (Dialog hẹn giờ gửi).
+      # Scene (trang) của SketchUp thêm, xóa, đổi tên, đổi thứ tự, cập nhật: chỉ báo, Dialog hẹn giờ rồi gửi lại danh
+      # sách góc nhìn (RenderViews.pages). Không đụng tới hình nên không ghi vào Changes.
+      class PagesWatcher < Sketchup::PagesObserver
+        def initialize(on_change)
+          super()
+          @on_change = on_change
+        end
+
+        def onContentsModified(_pages)
+          @on_change.call
+        end
+
+        def onElementAdded(_pages, _page)
+          @on_change.call
+        end
+
+        def onElementRemoved(_pages, _page)
+          @on_change.call
+        end
+      end
+
+      # Gắn / gỡ mọi observer trên một model. on_change: gọi mỗi khi có thay đổi (Dialog hẹn giờ gửi). on_pages: gọi
+      # khi danh sách Scene của SketchUp đổi (không bắt buộc).
       class Tracker
         attr_reader :changes, :model
 
-        def initialize(model, &on_change)
+        def initialize(model, on_pages: nil, &on_change)
           @model = model
           @changes = Changes.new
           @on_change = on_change
+          @on_pages = on_pages
           @watched = []
           notify = method(:changed)
           @entities_watcher = EntitiesWatcher.new(@changes, notify)
@@ -181,6 +204,11 @@ module VGD
           attach(model.definitions, DefinitionsWatcher.new(self))
           attach(model.materials, MaterialsWatcher.new(@changes, notify))
           attach(model.layers, LayersWatcher.new(@changes, notify, method(:tag_ids)))
+          attach(model.pages, PagesWatcher.new(method(:pages_changed))) if on_pages && model.respond_to?(:pages)
+        end
+
+        def pages_changed
+          @on_pages.call if @on_pages
         end
 
         def watch_entities(entities)
@@ -206,6 +234,7 @@ module VGD
           end
           @watched.clear
           @on_change = nil
+          @on_pages = nil
         end
 
         private

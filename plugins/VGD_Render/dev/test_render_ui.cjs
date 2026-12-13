@@ -253,6 +253,60 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('nút Đồng bộ trên toolbar SketchUp khi đang ở sơ đồ: vào thẳng Render',
         (await page.locator('#mode-render').getAttribute('aria-pressed')) === 'true' && await page.locator('#render-stage').isVisible());
 
+  // ---- Tab Góc nhìn (0.20.0-beta.6): Scene SketchUp chỉ đọc, góc nhìn đã lưu gửi Ruby ghi vào model.
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const lastSave = () => page.evaluate(() => {
+    const c = window.__calls.filter((x) => x.name === 'render_views_save').pop();
+    return c ? JSON.parse(c.args[0]).views : null;
+  });
+  await page.locator('#rd-tab-views').click();
+  check('tab Góc nhìn: hiện bảng góc nhìn, ẩn bảng Camera, nhớ tab, xin Ruby danh sách',
+        (await state(page)).panels.tab === 'views' && await page.locator('#rd-pane-views').isVisible() &&
+        await page.locator('#rd-pane-camera').isHidden() &&
+        (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.renderpanels')).tab)) === 'views' &&
+        (await calls(page, 'render_views')) === 1);
+  await page.evaluate(() => VGD.onRenderViews({ saved: [], pages: [
+    { id: 'su-0', name: 'Phòng khách', camera: { eye: [4, 1.5, 4], target: [0, 1, 0], up: [0, 1, 0], fov: 40, perspective: true, fov_is_height: true } },
+    { id: 'su-1', name: 'Chỉ đổi tag', camera: null }] }));
+  check('Scene SketchUp: 2 mục, Scene không lưu camera bị mờ', (await page.locator('#rd-pages .rd-item').count()) === 2 &&
+        await page.locator('#rd-pages .rd-item-name').nth(1).isDisabled() && await page.locator('#rd-saved-empty').isVisible());
+  await page.locator('#rd-pages .rd-item-name').first().click();
+  let sv = await state(page);
+  check('bấm Scene: khung render nhảy tới góc của Scene', sv.camera.position.map(r3).join() === '4,1.5,4' && Math.round(sv.camera.fov) === 40);
+  await page.locator('#rd-view-add').click();
+  const added = await lastSave();
+  check('Lưu góc nhìn hiện tại: gửi Ruby "Góc nhìn 1" đúng vị trí, khóa nút trong lúc chờ',
+        added && added.length === 1 && added[0].name === 'Góc nhìn 1' && added[0].eye.map(r3).join() === '4,1.5,4' &&
+        (await state(page)).views.pending && await page.locator('#rd-view-add').isDisabled());
+  await page.evaluate((views) => VGD.onRenderViews({ pages: [], saved: views, message: 'Đã lưu 1 góc nhìn vào model.' }), added);
+  check('Ruby gửi lại: hiện góc đã lưu, mở khóa, báo đã lưu', (await page.locator('#rd-saved .rd-item').count()) === 1 &&
+        !(await state(page)).views.pending && (await page.locator('#render-msg').textContent()).includes('Đã lưu'));
+  await page.locator('#render-fit').click();
+  await page.locator('#rd-saved .rd-item-name').first().click();
+  sv = await state(page);
+  check('bấm góc đã lưu: quay lại đúng góc', sv.camera.position.map(r3).join() === '4,1.5,4');
+  await page.locator('#rd-saved .rd-item-tools button', { hasText: 'Đổi tên' }).click();
+  await page.locator('#rd-saved .rd-item-input').fill('  Bếp nhìn ra  ');
+  await page.locator('#rd-saved .rd-item-input').press('Enter');
+  const renamed = await lastSave();
+  check('Đổi tên (Enter): gửi Ruby tên mới đã bỏ khoảng trắng, giữ id', renamed[0].name === 'Bếp nhìn ra' && renamed[0].id === added[0].id);
+  await page.evaluate((views) => VGD.onRenderViews({ pages: [], saved: views }), renamed);
+  await page.locator('#rd-saved .rd-item-del').click();
+  check('Xóa: gửi Ruby danh sách rỗng', (await lastSave()).length === 0);
+  await page.evaluate(() => VGD.onRenderViews({ pages: [], saved: [] }));
+  await page.locator('#rd-tab-camera').click();
+
+  // ---- Mức chất lượng (0.20.0-beta.6): Thấp tắt bóng và giảm độ phân giải, Cao như beta.5.
+  check('chất lượng mặc định Cao: bóng 4096', (await state(page)).quality.level === 'high' && (await state(page)).quality.shadowMapSize === 4096);
+  await page.locator('#rd-quality button[data-quality="low"]').click();
+  sv = await state(page);
+  check('chất lượng Thấp: tắt bóng, tỉ lệ điểm ảnh 0,75, nhớ lựa chọn', sv.quality.level === 'low' && !sv.quality.shadows &&
+        sv.quality.pixelRatio === 0.75 && (await page.evaluate(() => localStorage.getItem('vgd.render.quality'))) === 'low' &&
+        (await page.locator('#rd-quality button[data-quality="low"]').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-quality button[data-quality="high"]').click();
+  sv = await state(page);
+  check('về Cao: bật lại bóng 4096', sv.quality.shadows && sv.quality.shadowMapSize === 4096);
+
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);
   const ms = await send(page, big, 2000000);

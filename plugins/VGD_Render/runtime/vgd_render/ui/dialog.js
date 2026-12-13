@@ -6804,13 +6804,16 @@
   });
 
   // ---- Hai chế độ của cửa sổ (như D5): Render chiếm cả cửa sổ (mặc định) và Sơ đồ lắp ráp (cây, timeline, xuất).
-  // Phần Render nạp lười: ui/render_camera.js rồi ui/render.js, chỉ khi vào Render lần đầu. Ruby gửi model GLB qua
+  // Phần Render nạp lười: anim/render_views.js, anim/render_quality.js, ui/render_camera.js rồi ui/render.js, chỉ khi
+  // vào Render lần đầu. Ruby gửi model GLB qua
   // onRenderBegin / onRenderChunk / onRenderEnd (Dialog#send_render_model). Nhớ chế độ cho lần mở sau.
   var MODE_KEY = 'vgd.render.mode';
   var modeButtons = { render: document.getElementById('mode-render'), diagram: document.getElementById('mode-diagram') };
   var renderOn = false;
   var renderScriptLoading = false;
   var renderLive = { live: true, view: false }; // Ruby gửi (onRenderLive) trước cả khi render.js được nạp
+  var renderViews = null; // danh sách góc nhìn Ruby gửi (onRenderViews) trước khi khung render dựng xong
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6847,21 +6850,26 @@
         window.VGDRender.mount(document.getElementById('render-app'), {
           request: function (full) { send('render_model', { full: full !== false }); },
           setLive: function (on) { send('render_live', { on: on }); },
-          setViewSync: function (on) { send('render_view_sync', { on: on }); }
+          setViewSync: function (on) { send('render_view_sync', { on: on }); },
+          requestViews: function () { send('render_views', {}); },
+          saveViews: function (views) { send('render_views_save', { views: views }); }
         });
         window.VGDRender.onLive(renderLive);
+        if (renderViews) window.VGDRender.onViews(renderViews);
       }
       done();
       return;
     }
     if (renderScriptLoading) return;
     renderScriptLoading = true;
-    loadScript('render_camera.js', function () {
-      loadScript('render.js', function () {
-        renderScriptLoading = false;
-        if (renderOn) loadRender(done);
-      });
-    });
+    (function next(i) {
+      if (i < RENDER_SCRIPTS.length) {
+        loadScript(RENDER_SCRIPTS[i], function () { next(i + 1); });
+        return;
+      }
+      renderScriptLoading = false;
+      if (renderOn) loadRender(done);
+    })(0);
   }
 
   modeButtons.render.addEventListener('click', function () { setRenderMode(true); });
@@ -6886,6 +6894,10 @@
   window.VGD.onRenderLive = function (state) {
     renderLive = { live: !!state.live, view: !!state.view };
     if (window.VGDRender) window.VGDRender.onLive(renderLive);
+  };
+  window.VGD.onRenderViews = function (data) {
+    renderViews = { pages: data.pages, saved: data.saved }; // lời báo chỉ hiện một lần, không nhớ
+    if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onViews(data);
   };
   window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };
   // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.

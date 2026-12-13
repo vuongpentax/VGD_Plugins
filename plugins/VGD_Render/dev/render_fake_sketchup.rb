@@ -235,12 +235,28 @@ module Sketchup
   class Group < ComponentInstance; end
 
   class Camera
-    def eye; Geom::Point3d.new(100, -200, 60); end
-    def target; Geom::Point3d.new(0, 0, 20); end
+    attr_reader :fov
+
+    def initialize(eye = [100, -200, 60], target = [0, 0, 20], fov: 35.0, perspective: true)
+      @eye, @target, @fov, @perspective = eye, target, fov, perspective
+    end
+
+    def eye; Geom::Point3d.new(*@eye); end
+    def target; Geom::Point3d.new(*@target); end
     def up; Geom::Vector3d.new(0, 0, 1); end
-    def fov; 35.0; end
-    def perspective?; true; end
+    def perspective?; @perspective; end
     def fov_is_height?; true; end
+  end
+
+  # Scene (trang) của SketchUp: tên, có lưu camera không, camera.
+  class Page
+    attr_accessor :name, :camera
+
+    def initialize(name, camera = Camera.new, use_camera: true)
+      @name, @camera, @use_camera = name, camera, use_camera
+    end
+
+    def use_camera?; @use_camera; end
   end
 
   class View
@@ -264,6 +280,15 @@ module Sketchup
     def to_a
       @items.dup
     end
+
+    def <<(item)
+      @items << item
+      self
+    end
+
+    def delete(item)
+      @items.delete(item)
+    end
   end
 
   class Model
@@ -285,6 +310,46 @@ module Sketchup
 
     def layers
       @layers ||= Collection.new([DEFAULT_LAYER])
+    end
+
+    def pages
+      @pages ||= Collection.new([])
+    end
+
+    # Thuộc tính model và thao tác (Ctrl+Z): ghi lại để test kiểm tra số lần mở / chốt / hủy.
+    def attributes
+      @attributes ||= {}
+    end
+
+    def get_attribute(dict, key, default = nil)
+      attributes.fetch([dict, key], default)
+    end
+
+    def set_attribute(dict, key, value)
+      attributes[[dict, key]] = value
+    end
+
+    def delete_attribute(dict, key)
+      attributes.delete([dict, key])
+    end
+
+    def operations
+      @operations ||= []
+    end
+
+    def start_operation(name, _disable_ui = false)
+      operations << [:start, name]
+      true
+    end
+
+    def commit_operation
+      operations << [:commit]
+      true
+    end
+
+    def abort_operation
+      operations << [:abort]
+      true
     end
 
     private

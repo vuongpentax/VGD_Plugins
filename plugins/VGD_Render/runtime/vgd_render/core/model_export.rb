@@ -58,7 +58,11 @@ module VGD
 
       # Camera đang xem trong SketchUp, đã đổi sang hệ tọa độ của khung render (mét, Y hướng lên).
       def camera(view)
-        cam = view.camera
+        camera_data(view.camera)
+      end
+
+      # Một camera SketchUp bất kỳ (camera đang xem, camera của Scene) theo hệ tọa độ của khung render.
+      def camera_data(cam)
         { 'eye' => to_render(cam.eye), 'target' => to_render(cam.target), 'up' => direction(cam.up),
           'fov' => cam.perspective? ? cam.fov.to_f : 35.0, 'perspective' => cam.perspective?,
           'fov_is_height' => cam.respond_to?(:fov_is_height?) ? cam.fov_is_height? : true }

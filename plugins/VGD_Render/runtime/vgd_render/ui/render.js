@@ -17,7 +17,8 @@
   const raycaster = new THREE.Raycaster();
   const DOWN = new THREE.Vector3(0, -1, 0);
   const NAV_KEY = 'vgd.render.rendercam'; // cách điều hướng, phơi sáng, mặt cắt (không lưu góc nhìn)
-  const PANEL_KEY = 'vgd.render.renderpanels'; // bảng thông số, bảng bên phải đang bật hay tắt
+  const PANEL_KEY = 'vgd.render.renderpanels'; // bảng thông số, bảng bên phải đang bật hay tắt, tab đang mở
+  const QUALITY_KEY = 'vgd.render.quality'; // mức chất lượng Thấp / Vừa / Cao (render_quality.js)
   let speedTimer = null;
   let lastFrame = 0;
   let sun = null;
@@ -35,6 +36,10 @@
   let updates = 0;
   let missingMeshes = 0;
   const sync = { live: true, view: false };
+  // Góc nhìn (tab Góc nhìn): Scene SketchUp (chỉ đọc) và góc nhìn đã lưu trong model. Ruby giữ bản gốc: mỗi lần lưu gửi
+  // cả danh sách, Ruby ghi model rồi gửi lại (VGD.onRenderViews), giao diện vẽ theo bản Ruby gửi.
+  const views = { pages: [], saved: [], loaded: false, pending: false, editing: null };
+  let quality = null; // thông số mức chất lượng đang dùng (VGDRenderQuality.settings)
   const fps = { frames: 0, since: 0, value: 0 };
   let statsStale = false;
   const el = {};
@@ -66,6 +71,11 @@
       '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: chuột giữa xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
       '<button type="button" id="rd-nav-walk" data-mode="walk" aria-pressed="false" title="Đi bộ: mắt cách sàn, tường chặn, bước lên bậc thấp; Q / E hạ / nâng tầm mắt">Đi bộ</button>' +
       '</div>' +
+      '<div class="rd-group rd-seg" id="rd-quality" role="group" aria-label="Chất lượng">' +
+      '<button type="button" data-quality="low" aria-pressed="false" title="Thấp: nhẹ máy nhất, không bóng đổ, hình hơi mờ. Hợp khi model nặng hoặc máy yếu">Thấp</button>' +
+      '<button type="button" data-quality="medium" aria-pressed="false" title="Vừa: có bóng đổ, độ phân giải thường. Cân bằng giữa đẹp và mượt">Vừa</button>' +
+      '<button type="button" data-quality="high" aria-pressed="true" title="Cao: nét nhất, bóng đổ mịn (như bản trước). Nặng máy nhất">Cao</button>' +
+      '</div>' +
       '<div class="rd-group">' +
       '<button type="button" id="render-fit" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
       '<button type="button" id="render-sketchup" title="Về góc nhìn đang xem trong SketchUp lúc làm mới">Góc SketchUp</button>' +
@@ -82,8 +92,11 @@
       '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
       '</div>' +
       '<aside class="rd-side" id="rd-side" aria-label="Thuộc tính render">' +
-      '<div class="tab-row" role="tablist" aria-label="Thuộc tính render"><button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-camera">Camera</button></div>' +
-      '<div class="rd-pane" role="tabpanel" aria-labelledby="rd-tab-camera">' +
+      '<div class="tab-row" role="tablist" aria-label="Thuộc tính render">' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-camera" data-tab="camera" aria-controls="rd-pane-camera">Camera</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-views" data-tab="views" aria-controls="rd-pane-views">Góc nhìn</button>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-camera" role="tabpanel" aria-labelledby="rd-tab-camera">' +
       '<div class="props-card"><span class="group-label">Ống kính</span>' +
       '<div class="rd-row"><span class="rd-label">Phép chiếu</span><span class="rd-seg" role="group" aria-label="Phép chiếu">' +
       '<button type="button" id="rd-persp" aria-pressed="true" title="Phối cảnh thường (phím P)">Phối cảnh</button>' +
@@ -106,11 +119,24 @@
       '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
       '</div>' +
       '</div>' +
+      '<div class="rd-pane" id="rd-pane-views" role="tabpanel" aria-labelledby="rd-tab-views" hidden>' +
+      '<div class="props-card"><span class="group-label">Góc nhìn đã lưu</span>' +
+      '<button type="button" id="rd-view-add" class="rd-reset" title="Lưu góc đang xem trong khung render (vị trí, hướng, góc nhìn, 2 điểm tụ) vào model. Ctrl+Z trong SketchUp để hoàn tác">Lưu góc nhìn hiện tại</button>' +
+      '<ul id="rd-saved" class="rd-list" aria-label="Góc nhìn đã lưu"></ul>' +
+      '<p id="rd-saved-empty" class="rd-hint">Chưa có góc nhìn nào. Xoay tới góc đẹp rồi bấm nút ở trên.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Scene của SketchUp</span>' +
+      '<ul id="rd-pages" class="rd-list" aria-label="Scene của SketchUp"></ul>' +
+      '<p id="rd-pages-empty" class="rd-hint">Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.</p>' +
+      '</div>' +
+      '</div>' +
       '</aside>' +
       '</div>';
     container.appendChild(stage);
     ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
-      'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
+      'rd-tab-camera', 'rd-tab-views', 'rd-pane-camera', 'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
+      'rd-pages-empty'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -118,7 +144,6 @@
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
     scene = new THREE.Scene();
     // Khung sơ đồ tắt ColorManagement (giữ màu như three.js r150), nên màu hex ở đây phải tự đổi sang tuyến tính.
@@ -135,6 +160,7 @@
     sun.shadow.normalBias = 0.02;
     sun.shadow.radius = 2;
     scene.add(hemi, sun, sun.target);
+    applyQuality(readQuality());
 
     camera = new THREE.PerspectiveCamera(35, 1, 0.05, 5000);
     nav = VGDRenderCamera.create({
@@ -163,6 +189,10 @@
     el['rd-twopoint'].addEventListener('click', () => nav.setTwoPoint(true));
     el['rd-stats-btn'].addEventListener('click', () => setPanel('stats', el['rd-stats-btn'].getAttribute('aria-pressed') !== 'true'));
     el['rd-side-btn'].addEventListener('click', () => setPanel('side', el['rd-side-btn'].getAttribute('aria-pressed') !== 'true'));
+    stage.querySelectorAll('#rd-quality button').forEach((btn) => btn.addEventListener('click', () => applyQuality(btn.dataset.quality)));
+    el['rd-tab-camera'].addEventListener('click', () => setTab('camera'));
+    el['rd-tab-views'].addEventListener('click', () => setTab('views'));
+    el['rd-view-add'].addEventListener('click', addView);
     stage.querySelector('#rd-reset').addEventListener('click', () => {
       const d = VGDRenderCamera.DEFAULTS;
       ['exposure', 'clip', 'speed', 'eye', 'mouse'].forEach((key) => nav.set(key, d[key]));
@@ -178,7 +208,9 @@
     const panels = readJson(PANEL_KEY) || {};
     setPanel('stats', panels.stats !== false);
     setPanel('side', panels.side !== false);
+    setTab(panels.tab === 'views' ? 'views' : 'camera');
     syncPanel();
+    renderViews();
     new ResizeObserver(resize).observe(el['rd-view']);
     requestAnimationFrame(loop);
   }
@@ -209,6 +241,209 @@
     const panels = readJson(PANEL_KEY) || {};
     panels[name] = on;
     writeJson(PANEL_KEY, panels);
+  }
+
+  function setTab(name) {
+    const isViews = name === 'views';
+    el['rd-tab-camera'].setAttribute('aria-selected', isViews ? 'false' : 'true');
+    el['rd-tab-views'].setAttribute('aria-selected', isViews ? 'true' : 'false');
+    el['rd-pane-camera'].hidden = isViews;
+    el['rd-pane-views'].hidden = !isViews;
+    const panels = readJson(PANEL_KEY) || {};
+    panels.tab = isViews ? 'views' : 'camera';
+    writeJson(PANEL_KEY, panels);
+    if (isViews && !views.loaded && hooks.requestViews) hooks.requestViews();
+  }
+
+  // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
+  function readQuality() {
+    try {
+      return VGDRenderQuality.normalize(window.localStorage.getItem(QUALITY_KEY));
+    } catch (e) {
+      return VGDRenderQuality.DEFAULT;
+    }
+  }
+
+  function applyQuality(level) {
+    const next = VGDRenderQuality.settings(level, window.devicePixelRatio || 1, renderer.capabilities.getMaxAnisotropy());
+    const old = quality;
+    quality = next;
+    renderer.setPixelRatio(next.pixelRatio); // three.js tự đặt lại cỡ khung vẽ
+    if (!old || old.shadows !== next.shadows) {
+      renderer.shadowMap.enabled = next.shadows;
+      sun.castShadow = next.shadows;
+      eachMaterial((mat) => { mat.needsUpdate = true; }); // bật / tắt bóng phải dựng lại shader
+    }
+    if (!old || old.shadowMapSize !== next.shadowMapSize) {
+      sun.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose(); // three.js tạo lại bản đồ bóng theo cỡ mới ở lần vẽ sau
+        sun.shadow.map = null;
+      }
+    }
+    if (!old || old.anisotropy !== next.anisotropy) setAnisotropy(next.anisotropy);
+    stage.querySelectorAll('#rd-quality button').forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.quality === next.level ? 'true' : 'false');
+    });
+    try { window.localStorage.setItem(QUALITY_KEY, next.level); } catch (e) { /* trang không cho lưu: bỏ qua */ }
+    renderStats();
+    dirty = true;
+  }
+
+  function eachMaterial(fn) {
+    if (!modelRoot) return;
+    const seen = new Set();
+    modelRoot.traverse((obj) => {
+      if (!obj.isMesh) return;
+      [].concat(obj.material).forEach((mat) => {
+        if (seen.has(mat)) return;
+        seen.add(mat);
+        fn(mat);
+      });
+    });
+  }
+
+  function setAnisotropy(value) {
+    eachMaterial((mat) => {
+      if (mat.map && mat.map.anisotropy !== value) {
+        mat.map.anisotropy = value;
+        mat.map.needsUpdate = true;
+      }
+    });
+  }
+
+  // ---- Góc nhìn: Scene SketchUp và góc nhìn đã lưu (render_views.js).
+  function currentView() {
+    return { eye: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, two_point: nav.state.twoPoint };
+  }
+
+  function saveViews(list, message) {
+    if (!hooks.saveViews) return;
+    views.pending = true;
+    views.editing = null;
+    renderViews();
+    setMsg(message || '');
+    hooks.saveViews(list);
+  }
+
+  function addView() {
+    const r = VGDRenderViews.add(views.saved, currentView());
+    if (!r.ok) {
+      setMsg(r.reason, true);
+      return;
+    }
+    saveViews(r.views, 'Đang lưu góc nhìn...');
+  }
+
+  function renameView(id, name) {
+    const r = VGDRenderViews.rename(views.saved, id, name);
+    if (!r.ok) {
+      setMsg(r.reason, true);
+      views.editing = null;
+      renderViews();
+      return;
+    }
+    const old = VGDRenderViews.find(views.saved, id);
+    if (old && old.name === VGDRenderViews.find(r.views, id).name) {
+      views.editing = null;
+      renderViews();
+      return;
+    }
+    saveViews(r.views, 'Đang đổi tên...');
+  }
+
+  function updateView(id) {
+    const r = VGDRenderViews.update(views.saved, id, currentView());
+    if (!r.ok) setMsg(r.reason, true);
+    else saveViews(r.views, 'Đang cập nhật góc nhìn...');
+  }
+
+  function removeView(id) {
+    const r = VGDRenderViews.remove(views.saved, id);
+    if (!r.ok) setMsg(r.reason, true);
+    else saveViews(r.views, 'Đang xóa góc nhìn...');
+  }
+
+  function goToView(view) {
+    applyCamera(view.eye, view.target, view.fov, view.two_point);
+  }
+
+  // Scene SketchUp: góc theo SketchUp (đổi góc mở về chiều dọc), giữ kiểu phép chiếu đang chọn.
+  function goToPage(page) {
+    if (!page.camera) return;
+    applyCamera(page.camera.eye, page.camera.target, verticalFov(page.camera, camera.aspect), null);
+  }
+
+  function button(text, title, onClick, cls) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = text;
+    btn.title = title;
+    if (cls) btn.className = cls;
+    btn.disabled = views.pending;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function savedItem(view) {
+    const li = document.createElement('li');
+    li.className = 'rd-item';
+    li.dataset.id = view.id;
+    if (views.editing === view.id) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'rd-item-input';
+      input.maxLength = VGDRenderViews.NAME_LIMIT;
+      input.value = view.name;
+      input.setAttribute('aria-label', 'Tên góc nhìn');
+      let done = false;
+      const finish = (commit) => {
+        if (done) return;
+        done = true;
+        if (commit) renameView(view.id, input.value);
+        else {
+          views.editing = null;
+          renderViews();
+        }
+      };
+      input.addEventListener('keydown', (event) => {
+        event.stopPropagation(); // phím W A S D trong ô tên không được điều khiển camera
+        if (event.key === 'Enter') finish(true);
+        else if (event.key === 'Escape') finish(false);
+      });
+      input.addEventListener('blur', () => finish(true));
+      li.appendChild(input);
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+      return li;
+    }
+    li.appendChild(button(view.name, 'Nhảy tới góc nhìn này' + (view.two_point ? ' (2 điểm tụ)' : ''), () => goToView(view), 'rd-item-name'));
+    const tools = document.createElement('span');
+    tools.className = 'rd-item-tools';
+    tools.appendChild(button('Cập nhật', 'Thay góc này bằng góc đang xem, giữ tên', () => updateView(view.id)));
+    tools.appendChild(button('Đổi tên', 'Đổi tên góc nhìn', () => { views.editing = view.id; renderViews(); }));
+    tools.appendChild(button('Xóa', 'Xóa góc nhìn này khỏi model (Ctrl+Z trong SketchUp để lấy lại)', () => removeView(view.id), 'rd-item-del'));
+    li.appendChild(tools);
+    return li;
+  }
+
+  function pageItem(page) {
+    const li = document.createElement('li');
+    li.className = 'rd-item';
+    li.dataset.id = page.id;
+    const btn = button(page.name, page.camera ? 'Nhảy tới góc nhìn của Scene này' : 'Scene này không lưu vị trí camera', () => goToPage(page), 'rd-item-name');
+    btn.disabled = !page.camera;
+    li.appendChild(btn);
+    return li;
+  }
+
+  function renderViews() {
+    if (!stage) return;
+    el['rd-saved'].replaceChildren(...views.saved.map(savedItem));
+    el['rd-pages'].replaceChildren(...views.pages.map(pageItem));
+    el['rd-saved-empty'].hidden = views.saved.length > 0;
+    el['rd-pages-empty'].hidden = views.pages.length > 0;
+    el['rd-pages-empty'].textContent = views.loaded ? 'Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.' : 'Đang đọc danh sách...';
+    el['rd-view-add'].disabled = views.pending || !hooks.saveViews;
   }
 
   function navSettingsChanged() {
@@ -420,12 +655,13 @@
   }
 
   function prepareMaterials(root) {
-    const anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const anisotropy = quality.anisotropy;
     root.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.castShadow = true;
       obj.receiveShadow = true;
       if (obj.material.map) obj.material.map.anisotropy = anisotropy;
+      if (!quality.shadows) obj.material.needsUpdate = true; // vật liệu mới dựng đúng theo bóng đổ đang tắt
       if (obj.material.transparent) obj.material.depthWrite = false; // vật trong suốt không che vật phía sau
     });
   }
@@ -486,9 +722,15 @@
 
   function applySketchupCamera() {
     const cam = sketchupCamera; // bỏ qua cam.up: điều hướng luôn giữ trục đứng như D5
-    camera.fov = verticalFov(cam, camera.aspect);
+    applyCamera(cam.eye, cam.target, verticalFov(cam, camera.aspect), null);
+  }
+
+  // Đặt camera (tọa độ khung render). fov: góc theo chiều dọc. twoPoint: true / false đổi phép chiếu, null giữ nguyên.
+  function applyCamera(eye, target, fov, twoPoint) {
+    camera.fov = THREE.MathUtils.clamp(fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
+    if (twoPoint !== null && twoPoint !== undefined && !!twoPoint !== nav.state.twoPoint) nav.setTwoPoint(!!twoPoint);
     updateClipping();
-    nav.lookAt(new THREE.Vector3().fromArray(cam.eye), new THREE.Vector3().fromArray(cam.target));
+    nav.lookAt(new THREE.Vector3().fromArray(eye), new THREE.Vector3().fromArray(target));
     syncPanel();
     dirty = true;
   }
@@ -539,7 +781,8 @@
       ['Khung hình / giây', fps.value || '–'],
       ['Đọc model (Ruby)', stats.export_ms + ' ms'],
       ['Nạp khung render', stats.load_ms + ' ms'],
-      ['Dung lượng GLB', (stats.bytes / 1048576).toFixed(1) + ' MB']
+      ['Dung lượng GLB', (stats.bytes / 1048576).toFixed(1) + ' MB'],
+      ['Chất lượng', quality ? VGDRenderQuality.LABELS[quality.level] : '–']
     ];
     el['render-stats'].innerHTML = rows.map((row) => '<dt>' + row[0] + '</dt><dd>' + row[1] + '</dd>').join('');
   }
@@ -618,6 +861,26 @@
       sketchupCamera = cam;
       if (stage) applySketchupCamera();
     },
+    // Danh sách góc nhìn từ Ruby: {pages, saved, message?, error?}. Gửi sau mỗi lần nạp đủ model, lưu, Scene đổi.
+    onViews: function (data) {
+      const d = data || {};
+      views.pages = VGDRenderViews.pages(d.pages);
+      views.saved = VGDRenderViews.normalize(d.saved);
+      views.loaded = true;
+      views.pending = false;
+      if (views.editing && !VGDRenderViews.find(views.saved, views.editing)) views.editing = null;
+      if (!stage) return;
+      // Đang gõ tên mà Scene SketchUp đổi: giữ ô đang gõ, chỉ vẽ lại Scene.
+      if (views.editing && !d.message && !d.error) {
+        el['rd-pages'].replaceChildren(...views.pages.map(pageItem));
+        el['rd-pages-empty'].hidden = views.pages.length > 0;
+        el['rd-pages-empty'].textContent = 'Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.';
+      } else {
+        renderViews();
+      }
+      if (d.error) setMsg(d.error, true);
+      else if (d.message) setMsg(d.message);
+    },
     onError: function (message) {
       incoming = null;
       setLoading('');
@@ -651,7 +914,12 @@
           lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
         nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
         exposure: renderer.toneMappingExposure,
-        panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden }
+        panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden,
+          tab: el['rd-pane-views'].hidden ? 'camera' : 'views' },
+        quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+          shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
+        views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point })),
+          pending: views.pending, editing: views.editing }
       };
     },
     // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.

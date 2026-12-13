@@ -1,10 +1,10 @@
-# VGD Render 0.20.0-beta.5
+# VGD Render 0.20.0-beta.6
 
 Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render) kiêm **sơ đồ lắp ráp**. Đổi tên từ VGD Diagram ở 0.20.0-beta.2: mọi tính năng của Diagram giữ nguyên. Vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.20.0-beta.5, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0 của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.6, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0 và một phần giai đoạn 1 của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Từ VGD Diagram chuyển sang:** gỡ VGD Diagram trong Extension Manager rồi cài VGD Render. **Không đọc dữ liệu của Diagram:** model đã làm bằng Diagram mở bằng VGD Render không còn thứ tự lắp, timeline, scene, clip, môi trường (dữ liệu nay lưu ở mục `VGD_Render`, `VGD_RenderPhasing`); cỡ cửa sổ và thiết lập giao diện về mặc định.
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
@@ -17,7 +17,7 @@ Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render
 - **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
-- **Hai chế độ như D5:** mở cửa sổ là **Render** chiếm cả cửa sổ (nút **Render | Sơ đồ lắp ráp** giữa thanh tiêu đề; cửa sổ nhớ chế độ lần trước). Render đọc **toàn bộ model đang thấy** (không cần chọn) thành GLB: ánh sáng vật lý, tone mapping ACES, phản chiếu môi trường, bóng mặt trời, vật liệu và texture SketchUp; cấu kiện giống nhau vẽ chung (instancing). Thanh công cụ trên: Làm mới, LiveSync, Theo góc SketchUp, kiểu di chuyển **Tự do / Đi bộ**, Vừa khung, Góc SketchUp, Thông số (bảng đo tốc độ), Bảng (cột phải). Cột phải tab **Camera**: phối cảnh / **2 điểm tụ** (F8, P), góc nhìn 15–120°, **phơi sáng** ±3 EV, **mặt cắt gần** 0–20 m, tốc độ 1–200, tầm mắt Đi bộ 0,8–2,5 m, tốc độ chuột (nhớ cho lần sau, trừ góc nhìn). Điều hướng như D5: chuột giữa xoay quanh điểm dưới con trỏ, Shift + chuột giữa dời, cuộn tiến / lùi về con trỏ, chuột phải nhìn quanh, W A S D Q E di chuyển (Shift nhanh, Space chậm), chuột phải + cuộn đổi tốc độ; Đi bộ bám sàn, bước lên bậc ≤ 0,4 m, tường chặn. **Sơ đồ lắp ráp** là bố cục cũ (cây, thứ tự lắp, timeline, xuất ảnh / video), không đổi. Chưa có đèn, chỉnh vật liệu, Scene, xuất ảnh render.
+- **Hai chế độ như D5:** mở cửa sổ là **Render** chiếm cả cửa sổ (nút **Render | Sơ đồ lắp ráp** giữa thanh tiêu đề; cửa sổ nhớ chế độ lần trước). Render đọc **toàn bộ model đang thấy** (không cần chọn) thành GLB: ánh sáng vật lý, tone mapping ACES, phản chiếu môi trường, bóng mặt trời, vật liệu và texture SketchUp; cấu kiện giống nhau vẽ chung (instancing). Thanh công cụ trên: Làm mới, LiveSync, Theo góc SketchUp, kiểu di chuyển **Tự do / Đi bộ**, Vừa khung, Góc SketchUp, Thông số (bảng đo tốc độ), Bảng (cột phải), mức chất lượng **Thấp / Vừa / Cao**. Cột phải tab **Camera**: phối cảnh / **2 điểm tụ** (F8, P), góc nhìn 15–120°, **phơi sáng** ±3 EV, **mặt cắt gần** 0–20 m, tốc độ 1–200, tầm mắt Đi bộ 0,8–2,5 m, tốc độ chuột (nhớ cho lần sau, trừ góc nhìn). Điều hướng như D5: chuột giữa xoay quanh điểm dưới con trỏ, Shift + chuột giữa dời, cuộn tiến / lùi về con trỏ, chuột phải nhìn quanh, W A S D Q E di chuyển (Shift nhanh, Space chậm), chuột phải + cuộn đổi tốc độ; Đi bộ bám sàn, bước lên bậc ≤ 0,4 m, tường chặn. **Sơ đồ lắp ráp** là bố cục cũ (cây, thứ tự lắp, timeline, xuất ảnh / video), không đổi. Tab **Góc nhìn**: Scene của SketchUp (bấm để nhảy tới) và góc nhìn tự lưu trong Render (lưu vào model, Ctrl+Z được). Chưa có đèn, chỉnh vật liệu, xuất ảnh render.
 - **LiveSync (như bộ nút đồng bộ của D5):** toolbar VGD RND có thêm 3 nút: **Đồng bộ sang Render** (gửi phần vừa đổi ngay; cửa sổ đang đóng thì mở thẳng vào Render), **LiveSync** (bật / tắt tự cập nhật, mặc định bật) và **Đồng bộ góc nhìn** (khung render đi theo camera SketchUp, mặc định tắt). Sửa, thêm, xóa, dời, tô vật liệu, đổi màu vật liệu, ẩn tag trong SketchUp thì khoảng 0,4 giây sau khung render cập nhật; chỉ gửi hình đã đổi, vị trí các bản đặt gửi lại mỗi lần, góc nhìn đang xem giữ nguyên. Hai nút LiveSync / Theo góc SketchUp cũng có trong khung render. Đang ở sơ đồ thì không gửi, bật lại Render thì gửi phần đã đổi.
 - **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip, môi trường lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
 
@@ -77,10 +77,12 @@ ruby dev/test_phasing.rb
 ruby dev/test_mp4.rb
 ruby dev/test_render_export.rb
 ruby dev/test_live_sync.rb
+ruby dev/test_render_views.rb
 node dev/test_anim.cjs
 node dev/test_shots.cjs
 node dev/test_scenes.cjs
 node dev/test_mp4mux.cjs
+node dev/test_render_views.cjs
 node dev/test_ui.cjs
 node dev/test_render_ui.cjs
 node dev/test_compat.cjs   # cần: cd dev/three_bundle && npm ci
@@ -94,6 +96,15 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.6 (tab Góc nhìn và mức chất lượng, tiếp giai đoạn 1).** Thay đổi so với 0.20.0-beta.5.
+
+- **Tab Góc nhìn** ở cột phải khung Render (cạnh tab Camera, nhớ tab đang mở):
+  - **Scene của SketchUp:** danh sách Scene theo thứ tự trong model, bấm là khung render nhảy tới góc của Scene đó (góc mở đổi theo chiều dọc như Góc SketchUp, giữ kiểu phối cảnh đang chọn). Scene không lưu vị trí camera thì mờ. Thêm, xóa, đổi tên, cập nhật Scene trong SketchUp thì danh sách tự đổi (khoảng 0,3 giây sau, chỉ khi đang ở Render). Chỉ đọc: không tạo, không sửa Scene của SketchUp.
+  - **Góc nhìn đã lưu:** nút **Lưu góc nhìn hiện tại** lưu vị trí, hướng, góc nhìn và 2 điểm tụ của khung render (tên tự đặt "Góc nhìn N"). Mỗi góc có **Cập nhật** (thay bằng góc đang xem, giữ tên), **Đổi tên** (Enter lưu, Esc bỏ), **Xóa**; bấm tên là nhảy tới. Lưu vào model (mục `VGD_Render`, khóa `render_views`), mỗi lần lưu / đổi tên / xóa là một thao tác **Ctrl+Z được** trong SketchUp. Tối đa 200 góc, tên tối đa 60 ký tự. Model mở bằng bản cũ hơn thì bỏ qua dữ liệu này.
+- **Mức chất lượng Thấp / Vừa / Cao** trên thanh công cụ Render (nhớ cho lần sau, mặc định **Cao** = như beta.5). Thấp: độ phân giải 0,75, tắt bóng đổ. Vừa: độ phân giải thường, bóng 2048. Cao: độ phân giải tới 2 lần, bóng 4096, vân vật liệu nhìn nghiêng nét nhất. Bảng Thông số có dòng Chất lượng.
+- Mới: `core/render_views.rb`, `anim/render_views.js`, `anim/render_quality.js`; LiveSync theo dõi thêm danh sách Scene (`PagesObserver`). Test mới `dev/test_render_views.rb`, `dev/test_render_views.cjs`.
+- `dev/test_render_ui.cjs` có thêm phần tab Góc nhìn và chất lượng nhưng chưa chạy được ở máy dựng bản này (không có Chromium); chưa thử trong SketchUp thật (nhất là báo khi bấm Update Scene).
 
 **0.20.0-beta.5 (bộ icon và logo theo bộ icon chung VGD).** Thay đổi so với 0.20.0-beta.4.
 
