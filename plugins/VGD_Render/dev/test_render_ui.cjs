@@ -436,6 +436,40 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
                       { list: matList, key: otherKey, seq: wbCall.seq });
   check('Ruby ghi xong: hiện lời báo, nút tắt (không còn màu / ảnh màu để ghi)',
         (await page.locator('#render-msg').textContent()).includes('Đã ghi vào vật liệu SketchUp') && await page.locator('#rd-mat-writeback').isDisabled());
+  // Thư viện CC0 (0.20.0-beta.10): Ruby tìm và tải, giao diện hiện kết quả, ghép ảnh từng đoạn rồi gán như ảnh tự chọn.
+  const libCall = (name) => page.evaluate((n) => { const c = window.__calls.filter((x) => x.name === n).pop(); return c ? JSON.parse(c.args[0]) : null; }, name);
+  await page.locator('#rd-lib-q').fill('oak');
+  await page.locator('#rd-lib-search').click();
+  const ls = await libCall('render_library_search');
+  check('thư viện: bấm Tìm gửi Ruby nguồn, từ khóa, trang, seq', ls && ls.source === 'polyhaven' && ls.query === 'oak' && ls.page === 0 && ls.seq > 0 &&
+        await page.locator('#rd-lib-search').isDisabled());
+  await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq - 1, items: [{ id: 'cu', name: 'Cũ', thumb: '' }], more: false }), ls.seq);
+  await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq, items: [{ id: 'oak', name: 'Oak', thumb: '' }, { id: 'oak2', name: 'Oak 2', thumb: '' }], more: true }), ls.seq);
+  check('thư viện: bỏ kết quả cũ (seq lệch), hiện 2 kết quả và nút Xem thêm', (await page.locator('#rd-lib-list li').count()) === 2 &&
+        await page.locator('#rd-lib-more').isVisible() && (await page.locator('#rd-lib-status').textContent()).includes('2 kết quả'));
+  await page.locator('#rd-lib-list li').first().locator('button').click();
+  const lg = await libCall('render_library_get');
+  check('thư viện: bấm Gán gửi Ruby mã vật liệu, nút chờ tải', lg && lg.id === 'oak' && lg.source === 'polyhaven' && lg.seq > ls.seq &&
+        (await page.locator('#rd-lib-list li').first().locator('button').textContent()) === 'Đang tải...');
+  const urlLib = 'data:image/png;base64,' + pngBuffer(4, 4, [150, 100, 60]).toString('base64');
+  const urlNor = 'data:image/png;base64,' + pngBuffer(4, 4, [128, 128, 255]).toString('base64');
+  const savesBefore = await calls(page, 'render_material_save');
+  await page.evaluate(({ seq, a, b }) => {
+    VGD.onRenderLibraryFile({ seq: seq, index: 0, count: 2, name: 'oak_diff_1k.jpg', data: a.slice(0, 30), done: false });
+    VGD.onRenderLibraryFile({ seq: seq, index: 0, count: 2, name: 'oak_diff_1k.jpg', data: a.slice(30), done: true });
+    VGD.onRenderLibraryFile({ seq: seq, index: 1, count: 2, name: 'oak_nor_gl_1k.png', data: b, done: true });
+  }, { seq: lg.seq, a: urlLib, b: urlNor });
+  await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_material_save').length > n, savesBefore, { timeout: 10000 });
+  const lsave = await matSave();
+  check('thư viện: đủ ảnh thì gán cho vật liệu đang chọn (Màu và Normal theo tên file), báo nguồn CC0',
+        lsave.key === otherKey && lsave.settings.maps.color && lsave.settings.maps.normal &&
+        (await page.locator('#render-msg').textContent()).includes('Poly Haven, CC0') &&
+        (await page.locator('#rd-lib-list li').first().locator('button').textContent()) === 'Gán');
+  await page.locator('#rd-lib-list li').nth(1).locator('button').click();
+  const lg2 = await libCall('render_library_get');
+  await page.evaluate((seq) => VGD.onRenderLibraryFile({ seq: seq, error: 'Không tải được vật liệu: HTTP 404.' }), lg2.seq);
+  check('thư viện: tải lỗi thì báo lỗi, nút Gán bật lại', (await page.locator('#rd-lib-status').textContent()).includes('HTTP 404') &&
+        await page.locator('#rd-lib-list li').nth(1).locator('button').isEnabled());
   await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, images: [], seq: 99 }), matList);
   mv = (await state(page)).materials;
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);

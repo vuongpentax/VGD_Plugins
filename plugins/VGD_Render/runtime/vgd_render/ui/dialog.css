@@ -475,6 +475,13 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .rd-list:empty{display:none}
 .rd-hint{margin:6px 0 0;color:var(--vgd-muted);font-size:11px}
+.rd-lib-bar{display:flex;gap:4px;align-items:center;margin-top:6px}
+.rd-lib-bar input{flex:1;min-width:0}
+.rd-lib-bar .rd-reset{margin-top:0}
+.rd-lib-item{display:flex;align-items:center;gap:6px;padding:2px 0}
+.rd-lib-thumb{width:36px;height:36px;border-radius:4px;object-fit:cover;background:var(--vgd-border, #ddd);flex:none}
+.rd-lib-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.rd-lib-item .rd-reset{margin-top:0}
 .rd-hint[hidden]{display:none}
 .rd-item{display:flex;flex-direction:column;gap:2px;padding:2px 0;border-bottom:1px solid var(--vgd-border)}
 .rd-item:last-child{border-bottom:0}

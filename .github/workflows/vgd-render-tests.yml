@@ -45,6 +45,7 @@ jobs:
           ruby dev/test_live_sync.rb
           ruby dev/test_render_views.rb
           ruby dev/test_render_materials.rb
+          ruby dev/test_render_library.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 

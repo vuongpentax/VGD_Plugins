@@ -46,6 +46,9 @@
   // Vật liệu three.js theo thiết lập (MeshPhysicalMaterial), theo uuid của vật liệu gốc từ GLB. Vật liệu gốc giữ nguyên
   // (LiveSync dùng lại) để "Về như SketchUp" trả lại được.
   let physByBase = new Map();
+  // Thư viện CC0 (từ 0.20.0-beta.10): Ruby tìm và tải (render_library.rb), giao diện chỉ hiện kết quả và gán ảnh qua
+  // addMapFiles như ảnh người dùng chọn. seq: chỉ nhận kết quả của lần bấm cuối; parts: ảnh đang nhận theo từng đoạn.
+  const lib = { seq: 0, source: 'polyhaven', query: '', page: 0, items: [], more: false, busy: false, getting: null, files: [], parts: '' };
   let pickStart = null; // nhấn chuột trái trên khung (bấm không kéo = chọn vật liệu)
   // Ảnh PBR (từ 0.20.0-beta.8): data URL theo id (người dùng chọn, hoặc xin Ruby ảnh đã lưu trong model), đoạn đang nhận,
   // texture gốc (cạnh dài ≤ MAP_MAX). stored: id ảnh Ruby đã có trong model (ảnh khác phải gửi lên trước khi lưu).
@@ -163,6 +166,15 @@
       '<ul id="rd-mat-list" class="rd-list" aria-label="Vật liệu trong model"></ul>' +
       '<p id="rd-mat-empty" class="rd-hint">Đang đọc danh sách...</p>' +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Thư viện vật liệu (CC0, miễn phí)</span>' +
+      '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
+      '<option value="ambientcg">ambientCG</option></select>' +
+      '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
+      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
+      '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
+      '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
+      '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
+      '</div>' +
       '</div>' +
       '</aside>' +
       '</div>';
@@ -171,7 +183,8 @@
       'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
       'rd-tab-camera', 'rd-tab-views', 'rd-pane-camera', 'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
       'rd-pages-empty', 'rd-tab-mats', 'rd-pane-mats', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
-      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
+      'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -243,6 +256,10 @@
       hooks.writebackMaterial(mats.selected, mats.seq);
       setMsg('Đang ghi vào vật liệu SketchUp...', false);
     });
+    el['rd-lib-search'].addEventListener('click', () => librarySearch(0));
+    el['rd-lib-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') librarySearch(0); });
+    el['rd-lib-source'].addEventListener('change', () => librarySearch(0));
+    el['rd-lib-more'].addEventListener('click', () => librarySearch(lib.page + 1));
     el['rd-mat-files'].addEventListener('change', () => {
       const files = Array.prototype.slice.call(el['rd-mat-files'].files || []);
       el['rd-mat-files'].value = '';
@@ -746,9 +763,7 @@
   // Ảnh người dùng chọn: thu về cạnh dài ≤ MAP_MAX. Ảnh PNG có điểm trong suốt giữ PNG (lá cây cần kênh trong suốt),
   // còn lại JPEG cho nhẹ (ảnh lưu trong model).
   function readMapImage(file, done) {
-    const reader = new FileReader();
-    reader.onerror = () => done(null);
-    reader.onload = () => {
+    const start = (src) => {
       const image = new Image();
       image.onerror = () => done(null);
       image.onload = () => {
@@ -765,8 +780,15 @@
         }
         done(alpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92));
       };
-      image.src = reader.result;
+      image.src = src;
     };
+    if (file.url) {
+      start(file.url); // ảnh thư viện: data URL Ruby gửi
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => done(null);
+    reader.onload = () => start(reader.result);
     reader.readAsDataURL(file);
   }
 
@@ -776,7 +798,7 @@
 
   // Thêm ảnh cho vật liệu đang chọn: slot null = nhận ô theo tên file (bộ ảnh PBR), không thì gán vào ô đó. Vật liệu chưa
   // có mẫu thì lấy mẫu Chung.
-  function addMapFiles(files, slot) {
+  function addMapFiles(files, slot, source) {
     const key = mats.selected;
     if (!key) return;
     const found = slot ? { slots: {}, normalDx: undefined, unknown: [] } : VGDRenderMaterials.detectSlots(files.map((f) => f.name));
@@ -819,7 +841,7 @@
         const notes = [];
         if (skipped.length) notes.push('bỏ qua ' + skipped.join(', ') + ' (không nhận ra)');
         if (failed) notes.push(failed + ' ảnh không đọc được');
-        setMsg('Đã gán ảnh: ' + names + (notes.length ? '; ' + notes.join('; ') : '') + '.', notes.length > 0);
+        setMsg('Đã gán ảnh: ' + names + (source ? ' (' + source + ')' : '') + (notes.length ? '; ' + notes.join('; ') : '') + '.', notes.length > 0);
       });
     });
   }
@@ -835,6 +857,67 @@
     patch[slot] = null;
     const r = VGDRenderMaterials.setMaps(effective(key), patch);
     if (r.ok) commitMaterial(key, r.settings);
+  }
+
+  const LIB_NAMES = { polyhaven: 'Poly Haven', ambientcg: 'ambientCG' };
+
+  function librarySearch(page) {
+    if (!hooks.librarySearch) return;
+    lib.seq += 1;
+    lib.source = el['rd-lib-source'].value;
+    lib.query = el['rd-lib-q'].value.trim();
+    lib.page = page;
+    if (!page) lib.items = [];
+    lib.busy = true;
+    lib.getting = null;
+    el['rd-lib-status'].textContent = 'Đang tìm trên ' + LIB_NAMES[lib.source] + '...';
+    renderLibrary();
+    hooks.librarySearch({ seq: lib.seq, source: lib.source, query: lib.query, page: page });
+  }
+
+  function libraryGet(item) {
+    if (!mats.selected) {
+      setMsg('Chọn vật liệu trước (bấm lên vật thể hoặc chọn trong danh sách) rồi bấm Gán.', true);
+      return;
+    }
+    if (!hooks.libraryGet) return;
+    lib.seq += 1;
+    lib.getting = { id: item.id, name: item.name, key: mats.selected };
+    lib.files = [];
+    lib.parts = '';
+    el['rd-lib-status'].textContent = 'Đang tải ' + item.name + ' (' + LIB_NAMES[lib.source] + ')...';
+    renderLibrary();
+    hooks.libraryGet({ seq: lib.seq, source: lib.source, id: item.id, zip: item.zip || null });
+  }
+
+  function renderLibrary() {
+    const list = el['rd-lib-list'];
+    list.textContent = '';
+    lib.items.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-lib-item';
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-lib-thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      if (/^https:\/\//.test(item.thumb || '')) thumb.src = item.thumb;
+      const name = document.createElement('span');
+      name.className = 'rd-lib-name';
+      name.textContent = item.name;
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rd-reset rd-lib-use';
+      use.textContent = lib.getting && lib.getting.id === item.id ? 'Đang tải...' : 'Gán';
+      use.disabled = !!lib.getting;
+      use.title = 'Tải bộ ảnh của ' + item.name + ' và gán cho vật liệu đang chọn';
+      use.addEventListener('click', () => libraryGet(item));
+      li.appendChild(thumb);
+      li.appendChild(name);
+      li.appendChild(use);
+      list.appendChild(li);
+    });
+    el['rd-lib-more'].hidden = !lib.more || lib.busy;
+    el['rd-lib-search'].disabled = lib.busy;
   }
 
   // Xem trước khi đang kéo thanh trượt / chọn màu: áp lên khung, chưa lưu (lưu khi nhả chuột).
@@ -1560,6 +1643,53 @@
       delete imgs.parts[id];
       delete imgs.requested[id];
       loadImage(id);
+    },
+    // Kết quả tìm thư viện: {seq, source, items [{id, name, thumb, zip?}], more} hoặc {seq, error}.
+    onLibrary: function (data) {
+      const d = data || {};
+      if (d.seq !== lib.seq || !stage) return;
+      lib.busy = false;
+      if (d.error) {
+        lib.more = false;
+        el['rd-lib-status'].textContent = String(d.error);
+      } else {
+        const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
+          .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || ''), zip: i.zip || null }));
+        lib.items = lib.items.concat(items);
+        lib.more = !!d.more;
+        el['rd-lib-status'].textContent = lib.items.length ? lib.items.length + ' kết quả từ ' + LIB_NAMES[lib.source] + ' (CC0).' :
+          'Không tìm thấy vật liệu nào.';
+      }
+      renderLibrary();
+    },
+    // Ảnh của vật liệu thư viện, từng đoạn: {seq, index, count, name, data, done} hoặc {seq, error}. Đủ ảnh thì gán cho
+    // vật liệu đã chọn lúc bấm Gán (nhận ô theo tên file).
+    onLibraryFile: function (data) {
+      const d = data || {};
+      if (d.seq !== lib.seq || !lib.getting || !stage) return;
+      const getting = lib.getting;
+      if (d.error) {
+        lib.getting = null;
+        el['rd-lib-status'].textContent = String(d.error);
+        setMsg(String(d.error), true);
+        renderLibrary();
+        return;
+      }
+      lib.parts += typeof d.data === 'string' ? d.data : '';
+      if (!d.done) return;
+      const match = /^data:(image\/(?:png|jpeg));base64,/.exec(lib.parts);
+      if (match) lib.files.push({ name: String(d.name), type: match[1], url: lib.parts });
+      lib.parts = '';
+      if (d.index < d.count - 1) return;
+      lib.getting = null;
+      el['rd-lib-status'].textContent = 'Đã tải ' + getting.name + '.';
+      renderLibrary();
+      if (mats.selected !== getting.key) {
+        mats.selected = getting.key;
+        renderMaterials();
+      }
+      if (lib.files.length) addMapFiles(lib.files, null, LIB_NAMES[lib.source] + ', CC0');
+      else setMsg('Không đọc được ảnh của ' + getting.name + '.', true);
     },
     onError: function (message) {
       incoming = null;

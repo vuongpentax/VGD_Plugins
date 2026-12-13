@@ -105,6 +105,8 @@ module VGD
         callback('render_image_part') { |json| receive_image_part(JSON.parse(json)) }
         callback('render_images') { |json| send_images(JSON.parse(json)['ids']) }
         callback('render_material_writeback') { |json| writeback_render_material(JSON.parse(json)) }
+        callback('render_library_search') { |json| library_search(JSON.parse(json)) }
+        callback('render_library_get') { |json| library_get(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -321,6 +323,113 @@ module VGD
         push_materials('seq' => seq, 'notice' => text + (notes.empty? ? '.' : "; #{notes.join('; ')}."))
       rescue StandardError => e
         push_materials('seq' => seq, 'error' => "Không ghi được vào vật liệu SketchUp: #{e.message}")
+      end
+
+      # ---- Thư viện vật liệu CC0 (core/render_library.rb): tìm và tải qua Sketchup::Http::Request (không chặn SketchUp).
+      # Kết quả gửi VGD.onRenderLibrary {seq, source, items, more | error}; bộ ảnh gửi VGD.onRenderLibraryFile từng đoạn
+      # {seq, index, count, name, data, done} (giao diện đọc như ảnh người dùng chọn) hoặc {seq, error}.
+      def library_search(data)
+        seq = data['seq']
+        source = data['source']
+        query = data['query'].to_s
+        page = data['page'].to_i
+        done = lambda do |result, error|
+          send_js('onRenderLibrary', { 'seq' => seq, 'source' => source }.merge(error ? { 'error' => error } : result))
+        end
+        if source == 'polyhaven' && @library_list
+          return done.call(RenderLibrary.parse_polyhaven_list(@library_list, query, page), nil)
+        end
+        http_get(RenderLibrary.list_url(source, query, page), RenderLibrary::LIST_MAX_BYTES) do |body, error|
+          next done.call(nil, error) if error
+          if source == 'polyhaven'
+            @library_list = body
+            done.call(RenderLibrary.parse_polyhaven_list(body, query, page), nil)
+          else
+            done.call(RenderLibrary.parse_ambientcg_list(body), nil)
+          end
+        end
+      rescue StandardError => e
+        send_js('onRenderLibrary', 'seq' => seq, 'source' => source, 'error' => e.message)
+      end
+
+      def library_get(data)
+        seq = data['seq']
+        source = data['source']
+        id = data['id'].to_s
+        fail_with = ->(message) { send_js('onRenderLibraryFile', 'seq' => seq, 'error' => "Không tải được vật liệu: #{message}") }
+        files = RenderLibrary.cached(source, id)
+        return send_library_files(seq, files) unless files.empty?
+        if source == 'polyhaven'
+          http_get(RenderLibrary.files_url(id), RenderLibrary::LIST_MAX_BYTES) do |body, error|
+            next fail_with.call(error) if error
+            begin
+              download_all(RenderLibrary.parse_polyhaven_files(body), []) do |got, err|
+                next fail_with.call(err) if err
+                send_library_files(seq, RenderLibrary.store(source, id, got))
+              end
+            rescue StandardError => e
+              fail_with.call(e.message)
+            end
+          end
+        elsif source == 'ambientcg'
+          zip = data['zip'].to_s
+          raise ArgumentError, 'địa chỉ tải không thuộc ambientCG.' unless RenderLibrary.allowed_url?(zip)
+          http_get(zip, RenderLibrary::FILE_MAX_BYTES) do |body, error|
+            next fail_with.call(error) if error
+            begin
+              images = RenderLibrary.zip_images(body)
+              raise ArgumentError, 'gói tải về không có ảnh.' if images.empty?
+              send_library_files(seq, RenderLibrary.store(source, id, images))
+            rescue StandardError => e
+              fail_with.call(e.message)
+            end
+          end
+        else
+          raise ArgumentError, 'nguồn thư viện không hợp lệ.'
+        end
+      rescue StandardError => e
+        fail_with.call(e.message)
+      end
+
+      # Tải lần lượt từng ảnh (Poly Haven): xong hết thì gọi khối với [{name, data}], lỗi thì dừng.
+      def download_all(list, got, &block)
+        return block.call(got, nil) if list.empty?
+        file = list.first
+        http_get(file['url'], RenderLibrary::FILE_MAX_BYTES) do |body, error|
+          next block.call(nil, error) if error
+          download_all(list.drop(1), got + [{ 'name' => file['name'], 'data' => body }], &block)
+        end
+      end
+
+      def send_library_files(seq, files)
+        files.each_with_index do |file, index|
+          url = RenderLibrary.data_url(file)
+          (0...url.size).step(RENDER_CHUNK) do |offset|
+            send_js('onRenderLibraryFile', 'seq' => seq, 'index' => index, 'count' => files.size, 'name' => file['name'],
+                                           'data' => url[offset, RENDER_CHUNK], 'done' => offset + RENDER_CHUNK >= url.size)
+          end
+        end
+      end
+
+      # GET bất đồng bộ; khối nhận (body, nil) hoặc (nil, lời báo). Chỉ máy chủ của thư viện.
+      def http_get(url, max_size, &block)
+        raise ArgumentError, 'địa chỉ không thuộc thư viện.' unless RenderLibrary.allowed_url?(url)
+        request = Sketchup::Http::Request.new(url, Sketchup::Http::GET)
+        request.headers = { 'User-Agent' => "VGD Render #{VERSION} (SketchUp plugin)" }
+        (@http_requests ||= []) << request # giữ tham chiếu tới khi xong (không bị dọn giữa chừng)
+        started = request.start do |_request, response|
+          @http_requests.delete(request)
+          code = response ? response.status_code.to_i : 0
+          body = response && response.body
+          if code == 200 && body && body.bytesize <= max_size
+            block.call(body.b, nil)
+          else
+            block.call(nil, code == 200 ? 'dữ liệu quá lớn.' : "máy chủ trả lỗi (HTTP #{code}). Kiểm tra mạng rồi thử lại.")
+          end
+        end
+        return if started
+        @http_requests.delete(request)
+        block.call(nil, 'SketchUp không gửi được yêu cầu tải.')
       end
 
       # Ảnh PBR gửi lên từng đoạn (như GLB gửi xuống) trước lần lưu thiết lập dùng nó: {id, data, done}. Chỉ giữ trong bộ nhớ

@@ -30,6 +30,7 @@ runtime_files = [
     'vgd_render/core/glb_writer.rb',
     'vgd_render/core/model_export.rb',
     'vgd_render/core/render_materials.rb',
+    'vgd_render/core/render_library.rb',
     'vgd_render/core/render_views.rb',
     'vgd_render/core/live_sync.rb',
     'vgd_render/ui/dialog.rb',

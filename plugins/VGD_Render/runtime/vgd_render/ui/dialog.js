@@ -6858,6 +6858,8 @@
           requestMaterials: function () { send('render_materials', {}); },
           saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); },
           writebackMaterial: function (key, seq) { send('render_material_writeback', { key: key, seq: seq }); },
+          librarySearch: function (data) { send('render_library_search', data); },
+          libraryGet: function (data) { send('render_library_get', data); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
@@ -6913,6 +6915,8 @@
     if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onViews(data);
   };
   window.VGD.onRenderImage = function (data) { if (window.VGDRender) window.VGDRender.onImage(data); };
+  window.VGD.onRenderLibrary = function (data) { if (window.VGDRender) window.VGDRender.onLibrary(data); };
+  window.VGD.onRenderLibraryFile = function (data) { if (window.VGDRender) window.VGDRender.onLibraryFile(data); };
   window.VGD.onRenderMaterials = function (data) {
     renderMaterials = { materials: data.materials, settings: data.settings, images: data.images }; // lỗi và số thứ tự chỉ dùng một lần
     if (window.VGDRender) window.VGDRender.onMaterials(data);
