@@ -41,6 +41,7 @@ jobs:
           ruby dev/test_formats.rb
           ruby dev/test_phasing.rb
           ruby dev/test_mp4.rb
+          ruby dev/test_render_export.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 
@@ -71,4 +72,6 @@ jobs:
         working-directory: plugins/VGD_Diagram
         env:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
-        run: node dev/test_ui.cjs
+        run: |
+          node dev/test_ui.cjs
+          node dev/test_render_ui.cjs

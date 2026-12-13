@@ -21,7 +21,7 @@ VGD::Diagram::Dialog.close if defined?(VGD::Diagram::Dialog)
 # Bỏ hằng số cũ để nạp lại đúng giá trị mới (tránh cảnh báo khi định nghĩa lại).
 VGD::Diagram.send(:remove_const, :VERSION) if VGD::Diagram.const_defined?(:VERSION, false)
 # Mp4Export có thể chưa tồn tại khi tải lại từ bản cũ hơn (chưa có file này): bỏ qua nếu chưa có.
-%i[Tree ModelIO Scene Phasing Mp4Export Dialog].each do |name|
+%i[Tree ModelIO Scene Phasing Mp4Export GlbWriter ModelExport Dialog].each do |name|
   next unless VGD::Diagram.const_defined?(name, false)
   mod = VGD::Diagram.const_get(name, false)
   mod.constants(false).each { |constant| mod.send(:remove_const, constant) }

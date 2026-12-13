@@ -16,8 +16,8 @@ Mã nằm trong `runtime/vgd_diagram/`, chia theo vai trò (từ 0.19.0-beta.26)
 runtime/vgd_diagram.rb          loader
 runtime/vgd_diagram/
 ├── main.rb  version.rb  code_files.rb  reload.rb     nạp, phiên bản, danh sách file, tải lại code
-├── core/    tree.rb  scene.rb  model_io.rb  phasing.rb  mp4_export.rb    Ruby: logic và đọc / ghi model
-├── ui/      dialog.rb  dialog.html  dialog.css  dialog.js  diagram.svg  vgd-theme/    hộp thoại và giao diện
+├── core/    tree.rb  scene.rb  model_io.rb  phasing.rb  mp4_export.rb  glb_writer.rb  model_export.rb    Ruby: logic và đọc / ghi model
+├── ui/      dialog.rb  dialog.html  dialog.css  dialog.js  render.js  diagram.svg  vgd-theme/    hộp thoại và giao diện
 ├── anim/    segments.js  timeline.js  scenes.js  shots.js  mp4mux.js  video_probe_worker.js    JS thuần (không DOM, test bằng node)
 ├── vendor/  three.bundle.js       thư viện ngoài (three.js r187 đã gom, dựng bằng dev/three_bundle/)
 └── ffmpeg/                        giấy phép ffmpeg (không còn file nhị phân)
@@ -34,6 +34,7 @@ Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào 
 - `ffmpeg/`: ffmpeg tối giản LGPL cho Windows (`win/ffmpeg.exe`) và macOS (`mac/ffmpeg`), `SHA256SUMS`, `LGPL_NOTICE.txt`, `COPYING.LGPLv2.1`. KHÔI PHỤC ở 0.19.0-beta.28 sau khi bỏ ở beta.25: máy thật của chủ dự án (SketchUp 2024, Chrome 112) không mã hóa được H.264 ở 2560 × 1440, kể cả 30 khung/giây (1080p 60 khung cũng bị từ chối), nên ffmpeg là đường dự phòng thật sự (chủ dự án đã xác nhận xuất được 1440p bằng ffmpeg trên máy đó), không bỏ lại nếu chưa có cách khác. CI dựng và ghi vào đây (`dev/ffmpeg/`, `.github/workflows/vgd-diagram-ffmpeg.yml`); không sửa tay file nhị phân. `dev/package.py` coi ffmpeg là tùy chọn (có đủ hai file nhị phân thì đóng gói và kiểm `SHA256SUMS`; chỉ có một trong hai thì báo lỗi).
 - `reload.rb`: đọc lại `code_files.rb` từ đĩa, kiểm tra cú pháp cả bộ file trước khi nạp lại (lỗi thì trả danh sách cũ, bản đang chạy giữ nguyên).
 - `vendor/three.bundle.js`: three.js r187 (MIT) + GLTFLoader, OrbitControls, RoomEnvironment gom thành MỘT file IIFE (biến toàn cục `THREE`), dịch về chrome88 (SketchUp 2022 / 2023 dùng Chromium 88; Chromium chặn ES module từ file://). Không sửa tay, không thay bằng CDN (plugin phải chạy khi không có mạng): đổi bản three.js thì sửa `dev/three_bundle/package.json` rồi `cd dev/three_bundle && npm ci && node build.mjs`. Từ 0.20.0 (r150 → r187) khung sơ đồ giữ đúng hình cũ: `THREE.ColorManagement.enabled = false`, mọi bộ vẽ của sơ đồ qua `keepLegacyLook` (ghi màu ra không đổi), độ sáng đèn nhân `LIGHT_SCALE` (π; số lưu trong model giữ nguyên), bóng mềm = `PCFShadowMap` với `shadow.radius` `SOFT_SHADOW_RADIUS` (r187 bỏ `PCFSoftShadowMap`).
+- Chế độ Render (từ 0.20.0, giai đoạn 0 kế hoạch VGD Render): `ui/render.js` CHỈ nạp khi bấm nút Render lần đầu (`loadRender` trong `dialog.js` chèn thẻ script), dựng `#render-stage` đè lên khung sơ đồ, bộ vẽ riêng (sRGB, ACES, RoomEnvironment). Không đụng biến của sơ đồ; API `window.VGDRender`, hook kiểm thử `VGD.__render()`. Ruby: callback `render_model` → `Dialog#send_render_model` đọc CẢ model đang thấy (`ModelExport`, không theo vùng chọn) thành GLB (`GlbWriter`, Ruby thuần), gửi base64 từng đoạn `RENDER_CHUNK` qua `VGD.onRenderBegin` / `onRenderChunk` / `onRenderEnd` (lỗi: `onRenderError`). Một mesh cho mỗi (định nghĩa, vật liệu kế thừa), node mang ma trận; ma trận gốc đổi inch → m và Z lên → Y lên. Bản giống nhau thành `InstancedMesh` (trừ bản lật gương).
 - `ui/vgd-theme/`: bản copy của `shared/vgd-theme`, đồng bộ bằng `tools/sync_vgd_theme.py`. Không sửa tay.
 - `.graphifyignore`: loại `vendor/` (three.js đã nén) khỏi đồ thị `graphify-out/`, để đồ thị chỉ còn mã của plugin.
 
@@ -52,6 +53,9 @@ Giữ quy tắc này khi thêm file: Ruby không phụ thuộc giao diện vào 
 - `node dev/test_shots.cjs`: làn Shot (`shots.js`: thao tác và nội suy camera), không cần trình duyệt.
 - `node dev/test_anim.cjs`: mô hình segment và bộ tính toán chuyển động (`segments.js`), không cần trình duyệt.
 - `node dev/test_ui.cjs`: giao diện, khung 3D, nhãn số (công tắc và 3 kiểu), đề xuất thứ tự, xuất ảnh, cụm, bước, quay video, bố cục (980×680, 720×560, 1280×800), theme sáng / tối và giải phóng WebGL trong Chromium (Playwright có sẵn; WebGL chạy bằng swiftshader).
+- `ruby dev/test_render_export.rb`: GLB và đọc model cho Render (`render_fake_sketchup.rb`, model mẫu `render_sample_model.rb`; `ruby dev/render_sample_model.rb out.glb [số ghế] [số thanh]` tạo GLB mẫu để đo).
+- `node dev/test_render_ui.cjs [thư mục ảnh]`: chế độ Render trong Chromium (nạp lười, từng đoạn, instancing, nút, lỗi, nạp lại). Cần Ruby để tạo GLB mẫu.
+- `node dev/test_compat.cjs`: `render.js`, `dialog.js`, `dialog.css`, `three.bundle.js` không dùng cú pháp mới hơn Chromium 88 (cần `cd dev/three_bundle && npm ci`).
 - `ruby tests/test_vgd_conventions.rb` (từ gốc repo) sau khi đổi tên, menu, toolbar.
 - CI: `.github/workflows/vgd-diagram-tests.yml` chạy các lệnh trên (Playwright 1.63.0; `test_ui.cjs` nhận `VGD_PLAYWRIGHT_MODULE`). CI không thay thế kiểm tra trong SketchUp thật.
 

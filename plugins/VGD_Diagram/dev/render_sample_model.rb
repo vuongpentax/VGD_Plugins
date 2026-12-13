@@ -1,11 +1,12 @@
 # encoding: UTF-8
-# Model mẫu dựng bằng SketchUp giả lập (fake_sketchup.rb), dùng cho test xuất GLB và test giao diện.
-# Chạy riêng để ghi file GLB: ruby dev/sample_model.rb <đường dẫn.glb> [số bản ghế] [số mặt mỗi ghế]
+# Model mẫu dựng bằng SketchUp giả lập (render_fake_sketchup.rb), dùng cho test xuất GLB và test giao diện.
+# Chạy riêng để ghi file GLB: ruby dev/render_sample_model.rb <đường dẫn.glb> [số bản ghế] [số mặt mỗi ghế]
 require 'zlib'
 require 'json'
-require_relative 'fake_sketchup'
-require_relative '../runtime/vgd_render/core/glb_writer'
-require_relative '../runtime/vgd_render/core/model_export'
+require_relative 'render_fake_sketchup'
+require_relative '../runtime/vgd_diagram/core/model_io'
+require_relative '../runtime/vgd_diagram/core/glb_writer'
+require_relative '../runtime/vgd_diagram/core/model_export'
 
 module SampleModel
   module_function
@@ -59,8 +60,8 @@ module SampleModel
   end
 
   def glb(model)
-    data, stats = VGD::Render::ModelExport.build(model)
-    [VGD::Render::GlbWriter.build(**data), stats]
+    data, stats = VGD::Diagram::ModelExport.build(model)
+    [VGD::Diagram::GlbWriter.build(**data), stats]
   end
 end
 
@@ -68,7 +69,7 @@ if $PROGRAM_NAME == __FILE__
   path = ARGV[0] or abort('Cần đường dẫn file .glb')
   bytes, stats = SampleModel.glb(SampleModel.build(chairs: (ARGV[1] || 12).to_i, strips: (ARGV[2] || 0).to_i))
   File.binwrite(path, bytes)
-  camera = VGD::Render::ModelExport.camera(Sketchup::Model.new.active_view)
+  camera = VGD::Diagram::ModelExport.camera(Sketchup::Model.new.active_view)
   File.write(path.sub(/\.glb\z/, '.json'), JSON.generate('stats' => stats.merge('bytes' => bytes.bytesize, 'export_ms' => 0), 'camera' => camera))
   puts JSON.generate(stats)
 end

@@ -1,8 +1,8 @@
 # encoding: UTF-8
-# Xuất model sang GLB (model_export.rb + glb_writer.rb) bằng SketchUp giả lập.
-# Chạy từ plugins/VGD_Render: ruby dev/test_export.rb
+# Xuất model sang GLB (chế độ Render: model_export.rb + glb_writer.rb) bằng SketchUp giả lập.
+# Chạy từ plugins/VGD_Diagram: ruby dev/test_render_export.rb
 require 'json'
-require_relative 'sample_model'
+require_relative 'render_sample_model'
 
 $pass = 0
 $fail = []
@@ -59,9 +59,9 @@ check 'thống kê: 16 bản đặt (12 ghế + đỏ + gương + bàn + kính),
 
 # --- Đơn vị và trục
 root = gltf['nodes'][gltf['scenes'][0]['nodes'][0]]
-check 'node gốc đổi inch -> mét và Z lên -> Y lên', root['matrix'] == VGD::Render::ModelExport::ROOT_MATRIX
+check 'node gốc đổi inch -> mét và Z lên -> Y lên', root['matrix'] == VGD::Diagram::ModelExport::ROOT_MATRIX
 check 'đổi tọa độ camera: SketchUp (x, y, z) inch -> (x, z, -y) mét',
-      VGD::Render::ModelExport.to_render(Geom::Point3d.new(100, 200, 10)).map { |v| v.round(4) } == [2.54, 0.254, -5.08]
+      VGD::Diagram::ModelExport.to_render(Geom::Point3d.new(100, 200, 10)).map { |v| v.round(4) } == [2.54, 0.254, -5.08]
 
 # --- UV có cho mọi mặt; texture chỉ khi có ảnh
 prims = gltf['meshes'].flat_map { |m| m['primitives'] }
@@ -84,7 +84,7 @@ check 'ảnh trong BIN đúng byte PNG', glb[:bin][img_view['byteOffset'], 8] ==
 table_faces = model.entities.find { |e| e.is_a?(Sketchup::Group) && e.definition.name == 'Bàn' }.definition.entities.to_a
 check 'mặt có texture: lấy UV của SketchUp (cờ UV mặt trước)', table_faces.all? { |f| f.mesh_calls.last & 1 == 1 }
 check 'mặt không texture: không xin UV của SketchUp', model.entities.first.mesh_calls.last & 3 == 0
-check 'texture UV: v lật cho glTF (1 - v)', VGD::Render::ModelExport.send(:texture_uv, Sketchup::PolygonMesh.new([[10, 20, 0]], nil), 1, false) == [1.0, -1.0]
+check 'texture UV: v lật cho glTF (1 - v)', VGD::Diagram::ModelExport.send(:texture_uv, Sketchup::PolygonMesh.new([[10, 20, 0]], nil), 1, false) == [1.0, -1.0]
 
 # --- Màu và trong suốt
 stone = gltf['materials'].find { |m| m['name'] == 'Sàn' }
@@ -94,11 +94,11 @@ check 'vật liệu trong suốt: alphaMode BLEND, alpha 0,35', glass['alphaMode
 check 'mọi vật liệu vẽ hai mặt như SketchUp', gltf['materials'].all? { |m| m['doubleSided'] }
 
 # --- Chỉ số 16 bit / 32 bit
-small = VGD::Render::GlbWriter.build(meshes: [{ 'name' => 'a', 'primitives' => [{ 'material' => nil, 'positions' => [0, 0, 0, 1, 0, 0, 0, 1, 0], 'normals' => [], 'uvs' => [], 'indices' => [0, 1, 2] }] }],
+small = VGD::Diagram::GlbWriter.build(meshes: [{ 'name' => 'a', 'primitives' => [{ 'material' => nil, 'positions' => [0, 0, 0, 1, 0, 0, 0, 1, 0], 'normals' => [], 'uvs' => [], 'indices' => [0, 1, 2] }] }],
                                      nodes: [{ 'name' => 'n', 'matrix' => nil, 'mesh' => 0, 'children' => [] }], roots: [0], materials: [])
 check 'mesh nhỏ dùng chỉ số 16 bit', parse_glb(small)[:gltf]['accessors'].last['componentType'] == 5123
 many = 70_000
-big = VGD::Render::GlbWriter.build(meshes: [{ 'name' => 'b', 'primitives' => [{ 'material' => nil, 'positions' => [0.0] * (many * 3), 'normals' => [], 'uvs' => [], 'indices' => [0, 1, many - 1] }] }],
+big = VGD::Diagram::GlbWriter.build(meshes: [{ 'name' => 'b', 'primitives' => [{ 'material' => nil, 'positions' => [0.0] * (many * 3), 'normals' => [], 'uvs' => [], 'indices' => [0, 1, many - 1] }] }],
                                    nodes: [{ 'name' => 'n', 'matrix' => nil, 'mesh' => 0, 'children' => [] }], roots: [0], materials: [])
 check 'mesh trên 65.535 đỉnh dùng chỉ số 32 bit', parse_glb(big)[:gltf]['accessors'].last['componentType'] == 5125
 

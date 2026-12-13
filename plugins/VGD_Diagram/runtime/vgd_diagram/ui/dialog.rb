@@ -3,6 +3,8 @@ require 'base64'
 require 'fileutils'
 require_relative '../version'
 require_relative '../core/mp4_export'
+require_relative '../core/glb_writer'
+require_relative '../core/model_export'
 module VGD
   module Diagram
     module Dialog
@@ -13,7 +15,7 @@ module VGD
       end
 
       def busy?
-        @busy ? true : false
+        @busy || @render_busy ? true : false
       end
 
       def close
@@ -82,6 +84,7 @@ module VGD
         callback('mp4_frame') { |json| mp4_guard { mp4_frame(JSON.parse(json)) } }
         callback('mp4_encode') { mp4_guard { mp4_encode } }
         callback('mp4_cancel') { mp4_cancel }
+        callback('render_model') { send_render_model }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard }
         @dlg.show
@@ -127,6 +130,32 @@ module VGD
           size += text.bytesize
         end
         flush.call
+      end
+
+      RENDER_CHUNK = 2_000_000 # ký tự base64 mỗi lần execute_script (bội số của 4: giao diện giải mã riêng từng đoạn)
+
+      # Chế độ Render: đọc CẢ model đang mở (mọi thứ đang thấy, không theo phạm vi đã chọn của sơ đồ), ghi GLB và gửi
+      # sang giao diện từng đoạn base64 (HtmlDialog không có kênh nhị phân; trang mở bằng file:// nên JS không đọc được
+      # file tạm). Trong lúc gửi busy? đúng (chặn Tải lại code).
+      def send_render_model
+        return if @render_busy
+        @render_busy = true
+        begin
+          model = Sketchup.active_model
+          started = Time.now
+          data, stats = ModelExport.build(model)
+          glb = GlbWriter.build(**data)
+          stats['export_ms'] = ((Time.now - started) * 1000).round
+          stats['bytes'] = glb.bytesize
+          encoded = [glb].pack('m0')
+          send_js('onRenderBegin', 'stats' => stats, 'camera' => ModelExport.camera(model.active_view))
+          (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
+          send_js('onRenderEnd', {})
+        rescue StandardError => error
+          send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
+        ensure
+          @render_busy = false
+        end
       end
 
       def send_js(fn, data)

@@ -1,10 +1,10 @@
-# VGD Diagram 0.19.0-beta.50
+# VGD Diagram 0.20.0-beta.1
 
 Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.19.0-beta.50, chưa phát hành** (chưa có trong VGD Center). Bản phát hành dự kiến **0.19.0**, ghi chú ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.1, chưa phát hành** (chưa có trong VGD Center). Bản này xây trên 0.19.0-beta.50 và thêm chế độ **Render** (giai đoạn 0 của kế hoạch VGD Render). Ghi chú của 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
 
@@ -16,6 +16,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
 - **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
+- **Chế độ Render (bản thử, giai đoạn 0):** nút **Render** ở góc phải khung 3D. Bấm lần đầu mới tải phần render (`ui/render.js`), đọc **toàn bộ model đang thấy** (không cần chọn) thành GLB và hiện trong cùng khung: ánh sáng vật lý, tone mapping ACES, phản chiếu môi trường, bóng mặt trời, vật liệu và texture SketchUp. Cấu kiện giống nhau vẽ chung một lần (instancing). Bảng thông số (tam giác, lần vẽ, thời gian đọc và nạp, dung lượng) để đo tốc độ. Nút Làm mới (đọc lại model), Vừa khung, Góc SketchUp. Bấm Render lần nữa để về sơ đồ. Chưa có LiveSync, đèn, chỉnh vật liệu, xuất ảnh render.
 - **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip, môi trường lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
 
 ## Cách dùng
@@ -45,7 +46,7 @@ Plugin SketchUp vẽ **sơ đồ cây lắp ráp** của đối tượng (các c
 - Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
 - Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
 - Không giới hạn số tam giác: đọc hết mọi cấu kiện đang thấy (model rất lớn mở chậm hơn). Model trên 20.000 tam giác được gửi sang hộp thoại nhiều đợt.
-- Thư viện three.js r150.1 (MIT) nằm trong `runtime/vgd_diagram/vendor/`, không cần mạng.
+- Thư viện three.js r187 (MIT) nằm trong `runtime/vgd_diagram/vendor/three.bundle.js` (gom và dịch cho Chromium 88 bằng `dev/three_bundle/`), không cần mạng.
 
 ## Quy tắc gom và thứ tự (giả định cần xác nhận)
 
@@ -72,11 +73,14 @@ ruby dev/test_scene_send.rb
 ruby dev/test_formats.rb
 ruby dev/test_phasing.rb
 ruby dev/test_mp4.rb
+ruby dev/test_render_export.rb
 node dev/test_anim.cjs
 node dev/test_shots.cjs
 node dev/test_scenes.cjs
 node dev/test_mp4mux.cjs
 node dev/test_ui.cjs
+node dev/test_render_ui.cjs
+node dev/test_compat.cjs   # cần: cd dev/three_bundle && npm ci
 ```
 
 Đóng gói: `python dev/package.py` (tạo RBZ và SHA-256 trong `outputs/`, không commit).
@@ -87,6 +91,12 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.1 (chế độ Render, three.js r187).** Thay đổi so với 0.19.0-beta.50.
+
+- **Nâng three.js r150 lên r187** (bản gom `vendor/three.bundle.js` dịch cho Chromium 88 của SketchUp 2022 / 2023). Khung sơ đồ mặc định giữ y hệt hình cũ (so ảnh từng điểm ảnh: không khác). Khi bật vật liệu Môi trường (bóng, kim loại) và bóng mềm: vật liệu kim loại / bóng **sáng hơn một chút**, viền bóng mềm lọc hơi khác (khoảng 4% điểm ảnh khác).
+- **Chế độ Render** (nút Render ở khung 3D, chỉ tải khi bật): đọc cả model thành GLB, gửi từng đoạn, instancing, UV cho mọi mặt, góc nhìn SketchUp, bảng thông số tốc độ.
+- **Kiểm tra tự động:** `dev/test_render_export.rb` 29, `dev/test_render_ui.cjs` 23, `dev/test_compat.cjs` 4, `dev/test_ui.cjs` 862, `dev/test_reload.rb` 35. **Chưa xác minh trong SketchUp thật**, chưa đo tốc độ trên model thật.
 
 **0.19.0-beta.50 (sửa lỗi từ lần thử trong SketchUp 2024).** Thay đổi so với 0.19.0-beta.49.
 

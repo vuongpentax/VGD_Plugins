@@ -6801,6 +6801,56 @@
     updatePositions();
   });
 
+  // ---- Chế độ Render (kế hoạch render kiểu D5, giai đoạn 0). Bật lần đầu mới tải ui/render.js (người chỉ dùng sơ đồ
+  // không tải phần này); khung render phủ lên khung sơ đồ trong cùng cửa sổ, có bộ vẽ riêng. Ruby gửi model GLB qua
+  // onRenderBegin / onRenderChunk / onRenderEnd (Dialog#send_render_model).
+  var renderBtn = document.getElementById('render-btn');
+  var renderScriptLoading = false;
+
+  function setRenderMode(on) {
+    renderBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    document.querySelector('.view-stage').classList.toggle('rendering', on);
+    if (!on) {
+      if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.hide();
+      return;
+    }
+    loadRender(function () { window.VGDRender.show(); });
+  }
+
+  function loadRender(done) {
+    if (window.VGDRender) {
+      if (!window.VGDRender.mounted()) window.VGDRender.mount(document.querySelector('.view-stage'), function () { send('render_model'); });
+      done();
+      return;
+    }
+    if (renderScriptLoading) return;
+    renderScriptLoading = true;
+    var script = document.createElement('script');
+    script.src = 'render.js';
+    script.onload = function () {
+      renderScriptLoading = false;
+      if (renderBtn.getAttribute('aria-pressed') === 'true') loadRender(done);
+    };
+    script.onerror = function () {
+      renderScriptLoading = false;
+      setRenderMode(false);
+      setStatus('Không tải được phần Render (render.js).', true);
+    };
+    document.body.appendChild(script);
+  }
+
+  renderBtn.addEventListener('click', function () { setRenderMode(renderBtn.getAttribute('aria-pressed') !== 'true'); });
+  ['Begin', 'Chunk', 'End'].forEach(function (name) {
+    window.VGD['onRender' + name] = function (data) { if (window.VGDRender) window.VGDRender['on' + name](data); };
+  });
+  window.VGD.onRenderError = function (data) {
+    if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onError(data.message);
+    else setStatus(data.message, true);
+  };
+  window.VGD.__render = function () {
+    return { loaded: !!window.VGDRender, on: renderBtn.getAttribute('aria-pressed') === 'true', state: window.VGDRender && window.VGDRender.mounted() ? window.VGDRender.debug() : null };
+  };
+
   VGDTheme.start({ key: 'vgd.diagram.theme', button: document.getElementById('theme') });
   send('ready');
 })();
