@@ -62,18 +62,26 @@ module VGD
         defaults(type)
       end
 
-      # Thêm đèn tại điểm bấm trên khung render: point, normal theo hệ khung render (mét, Y hướng lên). Đèn chiếu theo
-      # pháp tuyến của mặt (trục -Z của bản đặt = normal), đặt ở mặt ngoài của model (cấp cao nhất). Trả về bản đặt.
+      # Thêm đèn tại điểm bấm trên khung render: point, normal theo hệ khung render (mét, Y hướng lên). Đổi về SketchUp
+      # rồi đặt như place_at.
       def place(model, type, point, normal)
-        raise ArgumentError, 'Loại đèn không hợp lệ.' unless TYPES.include?(type)
         p = vector3(point)
         n = vector3(normal)
+        raise ArgumentError, 'Vị trí đặt đèn không hợp lệ.' unless p && n
+        place_at(model, type, [p[0] / INCH_TO_M, -p[2] / INCH_TO_M, p[1] / INCH_TO_M], [n[0], -n[2], n[1]])
+      end
+
+      # Thêm đèn tại điểm trên mặt (inch, hệ SketchUp; công cụ Đặt đèn trong SketchUp dùng thẳng). Đèn chiếu theo pháp
+      # tuyến của mặt (trục -Z của bản đặt = normal), cách mặt OFFSET, đặt ở cấp ngoài cùng của model. Trả về bản đặt.
+      def place_at(model, type, point, normal)
+        raise ArgumentError, 'Loại đèn không hợp lệ.' unless TYPES.include?(type)
+        p = vector3(point.respond_to?(:to_a) ? point.to_a : point)
+        n = vector3(normal.respond_to?(:to_a) ? normal.to_a : normal)
         raise ArgumentError, 'Vị trí đặt đèn không hợp lệ.' unless p && n && n.map(&:abs).max > 1e-9
         length = Math.sqrt(n.sum { |v| v * v })
         n = n.map { |v| v / length }
-        at = p.zip(n).map { |a, b| a + b * OFFSET[type] }
-        origin = Geom::Point3d.new(at[0] / INCH_TO_M, -at[2] / INCH_TO_M, at[1] / INCH_TO_M)
-        zaxis = Geom::Vector3d.new(-n[0], n[2], -n[1]) # -normal đổi về trục SketchUp
+        origin = Geom::Point3d.new(*p.zip(n).map { |a, b| a + b * OFFSET[type] / INCH_TO_M })
+        zaxis = Geom::Vector3d.new(*n.map(&:-@))
         model.start_operation('VGD Render: thêm đèn', true)
         begin
           instance = model.entities.add_instance(definition(model, type), Geom::Transformation.new(origin, zaxis))

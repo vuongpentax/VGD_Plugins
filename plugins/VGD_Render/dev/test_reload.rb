@@ -158,8 +158,9 @@ check 'không có mục kiểm tra cập nhật', labels.none? { |label| label.t
 check 'toolbar được tạo đúng một lần', $toolbars == 1
 
 # Nút toolbar mở hộp thoại là nút bật / tắt (quy tắc chung của repo); mục menu chỉ mở.
-check 'toolbar có 4 nút: cửa sổ, Đồng bộ, LiveSync, Đồng bộ góc nhìn',
-      $toolbar_items.map(&:title) == ['VGD Render', 'Đồng bộ sang Render', 'LiveSync', 'Đồng bộ góc nhìn']
+check 'toolbar có 5 nút: cửa sổ, Đồng bộ, LiveSync, Đồng bộ góc nhìn, Đặt đèn',
+      $toolbar_items.map(&:title) == ['VGD Render', 'Đồng bộ sang Render', 'LiveSync', 'Đồng bộ góc nhìn', 'Đặt đèn'] &&
+      $items.any? { |_p, label, _b| label == 'Đặt đèn' }
 live_cmd = $toolbar_items[2]
 view_cmd = $toolbar_items[3]
 check 'LiveSync mặc định bật (nút hiện đã chọn), Đồng bộ góc nhìn mặc định tắt',

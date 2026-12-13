@@ -114,6 +114,7 @@ module VGD
         callback('render_light_add') { |json| add_render_light(JSON.parse(json)) }
         callback('render_light_save') { |json| save_render_light(JSON.parse(json)) }
         callback('render_light_delete') { |json| delete_render_light(JSON.parse(json)) }
+        callback('render_light_tool') { |json| light_tool(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -392,6 +393,18 @@ module VGD
         send_render_model(false)
       rescue StandardError => e
         send_js('onRenderLightResult', 'error' => "Không xóa được đèn: #{e.message}")
+      end
+
+      # Nút Đặt trong SketchUp của tab Đèn: bật công cụ Đặt đèn với loại đang chọn (bấm trong khung nhìn SketchUp).
+      def light_tool(data)
+        Sketchup.active_model.select_tool(LightTool.new(data['type']))
+      end
+
+      # Công cụ Đặt đèn vừa thêm đèn: khung Render đang mở thì gửi phần đổi ngay và chọn đèn đó.
+      def light_placed(instance)
+        return unless visible? && @render_on
+        send_js('onRenderLightResult', 'pid' => instance.persistent_id)
+        send_render_model(false)
       end
 
       # Đổi giờ đổ bóng, vị trí địa lý trong SketchUp: gửi lại (mặt trời Theo SketchUp đi theo ngay).

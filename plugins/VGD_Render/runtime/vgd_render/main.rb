@@ -60,14 +60,20 @@ module VGD
       @view_command = new_command.call('Đồng bộ góc nhìn', 'view_sync.svg',
                                        'Bật / tắt: khung Render đi theo góc nhìn của SketchUp.') { Dialog.toggle_view_sync }
       @view_command.set_validation_proc { Dialog.view_sync? ? MF_CHECKED : MF_UNCHECKED }
+      # Công cụ Đặt đèn (như Light của D5): bấm lên mặt trong khung nhìn SketchUp, khung Render hiện đèn ngay.
+      @light_command = new_command.call('Đặt đèn', 'light.svg',
+                                        'Đặt đèn cho Render: bấm lên một mặt trong model (gõ 1, 2, 3 rồi Enter để đổi loại đèn).') do
+        Sketchup.active_model.select_tool(LightTool.new)
+      end
       menu = ::VGD.menu.add_submenu('VGD Render')
       menu.add_item(@command)
       menu.add_item(@sync_command)
       menu.add_item(@live_command)
       menu.add_item(@view_command)
+      menu.add_item(@light_command)
       menu.add_item('Tải lại code') { reload_extension }
       @toolbar = UI::Toolbar.new('VGD RND')
-      [@toolbar_command, @sync_command, @live_command, @view_command].each { |command| @toolbar.add_item(command) }
+      [@toolbar_command, @sync_command, @live_command, @view_command, @light_command].each { |command| @toolbar.add_item(command) }
       # Lần đầu cài thì hiện thanh công cụ; các lần sau giữ trạng thái người dùng đã chọn.
       @toolbar.get_last_state == TB_NEVER_SHOWN ? @toolbar.show : @toolbar.restore
       @registered = true

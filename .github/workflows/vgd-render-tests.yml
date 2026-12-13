@@ -48,6 +48,7 @@ jobs:
           ruby dev/test_render_library.rb
           ruby dev/test_render_env.rb
           ruby dev/test_render_lights.rb
+          ruby dev/test_light_tool.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 

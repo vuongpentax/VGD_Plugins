@@ -41,7 +41,7 @@
   // persistent_id). list: đèn đang dựng {pid, type, base (thiết lập trong model), obj, marker, factor}; local / pending: lần
   // sửa chưa được Ruby xác nhận (theo seq); placing: loại đèn đang chờ bấm lên khung để đặt; want: đèn vừa thêm, chọn
   // khi nó tới trong lần gửi model kế tiếp. group: đèn three.js và dấu đèn (ngoài modelRoot: không vào hộp bao, không dò).
-  const lights = { list: [], selected: null, placing: null, local: {}, pending: {}, seq: 0, group: null, want: null, rectReady: false, skipped: 0 };
+  const lights = { list: [], selected: null, placing: null, local: {}, pending: {}, seq: 0, group: null, want: null, rectReady: false, skipped: 0, lastType: 'spot' };
   let markerGeometry = null;
   let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
   let modelRoot = null;
@@ -262,6 +262,7 @@
       '<div class="rd-sky-modes" id="rd-light-add" role="group" aria-label="Thêm đèn">' +
       VGDRenderLights.TYPES.map((t) => '<button type="button" data-light-add="' + t + '" aria-pressed="false">' + VGDRenderLights.LABELS[t] + '</button>').join('') +
       '</div>' +
+      '<button type="button" id="rd-light-tool" class="rd-reset" title="Bật công cụ Đặt đèn của SketchUp: bấm lên mặt ngay trong khung nhìn SketchUp (gõ 1, 2, 3 rồi Enter để đổi loại)">Đặt trong SketchUp</button>' +
       '<p id="rd-light-hint" class="rd-hint">Bấm loại đèn rồi bấm lên một mặt trong khung render: đèn chiếu ra từ mặt đó (trần: chiếu xuống). Đèn là component trong model SketchUp, Ctrl+Z được.</p>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Đèn trong model</span>' +
@@ -291,7 +292,7 @@
       'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
-      'rd-light-name', 'rd-light-on', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -379,8 +380,14 @@
     el['rd-tab-lights'].addEventListener('click', () => setTab('lights'));
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       lights.placing = lights.placing === b.dataset.lightAdd ? null : b.dataset.lightAdd;
+      lights.lastType = b.dataset.lightAdd;
       renderLights();
     }));
+    el['rd-light-tool'].addEventListener('click', () => {
+      if (hooks.lightTool) hooks.lightTool(lights.lastType);
+      lights.placing = null;
+      renderLights();
+    });
     el['rd-light-on'].addEventListener('click', () => changeLight('on', el['rd-light-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-light-delete'].addEventListener('click', () => {
       if (!lights.selected || !hooks.deleteLight) return;

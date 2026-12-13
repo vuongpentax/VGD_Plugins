@@ -6867,6 +6867,7 @@
           addLight: function (data) { send('render_light_add', data); },
           saveLight: function (pid, settings, seq) { send('render_light_save', { pid: pid, settings: settings, seq: seq }); },
           deleteLight: function (pid) { send('render_light_delete', { pid: pid }); },
+          lightTool: function (type) { send('render_light_tool', { type: type }); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {

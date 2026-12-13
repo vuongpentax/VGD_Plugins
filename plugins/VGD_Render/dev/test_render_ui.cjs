@@ -681,6 +681,8 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const la = await last('render_light_add');
   check('bấm lên mặt: gửi Ruby loại, điểm, pháp tuyến (hướng về máy ảnh), thôi chờ', !!lspot && la && la.type === 'point' && la.point.length === 3 &&
         Math.abs(Math.hypot(...la.normal) - 1) < 1e-6 && (await state(page)).lights.placing === null);
+  await page.locator('#rd-light-tool').click();
+  check('Đặt trong SketchUp: bật công cụ Đặt đèn với loại vừa chọn (0.20.0-beta.15)', (await last('render_light_tool')).type === 'point');
   await page.evaluate((pid) => VGD.onRenderLightResult({ pid: pid }), lrc.pid);
   await send(page, litModel, 50000);
   check('đèn vừa thêm tới cùng model: chọn đèn đó', (await state(page)).lights.selected === lrc.pid);
