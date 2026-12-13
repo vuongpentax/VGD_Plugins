@@ -406,6 +406,10 @@
       '<p id="rd-out-vinfo" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Ảnh 360°</span>' +
+      '<p id="rd-out-pinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo mục Ảnh ở trên">Xuất ảnh 360°...</button>' +
+      '</div>' +
       '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
       '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
       '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
@@ -429,7 +433,7 @@
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
-      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -536,6 +540,7 @@
     });
     el['rd-out-image'].addEventListener('click', startImage);
     el['rd-out-video'].addEventListener('click', startVideo);
+    el['rd-out-pano'].addEventListener('click', startPanorama);
     el['rd-out-cancel'].addEventListener('click', () => cancelOut('Đã hủy xuất.'));
     el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
@@ -1823,6 +1828,9 @@
     el['rd-out-vinfo'].textContent = v.width + ' × ' + v.height + ', ' + (path ? Math.round(path.duration) + ' giây, ' + path.frames + ' khung.' :
       (s.source === 'pages' ? 'Cần ít nhất 2 Scene SketchUp có lưu camera.' : 'Cần ít nhất 2 góc nhìn đã lưu (tab Góc nhìn).'));
     el['rd-out-video'].disabled = busy || !modelRoot || !path;
+    const p = VGDRenderOutput.panoramaSize(s);
+    el['rd-out-pinfo'].textContent = p.width + ' × ' + p.height + ' (2:1), ' + s.format.toUpperCase() + ', quanh vị trí máy ảnh, không kèm hậu kỳ.';
+    el['rd-out-pano'].disabled = busy || !modelRoot;
     el['rd-out-run'].hidden = !busy;
   }
 
@@ -1879,6 +1887,16 @@
     }, (error) => endOut('Không dò được bộ mã hóa video: ' + (error && error.message ? error.message : error), true));
   }
 
+  function startPanorama() {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = outSettings();
+    const d = VGDRenderOutput.panoramaSize(s);
+    out.job = { kind: 'panorama', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null };
+    setOutProgress('Chọn nơi lưu...');
+    renderOut();
+    hooks.outBegin({ kind: 'panorama', format: s.format, width: d.width, height: d.height });
+  }
+
   // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
   function outReady(data) {
     const job = out.job;
@@ -1900,6 +1918,18 @@
       return;
     }
     job.format = data.format === 'jpg' ? 'jpg' : 'png';
+    if (job.kind === 'panorama') {
+      renderPanorama(job)
+        .then((canvas) => canvasBase64(canvas, job.format))
+        .then((b64) => sendOut(job, '', job.format, b64))
+        .then(() => { if (hooks.outEnd) hooks.outEnd(); })
+        .catch((error) => {
+          if (job.cancelled) return;
+          if (hooks.outCancel) hooks.outCancel();
+          endOut('Xuất ảnh 360° thất bại: ' + (error && error.message ? error.message : error), true);
+        });
+      return;
+    }
     // Ảnh chính rồi từng ảnh kênh (PNG, tên thêm đuôi key); mỗi ảnh vẽ xong gửi luôn để không giữ nhiều ảnh lớn.
     const layers = [null].concat(job.settings.channels.map((id) => VGDRenderOutput.channel(id)));
     layers.reduce((chain, layer) => chain
@@ -2045,6 +2075,111 @@
         setTimeout(step, 0); // nhường để chữ tiến độ và nút Hủy còn chạy
       };
       setOutProgress('Đang vẽ ' + title + '...');
+      setTimeout(step, 0);
+    });
+  }
+
+  // ---- Ảnh 360° (equirect 2:1): chụp 6 mặt khối lập phương quanh máy ảnh (CubeCamera, giữ HDR), rồi trải ra từng mảnh
+  // bằng một shader phủ cả khung (tông màu và hệ màu như khung xem). Giữa ảnh là hướng máy ảnh đang nhìn, trên là trời.
+  // Không có hậu kỳ: các hiệu ứng tính trên ảnh phẳng, ghép 6 mặt sẽ lộ đường nối.
+  const PANO_VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const PANO_FRAGMENT = [
+    'uniform samplerCube tCube;',
+    'uniform float yaw;',
+    'uniform vec2 uvOffset;',
+    'uniform vec2 uvScale;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vec2 uv = uvOffset + vUv * uvScale;',
+    '  float lon = yaw - (uv.x - 0.5) * 6.283185307;',
+    '  float lat = (uv.y - 0.5) * 3.141592654;',
+    '  vec3 dir = vec3(-sin(lon) * cos(lat), sin(lat), -cos(lon) * cos(lat));',
+    '  gl_FragColor = vec4(textureCube(tCube, dir).rgb, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '}'
+  ].join('\n');
+
+  function renderPanorama(job) {
+    const W = job.width;
+    const H = job.height;
+    const face = VGDRenderOutput.cubeFace(W, renderer.capabilities.maxCubemapSize);
+    const tiles = VGDRenderOutput.tiles(W, H, outTile());
+    const started = performance.now();
+    const ratio = renderer.getPixelRatio();
+    const cube = new THREE.WebGLCubeRenderTarget(face, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter });
+    const eye = new THREE.CubeCamera(camera.near, camera.far, cube);
+    const look = camera.getWorldDirection(new THREE.Vector3());
+    const material = new THREE.ShaderMaterial({
+      uniforms: { tCube: { value: cube.texture }, yaw: { value: Math.atan2(-look.x, -look.z) },
+        uvOffset: { value: new THREE.Vector2(0, 0) }, uvScale: { value: new THREE.Vector2(1, 1) } },
+      vertexShader: PANO_VERTEX, fragmentShader: PANO_FRAGMENT, depthTest: false, depthWrite: false
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    quad.frustumCulled = false;
+    const flat = new THREE.Scene();
+    flat.add(quad);
+    const flatCamera = new THREE.Camera();
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const gl = renderer.getContext();
+    const close = () => {
+      cube.dispose();
+      material.dispose();
+      quad.geometry.dispose();
+      renderer.setPixelRatio(ratio);
+      out.rendering = false;
+      setLoading('');
+      resize();
+    };
+    out.rendering = true;
+    setLoading('Đang xuất ảnh 360°...');
+    renderer.setPixelRatio(1);
+    let i = -1; // -1: chụp 6 mặt; 0..: trải từng mảnh
+    return new Promise((resolve, reject) => {
+      const step = () => {
+        if (job.cancelled) {
+          close();
+          reject(new Error('cancelled'));
+          return;
+        }
+        if (i >= tiles.length) {
+          close();
+          out.last = { kind: 'panorama', width: W, height: H, face: face, tiles: tiles.length, ms: Math.round(performance.now() - started) };
+          resolve(canvas);
+          return;
+        }
+        try {
+          if (i < 0) {
+            camera.getWorldPosition(eye.position);
+            eye.update(renderer, scene);
+          } else {
+            const t = tiles[i];
+            const uv = VGDRenderOutput.tileUv(t, 0, W, H);
+            material.uniforms.uvOffset.value.fromArray(uv.offset);
+            material.uniforms.uvScale.value.fromArray(uv.scale);
+            renderer.setSize(t.w, t.h, false);
+            renderer.setRenderTarget(null);
+            renderer.render(flat, flatCamera);
+            const px = new Uint8Array(t.w * t.h * 4);
+            gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            const image = ctx.createImageData(t.w, t.h);
+            for (let r = 0; r < t.h; r++) image.data.set(px.subarray((t.h - 1 - r) * t.w * 4, (t.h - r) * t.w * 4), r * t.w * 4);
+            for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
+            ctx.putImageData(image, t.x, t.y);
+          }
+        } catch (error) {
+          close();
+          reject(error);
+          return;
+        }
+        i += 1;
+        setOutProgress(i === 0 ? 'Đang trải ảnh 360°...' : 'Đang trải ảnh 360°: mảnh ' + i + ' / ' + tiles.length + '...');
+        setTimeout(step, 0);
+      };
+      setOutProgress('Đang chụp 6 mặt quanh máy ảnh...');
       setTimeout(step, 0);
     });
   }

@@ -134,6 +134,8 @@ Dir.mktmpdir do |dir|
   UI.save_answer = nil
   D.render_out_begin('kind' => 'video', 'format' => 'png')
   check 'video: hộp lưu riêng, chỉ MP4', UI.save_asked == ['Lưu video render', 'vgd-render.mp4']
+  D.render_out_begin('kind' => 'panorama', 'format' => 'jpg')
+  check 'ảnh 360°: hộp lưu riêng, tên đuôi -360', UI.save_asked == ['Lưu ảnh 360°', 'vgd-360.jpg']
 
   UI.save_answer = File.join(dir, 'anh')
   D.render_out_begin('kind' => 'image', 'format' => 'png')

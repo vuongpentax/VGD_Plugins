@@ -1009,6 +1009,65 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('video: máy không mã hóa được H.264 thì báo rõ, không hỏi nơi lưu',
         (await page.locator('#render-msg').textContent()).includes('không mã hóa được video H.264') && (await calls(page, 'render_out_begin')) === begins0);
   await page.evaluate(() => { window.VideoEncoder = window.__saveEncoder; });
+  // ---- Ảnh 360° (0.20.0-beta.23): 6 mặt quanh máy ảnh trải thành ảnh 2:1.
+  await page.locator('#rd-out-size').selectOption('fhd');
+  await page.locator('#rd-out-format').selectOption('png');
+  check('ảnh 360°: ghi cỡ 1920 × 960 theo Cỡ ảnh, nút bật', (await page.locator('#rd-out-pinfo').textContent()).startsWith('1920 × 960') &&
+        await page.locator('#rd-out-pano').isEnabled());
+  const camP = (await state(page)).camera;
+  const panoOnce = async (tile) => {
+    await page.evaluate((t) => { window.__out = []; VGDRender.setOutTile(t); }, tile);
+    const n0 = await calls(page, 'render_out_begin');
+    await page.locator('#rd-out-pano').click();
+    await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, n0);
+    await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png', name: 'mau-render-360.png' }));
+    await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 });
+    return page.evaluate(() => ({ last: VGDRender.debug().out.last, b64: window.__out.map((p) => p.data).join(''),
+      keys: window.__out.map((p) => p.key + '.' + p.ext) }));
+  };
+  const pano = await panoOnce(4096);
+  const pBegin = await last('render_out_begin');
+  check('ảnh 360°: hỏi Ruby nơi lưu (panorama, PNG, 1920 × 960)', pBegin.kind === 'panorama' && pBegin.format === 'png' &&
+        pBegin.width === 1920 && pBegin.height === 960);
+  // Mép trái và mép phải là cùng một hướng (nối liền); hàng trên cùng gần như một màu (đỉnh trời).
+  const panoStats = await page.evaluate(async (b64) => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, img.width, img.height).data;
+    const at = (col, row, k) => d[(row * img.width + col) * 4 + k];
+    let seam = 0;
+    let inner = 0;
+    for (let r = 0; r < img.height; r++) {
+      for (let k = 0; k < 3; k++) {
+        seam += Math.abs(at(0, r, k) - at(img.width - 1, r, k));
+        inner += Math.abs(at(img.width / 2, r, k) - at(img.width / 2 + 1, r, k));
+      }
+    }
+    let lo = 255;
+    let hi = 0;
+    for (let col = 0; col < img.width; col++) {
+      const v = (at(col, 0, 0) + at(col, 0, 1) + at(col, 0, 2)) / 3;
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    const colors = new Set();
+    for (let i = 0; i < d.length; i += 256) colors.add(d[i] >> 3 << 10 | d[i + 1] >> 3 << 5 | d[i + 2] >> 3);
+    return { w: img.width, h: img.height, seam: seam / (img.height * 3), inner: inner / (img.height * 3), top: hi - lo, colors: colors.size };
+  }, pano.b64);
+  check('ảnh 360°: 1920 × 960, mặt ' + pano.last.face + ' điểm ảnh, mép trái nối mép phải (sai khác ' + panoStats.seam.toFixed(2) +
+        ', giữa ảnh ' + panoStats.inner.toFixed(2) + '), đỉnh trời một màu (' + panoStats.top.toFixed(1) + ')',
+        pano.last.kind === 'panorama' && panoStats.w === 1920 && panoStats.h === 960 && pano.last.face === 720 &&
+        panoStats.seam < Math.max(3, panoStats.inner * 3) && panoStats.top < 8 && panoStats.colors > 5 && pano.keys.every((k) => k === '.png'));
+  const panoTiled = await panoOnce(256);
+  cmp = await compare(pano.b64, panoTiled.b64);
+  check('ảnh 360° từng mảnh 256: ' + panoTiled.last.tiles + ' mảnh, giống ảnh một mảnh (sai khác ' + cmp.mean.toFixed(2) + ')',
+        panoTiled.last.tiles > 20 && cmp.same && cmp.mean < 1);
+  check('ảnh 360° xong: máy ảnh như cũ, báo đã lưu', JSON.stringify((await state(page)).camera) === JSON.stringify(camP) &&
+        !(await state(page)).out.rendering && (await page.locator('#render-msg').textContent()).includes('mau-render.png'));
   // Hủy hộp lưu, hủy giữa chừng, Ruby báo lỗi ghi.
   const partsBefore = await calls(page, 'render_out_part');
   await page.locator('#rd-out-image').click();

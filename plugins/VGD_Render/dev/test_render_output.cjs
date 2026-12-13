@@ -137,5 +137,15 @@ check('video: đường bay qua các góc, đầu và cuối đúng góc, chậm
   for (let i = 1; i <= 120; i++) assert.ok(p.at(i).eye[0] >= p.at(i - 1).eye[0] - 1e-9, 'không đi lùi');
 });
 
+check('ảnh 360°: rộng gấp đôi cao theo Cỡ ảnh, mặt khối vừa giới hạn card', () => {
+  assert.deepStrictEqual(O.panoramaSize({ size: '8k', aspect: '9:16' }), { width: 7680, height: 3840 });
+  assert.deepStrictEqual(O.panoramaSize({}), { width: 3840, height: 1920 });
+  assert.strictEqual(O.cubeFace(3840, 16384), 1440);
+  assert.strictEqual(O.cubeFace(7680, 16384), 2048);
+  assert.strictEqual(O.cubeFace(7680, 1024), 1024);
+  assert.strictEqual(O.cubeFace(100, 16384), 256);
+  assert.strictEqual(O.cubeFace(1920, 0), 720);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 process.exit(failed ? 1 : 0);

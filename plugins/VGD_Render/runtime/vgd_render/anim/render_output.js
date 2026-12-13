@@ -88,6 +88,19 @@
     return { width: even(d.width), height: even(d.height) };
   }
 
+  // Ảnh 360° (equirect, giai đoạn 5 phần 4): rộng = cạnh dài của Cỡ ảnh, cao = nửa rộng.
+  function panoramaSize(settings) {
+    var long = find(SIZES, normalize(settings).size).long;
+    return { width: long, height: long / 2 };
+  }
+
+  // Cạnh mỗi mặt khối lập phương chụp quanh máy ảnh: một mặt phủ 90° (một phần tư bề rộng ảnh), lấy dư 1,5 lần cho
+  // nét; trong 256 và min(2048, giới hạn của card đồ họa).
+  function cubeFace(width, maxCube) {
+    var cap = Math.min(2048, maxCube > 0 ? maxCube : 2048);
+    return Math.max(Math.min(256, cap), Math.min(cap, Math.round(width / 4 * 1.5)));
+  }
+
   // Tốc độ bit gợi ý: khoảng 0,1 bit mỗi điểm ảnh mỗi khung, trong 2 đến 60 Mbit/s.
   function bitrate(width, height, fps) {
     return Math.min(60e6, Math.max(2e6, Math.round(width * height * fps * 0.1)));
@@ -191,5 +204,5 @@
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
     SECONDS: SECONDS, SOURCES: SOURCES, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
     normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
-    videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath };
+    videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace };
 });

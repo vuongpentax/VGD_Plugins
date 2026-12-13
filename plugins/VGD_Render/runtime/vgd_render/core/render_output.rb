@@ -10,7 +10,8 @@ module VGD
       # Loại xuất: tiêu đề hộp lưu, đuôi tên gợi ý, định dạng cho phép (định dạng đầu là mặc định).
       KINDS = {
         'image' => { title: 'Lưu ảnh render', suffix: 'render', formats: %w[png jpg] },
-        'video' => { title: 'Lưu video render', suffix: 'render', formats: %w[mp4] }
+        'video' => { title: 'Lưu video render', suffix: 'render', formats: %w[mp4] },
+        'panorama' => { title: 'Lưu ảnh 360°', suffix: '360', formats: %w[png jpg] }
       }.freeze
       # Tên phụ của file (ảnh kênh...): rỗng là file chính; chữ thường, số, gạch ngang.
       KEY = /\A([a-z0-9]+(-[a-z0-9]+)*)?\z/
