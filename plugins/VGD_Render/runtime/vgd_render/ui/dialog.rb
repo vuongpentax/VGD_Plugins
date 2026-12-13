@@ -6,6 +6,7 @@ require_relative '../core/mp4_export'
 require_relative '../core/glb_writer'
 require_relative '../core/model_export'
 require_relative '../core/render_views'
+require_relative '../core/render_materials'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -99,6 +100,8 @@ module VGD
         callback('render_view_sync') { |json| self.view_sync = JSON.parse(json).fetch('on') }
         callback('render_views') { push_views }
         callback('render_views_save') { |json| save_render_views(JSON.parse(json).fetch('views')) }
+        callback('render_materials') { push_materials }
+        callback('render_material_save') { |json| save_render_material(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -180,6 +183,7 @@ module VGD
           (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
           send_js('onRenderEnd', {})
           push_views if full
+          push_materials # vật liệu SketchUp thêm / xóa / đổi tên đi kèm thay đổi hình
         rescue StandardError => error
           send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
         ensure
@@ -249,7 +253,7 @@ module VGD
 
       def start_live(model)
         stop_live
-        @tracker = LiveSync::Tracker.new(model, on_pages: method(:pages_changed)) { live_changed }
+        @tracker = LiveSync::Tracker.new(model, on_pages: method(:pages_changed), on_undo: method(:undone)) { live_changed }
         watch_view
       end
 
@@ -282,6 +286,32 @@ module VGD
         end
       end
 
+      # ---- Vật liệu (tab Vật liệu của khung render): danh sách vật liệu SketchUp và thiết lập đã lưu trong model.
+      UNDO_DELAY = 0.1 # giây: đọc model sau khi SketchUp hoàn tác xong (không đọc trong lúc observer đang báo)
+
+      def push_materials(extra = {})
+        return unless @dlg
+        send_js('onRenderMaterials', RenderMaterials.payload(Sketchup.active_model).merge(extra))
+      end
+
+      # Giao diện gửi thiết lập của MỘT vật liệu ({key, settings | null, seq}) mỗi lần sửa xong (nhả thanh kéo, chọn mẫu).
+      # seq gửi lại để giao diện biết bản này đã gồm lần sửa nào. Lỗi thì gửi lại bản trong model kèm lời báo.
+      def save_render_material(data)
+        seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
+        busy { RenderMaterials.write(Sketchup.active_model, data['key'], data['settings']) }
+        push_materials('seq' => seq)
+      rescue StandardError => e
+        push_materials('seq' => seq, 'error' => "Không lưu được vật liệu: #{e.message}")
+      end
+
+      def undone
+        return if @undo_timer
+        @undo_timer = UI.start_timer(UNDO_DELAY, false) do
+          @undo_timer = nil
+          push_materials if @render_on
+        end
+      end
+
       def stop_live
         @tracker.stop if @tracker
         @tracker = nil
@@ -290,6 +320,7 @@ module VGD
         stop_timer(:@live_timer)
         stop_timer(:@view_timer)
         stop_timer(:@pages_timer)
+        stop_timer(:@undo_timer)
       end
 
       def live_changed

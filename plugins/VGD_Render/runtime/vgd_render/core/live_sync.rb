@@ -186,12 +186,29 @@ module VGD
         end
       end
 
+      # Hoàn tác / làm lại trong SketchUp (Ctrl+Z, Ctrl+Y): thuộc tính model (thiết lập vật liệu của Render) có thể đã
+      # đổi mà không observer nào khác báo. Chỉ báo, Dialog hẹn giờ rồi gửi lại.
+      class UndoWatcher < Sketchup::ModelObserver
+        def initialize(on_change)
+          super()
+          @on_change = on_change
+        end
+
+        def onTransactionUndo(_model)
+          @on_change.call
+        end
+
+        def onTransactionRedo(_model)
+          @on_change.call
+        end
+      end
+
       # Gắn / gỡ mọi observer trên một model. on_change: gọi mỗi khi có thay đổi (Dialog hẹn giờ gửi). on_pages: gọi
-      # khi danh sách Scene của SketchUp đổi (không bắt buộc).
+      # khi danh sách Scene của SketchUp đổi; on_undo: khi hoàn tác / làm lại (cả hai không bắt buộc).
       class Tracker
         attr_reader :changes, :model
 
-        def initialize(model, on_pages: nil, &on_change)
+        def initialize(model, on_pages: nil, on_undo: nil, &on_change)
           @model = model
           @changes = Changes.new
           @on_change = on_change
@@ -205,6 +222,7 @@ module VGD
           attach(model.materials, MaterialsWatcher.new(@changes, notify))
           attach(model.layers, LayersWatcher.new(@changes, notify, method(:tag_ids)))
           attach(model.pages, PagesWatcher.new(method(:pages_changed))) if on_pages && model.respond_to?(:pages)
+          attach(model, UndoWatcher.new(on_undo)) if on_undo
         end
 
         def pages_changed

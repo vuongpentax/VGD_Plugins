@@ -296,6 +296,79 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.evaluate(() => VGD.onRenderViews({ pages: [], saved: [] }));
   await page.locator('#rd-tab-camera').click();
 
+  // ---- Tab Vật liệu (0.20.0-beta.7): chọn vật liệu, mẫu (Kính...), thông số, lưu vào model qua Ruby (seq), về như SketchUp.
+  const matKeys = Object.keys((await state(page)).materials.byKey);
+  check('GLB mang khóa vật liệu SketchUp (extras.vgd) tới three.js', matKeys.length >= 3 && matKeys.every((k) => /^p\d+$/.test(k)));
+  const matSave = () => page.evaluate(() => {
+    const c = window.__calls.filter((x) => x.name === 'render_material_save').pop();
+    return c ? JSON.parse(c.args[0]) : null;
+  });
+  const matList = matKeys.map((k, i) => ({ key: k, name: 'Vật liệu ' + i, color: '#808080', alpha: 1, texture: i === 0 }));
+  const castBefore = (await state(page)).materials.byKey[matKeys[0]].castShadow;
+  const typeBefore = (await state(page)).materials.byKey[matKeys[0]].type;
+  await page.locator('#rd-tab-mats').click();
+  check('tab Vật liệu: hiện bảng, xin Ruby danh sách', (await state(page)).panels.tab === 'mats' &&
+        await page.locator('#rd-pane-mats').isVisible() && (await calls(page, 'render_materials')) === 1);
+  await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {} }), matList);
+  check('danh sách vật liệu: đủ mục, chưa chọn thì hiện lời hướng dẫn',
+        (await page.locator('#rd-mat-list .rd-item').count()) === matKeys.length && await page.locator('#rd-mat-hint').isVisible() &&
+        await page.locator('#rd-mat-edit').isHidden());
+  await page.locator('#rd-mat-list .rd-item-name').first().click();
+  check('chọn vật liệu: hiện bảng chỉnh, mẫu "Theo SketchUp"', await page.locator('#rd-mat-edit').isVisible() &&
+        (await page.locator('#rd-mat-template').inputValue()) === '' && await page.locator('#rd-mat-reset').isDisabled());
+  await page.locator('#rd-mat-template').selectOption('glass');
+  let ms1 = await matSave();
+  let mv = (await state(page)).materials;
+  check('chọn mẫu Kính: gửi Ruby lưu (seq 1), khung đổi sang vật liệu vật lý trong suốt, không đổ bóng',
+        ms1 && ms1.key === matKeys[0] && ms1.settings.template === 'glass' && ms1.seq === 1 &&
+        mv.byKey[matKeys[0]].type === 'MeshPhysicalMaterial' && mv.byKey[matKeys[0]].transmission === 1 &&
+        mv.byKey[matKeys[0]].castShadow === false && mv.local.length === 1);
+  check('bảng Kính: thanh Độ nhám, Độ trong, Chiết suất', await page.locator('#rd-mat-fields input[data-field="roughness"]').isVisible() &&
+        await page.locator('#rd-mat-fields input[data-field="transmission"]').isVisible() &&
+        await page.locator('#rd-mat-fields input[data-field="ior"]').isVisible());
+  const glassSaved = ms1.settings;
+  await page.locator('#rd-mat-fields input[data-field="roughness"]').fill('0.4');
+  const ms2 = await matSave();
+  check('kéo Độ nhám: gửi Ruby lưu (seq 2), khung đổi theo', ms2.seq === 2 && ms2.settings.roughness === 0.4 &&
+        (await state(page)).materials.byKey[matKeys[0]].roughness === 0.4);
+  await page.evaluate(({ list, key, s }) => VGD.onRenderMaterials({ materials: list, settings: { [key]: s }, seq: 1 }),
+                      { list: matList, key: matKeys[0], s: glassSaved });
+  check('Ruby trả lời lần lưu cũ (seq 1): giữ lần sửa mới hơn', (await state(page)).materials.byKey[matKeys[0]].roughness === 0.4 &&
+        (await page.locator('#rd-mat-fields input[data-field="roughness"]').inputValue()) === '0.4');
+  await page.evaluate(({ list, key, s }) => VGD.onRenderMaterials({ materials: list, settings: { [key]: s }, seq: 2 }),
+                      { list: matList, key: matKeys[0], s: ms2.settings });
+  mv = (await state(page)).materials;
+  check('Ruby xác nhận seq 2: hết bản tạm, danh sách ghi mẫu Kính', mv.local.length === 0 && mv.settings.length === 1 &&
+        (await page.locator('#rd-mat-list .rd-mat-tag').first().textContent()) === 'Kính');
+  await page.locator('#rd-mat-fields input[data-field="ior-num"]').fill('abc');
+  await page.locator('#rd-mat-fields input[data-field="ior-num"]').press('Enter');
+  check('gõ chiết suất sai: báo lỗi, không gửi Ruby, ô số trả về 1,5', (await matSave()).seq === 2 &&
+        (await page.locator('#render-msg').getAttribute('class')).includes('error') &&
+        (await page.locator('#render-msg').textContent()) === 'Giá trị không hợp lệ.' &&
+        (await page.locator('#rd-mat-fields input[data-field="ior-num"]').inputValue()) === '1,5');
+  await page.locator('#rd-mat-reset').click();
+  const ms3 = await matSave();
+  mv = (await state(page)).materials;
+  check('Về như SketchUp: gửi Ruby xóa thiết lập, khung trả vật liệu gốc và bóng đổ', ms3.settings === null && ms3.seq === 3 &&
+        mv.byKey[matKeys[0]].type === typeBefore && mv.byKey[matKeys[0]].castShadow === castBefore && mv.phys === 0);
+  await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, seq: 3 }), matList);
+  await page.evaluate(({ list, key }) => VGD.onRenderMaterials({ materials: list, settings: {}, seq: 4, error: 'Không lưu được vật liệu: thử' }),
+                      { list: matList, key: matKeys[0] });
+  check('Ruby báo lỗi lưu: hiện lời báo', (await page.locator('#render-msg').textContent()).includes('Không lưu được vật liệu'));
+  await page.locator('#rd-tab-camera').click();
+  await page.locator('#render-fit').click();
+  const box = await page.locator('#render-canvas').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  mv = (await state(page)).materials;
+  check('bấm lên vật thể giữa khung (ống hút màu): mở tab Vật liệu, chọn đúng vật liệu dưới con trỏ',
+        mv.tab && matKeys.indexOf(mv.selected) >= 0);
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });
+  await page.mouse.up();
+  check('kéo chuột trái trên khung: không đổi vật liệu đang chọn', (await state(page)).materials.selected === mv.selected);
+  await page.locator('#rd-tab-camera').click();
+
   // ---- Mức chất lượng (0.20.0-beta.6): Thấp tắt bóng và giảm độ phân giải, Cao như beta.5.
   check('chất lượng mặc định Cao: bóng 4096', (await state(page)).quality.level === 'high' && (await state(page)).quality.shadowMapSize === 4096);
   await page.locator('#rd-quality button[data-quality="low"]').click();

@@ -119,11 +119,13 @@ module Sketchup
 
   class Material
     @@next_id = 1
-    attr_reader :entityID, :color, :alpha, :texture, :display_name
+    attr_reader :entityID, :color, :alpha, :texture, :display_name, :name, :persistent_id
 
-    def initialize(name, rgb, alpha: 1.0, texture: nil)
+    def initialize(name, rgb, alpha: 1.0, texture: nil, pid: nil)
       @entityID = (@@next_id += 1)
+      @persistent_id = pid || @entityID + 100
       @display_name = name
+      @name = name
       @color = Color.new(*rgb)
       @alpha = alpha
       @texture = texture
@@ -292,6 +294,7 @@ module Sketchup
   end
 
   class Model
+    include Observable
     attr_reader :entities, :active_view
 
     def initialize(items = [])

@@ -1,0 +1,224 @@
+{
+ "cases": [
+  {
+   "input": {
+    "template": "generic"
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1
+   }
+  },
+  {
+   "input": {
+    "template": "generic",
+    "color": "#AABBCC",
+    "roughness": 0.25,
+    "metalness": 1,
+    "specular": 0.1234,
+    "opacity": 0.5
+   },
+   "expected": {
+    "template": "generic",
+    "color": "#aabbcc",
+    "roughness": 0.25,
+    "metalness": 1,
+    "specular": 0.123,
+    "opacity": 0.5
+   }
+  },
+  {
+   "input": {
+    "template": "generic",
+    "roughness": 2,
+    "metalness": -1,
+    "opacity": "0.5",
+    "color": "red"
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1
+   }
+  },
+  {
+   "input": {
+    "template": "generic",
+    "ior": 2,
+    "sheen": 1
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1
+   }
+  },
+  {
+   "input": {
+    "template": "glass",
+    "color": null,
+    "roughness": 0.1,
+    "transmission": 0.8,
+    "ior": 1.52
+   },
+   "expected": {
+    "template": "glass",
+    "color": null,
+    "roughness": 0.1,
+    "transmission": 0.8,
+    "ior": 1.52
+   }
+  },
+  {
+   "input": {
+    "template": "glass",
+    "ior": 3
+   },
+   "expected": {
+    "template": "glass",
+    "color": "#ffffff",
+    "roughness": 0,
+    "transmission": 1,
+    "ior": 1.5
+   }
+  },
+  {
+   "input": {
+    "template": "metal",
+    "metalness": 0.5,
+    "roughness": 0.15
+   },
+   "expected": {
+    "template": "metal",
+    "color": null,
+    "roughness": 0.15,
+    "metalness": 0.5
+   }
+  },
+  {
+   "input": {
+    "template": "water"
+   },
+   "expected": {
+    "template": "water",
+    "color": "#a9d2dc",
+    "roughness": 0.03,
+    "transmission": 0.9,
+    "ior": 1.33
+   }
+  },
+  {
+   "input": {
+    "template": "fabric",
+    "sheen": 1,
+    "sheenColor": "#ff0000"
+   },
+   "expected": {
+    "template": "fabric",
+    "color": null,
+    "roughness": 0.9,
+    "sheen": 1,
+    "sheenColor": "#ff0000"
+   }
+  },
+  {
+   "input": {
+    "template": "emissive",
+    "emissive": "#ffcc88",
+    "emissiveIntensity": 20
+   },
+   "expected": {
+    "template": "emissive",
+    "color": null,
+    "emissive": "#ffcc88",
+    "emissiveIntensity": 20
+   }
+  },
+  {
+   "input": {
+    "template": "emissive",
+    "emissiveIntensity": 101
+   },
+   "expected": {
+    "template": "emissive",
+    "color": null,
+    "emissive": null,
+    "emissiveIntensity": 5
+   }
+  },
+  {
+   "input": {
+    "template": "foliage",
+    "alphaCut": 0.35
+   },
+   "expected": {
+    "template": "foliage",
+    "color": null,
+    "roughness": 0.7,
+    "alphaCut": 0.35
+   }
+  },
+  {
+   "input": {
+    "template": "nope"
+   },
+   "expected": null
+  },
+  {
+   "input": {
+    "roughness": 0.5
+   },
+   "expected": null
+  },
+  {
+   "input": "chuỗi",
+   "expected": null
+  },
+  {
+   "input": null,
+   "expected": null
+  }
+ ],
+ "map": {
+  "input": {
+   "p101": {
+    "template": "metal"
+   },
+   "có dấu": {
+    "template": "metal"
+   },
+   "p102": {
+    "template": "x"
+   },
+   "n:abc_0020": {
+    "template": "glass",
+    "ior": 1.4
+   }
+  },
+  "expected": {
+   "p101": {
+    "template": "metal",
+    "color": null,
+    "roughness": 0.3,
+    "metalness": 1
+   },
+   "n:abc_0020": {
+    "template": "glass",
+    "color": "#ffffff",
+    "roughness": 0,
+    "transmission": 1,
+    "ior": 1.4
+   }
+  }
+ }
+}

@@ -9,7 +9,8 @@ require 'json'
 #                 'children' => [chỉ số node] }]
 #   roots:     chỉ số các node gốc của scene
 #   materials: [{ 'name', 'color' => [r, g, b] (0..255), 'alpha' => 0..1,
-#                 'image' => { 'bytes' => chuỗi nhị phân, 'mime' => 'image/jpeg' | 'image/png' } hoặc nil }]
+#                 'image' => { 'bytes' => chuỗi nhị phân, 'mime' => 'image/jpeg' | 'image/png' } hoặc nil,
+#                 'key' => khóa vật liệu SketchUp (RenderMaterials.key) hoặc nil, ghi vào extras.vgd }]
 # Một mesh dùng ở nhiều node = vẽ một lần, nhân bản nhiều chỗ (khung render gom thành instancing).
 module VGD
   module Render
@@ -122,6 +123,7 @@ module VGD
         end
         entry = { 'name' => material['name'].to_s, 'pbrMetallicRoughness' => pbr, 'doubleSided' => true }
         entry['alphaMode'] = 'BLEND' if alpha < 1.0 || (image && image['mime'] == 'image/png' && image['alpha'])
+        entry['extras'] = { 'vgd' => material['key'] } if material['key'] # bảng Vật liệu tìm thiết lập theo khóa này
         entry
       end
 

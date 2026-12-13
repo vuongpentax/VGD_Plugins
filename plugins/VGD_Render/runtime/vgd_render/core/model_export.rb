@@ -1,5 +1,6 @@
 # encoding: UTF-8
 require 'tmpdir'
+require_relative 'render_materials'
 # Đọc model SketchUp thành dữ liệu cho GlbWriter (chỉ đọc, không đổi model). Dùng cho chế độ Render (ui/render.js).
 # Ẩn / hiện theo đúng quy tắc của sơ đồ (ModelIO.visible?).
 #
@@ -185,7 +186,8 @@ module VGD
         return @material_ids[material.entityID] if @material_ids.key?(material.entityID)
         color = material.color
         @materials << { 'name' => material.display_name.to_s, 'color' => [color.red, color.green, color.blue],
-                        'alpha' => material.alpha.to_f, 'image' => texture_image(material) }
+                        'alpha' => material.alpha.to_f, 'image' => texture_image(material),
+                        'key' => RenderMaterials.key(material) }
         @material_ids[material.entityID] = @materials.size - 1
       end
 

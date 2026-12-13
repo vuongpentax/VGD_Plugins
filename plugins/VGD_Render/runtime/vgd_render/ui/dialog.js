@@ -6813,7 +6813,8 @@
   var renderScriptLoading = false;
   var renderLive = { live: true, view: false }; // Ruby gửi (onRenderLive) trước cả khi render.js được nạp
   var renderViews = null; // danh sách góc nhìn Ruby gửi (onRenderViews) trước khi khung render dựng xong
-  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', 'render_camera.js', 'render.js'];
+  var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6852,10 +6853,13 @@
           setLive: function (on) { send('render_live', { on: on }); },
           setViewSync: function (on) { send('render_view_sync', { on: on }); },
           requestViews: function () { send('render_views', {}); },
-          saveViews: function (views) { send('render_views_save', { views: views }); }
+          saveViews: function (views) { send('render_views_save', { views: views }); },
+          requestMaterials: function () { send('render_materials', {}); },
+          saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); }
         });
         window.VGDRender.onLive(renderLive);
         if (renderViews) window.VGDRender.onViews(renderViews);
+        if (renderMaterials) window.VGDRender.onMaterials(renderMaterials);
       }
       done();
       return;
@@ -6898,6 +6902,10 @@
   window.VGD.onRenderViews = function (data) {
     renderViews = { pages: data.pages, saved: data.saved }; // lời báo chỉ hiện một lần, không nhớ
     if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onViews(data);
+  };
+  window.VGD.onRenderMaterials = function (data) {
+    renderMaterials = { materials: data.materials, settings: data.settings }; // lỗi và số thứ tự chỉ dùng một lần
+    if (window.VGDRender) window.VGDRender.onMaterials(data);
   };
   window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };
   // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.
