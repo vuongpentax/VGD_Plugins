@@ -6813,6 +6813,7 @@
   var renderScriptLoading = false;
   var renderLive = { live: true, view: false }; // Ruby gửi (onRenderLive) trước cả khi render.js được nạp
   var renderViews = null; // danh sách góc nhìn Ruby gửi (onRenderViews) trước khi khung render dựng xong
+  var IMAGE_CHUNK = 2000000; // ký tự mỗi lần gửi ảnh vật liệu lên Ruby
   var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
   var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', 'render_camera.js', 'render.js'];
 
@@ -6855,7 +6856,14 @@
           requestViews: function () { send('render_views', {}); },
           saveViews: function (views) { send('render_views_save', { views: views }); },
           requestMaterials: function () { send('render_materials', {}); },
-          saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); }
+          saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); },
+          requestImages: function (ids) { send('render_images', { ids: ids }); },
+          // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
+          uploadImage: function (id, url) {
+            for (var i = 0; i < url.length; i += IMAGE_CHUNK) {
+              send('render_image_part', { id: id, data: url.slice(i, i + IMAGE_CHUNK), done: i + IMAGE_CHUNK >= url.length });
+            }
+          }
         });
         window.VGDRender.onLive(renderLive);
         if (renderViews) window.VGDRender.onViews(renderViews);
@@ -6903,8 +6911,9 @@
     renderViews = { pages: data.pages, saved: data.saved }; // lời báo chỉ hiện một lần, không nhớ
     if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onViews(data);
   };
+  window.VGD.onRenderImage = function (data) { if (window.VGDRender) window.VGDRender.onImage(data); };
   window.VGD.onRenderMaterials = function (data) {
-    renderMaterials = { materials: data.materials, settings: data.settings }; // lỗi và số thứ tự chỉ dùng một lần
+    renderMaterials = { materials: data.materials, settings: data.settings, images: data.images }; // lỗi và số thứ tự chỉ dùng một lần
     if (window.VGDRender) window.VGDRender.onMaterials(data);
   };
   window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };

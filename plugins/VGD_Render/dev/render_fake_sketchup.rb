@@ -336,6 +336,12 @@ module Sketchup
       attributes.delete([dict, key])
     end
 
+    # Như Sketchup::AttributeDictionary: chỉ cần keys (nil khi mục chưa có).
+    def attribute_dictionary(dict, _create = false)
+      keys = attributes.keys.select { |d, _k| d == dict }.map(&:last)
+      keys.empty? ? nil : Struct.new(:keys).new(keys)
+    end
+
     def operations
       @operations ||= []
     end

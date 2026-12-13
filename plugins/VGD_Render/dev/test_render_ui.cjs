@@ -15,6 +15,29 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vgd-render-'));
 
 let pass = 0;
 const failed = [];
+// Ảnh PNG RGB đặc w x h một màu (không cần thư viện): chữ ký, IHDR, IDAT (zlib), IEND.
+function pngBuffer(w, h, rgb) {
+  const zlib = require('zlib');
+  const crcTable = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    crcTable[n] = c >>> 0;
+  }
+  const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const c = Buffer.alloc(4); c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(rgb, y * (w * 3 + 1) + 1 + x * 3);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 function check(name, ok) {
   ok ? pass++ : failed.push(name);
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`);
@@ -355,13 +378,67 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.evaluate(({ list, key }) => VGD.onRenderMaterials({ materials: list, settings: {}, seq: 4, error: 'Không lưu được vật liệu: thử' }),
                       { list: matList, key: matKeys[0] });
   check('Ruby báo lỗi lưu: hiện lời báo', (await page.locator('#render-msg').textContent()).includes('Không lưu được vật liệu'));
+
+  // ---- Ảnh PBR (0.20.0-beta.8): chọn bộ ảnh, tự nhận ô theo tên file, gửi ảnh từng đoạn rồi lưu, trải ảnh, ảnh từ model.
+  await page.locator('#rd-mat-list .rd-item-name').nth(1).click();
+  const pbrKey = matKeys[1];
+  const imgFile = (name, rgb) => ({ name: name, mimeType: 'image/png', buffer: pngBuffer(8, 8, rgb) });
+  await page.locator('#rd-mat-files').setInputFiles([imgFile('wood_diff_1k.png', [180, 120, 60]), imgFile('wood_nor_gl_1k.png', [128, 128, 255]),
+                                                     imgFile('wood_arm_1k.png', [255, 200, 0]), imgFile('wood_disp_1k.png', [90, 90, 90])]);
+  await page.waitForFunction(() => window.__calls.some((c) => c.name === 'render_material_save' && JSON.parse(c.args[0]).settings &&
+                                                          JSON.parse(c.args[0]).settings.maps), null, { timeout: 10000 });
+  const ms4 = await matSave();
+  const parts = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_image_part').map((c) => JSON.parse(c.args[0])));
+  const doneIds = parts.filter((p) => p.done).map((p) => p.id);
+  const mapIds = ms4.settings.maps ? Object.values(ms4.settings.maps) : [];
+  check('chọn bộ ảnh: nhận Màu, Normal, ARM (AO, nhám, kim loại), bỏ ảnh độ cao; mẫu Chung, thanh nhám và kim loại về 1',
+        ms4.key === pbrKey && ms4.settings.template === 'generic' && ms4.settings.maps.color && ms4.settings.maps.normal &&
+        ms4.settings.maps.ao === ms4.settings.maps.roughness && ms4.settings.maps.roughness === ms4.settings.maps.metalness &&
+        ms4.settings.roughness === 1 && ms4.settings.metalness === 1 && !ms4.settings.normalDx);
+  check('gửi ảnh cho Ruby trước khi lưu: đủ ảnh đang dùng, ảnh nền đặc thành JPEG', mapIds.every((id) => doneIds.indexOf(id) >= 0) &&
+        new Set(doneIds).size === 3 && parts.filter((p) => p.id === ms4.settings.maps.color).map((p) => p.data).join('').startsWith('data:image/jpeg;base64,'));
+  check('lời báo: ảnh đã gán và ảnh bỏ qua', (await page.locator('#render-msg').textContent()).includes('Đã gán ảnh') &&
+        (await page.locator('#render-msg').textContent()).includes('wood_disp_1k.png'));
+  await page.waitForFunction((k) => VGDRender.debug().materials.byKey[k].maps.length === 5, pbrKey, { timeout: 10000 });
+  mv = (await state(page)).materials;
+  check('khung vẽ đủ 5 ảnh, mặt không texture: 1 ô = 1 m (lặp 1)', ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']
+        .every((m) => mv.byKey[pbrKey].maps.indexOf(m) >= 0) && mv.byKey[pbrKey].repeat === 1);
+  check('bảng ảnh: 5 ô có ảnh, ô Phát sáng và Độ đục chưa có, hiện Cỡ ô chiếu hộp',
+        (await page.locator('ul.rd-maps li').count()) === 7 && await page.locator('#rd-mat-fields input[data-field="boxSize"]').isVisible());
+  await page.locator('#rd-mat-fields input[data-field="uvScale-num"]').fill('2');
+  await page.locator('#rd-mat-fields input[data-field="uvScale-num"]').press('Enter');
+  check('Cỡ ảnh x2: lưu uvScale, ảnh lặp 0,5', (await matSave()).settings.uvScale === 2 && (await state(page)).materials.byKey[pbrKey].repeat === 0.5);
+  await page.locator('ul.rd-maps li[data-slot="normal"] button', { hasText: 'Bỏ' }).click();
+  const ms5 = await matSave();
+  check('Bỏ ảnh Normal: lưu không còn ô normal, khung bỏ normalMap', !ms5.settings.maps.normal &&
+        (await state(page)).materials.byKey[pbrKey].maps.indexOf('normalMap') < 0);
+  // Mở lại cửa sổ: ảnh nằm trong model, giao diện xin Ruby gửi lại từng đoạn.
+  const otherKey = matKeys[2];
+  const urlRuby = 'data:image/png;base64,' + pngBuffer(4, 4, [20, 200, 20]).toString('base64');
+  await page.evaluate(({ list, key, s }) => VGD.onRenderMaterials({ materials: list, settings: s, images: ['iruby1'] }),
+                      { list: matList, key: otherKey, s: { [otherKey]: { template: 'generic', maps: { color: 'iruby1' } } } });
+  const asked = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_images').map((c) => JSON.parse(c.args[0]).ids));
+  check('ảnh có trong model mà giao diện chưa có: xin Ruby một lần', asked.length === 1 && asked[0].join() === 'iruby1');
+  await page.evaluate((url) => { VGD.onRenderImage({ id: 'iruby1', data: url.slice(0, 20), done: false });
+                                 VGD.onRenderImage({ id: 'iruby1', data: url.slice(20), done: true }); }, urlRuby);
+  await page.waitForFunction((k) => VGDRender.debug().materials.byKey[k].maps.indexOf('map') >= 0, otherKey, { timeout: 10000 });
+  check('nhận ảnh từ Ruby từng đoạn: ghép lại, khung vẽ ảnh màu', (await state(page)).materials.images.loaded.indexOf('iruby1') >= 0);
+  await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, images: [], seq: 99 }), matList);
+  mv = (await state(page)).materials;
+  check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
   await page.locator('#rd-tab-camera').click();
   await page.locator('#render-fit').click();
   const box = await page.locator('#render-canvas').boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // Dò lưới điểm trên khung tới khi trúng một mặt có vật liệu (mặt chưa gán vật liệu thì chỉ báo, không mở tab).
+  let picked = false;
+  for (let gy = 1; gy < 6 && !picked; gy++) {
+    for (let gx = 1; gx < 6 && !picked; gx++) {
+      await page.mouse.click(box.x + box.width * gx / 6, box.y + box.height * gy / 6);
+      picked = (await state(page)).materials.tab;
+    }
+  }
   mv = (await state(page)).materials;
-  check('bấm lên vật thể giữa khung (ống hút màu): mở tab Vật liệu, chọn đúng vật liệu dưới con trỏ',
-        mv.tab && matKeys.indexOf(mv.selected) >= 0);
+  check('bấm lên vật thể (ống hút màu): mở tab Vật liệu, chọn vật liệu dưới con trỏ', picked && matKeys.indexOf(mv.selected) >= 0);
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.down();
   await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });

@@ -498,6 +498,12 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-color input[type="color"]:disabled{opacity:.45}
 .rd-check{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--vgd-muted)}
 #rd-mat-template{font-size:12px;padding:2px 4px}
+.rd-mat-group{margin-top:10px}
+.rd-maps{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.rd-maps li{display:flex;align-items:center;gap:6px;font-size:12px}
+.rd-map-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-map-state{color:var(--vgd-muted);font-size:11px;white-space:nowrap}
+.rd-maps button{padding:1px 8px;font-size:11px;border-radius:6px}
 .render-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}
 .render-loading[hidden]{display:none}
 .render-loading span{padding:8px 14px;border-radius:8px;background:var(--vgd-surface);color:var(--vgd-text);border:1px solid var(--vgd-border)}

@@ -102,6 +102,8 @@ module VGD
         callback('render_views_save') { |json| save_render_views(JSON.parse(json).fetch('views')) }
         callback('render_materials') { push_materials }
         callback('render_material_save') { |json| save_render_material(JSON.parse(json)) }
+        callback('render_image_part') { |json| receive_image_part(JSON.parse(json)) }
+        callback('render_images') { |json| send_images(JSON.parse(json)['ids']) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -298,10 +300,35 @@ module VGD
       # seq gửi lại để giao diện biết bản này đã gồm lần sửa nào. Lỗi thì gửi lại bản trong model kèm lời báo.
       def save_render_material(data)
         seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
-        busy { RenderMaterials.write(Sketchup.active_model, data['key'], data['settings']) }
+        uploads = @image_uploads || {}
+        busy { RenderMaterials.write(Sketchup.active_model, data['key'], data['settings'], uploads.select { |_id, part| part[:done] }.transform_values { |part| part[:data] }) }
+        @image_uploads = nil # ảnh đã ghi vào model (hoặc không dùng tới)
         push_materials('seq' => seq)
       rescue StandardError => e
         push_materials('seq' => seq, 'error' => "Không lưu được vật liệu: #{e.message}")
+      end
+
+      # Ảnh PBR gửi lên từng đoạn (như GLB gửi xuống) trước lần lưu thiết lập dùng nó: {id, data, done}. Chỉ giữ trong bộ nhớ
+      # tới lần lưu kế tiếp; quá UPLOAD_MAX ký tự thì bỏ hết (giao diện báo lỗi khi lưu: thiếu ảnh).
+      UPLOAD_MAX = 64_000_000
+
+      def receive_image_part(data)
+        id = data['id']
+        return unless id.is_a?(String) && id.match?(RenderMaterials::IMAGE_ID) && data['data'].is_a?(String)
+        @image_uploads ||= {}
+        part = (@image_uploads[id] ||= { data: +'', done: false })
+        part[:data] << data['data']
+        part[:done] = data['done'] == true
+        @image_uploads = nil if @image_uploads.values.sum { |p| p[:data].bytesize } > UPLOAD_MAX
+      end
+
+      # Ảnh đã lưu trong model cho giao diện (bộ nhớ ảnh của giao diện mất khi đóng cửa sổ): từng đoạn RENDER_CHUNK.
+      def send_images(ids)
+        RenderMaterials.images(Sketchup.active_model, ids).each do |id, url|
+          (0...url.size).step(RENDER_CHUNK) do |offset|
+            send_js('onRenderImage', 'id' => id, 'data' => url[offset, RENDER_CHUNK], 'done' => offset + RENDER_CHUNK >= url.size)
+          end
+        end
       end
 
       def undone

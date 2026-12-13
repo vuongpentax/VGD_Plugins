@@ -47,6 +47,13 @@
   // (LiveSync dùng lại) để "Về như SketchUp" trả lại được.
   let physByBase = new Map();
   let pickStart = null; // nhấn chuột trái trên khung (bấm không kéo = chọn vật liệu)
+  // Ảnh PBR (từ 0.20.0-beta.8): data URL theo id (người dùng chọn, hoặc xin Ruby ảnh đã lưu trong model), đoạn đang nhận,
+  // texture gốc (cạnh dài ≤ MAP_MAX). stored: id ảnh Ruby đã có trong model (ảnh khác phải gửi lên trước khi lưu).
+  const imgs = { urls: {}, parts: {}, requested: {}, textures: new Map(), stored: [] };
+  const MAP_MAX = 2048;
+  // Thuộc tính của MeshPhysicalMaterial theo ô ảnh; true = ảnh màu (sRGB).
+  const MAP_PROPS = [['map', 'color', true], ['normalMap', 'normal', false], ['roughnessMap', 'roughness', false],
+    ['metalnessMap', 'metalness', false], ['aoMap', 'ao', false], ['emissiveMap', 'emissive', true], ['alphaMap', 'opacity', false]];
   let quality = null; // thông số mức chất lượng đang dùng (VGDRenderQuality.settings)
   const fps = { frames: 0, since: 0, value: 0 };
   let statsStale = false;
@@ -146,6 +153,8 @@
       '<div class="rd-mat-head"><span id="rd-mat-swatch" class="rd-swatch"></span><span id="rd-mat-name" class="rd-mat-name vgd-selectable"></span></div>' +
       '<label class="rd-row"><span class="rd-label">Mẫu vật liệu</span><select id="rd-mat-template" aria-label="Mẫu vật liệu"></select></label>' +
       '<div id="rd-mat-fields"></div>' +
+      '<input type="file" id="rd-mat-files" accept="image/png,image/jpeg" multiple hidden>' +
+      '<input type="file" id="rd-mat-file" accept="image/png,image/jpeg" hidden>' +
       '<button type="button" id="rd-mat-reset" class="rd-reset" title="Bỏ thiết lập của Render, vật liệu hiện như trong SketchUp. Ctrl+Z trong SketchUp để hoàn tác">Về như SketchUp</button>' +
       '</div>' +
       '</div>' +
@@ -161,7 +170,7 @@
       'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
       'rd-tab-camera', 'rd-tab-views', 'rd-pane-camera', 'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
       'rd-pages-empty', 'rd-tab-mats', 'rd-pane-mats', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
-      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-list', 'rd-mat-empty'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -227,6 +236,16 @@
     }));
     el['rd-mat-template'].addEventListener('change', () => chooseTemplate(el['rd-mat-template'].value));
     el['rd-mat-reset'].addEventListener('click', () => { if (mats.selected) commitMaterial(mats.selected, null); });
+    el['rd-mat-files'].addEventListener('change', () => {
+      const files = Array.prototype.slice.call(el['rd-mat-files'].files || []);
+      el['rd-mat-files'].value = '';
+      if (files.length) addMapFiles(files, null);
+    });
+    el['rd-mat-file'].addEventListener('change', () => {
+      const file = el['rd-mat-file'].files && el['rd-mat-file'].files[0];
+      el['rd-mat-file'].value = '';
+      if (file && el['rd-mat-file'].dataset.slot) addMapFiles([file], el['rd-mat-file'].dataset.slot);
+    });
     // Bấm chuột trái (không kéo) lên khung: chọn vật liệu dưới con trỏ. Chuột giữa / phải để điều hướng (render_camera.js).
     el['render-canvas'].addEventListener('pointerdown', (event) => {
       pickStart = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
@@ -512,11 +531,62 @@
   function physFor(base) {
     let phys = physByBase.get(base.uuid);
     if (!phys) {
-      phys = new THREE.MeshPhysicalMaterial({ name: base.name, map: base.map, side: base.side });
-      phys.userData = { vgd: base.userData.vgd, base: base };
+      phys = new THREE.MeshPhysicalMaterial({ name: base.name, side: base.side });
+      phys.userData = { vgd: base.userData.vgd, base: base, maps: {} };
       physByBase.set(base.uuid, phys);
     }
     return phys;
+  }
+
+  // Vật liệu theo thiết lập cùng các bản sao ảnh của nó (bản sao dùng chung dữ liệu ảnh với ảnh gốc).
+  function disposePhys(phys) {
+    Object.keys(phys.userData.maps).forEach((prop) => phys.userData.maps[prop].dispose());
+    phys.dispose();
+  }
+
+  // Ảnh của vật liệu theo thiết lập: mỗi ô một bản sao ảnh (cách trải riêng của vật liệu này). Ô màu không có ảnh PBR thì
+  // dùng texture SketchUp. Ảnh chưa tải xong thì để trống, tải xong vẽ lại (onImageLoaded).
+  function applyMaps(phys, base, settings, p) {
+    const c = VGDRenderMaterials.common(settings);
+    const tr = VGDRenderMaterials.uvTransform(settings, !!base.map);
+    const own = phys.userData.maps;
+    let changed = false;
+    MAP_PROPS.forEach((entry) => {
+      const prop = entry[0];
+      const slot = entry[1];
+      const src = c.maps[slot] ? imgs.textures.get(c.maps[slot]) || null : (slot === 'color' ? base.map : null);
+      let tex = own[prop];
+      if (!src) {
+        if (tex) tex.dispose();
+        delete own[prop];
+        if (phys[prop]) {
+          phys[prop] = null;
+          changed = true;
+        }
+        return;
+      }
+      if (!tex || tex.userData.src !== src) {
+        if (tex) tex.dispose();
+        tex = src.clone();
+        tex.userData = { src: src };
+        tex.colorSpace = entry[2] ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        own[prop] = tex;
+      }
+      tex.repeat.set(tr.repeat, tr.repeat);
+      tex.rotation = tr.rotation;
+      tex.offset.set(tr.offset[0], tr.offset[1]);
+      tex.center.set(0.5, 0.5);
+      tex.anisotropy = quality.anisotropy;
+      if (phys[prop] !== tex) {
+        phys[prop] = tex;
+        changed = true;
+      }
+    });
+    phys.normalScale.set(p.normalScale[0], p.normalScale[1]);
+    if (changed) phys.needsUpdate = true;
   }
 
   function applyParams(phys, p) {
@@ -537,7 +607,6 @@
     phys.emissive.setRGB(p.emissive[0], p.emissive[1], p.emissive[2]);
     phys.emissiveIntensity = p.emissiveIntensity;
     phys.alphaTest = p.alphaTest;
-    if (phys.map) phys.map.anisotropy = quality.anisotropy;
     if (flags !== phys.transparent + '|' + phys.depthWrite) phys.needsUpdate = true;
   }
 
@@ -558,14 +627,16 @@
         return;
       }
       const phys = physFor(base);
-      applyParams(phys, VGDRenderMaterials.toThree(settings, { color: base.color.toArray(), opacity: base.opacity }));
+      const params = VGDRenderMaterials.toThree(settings, { color: base.color.toArray(), opacity: base.opacity });
+      applyParams(phys, params);
+      applyMaps(phys, base, settings, params);
       obj.material = phys;
       obj.castShadow = settings.template === 'glass' || settings.template === 'water' ? false : obj.userData.vgdShadow;
       used.add(phys);
     });
     physByBase.forEach((phys, uuid) => {
       if (phys.userData.vgd === key && !used.has(phys)) {
-        phys.dispose();
+        disposePhys(phys);
         physByBase.delete(uuid);
       }
     });
@@ -602,14 +673,155 @@
     renderMaterials();
   }
 
-  // Lưu thiết lập của một vật liệu (settings null = về như SketchUp): áp ngay, gửi Ruby ghi model.
+  // Lưu thiết lập của một vật liệu (settings null = về như SketchUp): áp ngay, gửi Ruby ghi model. Ảnh mới (Ruby chưa có)
+  // gửi lên trước.
   function commitMaterial(key, settings) {
     mats.seq += 1;
     mats.edits[key] = mats.seq;
     mats.local[key] = settings;
     updateMaterial(key);
     renderMaterials();
+    const maps = (settings && settings.maps) || {};
+    Object.keys(maps).forEach((slot) => {
+      const id = maps[slot];
+      if (imgs.stored.indexOf(id) < 0 && imgs.urls[id] && hooks.uploadImage) hooks.uploadImage(id, imgs.urls[id]);
+    });
     if (hooks.saveMaterial) hooks.saveMaterial(key, settings, mats.seq);
+  }
+
+  // ---- Ảnh PBR.
+  // Mọi khóa vật liệu đang dùng ảnh id (để vẽ lại khi ảnh tải xong).
+  function keysUsingImage(id) {
+    const keys = new Set(Object.keys(mats.settings).concat(Object.keys(mats.local)));
+    return Array.from(keys).filter((key) => {
+      const s = effective(key);
+      return s && s.maps && Object.keys(s.maps).some((slot) => s.maps[slot] === id);
+    });
+  }
+
+  function loadImage(id) {
+    if (imgs.textures.has(id) || !imgs.urls[id]) return;
+    const image = new Image();
+    image.onload = () => {
+      if (!imgs.urls[id] || imgs.textures.has(id)) return;
+      const texture = new THREE.Texture(image);
+      texture.flipY = false; // như texture của GLB (tọa độ ảnh gốc ở góc trên trái)
+      texture.needsUpdate = true;
+      imgs.textures.set(id, texture);
+      keysUsingImage(id).forEach(updateMaterial);
+      mats.shown = null;
+      renderMaterials();
+    };
+    image.onerror = () => setMsg('Không đọc được một ảnh vật liệu đã lưu trong model.', true);
+    image.src = imgs.urls[id];
+  }
+
+  // Ảnh không còn thiết lập nào dùng: trả bộ nhớ.
+  function pruneImages() {
+    const keep = new Set(VGDRenderMaterials.imageIds(Object.assign({}, mats.settings, mats.local)));
+    Object.keys(imgs.urls).forEach((id) => {
+      if (keep.has(id)) return;
+      delete imgs.urls[id];
+      delete imgs.requested[id];
+      if (imgs.textures.has(id)) {
+        imgs.textures.get(id).dispose();
+        imgs.textures.delete(id);
+      }
+    });
+  }
+
+  // Ảnh người dùng chọn: thu về cạnh dài ≤ MAP_MAX. Ảnh PNG có điểm trong suốt giữ PNG (lá cây cần kênh trong suốt),
+  // còn lại JPEG cho nhẹ (ảnh lưu trong model).
+  function readMapImage(file, done) {
+    const reader = new FileReader();
+    reader.onerror = () => done(null);
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => done(null);
+      image.onload = () => {
+        const scale = Math.min(1, MAP_MAX / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let alpha = false;
+        if (/png/i.test(file.type)) {
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          for (let i = 3; i < data.length && !alpha; i += 4) alpha = data[i] < 250;
+        }
+        done(alpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function newImageId() {
+    return 'i' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  }
+
+  // Thêm ảnh cho vật liệu đang chọn: slot null = nhận ô theo tên file (bộ ảnh PBR), không thì gán vào ô đó. Vật liệu chưa
+  // có mẫu thì lấy mẫu Chung.
+  function addMapFiles(files, slot) {
+    const key = mats.selected;
+    if (!key) return;
+    const found = slot ? { slots: {}, normalDx: undefined, unknown: [] } : VGDRenderMaterials.detectSlots(files.map((f) => f.name));
+    if (slot) found.slots[slot] = 0;
+    const indexes = Array.from(new Set(Object.keys(found.slots).map((s) => found.slots[s])));
+    const skipped = found.unknown.map((i) => files[i].name);
+    if (!indexes.length) {
+      setMsg('Không nhận ra ảnh nào theo tên file (cần chữ như _color, _normal, _rough, _metal, _ao trong tên).', true);
+      return;
+    }
+    const ids = {};
+    let left = indexes.length;
+    let failed = 0;
+    indexes.forEach((index) => {
+      readMapImage(files[index], (url) => {
+        if (url) {
+          const id = newImageId();
+          imgs.urls[id] = url;
+          ids[index] = id;
+          loadImage(id);
+        } else failed += 1;
+        left -= 1;
+        if (left) return;
+        const patch = {};
+        Object.keys(found.slots).forEach((s) => { if (ids[found.slots[s]]) patch[s] = ids[found.slots[s]]; });
+        if (!Object.keys(patch).length) {
+          setMsg('Không đọc được ảnh đã chọn.', true);
+          return;
+        }
+        const info = materialInfo(key);
+        const current = effective(key) || VGDRenderMaterials.create('generic', { alpha: info ? info.alpha : 1 }, null);
+        const normalDx = patch.normal ? (slot ? undefined : found.normalDx) : undefined;
+        const r = VGDRenderMaterials.setMaps(current, patch, normalDx);
+        if (!r.ok) {
+          setMsg(r.reason, true);
+          return;
+        }
+        commitMaterial(key, r.settings);
+        const names = Object.keys(patch).map((s) => VGDRenderMaterials.MAP_LABELS[s]).join(', ');
+        const notes = [];
+        if (skipped.length) notes.push('bỏ qua ' + skipped.join(', ') + ' (không nhận ra)');
+        if (failed) notes.push(failed + ' ảnh không đọc được');
+        setMsg('Đã gán ảnh: ' + names + (notes.length ? '; ' + notes.join('; ') : '') + '.', notes.length > 0);
+      });
+    });
+  }
+
+  function chooseMapFile(slot) {
+    el['rd-mat-file'].dataset.slot = slot;
+    el['rd-mat-file'].click();
+  }
+
+  function removeMap(slot) {
+    const key = mats.selected;
+    const patch = {};
+    patch[slot] = null;
+    const r = VGDRenderMaterials.setMaps(effective(key), patch);
+    if (r.ok) commitMaterial(key, r.settings);
   }
 
   // Xem trước khi đang kéo thanh trượt / chọn màu: áp lên khung, chưa lưu (lưu khi nhả chuột).
@@ -649,8 +861,8 @@
   }
 
   function fieldRow(name, settings, info) {
-    const field = VGDRenderMaterials.FIELDS[name];
-    const value = settings[name];
+    const field = VGDRenderMaterials.FIELDS[name] || VGDRenderMaterials.COMMON[name];
+    const value = VGDRenderMaterials.COMMON[name] ? VGDRenderMaterials.common(settings)[name] : settings[name];
     const row = document.createElement('div');
     row.className = 'rd-row';
     row.title = field.tip;
@@ -715,6 +927,71 @@
     return row;
   }
 
+  function groupLabel(text) {
+    const label = document.createElement('span');
+    label.className = 'group-label rd-mat-group';
+    label.textContent = text;
+    return label;
+  }
+
+  function smallButton(text, title, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = text;
+    btn.title = title;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  // Bảng ảnh PBR và cách trải ảnh của vật liệu đang chọn.
+  function mapRows(settings, info) {
+    const c = VGDRenderMaterials.common(settings);
+    const rows = [groupLabel('Ảnh vật liệu (PBR)')];
+    const pickAll = smallButton('Chọn bộ ảnh...', 'Chọn nhiều ảnh cùng lúc (màu, normal, nhám, kim loại, AO...): tự nhận ô theo tên file',
+                                () => el['rd-mat-files'].click());
+    pickAll.className = 'rd-reset';
+    pickAll.id = 'rd-mat-pickall';
+    rows.push(pickAll);
+    const list = document.createElement('ul');
+    list.className = 'rd-maps';
+    VGDRenderMaterials.MAP_SLOTS.forEach((slot) => {
+      const li = document.createElement('li');
+      li.dataset.slot = slot;
+      const name = document.createElement('span');
+      name.className = 'rd-map-name';
+      name.textContent = VGDRenderMaterials.MAP_LABELS[slot];
+      const state = document.createElement('span');
+      state.className = 'rd-map-state';
+      const id = c.maps[slot];
+      state.textContent = id ? (imgs.textures.has(id) ? 'có ảnh' : imgs.urls[id] || imgs.requested[id] ? 'đang tải' : 'thiếu ảnh')
+        : slot === 'color' && info.texture ? 'texture SketchUp' : 'chưa có';
+      li.appendChild(name);
+      li.appendChild(state);
+      li.appendChild(smallButton('Chọn', 'Chọn ảnh cho ô ' + VGDRenderMaterials.MAP_LABELS[slot], () => chooseMapFile(slot)));
+      if (id) li.appendChild(smallButton('Bỏ', 'Bỏ ảnh ở ô này', () => removeMap(slot)));
+      list.appendChild(li);
+    });
+    rows.push(list);
+    if (c.maps.normal) {
+      rows.push(fieldRow('normalScale', settings, info));
+      const dx = document.createElement('label');
+      dx.className = 'rd-check';
+      dx.title = 'Ảnh Normal xuất cho DirectX (tên thường có DX): đảo kênh xanh lá cho đúng chiều lồi lõm';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.dataset.field = 'normalDx';
+      box.checked = c.normalDx;
+      box.addEventListener('change', () => changeField('normalDx', box.checked, true));
+      dx.appendChild(box);
+      dx.appendChild(document.createTextNode(' Ảnh Normal kiểu DirectX'));
+      rows.push(dx);
+    }
+    rows.push(groupLabel('Trải ảnh'));
+    ['uvScale', 'uvRotate', 'uvOffsetX', 'uvOffsetY'].forEach((name) => rows.push(fieldRow(name, settings, info)));
+    if (!info.texture) rows.push(fieldRow('boxSize', settings, info));
+    return rows;
+  }
+
   function materialItem(info) {
     const li = document.createElement('li');
     li.className = 'rd-item rd-mat-item';
@@ -751,7 +1028,7 @@
     el['rd-mat-hint'].hidden = !!info;
     if (!info) return;
     const settings = effective(info.key);
-    const shown = JSON.stringify([info, settings]);
+    const shown = JSON.stringify([info, settings, imgs.textures.size, Object.keys(imgs.urls).length]);
     if (mats.shown === shown) return; // không vẽ lại bảng đang kéo
     mats.shown = shown;
     el['rd-mat-swatch'].className = 'rd-swatch' + (info.texture ? ' textured' : '');
@@ -759,7 +1036,8 @@
     el['rd-mat-name'].textContent = info.name;
     el['rd-mat-template'].value = settings ? settings.template : '';
     el['rd-mat-reset'].disabled = !settings;
-    el['rd-mat-fields'].replaceChildren(...(settings ? VGDRenderMaterials.TEMPLATES[settings.template].fields.map((name) => fieldRow(name, settings, info)) : []));
+    el['rd-mat-fields'].replaceChildren(...(settings ? VGDRenderMaterials.TEMPLATES[settings.template].fields.map((name) => fieldRow(name, settings, info))
+      .concat(mapRows(settings, info)) : []));
   }
 
   function navSettingsChanged() {
@@ -878,7 +1156,7 @@
     const kept = keep || new Set();
     // Vật liệu theo thiết lập dùng chung ảnh với vật liệu gốc: trả vật liệu gốc cho mesh rồi mới dọn, để ảnh của vật
     // liệu gốc còn giữ (LiveSync) không bị trả nhầm.
-    physByBase.forEach((phys) => phys.dispose());
+    physByBase.forEach(disposePhys);
     physByBase = new Map();
     modelRoot.traverse((obj) => {
       if (!obj.isMesh) return;
@@ -1142,11 +1420,14 @@
         const m = obj.material;
         byKey[key] = { type: m.type, color: m.color.toArray().map((v) => Math.round(v * 1000) / 1000), roughness: m.roughness,
           metalness: m.metalness, transmission: m.transmission || 0, opacity: m.opacity, transparent: m.transparent,
-          alphaTest: m.alphaTest, emissiveIntensity: m.emissiveIntensity, sheen: m.sheen || 0, castShadow: obj.castShadow };
+          alphaTest: m.alphaTest, emissiveIntensity: m.emissiveIntensity, sheen: m.sheen || 0, castShadow: obj.castShadow,
+          maps: ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'].filter((prop) => !!m[prop]),
+          repeat: m.map ? Math.round(m.map.repeat.x * 1000) / 1000 : null, normalScale: m.normalScale ? m.normalScale.toArray() : null };
       });
     }
     return { list: mats.list.map((m) => m.key), settings: Object.keys(mats.settings), local: Object.keys(mats.local),
       selected: mats.selected, loaded: mats.loaded, byKey: byKey, phys: physByBase.size,
+      images: { loaded: Array.from(imgs.textures.keys()), urls: Object.keys(imgs.urls), stored: imgs.stored.slice(), requested: Object.keys(imgs.requested) },
       tab: el['rd-pane-mats'] && !el['rd-pane-mats'].hidden };
   }
 
@@ -1232,6 +1513,7 @@
       keys.forEach((key) => { before[key] = JSON.stringify(effective(key)); });
       mats.list = VGDRenderMaterials.materials(d.materials).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
       mats.settings = incomingMap;
+      imgs.stored = Array.isArray(d.images) ? d.images.filter((id) => VGDRenderMaterials.IMAGE_ID.test(String(id))) : [];
       mats.loaded = true;
       // Bản này đã gồm lần sửa cuối (seq đủ lớn), hoặc lần sửa đó lỗi: bỏ bản tạm. Còn lần sửa chưa tới: giữ bản tạm.
       Object.keys(mats.local).forEach((key) => {
@@ -1243,9 +1525,26 @@
       });
       if (mats.selected && !materialInfo(mats.selected)) mats.selected = null;
       keys.forEach((key) => { if (before[key] !== JSON.stringify(effective(key))) updateMaterial(key); });
+      pruneImages();
+      const missing = VGDRenderMaterials.imageIds(Object.assign({}, mats.settings, mats.local))
+        .filter((id) => !imgs.urls[id] && !imgs.requested[id] && imgs.stored.indexOf(id) >= 0);
+      missing.forEach((id) => { imgs.requested[id] = true; });
+      if (missing.length && hooks.requestImages) hooks.requestImages(missing);
       if (!stage) return;
       renderMaterials();
       if (d.error) setMsg(d.error, true);
+    },
+    // Ảnh vật liệu đã lưu trong model, từng đoạn: {id, data, done}.
+    onImage: function (data) {
+      const d = data || {};
+      const id = String(d.id);
+      if (!VGDRenderMaterials.IMAGE_ID.test(id) || typeof d.data !== 'string') return;
+      imgs.parts[id] = (imgs.parts[id] || '') + d.data;
+      if (!d.done) return;
+      if (/^data:image\/(png|jpeg);base64,/.test(imgs.parts[id])) imgs.urls[id] = imgs.parts[id];
+      delete imgs.parts[id];
+      delete imgs.requested[id];
+      loadImage(id);
     },
     onError: function (message) {
       incoming = null;

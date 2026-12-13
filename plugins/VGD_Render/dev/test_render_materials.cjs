@@ -80,5 +80,45 @@ check('materials: bỏ khóa trùng / sai, tên trống có chữ thay, màu sai
   list[1].color === '#cccccc' && list[1].alpha === 1 && list[1].texture === false);
 check('materials: không phải mảng thì rỗng', same(M.materials(null), []));
 
+// --- Ảnh PBR và trải ảnh (0.20.0-beta.8)
+let d = M.detectSlots(['brick_diff_2k.jpg', 'brick_nor_dx_2k.jpg', 'brick_nor_gl_2k.jpg', 'brick_arm_2k.jpg', 'brick_rough_2k.jpg', 'brick_disp_2k.png']);
+check('nhận ô theo tên (Poly Haven): màu, Normal GL (bỏ DX), nhám riêng giữ, ARM cho AO và kim loại, ảnh độ cao bỏ qua',
+  same(d.slots, { color: 0, normal: 2, roughness: 4, ao: 3, metalness: 3 }) && d.normalDx === false && same(d.unknown.sort(), [1, 5]));
+d = M.detectSlots(['Wood049_2K-JPG_Color.jpg', 'Wood049_2K-JPG_NormalDX.jpg', 'Wood049_2K-JPG_Roughness.jpg',
+  'Wood049_2K-JPG_AmbientOcclusion.jpg', 'Wood049_2K-JPG_Metalness.jpg', 'Leaf_Opacity.png', 'glow_emissive.png']);
+check('nhận ô theo tên (ambientCG): Normal DX đánh dấu DirectX, độ đục, phát sáng',
+  same(d.slots, { color: 0, normal: 1, roughness: 2, ao: 3, metalness: 4, opacity: 5, emissive: 6 }) && d.normalDx === true && d.unknown.length === 0);
+d = M.detectSlots(['Tile_BaseColor.png', 'Tile_Normal.png', 'Tile_Metallic.png', 'tile_n.png', 'anh.jpg', 'C:\\a\\x_ao.jpg']);
+check('nhận ô theo tên: BaseColor, Normal, Metallic, đuôi _n, đường dẫn Windows; ảnh lạ và ảnh trùng ô vào danh sách bỏ qua',
+  same(d.slots, { color: 0, normal: 1, metalness: 2, ao: 5 }) && same(d.unknown.sort(), [3, 4]));
+let ms = M.create('generic', { alpha: 1 }, null);
+let r = M.setMaps(ms, { color: 'i1', roughness: 'i2', metalness: 'i2', normal: 'i3' }, true);
+check('setMaps: gán ảnh, mới gán ảnh nhám / kim loại thì thanh về 1, cờ DirectX theo ảnh Normal', r.ok && same(r.settings.maps, { color: 'i1', normal: 'i3', roughness: 'i2', metalness: 'i2' }) &&
+  r.settings.roughness === 1 && r.settings.metalness === 1 && r.settings.normalDx === true);
+let r2 = M.setMaps(M.set(r.settings, 'roughness', 0.5).settings, { color: 'i9' });
+check('setMaps: thay ảnh khác ô không đổi thanh nhám đã chỉnh', r2.ok && r2.settings.roughness === 0.5 && r2.settings.maps.color === 'i9');
+r2 = M.setMaps(r.settings, { normal: null });
+check('setMaps: bỏ ảnh Normal thì bỏ cờ DirectX; bỏ hết ảnh thì không còn maps', r2.ok && !r2.settings.normalDx && !r2.settings.maps.normal &&
+  !('maps' in M.setMaps(r2.settings, { color: null, roughness: null, metalness: null }).settings));
+check('setMaps: ô lạ hoặc id sai bị từ chối', !M.setMaps(ms, { bump: 'i1' }).ok && !M.setMaps(ms, { color: 'x y' }).ok && !M.setMaps(null, { color: 'i1' }).ok);
+r2 = M.set(ms, 'uvScale', 2);
+check('set thông số chung (mẫu nào cũng có): lưu khi khác mặc định, về mặc định thì bỏ khỏi thiết lập',
+  r2.ok && r2.settings.uvScale === 2 && !('uvScale' in M.set(r2.settings, 'uvScale', 1).settings) && !M.set(ms, 'boxSize', 5).ok &&
+  M.set({ template: 'glass' }, 'uvRotate', 90).ok);
+check('set normalDx: chỉ bật khi có ảnh Normal', !M.set(ms, 'normalDx', true).settings.normalDx && M.set(M.setMaps(ms, { normal: 'i3' }).settings, 'normalDx', true).settings.normalDx === true);
+check('common: đủ mặc định', same(M.common(null), { uvScale: 1, uvRotate: 0, uvOffsetX: 0, uvOffsetY: 0, boxSize: 1000, normalScale: 1, maps: {}, normalDx: false }));
+check('imageIds: id ảnh không trùng, theo thứ tự', same(M.imageIds({ a: r.settings, b: { template: 'glass', maps: { color: 'i1', ao: 'i0' } }, c: null }), ['i0', 'i1', 'i2', 'i3']));
+let tr = M.uvTransform({ template: 'generic', uvScale: 2, uvRotate: 90, uvOffsetX: 0.5 }, true);
+check('uvTransform có texture SketchUp: ảnh to gấp đôi = lặp 0,5; xoay 90 độ; dời', tr.repeat === 0.5 && near(tr.rotation, Math.PI / 2) && same(tr.offset, [0.5, 0]));
+tr = M.uvTransform({ template: 'generic', boxSize: 500 }, false);
+check('uvTransform không texture: tọa độ phẳng 1 ô = 1 m, cỡ ô 500 mm thì lặp 2', tr.repeat === 2);
+t = M.toThree(r.settings, base);
+check('toThree có ảnh màu: màu "Theo SketchUp" thành trắng (không nhuộm ảnh); Normal DirectX đảo kênh xanh lá',
+  same(t.color, [1, 1, 1]) && same(t.normalScale, [1, -1]));
+t = M.toThree(M.setMaps({ template: 'generic' }, { emissive: 'i5', opacity: 'i6' }).settings, base);
+check('toThree ảnh phát sáng và ảnh độ đục: bật màu phát sáng, vẽ trong suốt', same(t.emissive, [1, 1, 1]) && t.transparent && !t.depthWrite);
+t = M.toThree(M.setMaps({ template: 'foliage' }, { opacity: 'i6' }).settings, base);
+check('toThree Lá cây có ảnh độ đục: vẫn cắt theo ngưỡng, không hòa trộn', !t.transparent && t.alphaTest === 0.5);
+
 console.log('\n' + pass + ' đạt, ' + fail.length + ' lỗi');
 process.exit(fail.length ? 1 : 0);

@@ -186,5 +186,72 @@ check 'tắt chế độ Render: hoàn tác không gửi', dlg.calls('onRenderMa
 D.stop_live
 check 'dừng theo dõi: gỡ observer hoàn tác', model.observers.none? { |o| o.is_a?(VGD::Render::LiveSync::UndoWatcher) }
 
+# --- Ảnh PBR lưu trong model (0.20.0-beta.8)
+PNG = 'data:image/png;base64,iVBORw0KGgo='
+JPG = 'data:image/jpeg;base64,/9j/4AAQ'
+im = SampleModel.build(chairs: 1)
+mats = { 'template' => 'generic', 'maps' => { 'color' => 'ia1', 'normal' => 'ia2' }, 'normalDx' => true, 'uvScale' => 2 }
+RM.write(im, 'p1', mats, 'ia1' => JPG, 'ia2' => PNG, 'iunused' => PNG)
+check 'ghi kèm ảnh: lưu ảnh đang dùng, mỗi ảnh một thuộc tính, bỏ ảnh không dùng',
+      im.get_attribute(RM::IMAGE_DICT, 'ia1') == JPG && im.get_attribute(RM::IMAGE_DICT, 'ia2') == PNG &&
+      im.get_attribute(RM::IMAGE_DICT, 'iunused').nil? && im.operations.size == 2
+check 'ghi kèm ảnh: thiết lập giữ maps, cờ DirectX, thông số chung', RM.read(im)['p1'].values_at('maps', 'normalDx', 'uvScale') ==
+                                                                   [{ 'color' => 'ia1', 'normal' => 'ia2' }, true, 2.0]
+pl = RM.payload(im)
+check 'danh sách gửi giao diện: id ảnh đã có trong model, không kèm dữ liệu ảnh', pl['images'].sort == %w[ia1 ia2] && !pl.to_json.include?('base64')
+check 'images(): đọc dữ liệu ảnh theo id, bỏ id sai', RM.images(im, ['ia1', 'bad id', 'izz']) == { 'ia1' => JPG }
+RM.write(im, 'p2', { 'template' => 'metal', 'maps' => { 'roughness' => 'ia1' } })
+check 'vật liệu thứ hai dùng lại ảnh đã lưu: không cần gửi lại ảnh', RM.read(im)['p2']['maps'] == { 'roughness' => 'ia1' }
+RM.write(im, 'p1', { 'template' => 'generic' })
+check 'bỏ ảnh khỏi vật liệu: xóa ảnh không còn ai dùng, giữ ảnh vật liệu khác đang dùng',
+      im.get_attribute(RM::IMAGE_DICT, 'ia2').nil? && im.get_attribute(RM::IMAGE_DICT, 'ia1') == JPG
+n_ops = im.operations.size
+missing = begin
+  RM.write(im, 'p3', { 'template' => 'generic', 'maps' => { 'color' => 'inew' } })
+  false
+rescue ArgumentError => e
+  e.message.include?('Thiếu 1 ảnh')
+end
+check 'thiếu ảnh (chưa gửi, chưa có trong model): báo lỗi, không mở thao tác', missing && im.operations.size == n_ops
+bad = %w[data:text/html;base64,PGI+ data:image/gif;base64,R0lG].all? do |url|
+  RM.write(im, 'p3', { 'template' => 'generic', 'maps' => { 'color' => 'inew' } }, 'inew' => url)
+  false
+rescue ArgumentError => e
+  e.message.include?('Ảnh không hợp lệ')
+end
+check 'ảnh không phải PNG / JPEG base64: từ chối', bad && im.operations.size == n_ops
+big = begin
+  RM.write(im, 'p3', { 'template' => 'generic', 'maps' => { 'color' => 'inew' } },
+           'inew' => 'data:image/png;base64,' + 'A' * RM::IMAGE_MAX_BYTES)
+  false
+rescue ArgumentError
+  true
+end
+check 'ảnh quá 16 MB: từ chối', big
+
+D.instance_variable_set(:@dlg, dlg)
+$model = im
+D.render_mode(true)
+dlg.sent.clear
+D.receive_image_part('id' => 'ib1', 'data' => 'data:image/png;base64,', 'done' => false)
+D.receive_image_part('id' => 'ib1', 'data' => 'iVBORw0KGgo=', 'done' => true)
+D.receive_image_part('id' => 'ib2', 'data' => 'data:image/png;base64,AAAA', 'done' => false)
+D.save_render_material('key' => 'p5', 'settings' => { 'template' => 'generic', 'maps' => { 'color' => 'ib1' } }, 'seq' => 9)
+out = dlg.calls('onRenderMaterials')
+check 'giao diện gửi ảnh từng đoạn rồi lưu: ghép đủ, ghi vào model, báo id ảnh', out.size == 1 && !out[0]['error'] &&
+                                                                                im.get_attribute(RM::IMAGE_DICT, 'ib1') == PNG && out[0]['images'].include?('ib1')
+check 'ảnh gửi dở (chưa xong) không được ghi', im.get_attribute(RM::IMAGE_DICT, 'ib2').nil? && D.instance_variable_get(:@image_uploads).nil?
+D.receive_image_part('id' => 'bad id', 'data' => 'x', 'done' => true)
+check 'mảnh ảnh id sai: bỏ qua', D.instance_variable_get(:@image_uploads).to_h.empty?
+dlg.sent.clear
+long = 'data:image/jpeg;base64,' + 'A' * (VGD::Render::Dialog::RENDER_CHUNK + 10)
+im.set_attribute(RM::IMAGE_DICT, 'ic1', long)
+D.send_images(%w[ic1 ib1 izz])
+parts = dlg.calls('onRenderImage')
+check 'gửi ảnh cho giao diện: từng đoạn, đoạn cuối done, ghép lại đúng; id không có thì bỏ',
+      parts.map { |p| p['id'] } == %w[ic1 ic1 ib1] && parts.map { |p| p['done'] } == [false, true, true] &&
+      parts[0, 2].map { |p| p['data'] }.join == long && parts[2]['data'] == PNG
+D.render_mode(false)
+
 puts "\n#{$pass} đạt, #{$fail.size} lỗi"
 exit($fail.empty? ? 0 : 1)
