@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VGD Render</title><link rel="stylesheet" href="vgd-theme/vgd-theme.css"><link rel="stylesheet" href="vgd-theme/vgd-controls.css"><link rel="stylesheet" href="dialog.css"></head>
 <body class="vgd-ui">
-<header><div class="brand-block"><div class="brand"><b>VGD</b><span>Render</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div><div class="head-tools"><button id="hide-left" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Cây và Thứ tự lắp" aria-label="Ẩn hoặc hiện cột trái">&#9703;</button><button id="hide-right" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Thuộc tính" aria-label="Ẩn hoặc hiện cột phải">&#9704;</button><button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button></div></header>
+<header><div class="brand-block"><div class="brand"><b>VGD</b><span>Render</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div><div class="mode-switch" role="group" aria-label="Chế độ"><button type="button" id="mode-render" aria-pressed="true" title="Render: xem cả model với vật liệu, ánh sáng, bóng; tự cập nhật khi sửa trong SketchUp">Render</button><button type="button" id="mode-diagram" aria-pressed="false" title="Sơ đồ lắp ráp: cây cấu kiện, thứ tự lắp, timeline chuyển động, xuất ảnh và video">Sơ đồ lắp ráp</button></div><div class="head-tools"><button id="hide-left" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Cây và Thứ tự lắp" aria-label="Ẩn hoặc hiện cột trái">&#9703;</button><button id="hide-right" class="icon-btn" type="button" aria-pressed="false" title="Ẩn hoặc hiện cột Thuộc tính" aria-label="Ẩn hoặc hiện cột phải">&#9704;</button><button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button></div></header>
+<div id="render-app" class="render-app" aria-label="Render"></div>
 <main class="workspace">
   <section class="side" aria-label="Sơ đồ cây">
     <div class="toolbar">
@@ -59,7 +60,6 @@
       </div>
       <div id="orbit-pivot" class="orbit-pivot" hidden aria-hidden="true"></div>
       <button type="button" id="nav-mode" class="nav-mode" aria-pressed="false">Orbit</button>
-      <button type="button" id="render-btn" class="render-btn" aria-pressed="false" title="Chế độ Render: xem cả model với vật liệu, ánh sáng, bóng (bấm lần nữa để về sơ đồ)">Render</button>
       <svg id="guides" class="guides" aria-hidden="true"></svg>
       <svg id="leaders" class="leaders" aria-hidden="true"></svg>
       <div id="labels" class="labels" aria-hidden="true"></div>

@@ -61,22 +61,19 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(dialog);
+  // Cửa sổ mở lần đầu ở chế độ Render, chiếm cả cửa sổ như D5 (sơ đồ lắp ráp là chế độ riêng).
+  await page.waitForFunction(() => VGD.__render().state !== null);
+  check('mở lần đầu: chế độ Render, tải render_camera.js + render.js, sơ đồ lắp ráp ẩn',
+        (await page.locator('#mode-render').getAttribute('aria-pressed')) === 'true' && await page.locator('#render-stage').isVisible() &&
+        await page.locator('main.workspace').isHidden() && await page.locator('#timeline').isHidden() &&
+        await page.evaluate(() => !!document.querySelector('script[src="render_camera.js"]')));
+  check('mở lần đầu: xin Ruby đọc model một lần và hiện chờ', (await calls(page, 'render_model')) === 1 && await page.locator('#render-loading').isVisible());
+  check('khung sơ đồ dùng three.js r187', (await page.evaluate(() => THREE.REVISION)) === '187');
   // Sơ đồ có sẵn một model nhỏ (để chắc chế độ Render không làm hỏng khung sơ đồ).
   await page.evaluate(() => {
     VGD.onTree({ nodes: [{ key: 1, name: 'Đáy', count: 1, ids: [1], order: 1, mixed: false, children: [] }] });
     VGD.onScene({ truncated: false, parts: [{ id: 1, name: 'Đáy', order: 1, positions: [0, 0, 0, 100, 0, 0, 0, 100, 0] }] });
   });
-
-  check('mở hộp thoại: CHƯA tải render.js (người chỉ dùng sơ đồ không tải phần render)',
-        await page.evaluate(() => !window.VGDRender && !document.querySelector('script[src="render.js"]')));
-  check('mở hộp thoại: chưa xin Ruby đọc model render', (await calls(page, 'render_model')) === 0);
-  check('khung sơ đồ dùng three.js r187', (await page.evaluate(() => THREE.REVISION)) === '187');
-
-  await page.locator('#render-btn').click();
-  await page.waitForFunction(() => VGD.__render().state !== null);
-  check('bật Render: tải render.js và xin Ruby đọc model một lần', (await calls(page, 'render_model')) === 1);
-  check('bật Render: nút sáng (aria-pressed) và hiện chờ', (await page.locator('#render-btn').getAttribute('aria-pressed')) === 'true' &&
-        await page.locator('#render-loading').isVisible());
   const base = await state(page);
   check('khung render: tone mapping ACES, màu sRGB', base.toneMapping === 'aces' && base.outputColorSpace === 'srgb');
 
@@ -109,13 +106,85 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#render-sketchup').click();
   check('nút Góc SketchUp về đúng góc lúc làm mới', (await state(page)).camera.position.join() === before);
 
-  // Tắt Render: về sơ đồ, giữ model render (bật lại không đọc lại).
-  await page.locator('#render-btn').click();
-  check('tắt Render: ẩn khung render, khung sơ đồ còn nguyên',
-        await page.locator('#render-stage').isHidden() && (await page.evaluate(() => VGD.__debug().parts)) === 1);
-  await page.locator('#render-btn').click();
-  check('bật lại Render: không xin Ruby đọc lại, không dựng lại khung', (await calls(page, 'render_model')) === 1 &&
+  // Sang Sơ đồ lắp ráp: ẩn Render, giữ model render (về lại không đọc lại).
+  await page.locator('#mode-diagram').click();
+  check('chọn Sơ đồ lắp ráp: ẩn khung render, hiện cây + timeline, khung sơ đồ còn nguyên',
+        await page.locator('#render-stage').isHidden() && await page.locator('main.workspace').isVisible() &&
+        await page.locator('#timeline').isVisible() && (await page.evaluate(() => VGD.__debug().parts)) === 1);
+  check('nhớ chế độ cho lần mở sau', (await page.evaluate(() => localStorage.getItem('vgd.render.mode'))) === 'diagram');
+  await page.locator('#mode-render').click();
+  check('về Render: không xin Ruby đọc lại, không dựng lại khung', (await calls(page, 'render_model')) === 1 &&
         (await page.evaluate(() => document.querySelectorAll('#render-stage').length)) === 1 && (await state(page)).loaded);
+
+  // ---- Điều hướng và bảng Camera kiểu D5 (render_camera.js).
+  const view = await page.locator('#render-canvas').boundingBox();
+  const cx = view.x + view.width / 2;
+  const cy = view.y + view.height / 2;
+  await page.evaluate(() => { window.__docKeys = []; document.addEventListener('keydown', (e) => window.__docKeys.push(e.key)); });
+  let cam0 = (await state(page)).camera;
+  await page.mouse.move(cx, cy);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('w');
+  let cam1 = (await state(page)).camera;
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  check('phím W: camera tiến về phía trước', dist(cam1.position, cam0.position) > 0.05 &&
+        dist(cam1.position, cam0.target) < dist(cam0.position, cam0.target));
+  check('đang ở Render: phím không tới phím tắt của sơ đồ (Space phát, Ctrl+Z...)', (await page.evaluate(() => window.__docKeys.length)) === 0);
+  cam0 = cam1;
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(50);
+  cam1 = (await state(page)).camera;
+  check('cuộn lên: tiến về phía con trỏ', dist(cam1.position, cam0.position) > 0.01);
+  cam0 = cam1;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(cx + 120, cy + 30, { steps: 5 });
+  await page.mouse.up({ button: 'middle' });
+  cam1 = (await state(page)).camera;
+  check('kéo chuột giữa: xoay quanh điểm (camera đổi chỗ)', dist(cam1.position, cam0.position) > 0.05);
+  const speed0 = (await state(page)).nav.speed;
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.wheel(0, -120);
+  await page.mouse.up({ button: 'right' });
+  check('giữ chuột phải + cuộn: tăng tốc độ, hiện số tốc độ giữa khung', (await state(page)).nav.speed > speed0 && await page.locator('#rd-speed-badge').isVisible() &&
+        (await page.locator('#rd-speed-num').inputValue()) === String((await state(page)).nav.speed));
+  let st;
+  await page.keyboard.press('F8');
+  check('F8: phối cảnh 2 điểm tụ (nút sáng)', (await state(page)).nav.twoPoint && (await page.locator('#rd-twopoint').getAttribute('aria-pressed')) === 'true');
+  st = await state(page);
+  check('2 điểm tụ: camera nhìn ngang (đường thẳng đứng không chụm), phần cúi / ngẩng thành dời ống kính',
+        Math.abs(st.camera.lookY) < 1e-6 && Math.abs(st.nav.pitch) > 0.01 && st.camera.offset);
+  await page.keyboard.press('p');
+  check('P: về phối cảnh thường', !(await state(page)).nav.twoPoint && (await page.locator('#rd-persp').getAttribute('aria-pressed')) === 'true');
+  const setNum = async (key, value) => { await page.locator('#rd-' + key + '-num').fill(value); await page.locator('#rd-' + key + '-num').press('Enter'); };
+  await setNum('fov', '60');
+  await setNum('exposure', '1');
+  await setNum('clip', '0,5');
+  st = await state(page);
+  check('bảng Camera: FOV 60°, phơi sáng +1 EV (gấp đôi), mặt cắt gần 0,5 m',
+        Math.round(st.camera.fov) === 60 && Math.abs(st.exposure - 2) < 1e-6 && Math.abs(st.camera.near - 0.5) < 1e-6);
+  await setNum('fov', 'abc');
+  check('nhập chữ vào ô số: bỏ qua, giữ giá trị cũ', (await page.locator('#rd-fov-num').inputValue()) === '60');
+  await setNum('fov', '500');
+  check('nhập quá giới hạn: kẹp về 120°', Math.round((await state(page)).camera.fov) === 120);
+  await setNum('fov', '35');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.rendercam')));
+  check('nhớ phơi sáng, mặt cắt, tốc độ cho lần mở sau (không nhớ góc nhìn)', saved.exposure === 1 && saved.clip === 0.5 && saved.speed === st.nav.speed && saved.fov === undefined);
+  await page.locator('#rd-reset').click();
+  st = await state(page);
+  check('nút Mặc định: phơi sáng 0, mặt cắt tự động, tốc độ 30', st.exposure === 1 && st.nav.clip === 0 && st.nav.speed === 30 && st.camera.near < 0.5);
+  await page.locator('#rd-nav-walk').click();
+  check('Đi bộ: nút sáng, nhớ lựa chọn', (await state(page)).nav.mode === 'walk' && (await page.locator('#rd-nav-walk').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-nav-free').click();
+  await page.locator('#rd-stats-btn').click();
+  await page.locator('#rd-side-btn').click();
+  st = await state(page);
+  check('nút Thông số / Bảng: ẩn bảng thông số và bảng bên phải, khung render rộng ra', !st.panels.stats && !st.panels.side &&
+        await page.locator('#render-stats').isHidden() && await page.locator('#rd-side').isHidden());
+  await page.locator('#rd-stats-btn').click();
+  await page.locator('#rd-side-btn').click();
+  await page.locator('#render-fit').click();
 
   await page.locator('#render-refresh').click();
   check('nút Làm mới của Render xin Ruby đọc lại model', (await calls(page, 'render_model')) === 2);
@@ -178,11 +247,11 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const followed = await state(page);
   check('đồng bộ góc nhìn: camera theo SketchUp', followed.camera.position.map((v) => Math.round(v * 1000) / 1000).join() === '1,2,3' && followed.camera.fov === 50);
   const modes = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_mode').map((c) => JSON.parse(c.args[0]).on));
-  check('bật / tắt Render báo Ruby (render_mode) đúng thứ tự', modes.join() === 'true,false,true');
-  await page.locator('#render-btn').click();
+  check('đổi chế độ báo Ruby (render_mode) đúng thứ tự', modes.join() === 'true,false,true');
+  await page.locator('#mode-diagram').click();
   await page.evaluate(() => VGD.onOpenRender());
   check('nút Đồng bộ trên toolbar SketchUp khi đang ở sơ đồ: vào thẳng Render',
-        (await page.locator('#render-btn').getAttribute('aria-pressed')) === 'true' && await page.locator('#render-stage').isVisible());
+        (await page.locator('#mode-render').getAttribute('aria-pressed')) === 'true' && await page.locator('#render-stage').isVisible());
 
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);
@@ -190,6 +259,14 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const bigCalls = await page.evaluate(() => { VGDRender.colors(); return VGDRender.debug().calls; });
   check(`model ${big.meta.stats.instances} bản, ${(big.b64.length * 0.75 / 1048576).toFixed(1)} MB: nạp xong (${ms} ms), vẽ ${bigCalls} lần / khung`,
         (await state(page)).loaded && bigCalls < 20);
+
+  // Lần mở sau khi đã chọn Sơ đồ lắp ráp: mở thẳng sơ đồ, KHÔNG tải phần render.
+  await page.locator('#mode-diagram').click();
+  await page.reload();
+  await page.waitForTimeout(300);
+  check('mở lại khi đã chọn Sơ đồ lắp ráp: mở sơ đồ, chưa tải render.js, chưa xin đọc model render',
+        await page.evaluate(() => !window.VGDRender && !document.querySelector('script[src="render.js"]')) &&
+        (await calls(page, 'render_model')) === 0 && await page.locator('main.workspace').isVisible());
 
   check('không có lỗi JavaScript', errors.length === 0);
   if (errors.length) console.log(errors);

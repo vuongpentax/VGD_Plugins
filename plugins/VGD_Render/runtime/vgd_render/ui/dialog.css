@@ -425,25 +425,55 @@ details.props-explode>*+*{margin-top:4px}
 #env-mat-form{display:flex;flex-direction:column;gap:8px}
 #env-mat-form[hidden]{display:none}
 
-/* Chế độ Render (ui/render.js): khung render phủ lên khung sơ đồ; nút Render luôn nằm trên cùng để bấm về sơ đồ.
+/* Hai chế độ (như D5): Render chiếm cả cửa sổ, Sơ đồ lắp ráp là bố cục 3 cột + timeline. Nút chọn chế độ ở giữa thanh tiêu đề.
    Nền của cảnh render (render.js BACKGROUND) là ảnh render, không đổi theo theme; nền khung chỉ lộ ra trước khi vẽ. */
-.render-btn{position:absolute;top:6px;right:108px;padding:2px 10px;font-size:11px;border:1px solid var(--vgd-border);border-radius:8px;background:var(--vgd-surface);color:var(--vgd-text);cursor:pointer;z-index:31}
-.render-btn[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
-.render-stage{position:absolute;inset:0;z-index:30;background:var(--vgd-elevated)}
+.mode-switch{display:flex;border:1px solid var(--vgd-border);border-radius:8px;overflow:hidden}
+.mode-switch button{padding:3px 14px;border:0;border-radius:0;background:var(--vgd-surface);color:var(--vgd-text);font-weight:600}
+.mode-switch button+button{border-left:1px solid var(--vgd-border)}
+.mode-switch button[aria-pressed="true"]{background:var(--vgd-accent);color:var(--vgd-on-accent)}
+.render-app{display:none;flex:1;min-height:0;min-width:0}
+body.mode-render .render-app{display:flex}
+body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #timeline,body.mode-render #hide-left,body.mode-render #hide-right{display:none}
+.render-stage{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 .render-stage[hidden]{display:none}
-#render-canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
-.render-tools{position:absolute;top:6px;left:6px;display:flex;gap:4px}
-.render-tools button{padding:2px 10px;font-size:11px;border-radius:8px}
+.rd-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-bottom:1px solid var(--vgd-border);flex-wrap:wrap}
+.rd-group{display:flex;align-items:center;gap:4px}
+.rd-bar button{padding:2px 10px;font-size:11px;border-radius:8px}
+.rd-seg{display:inline-flex;gap:0}
+.rd-seg button{border-radius:0}
+.rd-seg button:first-child{border-radius:8px 0 0 8px}
+.rd-seg button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.rd-seg button[aria-pressed="true"],.render-toggle[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.rd-body{flex:1;display:flex;min-height:0;min-width:0}
+.rd-view{position:relative;flex:1;min-width:0;background:var(--vgd-elevated)}
+#render-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;outline:none;touch-action:none}
+.rd-side{width:250px;flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-left:1px solid var(--vgd-border);overflow-y:auto;scrollbar-width:none}
+.rd-side::-webkit-scrollbar{width:0}
+.rd-side[hidden]{display:none}
+.rd-pane{display:flex;flex-direction:column;gap:6px}
+.rd-row{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.rd-label{color:var(--vgd-muted)}
+.rd-slider{display:flex;align-items:center;gap:6px}
+.rd-slider input[type="range"]{flex:1;min-width:0;accent-color:var(--vgd-accent)}
+.rd-value{display:flex;align-items:center;justify-content:flex-end;gap:2px;width:70px;flex:none;white-space:nowrap;color:var(--vgd-muted)}
+.rd-value input{width:42px;padding:1px 4px;text-align:right;font-size:11px}
+.rd-row .rd-seg button{padding:2px 10px;font-size:11px}
+.rd-reset{margin-top:8px;align-self:flex-start;padding:2px 10px;font-size:11px}
+.rd-keys dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:4px 0 0;font-size:11px}
+.rd-keys dt{font-weight:600;white-space:nowrap}
+.rd-keys dd{margin:0;color:var(--vgd-muted)}
+.rd-speed{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:3px 12px;border-radius:8px;background:var(--vgd-surface);border:1px solid var(--vgd-border);font-size:12px;font-variant-numeric:tabular-nums}
+.rd-speed[hidden]{display:none}
 .render-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}
 .render-loading[hidden]{display:none}
 .render-loading span{padding:8px 14px;border-radius:8px;background:var(--vgd-surface);color:var(--vgd-text);border:1px solid var(--vgd-border)}
 .render-stats{position:absolute;left:6px;bottom:6px;margin:0;display:grid;grid-template-columns:auto auto;gap:1px 10px;padding:6px 9px;border-radius:8px;background:var(--vgd-surface);border:1px solid var(--vgd-border);font-size:11px}
-.render-stats:empty{display:none}
+.render-stats:empty,.render-stats.off{display:none}
 .render-stats dt{color:var(--vgd-muted)}
 .render-stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .render-msg{position:absolute;right:6px;bottom:6px;margin:0;max-width:60%;padding:4px 8px;border-radius:6px;background:var(--vgd-surface);color:var(--vgd-text);font-size:11px}
 .render-msg:empty{display:none}
 .render-msg.error{color:var(--vgd-danger)}
-.render-tools .render-toggle[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
 .render-sync{align-self:center;padding:2px 8px;border-radius:8px;background:var(--vgd-surface);color:var(--vgd-muted);font-size:11px}
 .render-sync[hidden]{display:none}
+body.mode-render .status:empty::before{content:"Render: chuột giữa kéo để xoay quanh điểm, chuột phải kéo để nhìn quanh, W A S D Q E để di chuyển, F8 cho góc 2 điểm tụ."}

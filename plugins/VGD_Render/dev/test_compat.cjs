@@ -15,6 +15,7 @@ function same(file, loader) {
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${file}: không dùng tính năng mới hơn Chromium 88`);
 }
 same('render.js', 'js');
+same('render_camera.js', 'js');
 same('dialog.js', 'js');
 same('dialog.css', 'css');
 same('../vendor/three.bundle.js', 'js');

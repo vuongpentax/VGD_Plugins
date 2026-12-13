@@ -1,6 +1,7 @@
 // Chế độ Render của VGD Render (giai đoạn 0 kế hoạch render kiểu D5). File này chỉ được nạp khi người dùng bật
 // Render lần đầu (dialog.js chèn thẻ <script>), nên ai chỉ dùng sơ đồ lắp ráp không tải phần này.
-// Khung render có bộ vẽ riêng (màu sRGB, tone mapping ACES, ánh sáng vật lý), nằm phủ lên khung sơ đồ trong cùng cửa sổ.
+// Khung render có bộ vẽ riêng (màu sRGB, tone mapping ACES, ánh sáng vật lý), chiếm cả cửa sổ như D5 (sơ đồ lắp ráp là
+// chế độ riêng); điều hướng ở render_camera.js (nạp trước file này).
 // Ruby gửi model dạng GLB (core/model_export.rb, core/glb_writer.rb) từng đoạn base64 qua VGD.onRenderBegin / Chunk / End.
 // Viết cho Chromium 88 (SketchUp 2022/2023): không dùng cú pháp mới hơn (dev/test_compat.cjs).
 (function () {
@@ -12,7 +13,13 @@
   let renderer = null;
   let scene = null;
   let camera = null;
-  let controls = null;
+  let nav = null; // điều hướng kiểu D5 (render_camera.js)
+  const raycaster = new THREE.Raycaster();
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const NAV_KEY = 'vgd.render.rendercam'; // cách điều hướng, phơi sáng, mặt cắt (không lưu góc nhìn)
+  const PANEL_KEY = 'vgd.render.renderpanels'; // bảng thông số, bảng bên phải đang bật hay tắt
+  let speedTimer = null;
+  let lastFrame = 0;
   let sun = null;
   let modelRoot = null;
   let bounds = null;
@@ -32,6 +39,15 @@
   let statsStale = false;
   const el = {};
 
+  // Hàng điều chỉnh ở bảng Camera: thanh kéo + số. key: tên thông số của render_camera.js (fov, exposure...).
+  function slider(key, label, step, unit, tip) {
+    const range = VGDRenderCamera.LIMITS[key];
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="rd-' + key + '" data-key="' + key + '" min="' + range[0] + '" max="' + range[1] + '" step="' + step + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="rd-' + key + '-num" data-key="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + unit + '</span></span></label>';
+  }
+
+  // Bố cục kiểu D5: thanh công cụ trên cùng, khung render chiếm phần lớn, bảng thuộc tính bên phải (tab Camera).
   function build(container, dialogHooks) {
     hooks = dialogHooks || {};
     stage = document.createElement('div');
@@ -39,20 +55,62 @@
     stage.className = 'render-stage';
     stage.hidden = true;
     stage.innerHTML =
-      '<canvas id="render-canvas" aria-label="Khung render"></canvas>' +
-      '<div class="render-tools">' +
-      '<button type="button" id="render-refresh" title="Đọc lại model đang mở trong SketchUp">Làm mới</button>' +
-      '<button type="button" id="render-fit" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
-      '<button type="button" id="render-sketchup" title="Về góc nhìn đang xem trong SketchUp lúc làm mới">Góc SketchUp</button>' +
+      '<div class="rd-bar" role="toolbar" aria-label="Công cụ Render">' +
+      '<div class="rd-group">' +
+      '<button type="button" id="render-refresh" title="Đọc lại cả model đang mở trong SketchUp">Làm mới</button>' +
       '<button type="button" id="render-live" class="render-toggle" aria-pressed="true" title="LiveSync: tự cập nhật khi sửa model trong SketchUp">LiveSync</button>' +
       '<button type="button" id="render-viewsync" class="render-toggle" aria-pressed="false" title="Khung render đi theo góc nhìn của SketchUp">Theo góc SketchUp</button>' +
       '<span id="render-sync" class="render-sync" hidden>Đang cập nhật...</span>' +
       '</div>' +
+      '<div class="rd-group rd-seg" role="group" aria-label="Kiểu di chuyển">' +
+      '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: chuột giữa xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
+      '<button type="button" id="rd-nav-walk" data-mode="walk" aria-pressed="false" title="Đi bộ: mắt cách sàn, tường chặn, bước lên bậc thấp; Q / E hạ / nâng tầm mắt">Đi bộ</button>' +
+      '</div>' +
+      '<div class="rd-group">' +
+      '<button type="button" id="render-fit" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
+      '<button type="button" id="render-sketchup" title="Về góc nhìn đang xem trong SketchUp lúc làm mới">Góc SketchUp</button>' +
+      '<button type="button" id="rd-stats-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thông số (tam giác, khung hình / giây, thời gian nạp)">Thông số</button>' +
+      '<button type="button" id="rd-side-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thuộc tính bên phải">Bảng</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-body">' +
+      '<div class="rd-view" id="rd-view">' +
+      '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Chuột giữa: xoay quanh điểm · Shift + chuột giữa: dời · Cuộn: tiến / lùi · Chuột phải: nhìn quanh · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
       '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
-      '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>';
+      '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
+      '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
+      '</div>' +
+      '<aside class="rd-side" id="rd-side" aria-label="Thuộc tính render">' +
+      '<div class="tab-row" role="tablist" aria-label="Thuộc tính render"><button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-camera">Camera</button></div>' +
+      '<div class="rd-pane" role="tabpanel" aria-labelledby="rd-tab-camera">' +
+      '<div class="props-card"><span class="group-label">Ống kính</span>' +
+      '<div class="rd-row"><span class="rd-label">Phép chiếu</span><span class="rd-seg" role="group" aria-label="Phép chiếu">' +
+      '<button type="button" id="rd-persp" aria-pressed="true" title="Phối cảnh thường (phím P)">Phối cảnh</button>' +
+      '<button type="button" id="rd-twopoint" aria-pressed="false" title="Phối cảnh 2 điểm tụ: đường thẳng đứng luôn thẳng đứng (phím F8)">2 điểm tụ</button>' +
+      '</span></div>' +
+      slider('fov', 'Góc nhìn (FOV)', 1, '°', 'Góc nhìn theo chiều dọc: nhỏ là nhìn hẹp (như zoom), lớn là nhìn rộng') +
+      slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng') +
+      slider('clip', 'Mặt cắt gần', 0.1, ' m', 'Bỏ phần model gần camera hơn khoảng này (nhìn xuyên tường). 0 là tắt') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Di chuyển</span>' +
+      slider('speed', 'Tốc độ', 1, '', 'Tốc độ bay / đi bằng phím W A S D (giữ chuột phải + cuộn cũng đổi được)') +
+      slider('eye', 'Tầm mắt (Đi bộ)', 0.05, ' m', 'Chiều cao mắt khi Đi bộ (phím Q / E cũng chỉnh được)') +
+      slider('mouse', 'Tốc độ chuột', 0.1, '×', 'Tốc độ xoay khi kéo chuột') +
+      '<button type="button" id="rd-reset" class="rd-reset" title="Trả phơi sáng, mặt cắt, tốc độ, tầm mắt, tốc độ chuột về mặc định">Mặc định</button>' +
+      '</div>' +
+      '<div class="props-card rd-keys"><span class="group-label">Phím và chuột</span>' +
+      '<dl><dt>Chuột giữa kéo</dt><dd>Xoay quanh điểm dưới con trỏ</dd><dt>Shift + chuột giữa</dt><dd>Dời ngang</dd>' +
+      '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Chuột phải kéo</dt><dd>Nhìn quanh tại chỗ</dd>' +
+      '<dt>W A S D</dt><dd>Tiến, trái, lùi, phải</dd><dt>Q / E</dt><dd>Xuống / lên (Đi bộ: hạ / nâng tầm mắt)</dd>' +
+      '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
+      '</div>' +
+      '</div>' +
+      '</aside>' +
+      '</div>';
     container.appendChild(stage);
-    ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+    ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
+      'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -79,13 +137,18 @@
     scene.add(hemi, sun, sun.target);
 
     camera = new THREE.PerspectiveCamera(35, 1, 0.05, 5000);
-    camera.position.set(8, 6, 8);
-    controls = new THREE.OrbitControls(camera, el['render-canvas']);
-    // Như khung sơ đồ / SketchUp: chuột giữa hoặc phải xoay, Shift + kéo dời. Điều hướng Orbit / Fly / Walk ở giai đoạn 1.
-    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
-    controls.zoomToCursor = true;
-    controls.screenSpacePanning = true;
-    controls.addEventListener('change', () => { dirty = true; });
+    nav = VGDRenderCamera.create({
+      camera: camera,
+      dom: el['render-canvas'],
+      settings: readNavSettings(),
+      active: () => active,
+      pick: pick,
+      groundAt: groundAt,
+      blocked: blocked,
+      onChange: () => { dirty = true; },
+      onSettings: navSettingsChanged
+    });
+    nav.lookAt(new THREE.Vector3(8, 6, 8), new THREE.Vector3(0, 0, 0));
 
     stage.querySelector('#render-refresh').addEventListener('click', refresh);
     stage.querySelector('#render-fit').addEventListener('click', fitView);
@@ -94,8 +157,126 @@
     el['render-viewsync'].addEventListener('click', () => { if (hooks.setViewSync) hooks.setViewSync(!sync.view); });
     el['render-live'].setAttribute('aria-pressed', sync.live ? 'true' : 'false');
     el['render-viewsync'].setAttribute('aria-pressed', sync.view ? 'true' : 'false');
-    new ResizeObserver(resize).observe(stage);
+    el['rd-nav-free'].addEventListener('click', () => nav.setMode('free'));
+    el['rd-nav-walk'].addEventListener('click', () => nav.setMode('walk'));
+    el['rd-persp'].addEventListener('click', () => nav.setTwoPoint(false));
+    el['rd-twopoint'].addEventListener('click', () => nav.setTwoPoint(true));
+    el['rd-stats-btn'].addEventListener('click', () => setPanel('stats', el['rd-stats-btn'].getAttribute('aria-pressed') !== 'true'));
+    el['rd-side-btn'].addEventListener('click', () => setPanel('side', el['rd-side-btn'].getAttribute('aria-pressed') !== 'true'));
+    stage.querySelector('#rd-reset').addEventListener('click', () => {
+      const d = VGDRenderCamera.DEFAULTS;
+      ['exposure', 'clip', 'speed', 'eye', 'mouse'].forEach((key) => nav.set(key, d[key]));
+    });
+    stage.querySelectorAll('.rd-slider input[type="range"]').forEach((input) => {
+      input.addEventListener('input', () => nav.set(input.dataset.key, input.value));
+    });
+    stage.querySelectorAll('.rd-value input').forEach((input) => {
+      const commit = () => { if (!nav.set(input.dataset.key, input.value.replace(',', '.'))) syncPanel(); };
+      input.addEventListener('change', commit);
+      input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
+    const panels = readJson(PANEL_KEY) || {};
+    setPanel('stats', panels.stats !== false);
+    setPanel('side', panels.side !== false);
+    syncPanel();
+    new ResizeObserver(resize).observe(el['rd-view']);
     requestAnimationFrame(loop);
+  }
+
+  function readJson(key) {
+    try {
+      return JSON.parse(window.localStorage.getItem(key) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeJson(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* trang không cho lưu: bỏ qua */ }
+  }
+
+  function readNavSettings() {
+    const saved = readJson(NAV_KEY);
+    return saved && typeof saved === 'object' ? saved : {};
+  }
+
+  // Bảng thông số và bảng bên phải: bật / tắt, nhớ cho lần mở sau.
+  function setPanel(name, on) {
+    const btn = el[name === 'stats' ? 'rd-stats-btn' : 'rd-side-btn'];
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (name === 'stats') el['render-stats'].classList.toggle('off', !on);
+    else el['rd-side'].hidden = !on;
+    const panels = readJson(PANEL_KEY) || {};
+    panels[name] = on;
+    writeJson(PANEL_KEY, panels);
+  }
+
+  function navSettingsChanged() {
+    writeJson(NAV_KEY, nav.settings());
+    renderer.toneMappingExposure = Math.pow(2, nav.state.exposure);
+    updateClipping();
+    syncPanel();
+    showSpeed();
+    dirty = true;
+  }
+
+  // Tốc độ vừa đổi (chuột phải + cuộn): hiện số giữa khung một lúc như D5.
+  function showSpeed() {
+    el['rd-speed-badge'].textContent = 'Tốc độ ' + nav.state.speed;
+    el['rd-speed-badge'].hidden = false;
+    clearTimeout(speedTimer);
+    speedTimer = setTimeout(() => { el['rd-speed-badge'].hidden = true; }, 900);
+  }
+
+  function formatValue(key, value) {
+    if (key === 'fov' || key === 'speed') return String(Math.round(value));
+    if (key === 'eye') return value.toFixed(2).replace('.', ',');
+    return value.toFixed(1).replace('.', ',');
+  }
+
+  function syncPanel() {
+    const values = { fov: camera.fov, exposure: nav.state.exposure, clip: nav.state.clip, speed: nav.state.speed, eye: nav.state.eye, mouse: nav.state.mouse };
+    Object.keys(values).forEach((key) => {
+      const range = stage.querySelector('#rd-' + key);
+      const num = stage.querySelector('#rd-' + key + '-num');
+      if (document.activeElement !== range) range.value = values[key];
+      if (document.activeElement !== num) num.value = formatValue(key, values[key]);
+    });
+    const walk = nav.state.mode === 'walk';
+    el['rd-nav-free'].setAttribute('aria-pressed', walk ? 'false' : 'true');
+    el['rd-nav-walk'].setAttribute('aria-pressed', walk ? 'true' : 'false');
+    el['rd-persp'].setAttribute('aria-pressed', nav.state.twoPoint ? 'false' : 'true');
+    el['rd-twopoint'].setAttribute('aria-pressed', nav.state.twoPoint ? 'true' : 'false');
+  }
+
+  // ---- Dò điểm trên model cho điều hướng (xoay quanh điểm, tiến về con trỏ, Đi bộ bám sàn và tường chặn).
+  function hitFirst(origin, dir, far) {
+    if (!modelRoot) return null;
+    raycaster.set(origin, dir);
+    raycaster.near = 0;
+    raycaster.far = far;
+    const hits = raycaster.intersectObject(modelRoot, true);
+    return hits.length ? hits[0] : null;
+  }
+
+  function pick(ndcX, ndcY) {
+    if (!modelRoot) return null;
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    raycaster.far = Infinity;
+    const hits = raycaster.intersectObject(modelRoot, true);
+    return hits.length ? hits[0].point : null;
+  }
+
+  // Sàn dưới chân: dò từ ngang đầu gối (bậc thấp hơn step thì bước lên) xuống tối đa 100 m.
+  function groundAt(feet, step) {
+    const origin = feet.clone();
+    origin.y += step;
+    const hit = hitFirst(origin, DOWN, step + 100);
+    return hit ? hit.point.y : null;
+  }
+
+  function blocked(from, dir, dist) {
+    return !!hitFirst(from, dir, dist);
   }
 
   function setMsg(text, error) {
@@ -110,12 +291,11 @@
 
   function resize() {
     if (!active) return;
-    const w = Math.max(1, stage.clientWidth);
-    const h = Math.max(1, stage.clientHeight);
+    const w = Math.max(1, el['rd-view'].clientWidth);
+    const h = Math.max(1, el['rd-view'].clientHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    if (sketchupCamera) camera.fov = verticalFov(sketchupCamera, camera.aspect);
-    camera.updateProjectionMatrix();
+    nav.setSize(w, h);
     dirty = true;
   }
 
@@ -290,12 +470,11 @@
     if (!bounds || bounds.isEmpty()) return;
     const center = bounds.getCenter(new THREE.Vector3());
     const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.1);
-    const dir = camera.position.clone().sub(controls.target);
+    const dir = camera.position.clone().sub(nav.target());
     if (dir.lengthSq() < 1e-9) dir.set(1, 0.7, 1);
-    camera.position.copy(center).add(dir.normalize().multiplyScalar(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)));
-    controls.target.copy(center);
+    const eye = center.clone().add(dir.normalize().multiplyScalar(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)));
     updateClipping();
-    controls.update();
+    nav.lookAt(eye, center);
     dirty = true;
   }
 
@@ -307,20 +486,19 @@
 
   function applySketchupCamera() {
     const cam = sketchupCamera; // bỏ qua cam.up: điều hướng luôn giữ trục đứng như D5
-    camera.position.fromArray(cam.eye);
-    controls.target.fromArray(cam.target);
     camera.fov = verticalFov(cam, camera.aspect);
-    camera.updateProjectionMatrix();
     updateClipping();
-    controls.update();
+    nav.lookAt(new THREE.Vector3().fromArray(cam.eye), new THREE.Vector3().fromArray(cam.target));
+    syncPanel();
     dirty = true;
   }
 
   function updateClipping() {
     if (!bounds || bounds.isEmpty()) return;
     const size = bounds.getSize(new THREE.Vector3()).length();
-    camera.near = Math.max(size / 20000, 0.01);
-    camera.far = Math.max(size * 20, 100);
+    // Mặt cắt gần (bảng Camera) đặt khoảng cắt; 0 thì tự chọn theo cỡ model.
+    camera.near = nav && nav.state.clip > 0 ? nav.state.clip : Math.max(size / 20000, 0.01);
+    camera.far = Math.max(size * 20, 100, camera.near * 10);
     camera.updateProjectionMatrix();
   }
 
@@ -369,6 +547,9 @@
   // Chỉ vẽ khi có thay đổi và khi đang ở chế độ Render (đỡ nóng máy); đếm khung hình / giây trong lúc vẽ liên tục.
   function loop(now) {
     requestAnimationFrame(loop);
+    const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
+    lastFrame = now;
+    if (active && dt) nav.update(dt);
     if (!active || !dirty) return;
     dirty = false;
     renderer.render(scene, camera);
@@ -466,7 +647,11 @@
         updates: updates,
         missing: missingMeshes,
         sync: { live: sync.live, view: sync.view },
-        camera: { position: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov }
+        camera: { position: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, near: camera.near,
+          lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
+        nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
+        exposure: renderer.toneMappingExposure,
+        panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden }
       };
     },
     // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.

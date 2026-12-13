@@ -54,7 +54,12 @@ function check(name, ok, detail) {
   const segKey = async (key) => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await page.keyboard.press(key); await page.waitForTimeout(30); };
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // Cửa sổ mở ở chế độ Render theo mặc định (như D5); các test ở đây là của chế độ Sơ đồ lắp ráp: chọn một lần rồi mở lại
+  // (đặt trong addInitScript thì mỗi lần tải lại đều đụng localStorage sớm, làm hỏng các test "nhớ sau khi mở lại").
   await page.goto(dialog);
+  await page.evaluate(() => window.localStorage.setItem('vgd.render.mode', 'diagram'));
+  await page.waitForTimeout(400); // localStorage ghi nền chậm: chờ rồi mới tải lại
+  await page.reload();
   await page.evaluate((data) => window.VGD.onTree(data), sample);
 
   const calls = await page.evaluate(() => window.__calls);

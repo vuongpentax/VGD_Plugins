@@ -6018,6 +6018,8 @@
   });
 
   window.addEventListener('resize', function () {
+    // Đang ở Render: bố cục sơ đồ bị ẩn (cỡ 0), đừng ép cỡ cột theo đó. Về sơ đồ sẽ có resize lại.
+    if (document.body.classList.contains('mode-render')) return;
     panelSizes = clampPanels(panelSizes);
     applyPanels();
   });
@@ -6801,28 +6803,48 @@
     updatePositions();
   });
 
-  // ---- Chế độ Render (kế hoạch render kiểu D5, giai đoạn 0). Bật lần đầu mới tải ui/render.js (người chỉ dùng sơ đồ
-  // không tải phần này); khung render phủ lên khung sơ đồ trong cùng cửa sổ, có bộ vẽ riêng. Ruby gửi model GLB qua
-  // onRenderBegin / onRenderChunk / onRenderEnd (Dialog#send_render_model).
-  var renderBtn = document.getElementById('render-btn');
+  // ---- Hai chế độ của cửa sổ (như D5): Render chiếm cả cửa sổ (mặc định) và Sơ đồ lắp ráp (cây, timeline, xuất).
+  // Phần Render nạp lười: ui/render_camera.js rồi ui/render.js, chỉ khi vào Render lần đầu. Ruby gửi model GLB qua
+  // onRenderBegin / onRenderChunk / onRenderEnd (Dialog#send_render_model). Nhớ chế độ cho lần mở sau.
+  var MODE_KEY = 'vgd.render.mode';
+  var modeButtons = { render: document.getElementById('mode-render'), diagram: document.getElementById('mode-diagram') };
+  var renderOn = false;
   var renderScriptLoading = false;
   var renderLive = { live: true, view: false }; // Ruby gửi (onRenderLive) trước cả khi render.js được nạp
 
   function setRenderMode(on) {
-    if ((renderBtn.getAttribute('aria-pressed') === 'true') !== on) send('render_mode', { on: on });
-    renderBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    document.querySelector('.view-stage').classList.toggle('rendering', on);
+    var was = renderOn;
+    if (renderOn !== on) send('render_mode', { on: on });
+    renderOn = on;
+    modeButtons.render.setAttribute('aria-pressed', on ? 'true' : 'false');
+    modeButtons.diagram.setAttribute('aria-pressed', on ? 'false' : 'true');
+    document.body.classList.toggle('mode-render', on);
+    try { window.localStorage.setItem(MODE_KEY, on ? 'render' : 'diagram'); } catch (e) { /* trang không cho lưu: bỏ qua */ }
     if (!on) {
       if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.hide();
+      // Khung sơ đồ vừa hiện lại sau khi bị ẩn: tính lại cỡ khung 3D, timeline, cột.
+      if (was) window.dispatchEvent(new Event('resize'));
       return;
     }
     loadRender(function () { window.VGDRender.show(); });
   }
 
+  function loadScript(src, done) {
+    var script = document.createElement('script');
+    script.src = src;
+    script.onload = done;
+    script.onerror = function () {
+      renderScriptLoading = false;
+      setRenderMode(false);
+      setStatus('Không tải được phần Render (' + src + ').', true);
+    };
+    document.body.appendChild(script);
+  }
+
   function loadRender(done) {
     if (window.VGDRender) {
       if (!window.VGDRender.mounted()) {
-        window.VGDRender.mount(document.querySelector('.view-stage'), {
+        window.VGDRender.mount(document.getElementById('render-app'), {
           request: function (full) { send('render_model', { full: full !== false }); },
           setLive: function (on) { send('render_live', { on: on }); },
           setViewSync: function (on) { send('render_view_sync', { on: on }); }
@@ -6834,21 +6856,26 @@
     }
     if (renderScriptLoading) return;
     renderScriptLoading = true;
-    var script = document.createElement('script');
-    script.src = 'render.js';
-    script.onload = function () {
-      renderScriptLoading = false;
-      if (renderBtn.getAttribute('aria-pressed') === 'true') loadRender(done);
-    };
-    script.onerror = function () {
-      renderScriptLoading = false;
-      setRenderMode(false);
-      setStatus('Không tải được phần Render (render.js).', true);
-    };
-    document.body.appendChild(script);
+    loadScript('render_camera.js', function () {
+      loadScript('render.js', function () {
+        renderScriptLoading = false;
+        if (renderOn) loadRender(done);
+      });
+    });
   }
 
-  renderBtn.addEventListener('click', function () { setRenderMode(renderBtn.getAttribute('aria-pressed') !== 'true'); });
+  modeButtons.render.addEventListener('click', function () { setRenderMode(true); });
+  modeButtons.diagram.addEventListener('click', function () { setRenderMode(false); });
+  // Đang ở Render: phím tắt của sơ đồ (Space phát, Ctrl+Z timeline, W A S D của Fly...) nghe trên document không được
+  // chạy. Phím từ phần tử trong khung Render dừng lại ở #render-app; phím từ chỗ khác chặn ở pha bắt trên window.
+  // Điều hướng render (render_camera.js) nghe ở pha bắt trên window nên vẫn nhận mọi phím.
+  var renderApp = document.getElementById('render-app');
+  ['keydown', 'keyup'].forEach(function (type) {
+    window.addEventListener(type, function (event) {
+      if (renderOn && !renderApp.contains(event.target)) event.stopPropagation();
+    }, true);
+    renderApp.addEventListener(type, function (event) { event.stopPropagation(); });
+  });
   ['Begin', 'Chunk', 'End'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender) window.VGDRender['on' + name](data); };
   });
@@ -6864,9 +6891,12 @@
   // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.
   window.VGD.onOpenRender = function () { setRenderMode(true); };
   window.VGD.__render = function () {
-    return { loaded: !!window.VGDRender, on: renderBtn.getAttribute('aria-pressed') === 'true', state: window.VGDRender && window.VGDRender.mounted() ? window.VGDRender.debug() : null };
+    return { loaded: !!window.VGDRender, on: renderOn, state: window.VGDRender && window.VGDRender.mounted() ? window.VGDRender.debug() : null };
   };
 
   VGDTheme.start({ key: 'vgd.render.theme', button: document.getElementById('theme') });
   send('ready');
+  var savedMode = null;
+  try { savedMode = window.localStorage.getItem(MODE_KEY); } catch (e) { /* trang không cho lưu: mặc định Render */ }
+  if (savedMode === 'diagram') setRenderMode(false); else setRenderMode(true);
 })();
