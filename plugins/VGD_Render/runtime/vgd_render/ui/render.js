@@ -1552,6 +1552,19 @@
       el['render-sync'].hidden = true;
       setMsg(message, true);
     },
+    // Hook kiểm thử: tia dò từ điểm màn hình (như bấm chọn vật liệu) trúng gì.
+    pickInfo: function (clientX, clientY) {
+      if (!modelRoot) return null;
+      const rect = el['render-canvas'].getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1), camera);
+      raycaster.near = 0;
+      raycaster.far = Infinity;
+      const hits = raycaster.intersectObject(modelRoot, true);
+      const top = document.elementFromPoint(clientX, clientY);
+      return { hits: hits.length, top: top ? top.id || top.tagName : null, rect: [rect.left, rect.top, rect.width, rect.height],
+        first: hits.slice(0, 3).map((h) => ({ type: h.object.type, array: Array.isArray(h.object.material),
+          key: Array.isArray(h.object.material) ? null : baseOf(h.object.material).userData.vgd || null })) };
+    },
     // Hook kiểm thử: quên hình đã nhận (giả lập trang nạp lại trong khi Ruby tưởng giao diện còn giữ hình).
     forgetMeshes: function () { meshCache = new Map(); },
     // Hook kiểm thử (dev/test_render_ui.cjs).

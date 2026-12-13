@@ -439,6 +439,10 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   }
   mv = (await state(page)).materials;
   check('bấm lên vật thể (ống hút màu): mở tab Vật liệu, chọn vật liệu dưới con trỏ', picked && matKeys.indexOf(mv.selected) >= 0);
+  if (!picked) {
+    const diag = await page.evaluate((b) => [[2, 2], [3, 3], [1, 4]].map(([gx, gy]) => VGDRender.pickInfo(b.x + b.width * gx / 6, b.y + b.height * gy / 6)), box);
+    console.log('  chẩn đoán ống hút màu: ' + JSON.stringify({ box: box, msg: await page.locator('#render-msg').textContent(), diag: diag }));
+  }
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.down();
   await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });
