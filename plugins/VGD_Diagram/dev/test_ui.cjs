@@ -1997,6 +1997,9 @@ function check(name, ok, detail) {
   await page.locator('#tl-add').click();
   await page.evaluate((p) => window.VGD.onSegments(p), { segments: seeded, stored: true, missing: 0 });
   check('timeline: làm mới khi còn thay đổi chưa lưu thì báo là bỏ thay đổi', (await tlStatus()).includes('bỏ các thay đổi chuyển động chưa lưu'));
+  await page.locator('#tl-add').click();
+  await page.evaluate((p) => window.VGD.onSegments(p), { segments: seeded, stored: true, missing: 2 });
+  check('timeline: làm mới khi chưa lưu và có cấu kiện mất thì báo cả hai (không che nhau)', (await tlStatus()).includes('bỏ các thay đổi') && (await tlStatus()).includes('Bỏ qua 2 cấu kiện'));
   // Dữ liệu cũ bị hỏng: không cho lưu đè
   await page.evaluate(() => window.VGD.onSegmentsError({ message: 'Dữ liệu chuyển động trong model bị hỏng.' }));
   check('timeline: dữ liệu hỏng thì báo lỗi, khóa Lưu, không xóa dữ liệu trong bộ nhớ', (await tlStatus()).includes('bị hỏng') && (await page.locator('#tl-save').isDisabled()) && (await tlState()).blocked);
@@ -2725,6 +2728,18 @@ function check(name, ok, detail) {
     check('chẩn đoán: nút chạy mở lại sau khi xong và ô kết quả cho chọn chữ để sao chép', !(await page.locator('#probe-run').isDisabled()) && (await page.evaluate(() => getComputedStyle(document.getElementById('probe-out')).userSelect)) !== 'none');
     check('chẩn đoán: không ghi gì vào model (không gửi lệnh nào về Ruby)', !(await page.evaluate(() => window.__calls)).some((c) => /save|export/.test(c.name)));
 
+    {
+      // Segment mới chưa có cấu kiện: lời nhắc dài xuống dòng, cột phải không tràn ngang (lỗi thử thật ở 1180 × 740)
+      const vp = page.viewportSize();
+      await page.setViewportSize({ width: 1180, height: 740 });
+      await page.evaluate(() => window.VGD.onSegments({ stored: true, missing: 0, segments: [{ id: 'e1', name: 'Trống', start: 0, duration: 2, members: [], lane: 0, template: 'drop' }] }));
+      await page.locator('.tl-seg').first().click();
+      await page.locator('#rtab-settings').click();
+      await page.waitForTimeout(100);
+      const props = await page.evaluate(() => { const p = document.querySelector('.props'); return [p.scrollWidth, p.clientWidth]; });
+      check('segment chưa có cấu kiện: cột phải không tràn ngang (ô Kiểu, Đảo chiều không bị cắt)', props[0] <= props[1] + 1, JSON.stringify(props));
+      await page.setViewportSize(vp);
+    }
     {
       // 20 nhóm: không còn cảnh báo quá 15 nhãn; Đề xuất thứ tự (chưa lưu) thì hết cảnh báo chưa có thứ tự
       const many = Array.from({ length: 20 }, (_, i) => i);

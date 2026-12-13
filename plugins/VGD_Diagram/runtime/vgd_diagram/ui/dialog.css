@@ -83,7 +83,7 @@ main.workspace{--w-left:230px;--w-right:240px;flex:1;display:grid;grid-template-
 
 footer{display:flex;align-items:center;gap:10px;padding:2px 12px;min-height:18px;font-size:11px;border-top:1px solid var(--vgd-border)}
 .status{flex:1;min-width:0;color:var(--vgd-muted);min-height:1em}
-.status:empty::before{content:"Kéo chuột trong khung 3D để xoay, cuộn để phóng to hoặc thu nhỏ."} /* gợi ý mặc định, mất đi khi có thông báo */
+.status:empty::before{content:"Khung 3D: kéo chuột phải hoặc chuột giữa để xoay, Shift + chuột giữa để lia, cuộn để phóng to hoặc thu nhỏ."} /* gợi ý mặc định, mất đi khi có thông báo */
 .status.error{color:var(--vgd-danger)}
 
 /* Nút: mặc định là nút phụ (nền trung tính, viền); nút chính (Lưu thứ tự) dùng màu nhấn. */
@@ -237,6 +237,7 @@ input[type=color]:hover{border-color:var(--vgd-accent)}
 .tl-order-row.drop-target{outline:1px dashed var(--vgd-accent)}
 .tl-order-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-order-btn{padding:0 5px;min-width:0;font-size:11px;line-height:16px}
+.tl-order p.count{white-space:normal} /* lời nhắc "Chưa có cấu kiện..." xuống dòng, không đẩy cột phải tràn ngang */
 .tl-members legend{color:var(--vgd-muted);font-size:12px;padding:0 4px}
 .tl-members label{flex-direction:row;align-items:center;gap:6px;color:var(--vgd-text)}
 .tl-playhead{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--vgd-accent);pointer-events:none;z-index:3}

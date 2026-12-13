@@ -154,6 +154,16 @@ check 'dòng gom giữ đủ 4 id', nodes.first['ids'].sort == [1, 2, 3, 4]
 different = [raw(5, 'Thân', nil, [raw(6, 'Đợt')]), raw(7, 'Thân', nil, [])]
 check 'cùng tên, khác con thì tách hai dòng', T.build(different).size == 2
 
+# 2b. Hai cánh giống nhau, mỗi cánh có Kính riêng (khác định nghĩa): Kính của CẢ HAI cánh nằm dưới "Cánh × 2"
+sashes = [raw(20, 'Cánh', nil, [raw(21, 'Kính')]), raw(22, 'Cánh', nil, [raw(23, 'Kính')])]
+sash = T.build(sashes).first
+glass = sash['children'].first
+check 'cánh × 2 có Kính × 2 giữ id của cả hai cánh (Lưu chuyển động ghi số cho cả hai)',
+      sash['count'] == 2 && sash['children'].size == 1 && glass['count'] == 2 && glass['ids'].sort == [21, 23]
+numbered = T.number(T.build(sashes), [21, 23])
+check 'Kính của cánh thứ hai cũng được đánh số (cùng số với Kính cánh đầu)', numbered.first['children'].first['number'] == 1
+check 'CSV ghi Kính số lượng 2', T.csv(numbered).include?('Kính,2')
+
 # 3. Sắp theo thứ tự lắp: có số trước (tăng dần), chưa đặt xuống cuối
 sorted = T.build([raw(10, 'C', nil), raw(11, 'B', 2), raw(12, 'A', 1)])
 check 'sắp theo thứ tự lắp, chưa đặt xuống cuối', sorted.map { |n| n['name'] } == %w[A B C]

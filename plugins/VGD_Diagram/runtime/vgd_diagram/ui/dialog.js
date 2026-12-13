@@ -4643,9 +4643,12 @@
     ensureClips();
     renderTimeline();
     var differs = Object.keys(pending).length;
-    if (lostEdits) setStatus('Làm mới: bỏ các thay đổi chuyển động chưa lưu (đọc lại từ model).', true);
-    else if (data.missing) setStatus('Bỏ qua ' + data.missing + ' cấu kiện không còn trong model.', true);
-    else if (differs) setStatus('Số thứ tự lắp theo timeline khác số đang lưu ở ' + differs + ' cấu kiện. Bấm Lưu chuyển động để ghi số mới; chưa lưu thì model giữ số cũ.', true);
+    // Ghép mọi thông báo (trước đây chỉ hiện một: báo bỏ thay đổi che mất cảnh báo số lệch).
+    var notes = [];
+    if (lostEdits) notes.push('Làm mới: bỏ các thay đổi chuyển động chưa lưu (đọc lại từ model).');
+    if (data.missing) notes.push('Bỏ qua ' + data.missing + ' cấu kiện không còn trong model.');
+    if (differs) notes.push('Số thứ tự lắp theo timeline khác số đang lưu ở ' + differs + ' cấu kiện. Bấm Lưu chuyển động để ghi số mới; chưa lưu thì model giữ số cũ.');
+    if (notes.length) setStatus(notes.join(' '), true);
   }
 
   function segBlock(message) {

@@ -40,7 +40,9 @@ module VGD
           # Nil nghĩa là chưa đặt, hoặc các bản trong nhóm có thứ tự khác nhau ('mixed').
           'order' => orders.size == 1 ? orders.first : nil,
           'mixed' => orders.size > 1,
-          'children' => build(representative['children'])
+          # Con của MỌI bản trong nhóm (không chỉ bản đầu): hai cánh có Kính riêng thì Kính × 2, đủ id để ghi số cho cả hai.
+          # Số lượng của con là tổng trong mọi bản cha (Tủ × 2, mỗi tủ 4 chân → Chân × 8).
+          'children' => build(members.flat_map { |member| member['children'] })
         }
       end
 
