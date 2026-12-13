@@ -1,0 +1,131 @@
+{
+  "cases": [
+    {
+      "input": null,
+      "type": "point",
+      "expected": {
+        "type": "point",
+        "on": true,
+        "power": 800,
+        "temperature": 4000
+      }
+    },
+    {
+      "input": {},
+      "type": "spot",
+      "expected": {
+        "type": "spot",
+        "on": true,
+        "power": 600,
+        "temperature": 4000,
+        "angle": 60,
+        "softness": 0.3
+      }
+    },
+    {
+      "input": {},
+      "type": "rect",
+      "expected": {
+        "type": "rect",
+        "on": true,
+        "power": 1500,
+        "temperature": 4000,
+        "width": 1,
+        "height": 0.2
+      }
+    },
+    {
+      "input": "x",
+      "type": "bad",
+      "expected": {
+        "type": "point",
+        "on": true,
+        "power": 800,
+        "temperature": 4000
+      }
+    },
+    {
+      "input": {
+        "type": "rect",
+        "on": false,
+        "power": 1234.4,
+        "temperature": 2712,
+        "angle": 40
+      },
+      "type": "point",
+      "expected": {
+        "type": "point",
+        "on": false,
+        "power": 1230,
+        "temperature": 2700
+      }
+    },
+    {
+      "input": {
+        "power": -5,
+        "temperature": 99999,
+        "angle": 200,
+        "softness": 1.234
+      },
+      "type": "spot",
+      "expected": {
+        "type": "spot",
+        "on": true,
+        "power": 0,
+        "temperature": 12000,
+        "angle": 170,
+        "softness": 1
+      }
+    },
+    {
+      "input": {
+        "power": "a",
+        "angle": null,
+        "softness": null,
+        "on": 0
+      },
+      "type": "spot",
+      "expected": {
+        "type": "spot",
+        "on": true,
+        "power": 600,
+        "temperature": 4000,
+        "angle": 60,
+        "softness": 0.3
+      }
+    },
+    {
+      "input": {
+        "width": 0.01,
+        "height": 12.345,
+        "power": 20001,
+        "temperature": 1549
+      },
+      "type": "rect",
+      "expected": {
+        "type": "rect",
+        "on": true,
+        "power": 20000,
+        "temperature": 1500,
+        "width": 0.05,
+        "height": 10
+      }
+    },
+    {
+      "input": {
+        "width": 2.37,
+        "height": 0.6,
+        "on": true
+      },
+      "type": "rect",
+      "expected": {
+        "type": "rect",
+        "on": true,
+        "power": 1500,
+        "temperature": 4000,
+        "width": 2.3499999999999996,
+        "height": 0.6000000000000001
+      }
+    }
+  ]
+}

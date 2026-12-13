@@ -111,6 +111,9 @@ module VGD
         callback('render_env') { push_env }
         callback('render_env_save') { |json| save_render_env(JSON.parse(json)) }
         callback('render_env_hdri') { |json| send_env_hdri(JSON.parse(json)['id']) }
+        callback('render_light_add') { |json| add_render_light(JSON.parse(json)) }
+        callback('render_light_save') { |json| save_render_light(JSON.parse(json)) }
+        callback('render_light_delete') { |json| delete_render_light(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -363,6 +366,34 @@ module VGD
         end
       end
 
+      # ---- Đèn (tab Đèn của khung render, core/render_lights.rb). Thêm / xóa là đổi model: gửi lại phần đổi ngay (kể
+      # cả khi tắt LiveSync), đèn mới hiện trong khung render. Sửa thiết lập: giao diện đã đổi đèn, Ruby chỉ ghi và xác nhận.
+      # Kết quả thêm / xóa cho giao diện: VGD.onRenderLightResult {pid (đèn vừa thêm)} | {error}.
+      def add_render_light(data)
+        model = Sketchup.active_model
+        instance = busy { RenderLights.place(model, data['type'], data['point'], data['normal']) }
+        send_js('onRenderLightResult', 'pid' => instance.persistent_id)
+        send_render_model(false)
+      rescue StandardError => e
+        send_js('onRenderLightResult', 'error' => "Không thêm được đèn: #{e.message}")
+      end
+
+      def save_render_light(data)
+        seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
+        settings = busy { RenderLights.write(Sketchup.active_model, data['pid'], data['settings']) }
+        send_js('onRenderLightSaved', 'pid' => data['pid'], 'seq' => seq, 'settings' => settings)
+      rescue StandardError => e
+        send_js('onRenderLightSaved', 'pid' => data['pid'], 'seq' => seq, 'error' => "Không lưu được đèn: #{e.message}")
+      end
+
+      def delete_render_light(data)
+        busy { RenderLights.delete(Sketchup.active_model, data['pid']) }
+        send_js('onRenderLightResult', {})
+        send_render_model(false)
+      rescue StandardError => e
+        send_js('onRenderLightResult', 'error' => "Không xóa được đèn: #{e.message}")
+      end
+
       # Đổi giờ đổ bóng, vị trí địa lý trong SketchUp: gửi lại (mặt trời Theo SketchUp đi theo ngay).
       class EnvWatcher
         def initialize(&block)
@@ -534,6 +565,9 @@ module VGD
           next unless @render_on
           push_materials
           push_env
+          # Hoàn tác sửa đèn (thuộc tính của bản đặt): gửi lại vị trí và thiết lập đèn cùng các node (không đọc lại mặt).
+          @tracker.changes.touch if @tracker
+          live_changed
         end
       end
 

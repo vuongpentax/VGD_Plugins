@@ -34,6 +34,14 @@ module Geom
     def to_a; @v.dup; end
   end
 
+  # Như SketchUp: Transformation.new(gốc, trục z) chọn trục x, y theo quy tắc trục tùy ý (arbitrary axis).
+  def self.arbitrary_axes(z)
+    z = z.normalize
+    helper = z.x.abs < 1.0 / 64 && z.y.abs < 1.0 / 64 ? Vector3d.new(0, 1, 0) : Vector3d.new(0, 0, 1)
+    x = helper.cross(z).normalize
+    [x, z.cross(x).normalize, z]
+  end
+
   class Transformation
     def self.translation(x, y, z)
       new([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
@@ -43,7 +51,11 @@ module Geom
       new([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1])
     end
 
-    def initialize(values = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+    def initialize(values = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], zaxis = nil)
+      if values.is_a?(Point3d)
+        x, y, z = Geom.arbitrary_axes(zaxis)
+        values = x.to_a + [0] + y.to_a + [0] + z.to_a + [0] + values.to_a + [1]
+      end
       @values = values
     end
 
@@ -217,16 +229,53 @@ module Sketchup
 
     def <<(item)
       @items << item
+      item.parent_entities = self if item.respond_to?(:parent_entities=)
       self
     end
 
     def each(&block)
       @items.each(&block)
     end
+
+    def add_instance(definition, transformation)
+      instance = ComponentInstance.new(definition, transformation)
+      self << instance
+      instance
+    end
+
+    def add_face(points)
+      face = Face.new(points.map(&:to_a), [0, 0, 1])
+      @items << face
+      face
+    end
+  end
+
+  # Thuộc tính của entity (get / set / delete_attribute), như Sketchup::Entity.
+  module Attributes
+    def attribute_store
+      @attribute_store ||= {}
+    end
+
+    def get_attribute(dict, key, default = nil)
+      attribute_store.fetch([dict, key], default)
+    end
+
+    def set_attribute(dict, key, value)
+      attribute_store[[dict, key]] = value
+    end
+
+    def delete_attribute(dict, key)
+      attribute_store.delete([dict, key])
+    end
+
+    def deleted?
+      @deleted ? true : false
+    end
   end
 
   class ComponentDefinition
     @@next_id = 1000
+    include Attributes
     attr_reader :entityID, :entities, :name
 
     def initialize(name, items = [])
@@ -237,8 +286,10 @@ module Sketchup
   end
 
   class ComponentInstance
-    attr_accessor :material, :hidden, :layer, :name
-    attr_reader :definition, :transformation
+    include Attributes
+    @@next_pid = 5000
+    attr_accessor :material, :hidden, :layer, :name, :parent_entities
+    attr_reader :definition, :transformation, :persistent_id
 
     def initialize(definition, transformation, name: '')
       @definition = definition
@@ -246,9 +297,15 @@ module Sketchup
       @name = name
       @layer = DEFAULT_LAYER
       @hidden = false
+      @persistent_id = (@@next_pid += 1)
     end
 
     def hidden?; @hidden; end
+
+    def erase!
+      @parent_entities.delete(self) if @parent_entities
+      @deleted = true
+    end
   end
 
   class Group < ComponentInstance; end
@@ -308,6 +365,13 @@ module Sketchup
     def delete(item)
       @items.delete(item)
     end
+
+    # Như DefinitionList#add (chỉ dùng cho model.definitions).
+    def add(name)
+      definition = ComponentDefinition.new(name)
+      @items << definition
+      definition
+    end
   end
 
   # Như Sketchup::ShadowInfo: đọc bằng [] (Latitude, Longitude, TZOffset, NorthAngle, City, Country, ShadowTime,
@@ -338,7 +402,12 @@ module Sketchup
 
     def initialize(items = [])
       @entities = Entities.new(items, self)
+      items.each { |item| item.parent_entities = @entities if item.respond_to?(:parent_entities=) }
       @active_view = View.new
+    end
+
+    def find_entity_by_persistent_id(pid)
+      find_pid(@entities, pid)
     end
 
     # Mọi định nghĩa có trong cây (tính khi gọi, như model.definitions của SketchUp).
@@ -411,6 +480,16 @@ module Sketchup
     end
 
     private
+
+    def find_pid(entities, pid)
+      entities.each do |entity|
+        next unless entity.is_a?(ComponentInstance)
+        return entity if entity.persistent_id == pid
+        found = find_pid(entity.definition.entities, pid)
+        return found if found
+      end
+      nil
+    end
 
     def collect_definitions(entities, found)
       entities.each do |entity|

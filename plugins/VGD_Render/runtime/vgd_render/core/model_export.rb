@@ -1,6 +1,7 @@
 # encoding: UTF-8
 require 'tmpdir'
 require_relative 'render_materials'
+require_relative 'render_lights'
 # Đọc model SketchUp thành dữ liệu cho GlbWriter (chỉ đọc, không đổi model). Dùng cho chế độ Render (ui/render.js).
 # Ẩn / hiện theo đúng quy tắc của sơ đồ (ModelIO.visible?).
 #
@@ -8,6 +9,7 @@ require_relative 'render_materials'
 # trận biến đổi. Bản lặp lại (ghế, cửa, cây) dùng chung mesh, khung render vẽ bằng instancing. Mặt không có vật liệu
 # riêng lấy vật liệu của bản chứa nó (như SketchUp), nên cùng một định nghĩa có thể ra nhiều mesh khi bản cha khác màu.
 # Đơn vị giữ nguyên inch trong mesh và node; node gốc đổi sang mét và trục Y hướng lên (quy ước glTF).
+# Đèn (RenderLights, từ 0.20.0-beta.14): bản đặt của định nghĩa đèn thành node không hình, extras {light, pid}.
 module VGD
   module Render
     module ModelExport
@@ -33,7 +35,7 @@ module VGD
         @materials = []
         @material_ids = {}
         @stats = { 'triangles' => 0, 'new_triangles' => 0, 'meshes' => 0, 'new_meshes' => 0, 'nodes' => 0,
-                   'instances' => 0, 'textures' => 0, 'skipped_textures' => 0 }
+                   'instances' => 0, 'textures' => 0, 'skipped_textures' => 0, 'lights' => 0 }
         root = add_node('SketchUp', ROOT_MATRIX.dup)
         add_contents(model.entities, :model, nil, root)
         @stats['meshes'] = @sent.count { |_key, info| !info['empty'] }
@@ -98,9 +100,15 @@ module VGD
         end
         entities.each do |entity|
           next unless ModelIO.instance?(entity) && ModelIO.visible?(entity)
-          @stats['instances'] += 1
           child = add_node(label(entity), entity.transformation.to_a.map(&:to_f))
           @nodes[node]['children'] << child
+          light = RenderLights.settings(entity)
+          if light
+            @stats['lights'] += 1
+            @nodes[child]['extras'] = { 'light' => light, 'pid' => entity.persistent_id }
+            next
+          end
+          @stats['instances'] += 1
           add_contents(entity.definition.entities, entity.definition, entity.material || inherited, child)
         end
       end

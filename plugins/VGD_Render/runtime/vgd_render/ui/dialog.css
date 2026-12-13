@@ -527,5 +527,8 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 .rd-sky-modes{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .rd-sky-modes button{padding:2px 8px;font-size:11px}
 .rd-sky-modes button[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+#rd-light-list .rd-item-name[aria-pressed="true"]{border-color:var(--vgd-accent);font-weight:600}
+#rd-light-spot[hidden],#rd-light-rect[hidden],#rd-light-edit[hidden]{display:none}
+#render-canvas.rd-placing{cursor:crosshair}
 .rd-hdri-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--vgd-muted)}
 .rd-row .vgd-switch{margin-left:auto}

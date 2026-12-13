@@ -1,6 +1,6 @@
 # encoding: UTF-8
 # Model mẫu dựng bằng SketchUp giả lập (render_fake_sketchup.rb), dùng cho test xuất GLB và test giao diện.
-# Chạy riêng để ghi file GLB: ruby dev/render_sample_model.rb <đường dẫn.glb> [số bản ghế] [số mặt mỗi ghế]
+# Chạy riêng để ghi file GLB: ruby dev/render_sample_model.rb <đường dẫn.glb> [số bản ghế] [số mặt mỗi ghế] [--live] [--lights]
 require 'zlib'
 require 'json'
 require_relative 'render_fake_sketchup'
@@ -75,6 +75,15 @@ if $PROGRAM_NAME == __FILE__
     meta['camera'] = VGD::Render::ModelExport.camera(Sketchup::Model.new.active_view) unless update
     File.write(file.sub(/\.glb\z/, '.json'), JSON.generate(meta))
     stats
+  end
+  # --lights: thêm ba đèn (điểm trên sàn, rọi chiếu xuống, mảng rộng 2 m chiếu xuống), như bấm đặt trong khung render.
+  if ARGV.include?('--lights')
+    lights = VGD::Render::RenderLights
+    lights.place(model, 'point', [2.0, 0.0254, -2.0], [0, 1, 0])
+    spot = lights.place(model, 'spot', [1.0, 2.4, -1.0], [0, -1, 0])
+    lights.write(model, spot.persistent_id, 'power' => 1200, 'angle' => 40)
+    rect = lights.place(model, 'rect', [3.0, 2.4, -1.0], [0, -1, 0])
+    lights.write(model, rect.persistent_id, 'width' => 2)
   end
   data, stats, known = VGD::Render::ModelExport.build(model)
   puts JSON.generate(write.call(path, data, stats, false))

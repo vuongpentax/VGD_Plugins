@@ -613,6 +613,87 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   sv = await state(page);
   check('về Cao: bật lại bóng 4096', sv.quality.shadows && sv.quality.shadowMapSize === 4096);
 
+  // ---- Đèn (0.20.0-beta.14): đèn điểm, rọi, mảng từ node đèn của model; sửa, bật / tắt, xóa; đặt bằng bấm lên mặt.
+  const lit = path.join(tmp, 'den.glb');
+  execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), lit, '2', '0', '--lights']);
+  const litModel = { b64: fs.readFileSync(lit).toString('base64'), meta: JSON.parse(fs.readFileSync(lit.replace(/\.glb$/, '.json'))) };
+  await send(page, litModel, 50000);
+  let lv = (await state(page)).lights;
+  const r3l = (a) => a.map((v) => Math.round(v * 1000) / 1000).join();
+  check('đèn: dựng 3 đèn theo thứ tự trong model', lv.list.map((l) => l.type).join() === 'point,spot,rect' && litModel.meta.stats.lights === 3);
+  const lpt = lv.list[0];
+  const lsp = lv.list[1];
+  const lrc = lv.list[2];
+  check('đèn điểm: cách sàn 25 cm, độ sáng theo công suất', r3l(lpt.position) === '2,0.275,-2' && lpt.visible &&
+        Math.abs(lpt.intensity - 800 * 0.05 / (4 * Math.PI)) < 1e-9);
+  check('đèn rọi: chiếu xuống, góc 40° (nửa góc 20°), đổ bóng ở mức Cao', r3l(lsp.direction) === '0,-1,0' &&
+        Math.abs(lsp.angle - 20 * Math.PI / 180) < 1e-9 && lsp.castShadow && lsp.settings.power === 1200);
+  check('đèn mảng: chiếu xuống, rộng 2 m, cao 0,2 m', r3l(lrc.direction) === '0,-1,0' && Math.abs(lrc.width - 2) < 1e-9 && Math.abs(lrc.height - 0.2) < 1e-9);
+  check('màu đèn 4000 K: trắng ấm (đỏ > lam)', lpt.color[0] > lpt.color[2]);
+  check('ngoài tab Đèn: ẩn dấu đèn', lv.list.every((l) => !l.marker));
+  await page.locator('#rd-tab-lights').click();
+  lv = (await state(page)).lights;
+  check('tab Đèn: hiện dấu đèn, danh sách 3 đèn có tên', lv.list.every((l) => l.marker) &&
+        (await page.locator('#rd-light-list .rd-item').allTextContents()).join('|') === 'Đèn điểm 1|Đèn rọi 1|Đèn mảng 1' &&
+        await page.locator('#rd-light-edit').isHidden());
+  await page.locator('#rd-light-list .rd-item-name').nth(1).click();
+  check('chọn đèn rọi: hiện bảng sửa, có góc chiếu, không có rộng / cao', (await state(page)).lights.selected === lsp.pid &&
+        await page.locator('#rd-light-edit').isVisible() && await page.locator('#rd-light-angle').isVisible() &&
+        await page.locator('#rd-light-width').isHidden() && (await page.locator('#rd-light-power-num').inputValue()) === '1200');
+  await page.locator('#rd-light-power-num').fill('2000');
+  await page.locator('#rd-light-power-num').press('Enter');
+  let ln = await last('render_light_save');
+  lv = (await state(page)).lights;
+  check('sửa công suất 2000 lm: lưu kèm pid, seq; khung đổi ngay', ln.pid === lsp.pid && ln.settings.power === 2000 && ln.settings.type === 'spot' &&
+        typeof ln.seq === 'number' && lv.pending === 1 && Math.abs(lv.list[1].intensity - 2000 * 0.05 / Math.PI) < 1e-9);
+  await page.evaluate((d) => VGD.onRenderLightSaved({ pid: d.pid, seq: d.seq, settings: d.settings }), ln);
+  check('Ruby đã ghi: hết chờ, giữ 2000 lm', (await state(page)).lights.pending === 0 && (await state(page)).lights.list[1].settings.power === 2000);
+  await page.locator('#rd-light-on').click();
+  ln = await last('render_light_save');
+  check('tắt đèn: lưu, đèn tắt, danh sách ghi (tắt)', ln.settings.on === false && !(await state(page)).lights.list[1].visible &&
+        (await page.locator('#rd-light-list .rd-item').nth(1).textContent()).includes('(tắt)'));
+  await page.evaluate((d) => VGD.onRenderLightSaved({ pid: d.pid, seq: d.seq, error: 'Không lưu được đèn: khóa' }), ln);
+  lv = (await state(page)).lights;
+  check('lưu lỗi: báo lỗi, về bản trong model (bật, 2000 lm)', lv.list[1].visible && lv.list[1].settings.power === 2000 &&
+        (await page.locator('#render-msg').textContent()).includes('Không lưu được đèn'));
+  await page.locator('#rd-light-list .rd-item-name').nth(2).click();
+  check('chọn đèn mảng: có rộng / cao, không có góc chiếu', await page.locator('#rd-light-width').isVisible() && await page.locator('#rd-light-angle').isHidden());
+  await page.locator('#rd-light-add button[data-light-add="spot"]').click();
+  check('bấm Đèn rọi: chờ bấm lên khung (nút sáng, con trỏ chữ thập)', (await state(page)).lights.placing === 'spot' &&
+        (await page.locator('#rd-light-add button[data-light-add="spot"]').getAttribute('aria-pressed')) === 'true' &&
+        (await page.locator('#render-canvas').getAttribute('class')).includes('rd-placing'));
+  await page.keyboard.press('Escape');
+  check('Esc: thôi đặt đèn', (await state(page)).lights.placing === null);
+  await page.locator('#rd-light-add button[data-light-add="point"]').click();
+  const lbox = await page.locator('#render-canvas').boundingBox();
+  const lspot = await page.evaluate((b) => {
+    for (let gy = 1; gy < 16; gy++) {
+      for (let gx = 1; gx < 16; gx++) {
+        const x = b.x + b.width * gx / 16;
+        const y = b.y + b.height * gy / 16;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && info.first.length) return { x: x, y: y };
+      }
+    }
+    return null;
+  }, lbox);
+  if (lspot) await page.mouse.click(lspot.x, lspot.y);
+  const la = await last('render_light_add');
+  check('bấm lên mặt: gửi Ruby loại, điểm, pháp tuyến (hướng về máy ảnh), thôi chờ', !!lspot && la && la.type === 'point' && la.point.length === 3 &&
+        Math.abs(Math.hypot(...la.normal) - 1) < 1e-6 && (await state(page)).lights.placing === null);
+  await page.evaluate((pid) => VGD.onRenderLightResult({ pid: pid }), lrc.pid);
+  await send(page, litModel, 50000);
+  check('đèn vừa thêm tới cùng model: chọn đèn đó', (await state(page)).lights.selected === lrc.pid);
+  await page.locator('#rd-light-delete').click();
+  check('Xóa đèn: gửi Ruby pid, bỏ chọn', (await last('render_light_delete')).pid === lrc.pid && (await state(page)).lights.selected === null);
+  await page.evaluate(() => VGD.onRenderLightResult({ error: 'Không xóa được đèn: hỏng' }));
+  check('xóa lỗi: báo lỗi', (await page.locator('#render-msg').textContent()).includes('Không xóa được đèn'));
+  await page.locator('#rd-quality button[data-quality="low"]').click();
+  check('chất lượng Thấp: đèn rọi không đổ bóng', !(await state(page)).lights.list[1].castShadow);
+  await page.locator('#rd-quality button[data-quality="high"]').click();
+  await page.locator('#rd-tab-camera').click();
+  check('rời tab Đèn: ẩn dấu đèn', (await state(page)).lights.list.every((l) => !l.marker));
+
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);
   const ms = await send(page, big, 2000000);
