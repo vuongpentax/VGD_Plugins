@@ -20,19 +20,40 @@ module VGD
       FLAG_NORMALS = 4
       MAX_TEXTURE_BYTES = 16_000_000 # texture lớn hơn thì bỏ, dùng màu của vật liệu (tránh treo khi gửi sang hộp thoại)
 
-      # Trả về [dữ liệu cho GlbWriter.build, thống kê].
-      def build(model)
+      # Trả về [dữ liệu cho GlbWriter.build, thống kê, các mesh có trong lần này].
+      # known (LiveSync): khóa mesh -> thông tin, các mesh khung render đã có từ lần gửi trước và chưa bị đổi. Mesh có
+      # trong known không đọc lại mặt: node hình chỉ ghi khóa (extras.meshKey), giao diện dùng lại hình đã có. Kết quả
+      # thứ ba là known cho lần sau (mọi mesh của model hiện tại, kể cả mesh rỗng để khỏi quét lại mặt).
+      def build(model, known = {})
+        @known = known || {}
+        @sent = {}
         @meshes = []
         @nodes = []
         @materials = []
         @material_ids = {}
-        @mesh_ids = {}
-        @stats = { 'triangles' => 0, 'meshes' => 0, 'nodes' => 0, 'instances' => 0, 'textures' => 0, 'skipped_textures' => 0 }
+        @stats = { 'triangles' => 0, 'new_triangles' => 0, 'meshes' => 0, 'new_meshes' => 0, 'nodes' => 0,
+                   'instances' => 0, 'textures' => 0, 'skipped_textures' => 0 }
         root = add_node('SketchUp', ROOT_MATRIX.dup)
         add_contents(model.entities, :model, nil, root)
-        @stats['meshes'] = @meshes.size
+        @stats['meshes'] = @sent.count { |_key, info| !info['empty'] }
+        @stats['new_meshes'] = @meshes.size
+        @stats['triangles'] = @sent.values.sum { |info| info['tris'].to_i }
         @stats['nodes'] = @nodes.size
-        [{ meshes: @meshes, nodes: @nodes, roots: [root], materials: @materials }, @stats]
+        sent = @sent.transform_values { |info| info.reject { |name, _| name == 'mesh' } }
+        [{ meshes: @meshes, nodes: @nodes, roots: [root], materials: @materials }, @stats, sent]
+      end
+
+      # Bỏ khỏi known các mesh bị ảnh hưởng bởi thay đổi trong SketchUp (LiveSync): hình của định nghĩa đổi (owners:
+      # 'model' hoặc entityID của định nghĩa), vật liệu đổi (entityID), tag đổi ẩn / hiện (entityID). Lần build sau đọc
+      # lại các mesh đó.
+      def invalidate(known, owners: [], materials: [], layers: [])
+        known.reject do |_key, info|
+          owners.include?(info['owner']) || !(info['mats'] & materials).empty? || !(info['layers'] & layers).empty?
+        end
+      end
+
+      def owner_id(owner)
+        owner.equal?(:model) || owner.is_a?(Sketchup::Model) ? 'model' : owner.entityID
       end
 
       # Camera đang xem trong SketchUp, đã đổi sang hệ tọa độ của khung render (mét, Y hướng lên).
@@ -60,10 +81,16 @@ module VGD
         @nodes.size - 1
       end
 
-      # owner: định nghĩa chứa entities (hoặc :model), dùng làm khóa để bản lặp lại dùng chung mesh.
+      # owner: định nghĩa chứa entities (hoặc :model), dùng làm khóa để bản lặp lại dùng chung mesh. Hình nằm ở một node
+      # con riêng (ma trận đơn vị, extras.meshKey), để giao diện thay node đó bằng hình đã có khi mesh không gửi lại.
       def add_contents(entities, owner, inherited, node)
-        mesh = mesh_for(entities, owner, inherited)
-        @nodes[node]['mesh'] = mesh if mesh
+        key, info = mesh_for(entities, owner, inherited)
+        unless info['empty']
+          geometry = add_node('', nil)
+          @nodes[geometry]['mesh'] = info['mesh']
+          @nodes[geometry]['extras'] = { 'meshKey' => key }
+          @nodes[node]['children'] << geometry
+        end
         entities.each do |entity|
           next unless ModelIO.instance?(entity) && ModelIO.visible?(entity)
           @stats['instances'] += 1
@@ -78,17 +105,33 @@ module VGD
         name.empty? ? entity.definition.name.to_s : name
       end
 
+      # Trả về [khóa, thông tin]. Thông tin: owner, mats (vật liệu đã dùng), layers (tag của các mặt), tris, empty, và
+      # mesh = chỉ số mesh trong GLB lần này (nil khi giao diện đã có mesh đó).
       def mesh_for(entities, owner, inherited)
-        key = [owner.equal?(:model) ? :model : owner.entityID, inherited && inherited.entityID]
-        return @mesh_ids[key] if @mesh_ids.key?(key)
+        key = "#{owner_id(owner)}|#{inherited ? inherited.entityID : 0}"
+        return [key, @sent[key]] if @sent.key?(key)
+        if @known.key?(key)
+          @sent[key] = @known[key].merge('mesh' => nil)
+          return [key, @sent[key]]
+        end
         faces = entities.select { |entity| entity.is_a?(Sketchup::Face) && ModelIO.visible?(entity) }
-        @mesh_ids[key] = faces.empty? ? nil : add_mesh(owner.equal?(:model) ? 'Model' : owner.name.to_s, faces, inherited)
+        info = { 'owner' => owner_id(owner), 'mats' => [], 'layers' => [], 'tris' => 0, 'faces' => faces.size, 'empty' => faces.empty? }
+        unless faces.empty?
+          before = @stats['new_triangles']
+          info['mesh'] = add_mesh(owner.equal?(:model) ? 'Model' : owner.name.to_s, faces, inherited, info)
+          info['tris'] = @stats['new_triangles'] - before
+        end
+        @sent[key] = info
+        [key, info]
       end
 
-      def add_mesh(name, faces, inherited)
+      def add_mesh(name, faces, inherited, info)
         groups = Hash.new { |hash, index| hash[index] = { 'positions' => [], 'normals' => [], 'uvs' => [], 'indices' => [] } }
         faces.each do |face|
-          index = material_index(face.material || face.back_material || inherited)
+          material = face.material || face.back_material || inherited
+          info['mats'] |= [material.entityID] if material
+          info['layers'] |= [face.layer.entityID] if face.layer
+          index = material_index(material)
           textured = index && @materials[index]['image'] ? true : false
           add_face(groups[index], face, textured, face.material.nil? && !face.back_material.nil?)
         end
@@ -117,7 +160,7 @@ module VGD
           corners = polygon.map { |signed| base + signed.abs - 1 }
           (1...corners.size - 1).each do |k|
             prim['indices'].push(corners[0], corners[k], corners[k + 1])
-            @stats['triangles'] += 1
+            @stats['new_triangles'] += 1
           end
         end
       end

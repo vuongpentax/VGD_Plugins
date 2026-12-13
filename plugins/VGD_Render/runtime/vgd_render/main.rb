@@ -40,21 +40,34 @@ module VGD
     end
 
     unless @registered
-      icon = File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'ui', 'render.svg')
-      new_command = lambda do |&action|
-        command = UI::Command.new('VGD Render', &action)
-        command.small_icon = command.large_icon = icon
-        command.tooltip = 'VGD Render'
-        command.status_bar_text = 'Sơ đồ cây lắp ráp: cấu kiện, số lượng và thứ tự lắp.'
+      ui_dir = File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'ui')
+      new_command = lambda do |title, svg, tip, &action|
+        command = UI::Command.new(title, &action)
+        command.small_icon = command.large_icon = File.join(ui_dir, svg)
+        command.tooltip = title
+        command.status_bar_text = tip
         command
       end
-      @command = new_command.call { show_dialog }
-      @toolbar_command = new_command.call { toggle_dialog }
+      window_tip = 'Mở cửa sổ VGD Render: render thời gian thực và sơ đồ lắp ráp.'
+      @command = new_command.call('VGD Render', 'render.svg', window_tip) { show_dialog }
+      @toolbar_command = new_command.call('VGD Render', 'render.svg', window_tip) { toggle_dialog }
+      # Bộ nút đồng bộ như D5 trên toolbar SketchUp: đồng bộ một lần, LiveSync, đồng bộ góc nhìn.
+      @sync_command = new_command.call('Đồng bộ sang Render', 'sync.svg',
+                                       'Gửi phần model vừa đổi sang khung Render (cửa sổ đang đóng thì mở ở chế độ Render).') { Dialog.sync_now }
+      @live_command = new_command.call('LiveSync', 'live_sync.svg',
+                                       'Bật / tắt tự cập nhật khung Render mỗi khi sửa model.') { Dialog.toggle_live }
+      @live_command.set_validation_proc { Dialog.live? ? MF_CHECKED : MF_UNCHECKED }
+      @view_command = new_command.call('Đồng bộ góc nhìn', 'view_sync.svg',
+                                       'Bật / tắt: khung Render đi theo góc nhìn của SketchUp.') { Dialog.toggle_view_sync }
+      @view_command.set_validation_proc { Dialog.view_sync? ? MF_CHECKED : MF_UNCHECKED }
       menu = ::VGD.menu.add_submenu('VGD Render')
       menu.add_item(@command)
+      menu.add_item(@sync_command)
+      menu.add_item(@live_command)
+      menu.add_item(@view_command)
       menu.add_item('Tải lại code') { reload_extension }
       @toolbar = UI::Toolbar.new('VGD RND')
-      @toolbar.add_item(@toolbar_command)
+      [@toolbar_command, @sync_command, @live_command, @view_command].each { |command| @toolbar.add_item(command) }
       # Lần đầu cài thì hiện thanh công cụ; các lần sau giữ trạng thái người dùng đã chọn.
       @toolbar.get_last_state == TB_NEVER_SHOWN ? @toolbar.show : @toolbar.restore
       @registered = true

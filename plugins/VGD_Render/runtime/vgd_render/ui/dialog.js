@@ -6806,8 +6806,10 @@
   // onRenderBegin / onRenderChunk / onRenderEnd (Dialog#send_render_model).
   var renderBtn = document.getElementById('render-btn');
   var renderScriptLoading = false;
+  var renderLive = { live: true, view: false }; // Ruby gửi (onRenderLive) trước cả khi render.js được nạp
 
   function setRenderMode(on) {
+    if ((renderBtn.getAttribute('aria-pressed') === 'true') !== on) send('render_mode', { on: on });
     renderBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     document.querySelector('.view-stage').classList.toggle('rendering', on);
     if (!on) {
@@ -6819,7 +6821,14 @@
 
   function loadRender(done) {
     if (window.VGDRender) {
-      if (!window.VGDRender.mounted()) window.VGDRender.mount(document.querySelector('.view-stage'), function () { send('render_model'); });
+      if (!window.VGDRender.mounted()) {
+        window.VGDRender.mount(document.querySelector('.view-stage'), {
+          request: function (full) { send('render_model', { full: full !== false }); },
+          setLive: function (on) { send('render_live', { on: on }); },
+          setViewSync: function (on) { send('render_view_sync', { on: on }); }
+        });
+        window.VGDRender.onLive(renderLive);
+      }
       done();
       return;
     }
@@ -6847,6 +6856,13 @@
     if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onError(data.message);
     else setStatus(data.message, true);
   };
+  window.VGD.onRenderLive = function (state) {
+    renderLive = { live: !!state.live, view: !!state.view };
+    if (window.VGDRender) window.VGDRender.onLive(renderLive);
+  };
+  window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };
+  // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.
+  window.VGD.onOpenRender = function () { setRenderMode(true); };
   window.VGD.__render = function () {
     return { loaded: !!window.VGDRender, on: renderBtn.getAttribute('aria-pressed') === 'true', state: window.VGDRender && window.VGDRender.mounted() ? window.VGDRender.debug() : null };
   };

@@ -3,6 +3,6 @@
 # reload.rb dùng khi "Tải lại code". Thêm file mới thì thêm ở đây và ở dev/package.py.
 module VGD
   module Render
-    CODE_FILES = %w[version core/tree core/model_io core/scene core/phasing core/mp4_export core/glb_writer core/model_export ui/dialog main].freeze unless const_defined?(:CODE_FILES, false)
+    CODE_FILES = %w[version core/tree core/model_io core/scene core/phasing core/mp4_export core/glb_writer core/model_export core/live_sync ui/dialog main].freeze unless const_defined?(:CODE_FILES, false)
   end
 end

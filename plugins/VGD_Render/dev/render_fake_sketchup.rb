@@ -51,11 +51,41 @@ module Geom
   end
 end
 
+require_relative 'fake_observers'
+
 module Sketchup
+  @defaults = {}
+  def self.read_default(section, key, default = nil)
+    @defaults.fetch([section, key], default)
+  end
+
+  def self.write_default(section, key, value)
+    @defaults[[section, key]] = value
+  end
+
+  # Danh sách observer đã gắn (LiveSync gắn / gỡ, test gọi thẳng hàm của observer để giả lập SketchUp báo).
+  module Observable
+    def observers
+      @observers ||= []
+    end
+
+    def add_observer(observer)
+      observers << observer
+      true
+    end
+
+    def remove_observer(observer)
+      observers.delete(observer) ? true : false
+    end
+  end
+
   class Layer
+    @@next_id = 5000
     attr_accessor :visible, :folder
+    attr_reader :entityID
 
     def initialize(visible = true)
+      @entityID = (@@next_id += 1)
       @visible = visible
       @folder = nil
     end
@@ -154,9 +184,16 @@ module Sketchup
 
   class Entities
     include Enumerable
+    include Observable
+    attr_accessor :parent
 
-    def initialize(items = [])
+    def initialize(items = [], parent = nil)
       @items = items
+      @parent = parent
+    end
+
+    def delete(item)
+      @items.delete(item)
     end
 
     def <<(item)
@@ -176,7 +213,7 @@ module Sketchup
     def initialize(name, items = [])
       @entityID = (@@next_id += 1)
       @name = name
-      @entities = Entities.new(items)
+      @entities = Entities.new(items, self)
     end
   end
 
@@ -207,17 +244,60 @@ module Sketchup
   end
 
   class View
+    include Observable
     def camera; Camera.new; end
   end
 
-  class Model
-    attr_reader :entities
+  # Bộ sưu tập (definitions, materials, layers) có observer.
+  class Collection
+    include Enumerable
+    include Observable
 
-    def initialize(items = [])
-      @entities = Entities.new(items)
+    def initialize(items)
+      @items = items
     end
 
-    def active_view; View.new; end
+    def each(&block)
+      @items.each(&block)
+    end
+
+    def to_a
+      @items.dup
+    end
+  end
+
+  class Model
+    attr_reader :entities, :active_view
+
+    def initialize(items = [])
+      @entities = Entities.new(items, self)
+      @active_view = View.new
+    end
+
+    # Mọi định nghĩa có trong cây (tính khi gọi, như model.definitions của SketchUp).
+    def definitions
+      @definitions ||= Collection.new(collect_definitions(@entities, []))
+    end
+
+    def materials
+      @materials ||= Collection.new([])
+    end
+
+    def layers
+      @layers ||= Collection.new([DEFAULT_LAYER])
+    end
+
+    private
+
+    def collect_definitions(entities, found)
+      entities.each do |entity|
+        next unless entity.is_a?(ComponentInstance)
+        next if found.include?(entity.definition)
+        found << entity.definition
+        collect_definitions(entity.definition.entities, found)
+      end
+      found
+    end
   end
 
   # Hộp chữ nhật gồm 6 mặt (tọa độ inch, gốc ở 0).

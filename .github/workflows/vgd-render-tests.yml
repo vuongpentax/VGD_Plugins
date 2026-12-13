@@ -42,6 +42,7 @@ jobs:
           ruby dev/test_phasing.rb
           ruby dev/test_mp4.rb
           ruby dev/test_render_export.rb
+          ruby dev/test_live_sync.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 

@@ -2,6 +2,7 @@
 # Menu, toolbar và nút Tải lại code (giả lập SketchUp, nạp mã thật từ runtime/).
 # Chạy từ plugins/VGD_Render: ruby dev/test_reload.rb
 require 'json'
+require_relative 'fake_observers'
 require 'tmpdir'
 require 'fileutils'
 
@@ -15,11 +16,22 @@ $toolbar_items = []
 ::MB_YESNO = 4
 ::IDYES = 6
 ::IDNO = 7
+::MF_CHECKED = 8
+::MF_UNCHECKED = 0
 $answer = nil
 
 module Sketchup
+  @defaults = {}
   def self.active_model
     nil
+  end
+
+  def self.read_default(section, key, default = nil)
+    @defaults.fetch([section, key], default)
+  end
+
+  def self.write_default(section, key, value)
+    @defaults[[section, key]] = value
   end
 end
 
@@ -28,9 +40,15 @@ module UI
     attr_accessor :tooltip, :status_bar_text, :small_icon, :large_icon
     attr_reader :block
 
+    attr_reader :title, :validation
+
     def initialize(title, &block)
       @title = title
       @block = block
+    end
+
+    def set_validation_proc(&block)
+      @validation = block
     end
   end
 
@@ -140,7 +158,21 @@ check 'không có mục kiểm tra cập nhật', labels.none? { |label| label.t
 check 'toolbar được tạo đúng một lần', $toolbars == 1
 
 # Nút toolbar mở hộp thoại là nút bật / tắt (quy tắc chung của repo); mục menu chỉ mở.
-check 'toolbar có đúng một nút', $toolbar_items.size == 1
+check 'toolbar có 4 nút: cửa sổ, Đồng bộ, LiveSync, Đồng bộ góc nhìn',
+      $toolbar_items.map(&:title) == ['VGD Render', 'Đồng bộ sang Render', 'LiveSync', 'Đồng bộ góc nhìn']
+live_cmd = $toolbar_items[2]
+view_cmd = $toolbar_items[3]
+check 'LiveSync mặc định bật (nút hiện đã chọn), Đồng bộ góc nhìn mặc định tắt',
+      live_cmd.validation.call == MF_CHECKED && view_cmd.validation.call == MF_UNCHECKED
+live_cmd.block.call
+view_cmd.block.call
+check 'bấm LiveSync / Đồng bộ góc nhìn thì đổi trạng thái và nhớ lại',
+      live_cmd.validation.call == MF_UNCHECKED && view_cmd.validation.call == MF_CHECKED &&
+      Sketchup.read_default('VGD_Render', 'live_sync') == false && Sketchup.read_default('VGD_Render', 'view_sync') == true
+live_cmd.block.call
+view_cmd.block.call
+check 'menu VGD Render có các lệnh đồng bộ', %w[LiveSync].all? { |t| $items.any? { |_p, label, _b| label == t } } &&
+      $items.any? { |_p, label, _b| label == 'Đồng bộ sang Render' } && $items.any? { |_p, label, _b| label == 'Đồng bộ góc nhìn' }
 toolbar_click = $toolbar_items.first.block
 menu_open = $items.find { |_p, label, _b| label == 'VGD Render' }[2]
 dialog = VGD::Render::Dialog

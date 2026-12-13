@@ -4,6 +4,7 @@
 $LOAD_PATH.unshift File.expand_path('../runtime/vgd_render/core', __dir__)
 $LOAD_PATH.unshift File.expand_path('../runtime/vgd_render/ui', __dir__)
 
+require_relative 'fake_observers'
 # Giả lập tối thiểu các lớp của SketchUp mà model_io.rb dùng.
 module Sketchup
   class Entity

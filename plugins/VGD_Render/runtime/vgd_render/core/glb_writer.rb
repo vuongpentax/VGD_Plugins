@@ -105,6 +105,7 @@ module VGD
         entry['matrix'] = node['matrix'] if node['matrix']
         entry['mesh'] = node['mesh'] if node['mesh']
         entry['children'] = node['children'] if node['children'] && !node['children'].empty?
+        entry['extras'] = node['extras'] if node['extras']
         entry
       end
 

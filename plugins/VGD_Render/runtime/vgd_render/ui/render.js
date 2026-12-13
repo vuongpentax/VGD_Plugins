@@ -21,13 +21,19 @@
   let stats = null;
   let dirty = true;
   let active = false;
-  let requestModel = null; // dialog.js đưa vào: gọi Ruby đọc lại model
+  let hooks = {}; // dialog.js đưa vào: request(full) gọi Ruby đọc model, setLive(on), setViewSync(on)
+  // LiveSync: hình (mesh) đã nhận, theo khóa Ruby (định nghĩa | vật liệu kế thừa). Lần cập nhật Ruby chỉ gửi mesh đổi,
+  // node của mesh không đổi chỉ mang khóa (extras.meshKey) và được dựng lại từ đây.
+  let meshCache = new Map();
+  let updates = 0;
+  let missingMeshes = 0;
+  const sync = { live: true, view: false };
   const fps = { frames: 0, since: 0, value: 0 };
   let statsStale = false;
   const el = {};
 
-  function build(container, onRefresh) {
-    requestModel = onRefresh;
+  function build(container, dialogHooks) {
+    hooks = dialogHooks || {};
     stage = document.createElement('div');
     stage.id = 'render-stage';
     stage.className = 'render-stage';
@@ -38,12 +44,15 @@
       '<button type="button" id="render-refresh" title="Đọc lại model đang mở trong SketchUp">Làm mới</button>' +
       '<button type="button" id="render-fit" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
       '<button type="button" id="render-sketchup" title="Về góc nhìn đang xem trong SketchUp lúc làm mới">Góc SketchUp</button>' +
+      '<button type="button" id="render-live" class="render-toggle" aria-pressed="true" title="LiveSync: tự cập nhật khi sửa model trong SketchUp">LiveSync</button>' +
+      '<button type="button" id="render-viewsync" class="render-toggle" aria-pressed="false" title="Khung render đi theo góc nhìn của SketchUp">Theo góc SketchUp</button>' +
+      '<span id="render-sync" class="render-sync" hidden>Đang cập nhật...</span>' +
       '</div>' +
       '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
       '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>';
     container.appendChild(stage);
-    ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+    ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -81,6 +90,10 @@
     stage.querySelector('#render-refresh').addEventListener('click', refresh);
     stage.querySelector('#render-fit').addEventListener('click', fitView);
     stage.querySelector('#render-sketchup').addEventListener('click', () => { if (sketchupCamera) applySketchupCamera(); });
+    el['render-live'].addEventListener('click', () => { if (hooks.setLive) hooks.setLive(!sync.live); });
+    el['render-viewsync'].addEventListener('click', () => { if (hooks.setViewSync) hooks.setViewSync(!sync.view); });
+    el['render-live'].setAttribute('aria-pressed', sync.live ? 'true' : 'false');
+    el['render-viewsync'].setAttribute('aria-pressed', sync.view ? 'true' : 'false');
     new ResizeObserver(resize).observe(stage);
     requestAnimationFrame(loop);
   }
@@ -109,7 +122,7 @@
   function refresh() {
     setLoading('Đang đọc model...');
     setMsg('');
-    if (requestModel) requestModel();
+    if (hooks.request) hooks.request(true);
   }
 
   // ---- Nhận model: mỗi đoạn base64 dài bội số của 4 nên giải mã riêng từng đoạn (không ghép chuỗi khổng lồ).
@@ -127,21 +140,65 @@
     return out.buffer;
   }
 
-  function disposeModel() {
+  // Trả bộ nhớ card đồ họa của model cũ, trừ hình, vật liệu, ảnh còn dùng (keep: Set, LiveSync dùng lại).
+  function disposeModel(keep) {
     if (!modelRoot) return;
     const textures = new Set();
+    const kept = keep || new Set();
     modelRoot.traverse((obj) => {
       if (!obj.isMesh) return;
-      obj.geometry.dispose();
+      if (obj.isInstancedMesh) obj.dispose(); // chỉ trả bảng vị trí các bản, không đụng hình dùng chung
+      if (!kept.has(obj.geometry)) obj.geometry.dispose();
       [].concat(obj.material).forEach((mat) => {
-        Object.keys(mat).forEach((key) => { if (mat[key] && mat[key].isTexture) textures.add(mat[key]); });
+        if (kept.has(mat)) return;
+        Object.keys(mat).forEach((key) => { if (mat[key] && mat[key].isTexture && !kept.has(mat[key])) textures.add(mat[key]); });
         mat.dispose();
       });
-      if (obj.isInstancedMesh) obj.dispose();
     });
     textures.forEach((tex) => tex.dispose());
     scene.remove(modelRoot);
     modelRoot = null;
+  }
+
+  // Node hình (extras.meshKey): mesh mới thì ghi vào bộ nhớ, node chỉ có khóa thì dựng lại từ hình đã có. Trả về bộ
+  // nhớ mới (chỉ các khóa model đang dùng) và số khóa không tìm thấy (giao diện mất hình: phải xin gửi đủ).
+  function resolveMeshes(root) {
+    const used = new Map();
+    const holders = [];
+    let missing = 0;
+    root.traverse((obj) => { if (obj.userData && obj.userData.meshKey) holders.push(obj); });
+    holders.forEach((holder) => {
+      const key = holder.userData.meshKey;
+      const own = holder.isMesh ? [holder] : holder.children.filter((child) => child.isMesh);
+      if (own.length) {
+        used.set(key, own.map((mesh) => ({ geometry: mesh.geometry, material: mesh.material, name: mesh.name })));
+        return;
+      }
+      const prims = used.get(key) || meshCache.get(key);
+      if (!prims) {
+        missing++;
+        return;
+      }
+      used.set(key, prims);
+      prims.forEach((prim) => {
+        const mesh = new THREE.Mesh(prim.geometry, prim.material);
+        mesh.name = prim.name;
+        holder.add(mesh);
+      });
+    });
+    return { cache: used, missing: missing };
+  }
+
+  function cacheResources(cache) {
+    const keep = new Set();
+    cache.forEach((prims) => prims.forEach((prim) => {
+      keep.add(prim.geometry);
+      [].concat(prim.material).forEach((mat) => {
+        keep.add(mat);
+        Object.keys(mat).forEach((key) => { if (mat[key] && mat[key].isTexture) keep.add(mat[key]); });
+      });
+    }));
+    return keep;
   }
 
   // Mesh cùng hình học và cùng vật liệu xuất hiện nhiều lần (component lặp lại) gom thành MỘT InstancedMesh: card đồ
@@ -193,8 +250,12 @@
     });
   }
 
-  function setModel(root) {
-    disposeModel();
+  // update (LiveSync): giữ góc nhìn đang xem, chỉ thay model.
+  function setModel(root, update) {
+    const resolved = resolveMeshes(root);
+    missingMeshes = resolved.missing;
+    disposeModel(cacheResources(resolved.cache));
+    meshCache = resolved.cache;
     modelRoot = root;
     prepareMaterials(modelRoot);
     const inst = buildInstances(modelRoot);
@@ -203,7 +264,9 @@
     bounds = new THREE.Box3().setFromObject(modelRoot);
     fitShadow();
     stats = Object.assign({}, stats, inst);
-    if (sketchupCamera) applySketchupCamera(); else fitView();
+    if (update) updateClipping();
+    else if (sketchupCamera) applySketchupCamera();
+    else fitView();
     dirty = true;
   }
 
@@ -261,18 +324,23 @@
     camera.updateProjectionMatrix();
   }
 
-  function finishLoad(buffer, receiveMs) {
+  function finishLoad(buffer, receiveMs, update) {
     const started = performance.now();
     const fail = (error) => {
       setLoading('');
+      el['render-sync'].hidden = true;
       setMsg('Không đọc được model: ' + (error && error.message ? error.message : error), true);
     };
     try {
       new THREE.GLTFLoader().parse(buffer, '', (gltf) => {
-        setModel(gltf.scene);
+        setModel(gltf.scene, update);
         stats.load_ms = Math.round(performance.now() - started + receiveMs);
         setLoading('');
+        el['render-sync'].hidden = true;
         setMsg('');
+        if (update) updates++;
+        // Khung render thiếu hình mà Ruby tưởng đã có (ví dụ trang vừa nạp lại): xin gửi đủ.
+        if (missingMeshes && hooks.request) hooks.request(true);
         renderStats();
         statsStale = true; // số tam giác / lần vẽ chỉ có sau lần vẽ đầu
       }, fail);
@@ -333,10 +401,12 @@
       stage.hidden = true;
     },
     onBegin: function (data) {
-      incoming = { parts: [], started: performance.now() };
+      const update = !!data.update && !!modelRoot;
+      incoming = { parts: [], started: performance.now(), update: update };
       stats = Object.assign({}, data.stats);
-      sketchupCamera = data.camera || null;
-      setLoading('Đang nhận model (' + (data.stats.bytes / 1048576).toFixed(1) + ' MB)...');
+      if (data.camera) sketchupCamera = data.camera;
+      if (update) el['render-sync'].hidden = false; // cập nhật nhỏ: không che khung, chỉ hiện chữ ở thanh công cụ
+      else setLoading('Đang nhận model (' + (data.stats.bytes / 1048576).toFixed(1) + ' MB)...');
     },
     onChunk: function (text) {
       if (incoming) incoming.parts.push(decodeBase64(text));
@@ -345,16 +415,37 @@
       if (!incoming) return;
       const receiveMs = performance.now() - incoming.started;
       const buffer = joinParts(incoming.parts);
+      const update = incoming.update;
       incoming = null;
+      if (update) {
+        finishLoad(buffer, receiveMs, true);
+        return;
+      }
       setLoading('Đang dựng khung render...');
-      setTimeout(() => finishLoad(buffer, receiveMs), 30); // nhường một khung để chữ "Đang dựng" kịp hiện
+      setTimeout(() => finishLoad(buffer, receiveMs, false), 30); // nhường một khung để chữ "Đang dựng" kịp hiện
+    },
+    // Trạng thái LiveSync / đồng bộ góc nhìn (Ruby giữ, nút toolbar SketchUp và nút ở đây cùng đổi).
+    onLive: function (state) {
+      sync.live = !!state.live;
+      sync.view = !!state.view;
+      if (!stage) return;
+      el['render-live'].setAttribute('aria-pressed', sync.live ? 'true' : 'false');
+      el['render-viewsync'].setAttribute('aria-pressed', sync.view ? 'true' : 'false');
+    },
+    // Đồng bộ góc nhìn: đặt camera theo SketchUp.
+    onCamera: function (cam) {
+      sketchupCamera = cam;
+      if (stage) applySketchupCamera();
     },
     onError: function (message) {
       incoming = null;
       setLoading('');
+      el['render-sync'].hidden = true;
       setMsg(message, true);
     },
-    // Hook kiểm thử (dev/test_render.cjs).
+    // Hook kiểm thử: quên hình đã nhận (giả lập trang nạp lại trong khi Ruby tưởng giao diện còn giữ hình).
+    forgetMeshes: function () { meshCache = new Map(); },
+    // Hook kiểm thử (dev/test_render_ui.cjs).
     debug: function () {
       const meshes = [];
       if (modelRoot) modelRoot.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
@@ -370,6 +461,11 @@
         instanced: meshes.filter((m) => m.isInstancedMesh).map((m) => m.count),
         calls: renderer.info.render.calls,
         hasUv: meshes.every((m) => !!m.geometry.attributes.uv),
+        cache: meshCache.size,
+        bounds: bounds ? [bounds.min.toArray(), bounds.max.toArray()] : null,
+        updates: updates,
+        missing: missingMeshes,
+        sync: { live: sync.live, view: sync.view },
         camera: { position: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov }
       };
     },

@@ -1,10 +1,10 @@
-# VGD Render 0.20.0-beta.2
+# VGD Render 0.20.0-beta.3
 
 Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render) kiêm **sơ đồ lắp ráp**. Đổi tên từ VGD Diagram ở 0.20.0-beta.2: mọi tính năng của Diagram giữ nguyên. Vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.20.0-beta.2, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0 của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.3, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0 của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Từ VGD Diagram chuyển sang:** gỡ VGD Diagram trong Extension Manager rồi cài VGD Render. **Không đọc dữ liệu của Diagram:** model đã làm bằng Diagram mở bằng VGD Render không còn thứ tự lắp, timeline, scene, clip, môi trường (dữ liệu nay lưu ở mục `VGD_Render`, `VGD_RenderPhasing`); cỡ cửa sổ và thiết lập giao diện về mặc định.
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
@@ -18,6 +18,7 @@ Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
 - **Chế độ Render (bản thử, giai đoạn 0):** nút **Render** ở góc phải khung 3D. Bấm lần đầu mới tải phần render (`ui/render.js`), đọc **toàn bộ model đang thấy** (không cần chọn) thành GLB và hiện trong cùng khung: ánh sáng vật lý, tone mapping ACES, phản chiếu môi trường, bóng mặt trời, vật liệu và texture SketchUp. Cấu kiện giống nhau vẽ chung một lần (instancing). Bảng thông số (tam giác, lần vẽ, thời gian đọc và nạp, dung lượng) để đo tốc độ. Nút Làm mới (đọc lại model), Vừa khung, Góc SketchUp. Bấm Render lần nữa để về sơ đồ. Chưa có LiveSync, đèn, chỉnh vật liệu, xuất ảnh render.
+- **LiveSync (như bộ nút đồng bộ của D5):** toolbar VGD RND có thêm 3 nút: **Đồng bộ sang Render** (gửi phần vừa đổi ngay; cửa sổ đang đóng thì mở thẳng vào Render), **LiveSync** (bật / tắt tự cập nhật, mặc định bật) và **Đồng bộ góc nhìn** (khung render đi theo camera SketchUp, mặc định tắt). Sửa, thêm, xóa, dời, tô vật liệu, đổi màu vật liệu, ẩn tag trong SketchUp thì khoảng 0,4 giây sau khung render cập nhật; chỉ gửi hình đã đổi, vị trí các bản đặt gửi lại mỗi lần, góc nhìn đang xem giữ nguyên. Hai nút LiveSync / Theo góc SketchUp cũng có trong khung render. Đang ở sơ đồ thì không gửi, bật lại Render thì gửi phần đã đổi.
 - **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip, môi trường lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
 
 ## Cách dùng
@@ -75,6 +76,7 @@ ruby dev/test_formats.rb
 ruby dev/test_phasing.rb
 ruby dev/test_mp4.rb
 ruby dev/test_render_export.rb
+ruby dev/test_live_sync.rb
 node dev/test_anim.cjs
 node dev/test_shots.cjs
 node dev/test_scenes.cjs
@@ -92,6 +94,11 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.3 (LiveSync, giai đoạn 1).** Thay đổi so với 0.20.0-beta.2.
+
+- LiveSync như D5: theo dõi thay đổi trong model, chỉ gửi hình đã đổi. 3 nút mới trên toolbar VGD RND (Đồng bộ sang Render, LiveSync, Đồng bộ góc nhìn; biểu tượng mới, chờ duyệt) và trong menu VGD Render. Nút toolbar mới chỉ hiện sau khi mở lại SketchUp.
+- **Kiểm tra tự động:** `dev/test_live_sync.rb` 28, `dev/test_render_export.rb` 37, `dev/test_render_ui.cjs` 35, `dev/test_reload.rb` 38. **Chưa xác minh trong SketchUp thật** (observer của SketchUp chỉ giả lập trong test); chưa đo tốc độ cập nhật trên model thật.
 
 **0.20.0-beta.2 (đổi tên VGD Diagram thành VGD Render).** Thay đổi so với 0.20.0-beta.1.
 

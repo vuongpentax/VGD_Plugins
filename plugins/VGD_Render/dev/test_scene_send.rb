@@ -4,6 +4,7 @@
 $LOAD_PATH.unshift File.expand_path('../runtime/vgd_render/core', __dir__)
 $LOAD_PATH.unshift File.expand_path('../runtime/vgd_render/ui', __dir__)
 require 'json'
+require_relative 'fake_observers'
 require 'dialog'
 
 $failed = 0

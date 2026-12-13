@@ -444,3 +444,6 @@ details.props-explode>*+*{margin-top:4px}
 .render-msg{position:absolute;right:6px;bottom:6px;margin:0;max-width:60%;padding:4px 8px;border-radius:6px;background:var(--vgd-surface);color:var(--vgd-text);font-size:11px}
 .render-msg:empty{display:none}
 .render-msg.error{color:var(--vgd-danger)}
+.render-tools .render-toggle[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.render-sync{align-self:center;padding:2px 8px;border-radius:8px;background:var(--vgd-surface);color:var(--vgd-muted);font-size:11px}
+.render-sync[hidden]{display:none}

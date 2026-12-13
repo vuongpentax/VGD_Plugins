@@ -21,21 +21,29 @@ function check(name, ok) {
 }
 
 // Dựng GLB mẫu bằng chính mã Ruby của plugin (model giả lập, dev/render_sample_model.rb).
-function sample(name, chairs, strips) {
+function sample(name, chairs, strips, live) {
   const file = path.join(tmp, name + '.glb');
-  execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), file, String(chairs), String(strips)]);
-  return { b64: fs.readFileSync(file).toString('base64'), meta: JSON.parse(fs.readFileSync(file.replace(/\.glb$/, '.json'))) };
+  execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), file, String(chairs), String(strips)].concat(live ? ['--live'] : []));
+  const read = (f) => ({ b64: fs.readFileSync(f).toString('base64'), meta: JSON.parse(fs.readFileSync(f.replace(/\.glb$/, '.json'))) });
+  const out = read(file);
+  if (live) {
+    out.same = read(file.replace(/\.glb$/, '_same.glb'));
+    out.chair = read(file.replace(/\.glb$/, '_chair.glb'));
+  }
+  return out;
 }
 
 // Gửi model như Ruby: begin, nhiều đoạn base64 (dài bội số 4), end.
 async function send(page, model, chunk) {
+  const before = await page.evaluate(() => (VGD.__render().state ? VGD.__render().state.updates : 0));
   await page.evaluate(({ b64, meta, chunk }) => {
-    VGD.onRenderBegin({ stats: meta.stats, camera: meta.camera });
+    VGD.onRenderBegin({ stats: meta.stats, camera: meta.camera, update: meta.update });
     for (let i = 0; i < b64.length; i += chunk) VGD.onRenderChunk(b64.slice(i, i + chunk));
     VGD.onRenderEnd({});
   }, { b64: model.b64, meta: model.meta, chunk: chunk });
   const started = Date.now();
-  await page.waitForFunction(() => { const s = VGD.__render().state; return s && s.loaded && !s.loading; }, null, { timeout: 120000 });
+  if (model.meta.update) await page.waitForFunction((n) => VGD.__render().state.updates > n, before, { timeout: 120000 });
+  else await page.waitForFunction(() => { const s = VGD.__render().state; return s && s.loaded && !s.loading; }, null, { timeout: 120000 });
   return Date.now() - started;
 }
 
@@ -124,6 +132,57 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await send(page, model, 2000000);
   await send(page, model, 2000000);
   check('nạp lại nhiều lần không cộng dồn mesh', (await state(page)).meshes === dbg.meshes);
+
+  // ---- LiveSync: Ruby chỉ gửi mesh đã đổi, khung render dựng lại phần còn lại từ hình đã có.
+  const live = sample('live', 12, 0, true);
+  await send(page, live, 2000000);
+  await page.locator('#render-fit').click();
+  const full = await state(page);
+  const callsBefore = await calls(page, 'render_model');
+  await page.evaluate(({ b64, meta }) => { VGD.onRenderBegin({ stats: meta.stats, update: true }); VGD.onRenderChunk(b64); }, live.same);
+  check('cập nhật LiveSync: không che khung bằng màn chờ, hiện "Đang cập nhật"',
+        await page.locator('#render-loading').isHidden() && await page.locator('#render-sync').isVisible());
+  await page.evaluate(() => VGD.onRenderEnd({}));
+  await page.waitForFunction((n) => VGD.__render().state.updates > n, full.updates);
+  const same = await state(page);
+  check(`cập nhật không đổi gì (${live.same.meta.stats.bytes} byte, lần đầu ${live.meta.stats.bytes}): dựng đủ model từ hình đã có`,
+        same.meshes === full.meshes && JSON.stringify(same.instanced) === '[12]' && same.cache === full.cache && same.missing === 0 &&
+        live.same.meta.stats.bytes < live.meta.stats.bytes / 3);
+  check('cập nhật LiveSync: giữ góc nhìn đang xem (không nhảy về góc SketchUp)', same.camera.position.join() === full.camera.position.join());
+  check('cập nhật LiveSync: tắt chữ "Đang cập nhật", không xin Ruby gửi lại', await page.locator('#render-sync').isHidden() &&
+        (await calls(page, 'render_model')) === callsBefore);
+  await send(page, live.chair, 2000000);
+  const moved = await state(page);
+  check('sửa hình ghế và dời một ghế: nhận 2 mesh mới, ghế dời tới chỗ mới, vẫn 12 bản vẽ chung',
+        moved.missing === 0 && moved.meshes === full.meshes && JSON.stringify(moved.instanced) === '[12]' &&
+        moved.bounds[0][0] < full.bounds[0][0] - 1);
+  await page.evaluate(() => VGDRender.forgetMeshes());
+  await send(page, live.same, 2000000);
+  const lastCall = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_model').pop());
+  check('khung render thiếu hình Ruby tưởng đã có: tự xin gửi đủ', (await state(page)).missing > 0 &&
+        (await calls(page, 'render_model')) === callsBefore + 1 && JSON.parse(lastCall.args[0]).full === true);
+  await send(page, live, 2000000);
+  check('gửi đủ lại: hết thiếu hình', (await state(page)).missing === 0);
+
+  // Nút LiveSync / Theo góc SketchUp: trạng thái do Ruby giữ (nút toolbar SketchUp đổi cùng).
+  await page.evaluate(() => VGD.onRenderLive({ live: false, view: true }));
+  check('trạng thái từ Ruby: nút LiveSync tắt, nút Theo góc SketchUp bật',
+        (await page.locator('#render-live').getAttribute('aria-pressed')) === 'false' &&
+        (await page.locator('#render-viewsync').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#render-live').click();
+  await page.locator('#render-viewsync').click();
+  const liveCalls = await page.evaluate(() => window.__calls.filter((c) => /render_live|render_view_sync/.test(c.name)).map((c) => c.name + c.args[0]));
+  check('bấm nút: gửi Ruby bật LiveSync, tắt Theo góc SketchUp', liveCalls.join() === 'render_live{"on":true},render_view_sync{"on":false}');
+  await page.evaluate(() => VGD.onRenderLive({ live: true, view: false }));
+  await page.evaluate(() => VGD.onRenderCamera({ eye: [1, 2, 3], target: [0, 0, 0], up: [0, 1, 0], fov: 50, perspective: true, fov_is_height: true }));
+  const followed = await state(page);
+  check('đồng bộ góc nhìn: camera theo SketchUp', followed.camera.position.map((v) => Math.round(v * 1000) / 1000).join() === '1,2,3' && followed.camera.fov === 50);
+  const modes = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_mode').map((c) => JSON.parse(c.args[0]).on));
+  check('bật / tắt Render báo Ruby (render_mode) đúng thứ tự', modes.join() === 'true,false,true');
+  await page.locator('#render-btn').click();
+  await page.evaluate(() => VGD.onOpenRender());
+  check('nút Đồng bộ trên toolbar SketchUp khi đang ở sơ đồ: vào thẳng Render',
+        (await page.locator('#render-btn').getAttribute('aria-pressed')) === 'true' && await page.locator('#render-stage').isVisible());
 
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);

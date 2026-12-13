@@ -33,6 +33,11 @@ model = SampleModel.build(chairs: 12)
 bytes, stats = SampleModel.glb(model)
 glb = parse_glb(bytes)
 gltf = glb[:gltf]
+# Hình của một bản đặt nằm ở node con riêng (extras.meshKey); trả về chỉ số mesh của node con đó.
+def mesh_of(gltf, node)
+  geo = (node['children'] || []).map { |i| gltf['nodes'][i] }.find { |n| n['extras'] && n['extras']['meshKey'] }
+  geo && geo['mesh']
+end
 
 # --- Cấu trúc GLB
 check 'GLB: magic glTF, phiên bản 2', glb[:magic] == 0x46546C67 && glb[:version] == 2
@@ -45,14 +50,14 @@ check 'GLB: mọi bufferView bắt đầu ở bội số 4 và nằm trong BIN',
 
 # --- Instancing: các bản của cùng định nghĩa dùng chung MỘT mesh
 chair_nodes = gltf['nodes'].select { |n| n['name'].start_with?('Ghế ') }
-check '12 bản ghế cùng dùng một mesh', chair_nodes.size == 12 && chair_nodes.map { |n| n['mesh'] }.uniq.size == 1
+check '12 bản ghế cùng dùng một mesh', chair_nodes.size == 12 && chair_nodes.map { |n| mesh_of(gltf, n) }.uniq.size == 1 && mesh_of(gltf, chair_nodes.first)
 red = gltf['nodes'].find { |n| n['name'] == 'Ghế' && n['matrix'][12] == 200 }
 check 'bản ghế tô đỏ ở bản cha ra mesh riêng (mặt không vật liệu lấy màu bản cha)',
-      red && red['mesh'] != chair_nodes.first['mesh']
-red_prims = gltf['meshes'][red['mesh']]['primitives'].map { |p| gltf['materials'][p['material']]['name'] if p['material'] }
+      red && mesh_of(gltf, red) && mesh_of(gltf, red) != mesh_of(gltf, chair_nodes.first)
+red_prims = gltf['meshes'][mesh_of(gltf, red)]['primitives'].map { |p| gltf['materials'][p['material']]['name'] if p['material'] }
 check 'mesh ghế đỏ có primitive vật liệu Đỏ', red_prims.include?('Đỏ')
 mirror = gltf['nodes'].find { |n| n['matrix'] && n['matrix'][0] == -1 }
-check 'bản lật gương giữ ma trận gương và dùng chung mesh ghế', mirror && mirror['mesh'] == chair_nodes.first['mesh']
+check 'bản lật gương giữ ma trận gương và dùng chung mesh ghế', mirror && mesh_of(gltf, mirror) == mesh_of(gltf, chair_nodes.first)
 check 'nhóm bị ẩn không được xuất', gltf['nodes'].none? { |n| n['name'] == 'Ẩn' } && gltf['meshes'].none? { |m| m['name'] == 'Ẩn' }
 check 'thống kê: 16 bản đặt (12 ghế + đỏ + gương + bàn + kính), 5 mesh, 74 tam giác riêng',
       stats['instances'] == 16 && stats['meshes'] == 5 && stats['triangles'] == 74
@@ -68,7 +73,7 @@ prims = gltf['meshes'].flat_map { |m| m['primitives'] }
 check 'mọi primitive có POSITION, NORMAL, TEXCOORD_0 và chỉ số', prims.all? { |p| %w[POSITION NORMAL TEXCOORD_0].all? { |k| p['attributes'][k] } && p['indices'] }
 pos_acc = gltf['accessors'][prims.first['attributes']['POSITION']]
 check 'POSITION có min / max', pos_acc['min'] && pos_acc['max'] && pos_acc['min'].size == 3
-floor_prim = gltf['meshes'][root['mesh']]['primitives'].first
+floor_prim = gltf['meshes'][mesh_of(gltf, root)]['primitives'].first
 floor_uv = floats(glb, floor_prim['attributes']['TEXCOORD_0'])
 check 'mặt không texture vẫn có UV chiếu phẳng theo mét (sàn 240 inch = 6,096 m)',
       floor_uv.map(&:abs).max.between?(6.0, 6.2)
@@ -105,6 +110,32 @@ check 'mesh trên 65.535 đỉnh dùng chỉ số 32 bit', parse_glb(big)[:gltf]
 # --- Model rỗng
 empty, empty_stats = SampleModel.glb(Sketchup::Model.new)
 check 'model rỗng vẫn ra GLB hợp lệ (một node gốc, không mesh)', parse_glb(empty)[:gltf]['nodes'].size == 1 && empty_stats['triangles'].zero?
+
+# --- LiveSync: gửi lần sau chỉ gồm mesh đã đổi
+live = SampleModel.build(chairs: 12)
+_data1, stats1, known = VGD::Render::ModelExport.build(live)
+data2, stats2, known2 = VGD::Render::ModelExport.build(live, known)
+check 'LiveSync: không đổi gì thì không gửi lại mesh nào (chỉ node và khóa)', data2[:meshes].empty? && stats2['new_triangles'].zero? &&
+      stats2['meshes'] == stats1['meshes'] && stats2['triangles'] == stats1['triangles'] && known2 == known
+geo_nodes = data2[:nodes].select { |n| n['extras'] }
+check 'LiveSync: node hình ghi khóa mesh, không chỉ số mesh', geo_nodes.size == data2[:nodes].count { |n| n['extras'] } &&
+      geo_nodes.all? { |n| n['mesh'].nil? && n['extras']['meshKey'].is_a?(String) }
+check 'LiveSync: số node như lần đầu (vẫn đủ vị trí mọi bản)', data2[:nodes].size == stats1['nodes']
+chair_def = live.entities.find { |e| e.is_a?(Sketchup::ComponentInstance) }.definition
+fewer = VGD::Render::ModelExport.invalidate(known, owners: [chair_def.entityID])
+data3, stats3, = VGD::Render::ModelExport.build(live, fewer)
+check 'LiveSync: sửa hình ghế chỉ gửi lại mesh của ghế (ghế thường, đỏ)', data3[:meshes].size == 2 && data3[:meshes].all? { |m| m['name'] == chair_def.name } &&
+      stats3['triangles'] == stats1['triangles']
+stone_id = live.entities.first.material.entityID
+data4, = VGD::Render::ModelExport.build(live, VGD::Render::ModelExport.invalidate(known, materials: [stone_id]))
+check 'LiveSync: đổi vật liệu sàn chỉ gửi lại mesh dùng vật liệu đó', data4[:meshes].map { |m| m['name'] } == ['Model']
+layer_id = live.entities.first.layer.entityID
+check 'LiveSync: đổi ẩn / hiện tag của mặt thì gửi lại mesh có mặt trên tag đó',
+      VGD::Render::ModelExport.invalidate(known, layers: [layer_id]).size < known.size
+data5, = VGD::Render::ModelExport.build(live, VGD::Render::ModelExport.invalidate(known, owners: ['model']))
+check 'LiveSync: sửa mặt nằm thẳng trong model chỉ gửi lại mesh Model', data5[:meshes].map { |m| m['name'] } == ['Model']
+glb2 = parse_glb(VGD::Render::GlbWriter.build(**data2))
+check 'LiveSync: GLB không mesh vẫn hợp lệ, node giữ extras', glb2[:gltf]['meshes'].nil? && glb2[:gltf]['nodes'].any? { |n| n['extras'] }
 
 puts "\n#{$pass} đạt, #{$fail.size} lỗi"
 exit($fail.empty? ? 0 : 1)

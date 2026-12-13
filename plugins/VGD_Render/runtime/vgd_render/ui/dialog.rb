@@ -5,6 +5,7 @@ require_relative '../version'
 require_relative '../core/mp4_export'
 require_relative '../core/glb_writer'
 require_relative '../core/model_export'
+require_relative '../core/live_sync'
 module VGD
   module Render
     module Dialog
@@ -22,6 +23,7 @@ module VGD
         return false if @dlg && @dlg.visible? && !confirm_close # lưu lỗi: giữ hộp thoại mở
         @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
         mp4_discard
+        stop_live
         @dlg.close if @dlg
         @dlg = nil
       end
@@ -60,8 +62,14 @@ module VGD
                                   resizable: true, style: UI::HtmlDialog::STYLE_DIALOG)
         @unsaved = nil
         @close_confirmed = false
+        @render_on = false
         @dlg.set_file(File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'dialog.html'))
         callback('ready') do
+          push_live_state
+          if @open_render
+            @open_render = false
+            send_js('onOpenRender', {})
+          end
           refresh_scope
           push_tree
           send_js('onVersion', 'version' => VERSION)
@@ -84,9 +92,12 @@ module VGD
         callback('mp4_frame') { |json| mp4_guard { mp4_frame(JSON.parse(json)) } }
         callback('mp4_encode') { mp4_guard { mp4_encode } }
         callback('mp4_cancel') { mp4_cancel }
-        callback('render_model') { send_render_model }
+        callback('render_model') { |json| send_render_model(JSON.parse(json || '{}')['full'] != false) }
+        callback('render_mode') { |json| render_mode(JSON.parse(json).fetch('on')) }
+        callback('render_live') { |json| self.live = JSON.parse(json).fetch('on') }
+        callback('render_view_sync') { |json| self.view_sync = JSON.parse(json).fetch('on') }
         @dlg.set_can_close { confirm_close }
-        @dlg.set_on_closed { mp4_discard }
+        @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
       end
 
@@ -137,18 +148,32 @@ module VGD
       # Chế độ Render: đọc CẢ model đang mở (mọi thứ đang thấy, không theo phạm vi đã chọn của sơ đồ), ghi GLB và gửi
       # sang giao diện từng đoạn base64 (HtmlDialog không có kênh nhị phân; trang mở bằng file:// nên JS không đọc được
       # file tạm). Trong lúc gửi busy? đúng (chặn Tải lại code).
-      def send_render_model
+      # full = false (LiveSync): chỉ gửi mesh đã đổi kể từ lần trước (LiveSync::Changes), vị trí mọi bản đặt vẫn gửi lại.
+      # Lần đầu, đổi model, hay lần trước lỗi thì gửi đủ.
+      def send_render_model(full = true)
         return if @render_busy
         @render_busy = true
         begin
           model = Sketchup.active_model
+          full = true if @render_known.nil? || @tracker.nil? || !@tracker.model.equal?(model)
           started = Time.now
-          data, stats = ModelExport.build(model)
+          if full
+            start_live(model)
+            known = {}
+          else
+            known = LiveSync.apply(@render_known, @tracker.changes)
+            @tracker.changes.clear
+          end
+          @render_known = nil # lỗi giữa chừng thì lần sau gửi đủ
+          data, stats, sent = ModelExport.build(model, known)
           glb = GlbWriter.build(**data)
+          @render_known = sent
           stats['export_ms'] = ((Time.now - started) * 1000).round
           stats['bytes'] = glb.bytesize
           encoded = [glb].pack('m0')
-          send_js('onRenderBegin', 'stats' => stats, 'camera' => ModelExport.camera(model.active_view))
+          meta = { 'stats' => stats, 'update' => !full }
+          meta['camera'] = ModelExport.camera(model.active_view) if full
+          send_js('onRenderBegin', meta)
           (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
           send_js('onRenderEnd', {})
         rescue StandardError => error
@@ -156,6 +181,138 @@ module VGD
         ensure
           @render_busy = false
         end
+      end
+
+      # ---- LiveSync và đồng bộ góc nhìn (như bộ nút đồng bộ của D5 trên toolbar SketchUp).
+      LIVE_DELAY = 0.4  # giây yên lặng sau thay đổi cuối cùng rồi mới gửi (gom các thay đổi liên tiếp, Undo nhiều lần)
+      VIEW_DELAY = 0.1  # giây giữa hai lần gửi camera khi đồng bộ góc nhìn
+      PREFS = 'VGD_Render'.freeze
+
+      def live?
+        Sketchup.read_default(PREFS, 'live_sync', true) ? true : false
+      end
+
+      def view_sync?
+        Sketchup.read_default(PREFS, 'view_sync', false) ? true : false
+      end
+
+      def live=(on)
+        Sketchup.write_default(PREFS, 'live_sync', on ? true : false)
+        push_live_state
+        live_changed if on && @tracker && @tracker.changes.any?
+      end
+
+      def view_sync=(on)
+        Sketchup.write_default(PREFS, 'view_sync', on ? true : false)
+        watch_view
+        push_live_state
+        send_camera if on
+      end
+
+      def toggle_live
+        self.live = !live?
+      end
+
+      def toggle_view_sync
+        self.view_sync = !view_sync?
+      end
+
+      # Nút Đồng bộ trên toolbar: cửa sổ đang đóng thì mở thẳng vào chế độ Render; đang mở thì bật Render và gửi phần
+      # đã đổi ngay (kể cả khi tắt LiveSync), như Single Sync của D5.
+      def sync_now
+        unless visible?
+          @open_render = true
+          show
+          return
+        end
+        if @render_on
+          send_render_model(false)
+        else
+          send_js('onOpenRender', {})
+        end
+      end
+
+      # Giao diện báo bật / tắt chế độ Render. Theo dõi model vẫn chạy khi tắt (để biết phần đổi), chỉ không gửi.
+      def render_mode(on)
+        @render_on = on ? true : false
+        watch_view
+        live_changed if @render_on && @tracker && @tracker.changes.any?
+      end
+
+      def push_live_state
+        send_js('onRenderLive', 'live' => live?, 'view' => view_sync?)
+      end
+
+      def start_live(model)
+        stop_live
+        @tracker = LiveSync::Tracker.new(model) { live_changed }
+        watch_view
+      end
+
+      def stop_live
+        @tracker.stop if @tracker
+        @tracker = nil
+        @render_known = nil
+        unwatch_view
+        stop_timer(:@live_timer)
+        stop_timer(:@view_timer)
+      end
+
+      def live_changed
+        @live_last = Time.now
+        return unless @render_on && live? && @live_timer.nil?
+        @live_timer = UI.start_timer(LIVE_DELAY, false) { live_tick }
+      end
+
+      def live_tick
+        @live_timer = nil
+        return unless @dlg && @render_on && live? && @tracker && @tracker.changes.any?
+        # Vẫn đang có thay đổi (hoặc đang gửi lần trước): chờ thêm.
+        return live_changed_later if @render_busy || Time.now - @live_last < LIVE_DELAY * 0.9
+        send_render_model(false)
+      end
+
+      def live_changed_later
+        @live_timer = UI.start_timer(LIVE_DELAY, false) { live_tick }
+      end
+
+      def watch_view
+        want = @dlg && @render_on && view_sync? && @tracker
+        if want && @view_watcher.nil?
+          @view_target = @tracker.model.active_view
+          @view_watcher = LiveSync::ViewWatcher.new(method(:view_changed))
+          @view_target.add_observer(@view_watcher)
+        elsif !want
+          unwatch_view
+        end
+      end
+
+      def unwatch_view
+        @view_target.remove_observer(@view_watcher) if @view_watcher && @view_target
+      rescue StandardError
+        nil
+      ensure
+        @view_watcher = nil
+        @view_target = nil
+      end
+
+      def view_changed
+        return if @view_timer
+        @view_timer = UI.start_timer(VIEW_DELAY, false) do
+          @view_timer = nil
+          send_camera
+        end
+      end
+
+      def send_camera
+        return unless @dlg && @render_on && view_sync?
+        send_js('onRenderCamera', ModelExport.camera(Sketchup.active_model.active_view))
+      end
+
+      def stop_timer(name)
+        timer = instance_variable_get(name)
+        UI.stop_timer(timer) if timer
+        instance_variable_set(name, nil)
       end
 
       def send_js(fn, data)

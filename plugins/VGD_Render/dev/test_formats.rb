@@ -1,6 +1,7 @@
 # encoding: UTF-8
 # Kiểm tra chọn định dạng khi lưu (dialog.rb: resolve_format). Chạy từ plugins/VGD_Render: ruby dev/test_formats.rb
 require 'json'
+require_relative 'fake_observers'
 require 'base64'
 $LOADED_FEATURES << 'sketchup.rb'
 module Sketchup; def self.active_model; nil; end; end

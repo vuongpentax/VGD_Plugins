@@ -60,16 +60,32 @@ module SampleModel
   end
 
   def glb(model)
-    data, stats = VGD::Render::ModelExport.build(model)
+    data, stats, = VGD::Render::ModelExport.build(model)
     [VGD::Render::GlbWriter.build(**data), stats]
   end
 end
 
 if $PROGRAM_NAME == __FILE__
   path = ARGV[0] or abort('Cần đường dẫn file .glb')
-  bytes, stats = SampleModel.glb(SampleModel.build(chairs: (ARGV[1] || 12).to_i, strips: (ARGV[2] || 0).to_i))
-  File.binwrite(path, bytes)
-  camera = VGD::Render::ModelExport.camera(Sketchup::Model.new.active_view)
-  File.write(path.sub(/\.glb\z/, '.json'), JSON.generate('stats' => stats.merge('bytes' => bytes.bytesize, 'export_ms' => 0), 'camera' => camera))
-  puts JSON.generate(stats)
+  model = SampleModel.build(chairs: (ARGV[1] || 12).to_i, strips: (ARGV[2] || 0).to_i)
+  write = lambda do |file, data, stats, update|
+    bytes = VGD::Render::GlbWriter.build(**data)
+    File.binwrite(file, bytes)
+    meta = { 'stats' => stats.merge('bytes' => bytes.bytesize, 'export_ms' => 0), 'update' => update }
+    meta['camera'] = VGD::Render::ModelExport.camera(Sketchup::Model.new.active_view) unless update
+    File.write(file.sub(/\.glb\z/, '.json'), JSON.generate(meta))
+    stats
+  end
+  data, stats, known = VGD::Render::ModelExport.build(model)
+  puts JSON.generate(write.call(path, data, stats, false))
+  # --live: thêm hai bản cập nhật LiveSync như Ruby gửi: không đổi gì (_same) và ghế bị sửa hình, dời một ghế (_chair).
+  if ARGV.include?('--live')
+    same, same_stats, = VGD::Render::ModelExport.build(model, known)
+    write.call(path.sub(/\.glb\z/, '_same.glb'), same, same_stats, true)
+    chair = model.entities.find { |e| e.is_a?(Sketchup::ComponentInstance) && e.name.start_with?('Ghế ') }
+    chair.instance_variable_set(:@transformation, Geom::Transformation.translation(-60, -60, 1))
+    fewer = VGD::Render::ModelExport.invalidate(known, owners: [chair.definition.entityID])
+    edit, edit_stats, = VGD::Render::ModelExport.build(model, fewer)
+    write.call(path.sub(/\.glb\z/, '_chair.glb'), edit, edit_stats, true)
+  end
 end
