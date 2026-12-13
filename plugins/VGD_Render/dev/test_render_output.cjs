@@ -11,12 +11,12 @@ function check(name, fn) {
 }
 
 check('mặc định: 4K, theo khung, 8 khung cộng dồn, PNG', () => {
-  assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png' });
+  assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [] });
 });
 
 check('giá trị lạ về mặc định, giá trị đúng giữ nguyên', () => {
   assert.deepStrictEqual(O.normalize({ size: '9k', aspect: '2:1', samples: 5, format: 'gif' }), O.DEFAULTS);
-  assert.deepStrictEqual(O.normalize({ size: '8k', aspect: '1:1', samples: 16, format: 'jpg' }), { size: '8k', aspect: '1:1', samples: 16, format: 'jpg' });
+  assert.deepStrictEqual(O.normalize({ size: '8k', aspect: '1:1', samples: 16, format: 'jpg' }), { size: '8k', aspect: '1:1', samples: 16, format: 'jpg', channels: [] });
   assert.deepStrictEqual(O.normalize({ samples: '4' }).samples, 8); // chữ số không phải số
 });
 
@@ -72,6 +72,32 @@ check('cắt base64: mỗi đoạn dài bội số 4, ghép lại đúng như c�
   parts.slice(0, -1).forEach((p) => assert.strictEqual(p.length % 4, 0));
   assert.strictEqual(parts.join(''), text);
   assert.deepStrictEqual(O.chunks('', 8), ['']);
+});
+
+check('ảnh kênh: chỉ giữ kênh biết, không trùng, theo thứ tự cố định', () => {
+  assert.deepStrictEqual(O.normalize({ channels: ['ao', 'depth', 'x', 'ao'] }).channels, ['depth', 'ao']);
+  assert.deepStrictEqual(O.normalize({ channels: 'depth' }).channels, []);
+  assert.deepStrictEqual(O.CHANNELS.map((c) => c.key), ['do-sau', 'vat-lieu', 'doi-tuong', 'ao']);
+  O.CHANNELS.forEach((c) => assert.ok(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.key), 'key hợp với RenderOutput::KEY'));
+  assert.strictEqual(O.channel('object').key, 'doi-tuong');
+  assert.strictEqual(O.channel('nope'), null);
+});
+
+check('màu vùng: 0..255, không đen, 200 màu đầu không trùng, hai màu kề khác xa', () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const c = O.idColor(i);
+    assert.strictEqual(c.length, 3);
+    c.forEach((v) => assert.ok(Number.isInteger(v) && v >= 0 && v <= 255));
+    assert.ok(c[0] + c[1] + c[2] > 60, 'không gần đen');
+    seen.add(c.join());
+    if (i) {
+      const p = O.idColor(i - 1);
+      assert.ok(Math.abs(c[0] - p[0]) + Math.abs(c[1] - p[1]) + Math.abs(c[2] - p[2]) > 60, 'màu ' + i + ' khác màu trước');
+    }
+  }
+  assert.strictEqual(seen.size, 200);
+  assert.deepStrictEqual(O.idColor(-3), O.idColor(0));
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');

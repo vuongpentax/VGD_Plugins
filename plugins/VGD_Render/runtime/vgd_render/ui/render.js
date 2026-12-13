@@ -391,6 +391,10 @@
       '<p id="rd-out-info" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
+      VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
+      '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
+      '</div>' +
       '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
       '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
       '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
@@ -413,7 +417,7 @@
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
-      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -505,6 +509,15 @@
       el['rd-out-' + key].addEventListener('change', () => {
         const next = outSettings();
         next[key] = key === 'samples' ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
+        writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
+        renderOut();
+      });
+    });
+    VGDRenderOutput.CHANNELS.forEach((c) => {
+      el['rd-out-ch-' + c.id].addEventListener('click', () => {
+        const next = outSettings();
+        const on = next.channels.indexOf(c.id) >= 0;
+        next.channels = on ? next.channels.filter((id) => id !== c.id) : next.channels.concat(c.id);
         writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
         renderOut();
       });
@@ -1780,9 +1793,14 @@
       el['rd-out-' + key].value = String(s[key]);
       el['rd-out-' + key].disabled = busy;
     });
+    VGDRenderOutput.CHANNELS.forEach((c) => {
+      el['rd-out-ch-' + c.id].setAttribute('aria-checked', s.channels.indexOf(c.id) >= 0 ? 'true' : 'false');
+      el['rd-out-ch-' + c.id].disabled = busy;
+    });
     const d = outSize();
     const n = VGDRenderOutput.tiles(d.width, d.height, outTile()).length;
-    el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') + '.';
+    el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') +
+      (s.channels.length ? ', kèm ' + s.channels.length + ' ảnh kênh' : '') + '.';
     el['rd-out-image'].disabled = busy || !modelRoot;
     el['rd-out-run'].hidden = !busy;
   }
@@ -1810,9 +1828,12 @@
       return;
     }
     job.format = data.format === 'jpg' ? 'jpg' : 'png';
-    renderImage(job)
-      .then((canvas) => canvasBase64(canvas, job.format))
-      .then((b64) => sendOut(job, '', job.format, b64))
+    // Ảnh chính rồi từng ảnh kênh (PNG, tên thêm đuôi key); mỗi ảnh vẽ xong gửi luôn để không giữ nhiều ảnh lớn.
+    const layers = [null].concat(job.settings.channels.map((id) => VGDRenderOutput.channel(id)));
+    layers.reduce((chain, layer) => chain
+      .then(() => renderImage(job, layer))
+      .then((canvas) => canvasBase64(canvas, layer ? 'png' : job.format))
+      .then((b64) => sendOut(job, layer ? layer.key : '', layer ? 'png' : job.format, b64)), Promise.resolve())
       .then(() => { if (hooks.outEnd) hooks.outEnd(); })
       .catch((error) => {
         if (job.cancelled) return;
@@ -1869,15 +1890,18 @@
 
   // Vẽ job.width × job.height theo góc đang xem. Hậu kỳ: mỗi mảnh vẽ thêm lề rồi bỏ (hiệu ứng lấy điểm bên cạnh không lộ
   // đường nối); độ nhòe DOF nhân theo tỉ lệ cả ảnh / mảnh, tối viền tính theo vị trí trong cả ảnh.
-  function renderImage(job) {
+  // channel (VGDRenderOutput.CHANNELS): ảnh kênh, một khung (màu vùng phải phẳng, không pha ở cạnh).
+  function renderImage(job, channel) {
     const W = job.width;
     const H = job.height;
     const settings = envSettings();
     const usePost = postOn(settings);
     if (usePost && !post.composer) applyPost(settings);
-    const margin = usePost ? VGDRenderOutput.MARGIN : 0;
+    const layer = channel ? channelLayer(channel.id) : { margin: usePost ? VGDRenderOutput.MARGIN : 0, paint: draw };
+    const margin = layer.margin;
     const tiles = VGDRenderOutput.tiles(W, H, outTile());
-    const jit = VGDRenderOutput.jitter(job.settings.samples);
+    const jit = channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples);
+    const title = channel ? channel.label : 'ảnh';
     const view = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null;
     const saved = { ratio: renderer.getPixelRatio(), aspect: camera.aspect, view: view };
     const shift = view ? view.offsetY / view.fullHeight * H : 0; // dời ống kính của góc 2 điểm tụ
@@ -1890,7 +1914,9 @@
     setLoading('Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
     renderer.setPixelRatio(1);
     if (post.composer) post.composer.setPixelRatio(1);
+    if (layer.start) layer.start();
     const restore = () => {
+      if (layer.stop) layer.stop();
       camera.aspect = saved.aspect;
       if (saved.view) camera.setViewOffset(saved.view.fullWidth, saved.view.fullHeight, saved.view.offsetX, saved.view.offsetY, saved.view.width, saved.view.height);
       else camera.clearViewOffset();
@@ -1916,32 +1942,36 @@
         }
         if (i >= tiles.length) {
           restore();
-          out.last = { kind: job.kind, width: W, height: H, tiles: tiles.length, samples: jit.length, margin: margin, ms: Math.round(performance.now() - started) };
+          out.last = { kind: job.kind, channel: channel ? channel.id : null, width: W, height: H, tiles: tiles.length, samples: jit.length, margin: margin,
+            ms: Math.round(performance.now() - started) };
           resolve(canvas);
           return;
         }
         try {
-          drawTile(tiles[i], W, H, margin, shift, jit, settings, ctx);
+          drawTile(tiles[i], W, H, shift, jit, settings, ctx, layer);
         } catch (error) {
           restore();
           reject(error);
           return;
         }
         i += 1;
-        setOutProgress('Đang vẽ mảnh ' + i + ' / ' + tiles.length + (jit.length > 1 ? ' (' + jit.length + ' khung mỗi mảnh)' : '') + '...');
+        setOutProgress('Đang vẽ ' + title + ': mảnh ' + i + ' / ' + tiles.length + (jit.length > 1 ? ' (' + jit.length + ' khung mỗi mảnh)' : '') + '...');
         setTimeout(step, 0); // nhường để chữ tiến độ và nút Hủy còn chạy
       };
-      setOutProgress('Đang vẽ...');
+      setOutProgress('Đang vẽ ' + title + '...');
       setTimeout(step, 0);
     });
   }
 
-  function drawTile(t, W, H, margin, shift, jit, settings, ctx) {
+  // layer: { margin, paint, target? } (target: vẽ vào đích riêng không khử răng cưa rồi đọc từ đó).
+  function drawTile(t, W, H, shift, jit, settings, ctx, layer) {
+    const margin = layer.margin;
     const tw = t.w + 2 * margin;
     const th = t.h + 2 * margin;
     renderer.setSize(tw, th, false);
     if (post.composer) post.composer.setSize(tw, th);
-    if (post.dof && post.dof.enabled) {
+    if (layer.target) layer.target.setSize(tw, th);
+    if (layer.paint === draw && post.dof && post.dof.enabled) {
       const k = W / tw;
       post.dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE * k;
       post.dof.uniforms.maxblur.value = (DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1]) * k;
@@ -1958,9 +1988,16 @@
     jit.forEach((j) => {
       camera.setViewOffset(W, H, t.x - margin + j[0], t.y - margin + shift + j[1], tw, th);
       camera.updateProjectionMatrix();
-      draw();
-      renderer.setRenderTarget(null);
-      gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      if (layer.target) {
+        renderer.setRenderTarget(layer.target);
+        layer.paint();
+        renderer.readRenderTargetPixels(layer.target, 0, 0, tw, th, px);
+        renderer.setRenderTarget(null);
+      } else {
+        layer.paint();
+        renderer.setRenderTarget(null);
+        gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      }
       for (let r = 0; r < t.h; r++) { // readPixels đọc từ dưới lên; bỏ lề
         const src = ((th - 1 - margin - r) * tw + margin) * 4;
         const dst = r * t.w * 4;
@@ -1971,6 +2008,186 @@
     if (sum) for (let k = 0; k < sum.length; k++) image.data[k] = Math.round(sum[k] / jit.length);
     for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
     ctx.putImageData(image, t.x, t.y);
+  }
+
+  // ---- Ảnh kênh. AO: lượt GTAO của hậu kỳ, chỉ ra phần che khuất (đã khử nhiễu). Độ sâu, vùng vật liệu, vùng đối tượng:
+  // tạm thay vật liệu của model bằng shader màu phẳng (không ánh sáng, không tông màu), vẽ riêng model lên nền đen vào
+  // đích không khử răng cưa, xong trả vật liệu cũ.
+  const FLAT_VERTEX = [
+    'uniform vec3 idColor;',
+    'varying vec3 vColor;',
+    'varying float vDepth;',
+    'void main() {',
+    '  vec4 p = vec4(position, 1.0);',
+    '#ifdef USE_INSTANCING',
+    '  p = instanceMatrix * p;',
+    '#endif',
+    '  vColor = idColor;',
+    '#ifdef USE_INSTANCING_COLOR',
+    '  vColor = instanceColor;',
+    '#endif',
+    '  vec4 mv = modelViewMatrix * p;',
+    '  vDepth = -mv.z;',
+    '  gl_Position = projectionMatrix * mv;',
+    '}'
+  ].join('\n');
+  const FLAT_FRAGMENT = [
+    'uniform float depthMode;',
+    'uniform float nearDepth;',
+    'uniform float farDepth;',
+    'varying vec3 vColor;',
+    'varying float vDepth;',
+    'void main() {',
+    '  float d = clamp((farDepth - vDepth) / max(farDepth - nearDepth, 1e-6), 0.0, 1.0);', // trắng gần, đen xa
+    '  gl_FragColor = vec4(depthMode > 0.5 ? vec3(d) : vColor, 1.0);',
+    '}'
+  ].join('\n');
+
+  function channelLayer(id) {
+    if (id === 'ao') {
+      ensurePost();
+      return {
+        margin: VGDRenderOutput.MARGIN,
+        start: () => {
+          post.composer.passes = [post.render, post.gtao];
+          post.render.enabled = true;
+          post.gtao.enabled = true;
+          post.gtao.output = THREE.GTAOPass.OUTPUT.Denoise;
+        },
+        paint: () => post.composer.render(),
+        stop: () => {
+          post.gtao.output = THREE.GTAOPass.OUTPUT.Default;
+          applyPost(envSettings()); // các lượt về như khung xem trước khi trả cỡ khung
+        }
+      };
+    }
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    const swaps = [];
+    const clear = { color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+    return {
+      margin: 0,
+      target: target,
+      start: () => swaps.push.apply(swaps, flatMaterials(id)),
+      paint: () => {
+        renderer.setClearColor(0, 1); // nền đen
+        renderer.render(modelRoot, camera);
+      },
+      stop: () => {
+        swaps.forEach((sw) => {
+          sw.obj.material = sw.material;
+          if (sw.obj.isInstancedMesh) sw.obj.instanceColor = sw.instanceColor;
+        });
+        const made = new Set();
+        swaps.forEach((sw) => {
+          [].concat(sw.flat).forEach((m) => made.add(m));
+          if (sw.color) sw.color.dispose();
+        });
+        made.forEach((m) => m.dispose());
+        renderer.setClearColor(clear.color, clear.alpha);
+        target.dispose();
+      }
+    };
+  }
+
+  // Thay vật liệu từng mesh của model, trả danh sách để trả lại. Màu theo thứ tự cố định (khóa vật liệu xếp chữ cái;
+  // đối tượng theo thứ tự trong model), nên xuất lại cùng model ra cùng màu.
+  function flatMaterials(id) {
+    const swaps = [];
+    const depth = id === 'depth';
+    const shared = { depthMode: { value: depth ? 1 : 0 }, nearDepth: { value: 0 }, farDepth: { value: 1 } };
+    const make = (rgb) => new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: FLAT_FRAGMENT, side: THREE.DoubleSide,
+      uniforms: Object.assign({ idColor: { value: new THREE.Vector3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255) } }, shared) });
+    if (depth) {
+      const range = depthRange();
+      shared.nearDepth.value = range[0];
+      shared.farDepth.value = range[1];
+    }
+    const meshes = [];
+    modelRoot.traverse((obj) => { if (obj.isMesh && obj.visible) meshes.push(obj); });
+    if (id === 'object') {
+      const tops = topObjects();
+      const plain = new Map(); // chỉ số đối tượng → vật liệu
+      const byIndex = (i) => {
+        if (!plain.has(i)) plain.set(i, make(VGDRenderOutput.idColor(i)));
+        return plain.get(i);
+      };
+      meshes.forEach((obj) => {
+        const sw = { obj: obj, material: obj.material, instanceColor: obj.instanceColor || null };
+        if (obj.isInstancedMesh) {
+          const objects = obj.userData.objects || [];
+          const color = new THREE.InstancedBufferAttribute(new Float32Array(obj.count * 3), 3);
+          for (let i = 0; i < obj.count; i++) {
+            const c = VGDRenderOutput.idColor(tops.has(objects[i]) ? tops.get(objects[i]) : 0);
+            color.setXYZ(i, c[0] / 255, c[1] / 255, c[2] / 255);
+          }
+          obj.instanceColor = color;
+          sw.color = color;
+          sw.flat = byIndex(0);
+        } else {
+          const top = topObject(obj, modelRoot);
+          sw.flat = byIndex(tops.has(top) ? tops.get(top) : 0);
+        }
+        obj.material = Array.isArray(sw.material) ? sw.material.map(() => sw.flat) : sw.flat;
+        swaps.push(sw);
+      });
+      return swaps;
+    }
+    const keyOf = (m) => (baseOf(m).userData && baseOf(m).userData.vgd) || baseOf(m).name || baseOf(m).uuid;
+    const keys = new Set();
+    meshes.forEach((obj) => [].concat(obj.material).forEach((m) => keys.add(keyOf(m))));
+    const sorted = Array.from(keys).sort();
+    const byKey = new Map(sorted.map((key, i) => [key, make(depth ? [255, 255, 255] : VGDRenderOutput.idColor(i))]));
+    meshes.forEach((obj) => {
+      const sw = { obj: obj, material: obj.material, instanceColor: obj.instanceColor || null };
+      sw.flat = Array.isArray(obj.material) ? obj.material.map((m) => byKey.get(keyOf(m))) : byKey.get(keyOf(obj.material));
+      if (obj.isInstancedMesh) obj.instanceColor = null; // dùng màu của vật liệu
+      obj.material = sw.flat;
+      swaps.push(sw);
+    });
+    return swaps;
+  }
+
+  // Số mesh còn mang vật liệu ảnh kênh (kiểm thử: phải về 0 sau khi xuất).
+  function flatCount() {
+    let n = 0;
+    if (modelRoot) modelRoot.traverse((obj) => {
+      if (obj.isMesh && [].concat(obj.material).some((m) => m && m.vertexShader === FLAT_VERTEX)) n++;
+    });
+    return n;
+  }
+
+  // Khoảng độ sâu (theo hướng nhìn) của hộp bao model: gần nhất (không nhỏ hơn mặt cắt gần) đến xa nhất.
+  function depthRange() {
+    camera.updateMatrixWorld();
+    let near = Infinity;
+    let far = 0;
+    const p = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      p.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z);
+      const d = -p.applyMatrix4(camera.matrixWorldInverse).z;
+      near = Math.min(near, d);
+      far = Math.max(far, d);
+    }
+    near = Math.max(near, camera.near);
+    if (!(far > near)) far = near + 1;
+    return [near, far];
+  }
+
+  // Đối tượng ngoài cùng chứa obj: con trực tiếp của node gốc model (group, component, hoặc hình rời của model).
+  function topObject(obj, root) {
+    let o = obj;
+    while (o.parent && o.parent.parent && o.parent.parent !== root) o = o.parent;
+    return o;
+  }
+
+  // Thứ tự các đối tượng ngoài cùng trong model (bỏ nhóm InstancedMesh gom lại).
+  function topObjects() {
+    const tops = new Map();
+    modelRoot.children.forEach((node) => {
+      if (node.name === 'instanced') return;
+      node.children.forEach((child) => tops.set(child, tops.size));
+    });
+    return tops;
   }
 
   // Sương mù kiểu hàm mũ bình phương: ở tầm nhìn d, vật chìm 95% (mật độ = căn 3 / d). Màu theo nền, tối dần ban đêm.
@@ -2590,6 +2807,7 @@
       const inst = new THREE.InstancedMesh(first.geometry, first.material, meshes.length);
       inst.castShadow = first.castShadow; // InstancedMesh mới mặc định không đổ / nhận bóng (lỗi trước 0.20.0-beta.12)
       inst.receiveShadow = first.receiveShadow;
+      inst.userData.objects = meshes.map((mesh) => topObject(mesh, root)); // ảnh kênh vùng đối tượng
       meshes.forEach((mesh, i) => {
         inst.setMatrixAt(i, mesh.matrixWorld);
         mesh.parent.remove(mesh);
@@ -3100,7 +3318,7 @@
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
         post: postDebug(),
         out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
-          progress: el['rd-out-progress'].textContent },
+          progress: el['rd-out-progress'].textContent, flat: flatCount() },
         lights: { selected: lights.selected, placing: lights.placing, pending: Object.keys(lights.pending).length, skipped: lights.skipped,
           list: lights.list.map((e) => ({ pid: e.pid, type: e.type, settings: lightSettings(e), intensity: e.obj.intensity, visible: e.obj.visible,
             color: e.obj.color.toArray(), position: e.obj.position.toArray(), angle: e.obj.angle, width: e.obj.width, height: e.obj.height,

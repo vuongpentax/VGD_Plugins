@@ -882,6 +882,70 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const jpg = await exportOnce(4096, 'jpg');
   check('JPG: gửi file .jpg', (await last('render_out_begin')).format === 'jpg' && jpg.keys.every((k) => k === '.jpg') && jpg.b64.startsWith('/9j/'));
   await page.locator('#rd-out-format').selectOption('png');
+  // ---- Ảnh kênh (0.20.0-beta.21): độ sâu, vùng vật liệu, vùng đối tượng, AO; PNG cạnh ảnh chính, tên thêm đuôi.
+  for (const id of ['depth', 'material', 'object', 'ao']) await page.locator('#rd-out-ch-' + id).click();
+  od = (await state(page)).out;
+  check('ảnh kênh: bật đủ 4 kênh, nhớ cho lần sau, ghi kèm số kênh', od.settings.channels.join() === 'depth,material,object,ao' &&
+        JSON.parse(await page.evaluate(() => localStorage.getItem('vgd.render.output'))).channels.length === 4 &&
+        (await page.locator('#rd-out-info').textContent()).includes('kèm 4 ảnh kênh') &&
+        (await page.locator('#rd-out-ch-ao').getAttribute('aria-checked')) === 'true');
+  // Đọc từng file đã gửi (theo key) và đếm màu: xám (R = G = B), số màu, màu có thuộc bảng màu vùng không.
+  const channelFiles = () => page.evaluate(async () => {
+    const files = {};
+    window.__out.forEach((p) => { files[p.key] = (files[p.key] || '') + p.data; });
+    const palette = new Set([0]);
+    for (let i = 0; i < 1024; i++) { const c = VGDRenderOutput.idColor(i); palette.add(c[0] << 16 | c[1] << 8 | c[2]); }
+    const result = { order: [] };
+    window.__out.forEach((p) => { if (result.order[result.order.length - 1] !== p.key + '.' + p.ext) result.order.push(p.key + '.' + p.ext); });
+    for (const key of Object.keys(files)) {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + files[key])).blob());
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, img.width, img.height).data;
+      const colors = new Set();
+      let gray = true;
+      let min = 255;
+      let max = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        colors.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]);
+        if (Math.abs(d[i] - d[i + 1]) > 2 || Math.abs(d[i] - d[i + 2]) > 2) gray = false;
+        min = Math.min(min, d[i]);
+        max = Math.max(max, d[i]);
+      }
+      const list = Array.from(colors);
+      result[key] = { w: img.width, h: img.height, gray: gray, min: min, max: max, colors: list.length, b64: files[key],
+        inPalette: list.every((v) => palette.has(v)), nonBlack: list.filter((v) => v !== 0).length };
+    }
+    return result;
+  });
+  const postBefore = JSON.stringify((await state(page)).post);
+  await exportOnce(512);
+  const ch = await channelFiles();
+  check('xuất kèm ảnh kênh: ảnh chính rồi do-sau, vat-lieu, doi-tuong, ao (PNG, cùng cỡ)',
+        ch.order.join() === '.png,do-sau.png,vat-lieu.png,doi-tuong.png,ao.png' &&
+        ['do-sau', 'vat-lieu', 'doi-tuong', 'ao'].every((k) => ch[k].w === ch[''].w && ch[k].h === ch[''].h));
+  check('độ sâu: ảnh xám, gần trắng xa tối (' + ch['do-sau'].min + '..' + ch['do-sau'].max + ', ' + ch['do-sau'].colors + ' mức)',
+        ch['do-sau'].gray && ch['do-sau'].max > 150 && ch['do-sau'].colors > 10);
+  check('vùng vật liệu: chỉ màu phẳng trong bảng (không pha ở cạnh), ' + ch['vat-lieu'].nonBlack + ' vật liệu',
+        ch['vat-lieu'].inPalette && ch['vat-lieu'].nonBlack >= 1);
+  check('vùng đối tượng: chỉ màu phẳng trong bảng, ' + ch['doi-tuong'].nonBlack + ' đối tượng',
+        ch['doi-tuong'].inPalette && ch['doi-tuong'].nonBlack >= 2);
+  check('AO: ảnh xám, có chỗ tối (' + ch.ao.min + '..' + ch.ao.max + ')', ch.ao.gray && ch.ao.min < 230 && ch.ao.max > 200);
+  od = (await state(page)).out;
+  check('xuất kênh xong: khung xem trở lại như cũ (hậu kỳ, vật liệu)', !od.rendering && !od.busy &&
+        JSON.stringify((await state(page)).post) === postBefore &&
+        od.flat === 0);
+  await exportOnce(4096);
+  const chOne = await channelFiles();
+  cmp = await compare(ch['vat-lieu'].b64, chOne['vat-lieu'].b64);
+  const cmpObj = await compare(ch['doi-tuong'].b64, chOne['doi-tuong'].b64);
+  check('ảnh vùng vẽ từng mảnh giống một mảnh (sai khác ' + cmp.mean.toFixed(3) + ', ' + cmpObj.mean.toFixed(3) + ')',
+        cmp.same && cmp.mean < 0.5 && cmpObj.mean < 0.5 && chOne['vat-lieu'].colors === ch['vat-lieu'].colors);
+  for (const id of ['depth', 'material', 'object', 'ao']) await page.locator('#rd-out-ch-' + id).click();
+  check('tắt ảnh kênh', (await state(page)).out.settings.channels.length === 0);
   // Hủy hộp lưu, hủy giữa chừng, Ruby báo lỗi ghi.
   const partsBefore = await calls(page, 'render_out_part');
   await page.locator('#rd-out-image').click();

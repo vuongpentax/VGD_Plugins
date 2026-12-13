@@ -1,5 +1,5 @@
 // Xuất ảnh của khung Render (tab Xuất, giai đoạn 5 kế hoạch VGD Render; thuần: không DOM, không three.js).
-// Cỡ ảnh, tỉ lệ khung, số khung cộng dồn (khử răng cưa), chia mảnh để vẽ ảnh lớn hơn khung vẽ, độ lệch dưới điểm ảnh.
+// Cỡ ảnh, tỉ lệ khung, số khung cộng dồn (khử răng cưa), ảnh kênh, màu vùng, chia mảnh để vẽ ảnh lớn hơn khung vẽ, độ lệch dưới điểm ảnh.
 // Kiểm thử: node dev/test_render_output.cjs.
 (function (root, factory) {
   var api = factory();
@@ -26,8 +26,15 @@
     { id: '9:16', label: '9:16 (đứng)', ratio: 9 / 16 }
   ];
   var SAMPLES = [1, 4, 8, 16];
+  // Ảnh kênh xuất kèm ảnh chính (để hậu kỳ, ví dụ Photoshop): luôn PNG, tên file thêm đuôi key.
+  var CHANNELS = [
+    { id: 'depth', key: 'do-sau', label: 'Độ sâu', tip: 'Trắng là gần, đen là xa (theo khoảng của model)' },
+    { id: 'material', key: 'vat-lieu', label: 'Vùng vật liệu', tip: 'Mỗi vật liệu một màu phẳng, để chọn vùng' },
+    { id: 'object', key: 'doi-tuong', label: 'Vùng đối tượng', tip: 'Mỗi group, component ngoài cùng một màu phẳng' },
+    { id: 'ao', key: 'ao', label: 'Che khuất (AO)', tip: 'Góc, khe tối; nhân (Multiply) lên ảnh chính' }
+  ];
   var FORMATS = ['png', 'jpg'];
-  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png' };
+  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [] };
   var TILE = 2048; // cạnh mảnh vẽ mỗi lần (vừa bộ nhớ đồ họa của máy yếu)
   var MARGIN = 32; // phần vẽ thêm quanh mảnh rồi bỏ đi, để hiệu ứng hậu kỳ (AO, tỏa sáng...) không lộ đường nối
 
@@ -43,7 +50,9 @@
       size: find(SIZES, src.size) ? src.size : DEFAULTS.size,
       aspect: find(ASPECTS, src.aspect) ? src.aspect : DEFAULTS.aspect,
       samples: SAMPLES.indexOf(src.samples) >= 0 ? src.samples : DEFAULTS.samples,
-      format: FORMATS.indexOf(src.format) >= 0 ? src.format : DEFAULTS.format
+      format: FORMATS.indexOf(src.format) >= 0 ? src.format : DEFAULTS.format,
+      channels: Array.isArray(src.channels) ? CHANNELS.map(function (c) { return c.id; })
+        .filter(function (id) { return src.channels.indexOf(id) >= 0; }) : []
     };
   }
 
@@ -94,6 +103,29 @@
     return { offset: [(tile.x - margin) / width, (height - (tile.y - margin) - th) / height], scale: [tw / width, th / height] };
   }
 
+  // Màu phẳng thứ index (0, 1, 2...) cho ảnh vùng: bước màu theo tỉ lệ vàng để hai vùng kề số khác hẳn nhau; độ sáng
+  // đổi theo 3 mức. Không có màu đen (nền). Trả [r, g, b] 0..255.
+  function idColor(index) {
+    var i = Math.max(0, Math.floor(index) || 0);
+    var h = (i * 0.6180339887) % 1;
+    var l = [0.5, 0.35, 0.68][i % 3];
+    var s = 0.85;
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    function hue(t) {
+      t = (t + 1) % 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    return [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map(function (v) { return Math.round(v * 255); });
+  }
+
+  function channel(id) {
+    return find(CHANNELS, id);
+  }
+
   // Cắt chuỗi base64 thành các đoạn dài bội số của 4 (mỗi đoạn giải mã riêng được).
   function chunks(text, size) {
     var step = Math.max(4, Math.floor((size || 1048576) / 4) * 4);
@@ -103,6 +135,6 @@
     return out;
   }
 
-  return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
-    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks };
+  return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
+    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel };
 });
