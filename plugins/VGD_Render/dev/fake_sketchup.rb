@@ -1,0 +1,234 @@
+# encoding: UTF-8
+# SketchUp giả lập tối thiểu cho test ModelExport (chỉ những gì exporter gọi). Không dùng trong plugin.
+module Geom
+  class Vector3d
+    attr_reader :x, :y, :z
+
+    def initialize(x, y, z)
+      @x, @y, @z = x.to_f, y.to_f, z.to_f
+    end
+
+    def to_a; [x, y, z]; end
+    def dot(o); x * o.x + y * o.y + z * o.z; end
+    def cross(o); Vector3d.new(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x); end
+    def length; Math.sqrt(dot(self)); end
+
+    def normalize
+      l = length
+      Vector3d.new(x / l, y / l, z / l)
+    end
+
+    # Như SketchUp: hai trục vuông góc với vector, rồi chính vector.
+    def axes
+      helper = z.abs < 0.9 ? Vector3d.new(0, 0, 1) : Vector3d.new(1, 0, 0)
+      xa = helper.cross(self).normalize
+      [xa, cross(xa).normalize, normalize]
+    end
+  end
+
+  class Point3d
+    def initialize(x, y, z)
+      @v = [x.to_f, y.to_f, z.to_f]
+    end
+
+    def to_a; @v.dup; end
+  end
+
+  class Transformation
+    def self.translation(x, y, z)
+      new([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1])
+    end
+
+    def self.mirror_x(x)
+      new([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1])
+    end
+
+    def initialize(values = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+      @values = values
+    end
+
+    def to_a; @values.dup; end
+  end
+end
+
+module Sketchup
+  class Layer
+    attr_accessor :visible, :folder
+
+    def initialize(visible = true)
+      @visible = visible
+      @folder = nil
+    end
+
+    def visible?; @visible; end
+  end
+
+  DEFAULT_LAYER = Layer.new
+
+  class Color
+    attr_reader :red, :green, :blue
+
+    def initialize(r, g, b)
+      @red, @green, @blue = r, g, b
+    end
+  end
+
+  class Texture
+    attr_reader :filename
+
+    def initialize(filename, bytes)
+      @filename = filename
+      @bytes = bytes
+    end
+
+    def write(path)
+      File.binwrite(path, @bytes)
+      true
+    end
+  end
+
+  class Material
+    @@next_id = 1
+    attr_reader :entityID, :color, :alpha, :texture, :display_name
+
+    def initialize(name, rgb, alpha: 1.0, texture: nil)
+      @entityID = (@@next_id += 1)
+      @display_name = name
+      @color = Color.new(*rgb)
+      @alpha = alpha
+      @texture = texture
+    end
+  end
+
+  class Edge
+    def initialize(smooth)
+      @smooth = smooth
+    end
+
+    def smooth?; @smooth; end
+    def soft?; false; end
+  end
+
+  # Lưới của một mặt: đa giác lồi (quạt), điểm 1-based như SketchUp.
+  class PolygonMesh
+    def initialize(points, normal)
+      @points = points
+      @normal = normal
+    end
+
+    def count_points; @points.size; end
+    def point_at(i); Geom::Point3d.new(*@points[i - 1]); end
+    def normal_at(_i); @normal; end
+
+    def uv_at(i, _front)
+      p = @points[i - 1]
+      Geom::Point3d.new(p[0] / 10.0, p[1] / 10.0, 1.0)
+    end
+
+    def polygons
+      (2...@points.size).map { |k| [1, -k, k + 1] } # chỉ số âm = cạnh ẩn, exporter lấy trị tuyệt đối
+    end
+  end
+
+  class Face
+    attr_accessor :material, :back_material, :hidden, :layer
+    attr_reader :normal, :mesh_calls
+
+    def initialize(points, normal, smooth: false)
+      @points = points
+      @normal = Geom::Vector3d.new(*normal)
+      @smooth = smooth
+      @layer = DEFAULT_LAYER
+      @hidden = false
+      @mesh_calls = []
+    end
+
+    def hidden?; @hidden; end
+    def edges; [Edge.new(@smooth)]; end
+
+    def mesh(flags)
+      @mesh_calls << flags
+      PolygonMesh.new(@points, @normal)
+    end
+  end
+
+  class Entities
+    include Enumerable
+
+    def initialize(items = [])
+      @items = items
+    end
+
+    def <<(item)
+      @items << item
+      self
+    end
+
+    def each(&block)
+      @items.each(&block)
+    end
+  end
+
+  class ComponentDefinition
+    @@next_id = 1000
+    attr_reader :entityID, :entities, :name
+
+    def initialize(name, items = [])
+      @entityID = (@@next_id += 1)
+      @name = name
+      @entities = Entities.new(items)
+    end
+  end
+
+  class ComponentInstance
+    attr_accessor :material, :hidden, :layer, :name
+    attr_reader :definition, :transformation
+
+    def initialize(definition, transformation, name: '')
+      @definition = definition
+      @transformation = transformation
+      @name = name
+      @layer = DEFAULT_LAYER
+      @hidden = false
+    end
+
+    def hidden?; @hidden; end
+  end
+
+  class Group < ComponentInstance; end
+
+  class Camera
+    def eye; Geom::Point3d.new(100, -200, 60); end
+    def target; Geom::Point3d.new(0, 0, 20); end
+    def up; Geom::Vector3d.new(0, 0, 1); end
+    def fov; 35.0; end
+    def perspective?; true; end
+    def fov_is_height?; true; end
+  end
+
+  class View
+    def camera; Camera.new; end
+  end
+
+  class Model
+    attr_reader :entities
+
+    def initialize(items = [])
+      @entities = Entities.new(items)
+    end
+
+    def active_view; View.new; end
+  end
+
+  # Hộp chữ nhật gồm 6 mặt (tọa độ inch, gốc ở 0).
+  def self.box_faces(w, d, h)
+    [
+      Face.new([[0, 0, 0], [0, d, 0], [w, d, 0], [w, 0, 0]], [0, 0, -1]),
+      Face.new([[0, 0, h], [w, 0, h], [w, d, h], [0, d, h]], [0, 0, 1]),
+      Face.new([[0, 0, 0], [w, 0, 0], [w, 0, h], [0, 0, h]], [0, -1, 0]),
+      Face.new([[0, d, 0], [0, d, h], [w, d, h], [w, d, 0]], [0, 1, 0]),
+      Face.new([[0, 0, 0], [0, 0, h], [0, d, h], [0, d, 0]], [-1, 0, 0]),
+      Face.new([[w, 0, 0], [w, d, 0], [w, d, h], [w, 0, h]], [1, 0, 0])
+    ]
+  end
+end

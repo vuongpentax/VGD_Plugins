@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VGD Render</title><link rel="stylesheet" href="vgd-theme/vgd-theme.css"><link rel="stylesheet" href="vgd-theme/vgd-controls.css"><link rel="stylesheet" href="dialog.css"></head>
+<body class="vgd-ui">
+<header>
+  <div class="brand-block"><div class="brand"><b>VGD</b><span>Render</span></div><small id="ver" class="ver" aria-label="Phiên bản plugin"></small></div>
+  <div class="head-tools">
+    <button type="button" id="refresh" title="Đọc lại model đang mở trong SketchUp">Làm mới</button>
+    <button type="button" id="fit" title="Đưa cả model vào khung nhìn">Vừa khung</button>
+    <button type="button" id="sketchup-view" title="Về góc nhìn đang xem trong SketchUp lúc làm mới">Góc SketchUp</button>
+    <button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button>
+  </div>
+</header>
+<main class="view">
+  <canvas id="viewport" aria-label="Khung render 3D"></canvas>
+  <div id="loading" class="loading" hidden><span id="loading-text">Đang đọc model...</span></div>
+  <dl id="stats" class="stats vgd-selectable" aria-label="Thông số khung render"></dl>
+  <p id="help" class="help">Chuột trái hoặc giữa kéo: xoay · Shift + kéo hoặc chuột phải: dời · Lăn: phóng to tại con trỏ</p>
+</main>
+<footer><span id="status" role="status" class="vgd-selectable"></span></footer>
+<script src="../vendor/three.bundle.js"></script>
+<script src="vgd-theme/vgd-theme.js"></script>
+<script src="viewer.js"></script>
+</body></html>
