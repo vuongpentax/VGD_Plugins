@@ -93,6 +93,8 @@
   // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
   const OUT_KEY = 'vgd.render.output';
   const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
+  const OUT_SELECTS = ['size', 'aspect', 'samples', 'format', 'source', 'vsize', 'fps', 'seconds'];
+  const OUT_NUMBERS = ['samples', 'fps', 'seconds'];
   const out = { job: null, rendering: false, last: null, tile: 0 };
   let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
   let modelRoot = null;
@@ -395,6 +397,15 @@
       VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
       '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Video MP4</span>' +
+      outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự trong tab Góc nhìn',
+        [['saved', 'Góc nhìn đã lưu'], ['pages', 'Scene SketchUp']]) +
+      outSelect('vsize', 'Cỡ video', 'Cạnh dài của video; tỉ lệ theo mục Tỉ lệ khung ở trên', VGDRenderOutput.VIDEO_SIZES.map((v) => [v.id, v.label])) +
+      outSelect('fps', 'Khung / giây', 'Số khung mỗi giây', VGDRenderOutput.FPS.map((n) => [String(n), String(n)])) +
+      outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
+      '<p id="rd-out-vinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
+      '</div>' +
       '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
       '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
       '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
@@ -417,7 +428,8 @@
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
-      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
+      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -505,10 +517,10 @@
     el['rd-tab-lights'].addEventListener('click', () => setTab('lights'));
     el['rd-tab-post'].addEventListener('click', () => setTab('post'));
     el['rd-tab-out'].addEventListener('click', () => setTab('out'));
-    ['size', 'aspect', 'samples', 'format'].forEach((key) => {
+    OUT_SELECTS.forEach((key) => {
       el['rd-out-' + key].addEventListener('change', () => {
         const next = outSettings();
-        next[key] = key === 'samples' ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
+        next[key] = OUT_NUMBERS.indexOf(key) >= 0 ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
         writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
         renderOut();
       });
@@ -523,6 +535,7 @@
       });
     });
     el['rd-out-image'].addEventListener('click', startImage);
+    el['rd-out-video'].addEventListener('click', startVideo);
     el['rd-out-cancel'].addEventListener('click', () => cancelOut('Đã hủy xuất.'));
     el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
@@ -682,7 +695,10 @@
     if ((tab === 'env' || tab === 'post') && !env.loaded && hooks.requestEnv) hooks.requestEnv();
     if (tab !== 'lights') lights.placing = null;
     renderLights();
-    if (tab === 'out') renderOut();
+    if (tab === 'out') {
+      if (!views.loaded && hooks.requestViews) hooks.requestViews(); // video bay qua các góc nhìn
+      renderOut();
+    }
   }
 
   // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
@@ -1789,7 +1805,7 @@
   function renderOut() {
     const s = outSettings();
     const busy = !!out.job;
-    ['size', 'aspect', 'samples', 'format'].forEach((key) => {
+    OUT_SELECTS.forEach((key) => {
       el['rd-out-' + key].value = String(s[key]);
       el['rd-out-' + key].disabled = busy;
     });
@@ -1802,7 +1818,25 @@
     el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') +
       (s.channels.length ? ', kèm ' + s.channels.length + ' ảnh kênh' : '') + '.';
     el['rd-out-image'].disabled = busy || !modelRoot;
+    const v = videoSize();
+    const path = VGDRenderOutput.videoPath(videoCams(s, v), s.seconds, s.fps);
+    el['rd-out-vinfo'].textContent = v.width + ' × ' + v.height + ', ' + (path ? Math.round(path.duration) + ' giây, ' + path.frames + ' khung.' :
+      (s.source === 'pages' ? 'Cần ít nhất 2 Scene SketchUp có lưu camera.' : 'Cần ít nhất 2 góc nhìn đã lưu (tab Góc nhìn).'));
+    el['rd-out-video'].disabled = busy || !modelRoot || !path;
     el['rd-out-run'].hidden = !busy;
+  }
+
+  function videoSize() {
+    return VGDRenderOutput.videoDimensions(outSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+  }
+
+  // Các góc của video theo thứ tự: góc nhìn đã lưu, hoặc Scene SketchUp có camera (góc nhìn đổi theo tỉ lệ video).
+  function videoCams(s, size) {
+    if (s.source === 'pages') {
+      return views.pages.filter((p) => p.camera).map((p) => ({ eye: p.camera.eye, target: p.camera.target,
+        fov: verticalFov(p.camera, size.width / size.height) }));
+    }
+    return views.saved.map((v) => ({ eye: v.eye, target: v.target, fov: v.fov }));
   }
 
   function setOutProgress(text) {
@@ -1819,12 +1853,50 @@
     hooks.outBegin({ kind: 'image', format: s.format, width: d.width, height: d.height });
   }
 
+  // Video: hỏi trước máy có mã hóa được H.264 ở cỡ này không (WebCodecs, SketchUp 2024 trở lên), rồi mới hỏi nơi lưu.
+  function startVideo() {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = outSettings();
+    const d = videoSize();
+    const path = VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
+    if (!path) return;
+    const job = { kind: 'video', settings: s, width: d.width, height: d.height, path: path, cancelled: false, ack: null, fail: null };
+    const spec = { width: d.width, height: d.height, fps: s.fps, bps: VGDRenderOutput.bitrate(d.width, d.height, s.fps) };
+    out.job = job;
+    setOutProgress('Đang dò bộ mã hóa video...');
+    renderOut();
+    Promise.resolve(hooks.h264Attempts ? hooks.h264Attempts(spec) : []).then((attempts) => {
+      if (out.job !== job || job.cancelled) return;
+      if (!attempts.length) {
+        endOut('Máy này không mã hóa được video H.264 ở ' + d.width + ' × ' + d.height + ', ' + s.fps + ' khung/giây' +
+          (typeof window.VideoEncoder === 'function' ? '. Hãy chọn cỡ nhỏ hơn hoặc ít khung / giây hơn.' : ' (cần SketchUp 2024 trở lên).'), true);
+        return;
+      }
+      job.attempts = attempts;
+      job.spec = spec;
+      setOutProgress('Chọn nơi lưu...');
+      hooks.outBegin({ kind: 'video', format: 'mp4', width: d.width, height: d.height });
+    }, (error) => endOut('Không dò được bộ mã hóa video: ' + (error && error.message ? error.message : error), true));
+  }
+
   // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
   function outReady(data) {
     const job = out.job;
     if (!job) return;
     if (!data || !data.ok) {
       endOut(data && data.error ? data.error : '', !!(data && data.error));
+      return;
+    }
+    if (job.kind === 'video') {
+      renderVideo(job)
+        .then((bytes) => blobBase64(new Blob([bytes], { type: 'video/mp4' })))
+        .then((b64) => sendOut(job, '', 'mp4', b64))
+        .then(() => { if (hooks.outEnd) hooks.outEnd(); })
+        .catch((error) => {
+          if (job.cancelled) return;
+          if (hooks.outCancel) hooks.outCancel();
+          endOut('Xuất video thất bại: ' + (error && error.message ? error.message : error), true);
+        });
       return;
     }
     job.format = data.format === 'jpg' ? 'jpg' : 'png';
@@ -1861,15 +1933,18 @@
   function canvasBase64(canvas, format) {
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => {
-        if (!blob) {
-          reject(new Error('trình duyệt không mã hóa được ảnh cỡ này'));
-          return;
-        }
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('không đọc được ảnh đã vẽ'));
-        reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
-        reader.readAsDataURL(blob);
+        if (!blob) reject(new Error('trình duyệt không mã hóa được ảnh cỡ này'));
+        else resolve(blob);
       }, format === 'jpg' ? 'image/jpeg' : 'image/png', 0.92);
+    }).then(blobBase64);
+  }
+
+  function blobBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('không đọc được dữ liệu đã dựng'));
+      reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+      reader.readAsDataURL(blob);
     });
   }
 
@@ -1888,34 +1963,31 @@
     })), Promise.resolve());
   }
 
-  // Vẽ job.width × job.height theo góc đang xem. Hậu kỳ: mỗi mảnh vẽ thêm lề rồi bỏ (hiệu ứng lấy điểm bên cạnh không lộ
-  // đường nối); độ nhòe DOF nhân theo tỉ lệ cả ảnh / mảnh, tối viền tính theo vị trí trong cả ảnh.
-  // channel (VGDRenderOutput.CHANNELS): ảnh kênh, một khung (màu vùng phải phẳng, không pha ở cạnh).
-  function renderImage(job, channel) {
+  // Mở một lần vẽ cỡ job.width × job.height (ảnh, ảnh kênh, video): cỡ khung vẽ, máy ảnh, hậu kỳ đổi tạm, close() trả lại.
+  // Hậu kỳ: mỗi mảnh vẽ thêm lề rồi bỏ (hiệu ứng lấy điểm bên cạnh không lộ đường nối); độ nhòe DOF nhân theo tỉ lệ cả
+  // ảnh / mảnh, tối viền tính theo vị trí trong cả ảnh. channel: ảnh kênh, một khung (màu vùng phải phẳng).
+  function openSession(job, channel) {
     const W = job.width;
     const H = job.height;
     const settings = envSettings();
     const usePost = postOn(settings);
     if (usePost && !post.composer) applyPost(settings);
     const layer = channel ? channelLayer(channel.id) : { margin: usePost ? VGDRenderOutput.MARGIN : 0, paint: draw };
-    const margin = layer.margin;
-    const tiles = VGDRenderOutput.tiles(W, H, outTile());
-    const jit = channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples);
-    const title = channel ? channel.label : 'ảnh';
     const view = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null;
-    const saved = { ratio: renderer.getPixelRatio(), aspect: camera.aspect, view: view };
-    const shift = view ? view.offsetY / view.fullHeight * H : 0; // dời ống kính của góc 2 điểm tụ
+    const saved = { ratio: renderer.getPixelRatio(), aspect: camera.aspect, view: view, pose: job.kind === 'video' ? currentView() : null };
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    const started = performance.now();
-    out.rendering = true;
-    setLoading('Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
-    renderer.setPixelRatio(1);
-    if (post.composer) post.composer.setPixelRatio(1);
-    if (layer.start) layer.start();
-    const restore = () => {
+    const ses = { W: W, H: H, layer: layer, canvas: canvas, ctx: canvas.getContext('2d'), started: performance.now(), shift: 0,
+      tiles: VGDRenderOutput.tiles(W, H, outTile()), jit: channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples) };
+    // Dời ống kính của góc 2 điểm tụ (đọc từ máy ảnh trước khi vẽ mảnh; video gọi lại sau mỗi lần đổi góc).
+    ses.aim = () => {
+      const v = camera.view && camera.view.enabled ? camera.view : null;
+      ses.shift = v ? v.offsetY / v.fullHeight * H : 0;
+    };
+    ses.tile = (i) => drawTile(ses.tiles[i], W, H, ses.shift, ses.jit, settings, ses.ctx, layer);
+    ses.frame = () => ses.tiles.forEach((t, i) => ses.tile(i));
+    ses.close = () => {
       if (layer.stop) layer.stop();
       camera.aspect = saved.aspect;
       if (saved.view) camera.setViewOffset(saved.view.fullWidth, saved.view.fullHeight, saved.view.offsetX, saved.view.offsetY, saved.view.width, saved.view.height);
@@ -1931,34 +2003,137 @@
       setLoading('');
       resize();
       applyPost(envSettings()); // trả độ nhòe DOF về như khung xem
+      if (saved.pose) applyCamera(saved.pose.eye, saved.pose.target, saved.pose.fov, null);
     };
+    ses.aim();
+    out.rendering = true;
+    setLoading(job.kind === 'video' ? 'Đang xuất video...' : 'Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
+    renderer.setPixelRatio(1);
+    if (post.composer) post.composer.setPixelRatio(1);
+    if (layer.start) layer.start();
+    return ses;
+  }
+
+  function renderImage(job, channel) {
+    const ses = openSession(job, channel);
+    const title = channel ? channel.label : 'ảnh';
+    const n = ses.tiles.length;
     let i = 0;
     return new Promise((resolve, reject) => {
       const step = () => {
         if (job.cancelled) {
-          restore();
+          ses.close();
           reject(new Error('cancelled'));
           return;
         }
-        if (i >= tiles.length) {
-          restore();
-          out.last = { kind: job.kind, channel: channel ? channel.id : null, width: W, height: H, tiles: tiles.length, samples: jit.length, margin: margin,
-            ms: Math.round(performance.now() - started) };
-          resolve(canvas);
+        if (i >= n) {
+          ses.close();
+          out.last = { kind: job.kind, channel: channel ? channel.id : null, width: ses.W, height: ses.H, tiles: n, samples: ses.jit.length,
+            margin: ses.layer.margin, ms: Math.round(performance.now() - ses.started) };
+          resolve(ses.canvas);
           return;
         }
         try {
-          drawTile(tiles[i], W, H, shift, jit, settings, ctx, layer);
+          ses.tile(i);
         } catch (error) {
-          restore();
+          ses.close();
           reject(error);
           return;
         }
         i += 1;
-        setOutProgress('Đang vẽ ' + title + ': mảnh ' + i + ' / ' + tiles.length + (jit.length > 1 ? ' (' + jit.length + ' khung mỗi mảnh)' : '') + '...');
+        setOutProgress('Đang vẽ ' + title + ': mảnh ' + i + ' / ' + n + (ses.jit.length > 1 ? ' (' + ses.jit.length + ' khung mỗi mảnh)' : '') + '...');
         setTimeout(step, 0); // nhường để chữ tiến độ và nút Hủy còn chạy
       };
       setOutProgress('Đang vẽ ' + title + '...');
+      setTimeout(step, 0);
+    });
+  }
+
+  // Video: vẽ từng khung theo đường bay (job.path) rồi mã hóa H.264 (WebCodecs), ghép MP4. Cách mã hóa đầu báo lỗi thì thử
+  // cách kế (như video của Sơ đồ lắp ráp). Trả về Promise các byte MP4.
+  function renderVideo(job) {
+    const attempt = (index) => encodeVideo(job, job.attempts[index]).catch((error) => {
+      if (job.cancelled || index + 1 >= job.attempts.length) throw error;
+      return attempt(index + 1);
+    });
+    return attempt(0).then((result) => {
+      const mux = hooks.muxMp4(job.spec, result);
+      out.last = Object.assign(out.last || {}, { bytes: mux.bytes.length, avcFormat: mux.avcFormat });
+      return mux.bytes;
+    });
+  }
+
+  function encodeVideo(job, choice) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let description = null;
+      let failure = null;
+      const encoder = new window.VideoEncoder({
+        output: (chunk, meta) => {
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          chunks.push({ data: data, time: chunk.timestamp, key: chunk.type === 'key' });
+          if (!description && meta && meta.decoderConfig && meta.decoderConfig.description) {
+            description = new Uint8Array(meta.decoderConfig.description.slice ? meta.decoderConfig.description.slice(0) : meta.decoderConfig.description);
+          }
+        },
+        error: (error) => { failure = error; }
+      });
+      try {
+        encoder.configure(choice.config);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      const ses = openSession(job, null);
+      const fps = job.settings.fps;
+      const total = job.path.frames;
+      const frameMicro = Math.round(1e6 / fps);
+      let i = 0;
+      const fail = (error) => {
+        try { encoder.close(); } catch (e) { /* đã đóng */ }
+        ses.close();
+        reject(error);
+      };
+      const step = () => {
+        if (job.cancelled) return fail(new Error('cancelled'));
+        if (failure) return fail(failure);
+        if (encoder.encodeQueueSize > 4) { // bộ mã hóa chưa theo kịp: chờ, đừng dồn khung
+          setTimeout(step, 4);
+          return undefined;
+        }
+        if (i >= total) {
+          ses.close();
+          encoder.flush().then(() => {
+            if (failure) throw failure;
+            encoder.close();
+            out.last = { kind: 'video', width: ses.W, height: ses.H, frames: total, fps: fps, codec: choice.config.codec,
+              samples: ses.jit.length, chunks: chunks.length, ms: Math.round(performance.now() - ses.started) };
+            resolve({ chunks: chunks, description: description, frameMicro: frameMicro });
+          }).catch((error) => {
+            try { encoder.close(); } catch (e) { /* đã đóng */ }
+            reject(error);
+          });
+          return undefined;
+        }
+        try {
+          const pose = job.path.at(i);
+          camera.fov = THREE.MathUtils.clamp(pose.fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
+          nav.lookAt(new THREE.Vector3().fromArray(pose.eye), new THREE.Vector3().fromArray(pose.target));
+          ses.aim();
+          ses.frame();
+          const frame = new window.VideoFrame(ses.canvas, { timestamp: Math.round(i * 1e6 / fps), duration: frameMicro });
+          encoder.encode(frame, { keyFrame: i % (2 * fps) === 0 });
+          frame.close();
+        } catch (error) {
+          return fail(error);
+        }
+        i += 1;
+        setOutProgress('Đang dựng video: khung ' + i + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ')...');
+        setTimeout(step, 0);
+        return undefined;
+      };
+      setOutProgress('Đang dựng video...');
       setTimeout(step, 0);
     });
   }
@@ -3080,6 +3255,7 @@
       }
       if (d.error) setMsg(d.error, true);
       else if (d.message) setMsg(d.message);
+      if (!out.job) renderOut(); // số góc của video
     },
     // Môi trường từ Ruby: {settings, geo, sketchup, seq?, error?}. Gửi sau mỗi lần nạp đủ model, lưu, hoàn tác, đổi
     // Shadows / Geo-location trong SketchUp.

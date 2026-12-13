@@ -1,17 +1,17 @@
 # Graph Report - VGD_Render  (2026-12-13)
 
 ## Corpus Check
-- 83 files · ~241,735 words
+- 83 files · ~244,656 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 4, .woff2 2, .1 1)
 
 ## Summary
-- 1868 nodes · 4012 edges · 105 communities (70 shown, 35 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 447 edges (avg confidence: 0.9)
+- 1887 nodes · 4071 edges · 106 communities (71 shown, 35 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 461 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b5c34a2a`
+- Built from commit: `35c7ec7e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -47,7 +47,7 @@
 - Sketchup
 - Quy tắc riêng
 - dialog.js
-- setModel
+- Cấu trúc
 - test_mp4.rb
 - VGD::Render::RenderLibrary
 - vgd-theme.js
@@ -82,7 +82,7 @@
 - VGD Render 0.20.0-beta.16
 - build
 - render.js
-- Cấu trúc
+- render.js
 - .close
 - test_compat.cjs
 - VGD::Render::RenderLights
@@ -94,7 +94,7 @@
 - test_light_tool.rb
 - render_materials.js
 - render_lights.js
-- camera
+- renderOut
 - Sketchup::Edge
 - test_render_env.rb
 - test_render_library.rb
@@ -111,6 +111,7 @@
 - highlight
 - poseParts
 - applyTimelineOrder
+- .close
 - FakeDialog
 - UI
 - VGD
@@ -118,8 +119,8 @@
 ## God Nodes (most connected - your core abstractions)
 1. `Quy tắc riêng` - 168 edges
 2. `VGD::Render::Dialog` - 98 edges
-3. `build()` - 51 edges
-4. `Cấu trúc` - 44 edges
+3. `build()` - 52 edges
+4. `Cấu trúc` - 51 edges
 5. `setStatus()` - 39 edges
 6. `renderTimeline()` - 35 edges
 7. `create()` - 24 edges
@@ -128,21 +129,21 @@
 10. `Sketchup::Model` - 22 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Cấu trúc` --references--> `bitrate()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/render_output.js
+- `Cấu trúc` --references--> `tiles()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/render_output.js
+- `Cấu trúc` --references--> `chunks()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/render_output.js
 - `Cấu trúc` --references--> `kelvinRgb()`  [INFERRED]
   CLAUDE.md → runtime/vgd_render/anim/render_lights.js
 - `Quy tắc riêng` --references--> `encodeQueueSize()`  [INFERRED]
   CLAUDE.md → dev/test_ui.cjs
-- `Quy tắc riêng` --references--> `isConfigSupported()`  [INFERRED]
-  CLAUDE.md → dev/test_ui.cjs
-- `Quy tắc riêng` --references--> `timingOf()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_render/anim/segments.js
-- `Quy tắc riêng` --references--> `totalDuration()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_render/anim/segments.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (105 total, 35 thin omitted)
+## Communities (106 total, 35 thin omitted)
 
 ### Community 0 - "Sketchup"
 Cohesion: 0.07
@@ -217,8 +218,8 @@ Cohesion: 0.08
 Nodes (41): allSegments(), allShots(), cleanClips(), clipAdd(), clipDelete(), clipFind(), clipMenuArm(), clipRenameEnd() (+33 more)
 
 ### Community 22 - "render_views.js"
-Cohesion: 0.09
-Nodes (19): assert, assert, assert, scenes, normalize(), settings(), add(), autoName() (+11 more)
+Cohesion: 0.06
+Nodes (35): assert, assert, assert, scenes, bitrate(), channel(), chunks(), dimensions() (+27 more)
 
 ### Community 23 - "VGD::Render::RenderMaterials"
 Cohesion: 0.22
@@ -256,9 +257,9 @@ Nodes (59): Quy tắc riêng, addArrow(), aimCamera(), applyShot(), arrowCount()
 Cohesion: 0.05
 Nodes (80): addMaterialGroups(), applyAppearance(), applyExport(), applyLights(), applyNumbers(), applyPanels(), bindSeconds(), blobWorker() (+72 more)
 
-### Community 33 - "setModel"
-Cohesion: 0.33
-Nodes (7): cacheResources(), fitShadow(), fitView(), prepareMaterials(), resolveMeshes(), setModel(), updateClipping()
+### Community 33 - "Cấu trúc"
+Cohesion: 0.14
+Nodes (22): Cấu trúc, loadRender(), loadScript(), muxMp4(), setRenderMode(), applyCamera(), applySketchupCamera(), cacheResources() (+14 more)
 
 ### Community 34 - "test_mp4.rb"
 Cohesion: 0.13
@@ -318,19 +319,19 @@ Nodes (3): FakeDialog, Sketchup, UI
 
 ### Community 69 - "VGD Render 0.20.0-beta.16"
 Cohesion: 0.14
-Nodes (12): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, Tính năng, VGD Render 0.20.0-beta.21 (+4 more)
+Nodes (12): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, Tính năng, VGD Render 0.20.0-beta.22 (+4 more)
 
 ### Community 71 - "build"
-Cohesion: 0.12
-Nodes (27): blocked(), build(), cancelOut(), endOut(), envSlider(), envSwitch(), formatValue(), groundAt() (+19 more)
+Cohesion: 0.15
+Nodes (20): baseOf(), build(), canWriteBack(), envSlider(), envSwitch(), formatValue(), lightSlider(), materialsDebug() (+12 more)
 
 ### Community 72 - "render.js"
-Cohesion: 0.10
-Nodes (41): addMapFiles(), applyAllMaterials(), applyMaps(), applyParams(), baseOf(), buildInstances(), canWriteBack(), changeField() (+33 more)
+Cohesion: 0.15
+Nodes (24): addMapFiles(), applyAllMaterials(), applyMaps(), applyParams(), changeField(), chooseMapFile(), chooseTemplate(), commitMaterial() (+16 more)
 
-### Community 73 - "Cấu trúc"
-Cohesion: 0.16
-Nodes (19): Cấu trúc, channel(), chunks(), dimensions(), find(), halton(), idColor(), jitter() (+11 more)
+### Community 73 - "render.js"
+Cohesion: 0.14
+Nodes (18): applySky(), backgroundColor(), blocked(), buildInstances(), depthRange(), flatMaterials(), groundAt(), hdriGet() (+10 more)
 
 ### Community 74 - ".close"
 Cohesion: 0.22
@@ -349,12 +350,12 @@ Cohesion: 0.12
 Nodes (12): casesFile, cone, cool, day, fail, fs, INPUTS, L (+4 more)
 
 ### Community 78 - "setMsg"
-Cohesion: 0.18
-Nodes (19): addView(), applyCamera(), applySketchupCamera(), button(), currentView(), finishLoad(), goToPage(), goToView() (+11 more)
+Cohesion: 0.24
+Nodes (15): addView(), button(), currentView(), finishLoad(), goToView(), pageItem(), refresh(), removeView() (+7 more)
 
 ### Community 80 - "applyEnv"
-Cohesion: 0.16
-Nodes (21): applyEnv(), applyFog(), applyQuality(), applySky(), backgroundColor(), changeEnv(), changeSun(), chooseSky() (+13 more)
+Cohesion: 0.14
+Nodes (28): camera(), applyEnv(), applyFog(), applyPost(), applyQuality(), changeEnv(), changeSun(), channelLayer() (+20 more)
 
 ### Community 81 - "test_render_lights.rb"
 Cohesion: 0.14
@@ -372,9 +373,9 @@ Nodes (38): Kiểm thử, Thông tin plugin, Tài liệu đọc trước khi s�
 Cohesion: 0.33
 Nodes (7): clampField(), defaults(), intensity(), kelvinRgb(), normalize(), ranges(), spotCone()
 
-### Community 85 - "camera"
-Cohesion: 0.24
-Nodes (14): camera(), applyPost(), canvasBase64(), channelLayer(), draw(), drawTile(), ensurePost(), outReady() (+6 more)
+### Community 85 - "renderOut"
+Cohesion: 0.21
+Nodes (17): blobBase64(), cancelOut(), canvasBase64(), encodeVideo(), endOut(), outReady(), outSettings(), outSize() (+9 more)
 
 ### Community 87 - "test_render_env.rb"
 Cohesion: 0.13
@@ -424,6 +425,10 @@ Nodes (7): Lịch sử các bản thử, applyHinge(), buildPartKeys(), hingeFra
 Cohesion: 0.18
 Nodes (14): applyOrder(), applyTimelineOrder(), checkOrder(), currentModel(), itemIndex(), numberingSegments(), orderValue(), refreshParentOrders() (+6 more)
 
+### Community 102 - ".close"
+Cohesion: 0.33
+Nodes (3): drawTile(), ses, resize()
+
 ## Knowledge Gaps
 - **35 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -431,16 +436,16 @@ Nodes (14): applyOrder(), applyTimelineOrder(), checkOrder(), currentModel(), it
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `VGD::Render::Dialog`, `bindOrbit`, `test_ui.cjs`, `renderInspector`, `test_mp4mux.cjs`, `setStatus`, `shots.js`, `renderScenes`, `scenes.js`, `segments.js`, `renderTimeline`, `explodedOffset`, `updateTransport`, `timeline.js`, `dialog.js`, `buildWebm`, `render_materials.js`, `highlight`, `poseParts`, `applyTimelineOrder`?**
-  _High betweenness centrality (0.459) - this node is a cross-community bridge._
+  _High betweenness centrality (0.472) - this node is a cross-community bridge._
 - **Are the 167 inferred relationships involving `Quy tắc riêng` (e.g. with `encodeQueueSize()` and `isConfigSupported()`) actually correct?**
   _`Quy tắc riêng` has 167 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Sketchup` be split into smaller, more focused modules?**
   _Cohesion score 0.06653225806451613 - nodes in this community are weakly interconnected._
 - **Why does `VGD::Render::Dialog` connect `VGD::Render::Dialog` to `VGD::Render::RenderLibrary`, `.save_segments`, `.push_live_state`, `.close`, `.mp4_begin`, `VGD::Render::Phasing`?**
-  _High betweenness centrality (0.381) - this node is a cross-community bridge._
-- **Are the 13 inferred relationships involving `build()` (e.g. with `render.js` and `camera()`) actually correct?**
-  _`build()` has 13 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.382) - this node is a cross-community bridge._
+- **Are the 14 inferred relationships involving `build()` (e.g. with `render.js` and `camera()`) actually correct?**
+  _`build()` has 14 INFERRED edges - model-reasoned connections that need verification._
 - **Should `UI::HtmlDialog` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
-- **Why does `Cấu trúc` connect `Cấu trúc` to `renderLights`, `setModel`, `render.js`, `applyEnv`, `create`, `render_materials.js`, `render_lights.js`, `camera`, `updateTransport`?**
-  _High betweenness centrality (0.148) - this node is a cross-community bridge._
+- **Why does `Cấu trúc` connect `Cấu trúc` to `renderLights`, `build`, `render.js`, `render.js`, `applyEnv`, `create`, `render_materials.js`, `render_lights.js`, `renderOut`, `render_views.js`, `updateTransport`, `Quy tắc riêng`?**
+  _High betweenness centrality (0.149) - this node is a cross-community bridge._

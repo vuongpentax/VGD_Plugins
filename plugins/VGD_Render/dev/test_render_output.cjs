@@ -11,12 +11,13 @@ function check(name, fn) {
 }
 
 check('mặc định: 4K, theo khung, 8 khung cộng dồn, PNG', () => {
-  assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [] });
+  assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [],
+    vsize: '1080', fps: 30, seconds: 4, source: 'saved' });
 });
 
 check('giá trị lạ về mặc định, giá trị đúng giữ nguyên', () => {
   assert.deepStrictEqual(O.normalize({ size: '9k', aspect: '2:1', samples: 5, format: 'gif' }), O.DEFAULTS);
-  assert.deepStrictEqual(O.normalize({ size: '8k', aspect: '1:1', samples: 16, format: 'jpg' }), { size: '8k', aspect: '1:1', samples: 16, format: 'jpg', channels: [] });
+  assert.deepStrictEqual(O.normalize({ size: '8k', aspect: '1:1', samples: 16, format: 'jpg' }), Object.assign({}, O.DEFAULTS, { size: '8k', aspect: '1:1', samples: 16, format: 'jpg' }));
   assert.deepStrictEqual(O.normalize({ samples: '4' }).samples, 8); // chữ số không phải số
 });
 
@@ -98,6 +99,42 @@ check('màu vùng: 0..255, không đen, 200 màu đầu không trùng, hai màu 
   }
   assert.strictEqual(seen.size, 200);
   assert.deepStrictEqual(O.idColor(-3), O.idColor(0));
+});
+
+check('video: thiết lập lạ về mặc định, cỡ theo tỉ lệ, cạnh chẵn', () => {
+  const v = O.normalize({ vsize: '8k', fps: 25, seconds: 7, source: 'x' });
+  assert.deepStrictEqual([v.vsize, v.fps, v.seconds, v.source], ['1080', 30, 4, 'saved']);
+  assert.deepStrictEqual(O.normalize({ vsize: '4k', fps: 60, seconds: 2, source: 'pages' }).source, 'pages');
+  assert.deepStrictEqual(O.videoDimensions({ vsize: '1080' }, 1600, 900), { width: 1920, height: 1080 });
+  assert.deepStrictEqual(O.videoDimensions({ vsize: '4k', aspect: '1:1' }, 1600, 900), { width: 3840, height: 3840 });
+  const odd = O.videoDimensions({ vsize: '720' }, 1001, 777);
+  assert.strictEqual(odd.width, 1280);
+  assert.strictEqual(odd.height % 2, 0);
+  assert.ok(Math.abs(odd.height - 1280 * 777 / 1001) <= 2);
+  const tall = O.videoDimensions({ vsize: '720', aspect: '9:16' }, 1, 1);
+  assert.deepStrictEqual(tall, { width: 720, height: 1280 });
+  assert.strictEqual(O.bitrate(1920, 1080, 30), 6220800);
+  assert.strictEqual(O.bitrate(10, 10, 24), 2e6);
+  assert.strictEqual(O.bitrate(7680, 4320, 60), 60e6);
+});
+
+check('video: đường bay qua các góc, đầu và cuối đúng góc, chậm lại ở mỗi góc', () => {
+  assert.strictEqual(O.videoPath([{ eye: [0, 0, 0], target: [1, 0, 0], fov: 50 }], 4, 30), null);
+  const a = { eye: [0, 0, 0], target: [0, 0, -1], fov: 40 };
+  const b = { eye: [10, 0, 0], target: [10, 0, -1], fov: 60 };
+  const c = { eye: [10, 0, 10], target: [10, 0, 9], fov: 60 };
+  const p = O.videoPath([a, null, b, c], 2, 30);
+  assert.strictEqual(p.duration, 4);
+  assert.strictEqual(p.frames, 121);
+  assert.deepStrictEqual(p.at(0), { eye: [0, 0, 0], target: [0, 0, -1], fov: 40 });
+  assert.deepStrictEqual(p.at(120), { eye: [10, 0, 10], target: [10, 0, 9], fov: 60 });
+  assert.deepStrictEqual(p.at(60).eye, [10, 0, 0]); // giữa video: đúng góc thứ hai
+  const mid = p.at(30); // giữa đoạn đầu
+  assert.ok(Math.abs(mid.eye[0] - 5) < 1e-9 && Math.abs(mid.fov - 50) < 1e-9);
+  const step0 = p.at(1).eye[0] - p.at(0).eye[0];
+  const stepMid = p.at(31).eye[0] - p.at(30).eye[0];
+  assert.ok(step0 < stepMid / 5, 'đầu đoạn đi chậm');
+  for (let i = 1; i <= 120; i++) assert.ok(p.at(i).eye[0] >= p.at(i - 1).eye[0] - 1e-9, 'không đi lùi');
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');

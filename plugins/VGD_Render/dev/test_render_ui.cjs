@@ -946,6 +946,69 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         cmp.same && cmp.mean < 0.5 && cmpObj.mean < 0.5 && chOne['vat-lieu'].colors === ch['vat-lieu'].colors);
   for (const id of ['depth', 'material', 'object', 'ao']) await page.locator('#rd-out-ch-' + id).click();
   check('tắt ảnh kênh', (await state(page)).out.settings.channels.length === 0);
+  // ---- Video MP4 (0.20.0-beta.22): bay qua các góc nhìn đã lưu, dựng từng khung, mã hóa H.264 trong trình duyệt.
+  await page.evaluate(() => VGD.onRenderViews({ pages: [], saved: [] }));
+  check('video: chưa đủ 2 góc nhìn thì nút tắt, ghi cần góc nhìn', await page.locator('#rd-out-video').isDisabled() &&
+        (await page.locator('#rd-out-vinfo').textContent()).includes('ít nhất 2 góc nhìn'));
+  const camV = (await state(page)).camera;
+  await page.evaluate((c) => {
+    const away = c.position.map((v, i) => v + (c.target[i] - v) * 0.4);
+    VGD.onRenderViews({ pages: [], saved: [
+      { id: 'v1', name: 'Góc 1', eye: c.position, target: c.target, fov: 50, two_point: false },
+      { id: 'v2', name: 'Góc 2', eye: away, target: c.target, fov: 40, two_point: false }] });
+  }, camV);
+  await page.locator('#rd-out-vsize').selectOption('720');
+  await page.locator('#rd-out-fps').selectOption('24');
+  await page.locator('#rd-out-seconds').selectOption('2');
+  od = (await state(page)).out;
+  check('video: 720p, 24 khung / giây, 2 giây mỗi đoạn: 49 khung, nhớ cho lần sau', od.settings.vsize === '720' && od.settings.fps === 24 &&
+        od.settings.seconds === 2 && (await page.locator('#rd-out-vinfo').textContent()).includes('49 khung') &&
+        await page.locator('#rd-out-video').isEnabled());
+  const hasH264 = await page.evaluate(async () => {
+    if (typeof VideoEncoder !== 'function') return false;
+    const r = await VideoEncoder.isConfigSupported({ codec: 'avc1.42E028', width: 1280, height: 720, framerate: 24, bitrate: 2e6 });
+    return !!r.supported;
+  });
+  if (hasH264) {
+    await page.evaluate(() => { window.__out = []; VGDRender.setOutTile(4096); });
+    const vBegins = await calls(page, 'render_out_begin');
+    await page.locator('#rd-out-video').click();
+    await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, vBegins, { timeout: 30000 });
+    const vBegin = await last('render_out_begin');
+    await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'mp4', name: 'mau-render.mp4' }));
+    await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 });
+    const vid = await page.evaluate(() => ({ last: VGDRender.debug().out.last, b64: window.__out.map((p) => p.data).join(''),
+      keys: window.__out.map((p) => p.key + '.' + p.ext), msg: document.querySelector('#render-msg').textContent }));
+    check('video: hỏi Ruby nơi lưu (video, mp4, 1280 × 720)', vBegin.kind === 'video' && vBegin.format === 'mp4' && vBegin.width === 1280 && vBegin.height === 720);
+    const vbuf = Buffer.from(vid.b64, 'base64');
+    check('video: dựng đủ 49 khung, mỗi khung một gói, gửi file .mp4 có hộp ftyp (' + vbuf.length + ' byte)', !!vid.last && vid.last.kind === 'video' &&
+          vid.last.frames === 49 && vid.last.chunks === 49 && vid.keys.every((k) => k === '.mp4') && vbuf.slice(4, 8).toString() === 'ftyp', JSON.stringify(vid.last));
+    const camAfterV = (await state(page)).camera;
+    check('video xong: máy ảnh về góc trước khi xuất, báo đã lưu', JSON.stringify(camAfterV.position) === JSON.stringify(camV.position) &&
+          Math.abs(camAfterV.fov - camV.fov) < 1e-6 && vid.msg.includes('mau-render.png'));
+    const { spawnSync } = require('child_process');
+    if (spawnSync('ffprobe', ['-version']).status === 0) {
+      const file = path.join(tmp, 'render-video.mp4');
+      fs.writeFileSync(file, vbuf);
+      const info = spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries',
+        'stream=codec_name,width,height,nb_read_frames', '-of', 'json', file], { encoding: 'utf8' });
+      const stream = info.status === 0 ? JSON.parse(info.stdout).streams[0] : null;
+      check('video: ffprobe đọc được, H.264, 1280 × 720, 49 khung', !!stream && stream.codec_name === 'h264' && stream.width === 1280 &&
+            stream.height === 720 && Number(stream.nb_read_frames) === 49, info.stderr);
+    } else {
+      console.log('OK   (bỏ qua kiểm ffprobe: máy này không có ffprobe)');
+    }
+  } else {
+    console.log('OK   (bỏ qua dựng video: trình duyệt này không mã hóa được H.264)');
+  }
+  // Không có bộ mã hóa: báo rõ, không hỏi nơi lưu.
+  const begins0 = await calls(page, 'render_out_begin');
+  await page.evaluate(() => { window.__saveEncoder = window.VideoEncoder; window.VideoEncoder = undefined; });
+  await page.locator('#rd-out-video').click();
+  await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 30000 });
+  check('video: máy không mã hóa được H.264 thì báo rõ, không hỏi nơi lưu',
+        (await page.locator('#render-msg').textContent()).includes('không mã hóa được video H.264') && (await calls(page, 'render_out_begin')) === begins0);
+  await page.evaluate(() => { window.VideoEncoder = window.__saveEncoder; });
   // Hủy hộp lưu, hủy giữa chừng, Ruby báo lỗi ghi.
   const partsBefore = await calls(page, 'render_out_part');
   await page.locator('#rd-out-image').click();

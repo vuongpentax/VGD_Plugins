@@ -34,7 +34,16 @@
     { id: 'ao', key: 'ao', label: 'Che khuất (AO)', tip: 'Góc, khe tối; nhân (Multiply) lên ảnh chính' }
   ];
   var FORMATS = ['png', 'jpg'];
-  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [] };
+  // Video MP4 bay qua các góc nhìn (giai đoạn 5 phần 3): cạnh dài, khung / giây, giây cho mỗi đoạn giữa hai góc, nguồn góc nhìn.
+  var VIDEO_SIZES = [
+    { id: '720', label: 'HD 720p', long: 1280 },
+    { id: '1080', label: 'Full HD 1080p', long: 1920 },
+    { id: '4k', label: '4K', long: 3840 }
+  ];
+  var FPS = [24, 30, 60];
+  var SECONDS = [2, 3, 4, 5, 8, 12];
+  var SOURCES = ['saved', 'pages']; // góc nhìn đã lưu trong Render, Scene SketchUp
+  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [], vsize: '1080', fps: 30, seconds: 4, source: 'saved' };
   var TILE = 2048; // cạnh mảnh vẽ mỗi lần (vừa bộ nhớ đồ họa của máy yếu)
   var MARGIN = 32; // phần vẽ thêm quanh mảnh rồi bỏ đi, để hiệu ứng hậu kỳ (AO, tỏa sáng...) không lộ đường nối
 
@@ -52,7 +61,11 @@
       samples: SAMPLES.indexOf(src.samples) >= 0 ? src.samples : DEFAULTS.samples,
       format: FORMATS.indexOf(src.format) >= 0 ? src.format : DEFAULTS.format,
       channels: Array.isArray(src.channels) ? CHANNELS.map(function (c) { return c.id; })
-        .filter(function (id) { return src.channels.indexOf(id) >= 0; }) : []
+        .filter(function (id) { return src.channels.indexOf(id) >= 0; }) : [],
+      vsize: find(VIDEO_SIZES, src.vsize) ? src.vsize : DEFAULTS.vsize,
+      fps: FPS.indexOf(src.fps) >= 0 ? src.fps : DEFAULTS.fps,
+      seconds: SECONDS.indexOf(src.seconds) >= 0 ? src.seconds : DEFAULTS.seconds,
+      source: SOURCES.indexOf(src.source) >= 0 ? src.source : DEFAULTS.source
     };
   }
 
@@ -64,6 +77,46 @@
     if (!ratio) ratio = frameW > 0 && frameH > 0 ? frameW / frameH : 16 / 9;
     if (ratio >= 1) return { width: long, height: Math.max(1, Math.round(long / ratio)) };
     return { width: Math.max(1, Math.round(long * ratio)), height: long };
+  }
+
+  // Cỡ video: như ảnh nhưng theo cỡ video, hai cạnh chẵn (H.264 cần cạnh chẵn).
+  function videoDimensions(settings, frameW, frameH) {
+    var s = normalize(settings);
+    var d = dimensions({ size: 'fhd', aspect: s.aspect }, frameW, frameH);
+    var k = find(VIDEO_SIZES, s.vsize).long / Math.max(d.width, d.height);
+    var even = function (v) { return Math.max(2, Math.round(v * k / 2) * 2); };
+    return { width: even(d.width), height: even(d.height) };
+  }
+
+  // Tốc độ bit gợi ý: khoảng 0,1 bit mỗi điểm ảnh mỗi khung, trong 2 đến 60 Mbit/s.
+  function bitrate(width, height, fps) {
+    return Math.min(60e6, Math.max(2e6, Math.round(width * height * fps * 0.1)));
+  }
+
+  function ease(t) {
+    return t * t * (3 - 2 * t);
+  }
+
+  function mix(a, b, t) {
+    return a.map(function (v, i) { return v + (b[i] - v) * t; });
+  }
+
+  // Đường bay qua các góc nhìn cams [{eye, target, fov}] (ít nhất 2): mỗi đoạn seconds giây, chậm dần khi tới mỗi góc
+  // rồi nhanh dần khi rời đi. Trả { duration, frames, at(i) } với khung i (0..frames-1); khung cuối đúng góc cuối.
+  function videoPath(cams, seconds, fps) {
+    var list = (cams || []).filter(function (c) { return c && c.eye && c.target && c.fov > 0; });
+    if (list.length < 2) return null;
+    var duration = (list.length - 1) * seconds;
+    var frames = Math.max(2, Math.round(duration * fps) + 1);
+    function at(i) {
+      var t = Math.min(Math.max(i / (frames - 1), 0), 1) * (list.length - 1);
+      var k = Math.min(Math.floor(t), list.length - 2);
+      var u = ease(t - k);
+      var a = list[k];
+      var b = list[k + 1];
+      return { eye: mix(a.eye, b.eye, u), target: mix(a.target, b.target, u), fov: a.fov + (b.fov - a.fov) * u };
+    }
+    return { duration: duration, frames: frames, at: at };
   }
 
   // Chia ảnh width × height thành các mảnh cạnh tối đa tile, theo hàng từ trên xuống, trái sang phải.
@@ -135,6 +188,8 @@
     return out;
   }
 
-  return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
-    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel };
+  return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
+    SECONDS: SECONDS, SOURCES: SOURCES, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
+    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
+    videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath };
 });

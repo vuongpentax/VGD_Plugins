@@ -3872,8 +3872,8 @@
     }).catch(function (error) { videoFailed(s, error); });
   }
 
-  // Ghép gói H.264 đã mã hóa thành MP4 và lưu.
-  function finishMp4(s, result) {
+  // Ghép gói H.264 đã mã hóa thành MP4 (dùng cả cho video của khung Render). Trả { bytes, avcFormat }.
+  function muxMp4(s, result) {
     // Nhận dạng định dạng gói theo kết quả thật: có cấu hình avcC kèm theo là gói có tiền tố độ dài (avc); không có thì là Annex B (mã bắt đầu 00 00 01).
     var avcFormat = result.description ? 'avc' : 'annexb';
     var muxed;
@@ -3883,7 +3883,14 @@
     } else {
       muxed = VGDMp4.fromAnnexB(result.chunks);
     }
-    var bytes = VGDMp4.build({ samples: muxed.samples, width: s.width, height: s.height, fps: s.fps, avcC: muxed.avcC });
+    return { bytes: VGDMp4.build({ samples: muxed.samples, width: s.width, height: s.height, fps: s.fps, avcC: muxed.avcC }), avcFormat: avcFormat };
+  }
+
+  // Ghép gói H.264 đã mã hóa thành MP4 và lưu.
+  function finishMp4(s, result) {
+    var mux = muxMp4(s, result);
+    var bytes = mux.bytes;
+    var avcFormat = mux.avcFormat;
     videoRun.bytes = bytes.length;
     videoRun.chunks = result.chunks.length;
     videoRun.avcFormat = avcFormat;
@@ -6872,6 +6879,9 @@
           outPart: function (data) { send('render_out_part', data); },
           outEnd: function () { send('render_out_end', {}); },
           outCancel: function () { send('render_out_cancel', {}); },
+          // Video của khung Render: các cách mã hóa H.264 máy này nhận (rỗng: không có WebCodecs) và ghép MP4.
+          h264Attempts: function (s) { return frameEncoderAvailable() ? pickH264Attempts(s) : Promise.resolve([]); },
+          muxMp4: muxMp4,
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {

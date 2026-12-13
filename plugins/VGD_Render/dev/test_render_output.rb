@@ -131,6 +131,9 @@ Dir.mktmpdir do |dir|
     true
   end
   check 'loại xuất lạ: từ chối', bad_kind
+  UI.save_answer = nil
+  D.render_out_begin('kind' => 'video', 'format' => 'png')
+  check 'video: hộp lưu riêng, chỉ MP4', UI.save_asked == ['Lưu video render', 'vgd-render.mp4']
 
   UI.save_answer = File.join(dir, 'anh')
   D.render_out_begin('kind' => 'image', 'format' => 'png')
