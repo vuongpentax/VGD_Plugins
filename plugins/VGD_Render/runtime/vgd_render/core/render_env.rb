@@ -30,6 +30,8 @@ module VGD
       # Độ sâu trường ảnh và tối viền, từ 0.20.0-beta.18.
       DOF = { 'focus' => [0.2, 200, 0.1, 5], 'blur' => [0, 1, 0.05, 0.3] }.freeze
       VIGNETTE = { 'darkness' => [0, 1.5, 0.05, 0.6], 'offset' => [0.5, 2, 0.05, 1] }.freeze
+      # Chỉnh màu (từ 0.20.0-beta.19): 0 là không đổi, không có công tắc.
+      GRADE = { 'contrast' => [-1, 1, 0.05, 0], 'saturation' => [-1, 1, 0.05, 0], 'temperature' => [-1, 1, 0.05, 0], 'sharpen' => [0, 1, 0.05, 0] }.freeze
       DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].freeze
       IMAGE_DICT = 'VGD_RenderEnvImages'.freeze
       IMAGE_ID = /\Ai[a-z0-9]{1,24}\z/.freeze
@@ -47,7 +49,8 @@ module VGD
           'ssr' => { 'on' => false }.merge(SSR.transform_values { |range| range[3] }),
           'smaa' => { 'on' => false },
           'dof' => { 'on' => false }.merge(DOF.transform_values { |range| range[3] }),
-          'vignette' => { 'on' => false }.merge(VIGNETTE.transform_values { |range| range[3] })
+          'vignette' => { 'on' => false }.merge(VIGNETTE.transform_values { |range| range[3] }),
+          'grade' => GRADE.transform_values { |range| range[3] }
         }
       end
 
@@ -83,6 +86,8 @@ module VGD
           out[group]['on'] = values['on'] == true
           ranges.each { |key, range| out[group][key] = clamp(range, values[key]) }
         end
+        grade = part(raw, 'grade')
+        GRADE.each { |key, range| out['grade'][key] = clamp(range, grade[key]) }
         out
       end
 

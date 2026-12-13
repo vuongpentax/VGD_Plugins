@@ -23,7 +23,9 @@ const INPUTS = [
   { ssr: { on: true, opacity: 0.333, distance: 0, thickness: 1 }, smaa: { on: true } },
   { ssr: { on: 'yes', distance: 12.3 }, smaa: { on: 1 } },
   { dof: { on: true, focus: 0, blur: 0.123 }, vignette: { on: true, darkness: 9, offset: 0.77 } },
-  { dof: { on: 1, focus: 1234 }, vignette: { on: 'x', offset: -1 } }
+  { dof: { on: 1, focus: 1234 }, vignette: { on: 'x', offset: -1 } },
+  { grade: { contrast: 0.33, saturation: -2, temperature: -0.5, sharpen: 0.77 } },
+  { grade: { contrast: 'x', sharpen: -1, temperature: 5 } }
 ];
 if (process.argv.includes('--write-cases')) {
   const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
@@ -78,6 +80,9 @@ check('DOF và tối viền mặc định tắt, chỉ bật khi đúng true, k�
   same(d.vignette, { on: false, darkness: 0.6, offset: 1 }) && !E.normalize({ dof: { on: 1 } }).dof.on &&
   E.normalize({ vignette: { on: true } }).vignette.on && E.normalize({ dof: { focus: 0 } }).dof.focus === 0.2 &&
   E.normalize({ dof: { focus: 999 } }).dof.focus === 200);
+check('chỉnh màu mặc định 0, không chạy; khác 0 thì chạy; kẹp giới hạn', same(d.grade, { contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }) &&
+  !E.gradeOn(d.grade) && E.gradeOn(E.normalize({ grade: { temperature: -0.5 } }).grade) && !E.gradeOn(null) &&
+  E.normalize({ grade: { saturation: -2 } }).grade.saturation === -1 && E.normalize({ grade: { sharpen: 0.77 } }).grade.sharpen === 0.75);
 check('đủ 5 bầu trời, có nhãn', E.SKY_MODES.length === 5 && E.SKY_MODES.every((m) => E.SKY_LABELS[m] && E.skyLook(m)));
 check('Phòng chụp và HDRI không dùng bầu trời vật lý; Trời quang, Chiều tà, U ám có', !E.skyLook('studio').sky && !E.skyLook('hdri').sky &&
   ['clear', 'sunset', 'overcast'].every((m) => E.skyLook(m).sky && E.skyLook(m).sky.turbidity > 0));

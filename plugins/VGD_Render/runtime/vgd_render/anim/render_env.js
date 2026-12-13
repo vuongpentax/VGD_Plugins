@@ -36,6 +36,9 @@
   // Tối viền (vignette): darkness = độ tối ở góc, offset = vùng tối lan vào (lớn: lan sâu hơn).
   var DOF = { focus: [0.2, 200, 0.1, 5], blur: [0, 1, 0.05, 0.3] };
   var VIGNETTE = { darkness: [0, 1.5, 0.05, 0.6], offset: [0.5, 2, 0.05, 1] };
+  // Chỉnh màu (từ 0.20.0-beta.19): 0 là không đổi. temperature âm: lạnh (xanh), dương: ấm (vàng); sharpen: độ nét thêm.
+  // Không có công tắc: có giá trị khác 0 là chạy (gradeOn).
+  var GRADE = { contrast: [-1, 1, 0.05, 0], saturation: [-1, 1, 0.05, 0], temperature: [-1, 1, 0.05, 0], sharpen: [0, 1, 0.05, 0] };
   var IMAGE_ID = /^i[a-z0-9]{1,24}$/;
   var DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var DEG = Math.PI / 180;
@@ -60,7 +63,8 @@
       ssr: { on: false, opacity: SSR.opacity[3], distance: SSR.distance[3], thickness: SSR.thickness[3] },
       smaa: { on: false },
       dof: { on: false, focus: DOF.focus[3], blur: DOF.blur[3] },
-      vignette: { on: false, darkness: VIGNETTE.darkness[3], offset: VIGNETTE.offset[3] }
+      vignette: { on: false, darkness: VIGNETTE.darkness[3], offset: VIGNETTE.offset[3] },
+      grade: { contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }
     };
   }
 
@@ -100,6 +104,8 @@
     var vignette = part(raw, 'vignette');
     out.vignette.on = vignette.on === true;
     Object.keys(VIGNETTE).forEach(function (key) { out.vignette[key] = clampField(VIGNETTE[key], vignette[key]); });
+    var grade = part(raw, 'grade');
+    Object.keys(GRADE).forEach(function (key) { out.grade[key] = clampField(GRADE[key], grade[key]); });
     return out;
   }
 
@@ -240,8 +246,13 @@
     return typeof value === 'number' && isFinite(value) ? value : fallback;
   }
 
+  // Chỉnh màu có làm gì không (mọi thông số bằng 0 thì bỏ qua lượt này).
+  function gradeOn(grade) {
+    return !!grade && Object.keys(GRADE).some(function (key) { return grade[key] !== 0; });
+  }
+
   return {
-    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, DOF: DOF, VIGNETTE: VIGNETTE, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, gradeOn: gradeOn, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
     sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });

@@ -37,7 +37,32 @@
   const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
   // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
   // ssr, smaa: chỉ tạo khi lần đầu bật (SSR tốn nhiều bộ nhớ). ssrSelects: mảng dùng chung, sửa tại chỗ (gán mảng mới thì dựng lại shader).
-  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null };
+  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null, grade: null };
+  // Chỉnh màu trên màu đã ra màn hình (sau OutputPass): làm nét (trừ trung bình 4 điểm bên cạnh), nhiệt độ màu (nhân R, B
+  // ngược chiều), tương phản quanh 0,5, bão hòa quanh độ sáng. texel = 1 / cỡ khung vẽ, đặt trước mỗi lần vẽ.
+  const GRADE_SHADER = {
+    uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1, 1) }, contrast: { value: 0 }, saturation: { value: 0 },
+      temperature: { value: 0 }, sharpen: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform vec2 texel; uniform float contrast; uniform float saturation; uniform float temperature; uniform float sharpen;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec4 c = texture2D(tDiffuse, vUv);',
+      '  vec3 col = c.rgb;',
+      '  if (sharpen > 0.0) {',
+      '    vec3 around = (texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb +',
+      '      texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb) * 0.25;',
+      '    col += (col - around) * sharpen * 1.5;',
+      '  }',
+      '  col *= vec3(1.0 + 0.12 * temperature, 1.0 + 0.02 * temperature, 1.0 - 0.12 * temperature);',
+      '  col = (col - 0.5) * (1.0 + contrast * 0.6) + 0.5;',
+      '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+      '  col = mix(vec3(l), col, 1.0 + saturation);',
+      '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);',
+      '}'
+    ].join('\n')
+  };
   const DOF_APERTURE = 0.004; // độ nhòe 1: vật cách điểm nét 2,5 m nhòe hết mức
   const DOF_MAXBLUR = [0.004, 0.012]; // nhòe tối đa = 0,004 + 0,012 × độ nhòe (tỉ lệ khung)
   const SSR_ROUGHNESS = 0.4; // mặt nhám hơn mức này không phản chiếu màn hình (kim loại > 0,5 thì luôn phản chiếu)
@@ -317,6 +342,13 @@
       envSlider('vignette', 'darkness', 'Độ tối', 'Độ tối ở các góc') +
       envSlider('vignette', 'offset', 'Độ lan', 'Vùng tối lan vào giữa nhiều hay ít') +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Chỉnh màu</span>' +
+      envSlider('grade', 'contrast', 'Tương phản', 'Âm: dịu hơn; dương: sáng tối rõ hơn (0 là giữ nguyên)') +
+      envSlider('grade', 'saturation', 'Bão hòa', 'Âm: nhạt màu, -1 là đen trắng; dương: màu đậm hơn') +
+      envSlider('grade', 'temperature', 'Nhiệt độ màu', 'Âm: lạnh (ngả xanh); dương: ấm (ngả vàng)') +
+      envSlider('grade', 'sharpen', 'Độ nét', 'Làm nét thêm cạnh và vân vật liệu') +
+      '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa cả bốn thông số chỉnh màu về 0">Về mặc định</button>' +
+      '</div>' +
       '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
       envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
       '</div>' +
@@ -336,7 +368,7 @@
       'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
-      'rd-dof-on', 'rd-dof-center', 'rd-vignette-on'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -430,6 +462,11 @@
     el['rd-dof-on'].addEventListener('click', () => changeEnv('dof', 'on', el['rd-dof-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-vignette-on'].addEventListener('click', () => changeEnv('vignette', 'on', el['rd-vignette-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-dof-center'].addEventListener('click', focusCenter);
+    el['rd-grade-reset'].addEventListener('click', () => {
+      const next = envSettings();
+      next.grade = {};
+      commitEnv(next, true);
+    });
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       lights.placing = lights.placing === b.dataset.lightAdd ? null : b.dataset.lightAdd;
       lights.lastType = b.dataset.lightAdd;
@@ -1532,7 +1569,8 @@
 
   // ---- Hậu kỳ: AO (GTAOPass) và tỏa sáng (UnrealBloomPass), tông màu và sRGB làm ở OutputPass cuối.
   function postOn(settings) {
-    return !!(quality && quality.effects && ['ao', 'bloom', 'ssr', 'smaa', 'dof', 'vignette'].some((key) => settings[key].on));
+    return !!(quality && quality.effects && (['ao', 'bloom', 'ssr', 'smaa', 'dof', 'vignette'].some((key) => settings[key].on) ||
+      VGDRenderEnv.gradeOn(settings.grade)));
   }
 
   function ensurePost() {
@@ -1594,9 +1632,11 @@
       vignette.uniforms.darkness.value = settings.vignette.darkness;
       vignette.uniforms.offset.value = settings.vignette.offset;
     }
+    const grade = make('grade', VGDRenderEnv.gradeOn(settings.grade), () => new THREE.ShaderPass(GRADE_SHADER));
+    if (grade) Object.keys(settings.grade).forEach((key) => { grade.uniforms[key].value = settings.grade[key]; });
     make('smaa', settings.smaa.on, () => new THREE.SMAAPass());
     // Thứ tự cố định; tối viền và SMAA sau OutputPass (làm trên màu đã ra màn hình).
-    post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.vignette, post.smaa].filter(Boolean);
+    post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.grade, post.vignette, post.smaa].filter(Boolean);
     if (added) post.composer.setSize(size.x, size.y); // đặt cỡ cho lượt vừa tạo
   }
 
@@ -1635,6 +1675,10 @@
     if (postOn(settings)) {
       if (!post.composer) applyPost(settings);
       if (post.ssr && post.ssr.enabled) prepareSsr();
+      if (post.grade && post.grade.enabled) {
+        const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+        post.grade.uniforms.texel.value.set(1 / buffer.x, 1 / buffer.y);
+      }
       post.composer.render();
     } else renderer.render(scene, camera);
   }
@@ -1647,6 +1691,9 @@
       ssr: post.ssr ? { enabled: post.ssr.enabled, opacity: post.ssr.opacity, maxDistance: post.ssr.maxDistance, thickness: post.ssr.thickness,
         selects: post.ssrSelects.length, renderPass: post.render.enabled } : null,
       smaa: post.smaa ? { enabled: post.smaa.enabled, last: post.composer.passes[post.composer.passes.length - 1] === post.smaa } : null,
+      grade: post.grade ? { enabled: post.grade.enabled, contrast: post.grade.uniforms.contrast.value, saturation: post.grade.uniforms.saturation.value,
+        temperature: post.grade.uniforms.temperature.value, sharpen: post.grade.uniforms.sharpen.value,
+        afterOutput: post.composer.passes.indexOf(post.grade) > post.composer.passes.indexOf(post.output) } : null,
       dof: post.dof ? { enabled: post.dof.enabled, focus: post.dof.uniforms.focus.value, aperture: post.dof.uniforms.aperture.value,
         maxblur: post.dof.uniforms.maxblur.value } : null,
       vignette: post.vignette ? { enabled: post.vignette.enabled, darkness: post.vignette.uniforms.darkness.value, offset: post.vignette.uniforms.offset.value,
@@ -2110,6 +2157,7 @@
     el['rd-vignette-on'].setAttribute('aria-checked', settings.vignette.on ? 'true' : 'false');
     ['focus', 'blur'].forEach((k) => { stage.querySelector('#rd-dof-' + k).disabled = stage.querySelector('#rd-dof-' + k + '-num').disabled = !settings.dof.on; });
     el['rd-dof-center'].disabled = !settings.dof.on;
+    el['rd-grade-reset'].disabled = !VGDRenderEnv.gradeOn(settings.grade);
     ['darkness', 'offset'].forEach((k) => { stage.querySelector('#rd-vignette-' + k).disabled = stage.querySelector('#rd-vignette-' + k + '-num').disabled = !settings.vignette.on; });
     ['opacity', 'distance', 'thickness'].forEach((k) => { stage.querySelector('#rd-ssr-' + k).disabled = stage.querySelector('#rd-ssr-' + k + '-num').disabled = !settings.ssr.on; });
     ['intensity', 'radius'].forEach((k) => { stage.querySelector('#rd-ao-' + k).disabled = stage.querySelector('#rd-ao-' + k + '-num').disabled = !settings.ao.on; });

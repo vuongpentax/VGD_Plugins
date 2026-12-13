@@ -757,6 +757,23 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-vignette-on').click();
   pd = (await state(page)).post;
   check('tắt DOF và tối viền', !pd.dof.enabled && !pd.vignette.enabled && (await last('render_env_save')).settings.vignette.on === false);
+  // Chỉnh màu (0.20.0-beta.19): không có công tắc, khác 0 là chạy.
+  await page.locator('#rd-ao-on').click(); // tắt AO: chỉ còn chỉnh màu
+  check('chỉnh màu mặc định 0: nút Về mặc định khóa, không chạy hậu kỳ', await page.locator('#rd-grade-reset').isDisabled() && !(await state(page)).post.on);
+  const gray0 = await page.evaluate(() => VGDRender.colors());
+  await page.locator('#rd-grade-saturation-num').fill('-1');
+  await page.locator('#rd-grade-saturation-num').press('Enter');
+  await page.locator('#rd-grade-temperature-num').fill('0.5');
+  await page.locator('#rd-grade-temperature-num').press('Enter');
+  pd = (await state(page)).post;
+  ps = (await last('render_env_save')).settings;
+  check('bão hòa -1, nhiệt độ 0,5: chạy chỉnh màu sau OutputPass, lưu', pd.on && pd.grade.enabled && pd.grade.afterOutput && pd.grade.saturation === -1 &&
+        pd.grade.temperature === 0.5 && ps.grade.saturation === -1 && ps.grade.temperature === 0.5 && (await page.evaluate(() => VGDRender.colors())) > 1 && gray0 > 1);
+  await page.locator('#rd-grade-reset').click();
+  pd = (await state(page)).post;
+  check('Về mặc định: cả bốn về 0, thôi chạy hậu kỳ, lưu', !pd.on && !pd.grade.enabled &&
+        JSON.stringify((await last('render_env_save')).settings.grade) === JSON.stringify({ contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }));
+  await page.locator('#rd-ao-on').click();
   await page.locator('#rd-quality button[data-quality="low"]').click();
   pd = (await state(page)).post;
   check('chất lượng Thấp: không chạy hậu kỳ, có nhắc', !pd.on && !pd.effects && (await page.locator('#rd-post-hint').textContent()).includes('Thấp'));

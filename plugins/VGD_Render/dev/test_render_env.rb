@@ -67,7 +67,7 @@ shared['cases'].each_with_index do |c, i|
 end
 check 'giới hạn khớp JS (đọc từ anim/render_env.js)', begin
   js = File.read(File.expand_path('../runtime/vgd_render/anim/render_env.js', __dir__))
-  [RE::SUN, RE::SKY, RE::FOG, RE::AO, RE::BLOOM, RE::SSR, RE::DOF, RE::VIGNETTE].all? { |h| h.all? { |key, range| js.include?("#{key}: [#{range.join(', ')}]") } }
+  [RE::SUN, RE::SKY, RE::FOG, RE::AO, RE::BLOOM, RE::SSR, RE::DOF, RE::VIGNETTE, RE::GRADE].all? { |h| h.all? { |key, range| js.include?("#{key}: [#{range.join(', ')}]") } }
 end
 
 # --- Đọc / ghi model
