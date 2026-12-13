@@ -12,7 +12,12 @@ const INPUTS = [
   { sun: { follow: false, month: 2, day: 31, hour: 7.3, intensity: 1.234 } },
   { sun: { follow: 0, month: 13, day: 0, hour: 25, intensity: -1 } },
   { sun: { month: 'a', day: null, hour: NaN, intensity: 2 } },
-  { sun: { follow: false, month: 4, day: 31, hour: 23.9, intensity: 4.99 } }
+  { sun: { follow: false, month: 4, day: 31, hour: 23.9, intensity: 4.99 } },
+  { sky: { mode: 'clear', rotation: 12.4, strength: 0.33, background: false }, fog: { on: true, distance: 123 } },
+  { sky: { mode: 'hdri', hdri: 'iabc123', hdriName: 'Phòng khách', rotation: 400, strength: 9 }, fog: { on: 1, distance: 1 } },
+  { sky: { mode: 'hdri', hdri: null, hdriName: 'x' } },
+  { sky: { mode: 'sunset', hdri: 'BAD id', rotation: -5, strength: -1 }, fog: { on: true, distance: 99999 } },
+  { sky: { mode: 'x', hdri: 'i9', hdriName: 'a'.repeat(100) } }
 ];
 if (process.argv.includes('--write-cases')) {
   const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
@@ -35,13 +40,36 @@ shared.cases.forEach((c, i) => check('bộ chung #' + i + ': normalize khớp', 
 
 // --- normalize
 const d = E.defaults();
-check('mặc định: theo SketchUp, 21/6 lúc 15:00, độ sáng 1', same(d, { sun: { follow: true, month: 6, day: 21, hour: 15, intensity: 1 } }));
+check('mặc định: theo SketchUp, 21/6 lúc 15:00, độ sáng 1', same(d.sun, { follow: true, month: 6, day: 21, hour: 15, intensity: 1 }));
+check('mặc định: bầu trời Phòng chụp như trước, không sương mù', same(d.sky, { mode: 'studio', hdri: null, hdriName: '', rotation: 0, strength: 1, background: true }) &&
+  same(d.fog, { on: false, distance: 300 }));
 const n = E.normalize({ sun: { follow: false, month: 2, day: 31, hour: 7.3, intensity: 1.234 } });
 check('normalize: ngày quá số ngày của tháng về ngày cuối tháng', n.sun.day === 28);
 check('normalize: giờ theo bước 15 phút, độ sáng theo bước 0,05', n.sun.hour === 7.25 && n.sun.intensity === 1.25);
 check('normalize: ngoài khoảng thì kẹp lại', same(E.normalize({ sun: { month: 13, hour: 25, intensity: -1 } }).sun,
   { follow: true, month: 12, day: 21, hour: 24, intensity: 0 }));
 check('normalize: không sửa bản gốc', (() => { const raw = { sun: { month: 2, day: 30 } }; E.normalize(raw); return raw.sun.day === 30; })());
+
+// --- Bầu trời, sương mù
+let sk = E.normalize({ sky: { mode: 'hdri', hdri: 'iabc', hdriName: 'Sân' } }).sky;
+check('HDRI có mã ảnh: giữ chế độ và tên', sk.mode === 'hdri' && sk.hdri === 'iabc' && sk.hdriName === 'Sân');
+sk = E.normalize({ sky: { mode: 'hdri' } }).sky;
+check('HDRI thiếu ảnh: về Phòng chụp', sk.mode === 'studio' && sk.hdri === null);
+check('mã ảnh sai bị bỏ, tên theo ảnh', E.normalize({ sky: { hdri: '../x', hdriName: 'y' } }).sky.hdriName === '');
+check('xoay theo bước 1°, độ sáng bầu trời 0..3', E.normalize({ sky: { rotation: 45.6, strength: 7 } }).sky.rotation === 46 &&
+  E.normalize({ sky: { strength: 7 } }).sky.strength === 3);
+check('sương mù chỉ bật khi đúng true; tầm nhìn 5..5000 m', !E.normalize({ fog: { on: 1 } }).fog.on &&
+  E.normalize({ fog: { on: true, distance: 2 } }).fog.distance === 5);
+check('đủ 5 bầu trời, có nhãn', E.SKY_MODES.length === 5 && E.SKY_MODES.every((m) => E.SKY_LABELS[m] && E.skyLook(m)));
+check('Phòng chụp và HDRI không dùng bầu trời vật lý; Trời quang, Chiều tà, U ám có', !E.skyLook('studio').sky && !E.skyLook('hdri').sky &&
+  ['clear', 'sunset', 'overcast'].every((m) => E.skyLook(m).sky && E.skyLook(m).sky.turbidity > 0));
+check('U ám: nắng yếu, bóng mềm, không vẽ đĩa mặt trời', E.skyLook('overcast').sun < 0.3 && E.skyLook('overcast').shadowRadius > 5 &&
+  E.skyLook('overcast').sky.showSunDisc === 0);
+check('bầu trời lạ: như Phòng chụp', E.skyLook('x') === E.skyLook('studio'));
+const sh = E.sunsetHour(21.03, 105.85, 7, 6, 21);
+const shPos = E.solarPosition(21.03, 105.85, 7, 6, 21, sh);
+check('giờ chiều tà Hà Nội 21/6: khoảng 18 giờ, mặt trời còn thấp trên chân trời', sh > 17 && sh < 19 && shPos.elevation >= 6 && shPos.elevation < 10);
+check('giờ chiều tà nơi không lặn: 18 giờ', E.sunsetHour(80, 0, 0, 6, 21) === 18);
 
 // --- Vị trí mặt trời (so với bảng NOAA, sai dưới 1°)
 let p = E.solarPosition(39.74, -105.18, -7, 12, 21, 12);

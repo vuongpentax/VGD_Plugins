@@ -4,5 +4,7 @@ import * as core from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
-window.THREE = Object.assign({}, core, { GLTFLoader, OrbitControls, RoomEnvironment });
+window.THREE = Object.assign({}, core, { GLTFLoader, OrbitControls, RoomEnvironment, Sky, HDRLoader });

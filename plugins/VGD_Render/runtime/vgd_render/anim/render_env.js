@@ -1,5 +1,6 @@
 // Môi trường của chế độ Render (giai đoạn 3 kế hoạch VGD Render, như Environment của D5). Thuần: không DOM, không
-// three.js. Mặt trời theo ngày, giờ và vị trí địa lý của model (Geo-location của SketchUp).
+// three.js. Mặt trời theo ngày, giờ và vị trí địa lý của model (Geo-location của SketchUp); bầu trời dựng sẵn hoặc ảnh
+// HDRI (từ 0.20.0-beta.13), sương mù.
 // Thiết lập lưu trong model (core/render_env.rb, cùng giới hạn); dev/render_env_cases.json là dữ liệu chung cho test hai
 // bên, sinh từ normalize ở đây: đổi giới hạn thì sinh lại (node dev/test_render_env.cjs --write-cases).
 // Kiểm thử: node dev/test_render_env.cjs.
@@ -17,6 +18,14 @@
     hour: [0, 24, 0.25, 15],
     intensity: [0, 5, 0.05, 1]
   };
+  // Bầu trời: chế độ và thông số [nhỏ nhất, lớn nhất, bước, mặc định]. rotation xoay ảnh HDRI (độ), strength độ sáng
+  // của bầu trời (ánh sáng và phản chiếu nó đem lại), background: hiện bầu trời làm nền (tắt = nền màu trơn).
+  var SKY_MODES = ['studio', 'clear', 'sunset', 'overcast', 'hdri'];
+  var SKY_LABELS = { studio: 'Phòng chụp', clear: 'Trời quang', sunset: 'Chiều tà', overcast: 'U ám', hdri: 'Ảnh HDRI' };
+  var SKY = { rotation: [0, 360, 1, 0], strength: [0, 3, 0.05, 1] };
+  // Sương mù: tầm nhìn (m), quá tầm này vật gần như chìm hẳn trong sương.
+  var FOG = { distance: [5, 5000, 5, 300] };
+  var IMAGE_ID = /^i[a-z0-9]{1,24}$/;
   var DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var DEG = Math.PI / 180;
 
@@ -31,16 +40,33 @@
   }
 
   function defaults() {
-    return { sun: { follow: true, month: SUN.month[3], day: SUN.day[3], hour: SUN.hour[3], intensity: SUN.intensity[3] } };
+    return {
+      sun: { follow: true, month: SUN.month[3], day: SUN.day[3], hour: SUN.hour[3], intensity: SUN.intensity[3] },
+      sky: { mode: 'studio', hdri: null, hdriName: '', rotation: SKY.rotation[3], strength: SKY.strength[3], background: true },
+      fog: { on: false, distance: FOG.distance[3] }
+    };
+  }
+
+  function part(raw, key) {
+    return raw && typeof raw === 'object' && raw[key] && typeof raw[key] === 'object' ? raw[key] : {};
   }
 
   // Thiết lập hợp lệ từ dữ liệu bất kỳ (giá trị sai về mặc định, ngày quá số ngày của tháng thì về ngày cuối tháng).
   function normalize(raw) {
     var out = defaults();
-    var sun = raw && typeof raw === 'object' && raw.sun && typeof raw.sun === 'object' ? raw.sun : {};
+    var sun = part(raw, 'sun');
     out.sun.follow = sun.follow !== false;
     Object.keys(SUN).forEach(function (key) { out.sun[key] = clampField(SUN[key], sun[key]); });
     out.sun.day = Math.min(out.sun.day, DAYS[out.sun.month - 1]);
+    var sky = part(raw, 'sky');
+    out.sky.hdri = typeof sky.hdri === 'string' && IMAGE_ID.test(sky.hdri) ? sky.hdri : null;
+    out.sky.hdriName = out.sky.hdri && typeof sky.hdriName === 'string' ? sky.hdriName.slice(0, 80) : '';
+    out.sky.mode = SKY_MODES.indexOf(sky.mode) >= 0 && (sky.mode !== 'hdri' || out.sky.hdri) ? sky.mode : 'studio';
+    Object.keys(SKY).forEach(function (key) { out.sky[key] = clampField(SKY[key], sky[key]); });
+    out.sky.background = sky.background !== false;
+    var fog = part(raw, 'fog');
+    out.fog.on = fog.on === true;
+    out.fog.distance = clampField(FOG.distance, fog.distance);
     return out;
   }
 
@@ -116,6 +142,30 @@
     };
   }
 
+  // Cách mỗi bầu trời đổi ánh sáng: sky = thông số của bầu trời vật lý (Sky của three.js; null = không dùng), sun / ambient /
+  // env nhân độ mạnh của nắng, ánh sáng nền, phản chiếu; shadowRadius độ nhòe của bóng (trời u ám bóng mềm).
+  var SKY_LOOKS = {
+    studio: { sky: null, sun: 1, ambient: 1, env: 1, shadowRadius: 2 },
+    clear: { sky: { turbidity: 2, rayleigh: 1, mieCoefficient: 0.005, mieDirectionalG: 0.8, cloudCoverage: 0.15, cloudDensity: 0.4, showSunDisc: 1 },
+      sun: 1, ambient: 0.7, env: 1, shadowRadius: 2 },
+    sunset: { sky: { turbidity: 8, rayleigh: 2.5, mieCoefficient: 0.01, mieDirectionalG: 0.85, cloudCoverage: 0.3, cloudDensity: 0.5, showSunDisc: 1 },
+      sun: 1, ambient: 0.7, env: 1, shadowRadius: 3 },
+    overcast: { sky: { turbidity: 12, rayleigh: 0.6, mieCoefficient: 0.02, mieDirectionalG: 0.6, cloudCoverage: 0.95, cloudDensity: 0.9, showSunDisc: 0 },
+      sun: 0.15, ambient: 1.3, env: 1.2, shadowRadius: 10 },
+    hdri: { sky: null, sun: 1, ambient: 0.35, env: 1, shadowRadius: 2 }
+  };
+  function skyLook(mode) {
+    return SKY_LOOKS[mode] || SKY_LOOKS.studio;
+  }
+
+  // Giờ mặt trời còn cao khoảng 6° buổi chiều (cho bầu trời Chiều tà), theo bước 15 phút; không lặn trong ngày thì 18 giờ.
+  function sunsetHour(lat, lon, tz, month, day) {
+    for (var h = 12; h <= 23.75; h += 0.25) {
+      if (solarPosition(lat, lon, tz, month, day, h).elevation < 6) return Math.max(12, h - 0.25);
+    }
+    return 18;
+  }
+
   // Hướng gần nhất trong 8 hướng (tiếng Việt).
   var COMPASS = ['Bắc', 'Đông Bắc', 'Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc'];
   function compass(azimuth) {
@@ -158,7 +208,7 @@
   }
 
   return {
-    SUN: SUN, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
-    sunVector: sunVector, angles: angles, sunLook: sunLook, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
+    SUN: SUN, SKY: SKY, FOG: FOG, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });

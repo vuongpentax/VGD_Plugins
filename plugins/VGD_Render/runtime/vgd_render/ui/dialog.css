@@ -524,3 +524,8 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .render-sync{align-self:center;padding:2px 8px;border-radius:8px;background:var(--vgd-surface);color:var(--vgd-muted);font-size:11px}
 .render-sync[hidden]{display:none}
 body.mode-render .status:empty::before{content:"Render: chuột giữa kéo để xoay quanh điểm, chuột phải kéo để nhìn quanh, W A S D Q E để di chuyển, F8 cho góc 2 điểm tụ."}
+.rd-sky-modes{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.rd-sky-modes button{padding:2px 8px;font-size:11px}
+.rd-sky-modes button[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.rd-hdri-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--vgd-muted)}
+.rd-row .vgd-switch{margin-left:auto}

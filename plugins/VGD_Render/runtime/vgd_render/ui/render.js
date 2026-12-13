@@ -22,11 +22,22 @@
   let speedTimer = null;
   let lastFrame = 0;
   let sun = null;
+  // Màu sương theo bầu trời (sRGB), Phòng chụp theo màu nền.
+  const FOG_COLORS = { clear: 0xc4d2e0, sunset: 0xd9c2ad, overcast: 0xb5bac0, hdri: 0xc8cdd2 };
   let hemi = null; // ánh sáng nền (trời / đất), mạnh yếu theo độ cao mặt trời
   // Môi trường (tab Môi trường, anim/render_env.js, từ 0.20.0-beta.12): thiết lập lưu trong model (Ruby giữ bản gốc), vị
   // trí địa lý và giờ đổ bóng của SketchUp (chỉ đọc). local: bản đang chỉnh chưa được Ruby xác nhận (như mats.local).
   const env = { settings: null, geo: null, sketchup: null, loaded: false, seq: 0, pending: null, local: null, sun: null };
   const sunDir = new THREE.Vector3(0.55, 1, 0.75).normalize(); // hướng tới mặt trời (khung render)
+  // Bầu trời (từ 0.20.0-beta.13): studioMap = môi trường Phòng chụp (RoomEnvironment, như trước); sky = bầu trời vật lý vẽ
+  // vào cube map (nền) rồi lọc PMREM (ánh sáng, phản chiếu), dựng lại khi mặt trời / chế độ đổi (key). hdri: ảnh HDRI theo
+  // mã: urls (data URL, để gửi Ruby lưu), parts (đang nhận từng đoạn), textures, requested.
+  let studioMap = null;
+  let pmrem = null;
+  const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
+  const hdri = { urls: {}, parts: {}, textures: {}, requested: {}, loading: {}, failed: {}, sent: {} }; // sent: Ruby đã có ảnh
+  const hdriLib = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, getting: null, parts: '' };
+  let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
   let modelRoot = null;
   let bounds = null;
   let sketchupCamera = null;
@@ -75,12 +86,19 @@
       '<span class="rd-value"><input type="text" id="rd-' + key + '-num" data-key="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + unit + '</span></span></label>';
   }
 
-  // Hàng thanh kéo của bảng Môi trường (giới hạn theo VGDRenderEnv.SUN).
-  function envSlider(key, label, tip) {
-    const range = VGDRenderEnv.SUN[key];
+  // Hàng thanh kéo của bảng Môi trường; group sun / sky / fog, giới hạn theo VGDRenderEnv.SUN / SKY / FOG.
+  function envSlider(group, key, label, tip, unit) {
+    const range = VGDRenderEnv[group.toUpperCase()][key];
+    const id = 'rd-' + group + '-' + key;
+    const data = ' data-group="' + group + '" data-env="' + key + '"';
     return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
-      '<span class="rd-slider"><input type="range" id="rd-sun-' + key + '" data-sun="' + key + '" min="' + range[0] + '" max="' + range[1] + '" step="' + range[2] + '" aria-label="' + label + '">' +
-      '<span class="rd-value"><input type="text" id="rd-sun-' + key + '-num" data-sun="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)"></span></span></label>';
+      '<span class="rd-slider"><input type="range" id="' + id + '"' + data + ' min="' + range[0] + '" max="' + range[1] + '" step="' + range[2] + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="' + id + '-num"' + data + ' inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
+  }
+
+  function envSwitch(id, label, tip) {
+    return '<div class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<button type="button" id="' + id + '" class="vgd-switch" role="switch" aria-checked="false" aria-label="' + label + '"></button></div>';
   }
 
   // Bố cục kiểu D5: thanh công cụ trên cùng, khung render chiếm phần lớn, bảng thuộc tính bên phải (tab Camera).
@@ -196,11 +214,32 @@
       '<button type="button" id="rd-sun-follow" aria-pressed="true" title="Theo ngày giờ trong cửa sổ Shadows của SketchUp (đổi trong SketchUp thì khung render đổi theo)">Theo SketchUp</button>' +
       '<button type="button" id="rd-sun-custom" aria-pressed="false" title="Tự đặt ngày giờ cho khung render, không đổi Shadows của SketchUp">Tự chỉnh</button>' +
       '</span></div>' +
-      envSlider('month', 'Tháng', 'Tháng trong năm') + envSlider('day', 'Ngày', 'Ngày trong tháng') +
-      envSlider('hour', 'Giờ', 'Giờ đồng hồ tại vị trí của model (múi giờ trong Geo-location)') +
-      envSlider('intensity', 'Độ sáng', 'Độ sáng của nắng (1 là mặc định)') +
+      envSlider('sun', 'month', 'Tháng', 'Tháng trong năm') + envSlider('sun', 'day', 'Ngày', 'Ngày trong tháng') +
+      envSlider('sun', 'hour', 'Giờ', 'Giờ đồng hồ tại vị trí của model (múi giờ trong Geo-location)') +
+      envSlider('sun', 'intensity', 'Độ sáng', 'Độ sáng của nắng (1 là mặc định)') +
       '<p id="rd-sun-info" class="rd-hint"></p>' +
       '<p id="rd-geo-info" class="rd-hint"></p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Bầu trời</span>' +
+      '<div class="rd-sky-modes" id="rd-sky-modes" role="group" aria-label="Bầu trời">' +
+      VGDRenderEnv.SKY_MODES.map((m) => '<button type="button" data-sky="' + m + '" aria-pressed="false">' + VGDRenderEnv.SKY_LABELS[m] + '</button>').join('') +
+      '</div>' +
+      '<p id="rd-sky-hint" class="rd-hint"></p>' +
+      envSlider('sky', 'strength', 'Độ sáng', 'Độ sáng của bầu trời: ánh sáng nền và phản chiếu (1 là mặc định)') +
+      envSlider('sky', 'rotation', 'Xoay', 'Xoay ảnh HDRI quanh trục đứng', '°') +
+      envSwitch('rd-sky-bg', 'Làm nền', 'Hiện bầu trời phía sau model (tắt: nền màu trơn, vẫn giữ ánh sáng của bầu trời)') +
+      '<div class="rd-row"><span class="rd-label">Ảnh HDRI</span><span id="rd-hdri-name" class="rd-hdri-name">Chưa chọn</span>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-pick" title="Chọn file .hdr trên máy">Chọn file...</button>' +
+      '<input type="file" id="rd-hdri-file" accept=".hdr" hidden></div>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
+      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
+      '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Sương mù</span>' +
+      envSwitch('rd-fog-on', 'Bật', 'Phủ sương theo khoảng cách tới máy ảnh') +
+      envSlider('fog', 'distance', 'Tầm nhìn', 'Quá khoảng này vật gần như chìm hẳn trong sương', ' m') +
       '</div>' +
       '</div>' +
       '</aside>' +
@@ -212,7 +251,9 @@
       'rd-pages-empty', 'rd-tab-mats', 'rd-pane-mats', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
       'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
       'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status',
-      'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
+      'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
+      'rd-fog-on'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -224,9 +265,9 @@
     scene = new THREE.Scene();
     // Khung sơ đồ tắt ColorManagement (giữ màu như three.js r150), nên màu hex ở đây phải tự đổi sang tuyến tính.
     scene.background = new THREE.Color(BACKGROUND).convertSRGBToLinear();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    pmrem = new THREE.PMREMGenerator(renderer);
+    studioMap = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    scene.environment = studioMap;
     scene.environmentIntensity = 0.5;
     hemi = new THREE.HemisphereLight(new THREE.Color(0xe8f0ff).convertSRGBToLinear(), new THREE.Color(0x8a7f72).convertSRGBToLinear(), 0.8);
     sun = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -274,18 +315,32 @@
     el['rd-tab-env'].addEventListener('click', () => setTab('env'));
     el['rd-sun-follow'].addEventListener('click', () => changeSun('follow', true, true));
     el['rd-sun-custom'].addEventListener('click', () => changeSun('follow', false, true));
-    stage.querySelectorAll('#rd-pane-env input[data-sun]').forEach((input) => {
-      const key = input.dataset.sun;
+    stage.querySelectorAll('#rd-pane-env input[data-env]').forEach((input) => {
+      const key = input.dataset.env;
+      const group = input.dataset.group;
       const commit = (done) => {
         const value = key === 'hour' && input.type !== 'range' ? VGDRenderEnv.parseHour(input.value) :
           Number(String(input.value).replace(',', '.'));
-        if (isFinite(value)) changeSun(key, value, done);
-        else renderEnv();
+        if (!isFinite(value)) renderEnv();
+        else if (group === 'sun') changeSun(key, value, done);
+        else changeEnv(group, key, value, done);
       };
       input.addEventListener(input.type === 'range' ? 'input' : 'change', () => commit(input.type !== 'range'));
       if (input.type === 'range') input.addEventListener('change', () => commit(true));
       else input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
     });
+    el['rd-sky-modes'].querySelectorAll('button').forEach((button) => button.addEventListener('click', () => chooseSky(button.dataset.sky)));
+    el['rd-sky-bg'].addEventListener('click', () => changeEnv('sky', 'background', el['rd-sky-bg'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-fog-on'].addEventListener('click', () => changeEnv('fog', 'on', el['rd-fog-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-hdri-pick'].addEventListener('click', () => el['rd-hdri-file'].click());
+    el['rd-hdri-file'].addEventListener('change', () => {
+      const file = el['rd-hdri-file'].files[0];
+      el['rd-hdri-file'].value = '';
+      if (file) readHdriFile(file);
+    });
+    el['rd-hdri-search'].addEventListener('click', () => hdriSearch(0));
+    el['rd-hdri-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') hdriSearch(0); });
+    el['rd-hdri-more'].addEventListener('click', () => hdriSearch(hdriLib.page + 1));
     el['rd-mat-template'].replaceChildren(...[['', 'Theo SketchUp (chưa chỉnh)']].concat(VGDRenderMaterials.TEMPLATE_IDS.map((id) => [id, VGDRenderMaterials.label(id)])).map((pair) => {
       const option = document.createElement('option');
       option.value = pair[0];
@@ -908,7 +963,7 @@
 
   function librarySearch(page) {
     if (!hooks.librarySearch) return;
-    lib.seq += 1;
+    lib.seq = ++libSeq;
     lib.source = el['rd-lib-source'].value;
     lib.query = el['rd-lib-q'].value.trim();
     lib.page = page;
@@ -926,7 +981,7 @@
       return;
     }
     if (!hooks.libraryGet) return;
-    lib.seq += 1;
+    lib.seq = ++libSeq;
     lib.getting = { id: item.id, name: item.name, key: mats.selected };
     lib.files = [];
     lib.parts = '';
@@ -1260,15 +1315,285 @@
     const settings = envSettings();
     const r = VGDRenderEnv.resolveSun(settings, env.geo, env.sketchup);
     const look = VGDRenderEnv.sunLook(r.elevation, settings.sun.intensity);
+    const skyLook = VGDRenderEnv.skyLook(settings.sky.mode);
     env.sun = { elevation: r.elevation, azimuth: r.azimuth, month: r.month, day: r.day, hour: r.hour, follow: r.follow, look: look };
     sunDir.fromArray(r.vector).normalize();
     sun.color.setRGB(look.color[0], look.color[1], look.color[2]).convertSRGBToLinear();
-    sun.intensity = look.sun;
-    sun.visible = look.up;
-    hemi.intensity = look.ambient;
-    scene.environmentIntensity = look.env;
+    sun.intensity = look.sun * skyLook.sun;
+    sun.visible = look.up && sun.intensity > 0;
+    sun.shadow.radius = skyLook.shadowRadius;
+    hemi.intensity = look.ambient * skyLook.ambient;
+    applySky(settings, look, skyLook);
+    applyFog(settings, look);
     fitShadow();
     dirty = true;
+  }
+
+  function backgroundColor() {
+    return new THREE.Color(BACKGROUND).convertSRGBToLinear();
+  }
+
+  // Nền và môi trường (ánh sáng, phản chiếu) theo bầu trời đang chọn. HDRI chưa tải xong: tạm dùng Phòng chụp.
+  function applySky(settings, look, skyLook) {
+    const s = settings.sky;
+    let map = studioMap;
+    let bg = null;
+    let strength = look.env * skyLook.env * s.strength;
+    scene.environmentRotation.set(0, 0, 0);
+    scene.backgroundRotation.set(0, 0, 0);
+    sky.wanted = '';
+    if (skyLook.sky) {
+      sky.wanted = s.mode + '|' + sunDir.toArray().map((v) => v.toFixed(3)).join();
+      if (sky.rt && sky.key.split('|')[0] === s.mode) {
+        map = sky.rt.texture;
+        bg = sky.cube.texture;
+      }
+    } else if (s.mode === 'hdri') {
+      const tex = hdriTexture(s.hdri);
+      if (tex) {
+        map = tex;
+        bg = tex;
+        strength = s.strength; // HDRI đã có sáng tối riêng: không theo giờ
+        const rot = s.rotation * Math.PI / 180;
+        scene.environmentRotation.set(0, rot, 0);
+        scene.backgroundRotation.set(0, rot, 0);
+      }
+    }
+    scene.environment = map;
+    scene.environmentIntensity = strength;
+    scene.background = bg && s.background ? bg : backgroundColor();
+    scene.backgroundIntensity = s.mode === 'hdri' ? s.strength : 1;
+  }
+
+  // Dựng lại bầu trời vật lý khi cần (gọi trong vòng vẽ, không dựng nhiều lần trong một khung).
+  function updateSkyMaps() {
+    if (!sky.wanted || sky.wanted === sky.key) return;
+    const settings = envSettings();
+    const params = VGDRenderEnv.skyLook(settings.sky.mode).sky;
+    if (!params) return;
+    if (!sky.mesh) {
+      sky.mesh = new THREE.Sky();
+      sky.mesh.scale.setScalar(400);
+      sky.scene = new THREE.Scene();
+      sky.scene.add(sky.mesh);
+      sky.cube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+      sky.camera = new THREE.CubeCamera(1, 1000, sky.cube);
+    }
+    const u = sky.mesh.material.uniforms;
+    Object.keys(params).forEach((key) => { if (u[key]) u[key].value = params[key]; });
+    u.sunPosition.value.copy(sunDir);
+    sky.camera.update(renderer, sky.scene);
+    const old = sky.rt;
+    sky.rt = pmrem.fromCubemap(sky.cube.texture);
+    if (old) old.dispose();
+    sky.key = sky.wanted;
+    applyEnv();
+  }
+
+  // Sương mù kiểu hàm mũ bình phương: ở tầm nhìn d, vật chìm 95% (mật độ = căn 3 / d). Màu theo nền, tối dần ban đêm.
+  function applyFog(settings, look) {
+    if (!settings.fog.on) {
+      scene.fog = null;
+      return;
+    }
+    const color = new THREE.Color(FOG_COLORS[settings.sky.mode] || BACKGROUND).convertSRGBToLinear().multiplyScalar(0.15 + 0.85 * look.ambient / 0.8);
+    if (!scene.fog) scene.fog = new THREE.FogExp2(color, 1);
+    scene.fog.color.copy(color);
+    scene.fog.density = Math.sqrt(3) / settings.fog.distance;
+  }
+
+  // Sửa một thông số bầu trời / sương mù (group sky | fog). done: lưu; không thì chỉ xem trước.
+  function changeEnv(group, key, value, done) {
+    const next = envSettings();
+    next[group][key] = value;
+    commitEnv(next, done);
+  }
+
+  function commitEnv(next, done) {
+    env.local = VGDRenderEnv.normalize(next);
+    applyEnv();
+    renderEnv();
+    if (!done || !hooks.saveEnv) return;
+    env.seq += 1;
+    env.pending = env.seq;
+    const id = env.local.sky.hdri;
+    if (id && hdri.urls[id] && !hdri.sent[id] && hooks.uploadImage) { // ảnh mới: gửi trước lần lưu
+      hooks.uploadImage(id, hdri.urls[id]);
+      hdri.sent[id] = true;
+    }
+    hooks.saveEnv(env.local, env.seq);
+  }
+
+  // Chọn bầu trời. HDRI chưa có ảnh: chỉ nhắc chọn ảnh. Chiều tà khi mặt trời còn cao: tự chỉnh giờ về lúc mặt trời thấp.
+  function chooseSky(mode) {
+    const next = envSettings();
+    if (mode === 'hdri' && !next.sky.hdri) {
+      el['rd-sky-hint'].textContent = 'Chọn file .hdr hoặc một ảnh trong thư viện bên dưới.';
+      return;
+    }
+    next.sky.mode = mode;
+    if (mode === 'sunset' && env.sun && env.sun.elevation > 12) {
+      const g = env.geo || {};
+      next.sun.follow = false;
+      next.sun.month = env.sun.month;
+      next.sun.day = env.sun.day;
+      next.sun.hour = VGDRenderEnv.sunsetHour(g.lat || 0, g.lon || 0, g.tz || 0, env.sun.month, env.sun.day);
+    }
+    commitEnv(next, true);
+  }
+
+  // ---- Ảnh HDRI: texture theo mã (đọc data URL bằng HDRLoader). Chưa có thì xin Ruby (ảnh đã lưu trong model).
+  function hdriTexture(id) {
+    if (!id) return null;
+    if (hdri.textures[id]) return hdri.textures[id];
+    if (hdri.urls[id]) loadHdri(id);
+    else if (!hdri.requested[id] && !hdri.failed[id] && hooks.requestHdri) {
+      hdri.requested[id] = true;
+      hooks.requestHdri(id);
+    }
+    return null;
+  }
+
+  function loadHdri(id) {
+    if (hdri.loading[id] || hdri.failed[id]) return;
+    hdri.loading[id] = true;
+    new THREE.HDRLoader().load(hdri.urls[id], (tex) => {
+      delete hdri.loading[id];
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      hdri.textures[id] = tex;
+      Object.keys(hdri.textures).forEach((other) => { // chỉ giữ ảnh đang dùng (ảnh HDR chiếm nhiều bộ nhớ)
+        if (other !== id && other !== envSettings().sky.hdri) {
+          hdri.textures[other].dispose();
+          delete hdri.textures[other];
+        }
+      });
+      applyEnv();
+      renderEnv();
+    }, undefined, () => {
+      delete hdri.loading[id];
+      hdri.failed[id] = true;
+      setMsg('Không đọc được ảnh HDRI (cần file .hdr dạng Radiance).', true);
+      renderEnv();
+    });
+  }
+
+  // Ảnh HDRI mới (file trên máy hoặc tải từ thư viện): đọc, đặt mã mới, dùng ngay và lưu (ảnh gửi Ruby trước).
+  function useHdri(url, name) {
+    const match = /^data:[^;,]*;base64,/.exec(url);
+    if (!match) {
+      setMsg('Không đọc được ảnh HDRI.', true);
+      return;
+    }
+    const fixed = 'data:image/vnd.radiance;base64,' + url.slice(match[0].length);
+    if (!/^data:image\/vnd\.radiance;base64,Iz9/.test(fixed)) {
+      setMsg('File này không phải ảnh HDR (Radiance .hdr).', true);
+      return;
+    }
+    const id = 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    hdri.urls[id] = fixed;
+    const next = envSettings();
+    next.sky.mode = 'hdri';
+    next.sky.hdri = id;
+    next.sky.hdriName = String(name || 'HDRI').slice(0, 80);
+    commitEnv(next, true);
+  }
+
+  function readHdriFile(file) {
+    if (!/\.hdr$/i.test(file.name)) {
+      setMsg('Chọn file .hdr (ảnh HDR dạng Radiance).', true);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => useHdri(String(reader.result), file.name.replace(/\.hdr$/i, ''));
+    reader.onerror = () => setMsg('Không đọc được file ' + file.name + '.', true);
+    reader.readAsDataURL(file);
+  }
+
+  // ---- Thư viện HDRI (Poly Haven, CC0): tìm và tải như thư viện vật liệu (nguồn polyhaven_hdri).
+  function hdriSearch(page) {
+    if (!hooks.librarySearch) return;
+    hdriLib.seq = ++libSeq;
+    hdriLib.query = el['rd-hdri-q'].value.trim();
+    hdriLib.page = page;
+    if (!page) hdriLib.items = [];
+    hdriLib.busy = true;
+    hdriLib.getting = null;
+    el['rd-hdri-status'].textContent = 'Đang tìm trên Poly Haven...';
+    renderHdriLibrary();
+    hooks.librarySearch({ seq: hdriLib.seq, source: 'polyhaven_hdri', query: hdriLib.query, page: page });
+  }
+
+  function hdriGet(item) {
+    if (!hooks.libraryGet) return;
+    hdriLib.seq = ++libSeq;
+    hdriLib.getting = { id: item.id, name: item.name };
+    hdriLib.parts = '';
+    el['rd-hdri-status'].textContent = 'Đang tải ' + item.name + ' (Poly Haven)...';
+    renderHdriLibrary();
+    hooks.libraryGet({ seq: hdriLib.seq, source: 'polyhaven_hdri', id: item.id, zip: null });
+  }
+
+  function renderHdriLibrary() {
+    const list = el['rd-hdri-list'];
+    list.textContent = '';
+    hdriLib.items.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-lib-item';
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-lib-thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      if (/^https:\/\//.test(item.thumb || '')) thumb.src = item.thumb;
+      const name = document.createElement('span');
+      name.className = 'rd-lib-name';
+      name.textContent = item.name;
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rd-reset rd-lib-use';
+      use.textContent = hdriLib.getting && hdriLib.getting.id === item.id ? 'Đang tải...' : 'Dùng';
+      use.disabled = !!hdriLib.getting;
+      use.title = 'Tải ảnh HDRI ' + item.name + ' và dùng làm bầu trời';
+      use.addEventListener('click', () => hdriGet(item));
+      li.appendChild(thumb);
+      li.appendChild(name);
+      li.appendChild(use);
+      list.appendChild(li);
+    });
+    el['rd-hdri-more'].hidden = !hdriLib.more || hdriLib.busy;
+    el['rd-hdri-search'].disabled = hdriLib.busy;
+  }
+
+  function onHdriLibrary(d) {
+    hdriLib.busy = false;
+    if (d.error) {
+      hdriLib.more = false;
+      el['rd-hdri-status'].textContent = String(d.error);
+    } else {
+      const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
+        .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || '') }));
+      hdriLib.items = hdriLib.items.concat(items);
+      hdriLib.more = !!d.more;
+      el['rd-hdri-status'].textContent = hdriLib.items.length ? hdriLib.items.length + ' ảnh HDRI từ Poly Haven (CC0).' : 'Không tìm thấy ảnh HDRI nào.';
+    }
+    renderHdriLibrary();
+  }
+
+  function onHdriLibraryFile(d) {
+    const getting = hdriLib.getting;
+    if (d.error) {
+      hdriLib.getting = null;
+      el['rd-hdri-status'].textContent = String(d.error).replace('vật liệu', 'ảnh HDRI');
+      renderHdriLibrary();
+      return;
+    }
+    hdriLib.parts += typeof d.data === 'string' ? d.data : '';
+    if (!d.done) return;
+    const url = hdriLib.parts;
+    hdriLib.parts = '';
+    hdriLib.getting = null;
+    el['rd-hdri-status'].textContent = 'Đã tải ' + getting.name + '.';
+    renderHdriLibrary();
+    useHdri(url, getting.name + ' (Poly Haven, CC0)');
   }
 
   // Sửa một thông số mặt trời. done: lưu (nhả thanh kéo, nhập số, bấm nút); không thì chỉ xem trước.
@@ -1299,11 +1624,24 @@
     el['rd-sun-custom'].setAttribute('aria-pressed', follow ? 'false' : 'true');
     const shown = { month: s.month || settings.sun.month, day: s.day || settings.sun.day,
       hour: typeof s.hour === 'number' ? s.hour : settings.sun.hour, intensity: settings.sun.intensity };
-    stage.querySelectorAll('#rd-pane-env input[data-sun]').forEach((input) => {
-      const key = input.dataset.sun;
+    stage.querySelectorAll('#rd-pane-env input[data-env]').forEach((input) => {
+      const key = input.dataset.env;
+      const value = input.dataset.group === 'sun' ? shown[key] : settings[input.dataset.group][key];
       if (document.activeElement === input && input.type !== 'range') return;
-      input.value = input.type === 'range' ? shown[key] : (key === 'hour' ? VGDRenderEnv.hourText(shown[key]) : numberText(shown[key]));
+      input.value = input.type === 'range' ? value : (key === 'hour' ? VGDRenderEnv.hourText(value) : numberText(value));
     });
+    const sk = settings.sky;
+    el['rd-sky-modes'].querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', button.dataset.sky === sk.mode ? 'true' : 'false'));
+    el['rd-sky-bg'].setAttribute('aria-checked', sk.background ? 'true' : 'false');
+    el['rd-fog-on'].setAttribute('aria-checked', settings.fog.on ? 'true' : 'false');
+    el['rd-hdri-name'].textContent = sk.hdri ? sk.hdriName || 'Ảnh HDRI' : 'Chưa chọn';
+    el['rd-hdri-name'].title = el['rd-hdri-name'].textContent;
+    stage.querySelector('#rd-sky-rotation').disabled = stage.querySelector('#rd-sky-rotation-num').disabled = sk.mode !== 'hdri';
+    stage.querySelector('#rd-fog-distance').disabled = stage.querySelector('#rd-fog-distance-num').disabled = !settings.fog.on;
+    el['rd-sky-hint'].textContent = sk.mode === 'hdri' && sk.hdri && !hdri.textures[sk.hdri] ?
+      (hdri.failed[sk.hdri] ? 'Không đọc được ảnh HDRI này, đang dùng Phòng chụp.' : 'Đang nạp ảnh HDRI...') :
+      sk.mode === 'sunset' ? 'Bầu trời chiều ấm và mờ. Mặt trời theo giờ đặt ở thẻ Mặt trời.' :
+      sk.mode === 'overcast' ? 'Trời nhiều mây: nắng yếu, bóng mềm.' : '';
     const geo = env.geo;
     if (typeof s.elevation === 'number') {
       el['rd-sun-info'].textContent = s.elevation > -2 ?
@@ -1607,6 +1945,7 @@
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
     lastFrame = now;
     if (active && dt) nav.update(dt);
+    if (active) updateSkyMaps();
     if (!active || !dirty) return;
     dirty = false;
     renderer.render(scene, camera);
@@ -1735,6 +2074,26 @@
       renderEnv();
       if (d.error) setMsg(d.error, true);
     },
+    // Ảnh HDRI đã lưu trong model, từng đoạn: {id, data, done} | {id, error}.
+    onEnvHdri: function (data) {
+      const d = data || {};
+      const id = String(d.id);
+      if (!VGDRenderEnv.IMAGE_ID.test(id)) return;
+      if (d.error) {
+        hdri.failed[id] = true;
+        delete hdri.parts[id];
+        renderEnv();
+        return;
+      }
+      if (typeof d.data !== 'string') return;
+      hdri.parts[id] = (hdri.parts[id] || '') + d.data;
+      if (!d.done) return;
+      hdri.urls[id] = hdri.parts[id];
+      hdri.sent[id] = true;
+      delete hdri.parts[id];
+      delete hdri.requested[id];
+      applyEnv();
+    },
     // Vật liệu từ Ruby: {materials, settings, seq?, error?}. Gửi sau mỗi lần nạp model, lưu, hoàn tác trong SketchUp.
     onMaterials: function (data) {
       const d = data || {};
@@ -1782,6 +2141,7 @@
     // Kết quả tìm thư viện: {seq, source, items [{id, name, thumb, zip?}], more} hoặc {seq, error}.
     onLibrary: function (data) {
       const d = data || {};
+      if (stage && d.seq === hdriLib.seq) return onHdriLibrary(d);
       if (d.seq !== lib.seq || !stage) return;
       lib.busy = false;
       if (d.error) {
@@ -1801,6 +2161,7 @@
     // vật liệu đã chọn lúc bấm Gán (nhận ô theo tên file).
     onLibraryFile: function (data) {
       const d = data || {};
+      if (stage && hdriLib.getting && d.seq === hdriLib.seq) return onHdriLibraryFile(d);
       if (d.seq !== lib.seq || !lib.getting || !stage) return;
       const getting = lib.getting;
       if (d.error) {
@@ -1881,6 +2242,11 @@
         materials: materialsDebug(),
         env: { loaded: env.loaded, settings: envSettings(), sun: env.sun, dir: sunDir.toArray(), sunIntensity: sun.intensity,
           sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: scene.environmentIntensity, pending: env.pending,
+          sky: { key: sky.key, wanted: sky.wanted, envIsSky: !!(sky.rt && scene.environment === sky.rt.texture), envIsStudio: scene.environment === studioMap,
+            background: scene.background && scene.background.isColor ? 'color' : scene.background ? 'texture' : null,
+            rotation: scene.environmentRotation.y, shadowRadius: sun.shadow.radius },
+          hdri: { textures: Object.keys(hdri.textures), urls: Object.keys(hdri.urls), sent: Object.keys(hdri.sent), failed: Object.keys(hdri.failed) },
+          fog: scene.fog ? { density: scene.fog.density } : null,
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) }
       };
     },

@@ -1,8 +1,10 @@
 # encoding: UTF-8
 require 'json'
 # Môi trường của chế độ Render (giai đoạn 3 kế hoạch VGD Render, như Environment của D5): mặt trời theo ngày, giờ và
-# vị trí địa lý của model. Thiết lập ghi vào thuộc tính model (mục VGD_Render, khóa render_env, chuỗi JSON) trong MỘT
-# thao tác (Ctrl+Z được), chỉ khi người dùng chỉnh. Không sửa Shadows hay Geo-location của SketchUp (chỉ đọc).
+# vị trí địa lý của model; bầu trời dựng sẵn hoặc ảnh HDRI, sương mù (từ 0.20.0-beta.13). Thiết lập ghi vào thuộc tính
+# model (mục VGD_Render, khóa render_env, chuỗi JSON) trong MỘT thao tác (Ctrl+Z được), chỉ khi người dùng chỉnh. Ảnh
+# HDRI đang dùng lưu ở mục VGD_RenderEnvImages (khóa = mã ảnh, data URL), chỉ giữ ảnh đang dùng. Không sửa Shadows
+# hay Geo-location của SketchUp (chỉ đọc).
 # Giới hạn phải khớp anim/render_env.js (dữ liệu chung: dev/render_env_cases.json).
 module VGD
   module Render
@@ -17,20 +19,53 @@ module VGD
         'hour' => [0, 24, 0.25, 15],
         'intensity' => [0, 5, 0.05, 1]
       }.freeze
+      SKY_MODES = %w[studio clear sunset overcast hdri].freeze
+      SKY = { 'rotation' => [0, 360, 1, 0], 'strength' => [0, 3, 0.05, 1] }.freeze
+      FOG = { 'distance' => [5, 5000, 5, 300] }.freeze
       DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].freeze
+      IMAGE_DICT = 'VGD_RenderEnvImages'.freeze
+      IMAGE_ID = /\Ai[a-z0-9]{1,24}\z/.freeze
+      # Ảnh HDR (Radiance) dạng data URL; dữ liệu bắt đầu bằng "#?R" (base64 "Iz9").
+      HDR_PATTERN = %r{\Adata:image/vnd\.radiance;base64,Iz9[A-Za-z0-9+/=]*\z}.freeze
+      HDR_MAX_BYTES = 40_000_000
 
       def defaults
-        { 'sun' => { 'follow' => true }.merge(SUN.transform_values { |range| range[3] }) }
+        {
+          'sun' => { 'follow' => true }.merge(SUN.transform_values { |range| range[3] }),
+          'sky' => { 'mode' => 'studio', 'hdri' => nil, 'hdriName' => '' }.merge(SKY.transform_values { |range| range[3] }).merge('background' => true),
+          'fog' => { 'on' => false, 'distance' => FOG['distance'][3] }
+        }
       end
 
       # Thiết lập hợp lệ từ dữ liệu bất kỳ: giá trị sai về mặc định, ngày quá số ngày của tháng về ngày cuối tháng.
       def clean(raw)
         out = defaults
-        sun = raw.is_a?(Hash) && raw['sun'].is_a?(Hash) ? raw['sun'] : {}
+        sun = part(raw, 'sun')
         out['sun']['follow'] = sun['follow'] != false
         SUN.each { |key, range| out['sun'][key] = clamp(range, sun[key]) }
         out['sun']['day'] = [out['sun']['day'], DAYS[out['sun']['month'] - 1]].min
+        sky = part(raw, 'sky')
+        hdri = sky['hdri'].is_a?(String) && sky['hdri'].match?(IMAGE_ID) ? sky['hdri'] : nil
+        out['sky']['hdri'] = hdri
+        out['sky']['hdriName'] = hdri && sky['hdriName'].is_a?(String) ? sky['hdriName'][0, 80] : ''
+        out['sky']['mode'] = SKY_MODES.include?(sky['mode']) && (sky['mode'] != 'hdri' || hdri) ? sky['mode'] : 'studio'
+        SKY.each { |key, range| out['sky'][key] = clamp(range, sky[key]) }
+        out['sky']['background'] = sky['background'] != false
+        fog = part(raw, 'fog')
+        out['fog']['on'] = fog['on'] == true
+        out['fog']['distance'] = clamp(FOG['distance'], fog['distance'])
         out
+      end
+
+      # Ảnh HDRI đã lưu (data URL) theo mã, nil nếu không có / sai khuôn.
+      def hdri(model, id)
+        return nil unless id.is_a?(String) && id.match?(IMAGE_ID)
+        url = model.get_attribute(IMAGE_DICT, id)
+        hdr_url?(url) ? url : nil
+      end
+
+      def hdr_url?(url)
+        url.is_a?(String) && url.bytesize <= HDR_MAX_BYTES && url.match?(HDR_PATTERN)
       end
 
       def read(model)
@@ -42,8 +77,14 @@ module VGD
       end
 
       # Ghi thiết lập (đã làm sạch) trong một thao tác; lỗi thì hủy thao tác và báo lên. Bằng mặc định thì xóa thuộc tính.
-      def write(model, settings)
+      # uploads {mã => data URL}: ảnh HDRI mới gửi lên; ảnh đang dùng phải có trong uploads hoặc đã có trong model.
+      # Ảnh HDRI không còn dùng bị xóa trong cùng thao tác.
+      def write(model, settings, uploads = {})
         data = clean(settings)
+        id = data['sky']['hdri']
+        fresh = id && uploads[id]
+        raise ArgumentError, 'Ảnh HDRI không hợp lệ (cần file .hdr).' if fresh && !hdr_url?(fresh)
+        raise ArgumentError, 'Thiếu ảnh HDRI, hãy chọn lại ảnh.' if id && !fresh && !hdri(model, id)
         model.start_operation('VGD Render: môi trường', true)
         begin
           if data == defaults
@@ -51,6 +92,9 @@ module VGD
           else
             model.set_attribute(ModelIO::DICT, KEY, JSON.generate(data))
           end
+          model.set_attribute(IMAGE_DICT, id, fresh) if fresh
+          dict = model.attribute_dictionary(IMAGE_DICT)
+          (dict ? dict.keys : []).each { |key| model.delete_attribute(IMAGE_DICT, key) unless key == id }
           model.commit_operation
         rescue StandardError
           model.abort_operation
@@ -89,6 +133,10 @@ module VGD
       end
 
       private
+
+      def part(raw, key)
+        raw.is_a?(Hash) && raw[key].is_a?(Hash) ? raw[key] : {}
+      end
 
       def clamp(range, value)
         return range[3] unless value.is_a?(Numeric) && value.to_f.finite?

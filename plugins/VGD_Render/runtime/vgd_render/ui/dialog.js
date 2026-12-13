@@ -6863,6 +6863,7 @@
           libraryGet: function (data) { send('render_library_get', data); },
           requestEnv: function () { send('render_env', {}); },
           saveEnv: function (settings, seq) { send('render_env_save', { settings: settings, seq: seq }); },
+          requestHdri: function (id) { send('render_env_hdri', { id: id }); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
@@ -6929,6 +6930,8 @@
     renderEnv = { settings: data.settings, geo: data.geo, sketchup: data.sketchup };
     if (window.VGDRender) window.VGDRender.onEnv(data);
   };
+  window.VGD.onRenderEnvHdri = function (data) { if (window.VGDRender) window.VGDRender.onEnvHdri(data); };
+
   window.VGD.onRenderCamera = function (cam) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onCamera(cam); };
   // Nút Đồng bộ trên toolbar SketchUp khi cửa sổ đang đóng / đang ở sơ đồ: vào thẳng chế độ Render.
   window.VGD.onOpenRender = function () { setRenderMode(true); };

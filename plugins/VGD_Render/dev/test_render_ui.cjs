@@ -532,6 +532,74 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         ev.sunIntensity === 2.5);
   await page.locator('#rd-sun-follow').click();
   check('bấm Theo SketchUp: lưu follow', (await page.evaluate(() => JSON.parse(window.__calls.filter((x) => x.name === 'render_env_save').pop().args[0]).settings.sun.follow)) === true);
+
+  // ---- Bầu trời và sương mù (0.20.0-beta.13): trời dựng sẵn, ảnh HDRI (file, thư viện, lấy lại từ model), sương mù.
+  const last = (name) => page.evaluate((n) => { const c = window.__calls.filter((x) => x.name === n).pop(); return c ? JSON.parse(c.args[0]) : null; }, name);
+  await page.locator('#rd-sky-modes button[data-sky="clear"]').click();
+  await page.waitForTimeout(300);
+  ev = (await state(page)).env;
+  check('Trời quang: lưu, dựng bầu trời làm môi trường và nền', (await last('render_env_save')).settings.sky.mode === 'clear' &&
+        ev.sky.envIsSky && ev.sky.key.startsWith('clear|') && ev.sky.background === 'texture' &&
+        (await page.locator('#rd-sky-modes button[data-sky="clear"]').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-sky-modes button[data-sky="overcast"]').click();
+  await page.waitForTimeout(300);
+  ev = (await state(page)).env;
+  check('U ám: nắng yếu, bóng mềm, dựng lại bầu trời', ev.sky.key.startsWith('overcast|') && ev.sky.shadowRadius === 10 && ev.sunIntensity < 1);
+  let saves = await calls(page, 'render_env_save');
+  await page.locator('#rd-sky-modes button[data-sky="hdri"]').click();
+  check('Ảnh HDRI khi chưa có ảnh: chỉ nhắc chọn ảnh, không lưu', (await calls(page, 'render_env_save')) === saves &&
+        (await page.locator('#rd-sky-hint').textContent()).includes('.hdr'));
+  // Ảnh .hdr nhỏ hợp lệ (Radiance, 4 x 2 điểm ảnh, không nén).
+  const hdrBytes = Buffer.concat([Buffer.from('#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 4\n', 'latin1'), Buffer.from(new Array(8).fill([128, 128, 160, 129]).flat())]);
+  await page.locator('#rd-hdri-file').setInputFiles({ name: 'studio.hdr', mimeType: 'application/octet-stream', buffer: hdrBytes });
+  await page.waitForTimeout(500);
+  ev = (await state(page)).env;
+  let envSave2 = await last('render_env_save');
+  const hdriId = envSave2.settings.sky.hdri;
+  const hdrParts = await page.evaluate((id) => window.__calls.filter((x) => x.name === 'render_image_part').map((c) => JSON.parse(c.args[0])).filter((d) => d.id === id), hdriId);
+  check('chọn file .hdr: gửi ảnh trước rồi lưu, dùng làm môi trường và nền', envSave2.settings.sky.mode === 'hdri' && /^i[a-z0-9]+$/.test(hdriId) &&
+        envSave2.settings.sky.hdriName === 'studio' && hdrParts.length > 0 && hdrParts[hdrParts.length - 1].done &&
+        hdrParts.map((d) => d.data).join('').startsWith('data:image/vnd.radiance;base64,Iz9') &&
+        ev.hdri.textures.includes(hdriId) && !ev.sky.envIsSky && !ev.sky.envIsStudio && ev.sky.background === 'texture' &&
+        (await page.locator('#rd-hdri-name').textContent()) === 'studio');
+  await page.locator('#rd-sky-rotation-num').fill('90');
+  await page.locator('#rd-sky-rotation-num').press('Enter');
+  ev = (await state(page)).env;
+  check('xoay HDRI 90°: xoay môi trường, lưu', Math.abs(ev.sky.rotation - Math.PI / 2) < 1e-6 && (await last('render_env_save')).settings.sky.rotation === 90);
+  await page.locator('#rd-sky-bg').click();
+  check('tắt Làm nền: nền màu trơn, vẫn giữ ánh sáng HDRI', (await state(page)).env.sky.background === 'color' &&
+        (await last('render_env_save')).settings.sky.background === false);
+  saves = await calls(page, 'render_image_part');
+  await page.locator('#rd-sky-bg').click();
+  check('lưu lại cùng ảnh: không gửi ảnh lần nữa', (await calls(page, 'render_image_part')) === saves);
+  await page.locator('#rd-hdri-q').fill('sky');
+  await page.locator('#rd-hdri-search').click();
+  const hs = await last('render_library_search');
+  check('tìm HDRI: nguồn polyhaven_hdri', hs.source === 'polyhaven_hdri' && hs.query === 'sky');
+  await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq, source: 'polyhaven_hdri', items: [{ id: 'sky_a', name: 'Sky A', thumb: '' }], more: false }), hs.seq);
+  await page.locator('#rd-hdri-list button').first().click();
+  const hg = await last('render_library_get');
+  const hdrUrl = 'data:image/vnd.radiance;base64,' + hdrBytes.toString('base64');
+  await page.evaluate((d) => VGD.onRenderLibraryFile({ seq: d.seq, index: 0, count: 1, name: 'sky_a_1k.hdr', data: d.url, done: true }), { seq: hg.seq, url: hdrUrl });
+  await page.waitForTimeout(500);
+  envSave2 = await last('render_env_save');
+  ev = (await state(page)).env;
+  check('thư viện HDRI: tải về, dùng ảnh mới, chỉ giữ ảnh đang dùng', hg.source === 'polyhaven_hdri' && hg.id === 'sky_a' &&
+        envSave2.settings.sky.hdri !== hdriId && envSave2.settings.sky.hdriName.includes('Sky A') &&
+        ev.hdri.textures.length === 1 && ev.hdri.textures[0] === envSave2.settings.sky.hdri);
+  // Mở lại: ảnh nằm trong model, xin Ruby gửi lại.
+  await page.evaluate((d) => VGD.onRenderEnv({ settings: { sun: { follow: true }, sky: { mode: 'hdri', hdri: 'iold1', hdriName: 'Cũ' }, fog: { on: true, distance: 120 } },
+    geo: d.geo, sketchup: null, seq: d.seq }), { geo: geo, seq: envSave2.seq });
+  check('ảnh HDRI trong model: xin Ruby một lần', (await last('render_env_hdri')).id === 'iold1' && (await calls(page, 'render_env_hdri')) === 1);
+  await page.evaluate((url) => VGD.onRenderEnvHdri({ id: 'iold1', data: url, done: true }), hdrUrl);
+  await page.waitForTimeout(500);
+  ev = (await state(page)).env;
+  check('Ruby gửi ảnh: dùng làm môi trường, sương mù tầm nhìn 120 m', ev.hdri.textures.includes('iold1') && ev.sky.background === 'texture' &&
+        ev.fog && Math.abs(ev.fog.density - Math.sqrt(3) / 120) < 1e-9);
+  await page.locator('#rd-fog-on').click();
+  check('tắt sương mù: bỏ sương, lưu', (await state(page)).env.fog === null && (await last('render_env_save')).settings.fog.on === false);
+  await page.locator('#rd-sky-modes button[data-sky="studio"]').click();
+  check('về Phòng chụp: môi trường phòng chụp', (await state(page)).env.sky.envIsStudio && (await last('render_env_save')).settings.sky.mode === 'studio');
   await page.locator('#rd-tab-camera').click();
 
   // ---- Mức chất lượng (0.20.0-beta.6): Thấp tắt bóng và giảm độ phân giải, Cao như beta.5.

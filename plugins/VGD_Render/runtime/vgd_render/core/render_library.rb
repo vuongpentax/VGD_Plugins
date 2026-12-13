@@ -14,13 +14,14 @@ module VGD
     module RenderLibrary
       extend self
 
-      SOURCES = %w[polyhaven ambientcg].freeze
+      # polyhaven_hdri: ảnh bầu trời HDRI của Poly Haven cho tab Môi trường (từ 0.20.0-beta.13), tải bản 1k .hdr.
+      SOURCES = %w[polyhaven ambientcg polyhaven_hdri].freeze
       HOSTS = %w[api.polyhaven.com dl.polyhaven.org cdn.polyhaven.com ambientcg.com].freeze
       ID_PATTERN = /\A[A-Za-z0-9_-]{1,80}\z/.freeze
       PAGE_SIZE = 24
       LIST_MAX_BYTES = 20_000_000 # danh sách Poly Haven (mọi texture) cỡ 1 đến 3 MB
       FILE_MAX_BYTES = 60_000_000 # một ảnh 1K hoặc một zip 1K-JPG của ambientCG
-      IMAGE_EXT = /\.(jpe?g|png)\z/i.freeze
+      IMAGE_EXT = /\.(jpe?g|png|hdr)\z/i.freeze
       # Ảnh Poly Haven cần cho vật liệu (khóa trong /files/<id>), theo thứ tự; arm thay cho rough + metal khi không có.
       POLYHAVEN_MAPS = %w[Diffuse nor_gl Rough AO Metal arm].freeze
 
@@ -28,6 +29,7 @@ module VGD
       def list_url(source, query, page)
         case source
         when 'polyhaven' then 'https://api.polyhaven.com/assets?t=textures'
+        when 'polyhaven_hdri' then 'https://api.polyhaven.com/assets?t=hdris'
         when 'ambientcg'
           q = query.to_s.strip[0, 60].gsub(/[^\p{L}\p{N} _-]/, '')
           'https://ambientcg.com/api/v2/full_json?type=Material&include=downloadData,imageData' \
@@ -79,6 +81,17 @@ module VGD
         end.compact
         raise ArgumentError, 'Vật liệu này không có ảnh 1K để tải.' if files.empty?
         files
+      end
+
+      # /files/<id> của một HDRI Poly Haven: file .hdr 1k (không có thì 2k). Trả về [{name, url}].
+      def parse_polyhaven_hdri(raw)
+        data = JSON.parse(raw)
+        hdri = data.is_a?(Hash) && data['hdri'].is_a?(Hash) ? data['hdri'] : nil
+        raise ArgumentError, 'Poly Haven trả về dữ liệu không như dự kiến.' unless hdri
+        res = [hdri['1k'], hdri['2k']].find { |r| r.is_a?(Hash) && r['hdr'].is_a?(Hash) }
+        url = res && res['hdr']['url']
+        raise ArgumentError, 'Ảnh này không có bản HDR 1K để tải.' unless url.is_a?(String) && allowed_url?(url)
+        [{ 'name' => File.basename(url.split('?').first), 'url' => url }]
       end
 
       # Danh sách ambientCG: {foundAssets: [{assetId, displayName, previewImage, downloadFolders}], nextPageHttp}.
@@ -158,7 +171,11 @@ module VGD
 
       # Data URL của một ảnh (giao diện đọc như ảnh người dùng chọn).
       def data_url(file)
-        type = file['name'].to_s.downcase.end_with?('.png') ? 'png' : 'jpeg'
+        name = file['name'].to_s.downcase
+        type = if name.end_with?('.png') then 'png'
+               elsif name.end_with?('.hdr') then 'vnd.radiance'
+               else 'jpeg'
+               end
         "data:image/#{type};base64,#{[file['data']].pack('m0')}"
       end
 

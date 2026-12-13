@@ -96,6 +96,27 @@ rescue RuntimeError
 end
 check 'ghi lỗi: hủy thao tác rồi báo lỗi lên', raised && broken.operations.last == [:abort]
 
+# --- Ảnh HDRI (0.20.0-beta.13): lưu trong mục VGD_RenderEnvImages, cùng thao tác với cài đặt
+HDR = 'data:image/vnd.radiance;base64,' + ['#?RADIANCE abc'].pack('m0')
+HDR2 = 'data:image/vnd.radiance;base64,' + ['#?RGBE xyz'].pack('m0')
+sky = { 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih1', 'hdriName' => 'a.hdr' } }
+model.operations.clear
+data = RE.write(model, sky, 'ih1' => HDR)
+check 'HDRI: ghi ảnh mới và cài đặt trong một thao tác', data['sky']['mode'] == 'hdri' && RE.hdri(model, 'ih1') == HDR &&
+                                                     model.operations == [[:start, 'VGD Render: môi trường'], [:commit]]
+RE.write(model, sky)
+check 'HDRI: lưu lại không gửi ảnh, giữ ảnh cũ', RE.hdri(model, 'ih1') == HDR
+RE.write(model, { 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih2' } }, 'ih2' => HDR2)
+check 'HDRI: đổi ảnh thì xóa ảnh cũ', RE.hdri(model, 'ih2') == HDR2 && model.get_attribute('VGD_RenderEnvImages', 'ih1').nil?
+missing = begin; RE.write(model, 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih9' }); false; rescue ArgumentError; true; end
+check 'HDRI: thiếu ảnh (không có trong model, không gửi) thì báo, giữ nguyên', missing && RE.hdri(model, 'ih2') == HDR2
+bad = begin; RE.write(model, { 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih3' } }, 'ih3' => 'data:image/png;base64,eA=='); false; rescue ArgumentError; true; end
+check 'HDRI: ảnh không phải .hdr thì báo', bad && model.get_attribute('VGD_RenderEnvImages', 'ih3').nil?
+check 'HDRI: mã ảnh lạ thì không đọc', RE.hdri(model, '../x').nil? && RE.hdri(model, nil).nil?
+RE.write(model, 'sky' => { 'mode' => 'clear' })
+check 'HDRI: bỏ ảnh (bầu trời khác) thì xóa ảnh khỏi model', model.get_attribute('VGD_RenderEnvImages', 'ih2').nil? && RE.read(model)['sky']['mode'] == 'clear'
+RE.write(model, RE.defaults)
+
 # --- Vị trí và mặt trời của SketchUp (chỉ đọc)
 geo = RE.geo(model)
 check 'vị trí: đọc từ Geo-location', geo.values_at('lat', 'lon', 'tz', 'north', 'city') == [40.01, -105.28, -7.0, 0.0, 'Boulder']
@@ -143,6 +164,29 @@ check 'lưu từ giao diện: ghi model, gửi lại kèm seq', out.size == 1 &&
 check 'lưu xong: hết bận', !D.busy?
 tracker = D.instance_variable_get(:@tracker)
 check 'lưu môi trường: không đánh dấu hình đổi', !tracker.changes.any?
+
+# HDRI từ giao diện: nhận từng đoạn (render_image_part), lưu cùng cài đặt, gửi lại cho giao diện khi cần.
+half = HDR.size / 2
+D.receive_image_part('id' => 'ih5', 'data' => HDR[0, half], 'done' => false)
+D.receive_image_part('id' => 'ih5', 'data' => HDR[half..-1], 'done' => true)
+dlg.sent.clear
+D.save_render_env('settings' => { 'sun' => { 'follow' => false, 'hour' => 9 }, 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih5' } }, 'seq' => 7)
+out = dlg.calls('onRenderEnv')
+check 'lưu HDRI từ giao diện: ảnh vào model, bỏ bản tạm', out.size == 1 && !out[0]['error'] && out[0]['settings']['sky']['hdri'] == 'ih5' &&
+                                                       RE.hdri(model, 'ih5') == HDR && !D.instance_variable_get(:@image_uploads).key?('ih5')
+dlg.sent.clear
+D.send_env_hdri('ih5')
+parts = dlg.calls('onRenderEnvHdri')
+check 'gửi HDRI cho giao diện: đủ dữ liệu, đoạn cuối done', parts.map { |p| p['data'] }.join == HDR && parts.last['done'] == true
+dlg.sent.clear
+D.send_env_hdri('ih0')
+parts = dlg.calls('onRenderEnvHdri')
+check 'gửi HDRI không có: báo lỗi', parts.size == 1 && parts[0]['error'].include?('HDRI')
+dlg.sent.clear
+D.save_render_env('settings' => { 'sun' => { 'follow' => false, 'hour' => 9 }, 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih6' } }, 'seq' => 8)
+out = dlg.calls('onRenderEnv')
+check 'lưu HDRI chưa gửi ảnh: báo lỗi, giữ bản trong model', out.size == 1 && out[0]['error'] && out[0]['settings']['sky']['hdri'] == 'ih5'
+D.save_render_env('settings' => { 'sun' => { 'follow' => false, 'hour' => 9 } }, 'seq' => 9)
 
 def model.set_attribute(*_args)
   raise 'khóa'

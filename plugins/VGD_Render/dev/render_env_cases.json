@@ -9,6 +9,18 @@
           "day": 21,
           "hour": 15,
           "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -21,6 +33,18 @@
           "day": 21,
           "hour": 15,
           "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -35,6 +59,18 @@
           "day": 21,
           "hour": 15,
           "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -51,6 +87,18 @@
           "day": 21,
           "hour": 15,
           "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -71,6 +119,18 @@
           "day": 28,
           "hour": 7.25,
           "intensity": 1.25
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -91,6 +151,18 @@
           "day": 1,
           "hour": 24,
           "intensity": 0
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -110,6 +182,18 @@
           "day": 21,
           "hour": 15,
           "intensity": 2
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     },
@@ -130,6 +214,184 @@
           "day": 30,
           "hour": 24,
           "intensity": 5
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "clear",
+          "rotation": 12.4,
+          "strength": 0.33,
+          "background": false
+        },
+        "fog": {
+          "on": true,
+          "distance": 123
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "clear",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 12,
+          "strength": 0.35,
+          "background": false
+        },
+        "fog": {
+          "on": true,
+          "distance": 125
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "hdri",
+          "hdri": "iabc123",
+          "hdriName": "Phòng khách",
+          "rotation": 400,
+          "strength": 9
+        },
+        "fog": {
+          "on": 1,
+          "distance": 1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "hdri",
+          "hdri": "iabc123",
+          "hdriName": "Phòng khách",
+          "rotation": 360,
+          "strength": 3,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 5
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "hdri",
+          "hdri": null,
+          "hdriName": "x"
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "sunset",
+          "hdri": "BAD id",
+          "rotation": -5,
+          "strength": -1
+        },
+        "fog": {
+          "on": true,
+          "distance": 99999
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "sunset",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 0,
+          "background": true
+        },
+        "fog": {
+          "on": true,
+          "distance": 5000
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "x",
+          "hdri": "i9",
+          "hdriName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": "i9",
+          "hdriName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
         }
       }
     }

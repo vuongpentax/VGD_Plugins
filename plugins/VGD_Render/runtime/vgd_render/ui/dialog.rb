@@ -110,6 +110,7 @@ module VGD
         callback('render_library_get') { |json| library_get(JSON.parse(json)) }
         callback('render_env') { push_env }
         callback('render_env_save') { |json| save_render_env(JSON.parse(json)) }
+        callback('render_env_hdri') { |json| send_env_hdri(JSON.parse(json)['id']) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; stop_live }
         @dlg.show
@@ -338,13 +339,28 @@ module VGD
         send_js('onRenderEnv', RenderEnv.payload(Sketchup.active_model).merge(extra))
       end
 
-      # Giao diện gửi CẢ thiết lập môi trường ({settings, seq}) mỗi lần chỉnh xong. Lỗi thì gửi lại bản trong model.
+      # Giao diện gửi CẢ thiết lập môi trường ({settings, seq}) mỗi lần chỉnh xong; ảnh HDRI mới đã gửi lên trước bằng
+      # render_image_part (cùng đường với ảnh vật liệu). Lỗi thì gửi lại bản trong model.
       def save_render_env(data)
         seq = data['seq'].is_a?(Integer) ? data['seq'] : nil
-        busy { RenderEnv.write(Sketchup.active_model, data['settings']) }
+        settings = data['settings']
+        id = settings.is_a?(Hash) && settings['sky'].is_a?(Hash) ? settings['sky']['hdri'] : nil
+        part = id && @image_uploads && @image_uploads[id]
+        uploads = part && part[:done] ? { id => part[:data] } : {}
+        busy { RenderEnv.write(Sketchup.active_model, settings, uploads) }
+        @image_uploads.delete(id) if part && @image_uploads
         push_env('seq' => seq)
       rescue StandardError => e
         push_env('seq' => seq, 'error' => "Không lưu được môi trường: #{e.message}")
+      end
+
+      # Ảnh HDRI đã lưu trong model cho giao diện, từng đoạn RENDER_CHUNK: VGD.onRenderEnvHdri {id, data, done} | {id, error}.
+      def send_env_hdri(id)
+        url = RenderEnv.hdri(Sketchup.active_model, id)
+        return send_js('onRenderEnvHdri', 'id' => id.to_s, 'error' => 'Không thấy ảnh HDRI trong model.') unless url
+        (0...url.size).step(RENDER_CHUNK) do |offset|
+          send_js('onRenderEnvHdri', 'id' => id, 'data' => url[offset, RENDER_CHUNK], 'done' => offset + RENDER_CHUNK >= url.size)
+        end
       end
 
       # Đổi giờ đổ bóng, vị trí địa lý trong SketchUp: gửi lại (mặt trời Theo SketchUp đi theo ngay).
@@ -390,13 +406,14 @@ module VGD
         done = lambda do |result, error|
           send_js('onRenderLibrary', { 'seq' => seq, 'source' => source }.merge(error ? { 'error' => error } : result))
         end
-        if source == 'polyhaven' && @library_list
-          return done.call(RenderLibrary.parse_polyhaven_list(@library_list, query, page), nil)
+        @library_lists ||= {} # danh sách Poly Haven (texture, HDRI) tải một lần, lọc trên máy
+        if @library_lists[source]
+          return done.call(RenderLibrary.parse_polyhaven_list(@library_lists[source], query, page), nil)
         end
         http_get(RenderLibrary.list_url(source, query, page), RenderLibrary::LIST_MAX_BYTES) do |body, error|
           next done.call(nil, error) if error
-          if source == 'polyhaven'
-            @library_list = body
+          if source != 'ambientcg'
+            @library_lists[source] = body
             done.call(RenderLibrary.parse_polyhaven_list(body, query, page), nil)
           else
             done.call(RenderLibrary.parse_ambientcg_list(body), nil)
@@ -413,11 +430,12 @@ module VGD
         fail_with = ->(message) { send_js('onRenderLibraryFile', 'seq' => seq, 'error' => "Không tải được vật liệu: #{message}") }
         files = RenderLibrary.cached(source, id)
         return send_library_files(seq, files) unless files.empty?
-        if source == 'polyhaven'
+        if source == 'polyhaven' || source == 'polyhaven_hdri'
           http_get(RenderLibrary.files_url(id), RenderLibrary::LIST_MAX_BYTES) do |body, error|
             next fail_with.call(error) if error
             begin
-              download_all(RenderLibrary.parse_polyhaven_files(body), []) do |got, err|
+              list = source == 'polyhaven' ? RenderLibrary.parse_polyhaven_files(body) : RenderLibrary.parse_polyhaven_hdri(body)
+              download_all(list, []) do |got, err|
                 next fail_with.call(err) if err
                 send_library_files(seq, RenderLibrary.store(source, id, got))
               end

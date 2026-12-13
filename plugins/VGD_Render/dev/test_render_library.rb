@@ -70,6 +70,16 @@ f = L.parse_polyhaven_files(files)
 check 'Poly Haven files: ảnh màu, Normal GL, nhám; bỏ DX, ảnh độ cao, ảnh gộp (đã có nhám riêng), máy chủ lạ',
       f.map { |x| x['name'] } == %w[oak_diff_1k.jpg oak_nor_gl_1k.jpg oak_rough_1k.jpg]
 check 'Poly Haven files: không có ảnh dùng được thì báo', (begin; L.parse_polyhaven_files('{}'); false; rescue ArgumentError; true; end)
+# HDRI (0.20.0-beta.13)
+check 'Poly Haven HDRI: danh sách mọi HDRI', L.list_url('polyhaven_hdri', 'sky', 0) == 'https://api.polyhaven.com/assets?t=hdris'
+hfiles = { 'hdri' => { '1k' => { 'hdr' => { 'url' => 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/sky_1k.hdr' },
+                                 'exr' => { 'url' => 'https://dl.polyhaven.org/x/sky_1k.exr' } },
+                       '2k' => { 'hdr' => { 'url' => 'https://dl.polyhaven.org/x/sky_2k.hdr' } } } }.to_json
+check 'Poly Haven HDRI files: lấy bản .hdr 1K', L.parse_polyhaven_hdri(hfiles) == [{ 'name' => 'sky_1k.hdr', 'url' => 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/sky_1k.hdr' }]
+check 'Poly Haven HDRI files: thiếu .hdr hoặc máy chủ lạ thì báo',
+      (begin; L.parse_polyhaven_hdri('{"hdri":{"1k":{"exr":{}}}}'); false; rescue ArgumentError; true; end) &&
+      (begin; L.parse_polyhaven_hdri({ 'hdri' => { '1k' => { 'hdr' => { 'url' => 'https://evil.com/a.hdr' } } } }.to_json); false; rescue ArgumentError; true; end)
+check 'data URL của ảnh .hdr', L.data_url('name' => 'a.hdr', 'data' => '#?RADIANCE').start_with?('data:image/vnd.radiance;base64,Iz9')
 
 # --- ambientCG
 acg = { 'foundAssets' => [
@@ -210,6 +220,20 @@ Dir.mktmpdir do |dir|
   D.library_get('source' => 'ambientcg', 'id' => 'X1', 'zip' => 'https://evil.com/x.zip', 'seq' => 8)
   e = dlg.calls('onRenderLibraryFile')
   check 'địa chỉ zip ngoài ambientCG: không tải, báo lỗi', Http.log.empty? && e.size == 1 && e[0]['error'].include?('ambientCG')
+  # HDRI: danh sách riêng (không lẫn với texture), tải .hdr, lưu cache.
+  Http.log.clear
+  Http.responses['https://api.polyhaven.com/assets?t=hdris'] = [200, { 'sky_a' => { 'name' => 'Sky A', 'tags' => ['sky'] } }.to_json]
+  dlg.sent.clear
+  D.library_search('source' => 'polyhaven_hdri', 'query' => 'sky', 'page' => 0, 'seq' => 9)
+  out = dlg.calls('onRenderLibrary')
+  check 'tìm HDRI: tải danh sách HDRI riêng', Http.log.size == 1 && out[0]['source'] == 'polyhaven_hdri' && out[0]['items'].map { |i| i['id'] } == ['sky_a']
+  Http.responses['https://api.polyhaven.com/files/sky_a'] = [200, hfiles]
+  Http.responses['https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/sky_1k.hdr'] = [200, '#?RADIANCE' + 'x' * 20]
+  dlg.sent.clear
+  D.library_get('source' => 'polyhaven_hdri', 'id' => 'sky_a', 'seq' => 10)
+  parts = dlg.calls('onRenderLibraryFile')
+  check 'tải HDRI: một file .hdr, data URL Radiance, lưu cache', parts.size == 1 && parts[0]['name'] == 'sky_1k.hdr' &&
+        parts[0]['data'].start_with?('data:image/vnd.radiance;base64,Iz9') && File.exist?(File.join(dir, 'polyhaven_hdri', 'sky_a', 'sky_1k.hdr'))
   ENV.delete('VGD_RENDER_LIBRARY_DIR')
 end
 

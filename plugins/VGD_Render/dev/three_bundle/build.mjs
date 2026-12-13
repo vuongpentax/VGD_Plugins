@@ -11,7 +11,7 @@ await build({
   format: 'iife',
   target: 'chrome88',
   legalComments: 'none',
-  banner: { js: `/* three.js ${version} (MIT, xem THREE_LICENSE.txt) + GLTFLoader, OrbitControls, RoomEnvironment. Dựng bằng dev/three_bundle/build.mjs, không sửa tay. */` },
+  banner: { js: `/* three.js ${version} (MIT, xem THREE_LICENSE.txt) + GLTFLoader, OrbitControls, RoomEnvironment, Sky, HDRLoader. Dựng bằng dev/three_bundle/build.mjs, không sửa tay. */` },
   outfile: new URL('three.bundle.js', out).pathname
 });
 copyFileSync(new URL('node_modules/three/LICENSE', import.meta.url), new URL('THREE_LICENSE.txt', out));
