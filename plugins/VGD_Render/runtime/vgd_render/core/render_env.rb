@@ -22,6 +22,9 @@ module VGD
       SKY_MODES = %w[studio clear sunset overcast hdri].freeze
       SKY = { 'rotation' => [0, 360, 1, 0], 'strength' => [0, 3, 0.05, 1] }.freeze
       FOG = { 'distance' => [5, 5000, 5, 300] }.freeze
+      # Hậu kỳ (từ 0.20.0-beta.16): che khuất môi trường (AO), tỏa sáng (bloom).
+      AO = { 'intensity' => [0, 1, 0.05, 0.8], 'radius' => [0.05, 2, 0.05, 0.5] }.freeze
+      BLOOM = { 'strength' => [0, 3, 0.05, 0.3], 'threshold' => [0, 2, 0.05, 0.85], 'radius' => [0, 1, 0.05, 0.4] }.freeze
       DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].freeze
       IMAGE_DICT = 'VGD_RenderEnvImages'.freeze
       IMAGE_ID = /\Ai[a-z0-9]{1,24}\z/.freeze
@@ -33,7 +36,9 @@ module VGD
         {
           'sun' => { 'follow' => true }.merge(SUN.transform_values { |range| range[3] }),
           'sky' => { 'mode' => 'studio', 'hdri' => nil, 'hdriName' => '' }.merge(SKY.transform_values { |range| range[3] }).merge('background' => true),
-          'fog' => { 'on' => false, 'distance' => FOG['distance'][3] }
+          'fog' => { 'on' => false, 'distance' => FOG['distance'][3] },
+          'ao' => { 'on' => true }.merge(AO.transform_values { |range| range[3] }),
+          'bloom' => { 'on' => false }.merge(BLOOM.transform_values { |range| range[3] })
         }
       end
 
@@ -54,6 +59,12 @@ module VGD
         fog = part(raw, 'fog')
         out['fog']['on'] = fog['on'] == true
         out['fog']['distance'] = clamp(FOG['distance'], fog['distance'])
+        ao = part(raw, 'ao')
+        out['ao']['on'] = ao['on'] != false
+        AO.each { |key, range| out['ao'][key] = clamp(range, ao[key]) }
+        bloom = part(raw, 'bloom')
+        out['bloom']['on'] = bloom['on'] == true
+        BLOOM.each { |key, range| out['bloom'][key] = clamp(range, bloom[key]) }
         out
       end
 

@@ -35,6 +35,8 @@
   let studioMap = null;
   let pmrem = null;
   const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
+  // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
+  const post = { composer: null, render: null, gtao: null, bloom: null, output: null };
   const hdri = { urls: {}, parts: {}, textures: {}, requested: {}, loading: {}, failed: {}, sent: {} }; // sent: Ruby đã có ảnh
   const hdriLib = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, getting: null, parts: '' };
   // Đèn (tab Đèn, anim/render_lights.js, từ 0.20.0-beta.14): đèn là bản đặt trong model (node có extras.light, pid =
@@ -161,6 +163,7 @@
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-mats" data-tab="mats" aria-controls="rd-pane-mats">Vật liệu</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-lights" data-tab="lights" aria-controls="rd-pane-lights">Đèn</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hậu kỳ</button>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-camera" role="tabpanel" aria-labelledby="rd-tab-camera">' +
       '<div class="props-card"><span class="group-label">Ống kính</span>' +
@@ -280,6 +283,20 @@
       '<button type="button" id="rd-light-delete" class="rd-reset" title="Xóa đèn này khỏi model SketchUp (Ctrl+Z trong SketchUp để hoàn tác)">Xóa đèn</button>' +
       '</div>' +
       '</div>' +
+      '<div class="rd-pane" id="rd-pane-post" role="tabpanel" aria-labelledby="rd-tab-post" hidden>' +
+      '<div class="props-card"><span class="group-label">Che khuất môi trường (AO)</span>' +
+      envSwitch('rd-ao-on', 'Bật', 'Làm tối góc, khe, chỗ hai mặt gặp nhau cho khối rõ hơn') +
+      envSlider('ao', 'intensity', 'Độ đậm', 'Độ tối của góc và khe (0: không thấy)') +
+      envSlider('ao', 'radius', 'Tầm', 'Khoảng xa nhất (m) mà một vật còn làm tối mặt bên cạnh', ' m') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Tỏa sáng (bloom)</span>' +
+      envSwitch('rd-bloom-on', 'Bật', 'Chỗ rất sáng (đèn, nắng chói, kính phản chiếu) tỏa quầng sáng ra xung quanh') +
+      envSlider('bloom', 'strength', 'Độ mạnh', 'Độ sáng của quầng tỏa') +
+      envSlider('bloom', 'threshold', 'Ngưỡng', 'Chỉ chỗ sáng hơn ngưỡng này mới tỏa (thấp: tỏa nhiều chỗ)') +
+      envSlider('bloom', 'radius', 'Độ lan', 'Quầng tỏa lan rộng hay gọn') +
+      '</div>' +
+      '<p id="rd-post-hint" class="rd-hint"></p>' +
+      '</div>' +
       '</aside>' +
       '</div>';
     container.appendChild(stage);
@@ -292,7 +309,8 @@
       'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
-      'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
+      'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
+      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-post-hint'].forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -354,7 +372,7 @@
     el['rd-tab-env'].addEventListener('click', () => setTab('env'));
     el['rd-sun-follow'].addEventListener('click', () => changeSun('follow', true, true));
     el['rd-sun-custom'].addEventListener('click', () => changeSun('follow', false, true));
-    stage.querySelectorAll('#rd-pane-env input[data-env]').forEach((input) => {
+    stage.querySelectorAll(ENV_INPUTS).forEach((input) => {
       const key = input.dataset.env;
       const group = input.dataset.group;
       const commit = (done) => {
@@ -378,6 +396,9 @@
       if (file) readHdriFile(file);
     });
     el['rd-tab-lights'].addEventListener('click', () => setTab('lights'));
+    el['rd-tab-post'].addEventListener('click', () => setTab('post'));
+    el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       lights.placing = lights.placing === b.dataset.lightAdd ? null : b.dataset.lightAdd;
       lights.lastType = b.dataset.lightAdd;
@@ -507,7 +528,8 @@
     writeJson(PANEL_KEY, panels);
   }
 
-  const TABS = ['camera', 'views', 'mats', 'env', 'lights'];
+  const TABS = ['camera', 'views', 'mats', 'env', 'lights', 'post'];
+  const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env]';
 
   function setTab(name) {
     const tab = TABS.indexOf(name) >= 0 ? name : 'camera';
@@ -520,7 +542,7 @@
     writeJson(PANEL_KEY, panels);
     if (tab === 'views' && !views.loaded && hooks.requestViews) hooks.requestViews();
     if (tab === 'mats' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
-    if (tab === 'env' && !env.loaded && hooks.requestEnv) hooks.requestEnv();
+    if ((tab === 'env' || tab === 'post') && !env.loaded && hooks.requestEnv) hooks.requestEnv();
     if (tab !== 'lights') lights.placing = null;
     renderLights();
   }
@@ -539,6 +561,7 @@
     const old = quality;
     quality = next;
     renderer.setPixelRatio(next.pixelRatio); // three.js tự đặt lại cỡ khung vẽ
+    if (post.composer) post.composer.setPixelRatio(next.pixelRatio);
     if (!old || old.shadows !== next.shadows) {
       renderer.shadowMap.enabled = next.shadows;
       sun.castShadow = next.shadows;
@@ -557,6 +580,10 @@
       btn.setAttribute('aria-pressed', btn.dataset.quality === next.level ? 'true' : 'false');
     });
     try { window.localStorage.setItem(QUALITY_KEY, next.level); } catch (e) { /* trang không cho lưu: bỏ qua */ }
+    if (camera) { // lần đầu (lúc dựng khung) chưa có máy ảnh: hậu kỳ tạo sau, khi vẽ
+      applyPost(envSettings());
+      renderEnv();
+    }
     renderStats();
     dirty = true;
   }
@@ -1406,6 +1433,7 @@
     hemi.intensity = look.ambient * skyLook.ambient;
     applySky(settings, look, skyLook);
     applyFog(settings, look);
+    applyPost(settings);
     fitShadow();
     dirty = true;
   }
@@ -1469,6 +1497,55 @@
     if (old) old.dispose();
     sky.key = sky.wanted;
     applyEnv();
+  }
+
+  // ---- Hậu kỳ: AO (GTAOPass) và tỏa sáng (UnrealBloomPass), tông màu và sRGB làm ở OutputPass cuối.
+  function postOn(settings) {
+    return !!(quality && quality.effects && (settings.ao.on || settings.bloom.on));
+  }
+
+  function ensurePost() {
+    if (post.composer) return;
+    const size = renderer.getSize(new THREE.Vector2());
+    // 4 mẫu khử răng cưa như khi vẽ thẳng (antialias), không thì bật hậu kỳ là cạnh bị răng cưa.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    post.composer = new THREE.EffectComposer(renderer, target);
+    post.composer.setPixelRatio(renderer.getPixelRatio());
+    post.composer.setSize(size.x, size.y);
+    post.render = new THREE.RenderPass(scene, camera);
+    post.gtao = new THREE.GTAOPass(scene, camera, size.x, size.y);
+    post.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.4, 0.85);
+    post.output = new THREE.OutputPass();
+    [post.render, post.gtao, post.bloom, post.output].forEach((pass) => post.composer.addPass(pass));
+    post.composer.setSize(size.x, size.y); // đặt cỡ cho các lượt vừa thêm
+  }
+
+  function applyPost(settings) {
+    if (!camera || !postOn(settings)) return;
+    ensurePost();
+    post.gtao.enabled = settings.ao.on;
+    post.gtao.blendIntensity = settings.ao.intensity;
+    post.gtao.updateGtaoMaterial({ radius: settings.ao.radius });
+    post.bloom.enabled = settings.bloom.on;
+    post.bloom.strength = settings.bloom.strength;
+    post.bloom.threshold = settings.bloom.threshold;
+    post.bloom.radius = settings.bloom.radius;
+  }
+
+  function draw() {
+    const settings = envSettings();
+    if (postOn(settings)) {
+      if (!post.composer) applyPost(settings);
+      post.composer.render();
+    } else renderer.render(scene, camera);
+  }
+
+  function postDebug() {
+    const on = postOn(envSettings());
+    return { on: on, created: !!post.composer, effects: !!(quality && quality.effects),
+      ao: post.gtao ? { enabled: post.gtao.enabled, intensity: post.gtao.blendIntensity, radius: post.gtao.gtaoMaterial.uniforms.radius.value } : null,
+      bloom: post.bloom ? { enabled: post.bloom.enabled, strength: post.bloom.strength, threshold: post.bloom.threshold, radius: post.bloom.radius } : null,
+      passes: post.composer ? post.composer.passes.length : 0 };
   }
 
   // Sương mù kiểu hàm mũ bình phương: ở tầm nhìn d, vật chìm 95% (mật độ = căn 3 / d). Màu theo nền, tối dần ban đêm.
@@ -1909,7 +1986,7 @@
     el['rd-sun-custom'].setAttribute('aria-pressed', follow ? 'false' : 'true');
     const shown = { month: s.month || settings.sun.month, day: s.day || settings.sun.day,
       hour: typeof s.hour === 'number' ? s.hour : settings.sun.hour, intensity: settings.sun.intensity };
-    stage.querySelectorAll('#rd-pane-env input[data-env]').forEach((input) => {
+    stage.querySelectorAll(ENV_INPUTS).forEach((input) => {
       const key = input.dataset.env;
       const value = input.dataset.group === 'sun' ? shown[key] : settings[input.dataset.group][key];
       if (document.activeElement === input && input.type !== 'range') return;
@@ -1919,6 +1996,12 @@
     el['rd-sky-modes'].querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', button.dataset.sky === sk.mode ? 'true' : 'false'));
     el['rd-sky-bg'].setAttribute('aria-checked', sk.background ? 'true' : 'false');
     el['rd-fog-on'].setAttribute('aria-checked', settings.fog.on ? 'true' : 'false');
+    el['rd-ao-on'].setAttribute('aria-checked', settings.ao.on ? 'true' : 'false');
+    el['rd-bloom-on'].setAttribute('aria-checked', settings.bloom.on ? 'true' : 'false');
+    ['intensity', 'radius'].forEach((k) => { stage.querySelector('#rd-ao-' + k).disabled = stage.querySelector('#rd-ao-' + k + '-num').disabled = !settings.ao.on; });
+    ['strength', 'threshold', 'radius'].forEach((k) => { stage.querySelector('#rd-bloom-' + k).disabled = stage.querySelector('#rd-bloom-' + k + '-num').disabled = !settings.bloom.on; });
+    el['rd-post-hint'].textContent = quality && !quality.effects ? 'Mức chất lượng Thấp không chạy hậu kỳ. Chọn Vừa hoặc Cao để thấy AO và tỏa sáng.' :
+      'Hậu kỳ làm khung render chậm hơn một chút. Máy yếu thì tắt bớt hoặc chọn chất lượng Thấp.';
     el['rd-hdri-name'].textContent = sk.hdri ? sk.hdriName || 'Ảnh HDRI' : 'Chưa chọn';
     el['rd-hdri-name'].title = el['rd-hdri-name'].textContent;
     stage.querySelector('#rd-sky-rotation').disabled = stage.querySelector('#rd-sky-rotation-num').disabled = sk.mode !== 'hdri';
@@ -1958,6 +2041,7 @@
     const w = Math.max(1, el['rd-view'].clientWidth);
     const h = Math.max(1, el['rd-view'].clientHeight);
     renderer.setSize(w, h, false);
+    if (post.composer) post.composer.setSize(w, h);
     camera.aspect = w / h;
     nav.setSize(w, h);
     dirty = true;
@@ -2234,7 +2318,7 @@
     if (active) updateSkyMaps();
     if (!active || !dirty) return;
     dirty = false;
-    renderer.render(scene, camera);
+    draw();
     fps.frames++;
     if (statsStale) {
       statsStale = false;
@@ -2554,6 +2638,7 @@
           hdri: { textures: Object.keys(hdri.textures), urls: Object.keys(hdri.urls), sent: Object.keys(hdri.sent), failed: Object.keys(hdri.failed) },
           fog: scene.fog ? { density: scene.fog.density } : null,
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
+        post: postDebug(),
         lights: { selected: lights.selected, placing: lights.placing, pending: Object.keys(lights.pending).length, skipped: lights.skipped,
           list: lights.list.map((e) => ({ pid: e.pid, type: e.type, settings: lightSettings(e), intensity: e.obj.intensity, visible: e.obj.visible,
             color: e.obj.color.toArray(), position: e.obj.position.toArray(), angle: e.obj.angle, width: e.obj.width, height: e.obj.height,
@@ -2563,7 +2648,7 @@
     },
     // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.
     colors: function () {
-      renderer.render(scene, camera);
+      draw();
       const gl = renderer.getContext();
       const w = gl.drawingBufferWidth;
       const h = gl.drawingBufferHeight;

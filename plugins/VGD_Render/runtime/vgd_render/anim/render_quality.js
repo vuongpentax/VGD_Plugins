@@ -1,5 +1,5 @@
 // Mức chất lượng của khung Render (thuần: không DOM, không three.js). Thấp / Vừa / Cao đổi độ phân giải vẽ, bóng đổ
-// và độ nét vân vật liệu nhìn nghiêng. Cao = đúng như 0.20.0-beta.5 (mặc định). Kiểm thử: node dev/test_render_views.cjs.
+// và độ nét vân vật liệu nhìn nghiêng; effects: có chạy hậu kỳ (AO, bloom...) không, mức Thấp tắt cho nhẹ máy. Cao = đúng như 0.20.0-beta.5 (mặc định). Kiểm thử: node dev/test_render_views.cjs.
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -21,11 +21,11 @@
     var aniso = typeof maxAniso === 'number' && isFinite(maxAniso) && maxAniso >= 1 ? maxAniso : 1;
     switch (normalize(level)) {
       case 'low':
-        return { level: 'low', pixelRatio: Math.min(ratio, 1) * 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1 };
+        return { level: 'low', pixelRatio: Math.min(ratio, 1) * 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1, effects: false };
       case 'medium':
-        return { level: 'medium', pixelRatio: Math.min(ratio, 1), shadows: true, shadowMapSize: 2048, anisotropy: Math.min(4, aniso) };
+        return { level: 'medium', pixelRatio: Math.min(ratio, 1), shadows: true, shadowMapSize: 2048, anisotropy: Math.min(4, aniso), effects: true };
       default:
-        return { level: 'high', pixelRatio: Math.min(ratio, 2), shadows: true, shadowMapSize: 4096, anisotropy: aniso };
+        return { level: 'high', pixelRatio: Math.min(ratio, 2), shadows: true, shadowMapSize: 4096, anisotropy: aniso, effects: true };
     }
   }
 

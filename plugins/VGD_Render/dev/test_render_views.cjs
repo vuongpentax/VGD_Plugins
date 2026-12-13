@@ -108,13 +108,13 @@ check('chất lượng: mặc định Cao, giá trị lạ về Cao', () => {
 });
 
 check('chất lượng Cao = như beta.5: tỉ lệ điểm ảnh tối đa 2, bóng 4096, độ nét vân tối đa', () => {
-  assert.deepStrictEqual(Q.settings('high', 3, 16), { level: 'high', pixelRatio: 2, shadows: true, shadowMapSize: 4096, anisotropy: 16 });
+  assert.deepStrictEqual(Q.settings('high', 3, 16), { level: 'high', pixelRatio: 2, shadows: true, shadowMapSize: 4096, anisotropy: 16, effects: true });
   assert.strictEqual(Q.settings('high', 1.25, 16).pixelRatio, 1.25);
 });
 
 check('chất lượng Vừa và Thấp: nhẹ dần, Thấp tắt bóng', () => {
-  assert.deepStrictEqual(Q.settings('medium', 2, 16), { level: 'medium', pixelRatio: 1, shadows: true, shadowMapSize: 2048, anisotropy: 4 });
-  assert.deepStrictEqual(Q.settings('low', 2, 16), { level: 'low', pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1 });
+  assert.deepStrictEqual(Q.settings('medium', 2, 16), { level: 'medium', pixelRatio: 1, shadows: true, shadowMapSize: 2048, anisotropy: 4, effects: true });
+  assert.deepStrictEqual(Q.settings('low', 2, 16), { level: 'low', pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1, effects: false });
   assert.strictEqual(Q.settings('medium', 1, 2).anisotropy, 2);
 });
 

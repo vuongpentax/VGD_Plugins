@@ -696,6 +696,33 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-tab-camera').click();
   check('rời tab Đèn: ẩn dấu đèn', (await state(page)).lights.list.every((l) => !l.marker));
 
+  // ---- Hậu kỳ (0.20.0-beta.16): AO mặc định bật, bloom tắt; mức Thấp không chạy hậu kỳ.
+  await page.locator('#rd-tab-post').click();
+  let pd = (await state(page)).post;
+  check('tab Hậu kỳ: AO bật, chạy qua bộ hậu kỳ, vẫn vẽ ra hình', pd.on && pd.created && pd.ao.enabled && !pd.bloom.enabled && pd.passes === 4 &&
+        (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'true' && (await page.evaluate(() => VGDRender.colors())) > 3);
+  await page.locator('#rd-bloom-on').click();
+  await page.locator('#rd-bloom-strength-num').fill('1.5');
+  await page.locator('#rd-bloom-strength-num').press('Enter');
+  await page.locator('#rd-ao-radius-num').fill('1.2');
+  await page.locator('#rd-ao-radius-num').press('Enter');
+  pd = (await state(page)).post;
+  let ps = (await last('render_env_save')).settings;
+  check('bật bloom, độ mạnh 1,5, tầm AO 1,2 m: áp dụng và lưu', pd.bloom.enabled && pd.bloom.strength === 1.5 && Math.abs(pd.ao.radius - 1.2) < 1e-6 &&
+        ps.bloom.on === true && ps.bloom.strength === 1.5 && ps.ao.radius === 1.2);
+  await page.locator('#rd-ao-on').click();
+  await page.locator('#rd-bloom-on').click();
+  pd = (await state(page)).post;
+  check('tắt cả AO và bloom: vẽ thẳng như trước, khóa thanh kéo', !pd.on && (await last('render_env_save')).settings.ao.on === false &&
+        await page.locator('#rd-ao-intensity').isDisabled() && (await page.evaluate(() => VGDRender.colors())) > 3);
+  await page.locator('#rd-ao-on').click();
+  await page.locator('#rd-quality button[data-quality="low"]').click();
+  pd = (await state(page)).post;
+  check('chất lượng Thấp: không chạy hậu kỳ, có nhắc', !pd.on && !pd.effects && (await page.locator('#rd-post-hint').textContent()).includes('Thấp'));
+  await page.locator('#rd-quality button[data-quality="high"]').click();
+  check('về Cao: chạy lại AO', (await state(page)).post.on);
+  await page.locator('#rd-tab-camera').click();
+
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);
   const ms = await send(page, big, 2000000);

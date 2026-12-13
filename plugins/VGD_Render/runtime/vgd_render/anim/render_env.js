@@ -25,6 +25,10 @@
   var SKY = { rotation: [0, 360, 1, 0], strength: [0, 3, 0.05, 1] };
   // Sương mù: tầm nhìn (m), quá tầm này vật gần như chìm hẳn trong sương.
   var FOG = { distance: [5, 5000, 5, 300] };
+  // Hậu kỳ (giai đoạn 4, từ 0.20.0-beta.16). AO: che khuất môi trường (góc, khe tối hơn), intensity = độ đậm, radius = tầm
+  // dò (m). Bloom: vùng sáng hơn ngưỡng tỏa ra xung quanh.
+  var AO = { intensity: [0, 1, 0.05, 0.8], radius: [0.05, 2, 0.05, 0.5] };
+  var BLOOM = { strength: [0, 3, 0.05, 0.3], threshold: [0, 2, 0.05, 0.85], radius: [0, 1, 0.05, 0.4] };
   var IMAGE_ID = /^i[a-z0-9]{1,24}$/;
   var DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var DEG = Math.PI / 180;
@@ -43,7 +47,9 @@
     return {
       sun: { follow: true, month: SUN.month[3], day: SUN.day[3], hour: SUN.hour[3], intensity: SUN.intensity[3] },
       sky: { mode: 'studio', hdri: null, hdriName: '', rotation: SKY.rotation[3], strength: SKY.strength[3], background: true },
-      fog: { on: false, distance: FOG.distance[3] }
+      fog: { on: false, distance: FOG.distance[3] },
+      ao: { on: true, intensity: AO.intensity[3], radius: AO.radius[3] },
+      bloom: { on: false, strength: BLOOM.strength[3], threshold: BLOOM.threshold[3], radius: BLOOM.radius[3] }
     };
   }
 
@@ -67,6 +73,12 @@
     var fog = part(raw, 'fog');
     out.fog.on = fog.on === true;
     out.fog.distance = clampField(FOG.distance, fog.distance);
+    var ao = part(raw, 'ao');
+    out.ao.on = ao.on !== false;
+    Object.keys(AO).forEach(function (key) { out.ao[key] = clampField(AO[key], ao[key]); });
+    var bloom = part(raw, 'bloom');
+    out.bloom.on = bloom.on === true;
+    Object.keys(BLOOM).forEach(function (key) { out.bloom[key] = clampField(BLOOM[key], bloom[key]); });
     return out;
   }
 
@@ -208,7 +220,7 @@
   }
 
   return {
-    SUN: SUN, SKY: SKY, FOG: FOG, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
     sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });
