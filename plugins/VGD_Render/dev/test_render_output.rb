@@ -203,6 +203,10 @@ Dir.mktmpdir do |dir|
   check 'hàng chờ: chọn nơi lưu, trả đường dẫn đủ đuôi, chưa mở lần xuất', dlg.calls('onRenderQueuePick').last ==
                                                                          { 'id' => 4, 'ok' => true, 'path' => queued, 'format' => 'jpg', 'name' => 'hang-cho.jpg' } &&
                                                                          D.instance_variable_get(:@render_out).nil?
+  UI.save_answer = File.join(dir, 'hang-cho.gif')
+  D.render_out_pick('kind' => 'image', 'format' => 'png', 'id' => 5)
+  check 'hàng chờ: gõ đuôi không hỗ trợ khi thêm việc thì báo lỗi cho đúng việc', dlg.calls('onRenderQueuePick').last['id'] == 5 &&
+                                                                               dlg.calls('onRenderQueuePick').last['error'].to_s.include?('.gif')
   UI.save_asked = nil
   D.render_out_begin('kind' => 'panorama', 'format' => 'jpg', 'path' => queued)
   D.render_out_guard { D.render_out_part('key' => '', 'ext' => 'jpg', 'index' => 0, 'data' => 'QUJD', 'done' => true) }

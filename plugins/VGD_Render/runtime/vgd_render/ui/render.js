@@ -107,6 +107,8 @@
   const OUT_SELECTS = ['size', 'aspect', 'samples', 'format', 'source', 'vsize', 'fps', 'seconds'];
   const OUT_NUMBERS = ['samples', 'fps', 'seconds'];
   const out = { job: null, rendering: false, last: null, tile: 0 };
+  // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
+  const queue = { items: [], seq: 0, picking: null, running: false, ran: [], restore: null };
   let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
   let modelRoot = null;
   let bounds = null;
@@ -229,6 +231,9 @@
       '<div class="rd-group rd-seg" role="group" aria-label="Xuất">' +
       '<button type="button" id="rd-mode-image" data-out="image" aria-pressed="false" title="Chế độ Ảnh: bảng xuất ảnh (4K-8K, ảnh kênh, 360°) ở dưới khung">Ảnh</button>' +
       '<button type="button" id="rd-mode-video" data-out="video" aria-pressed="false" title="Chế độ Video: bảng xuất video MP4 và dải góc nhìn ở dưới khung">Video</button>' +
+      '</div>' +
+      '<div class="rd-group">' +
+      '<button type="button" id="rd-queue-btn" class="render-toggle" aria-pressed="false" title="Hàng chờ render: thêm việc ở bảng Ảnh / Video rồi xuất lần lượt">Hàng chờ</button>' +
       '</div>' +
       '</div>' +
       '<div class="rd-body">' +
@@ -362,6 +367,20 @@
       '</div>' +
       '</div></div>' +
       '</aside>' +
+      // Hàng chờ render nổi bên phải khung (như D5): việc đã thêm, chạy lần lượt.
+      '<aside class="rd-queue" id="rd-queue" aria-label="Hàng chờ render" hidden>' +
+      '<div class="rd-lib-head"><span class="rd-sec-title">Hàng chờ render</span><button type="button" id="rd-queue-close" class="rd-lib-close" title="Đóng hàng chờ" aria-label="Đóng hàng chờ">×</button></div>' +
+      '<div class="rd-queue-body">' +
+      '<ul id="rd-queue-list" class="rd-list" aria-label="Việc trong hàng chờ"></ul>' +
+      '<p id="rd-queue-empty" class="rd-hint">Chưa có việc nào. Ở bảng Ảnh hoặc Video bấm Thêm vào hàng chờ: mỗi việc giữ góc nhìn, cỡ, thiết lập và nơi lưu lúc thêm.</p>' +
+      '<p id="rd-queue-status" class="rd-hint" role="status"></p>' +
+      '<div class="rd-queue-actions">' +
+      '<button type="button" id="rd-queue-run" class="rd-reset" title="Xuất lần lượt các việc đang chờ">Chạy hàng chờ</button>' +
+      '<button type="button" id="rd-queue-stop" class="rd-reset" title="Hủy việc đang chạy, các việc sau vẫn chờ" hidden>Dừng</button>' +
+      '<button type="button" id="rd-queue-clear" class="rd-reset" title="Bỏ các việc đã lưu, lỗi hoặc đã hủy khỏi danh sách">Xóa việc đã xong</button>' +
+      '</div>' +
+      '</div>' +
+      '</aside>' +
       '</div>' +
       '<section class="rd-out" id="rd-out" aria-label="Xuất" hidden>' +
       '<div class="rd-out-cards">' +
@@ -374,6 +393,7 @@
       outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
       '<p id="rd-out-info" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
+      '<button type="button" id="rd-out-image-q" class="rd-reset" title="Chọn nơi lưu, giữ góc đang xem và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
       '</div>' +
       '<div class="props-card" id="rd-out-card-channels"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
       VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
@@ -382,6 +402,7 @@
       '<div class="props-card" id="rd-out-card-pano"><span class="group-label">Ảnh 360°</span>' +
       '<p id="rd-out-pinfo" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo bảng Ảnh">Xuất ảnh 360°...</button>' +
+      '<button type="button" id="rd-out-pano-q" class="rd-reset" title="Chọn nơi lưu, giữ vị trí máy ảnh và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
       '</div>' +
       '<div class="props-card" id="rd-out-card-video"><span class="group-label">Video MP4</span>' +
       outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự ở cột trái (Góc nhìn)',
@@ -391,6 +412,7 @@
       outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
       '<p id="rd-out-vinfo" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
+      '<button type="button" id="rd-out-video-q" class="rd-reset" title="Chọn nơi lưu, giữ các góc bay qua và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
       '</div>' +
       '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
       '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
@@ -539,7 +561,8 @@
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
-      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
+      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-out-image-q', 'rd-out-pano-q', 'rd-out-video-q',
+      'rd-queue-btn', 'rd-queue', 'rd-queue-close', 'rd-queue-list', 'rd-queue-empty', 'rd-queue-status', 'rd-queue-run', 'rd-queue-stop', 'rd-queue-clear', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
       'rd-asset-more', 'rd-asset-status', 'rd-scatter-add', 'rd-scatter-list', 'rd-scatter-empty', 'rd-scatter-edit', 'rd-scatter-name',
       'rd-scatter-items', 'rd-scatter-rotate', 'rd-scatter-reseed', 'rd-scatter-info', 'rd-scatter-delete'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
@@ -702,9 +725,23 @@
         renderOut();
       });
     });
-    el['rd-out-image'].addEventListener('click', startImage);
-    el['rd-out-video'].addEventListener('click', startVideo);
-    el['rd-out-pano'].addEventListener('click', startPanorama);
+    el['rd-out-image'].addEventListener('click', () => startImage(null));
+    el['rd-out-video'].addEventListener('click', () => startVideo(null));
+    el['rd-out-pano'].addEventListener('click', () => startPanorama(null));
+    el['rd-out-image-q'].addEventListener('click', () => addToQueue('image'));
+    el['rd-out-pano-q'].addEventListener('click', () => addToQueue('panorama'));
+    el['rd-out-video-q'].addEventListener('click', () => addToQueue('video'));
+    el['rd-queue-btn'].addEventListener('click', () => setQueueOpen(el['rd-queue'].hidden));
+    el['rd-queue-close'].addEventListener('click', () => setQueueOpen(false));
+    el['rd-queue-run'].addEventListener('click', runQueue);
+    el['rd-queue-stop'].addEventListener('click', () => {
+      if (out.job && out.job.item) cancelOut('Đã dừng hàng chờ.');
+      else stopQueue();
+    });
+    el['rd-queue-clear'].addEventListener('click', () => {
+      queue.items = queue.items.filter((item) => item.status === 'wait' || item.status === 'run');
+      renderQueue();
+    });
     el['rd-out-cancel'].addEventListener('click', () => cancelOut('Đã hủy xuất.'));
     el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
@@ -2120,8 +2157,12 @@
     const p = VGDRenderOutput.panoramaSize(s);
     el['rd-out-pinfo'].textContent = p.width + ' × ' + p.height + ' (2:1), ' + s.format.toUpperCase() + ', quanh vị trí máy ảnh, không kèm hậu kỳ.';
     el['rd-out-pano'].disabled = busy || !modelRoot;
+    el['rd-out-image-q'].disabled = !modelRoot || !!queue.picking;
+    el['rd-out-pano-q'].disabled = !modelRoot || !!queue.picking;
+    el['rd-out-video-q'].disabled = !modelRoot || !!queue.picking || !path;
     el['rd-out-run'].hidden = !busy;
     renderTimeline(s);
+    renderQueue();
   }
 
   // Dải góc nhìn của chế độ Video: các góc camera bay qua theo thứ tự (góc đã lưu hoặc Scene có camera); bấm để nhảy tới.
@@ -2150,16 +2191,22 @@
 
   function setOutProgress(text) {
     el['rd-out-progress'].textContent = text;
+    el['rd-queue-status'].textContent = queue.running ? text : '';
   }
 
-  function startImage() {
-    if (out.job || !modelRoot || !hooks.outBegin) return;
-    const s = outSettings();
-    const d = outSize();
-    out.job = { kind: 'image', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null };
-    setOutProgress('Chọn nơi lưu...');
+  // Bắt đầu một lần xuất. item: việc trong hàng chờ (cỡ, thiết lập giữ lúc thêm; nơi lưu đã chọn, Ruby không hỏi lại).
+  function beginOut(data, item) {
+    setOutProgress(item ? 'Đang xuất ' + item.label + '...' : 'Chọn nơi lưu...');
     renderOut();
-    hooks.outBegin({ kind: 'image', format: s.format, width: d.width, height: d.height });
+    hooks.outBegin(item ? Object.assign(data, { format: item.format, path: item.file }) : data);
+  }
+
+  function startImage(item) {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = item ? item.settings : outSettings();
+    const d = item || outSize();
+    out.job = { kind: 'image', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null, item: item };
+    beginOut({ kind: 'image', format: s.format, width: d.width, height: d.height }, item);
   }
 
   // Plugin có ffmpeg đi kèm cho máy này (dùng chung với video Sơ đồ): dự phòng khi trình duyệt không mã hóa được H.264.
@@ -2169,13 +2216,13 @@
 
   // Video: hỏi trước máy có mã hóa được H.264 ở cỡ này không (WebCodecs, SketchUp 2024 trở lên), rồi mới hỏi nơi lưu.
   // Không được mà có ffmpeg đi kèm thì vẫn xuất (dựng từng khung PNG, Ruby ghép).
-  function startVideo() {
+  function startVideo(item) {
     if (out.job || !modelRoot || !hooks.outBegin) return;
-    const s = outSettings();
-    const d = videoSize();
-    const path = VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
+    const s = item ? item.settings : outSettings();
+    const d = item || videoSize();
+    const path = item ? item.path : VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
     if (!path) return;
-    const job = { kind: 'video', settings: s, width: d.width, height: d.height, path: path, cancelled: false, ack: null, fail: null };
+    const job = { kind: 'video', settings: s, width: d.width, height: d.height, path: path, cancelled: false, ack: null, fail: null, item: item };
     const spec = { width: d.width, height: d.height, fps: s.fps, bps: VGDRenderOutput.bitrate(d.width, d.height, s.fps) };
     out.job = job;
     setOutProgress('Đang dò bộ mã hóa video...');
@@ -2193,19 +2240,138 @@
       job.attempts = attempts;
       job.spec = spec;
       job.ffmpeg = !attempts.length;
-      setOutProgress('Chọn nơi lưu...');
-      hooks.outBegin({ kind: 'video', format: 'mp4', width: d.width, height: d.height });
+      beginOut({ kind: 'video', format: 'mp4', width: d.width, height: d.height }, item);
     }, (error) => endOut('Không dò được bộ mã hóa video: ' + (error && error.message ? error.message : error), true));
   }
 
-  function startPanorama() {
+  function startPanorama(item) {
     if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = item ? item.settings : outSettings();
+    const d = item || VGDRenderOutput.panoramaSize(s);
+    out.job = { kind: 'panorama', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null, item: item };
+    beginOut({ kind: 'panorama', format: s.format, width: d.width, height: d.height }, item);
+  }
+
+  // ---- Hàng chờ render (như D5): mỗi việc giữ loại, cỡ, thiết lập, góc nhìn lúc thêm và nơi lưu chọn ngay;
+  // Chạy thì xuất lần lượt (việc lỗi ghi lại rồi chạy tiếp), Dừng hủy việc đang chạy, việc sau vẫn chờ.
+  function queueItem(kind) {
     const s = outSettings();
-    const d = VGDRenderOutput.panoramaSize(s);
-    out.job = { kind: 'panorama', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null };
-    setOutProgress('Chọn nơi lưu...');
+    if (kind === 'video') {
+      const d = videoSize();
+      const path = VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
+      return path ? { kind: kind, settings: s, width: d.width, height: d.height, path: path, seconds: path.duration, format: 'mp4' } : null;
+    }
+    const d = kind === 'panorama' ? VGDRenderOutput.panoramaSize(s) : outSize();
+    return { kind: kind, settings: s, width: d.width, height: d.height, format: s.format };
+  }
+
+  function addToQueue(kind) {
+    if (queue.picking || !modelRoot || !hooks.outPick) return;
+    const item = queueItem(kind);
+    if (!item) return;
+    queue.seq += 1;
+    Object.assign(item, { id: queue.seq, view: currentView(), status: 'wait', note: '' });
+    item.label = VGDRenderOutput.queueLabel(item);
+    queue.picking = item;
     renderOut();
-    hooks.outBegin({ kind: 'panorama', format: s.format, width: d.width, height: d.height });
+    hooks.outPick({ kind: kind, format: item.format, id: item.id });
+  }
+
+  // Ruby đã chọn nơi lưu cho việc vừa thêm (hoặc người dùng bỏ).
+  function queuePicked(data) {
+    const item = queue.picking;
+    if (!item || !data || data.id !== item.id) return;
+    queue.picking = null;
+    if (data.ok) {
+      Object.assign(item, { file: data.path, name: data.name, format: data.format });
+      queue.items.push(item);
+      setQueueOpen(true);
+      setMsg('Đã thêm vào hàng chờ: ' + item.label + ' (' + data.name + ').');
+    } else if (data.error) {
+      setMsg(String(data.error), true);
+    }
+    renderOut();
+  }
+
+  function runQueue() {
+    if (out.job || queue.picking) return;
+    const item = VGDRenderOutput.queueNext(queue.items);
+    if (!item) {
+      if (queue.running) {
+        const ran = queue.ran;
+        stopQueue();
+        setMsg(VGDRenderOutput.queueSummary(ran), ran.some((it) => it.status === 'error'));
+      }
+      return;
+    }
+    if (!queue.running) Object.assign(queue, { running: true, ran: [], restore: currentView() });
+    item.status = 'run';
+    queue.ran.push(item);
+    applyCamera(item.view.eye, item.view.target, item.view.fov, item.view.two_point);
+    if (item.kind === 'image') startImage(item);
+    else if (item.kind === 'panorama') startPanorama(item);
+    else startVideo(item);
+    if (!out.job) queueDone(item, false, 'Chưa có model để xuất.', true);
+  }
+
+  // Một việc của hàng chờ kết thúc (endOut): ghi kết quả; người dùng dừng thì thôi, không thì chạy việc kế.
+  function queueDone(item, stopped, message, isError) {
+    item.status = stopped ? 'cancelled' : isError ? 'error' : 'done';
+    item.note = message || '';
+    if (stopped) stopQueue();
+    else setTimeout(() => { if (queue.running) runQueue(); }, 0);
+    renderQueue();
+  }
+
+  function stopQueue() {
+    if (!queue.running) return;
+    const view = queue.restore;
+    Object.assign(queue, { running: false, restore: null });
+    if (view) applyCamera(view.eye, view.target, view.fov, view.two_point);
+    setOutProgress(el['rd-out-progress'].textContent);
+    renderOut();
+  }
+
+  function setQueueOpen(open) {
+    el['rd-queue'].hidden = !open;
+    el['rd-queue-btn'].setAttribute('aria-pressed', open ? 'true' : 'false');
+  }
+
+  const QUEUE_STATES = { wait: 'Chờ', run: 'Đang xuất', done: 'Đã lưu', error: 'Lỗi', cancelled: 'Đã hủy' };
+
+  function renderQueue() {
+    const n = queue.items.length;
+    el['rd-queue-btn'].textContent = n ? 'Hàng chờ (' + n + ')' : 'Hàng chờ';
+    el['rd-queue-list'].replaceChildren(...queue.items.map((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-queue-item';
+      const text = document.createElement('span');
+      text.className = 'rd-queue-text';
+      const name = document.createElement('span');
+      name.className = 'rd-queue-name';
+      name.textContent = item.label;
+      const state = document.createElement('span');
+      state.className = 'rd-queue-state';
+      state.textContent = QUEUE_STATES[item.status] + ' · ' + item.name + (item.status === 'error' && item.note ? ' · ' + item.note : '');
+      state.title = item.file + (item.note ? '\n' + item.note : '');
+      text.append(name, state);
+      li.appendChild(text);
+      if (item.status !== 'run') {
+        const del = button('×', 'Bỏ việc này khỏi hàng chờ', () => {
+          queue.items = queue.items.filter((it) => it !== item);
+          renderQueue();
+        }, 'rd-queue-del');
+        del.disabled = false;
+        del.setAttribute('aria-label', 'Bỏ ' + item.label + ' khỏi hàng chờ');
+        li.appendChild(del);
+      }
+      return li;
+    }));
+    el['rd-queue-empty'].hidden = n > 0;
+    el['rd-queue-run'].hidden = queue.running;
+    el['rd-queue-run'].disabled = !!out.job || !!queue.picking || !modelRoot || !VGDRenderOutput.queueNext(queue.items);
+    el['rd-queue-stop'].hidden = !queue.running;
+    el['rd-queue-clear'].disabled = !queue.items.some((item) => item.status !== 'wait' && item.status !== 'run');
   }
 
   // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
@@ -2270,16 +2436,19 @@
   }
 
   function endOut(message, isError) {
+    const job = out.job;
     out.job = null;
     renderOut();
     if (message) setMsg(message, isError);
     dirty = true;
+    if (job && job.item) queueDone(job.item, !!job.stopped, message, isError);
   }
 
   function cancelOut(message) {
     const job = out.job;
     if (!job) return;
     job.cancelled = true;
+    job.stopped = true; // người dùng hủy (khác lỗi ghi): hàng chờ dừng theo
     if (job.fail) job.fail(new Error('cancelled'));
     if (hooks.outCancel) hooks.outCancel();
     endOut(message || '');
@@ -4339,6 +4508,7 @@
     // Ruby đã ghi thiết lập đèn: {pid, seq, settings} | {pid, seq, error}. Lỗi thì bỏ lần sửa, về bản trong model.
     onOut: outReady,
     onOutAck: outAck,
+    onQueuePick: queuePicked,
     // Video ghép bằng ffmpeg đi kèm: Ruby sẵn sàng, đã ghi một khung, đang ghép, xong, lỗi.
     onMp4Ready: outAck,
     onMp4Ack: outAck,
@@ -4539,6 +4709,9 @@
         post: postDebug(),
         out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
+        queue: { running: queue.running, seq: queue.seq, picking: queue.picking ? queue.picking.id : null, open: !el['rd-queue'].hidden,
+          items: queue.items.map((it) => ({ id: it.id, kind: it.kind, status: it.status, label: it.label, note: it.note, file: it.file,
+            width: it.width, height: it.height })) },
         scatter: { selected: scatter.selected, pending: Object.keys(scatter.pending).length, adding: scatter.adding ? scatter.adding.id : null,
           meshes: scatter.group ? scatter.group.children.length : 0,
           list: scatter.list.map((e) => ({ pid: e.pid, settings: scatterSettings(e), tris: e.tris.length / 9, area: e.area, wanted: e.wanted,

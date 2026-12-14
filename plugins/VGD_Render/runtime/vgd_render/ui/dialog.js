@@ -6884,6 +6884,8 @@
           outPart: function (data) { send('render_out_part', data); },
           outEnd: function () { send('render_out_end', {}); },
           outCancel: function () { send('render_out_cancel', {}); },
+          // Hàng chờ render: chọn nơi lưu lúc thêm việc.
+          outPick: function (data) { send('render_out_pick', data); },
           // Video của khung Render: các cách mã hóa H.264 máy này nhận (rỗng: không có WebCodecs) và ghép MP4.
           h264Attempts: function (s) { return frameEncoderAvailable() ? pickH264Attempts(s) : Promise.resolve([]); },
           muxMp4: muxMp4,
@@ -6965,7 +6967,7 @@
   window.VGD.onRenderScatterResult = function (data) { if (window.VGDRender) window.VGDRender.onScatterResult(data); };
   window.VGD.onRenderScatterSaved = function (data) { if (window.VGDRender) window.VGDRender.onScatterSaved(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
-  ['Out', 'OutAck', 'OutDone', 'OutFailed', 'Mp4Ready', 'Mp4Ack', 'Mp4Progress', 'Mp4Done', 'Mp4Failed'].forEach(function (name) {
+  ['Out', 'OutAck', 'OutDone', 'OutFailed', 'Mp4Ready', 'Mp4Ack', 'Mp4Progress', 'Mp4Done', 'Mp4Failed', 'QueuePick'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };
   });
 

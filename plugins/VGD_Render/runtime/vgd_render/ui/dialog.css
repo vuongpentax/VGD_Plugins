@@ -461,6 +461,16 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-sec-title{font-weight:600;font-size:12px;margin:2px 0}
 .rd-lib{position:absolute;top:0;left:0;bottom:0;width:310px;max-width:calc(100% - 40px);z-index:4;display:flex;flex-direction:column;min-height:0;background:var(--vgd-surface);border-right:1px solid var(--vgd-border);box-shadow:0 4px 14px rgba(0,0,0,.18)} /* nổi trên khung như D5, không bóp khung */
 .rd-lib-on .rd-ov-left,.rd-lib-on .render-stats{left:316px} /* thư viện mở: nút chọn và bảng thông số dời sang phải thư viện */
+.rd-queue{position:absolute;top:0;right:0;bottom:0;width:290px;max-width:calc(100% - 40px);z-index:4;display:flex;flex-direction:column;min-height:0;background:var(--vgd-surface);border-left:1px solid var(--vgd-border);box-shadow:0 4px 14px rgba(0,0,0,.18)} /* hàng chờ nổi bên phải khung như D5 */
+.rd-queue[hidden]{display:none}
+.rd-queue-body{flex:1;min-height:0;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+.rd-queue-body::-webkit-scrollbar{width:0}
+.rd-queue-item{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--vgd-border)}
+.rd-queue-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rd-queue-name{font-size:12px}
+.rd-queue-state{font-size:11px;color:var(--vgd-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-queue-del{padding:0 8px;font-size:14px;line-height:20px;border-radius:6px}
+.rd-queue-actions{display:flex;flex-wrap:wrap;gap:6px}
 .rd-lib-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--vgd-border)}
 .rd-lib-close{padding:0 8px;font-size:14px;line-height:20px;border-radius:6px}
 .rd-lib-body{flex:1;display:flex;min-height:0}

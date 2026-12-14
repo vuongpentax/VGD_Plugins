@@ -123,6 +123,7 @@ module VGD
         callback('render_scatter_save') { |json| save_render_scatter(JSON.parse(json)) }
         callback('render_scatter_delete') { |json| delete_render_scatter(JSON.parse(json)) }
         callback('render_out_begin') { |json| render_out_begin(JSON.parse(json)) }
+        callback('render_out_pick') { |json| render_out_pick(JSON.parse(json)) }
         callback('render_out_part') { |json| render_out_guard { render_out_part(JSON.parse(json)) } }
         callback('render_out_end') { render_out_end }
         callback('render_out_cancel') { render_out_discard }
@@ -1074,16 +1075,45 @@ module VGD
 
       # Xuất từ khung Render (tab Xuất, render_output.rb): chọn nơi lưu, giao diện gửi từng đoạn, mỗi đoạn trả lời
       # onRenderOutAck để giao diện gửi đoạn kế (không dồn hàng chục MB vào hàng đợi một lúc).
+      # Hàng chờ (data['path']): nơi lưu đã chọn lúc thêm việc (render_out_pick), không hỏi lại.
       def render_out_begin(data)
-        spec = RenderOutput::KINDS[data['kind']]
-        raise ArgumentError, "Loại xuất không hợp lệ: #{data['kind']}" unless spec
-        fallback = spec[:formats].include?(data['format']) ? data['format'] : spec[:formats].first
-        chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
-        return send_js('onRenderOut', 'cancelled' => true) unless chosen
+        spec, fallback = render_out_spec(data)
+        if data.key?('path')
+          problem = queued_path_problem(data['path'])
+          return send_js('onRenderOut', 'error' => problem) if problem
+          chosen = data['path']
+        else
+          chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
+          return send_js('onRenderOut', 'cancelled' => true) unless chosen
+        end
         path, format = resolve_format(chosen, spec[:formats], fallback)
         render_out_discard
         @render_out = RenderOutput::Job.new(path)
         send_js('onRenderOut', 'ok' => true, 'format' => format, 'name' => File.basename(path))
+      end
+
+      # Thêm việc vào hàng chờ render: chọn nơi lưu ngay, trả đường dẫn cho giao diện giữ (chưa mở lần xuất).
+      def render_out_pick(data)
+        spec, fallback = render_out_spec(data)
+        id = data['id'].is_a?(Integer) ? data['id'] : nil
+        chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
+        return send_js('onRenderQueuePick', 'id' => id, 'cancelled' => true) unless chosen
+        path, format = resolve_format(chosen, spec[:formats], fallback)
+        send_js('onRenderQueuePick', 'id' => id, 'ok' => true, 'path' => path, 'format' => format, 'name' => File.basename(path))
+      rescue ArgumentError => error
+        send_js('onRenderQueuePick', 'id' => id, 'error' => error.message)
+      end
+
+      def render_out_spec(data)
+        spec = RenderOutput::KINDS[data['kind']]
+        raise ArgumentError, "Loại xuất không hợp lệ: #{data['kind']}" unless spec
+        [spec, spec[:formats].include?(data['format']) ? data['format'] : spec[:formats].first]
+      end
+
+      def queued_path_problem(path)
+        return 'Nơi lưu của việc này không hợp lệ.' unless path.is_a?(String) && !path.empty? && File.absolute_path?(path)
+        folder = File.dirname(path)
+        "Thư mục lưu không còn: #{folder}" unless File.directory?(folder)
       end
 
       def render_out_part(data)

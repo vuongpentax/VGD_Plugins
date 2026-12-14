@@ -201,8 +201,31 @@
     return out;
   }
 
+  // Hàng chờ render (từ 0.20.0-beta.30): mỗi việc giữ loại, cỡ, thiết lập và góc nhìn lúc thêm; chạy lần lượt.
+  var QUEUE_KINDS = { image: 'Ảnh', panorama: 'Ảnh 360°', video: 'Video' };
+
+  function queueLabel(item) {
+    var text = QUEUE_KINDS[item.kind] + ' ' + item.width + ' × ' + item.height;
+    return item.kind === 'video' ? text + ', ' + Math.round(item.seconds) + ' giây' : text;
+  }
+
+  function queueNext(items) {
+    for (var i = 0; i < items.length; i++) if (items[i].status === 'wait') return items[i];
+    return null;
+  }
+
+  function queueSummary(items) {
+    var done = items.filter(function (it) { return it.status === 'done'; }).length;
+    var errors = items.filter(function (it) { return it.status === 'error'; }).length;
+    var parts = [];
+    if (done) parts.push(done + ' việc đã lưu');
+    if (errors) parts.push(errors + ' việc lỗi');
+    return 'Hàng chờ xong: ' + parts.join(', ') + '.';
+  }
+
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
     SECONDS: SECONDS, SOURCES: SOURCES, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
     normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
-    videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace };
+    videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
+    queueLabel: queueLabel, queueNext: queueNext, queueSummary: queueSummary };
 });
