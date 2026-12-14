@@ -1676,6 +1676,45 @@ function revealing(page) {
   q = await qState();
   check('Dừng hàng chờ giữa chừng: hủy việc đang chạy, việc sau vẫn chờ, báo Ruby bỏ file dở', !q.running && !(await state(page)).out.busy &&
         q.items.map((it) => it.status).join() === 'cancelled,wait' && (await calls(page, 'render_out_cancel')) === cancels0 + 1);
+  // ---- Hàng chờ giữ lại khi đóng cửa sổ (0.20.0-beta.33): mở cửa sổ xin Ruby hàng chờ đã lưu; chưa nhận thì chưa gửi lưu.
+  check('mở cửa sổ: xin Ruby hàng chờ đã lưu một lần; chưa nhận thì chưa gửi lưu', (await calls(page, 'render_queue')) === 1 &&
+        (await calls(page, 'render_queue_save')) === 0 && !(await qState()).loaded);
+  await page.evaluate(() => {
+    const cam = (x) => ({ eye: [x, 2, 4], target: [0, 0, 0], fov: 50 });
+    VGD.onRenderQueue({ items: [
+      { id: 1, kind: 'image', file: 'C:/anh/cu.png', name: 'cu.png', format: 'png', width: 1280, height: 720,
+        settings: { size: 'fhd', samples: 1, format: 'png' }, view: cam(3), status: 'wait', note: 'Chưa xong: cửa sổ đóng khi đang xuất.' },
+      { id: 2, kind: 'video', file: 'C:/anh/cu.mp4', name: 'cu.mp4', format: 'mp4', width: 1920, height: 1080,
+        settings: { seconds: 4, fps: 30 }, view: cam(1), cams: [cam(1), cam(-1)], seconds: 4, status: 'done', note: '' }] });
+  });
+  q = await qState();
+  const restoredText = await page.locator('#rd-queue-list li').nth(2).textContent();
+  check('nhận hàng chờ đã lưu: xếp sau việc đang có, đánh số tiếp, tên tính lại (video có số giây), việc dở ghi chưa xong',
+        q.loaded && q.items.map((it) => it.status).join() === 'cancelled,wait,wait,done' && q.items[2].id === q.seq - 1 &&
+        q.items[2].label === 'Ảnh 1280 × 720' && q.items[3].label === 'Video 1920 × 1080, 4 giây' && restoredText.includes('Chưa xong'));
+  let qsaves = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_queue_save').map((c) => JSON.parse(c.args[0])));
+  const s0 = qsaves[qsaves.length - 1];
+  check('đã nhận: gửi Ruby lưu cả hàng chờ (nơi lưu, cỡ, thiết lập, góc nhìn; video có góc máy), không gửi tên hiển thị, đường bay',
+        qsaves.length === 1 && !s0.running && s0.items.length === 4 && s0.items.every((it) => it.file && it.settings && it.view && it.width > 0 &&
+        !('label' in it) && !('path' in it)) && s0.items[3].cams.length === 2 && s0.items[3].seconds === 4);
+  await page.locator('#rd-queue-list li').nth(3).locator('.rd-queue-del').click();
+  await page.evaluate(() => VGDRender.setOutTile(4096));
+  await page.locator('#rd-queue-run').click();
+  await page.waitForFunction(() => !VGDRender.debug().queue.running, null, { timeout: 240000 });
+  qsaves = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_queue_save').map((c) => JSON.parse(c.args[0])));
+  const sEnd = qsaves[qsaves.length - 1];
+  check('bỏ một việc, chạy hàng chờ: gửi lưu khi đổi, lúc chạy báo đang chạy, xong gửi bản cuối không chạy',
+        qsaves[1].items.length === 3 && qsaves.some((s) => s.running) && !sEnd.running &&
+        sEnd.items.map((it) => it.status).join() === 'cancelled,done,done' &&
+        (await page.evaluate(() => window.__begins.map((b) => b.data.path))).slice(-1)[0] === 'C:/anh/cu.png');
+  const nSaves = qsaves.length;
+  await page.evaluate(() => VGDRender.debug());
+  check('không đổi gì: không gửi lưu lại', (await calls(page, 'render_queue_save')) === nSaves);
+  await page.locator('#rd-queue-clear').click();
+  check('Xóa việc đã xong: gửi lưu hàng chờ rỗng', (await page.evaluate(() => {
+    const c = window.__calls.filter((x) => x.name === 'render_queue_save');
+    return JSON.parse(c[c.length - 1].args[0]).items.length;
+  })) === 0);
   await page.locator('#rd-queue-btn').click();
   check('bấm Hàng chờ lần nữa: đóng bảng', await page.locator('#rd-queue').isHidden());
   await page.evaluate((s) => { VGDRender.setOutTile(0); window.__fake = null; VGD.onRenderLive({ live: s.live, view: s.view }); }, syncBefore);

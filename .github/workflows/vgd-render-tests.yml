@@ -52,6 +52,8 @@ jobs:
           ruby dev/test_render_output.rb
           ruby dev/test_render_assets.rb
           ruby dev/test_render_scatter.rb
+          ruby dev/test_render_objects.rb
+          ruby dev/test_render_queue.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 

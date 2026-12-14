@@ -469,7 +469,7 @@ module Sketchup
       @operations ||= []
     end
 
-    def start_operation(name, _disable_ui = false)
+    def start_operation(name, _disable_ui = false, *_transparent)
       operations << [:start, name]
       true
     end
