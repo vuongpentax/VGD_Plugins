@@ -580,3 +580,8 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 .rd-side .tab-row{flex-wrap:wrap}
 .rd-side .tab-btn{padding:3px 6px}
 .rd-out-run[hidden],#rd-out-run[hidden]{display:none}
+/* Chọn đối tượng SketchUp (Thuộc tính) */
+.rd-obj-info{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:6px 0 4px;font-size:12px}
+.rd-obj-info dt{color:var(--vgd-muted)}
+.rd-obj-info dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-obj-error{color:var(--vgd-danger)}

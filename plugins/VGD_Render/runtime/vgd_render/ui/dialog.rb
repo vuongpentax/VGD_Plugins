@@ -9,6 +9,7 @@ require_relative '../core/render_views'
 require_relative '../core/render_materials'
 require_relative '../core/render_env'
 require_relative '../core/render_output'
+require_relative '../core/render_objects'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -127,6 +128,8 @@ module VGD
         callback('render_out_part') { |json| render_out_guard { render_out_part(JSON.parse(json)) } }
         callback('render_out_end') { render_out_end }
         callback('render_out_cancel') { render_out_discard }
+        callback('render_object_info') { |json| render_object_info(JSON.parse(json)) }
+        callback('render_object_select') { |json| render_object_select(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live }
         @dlg.show
@@ -1114,6 +1117,28 @@ module VGD
         return 'Nơi lưu của việc này không hợp lệ.' unless path.is_a?(String) && !path.empty? && File.absolute_path?(path)
         folder = File.dirname(path)
         "Thư mục lưu không còn: #{folder}" unless File.directory?(folder)
+      end
+
+      # Chọn đối tượng trong khung render (render_objects.rb): thông tin cho Thuộc tính; chọn đúng đối tượng đó trong SketchUp.
+      OBJECT_GONE = 'Đối tượng này không còn trong model.'.freeze
+
+      def render_object_info(data)
+        entity = RenderObjects.find(Sketchup.active_model, data['pid'])
+        return send_js('onRenderObject', 'pid' => data['pid'], 'error' => OBJECT_GONE) unless entity
+        send_js('onRenderObject', RenderObjects.info(entity))
+      end
+
+      def render_object_select(data)
+        model = Sketchup.active_model
+        entity = RenderObjects.find(model, data['pid'])
+        return send_js('onRenderObject', 'pid' => data['pid'], 'error' => OBJECT_GONE) unless entity
+        if model.active_path
+          return send_js('onRenderObject', 'pid' => data['pid'],
+                                           'error' => 'Đang sửa bên trong một nhóm: bấm Esc trong SketchUp để ra ngoài rồi chọn lại.')
+        end
+        model.selection.clear
+        model.selection.add(entity)
+        send_js('onRenderObject', RenderObjects.info(entity).merge('selected' => true))
       end
 
       def render_out_part(data)

@@ -123,6 +123,8 @@ module VGD
             @stats['scatter'] += 1
             @nodes[child]['extras'] = { 'scatter' => scatter, 'pid' => entity.persistent_id }
           end
+          # Đối tượng ngoài cùng mang pid để chọn trong khung render (bản lồng bên trong thì không).
+          @nodes[child]['extras'] ||= { 'pid' => entity.persistent_id } if owner.equal?(:model)
           @stats['instances'] += 1
           add_contents(entity.definition.entities, entity.definition, entity.material || inherited, child)
         end
