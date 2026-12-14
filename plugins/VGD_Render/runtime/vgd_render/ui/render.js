@@ -4810,7 +4810,8 @@
       const hits = raycaster.intersectObject(modelRoot, true);
       const top = document.elementFromPoint(clientX, clientY);
       return { hits: hits.length, top: top ? top.id || top.tagName : null, rect: [rect.left, rect.top, rect.width, rect.height],
-        first: hits.slice(0, 3).map((h) => ({ type: h.object.type, array: Array.isArray(h.object.material), pid: objectPid(h.object, h.instanceId),
+        first: hits.slice(0, 3).map((h) => ({ type: h.object.type, array: Array.isArray(h.object.material), instanced: !!h.object.isInstancedMesh,
+          pid: objectPid(h.object, h.instanceId),
           key: Array.isArray(h.object.material) ? null : baseOf(h.object.material).userData.vgd || null })) };
     },
     // Hook kiểm thử: quên hình đã nhận (giả lập trang nạp lại trong khi Ruby tưởng giao diện còn giữ hình).

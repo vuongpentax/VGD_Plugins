@@ -624,7 +624,7 @@ function revealing(page) {
         const x = b.x + b.width * gx / 24;
         const y = b.y + b.height * gy / 24;
         const info = VGDRender.pickInfo(x, y);
-        if (info && info.top === 'render-canvas' && info.first.length && info.first[0].type === 'InstancedMesh' && typeof info.first[0].pid === 'number') {
+        if (info && info.top === 'render-canvas' && info.first.length && info.first[0].instanced && typeof info.first[0].pid === 'number') {
           return { x: x, y: y, pid: info.first[0].pid };
         }
       }
