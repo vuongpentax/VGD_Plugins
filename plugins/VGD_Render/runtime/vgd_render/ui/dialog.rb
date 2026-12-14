@@ -277,6 +277,7 @@ module VGD
       def render_mode(on)
         @render_on = on ? true : false
         watch_view
+        watch_selection
         live_changed if @render_on && @tracker && @tracker.changes.any?
       end
 
@@ -288,6 +289,7 @@ module VGD
         stop_live
         @tracker = LiveSync::Tracker.new(model, on_pages: method(:pages_changed), on_undo: method(:undone)) { live_changed }
         watch_view
+        watch_selection
         watch_env(model)
       end
 
@@ -679,6 +681,7 @@ module VGD
         unwatch_env
         @render_known = nil
         unwatch_view
+        unwatch_selection
         stop_timer(:@live_timer)
         stop_timer(:@view_timer)
         stop_timer(:@pages_timer)
@@ -1142,6 +1145,48 @@ module VGD
         return 'Nơi lưu của việc này không hợp lệ.' unless path.is_a?(String) && !path.empty? && File.absolute_path?(path)
         folder = File.dirname(path)
         "Thư mục lưu không còn: #{folder}" unless File.directory?(folder)
+      end
+
+      # Chọn hai chiều (từ 0.20.0-beta.34): khung Render đang mở thì theo dõi lựa chọn của SketchUp; gom các lần báo
+      # (kéo chọn báo nhiều lần) rồi gửi VGD.onRenderSelection {pid | nil}, chỉ khi đổi.
+      SELECT_DELAY = 0.15 # giây
+
+      def watch_selection
+        want = @dlg && @render_on && @tracker
+        if want && @select_watcher.nil?
+          @select_target = @tracker.model.selection
+          @select_watcher = LiveSync::SelectionWatcher.new(method(:selection_changed))
+          @select_target.add_observer(@select_watcher)
+        elsif !want
+          unwatch_selection
+        end
+      end
+
+      def unwatch_selection
+        @select_target.remove_observer(@select_watcher) if @select_watcher && @select_target
+      rescue StandardError
+        nil
+      ensure
+        @select_watcher = nil
+        @select_target = nil
+        @selected_pid = nil
+        stop_timer(:@select_timer)
+      end
+
+      def selection_changed
+        return if @select_timer
+        @select_timer = UI.start_timer(SELECT_DELAY, false) do
+          @select_timer = nil
+          push_selection
+        end
+      end
+
+      def push_selection
+        return unless @dlg && @render_on && @tracker
+        pid = RenderObjects.selected_pid(@tracker.model)
+        return if pid == @selected_pid
+        @selected_pid = pid
+        send_js('onRenderSelection', 'pid' => pid)
       end
 
       # Chọn đối tượng trong khung render (render_objects.rb): thông tin cho Thuộc tính; chọn đúng đối tượng đó trong SketchUp.

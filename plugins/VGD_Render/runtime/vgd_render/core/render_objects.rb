@@ -14,6 +14,17 @@ module VGD
         model.entities.find { |entity| ModelIO.instance?(entity) && entity.persistent_id == pid }
       end
 
+      # Chọn hai chiều (từ 0.20.0-beta.34): pid đối tượng ngoài cùng đang chọn trong SketchUp, hoặc nil (không chọn,
+      # chọn nhiều, chọn mặt rời). Đang sửa bên trong một nhóm mà có chọn thì là nhóm ngoài cùng đang mở. SketchUp chỉ cho
+      # chọn trong ngữ cảnh đang mở, nên không đang sửa nhóm nào thì thứ được chọn đã nằm thẳng trong model.
+      def self.selected_pid(model)
+        items = model.selection.to_a
+        return nil if items.empty?
+        path = model.active_path
+        top = path && !path.empty? ? path.first : (items.size == 1 ? items.first : nil)
+        top && ModelIO.instance?(top) ? top.persistent_id : nil
+      end
+
       def self.info(entity)
         bounds = entity.bounds
         layer = entity.layer

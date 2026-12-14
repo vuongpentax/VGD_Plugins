@@ -3999,6 +3999,29 @@
     markObject();
   }
 
+  // Chọn hai chiều (từ 0.20.0-beta.34): Ruby báo pid đối tượng ngoài cùng đang chọn trong SketchUp (null: bỏ chọn, chọn
+  // nhiều). Đèn thì chọn đèn; nhóm / component có trong khung thì bật Chọn đối tượng, viền và Thuộc tính như bấm trong khung.
+  function onSelection(data) {
+    const pid = data && typeof data.pid === 'number' ? data.pid : null;
+    if (!stage || !modelRoot) return;
+    if (pid === null) {
+      if (picked.pid !== null) selectObject(null);
+      return;
+    }
+    if (lightEntry(pid)) {
+      if (lights.selected === pid) return;
+      if (picked.pid !== null) selectObject(null);
+      lights.selected = pid;
+      showProps('light');
+      setPick('model');
+      return;
+    }
+    if (picked.pid === pid && pickMode === 'model') return;
+    if (objectBox(pid).isEmpty()) return; // không có trong khung (ẩn, chưa nhập)
+    setPick('model');
+    selectObject(pid);
+  }
+
   // Khung viền quanh đối tượng đang chọn: hộp bao mọi phần hình của nó (kể cả các bản trong InstancedMesh).
   function objectBox(pid) {
     const box = new THREE.Box3();
@@ -4718,6 +4741,7 @@
     onOutAck: outAck,
     onQueuePick: queuePicked,
     onQueue: onQueue,
+    onSelection: onSelection,
     // Video ghép bằng ffmpeg đi kèm: Ruby sẵn sàng, đã ghi một khung, đang ghép, xong, lỗi.
     onMp4Ready: outAck,
     onMp4Ack: outAck,
