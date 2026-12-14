@@ -616,6 +616,72 @@ function revealing(page) {
   await page.mouse.up();
   check('kéo chuột trái trên khung: không đổi vật liệu đang chọn', (await state(page)).materials.selected === mv.selected);
 
+  // ---- Chọn đối tượng SketchUp (0.20.0-beta.31): công cụ Chọn đối tượng, bấm lên nhóm / component ngoài cùng.
+  const lastObj = (name) => page.evaluate((n) => { const c = window.__calls.filter((x) => x.name === n).pop(); return c ? JSON.parse(c.args[0]) : null; }, name);
+  const objSpot = await page.evaluate((b) => {
+    for (let gy = 1; gy < 24; gy++) {
+      for (let gx = 1; gx < 24; gx++) {
+        const x = b.x + b.width * gx / 24;
+        const y = b.y + b.height * gy / 24;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && info.first.length && info.first[0].type === 'InstancedMesh' && typeof info.first[0].pid === 'number') {
+          return { x: x, y: y, pid: info.first[0].pid };
+        }
+      }
+    }
+    return null;
+  }, box);
+  const voidSpot = await page.evaluate((b) => {
+    for (let gy = 1; gy < 24; gy++) {
+      for (let gx = 1; gx < 24; gx++) {
+        const x = b.x + b.width * gx / 24;
+        const y = b.y + b.height * gy / 24;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && info.hits === 0) return { x: x, y: y };
+      }
+    }
+    return null;
+  }, box);
+  await page.locator('#rd-pick-model').click();
+  if (objSpot) await page.mouse.click(objSpot.x, objSpot.y);
+  let ov = await state(page);
+  const vol = (bx) => (bx[1][0] - bx[0][0]) * (bx[1][1] - bx[0][1]) * (bx[1][2] - bx[0][2]);
+  check('Chọn đối tượng, bấm lên ghế (bản trong InstancedMesh): chọn đúng đối tượng ngoài cùng, mở Thuộc tính, xin Ruby thông tin',
+        !!objSpot && ov.picked.pid === objSpot.pid && ov.panels.props === 'object' && await page.locator('#rd-props-object').isVisible() &&
+        (await lastObj('render_object_info')).pid === objSpot.pid && (await page.locator('#rd-obj-msg').textContent()).includes('Đang đọc'),
+        JSON.stringify({ objSpot, picked: ov.picked }));
+  check('khung viền quanh đúng một ghế (nhỏ hơn cả model nhiều)', !!ov.picked.box && vol(ov.picked.box) > 0 && vol(ov.picked.box) < vol(ov.bounds) / 50,
+        JSON.stringify(ov.picked.box));
+  await page.evaluate((pid) => VGD.onRenderObject({ pid: pid, name: 'Ghế 3', kind: 'component', definition: 'Ghế', tag: '', material: '',
+    size: [457, 508, 559], copies: 14 }), objSpot ? objSpot.pid : -1);
+  const objText = await page.locator('#rd-obj-info').textContent();
+  check('Ruby trả thông tin: tên, loại, tag, kích thước mm, số bản', (await page.locator('#rd-obj-name').textContent()) === 'Ghế 3' &&
+        objText.includes('Component') && objText.includes('Không có tag') && objText.includes('457 × 508 × 559 mm') && objText.includes('14') &&
+        await page.locator('#rd-obj-select').isVisible() && await page.locator('#rd-obj-msg').isHidden(), objText);
+  await page.evaluate((pid) => VGD.onRenderObject({ pid: pid + 7, name: 'Bàn', kind: 'group', definition: 'Bàn', tag: '', material: '', size: [1, 1, 1], copies: 1 }),
+    objSpot ? objSpot.pid : -1);
+  check('trả lời cho lần chọn khác: bỏ qua', (await page.locator('#rd-obj-name').textContent()) === 'Ghế 3');
+  await page.locator('#rd-obj-select').click();
+  check('Chọn trong SketchUp: gửi Ruby pid của đối tượng', objSpot && (await lastObj('render_object_select')).pid === objSpot.pid);
+  await page.evaluate((pid) => VGD.onRenderObject({ pid: pid, name: 'Ghế 3', kind: 'component', definition: 'Ghế', tag: '', material: '',
+    size: [457, 508, 559], copies: 14, selected: true }), objSpot ? objSpot.pid : -1);
+  check('Ruby đã chọn: báo đã chọn trong SketchUp', (await page.locator('#rd-obj-msg').textContent()) === 'Đã chọn trong SketchUp.');
+  await page.evaluate((pid) => VGD.onRenderObject({ pid: pid, error: 'Đang sửa bên trong một nhóm: bấm Esc trong SketchUp để ra ngoài rồi chọn lại.' }),
+    objSpot ? objSpot.pid : -1);
+  check('Ruby báo lỗi: hiện lỗi, vẫn giữ thông tin', (await page.locator('#rd-obj-msg').textContent()).includes('Esc') &&
+        (await page.locator('#rd-obj-msg').getAttribute('class')).includes('rd-obj-error') && await page.locator('#rd-obj-edit').isVisible());
+  await page.locator('#rd-pick-mat').click();
+  check('Chọn vật liệu: ẩn khung viền, vẫn nhớ đối tượng', (await state(page)).picked.box === null && (await state(page)).picked.pid === objSpot.pid);
+  await page.locator('#rd-pick-model').click();
+  check('Chọn đối tượng lại: hiện lại khung viền', !!(await state(page)).picked.box);
+  if (voidSpot) await page.mouse.click(voidSpot.x, voidSpot.y);
+  ov = await state(page);
+  check('bấm chỗ trống: bỏ chọn, ẩn khung viền, hiện hướng dẫn', !!voidSpot && ov.picked.pid === null && ov.picked.box === null &&
+        await page.locator('#rd-obj-hint').isVisible() && await page.locator('#rd-obj-edit').isHidden());
+  await page.locator('#rd-pick-mat').click();
+  if (spot) await page.mouse.click(spot.x, spot.y);
+  check('về Chọn vật liệu: bấm lên vật thể lại mở Thuộc tính vật liệu', (await state(page)).panels.props === 'mat' && await page.locator('#rd-props-mat').isVisible());
+
   // ---- Môi trường (0.20.0-beta.12): mặt trời theo ngày giờ và vị trí của model.
   await page.locator('#rd-tab-env').click();
   check('tab Môi trường: mở bảng, xin Ruby một lần (lúc mở cửa sổ, kể cả khi mở bảng Camera)', await page.locator('#rd-pane-env').isVisible() && (await calls(page, 'render_env')) === 1);
