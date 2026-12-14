@@ -35,6 +35,15 @@
   const SHADOW_TAPS = 16;
   const SHADOW_TAPS_SIZE = 3000;
   const shadowFit = { patched: false, texel: 0, sphere: 0, soft: 2 };
+  // Phản chiếu cảnh xung quanh (từ 0.20.0-beta.38, mức có quality.probe): chụp cảnh 6 hướng tại vị trí máy ảnh (CubeCamera,
+  // PMREM) khi máy ảnh đứng yên PROBE_IDLE ms, gán làm envMap cho vật liệu bóng (nhám < PROBE_ROUGHNESS hoặc kim loại > 0,5):
+  // sàn bóng, kim loại thấy đồ đạc, tường chứ không chỉ bầu trời. Chụp lại khi máy ảnh dời quá PROBE_MOVE m hoặc cảnh đổi.
+  const PROBE_SIZE = 256;
+  const PROBE_ROUGHNESS = 0.5;
+  const PROBE_IDLE = 300;
+  const PROBE_MOVE = 0.05;
+  const probe = { cube: null, camera: null, rt: null, stale: true, at: new THREE.Vector3(), last: new THREE.Vector3(), moved: 0, updates: 0,
+    ms: 0, helpers: 0, saved: new Map() };
   // Bầu trời (từ 0.20.0-beta.13): studioMap = môi trường Phòng chụp (RoomEnvironment, như trước); sky = bầu trời vật lý vẽ
   // vào cube map (nền) rồi lọc PMREM (ánh sáng, phản chiếu), dựng lại khi mặt trời / chế độ đổi (key). hdri: ảnh HDRI theo
   // mã: urls (data URL, để gửi Ruby lưu), parts (đang nhận từng đoạn), textures, requested.
@@ -1400,6 +1409,7 @@
         physByBase.delete(uuid);
       }
     });
+    probe.stale = true;
     dirty = true;
   }
 
@@ -2059,6 +2069,7 @@
     applyFog(settings, look);
     applyPost(settings);
     fitShadow();
+    probe.stale = true;
     dirty = true;
   }
 
@@ -2686,6 +2697,7 @@
     const settings = envSettings();
     const usePost = postOn(settings);
     if (usePost && !post.composer) applyPost(settings);
+    if (probeOn() && (probe.stale || camera.position.distanceTo(probe.at) > PROBE_MOVE)) updateProbe(); // ảnh xuất phản chiếu đúng chỗ đang xem
     const layer = channel ? channelLayer(channel.id) : { margin: usePost ? VGDRenderOutput.MARGIN : 0, paint: draw };
     const view = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null;
     const saved = { ratio: renderer.getPixelRatio(), aspect: camera.aspect, view: view, pose: job.kind === 'video' ? currentView() : null };
@@ -4005,6 +4017,7 @@
   }
 
   function applyLight(entry) {
+    probe.stale = true;
     const s = lightSettings(entry);
     const rgb = VGDRenderLights.kelvinRgb(s.temperature);
     entry.obj.color.setRGB(rgb[0], rgb[1], rgb[2]).convertSRGBToLinear();
@@ -4515,6 +4528,7 @@
 
   // update (LiveSync): giữ góc nhìn đang xem, chỉ thay model.
   function setModel(root, update) {
+    probe.stale = true;
     const resolved = resolveMeshes(root);
     missingMeshes = resolved.missing;
     clearAssets();
@@ -4583,6 +4597,87 @@
     shadowFit.texel = 2 * (Math.max(hx, hy) + margin) / sun.shadow.mapSize.x;
     sun.shadow.radius = VGDRenderQuality.shadowRadius(shadowFit.soft * SHADOW_SOFT, shadowFit.texel, quality.shadowSoftMax);
     sun.shadow.normalBias = THREE.MathUtils.clamp(shadowFit.texel * 1.5, 0.002, 0.05);
+  }
+
+  function probeOn() {
+    return !!(quality && quality.probe && modelRoot && camera);
+  }
+
+  // Gọi mỗi khung: máy ảnh đứng yên đủ lâu mà ảnh chụp cũ (cảnh đổi, hoặc máy ảnh đã dời) thì chụp lại.
+  function trackProbe(now) {
+    if (!probeOn()) {
+      if (probe.saved.size) dropProbe();
+      return;
+    }
+    if (!probe.last.equals(camera.position)) {
+      probe.last.copy(camera.position);
+      probe.moved = now;
+      return;
+    }
+    if (now - probe.moved < PROBE_IDLE) return;
+    if (probe.stale || camera.position.distanceTo(probe.at) > PROBE_MOVE) updateProbe();
+  }
+
+  function updateProbe() {
+    const started = performance.now();
+    if (!probe.cube) {
+      probe.cube = new THREE.WebGLCubeRenderTarget(PROBE_SIZE, { type: THREE.HalfFloatType });
+      probe.camera = new THREE.CubeCamera(0.05, 1000, probe.cube);
+    }
+    probe.camera.children.forEach((cam) => {
+      cam.near = camera.near;
+      cam.far = camera.far;
+      cam.updateProjectionMatrix();
+    });
+    probe.camera.position.copy(camera.position);
+    probe.camera.updateMatrixWorld();
+    const hidden = [];
+    lights.list.forEach((e) => { if (e.marker.visible) hidden.push(e.marker); });
+    if (picked.helper && picked.helper.visible) hidden.push(picked.helper);
+    hidden.forEach((obj) => { obj.visible = false; });
+    probe.helpers = helpersShown();
+    renderer.shadowMap.autoUpdate = false; // bóng không đổi theo máy ảnh: vẽ bản đồ bóng một lần cho cả 6 hướng
+    renderer.shadowMap.needsUpdate = true;
+    probe.camera.update(renderer, scene);
+    renderer.shadowMap.autoUpdate = true;
+    hidden.forEach((obj) => { obj.visible = true; });
+    const old = probe.rt;
+    probe.rt = pmrem.fromCubemap(probe.cube.texture);
+    probe.at.copy(camera.position);
+    probe.stale = false;
+    probe.updates++;
+    probe.ms = Math.round(performance.now() - started);
+    applyProbe();
+    if (old) old.dispose();
+    dirty = true;
+  }
+
+  // Gán ảnh chụp cho vật liệu bóng; vật liệu hết bóng (đổi thiết lập) thì trả envMap cũ.
+  function applyProbe() {
+    const using = new Set();
+    eachMaterial((mat) => {
+      if (!mat.isMeshStandardMaterial || !(mat.roughness < PROBE_ROUGHNESS || mat.metalness > 0.5)) return;
+      using.add(mat);
+      if (!probe.saved.has(mat)) probe.saved.set(mat, { envMap: mat.envMap, intensity: mat.envMapIntensity });
+      mat.envMap = probe.rt.texture;
+      mat.envMapIntensity = 1; // ảnh chụp đã là độ sáng thật của cảnh
+    });
+    probe.saved.forEach((old, mat) => {
+      if (using.has(mat)) return;
+      mat.envMap = old.envMap;
+      mat.envMapIntensity = old.intensity;
+      probe.saved.delete(mat);
+    });
+  }
+
+  function dropProbe() {
+    probe.saved.forEach((old, mat) => {
+      mat.envMap = old.envMap;
+      mat.envMapIntensity = old.intensity;
+    });
+    probe.saved.clear();
+    probe.stale = true;
+    dirty = true;
   }
 
   function boxCorners(box) {
@@ -4723,6 +4818,7 @@
     if (out.rendering) return; // đang xuất: khung vẽ dùng cho từng mảnh ảnh
     if (active && dt) nav.update(dt);
     if (active) updateSkyMaps();
+    if (active) trackProbe(now);
     if (syncMove.pending && now >= syncMove.until) {
       syncMove.pending = false; // vừa dừng quay: vẽ lại đủ chất lượng
       dirty = true;
@@ -4757,6 +4853,7 @@
         byKey[key] = { type: m.type, color: m.color.toArray().map((v) => Math.round(v * 1000) / 1000), roughness: m.roughness,
           metalness: m.metalness, transmission: m.transmission || 0, opacity: m.opacity, transparent: m.transparent,
           alphaTest: m.alphaTest, emissiveIntensity: m.emissiveIntensity, sheen: m.sheen || 0, castShadow: obj.castShadow,
+          envProbe: !!(probe.rt && m.envMap === probe.rt.texture),
           maps: ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'].filter((prop) => !!m[prop]),
           repeat: m.map ? Math.round(m.map.repeat.x * 1000) / 1000 : null, normalScale: m.normalScale ? m.normalScale.toArray() : null };
       });
@@ -5151,6 +5248,8 @@
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
         post: postDebug(),
         shadow: shadowDebug(),
+        probe: { on: probeOn(), updates: probe.updates, mats: probe.saved.size, at: probe.at.toArray(), ms: probe.ms, size: PROBE_SIZE,
+          helpers: probe.helpers },
         helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: !!(picked.helper && picked.helper.visible) },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
