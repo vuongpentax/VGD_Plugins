@@ -29,6 +29,12 @@
   // trí địa lý và giờ đổ bóng của SketchUp (chỉ đọc). local: bản đang chỉnh chưa được Ruby xác nhận (như mats.local).
   const env = { settings: null, geo: null, sketchup: null, loaded: false, seq: 0, pending: null, local: null, sun: null };
   const sunDir = new THREE.Vector3(0.55, 1, 0.75).normalize(); // hướng tới mặt trời (khung render)
+  // Bóng mềm và rõ (từ 0.20.0-beta.37): bán kính nhòe = shadowRadius của kiểu trời × SHADOW_SOFT mét, đổi ra điểm ảnh của bản
+  // đồ bóng; bản đồ bóng ≥ SHADOW_TAPS_SIZE (mức Cao) lọc SHADOW_TAPS điểm thay 5 (patchShadowChunk).
+  const SHADOW_SOFT = 0.01;
+  const SHADOW_TAPS = 16;
+  const SHADOW_TAPS_SIZE = 3000;
+  const shadowFit = { patched: false, texel: 0, sphere: 0, soft: 2 };
   // Bầu trời (từ 0.20.0-beta.13): studioMap = môi trường Phòng chụp (RoomEnvironment, như trước); sky = bầu trời vật lý vẽ
   // vào cube map (nền) rồi lọc PMREM (ánh sáng, phản chiếu), dựng lại khi mặt trời / chế độ đổi (key). hdri: ảnh HDRI theo
   // mã: urls (data URL, để gửi Ruby lưu), parts (đang nhận từng đoạn), textures, requested.
@@ -589,6 +595,7 @@
       'rd-asset-more', 'rd-asset-status', 'rd-scatter-add', 'rd-scatter-list', 'rd-scatter-empty', 'rd-scatter-edit', 'rd-scatter-name',
       'rd-scatter-items', 'rd-scatter-rotate', 'rd-scatter-reseed', 'rd-scatter-info', 'rd-scatter-delete'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
+    shadowFit.patched = patchShadowChunk();
     renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1093,6 +1100,7 @@
         sun.shadow.map.dispose(); // three.js tạo lại bản đồ bóng theo cỡ mới ở lần vẽ sau
         sun.shadow.map = null;
       }
+      fitShadow(); // cỡ điểm ảnh bóng đổi: tính lại độ nhòe
     }
     if (!old || old.anisotropy !== next.anisotropy) setAnisotropy(next.anisotropy);
     stage.querySelectorAll('#rd-quality button').forEach((btn) => {
@@ -2045,7 +2053,7 @@
     sun.color.setRGB(look.color[0], look.color[1], look.color[2]).convertSRGBToLinear();
     sun.intensity = look.sun * skyLook.sun;
     sun.visible = look.up && sun.intensity > 0;
-    sun.shadow.radius = skyLook.shadowRadius;
+    shadowFit.soft = skyLook.shadowRadius;
     hemi.intensity = look.ambient * skyLook.ambient;
     applySky(settings, look, skyLook);
     applyFog(settings, look);
@@ -4536,19 +4544,87 @@
   }
 
   // Mặt trời chiếu theo hướng sunDir (applyEnv), hộp bóng ôm vừa model.
+  // Khung bóng mặt trời ôm sát hộp bao model nhìn theo tia nắng (từ 0.20.0-beta.37; trước là cầu bao, rộng hơn nên mỗi điểm
+  // ảnh bóng to hơn, bóng nhòe). Máy ảnh bóng đặt như three.js tự đặt lúc vẽ (vị trí nắng, nhìn về tâm), nên hộp chiếu đối
+  // xứng quanh trục nhìn. Độ nhòe và normalBias theo cỡ điểm ảnh bóng.
   function fitShadow() {
     if (!bounds || bounds.isEmpty()) return;
     const center = bounds.getCenter(new THREE.Vector3());
     const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.5);
     sun.target.position.copy(center);
     sun.position.copy(center).add(sunDir.clone().multiplyScalar(radius * 2));
-    const cam = sun.shadow.camera;
-    cam.left = cam.bottom = -radius;
-    cam.right = cam.top = radius;
-    cam.near = radius * 0.1;
-    cam.far = radius * 4;
-    cam.updateProjectionMatrix();
+    sun.updateMatrixWorld();
     sun.target.updateMatrixWorld();
+    const cam = sun.shadow.camera;
+    cam.position.copy(sun.position);
+    cam.lookAt(center);
+    cam.updateMatrixWorld();
+    let hx = 0;
+    let hy = 0;
+    let zMin = Infinity;
+    let zMax = -Infinity;
+    const p = new THREE.Vector3();
+    boxCorners(bounds).forEach((corner) => {
+      p.copy(corner).applyMatrix4(cam.matrixWorldInverse);
+      hx = Math.max(hx, Math.abs(p.x));
+      hy = Math.max(hy, Math.abs(p.y));
+      zMin = Math.min(zMin, p.z);
+      zMax = Math.max(zMax, p.z);
+    });
+    const margin = radius * 0.01 + 0.01;
+    cam.left = -(hx + margin);
+    cam.right = hx + margin;
+    cam.bottom = -(hy + margin);
+    cam.top = hy + margin;
+    cam.near = Math.max(-zMax - margin, 0.01);
+    cam.far = -zMin + margin;
+    cam.updateProjectionMatrix();
+    shadowFit.sphere = radius;
+    shadowFit.texel = 2 * (Math.max(hx, hy) + margin) / sun.shadow.mapSize.x;
+    sun.shadow.radius = VGDRenderQuality.shadowRadius(shadowFit.soft * SHADOW_SOFT, shadowFit.texel, quality.shadowSoftMax);
+    sun.shadow.normalBias = THREE.MathUtils.clamp(shadowFit.texel * 1.5, 0.002, 0.05);
+  }
+
+  function boxCorners(box) {
+    const list = [];
+    [box.min.x, box.max.x].forEach((x) => [box.min.y, box.max.y].forEach((y) => [box.min.z, box.max.z].forEach((z) => {
+      list.push(new THREE.Vector3(x, y, z));
+    })));
+    return list;
+  }
+
+  // Lọc bóng PCF của three.js r187 lấy 5 điểm (vogel disk); bản đồ bóng mức Cao lấy SHADOW_TAPS điểm cho viền bóng mịn, các
+  // bản đồ nhỏ hơn giữ đúng 5 điểm như cũ. Sửa chuỗi shader dùng chung trước khi dịch shader nào; không khớp (three.js đổi)
+  // thì để nguyên và báo false.
+  function patchShadowChunk() {
+    const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+    if (chunk.indexOf('vgdTaps') >= 0) return true;
+    const pattern = /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \)[\s\S]*?\) \* 0\.2;/g;
+    const found = chunk.match(pattern);
+    if (!found || found.length !== 1 || (found[0].match(/vogelDiskSample/g) || []).length !== 5) return false;
+    THREE.ShaderChunk.shadowmap_pars_fragment = chunk.replace(pattern, [
+      'int vgdTaps = shadowMapSize.x > ' + SHADOW_TAPS_SIZE.toFixed(1) + ' ? ' + SHADOW_TAPS + ' : 5;',
+      'float vgdSum = 0.0;',
+      'for ( int i = 0; i < ' + SHADOW_TAPS + '; i ++ ) {',
+      '  if ( i >= vgdTaps ) break;',
+      '  vgdSum += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, vgdTaps, phi ) * radius, shadowCoord.z ) );',
+      '}',
+      'shadow = vgdSum / float( vgdTaps );'].join('\n'));
+    return true;
+  }
+
+  function shadowDebug() {
+    const cam = sun.shadow.camera;
+    let inside = 0;
+    if (bounds && !bounds.isEmpty()) {
+      boxCorners(bounds).forEach((corner) => {
+        const p = corner.applyMatrix4(cam.matrixWorldInverse);
+        if (p.x >= cam.left && p.x <= cam.right && p.y >= cam.bottom && p.y <= cam.top && -p.z >= cam.near && -p.z <= cam.far) inside++;
+      });
+    }
+    return { patched: shadowFit.patched, taps: sun.shadow.mapSize.x > SHADOW_TAPS_SIZE ? SHADOW_TAPS : 5, radius: sun.shadow.radius,
+      texel: shadowFit.texel, max: quality.shadowSoftMax, normalBias: sun.shadow.normalBias, inside: inside,
+      area: (cam.right - cam.left) * (cam.top - cam.bottom), sphereArea: 4 * shadowFit.sphere * shadowFit.sphere };
   }
 
   function fitView() {
@@ -5069,11 +5145,12 @@
           sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: scene.environmentIntensity, pending: env.pending,
           sky: { key: sky.key, wanted: sky.wanted, envIsSky: !!(sky.rt && scene.environment === sky.rt.texture), envIsStudio: scene.environment === studioMap,
             background: scene.background && scene.background.isColor ? 'color' : scene.background ? 'texture' : null,
-            rotation: scene.environmentRotation.y, shadowRadius: sun.shadow.radius },
+            rotation: scene.environmentRotation.y, shadowRadius: shadowFit.soft },
           hdri: { textures: Object.keys(hdri.textures), urls: Object.keys(hdri.urls), sent: Object.keys(hdri.sent), failed: Object.keys(hdri.failed) },
           fog: scene.fog ? { density: scene.fog.density } : null,
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
         post: postDebug(),
+        shadow: shadowDebug(),
         helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: !!(picked.helper && picked.helper.visible) },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
