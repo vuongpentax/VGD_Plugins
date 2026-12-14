@@ -1745,6 +1745,40 @@ function revealing(page) {
         panoTiled.last.tiles > 20 && cmp.same && cmp.mean < 1);
   check('ảnh 360° xong: máy ảnh như cũ, báo đã lưu', JSON.stringify((await state(page)).camera) === JSON.stringify(camP) &&
         !(await state(page)).out.rendering && (await page.locator('#render-msg').textContent()).includes('mau-render.png'));
+  // ---- Path tracing khi xuất ảnh (0.20.0-beta.41): dò tia nhiều lần dội (bóng, phản chiếu, ánh sáng hắt như thật), cộng
+  // dồn theo số mẫu; vẽ từng phần nhỏ rồi nhường để giao diện và nút Hủy vẫn chạy. Khung xem vẫn vẽ thường.
+  check('cách vẽ: mặc định Thường, có Path tracing; số mẫu mặc định 256, khóa khi vẽ Thường',
+        (await page.locator('#rd-out-engine').inputValue()) === 'raster' && (await page.locator('#rd-out-engine option[value="path"]').count()) === 1 &&
+        (await page.locator('#rd-out-spp').inputValue()) === '256' && await page.locator('#rd-out-spp').isDisabled());
+  const ptt = await page.evaluate(() => VGDRender.pathTest(160, 90, 4));
+  check('path tracing: dựng cảnh (tách InstancedMesh, có nắng), vẽ đủ 4 mẫu, ra hình', ptt.ok && ptt.samples >= 4 && ptt.colors > 1 &&
+        ptt.meshes > 0 && ptt.lights >= 1, JSON.stringify(ptt));
+  console.log('ĐO path tracing: dựng cảnh ' + ptt.buildMs + ' ms (' + ptt.meshes + ' mesh), ' + ptt.samples + ' mẫu 160 × 90 mất ' + ptt.ms + ' ms');
+  await page.locator('#rd-out-engine').selectOption('path');
+  check('chọn Path tracing: lưu, mở số mẫu, ghi chú', (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.output')).engine)) === 'path' &&
+        await page.locator('#rd-out-spp').isEnabled() && (await page.locator('#rd-out-info').textContent()).includes('path tracing'));
+  await page.locator('#rd-out-spp').selectOption('64');
+  const helpersBefore = (await state(page)).helpers;
+  await page.evaluate(() => VGDRender.setPathSpp(1));
+  const ptOne = await exportOnce(4096);
+  check('xuất path tracing (1 mẫu, hook kiểm thử): đủ cỡ, gửi file, máy ảnh như cũ', ptOne.last.engine === 'path' && ptOne.last.spp === 1 &&
+        ptOne.last.width === one.last.width && ptOne.done && JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore), JSON.stringify(ptOne.last));
+  console.log('ĐO path tracing xuất ' + ptOne.last.width + ' × ' + ptOne.last.height + ', 1 mẫu: ' + ptOne.last.ms + ' ms');
+  await page.evaluate(() => { window.__out = []; VGDRender.setPathSpp(0); });
+  await page.locator('#rd-out-image').click();
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
+  await page.waitForFunction(() => /Path tracing/.test(VGDRender.debug().out.progress), null, { timeout: 120000 });
+  const lag0 = Date.now();
+  await page.evaluate(() => 1);
+  const lag = Date.now() - lag0;
+  await page.locator('#rd-out-cancel').click();
+  await page.waitForTimeout(300);
+  od = (await state(page)).out;
+  check('đang path tracing: giao diện vẫn trả lời (' + lag + ' ms); Hủy: dừng, không gửi ảnh, máy ảnh và dấu đèn như cũ',
+        lag < 3000 && !od.busy && !od.rendering && (await page.evaluate(() => window.__out.length)) === 0 &&
+        JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore) &&
+        JSON.stringify((await state(page)).helpers) === JSON.stringify(helpersBefore));
+  await page.locator('#rd-out-engine').selectOption('raster');
   // Hủy hộp lưu, hủy giữa chừng, Ruby báo lỗi ghi.
   const partsBefore = await calls(page, 'render_out_part');
   await page.locator('#rd-out-image').click();

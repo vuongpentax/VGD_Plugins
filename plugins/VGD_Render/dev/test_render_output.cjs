@@ -12,7 +12,7 @@ function check(name, fn) {
 
 check('mặc định: 4K, theo khung, 8 khung cộng dồn, PNG', () => {
   assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [],
-    vsize: '1080', fps: 30, seconds: 4, source: 'saved' });
+    vsize: '1080', fps: 30, seconds: 4, source: 'saved', engine: 'raster', spp: 256 });
 });
 
 check('giá trị lạ về mặc định, giá trị đúng giữ nguyên', () => {
@@ -74,6 +74,22 @@ check('lệch nắng mỗi khung (beta.40): 1 khung không lệch; nhiều khung
   const mean = s.reduce((t, p) => [t[0] + p[0], t[1] + p[1]], [0, 0]).map((v) => Math.abs(v / 16));
   assert.ok(mean[0] < 0.002 && mean[1] < 0.002, 'rải đều quanh hướng nắng');
   assert.ok(Math.max(...s.map((p) => Math.hypot(p[0], p[1]))) > 0.007, 'phủ tới mép đĩa');
+});
+
+check('path tracing (beta.41): cách vẽ Thường / Path tracing, số mẫu 64..1024; giá trị lạ về mặc định', () => {
+  assert.deepStrictEqual(O.ENGINES, ['raster', 'path']);
+  assert.deepStrictEqual(O.SPP, [64, 128, 256, 512, 1024]);
+  const s = O.normalize({ engine: 'path', spp: 512 });
+  assert.ok(s.engine === 'path' && s.spp === 512);
+  const bad = O.normalize({ engine: 'rtx', spp: 300 });
+  assert.ok(bad.engine === 'raster' && bad.spp === 256);
+});
+
+check('path tracing: chia mỗi lượt thành phần nhỏ (cạnh tối đa 512) để không treo máy', () => {
+  assert.deepStrictEqual(O.pathTiles(160, 90), [1, 1]);
+  assert.deepStrictEqual(O.pathTiles(1920, 1080), [4, 3]);
+  assert.deepStrictEqual(O.pathTiles(2048, 2048), [4, 4]);
+  assert.deepStrictEqual(O.pathTiles(0, 0), [1, 1]);
 });
 
 check('vị trí mảnh trong cả ảnh (uv gốc dưới trái), kể cả lề', () => {
