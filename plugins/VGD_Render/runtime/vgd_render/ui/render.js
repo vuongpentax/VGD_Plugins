@@ -857,7 +857,7 @@
     panels[name] = on;
     writeJson(PANEL_KEY, panels);
     if (name === 'side' && on) setTab(currentTab());
-    if (name === 'left' && on && !views.loaded && hooks.requestViews) hooks.requestViews();
+    if (name === 'left' && on) askViews();
   }
 
   // Cột phải như D5: Môi trường, Hiệu ứng, Thuộc tính (tự mở khi chọn vật liệu, đèn, vùng rải).
@@ -869,6 +869,7 @@
   let pickMode = 'mat'; // bấm lên khung: 'mat' chọn vật liệu, 'model' chọn đèn
   let propsKind = 'mat'; // tab Thuộc tính đang hiện: 'mat', 'light', 'scatter'
   let envAsked = false; // đã xin Ruby thiết lập môi trường
+  let viewsAsked = false; // đã xin Ruby danh sách góc nhìn
 
   function currentTab() {
     return TABS.filter((id) => !el['rd-pane-' + id].hidden)[0] || 'env';
@@ -910,6 +911,13 @@
     if (name === 'camera') askEnv(); // độ sâu trường ảnh nằm trong thiết lập môi trường
   }
 
+  // Xin Ruby danh sách góc nhìn một lần (cột trái và video cùng dùng).
+  function askViews() {
+    if (views.loaded || viewsAsked || !hooks.requestViews) return;
+    viewsAsked = true;
+    hooks.requestViews();
+  }
+
   // Xin Ruby thiết lập môi trường một lần (tab Môi trường, Hiệu ứng và bảng Camera cùng dùng).
   function askEnv() {
     if (env.loaded || envAsked || !hooks.requestEnv) return;
@@ -945,7 +953,7 @@
     el['rd-out-card-pano'].hidden = mode !== 'image';
     el['rd-out-card-video'].hidden = mode !== 'video';
     el['rd-out-strip'].hidden = mode !== 'video';
-    if (mode && !views.loaded && hooks.requestViews) hooks.requestViews(); // video bay qua các góc nhìn
+    if (mode) askViews(); // video bay qua các góc nhìn
     if (mode) renderOut();
   }
 

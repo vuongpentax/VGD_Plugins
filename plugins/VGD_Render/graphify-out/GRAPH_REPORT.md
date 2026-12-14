@@ -1,17 +1,17 @@
 # Graph Report - VGD_Render  (2026-12-14)
 
 ## Corpus Check
-- 91 files · ~263,955 words
+- 91 files · ~264,179 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 4, .woff2 2, .1 1)
 
 ## Summary
-- 2036 nodes · 4401 edges · 116 communities (74 shown, 42 thin omitted)
+- 2037 nodes · 4404 edges · 110 communities (73 shown, 37 thin omitted)
 - Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 485 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0735da99`
+- Built from commit: `2ef65c1c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - Sketchup
 - UI::HtmlDialog
 - Geom
-- .initialize
+- VGD::Render::LiveSync
 - VGD::Render::ModelExport
 - bindOrbit
 - test_ui.cjs
@@ -109,21 +109,14 @@
 - highlight
 - VGD::Render::RenderMaterials
 - applyTimelineOrder
-- camera
+- ses
 - test_render_assets.rb
 - FakeDialog
 - UI
 - setModel
 - render_scatter.js
 - VGD
-- VGD::Render::LiveSync::EntitiesWatcher
-- VGD::Render::LiveSync
-- VGD::Render::LiveSync::LayersWatcher
-- VGD::Render::LiveSync::MaterialsWatcher
-- VGD::Render::LiveSync::PagesWatcher
-- VGD::Render::LiveSync::UndoWatcher
 - VGD
-- VGD::Render::LiveSync::Changes
 
 ## God Nodes (most connected - your core abstractions)
 1. `Quy tắc riêng` - 167 edges
@@ -140,19 +133,19 @@
 ## Surprising Connections (you probably didn't know these)
 - `Cấu trúc` --references--> `reveal()`  [INFERRED]
   CLAUDE.md → dev/test_render_ui.cjs
-- `Cấu trúc` --references--> `kelvinRgb()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_render/anim/render_lights.js
-- `Cấu trúc` --references--> `bitrate()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_render/anim/render_output.js
-- `Cấu trúc` --references--> `chunks()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_render/anim/render_output.js
-- `Cấu trúc` --references--> `tiles()`  [INFERRED]
-  CLAUDE.md → runtime/vgd_render/anim/render_output.js
+- `Quy tắc riêng` --references--> `reconcile()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/shots.js
+- `Quy tắc riêng` --references--> `removeScene()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/shots.js
+- `Quy tắc riêng` --references--> `timingOf()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/segments.js
+- `Quy tắc riêng` --references--> `totalDuration()`  [INFERRED]
+  CLAUDE.md → runtime/vgd_render/anim/segments.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (116 total, 42 thin omitted)
+## Communities (110 total, 37 thin omitted)
 
 ### Community 0 - "Sketchup"
 Cohesion: 0.07
@@ -165,6 +158,10 @@ Nodes (6): Sketchup, UI, UI::Command, UI::HtmlDialog, UI::Menu, UI::Toolbar
 ### Community 2 - "Geom"
 Cohesion: 0.20
 Nodes (4): Geom, Geom::Point3d, Geom::Transformation, Geom::Vector3d
+
+### Community 4 - "VGD::Render::LiveSync"
+Cohesion: 0.05
+Nodes (12): VGD, VGD::Render, VGD::Render::LiveSync, VGD::Render::LiveSync::Changes, VGD::Render::LiveSync::DefinitionsWatcher, VGD::Render::LiveSync::EntitiesWatcher, VGD::Render::LiveSync::LayersWatcher, VGD::Render::LiveSync::MaterialsWatcher (+4 more)
 
 ### Community 5 - "VGD::Render::ModelExport"
 Cohesion: 0.06
@@ -199,7 +196,7 @@ Cohesion: 0.16
 Nodes (18): applyExport(), bindSeconds(), changeFrameAspect(), changeVideoSize(), clampSeconds(), clampSize(), defaultExportSettings(), exportRatio() (+10 more)
 
 ### Community 14 - "VGD::Render::Mp4Export::Job"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (4): VGD, VGD::Render, VGD::Render::Mp4Export, VGD::Render::Mp4Export::Job
 
 ### Community 15 - "scenes.js"
@@ -207,8 +204,8 @@ Cohesion: 0.16
 Nodes (25): assert, cam(), three(), add(), angleSame(), cleanHidden(), cleanTags(), cleanThumb() (+17 more)
 
 ### Community 17 - "segments.js"
-Cohesion: 0.15
-Nodes (20): bounceOut(), bounceScale(), centroid(), clamp(), ease(), evaluate(), finiteOr(), fromLegacySteps() (+12 more)
+Cohesion: 0.09
+Nodes (23): assert, idOf(), ids(), bounceOut(), bounceScale(), centroid(), clamp(), ease() (+15 more)
 
 ### Community 18 - "create"
 Cohesion: 0.20
@@ -223,8 +220,8 @@ Cohesion: 0.07
 Nodes (52): allSegments(), allShots(), cleanClips(), clipAdd(), clipDelete(), clipFind(), clipMenuArm(), clipRenameEnd() (+44 more)
 
 ### Community 22 - "render_output.js"
-Cohesion: 0.06
-Nodes (23): assert, idOf(), ids(), assert, assert, scenes, bitrate(), channel() (+15 more)
+Cohesion: 0.09
+Nodes (20): assert, assert, scenes, bitrate(), channel(), chunks(), dimensions(), ease() (+12 more)
 
 ### Community 23 - "test_render_scatter.cjs"
 Cohesion: 0.10
@@ -239,8 +236,8 @@ Cohesion: 0.19
 Nodes (22): advanceClock(), advancePlayback(), clockText(), hasTimeline(), orderedParts(), pauseClock(), placePlayhead(), playSeconds() (+14 more)
 
 ### Community 26 - "render_views.js"
-Cohesion: 0.17
-Nodes (16): assert, normalize(), settings(), add(), autoName(), cleanName(), find(), isNumber() (+8 more)
+Cohesion: 0.18
+Nodes (17): assert, normalize(), settings(), add(), autoName(), camera(), cleanName(), find() (+9 more)
 
 ### Community 28 - "Sketchup"
 Cohesion: 0.18
@@ -299,7 +296,7 @@ Cohesion: 0.15
 Nodes (4): Sketchup::Entities, Sketchup::Observable, Sketchup::ShadowInfo, Sketchup::View
 
 ### Community 55 - "VGD::Render::Phasing"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (3): VGD, VGD::Render, VGD::Render::Phasing
 
 ### Community 58 - "test_render_materials.cjs"
@@ -327,8 +324,8 @@ Cohesion: 0.14
 Nodes (12): Cài đặt và tải lại, Cách dùng, Kiểm thử, Mô hình 3D, Quy tắc gom và thứ tự (giả định cần xác nhận), Trạng thái, Tính năng, VGD Render 0.20.0-beta.26 (+4 more)
 
 ### Community 71 - "build"
-Cohesion: 0.12
-Nodes (26): askEnv(), assetSearch(), blocked(), build(), canWriteBack(), currentTab(), envSlider(), envSwitch() (+18 more)
+Cohesion: 0.10
+Nodes (31): askEnv(), askViews(), assetSearch(), blocked(), build(), canWriteBack(), currentTab(), envSlider() (+23 more)
 
 ### Community 72 - "FakeDialog"
 Cohesion: 0.17
@@ -355,12 +352,12 @@ Cohesion: 0.12
 Nodes (12): casesFile, cone, cool, day, fail, fs, INPUTS, L (+4 more)
 
 ### Community 78 - "setMsg"
-Cohesion: 0.19
-Nodes (19): addView(), applyCamera(), applySketchupCamera(), button(), currentView(), formatValue(), goToPage(), goToView() (+11 more)
+Cohesion: 0.15
+Nodes (23): addView(), applyCamera(), applySketchupCamera(), button(), currentView(), fitView(), focusCenter(), goToPage() (+15 more)
 
 ### Community 80 - "applyEnv"
-Cohesion: 0.14
-Nodes (23): applyEnv(), applyFog(), applyQuality(), applySky(), backgroundColor(), changeEnv(), changeSun(), chooseSky() (+15 more)
+Cohesion: 0.11
+Nodes (33): applyEnv(), applyFog(), applyPost(), applyQuality(), applySky(), backgroundColor(), changeEnv(), changeSun() (+25 more)
 
 ### Community 81 - "test_render_lights.rb"
 Cohesion: 0.14
@@ -430,43 +427,35 @@ Nodes (3): VGD, VGD::Render, VGD::Render::RenderMaterials
 Cohesion: 0.19
 Nodes (14): applyOrder(), applyTimelineOrder(), checkOrder(), currentModel(), itemIndex(), numberingSegments(), orderValue(), refreshParentOrders() (+6 more)
 
-### Community 102 - "camera"
-Cohesion: 0.13
-Nodes (24): Cấu trúc, camera(), applyPost(), channelLayer(), draw(), drawTile(), ensurePost(), focusCenter() (+16 more)
-
 ### Community 103 - "test_render_assets.rb"
 Cohesion: 0.11
 Nodes (6): FakeDialog, Sketchup, Sketchup::Http, Sketchup::Http::Request, Sketchup::Http::Response, UI
 
 ### Community 106 - "setModel"
 Cohesion: 0.15
-Nodes (26): addScatterItem(), areaTriangles(), assetFailed(), cacheResources(), changeScatter(), clearAssets(), clearScatter(), collectScatter() (+18 more)
+Nodes (29): Cấu trúc, addScatterItem(), areaTriangles(), assetFailed(), cacheResources(), changeScatter(), clearAssets(), clearScatter() (+21 more)
 
 ### Community 107 - "render_scatter.js"
 Cohesion: 0.33
 Nodes (7): clampField(), defaults(), items(), normalize(), random(), sample(), size()
 
-### Community 110 - "VGD::Render::LiveSync"
-Cohesion: 0.20
-Nodes (4): VGD, VGD::Render, VGD::Render::LiveSync, VGD::Render::LiveSync::ViewWatcher
-
 ## Knowledge Gaps
-- **42 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **37 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Quy tắc riêng` connect `Quy tắc riêng` to `dialog.js`, `highlight`, `VGD::Render::Dialog`, `applyTimelineOrder`, `bindOrbit`, `test_ui.cjs`, `buildWebm`, `test_mp4mux.cjs`, `renderInspector`, `setStatus`, `shots.js`, `applyExport`, `scenes.js`, `segments.js`, `render_materials.js`, `renderTimeline`, `explodedOffset`, `updateTransport`?**
-  _High betweenness centrality (0.353) - this node is a cross-community bridge._
+  _High betweenness centrality (0.363) - this node is a cross-community bridge._
 - **Are the 166 inferred relationships involving `Quy tắc riêng` (e.g. with `encodeQueueSize()` and `isConfigSupported()`) actually correct?**
   _`Quy tắc riêng` has 166 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Sketchup` be split into smaller, more focused modules?**
   _Cohesion score 0.06653225806451613 - nodes in this community are weakly interconnected._
-- **Why does `VGD::Render::Dialog` connect `.push_live_state` to `VGD::Render::Dialog`, `VGD::Render::RenderLibrary`, `.save_segments`, `.close`, `VGD::Render::Mp4Export::Job`, `VGD`, `VGD::Render::Phasing`?**
-  _High betweenness centrality (0.284) - this node is a cross-community bridge._
+- **Why does `VGD::Render::Dialog` connect `.push_live_state` to `VGD::Render::Dialog`, `VGD::Render::RenderLibrary`, `.save_segments`, `.close`, `.mp4_begin`, `VGD`, `VGD::Render::Phasing`?**
+  _High betweenness centrality (0.297) - this node is a cross-community bridge._
 - **Are the 16 inferred relationships involving `build()` (e.g. with `render.js` and `camera()`) actually correct?**
   _`build()` has 16 INFERRED edges - model-reasoned connections that need verification._
 - **Should `UI::HtmlDialog` be split into smaller, more focused modules?**
   _Cohesion score 0.05714285714285714 - nodes in this community are weakly interconnected._
-- **Why does `Cấu trúc` connect `camera` to `dialog.js`, `test_render_ui.cjs`, `build`, `render.js`, `setModel`, `setStatus`, `setMsg`, `applyEnv`, `create`, `render_materials.js`, `render_lights.js`, `renderOut`, `render_output.js`, `renderLights`?**
-  _High betweenness centrality (0.180) - this node is a cross-community bridge._
+- **Why does `Cấu trúc` connect `setModel` to `dialog.js`, `test_render_ui.cjs`, `build`, `render.js`, `setStatus`, `setMsg`, `applyEnv`, `create`, `render_materials.js`, `render_lights.js`, `renderOut`, `render_output.js`, `renderLights`?**
+  _High betweenness centrality (0.177) - this node is a cross-community bridge._

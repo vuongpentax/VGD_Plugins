@@ -92,9 +92,10 @@ async function reveal(page, sel) {
       if (lib.hidden) out.push('#rd-lib-btn');
       out.push('#rd-libcat-' + libPane.id.slice('rd-libpane-'.length));
     }
-    if (node.closest('#rd-out')) {
-      const mode = node.closest('#rd-out-card-video, #rd-out-strip') ? 'video' : 'image';
-      if (document.getElementById('rd-mode-' + mode).getAttribute('aria-pressed') !== 'true') out.push('#rd-mode-' + mode);
+    const outBox = node.closest('#rd-out');
+    if (outBox) { // thẻ cỡ ảnh dùng chung cho Ảnh và Video; thẻ riêng ẩn thì đổi chế độ
+      const part = node.closest('.rd-out-cards > *, #rd-out-strip');
+      if (outBox.hidden || (part && part.hidden)) out.push(node.closest('#rd-out-card-video, #rd-out-strip') ? '#rd-mode-video' : '#rd-mode-image');
     }
     const pane = node.closest('#rd-pane-env, #rd-pane-post, #rd-pane-props');
     if (pane && pane.hidden) out.push('#rd-tab-' + pane.id.slice('rd-pane-'.length));
@@ -852,14 +853,26 @@ function revealing(page) {
         (await page.locator('#render-canvas').getAttribute('class')).includes('rd-placing'));
   const abox = await page.locator('#render-canvas').boundingBox();
   const nAdd = await calls(page, 'render_asset_add');
-  await page.mouse.click(abox.x + abox.width / 2, abox.y + abox.height * 0.75);
+  // Điểm trên khung không bị nút hay lời báo che (khung hẹp hơn khi mở thư viện).
+  const aspot = await page.evaluate((b) => {
+    for (const fy of [0.75, 0.6, 0.5, 0.4, 0.85]) {
+      for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        const info = VGDRender.pickInfo(b.x + b.width * fx, b.y + b.height * fy);
+        if (info && info.top === 'render-canvas') return { x: b.x + b.width * fx, y: b.y + b.height * fy };
+      }
+    }
+    return { x: b.x + b.width / 2, y: b.y + b.height * 0.75 };
+  }, abox);
+  const atop = await page.evaluate((b) => { const i = VGDRender.pickInfo(b.x + b.width / 2, b.y + b.height * 0.75); return i ? i.top : null; }, abox);
+  if (atop !== 'render-canvas') console.log('  chẩn đoán: điểm giữa, 75 % khung trúng ' + atop);
+  await page.mouse.click(aspot.x, aspot.y);
   check('bấm khi chưa tải xong: báo chờ, chưa thêm', (await calls(page, 'render_asset_add')) === nAdd &&
         (await page.locator('#render-msg').textContent()).includes('đang tải'));
   await sendAsset('den');
   await page.waitForFunction(() => VGD.__render().state.assets.loaded.length === 2);
   check('tải xong: nút về Đặt (đang chọn)', (await page.locator('#rd-asset-list button[data-asset-id="den"]').textContent()) === 'Đặt' &&
         (await page.locator('#rd-asset-list button[data-asset-id="den"]').getAttribute('aria-pressed')) === 'true');
-  await page.mouse.click(abox.x + abox.width / 2, abox.y + abox.height * 0.75);
+  await page.mouse.click(aspot.x, aspot.y);
   const aa = await last('render_asset_add');
   check('bấm lên khung: gửi Ruby mã, tên, cỡ mô hình, điểm; thôi chờ', aa && aa.id === 'den' && aa.name === 'Đèn bàn' && r2(aa.size) === '1,2,0.5' &&
         aa.point.length === 3 && aa.point.every(Number.isFinite) && (await state(page)).assets.placing === null);
