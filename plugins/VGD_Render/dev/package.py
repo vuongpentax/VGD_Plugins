@@ -72,6 +72,7 @@ runtime_files = [
     'vgd_render/ui/view_sync.svg',
     'vgd_render/vendor/three.bundle.js',
     'vgd_render/vendor/THREE_LICENSE.txt',
+    'vgd_render/vendor/PATHTRACER_LICENSE.txt',
     'vgd_render/ui/vgd-theme/vgd-theme.css',
     'vgd_render/ui/vgd-theme/vgd-theme.js',
     'vgd_render/ui/vgd-theme/vgd-controls.css',
