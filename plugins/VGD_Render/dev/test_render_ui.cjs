@@ -1297,6 +1297,60 @@ function revealing(page) {
   await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 30000 });
   check('video: máy không mã hóa được H.264 thì báo rõ, không hỏi nơi lưu',
         (await page.locator('#render-msg').textContent()).includes('không mã hóa được video H.264') && (await calls(page, 'render_out_begin')) === begins0);
+  // ---- Video khi trình duyệt không mã hóa được H.264 (0.20.0-beta.28): có ffmpeg đi kèm (dùng chung với video Sơ đồ) thì
+  // vẽ từng khung PNG gửi Ruby (mp4_frame, owner render), chờ Ruby ghi từng khung rồi ghép; file về nơi chọn ở tab Xuất.
+  const camF = (await state(page)).camera;
+  await page.evaluate(() => {
+    window.__out = [];
+    window.__mp4 = { begin: null, frames: [], encoded: 0 };
+    window.__fake.mp4_begin = (json) => { window.__mp4.begin = JSON.parse(json); setTimeout(() => VGD.onRenderMp4Ready({}), 0); };
+    window.__fake.mp4_frame = (json) => {
+      const d = JSON.parse(json);
+      window.__mp4.frames.push({ index: d.index, png: /^data:image\/png;base64,/.test(d.data) && d.data.length > 1000 });
+      setTimeout(() => VGD.onRenderMp4Ack({ index: d.index }), 0);
+    };
+    window.__fake.mp4_encode = () => {
+      window.__mp4.encoded += 1;
+      setTimeout(() => { VGD.onRenderMp4Progress({ fraction: 0.5 }); VGD.onRenderMp4Done({ path: 'C:/anh/mau-render.mp4' }); }, 0);
+    };
+    window.__saveOutEnd = window.__fake.render_out_end;
+    window.__fake.render_out_end = () => setTimeout(() => VGD.onRenderOutDone({ folder: 'C:/anh', files: ['mau-render.mp4'] }), 0);
+    VGD.onFfmpeg({ ok: true });
+  });
+  const fBegins = await calls(page, 'render_out_begin');
+  await page.locator('#rd-out-video').click();
+  await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, fBegins, { timeout: 30000 }).catch(() => {});
+  const fBegin = await last('render_out_begin');
+  check('video không H.264, có ffmpeg đi kèm: vẫn hỏi nơi lưu (video, mp4)', (await calls(page, 'render_out_begin')) === fBegins + 1 &&
+        fBegin.kind === 'video' && fBegin.format === 'mp4');
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'mp4', name: 'mau-render.mp4' }));
+  await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 }).catch(() => {});
+  const ff = await page.evaluate(() => ({ mp4: window.__mp4, parts: window.__out.length, msg: document.querySelector('#render-msg').textContent,
+    busy: VGDRender.debug().out.busy }));
+  const fTotal = ff.mp4.begin ? ff.mp4.begin.total : -1;
+  check('ffmpeg: xin Ruby ghép (owner render, đúng cỡ, 24 khung / giây, 49 khung, có bitrate)', !!ff.mp4.begin && ff.mp4.begin.owner === 'render' &&
+        ff.mp4.begin.width === fBegin.width && ff.mp4.begin.height === fBegin.height && ff.mp4.begin.fps === 24 && fTotal === 49 &&
+        ff.mp4.begin.bps > 0, JSON.stringify(ff.mp4.begin));
+  check('ffmpeg: gửi đủ ' + fTotal + ' khung PNG theo thứ tự, mỗi khung chờ Ruby ghi xong; rồi mới ghép một lần',
+        ff.mp4.frames.length === fTotal && ff.mp4.frames.every((f, i) => f.index === i && f.png) && ff.mp4.encoded === 1, JSON.stringify(ff.mp4.frames.slice(0, 3)));
+  check('ffmpeg: không gửi file qua đường ghi từng đoạn; xong báo đã lưu .mp4, máy ảnh về như trước',
+        ff.parts === 0 && !ff.busy && ff.msg.includes('mau-render.mp4') && JSON.stringify((await state(page)).camera) === JSON.stringify(camF), ff.msg);
+  // Ruby báo lỗi (ví dụ máy không có bộ mã hóa H.264 của hệ điều hành): báo rõ, thôi chờ.
+  await page.evaluate(() => {
+    window.__fake.mp4_begin = () => setTimeout(() => VGD.onRenderMp4Failed({ message: 'Máy này chưa có ffmpeg đi kèm để xuất MP4.' }), 0);
+  });
+  const fCancels = await calls(page, 'render_out_cancel');
+  await page.locator('#rd-out-video').click();
+  await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, fBegins + 1, { timeout: 30000 }).catch(() => {});
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'mp4', name: 'mau-render.mp4' }));
+  await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 30000 }).catch(() => {});
+  check('ffmpeg báo lỗi: hiện lỗi, thôi chờ, báo Ruby bỏ file dở', !(await state(page)).out.busy &&
+        (await page.locator('#render-msg').textContent()).includes('chưa có ffmpeg') && (await calls(page, 'render_out_cancel')) > fCancels);
+  await page.evaluate(() => {
+    VGD.onFfmpeg({ ok: false });
+    window.__fake.render_out_end = window.__saveOutEnd;
+    ['mp4_begin', 'mp4_frame', 'mp4_encode'].forEach((k) => { delete window.__fake[k]; });
+  });
   await page.evaluate(() => { window.VideoEncoder = window.__saveEncoder; });
   // ---- Ảnh 360° (0.20.0-beta.23): 6 mặt quanh máy ảnh trải thành ảnh 2:1.
   await page.locator('#rd-out-size').selectOption('fhd');

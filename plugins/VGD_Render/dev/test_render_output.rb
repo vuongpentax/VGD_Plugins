@@ -114,6 +114,20 @@ Dir.mktmpdir do |dir|
   check 'bỏ file đang ghi dở: xóa .part, không có file thật', !File.exist?(File.join(dir, 'nha-render-dang-do.png')) &&
                                                              Dir.glob(File.join(dir, '*.part')).empty?
 
+  src = File.join(dir, 'tam-out.mp4')
+  File.write(src, 'video-moi')
+  vjob = RO::Job.new(File.join(dir, 'nha-render.mp4'))
+  File.write(File.join(dir, 'nha-render.mp4'), 'cu')
+  placed = vjob.place(src, '', 'mp4')
+  check 'file có sẵn (video ghép bằng ffmpeg): chuyển về tên đã chọn, đè file cũ, vào danh sách', placed == File.join(dir, 'nha-render.mp4') &&
+                                                                                       File.read(placed) == 'video-moi' && !File.exist?(src) && vjob.files == [placed]
+  bad_place = begin
+    vjob.place(src, '../x', 'mp4')
+    false
+  rescue ArgumentError
+    true
+  end
+  check 'chuyển file có sẵn: tên phụ sai bị từ chối', bad_place
   check 'tên gợi ý: theo tên model; model chưa lưu là vgd', RO.default_name('C:/a/Nha pho.skp', 'image', 'png') == 'Nha pho-render.png' &&
                                                          RO.default_name('', 'image', 'jpg') == 'vgd-render.jpg'
 
