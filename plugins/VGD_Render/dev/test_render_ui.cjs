@@ -1759,12 +1759,14 @@ function revealing(page) {
         await page.locator('#rd-out-spp').isEnabled() && (await page.locator('#rd-out-info').textContent()).includes('path tracing'));
   await page.locator('#rd-out-spp').selectOption('64');
   const helpersBefore = (await state(page)).helpers;
-  await page.evaluate(() => VGDRender.setPathSpp(1));
+  // Máy CI vẽ bằng CPU (SwiftShader): xuất path tracing thu nhỏ (cạnh dài 192) cho kịp; máy thật dùng đúng Cỡ ảnh.
+  await page.evaluate(() => VGDRender.setPathTest({ spp: 1, long: 192 }));
   const ptOne = await exportOnce(4096);
-  check('xuất path tracing (1 mẫu, hook kiểm thử): đủ cỡ, gửi file, máy ảnh như cũ', ptOne.last.engine === 'path' && ptOne.last.spp === 1 &&
-        ptOne.last.width === one.last.width && ptOne.done && JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore), JSON.stringify(ptOne.last));
+  check('xuất path tracing (1 mẫu, ảnh thu nhỏ của kiểm thử): đủ cỡ, gửi file, máy ảnh như cũ', ptOne.last.engine === 'path' && ptOne.last.spp === 1 &&
+        ptOne.last.width === 192 && ptOne.last.samples === 1 && ptOne.done && JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore),
+        JSON.stringify(ptOne.last));
   console.log('ĐO path tracing xuất ' + ptOne.last.width + ' × ' + ptOne.last.height + ', 1 mẫu: ' + ptOne.last.ms + ' ms');
-  await page.evaluate(() => { window.__out = []; VGDRender.setPathSpp(0); });
+  await page.evaluate(() => { window.__out = []; VGDRender.setPathTest({ long: 192 }); });
   await page.locator('#rd-out-image').click();
   await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
   await page.waitForFunction(() => /Path tracing/.test(VGDRender.debug().out.progress), null, { timeout: 120000 });
@@ -1778,6 +1780,7 @@ function revealing(page) {
         lag < 3000 && !od.busy && !od.rendering && (await page.evaluate(() => window.__out.length)) === 0 &&
         JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore) &&
         JSON.stringify((await state(page)).helpers) === JSON.stringify(helpersBefore));
+  await page.evaluate(() => VGDRender.setPathTest(null));
   await page.locator('#rd-out-engine').selectOption('raster');
   // Hủy hộp lưu, hủy giữa chừng, Ruby báo lỗi ghi.
   const partsBefore = await calls(page, 'render_out_part');
