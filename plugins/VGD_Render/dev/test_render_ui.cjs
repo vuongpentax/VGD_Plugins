@@ -845,6 +845,26 @@ function revealing(page) {
   sv = await state(page);
   check('về Cao: bật lại bóng 4096', sv.quality.shadows && sv.quality.shadowMapSize === 4096);
 
+  // ---- Bóng mềm và rõ hơn (0.20.0-beta.37): khung bóng ôm sát model theo hướng nắng (thay cầu bao), độ nhòe theo mét đổi ra
+  // điểm ảnh, mức Cao lọc 16 điểm (Vừa giữ 5 điểm như cũ).
+  const shadowNear = (sh) => {
+    const want = Math.min(Math.max(sv.env.sky.shadowRadius * 0.01 / sh.texel, 1), sh.max);
+    return Math.abs(sh.radius - want) < 1e-6;
+  };
+  let sh = sv.shadow;
+  check('bóng Cao: lọc 16 điểm (đã sửa shader bóng của three.js)', sh.patched && sh.taps === 16);
+  check('bóng Cao: khung bóng chứa đủ 8 góc hộp bao model', sh.inside === 8, JSON.stringify(sh));
+  check('bóng Cao: khung bóng nhỏ hơn cầu bao (điểm ảnh bóng nhỏ hơn, bóng rõ hơn)', sh.area < sh.sphereArea,
+        'tỉ lệ ' + (sh.area / sh.sphereArea).toFixed(3));
+  check('bóng Cao: độ nhòe theo mét đổi ra điểm ảnh, tối đa 8', shadowNear(sh) && sh.max === 8 && sh.normalBias > 0 && sh.normalBias <= 0.05);
+  console.log('ĐO bóng: khung bóng / cầu bao = ' + (sh.area / sh.sphereArea).toFixed(3) + ', điểm ảnh bóng ' + (sh.texel * 1000).toFixed(1) +
+              ' mm, nhòe ' + sh.radius.toFixed(2) + ' điểm ảnh');
+  check('bóng Cao: vẫn vẽ được (shader dịch được)', (await page.evaluate(() => VGDRender.colors())) > 1);
+  await page.locator('#rd-quality button[data-quality="medium"]').click();
+  sh = (await state(page)).shadow;
+  check('bóng Vừa: lọc 5 điểm như cũ, nhòe tối đa 3, khung vẫn chứa đủ model', sh.taps === 5 && sh.max === 3 && shadowNear(sh) && sh.inside === 8);
+  await page.locator('#rd-quality button[data-quality="high"]').click();
+
   // ---- Đèn (0.20.0-beta.14): đèn điểm, rọi, mảng từ node đèn của model; sửa, bật / tắt, xóa; đặt bằng bấm lên mặt.
   const lit = path.join(tmp, 'den.glb');
   execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), lit, '2', '0', '--lights']);

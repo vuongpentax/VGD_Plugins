@@ -108,19 +108,33 @@ check('chất lượng: mặc định Cao, giá trị lạ về Cao', () => {
 });
 
 check('chất lượng Cao = như beta.5: tỉ lệ điểm ảnh tối đa 2, bóng 4096, độ nét vân tối đa', () => {
-  assert.deepStrictEqual(Q.settings('high', 3, 16), { level: 'high', pixelRatio: 2, shadows: true, shadowMapSize: 4096, anisotropy: 16, effects: true });
+  assert.deepStrictEqual(Q.settings('high', 3, 16), { level: 'high', pixelRatio: 2, shadows: true, shadowMapSize: 4096, anisotropy: 16, effects: true, shadowSoftMax: 8 });
   assert.strictEqual(Q.settings('high', 1.25, 16).pixelRatio, 1.25);
 });
 
 check('chất lượng Vừa và Thấp: nhẹ dần, Thấp tắt bóng', () => {
-  assert.deepStrictEqual(Q.settings('medium', 2, 16), { level: 'medium', pixelRatio: 1, shadows: true, shadowMapSize: 2048, anisotropy: 4, effects: true });
-  assert.deepStrictEqual(Q.settings('low', 2, 16), { level: 'low', pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1, effects: false });
+  assert.deepStrictEqual(Q.settings('medium', 2, 16), { level: 'medium', pixelRatio: 1, shadows: true, shadowMapSize: 2048, anisotropy: 4, effects: true, shadowSoftMax: 3 });
+  assert.deepStrictEqual(Q.settings('low', 2, 16), { level: 'low', pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1, effects: false, shadowSoftMax: 1 });
   assert.strictEqual(Q.settings('medium', 1, 2).anisotropy, 2);
 });
 
 check('chất lượng: số lạ từ trình duyệt không làm hỏng', () => {
   const s = Q.settings('high', undefined, NaN);
   assert.deepStrictEqual([s.pixelRatio, s.anisotropy], [1, 1]);
+});
+
+// 0.20.0-beta.37: độ nhòe bóng tính theo mét rồi đổi ra số điểm ảnh của bản đồ bóng (trước: cố định 2 điểm ảnh, model lớn
+// bóng nhòe quá, model nhỏ bóng sắc cạnh). Mức Cao lọc 16 điểm nên nhòe được rộng hơn mức Vừa (5 điểm).
+check('độ nhòe bóng: mét chia cỡ điểm ảnh, kẹp trong [1, tối đa của mức]', () => {
+  assert.strictEqual(Q.shadowRadius(0.02, 0.005, 8), 4);
+  assert.strictEqual(Q.shadowRadius(0.1, 0.005, 8), 8);
+  assert.strictEqual(Q.shadowRadius(0.1, 0.005, 3), 3);
+  assert.strictEqual(Q.shadowRadius(0.02, 0.1, 8), 1);
+});
+check('độ nhòe bóng: số lạ không làm hỏng', () => {
+  assert.strictEqual(Q.shadowRadius(0.02, 0, 8), 1);
+  assert.strictEqual(Q.shadowRadius(NaN, 0.01, 8), 1);
+  assert.strictEqual(Q.shadowRadius(0.02, 0.001, undefined), 1);
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
