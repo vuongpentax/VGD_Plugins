@@ -32,6 +32,9 @@
   // Bóng mềm và rõ (từ 0.20.0-beta.37): bán kính nhòe = shadowRadius của kiểu trời × SHADOW_SOFT mét, đổi ra điểm ảnh của bản
   // đồ bóng; bản đồ bóng ≥ SHADOW_TAPS_SIZE (mức Cao) lọc SHADOW_TAPS điểm thay 5 (patchShadowChunk).
   const SHADOW_SOFT = 0.01;
+  // Ảnh xuất cộng dồn (từ 0.20.0-beta.40): mỗi khung lệch hướng nắng trong đĩa bán kính = độ nhòe bóng × SUN_SPREAD (radian;
+  // trời quang 2 → 0,57°, u ám 10 → 2,9°), cộng lại ra vùng nửa tối như nắng thật (bóng gần vật sắc, xa vật mềm dần).
+  const SUN_SPREAD = 0.005;
   const SHADOW_TAPS = 16;
   const SHADOW_TAPS_SIZE = 3000;
   const shadowFit = { patched: false, texel: 0, sphere: 0, soft: 2 };
@@ -418,7 +421,7 @@
       outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
       outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
         VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
-      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, lâu hơn',
+      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, bóng nắng mềm như thật, lâu hơn',
         VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
       outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
       '<p id="rd-out-info" class="rd-hint"></p>' +
@@ -2742,16 +2745,22 @@
     canvas.width = W;
     canvas.height = H;
     const ses = { W: W, H: H, layer: layer, canvas: canvas, ctx: canvas.getContext('2d'), started: performance.now(), shift: 0,
-      tiles: VGDRenderOutput.tiles(W, H, outTile()), jit: channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples) };
+      tiles: VGDRenderOutput.tiles(W, H, outTile()), jit: channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples),
+      sunBase: sunDir.clone(), suns: null, spread: 0 };
+    if (!channel && ses.jit.length > 1 && sun.visible && sun.castShadow) {
+      ses.spread = shadowFit.soft * SUN_SPREAD;
+      ses.suns = VGDRenderOutput.sunOffsets(ses.jit.length, ses.spread);
+    }
     // Dời ống kính của góc 2 điểm tụ (đọc từ máy ảnh trước khi vẽ mảnh; video gọi lại sau mỗi lần đổi góc).
     ses.aim = () => {
       const v = camera.view && camera.view.enabled ? camera.view : null;
       ses.shift = v ? v.offsetY / v.fullHeight * H : 0;
     };
-    ses.tile = (i) => drawTile(ses.tiles[i], W, H, ses.shift, ses.jit, settings, ses.ctx, layer);
+    ses.tile = (i) => drawTile(ses.tiles[i], W, H, ses.shift, ses.jit, settings, ses.ctx, layer, ses.suns && ((k) => aimSun(ses.sunBase, ses.suns[k])));
     ses.frame = () => ses.tiles.forEach((t, i) => ses.tile(i));
     ses.close = () => {
       if (layer.stop) layer.stop();
+      if (ses.suns) aimSun(ses.sunBase, null);
       camera.aspect = saved.aspect;
       if (saved.view) camera.setViewOffset(saved.view.fullWidth, saved.view.fullHeight, saved.view.offsetX, saved.view.offsetY, saved.view.width, saved.view.height);
       else camera.clearViewOffset();
@@ -2795,7 +2804,7 @@
         if (i >= n) {
           ses.close();
           out.last = { kind: job.kind, channel: channel ? channel.id : null, width: ses.W, height: ses.H, tiles: n, samples: ses.jit.length,
-            margin: ses.layer.margin, ms: Math.round(performance.now() - ses.started) };
+            margin: ses.layer.margin, ms: Math.round(performance.now() - ses.started), sunSamples: ses.suns ? ses.suns.length : 0, sunSpread: ses.spread };
           resolve(ses.canvas);
           return;
         }
@@ -3065,7 +3074,20 @@
   }
 
   // layer: { margin, paint, target? } (target: vẽ vào đích riêng không khử răng cưa rồi đọc từ đó).
-  function drawTile(t, W, H, shift, jit, settings, ctx, layer) {
+  // Hướng nắng = base lệch off [x, y] radian (null: đúng base); dựng lại khung bóng theo hướng mới.
+  function aimSun(base, off) {
+    sunDir.copy(base);
+    if (off) {
+      const u = new THREE.Vector3(0, 1, 0).cross(base);
+      if (u.lengthSq() < 1e-8) u.set(1, 0, 0);
+      u.normalize();
+      const v = base.clone().cross(u).normalize();
+      sunDir.addScaledVector(u, off[0]).addScaledVector(v, off[1]).normalize();
+    }
+    fitShadow();
+  }
+
+  function drawTile(t, W, H, shift, jit, settings, ctx, layer, sunAt) {
     const margin = layer.margin;
     const tw = t.w + 2 * margin;
     const th = t.h + 2 * margin;
@@ -3086,7 +3108,8 @@
     const px = new Uint8Array(tw * th * 4);
     const sum = jit.length > 1 ? new Uint16Array(t.w * t.h * 4) : null;
     const image = ctx.createImageData(t.w, t.h);
-    jit.forEach((j) => {
+    jit.forEach((j, k) => {
+      if (sunAt) sunAt(k);
       camera.setViewOffset(W, H, t.x - margin + j[0], t.y - margin + shift + j[1], tw, th);
       camera.updateProjectionMatrix();
       if (layer.target) {
@@ -3106,6 +3129,7 @@
         else image.data.set(px.subarray(src, src + t.w * 4), dst);
       }
     });
+    if (sunAt) sunAt(-1); // trả hướng nắng (mảnh sau, hoặc khung xem)
     if (sum) for (let k = 0; k < sum.length; k++) image.data[k] = Math.round(sum[k] / jit.length);
     for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
     ctx.putImageData(image, t.x, t.y);

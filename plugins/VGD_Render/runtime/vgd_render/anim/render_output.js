@@ -25,7 +25,7 @@
     { id: '1:1', label: '1:1', ratio: 1 },
     { id: '9:16', label: '9:16 (đứng)', ratio: 9 / 16 }
   ];
-  var SAMPLES = [1, 4, 8, 16];
+  var SAMPLES = [1, 4, 8, 16, 32, 64];
   // Ảnh kênh xuất kèm ảnh chính (để hậu kỳ, ví dụ Photoshop): luôn PNG, tên file thêm đuôi key.
   var CHANNELS = [
     { id: 'depth', key: 'do-sau', label: 'Độ sâu', tip: 'Trắng là gần, đen là xa (theo khoảng của model)' },
@@ -162,6 +162,21 @@
     return out;
   }
 
+  // Lệch hướng nắng của từng khung cộng dồn (từ 0.20.0-beta.40), [x, y] radian trong đĩa bán kính spread (dãy Halton cơ số
+  // 5 và 7, căn bậc hai cho đều diện tích): cộng trung bình ra bóng có vùng nửa tối như nắng thật. Một khung thì không lệch.
+  function sunOffsets(count, spread) {
+    var n = Math.max(1, Math.floor(count) || 1);
+    var r0 = spread > 0 ? spread : 0;
+    if (n === 1) return [[0, 0]];
+    var out = [];
+    for (var i = 1; i <= n; i++) {
+      var r = r0 * Math.sqrt(halton(i, 5));
+      var a = 2 * Math.PI * halton(i, 7);
+      out.push(r0 ? [r * Math.cos(a), r * Math.sin(a)] : [0, 0]);
+    }
+    return out;
+  }
+
   // Vị trí của mảnh (đã cộng lề) trong cả ảnh, theo tọa độ vUv của shader (gốc ở dưới trái): uv cả ảnh = offset + vUv × scale.
   function tileUv(tile, margin, width, height) {
     var tw = tile.w + 2 * margin;
@@ -225,7 +240,7 @@
 
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
     SECONDS: SECONDS, SOURCES: SOURCES, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
-    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
+    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
     videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
     queueLabel: queueLabel, queueNext: queueNext, queueSummary: queueSummary };
 });
