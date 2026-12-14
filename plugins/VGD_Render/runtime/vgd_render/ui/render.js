@@ -115,6 +115,10 @@
   let modelRoot = null;
   let bounds = null;
   let sketchupCamera = null;
+  // Đồng bộ góc nhìn: camera SketchUp đang đổi liên tục (quay view) thì vẽ nhẹ cho kịp tay: bỏ hậu kỳ, không vẽ lại bản đồ
+  // bóng (bóng không phụ thuộc camera). Yên SYNC_IDLE ms thì vẽ lại một lần đủ chất lượng.
+  const SYNC_IDLE = 250;
+  const syncMove = { until: 0, light: false, pending: false, off: false, draws: { light: 0, full: 0 } };
   let incoming = null;
   let stats = null;
   let dirty = true;
@@ -2215,7 +2219,16 @@
     });
   }
 
-  function draw() {
+  function draw(light) {
+    syncMove.light = !!light;
+    if (light) {
+      syncMove.draws.light++;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.render(scene, camera);
+      renderer.shadowMap.autoUpdate = true;
+      return;
+    }
+    syncMove.draws.full++;
     const settings = envSettings();
     if (postOn(settings)) {
       if (!post.composer) applyPost(settings);
@@ -4558,16 +4571,18 @@
 
   function applySketchupCamera() {
     const cam = sketchupCamera; // bỏ qua cam.up: điều hướng luôn giữ trục đứng như D5
-    applyCamera(cam.eye, cam.target, verticalFov(cam, camera.aspect), null);
+    applyCamera(cam.eye, cam.target, verticalFov(cam, camera.aspect), null, true);
   }
 
   // Đặt camera (tọa độ khung render). fov: góc theo chiều dọc. twoPoint: true / false đổi phép chiếu, null giữ nguyên.
-  function applyCamera(eye, target, fov, twoPoint) {
+  // quiet: chỉ cập nhật bảng Camera khi góc nhìn (fov) đổi (đồng bộ góc nhìn gửi tới 60 lần / giây).
+  function applyCamera(eye, target, fov, twoPoint, quiet) {
+    const fovBefore = camera.fov;
     camera.fov = THREE.MathUtils.clamp(fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
     if (twoPoint !== null && twoPoint !== undefined && !!twoPoint !== nav.state.twoPoint) nav.setTwoPoint(!!twoPoint);
     updateClipping();
     nav.lookAt(new THREE.Vector3().fromArray(eye), new THREE.Vector3().fromArray(target));
-    syncPanel();
+    if (!quiet || camera.fov !== fovBefore) syncPanel();
     dirty = true;
   }
 
@@ -4632,9 +4647,15 @@
     if (out.rendering) return; // đang xuất: khung vẽ dùng cho từng mảnh ảnh
     if (active && dt) nav.update(dt);
     if (active) updateSkyMaps();
+    if (syncMove.pending && now >= syncMove.until) {
+      syncMove.pending = false; // vừa dừng quay: vẽ lại đủ chất lượng
+      dirty = true;
+    }
     if (!active || !dirty) return;
     dirty = false;
-    draw();
+    const light = !syncMove.off && now < syncMove.until;
+    if (light) syncMove.pending = true;
+    draw(light);
     fps.frames++;
     if (statsStale) {
       statsStale = false;
@@ -4720,7 +4741,9 @@
     // Đồng bộ góc nhìn: đặt camera theo SketchUp.
     onCamera: function (cam) {
       sketchupCamera = cam;
-      if (stage) applySketchupCamera();
+      if (!stage) return;
+      syncMove.until = performance.now() + SYNC_IDLE;
+      applySketchupCamera();
     },
     // Danh sách góc nhìn từ Ruby: {pages, saved, message?, error?}. Gửi sau mỗi lần nạp đủ model, lưu, Scene đổi.
     onViews: function (data) {
@@ -5005,6 +5028,8 @@
     },
     // Hook kiểm thử: quên hình đã nhận (giả lập trang nạp lại trong khi Ruby tưởng giao diện còn giữ hình).
     forgetMeshes: function () { meshCache = new Map(); },
+    // Hook kiểm thử: bật / tắt vẽ nhẹ khi đồng bộ góc nhìn (tắt = vẽ đủ mỗi khung như bản trước, để đo so sánh).
+    syncLight: function (on) { syncMove.off = !on; },
     // Hook kiểm thử (dev/test_render_ui.cjs).
     debug: function () {
       const meshes = [];
@@ -5026,6 +5051,7 @@
         updates: updates,
         missing: missingMeshes,
         sync: { live: sync.live, view: sync.view },
+        view: { light: syncMove.light, draws: Object.assign({}, syncMove.draws) },
         camera: { position: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, near: camera.near,
           lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
         nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),

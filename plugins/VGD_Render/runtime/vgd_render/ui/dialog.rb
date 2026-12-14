@@ -229,7 +229,7 @@ module VGD
 
       # ---- LiveSync và đồng bộ góc nhìn (như bộ nút đồng bộ của D5 trên toolbar SketchUp).
       LIVE_DELAY = 0.4  # giây yên lặng sau thay đổi cuối cùng rồi mới gửi (gom các thay đổi liên tiếp, Undo nhiều lần)
-      VIEW_DELAY = 0.1  # giây giữa hai lần gửi camera khi đồng bộ góc nhìn
+      VIEW_INTERVAL = 1.0 / 60  # giây tối thiểu giữa hai lần gửi camera khi đồng bộ góc nhìn (tối đa 60 lần / giây)
       PREFS = 'VGD_Render'.freeze
 
       def live?
@@ -250,7 +250,7 @@ module VGD
         Sketchup.write_default(PREFS, 'view_sync', on ? true : false)
         watch_view
         push_live_state
-        send_camera if on
+        send_camera(true) if on
       end
 
       def toggle_live
@@ -725,6 +725,7 @@ module VGD
         if want && @view_watcher.nil?
           @view_target = @tracker.model.active_view
           @view_watcher = LiveSync::ViewWatcher.new(method(:view_changed))
+          @view_last = nil # khung render có thể đã mất camera (trang nạp lại): lần đổi sau gửi lại
           @view_target.add_observer(@view_watcher)
         elsif !want
           unwatch_view
@@ -740,17 +741,29 @@ module VGD
         @view_target = nil
       end
 
+      # Camera đổi: đủ lâu từ lần gửi trước thì gửi ngay; chưa thì hẹn một lần cho hết nhịp (gửi camera mới nhất lúc đó).
       def view_changed
         return if @view_timer
-        @view_timer = UI.start_timer(VIEW_DELAY, false) do
+        wait = @view_sent ? VIEW_INTERVAL - (clock - @view_sent) : 0
+        return send_camera if wait <= 0
+        @view_timer = UI.start_timer(wait, false) do
           @view_timer = nil
           send_camera
         end
       end
 
-      def send_camera
+      # force: gửi cả khi camera không đổi (vừa bật đồng bộ).
+      def send_camera(force = false)
         return unless @dlg && @render_on && view_sync?
-        send_js('onRenderCamera', ModelExport.camera(Sketchup.active_model.active_view))
+        cam = ModelExport.camera(Sketchup.active_model.active_view)
+        return if !force && cam == @view_last
+        @view_last = cam
+        @view_sent = clock
+        send_js('onRenderCamera', cam)
+      end
+
+      def clock
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
 
       def stop_timer(name)
