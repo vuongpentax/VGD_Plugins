@@ -337,7 +337,8 @@ module Sketchup
 
   class View
     include Observable
-    def camera; Camera.new; end
+    attr_writer :camera
+    def camera; @camera || Camera.new; end
   end
 
   # Bộ sưu tập (definitions, materials, layers) có observer.

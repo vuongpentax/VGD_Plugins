@@ -1208,6 +1208,40 @@ function revealing(page) {
   check('chất lượng Thấp: không chạy hậu kỳ, có nhắc', !pd.on && !pd.effects && (await page.locator('#rd-post-hint').textContent()).includes('Thấp'));
   await page.locator('#rd-quality button[data-quality="high"]').click();
   check('về Cao: chạy lại AO', (await state(page)).post.on);
+
+  // ---- Quay view mượt khi đồng bộ góc nhìn (0.20.0-beta.36, anh báo lag): camera SketchUp đổi liên tục thì vẽ nhẹ (bỏ hậu
+  // kỳ, không vẽ lại bản đồ bóng), yên 0,25 giây thì vẽ lại đủ chất lượng. Đo một loạt 30 khung có và không có vẽ nhẹ.
+  const syncRun = (light) => page.evaluate(async (light) => {
+    VGDRender.syncLight(light);
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const draws0 = Object.assign({}, VGD.__render().state.view.draws);
+    await frame();
+    const t0 = performance.now();
+    let eye = null;
+    for (let i = 0; i < 30; i++) {
+      const a = i / 15;
+      eye = [8 * Math.cos(a), 3, 8 * Math.sin(a)];
+      VGD.onRenderCamera({ eye: eye, target: [0, 0, 0], up: [0, 1, 0], fov: 50, perspective: true, fov_is_height: true });
+      await frame();
+    }
+    const ms = (performance.now() - t0) / 30;
+    const during = VGD.__render().state.view;
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await frame();
+    await frame();
+    const after = VGD.__render().state;
+    return { ms: Math.round(ms * 10) / 10, light: during.draws.light - draws0.light, full: after.view.draws.full - draws0.full,
+      lightDuring: during.light, lightAfter: after.view.light, eye: eye, cam: after.camera.position, post: after.post.on };
+  }, light);
+  const syncFull = await syncRun(false);
+  const syncFast = await syncRun(true);
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  check('quay view khi đồng bộ (chất lượng Cao, có AO): vẽ nhẹ trong lúc quay, camera theo đúng từng lần',
+        syncFast.post && syncFast.lightDuring && syncFast.light >= 20 && syncFast.full <= 2 && near(syncFast.cam, syncFast.eye));
+  check('dừng quay 0,25 giây: vẽ lại đủ chất lượng (hậu kỳ, bóng)', !syncFast.lightAfter && syncFast.full >= 1);
+  check('tắt vẽ nhẹ (như bản cũ): mỗi khung vẽ đủ', syncFull.light === 0 && syncFull.full >= 20 && near(syncFull.cam, syncFull.eye));
+  console.log('ĐO quay view đồng bộ: vẽ đủ ' + syncFull.ms + ' ms/khung, vẽ nhẹ ' + syncFast.ms + ' ms/khung' +
+              (syncFast.ms > 0 ? ' (nhanh hơn ' + (syncFull.ms / syncFast.ms).toFixed(1) + ' lần)' : ''));
   await page.locator('#rd-ao-on').click();
   check('tắt AO: thôi chạy hậu kỳ (phần sau đo như trước)', !(await state(page)).post.on);
 

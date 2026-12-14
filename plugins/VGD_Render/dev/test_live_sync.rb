@@ -167,10 +167,28 @@ dlg.sent.clear
 D.view_sync = true
 check 'bật đồng bộ góc nhìn: gắn observer camera, gửi camera ngay', model.active_view.observers.size == 1 &&
                                                                    dlg.calls('onRenderCamera').size == 1
-model.active_view.observers.first.onViewChanged(model.active_view)
-model.active_view.observers.first.onViewChanged(model.active_view)
+# Lỗi beta.35 (anh báo): quay view khi đồng bộ góc nhìn rất lag. Trước đây mỗi lần đổi đều chờ hẹn giờ 0,1 giây (camera
+# đến trễ, tối đa 10 lần / giây, khung render nhảy từng nấc) và gửi cả khi camera không đổi.
+view = model.active_view
+watcher = view.observers.first
+UI.timers.clear
+watcher.onViewChanged(view)
 UI.run_timers
-check 'camera SketchUp đổi liên tục: gom lại, gửi một lần mỗi nhịp', dlg.calls('onRenderCamera').size == 2
+check 'camera không đổi (SketchUp báo vì việc khác): không gửi lại', dlg.calls('onRenderCamera').size == 1
+D.instance_variable_set(:@view_sent, nil)
+view.camera = Sketchup::Camera.new([300, -200, 60])
+watcher.onViewChanged(view)
+check 'camera đổi, đã đủ lâu từ lần gửi trước: gửi ngay, không chờ hẹn giờ',
+      dlg.calls('onRenderCamera').size == 2 && UI.timers.empty? && dlg.calls('onRenderCamera').last['eye'][0] > 7.6
+view.camera = Sketchup::Camera.new([310, -200, 60])
+watcher.onViewChanged(view)
+view.camera = Sketchup::Camera.new([320, -200, 60])
+watcher.onViewChanged(view)
+check 'đổi dồn dập trong một nhịp: chưa gửi, chỉ hẹn một lần', dlg.calls('onRenderCamera').size == 2 && UI.timers.size == 1
+UI.run_timers
+check 'hết nhịp: gửi camera mới nhất', dlg.calls('onRenderCamera').size == 3 &&
+      (dlg.calls('onRenderCamera').last['eye'][0] - 320 * 0.0254).abs < 1e-9
+check 'nhịp gửi tối đa 60 lần / giây (trước: 10)', (D::VIEW_INTERVAL - 1.0 / 60).abs < 1e-9
 D.view_sync = false
 check 'tắt đồng bộ góc nhìn: gỡ observer camera', model.active_view.observers.empty?
 
