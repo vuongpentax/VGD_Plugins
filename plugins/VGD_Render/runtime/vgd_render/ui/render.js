@@ -2282,7 +2282,10 @@
     if (light) {
       syncMove.draws.light++;
       renderer.shadowMap.autoUpdate = false;
+      const radius = sun.shadow.radius;
+      sun.shadow.radius = -radius; // bán kính âm: shader lọc 5 điểm như Vừa (đỡ nặng lúc quay), không phải dịch lại shader
       renderer.render(scene, camera);
+      sun.shadow.radius = radius;
       renderer.shadowMap.autoUpdate = true;
       return;
     }
@@ -4765,7 +4768,7 @@
     const found = chunk.match(pattern);
     if (!found || found.length !== 1 || (found[0].match(/vogelDiskSample/g) || []).length !== 5) return false;
     THREE.ShaderChunk.shadowmap_pars_fragment = chunk.replace(pattern, [
-      'int vgdTaps = shadowMapSize.x > ' + SHADOW_TAPS_SIZE.toFixed(1) + ' ? ' + SHADOW_TAPS + ' : 5;',
+      'int vgdTaps = shadowMapSize.x > ' + SHADOW_TAPS_SIZE.toFixed(1) + ' && shadowRadius > 0.0 ? ' + SHADOW_TAPS + ' : 5;',
       'float vgdSum = 0.0;',
       'for ( int i = 0; i < ' + SHADOW_TAPS + '; i ++ ) {',
       '  if ( i >= vgdTaps ) break;',
