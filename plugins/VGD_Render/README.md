@@ -1,10 +1,10 @@
-# VGD Render 0.20.0-beta.36
+# VGD Render 0.20.0-beta.37
 
 Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render) kiêm **sơ đồ lắp ráp**. Đổi tên từ VGD Diagram ở 0.20.0-beta.2: mọi tính năng của Diagram giữ nguyên. Vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.20.0-beta.36, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0, 1, 2 vật liệu, 3 ánh sáng và môi trường, 4 hậu kỳ, 5 xuất ảnh, video, ảnh 360°, 6 thư viện mô hình và rải mô hình của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.37, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0, 1, 2 vật liệu, 3 ánh sáng và môi trường, 4 hậu kỳ, 5 xuất ảnh, video, ảnh 360°, 6 thư viện mô hình và rải mô hình của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Từ VGD Diagram chuyển sang:** gỡ VGD Diagram trong Extension Manager rồi cài VGD Render. **Không đọc dữ liệu của Diagram:** model đã làm bằng Diagram mở bằng VGD Render không còn thứ tự lắp, timeline, scene, clip, môi trường (dữ liệu nay lưu ở mục `VGD_Render`, `VGD_RenderPhasing`); cỡ cửa sổ và thiết lập giao diện về mặc định.
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
@@ -110,6 +110,15 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.37 (bóng đổ mềm và rõ hơn).** Thay đổi so với 0.20.0-beta.36.
+
+- Khung bóng mặt trời nay ôm sát hộp bao model nhìn theo tia nắng (trước là quả cầu bao quanh model, rộng hơn nhiều). Cùng bản đồ bóng 4096 mà mỗi điểm ảnh bóng nhỏ hơn, nên cạnh bóng rõ hơn và bóng sát chân đồ vật hơn (độ lệch chống sọc bóng tính theo cỡ điểm ảnh bóng). Trên model mẫu khung bóng còn 63% diện tích so với trước.
+- Độ mềm viền bóng tính theo mét (kiểu trời quyết định: nắng khoảng 2 cm, u ám khoảng 10 cm) rồi đổi ra điểm ảnh, nên model lớn nhỏ đều mềm như nhau (trước cố định 2 điểm ảnh: model lớn bóng nhòe, model nhỏ bóng sắc cạnh).
+- Mức **Cao** lọc viền bóng 16 điểm thay 5 (viền mịn, không lấm tấm), nhòe tối đa 8 điểm ảnh; mức **Vừa** giữ 5 điểm như cũ, tối đa 3 điểm ảnh (giữ nhanh); mức Thấp vẫn tắt bóng. Bóng đèn rọi không đổi.
+- Cách làm: sửa đoạn lọc bóng PCF trong shader của three.js r187 lúc dựng khung render (chỉ áp cho bản đồ bóng 4096); three.js đổi khác thì để nguyên như cũ.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_views.cjs` (độ nhòe theo mét, số lạ), `dev/test_render_ui.cjs` (16 / 5 điểm, khung bóng chứa đủ model, nhỏ hơn cầu bao, độ nhòe theo mức, vẽ được).
 
 **0.20.0-beta.36 (quay view mượt khi đồng bộ góc nhìn).** Thay đổi so với 0.20.0-beta.35.
 
@@ -373,7 +382,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - **Tab Góc nhìn** ở cột phải khung Render (cạnh tab Camera, nhớ tab đang mở):
   - **Scene của SketchUp:** danh sách Scene theo thứ tự trong model, bấm là khung render nhảy tới góc của Scene đó (góc mở đổi theo chiều dọc như Góc SketchUp, giữ kiểu phối cảnh đang chọn). Scene không lưu vị trí camera thì mờ. Thêm, xóa, đổi tên, cập nhật Scene trong SketchUp thì danh sách tự đổi (khoảng 0,3 giây sau, chỉ khi đang ở Render). Chỉ đọc: không tạo, không sửa Scene của SketchUp.
   - **Góc nhìn đã lưu:** nút **Lưu góc nhìn hiện tại** lưu vị trí, hướng, góc nhìn và 2 điểm tụ của khung render (tên tự đặt "Góc nhìn N"). Mỗi góc có **Cập nhật** (thay bằng góc đang xem, giữ tên), **Đổi tên** (Enter lưu, Esc bỏ), **Xóa**; bấm tên là nhảy tới. Lưu vào model (mục `VGD_Render`, khóa `render_views`), mỗi lần lưu / đổi tên / xóa là một thao tác **Ctrl+Z được** trong SketchUp. Tối đa 200 góc, tên tối đa 60 ký tự. Model mở bằng bản cũ hơn thì bỏ qua dữ liệu này.
-- **Mức chất lượng Thấp / Vừa / Cao** trên thanh công cụ Render (nhớ cho lần sau, mặc định **Cao** = như beta.5). Thấp: độ phân giải 0,75, tắt bóng đổ. Vừa: độ phân giải thường, bóng 2048. Cao: độ phân giải tới 2 lần, bóng 4096, vân vật liệu nhìn nghiêng nét nhất. Bảng Thông số có dòng Chất lượng.
+- **Mức chất lượng Thấp / Vừa / Cao** trên thanh công cụ Render (nhớ cho lần sau, mặc định **Cao** = như beta.5). Thấp: độ phân giải 0,75, tắt bóng đổ. Vừa: độ phân giải thường, bóng 2048. Cao: độ phân giải tới 2 lần, bóng 4096, vân vật liệu nhìn nghiêng nét nhất. Bảng Thông số có dòng Chất lượng. Từ 0.20.0-beta.37 khung bóng mặt trời ôm sát model theo hướng nắng (bóng rõ hơn), viền bóng mềm theo mét; mức Cao lọc viền bóng 16 điểm (mịn), mức Vừa giữ 5 điểm như cũ.
 - Mới: `core/render_views.rb`, `anim/render_views.js`, `anim/render_quality.js`; LiveSync theo dõi thêm danh sách Scene (`PagesObserver`). Test mới `dev/test_render_views.rb`, `dev/test_render_views.cjs`.
 - `dev/test_render_ui.cjs` có thêm phần tab Góc nhìn và chất lượng nhưng chưa chạy được ở máy dựng bản này (không có Chromium); chưa thử trong SketchUp thật (nhất là báo khi bấm Update Scene).
 
