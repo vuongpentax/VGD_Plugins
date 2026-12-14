@@ -820,6 +820,7 @@
     setPick('mat');
     window.addEventListener('keydown', onShortcut, true);
     syncPanel();
+    renderEnv(); // ô số hiện giá trị mặc định ngay, không để trống trong lúc chờ Ruby trả thiết lập môi trường
     renderViews();
     new ResizeObserver(resize).observe(el['rd-view']);
     requestAnimationFrame(loop);
