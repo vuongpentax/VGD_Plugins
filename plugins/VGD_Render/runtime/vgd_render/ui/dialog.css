@@ -451,10 +451,44 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-seg button:first-child{border-radius:8px 0 0 8px}
 .rd-seg button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
 .rd-seg button[aria-pressed="true"],.render-toggle[aria-pressed="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.rd-spacer{flex:1}
 .rd-body{flex:1;display:flex;min-height:0;min-width:0}
-.rd-view{position:relative;flex:1;min-width:0;background:var(--vgd-elevated)}
+.rd-center{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.rd-view{position:relative;flex:1;min-width:0;min-height:0;background:var(--vgd-elevated)}
+.rd-left{width:220px;flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-right:1px solid var(--vgd-border);overflow-y:auto;scrollbar-width:none}
+.rd-left::-webkit-scrollbar,.rd-lib-main::-webkit-scrollbar,.rd-pop::-webkit-scrollbar,.rd-out::-webkit-scrollbar{width:0}
+.rd-left[hidden],.rd-lib[hidden],.rd-out[hidden],.rd-ov[hidden],.rd-pop[hidden],.rd-out-strip[hidden],.rd-out-cards .props-card[hidden]{display:none}
+.rd-sec-title{font-weight:600;font-size:12px;margin:2px 0}
+.rd-lib{width:310px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--vgd-border)}
+.rd-lib-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--vgd-border)}
+.rd-lib-close{padding:0 8px;font-size:14px;line-height:20px;border-radius:6px}
+.rd-lib-body{flex:1;display:flex;min-height:0}
+.rd-lib-cats{width:74px;flex:none;display:flex;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--vgd-border)}
+.rd-lib-cats button{padding:4px 6px;font-size:11px;text-align:left;border-radius:6px}
+.rd-lib-cats button[aria-selected="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.rd-lib-main{flex:1;min-width:0;padding:6px 8px;overflow-y:auto;scrollbar-width:none}
+.rd-ov{position:absolute;top:6px;display:flex;gap:4px;z-index:2}
+.rd-ov-left{left:6px}
+.rd-ov-right{right:6px}
+.rd-ov button{padding:2px 10px;font-size:11px;background:var(--vgd-surface)}
+.rd-ov .rd-seg button[aria-pressed="true"]{background:var(--vgd-accent)}
+.rd-ov-btn[aria-expanded="true"],.rd-menu-btn[aria-expanded="true"]{border-color:var(--vgd-accent);color:var(--vgd-accent)}
+.rd-pop-wrap{position:relative}
+.rd-pop{position:absolute;top:calc(100% + 4px);right:0;width:260px;max-height:calc(100vh - 140px);overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-radius:8px;background:var(--vgd-surface);border:1px solid var(--vgd-border);box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:5}
+.rd-menu{left:0;right:auto;width:210px;gap:4px}
+.rd-menu button{text-align:left}
+.rd-btn-row{flex-direction:row;gap:4px}
+.rd-btn-row .rd-reset{margin-top:0}
+.rd-out{flex:none;max-height:45%;overflow-y:auto;scrollbar-width:none;padding:6px 8px;border-top:1px solid var(--vgd-border)}
+.rd-out-cards{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.rd-out-cards .props-card{width:240px}
+.rd-out select{font-size:12px;padding:2px 4px}
+.rd-out-strip{display:flex;align-items:center;gap:8px;margin-top:6px}
+.rd-out-timeline{list-style:none;margin:0;padding:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;flex:1;min-width:0}
+.rd-out-timeline:empty::before{content:"Chưa có góc nào.";color:var(--vgd-muted);font-size:11px}
+.rd-out-shot{padding:2px 8px;font-size:11px;border-radius:6px;white-space:nowrap}
 #render-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;outline:none;touch-action:none}
-.rd-side{width:250px;flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-left:1px solid var(--vgd-border);overflow-y:auto;scrollbar-width:none}
+.rd-side{width:260px;flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border-left:1px solid var(--vgd-border);overflow-y:auto;scrollbar-width:none}
 .rd-side::-webkit-scrollbar{width:0}
 .rd-side[hidden]{display:none}
 .rd-pane{display:flex;flex-direction:column;gap:6px}
@@ -534,5 +568,4 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 .rd-row .vgd-switch{margin-left:auto}
 .rd-side .tab-row{flex-wrap:wrap}
 .rd-side .tab-btn{padding:3px 6px}
-#rd-pane-out select{font-size:12px;padding:2px 4px}
 .rd-out-run[hidden],#rd-out-run[hidden]{display:none}

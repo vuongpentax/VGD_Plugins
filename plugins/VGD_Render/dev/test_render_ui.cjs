@@ -73,9 +73,54 @@ async function send(page, model, chunk) {
 const state = (page) => page.evaluate(() => VGD.__render().state);
 const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => c.name === n).length, name);
 
+// Bố cục kiểu D5 (0.20.0-beta.26): nhiều nút nằm trong Menu, bảng nổi trên khung (Camera, Hiển thị, Điều hướng),
+// thư viện (phím M), cột phải (Môi trường, Hiệu ứng, Thuộc tính) hay bảng xuất dưới khung (Ảnh, Video).
+// Trước khi bấm / gõ: đóng bảng nổi khác, mở chỗ chứa phần tử như người dùng (bấm nút mở), rồi mới thao tác.
+async function reveal(page, sel) {
+  const steps = await page.evaluate((s) => {
+    const node = document.querySelector(s);
+    if (!node) return [];
+    const out = [];
+    const pop = node.closest('.rd-pop');
+    document.querySelectorAll('.rd-pop').forEach((p) => {
+      if (!p.hidden && p !== pop) document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    });
+    if (pop && pop.hidden) out.push(pop.id === 'rd-menu' ? '#rd-menu-btn' : '#' + pop.id + '-btn');
+    const libPane = node.closest('[id^="rd-libpane-"]');
+    const lib = document.getElementById('rd-lib');
+    if (libPane && (lib.hidden || libPane.hidden)) {
+      if (lib.hidden) out.push('#rd-lib-btn');
+      out.push('#rd-libcat-' + libPane.id.slice('rd-libpane-'.length));
+    }
+    if (node.closest('#rd-out')) {
+      const mode = node.closest('#rd-out-card-video, #rd-out-strip') ? 'video' : 'image';
+      if (document.getElementById('rd-mode-' + mode).getAttribute('aria-pressed') !== 'true') out.push('#rd-mode-' + mode);
+    }
+    const pane = node.closest('#rd-pane-env, #rd-pane-post, #rd-pane-props');
+    if (pane && pane.hidden) out.push('#rd-tab-' + pane.id.slice('rd-pane-'.length));
+    return out;
+  }, sel);
+  for (const step of steps) await page.locator(step).click();
+}
+
+// page.locator có thao tác (click, fill...) thì tự mở chỗ chứa trước (reveal); kiểm tra hiện / ẩn thì không.
+function revealing(page) {
+  const raw = page.locator.bind(page);
+  const ACT = ['click', 'fill', 'press', 'selectOption', 'setInputFiles'];
+  const wrap = (loc, sel) => new Proxy(loc, { get(target, key) {
+    const value = target[key];
+    if (typeof value !== 'function') return value;
+    if (ACT.indexOf(key) >= 0) return async (...args) => { await reveal(page, sel); return value.apply(target, args); };
+    if (['first', 'nth', 'last', 'locator', 'filter'].indexOf(key) >= 0) return (...args) => wrap(value.apply(target, args), sel);
+    return value.bind(target);
+  } });
+  page.locator = (sel, opts) => wrap(raw(sel, opts), sel);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1200, height: 780 }, deviceScaleFactor: shots ? 2 : 1 });
+  revealing(page);
   await page.addInitScript(() => {
     window.__calls = [];
     // __fake[tên]: giả Ruby trả lời ngay (xuất ảnh chờ Ruby trả lời từng đoạn).
@@ -214,6 +259,39 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-side-btn').click();
   await page.locator('#render-fit').click();
 
+  // ---- Bố cục kiểu D5 (0.20.0-beta.26): thanh trên, nút trên khung, bảng nổi, phím tắt Shift+H và ~.
+  const allVisible = async (sels) => { for (const sel of sels) if (!(await page.locator(sel).isVisible())) return false; return true; };
+  check('thanh trên: Menu, Nhập model, Thư viện, Đèn, Rải; bên phải Ảnh, Video; cột trái và cột phải',
+        await allVisible(['#rd-menu-btn', '#render-refresh', '#rd-lib-btn', '#rd-light-add', '#rd-scatter-add', '#rd-mode-image', '#rd-mode-video', '#rd-left', '#rd-side']));
+  check('nút trên khung: trái Chọn vật liệu (đang chọn) / Chọn đối tượng, phải Camera, Hiển thị, Điều hướng',
+        await allVisible(['#rd-pick-mat', '#rd-pick-model', '#rd-pop-camera-btn', '#rd-pop-display-btn', '#rd-pop-nav-btn']) &&
+        (await page.locator('#rd-pick-mat').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-pop-display-btn').click();
+  check('bấm Hiển thị: bảng nổi có mức chất lượng Thấp / Vừa / Cao', (await state(page)).panels.pop === 'display' &&
+        await page.locator('#rd-pop-display').isVisible() && (await page.locator('#rd-quality button').count()) === 3);
+  await page.locator('#rd-pop-camera-btn').click();
+  check('bấm Camera: một bảng nổi một lúc', (await state(page)).panels.pop === 'camera' && await page.locator('#rd-pop-camera').isVisible() &&
+        await page.locator('#rd-pop-display').isHidden());
+  await page.locator('.rd-bar .rd-spacer').click();
+  check('bấm ra ngoài: đóng bảng nổi', (await state(page)).panels.pop === null && await page.locator('#rd-pop-camera').isHidden());
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('Shift+H');
+  check('Shift+H: ẩn nút trên khung', !(await state(page)).panels.ov && await page.locator('#rd-ov-right').isHidden() &&
+        await page.locator('#rd-ov-left').isHidden());
+  await page.keyboard.press('Shift+H');
+  check('Shift+H lần nữa: hiện lại', (await state(page)).panels.ov && await page.locator('#rd-ov-right').isVisible());
+  await page.keyboard.press('Backquote');
+  check('phím ~: ẩn cột phải', !(await state(page)).panels.side && await page.locator('#rd-side').isHidden());
+  await page.keyboard.press('Backquote');
+  check('phím ~ lần nữa: hiện cột phải, giữ tab Môi trường', (await state(page)).panels.side && (await state(page)).panels.tab === 'env');
+  await page.locator('#rd-menu-btn').click();
+  check('Menu: theo góc SketchUp, thông số, ẩn / hiện cột', await allVisible(['#rd-menu', '#render-viewsync', '#rd-stats-btn', '#rd-left-btn', '#rd-side-btn', '#rd-ov-btn']));
+  await page.locator('#rd-left-btn').click();
+  check('Menu > Cột trái: ẩn cột trái', !(await state(page)).panels.left && await page.locator('#rd-left').isHidden());
+  await page.locator('#rd-left-btn').click();
+  await page.locator('.rd-bar .rd-spacer').click();
+  check('Menu > Cột trái lần nữa: hiện lại; bấm ra ngoài đóng menu', (await state(page)).panels.left && await page.locator('#rd-menu').isHidden());
+
   await page.locator('#render-refresh').click();
   check('nút Làm mới của Render xin Ruby đọc lại model', (await calls(page, 'render_model')) === 2);
   await page.evaluate(() => VGD.onRenderError({ message: 'Không đọc được model: NoMethodError: lỗi thử' }));
@@ -287,12 +365,9 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
     const c = window.__calls.filter((x) => x.name === 'render_views_save').pop();
     return c ? JSON.parse(c.args[0]).views : null;
   });
-  await page.locator('#rd-tab-views').click();
-  check('tab Góc nhìn: hiện bảng góc nhìn, ẩn bảng Camera, nhớ tab, xin Ruby danh sách',
-        (await state(page)).panels.tab === 'views' && await page.locator('#rd-pane-views').isVisible() &&
-        await page.locator('#rd-pane-camera').isHidden() &&
-        (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.renderpanels')).tab)) === 'views' &&
-        (await calls(page, 'render_views')) === 1);
+  check('Góc nhìn ở cột trái (kiểu D5): luôn hiện, đã xin Ruby danh sách một lần lúc mở',
+        (await state(page)).panels.left && await page.locator('#rd-pane-views').isVisible() &&
+        await page.locator('#rd-pane-objects').isVisible() && (await calls(page, 'render_views')) === 1);
   await page.evaluate(() => VGD.onRenderViews({ saved: [], pages: [
     { id: 'su-0', name: 'Phòng khách', camera: { eye: [4, 1.5, 4], target: [0, 1, 0], up: [0, 1, 0], fov: 40, perspective: true, fov_is_height: true } },
     { id: 'su-1', name: 'Chỉ đổi tag', camera: null }] }));
@@ -322,7 +397,6 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-saved .rd-item-del').click();
   check('Xóa: gửi Ruby danh sách rỗng', (await lastSave()).length === 0);
   await page.evaluate(() => VGD.onRenderViews({ pages: [], saved: [] }));
-  await page.locator('#rd-tab-camera').click();
 
   // ---- Tab Vật liệu (0.20.0-beta.7): chọn vật liệu, mẫu (Kính...), thông số, lưu vào model qua Ruby (seq), về như SketchUp.
   const matKeys = Object.keys((await state(page)).materials.byKey);
@@ -334,9 +408,9 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   const matList = matKeys.map((k, i) => ({ key: k, name: 'Vật liệu ' + i, color: '#808080', alpha: 1, texture: i === 0 }));
   const castBefore = (await state(page)).materials.byKey[matKeys[0]].castShadow;
   const typeBefore = (await state(page)).materials.byKey[matKeys[0]].type;
-  await page.locator('#rd-tab-mats').click();
-  check('tab Vật liệu: hiện bảng, xin Ruby danh sách', (await state(page)).panels.tab === 'mats' &&
-        await page.locator('#rd-pane-mats').isVisible() && (await calls(page, 'render_materials')) === 1);
+  await page.locator('#rd-tab-props').click();
+  check('tab Thuộc tính (cột phải): hiện bảng vật liệu, xin Ruby danh sách', (await state(page)).panels.tab === 'props' &&
+        await page.locator('#rd-props-mat').isVisible() && (await calls(page, 'render_materials')) === 1);
   await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {} }), matList);
   check('danh sách vật liệu: đủ mục, chưa chọn thì hiện lời hướng dẫn',
         (await page.locator('#rd-mat-list .rd-item').count()) === matKeys.length && await page.locator('#rd-mat-hint').isVisible() &&
@@ -478,7 +552,11 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, images: [], seq: 99 }), matList);
   mv = (await state(page)).materials;
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
-  await page.locator('#rd-tab-camera').click();
+  check('thư viện vật liệu mở thành cột riêng cạnh cột trái', await page.locator('#rd-lib').isVisible() &&
+        (await page.locator('#rd-libcat-mats').getAttribute('aria-selected')) === 'true' && (await state(page)).panels.lib === 'mats');
+  await page.locator('#rd-lib-close').click();
+  check('đóng thư viện: ẩn cột thư viện', await page.locator('#rd-lib').isHidden() && (await state(page)).panels.lib === null);
+  await page.locator('#rd-tab-env').click();
   await page.locator('#render-fit').click();
   const box = await page.locator('#render-canvas').boundingBox();
   // Mẫu có nhiều mặt chưa gán vật liệu: dò lưới (tia như khi bấm, hook pickInfo) tìm điểm trúng mặt có vật liệu, rồi bấm thật.
@@ -495,18 +573,17 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   }, box);
   if (spot) await page.mouse.click(spot.x, spot.y);
   mv = (await state(page)).materials;
-  check('bấm lên vật thể (ống hút màu): mở tab Vật liệu, chọn đúng vật liệu dưới con trỏ', !!spot && mv.tab && mv.selected === spot.key);
+  check('bấm lên vật thể (Chọn vật liệu): mở tab Thuộc tính, chọn đúng vật liệu dưới con trỏ', !!spot && mv.tab && mv.selected === spot.key);
   if (!spot) console.log('  chẩn đoán ống hút màu: không điểm nào trên lưới 23 x 23 trúng mặt có vật liệu');
   await page.mouse.move(box.x + 100, box.y + 100);
   await page.mouse.down();
   await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });
   await page.mouse.up();
   check('kéo chuột trái trên khung: không đổi vật liệu đang chọn', (await state(page)).materials.selected === mv.selected);
-  await page.locator('#rd-tab-camera').click();
 
   // ---- Môi trường (0.20.0-beta.12): mặt trời theo ngày giờ và vị trí của model.
   await page.locator('#rd-tab-env').click();
-  check('tab Môi trường: mở bảng, xin Ruby một lần', await page.locator('#rd-pane-env').isVisible() && (await calls(page, 'render_env')) === 1);
+  check('tab Môi trường: mở bảng, xin Ruby một lần (lúc mở cửa sổ, kể cả khi mở bảng Camera)', await page.locator('#rd-pane-env').isVisible() && (await calls(page, 'render_env')) === 1);
   const geo = { lat: 21.03, lon: 105.85, tz: 7, north: 0, city: 'Hà Nội', country: 'Việt Nam', located: true };
   const skpDir = await page.evaluate(() => VGDRenderEnv.sunVector(40, 135, 0));
   await page.evaluate((d) => VGD.onRenderEnv({ settings: { sun: { follow: true } }, geo: d.geo, sketchup: { month: 3, day: 4, hour: 9.5, direction: d.dir } }),
@@ -604,7 +681,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('tắt sương mù: bỏ sương, lưu', (await state(page)).env.fog === null && (await last('render_env_save')).settings.fog.on === false);
   await page.locator('#rd-sky-modes button[data-sky="studio"]').click();
   check('về Phòng chụp: môi trường phòng chụp', (await state(page)).env.sky.envIsStudio && (await last('render_env_save')).settings.sky.mode === 'studio');
-  await page.locator('#rd-tab-camera').click();
+  await page.locator('#rd-lib-close').click();
 
   // ---- Mức chất lượng (0.20.0-beta.6): Thấp tắt bóng và giảm độ phân giải, Cao như beta.5.
   check('chất lượng mặc định Cao: bóng 4096', (await state(page)).quality.level === 'high' && (await state(page)).quality.shadowMapSize === 4096);
@@ -634,14 +711,14 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         Math.abs(lsp.angle - 20 * Math.PI / 180) < 1e-9 && lsp.castShadow && lsp.settings.power === 1200);
   check('đèn mảng: chiếu xuống, rộng 2 m, cao 0,2 m', r3l(lrc.direction) === '0,-1,0' && Math.abs(lrc.width - 2) < 1e-9 && Math.abs(lrc.height - 0.2) < 1e-9);
   check('màu đèn 4000 K: trắng ấm (đỏ > lam)', lpt.color[0] > lpt.color[2]);
-  check('ngoài tab Đèn: ẩn dấu đèn', lv.list.every((l) => !l.marker));
-  await page.locator('#rd-tab-lights').click();
+  check('đang Chọn vật liệu: ẩn dấu đèn', lv.list.every((l) => !l.marker));
+  await page.locator('#rd-pick-model').click();
   lv = (await state(page)).lights;
-  check('tab Đèn: hiện dấu đèn, danh sách 3 đèn có tên', lv.list.every((l) => l.marker) &&
+  check('Chọn đối tượng: hiện dấu đèn; cột trái liệt kê 3 đèn có tên', lv.list.every((l) => l.marker) &&
         (await page.locator('#rd-light-list .rd-item').allTextContents()).join('|') === 'Đèn điểm 1|Đèn rọi 1|Đèn mảng 1' &&
         await page.locator('#rd-light-edit').isHidden());
   await page.locator('#rd-light-list .rd-item-name').nth(1).click();
-  check('chọn đèn rọi: hiện bảng sửa, có góc chiếu, không có rộng / cao', (await state(page)).lights.selected === lsp.pid &&
+  check('chọn đèn rọi: mở Thuộc tính đèn ở cột phải, có góc chiếu, không có rộng / cao', (await state(page)).lights.selected === lsp.pid &&
         await page.locator('#rd-light-edit').isVisible() && await page.locator('#rd-light-angle').isVisible() &&
         await page.locator('#rd-light-width').isHidden() && (await page.locator('#rd-light-power-num').inputValue()) === '1200');
   await page.locator('#rd-light-power-num').fill('2000');
@@ -668,6 +745,12 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         (await page.locator('#render-canvas').getAttribute('class')).includes('rd-placing'));
   await page.keyboard.press('Escape');
   check('Esc: thôi đặt đèn', (await state(page)).lights.placing === null);
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('2');
+  const second = await page.locator('#rd-light-add button').nth(1).getAttribute('data-light-add');
+  check('phím 2: chờ đặt loại đèn thứ hai trên thanh (như D5)', (await state(page)).lights.placing === second);
+  await page.keyboard.press('2');
+  check('phím 2 lần nữa: thôi đặt', (await state(page)).lights.placing === null);
   await page.locator('#rd-light-add button[data-light-add="point"]').click();
   const lbox = await page.locator('#render-canvas').boundingBox();
   const lspot = await page.evaluate((b) => {
@@ -697,8 +780,10 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-quality button[data-quality="low"]').click();
   check('chất lượng Thấp: đèn rọi không đổ bóng', !(await state(page)).lights.list[1].castShadow);
   await page.locator('#rd-quality button[data-quality="high"]').click();
-  await page.locator('#rd-tab-camera').click();
-  check('rời tab Đèn: ẩn dấu đèn', (await state(page)).lights.list.every((l) => !l.marker));
+  check('đang sửa đèn ở Thuộc tính: vẫn hiện dấu đèn', (await state(page)).lights.list.every((l) => l.marker));
+  await page.locator('#rd-pick-mat').click();
+  await page.locator('#rd-tab-env').click();
+  check('về Chọn vật liệu, rời Thuộc tính đèn: ẩn dấu đèn', (await state(page)).lights.list.every((l) => !l.marker));
 
   // ---- Mô hình thư viện (0.20.0-beta.24): node hộp thay thế trong model; khung vẽ khung hộp, tải glTF rồi thay bằng mô hình thật.
   const assetFile = path.join(tmp, 'mohinh.glb');
@@ -741,11 +826,14 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   av = (await state(page)).assets;
   check('gửi lại model: dùng mô hình đã tải, không xin lại', av.placed.length === 2 && av.placed.every((a) => a.real) &&
         (await calls(page, 'render_asset_get')) === nAssetGet + 1);
-  await page.locator('#rd-tab-assets').click();
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('m');
+  check('phím M: mở thư viện', await page.locator('#rd-lib').isVisible());
+  await page.locator('#rd-libcat-assets').click();
   await page.locator('#rd-asset-q').fill('ghe');
   await page.locator('#rd-asset-search').click();
   const as = await last('render_library_search');
-  check('tab Mô hình: tìm trên Poly Haven loại mô hình', as.source === 'polyhaven_model' && as.query === 'ghe' && as.page === 0 &&
+  check('thư viện Mô hình: tìm trên Poly Haven loại mô hình', as.source === 'polyhaven_model' && as.query === 'ghe' && as.page === 0 &&
         await page.locator('#rd-asset-search').isDisabled());
   await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq, source: 'polyhaven_model', more: false, items: [
     { id: 'ghe_thu', name: 'Ghế thử', thumb: '' }, { id: 'den', name: 'Đèn bàn', thumb: '' }, { id: 'hong', name: 'Hỏng', thumb: '' }] }), as.seq);
@@ -781,8 +869,9 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.keyboard.press('Escape');
   check('Esc: thôi đặt mô hình', (await state(page)).assets.placing === null);
   await page.locator('#rd-asset-list button[data-asset-id="ghe_thu"]').click();
-  await page.locator('#rd-tab-camera').click();
-  check('rời tab Mô hình: thôi đặt', (await state(page)).assets.placing === null &&
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('m');
+  check('phím M lần nữa: đóng thư viện, thôi đặt', await page.locator('#rd-lib').isHidden() && (await state(page)).assets.placing === null &&
         !(await page.locator('#render-canvas').getAttribute('class') || '').includes('rd-placing'));
   await page.evaluate(() => VGD.onRenderAssetResult({ error: 'Không thêm được mô hình: hỏng' }));
   check('thêm lỗi: báo lỗi', (await page.locator('#render-msg').textContent()).includes('Không thêm được mô hình'));
@@ -799,12 +888,11 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   // Gốc mô hình ở giữa đáy hộp (mesh nhấc lên 1 m), cỡ 80..120 %: tâm mesh cao 1,5 inch + 0,8..1,2 m.
   check('mô hình rải nằm trên mặt bãi cỏ (x 3..5, z -3..-2, đáy cao 1,5 inch)', fp[0] >= 3 - 1e-6 && fp[0] <= 5 + 1e-6 && fp[2] >= -3 - 1e-6 &&
         fp[2] <= -2 + 1e-6 && fp[1] >= 1.5 * 0.0254 + 0.8 - 1e-4 && fp[1] <= 1.5 * 0.0254 + 1.2 + 1e-4);
-  await page.locator('#rd-tab-assets').click();
-  check('tab Mô hình: danh sách vùng rải, chưa chọn thì ẩn bảng sửa', (await page.locator('#rd-scatter-list .rd-item').allTextContents()).join('|') === 'Vùng rải 1 (10 mô hình)' &&
+  check('cột trái: danh sách vùng rải, chưa chọn thì ẩn bảng sửa', (await page.locator('#rd-scatter-list .rd-item').allTextContents()).join('|') === 'Vùng rải 1 (10 mô hình)' &&
         await page.locator('#rd-scatter-edit').isHidden() && await page.locator('#rd-scatter-empty').isHidden() &&
         (await page.locator('#rd-asset-list button[data-scatter-id]').count()) === 0);
   await page.locator('#rd-scatter-list .rd-item-name').first().click();
-  check('chọn vùng: bảng sửa có mô hình, mật độ 5, thông tin; danh sách mô hình hiện nút Rải', (await state(page)).scatter.selected === sp &&
+  check('chọn vùng: Thuộc tính vùng rải ở cột phải có mô hình, mật độ 5, thông tin; danh sách mô hình hiện nút Rải', (await state(page)).scatter.selected === sp &&
         await page.locator('#rd-scatter-edit').isVisible() && (await page.locator('#rd-scatter-items .rd-item-name').allTextContents()).join() === 'Ghế thử' &&
         (await page.locator('#rd-scatter-density-num').inputValue()) === '5' && (await page.locator('#rd-scatter-info').textContent()).startsWith('10 mô hình trên 2 m²') &&
         (await page.locator('#rd-asset-list button[data-scatter-id]').count()) === 3 && await page.locator('#rd-asset-list button[data-scatter-id="ghe_thu"]').isDisabled());
@@ -848,7 +936,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.locator('#rd-scatter-delete').click();
   check('Bỏ vùng rải: gửi Ruby pid, bỏ chọn', (await last('render_scatter_delete')).pid === sp && (await state(page)).scatter.selected === null &&
         await page.locator('#rd-scatter-edit').isHidden());
-  await page.locator('#rd-tab-camera').click();
+  await page.locator('#rd-lib-close').click();
   await send(page, litModel, 50000); // các phần sau chạy trên model đèn như trước
   check('đổi model: bỏ mô hình cũ, vùng rải cũ', (await state(page)).assets.placed.length === 0 && (await state(page)).scatter.list.length === 0 &&
         (await state(page)).scatter.meshes === 0);
@@ -856,7 +944,7 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   // ---- Hậu kỳ (0.20.0-beta.16): mặc định tắt hết (vẽ thẳng như trước); mức Thấp không chạy hậu kỳ.
   await page.locator('#rd-tab-post').click();
   let pd = (await state(page)).post;
-  check('tab Hậu kỳ: mặc định tắt hết, chưa tạo bộ hậu kỳ', !pd.on && !pd.created && (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'false');
+  check('tab Hiệu ứng: mặc định tắt hết, chưa tạo bộ hậu kỳ', !pd.on && !pd.created && (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'false');
   await page.locator('#rd-ao-on').click();
   pd = (await state(page)).post;
   check('bật AO: chạy qua bộ hậu kỳ, vẫn vẽ ra hình, lưu', pd.on && pd.created && pd.ao.enabled && !pd.bloom.enabled && pd.passes === 4 &&
@@ -938,7 +1026,6 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('về Cao: chạy lại AO', (await state(page)).post.on);
   await page.locator('#rd-ao-on').click();
   check('tắt AO: thôi chạy hậu kỳ (phần sau đo như trước)', !(await state(page)).post.on);
-  await page.locator('#rd-tab-camera').click();
 
   // ---- Xuất ảnh (0.20.0-beta.20): vẽ lại góc đang xem ở cỡ lớn, từng mảnh, cộng dồn nhiều khung; gửi Ruby từng đoạn.
   await page.evaluate(() => {
@@ -952,9 +1039,9 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
       render_out_end: () => setTimeout(() => VGD.onRenderOutDone({ folder: 'C:/anh', files: ['mau-render.png'] }), 0)
     };
   });
-  await page.locator('#rd-tab-out').click();
+  await page.locator('#rd-mode-image').click();
   let od = (await state(page)).out;
-  check('tab Xuất: mặc định 4K theo khung, 8 khung cộng dồn, PNG; ghi cỡ ảnh', od.settings.size === '4k' && od.settings.aspect === 'frame' &&
+  check('chế độ Ảnh: bảng xuất dưới khung; mặc định 4K theo khung, 8 khung cộng dồn, PNG; ghi cỡ ảnh', od.settings.size === '4k' && od.settings.aspect === 'frame' &&
         od.settings.samples === 8 && od.settings.format === 'png' && od.size.width === 3840 &&
         (await page.locator('#rd-out-info').textContent()).startsWith('3840 × ' + od.size.height) && await page.locator('#rd-out-image').isEnabled());
   await page.locator('#rd-out-size').selectOption('fhd');
@@ -1016,7 +1103,6 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         tiled.last.tiles > 20 && cmp.same && cmp.w === 1920 && cmp.mean < 1 && cmp.colors > 5);
   await page.locator('#rd-tab-post').click();
   await page.locator('#rd-vignette-on').click();
-  await page.locator('#rd-tab-out').click();
   const vOne = await exportOnce(4096);
   const vTiled = await exportOnce(256);
   cmp = await compare(vOne.b64, vTiled.b64);
@@ -1025,7 +1111,6 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
         vTiled.last.margin > 0 && cmp.same && cmp.mean < 1.5 && vDiff.mean > 1);
   await page.locator('#rd-tab-post').click();
   await page.locator('#rd-vignette-on').click();
-  await page.locator('#rd-tab-out').click();
   await page.locator('#rd-out-samples').selectOption('4');
   const four = await exportOnce(4096);
   cmp = await compare(one.b64, four.b64);
@@ -1118,6 +1203,8 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   check('video: 720p, 24 khung / giây, 2 giây mỗi đoạn: 49 khung, nhớ cho lần sau', od.settings.vsize === '720' && od.settings.fps === 24 &&
         od.settings.seconds === 2 && (await page.locator('#rd-out-vinfo').textContent()).includes('49 khung') &&
         await page.locator('#rd-out-video').isEnabled());
+  check('chế độ Video: dải góc nhìn theo thứ tự dưới khung', (await state(page)).panels.out === 'video' && await page.locator('#rd-out-strip').isVisible() &&
+        (await page.locator('#rd-out-timeline li').allTextContents()).join('|') === 'Góc 1|Góc 2');
   const hasH264 = await page.evaluate(async () => {
     if (typeof VideoEncoder !== 'function') return false;
     const r = await VideoEncoder.isConfigSupported({ codec: 'avc1.42E028', width: 1280, height: 720, framerate: 24, bitrate: 2e6 });
@@ -1248,7 +1335,8 @@ const calls = (page, name) => page.evaluate((n) => window.__calls.filter((c) => 
   await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 120000 });
   check('Ruby báo lỗi ghi: thôi chờ, báo lỗi', (await page.locator('#render-msg').textContent()).includes('Đĩa đầy') && await page.locator('#rd-out-image').isEnabled());
   await page.evaluate(() => { VGDRender.setOutTile(0); window.__fake = null; });
-  await page.locator('#rd-tab-camera').click();
+  await page.locator('#rd-mode-image').click();
+  check('bấm Ảnh lần nữa: đóng bảng xuất', await page.locator('#rd-out').isHidden() && (await state(page)).panels.out === null);
 
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);

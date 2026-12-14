@@ -192,7 +192,9 @@
       '<button type="button" id="' + id + '" class="vgd-switch" role="switch" aria-checked="false" aria-label="' + label + '"></button></div>';
   }
 
-  // Bố cục kiểu D5: thanh công cụ trên cùng, khung render chiếm phần lớn, bảng thuộc tính bên phải (tab Camera).
+  // Bố cục như D5 Render: thanh trên (menu, nhập model, thư viện, đèn, rải; phải: Ảnh / Video), cột trái góc nhìn và đối tượng,
+  // khung render có nút ở hai góc trên (chọn; Camera, Hiển thị, Điều hướng), cột phải Môi trường / Hiệu ứng / Thuộc tính,
+  // bảng xuất dưới khung khi bật Ảnh / Video, thư viện (phím M) là cột riêng cạnh cột trái.
   function build(container, dialogHooks) {
     hooks = dialogHooks || {};
     stage = document.createElement('div');
@@ -202,47 +204,113 @@
     stage.innerHTML =
       '<div class="rd-bar" role="toolbar" aria-label="Công cụ Render">' +
       '<div class="rd-group">' +
-      '<button type="button" id="render-refresh" title="Đọc lại cả model đang mở trong SketchUp">Làm mới</button>' +
-      '<button type="button" id="render-live" class="render-toggle" aria-pressed="true" title="LiveSync: tự cập nhật khi sửa model trong SketchUp">LiveSync</button>' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-menu-btn" class="rd-menu-btn" aria-haspopup="true" aria-expanded="false" title="Menu: theo góc SketchUp, bảng thông số, ẩn / hiện các cột">Menu</button>' +
+      '<div class="rd-pop rd-menu" id="rd-menu" role="group" aria-label="Menu" hidden>' +
       '<button type="button" id="render-viewsync" class="render-toggle" aria-pressed="false" title="Khung render đi theo góc nhìn của SketchUp">Theo góc SketchUp</button>' +
+      '<button type="button" id="rd-stats-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thông số (tam giác, khung hình / giây, thời gian nạp)">Thông số</button>' +
+      '<button type="button" id="rd-left-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột trái (góc nhìn, đối tượng)">Cột trái</button>' +
+      '<button type="button" id="rd-side-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột phải: môi trường, hiệu ứng, thuộc tính (phím ~)">Cột phải (~)</button>' +
+      '<button type="button" id="rd-ov-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn các nút trên khung render (Shift + H)">Nút trên khung (Shift+H)</button>' +
+      '</div></div>' +
+      '<button type="button" id="render-refresh" title="Nhập lại cả model đang mở trong SketchUp">Nhập model</button>' +
+      '<button type="button" id="render-live" class="render-toggle" aria-pressed="true" title="LiveSync: tự cập nhật khi sửa model trong SketchUp">LiveSync</button>' +
       '<span id="render-sync" class="render-sync" hidden>Đang cập nhật...</span>' +
       '</div>' +
-      '<div class="rd-group rd-seg" role="group" aria-label="Kiểu di chuyển">' +
-      '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: chuột giữa xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
-      '<button type="button" id="rd-nav-walk" data-mode="walk" aria-pressed="false" title="Đi bộ: mắt cách sàn, tường chặn, bước lên bậc thấp; Q / E hạ / nâng tầm mắt">Đi bộ</button>' +
+      '<div class="rd-group">' +
+      '<button type="button" id="rd-lib-btn" class="render-toggle" aria-pressed="false" title="Thư viện vật liệu, HDRI, mô hình (phím M)">Thư viện</button>' +
       '</div>' +
-      '<div class="rd-group rd-seg" id="rd-quality" role="group" aria-label="Chất lượng">' +
-      '<button type="button" data-quality="low" aria-pressed="false" title="Thấp: nhẹ máy nhất, không bóng đổ, hình hơi mờ. Hợp khi model nặng hoặc máy yếu">Thấp</button>' +
-      '<button type="button" data-quality="medium" aria-pressed="false" title="Vừa: có bóng đổ, độ phân giải thường. Cân bằng giữa đẹp và mượt">Vừa</button>' +
-      '<button type="button" data-quality="high" aria-pressed="true" title="Cao: nét nhất, bóng đổ mịn (như bản trước). Nặng máy nhất">Cao</button>' +
+      '<div class="rd-group rd-seg" id="rd-light-add" role="group" aria-label="Thêm đèn">' +
+      VGDRenderLights.TYPES.map((t, i) => '<button type="button" data-light-add="' + t + '" aria-pressed="false" title="Thêm ' + VGDRenderLights.LABELS[t].toLowerCase() + ': bấm lên một mặt trong khung render (phím ' + (i + 1) + ')">' + VGDRenderLights.LABELS[t] + '</button>').join('') +
       '</div>' +
       '<div class="rd-group">' +
-      '<button type="button" id="render-fit" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
-      '<button type="button" id="render-sketchup" title="Về góc nhìn đang xem trong SketchUp lúc làm mới">Góc SketchUp</button>' +
-      '<button type="button" id="rd-stats-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thông số (tam giác, khung hình / giây, thời gian nạp)">Thông số</button>' +
-      '<button type="button" id="rd-side-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thuộc tính bên phải">Bảng</button>' +
+      '<button type="button" id="rd-scatter-add" title="Rải cây, cỏ, đá: chọn trong SketchUp một nhóm có mặt (bãi cỏ, sân, luống cây) rồi bấm">Rải cây cỏ</button>' +
+      '</div>' +
+      '<span class="rd-spacer"></span>' +
+      '<div class="rd-group rd-seg" role="group" aria-label="Xuất">' +
+      '<button type="button" id="rd-mode-image" data-out="image" aria-pressed="false" title="Chế độ Ảnh: bảng xuất ảnh (4K-8K, ảnh kênh, 360°) ở dưới khung">Ảnh</button>' +
+      '<button type="button" id="rd-mode-video" data-out="video" aria-pressed="false" title="Chế độ Video: bảng xuất video MP4 và dải góc nhìn ở dưới khung">Video</button>' +
       '</div>' +
       '</div>' +
       '<div class="rd-body">' +
+      '<aside class="rd-left" id="rd-left" aria-label="Góc nhìn và đối tượng">' +
+      '<div class="rd-pane" id="rd-pane-views"><span class="rd-sec-title">Góc nhìn</span>' +
+      '<div class="props-card"><span class="group-label">Góc nhìn đã lưu</span>' +
+      '<button type="button" id="rd-view-add" class="rd-reset" title="Lưu góc đang xem trong khung render (vị trí, hướng, góc nhìn, 2 điểm tụ) vào model. Ctrl+Z trong SketchUp để hoàn tác">Lưu góc nhìn hiện tại</button>' +
+      '<ul id="rd-saved" class="rd-list" aria-label="Góc nhìn đã lưu"></ul>' +
+      '<p id="rd-saved-empty" class="rd-hint">Chưa có góc nhìn nào. Xoay tới góc đẹp rồi bấm nút ở trên.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Scene của SketchUp</span>' +
+      '<ul id="rd-pages" class="rd-list" aria-label="Scene của SketchUp"></ul>' +
+      '<p id="rd-pages-empty" class="rd-hint">Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-objects"><span class="rd-sec-title">Đối tượng</span>' +
+      '<div class="props-card"><span class="group-label">Đèn</span>' +
+      '<ul id="rd-light-list" class="rd-list" aria-label="Đèn trong model"></ul>' +
+      '<p id="rd-light-empty" class="rd-hint">Model chưa có đèn.</p>' +
+      '<button type="button" id="rd-light-tool" class="rd-reset" title="Bật công cụ Đặt đèn của SketchUp: bấm lên mặt ngay trong khung nhìn SketchUp (gõ 1, 2, 3 rồi Enter để đổi loại)">Đặt trong SketchUp</button>' +
+      '<p id="rd-light-hint" class="rd-hint">Bấm loại đèn rồi bấm lên một mặt trong khung render: đèn chiếu ra từ mặt đó (trần: chiếu xuống). Đèn là component trong model SketchUp, Ctrl+Z được.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Vùng rải</span>' +
+      '<ul id="rd-scatter-list" class="rd-list" aria-label="Vùng rải trong model"></ul>' +
+      '<p id="rd-scatter-empty" class="rd-hint">Model chưa có vùng rải.</p>' +
+      '<p class="rd-hint">Cây, cỏ, đá chỉ vẽ trong khung render, rải lên các mặt nằm ngang của nhóm; model SketchUp vẫn nhẹ. Ctrl+Z được.</p>' +
+      '</div>' +
+      '</div>' +
+      '</aside>' +
+      '<aside class="rd-lib" id="rd-lib" aria-label="Thư viện" hidden>' +
+      '<div class="rd-lib-head"><span class="rd-sec-title">Thư viện</span><button type="button" id="rd-lib-close" class="rd-lib-close" title="Đóng thư viện (phím M)" aria-label="Đóng thư viện">×</button></div>' +
+      '<div class="rd-lib-body"><div class="rd-lib-cats" role="tablist" aria-label="Danh mục thư viện">' +
+      '<button type="button" role="tab" id="rd-libcat-mats" data-lib="mats" aria-selected="true">Vật liệu</button>' +
+      '<button type="button" role="tab" id="rd-libcat-hdri" data-lib="hdri" aria-selected="false">HDRI</button>' +
+      '<button type="button" role="tab" id="rd-libcat-assets" data-lib="assets" aria-selected="false">Mô hình</button>' +
+      '</div><div class="rd-lib-main">' +
+      '<div class="rd-pane" id="rd-libpane-mats" role="tabpanel">' +
+      '<div class="props-card"><span class="group-label">Thư viện vật liệu (CC0, miễn phí)</span>' +
+      '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
+      '<option value="ambientcg">ambientCG</option></select>' +
+      '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
+      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
+      '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
+      '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
+      '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-libpane-hdri" role="tabpanel" hidden>' +
+      '<div class="props-card"><span class="group-label">HDRI (CC0, miễn phí)</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
+      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
+      '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-libpane-assets" role="tabpanel" hidden>' +
+      '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
+      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
+      '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
+      '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
+      '</div>' +
+      '</div>' +
+      '</div></div>' +
+      '</aside>' +
+      '<div class="rd-center">' +
       '<div class="rd-view" id="rd-view">' +
       '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Chuột giữa: xoay quanh điểm · Shift + chuột giữa: dời · Cuộn: tiến / lùi · Chuột phải: nhìn quanh · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
       '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
       '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
       '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
-      '</div>' +
-      '<aside class="rd-side" id="rd-side" aria-label="Thuộc tính render">' +
-      '<div class="tab-row" role="tablist" aria-label="Thuộc tính render">' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-camera" data-tab="camera" aria-controls="rd-pane-camera">Camera</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-views" data-tab="views" aria-controls="rd-pane-views">Góc nhìn</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-mats" data-tab="mats" aria-controls="rd-pane-mats">Vật liệu</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-lights" data-tab="lights" aria-controls="rd-pane-lights">Đèn</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-assets" data-tab="assets" aria-controls="rd-pane-assets">Mô hình</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hậu kỳ</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-out" data-tab="out" aria-controls="rd-pane-out">Xuất</button>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-pane-camera" role="tabpanel" aria-labelledby="rd-tab-camera">' +
+      '<div class="rd-ov rd-ov-left" id="rd-ov-left"><span class="rd-seg" role="group" aria-label="Chọn trên khung">' +
+      '<button type="button" id="rd-pick-mat" data-pick="mat" aria-pressed="true" title="Chọn vật liệu: bấm lên vật thể để chỉnh vật liệu của nó (như ống hút màu)">Chọn vật liệu</button>' +
+      '<button type="button" id="rd-pick-model" data-pick="model" aria-pressed="false" title="Chọn đối tượng: hiện dấu đèn, bấm vào dấu để chỉnh đèn">Chọn đối tượng</button>' +
+      '</span></div>' +
+      '<div class="rd-ov rd-ov-right" id="rd-ov-right">' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-pop-camera-btn" class="rd-ov-btn" data-pop="camera" aria-expanded="false" title="Camera: phép chiếu, góc nhìn, phơi sáng, độ sâu trường ảnh">Camera</button>' +
+      '<div class="rd-pop" id="rd-pop-camera" hidden>' +
       '<div class="props-card"><span class="group-label">Ống kính</span>' +
       '<div class="rd-row"><span class="rd-label">Phép chiếu</span><span class="rd-seg" role="group" aria-label="Phép chiếu">' +
       '<button type="button" id="rd-persp" aria-pressed="true" title="Phối cảnh thường (phím P)">Phối cảnh</button>' +
@@ -251,6 +319,33 @@
       slider('fov', 'Góc nhìn (FOV)', 1, '°', 'Góc nhìn theo chiều dọc: nhỏ là nhìn hẹp (như zoom), lớn là nhìn rộng') +
       slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng') +
       slider('clip', 'Mặt cắt gần', 0.1, ' m', 'Bỏ phần model gần camera hơn khoảng này (nhìn xuyên tường). 0 là tắt') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Độ sâu trường ảnh (DOF)</span>' +
+      envSwitch('rd-dof-on', 'Bật', 'Chỉ vùng ở khoảng lấy nét rõ, gần hơn hay xa hơn thì nhòe như ảnh chụp máy ảnh') +
+      envSlider('dof', 'focus', 'Lấy nét', 'Khoảng cách từ máy ảnh tới chỗ rõ nét nhất (m)', ' m') +
+      envSlider('dof', 'blur', 'Độ nhòe', 'Vùng ngoài nét nhòe nhiều hay ít') +
+      '<button type="button" id="rd-dof-center" class="rd-reset" title="Đặt khoảng lấy nét bằng khoảng tới vật ở giữa khung render">Lấy nét giữa khung</button>' +
+      '</div>' +
+      '</div></div>' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-pop-display-btn" class="rd-ov-btn" data-pop="display" aria-expanded="false" title="Hiển thị: mức chất lượng của khung xem">Hiển thị</button>' +
+      '<div class="rd-pop" id="rd-pop-display" hidden>' +
+      '<div class="props-card"><span class="group-label">Chất lượng khung xem</span>' +
+      '<div class="rd-row"><span class="rd-seg" id="rd-quality" role="group" aria-label="Chất lượng">' +
+      '<button type="button" data-quality="low" aria-pressed="false" title="Thấp: nhẹ máy nhất, không bóng đổ, hình hơi mờ. Hợp khi model nặng hoặc máy yếu">Thấp</button>' +
+      '<button type="button" data-quality="medium" aria-pressed="false" title="Vừa: có bóng đổ, độ phân giải thường. Cân bằng giữa đẹp và mượt">Vừa</button>' +
+      '<button type="button" data-quality="high" aria-pressed="true" title="Cao: nét nhất, bóng đổ mịn (như bản trước). Nặng máy nhất">Cao</button>' +
+      '</span></div>' +
+      '</div>' +
+      '</div></div>' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-pop-nav-btn" class="rd-ov-btn" data-pop="nav" aria-expanded="false" title="Điều hướng: Tự do / Đi bộ, tốc độ, phím">Điều hướng</button>' +
+      '<div class="rd-pop" id="rd-pop-nav" hidden>' +
+      '<div class="props-card"><span class="group-label">Kiểu di chuyển</span>' +
+      '<div class="rd-row"><span class="rd-seg" role="group" aria-label="Kiểu di chuyển">' +
+      '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: chuột giữa xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
+      '<button type="button" id="rd-nav-walk" data-mode="walk" aria-pressed="false" title="Đi bộ: mắt cách sàn, tường chặn, bước lên bậc thấp; Q / E hạ / nâng tầm mắt">Đi bộ</button>' +
+      '</span></div>' +
+      '<div class="rd-row rd-btn-row"><button type="button" id="render-fit" class="rd-reset" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
+      '<button type="button" id="render-sketchup" class="rd-reset" title="Về góc nhìn đang xem trong SketchUp lúc nhập model">Góc SketchUp</button></div>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Di chuyển</span>' +
       slider('speed', 'Tốc độ', 1, '', 'Tốc độ bay / đi bằng phím W A S D (giữ chuột phải + cuộn cũng đổi được)') +
@@ -264,46 +359,54 @@
       '<dt>W A S D</dt><dd>Tiến, trái, lùi, phải</dd><dt>Q / E</dt><dd>Xuống / lên (Đi bộ: hạ / nâng tầm mắt)</dd>' +
       '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
       '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-pane-views" role="tabpanel" aria-labelledby="rd-tab-views" hidden>' +
-      '<div class="props-card"><span class="group-label">Góc nhìn đã lưu</span>' +
-      '<button type="button" id="rd-view-add" class="rd-reset" title="Lưu góc đang xem trong khung render (vị trí, hướng, góc nhìn, 2 điểm tụ) vào model. Ctrl+Z trong SketchUp để hoàn tác">Lưu góc nhìn hiện tại</button>' +
-      '<ul id="rd-saved" class="rd-list" aria-label="Góc nhìn đã lưu"></ul>' +
-      '<p id="rd-saved-empty" class="rd-hint">Chưa có góc nhìn nào. Xoay tới góc đẹp rồi bấm nút ở trên.</p>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Scene của SketchUp</span>' +
-      '<ul id="rd-pages" class="rd-list" aria-label="Scene của SketchUp"></ul>' +
-      '<p id="rd-pages-empty" class="rd-hint">Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.</p>' +
+      '</div></div>' +
       '</div>' +
       '</div>' +
-      '<div class="rd-pane" id="rd-pane-mats" role="tabpanel" aria-labelledby="rd-tab-mats" hidden>' +
-      '<div class="props-card"><span class="group-label">Vật liệu đang chọn</span>' +
-      '<p id="rd-mat-hint" class="rd-hint">Bấm lên vật thể trong khung render (như ống hút màu) hoặc chọn trong danh sách bên dưới.</p>' +
-      '<div id="rd-mat-edit" class="rd-mat-edit" hidden>' +
-      '<div class="rd-mat-head"><span id="rd-mat-swatch" class="rd-swatch"></span><span id="rd-mat-name" class="rd-mat-name vgd-selectable"></span></div>' +
-      '<label class="rd-row"><span class="rd-label">Mẫu vật liệu</span><select id="rd-mat-template" aria-label="Mẫu vật liệu"></select></label>' +
-      '<div id="rd-mat-fields"></div>' +
-      '<input type="file" id="rd-mat-files" accept="image/png,image/jpeg" multiple hidden>' +
-      '<input type="file" id="rd-mat-file" accept="image/png,image/jpeg" hidden>' +
-      '<button type="button" id="rd-mat-reset" class="rd-reset" title="Bỏ thiết lập của Render, vật liệu hiện như trong SketchUp. Ctrl+Z trong SketchUp để hoàn tác">Về như SketchUp</button>' +
-      '<button type="button" id="rd-mat-writeback" class="rd-reset" title="Ghi màu và ảnh màu đang chỉnh vào chính vật liệu SketchUp (model SketchUp đổi theo). Ctrl+Z trong SketchUp để hoàn tác">Ghi vào vật liệu SketchUp</button>' +
+      '<section class="rd-out" id="rd-out" aria-label="Xuất" hidden>' +
+      '<div class="rd-out-cards">' +
+      '<div class="props-card" id="rd-out-card-image"><span class="group-label">Ảnh</span>' +
+      outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
+      outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
+        VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
+      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, lâu hơn',
+        VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
+      outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
+      '<p id="rd-out-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-channels"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
+      VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
+      '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-pano"><span class="group-label">Ảnh 360°</span>' +
+      '<p id="rd-out-pinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo bảng Ảnh">Xuất ảnh 360°...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-video"><span class="group-label">Video MP4</span>' +
+      outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự ở cột trái (Góc nhìn)',
+        [['saved', 'Góc nhìn đã lưu'], ['pages', 'Scene SketchUp']]) +
+      outSelect('vsize', 'Cỡ video', 'Cạnh dài của video; tỉ lệ theo mục Tỉ lệ khung của bảng Ảnh', VGDRenderOutput.VIDEO_SIZES.map((v) => [v.id, v.label])) +
+      outSelect('fps', 'Khung / giây', 'Số khung mỗi giây', VGDRenderOutput.FPS.map((n) => [String(n), String(n)])) +
+      outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
+      '<p id="rd-out-vinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
+      '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
+      '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
       '</div>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Vật liệu trong model</span>' +
-      '<ul id="rd-mat-list" class="rd-list" aria-label="Vật liệu trong model"></ul>' +
-      '<p id="rd-mat-empty" class="rd-hint">Đang đọc danh sách...</p>' +
+      '<div class="rd-out-strip" id="rd-out-strip" hidden><span class="rd-label">Camera bay qua:</span><ol id="rd-out-timeline" class="rd-out-timeline" aria-label="Thứ tự góc nhìn của video"></ol></div>' +
+      '<p id="rd-out-hint" class="rd-hint">Ảnh lớn được vẽ từng mảnh rồi ghép lại, nên khung xem đứng yên trong lúc xuất.</p>' +
+      '</section>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Thư viện vật liệu (CC0, miễn phí)</span>' +
-      '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
-      '<option value="ambientcg">ambientCG</option></select>' +
-      '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
-      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
-      '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
-      '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
-      '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
+      '<aside class="rd-side" id="rd-side" aria-label="Thuộc tính render">' +
+      '<div class="tab-row" role="tablist" aria-label="Thuộc tính render">' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hiệu ứng</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-props" data-tab="props" aria-controls="rd-pane-props">Thuộc tính</button>' +
       '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-pane-env" role="tabpanel" aria-labelledby="rd-tab-env" hidden>' +
+      '<div class="rd-pane" id="rd-pane-env" role="tabpanel" aria-labelledby="rd-tab-env">' +
       '<div class="props-card"><span class="group-label">Mặt trời</span>' +
       '<div class="rd-row"><span class="rd-label">Ngày giờ</span><span class="rd-seg" role="group" aria-label="Ngày giờ của mặt trời">' +
       '<button type="button" id="rd-sun-follow" aria-pressed="true" title="Theo ngày giờ trong cửa sổ Shadows của SketchUp (đổi trong SketchUp thì khung render đổi theo)">Theo SketchUp</button>' +
@@ -326,64 +429,11 @@
       '<div class="rd-row"><span class="rd-label">Ảnh HDRI</span><span id="rd-hdri-name" class="rd-hdri-name">Chưa chọn</span>' +
       '<button type="button" class="rd-reset" id="rd-hdri-pick" title="Chọn file .hdr trên máy">Chọn file...</button>' +
       '<input type="file" id="rd-hdri-file" accept=".hdr" hidden></div>' +
-      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
-      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
-      '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
-      '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
-      '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-lib" title="Mở thư viện HDRI (Poly Haven, CC0)">Thư viện HDRI...</button>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Sương mù</span>' +
       envSwitch('rd-fog-on', 'Bật', 'Phủ sương theo khoảng cách tới máy ảnh') +
       envSlider('fog', 'distance', 'Tầm nhìn', 'Quá khoảng này vật gần như chìm hẳn trong sương', ' m') +
-      '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-pane-assets" role="tabpanel" aria-labelledby="rd-tab-assets" hidden>' +
-      '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
-      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
-      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
-      '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
-      '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
-      '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
-      '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Rải trên vùng</span>' +
-      '<button type="button" id="rd-scatter-add" class="rd-reset" title="Chọn trong SketchUp một nhóm có mặt (bãi cỏ, sân, luống cây) rồi bấm">Tạo vùng rải từ nhóm đang chọn</button>' +
-      '<p class="rd-hint">Cây, cỏ, đá chỉ vẽ trong khung render, rải lên các mặt nằm ngang của nhóm; model SketchUp vẫn nhẹ. Ctrl+Z được.</p>' +
-      '<ul id="rd-scatter-list" class="rd-list" aria-label="Vùng rải trong model"></ul>' +
-      '<p id="rd-scatter-empty" class="rd-hint">Model chưa có vùng rải.</p>' +
-      '</div>' +
-      '<div class="props-card" id="rd-scatter-edit" hidden><span class="group-label" id="rd-scatter-name"></span>' +
-      '<ul id="rd-scatter-items" class="rd-list" aria-label="Mô hình rải trong vùng"></ul>' +
-      scatterSlider('density', 'Mật độ', 'Số mô hình trên mỗi m² mặt của vùng', ' /m²') +
-      scatterSlider('scaleMin', 'Cỡ nhỏ nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
-      scatterSlider('scaleMax', 'Cỡ lớn nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
-      envSwitch('rd-scatter-rotate', 'Xoay ngẫu nhiên', 'Mỗi mô hình xoay một góc ngẫu nhiên quanh trục đứng') +
-      '<div class="rd-row"><span class="rd-label">Kiểu rải</span><button type="button" id="rd-scatter-reseed" class="rd-reset" title="Rải lại ở chỗ khác (cùng mật độ)">Đổi kiểu rải</button></div>' +
-      '<p id="rd-scatter-info" class="rd-hint"></p>' +
-      '<button type="button" id="rd-scatter-delete" class="rd-reset" title="Bỏ vùng rải (giữ nguyên nhóm và mặt trong SketchUp)">Bỏ vùng rải</button>' +
-      '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-pane-lights" role="tabpanel" aria-labelledby="rd-tab-lights" hidden>' +
-      '<div class="props-card"><span class="group-label">Thêm đèn</span>' +
-      '<div class="rd-sky-modes" id="rd-light-add" role="group" aria-label="Thêm đèn">' +
-      VGDRenderLights.TYPES.map((t) => '<button type="button" data-light-add="' + t + '" aria-pressed="false">' + VGDRenderLights.LABELS[t] + '</button>').join('') +
-      '</div>' +
-      '<button type="button" id="rd-light-tool" class="rd-reset" title="Bật công cụ Đặt đèn của SketchUp: bấm lên mặt ngay trong khung nhìn SketchUp (gõ 1, 2, 3 rồi Enter để đổi loại)">Đặt trong SketchUp</button>' +
-      '<p id="rd-light-hint" class="rd-hint">Bấm loại đèn rồi bấm lên một mặt trong khung render: đèn chiếu ra từ mặt đó (trần: chiếu xuống). Đèn là component trong model SketchUp, Ctrl+Z được.</p>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Đèn trong model</span>' +
-      '<ul id="rd-light-list" class="rd-list" aria-label="Đèn trong model"></ul>' +
-      '<p id="rd-light-empty" class="rd-hint">Model chưa có đèn.</p>' +
-      '</div>' +
-      '<div class="props-card" id="rd-light-edit" hidden><span class="group-label" id="rd-light-name"></span>' +
-      envSwitch('rd-light-on', 'Bật', 'Bật / tắt đèn này trong khung render') +
-      lightSlider('power', 'Công suất', 'Quang thông (lm): bóng đèn thường 800 lm', ' lm') +
-      lightSlider('temperature', 'Nhiệt độ màu', 'Thấp: vàng ấm; 4000 K: trắng trung tính; cao: trắng xanh', ' K') +
-      '<div id="rd-light-spot">' + lightSlider('angle', 'Góc chiếu', 'Góc của vệt sáng (cả hình nón)', '°') +
-      lightSlider('softness', 'Độ mềm', 'Mép vệt sáng: 0 sắc, 1 mềm nhất') + '</div>' +
-      '<div id="rd-light-rect">' + lightSlider('width', 'Rộng', 'Chiều rộng của mảng sáng (theo trục đỏ của đèn)', ' m') +
-      lightSlider('height', 'Cao', 'Chiều cao của mảng sáng (theo trục xanh lá của đèn)', ' m') + '</div>' +
-      '<button type="button" id="rd-light-delete" class="rd-reset" title="Xóa đèn này khỏi model SketchUp (Ctrl+Z trong SketchUp để hoàn tác)">Xóa đèn</button>' +
       '</div>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-post" role="tabpanel" aria-labelledby="rd-tab-post" hidden>' +
@@ -405,12 +455,6 @@
       envSlider('ssr', 'thickness', 'Độ dày', 'Độ dày coi như vật chắn tia phản chiếu (m): lớn thì ít lỗ hổng, nhỏ thì sắc hơn', ' m') +
       '<p class="rd-hint">Chỉ mặt có độ nhám dưới 0,4 hoặc kim loại mới phản chiếu. Vật ngoài màn hình không có trong phản chiếu.</p>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Độ sâu trường ảnh (DOF)</span>' +
-      envSwitch('rd-dof-on', 'Bật', 'Chỉ vùng ở khoảng lấy nét rõ, gần hơn hay xa hơn thì nhòe như ảnh chụp máy ảnh') +
-      envSlider('dof', 'focus', 'Lấy nét', 'Khoảng cách từ máy ảnh tới chỗ rõ nét nhất (m)', ' m') +
-      envSlider('dof', 'blur', 'Độ nhòe', 'Vùng ngoài nét nhòe nhiều hay ít') +
-      '<button type="button" id="rd-dof-center" class="rd-reset" title="Đặt khoảng lấy nét bằng khoảng tới vật ở giữa khung render">Lấy nét giữa khung</button>' +
-      '</div>' +
       '<div class="props-card"><span class="group-label">Tối viền (vignette)</span>' +
       envSwitch('rd-vignette-on', 'Bật', 'Bốn góc khung tối dần, mắt dồn vào giữa ảnh') +
       envSlider('vignette', 'darkness', 'Độ tối', 'Độ tối ở các góc') +
@@ -428,58 +472,72 @@
       '</div>' +
       '<p id="rd-post-hint" class="rd-hint"></p>' +
       '</div>' +
-      '<div class="rd-pane" id="rd-pane-out" role="tabpanel" aria-labelledby="rd-tab-out" hidden>' +
-      '<div class="props-card"><span class="group-label">Ảnh</span>' +
-      outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
-      outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
-        VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
-      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, lâu hơn',
-        VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
-      outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
-      '<p id="rd-out-info" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
+      '<div class="rd-pane" id="rd-pane-props" role="tabpanel" aria-labelledby="rd-tab-props" hidden>' +
+      '<div id="rd-props-mat" class="rd-pane">' +
+      '<div class="props-card"><span class="group-label">Vật liệu đang chọn</span>' +
+      '<p id="rd-mat-hint" class="rd-hint">Bấm lên vật thể trong khung render (như ống hút màu) hoặc chọn trong danh sách bên dưới.</p>' +
+      '<div id="rd-mat-edit" class="rd-mat-edit" hidden>' +
+      '<div class="rd-mat-head"><span id="rd-mat-swatch" class="rd-swatch"></span><span id="rd-mat-name" class="rd-mat-name vgd-selectable"></span></div>' +
+      '<label class="rd-row"><span class="rd-label">Mẫu vật liệu</span><select id="rd-mat-template" aria-label="Mẫu vật liệu"></select></label>' +
+      '<div id="rd-mat-fields"></div>' +
+      '<input type="file" id="rd-mat-files" accept="image/png,image/jpeg" multiple hidden>' +
+      '<input type="file" id="rd-mat-file" accept="image/png,image/jpeg" hidden>' +
+      '<button type="button" id="rd-mat-reset" class="rd-reset" title="Bỏ thiết lập của Render, vật liệu hiện như trong SketchUp. Ctrl+Z trong SketchUp để hoàn tác">Về như SketchUp</button>' +
+      '<button type="button" id="rd-mat-writeback" class="rd-reset" title="Ghi màu và ảnh màu đang chỉnh vào chính vật liệu SketchUp (model SketchUp đổi theo). Ctrl+Z trong SketchUp để hoàn tác">Ghi vào vật liệu SketchUp</button>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
-      VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
-      '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Video MP4</span>' +
-      outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự trong tab Góc nhìn',
-        [['saved', 'Góc nhìn đã lưu'], ['pages', 'Scene SketchUp']]) +
-      outSelect('vsize', 'Cỡ video', 'Cạnh dài của video; tỉ lệ theo mục Tỉ lệ khung ở trên', VGDRenderOutput.VIDEO_SIZES.map((v) => [v.id, v.label])) +
-      outSelect('fps', 'Khung / giây', 'Số khung mỗi giây', VGDRenderOutput.FPS.map((n) => [String(n), String(n)])) +
-      outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
-      '<p id="rd-out-vinfo" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
+      '<div class="props-card"><span class="group-label">Vật liệu trong model</span>' +
+      '<ul id="rd-mat-list" class="rd-list" aria-label="Vật liệu trong model"></ul>' +
+      '<p id="rd-mat-empty" class="rd-hint">Đang đọc danh sách...</p>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Ảnh 360°</span>' +
-      '<p id="rd-out-pinfo" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo mục Ảnh ở trên">Xuất ảnh 360°...</button>' +
       '</div>' +
-      '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
-      '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
-      '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
+      '<div id="rd-props-light" class="rd-pane" hidden>' +
+      '<div class="props-card" id="rd-light-edit" hidden><span class="group-label" id="rd-light-name"></span>' +
+      envSwitch('rd-light-on', 'Bật', 'Bật / tắt đèn này trong khung render') +
+      lightSlider('power', 'Công suất', 'Quang thông (lm): bóng đèn thường 800 lm', ' lm') +
+      lightSlider('temperature', 'Nhiệt độ màu', 'Thấp: vàng ấm; 4000 K: trắng trung tính; cao: trắng xanh', ' K') +
+      '<div id="rd-light-spot">' + lightSlider('angle', 'Góc chiếu', 'Góc của vệt sáng (cả hình nón)', '°') +
+      lightSlider('softness', 'Độ mềm', 'Mép vệt sáng: 0 sắc, 1 mềm nhất') + '</div>' +
+      '<div id="rd-light-rect">' + lightSlider('width', 'Rộng', 'Chiều rộng của mảng sáng (theo trục đỏ của đèn)', ' m') +
+      lightSlider('height', 'Cao', 'Chiều cao của mảng sáng (theo trục xanh lá của đèn)', ' m') + '</div>' +
+      '<button type="button" id="rd-light-delete" class="rd-reset" title="Xóa đèn này khỏi model SketchUp (Ctrl+Z trong SketchUp để hoàn tác)">Xóa đèn</button>' +
       '</div>' +
-      '<p id="rd-out-hint" class="rd-hint">Ảnh lớn được vẽ từng mảnh rồi ghép lại, nên khung xem đứng yên trong lúc xuất.</p>' +
+      '</div>' +
+      '<div id="rd-props-scatter" class="rd-pane" hidden>' +
+      '<div class="props-card" id="rd-scatter-edit" hidden><span class="group-label" id="rd-scatter-name"></span>' +
+      '<ul id="rd-scatter-items" class="rd-list" aria-label="Mô hình rải trong vùng"></ul>' +
+      scatterSlider('density', 'Mật độ', 'Số mô hình trên mỗi m² mặt của vùng', ' /m²') +
+      scatterSlider('scaleMin', 'Cỡ nhỏ nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
+      scatterSlider('scaleMax', 'Cỡ lớn nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
+      envSwitch('rd-scatter-rotate', 'Xoay ngẫu nhiên', 'Mỗi mô hình xoay một góc ngẫu nhiên quanh trục đứng') +
+      '<div class="rd-row"><span class="rd-label">Kiểu rải</span><button type="button" id="rd-scatter-reseed" class="rd-reset" title="Rải lại ở chỗ khác (cùng mật độ)">Đổi kiểu rải</button></div>' +
+      '<p id="rd-scatter-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-scatter-delete" class="rd-reset" title="Bỏ vùng rải (giữ nguyên nhóm và mặt trong SketchUp)">Bỏ vùng rải</button>' +
+      '</div>' +
+      '</div>' +
       '</div>' +
       '</aside>' +
       '</div>';
     container.appendChild(stage);
     ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
-      'rd-view', 'rd-side', 'rd-stats-btn', 'rd-side-btn', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
-      'rd-tab-camera', 'rd-tab-views', 'rd-pane-camera', 'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
-      'rd-pages-empty', 'rd-tab-mats', 'rd-pane-mats', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
+      'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
+      'rd-mode-image', 'rd-mode-video', 'rd-pick-mat', 'rd-pick-model', 'rd-pop-camera', 'rd-pop-display', 'rd-pop-nav', 'rd-hdri-lib',
+      'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
+      'rd-out-card-image', 'rd-out-card-channels', 'rd-out-card-pano', 'rd-out-card-video', 'rd-libcat-mats', 'rd-libcat-hdri',
+      'rd-libcat-assets', 'rd-libpane-mats', 'rd-libpane-hdri', 'rd-libpane-assets', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
+      'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
+      'rd-pages-empty', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
       'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
       'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status',
       'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
-      'rd-fog-on', 'rd-tab-lights', 'rd-pane-lights', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
+      'rd-fog-on', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
-      'rd-tab-out', 'rd-pane-out', 'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
+      'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
-      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-tab-assets', 'rd-pane-assets', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
+      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
       'rd-asset-more', 'rd-asset-status', 'rd-scatter-add', 'rd-scatter-list', 'rd-scatter-empty', 'rd-scatter-edit', 'rd-scatter-name',
       'rd-scatter-items', 'rd-scatter-rotate', 'rd-scatter-reseed', 'rd-scatter-info', 'rd-scatter-delete'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
 
@@ -533,13 +591,26 @@
     el['rd-nav-walk'].addEventListener('click', () => nav.setMode('walk'));
     el['rd-persp'].addEventListener('click', () => nav.setTwoPoint(false));
     el['rd-twopoint'].addEventListener('click', () => nav.setTwoPoint(true));
-    el['rd-stats-btn'].addEventListener('click', () => setPanel('stats', el['rd-stats-btn'].getAttribute('aria-pressed') !== 'true'));
-    el['rd-side-btn'].addEventListener('click', () => setPanel('side', el['rd-side-btn'].getAttribute('aria-pressed') !== 'true'));
+    ['stats', 'side', 'left', 'ov'].forEach((name) => {
+      const btn = el['rd-' + name + '-btn'];
+      btn.addEventListener('click', () => setPanel(name, btn.getAttribute('aria-pressed') !== 'true'));
+    });
+    el['rd-menu-btn'].addEventListener('click', () => setPop(openPop === 'menu' ? null : 'menu'));
+    stage.querySelectorAll('.rd-ov-btn').forEach((btn) => btn.addEventListener('click', () => setPop(openPop === btn.dataset.pop ? null : btn.dataset.pop)));
+    // Bấm ra ngoài menu / bảng nổi thì đóng nó (như D5).
+    document.addEventListener('pointerdown', (event) => {
+      if (openPop && !event.target.closest('.rd-pop-wrap')) setPop(null);
+    }, true);
+    el['rd-lib-btn'].addEventListener('click', () => setLib(libOpen() ? null : libCat));
+    el['rd-lib-close'].addEventListener('click', () => setLib(null));
+    stage.querySelectorAll('.rd-lib-cats button').forEach((btn) => btn.addEventListener('click', () => setLib(btn.dataset.lib)));
+    el['rd-hdri-lib'].addEventListener('click', () => setLib('hdri'));
+    ['image', 'video'].forEach((mode) => el['rd-mode-' + mode].addEventListener('click', () => setOutMode(outMode === mode ? null : mode)));
+    el['rd-pick-mat'].addEventListener('click', () => setPick('mat'));
+    el['rd-pick-model'].addEventListener('click', () => setPick('model'));
+    el['rd-tab-props'].addEventListener('click', () => setTab('props'));
     stage.querySelectorAll('#rd-quality button').forEach((btn) => btn.addEventListener('click', () => applyQuality(btn.dataset.quality)));
-    el['rd-tab-camera'].addEventListener('click', () => setTab('camera'));
-    el['rd-tab-views'].addEventListener('click', () => setTab('views'));
     el['rd-view-add'].addEventListener('click', addView);
-    el['rd-tab-mats'].addEventListener('click', () => setTab('mats'));
     el['rd-tab-env'].addEventListener('click', () => setTab('env'));
     el['rd-sun-follow'].addEventListener('click', () => changeSun('follow', true, true));
     el['rd-sun-custom'].addEventListener('click', () => changeSun('follow', false, true));
@@ -566,8 +637,6 @@
       el['rd-hdri-file'].value = '';
       if (file) readHdriFile(file);
     });
-    el['rd-tab-lights'].addEventListener('click', () => setTab('lights'));
-    el['rd-tab-assets'].addEventListener('click', () => setTab('assets'));
     el['rd-asset-search'].addEventListener('click', () => assetSearch(0));
     el['rd-asset-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') assetSearch(0); });
     el['rd-asset-more'].addEventListener('click', () => assetSearch(assets.page + 1));
@@ -614,7 +683,6 @@
       renderAssets();
     });
     el['rd-tab-post'].addEventListener('click', () => setTab('post'));
-    el['rd-tab-out'].addEventListener('click', () => setTab('out'));
     OUT_SELECTS.forEach((key) => {
       el['rd-out-' + key].addEventListener('change', () => {
         const next = outSettings();
@@ -665,7 +733,7 @@
       lights.selected = null;
       renderLights();
     });
-    stage.querySelectorAll('#rd-pane-lights input[data-light]').forEach((input) => {
+    stage.querySelectorAll('#rd-props-light input[data-light]').forEach((input) => {
       const key = input.dataset.light;
       const commit = (done) => {
         const value = Number(String(input.value).replace(',', '.'));
@@ -729,7 +797,7 @@
       if (moved >= 5) return;
       if (lights.placing) placeLightAt(event.clientX, event.clientY);
       else if (assets.placing) placeAssetAt(event.clientX, event.clientY, assets.placing);
-      else if (!el['rd-pane-lights'].hidden) pickLightAt(event.clientX, event.clientY);
+      else if (pickMode === 'model') pickLightAt(event.clientX, event.clientY);
       else pickMaterialAt(event.clientX, event.clientY);
     });
     stage.querySelector('#rd-reset').addEventListener('click', () => {
@@ -745,9 +813,12 @@
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
     });
     const panels = readJson(PANEL_KEY) || {};
-    setPanel('stats', panels.stats !== false);
-    setPanel('side', panels.side !== false);
-    setTab(TABS.indexOf(panels.tab) >= 0 ? panels.tab : 'camera');
+    ['stats', 'side', 'left', 'ov'].forEach((name) => setPanel(name, panels[name] !== false));
+    setTab(TABS.indexOf(panels.tab) >= 0 ? panels.tab : 'env');
+    setLib(null);
+    setOutMode(null);
+    setPick('mat');
+    window.addEventListener('keydown', onShortcut, true);
     syncPanel();
     renderViews();
     new ResizeObserver(resize).observe(el['rd-view']);
@@ -771,22 +842,40 @@
     return saved && typeof saved === 'object' ? saved : {};
   }
 
-  // Bảng thông số và bảng bên phải: bật / tắt, nhớ cho lần mở sau.
+  // Bảng thông số, cột phải (phím ~), cột trái, các nút trên khung (Shift + H): bật / tắt, nhớ cho lần mở sau.
   function setPanel(name, on) {
-    const btn = el[name === 'stats' ? 'rd-stats-btn' : 'rd-side-btn'];
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    el['rd-' + name + '-btn'].setAttribute('aria-pressed', on ? 'true' : 'false');
     if (name === 'stats') el['render-stats'].classList.toggle('off', !on);
-    else el['rd-side'].hidden = !on;
+    else if (name === 'side') el['rd-side'].hidden = !on;
+    else if (name === 'left') el['rd-left'].hidden = !on;
+    else {
+      el['rd-ov-left'].hidden = !on;
+      el['rd-ov-right'].hidden = !on;
+      if (!on && openPop && openPop !== 'menu') setPop(null);
+    }
     const panels = readJson(PANEL_KEY) || {};
     panels[name] = on;
     writeJson(PANEL_KEY, panels);
+    if (name === 'side' && on) setTab(currentTab());
+    if (name === 'left' && on && !views.loaded && hooks.requestViews) hooks.requestViews();
   }
 
-  const TABS = ['camera', 'views', 'mats', 'env', 'lights', 'assets', 'post', 'out'];
-  const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env]';
+  // Cột phải như D5: Môi trường, Hiệu ứng, Thuộc tính (tự mở khi chọn vật liệu, đèn, vùng rải).
+  const TABS = ['env', 'post', 'props'];
+  const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env], #rd-pop-camera input[data-env]';
+  let openPop = null; // menu hay bảng nổi đang mở: 'menu', 'camera', 'display', 'nav'
+  let libCat = 'mats'; // danh mục thư viện (nhớ khi đóng)
+  let outMode = null; // chế độ xuất ở dưới khung: null, 'image', 'video'
+  let pickMode = 'mat'; // bấm lên khung: 'mat' chọn vật liệu, 'model' chọn đèn
+  let propsKind = 'mat'; // tab Thuộc tính đang hiện: 'mat', 'light', 'scatter'
+  let envAsked = false; // đã xin Ruby thiết lập môi trường
+
+  function currentTab() {
+    return TABS.filter((id) => !el['rd-pane-' + id].hidden)[0] || 'env';
+  }
 
   function setTab(name) {
-    const tab = TABS.indexOf(name) >= 0 ? name : 'camera';
+    const tab = TABS.indexOf(name) >= 0 ? name : 'env';
     TABS.forEach((id) => {
       el['rd-tab-' + id].setAttribute('aria-selected', id === tab ? 'true' : 'false');
       el['rd-pane-' + id].hidden = id !== tab;
@@ -794,17 +883,100 @@
     const panels = readJson(PANEL_KEY) || {};
     panels.tab = tab;
     writeJson(PANEL_KEY, panels);
-    if (tab === 'views' && !views.loaded && hooks.requestViews) hooks.requestViews();
-    if (tab === 'mats' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
-    if ((tab === 'env' || tab === 'post') && !env.loaded && hooks.requestEnv) hooks.requestEnv();
-    if (tab !== 'lights') lights.placing = null;
-    if (tab !== 'assets') assets.placing = null;
     renderLights();
+    if (el['rd-side'].hidden) return;
+    if (tab === 'props' && propsKind === 'mat' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
+    if (tab === 'env' || tab === 'post') askEnv();
+  }
+
+  // Mở tab Thuộc tính với bảng của thứ vừa chọn (mở cột phải nếu đang ẩn).
+  function showProps(kind) {
+    propsKind = kind;
+    el['rd-props-mat'].hidden = kind !== 'mat';
+    el['rd-props-light'].hidden = kind !== 'light';
+    el['rd-props-scatter'].hidden = kind !== 'scatter';
+    if (el['rd-side'].hidden) setPanel('side', true);
+    setTab('props');
+  }
+
+  function setPop(name) {
+    openPop = name;
+    el['rd-menu'].hidden = name !== 'menu';
+    el['rd-menu-btn'].setAttribute('aria-expanded', name === 'menu' ? 'true' : 'false');
+    ['camera', 'display', 'nav'].forEach((id) => {
+      el['rd-pop-' + id].hidden = name !== id;
+      stage.querySelector('#rd-pop-' + id + '-btn').setAttribute('aria-expanded', name === id ? 'true' : 'false');
+    });
+    if (name === 'camera') askEnv(); // độ sâu trường ảnh nằm trong thiết lập môi trường
+  }
+
+  // Xin Ruby thiết lập môi trường một lần (tab Môi trường, Hiệu ứng và bảng Camera cùng dùng).
+  function askEnv() {
+    if (env.loaded || envAsked || !hooks.requestEnv) return;
+    envAsked = true;
+    hooks.requestEnv();
+  }
+
+  function libOpen() {
+    return !el['rd-lib'].hidden;
+  }
+
+  // Thư viện (phím M): cột riêng cạnh cột trái, danh mục Vật liệu / HDRI / Mô hình. null: đóng.
+  function setLib(cat) {
+    if (cat) libCat = cat;
+    el['rd-lib'].hidden = !cat;
+    el['rd-lib-btn'].setAttribute('aria-pressed', cat ? 'true' : 'false');
+    ['mats', 'hdri', 'assets'].forEach((id) => {
+      el['rd-libcat-' + id].setAttribute('aria-selected', id === libCat ? 'true' : 'false');
+      el['rd-libpane-' + id].hidden = id !== libCat;
+    });
+    if (!cat || libCat !== 'assets') assets.placing = null;
     renderAssets();
-    if (tab === 'out') {
-      if (!views.loaded && hooks.requestViews) hooks.requestViews(); // video bay qua các góc nhìn
-      renderOut();
-    }
+    renderLights();
+  }
+
+  // Chế độ Ảnh / Video (nút bên phải thanh trên): bảng xuất hiện dưới khung render. null: tắt.
+  function setOutMode(mode) {
+    outMode = mode;
+    el['rd-out'].hidden = !mode;
+    el['rd-mode-image'].setAttribute('aria-pressed', mode === 'image' ? 'true' : 'false');
+    el['rd-mode-video'].setAttribute('aria-pressed', mode === 'video' ? 'true' : 'false');
+    el['rd-out-card-channels'].hidden = mode !== 'image';
+    el['rd-out-card-pano'].hidden = mode !== 'image';
+    el['rd-out-card-video'].hidden = mode !== 'video';
+    el['rd-out-strip'].hidden = mode !== 'video';
+    if (mode && !views.loaded && hooks.requestViews) hooks.requestViews(); // video bay qua các góc nhìn
+    if (mode) renderOut();
+  }
+
+  // Bấm lên khung: chọn vật liệu (như ống hút màu) hay chọn đối tượng (hiện dấu đèn, bấm để chọn đèn).
+  function setPick(mode) {
+    pickMode = mode === 'model' ? 'model' : 'mat';
+    el['rd-pick-mat'].setAttribute('aria-pressed', pickMode === 'mat' ? 'true' : 'false');
+    el['rd-pick-model'].setAttribute('aria-pressed', pickMode === 'model' ? 'true' : 'false');
+    renderLights();
+  }
+
+  function markersShown() {
+    return pickMode === 'model' || lights.placing !== null || (propsKind === 'light' && !el['rd-pane-props'].hidden && !el['rd-side'].hidden);
+  }
+
+  // Phím tắt như D5 (khi đang ở Render, không gõ vào ô nhập): Shift + H nút trên khung, ~ cột phải, M thư viện, 1 / 2 / 3 thêm đèn.
+  function onShortcut(event) {
+    if (!active || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    const t = event.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    let done = true;
+    if (event.code === 'KeyH' && event.shiftKey) setPanel('ov', el['rd-ov-left'].hidden);
+    else if (event.code === 'Backquote' && !event.shiftKey) setPanel('side', el['rd-side'].hidden);
+    else if (event.code === 'KeyM' && !event.shiftKey) setLib(libOpen() ? null : libCat);
+    else if (/^Digit[1-9]$/.test(event.code) && !event.shiftKey && VGDRenderLights.TYPES[Number(event.code.slice(5)) - 1]) {
+      const type = VGDRenderLights.TYPES[Number(event.code.slice(5)) - 1];
+      lights.placing = lights.placing === type ? null : type;
+      lights.lastType = type;
+      renderLights();
+    } else done = false;
+    if (done) event.preventDefault();
   }
 
   // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
@@ -1002,6 +1174,7 @@
     el['rd-pages-empty'].hidden = views.pages.length > 0;
     el['rd-pages-empty'].textContent = views.loaded ? 'Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.' : 'Đang đọc danh sách...';
     el['rd-view-add'].disabled = views.pending || !hooks.saveViews;
+    if (outMode) renderOut();
   }
 
   // ---- Vật liệu (như bảng Material của D5): chọn trên khung 3D, mẫu và thông số, áp ngay lên khung, lưu vào model.
@@ -1150,7 +1323,7 @@
     const hit = raycaster.intersectObject(modelRoot, true).find((h) => h.object.isMesh && !Array.isArray(h.object.material));
     if (!hit) return;
     if (hit.object.userData.vgdAsset) {
-      setMsg('Đây là mô hình thư viện: vật liệu của nó không sửa được trong tab Vật liệu.');
+      setMsg('Đây là mô hình thư viện: vật liệu của nó không sửa được ở đây.');
       return;
     }
     const key = baseOf(hit.object.material).userData.vgd;
@@ -1158,8 +1331,7 @@
       setMsg('Mặt này chưa gán vật liệu trong SketchUp. Gán một vật liệu trong SketchUp rồi chọn lại.');
       return;
     }
-    if (el['rd-side'].hidden) setPanel('side', true);
-    setTab('mats');
+    showProps('mat');
     selectMaterial(key);
   }
 
@@ -1931,12 +2103,24 @@
     const v = videoSize();
     const path = VGDRenderOutput.videoPath(videoCams(s, v), s.seconds, s.fps);
     el['rd-out-vinfo'].textContent = v.width + ' × ' + v.height + ', ' + (path ? Math.round(path.duration) + ' giây, ' + path.frames + ' khung.' :
-      (s.source === 'pages' ? 'Cần ít nhất 2 Scene SketchUp có lưu camera.' : 'Cần ít nhất 2 góc nhìn đã lưu (tab Góc nhìn).'));
+      (s.source === 'pages' ? 'Cần ít nhất 2 Scene SketchUp có lưu camera.' : 'Cần ít nhất 2 góc nhìn đã lưu (cột trái).'));
     el['rd-out-video'].disabled = busy || !modelRoot || !path;
     const p = VGDRenderOutput.panoramaSize(s);
     el['rd-out-pinfo'].textContent = p.width + ' × ' + p.height + ' (2:1), ' + s.format.toUpperCase() + ', quanh vị trí máy ảnh, không kèm hậu kỳ.';
     el['rd-out-pano'].disabled = busy || !modelRoot;
     el['rd-out-run'].hidden = !busy;
+    renderTimeline(s);
+  }
+
+  // Dải góc nhìn của chế độ Video: các góc camera bay qua theo thứ tự (góc đã lưu hoặc Scene có camera); bấm để nhảy tới.
+  function renderTimeline(s) {
+    const items = s.source === 'pages' ? views.pages.filter((p) => p.camera).map((p) => [p.name, () => goToPage(p)]) :
+      views.saved.map((v) => [v.name, () => goToView(v)]);
+    el['rd-out-timeline'].replaceChildren(...items.map((item) => {
+      const li = document.createElement('li');
+      li.appendChild(button(item[0], 'Nhảy tới góc này', item[1], 'rd-out-shot'));
+      return li;
+    }));
   }
 
   function videoSize() {
@@ -3099,6 +3283,7 @@
     if (scatter.want !== null && scatterEntry(scatter.want)) {
       scatter.selected = scatter.want;
       scatter.want = null;
+      showProps('scatter');
     }
     if (!scatterEntry(scatter.selected)) scatter.selected = null;
   }
@@ -3227,6 +3412,7 @@
       btn.setAttribute('aria-pressed', entry.pid === scatter.selected ? 'true' : 'false');
       btn.addEventListener('click', () => {
         scatter.selected = scatter.selected === entry.pid ? null : entry.pid;
+        if (scatter.selected) showProps('scatter');
         renderAssets();
       });
       li.appendChild(btn);
@@ -3357,6 +3543,7 @@
     if (lights.want !== null && lightEntry(lights.want)) {
       lights.selected = lights.want;
       lights.want = null;
+      showProps('light');
     }
     if (lights.selected !== null && !lightEntry(lights.selected)) lights.selected = null;
     renderLights();
@@ -3379,7 +3566,7 @@
     }
     entry.marker.material.color.setRGB(rgb[0], rgb[1], rgb[2]);
     entry.marker.scale.setScalar(entry.pid === lights.selected ? 1.8 : 1);
-    entry.marker.visible = !el['rd-pane-lights'].hidden || lights.placing !== null;
+    entry.marker.visible = markersShown();
     dirty = true;
   }
 
@@ -3434,6 +3621,7 @@
     const hit = raycaster.intersectObjects(lights.list.map((entry) => entry.marker), false)[0];
     if (!hit) return;
     lights.selected = hit.object.userData.pid;
+    showProps('light');
     renderLights();
   }
 
@@ -3455,6 +3643,7 @@
       btn.setAttribute('aria-pressed', entry.pid === lights.selected ? 'true' : 'false');
       btn.addEventListener('click', () => {
         lights.selected = entry.pid;
+        showProps('light');
         renderLights();
       });
       li.appendChild(btn);
@@ -3467,7 +3656,7 @@
     el['rd-light-edit'].hidden = !entry;
     lights.list.forEach((e) => {
       e.marker.scale.setScalar(e.pid === lights.selected ? 1.8 : 1);
-      e.marker.visible = !el['rd-pane-lights'].hidden || lights.placing !== null;
+      e.marker.visible = markersShown();
     });
     dirty = true;
     if (!entry) return;
@@ -3476,7 +3665,7 @@
     el['rd-light-on'].setAttribute('aria-checked', s.on ? 'true' : 'false');
     el['rd-light-spot'].hidden = entry.type !== 'spot';
     el['rd-light-rect'].hidden = entry.type !== 'rect';
-    stage.querySelectorAll('#rd-pane-lights input[data-light]').forEach((input) => {
+    stage.querySelectorAll('#rd-props-light input[data-light]').forEach((input) => {
       const value = s[input.dataset.light];
       if (value === undefined || document.activeElement === input) return;
       input.value = input.type === 'range' ? value : String(value).replace('.', ',');
@@ -3895,7 +4084,7 @@
     return { list: mats.list.map((m) => m.key), settings: Object.keys(mats.settings), local: Object.keys(mats.local),
       selected: mats.selected, loaded: mats.loaded, byKey: byKey, phys: physByBase.size,
       images: { loaded: Array.from(imgs.textures.keys()), urls: Object.keys(imgs.urls), stored: imgs.stored.slice(), requested: Object.keys(imgs.requested) },
-      tab: el['rd-pane-mats'] && !el['rd-pane-mats'].hidden };
+      tab: !!el['rd-pane-props'] && !el['rd-pane-props'].hidden && !el['rd-props-mat'].hidden && !el['rd-side'].hidden };
   }
 
   window.VGDRender = {
@@ -4232,8 +4421,8 @@
           lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
         nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
         exposure: renderer.toneMappingExposure,
-        panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden,
-          tab: TABS.filter((id) => !el['rd-pane-' + id].hidden)[0] },
+        panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden, left: !el['rd-left'].hidden,
+          ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode },
         quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
           shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
         views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point })),

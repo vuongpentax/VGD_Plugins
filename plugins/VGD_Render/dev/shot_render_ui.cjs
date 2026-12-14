@@ -1,4 +1,4 @@
-// Chụp ảnh giao diện VGD Render (Chromium, không có SketchUp) để xem nhanh: màn hình Render, từng tab, sơ đồ lắp ráp.
+// Chụp ảnh giao diện VGD Render (Chromium, không có SketchUp) để xem nhanh: màn hình Render, các bảng, sơ đồ lắp ráp; sáng và tối.
 // Không kiểm tra gì: dữ liệu là model mẫu giả lập (dev/render_sample_model.rb), Ruby giả trả lời bằng VGD.on...
 // Ảnh chỉ là trình duyệt giả lập, KHÔNG phải SketchUp thật; WebGL chạy bằng swiftshader (phần mềm).
 // Chạy từ plugins/VGD_Render: node dev/shot_render_ui.cjs <thư mục lưu ảnh>
@@ -45,7 +45,7 @@ const lastArgs = (page, name) => page.evaluate((n) => { const c = window.__calls
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await page.addInitScript(() => {
     window.__calls = [];
     window.sketchup = new Proxy({}, { get: (_t, name) => (...args) => { window.__calls.push({ name, args }); } });
@@ -59,54 +59,77 @@ const lastArgs = (page, name) => page.evaluate((n) => { const c = window.__calls
   // Mô hình thư viện mẫu tải xong: hộp thay thế và vùng rải vẽ mô hình thật.
   await page.evaluate((text) => VGD.onRenderAsset({ id: 'ghe_thu', data: text, done: true }), gltfBox);
   await page.waitForFunction(() => VGD.__render().state.assets.loaded.length === 1);
-  await page.locator('#render-fit').click();
-
   const shots = [];
+  const close = () => page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); // đóng bảng nổi
+  await page.locator('#rd-pop-nav-btn').click();
+  await page.locator('#render-fit').click();
+  await close();
+  // Mỗi ảnh chụp cả giao diện sáng và tối (…_sang.png, …_toi.png), độ nét gấp đôi.
   async function shot(name, fn) {
     try {
       if (fn) await fn();
-      await page.waitForTimeout(800);
-      await page.screenshot({ path: path.join(out, name + '.png') });
-      shots.push(name);
+      for (const [theme, tail] of [['light', 'sang'], ['dark', 'toi']]) {
+        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: path.join(out, name + '_' + tail + '.png') });
+        shots.push(name + '_' + tail);
+      }
       console.log('OK   ' + name);
     } catch (e) {
       console.log('LỖI ' + name + ': ' + e.message.split('\n')[0]);
     }
   }
 
-  await shot('01_render_camera', () => page.locator('#rd-tab-camera').click());
-  await shot('02_goc_nhin', async () => {
-    await page.locator('#rd-tab-views').click();
+  // Bố cục kiểu D5 (0.20.0-beta.26): thanh trên, cột trái (góc nhìn, đèn, vùng rải), khung giữa có nút trên khung, cột phải.
+  await shot('01_render', async () => {
     const c = (await page.evaluate(() => VGD.__render().state)).camera;
     await page.evaluate((cam) => VGD.onRenderViews({ pages: [
       { id: 'su-0', name: 'Phòng khách', camera: { eye: [4, 1.5, 4], target: [0, 1, 0], up: [0, 1, 0], fov: 40, perspective: true, fov_is_height: true } },
       { id: 'su-1', name: 'Bếp', camera: { eye: [-3, 1.6, 2], target: [0, 1, 0], up: [0, 1, 0], fov: 45, perspective: true, fov_is_height: true } }],
     saved: [{ id: 'v1', name: 'Góc tổng', eye: cam.position, target: cam.target, fov: 50, two_point: false },
       { id: 'v2', name: 'Góc gần', eye: cam.position.map((v, i) => v + (cam.target[i] - v) * 0.4), target: cam.target, fov: 40, two_point: true }] }), c);
+    await page.locator('#rd-tab-env').click();
   });
-  await shot('03_vat_lieu', async () => {
-    await page.locator('#rd-tab-mats').click();
+  await shot('02_bang_camera', () => page.locator('#rd-pop-camera-btn').click());
+  await shot('03_bang_hien_thi', async () => { await close(); await page.locator('#rd-pop-display-btn').click(); });
+  await shot('04_menu', async () => { await close(); await page.locator('#rd-menu-btn').click(); });
+  await shot('05_vat_lieu', async () => {
+    await close();
+    await page.locator('#rd-tab-props').click();
     const keys = Object.keys((await page.evaluate(() => VGD.__render().state)).materials.byKey);
     await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {} }),
       keys.map((k, i) => ({ key: k, name: ['Gỗ sồi', 'Sơn trắng', 'Inox', 'Vải bọc', 'Kính'][i % 5] + (i >= 5 ? ' ' + i : ''), color: '#8a8a8a', alpha: 1, texture: i === 0 })));
     await page.locator('#rd-mat-list .rd-item-name').first().click();
     await page.locator('#rd-mat-template').selectOption({ index: 1 });
   });
-  await shot('04_moi_truong', () => page.locator('#rd-tab-env').click());
-  await shot('05_den', async () => {
-    await page.locator('#rd-tab-lights').click();
+  await shot('06_thu_vien_vat_lieu', async () => {
+    await page.locator('#rd-lib-btn').click();
+    await page.locator('#rd-libcat-mats').click();
+    await page.locator('#rd-lib-q').fill('wood');
+    await page.locator('#rd-lib-search').click();
+    const s = await lastArgs(page, 'render_library_search');
+    await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq, more: true, items: [
+      { id: 'oak', name: 'Gỗ sồi', thumb: '' }, { id: 'walnut', name: 'Gỗ óc chó', thumb: '' }, { id: 'pine', name: 'Gỗ thông', thumb: '' }] }), s.seq);
+  });
+  await shot('07_den', async () => {
+    await page.locator('#rd-lib-close').click();
+    await page.locator('#rd-pick-model').click();
     await page.locator('#rd-light-list .rd-item-name').first().click();
   });
-  await shot('06_hau_ky', async () => {
+  await shot('08_hieu_ung', async () => {
+    await page.locator('#rd-pick-mat').click();
     await page.locator('#rd-tab-post').click();
     for (const id of ['#rd-bloom-on', '#rd-vignette-on']) {
       const sw = page.locator(id);
       if (await sw.count() && (await sw.getAttribute('aria-checked')) === 'false') await sw.click();
     }
   });
-  await shot('07_xuat', () => page.locator('#rd-tab-out').click());
-  await shot('08_mo_hinh_rai', async () => {
-    await page.locator('#rd-tab-assets').click();
+  await shot('09_xuat_anh', async () => { await page.locator('#rd-tab-env').click(); await page.locator('#rd-mode-image').click(); });
+  await shot('10_xuat_video', () => page.locator('#rd-mode-video').click());
+  await shot('11_mo_hinh_rai', async () => {
+    await page.locator('#rd-mode-video').click();
+    await page.locator('#rd-lib-btn').click();
+    await page.locator('#rd-libcat-assets').click();
     await page.locator('#rd-asset-q').fill('chair');
     await page.locator('#rd-asset-search').click();
     const s = await lastArgs(page, 'render_library_search');
@@ -115,12 +138,7 @@ const lastArgs = (page, name) => page.evaluate((n) => { const c = window.__calls
       { id: 'den_ban', name: 'Đèn bàn', thumb: '' }] }), s.seq);
     await page.locator('#rd-scatter-list .rd-item-name').first().click();
   });
-  await shot('09_toi', async () => {
-    await page.locator('#rd-tab-camera').click();
-    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-  });
-  await shot('10_so_do_lap_rap', async () => {
-    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await shot('12_so_do_lap_rap', async () => {
     await page.locator('#mode-diagram').click();
     await page.evaluate(() => {
       VGD.onTree({ nodes: [
