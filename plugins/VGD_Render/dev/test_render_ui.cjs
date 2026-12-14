@@ -569,6 +569,55 @@ function revealing(page) {
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
   check('thư viện vật liệu mở, nổi trên khung render', await page.locator('#rd-lib').isVisible() &&
         (await page.locator('#rd-libcat-mats').getAttribute('aria-selected')) === 'true' && (await state(page)).panels.lib === 'mats');
+  // Yêu thích (0.20.0-beta.35, như D5): đánh sao trong thư viện, lọc Yêu thích, lưu trên máy (Ruby giữ favorites.json).
+  const favSave = () => libCall('render_favorites_save');
+  const starOf = (list, i) => page.locator(list + ' li').nth(i).locator('.rd-lib-star');
+  check('yêu thích: mở thư viện thì xin Ruby danh sách một lần, chưa nhận thì sao tắt',
+        (await calls(page, 'render_favorites')) === 1 && await starOf('#rd-lib-list', 0).isDisabled());
+  await page.evaluate(() => VGD.onRenderFavorites({ items: [
+    { source: 'ambientcg', id: 'Bricks001', name: 'Bricks 001', thumb: '', zip: 'https://ambientcg.com/get?file=Bricks001_1K-JPG.zip' },
+    { source: 'polyhaven_hdri', id: 'sky_fav', name: 'Sky Fav', thumb: '' }] }));
+  check('yêu thích: nhận danh sách thì sao bật, Oak chưa có sao',
+        await starOf('#rd-lib-list', 0).isEnabled() && (await starOf('#rd-lib-list', 0).getAttribute('aria-pressed')) === 'false');
+  await starOf('#rd-lib-list', 0).click();
+  let fsave = await favSave();
+  check('bấm sao: lưu cả danh sách, thêm Oak (nguồn polyhaven), sao sáng',
+        fsave && fsave.items.length === 3 && fsave.items.some((i) => i.source === 'polyhaven' && i.id === 'oak' && i.name === 'Oak') &&
+        fsave.items.some((i) => i.id === 'Bricks001' && i.zip) && (await starOf('#rd-lib-list', 0).getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-lib-fav').click();
+  check('lọc Yêu thích: chỉ hiện vật liệu đã đánh sao (cả nguồn khác), ẩn Xem thêm',
+        (await page.locator('#rd-lib-list .rd-lib-name').allTextContents()).join('|') === 'Bricks 001|Oak' &&
+        await page.locator('#rd-lib-more').isHidden() && (await page.locator('#rd-lib-fav').getAttribute('aria-pressed')) === 'true' &&
+        (await page.locator('#rd-lib-status').textContent()).includes('2 mục yêu thích'));
+  const nGet = await calls(page, 'render_library_get');
+  await page.locator('#rd-lib-list li').first().locator('.rd-lib-use').click();
+  const fget = await libCall('render_library_get');
+  check('Gán từ Yêu thích: tải theo nguồn của mục (ambientCG, địa chỉ tải đã lưu)',
+        (await calls(page, 'render_library_get')) === nGet + 1 && fget.source === 'ambientcg' && fget.id === 'Bricks001' && fget.zip.includes('Bricks001'));
+  await page.evaluate((seq) => VGD.onRenderLibraryFile({ seq: seq, error: 'Không tải được vật liệu: thử.' }), fget.seq);
+  await starOf('#rd-lib-list', 1).click();
+  fsave = await favSave();
+  check('bỏ sao trong Yêu thích: bỏ khỏi danh sách và lưu lại',
+        fsave.items.length === 2 && !fsave.items.some((i) => i.id === 'oak') && (await page.locator('#rd-lib-list li').count()) === 1);
+  await page.locator('#rd-lib-fav').click();
+  check('tắt lọc: về kết quả tìm, Xem thêm hiện lại', (await page.locator('#rd-lib-list li').count()) === 2 && await page.locator('#rd-lib-more').isVisible());
+  await page.locator('#rd-libcat-hdri').click();
+  await page.locator('#rd-hdri-fav').click();
+  check('HDRI: lọc Yêu thích chỉ hiện HDRI đã đánh sao',
+        (await page.locator('#rd-hdri-list .rd-lib-name').allTextContents()).join('|') === 'Sky Fav' &&
+        (await page.locator('#rd-hdri-list .rd-lib-star').first().getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-hdri-fav').click();
+  await page.locator('#rd-libcat-assets').click();
+  await page.locator('#rd-asset-fav').click();
+  check('Mô hình: chưa đánh sao thì báo chưa có mục yêu thích', (await page.locator('#rd-asset-list li').count()) === 0 &&
+        (await page.locator('#rd-asset-status').textContent()).includes('Chưa có mục yêu thích'));
+  await page.locator('#rd-asset-fav').click();
+  await page.locator('#rd-libcat-mats').click();
+  await page.evaluate(() => VGD.onRenderFavorites({ error: 'Không lưu được mục yêu thích: đĩa đầy.' }));
+  check('lưu lỗi: báo lỗi', (await page.locator('#render-msg').textContent()).includes('Không lưu được mục yêu thích'));
+  await page.locator('#rd-lib-close').click();
+  await page.locator('#rd-lib-btn').click();
+  check('đóng mở lại thư viện: không xin lại danh sách', await page.locator('#rd-lib').isVisible() && (await calls(page, 'render_favorites')) === 1);
   // Lỗi beta.26: cửa sổ 1200 px mở đủ cột trái, thư viện, cột phải thì khung render chỉ còn khoảng 400 px.
   // Thư viện nổi trên khung (như D5), không chiếm chỗ của khung.
   const outWasOpen = await page.locator('#rd-out').isVisible();
