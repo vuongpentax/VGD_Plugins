@@ -2161,7 +2161,13 @@
     hooks.outBegin({ kind: 'image', format: s.format, width: d.width, height: d.height });
   }
 
+  // Plugin có ffmpeg đi kèm cho máy này (dùng chung với video Sơ đồ): dự phòng khi trình duyệt không mã hóa được H.264.
+  function canFfmpeg() {
+    return !!(hooks.ffmpeg && hooks.ffmpeg());
+  }
+
   // Video: hỏi trước máy có mã hóa được H.264 ở cỡ này không (WebCodecs, SketchUp 2024 trở lên), rồi mới hỏi nơi lưu.
+  // Không được mà có ffmpeg đi kèm thì vẫn xuất (dựng từng khung PNG, Ruby ghép).
   function startVideo() {
     if (out.job || !modelRoot || !hooks.outBegin) return;
     const s = outSettings();
@@ -2173,15 +2179,19 @@
     out.job = job;
     setOutProgress('Đang dò bộ mã hóa video...');
     renderOut();
-    Promise.resolve(hooks.h264Attempts ? hooks.h264Attempts(spec) : []).then((attempts) => {
+    Promise.resolve(hooks.h264Attempts ? hooks.h264Attempts(spec) : []).catch((error) => {
+      if (canFfmpeg()) return [];
+      throw error;
+    }).then((attempts) => {
       if (out.job !== job || job.cancelled) return;
-      if (!attempts.length) {
+      if (!attempts.length && !canFfmpeg()) {
         endOut('Máy này không mã hóa được video H.264 ở ' + d.width + ' × ' + d.height + ', ' + s.fps + ' khung/giây' +
           (typeof window.VideoEncoder === 'function' ? '. Hãy chọn cỡ nhỏ hơn hoặc ít khung / giây hơn.' : ' (cần SketchUp 2024 trở lên).'), true);
         return;
       }
       job.attempts = attempts;
       job.spec = spec;
+      job.ffmpeg = !attempts.length;
       setOutProgress('Chọn nơi lưu...');
       hooks.outBegin({ kind: 'video', format: 'mp4', width: d.width, height: d.height });
     }, (error) => endOut('Không dò được bộ mã hóa video: ' + (error && error.message ? error.message : error), true));
@@ -2206,9 +2216,13 @@
       return;
     }
     if (job.kind === 'video') {
-      renderVideo(job)
-        .then((bytes) => blobBase64(new Blob([bytes], { type: 'video/mp4' })))
-        .then((b64) => sendOut(job, '', 'mp4', b64))
+      (job.ffmpeg ? Promise.reject(new Error('không có bộ mã hóa H.264')) : renderVideo(job))
+        .then((bytes) => blobBase64(new Blob([bytes], { type: 'video/mp4' })).then((b64) => sendOut(job, '', 'mp4', b64)), (error) => {
+          // Trình duyệt không mã hóa được (cỡ, số khung, SketchUp cũ): ghép bằng ffmpeg đi kèm, dùng chung với video Sơ đồ.
+          if (job.cancelled || !canFfmpeg()) throw error;
+          job.ffmpeg = true;
+          return renderVideoFfmpeg(job);
+        })
         .then(() => { if (hooks.outEnd) hooks.outEnd(); })
         .catch((error) => {
           if (job.cancelled) return;
@@ -2242,6 +2256,16 @@
         if (hooks.outCancel) hooks.outCancel();
         endOut('Xuất ảnh thất bại: ' + (error && error.message ? error.message : error), true);
       });
+  }
+
+  // Ruby đã làm xong bước đang chờ (ghi một đoạn / một khung, sẵn sàng, ghép xong): chạy bước kế.
+  function outAck() {
+    const job = out.job;
+    if (!job || !job.ack) return;
+    const next = job.ack;
+    job.ack = null;
+    job.fail = null;
+    next();
   }
 
   function endOut(message, isError) {
@@ -2498,6 +2522,62 @@
     });
   }
 
+  // Đặt máy ảnh theo khung i của đường bay rồi vẽ khung đó vào ses.canvas.
+  function videoFrame(ses, job, i) {
+    const pose = job.path.at(i);
+    camera.fov = THREE.MathUtils.clamp(pose.fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
+    nav.lookAt(new THREE.Vector3().fromArray(pose.eye), new THREE.Vector3().fromArray(pose.target));
+    ses.aim();
+    ses.frame();
+  }
+
+  // Video bằng ffmpeg đi kèm (mp4_export.rb, dùng chung với video Sơ đồ): vẽ từng khung, gửi PNG; chờ Ruby ghi xong khung
+  // (onMp4Ack) rồi mới vẽ khung sau (không dồn ảnh lớn); đủ khung thì Ruby ghép nền, báo tiến độ, xong hoặc lỗi.
+  // File về nơi đã chọn ở tab Xuất (Ruby chuyển vào lần xuất đang mở), không gửi lại qua sendOut.
+  function renderVideoFfmpeg(job) {
+    const total = job.path.frames;
+    const fps = job.settings.fps;
+    const wait = () => new Promise((resolve, reject) => {
+      if (job.cancelled) {
+        reject(new Error('cancelled'));
+        return;
+      }
+      job.ack = resolve;
+      job.fail = reject;
+    });
+    let ses = null;
+    const close = () => {
+      if (ses) ses.close();
+      ses = null;
+    };
+    setOutProgress('Đang chuẩn bị ghép video bằng ffmpeg...');
+    const ready = wait();
+    hooks.mp4Begin({ width: job.width, height: job.height, fps: fps, bps: job.spec.bps, total: total });
+    let chain = ready.then(() => { ses = openSession(job, null); });
+    for (let i = 0; i < total; i += 1) {
+      chain = chain.then(() => {
+        if (job.cancelled) throw new Error('cancelled');
+        videoFrame(ses, job, i);
+        const saved = wait();
+        hooks.mp4Frame({ index: i, data: ses.canvas.toDataURL('image/png') });
+        setOutProgress('Đang dựng video: khung ' + (i + 1) + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ', ghép bằng ffmpeg)...');
+        return saved;
+      });
+    }
+    return chain.then(() => {
+      out.last = { kind: 'video', width: ses.W, height: ses.H, frames: total, fps: fps, codec: 'ffmpeg', samples: ses.jit.length,
+        ms: Math.round(performance.now() - ses.started) };
+      close();
+      setOutProgress('Đang ghép video MP4...');
+      const done = wait();
+      hooks.mp4Encode();
+      return done;
+    }).catch((error) => {
+      close();
+      throw error;
+    });
+  }
+
   function encodeVideo(job, choice) {
     return new Promise((resolve, reject) => {
       const chunks = [];
@@ -2552,11 +2632,7 @@
           return undefined;
         }
         try {
-          const pose = job.path.at(i);
-          camera.fov = THREE.MathUtils.clamp(pose.fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
-          nav.lookAt(new THREE.Vector3().fromArray(pose.eye), new THREE.Vector3().fromArray(pose.target));
-          ses.aim();
-          ses.frame();
+          videoFrame(ses, job, i);
           const frame = new window.VideoFrame(ses.canvas, { timestamp: Math.round(i * 1e6 / fps), duration: frameMicro });
           encoder.encode(frame, { keyFrame: i % (2 * fps) === 0 });
           frame.close();
@@ -4257,13 +4333,21 @@
     },
     // Ruby đã ghi thiết lập đèn: {pid, seq, settings} | {pid, seq, error}. Lỗi thì bỏ lần sửa, về bản trong model.
     onOut: outReady,
-    onOutAck: function () {
+    onOutAck: outAck,
+    // Video ghép bằng ffmpeg đi kèm: Ruby sẵn sàng, đã ghi một khung, đang ghép, xong, lỗi.
+    onMp4Ready: outAck,
+    onMp4Ack: outAck,
+    onMp4Progress: function (data) {
+      if (out.job && out.job.ffmpeg) setOutProgress('Đang ghép video MP4: ' + Math.round(((data && data.fraction) || 0) * 100) + ' %...');
+    },
+    onMp4Done: outAck,
+    onMp4Failed: function (data) {
       const job = out.job;
-      if (!job || !job.ack) return;
-      const next = job.ack;
+      if (!job || !job.fail) return;
+      const fail = job.fail;
       job.ack = null;
       job.fail = null;
-      next();
+      fail(new Error((data && data.message) || 'ffmpeg không ghép được video'));
     },
     onOutDone: function (data) {
       if (!out.job) return;

@@ -6887,6 +6887,11 @@
           // Video của khung Render: các cách mã hóa H.264 máy này nhận (rỗng: không có WebCodecs) và ghép MP4.
           h264Attempts: function (s) { return frameEncoderAvailable() ? pickH264Attempts(s) : Promise.resolve([]); },
           muxMp4: muxMp4,
+          // Máy không mã hóa được H.264 trong trình duyệt: dùng chung ffmpeg đi kèm của video Sơ đồ (mp4_export.rb).
+          ffmpeg: function () { return ffmpegOk; },
+          mp4Begin: function (data) { send('mp4_begin', Object.assign({ owner: 'render' }, data)); },
+          mp4Frame: function (data) { send('mp4_frame', data); },
+          mp4Encode: function () { send('mp4_encode'); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
@@ -6960,7 +6965,7 @@
   window.VGD.onRenderScatterResult = function (data) { if (window.VGDRender) window.VGDRender.onScatterResult(data); };
   window.VGD.onRenderScatterSaved = function (data) { if (window.VGDRender) window.VGDRender.onScatterSaved(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
-  ['Out', 'OutAck', 'OutDone', 'OutFailed'].forEach(function (name) {
+  ['Out', 'OutAck', 'OutDone', 'OutFailed', 'Mp4Ready', 'Mp4Ack', 'Mp4Progress', 'Mp4Done', 'Mp4Failed'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };
   });
 

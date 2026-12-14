@@ -965,6 +965,9 @@ module VGD
       end
 
       # Video MP4 bằng ffmpeg đi kèm (xem mp4_export.rb): giao diện vẽ từng khung PNG gửi sang, Ruby ghép nền rồi chuyển file về nơi đã chọn.
+      # Dùng chung cho Sơ đồ (owner mặc định, nơi lưu từ start_video, trả lời onMp4*) và video khung Render khi trình duyệt
+      # không mã hóa được H.264 (owner 'render', nơi lưu từ render_out_begin, trả lời onRenderMp4*). Mỗi lúc một phiên ghép.
+      RENDER_MP4_ADVICE = 'Hãy thử cỡ video nhỏ hơn hoặc ít khung / giây hơn, hoặc dùng SketchUp 2024 trở lên.'.freeze
       MP4_LIMITS = { 'width' => 16..8192, 'height' => 16..8192, 'fps' => 1..120, 'bps' => 100_000..200_000_000, 'total' => 1..36_000 }.freeze
       MP4_POLL_SECONDS = 0.4
 
@@ -976,8 +979,23 @@ module VGD
         Mp4Export.available?(Mp4Export.platform, code_dir)
       end
 
+      def mp4_render?
+        @mp4_owner == 'render'
+      end
+
+      # Nơi lưu file MP4 của phiên ghép (nil: chưa chọn).
+      def mp4_target
+        return @render_out && @render_out.path_for('', 'mp4') if mp4_render?
+        @video && @video['path'] && @video['format'] == 'mp4' ? @video['path'] : nil
+      end
+
+      def mp4_js(name, data)
+        send_js("#{mp4_render? ? 'onRenderMp4' : 'onMp4'}#{name}", data)
+      end
+
       def mp4_begin(payload)
-        raise 'Chưa chọn nơi lưu video MP4.' unless @video && @video['path'] && @video['format'] == 'mp4'
+        @mp4_owner = payload['owner'] == 'render' ? 'render' : 'diagram'
+        raise 'Chưa chọn nơi lưu video MP4.' unless mp4_target
         platform = Mp4Export.platform
         raise 'Máy này chưa có ffmpeg đi kèm để xuất MP4.' unless mp4_available?
         values = MP4_LIMITS.map do |key, range|
@@ -987,15 +1005,16 @@ module VGD
         end.to_h
         mp4_discard
         @mp4 = Mp4Export.new_job(width: values['width'], height: values['height'], fps: values['fps'], bps: values['bps'],
-                                 total: values['total'], exe: Mp4Export.binary(platform, code_dir), platform: platform)
-        send_js('onMp4Ready', {})
+                                 total: values['total'], exe: Mp4Export.binary(platform, code_dir), platform: platform,
+                                 advice: mp4_render? ? RENDER_MP4_ADVICE : nil)
+        mp4_js('Ready', {})
       end
 
       def mp4_frame(payload)
         raise 'Không có phiên ghép MP4 đang chạy.' unless @mp4
         index = Integer(payload.fetch('index'))
         busy { @mp4.write_frame(index, payload.fetch('data')) }
-        send_js('onMp4Ack', 'index' => index)
+        mp4_js('Ack', 'index' => index)
       end
 
       def mp4_encode
@@ -1009,32 +1028,32 @@ module VGD
         state = @mp4.poll
         case state[:status]
         when :running
-          send_js('onMp4Progress', 'fraction' => state[:progress])
+          mp4_js('Progress', 'fraction' => state[:progress])
         when :done
           mp4_finish
         when :failed
           message = state[:message]
           mp4_discard
-          send_js('onMp4Failed', 'message' => message)
+          mp4_js('Failed', 'message' => message)
         end
       end
 
       # Chuyển file đã ghép về nơi người dùng chọn. Thất bại (ví dụ file đang mở) thì báo rõ, không để mất công ghép: file vẫn nằm ở thư mục tạm cho tới khi đóng.
       def mp4_finish
-        target = @video && @video['path']
-        busy { FileUtils.mv(@mp4.output, target) }
+        target = mp4_target
+        busy { mp4_render? ? @render_out.place(@mp4.output, '', 'mp4') : FileUtils.mv(@mp4.output, target) }
         mp4_discard
-        @video = nil
-        send_js('onMp4Done', 'path' => target)
+        @video = nil unless mp4_render?
+        mp4_js('Done', 'path' => target)
       rescue StandardError => error
         message = "Ghép xong nhưng không lưu được vào #{target}: #{error.message}"
         mp4_discard
-        send_js('onMp4Failed', 'message' => message)
+        mp4_js('Failed', 'message' => message)
       end
 
       def mp4_cancel
         mp4_discard
-        send_js('onMp4Failed', 'cancelled' => true, 'message' => 'Đã hủy xuất MP4.')
+        mp4_js('Failed', 'cancelled' => true, 'message' => 'Đã hủy xuất MP4.')
       end
 
       # Dừng bộ hẹn giờ, dừng ffmpeg nếu còn chạy và xóa thư mục tạm.
@@ -1050,7 +1069,7 @@ module VGD
         yield
       rescue StandardError => error
         mp4_discard
-        send_js('onMp4Failed', 'message' => error.message)
+        mp4_js('Failed', 'message' => error.message)
       end
 
       # Xuất từ khung Render (tab Xuất, render_output.rb): chọn nơi lưu, giao diện gửi từng đoạn, mỗi đoạn trả lời
@@ -1081,6 +1100,7 @@ module VGD
       end
 
       def render_out_discard
+        mp4_discard if mp4_render? # video Render đang ghép bằng ffmpeg: dừng luôn
         @render_out.discard if @render_out
         @render_out = nil
       end
