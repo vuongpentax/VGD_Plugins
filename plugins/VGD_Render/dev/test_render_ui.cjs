@@ -226,10 +226,16 @@ function revealing(page) {
   cam1 = (await state(page)).camera;
   check('kéo chuột giữa: xoay quanh điểm (camera đổi chỗ)', dist(cam1.position, cam0.position) > 0.05);
   const speed0 = (await state(page)).nav.speed;
+  // Dấu tốc độ tự ẩn sau 0,9 s; máy CI vẽ một khung có thể lâu hơn thế, nên ghi lại lúc dấu hiện thay vì đọc sau.
+  await page.evaluate(() => {
+    const badge = document.getElementById('rd-speed-badge');
+    window.__badgeShown = false;
+    new MutationObserver(() => { if (!badge.hidden) window.__badgeShown = true; }).observe(badge, { attributes: true });
+  });
   await page.mouse.down({ button: 'right' });
   await page.mouse.wheel(0, -120);
   await page.mouse.up({ button: 'right' });
-  check('giữ chuột phải + cuộn: tăng tốc độ, hiện số tốc độ giữa khung', (await state(page)).nav.speed > speed0 && await page.locator('#rd-speed-badge').isVisible() &&
+  check('giữ chuột phải + cuộn: tăng tốc độ, hiện số tốc độ giữa khung', (await state(page)).nav.speed > speed0 && (await page.evaluate(() => window.__badgeShown)) &&
         (await page.locator('#rd-speed-num').inputValue()) === String((await state(page)).nav.speed));
   let st;
   await page.keyboard.press('F8');

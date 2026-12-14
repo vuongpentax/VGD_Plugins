@@ -1131,6 +1131,7 @@
     try { window.localStorage.setItem(QUALITY_KEY, next.level); } catch (e) { /* trang không cho lưu: bỏ qua */ }
     if (camera) { // lần đầu (lúc dựng khung) chưa có máy ảnh: hậu kỳ tạo sau, khi vẽ
       applyPost(envSettings());
+      if (!probeOn() && probe.saved.size) dropProbe(); // xuống Vừa / Thấp: vật liệu trả về môi trường ngay, không chờ khung sau
       applyBounce();
       renderEnv();
     }
