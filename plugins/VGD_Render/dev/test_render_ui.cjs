@@ -896,6 +896,41 @@ function revealing(page) {
   await page.waitForTimeout(700);
   check('bỏ thiết lập kim loại: vật liệu gốc nhám, không dùng ảnh chụp', (await state(page)).materials.byKey[matKeys[0]].envProbe === false);
 
+  // ---- Ánh sáng hắt trong phòng (0.20.0-beta.39): mức Cao lấy ảnh chụp tại máy ảnh (tường, sàn đang được chiếu sáng) làm ánh
+  // sáng môi trường, nên mặt được nắng chiếu hắt sáng và màu sang vật xung quanh. Ảnh chụp lấy với môi trường gốc (một lần dội,
+  // không dội lặp). Thiết lập môi trường gốc (bầu trời / phòng chụp) giữ nguyên. Vừa / Thấp không dùng.
+  let bv = await state(page);
+  check('ánh sáng hắt Cao (mặc định bật): ánh sáng môi trường lấy từ ảnh chụp tại máy ảnh', bv.bounce.on && bv.bounce.active &&
+        bv.bounce.envIsProbe && bv.bounce.intensity === 1, JSON.stringify(bv.bounce));
+  check('ánh sáng hắt: ảnh chụp lấy với môi trường gốc (không dội lặp), môi trường gốc giữ nguyên', bv.bounce.capturedBase === true &&
+        bv.env.sky.envIsStudio);
+  const lumaOn = await page.evaluate(() => VGDRender.luma());
+  const tabBefore = bv.panels.tab;
+  await page.locator('#rd-tab-post').click();
+  await page.locator('#rd-bounce-on').click();
+  bv = await state(page);
+  const lumaOff = await page.evaluate(() => VGDRender.luma());
+  check('tắt ánh sáng hắt: về môi trường gốc, khóa thanh kéo, lưu', !bv.bounce.on && !bv.bounce.active && !bv.bounce.envIsProbe &&
+        bv.env.sky.envIsStudio && (await last('render_env_save')).settings.bounce.on === false &&
+        await page.locator('#rd-bounce-strength').isDisabled());
+  console.log('ĐO ánh sáng hắt: độ sáng trung bình khung ' + lumaOn.toFixed(1) + ' (bật) / ' + lumaOff.toFixed(1) + ' (tắt), thang 0..255');
+  check('ánh sáng hắt: bật và tắt cho khung khác nhau, vẫn vẽ được', Math.abs(lumaOn - lumaOff) > 0.05 && lumaOn > 1);
+  await page.locator('#rd-bounce-on').click();
+  await page.locator('#rd-bounce-strength-num').fill('1.5');
+  await page.locator('#rd-bounce-strength-num').press('Enter');
+  bv = await state(page);
+  check('cường độ ánh sáng hắt 1,5: áp dụng và lưu', bv.bounce.active && bv.bounce.intensity === 1.5 &&
+        (await last('render_env_save')).settings.bounce.strength === 1.5);
+  await page.locator('#rd-quality button[data-quality="medium"]').click();
+  bv = await state(page);
+  check('ánh sáng hắt Vừa: không dùng, về môi trường gốc', !bv.bounce.active && !bv.bounce.envIsProbe && bv.env.sky.envIsStudio);
+  await page.locator('#rd-quality button[data-quality="high"]').click();
+  await page.waitForTimeout(700);
+  check('về Cao: dùng lại ánh sáng hắt', (await state(page)).bounce.active);
+  await page.locator('#rd-bounce-strength-num').fill('1');
+  await page.locator('#rd-bounce-strength-num').press('Enter');
+  await page.locator('#rd-tab-' + tabBefore).click();
+
   // ---- Đèn (0.20.0-beta.14): đèn điểm, rọi, mảng từ node đèn của model; sửa, bật / tắt, xóa; đặt bằng bấm lên mặt.
   const lit = path.join(tmp, 'den.glb');
   execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), lit, '2', '0', '--lights']);
@@ -1185,6 +1220,11 @@ function revealing(page) {
   check('bật AO: chạy qua bộ hậu kỳ, vẫn vẽ ra hình, lưu', pd.on && pd.created && pd.ao.enabled && !pd.bloom.enabled && pd.passes === 4 &&
         (await last('render_env_save')).settings.ao.on === true &&
         (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'true' && (await page.evaluate(() => VGDRender.colors())) > 3);
+  check('AO mức Cao (beta.39): 32 mẫu, khử nhiễu 32 mẫu', pd.ao.samples === 32 && pd.ao.pdSamples === 32, JSON.stringify(pd.ao));
+  await page.locator('#rd-quality button[data-quality="medium"]').click();
+  pd = (await state(page)).post;
+  check('AO mức Vừa: 16 mẫu như cũ (nhanh)', pd.ao.samples === 16 && pd.ao.pdSamples === 16);
+  await page.locator('#rd-quality button[data-quality="high"]').click();
   await page.locator('#rd-bloom-on').click();
   await page.locator('#rd-bloom-strength-num').fill('1.5');
   await page.locator('#rd-bloom-strength-num').press('Enter');

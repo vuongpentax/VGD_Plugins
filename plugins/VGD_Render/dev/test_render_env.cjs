@@ -25,7 +25,9 @@ const INPUTS = [
   { dof: { on: true, focus: 0, blur: 0.123 }, vignette: { on: true, darkness: 9, offset: 0.77 } },
   { dof: { on: 1, focus: 1234 }, vignette: { on: 'x', offset: -1 } },
   { grade: { contrast: 0.33, saturation: -2, temperature: -0.5, sharpen: 0.77 } },
-  { grade: { contrast: 'x', sharpen: -1, temperature: 5 } }
+  { grade: { contrast: 'x', sharpen: -1, temperature: 5 } },
+  { bounce: { on: false, strength: 1.234 } },
+  { bounce: { on: 0, strength: 9 } }
 ];
 if (process.argv.includes('--write-cases')) {
   const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
@@ -80,6 +82,9 @@ check('DOF và tối viền mặc định tắt, chỉ bật khi đúng true, k�
   same(d.vignette, { on: false, darkness: 0.6, offset: 1 }) && !E.normalize({ dof: { on: 1 } }).dof.on &&
   E.normalize({ vignette: { on: true } }).vignette.on && E.normalize({ dof: { focus: 0 } }).dof.focus === 0.2 &&
   E.normalize({ dof: { focus: 999 } }).dof.focus === 200);
+check('ánh sáng hắt (beta.39) mặc định bật, cường độ 1; chỉ tắt khi đúng false; kẹp 0..2', same(d.bounce, { on: true, strength: 1 }) &&
+  !E.normalize({ bounce: { on: false } }).bounce.on && E.normalize({ bounce: { on: 0 } }).bounce.on &&
+  E.normalize({ bounce: { strength: 9 } }).bounce.strength === 2 && E.normalize({ bounce: { strength: 1.234 } }).bounce.strength === 1.25);
 check('chỉnh màu mặc định 0, không chạy; khác 0 thì chạy; kẹp giới hạn', same(d.grade, { contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }) &&
   !E.gradeOn(d.grade) && E.gradeOn(E.normalize({ grade: { temperature: -0.5 } }).grade) && !E.gradeOn(null) &&
   E.normalize({ grade: { saturation: -2 } }).grade.saturation === -1 && E.normalize({ grade: { sharpen: 0.77 } }).grade.sharpen === 0.75);
