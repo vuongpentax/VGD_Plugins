@@ -38,9 +38,10 @@ function pngBuffer(w, h, rgb) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-function check(name, ok) {
+function check(name, ok, detail) {
   ok ? pass++ : failed.push(name);
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`);
+  if (!ok && detail) console.log('  chẩn đoán: ' + detail);
 }
 
 // Dựng GLB mẫu bằng chính mã Ruby của plugin (model giả lập, dev/render_sample_model.rb).
@@ -1235,6 +1236,38 @@ function revealing(page) {
   let cmp = await compare(one.b64, tiled.b64);
   check('xuất từng mảnh 256: ' + tiled.last.tiles + ' mảnh, ghép lại giống ảnh một mảnh (sai khác ' + cmp.mean.toFixed(2) + ')',
         tiled.last.tiles > 20 && cmp.same && cmp.w === 1920 && cmp.mean < 1 && cmp.colors > 5);
+  // ---- Thứ phụ trợ không lọt vào file xuất (0.20.0-beta.32): dấu đèn, viền chọn đối tượng chỉ hiện trên khung xem.
+  await page.locator('#rd-pick-model').click();
+  const hbox = await page.locator('#render-canvas').boundingBox();
+  const hspot = await page.evaluate((b) => {
+    for (let gy = 1; gy < 24; gy++) {
+      for (let gx = 1; gx < 24; gx++) {
+        const x = b.x + b.width * gx / 24;
+        const y = b.y + b.height * gy / 24;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && info.first.length && typeof info.first[0].pid === 'number') return { x: x, y: y };
+      }
+    }
+    return null;
+  }, hbox);
+  if (hspot) await page.mouse.click(hspot.x, hspot.y);
+  let hv = await state(page);
+  check('Chọn đối tượng trước khi xuất: dấu đèn và viền chọn đang hiện trên khung', !!hspot && hv.helpers.markers > 0 && hv.helpers.box,
+        JSON.stringify(hv.helpers));
+  await exportOnce(4096);
+  hv = await state(page);
+  check('xuất ảnh: lúc vẽ không có dấu đèn, viền chọn; xong hiện lại trên khung', hv.out.helpers === 0 && hv.helpers.markers > 0 && hv.helpers.box,
+        JSON.stringify({ out: hv.out.helpers, now: hv.helpers }));
+  await page.evaluate(() => { window.__out = []; VGDRender.setOutTile(4096); });
+  const hn0 = await calls(page, 'render_out_begin');
+  await page.locator('#rd-out-pano').click();
+  await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, hn0);
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png', name: 'mau-render-360.png' }));
+  await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 });
+  hv = await state(page);
+  check('xuất ảnh 360°: lúc chụp không có dấu đèn, viền chọn; xong hiện lại', hv.out.helpers === 0 && hv.helpers.markers > 0 && hv.helpers.box,
+        JSON.stringify({ out: hv.out.helpers, now: hv.helpers }));
+  await page.locator('#rd-pick-mat').click();
   await page.locator('#rd-tab-post').click();
   await page.locator('#rd-vignette-on').click();
   const vOne = await exportOnce(4096);

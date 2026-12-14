@@ -106,7 +106,7 @@
   const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
   const OUT_SELECTS = ['size', 'aspect', 'samples', 'format', 'source', 'vsize', 'fps', 'seconds'];
   const OUT_NUMBERS = ['samples', 'fps', 'seconds'];
-  const out = { job: null, rendering: false, last: null, tile: 0 };
+  const out = { job: null, rendering: false, last: null, tile: 0, helpers: null };
   // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
   const queue = { items: [], seq: 0, picking: null, running: false, ran: [], restore: null };
   // Đối tượng SketchUp đang chọn trong khung render (công cụ Chọn đối tượng): pid, thông tin Ruby gửi, khung viền.
@@ -2554,6 +2554,7 @@
     ses.aim();
     out.rendering = true;
     markObject();
+    out.helpers = helpersShown();
     setLoading(job.kind === 'video' ? 'Đang xuất video...' : 'Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
     renderer.setPixelRatio(1);
     if (post.composer) post.composer.setPixelRatio(1);
@@ -2654,6 +2655,7 @@
     };
     out.rendering = true;
     markObject();
+    out.helpers = helpersShown();
     setLoading('Đang xuất ảnh 360°...');
     renderer.setPixelRatio(1);
     let i = -1; // -1: chụp 6 mặt; 0..: trải từng mảnh
@@ -3994,6 +3996,11 @@
     dirty = true;
   }
 
+  // Số thứ phụ trợ đang hiện trong cảnh (dấu đèn, viền chọn): lúc xuất phải là 0 (kiểm thử đọc out.helpers).
+  function helpersShown() {
+    return lights.list.filter((e) => e.marker.visible).length + (picked.helper && picked.helper.visible ? 1 : 0);
+  }
+
   const OBJECT_KINDS = { group: 'Nhóm', component: 'Component' };
 
   function renderObject() {
@@ -4859,7 +4866,8 @@
           fog: scene.fog ? { density: scene.fog.density } : null,
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
         post: postDebug(),
-        out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
+        helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: !!(picked.helper && picked.helper.visible) },
+        out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
         queue: { running: queue.running, seq: queue.seq, picking: queue.picking ? queue.picking.id : null, open: !el['rd-queue'].hidden,
           items: queue.items.map((it) => ({ id: it.id, kind: it.kind, status: it.status, label: it.label, note: it.note, file: it.file,
