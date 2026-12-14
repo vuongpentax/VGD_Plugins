@@ -1,12 +1,12 @@
 # encoding: UTF-8
 # Công cụ Đặt đèn trong SketchUp (như công cụ Light của D5, từ 0.20.0-beta.15): bấm lên một mặt trong khung nhìn
-# SketchUp để thêm đèn tại đó, chiếu theo pháp tuyến của mặt (phía nhìn thấy). Gõ 1, 2, 3 rồi Enter (ô Measurements)
-# để chọn đèn điểm, đèn rọi, đèn mảng; Esc để thoát. Đặt xong thì khung Render (nếu đang mở) hiện và chọn đèn đó.
+# SketchUp để thêm đèn tại đó, chiếu theo pháp tuyến của mặt (phía nhìn thấy). Gõ 1, 2, 3, 4 rồi Enter (ô Measurements)
+# để chọn đèn điểm, đèn rọi, đèn mảng, đèn dải; Esc để thoát. Đặt xong thì khung Render (nếu đang mở) hiện và chọn đèn đó.
 module VGD
   module Render
     class LightTool
-      KEYS = { '1' => 'point', '2' => 'spot', '3' => 'rect' }.freeze
-      NAMES = { 'point' => 'đèn điểm', 'spot' => 'đèn rọi', 'rect' => 'đèn mảng' }.freeze
+      KEYS = { '1' => 'point', '2' => 'spot', '3' => 'rect', '4' => 'strip' }.freeze
+      NAMES = { 'point' => 'đèn điểm', 'spot' => 'đèn rọi', 'rect' => 'đèn mảng', 'strip' => 'đèn dải' }.freeze
       PREVIEW = 8.0 # inch: dài vạch xem trước hướng chiếu
 
       class << self
@@ -107,7 +107,7 @@ module VGD
       private
 
       def status
-        Sketchup.status_text = "Bấm lên một mặt để đặt #{NAMES[@type]}. Gõ 1 đèn điểm, 2 đèn rọi, 3 đèn mảng rồi Enter; Esc để thoát."
+        Sketchup.status_text = "Bấm lên một mặt để đặt #{NAMES[@type]}. Gõ 1 đèn điểm, 2 đèn rọi, 3 đèn mảng, 4 đèn dải rồi Enter; Esc để thoát."
         Sketchup.vcb_label = 'Loại đèn'
         Sketchup.vcb_value = KEYS.key(@type)
       end

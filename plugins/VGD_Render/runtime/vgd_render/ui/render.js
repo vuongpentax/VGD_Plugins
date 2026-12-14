@@ -167,7 +167,7 @@
   }
 
   function lightSlider(key, label, tip, unit) {
-    const r = VGDRenderLights.COMMON[key] || VGDRenderLights.FIELDS.spot[key] || VGDRenderLights.FIELDS.rect[key];
+    const r = VGDRenderLights.COMMON[key] || VGDRenderLights.FIELDS.spot[key] || VGDRenderLights.FIELDS.rect[key] || VGDRenderLights.FIELDS.strip[key];
     const id = 'rd-light-' + key;
     return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
       '<span class="rd-slider"><input type="range" id="' + id + '" data-light="' + key + '" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" aria-label="' + label + '">' +
@@ -501,6 +501,7 @@
       lightSlider('softness', 'Độ mềm', 'Mép vệt sáng: 0 sắc, 1 mềm nhất') + '</div>' +
       '<div id="rd-light-rect">' + lightSlider('width', 'Rộng', 'Chiều rộng của mảng sáng (theo trục đỏ của đèn)', ' m') +
       lightSlider('height', 'Cao', 'Chiều cao của mảng sáng (theo trục xanh lá của đèn)', ' m') + '</div>' +
+      '<div id="rd-light-strip">' + lightSlider('length', 'Dài', 'Chiều dài của dải sáng (theo trục đỏ của đèn)', ' m') + '</div>' +
       '<button type="button" id="rd-light-delete" class="rd-reset" title="Xóa đèn này khỏi model SketchUp (Ctrl+Z trong SketchUp để hoàn tác)">Xóa đèn</button>' +
       '</div>' +
       '</div>' +
@@ -533,7 +534,7 @@
       'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
-      'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
+      'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-strip', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
@@ -3599,7 +3600,7 @@
         obj.shadow.mapSize.set(1024, 1024);
         obj.shadow.bias = -0.0002;
         obj.shadow.camera.near = 0.05;
-      } else if (type === 'rect') {
+      } else if (type === 'rect' || type === 'strip') { // đèn dải: mảng sáng rất hẹp (three.js không có đèn dạng đường)
         if (!lights.rectReady) {
           THREE.RectAreaLightUniformsLib.init();
           lights.rectReady = true;
@@ -3615,7 +3616,7 @@
       marker.userData.pid = node.userData.pid;
       lights.group.add(obj);
       lights.group.add(marker);
-      // Cỡ đèn mảng theo tỉ lệ của bản đặt (node gốc đã đổi inch sang mét: bỏ phần đó).
+      // Cỡ đèn mảng, đèn dải theo tỉ lệ của bản đặt (node gốc đã đổi inch sang mét: bỏ phần đó).
       const entry = { pid: node.userData.pid, type: type, base: VGDRenderLights.normalize(node.userData.light, type), obj: obj, marker: marker,
         factor: { x: scl.x / 0.0254, y: scl.y / 0.0254 } };
       lights.list.push(entry);
@@ -3650,6 +3651,9 @@
     } else if (entry.type === 'rect') {
       entry.obj.width = s.width * entry.factor.x;
       entry.obj.height = s.height * entry.factor.y;
+    } else if (entry.type === 'strip') {
+      entry.obj.width = s.length * entry.factor.x;
+      entry.obj.height = VGDRenderLights.STRIP_WIDTH * entry.factor.y;
     }
     entry.marker.material.color.setRGB(rgb[0], rgb[1], rgb[2]);
     entry.marker.scale.setScalar(entry.pid === lights.selected ? 1.8 : 1);
@@ -3752,6 +3756,7 @@
     el['rd-light-on'].setAttribute('aria-checked', s.on ? 'true' : 'false');
     el['rd-light-spot'].hidden = entry.type !== 'spot';
     el['rd-light-rect'].hidden = entry.type !== 'rect';
+    el['rd-light-strip'].hidden = entry.type !== 'strip';
     stage.querySelectorAll('#rd-props-light input[data-light]').forEach((input) => {
       const value = s[input.dataset.light];
       if (value === undefined || document.activeElement === input) return;
