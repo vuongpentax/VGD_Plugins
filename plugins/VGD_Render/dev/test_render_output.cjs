@@ -59,6 +59,23 @@ check('lệch dưới điểm ảnh: 1 khung không lệch; nhiều khung khác 
   assert.ok(mean[0] < 0.1 && mean[1] < 0.1, 'rải đều quanh tâm điểm ảnh');
 });
 
+check('cộng dồn (beta.40): có 32 và 64 khung', () => {
+  assert.deepStrictEqual(O.SAMPLES, [1, 4, 8, 16, 32, 64]);
+  assert.strictEqual(O.normalize({ samples: 64 }).samples, 64);
+});
+
+check('lệch nắng mỗi khung (beta.40): 1 khung không lệch; nhiều khung rải trong đĩa bán kính spread, quanh tâm', () => {
+  assert.deepStrictEqual(O.sunOffsets(1, 0.01), [[0, 0]]);
+  assert.deepStrictEqual(O.sunOffsets(4, 0), [[0, 0], [0, 0], [0, 0], [0, 0]]);
+  const s = O.sunOffsets(16, 0.01);
+  assert.strictEqual(s.length, 16);
+  s.forEach(([x, y]) => assert.ok(Math.hypot(x, y) <= 0.01 + 1e-12));
+  assert.strictEqual(new Set(s.map((p) => p.join())).size, 16);
+  const mean = s.reduce((t, p) => [t[0] + p[0], t[1] + p[1]], [0, 0]).map((v) => Math.abs(v / 16));
+  assert.ok(mean[0] < 0.002 && mean[1] < 0.002, 'rải đều quanh hướng nắng');
+  assert.ok(Math.max(...s.map((p) => Math.hypot(p[0], p[1]))) > 0.007, 'phủ tới mép đĩa');
+});
+
 check('vị trí mảnh trong cả ảnh (uv gốc dưới trái), kể cả lề', () => {
   const uv = O.tileUv({ x: 0, y: 0, w: 100, h: 50 }, 0, 200, 100);
   assert.deepStrictEqual(uv, { offset: [0, 0.5], scale: [0.5, 0.5] }); // mảnh trên trái

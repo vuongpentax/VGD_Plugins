@@ -1476,10 +1476,20 @@ function revealing(page) {
         vTiled.last.margin > 0 && cmp.same && cmp.mean < 1.5 && vDiff.mean > 1);
   await page.locator('#rd-tab-post').click();
   await page.locator('#rd-vignette-on').click();
+  const sunBefore = (await state(page)).env;
+  const sunCast = sunBefore.sunVisible && (await state(page)).quality.shadows;
   await page.locator('#rd-out-samples').selectOption('4');
   const four = await exportOnce(4096);
   cmp = await compare(one.b64, four.b64);
   check('4 khung cộng dồn: ảnh mịn hơn nhưng gần như cũ (sai khác ' + cmp.mean.toFixed(2) + ')', four.last.samples === 4 && cmp.mean > 0 && cmp.mean < 8);
+  const sunAfter = (await state(page)).env;
+  check('4 khung cộng dồn (beta.40): nắng lệch nhẹ mỗi khung (bóng mềm như nắng thật), xong trả hướng nắng như cũ',
+        four.last.sunSamples === (sunCast ? 4 : 0) && (!sunCast || four.last.sunSpread > 0) &&
+        sunAfter.dir.every((v, i) => Math.abs(v - sunBefore.dir[i]) < 1e-9) && (await state(page)).shadow.inside === 8, JSON.stringify(four.last));
+  console.log('ĐO xuất cộng dồn: 1 khung ' + one.last.ms + ' ms, 4 khung ' + four.last.ms + ' ms, nắng lệch tối đa ' +
+              ((four.last.sunSpread || 0) * 180 / Math.PI).toFixed(2) + '°');
+  check('có lựa chọn 32 và 64 khung cộng dồn', (await page.locator('#rd-out-samples option[value="64"]').count()) === 1 &&
+        (await page.locator('#rd-out-samples option[value="32"]').count()) === 1);
   await page.locator('#rd-out-samples').selectOption('1');
   await page.locator('#rd-out-format').selectOption('jpg');
   const jpg = await exportOnce(4096, 'jpg');
