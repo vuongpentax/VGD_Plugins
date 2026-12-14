@@ -566,7 +566,7 @@ function revealing(page) {
   await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, images: [], seq: 99 }), matList);
   mv = (await state(page)).materials;
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
-  check('thư viện vật liệu mở thành cột riêng cạnh cột trái', await page.locator('#rd-lib').isVisible() &&
+  check('thư viện vật liệu mở, nổi trên khung render', await page.locator('#rd-lib').isVisible() &&
         (await page.locator('#rd-libcat-mats').getAttribute('aria-selected')) === 'true' && (await state(page)).panels.lib === 'mats');
   // Lỗi beta.26: cửa sổ 1200 px mở đủ cột trái, thư viện, cột phải thì khung render chỉ còn khoảng 400 px.
   // Thư viện nổi trên khung (như D5), không chiếm chỗ của khung.

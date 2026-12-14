@@ -459,7 +459,8 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-left::-webkit-scrollbar,.rd-lib-main::-webkit-scrollbar,.rd-pop::-webkit-scrollbar,.rd-out::-webkit-scrollbar{width:0}
 .rd-left[hidden],.rd-lib[hidden],.rd-out[hidden],.rd-ov[hidden],.rd-pop[hidden],.rd-out-strip[hidden],.rd-out-cards .props-card[hidden]{display:none}
 .rd-sec-title{font-weight:600;font-size:12px;margin:2px 0}
-.rd-lib{width:310px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--vgd-border)}
+.rd-lib{position:absolute;top:0;left:0;bottom:0;width:310px;max-width:calc(100% - 40px);z-index:4;display:flex;flex-direction:column;min-height:0;background:var(--vgd-surface);border-right:1px solid var(--vgd-border);box-shadow:0 4px 14px rgba(0,0,0,.18)} /* nổi trên khung như D5, không bóp khung */
+.rd-lib-on .rd-ov-left,.rd-lib-on .render-stats{left:316px} /* thư viện mở: nút chọn và bảng thông số dời sang phải thư viện */
 .rd-lib-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid var(--vgd-border)}
 .rd-lib-close{padding:0 8px;font-size:14px;line-height:20px;border-radius:6px}
 .rd-lib-body{flex:1;display:flex;min-height:0}

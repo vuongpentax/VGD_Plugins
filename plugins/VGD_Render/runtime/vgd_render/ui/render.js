@@ -258,45 +258,6 @@
       '</div>' +
       '</div>' +
       '</aside>' +
-      '<aside class="rd-lib" id="rd-lib" aria-label="Thư viện" hidden>' +
-      '<div class="rd-lib-head"><span class="rd-sec-title">Thư viện</span><button type="button" id="rd-lib-close" class="rd-lib-close" title="Đóng thư viện (phím M)" aria-label="Đóng thư viện">×</button></div>' +
-      '<div class="rd-lib-body"><div class="rd-lib-cats" role="tablist" aria-label="Danh mục thư viện">' +
-      '<button type="button" role="tab" id="rd-libcat-mats" data-lib="mats" aria-selected="true">Vật liệu</button>' +
-      '<button type="button" role="tab" id="rd-libcat-hdri" data-lib="hdri" aria-selected="false">HDRI</button>' +
-      '<button type="button" role="tab" id="rd-libcat-assets" data-lib="assets" aria-selected="false">Mô hình</button>' +
-      '</div><div class="rd-lib-main">' +
-      '<div class="rd-pane" id="rd-libpane-mats" role="tabpanel">' +
-      '<div class="props-card"><span class="group-label">Thư viện vật liệu (CC0, miễn phí)</span>' +
-      '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
-      '<option value="ambientcg">ambientCG</option></select>' +
-      '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
-      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
-      '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
-      '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
-      '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
-      '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-libpane-hdri" role="tabpanel" hidden>' +
-      '<div class="props-card"><span class="group-label">HDRI (CC0, miễn phí)</span>' +
-      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
-      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
-      '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
-      '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
-      '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
-      '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-libpane-assets" role="tabpanel" hidden>' +
-      '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
-      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
-      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
-      '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
-      '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
-      '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
-      '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
-      '</div>' +
-      '</div>' +
-      '</div></div>' +
-      '</aside>' +
       '<div class="rd-center">' +
       '<div class="rd-view" id="rd-view">' +
       '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Chuột giữa: xoay quanh điểm · Shift + chuột giữa: dời · Cuộn: tiến / lùi · Chuột phải: nhìn quanh · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
@@ -361,6 +322,46 @@
       '</div>' +
       '</div></div>' +
       '</div>' +
+      // Thư viện nổi trên khung render (như D5), không chiếm chỗ của khung khi cửa sổ hẹp.
+      '<aside class="rd-lib" id="rd-lib" aria-label="Thư viện" hidden>' +
+      '<div class="rd-lib-head"><span class="rd-sec-title">Thư viện</span><button type="button" id="rd-lib-close" class="rd-lib-close" title="Đóng thư viện (phím M)" aria-label="Đóng thư viện">×</button></div>' +
+      '<div class="rd-lib-body"><div class="rd-lib-cats" role="tablist" aria-label="Danh mục thư viện">' +
+      '<button type="button" role="tab" id="rd-libcat-mats" data-lib="mats" aria-selected="true">Vật liệu</button>' +
+      '<button type="button" role="tab" id="rd-libcat-hdri" data-lib="hdri" aria-selected="false">HDRI</button>' +
+      '<button type="button" role="tab" id="rd-libcat-assets" data-lib="assets" aria-selected="false">Mô hình</button>' +
+      '</div><div class="rd-lib-main">' +
+      '<div class="rd-pane" id="rd-libpane-mats" role="tabpanel">' +
+      '<div class="props-card"><span class="group-label">Thư viện vật liệu (CC0, miễn phí)</span>' +
+      '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
+      '<option value="ambientcg">ambientCG</option></select>' +
+      '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
+      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
+      '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
+      '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
+      '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-libpane-hdri" role="tabpanel" hidden>' +
+      '<div class="props-card"><span class="group-label">HDRI (CC0, miễn phí)</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
+      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
+      '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-libpane-assets" role="tabpanel" hidden>' +
+      '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
+      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
+      '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
+      '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
+      '</div>' +
+      '</div>' +
+      '</div></div>' +
+      '</aside>' +
       '</div>' +
       '<section class="rd-out" id="rd-out" aria-label="Xuất" hidden>' +
       '<div class="rd-out-cards">' +
@@ -934,6 +935,7 @@
   function setLib(cat) {
     if (cat) libCat = cat;
     el['rd-lib'].hidden = !cat;
+    el['rd-view'].classList.toggle('rd-lib-on', !!cat);
     el['rd-lib-btn'].setAttribute('aria-pressed', cat ? 'true' : 'false');
     ['mats', 'hdri', 'assets'].forEach((id) => {
       el['rd-libcat-' + id].setAttribute('aria-selected', id === libCat ? 'true' : 'false');
