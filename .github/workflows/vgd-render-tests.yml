@@ -1,0 +1,105 @@
+# Chạy test của VGD Render (Ruby, quy ước repo, giao diện Playwright) khi có thay đổi trong plugin hoặc test chung.
+# Chưa thay thế kiểm tra trong SketchUp thật: xem mục "Chưa kiểm tra trong SketchUp thật" của README plugin.
+name: Test VGD Render
+
+on:
+  push:
+    paths:
+      - 'plugins/VGD_Render/**'
+      - 'tests/**'
+      - 'tools/sync_vgd_theme.py'
+      - '.github/workflows/vgd-render-tests.yml'
+  pull_request:
+    paths:
+      - 'plugins/VGD_Render/**'
+      - 'tests/**'
+      - 'tools/sync_vgd_theme.py'
+      - '.github/workflows/vgd-render-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ruby:
+    name: Test Ruby và quy ước repo
+    runs-on: ubuntu-latest
+    env:
+      LANG: C.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Test VGD Render (logic, tải lại, hình học, định dạng)
+        working-directory: plugins/VGD_Render
+        run: |
+          ruby dev/test_tree.rb
+          ruby dev/test_reload.rb
+          ruby dev/test_scene.rb
+          ruby dev/test_scene_send.rb
+          ruby dev/test_formats.rb
+          ruby dev/test_phasing.rb
+          ruby dev/test_mp4.rb
+          ruby dev/test_render_export.rb
+          ruby dev/test_live_sync.rb
+          ruby dev/test_render_views.rb
+          ruby dev/test_render_materials.rb
+          ruby dev/test_render_library.rb
+          ruby dev/test_render_env.rb
+          ruby dev/test_render_lights.rb
+          ruby dev/test_light_tool.rb
+          ruby dev/test_render_output.rb
+          ruby dev/test_render_assets.rb
+          ruby dev/test_render_scatter.rb
+      - name: Test quy ước đặt tên và menu
+        run: ruby tests/test_vgd_conventions.rb
+
+  giao-dien:
+    name: Test giao diện (Playwright)
+    runs-on: ubuntu-24.04 # ubuntu-latest (26.04) thiếu gói font cho playwright install --with-deps
+    env:
+      PLAYWRIGHT_VERSION: '1.63.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Cài Playwright và trình duyệt
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Cài ffprobe (kiểm tra file MP4 do trình duyệt dựng)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Test mô hình segment và bộ ghép MP4 (Node)
+        working-directory: plugins/VGD_Render
+        run: |
+          node dev/test_anim.cjs
+          node dev/test_scenes.cjs
+          node dev/test_render_views.cjs
+          node dev/test_render_materials.cjs
+          node dev/test_render_env.cjs
+          node dev/test_render_lights.cjs
+          node dev/test_render_scatter.cjs
+          node dev/test_render_output.cjs
+          node dev/test_shots.cjs
+          node dev/test_mp4mux.cjs
+      - name: Chạy test giao diện
+        working-directory: plugins/VGD_Render
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+        run: |
+          node dev/test_ui.cjs
+          node dev/test_render_ui.cjs
+          node ../../tests/test_theme_locks.cjs
+      - name: Chụp ảnh giao diện (xem nhanh, trình duyệt giả lập)
+        working-directory: plugins/VGD_Render
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+        run: node dev/shot_render_ui.cjs "$RUNNER_TEMP/vgd-render-shots"
+      - name: Tải ảnh giao diện lên (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vgd-render-screenshots
+          path: ${{ runner.temp }}/vgd-render-shots/*.png
+          retention-days: 7

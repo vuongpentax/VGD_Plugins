@@ -69,7 +69,7 @@ Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi ic
 
 ## 7. Rà soát icon theo plugin (09/12/2026)
 
-Đã có trong bộ chung: Dim, Cabinet, Cabinet Draw (8 nút), Library, Image Importer, Scenes, BIM (6), Center (= logo VGD), Reference (icon chính), Structure (lưới trục + 9 công cụ vẽ), Transform (3 nút), Diagram (icon chính). Nhóm icon Library `fit` dùng chung hình Auto Scale.
+Đã có trong bộ chung: Dim, Cabinet, Cabinet Draw (8 nút), Library, Image Importer, Scenes, BIM (6), Center (= logo VGD), Reference (icon chính), Structure (lưới trục + 9 công cụ vẽ), Transform (3 nút), Render (icon chính + 3 nút đồng bộ; Diagram gộp vào Render, id `diagram` giữ cho chế độ Sơ đồ lắp ráp). Nhóm icon Library `fit` dùng chung hình Auto Scale.
 
 Chưa có icon, nên không cần vẽ: VGD Package (chỉ có menu), VGD DC Exporter (chỉ có menu), các mục menu của Reference và Library (Dán ảnh, Ẩn/Hiện tất cả, Thêm nguồn online...).
 
@@ -102,3 +102,10 @@ Theo tài liệu SketchUp Ruby API (`UI::Command#small_icon=`, `large_icon=`): t
 - **Bề dày nét không đổi:** khi phóng hoặc thu một icon, bề dày nét vẫn là 1,0 (bù lại bằng cách chia bề dày cho hệ số phóng). Icon nào cần phóng hoặc thu thì bọc trong một nhóm `<g transform="translate() scale()">`; không sửa từng tọa độ.
 - **Kiểm tra:** dùng ảnh khung lưới (ô 24 × 24 và vùng an toàn 20 × 20 nét đứt) để xem các icon cạnh nhau, rồi đo lại khung bao bằng script. Khi thêm icon mới, đo và chuẩn hóa theo đúng các bước trên. Script nằm trong `shared/icon-update/` (`normalize.py` chuẩn hóa, `keyline.py` dựng ảnh khung lưới, `measure.py` đo).
 - **Ngoại lệ:** logo VGD (id `center`) cho cạnh dài đến 20 vì có hình cao; bề dày nét của logo thu theo hệ số phóng (khoảng 0,9) chứ không bù lại.
+
+## 10. VGD Render (13/12/2026)
+
+- VGD Diagram gộp vào **VGD Render** (toolbar VGD RND). Biểu tượng chính `render` = khối hộp isometric + mặt trời nét nhấn (gợi "render có ánh sáng"); ba nút `rd_sync` (Đồng bộ sang Render: hai cung tròn, mũi tên nét nhấn), `rd_live` (LiveSync: hai cung tròn có mũi tên + tia sét nét nhấn), `rd_view` (Đồng bộ góc nhìn: máy quay, ống kính nét nhấn).
+- Tham khảo ý hình của Material Symbols (Google): `deployed_code` + `light_mode`, `sync`, `bolt`, `videocam`; vẽ lại theo chuẩn VGD (nét 1,0, không tô, cỡ và canh giữa mục 9), không chép path của Google.
+- Đã xuất vào runtime VGD Render (SVG nền sáng, màu ghi trực tiếp). Thanh tiêu đề hộp thoại dùng logo VGD (`vgd_logo_light.svg` / `vgd_logo_dark.svg`, đổi theo theme) như VGD Scenes.
+- `rd_light` (Đặt đèn, 14/12/2026): bóng đèn nét chính + năm tia nét nhấn, tia vẽ trước bóng (mục 7), tia cách bóng 2,2 đơn vị tính từ tâm nét; đuôi đèn tách khỏi bóng (không chồng nét); chuẩn hóa cỡ theo mục 9 (tương đương 17,2, tâm 12; 11,9). Đã xuất vào runtime VGD Render (`ui/light.svg`). Bốn icon còn lại của Render đã đo lại: đúng thứ tự vẽ và cỡ; `rd_view` hơi nhỏ (tương đương 15,2) vì cạnh ngang đã chạm giới hạn 20, giữ nguyên.

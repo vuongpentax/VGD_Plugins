@@ -17,7 +17,7 @@ TARGETS = [
     'plugins/VGD_Cabinet_Draw/runtime/vgd_cabinet_draw',
     'plugins/VGD_Center/vgd_center',
     'plugins/VGD_Dim/runtime/vgd_dim',
-    'plugins/VGD_Diagram/runtime/vgd_diagram/ui',
+    'plugins/VGD_Render/runtime/vgd_render/ui',
     'plugins/VGD_Image_Importer/runtime/vgd_image_importer',
     'plugins/VGD_Library/runtime/vgd_library',
     'plugins/VGD_Package/vgd_package/ui',

@@ -1,0 +1,4491 @@
+// Chế độ Render của VGD Render (giai đoạn 0 kế hoạch render kiểu D5). File này chỉ được nạp khi người dùng bật
+// Render lần đầu (dialog.js chèn thẻ <script>), nên ai chỉ dùng sơ đồ lắp ráp không tải phần này.
+// Khung render có bộ vẽ riêng (màu sRGB, tone mapping ACES, ánh sáng vật lý), chiếm cả cửa sổ như D5 (sơ đồ lắp ráp là
+// chế độ riêng); điều hướng ở render_camera.js (nạp trước file này).
+// Ruby gửi model dạng GLB (core/model_export.rb, core/glb_writer.rb) từng đoạn base64 qua VGD.onRenderBegin / Chunk / End.
+// Viết cho Chromium 88 (SketchUp 2022/2023): không dùng cú pháp mới hơn (dev/test_compat.cjs).
+(function () {
+  'use strict';
+
+  const BACKGROUND = 0xc9d3de; // nền tạm (sRGB) cho tới khi có bầu trời ở giai đoạn 3
+
+  let stage = null;
+  let renderer = null;
+  let scene = null;
+  let camera = null;
+  let nav = null; // điều hướng kiểu D5 (render_camera.js)
+  const raycaster = new THREE.Raycaster();
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const NAV_KEY = 'vgd.render.rendercam'; // cách điều hướng, phơi sáng, mặt cắt (không lưu góc nhìn)
+  const PANEL_KEY = 'vgd.render.renderpanels'; // bảng thông số, bảng bên phải đang bật hay tắt, tab đang mở
+  const QUALITY_KEY = 'vgd.render.quality'; // mức chất lượng Thấp / Vừa / Cao (render_quality.js)
+  let speedTimer = null;
+  let lastFrame = 0;
+  let sun = null;
+  // Màu sương theo bầu trời (sRGB), Phòng chụp theo màu nền.
+  const FOG_COLORS = { clear: 0xc4d2e0, sunset: 0xd9c2ad, overcast: 0xb5bac0, hdri: 0xc8cdd2 };
+  let hemi = null; // ánh sáng nền (trời / đất), mạnh yếu theo độ cao mặt trời
+  // Môi trường (tab Môi trường, anim/render_env.js, từ 0.20.0-beta.12): thiết lập lưu trong model (Ruby giữ bản gốc), vị
+  // trí địa lý và giờ đổ bóng của SketchUp (chỉ đọc). local: bản đang chỉnh chưa được Ruby xác nhận (như mats.local).
+  const env = { settings: null, geo: null, sketchup: null, loaded: false, seq: 0, pending: null, local: null, sun: null };
+  const sunDir = new THREE.Vector3(0.55, 1, 0.75).normalize(); // hướng tới mặt trời (khung render)
+  // Bầu trời (từ 0.20.0-beta.13): studioMap = môi trường Phòng chụp (RoomEnvironment, như trước); sky = bầu trời vật lý vẽ
+  // vào cube map (nền) rồi lọc PMREM (ánh sáng, phản chiếu), dựng lại khi mặt trời / chế độ đổi (key). hdri: ảnh HDRI theo
+  // mã: urls (data URL, để gửi Ruby lưu), parts (đang nhận từng đoạn), textures, requested.
+  let studioMap = null;
+  let pmrem = null;
+  const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
+  // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
+  // ssr, smaa: chỉ tạo khi lần đầu bật (SSR tốn nhiều bộ nhớ). ssrSelects: mảng dùng chung, sửa tại chỗ (gán mảng mới thì dựng lại shader).
+  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null, grade: null };
+  // Chỉnh màu trên màu đã ra màn hình (sau OutputPass): làm nét (trừ trung bình 4 điểm bên cạnh), nhiệt độ màu (nhân R, B
+  // ngược chiều), tương phản quanh 0,5, bão hòa quanh độ sáng. texel = 1 / cỡ khung vẽ, đặt trước mỗi lần vẽ.
+  const GRADE_SHADER = {
+    uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1, 1) }, contrast: { value: 0 }, saturation: { value: 0 },
+      temperature: { value: 0 }, sharpen: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform vec2 texel; uniform float contrast; uniform float saturation; uniform float temperature; uniform float sharpen;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec4 c = texture2D(tDiffuse, vUv);',
+      '  vec3 col = c.rgb;',
+      '  if (sharpen > 0.0) {',
+      '    vec3 around = (texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb +',
+      '      texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb) * 0.25;',
+      '    col += (col - around) * sharpen * 1.5;',
+      '  }',
+      '  col *= vec3(1.0 + 0.12 * temperature, 1.0 + 0.02 * temperature, 1.0 - 0.12 * temperature);',
+      '  col = (col - 0.5) * (1.0 + contrast * 0.6) + 0.5;',
+      '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+      '  col = mix(vec3(l), col, 1.0 + saturation);',
+      '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);',
+      '}'
+    ].join('\n')
+  };
+  // Tối viền như VignetteShader của three.js, thêm uvOffset / uvScale để khi xuất từng mảnh vẫn tính theo cả ảnh (mặc định 0 / 1).
+  const VIGNETTE_SHADER = {
+    uniforms: { tDiffuse: { value: null }, offset: { value: 1 }, darkness: { value: 1 }, uvOffset: { value: new THREE.Vector2(0, 0) },
+      uvScale: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform float offset; uniform float darkness; uniform vec2 uvOffset; uniform vec2 uvScale; uniform sampler2D tDiffuse;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec4 texel = texture2D(tDiffuse, vUv);',
+      '  vec2 uv = (uvOffset + vUv * uvScale - vec2(0.5)) * vec2(offset);',
+      '  gl_FragColor = vec4(mix(texel.rgb, vec3(1.0 - darkness), dot(uv, uv)), texel.a);',
+      '}'
+    ].join('\n')
+  };
+  const DOF_APERTURE = 0.004; // độ nhòe 1: vật cách điểm nét 2,5 m nhòe hết mức
+  const DOF_MAXBLUR = [0.004, 0.012]; // nhòe tối đa = 0,004 + 0,012 × độ nhòe (tỉ lệ khung)
+  const SSR_ROUGHNESS = 0.4; // mặt nhám hơn mức này không phản chiếu màn hình (kim loại > 0,5 thì luôn phản chiếu)
+  const hdri = { urls: {}, parts: {}, textures: {}, requested: {}, loading: {}, failed: {}, sent: {} }; // sent: Ruby đã có ảnh
+  const hdriLib = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, getting: null, parts: '' };
+  // Đèn (tab Đèn, anim/render_lights.js, từ 0.20.0-beta.14): đèn là bản đặt trong model (node có extras.light, pid =
+  // persistent_id). list: đèn đang dựng {pid, type, base (thiết lập trong model), obj, marker, factor}; local / pending: lần
+  // sửa chưa được Ruby xác nhận (theo seq); placing: loại đèn đang chờ bấm lên khung để đặt; want: đèn vừa thêm, chọn
+  // khi nó tới trong lần gửi model kế tiếp. group: đèn three.js và dấu đèn (ngoài modelRoot: không vào hộp bao, không dò).
+  const lights = { list: [], selected: null, placing: null, local: {}, pending: {}, seq: 0, group: null, want: null, rectReady: false, skipped: 0, lastType: 'spot' };
+  let markerGeometry = null;
+  // Mô hình thư viện (tab Mô hình, từ 0.20.0-beta.24): hộp thay thế trong model là node có extras.asset {id, name, size},
+  // pid. loaded: id → {template (gốc ở giữa đáy, mét), size, name} hoặc {error}; parts / waiting: đang tải từ Ruby;
+  // placing: mô hình đang chờ bấm lên khung; drop: điểm thả của mô hình đang tải; wrappers: bản vẽ gắn vào node (bỏ
+  // trước khi dọn model: hình và vật liệu dùng chung với template).
+  const assets = { seq: 0, query: '', page: 0, items: [], more: false, busy: false, loaded: {}, parts: {}, waiting: {}, placing: null,
+    drop: null, dragging: null, wrappers: [], added: null };
+  // Vùng rải (tab Mô hình, anim/render_scatter.js, từ 0.20.0-beta.25): node có extras.scatter (nhóm trong model, pid =
+  // persistent_id). list: {pid, base (thiết lập trong model), tris (tam giác của vùng, tọa độ khung render), area, wanted,
+  // count, drawn}; local / pending theo seq như đèn; want: vùng vừa tạo, chọn khi tới cùng model; adding: mô hình đang
+  // tải để thêm vào vùng đang chọn. group: InstancedMesh của mô hình rải (con của modelRoot, ở hệ thế giới).
+  const scatter = { list: [], selected: null, local: {}, pending: {}, seq: 0, want: null, adding: null, group: null };
+  // Xuất (tab Xuất, anim/render_output.js, từ 0.20.0-beta.20). job: lần xuất đang chạy (chọn nơi lưu, vẽ, gửi file);
+  // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
+  const OUT_KEY = 'vgd.render.output';
+  const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
+  const OUT_SELECTS = ['size', 'aspect', 'samples', 'format', 'source', 'vsize', 'fps', 'seconds'];
+  const OUT_NUMBERS = ['samples', 'fps', 'seconds'];
+  const out = { job: null, rendering: false, last: null, tile: 0 };
+  let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
+  let modelRoot = null;
+  let bounds = null;
+  let sketchupCamera = null;
+  let incoming = null;
+  let stats = null;
+  let dirty = true;
+  let active = false;
+  let hooks = {}; // dialog.js đưa vào: request(full) gọi Ruby đọc model, setLive(on), setViewSync(on)
+  // LiveSync: hình (mesh) đã nhận, theo khóa Ruby (định nghĩa | vật liệu kế thừa). Lần cập nhật Ruby chỉ gửi mesh đổi,
+  // node của mesh không đổi chỉ mang khóa (extras.meshKey) và được dựng lại từ đây.
+  let meshCache = new Map();
+  let updates = 0;
+  let missingMeshes = 0;
+  const sync = { live: true, view: false };
+  // Góc nhìn (tab Góc nhìn): Scene SketchUp (chỉ đọc) và góc nhìn đã lưu trong model. Ruby giữ bản gốc: mỗi lần lưu gửi
+  // cả danh sách, Ruby ghi model rồi gửi lại (VGD.onRenderViews), giao diện vẽ theo bản Ruby gửi.
+  const views = { pages: [], saved: [], loaded: false, pending: false, editing: null };
+  // Vật liệu (tab Vật liệu, anim/render_materials.js): danh sách vật liệu SketchUp và thiết lập đã lưu trong model (Ruby
+  // giữ bản gốc). Mỗi lần sửa xong gửi thiết lập của MỘT vật liệu kèm số thứ tự (seq); local giữ lần sửa chưa được Ruby
+  // xác nhận để bản Ruby gửi muộn không kéo thanh trượt về giá trị cũ. shown: thiết lập đang vẽ trên bảng.
+  const mats = { list: [], settings: {}, loaded: false, selected: null, seq: 0, edits: {}, local: {}, shown: null };
+  // Vật liệu three.js theo thiết lập (MeshPhysicalMaterial), theo uuid của vật liệu gốc từ GLB. Vật liệu gốc giữ nguyên
+  // (LiveSync dùng lại) để "Về như SketchUp" trả lại được.
+  let physByBase = new Map();
+  // Thư viện CC0 (từ 0.20.0-beta.10): Ruby tìm và tải (render_library.rb), giao diện chỉ hiện kết quả và gán ảnh qua
+  // addMapFiles như ảnh người dùng chọn. seq: chỉ nhận kết quả của lần bấm cuối; parts: ảnh đang nhận theo từng đoạn.
+  const lib = { seq: 0, source: 'polyhaven', query: '', page: 0, items: [], more: false, busy: false, getting: null, files: [], parts: '' };
+  let pickStart = null; // nhấn chuột trái trên khung (bấm không kéo = chọn vật liệu)
+  // Ảnh PBR (từ 0.20.0-beta.8): data URL theo id (người dùng chọn, hoặc xin Ruby ảnh đã lưu trong model), đoạn đang nhận,
+  // texture gốc (cạnh dài ≤ MAP_MAX). stored: id ảnh Ruby đã có trong model (ảnh khác phải gửi lên trước khi lưu).
+  const imgs = { urls: {}, parts: {}, requested: {}, textures: new Map(), stored: [] };
+  const MAP_MAX = 2048;
+  // Thuộc tính của MeshPhysicalMaterial theo ô ảnh; true = ảnh màu (sRGB).
+  const MAP_PROPS = [['map', 'color', true], ['normalMap', 'normal', false], ['roughnessMap', 'roughness', false],
+    ['metalnessMap', 'metalness', false], ['aoMap', 'ao', false], ['emissiveMap', 'emissive', true], ['alphaMap', 'opacity', false]];
+  let quality = null; // thông số mức chất lượng đang dùng (VGDRenderQuality.settings)
+  const fps = { frames: 0, since: 0, value: 0 };
+  let statsStale = false;
+  const el = {};
+
+  // Hàng điều chỉnh ở bảng Camera: thanh kéo + số. key: tên thông số của render_camera.js (fov, exposure...).
+  function slider(key, label, step, unit, tip) {
+    const range = VGDRenderCamera.LIMITS[key];
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="rd-' + key + '" data-key="' + key + '" min="' + range[0] + '" max="' + range[1] + '" step="' + step + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="rd-' + key + '-num" data-key="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + unit + '</span></span></label>';
+  }
+
+  // Hàng thanh kéo của bảng Môi trường; group sun / sky / fog, giới hạn theo VGDRenderEnv.SUN / SKY / FOG.
+  function envSlider(group, key, label, tip, unit) {
+    const range = VGDRenderEnv[group.toUpperCase()][key];
+    const id = 'rd-' + group + '-' + key;
+    const data = ' data-group="' + group + '" data-env="' + key + '"';
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="' + id + '"' + data + ' min="' + range[0] + '" max="' + range[1] + '" step="' + range[2] + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="' + id + '-num"' + data + ' inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
+  }
+
+  function lightSlider(key, label, tip, unit) {
+    const r = VGDRenderLights.COMMON[key] || VGDRenderLights.FIELDS.spot[key] || VGDRenderLights.FIELDS.rect[key];
+    const id = 'rd-light-' + key;
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="' + id + '" data-light="' + key + '" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="' + id + '-num" data-light="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
+  }
+
+  function scatterSlider(key, label, tip, unit) {
+    const r = VGDRenderScatter.FIELDS[key];
+    const id = 'rd-scatter-' + key;
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<span class="rd-slider"><input type="range" id="' + id + '" data-scatter="' + key + '" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="' + id + '-num" data-scatter="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + (unit || '') + '</span></span></label>';
+  }
+
+  function outSelect(key, label, tip, options) {
+    return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span><select id="rd-out-' + key + '" aria-label="' + label + '">' +
+      options.map((o) => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select></label>';
+  }
+
+  function envSwitch(id, label, tip) {
+    return '<div class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
+      '<button type="button" id="' + id + '" class="vgd-switch" role="switch" aria-checked="false" aria-label="' + label + '"></button></div>';
+  }
+
+  // Bố cục như D5 Render: thanh trên (menu, nhập model, thư viện, đèn, rải; phải: Ảnh / Video), cột trái góc nhìn và đối tượng,
+  // khung render có nút ở hai góc trên (chọn; Camera, Hiển thị, Điều hướng), cột phải Môi trường / Hiệu ứng / Thuộc tính,
+  // bảng xuất dưới khung khi bật Ảnh / Video, thư viện (phím M) là cột riêng cạnh cột trái.
+  function build(container, dialogHooks) {
+    hooks = dialogHooks || {};
+    stage = document.createElement('div');
+    stage.id = 'render-stage';
+    stage.className = 'render-stage';
+    stage.hidden = true;
+    stage.innerHTML =
+      '<div class="rd-bar" role="toolbar" aria-label="Công cụ Render">' +
+      '<div class="rd-group">' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-menu-btn" class="rd-menu-btn" aria-haspopup="true" aria-expanded="false" title="Menu: theo góc SketchUp, bảng thông số, ẩn / hiện các cột">Menu</button>' +
+      '<div class="rd-pop rd-menu" id="rd-menu" role="group" aria-label="Menu" hidden>' +
+      '<button type="button" id="render-viewsync" class="render-toggle" aria-pressed="false" title="Khung render đi theo góc nhìn của SketchUp">Theo góc SketchUp</button>' +
+      '<button type="button" id="rd-stats-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thông số (tam giác, khung hình / giây, thời gian nạp)">Thông số</button>' +
+      '<button type="button" id="rd-left-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột trái (góc nhìn, đối tượng)">Cột trái</button>' +
+      '<button type="button" id="rd-side-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột phải: môi trường, hiệu ứng, thuộc tính (phím ~)">Cột phải (~)</button>' +
+      '<button type="button" id="rd-ov-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn các nút trên khung render (Shift + H)">Nút trên khung (Shift+H)</button>' +
+      '</div></div>' +
+      '<button type="button" id="render-refresh" title="Nhập lại cả model đang mở trong SketchUp">Nhập model</button>' +
+      '<button type="button" id="render-live" class="render-toggle" aria-pressed="true" title="LiveSync: tự cập nhật khi sửa model trong SketchUp">LiveSync</button>' +
+      '<span id="render-sync" class="render-sync" hidden>Đang cập nhật...</span>' +
+      '</div>' +
+      '<div class="rd-group">' +
+      '<button type="button" id="rd-lib-btn" class="render-toggle" aria-pressed="false" title="Thư viện vật liệu, HDRI, mô hình (phím M)">Thư viện</button>' +
+      '</div>' +
+      '<div class="rd-group rd-seg" id="rd-light-add" role="group" aria-label="Thêm đèn">' +
+      VGDRenderLights.TYPES.map((t, i) => '<button type="button" data-light-add="' + t + '" aria-pressed="false" title="Thêm ' + VGDRenderLights.LABELS[t].toLowerCase() + ': bấm lên một mặt trong khung render (phím ' + (i + 1) + ')">' + VGDRenderLights.LABELS[t] + '</button>').join('') +
+      '</div>' +
+      '<div class="rd-group">' +
+      '<button type="button" id="rd-scatter-add" title="Rải cây, cỏ, đá: chọn trong SketchUp một nhóm có mặt (bãi cỏ, sân, luống cây) rồi bấm">Rải cây cỏ</button>' +
+      '</div>' +
+      '<span class="rd-spacer"></span>' +
+      '<div class="rd-group rd-seg" role="group" aria-label="Xuất">' +
+      '<button type="button" id="rd-mode-image" data-out="image" aria-pressed="false" title="Chế độ Ảnh: bảng xuất ảnh (4K-8K, ảnh kênh, 360°) ở dưới khung">Ảnh</button>' +
+      '<button type="button" id="rd-mode-video" data-out="video" aria-pressed="false" title="Chế độ Video: bảng xuất video MP4 và dải góc nhìn ở dưới khung">Video</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-body">' +
+      '<aside class="rd-left" id="rd-left" aria-label="Góc nhìn và đối tượng">' +
+      '<div class="rd-pane" id="rd-pane-views"><span class="rd-sec-title">Góc nhìn</span>' +
+      '<div class="props-card"><span class="group-label">Góc nhìn đã lưu</span>' +
+      '<button type="button" id="rd-view-add" class="rd-reset" title="Lưu góc đang xem trong khung render (vị trí, hướng, góc nhìn, 2 điểm tụ) vào model. Ctrl+Z trong SketchUp để hoàn tác">Lưu góc nhìn hiện tại</button>' +
+      '<ul id="rd-saved" class="rd-list" aria-label="Góc nhìn đã lưu"></ul>' +
+      '<p id="rd-saved-empty" class="rd-hint">Chưa có góc nhìn nào. Xoay tới góc đẹp rồi bấm nút ở trên.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Scene của SketchUp</span>' +
+      '<ul id="rd-pages" class="rd-list" aria-label="Scene của SketchUp"></ul>' +
+      '<p id="rd-pages-empty" class="rd-hint">Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-objects"><span class="rd-sec-title">Đối tượng</span>' +
+      '<div class="props-card"><span class="group-label">Đèn</span>' +
+      '<ul id="rd-light-list" class="rd-list" aria-label="Đèn trong model"></ul>' +
+      '<p id="rd-light-empty" class="rd-hint">Model chưa có đèn.</p>' +
+      '<button type="button" id="rd-light-tool" class="rd-reset" title="Bật công cụ Đặt đèn của SketchUp: bấm lên mặt ngay trong khung nhìn SketchUp (gõ 1, 2, 3 rồi Enter để đổi loại)">Đặt trong SketchUp</button>' +
+      '<p id="rd-light-hint" class="rd-hint">Bấm loại đèn rồi bấm lên một mặt trong khung render: đèn chiếu ra từ mặt đó (trần: chiếu xuống). Đèn là component trong model SketchUp, Ctrl+Z được.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Vùng rải</span>' +
+      '<ul id="rd-scatter-list" class="rd-list" aria-label="Vùng rải trong model"></ul>' +
+      '<p id="rd-scatter-empty" class="rd-hint">Model chưa có vùng rải.</p>' +
+      '<p class="rd-hint">Cây, cỏ, đá chỉ vẽ trong khung render, rải lên các mặt nằm ngang của nhóm; model SketchUp vẫn nhẹ. Ctrl+Z được.</p>' +
+      '</div>' +
+      '</div>' +
+      '</aside>' +
+      '<div class="rd-center">' +
+      '<div class="rd-view" id="rd-view">' +
+      '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Chuột giữa: xoay quanh điểm · Shift + chuột giữa: dời · Cuộn: tiến / lùi · Chuột phải: nhìn quanh · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
+      '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
+      '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
+      '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
+      '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
+      '<div class="rd-ov rd-ov-left" id="rd-ov-left"><span class="rd-seg" role="group" aria-label="Chọn trên khung">' +
+      '<button type="button" id="rd-pick-mat" data-pick="mat" aria-pressed="true" title="Chọn vật liệu: bấm lên vật thể để chỉnh vật liệu của nó (như ống hút màu)">Chọn vật liệu</button>' +
+      '<button type="button" id="rd-pick-model" data-pick="model" aria-pressed="false" title="Chọn đối tượng: hiện dấu đèn, bấm vào dấu để chỉnh đèn">Chọn đối tượng</button>' +
+      '</span></div>' +
+      '<div class="rd-ov rd-ov-right" id="rd-ov-right">' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-pop-camera-btn" class="rd-ov-btn" data-pop="camera" aria-expanded="false" title="Camera: phép chiếu, góc nhìn, phơi sáng, độ sâu trường ảnh">Camera</button>' +
+      '<div class="rd-pop" id="rd-pop-camera" hidden>' +
+      '<div class="props-card"><span class="group-label">Ống kính</span>' +
+      '<div class="rd-row"><span class="rd-label">Phép chiếu</span><span class="rd-seg" role="group" aria-label="Phép chiếu">' +
+      '<button type="button" id="rd-persp" aria-pressed="true" title="Phối cảnh thường (phím P)">Phối cảnh</button>' +
+      '<button type="button" id="rd-twopoint" aria-pressed="false" title="Phối cảnh 2 điểm tụ: đường thẳng đứng luôn thẳng đứng (phím F8)">2 điểm tụ</button>' +
+      '</span></div>' +
+      slider('fov', 'Góc nhìn (FOV)', 1, '°', 'Góc nhìn theo chiều dọc: nhỏ là nhìn hẹp (như zoom), lớn là nhìn rộng') +
+      slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng') +
+      slider('clip', 'Mặt cắt gần', 0.1, ' m', 'Bỏ phần model gần camera hơn khoảng này (nhìn xuyên tường). 0 là tắt') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Độ sâu trường ảnh (DOF)</span>' +
+      envSwitch('rd-dof-on', 'Bật', 'Chỉ vùng ở khoảng lấy nét rõ, gần hơn hay xa hơn thì nhòe như ảnh chụp máy ảnh') +
+      envSlider('dof', 'focus', 'Lấy nét', 'Khoảng cách từ máy ảnh tới chỗ rõ nét nhất (m)', ' m') +
+      envSlider('dof', 'blur', 'Độ nhòe', 'Vùng ngoài nét nhòe nhiều hay ít') +
+      '<button type="button" id="rd-dof-center" class="rd-reset" title="Đặt khoảng lấy nét bằng khoảng tới vật ở giữa khung render">Lấy nét giữa khung</button>' +
+      '</div>' +
+      '</div></div>' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-pop-display-btn" class="rd-ov-btn" data-pop="display" aria-expanded="false" title="Hiển thị: mức chất lượng của khung xem">Hiển thị</button>' +
+      '<div class="rd-pop" id="rd-pop-display" hidden>' +
+      '<div class="props-card"><span class="group-label">Chất lượng khung xem</span>' +
+      '<div class="rd-row"><span class="rd-seg" id="rd-quality" role="group" aria-label="Chất lượng">' +
+      '<button type="button" data-quality="low" aria-pressed="false" title="Thấp: nhẹ máy nhất, không bóng đổ, hình hơi mờ. Hợp khi model nặng hoặc máy yếu">Thấp</button>' +
+      '<button type="button" data-quality="medium" aria-pressed="false" title="Vừa: có bóng đổ, độ phân giải thường. Cân bằng giữa đẹp và mượt">Vừa</button>' +
+      '<button type="button" data-quality="high" aria-pressed="true" title="Cao: nét nhất, bóng đổ mịn (như bản trước). Nặng máy nhất">Cao</button>' +
+      '</span></div>' +
+      '</div>' +
+      '</div></div>' +
+      '<div class="rd-pop-wrap"><button type="button" id="rd-pop-nav-btn" class="rd-ov-btn" data-pop="nav" aria-expanded="false" title="Điều hướng: Tự do / Đi bộ, tốc độ, phím">Điều hướng</button>' +
+      '<div class="rd-pop" id="rd-pop-nav" hidden>' +
+      '<div class="props-card"><span class="group-label">Kiểu di chuyển</span>' +
+      '<div class="rd-row"><span class="rd-seg" role="group" aria-label="Kiểu di chuyển">' +
+      '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: chuột giữa xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
+      '<button type="button" id="rd-nav-walk" data-mode="walk" aria-pressed="false" title="Đi bộ: mắt cách sàn, tường chặn, bước lên bậc thấp; Q / E hạ / nâng tầm mắt">Đi bộ</button>' +
+      '</span></div>' +
+      '<div class="rd-row rd-btn-row"><button type="button" id="render-fit" class="rd-reset" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
+      '<button type="button" id="render-sketchup" class="rd-reset" title="Về góc nhìn đang xem trong SketchUp lúc nhập model">Góc SketchUp</button></div>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Di chuyển</span>' +
+      slider('speed', 'Tốc độ', 1, '', 'Tốc độ bay / đi bằng phím W A S D (giữ chuột phải + cuộn cũng đổi được)') +
+      slider('eye', 'Tầm mắt (Đi bộ)', 0.05, ' m', 'Chiều cao mắt khi Đi bộ (phím Q / E cũng chỉnh được)') +
+      slider('mouse', 'Tốc độ chuột', 0.1, '×', 'Tốc độ xoay khi kéo chuột') +
+      '<button type="button" id="rd-reset" class="rd-reset" title="Trả phơi sáng, mặt cắt, tốc độ, tầm mắt, tốc độ chuột về mặc định">Mặc định</button>' +
+      '</div>' +
+      '<div class="props-card rd-keys"><span class="group-label">Phím và chuột</span>' +
+      '<dl><dt>Chuột giữa kéo</dt><dd>Xoay quanh điểm dưới con trỏ</dd><dt>Shift + chuột giữa</dt><dd>Dời ngang</dd>' +
+      '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Chuột phải kéo</dt><dd>Nhìn quanh tại chỗ</dd>' +
+      '<dt>W A S D</dt><dd>Tiến, trái, lùi, phải</dd><dt>Q / E</dt><dd>Xuống / lên (Đi bộ: hạ / nâng tầm mắt)</dd>' +
+      '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
+      '</div>' +
+      '</div></div>' +
+      '</div>' +
+      // Thư viện nổi trên khung render (như D5), không chiếm chỗ của khung khi cửa sổ hẹp.
+      '<aside class="rd-lib" id="rd-lib" aria-label="Thư viện" hidden>' +
+      '<div class="rd-lib-head"><span class="rd-sec-title">Thư viện</span><button type="button" id="rd-lib-close" class="rd-lib-close" title="Đóng thư viện (phím M)" aria-label="Đóng thư viện">×</button></div>' +
+      '<div class="rd-lib-body"><div class="rd-lib-cats" role="tablist" aria-label="Danh mục thư viện">' +
+      '<button type="button" role="tab" id="rd-libcat-mats" data-lib="mats" aria-selected="true">Vật liệu</button>' +
+      '<button type="button" role="tab" id="rd-libcat-hdri" data-lib="hdri" aria-selected="false">HDRI</button>' +
+      '<button type="button" role="tab" id="rd-libcat-assets" data-lib="assets" aria-selected="false">Mô hình</button>' +
+      '</div><div class="rd-lib-main">' +
+      '<div class="rd-pane" id="rd-libpane-mats" role="tabpanel">' +
+      '<div class="props-card"><span class="group-label">Thư viện vật liệu (CC0, miễn phí)</span>' +
+      '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
+      '<option value="ambientcg">ambientCG</option></select>' +
+      '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
+      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
+      '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
+      '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
+      '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-libpane-hdri" role="tabpanel" hidden>' +
+      '<div class="props-card"><span class="group-label">HDRI (CC0, miễn phí)</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
+      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
+      '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-libpane-assets" role="tabpanel" hidden>' +
+      '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
+      '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
+      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
+      '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
+      '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
+      '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
+      '<p class="rd-hint">Trong SketchUp chỉ có một hộp thay thế nhẹ cùng cỡ: dời, xoay, chép, xóa hộp đó như đối tượng thường, khung render vẽ mô hình thật tại đó. Ctrl+Z được.</p>' +
+      '</div>' +
+      '</div>' +
+      '</div></div>' +
+      '</aside>' +
+      '</div>' +
+      '<section class="rd-out" id="rd-out" aria-label="Xuất" hidden>' +
+      '<div class="rd-out-cards">' +
+      '<div class="props-card" id="rd-out-card-image"><span class="group-label">Ảnh</span>' +
+      outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
+      outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
+        VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
+      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, lâu hơn',
+        VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
+      outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
+      '<p id="rd-out-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-channels"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
+      VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
+      '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-pano"><span class="group-label">Ảnh 360°</span>' +
+      '<p id="rd-out-pinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo bảng Ảnh">Xuất ảnh 360°...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-video"><span class="group-label">Video MP4</span>' +
+      outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự ở cột trái (Góc nhìn)',
+        [['saved', 'Góc nhìn đã lưu'], ['pages', 'Scene SketchUp']]) +
+      outSelect('vsize', 'Cỡ video', 'Cạnh dài của video; tỉ lệ theo mục Tỉ lệ khung của bảng Ảnh', VGDRenderOutput.VIDEO_SIZES.map((v) => [v.id, v.label])) +
+      outSelect('fps', 'Khung / giây', 'Số khung mỗi giây', VGDRenderOutput.FPS.map((n) => [String(n), String(n)])) +
+      outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
+      '<p id="rd-out-vinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
+      '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
+      '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-out-strip" id="rd-out-strip" hidden><span class="rd-label">Camera bay qua:</span><ol id="rd-out-timeline" class="rd-out-timeline" aria-label="Thứ tự góc nhìn của video"></ol></div>' +
+      '<p id="rd-out-hint" class="rd-hint">Ảnh lớn được vẽ từng mảnh rồi ghép lại, nên khung xem đứng yên trong lúc xuất.</p>' +
+      '</section>' +
+      '</div>' +
+      '<aside class="rd-side" id="rd-side" aria-label="Thuộc tính render">' +
+      '<div class="tab-row" role="tablist" aria-label="Thuộc tính render">' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hiệu ứng</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-props" data-tab="props" aria-controls="rd-pane-props">Thuộc tính</button>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-env" role="tabpanel" aria-labelledby="rd-tab-env">' +
+      '<div class="props-card"><span class="group-label">Mặt trời</span>' +
+      '<div class="rd-row"><span class="rd-label">Ngày giờ</span><span class="rd-seg" role="group" aria-label="Ngày giờ của mặt trời">' +
+      '<button type="button" id="rd-sun-follow" aria-pressed="true" title="Theo ngày giờ trong cửa sổ Shadows của SketchUp (đổi trong SketchUp thì khung render đổi theo)">Theo SketchUp</button>' +
+      '<button type="button" id="rd-sun-custom" aria-pressed="false" title="Tự đặt ngày giờ cho khung render, không đổi Shadows của SketchUp">Tự chỉnh</button>' +
+      '</span></div>' +
+      envSlider('sun', 'month', 'Tháng', 'Tháng trong năm') + envSlider('sun', 'day', 'Ngày', 'Ngày trong tháng') +
+      envSlider('sun', 'hour', 'Giờ', 'Giờ đồng hồ tại vị trí của model (múi giờ trong Geo-location)') +
+      envSlider('sun', 'intensity', 'Độ sáng', 'Độ sáng của nắng (1 là mặc định)') +
+      '<p id="rd-sun-info" class="rd-hint"></p>' +
+      '<p id="rd-geo-info" class="rd-hint"></p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Bầu trời</span>' +
+      '<div class="rd-sky-modes" id="rd-sky-modes" role="group" aria-label="Bầu trời">' +
+      VGDRenderEnv.SKY_MODES.map((m) => '<button type="button" data-sky="' + m + '" aria-pressed="false">' + VGDRenderEnv.SKY_LABELS[m] + '</button>').join('') +
+      '</div>' +
+      '<p id="rd-sky-hint" class="rd-hint"></p>' +
+      envSlider('sky', 'strength', 'Độ sáng', 'Độ sáng của bầu trời: ánh sáng nền và phản chiếu (1 là mặc định)') +
+      envSlider('sky', 'rotation', 'Xoay', 'Xoay ảnh HDRI quanh trục đứng', '°') +
+      envSwitch('rd-sky-bg', 'Làm nền', 'Hiện bầu trời phía sau model (tắt: nền màu trơn, vẫn giữ ánh sáng của bầu trời)') +
+      '<div class="rd-row"><span class="rd-label">Ảnh HDRI</span><span id="rd-hdri-name" class="rd-hdri-name">Chưa chọn</span>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-pick" title="Chọn file .hdr trên máy">Chọn file...</button>' +
+      '<input type="file" id="rd-hdri-file" accept=".hdr" hidden></div>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-lib" title="Mở thư viện HDRI (Poly Haven, CC0)">Thư viện HDRI...</button>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Sương mù</span>' +
+      envSwitch('rd-fog-on', 'Bật', 'Phủ sương theo khoảng cách tới máy ảnh') +
+      envSlider('fog', 'distance', 'Tầm nhìn', 'Quá khoảng này vật gần như chìm hẳn trong sương', ' m') +
+      '</div>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-post" role="tabpanel" aria-labelledby="rd-tab-post" hidden>' +
+      '<div class="props-card"><span class="group-label">Che khuất môi trường (AO)</span>' +
+      envSwitch('rd-ao-on', 'Bật', 'Làm tối góc, khe, chỗ hai mặt gặp nhau cho khối rõ hơn') +
+      envSlider('ao', 'intensity', 'Độ đậm', 'Độ tối của góc và khe (0: không thấy)') +
+      envSlider('ao', 'radius', 'Tầm', 'Khoảng xa nhất (m) mà một vật còn làm tối mặt bên cạnh', ' m') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Tỏa sáng (bloom)</span>' +
+      envSwitch('rd-bloom-on', 'Bật', 'Chỗ rất sáng (đèn, nắng chói, kính phản chiếu) tỏa quầng sáng ra xung quanh') +
+      envSlider('bloom', 'strength', 'Độ mạnh', 'Độ sáng của quầng tỏa') +
+      envSlider('bloom', 'threshold', 'Ngưỡng', 'Chỉ chỗ sáng hơn ngưỡng này mới tỏa (thấp: tỏa nhiều chỗ)') +
+      envSlider('bloom', 'radius', 'Độ lan', 'Quầng tỏa lan rộng hay gọn') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Phản chiếu màn hình (SSR)</span>' +
+      envSwitch('rd-ssr-on', 'Bật', 'Mặt bóng (sàn bóng, kính, kim loại) phản chiếu rõ những vật đang thấy trên màn hình') +
+      envSlider('ssr', 'opacity', 'Độ rõ', 'Phản chiếu rõ hay mờ') +
+      envSlider('ssr', 'distance', 'Tầm', 'Khoảng xa nhất (m) còn thấy trong phản chiếu', ' m') +
+      envSlider('ssr', 'thickness', 'Độ dày', 'Độ dày coi như vật chắn tia phản chiếu (m): lớn thì ít lỗ hổng, nhỏ thì sắc hơn', ' m') +
+      '<p class="rd-hint">Chỉ mặt có độ nhám dưới 0,4 hoặc kim loại mới phản chiếu. Vật ngoài màn hình không có trong phản chiếu.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Tối viền (vignette)</span>' +
+      envSwitch('rd-vignette-on', 'Bật', 'Bốn góc khung tối dần, mắt dồn vào giữa ảnh') +
+      envSlider('vignette', 'darkness', 'Độ tối', 'Độ tối ở các góc') +
+      envSlider('vignette', 'offset', 'Độ lan', 'Vùng tối lan vào giữa nhiều hay ít') +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Chỉnh màu</span>' +
+      envSlider('grade', 'contrast', 'Tương phản', 'Âm: dịu hơn; dương: sáng tối rõ hơn (0 là giữ nguyên)') +
+      envSlider('grade', 'saturation', 'Bão hòa', 'Âm: nhạt màu, -1 là đen trắng; dương: màu đậm hơn') +
+      envSlider('grade', 'temperature', 'Nhiệt độ màu', 'Âm: lạnh (ngả xanh); dương: ấm (ngả vàng)') +
+      envSlider('grade', 'sharpen', 'Độ nét', 'Làm nét thêm cạnh và vân vật liệu') +
+      '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa cả bốn thông số chỉnh màu về 0">Về mặc định</button>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
+      envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
+      '</div>' +
+      '<p id="rd-post-hint" class="rd-hint"></p>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-props" role="tabpanel" aria-labelledby="rd-tab-props" hidden>' +
+      '<div id="rd-props-mat" class="rd-pane">' +
+      '<div class="props-card"><span class="group-label">Vật liệu đang chọn</span>' +
+      '<p id="rd-mat-hint" class="rd-hint">Bấm lên vật thể trong khung render (như ống hút màu) hoặc chọn trong danh sách bên dưới.</p>' +
+      '<div id="rd-mat-edit" class="rd-mat-edit" hidden>' +
+      '<div class="rd-mat-head"><span id="rd-mat-swatch" class="rd-swatch"></span><span id="rd-mat-name" class="rd-mat-name vgd-selectable"></span></div>' +
+      '<label class="rd-row"><span class="rd-label">Mẫu vật liệu</span><select id="rd-mat-template" aria-label="Mẫu vật liệu"></select></label>' +
+      '<div id="rd-mat-fields"></div>' +
+      '<input type="file" id="rd-mat-files" accept="image/png,image/jpeg" multiple hidden>' +
+      '<input type="file" id="rd-mat-file" accept="image/png,image/jpeg" hidden>' +
+      '<button type="button" id="rd-mat-reset" class="rd-reset" title="Bỏ thiết lập của Render, vật liệu hiện như trong SketchUp. Ctrl+Z trong SketchUp để hoàn tác">Về như SketchUp</button>' +
+      '<button type="button" id="rd-mat-writeback" class="rd-reset" title="Ghi màu và ảnh màu đang chỉnh vào chính vật liệu SketchUp (model SketchUp đổi theo). Ctrl+Z trong SketchUp để hoàn tác">Ghi vào vật liệu SketchUp</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Vật liệu trong model</span>' +
+      '<ul id="rd-mat-list" class="rd-list" aria-label="Vật liệu trong model"></ul>' +
+      '<p id="rd-mat-empty" class="rd-hint">Đang đọc danh sách...</p>' +
+      '</div>' +
+      '</div>' +
+      '<div id="rd-props-light" class="rd-pane" hidden>' +
+      '<div class="props-card" id="rd-light-edit" hidden><span class="group-label" id="rd-light-name"></span>' +
+      envSwitch('rd-light-on', 'Bật', 'Bật / tắt đèn này trong khung render') +
+      lightSlider('power', 'Công suất', 'Quang thông (lm): bóng đèn thường 800 lm', ' lm') +
+      lightSlider('temperature', 'Nhiệt độ màu', 'Thấp: vàng ấm; 4000 K: trắng trung tính; cao: trắng xanh', ' K') +
+      '<div id="rd-light-spot">' + lightSlider('angle', 'Góc chiếu', 'Góc của vệt sáng (cả hình nón)', '°') +
+      lightSlider('softness', 'Độ mềm', 'Mép vệt sáng: 0 sắc, 1 mềm nhất') + '</div>' +
+      '<div id="rd-light-rect">' + lightSlider('width', 'Rộng', 'Chiều rộng của mảng sáng (theo trục đỏ của đèn)', ' m') +
+      lightSlider('height', 'Cao', 'Chiều cao của mảng sáng (theo trục xanh lá của đèn)', ' m') + '</div>' +
+      '<button type="button" id="rd-light-delete" class="rd-reset" title="Xóa đèn này khỏi model SketchUp (Ctrl+Z trong SketchUp để hoàn tác)">Xóa đèn</button>' +
+      '</div>' +
+      '</div>' +
+      '<div id="rd-props-scatter" class="rd-pane" hidden>' +
+      '<div class="props-card" id="rd-scatter-edit" hidden><span class="group-label" id="rd-scatter-name"></span>' +
+      '<ul id="rd-scatter-items" class="rd-list" aria-label="Mô hình rải trong vùng"></ul>' +
+      scatterSlider('density', 'Mật độ', 'Số mô hình trên mỗi m² mặt của vùng', ' /m²') +
+      scatterSlider('scaleMin', 'Cỡ nhỏ nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
+      scatterSlider('scaleMax', 'Cỡ lớn nhất', 'Mỗi mô hình lấy cỡ ngẫu nhiên giữa nhỏ nhất và lớn nhất (% cỡ thật)', ' %') +
+      envSwitch('rd-scatter-rotate', 'Xoay ngẫu nhiên', 'Mỗi mô hình xoay một góc ngẫu nhiên quanh trục đứng') +
+      '<div class="rd-row"><span class="rd-label">Kiểu rải</span><button type="button" id="rd-scatter-reseed" class="rd-reset" title="Rải lại ở chỗ khác (cùng mật độ)">Đổi kiểu rải</button></div>' +
+      '<p id="rd-scatter-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-scatter-delete" class="rd-reset" title="Bỏ vùng rải (giữ nguyên nhóm và mặt trong SketchUp)">Bỏ vùng rải</button>' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '</aside>' +
+      '</div>';
+    container.appendChild(stage);
+    ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
+      'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
+      'rd-mode-image', 'rd-mode-video', 'rd-pick-mat', 'rd-pick-model', 'rd-pop-camera', 'rd-pop-display', 'rd-pop-nav', 'rd-hdri-lib',
+      'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
+      'rd-out-card-image', 'rd-out-card-channels', 'rd-out-card-pano', 'rd-out-card-video', 'rd-libcat-mats', 'rd-libcat-hdri',
+      'rd-libcat-assets', 'rd-libpane-mats', 'rd-libpane-hdri', 'rd-libpane-assets', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
+      'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
+      'rd-pages-empty', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
+      'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
+      'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status',
+      'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
+      'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
+      'rd-fog-on', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
+      'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-delete',
+      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
+      'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
+      'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
+      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
+      'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
+      'rd-asset-more', 'rd-asset-status', 'rd-scatter-add', 'rd-scatter-list', 'rd-scatter-empty', 'rd-scatter-edit', 'rd-scatter-name',
+      'rd-scatter-items', 'rd-scatter-rotate', 'rd-scatter-reseed', 'rd-scatter-info', 'rd-scatter-delete'].concat(VGDRenderOutput.CHANNELS.map((c) => 'rd-out-ch-' + c.id)).forEach((id) => { el[id] = stage.querySelector('#' + id); });
+
+    renderer = new THREE.WebGLRenderer({ canvas: el['render-canvas'], antialias: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+
+    scene = new THREE.Scene();
+    // Khung sơ đồ tắt ColorManagement (giữ màu như three.js r150), nên màu hex ở đây phải tự đổi sang tuyến tính.
+    scene.background = new THREE.Color(BACKGROUND).convertSRGBToLinear();
+    pmrem = new THREE.PMREMGenerator(renderer);
+    studioMap = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    scene.environment = studioMap;
+    scene.environmentIntensity = 0.5;
+    hemi = new THREE.HemisphereLight(new THREE.Color(0xe8f0ff).convertSRGBToLinear(), new THREE.Color(0x8a7f72).convertSRGBToLinear(), 0.8);
+    sun = new THREE.DirectionalLight(0xffffff, 2.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 2;
+    scene.add(hemi, sun, sun.target);
+    applyQuality(readQuality());
+    applyEnv();
+
+    camera = new THREE.PerspectiveCamera(35, 1, 0.05, 5000);
+    nav = VGDRenderCamera.create({
+      camera: camera,
+      dom: el['render-canvas'],
+      settings: readNavSettings(),
+      active: () => active,
+      pick: pick,
+      groundAt: groundAt,
+      blocked: blocked,
+      onChange: () => { dirty = true; },
+      onSettings: navSettingsChanged
+    });
+    nav.lookAt(new THREE.Vector3(8, 6, 8), new THREE.Vector3(0, 0, 0));
+
+    stage.querySelector('#render-refresh').addEventListener('click', refresh);
+    stage.querySelector('#render-fit').addEventListener('click', fitView);
+    stage.querySelector('#render-sketchup').addEventListener('click', () => { if (sketchupCamera) applySketchupCamera(); });
+    el['render-live'].addEventListener('click', () => { if (hooks.setLive) hooks.setLive(!sync.live); });
+    el['render-viewsync'].addEventListener('click', () => { if (hooks.setViewSync) hooks.setViewSync(!sync.view); });
+    el['render-live'].setAttribute('aria-pressed', sync.live ? 'true' : 'false');
+    el['render-viewsync'].setAttribute('aria-pressed', sync.view ? 'true' : 'false');
+    el['rd-nav-free'].addEventListener('click', () => nav.setMode('free'));
+    el['rd-nav-walk'].addEventListener('click', () => nav.setMode('walk'));
+    el['rd-persp'].addEventListener('click', () => nav.setTwoPoint(false));
+    el['rd-twopoint'].addEventListener('click', () => nav.setTwoPoint(true));
+    ['stats', 'side', 'left', 'ov'].forEach((name) => {
+      const btn = el['rd-' + name + '-btn'];
+      btn.addEventListener('click', () => setPanel(name, btn.getAttribute('aria-pressed') !== 'true'));
+    });
+    el['rd-menu-btn'].addEventListener('click', () => setPop(openPop === 'menu' ? null : 'menu'));
+    stage.querySelectorAll('.rd-ov-btn').forEach((btn) => btn.addEventListener('click', () => setPop(openPop === btn.dataset.pop ? null : btn.dataset.pop)));
+    // Bấm ra ngoài menu / bảng nổi thì đóng nó (như D5).
+    document.addEventListener('pointerdown', (event) => {
+      if (openPop && !event.target.closest('.rd-pop-wrap')) setPop(null);
+    }, true);
+    el['rd-lib-btn'].addEventListener('click', () => setLib(libOpen() ? null : libCat));
+    el['rd-lib-close'].addEventListener('click', () => setLib(null));
+    stage.querySelectorAll('.rd-lib-cats button').forEach((btn) => btn.addEventListener('click', () => setLib(btn.dataset.lib)));
+    el['rd-hdri-lib'].addEventListener('click', () => setLib('hdri'));
+    ['image', 'video'].forEach((mode) => el['rd-mode-' + mode].addEventListener('click', () => setOutMode(outMode === mode ? null : mode)));
+    el['rd-pick-mat'].addEventListener('click', () => setPick('mat'));
+    el['rd-pick-model'].addEventListener('click', () => setPick('model'));
+    el['rd-tab-props'].addEventListener('click', () => setTab('props'));
+    stage.querySelectorAll('#rd-quality button').forEach((btn) => btn.addEventListener('click', () => applyQuality(btn.dataset.quality)));
+    el['rd-view-add'].addEventListener('click', addView);
+    el['rd-tab-env'].addEventListener('click', () => setTab('env'));
+    el['rd-sun-follow'].addEventListener('click', () => changeSun('follow', true, true));
+    el['rd-sun-custom'].addEventListener('click', () => changeSun('follow', false, true));
+    stage.querySelectorAll(ENV_INPUTS).forEach((input) => {
+      const key = input.dataset.env;
+      const group = input.dataset.group;
+      const commit = (done) => {
+        const value = key === 'hour' && input.type !== 'range' ? VGDRenderEnv.parseHour(input.value) :
+          Number(String(input.value).replace(',', '.'));
+        if (!isFinite(value)) renderEnv();
+        else if (group === 'sun') changeSun(key, value, done);
+        else changeEnv(group, key, value, done);
+      };
+      input.addEventListener(input.type === 'range' ? 'input' : 'change', () => commit(input.type !== 'range'));
+      if (input.type === 'range') input.addEventListener('change', () => commit(true));
+      else input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
+    el['rd-sky-modes'].querySelectorAll('button').forEach((button) => button.addEventListener('click', () => chooseSky(button.dataset.sky)));
+    el['rd-sky-bg'].addEventListener('click', () => changeEnv('sky', 'background', el['rd-sky-bg'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-fog-on'].addEventListener('click', () => changeEnv('fog', 'on', el['rd-fog-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-hdri-pick'].addEventListener('click', () => el['rd-hdri-file'].click());
+    el['rd-hdri-file'].addEventListener('change', () => {
+      const file = el['rd-hdri-file'].files[0];
+      el['rd-hdri-file'].value = '';
+      if (file) readHdriFile(file);
+    });
+    el['rd-asset-search'].addEventListener('click', () => assetSearch(0));
+    el['rd-asset-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') assetSearch(0); });
+    el['rd-asset-more'].addEventListener('click', () => assetSearch(assets.page + 1));
+    el['rd-scatter-add'].addEventListener('click', () => {
+      if (hooks.addScatter) hooks.addScatter(VGDRenderScatter.defaults());
+    });
+    el['rd-scatter-delete'].addEventListener('click', () => {
+      if (!scatter.selected || !hooks.deleteScatter) return;
+      hooks.deleteScatter(scatter.selected);
+      scatter.selected = null;
+      renderAssets();
+    });
+    el['rd-scatter-rotate'].addEventListener('click', () => changeScatter('rotate', el['rd-scatter-rotate'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-scatter-reseed'].addEventListener('click', () => {
+      const entry = scatterEntry(scatter.selected);
+      if (entry) changeScatter('seed', scatterSettings(entry).seed % VGDRenderScatter.FIELDS.seed[1] + 1, true);
+    });
+    stage.querySelectorAll('#rd-scatter-edit input[data-scatter]').forEach((input) => {
+      const key = input.dataset.scatter;
+      const commit = (done) => {
+        const value = Number(String(input.value).replace(',', '.'));
+        if (!isFinite(value)) renderAssets();
+        else changeScatter(key, value, done);
+      };
+      input.addEventListener(input.type === 'range' ? 'input' : 'change', () => commit(input.type !== 'range'));
+      if (input.type === 'range') input.addEventListener('change', () => commit(true));
+      else input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
+    // Kéo một mô hình từ danh sách thả vào khung: đặt tại điểm thả (tải xong mới đặt).
+    el['render-canvas'].addEventListener('dragover', (event) => {
+      if (!assets.dragging) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    });
+    el['render-canvas'].addEventListener('drop', (event) => {
+      const item = assets.dragging;
+      assets.dragging = null;
+      if (!item) return;
+      event.preventDefault();
+      assets.drop = { id: item.id, x: event.clientX, y: event.clientY };
+      assets.placing = null;
+      requestAsset(item.id, item.name);
+      if (assets.loaded[item.id] && assets.loaded[item.id].template) placeDropped();
+      renderAssets();
+    });
+    el['rd-tab-post'].addEventListener('click', () => setTab('post'));
+    OUT_SELECTS.forEach((key) => {
+      el['rd-out-' + key].addEventListener('change', () => {
+        const next = outSettings();
+        next[key] = OUT_NUMBERS.indexOf(key) >= 0 ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
+        writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
+        renderOut();
+      });
+    });
+    VGDRenderOutput.CHANNELS.forEach((c) => {
+      el['rd-out-ch-' + c.id].addEventListener('click', () => {
+        const next = outSettings();
+        const on = next.channels.indexOf(c.id) >= 0;
+        next.channels = on ? next.channels.filter((id) => id !== c.id) : next.channels.concat(c.id);
+        writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
+        renderOut();
+      });
+    });
+    el['rd-out-image'].addEventListener('click', startImage);
+    el['rd-out-video'].addEventListener('click', startVideo);
+    el['rd-out-pano'].addEventListener('click', startPanorama);
+    el['rd-out-cancel'].addEventListener('click', () => cancelOut('Đã hủy xuất.'));
+    el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-ssr-on'].addEventListener('click', () => changeEnv('ssr', 'on', el['rd-ssr-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-smaa-on'].addEventListener('click', () => changeEnv('smaa', 'on', el['rd-smaa-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-dof-on'].addEventListener('click', () => changeEnv('dof', 'on', el['rd-dof-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-vignette-on'].addEventListener('click', () => changeEnv('vignette', 'on', el['rd-vignette-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-dof-center'].addEventListener('click', focusCenter);
+    el['rd-grade-reset'].addEventListener('click', () => {
+      const next = envSettings();
+      next.grade = {};
+      commitEnv(next, true);
+    });
+    el['rd-light-add'].querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      lights.placing = lights.placing === b.dataset.lightAdd ? null : b.dataset.lightAdd;
+      lights.lastType = b.dataset.lightAdd;
+      renderLights();
+    }));
+    el['rd-light-tool'].addEventListener('click', () => {
+      if (hooks.lightTool) hooks.lightTool(lights.lastType);
+      lights.placing = null;
+      renderLights();
+    });
+    el['rd-light-on'].addEventListener('click', () => changeLight('on', el['rd-light-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-light-delete'].addEventListener('click', () => {
+      if (!lights.selected || !hooks.deleteLight) return;
+      hooks.deleteLight(lights.selected);
+      lights.selected = null;
+      renderLights();
+    });
+    stage.querySelectorAll('#rd-props-light input[data-light]').forEach((input) => {
+      const key = input.dataset.light;
+      const commit = (done) => {
+        const value = Number(String(input.value).replace(',', '.'));
+        if (!isFinite(value)) renderLights();
+        else changeLight(key, value, done);
+      };
+      input.addEventListener(input.type === 'range' ? 'input' : 'change', () => commit(input.type !== 'range'));
+      if (input.type === 'range') input.addEventListener('change', () => commit(true));
+      else input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
+    // Pha bắt trên window: dialog.js chặn phím trước document khi đang ở Render.
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && lights.placing) {
+        lights.placing = null;
+        renderLights();
+      }
+      if (event.key === 'Escape' && assets.placing) {
+        assets.placing = null;
+        renderAssets();
+      }
+    }, true);
+    el['rd-hdri-search'].addEventListener('click', () => hdriSearch(0));
+    el['rd-hdri-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') hdriSearch(0); });
+    el['rd-hdri-more'].addEventListener('click', () => hdriSearch(hdriLib.page + 1));
+    el['rd-mat-template'].replaceChildren(...[['', 'Theo SketchUp (chưa chỉnh)']].concat(VGDRenderMaterials.TEMPLATE_IDS.map((id) => [id, VGDRenderMaterials.label(id)])).map((pair) => {
+      const option = document.createElement('option');
+      option.value = pair[0];
+      option.textContent = pair[1];
+      return option;
+    }));
+    el['rd-mat-template'].addEventListener('change', () => chooseTemplate(el['rd-mat-template'].value));
+    el['rd-mat-reset'].addEventListener('click', () => { if (mats.selected) commitMaterial(mats.selected, null); });
+    el['rd-mat-writeback'].addEventListener('click', () => {
+      if (!mats.selected || !canWriteBack(mats.selected) || !hooks.writebackMaterial) return;
+      mats.seq += 1;
+      hooks.writebackMaterial(mats.selected, mats.seq);
+      setMsg('Đang ghi vào vật liệu SketchUp...', false);
+    });
+    el['rd-lib-search'].addEventListener('click', () => librarySearch(0));
+    el['rd-lib-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') librarySearch(0); });
+    el['rd-lib-source'].addEventListener('change', () => librarySearch(0));
+    el['rd-lib-more'].addEventListener('click', () => librarySearch(lib.page + 1));
+    el['rd-mat-files'].addEventListener('change', () => {
+      const files = Array.prototype.slice.call(el['rd-mat-files'].files || []);
+      el['rd-mat-files'].value = '';
+      if (files.length) addMapFiles(files, null);
+    });
+    el['rd-mat-file'].addEventListener('change', () => {
+      const file = el['rd-mat-file'].files && el['rd-mat-file'].files[0];
+      el['rd-mat-file'].value = '';
+      if (file && el['rd-mat-file'].dataset.slot) addMapFiles([file], el['rd-mat-file'].dataset.slot);
+    });
+    // Bấm chuột trái (không kéo) lên khung: chọn vật liệu dưới con trỏ. Chuột giữa / phải để điều hướng (render_camera.js).
+    el['render-canvas'].addEventListener('pointerdown', (event) => {
+      pickStart = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+    });
+    el['render-canvas'].addEventListener('pointerup', (event) => {
+      if (event.button !== 0 || !pickStart) return;
+      const moved = Math.hypot(event.clientX - pickStart.x, event.clientY - pickStart.y);
+      pickStart = null;
+      if (moved >= 5) return;
+      if (lights.placing) placeLightAt(event.clientX, event.clientY);
+      else if (assets.placing) placeAssetAt(event.clientX, event.clientY, assets.placing);
+      else if (pickMode === 'model') pickLightAt(event.clientX, event.clientY);
+      else pickMaterialAt(event.clientX, event.clientY);
+    });
+    stage.querySelector('#rd-reset').addEventListener('click', () => {
+      const d = VGDRenderCamera.DEFAULTS;
+      ['exposure', 'clip', 'speed', 'eye', 'mouse'].forEach((key) => nav.set(key, d[key]));
+    });
+    stage.querySelectorAll('.rd-slider input[type="range"][data-key]').forEach((input) => {
+      input.addEventListener('input', () => nav.set(input.dataset.key, input.value));
+    });
+    stage.querySelectorAll('.rd-value input[data-key]').forEach((input) => {
+      const commit = () => { if (!nav.set(input.dataset.key, input.value.replace(',', '.'))) syncPanel(); };
+      input.addEventListener('change', commit);
+      input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    });
+    const panels = readJson(PANEL_KEY) || {};
+    ['stats', 'side', 'left', 'ov'].forEach((name) => setPanel(name, panels[name] !== false));
+    setTab(TABS.indexOf(panels.tab) >= 0 ? panels.tab : 'env');
+    setLib(null);
+    setOutMode(null);
+    setPick('mat');
+    window.addEventListener('keydown', onShortcut, true);
+    syncPanel();
+    renderEnv(); // ô số hiện giá trị mặc định ngay, không để trống trong lúc chờ Ruby trả thiết lập môi trường
+    renderViews();
+    new ResizeObserver(resize).observe(el['rd-view']);
+    requestAnimationFrame(loop);
+  }
+
+  function readJson(key) {
+    try {
+      return JSON.parse(window.localStorage.getItem(key) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeJson(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* trang không cho lưu: bỏ qua */ }
+  }
+
+  function readNavSettings() {
+    const saved = readJson(NAV_KEY);
+    return saved && typeof saved === 'object' ? saved : {};
+  }
+
+  // Bảng thông số, cột phải (phím ~), cột trái, các nút trên khung (Shift + H): bật / tắt, nhớ cho lần mở sau.
+  function setPanel(name, on) {
+    el['rd-' + name + '-btn'].setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (name === 'stats') el['render-stats'].classList.toggle('off', !on);
+    else if (name === 'side') el['rd-side'].hidden = !on;
+    else if (name === 'left') el['rd-left'].hidden = !on;
+    else {
+      el['rd-ov-left'].hidden = !on;
+      el['rd-ov-right'].hidden = !on;
+      if (!on && openPop && openPop !== 'menu') setPop(null);
+    }
+    const panels = readJson(PANEL_KEY) || {};
+    panels[name] = on;
+    writeJson(PANEL_KEY, panels);
+    if (name === 'side' && on) setTab(currentTab());
+    if (name === 'left' && on) askViews();
+  }
+
+  // Cột phải như D5: Môi trường, Hiệu ứng, Thuộc tính (tự mở khi chọn vật liệu, đèn, vùng rải).
+  const TABS = ['env', 'post', 'props'];
+  const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env], #rd-pop-camera input[data-env]';
+  let openPop = null; // menu hay bảng nổi đang mở: 'menu', 'camera', 'display', 'nav'
+  let libCat = 'mats'; // danh mục thư viện (nhớ khi đóng)
+  let outMode = null; // chế độ xuất ở dưới khung: null, 'image', 'video'
+  let pickMode = 'mat'; // bấm lên khung: 'mat' chọn vật liệu, 'model' chọn đèn
+  let propsKind = 'mat'; // tab Thuộc tính đang hiện: 'mat', 'light', 'scatter'
+  let envAsked = false; // đã xin Ruby thiết lập môi trường
+  let viewsAsked = false; // đã xin Ruby danh sách góc nhìn
+
+  function currentTab() {
+    return TABS.filter((id) => !el['rd-pane-' + id].hidden)[0] || 'env';
+  }
+
+  function setTab(name) {
+    const tab = TABS.indexOf(name) >= 0 ? name : 'env';
+    TABS.forEach((id) => {
+      el['rd-tab-' + id].setAttribute('aria-selected', id === tab ? 'true' : 'false');
+      el['rd-pane-' + id].hidden = id !== tab;
+    });
+    const panels = readJson(PANEL_KEY) || {};
+    panels.tab = tab;
+    writeJson(PANEL_KEY, panels);
+    renderLights();
+    if (el['rd-side'].hidden) return;
+    if (tab === 'props' && propsKind === 'mat' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
+    if (tab === 'env' || tab === 'post') askEnv();
+  }
+
+  // Mở tab Thuộc tính với bảng của thứ vừa chọn (mở cột phải nếu đang ẩn).
+  function showProps(kind) {
+    propsKind = kind;
+    el['rd-props-mat'].hidden = kind !== 'mat';
+    el['rd-props-light'].hidden = kind !== 'light';
+    el['rd-props-scatter'].hidden = kind !== 'scatter';
+    if (el['rd-side'].hidden) setPanel('side', true);
+    setTab('props');
+  }
+
+  function setPop(name) {
+    openPop = name;
+    el['rd-menu'].hidden = name !== 'menu';
+    el['rd-menu-btn'].setAttribute('aria-expanded', name === 'menu' ? 'true' : 'false');
+    ['camera', 'display', 'nav'].forEach((id) => {
+      el['rd-pop-' + id].hidden = name !== id;
+      stage.querySelector('#rd-pop-' + id + '-btn').setAttribute('aria-expanded', name === id ? 'true' : 'false');
+    });
+    if (name === 'camera') askEnv(); // độ sâu trường ảnh nằm trong thiết lập môi trường
+  }
+
+  // Xin Ruby danh sách góc nhìn một lần (cột trái và video cùng dùng).
+  function askViews() {
+    if (views.loaded || viewsAsked || !hooks.requestViews) return;
+    viewsAsked = true;
+    hooks.requestViews();
+  }
+
+  // Xin Ruby thiết lập môi trường một lần (tab Môi trường, Hiệu ứng và bảng Camera cùng dùng).
+  function askEnv() {
+    if (env.loaded || envAsked || !hooks.requestEnv) return;
+    envAsked = true;
+    hooks.requestEnv();
+  }
+
+  function libOpen() {
+    return !el['rd-lib'].hidden;
+  }
+
+  // Thư viện (phím M): cột riêng cạnh cột trái, danh mục Vật liệu / HDRI / Mô hình. null: đóng.
+  function setLib(cat) {
+    if (cat) libCat = cat;
+    el['rd-lib'].hidden = !cat;
+    el['rd-view'].classList.toggle('rd-lib-on', !!cat);
+    el['rd-lib-btn'].setAttribute('aria-pressed', cat ? 'true' : 'false');
+    ['mats', 'hdri', 'assets'].forEach((id) => {
+      el['rd-libcat-' + id].setAttribute('aria-selected', id === libCat ? 'true' : 'false');
+      el['rd-libpane-' + id].hidden = id !== libCat;
+    });
+    if (!cat || libCat !== 'assets') assets.placing = null;
+    renderAssets();
+    renderLights();
+  }
+
+  // Chế độ Ảnh / Video (nút bên phải thanh trên): bảng xuất hiện dưới khung render. null: tắt.
+  function setOutMode(mode) {
+    outMode = mode;
+    el['rd-out'].hidden = !mode;
+    el['rd-mode-image'].setAttribute('aria-pressed', mode === 'image' ? 'true' : 'false');
+    el['rd-mode-video'].setAttribute('aria-pressed', mode === 'video' ? 'true' : 'false');
+    el['rd-out-card-channels'].hidden = mode !== 'image';
+    el['rd-out-card-pano'].hidden = mode !== 'image';
+    el['rd-out-card-video'].hidden = mode !== 'video';
+    el['rd-out-strip'].hidden = mode !== 'video';
+    if (mode) askViews(); // video bay qua các góc nhìn
+    if (mode) renderOut();
+  }
+
+  // Bấm lên khung: chọn vật liệu (như ống hút màu) hay chọn đối tượng (hiện dấu đèn, bấm để chọn đèn).
+  function setPick(mode) {
+    pickMode = mode === 'model' ? 'model' : 'mat';
+    el['rd-pick-mat'].setAttribute('aria-pressed', pickMode === 'mat' ? 'true' : 'false');
+    el['rd-pick-model'].setAttribute('aria-pressed', pickMode === 'model' ? 'true' : 'false');
+    renderLights();
+  }
+
+  function markersShown() {
+    return pickMode === 'model' || lights.placing !== null || (propsKind === 'light' && !el['rd-pane-props'].hidden && !el['rd-side'].hidden);
+  }
+
+  // Phím tắt như D5 (khi đang ở Render, không gõ vào ô nhập): Shift + H nút trên khung, ~ cột phải, M thư viện, 1 / 2 / 3 thêm đèn.
+  function onShortcut(event) {
+    if (!active || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    const t = event.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    let done = true;
+    if (event.code === 'KeyH' && event.shiftKey) setPanel('ov', el['rd-ov-left'].hidden);
+    else if (event.code === 'Backquote' && !event.shiftKey) setPanel('side', el['rd-side'].hidden);
+    else if (event.code === 'KeyM' && !event.shiftKey) setLib(libOpen() ? null : libCat);
+    else if (/^Digit[1-9]$/.test(event.code) && !event.shiftKey && VGDRenderLights.TYPES[Number(event.code.slice(5)) - 1]) {
+      const type = VGDRenderLights.TYPES[Number(event.code.slice(5)) - 1];
+      lights.placing = lights.placing === type ? null : type;
+      lights.lastType = type;
+      renderLights();
+    } else done = false;
+    if (done) event.preventDefault();
+  }
+
+  // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
+  function readQuality() {
+    try {
+      return VGDRenderQuality.normalize(window.localStorage.getItem(QUALITY_KEY));
+    } catch (e) {
+      return VGDRenderQuality.DEFAULT;
+    }
+  }
+
+  function applyQuality(level) {
+    const next = VGDRenderQuality.settings(level, window.devicePixelRatio || 1, renderer.capabilities.getMaxAnisotropy());
+    const old = quality;
+    quality = next;
+    renderer.setPixelRatio(next.pixelRatio); // three.js tự đặt lại cỡ khung vẽ
+    if (post.composer) post.composer.setPixelRatio(next.pixelRatio);
+    if (!old || old.shadows !== next.shadows) {
+      renderer.shadowMap.enabled = next.shadows;
+      sun.castShadow = next.shadows;
+      lights.list.forEach(applyLight); // bóng của đèn rọi theo mức chất lượng
+      eachMaterial((mat) => { mat.needsUpdate = true; }); // bật / tắt bóng phải dựng lại shader
+    }
+    if (!old || old.shadowMapSize !== next.shadowMapSize) {
+      sun.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose(); // three.js tạo lại bản đồ bóng theo cỡ mới ở lần vẽ sau
+        sun.shadow.map = null;
+      }
+    }
+    if (!old || old.anisotropy !== next.anisotropy) setAnisotropy(next.anisotropy);
+    stage.querySelectorAll('#rd-quality button').forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.dataset.quality === next.level ? 'true' : 'false');
+    });
+    try { window.localStorage.setItem(QUALITY_KEY, next.level); } catch (e) { /* trang không cho lưu: bỏ qua */ }
+    if (camera) { // lần đầu (lúc dựng khung) chưa có máy ảnh: hậu kỳ tạo sau, khi vẽ
+      applyPost(envSettings());
+      renderEnv();
+    }
+    renderStats();
+    dirty = true;
+  }
+
+  function eachMaterial(fn) {
+    if (!modelRoot) return;
+    const seen = new Set();
+    modelRoot.traverse((obj) => {
+      if (!obj.isMesh) return;
+      [].concat(obj.material).forEach((mat) => {
+        if (seen.has(mat)) return;
+        seen.add(mat);
+        fn(mat);
+      });
+    });
+  }
+
+  function setAnisotropy(value) {
+    eachMaterial((mat) => {
+      if (mat.map && mat.map.anisotropy !== value) {
+        mat.map.anisotropy = value;
+        mat.map.needsUpdate = true;
+      }
+    });
+  }
+
+  // ---- Góc nhìn: Scene SketchUp và góc nhìn đã lưu (render_views.js).
+  function currentView() {
+    return { eye: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, two_point: nav.state.twoPoint };
+  }
+
+  function saveViews(list, message) {
+    if (!hooks.saveViews) return;
+    views.pending = true;
+    views.editing = null;
+    renderViews();
+    setMsg(message || '');
+    hooks.saveViews(list);
+  }
+
+  function addView() {
+    const r = VGDRenderViews.add(views.saved, currentView());
+    if (!r.ok) {
+      setMsg(r.reason, true);
+      return;
+    }
+    saveViews(r.views, 'Đang lưu góc nhìn...');
+  }
+
+  function renameView(id, name) {
+    const r = VGDRenderViews.rename(views.saved, id, name);
+    if (!r.ok) {
+      setMsg(r.reason, true);
+      views.editing = null;
+      renderViews();
+      return;
+    }
+    const old = VGDRenderViews.find(views.saved, id);
+    if (old && old.name === VGDRenderViews.find(r.views, id).name) {
+      views.editing = null;
+      renderViews();
+      return;
+    }
+    saveViews(r.views, 'Đang đổi tên...');
+  }
+
+  function updateView(id) {
+    const r = VGDRenderViews.update(views.saved, id, currentView());
+    if (!r.ok) setMsg(r.reason, true);
+    else saveViews(r.views, 'Đang cập nhật góc nhìn...');
+  }
+
+  function removeView(id) {
+    const r = VGDRenderViews.remove(views.saved, id);
+    if (!r.ok) setMsg(r.reason, true);
+    else saveViews(r.views, 'Đang xóa góc nhìn...');
+  }
+
+  function goToView(view) {
+    applyCamera(view.eye, view.target, view.fov, view.two_point);
+  }
+
+  // Scene SketchUp: góc theo SketchUp (đổi góc mở về chiều dọc), giữ kiểu phép chiếu đang chọn.
+  function goToPage(page) {
+    if (!page.camera) return;
+    applyCamera(page.camera.eye, page.camera.target, verticalFov(page.camera, camera.aspect), null);
+  }
+
+  function button(text, title, onClick, cls) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = text;
+    btn.title = title;
+    if (cls) btn.className = cls;
+    btn.disabled = views.pending;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function savedItem(view) {
+    const li = document.createElement('li');
+    li.className = 'rd-item';
+    li.dataset.id = view.id;
+    if (views.editing === view.id) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'rd-item-input';
+      input.maxLength = VGDRenderViews.NAME_LIMIT;
+      input.value = view.name;
+      input.setAttribute('aria-label', 'Tên góc nhìn');
+      let done = false;
+      const finish = (commit) => {
+        if (done) return;
+        done = true;
+        if (commit) renameView(view.id, input.value);
+        else {
+          views.editing = null;
+          renderViews();
+        }
+      };
+      input.addEventListener('keydown', (event) => {
+        event.stopPropagation(); // phím W A S D trong ô tên không được điều khiển camera
+        if (event.key === 'Enter') finish(true);
+        else if (event.key === 'Escape') finish(false);
+      });
+      input.addEventListener('blur', () => finish(true));
+      li.appendChild(input);
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+      return li;
+    }
+    li.appendChild(button(view.name, 'Nhảy tới góc nhìn này' + (view.two_point ? ' (2 điểm tụ)' : ''), () => goToView(view), 'rd-item-name'));
+    const tools = document.createElement('span');
+    tools.className = 'rd-item-tools';
+    tools.appendChild(button('Cập nhật', 'Thay góc này bằng góc đang xem, giữ tên', () => updateView(view.id)));
+    tools.appendChild(button('Đổi tên', 'Đổi tên góc nhìn', () => { views.editing = view.id; renderViews(); }));
+    tools.appendChild(button('Xóa', 'Xóa góc nhìn này khỏi model (Ctrl+Z trong SketchUp để lấy lại)', () => removeView(view.id), 'rd-item-del'));
+    li.appendChild(tools);
+    return li;
+  }
+
+  function pageItem(page) {
+    const li = document.createElement('li');
+    li.className = 'rd-item';
+    li.dataset.id = page.id;
+    const btn = button(page.name, page.camera ? 'Nhảy tới góc nhìn của Scene này' : 'Scene này không lưu vị trí camera', () => goToPage(page), 'rd-item-name');
+    btn.disabled = !page.camera;
+    li.appendChild(btn);
+    return li;
+  }
+
+  function renderViews() {
+    if (!stage) return;
+    el['rd-saved'].replaceChildren(...views.saved.map(savedItem));
+    el['rd-pages'].replaceChildren(...views.pages.map(pageItem));
+    el['rd-saved-empty'].hidden = views.saved.length > 0;
+    el['rd-pages-empty'].hidden = views.pages.length > 0;
+    el['rd-pages-empty'].textContent = views.loaded ? 'Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.' : 'Đang đọc danh sách...';
+    el['rd-view-add'].disabled = views.pending || !hooks.saveViews;
+    if (outMode) renderOut();
+  }
+
+  // ---- Vật liệu (như bảng Material của D5): chọn trên khung 3D, mẫu và thông số, áp ngay lên khung, lưu vào model.
+  function materialInfo(key) {
+    for (let i = 0; i < mats.list.length; i++) if (mats.list[i].key === key) return mats.list[i];
+    return null;
+  }
+
+  // Thiết lập đang dùng cho một vật liệu: lần sửa chưa được Ruby xác nhận, nếu không thì bản trong model.
+  function effective(key) {
+    if (Object.prototype.hasOwnProperty.call(mats.local, key)) return mats.local[key];
+    return mats.settings[key] || null;
+  }
+
+  function baseOf(mat) {
+    return (mat.userData && mat.userData.base) || mat;
+  }
+
+  function physFor(base) {
+    let phys = physByBase.get(base.uuid);
+    if (!phys) {
+      phys = new THREE.MeshPhysicalMaterial({ name: base.name, side: base.side });
+      phys.userData = { vgd: base.userData.vgd, base: base, maps: {} };
+      physByBase.set(base.uuid, phys);
+    }
+    return phys;
+  }
+
+  // Vật liệu theo thiết lập cùng các bản sao ảnh của nó (bản sao dùng chung dữ liệu ảnh với ảnh gốc).
+  function disposePhys(phys) {
+    Object.keys(phys.userData.maps).forEach((prop) => phys.userData.maps[prop].dispose());
+    phys.dispose();
+  }
+
+  // Ảnh của vật liệu theo thiết lập: mỗi ô một bản sao ảnh (cách trải riêng của vật liệu này). Ô màu không có ảnh PBR thì
+  // dùng texture SketchUp. Ảnh chưa tải xong thì để trống, tải xong vẽ lại (onImageLoaded).
+  function applyMaps(phys, base, settings, p) {
+    const c = VGDRenderMaterials.common(settings);
+    const tr = VGDRenderMaterials.uvTransform(settings, !!base.map);
+    const own = phys.userData.maps;
+    let changed = false;
+    MAP_PROPS.forEach((entry) => {
+      const prop = entry[0];
+      const slot = entry[1];
+      const src = c.maps[slot] ? imgs.textures.get(c.maps[slot]) || null : (slot === 'color' ? base.map : null);
+      let tex = own[prop];
+      if (!src) {
+        if (tex) tex.dispose();
+        delete own[prop];
+        if (phys[prop]) {
+          phys[prop] = null;
+          changed = true;
+        }
+        return;
+      }
+      if (!tex || tex.userData.src !== src) {
+        if (tex) tex.dispose();
+        tex = src.clone();
+        tex.userData = { src: src };
+        tex.colorSpace = entry[2] ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.needsUpdate = true;
+        own[prop] = tex;
+      }
+      tex.repeat.set(tr.repeat, tr.repeat);
+      tex.rotation = tr.rotation;
+      tex.offset.set(tr.offset[0], tr.offset[1]);
+      tex.center.set(0.5, 0.5);
+      tex.anisotropy = quality.anisotropy;
+      if (phys[prop] !== tex) {
+        phys[prop] = tex;
+        changed = true;
+      }
+    });
+    phys.normalScale.set(p.normalScale[0], p.normalScale[1]);
+    if (changed) phys.needsUpdate = true;
+  }
+
+  function applyParams(phys, p) {
+    const flags = phys.transparent + '|' + phys.depthWrite;
+    phys.color.setRGB(p.color[0], p.color[1], p.color[2]);
+    phys.roughness = p.roughness;
+    phys.metalness = p.metalness;
+    phys.specularIntensity = p.specularIntensity;
+    phys.opacity = p.opacity;
+    phys.transparent = p.transparent;
+    phys.depthWrite = p.depthWrite;
+    phys.transmission = p.transmission;
+    phys.ior = p.ior;
+    phys.thickness = p.thickness;
+    phys.sheen = p.sheen;
+    phys.sheenRoughness = p.sheenRoughness;
+    phys.sheenColor.setRGB(p.sheenColor[0], p.sheenColor[1], p.sheenColor[2]);
+    phys.emissive.setRGB(p.emissive[0], p.emissive[1], p.emissive[2]);
+    phys.emissiveIntensity = p.emissiveIntensity;
+    phys.alphaTest = p.alphaTest;
+    if (flags !== phys.transparent + '|' + phys.depthWrite) phys.needsUpdate = true;
+  }
+
+  // Đổi vật liệu của mọi mesh dùng vật liệu SketchUp key theo thiết lập (null: trả vật liệu gốc). Kính, nước không đổ
+  // bóng đặc (bóng đặc làm cửa kính tối như tường).
+  function updateMaterial(key) {
+    if (!modelRoot) return;
+    const settings = effective(key);
+    const used = new Set();
+    modelRoot.traverse((obj) => {
+      if (!obj.isMesh || Array.isArray(obj.material)) return;
+      const base = baseOf(obj.material);
+      if (!base.userData || base.userData.vgd !== key) return;
+      if (!Object.prototype.hasOwnProperty.call(obj.userData, 'vgdShadow')) obj.userData.vgdShadow = obj.castShadow;
+      if (!settings) {
+        obj.material = base;
+        obj.castShadow = obj.userData.vgdShadow;
+        return;
+      }
+      const phys = physFor(base);
+      const params = VGDRenderMaterials.toThree(settings, { color: base.color.toArray(), opacity: base.opacity });
+      applyParams(phys, params);
+      applyMaps(phys, base, settings, params);
+      obj.material = phys;
+      obj.castShadow = settings.template === 'glass' || settings.template === 'water' ? false : obj.userData.vgdShadow;
+      used.add(phys);
+    });
+    physByBase.forEach((phys, uuid) => {
+      if (phys.userData.vgd === key && !used.has(phys)) {
+        disposePhys(phys);
+        physByBase.delete(uuid);
+      }
+    });
+    dirty = true;
+  }
+
+  // Model mới nạp (đủ hoặc LiveSync): áp thiết lập cho mọi vật liệu có thiết lập.
+  function applyAllMaterials() {
+    const keys = new Set(Object.keys(mats.settings).concat(Object.keys(mats.local)));
+    keys.forEach(updateMaterial);
+  }
+
+  function pickMaterialAt(clientX, clientY) {
+    if (!modelRoot) return;
+    const rect = el['render-canvas'].getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1), camera);
+    raycaster.near = 0;
+    raycaster.far = Infinity;
+    const hit = raycaster.intersectObject(modelRoot, true).find((h) => h.object.isMesh && !Array.isArray(h.object.material));
+    if (!hit) return;
+    if (hit.object.userData.vgdAsset) {
+      setMsg('Đây là mô hình thư viện: vật liệu của nó không sửa được ở đây.');
+      return;
+    }
+    const key = baseOf(hit.object.material).userData.vgd;
+    if (!key) {
+      setMsg('Mặt này chưa gán vật liệu trong SketchUp. Gán một vật liệu trong SketchUp rồi chọn lại.');
+      return;
+    }
+    showProps('mat');
+    selectMaterial(key);
+  }
+
+  function selectMaterial(key) {
+    mats.selected = key;
+    mats.shown = null;
+    renderMaterials();
+  }
+
+  // Ghi ngược vào vật liệu SketchUp được khi thiết lập đã lưu (không còn lần sửa chờ Ruby) và có màu đặt hoặc ảnh màu.
+  function canWriteBack(key) {
+    const s = mats.settings[key];
+    return !!s && !Object.prototype.hasOwnProperty.call(mats.local, key) && (s.color != null || !!(s.maps && s.maps.color));
+  }
+
+  // Lưu thiết lập của một vật liệu (settings null = về như SketchUp): áp ngay, gửi Ruby ghi model. Ảnh mới (Ruby chưa có)
+  // gửi lên trước.
+  function commitMaterial(key, settings) {
+    mats.seq += 1;
+    mats.edits[key] = mats.seq;
+    mats.local[key] = settings;
+    updateMaterial(key);
+    renderMaterials();
+    const maps = (settings && settings.maps) || {};
+    Object.keys(maps).forEach((slot) => {
+      const id = maps[slot];
+      if (imgs.stored.indexOf(id) < 0 && imgs.urls[id] && hooks.uploadImage) hooks.uploadImage(id, imgs.urls[id]);
+    });
+    if (hooks.saveMaterial) hooks.saveMaterial(key, settings, mats.seq);
+  }
+
+  // ---- Ảnh PBR.
+  // Mọi khóa vật liệu đang dùng ảnh id (để vẽ lại khi ảnh tải xong).
+  function keysUsingImage(id) {
+    const keys = new Set(Object.keys(mats.settings).concat(Object.keys(mats.local)));
+    return Array.from(keys).filter((key) => {
+      const s = effective(key);
+      return s && s.maps && Object.keys(s.maps).some((slot) => s.maps[slot] === id);
+    });
+  }
+
+  function loadImage(id) {
+    if (imgs.textures.has(id) || !imgs.urls[id]) return;
+    const image = new Image();
+    image.onload = () => {
+      if (!imgs.urls[id] || imgs.textures.has(id)) return;
+      const texture = new THREE.Texture(image);
+      texture.flipY = false; // như texture của GLB (tọa độ ảnh gốc ở góc trên trái)
+      texture.needsUpdate = true;
+      imgs.textures.set(id, texture);
+      keysUsingImage(id).forEach(updateMaterial);
+      mats.shown = null;
+      renderMaterials();
+    };
+    image.onerror = () => setMsg('Không đọc được một ảnh vật liệu đã lưu trong model.', true);
+    image.src = imgs.urls[id];
+  }
+
+  // Ảnh không còn thiết lập nào dùng: trả bộ nhớ.
+  function pruneImages() {
+    const keep = new Set(VGDRenderMaterials.imageIds(Object.assign({}, mats.settings, mats.local)));
+    Object.keys(imgs.urls).forEach((id) => {
+      if (keep.has(id)) return;
+      delete imgs.urls[id];
+      delete imgs.requested[id];
+      if (imgs.textures.has(id)) {
+        imgs.textures.get(id).dispose();
+        imgs.textures.delete(id);
+      }
+    });
+  }
+
+  // Ảnh người dùng chọn: thu về cạnh dài ≤ MAP_MAX. Ảnh PNG có điểm trong suốt giữ PNG (lá cây cần kênh trong suốt),
+  // còn lại JPEG cho nhẹ (ảnh lưu trong model).
+  function readMapImage(file, done) {
+    const start = (src) => {
+      const image = new Image();
+      image.onerror = () => done(null);
+      image.onload = () => {
+        const scale = Math.min(1, MAP_MAX / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let alpha = false;
+        if (/png/i.test(file.type)) {
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          for (let i = 3; i < data.length && !alpha; i += 4) alpha = data[i] < 250;
+        }
+        done(alpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92));
+      };
+      image.src = src;
+    };
+    if (file.url) {
+      start(file.url); // ảnh thư viện: data URL Ruby gửi
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => done(null);
+    reader.onload = () => start(reader.result);
+    reader.readAsDataURL(file);
+  }
+
+  function newImageId() {
+    return 'i' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  }
+
+  // Thêm ảnh cho vật liệu đang chọn: slot null = nhận ô theo tên file (bộ ảnh PBR), không thì gán vào ô đó. Vật liệu chưa
+  // có mẫu thì lấy mẫu Chung.
+  function addMapFiles(files, slot, source) {
+    const key = mats.selected;
+    if (!key) return;
+    const found = slot ? { slots: {}, normalDx: undefined, unknown: [] } : VGDRenderMaterials.detectSlots(files.map((f) => f.name));
+    if (slot) found.slots[slot] = 0;
+    const indexes = Array.from(new Set(Object.keys(found.slots).map((s) => found.slots[s])));
+    const skipped = found.unknown.map((i) => files[i].name);
+    if (!indexes.length) {
+      setMsg('Không nhận ra ảnh nào theo tên file (cần chữ như _color, _normal, _rough, _metal, _ao trong tên).', true);
+      return;
+    }
+    const ids = {};
+    let left = indexes.length;
+    let failed = 0;
+    indexes.forEach((index) => {
+      readMapImage(files[index], (url) => {
+        if (url) {
+          const id = newImageId();
+          imgs.urls[id] = url;
+          ids[index] = id;
+          loadImage(id);
+        } else failed += 1;
+        left -= 1;
+        if (left) return;
+        const patch = {};
+        Object.keys(found.slots).forEach((s) => { if (ids[found.slots[s]]) patch[s] = ids[found.slots[s]]; });
+        if (!Object.keys(patch).length) {
+          setMsg('Không đọc được ảnh đã chọn.', true);
+          return;
+        }
+        const info = materialInfo(key);
+        const current = effective(key) || VGDRenderMaterials.create('generic', { alpha: info ? info.alpha : 1 }, null);
+        const normalDx = patch.normal ? (slot ? undefined : found.normalDx) : undefined;
+        const r = VGDRenderMaterials.setMaps(current, patch, normalDx);
+        if (!r.ok) {
+          setMsg(r.reason, true);
+          return;
+        }
+        commitMaterial(key, r.settings);
+        const names = Object.keys(patch).map((s) => VGDRenderMaterials.MAP_LABELS[s]).join(', ');
+        const notes = [];
+        if (skipped.length) notes.push('bỏ qua ' + skipped.join(', ') + ' (không nhận ra)');
+        if (failed) notes.push(failed + ' ảnh không đọc được');
+        setMsg('Đã gán ảnh: ' + names + (source ? ' (' + source + ')' : '') + (notes.length ? '; ' + notes.join('; ') : '') + '.', notes.length > 0);
+      });
+    });
+  }
+
+  function chooseMapFile(slot) {
+    el['rd-mat-file'].dataset.slot = slot;
+    el['rd-mat-file'].click();
+  }
+
+  function removeMap(slot) {
+    const key = mats.selected;
+    const patch = {};
+    patch[slot] = null;
+    const r = VGDRenderMaterials.setMaps(effective(key), patch);
+    if (r.ok) commitMaterial(key, r.settings);
+  }
+
+  const LIB_NAMES = { polyhaven: 'Poly Haven', ambientcg: 'ambientCG' };
+
+  function librarySearch(page) {
+    if (!hooks.librarySearch) return;
+    lib.seq = ++libSeq;
+    lib.source = el['rd-lib-source'].value;
+    lib.query = el['rd-lib-q'].value.trim();
+    lib.page = page;
+    if (!page) lib.items = [];
+    lib.busy = true;
+    lib.getting = null;
+    el['rd-lib-status'].textContent = 'Đang tìm trên ' + LIB_NAMES[lib.source] + '...';
+    renderLibrary();
+    hooks.librarySearch({ seq: lib.seq, source: lib.source, query: lib.query, page: page });
+  }
+
+  function libraryGet(item) {
+    if (!mats.selected) {
+      setMsg('Chọn vật liệu trước (bấm lên vật thể hoặc chọn trong danh sách) rồi bấm Gán.', true);
+      return;
+    }
+    if (!hooks.libraryGet) return;
+    lib.seq = ++libSeq;
+    lib.getting = { id: item.id, name: item.name, key: mats.selected };
+    lib.files = [];
+    lib.parts = '';
+    el['rd-lib-status'].textContent = 'Đang tải ' + item.name + ' (' + LIB_NAMES[lib.source] + ')...';
+    renderLibrary();
+    hooks.libraryGet({ seq: lib.seq, source: lib.source, id: item.id, zip: item.zip || null });
+  }
+
+  function renderLibrary() {
+    const list = el['rd-lib-list'];
+    list.textContent = '';
+    lib.items.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-lib-item';
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-lib-thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      if (/^https:\/\//.test(item.thumb || '')) thumb.src = item.thumb;
+      const name = document.createElement('span');
+      name.className = 'rd-lib-name';
+      name.textContent = item.name;
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rd-reset rd-lib-use';
+      use.textContent = lib.getting && lib.getting.id === item.id ? 'Đang tải...' : 'Gán';
+      use.disabled = !!lib.getting;
+      use.title = 'Tải bộ ảnh của ' + item.name + ' và gán cho vật liệu đang chọn';
+      use.addEventListener('click', () => libraryGet(item));
+      li.appendChild(thumb);
+      li.appendChild(name);
+      li.appendChild(use);
+      list.appendChild(li);
+    });
+    el['rd-lib-more'].hidden = !lib.more || lib.busy;
+    el['rd-lib-search'].disabled = lib.busy;
+  }
+
+  // Xem trước khi đang kéo thanh trượt / chọn màu: áp lên khung, chưa lưu (lưu khi nhả chuột).
+  function previewMaterial(key, settings) {
+    mats.local[key] = settings;
+    updateMaterial(key);
+  }
+
+  function chooseTemplate(templateId) {
+    const key = mats.selected;
+    if (!key) return;
+    if (!templateId) {
+      commitMaterial(key, null);
+      return;
+    }
+    const info = materialInfo(key);
+    commitMaterial(key, VGDRenderMaterials.create(templateId, { alpha: info ? info.alpha : 1 }, effective(key)));
+  }
+
+  function changeField(name, value, commit) {
+    const key = mats.selected;
+    const r = VGDRenderMaterials.set(effective(key), name, value);
+    if (!r.ok) {
+      if (commit) {
+        setMsg(r.reason, true);
+        mats.shown = null;
+        renderMaterials(); // ô số gõ sai: trả về giá trị đang dùng
+      }
+      return;
+    }
+    if (commit) commitMaterial(key, r.settings);
+    else previewMaterial(key, r.settings);
+  }
+
+  function numberText(value) {
+    return String(Math.round(value * 100) / 100).replace('.', ',');
+  }
+
+  function fieldRow(name, settings, info) {
+    const field = VGDRenderMaterials.FIELDS[name] || VGDRenderMaterials.COMMON[name];
+    const value = VGDRenderMaterials.COMMON[name] ? VGDRenderMaterials.common(settings)[name] : settings[name];
+    const row = document.createElement('div');
+    row.className = 'rd-row';
+    row.title = field.tip;
+    const label = document.createElement('span');
+    label.className = 'rd-label';
+    label.textContent = field.label;
+    row.appendChild(label);
+    if (field.type === 'color') {
+      const line = document.createElement('span');
+      line.className = 'rd-color';
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.dataset.field = name;
+      picker.setAttribute('aria-label', field.label);
+      picker.value = value || (name === 'color' && info ? info.color : '#ffffff');
+      picker.disabled = value === null;
+      picker.addEventListener('input', () => changeField(name, picker.value, false));
+      picker.addEventListener('change', () => changeField(name, picker.value, true));
+      const follow = document.createElement('label');
+      follow.className = 'rd-check';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.dataset.field = name + '-follow';
+      box.checked = value === null;
+      box.addEventListener('change', () => changeField(name, box.checked ? null : picker.value, true));
+      follow.appendChild(box);
+      follow.appendChild(document.createTextNode(name === 'color' ? ' Theo SketchUp' : ' Tự động'));
+      line.appendChild(picker);
+      line.appendChild(follow);
+      row.appendChild(line);
+      return row;
+    }
+    const line = document.createElement('span');
+    line.className = 'rd-slider';
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.min = field.min;
+    range.max = field.max;
+    range.step = field.step;
+    range.value = value;
+    range.dataset.field = name;
+    range.setAttribute('aria-label', field.label);
+    range.addEventListener('input', () => { num.value = numberText(Number(range.value)); changeField(name, Number(range.value), false); });
+    range.addEventListener('change', () => changeField(name, Number(range.value), true));
+    const box = document.createElement('span');
+    box.className = 'rd-value';
+    const num = document.createElement('input');
+    num.type = 'text';
+    num.inputMode = 'decimal';
+    num.dataset.field = name + '-num';
+    num.setAttribute('aria-label', field.label + ' (số)');
+    num.value = numberText(value);
+    num.addEventListener('change', () => changeField(name, Number(num.value.replace(',', '.')), true));
+    num.addEventListener('keydown', (event) => {
+      event.stopPropagation(); // phím W A S D trong ô số không được điều khiển camera
+      if (event.key === 'Enter') num.blur();
+    });
+    box.appendChild(num);
+    line.appendChild(range);
+    line.appendChild(box);
+    row.appendChild(line);
+    return row;
+  }
+
+  function groupLabel(text) {
+    const label = document.createElement('span');
+    label.className = 'group-label rd-mat-group';
+    label.textContent = text;
+    return label;
+  }
+
+  function smallButton(text, title, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = text;
+    btn.title = title;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  // Bảng ảnh PBR và cách trải ảnh của vật liệu đang chọn.
+  function mapRows(settings, info) {
+    const c = VGDRenderMaterials.common(settings);
+    const rows = [groupLabel('Ảnh vật liệu (PBR)')];
+    const pickAll = smallButton('Chọn bộ ảnh...', 'Chọn nhiều ảnh cùng lúc (màu, normal, nhám, kim loại, AO...): tự nhận ô theo tên file',
+                                () => el['rd-mat-files'].click());
+    pickAll.className = 'rd-reset';
+    pickAll.id = 'rd-mat-pickall';
+    rows.push(pickAll);
+    const list = document.createElement('ul');
+    list.className = 'rd-maps';
+    VGDRenderMaterials.MAP_SLOTS.forEach((slot) => {
+      const li = document.createElement('li');
+      li.dataset.slot = slot;
+      const name = document.createElement('span');
+      name.className = 'rd-map-name';
+      name.textContent = VGDRenderMaterials.MAP_LABELS[slot];
+      const state = document.createElement('span');
+      state.className = 'rd-map-state';
+      const id = c.maps[slot];
+      state.textContent = id ? (imgs.textures.has(id) ? 'có ảnh' : imgs.urls[id] || imgs.requested[id] ? 'đang tải' : 'thiếu ảnh')
+        : slot === 'color' && info.texture ? 'texture SketchUp' : 'chưa có';
+      li.appendChild(name);
+      li.appendChild(state);
+      li.appendChild(smallButton('Chọn', 'Chọn ảnh cho ô ' + VGDRenderMaterials.MAP_LABELS[slot], () => chooseMapFile(slot)));
+      if (id) li.appendChild(smallButton('Bỏ', 'Bỏ ảnh ở ô này', () => removeMap(slot)));
+      list.appendChild(li);
+    });
+    rows.push(list);
+    if (c.maps.normal) {
+      rows.push(fieldRow('normalScale', settings, info));
+      const dx = document.createElement('label');
+      dx.className = 'rd-check';
+      dx.title = 'Ảnh Normal xuất cho DirectX (tên thường có DX): đảo kênh xanh lá cho đúng chiều lồi lõm';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.dataset.field = 'normalDx';
+      box.checked = c.normalDx;
+      box.addEventListener('change', () => changeField('normalDx', box.checked, true));
+      dx.appendChild(box);
+      dx.appendChild(document.createTextNode(' Ảnh Normal kiểu DirectX'));
+      rows.push(dx);
+    }
+    rows.push(groupLabel('Trải ảnh'));
+    ['uvScale', 'uvRotate', 'uvOffsetX', 'uvOffsetY'].forEach((name) => rows.push(fieldRow(name, settings, info)));
+    if (!info.texture) rows.push(fieldRow('boxSize', settings, info));
+    return rows;
+  }
+
+  function materialItem(info) {
+    const li = document.createElement('li');
+    li.className = 'rd-item rd-mat-item';
+    li.dataset.key = info.key;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rd-item-name';
+    btn.setAttribute('aria-pressed', info.key === mats.selected ? 'true' : 'false');
+    const settings = effective(info.key);
+    btn.title = info.name + (settings ? ' · ' + VGDRenderMaterials.label(settings.template) : ' · chưa chỉnh');
+    const swatch = document.createElement('span');
+    swatch.className = 'rd-swatch' + (info.texture ? ' textured' : '');
+    swatch.style.background = info.color;
+    btn.appendChild(swatch);
+    btn.appendChild(document.createTextNode(info.name));
+    if (settings) {
+      const tag = document.createElement('span');
+      tag.className = 'rd-mat-tag';
+      tag.textContent = VGDRenderMaterials.label(settings.template);
+      btn.appendChild(tag);
+    }
+    btn.addEventListener('click', () => selectMaterial(info.key));
+    li.appendChild(btn);
+    return li;
+  }
+
+  function renderMaterials() {
+    if (!stage) return;
+    el['rd-mat-list'].replaceChildren(...mats.list.map(materialItem));
+    el['rd-mat-empty'].hidden = mats.list.length > 0;
+    el['rd-mat-empty'].textContent = mats.loaded ? 'Model chưa có vật liệu nào.' : 'Đang đọc danh sách...';
+    const info = mats.selected ? materialInfo(mats.selected) : null;
+    el['rd-mat-edit'].hidden = !info;
+    el['rd-mat-hint'].hidden = !!info;
+    if (!info) return;
+    const settings = effective(info.key);
+    el['rd-mat-writeback'].disabled = !canWriteBack(info.key);
+    const shown = JSON.stringify([info, settings, imgs.textures.size, Object.keys(imgs.urls).length]);
+    if (mats.shown === shown) return; // không vẽ lại bảng đang kéo
+    mats.shown = shown;
+    el['rd-mat-swatch'].className = 'rd-swatch' + (info.texture ? ' textured' : '');
+    el['rd-mat-swatch'].style.background = info.color;
+    el['rd-mat-name'].textContent = info.name;
+    el['rd-mat-template'].value = settings ? settings.template : '';
+    el['rd-mat-reset'].disabled = !settings;
+    el['rd-mat-fields'].replaceChildren(...(settings ? VGDRenderMaterials.TEMPLATES[settings.template].fields.map((name) => fieldRow(name, settings, info))
+      .concat(mapRows(settings, info)) : []));
+  }
+
+  function navSettingsChanged() {
+    writeJson(NAV_KEY, nav.settings());
+    renderer.toneMappingExposure = Math.pow(2, nav.state.exposure);
+    updateClipping();
+    syncPanel();
+    showSpeed();
+    dirty = true;
+  }
+
+  // Tốc độ vừa đổi (chuột phải + cuộn): hiện số giữa khung một lúc như D5.
+  function showSpeed() {
+    el['rd-speed-badge'].textContent = 'Tốc độ ' + nav.state.speed;
+    el['rd-speed-badge'].hidden = false;
+    clearTimeout(speedTimer);
+    speedTimer = setTimeout(() => { el['rd-speed-badge'].hidden = true; }, 900);
+  }
+
+  function formatValue(key, value) {
+    if (key === 'fov' || key === 'speed') return String(Math.round(value));
+    if (key === 'eye') return value.toFixed(2).replace('.', ',');
+    return value.toFixed(1).replace('.', ',');
+  }
+
+  function syncPanel() {
+    const values = { fov: camera.fov, exposure: nav.state.exposure, clip: nav.state.clip, speed: nav.state.speed, eye: nav.state.eye, mouse: nav.state.mouse };
+    Object.keys(values).forEach((key) => {
+      const range = stage.querySelector('#rd-' + key);
+      const num = stage.querySelector('#rd-' + key + '-num');
+      if (document.activeElement !== range) range.value = values[key];
+      if (document.activeElement !== num) num.value = formatValue(key, values[key]);
+    });
+    const walk = nav.state.mode === 'walk';
+    el['rd-nav-free'].setAttribute('aria-pressed', walk ? 'false' : 'true');
+    el['rd-nav-walk'].setAttribute('aria-pressed', walk ? 'true' : 'false');
+    el['rd-persp'].setAttribute('aria-pressed', nav.state.twoPoint ? 'false' : 'true');
+    el['rd-twopoint'].setAttribute('aria-pressed', nav.state.twoPoint ? 'true' : 'false');
+  }
+
+  // ---- Dò điểm trên model cho điều hướng (xoay quanh điểm, tiến về con trỏ, Đi bộ bám sàn và tường chặn).
+  function hitFirst(origin, dir, far) {
+    if (!modelRoot) return null;
+    raycaster.set(origin, dir);
+    raycaster.near = 0;
+    raycaster.far = far;
+    const hits = raycaster.intersectObject(modelRoot, true);
+    return hits.length ? hits[0] : null;
+  }
+
+  function pick(ndcX, ndcY) {
+    if (!modelRoot) return null;
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    raycaster.far = Infinity;
+    const hits = raycaster.intersectObject(modelRoot, true);
+    return hits.length ? hits[0].point : null;
+  }
+
+  // Sàn dưới chân: dò từ ngang đầu gối (bậc thấp hơn step thì bước lên) xuống tối đa 100 m.
+  function groundAt(feet, step) {
+    const origin = feet.clone();
+    origin.y += step;
+    const hit = hitFirst(origin, DOWN, step + 100);
+    return hit ? hit.point.y : null;
+  }
+
+  function blocked(from, dir, dist) {
+    return !!hitFirst(from, dir, dist);
+  }
+
+  // ---- Môi trường: mặt trời theo ngày giờ và vị trí (VGDRenderEnv). Thiết lập đang dùng = bản đang chỉnh hoặc bản Ruby.
+  function envSettings() {
+    return VGDRenderEnv.normalize(env.local || env.settings);
+  }
+
+  function applyEnv() {
+    if (!sun) return;
+    const settings = envSettings();
+    const r = VGDRenderEnv.resolveSun(settings, env.geo, env.sketchup);
+    const look = VGDRenderEnv.sunLook(r.elevation, settings.sun.intensity);
+    const skyLook = VGDRenderEnv.skyLook(settings.sky.mode);
+    env.sun = { elevation: r.elevation, azimuth: r.azimuth, month: r.month, day: r.day, hour: r.hour, follow: r.follow, look: look };
+    sunDir.fromArray(r.vector).normalize();
+    sun.color.setRGB(look.color[0], look.color[1], look.color[2]).convertSRGBToLinear();
+    sun.intensity = look.sun * skyLook.sun;
+    sun.visible = look.up && sun.intensity > 0;
+    sun.shadow.radius = skyLook.shadowRadius;
+    hemi.intensity = look.ambient * skyLook.ambient;
+    applySky(settings, look, skyLook);
+    applyFog(settings, look);
+    applyPost(settings);
+    fitShadow();
+    dirty = true;
+  }
+
+  function backgroundColor() {
+    return new THREE.Color(BACKGROUND).convertSRGBToLinear();
+  }
+
+  // Nền và môi trường (ánh sáng, phản chiếu) theo bầu trời đang chọn. HDRI chưa tải xong: tạm dùng Phòng chụp.
+  function applySky(settings, look, skyLook) {
+    const s = settings.sky;
+    let map = studioMap;
+    let bg = null;
+    let strength = look.env * skyLook.env * s.strength;
+    scene.environmentRotation.set(0, 0, 0);
+    scene.backgroundRotation.set(0, 0, 0);
+    sky.wanted = '';
+    if (skyLook.sky) {
+      sky.wanted = s.mode + '|' + sunDir.toArray().map((v) => v.toFixed(3)).join();
+      if (sky.rt && sky.key.split('|')[0] === s.mode) {
+        map = sky.rt.texture;
+        bg = sky.cube.texture;
+      }
+    } else if (s.mode === 'hdri') {
+      const tex = hdriTexture(s.hdri);
+      if (tex) {
+        map = tex;
+        bg = tex;
+        strength = s.strength; // HDRI đã có sáng tối riêng: không theo giờ
+        const rot = s.rotation * Math.PI / 180;
+        scene.environmentRotation.set(0, rot, 0);
+        scene.backgroundRotation.set(0, rot, 0);
+      }
+    }
+    scene.environment = map;
+    scene.environmentIntensity = strength;
+    scene.background = bg && s.background ? bg : backgroundColor();
+    scene.backgroundIntensity = s.mode === 'hdri' ? s.strength : 1;
+  }
+
+  // Dựng lại bầu trời vật lý khi cần (gọi trong vòng vẽ, không dựng nhiều lần trong một khung).
+  function updateSkyMaps() {
+    if (!sky.wanted || sky.wanted === sky.key) return;
+    const settings = envSettings();
+    const params = VGDRenderEnv.skyLook(settings.sky.mode).sky;
+    if (!params) return;
+    if (!sky.mesh) {
+      sky.mesh = new THREE.Sky();
+      sky.mesh.scale.setScalar(400);
+      sky.scene = new THREE.Scene();
+      sky.scene.add(sky.mesh);
+      sky.cube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType });
+      sky.camera = new THREE.CubeCamera(1, 1000, sky.cube);
+    }
+    const u = sky.mesh.material.uniforms;
+    Object.keys(params).forEach((key) => { if (u[key]) u[key].value = params[key]; });
+    u.sunPosition.value.copy(sunDir);
+    sky.camera.update(renderer, sky.scene);
+    const old = sky.rt;
+    sky.rt = pmrem.fromCubemap(sky.cube.texture);
+    if (old) old.dispose();
+    sky.key = sky.wanted;
+    applyEnv();
+  }
+
+  // ---- Hậu kỳ: AO (GTAOPass) và tỏa sáng (UnrealBloomPass), tông màu và sRGB làm ở OutputPass cuối.
+  function postOn(settings) {
+    return !!(quality && quality.effects && (['ao', 'bloom', 'ssr', 'smaa', 'dof', 'vignette'].some((key) => settings[key].on) ||
+      VGDRenderEnv.gradeOn(settings.grade)));
+  }
+
+  function ensurePost() {
+    if (post.composer) return;
+    const size = renderer.getSize(new THREE.Vector2());
+    // 4 mẫu khử răng cưa như khi vẽ thẳng (antialias), không thì bật hậu kỳ là cạnh bị răng cưa.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    post.composer = new THREE.EffectComposer(renderer, target);
+    post.composer.setPixelRatio(renderer.getPixelRatio());
+    post.composer.setSize(size.x, size.y);
+    post.render = new THREE.RenderPass(scene, camera);
+    post.gtao = new THREE.GTAOPass(scene, camera, size.x, size.y);
+    post.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.3, 0.4, 0.85);
+    post.output = new THREE.OutputPass();
+    [post.render, post.gtao, post.bloom, post.output].forEach((pass) => post.composer.addPass(pass));
+    post.composer.setSize(size.x, size.y); // đặt cỡ cho các lượt vừa thêm
+  }
+
+  function applyPost(settings) {
+    // Đã có bộ hậu kỳ thì luôn cập nhật từng lượt (kể cả khi vừa tắt hết), để lần bật lại không còn lượt cũ đang bật.
+    if (!camera || (!postOn(settings) && !post.composer)) return;
+    ensurePost();
+    post.gtao.enabled = settings.ao.on;
+    post.gtao.blendIntensity = settings.ao.intensity;
+    post.gtao.updateGtaoMaterial({ radius: settings.ao.radius });
+    post.bloom.enabled = settings.bloom.on;
+    post.bloom.strength = settings.bloom.strength;
+    post.bloom.threshold = settings.bloom.threshold;
+    post.bloom.radius = settings.bloom.radius;
+    const size = renderer.getSize(new THREE.Vector2());
+    const ratio = renderer.getPixelRatio();
+    let added = false;
+    const make = (key, on, create) => { // lượt nặng chỉ tạo khi lần đầu bật
+      if (on && !post[key]) {
+        post[key] = create();
+        added = true;
+      }
+      if (post[key]) post[key].enabled = on;
+      return post[key];
+    };
+    const ssr = make('ssr', settings.ssr.on, () => {
+      const pass = new THREE.SSRPass({ renderer: renderer, scene: scene, camera: camera, width: size.x * ratio, height: size.y * ratio, selects: post.ssrSelects });
+      pass.beautyRenderTarget.depthTexture.type = THREE.UnsignedIntType; // 16 bit không đủ cho mặt cắt 0,05 đến 5000 m
+      return pass;
+    });
+    if (ssr) {
+      ssr.opacity = settings.ssr.opacity;
+      ssr.maxDistance = settings.ssr.distance;
+      ssr.thickness = settings.ssr.thickness;
+    }
+    post.render.enabled = !settings.ssr.on; // SSR tự vẽ cảnh
+    const dof = make('dof', settings.dof.on, () => new THREE.BokehPass(scene, camera, {}));
+    if (dof) { // nhòe = (khoảng lấy nét - độ sâu) × aperture, tối đa maxblur (tỉ lệ khung)
+      dof.uniforms.focus.value = settings.dof.focus;
+      dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE;
+      dof.uniforms.maxblur.value = DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1];
+    }
+    const vignette = make('vignette', settings.vignette.on, () => new THREE.ShaderPass(VIGNETTE_SHADER));
+    if (vignette) {
+      vignette.uniforms.darkness.value = settings.vignette.darkness;
+      vignette.uniforms.offset.value = settings.vignette.offset;
+    }
+    const grade = make('grade', VGDRenderEnv.gradeOn(settings.grade), () => new THREE.ShaderPass(GRADE_SHADER));
+    if (grade) Object.keys(settings.grade).forEach((key) => { grade.uniforms[key].value = settings.grade[key]; });
+    make('smaa', settings.smaa.on, () => new THREE.SMAAPass());
+    // Thứ tự cố định; tối viền và SMAA sau OutputPass (làm trên màu đã ra màn hình).
+    post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.grade, post.vignette, post.smaa].filter(Boolean);
+    if (added) post.composer.setSize(size.x, size.y); // đặt cỡ cho lượt vừa tạo
+  }
+
+  // Lấy nét theo vật ở giữa khung: khoảng cách theo hướng nhìn (như độ sâu BokehPass dùng), không phải theo tia.
+  function focusCenter() {
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    raycaster.near = 0;
+    raycaster.far = Infinity;
+    const hit = modelRoot ? raycaster.intersectObject(modelRoot, true)[0] : null;
+    if (!hit) {
+      setMsg('Giữa khung không có vật nào để lấy nét.');
+      return;
+    }
+    changeEnv('dof', 'focus', hit.point.clone().sub(camera.position).dot(dir), true);
+  }
+
+  // SSRPass chỉ đọc thông số máy ảnh lúc tạo / đổi cỡ: chép lại trước mỗi lần vẽ (góc nhìn, mặt cắt gần, 2 điểm tụ đổi được).
+  // Mặt phản chiếu chọn lại mỗi lần (vật liệu đổi được bất cứ lúc nào).
+  function prepareSsr() {
+    const u = post.ssr.ssrMaterial.uniforms;
+    u.cameraNear.value = camera.near;
+    u.cameraFar.value = camera.far;
+    u.cameraProjectionMatrix.value.copy(camera.projectionMatrix);
+    u.cameraInverseProjectionMatrix.value.copy(camera.projectionMatrixInverse);
+    post.ssrSelects.length = 0;
+    if (!modelRoot) return;
+    modelRoot.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      if ([].concat(obj.material).some((m) => m && (m.roughness < SSR_ROUGHNESS || m.metalness > 0.5))) post.ssrSelects.push(obj);
+    });
+  }
+
+  function draw() {
+    const settings = envSettings();
+    if (postOn(settings)) {
+      if (!post.composer) applyPost(settings);
+      if (post.ssr && post.ssr.enabled) prepareSsr();
+      if (post.grade && post.grade.enabled) {
+        const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+        post.grade.uniforms.texel.value.set(1 / buffer.x, 1 / buffer.y);
+      }
+      post.composer.render();
+    } else renderer.render(scene, camera);
+  }
+
+  function postDebug() {
+    const on = postOn(envSettings());
+    return { on: on, created: !!post.composer, effects: !!(quality && quality.effects),
+      ao: post.gtao ? { enabled: post.gtao.enabled, intensity: post.gtao.blendIntensity, radius: post.gtao.gtaoMaterial.uniforms.radius.value } : null,
+      bloom: post.bloom ? { enabled: post.bloom.enabled, strength: post.bloom.strength, threshold: post.bloom.threshold, radius: post.bloom.radius } : null,
+      ssr: post.ssr ? { enabled: post.ssr.enabled, opacity: post.ssr.opacity, maxDistance: post.ssr.maxDistance, thickness: post.ssr.thickness,
+        selects: post.ssrSelects.length, renderPass: post.render.enabled } : null,
+      smaa: post.smaa ? { enabled: post.smaa.enabled, last: post.composer.passes[post.composer.passes.length - 1] === post.smaa } : null,
+      grade: post.grade ? { enabled: post.grade.enabled, contrast: post.grade.uniforms.contrast.value, saturation: post.grade.uniforms.saturation.value,
+        temperature: post.grade.uniforms.temperature.value, sharpen: post.grade.uniforms.sharpen.value,
+        afterOutput: post.composer.passes.indexOf(post.grade) > post.composer.passes.indexOf(post.output) } : null,
+      dof: post.dof ? { enabled: post.dof.enabled, focus: post.dof.uniforms.focus.value, aperture: post.dof.uniforms.aperture.value,
+        maxblur: post.dof.uniforms.maxblur.value } : null,
+      vignette: post.vignette ? { enabled: post.vignette.enabled, darkness: post.vignette.uniforms.darkness.value, offset: post.vignette.uniforms.offset.value,
+        afterOutput: post.composer.passes.indexOf(post.vignette) > post.composer.passes.indexOf(post.output) } : null,
+      passes: post.composer ? post.composer.passes.length : 0 };
+  }
+
+  // ---- Xuất ảnh (tab Xuất): vẽ lại góc đang xem ở cỡ lớn, từng mảnh (setViewOffset), mỗi mảnh cộng dồn nhiều khung lệch
+  // dưới điểm ảnh (khử răng cưa), ghép vào một canvas rồi gửi Ruby ghi file từng đoạn (chờ Ruby trả lời mới gửi đoạn kế).
+  function outSettings() {
+    return VGDRenderOutput.normalize(readJson(OUT_KEY));
+  }
+
+  function outSize() {
+    return VGDRenderOutput.dimensions(outSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+  }
+
+  function outTile() {
+    return out.tile || VGDRenderOutput.TILE;
+  }
+
+  function renderOut() {
+    const s = outSettings();
+    const busy = !!out.job;
+    OUT_SELECTS.forEach((key) => {
+      el['rd-out-' + key].value = String(s[key]);
+      el['rd-out-' + key].disabled = busy;
+    });
+    VGDRenderOutput.CHANNELS.forEach((c) => {
+      el['rd-out-ch-' + c.id].setAttribute('aria-checked', s.channels.indexOf(c.id) >= 0 ? 'true' : 'false');
+      el['rd-out-ch-' + c.id].disabled = busy;
+    });
+    const d = outSize();
+    const n = VGDRenderOutput.tiles(d.width, d.height, outTile()).length;
+    el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') +
+      (s.channels.length ? ', kèm ' + s.channels.length + ' ảnh kênh' : '') + '.';
+    el['rd-out-image'].disabled = busy || !modelRoot;
+    const v = videoSize();
+    const path = VGDRenderOutput.videoPath(videoCams(s, v), s.seconds, s.fps);
+    el['rd-out-vinfo'].textContent = v.width + ' × ' + v.height + ', ' + (path ? Math.round(path.duration) + ' giây, ' + path.frames + ' khung.' :
+      (s.source === 'pages' ? 'Cần ít nhất 2 Scene SketchUp có lưu camera.' : 'Cần ít nhất 2 góc nhìn đã lưu (cột trái).'));
+    el['rd-out-video'].disabled = busy || !modelRoot || !path;
+    const p = VGDRenderOutput.panoramaSize(s);
+    el['rd-out-pinfo'].textContent = p.width + ' × ' + p.height + ' (2:1), ' + s.format.toUpperCase() + ', quanh vị trí máy ảnh, không kèm hậu kỳ.';
+    el['rd-out-pano'].disabled = busy || !modelRoot;
+    el['rd-out-run'].hidden = !busy;
+    renderTimeline(s);
+  }
+
+  // Dải góc nhìn của chế độ Video: các góc camera bay qua theo thứ tự (góc đã lưu hoặc Scene có camera); bấm để nhảy tới.
+  function renderTimeline(s) {
+    const items = s.source === 'pages' ? views.pages.filter((p) => p.camera).map((p) => [p.name, () => goToPage(p)]) :
+      views.saved.map((v) => [v.name, () => goToView(v)]);
+    el['rd-out-timeline'].replaceChildren(...items.map((item) => {
+      const li = document.createElement('li');
+      li.appendChild(button(item[0], 'Nhảy tới góc này', item[1], 'rd-out-shot'));
+      return li;
+    }));
+  }
+
+  function videoSize() {
+    return VGDRenderOutput.videoDimensions(outSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+  }
+
+  // Các góc của video theo thứ tự: góc nhìn đã lưu, hoặc Scene SketchUp có camera (góc nhìn đổi theo tỉ lệ video).
+  function videoCams(s, size) {
+    if (s.source === 'pages') {
+      return views.pages.filter((p) => p.camera).map((p) => ({ eye: p.camera.eye, target: p.camera.target,
+        fov: verticalFov(p.camera, size.width / size.height) }));
+    }
+    return views.saved.map((v) => ({ eye: v.eye, target: v.target, fov: v.fov }));
+  }
+
+  function setOutProgress(text) {
+    el['rd-out-progress'].textContent = text;
+  }
+
+  function startImage() {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = outSettings();
+    const d = outSize();
+    out.job = { kind: 'image', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null };
+    setOutProgress('Chọn nơi lưu...');
+    renderOut();
+    hooks.outBegin({ kind: 'image', format: s.format, width: d.width, height: d.height });
+  }
+
+  // Video: hỏi trước máy có mã hóa được H.264 ở cỡ này không (WebCodecs, SketchUp 2024 trở lên), rồi mới hỏi nơi lưu.
+  function startVideo() {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = outSettings();
+    const d = videoSize();
+    const path = VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
+    if (!path) return;
+    const job = { kind: 'video', settings: s, width: d.width, height: d.height, path: path, cancelled: false, ack: null, fail: null };
+    const spec = { width: d.width, height: d.height, fps: s.fps, bps: VGDRenderOutput.bitrate(d.width, d.height, s.fps) };
+    out.job = job;
+    setOutProgress('Đang dò bộ mã hóa video...');
+    renderOut();
+    Promise.resolve(hooks.h264Attempts ? hooks.h264Attempts(spec) : []).then((attempts) => {
+      if (out.job !== job || job.cancelled) return;
+      if (!attempts.length) {
+        endOut('Máy này không mã hóa được video H.264 ở ' + d.width + ' × ' + d.height + ', ' + s.fps + ' khung/giây' +
+          (typeof window.VideoEncoder === 'function' ? '. Hãy chọn cỡ nhỏ hơn hoặc ít khung / giây hơn.' : ' (cần SketchUp 2024 trở lên).'), true);
+        return;
+      }
+      job.attempts = attempts;
+      job.spec = spec;
+      setOutProgress('Chọn nơi lưu...');
+      hooks.outBegin({ kind: 'video', format: 'mp4', width: d.width, height: d.height });
+    }, (error) => endOut('Không dò được bộ mã hóa video: ' + (error && error.message ? error.message : error), true));
+  }
+
+  function startPanorama() {
+    if (out.job || !modelRoot || !hooks.outBegin) return;
+    const s = outSettings();
+    const d = VGDRenderOutput.panoramaSize(s);
+    out.job = { kind: 'panorama', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null };
+    setOutProgress('Chọn nơi lưu...');
+    renderOut();
+    hooks.outBegin({ kind: 'panorama', format: s.format, width: d.width, height: d.height });
+  }
+
+  // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
+  function outReady(data) {
+    const job = out.job;
+    if (!job) return;
+    if (!data || !data.ok) {
+      endOut(data && data.error ? data.error : '', !!(data && data.error));
+      return;
+    }
+    if (job.kind === 'video') {
+      renderVideo(job)
+        .then((bytes) => blobBase64(new Blob([bytes], { type: 'video/mp4' })))
+        .then((b64) => sendOut(job, '', 'mp4', b64))
+        .then(() => { if (hooks.outEnd) hooks.outEnd(); })
+        .catch((error) => {
+          if (job.cancelled) return;
+          if (hooks.outCancel) hooks.outCancel();
+          endOut('Xuất video thất bại: ' + (error && error.message ? error.message : error), true);
+        });
+      return;
+    }
+    job.format = data.format === 'jpg' ? 'jpg' : 'png';
+    if (job.kind === 'panorama') {
+      renderPanorama(job)
+        .then((canvas) => canvasBase64(canvas, job.format))
+        .then((b64) => sendOut(job, '', job.format, b64))
+        .then(() => { if (hooks.outEnd) hooks.outEnd(); })
+        .catch((error) => {
+          if (job.cancelled) return;
+          if (hooks.outCancel) hooks.outCancel();
+          endOut('Xuất ảnh 360° thất bại: ' + (error && error.message ? error.message : error), true);
+        });
+      return;
+    }
+    // Ảnh chính rồi từng ảnh kênh (PNG, tên thêm đuôi key); mỗi ảnh vẽ xong gửi luôn để không giữ nhiều ảnh lớn.
+    const layers = [null].concat(job.settings.channels.map((id) => VGDRenderOutput.channel(id)));
+    layers.reduce((chain, layer) => chain
+      .then(() => renderImage(job, layer))
+      .then((canvas) => canvasBase64(canvas, layer ? 'png' : job.format))
+      .then((b64) => sendOut(job, layer ? layer.key : '', layer ? 'png' : job.format, b64)), Promise.resolve())
+      .then(() => { if (hooks.outEnd) hooks.outEnd(); })
+      .catch((error) => {
+        if (job.cancelled) return;
+        if (hooks.outCancel) hooks.outCancel();
+        endOut('Xuất ảnh thất bại: ' + (error && error.message ? error.message : error), true);
+      });
+  }
+
+  function endOut(message, isError) {
+    out.job = null;
+    renderOut();
+    if (message) setMsg(message, isError);
+    dirty = true;
+  }
+
+  function cancelOut(message) {
+    const job = out.job;
+    if (!job) return;
+    job.cancelled = true;
+    if (job.fail) job.fail(new Error('cancelled'));
+    if (hooks.outCancel) hooks.outCancel();
+    endOut(message || '');
+  }
+
+  function canvasBase64(canvas, format) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) reject(new Error('trình duyệt không mã hóa được ảnh cỡ này'));
+        else resolve(blob);
+      }, format === 'jpg' ? 'image/jpeg' : 'image/png', 0.92);
+    }).then(blobBase64);
+  }
+
+  function blobBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('không đọc được dữ liệu đã dựng'));
+      reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // Gửi một file từng đoạn; mỗi đoạn chờ Ruby trả lời (onOutAck) rồi mới gửi đoạn kế.
+  function sendOut(job, key, ext, b64) {
+    const parts = VGDRenderOutput.chunks(b64, OUT_CHUNK);
+    return parts.reduce((chain, part, i) => chain.then(() => new Promise((resolve, reject) => {
+      if (job.cancelled) {
+        reject(new Error('cancelled'));
+        return;
+      }
+      job.ack = resolve;
+      job.fail = reject;
+      setOutProgress('Đang ghi file' + (parts.length > 1 ? ' ' + Math.round(100 * i / parts.length) + '%' : '') + '...');
+      hooks.outPart({ key: key, ext: ext, index: i, data: part, done: i === parts.length - 1 });
+    })), Promise.resolve());
+  }
+
+  // Mở một lần vẽ cỡ job.width × job.height (ảnh, ảnh kênh, video): cỡ khung vẽ, máy ảnh, hậu kỳ đổi tạm, close() trả lại.
+  // Hậu kỳ: mỗi mảnh vẽ thêm lề rồi bỏ (hiệu ứng lấy điểm bên cạnh không lộ đường nối); độ nhòe DOF nhân theo tỉ lệ cả
+  // ảnh / mảnh, tối viền tính theo vị trí trong cả ảnh. channel: ảnh kênh, một khung (màu vùng phải phẳng).
+  function openSession(job, channel) {
+    const W = job.width;
+    const H = job.height;
+    const settings = envSettings();
+    const usePost = postOn(settings);
+    if (usePost && !post.composer) applyPost(settings);
+    const layer = channel ? channelLayer(channel.id) : { margin: usePost ? VGDRenderOutput.MARGIN : 0, paint: draw };
+    const view = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null;
+    const saved = { ratio: renderer.getPixelRatio(), aspect: camera.aspect, view: view, pose: job.kind === 'video' ? currentView() : null };
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ses = { W: W, H: H, layer: layer, canvas: canvas, ctx: canvas.getContext('2d'), started: performance.now(), shift: 0,
+      tiles: VGDRenderOutput.tiles(W, H, outTile()), jit: channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples) };
+    // Dời ống kính của góc 2 điểm tụ (đọc từ máy ảnh trước khi vẽ mảnh; video gọi lại sau mỗi lần đổi góc).
+    ses.aim = () => {
+      const v = camera.view && camera.view.enabled ? camera.view : null;
+      ses.shift = v ? v.offsetY / v.fullHeight * H : 0;
+    };
+    ses.tile = (i) => drawTile(ses.tiles[i], W, H, ses.shift, ses.jit, settings, ses.ctx, layer);
+    ses.frame = () => ses.tiles.forEach((t, i) => ses.tile(i));
+    ses.close = () => {
+      if (layer.stop) layer.stop();
+      camera.aspect = saved.aspect;
+      if (saved.view) camera.setViewOffset(saved.view.fullWidth, saved.view.fullHeight, saved.view.offsetX, saved.view.offsetY, saved.view.width, saved.view.height);
+      else camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(saved.ratio);
+      if (post.composer) post.composer.setPixelRatio(saved.ratio);
+      if (post.vignette) {
+        post.vignette.uniforms.uvOffset.value.set(0, 0);
+        post.vignette.uniforms.uvScale.value.set(1, 1);
+      }
+      out.rendering = false;
+      setLoading('');
+      resize();
+      applyPost(envSettings()); // trả độ nhòe DOF về như khung xem
+      if (saved.pose) applyCamera(saved.pose.eye, saved.pose.target, saved.pose.fov, null);
+    };
+    ses.aim();
+    out.rendering = true;
+    setLoading(job.kind === 'video' ? 'Đang xuất video...' : 'Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
+    renderer.setPixelRatio(1);
+    if (post.composer) post.composer.setPixelRatio(1);
+    if (layer.start) layer.start();
+    return ses;
+  }
+
+  function renderImage(job, channel) {
+    const ses = openSession(job, channel);
+    const title = channel ? channel.label : 'ảnh';
+    const n = ses.tiles.length;
+    let i = 0;
+    return new Promise((resolve, reject) => {
+      const step = () => {
+        if (job.cancelled) {
+          ses.close();
+          reject(new Error('cancelled'));
+          return;
+        }
+        if (i >= n) {
+          ses.close();
+          out.last = { kind: job.kind, channel: channel ? channel.id : null, width: ses.W, height: ses.H, tiles: n, samples: ses.jit.length,
+            margin: ses.layer.margin, ms: Math.round(performance.now() - ses.started) };
+          resolve(ses.canvas);
+          return;
+        }
+        try {
+          ses.tile(i);
+        } catch (error) {
+          ses.close();
+          reject(error);
+          return;
+        }
+        i += 1;
+        setOutProgress('Đang vẽ ' + title + ': mảnh ' + i + ' / ' + n + (ses.jit.length > 1 ? ' (' + ses.jit.length + ' khung mỗi mảnh)' : '') + '...');
+        setTimeout(step, 0); // nhường để chữ tiến độ và nút Hủy còn chạy
+      };
+      setOutProgress('Đang vẽ ' + title + '...');
+      setTimeout(step, 0);
+    });
+  }
+
+  // ---- Ảnh 360° (equirect 2:1): chụp 6 mặt khối lập phương quanh máy ảnh (CubeCamera, giữ HDR), rồi trải ra từng mảnh
+  // bằng một shader phủ cả khung (tông màu và hệ màu như khung xem). Giữa ảnh là hướng máy ảnh đang nhìn, trên là trời.
+  // Không có hậu kỳ: các hiệu ứng tính trên ảnh phẳng, ghép 6 mặt sẽ lộ đường nối.
+  const PANO_VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const PANO_FRAGMENT = [
+    'uniform samplerCube tCube;',
+    'uniform float yaw;',
+    'uniform vec2 uvOffset;',
+    'uniform vec2 uvScale;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vec2 uv = uvOffset + vUv * uvScale;',
+    '  float lon = yaw - (uv.x - 0.5) * 6.283185307;',
+    '  float lat = (uv.y - 0.5) * 3.141592654;',
+    '  vec3 dir = vec3(-sin(lon) * cos(lat), sin(lat), -cos(lon) * cos(lat));',
+    '  gl_FragColor = vec4(textureCube(tCube, dir).rgb, 1.0);',
+    '  #include <tonemapping_fragment>',
+    '  #include <colorspace_fragment>',
+    '}'
+  ].join('\n');
+
+  function renderPanorama(job) {
+    const W = job.width;
+    const H = job.height;
+    const face = VGDRenderOutput.cubeFace(W, renderer.capabilities.maxCubemapSize);
+    const tiles = VGDRenderOutput.tiles(W, H, outTile());
+    const started = performance.now();
+    const ratio = renderer.getPixelRatio();
+    const cube = new THREE.WebGLCubeRenderTarget(face, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter });
+    const eye = new THREE.CubeCamera(camera.near, camera.far, cube);
+    const look = camera.getWorldDirection(new THREE.Vector3());
+    const material = new THREE.ShaderMaterial({
+      uniforms: { tCube: { value: cube.texture }, yaw: { value: Math.atan2(-look.x, -look.z) },
+        uvOffset: { value: new THREE.Vector2(0, 0) }, uvScale: { value: new THREE.Vector2(1, 1) } },
+      vertexShader: PANO_VERTEX, fragmentShader: PANO_FRAGMENT, depthTest: false, depthWrite: false
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    quad.frustumCulled = false;
+    const flat = new THREE.Scene();
+    flat.add(quad);
+    const flatCamera = new THREE.Camera();
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const gl = renderer.getContext();
+    const close = () => {
+      cube.dispose();
+      material.dispose();
+      quad.geometry.dispose();
+      renderer.setPixelRatio(ratio);
+      out.rendering = false;
+      setLoading('');
+      resize();
+    };
+    out.rendering = true;
+    setLoading('Đang xuất ảnh 360°...');
+    renderer.setPixelRatio(1);
+    let i = -1; // -1: chụp 6 mặt; 0..: trải từng mảnh
+    return new Promise((resolve, reject) => {
+      const step = () => {
+        if (job.cancelled) {
+          close();
+          reject(new Error('cancelled'));
+          return;
+        }
+        if (i >= tiles.length) {
+          close();
+          out.last = { kind: 'panorama', width: W, height: H, face: face, tiles: tiles.length, ms: Math.round(performance.now() - started) };
+          resolve(canvas);
+          return;
+        }
+        try {
+          if (i < 0) {
+            camera.getWorldPosition(eye.position);
+            eye.update(renderer, scene);
+          } else {
+            const t = tiles[i];
+            const uv = VGDRenderOutput.tileUv(t, 0, W, H);
+            material.uniforms.uvOffset.value.fromArray(uv.offset);
+            material.uniforms.uvScale.value.fromArray(uv.scale);
+            renderer.setSize(t.w, t.h, false);
+            renderer.setRenderTarget(null);
+            renderer.render(flat, flatCamera);
+            const px = new Uint8Array(t.w * t.h * 4);
+            gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            const image = ctx.createImageData(t.w, t.h);
+            for (let r = 0; r < t.h; r++) image.data.set(px.subarray((t.h - 1 - r) * t.w * 4, (t.h - r) * t.w * 4), r * t.w * 4);
+            for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
+            ctx.putImageData(image, t.x, t.y);
+          }
+        } catch (error) {
+          close();
+          reject(error);
+          return;
+        }
+        i += 1;
+        setOutProgress(i === 0 ? 'Đang trải ảnh 360°...' : 'Đang trải ảnh 360°: mảnh ' + i + ' / ' + tiles.length + '...');
+        setTimeout(step, 0);
+      };
+      setOutProgress('Đang chụp 6 mặt quanh máy ảnh...');
+      setTimeout(step, 0);
+    });
+  }
+
+  // Video: vẽ từng khung theo đường bay (job.path) rồi mã hóa H.264 (WebCodecs), ghép MP4. Cách mã hóa đầu báo lỗi thì thử
+  // cách kế (như video của Sơ đồ lắp ráp). Trả về Promise các byte MP4.
+  function renderVideo(job) {
+    const attempt = (index) => encodeVideo(job, job.attempts[index]).catch((error) => {
+      if (job.cancelled || index + 1 >= job.attempts.length) throw error;
+      return attempt(index + 1);
+    });
+    return attempt(0).then((result) => {
+      const mux = hooks.muxMp4(job.spec, result);
+      out.last = Object.assign(out.last || {}, { bytes: mux.bytes.length, avcFormat: mux.avcFormat });
+      return mux.bytes;
+    });
+  }
+
+  function encodeVideo(job, choice) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let description = null;
+      let failure = null;
+      const encoder = new window.VideoEncoder({
+        output: (chunk, meta) => {
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          chunks.push({ data: data, time: chunk.timestamp, key: chunk.type === 'key' });
+          if (!description && meta && meta.decoderConfig && meta.decoderConfig.description) {
+            description = new Uint8Array(meta.decoderConfig.description.slice ? meta.decoderConfig.description.slice(0) : meta.decoderConfig.description);
+          }
+        },
+        error: (error) => { failure = error; }
+      });
+      try {
+        encoder.configure(choice.config);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      const ses = openSession(job, null);
+      const fps = job.settings.fps;
+      const total = job.path.frames;
+      const frameMicro = Math.round(1e6 / fps);
+      let i = 0;
+      const fail = (error) => {
+        try { encoder.close(); } catch (e) { /* đã đóng */ }
+        ses.close();
+        reject(error);
+      };
+      const step = () => {
+        if (job.cancelled) return fail(new Error('cancelled'));
+        if (failure) return fail(failure);
+        if (encoder.encodeQueueSize > 4) { // bộ mã hóa chưa theo kịp: chờ, đừng dồn khung
+          setTimeout(step, 4);
+          return undefined;
+        }
+        if (i >= total) {
+          ses.close();
+          encoder.flush().then(() => {
+            if (failure) throw failure;
+            encoder.close();
+            out.last = { kind: 'video', width: ses.W, height: ses.H, frames: total, fps: fps, codec: choice.config.codec,
+              samples: ses.jit.length, chunks: chunks.length, ms: Math.round(performance.now() - ses.started) };
+            resolve({ chunks: chunks, description: description, frameMicro: frameMicro });
+          }).catch((error) => {
+            try { encoder.close(); } catch (e) { /* đã đóng */ }
+            reject(error);
+          });
+          return undefined;
+        }
+        try {
+          const pose = job.path.at(i);
+          camera.fov = THREE.MathUtils.clamp(pose.fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
+          nav.lookAt(new THREE.Vector3().fromArray(pose.eye), new THREE.Vector3().fromArray(pose.target));
+          ses.aim();
+          ses.frame();
+          const frame = new window.VideoFrame(ses.canvas, { timestamp: Math.round(i * 1e6 / fps), duration: frameMicro });
+          encoder.encode(frame, { keyFrame: i % (2 * fps) === 0 });
+          frame.close();
+        } catch (error) {
+          return fail(error);
+        }
+        i += 1;
+        setOutProgress('Đang dựng video: khung ' + i + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ')...');
+        setTimeout(step, 0);
+        return undefined;
+      };
+      setOutProgress('Đang dựng video...');
+      setTimeout(step, 0);
+    });
+  }
+
+  // layer: { margin, paint, target? } (target: vẽ vào đích riêng không khử răng cưa rồi đọc từ đó).
+  function drawTile(t, W, H, shift, jit, settings, ctx, layer) {
+    const margin = layer.margin;
+    const tw = t.w + 2 * margin;
+    const th = t.h + 2 * margin;
+    renderer.setSize(tw, th, false);
+    if (post.composer) post.composer.setSize(tw, th);
+    if (layer.target) layer.target.setSize(tw, th);
+    if (layer.paint === draw && post.dof && post.dof.enabled) {
+      const k = W / tw;
+      post.dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE * k;
+      post.dof.uniforms.maxblur.value = (DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1]) * k;
+    }
+    if (post.vignette) {
+      const uv = VGDRenderOutput.tileUv(t, margin, W, H);
+      post.vignette.uniforms.uvOffset.value.fromArray(uv.offset);
+      post.vignette.uniforms.uvScale.value.fromArray(uv.scale);
+    }
+    const gl = renderer.getContext();
+    const px = new Uint8Array(tw * th * 4);
+    const sum = jit.length > 1 ? new Uint16Array(t.w * t.h * 4) : null;
+    const image = ctx.createImageData(t.w, t.h);
+    jit.forEach((j) => {
+      camera.setViewOffset(W, H, t.x - margin + j[0], t.y - margin + shift + j[1], tw, th);
+      camera.updateProjectionMatrix();
+      if (layer.target) {
+        renderer.setRenderTarget(layer.target);
+        layer.paint();
+        renderer.readRenderTargetPixels(layer.target, 0, 0, tw, th, px);
+        renderer.setRenderTarget(null);
+      } else {
+        layer.paint();
+        renderer.setRenderTarget(null);
+        gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      }
+      for (let r = 0; r < t.h; r++) { // readPixels đọc từ dưới lên; bỏ lề
+        const src = ((th - 1 - margin - r) * tw + margin) * 4;
+        const dst = r * t.w * 4;
+        if (sum) for (let k = 0; k < t.w * 4; k++) sum[dst + k] += px[src + k];
+        else image.data.set(px.subarray(src, src + t.w * 4), dst);
+      }
+    });
+    if (sum) for (let k = 0; k < sum.length; k++) image.data[k] = Math.round(sum[k] / jit.length);
+    for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
+    ctx.putImageData(image, t.x, t.y);
+  }
+
+  // ---- Ảnh kênh. AO: lượt GTAO của hậu kỳ, chỉ ra phần che khuất (đã khử nhiễu). Độ sâu, vùng vật liệu, vùng đối tượng:
+  // tạm thay vật liệu của model bằng shader màu phẳng (không ánh sáng, không tông màu), vẽ riêng model lên nền đen vào
+  // đích không khử răng cưa, xong trả vật liệu cũ.
+  const FLAT_VERTEX = [
+    'uniform vec3 idColor;',
+    'varying vec3 vColor;',
+    'varying float vDepth;',
+    'void main() {',
+    '  vec4 p = vec4(position, 1.0);',
+    '#ifdef USE_INSTANCING',
+    '  p = instanceMatrix * p;',
+    '#endif',
+    '  vColor = idColor;',
+    '#ifdef USE_INSTANCING_COLOR',
+    '  vColor = instanceColor;',
+    '#endif',
+    '  vec4 mv = modelViewMatrix * p;',
+    '  vDepth = -mv.z;',
+    '  gl_Position = projectionMatrix * mv;',
+    '}'
+  ].join('\n');
+  const FLAT_FRAGMENT = [
+    'uniform float depthMode;',
+    'uniform float nearDepth;',
+    'uniform float farDepth;',
+    'varying vec3 vColor;',
+    'varying float vDepth;',
+    'void main() {',
+    '  float d = clamp((farDepth - vDepth) / max(farDepth - nearDepth, 1e-6), 0.0, 1.0);', // trắng gần, đen xa
+    '  gl_FragColor = vec4(depthMode > 0.5 ? vec3(d) : vColor, 1.0);',
+    '}'
+  ].join('\n');
+
+  function channelLayer(id) {
+    if (id === 'ao') {
+      ensurePost();
+      return {
+        margin: VGDRenderOutput.MARGIN,
+        start: () => {
+          post.composer.passes = [post.render, post.gtao];
+          post.render.enabled = true;
+          post.gtao.enabled = true;
+          post.gtao.output = THREE.GTAOPass.OUTPUT.Denoise;
+        },
+        paint: () => post.composer.render(),
+        stop: () => {
+          post.gtao.output = THREE.GTAOPass.OUTPUT.Default;
+          applyPost(envSettings()); // các lượt về như khung xem trước khi trả cỡ khung
+        }
+      };
+    }
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    const swaps = [];
+    const clear = { color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+    return {
+      margin: 0,
+      target: target,
+      start: () => swaps.push.apply(swaps, flatMaterials(id)),
+      paint: () => {
+        renderer.setClearColor(0, 1); // nền đen
+        renderer.render(modelRoot, camera);
+      },
+      stop: () => {
+        swaps.forEach((sw) => {
+          sw.obj.material = sw.material;
+          if (sw.obj.isInstancedMesh) sw.obj.instanceColor = sw.instanceColor;
+        });
+        const made = new Set();
+        swaps.forEach((sw) => {
+          [].concat(sw.flat).forEach((m) => made.add(m));
+          if (sw.color) sw.color.dispose();
+        });
+        made.forEach((m) => m.dispose());
+        renderer.setClearColor(clear.color, clear.alpha);
+        target.dispose();
+      }
+    };
+  }
+
+  // Thay vật liệu từng mesh của model, trả danh sách để trả lại. Màu theo thứ tự cố định (khóa vật liệu xếp chữ cái;
+  // đối tượng theo thứ tự trong model), nên xuất lại cùng model ra cùng màu.
+  function flatMaterials(id) {
+    const swaps = [];
+    const depth = id === 'depth';
+    const shared = { depthMode: { value: depth ? 1 : 0 }, nearDepth: { value: 0 }, farDepth: { value: 1 } };
+    const make = (rgb) => new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: FLAT_FRAGMENT, side: THREE.DoubleSide,
+      uniforms: Object.assign({ idColor: { value: new THREE.Vector3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255) } }, shared) });
+    if (depth) {
+      const range = depthRange();
+      shared.nearDepth.value = range[0];
+      shared.farDepth.value = range[1];
+    }
+    const meshes = [];
+    modelRoot.traverse((obj) => { if (obj.isMesh && obj.visible) meshes.push(obj); });
+    if (id === 'object') {
+      const tops = topObjects();
+      const plain = new Map(); // chỉ số đối tượng → vật liệu
+      const byIndex = (i) => {
+        if (!plain.has(i)) plain.set(i, make(VGDRenderOutput.idColor(i)));
+        return plain.get(i);
+      };
+      meshes.forEach((obj) => {
+        const sw = { obj: obj, material: obj.material, instanceColor: obj.instanceColor || null };
+        if (obj.isInstancedMesh) {
+          const objects = obj.userData.objects || [];
+          const color = new THREE.InstancedBufferAttribute(new Float32Array(obj.count * 3), 3);
+          for (let i = 0; i < obj.count; i++) {
+            const c = VGDRenderOutput.idColor(tops.has(objects[i]) ? tops.get(objects[i]) : 0);
+            color.setXYZ(i, c[0] / 255, c[1] / 255, c[2] / 255);
+          }
+          obj.instanceColor = color;
+          sw.color = color;
+          sw.flat = byIndex(0);
+        } else {
+          const top = topObject(obj, modelRoot);
+          sw.flat = byIndex(tops.has(top) ? tops.get(top) : 0);
+        }
+        obj.material = Array.isArray(sw.material) ? sw.material.map(() => sw.flat) : sw.flat;
+        swaps.push(sw);
+      });
+      return swaps;
+    }
+    const keyOf = (m) => (baseOf(m).userData && baseOf(m).userData.vgd) || baseOf(m).name || baseOf(m).uuid;
+    const keys = new Set();
+    meshes.forEach((obj) => [].concat(obj.material).forEach((m) => keys.add(keyOf(m))));
+    const sorted = Array.from(keys).sort();
+    const byKey = new Map(sorted.map((key, i) => [key, make(depth ? [255, 255, 255] : VGDRenderOutput.idColor(i))]));
+    meshes.forEach((obj) => {
+      const sw = { obj: obj, material: obj.material, instanceColor: obj.instanceColor || null };
+      sw.flat = Array.isArray(obj.material) ? obj.material.map((m) => byKey.get(keyOf(m))) : byKey.get(keyOf(obj.material));
+      if (obj.isInstancedMesh) obj.instanceColor = null; // dùng màu của vật liệu
+      obj.material = sw.flat;
+      swaps.push(sw);
+    });
+    return swaps;
+  }
+
+  // Số mesh còn mang vật liệu ảnh kênh (kiểm thử: phải về 0 sau khi xuất).
+  function flatCount() {
+    let n = 0;
+    if (modelRoot) modelRoot.traverse((obj) => {
+      if (obj.isMesh && [].concat(obj.material).some((m) => m && m.vertexShader === FLAT_VERTEX)) n++;
+    });
+    return n;
+  }
+
+  // Khoảng độ sâu (theo hướng nhìn) của hộp bao model: gần nhất (không nhỏ hơn mặt cắt gần) đến xa nhất.
+  function depthRange() {
+    camera.updateMatrixWorld();
+    let near = Infinity;
+    let far = 0;
+    const p = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      p.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z);
+      const d = -p.applyMatrix4(camera.matrixWorldInverse).z;
+      near = Math.min(near, d);
+      far = Math.max(far, d);
+    }
+    near = Math.max(near, camera.near);
+    if (!(far > near)) far = near + 1;
+    return [near, far];
+  }
+
+  // Đối tượng ngoài cùng chứa obj: con trực tiếp của node gốc model (group, component, hoặc hình rời của model).
+  function topObject(obj, root) {
+    let o = obj;
+    while (o.parent && o.parent.parent && o.parent.parent !== root) o = o.parent;
+    return o;
+  }
+
+  // Thứ tự các đối tượng ngoài cùng trong model (bỏ nhóm InstancedMesh gom lại).
+  function topObjects() {
+    const tops = new Map();
+    modelRoot.children.forEach((node) => {
+      if (node.name === 'instanced') return;
+      node.children.forEach((child) => tops.set(child, tops.size));
+    });
+    return tops;
+  }
+
+  // Sương mù kiểu hàm mũ bình phương: ở tầm nhìn d, vật chìm 95% (mật độ = căn 3 / d). Màu theo nền, tối dần ban đêm.
+  function applyFog(settings, look) {
+    if (!settings.fog.on) {
+      scene.fog = null;
+      return;
+    }
+    const color = new THREE.Color(FOG_COLORS[settings.sky.mode] || BACKGROUND).convertSRGBToLinear().multiplyScalar(0.15 + 0.85 * look.ambient / 0.8);
+    if (!scene.fog) scene.fog = new THREE.FogExp2(color, 1);
+    scene.fog.color.copy(color);
+    scene.fog.density = Math.sqrt(3) / settings.fog.distance;
+  }
+
+  // Sửa một thông số bầu trời / sương mù (group sky | fog). done: lưu; không thì chỉ xem trước.
+  function changeEnv(group, key, value, done) {
+    const next = envSettings();
+    next[group][key] = value;
+    commitEnv(next, done);
+  }
+
+  function commitEnv(next, done) {
+    env.local = VGDRenderEnv.normalize(next);
+    applyEnv();
+    renderEnv();
+    if (!done || !hooks.saveEnv) return;
+    env.seq += 1;
+    env.pending = env.seq;
+    const id = env.local.sky.hdri;
+    if (id && hdri.urls[id] && !hdri.sent[id] && hooks.uploadImage) { // ảnh mới: gửi trước lần lưu
+      hooks.uploadImage(id, hdri.urls[id]);
+      hdri.sent[id] = true;
+    }
+    hooks.saveEnv(env.local, env.seq);
+  }
+
+  // Chọn bầu trời. HDRI chưa có ảnh: chỉ nhắc chọn ảnh. Chiều tà khi mặt trời còn cao: tự chỉnh giờ về lúc mặt trời thấp.
+  function chooseSky(mode) {
+    const next = envSettings();
+    if (mode === 'hdri' && !next.sky.hdri) {
+      el['rd-sky-hint'].textContent = 'Chọn file .hdr hoặc một ảnh trong thư viện bên dưới.';
+      return;
+    }
+    next.sky.mode = mode;
+    if (mode === 'sunset' && env.sun && env.sun.elevation > 12) {
+      const g = env.geo || {};
+      next.sun.follow = false;
+      next.sun.month = env.sun.month;
+      next.sun.day = env.sun.day;
+      next.sun.hour = VGDRenderEnv.sunsetHour(g.lat || 0, g.lon || 0, g.tz || 0, env.sun.month, env.sun.day);
+    }
+    commitEnv(next, true);
+  }
+
+  // ---- Ảnh HDRI: texture theo mã (đọc data URL bằng HDRLoader). Chưa có thì xin Ruby (ảnh đã lưu trong model).
+  function hdriTexture(id) {
+    if (!id) return null;
+    if (hdri.textures[id]) return hdri.textures[id];
+    if (hdri.urls[id]) loadHdri(id);
+    else if (!hdri.requested[id] && !hdri.failed[id] && hooks.requestHdri) {
+      hdri.requested[id] = true;
+      hooks.requestHdri(id);
+    }
+    return null;
+  }
+
+  function loadHdri(id) {
+    if (hdri.loading[id] || hdri.failed[id]) return;
+    hdri.loading[id] = true;
+    new THREE.HDRLoader().load(hdri.urls[id], (tex) => {
+      delete hdri.loading[id];
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      hdri.textures[id] = tex;
+      Object.keys(hdri.textures).forEach((other) => { // chỉ giữ ảnh đang dùng (ảnh HDR chiếm nhiều bộ nhớ)
+        if (other !== id && other !== envSettings().sky.hdri) {
+          hdri.textures[other].dispose();
+          delete hdri.textures[other];
+        }
+      });
+      applyEnv();
+      renderEnv();
+    }, undefined, () => {
+      delete hdri.loading[id];
+      hdri.failed[id] = true;
+      setMsg('Không đọc được ảnh HDRI (cần file .hdr dạng Radiance).', true);
+      renderEnv();
+    });
+  }
+
+  // Ảnh HDRI mới (file trên máy hoặc tải từ thư viện): đọc, đặt mã mới, dùng ngay và lưu (ảnh gửi Ruby trước).
+  function useHdri(url, name) {
+    const match = /^data:[^;,]*;base64,/.exec(url);
+    if (!match) {
+      setMsg('Không đọc được ảnh HDRI.', true);
+      return;
+    }
+    const fixed = 'data:image/vnd.radiance;base64,' + url.slice(match[0].length);
+    if (!/^data:image\/vnd\.radiance;base64,Iz9/.test(fixed)) {
+      setMsg('File này không phải ảnh HDR (Radiance .hdr).', true);
+      return;
+    }
+    const id = 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    hdri.urls[id] = fixed;
+    const next = envSettings();
+    next.sky.mode = 'hdri';
+    next.sky.hdri = id;
+    next.sky.hdriName = String(name || 'HDRI').slice(0, 80);
+    commitEnv(next, true);
+  }
+
+  function readHdriFile(file) {
+    if (!/\.hdr$/i.test(file.name)) {
+      setMsg('Chọn file .hdr (ảnh HDR dạng Radiance).', true);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => useHdri(String(reader.result), file.name.replace(/\.hdr$/i, ''));
+    reader.onerror = () => setMsg('Không đọc được file ' + file.name + '.', true);
+    reader.readAsDataURL(file);
+  }
+
+  // ---- Thư viện HDRI (Poly Haven, CC0): tìm và tải như thư viện vật liệu (nguồn polyhaven_hdri).
+  function hdriSearch(page) {
+    if (!hooks.librarySearch) return;
+    hdriLib.seq = ++libSeq;
+    hdriLib.query = el['rd-hdri-q'].value.trim();
+    hdriLib.page = page;
+    if (!page) hdriLib.items = [];
+    hdriLib.busy = true;
+    hdriLib.getting = null;
+    el['rd-hdri-status'].textContent = 'Đang tìm trên Poly Haven...';
+    renderHdriLibrary();
+    hooks.librarySearch({ seq: hdriLib.seq, source: 'polyhaven_hdri', query: hdriLib.query, page: page });
+  }
+
+  function hdriGet(item) {
+    if (!hooks.libraryGet) return;
+    hdriLib.seq = ++libSeq;
+    hdriLib.getting = { id: item.id, name: item.name };
+    hdriLib.parts = '';
+    el['rd-hdri-status'].textContent = 'Đang tải ' + item.name + ' (Poly Haven)...';
+    renderHdriLibrary();
+    hooks.libraryGet({ seq: hdriLib.seq, source: 'polyhaven_hdri', id: item.id, zip: null });
+  }
+
+  function renderHdriLibrary() {
+    const list = el['rd-hdri-list'];
+    list.textContent = '';
+    hdriLib.items.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-lib-item';
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-lib-thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      if (/^https:\/\//.test(item.thumb || '')) thumb.src = item.thumb;
+      const name = document.createElement('span');
+      name.className = 'rd-lib-name';
+      name.textContent = item.name;
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rd-reset rd-lib-use';
+      use.textContent = hdriLib.getting && hdriLib.getting.id === item.id ? 'Đang tải...' : 'Dùng';
+      use.disabled = !!hdriLib.getting;
+      use.title = 'Tải ảnh HDRI ' + item.name + ' và dùng làm bầu trời';
+      use.addEventListener('click', () => hdriGet(item));
+      li.appendChild(thumb);
+      li.appendChild(name);
+      li.appendChild(use);
+      list.appendChild(li);
+    });
+    el['rd-hdri-more'].hidden = !hdriLib.more || hdriLib.busy;
+    el['rd-hdri-search'].disabled = hdriLib.busy;
+  }
+
+  function onHdriLibrary(d) {
+    hdriLib.busy = false;
+    if (d.error) {
+      hdriLib.more = false;
+      el['rd-hdri-status'].textContent = String(d.error);
+    } else {
+      const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
+        .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || '') }));
+      hdriLib.items = hdriLib.items.concat(items);
+      hdriLib.more = !!d.more;
+      el['rd-hdri-status'].textContent = hdriLib.items.length ? hdriLib.items.length + ' ảnh HDRI từ Poly Haven (CC0).' : 'Không tìm thấy ảnh HDRI nào.';
+    }
+    renderHdriLibrary();
+  }
+
+  function onHdriLibraryFile(d) {
+    const getting = hdriLib.getting;
+    if (d.error) {
+      hdriLib.getting = null;
+      el['rd-hdri-status'].textContent = String(d.error).replace('vật liệu', 'ảnh HDRI');
+      renderHdriLibrary();
+      return;
+    }
+    hdriLib.parts += typeof d.data === 'string' ? d.data : '';
+    if (!d.done) return;
+    const url = hdriLib.parts;
+    hdriLib.parts = '';
+    hdriLib.getting = null;
+    el['rd-hdri-status'].textContent = 'Đã tải ' + getting.name + '.';
+    renderHdriLibrary();
+    useHdri(url, getting.name + ' (Poly Haven, CC0)');
+  }
+
+  // ---- Mô hình thư viện (Poly Haven, CC0; tab Mô hình): tìm như thư viện HDRI (nguồn polyhaven_model). Ruby gửi một
+  // file .gltf tự chứa; hộp bao của mô hình (gốc ở giữa đáy, mét) là cỡ hộp thay thế đặt trong SketchUp.
+  function assetSearch(page) {
+    if (!hooks.librarySearch) return;
+    assets.seq = ++libSeq;
+    assets.query = el['rd-asset-q'].value.trim();
+    assets.page = page;
+    if (!page) assets.items = [];
+    assets.busy = true;
+    el['rd-asset-status'].textContent = 'Đang tìm trên Poly Haven...';
+    renderAssets();
+    hooks.librarySearch({ seq: assets.seq, source: 'polyhaven_model', query: assets.query, page: page });
+  }
+
+  function onAssetList(d) {
+    assets.busy = false;
+    if (d.error) {
+      assets.more = false;
+      el['rd-asset-status'].textContent = String(d.error);
+    } else {
+      const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
+        .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || '') }));
+      assets.items = assets.items.concat(items);
+      assets.more = !!d.more;
+      el['rd-asset-status'].textContent = assets.items.length ? assets.items.length + ' mô hình từ Poly Haven (CC0).' : 'Không tìm thấy mô hình nào.';
+    }
+    renderAssets();
+  }
+
+  function renderAssets() {
+    if (!stage) return;
+    const list = el['rd-asset-list'];
+    list.textContent = '';
+    assets.items.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-lib-item';
+      li.draggable = true;
+      li.title = 'Kéo thả vào khung render để đặt ' + item.name;
+      li.addEventListener('dragstart', (event) => {
+        assets.dragging = item;
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData('text/plain', item.name);
+        }
+      });
+      li.addEventListener('dragend', () => { assets.dragging = null; });
+      const thumb = document.createElement('img');
+      thumb.className = 'rd-lib-thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      thumb.draggable = false;
+      if (/^https:\/\//.test(item.thumb || '')) thumb.src = item.thumb;
+      const name = document.createElement('span');
+      name.className = 'rd-lib-name';
+      name.textContent = item.name;
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'rd-reset rd-lib-use';
+      use.dataset.assetId = item.id;
+      use.setAttribute('aria-pressed', assets.placing === item.id ? 'true' : 'false');
+      use.textContent = assets.waiting[item.id] ? 'Đang tải...' : 'Đặt';
+      use.title = 'Tải ' + item.name + ' rồi bấm lên một mặt trong khung render để đặt';
+      use.addEventListener('click', () => {
+        assets.placing = assets.placing === item.id ? null : item.id;
+        if (assets.placing) requestAsset(item.id, item.name);
+        renderAssets();
+      });
+      li.appendChild(thumb);
+      li.appendChild(name);
+      li.appendChild(use);
+      const area = scatterEntry(scatter.selected);
+      if (area) {
+        const inArea = scatterSettings(area).items.some((i) => i.id === item.id);
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'rd-reset rd-lib-use';
+        add.dataset.scatterId = item.id;
+        add.setAttribute('aria-pressed', inArea || (scatter.adding && scatter.adding.id === item.id) ? 'true' : 'false');
+        add.disabled = inArea;
+        add.textContent = 'Rải';
+        add.title = 'Thêm ' + item.name + ' vào vùng rải đang chọn';
+        add.addEventListener('click', () => addScatterItem(item.id, item.name));
+        li.appendChild(add);
+      }
+      list.appendChild(li);
+    });
+    el['rd-asset-more'].hidden = !assets.more || assets.busy;
+    el['rd-asset-search'].disabled = assets.busy;
+    el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null || assets.placing !== null);
+    if (assets.placing) {
+      const item = assets.items.find((i) => i.id === assets.placing);
+      el['rd-asset-status'].textContent = (assets.waiting[assets.placing] ? 'Đang tải mô hình. ' : '') + 'Bấm lên một mặt trong khung render để đặt ' +
+        (item ? item.name : 'mô hình') + ' (Esc để thôi).';
+    }
+    renderScatter();
+  }
+
+  function requestAsset(id, name) {
+    if (!hooks.assetGet || assets.waiting[id] || (assets.loaded[id] && assets.loaded[id].template)) return;
+    assets.waiting[id] = name || id;
+    assets.parts[id] = '';
+    delete assets.loaded[id]; // thử lại sau lỗi
+    hooks.assetGet({ id: id });
+  }
+
+  function assetFailed(id, message) {
+    assets.loaded[id] = { error: message };
+    delete assets.waiting[id];
+    delete assets.parts[id];
+    if (assets.placing === id) assets.placing = null;
+    if (assets.drop && assets.drop.id === id) assets.drop = null;
+    if (scatter.adding && scatter.adding.id === id) scatter.adding = null;
+    setMsg(message, true);
+    el['rd-asset-status'].textContent = message;
+    renderAssets();
+  }
+
+  // Đọc file .gltf tự chứa, dời mô hình về gốc ở giữa đáy hộp bao; xong thì vẽ lại các bản đặt đang chờ, đặt bản vừa thả.
+  function parseAsset(id) {
+    const name = assets.waiting[id];
+    const text = assets.parts[id];
+    delete assets.parts[id];
+    const fail = (error) => assetFailed(id, 'Không đọc được mô hình ' + name + ': ' + (error && error.message ? error.message : error));
+    try {
+      new THREE.GLTFLoader().parse(text, '', (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        if (box.isEmpty()) {
+          fail('mô hình rỗng');
+          return;
+        }
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        root.position.sub(new THREE.Vector3(center.x, box.min.y, center.z));
+        const template = new THREE.Group();
+        template.add(root);
+        template.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.userData.vgdAsset = id;
+          if (obj.material && obj.material.map) obj.material.map.anisotropy = quality.anisotropy;
+        });
+        const round = (v) => Math.max(0.001, Math.round(v * 10000) / 10000);
+        assets.loaded[id] = { template: template, size: [round(size.x), round(size.y), round(size.z)], name: name };
+        delete assets.waiting[id];
+        if (modelRoot) {
+          rebuildAssets(modelRoot);
+          rebuildScatter();
+          bounds = new THREE.Box3().setFromObject(modelRoot);
+          fitShadow();
+          dirty = true;
+        }
+        if (assets.drop && assets.drop.id === id) placeDropped();
+        if (scatter.adding && scatter.adding.id === id) addScatterItem(id, name);
+        el['rd-asset-status'].textContent = 'Đã tải ' + name + '.';
+        renderAssets();
+      }, fail);
+    } catch (error) {
+      fail(error); // GLTFLoader ném lỗi ngay khi dữ liệu không phải glTF
+    }
+  }
+
+  function placeDropped() {
+    const drop = assets.drop;
+    assets.drop = null;
+    if (drop) placeAssetAt(drop.x, drop.y, drop.id);
+  }
+
+  // Điểm bấm trên mặt của model (không trúng mặt nào thì mặt phẳng đáy của model), gửi Ruby đặt hộp thay thế.
+  function placeAssetAt(clientX, clientY, id) {
+    const got = assets.loaded[id];
+    if (!got || !got.template) {
+      setMsg('Mô hình đang tải, chờ xong rồi bấm lại.');
+      return;
+    }
+    if (!modelRoot || !hooks.addAsset) return;
+    screenRay(clientX, clientY);
+    const hit = raycaster.intersectObject(modelRoot, true).find((h) => h.object.isMesh && h.face);
+    let point = hit ? hit.point : null;
+    if (!point) {
+      const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(bounds && !bounds.isEmpty() ? bounds.min.y : 0));
+      point = raycaster.ray.intersectPlane(floor, new THREE.Vector3());
+    }
+    if (!point) {
+      setMsg('Bấm lên một mặt của model để đặt mô hình.');
+      return;
+    }
+    assets.placing = null;
+    assets.added = got.name;
+    hooks.addAsset({ id: id, name: got.name, size: got.size, point: point.toArray() });
+    setMsg('Đang thêm ' + got.name + ' vào model...');
+    renderAssets();
+  }
+
+  function clearAssets() {
+    assets.wrappers.forEach((g) => {
+      if (g.parent) g.parent.remove(g);
+      g.traverse((obj) => {
+        if (!obj.userData.placeholder) return;
+        obj.geometry.dispose();
+        obj.material.dispose();
+      });
+    });
+    assets.wrappers = [];
+  }
+
+  // Gắn mô hình vào từng node hộp thay thế (cùng vị trí, hướng, tỉ lệ của bản đặt). Node ở hệ SketchUp (inch, Z lên):
+  // đổi mét sang inch và Y lên thành Z lên. Mô hình chưa tải thì vẽ tạm khung hộp và xin Ruby.
+  function rebuildAssets(root) {
+    clearAssets();
+    const nodes = [];
+    root.traverse((obj) => {
+      const d = obj.userData;
+      if (d && d.asset && typeof d.pid === 'number' && typeof d.asset.id === 'string') nodes.push(obj);
+    });
+    nodes.forEach((node) => {
+      const a = node.userData.asset;
+      const got = assets.loaded[a.id];
+      let shape;
+      if (got && got.template) {
+        shape = got.template.clone();
+      } else {
+        const s = Array.isArray(a.size) && a.size.length === 3 ? a.size : [1, 1, 1];
+        shape = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s[0], s[1], s[2])),
+          new THREE.LineBasicMaterial({ color: new THREE.Color(0.55, 0.6, 0.65), toneMapped: false }));
+        shape.position.y = s[1] / 2;
+        shape.userData.placeholder = true;
+        shape.raycast = () => {};
+        if (!got || !got.error) requestAsset(a.id, a.name);
+      }
+      const g = new THREE.Group();
+      g.scale.setScalar(1 / 0.0254);
+      g.rotation.x = Math.PI / 2;
+      g.userData.assetPid = node.userData.pid;
+      g.userData.assetId = a.id;
+      g.userData.real = !shape.userData.placeholder;
+      g.add(shape);
+      node.add(g);
+      assets.wrappers.push(g);
+    });
+    root.updateMatrixWorld(true);
+  }
+
+  // ---- Vùng rải: đọc tam giác của từng vùng trước khi gom instancing (nhóm lặp lại có thể bị gom), rải bằng
+  // VGDRenderScatter.sample, mỗi mesh của mô hình một InstancedMesh. Mô hình chưa tải thì xin Ruby, tải xong vẽ lại.
+  function scatterEntry(pid) {
+    for (let i = 0; i < scatter.list.length; i++) if (scatter.list[i].pid === pid) return scatter.list[i];
+    return null;
+  }
+
+  function scatterSettings(entry) {
+    const raw = Object.prototype.hasOwnProperty.call(scatter.local, entry.pid) ? scatter.local[entry.pid] : entry.base;
+    return VGDRenderScatter.normalize(raw);
+  }
+
+  function areaTriangles(node) {
+    const out = [];
+    const v = new THREE.Vector3();
+    node.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
+      const pos = obj.geometry.attributes.position;
+      const index = obj.geometry.index;
+      const n = index ? index.count : pos.count;
+      for (let i = 0; i + 2 < n; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          v.fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(obj.matrixWorld);
+          out.push(v.x, v.y, v.z);
+        }
+      }
+    });
+    return new Float32Array(out);
+  }
+
+  function collectScatter(root) {
+    root.updateMatrixWorld(true);
+    const list = [];
+    root.traverse((obj) => {
+      const d = obj.userData;
+      if (d && d.scatter && typeof d.pid === 'number') {
+        list.push({ pid: d.pid, base: VGDRenderScatter.normalize(d.scatter), tris: areaTriangles(obj), area: 0, wanted: 0, count: 0, drawn: 0 });
+      }
+    });
+    scatter.list = list;
+    if (scatter.want !== null && scatterEntry(scatter.want)) {
+      scatter.selected = scatter.want;
+      scatter.want = null;
+      showProps('scatter');
+    }
+    if (!scatterEntry(scatter.selected)) scatter.selected = null;
+  }
+
+  function clearScatter() {
+    if (!scatter.group) return;
+    scatter.group.children.forEach((inst) => inst.dispose()); // hình, vật liệu là của mô hình đã tải: giữ lại
+    if (scatter.group.parent) scatter.group.parent.remove(scatter.group);
+    scatter.group = null;
+  }
+
+  function rebuildScatter() {
+    clearScatter();
+    if (!modelRoot) return;
+    const group = new THREE.Group();
+    group.name = 'scatter';
+    group.matrixAutoUpdate = false;
+    group.matrix.copy(modelRoot.matrixWorld).invert();
+    const up = new THREE.Vector3(0, 1, 0);
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    const place = new THREE.Matrix4();
+    const m = new THREE.Matrix4();
+    scatter.list.forEach((entry) => {
+      const s = scatterSettings(entry);
+      const r = VGDRenderScatter.sample(entry.tris, s);
+      entry.area = r.area;
+      entry.wanted = r.wanted;
+      entry.count = r.points.length;
+      entry.drawn = 0;
+      s.items.forEach((item, index) => {
+        const points = r.points.filter((p) => p.item === index);
+        if (!points.length) return;
+        const got = assets.loaded[item.id];
+        if (!got || !got.template) {
+          if (!got || !got.error) requestAsset(item.id, item.name);
+          return;
+        }
+        got.template.updateMatrixWorld(true);
+        got.template.traverse((mesh) => {
+          if (!mesh.isMesh) return;
+          const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, points.length);
+          points.forEach((p, i) => {
+            q.setFromAxisAngle(up, p.rotation);
+            place.compose(pos.set(p.x, p.y, p.z), q, size.setScalar(p.scale));
+            inst.setMatrixAt(i, m.multiplyMatrices(place, mesh.matrixWorld));
+          });
+          inst.instanceMatrix.needsUpdate = true;
+          inst.computeBoundingSphere();
+          inst.castShadow = true;
+          inst.receiveShadow = true;
+          inst.userData.vgdAsset = item.id;
+          inst.userData.scatterPid = entry.pid;
+          group.add(inst);
+        });
+        entry.drawn += points.length;
+      });
+    });
+    if (!group.children.length) return;
+    modelRoot.add(group);
+    group.updateMatrixWorld(true);
+    scatter.group = group;
+  }
+
+  // Vẽ lại sau khi đổi thiết lập (hộp bao đổi theo: bóng đổ ôm cả mô hình rải).
+  function refreshScatter() {
+    rebuildScatter();
+    if (modelRoot) {
+      bounds = new THREE.Box3().setFromObject(modelRoot);
+      fitShadow();
+    }
+    dirty = true;
+  }
+
+  // Sửa một thông số của vùng đang chọn. done: lưu (Ruby ghi vào nhóm); không thì chỉ xem trước.
+  function changeScatter(key, value, done) {
+    const entry = scatterEntry(scatter.selected);
+    if (!entry) return;
+    const next = scatterSettings(entry);
+    next[key] = value;
+    scatter.local[entry.pid] = VGDRenderScatter.normalize(next);
+    refreshScatter();
+    renderAssets();
+    if (!done || !hooks.saveScatter) return;
+    scatter.seq += 1;
+    scatter.pending[entry.pid] = scatter.seq;
+    hooks.saveScatter(entry.pid, scatter.local[entry.pid], scatter.seq);
+  }
+
+  // Thêm một mô hình thư viện vào vùng đang chọn (cần cỡ của mô hình: chưa tải thì tải xong mới thêm).
+  function addScatterItem(id, name) {
+    const entry = scatterEntry(scatter.selected);
+    const pending = scatter.adding;
+    scatter.adding = null;
+    if (!entry || (pending && pending.pid !== entry.pid)) { // không còn vùng, hoặc đã chọn vùng khác trong lúc tải
+      renderAssets();
+      return;
+    }
+    const got = assets.loaded[id];
+    if (!got || !got.template) {
+      scatter.adding = { id: id, pid: entry.pid };
+      requestAsset(id, name);
+      el['rd-asset-status'].textContent = 'Đang tải ' + name + ' để rải.';
+      renderAssets();
+      return;
+    }
+    const items = scatterSettings(entry).items;
+    if (items.some((i) => i.id === id)) return;
+    if (items.length >= VGDRenderScatter.MAX_ITEMS) {
+      setMsg('Mỗi vùng rải tối đa ' + VGDRenderScatter.MAX_ITEMS + ' loại mô hình.', true);
+      return;
+    }
+    changeScatter('items', items.concat([{ id: id, name: got.name, size: got.size }]), true);
+  }
+
+  function renderScatter() {
+    const names = VGDRenderScatter.names(scatter.list);
+    el['rd-scatter-list'].replaceChildren(...scatter.list.map((entry, i) => {
+      const li = document.createElement('li');
+      li.className = 'rd-item';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rd-item-name';
+      btn.textContent = names[i] + ' (' + entry.count + ' mô hình)';
+      btn.setAttribute('aria-pressed', entry.pid === scatter.selected ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        scatter.selected = scatter.selected === entry.pid ? null : entry.pid;
+        if (scatter.selected) showProps('scatter');
+        renderAssets();
+      });
+      li.appendChild(btn);
+      return li;
+    }));
+    el['rd-scatter-empty'].hidden = scatter.list.length > 0;
+    const entry = scatterEntry(scatter.selected);
+    el['rd-scatter-edit'].hidden = !entry;
+    if (!entry) return;
+    const s = scatterSettings(entry);
+    el['rd-scatter-name'].textContent = names[scatter.list.indexOf(entry)];
+    el['rd-scatter-items'].replaceChildren(...s.items.map((item) => {
+      const li = document.createElement('li');
+      li.className = 'rd-item';
+      const label = document.createElement('span');
+      label.className = 'rd-item-name';
+      label.textContent = item.name;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'rd-reset';
+      remove.dataset.scatterRemove = item.id;
+      remove.textContent = 'Bỏ';
+      remove.title = 'Bỏ ' + item.name + ' khỏi vùng rải';
+      remove.addEventListener('click', () => changeScatter('items', scatterSettings(entry).items.filter((i) => i.id !== item.id), true));
+      li.appendChild(label);
+      li.appendChild(remove);
+      return li;
+    }));
+    el['rd-scatter-rotate'].setAttribute('aria-checked', s.rotate ? 'true' : 'false');
+    stage.querySelectorAll('#rd-scatter-edit input[data-scatter]').forEach((input) => {
+      const value = s[input.dataset.scatter];
+      if (value === undefined || document.activeElement === input) return;
+      input.value = input.type === 'range' ? value : String(value).replace('.', ',');
+    });
+    const area = String(Math.round(entry.area * 10) / 10).replace('.', ',');
+    let info;
+    if (!(entry.area > 0)) info = 'Nhóm này không có mặt nằm ngang để rải.';
+    else if (!s.items.length) info = 'Mặt rải được ' + area + ' m². Bấm Rải ở một mô hình trong danh sách trên để thêm vào vùng.';
+    else {
+      info = entry.count + ' mô hình trên ' + area + ' m².';
+      if (entry.wanted > entry.count) info += ' Khung render vẽ tối đa ' + VGDRenderScatter.MAX_POINTS + ' mô hình một vùng.';
+      if (entry.drawn < entry.count) info += ' Đang tải mô hình...';
+    }
+    el['rd-scatter-info'].textContent = info;
+  }
+
+  function countMeshes(obj) {
+    let n = 0;
+    obj.traverse((o) => { if (o.isMesh) n++; });
+    return n;
+  }
+
+  // ---- Đèn: dựng đèn three.js theo node đèn của model (vị trí, hướng của bản đặt; chiếu theo trục -Z của bản đặt).
+  function lightSettings(entry) {
+    const raw = Object.prototype.hasOwnProperty.call(lights.local, entry.pid) ? lights.local[entry.pid] : entry.base;
+    return VGDRenderLights.normalize(raw, entry.type);
+  }
+
+  function lightEntry(pid) {
+    for (let i = 0; i < lights.list.length; i++) if (lights.list[i].pid === pid) return lights.list[i];
+    return null;
+  }
+
+  function clearLights() {
+    if (!lights.group) return;
+    lights.list.forEach((entry) => {
+      entry.obj.dispose(); // gồm cả bản đồ bóng của đèn rọi
+      entry.marker.material.dispose();
+    });
+    scene.remove(lights.group);
+    lights.group = null;
+    lights.list = [];
+  }
+
+  function rebuildLights(root) {
+    clearLights();
+    const found = [];
+    root.traverse((obj) => {
+      const d = obj.userData;
+      if (d && d.light && typeof d.pid === 'number' && VGDRenderLights.TYPES.indexOf(d.light.type) >= 0) found.push(obj);
+    });
+    lights.group = new THREE.Group();
+    lights.group.name = 'lights';
+    if (!markerGeometry) markerGeometry = new THREE.SphereGeometry(0.04, 16, 12);
+    lights.skipped = Math.max(0, found.length - VGDRenderLights.MAX_LIGHTS);
+    found.slice(0, VGDRenderLights.MAX_LIGHTS).forEach((node) => {
+      const type = node.userData.light.type;
+      const pos = new THREE.Vector3();
+      const quat = new THREE.Quaternion();
+      const scl = new THREE.Vector3();
+      node.matrixWorld.decompose(pos, quat, scl);
+      let obj;
+      if (type === 'spot') {
+        obj = new THREE.SpotLight(0xffffff, 1, 0, Math.PI / 6, 0, 2);
+        obj.target.position.copy(pos).add(new THREE.Vector3(0, 0, -1).applyQuaternion(quat));
+        lights.group.add(obj.target);
+        obj.shadow.mapSize.set(1024, 1024);
+        obj.shadow.bias = -0.0002;
+        obj.shadow.camera.near = 0.05;
+      } else if (type === 'rect') {
+        if (!lights.rectReady) {
+          THREE.RectAreaLightUniformsLib.init();
+          lights.rectReady = true;
+        }
+        obj = new THREE.RectAreaLight(0xffffff, 1, 1, 1);
+      } else {
+        obj = new THREE.PointLight(0xffffff, 1, 0, 2);
+      }
+      obj.position.copy(pos);
+      obj.quaternion.copy(quat);
+      const marker = new THREE.Mesh(markerGeometry, new THREE.MeshBasicMaterial({ toneMapped: false }));
+      marker.position.copy(pos);
+      marker.userData.pid = node.userData.pid;
+      lights.group.add(obj);
+      lights.group.add(marker);
+      // Cỡ đèn mảng theo tỉ lệ của bản đặt (node gốc đã đổi inch sang mét: bỏ phần đó).
+      const entry = { pid: node.userData.pid, type: type, base: VGDRenderLights.normalize(node.userData.light, type), obj: obj, marker: marker,
+        factor: { x: scl.x / 0.0254, y: scl.y / 0.0254 } };
+      lights.list.push(entry);
+    });
+    let spots = 0;
+    lights.list.forEach((entry) => {
+      entry.shadowSlot = entry.type === 'spot' && spots < 4; // tối đa 4 đèn rọi đổ bóng (mỗi bóng một bản đồ)
+      if (entry.type === 'spot') spots++;
+      applyLight(entry);
+    });
+    scene.add(lights.group);
+    if (lights.want !== null && lightEntry(lights.want)) {
+      lights.selected = lights.want;
+      lights.want = null;
+      showProps('light');
+    }
+    if (lights.selected !== null && !lightEntry(lights.selected)) lights.selected = null;
+    renderLights();
+  }
+
+  function applyLight(entry) {
+    const s = lightSettings(entry);
+    const rgb = VGDRenderLights.kelvinRgb(s.temperature);
+    entry.obj.color.setRGB(rgb[0], rgb[1], rgb[2]).convertSRGBToLinear();
+    entry.obj.intensity = VGDRenderLights.intensity(s);
+    entry.obj.visible = s.on;
+    if (entry.type === 'spot') {
+      const cone = VGDRenderLights.spotCone(s);
+      entry.obj.angle = cone.angle;
+      entry.obj.penumbra = cone.penumbra;
+      entry.obj.castShadow = !!(quality && quality.shadows && entry.shadowSlot);
+    } else if (entry.type === 'rect') {
+      entry.obj.width = s.width * entry.factor.x;
+      entry.obj.height = s.height * entry.factor.y;
+    }
+    entry.marker.material.color.setRGB(rgb[0], rgb[1], rgb[2]);
+    entry.marker.scale.setScalar(entry.pid === lights.selected ? 1.8 : 1);
+    entry.marker.visible = markersShown();
+    dirty = true;
+  }
+
+  // Sửa một thông số của đèn đang chọn. done: lưu (Ruby ghi vào bản đặt); không thì chỉ xem trước.
+  function changeLight(key, value, done) {
+    const entry = lightEntry(lights.selected);
+    if (!entry) return;
+    const next = lightSettings(entry);
+    next[key] = value;
+    lights.local[entry.pid] = VGDRenderLights.normalize(next, entry.type);
+    applyLight(entry);
+    renderLights();
+    if (!done || !hooks.saveLight) return;
+    lights.seq += 1;
+    lights.pending[entry.pid] = lights.seq;
+    hooks.saveLight(entry.pid, lights.local[entry.pid], lights.seq);
+  }
+
+  function screenRay(clientX, clientY) {
+    const rect = el['render-canvas'].getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1), camera);
+    raycaster.near = 0;
+    raycaster.far = Infinity;
+  }
+
+  // Đặt đèn: điểm bấm trên mặt và pháp tuyến của mặt (quay về phía máy ảnh), gửi Ruby thêm bản đặt vào model.
+  function placeLightAt(clientX, clientY) {
+    if (!modelRoot || !hooks.addLight) return;
+    screenRay(clientX, clientY);
+    const hit = raycaster.intersectObject(modelRoot, true).find((h) => h.object.isMesh && h.face);
+    if (!hit) {
+      setMsg('Bấm lên một mặt của model để đặt đèn.');
+      return;
+    }
+    const m = new THREE.Matrix4();
+    if (hit.object.isInstancedMesh && hit.instanceId !== undefined) {
+      hit.object.getMatrixAt(hit.instanceId, m);
+      m.premultiply(hit.object.matrixWorld);
+    } else {
+      m.copy(hit.object.matrixWorld);
+    }
+    const normal = hit.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(m)).normalize();
+    if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
+    hooks.addLight({ type: lights.placing, point: hit.point.toArray(), normal: normal.toArray() });
+    lights.placing = null;
+    renderLights();
+  }
+
+  function pickLightAt(clientX, clientY) {
+    if (!lights.group) return;
+    screenRay(clientX, clientY);
+    const hit = raycaster.intersectObjects(lights.list.map((entry) => entry.marker), false)[0];
+    if (!hit) return;
+    lights.selected = hit.object.userData.pid;
+    showProps('light');
+    renderLights();
+  }
+
+  function renderLights() {
+    if (!stage) return;
+    el['rd-light-add'].querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lightAdd === lights.placing ? 'true' : 'false'));
+    el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null || assets.placing !== null);
+    el['rd-light-hint'].textContent = lights.placing ?
+      'Bấm lên một mặt trong khung render để đặt ' + VGDRenderLights.LABELS[lights.placing].toLowerCase() + ' (Esc để thôi).' :
+      'Bấm loại đèn rồi bấm lên một mặt trong khung render: đèn chiếu ra từ mặt đó (trần: chiếu xuống). Đèn là component trong model SketchUp, Ctrl+Z được.';
+    const names = VGDRenderLights.names(lights.list);
+    el['rd-light-list'].replaceChildren(...lights.list.map((entry, i) => {
+      const li = document.createElement('li');
+      li.className = 'rd-item';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rd-item-name';
+      btn.textContent = names[i] + (lightSettings(entry).on ? '' : ' (tắt)');
+      btn.setAttribute('aria-pressed', entry.pid === lights.selected ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        lights.selected = entry.pid;
+        showProps('light');
+        renderLights();
+      });
+      li.appendChild(btn);
+      return li;
+    }));
+    el['rd-light-empty'].hidden = lights.list.length > 0 && !lights.skipped;
+    el['rd-light-empty'].textContent = lights.skipped ? 'Khung render chỉ bật ' + VGDRenderLights.MAX_LIGHTS + ' đèn đầu, ' + lights.skipped + ' đèn còn lại không sáng.' :
+      'Model chưa có đèn.';
+    const entry = lightEntry(lights.selected);
+    el['rd-light-edit'].hidden = !entry;
+    lights.list.forEach((e) => {
+      e.marker.scale.setScalar(e.pid === lights.selected ? 1.8 : 1);
+      e.marker.visible = markersShown();
+    });
+    dirty = true;
+    if (!entry) return;
+    const s = lightSettings(entry);
+    el['rd-light-name'].textContent = names[lights.list.indexOf(entry)];
+    el['rd-light-on'].setAttribute('aria-checked', s.on ? 'true' : 'false');
+    el['rd-light-spot'].hidden = entry.type !== 'spot';
+    el['rd-light-rect'].hidden = entry.type !== 'rect';
+    stage.querySelectorAll('#rd-props-light input[data-light]').forEach((input) => {
+      const value = s[input.dataset.light];
+      if (value === undefined || document.activeElement === input) return;
+      input.value = input.type === 'range' ? value : String(value).replace('.', ',');
+    });
+  }
+
+  // Sửa một thông số mặt trời. done: lưu (nhả thanh kéo, nhập số, bấm nút); không thì chỉ xem trước.
+  function changeSun(key, value, done) {
+    const next = envSettings();
+    const toCustom = (key === 'follow' && value === false) || (key !== 'follow' && key !== 'intensity');
+    if (toCustom && next.sun.follow && env.sun && env.sun.follow) {
+      // Bỏ theo SketchUp: bắt đầu từ ngày giờ đang thấy, không nhảy về ngày giờ cũ.
+      ['month', 'day', 'hour'].forEach((k) => { if (typeof env.sun[k] === 'number') next.sun[k] = env.sun[k]; });
+    }
+    next.sun[key] = value;
+    if (toCustom) next.sun.follow = false; // kéo ngày giờ = tự chỉnh
+    env.local = VGDRenderEnv.normalize(next);
+    applyEnv();
+    renderEnv();
+    if (!done || !hooks.saveEnv) return;
+    env.seq += 1;
+    env.pending = env.seq;
+    hooks.saveEnv(env.local, env.seq);
+  }
+
+  function renderEnv() {
+    if (!stage) return;
+    const settings = envSettings();
+    const s = env.sun || {};
+    const follow = settings.sun.follow;
+    el['rd-sun-follow'].setAttribute('aria-pressed', follow ? 'true' : 'false');
+    el['rd-sun-custom'].setAttribute('aria-pressed', follow ? 'false' : 'true');
+    const shown = { month: s.month || settings.sun.month, day: s.day || settings.sun.day,
+      hour: typeof s.hour === 'number' ? s.hour : settings.sun.hour, intensity: settings.sun.intensity };
+    stage.querySelectorAll(ENV_INPUTS).forEach((input) => {
+      const key = input.dataset.env;
+      const value = input.dataset.group === 'sun' ? shown[key] : settings[input.dataset.group][key];
+      if (document.activeElement === input && input.type !== 'range') return;
+      input.value = input.type === 'range' ? value : (key === 'hour' ? VGDRenderEnv.hourText(value) : numberText(value));
+    });
+    const sk = settings.sky;
+    el['rd-sky-modes'].querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', button.dataset.sky === sk.mode ? 'true' : 'false'));
+    el['rd-sky-bg'].setAttribute('aria-checked', sk.background ? 'true' : 'false');
+    el['rd-fog-on'].setAttribute('aria-checked', settings.fog.on ? 'true' : 'false');
+    el['rd-ao-on'].setAttribute('aria-checked', settings.ao.on ? 'true' : 'false');
+    el['rd-bloom-on'].setAttribute('aria-checked', settings.bloom.on ? 'true' : 'false');
+    el['rd-ssr-on'].setAttribute('aria-checked', settings.ssr.on ? 'true' : 'false');
+    el['rd-smaa-on'].setAttribute('aria-checked', settings.smaa.on ? 'true' : 'false');
+    el['rd-dof-on'].setAttribute('aria-checked', settings.dof.on ? 'true' : 'false');
+    el['rd-vignette-on'].setAttribute('aria-checked', settings.vignette.on ? 'true' : 'false');
+    ['focus', 'blur'].forEach((k) => { stage.querySelector('#rd-dof-' + k).disabled = stage.querySelector('#rd-dof-' + k + '-num').disabled = !settings.dof.on; });
+    el['rd-dof-center'].disabled = !settings.dof.on;
+    el['rd-grade-reset'].disabled = !VGDRenderEnv.gradeOn(settings.grade);
+    ['darkness', 'offset'].forEach((k) => { stage.querySelector('#rd-vignette-' + k).disabled = stage.querySelector('#rd-vignette-' + k + '-num').disabled = !settings.vignette.on; });
+    ['opacity', 'distance', 'thickness'].forEach((k) => { stage.querySelector('#rd-ssr-' + k).disabled = stage.querySelector('#rd-ssr-' + k + '-num').disabled = !settings.ssr.on; });
+    ['intensity', 'radius'].forEach((k) => { stage.querySelector('#rd-ao-' + k).disabled = stage.querySelector('#rd-ao-' + k + '-num').disabled = !settings.ao.on; });
+    ['strength', 'threshold', 'radius'].forEach((k) => { stage.querySelector('#rd-bloom-' + k).disabled = stage.querySelector('#rd-bloom-' + k + '-num').disabled = !settings.bloom.on; });
+    el['rd-post-hint'].textContent = quality && !quality.effects ? 'Mức chất lượng Thấp không chạy hậu kỳ. Chọn Vừa hoặc Cao để thấy AO và tỏa sáng.' :
+      'Hậu kỳ làm khung render chậm hơn một chút. Máy yếu thì tắt bớt hoặc chọn chất lượng Thấp.';
+    el['rd-hdri-name'].textContent = sk.hdri ? sk.hdriName || 'Ảnh HDRI' : 'Chưa chọn';
+    el['rd-hdri-name'].title = el['rd-hdri-name'].textContent;
+    stage.querySelector('#rd-sky-rotation').disabled = stage.querySelector('#rd-sky-rotation-num').disabled = sk.mode !== 'hdri';
+    stage.querySelector('#rd-fog-distance').disabled = stage.querySelector('#rd-fog-distance-num').disabled = !settings.fog.on;
+    el['rd-sky-hint'].textContent = sk.mode === 'hdri' && sk.hdri && !hdri.textures[sk.hdri] ?
+      (hdri.failed[sk.hdri] ? 'Không đọc được ảnh HDRI này, đang dùng Phòng chụp.' : 'Đang nạp ảnh HDRI...') :
+      sk.mode === 'sunset' ? 'Bầu trời chiều ấm và mờ. Mặt trời theo giờ đặt ở thẻ Mặt trời.' :
+      sk.mode === 'overcast' ? 'Trời nhiều mây: nắng yếu, bóng mềm.' : '';
+    const geo = env.geo;
+    if (typeof s.elevation === 'number') {
+      el['rd-sun-info'].textContent = s.elevation > -2 ?
+        'Mặt trời cao ' + Math.round(s.elevation) + '°, hướng ' + VGDRenderEnv.compass(s.azimuth) + ' (' + Math.round(s.azimuth) + '°), ngày ' +
+        shown.day + '/' + shown.month + ' lúc ' + VGDRenderEnv.hourText(shown.hour) + '.' :
+        'Mặt trời đã lặn (' + shown.day + '/' + shown.month + ' lúc ' + VGDRenderEnv.hourText(shown.hour) + '): chỉ còn ánh sáng nền.';
+    }
+    if (!geo) el['rd-geo-info'].textContent = 'Đang đọc vị trí của model...';
+    else {
+      const place = [geo.city, geo.country].filter(Boolean).join(', ');
+      const where = (place ? place + ' ' : '') + '(' + numberText(geo.lat) + '°, ' + numberText(geo.lon) + '°), múi giờ ' +
+        (geo.tz >= 0 ? '+' : '') + numberText(geo.tz) + ', hướng Bắc lệch ' + numberText(geo.north) + '°.';
+      el['rd-geo-info'].textContent = (geo.located ? 'Vị trí: ' : 'Model chưa đặt vị trí địa lý (Window > Model Info > Geo-location), đang dùng: ') + where;
+    }
+  }
+
+  function setMsg(text, error) {
+    el['render-msg'].textContent = text || '';
+    el['render-msg'].classList.toggle('error', !!error);
+  }
+
+  function setLoading(text) {
+    el['render-loading'].hidden = !text;
+    el['render-loading-text'].textContent = text || '';
+  }
+
+  function resize() {
+    if (!active) return;
+    if (out.rendering) return; // vẽ xong các mảnh, renderImage tự đặt lại cỡ
+    const w = Math.max(1, el['rd-view'].clientWidth);
+    const h = Math.max(1, el['rd-view'].clientHeight);
+    renderer.setSize(w, h, false);
+    if (post.composer) post.composer.setSize(w, h);
+    camera.aspect = w / h;
+    nav.setSize(w, h);
+    dirty = true;
+  }
+
+  function refresh() {
+    setLoading('Đang đọc model...');
+    setMsg('');
+    if (hooks.request) hooks.request(true);
+  }
+
+  // ---- Nhận model: mỗi đoạn base64 dài bội số của 4 nên giải mã riêng từng đoạn (không ghép chuỗi khổng lồ).
+  function decodeBase64(text) {
+    const raw = atob(text);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return bytes;
+  }
+
+  function joinParts(parts) {
+    const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    let offset = 0;
+    parts.forEach((part) => { out.set(part, offset); offset += part.length; });
+    return out.buffer;
+  }
+
+  // Trả bộ nhớ card đồ họa của model cũ, trừ hình, vật liệu, ảnh còn dùng (keep: Set, LiveSync dùng lại).
+  function disposeModel(keep) {
+    if (!modelRoot) return;
+    const textures = new Set();
+    const kept = keep || new Set();
+    // Vật liệu theo thiết lập dùng chung ảnh với vật liệu gốc: trả vật liệu gốc cho mesh rồi mới dọn, để ảnh của vật
+    // liệu gốc còn giữ (LiveSync) không bị trả nhầm.
+    physByBase.forEach(disposePhys);
+    physByBase = new Map();
+    modelRoot.traverse((obj) => {
+      if (!obj.isMesh) return;
+      if (!Array.isArray(obj.material)) obj.material = baseOf(obj.material);
+      if (obj.isInstancedMesh) obj.dispose(); // chỉ trả bảng vị trí các bản, không đụng hình dùng chung
+      if (!kept.has(obj.geometry)) obj.geometry.dispose();
+      [].concat(obj.material).forEach((mat) => {
+        if (kept.has(mat)) return;
+        Object.keys(mat).forEach((key) => { if (mat[key] && mat[key].isTexture && !kept.has(mat[key])) textures.add(mat[key]); });
+        mat.dispose();
+      });
+    });
+    textures.forEach((tex) => tex.dispose());
+    scene.remove(modelRoot);
+    modelRoot = null;
+  }
+
+  // Node hình (extras.meshKey): mesh mới thì ghi vào bộ nhớ, node chỉ có khóa thì dựng lại từ hình đã có. Trả về bộ
+  // nhớ mới (chỉ các khóa model đang dùng) và số khóa không tìm thấy (giao diện mất hình: phải xin gửi đủ).
+  function resolveMeshes(root) {
+    const used = new Map();
+    const holders = [];
+    let missing = 0;
+    root.traverse((obj) => { if (obj.userData && obj.userData.meshKey) holders.push(obj); });
+    holders.forEach((holder) => {
+      const key = holder.userData.meshKey;
+      const own = holder.isMesh ? [holder] : holder.children.filter((child) => child.isMesh);
+      if (own.length) {
+        used.set(key, own.map((mesh) => ({ geometry: mesh.geometry, material: mesh.material, name: mesh.name })));
+        return;
+      }
+      const prims = used.get(key) || meshCache.get(key);
+      if (!prims) {
+        missing++;
+        return;
+      }
+      used.set(key, prims);
+      prims.forEach((prim) => {
+        const mesh = new THREE.Mesh(prim.geometry, prim.material);
+        mesh.name = prim.name;
+        holder.add(mesh);
+      });
+    });
+    return { cache: used, missing: missing };
+  }
+
+  function cacheResources(cache) {
+    const keep = new Set();
+    cache.forEach((prims) => prims.forEach((prim) => {
+      keep.add(prim.geometry);
+      [].concat(prim.material).forEach((mat) => {
+        keep.add(mat);
+        Object.keys(mat).forEach((key) => { if (mat[key] && mat[key].isTexture) keep.add(mat[key]); });
+      });
+    }));
+    return keep;
+  }
+
+  // Mesh cùng hình học và cùng vật liệu xuất hiện nhiều lần (component lặp lại) gom thành MỘT InstancedMesh: card đồ
+  // họa vẽ một lần cho mọi bản. Bản lật gương (định thức âm) giữ riêng, vì một InstancedMesh chỉ có một chiều mặt trước.
+  function buildInstances(root) {
+    root.updateMatrixWorld(true);
+    const groups = new Map();
+    root.traverse((obj) => {
+      if (!obj.isMesh || obj.matrixWorld.determinant() < 0) return;
+      const key = obj.geometry.uuid + '|' + obj.material.uuid;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(obj);
+    });
+    const container = new THREE.Group();
+    container.name = 'instanced';
+    let instancedMeshes = 0;
+    let instancedCount = 0;
+    groups.forEach((meshes) => {
+      if (meshes.length < 2) return;
+      const first = meshes[0];
+      const inst = new THREE.InstancedMesh(first.geometry, first.material, meshes.length);
+      inst.castShadow = first.castShadow; // InstancedMesh mới mặc định không đổ / nhận bóng (lỗi trước 0.20.0-beta.12)
+      inst.receiveShadow = first.receiveShadow;
+      inst.userData.objects = meshes.map((mesh) => topObject(mesh, root)); // ảnh kênh vùng đối tượng
+      meshes.forEach((mesh, i) => {
+        inst.setMatrixAt(i, mesh.matrixWorld);
+        mesh.parent.remove(mesh);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingSphere();
+      inst.name = first.name;
+      container.add(inst);
+      instancedMeshes++;
+      instancedCount += meshes.length;
+    });
+    // matrixWorld của từng bản đã gồm ma trận đổi đơn vị của node gốc: đặt container về hệ thế giới.
+    container.matrixAutoUpdate = false;
+    container.matrix.copy(root.matrixWorld).invert();
+    root.add(container);
+    container.updateMatrixWorld(true);
+    return { instancedMeshes: instancedMeshes, instancedCount: instancedCount };
+  }
+
+  function prepareMaterials(root) {
+    const anisotropy = quality.anisotropy;
+    root.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material.map) obj.material.map.anisotropy = anisotropy;
+      if (!quality.shadows) obj.material.needsUpdate = true; // vật liệu mới dựng đúng theo bóng đổ đang tắt
+      if (obj.material.transparent) obj.material.depthWrite = false; // vật trong suốt không che vật phía sau
+    });
+  }
+
+  // update (LiveSync): giữ góc nhìn đang xem, chỉ thay model.
+  function setModel(root, update) {
+    const resolved = resolveMeshes(root);
+    missingMeshes = resolved.missing;
+    clearAssets();
+    clearScatter();
+    disposeModel(cacheResources(resolved.cache));
+    meshCache = resolved.cache;
+    modelRoot = root;
+    prepareMaterials(modelRoot);
+    collectScatter(modelRoot);
+    const inst = buildInstances(modelRoot);
+    applyAllMaterials();
+    scene.add(modelRoot);
+    modelRoot.updateMatrixWorld(true);
+    rebuildLights(modelRoot);
+    rebuildAssets(modelRoot);
+    rebuildScatter();
+    renderAssets();
+    bounds = new THREE.Box3().setFromObject(modelRoot);
+    fitShadow();
+    stats = Object.assign({}, stats, inst);
+    if (update) updateClipping();
+    else if (sketchupCamera) applySketchupCamera();
+    else fitView();
+    dirty = true;
+  }
+
+  // Mặt trời chiếu theo hướng sunDir (applyEnv), hộp bóng ôm vừa model.
+  function fitShadow() {
+    if (!bounds || bounds.isEmpty()) return;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.5);
+    sun.target.position.copy(center);
+    sun.position.copy(center).add(sunDir.clone().multiplyScalar(radius * 2));
+    const cam = sun.shadow.camera;
+    cam.left = cam.bottom = -radius;
+    cam.right = cam.top = radius;
+    cam.near = radius * 0.1;
+    cam.far = radius * 4;
+    cam.updateProjectionMatrix();
+    sun.target.updateMatrixWorld();
+  }
+
+  function fitView() {
+    if (!bounds || bounds.isEmpty()) return;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 0.1);
+    const dir = camera.position.clone().sub(nav.target());
+    if (dir.lengthSq() < 1e-9) dir.set(1, 0.7, 1);
+    const eye = center.clone().add(dir.normalize().multiplyScalar(radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)));
+    updateClipping();
+    nav.lookAt(eye, center);
+    dirty = true;
+  }
+
+  // SketchUp đo góc nhìn theo chiều cao (mặc định) hoặc chiều ngang; three.js cần góc theo chiều cao.
+  function verticalFov(cam, aspect) {
+    if (cam.fov_is_height !== false) return cam.fov;
+    return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / aspect));
+  }
+
+  function applySketchupCamera() {
+    const cam = sketchupCamera; // bỏ qua cam.up: điều hướng luôn giữ trục đứng như D5
+    applyCamera(cam.eye, cam.target, verticalFov(cam, camera.aspect), null);
+  }
+
+  // Đặt camera (tọa độ khung render). fov: góc theo chiều dọc. twoPoint: true / false đổi phép chiếu, null giữ nguyên.
+  function applyCamera(eye, target, fov, twoPoint) {
+    camera.fov = THREE.MathUtils.clamp(fov, VGDRenderCamera.LIMITS.fov[0], VGDRenderCamera.LIMITS.fov[1]);
+    if (twoPoint !== null && twoPoint !== undefined && !!twoPoint !== nav.state.twoPoint) nav.setTwoPoint(!!twoPoint);
+    updateClipping();
+    nav.lookAt(new THREE.Vector3().fromArray(eye), new THREE.Vector3().fromArray(target));
+    syncPanel();
+    dirty = true;
+  }
+
+  function updateClipping() {
+    if (!bounds || bounds.isEmpty()) return;
+    const size = bounds.getSize(new THREE.Vector3()).length();
+    // Mặt cắt gần (bảng Camera) đặt khoảng cắt; 0 thì tự chọn theo cỡ model.
+    camera.near = nav && nav.state.clip > 0 ? nav.state.clip : Math.max(size / 20000, 0.01);
+    camera.far = Math.max(size * 20, 100, camera.near * 10);
+    camera.updateProjectionMatrix();
+  }
+
+  function finishLoad(buffer, receiveMs, update) {
+    const started = performance.now();
+    const fail = (error) => {
+      setLoading('');
+      el['render-sync'].hidden = true;
+      setMsg('Không đọc được model: ' + (error && error.message ? error.message : error), true);
+    };
+    try {
+      new THREE.GLTFLoader().parse(buffer, '', (gltf) => {
+        setModel(gltf.scene, update);
+        stats.load_ms = Math.round(performance.now() - started + receiveMs);
+        setLoading('');
+        el['render-sync'].hidden = true;
+        setMsg('');
+        if (update) updates++;
+        // Khung render thiếu hình mà Ruby tưởng đã có (ví dụ trang vừa nạp lại): xin gửi đủ.
+        if (missingMeshes && hooks.request) hooks.request(true);
+        renderStats();
+        renderOut(); // nút Xuất ảnh chỉ bật khi có model
+        statsStale = true; // số tam giác / lần vẽ chỉ có sau lần vẽ đầu
+      }, fail);
+    } catch (error) {
+      fail(error); // GLTFLoader ném lỗi ngay (không qua onError) khi dữ liệu không phải glTF
+    }
+  }
+
+  function renderStats() {
+    if (!stats) return;
+    const rows = [
+      ['Tam giác (hình riêng)', (stats.triangles || 0).toLocaleString('vi-VN')],
+      ['Tam giác đang vẽ', renderer.info.render.triangles.toLocaleString('vi-VN')],
+      ['Mesh riêng', stats.meshes],
+      ['Bản đặt (instance)', stats.instances],
+      ['Nhóm vẽ chung', stats.instancedMeshes + ' (' + stats.instancedCount + ' bản)'],
+      ['Lần vẽ / khung', renderer.info.render.calls],
+      ['Khung hình / giây', fps.value || '–'],
+      ['Đọc model (Ruby)', stats.export_ms + ' ms'],
+      ['Nạp khung render', stats.load_ms + ' ms'],
+      ['Dung lượng GLB', (stats.bytes / 1048576).toFixed(1) + ' MB'],
+      ['Chất lượng', quality ? VGDRenderQuality.LABELS[quality.level] : '–']
+    ];
+    el['render-stats'].innerHTML = rows.map((row) => '<dt>' + row[0] + '</dt><dd>' + row[1] + '</dd>').join('');
+  }
+
+  // Chỉ vẽ khi có thay đổi và khi đang ở chế độ Render (đỡ nóng máy); đếm khung hình / giây trong lúc vẽ liên tục.
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
+    lastFrame = now;
+    if (out.rendering) return; // đang xuất: khung vẽ dùng cho từng mảnh ảnh
+    if (active && dt) nav.update(dt);
+    if (active) updateSkyMaps();
+    if (!active || !dirty) return;
+    dirty = false;
+    draw();
+    fps.frames++;
+    if (statsStale) {
+      statsStale = false;
+      renderStats();
+    }
+    if (now - fps.since >= 1000) {
+      fps.value = fps.since ? Math.round(fps.frames * 1000 / (now - fps.since)) : 0;
+      fps.frames = 0;
+      fps.since = now;
+      renderStats();
+    }
+  }
+
+  // Hook kiểm thử: vật liệu đang vẽ theo từng khóa (loại vật liệu three.js, thông số chính), bóng đổ.
+  function materialsDebug() {
+    const byKey = {};
+    if (modelRoot) {
+      modelRoot.traverse((obj) => {
+        if (!obj.isMesh || Array.isArray(obj.material)) return;
+        const key = baseOf(obj.material).userData.vgd;
+        if (!key || byKey[key]) return;
+        const m = obj.material;
+        byKey[key] = { type: m.type, color: m.color.toArray().map((v) => Math.round(v * 1000) / 1000), roughness: m.roughness,
+          metalness: m.metalness, transmission: m.transmission || 0, opacity: m.opacity, transparent: m.transparent,
+          alphaTest: m.alphaTest, emissiveIntensity: m.emissiveIntensity, sheen: m.sheen || 0, castShadow: obj.castShadow,
+          maps: ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'].filter((prop) => !!m[prop]),
+          repeat: m.map ? Math.round(m.map.repeat.x * 1000) / 1000 : null, normalScale: m.normalScale ? m.normalScale.toArray() : null };
+      });
+    }
+    return { list: mats.list.map((m) => m.key), settings: Object.keys(mats.settings), local: Object.keys(mats.local),
+      selected: mats.selected, loaded: mats.loaded, byKey: byKey, phys: physByBase.size,
+      images: { loaded: Array.from(imgs.textures.keys()), urls: Object.keys(imgs.urls), stored: imgs.stored.slice(), requested: Object.keys(imgs.requested) },
+      tab: !!el['rd-pane-props'] && !el['rd-pane-props'].hidden && !el['rd-props-mat'].hidden && !el['rd-side'].hidden };
+  }
+
+  window.VGDRender = {
+    // Dựng khung render trong container (lần đầu bật Render). onRefresh: hàm gọi Ruby đọc model.
+    mount: build,
+    mounted: () => !!stage,
+    hasModel: () => !!modelRoot,
+    show: function () {
+      active = true;
+      stage.hidden = false;
+      resize();
+      if (!modelRoot && !incoming) refresh();
+    },
+    hide: function () {
+      active = false;
+      stage.hidden = true;
+    },
+    onBegin: function (data) {
+      const update = !!data.update && !!modelRoot;
+      incoming = { parts: [], started: performance.now(), update: update };
+      stats = Object.assign({}, data.stats);
+      if (data.camera) sketchupCamera = data.camera;
+      if (update) el['render-sync'].hidden = false; // cập nhật nhỏ: không che khung, chỉ hiện chữ ở thanh công cụ
+      else setLoading('Đang nhận model (' + (data.stats.bytes / 1048576).toFixed(1) + ' MB)...');
+    },
+    onChunk: function (text) {
+      if (incoming) incoming.parts.push(decodeBase64(text));
+    },
+    onEnd: function () {
+      if (!incoming) return;
+      const receiveMs = performance.now() - incoming.started;
+      const buffer = joinParts(incoming.parts);
+      const update = incoming.update;
+      incoming = null;
+      if (update) {
+        finishLoad(buffer, receiveMs, true);
+        return;
+      }
+      setLoading('Đang dựng khung render...');
+      setTimeout(() => finishLoad(buffer, receiveMs, false), 30); // nhường một khung để chữ "Đang dựng" kịp hiện
+    },
+    // Trạng thái LiveSync / đồng bộ góc nhìn (Ruby giữ, nút toolbar SketchUp và nút ở đây cùng đổi).
+    onLive: function (state) {
+      sync.live = !!state.live;
+      sync.view = !!state.view;
+      if (!stage) return;
+      el['render-live'].setAttribute('aria-pressed', sync.live ? 'true' : 'false');
+      el['render-viewsync'].setAttribute('aria-pressed', sync.view ? 'true' : 'false');
+    },
+    // Đồng bộ góc nhìn: đặt camera theo SketchUp.
+    onCamera: function (cam) {
+      sketchupCamera = cam;
+      if (stage) applySketchupCamera();
+    },
+    // Danh sách góc nhìn từ Ruby: {pages, saved, message?, error?}. Gửi sau mỗi lần nạp đủ model, lưu, Scene đổi.
+    onViews: function (data) {
+      const d = data || {};
+      views.pages = VGDRenderViews.pages(d.pages);
+      views.saved = VGDRenderViews.normalize(d.saved);
+      views.loaded = true;
+      views.pending = false;
+      if (views.editing && !VGDRenderViews.find(views.saved, views.editing)) views.editing = null;
+      if (!stage) return;
+      // Đang gõ tên mà Scene SketchUp đổi: giữ ô đang gõ, chỉ vẽ lại Scene.
+      if (views.editing && !d.message && !d.error) {
+        el['rd-pages'].replaceChildren(...views.pages.map(pageItem));
+        el['rd-pages-empty'].hidden = views.pages.length > 0;
+        el['rd-pages-empty'].textContent = 'Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.';
+      } else {
+        renderViews();
+      }
+      if (d.error) setMsg(d.error, true);
+      else if (d.message) setMsg(d.message);
+      if (!out.job) renderOut(); // số góc của video
+    },
+    // Môi trường từ Ruby: {settings, geo, sketchup, seq?, error?}. Gửi sau mỗi lần nạp đủ model, lưu, hoàn tác, đổi
+    // Shadows / Geo-location trong SketchUp.
+    onEnv: function (data) {
+      const d = data || {};
+      env.settings = VGDRenderEnv.normalize(d.settings);
+      env.geo = d.geo && typeof d.geo === 'object' ? d.geo : null;
+      env.sketchup = d.sketchup && Array.isArray(d.sketchup.direction) ? d.sketchup : null;
+      env.loaded = true;
+      const seq = typeof d.seq === 'number' ? d.seq : null;
+      if (env.pending === null || (seq !== null && seq >= env.pending)) {
+        env.local = null;
+        env.pending = null;
+      }
+      applyEnv();
+      if (!stage) return;
+      renderEnv();
+      if (d.error) setMsg(d.error, true);
+    },
+    // Ảnh HDRI đã lưu trong model, từng đoạn: {id, data, done} | {id, error}.
+    onEnvHdri: function (data) {
+      const d = data || {};
+      const id = String(d.id);
+      if (!VGDRenderEnv.IMAGE_ID.test(id)) return;
+      if (d.error) {
+        hdri.failed[id] = true;
+        delete hdri.parts[id];
+        renderEnv();
+        return;
+      }
+      if (typeof d.data !== 'string') return;
+      hdri.parts[id] = (hdri.parts[id] || '') + d.data;
+      if (!d.done) return;
+      hdri.urls[id] = hdri.parts[id];
+      hdri.sent[id] = true;
+      delete hdri.parts[id];
+      delete hdri.requested[id];
+      applyEnv();
+    },
+    // Kết quả thêm / xóa đèn: {pid} (đèn vừa thêm: chọn khi tới cùng model) | {error}.
+    // Mô hình thư viện từng đoạn: {id, data, done} (file .gltf tự chứa) hoặc {id, error}.
+    onAsset: function (data) {
+      const d = data || {};
+      if (!stage || typeof d.id !== 'string' || !assets.waiting[d.id]) return;
+      if (d.error) {
+        assetFailed(d.id, String(d.error));
+        return;
+      }
+      assets.parts[d.id] = (assets.parts[d.id] || '') + (typeof d.data === 'string' ? d.data : '');
+      if (d.done) parseAsset(d.id);
+    },
+    // Kết quả tạo / bỏ vùng rải: {pid} (vùng vừa tạo: chọn khi tới cùng model) | {} | {error}.
+    onScatterResult: function (data) {
+      const d = data || {};
+      if (d.error) setMsg(String(d.error), true);
+      else if (typeof d.pid === 'number') scatter.want = d.pid;
+    },
+    // Ruby đã ghi thiết lập vùng rải: {pid, seq, settings} | {pid, seq, error}. Lỗi thì bỏ lần sửa, về bản trong model.
+    onScatterSaved: function (data) {
+      const d = data || {};
+      const entry = scatterEntry(d.pid);
+      const latest = scatter.pending[d.pid] === undefined || (typeof d.seq === 'number' && d.seq >= scatter.pending[d.pid]);
+      if (latest) {
+        delete scatter.pending[d.pid];
+        delete scatter.local[d.pid];
+      }
+      if (entry && d.settings && !d.error) entry.base = VGDRenderScatter.normalize(d.settings);
+      if (d.error) setMsg(String(d.error), true);
+      if (stage) {
+        refreshScatter();
+        renderAssets();
+      }
+    },
+    onAssetResult: function (data) {
+      const d = data || {};
+      const added = assets.added;
+      assets.added = null;
+      if (d.error) setMsg(String(d.error), true);
+      else if (added) setMsg('Đã thêm ' + added + ' (hộp thay thế trong SketchUp, Ctrl+Z được).');
+    },
+    onLightResult: function (data) {
+      const d = data || {};
+      if (d.error) setMsg(String(d.error), true);
+      else if (typeof d.pid === 'number') lights.want = d.pid;
+    },
+    // Ruby đã ghi thiết lập đèn: {pid, seq, settings} | {pid, seq, error}. Lỗi thì bỏ lần sửa, về bản trong model.
+    onOut: outReady,
+    onOutAck: function () {
+      const job = out.job;
+      if (!job || !job.ack) return;
+      const next = job.ack;
+      job.ack = null;
+      job.fail = null;
+      next();
+    },
+    onOutDone: function (data) {
+      if (!out.job) return;
+      const files = (data && data.files) || [];
+      endOut(files.length ? 'Đã lưu ' + files.join(', ') + ' vào ' + data.folder + '.' : '');
+    },
+    onOutFailed: function (data) {
+      const job = out.job;
+      if (!job) return;
+      job.cancelled = true;
+      if (job.fail) job.fail(new Error('failed'));
+      endOut('Không ghi được file: ' + ((data && data.message) || ''), true);
+    },
+    // Hook kiểm thử: cạnh mảnh khi xuất (0 = mặc định).
+    setOutTile: function (n) { out.tile = Math.max(0, Math.floor(n) || 0); if (stage) renderOut(); },
+    onLightSaved: function (data) {
+      const d = data || {};
+      const entry = lightEntry(d.pid);
+      const latest = lights.pending[d.pid] === undefined || (typeof d.seq === 'number' && d.seq >= lights.pending[d.pid]);
+      if (latest) {
+        delete lights.pending[d.pid];
+        delete lights.local[d.pid];
+      }
+      if (entry && d.settings && !d.error) entry.base = VGDRenderLights.normalize(d.settings, entry.type);
+      if (d.error) setMsg(String(d.error), true);
+      if (entry) applyLight(entry);
+      renderLights();
+    },
+    // Vật liệu từ Ruby: {materials, settings, seq?, error?}. Gửi sau mỗi lần nạp model, lưu, hoàn tác trong SketchUp.
+    onMaterials: function (data) {
+      const d = data || {};
+      const incomingMap = VGDRenderMaterials.normalizeMap(d.settings);
+      const seq = typeof d.seq === 'number' ? d.seq : null;
+      const keys = new Set(Object.keys(mats.settings).concat(Object.keys(incomingMap), Object.keys(mats.local)));
+      const before = {};
+      keys.forEach((key) => { before[key] = JSON.stringify(effective(key)); });
+      mats.list = VGDRenderMaterials.materials(d.materials).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+      mats.settings = incomingMap;
+      imgs.stored = Array.isArray(d.images) ? d.images.filter((id) => VGDRenderMaterials.IMAGE_ID.test(String(id))) : [];
+      mats.loaded = true;
+      // Bản này đã gồm lần sửa cuối (seq đủ lớn), hoặc lần sửa đó lỗi: bỏ bản tạm. Còn lần sửa chưa tới: giữ bản tạm.
+      Object.keys(mats.local).forEach((key) => {
+        const pending = mats.edits[key];
+        if (pending === undefined || (seq !== null && seq >= pending)) {
+          delete mats.local[key];
+          delete mats.edits[key];
+        }
+      });
+      if (mats.selected && !materialInfo(mats.selected)) mats.selected = null;
+      keys.forEach((key) => { if (before[key] !== JSON.stringify(effective(key))) updateMaterial(key); });
+      pruneImages();
+      const missing = VGDRenderMaterials.imageIds(Object.assign({}, mats.settings, mats.local))
+        .filter((id) => !imgs.urls[id] && !imgs.requested[id] && imgs.stored.indexOf(id) >= 0);
+      missing.forEach((id) => { imgs.requested[id] = true; });
+      if (missing.length && hooks.requestImages) hooks.requestImages(missing);
+      if (!stage) return;
+      renderMaterials();
+      if (d.error) setMsg(d.error, true);
+      else if (d.notice) setMsg(String(d.notice), false);
+    },
+    // Ảnh vật liệu đã lưu trong model, từng đoạn: {id, data, done}.
+    onImage: function (data) {
+      const d = data || {};
+      const id = String(d.id);
+      if (!VGDRenderMaterials.IMAGE_ID.test(id) || typeof d.data !== 'string') return;
+      imgs.parts[id] = (imgs.parts[id] || '') + d.data;
+      if (!d.done) return;
+      if (/^data:image\/(png|jpeg);base64,/.test(imgs.parts[id])) imgs.urls[id] = imgs.parts[id];
+      delete imgs.parts[id];
+      delete imgs.requested[id];
+      loadImage(id);
+    },
+    // Kết quả tìm thư viện: {seq, source, items [{id, name, thumb, zip?}], more} hoặc {seq, error}.
+    onLibrary: function (data) {
+      const d = data || {};
+      if (stage && d.seq === hdriLib.seq) return onHdriLibrary(d);
+      if (stage && d.seq === assets.seq) return onAssetList(d);
+      if (d.seq !== lib.seq || !stage) return;
+      lib.busy = false;
+      if (d.error) {
+        lib.more = false;
+        el['rd-lib-status'].textContent = String(d.error);
+      } else {
+        const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
+          .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || ''), zip: i.zip || null }));
+        lib.items = lib.items.concat(items);
+        lib.more = !!d.more;
+        el['rd-lib-status'].textContent = lib.items.length ? lib.items.length + ' kết quả từ ' + LIB_NAMES[lib.source] + ' (CC0).' :
+          'Không tìm thấy vật liệu nào.';
+      }
+      renderLibrary();
+    },
+    // Ảnh của vật liệu thư viện, từng đoạn: {seq, index, count, name, data, done} hoặc {seq, error}. Đủ ảnh thì gán cho
+    // vật liệu đã chọn lúc bấm Gán (nhận ô theo tên file).
+    onLibraryFile: function (data) {
+      const d = data || {};
+      if (stage && hdriLib.getting && d.seq === hdriLib.seq) return onHdriLibraryFile(d);
+      if (d.seq !== lib.seq || !lib.getting || !stage) return;
+      const getting = lib.getting;
+      if (d.error) {
+        lib.getting = null;
+        el['rd-lib-status'].textContent = String(d.error);
+        setMsg(String(d.error), true);
+        renderLibrary();
+        return;
+      }
+      lib.parts += typeof d.data === 'string' ? d.data : '';
+      if (!d.done) return;
+      const match = /^data:(image\/(?:png|jpeg));base64,/.exec(lib.parts);
+      if (match) lib.files.push({ name: String(d.name), type: match[1], url: lib.parts });
+      lib.parts = '';
+      if (d.index < d.count - 1) return;
+      lib.getting = null;
+      el['rd-lib-status'].textContent = 'Đã tải ' + getting.name + '.';
+      renderLibrary();
+      if (mats.selected !== getting.key) {
+        mats.selected = getting.key;
+        renderMaterials();
+      }
+      if (lib.files.length) addMapFiles(lib.files, null, LIB_NAMES[lib.source] + ', CC0');
+      else setMsg('Không đọc được ảnh của ' + getting.name + '.', true);
+    },
+    onError: function (message) {
+      incoming = null;
+      setLoading('');
+      el['render-sync'].hidden = true;
+      setMsg(message, true);
+    },
+    // Hook kiểm thử: tia dò từ điểm màn hình (như bấm chọn vật liệu) trúng gì.
+    pickInfo: function (clientX, clientY) {
+      if (!modelRoot) return null;
+      const rect = el['render-canvas'].getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1), camera);
+      raycaster.near = 0;
+      raycaster.far = Infinity;
+      const hits = raycaster.intersectObject(modelRoot, true);
+      const top = document.elementFromPoint(clientX, clientY);
+      return { hits: hits.length, top: top ? top.id || top.tagName : null, rect: [rect.left, rect.top, rect.width, rect.height],
+        first: hits.slice(0, 3).map((h) => ({ type: h.object.type, array: Array.isArray(h.object.material),
+          key: Array.isArray(h.object.material) ? null : baseOf(h.object.material).userData.vgd || null })) };
+    },
+    // Hook kiểm thử: quên hình đã nhận (giả lập trang nạp lại trong khi Ruby tưởng giao diện còn giữ hình).
+    forgetMeshes: function () { meshCache = new Map(); },
+    // Hook kiểm thử (dev/test_render_ui.cjs).
+    debug: function () {
+      const meshes = [];
+      if (modelRoot) modelRoot.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+      return {
+        revision: THREE.REVISION,
+        active: active,
+        toneMapping: renderer.toneMapping === THREE.ACESFilmicToneMapping ? 'aces' : renderer.toneMapping,
+        outputColorSpace: renderer.outputColorSpace,
+        loaded: !!modelRoot,
+        loading: !el['render-loading'].hidden,
+        stats: stats,
+        meshes: meshes.length,
+        instanced: meshes.filter((m) => m.isInstancedMesh).map((m) => m.count),
+        calls: renderer.info.render.calls,
+        hasUv: meshes.every((m) => !!m.geometry.attributes.uv),
+        cache: meshCache.size,
+        bounds: bounds ? [bounds.min.toArray(), bounds.max.toArray()] : null,
+        updates: updates,
+        missing: missingMeshes,
+        sync: { live: sync.live, view: sync.view },
+        camera: { position: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, near: camera.near,
+          lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
+        nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
+        exposure: renderer.toneMappingExposure,
+        panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden, left: !el['rd-left'].hidden,
+          ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode },
+        quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+          shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
+        views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point })),
+          pending: views.pending, editing: views.editing },
+        materials: materialsDebug(),
+        env: { loaded: env.loaded, settings: envSettings(), sun: env.sun, dir: sunDir.toArray(), sunIntensity: sun.intensity,
+          sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: scene.environmentIntensity, pending: env.pending,
+          sky: { key: sky.key, wanted: sky.wanted, envIsSky: !!(sky.rt && scene.environment === sky.rt.texture), envIsStudio: scene.environment === studioMap,
+            background: scene.background && scene.background.isColor ? 'color' : scene.background ? 'texture' : null,
+            rotation: scene.environmentRotation.y, shadowRadius: sun.shadow.radius },
+          hdri: { textures: Object.keys(hdri.textures), urls: Object.keys(hdri.urls), sent: Object.keys(hdri.sent), failed: Object.keys(hdri.failed) },
+          fog: scene.fog ? { density: scene.fog.density } : null,
+          instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
+        post: postDebug(),
+        out: { busy: !!out.job, rendering: out.rendering, settings: outSettings(), size: outSize(), last: out.last,
+          progress: el['rd-out-progress'].textContent, flat: flatCount() },
+        scatter: { selected: scatter.selected, pending: Object.keys(scatter.pending).length, adding: scatter.adding ? scatter.adding.id : null,
+          meshes: scatter.group ? scatter.group.children.length : 0,
+          list: scatter.list.map((e) => ({ pid: e.pid, settings: scatterSettings(e), tris: e.tris.length / 9, area: e.area, wanted: e.wanted,
+            count: e.count, drawn: e.drawn })),
+          points: scatter.group ? scatter.group.children.map((inst) => { const mm = new THREE.Matrix4(); const p = new THREE.Vector3(); inst.getMatrixAt(0, mm);
+            p.setFromMatrixPosition(mm).applyMatrix4(inst.matrixWorld); return { id: inst.userData.vgdAsset, count: inst.count, first: p.toArray() }; }) : [] },
+        assets: { placing: assets.placing, waiting: Object.keys(assets.waiting), items: assets.items.length,
+          loaded: Object.keys(assets.loaded).filter((id) => assets.loaded[id].template).map((id) => ({ id: id, size: assets.loaded[id].size })),
+          failed: Object.keys(assets.loaded).filter((id) => assets.loaded[id].error),
+          placed: assets.wrappers.map((g) => { const p = new THREE.Vector3(); g.getWorldPosition(p);
+            const b = new THREE.Box3().setFromObject(g);
+            return { pid: g.userData.assetPid, id: g.userData.assetId, real: g.userData.real, position: p.toArray(), meshes: countMeshes(g),
+              size: b.getSize(new THREE.Vector3()).toArray(), bottom: b.min.y }; }) },
+        lights: { selected: lights.selected, placing: lights.placing, pending: Object.keys(lights.pending).length, skipped: lights.skipped,
+          list: lights.list.map((e) => ({ pid: e.pid, type: e.type, settings: lightSettings(e), intensity: e.obj.intensity, visible: e.obj.visible,
+            color: e.obj.color.toArray(), position: e.obj.position.toArray(), angle: e.obj.angle, width: e.obj.width, height: e.obj.height,
+            castShadow: e.obj.castShadow, direction: e.type === 'point' ? null : new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion).toArray(),
+            marker: e.marker.visible })) }
+      };
+    },
+    // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.
+    colors: function () {
+      draw();
+      const gl = renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const h = gl.drawingBufferHeight;
+      const px = new Uint8Array(w * h * 4);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const set = new Set();
+      for (let y = 0; y < h; y += 8) {
+        for (let x = 0; x < w; x += 8) {
+          const i = (y * w + x) * 4;
+          set.add((px[i] >> 3) << 10 | (px[i + 1] >> 3) << 5 | (px[i + 2] >> 3));
+        }
+      }
+      return set.size;
+    }
+  };
+})();

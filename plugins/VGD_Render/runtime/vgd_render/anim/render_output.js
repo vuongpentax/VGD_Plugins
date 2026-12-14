@@ -1,0 +1,208 @@
+// Xuất ảnh của khung Render (tab Xuất, giai đoạn 5 kế hoạch VGD Render; thuần: không DOM, không three.js).
+// Cỡ ảnh, tỉ lệ khung, số khung cộng dồn (khử răng cưa), ảnh kênh, màu vùng, chia mảnh để vẽ ảnh lớn hơn khung vẽ, độ lệch dưới điểm ảnh.
+// Kiểm thử: node dev/test_render_output.cjs.
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.VGDRenderOutput = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // Cạnh dài của ảnh (cạnh ngang với ảnh ngang, cạnh đứng với ảnh đứng).
+  var SIZES = [
+    { id: 'fhd', label: 'Full HD', long: 1920 },
+    { id: '2k', label: '2K', long: 2560 },
+    { id: '4k', label: '4K', long: 3840 },
+    { id: '6k', label: '6K', long: 5760 },
+    { id: '8k', label: '8K', long: 7680 }
+  ];
+  // frame: theo khung đang xem (không cắt gì so với khung).
+  var ASPECTS = [
+    { id: 'frame', label: 'Theo khung', ratio: 0 },
+    { id: '16:9', label: '16:9', ratio: 16 / 9 },
+    { id: '3:2', label: '3:2', ratio: 3 / 2 },
+    { id: '4:3', label: '4:3', ratio: 4 / 3 },
+    { id: '1:1', label: '1:1', ratio: 1 },
+    { id: '9:16', label: '9:16 (đứng)', ratio: 9 / 16 }
+  ];
+  var SAMPLES = [1, 4, 8, 16];
+  // Ảnh kênh xuất kèm ảnh chính (để hậu kỳ, ví dụ Photoshop): luôn PNG, tên file thêm đuôi key.
+  var CHANNELS = [
+    { id: 'depth', key: 'do-sau', label: 'Độ sâu', tip: 'Trắng là gần, đen là xa (theo khoảng của model)' },
+    { id: 'material', key: 'vat-lieu', label: 'Vùng vật liệu', tip: 'Mỗi vật liệu một màu phẳng, để chọn vùng' },
+    { id: 'object', key: 'doi-tuong', label: 'Vùng đối tượng', tip: 'Mỗi group, component ngoài cùng một màu phẳng' },
+    { id: 'ao', key: 'ao', label: 'Che khuất (AO)', tip: 'Góc, khe tối; nhân (Multiply) lên ảnh chính' }
+  ];
+  var FORMATS = ['png', 'jpg'];
+  // Video MP4 bay qua các góc nhìn (giai đoạn 5 phần 3): cạnh dài, khung / giây, giây cho mỗi đoạn giữa hai góc, nguồn góc nhìn.
+  var VIDEO_SIZES = [
+    { id: '720', label: 'HD 720p', long: 1280 },
+    { id: '1080', label: 'Full HD 1080p', long: 1920 },
+    { id: '4k', label: '4K', long: 3840 }
+  ];
+  var FPS = [24, 30, 60];
+  var SECONDS = [2, 3, 4, 5, 8, 12];
+  var SOURCES = ['saved', 'pages']; // góc nhìn đã lưu trong Render, Scene SketchUp
+  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [], vsize: '1080', fps: 30, seconds: 4, source: 'saved' };
+  var TILE = 2048; // cạnh mảnh vẽ mỗi lần (vừa bộ nhớ đồ họa của máy yếu)
+  var MARGIN = 32; // phần vẽ thêm quanh mảnh rồi bỏ đi, để hiệu ứng hậu kỳ (AO, tỏa sáng...) không lộ đường nối
+
+  function find(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  // Thiết lập hợp lệ (giá trị lạ về mặc định).
+  function normalize(raw) {
+    var src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      size: find(SIZES, src.size) ? src.size : DEFAULTS.size,
+      aspect: find(ASPECTS, src.aspect) ? src.aspect : DEFAULTS.aspect,
+      samples: SAMPLES.indexOf(src.samples) >= 0 ? src.samples : DEFAULTS.samples,
+      format: FORMATS.indexOf(src.format) >= 0 ? src.format : DEFAULTS.format,
+      channels: Array.isArray(src.channels) ? CHANNELS.map(function (c) { return c.id; })
+        .filter(function (id) { return src.channels.indexOf(id) >= 0; }) : [],
+      vsize: find(VIDEO_SIZES, src.vsize) ? src.vsize : DEFAULTS.vsize,
+      fps: FPS.indexOf(src.fps) >= 0 ? src.fps : DEFAULTS.fps,
+      seconds: SECONDS.indexOf(src.seconds) >= 0 ? src.seconds : DEFAULTS.seconds,
+      source: SOURCES.indexOf(src.source) >= 0 ? src.source : DEFAULTS.source
+    };
+  }
+
+  // Cỡ ảnh (điểm ảnh) theo thiết lập và cỡ khung đang xem (frameW × frameH, dùng khi tỉ lệ = Theo khung).
+  function dimensions(settings, frameW, frameH) {
+    var s = normalize(settings);
+    var long = find(SIZES, s.size).long;
+    var ratio = find(ASPECTS, s.aspect).ratio;
+    if (!ratio) ratio = frameW > 0 && frameH > 0 ? frameW / frameH : 16 / 9;
+    if (ratio >= 1) return { width: long, height: Math.max(1, Math.round(long / ratio)) };
+    return { width: Math.max(1, Math.round(long * ratio)), height: long };
+  }
+
+  // Cỡ video: như ảnh nhưng theo cỡ video, hai cạnh chẵn (H.264 cần cạnh chẵn).
+  function videoDimensions(settings, frameW, frameH) {
+    var s = normalize(settings);
+    var d = dimensions({ size: 'fhd', aspect: s.aspect }, frameW, frameH);
+    var k = find(VIDEO_SIZES, s.vsize).long / Math.max(d.width, d.height);
+    var even = function (v) { return Math.max(2, Math.round(v * k / 2) * 2); };
+    return { width: even(d.width), height: even(d.height) };
+  }
+
+  // Ảnh 360° (equirect, giai đoạn 5 phần 4): rộng = cạnh dài của Cỡ ảnh, cao = nửa rộng.
+  function panoramaSize(settings) {
+    var long = find(SIZES, normalize(settings).size).long;
+    return { width: long, height: long / 2 };
+  }
+
+  // Cạnh mỗi mặt khối lập phương chụp quanh máy ảnh: một mặt phủ 90° (một phần tư bề rộng ảnh), lấy dư 1,5 lần cho
+  // nét; trong 256 và min(2048, giới hạn của card đồ họa).
+  function cubeFace(width, maxCube) {
+    var cap = Math.min(2048, maxCube > 0 ? maxCube : 2048);
+    return Math.max(Math.min(256, cap), Math.min(cap, Math.round(width / 4 * 1.5)));
+  }
+
+  // Tốc độ bit gợi ý: khoảng 0,1 bit mỗi điểm ảnh mỗi khung, trong 2 đến 60 Mbit/s.
+  function bitrate(width, height, fps) {
+    return Math.min(60e6, Math.max(2e6, Math.round(width * height * fps * 0.1)));
+  }
+
+  function ease(t) {
+    return t * t * (3 - 2 * t);
+  }
+
+  function mix(a, b, t) {
+    return a.map(function (v, i) { return v + (b[i] - v) * t; });
+  }
+
+  // Đường bay qua các góc nhìn cams [{eye, target, fov}] (ít nhất 2): mỗi đoạn seconds giây, chậm dần khi tới mỗi góc
+  // rồi nhanh dần khi rời đi. Trả { duration, frames, at(i) } với khung i (0..frames-1); khung cuối đúng góc cuối.
+  function videoPath(cams, seconds, fps) {
+    var list = (cams || []).filter(function (c) { return c && c.eye && c.target && c.fov > 0; });
+    if (list.length < 2) return null;
+    var duration = (list.length - 1) * seconds;
+    var frames = Math.max(2, Math.round(duration * fps) + 1);
+    function at(i) {
+      var t = Math.min(Math.max(i / (frames - 1), 0), 1) * (list.length - 1);
+      var k = Math.min(Math.floor(t), list.length - 2);
+      var u = ease(t - k);
+      var a = list[k];
+      var b = list[k + 1];
+      return { eye: mix(a.eye, b.eye, u), target: mix(a.target, b.target, u), fov: a.fov + (b.fov - a.fov) * u };
+    }
+    return { duration: duration, frames: frames, at: at };
+  }
+
+  // Chia ảnh width × height thành các mảnh cạnh tối đa tile, theo hàng từ trên xuống, trái sang phải.
+  function tiles(width, height, tile) {
+    var size = Math.max(16, Math.floor(tile || TILE));
+    var out = [];
+    for (var y = 0; y < height; y += size) {
+      for (var x = 0; x < width; x += size) out.push({ x: x, y: y, w: Math.min(size, width - x), h: Math.min(size, height - y) });
+    }
+    return out;
+  }
+
+  function halton(index, base) {
+    var f = 1;
+    var r = 0;
+    for (var i = index; i > 0; i = Math.floor(i / base)) {
+      f /= base;
+      r += f * (i % base);
+    }
+    return r;
+  }
+
+  // Độ lệch dưới điểm ảnh của từng khung cộng dồn, trong khoảng [-0,5; 0,5) (dãy Halton cơ số 2 và 3: rải đều).
+  // Một khung thì không lệch (đúng như khung đang xem).
+  function jitter(count) {
+    var n = Math.max(1, Math.floor(count) || 1);
+    if (n === 1) return [[0, 0]];
+    var out = [];
+    for (var i = 1; i <= n; i++) out.push([halton(i, 2) - 0.5, halton(i, 3) - 0.5]);
+    return out;
+  }
+
+  // Vị trí của mảnh (đã cộng lề) trong cả ảnh, theo tọa độ vUv của shader (gốc ở dưới trái): uv cả ảnh = offset + vUv × scale.
+  function tileUv(tile, margin, width, height) {
+    var tw = tile.w + 2 * margin;
+    var th = tile.h + 2 * margin;
+    return { offset: [(tile.x - margin) / width, (height - (tile.y - margin) - th) / height], scale: [tw / width, th / height] };
+  }
+
+  // Màu phẳng thứ index (0, 1, 2...) cho ảnh vùng: bước màu theo tỉ lệ vàng để hai vùng kề số khác hẳn nhau; độ sáng
+  // đổi theo 3 mức. Không có màu đen (nền). Trả [r, g, b] 0..255.
+  function idColor(index) {
+    var i = Math.max(0, Math.floor(index) || 0);
+    var h = (i * 0.6180339887) % 1;
+    var l = [0.5, 0.35, 0.68][i % 3];
+    var s = 0.85;
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    function hue(t) {
+      t = (t + 1) % 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    return [hue(h + 1 / 3), hue(h), hue(h - 1 / 3)].map(function (v) { return Math.round(v * 255); });
+  }
+
+  function channel(id) {
+    return find(CHANNELS, id);
+  }
+
+  // Cắt chuỗi base64 thành các đoạn dài bội số của 4 (mỗi đoạn giải mã riêng được).
+  function chunks(text, size) {
+    var step = Math.max(4, Math.floor((size || 1048576) / 4) * 4);
+    var out = [];
+    for (var i = 0; i < text.length; i += step) out.push(text.slice(i, i + step));
+    if (!out.length) out.push('');
+    return out;
+  }
+
+  return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
+    SECONDS: SECONDS, SOURCES: SOURCES, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
+    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
+    videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace };
+});

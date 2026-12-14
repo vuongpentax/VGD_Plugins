@@ -1,0 +1,1420 @@
+{
+  "cases": [
+    {
+      "input": null,
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {},
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": "x"
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": false
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": false,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": false,
+          "month": 2,
+          "day": 31,
+          "hour": 7.3,
+          "intensity": 1.234
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": false,
+          "month": 2,
+          "day": 28,
+          "hour": 7.25,
+          "intensity": 1.25
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": 0,
+          "month": 13,
+          "day": 0,
+          "hour": 25,
+          "intensity": -1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 12,
+          "day": 1,
+          "hour": 24,
+          "intensity": 0
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "month": "a",
+          "day": null,
+          "hour": null,
+          "intensity": 2
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 2
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sun": {
+          "follow": false,
+          "month": 4,
+          "day": 31,
+          "hour": 23.9,
+          "intensity": 4.99
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": false,
+          "month": 4,
+          "day": 30,
+          "hour": 24,
+          "intensity": 5
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "clear",
+          "rotation": 12.4,
+          "strength": 0.33,
+          "background": false
+        },
+        "fog": {
+          "on": true,
+          "distance": 123
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "clear",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 12,
+          "strength": 0.35,
+          "background": false
+        },
+        "fog": {
+          "on": true,
+          "distance": 125
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "hdri",
+          "hdri": "iabc123",
+          "hdriName": "Phòng khách",
+          "rotation": 400,
+          "strength": 9
+        },
+        "fog": {
+          "on": 1,
+          "distance": 1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "hdri",
+          "hdri": "iabc123",
+          "hdriName": "Phòng khách",
+          "rotation": 360,
+          "strength": 3,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 5
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "hdri",
+          "hdri": null,
+          "hdriName": "x"
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "sunset",
+          "hdri": "BAD id",
+          "rotation": -5,
+          "strength": -1
+        },
+        "fog": {
+          "on": true,
+          "distance": 99999
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "sunset",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 0,
+          "background": true
+        },
+        "fog": {
+          "on": true,
+          "distance": 5000
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "sky": {
+          "mode": "x",
+          "hdri": "i9",
+          "hdriName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": "i9",
+          "hdriName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "ao": {
+          "on": false,
+          "intensity": 0.33,
+          "radius": 9
+        },
+        "bloom": {
+          "on": true,
+          "strength": 1.234,
+          "threshold": -1,
+          "radius": 0.5
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.35,
+          "radius": 2
+        },
+        "bloom": {
+          "on": true,
+          "strength": 1.25,
+          "threshold": 0,
+          "radius": 0.5
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "ao": {
+          "on": 0,
+          "intensity": "x"
+        },
+        "bloom": {
+          "on": 1,
+          "strength": 99,
+          "radius": 2
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 3,
+          "threshold": 0.85,
+          "radius": 1
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "ssr": {
+          "on": true,
+          "opacity": 0.333,
+          "distance": 0,
+          "thickness": 1
+        },
+        "smaa": {
+          "on": true
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": true,
+          "opacity": 0.35,
+          "distance": 0.5,
+          "thickness": 0.5
+        },
+        "smaa": {
+          "on": true
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "ssr": {
+          "on": "yes",
+          "distance": 12.3
+        },
+        "smaa": {
+          "on": 1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 12.5,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "dof": {
+          "on": true,
+          "focus": 0,
+          "blur": 0.123
+        },
+        "vignette": {
+          "on": true,
+          "darkness": 9,
+          "offset": 0.77
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": true,
+          "focus": 0.2,
+          "blur": 0.1
+        },
+        "vignette": {
+          "on": true,
+          "darkness": 1.5,
+          "offset": 0.75
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "dof": {
+          "on": 1,
+          "focus": 1234
+        },
+        "vignette": {
+          "on": "x",
+          "offset": -1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 200,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 0.5
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "grade": {
+          "contrast": 0.33,
+          "saturation": -2,
+          "temperature": -0.5,
+          "sharpen": 0.77
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0.3500000000000001,
+          "saturation": -1,
+          "temperature": -0.5,
+          "sharpen": 0.75
+        }
+      }
+    },
+    {
+      "input": {
+        "grade": {
+          "contrast": "x",
+          "sharpen": -1,
+          "temperature": 5
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 1,
+          "sharpen": 0
+        }
+      }
+    }
+  ]
+}

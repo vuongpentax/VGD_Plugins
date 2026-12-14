@@ -1,0 +1,348 @@
+{
+ "cases": [
+  {
+   "input": {
+    "template": "generic"
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1
+   }
+  },
+  {
+   "input": {
+    "template": "generic",
+    "color": "#AABBCC",
+    "roughness": 0.25,
+    "metalness": 1,
+    "specular": 0.1234,
+    "opacity": 0.5
+   },
+   "expected": {
+    "template": "generic",
+    "color": "#aabbcc",
+    "roughness": 0.25,
+    "metalness": 1,
+    "specular": 0.123,
+    "opacity": 0.5
+   }
+  },
+  {
+   "input": {
+    "template": "generic",
+    "roughness": 2,
+    "metalness": -1,
+    "opacity": "0.5",
+    "color": "red"
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1
+   }
+  },
+  {
+   "input": {
+    "template": "generic",
+    "ior": 2,
+    "sheen": 1
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1
+   }
+  },
+  {
+   "input": {
+    "template": "glass",
+    "color": null,
+    "roughness": 0.1,
+    "transmission": 0.8,
+    "ior": 1.52
+   },
+   "expected": {
+    "template": "glass",
+    "color": null,
+    "roughness": 0.1,
+    "transmission": 0.8,
+    "ior": 1.52
+   }
+  },
+  {
+   "input": {
+    "template": "glass",
+    "ior": 3
+   },
+   "expected": {
+    "template": "glass",
+    "color": "#ffffff",
+    "roughness": 0,
+    "transmission": 1,
+    "ior": 1.5
+   }
+  },
+  {
+   "input": {
+    "template": "metal",
+    "metalness": 0.5,
+    "roughness": 0.15
+   },
+   "expected": {
+    "template": "metal",
+    "color": null,
+    "roughness": 0.15,
+    "metalness": 0.5
+   }
+  },
+  {
+   "input": {
+    "template": "water"
+   },
+   "expected": {
+    "template": "water",
+    "color": "#a9d2dc",
+    "roughness": 0.03,
+    "transmission": 0.9,
+    "ior": 1.33
+   }
+  },
+  {
+   "input": {
+    "template": "fabric",
+    "sheen": 1,
+    "sheenColor": "#ff0000"
+   },
+   "expected": {
+    "template": "fabric",
+    "color": null,
+    "roughness": 0.9,
+    "sheen": 1,
+    "sheenColor": "#ff0000"
+   }
+  },
+  {
+   "input": {
+    "template": "emissive",
+    "emissive": "#ffcc88",
+    "emissiveIntensity": 20
+   },
+   "expected": {
+    "template": "emissive",
+    "color": null,
+    "emissive": "#ffcc88",
+    "emissiveIntensity": 20
+   }
+  },
+  {
+   "input": {
+    "template": "emissive",
+    "emissiveIntensity": 101
+   },
+   "expected": {
+    "template": "emissive",
+    "color": null,
+    "emissive": null,
+    "emissiveIntensity": 5
+   }
+  },
+  {
+   "input": {
+    "template": "foliage",
+    "alphaCut": 0.35
+   },
+   "expected": {
+    "template": "foliage",
+    "color": null,
+    "roughness": 0.7,
+    "alphaCut": 0.35
+   }
+  },
+  {
+   "input": {
+    "template": "nope"
+   },
+   "expected": null
+  },
+  {
+   "input": {
+    "roughness": 0.5
+   },
+   "expected": null
+  },
+  {
+   "input": "chuỗi",
+   "expected": null
+  },
+  {
+   "input": null,
+   "expected": null
+  },
+  {
+   "input": {
+    "template": "generic",
+    "uvScale": 2.5,
+    "uvRotate": 45,
+    "uvOffsetX": 0.25,
+    "uvOffsetY": -1,
+    "boxSize": 600,
+    "normalScale": 0.5,
+    "maps": {
+     "color": "iabc1",
+     "normal": "iabc2",
+     "roughness": "iarm",
+     "metalness": "iarm",
+     "ao": "iarm",
+     "emissive": "ie",
+     "opacity": "io"
+    },
+    "normalDx": true
+   },
+   "expected": {
+    "template": "generic",
+    "color": null,
+    "roughness": 0.6,
+    "metalness": 0,
+    "specular": 0.5,
+    "opacity": 1,
+    "uvScale": 2.5,
+    "uvRotate": 45,
+    "uvOffsetX": 0.25,
+    "uvOffsetY": -1,
+    "boxSize": 600,
+    "normalScale": 0.5,
+    "maps": {
+     "color": "iabc1",
+     "normal": "iabc2",
+     "roughness": "iarm",
+     "metalness": "iarm",
+     "ao": "iarm",
+     "emissive": "ie",
+     "opacity": "io"
+    },
+    "normalDx": true
+   }
+  },
+  {
+   "input": {
+    "template": "metal",
+    "uvScale": 1,
+    "uvRotate": 0,
+    "boxSize": 1000,
+    "normalScale": 1,
+    "maps": {
+     "normal": "iok"
+    },
+    "normalDx": false
+   },
+   "expected": {
+    "template": "metal",
+    "color": null,
+    "roughness": 0.3,
+    "metalness": 1,
+    "maps": {
+     "normal": "iok"
+    }
+   }
+  },
+  {
+   "input": {
+    "template": "glass",
+    "uvScale": 0,
+    "uvRotate": 200,
+    "uvOffsetX": "1",
+    "boxSize": 5,
+    "normalScale": 9,
+    "maps": {
+     "color": "BAD",
+     "other": "iabc",
+     "normal": 5
+    },
+    "normalDx": true
+   },
+   "expected": {
+    "template": "glass",
+    "color": "#ffffff",
+    "roughness": 0,
+    "transmission": 1,
+    "ior": 1.5
+   }
+  },
+  {
+   "input": {
+    "template": "foliage",
+    "maps": {
+     "color": "ileaf"
+    },
+    "normalDx": true,
+    "uvScale": 100.00049
+   },
+   "expected": {
+    "template": "foliage",
+    "color": null,
+    "roughness": 0.7,
+    "alphaCut": 0.5,
+    "maps": {
+     "color": "ileaf"
+    }
+   }
+  },
+  {
+   "input": {
+    "template": "fabric",
+    "maps": [],
+    "uvOffsetY": 10
+   },
+   "expected": {
+    "template": "fabric",
+    "color": null,
+    "roughness": 0.9,
+    "sheen": 0.6,
+    "sheenColor": null,
+    "uvOffsetY": 10
+   }
+  }
+ ],
+ "map": {
+  "input": {
+   "p101": {
+    "template": "metal"
+   },
+   "có dấu": {
+    "template": "metal"
+   },
+   "p102": {
+    "template": "x"
+   },
+   "n:abc_0020": {
+    "template": "glass",
+    "ior": 1.4
+   }
+  },
+  "expected": {
+   "p101": {
+    "template": "metal",
+    "color": null,
+    "roughness": 0.3,
+    "metalness": 1
+   },
+   "n:abc_0020": {
+    "template": "glass",
+    "color": "#ffffff",
+    "roughness": 0,
+    "transmission": 1,
+    "ior": 1.4
+   }
+  }
+ }
+}
