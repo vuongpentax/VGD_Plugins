@@ -142,6 +142,13 @@ function revealing(page) {
         await page.evaluate(() => !!document.querySelector('script[src="render_camera.js"]')));
   check('mở lần đầu: xin Ruby đọc model một lần và hiện chờ', (await calls(page, 'render_model')) === 1 && await page.locator('#render-loading').isVisible());
   check('khung sơ đồ dùng three.js r187', (await page.evaluate(() => THREE.REVISION)) === '187');
+  // Lỗi beta.26: trước khi Ruby trả thiết lập môi trường, các ô số ở tab Môi trường, Hiệu ứng và bảng Camera để trống.
+  const envBlank = await page.evaluate(() => Array.from(document.querySelectorAll(
+    '#rd-pane-env input[type="text"][data-env], #rd-pane-post input[type="text"][data-env], #rd-pop-camera input[type="text"][data-env]'))
+    .filter((i) => i.value.trim() === '' || /NaN|undefined/.test(i.value)).map((i) => i.id));
+  check('chưa có thiết lập môi trường từ Ruby: ô số vẫn hiện giá trị mặc định (lỗi beta.26: ô trống)' +
+        (envBlank.length ? ' [trống: ' + envBlank.join(', ') + ']' : ''),
+        envBlank.length === 0 && (await page.inputValue('#rd-sun-intensity-num')) === '1' && (await page.inputValue('#rd-sun-hour-num')) !== '');
   // Sơ đồ có sẵn một model nhỏ (để chắc chế độ Render không làm hỏng khung sơ đồ).
   await page.evaluate(() => {
     VGD.onTree({ nodes: [{ key: 1, name: 'Đáy', count: 1, ids: [1], order: 1, mixed: false, children: [] }] });
@@ -561,8 +568,29 @@ function revealing(page) {
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
   check('thư viện vật liệu mở thành cột riêng cạnh cột trái', await page.locator('#rd-lib').isVisible() &&
         (await page.locator('#rd-libcat-mats').getAttribute('aria-selected')) === 'true' && (await state(page)).panels.lib === 'mats');
+  // Lỗi beta.26: cửa sổ 1200 px mở đủ cột trái, thư viện, cột phải thì khung render chỉ còn khoảng 400 px.
+  // Thư viện nổi trên khung (như D5), không chiếm chỗ của khung.
+  const outWasOpen = await page.locator('#rd-out').isVisible();
+  if (!outWasOpen) await page.locator('#rd-mode-image').click();
+  const lay = await page.evaluate(() => {
+    const box = (id) => document.getElementById(id).getBoundingClientRect();
+    const pick = box('rd-pick-mat');
+    const hit = document.elementFromPoint(pick.left + pick.width / 2, pick.top + pick.height / 2);
+    const stats = box('render-stats');
+    return { win: window.innerWidth, view: box('rd-view').width, viewLeft: box('rd-view').left, viewRight: box('rd-view').right,
+      lib: box('rd-lib'), left: !document.getElementById('rd-left').hidden, side: !document.getElementById('rd-side').hidden,
+      out: !document.getElementById('rd-out').hidden, pickFree: !!(hit && hit.closest('#rd-pick-mat')),
+      statsFree: stats.width === 0 || stats.left >= box('rd-lib').right - 1 };
+  });
+  check('cửa sổ 1200 px, mở cột trái, thư viện, cột phải, bảng xuất: khung render rộng ít nhất 600 px (lỗi beta.26: ~400 px)' +
+        ' [khung ' + Math.round(lay.view) + ' px]',
+        lay.win === 1200 && lay.left && lay.side && lay.out && lay.view >= 600);
+  check('thư viện nổi trên khung, không che nút Chọn vật liệu và bảng thông số',
+        lay.lib.left >= lay.viewLeft - 1 && lay.lib.right <= lay.viewRight + 1 && lay.pickFree && lay.statsFree);
+  if (!outWasOpen) await page.locator('#rd-mode-image').click();
   await page.locator('#rd-lib-close').click();
   check('đóng thư viện: ẩn cột thư viện', await page.locator('#rd-lib').isHidden() && (await state(page)).panels.lib === null);
+  check('đóng hay mở thư viện, khung render rộng như nhau', Math.abs((await page.evaluate(() => document.getElementById('rd-view').getBoundingClientRect().width)) - lay.view) < 1);
   await page.locator('#rd-tab-env').click();
   await page.locator('#render-fit').click();
   const box = await page.locator('#render-canvas').boundingBox();
