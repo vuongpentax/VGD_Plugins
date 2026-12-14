@@ -260,6 +260,12 @@ function revealing(page) {
   await page.locator('#render-fit').click();
 
   // ---- Bố cục kiểu D5 (0.20.0-beta.26): thanh trên, nút trên khung, bảng nổi, phím tắt Shift+H và ~.
+  // Bấm chỗ trống trên thanh trên (giữa các nút): ngoài mọi bảng nổi.
+  const clickOutside = async () => {
+    const bar = await page.locator('.rd-bar').boundingBox();
+    const gap = await page.locator('.rd-bar .rd-spacer').boundingBox();
+    await page.mouse.click(gap.x + gap.width / 2, bar.y + bar.height / 2);
+  };
   const allVisible = async (sels) => { for (const sel of sels) if (!(await page.locator(sel).isVisible())) return false; return true; };
   check('thanh trên: Menu, Nhập model, Thư viện, Đèn, Rải; bên phải Ảnh, Video; cột trái và cột phải',
         await allVisible(['#rd-menu-btn', '#render-refresh', '#rd-lib-btn', '#rd-light-add', '#rd-scatter-add', '#rd-mode-image', '#rd-mode-video', '#rd-left', '#rd-side']));
@@ -272,7 +278,7 @@ function revealing(page) {
   await page.locator('#rd-pop-camera-btn').click();
   check('bấm Camera: một bảng nổi một lúc', (await state(page)).panels.pop === 'camera' && await page.locator('#rd-pop-camera').isVisible() &&
         await page.locator('#rd-pop-display').isHidden());
-  await page.locator('.rd-bar .rd-spacer').click();
+  await clickOutside();
   check('bấm ra ngoài: đóng bảng nổi', (await state(page)).panels.pop === null && await page.locator('#rd-pop-camera').isHidden());
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.keyboard.press('Shift+H');
@@ -289,7 +295,7 @@ function revealing(page) {
   await page.locator('#rd-left-btn').click();
   check('Menu > Cột trái: ẩn cột trái', !(await state(page)).panels.left && await page.locator('#rd-left').isHidden());
   await page.locator('#rd-left-btn').click();
-  await page.locator('.rd-bar .rd-spacer').click();
+  await clickOutside();
   check('Menu > Cột trái lần nữa: hiện lại; bấm ra ngoài đóng menu', (await state(page)).panels.left && await page.locator('#rd-menu').isHidden());
 
   await page.locator('#render-refresh').click();
