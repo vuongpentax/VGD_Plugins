@@ -736,7 +736,7 @@ function revealing(page) {
   await send(page, litModel, 50000);
   let lv = (await state(page)).lights;
   const r3l = (a) => a.map((v) => Math.round(v * 1000) / 1000).join();
-  check('đèn: dựng 3 đèn theo thứ tự trong model', lv.list.map((l) => l.type).join() === 'point,spot,rect' && litModel.meta.stats.lights === 3);
+  check('đèn: dựng 4 đèn theo thứ tự trong model', lv.list.map((l) => l.type).join() === 'point,spot,rect,strip' && litModel.meta.stats.lights === 4);
   const lpt = lv.list[0];
   const lsp = lv.list[1];
   const lrc = lv.list[2];
@@ -745,12 +745,16 @@ function revealing(page) {
   check('đèn rọi: chiếu xuống, góc 40° (nửa góc 20°), đổ bóng ở mức Cao', r3l(lsp.direction) === '0,-1,0' &&
         Math.abs(lsp.angle - 20 * Math.PI / 180) < 1e-9 && lsp.castShadow && lsp.settings.power === 1200);
   check('đèn mảng: chiếu xuống, rộng 2 m, cao 0,2 m', r3l(lrc.direction) === '0,-1,0' && Math.abs(lrc.width - 2) < 1e-9 && Math.abs(lrc.height - 0.2) < 1e-9);
+  const lst = lv.list[3];
+  check('đèn dải (0.20.0-beta.29): chiếu xuống, dài 1,5 m, bề ngang dải mảnh, độ sáng theo công suất', r3l(lst.direction) === '0,-1,0' &&
+        Math.abs(lst.width - 1.5) < 1e-9 && Math.abs(lst.height - 0.02) < 1e-9 &&
+        Math.abs(lst.intensity - 1000 * 0.05 / (1.5 * 0.02 * Math.PI)) < 1e-6, JSON.stringify(lst));
   check('màu đèn 4000 K: trắng ấm (đỏ > lam)', lpt.color[0] > lpt.color[2]);
   check('đang Chọn vật liệu: ẩn dấu đèn', lv.list.every((l) => !l.marker));
   await page.locator('#rd-pick-model').click();
   lv = (await state(page)).lights;
-  check('Chọn đối tượng: hiện dấu đèn; cột trái liệt kê 3 đèn có tên', lv.list.every((l) => l.marker) &&
-        (await page.locator('#rd-light-list .rd-item').allTextContents()).join('|') === 'Đèn điểm 1|Đèn rọi 1|Đèn mảng 1' &&
+  check('Chọn đối tượng: hiện dấu đèn; cột trái liệt kê 4 đèn có tên', lv.list.every((l) => l.marker) &&
+        (await page.locator('#rd-light-list .rd-item').allTextContents()).join('|') === 'Đèn điểm 1|Đèn rọi 1|Đèn mảng 1|Đèn dải 1' &&
         await page.locator('#rd-light-edit').isHidden());
   await page.locator('#rd-light-list .rd-item-name').nth(1).click();
   check('chọn đèn rọi: mở Thuộc tính đèn ở cột phải, có góc chiếu, không có rộng / cao', (await state(page)).lights.selected === lsp.pid &&
@@ -773,7 +777,24 @@ function revealing(page) {
   check('lưu lỗi: báo lỗi, về bản trong model (bật, 2000 lm)', lv.list[1].visible && lv.list[1].settings.power === 2000 &&
         (await page.locator('#render-msg').textContent()).includes('Không lưu được đèn'));
   await page.locator('#rd-light-list .rd-item-name').nth(2).click();
-  check('chọn đèn mảng: có rộng / cao, không có góc chiếu', await page.locator('#rd-light-width').isVisible() && await page.locator('#rd-light-angle').isHidden());
+  check('chọn đèn mảng: có rộng / cao, không có góc chiếu', await page.locator('#rd-light-width').isVisible() && await page.locator('#rd-light-angle').isHidden() &&
+        await page.locator('#rd-light-length').isHidden());
+  await page.locator('#rd-light-list .rd-item-name').nth(3).click();
+  check('chọn đèn dải: có chiều dài (1,5 m), không có rộng / cao hay góc chiếu', await page.locator('#rd-light-length').isVisible() &&
+        (await page.locator('#rd-light-length-num').inputValue()) === '1,5' && await page.locator('#rd-light-width').isHidden() &&
+        await page.locator('#rd-light-angle').isHidden());
+  await page.locator('#rd-light-length-num').fill('3');
+  await page.locator('#rd-light-length-num').press('Enter');
+  ln = await last('render_light_save');
+  check('sửa chiều dài đèn dải 3 m: lưu, khung đổi ngay', ln.settings.type === 'strip' && ln.settings.length === 3 &&
+        Math.abs((await state(page)).lights.list[3].width - 3) < 1e-9);
+  await page.evaluate((d) => VGD.onRenderLightSaved({ pid: d.pid, seq: d.seq, settings: d.settings }), ln);
+  check('thanh trên: 4 loại đèn, nút thứ tư là Đèn dải', (await page.locator('#rd-light-add button').count()) === 4 &&
+        (await page.locator('#rd-light-add button').nth(3).getAttribute('data-light-add')) === 'strip');
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('4');
+  check('phím 4: chờ đặt đèn dải', (await state(page)).lights.placing === 'strip');
+  await page.keyboard.press('Escape');
   await page.locator('#rd-light-add button[data-light-add="spot"]').click();
   check('bấm Đèn rọi: chờ bấm lên khung (nút sáng, con trỏ chữ thập)', (await state(page)).lights.placing === 'spot' &&
         (await page.locator('#rd-light-add button[data-light-add="spot"]').getAttribute('aria-pressed')) === 'true' &&

@@ -195,6 +195,9 @@ check 'bật công cụ: dòng trạng thái và ô Measurements', Sketchup.stat
 tool.onUserText('1', view)
 check 'gõ 1: đèn điểm, nhớ cho lần sau', tool.type == 'point' && LT.last_type == 'point' && Sketchup.vcb[1] == '1' &&
                                        LT.new.type == 'point'
+tool.onUserText('4', view)
+check 'gõ 4: đèn dải (0.20.0-beta.29)', tool.type == 'strip' && Sketchup.vcb[1] == '4' && Sketchup.status_text.include?('4 đèn dải')
+tool.onUserText('1', view)
 tool.onUserText('9', view)
 check 'gõ số lạ: kêu bíp, giữ loại', tool.type == 'point' && UI.beeps == 1
 check 'loại do tab Đèn gửi: dùng loại đó', LT.new('rect').type == 'rect' && LT.new('lạ').type == 'point'
