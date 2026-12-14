@@ -1027,7 +1027,9 @@
     markObject();
   }
 
+  // Dấu đèn chỉ hiện trên khung xem: lúc xuất ảnh / video / 360° thì ẩn (không lọt vào file).
   function markersShown() {
+    if (out.rendering) return false;
     return pickMode === 'model' || lights.placing !== null || (propsKind === 'light' && !el['rd-pane-props'].hidden && !el['rd-side'].hidden);
   }
 
@@ -2545,7 +2547,7 @@
         post.vignette.uniforms.uvScale.value.set(1, 1);
       }
       out.rendering = false;
-      markObject();
+      showHelpers();
       setLoading('');
       resize();
       applyPost(envSettings()); // trả độ nhòe DOF về như khung xem
@@ -2553,7 +2555,7 @@
     };
     ses.aim();
     out.rendering = true;
-    markObject();
+    showHelpers();
     out.helpers = helpersShown();
     setLoading(job.kind === 'video' ? 'Đang xuất video...' : 'Đang xuất ảnh...'); // che khung xem (chuột không đổi góc nhìn giữa chừng)
     renderer.setPixelRatio(1);
@@ -2649,12 +2651,12 @@
       quad.geometry.dispose();
       renderer.setPixelRatio(ratio);
       out.rendering = false;
-      markObject();
+      showHelpers();
       setLoading('');
       resize();
     };
     out.rendering = true;
-    markObject();
+    showHelpers();
     out.helpers = helpersShown();
     setLoading('Đang xuất ảnh 360°...');
     renderer.setPixelRatio(1);
@@ -3994,6 +3996,12 @@
       picked.helper.visible = show;
     }
     dirty = true;
+  }
+
+  // Dấu đèn và viền chọn theo trạng thái hiện tại (gọi khi bắt đầu / xong một lần xuất).
+  function showHelpers() {
+    lights.list.forEach((e) => { e.marker.visible = markersShown(); });
+    markObject();
   }
 
   // Số thứ phụ trợ đang hiện trong cảnh (dấu đèn, viền chọn): lúc xuất phải là 0 (kiểm thử đọc out.helpers).
