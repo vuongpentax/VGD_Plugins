@@ -865,6 +865,37 @@ function revealing(page) {
   check('bóng Vừa: lọc 5 điểm như cũ, nhòe tối đa 3, khung vẫn chứa đủ model', sh.taps === 5 && sh.max === 3 && shadowNear(sh) && sh.inside === 8);
   await page.locator('#rd-quality button[data-quality="high"]').click();
 
+  // ---- Phản chiếu cảnh xung quanh (0.20.0-beta.38): mức Cao chụp cảnh 6 hướng tại vị trí máy ảnh khi máy ảnh đứng yên; vật
+  // liệu bóng (nhám thấp hoặc kim loại) phản chiếu ảnh chụp đó (thấy đồ đạc, tường) thay vì chỉ bầu trời. Vừa / Thấp không chụp.
+  const metalSet = await page.evaluate(() => Object.assign(VGDRenderMaterials.create('metal'), { roughness: 0.1 }));
+  await page.evaluate(({ list, key, s }) => VGD.onRenderMaterials({ materials: list, settings: { [key]: s } }), { list: matList, key: matKeys[0], s: metalSet });
+  await page.waitForTimeout(700);
+  let pv = await state(page);
+  const nearPos = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-4);
+  check('phản chiếu Cao: chụp cảnh quanh máy ảnh, kim loại bóng dùng ảnh chụp', pv.probe.on && pv.probe.updates >= 1 && pv.probe.mats >= 1 &&
+        pv.materials.byKey[matKeys[0]].envProbe === true, JSON.stringify(pv.probe));
+  check('phản chiếu: chụp đúng chỗ máy ảnh, không có dấu đèn / viền chọn trong ảnh chụp', nearPos(pv.probe.at, pv.camera.position) && pv.probe.helpers === 0);
+  const probeBefore = pv.probe.updates;
+  await page.evaluate(async () => {
+    for (let i = 0; i < 8; i++) {
+      VGD.onRenderCamera({ eye: [6 + i * 0.2, 2.5, 6], target: [0, 0.5, 0], up: [0, 1, 0], fov: 50, perspective: true, fov_is_height: true });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+  check('đang quay view: chưa chụp lại (không làm chậm lúc quay)', (await state(page)).probe.updates === probeBefore);
+  await page.waitForTimeout(700);
+  pv = await state(page);
+  check('dừng quay: chụp lại một lần tại chỗ mới', pv.probe.updates === probeBefore + 1 && nearPos(pv.probe.at, pv.camera.position));
+  console.log('ĐO phản chiếu: một lần chụp ' + pv.probe.ms + ' ms (6 hướng ' + pv.probe.size + ' px + PMREM), ' + pv.probe.mats + ' vật liệu dùng');
+  check('phản chiếu: vẫn vẽ được', (await page.evaluate(() => VGDRender.colors())) > 1);
+  await page.locator('#rd-quality button[data-quality="medium"]').click();
+  pv = await state(page);
+  check('phản chiếu Vừa: không chụp, vật liệu trả về môi trường như cũ', !pv.probe.on && pv.probe.mats === 0 && pv.materials.byKey[matKeys[0]].envProbe === false);
+  await page.locator('#rd-quality button[data-quality="high"]').click();
+  await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {} }), matList);
+  await page.waitForTimeout(700);
+  check('bỏ thiết lập kim loại: vật liệu gốc nhám, không dùng ảnh chụp', (await state(page)).materials.byKey[matKeys[0]].envProbe === false);
+
   // ---- Đèn (0.20.0-beta.14): đèn điểm, rọi, mảng từ node đèn của model; sửa, bật / tắt, xóa; đặt bằng bấm lên mặt.
   const lit = path.join(tmp, 'den.glb');
   execFileSync('ruby', [path.join(__dirname, 'render_sample_model.rb'), lit, '2', '0', '--lights']);
