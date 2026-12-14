@@ -192,6 +192,37 @@ Dir.mktmpdir do |dir|
     e.message.include?('.gif')
   end
   check 'gõ đuôi không hỗ trợ: báo rõ', wrong_ext
+  # --- Hàng chờ render (0.20.0-beta.30): chọn nơi lưu lúc thêm việc; lúc chạy giao diện gửi lại đường dẫn, không hỏi lại.
+  UI.save_answer = nil
+  D.render_out_pick('kind' => 'image', 'format' => 'png', 'id' => 3)
+  check 'hàng chờ: bỏ hộp lưu khi thêm việc thì báo đúng việc', dlg.calls('onRenderQueuePick') == [{ 'id' => 3, 'cancelled' => true }] &&
+                                                             UI.save_asked == ['Lưu ảnh render', 'vgd-render.png']
+  UI.save_answer = File.join(dir, 'hang-cho')
+  D.render_out_pick('kind' => 'panorama', 'format' => 'jpg', 'id' => 4)
+  queued = File.join(dir, 'hang-cho.jpg')
+  check 'hàng chờ: chọn nơi lưu, trả đường dẫn đủ đuôi, chưa mở lần xuất', dlg.calls('onRenderQueuePick').last ==
+                                                                         { 'id' => 4, 'ok' => true, 'path' => queued, 'format' => 'jpg', 'name' => 'hang-cho.jpg' } &&
+                                                                         D.instance_variable_get(:@render_out).nil?
+  UI.save_asked = nil
+  D.render_out_begin('kind' => 'panorama', 'format' => 'jpg', 'path' => queued)
+  D.render_out_guard { D.render_out_part('key' => '', 'ext' => 'jpg', 'index' => 0, 'data' => 'QUJD', 'done' => true) }
+  D.render_out_end
+  check 'hàng chờ chạy: không hỏi lại nơi lưu, ghi đúng file đã chọn', UI.save_asked.nil? &&
+                                                                    dlg.calls('onRenderOut').last == { 'ok' => true, 'format' => 'jpg', 'name' => 'hang-cho.jpg' } &&
+                                                                    File.binread(queued) == 'ABC'
+  D.render_out_begin('kind' => 'image', 'format' => 'png', 'path' => File.join(dir, 'da-xoa', 'anh.png'))
+  missing = dlg.calls('onRenderOut').last
+  check 'hàng chờ: thư mục lưu không còn thì báo lỗi, không mở lần xuất', missing['error'].to_s.include?('da-xoa') && !missing['ok'] &&
+                                                                       D.instance_variable_get(:@render_out).nil? && UI.save_asked.nil?
+  D.render_out_begin('kind' => 'image', 'format' => 'png', 'path' => 'anh.png')
+  check 'hàng chờ: đường dẫn không đầy đủ bị từ chối', dlg.calls('onRenderOut').last['error'].to_s != '' && D.instance_variable_get(:@render_out).nil?
+  bad_ext = begin
+    D.render_out_begin('kind' => 'video', 'format' => 'mp4', 'path' => File.join(dir, 'v.png'))
+    false
+  rescue ArgumentError
+    true
+  end
+  check 'hàng chờ: đuôi file sai loại bị từ chối', bad_ext && D.instance_variable_get(:@render_out).nil?
 end
 
 puts "\n#{$pass} đạt, #{$fail.size} lỗi"

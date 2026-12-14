@@ -1460,6 +1460,128 @@ function revealing(page) {
   await page.locator('#rd-mode-image').click();
   check('bấm Ảnh lần nữa: đóng bảng xuất', await page.locator('#rd-out').isHidden() && (await state(page)).panels.out === null);
 
+  // ---- Hàng chờ render (0.20.0-beta.30): nút bên phải thanh trên như D5; mỗi việc giữ cỡ, thiết lập, góc nhìn và nơi lưu
+  // chọn lúc thêm; Chạy thì xuất lần lượt, không hỏi lại nơi lưu.
+  await page.evaluate(() => {
+    window.__out = [];
+    window.__begins = [];
+    window.__fake = {
+      render_out_pick: (json) => {
+        const d = JSON.parse(json);
+        const name = 'viec-' + d.id + '.' + d.format;
+        setTimeout(() => VGD.onRenderQueuePick(d.id === window.__skipPick ? { id: d.id, cancelled: true } :
+          { id: d.id, ok: true, path: 'C:/anh/' + name, format: d.format, name: name }), 0);
+      },
+      render_out_begin: (json) => {
+        const d = JSON.parse(json);
+        window.__begins.push({ data: d, camera: VGDRender.debug().camera.position });
+        setTimeout(() => VGD.onRenderOut(d.path === 'C:/anh/loi.png' ? { error: 'Thư mục lưu không còn: C:/anh' } :
+          { ok: true, format: d.format, name: String(d.path).split('/').pop() }), 0);
+      },
+      render_out_part: (json) => {
+        const d = JSON.parse(json);
+        window.__out.push(d);
+        setTimeout(() => VGD.onRenderOutAck({ key: d.key, index: d.index }), 0);
+      },
+      render_out_end: () => setTimeout(() => {
+        const b = window.__begins[window.__begins.length - 1];
+        VGD.onRenderOutDone({ folder: 'C:/anh', files: [String(b.data.path).split('/').pop()] });
+      }, 0)
+    };
+    VGDRender.setOutTile(4096);
+  });
+  const qState = async () => (await state(page)).queue;
+  const syncBefore = (await state(page)).sync;
+  const moveCam = async (eye) => {
+    await page.evaluate((e) => {
+      VGD.onRenderLive({ live: false, view: true });
+      VGD.onRenderCamera({ eye: e, target: [0, 0, 0], up: [0, 1, 0], fov: 50, perspective: true, fov_is_height: true });
+      VGD.onRenderLive({ live: false, view: false });
+    }, eye);
+    return (await state(page)).camera.position.map((v) => Math.round(v * 1000) / 1000).join();
+  };
+  const topRight = await page.evaluate(() => {
+    const q = document.getElementById('rd-queue-btn').getBoundingClientRect();
+    const v = document.getElementById('rd-mode-video').getBoundingClientRect();
+    return q.left >= v.right - 1 && Math.abs(q.top - v.top) < 8;
+  });
+  check('nút Hàng chờ ở bên phải thanh trên (cạnh Ảnh / Video)', topRight && (await page.locator('#rd-queue-btn').textContent()).trim() === 'Hàng chờ');
+  await page.locator('#rd-queue-btn').click();
+  check('bấm Hàng chờ: mở bảng, chưa có việc, nút Chạy tắt', await page.locator('#rd-queue').isVisible() &&
+        await page.locator('#rd-queue-empty').isVisible() && await page.locator('#rd-queue-run').isDisabled() &&
+        (await page.locator('#rd-queue-btn').getAttribute('aria-pressed')) === 'true');
+  await page.locator('#rd-mode-image').click();
+  await page.locator('#rd-out-size').selectOption('fhd');
+  await page.locator('#rd-out-samples').selectOption('1');
+  const camA = await moveCam([3, 2, 4]);
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.items.length === 1);
+  const camB = await moveCam([-4, 1.5, 2]);
+  await page.locator('#rd-out-pano-q').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.items.length === 2);
+  await page.evaluate(() => { window.__skipPick = 3; });
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForTimeout(150);
+  let q = await qState();
+  const picks = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_out_pick').map((c) => JSON.parse(c.args[0])));
+  check('thêm vào hàng chờ: hỏi nơi lưu ngay (ảnh PNG, ảnh 360°), bỏ hộp lưu thì không thêm', picks.length === 3 &&
+        picks[0].kind === 'image' && picks[0].format === 'png' && picks[1].kind === 'panorama' && q.items.length === 2);
+  check('hàng chờ: 2 việc chờ, tên ghi loại và cỡ, nút có số việc, chưa xuất gì', q.items.map((it) => it.status).join() === 'wait,wait' &&
+        q.items[0].label === 'Ảnh 1920 × ' + q.items[0].height && q.items[1].label === 'Ảnh 360° 1920 × 960' &&
+        (await page.locator('#rd-queue-list li').count()) === 2 && (await page.locator('#rd-queue-btn').textContent()).includes('2') &&
+        (await page.evaluate(() => window.__begins.length)) === 0);
+  const camNow = await moveCam([0, 5, 9]);
+  await page.locator('#rd-queue-run').click();
+  await page.waitForFunction(() => !VGDRender.debug().queue.running, null, { timeout: 240000 });
+  q = await qState();
+  const begins = await page.evaluate(() => window.__begins.map((b) => ({ d: b.data, cam: b.camera.map((v) => Math.round(v * 1000) / 1000).join() })));
+  check('chạy hàng chờ: xuất lần lượt, không hỏi lại nơi lưu, mỗi việc đúng góc nhìn lúc thêm', begins.length === 2 &&
+        begins[0].d.kind === 'image' && begins[0].d.path === 'C:/anh/viec-1.png' && begins[0].cam === camA &&
+        begins[1].d.kind === 'panorama' && begins[1].d.path === 'C:/anh/viec-2.png' && begins[1].cam === camB);
+  check('hàng chờ xong: hai việc đã lưu, báo tóm tắt, góc nhìn trả về như trước khi chạy', q.items.map((it) => it.status).join() === 'done,done' &&
+        (await page.locator('#render-msg').textContent()).includes('Hàng chờ xong: 2 việc đã lưu') &&
+        (await state(page)).camera.position.map((v) => Math.round(v * 1000) / 1000).join() === camNow && !(await state(page)).out.busy);
+  await page.locator('#rd-queue-clear').click();
+  check('Xóa việc đã xong: hàng chờ trống', (await qState()).items.length === 0 && await page.locator('#rd-queue-empty').isVisible());
+  // Lỗi một việc thì ghi lỗi rồi chạy tiếp; Hủy giữa chừng thì dừng cả hàng chờ, việc còn lại vẫn chờ.
+  await page.evaluate(() => {
+    window.__begins = [];
+    const pick = window.__fake.render_out_pick;
+    window.__fake.render_out_pick = (json) => {
+      const d = JSON.parse(json);
+      if (d.id === window.__badId) setTimeout(() => VGD.onRenderQueuePick({ id: d.id, ok: true, path: 'C:/anh/loi.png', format: 'png', name: 'loi.png' }), 0);
+      else pick(json);
+    };
+    window.__badId = VGDRender.debug().queue.seq + 1;
+  });
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.items.length === 1);
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.items.length === 2);
+  await page.locator('#rd-queue-run').click();
+  await page.waitForFunction(() => !VGDRender.debug().queue.running, null, { timeout: 240000 });
+  q = await qState();
+  check('một việc lỗi (thư mục mất): ghi lỗi, chạy tiếp việc sau', q.items.map((it) => it.status).join() === 'error,done' &&
+        q.items[0].note.includes('Thư mục lưu không còn') && (await page.locator('#render-msg').textContent()).includes('1 việc đã lưu, 1 việc lỗi'));
+  await page.locator('#rd-queue-clear').click();
+  await page.evaluate(() => VGDRender.setOutTile(128));
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.items.length === 1);
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.items.length === 2);
+  const cancels0 = await calls(page, 'render_out_cancel');
+  await page.locator('#rd-queue-run').click();
+  await page.waitForFunction(() => /mảnh/.test(VGDRender.debug().out.progress), null, { timeout: 60000 });
+  await page.locator('#rd-queue-stop').click();
+  await page.waitForTimeout(200);
+  q = await qState();
+  check('Dừng hàng chờ giữa chừng: hủy việc đang chạy, việc sau vẫn chờ, báo Ruby bỏ file dở', !q.running && !(await state(page)).out.busy &&
+        q.items.map((it) => it.status).join() === 'cancelled,wait' && (await calls(page, 'render_out_cancel')) === cancels0 + 1);
+  await page.locator('#rd-queue-btn').click();
+  check('bấm Hàng chờ lần nữa: đóng bảng', await page.locator('#rd-queue').isHidden());
+  await page.evaluate((s) => { VGDRender.setOutTile(0); window.__fake = null; VGD.onRenderLive({ live: s.live, view: s.view }); }, syncBefore);
+  await page.locator('#rd-mode-image').click();
+
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);
   const ms = await send(page, big, 2000000);

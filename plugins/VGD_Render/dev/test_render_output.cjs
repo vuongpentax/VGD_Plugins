@@ -147,5 +147,19 @@ check('ảnh 360°: rộng gấp đôi cao theo Cỡ ảnh, mặt khối vừa g
   assert.strictEqual(O.cubeFace(1920, 0), 720);
 });
 
+
+check('hàng chờ render: tên việc, việc kế tiếp, tóm tắt khi xong', () => {
+  assert.strictEqual(O.queueLabel({ kind: 'image', width: 3840, height: 2160 }), 'Ảnh 3840 × 2160');
+  assert.strictEqual(O.queueLabel({ kind: 'panorama', width: 3840, height: 1920 }), 'Ảnh 360° 3840 × 1920');
+  assert.strictEqual(O.queueLabel({ kind: 'video', width: 1920, height: 1080, seconds: 12.4 }), 'Video 1920 × 1080, 12 giây');
+  const items = [{ id: 1, status: 'done' }, { id: 2, status: 'error' }, { id: 3, status: 'wait' }, { id: 4, status: 'wait' }];
+  assert.strictEqual(O.queueNext(items).id, 3);
+  assert.strictEqual(O.queueNext([{ id: 1, status: 'done' }]), null);
+  assert.strictEqual(O.queueNext([]), null);
+  assert.strictEqual(O.queueSummary([{ status: 'done' }, { status: 'done' }, { status: 'error' }]), 'Hàng chờ xong: 2 việc đã lưu, 1 việc lỗi.');
+  assert.strictEqual(O.queueSummary([{ status: 'done' }]), 'Hàng chờ xong: 1 việc đã lưu.');
+  assert.strictEqual(O.queueSummary([{ status: 'error' }]), 'Hàng chờ xong: 1 việc lỗi.');
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 process.exit(failed ? 1 : 0);
