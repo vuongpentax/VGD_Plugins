@@ -42,6 +42,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -101,6 +105,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -163,6 +171,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -227,6 +239,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -296,6 +312,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -364,6 +384,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -430,6 +454,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -498,6 +526,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -569,6 +601,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -642,6 +678,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -707,6 +747,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -779,6 +823,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -844,6 +892,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -917,6 +969,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -986,6 +1042,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -1057,6 +1117,10 @@
         "smaa": {
           "on": true
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -1124,6 +1188,10 @@
         },
         "smaa": {
           "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
         },
         "dof": {
           "on": false,
@@ -1196,6 +1264,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": true,
           "focus": 0.2,
@@ -1265,6 +1337,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 200,
@@ -1332,6 +1408,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -1398,6 +1478,10 @@
         "smaa": {
           "on": false
         },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
         "dof": {
           "on": false,
           "focus": 5,
@@ -1412,6 +1496,144 @@
           "contrast": 0,
           "saturation": 0,
           "temperature": 1,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "bounce": {
+          "on": false,
+          "strength": 1.234
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": false,
+          "strength": 1.25
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "bounce": {
+          "on": 0,
+          "strength": 9
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 2
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
           "sharpen": 0
         }
       }

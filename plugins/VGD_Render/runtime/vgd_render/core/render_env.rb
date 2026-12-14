@@ -27,6 +27,8 @@ module VGD
       BLOOM = { 'strength' => [0, 3, 0.05, 0.3], 'threshold' => [0, 2, 0.05, 0.85], 'radius' => [0, 1, 0.05, 0.4] }.freeze
       # Phản chiếu màn hình (SSR) và khử răng cưa cao (SMAA, chỉ bật / tắt), từ 0.20.0-beta.17.
       SSR = { 'opacity' => [0, 1, 0.05, 0.5], 'distance' => [0.5, 50, 0.5, 10], 'thickness' => [0.005, 0.5, 0.005, 0.02] }.freeze
+      # Ánh sáng hắt trong phòng (từ 0.20.0-beta.39, chỉ mức Cao), mặc định bật.
+      BOUNCE = { 'strength' => [0, 2, 0.05, 1] }.freeze
       # Độ sâu trường ảnh và tối viền, từ 0.20.0-beta.18.
       DOF = { 'focus' => [0.2, 200, 0.1, 5], 'blur' => [0, 1, 0.05, 0.3] }.freeze
       VIGNETTE = { 'darkness' => [0, 1.5, 0.05, 0.6], 'offset' => [0.5, 2, 0.05, 1] }.freeze
@@ -48,6 +50,7 @@ module VGD
           'bloom' => { 'on' => false }.merge(BLOOM.transform_values { |range| range[3] }),
           'ssr' => { 'on' => false }.merge(SSR.transform_values { |range| range[3] }),
           'smaa' => { 'on' => false },
+          'bounce' => { 'on' => true, 'strength' => BOUNCE['strength'][3] },
           'dof' => { 'on' => false }.merge(DOF.transform_values { |range| range[3] }),
           'vignette' => { 'on' => false }.merge(VIGNETTE.transform_values { |range| range[3] }),
           'grade' => GRADE.transform_values { |range| range[3] }
@@ -81,6 +84,9 @@ module VGD
         out['ssr']['on'] = ssr['on'] == true
         SSR.each { |key, range| out['ssr'][key] = clamp(range, ssr[key]) }
         out['smaa']['on'] = part(raw, 'smaa')['on'] == true
+        bounce = part(raw, 'bounce')
+        out['bounce']['on'] = bounce['on'] != false
+        out['bounce']['strength'] = clamp(BOUNCE['strength'], bounce['strength'])
         { 'dof' => DOF, 'vignette' => VIGNETTE }.each do |group, ranges|
           values = part(raw, group)
           out[group]['on'] = values['on'] == true

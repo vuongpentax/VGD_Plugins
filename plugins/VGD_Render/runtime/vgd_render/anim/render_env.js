@@ -32,6 +32,9 @@
   // Phản chiếu màn hình (SSR, từ 0.20.0-beta.17): chỉ mặt bóng phản chiếu thứ đang thấy trên màn hình. opacity = độ rõ,
   // distance = tầm phản chiếu (m), thickness = độ dày coi như vật chắn (m). smaa: khử răng cưa cao (thêm SMAA sau cùng).
   var SSR = { opacity: [0, 1, 0.05, 0.5], distance: [0.5, 50, 0.5, 10], thickness: [0.005, 0.5, 0.005, 0.02] };
+  // Ánh sáng hắt trong phòng (từ 0.20.0-beta.39, chỉ mức Cao): ảnh chụp tại máy ảnh làm ánh sáng môi trường. strength = cường độ.
+  // Mặc định bật (không tốn thêm: dùng lại ảnh chụp của phản chiếu).
+  var BOUNCE = { strength: [0, 2, 0.05, 1] };
   // Độ sâu trường ảnh (DOF, từ 0.20.0-beta.18): focus = khoảng lấy nét (m) theo hướng nhìn, blur = độ nhòe 0..1.
   // Tối viền (vignette): darkness = độ tối ở góc, offset = vùng tối lan vào (lớn: lan sâu hơn).
   var DOF = { focus: [0.2, 200, 0.1, 5], blur: [0, 1, 0.05, 0.3] };
@@ -62,6 +65,7 @@
       bloom: { on: false, strength: BLOOM.strength[3], threshold: BLOOM.threshold[3], radius: BLOOM.radius[3] },
       ssr: { on: false, opacity: SSR.opacity[3], distance: SSR.distance[3], thickness: SSR.thickness[3] },
       smaa: { on: false },
+      bounce: { on: true, strength: BOUNCE.strength[3] },
       dof: { on: false, focus: DOF.focus[3], blur: DOF.blur[3] },
       vignette: { on: false, darkness: VIGNETTE.darkness[3], offset: VIGNETTE.offset[3] },
       grade: { contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }
@@ -98,6 +102,9 @@
     out.ssr.on = ssr.on === true;
     Object.keys(SSR).forEach(function (key) { out.ssr[key] = clampField(SSR[key], ssr[key]); });
     out.smaa.on = part(raw, 'smaa').on === true;
+    var bounce = part(raw, 'bounce');
+    out.bounce.on = bounce.on !== false;
+    out.bounce.strength = clampField(BOUNCE.strength, bounce.strength);
     var dof = part(raw, 'dof');
     out.dof.on = dof.on === true;
     Object.keys(DOF).forEach(function (key) { out.dof[key] = clampField(DOF[key], dof[key]); });
@@ -252,7 +259,7 @@
   }
 
   return {
-    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, gradeOn: gradeOn, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, BOUNCE: BOUNCE, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, gradeOn: gradeOn, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
     sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });

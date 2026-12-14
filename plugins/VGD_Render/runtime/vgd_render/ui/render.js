@@ -43,7 +43,11 @@
   const PROBE_IDLE = 300;
   const PROBE_MOVE = 0.05;
   const probe = { cube: null, camera: null, rt: null, stale: true, at: new THREE.Vector3(), last: new THREE.Vector3(), moved: 0, updates: 0,
-    ms: 0, helpers: 0, saved: new Map() };
+    ms: 0, helpers: 0, saved: new Map(), base: false };
+  // Ánh sáng hắt (từ 0.20.0-beta.39): mức Cao dùng ảnh chụp trên làm ánh sáng môi trường (tường, sàn đang được chiếu sáng hắt
+  // sáng và màu sang vật xung quanh). envBase: môi trường gốc theo bầu trời đang chọn (applySky), dùng khi chụp (một lần dội,
+  // không dội lặp) và khi không dùng ánh sáng hắt.
+  const envBase = { map: null, strength: 1, rot: 0 };
   // Bầu trời (từ 0.20.0-beta.13): studioMap = môi trường Phòng chụp (RoomEnvironment, như trước); sky = bầu trời vật lý vẽ
   // vào cube map (nền) rồi lọc PMREM (ánh sáng, phản chiếu), dựng lại khi mặt trời / chế độ đổi (key). hdri: ảnh HDRI theo
   // mã: urls (data URL, để gửi Ruby lưu), parts (đang nhận từng đoạn), textures, requested.
@@ -491,6 +495,11 @@
       envSlider('ao', 'intensity', 'Độ đậm', 'Độ tối của góc và khe (0: không thấy)') +
       envSlider('ao', 'radius', 'Tầm', 'Khoảng xa nhất (m) mà một vật còn làm tối mặt bên cạnh', ' m') +
       '</div>' +
+      '<div class="props-card"><span class="group-label">Ánh sáng hắt trong phòng</span>' +
+      envSwitch('rd-bounce-on', 'Bật', 'Tường, sàn được nắng hay đèn chiếu sáng hắt ánh sáng và màu sang vật xung quanh') +
+      envSlider('bounce', 'strength', 'Cường độ', 'Độ mạnh của ánh sáng hắt (1: như thật)') +
+      '<p class="rd-hint">Chỉ chạy ở chất lượng Cao. Lấy theo cảnh nhìn từ chỗ máy ảnh, cập nhật khi máy ảnh dừng.</p>' +
+      '</div>' +
       '<div class="props-card"><span class="group-label">Tỏa sáng (bloom)</span>' +
       envSwitch('rd-bloom-on', 'Bật', 'Chỗ rất sáng (đèn, nắng chói, kính phản chiếu) tỏa quầng sáng ra xung quanh') +
       envSlider('bloom', 'strength', 'Độ mạnh', 'Độ sáng của quầng tỏa') +
@@ -595,7 +604,7 @@
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-strip', 'rd-light-delete',
-      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
+      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
@@ -788,6 +797,7 @@
     });
     el['rd-out-cancel'].addEventListener('click', () => cancelOut('Đã hủy xuất.'));
     el['rd-ao-on'].addEventListener('click', () => changeEnv('ao', 'on', el['rd-ao-on'].getAttribute('aria-checked') !== 'true', true));
+    el['rd-bounce-on'].addEventListener('click', () => changeEnv('bounce', 'on', el['rd-bounce-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-bloom-on'].addEventListener('click', () => changeEnv('bloom', 'on', el['rd-bloom-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-ssr-on'].addEventListener('click', () => changeEnv('ssr', 'on', el['rd-ssr-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-smaa-on'].addEventListener('click', () => changeEnv('smaa', 'on', el['rd-smaa-on'].getAttribute('aria-checked') !== 'true', true));
@@ -1118,6 +1128,7 @@
     try { window.localStorage.setItem(QUALITY_KEY, next.level); } catch (e) { /* trang không cho lưu: bỏ qua */ }
     if (camera) { // lần đầu (lúc dựng khung) chưa có máy ảnh: hậu kỳ tạo sau, khi vẽ
       applyPost(envSettings());
+      applyBounce();
       renderEnv();
     }
     renderStats();
@@ -2103,10 +2114,34 @@
         scene.backgroundRotation.set(0, rot, 0);
       }
     }
-    scene.environment = map;
-    scene.environmentIntensity = strength;
+    envBase.map = map;
+    envBase.strength = strength;
+    envBase.rot = scene.environmentRotation.y;
     scene.background = bg && s.background ? bg : backgroundColor();
     scene.backgroundIntensity = s.mode === 'hdri' ? s.strength : 1;
+    applyBounce(settings);
+  }
+
+  function bounceOn(settings) {
+    return !!(settings.bounce.on && probe.rt && probeOn());
+  }
+
+  // Môi trường đang dùng: ảnh chụp tại máy ảnh (ánh sáng hắt) hoặc môi trường gốc.
+  function applyBounce(settings) {
+    if (!envBase.map) return;
+    const s = settings || envSettings();
+    if (bounceOn(s)) {
+      scene.environment = probe.rt.texture;
+      scene.environmentIntensity = s.bounce.strength; // ảnh chụp đã là độ sáng thật của cảnh
+      scene.environmentRotation.set(0, 0, 0); // chụp theo hướng thế giới
+    } else useBaseEnv();
+    dirty = true;
+  }
+
+  function useBaseEnv() {
+    scene.environment = envBase.map;
+    scene.environmentIntensity = envBase.strength;
+    scene.environmentRotation.set(0, envBase.rot, 0);
   }
 
   // Dựng lại bầu trời vật lý khi cần (gọi trong vòng vẽ, không dựng nhiều lần trong một khung).
@@ -2162,7 +2197,8 @@
     ensurePost();
     post.gtao.enabled = settings.ao.on;
     post.gtao.blendIntensity = settings.ao.intensity;
-    post.gtao.updateGtaoMaterial({ radius: settings.ao.radius });
+    post.gtao.updateGtaoMaterial({ radius: settings.ao.radius, samples: quality.aoSamples });
+    post.gtao.updatePdMaterial({ samples: quality.aoSamples });
     post.bloom.enabled = settings.bloom.on;
     post.bloom.strength = settings.bloom.strength;
     post.bloom.threshold = settings.bloom.threshold;
@@ -2263,7 +2299,8 @@
   function postDebug() {
     const on = postOn(envSettings());
     return { on: on, created: !!post.composer, effects: !!(quality && quality.effects),
-      ao: post.gtao ? { enabled: post.gtao.enabled, intensity: post.gtao.blendIntensity, radius: post.gtao.gtaoMaterial.uniforms.radius.value } : null,
+      ao: post.gtao ? { enabled: post.gtao.enabled, intensity: post.gtao.blendIntensity, radius: post.gtao.gtaoMaterial.uniforms.radius.value,
+        samples: post.gtao.gtaoMaterial.defines.SAMPLES, pdSamples: post.gtao.pdSamples } : null,
       bloom: post.bloom ? { enabled: post.bloom.enabled, strength: post.bloom.strength, threshold: post.bloom.threshold, radius: post.bloom.radius } : null,
       ssr: post.ssr ? { enabled: post.ssr.enabled, opacity: post.ssr.opacity, maxDistance: post.ssr.maxDistance, thickness: post.ssr.thickness,
         selects: post.ssrSelects.length, renderPass: post.render.enabled } : null,
@@ -4327,6 +4364,8 @@
     el['rd-fog-on'].setAttribute('aria-checked', settings.fog.on ? 'true' : 'false');
     el['rd-ao-on'].setAttribute('aria-checked', settings.ao.on ? 'true' : 'false');
     el['rd-bloom-on'].setAttribute('aria-checked', settings.bloom.on ? 'true' : 'false');
+    el['rd-bounce-on'].setAttribute('aria-checked', settings.bounce.on ? 'true' : 'false');
+    stage.querySelector('#rd-bounce-strength').disabled = stage.querySelector('#rd-bounce-strength-num').disabled = !settings.bounce.on;
     el['rd-ssr-on'].setAttribute('aria-checked', settings.ssr.on ? 'true' : 'false');
     el['rd-smaa-on'].setAttribute('aria-checked', settings.smaa.on ? 'true' : 'false');
     el['rd-dof-on'].setAttribute('aria-checked', settings.dof.on ? 'true' : 'false');
@@ -4607,6 +4646,7 @@
   function trackProbe(now) {
     if (!probeOn()) {
       if (probe.saved.size) dropProbe();
+      if (envBase.map && scene.environment !== envBase.map) applyBounce();
       return;
     }
     if (!probe.last.equals(camera.position)) {
@@ -4636,6 +4676,8 @@
     if (picked.helper && picked.helper.visible) hidden.push(picked.helper);
     hidden.forEach((obj) => { obj.visible = false; });
     probe.helpers = helpersShown();
+    useBaseEnv(); // chụp với môi trường gốc: ánh sáng hắt chỉ dội một lần
+    probe.base = scene.environment === envBase.map;
     renderer.shadowMap.autoUpdate = false; // bóng không đổi theo máy ảnh: vẽ bản đồ bóng một lần cho cả 6 hướng
     renderer.shadowMap.needsUpdate = true;
     probe.camera.update(renderer, scene);
@@ -4648,6 +4690,7 @@
     probe.updates++;
     probe.ms = Math.round(performance.now() - started);
     applyProbe();
+    applyBounce();
     if (old) old.dispose();
     dirty = true;
   }
@@ -4677,7 +4720,7 @@
     });
     probe.saved.clear();
     probe.stale = true;
-    dirty = true;
+    applyBounce();
   }
 
   function boxCorners(box) {
@@ -4706,6 +4749,13 @@
       '}',
       'shadow = vgdSum / float( vgdTaps );'].join('\n'));
     return true;
+  }
+
+  function bounceDebug() {
+    const settings = envSettings();
+    const isProbe = !!(probe.rt && scene.environment === probe.rt.texture);
+    return { on: settings.bounce.on, active: bounceOn(settings), envIsProbe: isProbe, intensity: isProbe ? scene.environmentIntensity : null,
+      capturedBase: probe.base };
   }
 
   function shadowDebug() {
@@ -5239,10 +5289,10 @@
         picked: { pid: picked.pid, name: picked.info ? picked.info.name : null, error: picked.error, note: picked.note,
           box: picked.helper && picked.helper.visible ? [picked.helper.box.min.toArray(), picked.helper.box.max.toArray()] : null },
         env: { loaded: env.loaded, settings: envSettings(), sun: env.sun, dir: sunDir.toArray(), sunIntensity: sun.intensity,
-          sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: scene.environmentIntensity, pending: env.pending,
-          sky: { key: sky.key, wanted: sky.wanted, envIsSky: !!(sky.rt && scene.environment === sky.rt.texture), envIsStudio: scene.environment === studioMap,
+          sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: envBase.strength, pending: env.pending,
+          sky: { key: sky.key, wanted: sky.wanted, envIsSky: !!(sky.rt && envBase.map === sky.rt.texture), envIsStudio: envBase.map === studioMap,
             background: scene.background && scene.background.isColor ? 'color' : scene.background ? 'texture' : null,
-            rotation: scene.environmentRotation.y, shadowRadius: shadowFit.soft },
+            rotation: envBase.rot, shadowRadius: shadowFit.soft },
           hdri: { textures: Object.keys(hdri.textures), urls: Object.keys(hdri.urls), sent: Object.keys(hdri.sent), failed: Object.keys(hdri.failed) },
           fog: scene.fog ? { density: scene.fog.density } : null,
           instancedShadow: meshes.filter((m) => m.isInstancedMesh).every((m) => m.castShadow && m.receiveShadow) },
@@ -5250,6 +5300,7 @@
         shadow: shadowDebug(),
         probe: { on: probeOn(), updates: probe.updates, mats: probe.saved.size, at: probe.at.toArray(), ms: probe.ms, size: PROBE_SIZE,
           helpers: probe.helpers },
+        bounce: bounceDebug(),
         helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: !!(picked.helper && picked.helper.visible) },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
@@ -5278,20 +5329,31 @@
     },
     // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.
     colors: function () {
-      draw();
-      const gl = renderer.getContext();
-      const w = gl.drawingBufferWidth;
-      const h = gl.drawingBufferHeight;
-      const px = new Uint8Array(w * h * 4);
-      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const set = new Set();
-      for (let y = 0; y < h; y += 8) {
-        for (let x = 0; x < w; x += 8) {
-          const i = (y * w + x) * 4;
-          set.add((px[i] >> 3) << 10 | (px[i + 1] >> 3) << 5 | (px[i + 2] >> 3));
-        }
-      }
+      eachGridPixel((px, i) => set.add((px[i] >> 3) << 10 | (px[i + 1] >> 3) << 5 | (px[i + 2] >> 3)));
       return set.size;
+    },
+    // Độ sáng trung bình (0..255) của lưới điểm ảnh vừa vẽ.
+    luma: function () {
+      let sum = 0;
+      let n = 0;
+      eachGridPixel((px, i) => {
+        sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+        n++;
+      });
+      return n ? sum / n : 0;
     }
   };
+
+  function eachGridPixel(fn) {
+    draw();
+    const gl = renderer.getContext();
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    for (let y = 0; y < h; y += 8) {
+      for (let x = 0; x < w; x += 8) fn(px, (y * w + x) * 4);
+    }
+  }
 })();
