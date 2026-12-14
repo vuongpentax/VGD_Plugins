@@ -541,10 +541,10 @@ function revealing(page) {
   await page.evaluate((seq) => VGD.onRenderLibrary({ seq: seq, items: [{ id: 'oak', name: 'Oak', thumb: '' }, { id: 'oak2', name: 'Oak 2', thumb: '' }], more: true }), ls.seq);
   check('thư viện: bỏ kết quả cũ (seq lệch), hiện 2 kết quả và nút Xem thêm', (await page.locator('#rd-lib-list li').count()) === 2 &&
         await page.locator('#rd-lib-more').isVisible() && (await page.locator('#rd-lib-status').textContent()).includes('2 kết quả'));
-  await page.locator('#rd-lib-list li').first().locator('button').click();
+  await page.locator('#rd-lib-list li').first().locator('.rd-lib-use').click();
   const lg = await libCall('render_library_get');
   check('thư viện: bấm Gán gửi Ruby mã vật liệu, nút chờ tải', lg && lg.id === 'oak' && lg.source === 'polyhaven' && lg.seq > ls.seq &&
-        (await page.locator('#rd-lib-list li').first().locator('button').textContent()) === 'Đang tải...');
+        (await page.locator('#rd-lib-list li').first().locator('.rd-lib-use').textContent()) === 'Đang tải...');
   const urlLib = 'data:image/png;base64,' + pngBuffer(4, 4, [150, 100, 60]).toString('base64');
   const urlNor = 'data:image/png;base64,' + pngBuffer(4, 4, [128, 128, 255]).toString('base64');
   const savesBefore = await calls(page, 'render_material_save');
@@ -558,12 +558,12 @@ function revealing(page) {
   check('thư viện: đủ ảnh thì gán cho vật liệu đang chọn (Màu và Normal theo tên file), báo nguồn CC0',
         lsave.key === otherKey && lsave.settings.maps.color && lsave.settings.maps.normal &&
         (await page.locator('#render-msg').textContent()).includes('Poly Haven, CC0') &&
-        (await page.locator('#rd-lib-list li').first().locator('button').textContent()) === 'Gán');
-  await page.locator('#rd-lib-list li').nth(1).locator('button').click();
+        (await page.locator('#rd-lib-list li').first().locator('.rd-lib-use').textContent()) === 'Gán');
+  await page.locator('#rd-lib-list li').nth(1).locator('.rd-lib-use').click();
   const lg2 = await libCall('render_library_get');
   await page.evaluate((seq) => VGD.onRenderLibraryFile({ seq: seq, error: 'Không tải được vật liệu: HTTP 404.' }), lg2.seq);
   check('thư viện: tải lỗi thì báo lỗi, nút Gán bật lại', (await page.locator('#rd-lib-status').textContent()).includes('HTTP 404') &&
-        await page.locator('#rd-lib-list li').nth(1).locator('button').isEnabled());
+        await page.locator('#rd-lib-list li').nth(1).locator('.rd-lib-use').isEnabled());
   await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {}, images: [], seq: 99 }), matList);
   mv = (await state(page)).materials;
   check('bỏ hết thiết lập: khung về vật liệu gốc, dọn ảnh không dùng', mv.phys === 0 && mv.images.loaded.length === 0);
