@@ -139,6 +139,8 @@
   // Thư viện CC0 (từ 0.20.0-beta.10): Ruby tìm và tải (render_library.rb), giao diện chỉ hiện kết quả và gán ảnh qua
   // addMapFiles như ảnh người dùng chọn. seq: chỉ nhận kết quả của lần bấm cuối; parts: ảnh đang nhận theo từng đoạn.
   const lib = { seq: 0, source: 'polyhaven', query: '', page: 0, items: [], more: false, busy: false, getting: null, files: [], parts: '' };
+  // Yêu thích của thư viện (từ 0.20.0-beta.35): mục đã đánh sao {source, id, name, thumb, zip?}, Ruby lưu trên máy.
+  const favs = { asked: false, loaded: false, items: [], only: { mats: false, hdri: false, assets: false }, status: {} };
   let pickStart = null; // nhấn chuột trái trên khung (bấm không kéo = chọn vật liệu)
   // Ảnh PBR (từ 0.20.0-beta.8): data URL theo id (người dùng chọn, hoặc xin Ruby ảnh đã lưu trong model), đoạn đang nhận,
   // texture gốc (cạnh dài ≤ MAP_MAX). stored: id ảnh Ruby đã có trong model (ảnh khác phải gửi lên trước khi lưu).
@@ -342,7 +344,8 @@
       '<div class="rd-lib-bar"><select id="rd-lib-source" aria-label="Nguồn"><option value="polyhaven">Poly Haven</option>' +
       '<option value="ambientcg">ambientCG</option></select>' +
       '<input type="text" id="rd-lib-q" placeholder="Tìm (vd. wood, brick)" aria-label="Từ khóa tìm vật liệu">' +
-      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button></div>' +
+      '<button type="button" id="rd-lib-search" class="rd-reset">Tìm</button>' +
+      '<button type="button" id="rd-lib-fav" class="render-toggle rd-lib-fav" aria-pressed="false" title="Chỉ hiện vật liệu đã đánh sao">★ Yêu thích</button></div>' +
       '<ul id="rd-lib-list" class="rd-list rd-lib-list" aria-label="Kết quả thư viện"></ul>' +
       '<button type="button" id="rd-lib-more" class="rd-reset" hidden>Xem thêm</button>' +
       '<p id="rd-lib-status" class="rd-hint">Tải bộ ảnh PBR (1K) về máy khi bấm Gán, lần sau lấy từ máy. Cần chọn vật liệu trước.</p>' +
@@ -351,7 +354,8 @@
       '<div class="rd-pane" id="rd-libpane-hdri" role="tabpanel" hidden>' +
       '<div class="props-card"><span class="group-label">HDRI (CC0, miễn phí)</span>' +
       '<div class="rd-row rd-lib-bar"><input type="search" id="rd-hdri-q" placeholder="Tìm HDRI (vd. sky, indoor)" aria-label="Từ khóa tìm HDRI">' +
-      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button></div>' +
+      '<button type="button" class="rd-reset" id="rd-hdri-search">Tìm</button>' +
+      '<button type="button" id="rd-hdri-fav" class="render-toggle rd-lib-fav" aria-pressed="false" title="Chỉ hiện HDRI đã đánh sao">★ Yêu thích</button></div>' +
       '<ul class="rd-lib-list" id="rd-hdri-list"></ul>' +
       '<button type="button" class="rd-reset" id="rd-hdri-more" hidden>Xem thêm</button>' +
       '<p id="rd-hdri-status" class="rd-hint">Thư viện HDRI của Poly Haven (CC0): bấm Dùng để tải bản 1K về máy, lần sau lấy từ máy.</p>' +
@@ -360,7 +364,8 @@
       '<div class="rd-pane" id="rd-libpane-assets" role="tabpanel" hidden>' +
       '<div class="props-card"><span class="group-label">Thư viện mô hình</span>' +
       '<div class="rd-row rd-lib-bar"><input type="search" id="rd-asset-q" placeholder="Tìm mô hình (vd. chair, plant)" aria-label="Từ khóa tìm mô hình">' +
-      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button></div>' +
+      '<button type="button" class="rd-reset" id="rd-asset-search">Tìm</button>' +
+      '<button type="button" id="rd-asset-fav" class="render-toggle rd-lib-fav" aria-pressed="false" title="Chỉ hiện mô hình đã đánh sao">★ Yêu thích</button></div>' +
       '<ul class="rd-lib-list" id="rd-asset-list"></ul>' +
       '<button type="button" class="rd-reset" id="rd-asset-more" hidden>Xem thêm</button>' +
       '<p id="rd-asset-status" class="rd-hint">Mô hình miễn phí của Poly Haven (CC0). Bấm Đặt rồi bấm lên một mặt trong khung render, hoặc kéo mô hình thả vào khung.</p>' +
@@ -566,7 +571,7 @@
       'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
       'rd-pages-empty', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
       'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
-      'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status',
+      'rd-lib-source', 'rd-lib-q', 'rd-lib-search', 'rd-lib-list', 'rd-lib-more', 'rd-lib-status', 'rd-lib-fav', 'rd-hdri-fav', 'rd-asset-fav',
       'rd-tab-env', 'rd-pane-env', 'rd-sun-follow', 'rd-sun-custom', 'rd-sun-info', 'rd-geo-info', 'rd-sky-modes', 'rd-sky-hint', 'rd-sky-bg',
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
@@ -834,6 +839,9 @@
     el['rd-lib-q'].addEventListener('keydown', (event) => { if (event.key === 'Enter') librarySearch(0); });
     el['rd-lib-source'].addEventListener('change', () => librarySearch(0));
     el['rd-lib-more'].addEventListener('click', () => librarySearch(lib.page + 1));
+    el['rd-lib-fav'].addEventListener('click', () => setFavOnly('mats'));
+    el['rd-hdri-fav'].addEventListener('click', () => setFavOnly('hdri'));
+    el['rd-asset-fav'].addEventListener('click', () => setFavOnly('assets'));
     el['rd-mat-files'].addEventListener('change', () => {
       const files = Array.prototype.slice.call(el['rd-mat-files'].files || []);
       el['rd-mat-files'].value = '';
@@ -994,6 +1002,7 @@
   // Thư viện (phím M): cột riêng cạnh cột trái, danh mục Vật liệu / HDRI / Mô hình. null: đóng.
   function setLib(cat) {
     if (cat) libCat = cat;
+    if (cat) askFavorites();
     el['rd-lib'].hidden = !cat;
     el['rd-view'].classList.toggle('rd-lib-on', !!cat);
     el['rd-lib-btn'].setAttribute('aria-pressed', cat ? 'true' : 'false');
@@ -1600,18 +1609,19 @@
     }
     if (!hooks.libraryGet) return;
     lib.seq = ++libSeq;
-    lib.getting = { id: item.id, name: item.name, key: mats.selected };
+    const source = item.source || lib.source;
+    lib.getting = { id: item.id, name: item.name, key: mats.selected, source: source };
     lib.files = [];
     lib.parts = '';
-    el['rd-lib-status'].textContent = 'Đang tải ' + item.name + ' (' + LIB_NAMES[lib.source] + ')...';
+    el['rd-lib-status'].textContent = 'Đang tải ' + item.name + ' (' + LIB_NAMES[source] + ')...';
     renderLibrary();
-    hooks.libraryGet({ seq: lib.seq, source: lib.source, id: item.id, zip: item.zip || null });
+    hooks.libraryGet({ seq: lib.seq, source: source, id: item.id, zip: item.zip || null });
   }
 
   function renderLibrary() {
     const list = el['rd-lib-list'];
     list.textContent = '';
-    lib.items.forEach((item) => {
+    favShown('mats', lib.items).forEach((item) => {
       const li = document.createElement('li');
       li.className = 'rd-lib-item';
       const thumb = document.createElement('img');
@@ -1632,10 +1642,102 @@
       li.appendChild(thumb);
       li.appendChild(name);
       li.appendChild(use);
+      li.appendChild(favButton(item.source || lib.source, item));
       list.appendChild(li);
     });
-    el['rd-lib-more'].hidden = !lib.more || lib.busy;
+    el['rd-lib-more'].hidden = favs.only.mats || !lib.more || lib.busy;
     el['rd-lib-search'].disabled = lib.busy;
+  }
+
+  // ---- Yêu thích (như D5): sao trên từng mục của ba thư viện, nút lọc Yêu thích. Xin Ruby danh sách khi mở thư viện lần
+  // đầu, mỗi lần đánh / bỏ sao gửi cả danh sách để Ruby ghi (favorites.json cạnh thư mục tải về).
+  const FAV_KIND = { polyhaven: 'mats', ambientcg: 'mats', polyhaven_hdri: 'hdri', polyhaven_model: 'assets' };
+  const FAV_STATUS = { mats: 'rd-lib-status', hdri: 'rd-hdri-status', assets: 'rd-asset-status' };
+
+  function askFavorites() {
+    if (favs.asked) return;
+    favs.asked = true;
+    if (hooks.requestFavorites) hooks.requestFavorites();
+    else favs.loaded = true;
+  }
+
+  function isFav(source, id) {
+    return favs.items.some((f) => f.source === source && f.id === id);
+  }
+
+  function favList(kind) {
+    return favs.items.filter((f) => FAV_KIND[f.source] === kind);
+  }
+
+  function favShown(kind, items) {
+    return favs.only[kind] ? favList(kind) : items;
+  }
+
+  function favStatus(kind) {
+    const n = favList(kind).length;
+    el[FAV_STATUS[kind]].textContent = n ? n + ' mục yêu thích.' : 'Chưa có mục yêu thích. Bấm ☆ cạnh một mục để thêm.';
+  }
+
+  function renderLibraries() {
+    renderLibrary();
+    renderHdriLibrary();
+    renderAssets();
+  }
+
+  function favButton(source, item) {
+    const on = isFav(source, item.id);
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'rd-lib-star';
+    star.textContent = on ? '★' : '☆';
+    star.setAttribute('aria-pressed', on ? 'true' : 'false');
+    star.disabled = !favs.loaded;
+    star.title = on ? 'Bỏ ' + item.name + ' khỏi Yêu thích' : 'Thêm ' + item.name + ' vào Yêu thích';
+    star.addEventListener('click', () => toggleFav(source, item));
+    return star;
+  }
+
+  function toggleFav(source, item) {
+    if (isFav(source, item.id)) {
+      favs.items = favs.items.filter((f) => !(f.source === source && f.id === item.id));
+    } else {
+      const fav = { source: source, id: item.id, name: item.name, thumb: item.thumb || '' };
+      if (item.zip) fav.zip = item.zip;
+      favs.items.push(fav);
+    }
+    if (hooks.saveFavorites) hooks.saveFavorites({ items: favs.items });
+    if (favs.only[FAV_KIND[source]]) favStatus(FAV_KIND[source]);
+    renderLibraries();
+  }
+
+  // Bật lọc: nhớ lời báo của kết quả tìm để trả lại khi tắt.
+  function setFavOnly(kind) {
+    favs.only[kind] = !favs.only[kind];
+    el[kind === 'mats' ? 'rd-lib-fav' : kind === 'hdri' ? 'rd-hdri-fav' : 'rd-asset-fav'].setAttribute('aria-pressed', favs.only[kind] ? 'true' : 'false');
+    if (favs.only[kind]) {
+      favs.status[kind] = el[FAV_STATUS[kind]].textContent;
+      favStatus(kind);
+    } else if (favs.status[kind] !== undefined) {
+      el[FAV_STATUS[kind]].textContent = favs.status[kind];
+    }
+    renderLibraries();
+  }
+
+  // Ruby gửi {items} (đọc từ máy) hoặc {error} (không ghi được).
+  function onFavorites(data) {
+    const d = data || {};
+    if (d.error) {
+      setMsg(String(d.error), true);
+      return;
+    }
+    favs.loaded = true;
+    favs.items = (Array.isArray(d.items) ? d.items : []).filter((f) => f && FAV_KIND[f.source] && typeof f.id === 'string').map((f) => {
+      const fav = { source: f.source, id: f.id, name: String(f.name || f.id), thumb: String(f.thumb || '') };
+      if (typeof f.zip === 'string') fav.zip = f.zip;
+      return fav;
+    });
+    ['mats', 'hdri', 'assets'].forEach((kind) => { if (favs.only[kind]) favStatus(kind); });
+    renderLibraries();
   }
 
   // Xem trước khi đang kéo thanh trượt / chọn màu: áp lên khung, chưa lưu (lưu khi nhả chuột).
@@ -3265,7 +3367,7 @@
   function renderHdriLibrary() {
     const list = el['rd-hdri-list'];
     list.textContent = '';
-    hdriLib.items.forEach((item) => {
+    favShown('hdri', hdriLib.items).forEach((item) => {
       const li = document.createElement('li');
       li.className = 'rd-lib-item';
       const thumb = document.createElement('img');
@@ -3286,9 +3388,10 @@
       li.appendChild(thumb);
       li.appendChild(name);
       li.appendChild(use);
+      li.appendChild(favButton('polyhaven_hdri', item));
       list.appendChild(li);
     });
-    el['rd-hdri-more'].hidden = !hdriLib.more || hdriLib.busy;
+    el['rd-hdri-more'].hidden = favs.only.hdri || !hdriLib.more || hdriLib.busy;
     el['rd-hdri-search'].disabled = hdriLib.busy;
   }
 
@@ -3358,7 +3461,7 @@
     if (!stage) return;
     const list = el['rd-asset-list'];
     list.textContent = '';
-    assets.items.forEach((item) => {
+    favShown('assets', assets.items).forEach((item) => {
       const li = document.createElement('li');
       li.className = 'rd-lib-item';
       li.draggable = true;
@@ -3395,6 +3498,7 @@
       li.appendChild(thumb);
       li.appendChild(name);
       li.appendChild(use);
+      li.appendChild(favButton('polyhaven_model', item));
       const area = scatterEntry(scatter.selected);
       if (area) {
         const inArea = scatterSettings(area).items.some((i) => i.id === item.id);
@@ -3411,11 +3515,11 @@
       }
       list.appendChild(li);
     });
-    el['rd-asset-more'].hidden = !assets.more || assets.busy;
+    el['rd-asset-more'].hidden = favs.only.assets || !assets.more || assets.busy;
     el['rd-asset-search'].disabled = assets.busy;
     el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null || assets.placing !== null);
     if (assets.placing) {
-      const item = assets.items.find((i) => i.id === assets.placing);
+      const item = assets.items.concat(favList('assets')).find((i) => i.id === assets.placing);
       el['rd-asset-status'].textContent = (assets.waiting[assets.placing] ? 'Đang tải mô hình. ' : '') + 'Bấm lên một mặt trong khung render để đặt ' +
         (item ? item.name : 'mô hình') + ' (Esc để thôi).';
     }
@@ -4742,6 +4846,7 @@
     onQueuePick: queuePicked,
     onQueue: onQueue,
     onSelection: onSelection,
+    onFavorites: onFavorites,
     // Video ghép bằng ffmpeg đi kèm: Ruby sẵn sàng, đã ghi một khung, đang ghép, xong, lỗi.
     onMp4Ready: outAck,
     onMp4Ack: outAck,
@@ -4840,7 +4945,7 @@
         el['rd-lib-status'].textContent = String(d.error);
       } else {
         const items = (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i.id === 'string')
-          .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || ''), zip: i.zip || null }));
+          .map((i) => ({ id: i.id, name: String(i.name || i.id), thumb: String(i.thumb || ''), zip: i.zip || null, source: lib.source }));
         lib.items = lib.items.concat(items);
         lib.more = !!d.more;
         el['rd-lib-status'].textContent = lib.items.length ? lib.items.length + ' kết quả từ ' + LIB_NAMES[lib.source] + ' (CC0).' :
@@ -4875,7 +4980,7 @@
         mats.selected = getting.key;
         renderMaterials();
       }
-      if (lib.files.length) addMapFiles(lib.files, null, LIB_NAMES[lib.source] + ', CC0');
+      if (lib.files.length) addMapFiles(lib.files, null, LIB_NAMES[getting.source || lib.source] + ', CC0');
       else setMsg('Không đọc được ảnh của ' + getting.name + '.', true);
     },
     onError: function (message) {

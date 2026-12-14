@@ -11,6 +11,7 @@ require_relative '../core/render_env'
 require_relative '../core/render_output'
 require_relative '../core/render_objects'
 require_relative '../core/render_queue'
+require_relative '../core/render_favorites'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -133,6 +134,8 @@ module VGD
         callback('render_object_info') { |json| render_object_info(JSON.parse(json)) }
         callback('render_object_select') { |json| render_object_select(JSON.parse(json)) }
         callback('render_queue') { push_render_queue }
+        callback('render_favorites') { push_favorites }
+        callback('render_favorites_save') { |json| save_favorites(JSON.parse(json)) }
         callback('render_queue_save') { |json| save_render_queue(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live }
@@ -552,6 +555,17 @@ module VGD
         end
       rescue StandardError => e
         fail_with.call(e.message)
+      end
+
+      # Mục yêu thích của thư viện (render_favorites.rb): đọc khi mở thư viện, ghi mỗi lần đánh / bỏ sao.
+      def push_favorites
+        send_js('onRenderFavorites', 'items' => RenderFavorites.read)
+      end
+
+      def save_favorites(data)
+        RenderFavorites.write(data['items'])
+      rescue StandardError => e
+        send_js('onRenderFavorites', 'error' => "Không lưu được mục yêu thích: #{e.message}")
       end
 
       # ---- Mô hình thư viện (tab Mô hình, core/render_assets.rb): tìm như thư viện vật liệu (nguồn polyhaven_model).

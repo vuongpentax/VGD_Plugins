@@ -527,6 +527,10 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-lib-thumb{width:36px;height:36px;border-radius:4px;object-fit:cover;background:var(--vgd-tint);flex:none}
 .rd-lib-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 .rd-lib-item .rd-reset{margin-top:0}
+.rd-lib-star{flex:none;border:0;background:none;padding:0 2px;font-size:15px;line-height:1;color:var(--vgd-muted);cursor:pointer;transition:color 150ms}
+.rd-lib-star[aria-pressed="true"],.rd-lib-star:hover:not(:disabled){color:var(--vgd-accent)}
+.rd-lib-star:disabled{opacity:.4;cursor:default}
+.rd-lib-fav{flex:none;margin-top:0;white-space:nowrap}
 .rd-hint[hidden]{display:none}
 .rd-item{display:flex;flex-direction:column;gap:2px;padding:2px 0;border-bottom:1px solid var(--vgd-border)}
 .rd-item:last-child{border-bottom:0}
