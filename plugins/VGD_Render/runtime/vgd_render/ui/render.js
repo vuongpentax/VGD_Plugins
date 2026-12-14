@@ -108,7 +108,7 @@
   const OUT_NUMBERS = ['samples', 'fps', 'seconds'];
   const out = { job: null, rendering: false, last: null, tile: 0, helpers: null };
   // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
-  const queue = { items: [], seq: 0, picking: null, running: false, ran: [], restore: null };
+  const queue = { items: [], seq: 0, picking: null, running: false, ran: [], restore: null, loaded: false, saved: null };
   // Đối tượng SketchUp đang chọn trong khung render (công cụ Chọn đối tượng): pid, thông tin Ruby gửi, khung viền.
   const picked = { pid: null, info: null, error: null, note: '', helper: null };
   let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
@@ -880,6 +880,8 @@
     syncPanel();
     renderEnv(); // ô số hiện giá trị mặc định ngay, không để trống trong lúc chờ Ruby trả thiết lập môi trường
     renderViews();
+    if (hooks.requestQueue) hooks.requestQueue(); // hàng chờ đã lưu trong model (từ beta.33)
+    else queue.loaded = true;
     new ResizeObserver(resize).observe(el['rd-view']);
     requestAnimationFrame(loop);
   }
@@ -2281,8 +2283,9 @@
     const s = outSettings();
     if (kind === 'video') {
       const d = videoSize();
-      const path = VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
-      return path ? { kind: kind, settings: s, width: d.width, height: d.height, path: path, seconds: path.duration, format: 'mp4' } : null;
+      const cams = videoCams(s, d);
+      const path = VGDRenderOutput.videoPath(cams, s.seconds, s.fps);
+      return path ? { kind: kind, settings: s, width: d.width, height: d.height, path: path, cams: cams, seconds: path.duration, format: 'mp4' } : null;
     }
     const d = kind === 'panorama' ? VGDRenderOutput.panoramaSize(s) : outSize();
     return { kind: kind, settings: s, width: d.width, height: d.height, format: s.format };
@@ -2375,7 +2378,7 @@
       name.textContent = item.label;
       const state = document.createElement('span');
       state.className = 'rd-queue-state';
-      state.textContent = QUEUE_STATES[item.status] + ' · ' + item.name + (item.status === 'error' && item.note ? ' · ' + item.note : '');
+      state.textContent = QUEUE_STATES[item.status] + ' · ' + item.name + ((item.status === 'error' || item.status === 'wait') && item.note ? ' · ' + item.note : '');
       state.title = item.file + (item.note ? '\n' + item.note : '');
       text.append(name, state);
       li.appendChild(text);
@@ -2395,6 +2398,47 @@
     el['rd-queue-run'].disabled = !!out.job || !!queue.picking || !modelRoot || !VGDRenderOutput.queueNext(queue.items);
     el['rd-queue-stop'].hidden = !queue.running;
     el['rd-queue-clear'].disabled = !queue.items.some((item) => item.status !== 'wait' && item.status !== 'run');
+    saveQueue();
+  }
+
+  // ---- Hàng chờ giữ lại khi đóng cửa sổ (từ 0.20.0-beta.33): mỗi lần đổi gửi Ruby cả hàng chờ (bỏ phần tính lại được:
+  // tên hiển thị, đường bay video); Ruby lưu trong model, đang chạy thì để dành tới lúc xong hoặc đóng cửa sổ.
+  function queueSnapshot() {
+    return queue.items.map((it) => {
+      const s = { id: it.id, kind: it.kind, file: it.file, name: it.name, format: it.format, width: it.width, height: it.height,
+        settings: it.settings, view: it.view, status: it.status, note: it.note || '' };
+      if (it.kind === 'video') Object.assign(s, { cams: it.cams, seconds: it.seconds });
+      return s;
+    });
+  }
+
+  function saveQueue() {
+    if (!queue.loaded || !hooks.saveQueue) return;
+    const items = queueSnapshot();
+    const text = JSON.stringify([queue.running, items]);
+    if (text === queue.saved) return;
+    queue.saved = text;
+    hooks.saveQueue({ items: items, running: queue.running });
+  }
+
+  // Ruby gửi hàng chờ đã lưu (mở cửa sổ) hoặc báo lỗi lưu. Việc thêm trước khi kịp đọc thì giữ, việc đã lưu xếp sau.
+  function onQueue(data) {
+    if (!data) return;
+    if (data.error) { setMsg(String(data.error), true); return; }
+    if (queue.loaded) return;
+    const restored = (Array.isArray(data.items) ? data.items : []).map((it) => {
+      const item = Object.assign({}, it, { id: ++queue.seq, settings: VGDRenderOutput.normalize(it.settings) });
+      if (item.kind === 'video') {
+        item.path = VGDRenderOutput.videoPath(item.cams, item.settings.seconds, item.settings.fps);
+        if (!item.path) return null;
+      }
+      item.label = VGDRenderOutput.queueLabel(item);
+      return item;
+    }).filter(Boolean);
+    queue.items = queue.items.concat(restored);
+    queue.saved = queue.items.length === restored.length ? JSON.stringify([queue.running, queueSnapshot()]) : null;
+    queue.loaded = true;
+    renderQueue();
   }
 
   // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
@@ -4673,6 +4717,7 @@
     onOut: outReady,
     onOutAck: outAck,
     onQueuePick: queuePicked,
+    onQueue: onQueue,
     // Video ghép bằng ffmpeg đi kèm: Ruby sẵn sàng, đã ghi một khung, đang ghép, xong, lỗi.
     onMp4Ready: outAck,
     onMp4Ack: outAck,
@@ -4877,7 +4922,7 @@
         helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: !!(picked.helper && picked.helper.visible) },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
-        queue: { running: queue.running, seq: queue.seq, picking: queue.picking ? queue.picking.id : null, open: !el['rd-queue'].hidden,
+        queue: { running: queue.running, seq: queue.seq, loaded: queue.loaded, picking: queue.picking ? queue.picking.id : null, open: !el['rd-queue'].hidden,
           items: queue.items.map((it) => ({ id: it.id, kind: it.kind, status: it.status, label: it.label, note: it.note, file: it.file,
             width: it.width, height: it.height })) },
         scatter: { selected: scatter.selected, pending: Object.keys(scatter.pending).length, adding: scatter.adding ? scatter.adding.id : null,

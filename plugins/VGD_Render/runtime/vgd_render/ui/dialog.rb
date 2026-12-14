@@ -10,6 +10,7 @@ require_relative '../core/render_materials'
 require_relative '../core/render_env'
 require_relative '../core/render_output'
 require_relative '../core/render_objects'
+require_relative '../core/render_queue'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -29,6 +30,7 @@ module VGD
         @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
         mp4_discard
         render_out_discard
+        flush_render_queue
         stop_live
         @dlg.close if @dlg
         @dlg = nil
@@ -130,6 +132,8 @@ module VGD
         callback('render_out_cancel') { render_out_discard }
         callback('render_object_info') { |json| render_object_info(JSON.parse(json)) }
         callback('render_object_select') { |json| render_object_select(JSON.parse(json)) }
+        callback('render_queue') { push_render_queue }
+        callback('render_queue_save') { |json| save_render_queue(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
         @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live }
         @dlg.show
@@ -1111,6 +1115,27 @@ module VGD
         spec = RenderOutput::KINDS[data['kind']]
         raise ArgumentError, "Loại xuất không hợp lệ: #{data['kind']}" unless spec
         [spec, spec[:formats].include?(data['format']) ? data['format'] : spec[:formats].first]
+      end
+
+      # Hàng chờ giữ lại khi đóng cửa sổ (render_queue.rb). Giao diện gửi cả hàng chờ mỗi lần đổi; đang chạy thì chỉ giữ
+      # trong bộ nhớ (không mở thao tác model giữa lúc xuất), xong lượt chạy hoặc đóng cửa sổ thì ghi vào model.
+      def push_render_queue
+        send_js('onRenderQueue', 'items' => RenderQueue.read(Sketchup.active_model))
+      end
+
+      def save_render_queue(data)
+        @render_queue = data['items']
+        @render_queue_model = Sketchup.active_model # đã mở file khác thì thôi, không ghi hàng chờ cũ vào model mới
+        @render_queue_dirty = true
+        flush_render_queue unless data['running']
+      end
+
+      def flush_render_queue
+        return unless @render_queue_dirty
+        @render_queue_dirty = false
+        RenderQueue.write(@render_queue_model, @render_queue) if @render_queue_model.equal?(Sketchup.active_model)
+      rescue StandardError => e
+        send_js('onRenderQueue', 'error' => "Không lưu được hàng chờ: #{e.message}")
       end
 
       def queued_path_problem(path)
