@@ -2844,7 +2844,22 @@
   // chính các tia tính. pathTest: hook kiểm thử (số mẫu, cạnh dài ảnh thu nhỏ cho máy CI vẽ bằng CPU).
   const PATH_SLICE = 60;
   const PATH_BOUNCES = 6;
-  const pathCtx = { tracer: null, studio: null, test: null };
+  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null };
+  // Khối lập phương → ảnh trải (equirect, số thực) theo đúng quy ước hướng của thư viện (equirectUvToDirection); tự làm vì
+  // bộ đổi sẵn của thư viện gọi một đoạn shader three.js r187 không còn.
+  const PATH_EQUIRECT_FRAGMENT = [
+    'uniform samplerCube envMap;',
+    'uniform float flipEnvMap;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vec2 uv = vec2(vUv.x - 0.5, 1.0 - vUv.y);',
+    '  float theta = uv.x * 6.283185307;',
+    '  float phi = uv.y * 3.141592654;',
+    '  vec3 dir = vec3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta));',
+    '  dir.x *= flipEnvMap;',
+    '  gl_FragColor = vec4(textureCube(envMap, dir).rgb, 1.0);',
+    '}'
+  ].join('\n');
 
   function pathTracer() {
     if (!THREE.WebGLPathTracer) throw new Error('thiếu thư viện path tracing');
@@ -2864,16 +2879,54 @@
     return pathCtx.tracer;
   }
 
-  // Môi trường cho path tracing: cần ảnh trải (equirect) hoặc khối lập phương, không dùng được bản PMREM của khung xem.
+  function cubeToEquirect(cube) {
+    const H = Math.min(512, cube.image && cube.image[0] ? cube.image[0].height || 256 : 256);
+    const W = 2 * H;
+    const target = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType });
+    const material = new THREE.ShaderMaterial({ uniforms: { envMap: { value: cube }, flipEnvMap: { value: cube.isRenderTargetTexture ? 1 : -1 } },
+      vertexShader: PANO_VERTEX, fragmentShader: PATH_EQUIRECT_FRAGMENT, depthTest: false, depthWrite: false });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    quad.frustumCulled = false;
+    const flat = new THREE.Scene();
+    flat.add(quad);
+    const old = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.render(flat, new THREE.Camera());
+    const data = new Float32Array(W * H * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, W, H, data);
+    renderer.setRenderTarget(old);
+    target.dispose();
+    material.dispose();
+    quad.geometry.dispose();
+    const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // Môi trường cho path tracing: cần ảnh trải (equirect) có dữ liệu đọc được, không dùng được bản PMREM của khung xem.
+  // Phòng chụp và bầu trời vật lý chụp khối lập phương rồi trải ra (giữ lại tới khi bầu trời đổi); HDRI dùng thẳng.
   function pathEnvironment() {
     if (envBase.map === studioMap) {
       if (!pathCtx.studio) {
-        pathCtx.studio = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
-        new THREE.CubeCamera(0.05, 100, pathCtx.studio).update(renderer, new THREE.RoomEnvironment());
+        const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+        new THREE.CubeCamera(0.05, 100, rt).update(renderer, new THREE.RoomEnvironment());
+        pathCtx.studio = cubeToEquirect(rt.texture);
+        rt.dispose();
       }
-      return pathCtx.studio.texture;
+      return pathCtx.studio;
     }
-    if (sky.rt && envBase.map === sky.rt.texture) return sky.cube.texture;
+    if (sky.rt && envBase.map === sky.rt.texture) {
+      if (!pathCtx.sky || pathCtx.skyKey !== sky.key) {
+        if (pathCtx.sky) pathCtx.sky.dispose();
+        pathCtx.sky = cubeToEquirect(sky.cube.texture);
+        pathCtx.skyKey = sky.key;
+      }
+      return pathCtx.sky;
+    }
     return envBase.map;
   }
 
@@ -2922,7 +2975,7 @@
     ps.environment = pathEnvironment();
     ps.environmentIntensity = envBase.strength;
     ps.environmentRotation.set(0, envBase.rot, 0);
-    ps.background = scene.background === envBase.map ? ps.environment : scene.background;
+    ps.background = scene.background && (scene.background === envBase.map || scene.background.isCubeTexture) ? ps.environment : scene.background;
     ps.backgroundIntensity = scene.backgroundIntensity;
     ps.backgroundRotation.copy(scene.backgroundRotation);
     return { scene: ps, meshes: meshes, lights: lightCount };
