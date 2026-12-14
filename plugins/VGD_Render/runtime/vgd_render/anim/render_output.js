@@ -43,7 +43,13 @@
   var FPS = [24, 30, 60];
   var SECONDS = [2, 3, 4, 5, 8, 12];
   var SOURCES = ['saved', 'pages']; // góc nhìn đã lưu trong Render, Scene SketchUp
-  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [], vsize: '1080', fps: 30, seconds: 4, source: 'saved' };
+  // Cách vẽ ảnh xuất (0.20.0-beta.41): Thường (như khung xem) hoặc Path tracing (dò tia nhiều lần dội, chậm, đẹp nhất);
+  // SPP: số mẫu mỗi điểm ảnh của path tracing (càng nhiều càng ít hạt, thời gian tăng theo).
+  var ENGINES = ['raster', 'path'];
+  var SPP = [64, 128, 256, 512, 1024];
+  var PATH_TILE = 512; // cạnh tối đa mỗi phần path tracing vẽ trong một lượt (nhường giữa các phần, không treo máy)
+  var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [], vsize: '1080', fps: 30, seconds: 4, source: 'saved',
+    engine: 'raster', spp: 256 };
   var TILE = 2048; // cạnh mảnh vẽ mỗi lần (vừa bộ nhớ đồ họa của máy yếu)
   var MARGIN = 32; // phần vẽ thêm quanh mảnh rồi bỏ đi, để hiệu ứng hậu kỳ (AO, tỏa sáng...) không lộ đường nối
 
@@ -65,7 +71,9 @@
       vsize: find(VIDEO_SIZES, src.vsize) ? src.vsize : DEFAULTS.vsize,
       fps: FPS.indexOf(src.fps) >= 0 ? src.fps : DEFAULTS.fps,
       seconds: SECONDS.indexOf(src.seconds) >= 0 ? src.seconds : DEFAULTS.seconds,
-      source: SOURCES.indexOf(src.source) >= 0 ? src.source : DEFAULTS.source
+      source: SOURCES.indexOf(src.source) >= 0 ? src.source : DEFAULTS.source,
+      engine: ENGINES.indexOf(src.engine) >= 0 ? src.engine : DEFAULTS.engine,
+      spp: SPP.indexOf(src.spp) >= 0 ? src.spp : DEFAULTS.spp
     };
   }
 
@@ -140,6 +148,12 @@
       for (var x = 0; x < width; x += size) out.push({ x: x, y: y, w: Math.min(size, width - x), h: Math.min(size, height - y) });
     }
     return out;
+  }
+
+  // Số phần [ngang, dọc] chia một mảnh khi path tracing (mỗi phần cạnh tối đa PATH_TILE, trong 1..8 mỗi chiều).
+  function pathTiles(width, height) {
+    var n = function (v) { return Math.min(8, Math.max(1, Math.ceil(v / PATH_TILE))); };
+    return [n(width), n(height)];
   }
 
   function halton(index, base) {
@@ -239,7 +253,7 @@
   }
 
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
-    SECONDS: SECONDS, SOURCES: SOURCES, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN,
+    SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
     normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
     videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
     queueLabel: queueLabel, queueNext: queueNext, queueSummary: queueSummary };
