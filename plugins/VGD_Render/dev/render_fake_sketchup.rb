@@ -396,6 +396,22 @@ module Sketchup
     end
   end
 
+  class Selection < Array
+    def observers
+      @observers ||= []
+    end
+
+    def add_observer(observer)
+      observers << observer
+      true
+    end
+
+    def remove_observer(observer)
+      observers.delete(observer)
+      true
+    end
+  end
+
   class Model
     include Observable
     attr_reader :entities, :active_view
@@ -410,9 +426,9 @@ module Sketchup
       find_pid(@entities, pid)
     end
 
-    # Vùng chọn (Sketchup::Selection chỉ cần to_a ở đây): mảng thường.
+    # Vùng chọn (Sketchup::Selection chỉ cần to_a ở đây): mảng thường, thêm observer như Sketchup::Selection.
     def selection
-      @selection ||= []
+      @selection ||= Selection.new
     end
 
     # Mọi định nghĩa có trong cây (tính khi gọi, như model.definitions của SketchUp).

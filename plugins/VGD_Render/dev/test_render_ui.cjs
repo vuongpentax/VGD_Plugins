@@ -1267,6 +1267,30 @@ function revealing(page) {
   hv = await state(page);
   check('xuất ảnh 360°: lúc chụp không có dấu đèn, viền chọn; xong hiện lại', hv.out.helpers === 0 && hv.helpers.markers > 0 && hv.helpers.box,
         JSON.stringify({ out: hv.out.helpers, now: hv.helpers }));
+  // ---- Chọn hai chiều (0.20.0-beta.34): chọn nhóm / component trong SketchUp thì khung render hiện viền và Thuộc tính.
+  const selPid = hv.picked.pid;
+  const lightPid = hv.lights.list[0].pid;
+  await page.locator('#rd-pick-mat').click();
+  await page.locator('#rd-tab-env').click();
+  await page.evaluate(() => VGD.onRenderSelection({ pid: null }));
+  let selState = await state(page);
+  check('SketchUp bỏ chọn: khung render bỏ đối tượng đang chọn', selState.picked.pid === null, JSON.stringify(selState.picked));
+  const oi0 = await calls(page, 'render_object_info');
+  await page.evaluate((p) => VGD.onRenderSelection({ pid: p }), selPid);
+  selState = await state(page);
+  check('chọn nhóm / component trong SketchUp: khung render chuyển Chọn đối tượng, hiện viền, mở Thuộc tính, xin thông tin',
+        typeof selPid === 'number' && selState.picked.pid === selPid && selState.panels.pick === 'model' && !!selState.picked.box && selState.helpers.box &&
+        selState.panels.tab === 'props' && selState.panels.props === 'object' && await page.locator('#rd-props-object').isVisible() &&
+        (await calls(page, 'render_object_info')) === oi0 + 1, JSON.stringify({ selPid, picked: selState.picked, panels: selState.panels }));
+  await page.evaluate((p) => VGD.onRenderSelection({ pid: p }), selPid);
+  check('SketchUp báo lại cùng đối tượng (vd. sau nút Chọn trong SketchUp): không làm lại', (await calls(page, 'render_object_info')) === oi0 + 1);
+  await page.evaluate(() => VGD.onRenderSelection({ pid: 987654321 }));
+  check('đối tượng không có trong khung render: giữ nguyên', (await state(page)).picked.pid === selPid);
+  await page.evaluate((p) => VGD.onRenderSelection({ pid: p }), lightPid);
+  selState = await state(page);
+  check('chọn đèn trong SketchUp: khung render chọn đèn đó, Thuộc tính đèn', selState.lights.selected === lightPid && selState.picked.pid === null &&
+        selState.panels.props === 'light' && selState.panels.tab === 'props', JSON.stringify({ lights: selState.lights.selected, panels: selState.panels }));
+  await page.evaluate(() => VGD.onRenderSelection({ pid: null }));
   await page.locator('#rd-pick-mat').click();
   await page.locator('#rd-tab-post').click();
   await page.locator('#rd-vignette-on').click();
