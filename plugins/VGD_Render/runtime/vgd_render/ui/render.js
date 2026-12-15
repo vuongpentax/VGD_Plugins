@@ -3388,6 +3388,7 @@
   // PATH_SLICE ms để chữ tiến độ và nút Hủy còn chạy); xong mảnh mới chép lên khung vẽ, khử nhiễu, đọc ảnh.
   function renderPathImage(job, info) {
     const test = pathCtx.test || {};
+    const legacy = !!test.legacy; // chỉ để test đo: chạy như trước 0.20.0-beta.48 (dựng lại cảnh, chép lên khung và chờ card sau mỗi lượt vẽ)
     const spp = test.spp > 0 ? test.spp : job.settings.spp;
     let W = job.width;
     let H = job.height;
@@ -3413,6 +3414,7 @@
     let guide = null;
     const probe = new Uint8Array(4);
     const finish = () => {
+      if (tracer) tracer.renderToCanvas = false;
       if (passes.length) releaseDenoise();
       ses.close();
     };
@@ -3429,6 +3431,7 @@
         try {
           if (!tracer) { // cảnh phụ: dùng lại nếu model không đổi, không thì dựng (BVH; có thể mất vài giây với model lớn)
             tracer = pathTracer();
+            if (legacy) pathCtx.cache = null;
             built = pathScene();
           } else if (tracer.isCompiling) { // thư viện đang dịch shader: chờ, đếm thời gian
             if (waitFrom === null) waitFrom = performance.now();
@@ -3456,11 +3459,12 @@
               const parts = VGDRenderOutput.pathTiles(t.w, t.h);
               tracer.tiles.set(parts[0], parts[1]);
               tracer.updateCamera();
+              tracer.renderToCanvas = legacy;
               started = true;
             }
             const t0 = performance.now();
             while (tracer.samples < full && !tracer.isCompiling && performance.now() - t0 < PATH_SLICE) {
-              const k = VGDRenderOutput.pathBatch(msPerCall, PATH_SLICE);
+              const k = legacy ? 1 : VGDRenderOutput.pathBatch(msPerCall, PATH_SLICE);
               const s0 = performance.now();
               let done = 0;
               while (done < k && tracer.samples < full && !tracer.isCompiling) {
@@ -3470,11 +3474,13 @@
               gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong cả lô để đo thời gian thật
               m.calls += done;
               m.syncs += 1;
+              if (legacy) m.blits += done;
               const per = (performance.now() - s0) / Math.max(1, done);
               msPerCall = msPerCall === null ? per : 0.5 * msPerCall + 0.5 * per;
             }
             m.sampleMs += performance.now() - t0;
             if (tracer.samples >= full) {
+              tracer.renderToCanvas = false;
               const r0 = performance.now();
               let dnMs = 0;
               if (passes.length || job.measureGuide) {
@@ -3482,8 +3488,8 @@
                 dnMs = r.ms;
                 if (r.guide !== null) guide = guide === null ? r.guide : Math.min(guide, r.guide);
               }
-              if (!passes.length) pathBlit(tracer); // khử nhiễu đã tự chép ảnh đã lọc lên khung vẽ
-              m.blits += 1;
+              if (!passes.length && !legacy) pathBlit(tracer); // khử nhiễu đã tự chép ảnh đã lọc lên khung vẽ
+              if (!legacy) m.blits += 1;
               const px = new Uint8Array(t.w * t.h * 4);
               gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
               const image = ses.ctx.createImageData(t.w, t.h);
