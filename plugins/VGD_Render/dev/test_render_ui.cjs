@@ -2543,8 +2543,7 @@ function revealing(page) {
   const qLook = qsave.items[qsave.items.length - 1].look;
   check('thêm vào hàng chờ (Lưu riêng): việc mang thiết lập đang dùng', qLook && qLook.env.sky.mode === 'sunset' && qLook.exposure === 1);
   await lkItem('v1').locator('.rd-item-name').click(); // về u ám, phơi sáng -1
-  await page.evaluate(() => { const q = VGDRender.debug().queue; return q; });
-  await page.locator('#rd-queue-btn').click();
+  check('thêm xong: bảng Hàng chờ tự mở', (await qState()).open);
   await page.locator('#rd-queue-run').click();
   await page.waitForFunction(() => !VGDRender.debug().queue.running, null, { timeout: 240000 });
   lk = await state(page);
