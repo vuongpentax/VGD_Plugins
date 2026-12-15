@@ -6863,6 +6863,7 @@
           setViewSync: function (on) { send('render_view_sync', { on: on }); },
           requestViews: function () { send('render_views', {}); },
           saveViews: function (views) { send('render_views_save', { views: views }); },
+          savePageAspect: function (data) { send('render_page_aspect', data); },
           requestMaterials: function () { send('render_materials', {}); },
           saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); },
           writebackMaterial: function (key, seq) { send('render_material_writeback', { key: key, seq: seq }); },

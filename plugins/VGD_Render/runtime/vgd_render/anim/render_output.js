@@ -103,6 +103,17 @@
     return { width: Math.max(1, Math.round(long * ratio)), height: long };
   }
 
+  // Khung tỉ lệ trên khung xem (từ 0.20.0-beta.45, như D5): phần của khung xem (x, y, rộng, cao từ 0 tới 1) mà ảnh xuất
+  // lấy đúng phần đó, đặt giữa. aspect: mã trong ASPECTS hoặc một số (rộng / cao). Hẹp hơn khung xem thì cắt hai bên, rộng
+  // hơn thì cắt trên dưới (ảnh xuất thu góc mở dọc tương ứng), Theo khung hay số lạ thì cả khung.
+  function frameFit(aspect, frameW, frameH) {
+    var ratio = typeof aspect === 'number' ? aspect : (find(ASPECTS, aspect) || ASPECTS[0]).ratio;
+    var view = frameW > 0 && frameH > 0 ? frameW / frameH : 0;
+    if (!(ratio > 0) || !isFinite(ratio) || !view || Math.abs(ratio - view) <= view * 1e-3) return { x: 0, y: 0, w: 1, h: 1 };
+    if (ratio < view) return { x: (1 - ratio / view) / 2, y: 0, w: ratio / view, h: 1 };
+    return { x: 0, y: (1 - view / ratio) / 2, w: 1, h: view / ratio };
+  }
+
   // Cỡ video: như ảnh nhưng theo cỡ video, hai cạnh chẵn (H.264 cần cạnh chẵn).
   function videoDimensions(settings, frameW, frameH) {
     var s = normalize(settings);
@@ -270,7 +281,7 @@
 
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
     SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DENOISE: DENOISE, denoisePasses: denoisePasses, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
-    normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
+    normalize: normalize, dimensions: dimensions, frameFit: frameFit, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
     videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
     queueLabel: queueLabel, queueNext: queueNext, queueSummary: queueSummary };
 });

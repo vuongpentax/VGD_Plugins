@@ -155,7 +155,7 @@
   const sync = { live: true, view: false };
   // Góc nhìn (tab Góc nhìn): Scene SketchUp (chỉ đọc) và góc nhìn đã lưu trong model. Ruby giữ bản gốc: mỗi lần lưu gửi
   // cả danh sách, Ruby ghi model rồi gửi lại (VGD.onRenderViews), giao diện vẽ theo bản Ruby gửi.
-  const views = { pages: [], saved: [], loaded: false, pending: false, editing: null };
+  const views = { pages: [], saved: [], loaded: false, pending: false, editing: null, active: null }; // active: id góc nhìn đang chọn (từ 0.20.0-beta.45)
   // Vật liệu (tab Vật liệu, anim/render_materials.js): danh sách vật liệu SketchUp và thiết lập đã lưu trong model (Ruby
   // giữ bản gốc). Mỗi lần sửa xong gửi thiết lập của MỘT vật liệu kèm số thứ tự (seq); local giữ lần sửa chưa được Ruby
   // xác nhận để bản Ruby gửi muộn không kéo thanh trượt về giá trị cũ. shown: thiết lập đang vẽ trên bảng.
@@ -297,6 +297,7 @@
       '<div class="rd-center">' +
       '<div class="rd-view" id="rd-view">' +
       '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Chuột giữa: xoay quanh điểm · Shift + chuột giữa: dời · Cuộn: tiến / lùi · Chuột phải: nhìn quanh · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
+      '<div class="rd-frame-wrap"><div id="rd-frame" class="rd-frame" hidden></div></div>' +
       '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
       '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
@@ -422,6 +423,8 @@
       outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
       outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
         VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
+      '<p id="rd-out-aspect-for" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-aspect-clear" class="rd-out-shot" title="Bỏ chọn góc nhìn: Tỉ lệ đổi về tỉ lệ chung" hidden>Bỏ chọn góc nhìn</button>' +
       outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, bóng nắng mềm như thật, lâu hơn',
         VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
       outSelect('engine', 'Cách vẽ', 'Thường: như khung xem, nhanh. Path tracing: dò tia sáng dội nhiều lần như thật (bóng, phản chiếu, ánh sáng hắt), ' +
@@ -617,7 +620,7 @@
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-strip', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
-      'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-format', 'rd-out-info', 'rd-out-image',
+      'rd-out-size', 'rd-out-aspect', 'rd-out-aspect-for', 'rd-out-aspect-clear', 'rd-frame', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
       'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-out-image-q', 'rd-out-pano-q', 'rd-out-video-q',
       'rd-queue-btn', 'rd-queue', 'rd-queue-close', 'rd-queue-list', 'rd-queue-empty', 'rd-queue-status', 'rd-queue-run', 'rd-queue-stop', 'rd-queue-clear', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
@@ -774,6 +777,10 @@
     el['rd-tab-post'].addEventListener('click', () => setTab('post'));
     OUT_SELECTS.forEach((key) => {
       el['rd-out-' + key].addEventListener('change', () => {
+        if (key === 'aspect' && activeView()) { // đang chọn góc nhìn: tỉ lệ lưu theo góc nhìn đó (như D5)
+          setActiveAspect(el['rd-out-aspect'].value);
+          return;
+        }
         const next = outSettings();
         next[key] = OUT_NUMBERS.indexOf(key) >= 0 ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
         writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
@@ -788,6 +795,11 @@
         writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
         renderOut();
       });
+    });
+    el['rd-out-aspect-clear'].addEventListener('click', () => {
+      views.active = null;
+      renderViews();
+      renderOut();
     });
     el['rd-out-image'].addEventListener('click', () => startImage(null));
     el['rd-out-video'].addEventListener('click', () => startVideo(null));
@@ -1223,12 +1235,45 @@
 
   function goToView(view) {
     applyCamera(view.eye, view.target, view.fov, view.two_point);
+    selectView(view.id);
+  }
+
+  // Góc nhìn đang chọn (từ 0.20.0-beta.45, như D5): giữ tới khi chọn góc khác, Bỏ chọn, hoặc góc đó không còn; đổi góc
+  // xem bằng chuột vẫn giữ (vào Scene canh camera rồi xuất). Tỉ lệ của bảng Ảnh lưu theo góc nhìn này.
+  function selectView(id) {
+    views.active = id;
+    renderViews();
+    if (stage) renderOut();
+  }
+
+  function activeView() {
+    if (!views.active) return null;
+    return VGDRenderViews.find(views.saved, views.active) || VGDRenderViews.find(views.pages, views.active);
+  }
+
+  function setActiveAspect(aspect) {
+    const v = activeView();
+    if (!v) return;
+    if (VGDRenderViews.find(views.saved, v.id)) {
+      const r = VGDRenderViews.setAspect(views.saved, v.id, aspect);
+      if (!r.ok) setMsg(r.reason, true);
+      else {
+        views.saved = r.views; // hiện ngay; Ruby ghi rồi gửi lại bản trong model
+        saveViews(r.views, 'Đang lưu tỉ lệ khung hình của góc nhìn...');
+      }
+    } else if (hooks.savePageAspect) {
+      v.aspect = aspect;
+      setMsg('Đang lưu tỉ lệ khung hình theo Scene...');
+      hooks.savePageAspect({ id: v.id, name: v.name, aspect: aspect });
+    }
+    renderOut();
   }
 
   // Scene SketchUp: góc theo SketchUp (đổi góc mở về chiều dọc), giữ kiểu phép chiếu đang chọn.
   function goToPage(page) {
     if (!page.camera) return;
     applyCamera(page.camera.eye, page.camera.target, verticalFov(page.camera, camera.aspect), null);
+    selectView(page.id);
   }
 
   function button(text, title, onClick, cls) {
@@ -1246,6 +1291,7 @@
     const li = document.createElement('li');
     li.className = 'rd-item';
     li.dataset.id = view.id;
+    markActive(li, view.id);
     if (views.editing === view.id) {
       const input = document.createElement('input');
       input.type = 'text';
@@ -1283,10 +1329,17 @@
     return li;
   }
 
+  function markActive(li, id) {
+    if (views.active !== id) return;
+    li.classList.add('rd-active');
+    li.setAttribute('aria-current', 'true');
+  }
+
   function pageItem(page) {
     const li = document.createElement('li');
     li.className = 'rd-item';
     li.dataset.id = page.id;
+    markActive(li, page.id);
     const btn = button(page.name, page.camera ? 'Nhảy tới góc nhìn của Scene này' : 'Scene này không lưu vị trí camera', () => goToPage(page), 'rd-item-name');
     btn.disabled = !page.camera;
     li.appendChild(btn);
@@ -2336,8 +2389,30 @@
     return VGDRenderOutput.normalize(readJson(OUT_KEY));
   }
 
+  // Thiết lập của lần xuất: như bảng Ảnh, Tỉ lệ theo góc nhìn đang chọn khi góc đó có tỉ lệ riêng (từ 0.20.0-beta.45).
+  function jobSettings() {
+    const s = outSettings();
+    const v = activeView();
+    if (v && v.aspect) s.aspect = v.aspect;
+    return s;
+  }
+
+  // Khung tỉ lệ trên khung xem (từ 0.20.0-beta.45, như D5): phần ngoài khung tối đi; ảnh, video xuất đúng phần trong khung.
+  function updateFrame() {
+    if (!stage) return;
+    const w = el['rd-view'].clientWidth;
+    const h = el['rd-view'].clientHeight;
+    const f = VGDRenderOutput.frameFit(jobSettings().aspect, w, h);
+    const box = el['rd-frame'];
+    box.hidden = f.w >= 1 && f.h >= 1;
+    box.style.left = Math.round(f.x * w) + 'px';
+    box.style.top = Math.round(f.y * h) + 'px';
+    box.style.width = Math.round(f.w * w) + 'px';
+    box.style.height = Math.round(f.h * h) + 'px';
+  }
+
   function outSize() {
-    return VGDRenderOutput.dimensions(outSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+    return VGDRenderOutput.dimensions(jobSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
   }
 
   function outTile() {
@@ -2345,7 +2420,7 @@
   }
 
   function renderOut() {
-    const s = outSettings();
+    const s = jobSettings();
     const busy = !!out.job;
     OUT_SELECTS.forEach((key) => {
       el['rd-out-' + key].value = String(s[key]);
@@ -2354,6 +2429,12 @@
     const path = s.engine === 'path';
     el['rd-out-spp'].disabled = busy || !path; // số mẫu chỉ của path tracing
     el['rd-out-denoise'].disabled = busy || !path;
+    const av = activeView();
+    el['rd-out-aspect-for'].textContent = av ? 'Tỉ lệ lưu theo góc nhìn: ' + av.name + (av.aspect ? '.' : ' (chưa đặt, đang theo tỉ lệ chung).') :
+      'Tỉ lệ chung (chưa chọn góc nhìn nào ở cột trái).';
+    el['rd-out-aspect-clear'].hidden = !av;
+    el['rd-out-aspect-clear'].disabled = busy;
+    updateFrame();
     el['rd-out-samples'].disabled = busy || path; // path tracing tự lệch tia trong điểm ảnh, không cộng khung
     VGDRenderOutput.CHANNELS.forEach((c) => {
       el['rd-out-ch-' + c.id].setAttribute('aria-checked', s.channels.indexOf(c.id) >= 0 ? 'true' : 'false');
@@ -2394,7 +2475,7 @@
   }
 
   function videoSize() {
-    return VGDRenderOutput.videoDimensions(outSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+    return VGDRenderOutput.videoDimensions(jobSettings(), el['rd-view'].clientWidth, el['rd-view'].clientHeight);
   }
 
   // Các góc của video theo thứ tự: góc nhìn đã lưu, hoặc Scene SketchUp có camera (góc nhìn đổi theo tỉ lệ video).
@@ -2420,7 +2501,7 @@
 
   function startImage(item) {
     if (out.job || !modelRoot || !hooks.outBegin) return;
-    const s = item ? item.settings : outSettings();
+    const s = item ? item.settings : jobSettings();
     const d = item || outSize();
     out.job = { kind: 'image', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null, item: item };
     beginOut({ kind: 'image', format: s.format, width: d.width, height: d.height }, item);
@@ -2435,7 +2516,7 @@
   // Không được mà có ffmpeg đi kèm thì vẫn xuất (dựng từng khung PNG, Ruby ghép).
   function startVideo(item) {
     if (out.job || !modelRoot || !hooks.outBegin) return;
-    const s = item ? item.settings : outSettings();
+    const s = item ? item.settings : jobSettings();
     const d = item || videoSize();
     const path = item ? item.path : VGDRenderOutput.videoPath(videoCams(s, d), s.seconds, s.fps);
     if (!path) return;
@@ -2463,7 +2544,7 @@
 
   function startPanorama(item) {
     if (out.job || !modelRoot || !hooks.outBegin) return;
-    const s = item ? item.settings : outSettings();
+    const s = item ? item.settings : jobSettings();
     const d = item || VGDRenderOutput.panoramaSize(s);
     out.job = { kind: 'panorama', settings: s, width: d.width, height: d.height, cancelled: false, ack: null, fail: null, item: item };
     beginOut({ kind: 'panorama', format: s.format, width: d.width, height: d.height }, item);
@@ -2472,7 +2553,7 @@
   // ---- Hàng chờ render (như D5): mỗi việc giữ loại, cỡ, thiết lập, góc nhìn lúc thêm và nơi lưu chọn ngay;
   // Chạy thì xuất lần lượt (việc lỗi ghi lại rồi chạy tiếp), Dừng hủy việc đang chạy, việc sau vẫn chờ.
   function queueItem(kind) {
-    const s = outSettings();
+    const s = jobSettings();
     if (kind === 'video') {
       const d = videoSize();
       const cams = videoCams(s, d);
@@ -2780,7 +2861,11 @@
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
-    const ses = { W: W, H: H, layer: layer, canvas: canvas, ctx: canvas.getContext('2d'), started: performance.now(), shift: 0,
+    // Ảnh là phần giữa khung xem theo tỉ lệ W / H (khung tỉ lệ, từ 0.20.0-beta.45): máy ảnh vẽ cả khung xem phóng lên cỡ
+    // full, mỗi mảnh lấy phần (x, y) của nó; Theo khung thì full = W × H như trước.
+    const fit = VGDRenderOutput.frameFit(W / H, el['rd-view'].clientWidth, el['rd-view'].clientHeight);
+    const full = { W: W / fit.w, H: H / fit.h, x: fit.x * W / fit.w, y: fit.y * H / fit.h };
+    const ses = { W: W, H: H, full: full, fit: fit, layer: layer, canvas: canvas, ctx: canvas.getContext('2d'), started: performance.now(), shift: 0,
       tiles: VGDRenderOutput.tiles(W, H, outTile()), jit: channel ? [[0, 0]] : VGDRenderOutput.jitter(job.settings.samples),
       sunBase: sunDir.clone(), suns: null, spread: 0 };
     if (!channel && ses.jit.length > 1 && sun.visible && sun.castShadow) {
@@ -2790,9 +2875,9 @@
     // Dời ống kính của góc 2 điểm tụ (đọc từ máy ảnh trước khi vẽ mảnh; video gọi lại sau mỗi lần đổi góc).
     ses.aim = () => {
       const v = camera.view && camera.view.enabled ? camera.view : null;
-      ses.shift = v ? v.offsetY / v.fullHeight * H : 0;
+      ses.shift = v ? v.offsetY / v.fullHeight * full.H : 0;
     };
-    ses.tile = (i) => drawTile(ses.tiles[i], W, H, ses.shift, ses.jit, settings, ses.ctx, layer, ses.suns && ((k) => aimSun(ses.sunBase, ses.suns[k])));
+    ses.tile = (i) => drawTile(ses.tiles[i], W, H, ses.shift, ses.jit, settings, ses.ctx, layer, ses.suns && ((k) => aimSun(ses.sunBase, ses.suns[k])), full);
     ses.frame = () => ses.tiles.forEach((t, i) => ses.tile(i));
     ses.close = () => {
       if (layer.stop) layer.stop();
@@ -2840,7 +2925,8 @@
         if (i >= n) {
           ses.close();
           out.last = { kind: job.kind, channel: channel ? channel.id : null, width: ses.W, height: ses.H, tiles: n, samples: ses.jit.length,
-            margin: ses.layer.margin, ms: Math.round(performance.now() - ses.started), sunSamples: ses.suns ? ses.suns.length : 0, sunSpread: ses.spread };
+            margin: ses.layer.margin, ms: Math.round(performance.now() - ses.started), sunSamples: ses.suns ? ses.suns.length : 0, sunSpread: ses.spread,
+            fit: ses.fit };
           resolve(ses.canvas);
           return;
         }
@@ -3213,7 +3299,7 @@
           } else if (i >= n) {
             finish();
             out.last = { kind: job.kind, channel: null, engine: 'path', spp: spp, width: W, height: H, tiles: n, samples: minSamples === Infinity ? 0 : minSamples,
-              meshes: built.meshes, lights: built.lights, buildMs: buildMs, bounces: PATH_BOUNCES, denoise: level, denoised: passes.length,
+              meshes: built.meshes, lights: built.lights, buildMs: buildMs, bounces: PATH_BOUNCES, fit: ses.fit, denoise: level, denoised: passes.length,
               denoiseMs: Math.round(denoiseMs), ms: Math.round(performance.now() - ses.started) };
             if (guide !== null) out.last.guide = guide;
             if (info) Object.assign(info, out.last);
@@ -3223,7 +3309,7 @@
             const t = ses.tiles[i];
             if (!started) { // mảnh mới: cỡ khung vẽ và máy ảnh lệch theo mảnh, chia phần nhỏ, xóa mẫu cũ
               renderer.setSize(t.w, t.h, false);
-              camera.setViewOffset(W, H, t.x, t.y + ses.shift, t.w, t.h);
+              camera.setViewOffset(ses.full.W, ses.full.H, ses.full.x + t.x, ses.full.y + t.y + ses.shift, t.w, t.h);
               camera.updateProjectionMatrix();
               const parts = VGDRenderOutput.pathTiles(t.w, t.h);
               tracer.tiles.set(parts[0], parts[1]);
@@ -3529,7 +3615,7 @@
     fitShadow();
   }
 
-  function drawTile(t, W, H, shift, jit, settings, ctx, layer, sunAt) {
+  function drawTile(t, W, H, shift, jit, settings, ctx, layer, sunAt, full) {
     const margin = layer.margin;
     const tw = t.w + 2 * margin;
     const th = t.h + 2 * margin;
@@ -3552,7 +3638,7 @@
     const image = ctx.createImageData(t.w, t.h);
     jit.forEach((j, k) => {
       if (sunAt) sunAt(k);
-      camera.setViewOffset(W, H, t.x - margin + j[0], t.y - margin + shift + j[1], tw, th);
+      camera.setViewOffset(full.W, full.H, full.x + t.x - margin + j[0], full.y + t.y - margin + shift + j[1], tw, th);
       camera.updateProjectionMatrix();
       if (layer.target) {
         renderer.setRenderTarget(layer.target);
@@ -4948,6 +5034,7 @@
     if (post.composer) post.composer.setSize(w, h);
     camera.aspect = w / h;
     nav.setSize(w, h);
+    updateFrame();
     dirty = true;
   }
 
@@ -5506,6 +5593,7 @@
       views.loaded = true;
       views.pending = false;
       if (views.editing && !VGDRenderViews.find(views.saved, views.editing)) views.editing = null;
+      if (views.active && !activeView()) views.active = null; // góc đang chọn đã bị xóa, hoặc Scene không còn
       if (!stage) return;
       // Đang gõ tên mà Scene SketchUp đổi: giữ ô đang gõ, chỉ vẽ lại Scene.
       if (views.editing && !d.message && !d.error) {
@@ -5848,7 +5936,7 @@
           ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode },
         quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
           shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
-        views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point })),
+        views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point, aspect: v.aspect })), active: views.active,
           pending: views.pending, editing: views.editing },
         materials: materialsDebug(),
         picked: { pid: picked.pid, list: picked.list.slice(), name: picked.info ? picked.info.name : null, error: picked.error, note: picked.note,

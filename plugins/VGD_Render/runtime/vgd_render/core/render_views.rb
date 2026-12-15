@@ -15,6 +15,10 @@ module VGD
       MAX_NAME = 60
       ID_PATTERN = /\A[A-Za-z0-9_-]{1,40}\z/.freeze
       FOV_RANGE = (1.0..179.0).freeze
+      # Tỉ lệ khung hình riêng của từng góc nhìn (từ 0.20.0-beta.45, như D5), cùng mã với VGDRenderOutput.ASPECTS.
+      # Góc nhìn đã lưu giữ trong danh sách; Scene SketchUp giữ trong thuộc tính của chính Scene (không đổi camera Scene).
+      ASPECTS = %w[frame 16:9 3:2 4:3 1:1 9:16].freeze
+      ASPECT_KEY = 'aspect'.freeze
 
       # Scene của SketchUp, theo thứ tự trong model. Scene không lưu vị trí camera thì camera nil (giao diện làm mờ).
       def pages(model)
@@ -22,7 +26,9 @@ module VGD
         return [] if list.nil?
         list.to_a.each_with_index.map do |page, index|
           camera = page.use_camera? ? ModelExport.camera_data(page.camera) : nil
-          { 'id' => "su-#{index}", 'name' => page.name.to_s, 'camera' => camera }
+          aspect = page.respond_to?(:get_attribute) ? page.get_attribute(ModelIO::DICT, ASPECT_KEY) : nil
+          { 'id' => "su-#{index}", 'name' => page.name.to_s, 'camera' => camera,
+            'aspect' => ASPECTS.include?(aspect) ? aspect : nil }
         end
       end
 
@@ -65,6 +71,27 @@ module VGD
         data
       end
 
+      # Đặt tỉ lệ khung hình cho Scene id "su-N" (aspect nil: bỏ, dùng tỉ lệ chung) trong một thao tác. Scene phải còn đúng
+      # tên lúc giao diện gửi (danh sách Scene có thể đã đổi); sai thì ArgumentError, không ghi gì.
+      def set_page_aspect(model, id, name, aspect)
+        index = id.to_s[/\Asu-(\d+)\z/, 1]
+        page = index && model.pages.to_a[index.to_i]
+        raise ArgumentError, 'Scene đã đổi trong SketchUp, hãy chọn lại.' unless page && page.name.to_s == name.to_s
+        raise ArgumentError, 'Tỉ lệ khung hình không hợp lệ.' unless aspect.nil? || ASPECTS.include?(aspect)
+        model.start_operation('VGD Render: tỉ lệ khung hình', true)
+        begin
+          if aspect
+            page.set_attribute(ModelIO::DICT, ASPECT_KEY, aspect)
+          else
+            page.delete_attribute(ModelIO::DICT, ASPECT_KEY)
+          end
+          model.commit_operation
+        rescue StandardError
+          model.abort_operation
+          raise
+        end
+      end
+
       def payload(model)
         { 'pages' => pages(model), 'saved' => read(model) }
       end
@@ -81,8 +108,10 @@ module VGD
         return nil unless id.match?(ID_PATTERN) && !name.empty? && eye && target
         return nil unless fov.is_a?(Numeric) && fov.to_f.finite? && FOV_RANGE.cover?(fov.to_f)
         return nil if eye.zip(target).all? { |a, b| (a - b).abs < 1e-6 } # mắt trùng điểm nhìn: không có hướng
-        { 'id' => id, 'name' => name[0, MAX_NAME], 'eye' => eye, 'target' => target,
-          'fov' => fov.to_f.round(3), 'two_point' => item['two_point'] == true }
+        view = { 'id' => id, 'name' => name[0, MAX_NAME], 'eye' => eye, 'target' => target,
+                 'fov' => fov.to_f.round(3), 'two_point' => item['two_point'] == true }
+        view['aspect'] = item['aspect'] if ASPECTS.include?(item['aspect'])
+        view
       end
 
       def point(value)

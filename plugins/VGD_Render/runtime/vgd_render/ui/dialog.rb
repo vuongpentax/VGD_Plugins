@@ -108,6 +108,7 @@ module VGD
         callback('render_view_sync') { |json| self.view_sync = JSON.parse(json).fetch('on') }
         callback('render_views') { push_views }
         callback('render_views_save') { |json| save_render_views(JSON.parse(json).fetch('views')) }
+        callback('render_page_aspect') { |json| save_page_aspect(JSON.parse(json)) }
         callback('render_materials') { push_materials }
         callback('render_material_save') { |json| save_render_material(JSON.parse(json)) }
         callback('render_image_part') { |json| receive_image_part(JSON.parse(json)) }
@@ -319,6 +320,15 @@ module VGD
         push_views("Đã lưu #{saved.size} góc nhìn vào model. Dùng Ctrl+Z trong SketchUp để hoàn tác.")
       rescue StandardError => e
         push_views(nil, error: "Không lưu được góc nhìn: #{e.message}")
+      end
+
+      # Tỉ lệ khung hình theo Scene SketchUp (từ 0.20.0-beta.45): data {id, name, aspect | nil}. Gửi lại danh sách sau khi
+      # ghi; lỗi (Scene đã đổi, tỉ lệ lạ) thì gửi bản trong model kèm lời báo.
+      def save_page_aspect(data)
+        busy { RenderViews.set_page_aspect(Sketchup.active_model, data['id'], data['name'], data['aspect']) }
+        push_views('Đã lưu tỉ lệ khung hình theo Scene. Dùng Ctrl+Z trong SketchUp để hoàn tác.')
+      rescue StandardError => e
+        push_views(nil, error: "Không lưu được tỉ lệ khung hình: #{e.message}")
       end
 
       def pages_changed

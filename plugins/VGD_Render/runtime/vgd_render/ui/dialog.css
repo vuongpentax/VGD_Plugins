@@ -589,3 +589,9 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 .rd-obj-info dt{color:var(--vgd-muted)}
 .rd-obj-info dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-obj-error{color:var(--vgd-danger)}
+/* Góc nhìn đang chọn (tỉ lệ khung hình lưu theo góc này) và khung tỉ lệ trên khung xem (từ 0.20.0-beta.45, như D5) */
+.rd-item.rd-active .rd-item-name{border-color:var(--vgd-accent);font-weight:600}
+.rd-frame-wrap{position:absolute;inset:0;overflow:hidden;pointer-events:none} /* sau khung vẽ, trước các nút nổi */
+.rd-frame{position:absolute;box-sizing:border-box;pointer-events:none;border:1px solid var(--vgd-accent);box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.rd-frame[hidden]{display:none}
+#rd-out-aspect-clear[hidden]{display:none}

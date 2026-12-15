@@ -15,6 +15,15 @@
   var FOV_MIN = 1;
   var FOV_MAX = 179;
   var EPS = 1e-6;
+  // Tỉ lệ khung hình riêng của từng góc nhìn (từ 0.20.0-beta.45, như D5), cùng mã với VGDRenderOutput.ASPECTS. Không có
+  // thì góc nhìn dùng tỉ lệ chung của bảng Ảnh.
+  var ASPECTS = ['frame', '16:9', '3:2', '4:3', '1:1', '9:16'];
+
+  function withAspect(view, aspect) {
+    var out = { id: view.id, name: view.name, eye: view.eye, target: view.target, fov: view.fov, two_point: view.two_point };
+    if (ASPECTS.indexOf(aspect) >= 0) out.aspect = aspect;
+    return out;
+  }
 
   function isNumber(value) {
     return typeof value === 'number' && isFinite(value);
@@ -46,7 +55,7 @@
     var name = cleanName(item.name);
     var cam = camera(item);
     if (!ID_PATTERN.test(id) || !name || !cam) return null;
-    return { id: id, name: name, eye: cam.eye, target: cam.target, fov: cam.fov, two_point: cam.two_point };
+    return withAspect({ id: id, name: name, eye: cam.eye, target: cam.target, fov: cam.fov, two_point: cam.two_point }, item.aspect);
   }
 
   // Danh sách hợp lệ từ dữ liệu bất kỳ: bỏ mục sai, id trùng giữ cái đầu, tối đa 200.
@@ -104,7 +113,7 @@
     var clean = cleanName(name);
     if (!clean) return { ok: false, reason: 'Tên góc nhìn không được để trống.' };
     if (!find(views, id)) return { ok: false, reason: 'Không tìm thấy góc nhìn.' };
-    return { ok: true, views: views.map(function (v) { return v.id === id ? Object.assign({}, v, { name: clean }) : v; }) };
+    return { ok: true, views: views.map(function (v) { return v.id === id ? withAspect(Object.assign({}, v, { name: clean }), v.aspect) : v; }) };
   }
 
   // Ghi đè camera của một góc nhìn bằng camera đang xem (nút Cập nhật), giữ tên.
@@ -116,9 +125,17 @@
     return {
       ok: true,
       views: views.map(function (v) {
-        return v.id === id ? { id: v.id, name: v.name, eye: c.eye, target: c.target, fov: c.fov, two_point: c.two_point } : v;
+        return v.id === id ? withAspect({ id: v.id, name: v.name, eye: c.eye, target: c.target, fov: c.fov, two_point: c.two_point }, v.aspect) : v;
       })
     };
+  }
+
+  // Đặt tỉ lệ khung hình cho một góc nhìn; aspect null / rỗng thì bỏ (dùng tỉ lệ chung).
+  function setAspect(list, id, aspect) {
+    var views = normalize(list);
+    if (!find(views, id)) return { ok: false, reason: 'Không tìm thấy góc nhìn.' };
+    if (aspect != null && aspect !== '' && ASPECTS.indexOf(aspect) < 0) return { ok: false, reason: 'Tỉ lệ khung hình không hợp lệ.' };
+    return { ok: true, views: views.map(function (v) { return v.id === id ? withAspect(v, aspect) : v; }) };
   }
 
   function remove(list, id) {
@@ -132,13 +149,14 @@
     if (!Array.isArray(list)) return [];
     return list.filter(function (p) { return p && typeof p === 'object'; }).map(function (p) {
       var cam = p.camera && camera(p.camera);
-      return { id: String(p.id), name: String(p.name == null ? '' : p.name) || '(không tên)', camera: cam || null };
+      return { id: String(p.id), name: String(p.name == null ? '' : p.name) || '(không tên)', camera: cam || null,
+        aspect: ASPECTS.indexOf(p.aspect) >= 0 ? p.aspect : null };
     });
   }
 
   return {
-    NAME_LIMIT: NAME_LIMIT, MAX_VIEWS: MAX_VIEWS,
-    normalize: normalize, camera: camera, find: find, add: add, rename: rename, update: update, remove: remove,
+    NAME_LIMIT: NAME_LIMIT, MAX_VIEWS: MAX_VIEWS, ASPECTS: ASPECTS,
+    normalize: normalize, camera: camera, find: find, add: add, rename: rename, update: update, setAspect: setAspect, remove: remove,
     pages: pages, autoName: autoName
   };
 });
