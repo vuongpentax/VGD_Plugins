@@ -32,6 +32,7 @@ module VGD
         mp4_discard
         render_out_discard
         flush_render_queue
+        drop_render_job
         stop_live
         unwatch_models
         @dlg.close if @dlg
@@ -103,6 +104,7 @@ module VGD
         callback('mp4_encode') { mp4_guard { mp4_encode } }
         callback('mp4_cancel') { mp4_cancel }
         callback('render_model') { |json| send_render_model(JSON.parse(json || '{}')['full'] != false) }
+        callback('render_cancel') { cancel_render }
         callback('render_mode') { |json| render_mode(JSON.parse(json).fetch('on')) }
         callback('render_live') { |json| self.live = JSON.parse(json).fetch('on') }
         callback('render_view_sync') { |json| self.view_sync = JSON.parse(json).fetch('on') }
@@ -140,7 +142,7 @@ module VGD
         callback('render_favorites_save') { |json| save_favorites(JSON.parse(json)) }
         callback('render_queue_save') { |json| save_render_queue(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
-        @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live; unwatch_models }
+        @dlg.set_on_closed { mp4_discard; render_out_discard; drop_render_job; stop_live; unwatch_models }
         @dlg.show
         watch_models
       end
@@ -189,45 +191,97 @@ module VGD
 
       RENDER_CHUNK = 2_000_000 # ký tự base64 mỗi lần execute_script (bội số của 4: giao diện giải mã riêng từng đoạn)
 
+      RENDER_SLICE = 0.05 # giây mỗi lượt đọc model, rồi nhường SketchUp (hộp thoại vẽ màn chờ, nhận nút Hủy)
+      PROGRESS_AFTER = 0.5 # giây: cập nhật LiveSync đọc lâu hơn chừng này mới hiện màn chờ (đọc đủ thì hiện ngay)
+
       # Chế độ Render: đọc CẢ model đang mở (mọi thứ đang thấy, không theo phạm vi đã chọn của sơ đồ), ghi GLB và gửi
       # sang giao diện từng đoạn base64 (HtmlDialog không có kênh nhị phân; trang mở bằng file:// nên JS không đọc được
-      # file tạm). Trong lúc gửi busy? đúng (chặn Tải lại code).
+      # file tạm). Trong lúc đọc và gửi busy? đúng (chặn Tải lại code).
       # full = false (LiveSync): chỉ gửi mesh đã đổi kể từ lần trước (LiveSync::Changes), vị trí mọi bản đặt vẫn gửi lại.
-      # Lần đầu, đổi model, hay lần trước lỗi thì gửi đủ.
+      # Lần đầu, đổi model, hay lần trước lỗi / bị hủy thì gửi đủ.
+      # Đọc từng lượt (từ 0.20.0-beta.50): mỗi lượt RENDER_SLICE giây (ModelExport::Job), giữa các lượt báo tiến trình
+      # (VGD.onRenderProgress) và chờ UI.start_timer, để SketchUp không đứng hình và nút Hủy (render_cancel) bấm được.
+      # Model nhỏ đọc xong ngay trong lượt đầu: gửi luôn như trước, không hiện màn chờ tiến trình.
       def send_render_model(full = true)
         return if @render_busy
         @render_busy = true
-        begin
-          model = Sketchup.active_model
-          full = true if @render_known.nil? || @tracker.nil? || !@tracker.model.equal?(model)
-          started = Time.now
-          if full
-            start_live(model)
-            known = {}
-          else
-            known = LiveSync.apply(@render_known, @tracker.changes)
-            @tracker.changes.clear
-          end
-          @render_known = nil # lỗi giữa chừng thì lần sau gửi đủ
-          data, stats, sent = ModelExport.build(model, known)
-          glb = GlbWriter.build(**data)
-          @render_known = sent
-          stats['export_ms'] = ((Time.now - started) * 1000).round
-          stats['bytes'] = glb.bytesize
-          encoded = [glb].pack('m0')
-          meta = { 'stats' => stats, 'update' => !full }
-          meta['camera'] = ModelExport.camera(model.active_view) if full
-          send_js('onRenderBegin', meta)
-          (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
-          send_js('onRenderEnd', {})
-          push_views if full
-          push_env if full
-          push_materials # vật liệu SketchUp thêm / xóa / đổi tên đi kèm thay đổi hình
-        rescue StandardError => error
-          send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
-        ensure
-          @render_busy = false
+        @render_paused = false
+        model = Sketchup.active_model
+        full = true if @render_known.nil? || @tracker.nil? || !@tracker.model.equal?(model)
+        started = Time.now
+        if full
+          start_live(model)
+          known = {}
+        else
+          known = LiveSync.apply(@render_known, @tracker.changes)
+          @tracker.changes.clear
         end
+        @render_known = nil # lỗi hay hủy giữa chừng thì lần sau gửi đủ
+        @render_job = { job: ModelExport::Job.new(model, known), model: model, full: full, started: started, clock: clock }
+        render_step(@render_job)
+      rescue StandardError => error
+        render_failed(error)
+      end
+
+      # Một lượt đọc. Lượt cũ còn hẹn giờ sau khi đã hủy / đọc lần mới thì bỏ qua.
+      def render_step(state)
+        @render_timer = nil
+        return unless state.equal?(@render_job)
+        job = state[:job]
+        return render_finish(state) if job.step(clock + (@render_slice || RENDER_SLICE))
+        elapsed = clock - state[:clock]
+        if state[:full] || elapsed >= PROGRESS_AFTER
+          send_js('onRenderProgress', 'stage' => 'read', 'frac' => job.progress.round(4), 'full' => state[:full],
+                                      'faces' => job.faces_done, 'total' => job.faces_total, 'ms' => (elapsed * 1000).round)
+        end
+        @render_timer = UI.start_timer(0, false) { render_step(state) }
+      rescue StandardError => error
+        render_failed(error)
+      end
+
+      def render_finish(state)
+        model = state[:model]
+        full = state[:full]
+        data, stats, sent = state[:job].result
+        glb = GlbWriter.build(**data)
+        @render_known = sent
+        stats['export_ms'] = ((Time.now - state[:started]) * 1000).round
+        stats['bytes'] = glb.bytesize
+        encoded = [glb].pack('m0')
+        meta = { 'stats' => stats, 'update' => !full }
+        meta['camera'] = ModelExport.camera(model.active_view) if full
+        send_js('onRenderBegin', meta)
+        (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
+        send_js('onRenderEnd', {})
+        push_views if full
+        push_env if full
+        push_materials # vật liệu SketchUp thêm / xóa / đổi tên đi kèm thay đổi hình
+        drop_render_job
+      end
+
+      def render_failed(error)
+        drop_render_job
+        @render_known = nil
+        send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
+      end
+
+      # Nút Hủy trên màn chờ. Đang đọc: dừng, bỏ hết phần đã đọc (khung render giữ nguyên, model SketchUp không đổi).
+      # Ruby đã gửi xong (giao diện đang nhận / dựng): giao diện tự bỏ model đó, ở đây chỉ quên các mesh đã gửi.
+      # Sau Hủy, LiveSync không tự đọc lại (tránh đọc lại cả file nặng ngay sau khi vừa hủy): chờ người dùng bấm
+      # Đồng bộ hay Nhập model, lần đó đọc đủ.
+      def cancel_render
+        state = @render_job
+        drop_render_job
+        @render_known = nil
+        @render_paused = true
+        send_js('onRenderCancelled', 'full' => state ? state[:full] : nil) # giao diện chờ lời này rồi mới nhận tiến trình lần sau
+      end
+
+      # Bỏ lần đọc đang chạy, không báo gì (đóng cửa sổ, xong, lỗi).
+      def drop_render_job
+        stop_timer(:@render_timer)
+        @render_job = nil
+        @render_busy = false
       end
 
       # ---- LiveSync và đồng bộ góc nhìn (như bộ nút đồng bộ của D5 trên toolbar SketchUp).
@@ -725,6 +779,7 @@ module VGD
       def live_tick
         @live_timer = nil
         return unless @dlg && @render_on && live? && @tracker && @tracker.changes.any?
+        return if @render_paused # vừa bấm Hủy đọc model: chờ người dùng bấm Đồng bộ / Nhập model
         # Vẫn đang có thay đổi (hoặc đang gửi lần trước): chờ thêm.
         return live_changed_later if @render_busy || Time.now - @live_last < LIVE_DELAY * 0.9
         send_render_model(false)
