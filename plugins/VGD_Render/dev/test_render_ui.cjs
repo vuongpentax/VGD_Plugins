@@ -1447,9 +1447,10 @@ function revealing(page) {
   pd = (await state(page)).post;
   ps = (await last('render_env_save')).settings;
   const wb = await page.evaluate(() => VGDRenderEnv.whiteBalance(9000, 0.2));
-  check('9000 K, Tint 0,2, Vùng sáng -0,5, Vùng tối 0,3: vào bộ chỉnh màu, lưu', pd.grade.enabled && pd.grade.highlights === -0.5 &&
-        pd.grade.shadows === 0.3 && pd.grade.balance.every((v, i) => Math.abs(v - wb[i]) < 1e-6) && pd.grade.balance[0] > pd.grade.balance[2] &&
-        ps.grade.kelvin === 9000 && ps.grade.tint === 0.2 && ps.grade.highlights === -0.5 && ps.grade.shadows === 0.3, JSON.stringify(pd.grade));
+  const nearNum = (a, b) => Math.abs(a - b) < 1e-9; // làm tròn theo bước có thể ra 0.30000000000000004
+  check('9000 K, Tint 0,2, Vùng sáng -0,5, Vùng tối 0,3: vào bộ chỉnh màu, lưu', pd.grade.enabled && nearNum(pd.grade.highlights, -0.5) &&
+        nearNum(pd.grade.shadows, 0.3) && pd.grade.balance.every((v, i) => Math.abs(v - wb[i]) < 1e-6) && pd.grade.balance[0] > pd.grade.balance[2] &&
+        ps.grade.kelvin === 9000 && nearNum(ps.grade.tint, 0.2) && nearNum(ps.grade.highlights, -0.5) && nearNum(ps.grade.shadows, 0.3), JSON.stringify(pd.grade));
   await page.locator('#rd-grade-reset').click();
   pd = (await state(page)).post;
   check('Về mặc định: về 6500 K, còn lại 0, thôi chạy hậu kỳ, lưu', !pd.on && !pd.grade.enabled &&
