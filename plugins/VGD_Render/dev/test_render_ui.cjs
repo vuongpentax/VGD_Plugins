@@ -243,6 +243,11 @@ function revealing(page) {
   await page.keyboard.up('w');
   let cam1 = (await state(page)).camera;
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const clickOutsidePop = async () => { // bấm chỗ trống trên thanh trên: đóng bảng nổi
+    const bar = await page.locator('.rd-bar').boundingBox();
+    const gap = await page.locator('.rd-bar .rd-spacer').boundingBox();
+    await page.mouse.click(gap.x + gap.width / 2, bar.y + bar.height / 2);
+  };
   check('phím W: camera tiến về phía trước', dist(cam1.position, cam0.position) > 0.05 &&
         dist(cam1.position, cam0.target) < dist(cam0.position, cam0.target));
   check('đang ở Render: phím không tới phím tắt của sơ đồ (Space phát, Ctrl+Z...)', (await page.evaluate(() => window.__docKeys.length)) === 0);
@@ -327,6 +332,83 @@ function revealing(page) {
         Math.abs(st.camera.lookY) < 1e-6 && Math.abs(st.nav.pitch) > 0.01 && st.camera.offset);
   await page.keyboard.press('p');
   check('P: về phối cảnh thường', !(await state(page)).nav.twoPoint && (await page.locator('#rd-persp').getAttribute('aria-pressed')) === 'true');
+  // ---- Phím còn lại của đợt A (0.20.0-beta.56, theo D5 2.9): Shift nhanh gấp 4, Shift + Space gấp 2, Space chậm.
+  await page.mouse.move(cx, cy);
+  await page.keyboard.down('Shift');
+  const fShift = (await state(page)).nav.factor;
+  await page.keyboard.down(' ');
+  const fBoth = (await state(page)).nav.factor;
+  await page.keyboard.up('Shift');
+  const fSpace = (await state(page)).nav.factor;
+  await page.keyboard.up(' ');
+  check('Shift nhanh gấp 4, Shift + Space gấp 2, Space chậm (gấp 0,25), nhả hết về 1',
+        fShift === 4 && fBoth === 2 && fSpace === 0.25 && (await state(page)).nav.factor === 1, JSON.stringify([fShift, fBoth, fSpace]));
+  // Alt + V đổi kiểu điều hướng Tự do / Đi bộ (D5: Alt + V).
+  await page.keyboard.press('Alt+v');
+  const altV1 = (await state(page)).nav.mode;
+  await page.keyboard.press('Alt+v');
+  check('Alt + V: đổi Tự do / Đi bộ, bấm lại thì về', altV1 === 'walk' && (await state(page)).nav.mode === 'free' &&
+        (await page.locator('#rd-nav-free').getAttribute('aria-pressed')) === 'true', altV1);
+  // Tiêu cự (mm, như máy ảnh full-frame 36 × 24 mm, cạnh FOV) và tầm mắt (độ cao máy ảnh so với chân model).
+  await page.locator('#rd-pop-camera-btn').click();
+  const fovNow = (await state(page)).camera.fov;
+  const mmNow = Number((await page.locator('#rd-mm-num').inputValue()).replace(',', '.'));
+  check('bảng Camera có Tiêu cự (mm) khớp góc nhìn: mm = 12 / tan(FOV / 2)',
+        await page.locator('#rd-mm-num').isVisible() && Math.abs(mmNow - 12 / Math.tan(fovNow * Math.PI / 360)) < 0.6, String(mmNow) + ' / ' + fovNow);
+  await page.locator('#rd-mm-num').fill('24');
+  await page.locator('#rd-mm-num').press('Enter');
+  check('nhập Tiêu cự 24 mm: góc nhìn thành 53,1° (2 atan(12 / 24)), ô FOV theo',
+        Math.abs((await state(page)).camera.fov - 2 * Math.atan(12 / 24) * 180 / Math.PI) < 0.05 && (await page.locator('#rd-fov-num').inputValue()) === '53');
+  await page.locator('#rd-mm-num').fill('5');
+  await page.locator('#rd-mm-num').press('Enter');
+  check('Tiêu cự quá ngắn: kẹp theo góc nhìn lớn nhất 120°', Math.abs((await state(page)).camera.fov - 120) < 1e-6);
+  await page.locator('#rd-fov-num').fill('35');
+  await page.locator('#rd-fov-num').press('Enter');
+  check('đổi FOV 35°: ô Tiêu cự theo (38 mm)', Math.round(Number((await page.locator('#rd-mm-num').inputValue()).replace(',', '.'))) === 38);
+  const camLvl0 = (await state(page)).camera;
+  const nav0h = (await state(page)).nav;
+  const lvl0 = (await state(page)).eyeLevel;
+  await page.locator('#rd-level-num').fill(String(Math.round((lvl0 + 1.5) * 10) / 10).replace('.', ','));
+  await page.locator('#rd-level-num').press('Enter');
+  const camLvl1 = (await state(page)).camera;
+  check('Tầm mắt: nhập cao thêm 1,5 m thì máy ảnh lên đúng chừng đó, giữ hướng nhìn và vị trí ngang',
+        typeof lvl0 === 'number' && Math.abs(camLvl1.position[1] - camLvl0.position[1] - (Math.round((lvl0 + 1.5) * 10) / 10 - lvl0)) < 1e-6 &&
+        Math.abs(camLvl1.position[0] - camLvl0.position[0]) < 1e-9 && Math.abs(camLvl1.position[2] - camLvl0.position[2]) < 1e-9 &&
+        Math.abs((await state(page)).nav.yaw - nav0h.yaw) < 1e-9 && Math.abs((await state(page)).nav.pitch - nav0h.pitch) < 1e-9,
+        JSON.stringify({ lvl0, y0: camLvl0.position[1], y1: camLvl1.position[1] }));
+  await page.locator('#rd-level-num').fill('abc');
+  await page.locator('#rd-level-num').press('Enter');
+  check('Tầm mắt nhập chữ: bỏ qua', Math.abs((await state(page)).camera.position[1] - camLvl1.position[1]) < 1e-9);
+  await clickOutsidePop();
+  // Khóa điều hướng: chuột và phím không đổi góc; Về góc trước: trả góc trước lần nhảy (Vừa khung, Scene, phóng tới vật).
+  await page.locator('#rd-pop-nav-btn').click();
+  await page.locator('#rd-nav-lock').click();
+  await clickOutsidePop();
+  const camLock56 = (await state(page)).camera;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy + 30, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('w');
+  check('Khóa điều hướng: kéo chuột, cuộn, phím W không đổi góc nhìn', (await state(page)).nav.locked &&
+        dist((await state(page)).camera.position, camLock56.position) < 1e-9 && (await page.locator('#rd-lock-badge').isVisible()));
+  await page.locator('#rd-pop-nav-btn').click();
+  await page.locator('#rd-nav-lock').click();
+  check('mở khóa: nút tắt, hết dấu khóa', !(await state(page)).nav.locked && (await page.locator('#rd-nav-lock').getAttribute('aria-pressed')) === 'false' &&
+        await page.locator('#rd-lock-badge').isHidden());
+  const camBack56 = (await state(page)).camera;
+  await page.locator('#render-fit').click();
+  const camFit56 = (await state(page)).camera;
+  await page.locator('#rd-nav-back').click();
+  check('Về góc trước: sau Vừa khung bấm thì trở lại góc cũ', dist(camFit56.position, camBack56.position) > 1e-3 &&
+        dist((await state(page)).camera.position, camBack56.position) < 1e-6 && dist((await state(page)).camera.target, camBack56.target) < 1e-6);
+  for (let i = 0; i < 25 && await page.locator('#rd-nav-back').isEnabled(); i++) await page.locator('#rd-nav-back').click();
+  check('lùi hết các góc đã giữ: nút Về góc trước mờ (tối đa 20 góc)', await page.locator('#rd-nav-back').isDisabled());
+  await page.locator('#render-fit').click();
+  await clickOutsidePop();
   const setNum = async (key, value) => { await page.locator('#rd-' + key + '-num').fill(value); await page.locator('#rd-' + key + '-num').press('Enter'); };
   await setNum('fov', '60');
   await setNum('exposure', '1');
@@ -970,6 +1052,31 @@ function revealing(page) {
   check('Chọn vật liệu: ẩn khung viền, vẫn nhớ đối tượng', (await state(page)).picked.box === null && (await state(page)).picked.pid === objSpot.pid);
   await page.locator('#rd-pick-model').click();
   check('Chọn đối tượng lại: hiện lại khung viền', !!(await state(page)).picked.box);
+  // Phím Z (D5): phóng tới đối tượng đang chọn; I hút vật liệu, G chọn đối tượng; F9 ẩn / hiện mọi bảng; F2 khung xem nhẹ.
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('z');
+  st = await state(page);
+  check('Z: phóng tới đối tượng đang chọn (tâm giữa khung)', !!st.focus && st.focus.pid === objSpot.pid &&
+        Math.hypot(st.camera.target[0] - st.focus.center[0], st.camera.target[1] - st.focus.center[1], st.camera.target[2] - st.focus.center[2]) < 0.01,
+        JSON.stringify(st.focus));
+  await page.keyboard.press('i');
+  check('I: chuyển sang Chọn vật liệu', (await state(page)).panels.pick === 'mat');
+  await page.keyboard.press('g');
+  check('G: chuyển sang Chọn đối tượng', (await state(page)).panels.pick === 'model');
+  const vwz0 = (await page.locator('#rd-view').boundingBox()).width;
+  await page.keyboard.press('F9');
+  st = await state(page);
+  check('F9: ẩn mọi bảng (cột trái, cột phải, nút trên khung), khung render rộng ra', !st.panels.left && !st.panels.side && !st.panels.ov &&
+        (await page.locator('#rd-view').boundingBox()).width > vwz0 + 100);
+  await page.keyboard.press('F9');
+  st = await state(page);
+  check('F9 lần nữa: hiện lại như cũ', st.panels.left && st.panels.side && st.panels.ov && Math.abs((await page.locator('#rd-view').boundingBox()).width - vwz0) < 1);
+  const qz0 = (await state(page)).quality.level;
+  await page.keyboard.press('F2');
+  const qz1 = (await state(page)).quality.level;
+  await page.keyboard.press('F2');
+  check('F2: khung xem nhẹ (mức Thấp), bấm lại về mức cũ', qz1 === 'low' && (await state(page)).quality.level === qz0 && qz0 !== 'low', qz0 + ' / ' + qz1);
+  await page.locator('#render-fit').click();
   if (voidSpot) await page.mouse.click(voidSpot.x, voidSpot.y);
   ov = await state(page);
   check('bấm chỗ trống: bỏ chọn, ẩn khung viền, hiện hướng dẫn', !!voidSpot && ov.picked.pid === null && ov.picked.box === null &&
@@ -1837,6 +1944,20 @@ function revealing(page) {
   hv = await state(page);
   check('xuất ảnh 360°: lúc chụp không có dấu đèn, viền chọn; xong hiện lại', hv.out.helpers === 0 && hv.helpers.markers > 0 && hv.helpers.box,
         JSON.stringify({ out: hv.out.helpers, now: hv.helpers }));
+  // Phím L (D5): ẩn / hiện mọi dấu (đèn); Alt + L: hiện tầm chiếu của đèn. Cả hai không lọt vào file xuất.
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('l');
+  check('L: ẩn mọi dấu đèn (vẫn ở Chọn đối tượng)', (await state(page)).helpers.markers === 0 && (await state(page)).panels.pick === 'model');
+  await page.keyboard.press('l');
+  check('L lần nữa: hiện lại dấu đèn', (await state(page)).helpers.markers > 0);
+  await page.keyboard.press('Alt+l');
+  hv = await state(page);
+  check('Alt + L: hiện tầm chiếu của đèn (mỗi đèn đang bật một hình)', hv.helpers.ranges > 0 && hv.helpers.ranges <= hv.lights.list.length, JSON.stringify(hv.helpers));
+  await exportOnce(4096);
+  hv = await state(page);
+  check('xuất ảnh khi đang hiện tầm đèn: lúc vẽ không có, xong hiện lại', hv.out.helpers === 0 && hv.helpers.ranges > 0, JSON.stringify({ out: hv.out.helpers, now: hv.helpers }));
+  await page.keyboard.press('Alt+l');
+  check('Alt + L lần nữa: ẩn tầm đèn', (await state(page)).helpers.ranges === 0);
   // ---- Chọn hai chiều (0.20.0-beta.34): chọn nhóm / component trong SketchUp thì khung render hiện viền và Thuộc tính.
   const selPid = hv.picked.pid;
   const lightPid = hv.lights.list[0].pid;
