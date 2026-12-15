@@ -6892,6 +6892,8 @@
           objectSelect: function (data) { send('render_object_select', data); },
           // Hàng chờ render lưu trong model: đọc lúc mở, gửi mỗi lần đổi.
           requestQueue: function () { send('render_queue', {}); },
+          // Nút Hủy trên màn chờ đọc model (từ 0.20.0-beta.50).
+          cancel: function () { send('render_cancel', {}); },
           saveQueue: function (data) { send('render_queue_save', data); },
           requestFavorites: function () { send('render_favorites', {}); },
           saveFavorites: function (data) { send('render_favorites_save', data); },
@@ -6943,7 +6945,7 @@
     }, true);
     renderApp.addEventListener(type, function (event) { event.stopPropagation(); });
   });
-  ['Begin', 'Chunk', 'End'].forEach(function (name) {
+  ['Begin', 'Chunk', 'End', 'Progress', 'Cancelled'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender) window.VGDRender['on' + name](data); };
   });
   window.VGD.onRenderError = function (data) {

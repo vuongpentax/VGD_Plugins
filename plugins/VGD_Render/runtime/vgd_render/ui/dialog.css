@@ -562,7 +562,13 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-maps button{padding:1px 8px;font-size:11px;border-radius:6px}
 .render-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25)}
 .render-loading[hidden]{display:none}
-.render-loading span{padding:8px 14px;border-radius:8px;background:var(--vgd-surface);color:var(--vgd-text);border:1px solid var(--vgd-border)}
+.render-splash{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:240px;max-width:80%;padding:16px 22px;border-radius:10px;background:var(--vgd-surface);color:var(--vgd-text);border:1px solid var(--vgd-border);text-align:center}
+.render-splash-logo{height:40px;width:auto}
+.render-splash .rd-out-bar{margin:0}
+.render-splash small{color:var(--vgd-muted);font-size:11px}
+.render-splash small[hidden]{display:none}
+.render-splash-acts{display:flex;gap:6px}
+.render-splash-acts button[hidden]{display:none}
 .render-stats{position:absolute;left:6px;bottom:6px;margin:0;display:grid;grid-template-columns:auto auto;gap:1px 10px;padding:6px 9px;border-radius:8px;background:var(--vgd-surface);border:1px solid var(--vgd-border);font-size:11px}
 .render-stats:empty,.render-stats.off{display:none}
 .render-stats dt{color:var(--vgd-muted)}

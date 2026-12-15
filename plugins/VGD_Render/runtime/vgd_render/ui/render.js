@@ -144,6 +144,12 @@
   const SYNC_IDLE = 250;
   const syncMove = { until: 0, light: false, pending: false, off: false, draws: { light: 0, full: 0 } };
   let incoming = null;
+  // Đọc model (từ 0.20.0-beta.50): reading = màn chờ đang báo tiến trình đọc; loadSeq tăng mỗi lần nhận hay hủy, lần
+  // dựng khung của model đã hủy thì bỏ; cancelAsked = đã báo Ruby hủy, chờ Ruby trả onCancelled.
+  let reading = false;
+  let loadSeq = 0;
+  let cancelAsked = false;
+  let loads = 0; // số lần dựng model vào khung (kiểm thử: Hủy thì không dựng)
   let stats = null;
   let dirty = true;
   let active = false;
@@ -300,7 +306,14 @@
       '<div class="rd-view" id="rd-view">' +
       '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Kéo chuột trái: xoay quanh điểm · Giữ con lăn kéo: dời · Cuộn: tiến / lùi (đang giữ W A S D Q E thì đổi tốc độ) · Chuột phải: nhìn quanh · Bấm đúp: phóng tới vật · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
       '<div class="rd-frame-wrap"><div id="rd-frame" class="rd-frame" hidden></div></div>' +
-      '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
+      '<div id="render-loading" class="render-loading" hidden><div class="render-splash">' +
+      '<img class="render-splash-logo logo-light" src="vgd_logo_light.svg" alt="VGD"><img class="render-splash-logo logo-dark" src="vgd_logo_dark.svg" alt="VGD">' +
+      '<span id="render-loading-text"></span>' +
+      '<progress id="render-loading-bar" class="rd-out-bar" max="1" value="0" hidden></progress>' +
+      '<small id="render-loading-time" hidden></small>' +
+      '<span class="render-splash-acts"><button type="button" id="render-loading-cancel" hidden title="Dừng đọc model; SketchUp không đổi gì">Hủy</button>' +
+      '<button type="button" id="render-reload" hidden title="Đọc lại cả model đang mở trong SketchUp">Đọc lại model</button></span>' +
+      '</div></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
       '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
       '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
@@ -612,7 +625,7 @@
       '</aside>' +
       '</div>';
     container.appendChild(stage);
-    ['render-canvas', 'render-loading', 'render-loading-text', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
+    ['render-canvas', 'render-loading', 'render-loading-text', 'render-loading-bar', 'render-loading-time', 'render-loading-cancel', 'render-reload', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
       'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
       'rd-mode-image', 'rd-mode-video', 'rd-pick-mat', 'rd-pick-model', 'rd-pop-camera', 'rd-pop-display', 'rd-pop-nav', 'rd-hdri-lib',
       'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-props-object', 'rd-obj-hint', 'rd-obj-edit', 'rd-obj-name', 'rd-obj-info',
@@ -678,6 +691,8 @@
     shownSpeed = nav.state.speed;
 
     stage.querySelector('#render-refresh').addEventListener('click', refresh);
+    el['render-loading-cancel'].addEventListener('click', cancelRead);
+    el['render-reload'].addEventListener('click', refresh);
     stage.querySelector('#render-fit').addEventListener('click', fitView);
     stage.querySelector('#render-sketchup').addEventListener('click', () => { if (sketchupCamera) applySketchupCamera(); });
     el['render-live'].addEventListener('click', () => { if (hooks.setLive) hooks.setLive(!sync.live); });
@@ -5395,8 +5410,45 @@
   }
 
   function setLoading(text) {
+    reading = false;
     el['render-loading'].hidden = !text;
     el['render-loading-text'].textContent = text || '';
+    ['render-loading-bar', 'render-loading-time', 'render-loading-cancel', 'render-reload'].forEach((id) => { el[id].hidden = true; });
+  }
+
+  // Màn chờ đọc model: logo, chữ, thanh tiến trình (cả quá trình: đọc 0-85%, nhận 90%, dựng khung 97%), thời gian đã
+  // chạy và còn lại (ms của khâu đọc, Ruby báo), nút Hủy.
+  function setReadProgress(text, frac, read, ms) {
+    setLoading(text);
+    reading = true;
+    el['render-loading-bar'].hidden = false;
+    el['render-loading-bar'].value = Math.max(0, Math.min(1, frac));
+    el['render-loading-cancel'].hidden = false;
+    if (ms === undefined) return;
+    const secs = (t) => Math.max(1, Math.round(t / 1000)) + ' giây';
+    el['render-loading-time'].hidden = false;
+    el['render-loading-time'].textContent = 'Đã chạy ' + secs(ms) +
+      (read > 0.05 && read < 1 ? ' · còn khoảng ' + secs(ms * (1 - read) / read) : '');
+  }
+
+  // Nút Hủy: báo Ruby dừng đọc (Ruby bỏ hết phần đã đọc), bỏ model đang nhận / dựng dở, giữ model đang xem.
+  function cancelRead() {
+    loadSeq++;
+    incoming = null;
+    cancelAsked = true;
+    if (hooks.cancel) hooks.cancel();
+    showCancelled();
+  }
+
+  function showCancelled() {
+    el['render-sync'].hidden = true;
+    if (modelRoot) {
+      setLoading('');
+      setMsg('Đã hủy đọc model. Khung đang giữ model cũ; bấm Nhập model (hoặc Đồng bộ trong SketchUp) để đọc lại.');
+      return;
+    }
+    setLoading('Đã hủy đọc model.');
+    el['render-reload'].hidden = false;
   }
 
   function resize() {
@@ -5413,7 +5465,7 @@
   }
 
   function refresh() {
-    setLoading('Đang đọc model...');
+    setReadProgress('Đang đọc model...', 0);
     setMsg('');
     if (hooks.request) hooks.request(true);
   }
@@ -5554,6 +5606,7 @@
 
   // update (LiveSync): giữ góc nhìn đang xem, chỉ thay model.
   function setModel(root, update) {
+    loads++;
     probe.stale = true;
     const resolved = resolveMeshes(root);
     missingMeshes = resolved.missing;
@@ -5807,7 +5860,8 @@
     camera.updateProjectionMatrix();
   }
 
-  function finishLoad(buffer, receiveMs, update) {
+  function finishLoad(buffer, receiveMs, update, seq) {
+    if (seq !== loadSeq) return; // đã bấm Hủy trong lúc nhận / chờ dựng
     const started = performance.now();
     const fail = (error) => {
       setLoading('');
@@ -5816,6 +5870,7 @@
     };
     try {
       new THREE.GLTFLoader().parse(buffer, '', (gltf) => {
+        if (seq !== loadSeq) return;
         setModel(gltf.scene, update);
         stats.load_ms = Math.round(performance.now() - started + receiveMs);
         setLoading('');
@@ -5922,27 +5977,48 @@
     },
     onBegin: function (data) {
       const update = !!data.update && !!modelRoot;
-      incoming = { parts: [], started: performance.now(), update: update };
+      incoming = { parts: [], started: performance.now(), update: update, seq: ++loadSeq };
+      cancelAsked = false;
       stats = Object.assign({}, data.stats);
       if (data.camera) sketchupCamera = data.camera;
-      if (update) el['render-sync'].hidden = false; // cập nhật nhỏ: không che khung, chỉ hiện chữ ở thanh công cụ
-      else setLoading('Đang nhận model (' + (data.stats.bytes / 1048576).toFixed(1) + ' MB)...');
+      if (update) {
+        if (reading) setLoading(''); // cập nhật đọc lâu đã hiện màn chờ: đọc xong thì bỏ
+        el['render-sync'].hidden = false; // cập nhật nhỏ: không che khung, chỉ hiện chữ ở thanh công cụ
+      } else setReadProgress('Đang nhận model (' + (data.stats.bytes / 1048576).toFixed(1) + ' MB)...', 0.9);
     },
     onChunk: function (text) {
       if (incoming) incoming.parts.push(decodeBase64(text));
+    },
+    // Ruby đang đọc model từng lượt (Dialog#render_step): stage 'read', frac 0..1, faces / total, ms đã chạy, full.
+    onProgress: function (data) {
+      if (!stage || cancelAsked) return;
+      const frac = Math.max(0, Math.min(1, +data.frac || 0));
+      setReadProgress('Đang ' + (data.full ? 'đọc' : 'cập nhật') + ' model... ' + Math.floor(frac * 100) + '%', frac * 0.85, frac, data.ms);
+    },
+    // Ruby đã dừng đọc theo nút Hủy.
+    onCancelled: function () {
+      if (!stage) return;
+      if (cancelAsked) {
+        cancelAsked = false;
+        return;
+      }
+      loadSeq++;
+      incoming = null;
+      showCancelled();
     },
     onEnd: function () {
       if (!incoming) return;
       const receiveMs = performance.now() - incoming.started;
       const buffer = joinParts(incoming.parts);
       const update = incoming.update;
+      const seq = incoming.seq;
       incoming = null;
       if (update) {
-        finishLoad(buffer, receiveMs, true);
+        finishLoad(buffer, receiveMs, true, seq);
         return;
       }
-      setLoading('Đang dựng khung render...');
-      setTimeout(() => finishLoad(buffer, receiveMs, false), 30); // nhường một khung để chữ "Đang dựng" kịp hiện
+      setReadProgress('Đang dựng khung render...', 0.97);
+      setTimeout(() => finishLoad(buffer, receiveMs, false, seq), 30); // nhường một khung để chữ "Đang dựng" kịp hiện
     },
     // Trạng thái LiveSync / đồng bộ góc nhìn (Ruby giữ, nút toolbar SketchUp và nút ở đây cùng đổi).
     onLive: function (state) {
@@ -6332,6 +6408,7 @@
         cache: meshCache.size,
         bounds: bounds ? [bounds.min.toArray(), bounds.max.toArray()] : null,
         updates: updates,
+        loads: loads,
         missing: missingMeshes,
         sync: { live: sync.live, view: sync.view },
         view: { light: syncMove.light, draws: Object.assign({}, syncMove.draws) },
