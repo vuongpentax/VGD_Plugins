@@ -298,7 +298,7 @@
       '</aside>' +
       '<div class="rd-center">' +
       '<div class="rd-view" id="rd-view">' +
-      '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Kéo chuột trái: xoay quanh điểm · Giữ con lăn kéo: dời · Cuộn: tiến / lùi · Alt + cuộn: phóng to / thu nhỏ · Chuột phải: nhìn quanh · Bấm đúp: phóng tới vật · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
+      '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Kéo chuột trái: xoay quanh điểm · Giữ con lăn kéo: dời · Cuộn: tiến / lùi (đang giữ W A S D Q E thì đổi tốc độ) · Chuột phải: nhìn quanh · Bấm đúp: phóng tới vật · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
       '<div class="rd-frame-wrap"><div id="rd-frame" class="rd-frame" hidden></div></div>' +
       '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
@@ -348,14 +348,14 @@
       '<button type="button" id="render-sketchup" class="rd-reset" title="Về góc nhìn đang xem trong SketchUp lúc nhập model">Góc SketchUp</button></div>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Di chuyển</span>' +
-      slider('speed', 'Tốc độ', 1, '', 'Tốc độ bay / đi bằng phím W A S D (giữ chuột phải + cuộn cũng đổi được)') +
+      slider('speed', 'Tốc độ', 1, '', 'Tốc độ bay / đi bằng phím W A S D (giữ W A S D hay chuột phải rồi cuộn cũng đổi được)') +
       slider('eye', 'Tầm mắt (Đi bộ)', 0.05, ' m', 'Chiều cao mắt khi Đi bộ (phím Q / E cũng chỉnh được)') +
       slider('mouse', 'Tốc độ chuột', 0.1, '×', 'Tốc độ xoay khi kéo chuột') +
       '<button type="button" id="rd-reset" class="rd-reset" title="Trả phơi sáng, mặt cắt, tốc độ, tầm mắt, tốc độ chuột về mặc định">Mặc định</button>' +
       '</div>' +
       '<div class="props-card rd-keys"><span class="group-label">Phím và chuột</span>' +
       '<dl><dt>Kéo chuột trái</dt><dd>Xoay quanh điểm dưới con trỏ</dd><dt>Giữ con lăn kéo</dt><dd>Dời ngang</dd>' +
-      '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Alt + cuộn</dt><dd>Phóng to / thu nhỏ (góc mở)</dd>' +
+      '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Giữ W A S D / Q / E + cuộn</dt><dd>Đổi tốc độ</dd>' +
       '<dt>Chuột phải kéo</dt><dd>Nhìn quanh tại chỗ</dd><dt>Bấm đúp chuột trái</dt><dd>Phóng tới vật dưới con trỏ</dd>' +
       '<dt>W A S D</dt><dd>Tiến, trái, lùi, phải</dd><dt>Q / E</dt><dd>Xuống / lên (Đi bộ: hạ / nâng tầm mắt)</dd>' +
       '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
@@ -2069,7 +2069,7 @@
     renderer.toneMappingExposure = Math.pow(2, nav.state.exposure);
     updateClipping();
     syncPanel();
-    // Chỉ hiện dấu Tốc độ khi tốc độ đổi (Alt + cuộn đổi góc mở không hiện, từ 0.20.0-beta.46).
+    // Chỉ hiện dấu Tốc độ khi tốc độ đổi (đổi góc mở, phơi sáng... không hiện, từ 0.20.0-beta.46).
     if (nav.state.speed !== shownSpeed) showSpeed();
     shownSpeed = nav.state.speed;
     dirty = true;

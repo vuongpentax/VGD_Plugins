@@ -2,7 +2,8 @@
 // và Đi bộ (mắt cách sàn, tường chặn). Camera luôn giữ trục đứng (không lật, không nghiêng như D5); góc 2 điểm tụ (F8)
 // giữ đường thẳng đứng song song mép khung bằng cách dời ống kính thay vì ngẩng camera.
 //   Chuột như D5 (từ 0.20.0-beta.46): chuột trái kéo xoay quanh điểm dưới con trỏ (nhích dưới DRAG_PX thì là bấm chọn,
-//   render.js lo); giữ con lăn kéo: dời. Cuộn: tiến / lùi về phía con trỏ; Alt + cuộn: đổi góc mở (phóng to / thu nhỏ).
+//   render.js lo); giữ con lăn kéo: dời. Cuộn: tiến / lùi về phía con trỏ; cuộn khi đang giữ W A S D / Q / E
+//   hoặc chuột phải: đổi tốc độ (như D5; từ 0.20.0-beta.47 bỏ Alt + cuộn đổi góc mở, góc mở chỉnh ở bảng Camera).
 //   Chuột phải kéo: nhìn quanh (đứng yên tại chỗ); giữ chuột phải + cuộn: đổi tốc độ di chuyển (1 đến 200).
 //   W A S D: tiến, trái, lùi, phải; Q / E: xuống / lên (Tự do) hay hạ / nâng tầm mắt (Đi bộ). Shift nhanh, Space chậm.
 // Không phụ thuộc mô hình: render.js đưa vào hàm dò điểm (pick), dò sàn (groundAt) và dò vật cản (blocked).
@@ -24,7 +25,6 @@
   const WALK_STEP = 0.4;     // mét: bậc cao nhất bước lên được
   const WALK_RADIUS = 0.25;  // mét: cách tường gần nhất khi đi
   const DRAG_PX = 5;         // điểm ảnh: chuột trái nhích ít hơn thì coi là bấm (chọn), không xoay
-  const FOV_STEP = 1.1;      // Alt + một nấc cuộn đổi góc mở gấp / chia chừng này
   const FAST = 3;
   const SLOW = 0.25;
 
@@ -169,11 +169,7 @@
     function onWheel(event) {
       event.preventDefault();
       const notch = event.deltaY > 0 ? -1 : 1;
-      if (event.altKey && !rightDown) {
-        set('fov', camera.fov * (notch > 0 ? 1 / FOV_STEP : FOV_STEP));
-        return;
-      }
-      if (rightDown) {
+      if (rightDown || moving()) {
         state.speed = clamp(Math.round(state.speed * (notch > 0 ? 1.2 : 1 / 1.2)) + notch, LIMITS.speed);
         if (opts.onSettings) opts.onSettings();
         return;
@@ -186,6 +182,11 @@
       camera.position.add(dir.multiplyScalar(Math.min(step, dist - 0.05)));
       state.focus = Math.max(state.focus - step, 0.1);
       changed();
+    }
+
+    // Đang giữ phím đi (W A S D Q E): cuộn đổi tốc độ như D5.
+    function moving() {
+      return 'wasdqe'.split('').some((k) => keys[k]);
     }
 
     function onKey(event, down) {
