@@ -118,6 +118,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - **Bảng Camera**: ô **Tiêu cự** (mm, theo khung 24 mm cao) đổi qua lại với góc nhìn; ô **Tầm mắt** (m, tính từ đáy model) nâng hạ máy ảnh, giữ hướng nhìn.
 - **Bảng Điều hướng**: **Khóa điều hướng** (chuột, cuộn và phím không dời máy ảnh; khung có nhãn "Đang khóa điều hướng"; nút trên bảng và nhảy Scene vẫn được) và **Về góc trước** (sau Vừa khung, Góc SketchUp, nhảy Scene, phóng tới vật, đổi tầm mắt; tối đa 20 bước).
 - Sửa **Tự phơi sáng** (từ 0.20.0-beta.54): ô Phơi sáng là mức bù thêm, trước đây tự phơi sáng kéo ngược mức bù đó về giữa.
+- Sửa: khung render đổi cỡ trong lúc đang xuất (hay khi bật / tắt dải Video) thì tính lại tỉ lệ máy ảnh ngay khi xuất xong; trước đây có lúc giữ tỉ lệ cũ, hình bị kéo dãn đến khi đổi cỡ cửa sổ.
 
 **0.20.0-beta.55 (xuất ảnh / video gọn như D5, kéo cỡ các thanh, ảnh thu nhỏ).** Thay đổi so với 0.20.0-beta.54.
 
