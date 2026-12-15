@@ -1407,9 +1407,13 @@ function revealing(page) {
     return c ? JSON.parse(c.args[0]) : null;
   });
   fb = await aspBox('#rd-frame');
-  check('đổi Tỉ lệ khi chọn Scene: gửi Ruby lưu theo Scene (id, tên, tỉ lệ); khung 16:9 rộng bằng khung xem, cắt trên dưới',
+  // Khung xem có thể rộng hơn hay hẹp hơn 16:9 tùy cỡ cửa sổ: rộng hơn thì khung cắt hai bên, hẹp hơn thì cắt trên dưới
+  // (cả hai cách tính đã có test riêng ở test_render_output.cjs, frameFit).
+  const vr = vb.width / vb.height, wide = 16 / 9 > vr;
+  check('đổi Tỉ lệ khi chọn Scene: gửi Ruby lưu theo Scene (id, tên, tỉ lệ); khung 16:9 vừa khung xem (' + (wide ? 'cắt trên dưới' : 'cắt hai bên') + ')',
         pa && pa.id === 'su-0' && pa.name === 'Phòng khách' && pa.aspect === '16:9' &&
-        Math.abs(fb.width - vb.width) <= 2 && Math.abs(fb.width / fb.height - 16 / 9) < 0.02, JSON.stringify({ pa, fb, vb }));
+        (wide ? Math.abs(fb.width - vb.width) <= 2 : Math.abs(fb.height - vb.height) <= 2) &&
+        Math.abs(fb.width / fb.height - 16 / 9) < 0.02, JSON.stringify({ pa, fb, vb }));
   await page.evaluate(() => { window.__out = []; VGDRender.setOutTile(0); });
   const aspBegins = await calls(page, 'render_out_begin');
   await page.locator('#rd-out-image').click();
@@ -1417,9 +1421,12 @@ function revealing(page) {
   await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png', name: 'asp.png' }));
   await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 });
   const aspLast = (await state(page)).out.last;
-  check('xuất khi chọn Scene 16:9: ảnh 1920 × 1080 đúng phần trong khung (cả bề ngang khung xem, cắt trên dưới)',
-        aspLast.width === 1920 && aspLast.height === 1080 && aspLast.fit && aspLast.fit.w === 1 && aspLast.fit.y > 0.05 &&
-        Math.abs(aspLast.fit.h - (vb.width / vb.height) / (16 / 9)) < 0.01, JSON.stringify(aspLast));
+  const af = aspLast.fit;
+  check('xuất khi chọn Scene 16:9: ảnh 1920 × 1080 đúng phần trong khung',
+        aspLast.width === 1920 && aspLast.height === 1080 && af &&
+        (wide ? af.w === 1 && af.x === 0 && Math.abs(af.h - vr / (16 / 9)) < 0.01 && Math.abs(af.y - (1 - af.h) / 2) < 0.01
+              : af.h === 1 && af.y === 0 && Math.abs(af.w - (16 / 9) / vr) < 0.01 && Math.abs(af.x - (1 - af.w) / 2) < 0.01) &&
+        Math.abs(af.w / af.h * vr - 16 / 9) < 0.02, JSON.stringify({ aspLast, vb }));
   await page.locator('#rd-out-aspect-clear').click();
   check('Bỏ chọn góc nhìn: về tỉ lệ chung Theo khung, hết khung tỉ lệ, hết đánh dấu',
         (await page.locator('#rd-out-aspect').inputValue()) === 'frame' && await page.locator('#rd-frame').isHidden() &&
