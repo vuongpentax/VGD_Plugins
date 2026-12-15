@@ -2675,7 +2675,7 @@ function revealing(page) {
         await page.evaluate(() => !window.VGDRender && !document.querySelector('script[src="render.js"]')) &&
         (await calls(page, 'render_model')) === 0 && await page.locator('main.workspace').isVisible());
 
-  check('không có lỗi JavaScript', errors.length === 0);
+  check('không có lỗi JavaScript', errors.length === 0, errors.join(' | '));
   if (errors.length) console.log(errors);
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
