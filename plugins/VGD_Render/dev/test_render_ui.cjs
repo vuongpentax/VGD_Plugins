@@ -1728,14 +1728,16 @@ function revealing(page) {
   check('bật Tự phơi sáng: độ sáng khung về gần mức giữa, phơi sáng = 2^(ô Phơi sáng + mức tự chỉnh), lưu',
         sd.autoexp.on && sd.autoexp.measured > 0 && settled(sd.autoexp, 0) && Math.abs(sd.exposure - Math.pow(2, sd.nav.exposure + sd.autoexp.ev)) < 1e-6 &&
         (await last('render_env_save')).settings.autoexp.on === true, JSON.stringify(sd.autoexp));
-  const autoEv = sd.autoexp.ev;
+  const autoLum = sd.autoexp.measured;
   await page.locator('#rd-post-exposure-num').fill('1');
   await page.locator('#rd-post-exposure-num').press('Enter');
   await waitSettled(1);
   await page.waitForTimeout(500);
   sd = await state(page);
+  // Đo trên khung đã qua tone mapping (ACES, không tuyến tính): khung sáng gấp đôi mức giữa, mức tự chỉnh được phép dời theo.
   check('Tự phơi sáng + bù 1 EV: sáng hơn mức tự chỉnh 1 EV', Math.abs(sd.exposure - Math.pow(2, 1 + sd.autoexp.ev)) < 1e-6 &&
-        Math.abs(sd.autoexp.ev - autoEv) < 0.8 && settled(sd.autoexp, 1), JSON.stringify(sd.autoexp));
+        settled(sd.autoexp, 1) && sd.autoexp.measured > autoLum * 1.4,
+        JSON.stringify({ autoexp: sd.autoexp, exposure: sd.exposure, before: autoLum }));
   await page.locator('#rd-autoexp-on').click();
   await page.locator('#rd-post-exposure-num').fill('0');
   await page.locator('#rd-post-exposure-num').press('Enter');
