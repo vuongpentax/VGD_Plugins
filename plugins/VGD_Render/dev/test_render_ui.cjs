@@ -244,25 +244,34 @@ function revealing(page) {
   check('giữ con lăn kéo: dời camera, không đổi hướng nhìn', dist(cam1.position, cam0.position) > 0.05 &&
         Math.abs(nav1.yaw - nav0.yaw) < 1e-9 && Math.abs(nav1.pitch - nav0.pitch) < 1e-9);
   cam0 = cam1;
-  await page.waitForTimeout(1000); // chờ dấu tốc độ (nếu có) tự ẩn
-  await page.evaluate(() => {
-    const badge = document.getElementById('rd-speed-badge');
-    window.__fovBadge = false;
-    new MutationObserver(() => { if (!badge.hidden) window.__fovBadge = true; }).observe(badge, { attributes: true });
-  });
+  // Bỏ Alt + cuộn đổi góc mở (0.20.0-beta.47, anh chốt): Alt + cuộn như cuộn thường, góc mở chỉ đổi ở bảng Camera.
   await page.keyboard.down('Alt');
   await page.mouse.wheel(0, -120);
   await page.keyboard.up('Alt');
   await page.waitForTimeout(50);
   cam1 = (await state(page)).camera;
-  check('Alt + cuộn lên: thu góc mở (phóng to), camera đứng yên', cam1.fov < cam0.fov - 0.5 && dist(cam1.position, cam0.position) < 1e-9);
-  await page.keyboard.down('Alt');
-  await page.mouse.wheel(0, 120);
-  await page.keyboard.up('Alt');
+  check('Alt + cuộn: không đổi góc mở, như cuộn thường (tiến về con trỏ)', Math.abs(cam1.fov - cam0.fov) < 1e-9 && dist(cam1.position, cam0.position) > 1e-3);
+  // Lăn chuột trong lúc giữ W A S D / Q / E: đổi tốc độ như D5, không tiến lùi, không đổi góc mở.
+  await page.waitForTimeout(1000); // chờ dấu tốc độ (nếu có) tự ẩn
+  await page.evaluate(() => {
+    const badge = document.getElementById('rd-speed-badge');
+    window.__moveBadge = false;
+    new MutationObserver(() => { if (!badge.hidden) window.__moveBadge = true; }).observe(badge, { attributes: true });
+  });
+  const speedW = (await state(page)).nav.speed;
+  const fovW = (await state(page)).camera.fov;
+  await page.keyboard.down('w');
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.up('w');
   await page.waitForTimeout(50);
-  check('Alt + cuộn xuống: mở rộng góc lại', Math.abs((await state(page)).camera.fov - cam0.fov) < 0.01);
-  check('Alt + cuộn: không hiện dấu Tốc độ (chỉ hiện khi tốc độ đổi)', !(await page.evaluate(() => window.__fovBadge)) &&
-        await page.locator('#rd-speed-badge').isHidden());
+  check('giữ W + lăn lên: tăng tốc độ, hiện số tốc độ, góc mở không đổi', (await state(page)).nav.speed > speedW &&
+        (await page.evaluate(() => window.__moveBadge)) && Math.abs((await state(page)).camera.fov - fovW) < 1e-9);
+  const speedQ = (await state(page)).nav.speed;
+  await page.keyboard.down('q');
+  await page.mouse.wheel(0, 120);
+  await page.keyboard.up('q');
+  await page.waitForTimeout(50);
+  check('giữ Q + lăn xuống: giảm tốc độ', (await state(page)).nav.speed < speedQ);
   cam0 = (await state(page)).camera;
   const speed0 = (await state(page)).nav.speed;
   // Dấu tốc độ tự ẩn sau 0,9 s; máy CI vẽ một khung có thể lâu hơn thế, nên ghi lại lúc dấu hiện thay vì đọc sau.
