@@ -2561,6 +2561,29 @@ function revealing(page) {
   check(`model ${big.meta.stats.instances} bản, ${(big.b64.length * 0.75 / 1048576).toFixed(1)} MB: nạp xong (${ms} ms), vẽ ${bigCalls} lần / khung`,
         (await state(page)).loaded && bigCalls < 20);
 
+  // ---- Mở file khác khi khung đã có model (0.20.0-beta.52, anh chọn "Chờ anh bấm Nhập"): bỏ model của file cũ, không tự
+  // xin đọc file mới, màn chờ có nút Nhập model. Đang ở Sơ đồ thì lúc bật Render tự đọc như lần mở đầu.
+  let imports = await calls(page, 'render_model');
+  await page.evaluate(() => VGD.onRenderModelSwitch({ items: [], wait: true }));
+  await page.waitForTimeout(100);
+  check('mở file khác khi đang ở Render: bỏ model file cũ, không tự xin đọc, màn chờ báo bấm Nhập model',
+        !(await state(page)).loaded && (await calls(page, 'render_model')) === imports && await page.locator('#render-loading').isVisible() &&
+        (await page.locator('#render-loading-text').textContent()).includes('Nhập model') && await page.locator('#render-reload').isVisible() &&
+        (await page.locator('#render-reload').textContent()) === 'Nhập model' && await page.locator('#render-loading-cancel').isHidden());
+  await page.locator('#render-reload').click();
+  const imp = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_model').pop());
+  check('bấm Nhập model trên màn chờ: xin Ruby đọc đủ model của file mới', (await calls(page, 'render_model')) === imports + 1 &&
+        JSON.parse(imp.args[0]).full === true && (await page.locator('#render-loading-text').textContent()).startsWith('Đang đọc model'));
+  await send(page, big, 2000000);
+  check('đọc xong file mới: khung có model, tắt màn chờ', (await state(page)).loaded && await page.locator('#render-loading').isHidden());
+  await page.locator('#mode-diagram').click();
+  await page.evaluate(() => VGD.onRenderModelSwitch({ items: [], wait: true }));
+  imports = await calls(page, 'render_model');
+  check('mở file khác khi đang ở Sơ đồ: không xin đọc', !(await state(page)).loaded && (await calls(page, 'render_model')) === imports);
+  await page.locator('#mode-render').click();
+  check('bật lại Render sau khi đổi file: tự đọc file mới như lần mở đầu', (await calls(page, 'render_model')) === imports + 1);
+  await send(page, big, 2000000);
+
   // Lần mở sau khi đã chọn Sơ đồ lắp ráp: mở thẳng sơ đồ, KHÔNG tải phần render.
   await page.locator('#mode-diagram').click();
   await page.reload();

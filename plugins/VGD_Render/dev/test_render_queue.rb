@@ -173,7 +173,7 @@ D.save_render_queue('items' => 'hỏng', 'running' => false)
 check 'dữ liệu hỏng từ giao diện: coi như rỗng, không lỗi', RQ.read(model) == []
 
 # --- Mở file khác khi cửa sổ đang mở (0.20.0-beta.43): gửi giao diện hàng chờ của file mới, không ghi hàng chờ cũ vào đó;
-# đang ở Render thì đọc lại model mới.
+# đang ở Render thì đọc lại model mới (từ 0.20.0-beta.52: chờ bấm Nhập model).
 UI.timers.clear
 Sketchup.model = model
 RQ.write(model, [image])
@@ -210,25 +210,52 @@ UI.timers.shift.call while UI.timers.any?
 check 'vẫn là file đó: không gửi lại', dlg.calls('onRenderModelSwitch').size == switches + 1
 full = []
 D.define_singleton_method(:send_render_model) { |f = true| full << f }
-tracker = Struct.new(:model) { def stop; end }.new(fresh)
-D.instance_variable_set(:@tracker, tracker)
+# Đang ở Render mà mở file khác (0.20.0-beta.52, anh chọn "Chờ anh bấm Nhập"): không tự đọc model mới; thôi theo dõi
+# file cũ, giao diện bỏ model cũ trong khung và chờ bấm Nhập model. Bảng Góc nhìn, Môi trường, Vật liệu lấy của file mới.
+stops = []
+tracker_of = ->(m) { Struct.new(:model, :log) { def stop; log << model; end }.new(m, stops) }
+D.instance_variable_set(:@tracker, tracker_of.call(fresh))
 D.instance_variable_set(:@render_on, true)
+D.instance_variable_set(:@render_known, {})
 blank = SampleModel.build(chairs: 1)
 Sketchup.model = blank
+panes = %w[onRenderViews onRenderEnv onRenderMaterials].map { |name| dlg.calls(name).size }
 watcher.onNewModel(blank)
 UI.timers.shift.call while UI.timers.any?
-check 'tạo file mới khi đang ở Render: hàng chờ rỗng, đọc lại cả model mới', dlg.calls('onRenderModelSwitch').last['items'] == [] &&
-                                                                         full == [true]
+sw = dlg.calls('onRenderModelSwitch').last
+check 'mở file khác khi đang ở Render: không tự đọc, báo giao diện chờ bấm Nhập model', full == [] && sw['items'] == [] &&
+                                                                                    sw['wait'] == true
+check 'mở file khác khi đang ở Render: thôi theo dõi file cũ, lần đọc sau là đọc đủ', stops == [fresh] &&
+                                                                                 D.instance_variable_get(:@tracker).nil? &&
+                                                                                 D.instance_variable_get(:@render_known).nil?
+check 'mở file khác khi đang ở Render: gửi Góc nhìn, Môi trường, Vật liệu của file mới',
+      %w[onRenderViews onRenderEnv onRenderMaterials].each_with_index.all? { |name, i| dlg.calls(name).size == panes[i] + 1 }
+D.live_tick
+check 'đang chờ Nhập: LiveSync không tự đọc', full == []
+D.render_mode(true)
+check 'đang chờ Nhập: báo lại chế độ Render cũng không tự đọc', full == []
+D.instance_variable_set(:@tracker, tracker_of.call(blank))
 D.instance_variable_set(:@render_on, false)
 other3 = SampleModel.build(chairs: 1)
 Sketchup.model = other3
 watcher.onOpenModel(other3)
 UI.timers.shift.call while UI.timers.any?
-check 'đang ở Sơ đồ: chỉ đổi hàng chờ, chưa đọc model', full == [true] && dlg.calls('onRenderModelSwitch').size == switches + 3
-D.instance_variable_set(:@tracker, Struct.new(:model) { def stop; end }.new(blank))
+sw = dlg.calls('onRenderModelSwitch').last
+check 'đang ở Sơ đồ: chỉ đổi hàng chờ, chưa đọc model, khung cũng bỏ model cũ', full == [] && sw['wait'] == true &&
+                                                                              stops == [fresh, blank] &&
+                                                                              dlg.calls('onRenderModelSwitch').size == switches + 3
+D.instance_variable_set(:@tracker, tracker_of.call(blank))
 D.instance_variable_set(:@render_on, false)
 D.render_mode(true)
-check 'bật lại Render sau khi đã đổi file: đọc lại cả model mới', full == [true, true]
+check 'bật lại Render khi khung còn theo dõi file cũ: đọc lại cả model mới', full == [true]
+D.instance_variable_set(:@tracker, nil)
+D.instance_variable_set(:@render_on, true)
+other4 = SampleModel.build(chairs: 1)
+Sketchup.model = other4
+watcher.onOpenModel(other4)
+UI.timers.shift.call while UI.timers.any?
+check 'chưa bật Render lần nào (chưa có model trong khung): chỉ đổi hàng chờ', full == [true] &&
+                                                                         dlg.calls('onRenderModelSwitch').last['wait'] != true
 D.unwatch_models
 check 'thôi theo dõi: gỡ observer', Sketchup.app_observers.empty?
 D.singleton_class.send(:remove_method, :send_render_model)
