@@ -536,7 +536,9 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-item:last-child{border-bottom:0}
 .rd-item-name{text-align:left;padding:3px 8px;font-size:12px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-item-name:disabled{color:var(--vgd-muted)}
-.rd-item-tools{display:flex;gap:4px;justify-content:flex-end}
+.rd-item-tools{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.rd-look-dot{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--vgd-accent);vertical-align:middle}
+.rd-item-tools .rd-stale:not(:disabled){border-color:var(--vgd-accent);color:var(--vgd-accent)}
 .rd-item-tools button{padding:1px 8px;font-size:11px;border-radius:6px}
 .rd-item-tools .rd-item-del:hover:not(:disabled){color:var(--vgd-danger);border-color:var(--vgd-danger)}
 .rd-item-input{width:100%;box-sizing:border-box;padding:3px 6px;font-size:12px}
