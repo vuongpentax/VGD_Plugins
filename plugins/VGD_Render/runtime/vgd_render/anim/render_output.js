@@ -183,6 +183,52 @@
     return [n(width), n(height)];
   }
 
+  // Tiến độ path tracing 0..1: diện tích các mảnh đã xong cộng phần mẫu đã vẽ của mảnh đang vẽ (mảnh index).
+  function pathProgress(tiles, index, samples, spp) {
+    var total = 0;
+    var done = 0;
+    for (var k = 0; k < tiles.length; k++) {
+      var a = tiles[k].w * tiles[k].h;
+      total += a;
+      if (k < index) done += a;
+      else if (k === index && spp > 0) done += a * Math.min(1, Math.max(0, samples) / spp);
+    }
+    return total > 0 ? done / total : 0;
+  }
+
+  // Số lượt vẽ path tracing gom lại trước khi chờ card đồ họa một lần: vừa khoảng 3/4 lượt nhường sliceMs theo thời gian mỗi
+  // lượt đo được (msPerCall), trong 1..32. Chưa đo thì 1 lượt.
+  function pathBatch(msPerCall, sliceMs) {
+    if (!(msPerCall > 0)) return 1;
+    return Math.max(1, Math.min(32, Math.floor(sliceMs * 0.75 / msPerCall)));
+  }
+
+  // Đồng hồ m:ss (quá một giờ thì h:mm:ss) cho số mili giây.
+  function clock(ms) {
+    var t = ms > 0 ? Math.floor(ms / 1000) : 0;
+    var two = function (v) { return (v < 10 ? '0' : '') + v; };
+    var h = Math.floor(t / 3600);
+    var m = Math.floor(t / 60) % 60;
+    return h > 0 ? h + ':' + two(m) + ':' + two(t % 60) : m + ':' + two(t % 60);
+  }
+
+  // Ước thời gian còn lại (ms) theo tốc độ từ mốc anchor {t, f} tới lúc now với tiến độ frac; null khi chưa đủ số liệu
+  // (mốc mới dưới 1,5 giây hoặc nhích chưa tới 2 %).
+  function remaining(anchor, now, frac) {
+    if (frac >= 1) return 0;
+    if (!anchor || now - anchor.t < 1500 || frac - anchor.f < 0.02) return null;
+    return Math.round((now - anchor.t) * (1 - frac) / (frac - anchor.f));
+  }
+
+  // Dòng dưới thanh tiến trình: "25% · đã chạy 0:10 · còn khoảng 0:30"; thiếu số nào thì bỏ phần đó.
+  function progressLine(frac, elapsedMs, remainingMs) {
+    var parts = [];
+    if (typeof frac === 'number' && isFinite(frac)) parts.push(Math.floor(Math.max(0, Math.min(1, frac)) * 100) + '%');
+    parts.push('đã chạy ' + clock(elapsedMs));
+    if (typeof remainingMs === 'number') parts.push('còn khoảng ' + clock(Math.ceil(remainingMs / 1000) * 1000));
+    return parts.join(' · ');
+  }
+
   function halton(index, base) {
     var f = 1;
     var r = 0;
@@ -281,6 +327,7 @@
 
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
     SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DENOISE: DENOISE, denoisePasses: denoisePasses, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
+    pathProgress: pathProgress, pathBatch: pathBatch, clock: clock, remaining: remaining, progressLine: progressLine,
     normalize: normalize, dimensions: dimensions, frameFit: frameFit, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
     videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
     queueLabel: queueLabel, queueNext: queueNext, queueSummary: queueSummary };

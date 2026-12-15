@@ -584,6 +584,11 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 .rd-side .tab-row{flex-wrap:wrap}
 .rd-side .tab-btn{padding:3px 6px}
 .rd-out-run[hidden],#rd-out-run[hidden]{display:none}
+/* Thanh tiến trình khi xuất (0.20.0-beta.48) */
+.rd-out-bar{display:block;width:100%;height:6px;margin:6px 0 0;border:0;border-radius:3px;background:var(--vgd-tint);overflow:hidden;-webkit-appearance:none;appearance:none}
+.rd-out-bar[hidden]{display:none}
+.rd-out-bar::-webkit-progress-bar{background:var(--vgd-tint);border-radius:3px}
+.rd-out-bar::-webkit-progress-value{background:var(--vgd-accent);border-radius:3px;transition:width 180ms ease}
 /* Chọn đối tượng SketchUp (Thuộc tính) */
 .rd-obj-info{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:6px 0 4px;font-size:12px}
 .rd-obj-info dt{color:var(--vgd-muted)}

@@ -129,7 +129,7 @@
   const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
   const OUT_SELECTS = ['size', 'aspect', 'samples', 'engine', 'spp', 'denoise', 'format', 'source', 'vsize', 'fps', 'seconds'];
   const OUT_NUMBERS = ['samples', 'spp', 'fps', 'seconds'];
-  const out = { job: null, rendering: false, last: null, tile: 0, helpers: null };
+  const out = { job: null, rendering: false, last: null, tile: 0, helpers: null, tick: null };
   // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
   const queue = { items: [], seq: 0, picking: null, running: false, ran: [], restore: null, loaded: false, saved: null };
   // Đối tượng SketchUp đang chọn trong khung render (công cụ Chọn đối tượng): pid đối tượng chính (Thuộc tính hiện thông
@@ -462,6 +462,8 @@
       '</div>' +
       '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
       '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
+      '<progress id="rd-out-bar" class="rd-out-bar" max="1" value="0" hidden></progress>' +
+      '<p id="rd-out-time" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
       '</div>' +
       '</div>' +
@@ -624,7 +626,7 @@
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-out-size', 'rd-out-aspect', 'rd-out-aspect-for', 'rd-out-aspect-clear', 'rd-frame', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-format', 'rd-out-info', 'rd-out-image',
-      'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
+      'rd-out-run', 'rd-out-progress', 'rd-out-bar', 'rd-out-time', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
       'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-out-image-q', 'rd-out-pano-q', 'rd-out-video-q',
       'rd-queue-btn', 'rd-queue', 'rd-queue-close', 'rd-queue-list', 'rd-queue-empty', 'rd-queue-status', 'rd-queue-run', 'rd-queue-stop', 'rd-queue-clear', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
       'rd-asset-more', 'rd-asset-status', 'rd-scatter-add', 'rd-scatter-list', 'rd-scatter-empty', 'rd-scatter-edit', 'rd-scatter-name',
@@ -789,6 +791,10 @@
         next[key] = OUT_NUMBERS.indexOf(key) >= 0 ? Number(el['rd-out-' + key].value) : el['rd-out-' + key].value;
         writeJson(OUT_KEY, VGDRenderOutput.normalize(next));
         renderOut();
+        if (key === 'engine') { // chọn Path tracing: dựng sẵn cảnh phụ để lần xuất đầu khỏi chờ; về Thường thì thả
+          if (next.engine === 'path') scheduleWarmPath();
+          else releasePath();
+        }
       });
     });
     VGDRenderOutput.CHANNELS.forEach((c) => {
@@ -1089,6 +1095,7 @@
     el['rd-out-strip'].hidden = mode !== 'video';
     if (mode) askViews(); // video bay qua các góc nhìn
     if (mode) renderOut();
+    if (mode === 'image' && outSettings().engine === 'path') scheduleWarmPath();
   }
 
   // Bấm lên khung: chọn vật liệu (như ống hút màu) hay chọn đối tượng (hiện dấu đèn, bấm để chọn đèn).
@@ -2498,9 +2505,35 @@
     return views.saved.map((v) => ({ eye: v.eye, target: v.target, fov: v.fov }));
   }
 
-  function setOutProgress(text) {
+  // Chữ tiến độ của lần xuất đang chạy. frac (0..1, có thì hiện thanh tiến trình và phần trăm) và stage (khâu: 'path',
+  // 'image', 'pano', 'video', 'mp4', 'write'...): đổi khâu thì ước thời gian còn lại tính lại từ đầu khâu đó.
+  function setOutProgress(text, frac, stage) {
     el['rd-out-progress'].textContent = text;
-    el['rd-queue-status'].textContent = queue.running ? text : '';
+    const job = out.job;
+    if (job) {
+      const has = typeof frac === 'number' && isFinite(frac);
+      if (!has || stage !== job.stage) {
+        job.anchor = null;
+        job.stage = has ? stage : null;
+      }
+      job.frac = has ? Math.max(0, Math.min(1, frac)) : null;
+      if (has && !job.anchor && job.frac > 0) job.anchor = { t: performance.now(), f: job.frac };
+    }
+    showOutTime(text);
+  }
+
+  // Thanh tiến trình và dòng "25% · đã chạy 0:10 · còn khoảng 0:30" (gọi lại mỗi giây trong lúc xuất để đồng hồ chạy).
+  function showOutTime(text) {
+    const job = out.job;
+    const has = !!job && job.frac !== null && job.frac !== undefined;
+    el['rd-out-bar'].hidden = !has;
+    if (has) el['rd-out-bar'].value = job.frac;
+    const now = performance.now();
+    const line = job && job.t0 ? VGDRenderOutput.progressLine(has ? job.frac : null, now - job.t0,
+      has ? VGDRenderOutput.remaining(job.anchor, now, job.frac) : null) : '';
+    el['rd-out-time'].textContent = line;
+    const t = text === undefined ? el['rd-out-progress'].textContent : text;
+    el['rd-queue-status'].textContent = queue.running ? t + (line ? ' (' + line + ')' : '') : '';
   }
 
   // Bắt đầu một lần xuất. item: việc trong hàng chờ (cỡ, thiết lập giữ lúc thêm; nơi lưu đã chọn, Ruby không hỏi lại).
@@ -2638,7 +2671,7 @@
     const view = queue.restore;
     Object.assign(queue, { running: false, restore: null });
     if (view) applyCamera(view.eye, view.target, view.fov, view.two_point);
-    setOutProgress(el['rd-out-progress'].textContent);
+    showOutTime();
     renderOut();
   }
 
@@ -2750,6 +2783,9 @@
       endOut(data && data.error ? data.error : '', !!(data && data.error));
       return;
     }
+    job.t0 = performance.now(); // đồng hồ "đã chạy" tính từ lúc bắt đầu vẽ (không tính lúc chọn nơi lưu)
+    clearInterval(out.tick);
+    out.tick = setInterval(() => { if (out.job === job) showOutTime(); }, 1000);
     if (job.kind === 'video') {
       (job.ffmpeg ? Promise.reject(new Error('không có bộ mã hóa H.264')) : renderVideo(job))
         .then((bytes) => blobBase64(new Blob([bytes], { type: 'video/mp4' })).then((b64) => sendOut(job, '', 'mp4', b64)), (error) => {
@@ -2806,6 +2842,8 @@
   function endOut(message, isError) {
     const job = out.job;
     out.job = null;
+    clearInterval(out.tick);
+    out.tick = null;
     renderOut();
     if (message) setMsg(message, isError);
     dirty = true;
@@ -2850,7 +2888,7 @@
       }
       job.ack = resolve;
       job.fail = reject;
-      setOutProgress('Đang ghi file' + (parts.length > 1 ? ' ' + Math.round(100 * i / parts.length) + '%' : '') + '...');
+      setOutProgress('Đang ghi file...', i / parts.length, 'write:' + key);
       hooks.outPart({ key: key, ext: ext, index: i, data: part, done: i === parts.length - 1 });
     })), Promise.resolve());
   }
@@ -2949,10 +2987,11 @@
           return;
         }
         i += 1;
-        setOutProgress('Đang vẽ ' + title + ': mảnh ' + i + ' / ' + n + (ses.jit.length > 1 ? ' (' + ses.jit.length + ' khung mỗi mảnh)' : '') + '...');
+        setOutProgress('Đang vẽ ' + title + ': mảnh ' + i + ' / ' + n + (ses.jit.length > 1 ? ' (' + ses.jit.length + ' khung mỗi mảnh)' : '') + '...',
+          i / n, 'image:' + title);
         setTimeout(step, 0); // nhường để chữ tiến độ và nút Hủy còn chạy
       };
-      setOutProgress('Đang vẽ ' + title + '...');
+      setOutProgress('Đang vẽ ' + title + '...', 0, 'image:' + title);
       setTimeout(step, 0);
     });
   }
@@ -2964,7 +3003,7 @@
   // chính các tia tính. pathTest: hook kiểm thử (số mẫu, cạnh dài ảnh thu nhỏ cho máy CI vẽ bằng CPU).
   const PATH_SLICE = 60;
   const PATH_BOUNCES = 6;
-  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null, lastGuide: null };
+  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null, lastGuide: null, cache: null, warm: 0, warmTimer: null };
   // Khối lập phương → ảnh trải (equirect, số thực) theo đúng quy ước hướng của thư viện (equirectUvToDirection); tự làm vì
   // bộ đổi sẵn của thư viện gọi một đoạn shader three.js r187 không còn.
   const PATH_EQUIRECT_FRAGMENT = [
@@ -2988,7 +3027,7 @@
       console.warn = () => {}; // thư viện báo "sắp bỏ bản WebGL": bản WebGPU không chạy được trong SketchUp
       try { pathCtx.tracer = new THREE.WebGLPathTracer(renderer); } finally { console.warn = warn; }
       const t = pathCtx.tracer;
-      t.renderToCanvas = true;
+      t.renderToCanvas = false; // chép lên khung vẽ một lần khi mảnh xong (pathBlit), không chép sau mỗi lượt vẽ (từ 0.20.0-beta.48)
       t.rasterizeScene = false;
       t.minSamples = 0;
       t.renderDelay = 0;
@@ -3050,38 +3089,84 @@
     return envBase.map;
   }
 
-  function pathScene() {
-    const ps = new THREE.Scene();
-    let meshes = 0;
-    let lightCount = 0;
-    const place = (obj, matrix) => {
-      obj.matrixAutoUpdate = false;
-      obj.matrix.copy(matrix);
-      ps.add(obj);
-    };
+  // Dấu hình của cảnh phụ path tracing: mesh đang hiện của model (hình, vị trí, vật liệu gắn vào). Dấu không đổi thì giữ cảnh
+  // phụ và BVH đã dựng (từ 0.20.0-beta.48); vật liệu, đèn, môi trường thì lần nào cũng đọc lại (nhẹ, không dựng BVH).
+  function pathKey() {
+    const parts = [];
     modelRoot.updateMatrixWorld(true);
     modelRoot.traverseVisible((o) => {
-      if (o.isInstancedMesh) {
-        const m = new THREE.Matrix4();
-        for (let i = 0; i < o.count; i++) {
-          o.getMatrixAt(i, m);
-          place(new THREE.Mesh(o.geometry, o.material), m.premultiply(o.matrixWorld).clone());
+      if (!o.isMesh) return;
+      const g = o.geometry;
+      const a = g.attributes;
+      parts.push(o.id + ':' + g.id + ':' + (a.position ? a.position.version : -1) + ':' + (a.normal ? a.normal.version : -1) + ':' +
+        (g.index ? g.index.version : -1) + ':' + [].concat(o.material).map((m) => m.id).join('/') + ':' + o.matrixWorld.elements.join(',') +
+        (o.isInstancedMesh ? ':' + o.count + ':' + o.instanceMatrix.version : ''));
+    });
+    return parts.join(';');
+  }
+
+  // Cảnh phụ cho path tracing (dùng lại khi dấu hình không đổi). Trả { scene, meshes, lights, reused, buildMs }.
+  function pathScene() {
+    const t0 = performance.now();
+    const tracer = pathTracer();
+    const key = pathKey();
+    let c = pathCtx.cache;
+    const reused = !!c && c.key === key;
+    if (!reused) {
+      const ps = new THREE.Scene();
+      let meshes = 0;
+      modelRoot.traverseVisible((o) => {
+        if (o.isInstancedMesh) {
+          const m = new THREE.Matrix4();
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, m);
+            pathPlace(ps, new THREE.Mesh(o.geometry, o.material), m.premultiply(o.matrixWorld).clone());
+            meshes++;
+          }
+        } else if (o.isMesh) {
+          pathPlace(ps, new THREE.Mesh(o.geometry, o.material), o.matrixWorld);
           meshes++;
         }
-      } else if (o.isMesh) {
-        place(new THREE.Mesh(o.geometry, o.material), o.matrixWorld);
-        meshes++;
-      }
+      });
+      c = { key: key, scene: ps, meshes: meshes, lights: [] };
+    }
+    pathLights(c);
+    pathEnvironmentOf(c.scene);
+    if (reused) {
+      c.scene.updateMatrixWorld(true);
+      tracer.updateMaterials();
+      tracer.updateLights();
+      tracer.updateEnvironment();
+    } else {
+      pathCtx.cache = null; // dựng hỏng giữa chừng thì lần sau dựng lại
+      tracer.setScene(c.scene, camera);
+      pathCtx.cache = c;
+    }
+    return { scene: c.scene, meshes: c.meshes, lights: c.lights.length, reused: reused, buildMs: Math.round(performance.now() - t0) };
+  }
+
+  function pathPlace(ps, obj, matrix) {
+    obj.matrixAutoUpdate = false;
+    obj.matrix.copy(matrix);
+    ps.add(obj);
+  }
+
+  // Nắng và đèn đang bật (bản sao đặt đúng chỗ) cho cảnh phụ c; bỏ bản sao lần trước.
+  function pathLights(c) {
+    c.lights.forEach((l) => {
+      c.scene.remove(l);
+      if (l.target && l.target.parent) l.target.parent.remove(l.target);
     });
+    c.lights = [];
     const addLight = (l) => {
-      const c = l.clone(false);
-      place(c, l.matrixWorld);
+      const copy = l.clone(false);
+      pathPlace(c.scene, copy, l.matrixWorld);
       if (l.target) {
         const t = new THREE.Object3D();
-        place(t, l.target.matrixWorld);
-        c.target = t;
+        pathPlace(c.scene, t, l.target.matrixWorld);
+        copy.target = t;
       }
-      lightCount++;
+      c.lights.push(copy);
     };
     if (sun && sun.visible) {
       sun.updateMatrixWorld();
@@ -3092,13 +3177,50 @@
       lights.group.updateMatrixWorld(true);
       lights.group.traverseVisible((o) => { if (o.isLight && !o.isHemisphereLight && !o.isAmbientLight) addLight(o); });
     }
+  }
+
+  function pathEnvironmentOf(ps) {
     ps.environment = pathEnvironment();
     ps.environmentIntensity = envBase.strength;
     ps.environmentRotation.set(0, envBase.rot, 0);
     ps.background = scene.background && (scene.background === envBase.map || scene.background.isCubeTexture) ? ps.environment : scene.background;
     ps.backgroundIntensity = scene.backgroundIntensity;
     ps.backgroundRotation.copy(scene.backgroundRotation);
-    return { scene: ps, meshes: meshes, lights: lightCount };
+  }
+
+  // Thả cảnh phụ (về cách vẽ Thường): BVH và ảnh vật liệu trên card đồ họa.
+  function releasePath() {
+    clearTimeout(pathCtx.warmTimer);
+    pathCtx.warmTimer = null;
+    if (!pathCtx.cache) return;
+    pathCtx.cache = null;
+    try { pathCtx.tracer.setScene(new THREE.Scene(), camera); } catch (e) { /* bỏ qua: chỉ để thả cảnh phụ */ }
+  }
+
+  // Dựng sẵn cảnh phụ (và để thư viện dịch shader) khi chọn Path tracing, để lần xuất đầu khỏi chờ. Model lớn có thể khựng
+  // vài giây như lúc bắt đầu xuất; kết quả dùng luôn cho lần xuất.
+  function scheduleWarmPath() {
+    clearTimeout(pathCtx.warmTimer);
+    pathCtx.warmTimer = setTimeout(() => {
+      pathCtx.warmTimer = null;
+      if (out.job || !modelRoot || outSettings().engine !== 'path' || !THREE.WebGLPathTracer) return;
+      try {
+        pathScene();
+        pathCtx.warm += 1;
+      } catch (error) {
+        pathCtx.cache = null; // lỗi thì để lần xuất báo
+      }
+    }, 300);
+  }
+
+  // Chép ảnh dò tia của mảnh lên khung vẽ (tông màu, hệ màu của thư viện), không vẽ thêm mẫu.
+  function pathBlit(tracer) {
+    tracer.renderToCanvas = true;
+    tracer.pausePathTracing = true;
+    try { tracer.renderSample(); } finally {
+      tracer.pausePathTracing = false;
+      tracer.renderToCanvas = false;
+    }
   }
 
   // ---- Khử nhiễu path tracing (từ 0.20.0-beta.44): lọc à-trous có dẫn hướng (kiểu SVGF, không có phương sai theo thời gian).
@@ -3261,7 +3383,9 @@
     return { ms: performance.now() - t0, guide: guide };
   }
 
-  // Vẽ ảnh job.width × job.height bằng path tracing; trả Promise canvas. info: điền số mẫu, số mesh, thời gian dựng.
+  // Vẽ ảnh job.width × job.height bằng path tracing; trả Promise canvas. info: điền số mẫu, số mesh, thời gian từng khâu.
+  // Mỗi mảnh: gom vài lượt vẽ phần nhỏ rồi mới chờ card đồ họa một lần (số lượt theo thời gian đo được, nhường khoảng
+  // PATH_SLICE ms để chữ tiến độ và nút Hủy còn chạy); xong mảnh mới chép lên khung vẽ, khử nhiễu, đọc ảnh.
   function renderPathImage(job, info) {
     const test = pathCtx.test || {};
     const spp = test.spp > 0 ? test.spp : job.settings.spp;
@@ -3275,21 +3399,21 @@
     const ses = openSession(Object.assign({}, job, { width: W, height: H }), { id: 'path' });
     const gl = renderer.getContext();
     const n = ses.tiles.length;
+    const full = spp - 1e-6; // số mẫu cộng dồn từng phần (1 / số phần) có thể lệch rất nhỏ
     let tracer = null;
     let built = null;
-    let buildMs = 0;
     let i = 0;
     let started = false;
     let minSamples = Infinity;
     const level = VGDRenderOutput.DENOISE.indexOf(job.settings.denoise) >= 0 ? job.settings.denoise : 'low';
     const passes = VGDRenderOutput.denoisePasses(level);
-    let denoiseMs = 0;
+    const m = { compileMs: 0, sampleMs: 0, denoiseMs: 0, readMs: 0, calls: 0, syncs: 0, blits: 0 };
+    let msPerCall = null;
+    let waitFrom = null;
     let guide = null;
+    const probe = new Uint8Array(4);
     const finish = () => {
       if (passes.length) releaseDenoise();
-      if (tracer) {
-        try { tracer.setScene(new THREE.Scene(), camera); } catch (e) { /* bỏ qua: chỉ để thả cảnh phụ */ }
-      }
       ses.close();
     };
     return new Promise((resolve, reject) => {
@@ -3303,22 +3427,27 @@
           return;
         }
         try {
-          if (!tracer) { // dựng cảnh (BVH) một lần; có thể mất vài giây với model lớn
-            const t0 = performance.now();
+          if (!tracer) { // cảnh phụ: dùng lại nếu model không đổi, không thì dựng (BVH; có thể mất vài giây với model lớn)
             tracer = pathTracer();
             built = pathScene();
-            tracer.setScene(built.scene, camera);
-            buildMs = Math.round(performance.now() - t0);
+          } else if (tracer.isCompiling) { // thư viện đang dịch shader: chờ, đếm thời gian
+            if (waitFrom === null) waitFrom = performance.now();
           } else if (i >= n) {
             finish();
-            out.last = { kind: job.kind, channel: null, engine: 'path', spp: spp, width: W, height: H, tiles: n, samples: minSamples === Infinity ? 0 : minSamples,
-              meshes: built.meshes, lights: built.lights, buildMs: buildMs, bounces: PATH_BOUNCES, fit: ses.fit, denoise: level, denoised: passes.length,
-              denoiseMs: Math.round(denoiseMs), ms: Math.round(performance.now() - ses.started) };
+            out.last = Object.assign({ kind: job.kind, channel: null, engine: 'path', spp: spp, width: W, height: H, tiles: n,
+              samples: minSamples === Infinity ? 0 : minSamples, meshes: built.meshes, lights: built.lights, reused: built.reused, buildMs: built.buildMs,
+              bounces: PATH_BOUNCES, fit: ses.fit, denoise: level, denoised: passes.length }, m,
+              { compileMs: Math.round(m.compileMs), sampleMs: Math.round(m.sampleMs), denoiseMs: Math.round(m.denoiseMs), readMs: Math.round(m.readMs),
+                ms: Math.round(performance.now() - ses.started) });
             if (guide !== null) out.last.guide = guide;
             if (info) Object.assign(info, out.last);
             resolve(ses.canvas);
             return;
           } else {
+            if (waitFrom !== null) {
+              m.compileMs += performance.now() - waitFrom;
+              waitFrom = null;
+            }
             const t = ses.tiles[i];
             if (!started) { // mảnh mới: cỡ khung vẽ và máy ảnh lệch theo mảnh, chia phần nhỏ, xóa mẫu cũ
               renderer.setSize(t.w, t.h, false);
@@ -3330,23 +3459,39 @@
               started = true;
             }
             const t0 = performance.now();
-            const probe = new Uint8Array(4);
-            while (tracer.samples < spp && !tracer.isCompiling && performance.now() - t0 < PATH_SLICE) {
-              tracer.renderSample();
-              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong để đo thời gian thật
+            while (tracer.samples < full && !tracer.isCompiling && performance.now() - t0 < PATH_SLICE) {
+              const k = VGDRenderOutput.pathBatch(msPerCall, PATH_SLICE);
+              const s0 = performance.now();
+              let done = 0;
+              while (done < k && tracer.samples < full && !tracer.isCompiling) {
+                tracer.renderSample();
+                done += 1;
+              }
+              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong cả lô để đo thời gian thật
+              m.calls += done;
+              m.syncs += 1;
+              const per = (performance.now() - s0) / Math.max(1, done);
+              msPerCall = msPerCall === null ? per : 0.5 * msPerCall + 0.5 * per;
             }
-            if (tracer.samples >= spp) {
+            m.sampleMs += performance.now() - t0;
+            if (tracer.samples >= full) {
+              const r0 = performance.now();
+              let dnMs = 0;
               if (passes.length || job.measureGuide) {
                 const r = denoiseTile(tracer, built.scene, passes, !!job.measureGuide);
-                denoiseMs += r.ms;
+                dnMs = r.ms;
                 if (r.guide !== null) guide = guide === null ? r.guide : Math.min(guide, r.guide);
               }
+              if (!passes.length) pathBlit(tracer); // khử nhiễu đã tự chép ảnh đã lọc lên khung vẽ
+              m.blits += 1;
               const px = new Uint8Array(t.w * t.h * 4);
               gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
               const image = ses.ctx.createImageData(t.w, t.h);
               for (let r = 0; r < t.h; r++) image.data.set(px.subarray((t.h - 1 - r) * t.w * 4, (t.h - r) * t.w * 4), r * t.w * 4);
               for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
               ses.ctx.putImageData(image, t.x, t.y);
+              m.denoiseMs += dnMs;
+              m.readMs += performance.now() - r0 - dnMs;
               minSamples = Math.min(minSamples, Math.round(tracer.samples));
               i += 1;
               started = false;
@@ -3356,11 +3501,13 @@
           fail(error);
           return;
         }
-        setOutProgress(tracer && tracer.isCompiling ? 'Path tracing: đang dịch shader...' :
-          'Path tracing: mảnh ' + Math.min(i + 1, n) + ' / ' + n + ', mẫu ' + (started ? Math.floor(tracer.samples) : 0) + ' / ' + spp + '...');
-        setTimeout(step, tracer && tracer.isCompiling ? 20 : 0); // nhường để chữ tiến độ và nút Hủy còn chạy
+        const compiling = tracer && tracer.isCompiling;
+        setOutProgress(compiling ? 'Path tracing: đang dịch shader...' :
+          'Path tracing: mảnh ' + Math.min(i + 1, n) + ' / ' + n + ', mẫu ' + (started ? Math.floor(tracer.samples + 1e-6) : 0) + ' / ' + spp + '...',
+          VGDRenderOutput.pathProgress(ses.tiles, i, started ? tracer.samples : 0, spp), 'path');
+        setTimeout(step, compiling ? 20 : 0); // nhường để chữ tiến độ và nút Hủy còn chạy
       };
-      setOutProgress('Path tracing: đang dựng cảnh...');
+      setOutProgress('Path tracing: đang dựng cảnh...', 0, 'path');
       setTimeout(step, 0);
     });
   }
@@ -3465,7 +3612,7 @@
           return;
         }
         i += 1;
-        setOutProgress(i === 0 ? 'Đang trải ảnh 360°...' : 'Đang trải ảnh 360°: mảnh ' + i + ' / ' + tiles.length + '...');
+        setOutProgress(i === 0 ? 'Đang trải ảnh 360°...' : 'Đang trải ảnh 360°: mảnh ' + i + ' / ' + tiles.length + '...', i / tiles.length, 'pano');
         setTimeout(step, 0);
       };
       setOutProgress('Đang chụp 6 mặt quanh máy ảnh...');
@@ -3525,7 +3672,7 @@
         videoFrame(ses, job, i);
         const saved = wait();
         hooks.mp4Frame({ index: i, data: ses.canvas.toDataURL('image/png') });
-        setOutProgress('Đang dựng video: khung ' + (i + 1) + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ', ghép bằng ffmpeg)...');
+        setOutProgress('Đang dựng video: khung ' + (i + 1) + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ', ghép bằng ffmpeg)...', (i + 1) / total, 'video');
         return saved;
       });
     }
@@ -3605,7 +3752,7 @@
           return fail(error);
         }
         i += 1;
-        setOutProgress('Đang dựng video: khung ' + i + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ')...');
+        setOutProgress('Đang dựng video: khung ' + i + ' / ' + total + ' (' + ses.W + ' × ' + ses.H + ')...', i / total, 'video');
         setTimeout(step, 0);
         return undefined;
       };
@@ -5780,7 +5927,7 @@
     onMp4Ready: outAck,
     onMp4Ack: outAck,
     onMp4Progress: function (data) {
-      if (out.job && out.job.ffmpeg) setOutProgress('Đang ghép video MP4: ' + Math.round(((data && data.fraction) || 0) * 100) + ' %...');
+      if (out.job && out.job.ffmpeg) setOutProgress('Đang ghép video MP4...', (data && data.fraction) || 0, 'mp4');
     },
     onMp4Done: outAck,
     onMp4Failed: function (data) {
@@ -5988,6 +6135,16 @@
     },
     // Hook kiểm thử: quên hình đã nhận (giả lập trang nạp lại trong khi Ruby tưởng giao diện còn giữ hình).
     forgetMeshes: function () { meshCache = new Map(); },
+    // Hook kiểm thử: dời vật đầu tiên của model dx (như sửa model trong SketchUp) để thử cảnh path tracing dựng lại.
+    nudgeModel: function (dx) {
+      const hasMesh = (c) => { let found = false; c.traverseVisible((x) => { found = found || !!x.isMesh; }); return found; };
+      const o = modelRoot && modelRoot.children.find(hasMesh);
+      if (!o) return;
+      o.position.x += dx;
+      o.updateMatrix();
+      modelRoot.updateMatrixWorld(true);
+      dirty = true;
+    },
     // Hook kiểm thử: bật / tắt vẽ nhẹ khi đồng bộ góc nhìn (tắt = vẽ đủ mỗi khung như bản trước, để đo so sánh).
     syncLight: function (on) { syncMove.off = !on; },
     // Hook kiểm thử (dev/test_render_ui.cjs).
@@ -6041,7 +6198,9 @@
         bounce: bounceDebug(),
         helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: shownHelpers().length > 0, boxes: shownHelpers().length },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
-          progress: el['rd-out-progress'].textContent, flat: flatCount() },
+          progress: el['rd-out-progress'].textContent, flat: flatCount(),
+          path: { ready: !!(pathCtx.cache && modelRoot && pathCtx.cache.key === pathKey()), warm: pathCtx.warm,
+            compiling: !!(pathCtx.tracer && pathCtx.tracer.isCompiling) } },
         queue: { running: queue.running, seq: queue.seq, loaded: queue.loaded, picking: queue.picking ? queue.picking.id : null, open: !el['rd-queue'].hidden,
           items: queue.items.map((it) => ({ id: it.id, kind: it.kind, status: it.status, label: it.label, note: it.note, file: it.file,
             width: it.width, height: it.height })) },
