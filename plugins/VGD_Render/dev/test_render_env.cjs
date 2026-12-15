@@ -26,12 +26,18 @@ const INPUTS = [
   { dof: { on: 1, focus: 1234 }, vignette: { on: 'x', offset: -1 } },
   { grade: { contrast: 0.33, saturation: -2, temperature: -0.5, sharpen: 0.77 } },
   { grade: { contrast: 'x', sharpen: -1, temperature: 5 } },
+  { grade: { kelvin: 4012, tint: 0.33, highlights: -2, shadows: 0.5, temperature: 1 } },
+  { grade: { kelvin: 'x', tint: 9, shadows: -0.37 } },
+  { grade: { kelvin: 99999, highlights: 0.37, temperature: -1 } },
   { bounce: { on: false, strength: 1.234 } },
   { bounce: { on: 0, strength: 9 } }
 ];
 if (process.argv.includes('--write-cases')) {
   const cases = INPUTS.map((input) => ({ input: input, expected: E.normalize(input) }));
-  fs.writeFileSync(casesFile, JSON.stringify({ cases: cases }, null, 2) + '\n');
+  // Đổi "Nhiệt độ màu" cũ (-1..1, bước 0,05) sang độ K: đủ 41 giá trị, Ruby phải ra đúng như vậy.
+  const legacy = [];
+  for (let i = -20; i <= 20; i++) legacy.push({ temperature: i / 20, kelvin: E.normalize({ grade: { temperature: i / 20 } }).grade.kelvin });
+  fs.writeFileSync(casesFile, JSON.stringify({ cases: cases, legacy: legacy }, null, 2) + '\n');
   console.log('Đã ghi ' + casesFile);
 }
 const shared = JSON.parse(fs.readFileSync(casesFile, 'utf8'));
@@ -85,9 +91,34 @@ check('DOF và tối viền mặc định tắt, chỉ bật khi đúng true, k�
 check('ánh sáng hắt (beta.39) mặc định bật, cường độ 1; chỉ tắt khi đúng false; kẹp 0..2', same(d.bounce, { on: true, strength: 1 }) &&
   !E.normalize({ bounce: { on: false } }).bounce.on && E.normalize({ bounce: { on: 0 } }).bounce.on &&
   E.normalize({ bounce: { strength: 9 } }).bounce.strength === 2 && E.normalize({ bounce: { strength: 1.234 } }).bounce.strength === 1.25);
-check('chỉnh màu mặc định 0, không chạy; khác 0 thì chạy; kẹp giới hạn', same(d.grade, { contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }) &&
-  !E.gradeOn(d.grade) && E.gradeOn(E.normalize({ grade: { temperature: -0.5 } }).grade) && !E.gradeOn(null) &&
-  E.normalize({ grade: { saturation: -2 } }).grade.saturation === -1 && E.normalize({ grade: { sharpen: 0.77 } }).grade.sharpen === 0.75);
+check('chỉnh màu mặc định (6500 K, còn lại 0), không chạy; khác mặc định thì chạy; kẹp giới hạn',
+  same(d.grade, { contrast: 0, saturation: 0, highlights: 0, shadows: 0, kelvin: 6500, tint: 0, sharpen: 0 }) &&
+  !E.gradeOn(d.grade) && E.gradeOn(E.normalize({ grade: { kelvin: 6000 } }).grade) && E.gradeOn(E.normalize({ grade: { shadows: 0.2 } }).grade) &&
+  !E.gradeOn(null) && E.normalize({ grade: { saturation: -2 } }).grade.saturation === -1 &&
+  E.normalize({ grade: { sharpen: 0.77 } }).grade.sharpen === 0.75 && E.normalize({ grade: { kelvin: 99999 } }).grade.kelvin === 12000 &&
+  E.normalize({ grade: { kelvin: 1 } }).grade.kelvin === 2000 && E.normalize({ grade: { kelvin: 4012 } }).grade.kelvin === 4000);
+// Cân bằng trắng (0.20.0-beta.53, như D5): độ K của ảnh, mặc định 6500 K là giữ nguyên; K cao hơn thì ảnh ấm hơn, thấp hơn thì
+// lạnh hơn; Tint dương ngả hồng tím (bớt xanh lá), âm ngả xanh lá. Độ sáng chung giữ nguyên.
+const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const wb0 = E.whiteBalance(6500, 0);
+const warm = E.whiteBalance(9000, 0);
+const cool = E.whiteBalance(4500, 0);
+const pink = E.whiteBalance(6500, 0.5);
+check('cân bằng trắng 6500 K, Tint 0: không đổi màu', wb0.every((v) => near(v, 1, 1e-9)));
+check('cân bằng trắng 9000 K: ấm (đỏ hơn xanh dương); 4500 K: lạnh', warm[0] > 1 && warm[2] < 1 && cool[2] > 1 && cool[0] < 1);
+check('Tint dương: bớt xanh lá; âm: thêm xanh lá', pink[1] < pink[0] && pink[1] < pink[2] && E.whiteBalance(6500, -0.5)[1] > E.whiteBalance(6500, -0.5)[0]);
+check('cân bằng trắng giữ độ sáng chung', [warm, cool, pink, E.whiteBalance(2000, 1), E.whiteBalance(12000, -1)].every((c) => near(luma(c), 1, 1e-9)));
+// Model cũ (trước beta.53) lưu "Nhiệt độ màu" -1..1: đổi sang độ K có cùng tỉ lệ đỏ / xanh dương, tròn 50 K.
+const legacy = (t) => E.normalize({ grade: { temperature: t } }).grade;
+const ratio = (c) => c[0] / c[2];
+check('model cũ: nhiệt độ 0 là 6500 K, không còn khóa temperature', legacy(0).kelvin === 6500 && !('temperature' in legacy(0.5)));
+check('model cũ: nhiệt độ dương (ấm) ra K cao hơn, âm (lạnh) ra K thấp hơn, tròn 50 K', legacy(0.5).kelvin > 6500 && legacy(-0.5).kelvin < 6500 &&
+  [-1, -0.5, 0.25, 1].every((t) => legacy(t).kelvin % 50 === 0));
+check('model cũ: màu gần như cũ (tỉ lệ đỏ / xanh dương lệch dưới 2%)', [-1, -0.5, 0.5, 1].every((t) => {
+  const g = legacy(t);
+  return Math.abs(ratio(E.whiteBalance(g.kelvin, 0)) / ((1 + 0.12 * t) / (1 - 0.12 * t)) - 1) < 0.02;
+}));
+check('đã có kelvin thì bỏ qua temperature cũ', E.normalize({ grade: { kelvin: 5000, temperature: 1 } }).grade.kelvin === 5000);
 check('đủ 5 bầu trời, có nhãn', E.SKY_MODES.length === 5 && E.SKY_MODES.every((m) => E.SKY_LABELS[m] && E.skyLook(m)));
 check('Phòng chụp và HDRI không dùng bầu trời vật lý; Trời quang, Chiều tà, U ám có', !E.skyLook('studio').sky && !E.skyLook('hdri').sky &&
   ['clear', 'sunset', 'overcast'].every((m) => E.skyLook(m).sky && E.skyLook(m).sky.turbidity > 0));

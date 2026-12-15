@@ -1355,6 +1355,14 @@ function revealing(page) {
   await page.locator('#rd-tab-post').click();
   let pd = (await state(page)).post;
   check('tab Hiệu ứng: mặc định tắt hết, chưa tạo bộ hậu kỳ', !pd.on && !pd.created && (await page.locator('#rd-ao-on').getAttribute('aria-checked')) === 'false');
+  // Phơi sáng ở tab Hiệu ứng như D5 (0.20.0-beta.53): cùng một giá trị với ô ở bảng Camera (ô ở Camera giữ làm lối tắt).
+  await page.locator('#rd-post-exposure-num').fill('1,5');
+  await page.locator('#rd-post-exposure-num').press('Enter');
+  check('tab Hiệu ứng có Phơi sáng: đổi ở đây thì ô ở bảng Camera đổi theo', Math.abs((await state(page)).exposure - Math.pow(2, 1.5)) < 1e-6 &&
+        (await page.locator('#rd-exposure-num').inputValue()) === '1,5' && (await page.locator('#rd-post-exposure').inputValue()) === '1.5');
+  await page.locator('#rd-post-exposure').fill('0');
+  check('kéo thanh Phơi sáng ở tab Hiệu ứng về 0: cả hai ô về 0', (await state(page)).exposure === 1 &&
+        (await page.locator('#rd-exposure-num').inputValue()) === '0,0' && (await page.locator('#rd-post-exposure-num').inputValue()) === '0,0');
   await page.locator('#rd-ao-on').click();
   pd = (await state(page)).post;
   check('bật AO: chạy qua bộ hậu kỳ, vẫn vẽ ra hình, lưu', pd.on && pd.created && pd.ao.enabled && !pd.bloom.enabled && pd.passes === 4 &&
@@ -1423,16 +1431,30 @@ function revealing(page) {
   const gray0 = await page.evaluate(() => VGDRender.colors());
   await page.locator('#rd-grade-saturation-num').fill('-1');
   await page.locator('#rd-grade-saturation-num').press('Enter');
-  await page.locator('#rd-grade-temperature-num').fill('0.5');
-  await page.locator('#rd-grade-temperature-num').press('Enter');
   pd = (await state(page)).post;
   ps = (await last('render_env_save')).settings;
-  check('bão hòa -1, nhiệt độ 0,5: chạy chỉnh màu sau OutputPass, lưu', pd.on && pd.grade.enabled && pd.grade.afterOutput && pd.grade.saturation === -1 &&
-        pd.grade.temperature === 0.5 && ps.grade.saturation === -1 && ps.grade.temperature === 0.5 && (await page.evaluate(() => VGDRender.colors())) > 1 && gray0 > 1);
+  check('bão hòa -1: chạy chỉnh màu sau OutputPass, lưu', pd.on && pd.grade.enabled && pd.grade.afterOutput && pd.grade.saturation === -1 &&
+        ps.grade.saturation === -1 && (await page.evaluate(() => VGDRender.colors())) > 1 && gray0 > 1);
+  // Theo D5 2.9 (0.20.0-beta.53): Vùng sáng, Vùng tối, Cân bằng trắng (K, mặc định 6500) và Tint thay "Nhiệt độ màu" -1..1.
+  check('bảng Chỉnh màu: có Vùng sáng, Vùng tối, Cân bằng trắng 6500 K, Tint; bỏ ô Nhiệt độ màu cũ',
+        (await page.locator('#rd-grade-kelvin-num').inputValue()) === '6500' && (await page.locator('#rd-grade-highlights').count()) === 1 &&
+        (await page.locator('#rd-grade-shadows').count()) === 1 && (await page.locator('#rd-grade-tint').count()) === 1 &&
+        (await page.locator('#rd-grade-temperature').count()) === 0);
+  for (const [key, value] of [['kelvin', '9000'], ['tint', '0,2'], ['highlights', '-0,5'], ['shadows', '0,3']]) {
+    await page.locator('#rd-grade-' + key + '-num').fill(value);
+    await page.locator('#rd-grade-' + key + '-num').press('Enter');
+  }
+  pd = (await state(page)).post;
+  ps = (await last('render_env_save')).settings;
+  const wb = await page.evaluate(() => VGDRenderEnv.whiteBalance(9000, 0.2));
+  check('9000 K, Tint 0,2, Vùng sáng -0,5, Vùng tối 0,3: vào bộ chỉnh màu, lưu', pd.grade.enabled && pd.grade.highlights === -0.5 &&
+        pd.grade.shadows === 0.3 && pd.grade.balance.every((v, i) => Math.abs(v - wb[i]) < 1e-6) && pd.grade.balance[0] > pd.grade.balance[2] &&
+        ps.grade.kelvin === 9000 && ps.grade.tint === 0.2 && ps.grade.highlights === -0.5 && ps.grade.shadows === 0.3, JSON.stringify(pd.grade));
   await page.locator('#rd-grade-reset').click();
   pd = (await state(page)).post;
-  check('Về mặc định: cả bốn về 0, thôi chạy hậu kỳ, lưu', !pd.on && !pd.grade.enabled &&
-        JSON.stringify((await last('render_env_save')).settings.grade) === JSON.stringify({ contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }));
+  check('Về mặc định: về 6500 K, còn lại 0, thôi chạy hậu kỳ, lưu', !pd.on && !pd.grade.enabled &&
+        JSON.stringify((await last('render_env_save')).settings.grade) ===
+        JSON.stringify({ contrast: 0, saturation: 0, highlights: 0, shadows: 0, kelvin: 6500, tint: 0, sharpen: 0 }));
   await page.locator('#rd-ao-on').click();
   await page.locator('#rd-quality button[data-quality="low"]').click();
   pd = (await state(page)).post;
