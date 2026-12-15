@@ -12,7 +12,7 @@ function check(name, fn) {
 
 check('mặc định: 4K, theo khung, 8 khung cộng dồn, PNG', () => {
   assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [],
-    vsize: '1080', fps: 30, seconds: 4, source: 'saved', engine: 'raster', spp: 256 });
+    vsize: '1080', fps: 30, seconds: 4, source: 'saved', engine: 'raster', spp: 256, denoise: 'low' });
 });
 
 check('giá trị lạ về mặc định, giá trị đúng giữ nguyên', () => {
@@ -83,6 +83,28 @@ check('path tracing (beta.41): cách vẽ Thường / Path tracing, số mẫu 6
   assert.ok(s.engine === 'path' && s.spp === 512);
   const bad = O.normalize({ engine: 'rtx', spp: 300 });
   assert.ok(bad.engine === 'raster' && bad.spp === 256);
+});
+
+check('khử nhiễu path tracing (beta.44): Tắt / Nhẹ / Mạnh, mặc định Nhẹ; giá trị lạ về mặc định', () => {
+  assert.deepStrictEqual(O.DENOISE, ['off', 'low', 'high']);
+  assert.strictEqual(O.normalize({ denoise: 'high' }).denoise, 'high');
+  assert.strictEqual(O.normalize({ denoise: 'off' }).denoise, 'off');
+  assert.strictEqual(O.normalize({ denoise: 'ai' }).denoise, 'low');
+  assert.strictEqual(O.normalize({}).denoise, 'low');
+});
+
+check('khử nhiễu: các lượt lọc à-trous (bước nhảy gấp đôi, ngưỡng màu giảm dần); Tắt thì không lọc', () => {
+  assert.deepStrictEqual(O.denoisePasses('off'), []);
+  const low = O.denoisePasses('low');
+  const high = O.denoisePasses('high');
+  assert.deepStrictEqual(low.map((p) => p.step), [1, 2, 4]);
+  assert.deepStrictEqual(high.map((p) => p.step), [1, 2, 4, 8, 16]);
+  [low, high].forEach((list) => list.forEach((p, i) => {
+    assert.ok(p.color > 0 && p.normal > 0 && p.depth > 0, JSON.stringify(p));
+    if (i > 0) assert.ok(p.color < list[i - 1].color, 'ngưỡng màu phải giảm dần');
+  }));
+  assert.ok(high[0].color >= low[0].color, 'Mạnh lọc mạnh hơn Nhẹ');
+  assert.deepStrictEqual(O.denoisePasses('lạ'), low, 'mức lạ: như mặc định');
 });
 
 check('path tracing: chia mỗi lượt thành phần nhỏ (cạnh tối đa 512) để không treo máy', () => {

@@ -1837,15 +1837,33 @@ function revealing(page) {
   check('path tracing: dựng cảnh (tách InstancedMesh, có nắng), vẽ đủ 4 mẫu, ra hình', ptt.ok && ptt.samples >= 4 && ptt.colors > 1 &&
         ptt.meshes > 0 && ptt.lights >= 1, JSON.stringify(ptt));
   console.log('ĐO path tracing: dựng cảnh ' + ptt.buildMs + ' ms (' + ptt.meshes + ' mesh), ' + ptt.samples + ' mẫu 160 × 90 mất ' + ptt.ms + ' ms');
+  // Khử nhiễu path tracing (0.20.0-beta.44): lọc à-trous theo pháp tuyến và độ sâu (ảnh dẫn vẽ từ chính cảnh path tracing),
+  // giữ cạnh vật, làm mịn hạt; ít mẫu vẫn ra ảnh mịn. Khung xem không đổi (chỉ ảnh xuất).
+  check('khử nhiễu: ô Khử nhiễu, mặc định Nhẹ, khóa khi vẽ Thường', (await page.locator('#rd-out-denoise').inputValue()) === 'low' &&
+        await page.locator('#rd-out-denoise').isDisabled() && (await page.locator('#rd-out-denoise option').count()) === 3);
+  const dnOff = await page.evaluate(() => VGDRender.pathTest(160, 90, 2, 'off'));
+  const dnHigh = await page.evaluate(() => VGDRender.pathTest(160, 90, 2, 'high'));
+  check('khử nhiễu Mạnh: cùng cảnh 2 mẫu, ảnh mịn hơn hẳn (độ lởm chởm ' + (dnOff.rough || 0).toFixed(2) + ' → ' + (dnHigh.rough || 0).toFixed(2) +
+        '), độ sáng giữ nguyên, ảnh dẫn có model, đủ 5 lượt lọc',
+        dnOff.ok && dnHigh.ok && dnOff.denoised === 0 && dnHigh.denoised === 5 && dnHigh.guide > 0.05 &&
+        dnHigh.rough < dnOff.rough * 0.7 && Math.abs(dnHigh.mean - dnOff.mean) < Math.max(4, dnOff.mean * 0.08),
+        JSON.stringify({ dnOff, dnHigh }));
+  console.log('ĐO khử nhiễu Mạnh 160 × 90: ' + dnHigh.denoiseMs + ' ms');
   await page.locator('#rd-out-engine').selectOption('path');
   check('chọn Path tracing: lưu, mở số mẫu, ghi chú', (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.output')).engine)) === 'path' &&
         await page.locator('#rd-out-spp').isEnabled() && (await page.locator('#rd-out-info').textContent()).includes('path tracing'));
+  await page.locator('#rd-out-denoise').selectOption('high');
+  check('chọn Path tracing: mở ô Khử nhiễu, chọn Mạnh thì lưu, ghi chú có khử nhiễu', await page.locator('#rd-out-denoise').isEnabled() &&
+        (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.output')).denoise)) === 'high' &&
+        (await page.locator('#rd-out-info').textContent()).includes('khử nhiễu'));
+  await page.locator('#rd-out-denoise').selectOption('low');
   await page.locator('#rd-out-spp').selectOption('64');
   const helpersBefore = (await state(page)).helpers;
   // Máy CI vẽ bằng CPU (SwiftShader): xuất path tracing thu nhỏ (cạnh dài 192) cho kịp; máy thật dùng đúng Cỡ ảnh.
   await page.evaluate(() => VGDRender.setPathTest({ spp: 1, long: 192 }));
   const ptOne = await exportOnce(4096);
-  check('xuất path tracing (1 mẫu, ảnh thu nhỏ của kiểm thử): đủ cỡ, gửi file, máy ảnh như cũ', ptOne.last.engine === 'path' && ptOne.last.spp === 1 &&
+  check('xuất path tracing (1 mẫu, ảnh thu nhỏ của kiểm thử): đủ cỡ, gửi file, máy ảnh như cũ, khử nhiễu Nhẹ 3 lượt', ptOne.last.engine === 'path' && ptOne.last.spp === 1 &&
+        ptOne.last.denoise === 'low' && ptOne.last.denoised === 3 &&
         ptOne.last.width === 192 && ptOne.last.samples === 1 && ptOne.done && JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore),
         JSON.stringify(ptOne.last));
   console.log('ĐO path tracing xuất ' + ptOne.last.width + ' × ' + ptOne.last.height + ', 1 mẫu: ' + ptOne.last.ms + ' ms');
