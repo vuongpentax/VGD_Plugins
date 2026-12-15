@@ -1710,19 +1710,26 @@ function revealing(page) {
   // Tự phơi sáng: đo độ sáng khung vừa vẽ, chỉnh dần về mức giữa; ô Phơi sáng thành bù trừ thêm.
   check('Tự phơi sáng mặc định tắt', !(await state(page)).autoexp.on && (await page.locator('#rd-autoexp-on').getAttribute('aria-checked')) === 'false');
   await page.locator('#rd-autoexp-on').click();
-  await page.waitForTimeout(1500);
+  // Máy CI vẽ bằng phần mềm, mỗi khung chậm: chờ tới khi mức tự chỉnh đứng yên (tối đa 15 s) thay vì chờ cố định.
+  // Mức đích = mức giữa × 2^(ô Phơi sáng): ô Phơi sáng là bù trừ, Tự phơi sáng không được kéo ngược lại.
+  const settled = (a, bias) => Math.abs(Math.log2(a.measured / (a.target * Math.pow(2, bias)))) < 0.4 || Math.abs(a.ev) >= a.range;
+  const waitSettled = (bias) => page.waitForFunction((b) => {
+    const a = window.VGD.__render().state.autoexp;
+    return a.measured > 0 && (Math.abs(Math.log2(a.measured / (a.target * Math.pow(2, b)))) < 0.4 || Math.abs(a.ev) >= a.range);
+  }, bias, { timeout: 15000 }).catch(() => {});
+  await waitSettled(0);
   sd = await state(page);
-  const settled = (a) => Math.abs(Math.log2(a.measured / a.target)) < 0.4 || Math.abs(a.ev) >= a.range;
   check('bật Tự phơi sáng: độ sáng khung về gần mức giữa, phơi sáng = 2^(ô Phơi sáng + mức tự chỉnh), lưu',
-        sd.autoexp.on && sd.autoexp.measured > 0 && settled(sd.autoexp) && Math.abs(sd.exposure - Math.pow(2, sd.nav.exposure + sd.autoexp.ev)) < 1e-6 &&
+        sd.autoexp.on && sd.autoexp.measured > 0 && settled(sd.autoexp, 0) && Math.abs(sd.exposure - Math.pow(2, sd.nav.exposure + sd.autoexp.ev)) < 1e-6 &&
         (await last('render_env_save')).settings.autoexp.on === true, JSON.stringify(sd.autoexp));
   const autoEv = sd.autoexp.ev;
   await page.locator('#rd-post-exposure-num').fill('1');
   await page.locator('#rd-post-exposure-num').press('Enter');
-  await page.waitForTimeout(1000);
+  await waitSettled(1);
+  await page.waitForTimeout(500);
   sd = await state(page);
   check('Tự phơi sáng + bù 1 EV: sáng hơn mức tự chỉnh 1 EV', Math.abs(sd.exposure - Math.pow(2, 1 + sd.autoexp.ev)) < 1e-6 &&
-        Math.abs(sd.autoexp.ev - autoEv) < 0.5, JSON.stringify(sd.autoexp));
+        Math.abs(sd.autoexp.ev - autoEv) < 0.5 && settled(sd.autoexp, 1), JSON.stringify(sd.autoexp));
   await page.locator('#rd-autoexp-on').click();
   await page.locator('#rd-post-exposure-num').fill('0');
   await page.locator('#rd-post-exposure-num').press('Enter');
