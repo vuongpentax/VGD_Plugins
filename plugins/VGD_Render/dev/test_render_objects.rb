@@ -71,8 +71,8 @@ module Sketchup
       @items.clear
     end
 
-    def add(entity)
-      @items << entity
+    def add(*entities)
+      @items.concat(entities.flatten)
     end
 
     def to_a
@@ -190,20 +190,41 @@ D.render_object_select('pid' => 999)
 check 'chọn đối tượng không còn: không đổi phần chọn, báo lỗi', model.selection.items == [table] &&
                                                                dlg.calls('onRenderObject').last['error'].to_s.include?('không còn')
 
-# --- Chọn hai chiều (0.20.0-beta.34): chọn trong SketchUp thì báo khung render pid đối tượng ngoài cùng.
+# --- Chọn nhiều (0.20.0-beta.42): nút Chọn trong SketchUp gửi cả danh sách; chọn đủ các đối tượng còn trong model.
 model.selection.clear
-check 'SketchUp không chọn gì: pid nil', RObj.selected_pid(model).nil?
+D.render_object_select('pid' => 502, 'pids' => [501, 502])
+many = dlg.calls('onRenderObject').last
+check 'chọn nhiều trong SketchUp: chọn đủ cả hai theo thứ tự, trả thông tin đối tượng chính, số đã chọn',
+      model.selection.items == [chair, table] && many == tinfo.merge('selected' => true, 'count' => 2)
+model.selection.clear
+D.render_object_select('pid' => 501, 'pids' => [501, 999])
+part = dlg.calls('onRenderObject').last
+check 'chọn nhiều có đối tượng không còn: chọn phần còn, báo thiếu', model.selection.items == [chair] &&
+                                                                     part == info.merge('selected' => true, 'count' => 1, 'missing' => 1)
+D.render_object_select('pid' => 501, 'pids' => 'xấu')
+check 'danh sách sai kiểu: chỉ chọn đối tượng chính', model.selection.items == [chair] &&
+                                                     dlg.calls('onRenderObject').last == info.merge('selected' => true)
+D.render_object_select('pid' => 501, 'pids' => [501] + (1..600).to_a)
+check 'danh sách quá dài (hơn 500): chỉ chọn đối tượng chính', model.selection.items == [chair]
+
+# --- Chọn hai chiều (0.20.0-beta.34, chọn nhiều từ beta.42): chọn trong SketchUp thì báo khung render pid các đối tượng ngoài cùng.
+model.selection.clear
+check 'SketchUp không chọn gì: danh sách rỗng', RObj.selected_pids(model) == []
 model.selection.add(chair)
-check 'chọn đúng một nhóm / component: pid của nó', RObj.selected_pid(model) == 501
+check 'chọn đúng một nhóm / component: pid của nó', RObj.selected_pids(model) == [501]
 model.selection.add(table)
-check 'chọn nhiều: nil', RObj.selected_pid(model).nil?
+check 'chọn nhiều: đủ pid theo thứ tự chọn', RObj.selected_pids(model) == [501, 502]
 model.selection.clear
 model.selection.add(face)
-check 'chọn mặt rời: nil', RObj.selected_pid(model).nil?
-model.active_path = [table]
-check 'đang sửa bên trong một nhóm, có chọn: pid nhóm ngoài cùng đang mở', RObj.selected_pid(model) == 502
+check 'chọn mặt rời: danh sách rỗng', RObj.selected_pids(model) == []
+model.selection.add(chair)
+check 'chọn mặt rời cùng component: chỉ pid component', RObj.selected_pids(model) == [501]
 model.selection.clear
-check 'đang sửa bên trong một nhóm, không chọn gì: nil', RObj.selected_pid(model).nil?
+model.selection.add(face)
+model.active_path = [table]
+check 'đang sửa bên trong một nhóm, có chọn: pid nhóm ngoài cùng đang mở', RObj.selected_pids(model) == [502]
+model.selection.clear
+check 'đang sửa bên trong một nhóm, không chọn gì: danh sách rỗng', RObj.selected_pids(model) == []
 model.active_path = nil
 
 tracker = Struct.new(:model) { def stop; end }.new(model)
@@ -221,19 +242,23 @@ watcher.onSelectionBulkChange(model.selection)
 check 'SketchUp báo nhiều lần liền: gom một lần gửi (hẹn giờ một lần), chưa gửi ngay', UI.timers.size == 1 &&
                                                                                       dlg.calls('onRenderSelection').empty?
 UI.timers.shift.call
-check 'hết giờ: gửi khung render đúng pid', dlg.calls('onRenderSelection').last == { 'pid' => 501 }
+check 'hết giờ: gửi khung render đúng pid', dlg.calls('onRenderSelection').last == { 'pid' => 501, 'pids' => [501] }
 watcher.onSelectionBulkChange(model.selection)
 UI.timers.shift.call
 check 'lựa chọn không đổi: không gửi lại', dlg.calls('onRenderSelection').size == 1
+model.selection.add(table)
+watcher.onSelectionAdded(model.selection, table)
+UI.timers.shift.call
+check 'thêm một đối tượng vào phần chọn: gửi cả hai', dlg.calls('onRenderSelection').last == { 'pid' => 501, 'pids' => [501, 502] }
 model.selection.clear
 watcher.onSelectionCleared(model.selection)
 UI.timers.shift.call
-check 'bỏ chọn trong SketchUp: gửi pid nil', dlg.calls('onRenderSelection').last == { 'pid' => nil }
+check 'bỏ chọn trong SketchUp: gửi danh sách rỗng', dlg.calls('onRenderSelection').last == { 'pid' => nil, 'pids' => [] }
 D.instance_variable_set(:@render_on, false)
 model.selection.add(table)
 watcher.onSelectionAdded(model.selection, table)
 UI.timers.shift.call if UI.timers.any?
-check 'đã tắt khung Render: không gửi', dlg.calls('onRenderSelection').size == 2
+check 'đã tắt khung Render: không gửi', dlg.calls('onRenderSelection').size == 3
 D.watch_selection
 check 'tắt khung Render: gỡ observer', model.selection.observers.empty?
 D.instance_variable_set(:@render_on, true)

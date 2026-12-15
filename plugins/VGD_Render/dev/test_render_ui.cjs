@@ -1471,6 +1471,86 @@ function revealing(page) {
   check('chọn đèn trong SketchUp: khung render chọn đèn đó, Thuộc tính đèn', selState.lights.selected === lightPid && selState.picked.pid === null &&
         selState.panels.props === 'light' && selState.panels.tab === 'props', JSON.stringify({ lights: selState.lights.selected, panels: selState.panels }));
   await page.evaluate(() => VGD.onRenderSelection({ pid: null }));
+  // ---- Chọn nhiều đối tượng (0.20.0-beta.42), như SketchUp: Ctrl + bấm thêm, Shift + bấm thêm / bớt, Ctrl + Shift + bấm bớt.
+  await page.locator('#rd-pick-model').click();
+  const mbox = await page.locator('#render-canvas').boundingBox();
+  const mspots = await page.evaluate((b) => {
+    const found = [];
+    for (let gy = 1; gy < 32 && found.length < 2; gy++) {
+      for (let gx = 1; gx < 32 && found.length < 2; gx++) {
+        const x = b.x + b.width * gx / 32;
+        const y = b.y + b.height * gy / 32;
+        const info = VGDRender.pickInfo(x, y);
+        const pid = info && info.top === 'render-canvas' && info.first.length ? info.first[0].pid : null;
+        if (typeof pid === 'number' && !found.some((f) => f.pid === pid)) found.push({ x: x, y: y, pid: pid });
+      }
+    }
+    return found;
+  }, mbox);
+  const clickWith = async (spot, keys) => {
+    for (const k of keys) await page.keyboard.down(k);
+    await page.mouse.click(spot.x, spot.y);
+    for (const k of keys.slice().reverse()) await page.keyboard.up(k);
+  };
+  const selPicks = async () => { const s = await state(page); return { list: s.picked.list, pid: s.picked.pid, boxes: s.helpers.boxes, msg: s.picked.note }; };
+  check('chọn nhiều: tìm được hai đối tượng khác nhau trên khung', mspots.length === 2, JSON.stringify(mspots));
+  if (mspots.length === 2) {
+    const [ma, mb] = mspots;
+    await clickWith(ma, []);
+    let mp = await selPicks();
+    check('bấm thường: chọn một đối tượng', JSON.stringify(mp.list) === JSON.stringify([ma.pid]) && mp.pid === ma.pid && mp.boxes === 1, JSON.stringify(mp));
+    const mi0 = await calls(page, 'render_object_info');
+    await clickWith(mb, ['Control']);
+    mp = await selPicks();
+    check('Ctrl + bấm: thêm đối tượng thứ hai, đối tượng chính là cái vừa bấm, hai khung viền, xin thông tin cái mới',
+          JSON.stringify(mp.list) === JSON.stringify([ma.pid, mb.pid]) && mp.pid === mb.pid && mp.boxes === 2 &&
+          (await calls(page, 'render_object_info')) === mi0 + 1, JSON.stringify(mp));
+    check('Thuộc tính ghi số đối tượng đang chọn', (await page.locator('#rd-obj-count').textContent()).includes('2 đối tượng') &&
+          await page.locator('#rd-obj-count').isVisible());
+    await clickWith(mb, ['Control']);
+    mp = await selPicks();
+    check('Ctrl + bấm lại cái đã chọn: vẫn giữ (Ctrl chỉ thêm)', JSON.stringify(mp.list) === JSON.stringify([ma.pid, mb.pid]), JSON.stringify(mp));
+    await clickWith(ma, ['Shift']);
+    mp = await selPicks();
+    check('Shift + bấm cái đã chọn: bỏ ra', JSON.stringify(mp.list) === JSON.stringify([mb.pid]) && mp.pid === mb.pid && mp.boxes === 1, JSON.stringify(mp));
+    await clickWith(ma, ['Shift']);
+    mp = await selPicks();
+    check('Shift + bấm cái chưa chọn: thêm vào', JSON.stringify(mp.list) === JSON.stringify([mb.pid, ma.pid]) && mp.pid === ma.pid, JSON.stringify(mp));
+    await clickWith(ma, ['Control', 'Shift']);
+    mp = await selPicks();
+    check('Ctrl + Shift + bấm: bỏ ra, đối tượng chính về cái còn lại', JSON.stringify(mp.list) === JSON.stringify([mb.pid]) && mp.pid === mb.pid, JSON.stringify(mp));
+    await clickWith(ma, ['Control']);
+    const os0 = await calls(page, 'render_object_select');
+    await page.locator('#rd-obj-select').click();
+    const osel = await last('render_object_select');
+    check('Chọn trong SketchUp: gửi cả danh sách, đối tượng chính', (await calls(page, 'render_object_select')) === os0 + 1 &&
+          JSON.stringify(osel.pids) === JSON.stringify([mb.pid, ma.pid]) && osel.pid === ma.pid, JSON.stringify(osel));
+    await clickWith(mb, []);
+    mp = await selPicks();
+    check('bấm thường khi đang chọn nhiều: còn đúng cái vừa bấm', JSON.stringify(mp.list) === JSON.stringify([mb.pid]) && mp.boxes === 1, JSON.stringify(mp));
+    const mi1 = await calls(page, 'render_object_info');
+    await page.evaluate((p) => VGD.onRenderSelection({ pid: p[0], pids: p }), [ma.pid, mb.pid]);
+    mp = await selPicks();
+    check('SketchUp chọn hai đối tượng: khung render chọn cả hai, hai khung viền', JSON.stringify(mp.list) === JSON.stringify([ma.pid, mb.pid]) &&
+          mp.boxes === 2, JSON.stringify(mp));
+    const mi2 = await calls(page, 'render_object_info');
+    await page.evaluate((p) => VGD.onRenderSelection({ pid: p[0], pids: p }), [ma.pid, mb.pid]);
+    check('SketchUp báo lại cùng danh sách: không làm lại', (await calls(page, 'render_object_info')) === mi2 && mi2 <= mi1 + 1);
+    await page.evaluate((p) => VGD.onRenderSelection({ pid: p, pids: [p, 987654321] }), ma.pid);
+    mp = await selPicks();
+    check('SketchUp chọn có đối tượng không có trong khung: bỏ qua cái đó', JSON.stringify(mp.list) === JSON.stringify([ma.pid]), JSON.stringify(mp));
+    await page.evaluate((p) => VGD.onRenderSelection({ pid: p[0], pids: p }), [ma.pid, lightPid]);
+    mp = await selPicks();
+    check('SketchUp chọn đối tượng lẫn đèn: khung render chọn đối tượng, không chọn đèn', JSON.stringify(mp.list) === JSON.stringify([ma.pid]) &&
+          (await state(page)).lights.selected === null, JSON.stringify(mp));
+    await page.evaluate((p) => VGD.onRenderSelection({ pid: p[0], pids: p }), [ma.pid, mb.pid]);
+    await exportOnce(4096);
+    const mh = await state(page);
+    check('xuất ảnh khi đang chọn nhiều: lúc vẽ không có khung viền nào, xong hiện lại cả hai', mh.out.helpers === 0 && mh.helpers.boxes === 2,
+          JSON.stringify({ out: mh.out.helpers, now: mh.helpers }));
+  }
+  await page.evaluate(() => VGD.onRenderSelection({ pid: null, pids: [] }));
+  check('SketchUp bỏ chọn: khung render bỏ hết', (await state(page)).picked.list.length === 0 && (await state(page)).helpers.boxes === 0);
   await page.locator('#rd-pick-mat').click();
   await page.locator('#rd-tab-post').click();
   await page.locator('#rd-vignette-on').click();
