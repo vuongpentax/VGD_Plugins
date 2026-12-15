@@ -232,6 +232,15 @@
   // Thiết lập theo Scene (từ 0.20.0-beta.51, như D5): mode 'separate' (Lưu riêng từng scene) | 'all' (Áp cho tất cả), lưu
   // trong model; copied: thiết lập vừa Chép; fly: lần bay chuyển cảnh đang chạy; flyOn: công tắc Bay chuyển cảnh (nhớ trên máy).
   Object.assign(views, { mode: 'separate', copied: null, fly: null, flyOn: true });
+  // Ảnh thu nhỏ của góc nhìn / Scene (từ 0.20.0-beta.55, như D5): id -> { url, sig, src }. sig: góc chụp (đổi thì vẽ lại);
+  // src 'auto' vẽ ngầm từ khung render (không hậu kỳ), 'view' chụp khung đang xem khi bay tới nơi (đủ thiết lập). Chỉ trên
+  // máy (không ghi model), bỏ hết khi nhận model mới.
+  const thumbs = new Map();
+  const THUMB_W = 192;
+  const THUMB_H = 108;
+  const THUMB_GAP_MS = 300; // mỗi lần vẽ ngầm một ảnh, cách nhau chừng này để khung xem không giật
+  let thumbLast = 0;
+  let thumbNow = null; // id góc vừa bấm: tới nơi thì chụp khung đang xem
   const FLY_KEY = 'vgd.render.fly';
   const FLY_MS = 1000;
   // Vật liệu (tab Vật liệu, anim/render_materials.js): danh sách vật liệu SketchUp và thiết lập đã lưu trong model (Ruby
@@ -348,6 +357,7 @@
       '<button type="button" id="rd-queue-btn" class="render-toggle" aria-pressed="false" title="Hàng chờ render: thêm việc ở bảng Ảnh / Video rồi xuất lần lượt">Hàng chờ</button>' +
       '</div>' +
       '</div>' +
+      '<div class="rd-split rd-split-h" id="rd-split-bar" role="separator" aria-orientation="horizontal" title="Kéo để đổi chiều cao thanh trên (nút to / nhỏ), bấm đúp về mặc định"></div>' +
       '<div class="rd-body">' +
       '<aside class="rd-left" id="rd-left" aria-label="Góc nhìn và đối tượng">' +
       '<div class="rd-pane" id="rd-pane-views"><span class="rd-sec-title">Góc nhìn</span>' +
@@ -379,6 +389,7 @@
       '</div>' +
       '</div>' +
       '</aside>' +
+      '<div class="rd-split rd-split-v" id="rd-split-left" role="separator" aria-orientation="vertical" title="Kéo để đổi độ rộng cột trái, bấm đúp về mặc định"></div>' +
       '<div class="rd-center">' +
       '<div class="rd-view" id="rd-view">' +
       '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Kéo chuột trái: xoay quanh điểm · Giữ con lăn kéo: dời · Cuộn: tiến / lùi (đang giữ W A S D Q E thì đổi tốc độ) · Chuột phải: nhìn quanh · Bấm đúp: phóng tới vật · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
@@ -494,6 +505,7 @@
       '</div>' +
       '</div>' +
       '</div></div>' +
+      '<div class="rd-split rd-split-v rd-split-lib" id="rd-split-lib" role="separator" aria-orientation="vertical" title="Kéo để đổi độ rộng thư viện, bấm đúp về mặc định"></div>' +
       '</aside>' +
       // Hàng chờ render nổi bên phải khung (như D5): việc đã thêm, chạy lần lượt.
       '<aside class="rd-queue" id="rd-queue" aria-label="Hàng chờ render" hidden>' +
@@ -510,63 +522,13 @@
       '</div>' +
       '</aside>' +
       '</div>' +
-      '<section class="rd-out" id="rd-out" aria-label="Xuất" hidden>' +
-      '<div class="rd-out-cards">' +
-      '<div class="props-card" id="rd-out-card-image"><span class="group-label">Ảnh</span>' +
-      outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
-      outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
-        VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
-      '<p id="rd-out-aspect-for" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-aspect-clear" class="rd-out-shot" title="Bỏ chọn góc nhìn: Tỉ lệ đổi về tỉ lệ chung" hidden>Bỏ chọn góc nhìn</button>' +
-      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, bóng nắng mềm như thật, lâu hơn',
-        VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
-      outSelect('engine', 'Cách vẽ', 'Thường: như khung xem, nhanh. Path tracing: dò tia sáng dội nhiều lần như thật (bóng, phản chiếu, ánh sáng hắt), ' +
-        'chậm, đẹp nhất; không kèm hậu kỳ (AO, tỏa sáng, DOF...), Hủy được giữa chừng', [['raster', 'Thường (nhanh)'], ['path', 'Path tracing (chậm, đẹp nhất)']]) +
-      outSelect('spp', 'Số mẫu', 'Path tracing: mỗi điểm ảnh dò bao nhiêu lần; nhiều thì ít hạt hơn nhưng lâu hơn. ' +
-        'Khi bật Dừng sớm, đây là số mẫu tối đa',
-        VGDRenderOutput.SPP.map((n) => [String(n), n + ' mẫu mỗi điểm ảnh'])) +
-      outSelect('denoise', 'Khử nhiễu', 'Path tracing: làm mịn hạt nhiễu sau khi dò, giữ cạnh vật theo hướng mặt và độ sâu; ' +
-        'Nhẹ giữ chi tiết, Mạnh mịn hơn với ít mẫu (thêm vài giây với ảnh lớn)', [['off', 'Tắt'], ['low', 'Nhẹ'], ['high', 'Mạnh']]) +
-      outSelect('adaptive', 'Dừng sớm', 'Path tracing: chia ảnh thành ô 256 điểm, đo độ hạt từng ô ở 8, 16, 32... mẫu; ô nào đã đủ mịn thì thôi ' +
-        'dò thêm (trời, tường trơn xong sớm, góc tối dò tới số mẫu tối đa). Mịn vừa nhanh nhất, Rất mịn kỹ nhất; Tắt thì ô nào cũng dò đủ số mẫu',
-        [['off', 'Tắt (dò đủ số mẫu)'], ['normal', 'Khi mịn vừa (nhanh)'], ['fine', 'Khi mịn'], ['ultra', 'Khi rất mịn']]) +
-      outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
-      '<p id="rd-out-info" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
-      '<button type="button" id="rd-out-image-q" class="rd-reset" title="Chọn nơi lưu, giữ góc đang xem và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
-      '</div>' +
-      '<div class="props-card" id="rd-out-card-channels"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
-      VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
-      '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
-      '</div>' +
-      '<div class="props-card" id="rd-out-card-pano"><span class="group-label">Ảnh 360°</span>' +
-      '<p id="rd-out-pinfo" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo bảng Ảnh">Xuất ảnh 360°...</button>' +
-      '<button type="button" id="rd-out-pano-q" class="rd-reset" title="Chọn nơi lưu, giữ vị trí máy ảnh và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
-      '</div>' +
-      '<div class="props-card" id="rd-out-card-video"><span class="group-label">Video MP4</span>' +
-      outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự ở cột trái (Góc nhìn)',
-        [['saved', 'Góc nhìn đã lưu'], ['pages', 'Scene SketchUp']]) +
-      outSelect('vsize', 'Cỡ video', 'Cạnh dài của video; tỉ lệ theo mục Tỉ lệ khung của bảng Ảnh', VGDRenderOutput.VIDEO_SIZES.map((v) => [v.id, v.label])) +
-      outSelect('fps', 'Khung / giây', 'Số khung mỗi giây', VGDRenderOutput.FPS.map((n) => [String(n), String(n)])) +
-      outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
-      '<p id="rd-out-vinfo" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
-      '<button type="button" id="rd-out-video-q" class="rd-reset" title="Chọn nơi lưu, giữ các góc bay qua và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
-      '</div>' +
-      '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
-      '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
-      '<progress id="rd-out-bar" class="rd-out-bar" max="1" value="0" hidden></progress>' +
-      '<p id="rd-out-time" class="rd-hint"></p>' +
-      '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
-      '</div>' +
-      '</div>' +
+      '<div class="rd-split rd-split-h" id="rd-split-strip" role="separator" aria-orientation="horizontal" title="Kéo để đổi chiều cao dải góc nhìn, bấm đúp về mặc định" hidden></div>' +
       '<div class="rd-out-strip" id="rd-out-strip" hidden><span class="rd-label">Camera bay qua:</span><ol id="rd-out-timeline" class="rd-out-timeline" aria-label="Thứ tự góc nhìn của video"></ol></div>' +
-      '<p id="rd-out-hint" class="rd-hint">Ảnh lớn được vẽ từng mảnh rồi ghép lại, nên khung xem đứng yên trong lúc xuất.</p>' +
-      '</section>' +
       '</div>' +
+      '<div class="rd-split rd-split-v" id="rd-split-side" role="separator" aria-orientation="vertical" title="Kéo để đổi độ rộng cột phải, bấm đúp về mặc định"></div>' +
       '<aside class="rd-side" id="rd-side" aria-label="Thuộc tính render">' +
       '<div class="tab-row" role="tablist" aria-label="Thuộc tính render">' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-out" data-tab="out" aria-controls="rd-out" hidden>Xuất ảnh</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hiệu ứng</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-props" data-tab="props" aria-controls="rd-pane-props">Thuộc tính</button>' +
@@ -715,11 +677,64 @@
       '</div>' +
       '</div>' +
       '</div>' +
+      '<section class="rd-out rd-pane" id="rd-out" role="tabpanel" aria-labelledby="rd-tab-out" aria-label="Xuất" hidden>' +
+      '<div class="rd-out-cards">' +
+      '<div class="props-card" id="rd-out-card-image"><span class="group-label">Ảnh</span>' +
+      outSelect('size', 'Cỡ ảnh', 'Cạnh dài của ảnh', VGDRenderOutput.SIZES.map((s) => [s.id, s.label + ' (' + s.long + ')'])) +
+      outSelect('aspect', 'Tỉ lệ khung', 'Theo khung: đúng như khung đang xem; tỉ lệ khác thì khung ảnh rộng / hẹp hơn khung xem',
+        VGDRenderOutput.ASPECTS.map((a) => [a.id, a.label])) +
+      '<p id="rd-out-aspect-for" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-aspect-clear" class="rd-out-shot" title="Bỏ chọn góc nhìn: Tỉ lệ đổi về tỉ lệ chung" hidden>Bỏ chọn góc nhìn</button>' +
+      outSelect('samples', 'Khử răng cưa', 'Vẽ nhiều khung lệch nhau chút ít rồi cộng trung bình: cạnh mịn hơn, bóng nắng mềm như thật, lâu hơn',
+        VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
+      outSelect('engine', 'Cách vẽ', 'Thường: như khung xem, nhanh. Path tracing: dò tia sáng dội nhiều lần như thật (bóng, phản chiếu, ánh sáng hắt), ' +
+        'chậm, đẹp nhất; không kèm hậu kỳ (AO, tỏa sáng, DOF...), Hủy được giữa chừng', [['raster', 'Thường (nhanh)'], ['path', 'Path tracing (chậm, đẹp nhất)']]) +
+      outSelect('spp', 'Số mẫu', 'Path tracing: mỗi điểm ảnh dò bao nhiêu lần; nhiều thì ít hạt hơn nhưng lâu hơn. ' +
+        'Khi bật Dừng sớm, đây là số mẫu tối đa',
+        VGDRenderOutput.SPP.map((n) => [String(n), n + ' mẫu mỗi điểm ảnh'])) +
+      outSelect('denoise', 'Khử nhiễu', 'Path tracing: làm mịn hạt nhiễu sau khi dò, giữ cạnh vật theo hướng mặt và độ sâu; ' +
+        'Nhẹ giữ chi tiết, Mạnh mịn hơn với ít mẫu (thêm vài giây với ảnh lớn)', [['off', 'Tắt'], ['low', 'Nhẹ'], ['high', 'Mạnh']]) +
+      outSelect('adaptive', 'Dừng sớm', 'Path tracing: chia ảnh thành ô 256 điểm, đo độ hạt từng ô ở 8, 16, 32... mẫu; ô nào đã đủ mịn thì thôi ' +
+        'dò thêm (trời, tường trơn xong sớm, góc tối dò tới số mẫu tối đa). Mịn vừa nhanh nhất, Rất mịn kỹ nhất; Tắt thì ô nào cũng dò đủ số mẫu',
+        [['off', 'Tắt (dò đủ số mẫu)'], ['normal', 'Khi mịn vừa (nhanh)'], ['fine', 'Khi mịn'], ['ultra', 'Khi rất mịn']]) +
+      outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
+      '<p id="rd-out-info" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
+      '<button type="button" id="rd-out-image-q" class="rd-reset" title="Chọn nơi lưu, giữ góc đang xem và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-channels"><span class="group-label">Ảnh kênh (để hậu kỳ)</span>' +
+      VGDRenderOutput.CHANNELS.map((c) => envSwitch('rd-out-ch-' + c.id, c.label, c.tip)).join('') +
+      '<p class="rd-hint">Lưu PNG cạnh ảnh chính, cùng cỡ, tên thêm đuôi (-do-sau, -vat-lieu, -doi-tuong, -ao).</p>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-pano"><span class="group-label">Ảnh 360°</span>' +
+      '<p id="rd-out-pinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-pano" class="rd-reset" title="Ảnh toàn cảnh quanh vị trí máy ảnh, cỡ và định dạng theo bảng Ảnh">Xuất ảnh 360°...</button>' +
+      '<button type="button" id="rd-out-pano-q" class="rd-reset" title="Chọn nơi lưu, giữ vị trí máy ảnh và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-card-video"><span class="group-label">Video MP4</span>' +
+      outSelect('source', 'Bay qua', 'Camera bay lần lượt qua các góc này theo thứ tự ở cột trái (Góc nhìn)',
+        [['saved', 'Góc nhìn đã lưu'], ['pages', 'Scene SketchUp']]) +
+      outSelect('vsize', 'Cỡ video', 'Cạnh dài của video; tỉ lệ theo mục Tỉ lệ khung của bảng Ảnh', VGDRenderOutput.VIDEO_SIZES.map((v) => [v.id, v.label])) +
+      outSelect('fps', 'Khung / giây', 'Số khung mỗi giây', VGDRenderOutput.FPS.map((n) => [String(n), String(n)])) +
+      outSelect('seconds', 'Giây mỗi đoạn', 'Thời gian bay từ một góc tới góc kế', VGDRenderOutput.SECONDS.map((n) => [String(n), n + ' giây'])) +
+      '<p id="rd-out-vinfo" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-video" class="rd-reset" title="Chọn nơi lưu rồi dựng video từng khung (khử răng cưa theo mục ở trên)">Xuất video MP4...</button>' +
+      '<button type="button" id="rd-out-video-q" class="rd-reset" title="Chọn nơi lưu, giữ các góc bay qua và thiết lập này để xuất sau trong Hàng chờ">Thêm vào hàng chờ...</button>' +
+      '</div>' +
+      '<div class="props-card" id="rd-out-run" hidden><span class="group-label">Đang xuất</span>' +
+      '<p id="rd-out-progress" class="rd-hint" role="status"></p>' +
+      '<progress id="rd-out-bar" class="rd-out-bar" max="1" value="0" hidden></progress>' +
+      '<p id="rd-out-time" class="rd-hint"></p>' +
+      '<button type="button" id="rd-out-cancel" class="rd-reset">Hủy</button>' +
+      '</div>' +
+      '</div>' +
+      '<p id="rd-out-hint" class="rd-hint">Ảnh lớn được vẽ từng mảnh rồi ghép lại, nên khung xem đứng yên trong lúc xuất.</p>' +
+      '</section>' +
       '</aside>' +
       '</div>';
     container.appendChild(stage);
     ['render-canvas', 'render-loading', 'render-loading-text', 'render-loading-bar', 'render-loading-time', 'render-loading-cancel', 'render-reload', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
-      'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
+      'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-tab-out', 'rd-split-left', 'rd-split-side', 'rd-split-bar', 'rd-split-strip', 'rd-split-lib', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
       'rd-mode-image', 'rd-mode-video', 'rd-pick-mat', 'rd-pick-model', 'rd-pop-camera', 'rd-pop-display', 'rd-pop-nav', 'rd-hdri-lib',
       'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-props-object', 'rd-obj-hint', 'rd-obj-edit', 'rd-obj-name', 'rd-obj-info',
       'rd-obj-select', 'rd-obj-msg', 'rd-obj-count', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
@@ -819,6 +834,13 @@
       hooks.objectSelect({ pid: picked.pid, pids: picked.list.slice() });
     });
     el['rd-tab-props'].addEventListener('click', () => setTab('props'));
+    el['rd-tab-out'].addEventListener('click', () => setTab('out'));
+    el['rd-pane-out'] = el['rd-out']; // tab Xuất (từ 0.20.0-beta.55) là bảng xuất
+    bindSplit('rd-split-left', 'left', 'x', 1);
+    bindSplit('rd-split-side', 'side', 'x', -1);
+    bindSplit('rd-split-bar', 'bar', 'y', 1);
+    bindSplit('rd-split-strip', 'strip', 'y', -1);
+    bindSplit('rd-split-lib', 'lib', 'x', 1);
     stage.querySelectorAll('#rd-quality button').forEach((btn) => btn.addEventListener('click', () => applyQuality(btn.dataset.quality)));
     el['rd-view-add'].addEventListener('click', addView);
     el['rd-look-separate'].addEventListener('click', () => setSceneMode(views.mode === 'separate' ? 'all' : 'separate'));
@@ -1075,6 +1097,7 @@
       input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
     });
     const panels = readJson(PANEL_KEY) || {};
+    Object.keys(SIZE_LIMITS).forEach((key) => setSize(key, panels.sizes && Number.isFinite(panels.sizes[key]) ? panels.sizes[key] : SIZE_LIMITS[key][2]));
     ['stats', 'side', 'left', 'ov'].forEach((name) => setPanel(name, panels[name] !== false));
     setTab(TABS.indexOf(panels.tab) >= 0 ? panels.tab : 'env');
     setLib(null);
@@ -1118,6 +1141,8 @@
       el['rd-ov-right'].hidden = !on;
       if (!on && openPop && openPop !== 'menu') setPop(null);
     }
+    if (name === 'side') sideForced = false; // người dùng tự bật / tắt cột phải
+    syncSplits();
     const panels = readJson(PANEL_KEY) || {};
     panels[name] = on;
     writeJson(PANEL_KEY, panels);
@@ -1126,7 +1151,14 @@
   }
 
   // Cột phải như D5: Môi trường, Hiệu ứng, Thuộc tính (tự mở khi chọn vật liệu, đèn, vùng rải).
-  const TABS = ['env', 'post', 'props'];
+  const TABS = ['env', 'post', 'props', 'out']; // out: tab Xuất, chỉ có khi đang ở chế độ Ảnh / Video
+  let sideForced = false; // cột phải đang ẩn thì chế độ Ảnh / Video tạm hiện nó, thoát thì ẩn lại
+  let lastTab = 'env'; // tab trước khi vào tab Xuất
+  // Cỡ các thanh kéo được (từ 0.20.0-beta.55, như thanh tray): [nhỏ nhất, lớn nhất, mặc định] px. left / side / lib: rộng cột
+  // trái, cột phải, thư viện; bar: cao thanh trên (nút to theo); strip: cao dải góc nhìn của Video. Nhớ trong PANEL_KEY.sizes.
+  const SIZE_LIMITS = { left: [160, 480, 220], side: [220, 520, 260], bar: [30, 64, 36], strip: [64, 260, 104], lib: [240, 600, 310] };
+  const VIEW_MIN = 320; // khung render luôn còn ít nhất chừng này khi kéo cột trái / phải
+  const sizes = {};
   const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env], #rd-pop-camera input[data-env]';
   let openPop = null; // menu hay bảng nổi đang mở: 'menu', 'camera', 'display', 'nav'
   let libCat = 'mats'; // danh mục thư viện (nhớ khi đóng)
@@ -1141,14 +1173,18 @@
   }
 
   function setTab(name) {
-    const tab = TABS.indexOf(name) >= 0 ? name : 'env';
+    let tab = TABS.indexOf(name) >= 0 ? name : 'env';
+    if (tab === 'out' && !outMode) tab = lastTab;
     TABS.forEach((id) => {
       el['rd-tab-' + id].setAttribute('aria-selected', id === tab ? 'true' : 'false');
       el['rd-pane-' + id].hidden = id !== tab;
     });
-    const panels = readJson(PANEL_KEY) || {};
-    panels.tab = tab;
-    writeJson(PANEL_KEY, panels);
+    if (tab !== 'out') { // tab Xuất không nhớ cho lần mở sau
+      lastTab = tab;
+      const panels = readJson(PANEL_KEY) || {};
+      panels.tab = tab;
+      writeJson(PANEL_KEY, panels);
+    }
     renderLights();
     if (el['rd-side'].hidden) return;
     if (tab === 'props' && propsKind === 'mat' && !mats.loaded && hooks.requestMaterials) hooks.requestMaterials();
@@ -1211,19 +1247,88 @@
     renderLights();
   }
 
-  // Chế độ Ảnh / Video (nút bên phải thanh trên): bảng xuất hiện dưới khung render. null: tắt.
+  // Chế độ Ảnh / Video (nút bên phải thanh trên). Từ 0.20.0-beta.55 như D5 2.9: thiết lập xuất là tab Xuất ảnh / Xuất video
+  // ở cột phải (khung render không bị đẩy lên), Video thêm dải góc nhìn dưới khung. null: tắt, về tab trước đó.
   function setOutMode(mode) {
+    const was = outMode;
     outMode = mode;
-    el['rd-out'].hidden = !mode;
+    el['rd-tab-out'].hidden = !mode;
+    el['rd-tab-out'].textContent = mode === 'video' ? 'Xuất video' : 'Xuất ảnh';
+    if (mode) {
+      if (el['rd-side'].hidden) {
+        el['rd-side'].hidden = false;
+        sideForced = true;
+      }
+      if (!was || currentTab() !== 'out') setTab('out');
+    } else {
+      if (currentTab() === 'out' || !el['rd-out'].hidden) setTab(lastTab);
+      if (sideForced) el['rd-side'].hidden = true;
+      sideForced = false;
+    }
     el['rd-mode-image'].setAttribute('aria-pressed', mode === 'image' ? 'true' : 'false');
     el['rd-mode-video'].setAttribute('aria-pressed', mode === 'video' ? 'true' : 'false');
     el['rd-out-card-channels'].hidden = mode !== 'image';
     el['rd-out-card-pano'].hidden = mode !== 'image';
     el['rd-out-card-video'].hidden = mode !== 'video';
     el['rd-out-strip'].hidden = mode !== 'video';
+    syncSplits();
     if (mode) askViews(); // video bay qua các góc nhìn
     if (mode) renderOut();
     if (mode === 'image' && outSettings().engine === 'path') scheduleWarmPath();
+  }
+
+  // Mép kéo chỉ hiện cạnh thanh đang hiện.
+  function syncSplits() {
+    el['rd-split-left'].hidden = el['rd-left'].hidden;
+    el['rd-split-side'].hidden = el['rd-side'].hidden;
+    el['rd-split-strip'].hidden = el['rd-out-strip'].hidden;
+  }
+
+  // Đặt cỡ một thanh (giới hạn theo SIZE_LIMITS; cột trái + cột phải chừa khung render ít nhất VIEW_MIN).
+  function setSize(key, value) {
+    const lim = SIZE_LIMITS[key];
+    let max = lim[1];
+    if (key === 'left' || key === 'side') {
+      const other = key === 'left' ? 'side' : 'left';
+      const free = stage.clientWidth - (sizes[other] || SIZE_LIMITS[other][2]) - VIEW_MIN;
+      if (stage.clientWidth > 0) max = Math.max(lim[0], Math.min(max, free));
+    }
+    sizes[key] = Math.round(Math.min(max, Math.max(lim[0], Number(value) || lim[2])));
+    stage.style.setProperty('--rd-' + key + '-size', sizes[key] + 'px');
+  }
+
+  function saveSizes() {
+    const panels = readJson(PANEL_KEY) || {};
+    panels.sizes = Object.assign({}, sizes);
+    writeJson(PANEL_KEY, panels);
+  }
+
+  // Kéo mép (chuột trái) đổi cỡ, bấm đúp về mặc định. sign: kéo theo chiều dương làm thanh lớn (+1) hay nhỏ (-1).
+  function bindSplit(id, key, axis, sign) {
+    const handle = el[id];
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      handle.classList.add('rd-dragging');
+      const start = axis === 'x' ? event.clientX : event.clientY;
+      const base = sizes[key];
+      const move = (e) => setSize(key, base + sign * ((axis === 'x' ? e.clientX : e.clientY) - start));
+      const up = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('pointercancel', up);
+        handle.classList.remove('rd-dragging');
+        saveSizes();
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+    });
+    handle.addEventListener('dblclick', () => {
+      setSize(key, SIZE_LIMITS[key][2]);
+      saveSizes();
+    });
   }
 
   // Bấm lên khung: chọn vật liệu (như ống hút màu) hay chọn đối tượng (hiện dấu đèn, bấm để chọn đèn).
@@ -1390,6 +1495,7 @@
     useLook(view.look);
     moveTo(view.eye, view.target, view.fov, view.two_point);
     selectView(view.id);
+    thumbNow = view.id;
   }
 
   // Lưu riêng từng scene: dùng thiết lập của Scene vừa bấm (chỉ trên khung xem, không ghi model). Scene chưa có thiết lập
@@ -1482,6 +1588,7 @@
     useLook(page.look);
     moveTo(page.camera.eye, page.camera.target, verticalFov(page.camera, camera.aspect), null);
     selectView(page.id);
+    thumbNow = page.id;
   }
 
   function button(text, title, onClick, cls) {
@@ -1539,9 +1646,103 @@
     return li;
   }
 
+  // Ô ảnh thu nhỏ của góc / Scene id (chưa có ảnh: ô trống cùng cỡ). data-thumb để thay ảnh tại chỗ khi vẽ xong.
+  function thumbEl(id) {
+    const t = thumbs.get(id);
+    let node;
+    if (t) {
+      node = document.createElement('img');
+      node.src = t.url;
+      node.alt = '';
+      node.width = THUMB_W;
+      node.height = THUMB_H;
+    } else node = document.createElement('span');
+    node.className = t ? 'rd-thumb' : 'rd-thumb rd-thumb-empty';
+    node.dataset.thumb = id;
+    return node;
+  }
+
+  // Góc chụp ảnh thu nhỏ (16:9) của góc đã lưu hay Scene có camera; null: không có camera.
+  function thumbPose(item) {
+    if (item.camera) return { eye: item.camera.eye, target: item.camera.target, fov: verticalFov(item.camera, THUMB_W / THUMB_H) };
+    if (item.eye && item.target) return { eye: item.eye, target: item.target, fov: item.fov };
+    return null;
+  }
+
+  function thumbSig(pose) {
+    return JSON.stringify([pose.eye, pose.target, pose.fov]);
+  }
+
+  // Cắt phần giữa 16:9 của khung vẽ, thu về THUMB_W × THUMB_H (JPEG). Gọi ngay sau khi vẽ, cùng lượt chạy.
+  function grabThumb() {
+    const src = renderer.domElement;
+    const w = src.width;
+    const h = src.height;
+    if (!w || !h) return null;
+    const cw = Math.min(w, h * THUMB_W / THUMB_H);
+    const ch = cw * THUMB_H / THUMB_W;
+    const c = document.createElement('canvas');
+    c.width = THUMB_W;
+    c.height = THUMB_H;
+    c.getContext('2d').drawImage(src, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, THUMB_W, THUMB_H);
+    return c.toDataURL('image/jpeg', 0.75);
+  }
+
+  function setThumb(id, url, sig, src) {
+    thumbs.set(id, { url: url, sig: sig, src: src });
+    document.querySelectorAll('[data-thumb]').forEach((node) => {
+      if (node.dataset.thumb === id) node.replaceWith(thumbEl(id));
+    });
+  }
+
+  // Vẽ ngầm một ảnh thu nhỏ còn thiếu hoặc đã cũ (góc đổi) bằng camera riêng lên khung vẽ; khung xem vẽ lại ngay sau trong
+  // cùng lượt nên không thấy chớp. true: đã vẽ.
+  function makeThumb(now) {
+    if (!modelRoot || out.job || out.rendering || views.fly || now - thumbLast < THUMB_GAP_MS) return false;
+    const list = views.saved.concat(views.pages);
+    for (let i = 0; i < list.length; i++) {
+      const pose = thumbPose(list[i]);
+      if (!pose) continue;
+      const sig = thumbSig(pose);
+      const t = thumbs.get(list[i].id);
+      if (t && t.sig === sig) continue;
+      thumbLast = now;
+      const w = renderer.domElement.width;
+      const h = renderer.domElement.height;
+      const cam = camera.clone();
+      cam.aspect = w / h;
+      const cropH = Math.min(h, w * THUMB_H / THUMB_W); // phần giữa 16:9 đúng góc nhìn của Scene
+      cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(pose.fov) / 2) * h / cropH));
+      cam.clearViewOffset();
+      cam.up.set(0, 1, 0);
+      cam.position.fromArray(pose.eye);
+      cam.lookAt(new THREE.Vector3().fromArray(pose.target));
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      renderer.render(scene, cam);
+      const url = grabThumb();
+      if (url) setThumb(list[i].id, url, sig, 'auto');
+      return true;
+    }
+    return false;
+  }
+
+  // Vừa bấm góc / Scene và đã tới nơi: chụp khung đang xem (đủ hậu kỳ, thiết lập của Scene) làm ảnh thu nhỏ.
+  function captureThumb() {
+    const id = thumbNow;
+    if (!id || views.fly) return;
+    thumbNow = null;
+    const item = VGDRenderViews.find(views.saved, id) || VGDRenderViews.find(views.pages, id);
+    const pose = item && thumbPose(item);
+    if (!pose) return;
+    const url = grabThumb();
+    if (url) setThumb(id, url, thumbSig(pose), 'view');
+  }
+
   // Nút tên của một Scene, có dấu chấm khi Scene giữ thiết lập riêng (Lưu riêng từng scene).
   function itemName(item, title, onClick) {
     const btn = button(item.name, title, onClick, 'rd-item-name');
+    btn.prepend(thumbEl(item.id));
     if (separate() && item.look) {
       const dot = document.createElement('span');
       dot.className = 'rd-look-dot';
@@ -2837,11 +3038,13 @@
 
   // Dải góc nhìn của chế độ Video: các góc camera bay qua theo thứ tự (góc đã lưu hoặc Scene có camera); bấm để nhảy tới.
   function renderTimeline(s) {
-    const items = s.source === 'pages' ? views.pages.filter((p) => p.camera).map((p) => [p.name, () => goToPage(p)]) :
-      views.saved.map((v) => [v.name, () => goToView(v)]);
+    const items = s.source === 'pages' ? views.pages.filter((p) => p.camera).map((p) => [p.name, () => goToPage(p), p.id]) :
+      views.saved.map((v) => [v.name, () => goToView(v), v.id]);
     el['rd-out-timeline'].replaceChildren(...items.map((item) => {
       const li = document.createElement('li');
-      li.appendChild(button(item[0], 'Nhảy tới góc này', item[1], 'rd-out-shot'));
+      const btn = button(item[0], 'Nhảy tới góc này', item[1], 'rd-out-shot');
+      btn.prepend(thumbEl(item[2]));
+      li.appendChild(btn);
       return li;
     }));
   }
@@ -6070,6 +6273,7 @@
     disposeModel(cacheResources(resolved.cache));
     meshCache = resolved.cache;
     modelRoot = root;
+    thumbs.clear(); // model mới: vẽ lại ảnh thu nhỏ
     prepareMaterials(modelRoot);
     collectScatter(modelRoot);
     const inst = buildInstances(modelRoot);
@@ -6375,11 +6579,13 @@
       syncMove.pending = false; // vừa dừng quay: vẽ lại đủ chất lượng
       dirty = true;
     }
+    if (active && !dirty && !syncMove.pending && makeThumb(now)) dirty = true; // vẽ lại khung xem ngay sau ảnh thu nhỏ
     if (!active || !dirty) return;
     dirty = false;
     const light = !syncMove.off && now < syncMove.until;
     if (light) syncMove.pending = true;
     draw(light);
+    if (!light && thumbNow) captureThumb();
     if (!light && envSettings().autoexp.on && measureExposure()) dirty = true; // còn chỉnh: vẽ lại khung sau
     fps.frames++;
     if (statsStale) {
@@ -6877,12 +7083,14 @@
         exposure: renderer.toneMappingExposure,
         autoexp: { on: envSettings().autoexp.on, ev: autoExp.ev, measured: autoExp.measured, target: AUTO_TARGET, range: AUTO_RANGE },
         panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden, left: !el['rd-left'].hidden,
-          ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode },
+          ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode,
+          sizes: Object.assign({}, sizes) },
         quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
           shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
         views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point, aspect: v.aspect, look: v.look })),
           active: views.active, pending: views.pending, editing: views.editing, mode: views.mode, fly: !!views.fly, flyOn: views.flyOn,
-          copied: !!views.copied, scene: !!env.scene, frame: !!env.frame },
+          copied: !!views.copied, scene: !!env.scene, frame: !!env.frame,
+          thumbs: Object.fromEntries(Array.from(thumbs, (e) => [e[0], e[1].src])) },
         materials: materialsDebug(),
         picked: { pid: picked.pid, list: picked.list.slice(), name: picked.info ? picked.info.name : null, error: picked.error, note: picked.note,
           box: primaryBox() },
