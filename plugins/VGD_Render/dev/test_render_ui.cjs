@@ -2102,7 +2102,8 @@ function revealing(page) {
     return { mean: sum / (d.length / 4), seam: n ? seam / n : 0, inner: n ? inner / n : 0 };
   }, b64);
   await page.evaluate(() => { window.__bars = []; window.__barTimer = setInterval(() => { const b = document.getElementById('rd-out-bar');
-    if (b && !b.hidden) window.__bars.push(b.value); }, 50); });
+    const p = document.getElementById('rd-out-progress'); // chỉ khâu path tracing (khâu ghi file sau đó tính lại từ 0)
+    if (b && !b.hidden && p && /^Path tracing/.test(p.textContent)) window.__bars.push(b.value); }, 50); });
   await page.evaluate(() => VGDRender.setPathTest({ spp: 32, long: 1024, adaptive: 'off' }));
   const full32 = await exportOnce(4096);
   await page.evaluate(() => { window.__bars = []; VGDRender.setPathTest({ spp: 32, long: 1024 }); });
