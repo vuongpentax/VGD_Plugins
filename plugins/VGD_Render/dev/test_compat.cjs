@@ -20,6 +20,7 @@ same('../anim/render_views.js', 'js');
 same('../anim/render_quality.js', 'js');
 same('../anim/render_materials.js', 'js');
 same('../anim/render_env.js', 'js');
+same('../anim/render_look.js', 'js');
 same('../anim/render_lights.js', 'js');
 same('../anim/render_output.js', 'js');
 same('../anim/render_scatter.js', 'js');

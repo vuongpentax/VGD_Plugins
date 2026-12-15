@@ -6823,7 +6823,7 @@
   var IMAGE_CHUNK = 2000000; // ký tự mỗi lần gửi ảnh vật liệu lên Ruby
   var renderEnv = null; // môi trường Ruby gửi (onRenderEnv) trước khi khung render dựng xong
   var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
-  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_lights.js', '../anim/render_output.js', '../anim/render_scatter.js', 'render_camera.js', 'render.js'];
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_look.js', '../anim/render_lights.js', '../anim/render_output.js', '../anim/render_scatter.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6864,6 +6864,8 @@
           requestViews: function () { send('render_views', {}); },
           saveViews: function (views) { send('render_views_save', { views: views }); },
           savePageAspect: function (data) { send('render_page_aspect', data); },
+          savePageLook: function (data) { send('render_page_look', data); },
+          saveSceneMode: function (mode) { send('render_scene_mode', { mode: mode }); },
           requestMaterials: function () { send('render_materials', {}); },
           saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); },
           writebackMaterial: function (key, seq) { send('render_material_writeback', { key: key, seq: seq }); },
@@ -6957,7 +6959,7 @@
     if (window.VGDRender) window.VGDRender.onLive(renderLive);
   };
   window.VGD.onRenderViews = function (data) {
-    renderViews = { pages: data.pages, saved: data.saved }; // lời báo chỉ hiện một lần, không nhớ
+    renderViews = { pages: data.pages, saved: data.saved, mode: data.mode }; // lời báo chỉ hiện một lần, không nhớ
     if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onViews(data);
   };
   window.VGD.onRenderImage = function (data) { if (window.VGDRender) window.VGDRender.onImage(data); };

@@ -181,8 +181,8 @@ check('video: đường bay qua các góc, đầu và cuối đúng góc, chậm
   const p = O.videoPath([a, null, b, c], 2, 30);
   assert.strictEqual(p.duration, 4);
   assert.strictEqual(p.frames, 121);
-  assert.deepStrictEqual(p.at(0), { eye: [0, 0, 0], target: [0, 0, -1], fov: 40 });
-  assert.deepStrictEqual(p.at(120), { eye: [10, 0, 10], target: [10, 0, 9], fov: 60 });
+  assert.deepStrictEqual(p.at(0), { eye: [0, 0, 0], target: [0, 0, -1], fov: 40, seg: 0, u: 0 }); // seg, u: đoạn đang bay (từ 0.20.0-beta.51)
+  assert.deepStrictEqual(p.at(120), { eye: [10, 0, 10], target: [10, 0, 9], fov: 60, seg: 1, u: 1 });
   assert.deepStrictEqual(p.at(60).eye, [10, 0, 0]); // giữa video: đúng góc thứ hai
   const mid = p.at(30); // giữa đoạn đầu
   assert.ok(Math.abs(mid.eye[0] - 5) < 1e-9 && Math.abs(mid.fov - 50) < 1e-9);

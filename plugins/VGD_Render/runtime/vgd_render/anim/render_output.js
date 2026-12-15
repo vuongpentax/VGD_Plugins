@@ -172,7 +172,8 @@
       var u = ease(t - k);
       var a = list[k];
       var b = list[k + 1];
-      return { eye: mix(a.eye, b.eye, u), target: mix(a.target, b.target, u), fov: a.fov + (b.fov - a.fov) * u };
+      // seg, u: đang bay đoạn seg (từ góc seg tới góc seg + 1), được u (0..1); video trộn thiết lập hai Scene theo đó.
+      return { eye: mix(a.eye, b.eye, u), target: mix(a.target, b.target, u), fov: a.fov + (b.fov - a.fov) * u, seg: k, u: u };
     }
     return { duration: duration, frames: frames, at: at };
   }
