@@ -244,6 +244,12 @@ function revealing(page) {
   check('giữ con lăn kéo: dời camera, không đổi hướng nhìn', dist(cam1.position, cam0.position) > 0.05 &&
         Math.abs(nav1.yaw - nav0.yaw) < 1e-9 && Math.abs(nav1.pitch - nav0.pitch) < 1e-9);
   cam0 = cam1;
+  await page.waitForTimeout(1000); // chờ dấu tốc độ (nếu có) tự ẩn
+  await page.evaluate(() => {
+    const badge = document.getElementById('rd-speed-badge');
+    window.__fovBadge = false;
+    new MutationObserver(() => { if (!badge.hidden) window.__fovBadge = true; }).observe(badge, { attributes: true });
+  });
   await page.keyboard.down('Alt');
   await page.mouse.wheel(0, -120);
   await page.keyboard.up('Alt');
@@ -255,6 +261,8 @@ function revealing(page) {
   await page.keyboard.up('Alt');
   await page.waitForTimeout(50);
   check('Alt + cuộn xuống: mở rộng góc lại', Math.abs((await state(page)).camera.fov - cam0.fov) < 0.01);
+  check('Alt + cuộn: không hiện dấu Tốc độ (chỉ hiện khi tốc độ đổi)', !(await page.evaluate(() => window.__fovBadge)) &&
+        await page.locator('#rd-speed-badge').isHidden());
   cam0 = (await state(page)).camera;
   const speed0 = (await state(page)).nav.speed;
   // Dấu tốc độ tự ẩn sau 0,9 s; máy CI vẽ một khung có thể lâu hơn thế, nên ghi lại lúc dấu hiện thay vì đọc sau.
@@ -741,6 +749,8 @@ function revealing(page) {
   if (skySpot) await page.mouse.dblclick(skySpot.x, skySpot.y);
   await page.waitForTimeout(100);
   check('bấm đúp chỗ trống: camera đứng yên', !!skySpot && dist((await state(page)).camera.position, camSky.position) < 1e-9);
+  // Camera đang sát một đối tượng: Vừa khung lại để các phần sau thấy cả model.
+  await page.locator('#render-fit').click();
 
   // ---- Chọn đối tượng SketchUp (0.20.0-beta.31): công cụ Chọn đối tượng, bấm lên nhóm / component ngoài cùng.
   const lastObj = (name) => page.evaluate((n) => { const c = window.__calls.filter((x) => x.name === n).pop(); return c ? JSON.parse(c.args[0]) : null; }, name);
