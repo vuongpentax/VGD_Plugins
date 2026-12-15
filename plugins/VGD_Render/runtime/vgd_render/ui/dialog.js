@@ -6975,7 +6975,7 @@
   window.VGD.onRenderScatterResult = function (data) { if (window.VGDRender) window.VGDRender.onScatterResult(data); };
   window.VGD.onRenderScatterSaved = function (data) { if (window.VGDRender) window.VGDRender.onScatterSaved(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
-  ['Out', 'OutAck', 'OutDone', 'OutFailed', 'Mp4Ready', 'Mp4Ack', 'Mp4Progress', 'Mp4Done', 'Mp4Failed', 'QueuePick', 'Queue', 'Object', 'Selection', 'Favorites'].forEach(function (name) {
+  ['Out', 'OutAck', 'OutDone', 'OutFailed', 'Mp4Ready', 'Mp4Ack', 'Mp4Progress', 'Mp4Done', 'Mp4Failed', 'QueuePick', 'Queue', 'Object', 'Selection', 'Favorites', 'ModelSwitch'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };
   });
 

@@ -33,6 +33,7 @@ module VGD
         render_out_discard
         flush_render_queue
         stop_live
+        unwatch_models
         @dlg.close if @dlg
         @dlg = nil
       end
@@ -138,8 +139,9 @@ module VGD
         callback('render_favorites_save') { |json| save_favorites(JSON.parse(json)) }
         callback('render_queue_save') { |json| save_render_queue(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
-        @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live }
+        @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live; unwatch_models }
         @dlg.show
+        watch_models
       end
 
       def callback(name, &block)
@@ -279,6 +281,8 @@ module VGD
       # Giao diện báo bật / tắt chế độ Render. Theo dõi model vẫn chạy khi tắt (để biết phần đổi), chỉ không gửi.
       def render_mode(on)
         @render_on = on ? true : false
+        # Đã mở file khác lúc đang ở Sơ đồ: model trong khung render là của file cũ, đọc lại cả model mới.
+        return send_render_model(true) if @render_on && @tracker && !@tracker.model.equal?(Sketchup.active_model)
         watch_view
         watch_selection
         live_changed if @render_on && @tracker && @tracker.changes.any?
@@ -1150,7 +1154,47 @@ module VGD
       # Hàng chờ giữ lại khi đóng cửa sổ (render_queue.rb). Giao diện gửi cả hàng chờ mỗi lần đổi; đang chạy thì chỉ giữ
       # trong bộ nhớ (không mở thao tác model giữa lúc xuất), xong lượt chạy hoặc đóng cửa sổ thì ghi vào model.
       def push_render_queue
-        send_js('onRenderQueue', 'items' => RenderQueue.read(Sketchup.active_model))
+        @queue_model = Sketchup.active_model
+        send_js('onRenderQueue', 'items' => RenderQueue.read(@queue_model))
+      end
+
+      # Mở file .skp khác khi cửa sổ đang mở (0.20.0-beta.43). Hàng chờ thuộc từng model, nên khi model đang mở đổi thì
+      # bỏ thay đổi chưa ghi của file cũ (file cũ đã đóng, không ghi được nữa), gửi giao diện hàng chờ của file mới
+      # (giao diện dừng lượt đang chạy) và, đang ở Render, đọc lại cả model mới.
+      SWITCH_DELAY = 0.2 # giây: SketchUp báo cả mở file lẫn chuyển model cho một lần mở
+
+      def watch_models
+        return if @model_watcher
+        @model_watcher = LiveSync::ModelSwitchWatcher.new(method(:model_switched))
+        Sketchup.add_observer(@model_watcher)
+      end
+
+      def unwatch_models
+        Sketchup.remove_observer(@model_watcher) if @model_watcher
+      rescue StandardError
+        nil
+      ensure
+        @model_watcher = nil
+        stop_timer(:@switch_timer)
+      end
+
+      def model_switched
+        return if @switch_timer
+        @switch_timer = UI.start_timer(SWITCH_DELAY, false) do
+          @switch_timer = nil
+          check_model_switch
+        end
+      end
+
+      def check_model_switch
+        return unless @dlg
+        return model_switched if @render_busy # đang gửi model: chờ gửi xong rồi xét lại
+        model = Sketchup.active_model
+        return if model.nil? || model.equal?(@queue_model)
+        @queue_model = model
+        @render_queue_dirty = false
+        send_js('onRenderModelSwitch', 'items' => RenderQueue.read(model))
+        send_render_model(true) if @render_on && @tracker
       end
 
       def save_render_queue(data)

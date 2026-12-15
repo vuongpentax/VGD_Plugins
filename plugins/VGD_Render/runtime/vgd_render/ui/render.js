@@ -2629,6 +2629,23 @@
     renderQueue();
   }
 
+  // SketchUp mở file .skp khác khi cửa sổ đang mở (từ 0.20.0-beta.43): hàng chờ thuộc model, thay bằng hàng chờ của file
+  // mới. Không gửi hàng chờ cũ đi lưu (Ruby sẽ ghi nhầm vào file mới); đang xuất thì dừng (model trong khung sắp đổi).
+  function onModelSwitch(data) {
+    const had = queue.items.length;
+    const stopped = !!out.job;
+    queue.loaded = false;
+    queue.picking = null;
+    if (stopped) cancelOut('');
+    stopQueue();
+    Object.assign(queue, { items: [], saved: null, ran: [] });
+    onQueue({ items: data && data.items });
+    if (stopped || had || queue.items.length) {
+      setMsg((stopped ? 'Đã dừng xuất. ' : '') + 'SketchUp vừa mở file khác: hàng chờ là của file đó (' + queue.items.length + ' việc).');
+    }
+    renderOut();
+  }
+
   // Ruby đã chọn xong nơi lưu (hoặc người dùng bỏ).
   function outReady(data) {
     const job = out.job;
@@ -5431,6 +5448,7 @@
     onOutAck: outAck,
     onQueuePick: queuePicked,
     onQueue: onQueue,
+    onModelSwitch: onModelSwitch,
     onSelection: onSelection,
     onFavorites: onFavorites,
     // Video ghép bằng ffmpeg đi kèm: Ruby sẵn sàng, đã ghi một khung, đang ghép, xong, lỗi.
