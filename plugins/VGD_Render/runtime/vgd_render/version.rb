@@ -1,6 +1,6 @@
 # encoding: UTF-8
 module VGD
   module Render
-    VERSION = '0.20.0-beta.53'.freeze unless const_defined?(:VERSION, false)
+    VERSION = '0.20.0-beta.54'.freeze unless const_defined?(:VERSION, false)
   end
 end
