@@ -47,9 +47,14 @@
   // SPP: số mẫu mỗi điểm ảnh của path tracing (càng nhiều càng ít hạt, thời gian tăng theo).
   var ENGINES = ['raster', 'path'];
   var SPP = [64, 128, 256, 512, 1024];
+  // Khử nhiễu ảnh path tracing (0.20.0-beta.44): lọc à-trous dựa theo ảnh dẫn (pháp tuyến, độ sâu) nên giữ cạnh vật.
+  // Mỗi lượt bước nhảy gấp đôi (lọc rộng dần mà không tốn thêm), ngưỡng màu giảm một nửa (lượt sau chỉ làm mịn chỗ
+  // màu đã gần nhau, không nhòe chi tiết). Nhẹ 3 lượt (tầm ~14 điểm ảnh), Mạnh 5 lượt (tầm ~62 điểm ảnh).
+  var DENOISE = ['off', 'low', 'high'];
+  var DENOISE_LEVELS = { low: { passes: 3, color: 0.2 }, high: { passes: 5, color: 0.4 } };
   var PATH_TILE = 512; // cạnh tối đa mỗi phần path tracing vẽ trong một lượt (nhường giữa các phần, không treo máy)
   var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [], vsize: '1080', fps: 30, seconds: 4, source: 'saved',
-    engine: 'raster', spp: 256 };
+    engine: 'raster', spp: 256, denoise: 'low' };
   var TILE = 2048; // cạnh mảnh vẽ mỗi lần (vừa bộ nhớ đồ họa của máy yếu)
   var MARGIN = 32; // phần vẽ thêm quanh mảnh rồi bỏ đi, để hiệu ứng hậu kỳ (AO, tỏa sáng...) không lộ đường nối
 
@@ -73,8 +78,19 @@
       seconds: SECONDS.indexOf(src.seconds) >= 0 ? src.seconds : DEFAULTS.seconds,
       source: SOURCES.indexOf(src.source) >= 0 ? src.source : DEFAULTS.source,
       engine: ENGINES.indexOf(src.engine) >= 0 ? src.engine : DEFAULTS.engine,
-      spp: SPP.indexOf(src.spp) >= 0 ? src.spp : DEFAULTS.spp
+      spp: SPP.indexOf(src.spp) >= 0 ? src.spp : DEFAULTS.spp,
+      denoise: DENOISE.indexOf(src.denoise) >= 0 ? src.denoise : DEFAULTS.denoise
     };
+  }
+
+  // Các lượt lọc khử nhiễu theo mức: step (điểm ảnh giữa hai mẫu lọc), color (ngưỡng khác màu, trên màu đã nén về 0..1),
+  // normal (mũ độ lệch pháp tuyến: lớn thì giữ cạnh gấp gắt hơn), depth (độ lệch sâu tương đối cho phép mỗi bước).
+  function denoisePasses(level) {
+    if (level === 'off') return [];
+    var cfg = DENOISE_LEVELS[level] || DENOISE_LEVELS[DEFAULTS.denoise];
+    var list = [];
+    for (var i = 0; i < cfg.passes; i++) list.push({ step: 1 << i, color: cfg.color / (1 << i), normal: 32, depth: 0.05 });
+    return list;
   }
 
   // Cỡ ảnh (điểm ảnh) theo thiết lập và cỡ khung đang xem (frameW × frameH, dùng khi tỉ lệ = Theo khung).
@@ -253,7 +269,7 @@
   }
 
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
-    SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
+    SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DENOISE: DENOISE, denoisePasses: denoisePasses, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
     normalize: normalize, dimensions: dimensions, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
     videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
     queueLabel: queueLabel, queueNext: queueNext, queueSummary: queueSummary };

@@ -126,7 +126,7 @@
   // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
   const OUT_KEY = 'vgd.render.output';
   const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
-  const OUT_SELECTS = ['size', 'aspect', 'samples', 'engine', 'spp', 'format', 'source', 'vsize', 'fps', 'seconds'];
+  const OUT_SELECTS = ['size', 'aspect', 'samples', 'engine', 'spp', 'denoise', 'format', 'source', 'vsize', 'fps', 'seconds'];
   const OUT_NUMBERS = ['samples', 'spp', 'fps', 'seconds'];
   const out = { job: null, rendering: false, last: null, tile: 0, helpers: null };
   // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
@@ -428,6 +428,8 @@
         'chậm, đẹp nhất; không kèm hậu kỳ (AO, tỏa sáng, DOF...), Hủy được giữa chừng', [['raster', 'Thường (nhanh)'], ['path', 'Path tracing (chậm, đẹp nhất)']]) +
       outSelect('spp', 'Số mẫu', 'Path tracing: mỗi điểm ảnh dò bao nhiêu lần; nhiều thì ít hạt hơn nhưng lâu hơn',
         VGDRenderOutput.SPP.map((n) => [String(n), n + ' mẫu mỗi điểm ảnh'])) +
+      outSelect('denoise', 'Khử nhiễu', 'Path tracing: làm mịn hạt nhiễu sau khi dò, giữ cạnh vật theo hướng mặt và độ sâu; ' +
+        'Nhẹ giữ chi tiết, Mạnh mịn hơn với ít mẫu (thêm vài giây với ảnh lớn)', [['off', 'Tắt'], ['low', 'Nhẹ'], ['high', 'Mạnh']]) +
       outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
       '<p id="rd-out-info" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
@@ -615,7 +617,7 @@
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-strip', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
-      'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-format', 'rd-out-info', 'rd-out-image',
+      'rd-out-size', 'rd-out-aspect', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
       'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-out-image-q', 'rd-out-pano-q', 'rd-out-video-q',
       'rd-queue-btn', 'rd-queue', 'rd-queue-close', 'rd-queue-list', 'rd-queue-empty', 'rd-queue-status', 'rd-queue-run', 'rd-queue-stop', 'rd-queue-clear', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
@@ -2351,6 +2353,7 @@
     });
     const path = s.engine === 'path';
     el['rd-out-spp'].disabled = busy || !path; // số mẫu chỉ của path tracing
+    el['rd-out-denoise'].disabled = busy || !path;
     el['rd-out-samples'].disabled = busy || path; // path tracing tự lệch tia trong điểm ảnh, không cộng khung
     VGDRenderOutput.CHANNELS.forEach((c) => {
       el['rd-out-ch-' + c.id].setAttribute('aria-checked', s.channels.indexOf(c.id) >= 0 ? 'true' : 'false');
@@ -2359,7 +2362,8 @@
     const d = outSize();
     const n = VGDRenderOutput.tiles(d.width, d.height, outTile()).length;
     el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') +
-      (path ? ', vẽ bằng path tracing ' + s.spp + ' mẫu (lâu, Hủy được giữa chừng)' : '') +
+      (path ? ', vẽ bằng path tracing ' + s.spp + ' mẫu' + (s.denoise !== 'off' ? ', khử nhiễu ' + (s.denoise === 'high' ? 'Mạnh' : 'Nhẹ') : '') +
+        ' (lâu, Hủy được giữa chừng)' : '') +
       (s.channels.length ? ', kèm ' + s.channels.length + ' ảnh kênh' : '') + '.';
     el['rd-out-image'].disabled = busy || !modelRoot;
     const v = videoSize();
@@ -2863,7 +2867,7 @@
   // chính các tia tính. pathTest: hook kiểm thử (số mẫu, cạnh dài ảnh thu nhỏ cho máy CI vẽ bằng CPU).
   const PATH_SLICE = 60;
   const PATH_BOUNCES = 6;
-  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null };
+  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null };
   // Khối lập phương → ảnh trải (equirect, số thực) theo đúng quy ước hướng của thư viện (equirectUvToDirection); tự làm vì
   // bộ đổi sẵn của thư viện gọi một đoạn shader three.js r187 không còn.
   const PATH_EQUIRECT_FRAGMENT = [
@@ -3000,6 +3004,164 @@
     return { scene: ps, meshes: meshes, lights: lightCount };
   }
 
+  // ---- Khử nhiễu path tracing (từ 0.20.0-beta.44): lọc à-trous có dẫn hướng (kiểu SVGF, không có phương sai theo thời gian).
+  // Vẽ thêm một lượt "dẫn hướng" (hướng mặt + độ sâu theo máy ảnh) của cảnh phụ, rồi mỗi lượt lọc lấy trung bình 5 × 5 điểm
+  // cách nhau step điểm ảnh (1, 2, 4...), chỉ trộn điểm cùng mặt phẳng, cùng độ sâu và màu gần nhau, nên cạnh vật và đường
+  // nét vẫn giữ. Lọc trên ảnh số thực trước tông màu, rồi đưa lên khung vẽ qua đúng bộ chép của thư viện (cùng tông màu).
+  const DN_GUIDE_VERTEX = [
+    'varying vec3 vNormal;',
+    'varying float vDepth;',
+    'void main() {',
+    '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+    '  vNormal = normalMatrix * normal;',
+    '  vDepth = -mv.z;',
+    '  gl_Position = projectionMatrix * mv;',
+    '}'
+  ].join('\n');
+  const DN_GUIDE_FRAGMENT = [
+    'varying vec3 vNormal;',
+    'varying float vDepth;',
+    'void main() {',
+    '  vec3 n = length(vNormal) > 1e-6 ? normalize(vNormal) : vec3(0.0, 0.0, 1.0);',
+    '  if (!gl_FrontFacing) n = -n;',
+    '  gl_FragColor = vec4(n, vDepth);',
+    '}'
+  ].join('\n');
+  const DN_ATROUS_FRAGMENT = [
+    'uniform sampler2D tColor;',
+    'uniform sampler2D tGuide;',
+    'uniform vec2 texel;',
+    'uniform float stride;',
+    'uniform float cPhi;',
+    'uniform float nPhi;',
+    'uniform float zPhi;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vec4 c0 = texture2D(tColor, vUv);',
+    '  vec4 g0 = texture2D(tGuide, vUv);',
+    '  bool bg0 = g0.w <= 0.0;',
+    '  vec3 t0 = c0.rgb / (1.0 + c0.rgb);',
+    '  float h[5];',
+    '  h[0] = 0.0625; h[1] = 0.25; h[2] = 0.375; h[3] = 0.25; h[4] = 0.0625;',
+    '  vec3 sum = vec3(0.0);',
+    '  float wsum = 0.0;',
+    '  for (int y = 0; y < 5; y++) {',
+    '    for (int x = 0; x < 5; x++) {',
+    '      vec2 uv = vUv + vec2(float(x - 2), float(y - 2)) * stride * texel;',
+    '      if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;',
+    '      vec4 c = texture2D(tColor, uv);',
+    '      vec4 g = texture2D(tGuide, uv);',
+    '      bool bg = g.w <= 0.0;',
+    '      if (bg != bg0) continue;',
+    '      float wn = 1.0;',
+    '      float wz = 1.0;',
+    '      if (!bg0) {',
+    '        wn = pow(max(dot(g0.xyz, g.xyz), 0.0), nPhi);',
+    '        wz = exp(-abs(g0.w - g.w) / (zPhi * g0.w * stride));',
+    '      }',
+    '      vec3 d = c.rgb / (1.0 + c.rgb) - t0;',
+    '      float wc = exp(-dot(d, d) / (cPhi * cPhi));',
+    '      float w = h[x] * h[y] * wn * wz * wc;',
+    '      sum += c.rgb * w;',
+    '      wsum += w;',
+    '    }',
+    '  }',
+    '  gl_FragColor = vec4(wsum > 0.0 ? sum / wsum : c0.rgb, c0.a);',
+    '}'
+  ].join('\n');
+
+  function denoiseKit() {
+    if (!pathCtx.dn) {
+      const opts = { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };
+      const guideMat = new THREE.ShaderMaterial({ vertexShader: DN_GUIDE_VERTEX, fragmentShader: DN_GUIDE_FRAGMENT, side: THREE.DoubleSide });
+      const atrous = new THREE.ShaderMaterial({
+        vertexShader: PANO_VERTEX, fragmentShader: DN_ATROUS_FRAGMENT, depthTest: false, depthWrite: false,
+        uniforms: { tColor: { value: null }, tGuide: { value: null }, texel: { value: new THREE.Vector2() }, stride: { value: 1 },
+          cPhi: { value: 0.2 }, nPhi: { value: 32 }, zPhi: { value: 0.05 } }
+      });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), atrous);
+      quad.frustumCulled = false;
+      const flat = new THREE.Scene();
+      flat.add(quad);
+      pathCtx.dn = {
+        guide: new THREE.WebGLRenderTarget(1, 1, Object.assign({}, opts, { depthBuffer: true })),
+        ping: [new THREE.WebGLRenderTarget(1, 1, opts), new THREE.WebGLRenderTarget(1, 1, opts)],
+        guideMat: guideMat, atrous: atrous, flat: flat, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+      };
+    }
+    return pathCtx.dn;
+  }
+
+  // Thả bộ đệm số thực của bộ khử nhiễu (mảnh 2048 tốn vài trăm MB bộ nhớ card đồ họa); giữ shader để lần sau dùng lại.
+  function releaseDenoise() {
+    const dn = pathCtx.dn;
+    if (!dn) return;
+    dn.guide.setSize(1, 1);
+    dn.ping.forEach((rt) => rt.setSize(1, 1));
+  }
+
+  // Khử nhiễu mảnh vừa dò xong rồi vẽ lại lên khung vẽ. passes: VGDRenderOutput.denoisePasses. measure: đọc lại lượt dẫn
+  // hướng để đếm tỉ lệ điểm ảnh có vật (kiểm thử). Trả { ms, guide }.
+  function denoiseTile(tracer, ps, passes, measure) {
+    const t0 = performance.now();
+    const dn = denoiseKit();
+    const src = tracer.target;
+    const w = src.width;
+    const h = src.height;
+    [dn.guide].concat(dn.ping).forEach((rt) => { if (rt.width !== w || rt.height !== h) rt.setSize(w, h); });
+    const keep = { target: renderer.getRenderTarget(), autoClear: renderer.autoClear, alpha: renderer.getClearAlpha(),
+      color: renderer.getClearColor(new THREE.Color()), bg: ps.background, override: ps.overrideMaterial };
+    let guide = null;
+    try {
+      ps.background = null;
+      ps.overrideMaterial = dn.guideMat;
+      renderer.setClearColor(new THREE.Color(0, 0, 0), 0);
+      renderer.autoClear = true;
+      renderer.setRenderTarget(dn.guide);
+      renderer.clear();
+      renderer.render(ps, camera);
+      if (measure) {
+        const px = new Float32Array(w * h * 4);
+        renderer.readRenderTargetPixels(dn.guide, 0, 0, w, h, px);
+        let hit = 0;
+        for (let k = 3; k < px.length; k += 4) if (px[k] > 0) hit++;
+        guide = hit / (w * h);
+      }
+      const u = dn.atrous.uniforms;
+      u.tGuide.value = dn.guide.texture;
+      u.texel.value.set(1 / w, 1 / h);
+      let input = src.texture;
+      passes.forEach((p, k) => {
+        const rt = dn.ping[k % 2];
+        u.tColor.value = input;
+        u.stride.value = p.step;
+        u.cPhi.value = p.color;
+        u.nPhi.value = p.normal;
+        u.zPhi.value = p.depth;
+        renderer.setRenderTarget(rt);
+        renderer.render(dn.flat, dn.cam);
+        input = rt.texture;
+      });
+      renderer.setRenderTarget(null);
+      const quad = tracer._quad; // bộ chép lên khung vẽ của thư viện (tông màu, hệ màu như ảnh dò)
+      const map = quad.material.map;
+      quad.material.map = input;
+      quad.material.opacity = 1;
+      renderer.autoClear = false;
+      quad.render(renderer);
+      quad.material.map = map;
+    } finally {
+      ps.background = keep.bg;
+      ps.overrideMaterial = keep.override;
+      renderer.setClearColor(keep.color, keep.alpha);
+      renderer.autoClear = keep.autoClear;
+      renderer.setRenderTarget(keep.target);
+    }
+    const probe = new Uint8Array(4);
+    renderer.getContext().readPixels(0, 0, 1, 1, renderer.getContext().RGBA, renderer.getContext().UNSIGNED_BYTE, probe); // chờ vẽ xong để đo
+    return { ms: performance.now() - t0, guide: guide };
+  }
+
   // Vẽ ảnh job.width × job.height bằng path tracing; trả Promise canvas. info: điền số mẫu, số mesh, thời gian dựng.
   function renderPathImage(job, info) {
     const test = pathCtx.test || {};
@@ -3020,7 +3182,12 @@
     let i = 0;
     let started = false;
     let minSamples = Infinity;
+    const level = VGDRenderOutput.DENOISE.indexOf(job.settings.denoise) >= 0 ? job.settings.denoise : 'low';
+    const passes = VGDRenderOutput.denoisePasses(level);
+    let denoiseMs = 0;
+    let guide = null;
     const finish = () => {
+      if (passes.length) releaseDenoise();
       if (tracer) {
         try { tracer.setScene(new THREE.Scene(), camera); } catch (e) { /* bỏ qua: chỉ để thả cảnh phụ */ }
       }
@@ -3046,7 +3213,9 @@
           } else if (i >= n) {
             finish();
             out.last = { kind: job.kind, channel: null, engine: 'path', spp: spp, width: W, height: H, tiles: n, samples: minSamples === Infinity ? 0 : minSamples,
-              meshes: built.meshes, lights: built.lights, buildMs: buildMs, bounces: PATH_BOUNCES, ms: Math.round(performance.now() - ses.started) };
+              meshes: built.meshes, lights: built.lights, buildMs: buildMs, bounces: PATH_BOUNCES, denoise: level, denoised: passes.length,
+              denoiseMs: Math.round(denoiseMs), ms: Math.round(performance.now() - ses.started) };
+            if (guide !== null) out.last.guide = guide;
             if (info) Object.assign(info, out.last);
             resolve(ses.canvas);
             return;
@@ -3068,6 +3237,11 @@
               gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong để đo thời gian thật
             }
             if (tracer.samples >= spp) {
+              if (passes.length) {
+                const r = denoiseTile(tracer, built.scene, passes, !!job.measureGuide);
+                denoiseMs += r.ms;
+                if (r.guide !== null) guide = guide === null ? r.guide : Math.min(guide, r.guide);
+              }
               const px = new Uint8Array(t.w * t.h * 4);
               gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
               const image = ses.ctx.createImageData(t.w, t.h);
@@ -5483,9 +5657,12 @@
     // Path tracing (kiểm thử): { spp, long } đặt số mẫu / cạnh dài ảnh thu nhỏ cho lần xuất sau; null bỏ.
     setPathTest: function (cfg) { pathCtx.test = cfg || null; },
     // Vẽ thử path tracing w × h với spp mẫu (không lưu file): số mẫu, số màu, số mesh / đèn của cảnh phụ, thời gian.
-    pathTest: function (w, h, spp) {
+    // denoise ('off' / 'low' / 'high', bỏ trống = theo ô Khử nhiễu): thêm rough (độ lởm chởm, chênh sáng trung bình giữa hai
+    // điểm ảnh kề), mean (độ sáng trung bình 0-255), guide (tỉ lệ điểm ảnh có vật trong lượt dẫn hướng).
+    pathTest: function (w, h, spp, denoise) {
       const info = {};
-      const job = { kind: 'image', width: w, height: h, settings: Object.assign(outSettings(), { spp: spp }), cancelled: false };
+      const settings = Object.assign(outSettings(), { spp: spp }, denoise ? { denoise: denoise } : {});
+      const job = { kind: 'image', width: w, height: h, settings: settings, cancelled: false, measureGuide: true };
       const saved = pathCtx.test;
       pathCtx.test = null;
       return renderPathImage(job, info).then((canvas) => {
@@ -5493,7 +5670,18 @@
         const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
         const set = new Set();
         for (let k = 0; k < d.length; k += 4 * 7) set.add((d[k] >> 3) << 10 | (d[k + 1] >> 3) << 5 | (d[k + 2] >> 3));
-        return Object.assign(info, { ok: true, colors: set.size });
+        const luma = (k) => 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2];
+        let sum = 0;
+        let rough = 0;
+        let pairs = 0;
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            const k = (y * canvas.width + x) * 4;
+            sum += luma(k);
+            if (x > 0) { rough += Math.abs(luma(k) - luma(k - 4)); pairs++; }
+          }
+        }
+        return Object.assign(info, { ok: true, colors: set.size, mean: sum / (canvas.width * canvas.height), rough: pairs ? rough / pairs : 0 });
       }, (error) => {
         pathCtx.test = saved;
         return { ok: false, error: String(error && error.message || error) };
