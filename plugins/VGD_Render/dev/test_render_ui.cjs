@@ -887,13 +887,19 @@ function revealing(page) {
   await drag('#rd-split-left', -2000, 0);
   check('kéo ngược quá xa: cột trái dừng ở cỡ nhỏ nhất (160)', (await sizes()).left === 160);
   // Mở cửa sổ lần sau (cùng máy): cỡ đã kéo được dùng lại.
-  const page2 = await page.context().newPage();
-  await page2.addInitScript(() => { window.sketchup = new Proxy({}, { get: () => () => {} }); });
-  await page2.setViewportSize({ width: 1200, height: 780 });
+  // Trang mở bằng browser.newPage không mở thêm trang cùng ngữ cảnh được: ngữ cảnh mới, chép localStorage sang.
+  const stored = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)));
+  const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 780 } });
+  const page2 = await ctx2.newPage();
+  await page2.addInitScript((data) => {
+    window.sketchup = new Proxy({}, { get: () => () => {} });
+    const items = JSON.parse(data);
+    Object.keys(items).forEach((key) => localStorage.setItem(key, items[key]));
+  }, stored);
   await page2.goto(dialog);
   await page2.waitForFunction(() => VGD.__render().state !== null);
   const sz2 = await page2.evaluate(() => VGD.__render().state.panels.sizes);
-  await page2.close();
+  await ctx2.close();
   check('mở lại cửa sổ: cột trái, cột phải giữ cỡ đã kéo', sz2.left === 160 && sz2.side === sz1.side, JSON.stringify(sz2));
   await page.locator('#rd-split-left').dblclick();
   await page.locator('#rd-split-side').dblclick();
