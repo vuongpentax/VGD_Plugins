@@ -3029,7 +3029,9 @@
     let sum = 0;
     for (let i = 0; i < px.length; i += 4) sum += Math.log(0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]) + 1e-4);
     autoExp.measured = Math.exp(sum / (px.length / 4));
-    const step = THREE.MathUtils.clamp(Math.log2(AUTO_TARGET / autoExp.measured), -1, 1) * AUTO_RATE;
+    // Đích nhân 2^(ô Phơi sáng): ô Phơi sáng là bù trừ thêm, nên Tự phơi sáng không kéo ngược mức bù đó.
+    const target = AUTO_TARGET * Math.pow(2, nav.state.exposure);
+    const step = THREE.MathUtils.clamp(Math.log2(target / autoExp.measured), -1, 1) * AUTO_RATE;
     if (Math.abs(step) < 0.03) return false;
     const ev = THREE.MathUtils.clamp(autoExp.ev + step, -AUTO_RANGE, AUTO_RANGE);
     if (ev === autoExp.ev) return false;
