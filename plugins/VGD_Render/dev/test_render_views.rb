@@ -162,6 +162,46 @@ check 'lưu lỗi: gửi lại bản trong model kèm lời báo lỗi, hết b�
                                                                  out[0]['saved'].map { |v| v['id'] } == ['v1'] && !D.busy?
 model.define_singleton_method(:set_attribute, real)
 
+# --- 0.20.0-beta.45: tỉ lệ khung hình riêng từng góc nhìn (như D5: vào Scene canh camera để xuất). Góc nhìn đã lưu giữ
+# tỉ lệ trong danh sách; Scene SketchUp giữ trong thuộc tính của chính Scene (mục VGD_Render, khóa aspect).
+check 'tỉ lệ: góc nhìn đã lưu giữ tỉ lệ hợp lệ, bỏ tỉ lệ lạ, góc cũ không có tỉ lệ',
+      RV.clean([good.merge('aspect' => '9:16')])[0]['aspect'] == '9:16' &&
+      !RV.clean([good.merge('aspect' => '5:4')])[0].key?('aspect') && !RV.clean([good])[0].key?('aspect')
+scenes = model.pages.to_a
+scenes[0].set_attribute('VGD_Render', 'aspect', '4:3')
+scenes[1].set_attribute('VGD_Render', 'aspect', 'lạ')
+pg = RV.pages(model)
+check 'tỉ lệ Scene: đọc từ thuộc tính của Scene, giá trị lạ thì nil', pg[0]['aspect'] == '4:3' && pg[1]['aspect'].nil?
+model.operations.clear
+RV.set_page_aspect(model, 'su-1', 'Chỉ đổi tag', '1:1')
+check 'đặt tỉ lệ Scene: ghi vào Scene trong một thao tác (Ctrl+Z được), không đổi camera',
+      scenes[1].get_attribute('VGD_Render', 'aspect') == '1:1' &&
+      model.operations == [[:start, 'VGD Render: tỉ lệ khung hình'], [:commit]] && !scenes[1].use_camera?
+RV.set_page_aspect(model, 'su-1', 'Chỉ đổi tag', nil)
+check 'bỏ tỉ lệ Scene (theo cài đặt chung): xóa thuộc tính', scenes[1].get_attribute('VGD_Render', 'aspect').nil?
+refused = [['su-1', 'Tên khác', '1:1'], ['su-9', 'Chỉ đổi tag', '1:1'], ['x', 'Chỉ đổi tag', '1:1'],
+           ['su-1', 'Chỉ đổi tag', '7:3']].map do |args|
+  begin
+    RV.set_page_aspect(model, *args)
+    false
+  rescue ArgumentError
+    true
+  end
+end
+check 'đặt tỉ lệ Scene: từ chối Scene đã đổi tên / không còn / id sai / tỉ lệ lạ, không ghi gì',
+      refused.all? && scenes[1].get_attribute('VGD_Render', 'aspect').nil?
+
+dlg.sent.clear
+D.save_page_aspect('id' => 'su-0', 'name' => 'Phòng khách', 'aspect' => '1:1')
+out = dlg.calls('onRenderViews')
+check 'Dialog: lưu tỉ lệ Scene rồi gửi lại danh sách kèm lời báo', out.size == 1 && out[0]['pages'][0]['aspect'] == '1:1' &&
+                                                                 out[0]['message'].include?('Ctrl+Z') && !D.busy?
+dlg.sent.clear
+D.save_page_aspect('id' => 'su-0', 'name' => 'Đã đổi tên', 'aspect' => '9:16')
+out = dlg.calls('onRenderViews')
+check 'Dialog: Scene đã đổi thì báo lỗi, gửi lại bản trong model', out.size == 1 && out[0]['error'].to_s.include?('Scene') &&
+                                                               out[0]['pages'][0]['aspect'] == '1:1'
+
 tracker = D.instance_variable_get(:@tracker)
 watcher = model.pages.observers.first
 check 'theo dõi Scene: gắn một observer vào danh sách Scene', model.pages.observers.size == 1 && tracker

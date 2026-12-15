@@ -326,6 +326,7 @@ module Sketchup
 
   # Scene (trang) của SketchUp: tên, có lưu camera không, camera.
   class Page
+    include Attributes
     attr_accessor :name, :camera
 
     def initialize(name, camera = Camera.new, use_camera: true)

@@ -1368,6 +1368,66 @@ function revealing(page) {
   od = (await state(page)).out;
   check('tỉ lệ 1:1: 1920 × 1920', od.size.width === 1920 && od.size.height === 1920);
   await page.locator('#rd-out-aspect').selectOption('frame');
+  // ---- Tỉ lệ khung hình theo từng góc nhìn (0.20.0-beta.45, như D5): chọn góc nhìn / Scene ở cột trái thì ô Tỉ lệ lưu theo
+  // góc đó, khung xem hiện khung tỉ lệ, ảnh xuất đúng phần trong khung.
+  const aspPage = { id: 'su-0', name: 'Phòng khách', aspect: '9:16',
+    camera: { eye: [4, 1.5, 4], target: [0, 1, 0], up: [0, 1, 0], fov: 40, perspective: true, fov_is_height: true } };
+  const aspSaved = [{ id: 'v1', name: 'Góc 1', eye: [4, 1.5, 4], target: [0, 1, 0], fov: 45, two_point: false }];
+  await page.evaluate((d) => VGD.onRenderViews({ pages: [d.p], saved: d.s }), { p: aspPage, s: aspSaved });
+  check('chưa chọn góc nhìn: tỉ lệ chung, không có khung tỉ lệ, không có nút Bỏ chọn',
+        await page.locator('#rd-frame').isHidden() && await page.locator('#rd-out-aspect-clear').isHidden() &&
+        (await page.locator('#rd-out-aspect-for').textContent()).includes('chung'));
+  await page.locator('#rd-saved .rd-item-name').first().click();
+  check('chọn góc đã lưu: đánh dấu đang chọn, ô Tỉ lệ ghi theo góc nhìn đó',
+        (await page.locator('#rd-saved .rd-item').first().getAttribute('aria-current')) === 'true' &&
+        (await state(page)).views.active === 'v1' && (await page.locator('#rd-out-aspect-for').textContent()).includes('Góc 1') &&
+        await page.locator('#rd-out-aspect-clear').isVisible());
+  await page.locator('#rd-out-aspect').selectOption('1:1');
+  const aspSave = await lastSave();
+  check('đổi Tỉ lệ khi đang chọn góc nhìn: gửi Ruby lưu vào góc đó, tỉ lệ chung giữ Theo khung',
+        aspSave && aspSave[0].id === 'v1' && aspSave[0].aspect === '1:1' &&
+        JSON.parse(await page.evaluate(() => localStorage.getItem('vgd.render.output'))).aspect === 'frame');
+  await page.evaluate((d) => VGD.onRenderViews({ pages: [d.p], saved: d.s, message: 'Đã lưu' }), { p: aspPage, s: aspSave });
+  const aspBox = async (sel) => page.locator(sel).boundingBox();
+  let fb = await aspBox('#rd-frame');
+  let vb = await aspBox('#rd-view');
+  od = (await state(page)).out;
+  check('góc 1:1: ảnh 1920 × 1920, khung vuông giữa khung xem, cao bằng khung xem',
+        od.size.width === 1920 && od.size.height === 1920 && (await page.locator('#rd-out-aspect').inputValue()) === '1:1' &&
+        fb && Math.abs(fb.width - fb.height) <= 2 && Math.abs(fb.height - vb.height) <= 2 &&
+        Math.abs((fb.x - vb.x) - (vb.x + vb.width - fb.x - fb.width)) <= 2, JSON.stringify({ fb, vb }));
+  await page.locator('#rd-pages .rd-item-name').first().click();
+  od = (await state(page)).out;
+  check('chọn Scene có tỉ lệ 9:16: ô Tỉ lệ đổi theo, ảnh 1080 × 1920',
+        (await page.locator('#rd-out-aspect').inputValue()) === '9:16' && od.size.width === 1080 && od.size.height === 1920 &&
+        (await state(page)).views.active === 'su-0');
+  await page.locator('#rd-out-aspect').selectOption('16:9');
+  const pa = await page.evaluate(() => {
+    const c = window.__calls.filter((x) => x.name === 'render_page_aspect').pop();
+    return c ? JSON.parse(c.args[0]) : null;
+  });
+  fb = await aspBox('#rd-frame');
+  check('đổi Tỉ lệ khi chọn Scene: gửi Ruby lưu theo Scene (id, tên, tỉ lệ); khung 16:9 rộng bằng khung xem, cắt trên dưới',
+        pa && pa.id === 'su-0' && pa.name === 'Phòng khách' && pa.aspect === '16:9' &&
+        Math.abs(fb.width - vb.width) <= 2 && Math.abs(fb.width / fb.height - 16 / 9) < 0.02, JSON.stringify({ pa, fb, vb }));
+  await page.evaluate(() => { window.__out = []; VGDRender.setOutTile(0); });
+  const aspBegins = await calls(page, 'render_out_begin');
+  await page.locator('#rd-out-image').click();
+  await page.waitForFunction((n) => window.__calls.filter((c) => c.name === 'render_out_begin').length > n, aspBegins);
+  await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png', name: 'asp.png' }));
+  await page.waitForFunction(() => !VGDRender.debug().out.busy, null, { timeout: 240000 });
+  const aspLast = (await state(page)).out.last;
+  check('xuất khi chọn Scene 16:9: ảnh 1920 × 1080 đúng phần trong khung (cả bề ngang khung xem, cắt trên dưới)',
+        aspLast.width === 1920 && aspLast.height === 1080 && aspLast.fit && aspLast.fit.w === 1 && aspLast.fit.y > 0.05 &&
+        Math.abs(aspLast.fit.h - (vb.width / vb.height) / (16 / 9)) < 0.01, JSON.stringify(aspLast));
+  await page.locator('#rd-out-aspect-clear').click();
+  check('Bỏ chọn góc nhìn: về tỉ lệ chung Theo khung, hết khung tỉ lệ, hết đánh dấu',
+        (await page.locator('#rd-out-aspect').inputValue()) === 'frame' && await page.locator('#rd-frame').isHidden() &&
+        (await page.locator('#rd-pages .rd-item[aria-current="true"]').count()) === 0 && (await state(page)).views.active === null);
+  await page.locator('#rd-saved .rd-item-name').first().click();
+  await page.evaluate(() => VGD.onRenderViews({ pages: [], saved: [] }));
+  check('góc đang chọn bị xóa: tự bỏ chọn, về tỉ lệ chung', (await state(page)).views.active === null &&
+        (await page.locator('#rd-out-aspect').inputValue()) === 'frame');
   // Một lần xuất: tile = cạnh mảnh (hook kiểm thử), Ruby giả chọn nơi lưu rồi trả lời từng đoạn.
   const exportOnce = async (tile, format) => {
     await page.evaluate((t) => { window.__out = []; VGDRender.setOutTile(t); }, tile);

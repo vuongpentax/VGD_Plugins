@@ -216,5 +216,15 @@ check('hàng chờ render: tên việc, việc kế tiếp, tóm tắt khi xong'
   assert.strictEqual(O.queueSummary([{ status: 'error' }]), 'Hàng chờ xong: 1 việc lỗi.');
 });
 
+// 0.20.0-beta.45: khung tỉ lệ trên khung xem (như D5), tính theo phần của khung xem; ảnh xuất đúng phần trong khung.
+check('khung tỉ lệ: hẹp hơn khung xem thì cắt hai bên, rộng hơn thì cắt trên dưới, Theo khung thì cả khung', () => {
+  const near = (a, b) => Object.keys(b).every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+  assert.ok(near(O.frameFit('1:1', 1600, 900), { x: 0.21875, y: 0, w: 0.5625, h: 1 }));
+  assert.ok(near(O.frameFit('16:9', 1000, 1000), { x: 0, y: 0.21875, w: 1, h: 0.5625 }));
+  assert.ok(near(O.frameFit('9:16', 1600, 900), { x: 0.341796875, y: 0, w: 0.31640625, h: 1 }));
+  assert.ok(near(O.frameFit('frame', 1600, 900), { x: 0, y: 0, w: 1, h: 1 }));
+  assert.ok(near(O.frameFit('lạ', 0, 0), { x: 0, y: 0, w: 1, h: 1 }));
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 process.exit(failed ? 1 : 0);

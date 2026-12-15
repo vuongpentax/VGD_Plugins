@@ -137,5 +137,33 @@ check('độ nhòe bóng: số lạ không làm hỏng', () => {
   assert.strictEqual(Q.shadowRadius(0.02, 0.001, undefined), 1);
 });
 
+// 0.20.0-beta.45: tỉ lệ khung hình riêng từng góc nhìn (như D5: vào Scene canh camera để xuất).
+check('tỉ lệ khung hình: giữ tỉ lệ hợp lệ, bỏ tỉ lệ lạ; góc nhìn cũ không có tỉ lệ', () => {
+  const list = V.normalize([Object.assign({ id: 'v1', name: 'A', aspect: '1:1' }, cam()), Object.assign({ id: 'v2', name: 'B', aspect: '5:4' }, cam()),
+    Object.assign({ id: 'v3', name: 'C' }, cam())]);
+  assert.deepStrictEqual(list.map((v) => v.aspect), ['1:1', undefined, undefined]);
+  assert.ok(!('aspect' in list[1]) && !('aspect' in list[2]));
+  assert.deepStrictEqual(V.ASPECTS, ['frame', '16:9', '3:2', '4:3', '1:1', '9:16']);
+});
+
+check('tỉ lệ: setAspect đặt / bỏ; Cập nhật camera và đổi tên giữ tỉ lệ; không sửa mảng cũ', () => {
+  const list = V.add([], cam()).views;
+  const copy = JSON.stringify(list);
+  const r = V.setAspect(list, 'v1', '9:16');
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(r.views[0].aspect, '9:16');
+  assert.strictEqual(JSON.stringify(list), copy);
+  assert.strictEqual(V.update(r.views, 'v1', cam({ fov: 40 })).views[0].aspect, '9:16');
+  assert.strictEqual(V.rename(r.views, 'v1', 'Bếp').views[0].aspect, '9:16');
+  assert.ok(!('aspect' in V.setAspect(r.views, 'v1', null).views[0]));
+  assert.strictEqual(V.setAspect(list, 'v9', '1:1').ok, false);
+  assert.strictEqual(V.setAspect(list, 'v1', '7:3').ok, false);
+});
+
+check('tỉ lệ: Scene SketchUp mang tỉ lệ lưu theo Scene, giá trị lạ thì null', () => {
+  const p = V.pages([{ id: 'su-0', name: 'A', camera: cam(), aspect: '4:3' }, { id: 'su-1', name: 'B', camera: cam(), aspect: 'x' }, { id: 'su-2', name: 'C', camera: null }]);
+  assert.deepStrictEqual(p.map((x) => x.aspect), ['4:3', null, null]);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 process.exit(failed ? 1 : 0);
