@@ -2055,6 +2055,16 @@ function revealing(page) {
   check('path tracing 4 mẫu chia 2 × 2 phần: chép lên khung một lần mỗi mảnh (không chép sau mỗi lượt), gom lượt vẽ, lần 2 dùng lại cảnh',
         big1.samples === 4 && big1.calls === 16 && big1.blits === big1.tiles && big1.syncs <= big1.calls && big2.reused === true,
         JSON.stringify({ big1, big2 }));
+  // Cách cũ (trước 0.20.0-beta.48) trên cùng máy, cùng lần chạy: dựng lại cảnh mỗi lần xuất, chép lên khung sau mỗi lượt vẽ, chờ card mỗi lượt.
+  await page.evaluate(() => VGDRender.setPathTest({ spp: 4, long: 1024, legacy: true }));
+  const old1 = (await exportOnce(4096)).last;
+  await page.evaluate(() => VGDRender.setPathTest({ spp: 4, long: 1024 }));
+  const big3 = (await exportOnce(4096)).last;
+  console.log('ĐO path tracing xuất ' + old1.width + ' × ' + old1.height + ', 4 mẫu, trước (cách cũ): ' + phases(old1) + '; sau (cách mới): ' + phases(big3) +
+    '; nhanh hơn ' + (old1.ms / Math.max(1, big3.ms)).toFixed(2) + ' lần');
+  check('đo trước / sau: cách cũ dựng lại cảnh, chép lên khung mỗi lượt vẽ; cách mới dùng lại cảnh, ít lần chép hơn',
+        old1.reused === false && old1.blits === old1.calls && old1.syncs === old1.calls && big3.reused === true && big3.blits < old1.blits,
+        JSON.stringify({ old1, big3 }));
   await page.evaluate(() => { window.__out = []; VGDRender.setPathTest({ spp: 512, long: 192 }); }); // nhiều mẫu: đủ lâu để thấy ước còn lại rồi Hủy
   await page.locator('#rd-out-image').click();
   await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
