@@ -404,6 +404,7 @@
       '</div></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
       '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
+      '<span id="rd-lock-badge" class="rd-lock" hidden>Đang khóa điều hướng</span>' +
       '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
       '<div class="rd-ov rd-ov-left" id="rd-ov-left"><span class="rd-seg" role="group" aria-label="Chọn trên khung">' +
       '<button type="button" id="rd-pick-mat" data-pick="mat" aria-pressed="true" title="Chọn vật liệu: bấm lên vật thể để chỉnh vật liệu của nó (như ống hút màu)">Chọn vật liệu</button>' +
@@ -418,6 +419,10 @@
       '<button type="button" id="rd-twopoint" aria-pressed="false" title="Phối cảnh 2 điểm tụ: đường thẳng đứng luôn thẳng đứng (phím F8)">2 điểm tụ</button>' +
       '</span></div>' +
       slider('fov', 'Góc nhìn (FOV)', 1, '°', 'Góc nhìn theo chiều dọc: nhỏ là nhìn hẹp (như zoom), lớn là nhìn rộng') +
+      '<label class="rd-row" title="Tiêu cự như máy ảnh full-frame 36 × 24 mm: số lớn là ống tele (hẹp), số nhỏ là góc rộng. Đổi cùng Góc nhìn">' +
+      '<span class="rd-label">Tiêu cự</span><span class="rd-value"><input type="text" id="rd-mm-num" inputmode="decimal" aria-label="Tiêu cự (mm)">mm</span></label>' +
+      '<label class="rd-row" title="Tầm mắt: độ cao máy ảnh so với chân model (mặt thấp nhất). Nhập số để nâng / hạ máy ảnh, giữ hướng nhìn">' +
+      '<span class="rd-label">Tầm mắt</span><span class="rd-value"><input type="text" id="rd-level-num" inputmode="decimal" aria-label="Tầm mắt (m)">m</span></label>' +
       slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng') +
       slider('clip', 'Mặt cắt gần', 0.1, ' m', 'Bỏ phần model gần camera hơn khoảng này (nhìn xuyên tường). 0 là tắt') +
       '</div>' +
@@ -447,6 +452,8 @@
       '</span></div>' +
       '<div class="rd-row rd-btn-row"><button type="button" id="render-fit" class="rd-reset" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
       '<button type="button" id="render-sketchup" class="rd-reset" title="Về góc nhìn đang xem trong SketchUp lúc nhập model">Góc SketchUp</button></div>' +
+      '<div class="rd-row rd-btn-row"><button type="button" id="rd-nav-back" class="rd-reset" title="Về góc nhìn trước lần nhảy vừa rồi (Vừa khung, Scene, phóng tới vật)" disabled>Về góc trước</button>' +
+      '<button type="button" id="rd-nav-lock" class="rd-reset" aria-pressed="false" title="Khóa điều hướng: chuột và phím không đổi góc nhìn (vẫn bấm chọn được)">Khóa điều hướng</button></div>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Di chuyển</span>' +
       slider('speed', 'Tốc độ', 1, '', 'Tốc độ bay / đi bằng phím W A S D (giữ W A S D hay chuột phải rồi cuộn cũng đổi được)') +
@@ -459,7 +466,9 @@
       '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Giữ W A S D / Q / E + cuộn</dt><dd>Đổi tốc độ</dd>' +
       '<dt>Chuột phải kéo</dt><dd>Nhìn quanh tại chỗ</dd><dt>Bấm đúp chuột trái</dt><dd>Phóng tới vật dưới con trỏ</dd>' +
       '<dt>W A S D</dt><dd>Tiến, trái, lùi, phải</dd><dt>Q / E</dt><dd>Xuống / lên (Đi bộ: hạ / nâng tầm mắt)</dd>' +
-      '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
+      '<dt>Shift / Space</dt><dd>Nhanh gấp 4 / chậm lại</dd><dt>Shift + Space</dt><dd>Nhanh gấp 2</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd>' +
+      '<dt>Alt + V</dt><dd>Đổi Tự do / Đi bộ</dd><dt>Z</dt><dd>Phóng tới đối tượng đang chọn</dd><dt>I / G</dt><dd>Chọn vật liệu / chọn đối tượng</dd>' +
+      '<dt>L / Alt + L</dt><dd>Ẩn / hiện dấu đèn, tầm chiếu của đèn</dd><dt>F9</dt><dd>Ẩn / hiện mọi bảng</dd><dt>F2</dt><dd>Khung xem nhẹ (mức Thấp)</dd></dl>' +
       '</div>' +
       '</div></div>' +
       '</div>' +
@@ -739,7 +748,7 @@
       'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-props-object', 'rd-obj-hint', 'rd-obj-edit', 'rd-obj-name', 'rd-obj-info',
       'rd-obj-select', 'rd-obj-msg', 'rd-obj-count', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
       'rd-out-card-image', 'rd-out-card-channels', 'rd-out-card-pano', 'rd-out-card-video', 'rd-libcat-mats', 'rd-libcat-hdri',
-      'rd-libcat-assets', 'rd-libpane-mats', 'rd-libpane-hdri', 'rd-libpane-assets', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
+      'rd-libcat-assets', 'rd-libpane-mats', 'rd-libpane-hdri', 'rd-libpane-assets', 'rd-nav-free', 'rd-nav-walk', 'rd-nav-back', 'rd-nav-lock', 'rd-lock-badge', 'rd-mm-num', 'rd-level-num', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
       'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages', 'rd-look-separate', 'rd-view-fly',
       'rd-pages-empty', 'rd-mat-hint', 'rd-mat-edit', 'rd-mat-swatch', 'rd-mat-name', 'rd-mat-template',
       'rd-mat-fields', 'rd-mat-reset', 'rd-mat-writeback', 'rd-mat-list', 'rd-mat-empty', 'rd-mat-files', 'rd-mat-file',
@@ -801,14 +810,26 @@
     stage.querySelector('#render-refresh').addEventListener('click', refresh);
     el['render-loading-cancel'].addEventListener('click', cancelRead);
     el['render-reload'].addEventListener('click', refresh);
-    stage.querySelector('#render-fit').addEventListener('click', fitView);
-    stage.querySelector('#render-sketchup').addEventListener('click', () => { if (sketchupCamera) applySketchupCamera(); });
+    stage.querySelector('#render-fit').addEventListener('click', () => { pushBack(); fitView(); });
+    stage.querySelector('#render-sketchup').addEventListener('click', () => {
+      if (!sketchupCamera) return;
+      pushBack();
+      applySketchupCamera();
+    });
     el['render-live'].addEventListener('click', () => { if (hooks.setLive) hooks.setLive(!sync.live); });
     el['render-viewsync'].addEventListener('click', () => { if (hooks.setViewSync) hooks.setViewSync(!sync.view); });
     el['render-live'].setAttribute('aria-pressed', sync.live ? 'true' : 'false');
     el['render-viewsync'].setAttribute('aria-pressed', sync.view ? 'true' : 'false');
     el['rd-nav-free'].addEventListener('click', () => nav.setMode('free'));
     el['rd-nav-walk'].addEventListener('click', () => nav.setMode('walk'));
+    el['rd-nav-back'].addEventListener('click', backView);
+    el['rd-nav-lock'].addEventListener('click', () => setNavLock(!nav.locked()));
+    const numEnter = (input, commit) => {
+      input.addEventListener('change', commit);
+      input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+    };
+    numEnter(el['rd-mm-num'], () => { if (!setFocal(el['rd-mm-num'].value)) syncPanel(); });
+    numEnter(el['rd-level-num'], () => { if (!setEyeLevel(el['rd-level-num'].value)) syncLevel(); });
     el['rd-persp'].addEventListener('click', () => nav.setTwoPoint(false));
     el['rd-twopoint'].addEventListener('click', () => nav.setTwoPoint(true));
     ['stats', 'side', 'left', 'ov'].forEach((name) => {
@@ -1131,7 +1152,8 @@
   }
 
   // Bảng thông số, cột phải (phím ~), cột trái, các nút trên khung (Shift + H): bật / tắt, nhớ cho lần mở sau.
-  function setPanel(name, on) {
+  // temp: không ghi nhớ (F9 ẩn tạm mọi bảng).
+  function setPanel(name, on, temp) {
     el['rd-' + name + '-btn'].setAttribute('aria-pressed', on ? 'true' : 'false');
     if (name === 'stats') el['render-stats'].classList.toggle('off', !on);
     else if (name === 'side') el['rd-side'].hidden = !on;
@@ -1142,10 +1164,11 @@
       if (!on && openPop && openPop !== 'menu') setPop(null);
     }
     if (name === 'side') sideForced = false; // người dùng tự bật / tắt cột phải
+    if (!temp) panelsHidden = null;
     syncSplits();
     const panels = readJson(PANEL_KEY) || {};
     panels[name] = on;
-    writeJson(PANEL_KEY, panels);
+    if (!temp) writeJson(PANEL_KEY, panels);
     if (name === 'side' && on) setTab(currentTab());
     if (name === 'left' && on) askViews();
   }
@@ -1164,6 +1187,10 @@
   let libCat = 'mats'; // danh mục thư viện (nhớ khi đóng)
   let outMode = null; // chế độ xuất ở dưới khung: null, 'image', 'video'
   let pickMode = 'mat'; // bấm lên khung: 'mat' chọn vật liệu, 'model' chọn đèn
+  let markersOff = false; // phím L (từ 0.20.0-beta.56): ẩn mọi dấu đèn
+  let rangesOn = false; // Alt + L: hiện tầm chiếu của đèn
+  let panelsHidden = null; // F9: các bảng đang hiện trước khi ẩn hết
+  let smoothFrom = null; // F2: mức chất lượng trước khi chuyển khung xem nhẹ
   let propsKind = 'mat'; // tab Thuộc tính đang hiện: 'mat', 'light', 'scatter', 'object'
   let envAsked = false; // đã xin Ruby thiết lập môi trường
   let viewsAsked = false; // đã xin Ruby danh sách góc nhìn
@@ -1342,17 +1369,33 @@
 
   // Dấu đèn chỉ hiện trên khung xem: lúc xuất ảnh / video / 360° thì ẩn (không lọt vào file).
   function markersShown() {
-    if (out.rendering) return false;
+    if (out.rendering || markersOff) return false;
     return pickMode === 'model' || lights.placing !== null || (propsKind === 'light' && !el['rd-pane-props'].hidden && !el['rd-side'].hidden);
   }
 
   // Phím tắt như D5 (khi đang ở Render, không gõ vào ô nhập): Shift + H nút trên khung, ~ cột phải, M thư viện, 1 / 2 / 3 thêm đèn.
+  // Từ 0.20.0-beta.56 thêm phím còn lại của D5 2.9: Alt + V đổi Tự do / Đi bộ, Z phóng tới đối tượng đang chọn, I / G
+  // chọn vật liệu / đối tượng, L ẩn / hiện dấu đèn, Alt + L tầm đèn, F9 ẩn / hiện mọi bảng, F2 khung xem nhẹ.
   function onShortcut(event) {
-    if (!active || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (!active || event.ctrlKey || event.metaKey || event.repeat) return;
     const t = event.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     let done = true;
+    if (event.altKey) {
+      if (event.code === 'KeyV' && !event.shiftKey) nav.setMode(nav.state.mode === 'walk' ? 'free' : 'walk');
+      else if (event.code === 'KeyL' && !event.shiftKey) setRanges(!rangesOn);
+      else done = false;
+      if (done) event.preventDefault();
+      return;
+    }
     if (event.code === 'KeyH' && event.shiftKey) setPanel('ov', el['rd-ov-left'].hidden);
+    else if (event.shiftKey) done = false;
+    else if (event.code === 'KeyZ') focusSelected();
+    else if (event.code === 'KeyI') setPick('mat');
+    else if (event.code === 'KeyG') setPick('model');
+    else if (event.code === 'KeyL') setMarkersOff(!markersOff);
+    else if (event.key === 'F9') togglePanels();
+    else if (event.key === 'F2') toggleSmooth();
     else if (event.code === 'Backquote' && !event.shiftKey) setPanel('side', el['rd-side'].hidden);
     else if (event.code === 'KeyM' && !event.shiftKey) setLib(libOpen() ? null : libCat);
     else if (/^Digit[1-9]$/.test(event.code) && !event.shiftKey && VGDRenderLights.TYPES[Number(event.code.slice(5)) - 1]) {
@@ -1362,6 +1405,37 @@
       renderLights();
     } else done = false;
     if (done) event.preventDefault();
+  }
+
+  function setMarkersOff(on) {
+    markersOff = on;
+    showHelpers();
+    dirty = true;
+  }
+
+  // F9: ẩn cột trái, cột phải, nút trên khung (không ghi nhớ); bấm lại thì hiện đúng các bảng đã hiện trước đó.
+  function togglePanels() {
+    const names = ['left', 'side', 'ov'];
+    if (panelsHidden) {
+      names.forEach((name) => { if (panelsHidden[name]) setPanel(name, true, true); });
+      panelsHidden = null;
+      return;
+    }
+    const shown = { left: !el['rd-left'].hidden, side: !el['rd-side'].hidden, ov: !el['rd-ov-left'].hidden };
+    names.forEach((name) => { if (shown[name]) setPanel(name, false, true); });
+    panelsHidden = shown;
+  }
+
+  // F2 (như D5 Smooth): khung xem nhẹ là mức Thấp; bấm lại về mức trước đó.
+  function toggleSmooth() {
+    if (quality.level === 'low') {
+      applyQuality(smoothFrom || VGDRenderQuality.DEFAULT);
+      smoothFrom = null;
+    } else {
+      smoothFrom = quality.level;
+      applyQuality('low');
+    }
+    dirty = true;
   }
 
   // ---- Mức chất lượng (render_quality.js): độ phân giải vẽ, bóng đổ, độ nét vân vật liệu nhìn nghiêng.
@@ -1492,6 +1566,7 @@
   }
 
   function goToView(view) {
+    pushBack();
     useLook(view.look);
     moveTo(view.eye, view.target, view.fov, view.two_point);
     selectView(view.id);
@@ -1585,6 +1660,7 @@
   // Scene SketchUp: góc theo SketchUp (đổi góc mở về chiều dọc), giữ kiểu phép chiếu đang chọn.
   function goToPage(page) {
     if (!page.camera) return;
+    pushBack();
     useLook(page.look);
     moveTo(page.camera.eye, page.camera.target, verticalFov(page.camera, camera.aspect), null);
     selectView(page.id);
@@ -2571,6 +2647,72 @@
     el['rd-nav-walk'].setAttribute('aria-pressed', walk ? 'true' : 'false');
     el['rd-persp'].setAttribute('aria-pressed', nav.state.twoPoint ? 'false' : 'true');
     el['rd-twopoint'].setAttribute('aria-pressed', nav.state.twoPoint ? 'true' : 'false');
+    if (document.activeElement !== el['rd-mm-num']) el['rd-mm-num'].value = (FOCAL_HALF / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)).toFixed(1).replace('.', ',');
+    syncLevel();
+  }
+
+  // ---- Tiêu cự và tầm mắt (bảng Camera, từ 0.20.0-beta.56 như D5 2.9). Tiêu cự quy về máy full-frame 36 × 24 mm theo
+  // chiều dọc (cùng chiều với Góc nhìn): mm = FOCAL_HALF / tan(FOV / 2).
+  const FOCAL_HALF = 12; // nửa chiều cao khổ phim 24 mm
+
+  function setFocal(text) {
+    const mm = Number(String(text).replace(',', '.'));
+    if (!isFinite(mm) || mm <= 0) return false;
+    return nav.set('fov', THREE.MathUtils.radToDeg(2 * Math.atan(FOCAL_HALF / mm)));
+  }
+
+  // Tầm mắt: độ cao máy ảnh trên mặt thấp nhất của model (m); null khi chưa có model.
+  function eyeLevel() {
+    return bounds && !bounds.isEmpty() ? camera.position.y - bounds.min.y : null;
+  }
+
+  function syncLevel() {
+    const level = eyeLevel();
+    el['rd-level-num'].disabled = level === null;
+    if (document.activeElement !== el['rd-level-num']) el['rd-level-num'].value = level === null ? '' : level.toFixed(2).replace('.', ',');
+  }
+
+  // Nâng / hạ máy ảnh tới tầm mắt mới, giữ hướng nhìn và vị trí ngang.
+  function setEyeLevel(text) {
+    const level = eyeLevel();
+    const v = Number(String(text).replace(',', '.'));
+    if (level === null || String(text).trim() === '' || !isFinite(v)) return false;
+    pushBack();
+    camera.position.y += v - level;
+    nav.apply();
+    updateClipping();
+    syncLevel();
+    dirty = true;
+    return true;
+  }
+
+  // ---- Về góc trước (như D5 Back to Previous View): mỗi lần nhảy góc (Vừa khung, Scene, góc đã lưu, phóng tới vật, Góc
+  // SketchUp, tầm mắt) giữ góc trước đó; tối đa BACK_LIMIT góc.
+  const BACK_LIMIT = 20;
+  const backStack = [];
+
+  function pushBack() {
+    if (!camera || !nav) return;
+    const v = currentView();
+    backStack.push(v);
+    if (backStack.length > BACK_LIMIT) backStack.shift();
+    if (el['rd-nav-back']) el['rd-nav-back'].disabled = false;
+  }
+
+  function backView() {
+    const v = backStack.pop();
+    el['rd-nav-back'].disabled = !backStack.length;
+    if (!v) return;
+    stopFly();
+    applyCamera(v.eye, v.target, v.fov, v.two_point);
+    dirty = true;
+  }
+
+  // Khóa điều hướng (không nhớ cho lần mở sau): dấu ở trên khung cho biết vì sao chuột không xoay.
+  function setNavLock(on) {
+    nav.setLocked(on);
+    el['rd-nav-lock'].setAttribute('aria-pressed', on ? 'true' : 'false');
+    el['rd-lock-badge'].hidden = !on;
   }
 
   // ---- Dò điểm trên model cho điều hướng (xoay quanh điểm, tiến về con trỏ, Đi bộ bám sàn và tường chặn).
@@ -5592,6 +5734,7 @@
     entry.marker.material.color.setRGB(rgb[0], rgb[1], rgb[2]);
     entry.marker.scale.setScalar(entry.pid === lights.selected ? 1.8 : 1);
     entry.marker.visible = markersShown();
+    showRange(entry);
     dirty = true;
   }
 
@@ -5681,8 +5824,22 @@
     const hit = raycaster.intersectObject(modelRoot, true).find((h) => (h.object.isMesh || h.object.isLine) && shownInModel(h.object));
     if (!hit) return;
     const pid = objectPid(hit.object, hit.instanceId);
-    const box = pid === null ? partBox(hit.object, hit.instanceId, new THREE.Box3()) : objectBox(pid);
-    if (box.isEmpty()) return;
+    focusBox(pid === null ? partBox(hit.object, hit.instanceId, new THREE.Box3()) : objectBox(pid), pid);
+  }
+
+  // Phím Z (như D5, từ 0.20.0-beta.56): phóng tới đối tượng đang chọn, không có thì tới đèn đang chọn.
+  function focusSelected() {
+    if (!modelRoot || nav.state.mode === 'walk') return false;
+    if (picked.pid !== null) return focusBox(objectBox(picked.pid), picked.pid);
+    const entry = lightEntry(lights.selected);
+    if (!entry) return false;
+    return focusBox(new THREE.Box3().setFromCenterAndSize(entry.marker.position, new THREE.Vector3(1, 1, 1)), null);
+  }
+
+  // Đưa cả hộp box vào khung, tâm ở giữa, giữ hướng nhìn.
+  function focusBox(box, pid) {
+    if (box.isEmpty() || nav.locked()) return false;
+    pushBack();
     const center = box.getCenter(new THREE.Vector3());
     const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.05);
     const half = Math.min(THREE.MathUtils.degToRad(camera.fov) / 2, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect));
@@ -5692,6 +5849,7 @@
     nav.lookAt(center.clone().add(dir.normalize().multiplyScalar(radius / Math.sin(half))), center);
     lastFocus = { pid: pid, center: center.toArray(), radius: radius };
     dirty = true;
+    return true;
   }
 
   // Hộp bao (tọa độ khung render) của một phần hình; InstancedMesh thì của bản instanceId.
@@ -5867,13 +6025,67 @@
 
   // Dấu đèn và viền chọn theo trạng thái hiện tại (gọi khi bắt đầu / xong một lần xuất).
   function showHelpers() {
-    lights.list.forEach((e) => { e.marker.visible = markersShown(); });
+    lights.list.forEach((e) => {
+      e.marker.visible = markersShown();
+      showRange(e);
+    });
     markObject();
+  }
+
+  // ---- Tầm chiếu của đèn (Alt + L, như D5 2.9): khung lưới tới chỗ độ rọi còn RANGE_LUX (đèn rọi: hình nón theo góc
+  // chiếu; đèn điểm, mảng, dải: hình cầu). Chỉ trên khung xem, ẩn khi xuất như dấu đèn.
+  const RANGE_LUX = 5;
+  let rangeKit = null;
+
+  function setRanges(on) {
+    rangesOn = on;
+    showHelpers();
+    dirty = true;
+  }
+
+  function rangeGeometry() {
+    if (!rangeKit) {
+      const cone = new THREE.ConeGeometry(1, 1, 24, 1, true);
+      cone.translate(0, -0.5, 0); // đỉnh ở gốc, mở về phía -y
+      rangeKit = { sphere: new THREE.SphereGeometry(1, 24, 12), cone: cone,
+        material: new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, opacity: 0.35, toneMapped: false, depthWrite: false }) };
+    }
+    return rangeKit;
+  }
+
+  function showRange(entry) {
+    const s = lightSettings(entry);
+    const on = rangesOn && s.on && !out.rendering;
+    if (!on) {
+      if (entry.range) entry.range.visible = false;
+      return;
+    }
+    const kit = rangeGeometry();
+    const spot = entry.type === 'spot';
+    if (!entry.range) {
+      entry.range = new THREE.Mesh(spot ? kit.cone : kit.sphere, kit.material.clone());
+      entry.range.userData.range = true;
+      lights.group.add(entry.range);
+    }
+    const reach = Math.sqrt(s.power / (spot ? Math.PI : 4 * Math.PI) / RANGE_LUX); // m: cd / d² = RANGE_LUX
+    entry.range.position.copy(entry.obj.position);
+    entry.range.material.color.copy(entry.marker.material.color);
+    if (spot) {
+      const r = reach * Math.tan(entry.obj.angle);
+      entry.range.scale.set(r, reach, r);
+      const dir = entry.obj.target.position.clone().sub(entry.obj.position).normalize();
+      entry.range.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+    } else entry.range.scale.setScalar(reach);
+    entry.range.visible = true;
   }
 
   // Số thứ phụ trợ đang hiện trong cảnh (dấu đèn, viền chọn): lúc xuất phải là 0 (kiểm thử đọc out.helpers).
   function helpersShown() {
-    return lights.list.filter((e) => e.marker.visible).length + shownHelpers().length;
+    return lights.list.filter((e) => e.marker.visible).length + rangesShown() + shownHelpers().length;
+  }
+
+  function rangesShown() {
+    return lights.list.filter((e) => e.range && e.range.visible).length;
   }
 
   const OBJECT_KINDS = { group: 'Nhóm', component: 'Component' };
@@ -6274,6 +6486,7 @@
     meshCache = resolved.cache;
     modelRoot = root;
     thumbs.clear(); // model mới: vẽ lại ảnh thu nhỏ
+    backStack.length = 0;
     prepareMaterials(modelRoot);
     collectScatter(modelRoot);
     const inst = buildInstances(modelRoot);
@@ -7079,7 +7292,8 @@
         focus: lastFocus,
         camera: { position: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, near: camera.near, aspect: camera.aspect,
           lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
-        nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
+        nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch, factor: nav.factor(), locked: nav.locked() }, nav.settings()),
+        eyeLevel: eyeLevel(),
         exposure: renderer.toneMappingExposure,
         autoexp: { on: envSettings().autoexp.on, ev: autoExp.ev, measured: autoExp.measured, target: AUTO_TARGET, range: AUTO_RANGE },
         panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden, left: !el['rd-left'].hidden,
@@ -7107,7 +7321,8 @@
         probe: { on: probeOn(), updates: probe.updates, mats: probe.saved.size, at: probe.at.toArray(), ms: probe.ms, size: PROBE_SIZE,
           helpers: probe.helpers },
         bounce: bounceDebug(),
-        helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: shownHelpers().length > 0, boxes: shownHelpers().length },
+        helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: shownHelpers().length > 0, boxes: shownHelpers().length,
+          ranges: rangesShown() },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount(),
           path: { ready: !!(pathCtx.cache && modelRoot && pathCtx.cache.key === pathKey()), warm: pathCtx.warm,

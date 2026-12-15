@@ -525,6 +525,8 @@ body.mode-render main.workspace,body.mode-render #split-tl,body.mode-render #tim
 .rd-keys dl{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;margin:4px 0 0;font-size:11px}
 .rd-keys dt{font-weight:600;white-space:nowrap}
 .rd-keys dd{margin:0;color:var(--vgd-muted)}
+.rd-lock{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:3px 12px;border-radius:8px;background:var(--vgd-surface);border:1px solid var(--vgd-accent);color:var(--vgd-accent);font-size:12px;z-index:2} /* khóa điều hướng */
+.rd-lock[hidden]{display:none}
 .rd-speed{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:3px 12px;border-radius:8px;background:var(--vgd-surface);border:1px solid var(--vgd-border);font-size:12px;font-variant-numeric:tabular-nums}
 .rd-speed[hidden]{display:none}
 .rd-pane[hidden]{display:none}

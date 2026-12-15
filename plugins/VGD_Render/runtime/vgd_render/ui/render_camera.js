@@ -5,7 +5,9 @@
 //   render.js lo); giữ con lăn kéo: dời. Cuộn: tiến / lùi về phía con trỏ; cuộn khi đang giữ W A S D / Q / E
 //   hoặc chuột phải: đổi tốc độ (như D5; từ 0.20.0-beta.47 bỏ Alt + cuộn đổi góc mở, góc mở chỉnh ở bảng Camera).
 //   Chuột phải kéo: nhìn quanh (đứng yên tại chỗ); giữ chuột phải + cuộn: đổi tốc độ di chuyển (1 đến 200).
-//   W A S D: tiến, trái, lùi, phải; Q / E: xuống / lên (Tự do) hay hạ / nâng tầm mắt (Đi bộ). Shift nhanh, Space chậm.
+//   W A S D: tiến, trái, lùi, phải; Q / E: xuống / lên (Tự do) hay hạ / nâng tầm mắt (Đi bộ). Shift nhanh gấp 4,
+//   Space chậm, Shift + Space gấp 2 (như D5 2.9, từ 0.20.0-beta.56). Khóa điều hướng (setLocked): chuột, cuộn, phím
+//   không đổi góc (bấm chuột trái vẫn để render.js chọn).
 // Không phụ thuộc mô hình: render.js đưa vào hàm dò điểm (pick), dò sàn (groundAt) và dò vật cản (blocked).
 // Viết cho Chromium 88 (SketchUp 2022/2023): không dùng cú pháp mới hơn (dev/test_compat.cjs).
 (function () {
@@ -25,8 +27,9 @@
   const WALK_STEP = 0.4;     // mét: bậc cao nhất bước lên được
   const WALK_RADIUS = 0.25;  // mét: cách tường gần nhất khi đi
   const DRAG_PX = 5;         // điểm ảnh: chuột trái nhích ít hơn thì coi là bấm (chọn), không xoay
-  const FAST = 3;
-  const SLOW = 0.25;
+  const FAST = 4;        // Shift
+  const SLOW = 0.25;     // Space
+  const FAST_SLOW = 2;   // Shift + Space
 
   function clamp(value, range) {
     return Math.min(range[1], Math.max(range[0], value));
@@ -45,6 +48,7 @@
     const keys = {};
     let drag = null;
     let rightDown = false;
+    let locked = false; // khóa điều hướng (không lưu: mở lại cửa sổ thì mở khóa)
     const size = { w: 1, h: 1 };
 
     function changed() {
@@ -107,6 +111,7 @@
     }
 
     function onDown(event) {
+      if (locked) return; // bấm chuột trái (không kéo) vẫn tới render.js để chọn
       if (event.button === 0) {
         // Chưa xoay ngay: chờ kéo quá DRAG_PX (bấm không kéo là chọn vật liệu / đối tượng).
         drag = { kind: 'orbit', pending: true, sx: event.clientX, sy: event.clientY, x: event.clientX, y: event.clientY, p: pointer(event) };
@@ -168,6 +173,7 @@
 
     function onWheel(event) {
       event.preventDefault();
+      if (locked) return;
       const notch = event.deltaY > 0 ? -1 : 1;
       if (rightDown || moving()) {
         state.speed = clamp(Math.round(state.speed * (notch > 0 ? 1.2 : 1 / 1.2)) + notch, LIMITS.speed);
@@ -224,6 +230,7 @@
       const ahead = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
       const side = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
       const lift = (keys.e ? 1 : 0) - (keys.q ? 1 : 0);
+      if (locked) return false;
       if (state.mode === 'walk') return walk(dt, ahead, side, lift);
       if (!ahead && !side && !lift) return false;
       const step = speedNow() * dt;
@@ -235,7 +242,18 @@
     }
 
     function speedNow() {
-      return (state.speed / 10) * (keys.Shift ? FAST : 1) * (keys[' '] ? SLOW : 1);
+      return (state.speed / 10) * factor();
+    }
+
+    // Hệ số tốc độ theo phím đang giữ.
+    function factor() {
+      if (keys.Shift && keys[' ']) return FAST_SLOW;
+      return keys.Shift ? FAST : keys[' '] ? SLOW : 1;
+    }
+
+    function setLocked(on) {
+      locked = !!on;
+      drag = null;
     }
 
     // Đi bộ: chân bám sàn ngay dưới (bước lên bậc thấp hơn WALK_STEP), tường chặn; Q / E đổi tầm mắt.
@@ -311,6 +329,9 @@
       apply: apply,
       setMode: setMode,
       setTwoPoint: setTwoPoint,
+      setLocked: setLocked,
+      locked: () => locked,
+      factor: factor,
       set: set,
       dispose: dispose,
       state: state,
