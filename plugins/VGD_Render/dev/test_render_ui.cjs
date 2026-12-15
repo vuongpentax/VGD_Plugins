@@ -484,6 +484,9 @@ function revealing(page) {
     { id: 'su-1', name: 'Chỉ đổi tag', camera: null }] }));
   check('Scene SketchUp: 2 mục, Scene không lưu camera bị mờ', (await page.locator('#rd-pages .rd-item').count()) === 2 &&
         await page.locator('#rd-pages .rd-item-name').nth(1).isDisabled() && await page.locator('#rd-saved-empty').isVisible());
+  check('bay chuyển cảnh khi đổi Scene (0.20.0-beta.51): mặc định bật như D5',
+        (await page.locator('#rd-view-fly').getAttribute('aria-checked')) === 'true');
+  await page.locator('#rd-view-fly').click(); // tắt: các bước dưới kiểm góc ngay sau khi bấm
   await page.locator('#rd-pages .rd-item-name').first().click();
   let sv = await state(page);
   check('bấm Scene: khung render nhảy tới góc của Scene', sv.camera.position.map(r3).join() === '4,1.5,4' && Math.round(sv.camera.fov) === 40);
@@ -2414,6 +2417,143 @@ function revealing(page) {
   check('bấm Hàng chờ lần nữa: đóng bảng', await page.locator('#rd-queue').isHidden());
   await page.evaluate((s) => { VGDRender.setOutTile(0); window.__fake = null; VGD.onRenderLive({ live: s.live, view: s.view }); }, syncBefore);
   await page.locator('#rd-mode-image').click();
+
+  // ---- Thiết lập theo Scene (0.20.0-beta.51, như danh sách Scene của D5): mỗi góc nhìn / Scene SketchUp lưu môi trường,
+  // hậu kỳ, phơi sáng và mặt cắt gần riêng. Lưu riêng từng scene (mặc định): bấm Scene là đọc thiết lập của Scene đó
+  // (không ghi model), sửa xong bấm Cập nhật mới lưu vào Scene; Áp cho tất cả: đổi Scene giữ thiết lập đang dùng.
+  // Chép / Dán thiết lập giữa các Scene; bay chuyển cảnh khi đổi Scene (công tắc tắt được). Hàng chờ giữ thiết lập.
+  const lookOf = (env, exposure) => ({ env: env, exposure: exposure || 0, clip: 0 });
+  const lkCam = (eye) => ({ eye: eye, target: [0, 1, 0], up: [0, 1, 0], fov: 40, perspective: true, fov_is_height: true });
+  const lkPages = [{ id: 'su-0', name: 'Hiên', camera: lkCam([4, 1.5, 4]), look: lookOf({ sky: { mode: 'sunset' }, fog: { on: true, distance: 120 } }, 1) },
+    { id: 'su-1', name: 'Bếp', camera: lkCam([-3, 1.6, 2]), look: null }];
+  const lkSaved = [{ id: 'v1', name: 'Góc A', eye: [2, 1.6, 5], target: [0, 1, 0], fov: 50, two_point: false,
+    look: lookOf({ sky: { mode: 'overcast' } }, -1) }];
+  const lkItem = (id) => page.locator('.rd-item[data-id="' + id + '"]');
+  const lkCalls = (name) => page.evaluate((n) => window.__calls.filter((c) => c.name === n).map((c) => JSON.parse(c.args[0])), name);
+  await page.evaluate(() => VGD.onRenderEnv({ settings: {}, geo: null, sketchup: null }));
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'separate' }), { p: lkPages, s: lkSaved });
+  check('cách lưu: mặc định Lưu riêng từng scene (công tắc bật)',
+        (await page.locator('#rd-look-separate').getAttribute('aria-checked')) === 'true' && (await state(page)).views.mode === 'separate');
+  check('Scene có thiết lập riêng có dấu chấm, Scene chưa có thì không',
+        await lkItem('su-0').locator('.rd-look-dot').isVisible() && await lkItem('v1').locator('.rd-look-dot').isVisible() &&
+        (await lkItem('su-1').locator('.rd-look-dot').count()) === 0);
+  check('bay chuyển cảnh đã tắt ở trên: nhớ trên máy',
+        (await page.locator('#rd-view-fly').getAttribute('aria-checked')) === 'false' &&
+        (await page.evaluate(() => localStorage.getItem('vgd.render.fly'))) === '0');
+  const envSaves0 = await calls(page, 'render_env_save');
+  await lkItem('su-0').locator('.rd-item-name').click();
+  let lk = await state(page);
+  check('Lưu riêng: bấm Scene có thiết lập thì đọc thiết lập đó (bầu trời, sương, phơi sáng), nhảy ngay tới góc, không ghi model',
+        lk.env.settings.sky.mode === 'sunset' && lk.env.settings.fog.on && lk.env.settings.fog.distance === 120 && lk.nav.exposure === 1 &&
+        lk.camera.position.map(r3).join() === '4,1.5,4' && (await calls(page, 'render_env_save')) === envSaves0 &&
+        (await page.locator('#rd-sky-modes [data-sky="sunset"]').getAttribute('aria-pressed')) === 'true', JSON.stringify(lk.env.settings.sky));
+  check('Scene đang chọn khớp thiết lập: nút Cập nhật không nhắc', !(await lkItem('su-0').locator('.rd-look-update').getAttribute('class')).includes('rd-stale'));
+  await page.locator('#rd-tab-env').click();
+  await page.locator('#rd-fog-on').click();
+  lk = await state(page);
+  const envSaved = (await lkCalls('render_env_save')).pop();
+  check('sửa môi trường khi đang ở Scene: lưu vào thiết lập chung như trước (từ thiết lập của Scene), Cập nhật nhắc chưa lưu vào Scene, tạm khóa tới khi lưu xong',
+        envSaved && envSaved.settings.sky.mode === 'sunset' && envSaved.settings.fog.on === false &&
+        (await lkItem('su-0').locator('.rd-look-update').getAttribute('class')).includes('rd-stale') &&
+        await lkItem('su-0').locator('.rd-look-update').isDisabled(), JSON.stringify(envSaved && envSaved.settings.fog));
+  await page.evaluate((s) => VGD.onRenderEnv({ settings: s.settings, seq: s.seq, geo: null, sketchup: null }), envSaved);
+  await lkItem('su-0').locator('.rd-look-update').click();
+  let pl = (await lkCalls('render_page_look')).pop();
+  check('Cập nhật Scene SketchUp: gửi Ruby thiết lập đang dùng (Scene, tên, môi trường, phơi sáng), không đổi camera Scene',
+        pl && pl.id === 'su-0' && pl.name === 'Hiên' && pl.look.env.sky.mode === 'sunset' && pl.look.env.fog.on === false &&
+        pl.look.exposure === 1 && !('camera' in pl), JSON.stringify(pl));
+  lkPages[0].look = pl.look;
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'separate', message: 'Đã lưu thiết lập Scene.' }), { p: lkPages, s: lkSaved });
+  check('Ruby gửi lại: hết nhắc Cập nhật', !(await lkItem('su-0').locator('.rd-look-update').getAttribute('class')).includes('rd-stale'));
+  await lkItem('su-1').locator('.rd-item-name').click();
+  lk = await state(page);
+  check('Scene chưa có thiết lập riêng: giữ thiết lập đang dùng (như model cũ), chỉ đổi góc',
+        lk.env.settings.sky.mode === 'sunset' && lk.nav.exposure === 1 && lk.camera.position.map(r3).join() === '-3,1.6,2');
+  await lkItem('v1').locator('.rd-item-name').click();
+  lk = await state(page);
+  check('bấm góc nhìn đã lưu có thiết lập: đọc thiết lập đó', lk.env.settings.sky.mode === 'overcast' && lk.nav.exposure === -1);
+  await lkItem('v1').locator('.rd-look-copy').click();
+  check('Chép thiết lập: nút Dán mở ở các Scene', await lkItem('su-1').locator('.rd-look-paste').isEnabled());
+  await lkItem('su-1').locator('.rd-look-paste').click();
+  pl = (await lkCalls('render_page_look')).pop();
+  check('Dán lên Scene SketchUp: gửi Ruby đúng thiết lập đã chép', pl.id === 'su-1' && pl.name === 'Bếp' &&
+        JSON.stringify(pl.look) === JSON.stringify((await state(page)).views.saved[0].look), JSON.stringify(pl));
+  lkPages[1].look = pl.look;
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'separate' }), { p: lkPages, s: lkSaved });
+  await lkItem('su-0').locator('.rd-look-copy').click();
+  await lkItem('v1').locator('.rd-look-paste').click();
+  let vs = await lastSave();
+  check('Dán lên góc nhìn đã lưu: gửi Ruby cả danh sách, góc đó mang thiết lập đã chép, giữ camera',
+        vs && vs[0].id === 'v1' && vs[0].look.env.sky.mode === 'sunset' && vs[0].eye.join() === '2,1.6,5');
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'separate' }), { p: lkPages, s: lkSaved });
+  await moveCam([1, 2, 6]);
+  await lkItem('v1').locator('.rd-look-update').click();
+  vs = await lastSave();
+  check('Cập nhật góc nhìn đã lưu: thay camera bằng góc đang xem và lưu thiết lập đang dùng',
+        vs[0].eye.map(r3).join() === '1,2,6' && vs[0].look.env.sky.mode === 'overcast' && vs[0].look.exposure === -1);
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'separate' }), { p: lkPages, s: lkSaved });
+  await page.locator('#rd-look-separate').click();
+  const sm = (await lkCalls('render_scene_mode')).pop();
+  check('tắt Lưu riêng: gửi Ruby cách lưu Áp cho tất cả', sm && sm.mode === 'all');
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'all' }), { p: lkPages, s: lkSaved });
+  await lkItem('su-0').locator('.rd-item-name').click();
+  lk = await state(page);
+  check('Áp cho tất cả: đổi Scene giữ thiết lập đang dùng (không đọc thiết lập của Scene), không có dấu nhắc Cập nhật',
+        (await page.locator('#rd-look-separate').getAttribute('aria-checked')) === 'false' &&
+        lk.env.settings.sky.mode === 'overcast' && lk.nav.exposure === -1 && lk.camera.position.map(r3).join() === '4,1.5,4');
+  await page.evaluate((d) => VGD.onRenderViews({ pages: d.p, saved: d.s, mode: 'separate' }), { p: lkPages, s: lkSaved });
+  await page.locator('#rd-view-fly').click();
+  await lkItem('su-1').locator('.rd-item-name').click();
+  lk = await state(page);
+  const flying = lk.views.fly && lk.camera.position.map(r3).join() !== '-3,1.6,2';
+  await page.waitForFunction(() => !VGDRender.debug().views.fly, null, { timeout: 5000 });
+  lk = await state(page);
+  check('bay chuyển cảnh: máy ảnh bay dần tới Scene rồi dừng đúng góc', flying && lk.camera.position.map(r3).join() === '-3,1.6,2' &&
+        lk.env.settings.sky.mode === 'overcast');
+  await page.locator('#rd-view-fly').click();
+  // Hàng chờ (Lưu riêng): việc giữ thiết lập lúc thêm; chạy thì dùng thiết lập đó, xong trả lại thiết lập đang dùng.
+  await page.evaluate(() => {
+    window.__begins = [];
+    window.__fake = {
+      render_out_pick: (json) => {
+        const d = JSON.parse(json);
+        setTimeout(() => VGD.onRenderQueuePick({ id: d.id, ok: true, path: 'C:/anh/lk-' + d.id + '.png', format: 'png', name: 'lk-' + d.id + '.png' }), 0);
+      },
+      render_out_begin: (json) => {
+        const d = JSON.parse(json);
+        window.__begins.push({ data: d, sky: VGDRender.debug().env.settings.sky.mode, exposure: VGDRender.debug().nav.exposure });
+        setTimeout(() => VGD.onRenderOut({ ok: true, format: 'png', name: String(d.path).split('/').pop() }), 0);
+      },
+      render_out_part: (json) => {
+        const d = JSON.parse(json);
+        setTimeout(() => VGD.onRenderOutAck({ key: d.key, index: d.index }), 0);
+      },
+      render_out_end: () => setTimeout(() => VGD.onRenderOutDone({ folder: 'C:/anh', files: [] }), 0)
+    };
+    VGDRender.setOutTile(4096);
+  });
+  await lkItem('su-0').locator('.rd-item-name').click(); // thiết lập Hiên: chiều tà, phơi sáng 1
+  await page.locator('#rd-mode-image').click();
+  await page.locator('#rd-out-size').selectOption('fhd');
+  await page.locator('#rd-out-samples').selectOption('1');
+  const qn = (await qState()).items.length;
+  await page.locator('#rd-out-image-q').click();
+  await page.waitForFunction((n) => VGDRender.debug().queue.items.length === n + 1, qn);
+  const qsave = (await lkCalls('render_queue_save')).pop();
+  const qLook = qsave.items[qsave.items.length - 1].look;
+  check('thêm vào hàng chờ (Lưu riêng): việc mang thiết lập đang dùng', qLook && qLook.env.sky.mode === 'sunset' && qLook.exposure === 1);
+  await lkItem('v1').locator('.rd-item-name').click(); // về u ám, phơi sáng -1
+  await page.evaluate(() => { const q = VGDRender.debug().queue; return q; });
+  await page.locator('#rd-queue-btn').click();
+  await page.locator('#rd-queue-run').click();
+  await page.waitForFunction(() => !VGDRender.debug().queue.running, null, { timeout: 240000 });
+  lk = await state(page);
+  const qb = await page.evaluate(() => window.__begins.pop());
+  check('chạy hàng chờ: xuất bằng thiết lập của việc, xong trả lại thiết lập đang dùng',
+        qb && qb.sky === 'sunset' && qb.exposure === 1 && lk.env.settings.sky.mode === 'overcast' && lk.nav.exposure === -1, JSON.stringify(qb));
+  await page.locator('#rd-queue-btn').click();
+  await page.locator('#rd-mode-image').click();
+  await page.evaluate(() => { VGDRender.setOutTile(0); window.__fake = null; VGD.onRenderViews({ pages: [], saved: [], mode: 'separate' }); });
 
   // Model lớn hơn (swiftshader: chỉ để biết không treo; tốc độ thật phải đo trên card đồ họa).
   const big = sample('lon', 400, 300);
