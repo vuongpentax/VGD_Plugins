@@ -274,6 +274,7 @@ function revealing(page) {
   check('giữ Q + lăn xuống: giảm tốc độ', (await state(page)).nav.speed < speedQ);
   cam0 = (await state(page)).camera;
   const speed0 = (await state(page)).nav.speed;
+  await page.waitForTimeout(1000); // dấu tốc độ của lần lăn trước tự ẩn, để thấy lần hiện mới
   // Dấu tốc độ tự ẩn sau 0,9 s; máy CI vẽ một khung có thể lâu hơn thế, nên ghi lại lúc dấu hiện thay vì đọc sau.
   await page.evaluate(() => {
     const badge = document.getElementById('rd-speed-badge');
