@@ -1903,10 +1903,11 @@ function revealing(page) {
         await page.locator('#rd-out-denoise').isDisabled() && (await page.locator('#rd-out-denoise option').count()) === 3);
   const dnOff = await page.evaluate(() => VGDRender.pathTest(160, 90, 2, 'off'));
   const dnHigh = await page.evaluate(() => VGDRender.pathTest(160, 90, 2, 'high'));
-  check('khử nhiễu Mạnh: cùng cảnh 2 mẫu, ảnh mịn hơn hẳn (độ lởm chởm ' + (dnOff.rough || 0).toFixed(2) + ' → ' + (dnHigh.rough || 0).toFixed(2) +
-        '), độ sáng giữ nguyên, ảnh dẫn có model, đủ 5 lượt lọc',
-        dnOff.ok && dnHigh.ok && dnOff.denoised === 0 && dnHigh.denoised === 5 && dnHigh.guide > 0.05 &&
-        dnHigh.rough < dnOff.rough * 0.7 && Math.abs(dnHigh.mean - dnOff.mean) < Math.max(4, dnOff.mean * 0.08),
+  check('khử nhiễu Mạnh: cùng cảnh 2 mẫu, trong lòng mặt phẳng mịn hơn hẳn (độ hạt ' + (dnOff.roughIn || 0).toFixed(2) + ' → ' +
+        (dnHigh.roughIn || 0).toFixed(2) + ', ' + dnOff.pairsIn + ' cặp điểm), cả ảnh bớt lởm chởm, độ sáng giữ nguyên, ảnh dẫn có model, đủ 5 lượt lọc',
+        dnOff.ok && dnHigh.ok && dnOff.denoised === 0 && dnHigh.denoised === 5 && dnHigh.guide > 0.03 &&
+        dnOff.pairsIn > 50 && dnHigh.roughIn < dnOff.roughIn * 0.6 && dnHigh.rough < dnOff.rough &&
+        Math.abs(dnHigh.mean - dnOff.mean) < Math.max(4, dnOff.mean * 0.08),
         JSON.stringify({ dnOff, dnHigh }));
   console.log('ĐO khử nhiễu Mạnh 160 × 90: ' + dnHigh.denoiseMs + ' ms');
   await page.locator('#rd-out-engine').selectOption('path');

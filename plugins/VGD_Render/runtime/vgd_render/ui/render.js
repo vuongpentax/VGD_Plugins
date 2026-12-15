@@ -2953,7 +2953,7 @@
   // chính các tia tính. pathTest: hook kiểm thử (số mẫu, cạnh dài ảnh thu nhỏ cho máy CI vẽ bằng CPU).
   const PATH_SLICE = 60;
   const PATH_BOUNCES = 6;
-  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null };
+  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null, lastGuide: null };
   // Khối lập phương → ảnh trải (equirect, số thực) theo đúng quy ước hướng của thư viện (equirectUvToDirection); tự làm vì
   // bộ đổi sẵn của thư viện gọi một đoạn shader three.js r187 không còn.
   const PATH_EQUIRECT_FRAGMENT = [
@@ -3212,6 +3212,7 @@
         let hit = 0;
         for (let k = 3; k < px.length; k += 4) if (px[k] > 0) hit++;
         guide = hit / (w * h);
+        pathCtx.lastGuide = { w: w, h: h, px: px }; // kiểm thử: đo độ hạt chỉ trong lòng mặt phẳng (pathTest)
       }
       const u = dn.atrous.uniforms;
       u.tGuide.value = dn.guide.texture;
@@ -3229,6 +3230,7 @@
         input = rt.texture;
       });
       renderer.setRenderTarget(null);
+      if (!passes.length) return { ms: 0, guide: guide }; // Tắt khử nhiễu: chỉ đo lượt dẫn hướng (kiểm thử)
       const quad = tracer._quad; // bộ chép lên khung vẽ của thư viện (tông màu, hệ màu như ảnh dò)
       const map = quad.material.map;
       quad.material.map = input;
@@ -3323,7 +3325,7 @@
               gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong để đo thời gian thật
             }
             if (tracer.samples >= spp) {
-              if (passes.length) {
+              if (passes.length || job.measureGuide) {
                 const r = denoiseTile(tracer, built.scene, passes, !!job.measureGuide);
                 denoiseMs += r.ms;
                 if (r.guide !== null) guide = guide === null ? r.guide : Math.min(guide, r.guide);
@@ -5769,7 +5771,28 @@
             if (x > 0) { rough += Math.abs(luma(k) - luma(k - 4)); pairs++; }
           }
         }
-        return Object.assign(info, { ok: true, colors: set.size, mean: sum / (canvas.width * canvas.height), rough: pairs ? rough / pairs : 0 });
+        // Độ hạt trong lòng mặt phẳng: chỉ cặp điểm kề nhau mà cả hai và bốn điểm quanh mỗi điểm cùng một mặt (lượt dẫn
+        // hướng: cùng hướng mặt, cùng độ sâu), để cạnh vật không tính là hạt.
+        const g = pathCtx.lastGuide;
+        let roughIn = 0;
+        let pairsIn = 0;
+        if (g && g.w === canvas.width && g.h === canvas.height) {
+          const at = (x, y) => ((g.h - 1 - y) * g.w + x) * 4; // ảnh dẫn đọc từ dưới lên
+          const same = (a, b) => g.px[a + 3] > 0 && g.px[b + 3] > 0 && Math.abs(g.px[a + 3] - g.px[b + 3]) < g.px[a + 3] * 0.01 &&
+            g.px[a] * g.px[b] + g.px[a + 1] * g.px[b + 1] + g.px[a + 2] * g.px[b + 2] > 0.99;
+          const inner = (x, y) => x > 0 && y > 0 && x < g.w - 1 && y < g.h - 1 &&
+            [[1, 0], [-1, 0], [0, 1], [0, -1]].every((o) => same(at(x, y), at(x + o[0], y + o[1])));
+          for (let y = 1; y < g.h - 1; y++) {
+            for (let x = 2; x < g.w - 1; x++) {
+              if (!inner(x, y) || !inner(x - 1, y)) continue;
+              const k = (y * canvas.width + x) * 4;
+              roughIn += Math.abs(luma(k) - luma(k - 4));
+              pairsIn++;
+            }
+          }
+        }
+        return Object.assign(info, { ok: true, colors: set.size, mean: sum / (canvas.width * canvas.height), rough: pairs ? rough / pairs : 0,
+          roughIn: pairsIn ? roughIn / pairsIn : 0, pairsIn: pairsIn });
       }, (error) => {
         pathCtx.test = saved;
         return { ok: false, error: String(error && error.message || error) };
