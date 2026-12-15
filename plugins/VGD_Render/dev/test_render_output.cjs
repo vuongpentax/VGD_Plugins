@@ -226,5 +226,50 @@ check('khung tỉ lệ: hẹp hơn khung xem thì cắt hai bên, rộng hơn th
   assert.ok(near(O.frameFit('lạ', 0, 0), { x: 0, y: 0, w: 1, h: 1 }));
 });
 
+// 0.20.0-beta.48: thanh tiến trình khi xuất (phần trăm, thời gian đã chạy, ước còn lại) và path tracing gom mẫu.
+check('đồng hồ: m:ss, quá một giờ thì h:mm:ss, số lạ về 0:00', () => {
+  assert.strictEqual(O.clock(0), '0:00');
+  assert.strictEqual(O.clock(61000), '1:01');
+  assert.strictEqual(O.clock(59999), '0:59');
+  assert.strictEqual(O.clock(3725000), '1:02:05');
+  assert.strictEqual(O.clock(-5), '0:00');
+  assert.strictEqual(O.clock(NaN), '0:00');
+});
+
+check('tiến độ path tracing: theo diện tích mảnh đã xong cộng phần mẫu của mảnh đang vẽ', () => {
+  const tiles = [{ w: 100, h: 100 }, { w: 100, h: 50 }];
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.ok(near(O.pathProgress(tiles, 0, 0, 256), 0));
+  assert.ok(near(O.pathProgress(tiles, 0, 128, 256), 1 / 3));
+  assert.ok(near(O.pathProgress(tiles, 1, 0, 256), 2 / 3));
+  assert.ok(near(O.pathProgress(tiles, 1, 512, 256), 1)); // mẫu vượt số đặt: tính như đủ
+  assert.ok(near(O.pathProgress(tiles, 2, 0, 256), 1));
+  assert.ok(near(O.pathProgress([], 0, 0, 256), 0));
+});
+
+check('ước thời gian còn lại: theo tốc độ từ mốc đầu; chưa đủ số liệu thì chưa ước', () => {
+  assert.strictEqual(O.remaining({ t: 0, f: 0 }, 10000, 0.25), 30000);
+  assert.strictEqual(O.remaining({ t: 2000, f: 0.1 }, 12000, 0.6), 8000);
+  assert.strictEqual(O.remaining({ t: 0, f: 0 }, 1000, 0.5), null); // mới chạy dưới 1,5 giây
+  assert.strictEqual(O.remaining({ t: 0, f: 0.2 }, 9000, 0.21), null); // nhích chưa tới 2 %
+  assert.strictEqual(O.remaining({ t: 0, f: 0 }, 9000, 1), 0);
+  assert.strictEqual(O.remaining(null, 9000, 0.5), null);
+});
+
+check('dòng tiến độ: phần trăm, đã chạy, còn khoảng; thiếu số nào thì bỏ phần đó', () => {
+  assert.strictEqual(O.progressLine(0.25, 10000, 30000), '25% · đã chạy 0:10 · còn khoảng 0:30');
+  assert.strictEqual(O.progressLine(0.999, 65000, 400), '99% · đã chạy 1:05 · còn khoảng 0:01');
+  assert.strictEqual(O.progressLine(0.25, 10000, null), '25% · đã chạy 0:10');
+  assert.strictEqual(O.progressLine(null, 10000, null), 'đã chạy 0:10');
+});
+
+check('path tracing gom mẫu: số lượt vẽ mỗi lần chờ card đồ họa theo thời gian đo được, trong 1..32', () => {
+  assert.strictEqual(O.pathBatch(null, 60), 1); // chưa đo: vẽ 1 lượt rồi đo
+  assert.strictEqual(O.pathBatch(0, 60), 1);
+  assert.strictEqual(O.pathBatch(2, 60), 22);
+  assert.strictEqual(O.pathBatch(0.1, 60), 32);
+  assert.strictEqual(O.pathBatch(100, 60), 1);
+});
+
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
 process.exit(failed ? 1 : 0);

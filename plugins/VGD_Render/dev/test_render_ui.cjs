@@ -2007,7 +2007,23 @@ function revealing(page) {
         Math.abs(dnHigh.mean - dnOff.mean) < Math.max(4, dnOff.mean * 0.08),
         JSON.stringify({ dnOff, dnHigh }));
   console.log('ĐO khử nhiễu Mạnh 160 × 90: ' + dnHigh.denoiseMs + ' ms');
+  // Tăng tốc path tracing (0.20.0-beta.48): model không đổi thì giữ cảnh phụ và BVH (không dựng lại), vật liệu, đèn, môi
+  // trường vẫn đọc lại; dời một vật thì dựng lại. Chọn Path tracing thì dựng sẵn cảnh (và dịch shader) trước khi xuất.
+  const dnAgain = await page.evaluate(() => VGDRender.pathTest(160, 90, 2, 'high'));
+  check('path tracing lần sau, model không đổi: dùng lại cảnh (không dựng BVH), ảnh như lần dựng mới',
+        dnAgain.ok && dnAgain.reused === true && dnHigh.reused === true && dnAgain.colors > 1 && Math.abs(dnAgain.mean - dnHigh.mean) < 8,
+        JSON.stringify({ dnAgain, dnHigh }));
+  await page.evaluate(() => VGDRender.nudgeModel && VGDRender.nudgeModel(0.5)); // bản cũ chưa có: bỏ qua để vẫn đo
+  const dnMoved = await page.evaluate(() => VGDRender.pathTest(160, 90, 2, 'high'));
+  check('dời model rồi path tracing: dựng lại cảnh', dnMoved.ok && dnMoved.reused === false && dnMoved.buildMs >= 0, JSON.stringify(dnMoved));
+  await page.evaluate(() => VGDRender.nudgeModel && VGDRender.nudgeModel(-0.5));
+  const warm0 = (await state(page)).out.path || {};
   await page.locator('#rd-out-engine').selectOption('path');
+  if (typeof warm0.warm === 'number') {
+    await page.waitForFunction((n) => { const p = VGDRender.debug().out.path; return p.warm > n && p.ready && !p.compiling; }, warm0.warm, { timeout: 180000 });
+  }
+  check('chọn Path tracing: dựng sẵn cảnh khi model đã đổi (lần xuất sau không phải chờ dựng)', warm0.ready === false && !!((await state(page)).out.path || {}).ready,
+        JSON.stringify({ warm0, now: (await state(page)).out.path }));
   check('chọn Path tracing: lưu, mở số mẫu, ghi chú', (await page.evaluate(() => JSON.parse(localStorage.getItem('vgd.render.output')).engine)) === 'path' &&
         await page.locator('#rd-out-spp').isEnabled() && (await page.locator('#rd-out-info').textContent()).includes('path tracing'));
   await page.locator('#rd-out-denoise').selectOption('high');
@@ -2025,18 +2041,43 @@ function revealing(page) {
         ptOne.last.width === 192 && ptOne.last.samples === 1 && ptOne.done && JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore),
         JSON.stringify(ptOne.last));
   console.log('ĐO path tracing xuất ' + ptOne.last.width + ' × ' + ptOne.last.height + ', 1 mẫu: ' + ptOne.last.ms + ' ms');
-  await page.evaluate(() => { window.__out = []; VGDRender.setPathTest({ long: 192 }); });
+  const L = ptOne.last;
+  check('xuất path tracing: dùng cảnh dựng sẵn, ghi thời gian từng khâu (dựng, dịch shader, vẽ mẫu, khử nhiễu, đọc ảnh)',
+        L.reused === true && ['buildMs', 'compileMs', 'sampleMs', 'denoiseMs', 'readMs'].every((k) => typeof L[k] === 'number' && L[k] >= 0) &&
+        L.buildMs + L.compileMs + L.sampleMs + L.denoiseMs + L.readMs <= L.ms + 5, JSON.stringify(L));
+  // Đo trước / sau (ghi vào bàn giao): ảnh 1024 cạnh dài, 4 mẫu, chia 2 × 2 phần mỗi mẫu; xuất hai lần liền.
+  await page.evaluate(() => VGDRender.setPathTest({ spp: 4, long: 1024 }));
+  const big1 = (await exportOnce(4096)).last;
+  const big2 = (await exportOnce(4096)).last;
+  const phases = (b) => b.ms + ' ms (dựng ' + b.buildMs + ', dịch shader ' + b.compileMs + ', vẽ mẫu ' + b.sampleMs + ', khử nhiễu ' + b.denoiseMs +
+    ', đọc ảnh ' + b.readMs + '; ' + b.calls + ' lượt vẽ, ' + b.syncs + ' lần chờ card, ' + b.blits + ' lần chép lên khung)';
+  console.log('ĐO path tracing xuất ' + big1.width + ' × ' + big1.height + ', 4 mẫu: lần 1 ' + phases(big1) + '; lần 2 ' + phases(big2));
+  check('path tracing 4 mẫu chia 2 × 2 phần: chép lên khung một lần mỗi mảnh (không chép sau mỗi lượt), gom lượt vẽ, lần 2 dùng lại cảnh',
+        big1.samples === 4 && big1.calls === 16 && big1.blits === big1.tiles && big1.syncs <= big1.calls && big2.reused === true,
+        JSON.stringify({ big1, big2 }));
+  await page.evaluate(() => { window.__out = []; VGDRender.setPathTest({ spp: 512, long: 192 }); }); // nhiều mẫu: đủ lâu để thấy ước còn lại rồi Hủy
   await page.locator('#rd-out-image').click();
   await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
   await page.waitForFunction(() => /Path tracing/.test(VGDRender.debug().out.progress), null, { timeout: 120000 });
+  const barNow = () => page.evaluate(() => { const b = document.getElementById('rd-out-bar'); const t = document.getElementById('rd-out-time');
+    return { value: b ? b.value : 0, shown: !!b && !b.hidden, time: t ? t.textContent : '' }; });
+  const hasBar = (await page.locator('#rd-out-bar').count()) > 0; // bản cũ chưa có thanh: bỏ phần chờ để vẫn chạy tiếp
+  if (hasBar) await page.waitForFunction(() => { const b = document.getElementById('rd-out-bar'); return !b.hidden && b.value > 0; }, null, { timeout: 120000 });
+  const bar1 = await barNow();
+  if (hasBar) await page.waitForFunction(() => /còn khoảng \d+:\d\d/.test(document.getElementById('rd-out-time').textContent), null, { timeout: 120000 });
+  const bar2 = await barNow();
+  check('đang path tracing: thanh tiến trình chạy tới, ghi phần trăm, thời gian đã chạy, ước còn lại (' + bar2.time + ')',
+        bar1.value > 0 && bar2.value >= bar1.value && bar2.value < 1 && /^\d+% · đã chạy \d+:\d\d/.test(bar1.time) &&
+        bar2.time.startsWith(Math.floor(bar2.value * 100) + '%'), JSON.stringify({ bar1, bar2 }));
   const lag0 = Date.now();
   await page.evaluate(() => 1);
   const lag = Date.now() - lag0;
   await page.locator('#rd-out-cancel').click();
   await page.waitForTimeout(300);
   od = (await state(page)).out;
-  check('đang path tracing: giao diện vẫn trả lời (' + lag + ' ms); Hủy: dừng, không gửi ảnh, máy ảnh và dấu đèn như cũ',
+  check('đang path tracing: giao diện vẫn trả lời (' + lag + ' ms); Hủy: dừng, không gửi ảnh, máy ảnh và dấu đèn như cũ, ẩn thanh tiến trình',
         lag < 3000 && !od.busy && !od.rendering && (await page.evaluate(() => window.__out.length)) === 0 &&
+        await page.locator('#rd-out-run').isHidden() &&
         JSON.stringify((await state(page)).camera) === JSON.stringify(camBefore) &&
         JSON.stringify((await state(page)).helpers) === JSON.stringify(helpersBefore));
   await page.evaluate(() => VGDRender.setPathTest(null));
@@ -2052,6 +2093,9 @@ function revealing(page) {
   await page.locator('#rd-out-image').click();
   await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
   await page.waitForFunction(() => /mảnh/.test(VGDRender.debug().out.progress), null, { timeout: 60000 });
+  const rasterBar = await barNow();
+  check('xuất ảnh thường từng mảnh: cũng có thanh tiến trình và thời gian đã chạy', rasterBar.shown && /đã chạy \d+:\d\d/.test(rasterBar.time),
+        JSON.stringify(rasterBar));
   await page.locator('#rd-out-cancel').click();
   await page.waitForTimeout(200);
   od = (await state(page)).out;
