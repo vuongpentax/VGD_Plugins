@@ -3014,6 +3014,7 @@
 
   // SketchUp mở file .skp khác khi cửa sổ đang mở (từ 0.20.0-beta.43): hàng chờ thuộc model, thay bằng hàng chờ của file
   // mới. Không gửi hàng chờ cũ đi lưu (Ruby sẽ ghi nhầm vào file mới); đang xuất thì dừng (model trong khung sắp đổi).
+  // wait (từ 0.20.0-beta.52): khung đã có model của file cũ, Ruby không tự đọc file mới, chờ bấm Nhập model.
   function onModelSwitch(data) {
     env.scene = null; // thiết lập Scene của file cũ
     stopFly();
@@ -3025,6 +3026,7 @@
     stopQueue();
     Object.assign(queue, { items: [], saved: null, ran: [] });
     onQueue({ items: data && data.items });
+    if (data && data.wait) waitForImport();
     if (stopped || had || queue.items.length) {
       setMsg((stopped ? 'Đã dừng xuất. ' : '') + 'SketchUp vừa mở file khác: hàng chờ là của file đó (' + queue.items.length + ' việc).');
     }
@@ -5694,7 +5696,33 @@
       return;
     }
     setLoading('Đã hủy đọc model.');
+    el['render-reload'].textContent = 'Đọc lại model';
     el['render-reload'].hidden = false;
+  }
+
+  // Mở file .skp khác khi khung đã có model (từ 0.20.0-beta.52, anh chọn chờ bấm Nhập): không tự đọc file mới. Bỏ model
+  // của file cũ (đèn, cây rải, đối tượng đang chọn là của file cũ, sửa nữa sẽ ghi nhầm vào file mới), hiện màn chờ có nút
+  // Nhập model. Đang ở Sơ đồ thì lúc bật Render khung không có model nên tự đọc như lần mở đầu.
+  function waitForImport() {
+    loadSeq++;
+    incoming = null;
+    cancelAsked = false;
+    const empty = new THREE.Group();
+    clearAssets();
+    clearScatter();
+    disposeModel();
+    meshCache = new Map();
+    missingMeshes = 0;
+    bounds = null;
+    collectScatter(empty);
+    rebuildLights(empty);
+    renderScatter();
+    setPicked([], null);
+    el['render-sync'].hidden = true;
+    setLoading('SketchUp vừa mở file khác. Bấm Nhập model để đọc file này.');
+    el['render-reload'].textContent = 'Nhập model';
+    el['render-reload'].hidden = false;
+    dirty = true;
   }
 
   function resize() {

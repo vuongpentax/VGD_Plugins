@@ -1247,7 +1247,9 @@ module VGD
 
       # Mở file .skp khác khi cửa sổ đang mở (0.20.0-beta.43). Hàng chờ thuộc từng model, nên khi model đang mở đổi thì
       # bỏ thay đổi chưa ghi của file cũ (file cũ đã đóng, không ghi được nữa), gửi giao diện hàng chờ của file mới
-      # (giao diện dừng lượt đang chạy) và, đang ở Render, đọc lại cả model mới.
+      # (giao diện dừng lượt đang chạy). Khung render đã có model của file cũ thì (từ 0.20.0-beta.52, anh chọn "Chờ anh bấm
+      # Nhập") không tự đọc file mới: thôi theo dõi file cũ, giao diện bỏ model cũ và chờ bấm Nhập model (wait); bảng Góc
+      # nhìn, Môi trường, Vật liệu gửi luôn của file mới để lần lưu sau không ghi thiết lập file cũ vào file mới.
       SWITCH_DELAY = 0.2 # giây: SketchUp báo cả mở file lẫn chuyển model cho một lần mở
 
       def watch_models
@@ -1280,8 +1282,13 @@ module VGD
         return if model.nil? || model.equal?(@queue_model)
         @queue_model = model
         @render_queue_dirty = false
-        send_js('onRenderModelSwitch', 'items' => RenderQueue.read(model))
-        send_render_model(true) if @render_on && @tracker
+        wait = !@tracker.nil?
+        stop_live if wait # file cũ đã đóng: thôi theo dõi; lần đọc sau là đọc đủ
+        send_js('onRenderModelSwitch', 'items' => RenderQueue.read(model), 'wait' => wait)
+        return unless wait
+        push_views
+        push_env
+        push_materials
       end
 
       def save_render_queue(data)
