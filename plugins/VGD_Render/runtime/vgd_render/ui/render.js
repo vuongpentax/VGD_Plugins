@@ -127,7 +127,7 @@
   // rendering: đang vẽ từng mảnh (vòng vẽ và đổi cỡ khung tạm dừng); tile: cạnh mảnh đặt riêng (hook kiểm thử, 0 = mặc định).
   const OUT_KEY = 'vgd.render.output';
   const OUT_CHUNK = 1 << 20; // mỗi đoạn base64 gửi Ruby
-  const OUT_SELECTS = ['size', 'aspect', 'samples', 'engine', 'spp', 'denoise', 'format', 'source', 'vsize', 'fps', 'seconds'];
+  const OUT_SELECTS = ['size', 'aspect', 'samples', 'engine', 'spp', 'denoise', 'adaptive', 'format', 'source', 'vsize', 'fps', 'seconds'];
   const OUT_NUMBERS = ['samples', 'spp', 'fps', 'seconds'];
   const out = { job: null, rendering: false, last: null, tile: 0, helpers: null, tick: null };
   // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
@@ -432,10 +432,14 @@
         VGDRenderOutput.SAMPLES.map((n) => [String(n), n === 1 ? '1 khung (như khung xem)' : n + ' khung cộng dồn'])) +
       outSelect('engine', 'Cách vẽ', 'Thường: như khung xem, nhanh. Path tracing: dò tia sáng dội nhiều lần như thật (bóng, phản chiếu, ánh sáng hắt), ' +
         'chậm, đẹp nhất; không kèm hậu kỳ (AO, tỏa sáng, DOF...), Hủy được giữa chừng', [['raster', 'Thường (nhanh)'], ['path', 'Path tracing (chậm, đẹp nhất)']]) +
-      outSelect('spp', 'Số mẫu', 'Path tracing: mỗi điểm ảnh dò bao nhiêu lần; nhiều thì ít hạt hơn nhưng lâu hơn',
+      outSelect('spp', 'Số mẫu', 'Path tracing: mỗi điểm ảnh dò bao nhiêu lần; nhiều thì ít hạt hơn nhưng lâu hơn. ' +
+        'Khi bật Dừng sớm, đây là số mẫu tối đa',
         VGDRenderOutput.SPP.map((n) => [String(n), n + ' mẫu mỗi điểm ảnh'])) +
       outSelect('denoise', 'Khử nhiễu', 'Path tracing: làm mịn hạt nhiễu sau khi dò, giữ cạnh vật theo hướng mặt và độ sâu; ' +
         'Nhẹ giữ chi tiết, Mạnh mịn hơn với ít mẫu (thêm vài giây với ảnh lớn)', [['off', 'Tắt'], ['low', 'Nhẹ'], ['high', 'Mạnh']]) +
+      outSelect('adaptive', 'Dừng sớm', 'Path tracing: chia ảnh thành ô 256 điểm, đo độ hạt từng ô ở 8, 16, 32... mẫu; ô nào đã đủ mịn thì thôi ' +
+        'dò thêm (trời, tường trơn xong sớm, góc tối dò tới số mẫu tối đa). Mịn vừa nhanh nhất, Rất mịn kỹ nhất; Tắt thì ô nào cũng dò đủ số mẫu',
+        [['off', 'Tắt (dò đủ số mẫu)'], ['normal', 'Khi mịn vừa (nhanh)'], ['fine', 'Khi mịn'], ['ultra', 'Khi rất mịn']]) +
       outSelect('format', 'Định dạng', 'PNG giữ nguyên chất lượng; JPG nhẹ hơn', [['png', 'PNG'], ['jpg', 'JPG']]) +
       '<p id="rd-out-info" class="rd-hint"></p>' +
       '<button type="button" id="rd-out-image" class="rd-reset" title="Chọn nơi lưu rồi vẽ ảnh theo góc đang xem">Xuất ảnh...</button>' +
@@ -625,7 +629,7 @@
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-strip', 'rd-light-delete',
       'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
-      'rd-out-size', 'rd-out-aspect', 'rd-out-aspect-for', 'rd-out-aspect-clear', 'rd-frame', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-format', 'rd-out-info', 'rd-out-image',
+      'rd-out-size', 'rd-out-aspect', 'rd-out-aspect-for', 'rd-out-aspect-clear', 'rd-frame', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-adaptive', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-bar', 'rd-out-time', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
       'rd-out-seconds', 'rd-out-vinfo', 'rd-out-video', 'rd-out-pinfo', 'rd-out-pano', 'rd-out-image-q', 'rd-out-pano-q', 'rd-out-video-q',
       'rd-queue-btn', 'rd-queue', 'rd-queue-close', 'rd-queue-list', 'rd-queue-empty', 'rd-queue-status', 'rd-queue-run', 'rd-queue-stop', 'rd-queue-clear', 'rd-asset-q', 'rd-asset-search', 'rd-asset-list',
@@ -2447,6 +2451,7 @@
     const path = s.engine === 'path';
     el['rd-out-spp'].disabled = busy || !path; // số mẫu chỉ của path tracing
     el['rd-out-denoise'].disabled = busy || !path;
+    el['rd-out-adaptive'].disabled = busy || !path;
     const av = activeView();
     el['rd-out-aspect-for'].textContent = av ? 'Tỉ lệ lưu theo góc nhìn: ' + av.name + (av.aspect ? '.' : ' (chưa đặt, đang theo tỉ lệ chung).') :
       'Tỉ lệ chung (chưa chọn góc nhìn nào ở cột trái).';
@@ -2461,7 +2466,7 @@
     const d = outSize();
     const n = VGDRenderOutput.tiles(d.width, d.height, outTile()).length;
     el['rd-out-info'].textContent = d.width + ' × ' + d.height + ' điểm ảnh' + (n > 1 ? ', vẽ ' + n + ' mảnh' : '') +
-      (path ? ', vẽ bằng path tracing ' + s.spp + ' mẫu' + (s.denoise !== 'off' ? ', khử nhiễu ' + (s.denoise === 'high' ? 'Mạnh' : 'Nhẹ') : '') +
+      (path ? ', vẽ bằng path tracing ' + (VGDRenderOutput.adaptiveOn(s.adaptive, s.spp) ? 'tối đa ' + s.spp + ' mẫu, ô đủ mịn thì dừng sớm' : s.spp + ' mẫu') + (s.denoise !== 'off' ? ', khử nhiễu ' + (s.denoise === 'high' ? 'Mạnh' : 'Nhẹ') : '') +
         ' (lâu, Hủy được giữa chừng)' : '') +
       (s.channels.length ? ', kèm ' + s.channels.length + ' ảnh kênh' : '') + '.';
     el['rd-out-image'].disabled = busy || !modelRoot;
@@ -2512,11 +2517,12 @@
     const job = out.job;
     if (job) {
       const has = typeof frac === 'number' && isFinite(frac);
+      const prev = has && job.stage === stage && typeof job.frac === 'number' ? job.frac : 0; // cùng khâu thì thanh không lùi
       if (!has || stage !== job.stage) {
         job.anchor = null;
         job.stage = has ? stage : null;
       }
-      job.frac = has ? Math.max(0, Math.min(1, frac)) : null;
+      job.frac = has ? Math.max(prev, Math.min(1, frac)) : null;
       if (has && !job.anchor && job.frac > 0) job.anchor = { t: performance.now(), f: job.frac };
     }
     showOutTime(text);
@@ -3003,7 +3009,7 @@
   // chính các tia tính. pathTest: hook kiểm thử (số mẫu, cạnh dài ảnh thu nhỏ cho máy CI vẽ bằng CPU).
   const PATH_SLICE = 60;
   const PATH_BOUNCES = 6;
-  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null, lastGuide: null, cache: null, warm: 0, warmTimer: null };
+  const pathCtx = { tracer: null, studio: null, sky: null, skyKey: '', test: null, dn: null, acc: null, lastGuide: null, cache: null, warm: 0, warmTimer: null };
   // Khối lập phương → ảnh trải (equirect, số thực) theo đúng quy ước hướng của thư viện (equirectUvToDirection); tự làm vì
   // bộ đổi sẵn của thư viện gọi một đoạn shader three.js r187 không còn.
   const PATH_EQUIRECT_FRAGMENT = [
@@ -3320,11 +3326,12 @@
   }
 
   // Khử nhiễu mảnh vừa dò xong rồi vẽ lại lên khung vẽ. passes: VGDRenderOutput.denoisePasses. measure: đọc lại lượt dẫn
-  // hướng để đếm tỉ lệ điểm ảnh có vật (kiểm thử). Trả { ms, guide }.
-  function denoiseTile(tracer, ps, passes, measure) {
+  // hướng để đếm tỉ lệ điểm ảnh có vật (kiểm thử). source: ảnh số thực cần lọc (bỏ trống = ảnh dò của thư viện; dừng sớm thì
+  // là ảnh ghép các ô). Trả { ms, guide }.
+  function denoiseTile(tracer, ps, passes, measure, source) {
     const t0 = performance.now();
     const dn = denoiseKit();
-    const src = tracer.target;
+    const src = source || tracer.target;
     const w = src.width;
     const h = src.height;
     [dn.guide].concat(dn.ping).forEach((rt) => { if (rt.width !== w || rt.height !== h) rt.setSize(w, h); });
@@ -3364,13 +3371,7 @@
       });
       renderer.setRenderTarget(null);
       if (!passes.length) return { ms: 0, guide: guide }; // Tắt khử nhiễu: chỉ đo lượt dẫn hướng (kiểm thử)
-      const quad = tracer._quad; // bộ chép lên khung vẽ của thư viện (tông màu, hệ màu như ảnh dò)
-      const map = quad.material.map;
-      quad.material.map = input;
-      quad.material.opacity = 1;
-      renderer.autoClear = false;
-      quad.render(renderer);
-      quad.material.map = map;
+      quadBlit(tracer, input);
     } finally {
       ps.background = keep.bg;
       ps.overrideMaterial = keep.override;
@@ -3383,6 +3384,57 @@
     return { ms: performance.now() - t0, guide: guide };
   }
 
+  // Chép ảnh số thực lên khung vẽ qua bộ chép của thư viện (tông màu, hệ màu như ảnh dò).
+  function quadBlit(tracer, texture) {
+    const quad = tracer._quad;
+    const map = quad.material.map;
+    const autoClear = renderer.autoClear;
+    quad.material.map = texture;
+    quad.material.opacity = 1;
+    renderer.autoClear = false;
+    try { quad.render(renderer); } finally {
+      quad.material.map = map;
+      renderer.autoClear = autoClear;
+    }
+  }
+
+  // Ảnh số thực cỡ mảnh để ghép các ô khi dừng sớm (0.20.0-beta.49): mỗi ô xong thì chép ảnh dò của ô vào đúng chỗ, rồi
+  // khử nhiễu và chép lên khung vẽ cả mảnh một lần (bộ lọc nhìn qua đường chia ô, không lộ đường nối).
+  function accKit(w, h) {
+    if (!pathCtx.acc) {
+      const mat = new THREE.ShaderMaterial({ vertexShader: PANO_VERTEX, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+        fragmentShader: 'uniform sampler2D tSrc; varying vec2 vUv; void main() { gl_FragColor = texture2D(tSrc, vUv); }',
+        uniforms: { tSrc: { value: null } } });
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      quad.frustumCulled = false;
+      const flat = new THREE.Scene();
+      flat.add(quad);
+      pathCtx.acc = { mat: mat, flat: flat, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+        rt: new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }) };
+    }
+    const acc = pathCtx.acc;
+    if (acc.rt.width !== w || acc.rt.height !== h) acc.rt.setSize(w, h);
+    return acc;
+  }
+
+  // Chép ảnh dò của ô r (toạ độ trong mảnh, gốc trên trái) vào ảnh ghép cao h (gốc dưới trái).
+  function accPut(acc, texture, r, h) {
+    const keep = renderer.getRenderTarget();
+    const autoClear = renderer.autoClear;
+    acc.mat.uniforms.tSrc.value = texture;
+    acc.rt.viewport.set(r.x, h - r.y - r.h, r.w, r.h);
+    renderer.autoClear = false;
+    try {
+      renderer.setRenderTarget(acc.rt);
+      renderer.render(acc.flat, acc.cam);
+    } finally {
+      acc.rt.viewport.set(0, 0, acc.rt.width, acc.rt.height);
+      acc.mat.uniforms.tSrc.value = null;
+      renderer.autoClear = autoClear;
+      renderer.setRenderTarget(keep);
+    }
+  }
+
   // Vẽ ảnh job.width × job.height bằng path tracing; trả Promise canvas. info: điền số mẫu, số mesh, thời gian từng khâu.
   // Mỗi mảnh: gom vài lượt vẽ phần nhỏ rồi mới chờ card đồ họa một lần (số lượt theo thời gian đo được, nhường khoảng
   // PATH_SLICE ms để chữ tiến độ và nút Hủy còn chạy); xong mảnh mới chép lên khung vẽ, khử nhiễu, đọc ảnh.
@@ -3390,6 +3442,11 @@
     const test = pathCtx.test || {};
     const legacy = !!test.legacy; // chỉ để test đo: chạy như trước 0.20.0-beta.48 (dựng lại cảnh, chép lên khung và chờ card sau mỗi lượt vẽ)
     const spp = test.spp > 0 ? test.spp : job.settings.spp;
+    const bounces = test.bounces > 0 ? test.bounces : PATH_BOUNCES; // chỉ test: đo số lần dội khác mặc định
+    // Dừng sớm khi đủ mịn (0.20.0-beta.49): chia mảnh thành ô, ô nào đủ mịn thì thôi lấy mẫu (xem VGDRenderOutput.ADAPTIVE).
+    const stopLevel = test.adaptive || job.settings.adaptive;
+    const adaptive = !legacy && VGDRenderOutput.adaptiveOn(stopLevel, spp);
+    const thr = test.thr > 0 ? test.thr : VGDRenderOutput.adaptiveThreshold(stopLevel);
     let W = job.width;
     let H = job.height;
     if (test.long > 0) {
@@ -3400,23 +3457,152 @@
     const ses = openSession(Object.assign({}, job, { width: W, height: H }), { id: 'path' });
     const gl = renderer.getContext();
     const n = ses.tiles.length;
-    const full = spp - 1e-6; // số mẫu cộng dồn từng phần (1 / số phần) có thể lệch rất nhỏ
+    const eps = 1e-6; // số mẫu cộng dồn từng phần (1 / số phần) có thể lệch rất nhỏ
     let tracer = null;
     let built = null;
     let i = 0;
     let started = false;
-    let minSamples = Infinity;
     const level = VGDRenderOutput.DENOISE.indexOf(job.settings.denoise) >= 0 ? job.settings.denoise : 'low';
     const passes = VGDRenderOutput.denoisePasses(level);
-    const m = { compileMs: 0, sampleMs: 0, denoiseMs: 0, readMs: 0, calls: 0, syncs: 0, blits: 0 };
+    const m = { compileMs: 0, sampleMs: 0, denoiseMs: 0, readMs: 0, checkMs: 0, calls: 0, syncs: 0, blits: 0 };
+    const st = { regions: 0, stopped: 0, min: Infinity, max: 0, pixelSamples: 0 }; // số ô, ô dừng sớm, mẫu ít / nhiều nhất, tổng điểm × mẫu
     let msPerCall = null;
     let waitFrom = null;
     let guide = null;
     const probe = new Uint8Array(4);
+    // Mảnh đang vẽ khi dừng sớm: các ô, ô thứ j, mốc đo kế tiếp, ảnh chụp ở mốc trước, số mẫu ước cần.
+    let regs = null;
+    let j = 0;
+    let check = 0;
+    let snap = null;
+    let goal = spp;
+    let acc = null;
     const finish = () => {
-      if (tracer) tracer.renderToCanvas = false;
+      if (tracer) {
+        tracer.renderToCanvas = false;
+        tracer.bounces = PATH_BOUNCES;
+      }
       if (passes.length) releaseDenoise();
+      if (pathCtx.acc) pathCtx.acc.rt.setSize(1, 1); // thả ảnh ghép (mảnh 2048 tốn vài chục MB)
       ses.close();
+    };
+    // Cỡ khung vẽ và máy ảnh lệch theo phần (x, y, w, h) trong ảnh; chia phần nhỏ, xóa mẫu cũ.
+    const aim = (x, y, w, h) => {
+      renderer.setSize(w, h, false);
+      camera.setViewOffset(ses.full.W, ses.full.H, ses.full.x + x, ses.full.y + y + ses.shift, w, h);
+      camera.updateProjectionMatrix();
+      const parts = VGDRenderOutput.pathTiles(w, h);
+      tracer.tiles.set(parts[0], parts[1]);
+      tracer.updateCamera();
+    };
+    // Vẽ mẫu tới đủ `limit` hoặc hết lượt PATH_SLICE ms: gom vài lượt vẽ phần nhỏ rồi mới chờ card đồ họa một lần.
+    const sample = (limit) => {
+      const t0 = performance.now();
+      while (tracer.samples < limit - eps && !tracer.isCompiling && performance.now() - t0 < PATH_SLICE) {
+        const k = legacy ? 1 : VGDRenderOutput.pathBatch(msPerCall, PATH_SLICE);
+        const s0 = performance.now();
+        let done = 0;
+        while (done < k && tracer.samples < limit - eps && !tracer.isCompiling) {
+          tracer.renderSample();
+          done += 1;
+        }
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong cả lô để đo thời gian thật
+        m.calls += done;
+        m.syncs += 1;
+        if (legacy) m.blits += done;
+        const per = (performance.now() - s0) / Math.max(1, done);
+        msPerCall = msPerCall === null ? per : 0.5 * msPerCall + 0.5 * per;
+      }
+      m.sampleMs += performance.now() - t0;
+      return tracer.samples >= limit - eps;
+    };
+    const count = (area, samples) => {
+      st.min = Math.min(st.min, samples);
+      st.max = Math.max(st.max, samples);
+      st.pixelSamples += area * samples;
+    };
+    // Mảnh t đã có ảnh số thực (ảnh dò của thư viện, hoặc ảnh ghép các ô): khử nhiễu, chép lên khung vẽ, đọc vào ảnh.
+    const store = (t, source) => {
+      const r0 = performance.now();
+      let dnMs = 0;
+      if (passes.length || job.measureGuide) {
+        const r = denoiseTile(tracer, built.scene, passes, !!job.measureGuide, source);
+        dnMs = r.ms;
+        if (r.guide !== null) guide = guide === null ? r.guide : Math.min(guide, r.guide);
+      }
+      if (!passes.length && !legacy) { // khử nhiễu đã tự chép ảnh đã lọc lên khung vẽ
+        if (source) quadBlit(tracer, source.texture);
+        else pathBlit(tracer);
+      }
+      if (!legacy) m.blits += 1;
+      const px = new Uint8Array(t.w * t.h * 4);
+      gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const image = ses.ctx.createImageData(t.w, t.h);
+      for (let r = 0; r < t.h; r++) image.data.set(px.subarray((t.h - 1 - r) * t.w * 4, (t.h - r) * t.w * 4), r * t.w * 4);
+      for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
+      ses.ctx.putImageData(image, t.x, t.y);
+      m.denoiseMs += dnMs;
+      m.readMs += performance.now() - r0 - dnMs;
+    };
+    // Một lượt của mảnh t khi dừng sớm: vẽ ô thứ j tới mốc đo; ở mốc đo chụp ảnh ô, so với mốc trước, đủ mịn thì xong ô.
+    const stepRegions = (t) => {
+      if (!started) {
+        regs = VGDRenderOutput.tiles(t.w, t.h, VGDRenderOutput.REGION);
+        acc = accKit(t.w, t.h);
+        j = 0;
+        started = true;
+      }
+      const r = regs[j];
+      if (check === 0) { // ô mới: ước số mẫu cần theo các ô đã xong (để tiến độ sát hơn)
+        aim(t.x + r.x, t.y + r.y, r.w, r.h);
+        check = VGDRenderOutput.nextCheck(0);
+        snap = null;
+        const prev = regs.slice(0, j);
+        goal = j > 0 ? Math.max(1, Math.round(prev.reduce((a, q) => a + q.w * q.h * q.samples, 0) / prev.reduce((a, q) => a + q.w * q.h, 0))) : spp;
+      }
+      const limit = Math.min(spp, check);
+      if (!sample(limit)) return;
+      const have = Math.round(tracer.samples);
+      let done = limit >= spp;
+      if (!done) {
+        const c0 = performance.now();
+        pathBlit(tracer);
+        const cur = new Uint8Array(r.w * r.h * 4);
+        gl.readPixels(0, 0, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, cur);
+        if (snap && have >= VGDRenderOutput.CHECK_MIN) {
+          const err = VGDRenderOutput.noiseError(cur, snap, r.w, r.h);
+          if (err <= thr) {
+            done = true;
+            st.stopped += 1;
+          } else {
+            goal = VGDRenderOutput.samplesGoal(have, err, thr, spp);
+          }
+        }
+        snap = cur;
+        check = VGDRenderOutput.nextCheck(limit);
+        m.checkMs += performance.now() - c0;
+      }
+      if (!done) return;
+      accPut(acc, tracer.target.texture, r, t.h);
+      r.samples = have;
+      st.regions += 1;
+      count(r.w * r.h, have);
+      check = 0;
+      snap = null;
+      j += 1;
+      if (j < regs.length) return;
+      renderer.setSize(t.w, t.h, false); // cả mảnh: máy ảnh lệch theo mảnh để khử nhiễu (lượt dẫn hướng) khớp ảnh ghép
+      camera.setViewOffset(ses.full.W, ses.full.H, ses.full.x + t.x, ses.full.y + t.y + ses.shift, t.w, t.h);
+      camera.updateProjectionMatrix();
+      store(t, acc.rt);
+      i += 1;
+      started = false;
+    };
+    const progress = () => {
+      if (!started) return VGDRenderOutput.pathProgress(ses.tiles, i, 0, spp);
+      if (!adaptive) return VGDRenderOutput.pathProgress(ses.tiles, i, tracer.samples, spp);
+      const frac = VGDRenderOutput.regionProgress(regs, j, check === 0 ? 0 : tracer.samples, goal);
+      return VGDRenderOutput.pathProgress(ses.tiles, i, frac * spp, spp);
     };
     return new Promise((resolve, reject) => {
       const fail = (error) => {
@@ -3432,17 +3618,21 @@
           if (!tracer) { // cảnh phụ: dùng lại nếu model không đổi, không thì dựng (BVH; có thể mất vài giây với model lớn)
             tracer = pathTracer();
             tracer.stableNoise = !!test.stable; // chỉ test: mẫu ngẫu nhiên như nhau mỗi lần (so Tắt / Mạnh trên cùng một ảnh nhiễu)
+            tracer.bounces = bounces;
             if (legacy) pathCtx.cache = null;
             built = pathScene();
           } else if (tracer.isCompiling) { // thư viện đang dịch shader: chờ, đếm thời gian
             if (waitFrom === null) waitFrom = performance.now();
           } else if (i >= n) {
             finish();
+            const min = st.min === Infinity ? 0 : st.min;
             out.last = Object.assign({ kind: job.kind, channel: null, engine: 'path', spp: spp, width: W, height: H, tiles: n,
-              samples: minSamples === Infinity ? 0 : minSamples, meshes: built.meshes, lights: built.lights, reused: built.reused, buildMs: built.buildMs,
-              bounces: PATH_BOUNCES, fit: ses.fit, denoise: level, denoised: passes.length }, m,
+              samples: min, meshes: built.meshes, lights: built.lights, reused: built.reused, buildMs: built.buildMs,
+              bounces: bounces, fit: ses.fit, denoise: level, denoised: passes.length,
+              adaptive: adaptive, threshold: adaptive ? thr : 0, regions: st.regions, stopped: st.stopped,
+              samplesMin: min, samplesMax: st.max, samplesAvg: W * H > 0 ? st.pixelSamples / (W * H) : 0, pixelSamples: st.pixelSamples }, m,
               { compileMs: Math.round(m.compileMs), sampleMs: Math.round(m.sampleMs), denoiseMs: Math.round(m.denoiseMs), readMs: Math.round(m.readMs),
-                ms: Math.round(performance.now() - ses.started) });
+                checkMs: Math.round(m.checkMs), ms: Math.round(performance.now() - ses.started) });
             if (guide !== null) out.last.guide = guide;
             if (info) Object.assign(info, out.last);
             resolve(ses.canvas);
@@ -3453,55 +3643,21 @@
               waitFrom = null;
             }
             const t = ses.tiles[i];
-            if (!started) { // mảnh mới: cỡ khung vẽ và máy ảnh lệch theo mảnh, chia phần nhỏ, xóa mẫu cũ
-              renderer.setSize(t.w, t.h, false);
-              camera.setViewOffset(ses.full.W, ses.full.H, ses.full.x + t.x, ses.full.y + t.y + ses.shift, t.w, t.h);
-              camera.updateProjectionMatrix();
-              const parts = VGDRenderOutput.pathTiles(t.w, t.h);
-              tracer.tiles.set(parts[0], parts[1]);
-              tracer.updateCamera();
-              tracer.renderToCanvas = legacy;
-              started = true;
-            }
-            const t0 = performance.now();
-            while (tracer.samples < full && !tracer.isCompiling && performance.now() - t0 < PATH_SLICE) {
-              const k = legacy ? 1 : VGDRenderOutput.pathBatch(msPerCall, PATH_SLICE);
-              const s0 = performance.now();
-              let done = 0;
-              while (done < k && tracer.samples < full && !tracer.isCompiling) {
-                tracer.renderSample();
-                done += 1;
+            if (adaptive) {
+              stepRegions(t);
+            } else {
+              if (!started) {
+                aim(t.x, t.y, t.w, t.h);
+                tracer.renderToCanvas = legacy;
+                started = true;
               }
-              gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe); // chờ card đồ họa vẽ xong cả lô để đo thời gian thật
-              m.calls += done;
-              m.syncs += 1;
-              if (legacy) m.blits += done;
-              const per = (performance.now() - s0) / Math.max(1, done);
-              msPerCall = msPerCall === null ? per : 0.5 * msPerCall + 0.5 * per;
-            }
-            m.sampleMs += performance.now() - t0;
-            if (tracer.samples >= full) {
-              tracer.renderToCanvas = false;
-              const r0 = performance.now();
-              let dnMs = 0;
-              if (passes.length || job.measureGuide) {
-                const r = denoiseTile(tracer, built.scene, passes, !!job.measureGuide);
-                dnMs = r.ms;
-                if (r.guide !== null) guide = guide === null ? r.guide : Math.min(guide, r.guide);
+              if (sample(spp)) {
+                tracer.renderToCanvas = false;
+                store(t, null);
+                count(t.w * t.h, Math.round(tracer.samples));
+                i += 1;
+                started = false;
               }
-              if (!passes.length && !legacy) pathBlit(tracer); // khử nhiễu đã tự chép ảnh đã lọc lên khung vẽ
-              if (!legacy) m.blits += 1;
-              const px = new Uint8Array(t.w * t.h * 4);
-              gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-              const image = ses.ctx.createImageData(t.w, t.h);
-              for (let r = 0; r < t.h; r++) image.data.set(px.subarray((t.h - 1 - r) * t.w * 4, (t.h - r) * t.w * 4), r * t.w * 4);
-              for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
-              ses.ctx.putImageData(image, t.x, t.y);
-              m.denoiseMs += dnMs;
-              m.readMs += performance.now() - r0 - dnMs;
-              minSamples = Math.min(minSamples, Math.round(tracer.samples));
-              i += 1;
-              started = false;
             }
           }
         } catch (error) {
@@ -3509,9 +3665,10 @@
           return;
         }
         const compiling = tracer && tracer.isCompiling;
+        const shown = started && (!adaptive || check > 0) ? Math.floor(tracer.samples + eps) : 0;
         setOutProgress(compiling ? 'Path tracing: đang dịch shader...' :
-          'Path tracing: mảnh ' + Math.min(i + 1, n) + ' / ' + n + ', mẫu ' + (started ? Math.floor(tracer.samples + 1e-6) : 0) + ' / ' + spp + '...',
-          VGDRenderOutput.pathProgress(ses.tiles, i, started ? tracer.samples : 0, spp), 'path');
+          'Path tracing: mảnh ' + Math.min(i + 1, n) + ' / ' + n + (adaptive && started ? ', ô ' + (j + 1) + ' / ' + regs.length : '') +
+          ', mẫu ' + shown + ' / ' + spp + '...', progress(), 'path');
         setTimeout(step, compiling ? 20 : 0); // nhường để chữ tiến độ và nút Hủy còn chạy
       };
       setOutProgress('Path tracing: đang dựng cảnh...', 0, 'path');
@@ -5959,17 +6116,19 @@
     },
     // Hook kiểm thử: cạnh mảnh khi xuất (0 = mặc định).
     setOutTile: function (n) { out.tile = Math.max(0, Math.floor(n) || 0); if (stage) renderOut(); },
-    // Path tracing (kiểm thử): { spp, long } đặt số mẫu / cạnh dài ảnh thu nhỏ cho lần xuất sau; null bỏ.
+    // Path tracing (kiểm thử): { spp, long } đặt số mẫu / cạnh dài ảnh thu nhỏ cho lần xuất sau; adaptive ('off'...), thr (ngưỡng
+    // dừng sớm), bounces (số lần dội), legacy (cách trước beta.48), stable (mẫu ngẫu nhiên cố định); null bỏ.
     setPathTest: function (cfg) { pathCtx.test = cfg || null; },
     // Vẽ thử path tracing w × h với spp mẫu (không lưu file): số mẫu, số màu, số mesh / đèn của cảnh phụ, thời gian.
     // denoise ('off' / 'low' / 'high', bỏ trống = theo ô Khử nhiễu): thêm rough (độ lởm chởm, chênh sáng trung bình giữa hai
     // điểm ảnh kề), mean (độ sáng trung bình 0-255), guide (tỉ lệ điểm ảnh có vật trong lượt dẫn hướng).
-    pathTest: function (w, h, spp, denoise) {
+    // opts (kiểm thử): thêm vào pathCtx.test, ví dụ { thr } ngưỡng dừng sớm, { adaptive: 'off' }.
+    pathTest: function (w, h, spp, denoise, opts) {
       const info = {};
       const settings = Object.assign(outSettings(), { spp: spp }, denoise ? { denoise: denoise } : {});
       const job = { kind: 'image', width: w, height: h, settings: settings, cancelled: false, measureGuide: true };
       const saved = pathCtx.test;
-      pathCtx.test = { stable: true };
+      pathCtx.test = Object.assign({ stable: true }, opts);
       return renderPathImage(job, info).then((canvas) => {
         pathCtx.test = saved;
         const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;

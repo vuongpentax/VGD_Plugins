@@ -52,9 +52,18 @@
   // màu đã gần nhau, không nhòe chi tiết). Nhẹ 3 lượt (tầm ~14 điểm ảnh), Mạnh 5 lượt (tầm ~62 điểm ảnh).
   var DENOISE = ['off', 'low', 'high'];
   var DENOISE_LEVELS = { low: { passes: 3, color: 0.2 }, high: { passes: 5, color: 0.4 } };
+  // Dừng sớm khi đủ mịn (0.20.0-beta.49): chia mảnh thành ô REGION, mỗi ô đo độ hạt ở các mốc 4, 8, 16... mẫu (chênh sáng
+  // trung bình giữa hai mốc trên thang 0..255, lấy ô con CHECK_BLOCK tệ nhất), dưới ngưỡng của mức thì thôi lấy mẫu ô đó.
+  // Chênh giữa mốc n và n/2 xấp xỉ độ hạt còn lại ở n mẫu. Số mẫu đã chọn là mức tối đa.
+  var ADAPTIVE = ['off', 'normal', 'fine', 'ultra'];
+  var ADAPTIVE_LEVELS = { normal: 2.5, fine: 1.5, ultra: 0.8 };
+  var REGION = 256;
+  var CHECK_FIRST = 4; // mốc chụp đầu tiên (chưa so)
+  var CHECK_MIN = 8; // mốc so đầu tiên: ít hơn thì chưa đủ tin để dừng
+  var CHECK_BLOCK = 32;
   var PATH_TILE = 512; // cạnh tối đa mỗi phần path tracing vẽ trong một lượt (nhường giữa các phần, không treo máy)
   var DEFAULTS = { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [], vsize: '1080', fps: 30, seconds: 4, source: 'saved',
-    engine: 'raster', spp: 256, denoise: 'low' };
+    engine: 'raster', spp: 256, denoise: 'low', adaptive: 'fine' };
   var TILE = 2048; // cạnh mảnh vẽ mỗi lần (vừa bộ nhớ đồ họa của máy yếu)
   var MARGIN = 32; // phần vẽ thêm quanh mảnh rồi bỏ đi, để hiệu ứng hậu kỳ (AO, tỏa sáng...) không lộ đường nối
 
@@ -79,7 +88,8 @@
       source: SOURCES.indexOf(src.source) >= 0 ? src.source : DEFAULTS.source,
       engine: ENGINES.indexOf(src.engine) >= 0 ? src.engine : DEFAULTS.engine,
       spp: SPP.indexOf(src.spp) >= 0 ? src.spp : DEFAULTS.spp,
-      denoise: DENOISE.indexOf(src.denoise) >= 0 ? src.denoise : DEFAULTS.denoise
+      denoise: DENOISE.indexOf(src.denoise) >= 0 ? src.denoise : DEFAULTS.denoise,
+      adaptive: ADAPTIVE.indexOf(src.adaptive) >= 0 ? src.adaptive : DEFAULTS.adaptive
     };
   }
 
@@ -181,6 +191,59 @@
   function pathTiles(width, height) {
     var n = function (v) { return Math.min(8, Math.max(1, Math.ceil(v / PATH_TILE))); };
     return [n(width), n(height)];
+  }
+
+  function adaptiveThreshold(level) { return ADAPTIVE_LEVELS[level] || 0; }
+
+  // Có dừng sớm không: mức khác Tắt và số mẫu tối đa vượt mốc so đầu tiên.
+  function adaptiveOn(level, spp) { return adaptiveThreshold(level) > 0 && spp > CHECK_MIN; }
+
+  // Mốc đo kế tiếp sau n mẫu: 4, 8, 16, 32...
+  function nextCheck(n) {
+    var c = CHECK_FIRST;
+    while (c <= n) c *= 2;
+    return c;
+  }
+
+  // Độ hạt giữa hai lần chụp RGBA 8 bit (w × h): mỗi ô con block × block lấy chênh độ sáng trung bình, trả ô tệ nhất.
+  function noiseError(a, b, w, h, block) {
+    var size = block || CHECK_BLOCK;
+    var worst = 0;
+    for (var y0 = 0; y0 < h; y0 += size) {
+      for (var x0 = 0; x0 < w; x0 += size) {
+        var sum = 0;
+        var n = 0;
+        for (var y = y0; y < Math.min(h, y0 + size); y++) {
+          for (var x = x0; x < Math.min(w, x0 + size); x++) {
+            var k = (y * w + x) * 4;
+            sum += Math.abs(0.2126 * (a[k] - b[k]) + 0.7152 * (a[k + 1] - b[k + 1]) + 0.0722 * (a[k + 2] - b[k + 2]));
+            n++;
+          }
+        }
+        if (n) worst = Math.max(worst, sum / n);
+      }
+    }
+    return worst;
+  }
+
+  // Số mẫu ước cần để độ hạt err (đo ở n mẫu) xuống dưới ngưỡng thr: hạt giảm theo căn bậc hai số mẫu; tối đa max.
+  function samplesGoal(n, err, thr, max) {
+    if (!(thr > 0)) return max;
+    if (err <= thr) return n;
+    return Math.min(max, Math.ceil(n * (err / thr) * (err / thr)));
+  }
+
+  // Tiến độ 0..1 của một mảnh chia ô: các ô trước index xong, ô index đã có samples / goal mẫu.
+  function regionProgress(regions, index, samples, goal) {
+    var total = 0;
+    var done = 0;
+    for (var k = 0; k < regions.length; k++) {
+      var a = regions[k].w * regions[k].h;
+      total += a;
+      if (k < index) done += a;
+      else if (k === index && goal > 0) done += a * Math.min(1, Math.max(0, samples) / goal);
+    }
+    return total > 0 ? done / total : 0;
   }
 
   // Tiến độ path tracing 0..1: diện tích các mảnh đã xong cộng phần mẫu đã vẽ của mảnh đang vẽ (mảnh index).
@@ -326,7 +389,9 @@
   }
 
   return { SIZES: SIZES, ASPECTS: ASPECTS, SAMPLES: SAMPLES, FORMATS: FORMATS, CHANNELS: CHANNELS, VIDEO_SIZES: VIDEO_SIZES, FPS: FPS,
-    SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DENOISE: DENOISE, denoisePasses: denoisePasses, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
+    SECONDS: SECONDS, SOURCES: SOURCES, ENGINES: ENGINES, SPP: SPP, DENOISE: DENOISE, denoisePasses: denoisePasses,
+    ADAPTIVE: ADAPTIVE, REGION: REGION, CHECK_MIN: CHECK_MIN, adaptiveThreshold: adaptiveThreshold, adaptiveOn: adaptiveOn, nextCheck: nextCheck,
+    noiseError: noiseError, samplesGoal: samplesGoal, regionProgress: regionProgress, DEFAULTS: DEFAULTS, TILE: TILE, MARGIN: MARGIN, pathTiles: pathTiles,
     pathProgress: pathProgress, pathBatch: pathBatch, clock: clock, remaining: remaining, progressLine: progressLine,
     normalize: normalize, dimensions: dimensions, frameFit: frameFit, tiles: tiles, jitter: jitter, sunOffsets: sunOffsets, tileUv: tileUv, chunks: chunks, idColor: idColor, channel: channel,
     videoDimensions: videoDimensions, bitrate: bitrate, videoPath: videoPath, panoramaSize: panoramaSize, cubeFace: cubeFace,
