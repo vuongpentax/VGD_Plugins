@@ -1175,7 +1175,7 @@ module VGD
       end
 
       # Chọn hai chiều (từ 0.20.0-beta.34): khung Render đang mở thì theo dõi lựa chọn của SketchUp; gom các lần báo
-      # (kéo chọn báo nhiều lần) rồi gửi VGD.onRenderSelection {pid | nil}, chỉ khi đổi.
+      # (kéo chọn báo nhiều lần) rồi gửi VGD.onRenderSelection {pid: đầu danh sách | nil, pids: [...]}, chỉ khi đổi.
       SELECT_DELAY = 0.15 # giây
 
       def watch_selection
@@ -1196,7 +1196,7 @@ module VGD
       ensure
         @select_watcher = nil
         @select_target = nil
-        @selected_pid = nil
+        @selected_pids = nil
         stop_timer(:@select_timer)
       end
 
@@ -1210,10 +1210,10 @@ module VGD
 
       def push_selection
         return unless @dlg && @render_on && @tracker
-        pid = RenderObjects.selected_pid(@tracker.model)
-        return if pid == @selected_pid
-        @selected_pid = pid
-        send_js('onRenderSelection', 'pid' => pid)
+        pids = RenderObjects.selected_pids(@tracker.model)
+        return if pids == @selected_pids
+        @selected_pids = pids
+        send_js('onRenderSelection', 'pid' => pids.first, 'pids' => pids)
       end
 
       # Chọn đối tượng trong khung render (render_objects.rb): thông tin cho Thuộc tính; chọn đúng đối tượng đó trong SketchUp.
@@ -1225,17 +1225,25 @@ module VGD
         send_js('onRenderObject', RenderObjects.info(entity))
       end
 
+      # Nút Chọn trong SketchUp: {pid: đối tượng chính, pids: mọi đối tượng đang chọn trong khung render (từ beta.42)}.
+      # Đối tượng chính không còn thì báo lỗi, không đổi phần chọn; cái khác không còn thì chọn phần còn và báo thiếu.
       def render_object_select(data)
         model = Sketchup.active_model
-        entity = RenderObjects.find(model, data['pid'])
-        return send_js('onRenderObject', 'pid' => data['pid'], 'error' => OBJECT_GONE) unless entity
+        pid = data['pid']
+        entity = RenderObjects.find(model, pid)
+        return send_js('onRenderObject', 'pid' => pid, 'error' => OBJECT_GONE) unless entity
         if model.active_path
-          return send_js('onRenderObject', 'pid' => data['pid'],
+          return send_js('onRenderObject', 'pid' => pid,
                                            'error' => 'Đang sửa bên trong một nhóm: bấm Esc trong SketchUp để ra ngoài rồi chọn lại.')
         end
+        wanted = RenderObjects.wanted_pids(pid, data['pids'])
+        entities = wanted.map { |id| id == pid ? entity : RenderObjects.find(model, id) }.compact
         model.selection.clear
-        model.selection.add(entity)
-        send_js('onRenderObject', RenderObjects.info(entity).merge('selected' => true))
+        model.selection.add(entities)
+        reply = RenderObjects.info(entity).merge('selected' => true)
+        reply['count'] = entities.size if wanted.size > 1
+        reply['missing'] = wanted.size - entities.size if entities.size < wanted.size
+        send_js('onRenderObject', reply)
       end
 
       def render_out_part(data)

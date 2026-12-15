@@ -131,8 +131,9 @@
   const out = { job: null, rendering: false, last: null, tile: 0, helpers: null };
   // Hàng chờ render: việc chờ xuất (chỉ trong phiên này), việc đang chọn nơi lưu, góc nhìn trả về khi chạy xong.
   const queue = { items: [], seq: 0, picking: null, running: false, ran: [], restore: null, loaded: false, saved: null };
-  // Đối tượng SketchUp đang chọn trong khung render (công cụ Chọn đối tượng): pid, thông tin Ruby gửi, khung viền.
-  const picked = { pid: null, info: null, error: null, note: '', helper: null };
+  // Đối tượng SketchUp đang chọn trong khung render (công cụ Chọn đối tượng): pid đối tượng chính (Thuộc tính hiện thông
+  // tin của nó), danh sách mọi đối tượng đang chọn (chọn nhiều từ 0.20.0-beta.42), thông tin Ruby gửi, khung viền mỗi cái.
+  const picked = { pid: null, list: [], info: null, error: null, note: '', helpers: [] };
   let libSeq = 0; // chung cho thư viện vật liệu và HDRI (Ruby gửi lại seq, không gửi nguồn khi tải file)
   let modelRoot = null;
   let bounds = null;
@@ -583,11 +584,12 @@
       '</div>' +
       '<div id="rd-props-object" class="rd-pane" hidden>' +
       '<div class="props-card"><span class="group-label">Đối tượng đang chọn</span>' +
-      '<p id="rd-obj-hint" class="rd-hint">Bấm lên một nhóm hoặc component trong khung render. Mặt nằm thẳng trong model (không thuộc nhóm) không chọn được.</p>' +
+      '<p id="rd-obj-hint" class="rd-hint">Bấm lên một nhóm hoặc component trong khung render. Ctrl + bấm để chọn thêm, Shift + bấm để thêm / bớt, Ctrl + Shift + bấm để bớt. Mặt nằm thẳng trong model (không thuộc nhóm) không chọn được.</p>' +
+      '<p id="rd-obj-count" class="rd-hint" hidden></p>' +
       '<div id="rd-obj-edit" hidden>' +
       '<div class="rd-mat-head"><span id="rd-obj-name" class="rd-mat-name vgd-selectable"></span></div>' +
       '<dl id="rd-obj-info" class="rd-obj-info"></dl>' +
-      '<button type="button" id="rd-obj-select" class="rd-reset" title="Chọn đúng đối tượng này trong SketchUp (như bấm chọn trong SketchUp)">Chọn trong SketchUp</button>' +
+      '<button type="button" id="rd-obj-select" class="rd-reset" title="Chọn đúng các đối tượng đang chọn ở đây trong SketchUp (như bấm chọn trong SketchUp)">Chọn trong SketchUp</button>' +
       '</div>' +
       '<p id="rd-obj-msg" class="rd-hint" hidden></p>' +
       '</div>' +
@@ -600,7 +602,7 @@
       'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
       'rd-mode-image', 'rd-mode-video', 'rd-pick-mat', 'rd-pick-model', 'rd-pop-camera', 'rd-pop-display', 'rd-pop-nav', 'rd-hdri-lib',
       'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-props-object', 'rd-obj-hint', 'rd-obj-edit', 'rd-obj-name', 'rd-obj-info',
-      'rd-obj-select', 'rd-obj-msg', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
+      'rd-obj-select', 'rd-obj-msg', 'rd-obj-count', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
       'rd-out-card-image', 'rd-out-card-channels', 'rd-out-card-pano', 'rd-out-card-video', 'rd-libcat-mats', 'rd-libcat-hdri',
       'rd-libcat-assets', 'rd-libpane-mats', 'rd-libpane-hdri', 'rd-libpane-assets', 'rd-nav-free', 'rd-nav-walk', 'rd-persp', 'rd-twopoint', 'rd-speed-badge',
       'rd-pane-views', 'rd-view-add', 'rd-saved', 'rd-saved-empty', 'rd-pages',
@@ -691,7 +693,7 @@
     el['rd-obj-select'].addEventListener('click', () => {
       if (picked.pid === null || !hooks.objectSelect) return;
       picked.note = '';
-      hooks.objectSelect({ pid: picked.pid });
+      hooks.objectSelect({ pid: picked.pid, pids: picked.list.slice() });
     });
     el['rd-tab-props'].addEventListener('click', () => setTab('props'));
     stage.querySelectorAll('#rd-quality button').forEach((btn) => btn.addEventListener('click', () => applyQuality(btn.dataset.quality)));
@@ -900,7 +902,7 @@
       if (moved >= 5) return;
       if (lights.placing) placeLightAt(event.clientX, event.clientY);
       else if (assets.placing) placeAssetAt(event.clientX, event.clientY, assets.placing);
-      else if (pickMode === 'model') pickModelAt(event.clientX, event.clientY);
+      else if (pickMode === 'model') pickModelAt(event.clientX, event.clientY, event);
       else pickMaterialAt(event.clientX, event.clientY);
     });
     stage.querySelector('#rd-reset').addEventListener('click', () => {
@@ -4408,11 +4410,25 @@
   }
 
   // Công cụ Chọn đối tượng: dấu đèn trước, rồi nhóm / component ngoài cùng dưới con trỏ (bấm chỗ trống: bỏ chọn).
-  function pickModelAt(clientX, clientY) {
-    if (pickLightAt(clientX, clientY) || !modelRoot) return;
+  // Chọn nhiều như SketchUp (từ 0.20.0-beta.42): Ctrl + bấm thêm, Shift + bấm thêm / bớt, Ctrl + Shift + bấm bớt;
+  // có phím mà bấm chỗ trống thì giữ nguyên.
+  function pickModelAt(clientX, clientY, keys) {
+    const ctrl = !!keys && (keys.ctrlKey || keys.metaKey);
+    const shift = !!keys && keys.shiftKey;
+    if ((!ctrl && !shift && pickLightAt(clientX, clientY)) || !modelRoot) return;
     screenRay(clientX, clientY);
     const hit = raycaster.intersectObject(modelRoot, true).find((h) => (h.object.isMesh || h.object.isLine) && shownInModel(h.object));
-    selectObject(hit ? objectPid(hit.object, hit.instanceId) : null);
+    const pid = hit ? objectPid(hit.object, hit.instanceId) : null;
+    if (!ctrl && !shift) {
+      selectObject(pid);
+      return;
+    }
+    if (pid === null) return;
+    const has = picked.list.indexOf(pid) >= 0;
+    const without = picked.list.filter((p) => p !== pid);
+    if (ctrl && shift) setPicked(without, picked.pid === pid ? without[without.length - 1] : picked.pid);
+    else if (ctrl || !has) setPicked(has ? picked.list : picked.list.concat(pid), pid);
+    else setPicked(without, picked.pid === pid ? without[without.length - 1] : picked.pid);
   }
 
   function shownInModel(obj) {
@@ -4431,32 +4447,46 @@
   }
 
   function selectObject(pid) {
+    setPicked(pid === null ? [] : [pid], pid);
+  }
+
+  // Đặt danh sách đang chọn và đối tượng chính (Thuộc tính hiện thông tin của nó; đổi đối tượng chính thì xin lại thông tin).
+  function setPicked(list, primary) {
+    const next = list.filter((p, i) => list.indexOf(p) === i);
+    const pid = next.length ? (next.indexOf(primary) >= 0 ? primary : next[next.length - 1]) : null;
+    const changed = pid !== picked.pid;
+    picked.list = next;
     picked.pid = pid;
-    picked.info = null;
-    picked.error = null;
     picked.note = '';
+    if (changed) {
+      picked.info = null;
+      picked.error = null;
+    }
     if (pid !== null) {
       if (lights.selected !== null) {
         lights.selected = null;
         renderLights();
       }
       showProps('object');
-      if (hooks.objectInfo) hooks.objectInfo({ pid: pid });
+      if (changed && hooks.objectInfo) hooks.objectInfo({ pid: pid });
     }
     renderObject();
     markObject();
   }
 
-  // Chọn hai chiều (từ 0.20.0-beta.34): Ruby báo pid đối tượng ngoài cùng đang chọn trong SketchUp (null: bỏ chọn, chọn
-  // nhiều). Đèn thì chọn đèn; nhóm / component có trong khung thì bật Chọn đối tượng, viền và Thuộc tính như bấm trong khung.
+  // Chọn hai chiều (từ 0.20.0-beta.34, chọn nhiều từ beta.42): Ruby báo pid các đối tượng ngoài cùng đang chọn trong
+  // SketchUp ({pid, pids}; rỗng: bỏ chọn). Một đèn thì chọn đèn; nhóm / component có trong khung thì bật Chọn đối tượng,
+  // viền và Thuộc tính như bấm trong khung (đèn lẫn trong nhiều thứ, cái không có trong khung thì bỏ qua).
   function onSelection(data) {
-    const pid = data && typeof data.pid === 'number' ? data.pid : null;
+    const d = data || {};
+    const pids = (Array.isArray(d.pids) ? d.pids : typeof d.pid === 'number' ? [d.pid] : []).filter((p) => typeof p === 'number');
     if (!stage || !modelRoot) return;
-    if (pid === null) {
+    if (!pids.length) {
       if (picked.pid !== null) selectObject(null);
       return;
     }
-    if (lightEntry(pid)) {
+    if (pids.length === 1 && lightEntry(pids[0])) {
+      const pid = pids[0];
       if (lights.selected === pid) return;
       if (picked.pid !== null) selectObject(null);
       lights.selected = pid;
@@ -4464,53 +4494,83 @@
       setPick('model');
       return;
     }
-    if (picked.pid === pid && pickMode === 'model') return;
-    if (objectBox(pid).isEmpty()) return; // không có trong khung (ẩn, chưa nhập)
+    const boxes = objectBoxes(pids.filter((p) => !lightEntry(p)));
+    const shown = pids.filter((p) => boxes.has(p));
+    if (!shown.length) return; // không có trong khung (ẩn, chưa nhập)
+    if (pickMode === 'model' && shown.join() === picked.list.join()) return;
     setPick('model');
-    selectObject(pid);
+    setPicked(shown, shown.indexOf(d.pid) >= 0 ? d.pid : shown[0]);
   }
 
   // Khung viền quanh đối tượng đang chọn: hộp bao mọi phần hình của nó (kể cả các bản trong InstancedMesh).
   function objectBox(pid) {
-    const box = new THREE.Box3();
-    if (!modelRoot || pid === null) return box;
+    return objectBoxes(pid === null ? [] : [pid]).get(pid) || new THREE.Box3();
+  }
+
+  // Hộp bao của nhiều đối tượng trong một lượt duyệt model: Map pid → Box3 (chỉ cái có hình đang hiện).
+  function objectBoxes(pids) {
+    const boxes = new Map();
+    if (!modelRoot || !pids.length) return boxes;
+    const want = new Set(pids);
+    const grow = (pid, box) => {
+      if (!want.has(pid) || box.isEmpty()) return;
+      if (!boxes.has(pid)) boxes.set(pid, new THREE.Box3());
+      boxes.get(pid).union(box);
+    };
     modelRoot.updateMatrixWorld(true);
     const part = new THREE.Box3();
     const m = new THREE.Matrix4();
     modelRoot.traverse((o) => {
       if (!(o.isMesh || o.isLine) || !shownInModel(o)) return;
       if (!o.isInstancedMesh) {
-        if (objectPid(o) === pid) box.expandByObject(o);
+        const pid = objectPid(o);
+        if (want.has(pid)) grow(pid, part.setFromObject(o));
         return;
       }
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       for (let i = 0; i < o.count; i += 1) {
-        if (objectPid(o, i) !== pid) continue;
+        const pid = objectPid(o, i);
+        if (!want.has(pid)) continue;
         o.getMatrixAt(i, m);
-        box.union(part.copy(o.geometry.boundingBox).applyMatrix4(m.premultiply(o.matrixWorld)));
+        grow(pid, part.copy(o.geometry.boundingBox).applyMatrix4(m.premultiply(o.matrixWorld)));
       }
     });
-    return box;
+    return boxes;
   }
 
-  // Hiện khung viền khi công cụ Chọn đối tượng đang bật; ẩn khi xuất ảnh / video (không lẫn vào file).
+  // Hiện khung viền (mỗi đối tượng đang chọn một khung) khi công cụ Chọn đối tượng đang bật; ẩn khi xuất ảnh / video
+  // (không lẫn vào file).
   function markObject() {
     if (!stage) return;
-    const box = picked.pid === null ? null : objectBox(picked.pid);
-    const show = !!box && !box.isEmpty() && pickMode === 'model' && !out.rendering;
-    if (show && !picked.helper) {
-      picked.helper = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(1, 0.62, 0.1));
-      picked.helper.material.depthTest = false;
-      picked.helper.material.toneMapped = false;
-      picked.helper.renderOrder = 999;
-      picked.helper.raycast = () => {};
-      scene.add(picked.helper);
+    const show = pickMode === 'model' && !out.rendering;
+    const boxes = show ? objectBoxes(picked.list) : new Map();
+    const list = picked.list.filter((p) => boxes.has(p));
+    while (picked.helpers.length < list.length) {
+      const helper = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color(1, 0.62, 0.1));
+      helper.material.depthTest = false;
+      helper.material.toneMapped = false;
+      helper.renderOrder = 999;
+      helper.raycast = () => {};
+      scene.add(helper);
+      picked.helpers.push(helper);
     }
-    if (picked.helper) {
-      if (show) picked.helper.box.copy(box);
-      picked.helper.visible = show;
-    }
+    picked.helpers.forEach((helper, i) => {
+      helper.visible = i < list.length;
+      if (helper.visible) helper.box.copy(boxes.get(list[i]));
+    });
+    picked.shown = list;
     dirty = true;
+  }
+
+  function shownHelpers() {
+    return picked.helpers.filter((h) => h.visible);
+  }
+
+  // Khung viền của đối tượng chính đang hiện (kiểm thử đọc), hoặc null.
+  function primaryBox() {
+    const i = (picked.shown || []).indexOf(picked.pid);
+    const h = i >= 0 ? picked.helpers[i] : null;
+    return h && h.visible ? [h.box.min.toArray(), h.box.max.toArray()] : null;
   }
 
   // Dấu đèn và viền chọn theo trạng thái hiện tại (gọi khi bắt đầu / xong một lần xuất).
@@ -4521,7 +4581,7 @@
 
   // Số thứ phụ trợ đang hiện trong cảnh (dấu đèn, viền chọn): lúc xuất phải là 0 (kiểm thử đọc out.helpers).
   function helpersShown() {
-    return lights.list.filter((e) => e.marker.visible).length + (picked.helper && picked.helper.visible ? 1 : 0);
+    return lights.list.filter((e) => e.marker.visible).length + shownHelpers().length;
   }
 
   const OBJECT_KINDS = { group: 'Nhóm', component: 'Component' };
@@ -4534,6 +4594,8 @@
     el['rd-obj-msg'].hidden = picked.pid === null || !(picked.error || picked.note || !info);
     el['rd-obj-msg'].textContent = picked.error || picked.note || (info ? '' : 'Đang đọc thông tin...');
     el['rd-obj-msg'].classList.toggle('rd-obj-error', !!picked.error);
+    el['rd-obj-count'].hidden = picked.list.length < 2;
+    el['rd-obj-count'].textContent = 'Đang chọn ' + picked.list.length + ' đối tượng. Thông tin dưới đây là đối tượng bấm sau cùng.';
     if (!info) return;
     el['rd-obj-name'].textContent = info.name || info.definition || OBJECT_KINDS[info.kind] || '';
     const size = Array.isArray(info.size) ? info.size.join(' × ') + ' mm' : '';
@@ -4858,8 +4920,12 @@
     rebuildAssets(modelRoot);
     rebuildScatter();
     renderAssets();
-    if (picked.pid !== null && objectBox(picked.pid).isEmpty()) selectObject(null);
-    else markObject();
+    if (picked.list.length) {
+      const still = objectBoxes(picked.list);
+      setPicked(picked.list.filter((p) => still.has(p)), picked.pid);
+    } else {
+      markObject();
+    }
     bounds = new THREE.Box3().setFromObject(modelRoot);
     fitShadow();
     stats = Object.assign({}, stats, inst);
@@ -4946,7 +5012,7 @@
     probe.camera.updateMatrixWorld();
     const hidden = [];
     lights.list.forEach((e) => { if (e.marker.visible) hidden.push(e.marker); });
-    if (picked.helper && picked.helper.visible) hidden.push(picked.helper);
+    hidden.push(...shownHelpers());
     hidden.forEach((obj) => { obj.visible = false; });
     probe.helpers = helpersShown();
     useBaseEnv(); // chụp với môi trường gốc: ánh sáng hắt chỉ dội một lần
@@ -5321,7 +5387,8 @@
       } else {
         picked.info = d;
         picked.error = null;
-        picked.note = d.selected ? 'Đã chọn trong SketchUp.' : '';
+        picked.note = !d.selected ? '' : (d.count > 1 ? 'Đã chọn ' + d.count + ' đối tượng trong SketchUp.' : 'Đã chọn trong SketchUp.') +
+          (d.missing ? ' ' + d.missing + ' đối tượng không còn trong model.' : '');
       }
       renderObject();
     },
@@ -5578,8 +5645,8 @@
         views: { pages: views.pages.length, saved: views.saved.map((v) => ({ id: v.id, name: v.name, two_point: v.two_point })),
           pending: views.pending, editing: views.editing },
         materials: materialsDebug(),
-        picked: { pid: picked.pid, name: picked.info ? picked.info.name : null, error: picked.error, note: picked.note,
-          box: picked.helper && picked.helper.visible ? [picked.helper.box.min.toArray(), picked.helper.box.max.toArray()] : null },
+        picked: { pid: picked.pid, list: picked.list.slice(), name: picked.info ? picked.info.name : null, error: picked.error, note: picked.note,
+          box: primaryBox() },
         env: { loaded: env.loaded, settings: envSettings(), sun: env.sun, dir: sunDir.toArray(), sunIntensity: sun.intensity,
           sunVisible: sun.visible, ambient: hemi.intensity, envIntensity: envBase.strength, pending: env.pending,
           sky: { key: sky.key, wanted: sky.wanted, envIsSky: !!(sky.rt && envBase.map === sky.rt.texture), envIsStudio: envBase.map === studioMap,
@@ -5593,7 +5660,7 @@
         probe: { on: probeOn(), updates: probe.updates, mats: probe.saved.size, at: probe.at.toArray(), ms: probe.ms, size: PROBE_SIZE,
           helpers: probe.helpers },
         bounce: bounceDebug(),
-        helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: !!(picked.helper && picked.helper.visible) },
+        helpers: { markers: lights.list.filter((e) => e.marker.visible).length, box: shownHelpers().length > 0, boxes: shownHelpers().length },
         out: { busy: !!out.job, rendering: out.rendering, helpers: out.helpers, settings: outSettings(), size: outSize(), last: out.last,
           progress: el['rd-out-progress'].textContent, flat: flatCount() },
         queue: { running: queue.running, seq: queue.seq, loaded: queue.loaded, picking: queue.picking ? queue.picking.id : null, open: !el['rd-queue'].hidden,

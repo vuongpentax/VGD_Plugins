@@ -14,15 +14,23 @@ module VGD
         model.entities.find { |entity| ModelIO.instance?(entity) && entity.persistent_id == pid }
       end
 
-      # Chọn hai chiều (từ 0.20.0-beta.34): pid đối tượng ngoài cùng đang chọn trong SketchUp, hoặc nil (không chọn,
-      # chọn nhiều, chọn mặt rời). Đang sửa bên trong một nhóm mà có chọn thì là nhóm ngoài cùng đang mở. SketchUp chỉ cho
-      # chọn trong ngữ cảnh đang mở, nên không đang sửa nhóm nào thì thứ được chọn đã nằm thẳng trong model.
-      def self.selected_pid(model)
+      # Chọn hai chiều (từ 0.20.0-beta.34, chọn nhiều từ 0.20.0-beta.42): pid các đối tượng ngoài cùng đang chọn trong
+      # SketchUp, theo thứ tự chọn (mặt rời, cạnh rời bỏ qua). Đang sửa bên trong một nhóm mà có chọn thì là nhóm ngoài
+      # cùng đang mở. SketchUp chỉ cho chọn trong ngữ cảnh đang mở, nên không sửa nhóm nào thì thứ được chọn nằm thẳng trong model.
+      def self.selected_pids(model)
         items = model.selection.to_a
-        return nil if items.empty?
+        return [] if items.empty?
         path = model.active_path
-        top = path && !path.empty? ? path.first : (items.size == 1 ? items.first : nil)
-        top && ModelIO.instance?(top) ? top.persistent_id : nil
+        items = [path.first] if path && !path.empty?
+        items.select { |entity| ModelIO.instance?(entity) }.map(&:persistent_id)
+      end
+
+      MAX_SELECT = 500 # giao diện gửi danh sách dài hơn thì chỉ chọn đối tượng chính
+
+      # Danh sách pid giao diện gửi khi bấm Chọn trong SketchUp: đối tượng chính đứng đầu nếu danh sách hỏng hoặc thiếu nó.
+      def self.wanted_pids(pid, pids)
+        list = pids.is_a?(Array) && pids.size <= MAX_SELECT && pids.all? { |p| p.is_a?(Integer) } ? pids.uniq : []
+        list.include?(pid) ? list : [pid]
       end
 
       def self.info(entity)
