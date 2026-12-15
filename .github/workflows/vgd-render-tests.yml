@@ -55,6 +55,7 @@ jobs:
           ruby dev/test_render_objects.rb
           ruby dev/test_render_queue.rb
           ruby dev/test_render_favorites.rb
+          ruby dev/test_render_progress.rb
       - name: Test quy ước đặt tên và menu
         run: ruby tests/test_vgd_conventions.rb
 

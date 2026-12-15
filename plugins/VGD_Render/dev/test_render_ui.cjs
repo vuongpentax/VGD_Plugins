@@ -142,6 +142,33 @@ function revealing(page) {
         await page.locator('main.workspace').isHidden() && await page.locator('#timeline').isHidden() &&
         await page.evaluate(() => !!document.querySelector('script[src="render_camera.js"]')));
   check('mở lần đầu: xin Ruby đọc model một lần và hiện chờ', (await calls(page, 'render_model')) === 1 && await page.locator('#render-loading').isVisible());
+  // ---- Màn chờ khi đọc model (0.20.0-beta.50): logo VGD, thanh tiến trình, thời gian, nút Hủy; Hủy rồi đọc lại.
+  await page.evaluate(() => VGD.onRenderProgress({ stage: 'read', frac: 0.4, full: true, faces: 400, total: 1000, ms: 2000 }));
+  const splash = await page.evaluate(() => {
+    const bar = document.getElementById('render-loading-bar');
+    return { bar: bar && !bar.hidden ? bar.value : -1, text: document.getElementById('render-loading-text').textContent,
+             time: (document.getElementById('render-loading-time') || {}).textContent || '' };
+  });
+  check('đọc model: màn chờ có logo VGD (một logo theo giao diện sáng / tối), thanh tiến trình, phần trăm, thời gian, nút Hủy (' +
+        splash.text + ' · ' + splash.time + ')',
+        await page.locator('#render-loading').isVisible() && (await page.locator('#render-loading img.render-splash-logo').count()) === 2 &&
+        (await page.locator('#render-loading img.render-splash-logo:visible').count()) === 1 &&
+        splash.bar > 0.3 && splash.bar < 0.4 && /40%/.test(splash.text) && /giây/.test(splash.time) &&
+        await page.locator('#render-loading-cancel').isVisible() && await page.locator('#render-reload').isHidden());
+  await page.evaluate(() => VGD.onRenderProgress({ stage: 'read', frac: 0.6, full: true, faces: 600, total: 1000, ms: 3000 }));
+  check('tiến trình tăng theo Ruby báo', (await page.evaluate(() => document.getElementById('render-loading-bar').value)) > splash.bar &&
+        /60%/.test(await page.locator('#render-loading-text').textContent()));
+  await page.locator('#render-loading-cancel').click();
+  check('bấm Hủy: báo Ruby dừng đọc', (await calls(page, 'render_cancel')) === 1);
+  await page.evaluate(() => VGD.onRenderCancelled({}));
+  check('đã hủy lần đọc đầu (chưa có model): hiện "Đã hủy đọc model" và nút Đọc lại, không còn thanh tiến trình và nút Hủy',
+        await page.locator('#render-loading').isVisible() && (await page.locator('#render-loading-text').textContent()).includes('Đã hủy đọc model') &&
+        await page.locator('#render-reload').isVisible() && await page.locator('#render-loading-cancel').isHidden() &&
+        await page.locator('#render-loading-bar').isHidden() && !(await state(page)).loaded);
+  await page.locator('#render-reload').click();
+  const reread = await page.evaluate(() => window.__calls.filter((c) => c.name === 'render_model').pop());
+  check('bấm Đọc lại: xin Ruby đọc đủ model, màn chờ đọc lại', (await calls(page, 'render_model')) === 2 && JSON.parse(reread.args[0]).full === true &&
+        (await page.locator('#render-loading-text').textContent()).startsWith('Đang đọc model') && await page.locator('#render-reload').isHidden());
   check('khung sơ đồ dùng three.js r187', (await page.evaluate(() => THREE.REVISION)) === '187');
   // Lỗi beta.26: trước khi Ruby trả thiết lập môi trường, các ô số ở tab Môi trường, Hiệu ứng và bảng Camera để trống.
   const envBlank = await page.evaluate(() => Array.from(document.querySelectorAll(
@@ -195,7 +222,7 @@ function revealing(page) {
         await page.locator('#timeline').isVisible() && (await page.evaluate(() => VGD.__debug().parts)) === 1);
   check('nhớ chế độ cho lần mở sau', (await page.evaluate(() => localStorage.getItem('vgd.render.mode'))) === 'diagram');
   await page.locator('#mode-render').click();
-  check('về Render: không xin Ruby đọc lại, không dựng lại khung', (await calls(page, 'render_model')) === 1 &&
+  check('về Render: không xin Ruby đọc lại, không dựng lại khung', (await calls(page, 'render_model')) === 2 &&
         (await page.evaluate(() => document.querySelectorAll('#render-stage').length)) === 1 && (await state(page)).loaded);
 
   // ---- Điều hướng và bảng Camera kiểu D5 (render_camera.js).
@@ -363,7 +390,7 @@ function revealing(page) {
   check('Menu > Cột trái lần nữa: hiện lại; bấm ra ngoài đóng menu', (await state(page)).panels.left && await page.locator('#rd-menu').isHidden());
 
   await page.locator('#render-refresh').click();
-  check('nút Làm mới của Render xin Ruby đọc lại model', (await calls(page, 'render_model')) === 2);
+  check('nút Làm mới của Render xin Ruby đọc lại model', (await calls(page, 'render_model')) === 3);
   await page.evaluate(() => VGD.onRenderError({ message: 'Không đọc được model: NoMethodError: lỗi thử' }));
   check('lỗi từ Ruby: tắt chờ, hiện lỗi trong khung render',
         await page.locator('#render-loading').isHidden() && (await page.locator('#render-msg.error').textContent()).includes('lỗi thử'));
@@ -377,6 +404,20 @@ function revealing(page) {
   await send(page, model, 2000000);
   await send(page, model, 2000000);
   check('nạp lại nhiều lần không cộng dồn mesh', (await state(page)).meshes === dbg.meshes);
+  // Hủy khi Ruby đã gửi xong (khung đang nhận / dựng): bỏ model mới, giữ model đang xem, chỉ cách đọc lại.
+  const loadsBefore = (await state(page)).loads;
+  await page.evaluate(({ b64, meta }) => { VGD.onRenderBegin({ stats: meta.stats, camera: meta.camera }); VGD.onRenderChunk(b64); }, model);
+  check('đang nhận model: màn chờ vẫn có thanh tiến trình và nút Hủy', await page.locator('#render-loading-cancel').isVisible() &&
+        await page.locator('#render-loading-bar').isVisible() && (await page.evaluate(() => document.getElementById('render-loading-bar').value)) >= 0.85);
+  await page.locator('#render-loading-cancel').click();
+  await page.evaluate(() => VGD.onRenderEnd({}));
+  await page.waitForTimeout(400);
+  const kept = await state(page);
+  check('Hủy lúc đang nhận model: không dựng model mới, giữ model đang xem, báo bấm Đồng bộ / Nhập model để đọc lại',
+        kept.loaded && kept.loads === loadsBefore && !kept.loading && (await calls(page, 'render_cancel')) === 2 &&
+        (await page.locator('#render-msg').textContent()).includes('Đã hủy đọc model'));
+  await page.evaluate(() => VGD.onRenderCancelled({}));
+  check('Ruby báo đã hủy khi đang có model: không che khung, giữ model', kept.loaded && await page.locator('#render-loading').isHidden());
 
   // ---- LiveSync: Ruby chỉ gửi mesh đã đổi, khung render dựng lại phần còn lại từ hình đã có.
   const live = sample('live', 12, 0, true);
