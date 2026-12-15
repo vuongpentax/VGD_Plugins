@@ -64,6 +64,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -131,6 +142,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -200,6 +222,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -271,6 +304,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -346,6 +390,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -421,6 +476,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -495,6 +561,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -570,6 +647,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -648,6 +736,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -727,6 +826,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -800,6 +910,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -878,6 +999,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -951,6 +1083,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1030,6 +1173,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1107,6 +1261,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1184,6 +1349,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1259,6 +1435,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1337,6 +1524,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1413,6 +1611,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1487,6 +1696,17 @@
           "kelvin": 5500,
           "tint": 0,
           "sharpen": 0.75
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1560,6 +1780,17 @@
           "kelvin": 9650,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1635,6 +1866,17 @@
           "kelvin": 4000,
           "tint": 0.3500000000000001,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1708,6 +1950,17 @@
           "kelvin": 6500,
           "tint": 1,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1781,6 +2034,197 @@
           "kelvin": 12000,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
+        }
+      }
+    },
+    {
+      "input": {
+        "autoexp": {
+          "on": true
+        },
+        "flare": {
+          "on": true,
+          "strength": 1.234
+        },
+        "chroma": {
+          "on": 1,
+          "strength": 99
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
+          "sharpen": 0
+        },
+        "autoexp": {
+          "on": true
+        },
+        "flare": {
+          "on": true,
+          "strength": 1.25
+        },
+        "chroma": {
+          "on": false,
+          "strength": 10
+        }
+      }
+    },
+    {
+      "input": {
+        "autoexp": {
+          "on": "yes"
+        },
+        "flare": {
+          "on": 0,
+          "strength": -1
+        },
+        "chroma": {
+          "on": true,
+          "strength": 2.53
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
+          "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 0
+        },
+        "chroma": {
+          "on": true,
+          "strength": 2.5
         }
       }
     },
@@ -1853,6 +2297,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     },
@@ -1925,6 +2380,17 @@
           "kelvin": 6500,
           "tint": 0,
           "sharpen": 0
+        },
+        "autoexp": {
+          "on": false
+        },
+        "flare": {
+          "on": false,
+          "strength": 1
+        },
+        "chroma": {
+          "on": false,
+          "strength": 2.5
         }
       }
     }

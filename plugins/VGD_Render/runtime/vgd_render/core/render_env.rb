@@ -32,6 +32,9 @@ module VGD
       # Độ sâu trường ảnh và tối viền, từ 0.20.0-beta.18.
       DOF = { 'focus' => [0.2, 200, 0.1, 5], 'blur' => [0, 1, 0.05, 0.3] }.freeze
       VIGNETTE = { 'darkness' => [0, 1.5, 0.05, 0.6], 'offset' => [0.5, 2, 0.05, 1] }.freeze
+      # Tự phơi sáng (chỉ bật / tắt), lóa ống kính, lệch màu viền, từ 0.20.0-beta.54 (mặc định tắt).
+      FLARE = { 'strength' => [0, 2, 0.05, 1] }.freeze
+      CHROMA = { 'strength' => [0, 10, 0.1, 2.5] }.freeze
       # Chỉnh màu (từ 0.20.0-beta.19, theo D5 2.9 từ 0.20.0-beta.53): mặc định là không đổi, không có công tắc. kelvin: cân
       # bằng trắng (6500 K giữ nguyên). Model cũ lưu 'temperature' (-1..1): đổi sang kelvin như JS (legacy_kelvin).
       GRADE = { 'contrast' => [-1, 1, 0.05, 0], 'saturation' => [-1, 1, 0.05, 0], 'highlights' => [-1, 1, 0.05, 0], 'shadows' => [-1, 1, 0.05, 0],
@@ -56,7 +59,10 @@ module VGD
           'bounce' => { 'on' => true, 'strength' => BOUNCE['strength'][3] },
           'dof' => { 'on' => false }.merge(DOF.transform_values { |range| range[3] }),
           'vignette' => { 'on' => false }.merge(VIGNETTE.transform_values { |range| range[3] }),
-          'grade' => GRADE.transform_values { |range| range[3] }
+          'grade' => GRADE.transform_values { |range| range[3] },
+          'autoexp' => { 'on' => false },
+          'flare' => { 'on' => false, 'strength' => FLARE['strength'][3] },
+          'chroma' => { 'on' => false, 'strength' => CHROMA['strength'][3] }
         }
       end
 
@@ -94,6 +100,12 @@ module VGD
           values = part(raw, group)
           out[group]['on'] = values['on'] == true
           ranges.each { |key, range| out[group][key] = clamp(range, values[key]) }
+        end
+        out['autoexp']['on'] = part(raw, 'autoexp')['on'] == true
+        { 'flare' => FLARE, 'chroma' => CHROMA }.each do |group, ranges|
+          values = part(raw, group)
+          out[group]['on'] = values['on'] == true
+          out[group]['strength'] = clamp(ranges['strength'], values['strength'])
         end
         grade = part(raw, 'grade')
         GRADE.each { |key, range| out['grade'][key] = clamp(range, grade[key]) }

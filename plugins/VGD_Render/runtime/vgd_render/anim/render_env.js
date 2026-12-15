@@ -39,6 +39,10 @@
   // Tối viền (vignette): darkness = độ tối ở góc, offset = vùng tối lan vào (lớn: lan sâu hơn).
   var DOF = { focus: [0.2, 200, 0.1, 5], blur: [0, 1, 0.05, 0.3] };
   var VIGNETTE = { darkness: [0, 1.5, 0.05, 0.6], offset: [0.5, 2, 0.05, 1] };
+  // Theo D5 2.9 (từ 0.20.0-beta.54), mặc định tắt: autoexp = tự phơi sáng (chỉ bật / tắt); flare = lóa ống kính khi thấy mặt
+  // trời (strength = độ mạnh); chroma = lệch màu viền ở mép ảnh (strength = độ lệch, như số của D5).
+  var FLARE = { strength: [0, 2, 0.05, 1] };
+  var CHROMA = { strength: [0, 10, 0.1, 2.5] };
   // Chỉnh màu (từ 0.20.0-beta.19, theo D5 2.9 từ 0.20.0-beta.53): mặc định là không đổi. highlights / shadows: vùng sáng /
   // vùng tối (âm vùng sáng: kéo lại chi tiết chỗ cháy sáng; dương vùng tối: tối sâu hơn, âm: tối nhạt ra); kelvin: cân bằng
   // trắng (K, 6500 là giữ nguyên, cao hơn thì ấm hơn), tint: dương ngả hồng tím, âm ngả xanh lá; sharpen: độ nét thêm.
@@ -71,7 +75,10 @@
       bounce: { on: true, strength: BOUNCE.strength[3] },
       dof: { on: false, focus: DOF.focus[3], blur: DOF.blur[3] },
       vignette: { on: false, darkness: VIGNETTE.darkness[3], offset: VIGNETTE.offset[3] },
-      grade: fieldDefaults(GRADE)
+      grade: fieldDefaults(GRADE),
+      autoexp: { on: false },
+      flare: { on: false, strength: FLARE.strength[3] },
+      chroma: { on: false, strength: CHROMA.strength[3] }
     };
   }
 
@@ -120,6 +127,12 @@
     var vignette = part(raw, 'vignette');
     out.vignette.on = vignette.on === true;
     Object.keys(VIGNETTE).forEach(function (key) { out.vignette[key] = clampField(VIGNETTE[key], vignette[key]); });
+    out.autoexp.on = part(raw, 'autoexp').on === true;
+    [['flare', FLARE], ['chroma', CHROMA]].forEach(function (pair) {
+      var values = part(raw, pair[0]);
+      out[pair[0]].on = values.on === true;
+      out[pair[0]].strength = clampField(pair[1].strength, values.strength);
+    });
     var grade = part(raw, 'grade');
     Object.keys(GRADE).forEach(function (key) { out.grade[key] = clampField(GRADE[key], grade[key]); });
     if (typeof grade.kelvin !== 'number' && typeof grade.temperature === 'number' && isFinite(grade.temperature)) {
@@ -306,7 +319,7 @@
   }
 
   return {
-    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, BOUNCE: BOUNCE, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, gradeOn: gradeOn, whiteBalance: whiteBalance, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, BOUNCE: BOUNCE, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, FLARE: FLARE, CHROMA: CHROMA, gradeOn: gradeOn, whiteBalance: whiteBalance, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
     sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });

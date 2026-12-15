@@ -64,7 +64,7 @@
   const sky = { mesh: null, scene: null, cube: null, camera: null, rt: null, key: '', wanted: '' };
   // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
   // ssr, smaa: chỉ tạo khi lần đầu bật (SSR tốn nhiều bộ nhớ). ssrSelects: mảng dùng chung, sửa tại chỗ (gán mảng mới thì dựng lại shader).
-  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null, grade: null };
+  const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null, grade: null, flare: null, chroma: null };
   // Chỉnh màu trên màu đã ra màn hình (sau OutputPass): làm nét (trừ trung bình 4 điểm bên cạnh), cân bằng trắng (nhân
   // R, G, B theo balance = VGDRenderEnv.whiteBalance), vùng sáng / vùng tối (theo độ sáng, từ 0.20.0-beta.53), tương phản
   // quanh 0,5, bão hòa quanh độ sáng. texel = 1 / cỡ khung vẽ, đặt trước mỗi lần vẽ.
@@ -112,6 +112,61 @@
       '}'
     ].join('\n')
   };
+  // Lóa ống kính (từ 0.20.0-beta.54, tự vẽ, không dùng ảnh của phần mềm khác): quầng sáng và vệt ngang quanh mặt trời,
+  // các vòng mờ trên đường từ mặt trời qua giữa khung. Cộng thêm vào màu đã ra màn hình. sun: chỗ mặt trời (uv cả ảnh),
+  // aspect: rộng / cao cả ảnh, strength = độ mạnh × phần mặt trời không bị che (0 thì tắt lượt này).
+  const FLARE_SHADER = {
+    uniforms: { tDiffuse: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, aspect: { value: 1 }, strength: { value: 0 },
+      uvOffset: { value: new THREE.Vector2(0, 0) }, uvScale: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform vec2 sun; uniform float aspect; uniform float strength; uniform vec2 uvOffset; uniform vec2 uvScale;',
+      'varying vec2 vUv;',
+      'float ghost(vec2 uv, float t, float r) {',
+      '  vec2 c = sun + (vec2(0.5) - sun) * t;',
+      '  float d = length((uv - c) * vec2(aspect, 1.0));',
+      '  return 1.0 - smoothstep(r * 0.6, r, d);',
+      '}',
+      'void main() {',
+      '  vec4 c = texture2D(tDiffuse, vUv);',
+      '  vec2 uv = uvOffset + vUv * uvScale;',
+      '  vec2 p = (uv - sun) * vec2(aspect, 1.0);',
+      '  float d = length(p);',
+      '  vec3 add = vec3(1.0, 0.92, 0.78) * (exp(-d * 16.0) * 0.6 + exp(-d * 4.0) * 0.12);',
+      '  add += vec3(0.85, 0.9, 1.0) * exp(-abs(p.y) * 160.0) * exp(-abs(p.x) * 3.0) * 0.18;',
+      '  add += vec3(0.55, 0.75, 1.0) * ghost(uv, 0.45, 0.035) * 0.06;',
+      '  add += vec3(1.0, 0.7, 0.45) * ghost(uv, 0.8, 0.06) * 0.05;',
+      '  add += vec3(0.6, 1.0, 0.7) * ghost(uv, 1.25, 0.025) * 0.07;',
+      '  add += vec3(0.8, 0.6, 1.0) * ghost(uv, 1.6, 0.09) * 0.04;',
+      '  add += vec3(1.0, 0.85, 0.6) * ghost(uv, 2.0, 0.045) * 0.05;',
+      '  gl_FragColor = vec4(c.rgb + add * strength, c.a);',
+      '}'
+    ].join('\n')
+  };
+  // Lệch màu viền (từ 0.20.0-beta.54): đỏ lệch ra, xanh dương lệch vào theo khoảng cách tới giữa ảnh (giữa không lệch).
+  // amount = độ lệch theo cả ảnh, đổi sang uv của mảnh bằng uvScale.
+  const CHROMA_SHADER = {
+    uniforms: { tDiffuse: { value: null }, amount: { value: 0 }, uvOffset: { value: new THREE.Vector2(0, 0) }, uvScale: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform float amount; uniform vec2 uvOffset; uniform vec2 uvScale;',
+      'varying vec2 vUv;',
+      'void main() {',
+      '  vec2 dir = uvOffset + vUv * uvScale - vec2(0.5);',
+      '  vec2 off = dir * amount / uvScale;',
+      '  vec4 c = texture2D(tDiffuse, vUv);',
+      '  gl_FragColor = vec4(texture2D(tDiffuse, vUv + off).r, c.g, texture2D(tDiffuse, vUv - off).b, c.a);',
+      '}'
+    ].join('\n')
+  };
+  const CHROMA_SCALE = 0.002; // độ lệch 1 = 0,2% cỡ ảnh tính từ giữa (10: 2%)
+  // Tự phơi sáng (từ 0.20.0-beta.54): đo trung bình log độ sáng của khung vừa vẽ (lưới 32 × 18), chỉnh dần để trung bình về
+  // AUTO_TARGET (độ sáng tuyến tính của màu ra màn hình), mỗi lần tối đa 1 EV × AUTO_RATE, giới hạn ±AUTO_RANGE EV.
+  const AUTO_TARGET = 0.18;
+  const AUTO_RATE = 0.6;
+  const AUTO_RANGE = 5;
+  const autoExp = { ev: 0, measured: null, ctx: null, last: 0 };
+  const flareState = { key: '', visible: 0, sun: [0.5, 0.5] };
   const DOF_APERTURE = 0.004; // độ nhòe 1: vật cách điểm nét 2,5 m nhòe hết mức
   const DOF_MAXBLUR = [0.004, 0.012]; // nhòe tối đa = 0,004 + 0,012 × độ nhòe (tỉ lệ khung)
   const SSR_ROUGHNESS = 0.4; // mặt nhám hơn mức này không phản chiếu màn hình (kim loại > 0,5 thì luôn phản chiếu)
@@ -548,7 +603,8 @@
       '</div>' +
       '<div class="rd-pane" id="rd-pane-post" role="tabpanel" aria-labelledby="rd-tab-post" hidden>' +
       '<div class="props-card"><span class="group-label">Phơi sáng</span>' +
-      slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng (chung với ô ở bảng Camera)', 'rd-post-exposure') +
+      slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng (chung với ô ở bảng Camera; khi Tự phơi sáng bật là bù thêm)', 'rd-post-exposure') +
+      envSwitch('rd-autoexp-on', 'Tự phơi sáng', 'Tự chỉnh độ sáng theo cảnh như mắt người: chỗ tối sáng lên, chỗ chói dịu xuống. Ô Phơi sáng thành bù thêm. Khi xuất, cả ảnh và cả video dùng một mức') +
       '</div>' +
       '<div class="props-card"><span class="group-label">Che khuất môi trường (AO)</span>' +
       envSwitch('rd-ao-on', 'Bật', 'Làm tối góc, khe, chỗ hai mặt gặp nhau cho khối rõ hơn') +
@@ -587,6 +643,15 @@
       envSlider('grade', 'tint', 'Tint', 'Dương: ngả hồng tím; âm: ngả xanh lá') +
       envSlider('grade', 'sharpen', 'Độ nét', 'Làm nét thêm cạnh và vân vật liệu') +
       '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa mọi thông số chỉnh màu về mặc định (6500 K, còn lại 0)">Về mặc định</button>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Lóa ống kính</span>' +
+      envSwitch('rd-flare-on', 'Bật', 'Quầng sáng và vòng mờ khi nhìn thấy mặt trời, như ảnh chụp ngược sáng') +
+      envSlider('flare', 'strength', 'Độ mạnh', 'Độ sáng của quầng và vòng lóa') +
+      '<p class="rd-hint">Chỉ có khi bầu trời là Trời quang hoặc Chiều tà, mặt trời trong khung và không bị vật che.</p>' +
+      '</div>' +
+      '<div class="props-card"><span class="group-label">Lệch màu viền</span>' +
+      envSwitch('rd-chroma-on', 'Bật', 'Viền đỏ / xanh ở mép ảnh như ống kính thật (quang sai màu); giữa ảnh không đổi') +
+      envSlider('chroma', 'strength', 'Độ mạnh', 'Độ lệch màu ở mép ảnh') +
       '</div>' +
       '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
       envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
@@ -668,7 +733,7 @@
       'rd-hdri-name', 'rd-hdri-pick', 'rd-hdri-file', 'rd-hdri-q', 'rd-hdri-search', 'rd-hdri-list', 'rd-hdri-more', 'rd-hdri-status',
       'rd-fog-on', 'rd-light-add', 'rd-light-hint', 'rd-light-list', 'rd-light-empty', 'rd-light-edit',
       'rd-light-name', 'rd-light-on', 'rd-light-tool', 'rd-light-spot', 'rd-light-rect', 'rd-light-strip', 'rd-light-delete',
-      'rd-tab-post', 'rd-pane-post', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
+      'rd-tab-post', 'rd-pane-post', 'rd-autoexp-on', 'rd-flare-on', 'rd-chroma-on', 'rd-ao-on', 'rd-bounce-on', 'rd-bloom-on', 'rd-ssr-on', 'rd-smaa-on', 'rd-post-hint',
       'rd-dof-on', 'rd-dof-center', 'rd-vignette-on', 'rd-grade-reset',
       'rd-out-size', 'rd-out-aspect', 'rd-out-aspect-for', 'rd-out-aspect-clear', 'rd-frame', 'rd-out-samples', 'rd-out-engine', 'rd-out-spp', 'rd-out-denoise', 'rd-out-adaptive', 'rd-out-format', 'rd-out-info', 'rd-out-image',
       'rd-out-run', 'rd-out-progress', 'rd-out-bar', 'rd-out-time', 'rd-out-cancel', 'rd-out-hint', 'rd-out-source', 'rd-out-vsize', 'rd-out-fps',
@@ -896,6 +961,9 @@
     el['rd-smaa-on'].addEventListener('click', () => changeEnv('smaa', 'on', el['rd-smaa-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-dof-on'].addEventListener('click', () => changeEnv('dof', 'on', el['rd-dof-on'].getAttribute('aria-checked') !== 'true', true));
     el['rd-vignette-on'].addEventListener('click', () => changeEnv('vignette', 'on', el['rd-vignette-on'].getAttribute('aria-checked') !== 'true', true));
+    ['autoexp', 'flare', 'chroma'].forEach((group) => {
+      el['rd-' + group + '-on'].addEventListener('click', () => changeEnv(group, 'on', el['rd-' + group + '-on'].getAttribute('aria-checked') !== 'true', true));
+    });
     el['rd-dof-center'].addEventListener('click', focusCenter);
     el['rd-grade-reset'].addEventListener('click', () => {
       const next = envSettings();
@@ -2263,7 +2331,7 @@
 
   function navSettingsChanged() {
     writeJson(NAV_KEY, nav.settings());
-    renderer.toneMappingExposure = Math.pow(2, nav.state.exposure);
+    applyExposure();
     updateClipping();
     syncPanel();
     // Chỉ hiện dấu Tốc độ khi tốc độ đổi (đổi góc mở, phơi sáng... không hiện, từ 0.20.0-beta.46).
@@ -2356,6 +2424,7 @@
     applySky(settings, look, skyLook);
     applyFog(settings, look);
     applyPost(settings);
+    applyExposure();
     fitShadow();
     probe.stale = true;
     dirty = true;
@@ -2448,7 +2517,7 @@
 
   // ---- Hậu kỳ: AO (GTAOPass) và tỏa sáng (UnrealBloomPass), tông màu và sRGB làm ở OutputPass cuối.
   function postOn(settings) {
-    return !!(quality && quality.effects && (['ao', 'bloom', 'ssr', 'smaa', 'dof', 'vignette'].some((key) => settings[key].on) ||
+    return !!(quality && quality.effects && (['ao', 'bloom', 'ssr', 'smaa', 'dof', 'vignette', 'flare', 'chroma'].some((key) => settings[key].on) ||
       VGDRenderEnv.gradeOn(settings.grade)));
   }
 
@@ -2518,9 +2587,14 @@
       ['contrast', 'saturation', 'highlights', 'shadows', 'sharpen'].forEach((key) => { grade.uniforms[key].value = settings.grade[key]; });
       grade.uniforms.balance.value.fromArray(VGDRenderEnv.whiteBalance(settings.grade.kelvin, settings.grade.tint));
     }
+    const flare = make('flare', settings.flare.on, () => new THREE.ShaderPass(FLARE_SHADER));
+    if (flare) flare.enabled = settings.flare.on && flareState.visible > 0; // draw() tính lại khi góc nhìn đổi
+    const chroma = make('chroma', settings.chroma.on, () => new THREE.ShaderPass(CHROMA_SHADER));
+    if (chroma) chroma.uniforms.amount.value = settings.chroma.strength * CHROMA_SCALE;
     make('smaa', settings.smaa.on, () => new THREE.SMAAPass());
-    // Thứ tự cố định; tối viền và SMAA sau OutputPass (làm trên màu đã ra màn hình).
-    post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.grade, post.vignette, post.smaa].filter(Boolean);
+    // Thứ tự cố định; chỉnh màu, lóa, lệch màu, tối viền và SMAA sau OutputPass (làm trên màu đã ra màn hình).
+    post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.grade, post.flare, post.chroma, post.vignette,
+      post.smaa].filter(Boolean);
     if (added) post.composer.setSize(size.x, size.y); // đặt cỡ cho lượt vừa tạo
   }
 
@@ -2554,6 +2628,81 @@
     });
   }
 
+  // Mặt trời trên khung (uv cả ảnh, theo uvOffset / uvScale của mảnh khi xuất) và phần không bị che: dò 5 tia từ máy ảnh
+  // tới mặt trời (giữa và 4 điểm lệch cỡ đĩa mặt trời). Chỉ khi nền là bầu trời có mặt trời (Trời quang, Chiều tà), mặt trời
+  // trên chân trời và trước máy ảnh. Tia chỉ dò lại khi máy ảnh hay mặt trời đổi.
+  function updateFlare(settings) {
+    const pass = post.flare;
+    const skyOk = (settings.sky.mode === 'clear' || settings.sky.mode === 'sunset') && settings.sky.background && sun.visible && sunDir.y > 0;
+    const far = camera.position.clone().addScaledVector(sunDir, 1000);
+    const ndc = far.clone().project(camera);
+    const front = camera.getWorldDirection(new THREE.Vector3()).dot(sunDir) > 0 && Math.abs(ndc.x) < 1.5 && Math.abs(ndc.y) < 1.5;
+    const key = [settings.flare.on, skyOk, front, camera.position.toArray(), sunDir.toArray()].join();
+    if (key !== flareState.key) {
+      flareState.key = key;
+      let seen = 0;
+      if (settings.flare.on && skyOk && front) {
+        const u = new THREE.Vector3(0, 1, 0).cross(sunDir);
+        if (u.lengthSq() < 1e-8) u.set(1, 0, 0);
+        u.normalize();
+        const v = sunDir.clone().cross(u).normalize();
+        [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach((o) => {
+          const dir = sunDir.clone().addScaledVector(u, o[0] * 0.005).addScaledVector(v, o[1] * 0.005).normalize();
+          if (!hitFirst(camera.position, dir, Infinity)) seen++;
+        });
+      }
+      flareState.visible = seen / 5;
+    }
+    const tile = [(ndc.x + 1) / 2, (ndc.y + 1) / 2];
+    const off = pass.uniforms.uvOffset.value;
+    const scale = pass.uniforms.uvScale.value;
+    flareState.sun = [off.x + tile[0] * scale.x, off.y + tile[1] * scale.y];
+    pass.uniforms.sun.value.fromArray(flareState.sun);
+    const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+    pass.uniforms.aspect.value = (buffer.x / scale.x) / (buffer.y / scale.y);
+    pass.uniforms.strength.value = settings.flare.strength * flareState.visible;
+    pass.enabled = settings.flare.on && flareState.visible > 0;
+  }
+
+  // Phơi sáng của khung: ô Phơi sáng (EV) cộng mức Tự phơi sáng khi bật.
+  function applyExposure() {
+    const settings = envSettings();
+    renderer.toneMappingExposure = Math.pow(2, nav.state.exposure + (settings.autoexp.on ? autoExp.ev : 0));
+  }
+
+  // Đo khung vừa vẽ (cùng lượt chạy, chưa trình bày nên đọc được không cần preserveDrawingBuffer) rồi chỉnh mức Tự phơi sáng
+  // một bước. Trả true khi còn phải chỉnh (cần vẽ lại).
+  function measureExposure() {
+    if (!autoExp.ctx) {
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 18;
+      autoExp.ctx = c.getContext('2d');
+    }
+    autoExp.ctx.drawImage(renderer.domElement, 0, 0, 32, 18);
+    const px = autoExp.ctx.getImageData(0, 0, 32, 18).data;
+    const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += Math.log(0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]) + 1e-4);
+    autoExp.measured = Math.exp(sum / (px.length / 4));
+    const step = THREE.MathUtils.clamp(Math.log2(AUTO_TARGET / autoExp.measured), -1, 1) * AUTO_RATE;
+    if (Math.abs(step) < 0.03) return false;
+    const ev = THREE.MathUtils.clamp(autoExp.ev + step, -AUTO_RANGE, AUTO_RANGE);
+    if (ev === autoExp.ev) return false;
+    autoExp.ev = ev;
+    applyExposure();
+    return true;
+  }
+
+  // Trước khi xuất: vẽ và đo tới khi mức Tự phơi sáng đứng yên (tối đa 12 lần), để mọi mảnh và mọi khung dùng chung một mức.
+  function settleExposure() {
+    if (!envSettings().autoexp.on) return;
+    for (let i = 0; i < 12; i++) {
+      draw();
+      if (!measureExposure()) break;
+    }
+  }
+
   function draw(light) {
     syncMove.light = !!light;
     if (light) {
@@ -2575,6 +2724,7 @@
         const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
         post.grade.uniforms.texel.value.set(1 / buffer.x, 1 / buffer.y);
       }
+      if (post.flare) updateFlare(settings);
       post.composer.render();
     } else renderer.render(scene, camera);
   }
@@ -2596,7 +2746,11 @@
         maxblur: post.dof.uniforms.maxblur.value } : null,
       vignette: post.vignette ? { enabled: post.vignette.enabled, darkness: post.vignette.uniforms.darkness.value, offset: post.vignette.uniforms.offset.value,
         afterOutput: post.composer.passes.indexOf(post.vignette) > post.composer.passes.indexOf(post.output) } : null,
-      passes: post.composer ? post.composer.passes.length : 0 };
+      passes: post.composer ? post.composer.passes.length : 0,
+      order: post.composer ? post.composer.passes.map((pass) => Object.keys(post).filter((k) => post[k] === pass)[0] || '?') : [],
+      flare: { enabled: !!post.flare && post.flare.enabled, visible: flareState.visible, sun: flareState.sun.slice(),
+        strength: post.flare ? post.flare.uniforms.strength.value : 0 },
+      chroma: post.chroma ? { enabled: post.chroma.enabled, strength: post.chroma.uniforms.amount.value / CHROMA_SCALE } : { enabled: false } };
   }
 
   // ---- Xuất ảnh (tab Xuất): vẽ lại góc đang xem ở cỡ lớn, từng mảnh (setViewOffset), mỗi mảnh cộng dồn nhiều khung lệch
@@ -2727,7 +2881,7 @@
     env.frame = look.env;
     nav.state.exposure = look.exposure;
     nav.state.clip = look.clip;
-    renderer.toneMappingExposure = Math.pow(2, look.exposure);
+    applyExposure();
     updateClipping();
     applyEnv();
     updateSkyMaps();
@@ -2740,7 +2894,7 @@
     env.frame = null;
     nav.state.exposure = back.exposure;
     nav.state.clip = back.clip;
-    renderer.toneMappingExposure = Math.pow(2, back.exposure);
+    applyExposure();
     updateClipping();
     applyEnv();
     renderEnv();
@@ -3185,6 +3339,7 @@
     const usePost = postOn(settings) || (job.looks || []).some((l) => postOn(l.env));
     if (usePost && !post.composer) applyPost(settings);
     if (probeOn() && (probe.stale || camera.position.distanceTo(probe.at) > PROBE_MOVE)) updateProbe(); // ảnh xuất phản chiếu đúng chỗ đang xem
+    if (!channel) settleExposure(); // Tự phơi sáng: một mức cho cả ảnh / cả video
     const layer = channel ? (channel.id === 'path' ? { margin: 0, paint: draw } : channelLayer(channel.id)) :
       { margin: usePost ? VGDRenderOutput.MARGIN : 0, paint: draw };
     const view = camera.view && camera.view.enabled ? Object.assign({}, camera.view) : null;
@@ -3219,10 +3374,10 @@
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(saved.ratio);
       if (post.composer) post.composer.setPixelRatio(saved.ratio);
-      if (post.vignette) {
-        post.vignette.uniforms.uvOffset.value.set(0, 0);
-        post.vignette.uniforms.uvScale.value.set(1, 1);
-      }
+      [post.vignette, post.flare, post.chroma].filter(Boolean).forEach((pass) => {
+        pass.uniforms.uvOffset.value.set(0, 0);
+        pass.uniforms.uvScale.value.set(1, 1);
+      });
       out.rendering = false;
       showHelpers();
       setLoading('');
@@ -4232,11 +4387,11 @@
       post.dof.uniforms.aperture.value = settings.dof.blur * DOF_APERTURE * k;
       post.dof.uniforms.maxblur.value = (DOF_MAXBLUR[0] + settings.dof.blur * DOF_MAXBLUR[1]) * k;
     }
-    if (post.vignette) {
-      const uv = VGDRenderOutput.tileUv(t, margin, W, H);
-      post.vignette.uniforms.uvOffset.value.fromArray(uv.offset);
-      post.vignette.uniforms.uvScale.value.fromArray(uv.scale);
-    }
+    const uv = VGDRenderOutput.tileUv(t, margin, W, H);
+    [post.vignette, post.flare, post.chroma].filter(Boolean).forEach((pass) => {
+      pass.uniforms.uvOffset.value.fromArray(uv.offset);
+      pass.uniforms.uvScale.value.fromArray(uv.scale);
+    });
     const gl = renderer.getContext();
     const px = new Uint8Array(tw * th * 4);
     const sum = jit.length > 1 ? new Uint16Array(t.w * t.h * 4) : null;
@@ -5639,6 +5794,10 @@
     el['rd-smaa-on'].setAttribute('aria-checked', settings.smaa.on ? 'true' : 'false');
     el['rd-dof-on'].setAttribute('aria-checked', settings.dof.on ? 'true' : 'false');
     el['rd-vignette-on'].setAttribute('aria-checked', settings.vignette.on ? 'true' : 'false');
+    ['autoexp', 'flare', 'chroma'].forEach((group) => el['rd-' + group + '-on'].setAttribute('aria-checked', settings[group].on ? 'true' : 'false'));
+    ['flare', 'chroma'].forEach((group) => {
+      stage.querySelector('#rd-' + group + '-strength').disabled = stage.querySelector('#rd-' + group + '-strength-num').disabled = !settings[group].on;
+    });
     ['focus', 'blur'].forEach((k) => { stage.querySelector('#rd-dof-' + k).disabled = stage.querySelector('#rd-dof-' + k + '-num').disabled = !settings.dof.on; });
     el['rd-dof-center'].disabled = !settings.dof.on;
     el['rd-grade-reset'].disabled = !VGDRenderEnv.gradeOn(settings.grade);
@@ -6220,6 +6379,7 @@
     const light = !syncMove.off && now < syncMove.until;
     if (light) syncMove.pending = true;
     draw(light);
+    if (!light && envSettings().autoexp.on && measureExposure()) dirty = true; // còn chỉnh: vẽ lại khung sau
     fps.frames++;
     if (statsStale) {
       statsStale = false;
@@ -6714,6 +6874,7 @@
           lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
         nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
         exposure: renderer.toneMappingExposure,
+        autoexp: { on: envSettings().autoexp.on, ev: autoExp.ev, measured: autoExp.measured, target: AUTO_TARGET, range: AUTO_RANGE },
         panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden, left: !el['rd-left'].hidden,
           ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode },
         quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
@@ -6764,6 +6925,10 @@
             castShadow: e.obj.castShadow, direction: e.type === 'point' ? null : new THREE.Vector3(0, 0, -1).applyQuaternion(e.obj.quaternion).toArray(),
             marker: e.marker.visible })) }
       };
+    },
+    // Đặt máy ảnh nhìn từ eye tới target (test lóa ống kính).
+    aimTest: function (eye, target) {
+      applyCamera(eye, target, camera.fov, null);
     },
     // Vẽ rồi đọc ngay một lưới điểm ảnh (cùng lượt chạy, không cần preserveDrawingBuffer): số màu khác nhau.
     colors: function () {
