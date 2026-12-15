@@ -95,9 +95,15 @@ async function reveal(page, sel) {
     }
     const outBox = node.closest('#rd-out');
     if (outBox) { // thẻ cỡ ảnh dùng chung cho Ảnh và Video; thẻ riêng ẩn thì đổi chế độ
-      const part = node.closest('.rd-out-cards > *, #rd-out-strip');
-      if (outBox.hidden || (part && part.hidden)) out.push(node.closest('#rd-out-card-video, #rd-out-strip') ? '#rd-mode-video' : '#rd-mode-image');
+      // Từ 0.20.0-beta.55 bảng xuất là tab Xuất ở cột phải: đang đúng chế độ mà xem tab khác thì bấm tab Xuất.
+      const part = node.closest('.rd-out-cards > *');
+      const want = node.closest('#rd-out-card-video') ? 'video' : (part && part.hidden ? 'image' : null);
+      const mode = document.getElementById('rd-mode-image').getAttribute('aria-pressed') === 'true' ? 'image' :
+        document.getElementById('rd-mode-video').getAttribute('aria-pressed') === 'true' ? 'video' : null;
+      if (!mode || (want && want !== mode)) out.push('#rd-mode-' + (want || 'image'));
+      else if (outBox.hidden) out.push('#rd-tab-out');
     }
+    if (node.closest('#rd-out-strip') && node.closest('#rd-out-strip').hidden) out.push('#rd-mode-video');
     const pane = node.closest('#rd-pane-env, #rd-pane-post, #rd-pane-props');
     if (pane && pane.hidden) out.push('#rd-tab-' + pane.id.slice('rd-pane-'.length));
     return out;
@@ -740,6 +746,106 @@ function revealing(page) {
   await page.locator('#rd-lib-close').click();
   check('đóng thư viện: ẩn cột thư viện', await page.locator('#rd-lib').isHidden() && (await state(page)).panels.lib === null);
   check('đóng hay mở thư viện, khung render rộng như nhau', Math.abs((await page.evaluate(() => document.getElementById('rd-view').getBoundingClientRect().width)) - lay.view) < 1);
+  // ---- Bảng xuất như D5 2.9 (0.20.0-beta.55): bấm Ảnh / Video thì thiết lập xuất là tab Xuất ở cột phải, khung render không
+  // bị đẩy lên; Video có dải góc nhìn ở dưới khung.
+  const viewBox = () => page.evaluate(() => {
+    const r = document.getElementById('rd-view').getBoundingClientRect();
+    return { w: r.width, h: r.height, bottom: r.bottom };
+  });
+  const vb0 = await viewBox();
+  await page.locator('#rd-mode-image').click();
+  const vb1 = await viewBox();
+  check('bấm Ảnh: thiết lập xuất ở tab Xuất ảnh của cột phải, khung render giữ nguyên cỡ',
+        await page.locator('#rd-side #rd-out').isVisible() && (await page.locator('#rd-tab-out').textContent()).trim() === 'Xuất ảnh' &&
+        (await page.locator('#rd-tab-out').getAttribute('aria-selected')) === 'true' && await page.locator('#rd-out-strip').isHidden() &&
+        Math.abs(vb1.h - vb0.h) < 1 && Math.abs(vb1.w - vb0.w) < 1, JSON.stringify([vb0, vb1]));
+  await page.locator('#rd-tab-env').click();
+  check('đang ở chế độ Ảnh, bấm tab Môi trường: xem Môi trường, vẫn giữ chế độ Ảnh và tab Xuất ảnh',
+        await page.locator('#rd-pane-env').isVisible() && await page.locator('#rd-out').isHidden() && (await state(page)).panels.out === 'image' &&
+        await page.locator('#rd-tab-out').isVisible());
+  await page.locator('#rd-mode-video').click();
+  const vb2 = await viewBox();
+  const stripBox = await page.locator('#rd-out-strip').boundingBox();
+  check('bấm Video: tab Xuất video, dải góc nhìn dưới khung, khung chỉ thấp đi bằng dải',
+        (await page.locator('#rd-tab-out').textContent()).trim() === 'Xuất video' && await page.locator('#rd-out').isVisible() &&
+        await page.locator('#rd-out-card-video').isVisible() && stripBox && stripBox.y >= vb2.bottom - 1 &&
+        vb0.h - vb2.h > 0 && vb0.h - vb2.h <= stripBox.height + 10 && Math.abs(vb2.w - vb0.w) < 1, JSON.stringify([vb0, vb2, stripBox]));
+  await page.locator('#rd-mode-video').click();
+  check('tắt Video: ẩn tab Xuất, về tab Môi trường, khung về cỡ cũ', await page.locator('#rd-tab-out').isHidden() &&
+        (await state(page)).panels.out === null && (await state(page)).panels.tab === 'env' && Math.abs((await viewBox()).h - vb0.h) < 1);
+  // ---- Kéo mép để đổi cỡ (0.20.0-beta.55, như thanh tray): cột trái, cột phải, thanh trên, dải video, thư viện; nhớ cho lần mở
+  // sau; bấm đúp mép về cỡ mặc định.
+  const sizes = async () => (await state(page)).panels.sizes;
+  const savedSizes = () => page.evaluate(() => (JSON.parse(localStorage.getItem('vgd.render.renderpanels')) || {}).sizes || {});
+  const drag = async (sel, dx, dy) => {
+    const b = await page.locator(sel).boundingBox();
+    const x = b.x + b.width / 2;
+    const y = b.y + b.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y + dy / 2);
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+  };
+  const sz0 = await sizes();
+  check('cỡ mặc định: cột trái 220, cột phải 260, thanh trên 36, dải video 104, thư viện 310', sz0 && sz0.left === 220 && sz0.side === 260 &&
+        sz0.bar === 36 && sz0.strip === 104 && sz0.lib === 310, JSON.stringify(sz0));
+  await drag('#rd-split-left', 80, 0);
+  let sz1 = await sizes();
+  check('kéo mép cột trái sang phải 80 px: cột rộng thêm 80, khung render hẹp đi 80, nhớ',
+        Math.abs(sz1.left - sz0.left - 80) <= 2 && Math.abs((await viewBox()).w - (vb0.w - (sz1.left - sz0.left))) <= 2 &&
+        (await savedSizes()).left === sz1.left, JSON.stringify([sz0, sz1]));
+  await drag('#rd-split-side', -60, 0);
+  sz1 = await sizes();
+  check('kéo mép cột phải sang trái 60 px: cột phải rộng thêm 60, nhớ', Math.abs(sz1.side - sz0.side - 60) <= 2 && (await savedSizes()).side === sz1.side,
+        JSON.stringify(sz1));
+  await drag('#rd-split-left', 2000, 0);
+  check('kéo quá xa: cột trái dừng ở cỡ lớn nhất (480), khung render còn ít nhất 320 px', (await sizes()).left <= 480 && (await viewBox()).w >= 320,
+        JSON.stringify([await sizes(), await viewBox()]));
+  await drag('#rd-split-left', -2000, 0);
+  check('kéo ngược quá xa: cột trái dừng ở cỡ nhỏ nhất (160)', (await sizes()).left === 160);
+  // Mở cửa sổ lần sau (cùng máy): cỡ đã kéo được dùng lại.
+  const page2 = await page.context().newPage();
+  await page2.addInitScript(() => { window.sketchup = new Proxy({}, { get: () => () => {} }); });
+  await page2.setViewportSize({ width: 1200, height: 780 });
+  await page2.goto(dialog);
+  await page2.waitForFunction(() => VGD.__render().state !== null);
+  const sz2 = await page2.evaluate(() => VGD.__render().state.panels.sizes);
+  await page2.close();
+  check('mở lại cửa sổ: cột trái, cột phải giữ cỡ đã kéo', sz2.left === 160 && sz2.side === sz1.side, JSON.stringify(sz2));
+  await page.locator('#rd-split-left').dblclick();
+  await page.locator('#rd-split-side').dblclick();
+  check('bấm đúp mép cột: về cỡ mặc định', (await sizes()).left === sz0.left && (await sizes()).side === sz0.side &&
+        Math.abs((await viewBox()).w - vb0.w) < 1);
+  await drag('#rd-split-bar', 0, 14);
+  sz1 = await sizes();
+  const barFont = await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('render-refresh')).fontSize));
+  check('kéo mép dưới thanh trên xuống 14 px: thanh cao thêm 14, nút to hơn, nhớ', Math.abs(sz1.bar - sz0.bar - 14) <= 2 &&
+        (await page.locator('.rd-bar').boundingBox()).height >= sz1.bar - 1 && barFont > 12 && (await savedSizes()).bar === sz1.bar,
+        JSON.stringify([sz1, barFont]));
+  await page.locator('#rd-split-bar').dblclick();
+  check('bấm đúp: thanh trên về cao mặc định', (await sizes()).bar === sz0.bar);
+  await page.locator('#rd-mode-video').click();
+  const stripH = (await page.locator('#rd-out-strip').boundingBox()).height;
+  await drag('#rd-split-strip', 0, -40);
+  sz1 = await sizes();
+  check('Video: kéo mép trên dải góc nhìn lên 40 px: dải cao thêm 40, khung thấp đi, nhớ',
+        Math.abs(sz1.strip - sz0.strip - 40) <= 2 && Math.abs((await page.locator('#rd-out-strip').boundingBox()).height - stripH - 40) <= 3 &&
+        (await savedSizes()).strip === sz1.strip, JSON.stringify(sz1));
+  await page.locator('#rd-split-strip').dblclick();
+  await page.locator('#rd-mode-video').click();
+  check('chế độ Ảnh / tắt Video: không có mép kéo của dải video', await page.locator('#rd-split-strip').isHidden());
+  await page.locator('#rd-lib-btn').click();
+  await drag('#rd-split-lib', 60, 0);
+  sz1 = await sizes();
+  check('thư viện: kéo mép phải ra 60 px: rộng thêm 60, nhớ', Math.abs(sz1.lib - sz0.lib - 60) <= 2 &&
+        Math.abs((await page.locator('#rd-lib').boundingBox()).width - sz1.lib) <= 1 && (await savedSizes()).lib === sz1.lib, JSON.stringify(sz1));
+  await page.locator('#rd-split-lib').dblclick();
+  await page.locator('#rd-lib-close').click();
+  await page.locator('#rd-left-btn').click();
+  check('ẩn cột trái: ẩn luôn mép kéo của nó', await page.locator('#rd-left').isHidden() && await page.locator('#rd-split-left').isHidden());
+  await page.locator('#rd-left-btn').click();
+  if (await page.locator('#rd-menu').isVisible()) await page.locator('#rd-menu-btn').click();
   await page.locator('#rd-tab-env').click();
   await page.locator('#render-fit').click();
   const box = await page.locator('#render-canvas').boundingBox();
@@ -1953,6 +2059,39 @@ function revealing(page) {
         await page.locator('#rd-out-video').isEnabled());
   check('chế độ Video: dải góc nhìn theo thứ tự dưới khung', (await state(page)).panels.out === 'video' && await page.locator('#rd-out-strip').isVisible() &&
         (await page.locator('#rd-out-timeline li').allTextContents()).join('|') === 'Góc 1|Góc 2');
+  // ---- Ảnh thu nhỏ như D5 (0.20.0-beta.55): góc nhìn đã lưu, Scene có camera và dải video có ảnh nhỏ 16:9 vẽ từ khung render
+  // (không ghi vào model); Scene không có camera thì ô trống.
+  await page.waitForFunction(() => document.querySelectorAll('#rd-saved img.rd-thumb').length === 2, null, { timeout: 8000 }).catch(() => {});
+  const thumbs = () => page.evaluate(() => {
+    const imgs = (sel) => [...document.querySelectorAll(sel)];
+    return { saved: imgs('#rd-saved .rd-item img.rd-thumb').map((i) => i.src), strip: imgs('#rd-out-timeline li img.rd-thumb').map((i) => i.src),
+      pages: imgs('#rd-pages .rd-item').map((li) => (li.querySelector('img.rd-thumb') ? 'img' : li.querySelector('.rd-thumb-empty') ? 'empty' : '-')),
+      size: imgs('#rd-saved img.rd-thumb').map((i) => i.naturalWidth + 'x' + i.naturalHeight), src: VGD.__render().state.views.thumbs };
+  });
+  let th = await thumbs();
+  check('góc nhìn đã lưu có ảnh thu nhỏ JPEG 192 × 108, hai góc khác nhau, dải video cũng có',
+        th.saved.length === 2 && th.saved.every((u) => u.startsWith('data:image/jpeg')) && th.saved[0] !== th.saved[1] &&
+        th.size.every((z) => z === '192x108') && th.strip.length === 2 && th.strip[0] === th.saved[0] && th.strip[1] === th.saved[1],
+        JSON.stringify({ size: th.size, strip: th.strip.length, src: th.src }));
+  check('ảnh thu nhỏ không ghi vào model (không gửi Ruby lưu góc nhìn)', (await calls(page, 'render_views_save')) === 0 ||
+        !(await page.evaluate(() => window.__calls.some((c) => c.name === 'render_views_save' && c.args.join('').includes('data:image')))));
+  await page.evaluate((c) => {
+    VGD.onRenderViews({ pages: [{ id: 'su-t1', name: 'Scene A', camera: { eye: c.position, target: c.target, up: [0, 1, 0], fov: 45, perspective: true, fov_is_height: true } },
+      { id: 'su-t2', name: 'Scene B' }], saved: [
+      { id: 'v1', name: 'Góc 1', eye: c.position, target: c.target, fov: 50, two_point: false },
+      { id: 'v2', name: 'Góc 2', eye: c.position.map((v, i) => v + (c.target[i] - v) * 0.4), target: c.target, fov: 40, two_point: false }] });
+  }, camV);
+  await page.waitForFunction(() => document.querySelectorAll('#rd-pages img.rd-thumb').length === 1, null, { timeout: 8000 }).catch(() => {});
+  th = await thumbs();
+  check('Scene có camera có ảnh thu nhỏ, Scene không có camera là ô trống; góc đã có ảnh không vẽ lại',
+        th.pages.join() === 'img,empty' && th.src.v1 === 'auto' && th.src.v2 === 'auto', JSON.stringify(th.pages) + JSON.stringify(th.src));
+  await page.locator('#rd-pages .rd-item-name').first().click();
+  await page.waitForFunction(() => VGD.__render().state.views.thumbs['su-t1'] === 'view', null, { timeout: 8000 }).catch(() => {});
+  check('bấm Scene: tới nơi thì ảnh thu nhỏ chụp lại từ khung render (đúng thiết lập của Scene)',
+        (await state(page)).views.thumbs['su-t1'] === 'view', JSON.stringify((await state(page)).views.thumbs));
+  await page.evaluate((c) => VGD.onRenderViews({ pages: [], saved: [
+    { id: 'v1', name: 'Góc 1', eye: c.position, target: c.target, fov: 50, two_point: false },
+    { id: 'v2', name: 'Góc 2', eye: c.position.map((v, i) => v + (c.target[i] - v) * 0.4), target: c.target, fov: 40, two_point: false }] }), camV);
   const hasH264 = await page.evaluate(async () => {
     if (typeof VideoEncoder !== 'function') return false;
     const r = await VideoEncoder.isConfigSupported({ codec: 'avc1.42E028', width: 1280, height: 720, framerate: 24, bitrate: 2e6 });
