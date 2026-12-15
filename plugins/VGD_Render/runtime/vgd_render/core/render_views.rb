@@ -1,5 +1,6 @@
 # encoding: UTF-8
 require 'json'
+require_relative 'render_look'
 # Góc nhìn của chế độ Render (giai đoạn 1 kế hoạch VGD Render, như Views của D5):
 # - Scene (trang) của SketchUp: chỉ đọc, mỗi Scene có lưu camera thành một góc nhìn bấm vào là nhảy tới.
 # - Góc nhìn đã lưu trong Render: ghi vào thuộc tính model (mục VGD_Render, khóa render_views, chuỗi JSON) trong MỘT
@@ -28,7 +29,7 @@ module VGD
           camera = page.use_camera? ? ModelExport.camera_data(page.camera) : nil
           aspect = page.respond_to?(:get_attribute) ? page.get_attribute(ModelIO::DICT, ASPECT_KEY) : nil
           { 'id' => "su-#{index}", 'name' => page.name.to_s, 'camera' => camera,
-            'aspect' => ASPECTS.include?(aspect) ? aspect : nil }
+            'aspect' => ASPECTS.include?(aspect) ? aspect : nil, 'look' => RenderLook.page_look(page) }
         end
       end
 
@@ -93,7 +94,7 @@ module VGD
       end
 
       def payload(model)
-        { 'pages' => pages(model), 'saved' => read(model) }
+        { 'pages' => pages(model), 'saved' => read(model), 'mode' => RenderLook.mode(model) }
       end
 
       private
@@ -111,6 +112,8 @@ module VGD
         view = { 'id' => id, 'name' => name[0, MAX_NAME], 'eye' => eye, 'target' => target,
                  'fov' => fov.to_f.round(3), 'two_point' => item['two_point'] == true }
         view['aspect'] = item['aspect'] if ASPECTS.include?(item['aspect'])
+        look = RenderLook.clean(item['look']) # thiết lập theo Scene (từ 0.20.0-beta.51); sai thì bỏ riêng phần này
+        view['look'] = look if look
         view
       end
 

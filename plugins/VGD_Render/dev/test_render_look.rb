@@ -125,9 +125,8 @@ model.delete_attribute('VGD_Render', 'render_scene_mode')
 
 # --- Ảnh HDRI mà thiết lập theo Scene dùng: không bị xóa khi đổi môi trường chung.
 hdri_look = ->(id) { { 'env' => { 'sky' => { 'mode' => 'hdri', 'hdri' => id, 'hdriName' => "#{id}.hdr" } } } }
-RE.write(model, { 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih1' } }, 'ih1' => HDR)
-RE.write(model, { 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih2' } }, 'ih2' => HDR)
 RE.write(model, { 'sky' => { 'mode' => 'hdri', 'hdri' => 'ih3' } }, 'ih3' => HDR)
+%w[ih1 ih2].each { |id| model.set_attribute('VGD_RenderEnvImages', id, HDR) } # ảnh của các lần chọn trước
 RV.write(model, [good.merge('look' => hdri_look.call('ih1'))])
 RL.set_page_look(model, 'su-0', 'Phòng khách', hdri_look.call('ih2'))
 RQ.write(model, [{ 'kind' => 'image', 'file' => File.expand_path('a.png', Dir.pwd), 'width' => 100, 'height' => 100,

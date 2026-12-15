@@ -2,6 +2,7 @@
 require 'json'
 require_relative 'model_io'
 require_relative 'render_output'
+require_relative 'render_look'
 
 module VGD
   module Render
@@ -64,11 +65,20 @@ module VGD
                 'settings' => item['settings'], 'view' => item['view'],
                 'status' => STATUSES.include?(item['status']) ? item['status'] : 'wait',
                 'note' => item['note'].is_a?(String) ? item['note'][0, MAX_NOTE] : '' }
+        look = RenderLook.clean(item['look']) # thiết lập lúc thêm (Lưu riêng, từ 0.20.0-beta.51); sai thì bỏ phần này
+        out['look'] = look if look
         return out unless item['kind'] == 'video'
         cams = item['cams']
         seconds = item['seconds']
         return nil unless cams.is_a?(Array) && cams.size >= 2 && cams.all? { |cam| camera?(cam) } && seconds.is_a?(Numeric) && seconds > 0
-        out.merge('cams' => cams, 'seconds' => seconds)
+        out.merge('cams' => cams.map { |cam| clean_cam(cam) }, 'seconds' => seconds)
+      end
+
+      # Góc bay của video: giữ thiết lập của Scene đó khi hợp lệ, bỏ khi sai.
+      def self.clean_cam(cam)
+        look = RenderLook.clean(cam['look'])
+        out = cam.reject { |key, _| key == 'look' }
+        look ? out.merge('look' => look) : out
       end
 
       def self.side?(value)

@@ -118,8 +118,9 @@ module VGD
 
       # Ghi thiết lập (đã làm sạch) trong một thao tác; lỗi thì hủy thao tác và báo lên. Bằng mặc định thì xóa thuộc tính.
       # uploads {mã => data URL}: ảnh HDRI mới gửi lên; ảnh đang dùng phải có trong uploads hoặc đã có trong model.
-      # Ảnh HDRI không còn dùng bị xóa trong cùng thao tác.
-      def write(model, settings, uploads = {})
+      # Ảnh HDRI không còn dùng bị xóa trong cùng thao tác, trừ mã trong keep (ảnh mà thiết lập theo Scene còn dùng,
+      # RenderLook.hdri_ids, từ 0.20.0-beta.51).
+      def write(model, settings, uploads = {}, keep = [])
         data = clean(settings)
         id = data['sky']['hdri']
         fresh = id && uploads[id]
@@ -134,7 +135,7 @@ module VGD
           end
           model.set_attribute(IMAGE_DICT, id, fresh) if fresh
           dict = model.attribute_dictionary(IMAGE_DICT)
-          (dict ? dict.keys : []).each { |key| model.delete_attribute(IMAGE_DICT, key) unless key == id }
+          (dict ? dict.keys : []).each { |key| model.delete_attribute(IMAGE_DICT, key) unless key == id || keep.include?(key) }
           model.commit_operation
         rescue StandardError
           model.abort_operation

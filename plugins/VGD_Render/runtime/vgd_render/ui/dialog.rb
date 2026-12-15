@@ -11,6 +11,7 @@ require_relative '../core/render_env'
 require_relative '../core/render_output'
 require_relative '../core/render_objects'
 require_relative '../core/render_queue'
+require_relative '../core/render_look'
 require_relative '../core/render_favorites'
 require_relative '../core/live_sync'
 module VGD
@@ -111,6 +112,8 @@ module VGD
         callback('render_views') { push_views }
         callback('render_views_save') { |json| save_render_views(JSON.parse(json).fetch('views')) }
         callback('render_page_aspect') { |json| save_page_aspect(JSON.parse(json)) }
+        callback('render_page_look') { |json| save_page_look(JSON.parse(json)) }
+        callback('render_scene_mode') { |json| save_scene_mode(JSON.parse(json)) }
         callback('render_materials') { push_materials }
         callback('render_material_save') { |json| save_render_material(JSON.parse(json)) }
         callback('render_image_part') { |json| receive_image_part(JSON.parse(json)) }
@@ -385,6 +388,22 @@ module VGD
         push_views(nil, error: "Không lưu được tỉ lệ khung hình: #{e.message}")
       end
 
+      # Thiết lập theo Scene SketchUp (từ 0.20.0-beta.51, nút Cập nhật / Dán): data {id, name, look | nil}.
+      def save_page_look(data)
+        busy { RenderLook.set_page_look(Sketchup.active_model, data['id'], data['name'], data['look']) }
+        push_views('Đã lưu thiết lập vào Scene. Dùng Ctrl+Z trong SketchUp để hoàn tác.')
+      rescue StandardError => e
+        push_views(nil, error: "Không lưu được thiết lập Scene: #{e.message}")
+      end
+
+      # Cách lưu Scene của model: data {mode: 'separate' | 'all'}.
+      def save_scene_mode(data)
+        busy { RenderLook.set_mode(Sketchup.active_model, data['mode']) }
+        push_views
+      rescue StandardError => e
+        push_views(nil, error: "Không đổi được cách lưu Scene: #{e.message}")
+      end
+
       def pages_changed
         return if @pages_timer
         @pages_timer = UI.start_timer(PAGES_DELAY, false) do
@@ -443,7 +462,10 @@ module VGD
         id = settings.is_a?(Hash) && settings['sky'].is_a?(Hash) ? settings['sky']['hdri'] : nil
         part = id && @image_uploads && @image_uploads[id]
         uploads = part && part[:done] ? { id => part[:data] } : {}
-        busy { RenderEnv.write(Sketchup.active_model, settings, uploads) }
+        busy do
+          model = Sketchup.active_model
+          RenderEnv.write(model, settings, uploads, RenderLook.hdri_ids(model))
+        end
         @image_uploads.delete(id) if part && @image_uploads
         push_env('seq' => seq)
       rescue StandardError => e
