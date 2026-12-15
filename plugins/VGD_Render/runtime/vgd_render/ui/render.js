@@ -1299,6 +1299,7 @@
     el['rd-out-card-video'].hidden = mode !== 'video';
     el['rd-out-strip'].hidden = mode !== 'video';
     syncSplits();
+    resize(); // dải Video, cột phải đổi cỡ khung: tính lại ngay, không chờ ResizeObserver (xuất ngay sau đó vẫn đúng tỉ lệ)
     if (mode) askViews(); // video bay qua các góc nhìn
     if (mode) renderOut();
     if (mode === 'image' && outSettings().engine === 'path') scheduleWarmPath();
