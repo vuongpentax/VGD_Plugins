@@ -3431,6 +3431,7 @@
         try {
           if (!tracer) { // cảnh phụ: dùng lại nếu model không đổi, không thì dựng (BVH; có thể mất vài giây với model lớn)
             tracer = pathTracer();
+            tracer.stableNoise = !!test.stable; // chỉ test: mẫu ngẫu nhiên như nhau mỗi lần (so Tắt / Mạnh trên cùng một ảnh nhiễu)
             if (legacy) pathCtx.cache = null;
             built = pathScene();
           } else if (tracer.isCompiling) { // thư viện đang dịch shader: chờ, đếm thời gian
@@ -5968,7 +5969,7 @@
       const settings = Object.assign(outSettings(), { spp: spp }, denoise ? { denoise: denoise } : {});
       const job = { kind: 'image', width: w, height: h, settings: settings, cancelled: false, measureGuide: true };
       const saved = pathCtx.test;
-      pathCtx.test = null;
+      pathCtx.test = { stable: true };
       return renderPathImage(job, info).then((canvas) => {
         pathCtx.test = saved;
         const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
