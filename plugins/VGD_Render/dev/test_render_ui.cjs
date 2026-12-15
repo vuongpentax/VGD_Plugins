@@ -2046,6 +2046,31 @@ function revealing(page) {
     const c = window.__calls.filter((x) => x.name === 'render_queue_save');
     return JSON.parse(c[c.length - 1].args[0]).items.length;
   })) === 0);
+  // ---- Mở file khác trong SketchUp khi cửa sổ đang mở (0.20.0-beta.43): hàng chờ thay bằng hàng chờ của file mới,
+  // không gửi hàng chờ cũ đi lưu (Ruby sẽ ghi vào file mới); đang xuất thì dừng.
+  const swItem = (file) => ({ id: 1, kind: 'image', file: file, name: file.split('/').pop(), format: 'png', width: 1280, height: 720,
+    settings: { size: 'fhd', samples: 1, format: 'png' }, view: { eye: [3, 2, 4], target: [0, 0, 0], fov: 50 }, status: 'wait', note: '' });
+  let sw0 = await calls(page, 'render_queue_save');
+  await page.evaluate((it) => VGD.onRenderModelSwitch({ items: [it] }), swItem('C:/anh/file-moi.png'));
+  q = await qState();
+  check('mở file khác: hàng chờ là của file mới, không gửi lưu lại, báo trên khung',
+        q.loaded && q.items.length === 1 && q.items[0].file === 'C:/anh/file-moi.png' && q.items[0].label === 'Ảnh 1280 × 720' &&
+        (await calls(page, 'render_queue_save')) === sw0 && (await page.locator('#render-msg').textContent()).includes('file khác'),
+        JSON.stringify(q.items));
+  await page.evaluate(() => VGDRender.setOutTile(4096));
+  await page.locator('#rd-queue-run').click();
+  await page.waitForFunction(() => VGDRender.debug().queue.running && VGDRender.debug().out.busy, null, { timeout: 60000 });
+  const swCancels = await calls(page, 'render_out_cancel');
+  sw0 = await calls(page, 'render_queue_save');
+  await page.evaluate((it) => VGD.onRenderModelSwitch({ items: [it] }), swItem('C:/anh/file-thu-ba.png'));
+  await page.waitForTimeout(200);
+  q = await qState();
+  check('mở file khác khi đang chạy hàng chờ: dừng xuất, bỏ file dở, hàng chờ của file mới còn chờ, không gửi lưu hàng chờ cũ',
+        !q.running && !(await state(page)).out.busy && (await calls(page, 'render_out_cancel')) === swCancels + 1 &&
+        q.items.length === 1 && q.items[0].file === 'C:/anh/file-thu-ba.png' && q.items[0].status === 'wait' &&
+        (await calls(page, 'render_queue_save')) === sw0, JSON.stringify(q.items));
+  await page.evaluate(() => VGD.onRenderModelSwitch({ items: [] }));
+  check('mở file chưa có hàng chờ: hàng chờ rỗng', (await qState()).items.length === 0);
   await page.locator('#rd-queue-btn').click();
   check('bấm Hàng chờ lần nữa: đóng bảng', await page.locator('#rd-queue').isHidden());
   await page.evaluate((s) => { VGDRender.setOutTile(0); window.__fake = null; VGD.onRenderLive({ live: s.live, view: s.view }); }, syncBefore);

@@ -9,7 +9,15 @@ require_relative 'render_sample_model'
 require 'dialog'
 
 module UI
-  def self.start_timer(*); end
+  def self.timers
+    @timers ||= []
+  end
+
+  def self.start_timer(_seconds, _repeat = false, &block)
+    timers << block
+    timers.size
+  end
+
   def self.stop_timer(*); end
 end
 
@@ -20,6 +28,19 @@ module Sketchup
 
   def self.active_model
     @model
+  end
+
+  def self.app_observers
+    @app_observers ||= []
+  end
+
+  def self.add_observer(observer)
+    app_observers << observer
+    true
+  end
+
+  def self.remove_observer(observer)
+    app_observers.delete(observer) ? true : false
   end
 end
 
@@ -150,6 +171,67 @@ D.save_render_queue('items' => [huge], 'running' => false)
 check 'lưu lỗi: báo giao diện', dlg.calls('onRenderQueue').last['error'].to_s.include?('quá lớn')
 D.save_render_queue('items' => 'hỏng', 'running' => false)
 check 'dữ liệu hỏng từ giao diện: coi như rỗng, không lỗi', RQ.read(model) == []
+
+# --- Mở file khác khi cửa sổ đang mở (0.20.0-beta.43): gửi giao diện hàng chờ của file mới, không ghi hàng chờ cũ vào đó;
+# đang ở Render thì đọc lại model mới.
+UI.timers.clear
+Sketchup.model = model
+RQ.write(model, [image])
+D.instance_variable_set(:@dlg, dlg)
+D.watch_models
+D.watch_models
+check 'cửa sổ mở: theo dõi SketchUp mở / tạo / chuyển file (một observer)', Sketchup.app_observers.size == 1
+watcher = Sketchup.app_observers.first
+D.push_render_queue
+D.save_render_queue('items' => [image.merge('status' => 'done')], 'running' => true)
+fresh = SampleModel.build(chairs: 1)
+RQ.write(fresh, [pano])
+fresh.operations.clear
+Sketchup.model = fresh
+switches = dlg.calls('onRenderModelSwitch').size
+watcher.onOpenModel(fresh)
+watcher.onActivateModel(fresh)
+check 'SketchUp báo mở file: hẹn giờ một lần, chưa gửi ngay', UI.timers.size == 1 && dlg.calls('onRenderModelSwitch').size == switches
+UI.timers.shift.call
+sw = dlg.calls('onRenderModelSwitch').last
+check 'hết giờ: gửi giao diện hàng chờ của file mới (việc dở thành chờ)', dlg.calls('onRenderModelSwitch').size == switches + 1 &&
+                                                                       sw['items'].map { |it| it['file'] } == ["#{ROOT}/b.jpg"] &&
+                                                                       sw['items'][0]['status'] == 'wait'
+D.close
+check 'thay đổi chưa ghi của file cũ: không ghi vào file mới khi đóng', fresh.operations.empty? && RQ.read(fresh).size == 1 &&
+                                                                     RQ.read(fresh)[0]['file'] == "#{ROOT}/b.jpg"
+check 'đóng cửa sổ: thôi theo dõi mở file', Sketchup.app_observers.empty?
+D.instance_variable_set(:@dlg, dlg)
+D.watch_models
+watcher = Sketchup.app_observers.first
+D.push_render_queue
+watcher.onActivateModel(fresh)
+UI.timers.shift.call while UI.timers.any?
+check 'vẫn là file đó: không gửi lại', dlg.calls('onRenderModelSwitch').size == switches + 1
+full = []
+D.define_singleton_method(:send_render_model) { |f = true| full << f }
+tracker = Struct.new(:model) { def stop; end }.new(fresh)
+D.instance_variable_set(:@tracker, tracker)
+D.instance_variable_set(:@render_on, true)
+blank = SampleModel.build(chairs: 1)
+Sketchup.model = blank
+watcher.onNewModel(blank)
+UI.timers.shift.call while UI.timers.any?
+check 'tạo file mới khi đang ở Render: hàng chờ rỗng, đọc lại cả model mới', dlg.calls('onRenderModelSwitch').last['items'] == [] &&
+                                                                         full == [true]
+D.instance_variable_set(:@render_on, false)
+other3 = SampleModel.build(chairs: 1)
+Sketchup.model = other3
+watcher.onOpenModel(other3)
+UI.timers.shift.call while UI.timers.any?
+check 'đang ở Sơ đồ: chỉ đổi hàng chờ, chưa đọc model', full == [true] && dlg.calls('onRenderModelSwitch').size == switches + 3
+D.instance_variable_set(:@tracker, Struct.new(:model) { def stop; end }.new(blank))
+D.instance_variable_set(:@render_on, false)
+D.render_mode(true)
+check 'bật lại Render sau khi đã đổi file: đọc lại cả model mới', full == [true, true]
+D.unwatch_models
+check 'thôi theo dõi: gỡ observer', Sketchup.app_observers.empty?
+D.singleton_class.send(:remove_method, :send_render_model)
 
 puts "\n#{$pass} đạt, #{$fail.size} lỗi"
 exit($fail.empty? ? 0 : 1)
