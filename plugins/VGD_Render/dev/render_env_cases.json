@@ -59,7 +59,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -123,7 +126,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -189,7 +195,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -257,7 +266,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -329,7 +341,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -401,7 +416,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -472,7 +490,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -544,7 +565,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -619,7 +643,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -695,7 +722,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -765,7 +795,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -840,7 +873,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -910,7 +946,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -986,7 +1025,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1060,7 +1102,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1134,7 +1179,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1206,7 +1254,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1281,7 +1332,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1354,7 +1408,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1425,7 +1482,10 @@
         "grade": {
           "contrast": 0.3500000000000001,
           "saturation": -1,
-          "temperature": -0.5,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 5500,
+          "tint": 0,
           "sharpen": 0.75
         }
       }
@@ -1495,7 +1555,231 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 1,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 9650,
+          "tint": 0,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "grade": {
+          "kelvin": 4012,
+          "tint": 0.33,
+          "highlights": -2,
+          "shadows": 0.5,
+          "temperature": 1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "highlights": -1,
+          "shadows": 0.5,
+          "kelvin": 4000,
+          "tint": 0.3500000000000001,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "grade": {
+          "kelvin": "x",
+          "tint": 9,
+          "shadows": -0.37
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "highlights": 0,
+          "shadows": -0.35,
+          "kelvin": 6500,
+          "tint": 1,
+          "sharpen": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "grade": {
+          "kelvin": 99999,
+          "highlights": 0.37,
+          "temperature": -1
+        }
+      },
+      "expected": {
+        "sun": {
+          "follow": true,
+          "month": 6,
+          "day": 21,
+          "hour": 15,
+          "intensity": 1
+        },
+        "sky": {
+          "mode": "studio",
+          "hdri": null,
+          "hdriName": "",
+          "rotation": 0,
+          "strength": 1,
+          "background": true
+        },
+        "fog": {
+          "on": false,
+          "distance": 300
+        },
+        "ao": {
+          "on": false,
+          "intensity": 0.8,
+          "radius": 0.5
+        },
+        "bloom": {
+          "on": false,
+          "strength": 0.3,
+          "threshold": 0.85,
+          "radius": 0.4
+        },
+        "ssr": {
+          "on": false,
+          "opacity": 0.5,
+          "distance": 10,
+          "thickness": 0.02
+        },
+        "smaa": {
+          "on": false
+        },
+        "bounce": {
+          "on": true,
+          "strength": 1
+        },
+        "dof": {
+          "on": false,
+          "focus": 5,
+          "blur": 0.3
+        },
+        "vignette": {
+          "on": false,
+          "darkness": 0.6,
+          "offset": 1
+        },
+        "grade": {
+          "contrast": 0,
+          "saturation": 0,
+          "highlights": 0.3500000000000001,
+          "shadows": 0,
+          "kelvin": 12000,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1564,7 +1848,10 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
@@ -1633,10 +1920,179 @@
         "grade": {
           "contrast": 0,
           "saturation": 0,
-          "temperature": 0,
+          "highlights": 0,
+          "shadows": 0,
+          "kelvin": 6500,
+          "tint": 0,
           "sharpen": 0
         }
       }
+    }
+  ],
+  "legacy": [
+    {
+      "temperature": -1,
+      "kelvin": 4750
+    },
+    {
+      "temperature": -0.95,
+      "kelvin": 4800
+    },
+    {
+      "temperature": -0.9,
+      "kelvin": 4850
+    },
+    {
+      "temperature": -0.85,
+      "kelvin": 4950
+    },
+    {
+      "temperature": -0.8,
+      "kelvin": 5000
+    },
+    {
+      "temperature": -0.75,
+      "kelvin": 5100
+    },
+    {
+      "temperature": -0.7,
+      "kelvin": 5150
+    },
+    {
+      "temperature": -0.65,
+      "kelvin": 5250
+    },
+    {
+      "temperature": -0.6,
+      "kelvin": 5300
+    },
+    {
+      "temperature": -0.55,
+      "kelvin": 5400
+    },
+    {
+      "temperature": -0.5,
+      "kelvin": 5500
+    },
+    {
+      "temperature": -0.45,
+      "kelvin": 5550
+    },
+    {
+      "temperature": -0.4,
+      "kelvin": 5650
+    },
+    {
+      "temperature": -0.35,
+      "kelvin": 5750
+    },
+    {
+      "temperature": -0.3,
+      "kelvin": 5850
+    },
+    {
+      "temperature": -0.25,
+      "kelvin": 5950
+    },
+    {
+      "temperature": -0.2,
+      "kelvin": 6050
+    },
+    {
+      "temperature": -0.15,
+      "kelvin": 6150
+    },
+    {
+      "temperature": -0.1,
+      "kelvin": 6250
+    },
+    {
+      "temperature": -0.05,
+      "kelvin": 6400
+    },
+    {
+      "temperature": 0,
+      "kelvin": 6500
+    },
+    {
+      "temperature": 0.05,
+      "kelvin": 6600
+    },
+    {
+      "temperature": 0.1,
+      "kelvin": 6700
+    },
+    {
+      "temperature": 0.15,
+      "kelvin": 6800
+    },
+    {
+      "temperature": 0.2,
+      "kelvin": 6850
+    },
+    {
+      "temperature": 0.25,
+      "kelvin": 6950
+    },
+    {
+      "temperature": 0.3,
+      "kelvin": 7000
+    },
+    {
+      "temperature": 0.35,
+      "kelvin": 7100
+    },
+    {
+      "temperature": 0.4,
+      "kelvin": 7200
+    },
+    {
+      "temperature": 0.45,
+      "kelvin": 7350
+    },
+    {
+      "temperature": 0.5,
+      "kelvin": 7450
+    },
+    {
+      "temperature": 0.55,
+      "kelvin": 7600
+    },
+    {
+      "temperature": 0.6,
+      "kelvin": 7750
+    },
+    {
+      "temperature": 0.65,
+      "kelvin": 7900
+    },
+    {
+      "temperature": 0.7,
+      "kelvin": 8100
+    },
+    {
+      "temperature": 0.75,
+      "kelvin": 8300
+    },
+    {
+      "temperature": 0.8,
+      "kelvin": 8500
+    },
+    {
+      "temperature": 0.85,
+      "kelvin": 8750
+    },
+    {
+      "temperature": 0.9,
+      "kelvin": 9000
+    },
+    {
+      "temperature": 0.95,
+      "kelvin": 9300
+    },
+    {
+      "temperature": 1,
+      "kelvin": 9650
     }
   ]
 }

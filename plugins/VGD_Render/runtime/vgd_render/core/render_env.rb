@@ -32,8 +32,11 @@ module VGD
       # Độ sâu trường ảnh và tối viền, từ 0.20.0-beta.18.
       DOF = { 'focus' => [0.2, 200, 0.1, 5], 'blur' => [0, 1, 0.05, 0.3] }.freeze
       VIGNETTE = { 'darkness' => [0, 1.5, 0.05, 0.6], 'offset' => [0.5, 2, 0.05, 1] }.freeze
-      # Chỉnh màu (từ 0.20.0-beta.19): 0 là không đổi, không có công tắc.
-      GRADE = { 'contrast' => [-1, 1, 0.05, 0], 'saturation' => [-1, 1, 0.05, 0], 'temperature' => [-1, 1, 0.05, 0], 'sharpen' => [0, 1, 0.05, 0] }.freeze
+      # Chỉnh màu (từ 0.20.0-beta.19, theo D5 2.9 từ 0.20.0-beta.53): mặc định là không đổi, không có công tắc. kelvin: cân
+      # bằng trắng (6500 K giữ nguyên). Model cũ lưu 'temperature' (-1..1): đổi sang kelvin như JS (legacy_kelvin).
+      GRADE = { 'contrast' => [-1, 1, 0.05, 0], 'saturation' => [-1, 1, 0.05, 0], 'highlights' => [-1, 1, 0.05, 0], 'shadows' => [-1, 1, 0.05, 0],
+                'kelvin' => [2000, 12000, 50, 6500], 'tint' => [-1, 1, 0.05, 0], 'sharpen' => [0, 1, 0.05, 0] }.freeze
+      LEGACY_TEMPERATURE = [-1, 1, 0.05, 0].freeze
       DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].freeze
       IMAGE_DICT = 'VGD_RenderEnvImages'.freeze
       IMAGE_ID = /\Ai[a-z0-9]{1,24}\z/.freeze
@@ -94,7 +97,38 @@ module VGD
         end
         grade = part(raw, 'grade')
         GRADE.each { |key, range| out['grade'][key] = clamp(range, grade[key]) }
+        old = grade['temperature']
+        if !grade['kelvin'].is_a?(Numeric) && old.is_a?(Numeric) && old.to_f.finite?
+          out['grade']['kelvin'] = clamp(GRADE['kelvin'], legacy_kelvin(clamp(LEGACY_TEMPERATURE, old)))
+        end
         out
+      end
+
+      # Màu của nhiệt độ màu K (chưa làm tròn), như kelvinRgb trong anim/render_env.js.
+      def kelvin_rgb(kelvin)
+        t = kelvin / 100.0
+        r = t <= 66 ? 255.0 : 329.698727446 * ((t - 60)**-0.1332047592)
+        g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * ((t - 60)**-0.0755148492)
+        b = if t >= 66 then 255.0
+            elsif t <= 19 then 0.0
+            else 138.5177312231 * Math.log(t - 10) - 305.0447927307
+            end
+        [r, g, b].map { |v| v.clamp(1.0, 255.0) }
+      end
+
+      # Độ K có cùng tỉ lệ đỏ / xanh dương với "Nhiệt độ màu" cũ, chia đôi giống hệt legacyKelvin của JS (chỉ cần R / B
+      # của cân bằng trắng, Tint 0; chia theo độ sáng không đổi tỉ lệ nên bỏ).
+      def legacy_kelvin(temperature)
+        target = (1 + 0.12 * temperature) / (1 - 0.12 * temperature)
+        ref = kelvin_rgb(6500)
+        lo = GRADE['kelvin'][0].to_f
+        hi = GRADE['kelvin'][1].to_f
+        40.times do
+          mid = (lo + hi) / 2
+          cur = kelvin_rgb(mid)
+          (ref[0] / cur[0]) / (ref[2] / cur[2]) < target ? lo = mid : hi = mid
+        end
+        (lo + hi) / 2
       end
 
       # Ảnh HDRI đã lưu (data URL) theo mã, nil nếu không có / sai khuôn.

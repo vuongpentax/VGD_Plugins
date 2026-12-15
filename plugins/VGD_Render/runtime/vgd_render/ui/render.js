@@ -65,14 +65,16 @@
   // Hậu kỳ (EffectComposer): chỉ tạo khi lần đầu bật một hiệu ứng; không bật gì thì vẽ thẳng như trước.
   // ssr, smaa: chỉ tạo khi lần đầu bật (SSR tốn nhiều bộ nhớ). ssrSelects: mảng dùng chung, sửa tại chỗ (gán mảng mới thì dựng lại shader).
   const post = { composer: null, render: null, gtao: null, bloom: null, output: null, ssr: null, ssrSelects: [], smaa: null, dof: null, vignette: null, grade: null };
-  // Chỉnh màu trên màu đã ra màn hình (sau OutputPass): làm nét (trừ trung bình 4 điểm bên cạnh), nhiệt độ màu (nhân R, B
-  // ngược chiều), tương phản quanh 0,5, bão hòa quanh độ sáng. texel = 1 / cỡ khung vẽ, đặt trước mỗi lần vẽ.
+  // Chỉnh màu trên màu đã ra màn hình (sau OutputPass): làm nét (trừ trung bình 4 điểm bên cạnh), cân bằng trắng (nhân
+  // R, G, B theo balance = VGDRenderEnv.whiteBalance), vùng sáng / vùng tối (theo độ sáng, từ 0.20.0-beta.53), tương phản
+  // quanh 0,5, bão hòa quanh độ sáng. texel = 1 / cỡ khung vẽ, đặt trước mỗi lần vẽ.
   const GRADE_SHADER = {
     uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1, 1) }, contrast: { value: 0 }, saturation: { value: 0 },
-      temperature: { value: 0 }, sharpen: { value: 0 } },
+      highlights: { value: 0 }, shadows: { value: 0 }, balance: { value: new THREE.Vector3(1, 1, 1) }, sharpen: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tDiffuse; uniform vec2 texel; uniform float contrast; uniform float saturation; uniform float temperature; uniform float sharpen;',
+      'uniform sampler2D tDiffuse; uniform vec2 texel; uniform float contrast; uniform float saturation; uniform float highlights;',
+      'uniform float shadows; uniform vec3 balance; uniform float sharpen;',
       'varying vec2 vUv;',
       'void main() {',
       '  vec4 c = texture2D(tDiffuse, vUv);',
@@ -82,9 +84,14 @@
       '      texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb) * 0.25;',
       '    col += (col - around) * sharpen * 1.5;',
       '  }',
-      '  col *= vec3(1.0 + 0.12 * temperature, 1.0 + 0.02 * temperature, 1.0 - 0.12 * temperature);',
-      '  col = (col - 0.5) * (1.0 + contrast * 0.6) + 0.5;',
+      '  col *= balance;',
       '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+      // Vùng sáng: nhân phần sáng (độ sáng trên 0,4). Vùng tối dương: dìm phần tối xuống đen; âm: nâng phần tối lên xám.
+      '  col *= 1.0 + highlights * 0.5 * smoothstep(0.4, 1.0, l);',
+      '  float sw = 1.0 - smoothstep(0.0, 0.5, l);',
+      '  col = col * (1.0 - max(shadows, 0.0) * 0.6 * sw) + max(-shadows, 0.0) * 0.15 * sw;',
+      '  col = (col - 0.5) * (1.0 + contrast * 0.6) + 0.5;',
+      '  l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
       '  col = mix(vec3(l), col, 1.0 + saturation);',
       '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);',
       '}'
@@ -198,12 +205,14 @@
   let statsStale = false;
   const el = {};
 
-  // Hàng điều chỉnh ở bảng Camera: thanh kéo + số. key: tên thông số của render_camera.js (fov, exposure...).
-  function slider(key, label, step, unit, tip) {
+  // Hàng điều chỉnh ở bảng Camera: thanh kéo + số. key: tên thông số của render_camera.js (fov, exposure...). id: mã khác
+  // rd-<key> khi cùng thông số có hai chỗ (Phơi sáng ở tab Hiệu ứng, từ 0.20.0-beta.53); syncPanel cập nhật mọi ô theo data-key.
+  function slider(key, label, step, unit, tip, id) {
     const range = VGDRenderCamera.LIMITS[key];
+    const name = id || 'rd-' + key;
     return '<label class="rd-row" title="' + tip + '"><span class="rd-label">' + label + '</span>' +
-      '<span class="rd-slider"><input type="range" id="rd-' + key + '" data-key="' + key + '" min="' + range[0] + '" max="' + range[1] + '" step="' + step + '" aria-label="' + label + '">' +
-      '<span class="rd-value"><input type="text" id="rd-' + key + '-num" data-key="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + unit + '</span></span></label>';
+      '<span class="rd-slider"><input type="range" id="' + name + '" data-key="' + key + '" min="' + range[0] + '" max="' + range[1] + '" step="' + step + '" aria-label="' + label + '">' +
+      '<span class="rd-value"><input type="text" id="' + name + '-num" data-key="' + key + '" inputmode="decimal" aria-label="' + label + ' (số)">' + unit + '</span></span></label>';
   }
 
   // Hàng thanh kéo của bảng Môi trường; group sun / sky / fog, giới hạn theo VGDRenderEnv.SUN / SKY / FOG.
@@ -538,6 +547,9 @@
       '</div>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-post" role="tabpanel" aria-labelledby="rd-tab-post" hidden>' +
+      '<div class="props-card"><span class="group-label">Phơi sáng</span>' +
+      slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng (chung với ô ở bảng Camera)', 'rd-post-exposure') +
+      '</div>' +
       '<div class="props-card"><span class="group-label">Che khuất môi trường (AO)</span>' +
       envSwitch('rd-ao-on', 'Bật', 'Làm tối góc, khe, chỗ hai mặt gặp nhau cho khối rõ hơn') +
       envSlider('ao', 'intensity', 'Độ đậm', 'Độ tối của góc và khe (0: không thấy)') +
@@ -569,9 +581,12 @@
       '<div class="props-card"><span class="group-label">Chỉnh màu</span>' +
       envSlider('grade', 'contrast', 'Tương phản', 'Âm: dịu hơn; dương: sáng tối rõ hơn (0 là giữ nguyên)') +
       envSlider('grade', 'saturation', 'Bão hòa', 'Âm: nhạt màu, -1 là đen trắng; dương: màu đậm hơn') +
-      envSlider('grade', 'temperature', 'Nhiệt độ màu', 'Âm: lạnh (ngả xanh); dương: ấm (ngả vàng)') +
+      envSlider('grade', 'highlights', 'Vùng sáng', 'Âm: kéo lại chi tiết chỗ cháy sáng; dương: chỗ sáng sáng hơn') +
+      envSlider('grade', 'shadows', 'Vùng tối', 'Dương: chỗ tối tối sâu hơn; âm: thấy rõ chi tiết chỗ tối nhưng ngả xám') +
+      envSlider('grade', 'kelvin', 'Cân bằng trắng', 'Độ K của ảnh: 6500 K là giữ nguyên; cao hơn thì ấm (ngả vàng), thấp hơn thì lạnh (ngả xanh)', ' K') +
+      envSlider('grade', 'tint', 'Tint', 'Dương: ngả hồng tím; âm: ngả xanh lá') +
       envSlider('grade', 'sharpen', 'Độ nét', 'Làm nét thêm cạnh và vân vật liệu') +
-      '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa cả bốn thông số chỉnh màu về 0">Về mặc định</button>' +
+      '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa mọi thông số chỉnh màu về mặc định (6500 K, còn lại 0)">Về mặc định</button>' +
       '</div>' +
       '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
       envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
@@ -2275,10 +2290,12 @@
   function syncPanel() {
     const values = { fov: camera.fov, exposure: nav.state.exposure, clip: nav.state.clip, speed: nav.state.speed, eye: nav.state.eye, mouse: nav.state.mouse };
     Object.keys(values).forEach((key) => {
-      const range = stage.querySelector('#rd-' + key);
-      const num = stage.querySelector('#rd-' + key + '-num');
-      if (document.activeElement !== range) range.value = values[key];
-      if (document.activeElement !== num) num.value = formatValue(key, values[key]);
+      stage.querySelectorAll('.rd-slider input[type="range"][data-key="' + key + '"]').forEach((range) => {
+        if (document.activeElement !== range) range.value = values[key];
+      });
+      stage.querySelectorAll('.rd-value input[data-key="' + key + '"]').forEach((num) => {
+        if (document.activeElement !== num) num.value = formatValue(key, values[key]);
+      });
     });
     const walk = nav.state.mode === 'walk';
     el['rd-nav-free'].setAttribute('aria-pressed', walk ? 'false' : 'true');
@@ -2497,7 +2514,10 @@
       vignette.uniforms.offset.value = settings.vignette.offset;
     }
     const grade = make('grade', VGDRenderEnv.gradeOn(settings.grade), () => new THREE.ShaderPass(GRADE_SHADER));
-    if (grade) Object.keys(settings.grade).forEach((key) => { grade.uniforms[key].value = settings.grade[key]; });
+    if (grade) {
+      ['contrast', 'saturation', 'highlights', 'shadows', 'sharpen'].forEach((key) => { grade.uniforms[key].value = settings.grade[key]; });
+      grade.uniforms.balance.value.fromArray(VGDRenderEnv.whiteBalance(settings.grade.kelvin, settings.grade.tint));
+    }
     make('smaa', settings.smaa.on, () => new THREE.SMAAPass());
     // Thứ tự cố định; tối viền và SMAA sau OutputPass (làm trên màu đã ra màn hình).
     post.composer.passes = [post.render, post.ssr, post.gtao, post.dof, post.bloom, post.output, post.grade, post.vignette, post.smaa].filter(Boolean);
@@ -2569,7 +2589,8 @@
         selects: post.ssrSelects.length, renderPass: post.render.enabled } : null,
       smaa: post.smaa ? { enabled: post.smaa.enabled, last: post.composer.passes[post.composer.passes.length - 1] === post.smaa } : null,
       grade: post.grade ? { enabled: post.grade.enabled, contrast: post.grade.uniforms.contrast.value, saturation: post.grade.uniforms.saturation.value,
-        temperature: post.grade.uniforms.temperature.value, sharpen: post.grade.uniforms.sharpen.value,
+        highlights: post.grade.uniforms.highlights.value, shadows: post.grade.uniforms.shadows.value,
+        balance: post.grade.uniforms.balance.value.toArray(), sharpen: post.grade.uniforms.sharpen.value,
         afterOutput: post.composer.passes.indexOf(post.grade) > post.composer.passes.indexOf(post.output) } : null,
       dof: post.dof ? { enabled: post.dof.enabled, focus: post.dof.uniforms.focus.value, aperture: post.dof.uniforms.aperture.value,
         maxblur: post.dof.uniforms.maxblur.value } : null,
