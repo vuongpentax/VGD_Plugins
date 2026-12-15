@@ -1520,6 +1520,9 @@ function revealing(page) {
     mp = await selPicks();
     check('Ctrl + Shift + bấm: bỏ ra, đối tượng chính về cái còn lại', JSON.stringify(mp.list) === JSON.stringify([mb.pid]) && mp.pid === mb.pid, JSON.stringify(mp));
     await clickWith(ma, ['Control']);
+    // Ruby trả thông tin đối tượng chính (nút Chọn trong SketchUp nằm trong phần thông tin, hiện khi đã có thông tin).
+    await page.evaluate((pid) => VGD.onRenderObject({ pid: pid, name: 'Ghế', kind: 'component', definition: 'Ghế', tag: '', material: '',
+      size: [450, 450, 900], copies: 2 }), ma.pid);
     const os0 = await calls(page, 'render_object_select');
     await page.locator('#rd-obj-select').click();
     const osel = await last('render_object_select');
@@ -2057,7 +2060,8 @@ function revealing(page) {
         q.loaded && q.items.length === 1 && q.items[0].file === 'C:/anh/file-moi.png' && q.items[0].label === 'Ảnh 1280 × 720' &&
         (await calls(page, 'render_queue_save')) === sw0 && (await page.locator('#render-msg').textContent()).includes('file khác'),
         JSON.stringify(q.items));
-  await page.evaluate(() => VGDRender.setOutTile(4096));
+  // Giữ việc đang xuất: Ruby giả chưa trả lời nơi lưu, nên việc còn chạy lúc báo mở file khác.
+  await page.evaluate(() => { window.__heldBegin = window.__fake.render_out_begin; window.__fake.render_out_begin = () => {}; });
   await page.locator('#rd-queue-run').click();
   await page.waitForFunction(() => VGDRender.debug().queue.running && VGDRender.debug().out.busy, null, { timeout: 60000 });
   const swCancels = await calls(page, 'render_out_cancel');
@@ -2069,6 +2073,7 @@ function revealing(page) {
         !q.running && !(await state(page)).out.busy && (await calls(page, 'render_out_cancel')) === swCancels + 1 &&
         q.items.length === 1 && q.items[0].file === 'C:/anh/file-thu-ba.png' && q.items[0].status === 'wait' &&
         (await calls(page, 'render_queue_save')) === sw0, JSON.stringify(q.items));
+  await page.evaluate(() => { window.__fake.render_out_begin = window.__heldBegin; });
   await page.evaluate(() => VGD.onRenderModelSwitch({ items: [] }));
   check('mở file chưa có hàng chờ: hàng chờ rỗng', (await qState()).items.length === 0);
   await page.locator('#rd-queue-btn').click();
