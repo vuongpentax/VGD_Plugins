@@ -166,6 +166,8 @@
   const AUTO_RATE = 0.6;
   const AUTO_RANGE = 5;
   const autoExp = { ev: 0, measured: null, ctx: null, last: 0 };
+  // Khung đổi cỡ lúc đang xuất (hay lúc chưa bật Render): ResizeObserver không báo lại, nên ghi nhớ rồi tính lại ở vòng vẽ sau.
+  let resizeLater = false;
   const flareState = { key: '', visible: 0, sun: [0.5, 0.5] };
   const DOF_APERTURE = 0.004; // độ nhòe 1: vật cách điểm nét 2,5 m nhòe hết mức
   const DOF_MAXBLUR = [0.004, 0.012]; // nhòe tối đa = 0,004 + 0,012 × độ nhòe (tỉ lệ khung)
@@ -6325,8 +6327,11 @@
   }
 
   function resize() {
-    if (!active) return;
-    if (out.rendering) return; // vẽ xong các mảnh, renderImage tự đặt lại cỡ
+    if (!active || out.rendering) {
+      resizeLater = true;
+      return;
+    }
+    resizeLater = false;
     const w = Math.max(1, el['rd-view'].clientWidth);
     const h = Math.max(1, el['rd-view'].clientHeight);
     renderer.setSize(w, h, false);
@@ -6787,6 +6792,7 @@
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
     lastFrame = now;
     if (out.rendering) return; // đang xuất: khung vẽ dùng cho từng mảnh ảnh
+    if (active && resizeLater) resize();
     if (active && dt) nav.update(dt);
     if (active && views.fly) stepFly(now);
     if (active) updateSkyMaps();
