@@ -1456,6 +1456,66 @@ function revealing(page) {
   check('Về mặc định: về 6500 K, còn lại 0, thôi chạy hậu kỳ, lưu', !pd.on && !pd.grade.enabled &&
         JSON.stringify((await last('render_env_save')).settings.grade) ===
         JSON.stringify({ contrast: 0, saturation: 0, highlights: 0, shadows: 0, kelvin: 6500, tint: 0, sharpen: 0 }));
+  // ---- Theo D5 2.9 (0.20.0-beta.54): Tự phơi sáng, Lóa ống kính, Lệch màu viền.
+  const order = (p) => p.order.join();
+  await page.locator('#rd-chroma-on').click();
+  pd = (await state(page)).post;
+  check('bật Lệch màu viền: chạy sau chỉnh màu, trước tối viền, độ mạnh 2,5, lưu', pd.on && pd.chroma.enabled && pd.chroma.strength === 2.5 &&
+        pd.order.indexOf('chroma') > pd.order.indexOf('output') && (await last('render_env_save')).settings.chroma.on === true &&
+        (await page.evaluate(() => VGDRender.colors())) > 1, order(pd));
+  await page.locator('#rd-chroma-strength-num').fill('5');
+  await page.locator('#rd-chroma-strength-num').press('Enter');
+  check('Lệch màu viền độ mạnh 5: áp dụng, lưu', (await state(page)).post.chroma.strength === 5 &&
+        (await last('render_env_save')).settings.chroma.strength === 5);
+  await page.locator('#rd-chroma-on').click();
+  check('tắt Lệch màu viền: thôi chạy, khóa ô độ mạnh', !(await state(page)).post.on && await page.locator('#rd-chroma-strength').isDisabled());
+  // Lóa ống kính: chỉ khi thấy mặt trời trên bầu trời Trời quang / Chiều tà, không bị vật che (dò tia tới mặt trời).
+  await page.locator('#rd-sky-modes button[data-sky="clear"]').click();
+  await page.locator('#rd-flare-on').click();
+  let sd = await state(page);
+  const mid = sd.bounds[0].map((v, i) => (v + sd.bounds[1][i]) / 2);
+  const toward = (from, dir) => page.evaluate((a) => VGDRender.aimTest(a.from, a.from.map((v, i) => v + a.dir[i] * 10)), { from: from, dir: dir });
+  await toward(mid.map((v, i) => v + sd.env.dir[i] * 400), sd.env.dir);
+  await page.waitForTimeout(200);
+  sd = await state(page);
+  check('bật Lóa ống kính, nhìn thẳng mặt trời (không vật che): lóa chạy sau chỉnh màu, mặt trời giữa khung, lưu',
+        sd.post.on && sd.post.flare.enabled && sd.post.flare.visible === 1 && Math.abs(sd.post.flare.sun[0] - 0.5) < 0.05 &&
+        Math.abs(sd.post.flare.sun[1] - 0.5) < 0.05 && sd.post.order.indexOf('flare') > sd.post.order.indexOf('output') &&
+        (await last('render_env_save')).settings.flare.on === true, JSON.stringify(sd.post.flare));
+  await toward(mid.map((v, i) => v + sd.env.dir[i] * 400), sd.env.dir.map((v) => -v));
+  await page.waitForTimeout(200);
+  sd = await state(page);
+  check('quay lưng về mặt trời: không lóa', sd.post.flare.visible === 0 && !sd.post.flare.enabled, JSON.stringify(sd.post.flare));
+  await page.locator('#rd-sky-modes button[data-sky="studio"]').click();
+  await toward(mid.map((v, i) => v + sd.env.dir[i] * 400), sd.env.dir);
+  await page.waitForTimeout(200);
+  sd = await state(page);
+  check('Phòng chụp (không có mặt trời trên nền): không lóa', sd.post.flare.visible === 0 && !sd.post.flare.enabled, JSON.stringify(sd.post.flare));
+  await page.locator('#rd-flare-on').click();
+  check('tắt Lóa ống kính: lưu', (await last('render_env_save')).settings.flare.on === false);
+  await page.evaluate(() => document.getElementById('render-fit').click()); // trả góc nhìn cả model cho phần sau
+  // Tự phơi sáng: đo độ sáng khung vừa vẽ, chỉnh dần về mức giữa; ô Phơi sáng thành bù trừ thêm.
+  check('Tự phơi sáng mặc định tắt', !(await state(page)).autoexp.on && (await page.locator('#rd-autoexp-on').getAttribute('aria-checked')) === 'false');
+  await page.locator('#rd-autoexp-on').click();
+  await page.waitForTimeout(1500);
+  sd = await state(page);
+  const settled = (a) => Math.abs(Math.log2(a.measured / a.target)) < 0.4 || Math.abs(a.ev) >= a.range;
+  check('bật Tự phơi sáng: độ sáng khung về gần mức giữa, phơi sáng = 2^(ô Phơi sáng + mức tự chỉnh), lưu',
+        sd.autoexp.on && sd.autoexp.measured > 0 && settled(sd.autoexp) && Math.abs(sd.exposure - Math.pow(2, sd.nav.exposure + sd.autoexp.ev)) < 1e-6 &&
+        (await last('render_env_save')).settings.autoexp.on === true, JSON.stringify(sd.autoexp));
+  const autoEv = sd.autoexp.ev;
+  await page.locator('#rd-post-exposure-num').fill('1');
+  await page.locator('#rd-post-exposure-num').press('Enter');
+  await page.waitForTimeout(1000);
+  sd = await state(page);
+  check('Tự phơi sáng + bù 1 EV: sáng hơn mức tự chỉnh 1 EV', Math.abs(sd.exposure - Math.pow(2, 1 + sd.autoexp.ev)) < 1e-6 &&
+        Math.abs(sd.autoexp.ev - autoEv) < 0.5, JSON.stringify(sd.autoexp));
+  await page.locator('#rd-autoexp-on').click();
+  await page.locator('#rd-post-exposure-num').fill('0');
+  await page.locator('#rd-post-exposure-num').press('Enter');
+  sd = await state(page);
+  check('tắt Tự phơi sáng: phơi sáng chỉ theo ô Phơi sáng, lưu', !sd.autoexp.on && sd.exposure === 1 &&
+        (await last('render_env_save')).settings.autoexp.on === false);
   await page.locator('#rd-ao-on').click();
   await page.locator('#rd-quality button[data-quality="low"]').click();
   pd = (await state(page)).post;

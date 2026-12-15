@@ -29,6 +29,8 @@ const INPUTS = [
   { grade: { kelvin: 4012, tint: 0.33, highlights: -2, shadows: 0.5, temperature: 1 } },
   { grade: { kelvin: 'x', tint: 9, shadows: -0.37 } },
   { grade: { kelvin: 99999, highlights: 0.37, temperature: -1 } },
+  { autoexp: { on: true }, flare: { on: true, strength: 1.234 }, chroma: { on: 1, strength: 99 } },
+  { autoexp: { on: 'yes' }, flare: { on: 0, strength: -1 }, chroma: { on: true, strength: 2.53 } },
   { bounce: { on: false, strength: 1.234 } },
   { bounce: { on: 0, strength: 9 } }
 ];
@@ -97,6 +99,11 @@ check('chỉnh màu mặc định (6500 K, còn lại 0), không chạy; khác m
   !E.gradeOn(null) && E.normalize({ grade: { saturation: -2 } }).grade.saturation === -1 &&
   E.normalize({ grade: { sharpen: 0.77 } }).grade.sharpen === 0.75 && E.normalize({ grade: { kelvin: 99999 } }).grade.kelvin === 12000 &&
   E.normalize({ grade: { kelvin: 1 } }).grade.kelvin === 2000 && E.normalize({ grade: { kelvin: 4012 } }).grade.kelvin === 4000);
+check('tự phơi sáng, lóa ống kính, lệch màu viền (beta.54): mặc định tắt, chỉ bật khi đúng true, kẹp giới hạn',
+  same(d.autoexp, { on: false }) && same(d.flare, { on: false, strength: 1 }) && same(d.chroma, { on: false, strength: 2.5 }) &&
+  E.normalize({ autoexp: { on: true } }).autoexp.on && !E.normalize({ autoexp: { on: 1 } }).autoexp.on &&
+  E.normalize({ flare: { on: true, strength: 9 } }).flare.strength === 2 && E.normalize({ chroma: { strength: 2.53 } }).chroma.strength === 2.5 &&
+  E.normalize({ chroma: { strength: 99 } }).chroma.strength === 10);
 // Cân bằng trắng (0.20.0-beta.53, như D5): độ K của ảnh, mặc định 6500 K là giữ nguyên; K cao hơn thì ảnh ấm hơn, thấp hơn thì
 // lạnh hơn; Tint dương ngả hồng tím (bớt xanh lá), âm ngả xanh lá. Độ sáng chung giữ nguyên.
 const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
