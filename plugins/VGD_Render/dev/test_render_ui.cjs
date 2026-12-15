@@ -219,12 +219,43 @@ function revealing(page) {
   cam1 = (await state(page)).camera;
   check('cuộn lên: tiến về phía con trỏ', dist(cam1.position, cam0.position) > 0.01);
   cam0 = cam1;
+  // Chuột như D5 (từ 0.20.0-beta.46): chuột trái kéo xoay quanh điểm, giữ con lăn kéo dời, Alt + cuộn đổi góc mở.
+  let nav0 = (await state(page)).nav;
   await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy + 30, { steps: 5 });
+  await page.mouse.up();
+  cam1 = (await state(page)).camera;
+  let nav1 = (await state(page)).nav;
+  check('kéo chuột trái: xoay quanh điểm (camera đổi chỗ, đổi hướng nhìn)', dist(cam1.position, cam0.position) > 0.05 &&
+        Math.abs(nav1.yaw - nav0.yaw) > 0.05);
+  cam0 = cam1;
+  nav0 = nav1;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 2, cy + 1);
+  await page.mouse.up();
+  check('chuột trái nhích dưới 5 điểm ảnh (bấm chọn): camera đứng yên', dist((await state(page)).camera.position, cam0.position) < 1e-9);
   await page.mouse.down({ button: 'middle' });
   await page.mouse.move(cx + 120, cy + 30, { steps: 5 });
   await page.mouse.up({ button: 'middle' });
   cam1 = (await state(page)).camera;
-  check('kéo chuột giữa: xoay quanh điểm (camera đổi chỗ)', dist(cam1.position, cam0.position) > 0.05);
+  nav1 = (await state(page)).nav;
+  check('giữ con lăn kéo: dời camera, không đổi hướng nhìn', dist(cam1.position, cam0.position) > 0.05 &&
+        Math.abs(nav1.yaw - nav0.yaw) < 1e-9 && Math.abs(nav1.pitch - nav0.pitch) < 1e-9);
+  cam0 = cam1;
+  await page.keyboard.down('Alt');
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Alt');
+  await page.waitForTimeout(50);
+  cam1 = (await state(page)).camera;
+  check('Alt + cuộn lên: thu góc mở (phóng to), camera đứng yên', cam1.fov < cam0.fov - 0.5 && dist(cam1.position, cam0.position) < 1e-9);
+  await page.keyboard.down('Alt');
+  await page.mouse.wheel(0, 120);
+  await page.keyboard.up('Alt');
+  await page.waitForTimeout(50);
+  check('Alt + cuộn xuống: mở rộng góc lại', Math.abs((await state(page)).camera.fov - cam0.fov) < 0.01);
+  cam0 = (await state(page)).camera;
   const speed0 = (await state(page)).nav.speed;
   // Dấu tốc độ tự ẩn sau 0,9 s; máy CI vẽ một khung có thể lâu hơn thế, nên ghi lại lúc dấu hiện thay vì đọc sau.
   await page.evaluate(() => {
@@ -671,6 +702,45 @@ function revealing(page) {
   await page.mouse.move(box.x + 200, box.y + 140, { steps: 5 });
   await page.mouse.up();
   check('kéo chuột trái trên khung: không đổi vật liệu đang chọn', (await state(page)).materials.selected === mv.selected);
+  // Bấm đúp chuột trái lên vật (từ 0.20.0-beta.46): camera phóng tới, đối tượng ngoài cùng đó vừa khung, giữ hướng nhìn.
+  const dbl = await page.evaluate((b) => {
+    for (let gy = 1; gy < 24; gy++) {
+      for (let gx = 1; gx < 24; gx++) {
+        const x = b.x + b.width * gx / 24;
+        const y = b.y + b.height * gy / 24;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && info.first.length && typeof info.first[0].pid === 'number') return { x: x, y: y, pid: info.first[0].pid };
+      }
+    }
+    return null;
+  }, box);
+  const dblNav = (await state(page)).nav;
+  if (dbl) await page.mouse.dblclick(dbl.x, dbl.y);
+  await page.waitForTimeout(100);
+  st = await state(page);
+  const fc = st.focus;
+  const camDist = fc ? Math.hypot(st.camera.position[0] - fc.center[0], st.camera.position[1] - fc.center[1], st.camera.position[2] - fc.center[2]) : 0;
+  const tgtErr = fc ? Math.hypot(st.camera.target[0] - fc.center[0], st.camera.target[1] - fc.center[1], st.camera.target[2] - fc.center[2]) : 1;
+  const half = fc ? Math.min(st.camera.fov / 2, Math.atan(Math.tan(st.camera.fov * Math.PI / 360) * st.camera.aspect) * 180 / Math.PI) : 1;
+  check('bấm đúp chuột trái lên vật: phóng tới đối tượng đó, tâm ở giữa khung, cả đối tượng vừa khung, giữ hướng nhìn',
+        !!dbl && !!fc && fc.pid === dbl.pid && tgtErr < 0.01 && Math.abs(camDist - fc.radius / Math.sin(half * Math.PI / 180)) < camDist * 0.02 &&
+        Math.abs(Math.sin(st.nav.yaw - dblNav.yaw)) < 1e-6 && Math.cos(st.nav.yaw - dblNav.yaw) > 0 && Math.abs(st.nav.pitch - dblNav.pitch) < 1e-6,
+        JSON.stringify({ dbl, fc, camDist, half }));
+  const skySpot = await page.evaluate((b) => {
+    for (let gy = 1; gy < 24; gy++) {
+      for (let gx = 1; gx < 24; gx++) {
+        const x = b.x + b.width * gx / 24;
+        const y = b.y + b.height * gy / 24;
+        const info = VGDRender.pickInfo(x, y);
+        if (info && info.top === 'render-canvas' && !info.first.length) return { x: x, y: y };
+      }
+    }
+    return null;
+  }, box);
+  const camSky = (await state(page)).camera;
+  if (skySpot) await page.mouse.dblclick(skySpot.x, skySpot.y);
+  await page.waitForTimeout(100);
+  check('bấm đúp chỗ trống: camera đứng yên', !!skySpot && dist((await state(page)).camera.position, camSky.position) < 1e-9);
 
   // ---- Chọn đối tượng SketchUp (0.20.0-beta.31): công cụ Chọn đối tượng, bấm lên nhóm / component ngoài cùng.
   const lastObj = (name) => page.evaluate((n) => { const c = window.__calls.filter((x) => x.name === n).pop(); return c ? JSON.parse(c.args[0]) : null; }, name);
