@@ -2666,6 +2666,7 @@
 
   // Phơi sáng của khung: ô Phơi sáng (EV) cộng mức Tự phơi sáng khi bật.
   function applyExposure() {
+    if (!renderer || !nav) return; // applyEnv có thể chạy trước khi tạo điều hướng (nav đặt phơi sáng lúc tạo)
     const settings = envSettings();
     renderer.toneMappingExposure = Math.pow(2, nav.state.exposure + (settings.autoexp.on ? autoExp.ev : 0));
   }
