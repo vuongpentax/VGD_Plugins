@@ -2333,6 +2333,9 @@ function revealing(page) {
   await page.locator('#rd-out-format').selectOption('png');
   check('ảnh 360°: ghi cỡ 1920 × 960 theo Cỡ ảnh, nút bật', (await page.locator('#rd-out-pinfo').textContent()).startsWith('1920 × 960') &&
         await page.locator('#rd-out-pano').isEnabled());
+  // Thẻ 360° nằm ở chế độ Ảnh: đổi sang trước khi ghi máy ảnh (từ beta.55 dải Video dưới khung làm khung thấp đi, tỉ lệ đổi).
+  if ((await page.locator('#rd-mode-image').getAttribute('aria-pressed')) !== 'true') await page.locator('#rd-mode-image').click();
+  await page.waitForTimeout(100);
   const camP = (await state(page)).camera;
   const panoOnce = async (tile) => {
     await page.evaluate((t) => { window.__out = []; VGDRender.setOutTile(t); }, tile);
