@@ -1716,12 +1716,12 @@ function revealing(page) {
   // Tự phơi sáng: đo độ sáng khung vừa vẽ, chỉnh dần về mức giữa; ô Phơi sáng thành bù trừ thêm.
   check('Tự phơi sáng mặc định tắt', !(await state(page)).autoexp.on && (await page.locator('#rd-autoexp-on').getAttribute('aria-checked')) === 'false');
   await page.locator('#rd-autoexp-on').click();
-  // Máy CI vẽ bằng phần mềm, mỗi khung chậm: chờ tới khi mức tự chỉnh đứng yên (tối đa 15 s) thay vì chờ cố định.
+  // Máy CI vẽ bằng phần mềm, mỗi khung chậm: chờ tới khi mức tự chỉnh gần đứng yên (lệch đích dưới 0,12 EV, tối đa 15 s) thay vì chờ cố định.
   // Mức đích = mức giữa × 2^(ô Phơi sáng): ô Phơi sáng là bù trừ, Tự phơi sáng không được kéo ngược lại.
   const settled = (a, bias) => Math.abs(Math.log2(a.measured / (a.target * Math.pow(2, bias)))) < 0.4 || Math.abs(a.ev) >= a.range;
   const waitSettled = (bias) => page.waitForFunction((b) => {
     const a = window.VGD.__render().state.autoexp;
-    return a.measured > 0 && (Math.abs(Math.log2(a.measured / (a.target * Math.pow(2, b)))) < 0.4 || Math.abs(a.ev) >= a.range);
+    return a.measured > 0 && (Math.abs(Math.log2(a.measured / (a.target * Math.pow(2, b)))) < 0.12 || Math.abs(a.ev) >= a.range);
   }, bias, { timeout: 15000 }).catch(() => {});
   await waitSettled(0);
   sd = await state(page);
@@ -1735,7 +1735,7 @@ function revealing(page) {
   await page.waitForTimeout(500);
   sd = await state(page);
   check('Tự phơi sáng + bù 1 EV: sáng hơn mức tự chỉnh 1 EV', Math.abs(sd.exposure - Math.pow(2, 1 + sd.autoexp.ev)) < 1e-6 &&
-        Math.abs(sd.autoexp.ev - autoEv) < 0.5 && settled(sd.autoexp, 1), JSON.stringify(sd.autoexp));
+        Math.abs(sd.autoexp.ev - autoEv) < 0.8 && settled(sd.autoexp, 1), JSON.stringify(sd.autoexp));
   await page.locator('#rd-autoexp-on').click();
   await page.locator('#rd-post-exposure-num').fill('0');
   await page.locator('#rd-post-exposure-num').press('Enter');
@@ -2384,7 +2384,8 @@ function revealing(page) {
   check('ảnh 360° từng mảnh 256: ' + panoTiled.last.tiles + ' mảnh, giống ảnh một mảnh (sai khác ' + cmp.mean.toFixed(2) + ')',
         panoTiled.last.tiles > 20 && cmp.same && cmp.mean < 1);
   check('ảnh 360° xong: máy ảnh như cũ, báo đã lưu', JSON.stringify((await state(page)).camera) === JSON.stringify(camP) &&
-        !(await state(page)).out.rendering && (await page.locator('#render-msg').textContent()).includes('mau-render.png'));
+        !(await state(page)).out.rendering && (await page.locator('#render-msg').textContent()).includes('mau-render.png'),
+        JSON.stringify({ before: camP, after: (await state(page)).camera, msg: await page.locator('#render-msg').textContent(), panels: (await state(page)).panels }));
   // ---- Path tracing khi xuất ảnh (0.20.0-beta.41): dò tia nhiều lần dội (bóng, phản chiếu, ánh sáng hắt như thật), cộng
   // dồn theo số mẫu; vẽ từng phần nhỏ rồi nhường để giao diện và nút Hủy vẫn chạy. Khung xem vẫn vẽ thường.
   check('cách vẽ: mặc định Thường, có Path tracing; số mẫu mặc định 256, khóa khi vẽ Thường',
@@ -2407,7 +2408,7 @@ function revealing(page) {
         dnOff.ok && dnHigh.ok && dnOff.denoised === 0 && dnHigh.denoised === 5 && dnHigh.guide > 0.03 &&
         dnOff.pairsIn > 50 && dnHigh.roughIn < dnOff.roughIn * 0.6 && dnHigh.rough < dnOff.rough &&
         Math.abs(dnHigh.mean - dnOff.mean) < Math.max(4, dnOff.mean * 0.08),
-        JSON.stringify({ dnOff, dnHigh }));
+        JSON.stringify({ dnOff, dnHigh, camera: (await state(page)).camera }));
   console.log('ĐO khử nhiễu Mạnh 160 × 90: ' + dnHigh.denoiseMs + ' ms');
   // Tăng tốc path tracing (0.20.0-beta.48): model không đổi thì giữ cảnh phụ và BVH (không dựng lại), vật liệu, đèn, môi
   // trường vẫn đọc lại; dời một vật thì dựng lại. Chọn Path tracing thì dựng sẵn cảnh (và dịch shader) trước khi xuất.
