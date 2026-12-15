@@ -117,6 +117,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - **Giữ con lăn kéo**: dời camera, giữ hướng nhìn (trước là Shift + chuột giữa; chuột giữa giờ không còn xoay).
 - **Alt + cuộn**: phóng to / thu nhỏ bằng góc mở (mỗi nấc gấp 1,1 lần, trong 15–120°), camera đứng yên. Cuộn thường vẫn tiến / lùi về phía con trỏ.
 - **Bấm đúp chuột trái lên vật**: camera giữ hướng nhìn, tới vừa đủ gần để cả nhóm / component ngoài cùng đó (mặt rời: phần hình bấm trúng; vùng rải: cả vùng) nằm gọn giữa khung. Bấm đúp chỗ trống không làm gì; đang Đi bộ, đang đặt đèn hay đặt mô hình thì không phóng.
+- Dấu "Tốc độ" giữa khung chỉ hiện khi tốc độ thật sự đổi (trước đây đổi góc mở, phơi sáng... cũng hiện).
 - Không đổi: chuột phải nhìn quanh, chuột phải + cuộn đổi tốc độ, W A S D, Q xuống / E lên, Shift nhanh, Space chậm, F8 / P. Chế độ Sơ đồ lắp ráp giữ cách điều khiển cũ (giống SketchUp).
 - Chưa xác minh trong SketchUp thật (nhất là Alt + cuộn trong cửa sổ HtmlDialog trên Windows); test giao diện chỉ chạy trên CI.
 - Test: `dev/test_render_ui.cjs` (kéo trái xoay, nhích nhẹ không xoay, con lăn dời giữ hướng, Alt + cuộn đổi góc mở, bấm đúp vừa khung đối tượng, bấm đúp chỗ trống đứng yên).

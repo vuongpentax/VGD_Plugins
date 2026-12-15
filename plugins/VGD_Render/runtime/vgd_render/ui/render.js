@@ -20,6 +20,7 @@
   const PANEL_KEY = 'vgd.render.renderpanels'; // bảng thông số, bảng bên phải đang bật hay tắt, tab đang mở
   const QUALITY_KEY = 'vgd.render.quality'; // mức chất lượng Thấp / Vừa / Cao (render_quality.js)
   let speedTimer = null;
+  let shownSpeed = null; // tốc độ lần cuối đã biết, để chỉ hiện dấu khi tốc độ thật sự đổi
   let lastFrame = 0;
   let sun = null;
   // Màu sương theo bầu trời (sRGB), Phòng chụp theo màu nền.
@@ -668,6 +669,7 @@
       onSettings: navSettingsChanged
     });
     nav.lookAt(new THREE.Vector3(8, 6, 8), new THREE.Vector3(0, 0, 0));
+    shownSpeed = nav.state.speed;
 
     stage.querySelector('#render-refresh').addEventListener('click', refresh);
     stage.querySelector('#render-fit').addEventListener('click', fitView);
@@ -2067,7 +2069,9 @@
     renderer.toneMappingExposure = Math.pow(2, nav.state.exposure);
     updateClipping();
     syncPanel();
-    showSpeed();
+    // Chỉ hiện dấu Tốc độ khi tốc độ đổi (Alt + cuộn đổi góc mở không hiện, từ 0.20.0-beta.46).
+    if (nav.state.speed !== shownSpeed) showSpeed();
+    shownSpeed = nav.state.speed;
     dirty = true;
   }
 
