@@ -2067,7 +2067,67 @@ function revealing(page) {
   check('đo trước / sau: cách cũ dựng lại cảnh, chép lên khung mỗi lượt vẽ; cách mới dùng lại cảnh, ít lần chép hơn',
         old1.reused === false && old1.blits === old1.calls && old1.syncs === old1.calls && big3.reused === true && big3.blits < old1.blits,
         JSON.stringify({ old1, big3 }));
-  await page.evaluate(() => { window.__out = []; VGDRender.setPathTest({ spp: 512, long: 192 }); }); // nhiều mẫu: đủ lâu để thấy ước còn lại rồi Hủy
+  // Dừng sớm khi đủ mịn (0.20.0-beta.49): chia ảnh thành ô 256, mỗi ô đo độ hạt ở mốc 4, 8, 16... mẫu (chênh sáng giữa hai mốc),
+  // ô đủ mịn thì thôi lấy mẫu; ghép các ô vào một ảnh số thực rồi mới khử nhiễu cả mảnh (không lộ đường nối giữa ô).
+  const hasAdaptive = (await page.locator('#rd-out-adaptive').count()) > 0;
+  check('dừng sớm: ô Dừng sớm có Tắt, Mịn vừa, Mịn, Rất mịn; mặc định Mịn; mở khi chọn Path tracing',
+        hasAdaptive && (await page.locator('#rd-out-adaptive').inputValue()) === 'fine' &&
+        (await page.locator('#rd-out-adaptive option').count()) === 4 && !(await page.locator('#rd-out-adaptive').isDisabled()));
+  const stopEarly = await page.evaluate(() => VGDRender.pathTest(160, 90, 64, 'off', { thr: 1000 }));
+  check('dừng sớm, ngưỡng rất dễ: mọi ô dừng ở mốc đầu (8 mẫu thay vì 64)',
+        stopEarly.ok && stopEarly.adaptive === true && stopEarly.samples === 8 && stopEarly.samplesMax === 8 && stopEarly.regions >= 1 &&
+        stopEarly.stopped === stopEarly.regions && stopEarly.colors > 1, JSON.stringify(stopEarly));
+  const noStop = await page.evaluate(() => VGDRender.pathTest(160, 90, 16, 'off', { thr: 1e-9 }));
+  const plain16 = await page.evaluate(() => VGDRender.pathTest(160, 90, 16, 'off', { adaptive: 'off' }));
+  check('dừng sớm, ngưỡng không tới được: vẽ đủ số mẫu; Tắt thì vẽ cả mảnh như trước, độ sáng như nhau',
+        noStop.ok && noStop.adaptive === true && noStop.samples === 16 && noStop.stopped === 0 &&
+        plain16.ok && plain16.adaptive === false && plain16.samples === 16 && Math.abs(noStop.mean - plain16.mean) < Math.max(4, plain16.mean * 0.05),
+        JSON.stringify({ noStop, plain16 }));
+  // Đo trước / sau cùng cảnh như beta.48 (cạnh dài 1024): tối đa 32 mẫu, vẽ đủ (như beta.48) rồi dừng sớm mức Mịn.
+  const imageStats = (b64) => page.evaluate(async (b) => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b)).blob());
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, img.width, img.height).data;
+    const L = (i) => (d[i] + d[i + 1] + d[i + 2]) / 3;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += L(i);
+    // chênh giữa hai cột kề nhau: ở đường chia ô (x = 256k) và giữa ô (x = 256k + 128)
+    const col = (x0) => { let t = 0; for (let y = 0; y < img.height; y++) t += Math.abs(L((y * img.width + x0) * 4) - L((y * img.width + x0 - 1) * 4)); return t / img.height; };
+    let seam = 0, inner = 0, n = 0;
+    for (let x0 = 256; x0 + 128 < img.width; x0 += 256) { seam += col(x0); inner += col(x0 + 128); n++; }
+    return { mean: sum / (d.length / 4), seam: n ? seam / n : 0, inner: n ? inner / n : 0 };
+  }, b64);
+  await page.evaluate(() => { window.__bars = []; window.__barTimer = setInterval(() => { const b = document.getElementById('rd-out-bar');
+    if (b && !b.hidden) window.__bars.push(b.value); }, 50); });
+  await page.evaluate(() => VGDRender.setPathTest({ spp: 32, long: 1024, adaptive: 'off' }));
+  const full32 = await exportOnce(4096);
+  await page.evaluate(() => { window.__bars = []; VGDRender.setPathTest({ spp: 32, long: 1024 }); });
+  const ad32 = await exportOnce(4096);
+  const bars = await page.evaluate(() => { clearInterval(window.__barTimer); return window.__bars; });
+  const F = full32.last;
+  const A = ad32.last;
+  const fStat = await imageStats(full32.b64);
+  const aStat = await imageStats(ad32.b64);
+  console.log('ĐO path tracing xuất ' + F.width + ' × ' + F.height + ', tối đa 32 mẫu: vẽ đủ (như beta.48) ' + F.ms + ' ms; dừng sớm mức Mịn ' + A.ms +
+    ' ms (' + A.stopped + ' / ' + A.regions + ' ô dừng sớm, mẫu ít nhất ' + A.samplesMin + ', nhiều nhất ' + A.samplesMax + ', trung bình ' +
+    (A.samplesAvg || 0).toFixed(1) + '; vẽ mẫu ' + A.sampleMs + ', đo độ hạt ' + A.checkMs + ', khử nhiễu ' + A.denoiseMs + '); nhanh hơn ' +
+    (F.ms / Math.max(1, A.ms)).toFixed(2) + ' lần; độ sáng ' + fStat.mean.toFixed(1) + ' / ' + aStat.mean.toFixed(1) + ', đường chia ô ' + aStat.seam.toFixed(2) +
+    ' (giữa ô ' + aStat.inner.toFixed(2) + ')');
+  check('dừng sớm mức Mịn: không vẽ nhiều mẫu hơn vẽ đủ, độ sáng như ảnh vẽ đủ, không lộ đường chia ô, thanh tiến trình không lùi và tới cuối',
+        A.adaptive === true && F.adaptive === false && A.samplesMin >= 8 && A.samplesMax <= 32 && A.pixelSamples <= F.pixelSamples &&
+        Math.abs(aStat.mean - fStat.mean) < Math.max(4, fStat.mean * 0.05) && aStat.seam < Math.max(3, aStat.inner * 2) &&
+        bars.length > 1 && bars.every((v, i) => i === 0 || v >= bars[i - 1]) && bars[bars.length - 1] > 0.8,
+        JSON.stringify({ F, A, fStat, aStat, bars: bars.slice(-5) }));
+  // Số lần dội tia (chỉ đo, không đổi mặc định 6; thư viện đã có cắt tia ngẫu nhiên kiểu russian roulette từ lần dội thứ 3).
+  await page.evaluate(() => VGDRender.setPathTest({ spp: 4, long: 1024, bounces: 3 }));
+  const b3 = (await exportOnce(4096)).last;
+  console.log('ĐO path tracing xuất ' + b3.width + ' × ' + b3.height + ', 4 mẫu: 6 lần dội ' + big3.sampleMs + ' ms vẽ mẫu, 3 lần dội ' + b3.sampleMs + ' ms vẽ mẫu');
+  check('đo số lần dội: 3 lần dội vẽ được, ghi số lần dội', b3.bounces === 3 && b3.samples === 4, JSON.stringify(b3));
+  await page.evaluate(() => { window.__out = []; VGDRender.setPathTest({ spp: 512, long: 192, adaptive: 'off' }); }); // nhiều mẫu: đủ lâu để thấy ước còn lại rồi Hủy
   await page.locator('#rd-out-image').click();
   await page.evaluate(() => VGD.onRenderOut({ ok: true, format: 'png' }));
   await page.waitForFunction(() => /Path tracing/.test(VGDRender.debug().out.progress), null, { timeout: 120000 });

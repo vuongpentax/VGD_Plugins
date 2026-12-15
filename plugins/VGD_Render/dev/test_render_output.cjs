@@ -12,7 +12,7 @@ function check(name, fn) {
 
 check('mặc định: 4K, theo khung, 8 khung cộng dồn, PNG', () => {
   assert.deepStrictEqual(O.normalize(null), { size: '4k', aspect: 'frame', samples: 8, format: 'png', channels: [],
-    vsize: '1080', fps: 30, seconds: 4, source: 'saved', engine: 'raster', spp: 256, denoise: 'low' });
+    vsize: '1080', fps: 30, seconds: 4, source: 'saved', engine: 'raster', spp: 256, denoise: 'low', adaptive: 'fine' });
 });
 
 check('giá trị lạ về mặc định, giá trị đúng giữ nguyên', () => {
@@ -269,6 +269,54 @@ check('path tracing gom mẫu: số lượt vẽ mỗi lần chờ card đồ h�
   assert.strictEqual(O.pathBatch(2, 60), 22);
   assert.strictEqual(O.pathBatch(0.1, 60), 32);
   assert.strictEqual(O.pathBatch(100, 60), 1);
+});
+
+check('dừng sớm khi đủ mịn (0.20.0-beta.49): mức Tắt / Mịn vừa / Mịn / Rất mịn, mặc định Mịn, giá trị lạ về mặc định', () => {
+  assert.deepStrictEqual(O.ADAPTIVE, ['off', 'normal', 'fine', 'ultra']);
+  assert.strictEqual(O.normalize({ adaptive: 'ultra' }).adaptive, 'ultra');
+  assert.strictEqual(O.normalize({ adaptive: 'off' }).adaptive, 'off');
+  assert.strictEqual(O.normalize({ adaptive: 'max' }).adaptive, 'fine');
+  assert.strictEqual(O.adaptiveThreshold('off'), 0);
+  assert.ok(O.adaptiveThreshold('normal') > O.adaptiveThreshold('fine') && O.adaptiveThreshold('fine') > O.adaptiveThreshold('ultra') && O.adaptiveThreshold('ultra') > 0);
+  assert.strictEqual(O.adaptiveOn('fine', 256), true);
+  assert.strictEqual(O.adaptiveOn('off', 256), false);
+  assert.strictEqual(O.adaptiveOn('fine', 8), false); // ít mẫu quá: không có mốc nào để dừng sớm
+});
+
+check('mốc đo độ mịn: 4, 8, 16, 32... (gấp đôi, mốc sau số mẫu đang có)', () => {
+  assert.strictEqual(O.nextCheck(0), 4);
+  assert.strictEqual(O.nextCheck(3), 4);
+  assert.strictEqual(O.nextCheck(4), 8);
+  assert.strictEqual(O.nextCheck(8), 16);
+  assert.strictEqual(O.nextCheck(100), 128);
+});
+
+check('độ hạt theo ô: chênh sáng trung bình giữa hai lần chụp, lấy ô tệ nhất (không bị nền trời phẳng làm loãng)', () => {
+  const w = 64, h = 32;
+  const a = new Uint8Array(w * h * 4);
+  const b = new Uint8Array(w * h * 4);
+  for (let k = 0; k < a.length; k += 4) { a[k] = a[k + 1] = a[k + 2] = 100; b[k] = b[k + 1] = b[k + 2] = 100; a[k + 3] = b[k + 3] = 255; }
+  assert.strictEqual(O.noiseError(a, b, w, h, 32), 0);
+  // ô phải (x 32..63) chênh 10 mỗi điểm, ô trái không chênh: kết quả là 10 (ô tệ nhất), không phải 5 (trung bình cả ảnh)
+  for (let y = 0; y < h; y++) for (let x = 32; x < w; x++) { const k = (y * w + x) * 4; b[k] = b[k + 1] = b[k + 2] = 110; }
+  assert.ok(Math.abs(O.noiseError(a, b, w, h, 32) - 10) < 1e-9);
+  // ô lẻ ở rìa (cạnh không chia hết) vẫn được tính
+  assert.ok(Math.abs(O.noiseError(a, b, w, h, 48) - 10) < 1e-9);
+});
+
+check('số mẫu cần: hạt giảm theo căn bậc hai số mẫu; đủ mịn thì dừng ngay, không vượt số mẫu tối đa', () => {
+  assert.strictEqual(O.samplesGoal(16, 1, 1.5, 256), 16);
+  assert.strictEqual(O.samplesGoal(16, 3, 1.5, 256), 64); // hạt gấp đôi ngưỡng: cần gấp 4 số mẫu
+  assert.strictEqual(O.samplesGoal(16, 30, 1.5, 256), 256);
+  assert.strictEqual(O.samplesGoal(16, 3, 0, 256), 256); // không có ngưỡng: vẽ đủ
+});
+
+check('tiến độ một mảnh chia ô: ô xong tính cả, ô đang vẽ tính theo số mẫu đã có / số mẫu ước cần', () => {
+  const regs = [{ w: 10, h: 10 }, { w: 10, h: 10 }, { w: 20, h: 10 }];
+  assert.ok(Math.abs(O.regionProgress(regs, 0, 0, 64) - 0) < 1e-9);
+  assert.ok(Math.abs(O.regionProgress(regs, 1, 16, 64) - (100 + 25) / 400) < 1e-9);
+  assert.ok(Math.abs(O.regionProgress(regs, 2, 32, 32) - 1) < 1e-9);
+  assert.ok(Math.abs(O.regionProgress(regs, 3, 0, 64) - 1) < 1e-9);
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');
