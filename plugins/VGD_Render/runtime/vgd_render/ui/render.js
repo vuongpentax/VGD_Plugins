@@ -169,6 +169,7 @@
   // Yêu thích của thư viện (từ 0.20.0-beta.35): mục đã đánh sao {source, id, name, thumb, zip?}, Ruby lưu trên máy.
   const favs = { asked: false, loaded: false, items: [], only: { mats: false, hdri: false, assets: false }, status: {} };
   let pickStart = null; // nhấn chuột trái trên khung (bấm không kéo = chọn vật liệu)
+  let lastFocus = null; // lần bấm đúp phóng tới vật gần nhất (cho kiểm thử)
   // Ảnh PBR (từ 0.20.0-beta.8): data URL theo id (người dùng chọn, hoặc xin Ruby ảnh đã lưu trong model), đoạn đang nhận,
   // texture gốc (cạnh dài ≤ MAP_MAX). stored: id ảnh Ruby đã có trong model (ảnh khác phải gửi lên trước khi lưu).
   const imgs = { urls: {}, parts: {}, requested: {}, textures: new Map(), stored: [] };
@@ -296,7 +297,7 @@
       '</aside>' +
       '<div class="rd-center">' +
       '<div class="rd-view" id="rd-view">' +
-      '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Chuột giữa: xoay quanh điểm · Shift + chuột giữa: dời · Cuộn: tiến / lùi · Chuột phải: nhìn quanh · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
+      '<canvas id="render-canvas" tabindex="0" aria-label="Khung render" title="Kéo chuột trái: xoay quanh điểm · Giữ con lăn kéo: dời · Cuộn: tiến / lùi · Alt + cuộn: phóng to / thu nhỏ · Chuột phải: nhìn quanh · Bấm đúp: phóng tới vật · W A S D Q E: di chuyển (Shift nhanh, Space chậm) · F8: 2 điểm tụ"></canvas>' +
       '<div class="rd-frame-wrap"><div id="rd-frame" class="rd-frame" hidden></div></div>' +
       '<div id="render-loading" class="render-loading" hidden><span id="render-loading-text"></span></div>' +
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
@@ -339,7 +340,7 @@
       '<div class="rd-pop" id="rd-pop-nav" hidden>' +
       '<div class="props-card"><span class="group-label">Kiểu di chuyển</span>' +
       '<div class="rd-row"><span class="rd-seg" role="group" aria-label="Kiểu di chuyển">' +
-      '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: chuột giữa xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
+      '<button type="button" id="rd-nav-free" data-mode="free" aria-pressed="true" title="Tự do: kéo chuột trái xoay quanh điểm, chuột phải nhìn quanh, W A S D Q E bay">Tự do</button>' +
       '<button type="button" id="rd-nav-walk" data-mode="walk" aria-pressed="false" title="Đi bộ: mắt cách sàn, tường chặn, bước lên bậc thấp; Q / E hạ / nâng tầm mắt">Đi bộ</button>' +
       '</span></div>' +
       '<div class="rd-row rd-btn-row"><button type="button" id="render-fit" class="rd-reset" title="Đưa cả model vào khung nhìn">Vừa khung</button>' +
@@ -352,8 +353,9 @@
       '<button type="button" id="rd-reset" class="rd-reset" title="Trả phơi sáng, mặt cắt, tốc độ, tầm mắt, tốc độ chuột về mặc định">Mặc định</button>' +
       '</div>' +
       '<div class="props-card rd-keys"><span class="group-label">Phím và chuột</span>' +
-      '<dl><dt>Chuột giữa kéo</dt><dd>Xoay quanh điểm dưới con trỏ</dd><dt>Shift + chuột giữa</dt><dd>Dời ngang</dd>' +
-      '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Chuột phải kéo</dt><dd>Nhìn quanh tại chỗ</dd>' +
+      '<dl><dt>Kéo chuột trái</dt><dd>Xoay quanh điểm dưới con trỏ</dd><dt>Giữ con lăn kéo</dt><dd>Dời ngang</dd>' +
+      '<dt>Cuộn</dt><dd>Tiến / lùi về phía con trỏ</dd><dt>Alt + cuộn</dt><dd>Phóng to / thu nhỏ (góc mở)</dd>' +
+      '<dt>Chuột phải kéo</dt><dd>Nhìn quanh tại chỗ</dd><dt>Bấm đúp chuột trái</dt><dd>Phóng tới vật dưới con trỏ</dd>' +
       '<dt>W A S D</dt><dd>Tiến, trái, lùi, phải</dd><dt>Q / E</dt><dd>Xuống / lên (Đi bộ: hạ / nâng tầm mắt)</dd>' +
       '<dt>Shift / Space</dt><dd>Nhanh gấp 3 / chậm lại</dd><dt>Chuột phải + cuộn</dt><dd>Đổi tốc độ</dd><dt>F8 / P</dt><dd>2 điểm tụ / phối cảnh</dd></dl>' +
       '</div>' +
@@ -905,7 +907,12 @@
       el['rd-mat-file'].value = '';
       if (file && el['rd-mat-file'].dataset.slot) addMapFiles([file], el['rd-mat-file'].dataset.slot);
     });
-    // Bấm chuột trái (không kéo) lên khung: chọn vật liệu dưới con trỏ. Chuột giữa / phải để điều hướng (render_camera.js).
+    // Bấm chuột trái (không kéo) lên khung: chọn vật liệu dưới con trỏ. Kéo chuột trái, giữ con lăn, chuột phải để điều
+    // hướng (render_camera.js). Bấm đúp: phóng tới đối tượng dưới con trỏ (như D5).
+    el['render-canvas'].addEventListener('dblclick', (event) => {
+      if (event.button !== 0 || lights.placing || assets.placing) return;
+      focusObjectAt(event.clientX, event.clientY);
+    });
     el['render-canvas'].addEventListener('pointerdown', (event) => {
       pickStart = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
     });
@@ -4710,6 +4717,56 @@
     else setPicked(without, picked.pid === pid ? without[without.length - 1] : picked.pid);
   }
 
+  // Bấm đúp lên vật (từ 0.20.0-beta.46, như D5): giữ hướng nhìn, đưa camera tới sao cho cả đối tượng ngoài cùng đó (mặt
+  // rời: chỉ phần hình đó) vừa khung, tâm ở giữa. Đi bộ thì không làm (chân phải bám sàn).
+  function focusObjectAt(clientX, clientY) {
+    if (!modelRoot || nav.state.mode === 'walk') return;
+    screenRay(clientX, clientY);
+    const hit = raycaster.intersectObject(modelRoot, true).find((h) => (h.object.isMesh || h.object.isLine) && shownInModel(h.object));
+    if (!hit) return;
+    const pid = objectPid(hit.object, hit.instanceId);
+    const box = pid === null ? partBox(hit.object, hit.instanceId, new THREE.Box3()) : objectBox(pid);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.05);
+    const half = Math.min(THREE.MathUtils.degToRad(camera.fov) / 2, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect));
+    const dir = camera.position.clone().sub(nav.target());
+    if (dir.lengthSq() < 1e-9) dir.set(1, 0.7, 1);
+    updateClipping();
+    nav.lookAt(center.clone().add(dir.normalize().multiplyScalar(radius / Math.sin(half))), center);
+    lastFocus = { pid: pid, center: center.toArray(), radius: radius };
+    dirty = true;
+  }
+
+  // Hộp bao (tọa độ khung render) của một phần hình; InstancedMesh thì của bản instanceId.
+  function partBox(obj, instanceId, out) {
+    if (!obj.geometry) return out.makeEmpty();
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    out.copy(obj.geometry.boundingBox);
+    if (obj.isInstancedMesh && typeof instanceId === 'number') {
+      const m = new THREE.Matrix4();
+      obj.getMatrixAt(instanceId, m);
+      out.applyMatrix4(m);
+    }
+    return out.applyMatrix4(obj.matrixWorld);
+  }
+
+  // Hộp bao mọi phần hình đang hiện thuộc đối tượng pid (gồm các bản nằm trong InstancedMesh).
+  function objectBox(pid) {
+    const box = new THREE.Box3();
+    const part = new THREE.Box3();
+    modelRoot.updateMatrixWorld();
+    modelRoot.traverse((obj) => {
+      if (!(obj.isMesh || obj.isLine) || !shownInModel(obj)) return;
+      if (obj.isInstancedMesh) {
+        for (let i = 0; i < obj.count; i++) if (objectPid(obj, i) === pid) box.union(partBox(obj, i, part));
+      } else if (objectPid(obj) === pid) {
+        box.union(partBox(obj, null, part));
+      }
+    });
+    return box;
+  }
+
   function shownInModel(obj) {
     for (let o = obj; o; o = o.parent) if (!o.visible) return false;
     return true;
@@ -5951,7 +6008,8 @@
         missing: missingMeshes,
         sync: { live: sync.live, view: sync.view },
         view: { light: syncMove.light, draws: Object.assign({}, syncMove.draws) },
-        camera: { position: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, near: camera.near,
+        focus: lastFocus,
+        camera: { position: camera.position.toArray(), target: nav.target().toArray(), fov: camera.fov, near: camera.near, aspect: camera.aspect,
           lookY: camera.getWorldDirection(new THREE.Vector3()).y, offset: !!(camera.view && camera.view.enabled) },
         nav: Object.assign({ twoPoint: nav.state.twoPoint, yaw: nav.state.yaw, pitch: nav.state.pitch }, nav.settings()),
         exposure: renderer.toneMappingExposure,
