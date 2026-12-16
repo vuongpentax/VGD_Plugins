@@ -354,6 +354,103 @@ unless Gem.win_platform?
   end
 end
 
+# ---- Video của khung Render (0.20.0-beta.28): máy không mã hóa được H.264 trong trình duyệt thì dùng chung ffmpeg của Sơ đồ.
+# Giao diện gửi owner 'render': file về nơi đã chọn trong tab Xuất (render_out_begin), trả lời onRenderMp4*.
+unless Gem.win_platform?
+  def render_ffmpeg_root(dir, script)
+    root = File.join(dir, 'code')
+    FileUtils.mkdir_p(File.join(root, 'ffmpeg', 'mac'))
+    File.write(File.join(root, 'ffmpeg', 'mac', 'ffmpeg'), script)
+    File.chmod(0o755, File.join(root, 'ffmpeg', 'mac', 'ffmpeg'))
+    DialogMod.define_singleton_method(:code_dir) { root }
+    Mp4.define_singleton_method(:platform) { |*| :mac }
+  end
+
+  RENDER_MP4 = { 'owner' => 'render', 'width' => 100, 'height' => 60, 'fps' => 24, 'bps' => 4_000_000, 'total' => 2 }.freeze
+
+  check('Render: chưa chọn nơi lưu trong tab Xuất thì từ chối, báo onRenderMp4Failed (không báo nhầm sang Sơ đồ)') do
+    Dir.mktmpdir do |dir|
+      render_ffmpeg_root(dir, "#!/bin/sh\nexit 0\n")
+      dlg = FakeDialog.new
+      DialogMod.instance_variable_set(:@dlg, dlg)
+      DialogMod.instance_variable_set(:@render_out, nil)
+      DialogMod.instance_variable_set(:@video, { 'path' => File.join(dir, 'so-do.mp4'), 'format' => 'mp4' })
+      DialogMod.mp4_guard { DialogMod.mp4_begin(RENDER_MP4) }
+      expect(sent_names(dlg) == ['onRenderMp4Failed'], dlg.sent.inspect)
+      expect(dlg.sent.first.include?('Chưa chọn nơi lưu'), dlg.sent.first)
+      DialogMod.instance_variable_set(:@video, nil)
+    end
+  end
+
+  check('Render: trọn quy trình giả (ffmpeg chung, file về nơi chọn ở tab Xuất, báo onRenderMp4*, xong mới báo OutDone)') do
+    Dir.mktmpdir do |dir|
+      render_ffmpeg_root(dir, "#!/bin/sh\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"-progress\" ] && p=\"$2\"; shift; done\nprintf 'frame=2\\n' > \"$p\"\necho mp4data > out.mp4\n")
+      target = File.join(dir, 'nha-render.mp4')
+      File.write(target, 'cu') # file cũ cùng tên: ghi đè
+      dlg = FakeDialog.new
+      DialogMod.instance_variable_set(:@dlg, dlg)
+      DialogMod.instance_variable_set(:@render_out, VGD::Render::RenderOutput::Job.new(target))
+      DialogMod.mp4_guard { DialogMod.mp4_begin(RENDER_MP4) }
+      2.times { |i| DialogMod.mp4_guard { DialogMod.mp4_frame('index' => i, 'data' => PNG_1X1) } }
+      job_dir = DialogMod.instance_variable_get(:@mp4).dir
+      DialogMod.mp4_guard { DialogMod.mp4_encode }
+      100.times do
+        break if sent_names(dlg).include?('onRenderMp4Done')
+        UI.fire_timers
+        sleep 0.05
+      end
+      names = sent_names(dlg)
+      expect(names.first(3) == %w[onRenderMp4Ready onRenderMp4Ack onRenderMp4Ack], dlg.sent.inspect)
+      expect(names.include?('onRenderMp4Done') && names.none? { |n| n.start_with?('onMp4') }, dlg.sent.inspect)
+      expect(File.read(target).strip == 'mp4data', 'file chưa về đúng nơi')
+      expect(!File.exist?(job_dir), 'thư mục tạm chưa được xóa')
+      expect(DialogMod.instance_variable_get(:@mp4).nil?, 'phiên ghép còn mở')
+      DialogMod.render_out_end
+      done = dlg.sent.find { |line| line.start_with?('onRenderOutDone(') }
+      expect(done && done.include?('nha-render.mp4'), dlg.sent.inspect)
+    end
+  end
+
+  check('Render: Hủy ở tab Xuất (render_out_cancel) dừng ffmpeg chung, xóa thư mục tạm, không tạo file') do
+    Dir.mktmpdir do |dir|
+      render_ffmpeg_root(dir, "#!/bin/sh\nsleep 30\n")
+      target = File.join(dir, 'huy.mp4')
+      dlg = FakeDialog.new
+      DialogMod.instance_variable_set(:@dlg, dlg)
+      DialogMod.instance_variable_set(:@render_out, VGD::Render::RenderOutput::Job.new(target))
+      DialogMod.mp4_guard { DialogMod.mp4_begin(RENDER_MP4.merge('total' => 1)) }
+      DialogMod.mp4_guard { DialogMod.mp4_frame('index' => 0, 'data' => PNG_1X1) }
+      job_dir = DialogMod.instance_variable_get(:@mp4).dir
+      DialogMod.mp4_guard { DialogMod.mp4_encode }
+      DialogMod.render_out_discard
+      expect(DialogMod.instance_variable_get(:@mp4).nil?, 'phiên ghép còn mở')
+      expect(!File.exist?(job_dir) && !File.exist?(target))
+    end
+  end
+
+  check('Render: ffmpeg lỗi thì báo onRenderMp4Failed kèm lời nhắc, không tạo file đích') do
+    Dir.mktmpdir do |dir|
+      render_ffmpeg_root(dir, "#!/bin/sh\necho 'Error while opening encoder' >&2\nexit 1\n")
+      target = File.join(dir, 'loi.mp4')
+      dlg = FakeDialog.new
+      DialogMod.instance_variable_set(:@dlg, dlg)
+      DialogMod.instance_variable_set(:@render_out, VGD::Render::RenderOutput::Job.new(target))
+      DialogMod.mp4_guard { DialogMod.mp4_begin(RENDER_MP4.merge('total' => 1)) }
+      DialogMod.mp4_guard { DialogMod.mp4_frame('index' => 0, 'data' => PNG_1X1) }
+      DialogMod.mp4_guard { DialogMod.mp4_encode }
+      100.times do
+        break if sent_names(dlg).include?('onRenderMp4Failed')
+        UI.fire_timers
+        sleep 0.05
+      end
+      expect(sent_names(dlg).last == 'onRenderMp4Failed' && dlg.sent.last.include?('Error while opening encoder') &&
+             dlg.sent.last.include?('SketchUp 2024') && !dlg.sent.last.include?('WebM'), dlg.sent.last)
+      expect(!File.exist?(target), 'đã tạo file đích dù lỗi')
+      DialogMod.render_out_discard
+    end
+  end
+end
+
 puts "\n#{$passed} đạt, #{$failed} lỗi"
 exit(1) if $failed.positive?
 puts "TẤT CẢ ĐẠT (#{$passed})"

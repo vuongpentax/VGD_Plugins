@@ -57,6 +57,15 @@ module VGD
           target
         end
 
+        # File đã có sẵn trên đĩa (video ghép bằng ffmpeg ở thư mục tạm): chuyển về đúng tên như file ghi từng đoạn.
+        def place(source, key, ext)
+          target = path_for(key, ext)
+          File.delete(target) if File.exist?(target) # Windows không đổi tên đè lên file có sẵn
+          FileUtils.mv(source, target)
+          @files << target unless @files.include?(target)
+          target
+        end
+
         # Bỏ file đang ghi dở (hủy, lỗi).
         def discard
           return unless @current

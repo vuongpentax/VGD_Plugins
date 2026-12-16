@@ -126,6 +126,46 @@
         "width": 2.3499999999999996,
         "height": 0.6000000000000001
       }
+    },
+    {
+      "input": {},
+      "type": "strip",
+      "expected": {
+        "type": "strip",
+        "on": true,
+        "power": 1000,
+        "temperature": 4000,
+        "length": 1
+      }
+    },
+    {
+      "input": {
+        "length": 0.01,
+        "power": 2345,
+        "width": 3
+      },
+      "type": "strip",
+      "expected": {
+        "type": "strip",
+        "on": true,
+        "power": 2350,
+        "temperature": 4000,
+        "length": 0.1
+      }
+    },
+    {
+      "input": {
+        "length": 33.333,
+        "on": false
+      },
+      "type": "strip",
+      "expected": {
+        "type": "strip",
+        "on": false,
+        "power": 1000,
+        "temperature": 4000,
+        "length": 20
+      }
     }
   ]
 }

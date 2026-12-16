@@ -9,6 +9,10 @@ require_relative '../core/render_views'
 require_relative '../core/render_materials'
 require_relative '../core/render_env'
 require_relative '../core/render_output'
+require_relative '../core/render_objects'
+require_relative '../core/render_queue'
+require_relative '../core/render_look'
+require_relative '../core/render_favorites'
 require_relative '../core/live_sync'
 module VGD
   module Render
@@ -28,7 +32,10 @@ module VGD
         @close_confirmed = true # đã hỏi ở trên: khối set_can_close không hỏi lại
         mp4_discard
         render_out_discard
+        flush_render_queue
+        drop_render_job
         stop_live
+        unwatch_models
         @dlg.close if @dlg
         @dlg = nil
       end
@@ -98,11 +105,15 @@ module VGD
         callback('mp4_encode') { mp4_guard { mp4_encode } }
         callback('mp4_cancel') { mp4_cancel }
         callback('render_model') { |json| send_render_model(JSON.parse(json || '{}')['full'] != false) }
+        callback('render_cancel') { cancel_render }
         callback('render_mode') { |json| render_mode(JSON.parse(json).fetch('on')) }
         callback('render_live') { |json| self.live = JSON.parse(json).fetch('on') }
         callback('render_view_sync') { |json| self.view_sync = JSON.parse(json).fetch('on') }
         callback('render_views') { push_views }
         callback('render_views_save') { |json| save_render_views(JSON.parse(json).fetch('views')) }
+        callback('render_page_aspect') { |json| save_page_aspect(JSON.parse(json)) }
+        callback('render_page_look') { |json| save_page_look(JSON.parse(json)) }
+        callback('render_scene_mode') { |json| save_scene_mode(JSON.parse(json)) }
         callback('render_materials') { push_materials }
         callback('render_material_save') { |json| save_render_material(JSON.parse(json)) }
         callback('render_image_part') { |json| receive_image_part(JSON.parse(json)) }
@@ -123,12 +134,20 @@ module VGD
         callback('render_scatter_save') { |json| save_render_scatter(JSON.parse(json)) }
         callback('render_scatter_delete') { |json| delete_render_scatter(JSON.parse(json)) }
         callback('render_out_begin') { |json| render_out_begin(JSON.parse(json)) }
+        callback('render_out_pick') { |json| render_out_pick(JSON.parse(json)) }
         callback('render_out_part') { |json| render_out_guard { render_out_part(JSON.parse(json)) } }
         callback('render_out_end') { render_out_end }
         callback('render_out_cancel') { render_out_discard }
+        callback('render_object_info') { |json| render_object_info(JSON.parse(json)) }
+        callback('render_object_select') { |json| render_object_select(JSON.parse(json)) }
+        callback('render_queue') { push_render_queue }
+        callback('render_favorites') { push_favorites }
+        callback('render_favorites_save') { |json| save_favorites(JSON.parse(json)) }
+        callback('render_queue_save') { |json| save_render_queue(JSON.parse(json)) }
         @dlg.set_can_close { confirm_close }
-        @dlg.set_on_closed { mp4_discard; render_out_discard; stop_live }
+        @dlg.set_on_closed { mp4_discard; render_out_discard; drop_render_job; stop_live; unwatch_models }
         @dlg.show
+        watch_models
       end
 
       def callback(name, &block)
@@ -175,50 +194,102 @@ module VGD
 
       RENDER_CHUNK = 2_000_000 # ký tự base64 mỗi lần execute_script (bội số của 4: giao diện giải mã riêng từng đoạn)
 
+      RENDER_SLICE = 0.05 # giây mỗi lượt đọc model, rồi nhường SketchUp (hộp thoại vẽ màn chờ, nhận nút Hủy)
+      PROGRESS_AFTER = 0.5 # giây: cập nhật LiveSync đọc lâu hơn chừng này mới hiện màn chờ (đọc đủ thì hiện ngay)
+
       # Chế độ Render: đọc CẢ model đang mở (mọi thứ đang thấy, không theo phạm vi đã chọn của sơ đồ), ghi GLB và gửi
       # sang giao diện từng đoạn base64 (HtmlDialog không có kênh nhị phân; trang mở bằng file:// nên JS không đọc được
-      # file tạm). Trong lúc gửi busy? đúng (chặn Tải lại code).
+      # file tạm). Trong lúc đọc và gửi busy? đúng (chặn Tải lại code).
       # full = false (LiveSync): chỉ gửi mesh đã đổi kể từ lần trước (LiveSync::Changes), vị trí mọi bản đặt vẫn gửi lại.
-      # Lần đầu, đổi model, hay lần trước lỗi thì gửi đủ.
+      # Lần đầu, đổi model, hay lần trước lỗi / bị hủy thì gửi đủ.
+      # Đọc từng lượt (từ 0.20.0-beta.50): mỗi lượt RENDER_SLICE giây (ModelExport::Job), giữa các lượt báo tiến trình
+      # (VGD.onRenderProgress) và chờ UI.start_timer, để SketchUp không đứng hình và nút Hủy (render_cancel) bấm được.
+      # Model nhỏ đọc xong ngay trong lượt đầu: gửi luôn như trước, không hiện màn chờ tiến trình.
       def send_render_model(full = true)
         return if @render_busy
         @render_busy = true
-        begin
-          model = Sketchup.active_model
-          full = true if @render_known.nil? || @tracker.nil? || !@tracker.model.equal?(model)
-          started = Time.now
-          if full
-            start_live(model)
-            known = {}
-          else
-            known = LiveSync.apply(@render_known, @tracker.changes)
-            @tracker.changes.clear
-          end
-          @render_known = nil # lỗi giữa chừng thì lần sau gửi đủ
-          data, stats, sent = ModelExport.build(model, known)
-          glb = GlbWriter.build(**data)
-          @render_known = sent
-          stats['export_ms'] = ((Time.now - started) * 1000).round
-          stats['bytes'] = glb.bytesize
-          encoded = [glb].pack('m0')
-          meta = { 'stats' => stats, 'update' => !full }
-          meta['camera'] = ModelExport.camera(model.active_view) if full
-          send_js('onRenderBegin', meta)
-          (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
-          send_js('onRenderEnd', {})
-          push_views if full
-          push_env if full
-          push_materials # vật liệu SketchUp thêm / xóa / đổi tên đi kèm thay đổi hình
-        rescue StandardError => error
-          send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
-        ensure
-          @render_busy = false
+        @render_paused = false
+        model = Sketchup.active_model
+        full = true if @render_known.nil? || @tracker.nil? || !@tracker.model.equal?(model)
+        started = Time.now
+        if full
+          start_live(model)
+          known = {}
+        else
+          known = LiveSync.apply(@render_known, @tracker.changes)
+          @tracker.changes.clear
         end
+        @render_known = nil # lỗi hay hủy giữa chừng thì lần sau gửi đủ
+        @render_job = { job: ModelExport::Job.new(model, known), model: model, full: full, started: started, clock: clock }
+        render_step(@render_job)
+      rescue StandardError => error
+        render_failed(error)
+      end
+
+      # Một lượt đọc. Lượt cũ còn hẹn giờ sau khi đã hủy / đọc lần mới thì bỏ qua.
+      def render_step(state)
+        @render_timer = nil
+        return unless state.equal?(@render_job)
+        job = state[:job]
+        return render_finish(state) if job.step(clock + (@render_slice || RENDER_SLICE))
+        elapsed = clock - state[:clock]
+        if state[:full] || elapsed >= PROGRESS_AFTER
+          send_js('onRenderProgress', 'stage' => 'read', 'frac' => job.progress.round(4), 'full' => state[:full],
+                                      'faces' => job.faces_done, 'total' => job.faces_total, 'ms' => (elapsed * 1000).round)
+        end
+        @render_timer = UI.start_timer(0, false) { render_step(state) }
+      rescue StandardError => error
+        render_failed(error)
+      end
+
+      def render_finish(state)
+        model = state[:model]
+        full = state[:full]
+        data, stats, sent = state[:job].result
+        glb = GlbWriter.build(**data)
+        @render_known = sent
+        stats['export_ms'] = ((Time.now - state[:started]) * 1000).round
+        stats['bytes'] = glb.bytesize
+        encoded = [glb].pack('m0')
+        meta = { 'stats' => stats, 'update' => !full }
+        meta['camera'] = ModelExport.camera(model.active_view) if full
+        send_js('onRenderBegin', meta)
+        (0...encoded.size).step(RENDER_CHUNK) { |offset| send_js('onRenderChunk', encoded[offset, RENDER_CHUNK]) }
+        send_js('onRenderEnd', {})
+        push_views if full
+        push_env if full
+        push_materials # vật liệu SketchUp thêm / xóa / đổi tên đi kèm thay đổi hình
+        drop_render_job
+      end
+
+      def render_failed(error)
+        drop_render_job
+        @render_known = nil
+        send_js('onRenderError', 'message' => "Không đọc được model: #{error.class}: #{error.message}")
+      end
+
+      # Nút Hủy trên màn chờ. Đang đọc: dừng, bỏ hết phần đã đọc (khung render giữ nguyên, model SketchUp không đổi).
+      # Ruby đã gửi xong (giao diện đang nhận / dựng): giao diện tự bỏ model đó, ở đây chỉ quên các mesh đã gửi.
+      # Sau Hủy, LiveSync không tự đọc lại (tránh đọc lại cả file nặng ngay sau khi vừa hủy): chờ người dùng bấm
+      # Đồng bộ hay Nhập model, lần đó đọc đủ.
+      def cancel_render
+        state = @render_job
+        drop_render_job
+        @render_known = nil
+        @render_paused = true
+        send_js('onRenderCancelled', 'full' => state ? state[:full] : nil) # giao diện chờ lời này rồi mới nhận tiến trình lần sau
+      end
+
+      # Bỏ lần đọc đang chạy, không báo gì (đóng cửa sổ, xong, lỗi).
+      def drop_render_job
+        stop_timer(:@render_timer)
+        @render_job = nil
+        @render_busy = false
       end
 
       # ---- LiveSync và đồng bộ góc nhìn (như bộ nút đồng bộ của D5 trên toolbar SketchUp).
       LIVE_DELAY = 0.4  # giây yên lặng sau thay đổi cuối cùng rồi mới gửi (gom các thay đổi liên tiếp, Undo nhiều lần)
-      VIEW_DELAY = 0.1  # giây giữa hai lần gửi camera khi đồng bộ góc nhìn
+      VIEW_INTERVAL = 1.0 / 60  # giây tối thiểu giữa hai lần gửi camera khi đồng bộ góc nhìn (tối đa 60 lần / giây)
       PREFS = 'VGD_Render'.freeze
 
       def live?
@@ -239,7 +310,7 @@ module VGD
         Sketchup.write_default(PREFS, 'view_sync', on ? true : false)
         watch_view
         push_live_state
-        send_camera if on
+        send_camera(true) if on
       end
 
       def toggle_live
@@ -268,7 +339,10 @@ module VGD
       # Giao diện báo bật / tắt chế độ Render. Theo dõi model vẫn chạy khi tắt (để biết phần đổi), chỉ không gửi.
       def render_mode(on)
         @render_on = on ? true : false
+        # Đã mở file khác lúc đang ở Sơ đồ: model trong khung render là của file cũ, đọc lại cả model mới.
+        return send_render_model(true) if @render_on && @tracker && !@tracker.model.equal?(Sketchup.active_model)
         watch_view
+        watch_selection
         live_changed if @render_on && @tracker && @tracker.changes.any?
       end
 
@@ -280,6 +354,7 @@ module VGD
         stop_live
         @tracker = LiveSync::Tracker.new(model, on_pages: method(:pages_changed), on_undo: method(:undone)) { live_changed }
         watch_view
+        watch_selection
         watch_env(model)
       end
 
@@ -302,6 +377,31 @@ module VGD
         push_views("Đã lưu #{saved.size} góc nhìn vào model. Dùng Ctrl+Z trong SketchUp để hoàn tác.")
       rescue StandardError => e
         push_views(nil, error: "Không lưu được góc nhìn: #{e.message}")
+      end
+
+      # Tỉ lệ khung hình theo Scene SketchUp (từ 0.20.0-beta.45): data {id, name, aspect | nil}. Gửi lại danh sách sau khi
+      # ghi; lỗi (Scene đã đổi, tỉ lệ lạ) thì gửi bản trong model kèm lời báo.
+      def save_page_aspect(data)
+        busy { RenderViews.set_page_aspect(Sketchup.active_model, data['id'], data['name'], data['aspect']) }
+        push_views('Đã lưu tỉ lệ khung hình theo Scene. Dùng Ctrl+Z trong SketchUp để hoàn tác.')
+      rescue StandardError => e
+        push_views(nil, error: "Không lưu được tỉ lệ khung hình: #{e.message}")
+      end
+
+      # Thiết lập theo Scene SketchUp (từ 0.20.0-beta.51, nút Cập nhật / Dán): data {id, name, look | nil}.
+      def save_page_look(data)
+        busy { RenderLook.set_page_look(Sketchup.active_model, data['id'], data['name'], data['look']) }
+        push_views('Đã lưu thiết lập vào Scene. Dùng Ctrl+Z trong SketchUp để hoàn tác.')
+      rescue StandardError => e
+        push_views(nil, error: "Không lưu được thiết lập Scene: #{e.message}")
+      end
+
+      # Cách lưu Scene của model: data {mode: 'separate' | 'all'}.
+      def save_scene_mode(data)
+        busy { RenderLook.set_mode(Sketchup.active_model, data['mode']) }
+        push_views
+      rescue StandardError => e
+        push_views(nil, error: "Không đổi được cách lưu Scene: #{e.message}")
       end
 
       def pages_changed
@@ -362,7 +462,10 @@ module VGD
         id = settings.is_a?(Hash) && settings['sky'].is_a?(Hash) ? settings['sky']['hdri'] : nil
         part = id && @image_uploads && @image_uploads[id]
         uploads = part && part[:done] ? { id => part[:data] } : {}
-        busy { RenderEnv.write(Sketchup.active_model, settings, uploads) }
+        busy do
+          model = Sketchup.active_model
+          RenderEnv.write(model, settings, uploads, RenderLook.hdri_ids(model))
+        end
         @image_uploads.delete(id) if part && @image_uploads
         push_env('seq' => seq)
       rescue StandardError => e
@@ -544,6 +647,17 @@ module VGD
         fail_with.call(e.message)
       end
 
+      # Mục yêu thích của thư viện (render_favorites.rb): đọc khi mở thư viện, ghi mỗi lần đánh / bỏ sao.
+      def push_favorites
+        send_js('onRenderFavorites', 'items' => RenderFavorites.read)
+      end
+
+      def save_favorites(data)
+        RenderFavorites.write(data['items'])
+      rescue StandardError => e
+        send_js('onRenderFavorites', 'error' => "Không lưu được mục yêu thích: #{e.message}")
+      end
+
       # ---- Mô hình thư viện (tab Mô hình, core/render_assets.rb): tìm như thư viện vật liệu (nguồn polyhaven_model).
       # Tải mô hình (hoặc đọc cache) rồi gửi một file .gltf tự chứa từng đoạn: VGD.onRenderAsset {id, data, done} hoặc
       # {id, error}.
@@ -671,6 +785,7 @@ module VGD
         unwatch_env
         @render_known = nil
         unwatch_view
+        unwatch_selection
         stop_timer(:@live_timer)
         stop_timer(:@view_timer)
         stop_timer(:@pages_timer)
@@ -686,6 +801,7 @@ module VGD
       def live_tick
         @live_timer = nil
         return unless @dlg && @render_on && live? && @tracker && @tracker.changes.any?
+        return if @render_paused # vừa bấm Hủy đọc model: chờ người dùng bấm Đồng bộ / Nhập model
         # Vẫn đang có thay đổi (hoặc đang gửi lần trước): chờ thêm.
         return live_changed_later if @render_busy || Time.now - @live_last < LIVE_DELAY * 0.9
         send_render_model(false)
@@ -700,6 +816,7 @@ module VGD
         if want && @view_watcher.nil?
           @view_target = @tracker.model.active_view
           @view_watcher = LiveSync::ViewWatcher.new(method(:view_changed))
+          @view_last = nil # khung render có thể đã mất camera (trang nạp lại): lần đổi sau gửi lại
           @view_target.add_observer(@view_watcher)
         elsif !want
           unwatch_view
@@ -715,17 +832,29 @@ module VGD
         @view_target = nil
       end
 
+      # Camera đổi: đủ lâu từ lần gửi trước thì gửi ngay; chưa thì hẹn một lần cho hết nhịp (gửi camera mới nhất lúc đó).
       def view_changed
         return if @view_timer
-        @view_timer = UI.start_timer(VIEW_DELAY, false) do
+        wait = @view_sent ? VIEW_INTERVAL - (clock - @view_sent) : 0
+        return send_camera if wait <= 0
+        @view_timer = UI.start_timer(wait, false) do
           @view_timer = nil
           send_camera
         end
       end
 
-      def send_camera
+      # force: gửi cả khi camera không đổi (vừa bật đồng bộ).
+      def send_camera(force = false)
         return unless @dlg && @render_on && view_sync?
-        send_js('onRenderCamera', ModelExport.camera(Sketchup.active_model.active_view))
+        cam = ModelExport.camera(Sketchup.active_model.active_view)
+        return if !force && cam == @view_last
+        @view_last = cam
+        @view_sent = clock
+        send_js('onRenderCamera', cam)
+      end
+
+      def clock
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
 
       def stop_timer(name)
@@ -965,6 +1094,9 @@ module VGD
       end
 
       # Video MP4 bằng ffmpeg đi kèm (xem mp4_export.rb): giao diện vẽ từng khung PNG gửi sang, Ruby ghép nền rồi chuyển file về nơi đã chọn.
+      # Dùng chung cho Sơ đồ (owner mặc định, nơi lưu từ start_video, trả lời onMp4*) và video khung Render khi trình duyệt
+      # không mã hóa được H.264 (owner 'render', nơi lưu từ render_out_begin, trả lời onRenderMp4*). Mỗi lúc một phiên ghép.
+      RENDER_MP4_ADVICE = 'Hãy thử cỡ video nhỏ hơn hoặc ít khung / giây hơn, hoặc dùng SketchUp 2024 trở lên.'.freeze
       MP4_LIMITS = { 'width' => 16..8192, 'height' => 16..8192, 'fps' => 1..120, 'bps' => 100_000..200_000_000, 'total' => 1..36_000 }.freeze
       MP4_POLL_SECONDS = 0.4
 
@@ -976,8 +1108,23 @@ module VGD
         Mp4Export.available?(Mp4Export.platform, code_dir)
       end
 
+      def mp4_render?
+        @mp4_owner == 'render'
+      end
+
+      # Nơi lưu file MP4 của phiên ghép (nil: chưa chọn).
+      def mp4_target
+        return @render_out && @render_out.path_for('', 'mp4') if mp4_render?
+        @video && @video['path'] && @video['format'] == 'mp4' ? @video['path'] : nil
+      end
+
+      def mp4_js(name, data)
+        send_js("#{mp4_render? ? 'onRenderMp4' : 'onMp4'}#{name}", data)
+      end
+
       def mp4_begin(payload)
-        raise 'Chưa chọn nơi lưu video MP4.' unless @video && @video['path'] && @video['format'] == 'mp4'
+        @mp4_owner = payload['owner'] == 'render' ? 'render' : 'diagram'
+        raise 'Chưa chọn nơi lưu video MP4.' unless mp4_target
         platform = Mp4Export.platform
         raise 'Máy này chưa có ffmpeg đi kèm để xuất MP4.' unless mp4_available?
         values = MP4_LIMITS.map do |key, range|
@@ -987,15 +1134,16 @@ module VGD
         end.to_h
         mp4_discard
         @mp4 = Mp4Export.new_job(width: values['width'], height: values['height'], fps: values['fps'], bps: values['bps'],
-                                 total: values['total'], exe: Mp4Export.binary(platform, code_dir), platform: platform)
-        send_js('onMp4Ready', {})
+                                 total: values['total'], exe: Mp4Export.binary(platform, code_dir), platform: platform,
+                                 advice: mp4_render? ? RENDER_MP4_ADVICE : nil)
+        mp4_js('Ready', {})
       end
 
       def mp4_frame(payload)
         raise 'Không có phiên ghép MP4 đang chạy.' unless @mp4
         index = Integer(payload.fetch('index'))
         busy { @mp4.write_frame(index, payload.fetch('data')) }
-        send_js('onMp4Ack', 'index' => index)
+        mp4_js('Ack', 'index' => index)
       end
 
       def mp4_encode
@@ -1009,32 +1157,32 @@ module VGD
         state = @mp4.poll
         case state[:status]
         when :running
-          send_js('onMp4Progress', 'fraction' => state[:progress])
+          mp4_js('Progress', 'fraction' => state[:progress])
         when :done
           mp4_finish
         when :failed
           message = state[:message]
           mp4_discard
-          send_js('onMp4Failed', 'message' => message)
+          mp4_js('Failed', 'message' => message)
         end
       end
 
       # Chuyển file đã ghép về nơi người dùng chọn. Thất bại (ví dụ file đang mở) thì báo rõ, không để mất công ghép: file vẫn nằm ở thư mục tạm cho tới khi đóng.
       def mp4_finish
-        target = @video && @video['path']
-        busy { FileUtils.mv(@mp4.output, target) }
+        target = mp4_target
+        busy { mp4_render? ? @render_out.place(@mp4.output, '', 'mp4') : FileUtils.mv(@mp4.output, target) }
         mp4_discard
-        @video = nil
-        send_js('onMp4Done', 'path' => target)
+        @video = nil unless mp4_render?
+        mp4_js('Done', 'path' => target)
       rescue StandardError => error
         message = "Ghép xong nhưng không lưu được vào #{target}: #{error.message}"
         mp4_discard
-        send_js('onMp4Failed', 'message' => message)
+        mp4_js('Failed', 'message' => message)
       end
 
       def mp4_cancel
         mp4_discard
-        send_js('onMp4Failed', 'cancelled' => true, 'message' => 'Đã hủy xuất MP4.')
+        mp4_js('Failed', 'cancelled' => true, 'message' => 'Đã hủy xuất MP4.')
       end
 
       # Dừng bộ hẹn giờ, dừng ffmpeg nếu còn chạy và xóa thư mục tạm.
@@ -1050,21 +1198,190 @@ module VGD
         yield
       rescue StandardError => error
         mp4_discard
-        send_js('onMp4Failed', 'message' => error.message)
+        mp4_js('Failed', 'message' => error.message)
       end
 
       # Xuất từ khung Render (tab Xuất, render_output.rb): chọn nơi lưu, giao diện gửi từng đoạn, mỗi đoạn trả lời
       # onRenderOutAck để giao diện gửi đoạn kế (không dồn hàng chục MB vào hàng đợi một lúc).
+      # Hàng chờ (data['path']): nơi lưu đã chọn lúc thêm việc (render_out_pick), không hỏi lại.
       def render_out_begin(data)
-        spec = RenderOutput::KINDS[data['kind']]
-        raise ArgumentError, "Loại xuất không hợp lệ: #{data['kind']}" unless spec
-        fallback = spec[:formats].include?(data['format']) ? data['format'] : spec[:formats].first
-        chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
-        return send_js('onRenderOut', 'cancelled' => true) unless chosen
+        spec, fallback = render_out_spec(data)
+        if data.key?('path')
+          problem = queued_path_problem(data['path'])
+          return send_js('onRenderOut', 'error' => problem) if problem
+          chosen = data['path']
+        else
+          chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
+          return send_js('onRenderOut', 'cancelled' => true) unless chosen
+        end
         path, format = resolve_format(chosen, spec[:formats], fallback)
         render_out_discard
         @render_out = RenderOutput::Job.new(path)
         send_js('onRenderOut', 'ok' => true, 'format' => format, 'name' => File.basename(path))
+      end
+
+      # Thêm việc vào hàng chờ render: chọn nơi lưu ngay, trả đường dẫn cho giao diện giữ (chưa mở lần xuất).
+      def render_out_pick(data)
+        spec, fallback = render_out_spec(data)
+        id = data['id'].is_a?(Integer) ? data['id'] : nil
+        chosen = UI.savepanel(spec[:title], '', RenderOutput.default_name(Sketchup.active_model.path, data['kind'], fallback))
+        return send_js('onRenderQueuePick', 'id' => id, 'cancelled' => true) unless chosen
+        path, format = resolve_format(chosen, spec[:formats], fallback)
+        send_js('onRenderQueuePick', 'id' => id, 'ok' => true, 'path' => path, 'format' => format, 'name' => File.basename(path))
+      rescue ArgumentError => error
+        send_js('onRenderQueuePick', 'id' => id, 'error' => error.message)
+      end
+
+      def render_out_spec(data)
+        spec = RenderOutput::KINDS[data['kind']]
+        raise ArgumentError, "Loại xuất không hợp lệ: #{data['kind']}" unless spec
+        [spec, spec[:formats].include?(data['format']) ? data['format'] : spec[:formats].first]
+      end
+
+      # Hàng chờ giữ lại khi đóng cửa sổ (render_queue.rb). Giao diện gửi cả hàng chờ mỗi lần đổi; đang chạy thì chỉ giữ
+      # trong bộ nhớ (không mở thao tác model giữa lúc xuất), xong lượt chạy hoặc đóng cửa sổ thì ghi vào model.
+      def push_render_queue
+        @queue_model = Sketchup.active_model
+        send_js('onRenderQueue', 'items' => RenderQueue.read(@queue_model))
+      end
+
+      # Mở file .skp khác khi cửa sổ đang mở (0.20.0-beta.43). Hàng chờ thuộc từng model, nên khi model đang mở đổi thì
+      # bỏ thay đổi chưa ghi của file cũ (file cũ đã đóng, không ghi được nữa), gửi giao diện hàng chờ của file mới
+      # (giao diện dừng lượt đang chạy). Khung render đã có model của file cũ thì (từ 0.20.0-beta.52, anh chọn "Chờ anh bấm
+      # Nhập") không tự đọc file mới: thôi theo dõi file cũ, giao diện bỏ model cũ và chờ bấm Nhập model (wait); bảng Góc
+      # nhìn, Môi trường, Vật liệu gửi luôn của file mới để lần lưu sau không ghi thiết lập file cũ vào file mới.
+      SWITCH_DELAY = 0.2 # giây: SketchUp báo cả mở file lẫn chuyển model cho một lần mở
+
+      def watch_models
+        return if @model_watcher
+        @model_watcher = LiveSync::ModelSwitchWatcher.new(method(:model_switched))
+        Sketchup.add_observer(@model_watcher)
+      end
+
+      def unwatch_models
+        Sketchup.remove_observer(@model_watcher) if @model_watcher
+      rescue StandardError
+        nil
+      ensure
+        @model_watcher = nil
+        stop_timer(:@switch_timer)
+      end
+
+      def model_switched
+        return if @switch_timer
+        @switch_timer = UI.start_timer(SWITCH_DELAY, false) do
+          @switch_timer = nil
+          check_model_switch
+        end
+      end
+
+      def check_model_switch
+        return unless @dlg
+        return model_switched if @render_busy # đang gửi model: chờ gửi xong rồi xét lại
+        model = Sketchup.active_model
+        return if model.nil? || model.equal?(@queue_model)
+        @queue_model = model
+        @render_queue_dirty = false
+        wait = !@tracker.nil?
+        stop_live if wait # file cũ đã đóng: thôi theo dõi; lần đọc sau là đọc đủ
+        send_js('onRenderModelSwitch', 'items' => RenderQueue.read(model), 'wait' => wait)
+        return unless wait
+        push_views
+        push_env
+        push_materials
+      end
+
+      def save_render_queue(data)
+        @render_queue = data['items']
+        @render_queue_model = Sketchup.active_model # đã mở file khác thì thôi, không ghi hàng chờ cũ vào model mới
+        @render_queue_dirty = true
+        flush_render_queue unless data['running']
+      end
+
+      def flush_render_queue
+        return unless @render_queue_dirty
+        @render_queue_dirty = false
+        RenderQueue.write(@render_queue_model, @render_queue) if @render_queue_model.equal?(Sketchup.active_model)
+      rescue StandardError => e
+        send_js('onRenderQueue', 'error' => "Không lưu được hàng chờ: #{e.message}")
+      end
+
+      def queued_path_problem(path)
+        return 'Nơi lưu của việc này không hợp lệ.' unless path.is_a?(String) && !path.empty? && File.absolute_path?(path)
+        folder = File.dirname(path)
+        "Thư mục lưu không còn: #{folder}" unless File.directory?(folder)
+      end
+
+      # Chọn hai chiều (từ 0.20.0-beta.34): khung Render đang mở thì theo dõi lựa chọn của SketchUp; gom các lần báo
+      # (kéo chọn báo nhiều lần) rồi gửi VGD.onRenderSelection {pid: đầu danh sách | nil, pids: [...]}, chỉ khi đổi.
+      SELECT_DELAY = 0.15 # giây
+
+      def watch_selection
+        want = @dlg && @render_on && @tracker
+        if want && @select_watcher.nil?
+          @select_target = @tracker.model.selection
+          @select_watcher = LiveSync::SelectionWatcher.new(method(:selection_changed))
+          @select_target.add_observer(@select_watcher)
+        elsif !want
+          unwatch_selection
+        end
+      end
+
+      def unwatch_selection
+        @select_target.remove_observer(@select_watcher) if @select_watcher && @select_target
+      rescue StandardError
+        nil
+      ensure
+        @select_watcher = nil
+        @select_target = nil
+        @selected_pids = nil
+        stop_timer(:@select_timer)
+      end
+
+      def selection_changed
+        return if @select_timer
+        @select_timer = UI.start_timer(SELECT_DELAY, false) do
+          @select_timer = nil
+          push_selection
+        end
+      end
+
+      def push_selection
+        return unless @dlg && @render_on && @tracker
+        pids = RenderObjects.selected_pids(@tracker.model)
+        return if pids == @selected_pids
+        @selected_pids = pids
+        send_js('onRenderSelection', 'pid' => pids.first, 'pids' => pids)
+      end
+
+      # Chọn đối tượng trong khung render (render_objects.rb): thông tin cho Thuộc tính; chọn đúng đối tượng đó trong SketchUp.
+      OBJECT_GONE = 'Đối tượng này không còn trong model.'.freeze
+
+      def render_object_info(data)
+        entity = RenderObjects.find(Sketchup.active_model, data['pid'])
+        return send_js('onRenderObject', 'pid' => data['pid'], 'error' => OBJECT_GONE) unless entity
+        send_js('onRenderObject', RenderObjects.info(entity))
+      end
+
+      # Nút Chọn trong SketchUp: {pid: đối tượng chính, pids: mọi đối tượng đang chọn trong khung render (từ beta.42)}.
+      # Đối tượng chính không còn thì báo lỗi, không đổi phần chọn; cái khác không còn thì chọn phần còn và báo thiếu.
+      def render_object_select(data)
+        model = Sketchup.active_model
+        pid = data['pid']
+        entity = RenderObjects.find(model, pid)
+        return send_js('onRenderObject', 'pid' => pid, 'error' => OBJECT_GONE) unless entity
+        if model.active_path
+          return send_js('onRenderObject', 'pid' => pid,
+                                           'error' => 'Đang sửa bên trong một nhóm: bấm Esc trong SketchUp để ra ngoài rồi chọn lại.')
+        end
+        wanted = RenderObjects.wanted_pids(pid, data['pids'])
+        entities = wanted.map { |id| id == pid ? entity : RenderObjects.find(model, id) }.compact
+        model.selection.clear
+        model.selection.add(entities)
+        reply = RenderObjects.info(entity).merge('selected' => true)
+        reply['count'] = entities.size if wanted.size > 1
+        reply['missing'] = wanted.size - entities.size if entities.size < wanted.size
+        send_js('onRenderObject', reply)
       end
 
       def render_out_part(data)
@@ -1081,6 +1398,7 @@ module VGD
       end
 
       def render_out_discard
+        mp4_discard if mp4_render? # video Render đang ghép bằng ffmpeg: dừng luôn
         @render_out.discard if @render_out
         @render_out = nil
       end

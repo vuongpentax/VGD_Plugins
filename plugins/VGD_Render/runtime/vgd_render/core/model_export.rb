@@ -31,23 +31,11 @@ module VGD
       # known (LiveSync): khóa mesh -> thông tin, các mesh khung render đã có từ lần gửi trước và chưa bị đổi. Mesh có
       # trong known không đọc lại mặt: node hình chỉ ghi khóa (extras.meshKey), giao diện dùng lại hình đã có. Kết quả
       # thứ ba là known cho lần sau (mọi mesh của model hiện tại, kể cả mesh rỗng để khỏi quét lại mặt).
+      # Đọc một mạch; chế độ Render đọc từng lượt bằng Job (từ 0.20.0-beta.50), ra đúng cùng kết quả.
       def build(model, known = {})
-        @known = known || {}
-        @sent = {}
-        @meshes = []
-        @nodes = []
-        @materials = []
-        @material_ids = {}
-        @stats = { 'triangles' => 0, 'new_triangles' => 0, 'meshes' => 0, 'new_meshes' => 0, 'nodes' => 0,
-                   'instances' => 0, 'textures' => 0, 'skipped_textures' => 0, 'lights' => 0, 'assets' => 0, 'scatter' => 0 }
-        root = add_node('SketchUp', ROOT_MATRIX.dup)
-        add_contents(model.entities, :model, nil, root)
-        @stats['meshes'] = @sent.count { |_key, info| !info['empty'] }
-        @stats['new_meshes'] = @meshes.size
-        @stats['triangles'] = @sent.values.sum { |info| info['tris'].to_i }
-        @stats['nodes'] = @nodes.size
-        sent = @sent.transform_values { |info| info.reject { |name, _| name == 'mesh' } }
-        [{ meshes: @meshes, nodes: @nodes, roots: [root], materials: @materials }, @stats, sent]
+        job = Job.new(model, known, count: false)
+        job.step(nil)
+        job.result
       end
 
       # Bỏ khỏi known các mesh bị ảnh hưởng bởi thay đổi trong SketchUp (LiveSync): hình của định nghĩa đổi (owners:
@@ -85,6 +73,221 @@ module VGD
         [x, z, -y]
       end
 
+      FACE_BATCH = 200 # mặt mỗi phần việc khi đọc từng lượt (một mesh lớn vẫn chia nhỏ được)
+      CHILD_BATCH = 2000 # đối tượng duyệt mỗi phần việc khi tìm bản đặt trong một tập lớn
+
+      # Một lần đọc model chia thành nhiều phần việc nhỏ (từ 0.20.0-beta.50): step(hạn) làm từng phần cho tới hạn rồi
+      # trả lại, để SketchUp vẽ màn chờ của hộp thoại và nhận nút Hủy giữa các lượt. Thứ tự đọc giữ đúng như đọc đệ quy
+      # trước đây (ngăn xếp khung thay cho đệ quy), nên kết quả giống hệt. Không dùng Fiber: mã gốc của SketchUp chạy
+      # trên ngăn xếp nhỏ của Fiber dễ làm SketchUp thoát đột ngột.
+      # Tiến độ: trước hết đếm số mặt cần đọc (mỗi định nghĩa một phần việc, bỏ định nghĩa khung render đã có), rồi
+      # đếm mặt đã đọc. Tổng là ước lượng (mặt ẩn vẫn đếm, định nghĩa đọc lại khi bản cha khác màu), nên tiến độ dừng
+      # ở 0.99 cho tới khi xong.
+      class Job
+        include ModelExport
+
+        attr_reader :faces_done, :faces_total
+
+        # count = false: không đếm trước số mặt (đọc một mạch không cần tiến độ).
+        def initialize(model, known, count: true)
+          @model = model
+          @known = known || {}
+          @sent = {}
+          @meshes = []
+          @nodes = []
+          @materials = []
+          @material_ids = {}
+          @stats = { 'triangles' => 0, 'new_triangles' => 0, 'meshes' => 0, 'new_meshes' => 0, 'nodes' => 0,
+                     'instances' => 0, 'textures' => 0, 'skipped_textures' => 0, 'lights' => 0, 'assets' => 0, 'scatter' => 0 }
+          @root = add_node('SketchUp', ROOT_MATRIX.dup)
+          @faces_done = 0
+          @faces_total = 0
+          @count_sum = 0
+          @count_queue = count ? nil : []
+          @frames = [frame(model.entities, :model, nil, @root)]
+          @done = false
+        end
+
+        def done?
+          @done
+        end
+
+        # Làm từng phần việc cho tới khi xong hoặc quá hạn (giây theo Process::CLOCK_MONOTONIC; nil = đọc một mạch).
+        # Luôn làm ít nhất một phần. Trả về true khi đã đọc xong.
+        def step(deadline)
+          until @done
+            work
+            break if deadline && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+          end
+          @done
+        end
+
+        def progress
+          return 1.0 if @done
+          return 0.0 unless @faces_total.positive?
+          [@faces_done.to_f / @faces_total, 0.99].min
+        end
+
+        def result
+          @result ||= begin
+            @stats['meshes'] = @sent.count { |_key, info| !info['empty'] }
+            @stats['new_meshes'] = @meshes.size
+            @stats['triangles'] = @sent.values.sum { |info| info['tris'].to_i }
+            @stats['nodes'] = @nodes.size
+            sent = @sent.transform_values { |info| info.reject { |name, _| name == 'mesh' } }
+            [{ meshes: @meshes, nodes: @nodes, roots: [@root], materials: @materials }, @stats, sent]
+          end
+        end
+
+        private
+
+        # Một tập đang đọc (thay cho một tầng đệ quy). Struct thay Hash cho nhanh (model nhiều component có hàng nghìn khung).
+        Frame = Struct.new(:entities, :owner, :inherited, :node, :stage, :key, :index, :list, :faces, :face_index, :info,
+                           :tris_before, :groups)
+
+        def frame(entities, owner, inherited, node)
+          Frame.new(entities, owner, inherited, node, :start)
+        end
+
+        def work
+          return count_step if @count_queue.nil? || !@count_queue.empty?
+          top = @frames.last
+          return @done = true if top.nil?
+          case top.stage
+          when :start then start_frame(top)
+          when :faces then face_batch(top)
+          else child_batch(top)
+          end
+        end
+
+        # Đếm mặt: phần việc đầu lập danh sách cần đếm, mỗi phần sau đếm một tập (model hoặc một định nghĩa).
+        def count_step
+          if @count_queue.nil?
+            owners = @known.values.map { |info| info['owner'] }.uniq
+            @count_queue = []
+            @count_queue << @model.entities unless owners.include?('model')
+            @model.definitions.each do |definition|
+              next if owners.include?(definition.entityID)
+              next if definition.respond_to?(:image?) && definition.image?
+              next if definition.respond_to?(:count_used_instances) && definition.count_used_instances.zero?
+              @count_queue << definition.entities
+            end
+          else
+            @count_sum += @count_queue.shift.count { |entity| entity.is_a?(Sketchup::Face) }
+          end
+          @faces_total = [@count_sum, 1].max if @count_queue.empty?
+        end
+
+        # Đầu một khung: mesh của tập này đã có (lần này hay khung render) thì dùng lại, không thì chuẩn bị đọc mặt.
+        # info: owner, mats (vật liệu đã dùng), layers (tag của các mặt), tris, empty, và mesh = chỉ số mesh trong GLB
+        # lần này (nil khi giao diện đã có mesh đó).
+        def start_frame(top)
+          owner = top.owner
+          inherited = top.inherited
+          key = "#{owner_id(owner)}|#{inherited ? inherited.entityID : 0}"
+          top.key = key
+          top.stage = :children
+          top.index = 0
+          return if @sent.key?(key)
+          if @known.key?(key)
+            @sent[key] = @known[key].merge('mesh' => nil)
+            return
+          end
+          faces = top.entities.select { |entity| entity.is_a?(Sketchup::Face) && ModelIO.visible?(entity) }
+          info = { 'owner' => owner_id(owner), 'mats' => [], 'layers' => [], 'tris' => 0, 'faces' => faces.size, 'empty' => faces.empty? }
+          return @sent[key] = info if faces.empty?
+          top.stage = :faces
+          top.faces = faces
+          top.face_index = 0
+          top.info = info
+          top.tris_before = @stats['new_triangles']
+          top.groups = Hash.new { |hash, index| hash[index] = { 'positions' => [], 'normals' => [], 'uvs' => [], 'indices' => [] } }
+        end
+
+        def face_batch(top)
+          faces = top.faces
+          info = top.info
+          inherited = top.inherited
+          groups = top.groups
+          stop = [top.face_index + FACE_BATCH, faces.size].min
+          (top.face_index...stop).each do |index|
+            face = faces[index]
+            material = face.material || face.back_material || inherited
+            info['mats'] |= [material.entityID] if material
+            info['layers'] |= [face.layer.entityID] if face.layer
+            mat = material_index(material)
+            textured = mat && @materials[mat]['image'] ? true : false
+            add_face(groups[mat], face, textured, face.material.nil? && !face.back_material.nil?)
+          end
+          @faces_done += stop - top.face_index
+          top.face_index = stop
+          return if stop < faces.size
+          primitives = top.groups.map { |index, prim| prim.merge('material' => index) }
+          @meshes << { 'name' => top.owner.equal?(:model) ? 'Model' : top.owner.name.to_s, 'primitives' => primitives }
+          info['mesh'] = @meshes.size - 1
+          info['tris'] = @stats['new_triangles'] - top.tris_before
+          @sent[top.key] = info
+          top.faces = nil
+          top.groups = nil
+          top.stage = :children
+        end
+
+        # Gắn hình vào node (lần đầu), rồi duyệt tiếp các đối tượng: gặp bản đặt cần đọc tiếp thì đẩy khung con lên
+        # ngăn xếp (khung con đọc xong mới duyệt tiếp ở đây, đúng thứ tự đệ quy).
+        def child_batch(top)
+          if top.list.nil?
+            info = @sent[top.key]
+            unless info['empty']
+              geometry = add_node('', nil)
+              @nodes[geometry]['mesh'] = info['mesh']
+              @nodes[geometry]['extras'] = { 'meshKey' => top.key }
+              @nodes[top.node]['children'] << geometry
+            end
+            top.list = top.entities.to_a
+          end
+          list = top.list
+          index = top.index
+          stop = [index + CHILD_BATCH, list.size].min
+          while index < stop
+            entity = list[index]
+            index += 1
+            next unless ModelIO.instance?(entity) && ModelIO.visible?(entity)
+            top.index = index
+            child = add_child(entity, top)
+            return @frames << frame(entity.definition.entities, entity.definition, entity.material || top.inherited, child) if child
+          end
+          top.index = index
+          @frames.pop if index >= list.size
+        end
+
+        # Node của một bản đặt. Trả về node khi cần đọc tiếp định nghĩa của nó (nil với đèn và mô hình thư viện).
+        def add_child(entity, top)
+          child = add_node(label(entity), entity.transformation.to_a.map(&:to_f))
+          @nodes[top.node]['children'] << child
+          light = RenderLights.settings(entity)
+          if light
+            @stats['lights'] += 1
+            @nodes[child]['extras'] = { 'light' => light, 'pid' => entity.persistent_id }
+            return nil
+          end
+          asset = RenderAssets.asset_of(entity)
+          if asset
+            @stats['assets'] += 1
+            @nodes[child]['extras'] = { 'asset' => asset, 'pid' => entity.persistent_id }
+            return nil
+          end
+          scatter = RenderScatter.settings(entity)
+          if scatter
+            @stats['scatter'] += 1
+            @nodes[child]['extras'] = { 'scatter' => scatter, 'pid' => entity.persistent_id }
+          end
+          # Đối tượng ngoài cùng mang pid để chọn trong khung render (bản lồng bên trong thì không).
+          @nodes[child]['extras'] ||= { 'pid' => entity.persistent_id } if top.owner.equal?(:model)
+          @stats['instances'] += 1
+          child
+        end
+      end
+
       private
 
       def add_node(name, matrix)
@@ -92,80 +295,9 @@ module VGD
         @nodes.size - 1
       end
 
-      # owner: định nghĩa chứa entities (hoặc :model), dùng làm khóa để bản lặp lại dùng chung mesh. Hình nằm ở một node
-      # con riêng (ma trận đơn vị, extras.meshKey), để giao diện thay node đó bằng hình đã có khi mesh không gửi lại.
-      def add_contents(entities, owner, inherited, node)
-        key, info = mesh_for(entities, owner, inherited)
-        unless info['empty']
-          geometry = add_node('', nil)
-          @nodes[geometry]['mesh'] = info['mesh']
-          @nodes[geometry]['extras'] = { 'meshKey' => key }
-          @nodes[node]['children'] << geometry
-        end
-        entities.each do |entity|
-          next unless ModelIO.instance?(entity) && ModelIO.visible?(entity)
-          child = add_node(label(entity), entity.transformation.to_a.map(&:to_f))
-          @nodes[node]['children'] << child
-          light = RenderLights.settings(entity)
-          if light
-            @stats['lights'] += 1
-            @nodes[child]['extras'] = { 'light' => light, 'pid' => entity.persistent_id }
-            next
-          end
-          asset = RenderAssets.asset_of(entity)
-          if asset
-            @stats['assets'] += 1
-            @nodes[child]['extras'] = { 'asset' => asset, 'pid' => entity.persistent_id }
-            next
-          end
-          scatter = RenderScatter.settings(entity)
-          if scatter
-            @stats['scatter'] += 1
-            @nodes[child]['extras'] = { 'scatter' => scatter, 'pid' => entity.persistent_id }
-          end
-          @stats['instances'] += 1
-          add_contents(entity.definition.entities, entity.definition, entity.material || inherited, child)
-        end
-      end
-
       def label(entity)
         name = entity.name.to_s.strip
         name.empty? ? entity.definition.name.to_s : name
-      end
-
-      # Trả về [khóa, thông tin]. Thông tin: owner, mats (vật liệu đã dùng), layers (tag của các mặt), tris, empty, và
-      # mesh = chỉ số mesh trong GLB lần này (nil khi giao diện đã có mesh đó).
-      def mesh_for(entities, owner, inherited)
-        key = "#{owner_id(owner)}|#{inherited ? inherited.entityID : 0}"
-        return [key, @sent[key]] if @sent.key?(key)
-        if @known.key?(key)
-          @sent[key] = @known[key].merge('mesh' => nil)
-          return [key, @sent[key]]
-        end
-        faces = entities.select { |entity| entity.is_a?(Sketchup::Face) && ModelIO.visible?(entity) }
-        info = { 'owner' => owner_id(owner), 'mats' => [], 'layers' => [], 'tris' => 0, 'faces' => faces.size, 'empty' => faces.empty? }
-        unless faces.empty?
-          before = @stats['new_triangles']
-          info['mesh'] = add_mesh(owner.equal?(:model) ? 'Model' : owner.name.to_s, faces, inherited, info)
-          info['tris'] = @stats['new_triangles'] - before
-        end
-        @sent[key] = info
-        [key, info]
-      end
-
-      def add_mesh(name, faces, inherited, info)
-        groups = Hash.new { |hash, index| hash[index] = { 'positions' => [], 'normals' => [], 'uvs' => [], 'indices' => [] } }
-        faces.each do |face|
-          material = face.material || face.back_material || inherited
-          info['mats'] |= [material.entityID] if material
-          info['layers'] |= [face.layer.entityID] if face.layer
-          index = material_index(material)
-          textured = index && @materials[index]['image'] ? true : false
-          add_face(groups[index], face, textured, face.material.nil? && !face.back_material.nil?)
-        end
-        primitives = groups.map { |index, prim| prim.merge('material' => index) }
-        @meshes << { 'name' => name, 'primitives' => primitives }
-        @meshes.size - 1
       end
 
       # Đỉnh của một mặt nối thẳng vào primitive (không gộp đỉnh giữa các mặt: cạnh giữa hai mặt phẳng phải sắc).

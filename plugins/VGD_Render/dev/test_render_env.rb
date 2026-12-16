@@ -65,9 +65,16 @@ shared = JSON.parse(File.read(File.join(__dir__, 'render_env_cases.json')))
 shared['cases'].each_with_index do |c, i|
   check "bộ chung ##{i}: làm sạch khớp kết quả của JS", RE.clean(c['input']) == c['expected']
 end
+check 'model cũ: đủ 41 mức "Nhiệt độ màu" đổi sang độ K khớp JS', shared['legacy'].size == 41 &&
+                                                         shared['legacy'].all? { |c| RE.clean('grade' => { 'temperature' => c['temperature'] })['grade']['kelvin'] == c['kelvin'] }
+check 'tự phơi sáng, lóa ống kính, lệch màu viền (beta.54): mặc định tắt',
+      RE.defaults['autoexp'] == { 'on' => false } && RE.defaults['flare'] == { 'on' => false, 'strength' => 1 } &&
+      RE.defaults['chroma'] == { 'on' => false, 'strength' => 2.5 }
+check 'chỉnh màu mặc định: 6500 K, còn lại 0, không còn temperature',
+      RE.defaults['grade'] == { 'contrast' => 0, 'saturation' => 0, 'highlights' => 0, 'shadows' => 0, 'kelvin' => 6500, 'tint' => 0, 'sharpen' => 0 }
 check 'giới hạn khớp JS (đọc từ anim/render_env.js)', begin
   js = File.read(File.expand_path('../runtime/vgd_render/anim/render_env.js', __dir__))
-  [RE::SUN, RE::SKY, RE::FOG, RE::AO, RE::BLOOM, RE::SSR, RE::DOF, RE::VIGNETTE, RE::GRADE].all? { |h| h.all? { |key, range| js.include?("#{key}: [#{range.join(', ')}]") } }
+  [RE::SUN, RE::SKY, RE::FOG, RE::AO, RE::BLOOM, RE::SSR, RE::BOUNCE, RE::DOF, RE::VIGNETTE, RE::GRADE, RE::FLARE, RE::CHROMA].all? { |h| h.all? { |key, range| js.include?("#{key}: [#{range.join(', ')}]") } }
 end
 
 # --- Đọc / ghi model

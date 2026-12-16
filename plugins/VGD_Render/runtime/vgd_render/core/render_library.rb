@@ -175,10 +175,13 @@ module VGD
       end
 
       # Thư mục cache: %APPDATA%/VGD/RenderLibrary (Windows) hoặc ~/.vgd/RenderLibrary, mỗi vật liệu một thư mục.
+      def root
+        ENV['VGD_RENDER_LIBRARY_DIR'] ||
+          (ENV['APPDATA'] ? File.join(ENV['APPDATA'], 'VGD', 'RenderLibrary') : File.join(Dir.home, '.vgd', 'RenderLibrary'))
+      end
+
       def cache_dir(source, id)
         raise ArgumentError, 'Mã vật liệu không hợp lệ.' unless SOURCES.include?(source) && id.to_s.match?(ID_PATTERN)
-        root = ENV['VGD_RENDER_LIBRARY_DIR'] ||
-               (ENV['APPDATA'] ? File.join(ENV['APPDATA'], 'VGD', 'RenderLibrary') : File.join(Dir.home, '.vgd', 'RenderLibrary'))
         File.join(root, source, id)
       end
 

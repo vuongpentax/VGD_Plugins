@@ -32,13 +32,23 @@
   // Phản chiếu màn hình (SSR, từ 0.20.0-beta.17): chỉ mặt bóng phản chiếu thứ đang thấy trên màn hình. opacity = độ rõ,
   // distance = tầm phản chiếu (m), thickness = độ dày coi như vật chắn (m). smaa: khử răng cưa cao (thêm SMAA sau cùng).
   var SSR = { opacity: [0, 1, 0.05, 0.5], distance: [0.5, 50, 0.5, 10], thickness: [0.005, 0.5, 0.005, 0.02] };
+  // Ánh sáng hắt trong phòng (từ 0.20.0-beta.39, chỉ mức Cao): ảnh chụp tại máy ảnh làm ánh sáng môi trường. strength = cường độ.
+  // Mặc định bật (không tốn thêm: dùng lại ảnh chụp của phản chiếu).
+  var BOUNCE = { strength: [0, 2, 0.05, 1] };
   // Độ sâu trường ảnh (DOF, từ 0.20.0-beta.18): focus = khoảng lấy nét (m) theo hướng nhìn, blur = độ nhòe 0..1.
   // Tối viền (vignette): darkness = độ tối ở góc, offset = vùng tối lan vào (lớn: lan sâu hơn).
   var DOF = { focus: [0.2, 200, 0.1, 5], blur: [0, 1, 0.05, 0.3] };
   var VIGNETTE = { darkness: [0, 1.5, 0.05, 0.6], offset: [0.5, 2, 0.05, 1] };
-  // Chỉnh màu (từ 0.20.0-beta.19): 0 là không đổi. temperature âm: lạnh (xanh), dương: ấm (vàng); sharpen: độ nét thêm.
-  // Không có công tắc: có giá trị khác 0 là chạy (gradeOn).
-  var GRADE = { contrast: [-1, 1, 0.05, 0], saturation: [-1, 1, 0.05, 0], temperature: [-1, 1, 0.05, 0], sharpen: [0, 1, 0.05, 0] };
+  // Theo D5 2.9 (từ 0.20.0-beta.54), mặc định tắt: autoexp = tự phơi sáng (chỉ bật / tắt); flare = lóa ống kính khi thấy mặt
+  // trời (strength = độ mạnh); chroma = lệch màu viền ở mép ảnh (strength = độ lệch, như số của D5).
+  var FLARE = { strength: [0, 2, 0.05, 1] };
+  var CHROMA = { strength: [0, 10, 0.1, 2.5] };
+  // Chỉnh màu (từ 0.20.0-beta.19, theo D5 2.9 từ 0.20.0-beta.53): mặc định là không đổi. highlights / shadows: vùng sáng /
+  // vùng tối (âm vùng sáng: kéo lại chi tiết chỗ cháy sáng; dương vùng tối: tối sâu hơn, âm: tối nhạt ra); kelvin: cân bằng
+  // trắng (K, 6500 là giữ nguyên, cao hơn thì ấm hơn), tint: dương ngả hồng tím, âm ngả xanh lá; sharpen: độ nét thêm.
+  // Không có công tắc: có thông số khác mặc định là chạy (gradeOn). Model cũ lưu temperature (-1..1): đổi sang kelvin (legacyKelvin).
+  var GRADE = { contrast: [-1, 1, 0.05, 0], saturation: [-1, 1, 0.05, 0], highlights: [-1, 1, 0.05, 0], shadows: [-1, 1, 0.05, 0],
+    kelvin: [2000, 12000, 50, 6500], tint: [-1, 1, 0.05, 0], sharpen: [0, 1, 0.05, 0] };
   var IMAGE_ID = /^i[a-z0-9]{1,24}$/;
   var DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   var DEG = Math.PI / 180;
@@ -62,10 +72,20 @@
       bloom: { on: false, strength: BLOOM.strength[3], threshold: BLOOM.threshold[3], radius: BLOOM.radius[3] },
       ssr: { on: false, opacity: SSR.opacity[3], distance: SSR.distance[3], thickness: SSR.thickness[3] },
       smaa: { on: false },
+      bounce: { on: true, strength: BOUNCE.strength[3] },
       dof: { on: false, focus: DOF.focus[3], blur: DOF.blur[3] },
       vignette: { on: false, darkness: VIGNETTE.darkness[3], offset: VIGNETTE.offset[3] },
-      grade: { contrast: 0, saturation: 0, temperature: 0, sharpen: 0 }
+      grade: fieldDefaults(GRADE),
+      autoexp: { on: false },
+      flare: { on: false, strength: FLARE.strength[3] },
+      chroma: { on: false, strength: CHROMA.strength[3] }
     };
+  }
+
+  function fieldDefaults(fields) {
+    var out = {};
+    Object.keys(fields).forEach(function (key) { out[key] = fields[key][3]; });
+    return out;
   }
 
   function part(raw, key) {
@@ -98,14 +118,26 @@
     out.ssr.on = ssr.on === true;
     Object.keys(SSR).forEach(function (key) { out.ssr[key] = clampField(SSR[key], ssr[key]); });
     out.smaa.on = part(raw, 'smaa').on === true;
+    var bounce = part(raw, 'bounce');
+    out.bounce.on = bounce.on !== false;
+    out.bounce.strength = clampField(BOUNCE.strength, bounce.strength);
     var dof = part(raw, 'dof');
     out.dof.on = dof.on === true;
     Object.keys(DOF).forEach(function (key) { out.dof[key] = clampField(DOF[key], dof[key]); });
     var vignette = part(raw, 'vignette');
     out.vignette.on = vignette.on === true;
     Object.keys(VIGNETTE).forEach(function (key) { out.vignette[key] = clampField(VIGNETTE[key], vignette[key]); });
+    out.autoexp.on = part(raw, 'autoexp').on === true;
+    [['flare', FLARE], ['chroma', CHROMA]].forEach(function (pair) {
+      var values = part(raw, pair[0]);
+      out[pair[0]].on = values.on === true;
+      out[pair[0]].strength = clampField(pair[1].strength, values.strength);
+    });
     var grade = part(raw, 'grade');
     Object.keys(GRADE).forEach(function (key) { out.grade[key] = clampField(GRADE[key], grade[key]); });
+    if (typeof grade.kelvin !== 'number' && typeof grade.temperature === 'number' && isFinite(grade.temperature)) {
+      out.grade.kelvin = clampField(GRADE.kelvin, legacyKelvin(clampField([-1, 1, 0.05, 0], grade.temperature)));
+    }
     return out;
   }
 
@@ -246,13 +278,48 @@
     return typeof value === 'number' && isFinite(value) ? value : fallback;
   }
 
-  // Chỉnh màu có làm gì không (mọi thông số bằng 0 thì bỏ qua lượt này).
+  // Chỉnh màu có làm gì không (mọi thông số bằng mặc định thì bỏ qua lượt này).
   function gradeOn(grade) {
-    return !!grade && Object.keys(GRADE).some(function (key) { return grade[key] !== 0; });
+    return !!grade && Object.keys(GRADE).some(function (key) { return grade[key] !== GRADE[key][3]; });
+  }
+
+  // Màu của nhiệt độ màu K (0..255, chưa làm tròn), xấp xỉ của Tanner Helland như VGDRenderLights.kelvinRgb.
+  function kelvinRgb(kelvin) {
+    var t = kelvin / 100;
+    var r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+    var g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+    var b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+    return [r, g, b].map(function (v) { return Math.min(255, Math.max(1, v)); });
+  }
+
+  // Hệ số nhân R, G, B của cân bằng trắng (như máy ảnh): ảnh chụp dưới đèn kelvin thì bù về trắng 6500 K, nên K cao
+  // hơn 6500 làm ảnh ấm hơn, thấp hơn làm ảnh lạnh hơn. Tint dương bớt xanh lá (ngả hồng tím). Chia theo độ sáng để
+  // không đổi độ sáng chung. 6500 K, Tint 0 là [1, 1, 1].
+  function whiteBalance(kelvin, tint) {
+    var ref = kelvinRgb(6500);
+    var cur = kelvinRgb(Math.min(GRADE.kelvin[1], Math.max(GRADE.kelvin[0], num(kelvin, 6500))));
+    var m = [ref[0] / cur[0], ref[1] / cur[1], ref[2] / cur[2]];
+    m[1] *= 1 - 0.15 * Math.min(1, Math.max(-1, num(tint, 0)));
+    var luma = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+    return m.map(function (v) { return v / luma; });
+  }
+
+  // Độ K có cùng tỉ lệ đỏ / xanh dương với "Nhiệt độ màu" cũ (trước 0.20.0-beta.53: nhân R với 1 + 0,12t, B với 1 - 0,12t).
+  // Chia đôi 40 lần trong 2000..12000 K (tỉ lệ tăng theo K); Ruby tính giống hệt (RenderEnv.legacy_kelvin).
+  function legacyKelvin(temperature) {
+    var target = (1 + 0.12 * temperature) / (1 - 0.12 * temperature);
+    var lo = GRADE.kelvin[0];
+    var hi = GRADE.kelvin[1];
+    for (var i = 0; i < 40; i++) {
+      var mid = (lo + hi) / 2;
+      var c = whiteBalance(mid, 0);
+      if (c[0] / c[2] < target) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
   }
 
   return {
-    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, gradeOn: gradeOn, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
+    SUN: SUN, SKY: SKY, FOG: FOG, AO: AO, BLOOM: BLOOM, SSR: SSR, BOUNCE: BOUNCE, DOF: DOF, VIGNETTE: VIGNETTE, GRADE: GRADE, FLARE: FLARE, CHROMA: CHROMA, gradeOn: gradeOn, whiteBalance: whiteBalance, SKY_MODES: SKY_MODES, SKY_LABELS: SKY_LABELS, IMAGE_ID: IMAGE_ID, DAYS: DAYS, defaults: defaults, normalize: normalize, dayOfYear: dayOfYear, solarPosition: solarPosition,
     sunVector: sunVector, angles: angles, sunLook: sunLook, skyLook: skyLook, sunsetHour: sunsetHour, compass: compass, hourText: hourText, parseHour: parseHour, resolveSun: resolveSun
   };
 });

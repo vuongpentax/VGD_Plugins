@@ -1,10 +1,10 @@
-# VGD Render 0.20.0-beta.27
+# VGD Render 0.20.0-beta.57
 
 Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render) kiêm **sơ đồ lắp ráp**. Đổi tên từ VGD Diagram ở 0.20.0-beta.2: mọi tính năng của Diagram giữ nguyên. Vẽ **sơ đồ cây lắp ráp** của đối tượng (các cấu kiện, số lượng và thứ tự lắp) và dựng **video lắp ráp** theo cách dùng của D5 Render (timeline, mẫu chuyển động, scene, camera), để khách hàng và thợ lắp đặt dễ hiểu mô hình. Yêu cầu SketchUp 2022 trở lên.
 
 ## Trạng thái
 
-- **Bản thử 0.20.0-beta.27, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0, 1, 2 vật liệu, 3 ánh sáng và môi trường, 4 hậu kỳ, 5 xuất ảnh, video, ảnh 360°, 6 thư viện mô hình và rải mô hình của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
+- **Bản thử 0.20.0-beta.57, chưa phát hành** (chưa có trong VGD Center). Xây trên VGD Diagram 0.19.0-beta.50, thêm chế độ **Render** (giai đoạn 0, 1, 2 vật liệu, 3 ánh sáng và môi trường, 4 hậu kỳ, 5 xuất ảnh, video, ảnh 360°, 6 thư viện mô hình và rải mô hình của kế hoạch VGD Render). Ghi chú của Diagram 0.19.0 ở [RELEASE_NOTES_v0.19.0.md](RELEASE_NOTES_v0.19.0.md).
 - **Từ VGD Diagram chuyển sang:** gỡ VGD Diagram trong Extension Manager rồi cài VGD Render. **Không đọc dữ liệu của Diagram:** model đã làm bằng Diagram mở bằng VGD Render không còn thứ tự lắp, timeline, scene, clip, môi trường (dữ liệu nay lưu ở mục `VGD_Render`, `VGD_RenderPhasing`); cỡ cửa sổ và thiết lập giao diện về mặc định.
 - **Đã kiểm tra tự động:** Ruby (gom nhóm, thứ tự, lưu / đọc segment, scene, shot, clip, Tải lại code, MP4), JavaScript thuần (chuyển động, timeline, shot, scene) và giao diện trong Chromium (`dev/`, xem mục Kiểm thử).
 - **Chưa thử trong SketchUp thật** phần lớn tính năng từ 0.19.0-beta.1 trở đi (khung 3D trong hộp thoại SketchUp, phím tắt, lưu / mở lại model có timeline, scene, clip, xuất MP4 trên Windows và macOS). Cần thử xong mới phát hành.
@@ -17,8 +17,8 @@ Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render
 - **Timeline chuyển động (như D5):** nhiều làn, kéo thả, thu phóng (Alt + cuộn), chọn nhiều, chuột phải và phím tắt (Ctrl + C / X / V / D / A, Ctrl + Z hoàn tác, Ctrl + Shift + Z làm lại, Delete, Space phát), Solo / Xem riêng. Mẫu: Theo Tách rời, Rơi xuống, Nâng lên, Gom vào / Nổ ra, Bay vào / Bay ra theo hướng, Trượt 4 hướng, Phóng vào / Thu nhỏ, Mở / Đóng cánh, Tháo dỡ. Thuộc tính: easing, nhịp, sắp xếp, khoảng cách, ẩn / hiện trước và sau; hiệu ứng Xoay, Nảy khi chạm, Phình. Chọn cấu kiện kiểu Edit Objects (bấm trên 3D, cây, tag; G cả nhóm).
 - **Scene, shot, camera, clip:** lưu góc nhìn và nhóm đang ẩn thành scene; làn shot (Add Current View, Alt + C); camera bay giữa các shot, easing và chuyển động camera theo mẫu (quay quanh, tiến / lùi, nâng / hạ); Camera tự do khi phát; **nhiều Clip** trong một model.
 - **Xuất:** ảnh PNG / JPG (khung tỉ lệ, nền trong suốt), video WebM hoặc MP4 (H.264, dựng từng khung; có ffmpeg đi kèm cho máy không mã hóa được).
-- **Hai chế độ như D5:** mở cửa sổ là **Render** chiếm cả cửa sổ (nút **Render | Sơ đồ lắp ráp** giữa thanh tiêu đề; cửa sổ nhớ chế độ lần trước). Render đọc **toàn bộ model đang thấy** (không cần chọn) thành GLB: ánh sáng vật lý, tone mapping ACES, phản chiếu môi trường, bóng mặt trời, vật liệu và texture SketchUp; cấu kiện giống nhau vẽ chung (instancing). Bố cục như D5 (từ 0.20.0-beta.26): thanh trên có Menu (Theo góc SketchUp, Thông số, ẩn / hiện cột), Nhập model, LiveSync, Thư viện (phím M, nổi trên khung render), thêm đèn (phím 1 / 2 / 3), Rải, bên phải **Ảnh** / **Video**; cột trái Góc nhìn và đối tượng (đèn, vùng rải); cột phải (phím ~) tab Môi trường, Hiệu ứng, Thuộc tính; nút trên khung (Shift + H): Chọn vật liệu / Chọn đối tượng, bảng nổi **Hiển thị** (mức chất lượng **Thấp / Vừa / Cao**), **Điều hướng** (**Tự do / Đi bộ**, Vừa khung, Góc SketchUp) và **Camera**: phối cảnh / **2 điểm tụ** (F8, P), góc nhìn 15–120°, **phơi sáng** ±3 EV, **mặt cắt gần** 0–20 m, tốc độ 1–200, tầm mắt Đi bộ 0,8–2,5 m, tốc độ chuột (nhớ cho lần sau, trừ góc nhìn). Điều hướng như D5: chuột giữa xoay quanh điểm dưới con trỏ, Shift + chuột giữa dời, cuộn tiến / lùi về con trỏ, chuột phải nhìn quanh, W A S D Q E di chuyển (Shift nhanh, Space chậm), chuột phải + cuộn đổi tốc độ; Đi bộ bám sàn, bước lên bậc ≤ 0,4 m, tường chặn. **Sơ đồ lắp ráp** là bố cục cũ (cây, thứ tự lắp, timeline, xuất ảnh / video), không đổi. Cột trái **Góc nhìn**: Scene của SketchUp (bấm để nhảy tới) và góc nhìn tự lưu trong Render (lưu vào model, Ctrl+Z được). **Vật liệu** (tab Thuộc tính, như D5): bấm lên vật thể để chọn vật liệu, chọn mẫu (Chung, Kính, Kim loại, Nước, Vải, Phát sáng, Lá cây) và chỉnh thông số, gán **ảnh PBR** (màu, Normal, độ nhám, kim loại, AO, phát sáng, độ đục; **Chọn bộ ảnh...** tự nhận ô theo tên file), chỉnh **trải ảnh** (cỡ, xoay, dời; cỡ ô cho mặt không có texture), lưu vào model kể cả ảnh; nút **Ghi vào vật liệu SketchUp** ghi màu và ảnh màu vào chính vật liệu SketchUp; **thư viện vật liệu CC0** (Poly Haven, ambientCG): tìm, bấm Gán để tải bộ ảnh 1K về máy (lần sau lấy từ máy) và gán cho vật liệu đang chọn. Tab **Môi trường**: mặt trời **Theo SketchUp** (ngày giờ trong cửa sổ Shadows) hoặc **Tự chỉnh** tháng, ngày, giờ, độ sáng; tính theo vị trí địa lý của model (Geo-location); màu nắng và ánh sáng nền đổi theo độ cao mặt trời, lặn thì tắt nắng; **bầu trời** Phòng chụp, Trời quang, Chiều tà, U ám hoặc **ảnh HDRI** (file .hdr trên máy hoặc thư viện Poly Haven CC0) làm nền, ánh sáng và phản chiếu, chỉnh độ sáng, xoay; **sương mù** theo tầm nhìn; lưu vào model kể cả ảnh HDRI (Ctrl+Z được). **Đèn** (nút trên thanh, danh sách ở cột trái, sửa ở Thuộc tính): thêm **đèn điểm**, **đèn rọi** (góc chiếu, độ mềm, đổ bóng), **đèn mảng** (đèn hắt, hộp đèn: rộng, cao) bằng bấm lên một mặt trong khung render, hoặc bằng công cụ **Đặt đèn** ngay trong SketchUp (nút trên toolbar VGD RND, menu, hoặc nút **Đặt trong SketchUp** ở cột trái); chỉnh công suất (lm), nhiệt độ màu (K), bật / tắt, xóa. Đèn là component trong model SketchUp (dời, chép, xóa trong SketchUp được; Ctrl+Z được). Tab **Hiệu ứng**: **che khuất môi trường (AO)** làm tối góc, khe (độ đậm, tầm), **tỏa sáng (bloom)** quanh chỗ rất sáng (độ mạnh, ngưỡng, độ lan), **phản chiếu màn hình (SSR)** trên mặt bóng (độ rõ, tầm, độ dày), **độ sâu trường ảnh (DOF)** ở bảng Camera (khoảng lấy nét, độ nhòe, nút Lấy nét giữa khung), **tối viền** (độ tối, độ lan), **chỉnh màu** (tương phản, bão hòa, nhiệt độ màu, độ nét) và **khử răng cưa Cao** (SMAA), mặc định tắt hết; lưu vào model cùng môi trường; mức chất lượng Thấp không chạy hậu kỳ. Nút **Ảnh** / **Video** (bảng xuất dưới khung): **Xuất ảnh...** lưu ảnh PNG hoặc JPG đúng góc nhìn đang thấy, cỡ Full HD, 2K, 4K, 6K, 8K (cạnh dài), tỉ lệ theo khung hoặc 16:9, 3:2, 4:3, 1:1, 9:16; ảnh lớn vẽ **từng mảnh rồi ghép**, **khử răng cưa** bằng cộng dồn 1, 4, 8, 16 khung lệch nhau; kèm **ảnh kênh** để hậu kỳ (độ sâu, vùng vật liệu, vùng đối tượng, AO; PNG cạnh ảnh chính); **Xuất video MP4...** cho camera bay lần lượt qua các góc nhìn đã lưu hoặc các Scene SketchUp (720p, 1080p, 4K; 24, 30, 60 khung / giây; 2 đến 12 giây mỗi đoạn, chậm lại ở mỗi góc), mã hóa H.264 ngay trong cửa sổ (cần SketchUp 2024 trở lên); có thanh tiến độ và nút Hủy. **Thư viện** mục Mô hình: thư viện mô hình CC0 (Poly Haven), bấm Đặt hoặc kéo thả vào khung; trong SketchUp chỉ là hộp thay thế nhẹ. **Rải trên vùng**: chọn một nhóm có mặt (bãi cỏ, sân) rồi tạo vùng rải, thêm mô hình (cây, cỏ, đá), chỉnh mật độ, cỡ, xoay ngẫu nhiên, đổi kiểu rải; khung render vẽ, SketchUp chỉ lưu thiết lập trong nhóm.
-- **LiveSync (như bộ nút đồng bộ của D5):** toolbar VGD RND có thêm 3 nút (và nút **Đặt đèn** từ 0.20.0-beta.15): **Đồng bộ sang Render** (gửi phần vừa đổi ngay; cửa sổ đang đóng thì mở thẳng vào Render), **LiveSync** (bật / tắt tự cập nhật, mặc định bật) và **Đồng bộ góc nhìn** (khung render đi theo camera SketchUp, mặc định tắt). Sửa, thêm, xóa, dời, tô vật liệu, đổi màu vật liệu, ẩn tag trong SketchUp thì khoảng 0,4 giây sau khung render cập nhật; chỉ gửi hình đã đổi, vị trí các bản đặt gửi lại mỗi lần, góc nhìn đang xem giữ nguyên. Hai nút LiveSync / Theo góc SketchUp cũng có trong khung render. Đang ở sơ đồ thì không gửi, bật lại Render thì gửi phần đã đổi.
+- **Hai chế độ như D5:** mở cửa sổ là **Render** chiếm cả cửa sổ (nút **Render | Sơ đồ lắp ráp** giữa thanh tiêu đề; cửa sổ nhớ chế độ lần trước). Render đọc **toàn bộ model đang thấy** (không cần chọn) thành GLB: ánh sáng vật lý, tone mapping ACES, phản chiếu môi trường, bóng mặt trời, vật liệu và texture SketchUp; cấu kiện giống nhau vẽ chung (instancing). Bố cục như D5 (từ 0.20.0-beta.26): thanh trên có Menu (Theo góc SketchUp, Thông số, ẩn / hiện cột), Nhập model (từ 0.20.0-beta.50 đọc từng lượt, màn chờ có logo VGD, thanh tiến trình và nút **Hủy**), LiveSync, Thư viện (phím M, nổi trên khung render), thêm đèn (phím 1 / 2 / 3 / 4), Rải, bên phải **Ảnh** / **360°** / **Video** (360° riêng từ 0.20.0-beta.57) và **Hàng chờ**; cột trái hai tab **Scene** và **Đối tượng** (đèn, vùng rải; từ 0.20.0-beta.57); cột phải (phím ~) tab Môi trường, Hiệu ứng, Thuộc tính (Thuộc tính chỉ hiện khi đang chọn, từ 0.20.0-beta.57); **dòng gợi ý phím** ở đáy khung (tắt ở Menu > Gợi ý phím); **kéo mép** cột trái, cột phải, thư viện, thanh trên (nút to / nhỏ theo) và dải Video để đổi cỡ như thanh tray, cỡ được nhớ, bấm đúp mép về cỡ mặc định (từ 0.20.0-beta.55); nút trên khung (Shift + H): Chọn vật liệu / **Chọn đối tượng** (bấm lên nhóm hoặc component: khung viền, thông tin ở Thuộc tính, nút **Chọn trong SketchUp**; bấm dấu đèn để chỉnh đèn; chọn hai chiều: chọn nhóm, component hay đèn trong SketchUp thì khung render tự chọn theo; **chọn nhiều** như SketchUp từ 0.20.0-beta.42: Ctrl + bấm thêm, Shift + bấm thêm / bớt, Ctrl + Shift + bấm bớt, mỗi đối tượng một khung viền, Chọn trong SketchUp chọn đủ cả danh sách), bảng nổi **Hiển thị** (mức chất lượng **Thấp / Vừa / Cao**), **Điều hướng** (**Tự do / Đi bộ**, Vừa khung, Góc SketchUp) và **Camera**: phối cảnh / **2 điểm tụ** (F8, P), góc nhìn 15–120°, **phơi sáng** ±3 EV, **mặt cắt gần** 0–20 m, tốc độ 1–200, tầm mắt Đi bộ 0,8–2,5 m, tốc độ chuột (nhớ cho lần sau, trừ góc nhìn). Điều hướng như D5 (chuột như D5 từ 0.20.0-beta.46): kéo chuột trái xoay quanh điểm dưới con trỏ (bấm không kéo vẫn là chọn), giữ con lăn kéo để dời, cuộn tiến / lùi về con trỏ (đang giữ W A S D / Q / E thì cuộn đổi tốc độ, từ 0.20.0-beta.47), bấm đúp chuột trái lên vật để phóng tới vật đó, chuột phải nhìn quanh, W A S D Q E di chuyển (Shift nhanh, Space chậm; từ 0.20.0-beta.56 như D5 2.9: Shift gấp 4, Shift + Space gấp 2, Space chậm 4 lần), chuột phải + cuộn đổi tốc độ; phím thêm từ 0.20.0-beta.56: Alt + V đổi Tự do / Đi bộ, Z phóng tới vật đang chọn, I Chọn vật liệu, G Chọn đối tượng, L ẩn / hiện dấu đèn, Alt + L hiện tầm chiếu của đèn (không lọt vào ảnh xuất), F9 ẩn / hiện mọi bảng, F2 bật / tắt xem nhanh (mức Thấp); bảng Camera có **tiêu cự mm** (đổi qua lại với góc nhìn) và **tầm mắt** (nâng hạ máy ảnh, giữ hướng nhìn); bảng Điều hướng có **Khóa điều hướng** (chuột và phím không dời máy ảnh, có nhãn báo trên khung) và **Về góc trước** (tối đa 20 bước); Đi bộ bám sàn, bước lên bậc ≤ 0,4 m, tường chặn. **Sơ đồ lắp ráp** là bố cục cũ (cây, thứ tự lắp, timeline, xuất ảnh / video), không đổi. Cột trái **Góc nhìn**: Scene của SketchUp (bấm để nhảy tới) và góc nhìn tự lưu trong Render (lưu vào model, Ctrl+Z được), mỗi góc có **ảnh thu nhỏ** như D5 (từ 0.20.0-beta.55: tự vẽ từ khung render, bấm tới góc nào thì chụp lại đúng thiết lập góc đó; chỉ trên máy, không lưu vào model); **thiết lập theo Scene** như D5 (từ 0.20.0-beta.51): công tắc **Lưu riêng từng scene** (mặc định) cho mỗi góc nhìn / Scene giữ môi trường, hậu kỳ, phơi sáng, mặt cắt gần riêng (bấm Scene là dùng thiết lập đó, sửa xong bấm **Cập nhật** để lưu, nút nhắc khi chưa lưu, Scene có thiết lập riêng có dấu chấm; **Chép** / **Dán** thiết lập giữa các Scene), tắt thì **Áp cho tất cả** (đổi Scene giữ thiết lập đang dùng); **Bay chuyển cảnh** khi đổi Scene (tắt được); hàng chờ và video dùng thiết lập của từng Scene (video chuyển dần giữa hai Scene). **Vật liệu** (tab Thuộc tính, như D5): bấm lên vật thể để chọn vật liệu, chọn mẫu (Chung, Kính, Kim loại, Nước, Vải, Phát sáng, Lá cây) và chỉnh thông số, gán **ảnh PBR** (màu, Normal, độ nhám, kim loại, AO, phát sáng, độ đục; **Chọn bộ ảnh...** tự nhận ô theo tên file), chỉnh **trải ảnh** (cỡ, xoay, dời; cỡ ô cho mặt không có texture), lưu vào model kể cả ảnh; nút **Ghi vào vật liệu SketchUp** ghi màu và ảnh màu vào chính vật liệu SketchUp; **thư viện vật liệu CC0** (Poly Haven, ambientCG): tìm, bấm Gán để tải bộ ảnh 1K về máy (lần sau lấy từ máy) và gán cho vật liệu đang chọn; **Yêu thích** như D5: bấm ☆ cạnh vật liệu, HDRI hay mô hình để đánh sao, nút **★ Yêu thích** chỉ hiện mục đã đánh sao (lưu trên máy, dùng chung mọi model). Tab **Môi trường**: mặt trời **Theo SketchUp** (ngày giờ trong cửa sổ Shadows) hoặc **Tự chỉnh** tháng, ngày, giờ, độ sáng; tính theo vị trí địa lý của model (Geo-location); màu nắng và ánh sáng nền đổi theo độ cao mặt trời, lặn thì tắt nắng; **bầu trời** Phòng chụp, Trời quang, Chiều tà, U ám hoặc **ảnh HDRI** (file .hdr trên máy hoặc thư viện Poly Haven CC0) làm nền, ánh sáng và phản chiếu, chỉnh độ sáng, xoay; **sương mù** theo tầm nhìn; lưu vào model kể cả ảnh HDRI (Ctrl+Z được). **Đèn** (nút trên thanh, danh sách ở cột trái, sửa ở Thuộc tính): thêm **đèn điểm**, **đèn rọi** (góc chiếu, độ mềm, đổ bóng), **đèn mảng** (đèn hắt, hộp đèn: rộng, cao), **đèn dải** (dải LED hắt trần, hắt tủ: dài) bằng bấm lên một mặt trong khung render, hoặc bằng công cụ **Đặt đèn** ngay trong SketchUp (nút trên toolbar VGD RND, menu, hoặc nút **Đặt trong SketchUp** ở cột trái); chỉnh công suất (lm), nhiệt độ màu (K), bật / tắt, xóa. Đèn là component trong model SketchUp (dời, chép, xóa trong SketchUp được; Ctrl+Z được). Tab **Hiệu ứng**: **che khuất môi trường (AO)** làm tối góc, khe (độ đậm, tầm), **tỏa sáng (bloom)** quanh chỗ rất sáng (độ mạnh, ngưỡng, độ lan), **phản chiếu màn hình (SSR)** trên mặt bóng (độ rõ, tầm, độ dày), **độ sâu trường ảnh (DOF)** ở bảng Camera (khoảng lấy nét, độ nhòe, nút Lấy nét giữa khung), **tối viền** (độ tối, độ lan), **ánh sáng hắt trong phòng** (từ 0.20.0-beta.39, mức Cao, mặc định bật), **phơi sáng** (chung với ô ở bảng Camera, từ 0.20.0-beta.53; **tự phơi sáng** từ 0.20.0-beta.54), **lóa ống kính** khi thấy mặt trời và **lệch màu viền** (từ 0.20.0-beta.54), **chỉnh màu** (tương phản, bão hòa, độ nét; từ 0.20.0-beta.53 như D5 2.9: **vùng sáng**, **vùng tối**, **cân bằng trắng** theo độ K, mặc định 6500 K, và **Tint**) và **khử răng cưa Cao** (SMAA), mặc định tắt hết; lưu vào model cùng môi trường; mức chất lượng Thấp không chạy hậu kỳ. Nút **Ảnh** / **Video** (từ 0.20.0-beta.55 như D5 2.9: thiết lập xuất là tab **Xuất ảnh** / **Xuất video** ở cột phải, khung render không bị che; Video thêm dải góc nhìn có ảnh thu nhỏ dưới khung; bấm lại nút để thoát): **Xuất ảnh...** lưu ảnh PNG hoặc JPG đúng góc nhìn đang thấy, cỡ Full HD, 2K, 4K, 6K, 8K (cạnh dài), tỉ lệ theo khung hoặc 16:9, 3:2, 4:3, 1:1, 9:16 (từ 0.20.0-beta.45 **tỉ lệ riêng từng góc nhìn** như D5: chọn một góc đã lưu hay Scene ở cột trái rồi chọn Tỉ lệ thì tỉ lệ lưu theo góc đó trong model; khung xem hiện **khung tỉ lệ**, phần ngoài tối đi, ảnh và video xuất đúng phần trong khung); ảnh lớn vẽ **từng mảnh rồi ghép**, **khử răng cưa** bằng cộng dồn 1 đến 64 khung lệch nhau (từ 0.20.0-beta.40 mỗi khung nắng lệch nhẹ: viền bóng mềm như thật); **Cách vẽ Path tracing** (từ 0.20.0-beta.41): dò tia sáng dội nhiều lần như thật, 64 đến 1024 mẫu mỗi điểm ảnh, chậm, Hủy được giữa chừng (từ 0.20.0-beta.48 nhanh hơn: chọn Path tracing là dựng sẵn cảnh, model không đổi thì lần xuất sau dùng lại cảnh, mỗi mảnh chỉ chép ảnh lên khung một lần; từ 0.20.0-beta.49 **Dừng sớm**: chia ảnh thành ô 256 điểm, ô nào đã đủ mịn thì thôi dò thêm, mức Tắt / Khi mịn vừa / Khi mịn (mặc định) / Khi rất mịn, số mẫu đã chọn là mức tối đa), **khử nhiễu** Tắt / Nhẹ / Mạnh (từ 0.20.0-beta.44, mặc định Nhẹ: ảnh mịn với ít mẫu hơn, giữ cạnh vật); kèm **ảnh kênh** để hậu kỳ (độ sâu, vùng vật liệu, vùng đối tượng, AO; PNG cạnh ảnh chính); **Xuất video MP4...** cho camera bay lần lượt qua các góc nhìn đã lưu hoặc các Scene SketchUp (720p, 1080p, 4K; 24, 30, 60 khung / giây; 2 đến 12 giây mỗi đoạn, chậm lại ở mỗi góc), mã hóa H.264 ngay trong cửa sổ (SketchUp 2024 trở lên); máy không mã hóa được (SketchUp 2022, 2023, hoặc cỡ / số khung bị từ chối) thì dùng chung ffmpeg đi kèm của video Sơ đồ (bộ cài không lớn thêm); có thanh tiến độ và nút Hủy. Mọi kiểu xuất (ảnh, path tracing, 360°, video, hàng chờ) có **thanh tiến trình** ghi phần trăm, thời gian đã chạy và ước còn lại (từ 0.20.0-beta.48). **Hàng chờ render** (nút bên phải thanh trên, như D5): ở bảng Ảnh / 360° / Video bấm **Thêm vào hàng chờ...**, chọn nơi lưu ngay; mỗi việc giữ góc nhìn, cỡ và thiết lập lúc thêm; **Chạy hàng chờ** xuất lần lượt không hỏi lại, việc lỗi ghi lại rồi chạy tiếp, **Dừng** hủy việc đang chạy (việc sau vẫn chờ); hàng chờ lưu trong model, đóng mở lại cửa sổ (hay lưu file rồi mở lại) vẫn còn, việc đang xuất dở thì thành Chờ, ghi "Chưa xong"; mở file .skp khác khi cửa sổ đang mở thì hàng chờ tự đổi sang hàng chờ của file đó (từ 0.20.0-beta.43; đang xuất thì dừng); khung render bỏ model của file cũ và **chờ bấm Nhập model** mới đọc file mới (từ 0.20.0-beta.52). **Thư viện** mục Mô hình: thư viện mô hình CC0 (Poly Haven), bấm Đặt hoặc kéo thả vào khung; trong SketchUp chỉ là hộp thay thế nhẹ. **Rải trên vùng**: chọn một nhóm có mặt (bãi cỏ, sân) rồi tạo vùng rải, thêm mô hình (cây, cỏ, đá), chỉnh mật độ, cỡ, xoay ngẫu nhiên, đổi kiểu rải; khung render vẽ, SketchUp chỉ lưu thiết lập trong nhóm.
+- **LiveSync (như bộ nút đồng bộ của D5):** toolbar VGD RND có thêm 3 nút (và nút **Đặt đèn** từ 0.20.0-beta.15): **Đồng bộ sang Render** (gửi phần vừa đổi ngay; cửa sổ đang đóng thì mở thẳng vào Render), **LiveSync** (bật / tắt tự cập nhật, mặc định bật) và **Đồng bộ góc nhìn** (khung render đi theo camera SketchUp, mặc định tắt; từ 0.20.0-beta.36 camera gửi ngay, tới 60 lần / giây, trong lúc quay view khung render vẽ nhẹ rồi dừng tay thì vẽ lại đủ chất lượng). Sửa, thêm, xóa, dời, tô vật liệu, đổi màu vật liệu, ẩn tag trong SketchUp thì khoảng 0,4 giây sau khung render cập nhật; chỉ gửi hình đã đổi, vị trí các bản đặt gửi lại mỗi lần, góc nhìn đang xem giữ nguyên. Hai nút LiveSync / Theo góc SketchUp cũng có trong khung render. Đang ở sơ đồ thì không gửi, bật lại Render thì gửi phần đã đổi.
 - **Lưu trong model:** thứ tự lắp, segment, scene, shot, clip, môi trường lưu thành thuộc tính của model, chỉ ghi khi bấm Lưu; đóng hộp thoại khi còn thay đổi thì được hỏi lưu.
 
 ## Cách dùng
@@ -48,7 +48,7 @@ Plugin SketchUp **render thời gian thực** (three.js, theo hướng D5 Render
 - Số nhãn hiện trên cây và trên mô hình, khớp nhau. Mỗi nhóm có hình học một nhãn, đặt trên cấu kiện đầu tiên của nhóm. Công tắc **Số** và kiểu hiển thị (chấm số, số. tên, nhãn có đường dẫn) ở góc trên trái khung 3D, áp dụng cả cho ảnh và video xuất.
 - Khi bấm tên hoặc trỏ vào một dòng trong cây, các cấu kiện thuộc dòng đó được tô màu cam.
 - Không giới hạn số tam giác: đọc hết mọi cấu kiện đang thấy (model rất lớn mở chậm hơn). Model trên 20.000 tam giác được gửi sang hộp thoại nhiều đợt.
-- Thư viện three.js r187 (MIT) nằm trong `runtime/vgd_render/vendor/three.bundle.js` (gom và dịch cho Chromium 88 bằng `dev/three_bundle/`), không cần mạng.
+- Thư viện three.js r187 (MIT), kèm three-gpu-pathtracer 0.0.28 và three-mesh-bvh 0.9.18 (MIT, path tracing khi xuất ảnh, từ 0.20.0-beta.41), nằm trong `runtime/vgd_render/vendor/three.bundle.js` (gom và dịch cho Chromium 88 bằng `dev/three_bundle/`), không cần mạng.
 
 ## Quy tắc gom và thứ tự (giả định cần xác nhận)
 
@@ -86,6 +86,7 @@ ruby dev/test_light_tool.rb
 ruby dev/test_render_output.rb
 ruby dev/test_render_assets.rb
 ruby dev/test_render_scatter.rb
+ruby dev/test_render_favorites.rb
 node dev/test_anim.cjs
 node dev/test_shots.cjs
 node dev/test_scenes.cjs
@@ -109,6 +110,252 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 <details>
 <summary>Xem lịch sử</summary>
+
+**0.20.0-beta.57 (giao diện theo D5 2.9, cách A).** Thay đổi so với 0.20.0-beta.56. Chỉ sửa giao diện, không thêm tính năng.
+
+- Nút **360°** riêng trên thanh trên (giữa Ảnh và Video) như D5: tab **Xuất 360°** ở cột phải chỉ có Cỡ ảnh, Định dạng và thẻ 360°; tab Xuất ảnh không còn thẻ 360°.
+- Cột trái chia hai tab **Scene** / **Đối tượng** (đèn, vùng rải), nhớ tab đang mở. Công tắc Lưu riêng từng Scene và Bay giữa các Scene gói vào nút **Thiết lập** cạnh chữ Scene.
+- Tab **Hiệu ứng** xếp như D5: Phơi sáng, Chỉnh màu, Bloom, Lóa ống kính, Tối viền, Lệch màu viền, rồi nhóm **Nâng cao** (AO, ánh sáng hắt trong phòng, phản chiếu SSR, khử răng cưa SMAA). Nút gạt bật / tắt nằm ở dòng tiêu đề mỗi nhóm; bấm tiêu đề để gập / mở (nhớ cho lần sau); nhóm đang tắt thì gập sẵn, bật lên thì tự mở.
+- Tab **Thuộc tính** chỉ hiện khi đang chọn vật liệu, đèn, vùng rải hay đối tượng; bỏ chọn thì ẩn và về tab trước đó. Danh sách vật liệu nay mở bằng cách bấm lên một vật thể.
+- **Dòng gợi ý phím** mờ ở đáy khung render (chuột, phím bay; đổi theo khi Đi bộ hay đang đặt đèn / mô hình), tắt / bật ở **Menu > Gợi ý phím**; không có trong ảnh xuất.
+- Sửa chú thích các nút Ảnh, Video, Hàng chờ cho đúng chỗ mới (tab Xuất ở cột phải).
+
+**0.20.0-beta.56 (phím còn lại theo D5 2.9, tiêu cự, tầm mắt, khóa điều hướng). Hết đợt A.** Thay đổi so với 0.20.0-beta.55.
+
+- **Tốc độ đi** như D5 2.9: Shift gấp 4, Shift + Space gấp 2, Space chậm 4 lần.
+- **Phím mới**: Alt + V đổi Tự do / Đi bộ; Z phóng tới vật đang chọn (hoặc đèn đang chọn); I Chọn vật liệu; G Chọn đối tượng; L ẩn / hiện dấu đèn; Alt + L hiện tầm chiếu của đèn (khung lưới, không lọt vào ảnh xuất); F9 ẩn / hiện mọi bảng (khung render rộng ra); F2 bật / tắt xem nhanh (mức Thấp, bấm lại về mức cũ).
+- **Bảng Camera**: ô **Tiêu cự** (mm, theo khung 24 mm cao) đổi qua lại với góc nhìn; ô **Tầm mắt** (m, tính từ đáy model) nâng hạ máy ảnh, giữ hướng nhìn.
+- **Bảng Điều hướng**: **Khóa điều hướng** (chuột, cuộn và phím không dời máy ảnh; khung có nhãn "Đang khóa điều hướng"; nút trên bảng và nhảy Scene vẫn được) và **Về góc trước** (sau Vừa khung, Góc SketchUp, nhảy Scene, phóng tới vật, đổi tầm mắt; tối đa 20 bước).
+- Sửa **Tự phơi sáng** (từ 0.20.0-beta.54): ô Phơi sáng là mức bù thêm, trước đây tự phơi sáng kéo ngược mức bù đó về giữa.
+- Sửa: khung render đổi cỡ trong lúc đang xuất (hay khi bật / tắt dải Video) thì tính lại tỉ lệ máy ảnh ngay khi xuất xong; trước đây có lúc giữ tỉ lệ cũ, hình bị kéo dãn đến khi đổi cỡ cửa sổ.
+
+**0.20.0-beta.55 (xuất ảnh / video gọn như D5, kéo cỡ các thanh, ảnh thu nhỏ).** Thay đổi so với 0.20.0-beta.54.
+
+- **Xuất ảnh / video** không còn là bảng đẩy lên che khung render: bấm **Ảnh** hay **Video** thì cột phải có tab **Xuất ảnh** / **Xuất video** (các thẻ xếp dọc), khung render giữ nguyên cỡ. Cột phải đang ẩn thì tự hiện, thoát chế độ thì ẩn lại. Vẫn sang tab Môi trường, Hiệu ứng chỉnh được rồi quay lại tab Xuất.
+- **Video**: dải góc nhìn camera bay qua nằm dưới khung render, mỗi góc một ảnh thu nhỏ, bấm để nhảy tới.
+- **Kéo đổi cỡ** như thanh tray: mép cột trái (160 đến 480 px), cột phải (220 đến 520 px), thư viện (240 đến 600 px), thanh trên (30 đến 64 px, nút chữ to theo) và dải Video (64 đến 260 px). Khung render luôn còn ít nhất 320 px. Cỡ được nhớ cho lần sau, bấm đúp lên mép thì về mặc định.
+- **Ảnh thu nhỏ** cho góc nhìn đã lưu và Scene SketchUp (như D5): tự vẽ ngầm từng ảnh khi khung rảnh; bấm một góc thì tới nơi chụp lại khung đang xem (đủ hậu kỳ, thiết lập của Scene đó). Scene không lưu camera là ô trống. Ảnh chỉ giữ trên máy trong lúc mở cửa sổ, không ghi vào model; đọc model mới thì vẽ lại.
+
+**0.20.0-beta.54 (bảng Hiệu ứng theo D5 2.9, phần 2).** Thay đổi so với 0.20.0-beta.53.
+
+- **Tự phơi sáng** (công tắc ở thẻ Phơi sáng, mặc định tắt): tự chỉnh độ sáng theo cảnh, chỗ tối sáng lên, chỗ chói dịu xuống, trong khoảng ±5 EV; ô Phơi sáng thành mức bù thêm. Khi xuất, cả ảnh (mọi mảnh) và cả video dùng một mức đo lúc bắt đầu.
+- **Lóa ống kính** (mặc định tắt, độ mạnh 0 đến 2): quầng sáng, vệt ngang và các vòng mờ khi mặt trời nằm trong khung. Chỉ có khi bầu trời là Trời quang hoặc Chiều tà, mặt trời trên chân trời và không bị vật che (che một phần thì lóa yếu đi). Hình lóa do VGD tự vẽ.
+- **Lệch màu viền** (mặc định tắt, độ mạnh 0 đến 10): viền đỏ / xanh ở mép ảnh như ống kính thật, giữa ảnh không đổi.
+- Ba thiết lập lưu cùng môi trường, theo từng Scene như các hiệu ứng khác.
+
+**0.20.0-beta.53 (bảng Hiệu ứng theo D5 2.9, phần 1).** Thay đổi so với 0.20.0-beta.52.
+
+- **Phơi sáng** có thêm ô ở đầu tab **Hiệu ứng** như D5; ô ở bảng Camera giữ làm lối tắt, hai ô là một giá trị.
+- **Chỉnh màu** thêm **Vùng sáng** (âm: kéo lại chi tiết chỗ cháy sáng) và **Vùng tối** (dương: tối sâu hơn; âm: thấy chi tiết chỗ tối nhưng ngả xám).
+- **Cân bằng trắng** theo độ K (2000 đến 12.000 K, mặc định 6500 K là giữ nguyên; cao hơn thì ảnh ấm hơn, thấp hơn thì lạnh hơn) và **Tint** (dương ngả hồng tím, âm ngả xanh lá) thay ô **Nhiệt độ màu** -1 đến 1. Model và Scene đã lưu nhiệt độ cũ tự đổi sang độ K có màu gần như cũ (ví dụ 0,5 thành 7450 K). Nút **Về mặc định** đưa về 6500 K, còn lại 0.
+- Tự phơi sáng, lóa ống kính, lệch màu viền để bản sau.
+
+**0.20.0-beta.52 (mở file khác khi đang Render: chờ bấm Nhập model).** Thay đổi so với 0.20.0-beta.51.
+
+- Đang mở cửa sổ VGD Render mà mở file .skp khác (hay tạo file mới) thì khung render **không tự đọc** file mới nữa: bỏ model, đèn, vùng rải, đối tượng đang chọn của file cũ, hiện màn chờ "SketchUp vừa mở file khác" với nút **Nhập model**. Bấm Nhập model (hay Đồng bộ trên toolbar) mới đọc. File nặng không bị đọc khi chưa muốn.
+- Góc nhìn, Môi trường, Vật liệu chuyển ngay sang của file mới (sửa tiếp không ghi thiết lập file cũ vào file mới). LiveSync không tự đọc trong lúc chờ.
+- Đang ở Sơ đồ lắp ráp mà mở file khác: bật lại Render thì tự đọc file mới như lần mở đầu (như trước).
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+
+**0.20.0-beta.51 (thiết lập theo Scene như D5: Lưu riêng từng scene / Áp cho tất cả, Cập nhật, Chép / Dán, bay chuyển cảnh).** Thay đổi so với 0.20.0-beta.50.
+
+- Cột trái Góc nhìn có thẻ **Thiết lập theo Scene**. **Lưu riêng từng scene** (mặc định): mỗi góc nhìn đã lưu và mỗi Scene SketchUp giữ môi trường (mặt trời, bầu trời, HDRI, sương), hậu kỳ (Hiệu ứng), phơi sáng và mặt cắt gần riêng. Bấm Scene là khung render dùng thiết lập của Scene đó (chỉ xem, không ghi model); sửa môi trường thì bấm **Cập nhật** ở Scene để lưu vào Scene (nút đổi màu nhắc khi thiết lập đang dùng khác bản đã lưu). Scene có thiết lập riêng có dấu chấm trước tên. Tắt công tắc là **Áp cho tất cả**: đổi Scene giữ thiết lập đang dùng. Cách lưu ghi trong model.
+- **Chép** / **Dán**: chép thiết lập của một Scene rồi dán sang Scene khác (giữ camera của Scene nhận).
+- Scene SketchUp: thiết lập lưu trong thuộc tính của chính Scene đó (không đổi camera, tag hay thứ gì khác của Scene). Ctrl+Z trong SketchUp hoàn tác được.
+- **Bay chuyển cảnh**: đổi Scene thì máy ảnh bay dần khoảng 1 giây tới góc mới; bấm W A S D Q E, chuột hoặc lăn chuột để dừng; tắt bằng công tắc (nhớ trên máy).
+- Hàng chờ: việc thêm khi Lưu riêng từng scene giữ thiết lập lúc thêm, chạy thì xuất bằng thiết lập đó rồi trả lại thiết lập đang dùng. Video qua các Scene có thiết lập riêng thì chuyển dần giữa hai Scene (số đi dần; kiểu trời, ảnh HDRI, tháng, ngày đổi ở giữa đoạn). Ảnh HDRI các Scene dùng được giữ trong model và nạp trước khi xuất.
+- Model cũ chưa có thiết lập theo Scene: dùng thiết lập chung như trước, không đổi gì.
+- Chưa xác minh trong SketchUp thật (ghi thuộc tính Scene, Ctrl+Z); test giao diện chỉ chạy trên CI.
+
+**0.20.0-beta.50 (màn chờ khi đọc model: logo VGD, thanh tiến trình, nút Hủy).** Thay đổi so với 0.20.0-beta.49.
+
+- Bật Render (hay Nhập model, Đồng bộ, đổi file) đọc model **từng lượt ngắn** (0,05 giây) thay vì đọc một mạch: SketchUp không đứng hình suốt lần đọc, khung render hiện **màn chờ** có logo VGD, thanh tiến trình (đọc, nhận, dựng khung), phần trăm, thời gian đã chạy và còn khoảng bao lâu.
+- Nút **Hủy** trên màn chờ: dừng đọc, bỏ hết phần đã đọc, model SketchUp không đổi gì; khung render giữ model đang xem (lần đầu thì hiện nút **Đọc lại model**). Sau Hủy, LiveSync không tự đọc lại cả file khi sửa model: bấm **Nhập model** hay **Đồng bộ** để đọc lại.
+- Cập nhật LiveSync nhỏ vẫn chỉ hiện chữ "Đang cập nhật"; đọc lâu quá nửa giây mới hiện màn chờ để hủy được.
+- Model đọc ra giống hệt trước (GLB giống từng byte). Số đo (máy CI / máy ảo, model giả lập 156 nghìn tam giác): xem bàn giao `HANDOFF_261215_beta50.md`.
+- Chưa xác minh trong SketchUp thật (thời gian giữa các lượt hẹn giờ của SketchUp chỉ đo được trên máy thật); test giao diện chỉ chạy trên CI.
+
+**0.20.0-beta.49 (path tracing dừng sớm khi đủ mịn).** Thay đổi so với 0.20.0-beta.48.
+
+- **Dừng sớm** (ô mới trong bảng xuất, chỉ với Path tracing): chia ảnh thành ô 256 điểm, mỗi ô đo độ hạt ở 8, 16, 32... mẫu (so với ảnh ở mốc trước), ô đủ mịn thì thôi dò; trời, tường trơn xong sớm, góc tối dò tới số mẫu tối đa. Các ô ghép vào một ảnh rồi mới khử nhiễu cả mảnh, không lộ đường chia ô. Mức: Tắt (dò đủ như trước), Khi mịn vừa (nhanh), Khi mịn (mặc định), Khi rất mịn. Số mẫu đã chọn thành số mẫu tối đa.
+- Thanh tiến trình tính theo ô và số mẫu ước cần, không chạy lùi.
+- Số lần dội tia giữ 6: đo giảm còn 3 chỉ nhanh khoảng 3%, không đáng mất ánh sáng hắt; thư viện đã có sẵn cắt tia ngẫu nhiên (russian roulette).
+- Số đo trên máy CI (card đồ họa giả lập bằng CPU, chỉ để so tương đối): xem bàn giao `HANDOFF_261215_beta49.md`.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_output.cjs` (mốc đo, độ hạt theo ô, số mẫu ước cần, tiến độ theo ô), `dev/test_render_ui.cjs` (ô Dừng sớm, ngưỡng dễ dừng ở 8 mẫu, ngưỡng không tới được thì dò đủ, Tắt như trước, đo trước / sau, đường chia ô, thanh không lùi, đo số lần dội).
+
+**0.20.0-beta.48 (thanh tiến trình, path tracing nhanh hơn).** Thay đổi so với 0.20.0-beta.47.
+
+- **Thanh tiến trình khi xuất** (anh yêu cầu): mọi kiểu xuất (ảnh thường, path tracing, 360°, video, ghép MP4, ghi file, hàng chờ) có thanh chạy tới và dòng "25% · đã chạy 0:10 · còn khoảng 0:30"; dòng này cũng hiện cạnh trạng thái Hàng chờ. Nút Hủy như cũ.
+- **Path tracing nhanh hơn:** mỗi mảnh chỉ chép ảnh lên khung vẽ một lần (trước chép sau mỗi lượt vẽ); gom nhiều lượt vẽ rồi mới chờ card đồ họa một lần; giữ cảnh và BVH giữa các lần xuất khi model không đổi; chọn Path tracing là dựng sẵn cảnh và dịch shader trước, lần xuất đầu không phải chờ.
+- Số đo trên máy CI (card đồ họa giả lập bằng CPU, chỉ để so tương đối): xem bàn giao `HANDOFF_261215_beta48.md`.
+- Chưa làm: dừng sớm khi ảnh đã đủ mịn.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_output.cjs` (phần trăm theo diện tích, ước còn lại, dòng tiến trình, cỡ lô vẽ), `dev/test_render_ui.cjs` (thanh tiến trình chạy tới rồi Hủy, dùng lại cảnh, dời model thì dựng lại, dựng sẵn khi chọn Path tracing, đo từng khâu, so cách cũ và cách mới).
+
+**0.20.0-beta.47 (cuộn chuột như D5).** Thay đổi so với 0.20.0-beta.46.
+
+- **Bỏ Alt + cuộn đổi góc mở** (anh chốt): Alt + cuộn giờ như cuộn thường (tiến / lùi về con trỏ). Góc mở chỉnh ở ô FOV bảng Camera. Hết rủi ro phím Alt gọi menu SketchUp.
+- **Cuộn trong lúc giữ W A S D / Q / E**: đổi tốc độ như D5 (cuộn lên nhanh hơn, xuống chậm hơn), hiện số tốc độ giữa khung, camera không tiến lùi theo cuộn. Giữ chuột phải + cuộn vẫn đổi tốc độ như cũ.
+- Bảng "Phím và chuột", chú thích khung render và ô Tốc độ ghi lại cho đúng.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_ui.cjs` (Alt + cuộn không đổi góc mở, giữ W + lăn tăng tốc độ, giữ Q + lăn giảm tốc độ).
+
+**0.20.0-beta.46 (chuột như D5).** Thay đổi so với 0.20.0-beta.45.
+
+- **Kéo chuột trái**: xoay quanh điểm dưới con trỏ (trước là chuột giữa). Bấm chuột trái không kéo (nhích dưới 5 điểm ảnh) vẫn là chọn vật liệu / đối tượng như cũ.
+- **Giữ con lăn kéo**: dời camera, giữ hướng nhìn (trước là Shift + chuột giữa; chuột giữa giờ không còn xoay).
+- **Alt + cuộn**: phóng to / thu nhỏ bằng góc mở (mỗi nấc gấp 1,1 lần, trong 15–120°), camera đứng yên. Cuộn thường vẫn tiến / lùi về phía con trỏ.
+- **Bấm đúp chuột trái lên vật**: camera giữ hướng nhìn, tới vừa đủ gần để cả nhóm / component ngoài cùng đó (mặt rời: phần hình bấm trúng; vùng rải: cả vùng) nằm gọn giữa khung. Bấm đúp chỗ trống không làm gì; đang Đi bộ, đang đặt đèn hay đặt mô hình thì không phóng.
+- Dấu "Tốc độ" giữa khung chỉ hiện khi tốc độ thật sự đổi (trước đây đổi góc mở, phơi sáng... cũng hiện).
+- Không đổi: chuột phải nhìn quanh, chuột phải + cuộn đổi tốc độ, W A S D, Q xuống / E lên, Shift nhanh, Space chậm, F8 / P. Chế độ Sơ đồ lắp ráp giữ cách điều khiển cũ (giống SketchUp).
+- Chưa xác minh trong SketchUp thật (nhất là Alt + cuộn trong cửa sổ HtmlDialog trên Windows); test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_ui.cjs` (kéo trái xoay, nhích nhẹ không xoay, con lăn dời giữ hướng, Alt + cuộn đổi góc mở, bấm đúp vừa khung đối tượng, bấm đúp chỗ trống đứng yên).
+
+**0.20.0-beta.45 (tỉ lệ khung hình theo từng góc nhìn, như D5).** Thay đổi so với 0.20.0-beta.44.
+
+- Bấm một góc nhìn đã lưu hay một Scene SketchUp ở cột trái: góc đó được **chọn** (tô đậm), giữ nguyên khi xoay, dời máy ảnh để canh lại (vào Scene canh camera rồi xuất). Ô **Tỉ lệ** của bảng Ảnh lúc đó lưu theo góc nhìn này, dòng dưới ghi tên góc; chọn góc khác thì ô Tỉ lệ đổi theo tỉ lệ của góc đó. Nút **Bỏ chọn góc nhìn** về lại tỉ lệ chung (như cũ, nhớ trên máy).
+- Lưu trong model, Ctrl+Z được: góc nhìn đã lưu giữ tỉ lệ cùng góc nhìn; Scene SketchUp giữ trong thuộc tính của chính Scene (không đổi camera hay nội dung Scene; đổi tên Scene vẫn giữ). Góc chưa đặt tỉ lệ thì dùng tỉ lệ chung.
+- Khung xem hiện **khung tỉ lệ** (viền màu nhấn, phần ngoài tối đi) khi tỉ lệ khác khung xem; ảnh, ảnh kênh, path tracing và video xuất đúng phần trong khung. Thay đổi so với trước: tỉ lệ rộng hơn khung xem (ví dụ 16:9 khi khung gần vuông) trước đây ảnh xuất thấy rộng hơn khung xem hai bên, nay lấy cả bề ngang khung xem và cắt trên dưới như khung hiện ra. Tỉ lệ hẹp hơn khung xem (cắt hai bên) như cũ.
+- Video dùng tỉ lệ của góc đang chọn lúc bấm xuất (cả đoạn một tỉ lệ). Ảnh 360° không đổi.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_views.cjs` / `.rb` (giữ, bỏ, đặt tỉ lệ; tỉ lệ Scene ghi trong một thao tác, từ chối Scene đã đổi), `dev/test_render_output.cjs` (khung tỉ lệ cắt hai bên / trên dưới), `dev/test_render_ui.cjs` (chọn góc, lưu theo góc / Scene, khung trên khung xem, ảnh xuất đúng khung, Bỏ chọn, góc bị xóa).
+
+**0.20.0-beta.44 (khử nhiễu path tracing).** Thay đổi so với 0.20.0-beta.43.
+
+- Bảng **Ảnh**, Cách vẽ Path tracing: thêm ô **Khử nhiễu** Tắt / Nhẹ / Mạnh (mặc định Nhẹ). Sau khi dò đủ số mẫu, mỗi mảnh được làm mịn hạt nhiễu nhưng giữ cạnh vật, đường nét: chỉ trộn các điểm cùng mặt (hướng mặt), cùng độ sâu và màu gần nhau. Nhẹ giữ chi tiết (3 lượt lọc), Mạnh mịn hơn với ít mẫu (5 lượt lọc). Ví dụ 64 mẫu + Mạnh thường đủ mịn thay cho 256 mẫu.
+- Cách vẽ Thường và khung xem (mức Thấp / Vừa / Cao) không đổi, vẫn nhanh như cũ. Ảnh kênh không khử nhiễu.
+- Ảnh lớn hơn 2048 điểm ảnh vẽ từng mảnh, khử nhiễu từng mảnh: có thể thấy rất mờ đường nối giữa hai mảnh ở chỗ nhiều nhiễu (mức Mạnh, ít mẫu).
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI (card đồ họa giả bằng CPU).
+- Test: `dev/test_render_output.cjs` (mức khử nhiễu, các lượt lọc), `dev/test_render_ui.cjs` (ô Khử nhiễu khóa khi vẽ Thường, lưu lựa chọn; cùng cảnh 2 mẫu thì Mạnh mịn hơn hẳn Tắt mà độ sáng giữ nguyên; xuất ảnh ghi số lượt lọc).
+
+**0.20.0-beta.43 (hàng chờ theo file đang mở).** Thay đổi so với 0.20.0-beta.42.
+
+- Mở, tạo mới hay chuyển sang file .skp khác khi cửa sổ VGD Render đang mở: **Hàng chờ** tự đổi sang hàng chờ đã lưu trong file đó (file chưa có thì rỗng), khung báo trên dòng thông báo. Trước đây hàng chờ của file cũ vẫn nằm đó và có thể bị ghi nhầm vào file mới.
+- Đang xuất ảnh / video hay đang chạy hàng chờ mà mở file khác thì dừng việc đang xuất (bỏ file dở); thay đổi hàng chờ chưa kịp ghi của file cũ thì bỏ, không ghi vào file mới.
+- Đang ở chế độ Render thì đọc lại cả model mới (góc nhìn, môi trường, vật liệu theo file mới); đang ở Sơ đồ lắp ráp thì đọc lại khi bấm sang Render.
+- **Yêu thích** (thư viện) vẫn lưu theo máy, dùng chung mọi file như trước (không đổi).
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_queue.rb` (theo dõi mở / tạo / chuyển file, gom nhiều lần báo, không ghi hàng chờ cũ vào file mới, đọc lại model khi ở Render, bật Render sau khi đổi file), `dev/test_reload.rb` (tải lại nhiều lần chỉ một observer), `dev/test_render_ui.cjs` (thay hàng chờ, không gửi lưu hàng chờ cũ, dừng hàng chờ đang chạy, file chưa có hàng chờ).
+
+**0.20.0-beta.42 (chọn nhiều đối tượng).** Thay đổi so với 0.20.0-beta.41.
+
+- **Chọn đối tượng** chọn được nhiều nhóm / component cùng lúc, cùng phím như SketchUp: **Ctrl + bấm** thêm, **Shift + bấm** thêm hoặc bớt, **Ctrl + Shift + bấm** bớt; bấm thường thì chỉ còn cái vừa bấm. Mỗi đối tượng đang chọn có một khung viền; tab Thuộc tính ghi số đang chọn và hiện thông tin của đối tượng bấm sau cùng.
+- **Chọn trong SketchUp** chọn đủ cả danh sách (cái nào đã bị xóa trong model thì bỏ qua và báo số thiếu).
+- Chọn hai chiều cả danh sách: chọn nhiều nhóm / component trong SketchUp (kéo khung, Ctrl + bấm) thì khung render chọn theo; mặt rời lẫn trong phần chọn bỏ qua; đèn lẫn trong nhiều thứ thì không chọn đèn. Trước đây chọn nhiều trong SketchUp thì khung render bỏ chọn.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_objects.rb` (danh sách đang chọn, chọn nhiều trong SketchUp, thiếu đối tượng, danh sách hỏng hoặc quá dài), `dev/test_render_ui.cjs` (Ctrl / Shift / Ctrl + Shift + bấm, khung viền, gửi cả danh sách, nhận danh sách từ SketchUp, xuất ảnh không lọt khung viền).
+
+**0.20.0-beta.41 (path tracing khi xuất ảnh).** Thay đổi so với 0.20.0-beta.40.
+
+- Bảng **Ảnh** có ô **Cách vẽ**: **Thường** (như cũ) hoặc **Path tracing** (dò tia sáng dội nhiều lần như thật: bóng, phản chiếu, ánh sáng hắt đều do tia tính, đẹp nhất nhưng chậm). Ô **Số mẫu** 64, 128, 256 (mặc định), 512, 1024 mẫu mỗi điểm ảnh: nhiều thì ít hạt hơn, lâu hơn. Khung xem vẫn vẽ thường, chỉ ảnh xuất (và việc ảnh trong Hàng chờ) dùng path tracing.
+- Vẽ từng phần nhỏ (tối đa 512 điểm ảnh), mỗi lượt khoảng 0,06 giây rồi nhường, nên chữ tiến độ ("Path tracing: mảnh, mẫu") và nút **Hủy** vẫn chạy, SketchUp không bị treo. Lúc đầu dựng cảnh (cây tìm tia) có thể mất vài giây với model lớn.
+- Giới hạn: không kèm hậu kỳ (AO, tỏa sáng, DOF, tối viền, chỉnh màu); ánh sáng nền của bầu trời lấy từ môi trường (bầu trời, HDRI, Phòng chụp); mô hình rải tách từng cái nên vùng rải rất dày làm lâu thêm; ảnh kênh vẫn vẽ thường.
+- Đo trên CI (Chromium vẽ bằng CPU, không card đồ họa): dựng cảnh model mẫu 0,2 giây; lần đầu dịch shader path tracing khoảng 50 giây (chỉ một lần mỗi lần mở cửa sổ), sau đó 1 mẫu ảnh 192 × 102 mất 0,1 giây. Máy có card đồ họa nhanh hơn nhiều, nhưng lần đầu vẫn có thể chờ vài giây ở chữ "đang dịch shader".
+- Thư viện: three-gpu-pathtracer 0.0.28 (bản WebGL cuối cùng; từ 0.0.29 chỉ còn WebGPU, SketchUp không có) và three-mesh-bvh 0.9.18, đều MIT, gom vào `vendor/three.bundle.js` (thêm khoảng 210 KB), giấy phép ở `vendor/PATHTRACER_LICENSE.txt`.
+- Chưa xác minh trong SketchUp thật (tốc độ tùy card đồ họa); test giao diện chỉ chạy trên CI (Chromium vẽ bằng CPU, nên test xuất ảnh thu nhỏ cạnh dài 192).
+- Test: `dev/test_render_output.cjs` (cách vẽ, số mẫu, chia phần nhỏ), `dev/test_render_ui.cjs` (mặc định Thường, khóa / mở Số mẫu, vẽ thử ra hình đủ mẫu, xuất 1 mẫu đủ cỡ, giao diện vẫn trả lời khi đang vẽ, Hủy giữa chừng trả máy ảnh và dấu đèn như cũ).
+
+**0.20.0-beta.40 (ảnh xuất mịn hơn).** Thay đổi so với 0.20.0-beta.39.
+
+- **Khử răng cưa** thêm 32 và 64 khung cộng dồn. Khi cộng dồn từ 4 khung trở lên, mỗi khung hướng nắng lệch nhẹ (rải đều trong đĩa nhỏ khoảng 0,6°): cộng lại thì viền bóng mặt trời mềm dần ra xa chân vật như bóng thật, không còn một nấc nhòe đều. Khung xem không đổi (vẫn nhanh), xong mỗi mảnh hướng nắng trả lại như cũ.
+- Đo trên CI (ảnh nhỏ, Chromium vẽ bằng CPU): 1 khung 221 ms, 4 khung 714 ms.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_output.cjs` (số khung, điểm lệch nắng đều và trong đĩa), `dev/test_render_ui.cjs` (4 khung có 4 hướng nắng, nắng trả lại, bóng vẫn trong khung bóng, có 32 / 64).
+
+**0.20.0-beta.39 (ánh sáng hắt trong phòng, AO kỹ hơn).** Thay đổi so với 0.20.0-beta.38.
+
+- Tab **Hiệu ứng** có **Ánh sáng hắt trong phòng** (mặc định bật, độ mạnh 0 đến 2): ở mức Cao, ánh sáng môi trường lấy từ ảnh chụp cảnh quanh máy ảnh (của phản chiếu beta.38), nên tường sáng, sàn màu hắt lên đồ vật như ánh sáng dội một lần; trong phòng kín không còn sáng đều như ngoài trời. Chụp lại khi máy ảnh dừng ở chỗ mới. Mức Vừa / Thấp dùng môi trường như cũ. Lưu vào model cùng môi trường.
+- **AO** ở mức Cao lấy 32 mẫu (trước 16) cho cả che khuất và khử nhiễu: góc khe mịn hơn, ít lấm tấm; Vừa giữ 16.
+- Giới hạn: ánh sáng hắt lấy theo vị trí máy ảnh (vật ở xa máy ảnh nhận ánh sáng như ở chỗ máy ảnh). Trên model mẫu ngoài trời độ sáng trung bình gần như không đổi (167,0 bật / 167,2 tắt trên thang 255); khác biệt rõ ở phòng kín, chưa đo được trên CI.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_env.cjs`, `dev/test_render_env.rb` (giới hạn độ mạnh, mặc định, số lạ), `dev/test_render_views.cjs` (số mẫu AO theo mức), `dev/test_render_ui.cjs` (bật / tắt, độ mạnh, chỉ ở Cao, ảnh chụp không tự soi chính nó, AO 32 / 16 mẫu).
+
+**0.20.0-beta.38 (phản chiếu đúng cảnh xung quanh).** Thay đổi so với 0.20.0-beta.37.
+
+- Mức **Cao**: khi máy ảnh dừng 0,3 giây, chụp cảnh 6 hướng tại vị trí máy ảnh (256 điểm ảnh mỗi hướng), vật liệu bóng (nhám dưới 0,5) và kim loại phản chiếu ảnh chụp đó: thấy đồ đạc, tường, cửa sổ thay vì chỉ bầu trời. Đang quay view thì không chụp (không chậm); dời quá 5 cm mới chụp lại. Ảnh chụp không có dấu đèn hay khung chọn. Ảnh xuất chụp lại đúng chỗ đang xem. Mức Vừa / Thấp như cũ.
+- Đo trên CI: một lần chụp 1 đến 4 ms.
+- Giới hạn: phản chiếu theo vị trí máy ảnh nên mặt bóng ở xa máy ảnh phản chiếu hơi lệch; video và 360° dùng ảnh chụp ở góc đầu.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_ui.cjs` (chụp khi dừng, không chụp khi quay, đúng chỗ máy ảnh, không có dấu đèn, xuống Vừa trả vật liệu ngay).
+
+**0.20.0-beta.37 (bóng đổ mềm và rõ hơn).** Thay đổi so với 0.20.0-beta.36.
+
+- Khung bóng mặt trời nay ôm sát hộp bao model nhìn theo tia nắng (trước là quả cầu bao quanh model, rộng hơn nhiều). Cùng bản đồ bóng 4096 mà mỗi điểm ảnh bóng nhỏ hơn, nên cạnh bóng rõ hơn và bóng sát chân đồ vật hơn (độ lệch chống sọc bóng tính theo cỡ điểm ảnh bóng). Trên model mẫu khung bóng còn 63% diện tích so với trước.
+- Độ mềm viền bóng tính theo mét (kiểu trời quyết định: nắng khoảng 2 cm, u ám khoảng 10 cm) rồi đổi ra điểm ảnh, nên model lớn nhỏ đều mềm như nhau (trước cố định 2 điểm ảnh: model lớn bóng nhòe, model nhỏ bóng sắc cạnh).
+- Mức **Cao** lọc viền bóng 16 điểm thay 5 (viền mịn, không lấm tấm), nhòe tối đa 8 điểm ảnh; mức **Vừa** giữ 5 điểm như cũ, tối đa 3 điểm ảnh (giữ nhanh); mức Thấp vẫn tắt bóng. Bóng đèn rọi không đổi.
+- Cách làm: sửa đoạn lọc bóng PCF trong shader của three.js r187 lúc dựng khung render (chỉ áp cho bản đồ bóng 4096); three.js đổi khác thì để nguyên như cũ.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_views.cjs` (độ nhòe theo mét, số lạ), `dev/test_render_ui.cjs` (16 / 5 điểm, khung bóng chứa đủ model, nhỏ hơn cầu bao, độ nhòe theo mức, vẽ được).
+
+**0.20.0-beta.36 (quay view mượt khi đồng bộ góc nhìn).** Thay đổi so với 0.20.0-beta.35.
+
+- Sửa lỗi quay view trong SketchUp khi bật **Đồng bộ góc nhìn** thì khung render rất lag. Ba nguyên nhân: mỗi lần đổi camera đều chờ 0,1 giây mới gửi (trễ, tối đa 10 lần / giây, khung render nhảy từng nấc); gửi cả khi camera không đổi; khung render vẽ đủ chất lượng (hậu kỳ AO, bóng) mỗi lần nhận camera.
+- Nay camera gửi ngay khi đổi, tối đa 60 lần / giây (dồn dập thì gửi camera mới nhất ở cuối nhịp), không gửi lại camera trùng. Trong lúc quay, khung render vẽ nhẹ: bỏ hậu kỳ, không vẽ lại bản đồ bóng (bóng mặt trời không đổi theo camera nên vẫn đúng); dừng tay 0,25 giây thì vẽ lại một lần đủ chất lượng. Ảnh xuất, video, 360° không bị ảnh hưởng.
+- Đo trên CI (Chromium vẽ bằng CPU, không card đồ họa, chất lượng Cao, bật AO), 30 khung camera liên tiếp: vẽ đủ như bản cũ 859 ms / khung, vẽ nhẹ 81 ms / khung, nhanh hơn khoảng 10 lần. Phía SketchUp: camera tới sớm hơn tối đa 0,1 giây và dày gấp 6 lần (60 thay vì 10 lần / giây).
+- Chưa xác minh trong SketchUp thật (tốc độ thật tùy máy và card đồ họa); test giao diện chỉ chạy trên CI.
+- Test: `dev/test_live_sync.rb` (gửi ngay, gom trong một nhịp, gửi camera mới nhất, bỏ camera trùng), `dev/test_render_ui.cjs` (vẽ nhẹ khi quay, vẽ lại đủ khi dừng, camera theo đúng, đo ms / khung).
+
+**0.20.0-beta.35 (mục yêu thích trong thư viện).** Thay đổi so với 0.20.0-beta.34.
+
+- Thư viện (phím M) có **Yêu thích** như D5: mỗi vật liệu, HDRI, mô hình có nút ☆ bên phải; bấm thành ★ là đã thêm, bấm lại là bỏ. Nút **★ Yêu thích** cạnh ô tìm của từng danh mục chỉ hiện mục đã đánh sao (vật liệu gồm cả Poly Haven lẫn ambientCG), bấm lại về kết quả tìm.
+- Từ danh sách Yêu thích bấm Gán / Dùng / Đặt như bình thường, không cần tìm lại (vật liệu ambientCG giữ sẵn địa chỉ tải, vẫn kiểm lại lúc tải).
+- Lưu trên máy, không theo model: file `favorites.json` cạnh các thư mục tải về (`%APPDATA%\VGD\RenderLibrary`), dùng chung cho mọi model; tối đa 500 mục. File hỏng thì coi như chưa có mục nào; ghi lỗi thì báo trên khung render.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_favorites.rb` (mới), `dev/test_render_ui.cjs` (đánh / bỏ sao, lọc ba danh mục, gán từ Yêu thích, báo lỗi).
+
+**0.20.0-beta.34 (chọn hai chiều SketchUp ↔ render).** Thay đổi so với 0.20.0-beta.33.
+
+- Chọn một nhóm hoặc component trong SketchUp thì khung render tự bật **Chọn đối tượng**, hiện khung viền quanh nó và mở tab **Thuộc tính** (tên, loại, tag, vật liệu, kích thước) như khi bấm trong khung render. Chọn một đèn trong SketchUp thì khung render chọn đèn đó (Thuộc tính đèn). Bỏ chọn trong SketchUp thì khung render bỏ chọn đối tượng.
+- Đang sửa bên trong một nhóm mà chọn gì đó thì khung render chọn nhóm ngoài cùng đang mở. Chọn nhiều thứ hoặc chọn mặt rời thì không đổi gì. Đối tượng đang ẩn hay chưa nhập vào khung render thì bỏ qua.
+- Gọn, không làm chậm: chỉ theo dõi khi khung Render đang mở; SketchUp báo nhiều lần liền (kéo chọn) thì gom lại 0,15 giây rồi gửi một mã đối tượng, chỉ gửi khi lựa chọn đổi. Nút **Chọn trong SketchUp** chọn bên kia rồi SketchUp báo lại cùng đối tượng thì khung render không làm lại.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_objects.rb` (đối tượng đang chọn, gom lần báo, bật / tắt theo dõi), `dev/test_render_ui.cjs` (khung render nhận lựa chọn của SketchUp).
+
+**0.20.0-beta.33 (hàng chờ giữ lại khi đóng cửa sổ).** Thay đổi so với 0.20.0-beta.32.
+
+- Hàng chờ render lưu trong model (thuộc tính VGD_Render): đóng rồi mở lại cửa sổ vẫn thấy các việc, lưu file .skp rồi mở lại cũng còn. Việc đang xuất dở lúc đóng cửa sổ mở lại thành **Chờ**, ghi "Chưa xong: cửa sổ đóng khi đang xuất."; việc đã lưu, lỗi, đã hủy giữ nguyên.
+- Mỗi lần thêm, bỏ, xóa việc thì lưu ngay; lúc đang chạy hàng chờ thì chưa ghi vào model (không chen thao tác lúc đang xuất), xong lượt chạy hoặc đóng cửa sổ mới ghi. Lưu hàng chờ không thêm bước Ctrl+Z riêng. Đã mở file khác trước khi đóng cửa sổ thì không ghi hàng chờ cũ vào model mới.
+- Đọc từ model thì làm sạch: bỏ việc có loại lạ, nơi lưu không phải đường dẫn đầy đủ, đuôi file lạ, cỡ hỏng; tối đa 50 việc. Nơi lưu vẫn được kiểm lại lúc chạy (thư mục mất thì báo lỗi việc đó).
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_queue.rb` (mới), `dev/test_render_ui.cjs` (gửi lưu, nhận hàng chờ đã lưu, đang chạy / xong).
+
+**0.20.0-beta.32 (dấu đèn không lọt vào file xuất).** Thay đổi so với 0.20.0-beta.31.
+
+- Sửa lỗi: đang ở Chọn đối tượng (hoặc đang đặt / sửa đèn) mà xuất ảnh, ảnh 360° hay video thì dấu đèn (quả cầu nhỏ đánh dấu chỗ đặt đèn) bị vẽ luôn vào file. Nay lúc xuất ẩn hết dấu đèn và viền chọn đối tượng, xong thì hiện lại trên khung. Áp dụng cho mọi đường xuất (ảnh, ảnh kênh, 360°, video, hàng chờ).
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_ui.cjs` (đếm dấu đèn, viền chọn đang hiện lúc xuất ảnh và ảnh 360°: phải là 0, xong hiện lại).
+
+**0.20.0-beta.31 (chọn đối tượng SketchUp trong khung render).** Thay đổi so với 0.20.0-beta.30.
+
+- Công cụ **Chọn đối tượng** (nút góc trái trên khung) nay chọn được nhóm và component, không chỉ đèn: bấm lên vật thể thì chọn đối tượng ngoài cùng chứa nó (như SketchUp khi không sửa bên trong nhóm), viền cam quanh đối tượng, tab Thuộc tính hiện tên, loại (Nhóm / Component), định nghĩa, tag, vật liệu, kích thước (mm, theo trục đỏ × xanh lá × xanh dương) và số bản trong model. Bấm dấu đèn vẫn chọn đèn; bấm chỗ trống thì bỏ chọn.
+- Nút **Chọn trong SketchUp** chọn đúng đối tượng đó trong model SketchUp (bỏ phần đang chọn trước đó). Đang sửa bên trong một nhóm thì không đổi phần chọn, báo bấm Esc để ra ngoài rồi chọn lại. Đối tượng đã bị xóa thì báo không còn trong model.
+- Mặt nằm thẳng trong model (không thuộc nhóm) không chọn được ở đây. Chọn bên SketchUp chưa tự hiện bên khung render (chỉ một chiều: khung render → SketchUp).
+- Viền chọn không lẫn vào ảnh, ảnh 360° và video xuất ra; chuyển sang Chọn vật liệu thì ẩn viền.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_objects.rb` (tìm theo persistent_id, thông tin, chọn trong SketchUp, đang sửa bên trong nhóm, đối tượng không còn), `dev/test_render_export.rb` (đối tượng ngoài cùng ghi pid, bản lồng không ghi), `dev/test_render_ui.cjs` (bấm ghế trong InstancedMesh, viền, thông tin, chọn trong SketchUp, lỗi, bỏ chọn).
+
+**0.20.0-beta.30 (hàng chờ render).** Thay đổi so với 0.20.0-beta.29.
+
+- Nút **Hàng chờ** bên phải thanh trên (cạnh Ảnh / Video) như D5, mở bảng nổi bên phải khung render: danh sách việc (loại, cỡ, tên file, trạng thái Chờ / Đang xuất / Đã lưu / Lỗi / Đã hủy), nút **Chạy hàng chờ**, **Dừng**, **Xóa việc đã xong**, nút × bỏ từng việc.
+- Bảng Ảnh, Ảnh 360°, Video có thêm nút **Thêm vào hàng chờ...**: hỏi nơi lưu ngay lúc thêm, giữ góc nhìn đang xem (video: các góc bay qua), cỡ và thiết lập lúc đó. Chạy thì xuất lần lượt, không hỏi lại nơi lưu; việc lỗi (ví dụ thư mục lưu đã bị xóa) ghi lỗi rồi chạy việc sau; Dừng hoặc Hủy thì dừng cả hàng chờ, việc chưa chạy vẫn chờ. Xong thì góc nhìn trả về như trước khi chạy và báo số việc đã lưu, số việc lỗi.
+- Hàng chờ chỉ giữ trong lúc mở cửa sổ (đóng cửa sổ thì mất), chưa lưu vào model.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_output.rb` (chọn nơi lưu khi thêm việc, xuất theo nơi đã chọn không hỏi lại, thư mục mất, đường dẫn sai, đuôi sai), `dev/test_render_output.cjs` (tên việc, việc kế, tóm tắt), `dev/test_render_ui.cjs` (nút, thêm, chạy lần lượt đúng góc nhìn, lỗi một việc, Dừng giữa chừng).
+
+**0.20.0-beta.29 (đèn dải).** Thay đổi so với 0.20.0-beta.28.
+
+- **Đèn dải** như D5, cạnh đèn điểm, rọi, mảng: dải sáng mảnh (rộng 2 cm) để làm LED hắt trần, hắt tủ, khe sáng. Thêm bằng nút trên thanh hoặc phím **4** rồi bấm lên một mặt trong khung render, hoặc bằng công cụ **Đặt đèn** trong SketchUp (gõ **4** rồi Enter). Chỉnh **Dài** 0,1 đến 20 m, công suất (mặc định 1.000 lm), nhiệt độ màu, bật / tắt, xóa như các đèn khác.
+- Đèn dải là component `VGD Đèn dải` (thanh mảnh có mũi tên chỉ hướng chiếu), dời, chép, xóa trong SketchUp được; Ctrl+Z được. Khung render vẽ bằng đèn mảng của three.js (rộng = dài, cao = 2 cm), độ sáng tính theo công suất chia diện tích.
+- Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
+- Test: `dev/test_render_lights.cjs` và `dev/test_render_lights.rb` (bộ mẫu chung có đèn dải), `dev/test_light_tool.rb` (phím 4), `dev/test_render_ui.cjs` (thêm, chọn, sửa độ dài, phím 4).
+
+**0.20.0-beta.28 (video Render dùng chung ffmpeg của Sơ đồ).** Thay đổi so với 0.20.0-beta.27.
+
+- **Xuất video MP4** ở khung Render: khi trình duyệt của SketchUp không mã hóa được H.264 (SketchUp 2022, 2023 không có WebCodecs, hoặc cỡ / số khung / giây bị từ chối, hoặc bộ mã hóa báo lỗi giữa chừng), plugin không báo lỗi nữa mà vẽ từng khung, gửi sang SketchUp và ghép bằng **ffmpeg đi kèm của video Sơ đồ** (bộ mã hóa H.264 của Windows / macOS). Không thêm file ffmpeg nào, bộ cài không lớn thêm. File về đúng nơi đã chọn; Hủy dừng ghép và xóa file tạm.
+- Chỉ báo "không mã hóa được video H.264" khi máy không có cả hai đường (ví dụ Linux, hoặc bộ cài thiếu ffmpeg).
+- Chưa xác minh trong SketchUp thật (nhất là SketchUp 2022 / 2023 trên Windows); test giao diện chỉ chạy trên CI.
+- Test: `dev/test_mp4.rb` thêm quy trình ghép của Render (nơi lưu, trả lời riêng, Hủy, lỗi ffmpeg); `dev/test_render_output.rb` thêm chuyển file có sẵn về nơi lưu; `dev/test_render_ui.cjs` thêm video khi không có H.264 mà có ffmpeg (đủ khung PNG theo thứ tự, ghép một lần, báo lỗi).
 
 **0.20.0-beta.27 (sửa lỗi beta.26: ô số trống, khung render bị bóp khi cửa sổ hẹp).** Thay đổi so với 0.20.0-beta.26.
 
@@ -303,7 +550,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - **Tab Góc nhìn** ở cột phải khung Render (cạnh tab Camera, nhớ tab đang mở):
   - **Scene của SketchUp:** danh sách Scene theo thứ tự trong model, bấm là khung render nhảy tới góc của Scene đó (góc mở đổi theo chiều dọc như Góc SketchUp, giữ kiểu phối cảnh đang chọn). Scene không lưu vị trí camera thì mờ. Thêm, xóa, đổi tên, cập nhật Scene trong SketchUp thì danh sách tự đổi (khoảng 0,3 giây sau, chỉ khi đang ở Render). Chỉ đọc: không tạo, không sửa Scene của SketchUp.
   - **Góc nhìn đã lưu:** nút **Lưu góc nhìn hiện tại** lưu vị trí, hướng, góc nhìn và 2 điểm tụ của khung render (tên tự đặt "Góc nhìn N"). Mỗi góc có **Cập nhật** (thay bằng góc đang xem, giữ tên), **Đổi tên** (Enter lưu, Esc bỏ), **Xóa**; bấm tên là nhảy tới. Lưu vào model (mục `VGD_Render`, khóa `render_views`), mỗi lần lưu / đổi tên / xóa là một thao tác **Ctrl+Z được** trong SketchUp. Tối đa 200 góc, tên tối đa 60 ký tự. Model mở bằng bản cũ hơn thì bỏ qua dữ liệu này.
-- **Mức chất lượng Thấp / Vừa / Cao** trên thanh công cụ Render (nhớ cho lần sau, mặc định **Cao** = như beta.5). Thấp: độ phân giải 0,75, tắt bóng đổ. Vừa: độ phân giải thường, bóng 2048. Cao: độ phân giải tới 2 lần, bóng 4096, vân vật liệu nhìn nghiêng nét nhất. Bảng Thông số có dòng Chất lượng.
+- **Mức chất lượng Thấp / Vừa / Cao** trên thanh công cụ Render (nhớ cho lần sau, mặc định **Cao** = như beta.5). Thấp: độ phân giải 0,75, tắt bóng đổ. Vừa: độ phân giải thường, bóng 2048. Cao: độ phân giải tới 2 lần, bóng 4096, vân vật liệu nhìn nghiêng nét nhất. Bảng Thông số có dòng Chất lượng. Từ 0.20.0-beta.37 khung bóng mặt trời ôm sát model theo hướng nắng (bóng rõ hơn), viền bóng mềm theo mét; mức Cao lọc viền bóng 16 điểm (mịn), mức Vừa giữ 5 điểm như cũ.
 - Mới: `core/render_views.rb`, `anim/render_views.js`, `anim/render_quality.js`; LiveSync theo dõi thêm danh sách Scene (`PagesObserver`). Test mới `dev/test_render_views.rb`, `dev/test_render_views.cjs`.
 - `dev/test_render_ui.cjs` có thêm phần tab Góc nhìn và chất lượng nhưng chưa chạy được ở máy dựng bản này (không có Chromium); chưa thử trong SketchUp thật (nhất là báo khi bấm Update Scene).
 

@@ -59,11 +59,13 @@ shared['cases'].each_with_index do |c, i|
 end
 check 'giới hạn khớp JS (đọc từ anim/render_lights.js)', begin
   js = File.read(File.expand_path('../runtime/vgd_render/anim/render_lights.js', __dir__))
-  ranges = RL::COMMON.merge(RL::FIELDS['spot']).merge(RL::FIELDS['rect'])
+  ranges = RL::COMMON.merge(RL::FIELDS['spot']).merge(RL::FIELDS['rect']).merge(RL::FIELDS['strip'])
   ranges.all? { |key, range| js.include?("#{key}: [#{range.join(', ')}]") } &&
     RL::POWER.all? { |type, power| js.include?("#{type}: #{power}") }
 end
 check 'loại lạ: về đèn điểm', RL.defaults('x')['type'] == 'point'
+check 'đèn dải (0.20.0-beta.29): cùng thứ tự loại với JS', RL::TYPES == %w[point spot rect strip] &&
+  File.read(File.expand_path('../runtime/vgd_render/anim/render_lights.js', __dir__)).include?("TYPES = ['point', 'spot', 'rect', 'strip']")
 
 # --- Đặt đèn
 model = SampleModel.build(chairs: 1)
@@ -86,6 +88,11 @@ again = RL.place(model, 'spot', [0, 0, 0], [1, 0, 0])
 check 'đặt lần hai: dùng lại định nghĩa', again.definition.equal?(light.definition)
 wall = RL.place(model, 'rect', [0, 1, 0], [0, 0, 1]) # tường có pháp tuyến +Z khung render = -Y SketchUp
 check 'đặt lên tường: trục -Z theo pháp tuyến đổi về SketchUp', near(wall.transformation.to_a[8, 3].map(&:-@), [0, -1, 0])
+strip = RL.place(model, 'strip', [2.0, 2.5, 0], [0, -1, 0])
+check 'đèn dải: đặt sát mặt (1 cm), chiếu theo pháp tuyến, định nghĩa riêng có tên và hình đánh dấu dài',
+      RL.type_of(strip) == 'strip' && strip.definition.name == 'VGD Đèn dải' && strip.definition.entities.to_a.size >= 2 &&
+      near(strip.transformation.to_a[12, 3].map { |v| v * 0.0254 }, [2.0, 0, 2.49]) && near(strip.transformation.to_a[8, 3].map(&:-@), [0, 0, -1]) &&
+      RL.settings(strip) == RL.defaults('strip') && RL.defaults('strip') == { 'type' => 'strip', 'on' => true, 'power' => 1000, 'temperature' => 4000, 'length' => 1 }
 point = RL.place(model, 'point', [0, 0, 0], [0, 1, 0])
 check 'đèn điểm: cách mặt 25 cm', near(point.transformation.to_a[12, 3].map { |v| v * 0.0254 }, [0, 0, 0.25])
 [['loại lạ', ['x', [0, 0, 0], [0, 1, 0]]], ['điểm thiếu', ['point', [0, 0], [0, 1, 0]]], ['pháp tuyến 0', ['point', [0, 0, 0], [0, 0, 0]]],
@@ -133,8 +140,8 @@ glb = VGD::Render::GlbWriter.build(**data)
 json_len = glb[12, 4].unpack1('V')
 gltf = JSON.parse(glb[20, json_len])
 nodes = gltf['nodes'].select { |n| n['extras'] && n['extras']['light'] }
-check 'xuất: mỗi đèn một node có extras.light và pid', nodes.size == 4 && stats['lights'] == 4 &&
-                                                   nodes.map { |n| n['extras']['pid'] }.sort == [light, again, wall, point].map(&:persistent_id).sort
+check 'xuất: mỗi đèn một node có extras.light và pid', nodes.size == 5 && stats['lights'] == 5 &&
+                                                   nodes.map { |n| n['extras']['pid'] }.sort == [light, again, wall, strip, point].map(&:persistent_id).sort
 spot = nodes.find { |n| n['extras']['pid'] == light.persistent_id }
 check 'xuất: thiết lập đã làm sạch', spot['extras']['light'] == RL.settings(light) && spot['extras']['light']['power'] == 1200
 check 'xuất: node đèn không có hình, không con', nodes.all? { |n| n['mesh'].nil? && (n['children'] || []).empty? }

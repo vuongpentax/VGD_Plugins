@@ -6823,7 +6823,7 @@
   var IMAGE_CHUNK = 2000000; // ký tự mỗi lần gửi ảnh vật liệu lên Ruby
   var renderEnv = null; // môi trường Ruby gửi (onRenderEnv) trước khi khung render dựng xong
   var renderMaterials = null; // danh sách + thiết lập vật liệu Ruby gửi (onRenderMaterials) trước khi khung render dựng xong
-  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_lights.js', '../anim/render_output.js', '../anim/render_scatter.js', 'render_camera.js', 'render.js'];
+  var RENDER_SCRIPTS = ['../anim/render_views.js', '../anim/render_quality.js', '../anim/render_materials.js', '../anim/render_env.js', '../anim/render_look.js', '../anim/render_lights.js', '../anim/render_output.js', '../anim/render_scatter.js', 'render_camera.js', 'render.js'];
 
   function setRenderMode(on) {
     var was = renderOn;
@@ -6863,6 +6863,9 @@
           setViewSync: function (on) { send('render_view_sync', { on: on }); },
           requestViews: function () { send('render_views', {}); },
           saveViews: function (views) { send('render_views_save', { views: views }); },
+          savePageAspect: function (data) { send('render_page_aspect', data); },
+          savePageLook: function (data) { send('render_page_look', data); },
+          saveSceneMode: function (mode) { send('render_scene_mode', { mode: mode }); },
           requestMaterials: function () { send('render_materials', {}); },
           saveMaterial: function (key, settings, seq) { send('render_material_save', { key: key, settings: settings, seq: seq }); },
           writebackMaterial: function (key, seq) { send('render_material_writeback', { key: key, seq: seq }); },
@@ -6884,9 +6887,26 @@
           outPart: function (data) { send('render_out_part', data); },
           outEnd: function () { send('render_out_end', {}); },
           outCancel: function () { send('render_out_cancel', {}); },
+          // Hàng chờ render: chọn nơi lưu lúc thêm việc.
+          outPick: function (data) { send('render_out_pick', data); },
+          // Chọn đối tượng SketchUp trong khung render: đọc thông tin, chọn trong SketchUp.
+          objectInfo: function (data) { send('render_object_info', data); },
+          objectSelect: function (data) { send('render_object_select', data); },
+          // Hàng chờ render lưu trong model: đọc lúc mở, gửi mỗi lần đổi.
+          requestQueue: function () { send('render_queue', {}); },
+          // Nút Hủy trên màn chờ đọc model (từ 0.20.0-beta.50).
+          cancel: function () { send('render_cancel', {}); },
+          saveQueue: function (data) { send('render_queue_save', data); },
+          requestFavorites: function () { send('render_favorites', {}); },
+          saveFavorites: function (data) { send('render_favorites_save', data); },
           // Video của khung Render: các cách mã hóa H.264 máy này nhận (rỗng: không có WebCodecs) và ghép MP4.
           h264Attempts: function (s) { return frameEncoderAvailable() ? pickH264Attempts(s) : Promise.resolve([]); },
           muxMp4: muxMp4,
+          // Máy không mã hóa được H.264 trong trình duyệt: dùng chung ffmpeg đi kèm của video Sơ đồ (mp4_export.rb).
+          ffmpeg: function () { return ffmpegOk; },
+          mp4Begin: function (data) { send('mp4_begin', Object.assign({ owner: 'render' }, data)); },
+          mp4Frame: function (data) { send('mp4_frame', data); },
+          mp4Encode: function () { send('mp4_encode'); },
           requestImages: function (ids) { send('render_images', { ids: ids }); },
           // Ảnh mới gửi lên từng đoạn (như GLB gửi xuống), trước lần lưu thiết lập dùng nó.
           uploadImage: function (id, url) {
@@ -6927,7 +6947,7 @@
     }, true);
     renderApp.addEventListener(type, function (event) { event.stopPropagation(); });
   });
-  ['Begin', 'Chunk', 'End'].forEach(function (name) {
+  ['Begin', 'Chunk', 'End', 'Progress', 'Cancelled'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender) window.VGDRender['on' + name](data); };
   });
   window.VGD.onRenderError = function (data) {
@@ -6939,7 +6959,7 @@
     if (window.VGDRender) window.VGDRender.onLive(renderLive);
   };
   window.VGD.onRenderViews = function (data) {
-    renderViews = { pages: data.pages, saved: data.saved }; // lời báo chỉ hiện một lần, không nhớ
+    renderViews = { pages: data.pages, saved: data.saved, mode: data.mode }; // lời báo chỉ hiện một lần, không nhớ
     if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender.onViews(data);
   };
   window.VGD.onRenderImage = function (data) { if (window.VGDRender) window.VGDRender.onImage(data); };
@@ -6960,7 +6980,7 @@
   window.VGD.onRenderScatterResult = function (data) { if (window.VGDRender) window.VGDRender.onScatterResult(data); };
   window.VGD.onRenderScatterSaved = function (data) { if (window.VGDRender) window.VGDRender.onScatterSaved(data); };
   window.VGD.onRenderLightSaved = function (data) { if (window.VGDRender) window.VGDRender.onLightSaved(data); };
-  ['Out', 'OutAck', 'OutDone', 'OutFailed'].forEach(function (name) {
+  ['Out', 'OutAck', 'OutDone', 'OutFailed', 'Mp4Ready', 'Mp4Ack', 'Mp4Progress', 'Mp4Done', 'Mp4Failed', 'QueuePick', 'Queue', 'Object', 'Selection', 'Favorites', 'ModelSwitch'].forEach(function (name) {
     window.VGD['onRender' + name] = function (data) { if (window.VGDRender && window.VGDRender.mounted()) window.VGDRender['on' + name](data); };
   });
 

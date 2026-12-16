@@ -326,6 +326,7 @@ module Sketchup
 
   # Scene (trang) của SketchUp: tên, có lưu camera không, camera.
   class Page
+    include Attributes
     attr_accessor :name, :camera
 
     def initialize(name, camera = Camera.new, use_camera: true)
@@ -337,7 +338,8 @@ module Sketchup
 
   class View
     include Observable
-    def camera; Camera.new; end
+    attr_writer :camera
+    def camera; @camera || Camera.new; end
   end
 
   # Bộ sưu tập (definitions, materials, layers) có observer.
@@ -396,6 +398,22 @@ module Sketchup
     end
   end
 
+  class Selection < Array
+    def observers
+      @observers ||= []
+    end
+
+    def add_observer(observer)
+      observers << observer
+      true
+    end
+
+    def remove_observer(observer)
+      observers.delete(observer)
+      true
+    end
+  end
+
   class Model
     include Observable
     attr_reader :entities, :active_view
@@ -410,9 +428,9 @@ module Sketchup
       find_pid(@entities, pid)
     end
 
-    # Vùng chọn (Sketchup::Selection chỉ cần to_a ở đây): mảng thường.
+    # Vùng chọn (Sketchup::Selection chỉ cần to_a ở đây): mảng thường, thêm observer như Sketchup::Selection.
     def selection
-      @selection ||= []
+      @selection ||= Selection.new
     end
 
     # Mọi định nghĩa có trong cây (tính khi gọi, như model.definitions của SketchUp).
@@ -469,7 +487,7 @@ module Sketchup
       @operations ||= []
     end
 
-    def start_operation(name, _disable_ui = false)
+    def start_operation(name, _disable_ui = false, *_transparent)
       operations << [:start, name]
       true
     end

@@ -17,7 +17,9 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+// Path tracing khi xuất ảnh (bản WebGL cuối cùng; từ 0.0.29 thư viện chỉ còn WebGPU, SketchUp không có).
+import { WebGLPathTracer } from 'three-gpu-pathtracer';
 
 window.THREE = Object.assign({}, core, { GLTFLoader, OrbitControls, RoomEnvironment, Sky, HDRLoader, RectAreaLightUniformsLib,
   EffectComposer, RenderPass, GTAOPass, UnrealBloomPass, OutputPass, SSRPass, SMAAPass,
-  BokehPass, ShaderPass, VignetteShader });
+  BokehPass, ShaderPass, VignetteShader, WebGLPathTracer });

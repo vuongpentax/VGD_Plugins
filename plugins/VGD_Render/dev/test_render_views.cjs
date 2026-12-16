@@ -108,19 +108,61 @@ check('chất lượng: mặc định Cao, giá trị lạ về Cao', () => {
 });
 
 check('chất lượng Cao = như beta.5: tỉ lệ điểm ảnh tối đa 2, bóng 4096, độ nét vân tối đa', () => {
-  assert.deepStrictEqual(Q.settings('high', 3, 16), { level: 'high', pixelRatio: 2, shadows: true, shadowMapSize: 4096, anisotropy: 16, effects: true });
+  assert.deepStrictEqual(Q.settings('high', 3, 16), { level: 'high', pixelRatio: 2, shadows: true, shadowMapSize: 4096, anisotropy: 16, effects: true, shadowSoftMax: 8, probe: true, aoSamples: 32 });
   assert.strictEqual(Q.settings('high', 1.25, 16).pixelRatio, 1.25);
 });
 
 check('chất lượng Vừa và Thấp: nhẹ dần, Thấp tắt bóng', () => {
-  assert.deepStrictEqual(Q.settings('medium', 2, 16), { level: 'medium', pixelRatio: 1, shadows: true, shadowMapSize: 2048, anisotropy: 4, effects: true });
-  assert.deepStrictEqual(Q.settings('low', 2, 16), { level: 'low', pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1, effects: false });
+  assert.deepStrictEqual(Q.settings('medium', 2, 16), { level: 'medium', pixelRatio: 1, shadows: true, shadowMapSize: 2048, anisotropy: 4, effects: true, shadowSoftMax: 3, probe: false, aoSamples: 16 });
+  assert.deepStrictEqual(Q.settings('low', 2, 16), { level: 'low', pixelRatio: 0.75, shadows: false, shadowMapSize: 1024, anisotropy: 1, effects: false, shadowSoftMax: 1, probe: false, aoSamples: 16 });
   assert.strictEqual(Q.settings('medium', 1, 2).anisotropy, 2);
 });
 
 check('chất lượng: số lạ từ trình duyệt không làm hỏng', () => {
   const s = Q.settings('high', undefined, NaN);
   assert.deepStrictEqual([s.pixelRatio, s.anisotropy], [1, 1]);
+});
+
+// 0.20.0-beta.37: độ nhòe bóng tính theo mét rồi đổi ra số điểm ảnh của bản đồ bóng (trước: cố định 2 điểm ảnh, model lớn
+// bóng nhòe quá, model nhỏ bóng sắc cạnh). Mức Cao lọc 16 điểm nên nhòe được rộng hơn mức Vừa (5 điểm).
+check('độ nhòe bóng: mét chia cỡ điểm ảnh, kẹp trong [1, tối đa của mức]', () => {
+  assert.strictEqual(Q.shadowRadius(0.02, 0.005, 8), 4);
+  assert.strictEqual(Q.shadowRadius(0.1, 0.005, 8), 8);
+  assert.strictEqual(Q.shadowRadius(0.1, 0.005, 3), 3);
+  assert.strictEqual(Q.shadowRadius(0.02, 0.1, 8), 1);
+});
+check('độ nhòe bóng: số lạ không làm hỏng', () => {
+  assert.strictEqual(Q.shadowRadius(0.02, 0, 8), 1);
+  assert.strictEqual(Q.shadowRadius(NaN, 0.01, 8), 1);
+  assert.strictEqual(Q.shadowRadius(0.02, 0.001, undefined), 1);
+});
+
+// 0.20.0-beta.45: tỉ lệ khung hình riêng từng góc nhìn (như D5: vào Scene canh camera để xuất).
+check('tỉ lệ khung hình: giữ tỉ lệ hợp lệ, bỏ tỉ lệ lạ; góc nhìn cũ không có tỉ lệ', () => {
+  const list = V.normalize([Object.assign({ id: 'v1', name: 'A', aspect: '1:1' }, cam()), Object.assign({ id: 'v2', name: 'B', aspect: '5:4' }, cam()),
+    Object.assign({ id: 'v3', name: 'C' }, cam())]);
+  assert.deepStrictEqual(list.map((v) => v.aspect), ['1:1', undefined, undefined]);
+  assert.ok(!('aspect' in list[1]) && !('aspect' in list[2]));
+  assert.deepStrictEqual(V.ASPECTS, ['frame', '16:9', '3:2', '4:3', '1:1', '9:16']);
+});
+
+check('tỉ lệ: setAspect đặt / bỏ; Cập nhật camera và đổi tên giữ tỉ lệ; không sửa mảng cũ', () => {
+  const list = V.add([], cam()).views;
+  const copy = JSON.stringify(list);
+  const r = V.setAspect(list, 'v1', '9:16');
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(r.views[0].aspect, '9:16');
+  assert.strictEqual(JSON.stringify(list), copy);
+  assert.strictEqual(V.update(r.views, 'v1', cam({ fov: 40 })).views[0].aspect, '9:16');
+  assert.strictEqual(V.rename(r.views, 'v1', 'Bếp').views[0].aspect, '9:16');
+  assert.ok(!('aspect' in V.setAspect(r.views, 'v1', null).views[0]));
+  assert.strictEqual(V.setAspect(list, 'v9', '1:1').ok, false);
+  assert.strictEqual(V.setAspect(list, 'v1', '7:3').ok, false);
+});
+
+check('tỉ lệ: Scene SketchUp mang tỉ lệ lưu theo Scene, giá trị lạ thì null', () => {
+  const p = V.pages([{ id: 'su-0', name: 'A', camera: cam(), aspect: '4:3' }, { id: 'su-1', name: 'B', camera: cam(), aspect: 'x' }, { id: 'su-2', name: 'C', camera: null }]);
+  assert.deepStrictEqual(p.map((x) => x.aspect), ['4:3', null, null]);
 });
 
 console.log('\n' + passed + ' đạt, ' + failed + ' lỗi');

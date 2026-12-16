@@ -165,6 +165,51 @@ module VGD
         end
       end
 
+      # Chọn hai chiều (từ 0.20.0-beta.34): lựa chọn của SketchUp đổi thì chỉ báo; Dialog gom rồi đọc và gửi khung render.
+      class SelectionWatcher < Sketchup::SelectionObserver
+        def initialize(on_change)
+          super()
+          @on_change = on_change
+        end
+
+        def onSelectionBulkChange(_selection)
+          @on_change.call
+        end
+
+        def onSelectionCleared(_selection)
+          @on_change.call
+        end
+
+        def onSelectionAdded(_selection, _entity)
+          @on_change.call
+        end
+
+        def onSelectionRemoved(_selection, _entity)
+          @on_change.call
+        end
+      end
+
+      # Mở / tạo / chuyển file .skp khi cửa sổ đang mở (từ 0.20.0-beta.43): chỉ báo; Dialog hẹn giờ rồi so model đang
+      # mở với model của hàng chờ (SketchUp có thể báo nhiều lần cho một lần mở file).
+      class ModelSwitchWatcher < Sketchup::AppObserver
+        def initialize(on_change)
+          super()
+          @on_change = on_change
+        end
+
+        def onNewModel(_model)
+          @on_change.call
+        end
+
+        def onOpenModel(_model)
+          @on_change.call
+        end
+
+        def onActivateModel(_model)
+          @on_change.call
+        end
+      end
+
       # Scene (trang) của SketchUp thêm, xóa, đổi tên, đổi thứ tự, cập nhật: chỉ báo, Dialog hẹn giờ rồi gửi lại danh
       # sách góc nhìn (RenderViews.pages). Không đụng tới hình nên không ghi vào Changes.
       class PagesWatcher < Sketchup::PagesObserver

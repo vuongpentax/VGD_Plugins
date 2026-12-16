@@ -4141,7 +4141,7 @@ function check(name, ok, detail) {
     check('video: xong thì trả khung 3D về bình thường (không còn theo shot), Hông vẫn theo nút mắt', (await sc()).override === false && (await sc()).hidden.join() === '72');
   }
 
-  check('không có lỗi JavaScript trên trang', errors.length === 0);
+  check('không có lỗi JavaScript trên trang', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log('');
   console.log(failed.length === 0 ? `TẤT CẢ ĐẠT (${pass})` : `CÓ ${failed.length} LỖI: ${failed.join(' | ')}`);

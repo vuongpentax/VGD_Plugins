@@ -65,24 +65,25 @@ module VGD
         [frames.last.to_i.to_f / total, 1.0].min
       end
 
-      def hint(platform_name, log)
-        tail = 'Hãy xuất WebM, hoặc đổi WebM sang MP4 bằng công cụ khác.'
+      # advice: câu gợi ý cuối (Sơ đồ gợi ý WebM; khung Render không có WebM nên gợi ý riêng).
+      def hint(platform_name, log, advice = nil)
+        tail = advice || 'Hãy xuất WebM, hoặc đổi WebM sang MP4 bằng công cụ khác.'
         if platform_name == :windows && log.to_s =~ /MFT|no encoder|Unknown encoder|0x8007/i
           return "Windows của bạn có thể thiếu bộ mã hóa H.264 (bản Windows N cần cài Media Feature Pack). #{tail}"
         end
         "Bộ mã hóa H.264 của máy không chạy được. #{tail}"
       end
 
-      def new_job(width:, height:, fps:, bps:, total:, exe:, platform: self.platform, base: nil, encoder: nil)
+      def new_job(width:, height:, fps:, bps:, total:, exe:, platform: self.platform, base: nil, encoder: nil, advice: nil)
         Job.new(width: width, height: height, fps: fps, bps: bps, total: total, exe: exe, platform: platform,
-                base: base, encoder: encoder || self.encoder(platform))
+                base: base, encoder: encoder || self.encoder(platform), advice: advice)
       end
 
       # Một lần ghép: nhận từng khung PNG, chạy ffmpeg nền, báo tiến độ, cho Hủy. Mọi thứ nằm trong một thư mục tạm riêng, xóa bằng cleanup.
       class Job
         attr_reader :dir, :total
 
-        def initialize(width:, height:, fps:, bps:, total:, exe:, platform:, base:, encoder:)
+        def initialize(width:, height:, fps:, bps:, total:, exe:, platform:, base:, encoder:, advice: nil)
           raise ArgumentError, 'Số khung không hợp lệ.' unless total.is_a?(Integer) && total.positive?
           raise ArgumentError, 'Máy này không có bộ mã hóa H.264 đi kèm.' if encoder.nil?
           @width = width
@@ -92,6 +93,7 @@ module VGD
           @total = total
           @platform = platform
           @encoder = encoder
+          @advice = advice
           @received = {}
           @cancelled = false
           @pid = nil
@@ -172,7 +174,7 @@ module VGD
             log = read(LOG).to_s.strip
             tail = log.lines.last(4).join.strip
             code = status.success? ? 'ffmpeg không tạo ra file video' : "ffmpeg thoát với mã #{status.exitstatus}"
-            message = [code, (tail.empty? ? nil : tail), Mp4Export.hint(@platform, log)].compact.join("\n")
+            message = [code, (tail.empty? ? nil : tail), Mp4Export.hint(@platform, log, @advice)].compact.join("\n")
             { status: :failed, progress: 0.0, message: message }
           end
         end

@@ -1,7 +1,7 @@
 # encoding: UTF-8
 require 'json'
 # Đèn của chế độ Render (giai đoạn 3 kế hoạch VGD Render, như Light của D5, từ 0.20.0-beta.14): đèn điểm, đèn rọi,
-# đèn mảng. Mỗi đèn là một bản đặt của định nghĩa đánh dấu (mục VGD_RenderLight, khóa type ở định nghĩa) có hình nhỏ để
+# đèn mảng, đèn dải (từ 0.20.0-beta.29). Mỗi đèn là một bản đặt của định nghĩa đánh dấu (mục VGD_RenderLight, khóa type ở định nghĩa) có hình nhỏ để
 # thấy trong SketchUp; khung render không vẽ hình đó mà đặt đèn tại bản đặt, chiếu theo trục -Z của bản đặt. Thiết lập
 # của từng đèn ghi ở thuộc tính của bản đặt (mục VGD_RenderLight, khóa light, chuỗi JSON), chép bản đặt thì chép cả đèn.
 # Ẩn bản đặt hay tag của nó thì tắt đèn. Mọi lần thêm, sửa, xóa là MỘT thao tác (Ctrl+Z được).
@@ -14,19 +14,20 @@ module VGD
       DICT = 'VGD_RenderLight'.freeze
       KEY = 'light'.freeze
       TYPE_KEY = 'type'.freeze
-      TYPES = %w[point spot rect].freeze
-      NAMES = { 'point' => 'VGD Đèn điểm', 'spot' => 'VGD Đèn rọi', 'rect' => 'VGD Đèn mảng' }.freeze
+      TYPES = %w[point spot rect strip].freeze
+      NAMES = { 'point' => 'VGD Đèn điểm', 'spot' => 'VGD Đèn rọi', 'rect' => 'VGD Đèn mảng', 'strip' => 'VGD Đèn dải' }.freeze
       # [nhỏ nhất, lớn nhất, bước, mặc định], như COMMON / FIELDS / POWER của render_lights.js.
       COMMON = { 'power' => [0, 20000, 10, 800], 'temperature' => [1500, 12000, 100, 4000] }.freeze
       FIELDS = {
         'point' => {},
         'spot' => { 'angle' => [5, 170, 1, 60], 'softness' => [0, 1, 0.05, 0.3] },
-        'rect' => { 'width' => [0.05, 10, 0.05, 1], 'height' => [0.05, 10, 0.05, 0.2] }
+        'rect' => { 'width' => [0.05, 10, 0.05, 1], 'height' => [0.05, 10, 0.05, 0.2] },
+        'strip' => { 'length' => [0.1, 20, 0.05, 1] }
       }.freeze
-      POWER = { 'point' => 800, 'spot' => 600, 'rect' => 1500 }.freeze
+      POWER = { 'point' => 800, 'spot' => 600, 'rect' => 1500, 'strip' => 1000 }.freeze
       INCH_TO_M = 0.0254
-      # Đặt đèn cách mặt được bấm (m): đèn điểm ra xa cho sáng đều, đèn rọi / mảng sát mặt.
-      OFFSET = { 'point' => 0.25, 'spot' => 0.02, 'rect' => 0.01 }.freeze
+      # Đặt đèn cách mặt được bấm (m): đèn điểm ra xa cho sáng đều, đèn rọi / mảng / dải sát mặt.
+      OFFSET = { 'point' => 0.25, 'spot' => 0.02, 'rect' => 0.01, 'strip' => 0.01 }.freeze
 
       def ranges(type)
         COMMON.merge(FIELDS[type]).merge('power' => COMMON['power'][0, 3] + [POWER[type]])
@@ -142,7 +143,7 @@ module VGD
       end
 
       # Mặt của hình đánh dấu (inch): đèn điểm = khối tám mặt; đèn rọi = chóp nhọn ở gốc, loe theo -Z; đèn mảng = tấm
-      # vuông ở gốc và chóp nhỏ chỉ chiều chiếu.
+      # vuông ở gốc và chóp nhỏ chỉ chiều chiếu; đèn dải = thanh dài theo trục đỏ và chóp nhỏ chỉ chiều chiếu.
       def marker(type)
         r = 2.0
         case type
@@ -152,6 +153,8 @@ module VGD
         when 'spot'
           base = [[-r, -r, -3.0], [r, -r, -3.0], [r, r, -3.0], [-r, r, -3.0]]
           (0...4).map { |i| [[0, 0, 0], base[(i + 1) % 4], base[i]] } + [base]
+        when 'strip'
+          [[[-12.0, -0.5, 0], [12.0, -0.5, 0], [12.0, 0.5, 0], [-12.0, 0.5, 0]], [[0, 0, -2.0], [1.0, 0, 0], [-1.0, 0, 0]]]
         else
           s = 4.0
           [[[-s, -s, 0], [s, -s, 0], [s, s, 0], [-s, s, 0]], [[0, 0, -2.0], [1.0, 0, 0], [-1.0, 0, 0]]]

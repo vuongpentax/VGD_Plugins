@@ -33,6 +33,20 @@ module Sketchup
   def self.write_default(section, key, value)
     @defaults[[section, key]] = value
   end
+
+  def self.app_observers
+    @app_observers ||= []
+  end
+
+  def self.add_observer(observer)
+    app_observers << observer
+    true
+  end
+
+  def self.remove_observer(observer)
+    app_observers.delete(observer)
+    true
+  end
 end
 
 module UI
@@ -218,6 +232,7 @@ reload.call
 reload.call
 check 'tải lại nhiều lần không nhân đôi mục menu', $items.size == labels.size
 check 'tải lại nhiều lần không tạo thêm toolbar', $toolbars == 1
+check 'tải lại nhiều lần: chỉ một observer theo dõi mở file (0.20.0-beta.43)', Sketchup.app_observers.size == 1
 
 VGD::Render::Dialog.instance_variable_set(:@busy, true)
 boxes_before = $boxes.size

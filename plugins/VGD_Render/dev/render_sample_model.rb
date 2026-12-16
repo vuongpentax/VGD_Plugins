@@ -77,7 +77,7 @@ if $PROGRAM_NAME == __FILE__
     File.write(file.sub(/\.glb\z/, '.json'), JSON.generate(meta))
     stats
   end
-  # --lights: thêm ba đèn (điểm trên sàn, rọi chiếu xuống, mảng rộng 2 m chiếu xuống), như bấm đặt trong khung render.
+  # --lights: thêm bốn đèn (điểm trên sàn, rọi chiếu xuống, mảng rộng 2 m chiếu xuống, dải dài 1,5 m chiếu xuống), như bấm đặt trong khung render.
   if ARGV.include?('--lights')
     lights = VGD::Render::RenderLights
     lights.place(model, 'point', [2.0, 0.0254, -2.0], [0, 1, 0])
@@ -85,6 +85,8 @@ if $PROGRAM_NAME == __FILE__
     lights.write(model, spot.persistent_id, 'power' => 1200, 'angle' => 40)
     rect = lights.place(model, 'rect', [3.0, 2.4, -1.0], [0, -1, 0])
     lights.write(model, rect.persistent_id, 'width' => 2)
+    strip = lights.place(model, 'strip', [0.5, 2.4, -2.0], [0, -1, 0]) # đèn dải dài 1,5 m (0.20.0-beta.29)
+    lights.write(model, strip.persistent_id, 'length' => 1.5)
   end
   # --assets: hai hộp thay thế của một mô hình thư viện (rộng 0,5, cao 0,9, sâu 0,4 m) trên sàn, bản thứ hai xoay 90°.
   if ARGV.include?('--assets')

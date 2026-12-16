@@ -111,15 +111,28 @@ check 'mesh trên 65.535 đỉnh dùng chỉ số 32 bit', parse_glb(big)[:gltf]
 empty, empty_stats = SampleModel.glb(Sketchup::Model.new)
 check 'model rỗng vẫn ra GLB hợp lệ (một node gốc, không mesh)', parse_glb(empty)[:gltf]['nodes'].size == 1 && empty_stats['triangles'].zero?
 
+# --- Chọn đối tượng trong khung render (0.20.0-beta.31): node của đối tượng ngoài cùng ghi persistent_id (extras.pid);
+# bản lồng bên trong không ghi (SketchUp chỉ chọn được đối tượng ngoài cùng khi không sửa bên trong nhóm).
+tops = root['children'].map { |i| gltf['nodes'][i] }.reject { |n| n['extras'] && n['extras']['meshKey'] }
+visible_tops = model.entities.select { |e| e.is_a?(Sketchup::ComponentInstance) && !e.hidden }
+check 'đối tượng ngoài cùng ghi pid đúng persistent_id', tops.size == visible_tops.size && tops.size == 16 &&
+      tops.map { |n| n['extras'] && n['extras']['pid'] } == visible_tops.map(&:persistent_id)
+leg_def = Sketchup::ComponentDefinition.new('Chân', Sketchup.box_faces(2, 2, 10))
+leg = Sketchup::ComponentInstance.new(leg_def, Geom::Transformation.new, name: 'Chân 1')
+desk = Sketchup::ComponentInstance.new(Sketchup::ComponentDefinition.new('Bàn có chân', [leg]), Geom::Transformation.new, name: 'Bàn A')
+nested = VGD::Render::ModelExport.build(Sketchup::Model.new([desk]))[0][:nodes]
+check 'bản lồng bên trong không ghi pid', nested.find { |n| n['name'] == 'Bàn A' }['extras'] == { 'pid' => desk.persistent_id } &&
+      !(nested.find { |n| n['name'] == 'Chân 1' }['extras'] || {}).key?('pid')
+
 # --- LiveSync: gửi lần sau chỉ gồm mesh đã đổi
 live = SampleModel.build(chairs: 12)
 _data1, stats1, known = VGD::Render::ModelExport.build(live)
 data2, stats2, known2 = VGD::Render::ModelExport.build(live, known)
 check 'LiveSync: không đổi gì thì không gửi lại mesh nào (chỉ node và khóa)', data2[:meshes].empty? && stats2['new_triangles'].zero? &&
       stats2['meshes'] == stats1['meshes'] && stats2['triangles'] == stats1['triangles'] && known2 == known
-geo_nodes = data2[:nodes].select { |n| n['extras'] }
-check 'LiveSync: node hình ghi khóa mesh, không chỉ số mesh', geo_nodes.size == data2[:nodes].count { |n| n['extras'] } &&
-      geo_nodes.all? { |n| n['mesh'].nil? && n['extras']['meshKey'].is_a?(String) }
+geo_nodes = data2[:nodes].select { |n| n['extras'] && n['extras']['meshKey'] }
+check 'LiveSync: node hình ghi khóa mesh, không chỉ số mesh', geo_nodes.any? &&
+      geo_nodes.all? { |n| n['mesh'].nil? && n['extras']['meshKey'].is_a?(String) } && data2[:nodes].none? { |n| n['mesh'] }
 check 'LiveSync: số node như lần đầu (vẫn đủ vị trí mọi bản)', data2[:nodes].size == stats1['nodes']
 chair_def = live.entities.find { |e| e.is_a?(Sketchup::ComponentInstance) }.definition
 fewer = VGD::Render::ModelExport.invalidate(known, owners: [chair_def.entityID])
