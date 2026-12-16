@@ -621,3 +621,20 @@ body.mode-render .status:empty::before{content:"Render: chuột giữa kéo đ�
 .rd-frame{position:absolute;box-sizing:border-box;pointer-events:none;border:1px solid var(--vgd-accent);box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
 .rd-frame[hidden]{display:none}
 #rd-out-aspect-clear[hidden]{display:none}
+/* Giao diện theo D5 2.9 (0.20.0-beta.57): tab Scene / Đối tượng ở cột trái, nút Thiết lập của danh sách Scene, nhóm gập được
+   của tab Hiệu ứng (công tắc trên tiêu đề), chế độ 360° dùng chung thẻ Ảnh, dòng gợi ý phím ở đáy khung. */
+.rd-left-tabs{flex:none}
+.rd-pane-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rd-head-btn{padding:1px 8px;font-size:11px;border-radius:8px}
+.rd-head-btn[aria-expanded="true"]{background:var(--vgd-accent);border-color:var(--vgd-accent);color:var(--vgd-on-accent)}
+.rd-fold-head{display:flex;align-items:center;gap:6px;min-height:22px}
+.rd-fold-btn{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:transparent;color:var(--vgd-muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}
+.rd-fold-btn:hover{color:var(--vgd-text)}
+.rd-fold-btn::before{content:"";flex:none;width:0;height:0;border-left:5px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform var(--vgd-dur-check) ease}
+.rd-fold-btn[aria-expanded="true"]::before{transform:rotate(90deg)}
+.rd-fold-body{display:flex;flex-direction:column;gap:4px}
+.rd-fold-body[hidden]{display:none}
+.rd-post-adv{margin-top:6px}
+.rd-pano-mode .rd-not-pano{display:none}
+.rd-keyhint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:46%;margin:0;padding:3px 12px;border-radius:8px;background:var(--vgd-surface);opacity:.85;color:var(--vgd-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1}
+.rd-keyhint[hidden]{display:none}

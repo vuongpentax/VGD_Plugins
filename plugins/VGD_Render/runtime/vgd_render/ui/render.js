@@ -317,6 +317,15 @@
       '<button type="button" id="' + id + '" class="vgd-switch" role="switch" aria-checked="false" aria-label="' + label + '"></button></div>';
   }
 
+  // Nhóm của tab Hiệu ứng như D5 (từ 0.20.0-beta.57): bấm tiêu đề để mở / gập, công tắc bật nhóm nằm ngay trên tiêu đề
+  // (switchId null: nhóm không có công tắc). syncFolds đặt nhóm nào đang mở.
+  function foldCard(group, label, switchId, tip, body) {
+    return '<div class="props-card rd-fold" id="rd-card-' + group + '"><div class="rd-fold-head">' +
+      '<button type="button" id="rd-fold-' + group + '" class="rd-fold-btn" data-fold="' + group + '" aria-expanded="true" aria-controls="rd-fold-body-' + group + '">' + label + '</button>' +
+      (switchId ? '<button type="button" id="' + switchId + '" class="vgd-switch" role="switch" aria-checked="false" aria-label="Bật ' + label + '" title="' + tip + '"></button>' : '') +
+      '</div><div class="rd-fold-body" id="rd-fold-body-' + group + '" data-fold="' + group + '">' + body + '</div></div>';
+  }
+
   // Bố cục như D5 Render: thanh trên (menu, nhập model, thư viện, đèn, rải; phải: Ảnh / Video), cột trái góc nhìn và đối tượng,
   // khung render có nút ở hai góc trên (chọn; Camera, Hiển thị, Điều hướng), cột phải Môi trường / Hiệu ứng / Thuộc tính,
   // bảng xuất dưới khung khi bật Ảnh / Video, thư viện (phím M) là cột riêng cạnh cột trái.
@@ -333,7 +342,8 @@
       '<div class="rd-pop rd-menu" id="rd-menu" role="group" aria-label="Menu" hidden>' +
       '<button type="button" id="render-viewsync" class="render-toggle" aria-pressed="false" title="Khung render đi theo góc nhìn của SketchUp">Theo góc SketchUp</button>' +
       '<button type="button" id="rd-stats-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn bảng thông số (tam giác, khung hình / giây, thời gian nạp)">Thông số</button>' +
-      '<button type="button" id="rd-left-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột trái (góc nhìn, đối tượng)">Cột trái</button>' +
+      '<button type="button" id="rd-left-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột trái (Scene, đối tượng)">Cột trái</button>' +
+      '<button type="button" id="rd-hint-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn dòng gợi ý phím ở đáy khung render">Gợi ý phím</button>' +
       '<button type="button" id="rd-side-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn cột phải: môi trường, hiệu ứng, thuộc tính (phím ~)">Cột phải (~)</button>' +
       '<button type="button" id="rd-ov-btn" class="render-toggle" aria-pressed="true" title="Hiện / ẩn các nút trên khung render (Shift + H)">Nút trên khung (Shift+H)</button>' +
       '</div></div>' +
@@ -352,17 +362,28 @@
       '</div>' +
       '<span class="rd-spacer"></span>' +
       '<div class="rd-group rd-seg" role="group" aria-label="Xuất">' +
-      '<button type="button" id="rd-mode-image" data-out="image" aria-pressed="false" title="Chế độ Ảnh: bảng xuất ảnh (4K-8K, ảnh kênh, 360°) ở dưới khung">Ảnh</button>' +
-      '<button type="button" id="rd-mode-video" data-out="video" aria-pressed="false" title="Chế độ Video: bảng xuất video MP4 và dải góc nhìn ở dưới khung">Video</button>' +
+      '<button type="button" id="rd-mode-image" data-out="image" aria-pressed="false" title="Chế độ Ảnh: thiết lập xuất ảnh (4K-8K, ảnh kênh) ở tab Xuất ảnh, cột phải">Ảnh</button>' +
+      '<button type="button" id="rd-mode-pano" data-out="pano" aria-pressed="false" title="Chế độ 360°: thiết lập xuất ảnh toàn cảnh 360° ở tab Xuất 360°, cột phải">360°</button>' +
+      '<button type="button" id="rd-mode-video" data-out="video" aria-pressed="false" title="Chế độ Video: thiết lập xuất video MP4 ở tab Xuất video, cột phải; dải góc nhìn ở dưới khung">Video</button>' +
       '</div>' +
       '<div class="rd-group">' +
-      '<button type="button" id="rd-queue-btn" class="render-toggle" aria-pressed="false" title="Hàng chờ render: thêm việc ở bảng Ảnh / Video rồi xuất lần lượt">Hàng chờ</button>' +
+      '<button type="button" id="rd-queue-btn" class="render-toggle" aria-pressed="false" title="Hàng chờ render: thêm việc ở tab Xuất (Ảnh, 360°, Video) rồi xuất lần lượt">Hàng chờ</button>' +
       '</div>' +
       '</div>' +
       '<div class="rd-split rd-split-h" id="rd-split-bar" role="separator" aria-orientation="horizontal" title="Kéo để đổi chiều cao thanh trên (nút to / nhỏ), bấm đúp về mặc định"></div>' +
       '<div class="rd-body">' +
-      '<aside class="rd-left" id="rd-left" aria-label="Góc nhìn và đối tượng">' +
-      '<div class="rd-pane" id="rd-pane-views"><span class="rd-sec-title">Góc nhìn</span>' +
+      '<aside class="rd-left" id="rd-left" aria-label="Scene và đối tượng">' +
+      '<div class="tab-row rd-left-tabs" role="tablist" aria-label="Cột trái">' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-ltab-views" data-ltab="views" aria-controls="rd-pane-views">Scene</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-ltab-objects" data-ltab="objects" aria-controls="rd-pane-objects">Đối tượng</button>' +
+      '</div>' +
+      '<div class="rd-pane" id="rd-pane-views" role="tabpanel" aria-labelledby="rd-ltab-views">' +
+      '<div class="rd-pane-head"><span class="rd-sec-title">Scene</span>' +
+      '<button type="button" id="rd-scene-set-btn" class="rd-head-btn" aria-expanded="false" aria-controls="rd-scene-set" title="Thiết lập theo Scene: lưu riêng từng scene, bay chuyển cảnh">Thiết lập</button></div>' +
+      '<div class="props-card" id="rd-scene-set" hidden><span class="group-label">Thiết lập theo Scene</span>' +
+      envSwitch('rd-look-separate', 'Lưu riêng từng scene', 'Bật: mỗi góc nhìn / Scene giữ môi trường, hậu kỳ, phơi sáng riêng; bấm Scene là dùng thiết lập của Scene đó, sửa xong bấm Cập nhật để lưu. Tắt (Áp cho tất cả): đổi Scene vẫn giữ thiết lập đang dùng') +
+      envSwitch('rd-view-fly', 'Bay chuyển cảnh', 'Đổi Scene thì máy ảnh bay dần tới góc mới (khoảng 1 giây). Bấm phím đi, chuột hoặc lăn chuột để dừng') +
+      '</div>' +
       '<div class="props-card"><span class="group-label">Góc nhìn đã lưu</span>' +
       '<button type="button" id="rd-view-add" class="rd-reset" title="Lưu góc đang xem trong khung render (vị trí, hướng, góc nhìn, 2 điểm tụ) vào model. Ctrl+Z trong SketchUp để hoàn tác">Lưu góc nhìn hiện tại</button>' +
       '<ul id="rd-saved" class="rd-list" aria-label="Góc nhìn đã lưu"></ul>' +
@@ -372,12 +393,8 @@
       '<ul id="rd-pages" class="rd-list" aria-label="Scene của SketchUp"></ul>' +
       '<p id="rd-pages-empty" class="rd-hint">Model chưa có Scene. Scene tạo trong SketchUp sẽ hiện ở đây.</p>' +
       '</div>' +
-      '<div class="props-card"><span class="group-label">Thiết lập theo Scene</span>' +
-      envSwitch('rd-look-separate', 'Lưu riêng từng scene', 'Bật: mỗi góc nhìn / Scene giữ môi trường, hậu kỳ, phơi sáng riêng; bấm Scene là dùng thiết lập của Scene đó, sửa xong bấm Cập nhật để lưu. Tắt (Áp cho tất cả): đổi Scene vẫn giữ thiết lập đang dùng') +
-      envSwitch('rd-view-fly', 'Bay chuyển cảnh', 'Đổi Scene thì máy ảnh bay dần tới góc mới (khoảng 1 giây). Bấm phím đi, chuột hoặc lăn chuột để dừng') +
       '</div>' +
-      '</div>' +
-      '<div class="rd-pane" id="rd-pane-objects"><span class="rd-sec-title">Đối tượng</span>' +
+      '<div class="rd-pane" id="rd-pane-objects" role="tabpanel" aria-labelledby="rd-ltab-objects" hidden>' +
       '<div class="props-card"><span class="group-label">Đèn</span>' +
       '<ul id="rd-light-list" class="rd-list" aria-label="Đèn trong model"></ul>' +
       '<p id="rd-light-empty" class="rd-hint">Model chưa có đèn.</p>' +
@@ -407,6 +424,7 @@
       '<dl id="render-stats" class="render-stats vgd-selectable" aria-label="Thông số khung render"></dl>' +
       '<span id="rd-speed-badge" class="rd-speed" hidden></span>' +
       '<span id="rd-lock-badge" class="rd-lock" hidden>Đang khóa điều hướng</span>' +
+      '<p id="rd-keyhint" class="rd-keyhint" hidden></p>' +
       '<p id="render-msg" class="render-msg vgd-selectable" role="status"></p>' +
       '<div class="rd-ov rd-ov-left" id="rd-ov-left"><span class="rd-seg" role="group" aria-label="Chọn trên khung">' +
       '<button type="button" id="rd-pick-mat" data-pick="mat" aria-pressed="true" title="Chọn vật liệu: bấm lên vật thể để chỉnh vật liệu của nó (như ống hút màu)">Chọn vật liệu</button>' +
@@ -542,7 +560,7 @@
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-out" data-tab="out" aria-controls="rd-out" hidden>Xuất ảnh</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="true" id="rd-tab-env" data-tab="env" aria-controls="rd-pane-env">Môi trường</button>' +
       '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-post" data-tab="post" aria-controls="rd-pane-post">Hiệu ứng</button>' +
-      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-props" data-tab="props" aria-controls="rd-pane-props">Thuộc tính</button>' +
+      '<button type="button" class="tab-btn" role="tab" aria-selected="false" id="rd-tab-props" data-tab="props" aria-controls="rd-pane-props" hidden>Thuộc tính</button>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-env" role="tabpanel" aria-labelledby="rd-tab-env">' +
       '<div class="props-card"><span class="group-label">Mặt trời</span>' +
@@ -575,60 +593,44 @@
       '</div>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-post" role="tabpanel" aria-labelledby="rd-tab-post" hidden>' +
-      '<div class="props-card"><span class="group-label">Phơi sáng</span>' +
-      slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng (chung với ô ở bảng Camera; khi Tự phơi sáng bật là bù thêm)', 'rd-post-exposure') +
-      envSwitch('rd-autoexp-on', 'Tự phơi sáng', 'Tự chỉnh độ sáng theo cảnh như mắt người: chỗ tối sáng lên, chỗ chói dịu xuống. Ô Phơi sáng thành bù thêm. Khi xuất, cả ảnh và cả video dùng một mức') +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Che khuất môi trường (AO)</span>' +
-      envSwitch('rd-ao-on', 'Bật', 'Làm tối góc, khe, chỗ hai mặt gặp nhau cho khối rõ hơn') +
-      envSlider('ao', 'intensity', 'Độ đậm', 'Độ tối của góc và khe (0: không thấy)') +
-      envSlider('ao', 'radius', 'Tầm', 'Khoảng xa nhất (m) mà một vật còn làm tối mặt bên cạnh', ' m') +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Ánh sáng hắt trong phòng</span>' +
-      envSwitch('rd-bounce-on', 'Bật', 'Tường, sàn được nắng hay đèn chiếu sáng hắt ánh sáng và màu sang vật xung quanh') +
-      envSlider('bounce', 'strength', 'Cường độ', 'Độ mạnh của ánh sáng hắt (1: như thật)') +
-      '<p class="rd-hint">Chỉ chạy ở chất lượng Cao. Lấy theo cảnh nhìn từ chỗ máy ảnh, cập nhật khi máy ảnh dừng.</p>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Tỏa sáng (bloom)</span>' +
-      envSwitch('rd-bloom-on', 'Bật', 'Chỗ rất sáng (đèn, nắng chói, kính phản chiếu) tỏa quầng sáng ra xung quanh') +
-      envSlider('bloom', 'strength', 'Độ mạnh', 'Độ sáng của quầng tỏa') +
-      envSlider('bloom', 'threshold', 'Ngưỡng', 'Chỉ chỗ sáng hơn ngưỡng này mới tỏa (thấp: tỏa nhiều chỗ)') +
-      envSlider('bloom', 'radius', 'Độ lan', 'Quầng tỏa lan rộng hay gọn') +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Phản chiếu màn hình (SSR)</span>' +
-      envSwitch('rd-ssr-on', 'Bật', 'Mặt bóng (sàn bóng, kính, kim loại) phản chiếu rõ những vật đang thấy trên màn hình') +
-      envSlider('ssr', 'opacity', 'Độ rõ', 'Phản chiếu rõ hay mờ') +
-      envSlider('ssr', 'distance', 'Tầm', 'Khoảng xa nhất (m) còn thấy trong phản chiếu', ' m') +
-      envSlider('ssr', 'thickness', 'Độ dày', 'Độ dày coi như vật chắn tia phản chiếu (m): lớn thì ít lỗ hổng, nhỏ thì sắc hơn', ' m') +
-      '<p class="rd-hint">Chỉ mặt có độ nhám dưới 0,4 hoặc kim loại mới phản chiếu. Vật ngoài màn hình không có trong phản chiếu.</p>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Tối viền (vignette)</span>' +
-      envSwitch('rd-vignette-on', 'Bật', 'Bốn góc khung tối dần, mắt dồn vào giữa ảnh') +
-      envSlider('vignette', 'darkness', 'Độ tối', 'Độ tối ở các góc') +
-      envSlider('vignette', 'offset', 'Độ lan', 'Vùng tối lan vào giữa nhiều hay ít') +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Chỉnh màu</span>' +
-      envSlider('grade', 'contrast', 'Tương phản', 'Âm: dịu hơn; dương: sáng tối rõ hơn (0 là giữ nguyên)') +
-      envSlider('grade', 'saturation', 'Bão hòa', 'Âm: nhạt màu, -1 là đen trắng; dương: màu đậm hơn') +
-      envSlider('grade', 'highlights', 'Vùng sáng', 'Âm: kéo lại chi tiết chỗ cháy sáng; dương: chỗ sáng sáng hơn') +
-      envSlider('grade', 'shadows', 'Vùng tối', 'Dương: chỗ tối tối sâu hơn; âm: thấy rõ chi tiết chỗ tối nhưng ngả xám') +
-      envSlider('grade', 'kelvin', 'Cân bằng trắng', 'Độ K của ảnh: 6500 K là giữ nguyên; cao hơn thì ấm (ngả vàng), thấp hơn thì lạnh (ngả xanh)', ' K') +
-      envSlider('grade', 'tint', 'Tint', 'Dương: ngả hồng tím; âm: ngả xanh lá') +
-      envSlider('grade', 'sharpen', 'Độ nét', 'Làm nét thêm cạnh và vân vật liệu') +
-      '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa mọi thông số chỉnh màu về mặc định (6500 K, còn lại 0)">Về mặc định</button>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Lóa ống kính</span>' +
-      envSwitch('rd-flare-on', 'Bật', 'Quầng sáng và vòng mờ khi nhìn thấy mặt trời, như ảnh chụp ngược sáng') +
-      envSlider('flare', 'strength', 'Độ mạnh', 'Độ sáng của quầng và vòng lóa') +
-      '<p class="rd-hint">Chỉ có khi bầu trời là Trời quang hoặc Chiều tà, mặt trời trong khung và không bị vật che.</p>' +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Lệch màu viền</span>' +
-      envSwitch('rd-chroma-on', 'Bật', 'Viền đỏ / xanh ở mép ảnh như ống kính thật (quang sai màu); giữa ảnh không đổi') +
-      envSlider('chroma', 'strength', 'Độ mạnh', 'Độ lệch màu ở mép ảnh') +
-      '</div>' +
-      '<div class="props-card"><span class="group-label">Khử răng cưa</span>' +
-      envSwitch('rd-smaa-on', 'Cao', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng') +
-      '</div>' +
+      foldCard('exposure', 'Phơi sáng', null, null,
+        slider('exposure', 'Phơi sáng', 0.1, ' EV', 'Sáng hơn (+) hoặc tối hơn (-) toàn khung, mỗi 1 EV gấp đôi độ sáng (chung với ô ở bảng Camera; khi Tự phơi sáng bật là bù thêm)', 'rd-post-exposure') +
+        envSwitch('rd-autoexp-on', 'Tự phơi sáng', 'Tự chỉnh độ sáng theo cảnh như mắt người: chỗ tối sáng lên, chỗ chói dịu xuống. Ô Phơi sáng thành bù thêm. Khi xuất, cả ảnh và cả video dùng một mức')) +
+      foldCard('grade', 'Chỉnh màu', null, null,
+        envSlider('grade', 'contrast', 'Tương phản', 'Âm: dịu hơn; dương: sáng tối rõ hơn (0 là giữ nguyên)') +
+        envSlider('grade', 'saturation', 'Bão hòa', 'Âm: nhạt màu, -1 là đen trắng; dương: màu đậm hơn') +
+        envSlider('grade', 'highlights', 'Vùng sáng', 'Âm: kéo lại chi tiết chỗ cháy sáng; dương: chỗ sáng sáng hơn') +
+        envSlider('grade', 'shadows', 'Vùng tối', 'Dương: chỗ tối tối sâu hơn; âm: thấy rõ chi tiết chỗ tối nhưng ngả xám') +
+        envSlider('grade', 'kelvin', 'Cân bằng trắng', 'Độ K của ảnh: 6500 K là giữ nguyên; cao hơn thì ấm (ngả vàng), thấp hơn thì lạnh (ngả xanh)', ' K') +
+        envSlider('grade', 'tint', 'Tint', 'Dương: ngả hồng tím; âm: ngả xanh lá') +
+        envSlider('grade', 'sharpen', 'Độ nét', 'Làm nét thêm cạnh và vân vật liệu') +
+        '<button type="button" id="rd-grade-reset" class="rd-reset" title="Đưa mọi thông số chỉnh màu về mặc định (6500 K, còn lại 0)">Về mặc định</button>') +
+      foldCard('bloom', 'Tỏa sáng (bloom)', 'rd-bloom-on', 'Chỗ rất sáng (đèn, nắng chói, kính phản chiếu) tỏa quầng sáng ra xung quanh',
+        envSlider('bloom', 'strength', 'Độ mạnh', 'Độ sáng của quầng tỏa') +
+        envSlider('bloom', 'threshold', 'Ngưỡng', 'Chỉ chỗ sáng hơn ngưỡng này mới tỏa (thấp: tỏa nhiều chỗ)') +
+        envSlider('bloom', 'radius', 'Độ lan', 'Quầng tỏa lan rộng hay gọn')) +
+      foldCard('flare', 'Lóa ống kính', 'rd-flare-on', 'Quầng sáng và vòng mờ khi nhìn thấy mặt trời, như ảnh chụp ngược sáng',
+        envSlider('flare', 'strength', 'Độ mạnh', 'Độ sáng của quầng và vòng lóa') +
+        '<p class="rd-hint">Chỉ có khi bầu trời là Trời quang hoặc Chiều tà, mặt trời trong khung và không bị vật che.</p>') +
+      foldCard('vignette', 'Tối viền (vignette)', 'rd-vignette-on', 'Bốn góc khung tối dần, mắt dồn vào giữa ảnh',
+        envSlider('vignette', 'darkness', 'Độ tối', 'Độ tối ở các góc') +
+        envSlider('vignette', 'offset', 'Độ lan', 'Vùng tối lan vào giữa nhiều hay ít')) +
+      foldCard('chroma', 'Lệch màu viền', 'rd-chroma-on', 'Viền đỏ / xanh ở mép ảnh như ống kính thật (quang sai màu); giữa ảnh không đổi',
+        envSlider('chroma', 'strength', 'Độ mạnh', 'Độ lệch màu ở mép ảnh')) +
+      '<span class="rd-sec-title rd-post-adv">Nâng cao</span>' +
+      foldCard('ao', 'Che khuất môi trường (AO)', 'rd-ao-on', 'Làm tối góc, khe, chỗ hai mặt gặp nhau cho khối rõ hơn',
+        envSlider('ao', 'intensity', 'Độ đậm', 'Độ tối của góc và khe (0: không thấy)') +
+        envSlider('ao', 'radius', 'Tầm', 'Khoảng xa nhất (m) mà một vật còn làm tối mặt bên cạnh', ' m')) +
+      foldCard('bounce', 'Ánh sáng hắt trong phòng', 'rd-bounce-on', 'Tường, sàn được nắng hay đèn chiếu sáng hắt ánh sáng và màu sang vật xung quanh',
+        envSlider('bounce', 'strength', 'Cường độ', 'Độ mạnh của ánh sáng hắt (1: như thật)') +
+        '<p class="rd-hint">Chỉ chạy ở chất lượng Cao. Lấy theo cảnh nhìn từ chỗ máy ảnh, cập nhật khi máy ảnh dừng.</p>') +
+      foldCard('ssr', 'Phản chiếu màn hình (SSR)', 'rd-ssr-on', 'Mặt bóng (sàn bóng, kính, kim loại) phản chiếu rõ những vật đang thấy trên màn hình',
+        envSlider('ssr', 'opacity', 'Độ rõ', 'Phản chiếu rõ hay mờ') +
+        envSlider('ssr', 'distance', 'Tầm', 'Khoảng xa nhất (m) còn thấy trong phản chiếu', ' m') +
+        envSlider('ssr', 'thickness', 'Độ dày', 'Độ dày coi như vật chắn tia phản chiếu (m): lớn thì ít lỗ hổng, nhỏ thì sắc hơn', ' m') +
+        '<p class="rd-hint">Chỉ mặt có độ nhám dưới 0,4 hoặc kim loại mới phản chiếu. Vật ngoài màn hình không có trong phản chiếu.</p>') +
+      foldCard('smaa', 'Khử răng cưa cao (SMAA)', 'rd-smaa-on', 'Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng',
+        '<p class="rd-hint">Làm mịn thêm cạnh xiên, cạnh mảnh (SMAA) sau mọi hiệu ứng.</p>') +
       '<p id="rd-post-hint" class="rd-hint"></p>' +
       '</div>' +
       '<div class="rd-pane" id="rd-pane-props" role="tabpanel" aria-labelledby="rd-tab-props" hidden>' +
@@ -747,6 +749,7 @@
     ['render-canvas', 'render-loading', 'render-loading-text', 'render-loading-bar', 'render-loading-time', 'render-loading-cancel', 'render-reload', 'render-stats', 'render-msg', 'render-live', 'render-viewsync', 'render-sync',
       'rd-view', 'rd-side', 'rd-left', 'rd-lib', 'rd-out', 'rd-tab-out', 'rd-split-left', 'rd-split-side', 'rd-split-bar', 'rd-split-strip', 'rd-split-lib', 'rd-ov-left', 'rd-ov-right', 'rd-menu', 'rd-menu-btn', 'rd-stats-btn', 'rd-side-btn', 'rd-left-btn', 'rd-ov-btn', 'rd-lib-btn', 'rd-lib-close',
       'rd-mode-image', 'rd-mode-video', 'rd-pick-mat', 'rd-pick-model', 'rd-pop-camera', 'rd-pop-display', 'rd-pop-nav', 'rd-hdri-lib',
+      'rd-mode-pano', 'rd-ltab-views', 'rd-ltab-objects', 'rd-scene-set', 'rd-scene-set-btn', 'rd-keyhint', 'rd-hint-btn',
       'rd-tab-props', 'rd-pane-props', 'rd-props-mat', 'rd-props-light', 'rd-props-scatter', 'rd-props-object', 'rd-obj-hint', 'rd-obj-edit', 'rd-obj-name', 'rd-obj-info',
       'rd-obj-select', 'rd-obj-msg', 'rd-obj-count', 'rd-pane-objects', 'rd-out-strip', 'rd-out-timeline',
       'rd-out-card-image', 'rd-out-card-channels', 'rd-out-card-pano', 'rd-out-card-video', 'rd-libcat-mats', 'rd-libcat-hdri',
@@ -834,7 +837,7 @@
     numEnter(el['rd-level-num'], () => { if (!setEyeLevel(el['rd-level-num'].value)) syncLevel(); });
     el['rd-persp'].addEventListener('click', () => nav.setTwoPoint(false));
     el['rd-twopoint'].addEventListener('click', () => nav.setTwoPoint(true));
-    ['stats', 'side', 'left', 'ov'].forEach((name) => {
+    ['stats', 'side', 'left', 'ov', 'hint'].forEach((name) => {
       const btn = el['rd-' + name + '-btn'];
       btn.addEventListener('click', () => setPanel(name, btn.getAttribute('aria-pressed') !== 'true'));
     });
@@ -848,7 +851,28 @@
     el['rd-lib-close'].addEventListener('click', () => setLib(null));
     stage.querySelectorAll('.rd-lib-cats button').forEach((btn) => btn.addEventListener('click', () => setLib(btn.dataset.lib)));
     el['rd-hdri-lib'].addEventListener('click', () => setLib('hdri'));
-    ['image', 'video'].forEach((mode) => el['rd-mode-' + mode].addEventListener('click', () => setOutMode(outMode === mode ? null : mode)));
+    OUT_MODES.forEach((mode) => el['rd-mode-' + mode].addEventListener('click', () => setOutMode(outMode === mode ? null : mode)));
+    // Chế độ 360° chỉ dùng Cỡ ảnh và Định dạng của thẻ Ảnh: các hàng còn lại ẩn đi (rd-not-pano).
+    ['aspect', 'samples', 'engine', 'spp', 'denoise', 'adaptive'].forEach((key) => el['rd-out-' + key].closest('.rd-row').classList.add('rd-not-pano'));
+    ['rd-out-aspect-for', 'rd-out-aspect-clear', 'rd-out-info', 'rd-out-image', 'rd-out-image-q'].forEach((id) => el[id].classList.add('rd-not-pano'));
+    ['views', 'objects'].forEach((name) => el['rd-ltab-' + name].addEventListener('click', () => setLeftTab(name)));
+    el['rd-scene-set-btn'].addEventListener('click', () => {
+      const open = el['rd-scene-set'].hidden;
+      el['rd-scene-set'].hidden = !open;
+      el['rd-scene-set-btn'].setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    stage.querySelectorAll('.rd-fold-btn').forEach((b) => b.addEventListener('click', () => {
+      folds[b.dataset.fold] = !foldOpen(b.dataset.fold);
+      saveFolds();
+      syncFolds();
+    }));
+    // Bấm công tắc trên tiêu đề nhóm: nhóm theo công tắc (bật thì mở, tắt thì gập), pha bắt chạy trước changeEnv.
+    el['rd-pane-post'].addEventListener('click', (event) => {
+      const sw = event.target.closest('.rd-fold-head .vgd-switch');
+      if (!sw) return;
+      delete folds[sw.closest('.rd-fold').id.slice('rd-card-'.length)];
+      saveFolds();
+    }, true);
     el['rd-pick-mat'].addEventListener('click', () => setPick('mat'));
     el['rd-pick-model'].addEventListener('click', () => setPick('model'));
     el['rd-obj-select'].addEventListener('click', () => {
@@ -1121,8 +1145,12 @@
     });
     const panels = readJson(PANEL_KEY) || {};
     Object.keys(SIZE_LIMITS).forEach((key) => setSize(key, panels.sizes && Number.isFinite(panels.sizes[key]) ? panels.sizes[key] : SIZE_LIMITS[key][2]));
-    ['stats', 'side', 'left', 'ov'].forEach((name) => setPanel(name, panels[name] !== false));
-    setTab(TABS.indexOf(panels.tab) >= 0 ? panels.tab : 'env');
+    ['stats', 'side', 'left', 'ov', 'hint'].forEach((name) => setPanel(name, panels[name] !== false));
+    if (panels.folds && typeof panels.folds === 'object') {
+      FOLDS.forEach((g) => { if (typeof panels.folds[g] === 'boolean') folds[g] = panels.folds[g]; });
+    }
+    setLeftTab(panels.ltab === 'objects' ? 'objects' : 'views');
+    setTab(TABS.indexOf(panels.tab) >= 0 && panels.tab !== 'props' ? panels.tab : 'env'); // Thuộc tính chỉ có khi đang chọn
     setLib(null);
     setOutMode(null);
     setPick('mat');
@@ -1160,7 +1188,10 @@
     if (name === 'stats') el['render-stats'].classList.toggle('off', !on);
     else if (name === 'side') el['rd-side'].hidden = !on;
     else if (name === 'left') el['rd-left'].hidden = !on;
-    else {
+    else if (name === 'hint') {
+      hintOn = on;
+      updateKeyHint();
+    } else {
       el['rd-ov-left'].hidden = !on;
       el['rd-ov-right'].hidden = !on;
       if (!on && openPop && openPop !== 'menu') setPop(null);
@@ -1179,6 +1210,17 @@
   const TABS = ['env', 'post', 'props', 'out']; // out: tab Xuất, chỉ có khi đang ở chế độ Ảnh / Video
   let sideForced = false; // cột phải đang ẩn thì chế độ Ảnh / Video tạm hiện nó, thoát thì ẩn lại
   let lastTab = 'env'; // tab trước khi vào tab Xuất
+  let propsFrom = 'env'; // tab trước khi mở Thuộc tính: bỏ chọn thì về lại (từ 0.20.0-beta.57, như D5)
+  const OUT_MODES = ['image', 'pano', 'video']; // chế độ xuất (nút bên phải thanh trên); 360° là nút riêng từ 0.20.0-beta.57
+  const OUT_TABS = { image: 'Xuất ảnh', pano: 'Xuất 360°', video: 'Xuất video' };
+  let leftTab = 'views'; // tab cột trái (từ 0.20.0-beta.57): 'views' Scene, 'objects' Đối tượng
+  // Nhóm của tab Hiệu ứng: [nhóm, công tắc bật trong thiết lập môi trường hay null]. folds[nhóm] = true / false khi người dùng
+  // tự mở / gập; không có thì nhóm có công tắc mở khi đang bật, nhóm không công tắc luôn mở. Nhớ trong PANEL_KEY.folds.
+  const FOLD_SWITCH = { exposure: null, grade: null, bloom: 'bloom', flare: 'flare', vignette: 'vignette', chroma: 'chroma', ao: 'ao',
+    bounce: 'bounce', ssr: 'ssr', smaa: 'smaa' };
+  const FOLDS = Object.keys(FOLD_SWITCH);
+  const folds = {};
+  let hintOn = true; // dòng gợi ý phím ở đáy khung (Menu > Gợi ý phím)
   // Cỡ các thanh kéo được (từ 0.20.0-beta.55, như thanh tray): [nhỏ nhất, lớn nhất, mặc định] px. left / side / lib: rộng cột
   // trái, cột phải, thư viện; bar: cao thanh trên (nút to theo); strip: cao dải góc nhìn của Video. Nhớ trong PANEL_KEY.sizes.
   const SIZE_LIMITS = { left: [160, 480, 220], side: [220, 520, 260], bar: [30, 64, 36], strip: [64, 260, 104], lib: [240, 600, 310] };
@@ -1187,7 +1229,7 @@
   const ENV_INPUTS = '#rd-pane-env input[data-env], #rd-pane-post input[data-env], #rd-pop-camera input[data-env]';
   let openPop = null; // menu hay bảng nổi đang mở: 'menu', 'camera', 'display', 'nav'
   let libCat = 'mats'; // danh mục thư viện (nhớ khi đóng)
-  let outMode = null; // chế độ xuất ở dưới khung: null, 'image', 'video'
+  let outMode = null; // chế độ xuất (tab Xuất ở cột phải): null, 'image', 'pano', 'video'
   let pickMode = 'mat'; // bấm lên khung: 'mat' chọn vật liệu, 'model' chọn đèn
   let markersOff = false; // phím L (từ 0.20.0-beta.56): ẩn mọi dấu đèn
   let rangesOn = false; // Alt + L: hiện tầm chiếu của đèn
@@ -1204,12 +1246,13 @@
   function setTab(name) {
     let tab = TABS.indexOf(name) >= 0 ? name : 'env';
     if (tab === 'out' && !outMode) tab = lastTab;
+    if (tab === 'props' && currentTab() !== 'props') propsFrom = currentTab();
     TABS.forEach((id) => {
       el['rd-tab-' + id].setAttribute('aria-selected', id === tab ? 'true' : 'false');
       el['rd-pane-' + id].hidden = id !== tab;
     });
-    if (tab !== 'out') { // tab Xuất không nhớ cho lần mở sau
-      lastTab = tab;
+    if (tab !== 'out') lastTab = tab;
+    if (tab !== 'out' && tab !== 'props') { // tab Xuất, Thuộc tính (chỉ có khi đang chọn) không nhớ cho lần mở sau
       const panels = readJson(PANEL_KEY) || {};
       panels.tab = tab;
       writeJson(PANEL_KEY, panels);
@@ -1220,9 +1263,58 @@
     if (tab === 'env' || tab === 'post') askEnv();
   }
 
-  // Mở tab Thuộc tính với bảng của thứ vừa chọn (mở cột phải nếu đang ẩn).
+  // Tab cột trái như D5: Scene (góc nhìn đã lưu, Scene SketchUp) hoặc Đối tượng (đèn, vùng rải). Nhớ cho lần mở sau.
+  function setLeftTab(name) {
+    leftTab = name === 'objects' ? 'objects' : 'views';
+    ['views', 'objects'].forEach((id) => {
+      el['rd-ltab-' + id].setAttribute('aria-selected', id === leftTab ? 'true' : 'false');
+      el['rd-pane-' + id].hidden = id !== leftTab;
+    });
+    const panels = readJson(PANEL_KEY) || {};
+    panels.ltab = leftTab;
+    writeJson(PANEL_KEY, panels);
+  }
+
+  function foldOpen(group) {
+    if (typeof folds[group] === 'boolean') return folds[group];
+    const key = FOLD_SWITCH[group];
+    return key ? !!envSettings()[key].on : true;
+  }
+
+  function saveFolds() {
+    const panels = readJson(PANEL_KEY) || {};
+    panels.folds = Object.assign({}, folds);
+    writeJson(PANEL_KEY, panels);
+  }
+
+  function syncFolds() {
+    FOLDS.forEach((group) => {
+      const open = foldOpen(group);
+      el['rd-fold-body-' + group].hidden = !open;
+      el['rd-fold-' + group].setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
+  // Tab Thuộc tính chỉ hiện khi đang chọn thứ của bảng đang hiện (vật liệu, đèn, vùng rải, đối tượng), như D5. Bỏ chọn thì ẩn
+  // tab và về tab trước đó (từ 0.20.0-beta.57).
+  function propsShown() {
+    if (propsKind === 'mat') return mats.selected != null;
+    if (propsKind === 'light') return lights.selected !== null;
+    if (propsKind === 'scatter') return scatter.selected != null;
+    return picked.pid !== null;
+  }
+
+  function syncPropsTab() {
+    if (!stage) return;
+    const on = propsShown();
+    el['rd-tab-props'].hidden = !on;
+    if (!on && currentTab() === 'props') setTab(propsFrom === 'props' ? 'env' : propsFrom);
+  }
+
+  // Mở tab Thuộc tính với bảng của thứ vừa chọn (mở cột phải nếu đang ẩn). Gọi SAU khi đã đặt thứ được chọn.
   function showProps(kind) {
     propsKind = kind;
+    el['rd-tab-props'].hidden = false;
     el['rd-props-mat'].hidden = kind !== 'mat';
     el['rd-props-light'].hidden = kind !== 'light';
     el['rd-props-scatter'].hidden = kind !== 'scatter';
@@ -1282,7 +1374,7 @@
     const was = outMode;
     outMode = mode;
     el['rd-tab-out'].hidden = !mode;
-    el['rd-tab-out'].textContent = mode === 'video' ? 'Xuất video' : 'Xuất ảnh';
+    el['rd-tab-out'].textContent = OUT_TABS[mode] || OUT_TABS.image;
     if (mode) {
       if (el['rd-side'].hidden) {
         el['rd-side'].hidden = false;
@@ -1294,10 +1386,10 @@
       if (sideForced) el['rd-side'].hidden = true;
       sideForced = false;
     }
-    el['rd-mode-image'].setAttribute('aria-pressed', mode === 'image' ? 'true' : 'false');
-    el['rd-mode-video'].setAttribute('aria-pressed', mode === 'video' ? 'true' : 'false');
+    OUT_MODES.forEach((m) => el['rd-mode-' + m].setAttribute('aria-pressed', mode === m ? 'true' : 'false'));
+    el['rd-out-card-image'].classList.toggle('rd-pano-mode', mode === 'pano');
     el['rd-out-card-channels'].hidden = mode !== 'image';
-    el['rd-out-card-pano'].hidden = mode !== 'image';
+    el['rd-out-card-pano'].hidden = mode !== 'pano';
     el['rd-out-card-video'].hidden = mode !== 'video';
     el['rd-out-strip'].hidden = mode !== 'video';
     syncSplits();
@@ -1418,15 +1510,32 @@
 
   // F9: ẩn cột trái, cột phải, nút trên khung (không ghi nhớ); bấm lại thì hiện đúng các bảng đã hiện trước đó.
   function togglePanels() {
-    const names = ['left', 'side', 'ov'];
+    const names = ['left', 'side', 'ov', 'hint'];
     if (panelsHidden) {
       names.forEach((name) => { if (panelsHidden[name]) setPanel(name, true, true); });
       panelsHidden = null;
       return;
     }
-    const shown = { left: !el['rd-left'].hidden, side: !el['rd-side'].hidden, ov: !el['rd-ov-left'].hidden };
+    const shown = { left: !el['rd-left'].hidden, side: !el['rd-side'].hidden, ov: !el['rd-ov-left'].hidden, hint: hintOn };
     names.forEach((name) => { if (shown[name]) setPanel(name, false, true); });
     panelsHidden = shown;
+  }
+
+  // Dòng gợi ý phím ở đáy khung như D5 (từ 0.20.0-beta.57): đổi theo việc đang làm; Menu > Gợi ý phím để ẩn. Không có khi
+  // đang khóa điều hướng (nhãn khóa nằm cùng chỗ) và khi đang xuất.
+  function keyHintText() {
+    if (lights.placing) return 'Bấm lên một mặt để đặt đèn · Esc: thôi đặt';
+    if (assets.placing) return 'Bấm lên một mặt để đặt mô hình · Esc: thôi đặt';
+    if (nav.locked()) return '';
+    if (nav.state.mode === 'walk') return 'Đi bộ: W A S D đi · Q / E hạ / nâng tầm mắt · Shift nhanh · Space chậm · Alt + V về Tự do';
+    return 'Kéo trái: xoay · Kéo phải: nhìn quanh · Giữ con lăn: dời · Cuộn: tiến / lùi · W A S D Q E: bay · Bấm đúp: phóng tới vật';
+  }
+
+  function updateKeyHint() {
+    if (!stage || !nav) return;
+    const text = hintOn && !out.rendering ? keyHintText() : '';
+    if (el['rd-keyhint'].textContent !== text) el['rd-keyhint'].textContent = text;
+    el['rd-keyhint'].hidden = !text;
   }
 
   // F2 (như D5 Smooth): khung xem nhẹ là mức Thấp; bấm lại về mức trước đó.
@@ -2066,8 +2175,8 @@
       setMsg('Mặt này chưa gán vật liệu trong SketchUp. Gán một vật liệu trong SketchUp rồi chọn lại.');
       return;
     }
-    showProps('mat');
     selectMaterial(key);
+    showProps('mat'); // sau khi chọn: tab Thuộc tính chỉ hiện khi đang chọn
   }
 
   function selectMaterial(key) {
@@ -2588,6 +2697,7 @@
 
   function renderMaterials() {
     if (!stage) return;
+    syncPropsTab();
     el['rd-mat-list'].replaceChildren(...mats.list.map(materialItem));
     el['rd-mat-empty'].hidden = mats.list.length > 0;
     el['rd-mat-empty'].textContent = mats.loaded ? 'Model chưa có vật liệu nào.' : 'Đang đọc danh sách...';
@@ -3123,7 +3233,7 @@
     const h = el['rd-view'].clientHeight;
     const f = VGDRenderOutput.frameFit(jobSettings().aspect, w, h);
     const box = el['rd-frame'];
-    box.hidden = f.w >= 1 && f.h >= 1;
+    box.hidden = outMode === 'pano' || (f.w >= 1 && f.h >= 1); // ảnh 360° không theo khung xem
     box.style.left = Math.round(f.x * w) + 'px';
     box.style.top = Math.round(f.y * h) + 'px';
     box.style.width = Math.round(f.w * w) + 'px';
@@ -5569,6 +5679,7 @@
   }
 
   function renderScatter() {
+    syncPropsTab();
     const names = VGDRenderScatter.names(scatter.list);
     el['rd-scatter-list'].replaceChildren(...scatter.list.map((entry, i) => {
       const li = document.createElement('li');
@@ -6097,6 +6208,7 @@
 
   function renderObject() {
     if (!stage) return;
+    syncPropsTab();
     const info = picked.info;
     el['rd-obj-hint'].hidden = picked.pid !== null;
     el['rd-obj-edit'].hidden = picked.pid === null || !info;
@@ -6122,6 +6234,7 @@
 
   function renderLights() {
     if (!stage) return;
+    syncPropsTab();
     el['rd-light-add'].querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lightAdd === lights.placing ? 'true' : 'false'));
     el['render-canvas'].classList.toggle('rd-placing', lights.placing !== null || assets.placing !== null);
     el['rd-light-hint'].textContent = lights.placing ?
@@ -6222,6 +6335,7 @@
     ['focus', 'blur'].forEach((k) => { stage.querySelector('#rd-dof-' + k).disabled = stage.querySelector('#rd-dof-' + k + '-num').disabled = !settings.dof.on; });
     el['rd-dof-center'].disabled = !settings.dof.on;
     el['rd-grade-reset'].disabled = !VGDRenderEnv.gradeOn(settings.grade);
+    syncFolds();
     ['darkness', 'offset'].forEach((k) => { stage.querySelector('#rd-vignette-' + k).disabled = stage.querySelector('#rd-vignette-' + k + '-num').disabled = !settings.vignette.on; });
     ['opacity', 'distance', 'thickness'].forEach((k) => { stage.querySelector('#rd-ssr-' + k).disabled = stage.querySelector('#rd-ssr-' + k + '-num').disabled = !settings.ssr.on; });
     ['intensity', 'radius'].forEach((k) => { stage.querySelector('#rd-ao-' + k).disabled = stage.querySelector('#rd-ao-' + k + '-num').disabled = !settings.ao.on; });
@@ -6791,6 +6905,7 @@
     requestAnimationFrame(loop);
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
     lastFrame = now;
+    if (active) updateKeyHint();
     if (out.rendering) return; // đang xuất: khung vẽ dùng cho từng mảnh ảnh
     if (active && resizeLater) resize();
     if (active && dt) nav.update(dt);
@@ -7307,6 +7422,8 @@
         autoexp: { on: envSettings().autoexp.on, ev: autoExp.ev, measured: autoExp.measured, target: AUTO_TARGET, range: AUTO_RANGE },
         panels: { stats: !el['render-stats'].classList.contains('off'), side: !el['rd-side'].hidden, left: !el['rd-left'].hidden,
           ov: !el['rd-ov-left'].hidden, tab: currentTab(), props: propsKind, pop: openPop, lib: libOpen() ? libCat : null, out: outMode, pick: pickMode,
+          ltab: leftTab, hint: el['rd-keyhint'].hidden ? null : el['rd-keyhint'].textContent, propsTab: !el['rd-tab-props'].hidden,
+          folds: Object.fromEntries(FOLDS.map((g) => [g, !el['rd-fold-body-' + g].hidden])),
           sizes: Object.assign({}, sizes) },
         quality: { level: quality.level, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
           shadowMapSize: sun.shadow.mapSize.x, anisotropy: quality.anisotropy },
