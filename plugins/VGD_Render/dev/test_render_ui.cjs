@@ -456,6 +456,7 @@ function revealing(page) {
   const allVisible = async (sels) => { for (const sel of sels) if (!(await page.locator(sel).isVisible())) return false; return true; };
   check('thanh trên: Menu, Nhập model, Thư viện, Đèn, Rải; bên phải Ảnh, Video; cột trái và cột phải',
         await allVisible(['#rd-menu-btn', '#render-refresh', '#rd-lib-btn', '#rd-light-add', '#rd-scatter-add', '#rd-mode-image', '#rd-mode-pano', '#rd-mode-video', '#rd-left', '#rd-side']));
+  const firstSceneSetHidden = await page.locator('#rd-scene-set').isHidden(); // beta.57: thẻ Thiết lập theo Scene đóng sẵn
   check('nút trên khung: trái Chọn vật liệu (đang chọn) / Chọn đối tượng, phải Camera, Hiển thị, Điều hướng',
         await allVisible(['#rd-pick-mat', '#rd-pick-model', '#rd-pop-camera-btn', '#rd-pop-display-btn', '#rd-pop-nav-btn']) &&
         (await page.locator('#rd-pick-mat').getAttribute('aria-pressed')) === 'true');
@@ -900,7 +901,10 @@ function revealing(page) {
   await page.locator('#rd-ltab-views').click();
   check('cột trái: bấm tab Scene thì về danh sách Scene, nhớ', await page.locator('#rd-pane-views').isVisible() &&
         (await state(page)).panels.ltab === 'views' && (await panelsSaved()).ltab === 'views');
-  check('Thiết lập theo Scene gói trong nút: mặc định đóng', await page.locator('#rd-scene-set').isHidden() &&
+  // Test ở trên đã bấm Bay giữa các Scene (reveal tự mở thẻ): thẻ đang mở thì bấm nút để đóng trước.
+  check('lúc mở Render, thẻ Thiết lập theo Scene đóng sẵn', firstSceneSetHidden);
+  if (await page.locator('#rd-scene-set').isVisible()) await page.locator('#rd-scene-set-btn').click();
+  check('Thiết lập theo Scene gói trong nút: bấm nút khi đang mở thì đóng', await page.locator('#rd-scene-set').isHidden() &&
         (await page.locator('#rd-scene-set-btn').getAttribute('aria-expanded')) === 'false');
   await page.locator('#rd-scene-set-btn').click();
   check('bấm Thiết lập: mở hai nút gạt Lưu riêng từng Scene, Bay giữa các Scene', await page.locator('#rd-scene-set').isVisible() &&
