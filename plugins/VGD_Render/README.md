@@ -172,7 +172,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - Bật Render (hay Nhập model, Đồng bộ, đổi file) đọc model **từng lượt ngắn** (0,05 giây) thay vì đọc một mạch: SketchUp không đứng hình suốt lần đọc, khung render hiện **màn chờ** có logo VGD, thanh tiến trình (đọc, nhận, dựng khung), phần trăm, thời gian đã chạy và còn khoảng bao lâu.
 - Nút **Hủy** trên màn chờ: dừng đọc, bỏ hết phần đã đọc, model SketchUp không đổi gì; khung render giữ model đang xem (lần đầu thì hiện nút **Đọc lại model**). Sau Hủy, LiveSync không tự đọc lại cả file khi sửa model: bấm **Nhập model** hay **Đồng bộ** để đọc lại.
 - Cập nhật LiveSync nhỏ vẫn chỉ hiện chữ "Đang cập nhật"; đọc lâu quá nửa giây mới hiện màn chờ để hủy được.
-- Model đọc ra giống hệt trước (GLB giống từng byte). Số đo (máy CI / máy ảo, model giả lập 156 nghìn tam giác): xem bàn giao `HANDOFF_261215_beta50.md`.
+- Model đọc ra giống hệt trước (GLB giống từng byte). Số đo (máy CI / máy ảo, model giả lập 156 nghìn tam giác): xem bàn giao `HANDOFF_261215_beta50.md` trong `docs/vgd-render/LICH_SU_BAN_GIAO.md`.
 - Chưa xác minh trong SketchUp thật (thời gian giữa các lượt hẹn giờ của SketchUp chỉ đo được trên máy thật); test giao diện chỉ chạy trên CI.
 
 **0.20.0-beta.49 (path tracing dừng sớm khi đủ mịn).** Thay đổi so với 0.20.0-beta.48.
@@ -180,7 +180,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 - **Dừng sớm** (ô mới trong bảng xuất, chỉ với Path tracing): chia ảnh thành ô 256 điểm, mỗi ô đo độ hạt ở 8, 16, 32... mẫu (so với ảnh ở mốc trước), ô đủ mịn thì thôi dò; trời, tường trơn xong sớm, góc tối dò tới số mẫu tối đa. Các ô ghép vào một ảnh rồi mới khử nhiễu cả mảnh, không lộ đường chia ô. Mức: Tắt (dò đủ như trước), Khi mịn vừa (nhanh), Khi mịn (mặc định), Khi rất mịn. Số mẫu đã chọn thành số mẫu tối đa.
 - Thanh tiến trình tính theo ô và số mẫu ước cần, không chạy lùi.
 - Số lần dội tia giữ 6: đo giảm còn 3 chỉ nhanh khoảng 3%, không đáng mất ánh sáng hắt; thư viện đã có sẵn cắt tia ngẫu nhiên (russian roulette).
-- Số đo trên máy CI (card đồ họa giả lập bằng CPU, chỉ để so tương đối): xem bàn giao `HANDOFF_261215_beta49.md`.
+- Số đo trên máy CI (card đồ họa giả lập bằng CPU, chỉ để so tương đối): xem bàn giao `HANDOFF_261215_beta49.md` trong `docs/vgd-render/LICH_SU_BAN_GIAO.md`.
 - Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
 - Test: `dev/test_render_output.cjs` (mốc đo, độ hạt theo ô, số mẫu ước cần, tiến độ theo ô), `dev/test_render_ui.cjs` (ô Dừng sớm, ngưỡng dễ dừng ở 8 mẫu, ngưỡng không tới được thì dò đủ, Tắt như trước, đo trước / sau, đường chia ô, thanh không lùi, đo số lần dội).
 
@@ -188,7 +188,7 @@ Từng bản thử từ 0.10.0-beta.1 tới bản hiện tại, mới nhất ở
 
 - **Thanh tiến trình khi xuất** (anh yêu cầu): mọi kiểu xuất (ảnh thường, path tracing, 360°, video, ghép MP4, ghi file, hàng chờ) có thanh chạy tới và dòng "25% · đã chạy 0:10 · còn khoảng 0:30"; dòng này cũng hiện cạnh trạng thái Hàng chờ. Nút Hủy như cũ.
 - **Path tracing nhanh hơn:** mỗi mảnh chỉ chép ảnh lên khung vẽ một lần (trước chép sau mỗi lượt vẽ); gom nhiều lượt vẽ rồi mới chờ card đồ họa một lần; giữ cảnh và BVH giữa các lần xuất khi model không đổi; chọn Path tracing là dựng sẵn cảnh và dịch shader trước, lần xuất đầu không phải chờ.
-- Số đo trên máy CI (card đồ họa giả lập bằng CPU, chỉ để so tương đối): xem bàn giao `HANDOFF_261215_beta48.md`.
+- Số đo trên máy CI (card đồ họa giả lập bằng CPU, chỉ để so tương đối): xem bàn giao `HANDOFF_261215_beta48.md` trong `docs/vgd-render/LICH_SU_BAN_GIAO.md`.
 - Chưa làm: dừng sớm khi ảnh đã đủ mịn.
 - Chưa xác minh trong SketchUp thật; test giao diện chỉ chạy trên CI.
 - Test: `dev/test_render_output.cjs` (phần trăm theo diện tích, ước còn lại, dòng tiến trình, cỡ lô vẽ), `dev/test_render_ui.cjs` (thanh tiến trình chạy tới rồi Hủy, dùng lại cảnh, dời model thì dựng lại, dựng sẵn khi chọn Path tracing, đo từng khâu, so cách cũ và cách mới).
