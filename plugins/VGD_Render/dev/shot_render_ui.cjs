@@ -95,7 +95,20 @@ const lastArgs = (page, name) => page.evaluate((n) => { const c = window.__calls
   await shot('04_menu', async () => { await close(); await page.locator('#rd-menu-btn').click(); });
   await shot('05_vat_lieu', async () => {
     await close();
-    await page.locator('#rd-tab-props').click();
+    // Từ 0.20.0-beta.57 tab Thuộc tính chỉ hiện khi đang chọn: bấm lên một mặt có vật liệu để mở.
+    const box = await page.locator('#render-canvas').boundingBox();
+    const spot = await page.evaluate((b) => {
+      for (let gy = 1; gy < 24; gy++) {
+        for (let gx = 1; gx < 24; gx++) {
+          const x = b.x + b.width * gx / 24;
+          const y = b.y + b.height * gy / 24;
+          const info = VGDRender.pickInfo(x, y);
+          if (info && info.top === 'render-canvas' && info.first.length && info.first[0].key) return { x: x, y: y };
+        }
+      }
+      return null;
+    }, box);
+    if (spot) await page.mouse.click(spot.x, spot.y);
     const keys = Object.keys((await page.evaluate(() => VGD.__render().state)).materials.byKey);
     await page.evaluate((list) => VGD.onRenderMaterials({ materials: list, settings: {} }),
       keys.map((k, i) => ({ key: k, name: ['Gỗ sồi', 'Sơn trắng', 'Inox', 'Vải bọc', 'Kính'][i % 5] + (i >= 5 ? ' ' + i : ''), color: '#8a8a8a', alpha: 1, texture: i === 0 })));
@@ -114,6 +127,7 @@ const lastArgs = (page, name) => page.evaluate((n) => { const c = window.__calls
   await shot('07_den', async () => {
     await page.locator('#rd-lib-close').click();
     await page.locator('#rd-pick-model').click();
+    await page.locator('#rd-ltab-objects').click(); // từ beta.57 danh sách đèn, vùng rải ở tab Đối tượng của cột trái
     await page.locator('#rd-light-list .rd-item-name').first().click();
   });
   await shot('08_hieu_ung', async () => {
