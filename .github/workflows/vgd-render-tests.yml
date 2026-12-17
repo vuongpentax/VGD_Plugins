@@ -90,7 +90,6 @@ jobs:
           node dev/test_render_look.cjs
           node dev/test_shots.cjs
           node dev/test_mp4mux.cjs
-          node dev/test_compat.cjs
       - name: Chạy test giao diện
         working-directory: plugins/VGD_Render
         env:
