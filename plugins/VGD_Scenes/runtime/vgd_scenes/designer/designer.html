@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VGD Layout</title><link rel="stylesheet" href="../vgd-theme/vgd-theme.css"><link rel="stylesheet" href="../vgd-theme/vgd-controls.css"><link rel="stylesheet" href="designer.css"></head>
+<body class="vgd-ui">
+<!-- Arranged like LayOut: menu bar, main toolbar, document window with the Default Tray on the right, status bar. -->
+<div class="menubar">
+  <div class="brand" title="VGD Layout"><img class="logo-dark" src="../vgd_logo_dark.svg" alt=""><img class="logo-light" src="../vgd_logo_light.svg" alt=""><strong>VGD Layout</strong></div>
+  <nav id="menus" aria-label="Menu">
+    <div class="menu" data-menu="file"><button class="menu-title" type="button">File</button><div class="menu-pop" role="menu">
+      <button data-cmd="setup" role="menuitem">Document Setup…</button>
+      <button data-cmd="save" role="menuitem">Save (lưu vào file SketchUp)<kbd>Ctrl+S</kbd></button>
+      <hr><button data-cmd="export" role="menuitem">Export (LayOut + PDF)…</button>
+      <button data-cmd="openPdf" role="menuitem">Mở PDF vừa xuất</button><button data-cmd="openLayout" role="menuitem">Mở trong LayOut</button></div></div>
+    <div class="menu" data-menu="edit"><button class="menu-title" type="button">Edit</button><div class="menu-pop" role="menu">
+      <button data-cmd="undo" role="menuitem">Undo<kbd>Ctrl+Z</kbd></button><button data-cmd="redo" role="menuitem">Redo<kbd>Ctrl+Y</kbd></button><hr>
+      <button data-cmd="cut" role="menuitem">Cut<kbd>Ctrl+X</kbd></button><button data-cmd="paste" role="menuitem">Paste<kbd>Ctrl+V</kbd></button>
+      <button data-cmd="delete" role="menuitem">Delete<kbd>Delete</kbd></button><hr><button data-cmd="selectNone" role="menuitem">Select None<kbd>Esc</kbd></button></div></div>
+    <div class="menu" data-menu="view"><button class="menu-title" type="button">View</button><div class="menu-pop" role="menu">
+      <button data-cmd="zoomIn" role="menuitem">Zoom In</button><button data-cmd="zoomOut" role="menuitem">Zoom Out</button>
+      <button data-cmd="zoomFit" role="menuitem">Zoom to Fit</button><button data-cmd="zoom100" role="menuitem">Actual Size</button>
+      <hr><button data-cmd="margins" role="menuitemcheckbox" aria-checked="true">Show Print Margins</button></div></div>
+    <div class="menu" data-menu="arrange"><button class="menu-title" type="button">Arrange</button><div class="menu-pop" role="menu">
+      <button data-cmd="alignLeft" role="menuitem">Align Left</button><button data-cmd="alignHcenter" role="menuitem">Align Center Horizontally</button><button data-cmd="alignRight" role="menuitem">Align Right</button>
+      <hr><button data-cmd="alignTop" role="menuitem">Align Top</button><button data-cmd="alignVcenter" role="menuitem">Align Center Vertically</button><button data-cmd="alignBottom" role="menuitem">Align Bottom</button>
+      <p class="menu-note">Căn theo vùng trong lề in.</p></div></div>
+    <div class="menu" data-menu="pages"><button class="menu-title" type="button">Pages</button><div class="menu-pop" role="menu">
+      <button data-cmd="plan" role="menuitem">Dàn tự động các scene đã chọn</button><hr>
+      <button data-cmd="addPage" role="menuitem">Add Page</button><button data-cmd="deletePage" role="menuitem">Delete Page</button>
+      <button data-cmd="pageUp" role="menuitem">Move Page Up</button><button data-cmd="pageDown" role="menuitem">Move Page Down</button>
+      <hr><button data-cmd="prevPage" role="menuitem">Previous Page<kbd>PgUp</kbd></button><button data-cmd="nextPage" role="menuitem">Next Page<kbd>PgDn</kbd></button></div></div>
+    <div class="menu" data-menu="window"><button class="menu-title" type="button">Window</button><div class="menu-pop" role="menu">
+      <div id="trayList"></div><hr><button data-cmd="trayReset" role="menuitem">Đặt lại Default Tray</button></div></div>
+  </nav>
+  <span id="unsaved" hidden title="Bấm File › Save (Ctrl+S) để giữ bố cục cho lần mở sau">● Chưa lưu</span>
+  <span id="stale" hidden>Đã đổi thiết lập: bấm Dàn tự động để áp dụng.</span>
+  <button id="theme" class="vgd-theme-btn" type="button" aria-pressed="false"></button>
+</div>
+<div class="toolbar" id="tools" role="toolbar" aria-label="Công cụ">
+  <button data-tool="select" class="tool active" title="Select (phím cách): chọn, kéo view hoặc vùng chừa" aria-label="Select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6L5 3Z"/></svg></button>
+  <button data-tool="pan" class="tool" title="Pan (H): kéo để dịch giấy. Lăn chuột để zoom, giữ nút giữa để pan" aria-label="Pan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-1V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg></button>
+  <span class="sep"></span>
+  <button data-tool="line" class="tool" title="Line (L): nhấp hai điểm hoặc kéo để vẽ đường" aria-label="Line"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/></svg></button>
+  <button data-tool="rect" class="tool" title="Rectangle (R): nhấp hai góc hoặc kéo để vẽ khung" aria-label="Rectangle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/></svg></button>
+  <button data-tool="text" class="tool" title="Text (T): nhấp lên trang để ghi chú, có chữ tự động như số trang" aria-label="Text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16m-3 0h6"/></svg></button>
+  <button data-tool="dim" class="tool" title="Dimension (D): nhấp hai điểm để đo, tự bắt vào góc vật thể" aria-label="Dimension"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v8M20 8v8M4 12h16m-13-3-3 3 3 3m10-6 3 3-3 3"/></svg></button>
+  <span class="sep"></span>
+  <button data-cmd="addPage" class="tool" title="Add Page" aria-label="Add Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM12 10v7m-3.5-3.5h7"/></svg></button>
+  <button data-cmd="prevPage" class="tool" title="Previous Page (PgUp)" aria-label="Previous Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+  <button data-cmd="nextPage" class="tool" title="Next Page (PgDn)" aria-label="Next Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+  <span class="grow"></span>
+  <button id="plan" class="primary" data-cmd="plan" title="Dàn các scene đã chọn lên giấy theo lề và tỷ lệ">Dàn tự động</button>
+</div>
+<div class="app" id="app">
+  <aside id="dockLeft" class="dock" data-dock="left" aria-label="Tray bên trái"><div class="dock-title">Tray</div><div class="dock-body"></div></aside>
+  <div class="split" data-split="left" role="separator" aria-orientation="vertical" title="Kéo để đổi độ rộng"></div>
+  <main id="work"><div id="board"><div id="stage" aria-label="Khổ giấy"></div></div></main>
+  <div class="split" data-split="right" role="separator" aria-orientation="vertical" title="Kéo để đổi độ rộng"></div>
+  <aside id="dockRight" class="dock" data-dock="right" aria-label="Default Tray"><div class="dock-title">Default Tray</div><div class="dock-body"></div></aside>
+</div>
+<div id="trayStore" hidden>
+  <details class="tray" data-tray="model"><summary><span class="tt">SketchUp Model</span></summary><div class="tray-body">
+    <p class="hint" id="noView">Chọn một view trên giấy.</p>
+    <div id="viewTray" hidden>
+      <label>Scene<strong id="vName" class="vname"></strong></label>
+      <label>Scale<select id="vScale"></select></label>
+      <label>Chú thích<input id="vCaption" maxlength="80" title="Chữ nằm dưới view, ví dụ Mặt bằng, Mặt cắt A-A, Phối cảnh"></label>
+      <label class="check"><input id="vShowScale" type="checkbox" class="vgd-switch-input">Hiện tỷ lệ cạnh chú thích</label>
+      <label>Layer của view<select id="vLayer"></select></label>
+      <label>Layer chú thích<select id="vCapLayer"></select></label>
+      <label>Màu chú thích<input id="vCapColor" type="color"></label>
+      <label>Cỡ chú thích (pt)<input id="vCapSize" type="number" min="6" max="72" step="1"></label>
+      <p class="hint" id="vNote">Ortho, Preserve Scale on Resize: luôn bật.</p>
+    </div>
+    <label>Render<select id="render" title="Áp dụng cho cả bộ"><option value="vector">Vector</option><option value="hybrid">Hybrid</option><option value="raster">Raster</option></select></label>
+  </div></details>
+  <details class="tray" data-tray="notes"><summary><span class="tt">Ghi chú</span></summary><div class="tray-body">
+    <p class="hint" id="noItem">Chọn công cụ Text (T), Dimension (D), Line (L) hoặc Rectangle (R) rồi nhấp lên trang.</p>
+    <div id="textTray" hidden>
+      <textarea id="nText" rows="3" maxlength="300" aria-label="Nội dung ghi chú"></textarea>
+      <label>Cỡ chữ (pt)<input id="nSize" type="number" min="6" max="72" step="1"></label>
+      <label>Màu chữ<input id="nColor" type="color"></label>
+      <label>Layer<select id="nLayer"></select></label>
+      <div class="tokens" role="group" aria-label="Chữ tự động">
+        <button type="button" data-token="PageNumber" title="Số trang">Số trang</button><button type="button" data-token="PageCount" title="Tổng số trang">Tổng trang</button><button type="button" data-token="PageName" title="Tên trang">Tên trang</button><button type="button" data-token="FileName" title="Tên file .layout">Tên file</button><button type="button" data-token="Date" title="Ngày hiện tại">Ngày</button>
+      </div>
+      <p class="hint">Chữ tự động do LayOut điền khi mở file; ở đây chỉ hiển thị thử.</p>
+    </div>
+    <div id="shapeTray" hidden>
+      <label>Kích thước<strong id="sInfo" class="vname"></strong></label>
+      <label>Màu nét<input id="sColor" type="color"></label>
+      <label>Nét (pt)<input id="sWeight" type="number" min="0.1" max="5" step="0.05"></label>
+      <div id="sFillRow"><label class="check"><input id="sFillOn" type="checkbox" class="vgd-switch-input">Tô màu</label><label>Màu tô<input id="sFill" type="color"></label></div>
+      <label>Layer<select id="sLayer"></select></label>
+    </div>
+    <div id="dimTray" hidden>
+      <label>Giá trị<strong id="dValue" class="vname"></strong></label>
+      <label>Khoảng đặt (mm)<input id="dOffset" type="number" min="-200" max="200" step="1" title="Âm: đặt sang phía bên kia"></label>
+      <label>Tỷ lệ<select id="dScale"></select></label>
+      <label>Màu dim<input id="dColor" type="color"></label>
+      <label>Cỡ số (pt)<input id="dSize" type="number" min="2" max="72" step="0.5"></label>
+      <label>Nét (pt)<input id="dWeight" type="number" min="0.1" max="5" step="0.05"></label>
+      <label>Layer<select id="dLayer"></select></label>
+      <p class="hint">Giá trị = độ dài trên giấy nhân tỷ lệ. Vẽ trong khung view thì lấy tỷ lệ của view đó.</p>
+    </div>
+  </div></details>
+  <details class="tray" data-tray="layers"><summary><span class="tt">Layers <small id="layerCount"></small></span></summary><div class="tray-body">
+    <div class="panel-bar">
+      <button id="layerAdd" class="ib" title="Thêm layer" aria-label="Add Layer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="layerDel" class="ib" title="Xóa layer đang chọn (đồ trên layer chuyển sang layer đầu)" aria-label="Delete Layer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div id="layerList" class="layers"></div>
+    <p class="hint" id="noLayers">Chưa có trang. Bấm Dàn tự động trước.</p>
+    <p class="hint">Mắt: hiện hoặc ẩn. Khóa: không chọn hay kéo được. Layer ẩn không vẽ và không có trong PDF.</p>
+  </div></details>
+  <details class="tray" data-tray="pages"><summary><span class="tt">Pages <small id="pageCount"></small></span></summary><div class="tray-body">
+    <div class="panel-bar">
+      <button data-cmd="addPage" class="ib" title="Add Page" aria-label="Add Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button data-cmd="deletePage" class="ib" title="Delete Page" aria-label="Delete Page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button data-cmd="pageUp" class="ib" title="Move Page Up" aria-label="Move Page Up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button>
+      <button data-cmd="pageDown" class="ib" title="Move Page Down" aria-label="Move Page Down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button>
+      <span class="grow"></span>
+      <button id="pgList" class="ib" title="List view" aria-label="Pages: List view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button id="pgThumb" class="ib" title="Thumbnail view" aria-label="Pages: Thumbnail view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+    </div>
+    <div id="pages" class="pages"></div><p class="hint" id="noPages">Chưa có trang. Chọn scene rồi bấm Dàn tự động.</p></div></details>
+  <details class="tray" data-tray="scenes"><summary><span class="tt">Scenes <small id="sceneCount"></small></span></summary><div class="tray-body">
+    <div class="panel-bar"><span class="hint bar-hint">Scene đưa vào Dàn tự động</span><span class="grow"></span>
+      <button id="scList" class="ib" title="List view" aria-label="Scenes: List view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button id="scThumb" class="ib" title="Thumbnail view" aria-label="Scenes: Thumbnail view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button></div>
+    <div id="scenes" class="scenes"></div></div></details>
+  <details class="tray" data-tray="zones"><summary><span class="tt">Vùng chừa</span></summary><div class="tray-body"><p class="hint">Khung tên, ký hiệu: nội dung bổ sung sau. Kéo trên giấy hoặc nhập số.</p><div id="zones"></div><button id="addZone">Thêm vùng chừa</button></div></details>
+</div>
+<footer class="statusbar">
+  <div class="measure" aria-label="Measurements"><label>X<input id="mx" type="number" step="1" disabled></label><label>Y<input id="my" type="number" step="1" disabled></label><label>W<input id="mw" type="number" step="1" disabled></label><label>H<input id="mh" type="number" step="1" disabled></label><small>mm</small></div>
+  <span id="status" role="status">Chọn scene rồi bấm Dàn tự động.</span>
+  <select id="zoom" aria-label="Zoom"><option value="fit">Zoom to Fit</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="4">400%</option></select>
+</footer>
+<!-- Document Setup, as LayOut's File > Document Setup: sections on the left. Changes apply at once. -->
+<div id="setupDlg" class="modal" hidden><div class="modal-card setup" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <h2 id="setupTitle">Document Setup</h2>
+  <div class="setup-grid">
+    <div class="setup-nav" role="tablist"><button data-sec="paper" role="tab" class="on">Paper</button><button data-sec="autotext" role="tab">Auto-Text</button><button data-sec="auto" role="tab">Dàn tự động</button></div>
+    <div class="setup-body">
+      <section data-sec="paper">
+        <label>Size<select id="paper"></select></label>
+        <h3>Print Margins</h3>
+        <label>Preset<select id="preset"><option value="iso">ISO 5457 / TCVN 7285</option><option value="custom">Tự nhập</option></select></label>
+        <div class="grid4"><label>Top<input id="mTop" type="number" min="0" max="300" step="1"></label><label>Bottom<input id="mBottom" type="number" min="0" max="300" step="1"></label><label>Left<input id="mLeft" type="number" min="0" max="300" step="1"></label><label>Right<input id="mRight" type="number" min="0" max="300" step="1"></label></div>
+        <p class="hint">Đơn vị: mm.</p>
+      </section>
+      <section data-sec="autotext" hidden>
+        <label>Dự án (&lt;File Name&gt;)<input id="project" maxlength="80" placeholder="Theo tên file SketchUp"></label>
+        <p id="saveReminder" class="hint" hidden></p>
+        <div id="texts"></div>
+        <p class="hint">Số tờ, ngày lấy theo LayOut. Xem trước: chưa đưa sang LayOut ở bản này.</p>
+      </section>
+      <section data-sec="auto" hidden>
+        <label>Dãy tỷ lệ<select id="scaleSet"><option value="practical">Thực dụng (15, 25, 30…)</option><option value="iso">ISO 5455 (1, 2, 5, 10…)</option></select></label>
+        <label class="check"><input id="onePer" type="checkbox" class="vgd-switch-input">Mỗi view một trang</label>
+        <label>Dim tự động khi dàn trang<select id="autoDim"><option value="off">Không dim</option><option value="outer">Dim phủ bì</option><option value="two">Dim 2 tầng (từng phần + phủ bì)</option></select></label>
+        <label>Bỏ qua đoạn dim ngắn hơn (mm)<input id="dimMin" type="number" min="1" max="500" step="1" value="10"></label>
+        <label>Tag loại trừ dim (cách nhau bằng dấu phẩy)<input id="dimTags" maxlength="400" placeholder="Ví dụ: VGD_TAY NAM"></label>
+        <p class="hint">Chỉ dim phần view nhìn thấy (view bỏ cánh sẽ dim ngăn bên trong). Chi tiết thuộc tag loại trừ vẫn được vẽ nhưng không tính vào dim. Dim là ghi chú sửa được trên trang; không dùng chung với "Thêm dim tổng trong LayOut".</p>
+      </section>
+    </div>
+  </div>
+  <div class="modal-foot"><button id="setupClose" class="primary">Close</button></div>
+</div></div>
+<div id="exportDlg" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <h2 id="exportTitle">Export</h2>
+  <label>Tên file<input id="name" maxlength="80" placeholder="Để trống: tên model"></label>
+  <label class="check"><input id="pdf" type="checkbox" class="vgd-switch-input" checked>Xuất kèm PDF</label>
+  <label class="check"><input id="dims" type="checkbox" class="vgd-switch-input">Thêm dim tổng trong LayOut</label>
+  <p class="hint">Kiểu vẽ lấy ở SketchUp Model › Render.</p>
+  <div class="modal-foot"><button id="exportCancel">Cancel</button><button id="export" class="primary" disabled>Export</button></div>
+</div></div>
+<!-- Double-click a view: another scene in the same frame, as LayOut's scene list for a viewport. -->
+<div id="sceneDlg" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sceneTitle">
+  <h2 id="sceneTitle">Scene của view</h2>
+  <label>Scene<select id="swapScene"></select></label>
+  <p class="hint">Khung và tỷ lệ giữ nguyên. Scene đã có trên bản vẽ không chọn được.</p>
+  <div class="modal-foot"><button id="swapCancel">Cancel</button><button id="swapOk" class="primary">OK</button></div>
+</div></div>
+<!-- Asked before an auto layout replaces pages edited by hand. -->
+<div id="replanDlg" class="modal" hidden><div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="replanTitle" aria-describedby="replanText">
+  <h2 id="replanTitle">Dàn tự động lại?</h2>
+  <p id="replanText">Các trang sẽ được dàn lại từ đầu. Những gì đã chỉnh tay trên trang (vị trí và tỷ lệ view, trang thêm, view đã cắt/dán) sẽ bị bỏ. Thiết lập giấy, vùng chừa và tên trang được giữ.</p>
+  <div class="modal-foot"><button id="replanCancel">Cancel</button><button id="replanOk" class="primary">Dàn lại</button></div>
+</div></div>
+<script src="../vgd-theme/vgd-theme.js"></script><script src="vendor/three.min.js"></script><script src="ortho.js"></script><script src="viewer.js"></script><script src="dock.js"></script><script src="sheet_ops.js"></script><script src="designer.js"></script>
+</body></html>

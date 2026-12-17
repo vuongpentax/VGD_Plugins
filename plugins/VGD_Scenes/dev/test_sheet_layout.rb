@@ -58,6 +58,97 @@ assert(by_name['S2']['scale'] == mixed['denominator'], 'Other scenes must use th
 huge = layout.plan([item(1, 200_000, 800)], base.merge('scale_mode' => 'auto'))
 assert(huge['sheets'].flatten.length == 1 && huge['warnings'].any? { |warning| warning.include?('không vừa') }, 'Oversize must warn')
 
+# --- One view per sheet: every view gets its own page and its own smallest standard scale that fits.
+solo_items = [item(1, 1000, 800), item(2, 3000, 1500), item(3, 600, 400)]
+solo = layout.plan(solo_items, base.merge('scale_mode' => 'auto', 'one_per_sheet' => true))
+assert(solo['sheets'].length == 3 && solo['sheets'].all? { |sheet| sheet.length == 1 }, 'One view per sheet expected')
+assert(solo['sheets'].flatten.map { |entry| entry['name'] } == %w[S1 S2 S3], 'View order must be kept')
+solo['sheets'].each_with_index do |sheet, index|
+  entry = sheet.first
+  assert(entry['sheet'] == index + 1, 'Sheet numbers wrong in one-per-sheet mode')
+  assert(near(entry['x'], 15.0) && near(entry['y'], 15.0), "#{entry['name']} must sit at the margin corner")
+  assert(entry['w'] <= area_w + 1e-6 && entry['h'] <= area_h + 1e-6, "#{entry['name']} sticks out of the printable area")
+end
+solo['sheets'].flatten.zip(solo_items).each do |entry, source|
+  smallest = s::ScalePlan::STANDARD.find do |d|
+    w, h = layout.size(source, d, s::SheetLayout::DIM_PAD_MODEL_MM)
+    w <= area_w + 1e-6 && h <= area_h + 1e-6
+  end
+  assert(entry['scale'] == smallest.to_f, "#{entry['name']}: scale #{entry['scale']} is not the smallest that fits (#{smallest})")
+end
+assert(solo['sheets'].flatten.map { |entry| entry['scale'] }.uniq.length > 1, 'Different sizes must get different scales')
+assert(solo['denominator'] == solo['sheets'].first.first['scale'], 'denominator must be the first page scale')
+assert(solo['warnings'].empty?, "No warning expected: #{solo['warnings']}")
+assert(solo['area'] == [15.0, 15.0, area_w, area_h] && solo['reserve_bottom_mm'] == 0.0, 'Plan keys must keep their shape')
+
+# Seven or more views still give seven or more pages (never merged).
+seven = layout.plan((1..7).map { |i| item(i, 600, 400) }, base.merge('scale_mode' => 'auto', 'one_per_sheet' => true))
+assert(seven['sheets'].length == 7 && seven['sheets'].all? { |sheet| sheet.length == 1 }, 'Seven views must give seven pages')
+
+# The title-block band is still kept free.
+solo_reserved = layout.plan(solo_items, base.merge('scale_mode' => 'auto', 'one_per_sheet' => true, 'reserve_bottom_mm' => 60.0))
+solo_reserved['sheets'].flatten.each { |entry| assert(entry['y'] + entry['h'] <= 15 + area_h - 60 + 1e-6, "#{entry['name']} enters the title block band") }
+
+# A per-scene scale is kept.
+solo_own = layout.plan([item(1, 1000, 800, 'scale' => 5.0), item(2, 600, 400)], base.merge('scale_mode' => 'auto', 'one_per_sheet' => true))
+assert(solo_own['sheets'][0][0]['scale'] == 5.0, 'Per-scene scale ignored in one-per-sheet mode')
+
+# Fixed scale: same denominator everywhere, a view that does not fit is warned about, never rescaled.
+solo_fixed = layout.plan([item(1, 1000, 800), item(2, 30_000, 800)], base.merge('scale_mode' => 'fixed', 'scale_denominator' => 10.0, 'one_per_sheet' => true))
+assert(solo_fixed['sheets'].length == 2 && solo_fixed['sheets'].flatten.all? { |entry| entry['scale'] == 10.0 }, 'Fixed scale must be kept')
+assert(solo_fixed['warnings'].length == 1 && solo_fixed['warnings'][0].include?('S2') && solo_fixed['warnings'][0].include?('không vừa'), 'Misfit must warn once')
+
+# A view that fits no standard scale gets the largest denominator and a warning.
+solo_huge = layout.plan([item(1, 200_000, 800)], base.merge('scale_mode' => 'auto', 'one_per_sheet' => true))
+assert(solo_huge['sheets'][0][0]['scale'] == s::ScalePlan::STANDARD.last.to_f && solo_huge['warnings'].any? { |warning| warning.include?('không vừa') }, 'Oversize must warn')
+
+# More views than pages allowed: a clear error.
+rejects('more than MAX_SHEETS views') { layout.plan((1..21).map { |i| item(i, 600, 400) }, base.merge('scale_mode' => 'auto', 'one_per_sheet' => true)) }
+assert((layout.plan((1..20).map { |i| item(i, 600, 400) }, base.merge('scale_mode' => 'auto', 'one_per_sheet' => true))['sheets'].length == 20), 'Exactly MAX_SHEETS views must be accepted')
+
+# Off (or absent) keeps the old packing.
+off = layout.plan(wardrobe, base.merge('scale_mode' => 'auto', 'one_per_sheet' => false))
+assert(off['sheets'].length == 1 && off == layout.plan(wardrobe, base.merge('scale_mode' => 'auto')), 'Turning the option off must not change the old layout')
+
+# --- Overall dimensions: width and height of the object, centred in its viewport, measured on paper.
+dim_entry = { 'name' => 'S1', 'role' => 'VIEW', 'label' => 'FRONT', 'scale' => 20.0, 'x' => 15.0, 'y' => 15.0, 'w' => (2000 + 900) / 20.0, 'h' => (1000 + 900) / 20.0, 'extent_mm' => [2000.0, 1000.0] }
+dims = layout.dimensions(dim_entry)
+assert(dims && dims['width']['length_mm'] == 2000.0 && dims['height']['length_mm'] == 1000.0, "Dimension values must be the object size: #{dims}")
+assert(near(dims['width']['from'][0], 15 + 450 / 20.0) && near(dims['width']['to'][0], 15 + 450 / 20.0 + 100.0), 'Width dimension must span the object, centred in the viewport')
+assert(near(dims['width']['from'][1], 15 + 450 / 20.0 + 50.0) && dims['width']['from'][1] == dims['width']['to'][1], 'Width dimension must run along the bottom edge')
+assert(near(dims['height']['from'][0], 15 + 450 / 20.0) && dims['height']['from'][0] == dims['height']['to'][0], 'Height dimension must run along the left edge')
+assert(near((dims['height']['from'][1] - dims['height']['to'][1]).abs, 50.0), 'Height dimension must span the object height')
+assert(dims['width']['outward'] == [0.0, 1.0] && dims['height']['outward'] == [-1.0, 0.0], 'Dimensions must be offered outside the object (below and to the left)')
+assert(dims['width']['offset'] >= 3.0 && dims['width']['offset'] <= 10.0, "Offset must stay between 3 and 10 mm: #{dims['width']['offset']}")
+assert(layout.dimensions(dim_entry.merge('label' => 'ISO')).nil?, 'ISO views must not get dimensions (projected size is not a real size)')
+assert(layout.dimensions(dim_entry.merge('extent_mm' => nil)).nil?, 'No size, no dimensions')
+assert(layout.dimensions(dim_entry.merge('scale' => 0.0)).nil?, 'Bad scale, no dimensions')
+assert(layout.dimensions(dim_entry.merge('label' => 'iso')).nil?, 'ISO check must ignore case')
+
+# --- Free space on every side (title block, symbols): added to the paper margin, nothing is placed inside it.
+sides = { 'reserve_top_mm' => 30.0, 'reserve_bottom_mm' => 40.0, 'reserve_left_mm' => 20.0, 'reserve_right_mm' => 50.0 }
+framed = layout.plan(wardrobe, base.merge('scale_mode' => 'auto').merge(sides))
+assert(framed['area'] == [35.0, 45.0, area_w - 70.0, area_h - 70.0], "Area must shrink on every side: #{framed['area']}")
+assert(sides.all? { |key, value| framed[key] == value } && framed['margin_mm'] == 15.0, 'Plan must report the free space and margin')
+framed['sheets'].flatten.each do |entry|
+  assert(entry['x'] >= 35 - 1e-6 && entry['y'] >= 45 - 1e-6, "#{entry['name']} enters the top or left free space")
+  assert(entry['x'] + entry['w'] <= 35 + area_w - 70 + 1e-6 && entry['y'] + entry['h'] <= 45 + area_h - 70 + 1e-6, "#{entry['name']} enters the right or bottom free space")
+end
+framed_solo = layout.plan(solo_items, base.merge('scale_mode' => 'auto', 'one_per_sheet' => true).merge(sides))
+framed_solo['sheets'].flatten.each do |entry|
+  assert(near(entry['x'], 35.0) && near(entry['y'], 45.0), 'One-per-sheet must start at the free-space corner')
+  assert(entry['x'] + entry['w'] <= 35 + area_w - 70 + 1e-6 && entry['y'] + entry['h'] <= 45 + area_h - 70 + 1e-6, "#{entry['name']} sticks out of the framed area")
+end
+tight = layout.plan([item(1, 1000, 800)], base.merge('scale_mode' => 'auto').merge(sides))
+roomy = layout.plan([item(1, 1000, 800)], base.merge('scale_mode' => 'auto'))
+assert(tight['denominator'] >= roomy['denominator'], 'Less room cannot give a larger scale')
+none = layout.plan(wardrobe, base.merge('scale_mode' => 'auto'))
+assert(none['area'] == [15.0, 15.0, area_w, area_h] && %w[reserve_top_mm reserve_left_mm reserve_right_mm].all? { |key| none[key] == 0.0 }, 'No free space must keep the old area')
+rejects('left+right too wide') { layout.plan(wardrobe, base.merge('reserve_left_mm' => 200.0, 'reserve_right_mm' => 200.0)) }
+rejects('top+bottom too tall') { layout.plan(wardrobe, base.merge('reserve_top_mm' => 150.0, 'reserve_bottom_mm' => 150.0)) }
+rejects('negative free space') { layout.plan(wardrobe, base.merge('reserve_left_mm' => -5.0)) }
+rejects('negative free space in one-per-sheet') { layout.plan(wardrobe, base.merge('reserve_top_mm' => -5.0, 'one_per_sheet' => true)) }
+
 # --- Inputs are checked.
 rejects('no scenes') { layout.plan([], base) }
 rejects('fixed without denominator') { layout.plan(wardrobe, base.merge('scale_mode' => 'fixed', 'scale_denominator' => 0.0)) }
@@ -88,6 +179,9 @@ good = real.merge('sheets' => real['sheets'].map { |sheet| sheet.map { |entry| e
 clean = layout.sanitize(m, good)
 assert(clean['sheets'].flatten.map { |entry| entry['name'] } == items.map { |entry| entry['name'] }, 'Names must come from the model, not the dialog')
 assert(clean['sheets'].flatten.all? { |entry| entry['x'].is_a?(Float) && entry['scale'] > 0 }, 'Numbers must be rebuilt as floats')
+assert(clean['sheets'].flatten.all? { |entry| entry['extent_mm'].is_a?(Array) && entry['extent_mm'].length == 2 && entry['extent_mm'].all? { |v| v > 0 } }, 'Sanitized entries must carry the recorded size (read from the model, not the dialog)')
+forged_extent = layout.sanitize(m, good.merge('sheets' => good['sheets'].map { |sheet| sheet.map { |entry| entry.merge('extent_mm' => [1.0, 1.0]) } }))
+assert(forged_extent['sheets'].flatten.map { |entry| entry['extent_mm'] } == clean['sheets'].flatten.map { |entry| entry['extent_mm'] }, 'A forged size from the dialog must be ignored')
 moved = good.merge('sheets' => [good['sheets'][0].each_with_index.map { |entry, i| i.zero? ? entry.merge('x' => 400.0) : entry }])
 rejects('box outside the paper') { layout.sanitize(m, moved) }
 rejects('missing scene') { layout.sanitize(m, good.merge('sheets' => [[good['sheets'][0][0].merge('id' => '999999')]])) }

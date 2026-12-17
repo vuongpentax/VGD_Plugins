@@ -5,6 +5,10 @@ require_relative 'utils'
 require_relative 'dim_bridge'
 require_relative 'section_set'
 require_relative 'sheet_layout'
+require_relative 'auto_dim'
+require_relative 'layout_doc'
+require_relative 'designer_scene'
+require_relative 'designer'
 require_relative 'title_block'
 require_relative 'sheet_builder'
 require_relative 'geometry'
@@ -22,10 +26,10 @@ end
 
 module VGD
   module Scenes
-    VERSION = '1.6.2-beta.5'.freeze unless const_defined?(:VERSION, false)
+    VERSION = '1.6.3-beta.2'.freeze unless const_defined?(:VERSION, false)
     # Danh sách file nạp lại khi "Tải lại code" (trùng các require_relative ở đầu file, main nạp cuối).
-    CODE_FILES = %w[utils dim_bridge section_set sheet_layout title_block sheet_builder geometry scenes frame export
-                    transfer camera main].freeze unless const_defined?(:CODE_FILES, false)
+    CODE_FILES = %w[utils dim_bridge section_set sheet_layout auto_dim layout_doc title_block sheet_builder geometry scenes frame export
+                    transfer camera designer_scene designer main].freeze unless const_defined?(:CODE_FILES, false)
     # Clears the section preview before SketchUp saves, so Ctrl+S never writes it.
     class SaveGuard < Sketchup::ModelObserver
       def onPreSaveModel(model)
@@ -98,6 +102,7 @@ module VGD
                  when 'sheetPlan' then sheet_plan(model, data)
                  when 'sheetExport' then sheet_export(model, data)
                  when 'sheetOpen' then sheet_open(data['what'])
+                 when 'openDesigner' then Designer.open && nil
                  when 'sectionPreview' then SectionPreview.update(model, data.fetch('settings'))
                  when 'sectionCancel' then { success: true, message: 'Đã tắt xem trước mặt cắt.' }
                  when 'copyView' then SceneTransfer.copy_view(model)
@@ -212,9 +217,9 @@ module VGD
         paper = @title_block && @title_block['paper']
         opts = opts.merge('paper' => paper) if paper && data['use_title_block']
         items = SheetLayout.items(model, ids)
-        reserve = data['reserve_bottom_mm'].to_f
-        plan = SheetLayout.plan(items, opts.merge('reserve_bottom_mm' => reserve))
-        { success: true, plan: plan, message: plan['warnings'].empty? ? "Đã dàn #{items.length} view lên #{plan['sheets'].length} trang, tỷ lệ 1:#{SheetLayout.format_scale(plan['denominator'])}." : plan['warnings'].join(' ') }
+        free = %w[top bottom left right].to_h { |side| ["reserve_#{side}_mm", data["reserve_#{side}_mm"].to_f] }
+        plan = SheetLayout.plan(items, opts.merge(free).merge('one_per_sheet' => data['one_per_sheet'] == true))
+        { success: true, plan: plan, message: plan['warnings'].empty? ? "Đã dàn #{items.length} view lên #{plan['sheets'].length} trang, #{data['one_per_sheet'] == true ? 'mỗi view một trang' : "tỷ lệ 1:#{SheetLayout.format_scale(plan['denominator'])}"}." : plan['warnings'].join(' ') }
       end
 
       def sheet_export(model, data)
@@ -226,7 +231,7 @@ module VGD
         raise ArgumentError, 'Thư mục đích không tồn tại.' unless File.directory?(folder)
         name = clean_filename(data['name'].to_s.strip.empty? ? (model.title.empty? ? 'VGD_Sheets' : model.title) : data['name'].to_s)
         folder = output_directory(folder, DEFAULTS.merge('date_folder' => false))
-        built = SheetBuilder.build(model, plan, folder, 'name' => name, 'title_block' => data['use_title_block'] ? @title_block : nil, 'pdf' => data['pdf'] != false)
+        built = SheetBuilder.build(model, plan, folder, 'name' => name, 'title_block' => data['use_title_block'] ? @title_block : nil, 'pdf' => data['pdf'] != false, 'dims' => data['dims'] == true, 'render' => data['render'])
         @sheet_result = built
         @output_folder = folder
         detail = built['warnings'].empty? ? '' : " Lưu ý: #{built['warnings'].join(' ')}"
@@ -440,6 +445,7 @@ module VGD
         @toolbar.add_item(open_command); @toolbar.add_item(quick_command); @toolbar.add_item(capture_command)
         @toolbar.add_item(copy_command); @toolbar.add_item(paste_command)
         menu.add_item(copy_command); menu.add_item(paste_command)
+        menu.add_item('VGD · Layout') { Designer.open }
         menu.add_item('VGD · Xuất toàn bộ góc scene ra JSON') { transfer_command('saveScenes') }
         menu.add_item('VGD · Nhập góc scene từ JSON') { transfer_command('loadScenes') }
         menu.add_item('VGD · Bỏ khung xám tất cả scene để gửi SKP') { cleanup_frames_command }
