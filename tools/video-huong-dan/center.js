@@ -11,7 +11,7 @@ const openPage=p=>W.document.querySelector(`.nav [data-page=${p}]`).click();
 // Trạng thái Center gửi cho giao diện: st = {id: 'installed' | 'update' | 'install'}
 function centerState(st,settings={language:'vi',auto_update:true},center='latest'){
  const older={dim:'4.0.0',cabinet:'4.5.2',library:'1.1.9',image_importer:'1.1.0',scenes:'1.5.9',bim:'1.0.9',reference:'1.0.1',cabinet_draw:'0.9.9'};
- return{version:'1.2.5',sketchup:'24.0.0',settings,center_update:{state:center,current_version:'1.2.5',latest_version:'1.2.5'},
+ return{version:'1.2.7-beta.4',sketchup:'24.0.0',settings,center_update:{state:center,current_version:'1.2.7-beta.4',latest_version:'1.2.7-beta.4'},
   products:CAT.products.filter(p=>p.download).map(p=>{const s=st[p.id]||'installed';
    return{id:p.id,name:p.name,version:p.version,release_channel:p.release_channel,description:p.description,icon:p.icon,guide:p.guide,minimum_sketchup:p.minimum_sketchup,compatible:true,
     installed:s!=='install',installed_version:s==='install'?null:(s==='update'?older[p.id]:p.version),action:s==='install'?'install':s==='update'?'update':null}})}}
