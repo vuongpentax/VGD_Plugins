@@ -18,7 +18,7 @@ module Sketchup
   end
 end
 module VGD; module Pack; PLUGIN_VERSION = 'test'; end; end
-%w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr scanner].each do |f|
+%w[compatibility asset adapters/sketchup_texture adapters/sketchup_pbr adapters/enscape_files zip_writer collector scanner].each do |f|
   require File.expand_path("../vgd_package/#{f}", __dir__)
 end
 $pass = 0; $fail = []
