@@ -1,0 +1,62 @@
+---
+ten: Quy tac chung
+ap_dung_cho: moi cong cu, moi cong trinh
+cap_nhat: 2026-12-18
+doc_khi: LUON doc truoc khi dung, sau 00_Muc_luc
+file_lien_quan: [00_Muc_luc_261218.md, 02_Cach_ve_261218.md, 03_Bai_hoc.md]
+---
+
+# Quy tắc chung (không phụ thuộc công cụ)
+
+## 1. Chọn công cụ
+
+1. **Ưu tiên Megasu** (anh dặn 15/12/2026). Việc nào Megasu có lệnh thì dùng Megasu: có xem trước, có thanh trượt, nhiều lệnh dựng ra đối tượng tham số sửa lại được.
+2. **Lệnh SketchUp chỉ dùng ở ba chỗ:**
+   1. Megasu không có lệnh cho việc đó (Intersect Faces, Solid Tools, Tags, Outliner, Entity Info, Eraser, Soften Edges...).
+   2. Chuẩn bị đầu vào cho lệnh Megasu (lưới trục, mặt nền mái, mặt cần ốp, đường dẫn phào).
+   3. Dọn và kiểm sau khi dựng.
+3. **Bảng tra "việc nào dùng lệnh nào":** `02_Cach_ve_261218.md` mục 2.
+4. **Không đoán tên lệnh.** Tra tên đúng trong file công cụ (`Megasu/Megasu_Cong_cu_261218.md`, `SketchUp/SketchUp_Cong_cu_261218.md`). Tài liệu nhắc tên lạ thì tra bảng tên đổi ở `Megasu/Megasu_Cap_nhat_261218.md`.
+5. **Đối tượng tham số Megasu** (Wall, Stair, Roof, Column, Profile, Stamp, Assembly, Finish, Floor) chỉ sửa trong Entity Info. Push Pull (của Megasu lẫn SketchUp), Move đỉnh, Intersect, Solid Tools, Explode hay Ruby đều làm mất tham số.
+6. **Ruby:** chỉ dùng API Ruby của SketchUp để dựng khối thô, mặt nền, lưới khi cần số chắc, và để đọc lại kết quả. Không mở, không sửa mã Megasu (điều khoản cấm).
+
+## 2. Hỏi anh trước khi dựng
+
+1. **Cao độ tầng: hỏi anh cao từng tầng cho MỖI công trình** (anh chốt 18/12/2026). Không dùng số mặc định; số 3900, 3300 trong tài liệu chỉ là ví dụ.
+2. Loại nhà (nhà ở, nhà xưởng), số tầng, kích thước lô, yêu cầu riêng.
+3. Tóm tắt phương án (lưới cột, tường bao, phòng, cửa, cao độ) gửi anh duyệt trước khi dựng lớn.
+4. Quy tắc ghi "(chưa có)" trong `02_Cach_ve_261218.md`: hỏi anh, không tự đoán (mái dốc, sân vườn, móng, trần).
+5. Thứ tự ưu tiên khi hai nguồn khác nhau: yêu cầu của lần giao việc (kể cả ảnh, DWG mẫu) > quy tắc [DUYỆT] > [ĐỀ XUẤT] > mẫu theo loại nhà.
+
+## 3. Quy ước model
+
+1. **Đơn vị:** mm. Window > Model Info > Units: Decimal, Millimeters, độ chính xác 0mm.
+2. **Tag:** mỗi tầng một tag (FL1, FL2...); thêm tag Lưới cho đường gióng trục; gán tag ngay sau mỗi quy trình để tắt bớt khi dựng tiếp.
+3. **Tên tầng:** ±0.000 là FL1, rồi FL2, FL3...; cốt sân là GROUND FLOOR (T7).
+4. **Mã quy tắc:** giữ mã gốc VTBIM (T1, L4, C1, W1, R1, M1...) khi ghi chú, báo cáo, để tra chéo.
+5. **Màu:** khối tường, sàn trắng (T8); vật liệu chỉ gán khi anh bảo hoặc khi làm phần hoàn thiện.
+
+## 4. Vòng dựng chuẩn cho MCP [SL]
+
+1. Đọc `00_Muc_luc_261218.md`, file ni, rồi đúng file cần cho việc (xem bảng ở Mục lục).
+2. Hỏi anh những điều ở mục 2; tóm tắt phương án, chờ anh duyệt.
+3. Lưu file (Megasu Backup) trước mỗi quy trình lớn.
+4. Chuẩn bị đầu vào (lưới, mặt, cạnh) bằng lệnh vẽ Megasu, lệnh SketchUp hoặc API Ruby.
+5. Chọn đầu vào, gọi lệnh Megasu (ô Search hoặc bấm nút trên ribbon; chụp màn hình để thấy nút).
+6. Tab đổi chế độ; gõ số vào ô Measurements nếu được; Enter xem trước khi lệnh có xem trước.
+7. Chụp màn hình kiểm; đúng thì Enter, sai thì Esc hoặc Ctrl+Z.
+8. Chỉnh tham số trong Entity Info.
+9. Gán tag, dọn bằng Tags, Outliner.
+10. Kiểm theo danh sách ở `02_Cach_ve_261218.md` mục 17.
+11. **Sai mà không rõ vì sao: dừng, chụp màn hình, hỏi anh.** Không thử bừa trên công trình thật.
+12. Không xóa, không ghi đè thứ anh đã vẽ nếu anh không bảo.
+13. Gặp lỗi mới và đã sửa được: ghi một dòng vào `03_Bai_hoc.md`.
+
+## 5. Rủi ro cần nhớ
+
+1. Thứ tự lệnh trong các quy trình phần lớn là suy luận; chạy thử trên file nháp trước khi dùng cho công trình thật.
+2. Megasu đổi tên, gộp lệnh rất dày (69 bản trong 21 ngày). Gọi tên cũ thì không thấy nút: đối chiếu bản Megasu trên máy với `Megasu/Megasu_Cap_nhat_261218.md`; SketchUp thì xem `SketchUp/SketchUp_Cap_nhat_261218.md`.
+3. Solid Tools chỉ chạy trên khối kín; đối tượng Megasu có thể không kín, kiểm Entity Info trước.
+4. Megasu chỉ chạy trên Windows, SketchUp 2023 tới 2027. Máy anh dùng SketchUp 2027: kiểm đúng tab model trước mỗi lệnh; Ruby 3.4 có thể làm plugin cũ lỗi (xem `SketchUp/SketchUp_Cap_nhat_261218.md` Phần A3).
+5. Thanh trượt và chuột phải là chỗ MCP dễ sai nhất; chụp màn hình sau mỗi lần kéo.
+6. Không bấm các nút đăng công khai (Share Model lên 3D Warehouse) hay cài plugin nếu anh không bảo.
