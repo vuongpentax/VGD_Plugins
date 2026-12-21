@@ -144,8 +144,8 @@ Khuôn: **Đầu vào** · **Các bước [SL]** · **Kiểm** · **Lỗi hay g�
 
 ### E1. Chọn công cụ trong mảng đồ gỗ công nghiệp
 1. **Anh nói 21/12/2026:** ZSU để vẽ nội thất đồ gỗ công nghiệp, KSU để nesting CNC. Quy tắc 15/12/2026 "ưu tiên Megasu" vẫn giữ cho dựng hình kiến trúc.
-2. **Đề xuất [SL], chờ anh chốt:** với tủ, kệ, ván gỗ công nghiệp thì dùng ZSU trước, vì ván ZSU mang dữ liệu gia công (độ dày, dán cạnh, liên kết, tiết diện) mà KSU đọc để nesting và xuất máy; sửa ván ZSU bằng lệnh Megasu hay SketchUp có thể làm mất dữ liệu đó (giống đối tượng tham số Megasu). Megasu dùng cho phần không phải ván (phòng, tường, trần, đồ trang trí) và chuẩn bị khối phác.
-3. Bảng dưới là các việc trùng; cột "Nên dùng" theo đề xuất ở mục 2.
+2. **Quy tắc [DUYỆT], anh chốt 21/12/2026:** với tủ, kệ, ván gỗ công nghiệp thì dùng ZSU trước, vì ván ZSU mang dữ liệu gia công (độ dày, dán cạnh, liên kết, tiết diện) mà KSU đọc để nesting và xuất máy; sửa ván ZSU bằng lệnh Megasu hay SketchUp có thể làm mất dữ liệu đó (giống đối tượng tham số Megasu). Megasu dùng cho phần không phải ván (phòng, tường, trần, đồ trang trí) và chuẩn bị khối phác.
+3. Bảng dưới là các việc trùng; cột "Nên dùng" theo quy tắc ở mục 2 (cách chia từng việc là [SL], chưa chạy thử).
 
 | Việc | ZSU | Megasu | SketchUp | Nên dùng [SL] |
 |---|---|---|---|---|

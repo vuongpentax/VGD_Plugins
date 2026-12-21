@@ -19,7 +19,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 4. **Không đoán tên lệnh.** Tra tên đúng trong file công cụ (`Megasu/Megasu_Cong_cu_261221.md`, `SketchUp/SketchUp_Cong_cu_261221.md`). Tài liệu nhắc tên lạ thì tra bảng tên đổi ở `Megasu/Megasu_Cap_nhat_261221.md`.
 5. **Đối tượng tham số Megasu** (Wall, Stair, Roof, Column, Profile, Stamp, Assembly, Finish, Floor) chỉ sửa trong Entity Info. Push Pull (của Megasu lẫn SketchUp), Move đỉnh, Intersect, Solid Tools, Explode hay Ruby đều làm mất tham số.
 6. **Ruby:** chỉ dùng API Ruby của SketchUp để dựng khối thô, mặt nền, lưới khi cần số chắc, và để đọc lại kết quả. Không mở, không sửa mã Megasu (điều khoản cấm).
-7. **Đồ gỗ công nghiệp, CNC** (anh nói 21/12/2026: ZSU vẽ nội thất đồ gỗ công nghiệp, KSU nesting CNC): tủ, kệ, ván dùng ZSU; từ model tủ tới file máy dùng KSU; Megasu cho phần không phải ván. Ván ZSU không sửa bằng lệnh Megasu, SketchUp hay Ruby. Chi tiết và chỗ trùng: `02_Cach_ve_261221.md` mục 40 (đề xuất, chờ anh chốt).
+7. **Đồ gỗ công nghiệp, CNC** (anh nói 21/12/2026: ZSU vẽ nội thất đồ gỗ công nghiệp, KSU nesting CNC): tủ, kệ, ván dùng ZSU; từ model tủ tới file máy dùng KSU; Megasu cho phần không phải ván. Ván ZSU không sửa bằng lệnh Megasu, SketchUp hay Ruby. Chi tiết và chỗ trùng: `02_Cach_ve_261221.md` mục 40 (anh chốt 21/12/2026).
 
 ## 2. Hỏi anh trước khi dựng
 
