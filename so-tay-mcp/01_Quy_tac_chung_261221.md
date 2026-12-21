@@ -30,6 +30,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 3. Tóm tắt phương án (lưới cột, tường bao, phòng, cửa, cao độ) gửi anh duyệt trước khi dựng lớn.
 4. Quy tắc ghi "(chưa có)" trong `02_Cach_ve_261221.md`: hỏi anh, không tự đoán (mái dốc, sân vườn, móng, trần).
 5. Thứ tự ưu tiên khi hai nguồn khác nhau: yêu cầu của lần giao việc (kể cả ảnh, DWG mẫu) > quy tắc [DUYỆT] > [ĐỀ XUẤT] > mẫu theo loại nhà.
+6. **Việc chưa rõ thì hỏi lại anh, không đoán** (anh đúc kết 21/12/2026).
 
 ## 3. Quy ước model
 
