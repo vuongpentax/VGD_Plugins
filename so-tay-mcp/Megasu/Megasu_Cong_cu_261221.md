@@ -189,7 +189,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 ### C7. Phào, dập, cấu kiện, hoàn thiện (thư viện hơn 4000 mẫu)
 | Lệnh | Làm gì | Chọn trước | Thông số, phím | Xác minh |
 |---|---|---|---|---|
-| Profile, Sweep Profile, Profile Along Path | Chạy phào theo đường, góc tự vát | Đường dẫn | Sau khi bấm thanh chuyển sang Line | [TL 1.4.2] |
+| Profile, Sweep Profile, Profile Along Path (anh gọi: Sweep Along Path) | Chạy phào theo đường, góc tự vát; dùng cho len chân tường, phào chỉ một đối tượng (anh chốt 21/12/2026) | Đường dẫn | Sau khi bấm thanh chuyển sang Line | [TL 1.4.2] |
 | Pick Profile | Lấy tiết diện từ mặt có sẵn | Mặt | | [TL] tên |
 | Edit Profile, Edit Path, Replace All Profiles | Đổi tiết diện; sửa đường dẫn; thay hàng loạt | Thanh | | [TL 1.4.1, 1.4.2] |
 | Stamp Shape, Stamp Edit, Stamp Array, Replace All Stamps | Dập nổi, chìm, khoét; sửa; mảng; thay hàng loạt | Mặt | Depth, Gap, Margin; Shift/Alt bật Group | [TL 1.1.6, 1.1.9, 1.4.1] |
@@ -211,7 +211,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Open Leaf | Mở cánh quanh bản lề gần nhất | Cánh | | [TL] |
 | Column, Column from Grid | Cột; mỗi giao điểm lưới một cột | Lưới | Cột tròn, đa giác đùn lên mặt dốc | [TL 1.1.4, 1.5.2] |
 | Beam from Grid (cũ: Beam Grid) | Dầm theo lưới, nhận guide line | Lưới | Khối kín khi dầm khép vòng | [TL 1.5.2] |
-| Beam Along Path (id `beam_along_path`) | Quét thanh chữ nhật, tròn theo đường; góc tự vát | Cạnh đường dẫn | Mặt cắt cân giữa theo chiều ngang, treo DƯỚI đường (cao độ đường = mặt trên thanh). Ra group "Dầm" liền mạch. Chi tiết D14 | [CT 1.6.8] |
+| Beam Along Path (id `beam_along_path`) | Quét thanh chữ nhật, tròn theo đường; góc tự vát. Chỉ dùng khi vẽ kết cấu nhà; len, phào dùng Sweep Along Path (anh chốt 21/12/2026) | Cạnh đường dẫn | Mặt cắt cân giữa theo chiều ngang, treo DƯỚI đường (cao độ đường = mặt trên thanh). Ra group "Dầm" liền mạch. Chi tiết D14 | [CT 1.6.8] |
 | Bars from Edges (id `bars_from_edges`) | Mỗi cạnh một thanh, tiết diện cho trước | Cạnh | Chế độ 0 (chữ nhật), rect_w, rect_h. Chi tiết D14 | [CT 1.6.8] |
 | Footing | Móng tự dò chân cột | Cột | | [TL] |
 | Floor | Sàn, lát từ mẫu (Versailles...) | Mặt sàn | Bàn cờ; bỏ Start, Grout, Tones (1.6.5); khối trắng | [TL 1.4.3, 1.4.4, 1.6.5] |
@@ -378,6 +378,7 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
 7. **Rủi ro:** `PB::Assemblies.choose` và `PBFence` là phần nội bộ của Megasu, bản mới có thể đổi; kiểm lại sau mỗi lần cập nhật Megasu.
 
 ### D14. Beam Along Path, Bars from Edges [CT 1.6.8, 18/12/2026]
+**Dùng khi nào:** chỉ khi vẽ kết cấu nhà (dầm). Len chân tường, phào chỉ một đối tượng dùng Sweep Along Path (anh chốt 21/12/2026).
 1. **Beam Along Path:**
    1. Chạy `Megasu::Commands.run(:beam_along_path)` một lần khi KHÔNG chọn gì; lấy công cụ bằng `Megasu::Tool.current`, đặt `type: 0, width, depth` bằng `Tool#adopt`; thoát bằng `select_tool(nil)`.
    2. Chọn các cạnh đường dẫn, chạy lại: ra group "Dầm" liền mạch, góc tự vát.
