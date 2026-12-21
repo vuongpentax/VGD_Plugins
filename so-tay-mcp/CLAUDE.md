@@ -14,6 +14,7 @@ Bộ file ni hướng dẫn Claude dựng hình trong SketchUp qua MCP, ưu tiê
 10. Gọi lệnh Megasu từ Ruby như bấm nút: `Megasu::Commands.run(:ten_lenh)`; trước đó thoát hết nhóm (`model.active_path = nil`), sau đó thoát công cụ (`select_tool(nil)`). Không giải mã, không sửa mã Megasu.
 11. Model đã vẽ thì sửa tại chỗ; vật giống nhau làm component; kích thước tròn; nhắc anh Ctrl+S thường xuyên vì SketchUp khởi động lại là MCP đứt, chỉ tự lưu khi anh cho phép.
 12. Chưa nối được SketchUp hoặc sắp chạy mã Ruby: đọc `04_Ket_noi_MCP_261221.md` (cổng 127.0.0.1:9876, token, `eval_ruby`, đơn vị inch, bọc `start_operation`). Không in token ra chat.
+13. Làm trong LayOut: dựng hàng loạt, xuất PDF bằng Ruby API qua SketchUp (`LayOut/LayOut_API_261221.md`); chỉnh trong cửa sổ LayOut bằng chuột theo `LayOut/LayOut_Cong_cu_261221.md` Phần E (chụp màn hình trước, sau mỗi bước; chọn công cụ bằng phím tắt; gõ số vào ô Measurements; kiểm đúng tab tài liệu). Không dùng API ghi vào file đang mở trong LayOut.
 
 Cấu trúc:
 - `00_Muc_luc_261221.md`: bảng tra việc và file, công cụ đang có, cách thêm công cụ mới.
@@ -25,3 +26,4 @@ Cấu trúc:
 - `SketchUp/SketchUp_Cong_cu_261221.md` (SketchUp 2027), `SketchUp/SketchUp_Cap_nhat_261221.md`.
 - `ZSU/ZSU_Cong_cu_261221.md`, `ZSU/ZSU_Cap_nhat_261221.md` (tủ gỗ công nghiệp, bộ XSU).
 - `KSU/KSU_Cong_cu_261221.md`, `KSU/KSU_Cap_nhat_261221.md` (nesting, xuất CNC, bộ XSU). Không gửi file sang máy CNC, không chạy máy.
+- `LayOut/LayOut_Cong_cu_261221.md` (thao tác chuột trong LayOut 2027), `LayOut/LayOut_API_261221.md` (Ruby API, C API, khi nào dùng API), `LayOut/LayOut_Cap_nhat_261221.md`.
