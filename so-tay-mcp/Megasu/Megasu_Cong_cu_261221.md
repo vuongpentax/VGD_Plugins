@@ -4,20 +4,22 @@ cong_cu: Megasu
 phien_ban_tham_chieu: 1.7.2 (20/12/2026)
 cap_nhat: 2026-12-21
 doc_khi: can goi mot lenh Megasu; can biet lenh lam gi, chon gi truoc, go so ra sao
-file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, Megasu/Megasu_Cap_nhat_261221.md, SketchUp/SketchUp_Cong_cu_261221.md]
+file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, Megasu/Megasu_Bang_lenh_261221.md, Megasu/Megasu_Cap_nhat_261221.md, SketchUp/SketchUp_Cong_cu_261221.md]
 ---
 
 # Megasu: công cụ và cách dùng
 
 1. **File ni để làm chi:** tra tên lệnh Megasu đúng ở bản hiện hành, lệnh làm gì, cần chọn gì trước, gõ số dạng nào, kiểm kết quả ra sao.
-2. **Không có ở đây:** quy trình dựng cả công trình (xem `02_Cach_ve_261221.md`), quy tắc kích thước (xem `01_Quy_tac_chung_261221.md` và `02_Cach_ve_261221.md`), lịch sử từng bản (xem `Megasu/Megasu_Cap_nhat_261221.md`), lệnh gốc SketchUp (xem `SketchUp/SketchUp_Cong_cu_261221.md`).
-3. **Tên lệnh:** đã đổi theo bản 1.7.2. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
-4. **Nhãn xác minh** (dùng ở mọi file công cụ trong bộ sổ tay):
+2. **Mã lệnh, tab của từng nút, lệnh chưa ghi ở đây:** xem `Megasu/Megasu_Bang_lenh_261221.md` (đủ 637 lệnh theo 13 tab, kèm mã để gọi bằng Ruby).
+3. **Không có ở đây:** quy trình dựng cả công trình (xem `02_Cach_ve_261221.md`), quy tắc kích thước (xem `01_Quy_tac_chung_261221.md` và `02_Cach_ve_261221.md`), lịch sử từng bản (xem `Megasu/Megasu_Cap_nhat_261221.md`), lệnh gốc SketchUp (xem `SketchUp/SketchUp_Cong_cu_261221.md`).
+4. **Tên lệnh:** đã đổi theo bản 1.7.2. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
+5. **Nhãn xác minh** (dùng ở mọi file công cụ trong bộ sổ tay):
    1. **[CT]** đã chạy thử trên máy thật (theo bài học anh gửi). Đã có: gọi lệnh bằng Ruby, Beam Along Path, Build Along Path, Bars from Edges, Smooth (Megasu 1.6.8, 18/12/2026); Build Finish ốp gạch (21/12/2026). Các lệnh khác chưa chạy thử.
    2. **[TL]** theo tài liệu: trang chủ megasu.vn, ribbon minh họa, nhật ký cập nhật. Có ghi bản nhắc tới.
    3. **[SL]** suy luận của Claude, chưa kiểm. Làm theo được nhưng phải chụp màn hình kiểm.
    4. **(chưa rõ)** không có nguồn; không đoán, thử trên file nháp rồi ghi vào `03_Bai_hoc.md`.
-5. **Khi chạy thử xong một lệnh:** đổi nhãn sang [CT], ghi thứ tự bấm thật vào khối chi tiết (Phần D) hoặc vào `03_Bai_hoc.md`.
+   5. **[BL]** theo bảng lệnh Megasu đang cài trên máy anh (21/12/2026): đúng tên, tab, công dụng, mã lệnh; thứ tự bấm vẫn chưa chạy thử.
+6. **Khi chạy thử xong một lệnh:** đổi nhãn sang [CT], ghi thứ tự bấm thật vào khối chi tiết (Phần D) hoặc vào `03_Bai_hoc.md`.
 
 ---
 
@@ -28,7 +30,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 3. **Cập nhật:** không tự cập nhật. Tab Settings > Cập nhật; bản mới chạy từ lần mở SketchUp sau. [TL]
 4. **Không có API Ruby công khai.** Điều khoản cấm dịch ngược, can thiệp mã: không mở, không giải mã, không sửa mã Megasu. [TL] MCP dùng Megasu qua giao diện (bấm nút, gõ phím, gõ số) hoặc gọi lệnh có sẵn như bấm nút: `Megasu::Commands.run(:ten_lenh)` (anh đúc kết 21/12/2026) [CT]. Đây là gọi nội bộ, không phải API chính thức: bản mới có thể đổi tên lệnh hoặc bỏ cách gọi; lỗi thì quay về bấm nút. Cách gọi chi tiết: Phần E mục 3.
 5. **Các tab ribbon:** File, Edit, View, Camera, Select, Draw, Tools, Geometry, Component, Material, Architecture, Annotate, Settings. [TL]
-6. **Tab đã biết nút:** tab File (21 nút, Phần C1). Anh chỉ 21/12/2026: tab Tools nhóm Profile có Sweep Along Path; tab Architecture nhóm Assembly có Build Along Path. Biết thêm: tab View có nhóm Interface (Split View, Toolbars, Scene Tabs, View Cube); nhóm Curves (Arc đầu, Helix trên Bezier); nhóm Visibility. Vị trí tab của các lệnh còn lại **(chưa rõ)**: cột "Nhóm" trong bảng Phần C là cách gom theo chủ đề của sổ tay, KHÔNG phải tên tab thật. Cách tìm nút: ô Search trên ribbon hoặc chụp màn hình từng tab.
+6. **Tab đã biết nút:** tab File (21 nút, Phần C1). Anh chỉ 21/12/2026: tab Tools nhóm Profile có Sweep Along Path; tab Architecture nhóm Assembly có Build Along Path. Biết thêm: tab View có nhóm Interface (Split View, Toolbars, Scene Tabs, View Cube); nhóm Curves (Arc đầu, Helix trên Bezier); nhóm Visibility. Cột "Nhóm" trong bảng Phần C là cách gom theo chủ đề của sổ tay, KHÔNG phải tên tab thật. Tab thật của mọi lệnh (637): `Megasu/Megasu_Bang_lenh_261221.md` [BL]. Nhóm trong tab: tìm bằng ô Search trên ribbon hoặc chụp màn hình từng tab.
 7. **Ngôn ngữ:** đặt **Mixed** (tên nút tiếng Anh, giải thích tiếng Việt) để tên nút khớp sổ tay. [TL 1.2.1]
 8. **Nhãn nút** trên ribbon là tên rút gọn; tên đầy đủ hiện khi rê chuột. [TL 1.2.0]
 9. **Nút xám:** lệnh không có ở bản SketchUp đang dùng. [TL 1.3.1]
@@ -109,7 +111,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 ### C3. Vẽ nét và đường cong
 | Lệnh | Làm gì | Chọn trước | Thông số, phím | Xác minh |
 |---|---|---|---|---|
-| Normal Line | Vẽ nét | Không | | [TL] |
+| Normal Line (mã `normal_line`) | Đường pháp tuyến: vẽ cạnh từ điểm bấm tới cạnh hay mặt dưới con trỏ, vuông góc với cạnh hay mặt đó. KHÔNG phải lệnh vẽ nét thường (sổ tay cũ ghi sai) | Không | Vẽ nét thường dùng Polyline hoặc (SU) Line | [BL] |
 | Multi Line (nút xổ Line) | Nhiều đường song song, tự nối chỗ giao | Không | | [TL 1.3.4] |
 | Polyline (cũ: Fillet Line) | Nét gãy có bo góc | Không | | [TL 1.6.2] |
 | Smooth Freehand | Vẽ tay có làm mượt | Không | | [TL 1.6.2] |
@@ -182,7 +184,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Sculpt Mesh, Smooth Mesh, Subdivide Mesh, Roughen Faces | Nặn, làm mượt, làm mịn, làm gồ lưới | Lưới | | [TL; Smooth Mesh 1.4.8] |
 | Slice Evenly | Cắt lát đều; chế độ Sheets thành tấm | Khối | Hướng theo mặt bấm; giữ mặt cắt đã chọn (1.5.9) | [TL 1.4.8] |
 | Unroll Faces | Trải phẳng mặt cong | Mặt | | [TL] |
-| Divide Grid | Kẻ lưới lên thân khối, vặn ô thoi | Khối | | [TL] tên từ video (chưa rõ) |
+| Divide Grid (mã `divide_grid`) | Chia mặt thành lưới theo cỡ ô hay số ô, cắt gọn theo viền mặt; hàng chạy ngang, cột chạy lên theo dốc | Mặt | | [BL] |
 | Reverse Faces (cũ: Flip Faces), Fix Flipped | Lật mặt, kể cả trong group; sửa mặt ngược, bỏ qua vật khóa | Mặt, group | | [TL 1.2.5, 1.5.8] |
 | Purge Coplanar Edges | Xóa cạnh thừa trên mặt phẳng | Vật | Dùng bản 1.5.5 trở lên | [TL] |
 
@@ -214,6 +216,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Beam Along Path (id `beam_along_path`) | Quét thanh chữ nhật, tròn theo đường; góc tự vát. Chỉ dùng khi vẽ kết cấu nhà; len, phào dùng Sweep Along Path (anh chốt 21/12/2026) | Cạnh đường dẫn | Mặt cắt cân giữa theo chiều ngang, treo DƯỚI đường (cao độ đường = mặt trên thanh). Ra group "Dầm" liền mạch. Chi tiết D14 | [CT 1.6.8] |
 | Bars from Edges (id `bars_from_edges`) | Mỗi cạnh một thanh, tiết diện cho trước | Cạnh | Chế độ 0 (chữ nhật), rect_w, rect_h. Chi tiết D14 | [CT 1.6.8] |
 | Footing | Móng tự dò chân cột | Cột | | [TL] |
+| Strip Footing (mã `strip_footing`) | Móng băng liền, mặt trên nằm trên các cạnh, đường cong chọn sẵn hoặc cả chuỗi cạnh liền với cạnh bấm | Cạnh, đường cong | | [BL] |
 | Floor | Sàn, lát từ mẫu (Versailles...) | Mặt sàn | Bàn cờ; bỏ Start, Grout, Tones (1.6.5); khối trắng | [TL 1.4.3, 1.4.4, 1.6.5] |
 | Stair | Cầu thang, Tab đổi kiểu (Spiral, Zigzag...) | Không | Sửa số bậc, góc sau khi dựng | [TL 1.1.5] |
 | Stair L/U | Thang gấp L, U | Không | | [TL] |
@@ -242,7 +245,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Object Mapping | Chọn Box/Cylinder/Sphere theo dáng từng vật | Vật | | [TL 1.3.8] |
 | Quad Mapping, Path Mapping | Theo cạnh, theo đường dẫn (cả địa hình) | Mặt | | [TL 1.3.7, 1.3.9] |
 | Adjust Texture | Kéo, xoay, phóng vân tại chỗ | Mặt | Alt đặt gốc texture | [TL 1.3.8] |
-| Align Texture, Along Width, Along Height | Xoay vân theo từng đoạn | Mặt | | [TL 1.3.7, 1.3.8] |
+| Align Texture, Along Width, Along Height (mã `align_texture`, `align_texture_along_width`, `align_texture_along_height`) | Căn cạnh dài (hoặc chiều rộng, chiều cao) của texture theo cạnh dài nhất của từng mặt, đúng kích thước thật, ở mọi cấp lồng; vân từng đoạn phào chạy theo đoạn đó | Mặt | | [TL 1.3.7, 1.3.8] [BL] |
 | Fit Texture, Reset UV (cũ: Reset Texture), Shuffle Texture | Vừa khít; trả UV; xáo vân | Mặt | | [TL 1.3.9] |
 | Paint Deep | Tô cho phần lồng sâu; chế độ Face | Group | | [TL 1.6.1] |
 | Unpaint (cũ: Clear), Unbake Paint | Bỏ vật liệu; gỡ sơn đã nung | Vật | | [TL 1.5.7, 1.5.8] |
@@ -261,7 +264,8 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 |---|---|---|
 | Measure Length, Measure Distance, Area by Points, Quick Measure, Measure Clearance | Đo dài, tổng dài, diện tích, kích thước vật, thông thủy | [TL] |
 | Continuous, Baseline, Angular, Automatic Dimension; Box Dimension; Space Dimensions | Ghi kích thước | [TL 1.3.4] |
-| Readable Text, Keep Only Text Labels (cũ: Keep Only Text) | Xoay chữ dễ đọc; công dụng Keep Only Text Labels (chưa rõ) | [TL 1.4.0] |
+| Readable Text, Keep Only Text Labels (cũ: Keep Only Text) | Xoay chữ dễ đọc; Keep Only Text Labels (mã `keep_only_text_labels`) chỉ giữ nhãn chữ (chữ có dẫn, chữ màn hình) trong vùng chọn, chưa chọn gì thì lọc cả ngữ cảnh | [TL 1.4.0] [BL] |
+| Stroke Text (mã `stroke_text`, tab Annotate) | Chữ nét đơn (chỉ cạnh, không mặt) dạng group, sửa chữ, chiều cao, kiểu chữ sau. Chi tiết D15 | [CT 21/12/2026] |
 
 ### C13. Camera, xem, nắng
 | Lệnh | Làm gì | Thông số, phím | Xác minh |
@@ -387,6 +391,17 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
 2. **Bars from Edges:** chọn cạnh → chạy `Megasu::Commands.run(:bars_from_edges)` → đặt chế độ 0, `rect_w`, `rect_h` → `rebuild` → `apply`. Mỗi cạnh ra một thanh.
 3. **Chung:** `Megasu::Tool.current` trả nil nếu lệnh chạy xong ngay, không có công cụ chờ. `Tool#adopt`, `rebuild`, `apply` là gọi nội bộ, kiểm lại sau mỗi bản Megasu.
 
+### D15. Chữ nét đơn (mã `stroke_text`, tab Annotate) [CT, 21/12/2026]
+1. **Làm gì:** tạo chữ chỉ có cạnh, không có mặt, dạng group, đặt lên mặt (vd chữ HDMI HUB trên bàn TV). Chữ, chiều cao, kiểu chữ sửa được sau.
+2. **Đặt vào đúng group:** muốn chữ nằm trong group thiết bị thì mở tới đó trước: `model.active_path = [group_cha, thiet_bi]`. Ngược lại thì thoát hết nhóm (Phần E mục 3.1).
+3. **Các bước bằng Ruby:**
+   1. `Megasu::Commands.run(:stroke_text)`, rồi `t = Megasu::Tool.current`.
+   2. Đặt chữ trong bảng thông số của công cụ: `o = t.instance_variable_get(:@o)`; `o["text"] = "HDMI HUB"`; `o["height"] = 20` (mm); `o["fit"] = false`. Khóa khác: font, align, valign, frame, margin, spacing, tracking, width, italic.
+   3. Bấm điểm đặt: `t.onMouseMove(0, x, y, view)`, `t.onLButtonDown(0, x, y, view)`, `t.onLButtonUp(0, x, y, view)`; rồi một điểm nữa để chọn hướng chữ.
+   4. Thoát công cụ: `model.select_tool(nil)`.
+4. **Kiểm:** đọc bounds của group chữ. Trong group lồng, chữ có thể lệch theo z và x: dời lại cho đúng chỗ. Chữ rộng hơn dự kiến: co lại bằng transform.
+5. **Lưu ý:** đọc `@o` là đọc biến nội bộ của công cụ, không phải API chính thức; bản Megasu mới có thể đổi tên khóa. Lỗi thì đặt chữ bằng bảng thông số trên giao diện.
+
 ---
 
 ## Phần E. Cách MCP dùng Megasu (giao diện và Ruby)
@@ -406,10 +421,10 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
    3. `Megasu::Commands.run(:id_lenh)`. Lệnh có công cụ chờ thì lấy bằng `Megasu::Tool.current` (nil nếu lệnh chạy xong ngay).
    4. Đọc bounds của vật vừa tạo để kiểm kích thước.
    5. Thoát công cụ: `Sketchup.active_model.select_tool(nil)` trước khi làm bước khác.
-   6. Id lệnh đã biết: `smooth`, `build_finish`, `beam_along_path`, `assembly_along_path`, `bars_from_edges`. Id đổi theo bản: kiểm trước khi gọi.
+   6. Id lệnh đã chạy thử: `smooth`, `build_finish`, `beam_along_path`, `assembly_along_path`, `bars_from_edges`, `stroke_text`. Mã của mọi lệnh: `Megasu/Megasu_Bang_lenh_261221.md`. Id đổi theo bản: kiểm trước khi gọi.
 4. **Kết hợp với Ruby [SL]:** dựng khối thô, mặt nền, lưới bằng API Ruby khi cần số chắc; rồi dùng Megasu. Không sửa hình bằng Ruby các đối tượng do Megasu tạo.
 5. **Việc cần xác minh trên máy thật (thứ tự gợi ý):**
-   1. Vị trí nút trong 12 tab (Edit tới Settings): chụp từng tab, ghi vào Phần C cột Nhóm.
+   1. Vị trí nút trong 12 tab (Edit tới Settings): đã biết tab của đủ 637 lệnh qua `Megasu/Megasu_Bang_lenh_261221.md` [BL]; còn thiếu tên nhóm trong tab.
    2. Ô Search có chạy lệnh bằng gõ tên + Enter không.
    3. Phím Alt + chữ của từng tab.
    4. Gán phím cho lệnh hay dùng: từ 1.7.0 chuột phải lên nút > Assign Shortcut tìm đúng lệnh trong Shortcuts [TL 1.7.0]; gán xong ghi phím vào `03_Bai_hoc.md`.

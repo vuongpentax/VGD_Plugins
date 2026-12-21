@@ -16,6 +16,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 
 ## Nhật ký
 
+- 2026-12-21 | Megasu stroke_text | Ghi chữ HDMI HUB lên thiết bị trong group lồng | Chữ lệch theo z và x, rộng hơn dự kiến | Đọc bounds rồi dời lại; co bằng transform | luồng MCP gửi; đã chuyển vào Megasu D15
 - 2026-12-21 | Megasu | Dựng vật ở ngoài nhóm | Vật rơi vào nhóm đang mở, lệch tọa độ | Thoát hết nhóm (`model.active_path = nil`) trước khi dựng | anh đúc kết; đã chuyển vào 01 mục 4
 - 2026-12-21 | Megasu | Hoàn tác lệnh vừa chạy | Ctrl+Z không xóa được đối tượng Megasu | Xóa tay | anh đúc kết; đã chuyển vào 01 mục 4
 - 2026-12-21 | Megasu | Dời đối tượng Megasu bằng cách tạo bản sao mới | Bản sao mất thông số (từ điển PBFence) | Để nguyên chỗ hoặc chép thông số bằng tay | anh đúc kết; đã chuyển vào 01 mục 3
