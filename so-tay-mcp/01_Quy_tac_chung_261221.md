@@ -56,7 +56,8 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 
 1. Đọc `00_Muc_luc_261221.md`, file ni, rồi đúng file cần cho việc (xem bảng ở Mục lục).
 2. Hỏi anh những điều ở mục 2; tóm tắt phương án, chờ anh duyệt.
-3. Lưu file (Ctrl+S hoặc Megasu Backup) trước mỗi quy trình lớn, và lưu thường xuyên giữa chừng. SketchUp khởi động lại thì kết nối MCP đứt, mất phần chưa lưu; báo anh lưu nếu anh đang mở file.
+3. Nhắc anh lưu file (Ctrl+S) trước mỗi quy trình lớn và thường xuyên giữa chừng. Chỉ tự lưu (`model.save`, Megasu Backup) khi anh cho phép (`04_Ket_noi_MCP_261221.md` mục 6.4). SketchUp khởi động lại thì kết nối MCP đứt, mất phần chưa lưu.
+   0. Trước khi làm: gọi `get_model_info`, kiểm đúng file, đúng tab; mọi thay đổi bằng Ruby bọc `start_operation` ... `commit_operation` để anh Ctrl+Z một lần (`04_Ket_noi_MCP_261221.md` mục 6).
    1. Trước khi dựng ở ngoài: thoát hết group, component đang mở (`model.active_path = nil`). Megasu vẽ vào nhóm đang mở; quên thoát thì vật nằm trong nhóm và lệch tọa độ **[CT]**.
    2. Chọn đúng mặt, cạnh trước khi chạy lệnh cần chọn.
 4. Chuẩn bị đầu vào (lưới, mặt, cạnh) bằng lệnh vẽ Megasu, lệnh SketchUp hoặc API Ruby.

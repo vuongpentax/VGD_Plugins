@@ -12,13 +12,15 @@ Bộ file ni hướng dẫn Claude dựng hình trong SketchUp qua MCP, ưu tiê
 8. Máy anh dùng SketchUp 2027: mở nhiều model bằng tab, nên kiểm đúng tab model trước mỗi lệnh; Follow Me, Solid Tools ra Procedural Component.
 9. Đối tượng tham số Megasu chỉ sửa trong Entity Info; Push Pull, Explode, Ruby làm mất tham số.
 10. Gọi lệnh Megasu từ Ruby như bấm nút: `Megasu::Commands.run(:ten_lenh)`; trước đó thoát hết nhóm (`model.active_path = nil`), sau đó thoát công cụ (`select_tool(nil)`). Không giải mã, không sửa mã Megasu.
-11. Model đã vẽ thì sửa tại chỗ; vật giống nhau làm component; kích thước tròn; lưu (Ctrl+S) thường xuyên vì SketchUp khởi động lại là MCP đứt.
+11. Model đã vẽ thì sửa tại chỗ; vật giống nhau làm component; kích thước tròn; nhắc anh Ctrl+S thường xuyên vì SketchUp khởi động lại là MCP đứt, chỉ tự lưu khi anh cho phép.
+12. Chưa nối được SketchUp hoặc sắp chạy mã Ruby: đọc `04_Ket_noi_MCP_261221.md` (cổng 127.0.0.1:9876, token, `eval_ruby`, đơn vị inch, bọc `start_operation`). Không in token ra chat.
 
 Cấu trúc:
 - `00_Muc_luc_261221.md`: bảng tra việc và file, công cụ đang có, cách thêm công cụ mới.
 - `01_Quy_tac_chung_261221.md`: chọn công cụ, điều phải hỏi anh, quy ước model, vòng dựng chuẩn, rủi ro.
 - `02_Cach_ve_261221.md`: 36 việc, 14 quy trình (thêm tủ ZSU, nesting và xuất CNC KSU), danh sách kiểm, quy cách nhà theo VTBIM.
 - `03_Bai_hoc.md`: lỗi đã gặp và cách sửa, ghi dần.
+- `04_Ket_noi_MCP_261221.md`: cách AI nối vào SketchUp qua MCP, quy tắc khi chạy mã, lỗi kết nối.
 - `Megasu/Megasu_Cong_cu_261221.md`, `Megasu/Megasu_Bang_lenh_261221.md` (mã lệnh, tab, cần chọn gì của đủ 637 lệnh), `Megasu/Megasu_Cap_nhat_261221.md`.
 - `SketchUp/SketchUp_Cong_cu_261221.md` (SketchUp 2027), `SketchUp/SketchUp_Cap_nhat_261221.md`.
 - `ZSU/ZSU_Cong_cu_261221.md`, `ZSU/ZSU_Cap_nhat_261221.md` (tủ gỗ công nghiệp, bộ XSU).
