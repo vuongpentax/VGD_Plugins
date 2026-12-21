@@ -1,32 +1,34 @@
 ---
 ten: Megasu - lich su cap nhat
 cong_cu: Megasu
-phien_ban_moi_nhat: 1.6.8 (17/12/2026)
-cap_nhat: 2026-12-18
+phien_ban_moi_nhat: 1.7.2 (20/12/2026)
+cap_nhat: 2026-12-21
 doc_khi: truoc khi goi mot lenh Megasu ma khong tim thay nut, hoac khi Megasu vua ra ban moi
-file_lien_quan: [00_Muc_luc_261218.md, Megasu/Megasu_Cong_cu_261218.md, 02_Cach_ve_261218.md]
+file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, 02_Cach_ve_261221.md]
 ---
 
-# Megasu: lịch sử cập nhật công cụ (1.0.0 tới 1.6.8)
+# Megasu: lịch sử cập nhật công cụ (1.0.0 tới 1.7.2)
 
-Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026.
+Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026, cập nhật 21/12/2026.
 
 1. **File liên quan (đường dẫn tính từ gốc bộ sổ tay):**
-   1. `CLAUDE.md` và `00_Muc_luc_261218.md`: đọc trước tiên.
-   2. `Megasu/Megasu_Cong_cu_261218.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.6.8.
-   3. `02_Cach_ve_261218.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
-   4. `SketchUp/SketchUp_Cong_cu_261218.md`: công cụ gốc SketchUp.
+   1. `CLAUDE.md` và `00_Muc_luc_261221.md`: đọc trước tiên.
+   2. `Megasu/Megasu_Cong_cu_261221.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.7.2.
+   3. `02_Cach_ve_261221.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
+   4. `SketchUp/SketchUp_Cong_cu_261221.md`: công cụ gốc SketchUp.
 2. **Dùng file ni để làm chi:** trước khi gọi một lệnh Megasu, tra mục "Tên lệnh đã đổi" ở đầu file. Megasu đổi tên, gộp lệnh rất nhanh; gọi tên cũ thì không tìm thấy nút.
 3. **Thứ tự:** bản MỚI NHẤT ĐỨNG ĐẦU, đi dần về bản 1.0.0.
-4. **Bản mới nhất đã ghi:** 1.6.8 (17/12/2026). Tổng cộng 69 bản, từ 27/11/2026 tới 17/12/2026.
-5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.6.8 do routine theo dõi hằng ngày ghi lại (14/12 tới 18/12/2026).
+4. **Bản mới nhất đã ghi:** 1.7.2 (20/12/2026). Tổng cộng 73 bản, từ 27/11/2026 tới 20/12/2026.
+5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026.
 6. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn (nội dung trang thuộc bản quyền Megasu). Tên lệnh giữ đúng tiếng Anh như trang ghi.
 7. **Ký hiệu:** [Mới] tính năng mới; [Cải tiến]; [Đổi] đổi cách dùng hoặc đổi tên; [Sửa] sửa lỗi. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
-8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu_261218.md` cùng lúc để hai file khớp nhau. `02_Cach_ve_261218.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
+8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu_261221.md` cùng lúc để hai file khớp nhau. `02_Cach_ve_261221.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
 
 ---
 
 ## A. Tên lệnh đã đổi (tên mới nhất đứng đầu, dùng TÊN MỚI khi gọi)
+
+Bản 1.6.9 tới 1.7.2 không ghi đổi tên lệnh nào. Riêng tên cụm lắp ráp: nhật ký 1.6.9, 1.7.2 gọi **Create Assembly**, **Edit Assembly**, còn sổ tay ghi **Build Assembly**, **Assembly Edit** (từ bản 1.3.5 tới 1.5.2). Trang không có dòng đổi tên nên chưa xác minh là đổi tên hay hai cách gọi; tìm bằng ô Search cả hai tên.
 
 1. **Purge Unused → Model Purge**; **Polygram → Spinner** (1.6.6).
 2. **Curtain Wall → Glazing**; **Floor** bỏ các tùy chọn Start, Grout, Tones (1.6.5). Lệnh **Curtain Wall from Faces** (1.4.3) có đổi theo thành Glazing hay không: trang không nói rõ, chưa xác minh.
@@ -63,12 +65,38 @@ Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026.
 ## B. Mốc theo dõi
 
 1. Lỗi đọc trang liên tiếp: 0.
-2. Ngày có bản mới gần nhất: 17/12/2026.
-3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 18/12/2026.
+2. Ngày có bản mới gần nhất: 20/12/2026.
+3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 21/12/2026 (tới bản 1.7.2).
 
 ---
 
 ## C. Các bản (mới nhất trước)
+
+### 1.7.2 (20/12/2026)
+1. [Cải tiến] **First-Person View:** đi bằng W, A, S, D, ngoài phím mũi tên.
+2. [Cải tiến] **Create Assembly, Edit Assembly:** xem trước nhanh hơn khi dùng component nặng.
+3. [Sửa] Toolbar plugin kéo vào nhóm tùy biến vẫn ẩn và chạy đúng sau khi mở lại SketchUp.
+
+### 1.7.1 (19/12/2026)
+1. [Cải tiến] **Smooth:** bấm vào một cạnh hoặc mặt để làm mềm hay làm cứng ngay chỗ đó.
+2. [Sửa] **Make Faces** dựng được mặt từ cạnh đang chọn ở đỉnh hoặc chân tường.
+- **Ý nghĩa:** làm mềm cạnh mặt cong bằng Smooth của Megasu, khỏi mở Soften Edges của SketchUp.
+
+### 1.7.0 (18/12/2026)
+1. [Cải tiến] **Smooth:** giữ kết quả khi bấm Space hoặc đổi sang công cụ khác.
+2. [Cải tiến] **Door from Face, Window from Face:** bấm vào ô đã khoét sẵn thì dựng cửa vừa khít ô đó.
+3. [Mới] Chuột phải lên nút ribbon có **Assign Shortcut**: tìm đúng lệnh của nút trong danh sách Shortcuts để gán phím.
+4. [Sửa] **Push Pull:** mặt kề giữ phẳng, không thêm nét thừa.
+5. [Sửa] Toolbar plugin kéo vào nhóm tùy biến ẩn đúng và nút vẫn chạy.
+6. [Sửa] SketchUp 2023 không còn văng khi vẽ tiếp sau khi Undo một lệnh tab Architecture.
+- **Ý nghĩa:** cửa cho ô có sẵn (ô khoét bằng Wall Opening, ô từ mặt dựng) dùng Door/Window from Face; MCP gán phím cho lệnh hay dùng bằng Assign Shortcut.
+
+### 1.6.9 (18/12/2026)
+1. [Mới] **Offset Line:** vẽ đường lệch đều về một bên của đường đi qua các điểm bấm.
+2. [Cải tiến] **Assembly:** đặt cụm ở hai đầu và các góc, tự bỏ cụm chồng lên nhau.
+3. [Cải tiến] **Create Assembly:** mở cửa sổ 3 tab Profile, Component, Span; nút Import lấy vật đang chọn trong model; đọc được mẫu đặt dọc đường gãy và mẫu lật đối xứng; chỉnh được Corner Setback, Sag, Tag, Material, Pattern, Scale, Glue to Post, Follow Curve.
+4. [Cải tiến] **Finish:** thêm nhóm Pattern gồm 15 mẫu vách CNC (vd Key Fret, Voronoi).
+- **Ý nghĩa:** lan can, hàng rào, máng theo mẫu riêng của mình làm được bằng Create Assembly thay vì chép tay; vách CNC trang trí có sẵn trong Finish.
 
 ### 1.6.8 (17/12/2026)
 1. [Cải tiến] **Inflate:** thêm kiểu Round.

@@ -4,7 +4,7 @@ cong_cu: SketchUp desktop (Windows)
 phien_ban_moi_nhat: 2027.0 (build 27.0.264, 21/10/2026)
 cap_nhat: 2026-12-18
 doc_khi: tai lieu cu noi khac voi may anh; lenh khong thay hoac chay khac; cau MCP/Ruby loi sau khi len 2027
-file_lien_quan: [00_Muc_luc_261218.md, SketchUp/SketchUp_Cong_cu_261218.md, Megasu/Megasu_Cap_nhat_261218.md]
+file_lien_quan: [00_Muc_luc_261221.md, SketchUp/SketchUp_Cong_cu_261221.md, Megasu/Megasu_Cap_nhat_261221.md]
 ---
 
 # SketchUp: những gì mới và thay đổi, 2024 tới 2027
@@ -19,7 +19,7 @@ file_lien_quan: [00_Muc_luc_261218.md, SketchUp/SketchUp_Cong_cu_261218.md, Mega
    6. 2024.0: https://help.sketchup.com/en/release-notes/sketchup-desktop-20240
 3. **Nhãn:** mọi dòng là [TL] (theo ghi chú phát hành), trừ dòng có ghi "(chưa rõ)" hoặc [SL]. Các bản vá nhỏ (2024.0.x, 2025.0.x, 2026.0.x) chưa đọc, chỉ đọc bản chính và 2026.1.2.
 4. **Đổi tên, bỏ lệnh:** SketchUp ít đổi tên lệnh hơn Megasu nhiều. Ghi chú các bản không liệt kê đổi tên lệnh dựng hình nào. Những chỗ đổi, bỏ có ghi ở Phần A.
-5. Cách dùng từng lệnh: xem `SketchUp/SketchUp_Cong_cu_261218.md`.
+5. Cách dùng từng lệnh: xem `SketchUp/SketchUp_Cong_cu_261221.md`.
 
 ---
 
@@ -142,4 +142,4 @@ file_lien_quan: [00_Muc_luc_261218.md, SketchUp/SketchUp_Cong_cu_261218.md, Mega
 1. Phím tắt mặc định của bản 2027: trang phím tắt (cập nhật 21/10/2026) không ghi bản và không ghi phím bổ trợ; thẻ tra cứu nhanh chính thức mới nhất tìm thấy là bản 2026. Kiểm ở Window > Preferences > Shortcuts.
 2. Công cụ "Image Igloo" (phím I) có trong trang phím tắt nhưng không thấy trong ghi chú phát hành đã đọc: công dụng (chưa rõ).
 3. Ghi chú các bản vá nhỏ 2024.0.x, 2025.0.x, 2026.0.x chưa đọc.
-4. Megasu 1.6.8 có chạy ổn với Ruby 3.4 của SketchUp 2027 không: trang Megasu ghi hỗ trợ 2023 tới 2027; chưa có ai kiểm trong sổ tay ni.
+4. Megasu 1.7.2 có chạy ổn với Ruby 3.4 của SketchUp 2027 không: trang Megasu ghi hỗ trợ 2023 tới 2027; chưa có ai kiểm trong sổ tay ni.
