@@ -11,7 +11,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 # SketchUp 2027: công cụ và cách dùng
 
 1. **Khi nào dùng file ni:** anh dặn "Ưu tiên Megasu". Lệnh SketchUp chỉ dùng khi:
-   1. Megasu không có lệnh cho việc đó (bảng tra 30 việc ở `02_Cach_ve_261221.md` mục 2).
+   1. Megasu không có lệnh cho việc đó (bảng tra 36 việc ở `02_Cach_ve_261221.md` mục 2).
    2. Chuẩn bị đầu vào cho Megasu: chọn vật, lưới trục, khép mặt, nhập bản vẽ nền.
    3. Dọn và kiểm: Entity Info, Outliner, Tags, Model Info, Undo.
    4. Camera, cảnh, mặt cắt, hatch mặt cắt, khi Megasu không có nút tương ứng.

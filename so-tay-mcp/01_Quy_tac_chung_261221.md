@@ -1,7 +1,7 @@
 ---
 ten: Quy tac chung
 ap_dung_cho: moi cong cu, moi cong trinh
-cap_nhat: 2026-12-18
+cap_nhat: 2026-12-21
 doc_khi: LUON doc truoc khi dung, sau 00_Muc_luc
 file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 ---
@@ -19,6 +19,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 4. **Không đoán tên lệnh.** Tra tên đúng trong file công cụ (`Megasu/Megasu_Cong_cu_261221.md`, `SketchUp/SketchUp_Cong_cu_261221.md`). Tài liệu nhắc tên lạ thì tra bảng tên đổi ở `Megasu/Megasu_Cap_nhat_261221.md`.
 5. **Đối tượng tham số Megasu** (Wall, Stair, Roof, Column, Profile, Stamp, Assembly, Finish, Floor) chỉ sửa trong Entity Info. Push Pull (của Megasu lẫn SketchUp), Move đỉnh, Intersect, Solid Tools, Explode hay Ruby đều làm mất tham số.
 6. **Ruby:** chỉ dùng API Ruby của SketchUp để dựng khối thô, mặt nền, lưới khi cần số chắc, và để đọc lại kết quả. Không mở, không sửa mã Megasu (điều khoản cấm).
+7. **Đồ gỗ công nghiệp, CNC** (anh nói 21/12/2026: ZSU vẽ nội thất đồ gỗ công nghiệp, KSU nesting CNC): tủ, kệ, ván dùng ZSU; từ model tủ tới file máy dùng KSU; Megasu cho phần không phải ván. Ván ZSU không sửa bằng lệnh Megasu, SketchUp hay Ruby. Chi tiết và chỗ trùng: `02_Cach_ve_261221.md` mục 40 (đề xuất, chờ anh chốt).
 
 ## 2. Hỏi anh trước khi dựng
 
@@ -60,3 +61,4 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 4. Megasu chỉ chạy trên Windows, SketchUp 2023 tới 2027. Máy anh dùng SketchUp 2027: kiểm đúng tab model trước mỗi lệnh; Ruby 3.4 có thể làm plugin cũ lỗi (xem `SketchUp/SketchUp_Cap_nhat_261221.md` Phần A3).
 5. Thanh trượt và chuột phải là chỗ MCP dễ sai nhất; chụp màn hình sau mỗi lần kéo.
 6. Không bấm các nút đăng công khai (Share Model lên 3D Warehouse) hay cài plugin nếu anh không bảo.
+7. KSU chỉ xuất file DXF, NC vào thư mục; không gửi sang máy CNC, không chạy máy. File máy sai có thể hỏng ván, dao, máy: anh duyệt mô phỏng trước.
