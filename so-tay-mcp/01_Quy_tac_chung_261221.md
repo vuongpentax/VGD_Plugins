@@ -46,7 +46,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
    3. Thông số đối tượng Megasu (Assembly, Beam...) nằm trong từ điển thuộc tính `PBFence` của group. Tạo bản sao mới để dời thì mất thông số: để nguyên chỗ, hoặc chép thông số bằng tay.
 9. **Tên instance ngắn, không đánh số thứ tự** (anh chốt 18/12/2026): "KS đứng", không phải "KS đứng giữa tấm 14".
 10. **Chọn lệnh theo tiết diện** (anh chốt 18/12/2026):
-   1. Một profile: Sweep, Beam theo đường; đường nhiều cong, góc thì vẽ đường path rồi Sweep Along Path.
+   1. Một profile (len chân tường, phào chỉ một đối tượng): Sweep Along Path; đường nhiều cong, góc thì vẽ đường path trước. Beam (Beam from Grid, Beam Along Path) chỉ dùng khi vẽ kết cấu nhà (anh chốt 21/12/2026).
    2. Nhiều profile: Assembly. Assembly chạy liền qua các góc, chỉ ngắt ở chỗ ghép tấm; mối nối silicon dùng lại chính Assembly đó, chỉ bật tắt các rail.
 11. **Model đã vẽ thì sửa tại chỗ**, chỉ vẽ lại khi không sửa được (anh chốt 18/12/2026). Vẽ lại toàn bộ dễ hỏng file, để lại component rác. Buộc phải thay thì xóa bản cũ rồi dọn (Megasu Model Purge) ngay.
 12. **Hatch mặt cắt gắn vào vật liệu chuẩn**, không tạo vật liệu mới chỉ để làm hatch; tên hatch đặt theo vật liệu (anh chốt 18/12/2026). Cách làm: `SketchUp/SketchUp_Cong_cu_261221.md` D7.
