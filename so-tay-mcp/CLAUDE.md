@@ -8,9 +8,11 @@ Bộ file ni hướng dẫn Claude dựng hình trong SketchUp qua MCP, ưu tiê
 4. Hỏi anh cao từng tầng cho MỖI công trình; không dùng số mặc định.
 5. Không đoán tên lệnh: tra trong file công cụ. Tên lạ thì tra bảng tên đổi trong `Megasu/Megasu_Cap_nhat_261221.md`.
 6. Chụp màn hình kiểm sau mỗi bước; sai mà không rõ vì sao thì dừng và hỏi anh.
-7. Phần nhiều thứ tự lệnh là suy luận [SL], chưa chạy thử; chạy thử được thì ghi lại vào `03_Bai_hoc.md`.
+7. Phần nhiều thứ tự lệnh là suy luận [SL], chưa chạy thử; chỗ ghi [CT] là đã chạy trên máy anh. Chạy thử được thì ghi lại vào `03_Bai_hoc.md`.
 8. Máy anh dùng SketchUp 2027: mở nhiều model bằng tab, nên kiểm đúng tab model trước mỗi lệnh; Follow Me, Solid Tools ra Procedural Component.
 9. Đối tượng tham số Megasu chỉ sửa trong Entity Info; Push Pull, Explode, Ruby làm mất tham số.
+10. Gọi lệnh Megasu từ Ruby như bấm nút: `Megasu::Commands.run(:ten_lenh)`; trước đó thoát hết nhóm (`model.active_path = nil`), sau đó thoát công cụ (`select_tool(nil)`). Không giải mã, không sửa mã Megasu.
+11. Model đã vẽ thì sửa tại chỗ; vật giống nhau làm component; kích thước tròn; lưu (Ctrl+S) thường xuyên vì SketchUp khởi động lại là MCP đứt.
 
 Cấu trúc:
 - `00_Muc_luc_261221.md`: bảng tra việc và file, công cụ đang có, cách thêm công cụ mới.
