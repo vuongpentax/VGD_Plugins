@@ -19,7 +19,7 @@ Cấu trúc:
 - `01_Quy_tac_chung_261221.md`: chọn công cụ, điều phải hỏi anh, quy ước model, vòng dựng chuẩn, rủi ro.
 - `02_Cach_ve_261221.md`: 36 việc, 14 quy trình (thêm tủ ZSU, nesting và xuất CNC KSU), danh sách kiểm, quy cách nhà theo VTBIM.
 - `03_Bai_hoc.md`: lỗi đã gặp và cách sửa, ghi dần.
-- `Megasu/Megasu_Cong_cu_261221.md`, `Megasu/Megasu_Cap_nhat_261221.md`.
+- `Megasu/Megasu_Cong_cu_261221.md`, `Megasu/Megasu_Bang_lenh_261221.md` (mã lệnh, tab của 474 lệnh), `Megasu/Megasu_Cap_nhat_261221.md`.
 - `SketchUp/SketchUp_Cong_cu_261221.md` (SketchUp 2027), `SketchUp/SketchUp_Cap_nhat_261221.md`.
 - `ZSU/ZSU_Cong_cu_261221.md`, `ZSU/ZSU_Cap_nhat_261221.md` (tủ gỗ công nghiệp, bộ XSU).
 - `KSU/KSU_Cong_cu_261221.md`, `KSU/KSU_Cap_nhat_261221.md` (nesting, xuất CNC, bộ XSU). Không gửi file sang máy CNC, không chạy máy.
