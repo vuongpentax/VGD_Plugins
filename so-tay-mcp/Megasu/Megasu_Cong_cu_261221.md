@@ -10,7 +10,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 # Megasu: công cụ và cách dùng
 
 1. **File ni để làm chi:** tra tên lệnh Megasu đúng ở bản hiện hành, lệnh làm gì, cần chọn gì trước, gõ số dạng nào, kiểm kết quả ra sao.
-2. **Mã lệnh, tab của từng nút, lệnh chưa ghi ở đây:** xem `Megasu/Megasu_Bang_lenh_261221.md` (474 lệnh theo 13 tab, kèm mã để gọi bằng Ruby).
+2. **Mã lệnh, tab của từng nút, lệnh chưa ghi ở đây:** xem `Megasu/Megasu_Bang_lenh_261221.md` (đủ 637 lệnh theo 13 tab, kèm mã để gọi bằng Ruby).
 3. **Không có ở đây:** quy trình dựng cả công trình (xem `02_Cach_ve_261221.md`), quy tắc kích thước (xem `01_Quy_tac_chung_261221.md` và `02_Cach_ve_261221.md`), lịch sử từng bản (xem `Megasu/Megasu_Cap_nhat_261221.md`), lệnh gốc SketchUp (xem `SketchUp/SketchUp_Cong_cu_261221.md`).
 4. **Tên lệnh:** đã đổi theo bản 1.7.2. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
 5. **Nhãn xác minh** (dùng ở mọi file công cụ trong bộ sổ tay):
@@ -30,7 +30,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 3. **Cập nhật:** không tự cập nhật. Tab Settings > Cập nhật; bản mới chạy từ lần mở SketchUp sau. [TL]
 4. **Không có API Ruby công khai.** Điều khoản cấm dịch ngược, can thiệp mã: không mở, không giải mã, không sửa mã Megasu. [TL] MCP dùng Megasu qua giao diện (bấm nút, gõ phím, gõ số) hoặc gọi lệnh có sẵn như bấm nút: `Megasu::Commands.run(:ten_lenh)` (anh đúc kết 21/12/2026) [CT]. Đây là gọi nội bộ, không phải API chính thức: bản mới có thể đổi tên lệnh hoặc bỏ cách gọi; lỗi thì quay về bấm nút. Cách gọi chi tiết: Phần E mục 3.
 5. **Các tab ribbon:** File, Edit, View, Camera, Select, Draw, Tools, Geometry, Component, Material, Architecture, Annotate, Settings. [TL]
-6. **Tab đã biết nút:** tab File (21 nút, Phần C1). Anh chỉ 21/12/2026: tab Tools nhóm Profile có Sweep Along Path; tab Architecture nhóm Assembly có Build Along Path. Biết thêm: tab View có nhóm Interface (Split View, Toolbars, Scene Tabs, View Cube); nhóm Curves (Arc đầu, Helix trên Bezier); nhóm Visibility. Cột "Nhóm" trong bảng Phần C là cách gom theo chủ đề của sổ tay, KHÔNG phải tên tab thật. Tab thật của 474 lệnh: `Megasu/Megasu_Bang_lenh_261221.md` [BL]. Lệnh không có ở đó: tìm bằng ô Search trên ribbon hoặc chụp màn hình từng tab.
+6. **Tab đã biết nút:** tab File (21 nút, Phần C1). Anh chỉ 21/12/2026: tab Tools nhóm Profile có Sweep Along Path; tab Architecture nhóm Assembly có Build Along Path. Biết thêm: tab View có nhóm Interface (Split View, Toolbars, Scene Tabs, View Cube); nhóm Curves (Arc đầu, Helix trên Bezier); nhóm Visibility. Cột "Nhóm" trong bảng Phần C là cách gom theo chủ đề của sổ tay, KHÔNG phải tên tab thật. Tab thật của mọi lệnh (637): `Megasu/Megasu_Bang_lenh_261221.md` [BL]. Nhóm trong tab: tìm bằng ô Search trên ribbon hoặc chụp màn hình từng tab.
 7. **Ngôn ngữ:** đặt **Mixed** (tên nút tiếng Anh, giải thích tiếng Việt) để tên nút khớp sổ tay. [TL 1.2.1]
 8. **Nhãn nút** trên ribbon là tên rút gọn; tên đầy đủ hiện khi rê chuột. [TL 1.2.0]
 9. **Nút xám:** lệnh không có ở bản SketchUp đang dùng. [TL 1.3.1]
@@ -421,10 +421,10 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
    3. `Megasu::Commands.run(:id_lenh)`. Lệnh có công cụ chờ thì lấy bằng `Megasu::Tool.current` (nil nếu lệnh chạy xong ngay).
    4. Đọc bounds của vật vừa tạo để kiểm kích thước.
    5. Thoát công cụ: `Sketchup.active_model.select_tool(nil)` trước khi làm bước khác.
-   6. Id lệnh đã chạy thử: `smooth`, `build_finish`, `beam_along_path`, `assembly_along_path`, `bars_from_edges`, `stroke_text`. Mã của 474 lệnh khác: `Megasu/Megasu_Bang_lenh_261221.md`. Id đổi theo bản: kiểm trước khi gọi.
+   6. Id lệnh đã chạy thử: `smooth`, `build_finish`, `beam_along_path`, `assembly_along_path`, `bars_from_edges`, `stroke_text`. Mã của mọi lệnh: `Megasu/Megasu_Bang_lenh_261221.md`. Id đổi theo bản: kiểm trước khi gọi.
 4. **Kết hợp với Ruby [SL]:** dựng khối thô, mặt nền, lưới bằng API Ruby khi cần số chắc; rồi dùng Megasu. Không sửa hình bằng Ruby các đối tượng do Megasu tạo.
 5. **Việc cần xác minh trên máy thật (thứ tự gợi ý):**
-   1. Vị trí nút trong 12 tab (Edit tới Settings): đã biết tab của 474 lệnh qua `Megasu/Megasu_Bang_lenh_261221.md` [BL]; còn thiếu nhóm trong tab và 163 lệnh chưa có mã.
+   1. Vị trí nút trong 12 tab (Edit tới Settings): đã biết tab của đủ 637 lệnh qua `Megasu/Megasu_Bang_lenh_261221.md` [BL]; còn thiếu tên nhóm trong tab.
    2. Ô Search có chạy lệnh bằng gõ tên + Enter không.
    3. Phím Alt + chữ của từng tab.
    4. Gán phím cho lệnh hay dùng: từ 1.7.0 chuột phải lên nút > Assign Shortcut tìm đúng lệnh trong Shortcuts [TL 1.7.0]; gán xong ghi phím vào `03_Bai_hoc.md`.
