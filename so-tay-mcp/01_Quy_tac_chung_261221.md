@@ -18,7 +18,9 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 3. **Bảng tra "việc nào dùng lệnh nào":** `02_Cach_ve_261221.md` mục 2.
 4. **Không đoán tên lệnh.** Tra tên đúng trong file công cụ (`Megasu/Megasu_Cong_cu_261221.md`, `SketchUp/SketchUp_Cong_cu_261221.md`). Tài liệu nhắc tên lạ thì tra bảng tên đổi ở `Megasu/Megasu_Cap_nhat_261221.md`.
 5. **Đối tượng tham số Megasu** (Wall, Stair, Roof, Column, Profile, Stamp, Assembly, Finish, Floor) chỉ sửa trong Entity Info. Push Pull (của Megasu lẫn SketchUp), Move đỉnh, Intersect, Solid Tools, Explode hay Ruby đều làm mất tham số.
-6. **Ruby:** chỉ dùng API Ruby của SketchUp để dựng khối thô, mặt nền, lưới khi cần số chắc, và để đọc lại kết quả. Không mở, không sửa mã Megasu (điều khoản cấm).
+6. **Ruby:** chỉ dùng API Ruby của SketchUp để dựng khối thô, mặt nền, lưới khi cần số chắc, và để đọc lại kết quả. Không mở, không giải mã, không sửa mã Megasu (điều khoản cấm).
+   1. **Gọi lệnh Megasu từ Ruby** như bấm nút trên ribbon: `Megasu::Commands.run(:ten_lenh)` (anh đúc kết 21/12/2026) **[CT]**. Chỉ gọi lệnh có sẵn. Tên lệnh hay đổi sau mỗi bản Megasu: kiểm tên trước khi gọi. Chạy xong thoát công cụ bằng `Sketchup.active_model.select_tool(nil)` rồi mới làm bước khác.
+   2. Cách gọi ni là gọi nội bộ, Megasu không công bố làm API chính thức; bản mới có thể đổi hoặc bỏ. Gọi lỗi thì quay về bấm nút trên ribbon.
 7. **Đồ gỗ công nghiệp, CNC** (anh nói 21/12/2026: ZSU vẽ nội thất đồ gỗ công nghiệp, KSU nesting CNC): tủ, kệ, ván dùng ZSU; từ model tủ tới file máy dùng KSU; Megasu cho phần không phải ván. Ván ZSU không sửa bằng lệnh Megasu, SketchUp hay Ruby. Chi tiết và chỗ trùng: `02_Cach_ve_261221.md` mục 40 (anh chốt 21/12/2026).
 
 ## 2. Hỏi anh trước khi dựng
@@ -36,16 +38,30 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 3. **Tên tầng:** ±0.000 là FL1, rồi FL2, FL3...; cốt sân là GROUND FLOOR (T7).
 4. **Mã quy tắc:** giữ mã gốc VTBIM (T1, L4, C1, W1, R1, M1...) khi ghi chú, báo cáo, để tra chéo.
 5. **Màu:** khối tường, sàn trắng (T8); vật liệu chỉ gán khi anh bảo hoặc khi làm phần hoàn thiện.
+6. **Kích thước tròn, không số lẻ** (anh đúc kết 21/12/2026).
+7. **Vật giống nhau vẽ bằng component:** tạo một lần, đặt nhiều chỗ (anh chốt 18/12/2026).
+8. **Đối tượng Megasu và group** (anh chốt 18/12, đúc kết lại 21/12/2026):
+   1. Vật làm một lần: để group trần, không bọc thêm cấp.
+   2. Vật Megasu cần làm component cho nhiều chỗ: bọc đúng một cấp group trước, rồi tạo component từ group đó. Tạo component thẳng từ đối tượng Megasu thì mất tùy chỉnh.
+   3. Thông số đối tượng Megasu (Assembly, Beam...) nằm trong từ điển thuộc tính `PBFence` của group. Tạo bản sao mới để dời thì mất thông số: để nguyên chỗ, hoặc chép thông số bằng tay.
+9. **Tên instance ngắn, không đánh số thứ tự** (anh chốt 18/12/2026): "KS đứng", không phải "KS đứng giữa tấm 14".
+10. **Chọn lệnh theo tiết diện** (anh chốt 18/12/2026):
+   1. Một profile: Sweep, Beam theo đường; đường nhiều cong, góc thì vẽ đường path rồi Sweep Along Path.
+   2. Nhiều profile: Assembly. Assembly chạy liền qua các góc, chỉ ngắt ở chỗ ghép tấm; mối nối silicon dùng lại chính Assembly đó, chỉ bật tắt các rail.
+11. **Model đã vẽ thì sửa tại chỗ**, chỉ vẽ lại khi không sửa được (anh chốt 18/12/2026). Vẽ lại toàn bộ dễ hỏng file, để lại component rác. Buộc phải thay thì xóa bản cũ rồi dọn (Megasu Model Purge) ngay.
+12. **Hatch mặt cắt gắn vào vật liệu chuẩn**, không tạo vật liệu mới chỉ để làm hatch; tên hatch đặt theo vật liệu (anh chốt 18/12/2026). Cách làm: `SketchUp/SketchUp_Cong_cu_261221.md` D7.
 
 ## 4. Vòng dựng chuẩn cho MCP [SL]
 
 1. Đọc `00_Muc_luc_261221.md`, file ni, rồi đúng file cần cho việc (xem bảng ở Mục lục).
 2. Hỏi anh những điều ở mục 2; tóm tắt phương án, chờ anh duyệt.
-3. Lưu file (Megasu Backup) trước mỗi quy trình lớn.
+3. Lưu file (Ctrl+S hoặc Megasu Backup) trước mỗi quy trình lớn, và lưu thường xuyên giữa chừng. SketchUp khởi động lại thì kết nối MCP đứt, mất phần chưa lưu; báo anh lưu nếu anh đang mở file.
+   1. Trước khi dựng ở ngoài: thoát hết group, component đang mở (`model.active_path = nil`). Megasu vẽ vào nhóm đang mở; quên thoát thì vật nằm trong nhóm và lệch tọa độ **[CT]**.
+   2. Chọn đúng mặt, cạnh trước khi chạy lệnh cần chọn.
 4. Chuẩn bị đầu vào (lưới, mặt, cạnh) bằng lệnh vẽ Megasu, lệnh SketchUp hoặc API Ruby.
-5. Chọn đầu vào, gọi lệnh Megasu (ô Search hoặc bấm nút trên ribbon; chụp màn hình để thấy nút).
+5. Chọn đầu vào, gọi lệnh Megasu: `Megasu::Commands.run(:ten_lenh)` khi biết id lệnh, hoặc ô Search, bấm nút trên ribbon (chụp màn hình để thấy nút). Xong thì thoát công cụ (`select_tool(nil)`).
 6. Tab đổi chế độ; gõ số vào ô Measurements nếu được; Enter xem trước khi lệnh có xem trước.
-7. Chụp màn hình kiểm; đúng thì Enter, sai thì Esc hoặc Ctrl+Z.
+7. Chụp màn hình kiểm và đọc kích thước (bounds) của vật ngay sau khi tạo; đúng thì Enter, sai thì Esc hoặc Ctrl+Z. Ctrl+Z không xóa được đối tượng Megasu: phải xóa tay **[CT]**.
 8. Chỉnh tham số trong Entity Info.
 9. Gán tag, dọn bằng Tags, Outliner.
 10. Kiểm theo danh sách ở `02_Cach_ve_261221.md` mục 17.
@@ -61,4 +77,6 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 4. Megasu chỉ chạy trên Windows, SketchUp 2023 tới 2027. Máy anh dùng SketchUp 2027: kiểm đúng tab model trước mỗi lệnh; Ruby 3.4 có thể làm plugin cũ lỗi (xem `SketchUp/SketchUp_Cap_nhat_261221.md` Phần A3).
 5. Thanh trượt và chuột phải là chỗ MCP dễ sai nhất; chụp màn hình sau mỗi lần kéo.
 6. Không bấm các nút đăng công khai (Share Model lên 3D Warehouse) hay cài plugin nếu anh không bảo.
-7. KSU chỉ xuất file DXF, NC vào thư mục; không gửi sang máy CNC, không chạy máy. File máy sai có thể hỏng ván, dao, máy: anh duyệt mô phỏng trước.
+7. Xóa phần tử cuối cùng trong một group thì group cũng mất theo **[CT]**.
+8. Mặt có sẵn đo lại bằng mặt thật trước khi dựng: cột nhô ra làm đo nhầm mặt tường (bài học 18/12/2026).
+9. KSU chỉ xuất file DXF, NC vào thư mục; không gửi sang máy CNC, không chạy máy. File máy sai có thể hỏng ván, dao, máy: anh duyệt mô phỏng trước.

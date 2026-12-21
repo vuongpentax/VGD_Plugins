@@ -13,7 +13,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 2. **Không có ở đây:** quy trình dựng cả công trình (xem `02_Cach_ve_261221.md`), quy tắc kích thước (xem `01_Quy_tac_chung_261221.md` và `02_Cach_ve_261221.md`), lịch sử từng bản (xem `Megasu/Megasu_Cap_nhat_261221.md`), lệnh gốc SketchUp (xem `SketchUp/SketchUp_Cong_cu_261221.md`).
 3. **Tên lệnh:** đã đổi theo bản 1.7.2. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
 4. **Nhãn xác minh** (dùng ở mọi file công cụ trong bộ sổ tay):
-   1. **[CT]** đã chạy thử trên máy thật. Hiện CHƯA có lệnh Megasu nào được chạy thử.
+   1. **[CT]** đã chạy thử trên máy thật (theo bài học anh gửi). Đã có: gọi lệnh bằng Ruby, Beam Along Path, Assembly Along Path, Bars from Edges, Smooth (Megasu 1.6.8, 18/12/2026); Build Finish ốp gạch (21/12/2026). Các lệnh khác chưa chạy thử.
    2. **[TL]** theo tài liệu: trang chủ megasu.vn, ribbon minh họa, nhật ký cập nhật. Có ghi bản nhắc tới.
    3. **[SL]** suy luận của Claude, chưa kiểm. Làm theo được nhưng phải chụp màn hình kiểm.
    4. **(chưa rõ)** không có nguồn; không đoán, thử trên file nháp rồi ghi vào `03_Bai_hoc.md`.
@@ -26,7 +26,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 1. **Là gì:** phần mở rộng SketchUp gom hơn 500 tính năng vào một thanh ribbon chia tab. [TL]
 2. **Yêu cầu:** SketchUp 2023 tới 2027, chỉ Windows 10, 11; cần Internet khi kích hoạt, cập nhật; giờ máy phải đúng. Giấy phép tính theo máy; máy ảo hoặc cài lại Windows tính là máy mới. [TL]
 3. **Cập nhật:** không tự cập nhật. Tab Settings > Cập nhật; bản mới chạy từ lần mở SketchUp sau. [TL]
-4. **Không có API Ruby công khai.** Điều khoản cấm dịch ngược, can thiệp mã. MCP chỉ dùng Megasu qua giao diện (bấm nút, gõ phím, gõ số), không mở hay sửa mã Megasu. [TL]
+4. **Không có API Ruby công khai.** Điều khoản cấm dịch ngược, can thiệp mã: không mở, không giải mã, không sửa mã Megasu. [TL] MCP dùng Megasu qua giao diện (bấm nút, gõ phím, gõ số) hoặc gọi lệnh có sẵn như bấm nút: `Megasu::Commands.run(:ten_lenh)` (anh đúc kết 21/12/2026) [CT]. Đây là gọi nội bộ, không phải API chính thức: bản mới có thể đổi tên lệnh hoặc bỏ cách gọi; lỗi thì quay về bấm nút. Cách gọi chi tiết: Phần E mục 3.
 5. **Các tab ribbon:** File, Edit, View, Camera, Select, Draw, Tools, Geometry, Component, Material, Architecture, Annotate, Settings. [TL]
 6. **Tab đã biết nút:** chỉ tab File (21 nút, Phần C1). Biết thêm: tab View có nhóm Interface (Split View, Toolbars, Scene Tabs, View Cube); nhóm Curves (Arc đầu, Helix trên Bezier); nhóm Visibility. Vị trí tab của các lệnh còn lại **(chưa rõ)**: cột "Nhóm" trong bảng Phần C là cách gom theo chủ đề của sổ tay, KHÔNG phải tên tab thật. Cách tìm nút: ô Search trên ribbon hoặc chụp màn hình từng tab.
 7. **Ngôn ngữ:** đặt **Mixed** (tên nút tiếng Anh, giải thích tiếng Việt) để tên nút khớp sổ tay. [TL 1.2.1]
@@ -103,7 +103,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Toolbar cài RBZ | Cài plugin .rbz | Chỉ cài khi anh bảo | [TL 1.5.0] |
 | Interface (nhóm tab View) | Nút giao diện gốc SketchUp | | [TL 1.3.0] |
 | Settings (tab) | Cập nhật; chuột phải mở nhanh Window, Extensions, Help | | [TL 1.0.6] |
-| Assign Shortcut (chuột phải lên nút) | Tìm đúng lệnh của nút trong danh sách Shortcuts để gán phím | Dùng gán phím cho lệnh hay dùng (Phần E mục 4) | [TL 1.7.0] |
+| Assign Shortcut (chuột phải lên nút) | Tìm đúng lệnh của nút trong danh sách Shortcuts để gán phím | Dùng gán phím cho lệnh hay dùng (Phần E mục 5) | [TL 1.7.0] |
 | Toolbar plugin trong nhóm tùy biến | Kéo toolbar plugin vào nhóm của ribbon | Ẩn đúng, nút chạy được, giữ sau khi mở lại SketchUp | [TL 1.7.0, 1.7.2] |
 
 ### C3. Vẽ nét và đường cong
@@ -162,7 +162,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 |---|---|---|---|---|
 | Push Pull | Đẩy kéo mặt | Mặt (cả trong group đóng) | Đúp lặp khoảng; xuyên khối khoét lỗ; Ctrl giữ mặt gốc, Ctrl lần nữa bỏ; mặt kề giữ phẳng, không thêm nét thừa (sửa 1.7.0) | [TL 1.0.9, 1.2.2, 1.4.7, 1.7.0] |
 | Make Faces | Dựng mặt từ cạnh đang chọn | Cạnh | Dựng được từ cạnh đỉnh, chân tường (sửa 1.7.1) | [TL 1.7.1] |
-| Smooth | Làm mềm hoặc làm cứng cạnh, mặt | Bấm thẳng vào cạnh, mặt | Bấm một cạnh, mặt để làm ngay chỗ đó (1.7.1); kết quả giữ khi bấm Space hay đổi lệnh (1.7.0). Khác Smooth Mesh, Smooth Curves | [TL 1.7.0, 1.7.1] |
+| Smooth (id `smooth`, nhóm Geometry Mesh) | Làm mềm hoặc làm cứng cạnh, mặt; làm mượt cạnh gãy của group | Bấm thẳng vào cạnh, mặt; hoặc chọn group trước | Bấm một cạnh, mặt để làm ngay chỗ đó (1.7.1); kết quả giữ khi bấm Space hay đổi lệnh (1.7.0). Với group chọn sẵn: chạy lệnh rồi Enter, gõ góc (30), Enter mới áp dụng; chạy mà không gõ thì không thấy đổi. Khác Smooth Mesh, Smooth Curves | [TL 1.7.0, 1.7.1]; [CT 1.6.8] cách dùng với group |
 | Step Push Pull, Random Push Pull, Extrude to Face | Đẩy bậc, đẩy ngẫu nhiên, đùn tới mặt | Mặt | | [TL] |
 | Offset, Offset Loop, Offset Single Edge | Offset nét, vòng | Mặt, cạnh | Chế độ Miter; đúp lặp khoảng (1.6.4) | [TL] |
 | 3D Offset | Offset khối, nới mặt cong | Khối | | [TL 1.4.8] |
@@ -195,7 +195,8 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Stamp Shape, Stamp Edit, Stamp Array, Replace All Stamps | Dập nổi, chìm, khoét; sửa; mảng; thay hàng loạt | Mặt | Depth, Gap, Margin; Shift/Alt bật Group | [TL 1.1.6, 1.1.9, 1.4.1] |
 | Assembly, Build Assembly hoặc Create Assembly, Assembly Edit hoặc Edit Assembly, Replace All Assemblies | Cấu kiện từ mẫu (lan can, hàng cột, máng xối); Create Assembly tạo mẫu cụm của mình | Đường, điểm; vật mẫu cho Create Assembly | Thư mục Roof có 7 kiểu máng xối; đặt cụm ở đầu, góc, tự bỏ cụm chồng (1.6.9); Create Assembly mở cửa sổ 3 tab, xem khối D12; xem trước nhanh hơn với component nặng (1.7.2). Tên Build/Create, Edit: xem `Megasu/Megasu_Cap_nhat_261221.md` Phần A | [TL 1.3.5, 1.4.3, 1.5.2, 1.6.9, 1.7.2] |
 | Finish, Finish Edit, Replace All Finishes | Lớp hoàn thiện (lam, ốp, gạch sàn, tấm ốp, vách CNC) | Mặt | Nhóm Pattern 15 mẫu vách CNC (vd Key Fret, Voronoi) (1.6.9) | [TL 1.4.3, 1.6.4, 1.6.9] |
-| Build Finish (cũ: Clad Faces) | Ốp nhiều mặt, gom vào một group | Mặt (cả trong group) | Enter xem trước, Enter chốt | [TL 1.5.1, 1.5.3] |
+| Assembly Along Path (id `assembly_along_path`) | Chạy Assembly (nhiều profile, lan can) theo đường | Cạnh đường dẫn + Assembly đang chọn | Profile nằm bên TRÁI chiều đi; thứ tự tạo cạnh quyết định chiều. Chi tiết D13 | [CT 1.6.8] |
+| Build Finish (cũ: Clad Faces; id `build_finish`) | Ốp nhiều mặt, gom vào một group | Mặt (cả trong group) | Enter xem trước, Enter chốt [TL]; ốp gạch chạy bằng Ruby với mặt chọn sẵn: Enter 1 lần là chốt [CT]. Chi tiết D8 | [TL 1.5.1, 1.5.3]; [CT 21/12] |
 | Build Finish from Points | Ốp bằng cách bấm các góc | Không | | [TL 1.5.2] |
 
 ### C8. Kiến trúc
@@ -210,6 +211,8 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Open Leaf | Mở cánh quanh bản lề gần nhất | Cánh | | [TL] |
 | Column, Column from Grid | Cột; mỗi giao điểm lưới một cột | Lưới | Cột tròn, đa giác đùn lên mặt dốc | [TL 1.1.4, 1.5.2] |
 | Beam from Grid (cũ: Beam Grid) | Dầm theo lưới, nhận guide line | Lưới | Khối kín khi dầm khép vòng | [TL 1.5.2] |
+| Beam Along Path (id `beam_along_path`) | Quét thanh chữ nhật, tròn theo đường; góc tự vát | Cạnh đường dẫn | Mặt cắt cân giữa theo chiều ngang, treo DƯỚI đường (cao độ đường = mặt trên thanh). Ra group "Dầm" liền mạch. Chi tiết D14 | [CT 1.6.8] |
+| Bars from Edges (id `bars_from_edges`) | Mỗi cạnh một thanh, tiết diện cho trước | Cạnh | Chế độ 0 (chữ nhật), rect_w, rect_h. Chi tiết D14 | [CT 1.6.8] |
 | Footing | Móng tự dò chân cột | Cột | | [TL] |
 | Floor | Sàn, lát từ mẫu (Versailles...) | Mặt sàn | Bàn cờ; bỏ Start, Grout, Tones (1.6.5); khối trắng | [TL 1.4.3, 1.4.4, 1.6.5] |
 | Stair | Cầu thang, Tab đổi kiểu (Spiral, Zigzag...) | Không | Sửa số bậc, góc sau khi dựng | [TL 1.1.5] |
@@ -335,7 +338,13 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
 ### D8. Build Finish
 1. **Đầu vào:** các mặt cần ốp (cả mặt trong group).
 2. **Các bước:** chọn mặt → Build Finish → chọn mẫu → Enter xem trước → Enter chốt [TL 1.5.1]; kết quả gom một group [TL 1.5.3].
-3. **Xác minh:** [TL].
+3. **Ốp gạch sàn, tường [CT 21/12/2026]:**
+   1. Chọn vật liệu gạch trước, chọn 1 mặt, chạy `Megasu::Commands.run(:build_finish)`: gạch tự lấy vật liệu đang chọn.
+   2. Đổi kích thước viên và kiểu xếp: thẳng, so le 1/2, so le 1/3.
+   3. Hướng gạch và góc bắt đầu do Megasu tự chọn theo góc tường. Xoay góc thường làm số viên xấu hơn.
+   4. Muốn bớt viên cắt: dời điểm bắt đầu (origin), xem số viên, chọn chỗ ít nhất. Ví dụ sàn 1000x1000 dời 650 mm bớt 4 viên.
+   5. Enter 1 lần là chốt. Kết quả là nhóm "Hoàn thiện sàn". Mảng ngạch cửa để trống cho anh đặt miếng riêng.
+4. **Xác minh:** [TL] tính năng; [CT] mục 3.
 
 ### D9. Profile
 1. **Đầu vào:** đường dẫn (nét hoặc cạnh có sẵn).
@@ -359,9 +368,26 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
 4. **Kiểm:** cụm ở hai đầu, các góc đúng chỗ, không có cụm chồng (1.6.9); sửa sau bằng Edit Assembly hoặc Assembly Edit.
 5. **Xác minh:** [TL 1.6.9, 1.7.2] tính năng; thứ tự [SL].
 
+### D13. Assembly Along Path và dữ liệu Assembly [CT 1.6.8, 18/12/2026]
+1. **Đầu vào:** cạnh đường dẫn đã chọn; một Assembly đang được chọn làm mẫu.
+2. **Chọn Assembly làm mẫu:** `Megasu::PB::Assemblies.choose("model:#{group.persistent_id}")`, dùng `persistent_id` của group có từ điển `PBFence` (KHÔNG dùng entityID). Chọn bằng group không phải Assembly thì tụt về mẫu "Railing".
+3. **Các bước:** chọn cạnh → chạy `Megasu::Commands.run(:assembly_along_path)` → dựng ngay theo Assembly đang chọn.
+4. **Kiểm:** tên group ra có đúng mẫu không; profile nằm bên TRÁI chiều đi (thứ tự tạo cạnh quyết định chiều).
+5. **Dữ liệu:** Assembly lưu ở từ điển `PBFence` của group (Rail0, Rail1...), mỗi Rail là một tiết diện. Mỗi Rail đặt theo góc dưới-trái của chính nó, nên Assembly nhiều tấm phải bù `xOffset = -u0`, `yOffset = v0` (đơn vị inch) để các tấm về đúng chỗ. Chạy xong mỗi tấm là một khối riêng.
+6. **Quy tắc:** Assembly chạy liền qua các góc, chỉ ngắt ở chỗ ghép tấm; mối nối silicon dùng lại chính Assembly đó, chỉ bật tắt các rail (`01_Quy_tac_chung_261221.md` mục 3).
+7. **Rủi ro:** `PB::Assemblies.choose` và `PBFence` là phần nội bộ của Megasu, bản mới có thể đổi; kiểm lại sau mỗi lần cập nhật Megasu.
+
+### D14. Beam Along Path, Bars from Edges [CT 1.6.8, 18/12/2026]
+1. **Beam Along Path:**
+   1. Chạy `Megasu::Commands.run(:beam_along_path)` một lần khi KHÔNG chọn gì; lấy công cụ bằng `Megasu::Tool.current`, đặt `type: 0, width, depth` bằng `Tool#adopt`; thoát bằng `select_tool(nil)`.
+   2. Chọn các cạnh đường dẫn, chạy lại: ra group "Dầm" liền mạch, góc tự vát.
+   3. Mặt cắt cân giữa theo chiều ngang, treo DƯỚI đường: đặt đường dẫn ở cao độ MẶT TRÊN của thanh.
+2. **Bars from Edges:** chọn cạnh → chạy `Megasu::Commands.run(:bars_from_edges)` → đặt chế độ 0, `rect_w`, `rect_h` → `rebuild` → `apply`. Mỗi cạnh ra một thanh.
+3. **Chung:** `Megasu::Tool.current` trả nil nếu lệnh chạy xong ngay, không có công cụ chờ. `Tool#adopt`, `rebuild`, `apply` là gọi nội bộ, kiểm lại sau mỗi bản Megasu.
+
 ---
 
-## Phần E. Cách MCP dùng Megasu qua giao diện
+## Phần E. Cách MCP dùng Megasu (giao diện và Ruby)
 
 1. **Chuẩn bị máy:** đặt ngôn ngữ Mixed; cỡ ribbon cố định (Medium); không Customize; mở Measurements và Entity Info; kiểm bản Megasu khớp `Megasu/Megasu_Cap_nhat_261221.md`.
 2. **Vòng gọi một lệnh:**
@@ -372,12 +398,20 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
    5. Gõ số vào Measurements, Enter.
    6. Chụp màn hình kiểm, đọc Entity Info. Sai thì Ctrl+Z; đang dở thì Esc.
    7. Kết thúc lệnh trước khi chuyển việc.
-3. **Kết hợp với Ruby [SL]:** dựng khối thô, mặt nền, lưới bằng API Ruby khi cần số chắc; rồi dùng Megasu. Không sửa bằng Ruby các đối tượng do Megasu tạo.
-4. **Việc cần xác minh trên máy thật (thứ tự gợi ý):**
+3. **Gọi lệnh bằng Ruby [CT 1.6.8]** (thay cho bước gọi lệnh ở mục 2.2 khi biết id lệnh):
+   1. Thoát hết nhóm đang mở: `model.active_path = nil`. Megasu vẽ vào nhóm đang mở; quên thoát thì vật nằm trong nhóm, lệch tọa độ.
+   2. Chọn đầu vào bằng `model.selection`.
+   3. `Megasu::Commands.run(:id_lenh)`. Lệnh có công cụ chờ thì lấy bằng `Megasu::Tool.current` (nil nếu lệnh chạy xong ngay).
+   4. Đọc bounds của vật vừa tạo để kiểm kích thước.
+   5. Thoát công cụ: `Sketchup.active_model.select_tool(nil)` trước khi làm bước khác.
+   6. Id lệnh đã biết: `smooth`, `build_finish`, `beam_along_path`, `assembly_along_path`, `bars_from_edges`. Id đổi theo bản: kiểm trước khi gọi.
+4. **Kết hợp với Ruby [SL]:** dựng khối thô, mặt nền, lưới bằng API Ruby khi cần số chắc; rồi dùng Megasu. Không sửa hình bằng Ruby các đối tượng do Megasu tạo.
+5. **Việc cần xác minh trên máy thật (thứ tự gợi ý):**
    1. Vị trí nút trong 12 tab (Edit tới Settings): chụp từng tab, ghi vào Phần C cột Nhóm.
    2. Ô Search có chạy lệnh bằng gõ tên + Enter không.
    3. Phím Alt + chữ của từng tab.
    4. Gán phím cho lệnh hay dùng: từ 1.7.0 chuột phải lên nút > Assign Shortcut tìm đúng lệnh trong Shortcuts [TL 1.7.0]; gán xong ghi phím vào `03_Bai_hoc.md`.
    5. Thứ tự bấm thật của các lệnh ở Phần D.
-   6. Thuộc tính đối tượng Megasu để lại trong model (đọc `entity.attribute_dictionaries`), để MCP nhận ra Wall, Stair...
-5. **Rủi ro:** Megasu ra bản rất dày (73 bản trong 24 ngày, kèm đổi tên); thanh trượt và chuột phải là chỗ MCP dễ sai; một số lệnh từng làm SketchUp văng (1.7.0 mới sửa lỗi văng SketchUp 2023 sau khi Undo lệnh tab Architecture), nên Backup trước thao tác lớn; Share Model là đăng công khai, không tự bấm.
+   6. Thuộc tính đối tượng Megasu để lại trong model (đọc `entity.attribute_dictionaries`), để MCP nhận ra Wall, Stair... Đã biết: Assembly, Beam lưu ở từ điển `PBFence` (D13).
+6. **Lỗi đã gặp [CT]:** Ctrl+Z không xóa được đối tượng Megasu, phải xóa tay; xóa phần tử cuối trong group thì group mất theo; SketchUp khởi động lại thì MCP đứt kết nối, mất phần chưa lưu (Ctrl+S thường xuyên).
+7. **Rủi ro:** Megasu ra bản rất dày (73 bản trong 24 ngày, kèm đổi tên); thanh trượt và chuột phải là chỗ MCP dễ sai; một số lệnh từng làm SketchUp văng (1.7.0 mới sửa lỗi văng SketchUp 2023 sau khi Undo lệnh tab Architecture), nên Backup trước thao tác lớn; Share Model là đăng công khai, không tự bấm.

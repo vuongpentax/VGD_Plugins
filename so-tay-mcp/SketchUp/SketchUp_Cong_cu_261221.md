@@ -3,7 +3,7 @@ ten: SketchUp - cong cu
 cong_cu: SketchUp desktop (ban goc, khong plugin)
 phien_ban_tham_chieu: SketchUp 2027.0 (27.0.264), Windows - may anh dung 2027
 nguon: help.sketchup.com (toolbars, default-keyboard-shortcuts cap nhat 21/10/2026; procedural-tools; sketchup-copy-along; ghi chu phat hanh 2024-2027); the tra cuu nhanh chinh thuc QRC2026 Windows
-cap_nhat: 2026-12-18
+cap_nhat: 2026-12-21
 doc_khi: Megasu khong co lenh cho viec can lam; can chuan bi dau vao hoac don, kiem file; can phim tat, phim bo tro, menu, lenh Ruby goc
 file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, SketchUp/SketchUp_Cap_nhat_261221.md, Megasu/Megasu_Cong_cu_261221.md]
 ---
@@ -139,7 +139,7 @@ Bật thanh công cụ: View > Toolbars (tab Toolbars bật tắt, tab Options c
 | Lệnh | Làm gì | Ghi chú |
 |---|---|---|
 | Section Plane; Display Section Plane, Display Section Cut, Display Section Fill | Mặt cắt | Megasu có Section Box |
-| Hatch Patterns (bảng) + Override Section Fill by Style (Styles) | Tô mẫu hatch cho mặt cắt (.skh, ảnh, .PAT); gán ở Entity Info, Materials, Styles | [Mới 2027] |
+| Hatch Patterns (bảng) + Override Section Fill by Style (Styles) | Tô mẫu hatch cho mặt cắt (.skh, ảnh, .PAT); gán ở Entity Info, Materials, Styles | [Mới 2027]; làm bằng Ruby: D7 [CT] |
 | Shadows, Date, Time | Bóng | Megasu có Edit Sun |
 | Add Location | Định vị; ghim, Bắc thật [2024]; theo CRS [Mới 2027] | |
 
@@ -225,6 +225,16 @@ Từ 2026 trên Windows: chuột phải đầu bảng để ẩn hiện; kéo b�
 1. **Chọn trước:** hai khối kín.
 2. **Các bước [SL]:** chọn lệnh (Subtract, Trim...), bấm khối thứ nhất, bấm khối thứ hai.
 3. **Kiểm:** kết quả là Procedural Component [2027]; muốn hình thường thì chuột phải > Explode to Inputs.
+
+### D7. Hatch mặt cắt gắn vào vật liệu [CT 18/12/2026]
+1. **Quy ước của anh:** hatch gắn vào VẬT LIỆU chuẩn, không tạo vật liệu mới chỉ để làm hatch; tên hatch đặt theo vật liệu.
+2. **Mẫu có sẵn:** `C:/ProgramData/SketchUp/SketchUp 2027/SketchUp/HatchPatterns/Default Hatching/*.skh`.
+3. **Ruby:**
+   1. Thêm vào model: `pat = model.hatch_patterns.add("TEN", "duong_dan.skh")` (cần đủ 2 tham số).
+   2. Đổi tên: `pat.name = "..."`.
+   3. Gán cho vật liệu: `material.hatch_pattern = pat`. Group cũng có `hatch_pattern=`.
+4. **Bật hiệu lực:** `model.rendering_options['DefaultSectionFillStyleEnabled']` là ô Override Section Fill by Style; tắt ô ni thì hatch của vật liệu mới hiện.
+5. **Lỗi đã gặp:** tạo vật liệu riêng tên "hatch" là sai quy ước (xem `03_Bai_hoc.md`).
 
 ---
 
