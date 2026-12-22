@@ -12,7 +12,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, LayOut/LayOut
 
 1. **Khi nào đọc file ni:** Claude điều khiển chuột, bàn phím (computer use) trong cửa sổ LayOut. Việc dựng hàng loạt (nhiều trang, nhiều viewport, xuất PDF) thì đọc `LayOut/LayOut_API_261221.md` trước: làm bằng API nhanh và chắc hơn bấm chuột.
 2. **Nhãn xác minh** (giống các file công cụ khác): [CT] đã chạy thử trên máy anh; [TL] theo trang chính thức; [SL] suy luận, chưa chạy thử; (chưa rõ) không có nguồn. **[Mới 2025]**, **[Mới 2026]**, **[Mới 2027]**: công cụ mới ở bản đó (chi tiết `LayOut/LayOut_Cap_nhat_261221.md`).
-3. **Tình trạng:** chưa có bước nào trong file ni chạy thử trên máy anh. Mọi chỗ không ghi [TL] là [SL]. Chạy thử được thì sửa nhãn thành [CT] và ghi bài học vào `03_Bai_hoc.md`.
+3. **Tình trạng:** chưa có bước nào trong file ni chạy thử trên máy anh; phím Ctrl (chép khi Move) và Alt (hút, đổ mẫu) là anh chốt 22/12/2026. Mọi chỗ không ghi [TL] là [SL]. Chạy thử được thì sửa nhãn thành [CT] và ghi bài học vào `03_Bai_hoc.md`.
 4. **Tên menu, nút để tiếng Anh** như trên máy; trang chính thức không có bản tiếng Việt.
 
 ---
@@ -44,7 +44,7 @@ Nguồn: trang "Adding and Editing Keyboard Shortcuts" (không tách Windows, Ma
 | Move | M |
 | Rotate | Q |
 | Scale | S |
-| Style (hút và áp kiểu nét, tô) | B |
+| Style (hút và áp kiểu nét, tô) | B; giữ **Alt** để hút mẫu rồi đổ mẫu (anh chốt 22/12/2026) |
 | Line | L |
 | 2-Point Arc | A |
 | Rectangle | R |
@@ -154,7 +154,7 @@ Nguồn: trang "Adding and Editing Keyboard Shortcuts" (không tách Windows, Ma
 
 ### D4. Dời, xoay, co giãn [TL trang Arranging; ghi chú 2025.0]
 1. Từ 2025 ba công cụ dùng được khi chưa chọn gì và bấm kiểu SketchUp [Mới 2025].
-2. **Move (M):** bấm vật, rê, bấm lần hai. Đổi sang chế độ **Copy** hoặc **Stamp** (chép nhiều bản): trang Arranging ghi nhấn **Ctrl**, trang Copying ghi **Alt** (chưa rõ, kiểm trên máy trước khi dùng).
+2. **Move (M):** bấm vật, rê, bấm lần hai. Đang Move nhấn **Ctrl** để chép, giống SketchUp (anh chốt 22/12/2026); chế độ Copy, Stamp chép nhiều bản. Alt không dùng để chép (trang Copying ghi Alt là sai so với máy anh).
 3. **Select + kéo:** giữ Ctrl trước khi kéo để chép [TL].
 4. **Rotate (Q):** bấm điểm gốc, bấm điểm xoay, bấm lần ba để chốt.
 5. **Scale (S):** một điểm (chọn vật, rê, bấm) hoặc hai điểm (chọn vật, bấm gốc, bấm điểm thứ hai).
@@ -234,13 +234,12 @@ Nguồn: trang "Adding and Editing Keyboard Shortcuts" (không tách Windows, Ma
 
 ## Phần F. Chưa xác minh, cần kiểm trên máy anh
 
-1. Phím chuột của Move để chép (Ctrl hay Alt) ở bản 2027.
-2. Đường mở Document Setup: Window hay File.
-3. Tên các ô tỉ lệ, phối cảnh, hình chiếu chuẩn trong bảng SketchUp Model.
-4. Thứ tự bấm Label; công cụ Table; hộp thoại xuất PDF, ảnh, DWG.
-5. Phím chuyển trang; Ctrl+A; cú pháp mảng chép trong ô Measurements.
-6. Danh sách bảng trong khay mặc định của bản 2027 (trang Panels and Trays chỉ liệt kê 10 bảng, chưa có Image Adjustments).
-7. Hidden Line Rendering engine mới bật mặc định ở Preferences > Performance [TL 2027.0]: nét vector lạ thì thử về engine cũ.
+1. Đường mở Document Setup: Window hay File.
+2. Tên các ô tỉ lệ, phối cảnh, hình chiếu chuẩn trong bảng SketchUp Model.
+3. Thứ tự bấm Label; công cụ Table; hộp thoại xuất PDF, ảnh, DWG.
+4. Phím chuyển trang; Ctrl+A; cú pháp mảng chép trong ô Measurements.
+5. Danh sách bảng trong khay mặc định của bản 2027 (trang Panels and Trays chỉ liệt kê 10 bảng, chưa có Image Adjustments).
+6. Hidden Line Rendering engine mới bật mặc định ở Preferences > Performance [TL 2027.0]: nét vector lạ thì thử về engine cũ.
 
 ## Nguồn (đọc ngày 21/12/2026)
 - https://help.sketchup.com/en/layout/introducing-layout-interface
