@@ -1,4 +1,6 @@
-# VGD Cabinet 4.5.5
+# VGD Cabinet 4.5.6
+
+**4.5.6 (icon theo bộ chung nét 1,0).** Đồng bộ icon Dựng tủ với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 Bản 4.5.5 chưa đổi tính năng dựng tủ. **beta.1:** đổi tên thư mục trong repository (`cabinet_work/` thành `runtime/`, `cabinet_dev/` thành `dev/`). **beta.2:** giao diện theo bộ theme chung của VGD (phông Manrope, theo giờ Windows lần đầu mở, nút gạt 40 × 22, ẩn thanh cuộn dọc, khóa chuột phải và bôi chữ trên nền). Gói RBZ thêm thư mục `vgd_cabinet/vgd-theme/` (28 file thay vì 22). Chi tiết: `RELEASE_NOTES_v4.5.5.md`. Mới kiểm tra tự động, chưa thử trong SketchUp thật.
 

@@ -1,4 +1,6 @@
-# VGD Image Importer 1.1.3
+# VGD Image Importer 1.1.4
+
+**1.1.4 (icon theo bộ chung nét 1,0).** Đồng bộ icon Nhập ảnh và logo trong hộp thoại với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.1.3 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: hai ô tick (lấy cả thư mục con, luôn hướng về camera) thành nút gạt 40 × 22 px (hiệu ứng 180 ms, vẫn là checkbox nên không đổi cách đọc), không hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột). Màu chữ của nút chính khi rê chuột lấy từ token `--vgd-on-accent` thay cho mã màu cố định (giao diện sáng: chữ trắng thay cho chữ đen). Cỡ chữ tiêu đề giữ nguyên. Chỉ đổi giao diện. Kiểm tra tự động: `npm test` trong `dev/` (cú pháp Ruby và `test_ui.cjs` bằng Chromium, có đo nút gạt 40 × 22, thanh cuộn, cỡ tiêu đề), `ruby dev/test_reload.rb`; **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ.
 
