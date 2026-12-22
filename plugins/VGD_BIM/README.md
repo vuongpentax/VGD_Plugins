@@ -1,4 +1,6 @@
-# VGD BIM 1.1.2
+# VGD BIM 1.1.3
+
+**1.1.3 (icon theo bộ chung nét 1,0).** Đồng bộ 3 icon thanh công cụ và logo VGD với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.1.2 (bản ổn định).** Chốt từ 1.1.2-beta.14, không đổi mã so với beta.14. Gồm toàn bộ thay đổi từ beta.1 đến beta.14 bên dưới (đáng chú ý: menu chuột phải của bảng, hai cột Cao độ và nhập cao độ để dời món, theme chung, trình sửa / ghi chú ảnh). Các phần chưa xác minh trong SketchUp thật xem `VALIDATION.md`.
 

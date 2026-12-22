@@ -1,4 +1,6 @@
-# VGD Cabinet Draw 1.0.2-beta.2
+# VGD Cabinet Draw 1.0.2-beta.3
+
+**1.0.2-beta.3 (icon theo bộ chung nét 1,0).** Đồng bộ icon chính và 8 nút (kèm ảnh PNG 16 / 24 px dựng lại từ SVG mới) với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.0.2-beta.2 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: 14 tùy chọn bật/tắt thành nút gạt 40 × 22 px (hiệu ứng 180 ms, vẫn là checkbox nên không đổi cách đọc/ghi); ô bật/tắt từng ván và ô "trùm hông" là ô tick chuẩn 15 × 15; trang không hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột). Hai file theme chung nay nạp trước khối CSS riêng của hộp thoại để quy tắc riêng luôn thắng; tiêu đề, cỡ chữ và khoảng cách giữ nguyên (đã so computed style trước/sau, chỉ khác ở các ô tick, nút gạt và bề rộng do bỏ thanh cuộn). Chỉ đổi giao diện. Kiểm tra tự động: `node dev/test_ui_theme.cjs` (Chromium; có thử đột biến), các `test/test_*.rb` (giả lập SketchUp); **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ.
 

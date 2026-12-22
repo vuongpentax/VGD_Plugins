@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" role="img" aria-labelledby="t">
-  <title id="t">VGD Structure · Lưới trục</title>
-  <g stroke="#292B2D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 1.8 1 1.8">
-    <path d="M12 9.5V22"/><path d="M8 16H22"/>
-  </g>
-  <g stroke="#B48963" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="5.5" r="3.2"/><circle cx="4" cy="16" r="3.2"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g transform="translate(2.66 2.22) scale(0.881)"><circle cx="8.5" cy="3.6" r="1.4" stroke-width="1.135" stroke-linecap="round" stroke-linejoin="round" stroke="#B48963" fill="none" /><circle cx="15.5" cy="3.6" r="1.4" stroke-width="1.135" stroke-linecap="round" stroke-linejoin="round" stroke="#B48963" fill="none" /><circle cx="2.6" cy="9.5" r="1.4" stroke-width="1.135" stroke-linecap="round" stroke-linejoin="round" stroke="#B48963" fill="none" /><circle cx="2.6" cy="15.5" r="1.4" stroke-width="1.135" stroke-linecap="round" stroke-linejoin="round" stroke="#B48963" fill="none" /><path d="M8.5 5v15M15.5 5v15M4 9.5h16M4 15.5h16" stroke-width="1.135" stroke-linecap="round" stroke-linejoin="round" stroke="#292B2D" fill="none" /></g></svg>

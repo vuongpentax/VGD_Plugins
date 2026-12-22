@@ -1,4 +1,6 @@
-# VGD Dim · 4.0.3
+# VGD Dim · 4.0.4
+
+**4.0.4 (icon theo bộ chung nét 1,0).** Đồng bộ 2 icon (Dim, Smart Dim) với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **4.0.3 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: 17 ô tick thành nút gạt 40 × 22 px (hiệu ứng 180 ms, vẫn là checkbox nên không đổi cách lưu hay đọc), không hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột), tiêu đề mục giữ cỡ 12 px. Bỏ khai báo trùng `--vgd-on-accent` trong `dialog.css` (lấy từ theme chung). Chỉ đổi giao diện; không đổi tính năng. Kiểm tra tự động: `node dev/test_ui.cjs` (Chromium, có thử đột biến: bỏ link controls hoặc bỏ class nút gạt thì test báo lỗi), `ruby dev/test_reload.rb`, `ruby dev/test_toolbar.rb`, `dev/check_ruby.cjs`, `python dev/package.py`; **chưa thử trong SketchUp thật**; `dev/test_deploy.py` cần Windows (PowerShell) nên chưa chạy ở đây. Bản thử, chưa phát hành, chưa gửi RBZ.
 
