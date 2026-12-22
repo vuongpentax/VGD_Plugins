@@ -1,25 +1,25 @@
 ---
 ten: Megasu - lich su cap nhat
 cong_cu: Megasu
-phien_ban_moi_nhat: 1.7.2 (20/12/2026)
-cap_nhat: 2026-12-21
+phien_ban_moi_nhat: 1.7.6 (21/12/2026)
+cap_nhat: 2026-12-22
 doc_khi: truoc khi goi mot lenh Megasu ma khong tim thay nut, hoac khi Megasu vua ra ban moi
 file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, 02_Cach_ve_261221.md]
 ---
 
-# Megasu: lịch sử cập nhật công cụ (1.0.0 tới 1.7.2)
+# Megasu: lịch sử cập nhật công cụ (1.0.0 tới 1.7.6)
 
-Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026, cập nhật 21/12/2026.
+Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026, cập nhật 22/12/2026.
 
 1. **File liên quan (đường dẫn tính từ gốc bộ sổ tay):**
    1. `CLAUDE.md` và `00_Muc_luc_261221.md`: đọc trước tiên.
-   2. `Megasu/Megasu_Cong_cu_261221.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.7.2.
+   2. `Megasu/Megasu_Cong_cu_261221.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.7.6.
    3. `02_Cach_ve_261221.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
    4. `SketchUp/SketchUp_Cong_cu_261221.md`: công cụ gốc SketchUp.
 2. **Dùng file ni để làm chi:** trước khi gọi một lệnh Megasu, tra mục "Tên lệnh đã đổi" ở đầu file. Megasu đổi tên, gộp lệnh rất nhanh; gọi tên cũ thì không tìm thấy nút.
 3. **Thứ tự:** bản MỚI NHẤT ĐỨNG ĐẦU, đi dần về bản 1.0.0.
-4. **Bản mới nhất đã ghi:** 1.7.2 (20/12/2026). Tổng cộng 73 bản, từ 27/11/2026 tới 20/12/2026.
-5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026.
+4. **Bản mới nhất đã ghi:** 1.7.6 (21/12/2026). Tổng cộng 77 bản, từ 27/11/2026 tới 21/12/2026.
+5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026.
 6. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn (nội dung trang thuộc bản quyền Megasu). Tên lệnh giữ đúng tiếng Anh như trang ghi.
 7. **Ký hiệu:** [Mới] tính năng mới; [Cải tiến]; [Đổi] đổi cách dùng hoặc đổi tên; [Sửa] sửa lỗi. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
 8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu_261221.md` cùng lúc để hai file khớp nhau. `02_Cach_ve_261221.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
@@ -28,7 +28,15 @@ Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026, cậ
 
 ## A. Tên lệnh đã đổi (tên mới nhất đứng đầu, dùng TÊN MỚI khi gọi)
 
-Bản 1.6.9 tới 1.7.2 không ghi đổi tên lệnh nào. Riêng tên cụm lắp ráp: nhật ký 1.6.9, 1.7.2 gọi **Create Assembly**, **Edit Assembly**, còn sổ tay ghi **Build Assembly**, **Assembly Edit** (từ bản 1.3.5 tới 1.5.2). Trang không có dòng đổi tên nên chưa xác minh là đổi tên hay hai cách gọi; tìm bằng ô Search cả hai tên.
+Bản 1.6.9 tới 1.7.2 không ghi đổi tên lệnh nào.
+
+1. **Center Point** gộp Box Center, Arc Center, Face Center; **Convert** thay From Edges, To Edges (1.7.3).
+2. **Quadrangulate** gộp Purge Triangle, Smooth Quads; **Match Axes** thay Copy Axes, Paste Axes; **Match Origin** thay Copy Origin, Paste Origin (1.7.4).
+3. **Live Measure** gộp Quick Measure (1.7.5).
+4. Mã lệnh Ruby của các lệnh mới ở 3 dòng trên: chưa xác minh (xem đầu `Megasu/Megasu_Bang_lenh_261221.md`).
+
+Từ đây trở xuống là đổi tên tới bản 1.6.6:
+ Riêng tên cụm lắp ráp: nhật ký 1.6.9, 1.7.2 gọi **Create Assembly**, **Edit Assembly**, còn sổ tay ghi **Build Assembly**, **Assembly Edit** (từ bản 1.3.5 tới 1.5.2). Trang không có dòng đổi tên nên chưa xác minh là đổi tên hay hai cách gọi; tìm bằng ô Search cả hai tên.
 
 1. **Purge Unused → Model Purge**; **Polygram → Spinner** (1.6.6).
 2. **Curtain Wall → Glazing**; **Floor** bỏ các tùy chọn Start, Grout, Tones (1.6.5). Lệnh **Curtain Wall from Faces** (1.4.3) có đổi theo thành Glazing hay không: trang không nói rõ, chưa xác minh.
@@ -65,12 +73,38 @@ Bản 1.6.9 tới 1.7.2 không ghi đổi tên lệnh nào. Riêng tên cụm l�
 ## B. Mốc theo dõi
 
 1. Lỗi đọc trang liên tiếp: 0.
-2. Ngày có bản mới gần nhất: 20/12/2026.
-3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 21/12/2026 (tới bản 1.7.2).
+2. Ngày có bản mới gần nhất: 21/12/2026.
+3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 22/12/2026 (tới bản 1.7.6).
 
 ---
 
 ## C. Các bản (mới nhất trước)
+
+### 1.7.6 (21/12/2026)
+1. [Cải tiến] **Lattice Deform:** khoanh chọn nhiều điểm lưới rồi dời, xoay, co giãn bằng gizmo.
+2. [Sửa] **Make Group** chạy đúng mỗi lần tạo group, dời hay chép group.
+
+### 1.7.5 (21/12/2026)
+1. [Cải tiến] **Stair from Faces:** mặt dưới bản Slab mượt hơn ở chỗ bậc rẻ quạt nối nhau.
+2. [Đổi] **Live Measure** gộp luôn **Quick Measure**; đo thêm hình, mảng, khe hở, ô cửa.
+3. [Sửa] Song lan can ở góc của Assembly lan can nằm đúng góc tay vịn; toolbar plugin trong nhóm tùy biến ẩn đúng, nút chạy được sau khi mở lại SketchUp.
+- **Ý nghĩa:** đo vật dưới con trỏ dùng Live Measure; nút Quick Measure không còn.
+
+### 1.7.4 (21/12/2026)
+1. [Mới] **Quadrangulate:** nối từng cặp tam giác thành lưới tứ giác, bỏ đường chéo phẳng.
+2. [Mới] **Draw Grid:** vẽ mặt mới đã chia sẵn lưới, theo cỡ ô hoặc số ô.
+3. [Cải tiến] **Move:** bấm 2 điểm như Move gốc SketchUp, có bắt điểm và khóa trục.
+4. [Cải tiến] **Profile:** khi có Offset thì hiện điểm đường dẫn tách khỏi điểm neo.
+5. [Cải tiến] Nhóm tùy biến sắp lại trong tab bằng Move to Left, Move to Right.
+6. [Đổi] **Purge Triangle**, **Smooth Quads** gộp vào **Quadrangulate**.
+7. [Đổi] **Copy Axes**, **Paste Axes** thay bằng **Match Axes**; **Copy Origin**, **Paste Origin** thay bằng **Match Origin**. Hai lệnh mới lấy theo vật được bấm.
+- **Ý nghĩa:** chép trục, gốc từ vật này sang vật khác giờ là một lệnh, bấm vật mẫu.
+
+### 1.7.3 (21/12/2026)
+1. [Cải tiến] **Face Normal Guide:** giữ Shift để đặt một đường dựng trung bình cho mặt cong.
+2. [Đổi] **Center Point** gộp **Box Center**, **Arc Center**, **Face Center**.
+3. [Đổi] **Convert** thay **From Edges**, **To Edges**: một lệnh hai chế độ, có xem trước.
+- **Ý nghĩa:** đặt điểm tâm dùng một lệnh Center Point; đổi cạnh và đường dựng dùng Convert.
 
 ### 1.7.2 (20/12/2026)
 1. [Cải tiến] **First-Person View:** đi bằng W, A, S, D, ngoài phím mũi tên.
