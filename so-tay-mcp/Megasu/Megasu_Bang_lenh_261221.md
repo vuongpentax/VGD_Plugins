@@ -2,7 +2,7 @@
 ten: Megasu - bang lenh theo tab
 cong_cu: Megasu
 nguon: bang lenh Megasu dang cai tren may anh (Megasu::Commands::ENTRIES trong SketchUp 2027, du 637 lenh), luong MCP liet ke ngay 2026-12-21
-cap_nhat: 2026-12-21
+cap_nhat: 2026-12-22
 doc_khi: can ma lenh de goi bang Ruby; can biet mot lenh nam o tab nao, can chon gi truoc; tim lenh cho mot viec ma Megasu_Cong_cu chua ghi
 file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/Megasu_Cap_nhat_261221.md, 03_Bai_hoc.md]
 ---
@@ -16,6 +16,22 @@ file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/M
 5. **Cột Ghi chú:** "lệnh gốc SketchUp" là mã bắt đầu `sk_`, Megasu đặt lệnh có sẵn của SketchUp lên ribbon. "có trong Công cụ": tên suy từ mã (vd `door_from_face` → Door from Face) có trong `Megasu/Megasu_Cong_cu_261221.md`, cách dùng chi tiết xem bên đó.
 6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu_261221.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
 7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu_261221.md` (như D15 Chữ nét đơn), không ghi vào file ni.
+
+## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.7.6, 21/12/2026)
+
+Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
+
+| Lệnh mới | Thay hoặc gộp mã cũ | Bản | Mã mới |
+|---|---|---|---|
+| Center Point | `box_center_point`, `arc_center_point`, `face_center_point` | 1.7.3 | chưa xác minh |
+| Convert | From Edges, To Edges; có lẽ là `edges_to_guides`, `guides_to_edges` [SL] | 1.7.3 | chưa xác minh |
+| Quadrangulate | `purge_triangle`, `smooth_quads` | 1.7.4 | chưa xác minh |
+| Draw Grid | lệnh mới | 1.7.4 | chưa xác minh |
+| Match Axes | `copy_axes`, `paste_axes` | 1.7.4 | chưa xác minh |
+| Match Origin | `copy_origin`, `paste_origin` | 1.7.4 | chưa xác minh |
+| Live Measure | gộp `quick_measure`; mã `live_measure` giữ nguyên hay đổi: chưa xác minh | 1.7.5 | `live_measure` (bảng cũ) |
+
+Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay".
 
 | Tab | Số lệnh |
 |---|---|
@@ -447,7 +463,7 @@ file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/M
 | 14 | `purge_edges` | Dọn cạnh |  |  | Dọn cạnh rời và mọi cạnh giữa hai mặt đồng phẳng trong một bước, kể cả đường chéo của tứ giác phẳng. Áp cho vùng chọn, chưa chọn gì thì áp cho cả ngữ cảnh đang mở. |  |
 | 15 | `purge_stray` | Dọn cạnh rời |  |  | Dọn cạnh không giáp mặt nào. |  |
 | 16 | `purge_coplanar` | Dọn cạnh đồng phẳng |  |  | Dọn mọi cạnh nằm giữa hai mặt đồng phẳng, bất kể vật liệu. | có trong Công cụ |
-| 17 | `purge_triangle` | Dọn tam giác |  |  | Dọn cạnh chéo chia tứ giác phẳng thành hai tam giác, để mỗi tứ giác trở lại thành một mặt. Áp cho vùng chọn, chưa chọn gì thì áp cho cả ngữ cảnh đang mở. |  |
+| 17 | `purge_triangle` | Dọn tam giác |  |  | Dọn cạnh chéo chia tứ giác phẳng thành hai tam giác, để mỗi tứ giác trở lại thành một mặt. Áp cho vùng chọn, chưa chọn gì thì áp cho cả ngữ cảnh đang mở. | đã gộp hoặc thay vào Quadrangulate (1.7.4) |
 | 18 | `doodle_edges` | Vẽ nguệch ngoạc | edge |  | Vẽ nguệch ngoạc cạnh thành mây, bụi cây, sóng, răng cưa, gai, giấy xé hay lông, xem trước rồi nhấn Enter. | có trong Công cụ |
 | 19 | `revert_doodle` | Hoàn nguyên nét gốc | edge |  | Hoàn nguyên nét nguệch ngoạc về nét gốc, giữ mặt và vật liệu. | có trong Công cụ |
 | 20 | `square_to_axes` | Nắn theo trục | edge |  | Nắn các cạnh đã chọn hơi lệch trục về đúng hướng X, Y hay Z. |  |
@@ -481,7 +497,7 @@ file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/M
 | 48 | `delete_stray_faces` | Xóa mặt rời |  |  | Xóa mặt rời không chạm mặt nào khác, kèm cạnh của mặt đó. |  |
 | 49 | `delete_all_faces` | Xóa mọi mặt |  |  | Xóa mọi mặt trong vùng chọn hay ngữ cảnh đang mở, giữ lại cạnh. |  |
 | 50 | `smooth` | Làm mềm | any | tool | Làm mềm cạnh có hai mặt gập không quá góc đã đặt và làm cứng cạnh gắt hơn, ở mọi cấp lồng, hiện ngay trên model khi kéo thanh trượt Góc. Bấm một cạnh hay mặt để đổi giữa mềm và cứng. | có trong Công cụ |
-| 51 | `smooth_quads` | Làm mềm tứ giác | any | tool | Làm mềm đường chéo của các cặp tam giác phẳng để lưới tam giác trông như tứ giác, xem trước rồi nhấn Enter. |  |
+| 51 | `smooth_quads` | Làm mềm tứ giác | any | tool | Làm mềm đường chéo của các cặp tam giác phẳng để lưới tam giác trông như tứ giác, xem trước rồi nhấn Enter. | đã gộp hoặc thay vào Quadrangulate (1.7.4) |
 | 52 | `soften_coplanar` | Làm mềm đồng phẳng | any |  | Làm mềm mọi cạnh cứng giữa hai mặt đồng phẳng ở mọi cấp lồng, để nguyên các cạnh khác. |  |
 | 53 | `harden_borders` | Làm cứng viền | any |  | Làm cứng mọi cạnh mềm giữa hai vật liệu khác nhau ở mọi cấp lồng, để nguyên các cạnh khác. |  |
 | 54 | `project` | Chiếu | any |  | Chiếu vùng chọn theo ba chế độ: Lên mặt phẳng chép vùng chọn lên mặt phẳng của mặt được bấm hay của 3 điểm, Lên bề mặt in cạnh lên mặt hay group được bấm, Thành 2D vẽ nét phẳng nhìn từ một hướng nhìn chuẩn. |  |
@@ -545,11 +561,11 @@ file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/M
 | 33 | `bottom_center_origin` | Gốc ở tâm đáy | instance |  | Đặt gốc tọa độ của từng group hoặc component đã chọn tại tâm đáy. |  |
 | 34 | `current_model_origin` | Gốc ở gốc model | instance |  | Dời gốc tọa độ của group và component đã chọn về gốc tọa độ model mà không dời hình học. |  |
 | 35 | `reset_all` | Đặt lại tất cả | instance |  | Đặt lại trục của group và component đã chọn theo trục model và dời gốc tọa độ về góc dưới bên trái, không dời hình học. |  |
-| 36 | `copy_axes` | Chép trục | instance |  | Chép trục của group hoặc component đã chọn để dán lên vật khác. |  |
-| 37 | `paste_axes` | Dán trục | instance |  | Dán trục đã chép lên group và component đã chọn mà không dời hình học. |  |
+| 36 | `copy_axes` | Chép trục | instance |  | Chép trục của group hoặc component đã chọn để dán lên vật khác. | đã gộp hoặc thay vào Match Axes (1.7.4) |
+| 37 | `paste_axes` | Dán trục | instance |  | Dán trục đã chép lên group và component đã chọn mà không dời hình học. | đã gộp hoặc thay vào Match Axes (1.7.4) |
 | 38 | `reset_component_axes` | Đặt lại trục | instance |  | Đặt lại trục của group và component đã chọn theo trục model, giữ gốc tọa độ và hình học. |  |
-| 39 | `copy_origin` | Chép gốc | instance |  | Chép gốc tọa độ của group hoặc component đã chọn để dán lên vật khác. |  |
-| 40 | `paste_origin` | Dán gốc | instance |  | Dán gốc tọa độ đã chép lên group và component đã chọn mà không dời hình học. |  |
+| 39 | `copy_origin` | Chép gốc | instance |  | Chép gốc tọa độ của group hoặc component đã chọn để dán lên vật khác. | đã gộp hoặc thay vào Match Origin (1.7.4) |
+| 40 | `paste_origin` | Dán gốc | instance |  | Dán gốc tọa độ đã chép lên group và component đã chọn mà không dời hình học. | đã gộp hoặc thay vào Match Origin (1.7.4) |
 | 41 | `reset_origin` | Đặt lại gốc | instance |  | Đặt lại gốc tọa độ của group và component đã chọn về góc dưới bên trái khung bao, giữ hướng trục và hình học. |  |
 | 42 | `sk_interact` | Tương tác |  |  | Tương tác với component động, bấm để chạy hành vi như mở cửa hay đổi màu. | lệnh gốc SketchUp |
 | 43 | `sk_component_options` | Tùy chọn component |  |  | Mở tùy chọn của component động đã chọn để đổi thiết lập. | lệnh gốc SketchUp |
@@ -677,13 +693,13 @@ file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/M
 | 4 | `origin_point` | Điểm gốc tọa độ |  |  | Đặt một điểm dựng tại gốc tọa độ của từng group hoặc component đã chọn. |  |
 | 5 | `offset_point` | Điểm lệch |  | tool | Đặt điểm dựng cách điểm tham chiếu theo khoảng dọc và khoảng vuông góc đã gõ, trên một mặt hoặc mặt đất. Rê chuột lên một mặt trước cú bấm đầu để đặt điểm trong mặt phẳng của mặt đó. | có trong Công cụ |
 | 6 | `divide_with_points` | Chia bằng điểm |  |  | Chia cạnh bằng điểm dựng mà không tách cạnh, theo số đoạn hoặc theo bước. |  |
-| 7 | `edges_to_guides` | Cạnh thành đường dựng |  |  | Đổi cạnh đã chọn thành đường dựng, có thể giữ cạnh và thêm điểm dựng tại đỉnh. |  |
-| 8 | `guides_to_edges` | Đường dựng thành cạnh |  |  | Đổi đường dựng đã chọn thành cạnh và nối điểm dựng đã chọn thành polyline. |  |
+| 7 | `edges_to_guides` | Cạnh thành đường dựng |  |  | Đổi cạnh đã chọn thành đường dựng, có thể giữ cạnh và thêm điểm dựng tại đỉnh. | đã gộp hoặc thay vào Convert (1.7.3) [SL] |
+| 8 | `guides_to_edges` | Đường dựng thành cạnh |  |  | Đổi đường dựng đã chọn thành cạnh và nối điểm dựng đã chọn thành polyline. | đã gộp hoặc thay vào Convert (1.7.3) [SL] |
 | 9 | `face_normal_guide` | Đường pháp tuyến mặt |  |  | Đặt một điểm dựng và một đường dựng pháp tuyến tại trọng tâm thật của từng mặt đã chọn. |  |
-| 10 | `box_center_point` | Điểm tâm khung bao |  |  | Đặt một điểm dựng tại tâm khung bao của từng vật đã chọn. |  |
-| 11 | `arc_center_point` | Điểm tâm cung |  |  | Đặt điểm dựng tại tâm cung và đường tròn đã chọn, kể cả cung đã phá, và báo bán kính. |  |
-| 12 | `face_center_point` | Điểm tâm mặt |  |  | Đặt điểm dựng tại trọng tâm diện tích của từng mặt đã chọn. Chưa chọn gì thì bấm một mặt, kể cả mặt trong group đang đóng. |  |
-| 13 | `quick_measure` | Đo nhanh |  |  | Đo kích thước, cung, khe hở, bước mảng và ô cửa của vật dưới con trỏ mà không cần chọn. | có trong Công cụ |
+| 10 | `box_center_point` | Điểm tâm khung bao |  |  | Đặt một điểm dựng tại tâm khung bao của từng vật đã chọn. | đã gộp hoặc thay vào Center Point (1.7.3) |
+| 11 | `arc_center_point` | Điểm tâm cung |  |  | Đặt điểm dựng tại tâm cung và đường tròn đã chọn, kể cả cung đã phá, và báo bán kính. | đã gộp hoặc thay vào Center Point (1.7.3) |
+| 12 | `face_center_point` | Điểm tâm mặt |  |  | Đặt điểm dựng tại trọng tâm diện tích của từng mặt đã chọn. Chưa chọn gì thì bấm một mặt, kể cả mặt trong group đang đóng. | đã gộp hoặc thay vào Center Point (1.7.3) |
+| 13 | `quick_measure` | Đo nhanh |  |  | Đo kích thước, cung, khe hở, bước mảng và ô cửa của vật dưới con trỏ mà không cần chọn. | có trong Công cụ; đã gộp hoặc thay vào Live Measure (1.7.5) |
 | 14 | `measure_length` | Đo chiều dài |  |  | Đo tổng chiều dài qua các điểm bấm, kèm chiều dài 3D, chiều dài trên mặt bằng, độ dốc và phương vị của từng đoạn. | có trong Công cụ |
 | 15 | `live_measure` | Đo trực tiếp |  |  | Đo thứ dưới con trỏ: kích thước, chiều dài cạnh, bán kính cung, diện tích, chu vi và vật liệu của mặt, độ dốc, cao độ và thông thủy. Bấm hay kéo khung để chọn như công cụ Select, vùng chọn được cộng tổng. |  |
 | 16 | `sk_protractor` | Thước đo góc |  | native | Đo góc và tạo đường dựng theo góc. | lệnh gốc SketchUp |
