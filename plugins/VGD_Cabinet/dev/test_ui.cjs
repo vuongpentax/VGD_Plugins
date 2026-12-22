@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const defaults=JSON.parse(fs.readFileSync('dev/defaults.json'));
 const presets=JSON.parse(fs.readFileSync('dev/presets.json'));
 let html=fs.readFileSync('runtime/vgd_cabinet/VGD_Cabinet_UI.html','utf8');html=require('./ui_template.cjs').inlineTheme(html);
-if(!html.includes('<title>VGD Cabinet 4.5.5-beta.2</title>')||!html.includes('class=\"brand-version\">4.5.5-beta.2</small>'))throw Error('Cabinet UI version labels must match 4.5.5-beta.2');
+if(!html.includes('<title>VGD Cabinet 4.5.5</title>')||!html.includes('class=\"brand-version\">4.5.5</small>'))throw Error('Cabinet UI version labels must match 4.5.5');
 for(const [key,data] of [['presets_json',presets],['default_json',defaults],['initial_json',defaults]])html=html.replace('#{'+key+'}',()=>JSON.stringify(JSON.stringify(data)).replace(/</g,'\\u003c'));
 fs.writeFileSync('dev/preview.html',html);
 const browser=await chromium.launch({headless:true,...(process.env.VGD_BROWSER_PATH ? {executablePath:process.env.VGD_BROWSER_PATH} : {})});

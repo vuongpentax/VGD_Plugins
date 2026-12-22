@@ -1,8 +1,8 @@
-# VGD Cabinet 4.5.5-beta.2
+# VGD Cabinet 4.5.5
 
-Các bản thử 4.5.5 chưa đổi tính năng dựng tủ. **beta.1:** đổi tên thư mục trong repository (`cabinet_work/` thành `runtime/`, `cabinet_dev/` thành `dev/`). **beta.2:** giao diện theo bộ theme chung của VGD (phông Manrope, theo giờ Windows lần đầu mở, nút gạt 40 × 22, ẩn thanh cuộn dọc, khóa chuột phải và bôi chữ trên nền). Gói RBZ thêm thư mục `vgd_cabinet/vgd-theme/` (28 file thay vì 22). Chi tiết: `RELEASE_NOTES_v4.5.5.md`. Mới kiểm tra tự động, chưa thử trong SketchUp thật.
+Bản 4.5.5 chưa đổi tính năng dựng tủ. **beta.1:** đổi tên thư mục trong repository (`cabinet_work/` thành `runtime/`, `cabinet_dev/` thành `dev/`). **beta.2:** giao diện theo bộ theme chung của VGD (phông Manrope, theo giờ Windows lần đầu mở, nút gạt 40 × 22, ẩn thanh cuộn dọc, khóa chuột phải và bôi chữ trên nền). Gói RBZ thêm thư mục `vgd_cabinet/vgd-theme/` (28 file thay vì 22). Chi tiết: `RELEASE_NOTES_v4.5.5.md`. Mới kiểm tra tự động, chưa thử trong SketchUp thật.
 
-VGD_Cabinet là plugin dựng và sửa tủ cho SketchUp, mục tiêu từ SketchUp 2022. Runtime 4.5.5-beta.2 tập trung vào hình học tủ, giao diện `HtmlDialog`, preview, preset, thư viện và chuyển hộp thành tủ. VGD_EXPLODE và VGD_UNTAG không còn nằm trong runtime, menu hay gói Cabinet 4.5.3.
+VGD_Cabinet là plugin dựng và sửa tủ cho SketchUp, mục tiêu từ SketchUp 2022. Runtime 4.5.5 tập trung vào hình học tủ, giao diện `HtmlDialog`, preview, preset, thư viện và chuyển hộp thành tủ. VGD_EXPLODE và VGD_UNTAG không còn nằm trong runtime, menu hay gói Cabinet 4.5.3.
 
 ## Cấu trúc repository
 
