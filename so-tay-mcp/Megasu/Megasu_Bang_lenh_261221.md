@@ -2,7 +2,7 @@
 ten: Megasu - bang lenh theo tab
 cong_cu: Megasu
 nguon: bang lenh Megasu dang cai tren may anh (Megasu::Commands::ENTRIES trong SketchUp 2027, du 637 lenh), luong MCP liet ke ngay 2026-12-21
-cap_nhat: 2026-12-22
+cap_nhat: 2026-12-23
 doc_khi: can ma lenh de goi bang Ruby; can biet mot lenh nam o tab nao, can chon gi truoc; tim lenh cho mot viec ma Megasu_Cong_cu chua ghi
 file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/Megasu_Cap_nhat_261221.md, 03_Bai_hoc.md]
 ---
@@ -17,9 +17,9 @@ file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/M
 6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu_261221.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
 7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu_261221.md` (như D15 Chữ nét đơn), không ghi vào file ni.
 
-## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.7.6, 21/12/2026)
+## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.8.2, 21/12 tới 23/12/2026)
 
-Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
+Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay, đổi tên một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
 
 | Lệnh mới | Thay hoặc gộp mã cũ | Bản | Mã mới |
 |---|---|---|---|
@@ -30,8 +30,13 @@ Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. M
 | Match Axes | `copy_axes`, `paste_axes` | 1.7.4 | chưa xác minh |
 | Match Origin | `copy_origin`, `paste_origin` | 1.7.4 | chưa xác minh |
 | Live Measure | gộp `quick_measure`; mã `live_measure` giữ nguyên hay đổi: chưa xác minh | 1.7.5 | `live_measure` (bảng cũ) |
+| Upload | lệnh mới (đưa model lên mạng; MCP không tự bấm) | 1.7.7 | chưa xác minh |
+| Quick Purge | đổi tên từ Model Purge, mã cũ `model_purge` | 1.7.7 | chưa xác minh |
+| Guide Line | đổi tên từ 2 Point Guide, mã cũ `guide_2_point` | 1.8.0 | chưa xác minh |
+| Guide Rectangle | lệnh mới | 1.8.0 | chưa xác minh |
+| Guide Box | lệnh mới | 1.8.0 | chưa xác minh |
 
-Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay".
+Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay" hay "đã đổi tên". Lệnh đổi tên có thể vẫn giữ mã cũ (Megasu đổi nhãn nút, chưa chắc đổi mã): thử mã cũ trước, lỗi thì liệt kê lại bảng lệnh.
 
 | Tab | Số lệnh |
 |---|---|
@@ -101,7 +106,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 43 | `sk_share_model` | Chia sẻ model |  |  | Chia sẻ model lên 3D Warehouse. | lệnh gốc SketchUp; có trong Công cụ |
 | 44 | `sk_share_component` | Chia sẻ component |  |  | Chia sẻ component đang chọn lên 3D Warehouse. | lệnh gốc SketchUp |
 | 45 | `sk_share_link` | Chia sẻ liên kết |  |  | Chia sẻ liên kết tới model qua Trimble Connect. | lệnh gốc SketchUp |
-| 46 | `model_purge` | Dọn model |  |  | Dọn mọi component, tag, vật liệu, style và môi trường không dùng, rồi chạy Fix Problems để kiểm và sửa lỗi model. | có trong Công cụ |
+| 46 | `model_purge` | Dọn model |  |  | Dọn mọi component, tag, vật liệu, style và môi trường không dùng, rồi chạy Fix Problems để kiểm và sửa lỗi model. | có trong Công cụ; đã đổi tên thành Quick Purge (1.7.7) |
 | 47 | `sk_model_info` | Model Info |  |  | Mở Model Info với các thiết lập lưu trong model này, như đơn vị, kích thước, chữ và vị trí địa lý. | lệnh gốc SketchUp; có trong Công cụ |
 | 48 | `analytics` | Phân tích |  |  | Mở bảng xem thứ gì làm model nặng: vật không phải solid, component nặng, thống kê vật liệu và tag. Làm sạch một lượt gồm dọn thứ không dùng, xóa cạnh rời, gộp mặt đồng phẳng và vật liệu giống hệt. | có trong Công cụ |
 | 49 | `statistics` | Statistics |  |  | Mở trang Statistics của Model Info, gồm số lượng thực thể của model, Purge Unused và Fix Problems. |  |
@@ -687,7 +692,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 
 | STT | Mã lệnh | Tên (trên máy) | Cần chọn | Kiểu | Công dụng | Ghi chú |
 |---|---|---|---|---|---|---|
-| 1 | `guide_2_point` | Đường dựng 2 điểm |  |  | Vẽ đường dựng hữu hạn giữa 2 điểm bấm với kiểu nét đứt đã chọn. |  |
+| 1 | `guide_2_point` | Đường dựng 2 điểm |  |  | Vẽ đường dựng hữu hạn giữa 2 điểm bấm với kiểu nét đứt đã chọn. | có trong Công cụ; đã đổi tên thành Guide Line (1.8.0) |
 | 2 | `intersection_point` | Điểm giao |  |  | Đặt điểm dựng tại chỗ cạnh đã chọn cắt nhau hay gặp nhau khi kéo dài, và tại chỗ cạnh xuyên mặt. Cạnh chưa chạm tới điểm giao có thêm đường dựng nối tới điểm đó. |  |
 | 3 | `vertex_points` | Điểm tại đỉnh |  |  | Đặt điểm dựng tại mọi đỉnh của cạnh, mặt và vật lồng đã chọn, đỉnh trùng chỉ đặt một điểm. |  |
 | 4 | `origin_point` | Điểm gốc tọa độ |  |  | Đặt một điểm dựng tại gốc tọa độ của từng group hoặc component đã chọn. |  |
