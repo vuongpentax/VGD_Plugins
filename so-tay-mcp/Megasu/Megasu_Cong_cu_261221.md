@@ -1,8 +1,8 @@
 ---
 ten: Megasu - cong cu
 cong_cu: Megasu
-phien_ban_tham_chieu: 1.7.6 (21/12/2026)
-cap_nhat: 2026-12-22
+phien_ban_tham_chieu: 1.8.2 (23/12/2026)
+cap_nhat: 2026-12-23
 doc_khi: can goi mot lenh Megasu; can biet lenh lam gi, chon gi truoc, go so ra sao
 file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, Megasu/Megasu_Bang_lenh_261221.md, Megasu/Megasu_Cap_nhat_261221.md, SketchUp/SketchUp_Cong_cu_261221.md]
 ---
@@ -12,7 +12,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 1. **File ni để làm chi:** tra tên lệnh Megasu đúng ở bản hiện hành, lệnh làm gì, cần chọn gì trước, gõ số dạng nào, kiểm kết quả ra sao.
 2. **Mã lệnh, tab của từng nút, lệnh chưa ghi ở đây:** xem `Megasu/Megasu_Bang_lenh_261221.md` (đủ 637 lệnh theo 13 tab, kèm mã để gọi bằng Ruby).
 3. **Không có ở đây:** quy trình dựng cả công trình (xem `02_Cach_ve_261221.md`), quy tắc kích thước (xem `01_Quy_tac_chung_261221.md` và `02_Cach_ve_261221.md`), lịch sử từng bản (xem `Megasu/Megasu_Cap_nhat_261221.md`), lệnh gốc SketchUp (xem `SketchUp/SketchUp_Cong_cu_261221.md`).
-4. **Tên lệnh:** đã đổi theo bản 1.7.6. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
+4. **Tên lệnh:** đã đổi theo bản 1.8.2. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
 5. **Nhãn xác minh** (dùng ở mọi file công cụ trong bộ sổ tay):
    1. **[CT]** đã chạy thử trên máy thật (theo bài học anh gửi). Đã có: gọi lệnh bằng Ruby, Beam Along Path, Build Along Path, Bars from Edges, Smooth (Megasu 1.6.8, 18/12/2026); Build Finish ốp gạch (21/12/2026). Các lệnh khác chưa chạy thử.
    2. **[TL]** theo tài liệu: trang chủ megasu.vn, ribbon minh họa, nhật ký cập nhật. Có ghi bản nhắc tới.
@@ -88,7 +88,8 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Trimble PreDesign | Nghiên cứu nắng, gió, khí hậu | | Cần mạng | [TL] nhóm Online |
 | Trimble Connect | Quản lý file dự án | | Cần mạng | [TL] nhóm Online |
 | Share Model | Đăng model lên 3D Warehouse (CÔNG KHAI) | | MCP KHÔNG tự bấm | [TL] nhóm Online |
-| Model Purge (cũ: Purge Unused) | Dọn component, tag, vật liệu, style không dùng, rồi chạy Fix Problems | Không | Nút xổ chứa Remove; Unpaint (cũ: Clear) là nút nhỏ | [TL] nhóm Model, tên mới 1.6.6 |
+| Upload | Đưa model lên một chỗ lưu miễn phí trên mạng, chép sẵn liên kết, có mật khẩu | | MCP KHÔNG tự bấm, chỉ khi anh bảo (model ra khỏi máy). Ghi cạnh Share Model vì cùng việc đưa model lên mạng; tab, nhóm thật: chưa rõ; mã Ruby: chưa xác minh | [TL 1.7.7] |
+| Quick Purge (cũ: Model Purge, Purge Unused) | Dọn component, tag, vật liệu, style không dùng, rồi chạy Fix Problems | Không | Nút xổ chứa Remove; Unpaint (cũ: Clear) là nút nhỏ; mã cũ `model_purge`, mã sau 1.7.7 chưa xác minh | [TL] nhóm Model, tên Model Purge 1.6.6, Quick Purge 1.7.7 |
 | Model Info | Mở Model Info (đơn vị, kích thước, chữ, vị trí) | | | [TL] nhóm Model |
 | Analytics | Bảng cho biết thứ gì làm model nặng | | | [TL] nhóm Model |
 | Reduce Model | Giảm số mặt, cửa sổ riêng | Vật cần giảm | Dùng song song Import 3D | [TL 1.4.7] |
@@ -128,7 +129,8 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Square (nút xổ chứa Straighten) | Vuông góc hóa nét | Nét | | [TL 1.2.7] |
 | Doodle Edges, Revert Doodle | Biến nét thành viền mây, bụi, zigzag...; trả về nét gốc | Nét, mặt | Tab đổi 7 kiểu | [TL 1.2.7] |
 | Divide Points | Chia cạnh thành đoạn bằng nhau | Cạnh | Segments và Length liên động | [TL 1.1.9] |
-| 2 Point Guide, Offset Point | Đường gióng, điểm gióng | Không | Dùng làm lưới trục | [TL] |
+| Guide Line (cũ: 2 Point Guide), Offset Point | Đường gióng, điểm gióng | Không | Dùng làm lưới trục; mã cũ `guide_2_point`, mã sau 1.8.0 chưa xác minh | [TL; tên mới 1.8.0] |
+| Guide Rectangle, Guide Box | Vẽ hình chữ nhật, hình hộp bằng đường dựng | Không | Thứ tự bấm, mã Ruby: chưa xác minh | [TL 1.8.0] |
 | Center Point (gộp Box Center, Arc Center, Face Center) | Đặt điểm dựng ở tâm khung bao, tâm cung, tâm mặt | Vật, cung, mặt | Chế độ chọn trong lệnh (chưa rõ cách đổi) | [TL 1.7.3] |
 | Convert (thay From Edges, To Edges) | Đổi cạnh thành đường dựng và ngược lại; hai chế độ, có xem trước | Cạnh hoặc đường dựng | Hai lệnh cũ là Edges to Guides, Guides to Edges [SL] | [TL 1.7.3] |
 | Face Normal Guide | Điểm và đường dựng pháp tuyến ở trọng tâm mặt | Mặt | Giữ Shift: một đường dựng trung bình cho mặt cong (1.7.3) | [BL] [TL 1.7.3] |
@@ -144,7 +146,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Symmetry | Đối xứng có hàn nối, cả group lồng | Vật | | [TL 1.3.2] |
 | Shear | Xô nghiêng | Vật | | [TL] tên |
 | Stretch | Kéo giãn theo khung chọn | Khung chọn | Giữ lỗ cửa trên tường (1.6.8); component dùng chung đổi mọi bản | [TL 1.1.7, 1.6.8] |
-| Edit Vertices | Dời, xoay, co đỉnh có vùng ảnh hưởng | Vật | Quét khung chỉ trong vật đã chọn | [TL 1.4.7] |
+| Edit Vertices | Dời, xoay, co đỉnh có vùng ảnh hưởng | Vật | Quét khung chỉ trong vật đã chọn; giữ Shift kéo gizmo để đùn nét, mặt mới; co về 0 để đưa đỉnh về cùng mặt phẳng (1.7.9) | [TL 1.4.7, 1.7.9] |
 | Attractor Transform, Rotate, Scale, Move | Biến đổi theo điểm hút, đường dẫn | Vật + điểm hút | | [TL 1.2.6] |
 | Lattice, Twist, Bend to Arc, Bend to Surface | Bẻ cong theo lồng lưới, vặn, uốn cung, ôm mặt cong | Vật | Lattice Deform (mã `lattice_deform`): khoanh nhiều điểm lưới rồi dời, xoay, co giãn bằng gizmo (1.7.6) | [TL; Bend to Surface 1.6.1; 1.7.6] |
 | Exploded View | Bung chi tiết 3 trục | Vật | | [TL] |
@@ -168,28 +170,28 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Push Pull | Đẩy kéo mặt | Mặt (cả trong group đóng) | Đúp lặp khoảng; xuyên khối khoét lỗ; Ctrl giữ mặt gốc, Ctrl lần nữa bỏ; mặt kề giữ phẳng, không thêm nét thừa (sửa 1.7.0) | [TL 1.0.9, 1.2.2, 1.4.7, 1.7.0] |
 | Make Faces | Dựng mặt từ cạnh đang chọn | Cạnh | Dựng được từ cạnh đỉnh, chân tường (sửa 1.7.1) | [TL 1.7.1] |
 | Smooth (id `smooth`, nhóm Geometry Mesh) | Làm mềm hoặc làm cứng cạnh, mặt; làm mượt cạnh gãy của group | Bấm thẳng vào cạnh, mặt; hoặc chọn group trước | Bấm một cạnh, mặt để làm ngay chỗ đó (1.7.1); kết quả giữ khi bấm Space hay đổi lệnh (1.7.0). Với group chọn sẵn: chạy lệnh rồi Enter, gõ góc (30), Enter mới áp dụng; chạy mà không gõ thì không thấy đổi. Khác Smooth Mesh, Smooth Curves | [TL 1.7.0, 1.7.1]; [CT 1.6.8] cách dùng với group |
-| Step Push Pull, Random Push Pull, Extrude to Face | Đẩy bậc, đẩy ngẫu nhiên, đùn tới mặt | Mặt | | [TL] |
+| Step Push Pull, Random Push Pull, Extrude to Face | Đẩy bậc, đẩy ngẫu nhiên, đùn tới mặt | Mặt | Extrude to Face đùn tới cả mặt cong (1.7.8) | [TL; 1.7.8] |
 | Offset, Offset Loop, Offset Single Edge | Offset nét, vòng | Mặt, cạnh | Chế độ Miter; đúp lặp khoảng (1.6.4) | [TL] |
 | 3D Offset | Offset khối, nới mặt cong | Khối | | [TL 1.4.8] |
 | Thicken | Thêm độ dày mặt, khoét rỗng | Mặt | | [TL] |
 | Cube (cũ: Box), 3 Point Cube, Diagonal Cube | Khối hộp | Không | Chuột phải chọn cỡ | [TL 1.5.5] |
 | Solids: Teapot, Polygon Prism, Cylinder, Sphere, Cone, Tetra Polyhedron, Torus Knot, Torus | Khối cơ bản | Không | Chuột phải sửa điểm | [TL 1.5.6] |
-| Loft | Mặt nối các tiết diện | Các tiết diện | Thanh trượt xem trước, Enter dựng; nối đỉnh với đỉnh (1.6.7) | [TL 1.5.5] |
+| Loft | Mặt nối các tiết diện | Các tiết diện | Thanh trượt xem trước, Enter dựng; nối đỉnh với đỉnh (1.6.7), giữ nét nối cả ở vùng phẳng (1.8.0) | [TL 1.5.5, 1.8.0] |
 | Patch | Vá mặt trong khung | Khung cạnh | Divisions U V; nối đỉnh với đỉnh | [TL 1.1.5, 1.6.7] |
 | Sweep Rails (cũ: Sweep 2 Rails, Sweep Two Rails) | Kéo tiết diện theo hai ray | Tiết diện + 2 ray | Tự lấy ray từ khung bốn đường (1.6.8) | [TL 1.6.3] |
 | Revolve, Rail Revolve | Tiện tròn xoay; tiện theo ray | Tiết diện | | [TL; Rail Revolve 1.6.3] |
-| Membrane, Inflate, Multi Inflate, Tufted Inflate (cũ: Hanging Shell) | Màng căng, gối phồng, gợn sóng, vỏ treo | Vòng cạnh, lưới | Lưới Triangles/Quads; Rise 0; Inflate kiểu Round (1.6.8) | [TL 1.5.5, 1.5.6, 1.6.2] |
+| Membrane, Inflate, Multi Inflate, Tufted Inflate (cũ: Hanging Shell) | Màng căng, gối phồng, gợn sóng, vỏ treo | Vòng cạnh, lưới | Lưới Triangles/Quads; Rise 0; Inflate kiểu Round (1.6.8); Inflate có Edge Bulge làm mép tròn hay lõm (1.7.7); Tufted Inflate có Density, Edge Bulge (1.7.8) | [TL 1.5.5, 1.5.6, 1.6.2, 1.7.7, 1.7.8] |
 | Pipe (gộp Hose) | Ống theo đường: Round, Rectangle, Hose | Đường dẫn | Chuột phải sửa điểm | [TL 1.5.6] |
 | Shell | Nâng tấm thành vòm | Mặt | | [TL] |
 | Boolean, Intersect | Khoét, giữ phần giao | Khối | | [TL] trang chủ; cách dùng (chưa rõ) |
-| Round Edges | Bo cạnh | Cạnh | Chỉ bắt cạnh; Shift chọn mặt; Ctrl nhiều cạnh; bo cả cạnh nối mặt cong | [TL 1.6.6] |
+| Round Edges | Bo cạnh | Cạnh | Chỉ bắt cạnh; Shift chọn mặt; Ctrl nhiều cạnh; bo cả cạnh nối mặt cong; Radius quá nhỏ thì lệnh báo Segments chạy được (1.8.2) | [TL 1.6.6, 1.8.2] |
 | Chamfer Corner | Vát góc | Góc | | [TL] tên |
-| Sculpt Mesh, Smooth Mesh, Subdivide Mesh, Roughen Faces | Nặn, làm mượt, làm mịn, làm gồ lưới | Lưới | | [TL; Smooth Mesh 1.4.8] |
+| Sculpt Mesh, Smooth Mesh, Subdivide Mesh, Roughen Faces | Nặn, làm mượt, làm mịn, làm gồ lưới | Lưới | Subdivide Mesh: giữ viền, Sharp Border tô đỏ viền (1.7.8); chia được mặt đang chọn, không chỉ group (1.7.9); dựng lâu hiện tiến độ, Esc hủy (1.8.0) | [TL; Smooth Mesh 1.4.8; Subdivide Mesh 1.7.8 tới 1.8.0] |
 | Slice Evenly | Cắt lát đều; chế độ Sheets thành tấm | Khối | Hướng theo mặt bấm; giữ mặt cắt đã chọn (1.5.9) | [TL 1.4.8] |
 | Unroll Faces | Trải phẳng mặt cong | Mặt | | [TL] |
 | Divide Grid (mã `divide_grid`) | Chia mặt thành lưới theo cỡ ô hay số ô, cắt gọn theo viền mặt; hàng chạy ngang, cột chạy lên theo dốc | Mặt | | [BL] |
 | Reverse Faces (cũ: Flip Faces), Fix Flipped | Lật mặt, kể cả trong group; sửa mặt ngược, bỏ qua vật khóa | Mặt, group | | [TL 1.2.5, 1.5.8] |
-| Purge Coplanar Edges | Xóa cạnh thừa trên mặt phẳng | Vật | Dùng bản 1.5.5 trở lên | [TL] |
+| Purge Coplanar Edges | Xóa cạnh thừa trên mặt phẳng | Vật | Dùng bản 1.5.5 trở lên; giữ mặt kề còn liền trên lưới cong dày (1.8.2) | [TL; 1.8.2] |
 | Quadrangulate (gộp Purge Triangle, Smooth Quads) | Nối từng cặp tam giác thành lưới tứ giác, bỏ đường chéo phẳng | Lưới | | [TL 1.7.4] |
 | Draw Grid | Vẽ mặt mới đã chia sẵn lưới theo cỡ ô hoặc số ô | Không | Khác Divide Grid (chia mặt có sẵn) | [TL 1.7.4] |
 
@@ -253,7 +255,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Adjust Texture | Kéo, xoay, phóng vân tại chỗ | Mặt | Alt đặt gốc texture | [TL 1.3.8] |
 | Align Texture, Along Width, Along Height (mã `align_texture`, `align_texture_along_width`, `align_texture_along_height`) | Căn cạnh dài (hoặc chiều rộng, chiều cao) của texture theo cạnh dài nhất của từng mặt, đúng kích thước thật, ở mọi cấp lồng; vân từng đoạn phào chạy theo đoạn đó | Mặt | | [TL 1.3.7, 1.3.8] [BL] |
 | Fit Texture, Reset UV (cũ: Reset Texture), Shuffle Texture | Vừa khít; trả UV; xáo vân | Mặt | | [TL 1.3.9] |
-| Paint Deep | Tô cho phần lồng sâu; chế độ Face | Group | | [TL 1.6.1] |
+| Paint Deep | Tô cho phần lồng sâu; chế độ Face | Group | Tô nhanh group nhiều mặt bằng vật liệu thư viện (1.7.9) | [TL 1.6.1, 1.7.9] |
 | Unpaint (cũ: Clear), Unbake Paint | Bỏ vật liệu; gỡ sơn đã nung | Vật | | [TL 1.5.7, 1.5.8] |
 | Replace Material, Isolate Material, Create Material | Thay hàng loạt; cô lập; tạo vật liệu | | | [TL; Create Material 1.5.7] |
 
@@ -269,7 +271,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Lệnh | Làm gì | Xác minh |
 |---|---|---|
 | Measure Length, Measure Distance, Area by Points, Live Measure (gộp Quick Measure từ 1.7.5), Measure Clearance | Đo dài, tổng dài, diện tích; Live Measure đo vật dưới con trỏ (kích thước, hình, mảng, khe hở, ô cửa, diện tích, độ dốc...); thông thủy | [TL; 1.7.5] |
-| Continuous, Baseline, Angular, Automatic Dimension; Box Dimension; Space Dimensions | Ghi kích thước | [TL 1.3.4] |
+| Continuous, Baseline, Angular, Automatic Dimension; Box Dimension; Space Dimensions | Ghi kích thước; Automatic Dimension có chế độ Clearance ghi khe hở giữa các vật (1.7.8); Measure Clearance giữ Ctrl ghim nhiều ô cửa (1.7.8) | [TL 1.3.4, 1.7.8] |
 | Readable Text, Keep Only Text Labels (cũ: Keep Only Text) | Xoay chữ dễ đọc; Keep Only Text Labels (mã `keep_only_text_labels`) chỉ giữ nhãn chữ (chữ có dẫn, chữ màn hình) trong vùng chọn, chưa chọn gì thì lọc cả ngữ cảnh | [TL 1.4.0] [BL] |
 | Stroke Text (mã `stroke_text`, tab Annotate) | Chữ nét đơn (chỉ cạnh, không mặt) dạng group, sửa chữ, chiều cao, kiểu chữ sau. Chi tiết D15 | [CT 21/12/2026] |
 
@@ -279,7 +281,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Create Camera, Camera Manager | Camera có target | Orbit, Pan, Zoom hay đổi scene thì thoát nhìn qua camera | [TL 1.2.1, 1.3.9] |
 | Update Camera, Update from Scene, Convert to Scene, Create from Scene | Đồng bộ camera và scene | | [TL 1.4.0] |
 | Frame Ratio | Tỉ lệ khung | Lock Ratio | [TL 1.4.0] |
-| Split View, Floating Viewport | Chia đôi khung nhìn; khung nổi | | [TL 1.3.0, 1.4.0] |
+| Split View, Floating Viewport | Chia đôi khung nhìn; khung nổi | Trên SketchUp 2023: dùng Megasu 1.8.2 trở lên, bản cũ văng khi File > New hay Open lúc đang bật Split View | [TL 1.3.0, 1.4.0, 1.8.2] |
 | First-Person View (cũ: Run), Walk Along Path, Plan Camera, Enter Room, Spin View | Đi trong model | Alt xuyên tường; Free bay; đi bằng W A S D hoặc mũi tên (1.7.2) | [TL 1.4.6, 1.4.9, 1.7.2] |
 | Section Box, Section Slice | Cắt hộp sáu mặt; lát mỏng | | [TL] trang chủ |
 | Edit Sun (cũ: Rotate Sun), New Shadow | Nắng | Bấm đặt la bàn; mũi tên đặt nắng theo camera | [TL 1.2.1, 1.3.2] |
@@ -300,7 +302,7 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả** · **Lỗi hay gặp** · **Xác minh**. Thứ tự bấm là [SL] cho tới khi có người chạy thử.
 
 ### D1. Column from Grid
-1. **Đầu vào:** lưới trục bằng 2 Point Guide hoặc nét. Lưới phải giao đúng điểm.
+1. **Đầu vào:** lưới trục bằng Guide Line (cũ: 2 Point Guide) hoặc nét. Lưới phải giao đúng điểm.
 2. **Các bước [SL]:** chọn lưới → bấm Column from Grid → Enter → chọn cột, sửa cỡ trong Entity Info.
 3. **Kiểm:** đếm số cột bằng số giao điểm; chụp mặt bằng.
 4. **Lỗi hay gặp [SL]:** lưới lệch vài mm thì thiếu cột ở giao điểm đó.
@@ -367,8 +369,8 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
 2. **Các bước:** Scatter → Tab sang Grid hoặc Fit → gõ `4x3` hoặc Gap/Spacing → Alt xáo → Enter [TL 1.3.5, 1.3.6].
 3. **Lỗi hay gặp:** Measurements chỉ nhận Spacing hay Gap; thông số khác phải kéo thanh trượt [TL 1.3.6].
 
-### D11. Model Purge, Fix Flipped, Purge Coplanar Edges (dọn trước khi giao)
-1. **Các bước [SL]:** lưu file (Backup) → Fix Flipped → Purge Coplanar Edges → Model Purge.
+### D11. Quick Purge (cũ: Model Purge), Fix Flipped, Purge Coplanar Edges (dọn trước khi giao)
+1. **Các bước [SL]:** lưu file (Backup) → Fix Flipped → Purge Coplanar Edges → Quick Purge.
 2. **Lỗi hay gặp [SL]:** dọn cạnh trên đối tượng tham số có thể làm mất tham số.
 
 ### D12. Create Assembly (tạo cụm lắp ráp từ mẫu của mình)

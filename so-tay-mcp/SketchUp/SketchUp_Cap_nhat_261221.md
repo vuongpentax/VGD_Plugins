@@ -142,4 +142,4 @@ file_lien_quan: [00_Muc_luc_261221.md, SketchUp/SketchUp_Cong_cu_261221.md, Mega
 1. Phím tắt mặc định của bản 2027: trang phím tắt (cập nhật 21/10/2026) không ghi bản và không ghi phím bổ trợ; thẻ tra cứu nhanh chính thức mới nhất tìm thấy là bản 2026. Kiểm ở Window > Preferences > Shortcuts.
 2. Công cụ "Image Igloo" (phím I) có trong trang phím tắt nhưng không thấy trong ghi chú phát hành đã đọc: công dụng (chưa rõ).
 3. Ghi chú các bản vá nhỏ 2024.0.x, 2025.0.x, 2026.0.x chưa đọc.
-4. Megasu 1.7.6 có chạy ổn với Ruby 3.4 của SketchUp 2027 không: trang Megasu ghi hỗ trợ 2023 tới 2027; chưa có ai kiểm trong sổ tay ni.
+4. Megasu 1.8.2 có chạy ổn với Ruby 3.4 của SketchUp 2027 không: trang Megasu ghi hỗ trợ 2023 tới 2027; chưa có ai kiểm trong sổ tay ni.

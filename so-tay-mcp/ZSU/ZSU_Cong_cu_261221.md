@@ -154,7 +154,7 @@ Khuôn: **Đầu vào** · **Các bước [SL]** · **Kiểm** · **Lỗi hay g�
 | Uốn cong | Uốn cong (xẻ rãnh, xương dưỡng để làm thật) | Bend to Arc, Bend to Surface (chỉ đổi hình) | Không có | ZSU khi cần sản xuất; Megasu khi chỉ diễn họa |
 | Làm dày mặt thành tấm | Tạo ván, Độ dày | Thicken, Push Pull | Push/Pull | ZSU cho ván sản xuất |
 | Khoét, cắt khấu | Khấu ván, Bào rãnh, Âm dương | Boolean, Intersect | Solid Tools | ZSU, vì có khử dao và khấu thêm cho CNC |
-| Dọn ván | Phục hồi | Model Purge, Purge Coplanar Edges | Purge | ZSU Phục hồi cho ván; Megasu Model Purge cho cả model |
+| Dọn ván | Phục hồi | Quick Purge (cũ: Model Purge), Purge Coplanar Edges | Purge | ZSU Phục hồi cho ván; Megasu Quick Purge cho cả model |
 | Cô lập để làm việc | Cài đặt > Cô lập đối tượng | Nhóm Visibility | Hide Rest of Model | Cái nào cũng được; nhớ thoát cô lập trước khi lưu cài đặt ZSU |
 | Vách trang trí CNC | Không có | Finish, nhóm Pattern 15 mẫu vách CNC (1.6.9) | Không có | Megasu; muốn cắt CNC thì cần xem KSU có đọc được không (chưa rõ) |
 
