@@ -1,7 +1,7 @@
 ---
 ten: Quy tac chung
 ap_dung_cho: moi cong cu, moi cong trinh
-cap_nhat: 2026-12-21
+cap_nhat: 2026-12-23
 doc_khi: LUON doc truoc khi dung, sau 00_Muc_luc
 file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 ---
@@ -49,7 +49,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 02_Cach_ve_261221.md, 03_Bai_hoc.md]
 10. **Chọn lệnh theo tiết diện** (anh chốt 18/12/2026):
    1. Một profile (len chân tường, phào chỉ một đối tượng): Sweep Along Path; đường nhiều cong, góc thì vẽ đường path trước. Beam (Beam from Grid, Beam Along Path) chỉ dùng khi vẽ kết cấu nhà (anh chốt 21/12/2026).
    2. Nhiều profile: Assembly. Assembly chạy liền qua các góc, chỉ ngắt ở chỗ ghép tấm; mối nối silicon dùng lại chính Assembly đó, chỉ bật tắt các rail.
-11. **Model đã vẽ thì sửa tại chỗ**, chỉ vẽ lại khi không sửa được (anh chốt 18/12/2026). Vẽ lại toàn bộ dễ hỏng file, để lại component rác. Buộc phải thay thì xóa bản cũ rồi dọn (Megasu Model Purge) ngay.
+11. **Model đã vẽ thì sửa tại chỗ**, chỉ vẽ lại khi không sửa được (anh chốt 18/12/2026). Vẽ lại toàn bộ dễ hỏng file, để lại component rác. Buộc phải thay thì xóa bản cũ rồi dọn (Megasu Quick Purge, cũ: Model Purge) ngay.
 12. **Hatch mặt cắt gắn vào vật liệu chuẩn**, không tạo vật liệu mới chỉ để làm hatch; tên hatch đặt theo vật liệu (anh chốt 18/12/2026). Cách làm: `SketchUp/SketchUp_Cong_cu_261221.md` D7.
 
 ## 4. Vòng dựng chuẩn cho MCP [SL]

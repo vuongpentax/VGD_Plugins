@@ -181,7 +181,7 @@ Từ 2026 trên Windows: chuột phải đầu bảng để ẩn hiện; kéo b�
 ### C12. Dọn, kiểm, nhập xuất
 | Lệnh | Làm gì | Ghi chú |
 |---|---|---|
-| Edit > Purge Unused (và Model Info > Statistics > Purge Unused) | Xóa thứ không dùng | Có ở menu Edit, gán phím được [Đổi 2026]. Megasu: Model Purge |
+| Edit > Purge Unused (và Model Info > Statistics > Purge Unused) | Xóa thứ không dùng | Có ở menu Edit, gán phím được [Đổi 2026]. Megasu: Quick Purge (cũ: Model Purge) |
 | Model Info > Statistics > Fix Problems | Sửa lỗi hình học | [SL] |
 | Model Info > Units | Đơn vị | mm, độ chính xác 0mm (xem `01_Quy_tac_chung_261221.md`) |
 | Edit > Hide, Unhide, Lock, Unlock; chuột phải Make Unique, Explode, Reverse Faces, Orient Faces, Intersect Faces | | [SL] |
