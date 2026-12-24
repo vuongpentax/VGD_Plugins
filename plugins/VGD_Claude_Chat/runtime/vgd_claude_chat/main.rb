@@ -38,7 +38,8 @@ module VGD
     end
 
     def self.reload
-      return UI.messagebox('Đang trả lời trong khung chat. Hãy chờ xong rồi tải lại code.') if chat.busy?
+      busy = chat.busy_reason
+      return UI.messagebox("#{busy} Hãy chờ xong rồi tải lại code.") if busy
 
       begin
         code_paths.each { |path| RubyVM::InstructionSequence.compile_file(path) }
@@ -63,13 +64,15 @@ module VGD
     def self.add_ui
       cmd = UI::Command.new('VGD Claude Chat') { chat.toggle }
       cmd.tooltip = 'Bật / tắt khung chat trong SketchUp'
+      cmd.status_bar_text = 'VGD Claude Chat: gõ yêu cầu để model dựng và sửa hình trong file đang mở.'
       cmd.small_icon = cmd.large_icon = File.join(__dir__, 'icon.svg')
       menu = ::VGD.menu.add_submenu('VGD Claude Chat')
       menu.add_item(cmd)
       menu.add_item('Tải lại code') { reload }
       bar = UI::Toolbar.new('VGD CLD')
       bar.add_item(cmd)
-      bar.restore
+      # Lần đầu cài thì hiện ngay, các lần sau theo trạng thái người dùng để lại
+      bar.get_last_state == TB_NEVER_SHOWN ? bar.show : bar.restore
     end
 
     unless file_loaded?(__FILE__)

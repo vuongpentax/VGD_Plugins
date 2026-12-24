@@ -1,13 +1,15 @@
 # encoding: UTF-8
 # Kiểm tra mục menu "Tải lại code": không nhân đôi giao diện, lỗi file thì giữ bản đang chạy.
-#   ruby dev/test_reload.rb         (chạy từ plugins/VGD_Claude_Chat, trên Windows)
+#   ruby dev/test_reload.rb         (chạy từ plugins/VGD_Claude_Chat)
 # Chép mã vào thư mục tạm, đổi tên module VGD thành ReloadBox và dùng SketchUp giả,
 # nên chạy được cả bằng Ruby thường lẫn trong SketchUp mà không đụng plugin đang mở.
 require 'tmpdir'
 require 'fileutils'
+ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 
 module ReloadBox
-  FAKE = { menus: [], bars: [], messages: [], observers: 0, loaded: [] }
+  FAKE = { menus: [], bars: [], shown: [], messages: [], observers: 0, loaded: [] }
+  TB_NEVER_SHOWN = -1
 
   module UI
     class Menu
@@ -29,7 +31,7 @@ module ReloadBox
     end
 
     class Command
-      attr_accessor :tooltip, :small_icon, :large_icon
+      attr_accessor :tooltip, :status_bar_text, :small_icon, :large_icon
 
       def initialize(_name, &block)
         @block = block
@@ -43,7 +45,17 @@ module ReloadBox
 
       def add_item(_item); end
 
-      def restore; end
+      def get_last_state
+        TB_NEVER_SHOWN
+      end
+
+      def show
+        FAKE[:shown] << :show
+      end
+
+      def restore
+        FAKE[:shown] << :restore
+      end
     end
 
     def self.menu(name)
@@ -85,8 +97,7 @@ module ReloadBox
   end
 
   def self.copy_code(folder)
-    source = [File.join(__dir__, '..', 'runtime'), File.join(__dir__, '..', 'src')].find { |f| File.directory?(f) }
-    FileUtils.cp_r(File.join(source, 'vgd_claude_chat'), folder)
+    FileUtils.cp_r(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat'), folder)
     Dir[File.join(folder, 'vgd_claude_chat', '*.rb')].each do |file|
       code = File.read(file, encoding: 'UTF-8').gsub(/^module VGD$/, 'module ReloadBox').gsub('::VGD.menu', '::ReloadBox.menu')
       File.write(file, code.gsub('::UI.menu', 'UI.menu'))
@@ -113,6 +124,7 @@ module ReloadBox
     load File.join(code, 'main.rb')
     before = FAKE.values_at(:menus, :bars).map(&:size) + [FAKE[:observers]]
     check 'khởi động tạo một toolbar, một bộ theo dõi', before[1..2] == [1, 1]
+    check 'lần đầu cài thì toolbar hiện ngay', FAKE[:shown] == [:show]
 
     first = ClaudeChat.chat
     check 'tải lại báo đúng số phiên bản mới',
@@ -130,7 +142,16 @@ module ReloadBox
 
     reload
     ClaudeChat.chat.instance_variable_set(:@turn, Object.new)
-    check 'đang trả lời thì không tải lại', reload.end_with?('Hãy chờ xong rồi tải lại code.')
+    check 'đang trả lời thì không tải lại', reload == 'Đang trả lời trong khung chat. Hãy chờ xong rồi tải lại code.'
+
+    ClaudeChat.chat.instance_variable_set(:@turn, nil)
+    setup = ClaudeChat.chat.instance_variable_get(:@setup)
+    { 'installing' => 'Đang cài Claude.', 'logging_in' => 'Đang chờ đăng nhập Claude.' }.each do |state, reason|
+      setup.instance_variable_set(:@state, state)
+      check "#{reason[0..-2].downcase} thì không tải lại", reload == "#{reason} Hãy chờ xong rồi tải lại code."
+    end
+    setup.instance_variable_set(:@state, 'ready')
+    check 'rảnh thì tải lại được', reload.start_with?('Đã tải lại VGD Claude Chat ')
     @fails
   ensure
     FileUtils.rm_rf(folder)

@@ -39,8 +39,14 @@ module VGD
         !@dialog.nil? && @dialog.visible?
       end
 
-      def busy?
-        !@turn.nil?
+      # Việc đang làm dở mà tải lại code sẽ cắt ngang; nil là đang rảnh
+      def busy_reason
+        return 'Đang trả lời trong khung chat.' if @turn
+
+        case @setup.state
+        when 'installing' then "Đang cài #{@engine.label}."
+        when 'logging_in' then "Đang chờ đăng nhập #{@engine.label}."
+        end
       end
 
       def switch_model
