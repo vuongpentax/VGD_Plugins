@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.2, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.2.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.3, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.3.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -12,6 +12,7 @@ Bản đang thử: 0.5.1-beta.2, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Hỏi trước khi chạy lệnh có thể xoá file, ghi đè hoặc chạy chương trình khác.
 - Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
 - Mỗi file `.skp` nhớ riêng đoạn chat.
+- Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện token của lượt vừa rồi (Claude, Gemini) và nhắc mở chat mới khi chat quá dài.
 
 ## Cách hoạt động
 
@@ -25,10 +26,21 @@ Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, to
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.2:
-- `dev/test_engines.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.3:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
+
+Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3. Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
+
+| Model | beta.2 | beta.3 | Giảm |
+| --- | --- | --- | --- |
+| 10 đối tượng | 563 nghìn | 303 nghìn | 46% |
+| 60 đối tượng | 712 nghìn | 330 nghìn | 54% |
+| 60 đối tượng, bot xem thêm trang sau ở cả hai tin | 712 nghìn | 437 nghìn | 39% |
+| 300 đối tượng | 833 nghìn | 330 nghìn | 60% |
+
+Ảnh khung nhìn 1920 x 1000, tính theo công thức của Anthropic: khoảng 1.350 token còn khoảng 435 mỗi ảnh.
 
 Đã kiểm trong SketchUp 2027 với bản 0.5.0 (theo ghi chép của bản đó, chưa làm lại cho 0.5.1):
 - Một lượt chat đầy đủ với chương trình giả lập của cả ba hãng: gửi tiếng Việt, gọi công cụ, dán ảnh, nối tiếp cuộc trò chuyện, dừng, báo lỗi.
@@ -36,6 +48,6 @@ Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, to
 
 Chưa xác minh:
 - Bản 0.5.1 trong SketchUp thật.
-- Trò chuyện thật với tài khoản thật của cả ba hãng; cài và đăng nhập trọn vẹn.
+- Trò chuyện thật với tài khoản thật của cả ba hãng; cài và đăng nhập trọn vẹn. Trong đó có mức giảm token thật và con số ở dòng token.
 - Định dạng sự kiện của Gemini và ChatGPT mới dựa theo tài liệu.
 - SketchUp 2022 đến 2026.

@@ -18,7 +18,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `chat.rb`: nối giao diện với các phần dưới. `store.rb`: cài đặt và đoạn chat theo từng file `.skp`. `skills.rb`: gói kỹ năng cho Claude. `prompt.md`: hướng dẫn gửi kèm cho model.
   - `engines.rb`: mỗi hãng một lớp (Claude, Gemini, ChatGPT): tìm chương trình, lệnh cài, đăng nhập, dựng lệnh cho một lượt, đổi sự kiện về dạng chung. Thêm hãng mới chỉ sửa file này.
   - `turn.rb`: chạy một lượt hỏi đáp ngầm và đọc dần kết quả. `setup.rb`: cài và đăng nhập bằng nút bấm. `win_process.rb`: chạy chương trình không hiện cửa sổ, dừng cả cây tiến trình.
-  - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, xem model, chụp khung nhìn, xem ảnh dán, hỏi cho phép).
+  - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, hỏi cho phép).
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
 - `HUONG_DAN.md`: hướng dẫn cho người dùng cuối.
@@ -27,9 +27,10 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_engines.rb`: dựng lệnh và đọc sự kiện của từng hãng. Mẫu sự kiện của Gemini và ChatGPT lấy từ tài liệu của hãng, chưa đối chiếu với bản chạy thật.
+- `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, hỏi cho phép (SketchUp giả, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
 - `node dev/test_ui.cjs`: giao diện (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
-- GitHub tự chạy ba test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Hai test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
+- GitHub tự chạy bốn test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Ba test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
 ## Đóng gói
@@ -47,6 +48,9 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Máy chủ công cụ chỉ nghe ở `127.0.0.1`, cổng ngẫu nhiên, bắt buộc có mã bí mật tạo mới mỗi lần mở. Không ghi mã này vào lệnh chạy, nhật ký hay khung chat.
 - Gemini và ChatGPT chạy trong thư mục riêng của plugin, chỉ được dùng công cụ SketchUp (Gemini bị chặn chạy lệnh, ChatGPT chỉ được đọc). Không bật cờ bỏ qua hỏi quyền của bất kỳ hãng nào.
 - Lệnh Ruby có thể xoá file, ghi đè hay chạy chương trình phải hỏi người dùng (`RISKY` trong `tools.rb`). Không nới danh sách này mà không được yêu cầu.
+- Công cụ trả về gọn trước, nhưng phải nói rõ còn bao nhiêu chưa hiện và cách xem tiếp; không cắt bớt im lặng. Riêng câu trả lời của `approve` không được ngắt, vì ngắt là hỏng nội dung file người dùng vừa cho phép ghi.
+- Token chỉ hiện số do chính công cụ của hãng báo, không ước lượng. Chat dài thì chỉ nhắc, không tự xoá, không tự cắt, không tự đổi model.
+- Mô tả công cụ và `prompt.md` gửi kèm mỗi lượt: thêm chữ vào đó là thêm token cho mọi tin nhắn.
 - API SketchUp chỉ gọi được từ luồng chính: máy chủ công cụ và lượt chat chạy bằng `UI.start_timer`, không tạo `Thread`.
 - Tải lại code bị chặn khi đang trả lời, đang cài hoặc đang chờ đăng nhập (`busy_reason` trong `chat.rb`). Thêm việc chạy ngầm mới thì thêm vào đây.
 - `main.rb` và loader không được nạp lại khi Tải lại code: sửa hai file đó, hoặc thêm file vào `CODE_FILES`, thì phải mở lại SketchUp.

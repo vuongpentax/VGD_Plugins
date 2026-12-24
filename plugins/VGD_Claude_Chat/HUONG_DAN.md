@@ -34,6 +34,13 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 4. **Dừng** để ngắt giữa chừng. **Chat mới** để xoá đoạn chat và bắt đầu lại.
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó. File chưa lưu thì không nhớ.
 
+## Đỡ tốn token
+
+1. Dưới ô nhập có dòng **Token lượt này**, hiện sau khi trả lời xong: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do Claude hoặc Gemini báo. ChatGPT chưa hiện.
+2. Chat càng dài thì lượt nào cũng gửi kèm càng nhiều. Khi quá dài, khung chat nhắc mở chat mới. Làm sang việc khác thì nên bấm **Chat mới**; đang làm dở thì bấm **Để sau**. Khung chat không tự xoá gì.
+3. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
+4. Bot xem model và ảnh gọn trước. Cần nhìn kỹ thì cứ nhắn "chụp nét hơn" hoặc "xem hết danh sách".
+
 ## Kỹ năng (skill)
 
 Không có skill vẫn dựng hình được. Plugin đã kèm quy tắc chung VGD: đơn vị mm, ván 17.5, cách đặt tên, component, tag. Yêu cầu trong chat luôn được ưu tiên hơn quy tắc này.

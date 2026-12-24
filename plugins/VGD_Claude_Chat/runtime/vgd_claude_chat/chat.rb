@@ -8,7 +8,8 @@ module VGD
       TICK = 0.1
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
+        'user_image' => 'Đang xem ảnh', 'read_more' => 'Đang xem tiếp kết quả',
+        'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
 
@@ -105,6 +106,7 @@ module VGD
       def push_state
         push('type' => 'state', 'file' => @path.empty? ? 'Model chưa lưu' : File.basename(@path), 'folder' => work_folder,
              'log' => @data['log'], 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?)
+        push_usage
         push_setup
         @questions.each { |id, q| push_question(id, q) }
       end
@@ -112,6 +114,12 @@ module VGD
       def push_setup
         push('type' => 'setup', 'state' => @setup.state, 'account' => @setup.account, 'error' => @setup.error,
              'name' => @engine.label, 'site' => @engine.site)
+      end
+
+      # Số token lượt gần nhất do công cụ đang chọn báo; không có số thì khung chat không hiện
+      def push_usage
+        usage = @data['usage']
+        push('type' => 'usage', 'value' => usage && usage['engine'] == @engine.id ? usage : nil)
       end
 
       def add_log(role, text)
@@ -135,6 +143,8 @@ module VGD
         @server ||= McpServer.new(Tools.new { |title, detail, &done| ask(title, detail, &done) })
         @result = nil
         @stopped = false
+        @data.delete('usage')
+        push_usage
         request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: build_prompt(text, images), model: @model,
                                        session: @data['sessions'][@engine.id], server: @server)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
@@ -197,6 +207,10 @@ module VGD
         push('type' => 'delta', 'text' => event[:delta]) if event[:delta]
         add_log('assistant', event[:text]) unless event[:text].to_s.strip.empty?
         push('type' => 'activity', 'text' => activity(event[:tool])) if event[:tool]
+        if event[:usage]
+          @data['usage'] = event[:usage].merge('engine' => @engine.id)
+          push_usage
+        end
         @result = event if event[:done] || event[:error]
       end
 
@@ -257,6 +271,7 @@ module VGD
 
         add_log('note', "Chuyển sang #{@engine.label}. #{@engine.label} không thấy phần chat trước với #{before.label}.") unless @data['log'].empty?
         @setup.use(@engine)
+        push_usage
         push_setup
       end
 

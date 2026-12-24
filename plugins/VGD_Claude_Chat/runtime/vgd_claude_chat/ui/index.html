@@ -42,6 +42,8 @@
   footer .row { margin-top:8px; align-items:center; } footer .gap { flex:1; } footer label { font-size:12px; color:var(--vgd-muted); }
   select { font:inherit; color:inherit; padding:4px 6px; border:1px solid var(--vgd-border); border-radius:6px; background:var(--vgd-surface); }
   #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:46px; border-radius:5px; }
+  #usage { margin-top:7px; font-size:12px; color:var(--vgd-muted); }
+  #long { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #long span { flex:1; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -68,14 +70,19 @@
   <div id="messages" class="vgd-selectable"></div>
 </main>
 <div id="activity" role="status"></div>
+<div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
 <footer>
   <div id="images"></div>
   <textarea id="text" placeholder="Nhắn yêu cầu, dán ảnh bằng Ctrl+V. Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
   <div class="row"><label for="model">Model</label><select id="model"></select><span class="gap"></span><button id="stop" hidden>Dừng</button><button class="main" id="send">Gửi</button></div>
+  <div id="usage" hidden></div>
 </footer>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false;
+// Nhắc mở chat mới khi cuộc trò chuyện dài từ LONG_CHAT token; bấm Để sau thì dài thêm LONG_STEP mới nhắc lại
+const LONG_CHAT = 80000, LONG_STEP = 50000;
+let nextReminder = LONG_CHAT;
 
 const escapeHtml = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const inline = s => escapeHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
@@ -193,6 +200,24 @@ function openSkills(open) {
   if (open) { $('log').scrollTop = 0; sketchup.skills(); }
 }
 
+const count = n => n < 1000 ? String(n) : (n / 1000).toFixed(n < 100000 ? 1 : 0).replace('.', ',') + 'k';
+
+function showUsage(e) {
+  const u = e.value, context = (u && u.context) || 0;
+  $('usage').hidden = !u;
+  if (u) {
+    const parts = ['gửi ' + count(u.new)];
+    if (u.cached) parts[0] = 'gửi mới ' + count(u.new), parts.push('đọc lại ' + count(u.cached));
+    parts.push('trả lời ' + count(u.out));
+    $('usage').textContent = `Token lượt này: ${parts.join(', ')}.` + (context ? ` Chat đang dài ${count(context)}.` : '');
+    $('usage').title = 'Số do chính công cụ báo. Đọc lại là phần chat cũ gửi kèm, tính nhẹ hơn phần gửi mới.';
+  }
+  if (u && context < LONG_CHAT) nextReminder = LONG_CHAT;
+  $('long').hidden = context < nextReminder;
+  $('long').dataset.context = context;
+  $('long').firstElementChild.textContent = `Chat này đã dài ${count(context)} token, lượt nào cũng gửi kèm phần cũ. Làm sang việc khác thì nên bấm Chat mới (đoạn chat đang hiện sẽ bị xoá).`;
+}
+
 const handlers = {
   skills: showSkills,  setup: showSetup,
   state(e) {
@@ -214,6 +239,7 @@ const handlers = {
   },
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
+  usage: showUsage,
   question: addQuestion
 };
 function receive(e) { handlers[e.type](e); }
@@ -249,6 +275,7 @@ $('text').addEventListener('paste', e => {
 $('send').onclick = send;
 $('stop').onclick = () => sketchup.stop();
 $('new').onclick = () => sketchup.new_chat();
+$('long-close').onclick = () => { nextReminder = +$('long').dataset.context + LONG_STEP; $('long').hidden = true; };
 $('folder').onclick = () => sketchup.pick_folder();
 $('skills-open').onclick = () => openSkills($('skills').hidden);
 $('skills-close').onclick = () => openSkills(false);

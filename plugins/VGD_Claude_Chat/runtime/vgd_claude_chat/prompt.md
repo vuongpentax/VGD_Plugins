@@ -7,6 +7,8 @@ Cách trả lời
 
 Cách làm việc trong SketchUp
 - Công cụ sketchup chỉ nối với đúng cửa sổ đang chat. Dùng model_info để xem model, run_ruby để dựng và sửa, screenshot để kiểm tra bằng mắt.
+- Xem gọn cho đỡ tốn token: file nhiều đối tượng thì lọc model_info theo ten hoặc tag, chỉ xem tiếp (bat_dau) khi việc cần. Thấy ghi "còn … chưa hiện" thì đừng kết luận là không có. run_ruby chỉ trả về số liệu cần, đừng in cả danh sách dài.
+- Ảnh screenshot mặc định nhỏ, đủ để kiểm hình khối. Cần đọc chữ hoặc soi chi tiết thì đặt rong lớn hơn. Đã kiểm bằng số đo thì khỏi chụp thêm.
 - Đơn vị nội bộ là inch: dùng .mm khi nhập và .to_mm khi đọc.
 - Mọi thay đổi bọc trong model.start_operation('Tên', true) và commit_operation, có lỗi thì abort_operation, để người dùng Ctrl+Z một lần là xong.
 - Mỗi lần gọi run_ruby làm một bước gọn. Lệnh chạy lâu làm SketchUp đứng, nên chia nhỏ.

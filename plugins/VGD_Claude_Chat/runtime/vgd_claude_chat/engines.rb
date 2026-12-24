@@ -5,11 +5,13 @@ module VGD
   module ClaudeChat
     # Các công cụ dòng lệnh chính thức mà khung chat có thể dùng. Mỗi lớp biết: tìm chương trình,
     # cài, đăng nhập, dựng lệnh cho một lượt, và đổi sự kiện riêng của hãng về dạng chung:
-    #   { session: } { delta: } { text: } { tool: } { done: true } { error: }
+    #   { session: } { delta: } { text: } { tool: } { usage: } { done: true } { error: }
+    # usage là số token của cả lượt do chính công cụ báo: new (gửi mới), cached (đọc lại phần cũ), out (trả lời),
+    # context (độ dài cuộc trò chuyện ở lần gửi cuối). Không báo số nào thì không có khoá đó, không tự ước lượng.
     module Engines
       INSTALL = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ' \
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
-      SKETCHUP_TOOLS = %w[run_ruby model_info screenshot user_image].freeze
+      SKETCHUP_TOOLS = %w[run_ruby model_info screenshot user_image read_more].freeze
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server
       Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, keyword_init: true)
@@ -76,7 +78,9 @@ module VGD
       end
 
       class Claude < Base
-        BLOCKED = %w[AskUserQuestion EnterPlanMode ExitPlanMode EnterWorktree ExitWorktree CronCreate].freeze
+        # Năm công cụ cuối khung chat không dùng tới, nhưng mô tả của chúng dài và phải gửi kèm mỗi lượt
+        BLOCKED = %w[AskUserQuestion EnterPlanMode ExitPlanMode EnterWorktree ExitWorktree CronCreate
+                     Agent Workflow ScheduleWakeup ReportFindings ListAgents].freeze
 
         def id; 'claude'; end
         def label; 'Claude'; end
@@ -115,6 +119,7 @@ module VGD
           args << "--plugin-dir #{quote(Skills.plugin_dir)}" if Skills.any_on?
           args << "--model #{valid_model(request)}" if valid_model(request)
           args << "--resume #{valid_session(request)}" if valid_session(request)
+          @context = nil
           args.join(' ')
         end
 
@@ -132,13 +137,29 @@ module VGD
             text ? [{ delta: text }] : []
           when 'assistant'
             # Câu lỗi do Claude Code tự tạo đã có trong kết quả cuối lượt
-            event.dig('message', 'model') == '<synthetic>' ? [] : blocks(event.dig('message', 'content'))
-          when 'result' then [event['is_error'] ? { error: event['result'].to_s } : { done: true }]
+            return [] if event.dig('message', 'model') == '<synthetic>'
+
+            @context = sent(event.dig('message', 'usage')) || @context
+            blocks(event.dig('message', 'content'))
+          when 'result' then usage(event['usage']) + [event['is_error'] ? { error: event['result'].to_s } : { done: true }]
           else []
           end
         end
 
         private
+
+        # Số token đã gửi trong một yêu cầu: phần mới, phần vừa ghi nhớ đệm, phần đọc lại từ bộ nhớ đệm
+        def sent(numbers)
+          total = %w[input_tokens cache_creation_input_tokens cache_read_input_tokens].sum { |k| numbers.to_h[k].to_i }
+          total if total.positive?
+        end
+
+        def usage(numbers)
+          return [] unless sent(numbers)
+
+          cached = numbers['cache_read_input_tokens'].to_i
+          [{ usage: { 'new' => sent(numbers) - cached, 'cached' => cached, 'out' => numbers['output_tokens'].to_i, 'context' => @context }.compact }]
+        end
 
         def status(output)
           JSON.parse(output[/\{.*\}/m] || '{}')
@@ -146,9 +167,10 @@ module VGD
           {}
         end
 
+        # alwaysLoad: nạp sẵn mấy công cụ SketchUp, đỡ một lượt gọi chỉ để đi tìm công cụ
         def mcp_config(server)
           { 'mcpServers' => { 'sketchup' => {
-            'type' => 'http', 'url' => server.url, 'timeout' => 3_600_000,
+            'type' => 'http', 'url' => server.url, 'timeout' => 3_600_000, 'alwaysLoad' => true,
             'headers' => { 'Authorization' => "Bearer #{server.token}" }
           } } }
         end
@@ -198,7 +220,7 @@ module VGD
           when 'step_update' then step(event['step_update'] || {})
           when 'result'
             result = event['result'] || {}
-            [result['status'] == 'SUCCESS' ? { done: true } : { error: (result['error'] || result['status']).to_s }]
+            usage(result['usage'].to_h) + [result['status'] == 'SUCCESS' ? { done: true } : { error: (result['error'] || result['status']).to_s }]
           else []
           end
         end
@@ -220,6 +242,13 @@ module VGD
           when 'tool' then info['state'] == 'DONE' ? [] : [{ tool: info['tool_name'].to_s }]
           else []
           end
+        end
+
+        # Số của cả lượt. Tài liệu không nói rõ phần đọc lại nằm trong input hay tính riêng, nên chỉ đưa tổng gửi và trả lời
+        def usage(numbers)
+          return [] unless numbers['input_tokens'].to_i.positive?
+
+          [{ usage: { 'new' => numbers['input_tokens'].to_i, 'out' => numbers['output_tokens'].to_i } }]
         end
 
         # Đoạn cuối có thể là phần còn lại hoặc cả câu trả lời
