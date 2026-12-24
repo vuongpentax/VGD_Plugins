@@ -4,7 +4,7 @@ Chat với Claude, Gemini hoặc ChatGPT ngay trong SketchUp. Dùng cho Windows,
 
 ## Cài một lần trên mỗi máy
 
-1. **Cài plugin.** Trong SketchUp: Extensions > Extension Manager > Install Extension, chọn file `vgd_claude_chat_0.5.0.rbz`.
+1. **Cài plugin.** Trong SketchUp: Extensions > Extension Manager > Install Extension, chọn file `VGD_Claude_Chat_v<phiên bản>.rbz`.
 2. **Mở khung chat.** Bấm icon khung chat trên thanh công cụ, hoặc Extensions > VGD > VGD Claude Chat. Bấm lần nữa để đóng.
 3. **Bấm nút Cài đặt.** Plugin tải và cài Claude Code từ trang chính thức claude.ai. Chờ vài phút, cứ để SketchUp mở.
 4. **Bấm nút Đăng nhập.** Trình duyệt mở trang của Claude. Đăng nhập **tài khoản Claude của chính mình**, bấm đồng ý (Authorize), rồi quay lại SketchUp. Không dùng chung tài khoản.

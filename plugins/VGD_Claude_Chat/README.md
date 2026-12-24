@@ -1,8 +1,8 @@
-# VGD Claude Chat
+# VGD Claude Chat 0.5.1
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Phiên bản: 0.5.0 (bản thử). File cài: `vgd_claude_chat_0.5.0.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.1, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.1.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -25,12 +25,17 @@ Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, to
 
 ## Trạng thái kiểm thử
 
-Đã kiểm trong SketchUp 2027:
-- `dev/test_engines.rb` và `dev/test_reload.rb` đạt (nạp trong Ruby của SketchUp).
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.1:
+- `dev/test_engines.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+- `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
+- Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
+
+Đã kiểm trong SketchUp 2027 với bản 0.5.0 (theo ghi chép của bản đó, chưa làm lại cho 0.5.1):
 - Một lượt chat đầy đủ với chương trình giả lập của cả ba hãng: gửi tiếng Việt, gọi công cụ, dán ảnh, nối tiếp cuộc trò chuyện, dừng, báo lỗi.
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
 Chưa xác minh:
+- Bản 0.5.1 trong SketchUp thật.
 - Trò chuyện thật với tài khoản thật của cả ba hãng; cài và đăng nhập trọn vẹn.
 - Định dạng sự kiện của Gemini và ChatGPT mới dựa theo tài liệu.
 - SketchUp 2022 đến 2026.
