@@ -109,3 +109,8 @@ Theo tài liệu SketchUp Ruby API (`UI::Command#small_icon=`, `large_icon=`): t
 - Tham khảo ý hình của Material Symbols (Google): `deployed_code` + `light_mode`, `sync`, `bolt`, `videocam`; vẽ lại theo chuẩn VGD (nét 1,0, không tô, cỡ và canh giữa mục 9), không chép path của Google.
 - Đã xuất vào runtime VGD Render (SVG nền sáng, màu ghi trực tiếp). Thanh tiêu đề hộp thoại dùng logo VGD (`vgd_logo_light.svg` / `vgd_logo_dark.svg`, đổi theo theme) như VGD Scenes.
 - `rd_light` (Đặt đèn, 14/12/2026): bóng đèn nét chính + năm tia nét nhấn, tia vẽ trước bóng (mục 7), tia cách bóng 2,2 đơn vị tính từ tâm nét; đuôi đèn tách khỏi bóng (không chồng nét); chuẩn hóa cỡ theo mục 9 (tương đương 17,2, tâm 12; 11,9). Đã xuất vào runtime VGD Render (`ui/light.svg`). Bốn icon còn lại của Render đã đo lại: đúng thứ tự vẽ và cỡ; `rd_view` hơi nhỏ (tương đương 15,2) vì cạnh ngang đã chạm giới hạn 20, giữ nguyên.
+
+## 11. VGD Claude Chat (24/12/2026)
+
+- Biểu tượng chính `claude_chat` = bong bóng chat nét chính, bên trong có hai mắt nét nhấn, phía trên có ăng ten nét nhấn (gợi "trợ lý"). Chủ dự án chọn trong 5 mẫu. Không dùng logo hay biểu tượng của hãng AI nào.
+- Chuẩn hóa cỡ theo mục 9 (tương đương 17,3, tâm 12; 12). Đã xuất vào runtime VGD Claude Chat (`icon.svg`, SVG nền sáng, màu ghi trực tiếp).

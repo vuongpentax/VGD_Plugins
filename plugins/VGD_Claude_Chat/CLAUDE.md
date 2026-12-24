@@ -6,7 +6,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 
 - Tên extension: VGD Claude Chat. Namespace: `VGD::ClaudeChat`.
 - Loader: `runtime/vgd_claude_chat.rb` (nạp `vgd_claude_chat/main`).
-- Menu: Extensions → VGD → VGD Claude Chat (VGD Claude Chat, Tải lại code). Toolbar: `VGD CLD`, một nút bật / tắt khung chat (icon `icon.svg`).
+- Menu: Extensions → VGD → VGD Claude Chat (VGD Claude Chat, Tải lại code). Toolbar: `VGD CLD`, một nút bật / tắt khung chat (icon `icon.svg`, bản gốc là `claude_chat` trong `shared/VGD_ICON_SYSTEM_PREVIEW.html`).
 - Phiên bản: `VERSION` trong `runtime/vgd_claude_chat/version.rb`, loader đọc từ đó; README ghi lại số này. Đóng gói cần có `RELEASE_NOTES_v<x.y.z>.md`.
 - SketchUp tối thiểu: 2022 (Ruby 2.7). Chỉ chạy trên Windows.
 - Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_Claude_Chat` (`settings.json`, `chats/`, `skills/`, `skills_tat/`, `run_<pid>/`). Không lưu gì vào model.
