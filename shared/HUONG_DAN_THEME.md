@@ -101,7 +101,7 @@ Test từng plugin kiểm các điều trên (`dev/test_ui*.cjs`, `dev/test_them
 
 ## 7. Trước khi phát hành
 
-- `python tools/sync_vgd_theme.py --check` phải báo đủ số bản copy khớp (hiện là 13/13).
+- `python tools/sync_vgd_theme.py --check` phải báo đủ số bản copy khớp (hiện là 14/14).
 - Mở dialog trong SketchUp ở cả hai theme. Ghi rõ đã thử thủ công hay chưa, và chưa thử thì không được ghi là đã thử.
 - Kiểm tra icon ở cỡ thật trên toolbar (xem `VGD_ICON_SYSTEM_RULES.md`).
 
