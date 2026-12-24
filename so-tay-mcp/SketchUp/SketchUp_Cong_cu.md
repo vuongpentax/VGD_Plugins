@@ -3,19 +3,18 @@ ten: SketchUp - cong cu
 cong_cu: SketchUp desktop (ban goc, khong plugin)
 phien_ban_tham_chieu: SketchUp 2027.0 (27.0.264), Windows - may anh dung 2027
 nguon: help.sketchup.com (toolbars, default-keyboard-shortcuts cap nhat 21/10/2026; procedural-tools; sketchup-copy-along; ghi chu phat hanh 2024-2027); the tra cuu nhanh chinh thuc QRC2026 Windows
-cap_nhat: 2026-12-21
 doc_khi: Megasu khong co lenh cho viec can lam; can chuan bi dau vao hoac don, kiem file; can phim tat, phim bo tro, menu, lenh Ruby goc
-file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, SketchUp/SketchUp_Cap_nhat_261221.md, Megasu/Megasu_Cong_cu_261221.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, SketchUp/SketchUp_Cap_nhat.md, Megasu/Megasu_Cong_cu.md]
 ---
 
-# SketchUp 2027: công cụ và cách dùng
+# SketchUp 2027: công cụ và cách dùng (cập nhật 24/12/2026)
 
 1. **Khi nào dùng file ni:** anh dặn "Ưu tiên Megasu". Lệnh SketchUp chỉ dùng khi:
-   1. Megasu không có lệnh cho việc đó (bảng tra 36 việc ở `02_Cach_ve_261221.md` mục 2).
+   1. Megasu không có lệnh cho việc đó (bảng tra 36 việc ở `02_Cach_ve.md` mục 2).
    2. Chuẩn bị đầu vào cho Megasu: chọn vật, lưới trục, khép mặt, nhập bản vẽ nền.
    3. Dọn và kiểm: Entity Info, Outliner, Tags, Model Info, Undo.
    4. Camera, cảnh, mặt cắt, hatch mặt cắt, khi Megasu không có nút tương ứng.
-2. **Nhãn xác minh** (giống `Megasu/Megasu_Cong_cu_261221.md` mục 4): [CT] đã chạy thử; [TL] theo tài liệu chính thức; [SL] suy luận; (chưa rõ). Dấu **[Mới 2025]**, **[Mới 2026]**, **[Mới 2027]**, **[Đổi 2026]**... là công cụ mới hoặc đổi ở bản đó; chi tiết ở `SketchUp/SketchUp_Cap_nhat_261221.md`.
+2. **Nhãn xác minh** (giống `00_Muc_luc.md` mục 5): [CT] đã chạy thử; [TL] theo tài liệu chính thức; [SL] suy luận; (chưa rõ). Dấu **[Mới 2025]**, **[Mới 2026]**, **[Mới 2027]**, **[Đổi 2026]**... là công cụ mới hoặc đổi ở bản đó; chi tiết ở `SketchUp/SketchUp_Cap_nhat.md`.
 3. **Nguồn phím:**
    1. Phím tắt đơn: trang Default Keyboard Shortcuts (cập nhật 21/10/2026, không ghi bản).
    2. Phím bổ trợ (Ctrl, Shift, Alt trong lúc dùng lệnh): thẻ tra cứu nhanh chính thức **bản 2026 Windows** (bản 2027 chưa thấy). Chỗ nào 2026.1 hay 2027 đổi thì đã sửa theo ghi chú phát hành.
@@ -183,7 +182,7 @@ Từ 2026 trên Windows: chuột phải đầu bảng để ẩn hiện; kéo b�
 |---|---|---|
 | Edit > Purge Unused (và Model Info > Statistics > Purge Unused) | Xóa thứ không dùng | Có ở menu Edit, gán phím được [Đổi 2026]. Megasu: Quick Purge (cũ: Model Purge) |
 | Model Info > Statistics > Fix Problems | Sửa lỗi hình học | [SL] |
-| Model Info > Units | Đơn vị | mm, độ chính xác 0mm (xem `01_Quy_tac_chung_261221.md`) |
+| Model Info > Units | Đơn vị | mm, độ chính xác 0mm (xem `01_Quy_tac_chung.md`) |
 | Edit > Hide, Unhide, Lock, Unlock; chuột phải Make Unique, Explode, Reverse Faces, Orient Faces, Intersect Faces | | [SL] |
 | File > Import DWG/DXF | Nhập bản vẽ | Import Layers as Groups, Import Linework Flattened [2026]; Tessellation Quality, Annotation, Import Metadata [2027] |
 | File > Import PDF | PDF một trang thành ảnh | [Mới 2026.1] |
@@ -234,7 +233,7 @@ Từ 2026 trên Windows: chuột phải đầu bảng để ẩn hiện; kéo b�
    2. Đổi tên: `pat.name = "..."`.
    3. Gán cho vật liệu: `material.hatch_pattern = pat`. Group cũng có `hatch_pattern=`.
 4. **Bật hiệu lực:** `model.rendering_options['DefaultSectionFillStyleEnabled']` là ô Override Section Fill by Style; tắt ô ni thì hatch của vật liệu mới hiện.
-5. **Lỗi đã gặp:** tạo vật liệu riêng tên "hatch" là sai quy ước (xem `03_Bai_hoc.md`).
+5. **Lỗi đã gặp:** tạo vật liệu riêng tên "hatch" là sai quy ước (xem `03_Bai_hoc.md`). Hatch không ra khi xuất PDF bằng API LayOut: xuất từ cửa sổ LayOut. Kinh nghiệm gán hatch: `05_Rut_kinh_nghiem.md` mục 7.
 
 ---
 

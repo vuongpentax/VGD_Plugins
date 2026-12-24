@@ -2,17 +2,16 @@
 ten: ZSU - lich su cap nhat
 cong_cu: ZSU (bo XSU, xsu.vn)
 phien_ban_moi_nhat: 4.9.9 (30/10/2026)
-cap_nhat: 2026-12-21
 doc_khi: khong thay nut hoac ten che do ZSU nhu so tay ghi; ZSU vua ra ban moi; can biet tinh nang co tu ban nao
-file_lien_quan: [00_Muc_luc_261221.md, ZSU/ZSU_Cong_cu_261221.md, KSU/KSU_Cap_nhat_261221.md]
+file_lien_quan: [00_Muc_luc.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cap_nhat.md]
 ---
 
-# ZSU: lịch sử cập nhật (4.0.0 tới 4.9.9)
+# ZSU: lịch sử cập nhật (4.0.0 tới 4.9.9) (cập nhật 21/12/2026)
 
 1. **Nguồn:** trang https://xsu.vn/cap-nhat/ (thẻ ZSU), đọc bằng trình duyệt ngày 21/12/2026. Trang ghi bản 4.0.0 (27/04/2026) tới 4.9.9 (30/10/2026), khoảng 100 bản, mỗi bản chia MỚI, CẢI TIẾN, THAY ĐỔI, SỬA LỖI theo từng nút. Trang không có bản trước 4.0.0.
-2. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn. Bản 4.9.0 tới 4.9.9 ghi từng bản (Phần D); bản cũ hơn gom theo mốc (Phần C), chỉ giữ tính năng và phím, bỏ phần sửa lỗi nhỏ. Chi tiết từng tính năng theo nút đã đưa vào `ZSU/ZSU_Cong_cu_261221.md` cột Chế độ, thông số, phím.
+2. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn. Bản 4.9.0 tới 4.9.9 ghi từng bản (Phần D); bản cũ hơn gom theo mốc (Phần C), chỉ giữ tính năng và phím, bỏ phần sửa lỗi nhỏ. Chi tiết từng tính năng theo nút đã đưa vào `ZSU/ZSU_Cong_cu.md` cột Chế độ, thông số, phím.
 3. **Ký hiệu:** [Mới], [Cải tiến], [Đổi], [Sửa]. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
-4. **Cập nhật tiếp:** bản mới thêm lên ĐẦU Phần D; tên đổi thêm lên đầu Phần A và sửa luôn `ZSU/ZSU_Cong_cu_261221.md`. Hiện chưa có routine theo dõi xsu.vn (chỉ có routine Megasu); muốn theo dõi thì nhờ kênh đặt.
+4. **Cập nhật tiếp:** bản mới thêm lên ĐẦU Phần D; tên đổi thêm lên đầu Phần A và sửa luôn `ZSU/ZSU_Cong_cu.md`. Hiện chưa có routine theo dõi xsu.vn (chỉ có routine Megasu); muốn theo dõi thì nhờ kênh đặt.
 
 ---
 

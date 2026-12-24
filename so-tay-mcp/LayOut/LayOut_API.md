@@ -3,14 +3,13 @@ ten: LayOut - API (Ruby, C) va khi nao dung API thay chuot
 cong_cu: LayOut Ruby API (module Layout trong SketchUp), LayOut C API (SketchUp SDK), Sketchup.send_to_layout
 phien_ban_tham_chieu: SketchUp/LayOut 2027.0
 nguon: ruby.sketchup.com (file.LayOut, Layout, Layout::Document, Layout::SketchUpModel, Layout::LinearDimension, Layout::Table, Sketchup.send_to_layout); extensions.sketchup.com/developers/layout_c_api; blog.sketchup.com (ABC's of LayOut's C API); ghi chu phat hanh 2024.0 toi 2027.0; doc ngay 21/12/2026
-cap_nhat: 2026-12-21
 doc_khi: can tao, sua, xuat file .layout hang loat; quyet dinh lam bang API hay bang chuot; viet ma Ruby chay qua MCP (eval_ruby) de dung trang LayOut
-file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 04_Ket_noi_MCP_261221.md, LayOut/LayOut_Cong_cu_261221.md, LayOut/LayOut_Cap_nhat_261221.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 04_Ket_noi_MCP.md, 06_Cach_lam_viec_va_chay_code.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_Cap_nhat.md]
 ---
 
-# LayOut: API có gì, làm được gì, khi nào dùng thay chuột
+# LayOut: API có gì, làm được gì, khi nào dùng thay chuột (cập nhật 24/12/2026)
 
-Nhãn: [TL] theo trang chính thức; [SL] suy luận, chưa chạy thử; (chưa rõ). Mã mẫu ở mục 4 **chưa chạy thử trên máy anh** [SL]; chỉ dựa trên tài liệu API và cách plugin VGD Scenes của anh đang gọi (`plugins/VGD_Scenes/runtime/vgd_scenes/sheet_builder.rb`).
+Nhãn: [TL] theo trang chính thức; [CT] đã chạy trên máy anh; [SL] suy luận, chưa chạy thử; (chưa rõ). **Mã đã chạy thử nằm ở `06_Cach_lam_viec_va_chay_code.md` mục B5 (dựng trang), B6 (xuất PDF nét)**: dùng mã đó trước. Mã mẫu ở mục 4 dưới đây chưa chạy thử nguyên bài [SL], giữ lại cho phần B5 không có: khổ giấy mm, tỉ lệ, chiếu song song, nét vector; dựa trên tài liệu API và cách plugin VGD Scenes của anh đang gọi (`plugins/VGD_Scenes/runtime/vgd_scenes/sheet_builder.rb`).
 
 ## 1. LayOut có ba đường lập trình
 
@@ -22,7 +21,7 @@ Nhãn: [TL] theo trang chính thức; [SL] suy luận, chưa chạy thử; (chư
 
 1. **Không có Ruby bên trong ứng dụng LayOut** [TL theo hướng: trang chính thức chỉ nói API nằm trong SketchUp, không nhắc cách chạy mã trong LayOut]. LayOut không có Ruby Console hay plugin Ruby riêng.
 2. **API không điều khiển cửa sổ LayOut đang mở** [SL]: API làm việc trên **file** .layout (mở vào bộ nhớ, sửa, lưu). Nó không bấm nút, không đổi trang đang xem, không thấy thay đổi chưa lưu trong cửa sổ LayOut. Muốn LayOut thấy kết quả: lưu file rồi mở (lại) trong LayOut.
-3. **Hệ quả cho luồng MCP:** MCP của anh nối vào SketchUp (`04_Ket_noi_MCP_261221.md`), nên Claude gọi được LayOut Ruby API qua `eval_ruby`. Còn thao tác trong cửa sổ LayOut thì chỉ có chuột, bàn phím (`LayOut/LayOut_Cong_cu_261221.md`).
+3. **Hệ quả cho luồng MCP:** MCP của anh nối vào SketchUp (`04_Ket_noi_MCP.md`), nên Claude gọi được LayOut Ruby API qua `eval_ruby`. Còn thao tác trong cửa sổ LayOut thì chỉ có chuột, bàn phím (`LayOut/LayOut_Cong_cu.md`).
 
 ## 2. Ruby API: các lớp và quy tắc [TL]
 
@@ -43,17 +42,17 @@ Nhãn: [TL] theo trang chính thức; [SL] suy luận, chưa chạy thử; (chư
    2. `pages`, `layers`, `page_info`, `shared_entities`, `add_entity(vật, layer, trang)` (bỏ trang khi layer dùng chung), `remove_entity`.
    3. `units`, `units=`, `precision`; `object_snap_enabled=`, `grid_snap_enabled=`.
    4. `save` hoặc `save(đường_dẫn)`.
-   5. `export(đường_dẫn, tùy_chọn)` (từ 2020.1): đuôi `.pdf`, `.jpg`, `.png`. Tùy chọn: `:start_page`, `:end_page`, `:page_range` (chuỗi như `"1,3-5"`, từ 2024.0), `:compress_images`, `:compress_quality` (PDF), `:dpi` (ảnh). Trang tài liệu ghi lẫn trang đầu là 0 và là 1 (chưa rõ): xuất thử trên file nháp trước.
+   5. `export(đường_dẫn, tùy_chọn)` (từ 2020.1): đuôi `.pdf`, `.jpg`, `.png`. Tùy chọn: `:start_page`, `:end_page`, `:page_range` (chuỗi như `"1,3-5"`, từ 2024.0), `:compress_images`, `:compress_quality` (PDF), `:dpi` (ảnh). `:start_page`, `:end_page` đếm trang đầu là **0** [CT] (tài liệu ghi lẫn 0 và 1); `:page_range` đếm từ mấy: chưa thử.
    6. `render_mode_override=` (từ 2023.1): `NO_OVERRIDE`, `VECTOR_RENDER`, `HYBRID_RENDER` (không nhận RASTER).
    7. `set_attribute`, `get_attribute` (từ 2026.0): ghi dấu riêng của VGD vào file.
 5. **`Layout::SketchUpModel` (viewport):**
    1. `SketchUpModel.new(đường_dẫn_skp, Geom::Bounds2d)`.
    2. `scenes` (mảng tên scene), `current_scene=` (chỉ số), `current_scene_modified?`. Lấy chỉ số bằng `scenes.index(tên)`, không tự đếm (tài liệu và plugin VGD Scenes ghi chỉ số của "Last saved SketchUp View" khác nhau, chưa rõ).
    3. `perspective=` (false là song song), `view=` (`TOP_VIEW`, `FRONT_VIEW`, `ISO_VIEW`...), `scale=` (chỉ khi song song; 1:50 là `1.0/50`), `preserve_scale_on_resize=`.
-   4. `render_mode=` (`RASTER_RENDER`, `HYBRID_RENDER`, `VECTOR_RENDER`), `render_needed?`, `render`.
+   4. `render_mode=` (`RASTER_RENDER`, `HYBRID_RENDER`, `VECTOR_RENDER`), `render_needed?`, `render`. Đổi `render_mode` xong phải gọi `render` cho từng khung rồi mới xuất, không thì PDF mất nét viền [CT].
    5. `line_weight=`, `dash_scale=`, `display_background=`, `clip_mask=`.
    6. Kiểm, đặt lại phần bị chỉnh trong LayOut (từ 2020.1): `camera_modified?` / `reset_camera`, `effects_modified?` / `reset_effects`, `layers_modified?` / `reset_layers`, `style_modified?` / `reset_style`.
-   7. `model_to_paper_point(Point3d)`: đổi điểm trong model ra điểm trên giấy (dùng để đặt kích thước, nhãn đúng chỗ).
+   7. `model_to_paper_point(Point3d)`: đổi điểm trong model ra điểm trên giấy (dùng để đặt kích thước, nhãn đúng chỗ) [CT].
 6. **Kích thước, bảng:**
    1. `LinearDimension.new(điểm_đầu, điểm_cuối, khoảng_cách)`; từ 2026.0 thêm tham số hướng (`DIMENSION_LINE_ALIGNED`, `..._VERTICAL`, `..._HORIZONTAL`). `connect(ConnectionPoint, ConnectionPoint)` gắn hai đầu vào đối tượng để tự cập nhật. Trang chỉ có ví dụ gắn vào `Rectangle`; gắn vào viewport model (chưa rõ).
    2. `Table.new(Bounds2d, số_hàng, số_cột)`; `table[hàng, cột].data = FormattedText`; `merge(...)`; `size_to_fit` co hàng, cột vừa chữ [Mới 2027].
@@ -67,19 +66,19 @@ Nhãn: [TL] theo trang chính thức; [SL] suy luận, chưa chạy thử; (chư
 
 ## 4. Mã mẫu chạy qua MCP `eval_ruby` [SL, chưa chạy thử]
 
-Trước khi chạy: hỏi anh đường dẫn lưu file và được phép ghi file (`01_Quy_tac_chung_261221.md`). Không ghi đè file .layout đang mở trong LayOut. Đường dẫn dưới đây là chỗ để điền, không phải đường dẫn thật.
+Trước khi chạy: hỏi anh đường dẫn lưu file và được phép ghi file (`01_Quy_tac_chung.md`). Không ghi đè file .layout đang mở trong LayOut. Đường dẫn dưới đây là chỗ để điền, không phải đường dẫn thật.
 
 ```ruby
-MM = 1.0 / 25.4                                  # 1 mm tính ra inch
+mm = 1.0 / 25.4                                  # 1 mm tính ra inch
 skp = Sketchup.active_model.path                 # model phải đã lưu
 doc = Layout::Document.new                        # hoặc Layout::Document.new('<file_mau.layout>')
 info = doc.page_info
-info.width  = 420 * MM                           # A3 ngang
-info.height = 297 * MM
+info.width  = 420 * mm                           # A3 ngang
+info.height = 297 * mm
 layer = doc.layers.first
 page  = doc.pages.first
 
-vp = Layout::SketchUpModel.new(skp, Geom::Bounds2d.new(20 * MM, 20 * MM, 300 * MM, 200 * MM))
+vp = Layout::SketchUpModel.new(skp, Geom::Bounds2d.new(20 * mm, 20 * mm, 300 * mm, 200 * mm))
 doc.add_entity(vp, layer, page)
 idx = vp.scenes.index('<ten_scene>')
 raise 'Không thấy scene' unless idx
@@ -90,7 +89,7 @@ vp.render_mode = Layout::SketchUpModel::VECTOR_RENDER
 vp.render if vp.render_needed?
 
 text = Layout::FormattedText.new('MẶT BẰNG TẦNG 1  1:50',
-  Geom::Point2d.new(20 * MM, 230 * MM), Layout::FormattedText::ANCHOR_TYPE_TOP_LEFT)
+  Geom::Point2d.new(20 * mm, 230 * mm), Layout::FormattedText::ANCHOR_TYPE_TOP_LEFT)
 doc.add_entity(text, layer, page)
 
 out = '<thu_muc_anh_cho_phep>/<ten_file>.layout'
@@ -109,7 +108,8 @@ Sketchup.send_to_layout(out)                     # mở bằng LayOut để anh 
 |---|---|---|
 | Dựng bộ trang mới từ nhiều scene (mặt bằng, mặt đứng, mặt cắt) | **API** (hoặc plugin VGD Scenes của anh) | Nhanh, số chắc, không bấm sai |
 | Đặt khổ giấy, tỉ lệ, chế độ render cho nhiều viewport | **API** | Đặt bằng số, kiểm lại bằng số |
-| Xuất PDF, ảnh nhiều trang | **API** `export` | Không phải qua hộp thoại |
+| Xuất PDF, ảnh nhiều trang | **API** `export`, theo `06_Cach_lam_viec_va_chay_code.md` mục B6 | Không phải qua hộp thoại |
+| Xuất trang có hatch mặt cắt của SketchUp 2027 | **Chuột**, xuất từ cửa sổ LayOut | Hatch không ra khi xuất bằng API [CT] |
 | Đọc thông tin file (số trang, scene, viewport bị chỉnh camera chưa) | **API** | Chuột chỉ thấy được trang đang mở |
 | Bảng số liệu (thống kê, bảng cửa) | **API** `Table` | Gõ từng ô bằng chuột dễ sai |
 | Chỉnh vị trí, căn chỉnh nhìn bằng mắt, kéo nhãn cho khỏi đè | **Chuột** | Cần nhìn trang thật |

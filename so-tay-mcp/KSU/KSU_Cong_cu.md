@@ -2,15 +2,14 @@
 ten: KSU - cong cu
 cong_cu: KSU (bo XSU, xsu.vn)
 phien_ban_tham_chieu: 2.9.9 (12/12/2026)
-cap_nhat: 2026-12-21
 doc_khi: dua tu ZSU sang cat CNC - gan nhan, doi ten, nesting, sua so do cat, chong bay, thong ke, in tem, xuat DXF hoac NC
-file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, KSU/KSU_Cap_nhat_261221.md, ZSU/ZSU_Cong_cu_261221.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, KSU/KSU_Cap_nhat.md, ZSU/ZSU_Cong_cu.md]
 ---
 
-# KSU: công cụ và cách dùng
+# KSU: công cụ và cách dùng (cập nhật 21/12/2026)
 
 1. **File ni để làm chi:** tra tên đúng của 15 nút KSU, nút làm gì, đầu vào, chế độ và phím đã biết.
-2. **Không có ở đây:** dựng tủ (xem `ZSU/ZSU_Cong_cu_261221.md`), quy trình từ tủ tới file máy (xem `02_Cach_ve_261221.md` mục 43, 44), lịch sử từng bản (xem `KSU/KSU_Cap_nhat_261221.md`).
+2. **Không có ở đây:** dựng tủ (xem `ZSU/ZSU_Cong_cu.md`), quy trình từ tủ tới file máy (xem `02_Cach_ve.md` mục 43, 44), lịch sử từng bản (xem `KSU/KSU_Cap_nhat.md`).
 3. **Nguồn:** trang chủ https://xsu.vn/ (thẻ KSU: 15 nút, bản 2.9.9), trang Hướng dẫn (chỉ có cài đặt, kích hoạt chung), trang Cập nhật https://xsu.vn/cap-nhat/ thẻ KSU (nhật ký 1.0.0 tới 2.9.9 và danh sách yêu cầu). Đọc bằng trình duyệt ngày 21/12/2026. Diễn giải bằng lời mình.
 4. **Nhãn xác minh:** [CT] chạy thử (hiện CHƯA có); [TL x.y.z] theo nhật ký bản x.y.z; [SL] suy luận; (chưa rõ) trang không nói.
 5. **Trang không có hướng dẫn từng nút;** thứ tự bấm trong Phần D đều là [SL].
@@ -22,7 +21,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_26
 1. **Là gì:** công cụ SketchUp để gắn nhãn tấm, nesting (xếp tấm lên khổ ván), sửa và tối ưu sơ đồ cắt sau nesting, thống kê, in tem nhãn và xuất file cho máy CNC (DXF, NC/G-code). Anh nói 21/12/2026: KSU để nesting CNC. [TL trang chủ]
 2. **Bản mới nhất trên trang:** 2.9.9 (12/12/2026). Bản đầu 1.0.0 (01/06/2026); 2.0.0 (02/09/2026) là bản 2 viết lại mã. [TL]
 3. **Máy hỗ trợ:** Windows 7 tới 11, SketchUp 2021 tới 2027 (2026, 2027 từ 2.5.6). [TL]
-4. **Cài, kích hoạt, cập nhật:** giống ZSU (xem `ZSU/ZSU_Cong_cu_261221.md` Phần A mục 4 tới 6): Extensions Manager, mã kích hoạt theo máy, Gỡ kích hoạt, Kiểm tra cập nhật. [TL]
+4. **Cài, kích hoạt, cập nhật:** giống ZSU (xem `ZSU/ZSU_Cong_cu.md` Phần A mục 4 tới 6): Extensions Manager, mã kích hoạt theo máy, Gỡ kích hoạt, Kiểm tra cập nhật. [TL]
 5. **Đi cùng ZSU:** KSU đọc dữ liệu ZSU (dán cạnh, cạnh chập đôi, liên kết, khoan ngang, bản lề, rãnh LED, bản lề viên thuốc) để thống kê, in tem, gia công; ZSU 4.7.0 chỉnh thống kê cho tương thích KSU 2. Cũng đọc được model, sơ đồ của ABF. [TL 1.7.1, 2.0.8, ZSU 4.7.0]
 6. **Giao diện hợp nhất:** từ 2.2.6, 2.2.7 Nesting, In tem, Thống kê, Gia công gộp vào một cửa sổ; phím F1, F2, F3, F4 chuyển qua lại (2.4.0); xếp tấm, chọn tấm, tối ưu ván, dồn góc, thêm tấm, vẽ cắt cuối cũng có trong giao diện này (2.3.3 tới 2.3.5). Phím nào ứng với chế độ nào: (chưa rõ). [TL]
 7. **Chưa xác minh:** máy anh đã cài, kích hoạt KSU chưa; khổ ván, máy CNC, post processor xưởng dùng; dao trên máy. Phải hỏi anh trước khi xuất file máy.

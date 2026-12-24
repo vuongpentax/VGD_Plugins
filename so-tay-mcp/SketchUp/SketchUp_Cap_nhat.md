@@ -2,12 +2,11 @@
 ten: SketchUp - cap nhat
 cong_cu: SketchUp desktop (Windows)
 phien_ban_moi_nhat: 2027.0 (build 27.0.264, 21/10/2026)
-cap_nhat: 2026-12-18
 doc_khi: tai lieu cu noi khac voi may anh; lenh khong thay hoac chay khac; cau MCP/Ruby loi sau khi len 2027
-file_lien_quan: [00_Muc_luc_261221.md, SketchUp/SketchUp_Cong_cu_261221.md, Megasu/Megasu_Cap_nhat_261221.md]
+file_lien_quan: [00_Muc_luc.md, SketchUp/SketchUp_Cong_cu.md, Megasu/Megasu_Cap_nhat.md]
 ---
 
-# SketchUp: những gì mới và thay đổi, 2024 tới 2027
+# SketchUp: những gì mới và thay đổi, 2024 tới 2027 (cập nhật 18/12/2026)
 
 1. **Máy anh dùng SketchUp 2027.** Bản mới nhất tìm thấy trên trang chính thức ngày 18/12/2026 là **2027.0** (build 27.0.264, phát hành 21/10/2026). Chưa thấy bản vá 2027.0.x hay 2027.1.
 2. **Nguồn:** ghi chú phát hành chính thức tại help.sketchup.com, đọc ngày 18/12/2026:
@@ -19,7 +18,7 @@ file_lien_quan: [00_Muc_luc_261221.md, SketchUp/SketchUp_Cong_cu_261221.md, Mega
    6. 2024.0: https://help.sketchup.com/en/release-notes/sketchup-desktop-20240
 3. **Nhãn:** mọi dòng là [TL] (theo ghi chú phát hành), trừ dòng có ghi "(chưa rõ)" hoặc [SL]. Các bản vá nhỏ (2024.0.x, 2025.0.x, 2026.0.x) chưa đọc, chỉ đọc bản chính và 2026.1.2.
 4. **Đổi tên, bỏ lệnh:** SketchUp ít đổi tên lệnh hơn Megasu nhiều. Ghi chú các bản không liệt kê đổi tên lệnh dựng hình nào. Những chỗ đổi, bỏ có ghi ở Phần A.
-5. Cách dùng từng lệnh: xem `SketchUp/SketchUp_Cong_cu_261221.md`.
+5. Cách dùng từng lệnh: xem `SketchUp/SketchUp_Cong_cu.md`.
 
 ---
 

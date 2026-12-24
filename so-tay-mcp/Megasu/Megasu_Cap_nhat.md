@@ -1,32 +1,34 @@
 ---
 ten: Megasu - lich su cap nhat
 cong_cu: Megasu
-phien_ban_moi_nhat: 1.8.2 (23/12/2026)
-cap_nhat: 2026-12-23
+phien_ban_moi_nhat: 1.8.7 (23/12/2026)
 doc_khi: truoc khi goi mot lenh Megasu ma khong tim thay nut, hoac khi Megasu vua ra ban moi
-file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, 02_Cach_ve_261221.md]
+file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 ---
 
-# Megasu: lịch sử cập nhật công cụ (1.0.0 tới 1.8.2)
-
-Một phần của bộ sổ tay MCP vẽ SketchUp. Ngày lập 18/12/2026, cập nhật 23/12/2026.
+# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 1.8.7 (cập nhật 24/12/2026)
 
 1. **File liên quan (đường dẫn tính từ gốc bộ sổ tay):**
-   1. `CLAUDE.md` và `00_Muc_luc_261221.md`: đọc trước tiên.
-   2. `Megasu/Megasu_Cong_cu_261221.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.8.2.
-   3. `02_Cach_ve_261221.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
-   4. `SketchUp/SketchUp_Cong_cu_261221.md`: công cụ gốc SketchUp.
+   1. `CLAUDE.md` và `00_Muc_luc.md`: đọc trước tiên.
+   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.8.7.
+   3. `02_Cach_ve.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
+   4. `SketchUp/SketchUp_Cong_cu.md`: công cụ gốc SketchUp.
 2. **Dùng file ni để làm chi:** trước khi gọi một lệnh Megasu, tra mục "Tên lệnh đã đổi" ở đầu file. Megasu đổi tên, gộp lệnh rất nhanh; gọi tên cũ thì không tìm thấy nút.
 3. **Thứ tự:** bản MỚI NHẤT ĐỨNG ĐẦU, đi dần về bản 1.0.0.
-4. **Bản mới nhất đã ghi:** 1.8.2 (23/12/2026). Tổng cộng 83 bản, từ 27/11/2026 tới 23/12/2026.
-5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026.
+4. **Bản mới nhất đã ghi:** 1.8.7 (23/12/2026). Tổng cộng 88 bản, từ 27/11/2026 tới 23/12/2026.
+5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước).
 6. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn (nội dung trang thuộc bản quyền Megasu). Tên lệnh giữ đúng tiếng Anh như trang ghi.
 7. **Ký hiệu:** [Mới] tính năng mới; [Cải tiến]; [Đổi] đổi cách dùng hoặc đổi tên; [Sửa] sửa lỗi. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
-8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu_261221.md` cùng lúc để hai file khớp nhau. `02_Cach_ve_261221.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
+8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu.md` cùng lúc để hai file khớp nhau. `02_Cach_ve.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
 
 ---
 
 ## A. Tên lệnh đã đổi (tên mới nhất đứng đầu, dùng TÊN MỚI khi gọi)
+
+Bản 1.8.3 tới 1.8.7:
+
+1. **Reduce Model → Optimize Model** (1.8.6). Mã Ruby `reduce_model` còn chạy hay đổi: chưa xác minh.
+2. Lệnh mới **Retopology** (1.8.6). Mã Ruby: chưa xác minh.
 
 Bản 1.7.7 tới 1.8.2:
 
@@ -38,7 +40,7 @@ Bản 1.7.3 tới 1.7.5:
 1. **Center Point** gộp Box Center, Arc Center, Face Center; **Convert** thay From Edges, To Edges (1.7.3).
 2. **Quadrangulate** gộp Purge Triangle, Smooth Quads; **Match Axes** thay Copy Axes, Paste Axes; **Match Origin** thay Copy Origin, Paste Origin (1.7.4).
 3. **Live Measure** gộp Quick Measure (1.7.5).
-4. Mã lệnh Ruby của các lệnh mới ở các dòng trên: chưa xác minh (xem đầu `Megasu/Megasu_Bang_lenh_261221.md`).
+4. Mã lệnh Ruby của các lệnh mới ở các dòng trên: chưa xác minh (xem đầu `Megasu/Megasu_Bang_lenh.md`).
 
 Bản 1.6.9 tới 1.7.2 không ghi đổi tên lệnh nào.
 
@@ -47,7 +49,7 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 
 1. **Purge Unused → Model Purge**; **Polygram → Spinner** (1.6.6).
 2. **Curtain Wall → Glazing**; **Floor** bỏ các tùy chọn Start, Grout, Tones (1.6.5). Lệnh **Curtain Wall from Faces** (1.4.3) có đổi theo thành Glazing hay không: trang không nói rõ, chưa xác minh.
-3. Các lệnh 3D đổi tên theo nhóm **Surfaces**; **Sweep 2 Rails → Sweep Rails** (1.6.3). Tên mới cụ thể của từng lệnh 3D: trang không liệt kê, chưa xác minh.
+3. Các lệnh 3D đổi tên theo nhóm **Surfaces**; **Sweep 2 Rails → Sweep Rails** (1.6.3). Trang không liệt kê tên mới từng lệnh; nhật ký 1.8.4, 1.8.5 có nhắc Surfaces Offset, Circle, Ellipse, Rectangle, Pie, Arc, khớp với mã `surfaces_offset`, `surfaces_circle`... trong `Megasu/Megasu_Bang_lenh.md`. Suy ra 3D Offset → Surfaces Offset, 3D Circle → Surfaces Circle, 3D Rectangle → Surfaces Rectangle, 3D Arc → Surfaces Arc [SL].
 4. **Fillet Line → Polyline**; **Hanging Shell → Tufted Inflate** (1.6.2).
 5. **Flip Faces → Reverse Faces** (1.5.8). Lưu ý: SketchUp gốc cũng có lệnh Reverse Faces trong menu chuột phải; muốn bản Megasu thì bấm trên ribbon.
 6. **Clear → Unpaint** (1.5.7).
@@ -72,7 +74,7 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 1. Hanging Shell (trang chủ) → Tufted Inflate (1.6.2).
 2. Sweep Two Rails (trang chủ) → Sweep 2 Rails → Sweep Rails (1.6.3).
 3. Fillet Line → Polyline (1.6.2).
-4. Purge Unused → Model Purge (1.6.6).
+4. Purge Unused → Model Purge (1.6.6) → Quick Purge (1.7.7).
 5. Flip Faces (1.2.5) → Reverse Faces (1.5.8).
 
 ---
@@ -81,11 +83,49 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 
 1. Lỗi đọc trang liên tiếp: 0.
 2. Ngày có bản mới gần nhất: 23/12/2026.
-3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 23/12/2026 (tới bản 1.8.2).
+3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 24/12/2026 (tới bản 1.8.7).
 
 ---
 
 ## C. Các bản (mới nhất trước)
+
+### 1.8.7 (23/12/2026)
+1. [Sửa] **Round Edges:** bo được từng cạnh ô cửa, miệng hốc và chân khối đứng trên sàn.
+2. [Sửa] Icon trong bảng Tags, Outliner hiện rõ ở Dark Mode.
+3. [Sửa] Nhóm tùy biến giữ đủ nút khi SketchUp đóng đột ngột hoặc khi mở nhiều cửa sổ.
+4. [Sửa] Cài đặt không mất khi máy tắt ngang lúc đang lưu.
+
+### 1.8.6 (23/12/2026)
+1. [Mới] **Retopology:** dựng lại mặt cong lộn xộn thành lưới tứ giác đều.
+2. [Cải tiến] Nhanh hơn: **Surfaces Offset** (khi kéo ra ngoài mép lưới), các lệnh **Round Push Pull**, **Push Pull** và **Thicken** trên mặt cong.
+3. [Cải tiến] **Subdivide Mesh:** hiện nét lưới gốc qua Base Edges trong Entity Info.
+4. [Cải tiến] **Door, Window, Opening** (4 lệnh): bắt vào điểm dưới chuột, kể cả nét CAD trên sàn.
+5. [Cải tiến] **Window:** chỉnh Sill (cao bậu) của từng cửa trong Entity Info.
+6. [Đổi] **Symmetry:** mỗi lần chọn một mặt phẳng, giống Mirror.
+7. [Đổi] **Reduce Model** đổi tên thành **Optimize Model**.
+8. [Sửa] **Round Push Pull** không còn báo lỗi khi các cạnh liền nhau có góc khác nhau.
+9. [Sửa] **Round Edges** bo được góc ô cửa sổ và góc có nét chia mặt chạy tới đỉnh.
+- **Ý nghĩa:** giảm mặt gọi Optimize Model. Đặt cửa bắt thẳng vào nét CAD trên sàn, chỉnh bậu cửa sổ bằng Sill, khỏi dời tay.
+
+### 1.8.5 (23/12/2026)
+1. [Cải tiến] **Relax Mesh, Smooth Mesh:** nhận lưới tới 100.000 đỉnh, chạy nhanh hơn với lưới tam giác lớn.
+2. [Cải tiến] Nhanh hơn: **Surfaces Circle, Ellipse, Rectangle, Pie, Arc, Offset** khi rê; **Purge Coplanar, Purge Edges** khi gộp nhiều mặt; **Slice Evenly** với vật nhiều mặt.
+3. [Sửa] Đường đã Weld giữ liền một nét sau khi dời đỉnh hoặc dùng Joint Push Pull.
+4. [Sửa] **Sculpt Mesh, Square to Axes, Relax Mesh, Smooth Mesh** không còn làm méo hình có đường cong đã Weld.
+5. [Sửa] **Slice, Slice Evenly** không còn treo SketchUp khi cắt qua mặt đang ẩn.
+- **Ý nghĩa:** máy còn bản trước 1.8.5 thì hiện hết mặt ẩn rồi mới Slice [SL].
+
+### 1.8.4 (23/12/2026)
+1. [Cải tiến] Chỉ tăng tốc khi chọn nhiều mặt, nhiều cạnh hoặc vật nhiều mặt: **Offset, Project, Surfaces Offset, Slice, Fillet Corner, Chamfer Corner, Simplify Curves, Rebuild Curves, Random Push Pull, Vector Push Pull, Quadrangulate, Roughen Faces, Extrude to Face, Split by Material, Make Faces, Round Edges, Unroll Faces**.
+
+### 1.8.3 (23/12/2026)
+1. [Cải tiến] **Symmetry:** nhiều vật dùng chung một mặt phẳng; chỉ hiện mặt phẳng kèm mũi tên, Tab đảo chiều; dựng nhanh hơn, Esc hủy được.
+2. [Cải tiến] **Slice**, nét kéo, mặt xem trước đổi sang màu trục khi bắt vào trục.
+3. [Cải tiến] Công cụ không còn hiện thông báo khi thao tác không ra kết quả.
+4. [Cải tiến] **Round Coordinates, Connect Edges** nhanh hơn với khối nhiều mặt.
+5. [Sửa] **Profile, Assembly, Stroke Text** đã Stretch không còn bị dựng về hình cũ; **Subdivide Mesh** bật lại được sau khi Stretch lúc đang tắt.
+6. [Sửa] Vật đặt mới luôn đúng thông số, kể cả khi vật cũ đã Stretch.
+- **Ý nghĩa:** lệnh không ra gì thì máy cũng im: MCP phải đếm vật trước và sau, đừng coi im lặng là xong.
 
 ### 1.8.2 (23/12/2026)
 1. [Cải tiến] 7 công cụ bắt cạnh bắt được cạnh từ xa hơn khi rê chuột.
@@ -717,5 +757,5 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 
 ## D. Phần chưa lấy được
 1. Một số mục ở bản 1.1.x, 1.2.x trang không ghi tên lệnh; đã đánh dấu "(trang không nêu tên lệnh)" hoặc "(đoán: ...)".
-2. Bản 1.6.3: tên mới cụ thể của các lệnh 3D theo nhóm Surfaces trang không liệt kê.
+2. Bản 1.6.3: tên mới cụ thể của các lệnh 3D theo nhóm Surfaces trang không liệt kê; xem suy đoán ở Phần A.
 3. Một vài dòng ở bản 1.5.2 tới 1.5.6 lấy theo sổ tay phối hợp (đọc nhật ký ngày 15/12/2026) vì file theo dõi hằng ngày ghi gọn; đã ghi "(ghi theo sổ tay phối hợp)".
