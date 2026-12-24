@@ -4,7 +4,7 @@
 
 Repository này chứa hệ sinh thái công cụ và plugin SketchUp của VGD.
 
-Mã nguồn các plugin VGD đã được chuyển vào repository này từ workspace cũ. Plugin còn lại (nếu có) được đưa vào dần dần, từng module một (xem "Chiến lược migrate code cũ").
+Mã nguồn các plugin VGD đã được chuyển vào repository này từ workspace cũ. Nếu còn plugin cũ cần đưa vào: làm từng plugin một, commit bản gốc chạy ổn định trước rồi mới sửa.
 
 Nền tảng mục tiêu chính:
 - SketchUp 2022 trở lên.
@@ -69,7 +69,7 @@ end
 ```
 
   rồi tạo menu con: `::VGD.menu.add_submenu('VGD Tên').add_item(...)`.
-- Tải lại code (mọi plugin có menu): trong menu con của plugin phải có mục tên đúng **`Tải lại code`** (Extensions → VGD → VGD Tên → Tải lại code), để nạp lại mã sau khi cài đè bản mới mà không phải mở lại SketchUp. Plugin không có giao diện riêng mà do plugin khác điều khiển (ví dụ VGD Room) thì không cần. Yêu cầu khi viết phần tải lại:
+- Tải lại code (mọi plugin có menu): trong menu con của plugin phải có mục tên đúng **`Tải lại code`** (Extensions → VGD → VGD Tên → Tải lại code), để nạp lại mã sau khi cài đè bản mới mà không phải mở lại SketchUp. Plugin không có giao diện riêng mà do plugin khác điều khiển thì không cần. Yêu cầu khi viết phần tải lại:
   - Danh sách file nạp dùng chung cho lúc khởi động và lúc tải lại (một nơi duy nhất), nạp bằng `load`, chỉ file của chính plugin, không đụng plugin khác.
   - Không đăng ký lại menu, toolbar, observer, context menu (nhân đôi mục): phần đăng ký giao diện chạy một lần (cờ hoặc `file_loaded?`), phần tải lại chỉ nạp lại mã.
   - Báo kết quả bằng hộp thoại, đúng chữ: thành công `Đã tải lại VGD Tên <phiên bản>.`; thất bại `Tải lại thất bại:` + lỗi + một dòng cuối: lỗi cú pháp bị chặn trước khi nạp thì `Bản đang chạy được giữ nguyên.`, lỗi khi đang nạp thì `Hãy mở lại SketchUp nếu giao diện báo lỗi.`; đang bận thì nói rõ việc đang làm và `Hãy chờ xong rồi tải lại code.`
@@ -90,20 +90,9 @@ Chỉ dùng tên `CLAUDE.md`. Không tạo `AGENTS.md`. Repo chỉ dùng Claude:
 
 ## Quy tắc làm việc
 
-Trước khi thực hiện một thay đổi lớn:
-
-1. Đọc các file liên quan hiện có.
-2. Hiểu hành vi hiện tại.
-3. Xác định rõ thay đổi dự định thực hiện.
-4. Thực hiện thay đổi nhỏ nhất hợp lý.
-5. Kiểm tra kết quả.
-6. Báo cáo rõ đã thay đổi gì và phần nào chưa thể kiểm chứng.
-
-Không viết lại các module đang hoạt động tốt nếu không cần thiết.
+Với thay đổi lớn: đọc các file liên quan, nêu kế hoạch ngắn, sửa, kiểm tra, rồi báo cáo đã đổi gì và phần nào chưa kiểm chứng. Lỗi nhỏ, rõ ràng thì sửa thẳng.
 
 Không tự thêm framework, dependency, build system hoặc lớp kiến trúc mới nếu chúng không giải quyết một yêu cầu cụ thể.
-
-Không tự phát triển các tính năng chưa được yêu cầu.
 
 Không âm thầm thay đổi hành vi đang có, tên gọi, định dạng file, setting hoặc yêu cầu tương thích.
 
@@ -116,8 +105,8 @@ Không âm thầm thay đổi hành vi đang có, tên gọi, định dạng fil
 
 ### Thay đổi có phạm vi hẹp
 
-- Không "tiện tay" cải thiện code, comment hoặc định dạng xung quanh chỗ cần sửa.
-- Gặp code chết hoặc vấn đề không liên quan: chỉ báo lại, không tự xóa hoặc sửa.
+- Chỉ làm việc được yêu cầu. Không "tiện tay" cải thiện, viết lại hoặc thêm tính năng quanh chỗ cần sửa.
+- Thấy việc khác đáng làm (code chết, lỗi không liên quan): ghi ra ở cuối báo cáo, đừng tự làm.
 - Dọn những thứ thừa do chính thay đổi của mình tạo ra (import, biến, hàm không còn dùng). Không dọn thứ có sẵn từ trước.
 - Mỗi dòng thay đổi phải lần ra được yêu cầu của người dùng.
 
@@ -154,8 +143,6 @@ Hạn chế:
 
 Nếu module hiện tại đã có style riêng thì tuân theo style đó, kể cả khi bạn sẽ làm khác, trừ khi có lý do rõ ràng và nêu lý do đó.
 
-Viết xong mà thấy có thể ngắn gọn hơn nhiều thì viết lại phần vừa viết. Quy tắc này không áp dụng cho code đang hoạt động có sẵn.
-
 ## Quy tắc giao diện
 
 Các plugin VGD có thể sử dụng `UI::HtmlDialog`.
@@ -170,16 +157,11 @@ Khi chỉnh giao diện:
 
 ## Kiểm thử và xác minh
 
-Hiện tại chưa mặc định có một framework test chung cho toàn repository.
+Không có framework test chung; mỗi plugin có lệnh kiểm tra riêng, xem `CLAUDE.md` của plugin.
 
-Với mỗi thay đổi, dùng phương pháp kiểm tra mạnh nhất có thể cho module đó.
-
-Có thể bao gồm:
-- kiểm tra cú pháp Ruby;
-- unit test tự động;
-- static check;
-- script test riêng;
-- kiểm tra thủ công trực tiếp trong SketchUp.
+- Chạy test của phần vừa sửa một lần. Cuối cùng chạy cả bộ test của plugin một lần.
+- Không tự đo hiệu năng, so bản cũ với bản mới hay chạy lại test đã đạt, trừ khi được yêu cầu. Test lỗi thì sửa rồi chạy lại test đó.
+- Lỗi khó tái hiện hoặc thay đổi rủi ro (đổi định dạng dữ liệu trong model, dời file của người dùng, tải lại code, đổi loader hay namespace, phát hành): kiểm tra kỹ tới mức cần thiết.
 
 Không được nói rằng thay đổi đã được test trên SketchUp nếu thực tế chưa test trong SketchUp.
 
@@ -196,7 +178,7 @@ Trước khi làm, xác định thế nào là xong và cách kiểm tra:
 - Sửa bug: viết kiểm tra tái hiện lỗi trước, rồi sửa cho đạt. Nếu không khả thi (ví dụ chỉ tái hiện được trong SketchUp thật), nói rõ.
 - Refactor: kiểm tra phải đạt cả trước và sau khi sửa.
 - Kiểm tra là script hoặc test riêng của module, không thêm framework chung (xem "Quy tắc làm việc").
-- Với việc nhiều bước, nêu kế hoạch ngắn, mỗi bước kèm cách kiểm tra: `1. [Bước] → kiểm tra: [cách]`. Lặp cho đến khi đạt.
+- Với việc nhiều bước, nêu kế hoạch ngắn, mỗi bước kèm cách kiểm tra: `1. [Bước] → kiểm tra: [cách]`.
 - Phần chỉ kiểm được trong SketchUp thật thì ghi "chưa xác minh", không coi là đạt.
 
 ## Tài liệu
@@ -248,44 +230,8 @@ Trước các thao tác có tính phá huỷ hoặc phạm vi lớn, phải dừ
 
 Không được:
 - xóa hàng loạt file khi chưa có lý do rõ ràng;
-- ghi đè code cũ đã migrate một cách mù quáng;
 - đổi tên hàng loạt file trong lúc làm một việc không liên quan;
 - chỉnh nhiều plugin không cần thiết;
 - xoá hoặc bỏ các thay đổi hiện có mà không phải do task hiện tại tạo ra.
 
 Nếu phát hiện đang có thay đổi chưa commit, phải bảo toàn chúng trừ khi được yêu cầu rõ ràng.
-
-## Chiến lược migrate code cũ
-
-Các project VGD cũ phải được đưa vào repository từng plugin một.
-
-Với mỗi plugin:
-
-1. Đưa source code vào.
-2. Audit cấu trúc hiện tại.
-3. Xác định dependency.
-4. Thiết lập baseline.
-5. Kiểm tra hành vi hiện tại nếu có thể.
-6. Chỉ dọn dẹp những gì thực sự cần thiết.
-7. Commit một baseline ổn định.
-8. Sau đó mới tiếp tục phát triển.
-
-Không đưa toàn bộ code VGD cũ vào một lần.
-
-## Hành vi của Agent
-
-Khi yêu cầu chưa rõ, phải kiểm tra repository và dùng context hiện có của project trước khi tự suy đoán. Nếu vẫn chưa rõ thì hỏi (xem "Suy nghĩ trước khi viết code").
-
-Với task lớn, ưu tiên quy trình:
-
-```text
-ĐỌC → LẬP KẾ HOẠCH → CHỈNH SỬA → KIỂM TRA → REVIEW
-```
-
-Với lỗi nhỏ, rõ ràng thì không cần tạo quy trình quá phức tạp.
-
-Luôn ưu tiên:
-- bảo toàn hành vi đang hoạt động;
-- giữ repository sạch;
-- giữ cấu trúc dễ hiểu;
-- tránh thay đổi ngoài phạm vi yêu cầu.
