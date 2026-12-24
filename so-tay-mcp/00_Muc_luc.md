@@ -1,7 +1,7 @@
 ---
 ten: Muc luc so tay MCP
 doc_khi: LUON doc dau tien
-file_lien_quan: [CLAUDE.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 03_Bai_hoc.md, 04_Ket_noi_MCP.md, 05_Rut_kinh_nghiem.md, 06_Cach_lam_viec_va_chay_code.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cong_cu.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_API.md]
+file_lien_quan: [CLAUDE.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 03_Bai_hoc.md, 04_Ket_noi_MCP.md, 05_Rut_kinh_nghiem.md, 06_Cach_lam_viec_va_chay_code.md, 07_Ho_so_do_go.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cong_cu.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_API.md]
 ---
 
 # Mục lục bộ sổ tay vẽ SketchUp bằng MCP (cập nhật 24/12/2026)
@@ -40,7 +40,7 @@ file_lien_quan: [CLAUDE.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 03_Bai_hoc.md, 0
 | Nút ZSU, KSU lạ hoặc không thấy | `ZSU/ZSU_Cap_nhat.md`, `KSU/KSU_Cap_nhat.md` Phần A, B |
 | Gọi lệnh Megasu bằng Ruby | `Megasu/Megasu_Cong_cu.md` Phần E mục 3, D13, D14 |
 | Thanh, dầm, Assembly chạy theo đường | `02_Cach_ve.md` mục 11; `Megasu/Megasu_Cong_cu.md` D13, D14 |
-| Hatch mặt cắt theo vật liệu | `SketchUp/SketchUp_Cong_cu.md` D7 |
+| Hatch mặt cắt theo vật liệu; một màu xám cho hồ sơ đồ gỗ | `SketchUp/SketchUp_Cong_cu.md` D7; `07_Ho_so_do_go.md` mục 5 |
 | Cài MCP cho SketchUp, không nối được, lỗi token, uvx, `eval_ruby` | `04_Ket_noi_MCP.md` |
 | Chạy mã Ruby trong SketchUp qua MCP (đơn vị inch, một lần Ctrl+Z) | `04_Ket_noi_MCP.md` mục 5, 6 |
 | Đọc kết quả `eval_ruby`, bắt lỗi, quá hạn, chia việc lớn thành nhiều lượt | `04_Ket_noi_MCP.md` mục 9 |
@@ -48,6 +48,8 @@ file_lien_quan: [CLAUDE.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 03_Bai_hoc.md, 0
 | Dựng, sửa, xuất file .layout bằng Ruby; chọn làm bằng API hay bằng chuột | `LayOut/LayOut_API.md` |
 | LayOut chạy khác tài liệu cũ, hàm Ruby LayOut chưa có | `LayOut/LayOut_Cap_nhat.md` |
 | Nhận việc nhiều bước, làm bộ bản vẽ, diagram lắp ráp | `06_Cach_lam_viec_va_chay_code.md` Phần A; `05_Rut_kinh_nghiem.md` mục 3, 9 |
+| Hồ sơ đồ gỗ (HSDG): trang LayOut từng món, mặt cắt xám, mặt bằng bố trí vật dụng, xuất bộ | `07_Ho_so_do_go.md` |
+| Sửa tiếp file LayOut anh đã chỉnh tay, file giữ model nhúng cũ | `05_Rut_kinh_nghiem.md` mục 10; `06_Cach_lam_viec_va_chay_code.md` mục B5 |
 | Mã mẫu đã chạy thử: sửa model, dựng trang LayOut, xuất PDF nét, kiểm PDF, chép file an toàn | `06_Cach_lam_viec_va_chay_code.md` Phần B |
 | Lỗi đã từng gặp | `05_Rut_kinh_nghiem.md` (bài học chung), `03_Bai_hoc.md` (lỗi theo từng lệnh) |
 | Map vân, hướng vân, chồng khối, sửa thiết bị và dây điện | `05_Rut_kinh_nghiem.md` mục 4, 5, 8 |
@@ -98,6 +100,7 @@ Ghi mỗi lần một dòng; chi tiết từng chỗ sửa xem lịch sử commi
 
 | Ngày | Đổi chi |
 |---|---|
+| 24/12/2026 (lần 2) | Thêm `07_Ho_so_do_go.md`. `05_Rut_kinh_nghiem.md`: sửa tiếp file đã chỉnh tay, phụ kiện liên kết trong diagram, 8 lỗi mới. `06_Cach_lam_viec_va_chay_code.md` B5: thay chữ, model nhúng |
 | 24/12/2026 | Bỏ ngày khỏi tên file, đưa ngày lên tiêu đề. Thêm `06_Cach_lam_viec_va_chay_code.md`. Gộp `05_Rut_kinh_nghiem.md` theo chủ đề, thêm bài học mới. Megasu 1.8.3 tới 1.8.7. Mã tầng sàn F1 tới F4, Zone thay bằng group phòng (`02_Cach_ve.md` mục 33) |
 | 23/12/2026 | Megasu 1.7.7 tới 1.8.2. Chạy `eval_ruby` an toàn (`04_Ket_noi_MCP.md` mục 9) |
 | 22/12/2026 | Megasu 1.7.3 tới 1.7.6. Thêm sổ rút kinh nghiệm anh viết |

@@ -4,7 +4,7 @@ cong_cu: SketchUp desktop (ban goc, khong plugin)
 phien_ban_tham_chieu: SketchUp 2027.0 (27.0.264), Windows - may anh dung 2027
 nguon: help.sketchup.com (toolbars, default-keyboard-shortcuts cap nhat 21/10/2026; procedural-tools; sketchup-copy-along; ghi chu phat hanh 2024-2027); the tra cuu nhanh chinh thuc QRC2026 Windows
 doc_khi: Megasu khong co lenh cho viec can lam; can chuan bi dau vao hoac don, kiem file; can phim tat, phim bo tro, menu, lenh Ruby goc
-file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, SketchUp/SketchUp_Cap_nhat.md, Megasu/Megasu_Cong_cu.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 07_Ho_so_do_go.md, SketchUp/SketchUp_Cap_nhat.md, Megasu/Megasu_Cong_cu.md]
 ---
 
 # SketchUp 2027: công cụ và cách dùng (cập nhật 24/12/2026)
@@ -233,7 +233,7 @@ Từ 2026 trên Windows: chuột phải đầu bảng để ẩn hiện; kéo b�
    2. Đổi tên: `pat.name = "..."`.
    3. Gán cho vật liệu: `material.hatch_pattern = pat`. Group cũng có `hatch_pattern=`.
 4. **Bật hiệu lực:** `model.rendering_options['DefaultSectionFillStyleEnabled']` là ô Override Section Fill by Style; tắt ô ni thì hatch của vật liệu mới hiện.
-5. **Lỗi đã gặp:** tạo vật liệu riêng tên "hatch" là sai quy ước (xem `03_Bai_hoc.md`). Hatch không ra khi xuất PDF bằng API LayOut: xuất từ cửa sổ LayOut. Kinh nghiệm gán hatch: `05_Rut_kinh_nghiem.md` mục 7.
+5. **Lỗi đã gặp:** tạo vật liệu riêng tên "hatch" là sai quy ước (xem `03_Bai_hoc.md`). Hatch không ra khi xuất PDF bằng API LayOut: xuất từ cửa sổ LayOut. Kinh nghiệm gán hatch: `05_Rut_kinh_nghiem.md` mục 7; mặt cắt một màu xám cho hồ sơ đồ gỗ: `07_Ho_so_do_go.md` mục 5.
 
 ---
 

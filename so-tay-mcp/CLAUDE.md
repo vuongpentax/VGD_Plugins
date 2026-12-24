@@ -18,6 +18,7 @@ Bộ file ni hướng dẫn Claude dựng hình trong SketchUp qua MCP, ưu tiê
 12. Chưa nối được SketchUp hoặc sắp chạy mã Ruby: đọc `04_Ket_noi_MCP.md` (cổng 127.0.0.1:9876, token, `eval_ruby`, đơn vị inch, bọc `start_operation`). Không in token ra chat.
 13. Làm trong LayOut: dựng hàng loạt, xuất PDF bằng Ruby API qua SketchUp (`LayOut/LayOut_API.md`); chỉnh trong cửa sổ LayOut bằng chuột theo `LayOut/LayOut_Cong_cu.md` Phần E. Không dùng API ghi vào file đang mở trong LayOut.
 14. Việc nhiều bước, hoặc sắp viết mã dựng model, dàn trang, xuất PDF: đọc `06_Cach_lam_viec_va_chay_code.md` (vòng làm việc, mã mẫu đã chạy thử, lỗi hay gặp).
+15. Làm hồ sơ đồ gỗ (HSDG): đọc thêm `07_Ho_so_do_go.md`. Mặt cắt xám của hồ sơ đồ gỗ gán hatch cho từng group, khác với mặc định gán theo vật liệu.
 
 Cấu trúc:
 - `00_Muc_luc.md`: bảng tra việc và file, công cụ đang có, cách cập nhật bộ sổ tay.
@@ -27,6 +28,7 @@ Cấu trúc:
 - `04_Ket_noi_MCP.md`: cách AI nối vào SketchUp qua MCP, quy tắc khi chạy mã, lỗi kết nối.
 - `05_Rut_kinh_nghiem.md`: bài học chung theo chủ đề, dùng cho mọi dự án.
 - `06_Cach_lam_viec_va_chay_code.md`: cách làm một việc từ đầu tới lúc giao, cách chạy code SketchUp, LayOut, PDF, kèm mã mẫu.
+- `07_Ho_so_do_go.md`: kinh nghiệm riêng của hồ sơ đồ gỗ, có danh sách soát trước khi giao.
 - `Megasu/`: `Megasu_Cong_cu.md` (cách dùng), `Megasu_Bang_lenh.md` (mã lệnh, tab, cần chọn gì của đủ 637 lệnh), `Megasu_Cap_nhat.md` (tên đổi, lịch sử bản).
 - `SketchUp/` (2027): `SketchUp_Cong_cu.md`, `SketchUp_Cap_nhat.md`.
 - `ZSU/` (tủ gỗ công nghiệp, bộ XSU): `ZSU_Cong_cu.md`, `ZSU_Cap_nhat.md`.
