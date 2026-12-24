@@ -1,22 +1,21 @@
 ---
 ten: Cach ve - quy trinh dung va quy cach cac kieu nha
 ap_dung_cho: moi cong cu (lenh ghi kem nguon (MS) Megasu, (SU) SketchUp, (ZSU), (KSU))
-megasu_doi_chieu: 1.8.2 (ten lenh), quy trinh viet tu ban 1.5.6, bo sung lenh moi 1.6.9 toi 1.8.2
-cap_nhat: 2026-12-23
+megasu_doi_chieu: 1.8.7 (ten lenh), quy trinh viet tu ban 1.5.6, bo sung lenh moi 1.6.9 toi 1.8.7
 doc_khi: bat dau dung mot cong trinh hoac mot phan (luoi cot, tuong, cua, san, thang, mai, op, don file); can kich thuoc, quy cach nha o, nha xuong; dung tu go cong nghiep (ZSU), nesting va xuat CNC (KSU)
-file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 03_Bai_hoc.md, Megasu/Megasu_Cong_cu_261221.md, SketchUp/SketchUp_Cong_cu_261221.md, ZSU/ZSU_Cong_cu_261221.md, KSU/KSU_Cong_cu_261221.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megasu_Cong_cu.md, SketchUp/SketchUp_Cong_cu.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cong_cu.md]
 ---
 
-# Cách vẽ: quy trình dựng và quy cách các kiểu nhà
+# Cách vẽ: quy trình dựng và quy cách các kiểu nhà (cập nhật 24/12/2026)
 
 1. **File ni có:**
    1. Phần A: bảng tra 36 việc (mục 2), 11 quy trình dựng (mục 6 tới 16), danh sách kiểm sau khi dựng (mục 17).
    2. Phần B: quy tắc, kích thước dựng theo bộ VTBIM của anh (mục 20 tới 33), mẫu nhà ở, mẫu nhà xưởng.
    3. Phần C: tủ, đồ gỗ công nghiệp bằng ZSU, nesting và xuất CNC bằng KSU (mục 40 tới 45).
-2. **File ni không có:** cách bấm từng lệnh (tra `Megasu/Megasu_Cong_cu_261221.md` hoặc `SketchUp/SketchUp_Cong_cu_261221.md`), quy tắc chung và vòng dựng chuẩn (xem `01_Quy_tac_chung_261221.md`), tên lệnh đã đổi (xem `Megasu/Megasu_Cap_nhat_261221.md`).
+2. **File ni không có:** cách bấm từng lệnh (tra `Megasu/Megasu_Cong_cu.md` hoặc `SketchUp/SketchUp_Cong_cu.md`), quy tắc chung và vòng dựng chuẩn (xem `01_Quy_tac_chung.md`), tên lệnh đã đổi (xem `Megasu/Megasu_Cap_nhat.md`).
 3. **Ký hiệu:** (MS) lệnh Megasu; (SU) lệnh SketchUp; (ZSU), (KSU) nút của bộ XSU; [TL] theo tài liệu (nhật ký Megasu, sổ tay cũ, trang chủ); [SL] suy luận, chưa chạy thử; [CT] đã chạy thử. Thứ tự lệnh trong các quy trình phần lớn là [SL].
 4. **Số mục:** giữ đánh số của sổ tay phối hợp cũ (mục 2, 6 tới 17, 20 tới 33) để các chỗ dẫn chéo không lệch; Phần C đánh từ 40. Mục 1, 3, 4, 5, 18, 19 cũ đã chuyển sang file khác.
-5. **Tên lệnh:** đã đổi sang tên Megasu 1.8.2. Gặp tên lạ thì tra Phần A của `Megasu/Megasu_Cap_nhat_261221.md`.
+5. **Tên lệnh:** đã đổi sang tên Megasu 1.8.7. Gặp tên lạ thì tra Phần A của `Megasu/Megasu_Cap_nhat.md`.
 6. **Nguồn Phần B:** bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (gốc ở thư mục kênh `megasu/nguon-quy-tac-vtbim/`). Sổ tay vẽ anh đưa lên GitHub là file `docs/reference/vtbim/ai_bridge.zip` trong repo VGD_Plugins; các file quy tắc .md trong đó GIỐNG HỆT bản gốc ni (đã so từng file ngày 18/12/2026), nên Phần B đã gồm đủ.
 
 ---
@@ -66,7 +65,7 @@ file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 03_Bai_hoc.md
 
 Ghi chú bảng:
 1. Lệnh nào có trong Megasu là **[TL]** theo nhật ký hoặc sổ tay cũ, trừ Section Box, Auto Group, Color by Height chỉ thấy trên trang chủ (chưa biết tab).
-2. Cột "Lệnh ưu tiên" là theo luật ở `01_Quy_tac_chung_261221.md` mục 1 **[SL]**.
+2. Cột "Lệnh ưu tiên" là theo luật ở `01_Quy_tac_chung.md` mục 1 **[SL]**.
 3. Dòng 14 và 27: không thấy lệnh Megasu nào trong nhật ký cho việc ni; có thể Megasu có mà nhật ký không nhắc **[SL]**.
 4. Dòng 31 tới 36 (thêm 21/12/2026): theo mảng đồ gỗ, xem Phần C mục 40. Tên nút ZSU, KSU là **[TL]** theo xsu.vn; cách dùng **[SL]**.
 
@@ -91,7 +90,7 @@ Ghi chú bảng:
    2. (SU) Tags: tắt các lớp CAD không cần (kích thước, ký hiệu); (SU) Eraser xóa nét rác.
    3. (MS) Weld to Arcs hoặc Simplify Curves nối các nét CAD vụn **[SL]** (lệnh có trong nhật ký, cách dùng cho CAD là suy luận).
    4. (MS) Edges to Walls trên cạnh trục tường; hoặc (MS) Wall vẽ tay.
-   5. (MS) Door, Window, Opening, Place in Wall; bắt điểm trung điểm cạnh đáy tường (1.5.4) **[TL]**.
+   5. (MS) Door, Window, Opening, Place in Wall; bắt điểm trung điểm cạnh đáy tường (1.5.4), bắt điểm dưới chuột kể cả nét CAD trên sàn (1.8.6) **[TL]**.
    6. (MS) Wall Opening cho lỗ tự do: Tab đổi hình, gõ `1200x1400` **[TL]** (sổ tay cũ).
    7. (MS) Window from Face, Door from Face khi đã vẽ sẵn mặt ô cửa hoặc đã khoét ô ở bước 6: bấm vào ô, cửa dựng vừa khít ô (1.7.0) **[TL]**; thứ tự bấm **[SL]**. (MS) Move Opening dời cửa (1.5.4) **[TL]**; (MS) Open Leaf mở cánh.
    8. (SU) Tags: tắt lớp CAD gốc khi xong.
@@ -130,7 +129,7 @@ Ghi chú bảng:
 
 1. Các bước (thứ tự **[SL]**):
    1. (MS) Group from Faces tách mặt cần ốp thành group riêng nếu muốn ốp độc lập (1.2.1) **[TL]**.
-   2. (MS) Build Finish: chọn nhiều mặt, kể cả mặt trong group, Enter xem trước (1.5.1) **[TL]**; kết quả gom vào một group (1.5.3) **[TL]**. Ốp gạch: chọn vật liệu gạch trước, chọn mặt, chạy, đổi cỡ viên và kiểu xếp, dời điểm bắt đầu để bớt viên cắt, Enter 1 lần chốt; ra nhóm "Hoàn thiện sàn", chừa mảng ngạch cửa **[CT 21/12]** (`Megasu/Megasu_Cong_cu_261221.md` D8).
+   2. (MS) Build Finish: chọn nhiều mặt, kể cả mặt trong group, Enter xem trước (1.5.1) **[TL]**; kết quả gom vào một group (1.5.3) **[TL]**. Ốp gạch: chọn vật liệu gạch trước, chọn mặt, chạy, đổi cỡ viên và kiểu xếp, dời điểm bắt đầu để bớt viên cắt, Enter 1 lần chốt; ra nhóm "Hoàn thiện sàn", chừa mảng ngạch cửa **[CT 21/12]** (`Megasu/Megasu_Cong_cu.md` D8).
    3. (MS) Build Finish from Points khi không có mặt, bấm các góc (1.5.2) **[TL]**.
    4. (MS) Facade Tiles, Facade Curtain, Curtain Wall from Faces (tên sau 1.6.5 chưa rõ) cho mặt dựng (sổ tay cũ).
    5. (MS) Replace All Finishes đổi kiểu ốp hàng loạt (sổ tay cũ).
@@ -142,18 +141,18 @@ Ghi chú bảng:
 
 ## 11. Quy trình 6: Phào chỉ, dập hình, cụm lắp ráp
 
-1. Chọn lệnh theo tiết diện (anh chốt 18/12, sửa 21/12/2026): len chân tường, phào chỉ một đối tượng dùng Sweep Along Path (đường nhiều cong, góc thì vẽ path trước); nhiều profile dùng Assembly; Beam chỉ dùng khi vẽ kết cấu nhà. Vật giống nhau làm component (`01_Quy_tac_chung_261221.md` mục 3).
+1. Chọn lệnh theo tiết diện (anh chốt 18/12, sửa 21/12/2026): len chân tường, phào chỉ một đối tượng dùng Sweep Along Path (đường nhiều cong, góc thì vẽ path trước); nhiều profile dùng Assembly; Beam chỉ dùng khi vẽ kết cấu nhà. Vật giống nhau làm component (`01_Quy_tac_chung.md` mục 3).
 2. Các bước (thứ tự **[SL]**, trừ chỗ ghi **[CT]**):
    1. Vẽ đường dẫn: (MS) Polyline hoặc chọn cạnh có sẵn (Normal Line là nét vuông góc, không dùng vẽ đường dẫn).
    1a. Len chân tường, phào một profile: (MS) Sweep Along Path, nút ở tab Tools, nhóm Profile (anh chốt 21/12/2026).
-   1b. Chỉ khi vẽ kết cấu nhà (dầm), thanh chữ nhật, tròn theo đường: (MS) Beam Along Path; đặt đường dẫn ở cao độ MẶT TRÊN thanh vì mặt cắt treo dưới đường **[CT 1.6.8]**. Mỗi cạnh một thanh: (MS) Bars from Edges **[CT 1.6.8]**. Cách gọi: `Megasu/Megasu_Cong_cu_261221.md` D14.
+   1b. Chỉ khi vẽ kết cấu nhà (dầm), thanh chữ nhật, tròn theo đường: (MS) Beam Along Path; đặt đường dẫn ở cao độ MẶT TRÊN thanh vì mặt cắt treo dưới đường **[CT 1.6.8]**. Mỗi cạnh một thanh: (MS) Bars from Edges **[CT 1.6.8]**. Cách gọi: `Megasu/Megasu_Cong_cu.md` D14.
    1c. Nhiều profile theo đường: (MS) Build Along Path, nút ở tab Architecture, nhóm Assembly (id Ruby `assembly_along_path`), profile nằm bên trái chiều đi **[CT 1.6.8]** (D13).
    2. (MS) Profile, Sweep Profile hoặc Profile Along Path chạy tiết diện. Dùng thay cho (SU) Follow Me, vì sửa lại được bằng Edit Profile, Edit Path, Replace All Profiles (sổ tay cũ). Góc gấp giữ nét vát (1.3.5) **[TL]**.
    3. (MS) Pick Profile lấy tiết diện có sẵn (chỉ biết tên từ nhật ký).
    4. (SU) Follow Me chỉ dùng khi tiết diện là hình tự vẽ mà Megasu không nhận **[SL]**.
    5. (MS) Stamp Shape, Stamp Array dập hình; Shift hay Alt bật Group, dùng được cả Depth âm (1.1.9) **[TL]**.
    6. (MS) Assembly đặt cụm từ thư viện (1.3.5) **[TL]**; cụm tự đặt ở hai đầu, các góc, bỏ cụm chồng (1.6.9) **[TL]**.
-   6a. Cụm theo mẫu riêng (lan can, hàng rào): (MS) Create Assembly, Import vật mẫu đang chọn, chỉnh trong cửa sổ 3 tab (1.6.9) **[TL]**; dùng thay bước 7 **[SL]**. Cách bấm: `Megasu/Megasu_Cong_cu_261221.md` khối D12.
+   6a. Cụm theo mẫu riêng (lan can, hàng rào): (MS) Create Assembly, Import vật mẫu đang chọn, chỉnh trong cửa sổ 3 tab (1.6.9) **[TL]**; dùng thay bước 7 **[SL]**. Cách bấm: `Megasu/Megasu_Cong_cu.md` khối D12.
    7. (SU) Make Component khi cụm tự vẽ cần lặp nhiều chỗ **[SL]**. Cụm Megasu: bọc một cấp group trước rồi mới Make Component, kẻo mất tùy chỉnh (anh chốt 18/12/2026).
 3. Ghi chú MCP **[SL]**: khi bảng thư viện mở, nút khác chạy bằng một cú bấm (1.2.7) **[TL]**; chọn đường dẫn trước rồi chọn mẫu.
 
@@ -187,7 +186,7 @@ Ghi chú bảng:
 
 1. Các bước:
    1. (MS) Import 3D hoặc kéo thả file lên thanh công cụ (1.5.0) **[TL]**; giữ đúng chỗ group khi bật Center Origin (1.5.3) **[TL]**.
-   2. (MS) Reduce Model giảm mặt; (MS) Make Proxy thay vật nặng; (MS) Create Cutout cho cây, người dạng ảnh (sổ tay cũ).
+   2. (MS) Optimize Model (cũ: Reduce Model) giảm mặt; (MS) Retopology dựng lại mặt cong lộn xộn thành lưới tứ giác đều (1.8.6) **[TL]**; (MS) Make Proxy thay vật nặng; (MS) Create Cutout cho cây, người dạng ảnh (sổ tay cũ).
    3. (SU) Outliner kiểm tra cấu trúc group sau khi nhập **[SL]**.
    4. (SU) Tags gán vật nhập vào tag riêng để tắt khi dựng **[SL]**.
 2. Ghi chú MCP **[SL]**: Import mở hộp thoại chọn file của Windows; kéo thả hoặc API Ruby `model.import` có thể dễ điều khiển hơn.
@@ -200,7 +199,7 @@ Ghi chú bảng:
    3. (MS) Edit Sun: bấm đặt la bàn, phím mũi tên đặt nắng trái, phải, sau, trước camera (1.2.1) **[TL]**; thanh trượt North Angle (1.3.2) **[TL]**. (MS) Edit Fog, New Fog (1.3.2) **[TL]**.
    4. (MS) Convert to Scene, Update Camera, Frame Ratio (sổ tay cũ); (SU) Scenes panel chỉnh thuộc tính lưu của scene (tag nào hiện, mặt cắt nào bật) **[SL]**.
    5. (MS) Continuous, Baseline, Automatic Dimension đo kích thước (1.3.4 **[TL]** có tên lệnh).
-   6. (MS) Send Selected to LayOut (sổ tay cũ); hoặc script VGD_Scenes_To_Layout của anh. Dàn trang, kích thước, xuất trong LayOut: `LayOut/LayOut_API_261221.md` (Ruby) và `LayOut/LayOut_Cong_cu_261221.md` (chuột).
+   6. (MS) Send Selected to LayOut (sổ tay cũ); hoặc script VGD_Scenes_To_Layout của anh. Dàn trang, kích thước, xuất trong LayOut: `LayOut/LayOut_API.md` (Ruby) và `LayOut/LayOut_Cong_cu.md` (chuột).
 2. Ghi chú MCP **[SL]**: phím mũi tên của Edit Sun hợp với MCP vì không cần bấm tọa độ.
 
 ## 16. Quy trình 11: Dọn mô hình trước khi giao
@@ -223,7 +222,7 @@ Ghi chú bảng:
    1. Cột thẳng hàng từ móng lên (L2); đếm cột bằng số giao điểm lưới.
    2. Tường khép góc, bao 220, ngăn 110 (T1); khối trắng (T8).
    3. Cửa đúng mã, đúng chiều mở, không đặt cột giữa cửa (C1, C2, L2).
-   4. Sàn đúng cao độ anh cho, dày 120 (T5); sàn WC, ban công hạ 50 (T6).
+   4. Sàn đúng cao độ anh cho, dày 120 (F3); sàn WC, ban công hạ 50 (F4).
    5. Mỗi cấu kiện nằm đúng tag tầng (FL1, FL2...).
 3. **Trước khi giao file:**
    1. Chạy quy trình 11 (mục 16): mặt lật, nét thừa, Quick Purge.
@@ -244,7 +243,7 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
    2. **[ĐỀ XUẤT]** = dùng khi không có yêu cầu khác; báo anh để duyệt.
    3. **(chưa có)** = hỏi anh, không tự đoán.
 2. Thứ tự ưu tiên: yêu cầu của lần giao việc (kể cả ảnh, DWG mẫu) > [DUYỆT] > [ĐỀ XUẤT] > mẫu theo loại nhà (mục 31, 32).
-3. Mã quy tắc giữ nguyên mã gốc (ví dụ C1, W1) để tra chéo với bộ VTBIM. Mã mới thêm theo tiền tố nhánh + số tiếp theo.
+3. Mã quy tắc giữ nguyên mã gốc (ví dụ C1, W1) để tra chéo với bộ VTBIM. Riêng nhánh F đã đổi mã (F1 tới F4, mã gốc ghi trong ngoặc; mục 33). Mã mới thêm theo tiền tố nhánh + số tiếp theo.
 4. Phạm vi: Phần B chỉ ghi quy tắc DỰNG mô hình. Kích thước, chữ, cốt, ký hiệu, tờ bản vẽ là việc lập hồ sơ, ghi riêng (mục 30).
 5. Góp ý mới cùng chủ đề thì sửa thẳng quy tắc cũ, không thêm dòng trùng.
 6. Chỗ hai nguồn lệch nhau: em ghi ở mục 33, chờ anh chốt. Trong lúc chờ, dùng bản có nhãn [DUYỆT].
@@ -256,16 +255,16 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
 3. Dựng từ tầng dưới lên tầng trên. Mỗi cấu kiện thuộc một tầng; tường, cột mặc định cao tới sàn tầng kế trên.
 4. Trong mỗi tầng: lưới → cột → dầm → tường bao → tường ngăn → sàn, sàn hạ → cửa → cầu thang → thiết bị WC → nội thất.
 5. Mái sau cùng, rồi tổng thể sân vườn.
-6. Sau mỗi nhóm việc: chụp màn hình kiểm (mục 17 của file ni và vòng dựng ở `01_Quy_tac_chung_261221.md` mục 4).
+6. Sau mỗi nhóm việc: chụp màn hình kiểm (mục 17 của file ni và vòng dựng ở `01_Quy_tac_chung.md` mục 4).
 
 ## 22. Tầng, cao độ, sàn (nhánh F)
 
-1. **T7 Tên tầng [DUYỆT]:** tầng ±0.000 = FL1, rồi FL2, FL3… tới mái. Cốt sân = GROUND FLOOR.
-2. **S4 Cao độ tầng nhà ở [DUYỆT]:**
+1. **F1 Tên tầng (gốc T7) [DUYỆT]:** tầng ±0.000 = FL1, rồi FL2, FL3… tới mái. Cốt sân = GROUND FLOOR.
+2. **F2 Cao độ tầng nhà ở (gốc S4) [DUYỆT]:**
    1. ±0.000 = mặt sàn hoàn thiện FL1. Sân −450.
    2. **ĐÃ CHỐT 18/12/2026 (lời anh):** cao độ tầng mỗi công trình mỗi khác, nên TRƯỚC KHI DỰNG mỗi công trình phải hỏi anh cao từng tầng. Không tự lấy số mặc định. Con số 3900/3300 trong các ví dụ chỉ để minh họa cách tính.
-3. **T5 Sàn dày [DUYỆT]:** 120, trừ khi anh chỉ định khác.
-4. **T6 Hạ sàn [DUYỆT]:** WC, ban công, lô gia, hiên, sân phơi hạ 50 so với sàn tầng; sàn 3D hạ theo.
+3. **F3 Sàn dày (gốc T5) [DUYỆT]:** 120, trừ khi anh chỉ định khác.
+4. **F4 Hạ sàn (gốc T6) [DUYỆT]:** WC, ban công, lô gia, hiên, sân phơi hạ 50 so với sàn tầng; sàn 3D hạ theo.
 5. Cách dựng trong SketchUp **[SL]**:
    1. Mỗi tầng một tag (FL1, FL2…) hoặc group tầng, đặt đúng cao độ.
    2. Sàn: (MS) Floor, dày 120.
@@ -307,7 +306,7 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
    2. Cửa phòng: gỗ 900 × 2200. Cửa WC: nhôm kính mờ 800 × 2200.
    3. Cửa sổ rộng 1200–1600.
    4. Cửa đi 1 cánh rộng tối đa 1200; rộng hơn thì 2 cánh.
-3. **C3 Bậu cửa sổ [ĐỀ XUẤT]:** cửa sổ thường bậu cao 900; cửa sổ WC 600 × 600, bậu cao 1600 (từ mẫu nhà ở).
+3. **C3 Bậu cửa sổ [ĐỀ XUẤT]:** cửa sổ thường bậu cao 900; cửa sổ WC 600 × 600, bậu cao 1600 (từ mẫu nhà ở). Megasu 1.8.6 trở lên chỉnh Sill (cao bậu) từng cửa trong Entity Info **[TL]**.
 4. **C12 Vị trí cửa phòng, WC [DUYỆT]:** mép ô cửa cách tường vuông góc gần nhất 100.
 5. **C10 Không đè cột [DUYỆT]:** mép khuôn cửa cách mép cột ≥ 100. Cửa sát góc có cột thì dời ra.
 6. Luật đặt **[DUYỆT]**: cửa luôn thuộc một tường, tâm cửa nằm trên trục tường; không đặt cửa trùm qua chỗ giao tường.
@@ -338,15 +337,16 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
    2. Dọc một tường dài, từ phía cửa vô: lavabo bàn đá 800 → bệ xí 900 → khu tắm khoảng 1000.
    3. Vách kính chừa lối vô 600 (tối thiểu 550) sát tường bên kia. Vòi sen ở tường cuối, áp sát tường.
    4. Thiết bị đặt sát MẶT TRONG tường, không ăn vào tường.
-   5. Sàn hạ 50 (T6). Cửa theo C1, C12.
+   5. Sàn hạ 50 (F4). Cửa theo C1, C12.
 3. Cách dựng **[SL]**: thiết bị là component (thư viện hoặc (MS) Assembly nếu có mẫu WC); đặt bằng (MS) Move bắt mặt trong tường.
 
-## 28. Phòng (Zone, nhánh Z) và nội thất (nhánh I)
+## 28. Phòng (group phòng, nhánh Z) và nội thất (nhánh I)
 
-1. **Z1 Mỗi phòng một vùng, đúng tên [ĐỀ XUẤT]:**
-   1. Mọi không gian có vùng: phòng, WC, sảnh, hành lang, thang, ban công, lô gia, hiên, sân phơi.
-   2. Đặt đúng tên và loại, vì hạ sàn (T6), lát, trần, rải đèn, triển khai WC đều dựa vào loại phòng.
-   3. Trong SketchUp **[SL]**: Megasu chưa thấy lệnh Zone trong nhật ký. Tạm thời dựng mặt sàn phòng thành group đặt tên phòng (ví dụ "WC_FL2_01"), tag Phòng; diện tích đọc bằng (MS) Area by Points hoặc Entity Info.
+1. **Z1 Mỗi phòng một group, đúng tên [ĐỀ XUẤT]:**
+   1. Mọi không gian có group phòng: phòng, WC, sảnh, hành lang, thang, ban công, lô gia, hiên, sân phơi.
+   2. Đặt đúng tên và loại, vì hạ sàn (F4), lát, trần, rải đèn, triển khai WC đều dựa vào loại phòng.
+   3. Không dùng Zone: Megasu tới 1.8.7 chưa thấy lệnh Zone, SketchUp cũng không có. Bộ VTBIM gốc gọi là Zone; trong sổ ni đọc là group phòng.
+   4. Cách dựng **[SL]**: chọn mặt sàn phòng, (MS) Make Group; đặt tên group theo mẫu Loại_Tầng_Số (ví dụ "WC_FL2_01"); gán tag Phòng. Diện tích đọc bằng (MS) Area by Points hoặc Entity Info.
 2. **I1 Phòng ngủ [DUYỆT]:**
    1. Phòng ngủ cơ bản 3000 × 4000.
    2. Giường 1600 × 2000 + 2 tab đầu giường 500 × 500.
@@ -373,13 +373,13 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
 
 ## 31. Mẫu nhà ở [ĐỀ XUẤT]
 
-1. Cao tầng: hỏi anh mỗi công trình (mục 22, S4).
+1. Cao tầng: hỏi anh mỗi công trình (mục 22, F2).
 2. Tường bao 220, tường ngăn 110, tường WC 110.
 3. Lưới trục bước 3300–4500, nhịp 3600–5000; cột 220 × 220 tại giao trục; dầm 220 × 300 (L4).
 4. Sàn 120 (nhà phố); sàn WC thấp hơn 50.
 5. Cửa chính ≥ 2400 hai cánh mở vào; cửa phòng ngủ 900 mở vào phòng; cửa WC 800 mở vào WC.
 6. Cửa sổ 1200–1600, bậu 900; cửa sổ WC 600 × 600, bậu 1600.
-7. Mọi phòng có vùng đặt tên (Z1).
+7. Mọi phòng có group phòng đặt tên (Z1).
 
 ## 32. Mẫu nhà công nghiệp, nhà xưởng [ĐỀ XUẤT]
 
@@ -394,24 +394,24 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
 
 ## 33. Chỗ lệch giữa các nguồn
 
-1. **Cao tầng:** ĐÃ CHỐT 18/12/2026, không dùng số cố định; hỏi anh cao từng tầng trước khi dựng mỗi công trình (mục 22, S4).
+1. **Cao tầng:** ĐÃ CHỐT 18/12/2026, không dùng số cố định; hỏi anh cao từng tầng trước khi dựng mỗi công trình (mục 22, F2).
 2. **Dầm:** ĐÃ CHỐT 15/12/2026, dựng dầm luôn lúc dựng mô hình (L4, mục 23).
-3. **Mã trùng:** tiền tố T dùng cho cả tường (T1, T2, T3, T8) lẫn tầng sàn (T5, T6, T7), và S4 nằm trong nhánh F. Em giữ mã gốc để tra chéo; nếu anh muốn đổi mã cho sạch (F1, F2…) thì em đổi.
-4. **Zone:** Megasu chưa thấy lệnh Zone; em dùng group đặt tên phòng thay tạm (mục 28).
+3. **Mã trùng:** ĐÃ ĐỔI 23/12/2026 (anh chốt). Tầng sàn sang nhánh F: F1 tên tầng (gốc T7), F2 cao độ (gốc S4), F3 sàn dày (gốc T5), F4 hạ sàn (gốc T6). Tiền tố T chỉ còn cho tường (T1, T2, T3, T8).
+4. **Zone:** ĐÃ SỬA 23/12/2026, bỏ Zone, mỗi phòng là một group đặt tên, tag Phòng (mục 28, Z1).
 5. **Lệnh VTBIM:** file mac_dinh.md gọi các lệnh MCP riêng của VTBIM (create_walls, place_opening, layout_wc, auto_grid, docset_build…). Em chỉ lấy phần quy tắc; cách làm trong SketchUp đổi sang lệnh Megasu như các mục trên, đánh dấu [SL] vì chưa chạy thử.
 
 ---
 
 # PHẦN C. NỘI THẤT GỖ CÔNG NGHIỆP VÀ CẮT CNC (ZSU, KSU)
 
-Thêm ngày 21/12/2026. Anh nói 21/12/2026: ZSU để vẽ nội thất đồ gỗ công nghiệp, KSU để nesting CNC. Ký hiệu nguồn lệnh thêm (ZSU), (KSU). Cách bấm từng nút: `ZSU/ZSU_Cong_cu_261221.md`, `KSU/KSU_Cong_cu_261221.md`. Trang xsu.vn không có hướng dẫn từng nút, nên MỌI thứ tự trong phần ni là [SL], chưa chạy thử.
+Thêm ngày 21/12/2026. Anh nói 21/12/2026: ZSU để vẽ nội thất đồ gỗ công nghiệp, KSU để nesting CNC. Ký hiệu nguồn lệnh thêm (ZSU), (KSU). Cách bấm từng nút: `ZSU/ZSU_Cong_cu.md`, `KSU/KSU_Cong_cu.md`. Trang xsu.vn không có hướng dẫn từng nút, nên MỌI thứ tự trong phần ni là [SL], chưa chạy thử.
 
 ## 40. Chọn công cụ trong mảng đồ gỗ [DUYỆT, anh chốt 21/12/2026]
 
 1. Tủ, kệ, ván gỗ công nghiệp: (ZSU) trước. Megasu không có lệnh ván, cánh, ngăn kéo, bản lề, liên kết, dán cạnh, khử dao.
 2. Phòng, tường, trần, khối phác bao ngoài tủ, đồ trang trí không phải ván: (MS) như Phần A.
 3. Từ model tủ tới file máy CNC: chỉ (KSU).
-4. Việc trùng (co kéo, bo góc, uốn cong, khoét): với ván ZSU thì dùng nút ZSU để giữ dữ liệu gia công; bảng đối chiếu ở `ZSU/ZSU_Cong_cu_261221.md` Phần E1.
+4. Việc trùng (co kéo, bo góc, uốn cong, khoét): với ván ZSU thì dùng nút ZSU để giữ dữ liệu gia công; bảng đối chiếu ở `ZSU/ZSU_Cong_cu.md` Phần E1.
 5. Không sửa ván ZSU bằng Push Pull, Scale, Explode, Solid Tools hay Ruby: dữ liệu gia công có thể mất (giống đối tượng tham số Megasu) [SL].
 
 ## 41. Hỏi anh trước khi dựng tủ

@@ -2,15 +2,14 @@
 ten: ZSU - cong cu
 cong_cu: ZSU (bo XSU, xsu.vn)
 phien_ban_tham_chieu: 4.9.9 (30/10/2026)
-cap_nhat: 2026-12-21
 doc_khi: dung tu, ke, do go cong nghiep (van, canh, ngan keo, ban le, lien ket, dan canh, khu dao); can biet lenh ZSU lam gi, chon gi truoc, phim nao
-file_lien_quan: [00_Muc_luc_261221.md, 01_Quy_tac_chung_261221.md, 02_Cach_ve_261221.md, ZSU/ZSU_Cap_nhat_261221.md, KSU/KSU_Cong_cu_261221.md, Megasu/Megasu_Cong_cu_261221.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, ZSU/ZSU_Cap_nhat.md, KSU/KSU_Cong_cu.md, Megasu/Megasu_Cong_cu.md]
 ---
 
-# ZSU: công cụ và cách dùng
+# ZSU: công cụ và cách dùng (cập nhật 21/12/2026)
 
 1. **File ni để làm chi:** tra tên đúng của 20 nút ZSU, nút làm gì, cần chọn gì trước, chế độ và phím đã biết, chỗ trùng việc với Megasu.
-2. **Không có ở đây:** quy trình dựng cả cái tủ và đưa sang cắt CNC (xem `02_Cach_ve_261221.md` Phần C, mục 40 tới 45), lịch sử từng bản (xem `ZSU/ZSU_Cap_nhat_261221.md`), nesting, in tem, xuất file máy (xem `KSU/KSU_Cong_cu_261221.md`).
+2. **Không có ở đây:** quy trình dựng cả cái tủ và đưa sang cắt CNC (xem `02_Cach_ve.md` Phần C, mục 40 tới 45), lịch sử từng bản (xem `ZSU/ZSU_Cap_nhat.md`), nesting, in tem, xuất file máy (xem `KSU/KSU_Cong_cu.md`).
 3. **Nguồn:** trang chủ https://xsu.vn/ (danh sách 20 nút, bản, máy hỗ trợ), trang Hướng dẫn https://xsu.vn/huong-dan/ (CHỈ có mục cài đặt, kích hoạt chung; KHÔNG có hướng dẫn từng nút), trang Cập nhật https://xsu.vn/cap-nhat/ (nhật ký ZSU 4.0.0 tới 4.9.9 và danh sách yêu cầu). Đọc bằng trình duyệt ngày 21/12/2026. Mọi chức năng, phím trong file ni suy ra từ nhật ký cập nhật, diễn giải bằng lời mình.
 4. **Nhãn xác minh** (cùng nghĩa với file Megasu):
    1. **[CT]** đã chạy thử trên máy thật. Hiện CHƯA có lệnh ZSU nào được chạy thử.
@@ -169,5 +168,5 @@ Khuôn: **Đầu vào** · **Các bước [SL]** · **Kiểm** · **Lỗi hay g�
 
 ### E3. Rủi ro
 1. Nhật ký là nguồn duy nhất; vị trí nút, bảng thông số thật có thể khác. Chạy thử trên file nháp trước.
-2. ZSU ra bản dày (khoảng 100 bản từ 27/04 tới 30/10/2026); danh sách yêu cầu trên trang còn nhiều mục đang làm (xem `ZSU/ZSU_Cap_nhat_261221.md` Phần B).
+2. ZSU ra bản dày (khoảng 100 bản từ 27/04 tới 30/10/2026); danh sách yêu cầu trên trang còn nhiều mục đang làm (xem `ZSU/ZSU_Cap_nhat.md` Phần B).
 3. Dữ liệu ZSU cần cho KSU: không explode, không đổi tên group ván bừa; đổi tên bằng Đổi tên của KSU [SL].

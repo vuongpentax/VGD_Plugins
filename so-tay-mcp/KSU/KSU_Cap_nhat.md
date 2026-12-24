@@ -2,17 +2,16 @@
 ten: KSU - lich su cap nhat
 cong_cu: KSU (bo XSU, xsu.vn)
 phien_ban_moi_nhat: 2.9.9 (12/12/2026)
-cap_nhat: 2026-12-21
 doc_khi: khong thay nut, che do KSU nhu so tay ghi; KSU vua ra ban moi; can biet tinh nang co tu ban nao
-file_lien_quan: [00_Muc_luc_261221.md, KSU/KSU_Cong_cu_261221.md, ZSU/ZSU_Cap_nhat_261221.md]
+file_lien_quan: [00_Muc_luc.md, KSU/KSU_Cong_cu.md, ZSU/ZSU_Cap_nhat.md]
 ---
 
-# KSU: lịch sử cập nhật (1.0.0 tới 2.9.9)
+# KSU: lịch sử cập nhật (1.0.0 tới 2.9.9) (cập nhật 21/12/2026)
 
 1. **Nguồn:** trang https://xsu.vn/cap-nhat/ (thẻ KSU), đọc bằng trình duyệt ngày 21/12/2026. Trang ghi từ 1.0.0 (01/06/2026) tới 2.9.9 (12/12/2026), khoảng 170 bản.
-2. **Cách ghi:** diễn giải bằng lời mình. Bản 2.8.0 tới 2.9.9 ghi từng bản (Phần D); bản cũ hơn gom theo mốc (Phần C). Chi tiết theo nút đã đưa vào `KSU/KSU_Cong_cu_261221.md`.
+2. **Cách ghi:** diễn giải bằng lời mình. Bản 2.8.0 tới 2.9.9 ghi từng bản (Phần D); bản cũ hơn gom theo mốc (Phần C). Chi tiết theo nút đã đưa vào `KSU/KSU_Cong_cu.md`.
 3. **Ký hiệu:** [Mới], [Cải tiến], [Đổi], [Sửa]; "Ý nghĩa" là nhận xét của mình.
-4. **Cập nhật tiếp:** bản mới thêm lên ĐẦU Phần D; tên đổi thêm lên đầu Phần A và sửa `KSU/KSU_Cong_cu_261221.md`. Chưa có routine theo dõi.
+4. **Cập nhật tiếp:** bản mới thêm lên ĐẦU Phần D; tên đổi thêm lên đầu Phần A và sửa `KSU/KSU_Cong_cu.md`. Chưa có routine theo dõi.
 
 ---
 

@@ -3,15 +3,14 @@ ten: LayOut - cap nhat
 cong_cu: LayOut (Windows)
 phien_ban_moi_nhat: 2027.0 (cung SketchUp 2027.0, build 27.0.264, 21/10/2026)
 nguon: help.sketchup.com ghi chu phat hanh SketchUp Desktop 2024.0, 2025.0, 2026.0, 2027.0 (phan LayOut va API LayOut); doc ngay 21/12/2026
-cap_nhat: 2026-12-21
 doc_khi: tai lieu cu noi khac voi LayOut tren may anh; nut, phim khong thay hoac chay khac; ma Ruby LayOut loi vi ham chua co o ban cu
-file_lien_quan: [00_Muc_luc_261221.md, LayOut/LayOut_Cong_cu_261221.md, LayOut/LayOut_API_261221.md, SketchUp/SketchUp_Cap_nhat_261221.md]
+file_lien_quan: [00_Muc_luc.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_API.md, SketchUp/SketchUp_Cap_nhat.md]
 ---
 
-# LayOut: những gì mới và thay đổi, 2024 tới 2027
+# LayOut: những gì mới và thay đổi, 2024 tới 2027 (cập nhật 21/12/2026)
 
 1. LayOut ra bản cùng SketchUp; số bản giống nhau. Máy anh dùng **2027.0**.
-2. File ni chỉ ghi phần LayOut; phần SketchUp ở `SketchUp/SketchUp_Cap_nhat_261221.md`.
+2. File ni chỉ ghi phần LayOut; phần SketchUp ở `SketchUp/SketchUp_Cap_nhat.md`.
 3. Nhãn: [TL] theo ghi chú phát hành chính thức (viết lại bằng lời mình).
 
 ## Phần A. Đổi cách làm cần nhớ
@@ -42,7 +41,7 @@ file_lien_quan: [00_Muc_luc_261221.md, LayOut/LayOut_Cong_cu_261221.md, LayOut/L
 ### 2026.0 (7/10/2025)
 1. Công cụ **Trim** (Shift+T), **Extend** (Shift+E) chung một ô; **Fillet** (Shift+F), **Chamfer** (Shift+C) chung một biểu tượng.
 2. Khay, bảng, thanh công cụ trên Windows sắp xếp giống SketchUp: kéo bảng ra, tạo khay mới.
-3. Scrapbook kiến trúc (theo `SketchUp/SketchUp_Cap_nhat_261221.md`).
+3. Scrapbook kiến trúc (theo `SketchUp/SketchUp_Cap_nhat.md`).
 4. API Ruby: `LinearDimension.new` thêm tham số hướng; `LinearDimension#leader_line_visible?`; `Style#text_strikethrough`; thuộc tính riêng (`set_attribute`, `get_attribute`...) cho Document, Entity, Page; lớp `Layout::Dictionary`.
 5. API C: tạo kích thước có hướng; đọc, đặt camera viewport (`LOSketchUpModelGetCamera`, `LOSketchUpModelSetCamera`); thuộc tính riêng.
 

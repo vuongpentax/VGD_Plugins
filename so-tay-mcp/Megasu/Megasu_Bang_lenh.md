@@ -2,22 +2,21 @@
 ten: Megasu - bang lenh theo tab
 cong_cu: Megasu
 nguon: bang lenh Megasu dang cai tren may anh (Megasu::Commands::ENTRIES trong SketchUp 2027, du 637 lenh), luong MCP liet ke ngay 2026-12-21
-cap_nhat: 2026-12-23
 doc_khi: can ma lenh de goi bang Ruby; can biet mot lenh nam o tab nao, can chon gi truoc; tim lenh cho mot viec ma Megasu_Cong_cu chua ghi
-file_lien_quan: [00_Muc_luc_261221.md, Megasu/Megasu_Cong_cu_261221.md, Megasu/Megasu_Cap_nhat_261221.md, 03_Bai_hoc.md]
+file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat.md, 03_Bai_hoc.md]
 ---
 
-# Megasu: bảng đủ 637 lệnh theo tab
+# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 24/12/2026)
 
 1. **File ni để làm chi:** tra **mã lệnh** (để gọi `Megasu::Commands.run(:ma_lenh)`), **tab** chứa nút, **cần chọn gì trước**, **kiểu nút** và công dụng của đủ 637 lệnh Megasu.
 2. **Nguồn [BL]:** bảng lệnh `Megasu::Commands::ENTRIES` của Megasu đang cài trên máy anh (SketchUp 2027), luồng MCP liệt kê ngày 21/12/2026. Tên tiếng Việt và công dụng là chữ hiện trên máy.
 3. **Cột Cần chọn:** loại đối tượng phải chọn trước khi chạy: `any` vật bất kỳ, `instance` group hoặc component, `face` mặt, `edge` cạnh, `two` hai vật, `section` mặt cắt; `photo_scene`, `photo_any`, `split_ok` là giá trị máy ghi, nghĩa (chưa rõ). Để trống: không cần chọn.
 4. **Cột Kiểu:** `tool` là công cụ tương tác (rê chuột, bấm điểm, gõ số): sau khi chạy lấy `t = Megasu::Tool.current`, xong thì `Sketchup.active_model.select_tool(nil)`. Các giá trị khác (`native`, `state`, `render`, `theme`, `slider`, `language`, `snapshots`, `history`, `fintile`, `views`, `tags`) là kiểu nút máy ghi; đoán: `native` là nút gọi lệnh SketchUp, `state` là nút bật tắt [SL]. Để trống: chạy xong ngay.
-5. **Cột Ghi chú:** "lệnh gốc SketchUp" là mã bắt đầu `sk_`, Megasu đặt lệnh có sẵn của SketchUp lên ribbon. "có trong Công cụ": tên suy từ mã (vd `door_from_face` → Door from Face) có trong `Megasu/Megasu_Cong_cu_261221.md`, cách dùng chi tiết xem bên đó.
-6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu_261221.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
-7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu_261221.md` (như D15 Chữ nét đơn), không ghi vào file ni.
+5. **Cột Ghi chú:** "lệnh gốc SketchUp" là mã bắt đầu `sk_`, Megasu đặt lệnh có sẵn của SketchUp lên ribbon. "có trong Công cụ": tên suy từ mã (vd `door_from_face` → Door from Face) có trong `Megasu/Megasu_Cong_cu.md`, cách dùng chi tiết xem bên đó.
+6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
+7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu.md` (như D15 Chữ nét đơn), không ghi vào file ni.
 
-## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.8.2, 21/12 tới 23/12/2026)
+## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.8.7, 21/12 tới 23/12/2026)
 
 Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay, đổi tên một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
 
@@ -35,6 +34,8 @@ Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. M
 | Guide Line | đổi tên từ 2 Point Guide, mã cũ `guide_2_point` | 1.8.0 | chưa xác minh |
 | Guide Rectangle | lệnh mới | 1.8.0 | chưa xác minh |
 | Guide Box | lệnh mới | 1.8.0 | chưa xác minh |
+| Optimize Model | đổi tên từ Reduce Model, mã cũ `reduce_model` | 1.8.6 | chưa xác minh |
+| Retopology | lệnh mới | 1.8.6 | chưa xác minh |
 
 Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay" hay "đã đổi tên". Lệnh đổi tên có thể vẫn giữ mã cũ (Megasu đổi nhãn nút, chưa chắc đổi mã): thử mã cũ trước, lỗi thì liệt kê lại bảng lệnh.
 
@@ -507,7 +508,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 53 | `harden_borders` | Làm cứng viền | any |  | Làm cứng mọi cạnh mềm giữa hai vật liệu khác nhau ở mọi cấp lồng, để nguyên các cạnh khác. |  |
 | 54 | `project` | Chiếu | any |  | Chiếu vùng chọn theo ba chế độ: Lên mặt phẳng chép vùng chọn lên mặt phẳng của mặt được bấm hay của 3 điểm, Lên bề mặt in cạnh lên mặt hay group được bấm, Thành 2D vẽ nét phẳng nhìn từ một hướng nhìn chuẩn. |  |
 | 55 | `flatten` | Ép phẳng | any |  | Ép phẳng vùng chọn về giá trị X, Y hay Z của điểm được bấm hay số gõ vào, rồi dựng lại mặt. |  |
-| 56 | `reduce_model` | Giảm lưới model |  |  | Giảm lưới các vật đã chọn trong khung xem trước 3D, mỗi vật một mức giảm. | có trong Công cụ |
+| 56 | `reduce_model` | Giảm lưới model |  |  | Giảm lưới các vật đã chọn trong khung xem trước 3D, mỗi vật một mức giảm. | có trong Công cụ; đã đổi tên thành Optimize Model (1.8.6) |
 | 57 | `subdivide_mesh` | Chia nhỏ lưới | instance |  | Chia nhỏ lưới tứ giác của các group đã chọn thành mặt cong mịn có nếp gấp sắc, xem trước rồi nhấn Enter. Cấp vẫn sửa được trong Entity Info, đặt Làm mịn là Tắt để hiện lồng điều khiển rồi sửa. | có trong Công cụ |
 | 58 | `symmetry` | Đối xứng lưới | instance | tool | Giữ một nửa group hay component đã chọn rồi lật gương qua mặt phẳng X, Y hay Z, hàn đường nối. Kéo mặt phẳng hay gõ độ lệch để dời; trục, độ lệch, cắt và hàn vẫn sửa được trong Entity Info, đặt Đối xứng là Tắt để hiện nửa gốc rồi sửa. | có trong Công cụ |
 | 59 | `check_solid` | Kiểm tra solid |  |  | Kiểm tra vì sao các group đã chọn không phải solid, đánh số từng lỗi trên khung nhìn theo màu của loại lỗi. Bấm một số để sửa lỗi đó, hay để phóng tới chỗ lỗi khi không tự sửa được. Nhấn Enter để sửa tất cả. |  |
