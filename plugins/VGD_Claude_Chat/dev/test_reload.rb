@@ -1,0 +1,142 @@
+# encoding: UTF-8
+# Kiểm tra mục menu "Tải lại code": không nhân đôi giao diện, lỗi file thì giữ bản đang chạy.
+#   ruby dev/test_reload.rb         (chạy từ plugins/VGD_Claude_Chat, trên Windows)
+# Chép mã vào thư mục tạm, đổi tên module VGD thành ReloadBox và dùng SketchUp giả,
+# nên chạy được cả bằng Ruby thường lẫn trong SketchUp mà không đụng plugin đang mở.
+require 'tmpdir'
+require 'fileutils'
+
+module ReloadBox
+  FAKE = { menus: [], bars: [], messages: [], observers: 0, loaded: [] }
+
+  module UI
+    class Menu
+      attr_reader :name, :items
+
+      def initialize(name)
+        @name = name
+        @items = []
+        FAKE[:menus] << self
+      end
+
+      def add_submenu(name)
+        Menu.new(name).tap { |menu| @items << menu }
+      end
+
+      def add_item(item, &block)
+        @items << (block ? [item, block] : item)
+      end
+    end
+
+    class Command
+      attr_accessor :tooltip, :small_icon, :large_icon
+
+      def initialize(_name, &block)
+        @block = block
+      end
+    end
+
+    class Toolbar
+      def initialize(name)
+        FAKE[:bars] << name
+      end
+
+      def add_item(_item); end
+
+      def restore; end
+    end
+
+    def self.menu(name)
+      Menu.new(name)
+    end
+
+    def self.messagebox(text)
+      FAKE[:messages] << text
+    end
+  end
+
+  module Sketchup
+    class AppObserver; end
+
+    def self.add_observer(_observer)
+      FAKE[:observers] += 1
+    end
+
+    def self.active_model
+      nil
+    end
+  end
+
+  module ClaudeChat
+    def self.file_loaded?(file)
+      FAKE[:loaded].include?(file)
+    end
+
+    def self.file_loaded(file)
+      FAKE[:loaded] << file
+    end
+  end
+
+  @fails = []
+
+  def self.check(name, ok)
+    puts "#{ok ? 'OK  ' : 'FAIL'} #{name}"
+    @fails << name unless ok
+  end
+
+  def self.copy_code(folder)
+    source = [File.join(__dir__, '..', 'runtime'), File.join(__dir__, '..', 'src')].find { |f| File.directory?(f) }
+    FileUtils.cp_r(File.join(source, 'vgd_claude_chat'), folder)
+    Dir[File.join(folder, 'vgd_claude_chat', '*.rb')].each do |file|
+      code = File.read(file, encoding: 'UTF-8').gsub(/^module VGD$/, 'module ReloadBox').gsub('::VGD.menu', '::ReloadBox.menu')
+      File.write(file, code.gsub('::UI.menu', 'UI.menu'))
+    end
+  end
+
+  def self.reload
+    FAKE[:menus].flat_map(&:items).grep(Array).find { |name, _| name == 'Tải lại code' }[1].call
+    FAKE[:messages].last
+  end
+
+  def self.edit(file)
+    old = File.read(file, encoding: 'UTF-8')
+    File.write(file, yield(old))
+    message = reload
+    File.write(file, old)
+    message
+  end
+
+  def self.run
+    folder = Dir.mktmpdir
+    copy_code(folder)
+    code = File.join(folder, 'vgd_claude_chat')
+    load File.join(code, 'main.rb')
+    before = FAKE.values_at(:menus, :bars).map(&:size) + [FAKE[:observers]]
+    check 'khởi động tạo một toolbar, một bộ theo dõi', before[1..2] == [1, 1]
+
+    first = ClaudeChat.chat
+    check 'tải lại báo đúng số phiên bản mới',
+          edit(File.join(code, 'version.rb')) { |t| t.sub(/'\d[^']*'/, "'9.9.9'") } == 'Đã tải lại VGD Claude Chat 9.9.9.'
+    check 'khung chat được tạo mới từ mã mới', !ClaudeChat.chat.equal?(first)
+    check 'không thêm menu, toolbar, bộ theo dõi', FAKE.values_at(:menus, :bars).map(&:size) + [FAKE[:observers]] == before
+
+    first = ClaudeChat.chat
+    message = edit(File.join(code, 'chat.rb')) { |t| "#{t}\nend end" }
+    check 'sai cú pháp thì giữ bản đang chạy', message.start_with?('Tải lại thất bại:') && message.end_with?('Bản đang chạy được giữ nguyên.')
+    check 'bản đang chạy còn nguyên', ClaudeChat.chat.equal?(first)
+
+    message = edit(File.join(code, 'chat.rb')) { |t| "#{t}\nraise 'hỏng'" }
+    check 'lỗi lúc nạp thì khuyên mở lại SketchUp', message.include?('hỏng') && message.end_with?('Hãy mở lại SketchUp nếu giao diện báo lỗi.')
+
+    reload
+    ClaudeChat.chat.instance_variable_set(:@turn, Object.new)
+    check 'đang trả lời thì không tải lại', reload.end_with?('Hãy chờ xong rồi tải lại code.')
+    @fails
+  ensure
+    FileUtils.rm_rf(folder)
+  end
+end
+
+fails = ReloadBox.run
+puts fails.empty? ? 'TẤT CẢ ĐẠT' : "CÓ #{fails.size} LỖI"
+exit(fails.empty? ? 0 : 1) unless defined?(::Sketchup)

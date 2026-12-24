@@ -14,6 +14,7 @@ const DIALOGS = [
   'plugins/VGD_BIM/runtime/vgd_bim/html/rename.html',
   'plugins/VGD_Cabinet_Draw/runtime/vgd_cabinet_draw/dialog.html',
   'plugins/VGD_Center/vgd_center/dialog.html',
+  'plugins/VGD_Claude_Chat/runtime/vgd_claude_chat/ui/index.html',
   'plugins/VGD_Dim/runtime/vgd_dim/dialog.html',
   'plugins/VGD_Render/runtime/vgd_render/ui/dialog.html',
   'plugins/VGD_Image_Importer/runtime/vgd_image_importer/dialog.html',

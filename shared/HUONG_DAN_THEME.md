@@ -58,11 +58,12 @@ Kit đã cung cấp sẵn: `color-scheme`, font Manrope (bundle sẵn, không c�
 
 ## 4. Hiện trạng các plugin
 
-Mọi plugin có giao diện đều dùng bộ theme chung (`vgd-theme.css`, `vgd-controls.css`, `vgd-theme.js`; 13 bản sao do `tools/sync_vgd_theme.py` chép) và `<body class="vgd-ui">`.
+Mọi plugin có giao diện đều dùng bộ theme chung (`vgd-theme.css`, `vgd-controls.css`, `vgd-theme.js`; 14 bản sao do `tools/sync_vgd_theme.py` chép) và `<body class="vgd-ui">`.
 
 | Plugin | File dialog | Key lưu theme |
 |---|---|---|
 | VGD Dim | `runtime/vgd_dim/dialog.html` | `vgd.dim.theme` |
+| VGD Claude Chat | `runtime/vgd_claude_chat/ui/index.html` | `vgd.claude_chat.theme` |
 | VGD Cabinet | `runtime/vgd_cabinet/VGD_Cabinet_UI.html` (nhúng bằng `ui_renderer.rb`) | `vgd_cabinet_theme` |
 | VGD Cabinet Draw | `runtime/vgd_cabinet_draw/dialog.html` | `vgd.cabinet_draw.theme` |
 | VGD Center | `vgd_center/dialog.html` | `vgd-center-theme` |
