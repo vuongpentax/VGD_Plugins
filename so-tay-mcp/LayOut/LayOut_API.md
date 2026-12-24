@@ -4,7 +4,7 @@ cong_cu: LayOut Ruby API (module Layout trong SketchUp), LayOut C API (SketchUp 
 phien_ban_tham_chieu: SketchUp/LayOut 2027.0
 nguon: ruby.sketchup.com (file.LayOut, Layout, Layout::Document, Layout::SketchUpModel, Layout::LinearDimension, Layout::Table, Sketchup.send_to_layout); extensions.sketchup.com/developers/layout_c_api; blog.sketchup.com (ABC's of LayOut's C API); ghi chu phat hanh 2024.0 toi 2027.0; doc ngay 21/12/2026
 doc_khi: can tao, sua, xuat file .layout hang loat; quyet dinh lam bang API hay bang chuot; viet ma Ruby chay qua MCP (eval_ruby) de dung trang LayOut
-file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 04_Ket_noi_MCP.md, 06_Cach_lam_viec_va_chay_code.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_Cap_nhat.md]
+file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 04_Ket_noi_MCP.md, 06_Cach_lam_viec_va_chay_code.md, 07_Ho_so_do_go.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_Cap_nhat.md]
 ---
 
 # LayOut: API có gì, làm được gì, khi nào dùng thay chuột (cập nhật 24/12/2026)
@@ -54,7 +54,7 @@ Nhãn: [TL] theo trang chính thức; [CT] đã chạy trên máy anh; [SL] suy 
    6. Kiểm, đặt lại phần bị chỉnh trong LayOut (từ 2020.1): `camera_modified?` / `reset_camera`, `effects_modified?` / `reset_effects`, `layers_modified?` / `reset_layers`, `style_modified?` / `reset_style`.
    7. `model_to_paper_point(Point3d)`: đổi điểm trong model ra điểm trên giấy (dùng để đặt kích thước, nhãn đúng chỗ) [CT].
 6. **Kích thước, bảng:**
-   1. `LinearDimension.new(điểm_đầu, điểm_cuối, khoảng_cách)`; từ 2026.0 thêm tham số hướng (`DIMENSION_LINE_ALIGNED`, `..._VERTICAL`, `..._HORIZONTAL`). `connect(ConnectionPoint, ConnectionPoint)` gắn hai đầu vào đối tượng để tự cập nhật. Trang chỉ có ví dụ gắn vào `Rectangle`; gắn vào viewport model (chưa rõ).
+   1. `LinearDimension.new(điểm_đầu, điểm_cuối, khoảng_cách)`; từ 2026.0 thêm tham số hướng (`DIMENSION_LINE_ALIGNED`, `..._VERTICAL`, `..._HORIZONTAL`). `connect(ConnectionPoint, ConnectionPoint)` gắn hai đầu vào đối tượng để tự cập nhật. Trang chỉ có ví dụ gắn vào `Rectangle`; gắn vào viewport model (chưa rõ). Đặt kích thước đúng tỉ lệ hình, tìm chữ tự động, nền trắng cho chữ [CT]: `07_Ho_so_do_go.md` mục 6.
    2. `Table.new(Bounds2d, số_hàng, số_cột)`; `table[hàng, cột].data = FormattedText`; `merge(...)`; `size_to_fit` co hàng, cột vừa chữ [Mới 2027].
 
 ## 3. LayOut C API [TL]

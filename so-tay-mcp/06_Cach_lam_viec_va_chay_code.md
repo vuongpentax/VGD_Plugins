@@ -3,7 +3,7 @@ ten: Cach lam viec va cach chay code
 ap_dung_cho: moi du an co dung SketchUp, LayOut, PDF bang ma
 nguon: duc ket tu viec da chay tren may anh (Windows 11, SketchUp 2027), anh gui ngay 2026-12-24
 doc_khi: truoc khi nhan mot viec nhieu buoc; truoc khi viet ma dung model, dan trang LayOut, xuat PDF
-file_lien_quan: [04_Ket_noi_MCP.md, 05_Rut_kinh_nghiem.md, LayOut/LayOut_API.md]
+file_lien_quan: [04_Ket_noi_MCP.md, 05_Rut_kinh_nghiem.md, 07_Ho_so_do_go.md, LayOut/LayOut_API.md]
 ---
 
 # Cách làm việc và cách chạy code (cập nhật 24/12/2026)
@@ -193,6 +193,9 @@ d.save(ra)
 3. `FormattedText` không nhận chuỗi rỗng: bỏ qua ô trống.
 4. Khổ giấy mm, tỉ lệ, chiếu song song, bảng, kích thước: `LayOut/LayOut_API.md`.
 5. Dựng vào file nháp trong thư mục tạm. Kiểm xong mới chép vào dự án (B9).
+6. Thay chữ bằng API làm chữ đổi cỡ và font: lấy kiểu chữ (`style`) trước, thay chữ, rồi gán lại kiểu.
+7. **Model nhúng:** file `.layout` là gói zip, bên trong giữ một bản `.skp`. Model đổi rồi mà file vẫn giữ bản nhúng cũ thì hình không đổi, scene mới không thấy. Cách sửa bằng mã, chỉ làm trên **bản chép**: lấy model mới bằng `save_copy` (không lưu đè file đang mở), thay file `.skp` trong gói, rồi `render` lại từng khung. File đang mở trong cửa sổ LayOut thì dùng Document Setup > References > Update (`07_Ho_so_do_go.md` mục 8.2).
+8. Kích thước, mã món, thay ảnh trên trang bằng API: `07_Ho_so_do_go.md` mục 6, 7.
 
 ### B6. Xuất PDF nét [CT]
 
@@ -309,7 +312,7 @@ Get-Item -LiteralPath $Dich | Select-Object Name,Length,LastWriteTime
 | Hình trong PDF rỗ | Đang ở Medium hoặc có nén ảnh. Đổi sang High, không nén |
 | Ảnh trang bị nền đen | PNG trong suốt, chưa đổ nền trắng |
 | Scene cũ hiện thêm khối lạ | Tag mới chưa ẩn ở các scene đó (B4) |
-| Trang LayOut vẫn hiện hình cũ | Model chưa lưu, LayOut đọc bản cũ trên đĩa |
+| Trang LayOut vẫn hiện hình cũ | Model chưa lưu, LayOut đọc bản cũ trên đĩa; hoặc file còn giữ model nhúng cũ (B5 ý 7) |
 | Sửa bằng API xong bị mất | File đang mở trong LayOut và bị lưu đè. Đóng tab trước |
 | Mở lại file đang mở, sau đó không lưu được | SketchUp 2027 mở thành hai bản. Kiểm file đang mở trước khi mở |
 | Chuyển scene bị giật | Mỗi scene một camera khác nhau. Dùng chung một camera |
