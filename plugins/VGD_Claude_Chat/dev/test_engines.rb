@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[store win_process skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[store win_process risk skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
@@ -58,6 +58,10 @@ module ClaudeChatEnginesTest
                           { 'type' => 'result', 'is_error' => false }])
     check 'Claude: đọc đúng sự kiện', got == [{ session: 's' }, { delta: 'A' }, { text: 'AB' }, { tool: 'Read' }, { done: true }]
     claude_usage(engine)
+    check 'Claude: chế độ thường, hỏi trước khi xoá file', command.include?('--permission-mode default') && !command.match?(/acceptEdits|bypass|dangerously|Read,|Glob|Grep/)
+    folders = JSON.parse(File.read(File.join(@dir, 'quyen.json'), encoding: 'UTF-8'))['permissions']
+    check 'Claude: chỉ mở thêm thư mục skill, không tự cho phép việc gì', folders.keys == ['additionalDirectories'] && folders.values.flatten.size == 1
+    check 'Claude: báo đang thử lại', engine.translate('type' => 'system', 'subtype' => 'api_retry', 'attempt' => 2, 'max_retries' => 10, 'error_status' => nil) == [{ retry: [2, 10, nil] }]
     check 'Claude: nạp sẵn công cụ SketchUp', JSON.parse(File.read(File.join(@dir, 'mcp.json'), encoding: 'UTF-8')).dig('mcpServers', 'sketchup', 'alwaysLoad') == true
     check 'Claude: không đổi model hay tự cắt chat', !engine.command(request).match?(/--model|--effort|--autocompact/)
     check 'Claude: đọc trạng thái đăng nhập', engine.logged_in?('{"loggedIn": true}', 0) && !engine.logged_in?('{"loggedIn": false}', 0) && !engine.logged_in?('lỗi', 0)

@@ -11,22 +11,43 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server tools skills engines turn setup chat].freeze
-    CODE_CLASSES = %i[Store WinProcess McpServer Tools Skills Engines Turn Setup Chat].freeze
+    CODE_FILES = %w[version store win_process mcp_server risk ruby_runner tools skills engines turn setup chat].freeze
+    CODE_CLASSES = %i[Store WinProcess McpServer Risk RubyRunner Tools Skills Engines Turn Setup Chat].freeze
 
     # Đổi file trong cùng cửa sổ thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver
-      def onNewModel(_model)
-        ClaudeChat.chat.switch_model
+      def expectsStartupModelNotifications
+        true
       end
 
-      def onOpenModel(_model)
-        ClaudeChat.chat.switch_model
+      def onNewModel(model)
+        ClaudeChat.watch(model)
+        ClaudeChat.current_chat&.switch_model(true)
+      end
+
+      def onOpenModel(model)
+        ClaudeChat.watch(model)
+        ClaudeChat.current_chat&.switch_model
       end
 
       def onQuit
-        ClaudeChat.chat.shutdown
+        ClaudeChat.current_chat&.shutdown
       end
+    end
+
+    # Lưu lần đầu hoặc lưu sang tên mới thì đoạn chat đi theo ngay
+    class SaveWatcher < Sketchup::ModelObserver
+      def onPostSaveModel(_model)
+        ClaudeChat.current_chat&.model_saved
+      end
+    end
+
+    def self.watch(model)
+      return unless model
+
+      @save_watcher ||= SaveWatcher.new
+      model.remove_observer(@save_watcher)
+      model.add_observer(@save_watcher)
     end
 
     def self.code_paths
@@ -35,6 +56,11 @@ module VGD
 
     def self.chat
       @chat ||= Chat.new
+    end
+
+    # nil khi chưa ai mở khung chat trong phiên này
+    def self.current_chat
+      @chat
     end
 
     def self.reload
@@ -79,6 +105,7 @@ module VGD
       code_paths.each { |path| load path }
       add_ui
       Sketchup.add_observer(AppWatcher.new)
+      watch(Sketchup.active_model)
       file_loaded(__FILE__)
     end
   end

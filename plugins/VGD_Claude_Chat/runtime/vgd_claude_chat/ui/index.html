@@ -29,12 +29,15 @@
   .assistant p { margin:0 0 8px; } .assistant ul, .assistant ol { margin:0 0 8px; padding-left:20px; }
   code, pre { font:12px/1.45 Consolas, monospace; background:var(--vgd-elevated); border-radius:4px; }
   code { padding:1px 4px; } pre { padding:8px; overflow-x:auto; white-space:pre; } pre code { padding:0; }
-  .question, #setup, #skills { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
+  .question, #setup, #skills, #old { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
   .question pre { max-height:180px; overflow:auto; }
   .row { display:flex; gap:8px; }
   #setup p { margin:6px 0 10px; } #setup .bad { color:var(--vgd-danger); }
   #skills p { margin:6px 0 10px; } #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
+  .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0; } .question summary { cursor:pointer; font-size:12px; }
+  .question .row, #old .row { flex-wrap:wrap; }
+  #old .row { align-items:center; margin-top:8px; } #old span { flex:1; min-width:140px; overflow-wrap:anywhere; } #old small { display:block; color:var(--vgd-muted); }
   #activity { display:none; padding:0 12px 6px; color:var(--vgd-accent); font-size:13px; }
   body.running #activity { display:block; }
   footer { padding:10px 12px 12px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); }
@@ -51,7 +54,7 @@
 <header>
   <div><span id="file"></span><button id="folder" title="Đổi thư mục làm việc"></button></div>
   <button id="skills-open" aria-expanded="false">Kỹ năng</button>
-  <button id="new" title="Xoá đoạn chat này và bắt đầu lại">Chat mới</button>
+  <button id="new" title="Cất đoạn chat này và mở đoạn mới">Chat mới</button>
   <button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button>
 </header>
 <main id="log" aria-live="polite">
@@ -68,6 +71,7 @@
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
   <div id="messages" class="vgd-selectable"></div>
+  <section id="old" hidden><strong>Đoạn chat cũ của file này</strong><div id="old-list"></div></section>
 </main>
 <div id="activity" role="status"></div>
 <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
@@ -93,11 +97,12 @@ function markdown(text) {
     let html = '', list = '';
     const close = () => { if (list) html += `</${list}>`; list = ''; };
     part.split('\n').forEach(line => {
-      const item = line.match(/^\s*(?:([-*])|\d+[.)])\s+(.*)/);
+      const item = line.match(/^\s*(?:([-*])|(\d+)[.)])\s+(.*)/);
       if (item) {
         const kind = item[1] ? 'ul' : 'ol';
         if (list !== kind) { close(); html += `<${kind}>`; list = kind; }
-        html += '<li>' + inline(item[2]) + '</li>';
+        // Giữ đúng số bot viết, kể cả khi có dòng khác chen giữa danh sách
+        html += (item[2] ? `<li value="${item[2]}">` : '<li>') + inline(item[3]) + '</li>';
       } else if (line.trim()) { close(); html += '<p>' + inline(line.replace(/^#+\s*/, '')) + '</p>'; }
     });
     close();
@@ -132,12 +137,17 @@ function addQuestion(e) {
   if ($('q' + e.id)) return;
   const el = document.createElement('div');
   el.className = 'question'; el.id = 'q' + e.id;
-  el.innerHTML = `<strong>${escapeHtml(e.title)}</strong><pre><code>${escapeHtml(e.detail)}</code></pre>`;
+  el.innerHTML = `<strong>${escapeHtml(e.title)}</strong>` +
+    (e.files.length ? `<p>File: ${escapeHtml(e.files.join(', '))}</p>` : '') +
+    (e.permanent ? '<p>Ctrl+Z không lấy lại được việc này.</p>' : '') +
+    `<details${e.detail.length < 120 ? ' open' : ''}><summary>Xem lệnh</summary><pre><code>${escapeHtml(e.detail)}</code></pre></details>`;
   const row = document.createElement('div'); row.className = 'row';
-  [['Cho phép', true, 'main'], ['Không', false, '']].forEach(([label, allowed, css]) => {
+  const buttons = [['Cho phép', true, false, 'main'], ['Không', false, false, '']];
+  if (e.again) buttons.splice(1, 0, ['Cho phép hết lượt này', true, true, '']);
+  buttons.forEach(([label, allowed, again, css]) => {
     const b = document.createElement('button');
     b.textContent = label; b.className = css;
-    b.onclick = () => { el.remove(); sketchup.answer(e.id, allowed); };
+    b.onclick = () => { el.remove(); sketchup.answer(e.id, allowed, again); };
     row.appendChild(b);
   });
   el.appendChild(row);
@@ -194,6 +204,29 @@ function showSkills(e) {
   });
 }
 
+// Chỉ hiện khi đoạn đang mở còn trống, nên mở lại đoạn cũ không che mất đoạn nào
+function showOld(list) {
+  $('old').hidden = !list.length;
+  $('old-list').textContent = '';
+  list.forEach((chat, i) => {
+    const row = document.createElement('div'), text = document.createElement('span');
+    row.className = 'row';
+    text.innerHTML = `${escapeHtml(chat.title)}<small>${escapeHtml(chat.at)}</small>`;
+    row.appendChild(text);
+    [['Mở lại', 'open_old'], ['Xoá hẳn', 'delete_old']].forEach(([label, action]) => {
+      const b = document.createElement('button');
+      b.textContent = label; b.onclick = () => sketchup[action](i);
+      row.appendChild(b);
+    });
+    $('old-list').appendChild(row);
+  });
+}
+
+function showFile(e) {
+  $('file').textContent = e.file;
+  $('folder').textContent = 'Thư mục: ' + e.folder;
+}
+
 function openSkills(open) {
   $('skills').hidden = !open;
   $('skills-open').setAttribute('aria-expanded', open);
@@ -215,22 +248,23 @@ function showUsage(e) {
   if (u && context < LONG_CHAT) nextReminder = LONG_CHAT;
   $('long').hidden = context < nextReminder;
   $('long').dataset.context = context;
-  $('long').firstElementChild.textContent = `Chat này đã dài ${count(context)} token, lượt nào cũng gửi kèm phần cũ. Làm sang việc khác thì nên bấm Chat mới (đoạn chat đang hiện sẽ bị xoá).`;
+  $('long').firstElementChild.textContent = `Chat này đã dài ${count(context)} token, lượt nào cũng gửi kèm phần cũ. Làm sang việc khác thì nên bấm Chat mới (đoạn đang hiện được cất lại, mở lại được).`;
 }
 
 const handlers = {
   skills: showSkills,  setup: showSetup,
   state(e) {
-    $('file').textContent = e.file;
-    $('folder').textContent = 'Thư mục: ' + e.folder;
+    showFile(e);
     showModels(e.models, e.model);
     $('messages').textContent = '';
     dropLive();
     e.log.forEach(m => addMessage(m.role, m.text));
     if (!e.log.length) addMessage('note', 'Nhắn việc cần làm với model đang mở. Ví dụ: "vẽ tủ 1200 x 600 x 2200, chia 3 đợt".');
+    showOld(e.log.length ? [] : e.old);
     setRunning(e.running);
   },
-  message(e) { dropLive(); addMessage(e.role, e.text); },
+  file: showFile,
+  message(e) { dropLive(); showOld([]); addMessage(e.role, e.text); },
   delta(e) {
     liveText += e.text;
     if (!live) live = addMessage('assistant', '');

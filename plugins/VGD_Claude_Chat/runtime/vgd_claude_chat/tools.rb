@@ -13,16 +13,16 @@ module VGD
       # Bề rộng ảnh khung nhìn (px): mặc định nhỏ cho đỡ token, cần nét thì xin thêm
       SHOT_WIDTH = 800
       SHOT_RANGE = (200..1400).freeze
-      # Lệnh Ruby đụng tới file, chương trình khác, mạng, hoặc mở/đóng model: phải hỏi người dùng
-      RISKY = /
-        \bFile\.(delete|unlink|rename|write|binwrite|truncate|symlink)\b | \bIO\.(write|binwrite|popen|copy_stream)\b |
-        \bFile\.(open|new)\s*\(?[^)\n]*['"][rwa]?b?[wa+] | \bFileUtils\b | \bDir\.(rmdir|delete|unlink)\b |
-        \b(system|exec|spawn|fork)\b\s*[('"] | ` | %x[\W] | \bOpen3\b | \bpopen\b | \bWIN32OLE\b | \bFiddle\b |
-        \bNet::HTTP\b | \bopen-uri\b | \bURI\.open\b | \b(TCP|UDP)Socket\b | \bHttp::Request\b | \bUI\.openURL\b |
-        \.save_as\b | \bSketchup\.(open_file|file_new|quit|undo|send_action)\b | \binstance_eval\b | \bENV\b
-      /x.freeze
+      # Giới hạn khi tìm món nằm trong nhóm, để model nặng không làm SketchUp đứng lâu
+      SCAN_LIMIT = 200_000
+      # File thiết kế: Claude Code muốn ghi đè thì luôn hỏi, dù nằm trong thư mục dự án
+      DESIGN_FILES = %w[.skp .skb .layout .dwg .dxf .pdf].freeze
+      SHELL_DELETE = /\b(?:rm|rmdir|rd|del|erase|mv|move|ren|cp|copy|ri|mi|(?:Remove|Move|Rename|Copy)-Item)\b/i.freeze
 
-      # ask: gọi khi cần hỏi, nhận (tiêu đề, nội dung) và khối nhận true hoặc false
+      # Thư mục dự án của lượt đang chạy: Claude Code ghi file thường trong đó thì không hỏi
+      attr_writer :folder
+
+      # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
         @ask = ask
         @long_text = ''
@@ -34,7 +34,7 @@ module VGD
                            'Đơn vị nội bộ là inch, dùng .mm. Bọc mọi thay đổi trong start_operation và commit_operation.',
                { 'code' => { 'type' => 'string' } }, ['code']),
           tool('model_info', "Tên file, tag, scene, đối tượng cấp ngoài và phần đang chọn (mm). Mỗi lần #{PAGE_ITEMS} đối tượng. " \
-                             'bat_dau: xem tiếp từ số thứ tự đó. ten, tag: chỉ lấy đối tượng có tên chứa chữ đó, thuộc tag đó. ' \
+                             'bat_dau: xem tiếp từ số thứ tự đó. ten, tag: tìm theo tên hoặc tag, kể cả món nằm trong nhóm. ' \
                              "day_du: #{FULL_ITEMS} đối tượng và mọi tag, scene.",
                { 'bat_dau' => { 'type' => 'integer' }, 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' },
                  'day_du' => { 'type' => 'boolean' } }, []),
@@ -101,30 +101,61 @@ module VGD
       end
 
       def run_ruby(code, &done)
-        return done.call(evaluate(code)) unless code =~ RISKY
+        kinds = Risk.kinds(code)
+        return done.call(paged(*RubyRunner.run(code))) if kinds.empty?
 
-        @ask.call('Lệnh này đụng tới file hoặc chương trình ngoài model', code) do |allowed|
-          done.call(allowed ? evaluate(code) : text('Người dùng không cho phép chạy lệnh này.', true))
+        @ask.call(kinds, Risk.files(code), code) do |allowed|
+          done.call(allowed ? paged(*RubyRunner.run(code)) : text('Người dùng không cho phép chạy lệnh này.', true))
         end
       end
 
-      # Đoạn code hỏng nào cũng chỉ trả lỗi về cho Claude, không làm tắt SketchUp
-      def evaluate(code)
-        paged(eval(code, TOPLEVEL_BINDING.dup, 'claude_chat')) # rubocop:disable Security/Eval
-      rescue Exception => e # rubocop:disable Lint/RescueException
-        paged("#{e.class}: #{e.message}\n#{Array(e.backtrace).first(4).join("\n")}", true)
-      end
-
+      # Claude Code hỏi trước khi làm việc ngoài SketchUp
       def approve(args)
         input = args['input'] || {}
-        detail = input['command'] || input['file_path'] || input['url'] || JSON.pretty_generate(input)
-        @ask.call("Claude muốn dùng #{args['tool_name']}", detail.to_s) do |allowed|
-          answer = allowed ? { 'behavior' => 'allow', 'updatedInput' => input } : { 'behavior' => 'deny', 'message' => 'Người dùng không cho phép.' }
-          yield text(JSON.generate(answer))
+        answer = lambda do |allowed|
+          text(JSON.generate(allowed ? { 'behavior' => 'allow', 'updatedInput' => input } : { 'behavior' => 'deny', 'message' => 'Người dùng không cho phép.' }))
+        end
+        file = (input['file_path'] || input['notebook_path'] || input['path']).to_s
+        tool = args['tool_name'].to_s
+        return yield(answer.call(true)) if %w[Write Edit NotebookEdit].include?(tool) && ordinary_file?(file)
+
+        @ask.call([kind_of(tool, input)], file.empty? ? [] : [file], detail_of(input)) { |allowed| yield answer.call(allowed) }
+      end
+
+      def kind_of(tool, input)
+        case tool
+        when 'Bash', 'PowerShell' then input['command'].to_s =~ SHELL_DELETE ? Risk::DELETE : Risk::RUN
+        when 'Write', 'Edit', 'NotebookEdit' then Risk::WRITE
+        when 'Read', 'Glob', 'Grep' then 'đọc file ngoài thư mục dự án'
+        when 'WebFetch', 'WebSearch' then Risk::NETWORK
+        else "dùng công cụ #{tool}"
         end
       end
 
-      # Mỗi đối tượng một dòng. Phần đang chọn đứng đầu, có dấu *
+      def detail_of(input)
+        (input['command'] || input['content'] || input['new_string'] || input['url'] || JSON.pretty_generate(input)).to_s
+      end
+
+      # File thường nằm trong thư mục dự án. File thiết kế, file và thư mục ẩn (tên bắt đầu bằng dấu chấm) thì không tính
+      def ordinary_file?(file)
+        return false if @folder.to_s.empty? || file.empty? || DESIGN_FILES.include?(File.extname(file).downcase)
+
+        root = "#{real_path(@folder)}/"
+        path = real_path(file)
+        path.start_with?(root) && !path[root.size..-1].split('/').any? { |part| part.start_with?('.') }
+      rescue SystemCallError
+        false
+      end
+
+      # Đường dẫn thật sau khi đi qua lối tắt; phần chưa có trên máy thì giữ nguyên
+      def real_path(file)
+        path = File.expand_path(file.tr('\\', '/'))
+        parent = path
+        parent = File.dirname(parent) until File.exist?(parent) || parent == File.dirname(parent)
+        (File.realpath(parent).chomp('/') + path[parent.chomp('/').size..-1]).downcase
+      end
+
+      # Mỗi đối tượng một dòng. Phần đang chọn đứng đầu, có dấu *. Tìm theo tên hoặc tag thì tìm cả trong nhóm
       def model_info(args)
         model = Sketchup.active_model
         return 'Chưa mở model nào' unless model
@@ -134,16 +165,43 @@ module VGD
         selected = model.selection.to_a
         outer = model.entities.select { |e| e.respond_to?(:definition) }
         chosen = selected.map { |e| [e.persistent_id, true] }.to_h
-        items = filter(selected + outer.reject { |e| chosen[e.persistent_id] }, args['ten'].to_s, args['tag'].to_s)
+        items = selected + outer.reject { |e| chosen[e.persistent_id] }
+        inside, complete = find_inside(model, items, args)
+        items = filter(items, args) + inside
         page = items[start - 1, full ? FULL_ITEMS : PAGE_ITEMS] || []
         lines = start > 1 ? [] : summary(model, outer.size, selected.size, full)
         lines << "Đối tượng #{start} tới #{start - 1 + page.size} trong #{items.size}: id | loại | tên | tag | cỡ X x Y x Z | góc nhỏ nhất x, y, z" unless page.empty?
-        lines += page.map { |e| "#{'*' if chosen[e.persistent_id]}#{describe(e)}" }
+        lines += page.map { |e| "#{'*' if chosen[e.persistent_id]}#{describe(e)}#{@homes[e.persistent_id]}" }
         lines << rest_note(start + page.size, items.size)
+        lines << 'Model lớn, chưa tìm hết trong các nhóm. Cần chắc thì dò bằng run_ruby.' unless complete
         lines.compact.join("\n")
       end
 
-      def filter(items, name, tag)
+      # Món nằm trong nhóm khớp với bộ lọc. Mỗi món tính một lần dù nhóm cha có nhiều bản. Trả về [các món, đã tìm hết chưa]
+      def find_inside(model, known, args)
+        @homes = {}
+        return [[], true] if args['ten'].to_s.empty? && args['tag'].to_s.empty?
+
+        seen = known.map { |e| [e.persistent_id, true] }.to_h
+        scanned = 0
+        found = model.definitions.flat_map do |definition|
+          next [] if definition.image? || definition.instances.empty? || scanned > SCAN_LIMIT
+
+          scanned += definition.entities.size
+          inside = definition.entities.select { |e| e.respond_to?(:definition) && !seen[e.persistent_id] }
+          filter(inside, args).each { |e| @homes[e.persistent_id] = home_note(definition) }
+        end
+        [found, scanned <= SCAN_LIMIT]
+      end
+
+      def home_note(definition)
+        copies = definition.instances.size
+        " | trong nhóm #{label(definition.instances.first)}#{" (#{copies} bản)" if copies > 1}, vị trí tính theo nhóm đó"
+      end
+
+      def filter(items, args)
+        name = args['ten'].to_s
+        tag = args['tag'].to_s
         items = items.select { |e| label(e).downcase.include?(name.downcase) } unless name.empty?
         items = items.select { |e| e.layer.name.casecmp?(tag) } unless tag.empty?
         items
@@ -163,7 +221,7 @@ module VGD
       end
 
       def rest_note(following, total)
-        return 'Không có đối tượng nào khớp.' if total.zero?
+        return 'Không có đối tượng nào khớp, kể cả trong nhóm.' if total.zero?
         return if following > total
 
         "Còn #{total - following + 1} đối tượng chưa hiện. Xem tiếp: bat_dau=#{following}. Tìm nhanh: lọc theo ten hoặc tag."

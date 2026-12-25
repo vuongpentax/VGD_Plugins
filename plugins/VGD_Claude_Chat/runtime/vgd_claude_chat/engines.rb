@@ -5,7 +5,8 @@ module VGD
   module ClaudeChat
     # Các công cụ dòng lệnh chính thức mà khung chat có thể dùng. Mỗi lớp biết: tìm chương trình,
     # cài, đăng nhập, dựng lệnh cho một lượt, và đổi sự kiện riêng của hãng về dạng chung:
-    #   { session: } { delta: } { text: } { tool: } { usage: } { done: true } { error: }
+    #   { session: } { delta: } { text: } { tool: } { usage: } { retry: } { done: true } { error: }
+    # retry là [lần thử, tổng số lần, mã lỗi của máy chủ]; mã lỗi rỗng nghĩa là không tới được máy chủ.
     # usage là số token của cả lượt do chính công cụ báo: new (gửi mới), cached (đọc lại phần cũ), out (trả lời),
     # context (độ dài cuộc trò chuyện ở lần gửi cuối). Không báo số nào thì không có khoá đó, không tự ước lượng.
     module Engines
@@ -109,13 +110,15 @@ module VGD
         end
 
         def command(request)
-          tools = SKETCHUP_TOOLS.map { |t| "mcp__sketchup__#{t}" } + %w[Read Glob Grep Skill]
+          tools = SKETCHUP_TOOLS.map { |t| "mcp__sketchup__#{t}" } + %w[Skill]
           config = write(request, 'mcp.json', JSON.generate(mcp_config(request.server)))
+          settings = write(request, 'quyen.json', JSON.generate(permissions))
           args = ['-p', '--output-format stream-json', '--verbose', '--include-partial-messages',
                   "--mcp-config #{quote(config)}", '--strict-mcp-config',
                   "--append-system-prompt-file #{quote(File.join(__dir__, 'prompt.md'))}",
                   "--allowedTools #{tools.join(',')}", "--disallowedTools #{BLOCKED.join(',')}",
-                  '--permission-mode acceptEdits', '--permission-prompt-tool mcp__sketchup__approve']
+                  "--settings #{quote(settings)}",
+                  '--permission-mode default', '--permission-prompt-tool mcp__sketchup__approve']
           args << "--plugin-dir #{quote(Skills.plugin_dir)}" if Skills.any_on?
           args << "--model #{valid_model(request)}" if valid_model(request)
           args << "--resume #{valid_session(request)}" if valid_session(request)
@@ -131,7 +134,7 @@ module VGD
           return [] if event['parent_tool_use_id']
 
           case event['type']
-          when 'system' then event['subtype'] == 'init' ? [{ session: event['session_id'] }] : []
+          when 'system' then system_event(event)
           when 'stream_event'
             text = event.dig('event', 'delta', 'text')
             text ? [{ delta: text }] : []
@@ -141,12 +144,30 @@ module VGD
 
             @context = sent(event.dig('message', 'usage')) || @context
             blocks(event.dig('message', 'content'))
-          when 'result' then usage(event['usage']) + [event['is_error'] ? { error: event['result'].to_s } : { done: true }]
+          when 'result' then usage(event['usage']) + [event['is_error'] ? { error: error_of(event) } : { done: true }]
           else []
           end
         end
 
         private
+
+        def system_event(event)
+          case event['subtype']
+          when 'init' then [{ session: event['session_id'] }]
+          when 'api_retry' then [{ retry: [event['attempt'].to_i, event['max_retries'].to_i, event['error_status']] }]
+          else []
+          end
+        end
+
+        def error_of(event)
+          event['result'].to_s.empty? ? Array(event['errors']).join("\n") : event['result'].to_s
+        end
+
+        # Chế độ thường: đọc và xem trong thư mục dự án thì không hỏi, còn lại hỏi qua công cụ approve.
+        # approve tự cho ghi file thường trong thư mục dự án (tools.rb). Không dùng acceptEdits, vì chế độ đó cho xoá file không hỏi.
+        def permissions
+          { 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] } }
+        end
 
         # Số token đã gửi trong một yêu cầu: phần mới, phần vừa ghi nhớ đệm, phần đọc lại từ bộ nhớ đệm
         def sent(numbers)

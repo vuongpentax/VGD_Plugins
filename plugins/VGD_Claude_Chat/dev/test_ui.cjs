@@ -34,7 +34,7 @@ const check = (name, ok, detail) => {
   check('mở trang thì báo ready', (await lastCall('ready')) !== null);
   await receive({ type: 'state', file: 'tu.skp', folder: 'C:/duan', model: 'claude:', running: false,
     log: Array.from({ length: 60 }, (_, i) => ({ role: 'assistant', text: 'Dòng ' + i })),
-    models: [{ label: 'Claude', models: [['claude:', 'Mặc định']] }] });
+    old: [], models: [{ label: 'Claude', models: [['claude:', 'Mặc định']] }] });
 
   // ---- theme chung và chuẩn điều khiển
   check('thân trang dùng vgd-ui', await page.evaluate(() => document.body.classList.contains('vgd-ui')));
@@ -85,11 +85,42 @@ const check = (name, ok, detail) => {
   check('hãng không báo số thì ẩn hết', !(await page.isVisible('#usage')) && !(await page.isVisible('#long')));
 
   // ---- hỏi cho phép
-  for (const [label, allowed, id] of [['Cho phép', true, 1], ['Không', false, 2]]) {
-    await receive({ type: 'question', id, title: 'Xoá file?', detail: 'File.delete("a")' });
+  for (const [label, allowed, again, id] of [['Cho phép', true, false, 1], ['Không', false, false, 2], ['Cho phép hết lượt này', true, true, 3]]) {
+    await receive({ type: 'question', id, title: 'Cho phép lưu hoặc xuất file?', files: ['<b>a.pdf'], detail: 'doc.export("a.pdf")\n'.repeat(id === 1 ? 20 : 1), permanent: true, again: true });
+    if (id === 1) {
+      const text = await page.textContent('#q1');
+      check('câu hỏi có tên file và lời nhắc, chữ không thành thẻ HTML', text.includes('File: <b>a.pdf') && text.includes('Ctrl+Z không lấy lại được'));
+      check('lệnh dài được thu gọn, bấm mới hiện', !(await page.isVisible('#q1 pre')));
+      await page.click('#q1 summary');
+      check('bấm Xem lệnh thì hiện lệnh', await page.isVisible('#q1 pre'));
+      check('khung hỏi nằm gọn trong khung chat', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
     await page.click(`#q${id} button:text-is("${label}")`);
-    check(`bấm "${label}" gửi đúng câu trả lời`, JSON.stringify(await lastCall('answer')) === JSON.stringify(['answer', id, allowed]));
+    check(`bấm "${label}" gửi đúng câu trả lời`, JSON.stringify(await lastCall('answer')) === JSON.stringify(['answer', id, allowed, again]));
   }
+  await receive({ type: 'question', id: 4, title: 'Cho phép xoá file?', files: [], detail: 'x', permanent: true, again: false });
+  check('lệnh ngắn thì hiện sẵn', await page.isVisible('#q4 pre'));
+  check('việc xoá file không có nút cho phép hết lượt', (await page.locator('#q4 button').count()) === 2);
+  await receive({ type: 'running', value: false });
+
+  // ---- danh sách đánh số
+  await receive({ type: 'message', role: 'assistant', text: '1. Một\n   - con\n2. Hai\n\nxen giữa\n3. Ba' });
+  const numbers = await page.evaluate(() => [...document.querySelectorAll('#messages .msg:last-child ol > li')].map(li => li.value));
+  check('danh sách giữ đúng số khi có dòng chen giữa', numbers.join() === '1,2,3', numbers);
+
+  // ---- đoạn chat cũ, đổi tên file
+  await receive({ type: 'file', file: 'moi.skp', folder: 'D:/x' });
+  check('lưu sang tên khác thì đổi tên file, giữ đoạn chat', (await page.textContent('#file')) === 'moi.skp' && (await page.locator('.msg').count()) > 1);
+  check('đang có chat thì không hiện đoạn cũ', !(await page.isVisible('#old')));
+  const empty = { type: 'state', file: 'tu.skp', folder: 'C:/duan', model: 'claude:', running: false, log: [], models: [{ label: 'Claude', models: [['claude:', 'Mặc định']] }] };
+  await receive({ ...empty, old: [{ title: 'vẽ <i>tủ', at: '25/12/2026 07:00' }, { title: 'sửa kệ', at: '24/12/2026 21:00' }] });
+  check('đoạn đang mở trống thì hiện các đoạn cũ', await page.isVisible('#old') && (await page.textContent('#old-list')).includes('vẽ <i>tủ'));
+  await page.locator('#old-list button:text-is("Mở lại")').nth(1).click();
+  check('bấm Mở lại gửi đúng đoạn', JSON.stringify(await lastCall('open_old')) === JSON.stringify(['open_old', 1]));
+  await page.locator('#old-list button:text-is("Xoá hẳn")').first().click();
+  check('bấm Xoá hẳn gửi đúng đoạn', JSON.stringify(await lastCall('delete_old')) === JSON.stringify(['delete_old', 0]));
+  await receive({ type: 'message', role: 'user', text: 'a' });
+  check('gửi tin mới thì ẩn đoạn cũ', !(await page.isVisible('#old')));
 
   // ---- kỹ năng
   await page.click('#skills-open');

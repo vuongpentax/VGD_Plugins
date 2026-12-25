@@ -13,8 +13,26 @@ module VGD
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
 
+      # Khi cuộc trò chuyện cũ không còn: gửi kèm chừng này tin gần nhất, mỗi tin cắt ở chừng này chữ
+      RECAP_MESSAGES = 12
+      RECAP_LENGTH = 600
+      LOST_SESSION = /(conversation|session|thread).{0,60}not found|No conversation found/i.freeze
+      # [dấu hiệu trong câu lỗi của hãng, câu báo cho người dùng]. Xét từ trên xuống, %s là tên hãng
+      ERRORS = [
+        [/prompt is too long|context (?:length|window|limit)|too many tokens/i, 'Đoạn chat đã quá dài. Bấm Chat mới rồi gửi lại.'],
+        [/\blimit(?:ed)?\b|rate.?limit|quota|credit balance|\b429\b|hạn mức/i, 'Tài khoản %s đã chạm giới hạn sử dụng. Chờ tới giờ mở lại, hoặc chọn model khác ở góc dưới.'],
+        [%r{/login|not logged in|log ?in (?:again|required)|please (?:log|sign) in|authenticat|unauthori[sz]ed|api key|oauth|\b401\b}i,
+         'Chưa đăng nhập %s, hoặc phiên đăng nhập đã hết hạn. Bấm nút Đăng nhập ở đầu khung rồi gửi lại.'],
+        [/selected model|model.{0,40}(?:not exist|not found|not available|not supported)/i, 'Tài khoản %s không dùng được model đang chọn. Chọn model khác ở góc dưới rồi gửi lại.'],
+        [/overloaded|\b(?:500|502|503|529)\b/i, 'Máy chủ %s đang quá tải. Chờ vài phút rồi gửi lại.'],
+        [/unable to connect|connection (?:error|refused|reset|closed)|fetch failed|network|timed? ?out|getaddrinfo|E(?:CONN\w+|NOTFOUND|TIMEDOUT|AI_AGAIN)/i,
+         'Không kết nối được tới %s. Kiểm tra mạng rồi gửi lại.']
+      ].freeze
+      SIGN_IN = ERRORS[2][1]
+
       def initialize
         @questions = {}
+        @allowed = []
         @question_id = 0
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { push_setup }
@@ -50,12 +68,22 @@ module VGD
         end
       end
 
-      def switch_model
-        return if @path == model_path
+      # fresh: vừa tạo file mới, nên mở đoạn chat trống dù hai file đều chưa có tên
+      def switch_model(fresh = false)
+        return if !fresh && @path == model_path
 
         stop
         load_model_chat
         push_state
+      end
+
+      # File vừa được lưu lần đầu hoặc sang tên mới: đoạn chat đi theo ngay, không chờ tin nhắn sau
+      def model_saved
+        return if @path == model_path
+
+        @path = model_path
+        Store.save_chat(@path, @data)
+        push('type' => 'file', 'file' => file_name, 'folder' => work_folder)
       end
 
       def shutdown
@@ -73,7 +101,9 @@ module VGD
         @dialog.add_action_callback('send') { |_, text, images| start_turn(text.to_s, Array(images)) }
         @dialog.add_action_callback('stop') { |_| stop }
         @dialog.add_action_callback('new_chat') { |_| reset_chat }
-        @dialog.add_action_callback('answer') { |_, id, allowed| answer(id.to_i, allowed == true) }
+        @dialog.add_action_callback('answer') { |_, id, allowed, again| answer(id.to_i, allowed == true, again == true) }
+        @dialog.add_action_callback('open_old') { |_, index| open_old(index.to_i) }
+        @dialog.add_action_callback('delete_old') { |_, index| delete_old(index.to_i) }
         @dialog.add_action_callback('pick_folder') { |_| pick_folder }
         @dialog.add_action_callback('pick_model') { |_, choice| pick_model(choice.to_s) }
         @dialog.add_action_callback('skills') { |_| push_skills }
@@ -92,6 +122,11 @@ module VGD
         @path = model_path
         @data = Store.load_chat(@path)
         @data['sessions'] ||= {}
+        @data['old'] ||= []
+      end
+
+      def file_name
+        @path.empty? ? 'Model chưa lưu' : File.basename(@path)
       end
 
       def work_folder
@@ -104,8 +139,8 @@ module VGD
       end
 
       def push_state
-        push('type' => 'state', 'file' => @path.empty? ? 'Model chưa lưu' : File.basename(@path), 'folder' => work_folder,
-             'log' => @data['log'], 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?)
+        push('type' => 'state', 'file' => file_name, 'folder' => work_folder,
+             'log' => @data['log'], 'old' => @data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?)
         push_usage
         push_setup
         @questions.each { |id, q| push_question(id, q) }
@@ -134,31 +169,34 @@ module VGD
         return if @turn || (text.strip.empty? && images.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
-        follow_save_as
+        @path = model_path
         add_log('user', images.empty? ? text : "#{text}\n[#{images.size} ảnh]".strip)
-        folder = work_folder
-        # Claude Code lưu cuộc trò chuyện theo thư mục, đổi thư mục thì phải mở cuộc mới
-        @data['sessions'].delete('claude') if @data['folder'] != folder
-        @data['folder'] = folder
-        @server ||= McpServer.new(Tools.new { |title, detail, &done| ask(title, detail, &done) })
-        @result = nil
-        @stopped = false
-        @data.delete('usage')
-        push_usage
-        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: build_prompt(text, images), model: @model,
-                                       session: @data['sessions'][@engine.id], server: @server)
-        @turn = Turn.new(@engine, request) { |e| handle_event(e) }
-        push('type' => 'running', 'value' => true)
-        start_timer
+        @message = build_prompt(text, images)
+        @retried = false
+        run_turn(@message)
       rescue StandardError => e
         @turn = nil
         add_log('error', "Không gửi được: #{e.message}")
         push('type' => 'running', 'value' => false)
       end
 
-      # Lưu file sang tên mới thì đoạn chat đi theo
-      def follow_save_as
-        @path = model_path
+      def run_turn(prompt)
+        folder = work_folder
+        @tools ||= Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
+        @tools.folder = folder
+        @server ? @server.renew : @server = McpServer.new(@tools)
+        @result = nil
+        @stopped = false
+        @partial = ''.dup
+        @retrying = false
+        @allowed = []
+        @data.delete('usage')
+        push_usage
+        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: prompt, model: @model,
+                                       session: @data['sessions'][@engine.id], server: @server)
+        @turn = Turn.new(@engine, request) { |e| handle_event(e) }
+        push('type' => 'running', 'value' => true)
+        start_timer
       end
 
       def build_prompt(text, images)
@@ -167,6 +205,22 @@ module VGD
         lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, đang chọn #{selected} đối tượng]"]
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
         lines.join("\n")
+      end
+
+      # Công cụ của hãng không còn giữ cuộc trò chuyện cũ: mở cuộc mới, kèm vài tin gần nhất, rồi gửi lại
+      def retry_without_session
+        @retried = true
+        @turn = nil
+        @data['sessions'].delete(@engine.id)
+        recap = recap_text
+        add_log('note', "#{@engine.label} không còn giữ cuộc trò chuyện cũ. Đã mở cuộc mới#{' và gửi kèm vài tin gần nhất' unless recap.empty?}.")
+        run_turn(recap + @message)
+      end
+
+      def recap_text
+        lines = @data['log'].select { |m| %w[user assistant].include?(m['role']) }[0...-1].last(RECAP_MESSAGES)
+                            .map { |m| "#{m['role'] == 'user' ? 'Người dùng' : 'Bot'}: #{m['text'][0, RECAP_LENGTH]}" }
+        lines.empty? ? '' : "<chat_truoc>\nCác tin gần nhất trong khung chat, để nối tiếp:\n#{lines.join("\n")}\n</chat_truoc>\n\n"
       end
 
       def save_image(data, index)
@@ -204,14 +258,40 @@ module VGD
 
       def handle_event(event)
         @data['sessions'][@engine.id] = event[:session] if event[:session]
-        push('type' => 'delta', 'text' => event[:delta]) if event[:delta]
-        add_log('assistant', event[:text]) unless event[:text].to_s.strip.empty?
-        push('type' => 'activity', 'text' => activity(event[:tool])) if event[:tool]
+        push_activity(retry_text(*event[:retry])) if event[:retry]
+        # Nối lại được rồi thì bỏ dòng báo mất kết nối
+        push_activity('Đang nghĩ') if @retrying && (event[:delta] || event[:text] || event[:tool])
+        @retrying = !event[:retry].nil? || (@retrying && !(event[:delta] || event[:text] || event[:tool]))
+        if event[:delta]
+          @partial << event[:delta]
+          push('type' => 'delta', 'text' => event[:delta])
+        end
+        add_answer(event[:text]) if event[:text]
+        push_activity(activity(event[:tool])) if event[:tool]
         if event[:usage]
           @data['usage'] = event[:usage].merge('engine' => @engine.id)
           push_usage
         end
         @result = event if event[:done] || event[:error]
+      end
+
+      def add_answer(text)
+        @partial = ''.dup
+        add_log('assistant', text) unless text.strip.empty?
+      end
+
+      def push_activity(text)
+        push('type' => 'activity', 'text' => text)
+      end
+
+      def retry_text(attempt, total, status)
+        reason = case status.to_i
+                 when 0 then "Mất kết nối tới #{@engine.label}"
+                 when 429 then "#{@engine.label} đang giới hạn tốc độ"
+                 when 401, 403 then "#{@engine.label} chưa nhận đăng nhập"
+                 else "Máy chủ #{@engine.label} đang bận"
+                 end
+        "#{reason}, đang thử lại lần #{attempt}/#{total}"
       end
 
       def activity(tool)
@@ -220,26 +300,30 @@ module VGD
       end
 
       def finish_turn
-        error = @stopped ? nil : turn_error
+        text = @result && @result[:done] ? nil : error_source
+        return retry_without_session if text =~ LOST_SESSION && !@retried && @data['sessions'][@engine.id]
+
+        @turn.remove_files
         @turn = nil
         @questions.clear
+        add_answer(@partial)
         Store.save_chat(@path, @data)
-        add_log('error', error) if error
+        add_log('error', explain(text)) if text
         push('type' => 'running', 'value' => false)
       end
 
-      def turn_error
-        return if @result && @result[:done]
+      def error_source
+        [@result && @result[:error], @turn.error_text].compact.reject(&:empty?).first ||
+          "#{@engine.label} dừng giữa chừng, không rõ lý do."
+      end
 
-        text = [@result && @result[:error], @turn.error_text].compact.reject(&:empty?).first || "#{@engine.label} dừng giữa chừng, không rõ lý do."
-        if text =~ /log ?in|logged|authenticat|401/i
-          @setup.check
-          return "Chưa đăng nhập #{@engine.label}, hoặc phiên đăng nhập đã hết hạn. Bấm nút Đăng nhập ở đầu khung rồi gửi lại."
-        end
+      # Câu dễ hiểu trước, câu gốc của hãng để trong ngoặc
+      def explain(text)
+        _, message = ERRORS.find { |pattern, _| text =~ pattern }
+        return text[0, 1000] unless message
 
-        # Cuộc trò chuyện cũ không còn trên máy thì lần gửi sau mở cuộc mới
-        @data['sessions'].delete(@engine.id) if text =~ /(conversation|session|thread).{0,60}not found|No conversation found/i
-        text[0, 1000]
+        @setup.check if message == SIGN_IN
+        "#{format(message, @engine.label)}\n(#{text[0, 300]})"
       end
 
       def stop
@@ -250,13 +334,39 @@ module VGD
         @questions.keys.each { |id| answer(id, false) }
         @turn = nil
         stop_timer
+        add_answer(@partial)
         add_log('note', 'Đã dừng.')
         push('type' => 'running', 'value' => false)
       end
 
       def reset_chat
         stop
-        @data = Store.new_chat
+        @data = Store.start_over(@data)
+        Store.save_chat(@path, @data)
+        push_state
+      end
+
+      # ---- đoạn chat cũ của file này, chỉ hiện khi đoạn đang mở còn trống
+
+      def old_title(chat)
+        first = chat['log'].find { |m| m['role'] == 'user' } || chat['log'].first
+        { 'at' => chat['at'], 'title' => first['text'][0, 80] }
+      end
+
+      def open_old(index)
+        chat = @data['old'][index]
+        return if @turn || chat.nil?
+
+        rest = @data['old'].reject.with_index { |_, i| i == index }
+        @data = Store.start_over(@data.merge('old' => rest)).merge(chat.reject { |k, _| k == 'at' })
+        Store.save_chat(@path, @data)
+        push_state
+      end
+
+      def delete_old(index)
+        return unless @data['old'][index]
+
+        @data['old'].delete_at(index)
         Store.save_chat(@path, @data)
         push_state
       end
@@ -317,20 +427,29 @@ module VGD
 
       # ---- hỏi cho phép
 
-      def ask(title, detail, &done)
+      # kinds: các loại việc cần phép (risk.rb), files: tên file nếu biết, detail: nội dung đầy đủ
+      def ask(kinds, files, detail, &done)
+        return done.call(true) if (kinds - @allowed).empty?
+
         @question_id += 1
-        @questions[@question_id] = { title: title, detail: detail, done: done }
+        @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
         show unless @dialog&.visible?
         push_question(@question_id, @questions[@question_id])
       end
 
       def push_question(id, question)
-        push('type' => 'question', 'id' => id, 'title' => question[:title], 'detail' => question[:detail])
+        kinds = question[:kinds]
+        push('type' => 'question', 'id' => id, 'title' => "Cho phép #{kinds.join(', ')}?", 'files' => question[:files],
+             'detail' => question[:detail], 'permanent' => (kinds & Risk::PERMANENT).any?, 'again' => (kinds - Risk::REPEATABLE).empty?)
       end
 
-      def answer(id, allowed)
+      # again: các loại việc trong câu hỏi này được phép tới hết lượt
+      def answer(id, allowed, again = false)
         question = @questions.delete(id)
-        question[:done].call(allowed) if question
+        return unless question
+
+        @allowed |= question[:kinds] & Risk::REPEATABLE if allowed && again
+        question[:done].call(allowed)
       end
     end
   end

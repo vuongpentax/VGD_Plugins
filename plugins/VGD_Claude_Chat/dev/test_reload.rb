@@ -69,13 +69,32 @@ module ReloadBox
 
   module Sketchup
     class AppObserver; end
+    class ModelObserver; end
 
-    def self.add_observer(_observer)
-      FAKE[:observers] += 1
+    class Model
+      attr_reader :path, :watchers
+
+      def initialize(path)
+        @path = path
+        @watchers = []
+      end
+
+      def add_observer(watcher)
+        @watchers << watcher
+      end
+
+      def remove_observer(watcher)
+        @watchers.delete(watcher)
+      end
     end
 
-    def self.active_model
-      nil
+    class << self
+      attr_accessor :active_model, :app_watcher
+    end
+
+    def self.add_observer(observer)
+      FAKE[:observers] += 1
+      self.app_watcher = observer
     end
   end
 
@@ -117,6 +136,27 @@ module ReloadBox
     message
   end
 
+  # Theo dõi mở file, tạo file mới và lưu file
+  def self.watching
+    model = Sketchup.active_model = Sketchup::Model.new('')
+    app = Sketchup.app_watcher
+    app.onNewModel(model)
+    app.onOpenModel(model)
+    check 'mỗi model chỉ gắn một bộ theo dõi lưu file', model.watchers.size == 1
+    model.watchers[0].onPostSaveModel(model)
+    app.onQuit
+    check 'chưa mở khung chat thì các sự kiện của SketchUp không tạo khung chat', ClaudeChat.current_chat.nil?
+    calls = []
+    chat = ClaudeChat.chat
+    %i[switch_model model_saved].each { |name| chat.define_singleton_method(name) { |*args| calls << [name, *args] } }
+    app.onNewModel(model)
+    app.onOpenModel(model)
+    model.watchers[0].onPostSaveModel(model)
+    check 'file mới, mở file, lưu file đều báo cho khung chat', calls == [[:switch_model, true], [:switch_model], [:model_saved]]
+    ClaudeChat.instance_variable_set(:@chat, nil)
+    Sketchup.active_model = nil
+  end
+
   def self.run
     folder = Dir.mktmpdir
     copy_code(folder)
@@ -126,6 +166,7 @@ module ReloadBox
     check 'khởi động tạo một toolbar, một bộ theo dõi', before[1..2] == [1, 1]
     check 'lần đầu cài thì toolbar hiện ngay', FAKE[:shown] == [:show]
 
+    watching
     first = ClaudeChat.chat
     check 'tải lại báo đúng số phiên bản mới',
           edit(File.join(code, 'version.rb')) { |t| t.sub(/'\d[^']*'/, "'9.9.9'") } == 'Đã tải lại VGD Claude Chat 9.9.9.'

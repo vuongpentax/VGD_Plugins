@@ -8,6 +8,8 @@ module VGD
     # Cài đặt và lịch sử chat, lưu trên máy của từng người. Không lưu mật khẩu hay khoá đăng nhập.
     module Store
       MAX_LOG = 200
+      # Số đoạn chat cũ giữ lại cho mỗi file SketchUp
+      MAX_OLD = 10
 
       def self.root
         dir = File.join(ENV['LOCALAPPDATA'].to_s.dup.force_encoding('UTF-8').tr('\\', '/'), 'VGD_Claude_Chat')
@@ -48,7 +50,14 @@ module VGD
       end
 
       def self.new_chat
-        { 'sessions' => {}, 'folder' => nil, 'log' => [] }
+        { 'sessions' => {}, 'log' => [], 'old' => [] }
+      end
+
+      # Mở đoạn chat trống, cất đoạn đang có vào danh sách đoạn cũ
+      def self.start_over(data)
+        old = data['old'] || []
+        old = [data.reject { |k, _| k == 'old' }.merge('at' => Time.now.strftime('%d/%m/%Y %H:%M'))] + old unless data['log'].empty?
+        new_chat.merge('old' => old.first(MAX_OLD))
       end
 
       def self.chat_file(model_path)

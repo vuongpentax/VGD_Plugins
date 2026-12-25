@@ -29,10 +29,10 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 ## Dùng
 
 1. Gõ yêu cầu rồi Enter. Dán ảnh chụp bằng Ctrl+V.
-2. Bấm **Thư mục** ở đầu khung để chọn thư mục Claude được đọc và sửa file. Nếu không chọn, plugin dùng thư mục của file `.skp`.
+2. Bấm **Thư mục** ở đầu khung để chọn thư mục Claude được đọc và sửa file; ngoài thư mục đó thì hỏi trước. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
 3. Chọn **Model** ở góc dưới bên trái, đổi lúc nào cũng được, áp dụng từ tin nhắn sau. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
-4. **Dừng** để ngắt giữa chừng. **Chat mới** để xoá đoạn chat và bắt đầu lại.
-5. Mỗi file `.skp` nhớ riêng đoạn chat của nó. File chưa lưu thì không nhớ.
+4. **Dừng** để ngắt giữa chừng. **Chat mới** để cất đoạn đang có và bắt đầu lại; đoạn cũ hiện ngay trong khung chat trống, bấm **Mở lại** hoặc **Xoá hẳn** (giữ 10 đoạn gần nhất mỗi file).
+5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
 
 ## Đỡ tốn token
 
@@ -53,9 +53,10 @@ Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi
 
 ## Cần biết
 
-- Trong thư mục đã chọn, Claude tạo và sửa file mà không hỏi lại.
-- Khi lệnh có vẻ đụng tới xoá file, ghi file bằng Ruby, chạy chương trình khác hoặc mạng, khung chat hỏi trước. Bộ lọc này không bắt được mọi trường hợp, nên hãy lưu file trước khi giao việc lớn.
-- Dựng hình sai thì Ctrl+Z.
+- Trong thư mục đã chọn, Claude tạo và sửa file chữ, bảng tính… mà không hỏi lại. File .skp, .layout, .dwg, .dxf, .pdf thì hỏi.
+- Khi bot muốn xoá, lưu, xuất, ghi đè file, chạy chương trình khác hoặc dùng mạng, khung chat hỏi trước và nói rõ việc gì. **Cho phép hết lượt này** chỉ áp dụng cho việc lưu, xuất, ghi file tới khi bot trả lời xong. Lệnh Ruby chỉ đọc file thì không hỏi. Bộ lọc này không bắt được mọi trường hợp, nên hãy lưu file trước khi giao việc lớn.
+- Dựng hình sai thì Ctrl+Z. Bot làm nhiều bước thì phải Ctrl+Z nhiều lần. Xoá hay ghi đè file thì Ctrl+Z không lấy lại được.
+- Nhờ bot sửa file LayOut thì đóng file đó trong LayOut trước, và nên làm trên bản sao.
 - Lệnh nặng làm SketchUp đứng một lúc. Nút Dừng chỉ có tác dụng sau khi lệnh đó chạy xong.
 - Plugin không đọc hay giữ mật khẩu. Việc đăng nhập diễn ra trên trang của từng hãng.
 - Nội dung chat, ảnh và thông tin model Claude đọc được gửi tới hãng của model đang chọn (Anthropic, Google hoặc OpenAI) qua tài khoản của người dùng. Đoạn chat cũng lưu trên máy, trong `%LOCALAPPDATA%\VGD_Claude_Chat`.

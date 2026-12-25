@@ -1,5 +1,6 @@
 # encoding: UTF-8
 require 'json'
+require 'securerandom'
 
 module VGD
   module ClaudeChat
@@ -10,6 +11,9 @@ module VGD
         @engine = engine
         @on_event = on_event
         @dir = request.dir
+        # Lượt vừa bị dừng có thể còn giữ file cũ một lúc, nên mỗi lượt một bộ file riêng
+        @name = "luot_#{SecureRandom.hex(4)}"
+        remove_old_files
         @offset = 0
         @rest = ''.b
         line = "\"#{engine.program.tr('/', '\\')}\" #{engine.command(request)}"
@@ -35,10 +39,24 @@ module VGD
         File.read(path('err.txt'), encoding: 'UTF-8').scrub.strip
       end
 
+      def remove_files
+        remove_old_files
+      end
+
       private
 
       def path(name)
-        File.join(@dir, name)
+        File.join(@dir, "#{@name}_#{name}")
+      end
+
+      def remove_old_files
+        Dir.children(@dir).grep(/\Aluot_/).each do |name|
+          begin
+            File.delete(File.join(@dir, name))
+          rescue SystemCallError
+            next
+          end
+        end
       end
 
       def write(name, content)

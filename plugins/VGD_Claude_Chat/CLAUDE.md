@@ -18,6 +18,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `chat.rb`: nối giao diện với các phần dưới. `store.rb`: cài đặt và đoạn chat theo từng file `.skp`. `skills.rb`: gói kỹ năng cho Claude. `prompt.md`: hướng dẫn gửi kèm cho model.
   - `engines.rb`: mỗi hãng một lớp (Claude, Gemini, ChatGPT): tìm chương trình, lệnh cài, đăng nhập, dựng lệnh cho một lượt, đổi sự kiện về dạng chung. Thêm hãng mới chỉ sửa file này.
   - `turn.rb`: chạy một lượt hỏi đáp ngầm và đọc dần kết quả. `setup.rb`: cài và đăng nhập bằng nút bấm. `win_process.rb`: chạy chương trình không hiện cửa sổ, dừng cả cây tiến trình.
+  - `risk.rb`: nhận ra lệnh Ruby phải hỏi người dùng. `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, hỏi cho phép).
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
@@ -28,9 +29,10 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_engines.rb`: dựng lệnh và đọc sự kiện của từng hãng. Mẫu sự kiện của Gemini và ChatGPT lấy từ tài liệu của hãng, chưa đối chiếu với bản chạy thật.
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, hỏi cho phép (SketchUp giả, chỉ chạy ngoài SketchUp).
+- `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, hỏi cho phép, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
 - `node dev/test_ui.cjs`: giao diện (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
-- GitHub tự chạy bốn test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Ba test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
+- GitHub tự chạy năm test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Bốn test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
 ## Đóng gói
@@ -45,9 +47,12 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 ## Quy tắc riêng
 
 - Plugin chỉ gọi chương trình dòng lệnh chính thức của từng hãng. Không đọc, không lưu, không gửi đi mật khẩu hay khoá đăng nhập của người dùng.
-- Máy chủ công cụ chỉ nghe ở `127.0.0.1`, cổng ngẫu nhiên, bắt buộc có mã bí mật tạo mới mỗi lần mở. Không ghi mã này vào lệnh chạy, nhật ký hay khung chat.
+- Máy chủ công cụ chỉ nghe ở `127.0.0.1`, cổng ngẫu nhiên, bắt buộc có mã bí mật tạo mới mỗi lượt chat (lệnh còn sót của lượt đã dừng bị từ chối). Không ghi mã này vào lệnh chạy, nhật ký hay khung chat.
 - Gemini và ChatGPT chạy trong thư mục riêng của plugin, chỉ được dùng công cụ SketchUp (Gemini bị chặn chạy lệnh, ChatGPT chỉ được đọc). Không bật cờ bỏ qua hỏi quyền của bất kỳ hãng nào.
-- Lệnh Ruby có thể xoá file, ghi đè hay chạy chương trình phải hỏi người dùng (`RISKY` trong `tools.rb`). Không nới danh sách này mà không được yêu cầu.
+- Lệnh Ruby có thể xoá, lưu, xuất, ghi đè file hay chạy chương trình phải hỏi người dùng (`RULES` trong `risk.rb`). Không nới danh sách này mà không được yêu cầu. Thêm luật thì thêm cả mẫu phải hỏi lẫn mẫu không được hỏi nhầm vào `dev/test_tools.rb`.
+- Claude Code chạy ở chế độ `default`, không dùng `acceptEdits` (chế độ đó cho xoá file trong thư mục làm việc mà không hỏi). Ghi file thường trong thư mục dự án thì `approve` trong `tools.rb` tự cho phép; file thiết kế, file ẩn và mọi thứ ngoài thư mục đó thì hỏi.
+- "Cho phép hết lượt này" chỉ dành cho lưu, xuất và ghi file (`REPEATABLE`), hết lượt là hết hiệu lực. Xoá file và chạy chương trình thì lần nào cũng hỏi.
+- Theo dõi thao tác dở bằng cách bọc ba hàm `start_operation`, `commit_operation`, `abort_operation` trên model trong lúc chạy lệnh, không dùng `ModelObserver`: từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.
 - Công cụ trả về gọn trước, nhưng phải nói rõ còn bao nhiêu chưa hiện và cách xem tiếp; không cắt bớt im lặng. Riêng câu trả lời của `approve` không được ngắt, vì ngắt là hỏng nội dung file người dùng vừa cho phép ghi.
 - Token chỉ hiện số do chính công cụ của hãng báo, không ước lượng. Chat dài thì chỉ nhắc, không tự xoá, không tự cắt, không tự đổi model.
 - Mô tả công cụ và `prompt.md` gửi kèm mỗi lượt: thêm chữ vào đó là thêm token cho mọi tin nhắn.

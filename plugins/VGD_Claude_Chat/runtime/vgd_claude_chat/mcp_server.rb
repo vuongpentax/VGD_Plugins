@@ -6,7 +6,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # Cổng nối giữa Claude Code và cửa sổ SketchUp này (MCP qua HTTP).
-    # Chỉ nghe trong máy (127.0.0.1), cổng tự chọn, mỗi lần mở một mã bí mật mới.
+    # Chỉ nghe trong máy (127.0.0.1), cổng tự chọn, mỗi lượt chat một mã bí mật mới.
     # Chạy bằng tick trên luồng chính, vì API SketchUp không gọi được từ luồng khác.
     class McpServer
       PING_SECONDS = 10
@@ -19,7 +19,7 @@ module VGD
       # tools: đối tượng có list và call(name, args) { |content| ... }
       def initialize(tools)
         @tools = tools
-        @token = SecureRandom.hex(24)
+        @token = new_token
         @server = TCPServer.new('127.0.0.1', 0)
         @port = @server.addr[1]
         @clients = []
@@ -36,14 +36,28 @@ module VGD
         ping_waiting
       end
 
+      # Mỗi lượt chat một mã mới: lệnh còn sót của lượt đã dừng sẽ bị từ chối
+      def renew
+        disconnect
+        @token = new_token
+      end
+
       def close
-        (@clients + @waiting).each { |c| close_socket(c.socket) }
-        @clients.clear
-        @waiting.clear
+        disconnect
         @server.close unless @server.closed?
       end
 
       private
+
+      def new_token
+        SecureRandom.hex(24)
+      end
+
+      def disconnect
+        (@clients + @waiting).each { |c| close_socket(c.socket) }
+        @clients.clear
+        @waiting.clear
+      end
 
       def accept_clients
         loop do
