@@ -558,7 +558,7 @@ function watchInput(e) {
   const text = e.data || '';
   // Một phím chỉ ra một chữ, trừ bộ gõ có sẵn của Windows thay cả từ
   const byKey = e.timeStamp - lastKey < KEY_GAP && (text.length < 2 || composing);
-  if (!composing) lastKey = -1000;
+  if (byKey && !composing) lastKey = -1000;
   if (!byKey) loose = true;
   if (/\S\s+\S/.test(text) || (/\s/.test(text) && !byKey)) spoken = true;
   // Bộ gõ tiếng Việt chỉ thay chữ trong từ đang gõ, nên từ nào cũng có ít nhất một phím thật

@@ -301,6 +301,15 @@ const check = (name, ok, detail) => {
   check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false]), await lastCall('send'));
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
   check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false]), await lastCall('send'));
+  await page.evaluate(() => {
+    const t = document.getElementById('text');
+    const key = (name, code) => t.dispatchEvent(new KeyboardEvent('keydown', { key: name, code, bubbles: true }));
+    const put = (data, inputType) => { t.value += data; t.dispatchEvent(new InputEvent('input', { inputType, data, bubbles: true })); };
+    key('Process', 'KeyX'); put('xoá', 'insertCompositionText'); key(' ', 'Space'); put('xoá', 'insertCompositionText'); put(' ', 'insertText');
+    t.value = 'xoá ';
+  });
+  await typed('tu.skp');
+  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false]), await lastCall('send'));
   await typed('xoa '); await put('tu.skp');
   check('tự bấm Win + H, nói thêm tên file: nhận ra là chữ nói', (await sent())[2] === true);
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
