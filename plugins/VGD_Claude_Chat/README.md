@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.14, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.14.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.15, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.15.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -21,6 +21,7 @@ Bản đang thử: 0.5.1-beta.14, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Quy tắc chung: lời dặn của người dùng lưu một chỗ, Claude, Gemini, ChatGPT đều nhận đúng cùng một bộ, ở mọi file. Dặn trong chat thì bot đề nghị, bấm Lưu mới tính.
+- Quy chuẩn dựng hình lấy từ một repo riêng trên GitHub: sửa ở đó, mở lại SketchUp là bot theo bản mới, không phải cài lại plugin. Mất mạng thì dùng bản đã tải, chưa nối repo thì dùng bản kèm plugin.
 - Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
@@ -30,6 +31,13 @@ Bản đang thử: 0.5.1-beta.14, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 ## Cách hoạt động
 
 Với mỗi tin nhắn, plugin chạy ngầm chương trình dòng lệnh chính thức của hãng (Claude Code, Antigravity CLI, Codex CLI) và cho nó nối vào một máy chủ công cụ nhỏ nằm trong SketchUp, chỉ nghe ở `127.0.0.1`, có mã bí mật tạo mới mỗi lượt chat. Việc đăng nhập do các chương trình đó tự giữ; plugin không đọc mật khẩu hay khoá đăng nhập.
+
+### Quy chuẩn từ repo riêng
+
+1. Repo có `phien_ban.txt`, `chung.md` và các tệp `viec/*.md`. Lúc mở SketchUp, plugin hỏi nhánh `main` qua API của GitHub; khác bản đang có mới tải.
+2. Chỉ nhận tệp chữ đúng chỗ, so mã của git từng tệp, đủ bộ mới thay bản cũ. Không tải, không chạy mã nào.
+3. Khoá chỉ đọc (fine-grained, `github_pat_`) do người dùng tự dán, mã hoá bằng tài khoản Windows (DPAPI), chỉ gửi tới `api.github.com`. Không đưa ra khung chat, nhật ký hay cho bot; bot không đọc được tệp khoá.
+4. Nội dung tải về chỉ là chữ hướng dẫn: thua tin nhắn và quy tắc của người dùng, không đổi được cấp độ quyền và luật cứng.
 
 ### Cấp độ quyền và luật cứng
 
@@ -118,17 +126,19 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.14 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.15 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.14:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.15:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
+
+Quy chuẩn từ repo riêng: phần mã hoá khoá đã chạy trên Windows của GitHub; phần tải thử với GitHub giả theo đúng dạng trả lời thật. Chưa thử với repo riêng tư và khoá thật trong SketchUp.
 
 Bóc khối lượng, soát model, tạo scene: số đã đối chiếu với số tính tay trên phòng mẫu (kể cả phòng xoay, lật gương, tường chữ L, trần giật cấp), bằng SketchUp giả. Chưa thử trong SketchUp thật. Cần thử tận tay: scene có cắt đúng khi khung mặt cắt ẩn, mở lại scene cũ có y nguyên, thời gian soát với file nặng, và đối chiếu khối lượng một phòng thật.
 

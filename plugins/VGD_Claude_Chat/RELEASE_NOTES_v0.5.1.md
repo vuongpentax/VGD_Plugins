@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Quy chuẩn từ repo riêng (beta.15):
+- Mục Quy chuẩn trong ngăn bên trái: nối với repo quy chuẩn trên GitHub. Sửa ở repo, mở lại SketchUp là bot theo bản mới, có báo vừa đổi cái chi. Muốn lấy ngay thì bấm Kiểm tra bản mới.
+- Cả ba hãng theo cùng một bộ; đổi giữa đoạn chat thì tin sau theo ngay.
+- Mất mạng thì dùng bản đã tải; bản mới bị lỗi thì giữ bản cũ và nói lý do; chưa nối thì dùng bản kèm plugin như trước.
+- Khoá đọc repo do người dùng tự dán, Windows mã hoá, chỉ nằm trên máy đó.
+- Quy tắc tự viết vẫn ưu tiên hơn, cấp độ quyền và luật xoá, lưu đè không đổi.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Bóc khối lượng, soát model, tạo scene (beta.14):
 - Bóc khối lượng: nhờ "bóc khối lượng" là ra bảng theo phòng, theo tag, có tổng. Tường tính một mặt, trừ ô cửa đã khoét và cả cửa đặt vào mà chưa khoét. Số nào ước tính thì ghi rõ, chưa cộng hao hụt.
 - Không cần đổi tag: hiểu tên tiếng Việt, tiếng Anh, bộ tag VGD BIM, mã FL, WL, CL. Tag lạ thì hỏi, dặn một lần là nhớ được. Không gắn tag thì đoán theo tên và có nói.
