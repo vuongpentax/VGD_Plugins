@@ -5,9 +5,15 @@ module VGD
     # Một file đang mở và mọi thứ của khung chat gắn với file đó: đoạn chat, tin gõ dở, phần hoàn tác, cấp Plan.
     # Từ SketchUp 2027 một cửa sổ mở được nhiều file bằng tab, mỗi tab là một model riêng; bản cũ thì luôn chỉ có một Tab.
     class Tab
-      # SketchUp cho mở nhiều file cùng lúc (Sketchup.mdi? có từ 2026.2; bản cũ hơn trên Windows chỉ mở một file)
+      # SketchUp mở nhiều file cùng lúc bằng tab từ bản này
+      TABS_FROM = 27
+
+      # Sketchup.mdi? có từ 2026.2, nhưng tài liệu không nói rõ trên Windows nó trả gì, nên từ 2027 thì luôn coi là có tab.
+      # Bản cũ hơn trên Windows chỉ mở một file
       def self.multi?
-        Sketchup.respond_to?(:mdi?) && Sketchup.mdi? == true
+        return true if Sketchup.respond_to?(:mdi?) && Sketchup.mdi? == true
+
+        Sketchup.respond_to?(:version) && Sketchup.version.to_i >= TABS_FROM
       end
 
       def self.blank_draft

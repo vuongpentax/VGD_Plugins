@@ -246,6 +246,7 @@ module ClaudeChatChatTest
     account_limits
     tabs
     tab_drafts
+    tab_versions
     comments
     @fails
   ensure
@@ -584,6 +585,16 @@ module ClaudeChatChatTest
     chat.shutdown
   ensure
     Sketchup.tabs = false
+  end
+
+  def self.tab_versions
+    multi = lambda do |version|
+      Sketchup.define_singleton_method(:version) { version }
+      C::Tab.multi?
+    ensure
+      Sketchup.singleton_class.send(:remove_method, :version)
+    end
+    check 'chỉ SketchUp 2027 trở lên mới coi là có tab', %w[22.0.354 24.0.1 26.2.10 27.0.1].map(&multi) == [false, false, false, true]
   end
 
   def self.tab_drafts

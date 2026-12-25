@@ -71,7 +71,7 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 3. Mỗi lần bot đụng vào model đều kiểm lại tab ngay trước khi chạy, kể cả sau khi bấm Cho phép. Đang ở tab khác thì lệnh chờ người dùng quay lại, khung chat ghi rõ đang chờ tab nào. Tab đã đóng thì dừng lượt.
 4. Lệnh của bot mở hoặc đóng file làm SketchUp chuyển tab thì phần còn lại của lệnh bị ngắt. Khi mở nhiều tab, bot không được hẹn giờ chạy sau.
 5. Mỗi lúc chỉ một tab được bot làm. Tab khác muốn nhắn thì chờ xong hoặc bấm Dừng.
-6. SketchUp 2022 tới 2026 chỉ mở một file mỗi cửa sổ nên phần này không bật (`Sketchup.mdi?`).
+6. SketchUp 2022 tới 2026 chỉ mở một file mỗi cửa sổ nên phần này không bật (`Tab.multi?`).
 
 ### Thời gian, token, hạn mức
 
