@@ -20,4 +20,5 @@
 2. Tag mới tạo sẽ hiện ở mọi scene cũ. Đặt rõ cho từng scene: `page.set_visibility(layer, true/false)`, rồi chuyển qua từng scene, đọc `layer.visible?` để kiểm. Xong thì trả về scene người dùng đang xem.
 3. Các scene cùng góc nhìn thì dùng chung một camera, để hình không giật.
 4. Chi tiết bị tấm khác che: đặt một bản sao trên tag riêng ở chỗ trống rồi chụp ở đó.
-5. Không đổi scene, kiểu hiển thị người dùng đã tự chỉnh nếu chưa được nhờ.
+5. Cả bộ mặt bằng, trần, mặt đứng, phối cảnh: gọi make_scenes. Muốn ẩn trần, đồ rời ở mặt bằng thì tắt tag trước rồi tạo, xong bật lại.
+6. Không đổi scene, kiểu hiển thị người dùng đã tự chỉnh nếu chưa được nhờ.

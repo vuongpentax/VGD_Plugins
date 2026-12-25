@@ -113,7 +113,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
+%w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 

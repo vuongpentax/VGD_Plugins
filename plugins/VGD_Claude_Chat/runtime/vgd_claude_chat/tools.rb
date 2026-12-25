@@ -31,7 +31,7 @@ module VGD
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
 
       # Các công cụ đụng tới model
-      ON_MODEL = %w[run_ruby build measure model_info screenshot read_pins reply_pin].freeze
+      ON_MODEL = %w[run_ruby build measure takeoff checkup make_scenes model_info screenshot read_pins reply_pin].freeze
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -68,6 +68,16 @@ module VGD
                           'Đúng hai món thì có khoảng cách. chong: tìm các khối chồng nhau trong phần đó, bỏ trống bộ lọc là cả model.',
                { 'id' => { 'type' => 'array', 'items' => { 'type' => 'string' } }, 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' },
                  'chong' => { 'type' => 'boolean' } }, []),
+          tool('takeoff', 'Bóc khối lượng theo tag và theo phòng: sàn, trần, tường (m²), len, lan can (m), cột, dầm (m³), cửa, đèn, đồ (cái). Tự hiểu tên tag. ' \
+                          'loai: tag nào là loại gì, khi công cụ báo chưa rõ hoặc hiểu sai. phong: chỉ phòng có tên này.',
+               { 'loai' => { 'type' => 'array', 'items' => { 'type' => 'object', 'properties' => { 'tag' => { 'type' => 'string' }, 'la' => { 'type' => 'string', 'enum' => TagKinds::LABELS.keys } }, 'required' => %w[tag la] } }, 'phong' => { 'type' => 'array', 'items' => { 'type' => 'string' } } }, []),
+          tool('checkup', 'Soát model, chỉ xem: file (lỗi trong file), dung_nhau (đồ đụng nhau, đụng tường), cao_do (cốt sàn, thông thuỷ, món hở sàn). Bỏ trống phan là soát hết. ' \
+                          'thap_nhat: thông thuỷ tối thiểu mm.',
+               { 'phan' => { 'type' => 'array', 'items' => { 'type' => 'string', 'enum' => CHECKS.keys } }, 'thap_nhat' => { 'type' => 'number' }, 'loai' => { 'type' => 'array', 'items' => { 'type' => 'object', 'properties' => { 'tag' => { 'type' => 'string' }, 'la' => { 'type' => 'string', 'enum' => TagKinds::LABELS.keys } }, 'required' => %w[tag la] } } }, []),
+          tool('make_scenes', 'Tạo scene kèm mặt cắt: mat_bang, tran (nhìn lên), mat_dung (4 hướng mỗi phòng), phoi_canh. Không đụng scene có sẵn, xong trả lại góc nhìn. ' \
+                              'phong: chỉ các phòng này. cat_cao: cao độ cắt mặt bằng mm. lam_lai: bỏ scene cùng tên công cụ này tạo lần trước, chỉ khi người dùng nhờ làm lại.',
+               { 'kieu' => { 'type' => 'array', 'items' => { 'type' => 'string', 'enum' => Scenes::KINDS } }, 'phong' => { 'type' => 'array', 'items' => { 'type' => 'string' } },
+                 'cat_cao' => { 'type' => 'number' }, 'lam_lai' => { 'type' => 'boolean' }, 'loai' => { 'type' => 'array', 'items' => { 'type' => 'object', 'properties' => { 'tag' => { 'type' => 'string' }, 'la' => { 'type' => 'string', 'enum' => TagKinds::LABELS.keys } }, 'required' => %w[tag la] } } }, ['kieu']),
           tool('screenshot', "Ảnh khung nhìn hiện tại của SketchUp để kiểm tra kết quả, rộng #{SHOT_WIDTH} px. " \
                              "Cần đọc chữ hoặc soi chi tiết thì đặt rong tới #{SHOT_RANGE.max}. " \
                              'comment: chụp từ góc nhìn lúc người dùng đặt comment số đó.',
@@ -157,6 +167,9 @@ module VGD
         when 'model_info' then done.call(paged(model_info(args)))
         when 'build' then build(args, &done)
         when 'measure' then done.call(measure(args))
+        when 'takeoff' then done.call(on_survey(args) { |survey| takeoff_report(survey, args) })
+        when 'checkup' then done.call(on_survey(args) { |survey| checkup_report(survey, args) })
+        when 'make_scenes' then make_scenes(args, &done)
         when 'screenshot' then done.call(screenshot(args['rong'], args['comment']))
         when 'read_pins' then read_pins(args['so'], args['tat_ca'] == true, &done)
         when 'reply_pin' then done.call(reply_pin(args['so'], args['tra_loi'].to_s))
@@ -631,6 +644,138 @@ module VGD
               else "nghi lấn tới #{short(pair.depth.to_mm)} mm, hình không phải hộp nên cần xem lại"
               end
         "#{names.join(' và ')}: #{how}#{", khác tag (#{tags.join(', ')})" if tags.size > 1}"
+      end
+
+      # ---- bóc khối lượng, soát model, tạo scene (survey.rb, takeoff.rb, checkup.rb, scenes.rb)
+
+      CHECKS = { 'file' => 'Lỗi trong file', 'dung_nhau' => 'Đụng nhau', 'cao_do' => 'Cao độ' }.freeze
+      MIN_CLEAR = 2400
+      SHOWN = 15
+
+      # Chặn những lúc số đo không chắc, rồi đọc model
+      def on_survey(args)
+        model = Sketchup.active_model
+        return text('Chưa mở model nào', true) unless model
+        return text(open_group_note, true) if open_group_note
+
+        survey = survey_of(model, args)
+        survey.things.empty? ? text("Không thấy món nào đang hiện#{", có #{survey.skipped} món đang ẩn hoặc tắt tag" if survey.skipped.positive?}.") : paged(yield(survey))
+      end
+
+      def survey_of(model, args)
+        given = Array(args['loai']).select { |i| i.is_a?(Hash) && TagKinds::LABELS.key?(i['la']) }
+        Survey.new(model, Pins.current, given.map { |i| [i['tag'].to_s, i['la']] })
+      end
+
+      # Tên phòng gõ gần đúng cũng nhận, không phân biệt hoa thường
+      def chosen_rooms(survey, args)
+        names = Array(args['phong']).map { |n| TagKinds.key(n) }.reject(&:empty?)
+        names.empty? ? survey.rooms : survey.rooms.select { |r| names.any? { |n| TagKinds.key(r.name).include?(n) } }
+      end
+
+      def takeoff_report(survey, args)
+        rooms = chosen_rooms(survey, args)
+        some = Array(args['phong']).any?
+        return "Không có phòng nào tên như vậy. Các phòng: #{survey.rooms.map(&:name).join(', ')}." if some && rooms.empty?
+
+        takeoff = Takeoff.new(survey)
+        lines = takeoff.lines.select { |l| !some || rooms.include?(l.thing.room) }
+        out = ['phòng | loại | tag | món | khối lượng | ghi chú']
+        out += (rooms + (some ? [] : [nil])).flat_map { |room| quantity_rows(room&.name || 'Chung, ngoài các phòng', lines.select { |l| l.thing.room.equal?(room) }) }
+        out << "\nTổng theo tag:" << totals(lines)
+        out << "\nCách tính: #{takeoff.ways.join('; ')}." if takeoff.ways.any?
+        (out + takeoff_notes(survey, takeoff)).flatten.compact.join("\n")
+      end
+
+      # Món cùng loại, cùng tag, cùng tên thì gộp một dòng
+      def quantity_rows(room, lines)
+        lines.group_by { |l| [l.thing.kind, l.thing.tag, l.unit == :count ? l.thing.name.sub(/#\d+\z/, '') : nil] }.sort_by { |(kind, tag, _), _| [TagKinds::LABELS.keys.index(kind), tag] }.map do |(kind, tag, name), same|
+          rough = same.map(&:rough).compact.uniq
+          deep = same.sum { |l| l.extra.to_h[:missing].to_f }
+          note = [("cao #{same.map { |l| short(l.extra[:height].to_mm) }.uniq.join(', ')}" if kind == 'tuong' && same.all? { |l| l.extra }),
+                  ("đã trừ #{amount(deep)} m² cửa chưa khoét" if deep.positive?), ("ước tính: #{rough.join(', ')}" if rough.any?), ('đoán theo tên, chưa gắn tag' if same.any? { |l| l.thing.by == 'ten' })].compact
+          "#{room} | #{TagKinds::LABELS[kind]} | #{tag} | #{name || "#{same.size} món"} | #{amount(same.sum(&:value))} #{Takeoff::UNITS[same[0].unit]} | #{note.join('; ')}"
+        end
+      end
+
+      def totals(lines)
+        lines.group_by { |l| [l.thing.kind, l.thing.tag, l.unit] }.map { |(kind, tag, unit), same| "- #{TagKinds::LABELS[kind]}, tag #{tag}: #{amount(same.sum(&:value))} #{Takeoff::UNITS[unit]}" }
+      end
+
+      def takeoff_notes(survey, takeoff)
+        unknown = survey.unknown.map { |tag, count| "#{tag} (#{count})" }
+        ["\nCần nói lại với người dùng:", *survey.notes.map { |n| "- #{n}" },
+         ("- Tag chưa rõ là gì, mới chỉ đếm món: #{unknown.first(SHOWN).join(', ')}. Hỏi người dùng rồi gọi lại với loai." if unknown.any?),
+         ("- #{takeoff.uncut.size} cửa đặt vào tường chưa khoét lỗ: #{takeoff.uncut.first(5).map { |door, wall| "#{door.name} ở #{wall.name}" }.join(', ')}." if takeoff.uncut.any?),
+         ('- Tường nằm ngoài nhóm phòng thì chưa chia được cho phòng nào.' if survey.rooms.any? && survey.of('tuong').any? { |t| t.room.nil? }),
+         ("- Bỏ qua #{survey.skipped} món đang ẩn hoặc tắt tag." if survey.skipped.positive?), ("- Bỏ qua #{survey.ignored} món là trục, ghi chú, kích thước." if survey.ignored.positive?),
+         '- Chưa cộng hao hụt.']
+      end
+
+      def amount(value)
+        value = value.round(2)
+        value == value.round ? value.round.to_s : format('%.2f', value)
+      end
+
+      def checkup_report(survey, args)
+        wanted = Array(args['phan']) & CHECKS.keys
+        wanted = CHECKS.keys if wanted.empty?
+        checkup = Checkup.new(Sketchup.active_model, survey)
+        lowest = args['thap_nhat'].to_f.positive? ? args['thap_nhat'].to_f : MIN_CLEAR
+        out = wanted.flat_map do |part|
+          found = { 'file' => -> { checkup.file }, 'dung_nhau' => -> { checkup.clashes }, 'cao_do' => -> { checkup.levels(lowest) } }[part].call
+          ["== #{CHECKS[part]}", *(found.empty? ? ['Không thấy gì.'] : found.flat_map { |f| finding_lines(f) })]
+        end
+        out << 'Không tìm thấy phòng có sàn nên chưa soát được cao độ.' if wanted.include?('cao_do') && survey.rooms.none? { |r| r.floors.any? }
+        out << "Bỏ qua #{survey.skipped} món đang ẩn hoặc tắt tag." if survey.skipped.positive?
+        (out << 'Mới chỉ soát, chưa sửa gì.').join("\n")
+      end
+
+      def finding_lines(finding)
+        rest = finding.items.size - SHOWN
+        ["#{finding.title}:", *finding.items.first(SHOWN).map { |i| "- #{i}" }, ("- còn #{rest} chỗ nữa" if rest.positive?)].compact
+      end
+
+      def make_scenes(args, &done)
+        verdict = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')).draw
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+
+        model = Sketchup.active_model
+        return done.call(text('Chưa mở model nào', true)) unless model
+        return done.call(text(open_group_note, true)) if open_group_note
+
+        kinds = Array(args['kieu']) & Scenes::KINDS
+        return done.call(text("kieu phải là một trong: #{Scenes::KINDS.join(', ')}.", true)) if kinds.empty?
+
+        survey = survey_of(model, args)
+        rooms = chosen_rooms(survey, args)
+        return done.call(text(no_rooms(survey), true)) if rooms.empty?
+
+        names = Scenes.new(model, survey).plan(kinds, rooms)
+        return done.call(text("Sẽ ra #{names.size} scene, mỗi lần tối đa #{Scenes::MAX}. Chọn bớt phòng hoặc kiểu.", true)) if names.size > Scenes::MAX
+
+        height = args['cat_cao'].to_f.positive? ? args['cat_cao'].to_f : 1200
+        go = -> { text(run_scenes(Scenes.new(Sketchup.active_model, survey), kinds, rooms, height, args['lam_lai'] == true)) }
+        return done.call(go.call) if verdict.answer == :run
+
+        @ask.call(verdict.kinds, [], "Tạo #{names.size} scene:\n#{names.join("\n")}") do |allowed|
+          allowed ? here(done) { |reply| reply.call(go.call) } : done.call(text(REFUSED, true))
+        end
+      end
+
+      def no_rooms(survey)
+        return "Không có phòng nào tên như vậy. Các phòng: #{survey.rooms.map(&:name).join(', ')}." if survey.rooms.any?
+
+        'Không tìm thấy phòng: cần nhóm phòng có sàn bên trong, hoặc mỗi phòng một tấm sàn, và biết tag nào là sàn. Hỏi người dùng rồi gọi lại với loai.'
+      end
+
+      def run_scenes(scenes, kinds, rooms, height, again)
+        @before_change&.call
+        scenes.run(kinds, rooms, height, again) { @mark&.call }
+        ["Đã tạo #{scenes.made.size} scene: #{scenes.made.join(', ')}.", ("Đã bỏ #{scenes.removed} scene cũ do công cụ này tạo lần trước." if scenes.removed.positive?), *scenes.notes,
+         ('Mặt đứng A nhìn về phía +Y (hoặc gần nhất nếu phòng xoay chéo), B, C, D quay tiếp theo chiều kim đồng hồ.' if kinds.include?('mat_dung')),
+         ('Trần nhìn từ dưới lên nên trái phải ngược với mặt bằng.' if kinds.include?('tran')),
+         'Scene theo đúng tag và kiểu hiển thị đang bật. Góc nhìn, tag, mặt cắt, scene đang mở của người dùng đã trả lại như cũ. Kiểm bằng screenshot vài scene trước khi báo xong.'].compact.join("\n")
       end
 
       # Ghim không phải của người dùng thì hỏi trước. Chưa được cho phép thì bot chỉ biết có ghim đó, không thấy nội dung

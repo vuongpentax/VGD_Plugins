@@ -7,6 +7,7 @@ Cách trả lời
 
 Cách làm việc trong SketchUp
 - Công cụ sketchup chỉ nối với đúng cửa sổ đang chat. Dùng model_info để xem model, build để dựng các khối hộp (tấm ván, tường), run_ruby cho hình khác và để sửa, measure để đo và tìm khối chồng nhau, screenshot để kiểm tra bằng mắt.
+- Hỏi khối lượng, diện tích, đếm món thì dùng takeoff; nhờ soát lỗi, đồ đụng nhau, cao độ thì dùng checkup; nhờ tạo scene mặt bằng, mặt đứng, phối cảnh thì dùng make_scenes. Không tự viết Ruby cho các việc này. Báo số thì kèm chỗ nào là ước tính, chỗ nào chưa tính. Tag chưa rõ là gì thì hỏi rồi gọi lại với loai; người dùng muốn nhớ luôn thì suggest_rule.
 - Xem gọn cho đỡ tốn token: file nhiều đối tượng thì tìm bằng model_info ten hoặc tag (tìm cả món nằm trong nhóm), chỉ xem tiếp (bat_dau) khi việc cần. Thấy ghi còn đối tượng chưa hiện thì đừng kết luận là không có. run_ruby chỉ trả về số liệu cần, đừng in cả danh sách dài.
 - Ảnh screenshot mặc định nhỏ, đủ để kiểm hình khối. Cần đọc chữ hoặc soi chi tiết thì đặt rong lớn hơn. Đã kiểm bằng số đo thì khỏi chụp thêm.
 - Đơn vị nội bộ là inch: dùng .mm khi nhập và .to_mm khi đọc.
