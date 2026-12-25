@@ -106,7 +106,7 @@ const check = (name, ok, detail) => {
   await add(buffer('nha.skp', '\xff\xfe\xff\x0eS\x00k')); await settled();
   check('tệp SketchUp: chuyển cho bot nhập', (await sent()).kind === 'su');
   await add(buffer('dài.txt', 'x')); await settled();
-  check('tệp dài thì nhắc tốn token trước khi gửi', await page.isVisible('#files-long') && (await page.textContent('#files-long')).includes('70.000 ký tự'), await page.textContent('#files-long'));
+  check('tệp dài thì nhắc tốn token trước khi gửi', await page.evaluate(() => !!$('files-long').offsetParent) && (await page.textContent('#files-long')).includes('70.000 ký tự'), await page.textContent('#files-long'));
   await clear();
 
   // Không nhận được thì nói rõ
