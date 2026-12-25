@@ -12,10 +12,12 @@ module VGD
 
       # Tên file gắn cho code của bot khi eval, để nhận ra lời gọi từ bot
       SOURCE = 'claude_chat'
-      WRITE_FLAGS = File::WRONLY | File::RDWR
+      WRITE_FLAGS = File::WRONLY | File::RDWR | File::TRUNC
+      # Lệnh menu của SketchUp mà bot được gọi: đổi góc nhìn, chọn công cụ, kiểu hiển thị, scene, ẩn hiện, Undo, Redo
+      MENU = /\A(?:view|select|render|page|fixNonPlanar|edit(?:Hide|Unhide|Undo|Redo))\w*:\z/.freeze
 
       class << self
-        # permit trả lời refusal(việc, đường dẫn), shell_refusal(lệnh), close_refusal: nil là được, chữ là lý do không cho
+        # permit trả lời refusal(việc, đường dẫn), shell_refusal(lệnh), close_refusal, menu_refusal: nil là được, chữ là lý do không cho
         def run(permit)
           raise 'Đang chạy dở một lệnh khác.' if @permit
 
@@ -51,15 +53,18 @@ module VGD
           swap(File.singleton_class, :rename) { |_, args| touch(:rename, args[0]) && touch(:write, args[1]) }
           swap(File.singleton_class, :truncate) { |_, args| touch(:write, args[0]) }
           swap(File.singleton_class, :symlink, :link) { |_, args| touch(:write, args[1]) }
-          swap(File.singleton_class, :open, :new) { |_, args, options| touch(:write, args[0]) if writes?(args[1] || options[:mode]) }
-          swap(IO.singleton_class, :write, :binwrite) { |_, args| touch(:write, args[0]) }
+          swap(File.singleton_class, :open, :new) { |_, args, options| touch(writes?(args[1] || options[:mode]) ? :write : :read, args[0]) }
+          # IO.read("|lệnh") là chạy một chương trình, không phải đọc file
+          swap(IO.singleton_class, :read, :binread, :readlines, :foreach) { |_, args| piped?(args[0]) ? shell(args[0][1..-1]) : touch(:read, args[0]) }
+          swap(IO.singleton_class, :write, :binwrite) { |_, args| piped?(args[0]) ? shell(args[0][1..-1]) : touch(:write, args[0]) }
+          swap(IO, :reopen) { |_, args, options| touch(writes?(args[1] || options[:mode]) ? :write : :read, args[0]) if path?(args[0]) }
           swap(IO.singleton_class, :sysopen) { |_, args| touch(:write, args[0]) if writes?(args[1]) }
           swap(IO.singleton_class, :copy_stream) { |_, args| touch(:write, args[1]) if path?(args[1]) }
           [Kernel, Kernel.singleton_class].each do |place|
             swap(place, :open) do |_, args, options|
-              next shell(args[0].to_s[1..-1]) if args[0].to_s.start_with?('|')
+              next shell(args[0][1..-1]) if piped?(args[0])
 
-              touch(:write, args[0]) if path?(args[0]) && writes?(args[1] || options[:mode])
+              touch(writes?(args[1] || options[:mode]) ? :write : :read, args[0])
             end
           end
         end
@@ -78,6 +83,7 @@ module VGD
 
         def sketchup
           swap(Sketchup.singleton_class, :open_file, :file_new, :quit) { |*_| close }
+          swap(Sketchup.singleton_class, :send_action) { |_, args| refuse(@permit.menu_refusal) unless args[0].to_s =~ MENU }
           swap(Sketchup.singleton_class, :save_thumbnail) { |_, args| touch(:write, args[1]) }
           swap(constant('Sketchup::Model'), :close) { |*_| close }
           swap(constant('Sketchup::Model'), :save) { |model, args| touch(:write, args.find { |a| path?(a) } || model.path) }
@@ -151,6 +157,10 @@ module VGD
           value.is_a?(String) || value.respond_to?(:to_path)
         end
 
+        def piped?(value)
+          value.is_a?(String) && value.start_with?('|')
+        end
+
         def writes?(mode)
           return (mode & WRITE_FLAGS) != 0 if mode.is_a?(Integer)
 
@@ -194,9 +204,11 @@ module VGD
       end
 
       def refusal(action, file)
+        real = @gate.real_path(file)
+        return OWN_FILES if private_place?(action, real)
+        return if action == :read
         return 'Đang ở cấp Plan: không ghi, không xoá file.' if @gate.plan?
 
-        real = @gate.real_path(file)
         case action
         when :write
           return if own_place?(real) || @writes.include?(real)
@@ -209,6 +221,14 @@ module VGD
 
           told(action == :rename ? 'đổi tên hoặc dời' : 'xoá', file, 'xoa')
         end
+      end
+
+      OWN_FILES = 'Luật cứng: cài đặt, đoạn chat và bản sao lưu của khung chat chỉ người dùng được đụng vào.'
+
+      def menu_refusal
+        return if @approved && !@gate.plan?
+
+        'Luật cứng: lệnh menu này có thể lưu, mở hoặc đóng file. Lưu thì dùng model.save và khai đường dẫn ở ghi_de.'
       end
 
       def shell_refusal(command)
@@ -226,6 +246,14 @@ module VGD
       end
 
       private
+
+      # Dữ liệu của khung chat, có khoá ký comment và công tắc quyền: không ghi được chỗ nào ngoài thư mục tạm; không đọc được cài đặt và đoạn chat
+      def private_place?(action, real)
+        root = @gate.real_path(Store.root)
+        return false if own_place?(real) || !(real == root || real.start_with?("#{root}/"))
+
+        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|chats/)}).nil?
+      end
 
       # Thư mục tạm riêng của khung chat
       def own_place?(real)

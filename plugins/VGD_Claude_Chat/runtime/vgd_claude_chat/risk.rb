@@ -93,6 +93,11 @@ module VGD
         !(code_only(code) =~ /\b(?:entities|active_entities|start_operation|layers|materials|pages|selection|definitions)\b/).nil?
       end
 
+      # Có sửa model mà không tự mở thao tác nào. Đổi nhóm đang mở thì không được bọc: SketchUp cấm sửa trong cùng thao tác đó
+      def self.needs_wrapping?(code)
+        draws?(code) && !reads_only?(code) && code_only(code) !~ /\b(?:start_operation|active_path|close_active)\b/
+      end
+
       # Chỉ đọc số liệu: mọi hàm gọi trên một đối tượng đều nằm trong danh sách biết chắc là không sửa model.
       # Hàm lạ thì coi như có sửa, thà hỏi thừa.
       def self.reads_only?(code)

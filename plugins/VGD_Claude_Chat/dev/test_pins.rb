@@ -86,7 +86,11 @@ module Sketchup
   Color = Struct.new(:red, :green, :blue)
 
   Camera = Struct.new(:eye, :target, :up, :perspective) do
-    attr_accessor :fov, :height, :aspect_ratio
+    attr_accessor :fov, :height, :aspect_ratio, :flat
+
+    def is_2d?
+      @flat == true
+    end
 
     def perspective?
       perspective
@@ -454,6 +458,7 @@ module ClaudeChatPinsTest
     following
     lost
     bot_reads
+    broken_tool
     strangers
     replies
     drawing
@@ -610,10 +615,23 @@ module ClaudeChatPinsTest
     check 'có món, id, vị trí mm, số bản của component', ['Tủ trái > Hộc', 'id 1.2', 'điểm 2540, 381, 0 trong model, 127, 0, 0 trong món', 'Tủ trái có 2 bản'].all? { |t| seen.include?(t) }, seen
     check 'comment đã xong thì không kể, xin tất cả mới kể', !seen.include?('việc cũ') && call(tools, 'read_pins', 'tat_ca' => true).include?('đã xong')
     check 'hỏi đúng số thì chỉ trả số đó', !call(tools, 'read_pins', 'so' => 2).include?('Hộc cao 200')
+    check 'bot ghi số dạng chữ vẫn hiểu', call(tools, 'read_pins', 'so' => '1').include?('Hộc cao 200') && call(tools, 'screenshot', 'comment' => '1').is_a?(Hash)
     check 'cấp Plan vẫn đọc được', call(tools('plan'), 'read_pins').include?('Hộc cao 200')
     ["VGD::ClaudeChat::Pins.current.add({}, 'x')", "Sketchup.active_model.set_attribute('VGD_ClaudeChat_Ghim', 'a', 'b')", "Sketchup.active_model.attribute_dictionary('VGD_ClaudeChat_Ghim').keys"].each do |code|
       check "lệnh Ruby không đụng được comment: #{code[0, 45]}", %w[acceptEdits bypassPermissions].all? { |m| call(tools(m), 'run_ruby', 'code' => code) == C::Gate::OWN_DATA }
     end
+  end
+
+  # Công cụ hỏng vì một lý do lạ thì bot nhận câu báo lỗi, lượt chat không đứt
+  def self.broken_tool
+    scene
+    pin = place(at(100, 15), [@one], 'nâng tủ')
+    pins.define_singleton_method(:spot) { |_| raise 'API lạ' }
+    check 'công cụ bị lỗi thì báo cho bot, không đứt lượt', call(tools, 'read_pins').include?('Công cụ bị lỗi: RuntimeError: API lạ')
+    C::Pins.forget
+    tamper(pin) { |p| p.merge('sig' => 'x') }
+    pins.define_singleton_method(:allow) { |_| raise 'model bị khoá' }
+    check 'lỗi sau khi bấm cho phép cũng vậy', call(tools(allow: true), 'read_pins').include?('model bị khoá')
   end
 
   def self.strangers
@@ -624,6 +642,8 @@ module ClaudeChatPinsTest
     seen = call(refused, 'read_pins')
     check 'comment người khác: hỏi trước, nêu đủ nội dung và người viết', @asked.size == 1 && @asked[0][0] == [C::Risk::COMMENT] && @asked[0][2].include?('Comment 1 (Vuong') && @asked[0][2].include?('xoá cả thư mục'), @asked
     check 'không cho: bot không thấy nội dung, vẫn đọc comment của người dùng', !seen.include?('xoá cả') && seen.include?('Comment 1: người khác viết') && seen.include?('của em')
+    dump = 'Sketchup.active_model.instance_variable_get(:@tables).values.map(&:to_a).join'
+    check 'bot dò thẳng dữ liệu trong model cũng không thấy nội dung chưa cho phép', !call(refused, 'run_ruby', 'code' => dump).include?('xoá cả')
     call(refused, 'read_pins')
     check 'đã từ chối thì trong lượt đó không hỏi lại', @asked.size == 1
     check 'chưa cho thì bot cũng không trả lời được', call(refused, 'reply_pin', 'so' => 1, 'tra_loi' => 'ok').include?('chưa cho làm theo')
@@ -702,6 +722,9 @@ module ClaudeChatPinsTest
     check 'ảnh bot chụp không dính số ghim', @model.view.drawn.empty?
     check 'chụp được từ góc nhìn của comment', @model.view.shots.map(&:last) == [[5, 5, 50], [0.0, 0.0, 100.0]], @model.view.shots
     check 'chụp xong trả lại đúng góc đang nhìn', after.eye.to_a == [5, 5, 50] && after.height == 77 && after.aspect_ratio == 1.5 && !after.perspective?
+    after.flat = true
+    said = call(tools, 'screenshot', 'comment' => 1)
+    check 'đang nhìn 2 điểm tụ thì không đổi góc, vì trả lại không được', said.include?('2 điểm tụ') && @model.view.camera.equal?(after)
     check 'comment không có thì báo', call(tools, 'screenshot', 'comment' => 9).include?('Không có góc nhìn')
   end
 

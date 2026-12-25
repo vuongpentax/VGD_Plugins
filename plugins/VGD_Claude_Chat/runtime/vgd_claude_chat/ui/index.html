@@ -27,9 +27,13 @@
   .error { padding:8px 11px; border:1px solid var(--vgd-danger); border-radius:8px; color:var(--vgd-danger); white-space:pre-wrap; }
   .note { color:var(--vgd-muted); font-size:12px; }
   .assistant p { margin:0 0 8px; } .assistant ul, .assistant ol { margin:0 0 8px; padding-left:20px; }
+  .assistant .table { overflow-x:auto; margin:0 0 8px; } .assistant table { border-collapse:collapse; font-size:13px; }
+  .assistant th, .assistant td { border:1px solid var(--vgd-border); padding:4px 8px; text-align:left; vertical-align:top; } .assistant th { background:var(--vgd-elevated); }
+  .assistant .right { text-align:right; } .assistant .center { text-align:center; }
+  .link { border:0; background:none; padding:0; color:var(--vgd-accent-strong); text-decoration:underline; text-align:left; overflow-wrap:anywhere; } .link + small { color:var(--vgd-muted); }
   code, pre { font:12px/1.45 Consolas, monospace; background:var(--vgd-elevated); border-radius:4px; }
   code { padding:1px 4px; } pre { padding:8px; overflow-x:auto; white-space:pre; } pre code { padding:0; }
-  .question, #setup, #skills, #old, #plan { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
+  .question, #setup, #skills, #old, #plan, #undo { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
   .question pre { max-height:180px; overflow:auto; }
   .row { display:flex; gap:8px; }
   #setup p { margin:6px 0 10px; } #setup .bad { color:var(--vgd-danger); }
@@ -87,6 +91,7 @@
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
   <div id="messages" class="vgd-selectable"></div>
+  <section id="undo" hidden><div class="row"><button id="undo-go" title="Lùi hết phần bot sửa trong lượt vừa rồi">Hoàn tác cả lượt</button><button id="backup-open" title="Mở thư mục chứa các bản .skp chép trước khi bot sửa">Mở bản sao lưu</button></div></section>
   <section id="plan" hidden><strong>Kế hoạch đã xong. Làm luôn chứ?</strong><div class="row"><button class="main" data-mode="acceptEdits">Làm, tự sửa (Accept edits)</button><button data-mode="default">Làm, hỏi từng bước (Manual)</button><button id="plan-more">Sửa tiếp kế hoạch</button></div></section>
   <section id="old" hidden><strong>Đoạn chat cũ của file này</strong><div id="old-list"></div></section>
 </main>
@@ -107,14 +112,45 @@ const LONG_CHAT = 80000, LONG_STEP = 50000;
 let nextReminder = LONG_CHAT;
 
 const escapeHtml = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const inline = s => escapeHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+// Link thành nút: bấm thì mở bằng trình duyệt, không đổi trang của khung chat. Chữ khác địa chỉ thì hiện thêm tên trang thật
+function link(address, label) {
+  const host = address.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].split('@').pop();
+  return `<button type="button" class="link" data-link="${address}" title="${address}">${label}</button>` + (label.includes(host) ? '' : ` <small>(${host})</small>`);
+}
+// Chữ đã qua escapeHtml rồi mới tìm dấu định dạng, nên không thẻ HTML nào của bot lọt được vào trang
+const styled = s => s.split(/(`[^`]+`)/).map((part, i) => i % 2 ? '<code>' + part.slice(1, -1) + '</code>' : part
+  .split(/(\[[^\]\n]+\]\(https?:\/\/[^\s()*]+(?:\([^\s()*]*\)[^\s()*]*)*\)|https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s|*])+)/).map((piece, j) => {
+    if (!(j % 2)) return piece;
+    const named = piece.match(/^\[([^\]]+)\]\((.*)\)$/);
+    if (named) return /&(?:lt|gt|quot);/.test(named[2]) ? piece : link(named[2], named[1]);
+    const tail = piece.match(piece.includes('(') ? /[.,;:!?\]]*$/ : /[.,;:!?)\]]*$/)[0], address = piece.slice(0, piece.length - tail.length);
+    return link(address, address) + tail;
+  }).join('')).join('').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const inline = s => styled(escapeHtml(s));
+
+const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+const isRule = line => line !== undefined && line.includes('|') && cells(line).every(c => /^:?-+:?$/.test(c));
+function table(head, rule, rows) {
+  const align = cells(rule).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : '');
+  const row = (line, tag) => '<tr>' + align.map((a, i) => `<${tag}${a ? ` class="${a}"` : ''}>${inline(cells(line)[i] || '')}</${tag}>`).join('') + '</tr>';
+  return `<div class="table"><table><thead>${row(head, 'th')}</thead><tbody>${rows.map(r => row(r, 'td')).join('')}</tbody></table></div>`;
+}
 
 function markdown(text) {
   return text.split(/(```[\s\S]*?(?:```|$))/).map(part => {
     if (part.startsWith('```')) return '<pre><code>' + escapeHtml(part.replace(/^```.*\n?/, '').replace(/```$/, '')) + '</code></pre>';
     let html = '', list = '';
     const close = () => { if (list) html += `</${list}>`; list = ''; };
-    part.split('\n').forEach(line => {
+    const lines = part.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.includes('|') && isRule(lines[i + 1])) {
+        const start = i + 2;
+        i += 1;
+        while (i + 1 < lines.length && lines[i + 1].includes('|')) i += 1;
+        close(); html += table(line, lines[start - 1], lines.slice(start, i + 1));
+        continue;
+      }
       const item = line.match(/^\s*(?:([-*])|(\d+)[.)])\s+(.*)/);
       if (item) {
         const kind = item[1] ? 'ul' : 'ol';
@@ -122,7 +158,7 @@ function markdown(text) {
         // Giữ đúng số bot viết, kể cả khi có dòng khác chen giữa danh sách
         html += (item[2] ? `<li value="${item[2]}">` : '<li>') + inline(item[3]) + '</li>';
       } else if (line.trim()) { close(); html += '<p>' + inline(line.replace(/^#+\s*/, '')) + '</p>'; }
-    });
+    }
     close();
     return html;
   }).join('');
@@ -385,6 +421,13 @@ const handlers = {
     toBottom();
     if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; showImages(); }
   },
+  undo(e) {
+    const follow = atBottom();
+    $('undo').hidden = !e.ready && !e.backup;
+    $('undo-go').hidden = !e.ready;
+    $('backup-open').hidden = !e.backup;
+    if (follow) toBottom();
+  },
   file: showFile,
   message(e) { dropLive(); showOld([]); addMessage(e.role, e.text); },
   delta(e) {
@@ -445,6 +488,9 @@ $('folder').onclick = () => sketchup.pick_folder();
 $('skills-open').onclick = () => openSkills($('skills').hidden);
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
+$('undo-go').onclick = () => sketchup.undo_turn();
+$('backup-open').onclick = () => sketchup.open_backups();
+$('messages').addEventListener('click', e => { const l = e.target.closest('[data-link]'); if (l) sketchup.open_link(l.dataset.link); });
 $('pins-open').onclick = () => openPins($('pins').hidden);
 $('pin-tool').onclick = () => sketchup.pin_tool(!pinData.tool);
 $('pin-save').onclick = savePin;

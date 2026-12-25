@@ -12,7 +12,7 @@ module VGD
     module Engines
       INSTALL = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ' \
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
-      SKETCHUP_TOOLS = %w[run_ruby model_info screenshot user_image read_more read_pins reply_pin].freeze
+      SKETCHUP_TOOLS = %w[run_ruby model_info screenshot user_image read_more read_pins reply_pin guide].freeze
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền)
       Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, keyword_init: true)

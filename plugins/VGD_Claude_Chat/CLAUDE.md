@@ -9,7 +9,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - Menu: Extensions → VGD → VGD Claude Chat (VGD Claude Chat, Tải lại code). Toolbar: `VGD CLD`, một nút bật / tắt khung chat (icon `icon.svg`, bản gốc là `claude_chat` trong `shared/VGD_ICON_SYSTEM_PREVIEW.html`).
 - Phiên bản: `VERSION` trong `runtime/vgd_claude_chat/version.rb`, loader đọc từ đó; README ghi lại số này. Đóng gói cần có `RELEASE_NOTES_v<x.y.z>.md`.
 - SketchUp tối thiểu: 2022 (Ruby 2.7). Chỉ chạy trên Windows.
-- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_Claude_Chat` (`settings.json`, `chats/`, `skills/`, `skills_tat/`, `run_<pid>/`). Trong model chỉ lưu comment ghim: bảng thuộc tính `Pins::TABLE`.
+- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_Claude_Chat` (`settings.json`, `chats/`, `skills/`, `skills_tat/`, `sao_luu/`, `run_<pid>/`). Trong model chỉ lưu comment ghim (bảng thuộc tính `Pins::TABLE`) và dấu của lượt chat (`TurnUndo::TABLE`).
 
 ## Cấu trúc
 
@@ -21,6 +21,8 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật.
   - `risk.rb`: xếp loại lệnh Ruby (việc rủi ro, chỉ đọc). `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi, ngắt khi quá giờ.
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
+  - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
+  - `guides/`: hướng dẫn cho việc khó, bot tự mở bằng công cụ `guide` khi cần, dùng cho cả ba hãng.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
@@ -33,7 +35,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, xếp loại lệnh rủi ro và lệnh chỉ đọc (SketchUp giả, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_pins.rb`: comment ghim (nhóm lồng nhau, chép món, Make Unique, bung nhóm, Undo, file từ máy khác, ghim bị sửa tay, SketchUp 2022), bằng SketchUp giả làm theo tài liệu Ruby API (chỉ chạy ngoài SketchUp).
-- `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
+- `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
+- `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
 - `node dev/test_ui.cjs`: giao diện (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy bảy test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Sáu test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
@@ -63,6 +66,10 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Chữ trong comment không bao giờ được đưa vào `Consent`, kể cả comment của chính người dùng. Không thêm công cụ cho bot đánh dấu xong hay sửa chữ comment.
 - Ghim lưu ở model, không gắn lên món (chép món sẽ nhân đôi). Không chắc món nào thì báo mất chỗ, không đoán (`Pins#search`).
 - `Sketchup::Overlay` chỉ có từ 2023: luôn kiểm `defined?`. Toạ độ màn hình trước SketchUp 2025 là điểm ảnh thật, xem `PinDrawing.scale`.
+- Hoàn tác cả lượt dừng theo dấu ghi trong model (`TurnUndo`), không theo số đếm: số đếm từ `ModelObserver` chỉ để báo người dùng. Công cụ mới có sửa model thì phải gọi `mark` trong chính thao tác của nó.
+- Bản sao lưu: không bao giờ ghi đè hay tự xoá.
+- Link bot viết chỉ mở qua `open_link` (chỉ nhận http, https), không để trang của khung chat tự chuyển địa chỉ.
+- Hướng dẫn dài để trong `guides/` (khai ở `Tools::GUIDES`), không thêm vào `prompt.md`. Mỗi file phải vừa một trang kết quả (`PAGE_TEXT`).
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Theo dõi thao tác dở bằng cách bọc ba hàm `start_operation`, `commit_operation`, `abort_operation` trên model trong lúc chạy lệnh, không dùng `ModelObserver`: từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.
 - Công cụ trả về gọn trước, nhưng phải nói rõ còn bao nhiêu chưa hiện và cách xem tiếp; không cắt bớt im lặng. Riêng câu trả lời của `approve` không được ngắt, vì ngắt là hỏng nội dung file người dùng vừa cho phép ghi.

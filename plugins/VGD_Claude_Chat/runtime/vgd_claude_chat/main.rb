@@ -11,9 +11,9 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel tools skills engines turn setup chat].freeze
+    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup tools skills engines turn setup chat].freeze
     CODE_CLASSES = %i[Store WinProcess McpServer Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
-                      Tools Skills Engines Turn Setup Chat].freeze
+                      TurnUndo Changes Backup Tools Skills Engines Turn Setup Chat].freeze
 
     # Đổi file trong cùng cửa sổ thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver
@@ -43,26 +43,26 @@ module VGD
       end
 
       def onTransactionCommit(_model)
-        ClaudeChat.pins_changed
+        ClaudeChat.model_changed(:committed)
       end
 
       def onTransactionUndo(_model)
-        ClaudeChat.pins_changed
+        ClaudeChat.model_changed(:undone)
       end
 
       def onTransactionRedo(_model)
-        ClaudeChat.pins_changed
+        ClaudeChat.model_changed(:redone)
       end
 
       def onTransactionAbort(_model)
-        ClaudeChat.pins_changed
+        ClaudeChat.model_changed(nil)
       end
     end
 
     # Chỉ ghi nhận rồi đọc lại sau, không đọc hay sửa model ngay trong lúc SketchUp đang báo
-    def self.pins_changed
+    def self.model_changed(what)
       Pins.refresh
-      current_chat&.pins_changed
+      current_chat&.model_changed(what)
     end
 
     def self.watch(model)

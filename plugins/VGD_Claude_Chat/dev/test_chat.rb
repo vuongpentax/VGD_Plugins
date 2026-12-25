@@ -10,23 +10,21 @@ abort 'Test này dùng SketchUp giả, chỉ chạy ngoài SketchUp.' if defined
 ENV['LOCALAPPDATA'] = Dir.mktmpdir
 ENV['USERPROFILE'] = ENV['LOCALAPPDATA']
 
+require File.join(__dir__, 'fake_model.rb')
+
+module Geom
+  Point3d = Struct.new(:x, :y, :z)
+end
+
 module Sketchup
-  Model = Struct.new(:path) do
-    def selection
-      []
-    end
-
-    def modified?
-      false
-    end
-
-    def attribute_dictionary(_name)
-      nil
-    end
-  end
+  Model = FakeModel
 
   class << self
     attr_accessor :active_model, :status_text
+
+    def undo
+      active_model.undo
+    end
   end
 end
 
@@ -72,16 +70,24 @@ module UI
   end
 
   class << self
-    attr_reader :timer
-    attr_accessor :answer, :asked
+    attr_reader :timer, :opened
+    attr_accessor :answer, :asked, :late
+
+    def openURL(address)
+      (@opened ||= []) << address
+    end
 
     def messagebox(text, *_)
       (@asked ||= []) << text
       @answer
     end
 
-    def start_timer(*_args, &block)
-      @timer = block
+    # Timer lặp là nhịp của lượt chat; timer một lần thì chạy ngay, riêng timer canh giờ (vài giây) để dành cho test gọi
+    def start_timer(seconds, repeat = false, &block)
+      return @timer = block if repeat
+      return (@late ||= []) << block if seconds.positive?
+
+      block.call
     end
 
     def stop_timer(_timer)
@@ -90,7 +96,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel tools skills engines turn setup chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup tools skills engines turn setup chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -208,10 +214,155 @@ module ClaudeChatChatTest
     planning
     two_windows
     leftovers
+    undoing
+    manual_edits
+    backups
+    links
     comments
     @fails
   ensure
     FileUtils.rm_rf(ENV['LOCALAPPDATA'])
+  end
+
+  # Lượt chat mà bot chạy mấy lệnh Ruby thật vào model giả
+  def self.work(chat, text, *codes)
+    C::WinProcess.scripts = [[start, :wait, :wait, said('Xong'), DONE]]
+    dialog(chat).callbacks['send'].call(nil, text, [])
+    tools = chat.instance_variable_get(:@tools)
+    answers = codes.map { |code| code.is_a?(Proc) ? code.call : tools.call('run_ruby', 'code' => code) { |r| @said = r['content'][0]['text'] } && @said }
+    20.times { UI.timer&.call }
+    answers
+  end
+
+  def self.chat_with_model(name)
+    chat = new_chat("#{@folder[0]}/#{name}.skp")
+    model = Sketchup.active_model
+    model.listener = ->(what) { C::Pins.refresh; chat.model_changed(what) }
+    model.add('Có sẵn')
+    [chat, model]
+  end
+
+  def self.names(model)
+    model.entities.map(&:name)
+  end
+
+  ADD = "m = Sketchup.active_model; m.start_operation('Vẽ', true); m.entities.add_item('%s'); m.commit_operation"
+
+  def self.undoing
+    chat, model = chat_with_model('lui')
+    ready = -> { events(chat, 'undo').last['ready'] }
+    work(chat, 'xem thôi', 'Sketchup.active_model.path')
+    check 'bot chỉ xem thì không có nút hoàn tác', !ready.call
+    work(chat, 'vẽ', format(ADD, 'A'), format(ADD, 'B'), "Sketchup.active_model.entities.add_item('C'); Sketchup.active_model.entities.add_item('D')")
+    check 'bot sửa xong thì có nút hoàn tác', ready.call && names(model) == ['Có sẵn', 'A', 'B', 'C', 'D']
+    check 'bot quên bọc thao tác thì được bọc giúp thành một bước', model.log.count('Claude Chat') == 1
+    UI.asked = []
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'một nút lùi hết cả lượt, không lố sang việc trước, không hỏi thừa', names(model) == ['Có sẵn'] && UI.asked.empty? && log(chat).last[1].start_with?('Đã hoàn tác cả lượt vừa rồi (3 bước)'), [names(model), log(chat).last]
+    check 'lùi rồi thì nút biến mất', !ready.call
+    3.times { model.redo }
+    check 'Ctrl+Y lấy lại đủ, nút hiện lại', names(model).size == 5 && ready.call
+    3.times { model.undo }
+    work(chat, 'tiếp')
+    check 'người dùng tự Ctrl+Z hết phần bot làm thì bot được báo', C::WinProcess.prompts.last.include?('đã hoàn tác hết phần bot sửa')
+
+    work(chat, 'vẽ', format(ADD, 'A'), format(ADD, 'B'))
+    model.undo
+    work(chat, 'tiếp')
+    check 'lùi một phần thì bot được bảo xem lại', C::WinProcess.prompts.last.include?('hoàn tác một phần')
+
+    work(chat, 'vẽ', format(ADD, 'X'), -> { model.add('Tay giữa') }, format(ADD, 'Y'))
+    model.add('Tay sau')
+    before = names(model)
+    UI.answer = 0
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'có phần tự sửa xen giữa: hỏi trước, nói rõ mấy thao tác, không đồng ý thì giữ nguyên', names(model) == before && UI.asked.last.include?('có 2 thao tác khác'), UI.asked.last
+    model.undo
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'tự lùi bớt thì đếm lại đúng', UI.asked.last.include?('có 1 thao tác khác'), UI.asked.last
+    UI.answer = IDOK
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'đồng ý thì lùi hết', names(model) == ['Có sẵn', 'A'], names(model)
+
+    work(chat, 'vẽ', format(ADD, 'Z'))
+    model.undo_works = false
+    UI.late = []
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'đang hoàn tác thì chưa nhận tin mới, chưa tải lại code', chat.busy_reason == 'Đang hoàn tác.'
+    UI.late.each(&:call)
+    check 'SketchUp không lùi được thì báo thật, không treo', log(chat).last[1].include?('không cho lùi thêm') && chat.busy_reason.nil?
+    model.undo_works = true
+
+    said = work(chat, 'vẽ', "Sketchup.active_model.entities.add_item('hỏng'); raise 'lỗi giữa chừng'")[0]
+    check 'code không bọc thao tác mà lỗi giữa chừng thì phần dở được huỷ', !names(model).include?('hỏng') && said.include?('Đã huỷ thao tác dở') && !ready.call, said
+    pins = C::Pins.current
+    pins.add({ 'path' => '', 'names' => [], 'world' => [0, 0, 0], 'local' => [0, 0, 0], 'camera' => nil }, 'nâng lên')
+    work(chat, 'sửa theo comment', -> { chat.instance_variable_get(:@tools).call('reply_pin', 'so' => 1, 'tra_loi' => 'Đã nâng') { |r| r } })
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'câu trả lời dưới comment cũng lùi theo, comment thì còn', C::Pins.current.all.map { |p| p['replies'] } == [[]], C::Pins.current.all
+  end
+
+  def self.manual_edits
+    chat, model = chat_with_model('tay')
+    work(chat, 'vẽ', format(ADD, 'Hông'), format(ADD, 'Nóc'))
+    work(chat, 'tiếp')
+    check 'người dùng không sửa gì thì không báo gì', !C::WinProcess.prompts.last.include?('tự sửa')
+    first, side, top = model.entities
+    side.move(5)
+    top.name = 'Nóc tủ'
+    first.erase!
+    model.add('Kệ')
+    work(chat, 'tiếp')
+    line = C::WinProcess.prompts.last[/^\[Người dùng vừa tự sửa: .*\]$/].to_s
+    check 'bot biết người dùng vừa thêm, xoá, dời, đổi tên món nào', ['thêm Kệ (id', 'xoá Có sẵn', "Hông (id #{side.persistent_id}): dời hoặc xoay", "Nóc tủ (id #{top.persistent_id}): đổi tên"].all? { |t| line.include?(t) }, line
+    work(chat, 'tiếp')
+    check 'báo một lần, lượt sau không nhắc lại', !C::WinProcess.prompts.last.include?('tự sửa')
+    20.times { |i| model.add("M#{i}") }
+    work(chat, 'tiếp')
+    check 'sửa nhiều món thì báo gọn', C::WinProcess.prompts.last.include?('và 12 món khác') && C::WinProcess.prompts.last.size < 900, C::WinProcess.prompts.last.size
+    model.active_path = [side]
+    work(chat, 'thêm đợt')
+    check 'bot biết đang mở sửa nhóm nào', C::WinProcess.prompts.last.include?("đang mở để sửa nhóm Hông (id #{side.persistent_id})") && !C::WinProcess.prompts.last.include?('tự sửa'), C::WinProcess.prompts.last
+    model.active_path = nil
+    limit = C::Changes::LIMIT
+    C::Changes.send(:remove_const, :LIMIT)
+    C::Changes.const_set(:LIMIT, 3)
+    model.add('Nữa')
+    work(chat, 'tiếp')
+    check 'model quá nhiều món thì bỏ qua, không làm chậm', !C::WinProcess.prompts.last.include?('tự sửa')
+    C::Changes.send(:remove_const, :LIMIT)
+    C::Changes.const_set(:LIMIT, limit)
+  end
+
+  def self.backups
+    chat, model = chat_with_model('tủ bếp')
+    work(chat, 'xem', 'Sketchup.active_model.path')
+    check 'chỉ xem thì không chép file', model.copies.empty?
+    work(chat, 'vẽ', format(ADD, 'A'), format(ADD, 'B'))
+    file = model.copies[0].to_s
+    check 'trước khi sửa thì chép một bản, một lần cho cả lượt', model.copies.size == 1 && File.basename(file) =~ /\Atủ bếp_\d{6}_\d{6}\.skp\z/ && Marshal.load(File.binread(file))[:items].size == 1, model.copies
+    check 'có ghi trong khung chat, có nút mở', log(chat).any? { |_, t| t.start_with?('Đã sao lưu file trước khi sửa: tủ bếp_') } && events(chat, 'undo').last['backup']
+    dialog(chat).callbacks['open_backups'].call(nil)
+    check 'mở đúng thư mục bản sao', UI.opened.last == "file:///#{File.dirname(file)}"
+    work(chat, 'vẽ', format(ADD, 'C'))
+    check 'vừa chép xong thì lượt sau khỏi chép lại', model.copies.size == 1
+    C::Backup.instance_variable_get(:@last)[model.path] = [Time.now - 700, 0.1]
+    work(chat, 'vẽ', format(ADD, 'D'))
+    check 'quá 10 phút thì chép bản mới, bản cũ còn nguyên', model.copies.uniq.size == 2 && model.copies.all? { |f| File.file?(f) }, model.copies
+    C::Backup.instance_variable_get(:@last)[model.path] = [Time.now - 700, 20]
+    work(chat, 'vẽ', format(ADD, 'E'))
+    check 'model chép lâu thì giãn ra', model.copies.size == 2
+    C::Backup.instance_variable_get(:@last).clear
+    model.copy_fails = true
+    work(chat, 'vẽ', format(ADD, 'F'))
+    check 'không chép được thì báo, vẫn làm tiếp', log(chat).any? { |_, t| t.start_with?('Chưa sao lưu được') } && names(model).include?('F')
+  end
+
+  def self.links
+    chat = new_chat('')
+    UI.opened.clear
+    ['https://a.com/x?a=1&b=2', 'javascript:alert(1)', 'file:///C:/Windows/System32/calc.exe', 'C:/x.exe', "https://a.com/\ncalc", 'https://a.com/" & calc', 'HTTP//x', 'ms-settings:x'].each { |a| dialog(chat).callbacks['open_link'].call(nil, a) }
+    check 'link chỉ mở địa chỉ web', UI.opened == ['https://a.com/x?a=1&b=2'], UI.opened
   end
 
   # Phần của khung chat với comment ghim trên model; bản thân comment kiểm ở test_pins.rb
@@ -229,10 +380,13 @@ module ClaudeChatChatTest
     check 'hỏi trước khi làm theo comment của người khác, không có nút hết lượt', question['title'] == 'Cho phép làm theo comment của người khác?' && question['comment'] && !question['again'] && !question['permanent']
     dialog(chat).callbacks['stop'].call(nil)
     check 'bấm Dừng thì coi như không cho', answers == [false]
+    waiting = []
+    UI.define_singleton_method(:start_timer) { |*_, &block| waiting << block }
     count = events(chat, 'pins').size
-    3.times { chat.pins_changed }
-    UI.timer.call
-    check 'nhiều thao tác liền nhau thì danh sách comment vẽ lại một lần', events(chat, 'pins').size == count + 1
+    3.times { chat.model_changed(nil) }
+    waiting.each(&:call)
+    check 'nhiều thao tác liền nhau thì danh sách comment vẽ lại một lần', waiting.size == 1 && events(chat, 'pins').size == count + 1
+    UI.singleton_class.send(:remove_method, :start_timer)
   end
 
   def self.saving

@@ -2,6 +2,22 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Làm việc yên tâm hơn (beta.7):
+- Nút Hoàn tác cả lượt: lùi hết phần bot vừa sửa. Có phần tự sửa xen giữa thì hỏi trước.
+- Tự chép một bản `.skp` trước khi bot sửa, có nút mở thư mục bản sao. Không ghi đè, không tự xoá bản nào.
+- Bot biết anh/chị đang mở nhóm nào, vừa tự sửa hay hoàn tác gì.
+- Bảng hiện thành bảng. Link bấm được, mở bằng trình duyệt, có hiện tên trang thật.
+- Bot có hướng dẫn riêng về LayOut, chỉ đọc khi làm LayOut: lưu ra tên mới, nhắc đóng file, xuất PDF đủ nét.
+- Lệnh không tự mở thao tác thì được bọc giúp: một lần Ctrl+Z là hết, lỗi giữa chừng thì tự huỷ.
+
+Sửa lỗi (beta.7):
+- Chặt thêm luật cứng về file: các cách đọc, ghi, mở file ít gặp cũng đi qua cùng một cổng. Lệnh của bot không đụng được vào cài đặt, đoạn chat, bản sao lưu của khung chat.
+- Một công cụ bị lỗi thì bot nhận câu báo lỗi, lượt chat không bị đứt.
+- Nội dung comment chưa được cho phép không lọt ra qua kết quả lệnh khác.
+- Đang nhìn ở góc 2 điểm tụ thì chụp theo comment không làm mất góc đó.
+- Mở lại đúng file đang mở thì danh sách comment được đọc lại.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Comment ghim trên model (beta.6):
 - Nút Comment ở đầu khung chat: bấm vào món, gõ chữ, có số hiện trên model. Nhắn "sửa theo comment" hoặc "làm comment 3" là bot sửa đúng món đó, rồi trả lời dưới comment.
 - Comment lưu trong file `.skp`, nhớ món, vị trí và góc nhìn, kể cả món nằm trong nhóm lồng nhau. Người dùng tự đánh dấu xong.

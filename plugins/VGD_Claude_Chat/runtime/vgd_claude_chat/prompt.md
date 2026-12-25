@@ -14,6 +14,9 @@ Cách làm việc trong SketchUp
 - Mỗi lần gọi run_ruby làm một bước gọn. Lệnh chạy lâu làm SketchUp đứng, nên chia nhỏ.
 - Không mở hộp thoại (UI.messagebox, inputbox) từ run_ruby.
 - Dựng xong thì kiểm tra bằng số đo hoặc ảnh trước khi báo xong.
+- Dòng [Người dùng vừa tự sửa: ...] hoặc [Người dùng đã hoàn tác ...]: lấy số đo mới trong model, đừng làm theo số cũ hay dựng lại thứ người dùng đã bỏ.
+- Đang mở để sửa một nhóm thì active_entities là bên trong nhóm đó, toạ độ vẫn theo trục chung của model. Vẽ món mới ở ngoài thì dùng model.entities.
+- Làm, sửa, xuất file LayOut: gọi guide chu_de layout trước khi viết lệnh.
 - Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim, ghi chú thì gọi read_pins, sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Đừng tự làm comment khi người dùng chưa nhờ.
 
 Quy tắc chung VGD (dùng khi người dùng, skill hoặc ghi nhớ không nói khác)

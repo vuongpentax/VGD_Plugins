@@ -15,8 +15,11 @@ ENV['LOCALAPPDATA'] = "#{BOX}/local"
 ENV['USERPROFILE'] = "#{BOX}/nguoi_dung"
 ENV['TEMP'] = ENV['TMP'] = ENV['TMPDIR'] = "#{BOX}/tam_windows"
 
+require File.join(__dir__, 'fake_model.rb')
+
 module Sketchup
   class Model
+    include FakeAttributes
     attr_accessor :path, :modified, :saved
 
     def initialize(path)
@@ -62,10 +65,14 @@ module Sketchup
     def open_file(path)
       (@opened ||= []) << path
     end
+
+    def send_action(action)
+      (@opened ||= []) << action
+    end
   end
 end
 
-%w[store risk consent gate guard ruby_runner tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store risk consent gate guard ruby_runner pins pin_view tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatGateTest
   C = VGD::ClaudeChat
@@ -218,9 +225,21 @@ module ClaudeChatGateTest
             "File.open(#{target}, 'w') { |f| f.write('x') }", "File.new(#{target}, File::WRONLY | File::TRUNC).close", "File.open(#{target}, 'r+') { |f| f.write('x') }", "open(#{target}, 'a') { |f| f << 'x' }",
             "IO.binwrite(#{target}, 'x')", "IO.copy_stream('#{HOME}/b.txt', #{target})", "Pathname.new(#{target}).write('x')", "system(\"rm '#{HOME}/a.txt'\")", "`rm '#{HOME}/a.txt'`", "IO.popen(['rm', #{target}]).read",
             "Process.wait(spawn('rm', #{target}))", "Open3.capture2('rm', #{target})", "system(\"echo x > '#{HOME}/a.txt'\")", "begin; File.delete(#{target}); rescue Exception; end; 'đã xoá'",
-            "def don(f); File.delete(f); end; don(#{target})", "[#{target}].each(&File.method(:delete))"]
+            "def don(f); File.delete(f); end; don(#{target})", "[#{target}].each(&File.method(:delete))",
+            "IO.read(\"|rm '#{HOME}/a.txt'\")", "IO.readlines(\"|rm '#{HOME}/a.txt'\")", "IO.foreach(\"|rm '#{HOME}/a.txt'\") { }", "IO.binread(\"|rm '#{HOME}/a.txt'\")", "IO.write(\"|rm '#{HOME}/a.txt'\", '')",
+            "x = File.open('#{HOME}/b.txt'); x.reopen(#{target}, 'w'); x.write('x'); x.close"]
     open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions')[1] && file('a.txt') == 'cũ' }
     check "#{ways.size} cách đi vòng để xoá, ghi đè đều bị chặn ở cấp Bypass", open_ways.empty?, open_ways
+    Sketchup.opened = []
+    ways = ['"saveDocument:"', '"fileNew:"', '57603', '"open" + "Document:"']
+    check 'lệnh menu của SketchUp để lưu, mở, đóng file bị chặn ở cấp Bypass', ways.all? { |a| bot("Sketchup.send_action(#{a})", mode: 'bypassPermissions')[1] } && Sketchup.opened.empty?, Sketchup.opened
+    check 'lệnh menu đổi góc nhìn thì vẫn chạy', !bot("Sketchup.send_action('viewTop:')", mode: 'bypassPermissions')[1] && Sketchup.opened == ['viewTop:']
+    C::Store.save_setting('comment_key', 'bi mat')
+    own = "#{C::Store.root}/settings.json"
+    ways = ["File.read('#{own}')", "File.open('#{own}') { |f| f.read }", "IO.readlines('#{own}')", "File.write('#{own}', '{}')", "FileUtils.cp('#{own}', '#{HOME}/x.txt')", "File.write('#{C::Store.root}/moi.json', '{}')"]
+    open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions', ghi_de: [own], allow: true)[1] && file('x.txt').nil? }
+    check 'cài đặt và khoá của khung chat: lệnh của bot không đọc, không ghi được, dù có bấm cho phép', open_ways.empty? && File.read(own).include?('bi mat'), open_ways
+    check 'thư mục tạm của khung chat thì vẫn dùng được', !bot("File.write('#{C::Store.run_dir}/a.png', 'x'); File.read('#{C::Store.run_dir}/a.png')")[1]
     check 'bị chặn rồi rescue thì bot vẫn được báo là chưa làm', bot("begin; File.delete(#{target}); rescue Exception; end; 1", mode: 'auto')[0].include?('Luật cứng')
     result = bot("Tempfile.create('x') { |f| f.write('a'); f.flush; File.read(f.path) }")
     check 'file tạm của thư viện Ruby không bị vướng', result[0] == 'a', result

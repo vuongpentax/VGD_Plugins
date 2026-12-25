@@ -17,8 +17,12 @@ module VGD
       SCAN_LIMIT = 200_000
       IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.gif' => 'image/gif', '.webp' => 'image/webp' }.freeze
 
+      # Mỗi chủ đề một file trong guides/, để không phải gửi kèm mọi lượt. Dùng được cho cả ba hãng
+      GUIDES = { 'layout' => 'làm, sửa, xuất file LayOut' }.freeze
+
       # gate: cổng quyền của tin nhắn đang chạy (gate.rb). on_plan: nhận kế hoạch Claude viết ở cấp Plan
-      attr_writer :on_plan
+      # before_change: gọi trước khi một lệnh có thể sửa model. mark: gọi khi một thao tác của bot sắp đóng (turn_undo.rb)
+      attr_writer :on_plan, :before_change, :mark
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -48,6 +52,8 @@ module VGD
                { 'so' => { 'type' => 'integer' }, 'tat_ca' => { 'type' => 'boolean' } }, []),
           tool('reply_pin', 'Trả lời dưới comment số so, sau khi làm xong hoặc khi cần hỏi lại. Người dùng tự đánh dấu xong.',
                { 'so' => { 'type' => 'integer' }, 'tra_loi' => { 'type' => 'string' } }, %w[so tra_loi]),
+          tool('guide', "Hướng dẫn cho việc khó, chỉ đọc khi sắp làm đúng việc đó. chu_de: #{GUIDES.map { |name, about| "#{name} (#{about})" }.join(', ')}.",
+               { 'chu_de' => { 'type' => 'string', 'enum' => GUIDES.keys } }, ['chu_de']),
           tool('read_more', 'Xem tiếp kết quả dài gần nhất đã bị ngắt, từ ký tự bat_dau. Không chạy lại lệnh.',
                { 'bat_dau' => { 'type' => 'integer' } }, ['bat_dau']),
           tool('user_image', 'Xem ảnh người dùng dán vào khung chat.', { 'name' => { 'type' => 'string' } }, ['name']),
@@ -57,18 +63,9 @@ module VGD
         ]
       end
 
+      # Công cụ gặp lỗi thì báo lỗi cho bot, không làm đứt cả lượt chat
       def call(name, args, &done)
-        case name
-        when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
-        when 'model_info' then done.call(paged(model_info(args)))
-        when 'screenshot' then done.call(screenshot(args['rong'], args['comment']))
-        when 'read_pins' then read_pins(args['so'], args['tat_ca'] == true, &done)
-        when 'reply_pin' then done.call(reply_pin(args['so'], args['tra_loi'].to_s))
-        when 'read_more' then done.call(read_more(args['bat_dau'].to_i))
-        when 'user_image' then done.call(user_image(args['name'].to_s))
-        when 'approve' then approve(args, &done)
-        else done.call(text("Không có công cụ #{name}", true))
-        end
+        guarded(done) { |answer| run_tool(name, args, &answer) }
       end
 
       # Claude Code báo trước mỗi lần chạy lệnh hoặc ghi file, ở mọi cấp độ. Đụng luật cứng thì bắt nó dừng lại hỏi (qua approve)
@@ -89,6 +86,34 @@ module VGD
       end
 
       private
+
+      # Khối nhận hàm trả lời. Lỗi xảy ra trước khi trả lời thì lỗi đó thành câu trả lời
+      def guarded(done)
+        answered = false
+        yield(lambda do |result|
+          answered = true
+          done.call(result)
+        end)
+      rescue StandardError => e
+        raise if answered
+
+        done.call(text("Công cụ bị lỗi: #{e.class}: #{e.message}\n#{Array(e.backtrace).first}", true))
+      end
+
+      def run_tool(name, args, &done)
+        case name
+        when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
+        when 'model_info' then done.call(paged(model_info(args)))
+        when 'screenshot' then done.call(screenshot(args['rong'], args['comment']))
+        when 'read_pins' then read_pins(args['so'], args['tat_ca'] == true, &done)
+        when 'reply_pin' then done.call(reply_pin(args['so'], args['tra_loi'].to_s))
+        when 'guide' then done.call(guide(args['chu_de'].to_s))
+        when 'read_more' then done.call(read_more(args['bat_dau'].to_i))
+        when 'user_image' then done.call(user_image(args['name'].to_s))
+        when 'approve' then approve(args, &done)
+        else done.call(text("Không có công cụ #{name}", true))
+        end
+      end
 
       def tool(name, description, properties, required)
         { 'name' => name, 'description' => description,
@@ -112,6 +137,12 @@ module VGD
         text(text_page(0), error)
       end
 
+      def guide(topic)
+        return text("Không có hướng dẫn này. Có: #{GUIDES.keys.join(', ')}.", true) unless GUIDES.key?(topic)
+
+        text(File.read(File.join(__dir__, 'guides', "#{topic}.md"), encoding: 'UTF-8'))
+      end
+
       def text_page(start)
         stop = start + PAGE_TEXT
         page = @long_text[start, PAGE_TEXT]
@@ -133,9 +164,12 @@ module VGD
       def run_ruby(code, deletes, writes, &done)
         gate = @gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')
         verdict = gate.ruby(code, deletes, writes)
-        run = lambda do |approved|
+        kinds = Risk.kinds(code)
+        run = lambda do |approved, reply = done|
           permit = Permit.new(gate, deletes: deletes, writes: writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions')
-          done.call(paged(*RubyRunner.run(code, permit)))
+          @before_change&.call unless kinds.empty? && Risk.reads_only?(code)
+          said, failed = RubyRunner.run(code, permit, wrap: kinds.empty? && Risk.needs_wrapping?(code)) { @mark&.call }
+          reply.call(paged(Pins.current ? Pins.current.hide_strange(said) : said, failed))
         end
         case verdict.answer
         when :run then run.call(false)
@@ -143,7 +177,7 @@ module VGD
         else
           files = verdict.files.empty? ? Risk.files(code) : verdict.files
           @ask.call(verdict.kinds, files.map { |f| described(f) }, code) do |allowed|
-            allowed ? run.call(true) : done.call(text(REFUSED, true))
+            allowed ? guarded(done) { |reply| run.call(true, reply) } : done.call(text(REFUSED, true))
           end
         end
       end
@@ -297,7 +331,7 @@ module VGD
         pins = Pins.current
         return done.call(text('Chưa mở model nào', true)) unless pins
 
-        list = number ? [pins.number(number)].compact : (every ? pins.all : pins.open)
+        list = number ? [pins.number(number.to_i)].compact : (every ? pins.all : pins.open)
         return done.call(text(number ? "Không có comment số #{number}." : 'Không có comment nào chưa xong.')) if list.empty?
 
         strange = list.reject { |pin| pins.allowed?(pin) || @declined.to_a.include?(pin['uid']) }
@@ -307,10 +341,13 @@ module VGD
         uids = strange.map { |pin| pin['uid'] }
         detail = strange.map { |pin| "Comment #{pin['n']} (#{pin['by'].empty? ? 'không rõ người viết' : pin['by']}, #{pin['at']}): #{pin['text']}" }.join("\n\n")
         @ask.call([Risk::COMMENT], [], detail) do |allowed|
-          allowed ? pins.allow(uids) : @declined = @declined.to_a | uids
-          # Trong lúc chờ bấm, ghim có thể đã bị sửa hoặc xoá
-          list = list.map { |pin| pins.find(pin['uid']) }.compact
-          answer.call
+          guarded(done) do |reply|
+            done = reply
+            allowed ? pins.allow(uids) : @declined = @declined.to_a | uids
+            # Trong lúc chờ bấm, ghim có thể đã bị sửa hoặc xoá
+            list = list.map { |pin| pins.find(pin['uid']) }.compact
+            answer.call
+          end
         end
       end
 
@@ -338,13 +375,13 @@ module VGD
 
       def reply_pin(number, message)
         pins = Pins.current
-        pin = pins&.number(number)
+        pin = pins&.number(number.to_i)
         return text("Không có comment số #{number}.", true) unless pin
         return text(Gate::PLAN_REFUSAL, true) if @gate&.plan?
         return text('Comment này của người khác, người dùng chưa cho làm theo.', true) unless pins.allowed?(pin)
         return text('Chưa có câu trả lời.', true) if message.strip.empty?
 
-        pins.reply(pin, message)
+        pins.reply(pin, message) { @mark&.call }
         text("Đã trả lời dưới comment #{number}. Người dùng tự đánh dấu xong.")
       end
 
@@ -352,8 +389,10 @@ module VGD
         view = Sketchup.active_model&.active_view
         return text('Chưa mở model nào', true) unless view
 
-        pin = comment && Pins.current.number(comment)
+        pin = comment && Pins.current.number(comment.to_i)
         return text("Không có góc nhìn của comment số #{comment}.", true) if comment && !(pin && pin['camera'])
+        # Góc 2 điểm tụ, Match Photo: API không cho dựng lại, đổi đi là người dùng mất góc đó
+        return text('Người dùng đang nhìn ở góc 2 điểm tụ nên không đổi góc được. Chụp góc hiện tại (bỏ comment).', true) if pin && view.camera.is_2d?
 
         file = File.join(Store.run_dir, 'view.jpg')
         wanted = wanted.nil? ? SHOT_WIDTH : wanted.to_i.clamp(SHOT_RANGE.min, SHOT_RANGE.max)

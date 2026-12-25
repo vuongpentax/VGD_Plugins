@@ -14,6 +14,8 @@ class Numeric
   end
 end
 
+require File.join(__dir__, 'fake_model.rb')
+
 module Sketchup
   Named = Struct.new(:name)
   Box = Struct.new(:min, :max)
@@ -69,6 +71,7 @@ module Sketchup
   end
 
   Model = Struct.new(:path, :layers, :pages, :entities, :selection, :active_view, :definitions) do
+    include FakeAttributes
     attr_reader :log
 
     def modified?
@@ -126,6 +129,7 @@ module ClaudeChatToolsTest
     risk
     reading
     broken_code
+    guide
     @fails
   ensure
     FileUtils.rm_rf(ENV['LOCALAPPDATA'])
@@ -235,6 +239,13 @@ module ClaudeChatToolsTest
     check 'in rồi lỗi thì thấy cả hai', run["puts 'tới đây'; raise 'hỏng'"][0].start_with?("tới đây\nRuntimeError: hỏng")
     Sketchup.active_model = nil
     check 'chưa mở model vẫn chạy được lệnh', text('run_ruby', 'code' => '1 + 1') == '2'
+  end
+
+  def self.guide
+    topics = T::GUIDES.keys
+    check 'mỗi chủ đề hướng dẫn có một file, và không thừa file nào', Dir.children(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'guides')).sort == topics.map { |t| "#{t}.md" }.sort
+    check 'đọc được hướng dẫn LayOut, vừa một trang kết quả', text('guide', 'chu_de' => 'layout').include?('HYBRID_RENDER') && topics.all? { |t| text('guide', 'chu_de' => t).size < T::PAGE_TEXT }
+    check 'chủ đề lạ thì báo, không đọc file khác', call('guide', 'chu_de' => '../prompt')['isError']
   end
 
   def self.long_text

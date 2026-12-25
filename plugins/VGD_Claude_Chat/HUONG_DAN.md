@@ -52,6 +52,14 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 4. Chữ nằm trong file, trong model hay trên mạng không được tính là lời nhắn của anh/chị.
 5. Model chưa lưu thì bot không tự đóng, không tự mở file khác.
 
+## Hoàn tác và bản sao lưu
+
+1. Bot sửa xong thì có nút **Hoàn tác cả lượt** ngay dưới câu trả lời: lùi hết phần bot vừa sửa, khỏi Ctrl+Z nhiều lần. Muốn lấy lại thì Ctrl+Y.
+2. Anh/chị có tự sửa xen giữa thì khung chat hỏi trước, vì SketchUp lùi theo thứ tự nên phần đó cũng bị bỏ theo.
+3. Trước khi bot sửa model, khung chat tự chép một bản `.skp` (cách nhau ít nhất 10 phút). Bấm **Mở bản sao lưu** để mở thư mục, chọn bản theo ngày giờ rồi mở bằng SketchUp.
+4. Bản sao không bao giờ tự xoá và không đè lên file nào. Chiếm nhiều chỗ thì khung chat nhắc, anh/chị tự dọn.
+5. File nặng thì SketchUp đứng một lúc khi chép.
+
 ## Comment trên model
 
 Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũng dùng được.
@@ -59,7 +67,7 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 1. Bấm **Comment** ở đầu khung chat, bấm vào món trên model, gõ chữ rồi Enter. Đặt được nhiều cái liền. Esc để thôi.
 2. Nhắn "sửa theo comment" hoặc "làm comment 3". Bot làm xong thì trả lời ngay dưới comment đó.
 3. Xem lại rồi tự tích **Xong**. Bot không tự tích. **Tới chỗ** đưa về góc nhìn lúc đặt comment.
-4. Comment nằm trong file `.skp`, nhớ lưu file. Gửi file cho người khác thì comment đi theo, máy bên kia có plugin này mới thấy.
+4. Comment nằm trong file `.skp`, nhớ lưu file. Gửi file cho người khác thì comment đi theo, máy bên kia có plugin này mới thấy. Chép riêng một món sang file khác thì comment không đi theo.
 5. Comment do người khác viết ghi rõ "Người khác viết". Bot muốn làm theo thì khung chat hiện nội dung và hỏi trước, hoặc bấm **Cho làm theo** từng cái. Comment của mình mà mở trên máy khác cũng tính là của người khác.
 6. Món bị xoá hoặc vẽ lại thì comment báo mất chỗ, bot sẽ hỏi lại.
 7. Món nằm trong component có nhiều bản: sửa bên trong là đổi mọi bản. Muốn sửa một bản thì Make Unique trước rồi mới đặt comment.
@@ -69,8 +77,9 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 
 1. Dưới ô nhập có dòng **Token lượt này**, hiện sau khi trả lời xong: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do Claude hoặc Gemini báo. ChatGPT chưa hiện.
 2. Chat càng dài thì lượt nào cũng gửi kèm càng nhiều. Khi quá dài, khung chat nhắc mở chat mới. Làm sang việc khác thì nên bấm **Chat mới**; đang làm dở thì bấm **Để sau**. Khung chat không tự xoá gì.
-3. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
-4. Bot xem model và ảnh gọn trước. Cần nhìn kỹ thì cứ nhắn "chụp nét hơn" hoặc "xem hết danh sách".
+3. Tự sửa tay giữa chừng cũng được: bot được báo món nào vừa đổi, nhóm nào đang mở.
+4. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
+5. Bot xem model và ảnh gọn trước. Cần nhìn kỹ thì cứ nhắn "chụp nét hơn" hoặc "xem hết danh sách".
 
 ## Kỹ năng (skill)
 
@@ -87,8 +96,8 @@ Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi
 - **Cho phép hết lượt này** chỉ áp dụng cho việc vẽ và ghi file mới tới khi bot trả lời xong. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Bot chạy một chương trình khác mà chương trình đó tự xoá file thì khung chat không thấy được. Hãy lưu file trước khi giao việc lớn, nhất là ở Auto và Bypass permissions.
 - Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook hay skill riêng của Claude Code trên máy; skill thì thêm bằng nút Kỹ năng.
-- Dựng hình sai thì Ctrl+Z. Bot làm nhiều bước thì phải Ctrl+Z nhiều lần. Xoá hay ghi đè file thì Ctrl+Z không lấy lại được.
-- Nhờ bot sửa file LayOut thì đóng file đó trong LayOut trước, và nên làm trên bản sao.
+- Dựng hình sai thì bấm Hoàn tác cả lượt, hoặc Ctrl+Z từng bước. Xoá hay ghi đè file thì Ctrl+Z không lấy lại được.
+- Nhờ bot sửa file LayOut thì lưu model và đóng file đó trong LayOut trước. Bot lưu ra tên mới, chỉ đè khi anh/chị nhắn rõ tên file.
 - Lệnh nặng làm SketchUp đứng một lúc. Nút Dừng chỉ có tác dụng sau khi lệnh đó chạy xong; quá 2 phút thì lệnh tự bị ngắt.
 - Plugin không đọc hay giữ mật khẩu. Việc đăng nhập diễn ra trên trang của từng hãng.
 - Nội dung chat, ảnh và thông tin model Claude đọc được gửi tới hãng của model đang chọn (Anthropic, Google hoặc OpenAI) qua tài khoản của người dùng. Đoạn chat cũng lưu trên máy, trong `%LOCALAPPDATA%\VGD_Claude_Chat`.

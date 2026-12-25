@@ -14,9 +14,21 @@ module VGD
       class Operation
         METHODS = %i[start_operation commit_operation abort_operation].freeze
 
-        def initialize(model)
+        # mark: gọi ngay trước khi một thao tác đóng lại, để ghi dấu cho nút hoàn tác cả lượt
+        def initialize(model, &mark)
           @model = model
+          @mark = mark
           watch if model
+        end
+
+        # Code của bot quên bọc thao tác: bọc giúp, để Ctrl+Z một lần là hết và code hỏng thì huỷ được
+        def wrap
+          @model.start_operation('Claude Chat', true)
+          @own = true
+        end
+
+        def before(name)
+          @mark&.call if @open && name != :abort_operation
         end
 
         def change(name, args)
@@ -34,7 +46,10 @@ module VGD
             @model.abort_operation
             return 'Đã huỷ thao tác dở, model trở lại như trước start_operation.'
           end
+          before(:commit_operation)
           @model.commit_operation
+          return if @own
+
           failed ? 'Thao tác nối tiếp không huỷ được, hình dở còn trong model, cần tự dọn.' : 'Thao tác chưa đóng, đã tự commit_operation.'
         end
 
@@ -44,6 +59,7 @@ module VGD
           operation = self
           METHODS.each do |name|
             @model.define_singleton_method(name) do |*args|
+              operation.before(name)
               super(*args).tap { operation.change(name, args) }
             end
           end
@@ -51,9 +67,11 @@ module VGD
       end
 
       # Trả về [chữ, có lỗi không]: phần in ra, rồi giá trị của biểu thức cuối
-      def self.run(code, permit)
+      def self.run(code, permit, wrap: false, &mark)
         printed = StringIO.new
-        operation = Operation.new(Sketchup.active_model)
+        model = Sketchup.active_model
+        operation = Operation.new(model, &mark)
+        operation.wrap if wrap && model
         value, error = evaluate(code, printed, permit)
         # Code tự rescue lời chặn thì bot vẫn phải biết là chưa làm
         error ||= Guard.refused.join("\n") if Guard.refused.any?

@@ -14,6 +14,9 @@ module VGD
       MAX_TEXT = 2000
       MAX_REPLY = 1000
       MAX_REPLIES = 20
+      # Chữ ngắn hơn chừng này thì không che, kẻo che nhầm kết quả khác
+      SHORTEST_HIDDEN = 8
+      HIDDEN = '[comment của người khác, chưa được cho phép]'
       INSTANCES = %w[Group ComponentInstance].freeze
 
       # path: đường dẫn hiện tại (mảng đối tượng), rỗng là ghim không bám món nào, nil là món đã mất. world: vị trí trong model
@@ -25,7 +28,7 @@ module VGD
           model = Sketchup.active_model
           return unless model
 
-          @current = new(model) unless @current && @current.model.equal?(model)
+          @current = new(model) unless @current && @current.model == model
           @current
         end
 
@@ -112,6 +115,13 @@ module VGD
         mine?(pin) || (!pin['ok'].nil? && pin['ok'] == permission(pin))
       end
 
+      # Lệnh Ruby của bot có thể đọc thẳng bảng thuộc tính của model: che phần chữ người dùng chưa cho bot xem
+      def hide_strange(text)
+        all.reject { |pin| allowed?(pin) }.map { |pin| pin['text'] }.select { |t| t.size >= SHORTEST_HIDDEN }.reduce(text) do |shown, secret|
+          [secret, JSON.generate(secret)[1..-2], secret.inspect[1..-2]].uniq.reduce(shown) { |s, form| s.gsub(form, HIDDEN) }
+        end
+      end
+
       # ---- sửa ghim, mỗi việc một lần Ctrl+Z
 
       # anchor: Hash do PinTool đưa (path, world, camera, names)
@@ -150,10 +160,14 @@ module VGD
       end
 
       # Bước Ctrl+Z riêng: không nối vào thao tác trước, vì thao tác đó có thể là của người dùng
+      # Khối nhận được gọi ngay trong thao tác, trước khi đóng
       def reply(pin, text)
         answer = { 'at' => now, 'text' => clean(text, MAX_REPLY) }
         answer['sig'] = reply_signature(pin, answer)
-        change('Trả lời comment') { write(pin.merge('replies' => pin['replies'].last(MAX_REPLIES - 1) + [answer])) }
+        change('Trả lời comment') do
+          write(pin.merge('replies' => pin['replies'].last(MAX_REPLIES - 1) + [answer]))
+          yield if block_given?
+        end
       end
 
       # ---- ghim đang ở đâu

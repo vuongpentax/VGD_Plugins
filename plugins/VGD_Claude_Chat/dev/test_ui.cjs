@@ -196,6 +196,39 @@ const check = (name, ok, detail) => {
   const numbers = await page.evaluate(() => [...document.querySelectorAll('#messages .msg:last-child ol > li')].map(li => li.value));
   check('danh sách giữ đúng số khi có dòng chen giữa', numbers.join() === '1,2,3', numbers);
 
+  // ---- bảng và link
+  const say = text => receive({ type: 'message', role: 'assistant', text });
+  const lastHtml = () => page.evaluate(() => document.querySelector('#messages .msg:last-child').innerHTML);
+  await say('Kích thước:\n| Món | Cỡ |\n|---|--:|\n| Hông **trái** | 600 |\n| <b>Nóc | 1200 |\nxong');
+  check('bảng hiện thành bảng, số canh phải', (await page.locator('#messages .msg:last-child td').allTextContents()).join() === 'Hông trái,600,<b>Nóc,1200' && (await css('#messages .msg:last-child td.right', 'textAlign')) === 'right');
+  await say('| ' + Array.from({ length: 14 }, (_, i) => 'Cột dài số ' + i).join(' | ') + ' |\n|' + '---|'.repeat(14) + '\n| 1 |');
+  check('bảng rộng thì kéo ngang trong khung, không làm tràn khung chat', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('log').scrollWidth <= document.getElementById('log').clientWidth));
+  await say('a | b không phải bảng');
+  check('dấu gạch đứng thường thì giữ nguyên', (await lastHtml()) === '<p>a | b không phải bảng</p>');
+  await say('Xem [trang giá](https://a.com/x?a=1&b=2), **https://b.vn/y**.');
+  await page.click('#messages .msg:last-child .link >> nth=0');
+  check('bấm link thì nhờ SketchUp mở trình duyệt, khung chat không đổi trang', JSON.stringify(await lastCall('open_link')) === JSON.stringify(['open_link', 'https://a.com/x?a=1&b=2']) && page.url().startsWith('file:'));
+  check('link có tên khác địa chỉ thì hiện tên trang thật, địa chỉ trần không dính dấu chấm', (await page.textContent('#messages .msg:last-child')) === 'Xem trang giá (a.com), https://b.vn/y.' && await page.evaluate(() => [...document.querySelectorAll('#messages .msg:last-child .link')].pop().dataset.link === 'https://b.vn/y'));
+  const nasty = ['[<img src=x onerror=hong=1>](https://a.com/"onmouseover="hong=1)', '[x](javascript:hong=1)', '| <img src=x onerror=hong=1> |\n|---|\n| <script>hong=1</script> |', 'https://a.com/"onclick="hong=1', '[a](https://a.com/x) <a href="javascript:hong=1">b</a>', "[a](https://a.com/'onclick='hong=1)"];
+  for (const text of nasty) await say(text);
+  check('chữ từ bot không thành thẻ HTML, không chạy được lệnh, kể cả trong bảng và link', await page.evaluate(() => {
+    document.querySelectorAll('#messages .link').forEach(l => l.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    const allowed = ['P', 'DIV', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'BUTTON', 'SMALL', 'B', 'CODE', 'PRE', 'UL', 'OL', 'LI'];
+    const all = [...document.querySelectorAll('#messages .assistant *')];
+    return !window.hong && all.every(e => allowed.includes(e.tagName)) && all.every(e => [...e.attributes].every(a => ['class', 'type', 'title', 'data-link', 'value'].includes(a.name)));
+  }));
+
+  // ---- hoàn tác cả lượt, bản sao lưu
+  await receive({ type: 'undo', ready: false, backup: false });
+  check('bot chưa sửa gì thì không có nút hoàn tác', !(await page.isVisible('#undo')));
+  await receive({ type: 'undo', ready: true, backup: true });
+  await page.click('#undo-go');
+  check('bấm Hoàn tác cả lượt', (await lastCall('undo_turn')) !== null);
+  await receive({ type: 'undo', ready: false, backup: true });
+  await page.click('#backup-open');
+  check('hoàn tác rồi thì chỉ còn nút mở bản sao lưu', (await lastCall('open_backups')) !== null && !(await page.isVisible('#undo-go')));
+  await receive({ type: 'undo', ready: false, backup: false });
+
   // ---- đoạn chat cũ, đổi tên file
   await receive({ type: 'file', file: 'moi.skp', folder: 'D:/x' });
   check('lưu sang tên khác thì đổi tên file, giữ đoạn chat', (await page.textContent('#file')) === 'moi.skp' && (await page.locator('.msg').count()) > 1);

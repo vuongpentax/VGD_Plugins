@@ -5,14 +5,14 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:PinPanel, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:TurnUndo, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
       TICK = 0.1
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'read_more' => 'Đang xem tiếp kết quả',
+        'user_image' => 'Đang xem ảnh', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -41,6 +41,7 @@ module VGD
         @allowed = []
         @question_id = 0
         @draft = { 'text' => '', 'images' => [] }
+        @undo = TurnUndo.new
         Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { push_setup }
@@ -71,6 +72,7 @@ module VGD
       # Việc đang làm dở mà tải lại code sẽ cắt ngang; nil là đang rảnh
       def busy_reason
         return 'Đang trả lời trong khung chat.' if @turn
+        return 'Đang hoàn tác.' if @undo.running?
 
         case @setup.state
         when 'installing' then "Đang cài #{@engine.label}."
@@ -80,23 +82,27 @@ module VGD
 
       # fresh: vừa tạo file mới, nên mở đoạn chat trống dù hai file đều chưa có tên
       def switch_model(fresh = false)
+        @pins.close
         return if !fresh && @path == model_path
 
         stop
-        @pins.close
+        @undo.clear
+        @seen = nil
         load_model_chat
         @plan = false
         push_state
       end
 
       # Thao tác của người dùng, của bot, Undo, Redo đều báo về đây: gom lại, vẽ lại danh sách một lần
-      def pins_changed
-        return if @pins_waiting || !visible?
+      def model_changed(what)
+        @undo.public_send(what) if what
+        return if @change_waiting || !visible?
 
-        @pins_waiting = true
+        @change_waiting = true
         UI.start_timer(0, false) do
-          @pins_waiting = false
+          @change_waiting = false
           @pins.push_state
+          push_undo
         end
       end
 
@@ -139,6 +145,9 @@ module VGD
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| @setup.login }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
+        @dialog.add_action_callback('undo_turn') { |_| undo_turn }
+        @dialog.add_action_callback('open_backups') { |_| open_backups }
+        @dialog.add_action_callback('open_link') { |_, address| open_link(address.to_s) }
         @pins.add_callbacks(@dialog)
       end
 
@@ -174,11 +183,17 @@ module VGD
         push_usage
         push_setup
         @pins.push_state
+        push_undo
         @questions.each { |id, q| push_question(id, q) }
       end
 
       def push_mode
         push('type' => 'mode', 'value' => mode, 'modes' => Gate::MODES, 'planned' => @planned == true && @turn.nil?)
+      end
+
+      # Nút dưới câu trả lời: hoàn tác cả lượt, mở chỗ để bản sao lưu
+      def push_undo
+        push('type' => 'undo', 'ready' => @turn.nil? && @undo.ready?, 'backup' => Backup.any?(@path))
       end
 
       def push_setup
@@ -248,7 +263,7 @@ module VGD
       end
 
       def start_turn(text, images)
-        return if @turn || (text.strip.empty? && images.empty?)
+        return if busy_reason_for_turn? || (text.strip.empty? && images.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
         @path = model_path
@@ -256,6 +271,8 @@ module VGD
         push_mode
         add_log('user', images.empty? ? text : "#{text}\n[#{images.size} ảnh]".strip)
         @message = build_prompt(text, images)
+        @undo.start(Sketchup.active_model)
+        push_undo
         @retried = false
         @gate = Gate.new(mode: mode, folder: work_folder, text: text) { |action, file| add_log('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
         RubyRunner.reset
@@ -272,6 +289,8 @@ module VGD
         folder = work_folder
         @tools ||= Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
         @tools.gate = @gate
+        @tools.mark = -> { @undo.mark }
+        @tools.before_change = -> { back_up }
         @tools.on_plan = ->(plan) { add_log('assistant', plan) unless plan.strip.empty? }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
@@ -292,9 +311,27 @@ module VGD
         files = images.each_with_index.map { |data, i| save_image(data, i) }
         selected = Sketchup.active_model ? Sketchup.active_model.selection.size : 0
         waiting = Pins.current&.open.to_a.size
-        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
+        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, #{opened_group}đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
+        since = since_last_turn
+        lines << "[#{since}]" if since
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
         lines.join("\n")
+      end
+
+      def opened_group
+        path = Sketchup.active_model&.active_path.to_a
+        path.empty? ? '' : "đang mở để sửa nhóm #{Pins.names(path).join(' > ')} (id #{path.map(&:persistent_id).join('.')}), "
+      end
+
+      # Người dùng làm gì với model từ lúc bot trả lời xong: tự sửa tay, hay lùi phần bot vừa làm
+      def since_last_turn
+        case @undo.outcome
+        when :gone then 'Người dùng đã hoàn tác hết phần bot sửa ở lượt trước'
+        when :part then 'Người dùng đã hoàn tác một phần những gì bot sửa ở lượt trước, xem lại model trước khi làm tiếp'
+        else
+          changes = @seen && Changes.between(@seen, Changes.snapshot(Sketchup.active_model))
+          "Người dùng vừa tự sửa: #{changes}" if changes
+        end
       end
 
       def mode_line
@@ -402,6 +439,7 @@ module VGD
 
         @turn.remove_files
         @turn = nil
+        turn_over
         @questions.clear
         add_answer(@partial)
         Store.save_chat(@path, @data)
@@ -433,10 +471,59 @@ module VGD
         @turn.stop
         @questions.keys.each { |id| answer(id, false) }
         @turn = nil
+        turn_over
         stop_timer
         add_answer(@partial)
         add_log('note', 'Đã dừng.')
         push('type' => 'running', 'value' => false)
+      end
+
+      def busy_reason_for_turn?
+        !@turn.nil? || @undo.running?
+      end
+
+      def turn_over
+        @seen = Changes.snapshot(Sketchup.active_model)
+        push_undo
+      end
+
+      # ---- hoàn tác cả lượt, sao lưu, mở link
+
+      def undo_turn
+        return if @turn || !@undo.ready?
+
+        others = @undo.others
+        warning = "Từ lúc bot bắt đầu sửa có #{others} thao tác khác xen vào (anh/chị tự sửa, hoặc plugin khác). " \
+                  "SketchUp chỉ lùi theo thứ tự, nên hoàn tác cả lượt sẽ bỏ luôn các thao tác đó.\n\nVẫn hoàn tác? Muốn lấy lại thì bấm Ctrl+Y."
+        return if others.positive? && UI.messagebox(warning, MB_OKCANCEL) != IDOK
+
+        push('type' => 'running', 'value' => true)
+        push_activity('Đang hoàn tác')
+        @undo.run do |count, complete|
+          push('type' => 'running', 'value' => false)
+          add_log('note', complete ? "Đã hoàn tác cả lượt vừa rồi (#{count} bước). Muốn lấy lại thì bấm Ctrl+Y #{count} lần." : "Mới lùi được #{count} bước, SketchUp không cho lùi thêm. Xem lại model, cần thì mở bản sao lưu.")
+          turn_over
+        end
+      end
+
+      def back_up
+        file = Backup.before_change(Sketchup.active_model)
+        return if file.nil?
+        return add_log('note', 'Chưa sao lưu được file trước khi sửa, có thể do ổ đĩa đầy. Ctrl+Z vẫn dùng được.') if file == :failed
+
+        add_log('note', "Đã sao lưu file trước khi sửa: #{File.basename(file)}")
+        size = Backup.too_big
+        add_log('note', "Các bản sao lưu đang chiếm #{(size / 1024.0**3).round(1)} GB. Bấm Mở bản sao lưu để dọn bớt.") if size
+      end
+
+      def open_backups
+        folder = Backup.folder(@path)
+        UI.openURL("file:///#{folder}") if Dir.exist?(folder)
+      end
+
+      # Link bot viết chỉ mở bằng trình duyệt, và chỉ nhận địa chỉ web
+      def open_link(address)
+        UI.openURL(address) if address =~ %r{\Ahttps?://[^\s"<>\\^`{|}]+\z}
       end
 
       def reset_chat

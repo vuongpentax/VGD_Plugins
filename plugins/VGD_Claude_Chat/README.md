@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.6, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.6.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.7, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.7.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -12,6 +12,8 @@ Bản đang thử: 0.5.1-beta.6, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
+- Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
+- Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
 - Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện token của lượt vừa rồi (Claude, Gemini) và nhắc mở chat mới khi chat quá dài.
@@ -40,8 +42,15 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 5. Ổ đĩa, Windows, Program Files, thư mục người dùng, cả thư mục dự án: luôn hỏi, dù đã nhắn.
 6. Model chưa lưu thì không tự đóng, không tự mở file khác.
 7. Trong lệnh Ruby không được xoá, ghi file bằng lệnh của máy.
+8. Lệnh Ruby không đọc, không ghi được cài đặt, đoạn chat và bản sao lưu của khung chat.
 
 Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
+
+### Hoàn tác, sao lưu, phần người dùng tự sửa
+
+1. **Hoàn tác cả lượt:** mỗi thao tác của bot ghi một dấu vào model ngay trong thao tác đó, nên lùi tới khi dấu trở về như đầu lượt là vừa đủ. SketchUp chỉ lùi theo thứ tự: có thao tác của người dùng xen giữa thì hỏi trước, nói rõ mấy thao tác. Tối đa 100 bước. File đã lưu, xuất thì Undo không lấy lại được.
+2. **Sao lưu:** trước lệnh sửa model đầu tiên, nếu bản gần nhất đã quá 10 phút (model chép lâu thì giãn ra). Chép bằng `save_copy` vào `%LOCALAPPDATA%\VGD_Claude_Chat\sao_luu`, tên theo ngày giờ. Không ghi đè, không tự xoá; quá 5 GB thì nhắc.
+3. **Người dùng tự sửa:** so vị trí, cỡ, tên, vật liệu, tag của các group, component lúc bot xong lượt trước với lúc gửi tin mới. Mặt, cạnh rời ngoài nhóm và model trên 5.000 món thì không so.
 
 ### Comment ghim trên model
 
@@ -56,16 +65,18 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.6 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.7 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.6:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.7:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
 
-Comment ghim trên model: mới kiểm với SketchUp giả làm theo tài liệu Ruby API, chưa thử trong SketchUp thật. Cần nhìn tận mắt: số có đúng chỗ khi xoay và khi đang mở sửa nhóm, bấm chuột trúng món, SketchUp 2022, và ảnh xuất ra ở SketchUp 2023 (bản đầu của lớp phủ từng để lọt hình vẽ vào ảnh xuất). Hai công cụ đọc và trả lời comment chưa chạy với chương trình thật của hãng.
+Comment ghim trên model: mới kiểm với SketchUp giả làm theo tài liệu Ruby API, chưa thử trong SketchUp thật. Cần nhìn tận mắt: số có đúng chỗ khi xoay và khi đang mở sửa nhóm, bấm chuột trúng món, SketchUp 2022, và ảnh xuất ra ở SketchUp 2023 (bản đầu của lớp phủ từng để lọt hình vẽ vào ảnh xuất). Cũng cần thử: hoàn tác cả lượt (SketchUp thật báo và lùi từng bước ra sao), thời gian chép bản sao với file nặng, nhận ra chỗ tự sửa khi nhóm đang mở.
+
+Bản beta.7 chạy được với Claude Code 2.1.358 thật (máy chủ và SketchUp giả): đọc comment, xem hướng dẫn LayOut, sửa model, trả lời comment, sao lưu.
 
 Đã chạy với chương trình thật của hãng trên Linux (bản beta.5), máy chủ của hãng và SketchUp là giả:
 - Claude Code 2.1.358: cả năm cấp độ; bot tự ý xoá hay ghi đè thì cấp nào cũng hỏi, nhắn rõ tên file thì làm luôn; cài đặt và hook riêng của người dùng không lẫn vào. Bản beta.4: đổi thư mục vẫn nối tiếp, phiên cũ mất thì tự mở cuộc mới, rớt mạng thì báo.
