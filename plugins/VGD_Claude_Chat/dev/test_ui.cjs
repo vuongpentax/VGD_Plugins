@@ -33,8 +33,35 @@ const check = (name, ok, detail) => {
 
   check('mở trang thì báo ready', (await lastCall('ready')) !== null);
   // Chụp ảnh giao diện để xem lại, chỉ khi có đặt VGD_SHOTS
-  const shot = async name => { if (process.env.VGD_SHOTS) { fs.mkdirSync(process.env.VGD_SHOTS, { recursive: true }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, name + '.png') }); } };
-  const pick = async (button, label) => { await page.click(button); await page.click(`#menu button:has-text("${label}")`); };
+  const shot = async name => { await page.waitForTimeout(300); await audit(name); if (process.env.VGD_SHOTS) { fs.mkdirSync(process.env.VGD_SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, name + '.png') }); } };
+  // Soát một màn hình: không gì tràn khung, chữ không bị cắt mà thiếu dấu ba chấm, nút đủ lớn, chữ đủ tương phản với nền
+  const audit = async name => {
+    const bad = await page.evaluate(() => {
+      const lum = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      const rgb = s => s.match(/[\d.]+/g).map(Number);
+      const back = el => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0.5) return c.slice(0, 3); } return [255, 255, 255]; };
+      const accent = back(document.querySelector('#send')).join(), out = [], menu = document.getElementById('menu');
+      const open = document.getElementById('drawer').classList.contains('open');
+      document.querySelectorAll('body *').forEach(el => {
+        if (['STYLE', 'SCRIPT', 'OPTION'].includes(el.tagName) || el.closest('svg') || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
+        const r = el.getBoundingClientRect(), css = getComputedStyle(el), label = `${el.tagName}#${el.id || el.closest('[id]').id + ' ' + el.className}`;
+        if (!r.width || !r.height) return;
+        const inLog = el.closest('#log'), scrolls = el.closest('pre, .table');
+        if (!open && !scrolls && (r.left < -0.5 || r.right > innerWidth + 0.5)) out.push('tràn ngang ' + label);
+        if (!inLog && !el.closest('#pins, #drawer') && (!menu.contains(el) || el === menu) && (r.top < -0.5 || r.bottom > innerHeight + 0.5)) out.push('tràn dọc ' + label);
+        if (el.tagName === 'BUTTON' && !el.classList.contains('link') && el.id !== 'folder' && (r.height < 22 || r.width < 22)) out.push(`nút nhỏ ${label} ${r.width}x${r.height}`);
+        const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+        if (!own || el.disabled) return;
+        if (el.scrollWidth > el.clientWidth + 1 && css.overflow === 'hidden' && css.textOverflow !== 'ellipsis') out.push('chữ bị cắt ' + label);
+        const bg = back(el), a = lum(rgb(css.color).slice(0, 3)), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (bg.join() !== accent && ratio < 4.5) out.push(`chữ mờ ${label} ${ratio.toFixed(2)}`);
+      });
+      const box = id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return r.height ? [id, Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] : null; };
+      return { out: [...new Set(out)], boxes: ['file', 'folder', 'log', 'welcome', 'composer', 'text', 'add', 'send', 'stop', 'mode', 'model', 'limits', 'menu', 'undo', 'doing'].map(box).filter(Boolean).map(b => b.join(' ')) };
+    });
+    check(`soát màn hình ${name}`, bad.out.length === 0, bad.out);
+    console.log('     ' + bad.boxes.join(' | '));
+  };
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('main').getBoundingClientRect().left === 0);
   await receive({ type: 'state', tab: 't1', file: 'tu.skp', folder: 'C:/duan', running: false,
     log: Array.from({ length: 60 }, (_, i) => ({ role: 'assistant', text: 'Dòng ' + i })),
