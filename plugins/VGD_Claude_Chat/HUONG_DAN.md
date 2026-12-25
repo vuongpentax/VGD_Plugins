@@ -125,6 +125,23 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 4. Với khối không phải hộp (bo, vát, khoét), bot chỉ báo là nghi chồng nhau, cần nhìn lại. Món đang ẩn hoặc tắt tag thì không được kiểm.
 5. Đang mở sửa một nhóm thì nên thoát ra trước khi nhờ đo hay dựng.
 
+## Bóc khối lượng, soát model, tạo scene
+
+Không cần đổi tag. Bot hiểu tên tiếng Việt, tiếng Anh, bộ tag VGD BIM (`A. WALL`, `A. DOOR`) và mã `FL`, `WL`, `CL`. Tag nào lạ thì bot hỏi; dặn "từ nay tag này là ..." rồi bấm Lưu thì lần sau khỏi hỏi.
+
+Phòng là nhóm có sàn bên trong, tên phòng là tên nhóm. File không gom theo phòng thì mỗi tấm sàn là một khu.
+
+1. **"Bóc khối lượng"**, hoặc "bóc phòng khách thôi". Cách tính:
+   - Sàn: mặt trên, trừ lỗ. Trần: mặt dưới, chưa tính thành đứng của trần giật cấp.
+   - Tường: một mặt, lấy trung bình mặt trong và mặt ngoài, trừ ô cửa đã khoét và cả cửa đặt vào mà chưa khoét. Chưa tính má cửa.
+   - Len, lan can: mét dài theo tim. Cột, dầm: thể tích. Cửa, đèn, đồ: đếm cái.
+   - Khối hở, mặt nghiêng thì số chỉ là ước tính, có ghi ngay ở dòng đó. Chưa cộng hao hụt. Món đang ẩn hoặc tắt tag thì không tính.
+2. **"Soát model"**: lỗi trong file, đồ đụng nhau, cao độ. "Chắc chắn đụng" là hai khối hộp lấn nhau; "nghi đụng" là hình khác, cần nhìn lại. Chỉ báo, không tự sửa.
+3. **"Tạo scene mặt bằng, mặt đứng, phối cảnh cho phòng khách"**:
+   - Mặt bằng cắt ở 1200, trần nhìn từ dưới lên nên trái phải ngược với mặt bằng.
+   - Mặt đứng A nhìn về phía trục xanh lá, B, C, D quay tiếp theo chiều kim đồng hồ. Phòng xoay chéo thì mặt đứng xoay theo phòng.
+   - Scene đang có không bị đụng tới, trùng tên thì thêm số. Muốn làm lại bộ cũ thì nói "làm lại"; scene đã chỉnh tay vẫn được giữ.
+
 ## Thời gian làm và hạn mức
 
 1. Lúc bot làm có đồng hồ phút, giây. Xong thì dòng dưới câu trả lời ghi thời gian bot làm, không tính lúc chờ bấm cho phép.

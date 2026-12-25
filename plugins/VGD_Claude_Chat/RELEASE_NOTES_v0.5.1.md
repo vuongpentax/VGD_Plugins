@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Bóc khối lượng, soát model, tạo scene (beta.14):
+- Bóc khối lượng: nhờ "bóc khối lượng" là ra bảng theo phòng, theo tag, có tổng. Tường tính một mặt, trừ ô cửa đã khoét và cả cửa đặt vào mà chưa khoét. Số nào ước tính thì ghi rõ, chưa cộng hao hụt.
+- Không cần đổi tag: hiểu tên tiếng Việt, tiếng Anh, bộ tag VGD BIM, mã FL, WL, CL. Tag lạ thì hỏi, dặn một lần là nhớ được. Không gắn tag thì đoán theo tên và có nói.
+- Soát model: mặt rời, khối hở, mặt lộn, trùng khít, kéo giãn, chưa gắn tag; đồ đụng nhau hay đụng tường, lấn bao nhiêu mm; cốt sàn, thông thuỷ dưới 2400, món hở hoặc lún sàn. Chỉ báo, muốn sửa thì nhờ tiếp.
+- Tạo scene: mặt bằng cắt ở 1200, trần nhìn từ dưới lên, mặt đứng A, B, C, D theo đúng góc xoay của phòng, phối cảnh tầm mắt 1600. Trùng tên thì thêm số, không đè. Xong trả lại góc nhìn, tag, mặt cắt như trước.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Thêm tệp thay cho thêm ảnh (beta.13):
 - Nút + nhận ảnh, PDF, Word, Excel, PowerPoint, CSV, tệp chữ, DXF; kéo thả và dán cũng được. Claude, Gemini, ChatGPT đọc như nhau.
 - PDF: bot đọc chữ, xem trang thành hình và phóng to từng vùng bản vẽ. Excel: đủ các sheet, kết quả công thức, ngày, hình.

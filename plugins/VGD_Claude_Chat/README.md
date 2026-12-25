@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.13, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.13.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.14, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.14.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -14,6 +14,9 @@ Bản đang thử: 0.5.1-beta.13, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
+- Bóc khối lượng theo tag, theo từng phòng: sàn, trần, tường đã trừ cửa, len, lan can, cột, dầm, đếm cửa, đèn, đồ. Tự hiểu tên tag có sẵn trong file, tag lạ thì hỏi.
+- Soát model: lỗi trong file, đồ đụng nhau, đụng tường, cao độ, thông thuỷ, món hở sàn. Chỉ báo, không tự sửa.
+- Tạo cả bộ scene mặt bằng, trần, bốn mặt đứng, phối cảnh cho từng phòng, không đụng scene có sẵn.
 - Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
 - Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
@@ -115,17 +118,19 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.13 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.14 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.13:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.14:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
+
+Bóc khối lượng, soát model, tạo scene: số đã đối chiếu với số tính tay trên phòng mẫu (kể cả phòng xoay, lật gương, tường chữ L, trần giật cấp), bằng SketchUp giả. Chưa thử trong SketchUp thật. Cần thử tận tay: scene có cắt đúng khi khung mặt cắt ẩn, mở lại scene cũ có y nguyên, thời gian soát với file nặng, và đối chiếu khối lượng một phòng thật.
 
 Comment ghim trên model: mới kiểm với SketchUp giả làm theo tài liệu Ruby API, chưa thử trong SketchUp thật. Cần nhìn tận mắt: số có đúng chỗ khi xoay và khi đang mở sửa nhóm, bấm chuột trúng món, SketchUp 2022, và ảnh xuất ra ở SketchUp 2023 (bản đầu của lớp phủ từng để lọt hình vẽ vào ảnh xuất). Cũng cần thử: hoàn tác cả lượt (SketchUp thật báo và lùi từng bước ra sao), thời gian chép bản sao với file nặng, nhận ra chỗ tự sửa khi nhóm đang mở.
 

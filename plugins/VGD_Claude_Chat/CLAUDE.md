@@ -24,6 +24,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
   - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần. `models.rb`: danh sách và tên thật của model. `query.rb`: chạy lệnh hỏi công cụ của hãng ngoài lượt chat, dùng chung cho hai file đó.
   - `builder.rb`: dựng nhiều khối hộp trong một thao tác. `solids.rb`: đo theo toạ độ thật, tìm khối chồng nhau (phần `class << self` là phép tính thuần, không gọi SketchUp).
+  - `tag_kinds.rb`: đoán tag là sàn, tường, đèn...; không đoán được thì trả nil để hỏi, không gán bừa. `survey.rb`: chia model thành món và phòng. `takeoff.rb` (bóc khối lượng), `checkup.rb` (soát, chỉ đọc), `scenes.rb` (tạo scene) đều dùng `Survey`.
   - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `guides/`: hướng dẫn cho việc khó, bot tự mở bằng công cụ `guide` khi cần, dùng cho cả ba hãng.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, dựng khối hộp, đo, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
@@ -41,12 +42,13 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, xếp loại lệnh rủi ro và lệnh chỉ đọc (SketchUp giả, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_solids.rb`: công cụ dựng, đo, tìm khối chồng nhau, bằng hình học giả có phép xoay và giãn (chỉ chạy ngoài SketchUp).
+- `ruby dev/test_survey.rb`: bóc khối lượng, soát model, tạo scene trên phòng mẫu có số tính tay. SketchUp giả dùng chung nằm ở `dev/fake_hinh.rb`.
 - `ruby dev/test_pins.rb`: comment ghim (nhóm lồng nhau, chép món, Make Unique, bung nhóm, Undo, file từ máy khác, ghim bị sửa tay, SketchUp 2022), bằng SketchUp giả làm theo tài liệu Ruby API (chỉ chạy ngoài SketchUp).
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
 - `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
 - `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`: giao diện, thêm tệp và PDF (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
-- GitHub tự chạy tám test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Bảy test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
+- GitHub tự chạy các test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Các test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
 ## Đóng gói
@@ -79,6 +81,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Bộ nhớ riêng của Claude Code tắt bằng `autoMemoryEnabled` trong `quyen.json`: bật lại thì Claude nhớ những điều hai hãng kia không biết.
 - Hoàn tác cả lượt dừng theo dấu ghi trong model (`TurnUndo`), không theo số đếm: số đếm từ `ModelObserver` chỉ để báo người dùng. Công cụ mới có sửa model thì phải gọi `mark` trong chính thao tác của nó.
 - Bản sao lưu: không bao giờ ghi đè hay tự xoá.
+- Bóc khối lượng: số nào không đo được thật thì ghi "ước tính" và lý do ngay ở dòng đó; tag chưa rõ, món ẩn, cửa chưa khoét phải nói ra. Không bắt người dùng đổi tag.
+- Tạo scene: không sửa, không xoá scene, mặt cắt của người dùng; `lam_lai` chỉ bỏ scene do `Scenes` tạo mà góc nhìn còn y nguyên. Xong phải trả lại mọi thứ trong `Scenes#snapshot`. Mặt cắt để ẩn (`hidden`), chiều mặt cắt là chiều nhìn, giống VGD Scenes.
 - Link bot viết chỉ mở qua `open_link` (chỉ nhận http, https), không để trang của khung chat tự chuyển địa chỉ.
 - Hướng dẫn dài để trong `guides/` (khai ở `Tools::GUIDES`), không thêm vào `prompt.md`. Mỗi file phải vừa một trang kết quả (`PAGE_TEXT`).
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
