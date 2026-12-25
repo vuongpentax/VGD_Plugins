@@ -43,7 +43,7 @@ const check = (name, ok, detail) => {
       const accent = back(document.querySelector('#send')).join(), out = [], menu = document.getElementById('menu');
       const open = document.getElementById('drawer').classList.contains('open');
       document.querySelectorAll('body *').forEach(el => {
-        if (['STYLE', 'SCRIPT', 'OPTION'].includes(el.tagName) || el.closest('svg') || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
+        if (['STYLE', 'SCRIPT', 'OPTION'].includes(el.tagName) || el.closest('svg') || (el.closest('details:not([open])') && !el.closest('summary') && el.tagName !== 'DETAILS') || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
         const r = el.getBoundingClientRect(), css = getComputedStyle(el), label = `${el.tagName}#${el.id || (el.closest('[id]') || el).id + ' ' + el.className}`;
         if (!r.width || !r.height) return;
         const inLog = el.closest('#log'), scrolls = el.closest('pre, .table');
