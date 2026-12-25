@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Models, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Rules, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -14,7 +14,7 @@ module VGD
       WATCH = 0.5
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'measure' => 'Đang đo và kiểm khối', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
+        'user_image' => 'Đang xem ảnh', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -179,6 +179,10 @@ module VGD
         @dialog.add_action_callback('skills') { |_| push_skills }
         @dialog.add_action_callback('add_skill') { |_| add_skill }
         @dialog.add_action_callback('toggle_skill') { |_, name, on| toggle_skill(name.to_s, on == true) }
+        @dialog.add_action_callback('rule_add') { |_, text| change_rules { Rules.add(text.to_s) } }
+        @dialog.add_action_callback('rule_edit') { |_, id, text| change_rules { Rules.edit(id.to_s, text.to_s) } }
+        @dialog.add_action_callback('rule_delete') { |_, id| change_rules { Rules.delete(id.to_s) } }
+        @dialog.add_action_callback('rules') { |_| push_rules }
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
@@ -310,6 +314,7 @@ module VGD
         push_mode
         push_usage
         push_limits
+        push_rules
         push_setup
         @pins.push_state
         push_undo
@@ -495,6 +500,11 @@ module VGD
         @tools.mark = -> { @work.undo.mark }
         @tools.when_here = ->(&run) { when_here(&run) }
         @tools.before_change = -> { back_up }
+        @tools.skills = !@engine.own_skills?
+        @tools.on_rule = lambda do |said|
+          push_rules
+          log_work('note', "#{said}. Xem lại trong mục Quy tắc.")
+        end
         @tools.on_plan = ->(plan) { log_work('assistant', plan) unless plan.strip.empty? }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
@@ -510,9 +520,10 @@ module VGD
         @work.data.delete('usage')
         push_usage
         session = @work.data['sessions'][@engine.id]
+        rules, @rules_sent = Rules.for_turn(session && @work.data['rules'].to_h[@engine.id], @engine.own_skills? ? [] : Skills.on)
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
-        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: prompt, model: @model,
+        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: rules + prompt, model: @model,
                                        session: session, server: @server, mode: @gate.mode)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
@@ -692,6 +703,8 @@ module VGD
         text = @result && @result[:done] ? nil : error_source
         return retry_without_session if text =~ LOST_SESSION && !@retried && @work.data['sessions'][@engine.id]
 
+        # Chỉ ghi nhận hãng đã có bộ quy tắc khi lượt xong trọn vẹn, không thì lượt sau gửi lại
+        text ? doubt_rules : keep_rules(@rules_sent)
         @turn.remove_files
         @turn = nil
         note_usage(@meter.times)
@@ -729,6 +742,7 @@ module VGD
 
         @stopped = true
         @turn.stop
+        doubt_rules
         @questions.keys.each { |id| answer(id, false) }
         @turn = nil
         held = @held
@@ -852,6 +866,31 @@ module VGD
         push_state
       end
 
+      # ---- quy tắc chung
+
+      # Bộ quy tắc mà hãng đang giữ trong cuộc trò chuyện này
+      def keep_rules(record)
+        @work.data['rules'] = @work.data['rules'].to_h.merge(@engine.id => record)
+      end
+
+      def doubt_rules
+        keep_rules(Rules.unsure(@work.data['rules'].to_h[@engine.id], @rules_sent))
+      end
+
+      # size: số ký tự gửi kèm khi có quy tắc, để người dùng biết nặng nhẹ
+      def push_rules(error = nil)
+        push('type' => 'rules', 'list' => Rules.list, 'size' => Rules.block.size, 'error' => error)
+      end
+
+      def change_rules
+        yield
+        push_rules
+      rescue Rules::BadRule => e
+        push_rules(e.message)
+      rescue SystemCallError => e
+        push_rules("Chưa lưu được: #{e.message}")
+      end
+
       # ---- kỹ năng
 
       def push_skills
@@ -908,7 +947,7 @@ module VGD
       def push_question(id, question)
         kinds = question[:kinds]
         push('type' => 'question', 'id' => id, 'title' => "Cho phép #{kinds.join(', ')}?", 'files' => question[:files],
-             'detail' => question[:detail], 'permanent' => (kinds & Risk::PERMANENT).any?, 'again' => (kinds - Risk::REPEATABLE).empty?, 'comment' => kinds.include?(Risk::COMMENT))
+             'detail' => question[:detail], 'permanent' => (kinds & Risk::PERMANENT).any?, 'again' => (kinds - Risk::REPEATABLE).empty?, 'comment' => (kinds & [Risk::COMMENT, Risk::RULE]).any?, 'rule' => kinds.include?(Risk::RULE))
       end
 
       # again: các loại việc trong câu hỏi này được phép tới hết lượt

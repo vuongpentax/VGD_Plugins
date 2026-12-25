@@ -72,7 +72,7 @@ module Sketchup
   end
 end
 
-%w[store risk consent gate guard ruby_runner pins pin_view tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store rules risk consent gate guard ruby_runner pins pin_view tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatGateTest
   C = VGD::ClaudeChat
@@ -297,6 +297,17 @@ module ClaudeChatGateTest
     check 'nhưng kèm file khác hoặc xoá theo mẫu thì vẫn hỏi', ['rm a.txt b.txt', 'rm *.txt', 'rm a.txt; ls', 'rm -r a.txt'].all? { |line| try['auto', 'Bash', sh[line], 'xoá a.txt'][0] == 'ask' }
     write = ->(name) { { 'file_path' => name =~ %r{\A/|:} ? name : "#{HOME}/#{name}", 'content' => 'x' } }
     check 'ghi đè file đang có thì hook bắt hỏi ở mọi cấp', free.all? { |m| try[m, 'Write', write['a.txt']] == ['ask', [R::OVERWRITE], 'deny'] }
+    own = "#{C::Store.root}/quy_tac.json"
+    levels = C::Gate::MODES.map(&:first)
+    said = "ghi đè #{own}"
+    touched = levels.product([['Write', write[own]], ['Edit', { 'file_path' => own, 'new_string' => 'x' }]])
+                    .reject { |mode, (tool, input)| try[mode, tool, input, said, true] == ['ask', [], 'deny'] }
+    check 'quy tắc và cài đặt của khung chat: bot không ghi được ở cấp nào, kể cả khi file chưa có', touched.empty?, touched
+    lines = ["echo x > '#{own}'", "Set-Content #{own} x", "rm #{own}"]
+    quiet = free.product(lines).reject { |mode, line| try[mode, 'Bash', sh[line], "xoá #{own}"][0..1] == ['ask', [R::OVERWRITE]] }
+    check 'lệnh máy đụng thư mục đó thì cấp nào cũng hỏi', quiet.empty?, quiet
+    ruby = levels.reject { |mode| bot("File.write(#{own.inspect}, 'x')", said: said, mode: mode, allow: true, ghi_de: [own])[1] }
+    check 'lệnh Ruby cũng không ghi được', ruby.empty? && !File.exist?(own), ruby
     check 'nhắn rõ ghi đè thì không hỏi', try['bypassPermissions', 'Write', write['a.txt'], 'ghi đè a.txt'][0..1] == [nil, []]
     check 'sửa một đoạn trong file thường thì theo cấp độ, file thiết kế thì luôn hỏi', try['acceptEdits', 'Edit', write['a.txt']][0].nil? && try['acceptEdits', 'Edit', write['nhà.skp']][0] == 'ask'
     check 'ghi file mới không vướng luật cứng', try['acceptEdits', 'Write', write['moi.txt']][0].nil?

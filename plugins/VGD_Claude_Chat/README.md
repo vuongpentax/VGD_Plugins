@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.11, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.11.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.12, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.12.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -16,7 +16,8 @@ Bản đang thử: 0.5.1-beta.11, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
 - Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
-- Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
+- Quy tắc chung: lời dặn của người dùng lưu một chỗ, Claude, Gemini, ChatGPT đều nhận đúng cùng một bộ, ở mọi file. Dặn trong chat thì bot đề nghị, bấm Lưu mới tính.
+- Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
 - Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện thời gian và token của lượt vừa rồi, nhắc mở chat mới khi chat quá dài.
@@ -113,11 +114,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.11 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.12 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.11:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.12:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -141,6 +142,10 @@ Bản beta.7 chạy được với Claude Code 2.1.358 thật (máy chủ và Sk
 | 300 đối tượng | 833 nghìn | 330 nghìn | 60% |
 
 Công cụ mới ở beta.8 làm mỗi yêu cầu dài thêm khoảng 1.500 ký tự (72,6 nghìn lên 74,1 nghìn, tăng 2%), phần lớn là phần đọc lại. Đổi lại, lệnh dựng một tủ 7 tấm còn 346 ký tự thay vì khoảng 910 ký tự Ruby, và không cần thêm lượt gọi để đo và kiểm chồng nhau. Hướng dẫn dựng hình khoảng 2.700 ký tự, chỉ nạp khi cần.
+
+Beta.12: công cụ và lời hướng dẫn mới làm mỗi yêu cầu dài thêm khoảng 1.000 ký tự; riêng Claude bỏ được khoảng 2.800 ký tự nhờ tắt bộ nhớ riêng (đo bằng Claude Code 2.1.358 thật với máy chủ giả), nên tính ra nhẹ hơn. Bộ quy tắc là phần chữ người dùng viết cộng khoảng 370 ký tự lời dẫn, gửi ở tin đầu, khi đổi quy tắc và lặp lại sau 10 tin.
+
+Quy tắc chung: đã kiểm bằng chương trình giả của ba hãng là phần chữ gửi đi giống hệt nhau. Chưa thử với tài khoản thật xem từng model làm theo tới đâu.
 
 Ảnh khung nhìn 1920 x 1000, tính theo công thức của Anthropic: khoảng 1.350 token còn khoảng 435 mỗi ảnh.
 

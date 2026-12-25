@@ -457,6 +457,45 @@ const check = (name, ok, detail) => {
   }));
   await page.setViewportSize({ width: 420, height: 720 });
 
+  // ---- quy tắc chung
+  const rules = (list, more) => receive({ type: 'rules', list: list.map((text, i) => ({ id: 'r' + i, text })), size: 900, error: null, ...more });
+  await rules([]);
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
+  check('ngăn bên trái có mục Quy tắc', (await page.textContent('#rules-open')).trim() === 'Quy tắc');
+  await page.click('#rules-open'); await page.waitForTimeout(300);
+  check('mở Quy tắc thì đọc lại từ máy', await page.isVisible('#rules') && (await lastCall('rules')) !== null);
+  await page.fill('#rule-text', 'Gọi tôi là anh');
+  await page.click('#rule-add');
+  check('bấm Thêm thì gửi đi lưu, chưa xoá chữ khi chưa biết lưu được', JSON.stringify(await lastCall('rule_add')) === JSON.stringify(['rule_add', 'Gọi tôi là anh']) && (await page.inputValue('#rule-text')) === 'Gọi tôi là anh');
+  await rules([], { error: 'Đã có quy tắc này rồi.' });
+  check('không lưu được thì báo, giữ chữ đang viết', await page.isVisible('#rule-error') && (await page.inputValue('#rule-text')) === 'Gọi tôi là anh');
+  await page.click('#rule-add');
+  await rules(['Gọi tôi là anh', '<img src=x> ván 18']);
+  check('lưu rồi thì hiện danh sách, trống ô viết, đếm ở ngăn trái', (await page.locator('.rule').count()) === 2 && (await page.inputValue('#rule-text')) === '' && !(await page.isVisible('#rule-error')) && (await page.textContent('#rules-open')).includes('(2)') && (await page.locator('#rule-list img').count()) === 0);
+  await page.locator('.rule').nth(1).getByText('Sửa').click();
+  await page.fill('.rule textarea', 'Ván 17.5');
+  await rules(['Gọi tôi là anh', '<img src=x> ván 18']);
+  check('đang sửa mà danh sách về lại thì không mất chữ', (await page.inputValue('.rule textarea')) === 'Ván 17.5');
+  await page.locator('.rule').getByText('Lưu').click();
+  check('sửa xong thì gửi đúng quy tắc', JSON.stringify(await lastCall('rule_edit')) === JSON.stringify(['rule_edit', 'r1', 'Ván 17.5']));
+  const drop = page.locator('.rule').nth(0).locator('button').nth(1);
+  const undeleted = JSON.stringify(await lastCall('rule_delete'));
+  await drop.click();
+  check('xoá phải bấm hai lần', JSON.stringify(await lastCall('rule_delete')) === undeleted && (await drop.textContent()) === 'Xoá hẳn?');
+  await drop.click();
+  check('bấm lần hai thì xoá', JSON.stringify(await lastCall('rule_delete')) === JSON.stringify(['rule_delete', 'r0']));
+  await receive({ type: 'question', id: 6, title: 'x', files: [], detail: 'Hậu tủ dày 5 mm\nThay cho: Hậu tủ 3 mm', permanent: false, again: false, comment: true, rule: true });
+  check('bot đề nghị quy tắc: thấy nguyên câu, có nút Lưu và Không lưu', await page.isVisible('#q6 .strange') && (await page.textContent('#q6')).includes('Hậu tủ dày 5 mm') && (await page.locator('#q6 button').allTextContents()).join() === 'Lưu,Không lưu');
+  await page.locator('#q6 button').first().click();
+  check('bấm Lưu thì trả lời đồng ý', JSON.stringify(await lastCall('answer')) === JSON.stringify(['answer', 6, true, false]), await lastCall('answer'));
+  await receive({ type: 'running', value: false });
+  const themeNow = await page.evaluate(() => document.documentElement.dataset.theme || '');
+  for (const theme of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await shot(theme + '_8_quy_tac'); }
+  await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_8_quy_tac_hep'); await page.setViewportSize({ width: 420, height: 720 });
+  await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
+  await page.click('#rules-close');
+  check('đóng được mục Quy tắc', !(await page.isVisible('#rules')));
+
   // ---- kỹ năng
   await page.click('#drawer-open'); await page.waitForTimeout(300);
   await page.click('#skills-open');

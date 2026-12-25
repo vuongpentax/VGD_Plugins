@@ -28,6 +28,7 @@ module VGD
       INDIRECT = 'chạy code ghép từ chữ'
       MACHINE = 'xem thông tin máy'
       COMMENT = 'làm theo comment của người khác'
+      RULE = 'lưu quy tắc dùng cho mọi model'
 
       # Loại nào được nút "Cho phép hết lượt này". Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi
       REPEATABLE = [DRAW, SAVE, WRITE].freeze

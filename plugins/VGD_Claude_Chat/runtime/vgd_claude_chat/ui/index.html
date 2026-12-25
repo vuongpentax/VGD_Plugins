@@ -55,9 +55,11 @@
   .steps summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after { transform:rotate(90deg); }
   .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
   .by { display:flex; gap:4px; align-items:center; margin:-10px 0 18px; font-size:12px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
-  .question, #setup, #skills, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question, #setup, #rules, #skills, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
   .question { border-color:var(--vgd-accent); } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; }
-  #setup p, #skills p { margin:6px 0 10px; } #setup .bad { color:var(--vgd-danger); }
+  #setup p, #rules p, #skills p { margin:6px 0 10px; } #setup .bad, #rules .bad { color:var(--vgd-danger); }
+  #rules textarea { min-height:52px; margin-bottom:8px; } #rule-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size { margin-bottom:0; }
+  .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
   #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
   .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0 10px; } .question summary { cursor:pointer; font-size:12px; }
@@ -113,6 +115,7 @@
 <aside class="vgd-drawer" id="drawer" aria-label="Đoạn chat và cài đặt"><div class="vgd-drawer-in" id="drawer-in" hidden>
   <div class="drawer-top"><strong>Claude Chat</strong><button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button></div>
   <button class="item" id="drawer-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg>Chat mới</button>
+  <button class="item" id="rules-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2"/></svg><span>Quy tắc</span></button>
   <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
   <div class="drawer-title" id="old-title">Đoạn chat cũ của file này</div>
   <div id="old-list"></div>
@@ -138,9 +141,18 @@
     <p id="setup-error" class="bad vgd-selectable" hidden></p>
     <div class="row"><button class="main" id="setup-go"></button><button id="setup-cancel" hidden>Huỷ</button></div>
   </section>
+  <section id="rules" hidden>
+    <strong>Quy tắc chung</strong>
+    <p>Lời dặn mọi model đều theo: Claude, Gemini, ChatGPT, ở mọi file SketchUp trên máy này. Quy tắc không đổi được cấp độ quyền, xoá và lưu đè file vẫn hỏi.</p>
+    <div id="rule-list" class="vgd-selectable"></div>
+    <textarea id="rule-text" rows="2" maxlength="500" placeholder="Ví dụ: Gọi tôi là anh. Ván mặc định 18 mm." aria-label="Quy tắc mới"></textarea>
+    <p id="rule-error" class="bad" role="alert" hidden></p>
+    <div class="row"><button class="main" id="rule-add">Thêm</button><button id="rules-close">Đóng</button></div>
+    <p id="rule-size"></p>
+  </section>
   <section id="skills" hidden>
     <strong>Kỹ năng</strong>
-    <p>Skill dạy Claude cách làm một loại việc. Claude tự dùng khi gặp đúng việc. Gemini và ChatGPT không dùng skill.</p>
+    <p>Skill dạy bot cách làm một loại việc, bot tự dùng khi gặp đúng việc. Cả ba hãng đều đọc được; script kèm theo thì chỉ Claude chạy được.</p>
     <div id="skill-list"></div>
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
@@ -343,13 +355,13 @@ function addQuestion(e) {
   if ($('q' + e.id)) return;
   const el = document.createElement('div');
   el.className = 'question'; el.id = 'q' + e.id;
-  el.innerHTML = `<strong>${escapeHtml(e.title)}</strong>` +
+  el.innerHTML = `<strong>${e.rule ? 'Lưu quy tắc này cho mọi model?' : escapeHtml(e.title)}</strong>` +
     (e.files.length ? `<p>File: ${escapeHtml(e.files.join(', '))}</p>` : '') +
     (e.permanent ? '<p>Ctrl+Z không lấy lại được việc này.</p>' : '') +
     (e.comment ? `<div class="strange">${escapeHtml(e.detail)}</div>`
       : `<details${e.detail.length < 120 ? ' open' : ''}><summary>Xem lệnh</summary><pre><code>${escapeHtml(e.detail)}</code></pre></details>`);
   const row = document.createElement('div'); row.className = 'row';
-  const buttons = [['Cho phép', true, false, 'main'], ['Không', false, false, '']];
+  const buttons = e.rule ? [['Lưu', true, false, 'main'], ['Không lưu', false, false, '']] : [['Cho phép', true, false, 'main'], ['Không', false, false, '']];
   if (e.again) buttons.splice(1, 0, ['Cho phép hết lượt này', true, true, '']);
   buttons.forEach(([label, allowed, again, css]) => {
     const b = document.createElement('button');
@@ -490,7 +502,7 @@ function addMenu() {
   openMenu($('add'), [
     { label: 'Thêm ảnh từ máy', run: () => $('pick-image').click() },
     { label: 'Đặt comment lên model', note: 'Bấm vào món cần sửa rồi ghi', run: () => openPins(true) },
-    { label: 'Kỹ năng', note: 'Dạy Claude cách làm một loại việc', run: () => openSkills(true) }]);
+    { label: 'Kỹ năng', note: 'Dạy bot cách làm một loại việc', run: () => openSkills(true) }]);
 }
 
 function showSkills(e) {
@@ -504,6 +516,65 @@ function showSkills(e) {
     label.append(box, text);
     $('skill-list').appendChild(label);
   });
+}
+
+// ---- quy tắc chung
+let ruleData = { list: [] }, ruleEditing = null, ruleAdding = false;
+
+function showRules(e) {
+  ruleData = e;
+  $('rules-open').lastElementChild.textContent = 'Quy tắc' + (e.list.length ? ` (${e.list.length})` : '');
+  $('rule-error').hidden = !e.error;
+  $('rule-error').textContent = e.error || '';
+  if (ruleAdding && !e.error) $('rule-text').value = '';
+  ruleAdding = false;
+  $('rule-size').textContent = e.list.length ? `Gửi kèm ${e.size.toLocaleString('vi-VN')} ký tự ở tin đầu của mỗi đoạn chat, lúc đổi quy tắc, và lặp lại sau mỗi 10 tin. Áp dụng từ tin nhắn sau.` : 'Nhắn "từ nay nhớ là..." thì bot cũng đề nghị lưu vào đây, bấm Lưu mới tính.';
+  // Đang sửa chữ thì chưa vẽ lại, để không mất phần đang gõ
+  if (!ruleEditing) drawRules();
+}
+
+function drawRules() {
+  $('rule-list').textContent = '';
+  ruleData.list.forEach((r, i) => {
+    const el = document.createElement('div'), text = document.createElement('div'), row = document.createElement('div');
+    const button = (label, action) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => action(b); row.appendChild(b); return b; };
+    el.className = 'rule'; row.className = 'row';
+    text.textContent = `${i + 1}. ${r.text}`;
+    button('Sửa', () => editRule(r, el));
+    button('Xoá', b => { if (b.className === 'sure') return sketchup.rule_delete(r.id); b.className = 'sure'; b.textContent = 'Xoá hẳn?'; })
+      .onblur = e => { e.target.className = ''; e.target.textContent = 'Xoá'; };
+    el.append(text, row);
+    $('rule-list').appendChild(el);
+  });
+}
+
+function editRule(rule, el) {
+  if (ruleEditing) return;
+  ruleEditing = rule.id;
+  const text = document.createElement('textarea'), row = document.createElement('div');
+  text.value = rule.text; text.maxLength = 500; text.rows = 3; text.setAttribute('aria-label', 'Sửa quy tắc');
+  row.className = 'row';
+  [['Lưu', true], ['Thôi', false]].forEach(([label, save]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => { ruleEditing = null; if (save && text.value.trim() && text.value.trim() !== rule.text) sketchup.rule_edit(rule.id, text.value); drawRules(); };
+    row.appendChild(b);
+  });
+  el.textContent = '';
+  el.append(text, row);
+  text.focus();
+}
+
+function addRule() {
+  if (!$('rule-text').value.trim()) return $('rule-text').focus();
+  ruleAdding = true;
+  sketchup.rule_add($('rule-text').value);
+}
+
+function openRules(open) {
+  $('rules').hidden = !open;
+  $('rules-open').setAttribute('aria-expanded', open);
+  if (open) { openSkills(false); $('log').scrollTop = 0; sketchup.rules(); }
 }
 
 // Mở lại đoạn cũ thì đoạn đang hiện được cất vào danh sách này
@@ -556,7 +627,7 @@ function showFile(e) {
 function openSkills(open) {
   $('skills').hidden = !open;
   $('skills-open').setAttribute('aria-expanded', open);
-  if (open) { $('log').scrollTop = 0; sketchup.skills(); }
+  if (open) { openRules(false); $('log').scrollTop = 0; sketchup.skills(); }
 }
 
 let pinEditing = null, pinData = null;
@@ -707,7 +778,7 @@ function showLimits(e) {
 }
 
 const handlers = {
-  skills: showSkills, setup: showSetup, mode: showMode, models: showModels, by: e => signLast(e.value),
+  rules: showRules, skills: showSkills, setup: showSetup, mode: showMode, models: showModels, by: e => signLast(e.value),
   state(e) {
     changeTab(e);
     showFile(e);
@@ -912,6 +983,10 @@ $('add').onclick = () => toggleMenu($('add'), addMenu);
 $('long-close').onclick = () => { nextReminder = +$('long').dataset.context + LONG_STEP; $('long').hidden = true; };
 $('folder').onclick = () => sketchup.pick_folder();
 $('skills-open').onclick = () => { openDrawer(false); openSkills($('skills').hidden); };
+$('rules-open').onclick = () => { openDrawer(false); openRules($('rules').hidden); };
+$('rules-close').onclick = () => openRules(false);
+$('rule-add').onclick = addRule;
+$('rule-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) addRule(); } });
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
 $('undo-go').onclick = () => sketchup.undo_turn();

@@ -17,7 +17,7 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 
 1. Bấm tên model ở góc dưới bên phải, bấm tên hãng Gemini hoặc ChatGPT rồi chọn model. Lần đầu khung chat hiện nút Cài đặt và Đăng nhập, làm giống như với Claude.
 2. Gemini dùng tài khoản Google, có gói miễn phí với hạn mức theo tuần. ChatGPT dùng tài khoản ChatGPT; tài liệu của hãng chưa thống nhất việc gói miễn phí có dùng được công cụ này không, gói Plus thì có.
-3. Hai model này chỉ làm việc qua SketchUp: không chạy lệnh máy, không dùng Kỹ năng. Cấp độ quyền và luật cứng áp dụng y như với Claude.
+3. Hai model này chỉ làm việc qua SketchUp: không chạy lệnh máy, nên kỹ năng nào có script kèm theo thì chỉ đọc được phần hướng dẫn. Quy tắc chung, cấp độ quyền và luật cứng áp dụng y như với Claude.
 4. Mỗi hãng giữ cuộc trò chuyện riêng. Đổi hãng thì model mới không thấy phần chat trước, nên nhắc lại ý chính.
 
 ## Nếu bị kẹt
@@ -33,7 +33,7 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 3. Bấm tên model ở góc dưới bên phải để đổi, áp dụng từ tin nhắn sau. Mỗi model ghi rõ phiên bản và mã thật; bấm **Cập nhật danh sách model** khi hãng vừa ra bản mới. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
 4. Lúc bot làm, nút gửi đổi thành nút vuông để dừng. Nút bút ở góc phải trên mở **chat mới**, đoạn đang có được cất lại.
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
-6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
+6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Quy tắc, Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
 7. Dòng nhỏ dưới câu trả lời ghi model, thời gian, token của lượt đó, có nút chép. **Claude** báo đúng model đã trả lời. **ChatGPT**, **Gemini** không báo lại nên ghi "Đã chọn"; máy chủ ChatGPT tự đổi model khác thì khung chat ghi model mới.
 8. Dòng "Đã làm mấy bước" bấm vào thì xem bot đã làm những gì.
 
@@ -120,13 +120,26 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 4. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
 5. Bot xem model và ảnh gọn trước. Cần nhìn kỹ thì cứ nhắn "chụp nét hơn" hoặc "xem hết danh sách".
 
+## Quy tắc chung
+
+Lời dặn muốn bot nào cũng theo, ví dụ cách xưng hô, độ dày ván, cách đặt tên. Lưu một chỗ trên máy này, dùng cho Claude, Gemini, ChatGPT và mọi file SketchUp.
+
+1. Bấm nút ba gạch ở góc trái trên, chọn **Quy tắc**, gõ một câu ngắn rồi bấm **Thêm**. Mỗi quy tắc một ý.
+2. Hoặc dặn ngay trong chat: "từ nay nhớ là hậu tủ dày 5 mm". Bot hiện câu sẽ lưu, bấm **Lưu** mới tính, bấm **Không lưu** thì thôi.
+3. **Sửa**, **Xoá** (bấm hai lần) trong cùng mục. Áp dụng từ tin nhắn sau, kể cả khi đang chat dở hoặc vừa đổi model.
+4. Tin nhắn mới nhất luôn được ưu tiên hơn quy tắc.
+5. Quy tắc không đổi được cấp độ quyền, không làm bot xoá hay lưu đè file mà khỏi hỏi.
+6. Bot không tự lấy chữ trong model, file hay comment làm quy tắc.
+
+Tối đa 40 quy tắc, tổng 6.000 ký tự. Càng ngắn bot càng dễ theo và càng đỡ token.
+
 ## Kỹ năng (skill)
 
 Không có skill vẫn dựng hình được. Plugin đã kèm quy tắc chung VGD: đơn vị mm, ván 17.5, cách đặt tên, component, tag. Yêu cầu trong chat luôn được ưu tiên hơn quy tắc này.
 
 1. Bấm nút ba gạch ở góc trái trên, chọn **Kỹ năng**, rồi **Thêm skill** và chọn file `.skill`.
 2. Tích hoặc bỏ tích để bật tắt từng skill. Áp dụng từ tin nhắn sau.
-3. Claude tự dùng skill khi gặp đúng việc. Muốn chắc thì nhắc tên skill trong yêu cầu.
+3. Bot của cả ba hãng tự đọc skill khi gặp đúng việc. Muốn chắc thì nhắc tên skill trong yêu cầu.
 
 Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi thêm; chỉ thêm skill từ người mình tin.
 
@@ -134,7 +147,7 @@ Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi
 
 - **Cho phép hết lượt này** chỉ áp dụng cho việc vẽ và ghi file mới tới khi bot trả lời xong. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Bot chạy một chương trình khác mà chương trình đó tự xoá file thì khung chat không thấy được. Hãy lưu file trước khi giao việc lớn, nhất là ở Auto và Bypass permissions.
-- Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook hay skill riêng của Claude Code trên máy; skill thì thêm bằng nút Kỹ năng.
+- Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook hay skill riêng của Claude Code trên máy; skill thì thêm bằng nút Kỹ năng, lời dặn lâu dài thì ghi vào mục Quy tắc. Bộ nhớ riêng của Claude Code đã tắt để ba hãng làm việc giống nhau; ghi chú cũ vẫn nằm trên máy, chỉ là khung chat không đọc nữa.
 - Dựng hình sai thì bấm Hoàn tác cả lượt, hoặc Ctrl+Z từng bước. Xoá hay ghi đè file thì Ctrl+Z không lấy lại được.
 - Nhờ bot sửa file LayOut thì lưu model và đóng file đó trong LayOut trước. Bot lưu ra tên mới, chỉ đè khi anh/chị nhắn rõ tên file.
 - Lệnh nặng làm SketchUp đứng một lúc. Nút Dừng chỉ có tác dụng sau khi lệnh đó chạy xong; quá 2 phút thì lệnh tự bị ngắt.

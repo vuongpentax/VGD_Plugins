@@ -14,7 +14,7 @@ module VGD
     module Engines
       INSTALL = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ' \
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
-      SKETCHUP_TOOLS = %w[run_ruby build measure model_info screenshot user_image read_more read_pins reply_pin guide].freeze
+      SKETCHUP_TOOLS = %w[run_ruby build measure model_info screenshot user_image read_more read_pins reply_pin guide suggest_rule read_skill].freeze
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền)
       Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, keyword_init: true)
@@ -80,6 +80,11 @@ module VGD
         # Đầu vào gửi cho lệnh hỏi danh sách model, nếu cần
         def models_input
           nil
+        end
+
+        # Hãng tự nạp được kỹ năng (skill) không; không thì khung chat gửi danh sách và cho đọc qua read_skill
+        def own_skills?
+          false
         end
 
         # Hãng có báo lại model đã trả lời ở mỗi lượt không
@@ -154,6 +159,10 @@ module VGD
         end
 
         def reports_model?
+          true
+        end
+
+        def own_skills?
           true
         end
 
@@ -234,7 +243,8 @@ module VGD
         def permissions(server)
           hook = { 'type' => 'http', 'url' => server.hook_url, 'timeout' => 60, 'onFailure' => 'block',
                    'headers' => { 'Authorization' => "Bearer #{server.token}" } }
-          { 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] },
+          # Bộ nhớ riêng của Claude Code thì hãng khác không thấy, nên tắt, chỉ dùng mục Quy tắc chung (rules.rb)
+          { 'autoMemoryEnabled' => false, 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] },
             'hooks' => { 'PreToolUse' => [{ 'matcher' => (Gate::SHELLS + Gate::EDITORS).join('|'), 'hooks' => [hook] }] } }
         end
 

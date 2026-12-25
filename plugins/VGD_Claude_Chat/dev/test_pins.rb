@@ -682,7 +682,7 @@ module ClaudeChatPinsTest
     check 'số không có, câu trống thì báo', call(tools, 'reply_pin', 'so' => 7, 'tra_loi' => 'x').include?('Không có') && call(tools, 'reply_pin', 'so' => 1, 'tra_loi' => ' ').include?('Chưa có')
     30.times { |i| pins.reply(pins.all[0], "câu #{i}") }
     check 'không để comment phình mãi', pins.all[0]['replies'].size == 20 && pins.all[0]['replies'].last['text'] == 'câu 29'
-    names = tools.list.map { |t| t['name'] }
+    names = tools.list.map { |t| t['name'] } | ['read_skill']
     engines = File.read(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'engines.rb'), encoding: 'UTF-8')[/SKETCHUP_TOOLS = %w\[([^\]]+)/, 1].split
     check 'cả ba hãng đều có công cụ comment, không có công cụ đánh dấu xong', (names - ['approve']).sort == engines.sort && names.grep(/pin/).sort == %w[read_pins reply_pin]
   end

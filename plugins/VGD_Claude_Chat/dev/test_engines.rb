@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[version store win_process risk consent gate guard turn_undo query models meter limits solids builder voice skills engines tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[version store win_process rules risk consent gate guard turn_undo query models meter limits solids builder voice skills engines tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
@@ -82,6 +82,7 @@ module ClaudeChatEnginesTest
     check 'Claude: chỉ cấp Plan mới có công cụ nộp kế hoạch', !engine.command(request(mode: 'plan')).include?('ExitPlanMode') && command.include?('ExitPlanMode') && command.include?('Monitor')
     check 'Claude: không nạp cài đặt, hook, quyền riêng của người dùng', command.include?('--setting-sources "" ')
     settings = JSON.parse(File.read(File.join(@dir, 'quyen.json'), encoding: 'UTF-8'))
+    check 'Claude: tắt bộ nhớ riêng, để lời dặn chỉ nằm ở quy tắc chung', settings['autoMemoryEnabled'] == false
     check 'Claude: chỉ mở thêm thư mục skill, không tự cho phép việc gì', settings['permissions'].keys == ['additionalDirectories'] && settings['permissions'].values.flatten.size == 1
     hook = settings.dig('hooks', 'PreToolUse', 0)
     check 'Claude: lệnh máy và ghi file đều báo trước cho luật cứng, hook hỏng thì chặn',

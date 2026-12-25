@@ -9,13 +9,13 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - Menu: Extensions → VGD → VGD Claude Chat (VGD Claude Chat, Tải lại code). Toolbar: `VGD CLD`, một nút bật / tắt khung chat (icon `icon.svg`, bản gốc là `claude_chat` trong `shared/VGD_ICON_SYSTEM_PREVIEW.html`).
 - Phiên bản: `VERSION` trong `runtime/vgd_claude_chat/version.rb`, loader đọc từ đó; README ghi lại số này. Đóng gói cần có `RELEASE_NOTES_v<x.y.z>.md`.
 - SketchUp tối thiểu: 2022 (Ruby 2.7). Chỉ chạy trên Windows.
-- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_Claude_Chat` (`settings.json`, `chats/`, `skills/`, `skills_tat/`, `sao_luu/`, `run_<pid>/`). Trong model chỉ lưu comment ghim (bảng thuộc tính `Pins::TABLE`) và dấu của lượt chat (`TurnUndo::TABLE`).
+- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_Claude_Chat` (`settings.json`, `quy_tac.json`, `chats/`, `skills/`, `skills_tat/`, `sao_luu/`, `run_<pid>/`). Trong model chỉ lưu comment ghim (bảng thuộc tính `Pins::TABLE`) và dấu của lượt chat (`TurnUndo::TABLE`).
 
 ## Cấu trúc
 
 - `runtime/vgd_claude_chat/`:
   - `main.rb`: menu, toolbar, theo dõi đổi file, Tải lại code, danh sách file `CODE_FILES` (dùng chung cho lúc khởi động và lúc tải lại).
-  - `chat.rb`: nối giao diện với các phần dưới. `store.rb`: cài đặt và đoạn chat theo từng file `.skp`. `skills.rb`: gói kỹ năng cho Claude. `prompt.md`: hướng dẫn gửi kèm cho model.
+  - `chat.rb`: nối giao diện với các phần dưới. `store.rb`: cài đặt và đoạn chat theo từng file `.skp`. `skills.rb`: gói kỹ năng (Claude tự nạp, hãng khác đọc qua công cụ `read_skill`). `rules.rb`: quy tắc chung của người dùng cho cả ba hãng. `prompt.md`: hướng dẫn gửi kèm cho model.
   - `tab.rb`: một file đang mở và phần khung chat gắn với nó. Trong `chat.rb`, `@tab` là tab đang hiện, `@work` là tab của lượt đang chạy; code của một lượt phải dùng `@work` và `log_work`, không dùng `Sketchup.active_model`. Công cụ đụng model đi qua `Chat#when_here`.
   - `engines.rb`: mỗi hãng một lớp (Claude, Gemini, ChatGPT): tìm chương trình, lệnh cài, đăng nhập, dựng lệnh cho một lượt, đổi sự kiện về dạng chung. Thêm hãng mới chỉ sửa file này.
   - `turn.rb`: chạy một lượt hỏi đáp ngầm và đọc dần kết quả. `setup.rb`: cài và đăng nhập bằng nút bấm. `win_process.rb`: chạy chương trình không hiện cửa sổ, dừng cả cây tiến trình.
@@ -71,6 +71,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Chữ trong comment không bao giờ được đưa vào `Consent`, kể cả comment của chính người dùng. Không thêm công cụ cho bot đánh dấu xong hay sửa chữ comment.
 - Ghim lưu ở model, không gắn lên món (chép món sẽ nhân đôi). Không chắc món nào thì báo mất chỗ, không đoán (`Pins#search`).
 - `Sketchup::Overlay` chỉ có từ 2023: luôn kiểm `defined?`. Toạ độ màn hình trước SketchUp 2025 là điểm ảnh thật, xem `PinDrawing.scale`.
+- Quy tắc chung (`rules.rb`) gửi kèm tin nhắn, cùng một khối chữ cho mọi hãng, không đưa vào hướng dẫn hệ thống vì đổi giữa chừng sẽ làm hỏng phần đọc lại của cuộc trò chuyện. Chỉ người dùng thêm được: gõ trong mục Quy tắc, hoặc bấm Lưu dưới đề nghị `suggest_rule` (hỏi ở mọi cấp độ, `Risk::RULE` không được vào `REPEATABLE`). Chữ quy tắc không bao giờ vào `Consent`. Bot không được ghi vào `Store.root` bằng bất cứ đường nào.
+- Bộ nhớ riêng của Claude Code tắt bằng `autoMemoryEnabled` trong `quyen.json`: bật lại thì Claude nhớ những điều hai hãng kia không biết.
 - Hoàn tác cả lượt dừng theo dấu ghi trong model (`TurnUndo`), không theo số đếm: số đếm từ `ModelObserver` chỉ để báo người dùng. Công cụ mới có sửa model thì phải gọi `mark` trong chính thao tác của nó.
 - Bản sao lưu: không bao giờ ghi đè hay tự xoá.
 - Link bot viết chỉ mở qua `open_link` (chỉ nhận http, https), không để trang của khung chat tự chuyển địa chỉ.

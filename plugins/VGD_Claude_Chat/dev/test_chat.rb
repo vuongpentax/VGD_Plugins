@@ -113,7 +113,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder voice tools skills engines turn setup tab chat].each do |name|
+%w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder voice tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -245,6 +245,7 @@ module ClaudeChatChatTest
     voice
     account_limits
     real_models
+    shared_rules
     tabs
     tab_drafts
     tab_versions
@@ -645,6 +646,85 @@ module ClaudeChatChatTest
     dialog(chat).callbacks['login'].call(nil)
     check 'đăng nhập lại thì bỏ số cũ', shown.call['windows'].nil?
     chatgpt(chat, shown)
+  end
+
+  # Cùng một bộ quy tắc phải tới cả ba hãng, và chỉ gửi lại khi cần
+  def self.shared_rules
+    %w[openai google].each { |id| C::Store.save_setting(id, C::Store.settings['claude']) }
+    dialog = nil
+    chat = new_chat("#{@folder[0]}/quy_tac.skp")
+    dialog = dialog(chat)
+    shown = -> { events(chat, 'rules').last }
+    finish = {
+      'claude:' => [start('c1'), said('Ok'), DONE],
+      'openai:' => [{ 'type' => 'thread.started', 'thread_id' => 'o1' }, { 'type' => 'item.completed', 'item' => { 'type' => 'agent_message', 'text' => 'Ok' } }, { 'type' => 'turn.completed', 'usage' => {} }],
+      'google:gemini-helium-medium' => [{ 'event' => 'init', 'conversation_id' => 'g1' }, { 'event' => 'step_update', 'step_update' => { 'step_type' => 'agent_response', 'state' => 'DONE', 'text_delta' => 'Ok' } }, { 'event' => 'result', 'result' => { 'status' => 'SUCCESS' } }]
+    }
+    C::WinProcess.limits = {}
+    # Chữ thật mà hãng nhận; Gemini nhận trong JSON
+    ask = lambda do |choice, words = 'vẽ tủ', script = finish[choice]|
+      dialog.callbacks['pick_model'].call(nil, choice)
+      send_text(chat, words, script.dup)
+      sent = C::WinProcess.prompts.last
+      choice.start_with?('google') ? JSON.parse(sent)['message']['content'] : sent
+    end
+    part = ->(text) { text[%r{<quy_tac_nguoi_dung>.*?</quy_tac_nguoi_dung>}m] }
+    check 'chưa có quy tắc thì không gửi thêm chữ nào', finish.keys.none? { |c| ask[c].include?('quy_tac_nguoi_dung>') }
+    dialog.callbacks['rule_add'].call(nil, 'Gọi người dùng là anh')
+    dialog.callbacks['rule_add'].call(nil, 'Ván mặc định dày 18 mm')
+    check 'thêm quy tắc thì danh sách hiện ngay', shown.call['list'].map { |r| r['text'] } == ['Gọi người dùng là anh', 'Ván mặc định dày 18 mm'] && shown.call['size'].positive?
+    got = finish.keys.map { |c| part[ask[c]] }
+    check 'cả ba hãng nhận đúng cùng một bộ, ngay giữa đoạn chat đang có', got.uniq.size == 1 && got[0].include?("1. Gọi người dùng là anh\n2. Ván mặc định dày 18 mm"), got
+    check 'không hiện phần gửi kèm trong khung chat', log(chat).none? { |_, text| text.include?('quy_tac') }
+    check 'đã gửi rồi thì tin sau không gửi lại', finish.keys.none? { |c| part[ask[c]] }
+    dialog.callbacks['rule_edit'].call(nil, shown.call['list'][1]['id'], 'Ván mặc định dày 17')
+    check 'sửa quy tắc giữa chừng: tin kế tiếp của hãng nào cũng có bộ mới', finish.keys.map { |c| part[ask[c]].to_s.include?('2. Ván mặc định dày 17') }.all?
+    times = Array.new(C::Rules::EVERY + 1) { part[ask['claude:']] ? 1 : 0 }
+    check 'đoạn chat dài thì lâu lâu gửi lại một lần', times.sum == 1, times
+    ask['claude:', 'hỏng', [start('c1'), failed('hỏng')]]
+    check 'lượt hỏng thì lượt sau gửi lại cho chắc', part[ask['claude:']]
+    other = C::Rules.add('Trả lời thật ngắn')
+    check 'cửa sổ SketchUp khác thêm quy tắc thì cửa sổ này cũng theo', other && part[ask['openai:']].include?('3. Trả lời thật ngắn')
+    dialog.callbacks['rule_add'].call(nil, 'trả lời thật ngắn')
+    check 'trùng thì báo, không thêm', shown.call['error'].to_s.include?('Đã có') && shown.call['list'].size == 3
+    shown.call['list'].each { |r| dialog.callbacks['rule_delete'].call(nil, r['id']) }
+    check 'xoá hết thì báo cho hãng thôi theo, đúng một lần', finish.keys.map { |c| part[ask[c]].to_s.include?('bỏ hết quy tắc') }.all? && finish.keys.none? { |c| part[ask[c]] }
+    C::Rules.add('Gọi người dùng là anh')
+    dialog.callbacks['new_chat'].call(nil)
+    check 'chat mới thì có quy tắc ngay từ tin đầu', finish.keys.all? { |c| part[ask[c]] }
+    remember(chat, finish)
+    shared_skills(ask)
+  ensure
+    C::Rules.list.each { |r| C::Rules.delete(r['id']) }
+    dialog&.callbacks&.[]('pick_model')&.call(nil, 'claude:')
+  end
+
+  # Người dùng dặn trong chat: bot đề nghị, bấm Lưu mới tính
+  def self.remember(chat, finish)
+    dialog(chat).callbacks['pick_model'].call(nil, 'claude:')
+    send_text(chat, 'từ nay nhớ là hậu tủ 5 ly', [start('c1'), :wait] + [:wait] * 200, ticks: 1)
+    tools = chat.instance_variable_get(:@tools)
+    result = nil
+    tools.call('suggest_rule', 'noi_dung' => 'Hậu tủ dày 5 mm') { |r| result = r }
+    question = events(chat, 'question').last
+    check 'hiện đúng câu sẽ lưu, chưa bấm thì chưa lưu', question['rule'] && question['detail'] == 'Hậu tủ dày 5 mm' && !question['again'] && C::Rules.list.size == 1 && result.nil?, question
+    dialog(chat).callbacks['answer'].call(nil, question['id'], true, false)
+    check 'bấm Lưu thì vào bộ quy tắc, khung chat ghi lại', C::Rules.list.last['text'] == 'Hậu tủ dày 5 mm' && !result['isError'] && events(chat, 'rules').last['list'].size == 2 && log(chat).last == ['note', 'Đã lưu quy tắc: Hậu tủ dày 5 mm. Xem lại trong mục Quy tắc.'], log(chat).last
+    dialog(chat).callbacks['stop'].call(nil)
+    finish
+  end
+
+  def self.shared_skills(ask)
+    dir = File.join(C::Skills.folder(true), 'tu-bep')
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, 'SKILL.md'), "---\nname: tu-bep\ndescription: Vẽ tủ bếp\n---\nTủ dưới cao 810")
+    sent = %w[claude: openai: google:gemini-helium-medium].map { |c| ask[c].include?('- tu-bep: Vẽ tủ bếp') }
+    check 'kỹ năng đang bật: Gemini và ChatGPT được báo, Claude tự nạp nên không gửi trùng', sent == [false, true, true], sent
+    C::Rules.list.each { |r| C::Rules.delete(r['id']) }
+    text = ask['openai:']
+    check 'bỏ hết quy tắc mà kỹ năng còn bật: vẫn báo thôi theo quy tắc cũ', text.include?('bỏ hết quy tắc') && text.include?('- tu-bep')
+  ensure
+    FileUtils.rm_rf(dir)
   end
 
   # Tên model lấy từ công cụ của hãng, và model đã trả lời được ghi dưới câu trả lời

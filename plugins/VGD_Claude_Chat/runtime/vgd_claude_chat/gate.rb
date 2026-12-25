@@ -111,6 +111,8 @@ module VGD
 
       # Việc phải hỏi ở mọi cấp: [loại việc, các file], hoặc nil
       def hard_native(tool, input)
+        return [Risk::OVERWRITE, []] if own_data?(tool, input)
+
         if SHELLS.include?(tool)
           command = input['command'].to_s
           return unless touches_files?(command)
@@ -130,6 +132,7 @@ module VGD
       # Claude Code đã dừng lại để hỏi: cho luôn khi chính tin nhắn người dùng yêu cầu, còn lại hỏi
       def native(tool, input)
         file = native_file(input)
+        return Verdict.new(answer: :refuse, message: OWN_FILES) if EDITORS.include?(tool) && own_data?(tool, input)
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan? && EDITORS.include?(tool)
 
         hard = hard_native(tool, input)
@@ -138,6 +141,20 @@ module VGD
         return Verdict.new(answer: :run) if asked_by_user?(tool, input, file)
 
         Verdict.new(answer: :ask, kinds: [native_kind(tool)], files: file.empty? ? [] : [file])
+      end
+
+      OWN_FILES = 'Luật cứng: cài đặt, quy tắc, đoạn chat và bản sao lưu của khung chat chỉ người dùng được đụng vào. Muốn nhớ điều gì thì dùng suggest_rule.'
+
+      # Sửa vào thư mục của khung chat, nơi giữ công tắc quyền và các quy tắc. Lệnh máy chỉ đoán theo chữ, vì script của kỹ năng cũng nằm trong đó
+      def own_data?(tool, input)
+        root = real_path(Store.root)
+        if SHELLS.include?(tool)
+          command = input['command'].to_s
+          command =~ /#{Regexp.escape(File.basename(root))}/i ? command =~ SHELL_TOUCH || command =~ REDIRECT : false
+        elsif EDITORS.include?(tool)
+          real = real_path(full_path(native_file(input)))
+          real.start_with?("#{root}/") && !real.start_with?("#{real_path(Store.run_dir)}/")
+        end
       end
 
       def native_file(input)

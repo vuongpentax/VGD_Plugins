@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Quy tắc chung cho mọi model (beta.12):
+- Mục Quy tắc trong ngăn bên trái: viết, sửa, xoá lời dặn. Claude, Gemini, ChatGPT nhận đúng cùng một bộ, ở mọi file; đổi model hay sửa quy tắc giữa chừng thì tin nhắn sau theo ngay.
+- Dặn "từ nay nhớ là..." trong chat thì bot đề nghị câu sẽ lưu, bấm Lưu mới tính. Quy tắc không đổi được cấp độ quyền và luật cứng về xoá, lưu đè.
+- Gemini và ChatGPT đọc được kỹ năng đang bật, trước đây chỉ Claude.
+- Tắt bộ nhớ riêng của Claude Code trong khung chat để ba hãng làm việc giống nhau. Ghi chú cũ vẫn còn trên máy.
+- Bot không ghi được vào thư mục cài đặt, quy tắc, đoạn chat của khung chat.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Giao diện mới và tên model (beta.11):
 - Khung chat sắp xếp theo app Claude trên máy tính, giữ màu và chữ VGD: ngăn bên trái có đoạn chat cũ và kỹ năng, ô nhắn bo tròn cao dần theo chữ, bảng chọn model và cấp độ quyền có lời giải thích.
 - Model hiện đúng phiên bản, ví dụ Opus 5.6 thay cho Opus hay Mặc định. Danh sách hỏi từ công cụ của từng hãng, không tốn token.

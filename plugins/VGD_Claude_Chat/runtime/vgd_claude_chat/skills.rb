@@ -37,8 +37,34 @@ module VGD
         end.compact.sort_by { |s| s['name'] }
       end
 
+      def self.on
+        list.select { |s| s['on'] }
+      end
+
       def self.any_on?
-        list.any? { |s| s['on'] }
+        on.any?
+      end
+
+      READ_LIMIT = 200_000
+
+      # Nội dung một file trong kỹ năng đang bật, cho hãng không tự nạp kỹ năng. nil là không có, hoặc không phải file chữ
+      def self.read(name, file = '')
+        return unless on.any? { |s| s['name'] == name }
+
+        dir = File.realpath(File.join(folder(true), name))
+        target = File.realpath(File.expand_path(file.to_s.empty? ? 'SKILL.md' : file.to_s, dir))
+        return unless target.start_with?("#{dir}/") && File.file?(target) && File.size(target) <= READ_LIMIT
+
+        text = File.read(target, encoding: 'BOM|UTF-8')
+        text if text.valid_encoding? && !text.include?("\0")
+      rescue SystemCallError
+        nil
+      end
+
+      # Các file khác đi kèm trong kỹ năng
+      def self.files(name)
+        dir = File.join(folder(true), name)
+        Dir.glob('**/*', base: dir).select { |f| File.file?(File.join(dir, f)) && f != 'SKILL.md' }.sort
       end
 
       def self.toggle(name, on)
