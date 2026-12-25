@@ -14,8 +14,8 @@ module VGD
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
       SKETCHUP_TOOLS = %w[run_ruby model_info screenshot user_image read_more].freeze
 
-      # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server
-      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, keyword_init: true)
+      # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền)
+      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, keyword_init: true)
 
       class Base
         def env_text(name)
@@ -79,9 +79,9 @@ module VGD
       end
 
       class Claude < Base
-        # Năm công cụ cuối khung chat không dùng tới, nhưng mô tả của chúng dài và phải gửi kèm mỗi lượt
+        # Khung chat không dùng tới các công cụ này, mà mô tả của chúng dài và phải gửi kèm mỗi lượt. Monitor chạy được lệnh máy
         BLOCKED = %w[AskUserQuestion EnterPlanMode ExitPlanMode EnterWorktree ExitWorktree CronCreate
-                     Agent Workflow ScheduleWakeup ReportFindings ListAgents].freeze
+                     Agent Workflow ScheduleWakeup ReportFindings ListAgents Monitor].freeze
 
         def id; 'claude'; end
         def label; 'Claude'; end
@@ -112,13 +112,17 @@ module VGD
         def command(request)
           tools = SKETCHUP_TOOLS.map { |t| "mcp__sketchup__#{t}" } + %w[Skill]
           config = write(request, 'mcp.json', JSON.generate(mcp_config(request.server)))
-          settings = write(request, 'quyen.json', JSON.generate(permissions))
+          settings = write(request, 'quyen.json', JSON.generate(permissions(request.server)))
+          mode = request.mode || Gate::DEFAULT
+          # Ở cấp Plan, Claude nộp kế hoạch bằng ExitPlanMode; khung chat nhận qua approve
+          blocked = mode == 'plan' ? BLOCKED - ['ExitPlanMode'] : BLOCKED
           args = ['-p', '--output-format stream-json', '--verbose', '--include-partial-messages',
                   "--mcp-config #{quote(config)}", '--strict-mcp-config',
                   "--append-system-prompt-file #{quote(File.join(__dir__, 'prompt.md'))}",
-                  "--allowedTools #{tools.join(',')}", "--disallowedTools #{BLOCKED.join(',')}",
-                  "--settings #{quote(settings)}",
-                  '--permission-mode default', '--permission-prompt-tool mcp__sketchup__approve']
+                  "--allowedTools #{tools.join(',')}", "--disallowedTools #{blocked.join(',')}",
+                  # Không nạp cài đặt, hook, quyền và CLAUDE.md riêng của người dùng; đăng nhập không nằm trong đó
+                  "--settings #{quote(settings)}", '--setting-sources ""',
+                  "--permission-mode #{mode}", '--permission-prompt-tool mcp__sketchup__approve']
           args << "--plugin-dir #{quote(Skills.plugin_dir)}" if Skills.any_on?
           args << "--model #{valid_model(request)}" if valid_model(request)
           args << "--resume #{valid_session(request)}" if valid_session(request)
@@ -163,10 +167,13 @@ module VGD
           event['result'].to_s.empty? ? Array(event['errors']).join("\n") : event['result'].to_s
         end
 
-        # Chế độ thường: đọc và xem trong thư mục dự án thì không hỏi, còn lại hỏi qua công cụ approve.
-        # approve tự cho ghi file thường trong thư mục dự án (tools.rb). Không dùng acceptEdits, vì chế độ đó cho xoá file không hỏi.
-        def permissions
-          { 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] } }
+        # Cấp độ quyền là của chính Claude Code. Hook báo trước mọi lần chạy lệnh và ghi file về khung chat, để luật cứng
+        # về xoá, ghi đè (gate.rb) có hiệu lực ở mọi cấp, kể cả Accept edits, Auto và Bypass. Hook hỏng thì việc đó bị chặn.
+        def permissions(server)
+          hook = { 'type' => 'http', 'url' => server.hook_url, 'timeout' => 60, 'onFailure' => 'block',
+                   'headers' => { 'Authorization' => "Bearer #{server.token}" } }
+          { 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] },
+            'hooks' => { 'PreToolUse' => [{ 'matcher' => (Gate::SHELLS + Gate::EDITORS).join('|'), 'hooks' => [hook] }] } }
         end
 
         # Số token đã gửi trong một yêu cầu: phần mới, phần vừa ghi nhớ đệm, phần đọc lại từ bộ nhớ đệm
@@ -252,9 +259,12 @@ module VGD
           { 'mcpServers' => { 'sketchup' => { 'serverUrl' => server.url, 'headers' => { 'Authorization' => "Bearer #{server.token}" } } } }
         end
 
-        # Chỉ được dùng công cụ SketchUp, không chạy lệnh trên máy
+        # Chỉ được dùng công cụ SketchUp, nên cấp độ quyền và luật cứng do cổng chung ở run_ruby giữ.
+        # Công cụ ghi file, chạy lệnh, tải file có sẵn của agy đều bị cấm; strict để agy không tự chuyển sang chế độ tự duyệt.
         def permissions
-          { 'permissions' => { 'allow' => SKETCHUP_TOOLS.map { |t| "mcp(sketchup/#{t})" }, 'deny' => ['command(*)'] } }
+          { 'toolPermission' => 'strict', 'allowNonWorkspaceAccess' => false,
+            'permissions' => { 'allow' => SKETCHUP_TOOLS.map { |t| "mcp(sketchup/#{t})" },
+                               'deny' => %w[command unsandboxed write_file execute_url download_url].map { |a| "#{a}(*)" } } }
         end
 
         def step(info)
@@ -287,6 +297,8 @@ module VGD
       # ChatGPT qua Codex CLI, đăng nhập bằng tài khoản ChatGPT
       class OpenAI < Base
         TOKEN_NAME = 'VGD_CHAT_TOKEN'
+        # Tắt chạy lệnh máy, ứng dụng nối sẵn, plugin và hook riêng, để chỉ còn đường qua công cụ SketchUp
+        OFF = %w[shell_tool unified_exec apps plugins hooks].freeze
 
         def id; 'openai'; end
         def label; 'ChatGPT'; end
@@ -305,12 +317,13 @@ module VGD
           { TOKEN_NAME => request.server.token }
         end
 
-        # Chỉ được đọc trên máy, và chỉ nối với đúng cửa sổ SketchUp này
+        # Chỉ được đọc trên máy, và chỉ nối với đúng cửa sổ SketchUp này. Cấp độ quyền và luật cứng do cổng chung ở run_ruby giữ
         def command(request)
           names = SKETCHUP_TOOLS.map { |t| "'#{t}'" }.join(',')
           config = { 'url' => "'#{request.server.url}'", 'bearer_token_env_var' => "'#{TOKEN_NAME}'", 'tool_timeout_sec' => 3600,
                      'default_tools_approval_mode' => "'approve'", 'enabled_tools' => "[#{names}]" }
-          args = ['exec', '--json', '--sandbox read-only', '--skip-git-repo-check', '--ignore-user-config']
+          args = ['exec', '--json', '--sandbox read-only', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules']
+          args += OFF.map { |name| "-c features.#{name}=false" }
           args += config.map { |key, value| %(-c "mcp_servers.sketchup.#{key}=#{value}") }
           args << "resume #{valid_session(request)}" if valid_session(request)
           args << '-'

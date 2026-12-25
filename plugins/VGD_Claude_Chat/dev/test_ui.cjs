@@ -1,4 +1,4 @@
-// Test giao diện VGD Claude Chat (ui/index.html): theme chung, thanh cuộn, ô tick, gửi tin, token, hỏi cho phép, cài đặt.
+// Test giao diện VGD Claude Chat (ui/index.html): theme chung, thanh cuộn, ô tick, gửi tin, tin nháp, cấp độ quyền, token, hỏi cho phép, cài đặt.
 // Chạy: node dev/test_ui.cjs (từ plugins/VGD_Claude_Chat). Đặt VGD_PLAYWRIGHT_MODULE nếu Playwright không cài local.
 // Chỉ kiểm hành vi của trang bằng Chromium, không thay cho thử trong SketchUp thật.
 const fs = require('fs');
@@ -62,6 +62,44 @@ const check = (name, ok, detail) => {
   check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', []]), await lastCall('send'));
   await receive({ type: 'message', role: 'assistant', text: '<img src=x onerror="window.hong=1"> **đậm**' });
   check('chữ từ model không thành thẻ HTML', await page.evaluate(() => !document.querySelector('#messages img') && !window.hong));
+
+  // ---- đang đọc phần trên thì không bị giật xuống
+  const scroll = () => page.evaluate(() => { const l = document.getElementById('log'); return [l.scrollTop, l.scrollHeight - l.clientHeight - l.scrollTop]; });
+  check('chữ mới thì tự cuộn xuống khi đang ở cuối', (await scroll())[1] < 5, await scroll());
+  await page.evaluate(() => { document.getElementById('log').scrollTop = 100; });
+  await receive({ type: 'delta', text: 'đang viết' });
+  await receive({ type: 'message', role: 'assistant', text: 'Viết xong' });
+  check('đang kéo lên đọc thì giữ nguyên chỗ', (await scroll())[0] === 100, await scroll());
+  await receive({ type: 'message', role: 'user', text: 'câu mới' });
+  check('mình gửi tin thì về cuối', (await scroll())[1] < 5, await scroll());
+
+  // ---- tin nháp
+  await page.fill('#text', 'đang gõ dở');
+  await page.waitForTimeout(350);
+  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', []]), await lastCall('draft'));
+  await page.fill('#text', '');
+
+  // ---- cấp độ quyền
+  const modes = [['default', 'Manual', 'Hỏi trước.'], ['acceptEdits', 'Accept edits', 'Tự sửa.'], ['plan', 'Plan', 'Chỉ xem.'], ['auto', 'Auto', 'Tự làm.'], ['bypassPermissions', 'Bypass permissions', 'Không hỏi.']];
+  await receive({ type: 'mode', value: 'acceptEdits', modes, planned: false });
+  check('đủ năm cấp, đúng thứ tự', (await page.locator('#mode option').allTextContents()).join() === modes.map(m => m[1]).join());
+  check('hiện cấp đang dùng và lời giải thích', (await page.inputValue('#mode')) === 'acceptEdits' && (await page.textContent('#mode-note')).startsWith('Tự sửa.'));
+  await page.selectOption('#mode', 'plan');
+  check('chọn cấp khác thì báo cho plugin', JSON.stringify(await lastCall('pick_mode')) === JSON.stringify(['pick_mode', 'plan']));
+  await receive({ type: 'mode', value: 'bypassPermissions', modes, planned: false });
+  check('Bypass có chữ cảnh báo', await page.evaluate(() => document.getElementById('mode-note').classList.contains('risky')));
+  await page.setViewportSize({ width: 340, height: 640 });
+  check('khung hẹp vẫn đủ ô chọn và nút, không tràn', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('send').getBoundingClientRect().right <= innerWidth));
+  await page.setViewportSize({ width: 420, height: 720 });
+  await page.keyboard.press('Control+Shift+M');
+  check('Ctrl+Shift+M tới ô chọn cấp', await page.evaluate(() => document.activeElement.id === 'mode'));
+  check('chưa có kế hoạch thì không hiện nút làm luôn', !(await page.isVisible('#plan')));
+  await receive({ type: 'mode', value: 'plan', modes, planned: true });
+  await page.click('#plan button:text-is("Làm, hỏi từng bước (Manual)")');
+  check('bấm làm theo kế hoạch', JSON.stringify(await lastCall('go')) === JSON.stringify(['go', 'default']) && !(await page.isVisible('#plan')));
+  await receive({ type: 'running', value: true });
+  check('đang chạy thì khoá ô chọn cấp', await page.isDisabled('#mode'));
+  await receive({ type: 'running', value: false });
 
   // ---- token và nhắc mở chat mới
   const usage = value => receive({ type: 'usage', value });
@@ -135,8 +173,12 @@ const check = (name, ok, detail) => {
   check('chưa cài thì khóa ô nhập', await page.isDisabled('#text'));
   await page.click('#setup-go');
   check('bấm Cài đặt gửi install', (await lastCall('install')) !== null);
+  await receive({ type: 'setup', state: 'installing', busy: true, name: 'Claude', site: 'claude.ai' });
+  check('đang cài thì khoá ô chọn model', await page.isDisabled('#model'));
   await receive({ type: 'setup', state: 'ready', name: 'Claude', site: 'claude.ai' });
-  check('cài và đăng nhập xong thì ẩn hướng dẫn, mở ô nhập', !(await page.isVisible('#setup')) && !(await page.isDisabled('#text')));
+  check('cài và đăng nhập xong thì ẩn hướng dẫn, mở ô nhập', !(await page.isVisible('#setup')) && !(await page.isDisabled('#text')) && !(await page.isDisabled('#model')));
+  await receive({ ...empty, old: [], draft: { text: 'tin nháp', images: [] } });
+  check('mở lại khung thì tin nháp hiện lại', (await page.inputValue('#text')) === 'tin nháp');
 
   check('không có lỗi JavaScript', errors.length === 0, errors);
   await browser.close();

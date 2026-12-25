@@ -173,6 +173,7 @@ module ReloadBox
     check 'khung chat được tạo mới từ mã mới', !ClaudeChat.chat.equal?(first)
     check 'không thêm menu, toolbar, bộ theo dõi', FAKE.values_at(:menus, :bars).map(&:size) + [FAKE[:observers]] == before
 
+    check 'tải lại nạp đủ mọi file mã', Dir.children(code).grep(/\.rb\z/).map { |f| f[0..-4] }.sort == (ClaudeChat::CODE_FILES + ['main']).sort
     first = ClaudeChat.chat
     message = edit(File.join(code, 'chat.rb')) { |t| "#{t}\nend end" }
     check 'sai cú pháp thì giữ bản đang chạy', message.start_with?('Tải lại thất bại:') && message.end_with?('Bản đang chạy được giữ nguyên.')

@@ -30,6 +30,11 @@ module VGD
         "http://127.0.0.1:#{@port}/mcp"
       end
 
+      # Chỗ Claude Code báo trước mỗi lần chạy lệnh hoặc ghi file
+      def hook_url
+        "http://127.0.0.1:#{@port}/hook"
+      end
+
       def tick
         accept_clients
         @clients.dup.each { |client| read_client(client) }
@@ -102,14 +107,15 @@ module VGD
         length = headers['content-length'].to_i
         return if body.bytesize < length
 
-        [lines[0].split(' ')[0], headers, body[0, length].force_encoding('UTF-8')]
+        [*lines[0].split(' ').first(2), headers, body[0, length].force_encoding('UTF-8')]
       end
 
-      def handle_request(socket, verb, headers, body)
+      def handle_request(socket, verb, path, headers, body)
         return respond(socket, 403) unless headers['authorization'] == "Bearer #{@token}"
         return respond(socket, 405) unless verb == 'POST'
 
         message = JSON.parse(body)
+        return respond(socket, 200, JSON.generate(@tools.check(message))) if path == '/hook'
         return respond(socket, 202) unless message['id']
 
         handle_message(socket, message)

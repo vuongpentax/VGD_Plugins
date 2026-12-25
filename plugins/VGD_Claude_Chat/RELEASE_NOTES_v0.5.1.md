@@ -2,11 +2,28 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Cấp độ quyền và luật cứng (beta.5):
+- Ô chọn năm cấp độ như app Claude: Manual, Accept edits (mặc định), Plan, Auto, Bypass permissions. Dùng chung cho Claude, Gemini và ChatGPT, nhớ theo thư mục dự án.
+- Cấp nào cũng giữ: bot tự ý xoá, đổi tên, ghi đè file hoặc lưu model thì hỏi, có tên file đầy đủ. Tin nhắn nói rõ tên file thì làm đúng file đó, không hỏi lại.
+- Chặn ngay lúc lệnh chạy, theo đường dẫn thật, nên viết vòng vèo cũng không né được.
+- Plan: bot chỉ xem và viết kế hoạch, bấm nút mới làm.
+- Gemini và ChatGPT chỉ còn đường qua công cụ SketchUp. ChatGPT không tự chạy lệnh đọc file trên máy nữa.
+- Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook, skill riêng của Claude Code trên máy.
+
+Sửa thêm (beta.5):
+- Lệnh chạy quá 2 phút tự ngắt, không làm SketchUp đứng mãi.
+- Hàm và hằng số bot đặt ra không lẫn vào SketchUp và plugin khác.
+- Hai cửa sổ mở cùng một file không ghi đè đoạn chat của nhau. Mất điện lúc đang ghi không làm hỏng đoạn chat.
+- Đang kéo lên đọc phần trên thì không bị giật xuống. Đóng khung rồi mở lại vẫn còn tin và ảnh đang soạn.
+- Đóng khung lúc bot đang chờ trả lời, hoặc lúc bot làm xong, thì nhắc ở thanh trạng thái.
+- Đang cài hoặc đăng nhập thì không đổi được hãng, khỏi bị cắt ngang.
+- Dọn thư mục tạm sót lại khi SketchUp bị tắt ngang. Ảnh JPG, WebP, GIF dán vào được gửi đúng loại.
+- Từ bản cũ hơn lên thì phải đóng và mở lại SketchUp, Tải lại code không đủ.
+
 An toàn file và model:
 - Claude hỏi trước khi xoá, đổi tên, chép file, kể cả trong thư mục dự án. Trước đây việc này không hỏi.
-- Hỏi trước khi lưu, lưu bản sao, xuất file từ SketchUp và LayOut, và trước khi ghi đè .skp, .layout, .dwg, .dxf, .pdf.
 - Claude hỏi trước khi đọc file ngoài thư mục dự án.
-- Câu hỏi nói bằng lời việc bot muốn làm và tên file. Với việc lưu, xuất và ghi file có thêm nút "Cho phép hết lượt này". Xoá file và chạy chương trình thì lần nào cũng hỏi.
+- Câu hỏi nói bằng lời việc bot muốn làm và tên file. Với việc vẽ và ghi file mới có thêm nút "Cho phép hết lượt này".
 - Tên tag, chú thích hay việc chỉ đọc file không còn bị hỏi nhầm.
 - Lệnh lỗi giữa chừng thì phần vẽ dở được huỷ.
 

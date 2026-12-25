@@ -1,0 +1,295 @@
+# encoding: UTF-8
+# Kiểm tra cấp độ quyền và luật cứng khi lưu, xoá: đọc yêu cầu của người dùng, năm cấp độ, chặn lúc chạy.
+#   ruby dev/test_gate.rb           (chạy từ plugins/VGD_Claude_Chat, ngoài SketchUp vì dùng SketchUp giả)
+# File bị xoá, ghi đè trong test là file thật trong thư mục tạm.
+require 'json'
+require 'tmpdir'
+require 'fileutils'
+require 'pathname'
+require 'tempfile'
+require 'open3'
+abort 'Test này dùng SketchUp giả, chỉ chạy ngoài SketchUp.' if defined?(Sketchup)
+Encoding.default_external = 'UTF-8'
+BOX = File.realpath(Dir.mktmpdir('vgd_gate')).tr('\\', '/')
+ENV['LOCALAPPDATA'] = "#{BOX}/local"
+ENV['USERPROFILE'] = "#{BOX}/nguoi_dung"
+ENV['TEMP'] = ENV['TMP'] = ENV['TMPDIR'] = "#{BOX}/tam_windows"
+
+module Sketchup
+  class Model
+    attr_accessor :path, :modified, :saved
+
+    def initialize(path)
+      @path = path
+      @saved = []
+    end
+
+    def modified?
+      @modified == true
+    end
+
+    def save(path = @path, *)
+      File.write(path, 'mới')
+      @saved << path
+      true
+    end
+
+    def export(path, _options = {})
+      File.write(path, 'xuất')
+      true
+    end
+
+    def close(_ignore = false)
+      @saved << :close
+    end
+
+    def active_view
+      View.new
+    end
+
+    %i[start_operation commit_operation abort_operation].each { |name| define_method(name) { |*_| true } }
+  end
+
+  class View
+    def write_image(target, *_)
+      File.write(target.is_a?(Hash) ? target[:filename] : target, 'ảnh')
+    end
+  end
+
+  class << self
+    attr_accessor :active_model, :opened
+
+    def open_file(path)
+      (@opened ||= []) << path
+    end
+  end
+end
+
+%w[store risk consent gate guard ruby_runner tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+
+module ClaudeChatGateTest
+  C = VGD::ClaudeChat
+  R = C::Risk
+  HOME = "#{BOX}/du an"
+  ORIGINALS = [[File, :delete], [File, :rename], [File, :open], [File, :new], [File, :write], [IO, :binwrite], [Dir, :rmdir], [Kernel, :system], [Process, :spawn], [IO, :popen]]
+              .map { |place, name| [place, name, place.method(name).unbind] }
+  @fails = []
+
+  def self.check(name, ok, detail = nil)
+    puts "#{ok ? 'OK  ' : 'FAIL'} #{name}#{" #{detail.inspect}" unless ok || detail.nil?}"
+    @fails << name unless ok
+  end
+
+  def self.reset_files
+    FileUtils.rm_rf(HOME)
+    FileUtils.mkdir_p(["#{HOME}/con", "#{HOME}/tam", "#{BOX}/ngoai", ENV['TEMP'], "#{ENV['USERPROFILE']}/Documents"])
+    %w[a.txt b.txt nhà.skp con/a.txt tam/1.txt tam/2.txt].each { |f| File.write("#{HOME}/#{f}", 'cũ') }
+    File.write("#{BOX}/ngoai/x.txt", 'cũ')
+    Sketchup.active_model = Sketchup::Model.new("#{HOME}/nhà.skp")
+  end
+
+  # Chạy một lệnh Ruby như bot gọi. Trả về [chữ, có lỗi không, các câu hỏi]
+  def self.bot(code, mode: 'acceptEdits', said: 'vẽ tủ', allow: false, xoa: [], ghi_de: [], keep: false)
+    reset_files unless keep
+    @asked = []
+    tools = C::Tools.new { |kinds, files, _detail, &done| @asked << [kinds, files]; done.call(allow) }
+    @notes = []
+    tools.gate = @gate = C::Gate.new(mode: mode, folder: HOME, text: said) { |action, file| @notes << [action, File.basename(file)] }
+    result = nil
+    tools.call('run_ruby', { 'code' => code, 'xoa' => xoa, 'ghi_de' => ghi_de }) { |r| result = r }
+    [result['content'][0]['text'], result['isError'], @asked.map(&:first)]
+  end
+
+  def self.file(name)
+    path = name.start_with?('/') || name =~ /\A[A-Z]:/i ? name : "#{HOME}/#{name}"
+    File.file?(path) ? File.read(path, encoding: 'UTF-8') : nil
+  end
+
+  def self.run
+    reset_files
+    consent
+    levels
+    hard_rules
+    detours
+    honest
+    native_tools
+    @fails
+  ensure
+    FileUtils.rm_rf(BOX)
+  end
+
+  def self.consent
+    yes = [['xoá a.txt', :delete, 'a.txt'], ['Xóa file a.txt giúp anh nghe', :delete, 'a.txt'], ['em xoá file a.txt với b.txt nhé', :delete, 'b.txt'], ['xoá a.txt, b.txt', :delete, 'b.txt'],
+           ['xoá con\a.txt', :delete, 'con/a.txt'], ['xoá "a.txt"', :delete, 'a.txt'], ["xoá #{HOME}/a.txt", :delete, 'a.txt'], ['XOÁ A.TXT', :delete, 'a.txt'], ['xoá a.txt. Giữ b.txt', :delete, 'a.txt'],
+           ['lưu đè lên nhà.skp', :overwrite, 'nhà.skp'], ['đổi tên a.txt thành c.txt', :rename, 'a.txt'], ['xoá thư mục tam', :delete, 'tam'], ['vẽ tủ xong xoá a.txt', :delete, 'a.txt']]
+    no = [['đừng xoá a.txt', 'a.txt'], ['xoá a.txt được không?', 'a.txt'], ['nếu thừa thì xoá a.txt', 'a.txt'], ['mở a.txt', 'a.txt'], ['xoá hết chữ trong a.txt', 'a.txt'], ['xoá a.txt, mở b.txt', 'b.txt'],
+          ['xoá a.txt', 'con/a.txt'], ['trong file có ghi "xoá a.txt"', 'a.txt'], ['ghi chú nói xoá a.txt', 'a.txt'], ['> xoá a.txt', 'a.txt'], ['xoá aa.txt', 'a.txt'], ['xoá a.txt.bak', 'a.txt'],
+          ['xoá mấy file txt', 'a.txt'], ['xoá a.txt. Giữ b.txt', 'b.txt'], ['đổi tên a.txt thành c.txt', 'a.txt'], ['xoá /khac/a.txt', 'a.txt'], ['dọn dẹp thư mục đi', 'a.txt'], ['', 'a.txt']]
+    covers = ->(said, action, name) { C::Consent.new(said).covers?(action, "#{HOME}/#{name}", [HOME]) }
+    wrong = yes.reject { |said, action, name| covers[said, action, name] }
+    check 'nhắn rõ tên file thì hiểu là đã yêu cầu', wrong.empty?, wrong
+    wrong = no.select { |said, name| covers[said, :delete, name] }
+    check 'câu hỏi, câu phủ định, câu trích, nói chung chung thì coi như chưa yêu cầu', wrong.empty?, wrong
+    check 'nhắn lưu file mà không nói đè thì không được đè file khác', !covers['lưu b.txt', :overwrite, 'b.txt']
+    save = ->(said) { C::Consent.new(said).save_model?('nhà.skp') }
+    wrong = ['lưu', 'lưu lại đi em', 'vẽ tủ rồi lưu file nghe', 'lưu nhà.skp'].reject(&save) + ['lưu thành nhà2.skp', 'đừng lưu', 'lưu ảnh ra png', 'chưa lưu', 'có chỗ lưu trữ'].select(&save)
+    check 'hiểu đúng câu nhắn lưu model', wrong.empty?, wrong
+  end
+
+  READ = 'Sketchup.active_model.path'
+  DRAW = 'm = Sketchup.active_model; m.start_operation("Vẽ", true); m.commit_operation; 5'
+
+  def self.levels
+    check 'tên và thứ tự các cấp như app Claude', C::Gate::MODES.map { |m| m[1] } == ['Manual', 'Accept edits', 'Plan', 'Auto', 'Bypass permissions']
+    asked = ->(code, mode) { bot(code, mode: mode)[2].flatten }
+    all = C::Gate::MODES.map(&:first)
+    check 'xem model thì cấp nào cũng không hỏi', all.all? { |m| asked[READ, m] == [] && bot(READ, mode: m)[0].end_with?('nhà.skp') }
+    check 'Manual hỏi trước khi sửa model', asked[DRAW, 'default'] == [R::DRAW]
+    check 'Accept edits, Auto, Bypass tự sửa model', %w[acceptEdits auto bypassPermissions].all? { |m| asked[DRAW, m] == [] && bot(DRAW, mode: m)[0] == '5' }
+    said, failed, questions = bot(DRAW, mode: 'plan')
+    check 'Plan không sửa model, không hỏi, nói rõ cho bot', failed && questions.empty? && said.include?('cấp Plan')
+    new_file = "File.write('#{HOME}/moi.txt', 'x')"
+    check 'Plan không ghi file', bot(new_file, mode: 'plan')[1] && file('moi.txt').nil?
+    check 'Accept edits tự ghi file mới trong dự án', asked[new_file, 'acceptEdits'] == [] && file('moi.txt') == 'x'
+    outside = "File.write('#{BOX}/ngoai/moi.txt', 'x')"
+    said, failed, = bot(outside)
+    check 'Accept edits: ghi ra ngoài dự án thì phải khai để hỏi', failed && said.include?('ghi_de') && file("#{BOX}/ngoai/moi.txt").nil?
+    check 'khai rồi thì hỏi', bot(outside, ghi_de: ["#{BOX}/ngoai/moi.txt"])[2] == [[R::OUTSIDE]]
+    check 'Auto ghi file mới ở đâu cũng được', !bot(outside, mode: 'auto')[1] && file("#{BOX}/ngoai/moi.txt") == 'x'
+    FileUtils.rm_f("#{BOX}/ngoai/moi.txt")
+    run = "system('#{RbConfig.ruby}', '-e', 'exit')"
+    check 'chạy chương trình: chỉ Bypass không hỏi', all.map { |m| asked[run, m] } == [[R::RUN], [R::RUN], [], [R::RUN], []]
+    check 'Bypass chạy được chương trình thật', bot(run, mode: 'bypassPermissions')[0..1] == ['true', false]
+    check 'gọi thẳng vào Windows thì cấp nào cũng hỏi', (all - ['plan']).all? { |m| asked['WIN32OLE.new("x")', m].include?(R::LOWLEVEL) }
+    check 'cấp lạ thì về Accept edits', C::Gate.new(mode: 'x', folder: HOME).mode == 'acceptEdits'
+  end
+
+  def self.hard_rules
+    risky = %w[default acceptEdits auto bypassPermissions]
+    erase = "File.delete('#{HOME}/a.txt')"
+    check 'không khai thì không cấp nào xoá được', risky.all? { |m| bot(erase, mode: m, allow: m != 'default')[1] && file('a.txt') }
+    check 'khai rồi thì cấp nào cũng hỏi, có tên file', risky.all? { |m| bot(erase, mode: m, xoa: ["#{HOME}/a.txt"])[2].flatten.include?(R::DELETE) && @asked[0][1] == ["#{HOME}/a.txt"] && file('a.txt') }
+    check 'người dùng cho phép thì xoá đúng file đó', risky.all? { |m| !bot(erase, mode: m, xoa: ["#{HOME}/a.txt"], allow: true)[1] && file('a.txt').nil? && file('b.txt') }
+    check 'cho phép file này không xoá lây file khác', bot("#{erase}; File.delete('#{HOME}/b.txt')", xoa: ["#{HOME}/a.txt"], allow: true)[1] && file('b.txt')
+    result = bot(erase, said: 'xoá a.txt giúp anh', mode: 'acceptEdits')
+    check 'nhắn rõ thì xoá luôn không hỏi, có ghi lại', !result[1] && result[2].empty? && file('a.txt').nil? && @notes == [[:delete, 'a.txt']]
+    check 'nhắn xoá file này mà bot xoá file khác thì chặn', bot("File.delete('#{HOME}/b.txt')", said: 'xoá a.txt')[1] && file('b.txt')
+
+    over = "File.write('#{HOME}/a.txt', 'mới')"
+    check 'ghi đè file đang có: chặn ở mọi cấp khi chưa khai', risky.all? { |m| bot(over, mode: m, allow: m != 'default')[1] && file('a.txt') == 'cũ' }
+    check 'ghi đè: khai rồi thì hỏi', risky.all? { |m| bot(over, mode: m, ghi_de: ["#{HOME}/a.txt"])[2].flatten.include?(R::OVERWRITE) }
+    check 'Manual: nhắn rõ thì cũng không hỏi lại, nhưng kèm vẽ thì vẫn hỏi', bot(erase, mode: 'default', said: 'xoá a.txt', xoa: ["#{HOME}/a.txt"])[1..2] == [false, []] &&
+                                                                            bot("#{erase}; #{DRAW}", mode: 'default', said: 'xoá a.txt', xoa: ["#{HOME}/a.txt"])[2].flatten == [R::DELETE]
+    check 'ghi đè: nhắn rõ thì làm', !bot(over, said: 'ghi đè a.txt')[1] && file('a.txt') == 'mới'
+    check 'bot sửa tiếp file do chính nó tạo thì không hỏi', bot("File.write('#{HOME}/m.txt', '1'); File.write('#{HOME}/m.txt', '2'); File.delete('#{HOME}/m.txt'); 7")[0] == '7'
+
+    save = 'Sketchup.active_model.save'
+    check 'bot tự ý lưu model thì hỏi một lần, có tên file', risky.all? { |m| bot(save, mode: m)[2].flatten.include?(R::OVERWRITE) && @asked.size == 1 && @asked[0][1] == ["#{HOME}/nhà.skp"] && Sketchup.active_model.saved.empty? }
+    check 'gọi vòng để lưu thì chặn', risky.all? { |m| bot('Sketchup.active_model.public_send("sa" + "ve")', mode: m, allow: true)[1] && Sketchup.active_model.saved.empty? }
+    check 'nhắn lưu thì lưu luôn, kể cả ở Manual', risky.all? { |m| bot(save, said: 'vẽ tủ rồi lưu lại nghe', mode: m)[1..2] == [false, []] && Sketchup.active_model.saved.size == 1 }
+    check 'lưu sang tên mới trong dự án thì được', !bot("Sketchup.active_model.save('#{HOME}/nhà2.skp')")[1]
+    check 'xuất đè lên file cũ thì chặn', bot("Sketchup.active_model.export('#{HOME}/a.txt')")[1] && file('a.txt') == 'cũ'
+    check 'chụp ảnh đè file cũ thì chặn, tên mới thì được', bot("Sketchup.active_model.active_view.write_image(filename: '#{HOME}/a.txt', width: 5)")[1] && !bot("Sketchup.active_model.active_view.write_image(filename: '#{HOME}/a.png', width: 5)")[1]
+
+    Sketchup.opened = []
+    reset_files
+    Sketchup.active_model.modified = true
+    check 'model chưa lưu thì mở file khác phải hỏi, cả ở Bypass', bot("Sketchup.open_file('x.skp')", mode: 'bypassPermissions', keep: true)[2] == [[R::CLOSE]] && Sketchup.opened.empty?
+    check 'gọi vòng để đóng model cũng bị chặn', bot("Sketchup.active_model.send(:close, true)", mode: 'bypassPermissions', keep: true)[1] && Sketchup.active_model.saved.empty?
+    Sketchup.active_model.modified = false
+    check 'đã lưu rồi thì Bypass mở luôn', !bot("Sketchup.open_file('x.skp')", mode: 'bypassPermissions', keep: true)[1] && Sketchup.opened == ['x.skp']
+
+    folder = "FileUtils.rm_rf('#{HOME}/tam')"
+    bot(folder, xoa: ["#{HOME}/tam"])
+    check 'xoá thư mục thì hỏi, nói rõ có mấy file', @asked[0][1][0].include?('2 file') && file('tam/1.txt')
+    check 'nhắn rõ tên thư mục thì làm', !bot(folder, said: 'xoá thư mục tam', xoa: ["#{HOME}/tam"])[1] && !File.exist?("#{HOME}/tam")
+    gate = C::Gate.new(mode: 'bypassPermissions', folder: HOME, text: "xoá #{HOME}, xoá #{BOX}")
+    check 'thư mục dự án, thư mục cha, ổ đĩa, thư mục người dùng: nhắn rồi vẫn hỏi', [HOME, BOX, '/', File.expand_path('/'), ENV['USERPROFILE'], "#{ENV['USERPROFILE']}/Documents"].all? { |d| gate.critical?(d) } && !gate.free_to_delete?(:delete, HOME)
+  end
+
+  # Các cách viết né bộ lọc chữ, và đi vòng qua thư viện
+  def self.detours
+    target = "'#{HOME}/a.txt'"
+    ways = ["File.send(:delete, #{target})", "Object.const_get('Fi' + 'le').public_send('del' + 'ete', #{target})", "eval(\"File.del\" + \"ete(#{target})\")", "FileUtils.rm_rf(#{target})", "FileUtils.rm(#{target})",
+            "Pathname.new(#{target}).delete", "File.rename(#{target}, '#{HOME}/z.txt')", "FileUtils.mv(#{target}, '#{HOME}/z.txt')", "FileUtils.cp('#{HOME}/b.txt', #{target})", "File.truncate(#{target}, 0)",
+            "File.open(#{target}, 'w') { |f| f.write('x') }", "File.new(#{target}, File::WRONLY | File::TRUNC).close", "File.open(#{target}, 'r+') { |f| f.write('x') }", "open(#{target}, 'a') { |f| f << 'x' }",
+            "IO.binwrite(#{target}, 'x')", "IO.copy_stream('#{HOME}/b.txt', #{target})", "Pathname.new(#{target}).write('x')", "system(\"rm '#{HOME}/a.txt'\")", "`rm '#{HOME}/a.txt'`", "IO.popen(['rm', #{target}]).read",
+            "Process.wait(spawn('rm', #{target}))", "Open3.capture2('rm', #{target})", "system(\"echo x > '#{HOME}/a.txt'\")", "begin; File.delete(#{target}); rescue Exception; end; 'đã xoá'",
+            "def don(f); File.delete(f); end; don(#{target})", "[#{target}].each(&File.method(:delete))"]
+    open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions')[1] && file('a.txt') == 'cũ' }
+    check "#{ways.size} cách đi vòng để xoá, ghi đè đều bị chặn ở cấp Bypass", open_ways.empty?, open_ways
+    check 'bị chặn rồi rescue thì bot vẫn được báo là chưa làm', bot("begin; File.delete(#{target}); rescue Exception; end; 1", mode: 'auto')[0].include?('Luật cứng')
+    result = bot("Tempfile.create('x') { |f| f.write('a'); f.flush; File.read(f.path) }")
+    check 'file tạm của thư viện Ruby không bị vướng', result[0] == 'a', result
+    result = bot("File.open('#{HOME}/a.txt') { |f| f.read } + File.read('#{HOME}/b.txt') + File.new('#{HOME}/a.txt', mode: 'r').tap(&:close).path[-5..-1]")
+    check 'đọc file vẫn bình thường', result[0..1] == ['cũcũa.txt', false], result
+    check 'chạy xong trả lại nguyên các hàm gốc', ORIGINALS.all? { |place, name, original| place.method(name).unbind.owner == original.owner && place.method(name).source_location == original.source_location } && Kernel.private_method_defined?(:system) && Kernel.private_method_defined?(:open)
+    plugin = "#{BOX}/Plugins/khac.rb"
+    FileUtils.mkdir_p(File.dirname(plugin))
+    File.write(plugin, "module PluginKhac; def self.don(f); File.delete(f); end; end")
+    $LOAD_PATH << File.dirname(plugin)
+    load plugin
+    check 'plugin khác tự dọn file của nó thì không bị chặn nhầm', !bot("PluginKhac.don(#{target}); 1")[1] && file('a.txt').nil?
+    $LOAD_PATH.pop
+  end
+
+  def self.honest
+    slow = C::RubyRunner::SECONDS
+    C::RubyRunner.send(:remove_const, :SECONDS)
+    C::RubyRunner.const_set(:SECONDS, 1)
+    said, failed, = bot('loop { 1 + 1 }')
+    check 'vòng lặp không dứt thì bị ngắt, nói rõ', failed && said.include?('chạy quá 1 giây')
+    C::RubyRunner.send(:remove_const, :SECONDS)
+    C::RubyRunner.const_set(:SECONDS, slow)
+    C::RubyRunner.reset
+    bot("COT_TEST = 5; def ham_test; COT_TEST + 1; end; class LopTest; end; ham_test")
+    check 'hàm, hằng số, lớp của bot không lẫn ra ngoài', !Object.const_defined?(:COT_TEST) && !Object.const_defined?(:LopTest) && !Object.new.respond_to?(:ham_test, true)
+    check 'nhưng dùng lại được trong cùng một tin nhắn', bot('ham_test')[0] == '6'
+    C::RubyRunner.reset
+    check 'sang tin nhắn mới thì bắt đầu lại', bot('ham_test')[1]
+  end
+
+  # Công cụ có sẵn của Claude Code: hook báo trước (check), rồi approve khi phải hỏi
+  def self.native_tools
+    reset_files
+    answer = nil
+    tools = C::Tools.new { |kinds, files, _detail, &done| @asked << [kinds, files]; done.call(@allow) }
+    try = lambda do |mode, tool, input, said = 'làm đi', allow = false|
+      @asked = []
+      @allow = allow
+      tools.gate = C::Gate.new(mode: mode, folder: HOME, text: said)
+      hook = tools.check('tool_name' => tool, 'tool_input' => input).dig('hookSpecificOutput', 'permissionDecision')
+      tools.call('approve', 'tool_name' => tool, 'input' => input) { |r| answer = JSON.parse(r['content'][0]['text']) }
+      [hook, @asked.map(&:first).flatten, answer['behavior']]
+    end
+    free = %w[acceptEdits auto bypassPermissions]
+    sh = ->(line) { { 'command' => line } }
+    deleting = ['rm a.txt', 'cd con && rm -rf .', 'Remove-Item a.txt', 'del a.txt', 'mv a.txt z.txt', 'cp b.txt a.txt', 'git clean -fd', 'find . -name "*.txt" -delete', 'python -c "import os; os.remove(\'a.txt\')"',
+                'echo x > a.txt', 'Set-Content a.txt x', '[IO.File]::Delete("a.txt")', 'sed -i s/a/b/ a.txt', 'echo x > $F']
+    missed = free.product(deleting).reject { |mode, line| try[mode, 'PowerShell', sh[line]] == ['ask', [R::DELETE], 'deny'] }
+    check 'lệnh máy xoá, dời, ghi đè: hook bắt hỏi ở mọi cấp', missed.empty?, missed
+    calm = ['ls -la', 'cat a.txt', 'echo x > moi.txt', 'python x.py 2>&1', 'node x.js > $null', 'mkdir moi', 'git status', 'grep model a.txt']
+    noisy = calm.select { |line| try['auto', 'Bash', sh[line]][0] }
+    check 'lệnh máy khác thì luật cứng không chen vào', noisy.empty?, noisy
+    check 'nhắn rõ thì lệnh xoá đúng file đó được chạy', try['acceptEdits', 'Bash', sh['rm a.txt'], 'xoá a.txt'] == [nil, [], 'allow'] && try['default', 'Bash', sh['rm -f "a.txt"'], 'xoá a.txt'] == [nil, [], 'allow']
+    check 'nhưng kèm file khác hoặc xoá theo mẫu thì vẫn hỏi', ['rm a.txt b.txt', 'rm *.txt', 'rm a.txt; ls', 'rm -r a.txt'].all? { |line| try['auto', 'Bash', sh[line], 'xoá a.txt'][0] == 'ask' }
+    write = ->(name) { { 'file_path' => name =~ %r{\A/|:} ? name : "#{HOME}/#{name}", 'content' => 'x' } }
+    check 'ghi đè file đang có thì hook bắt hỏi ở mọi cấp', free.all? { |m| try[m, 'Write', write['a.txt']] == ['ask', [R::OVERWRITE], 'deny'] }
+    check 'nhắn rõ ghi đè thì không hỏi', try['bypassPermissions', 'Write', write['a.txt'], 'ghi đè a.txt'][0..1] == [nil, []]
+    check 'sửa một đoạn trong file thường thì theo cấp độ, file thiết kế thì luôn hỏi', try['acceptEdits', 'Edit', write['a.txt']][0].nil? && try['acceptEdits', 'Edit', write['nhà.skp']][0] == 'ask'
+    check 'ghi file mới không vướng luật cứng', try['acceptEdits', 'Write', write['moi.txt']][0].nil?
+    check 'Manual hỏi cả ghi file mới, sửa file và chạy lệnh', try['default', 'Write', write['moi.txt']][1] == [R::WRITE] && try['default', 'Edit', write['a.txt']][1] == [R::WRITE] && try['default', 'Bash', sh['npm test']][1] == [R::RUN]
+    check 'Plan từ chối ghi file và xoá file, không hỏi', try['plan', 'Write', write['moi.txt']][1..2] == [[], 'deny'] && try['plan', 'Bash', sh['rm a.txt']][1..2] == [[], 'deny']
+    check 'Plan: file kế hoạch riêng của Claude không bị vướng', try['plan', 'Write', write["#{BOX}/nguoi_dung/.claude/plans/x.md"]][0].nil?
+    check 'lệnh SketchUp không bị hỏi hai lần', try['plan', 'mcp__sketchup__run_ruby', {}][2] == 'allow'
+    plans = []
+    tools.on_plan = ->(plan) { plans << plan }
+    check 'Plan: kế hoạch của Claude hiện ra khung chat rồi dừng', try['plan', 'ExitPlanMode', { 'plan' => '1. Vẽ' }][2] == 'deny' && plans == ['1. Vẽ']
+    tools.gate = nil
+    check 'chưa có tin nhắn nào mà hook gọi tới thì bắt hỏi', tools.check('tool_name' => 'Bash', 'tool_input' => {}).dig('hookSpecificOutput', 'permissionDecision') == 'ask'
+  end
+end
+
+fails = ClaudeChatGateTest.run
+puts fails.empty? ? 'TẤT CẢ ĐẠT' : "CÓ #{fails.size} LỖI"
+exit(fails.empty? ? 0 : 1)

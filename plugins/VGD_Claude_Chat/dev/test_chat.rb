@@ -15,12 +15,19 @@ module Sketchup
     def selection
       []
     end
+
+    def modified?
+      false
+    end
   end
 
   class << self
-    attr_accessor :active_model
+    attr_accessor :active_model, :status_text
   end
 end
+
+MB_OKCANCEL = 1
+IDOK = 1
 
 module UI
   class HtmlDialog
@@ -46,8 +53,13 @@ module UI
       @visible == true
     end
 
+    def set_on_closed(&block)
+      @on_closed = block
+    end
+
     def close
       @visible = false
+      @on_closed&.call
     end
 
     def execute_script(script)
@@ -57,6 +69,12 @@ module UI
 
   class << self
     attr_reader :timer
+    attr_accessor :answer, :asked
+
+    def messagebox(text, *_)
+      (@asked ||= []) << text
+      @answer
+    end
 
     def start_timer(*_args, &block)
       @timer = block
@@ -68,7 +86,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk ruby_runner tools skills engines turn setup chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner tools skills engines turn setup chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -173,7 +191,7 @@ module ClaudeChatChatTest
     program = File.join(ENV['LOCALAPPDATA'], 'claude.exe')
     File.write(program, '')
     C::Store.save_setting('claude', program)
-    @folder = %w[a b].map { |n| File.join(ENV['LOCALAPPDATA'], n).tap { |d| FileUtils.mkdir_p(d) } }
+    @folder = %w[a b c].map { |n| File.join(ENV['LOCALAPPDATA'], n).tap { |d| FileUtils.mkdir_p(d) } }
     saving
     new_files
     lost_session
@@ -182,6 +200,10 @@ module ClaudeChatChatTest
     permission
     old_chats
     stale_commands
+    levels
+    planning
+    two_windows
+    leftovers
     @fails
   ensure
     FileUtils.rm_rf(ENV['LOCALAPPDATA'])
@@ -203,7 +225,6 @@ module ClaudeChatChatTest
     chat.model_saved
     send_text(chat, 'tiếp', [start, said('Ok'), DONE])
     check 'lưu sang thư mục khác vẫn nối tiếp cuộc trò chuyện', C::WinProcess.commands.last.include?('--resume p1')
-    check 'Claude: không dùng chế độ tự cho xoá file', C::WinProcess.commands.last.include?('--permission-mode default') && C::WinProcess.commands.none? { |c| c.include?('acceptEdits') }
   end
 
   def self.new_files
@@ -316,6 +337,146 @@ module ClaudeChatChatTest
     check 'chỉ giữ 10 đoạn gần nhất', chat.instance_variable_get(:@data)['old'].size == 10
   end
 
+  def self.last(chat, type)
+    events(chat, type).last
+  end
+
+  def self.tool(chat, name, args)
+    answer = nil
+    chat.instance_variable_get(:@tools).call(name, args) { |r| answer = r }
+    answer && answer['content'][0]['text']
+  end
+
+  # Ô chọn cấp độ quyền, và câu nhắn rõ của người dùng
+  def self.levels
+    chat = new_chat("#{@folder[2]}/cap.skp")
+    dialog(chat).callbacks['ready'].call(nil)
+    pick = ->(mode) { dialog(chat).callbacks['pick_mode'].call(nil, mode) || last(chat, 'mode')['value'] }
+    value = ->(mode) { pick[mode]; last(chat, 'mode')['value'] }
+    check 'mặc định là Accept edits', last(chat, 'mode')['value'] == 'acceptEdits' && last(chat, 'mode')['modes'].size == 5
+    check 'chọn cấp nào thì dùng cấp đó', value['auto'] == 'auto'
+    send_text(chat, 'vẽ', [start, said('Ok'), DONE])
+    check 'cấp đang chọn tới được Claude và tới được bot', C::WinProcess.commands.last.include?('--permission-mode auto ') && C::WinProcess.prompts.last.include?('Cấp độ quyền: Auto.')
+    check 'nhớ theo thư mục dự án', last(new_chat("#{@folder[2]}/khac.skp").tap { |c| dialog(c).callbacks['ready'].call(nil) }, 'mode')['value'] == 'auto' &&
+                                    last(new_chat("#{@folder[1]}/khac.skp").tap { |c| dialog(c).callbacks['ready'].call(nil) }, 'mode')['value'] == 'acceptEdits'
+    Sketchup.active_model = Sketchup::Model.new("#{@folder[2]}/cap.skp")
+    UI.answer = 2
+    check 'Bypass phải xác nhận, không xác nhận thì giữ cấp cũ', value['bypassPermissions'] == 'auto' && UI.asked.size == 1 && UI.asked[0].include?('Luật cứng vẫn giữ')
+    UI.answer = IDOK
+    check 'xác nhận rồi thì bật, lần sau không hỏi lại', value['bypassPermissions'] == 'bypassPermissions' && value['default'] == 'default' && value['bypassPermissions'] == 'bypassPermissions' && UI.asked.size == 2
+    check 'cấp lạ thì bỏ qua', value['x'] == 'bypassPermissions'
+
+    file = "#{@folder[2]}/thua.txt"
+    try = lambda do |text|
+      File.write(file, 'x')
+      send_text(chat, text, [start, :wait] + [:wait] * 200, ticks: 1)
+      before = events(chat, 'question').size
+      tool(chat, 'run_ruby', 'code' => "File.delete('#{file}')", 'xoa' => [file])
+      asked = events(chat, 'question').size > before
+      dialog(chat).callbacks['stop'].call(nil)
+      [asked, File.exist?(file)]
+    end
+    check 'Bypass: bot tự ý xoá thì vẫn hỏi, bấm Dừng thì file còn', try['dọn dẹp đi'] == [true, true]
+    check 'nhắn rõ tên file thì xoá, có ghi trong khung chat', try['xoá thua.txt nghe'] == [false, false] && log(chat).include?(['note', "Xoá #{file} theo tin nhắn vừa gửi."])
+    check 'lời cho phép chỉ có hiệu lực trong đúng tin nhắn đó', try['vẽ tiếp'] == [true, true]
+    %w[google openai].each do |vendor|
+      program = File.join(ENV['LOCALAPPDATA'], "#{vendor}.exe")
+      File.write(program, '')
+      C::Store.save_setting(vendor, program)
+      chat.instance_variable_set(:@engine, C::Engines.list.find { |e| e.id == vendor })
+      check "#{vendor}: cùng luật, tự ý xoá thì hỏi, nhắn rõ thì làm", try['dọn dẹp đi'] == [true, true] && try['xoá thua.txt nghe'] == [false, false]
+      value['plan']
+      check "#{vendor}: cấp Plan không sửa được model", tool_in_plan(chat)
+      value['bypassPermissions']
+    end
+  end
+
+  def self.tool_in_plan(chat)
+    send_text(chat, 'xem thử', [start, :wait] + [:wait] * 200, ticks: 1)
+    said = tool(chat, 'run_ruby', 'code' => 'Sketchup.active_model.entities.add_group')
+    dialog(chat).callbacks['stop'].call(nil)
+    said.include?('cấp Plan')
+  end
+
+  def self.planning
+    chat = new_chat("#{@folder[0]}/ke_hoach.skp")
+    dialog(chat).callbacks['pick_mode'].call(nil, 'plan')
+    send_text(chat, 'làm tủ', [start, said('1. Vẽ thùng'), DONE])
+    check 'xong kế hoạch thì hiện nút làm luôn', last(chat, 'mode')['planned'] && C::WinProcess.commands.last.include?('--permission-mode plan ')
+    C::WinProcess.scripts = [[start, said('Xong'), DONE]]
+    dialog(chat).callbacks['go'].call(nil, 'acceptEdits')
+    50.times { UI.timer&.call }
+    check 'bấm nút thì đổi cấp và làm theo kế hoạch', log(chat).last(2) == [['user', 'Làm theo kế hoạch trên.'], %w[assistant Xong]] && last(chat, 'mode').values_at('value', 'planned') == ['acceptEdits', false]
+    dialog(chat).callbacks['pick_mode'].call(nil, 'plan')
+    dialog(chat).callbacks['new_chat'].call(nil)
+    check 'Plan không giữ sang đoạn chat mới', last(chat, 'mode')['value'] == 'acceptEdits'
+    dialog(chat).callbacks['pick_mode'].call(nil, 'plan')
+    send_text(chat, 'làm tủ', [start, failed('hỏng')])
+    check 'lượt lỗi thì không hiện nút làm theo kế hoạch', !last(chat, 'mode')['planned']
+  end
+
+  # Hai cửa sổ SketchUp mở cùng một file: mỗi cửa sổ có bộ nhớ riêng về lần ghi gần nhất
+  def self.two_windows
+    path = "#{@folder[0]}/chung.skp"
+    seen = [{}, {}]
+    turn = lambda do |i, &work|
+      C::Store.instance_variable_set(:@seen, seen[i])
+      work.call.tap { seen[i] = C::Store.instance_variable_get(:@seen) }
+    end
+    line = ->(text) { { 'role' => 'user', 'text' => text } }
+    first = turn.call(0) { C::Store.load_chat(path).tap { |d| d['log'] << line['mở đầu']; C::Store.save_chat(path, d) } }
+    second = turn.call(1) { C::Store.load_chat(path) }
+    turn.call(0) { first['log'] << line['từ cửa sổ một']; C::Store.save_chat(path, first) }
+    turn.call(1) { second['log'] << line['từ cửa sổ hai']; C::Store.save_chat(path, second) }
+    turn.call(0) { first['log'] << line['một nữa']; C::Store.save_chat(path, first) }
+    texts = C::Store.read_json(C::Store.chat_file(path))['log'].map { |m| m['text'] }
+    check 'hai cửa sổ cùng ghi thì không mất tin nào, không lặp', texts == ['mở đầu', 'từ cửa sổ một', 'từ cửa sổ hai', 'một nữa'], texts
+    turn.call(1) { second = C::Store.start_over(second); second['log'] << line['đoạn mới']; C::Store.save_chat(path, second) }
+    saved = C::Store.read_json(C::Store.chat_file(path))
+    check 'cửa sổ kia mở đoạn mới thì đoạn đang có vào danh sách cũ, không bị đè', saved['log'].map { |m| m['text'] } == ['đoạn mới'] && saved['old'].any? { |o| o['log'].any? { |m| m['text'] == 'một nữa' } }
+
+    other = "#{@folder[0]}/da_co.skp"
+    kept = C::Store.new_chat.merge('log' => [line['chat của file cũ']])
+    C::Store.save_chat(other, kept)
+    C::Store.instance_variable_set(:@seen, {})
+    C::Store.save_chat(other, C::Store.new_chat.merge('log' => [line['chat đang mở']]))
+    check 'lưu đè lên file đã có chat thì chat cũ được cất lại', C::Store.load_chat(other)['old'][0]['log'][0]['text'] == 'chat của file cũ'
+    file = C::Store.chat_file(other)
+    File.write(file, '{"log": [{"ro')
+    check 'file chat hỏng thì mở đoạn trống và giữ lại bản hỏng', C::Store.load_chat(other)['log'].empty? && File.read("#{file}.hong").start_with?('{"log"')
+    check 'ghi xong không để sót file tạm', Dir.children(File.dirname(file)).grep(/tmp/).empty?
+  end
+
+  def self.leftovers
+    old = File.join(C::Store.root, 'run_4194999')
+    FileUtils.mkdir_p([old, C::Store.run_dir])
+    chat = new_chat("#{@folder[0]}/nhap.skp")
+    check 'thư mục tạm của SketchUp đã tắt ngang được dọn, của cửa sổ đang chạy thì giữ', !File.exist?(old) && File.directory?(C::Store.run_dir)
+    dialog(chat).callbacks['draft'].call(nil, 'đang gõ dở', ['data:image/png;base64,AA=='])
+    chat.toggle
+    chat.toggle
+    dialog(chat).callbacks['ready'].call(nil)
+    check 'đóng khung rồi mở lại thì tin đang gõ còn nguyên', last(chat, 'state')['draft'] == { 'text' => 'đang gõ dở', 'images' => ['data:image/png;base64,AA=='] }
+    send_text(chat, 'gửi', [start, :wait] + [:wait] * 200, ticks: 1)
+    check 'gửi xong thì bỏ tin nháp', chat.instance_variable_get(:@draft)['text'].empty?
+    chat.send(:ask, [C::Risk::DELETE], [], 'x') { |_| nil }
+    dialog(chat).close
+    check 'đóng khung lúc bot đang chờ trả lời thì nhắc ở thanh trạng thái', Sketchup.status_text.include?('đang chờ anh/chị cho phép')
+    chat.show
+    dialog(chat).callbacks['stop'].call(nil)
+    image = lambda do |data|
+      C::WinProcess.scripts = [[start, DONE]]
+      dialog(chat).callbacks['send'].call(nil, 'xem ảnh', [data])
+      50.times { UI.timer&.call }
+      C::WinProcess.prompts.last[/anh_\w+\.\w+/]
+    end
+    check 'ảnh JPG lưu đúng đuôi', image['data:image/jpeg;base64,/9j/'].end_with?('.jpg') && image['data:image/png;base64,AA=='].end_with?('.png')
+    setup = chat.instance_variable_get(:@setup)
+    setup.define_singleton_method(:state) { 'installing' }
+    dialog(chat).callbacks['pick_model'].call(nil, 'google:gemini-helium-medium')
+    check 'đang cài thì không đổi hãng', chat.instance_variable_get(:@engine).id == 'claude'
+  end
+
   # Chương trình của lượt đã dừng chưa kịp tắt mà gửi lệnh thì không được chạy
   def self.stale_commands
     runs = 0
@@ -334,6 +495,15 @@ module ClaudeChatChatTest
     server.renew
     check 'mã của lượt trước thì bị từ chối', call[old] == '403' && runs == 1
     check 'mã mới thì chạy', call[server.token] == '200' && runs == 2
+    tools.define_singleton_method(:check) { |event| { 'thay' => event['tool_name'] } }
+    ask = lambda do |token|
+      socket = TCPSocket.new('127.0.0.1', server.port)
+      body = JSON.generate('tool_name' => 'Bash')
+      socket.write("POST /hook HTTP/1.1\r\nAuthorization: Bearer #{token}\r\nContent-Length: #{body.bytesize}\r\n\r\n#{body}")
+      40.times { server.tick; sleep 0.005 }
+      socket.read.to_s
+    end
+    check 'hook của Claude Code được trả lời, sai mã thì từ chối', ask[server.token].end_with?('{"thay":"Bash"}') && ask['x'].include?(' 403 ')
     server.close
   end
 end

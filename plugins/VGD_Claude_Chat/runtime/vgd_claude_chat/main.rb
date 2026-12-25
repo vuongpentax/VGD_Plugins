@@ -11,8 +11,8 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server risk ruby_runner tools skills engines turn setup chat].freeze
-    CODE_CLASSES = %i[Store WinProcess McpServer Risk RubyRunner Tools Skills Engines Turn Setup Chat].freeze
+    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner tools skills engines turn setup chat].freeze
+    CODE_CLASSES = %i[Store WinProcess McpServer Risk Consent Gate Guard Permit RubyRunner Tools Skills Engines Turn Setup Chat].freeze
 
     # Đổi file trong cùng cửa sổ thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver

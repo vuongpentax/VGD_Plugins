@@ -7,25 +7,31 @@ end
 
 module VGD
   module ClaudeChat
-    # Nhận ra lệnh Ruby đụng tới file, chương trình khác, mạng, cài đặt hoặc mở/đóng model, để hỏi người dùng trước.
+    # Nhận ra lệnh Ruby đụng tới file, chương trình khác, mạng, cài đặt hoặc mở/đóng model; và lệnh nào chỉ đọc.
+    # Cấp độ quyền (gate.rb) quyết định loại nào phải hỏi. Xoá và ghi đè file còn được guard.rb chặn lúc chạy.
     # Chỉ xét phần code: chữ trong ngoặc kép và chú thích được bỏ qua, nên tên tag hay ghi chú không bị hỏi nhầm.
     # Bộ lọc này đỡ được lỗi vô ý, không phải hàng rào chống được mọi cách viết.
     module Risk
       DELETE = 'xoá, đổi tên hoặc chép file'
+      OVERWRITE = 'lưu đè lên file đang có'
+      OUTSIDE = 'ghi file ngoài thư mục dự án'
       WRITE = 'ghi file'
       SAVE = 'lưu hoặc xuất file'
+      DRAW = 'vẽ hoặc sửa model'
       RUN = 'chạy chương trình trên máy'
+      LOWLEVEL = 'gọi thẳng vào Windows'
       NETWORK = 'dùng mạng'
       MODEL = 'mở, đóng model hoặc hoàn tác'
+      CLOSE = 'mở hoặc đóng model khi chưa lưu'
       SETTINGS = 'đổi cài đặt SketchUp'
       LOAD = 'nạp code từ file khác'
       INDIRECT = 'chạy code ghép từ chữ'
       MACHINE = 'xem thông tin máy'
 
-      # Loại nào được nút "Cho phép hết lượt này". Xoá file và chạy chương trình thì lần nào cũng hỏi
-      REPEATABLE = [SAVE, WRITE].freeze
+      # Loại nào được nút "Cho phép hết lượt này". Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi
+      REPEATABLE = [DRAW, SAVE, WRITE].freeze
       # Những việc Ctrl+Z trong SketchUp không lấy lại được
-      PERMANENT = [DELETE, WRITE, SAVE].freeze
+      PERMANENT = [DELETE, OVERWRITE, OUTSIDE, WRITE, SAVE, CLOSE].freeze
 
       DOT = /\s*(?:&?\.|::)\s*/.freeze
       # File.open chỉ để đọc: không có chế độ, hoặc chế độ là r
@@ -37,26 +43,68 @@ module VGD
         [WRITE, /\bFile#{DOT}(?:write|binwrite|open|new)\b|\bIO#{DOT}\w+|\bCSV#{DOT}open\b|\bPStore\b|\bYAML::Store\b|
                  (?<![\w.:])open\s*[("'\w]|#{DOT}(?:write|syswrite|write_nonblock)\b/x],
         [SAVE, /#{DOT}(?:save|save_as|save_copy|save_thumbnail|export\w*|write_image|write_thumbnail|write_all)\b/],
-        [RUN, /`|%x\W|\b(?:system|exec|spawn|fork|popen\w*)\b|\b(?:Open3|WIN32OLE|Fiddle|Win32API)\b|\bUI#{DOT}openURL\b/],
+        [RUN, /`|%x\W|\b(?:system|exec|spawn|fork|popen\w*)\b|\bOpen3\b|\bUI#{DOT}openURL\b/],
+        [LOWLEVEL, /\b(?:WIN32OLE|Fiddle|Win32API|DL)\b/],
         [NETWORK, /\bNet::HTTP\b|\bopen-uri\b|\bURI#{DOT}open\b|\b\w*Socket\b|\bTCPServer\b|\bHttp::Request\b/],
         [MODEL, /\bSketchup#{DOT}(?:open_file|file_new|quit|undo|send_action)\b|\bactive_model#{DOT}close\b/],
         [SETTINGS, /\b(?:write_default|register_ext\w+|install_from_archive|uncheck)\b/],
         [LOAD, /(?<![\w.:])(?:load|require_relative)\b|\b(?:Kernel|Sketchup)#{DOT}(?:load|require)\b|
                 \brequire\b(?!\s*\(?\s*["'][\w-]+(?:\/[\w-]+)*["'])/x],
-        [INDIRECT, /\b(?:eval|instance_eval|class_eval|module_eval|send|__send__|public_send|const_get)\b|#{DOT}(?:method|public_method|instance_method)\b/],
+        [INDIRECT, /\b(?:eval|instance_eval|class_eval|module_eval|send|__send__|public_send|const_get)\b|#{DOT}(?:method|public_method|instance_method)\b|\b(?:Thread|ObjectSpace|at_exit)\b/],
         [MACHINE, /\bENV\b/]
       ].freeze
 
-      # Các loại việc cần hỏi có trong đoạn code; rỗng là chạy luôn
+      CLOSES = /\bSketchup#{DOT}(?:open_file|file_new|quit)\b|\bactive_model#{DOT}close\b/.freeze
+      # Gán thuộc tính (g.name = 'x') hoặc gán vào bảng cài đặt của model
+      SETS_VALUE = /\.\s*[a-z_]\w*\s*(?:[-+*\/|&]|\|\||&&|<<)?=(?![=~>])|\b(?:rendering_options|shadow_info|options|attribute_dictionar\w+)\b.*\]\s*=(?![=~>])/m.freeze
+      CHANGES = /\b(?:def|undef|alias|start_operation|define_method)\b|\battribute_dictionar\w+#{DOT}delete\b|\.\s*[a-z_]\w*\s*,[^\n;()]*[^=!<>]=(?![=~>])/.freeze
+      READ_SHAPE = /\A(?:\w+\?|to_\w+|get_\w+|count_\w+|number_of_\w+|intersect_(?:line|plane)_\w+|project_to_\w+|closest_points|each_\w+)\z/.freeze
+      READS = %w[active_model active_view active_entities active_layer active_path edit_transform entities definitions selection layers layer pages selected_page
+                 materials current_material material back_material styles selected_style path title name full_name description guid persistent_id entityID typename version
+                 version_number class bounds local_bounds width height depth corner diagonal center definition instances instance group transformation transform origin
+                 xaxis yaxis zaxis inverse normal area volume perimeter vertices edges faces loops outer_loop edge_uses edge face position start end other_vertex
+                 line plane classify_point length color alpha red green blue texture filename image_width image_height attribute_dictionaries attribute_dictionary
+                 options rendering_options shadow_info camera eye target up direction fov perspective find_entity_by_id find_entity_by_persistent_id grep grep_v
+                 parent distance distance_to_plane distance_to_line vector_to angle_between dot cross offset x y z axes identity translation rotation scaling
+                 new vpwidth vpheight visible_layers folder folders use_hidden_layers manifold text point points leader_type vector radius start_angle end_angle curve
+                 linear_combination fit_plane_to_points mm cm m inch feet radians degrees sqrt sin cos tan atan atan2 hypot os_language platform
+                 now strftime active_section_plane glued_to behavior model image raytest units_options snap_transform pt line_weight].freeze
+      # Hàm có sẵn của Ruby trên mảng, bảng, chữ, số. Bỏ những tên trùng với hàm sửa model của SketchUp
+      PLAIN_RUBY = ([Array, Hash, String, Integer, Float, Range, Symbol, NilClass, Time, Struct, Enumerator].flat_map(&:public_instance_methods).map(&:to_s) -
+                    %w[reverse! transform! erase! send __send__ public_send instance_eval instance_exec method public_method instance_variable_set
+                       define_singleton_method singleton_method extend display add insert move! load write]).uniq.freeze
+
+      # Các loại việc cần hỏi có trong đoạn code; rỗng là không có gì ngoài vẽ và đọc
       def self.kinds(code)
         view = code_only(code).gsub(SAFE_OPEN, '_')
         RULES.select { |_, pattern| view =~ pattern }.map(&:first)
       end
 
+      def self.closes_model?(code)
+        !(code_only(code) =~ CLOSES).nil?
+      end
+
+      def self.saves_open_model?(code)
+        !(code_only(code) =~ /\bactive_model#{DOT}save\b(?!\s*\(\s*[^)\s]|[ \t]+[^;\s#])/).nil?
+      end
+
+      def self.draws?(code)
+        !(code_only(code) =~ /\b(?:entities|active_entities|start_operation|layers|materials|pages|selection|definitions)\b/).nil?
+      end
+
+      # Chỉ đọc số liệu: mọi hàm gọi trên một đối tượng đều nằm trong danh sách biết chắc là không sửa model.
+      # Hàm lạ thì coi như có sửa, thà hỏi thừa.
+      def self.reads_only?(code)
+        view = code_only(code)
+        return false if view =~ SETS_VALUE || view =~ CHANGES
+
+        view.scan(/(?:#{DOT}|&\s*:)([a-z_]\w*[!?]?)/).flatten.all? { |name| name =~ READ_SHAPE || READS.include?(name) || PLAIN_RUBY.include?(name) }
+      end
+
       # Tên file viết thẳng trong code, để câu hỏi nói rõ đụng tới file nào
       def self.files(code)
         strings = tokens(code).to_a.select { |t| t[1] == :on_tstring_content }.map { |t| t[2] }
-        strings.select { |s| s =~ /[^\s.]\.[a-z0-9]{2,6}\z/i && s.size < 260 }.uniq.first(3)
+        strings.select { |s| s =~ /[^\s.]\.[a-z0-9]{2,6}\z/i && s.size < 260 }.uniq.first(8)
       end
 
       # nil khi không tách được code: lúc đó xét cả bài, thà hỏi thừa

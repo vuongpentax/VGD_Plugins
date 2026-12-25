@@ -33,13 +33,14 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
-      - name: Test VGD Claude Chat (cú pháp, dựng lệnh, công cụ, khung chat, tải lại)
+      - name: Test VGD Claude Chat (cú pháp, dựng lệnh, công cụ, quyền, khung chat, tải lại)
         working-directory: plugins/VGD_Claude_Chat
         shell: bash
         run: |
           for file in $(git ls-files '*.rb'); do ruby -c "$file"; done
           ruby dev/test_engines.rb
           ruby dev/test_tools.rb
+          ruby dev/test_gate.rb
           ruby dev/test_chat.rb
           ruby dev/test_reload.rb
 

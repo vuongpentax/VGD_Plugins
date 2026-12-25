@@ -15,12 +15,10 @@ module VGD
       SHOT_RANGE = (200..1400).freeze
       # Giới hạn khi tìm món nằm trong nhóm, để model nặng không làm SketchUp đứng lâu
       SCAN_LIMIT = 200_000
-      # File thiết kế: Claude Code muốn ghi đè thì luôn hỏi, dù nằm trong thư mục dự án
-      DESIGN_FILES = %w[.skp .skb .layout .dwg .dxf .pdf].freeze
-      SHELL_DELETE = /\b(?:rm|rmdir|rd|del|erase|mv|move|ren|cp|copy|ri|mi|(?:Remove|Move|Rename|Copy)-Item)\b/i.freeze
+      IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.gif' => 'image/gif', '.webp' => 'image/webp' }.freeze
 
-      # Thư mục dự án của lượt đang chạy: Claude Code ghi file thường trong đó thì không hỏi
-      attr_writer :folder
+      # gate: cổng quyền của tin nhắn đang chạy (gate.rb). on_plan: nhận kế hoạch Claude viết ở cấp Plan
+      attr_writer :gate, :on_plan
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -31,8 +29,11 @@ module VGD
       def list
         [
           tool('run_ruby', 'Chạy Ruby trong cửa sổ SketchUp đang chat và trả về giá trị của biểu thức cuối. ' \
-                           'Đơn vị nội bộ là inch, dùng .mm. Bọc mọi thay đổi trong start_operation và commit_operation.',
-               { 'code' => { 'type' => 'string' } }, ['code']),
+                           'Đơn vị nội bộ là inch, dùng .mm. Bọc mọi thay đổi trong start_operation và commit_operation. ' \
+                           'xoa: đường dẫn đầy đủ các file, thư mục sẽ xoá, đổi tên, dời. ghi_de: đường dẫn đầy đủ các file đang có sẽ bị ghi đè ' \
+                           '(kể cả lưu model), và file mới nằm ngoài thư mục dự án. Không khai thì bị chặn.',
+               { 'code' => { 'type' => 'string' }, 'xoa' => { 'type' => 'array', 'items' => { 'type' => 'string' } },
+                 'ghi_de' => { 'type' => 'array', 'items' => { 'type' => 'string' } } }, ['code']),
           tool('model_info', "Tên file, tag, scene, đối tượng cấp ngoài và phần đang chọn (mm). Mỗi lần #{PAGE_ITEMS} đối tượng. " \
                              'bat_dau: xem tiếp từ số thứ tự đó. ten, tag: tìm theo tên hoặc tag, kể cả món nằm trong nhóm. ' \
                              "day_du: #{FULL_ITEMS} đối tượng và mọi tag, scene.",
@@ -52,7 +53,7 @@ module VGD
 
       def call(name, args, &done)
         case name
-        when 'run_ruby' then run_ruby(args['code'].to_s, &done)
+        when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
         when 'model_info' then done.call(paged(model_info(args)))
         when 'screenshot' then done.call(screenshot(args['rong']))
         when 'read_more' then done.call(read_more(args['bat_dau'].to_i))
@@ -60,6 +61,18 @@ module VGD
         when 'approve' then approve(args, &done)
         else done.call(text("Không có công cụ #{name}", true))
         end
+      end
+
+      # Claude Code báo trước mỗi lần chạy lệnh hoặc ghi file, ở mọi cấp độ. Đụng luật cứng thì bắt nó dừng lại hỏi (qua approve)
+      def check(event)
+        tool = event['tool_name'].to_s
+        input = event['tool_input'] || {}
+        if @gate.nil? || @gate.hard_native(tool, input)
+          return { 'hookSpecificOutput' => { 'hookEventName' => 'PreToolUse', 'permissionDecision' => 'ask',
+                                             'permissionDecisionReason' => 'Luật cứng về xoá và ghi đè file: phải hỏi người dùng.' } }
+        end
+        note_new_file(tool, input)
+        {}
       end
 
       private
@@ -100,59 +113,73 @@ module VGD
         text(text_page(start))
       end
 
-      def run_ruby(code, &done)
-        kinds = Risk.kinds(code)
-        return done.call(paged(*RubyRunner.run(code))) if kinds.empty?
+      def paths(value)
+        Array(value).map(&:to_s).reject(&:empty?)
+      end
 
-        @ask.call(kinds, Risk.files(code), code) do |allowed|
-          done.call(allowed ? paged(*RubyRunner.run(code)) : text('Người dùng không cho phép chạy lệnh này.', true))
+      def run_ruby(code, deletes, writes, &done)
+        gate = @gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')
+        verdict = gate.ruby(code, deletes, writes)
+        run = lambda do |approved|
+          permit = Permit.new(gate, deletes: deletes, writes: writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions')
+          done.call(paged(*RubyRunner.run(code, permit)))
+        end
+        case verdict.answer
+        when :run then run.call(false)
+        when :refuse then done.call(text(verdict.message, true))
+        else
+          files = verdict.files.empty? ? Risk.files(code) : verdict.files
+          @ask.call(verdict.kinds, files.map { |f| described(f) }, code) do |allowed|
+            allowed ? run.call(true) : done.call(text(REFUSED, true))
+          end
         end
       end
 
-      # Claude Code hỏi trước khi làm việc ngoài SketchUp
+      REFUSED = 'Người dùng không cho phép. Dừng việc này, đừng tìm cách khác.'
+
+      # Claude Code dừng lại hỏi trước một việc của nó. Cách trả lời theo tài liệu --permission-prompt-tool
       def approve(args)
         input = args['input'] || {}
-        answer = lambda do |allowed|
-          text(JSON.generate(allowed ? { 'behavior' => 'allow', 'updatedInput' => input } : { 'behavior' => 'deny', 'message' => 'Người dùng không cho phép.' }))
-        end
-        file = (input['file_path'] || input['notebook_path'] || input['path']).to_s
         tool = args['tool_name'].to_s
-        return yield(answer.call(true)) if %w[Write Edit NotebookEdit].include?(tool) && ordinary_file?(file)
+        reply = lambda do |allowed, message = REFUSED|
+          text(JSON.generate(allowed ? { 'behavior' => 'allow', 'updatedInput' => input } : { 'behavior' => 'deny', 'message' => message }))
+        end
+        # Lệnh SketchUp đi qua cổng quyền ở run_ruby rồi
+        return yield(reply.call(true)) if tool.start_with?('mcp__sketchup__')
+        return yield(plan_ready(input, reply)) if tool == 'ExitPlanMode'
 
-        @ask.call([kind_of(tool, input)], file.empty? ? [] : [file], detail_of(input)) { |allowed| yield answer.call(allowed) }
+        gate = @gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')
+        verdict = gate.native(tool, input)
+        return yield(reply.call(false, verdict.message)) if verdict.answer == :refuse
+
+        accept = lambda do
+          note_new_file(tool, input)
+          reply.call(true)
+        end
+        return yield(accept.call) if verdict.answer == :run
+
+        @ask.call(verdict.kinds, verdict.files.map { |f| described(f) }, detail_of(input)) { |allowed| yield(allowed ? accept.call : reply.call(false)) }
       end
 
-      def kind_of(tool, input)
-        case tool
-        when 'Bash', 'PowerShell' then input['command'].to_s =~ SHELL_DELETE ? Risk::DELETE : Risk::RUN
-        when 'Write', 'Edit', 'NotebookEdit' then Risk::WRITE
-        when 'Read', 'Glob', 'Grep' then 'đọc file ngoài thư mục dự án'
-        when 'WebFetch', 'WebSearch' then Risk::NETWORK
-        else "dùng công cụ #{tool}"
-        end
+      def plan_ready(input, reply)
+        @on_plan&.call(input['plan'].to_s)
+        reply.call(false, 'Kế hoạch đã hiện cho người dùng xem. Dừng ở đây, chờ người dùng bấm.')
+      end
+
+      def note_new_file(tool, input)
+        file = @gate ? @gate.full_path(@gate.native_file(input)) : ''
+        @gate.made(file) if tool == 'Write' && !file.empty? && !File.exist?(file)
+      end
+
+      # Thư mục thì nói rõ có bao nhiêu file bên trong
+      def described(file)
+        return file unless File.directory?(file)
+
+        "#{file} (cả thư mục, #{Dir.glob(File.join(file.tr('\\', '/'), '**', '*'), File::FNM_DOTMATCH).count { |f| File.file?(f) }} file)"
       end
 
       def detail_of(input)
         (input['command'] || input['content'] || input['new_string'] || input['url'] || JSON.pretty_generate(input)).to_s
-      end
-
-      # File thường nằm trong thư mục dự án. File thiết kế, file và thư mục ẩn (tên bắt đầu bằng dấu chấm) thì không tính
-      def ordinary_file?(file)
-        return false if @folder.to_s.empty? || file.empty? || DESIGN_FILES.include?(File.extname(file).downcase)
-
-        root = "#{real_path(@folder)}/"
-        path = real_path(file)
-        path.start_with?(root) && !path[root.size..-1].split('/').any? { |part| part.start_with?('.') }
-      rescue SystemCallError
-        false
-      end
-
-      # Đường dẫn thật sau khi đi qua lối tắt; phần chưa có trên máy thì giữ nguyên
-      def real_path(file)
-        path = File.expand_path(file.tr('\\', '/'))
-        parent = path
-        parent = File.dirname(parent) until File.exist?(parent) || parent == File.dirname(parent)
-        (File.realpath(parent).chomp('/') + path[parent.chomp('/').size..-1]).downcase
       end
 
       # Mỗi đối tượng một dòng. Phần đang chọn đứng đầu, có dấu *. Tìm theo tên hoặc tag thì tìm cả trong nhóm
@@ -249,7 +276,7 @@ module VGD
         file = File.join(Store.run_dir, File.basename(name))
         return text('Không có ảnh này', true) unless name.start_with?('anh_') && File.file?(file)
 
-        image(file, 'image/png')
+        image(file, IMAGE_TYPES.fetch(File.extname(file), 'image/png'))
       end
 
       def screenshot(wanted)

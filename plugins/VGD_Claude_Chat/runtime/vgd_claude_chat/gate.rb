@@ -1,0 +1,272 @@
+# encoding: UTF-8
+
+module VGD
+  module ClaudeChat
+    # Cổng quyền chung cho cả ba hãng: năm cấp độ như app Claude, và luật cứng khi lưu, xoá có hiệu lực ở mọi cấp.
+    # Mỗi tin nhắn của người dùng có một Gate mới. Gate chỉ trả lời "chạy", "hỏi" hay "từ chối"; việc hỏi do khung chat làm.
+    class Gate
+      # Thứ tự và tên theo ô chọn quyền của app Claude
+      MODES = [
+        ['default', 'Manual', 'Hỏi trước mỗi lần sửa model, ghi file, chạy lệnh.'],
+        ['acceptEdits', 'Accept edits', 'Tự sửa model và file trong thư mục dự án, việc khác thì hỏi.'],
+        ['plan', 'Plan', 'Chỉ xem và lập kế hoạch, chưa sửa gì.'],
+        ['auto', 'Auto', 'Tự làm, việc rủi ro mới hỏi.'],
+        ['bypassPermissions', 'Bypass permissions', 'Gần như không hỏi. Chỉ dùng với bản nháp.']
+      ].freeze
+      DEFAULT = 'acceptEdits'
+
+      # answer: :run, :ask hoặc :refuse. Hỏi thì có kinds (loại việc) và files; từ chối thì có message cho bot
+      Verdict = Struct.new(:answer, :kinds, :files, :message, keyword_init: true)
+
+      DESIGN_FILES = %w[.skp .skb .layout .dwg .dxf .pdf].freeze
+      # Lệnh máy có thể xoá, dời hoặc ghi đè file
+      SHELL_TOUCH = /\b(?:rm|rmdir|rd|del|erase|unlink|shred|mv|move|ren|rename|cp|copy|xcopy|robocopy|ri|mi|rni|cpi|dd|truncate|rsync|tee|rmtree|rmSync|unlinkSync|shutil)\b|
+                     \b(?:Remove|Move|Rename|Copy)-Item|\b(?:Set|Add|Clear)-Content\b|\bOut-File\b|\bTee-Object\b|\b(?:Expand|Compress)-Archive\b|
+                     \b(?:sed|perl)\b[^|;&]*\s-\w*i|\bgit\s+(?:clean|checkout|reset|restore|rm|mv|stash|switch|rebase)\b|\s-(?:delete|exec)\b|
+                     \bos\.(?:remove|unlink|rename|replace)\b|\bFile[\].:]+(?:Delete|Move|Copy|WriteAll\w+|unlink|write)\b|\.(?:Delete|MoveTo|CopyTo)\(/xi.freeze
+      REDIRECT = />{1,2}\s*("[^"]+"|'[^']+'|[^\s;|&<>]+)/.freeze
+      NOWHERE = /\A(?:&\d|\$null|nul|\/dev\/null)\z/i.freeze
+      SHELL_DELETE_ONE = /\A\s*(?:rm|del|erase|unlink|ri|Remove-Item)\s+([^|&;<>$*?(){}\[\]`\n%]+)\z/i.freeze
+      EDITORS = %w[Write Edit NotebookEdit].freeze
+      SHELLS = %w[Bash PowerShell Monitor].freeze
+
+      attr_reader :mode, :folder
+
+      # text: chính tin nhắn người dùng vừa gõ. on_consent: gọi khi làm một việc cứng nhờ tin nhắn đó, để ghi vào khung chat
+      def initialize(mode:, folder:, text: '', &on_consent)
+        @mode = MODES.any? { |id, _| id == mode } ? mode : DEFAULT
+        @folder = folder.to_s
+        @consent = Consent.new(text)
+        @on_consent = on_consent
+        @made = {}
+      end
+
+      def plan?
+        @mode == 'plan'
+      end
+
+      FILE_KINDS = [Risk::DELETE, Risk::WRITE, Risk::SAVE].freeze
+
+      # ---- lệnh Ruby trong SketchUp, chung cho ba hãng
+
+      # deletes, writes: đường dẫn bot khai sẽ xoá hoặc ghi đè
+      def ruby(code, deletes, writes)
+        kinds = Risk.kinds(code)
+        reads = kinds.empty? && Risk.reads_only?(code) && (deletes + writes).empty?
+        return Verdict.new(answer: :run) if reads
+        return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
+
+        # Lưu model đang mở thì khỏi cần khai, khung chat tự biết là file nào
+        writes |= [Sketchup.active_model.path] if Risk.saves_open_model?(code) && !Sketchup.active_model&.path.to_s.empty?
+        hard = deletes.reject { |f| free_to_delete?(:delete, f) }
+        over = writes.reject { |f| free_to_write?(f) }
+        asked = [(Risk::DELETE unless hard.empty?), (Risk::OVERWRITE if over.any? { |f| File.exist?(f) }),
+                 (Risk::OUTSIDE if over.any? { |f| !File.exist?(f) })].compact
+        # Manual cũng không hỏi lại việc xoá, ghi đè mà tin nhắn người dùng đã nói rõ, miễn là lệnh không vẽ gì thêm
+        requested = asked.empty? && (deletes + writes).any? && (kinds - FILE_KINDS).empty? && !Risk.draws?(code)
+        asked |= level_kinds(code, kinds) unless requested
+        return Verdict.new(answer: :run) if asked.empty?
+
+        Verdict.new(answer: :ask, kinds: asked, files: (hard + over).uniq)
+      end
+
+      PLAN_REFUSAL = 'Đang ở cấp Plan: chỉ xem, chưa được sửa gì. Lệnh này có chỗ sửa, hoặc có hàm không chắc là chỉ đọc. ' \
+                     'Muốn xem thì dùng model_info, screenshot hoặc lệnh chỉ đọc số liệu. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.'
+
+      # Những gì cấp độ đang chọn bắt phải hỏi, ngoài luật cứng về file
+      def level_kinds(code, kinds)
+        always = kinds & [Risk::LOWLEVEL]
+        always << Risk::CLOSE if Risk.closes_model?(code) && unsaved?
+        # Xoá và ghi file do Guard soi lúc chạy, biết đúng đường dẫn, nên không hỏi theo chữ trong code
+        others = kinds - FILE_KINDS - [Risk::LOWLEVEL]
+        others -= [Risk::MODEL] if always.include?(Risk::CLOSE)
+        case @mode
+        when 'default' then always + others + (kinds & FILE_KINDS) + (kinds.empty? ? [Risk::DRAW] : [])
+        when 'auto' then always + (others - [Risk::INDIRECT, Risk::MACHINE])
+        when 'bypassPermissions' then always
+        else always + others
+        end.uniq
+      end
+
+      def unsaved?
+        model = Sketchup.active_model
+        !model.nil? && model.modified?
+      end
+
+      # ---- công cụ có sẵn của Claude Code
+
+      # Việc phải hỏi ở mọi cấp: [loại việc, các file], hoặc nil
+      def hard_native(tool, input)
+        if SHELLS.include?(tool)
+          command = input['command'].to_s
+          return unless touches_files?(command)
+
+          files = simple_delete(command)
+          return if files && files.all? { |f| free_to_delete?(:delete, f) }
+
+          [Risk::DELETE, files || []]
+        elsif EDITORS.include?(tool)
+          file = full_path(native_file(input))
+          return if file.empty? || (plan? && file =~ %r{/\.claude/plans/[^/]+\.md\z})
+
+          [Risk::OVERWRITE, [file]] if replaces?(tool, file) && !free_to_write?(file)
+        end
+      end
+
+      # Claude Code đã dừng lại để hỏi: cho luôn khi chính tin nhắn người dùng yêu cầu, còn lại hỏi
+      def native(tool, input)
+        file = native_file(input)
+        return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan? && EDITORS.include?(tool)
+
+        hard = hard_native(tool, input)
+        return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan? && hard
+        return Verdict.new(answer: :ask, kinds: [hard[0]], files: hard[1]) if hard
+        return Verdict.new(answer: :run) if asked_by_user?(tool, input, file)
+
+        Verdict.new(answer: :ask, kinds: [native_kind(tool)], files: file.empty? ? [] : [file])
+      end
+
+      def native_file(input)
+        (input['file_path'] || input['notebook_path'] || input['path']).to_s
+      end
+
+      # ---- luật cứng về file
+
+      def free_to_delete?(action, file)
+        return true if made?(file)
+        return false if critical?(file)
+
+        @consent.covers?(action, real_path(file), homes) && noted(action, file)
+      end
+
+      def free_to_write?(file)
+        return made?(file) || inside?(file) || %w[auto bypassPermissions].include?(@mode) unless File.exist?(file)
+        return true if made?(file)
+        return false if critical?(file)
+
+        model = Sketchup.active_model&.path.to_s
+        return noted(:overwrite, file) if !model.empty? && same?(model, file) && @consent.save_model?(File.basename(model))
+
+        @consent.covers?(:overwrite, real_path(file), homes) && noted(:overwrite, file)
+      end
+
+      # File do chính bot tạo từ tin nhắn này thì được sửa và xoá tiếp
+      def made(file)
+        @made[real_path(file)] = true
+      end
+
+      def made?(file)
+        @made.key?(real_path(file))
+      end
+
+      def inside?(file)
+        !@folder.empty? && real_path(file).start_with?("#{real_path(@folder)}/")
+      end
+
+      # Ổ đĩa, Windows, Program Files, thư mục người dùng, và chính thư mục dự án: không câu nhắn nào thay được cho lần bấm đồng ý
+      def critical?(file)
+        path = real_path(file)
+        return true if path =~ %r{\A(?:[a-z]:)?/?\z}
+
+        system = %w[SystemRoot ProgramFiles ProgramFiles(x86) ProgramData].map { |n| ENV[n] }.compact.map { |d| real_path(d) }
+        return true if system.any? { |d| path == d || path.start_with?("#{d}/") }
+
+        home = ENV['USERPROFILE'].to_s
+        kept = [@folder, home].reject(&:empty?).map { |d| real_path(d) }
+        return true if kept.any? { |d| d == path || d.start_with?("#{path}/") }
+
+        !home.empty? && File.dirname(path) == real_path(home) && File.directory?(file)
+      end
+
+      def same?(one, other)
+        real_path(one) == real_path(other)
+      end
+
+      # Đường dẫn thật sau khi đi qua lối tắt; phần chưa có trên máy thì giữ nguyên
+      def real_path(file)
+        path = File.expand_path(utf8(file).tr('\\', '/'))
+        parent = path
+        parent = File.dirname(parent) until File.exist?(parent) || parent == File.dirname(parent)
+        rest = path[parent.chomp('/').size..-1].to_s
+        (File.realpath(parent).chomp('/') + rest).downcase
+      rescue SystemCallError
+        path.downcase
+      end
+
+      # Đường dẫn Claude Code đưa có thể tính từ thư mục dự án
+      def full_path(file)
+        return '' if file.empty?
+
+        File.expand_path(utf8(file).tr('\\', '/'), @folder.empty? ? nil : @folder)
+      end
+
+      private
+
+      def utf8(text)
+        text.to_s.dup.force_encoding('UTF-8').scrub
+      end
+
+      # Thư mục được hiểu khi người dùng chỉ ghi tên file: thư mục dự án và thư mục của model đang mở
+      def homes
+        model = Sketchup.active_model&.path.to_s
+        [@folder, model.empty? ? '' : File.dirname(model.tr('\\', '/'))].reject(&:empty?).map { |d| real_path(d) }
+      end
+
+      def noted(action, file)
+        key = [action, real_path(file)]
+        unless (@noted ||= {})[key]
+          @noted[key] = true
+          @on_consent&.call(action, file)
+        end
+        true
+      end
+
+      def replaces?(tool, file)
+        return false unless File.exist?(file)
+
+        tool == 'Write' || DESIGN_FILES.include?(File.extname(file).downcase)
+      end
+
+      def touches_files?(command)
+        return true if command =~ SHELL_TOUCH
+
+        command.scan(REDIRECT).flatten.any? do |target|
+          target = target.delete(%q("'))
+          next if target =~ NOWHERE
+
+          target =~ /[$%*?`(]/ || File.exist?(full_path(target)) && !made?(full_path(target))
+        end
+      end
+
+      # Lệnh chỉ xoá vài file viết thẳng tên: trả về các đường dẫn; phức tạp hơn thì nil
+      def simple_delete(command)
+        rest = command[SHELL_DELETE_ONE, 1]
+        return unless rest
+
+        words = rest.scan(/"[^"]*"|'[^']*'|\S+/).map { |w| w.delete(%q("')) }
+        flags, files = words.partition { |w| w =~ %r{\A(?:-|/[a-z]\z)}i }
+        return if files.empty? || flags.any? { |f| f !~ %r{\A(?:-f|-force|-literalpath|-path|/q|/f)\z}i }
+
+        files.map { |f| full_path(f) }
+      end
+
+      # Cấp Manual vẫn hỏi, trừ đúng lệnh xoá hoặc ghi đè mà tin nhắn người dùng đã nói rõ
+      def asked_by_user?(tool, input, file)
+        return !simple_delete(input['command'].to_s).nil? if SHELLS.include?(tool)
+
+        path = full_path(file)
+        tool == 'Write' && !path.empty? && File.exist?(path) && !made?(path)
+      end
+
+      def native_kind(tool)
+        case tool
+        when *SHELLS then Risk::RUN
+        when *EDITORS then Risk::WRITE
+        when 'Read', 'Glob', 'Grep' then 'đọc file ngoài thư mục dự án'
+        when 'WebFetch', 'WebSearch' then Risk::NETWORK
+        else "dùng công cụ #{tool}"
+        end
+      end
+    end
+  end
+end

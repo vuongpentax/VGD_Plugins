@@ -1,5 +1,6 @@
 # encoding: UTF-8
-# Kiểm tra công cụ SketchUp trả về gọn mà không giấu gì: xem model theo trang và theo bộ lọc, kết quả dài, cỡ ảnh, hỏi cho phép, code lỗi giữa chừng.
+# Kiểm tra công cụ SketchUp trả về gọn mà không giấu gì: xem model theo trang và theo bộ lọc, kết quả dài, cỡ ảnh, nhận ra lệnh rủi ro, code lỗi giữa chừng.
+# Cấp độ quyền và luật cứng kiểm ở test_gate.rb.
 #   ruby dev/test_tools.rb          (chạy từ plugins/VGD_Claude_Chat, ngoài SketchUp vì dùng SketchUp giả)
 require 'json'
 require 'tmpdir'
@@ -80,7 +81,7 @@ module Sketchup
   end
 end
 
-%w[store risk ruby_runner tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store risk consent gate guard ruby_runner tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatToolsTest
   T = VGD::ClaudeChat::Tools
@@ -117,12 +118,13 @@ module ClaudeChatToolsTest
     @asked = []
     @allow = false
     @tools = T.new { |kinds, files, _detail, &done| @asked << [kinds, files]; done.call(@allow) }
+    @tools.gate = VGD::ClaudeChat::Gate.new(mode: 'acceptEdits', folder: ENV['LOCALAPPDATA'])
     model_info
     long_text
     screenshot
     permission
     risk
-    claude_files
+    reading
     broken_code
     @fails
   ensure
@@ -177,12 +179,13 @@ module ClaudeChatToolsTest
                risk::DELETE => ['File.delete(x)', 'File::unlink(x)', '"#{File.delete(x)}"', "x = /'/; File.delete(a); y = 'b'", 'FileUtils.rm_rf(x)', 'Pathname.new(p).delete', 'Dir.rmdir(x)'],
                risk::WRITE => ['File.write("a", 1)', 'File.open(p, "w")', 'File.open(p, File::WRONLY)', 'File.open(p, mode)', 'File.open("a.txt", mode: "w")', 'File.open "a", "a" do |f| end',
                                'File.open(File.join(a, "b"), "r+")', 'CSV.open(p, "wb")', 'IO.sysopen(p, "w")', 'open("|calc")'],
-               risk::RUN => ['system cmd', 'system("calc")', 'exec cmd', '`calc`', '%x(calc)', 'Kernel.send(:system, "x")', 'IO.popen("x")', 'WIN32OLE.new("x")', 'UI.openURL("x")'],
+               risk::RUN => ['system cmd', 'system("calc")', 'exec cmd', '`calc`', '%x(calc)', 'Kernel.send(:system, "x")', 'IO.popen("x")', 'UI.openURL("x")'],
+               risk::LOWLEVEL => ['WIN32OLE.new("x")', 'Fiddle.dlopen("x")'],
                risk::NETWORK => ['Net::HTTP.get(u)', 'URI.open(u)', 'TCPSocket.new(a, 1)', 'Sketchup::Http::Request.new(u)'],
                risk::MODEL => ['Sketchup.open_file("a")', 'Sketchup.undo', 'Sketchup.send_action("x")'],
                risk::SETTINGS => ['Sketchup.write_default("a", "b", 1)', 'Sketchup.extensions["x"].uncheck', 'Sketchup.register' + '_extension(e, true)'],
                risk::LOAD => ['load "C:/x.rb"', 'require "C:/x.rb"', 'require name'],
-               risk::INDIRECT => ['eval("File.del" + "ete(x)")', 'Object.const_get("File")', 'File.method(:delete).call(x)', 'x.instance_eval(s)'],
+               risk::INDIRECT => ['eval("File.del" + "ete(x)")', 'Object.const_get("File")', 'File.method(:delete).call(x)', 'x.instance_eval(s)', 'Thread.new { 1 }'],
                risk::MACHINE => ['ENV["PATH"]'] }
     missed = danger.flat_map { |kind, codes| codes.reject { |c| risk.kinds(c).include?(kind) } }
     check "lệnh cần hỏi thì hỏi #{missed}", missed.empty?
@@ -197,26 +200,19 @@ module ClaudeChatToolsTest
     risk.define_singleton_method(:tokens, original)
   end
 
-  # Claude Code hỏi quyền qua công cụ approve
-  def self.claude_files
+  # Lệnh nào chắc chắn chỉ đọc: cấp Manual và Plan dựa vào đây
+  def self.reading
     risk = VGD::ClaudeChat::Risk
-    root = File.join(ENV['LOCALAPPDATA'], 'du an')
-    FileUtils.mkdir_p(File.join(root, 'con'))
-    @tools.folder = root
-    @allow = false
-    ask = lambda do |tool, input|
-      @asked.clear
-      answer = JSON.parse(text('approve', 'tool_name' => tool, 'input' => input))['behavior']
-      [answer, @asked.map(&:first).flatten]
-    end
-    check 'ghi file thường trong dự án thì không hỏi', ask['Write', { 'file_path' => "#{root}/con/moi/ghi_chu.txt" }] == ['allow', []] && ask['Edit', { 'file_path' => "#{root}\\a.csv" }] == ['allow', []]
-    outside = ["#{root}/tu.skp", "#{root}/con/BAN VE.LAYOUT", "#{root}/.claude/settings.json", "#{root}/../ngoai.txt", "#{root} khac/a.txt", '']
-    check 'ghi đè file thiết kế, file ẩn, file ngoài dự án thì hỏi', outside.all? { |f| ask['Write', { 'file_path' => f }] == ['deny', [risk::WRITE]] }
-    check 'lệnh xoá trên máy thì hỏi, nói là xoá', ['rm a.txt', 'cd x && rm -rf y', 'Remove-Item a.skp', 'del a.txt'].all? { |c| ask['PowerShell', { 'command' => c }] == ['deny', [risk::DELETE]] }
-    check 'lệnh khác trên máy thì hỏi', ask['Bash', { 'command' => 'python x.py' }] == ['deny', [risk::RUN]]
-    check 'đọc file ngoài dự án thì hỏi', ask['Read', { 'file_path' => 'C:/bi_mat.txt' }] == ['deny', ['đọc file ngoài thư mục dự án']]
-    @tools.folder = nil
-    check 'chưa biết thư mục dự án thì hỏi', ask['Write', { 'file_path' => "#{root}/a.txt" }].first == 'deny'
+    quiet = ->(code) { risk.kinds(code).empty? && risk.reads_only?(code) }
+    reads = ['Sketchup.active_model.selection.map { |e| [e.name, e.bounds.width.to_mm.round(1)] }', 'm.definitions.select { |d| d.name =~ /Hông/ }.map { |d| d.instances.size }',
+             'm.entities.grep(Sketchup::Group).each { |g| puts "#{g.name}: #{g.volume.to_f}" }', '[g.layer.name, g.material&.name, g.transformation.origin.to_a.map(&:to_mm)]',
+             'h = Hash.new(0); m.entities.each { |e| h[e.class] += 1 }; h', 'g.get_attribute("VGD", "x")', 'm.shadow_info["Latitude"]', 'a == b && c.size >= 3', '{ ten: g.name }']
+    asked = reads.reject(&quiet)
+    check "lệnh chỉ đọc số liệu thì nhận ra #{asked}", asked.empty?
+    edits = ['g.name = "x"', 'g.erase!', 'e.add_face(p)', 'f.pushpull(3)', 'm.layers.add("x")', 'm.start_operation("x")', 'm.rendering_options["x"] = 1', 'm.definitions.load("x")', 'g.set_attribute("a", "b", 1)',
+             'g.move!(t)', 'f.reverse!', 'm.pages.erase(p)', 'x.name += "a"', 'g.material, b = m, 1', 'instances.each(&:erase!)', 'defn.entities.clear!', 'm.attribute_dictionaries.delete("x")', 'g.explode',
+             'g.ham_la', 'def f; end', 'File.write("a", "b")', 'x.send(:erase!)']
+    check "lệnh có sửa hoặc có hàm lạ thì không coi là chỉ đọc #{edits.select(&quiet)}", edits.none?(&quiet)
   end
 
   def self.broken_code
@@ -264,13 +260,16 @@ module ClaudeChatToolsTest
     call('screenshot', 'rong' => 1400)
     call('screenshot', 'rong' => 99_999)
     call('screenshot', 'rong' => 1)
+    images = { 'anh_1.png' => 'image/png', 'anh_2.jpg' => 'image/jpeg', 'anh_3.webp' => 'image/webp' }
+    images.each_key { |name| File.binwrite(File.join(VGD::ClaudeChat::Store.run_dir, name), 'x') }
+    check 'ảnh dán vào được ghi đúng loại', images.all? { |name, type| call('user_image', 'name' => name)['content'][0]['mimeType'] == type }
     check 'ảnh mặc định 800, xin nét hơn tới 1400', Sketchup.active_model.active_view.shots == [[800, 450], [1400, 788], [1400, 788], [200, 113]]
   end
 
   def self.permission
     file = File.join(ENV['LOCALAPPDATA'], 'giu.txt')
     File.write(file, 'x')
-    refused = call('run_ruby', 'code' => "File.delete(#{file.inspect})")
+    refused = call('run_ruby', 'code' => "File.delete(#{file.inspect})", 'xoa' => [file])
     check 'lệnh nguy hiểm vẫn hỏi, không cho thì không chạy', refused['isError'] && @asked.size == 1 && File.file?(file)
     call('model_info')
     call('read_more', 'bat_dau' => 0)

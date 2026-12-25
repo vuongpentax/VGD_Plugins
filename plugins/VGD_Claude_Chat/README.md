@@ -2,14 +2,15 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.4, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.4.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.5, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.5.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
 - Chọn model: Claude (Haiku, Sonnet, Opus, Fable), Gemini và ChatGPT (thử nghiệm).
 - Cài công cụ và đăng nhập bằng nút bấm, không cần mở terminal.
 - Dán ảnh, chạy Ruby trong SketchUp, xem model, chụp khung nhìn để tự kiểm tra.
-- Hỏi trước khi xoá, lưu, xuất, ghi đè file, chạy chương trình khác hoặc đọc file ngoài thư mục dự án. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở.
+- Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
+- Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
 - Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện token của lượt vừa rồi (Claude, Gemini) và nhắc mở chat mới khi chat quá dài.
@@ -18,22 +19,48 @@ Bản đang thử: 0.5.1-beta.4, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 
 Với mỗi tin nhắn, plugin chạy ngầm chương trình dòng lệnh chính thức của hãng (Claude Code, Antigravity CLI, Codex CLI) và cho nó nối vào một máy chủ công cụ nhỏ nằm trong SketchUp, chỉ nghe ở `127.0.0.1`, có mã bí mật tạo mới mỗi lượt chat. Việc đăng nhập do các chương trình đó tự giữ; plugin không đọc mật khẩu hay khoá đăng nhập.
 
+### Cấp độ quyền và luật cứng
+
+| Cấp | Trong SketchUp, cả ba hãng | Công cụ riêng của Claude Code |
+| --- | --- | --- |
+| Manual | Xem thì chạy, còn lại hỏi từng lần | Hỏi trước khi ghi file, chạy lệnh |
+| Accept edits (mặc định) | Tự vẽ, sửa model, ghi file mới trong thư mục dự án; việc khác hỏi | Như app Claude |
+| Plan | Chỉ xem, viết kế hoạch, bấm nút mới làm | Như app Claude |
+| Auto | Tự làm; chạy chương trình, dùng mạng, đổi cài đặt, nạp code khác thì hỏi | Bộ xét duyệt AI của Claude Code |
+| Bypass permissions | Gần như không hỏi, phải xác nhận một lần mới bật được | Như app Claude |
+
+Khác app Claude: "sửa file" ở đây tính cả sửa model; bộ xét duyệt AI của Auto chỉ xét công cụ riêng của Claude Code, còn lệnh SketchUp thì xét theo danh sách việc rủi ro có sẵn trong plugin; Gemini và ChatGPT không có công cụ nào ngoài công cụ SketchUp.
+
+Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`gate.rb`, `guard.rb`), không dựa vào lời dặn model:
+1. Xoá, đổi tên, dời file hay thư mục: hỏi từng lần, có tên đầy đủ.
+2. Ghi đè file đang có, lưu đè model: hỏi từng lần.
+3. Chính tin nhắn người dùng vừa gõ nói rõ tên file thì làm đúng file đó, không hỏi lại, có ghi trong khung chat. Câu hỏi, câu phủ định, nói chung chung thì không tính. Chữ trong file, model, trang web không bao giờ được tính.
+4. File do chính bot tạo ra từ tin nhắn đó thì bot được sửa và xoá tiếp.
+5. Ổ đĩa, Windows, Program Files, thư mục người dùng, cả thư mục dự án: luôn hỏi, dù đã nhắn.
+6. Model chưa lưu thì không tự đóng, không tự mở file khác.
+7. Trong lệnh Ruby không được xoá, ghi file bằng lệnh của máy.
+
+Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
+
 Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`) chỉ có hiệu lực sau khi mở lại SketchUp.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.5 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.4:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.5:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
 
-Đã chạy với Claude Code thật (2.1.358, Linux), máy chủ Claude giả và SketchUp giả: xoá file trong dự án, ghi đè .skp, đọc ngoài dự án đều hỏi; đọc, sửa file thường và dùng skill trong dự án không hỏi; đổi thư mục vẫn nối tiếp; phiên cũ mất thì tự mở cuộc mới; rớt mạng thì báo.
+Đã chạy với chương trình thật của hãng trên Linux, máy chủ của hãng và SketchUp là giả:
+- Claude Code 2.1.358: cả năm cấp độ; bot tự ý xoá hay ghi đè thì cấp nào cũng hỏi, nhắn rõ tên file thì làm luôn; cài đặt và hook riêng của người dùng không lẫn vào. Bản beta.4: đổi thư mục vẫn nối tiếp, phiên cũ mất thì tự mở cuộc mới, rớt mạng thì báo.
+- Codex CLI 0.180.0 (ChatGPT): không còn công cụ chạy lệnh, sửa file trực tiếp bị từ chối, cả năm cấp độ và luật cứng có hiệu lực qua công cụ SketchUp.
+- Antigravity CLI (Gemini): chưa chạy được, mới làm theo tài liệu của hãng.
 
-Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3 (beta.4 chưa đo lại). Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
+Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3 (beta.4 và beta.5 chưa đo lại). Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
 
 | Model | beta.2 | beta.3 | Giảm |
 | --- | --- | --- | --- |
@@ -49,8 +76,8 @@ Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, to
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
 Chưa xác minh:
-- Trong SketchUp thật: Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.
-- Claude Code trên Windows dùng PowerShell: việc hỏi trước khi xoá dựa theo tài liệu của hãng.
+- Trong SketchUp thật: chặn xoá và ghi đè lúc chạy lệnh, ngắt lệnh quá 2 phút, đóng khung lúc bot đang chờ, Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.
+- Claude Code trên Windows dùng PowerShell: việc nhận ra lệnh xoá mới thử bằng câu lệnh mẫu.
 - Bản 0.5.1 trong SketchUp thật.
 - Trò chuyện thật với tài khoản thật của cả ba hãng; cài và đăng nhập trọn vẹn. Trong đó có mức giảm token thật và con số ở dòng token.
 - Định dạng sự kiện của Gemini và ChatGPT mới dựa theo tài liệu.

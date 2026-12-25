@@ -1,8 +1,12 @@
 # encoding: UTF-8
 require 'json'
+require 'securerandom'
 
 module VGD
   module ClaudeChat
+    # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Permit, false)
+
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
       TICK = 0.1
@@ -16,6 +20,8 @@ module VGD
       # Khi cuộc trò chuyện cũ không còn: gửi kèm chừng này tin gần nhất, mỗi tin cắt ở chừng này chữ
       RECAP_MESSAGES = 12
       RECAP_LENGTH = 600
+      IMAGE_ENDINGS = { 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp' }.freeze
+      GO = 'Làm theo kế hoạch trên.'
       LOST_SESSION = /(conversation|session|thread).{0,60}not found|No conversation found/i.freeze
       # [dấu hiệu trong câu lỗi của hãng, câu báo cho người dùng]. Xét từ trên xuống, %s là tên hãng
       ERRORS = [
@@ -34,6 +40,8 @@ module VGD
         @questions = {}
         @allowed = []
         @question_id = 0
+        @draft = { 'text' => '', 'images' => [] }
+        Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { push_setup }
         load_model_chat
@@ -45,6 +53,7 @@ module VGD
         @dialog = UI::HtmlDialog.new(dialog_title: 'VGD Claude Chat', preferences_key: 'VGD_ClaudeChat', width: 420,
                                      height: 720, min_width: 320, min_height: 400, style: UI::HtmlDialog::STYLE_DIALOG)
         add_callbacks
+        @dialog.set_on_closed { panel_closed }
         @dialog.set_file(File.join(__dir__, 'ui', 'index.html'))
         @dialog.show
         @setup.check
@@ -74,6 +83,7 @@ module VGD
 
         stop
         load_model_chat
+        @plan = false
         push_state
       end
 
@@ -98,7 +108,10 @@ module VGD
 
       def add_callbacks
         @dialog.add_action_callback('ready') { |_| push_state }
-        @dialog.add_action_callback('send') { |_, text, images| start_turn(text.to_s, Array(images)) }
+        @dialog.add_action_callback('send') { |_, text, images| send_message(text.to_s, Array(images)) }
+        @dialog.add_action_callback('draft') { |_, text, images| @draft = { 'text' => text.to_s, 'images' => Array(images) } }
+        @dialog.add_action_callback('pick_mode') { |_, mode| pick_mode(mode.to_s) }
+        @dialog.add_action_callback('go') { |_, mode| go(mode.to_s) }
         @dialog.add_action_callback('stop') { |_| stop }
         @dialog.add_action_callback('new_chat') { |_| reset_chat }
         @dialog.add_action_callback('answer') { |_, id, allowed, again| answer(id.to_i, allowed == true, again == true) }
@@ -121,6 +134,7 @@ module VGD
       def load_model_chat
         @path = model_path
         @data = Store.load_chat(@path)
+        @data['id'] ||= SecureRandom.hex(6)
         @data['sessions'] ||= {}
         @data['old'] ||= []
       end
@@ -140,14 +154,19 @@ module VGD
 
       def push_state
         push('type' => 'state', 'file' => file_name, 'folder' => work_folder,
-             'log' => @data['log'], 'old' => @data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?)
+             'log' => @data['log'], 'old' => @data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?, 'draft' => @draft)
+        push_mode
         push_usage
         push_setup
         @questions.each { |id, q| push_question(id, q) }
       end
 
+      def push_mode
+        push('type' => 'mode', 'value' => mode, 'modes' => Gate::MODES, 'planned' => @planned == true && @turn.nil?)
+      end
+
       def push_setup
-        push('type' => 'setup', 'state' => @setup.state, 'account' => @setup.account, 'error' => @setup.error,
+        push('type' => 'setup', 'state' => @setup.state, 'busy' => %w[installing logging_in].include?(@setup.state), 'account' => @setup.account, 'error' => @setup.error,
              'name' => @engine.label, 'site' => @engine.site)
       end
 
@@ -163,16 +182,67 @@ module VGD
         push('type' => 'message', 'role' => role, 'text' => text)
       end
 
+      # ---- cấp độ quyền, nhớ theo thư mục dự án như app Claude; riêng Plan chỉ giữ trong đoạn chat đang mở
+
+      def mode
+        return 'plan' if @plan
+
+        settings = Store.settings
+        saved = (settings['modes'] || {})[work_folder.downcase]
+        return Gate::DEFAULT unless Gate::MODES.any? { |id, _| id == saved } && saved != 'plan'
+
+        saved == 'bypassPermissions' && settings['allow_bypass'] != true ? Gate::DEFAULT : saved
+      end
+
+      def pick_mode(wanted)
+        return push_mode if @turn || Gate::MODES.none? { |id, _| id == wanted }
+        return push_mode if wanted == 'bypassPermissions' && !bypass_allowed?
+
+        @plan = wanted == 'plan'
+        @planned = false
+        Store.save_setting('modes', (Store.settings['modes'] || {}).merge(work_folder.downcase => wanted)) unless @plan
+        push_mode
+      end
+
+      # App Claude bắt bật riêng một công tắc trước khi dùng cấp này; ở đây là một lần xác nhận
+      def bypass_allowed?
+        return true if Store.settings['allow_bypass'] == true
+
+        warning = "Bật Bypass permissions?\n\nBot sẽ tự sửa model, ghi file mới và chạy chương trình trên máy mà không hỏi. " \
+                  "Chỉ nên dùng với bản nháp.\n\nLuật cứng vẫn giữ: xoá file, lưu đè, đóng model chưa lưu thì vẫn hỏi."
+        return false unless UI.messagebox(warning, MB_OKCANCEL) == IDOK
+
+        Store.save_setting('allow_bypass', true)
+        true
+      end
+
+      # Bấm nút dưới kế hoạch: đổi cấp độ rồi làm
+      def go(wanted)
+        return if @turn || !%w[default acceptEdits].include?(wanted)
+
+        pick_mode(wanted)
+        start_turn(GO, [])
+      end
+
       # ---- một lượt chat
+
+      def send_message(text, images)
+        @draft = { 'text' => '', 'images' => [] }
+        start_turn(text, images)
+      end
 
       def start_turn(text, images)
         return if @turn || (text.strip.empty? && images.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
         @path = model_path
+        @planned = false
+        push_mode
         add_log('user', images.empty? ? text : "#{text}\n[#{images.size} ảnh]".strip)
         @message = build_prompt(text, images)
         @retried = false
+        @gate = Gate.new(mode: mode, folder: work_folder, text: text) { |action, file| add_log('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
+        RubyRunner.reset
         run_turn(@message)
       rescue StandardError => e
         @turn = nil
@@ -180,10 +250,13 @@ module VGD
         push('type' => 'running', 'value' => false)
       end
 
+      ON_REQUEST = { delete: 'Xoá', rename: 'Đổi tên', overwrite: 'Lưu đè' }.freeze
+
       def run_turn(prompt)
         folder = work_folder
         @tools ||= Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
-        @tools.folder = folder
+        @tools.gate = @gate
+        @tools.on_plan = ->(plan) { add_log('assistant', plan) unless plan.strip.empty? }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
         @stopped = false
@@ -193,7 +266,7 @@ module VGD
         @data.delete('usage')
         push_usage
         request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: prompt, model: @model,
-                                       session: @data['sessions'][@engine.id], server: @server)
+                                       session: @data['sessions'][@engine.id], server: @server, mode: @gate.mode)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push('type' => 'running', 'value' => true)
         start_timer
@@ -202,9 +275,14 @@ module VGD
       def build_prompt(text, images)
         files = images.each_with_index.map { |data, i| save_image(data, i) }
         selected = Sketchup.active_model ? Sketchup.active_model.selection.size : 0
-        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, đang chọn #{selected} đối tượng]"]
+        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, đang chọn #{selected} đối tượng. Cấp độ quyền: #{mode_line}]"]
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
         lines.join("\n")
+      end
+
+      def mode_line
+        _, name, about = Gate::MODES.find { |id, _| id == mode }
+        "#{name}. #{about}"
       end
 
       # Công cụ của hãng không còn giữ cuộc trò chuyện cũ: mở cuộc mới, kèm vài tin gần nhất, rồi gửi lại
@@ -224,7 +302,8 @@ module VGD
       end
 
       def save_image(data, index)
-        file = File.join(Store.run_dir, "anh_#{Time.now.to_i}_#{index}.png")
+        ending = IMAGE_ENDINGS.fetch(data.to_s[%r{\Adata:([\w/+.-]+)}, 1], 'png')
+        file = File.join(Store.run_dir, "anh_#{Time.now.to_i}_#{index}.#{ending}")
         File.binwrite(file, data.to_s.split(',', 2).last.unpack1('m'))
         file
       end
@@ -244,6 +323,7 @@ module VGD
       rescue StandardError => e
         @turn&.stop
         @turn = nil
+        @questions.clear
         add_log('error', "Lỗi khung chat: #{e.message}")
         push('type' => 'running', 'value' => false)
         stop_timer
@@ -310,6 +390,9 @@ module VGD
         Store.save_chat(@path, @data)
         add_log('error', explain(text)) if text
         push('type' => 'running', 'value' => false)
+        @planned = @gate.plan? && text.nil?
+        push_mode
+        Sketchup.status_text = 'VGD Claude Chat: đã xong, mở khung chat để xem.' unless visible?
       end
 
       def error_source
@@ -343,6 +426,7 @@ module VGD
         stop
         @data = Store.start_over(@data)
         Store.save_chat(@path, @data)
+        @plan = @planned = false
         push_state
       end
 
@@ -372,7 +456,8 @@ module VGD
       end
 
       def pick_model(choice)
-        return push_state if @turn
+        # Đang cài hoặc đang đăng nhập mà đổi hãng thì việc đó bị cắt ngang
+        return push_state if busy_reason
 
         before = @engine
         @engine, @model = Engines.parse(choice)
@@ -435,6 +520,11 @@ module VGD
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
         show unless @dialog&.visible?
         push_question(@question_id, @questions[@question_id])
+      end
+
+      # Đóng khung trong lúc bot đang chờ trả lời thì nhắc ở thanh trạng thái, vì bot sẽ chờ mãi
+      def panel_closed
+        Sketchup.status_text = 'VGD Claude Chat đang chờ anh/chị cho phép. Bấm nút VGD CLD để mở lại khung chat.' if @questions.any?
       end
 
       def push_question(id, question)

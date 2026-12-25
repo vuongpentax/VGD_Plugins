@@ -7,12 +7,12 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[store win_process risk skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[store win_process risk consent gate guard skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
   E = VGD::ClaudeChat::Engines
-  Server = Struct.new(:url, :token)
+  Server = Struct.new(:url, :token, :hook_url)
   @fails = []
 
   def self.check(name, ok)
@@ -26,7 +26,7 @@ module ClaudeChatEnginesTest
 
   def self.run
     @dir = Dir.mktmpdir
-    @server = Server.new('http://127.0.0.1:5000/mcp', 'abc123')
+    @server = Server.new('http://127.0.0.1:5000/mcp', 'abc123', 'http://127.0.0.1:5000/hook')
     choices
     claude
     google
@@ -37,8 +37,8 @@ module ClaudeChatEnginesTest
     FileUtils.rm_rf(@dir)
   end
 
-  def self.request(session: nil, model: '')
-    E::Request.new(dir: @dir, folder: @dir, prompt: 'Vẽ tủ "1200"', session: session, model: model, server: @server)
+  def self.request(session: nil, model: '', mode: nil)
+    E::Request.new(dir: @dir, folder: @dir, prompt: 'Vẽ tủ "1200"', session: session, model: model, server: @server, mode: mode)
   end
 
   def self.choices
@@ -58,9 +58,17 @@ module ClaudeChatEnginesTest
                           { 'type' => 'result', 'is_error' => false }])
     check 'Claude: đọc đúng sự kiện', got == [{ session: 's' }, { delta: 'A' }, { text: 'AB' }, { tool: 'Read' }, { done: true }]
     claude_usage(engine)
-    check 'Claude: chế độ thường, hỏi trước khi xoá file', command.include?('--permission-mode default') && !command.match?(/acceptEdits|bypass|dangerously|Read,|Glob|Grep/)
-    folders = JSON.parse(File.read(File.join(@dir, 'quyen.json'), encoding: 'UTF-8'))['permissions']
-    check 'Claude: chỉ mở thêm thư mục skill, không tự cho phép việc gì', folders.keys == ['additionalDirectories'] && folders.values.flatten.size == 1
+    gate = VGD::ClaudeChat::Gate
+    check 'Claude: cấp độ quyền là của chính Claude Code', gate::MODES.all? { |id, _| engine.command(request(mode: id)).include?("--permission-mode #{id} ") } && command.include?('--permission-mode acceptEdits ')
+    check 'Claude: không tự cho phép công cụ nào ngoài SketchUp và Skill', command[/--allowedTools (\S+)/, 1].split(',').all? { |t| t.start_with?('mcp__sketchup__') || t == 'Skill' }
+    check 'Claude: chỉ cấp Plan mới có công cụ nộp kế hoạch', !engine.command(request(mode: 'plan')).include?('ExitPlanMode') && command.include?('ExitPlanMode') && command.include?('Monitor')
+    check 'Claude: không nạp cài đặt, hook, quyền riêng của người dùng', command.include?('--setting-sources "" ')
+    settings = JSON.parse(File.read(File.join(@dir, 'quyen.json'), encoding: 'UTF-8'))
+    check 'Claude: chỉ mở thêm thư mục skill, không tự cho phép việc gì', settings['permissions'].keys == ['additionalDirectories'] && settings['permissions'].values.flatten.size == 1
+    hook = settings.dig('hooks', 'PreToolUse', 0)
+    check 'Claude: lệnh máy và ghi file đều báo trước cho luật cứng, hook hỏng thì chặn',
+          hook['matcher'].split('|').sort == %w[Bash Edit Monitor NotebookEdit PowerShell Write] && hook['hooks'][0].values_at('type', 'url', 'onFailure') == ['http', @server.hook_url, 'block'] &&
+          hook['hooks'][0]['headers'] == { 'Authorization' => 'Bearer abc123' }
     check 'Claude: báo đang thử lại', engine.translate('type' => 'system', 'subtype' => 'api_retry', 'attempt' => 2, 'max_retries' => 10, 'error_status' => nil) == [{ retry: [2, 10, nil] }]
     check 'Claude: nạp sẵn công cụ SketchUp', JSON.parse(File.read(File.join(@dir, 'mcp.json'), encoding: 'UTF-8')).dig('mcpServers', 'sketchup', 'alwaysLoad') == true
     check 'Claude: không đổi model hay tự cắt chat', !engine.command(request).match?(/--model|--effort|--autocompact/)
@@ -107,8 +115,10 @@ module ClaudeChatEnginesTest
     command = engine.command(request(session: 'c-1', model: 'gemini-helium-medium'))
     check 'Gemini: có model và cuộc trò chuyện cũ', command.include?('--model gemini-helium-medium') && command.include?('--conversation c-1')
     check 'Gemini: không tự cho phép mọi thứ', !command.include?('dangerously')
-    settings = JSON.parse(File.read(File.join(@dir, 'agy.json'), encoding: 'UTF-8'))['permissions']
-    check 'Gemini: chỉ được dùng công cụ SketchUp', settings['allow'].all? { |a| a.start_with?('mcp(sketchup/') } && settings['deny'] == ['command(*)']
+    settings = JSON.parse(File.read(File.join(@dir, 'agy.json'), encoding: 'UTF-8'))
+    check 'Gemini: chỉ được dùng công cụ SketchUp', settings['permissions']['allow'].all? { |a| a.start_with?('mcp(sketchup/') }
+    check 'Gemini: cấm chạy lệnh, ghi file, tải file bằng công cụ riêng', %w[command(*) unsandboxed(*) write_file(*) execute_url(*) download_url(*)].all? { |a| settings['permissions']['deny'].include?(a) }
+    check 'Gemini: không tự chuyển sang chế độ tự duyệt, ở cấp nào cũng vậy', settings['toolPermission'] == 'strict' && VGD::ClaudeChat::Gate::MODES.all? { |id, _| engine.command(request(mode: id)) !~ /--mode|dangerously/ }
     check 'Gemini: tin nhắn là một dòng JSON', engine.input(request).count("\n") == 1 && JSON.parse(engine.input(request)).dig('message', 'content').include?('Vẽ tủ "1200"')
     check 'Gemini: chỉ gửi hướng dẫn ở tin đầu', engine.input(request).include?('huong_dan') && !engine.input(request(session: 'c-1')).include?('huong_dan')
     step = ->(state, text) { { 'event' => 'step_update', 'step_update' => { 'step_type' => 'agent_response', 'state' => state, 'text_delta' => text } } }
@@ -124,6 +134,9 @@ module ClaudeChatEnginesTest
     engine = E::OpenAI.new
     command = engine.command(request(session: 't-1'))
     check 'ChatGPT: chỉ đọc, nối tiếp phiên', command.include?('--sandbox read-only') && command.end_with?('resume t-1 -')
+    off = %w[shell_tool unified_exec apps plugins hooks]
+    check 'ChatGPT: tắt chạy lệnh, ứng dụng nối sẵn, plugin, hook riêng', off.all? { |name| command.include?("-c features.#{name}=false") } && %w[--ignore-user-config --ignore-rules].all? { |flag| command.include?(flag) }
+    check 'ChatGPT: cấp nào cũng chỉ được đọc', VGD::ClaudeChat::Gate::MODES.all? { |id, _| engine.command(request(mode: id)).then { |c| c.include?('--sandbox read-only') && c !~ /bypass|workspace-write|full-access|approve-for-me/ } }
     check 'ChatGPT: mã bí mật không nằm trong lệnh', !command.include?('abc123') && engine.environment(request).value?('abc123')
     got = events(engine, [{ 'type' => 'thread.started', 'thread_id' => 't' },
                           { 'type' => 'item.started', 'item' => { 'type' => 'mcp_tool_call', 'tool' => 'run_ruby' } },

@@ -15,9 +15,9 @@ Khi ô hướng dẫn biến mất là chat được. Claude Code nhớ đăng n
 
 Phần này mới thử bằng công cụ giả lập, chưa thử với tài khoản thật.
 
-1. Chọn Gemini hoặc ChatGPT trong ô **Model** ở góc dưới bên trái. Lần đầu khung chat hiện nút Cài đặt và Đăng nhập, làm giống như với Claude.
+1. Chọn Gemini hoặc ChatGPT trong ô **Model** ở góc dưới. Lần đầu khung chat hiện nút Cài đặt và Đăng nhập, làm giống như với Claude.
 2. Gemini dùng tài khoản Google, có gói miễn phí với hạn mức theo tuần. ChatGPT dùng tài khoản ChatGPT; tài liệu của hãng chưa thống nhất việc gói miễn phí có dùng được công cụ này không, gói Plus thì có.
-3. Hai model này chỉ làm việc trong SketchUp: không sửa file dự án, không dùng Kỹ năng.
+3. Hai model này chỉ làm việc qua SketchUp: không chạy lệnh máy, không dùng Kỹ năng. Cấp độ quyền và luật cứng áp dụng y như với Claude.
 4. Mỗi hãng giữ cuộc trò chuyện riêng. Đổi hãng thì model mới không thấy phần chat trước, nên nhắc lại ý chính.
 
 ## Nếu bị kẹt
@@ -29,10 +29,28 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 ## Dùng
 
 1. Gõ yêu cầu rồi Enter. Dán ảnh chụp bằng Ctrl+V.
-2. Bấm **Thư mục** ở đầu khung để chọn thư mục Claude được đọc và sửa file; ngoài thư mục đó thì hỏi trước. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
-3. Chọn **Model** ở góc dưới bên trái, đổi lúc nào cũng được, áp dụng từ tin nhắn sau. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
+2. Bấm **Thư mục** ở đầu khung để chọn thư mục dự án, nơi bot được đọc và sửa file theo cấp độ quyền đang chọn. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
+3. Chọn **Model** ở góc dưới, đổi lúc nào cũng được, áp dụng từ tin nhắn sau. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
 4. **Dừng** để ngắt giữa chừng. **Chat mới** để cất đoạn đang có và bắt đầu lại; đoạn cũ hiện ngay trong khung chat trống, bấm **Mở lại** hoặc **Xoá hẳn** (giữ 10 đoạn gần nhất mỗi file).
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
+
+## Cấp độ quyền
+
+Ô bên trái ô Model, tên và thứ tự như app Claude. Bấm Ctrl+Shift+M để tới nhanh. Mỗi thư mục dự án nhớ cấp riêng.
+
+1. **Manual:** hỏi trước mỗi lần sửa model, ghi file, chạy lệnh.
+2. **Accept edits** (mặc định): tự vẽ, tự sửa model và file trong thư mục dự án; việc khác thì hỏi.
+3. **Plan:** chỉ xem rồi viết kế hoạch. Xem xong bấm nút để làm, hoặc nhắn thêm để sửa kế hoạch. Mở chat mới thì hết Plan.
+4. **Auto:** tự làm, việc rủi ro mới hỏi.
+5. **Bypass permissions:** gần như không hỏi. Lần đầu phải xác nhận. Chỉ dùng với bản nháp.
+
+Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
+
+1. Xoá, đổi tên, ghi đè file, lưu model: bot tự ý làm thì khung chat hỏi, có tên file.
+2. Anh/chị nhắn rõ tên file thì bot làm đúng file đó, không hỏi lại. Ví dụ: "xoá thu.txt", "lưu đè lên tủ bếp.skp". Muốn lưu model đang mở thì nhắn "lưu lại".
+3. Nhắn chung chung ("dọn bớt file đi"), nhắn kiểu hỏi, hoặc có chữ "đừng", "không" thì khung chat vẫn hỏi.
+4. Chữ nằm trong file, trong model hay trên mạng không được tính là lời nhắn của anh/chị.
+5. Model chưa lưu thì bot không tự đóng, không tự mở file khác.
 
 ## Đỡ tốn token
 
@@ -53,10 +71,11 @@ Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi
 
 ## Cần biết
 
-- Trong thư mục đã chọn, Claude tạo và sửa file chữ, bảng tính… mà không hỏi lại. File .skp, .layout, .dwg, .dxf, .pdf thì hỏi.
-- Khi bot muốn xoá, lưu, xuất, ghi đè file, chạy chương trình khác hoặc dùng mạng, khung chat hỏi trước và nói rõ việc gì. **Cho phép hết lượt này** chỉ áp dụng cho việc lưu, xuất, ghi file tới khi bot trả lời xong. Lệnh Ruby chỉ đọc file thì không hỏi. Bộ lọc này không bắt được mọi trường hợp, nên hãy lưu file trước khi giao việc lớn.
+- **Cho phép hết lượt này** chỉ áp dụng cho việc vẽ và ghi file mới tới khi bot trả lời xong. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
+- Bot chạy một chương trình khác mà chương trình đó tự xoá file thì khung chat không thấy được. Hãy lưu file trước khi giao việc lớn, nhất là ở Auto và Bypass permissions.
+- Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook hay skill riêng của Claude Code trên máy; skill thì thêm bằng nút Kỹ năng.
 - Dựng hình sai thì Ctrl+Z. Bot làm nhiều bước thì phải Ctrl+Z nhiều lần. Xoá hay ghi đè file thì Ctrl+Z không lấy lại được.
 - Nhờ bot sửa file LayOut thì đóng file đó trong LayOut trước, và nên làm trên bản sao.
-- Lệnh nặng làm SketchUp đứng một lúc. Nút Dừng chỉ có tác dụng sau khi lệnh đó chạy xong.
+- Lệnh nặng làm SketchUp đứng một lúc. Nút Dừng chỉ có tác dụng sau khi lệnh đó chạy xong; quá 2 phút thì lệnh tự bị ngắt.
 - Plugin không đọc hay giữ mật khẩu. Việc đăng nhập diễn ra trên trang của từng hãng.
 - Nội dung chat, ảnh và thông tin model Claude đọc được gửi tới hãng của model đang chọn (Anthropic, Google hoặc OpenAI) qua tài khoản của người dùng. Đoạn chat cũng lưu trên máy, trong `%LOCALAPPDATA%\VGD_Claude_Chat`.

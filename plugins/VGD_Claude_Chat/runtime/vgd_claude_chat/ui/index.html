@@ -29,23 +29,23 @@
   .assistant p { margin:0 0 8px; } .assistant ul, .assistant ol { margin:0 0 8px; padding-left:20px; }
   code, pre { font:12px/1.45 Consolas, monospace; background:var(--vgd-elevated); border-radius:4px; }
   code { padding:1px 4px; } pre { padding:8px; overflow-x:auto; white-space:pre; } pre code { padding:0; }
-  .question, #setup, #skills, #old { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
+  .question, #setup, #skills, #old, #plan { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
   .question pre { max-height:180px; overflow:auto; }
   .row { display:flex; gap:8px; }
   #setup p { margin:6px 0 10px; } #setup .bad { color:var(--vgd-danger); }
   #skills p { margin:6px 0 10px; } #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
   .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0; } .question summary { cursor:pointer; font-size:12px; }
-  .question .row, #old .row { flex-wrap:wrap; }
+  .question .row, #old .row, #plan .row { flex-wrap:wrap; } #plan .row { margin-top:10px; }
   #old .row { align-items:center; margin-top:8px; } #old span { flex:1; min-width:140px; overflow-wrap:anywhere; } #old small { display:block; color:var(--vgd-muted); }
   #activity { display:none; padding:0 12px 6px; color:var(--vgd-accent); font-size:13px; }
   body.running #activity { display:block; }
   footer { padding:10px 12px 12px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); }
   textarea { width:100%; min-height:62px; max-height:220px; resize:vertical; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:8px; background:var(--vgd-surface); }
-  footer .row { margin-top:8px; align-items:center; } footer .gap { flex:1; } footer label { font-size:12px; color:var(--vgd-muted); }
+  footer .row { margin-top:8px; align-items:center; } footer .gap { flex:1; } footer select { min-width:0; }
   select { font:inherit; color:inherit; padding:4px 6px; border:1px solid var(--vgd-border); border-radius:6px; background:var(--vgd-surface); }
   #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:46px; border-radius:5px; }
-  #usage { margin-top:7px; font-size:12px; color:var(--vgd-muted); }
+  #usage, #mode-note { margin-top:7px; font-size:12px; color:var(--vgd-muted); } #mode-note.risky { color:var(--vgd-danger); }
   #long { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #long span { flex:1; }
   [hidden] { display:none !important; }
 </style>
@@ -71,6 +71,7 @@
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
   <div id="messages" class="vgd-selectable"></div>
+  <section id="plan" hidden><strong>Kế hoạch đã xong. Làm luôn chứ?</strong><div class="row"><button class="main" data-mode="acceptEdits">Làm, tự sửa (Accept edits)</button><button data-mode="default">Làm, hỏi từng bước (Manual)</button><button id="plan-more">Sửa tiếp kế hoạch</button></div></section>
   <section id="old" hidden><strong>Đoạn chat cũ của file này</strong><div id="old-list"></div></section>
 </main>
 <div id="activity" role="status"></div>
@@ -78,12 +79,13 @@
 <footer>
   <div id="images"></div>
   <textarea id="text" placeholder="Nhắn yêu cầu, dán ảnh bằng Ctrl+V. Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
-  <div class="row"><label for="model">Model</label><select id="model"></select><span class="gap"></span><button id="stop" hidden>Dừng</button><button class="main" id="send">Gửi</button></div>
+  <div class="row"><select id="mode" aria-label="Cấp độ quyền" title="Cấp độ quyền (Ctrl+Shift+M)"></select><select id="model" aria-label="Model" title="Model"></select><span class="gap"></span><button id="stop" hidden>Dừng</button><button class="main" id="send">Gửi</button></div>
+  <div id="mode-note"></div>
   <div id="usage" hidden></div>
 </footer>
 <script>
 const $ = id => document.getElementById(id);
-let images = [], live = null, liveText = '', running = false;
+let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null;
 // Nhắc mở chat mới khi cuộc trò chuyện dài từ LONG_CHAT token; bấm Để sau thì dài thêm LONG_STEP mới nhắc lại
 const LONG_CHAT = 80000, LONG_STEP = 50000;
 let nextReminder = LONG_CHAT;
@@ -111,13 +113,15 @@ function markdown(text) {
 }
 
 const toBottom = () => { $('log').scrollTop = $('log').scrollHeight; };
+// Đang kéo lên đọc phần trên thì không giật xuống cuối khi có chữ mới
+const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 60;
 
 function addMessage(role, text) {
-  const el = document.createElement('div');
+  const follow = role === 'user' || atBottom(), el = document.createElement('div');
   el.className = 'msg ' + role;
   if (role === 'assistant') el.innerHTML = markdown(text); else el.textContent = text;
   $('messages').appendChild(el);
-  toBottom();
+  if (follow) toBottom();
   return el;
 }
 
@@ -128,7 +132,8 @@ function setRunning(value) {
   document.body.classList.toggle('running', value);
   $('stop').hidden = !value;
   $('send').disabled = value;
-  $('model').disabled = value;
+  $('mode').disabled = value;
+  $('model').disabled = value || settingUp;
   if (value) $('activity').textContent = 'Đang nghĩ…';
   else { dropLive(); document.querySelectorAll('.question').forEach(q => q.remove()); }
 }
@@ -165,6 +170,9 @@ const setupStep = e => ({
 }[e.state]);
 
 function showSetup(e) {
+  // Đang cài hoặc đang đăng nhập thì khoá ô chọn model, đổi hãng lúc đó là cắt ngang
+  settingUp = !!e.busy;
+  $('model').disabled = running || settingUp;
   const step = setupStep(e);
   $('setup').hidden = !step;
   $('folder').title = 'Đổi thư mục làm việc' + (e.account ? '. Tài khoản: ' + e.account : '');
@@ -191,6 +199,18 @@ function showModels(groups, chosen) {
   });
   $('model').value = chosen;
 }
+
+function showMode(e) {
+  $('mode').textContent = '';
+  e.modes.forEach(([id, name, about]) => { const o = new Option(name, id); o.title = about; $('mode').appendChild(o); });
+  $('mode').value = e.value;
+  $('mode-note').textContent = e.modes.find(m => m[0] === e.value)[2] + ' Xoá file, lưu đè thì luôn hỏi, trừ khi anh/chị nhắn rõ tên file.';
+  $('mode-note').classList.toggle('risky', e.value === 'bypassPermissions');
+  const shown = !$('plan').hidden;
+  $('plan').hidden = !e.planned;
+  if (e.planned && !shown) toBottom();
+}
+
 function showSkills(e) {
   $('skill-list').textContent = e.list.length ? '' : 'Chưa có skill nào.';
   e.list.forEach(s => {
@@ -252,7 +272,7 @@ function showUsage(e) {
 }
 
 const handlers = {
-  skills: showSkills,  setup: showSetup,
+  skills: showSkills, setup: showSetup, mode: showMode,
   state(e) {
     showFile(e);
     showModels(e.models, e.model);
@@ -262,14 +282,17 @@ const handlers = {
     if (!e.log.length) addMessage('note', 'Nhắn việc cần làm với model đang mở. Ví dụ: "vẽ tủ 1200 x 600 x 2200, chia 3 đợt".');
     showOld(e.log.length ? [] : e.old);
     setRunning(e.running);
+    toBottom();
+    if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; showImages(); }
   },
   file: showFile,
   message(e) { dropLive(); showOld([]); addMessage(e.role, e.text); },
   delta(e) {
+    const follow = atBottom();
     liveText += e.text;
     if (!live) live = addMessage('assistant', '');
     live.innerHTML = markdown(liveText);
-    toBottom();
+    if (follow) toBottom();
   },
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
@@ -283,14 +306,21 @@ function showImages() {
   images.forEach((src, i) => {
     const b = document.createElement('button'), img = document.createElement('img');
     b.title = 'Bấm để bỏ ảnh'; img.src = src; img.alt = 'Ảnh sẽ gửi';
-    b.onclick = () => { images.splice(i, 1); showImages(); };
+    b.onclick = () => { images.splice(i, 1); showImages(); keepDraft(); };
     b.appendChild(img); $('images').appendChild(b);
   });
+}
+
+// Giữ tin đang soạn ở phía SketchUp, để đóng khung rồi mở lại không mất
+function keepDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => sketchup.draft($('text').value, images), 250);
 }
 
 function send() {
   const text = $('text').value;
   if (running || (!text.trim() && !images.length)) return;
+  clearTimeout(draftTimer);
   sketchup.send(text, images);
   $('text').value = ''; images = []; showImages();
 }
@@ -298,11 +328,12 @@ function send() {
 $('text').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
 });
+$('text').addEventListener('input', keepDraft);
 $('text').addEventListener('paste', e => {
   [...e.clipboardData.items].filter(i => i.type.startsWith('image/')).forEach(i => {
     e.preventDefault();
     const reader = new FileReader();
-    reader.onload = () => { images.push(reader.result); showImages(); };
+    reader.onload = () => { images.push(reader.result); showImages(); keepDraft(); };
     reader.readAsDataURL(i.getAsFile());
   });
 });
@@ -314,6 +345,12 @@ $('folder').onclick = () => sketchup.pick_folder();
 $('skills-open').onclick = () => openSkills($('skills').hidden);
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
+$('mode').onchange = () => sketchup.pick_mode($('mode').value);
+$('plan').querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { $('plan').hidden = true; sketchup.go(b.dataset.mode); }; });
+$('plan-more').onclick = () => { $('plan').hidden = true; $('text').focus(); };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') { e.preventDefault(); $('mode').focus(); }
+});
 $('model').onchange = () => sketchup.pick_model($('model').value);
 $('setup-go').onclick = () => sketchup[$('setup-go').dataset.action]();
 $('setup-cancel').onclick = () => sketchup.cancel_setup();

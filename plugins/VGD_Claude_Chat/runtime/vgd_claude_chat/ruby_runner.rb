@@ -1,10 +1,14 @@
 # encoding: UTF-8
 require 'stringio'
+require 'timeout'
 
 module VGD
   module ClaudeChat
     # Chạy code của bot trong SketchUp. Code hỏng thì trả lỗi về cho bot và huỷ thao tác đang vẽ dở.
     module RubyRunner
+      # Quá chừng này giây thì ngắt, để vòng lặp không dứt không làm SketchUp đứng mãi. Một lệnh API đang tính dở thì phải chờ nó xong
+      SECONDS = 120
+
       # Theo dõi start_operation trong lúc chạy một đoạn code. Không dùng ModelObserver được:
       # từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.
       class Operation
@@ -47,21 +51,34 @@ module VGD
       end
 
       # Trả về [chữ, có lỗi không]: phần in ra, rồi giá trị của biểu thức cuối
-      def self.run(code)
+      def self.run(code, permit)
         printed = StringIO.new
         operation = Operation.new(Sketchup.active_model)
-        value, error = evaluate(code, printed)
+        value, error = evaluate(code, printed, permit)
+        # Code tự rescue lời chặn thì bot vẫn phải biết là chưa làm
+        error ||= Guard.refused.join("\n") if Guard.refused.any?
         note = operation.finish(!error.nil?)
         output = printed.string.dup.force_encoding('UTF-8').chomp
         value = "=> #{value}" unless output.empty? || value.empty?
         [[output, error || value, note].reject { |part| part.to_s.empty? }.join("\n"), !error.nil?]
       end
 
+      # Hàm và hằng số bot đặt ra nằm trong một chỗ riêng, dùng lại được trong cùng một tin nhắn, không lẫn vào SketchUp hay plugin khác
+      def self.reset
+        @place = Object.new
+      end
+
       # Đoạn code hỏng nào cũng chỉ trả lỗi về cho bot, không làm tắt SketchUp
-      def self.evaluate(code, printed)
+      def self.evaluate(code, printed, permit)
         console = $stdout
         $stdout = printed
-        [eval(code, TOPLEVEL_BINDING.dup, 'claude_chat').to_s, nil] # rubocop:disable Security/Eval
+        place = @place || reset
+        value = Guard.run(permit) { Timeout.timeout(SECONDS) { place.instance_eval(code, Guard::SOURCE) } }
+        [value.to_s, nil]
+      rescue Guard::Refused => e
+        ['', "#{e.message}\nPhần trước dòng này đã chạy. (#{Array(e.backtrace).grep(/\A#{Guard::SOURCE}/).first})"]
+      rescue Timeout::Error
+        ['', "Đã ngắt vì chạy quá #{SECONDS} giây. Chia nhỏ việc, hoặc xem lại vòng lặp có dứt không."]
       rescue Exception => e # rubocop:disable Lint/RescueException
         ['', "#{e.class}: #{e.message}\n#{Array(e.backtrace).first(4).join("\n")}"]
       ensure
