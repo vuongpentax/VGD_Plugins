@@ -171,19 +171,14 @@ Lời dặn muốn bot nào cũng theo, ví dụ cách xưng hô, độ dày vá
 
 Tối đa 40 quy tắc, tổng 6.000 ký tự. Càng ngắn bot càng dễ theo và càng đỡ token.
 
-## Quy chuẩn từ repo riêng
+## Quy chuẩn dựng hình
 
-Bot dựng hình theo một bộ quy chuẩn. Nối với repo GitHub thì sửa ở đó là mọi máy đã nối cùng theo, khỏi cài lại plugin.
+Bot dựng hình theo một bộ quy chuẩn chung cho mọi người, để ở repo [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills). Không cần tài khoản GitHub, không cần cài gì thêm.
 
-1. Mở ngăn bên trái, bấm **Quy chuẩn**, rồi bấm **Tạo khoá trên GitHub**. Trang mở ra đã điền sẵn tên và quyền chỉ đọc.
-2. Ở **Repository access** chọn **Only select repositories**, chọn đúng một repo quy chuẩn. Đừng thêm quyền nào khác. Bấm **Generate token** rồi chép khoá.
-3. Về khung chat, xem lại tên repo, dán khoá vào ô **Khoá chỉ đọc**, bấm **Lưu và tải**. Đừng dán khoá vào ô nhắn tin.
-
-Từ đó mỗi lần mở SketchUp, plugin tự xem có bản mới không, có thì tải và báo. Cần ngay thì bấm **Kiểm tra bản mới**. Mất mạng thì vẫn dùng bản đã tải.
-
-Khoá có hạn dùng (trang tạo khoá điền sẵn 366 ngày). Hết hạn thì khung chat báo, tạo khoá mới rồi bấm **Đổi khoá**. Mất máy thì vào GitHub xoá khoá đó.
-
-Bản mới trên GitHub thiếu tệp hoặc bị lỗi thì plugin giữ bản cũ và nói lý do.
+1. Mỗi lần mở SketchUp, plugin tự xem có bản mới không. Có thì tải về và báo ở khung chat vừa đổi gì.
+2. Muốn lấy ngay thì mở ngăn bên trái, bấm **Quy chuẩn**, bấm **Kiểm tra bản mới**. Ở đó cũng thấy đang dùng bản nào, có những việc gì.
+3. Mất mạng thì vẫn dùng bản đã tải. Bản mới trên GitHub thiếu tệp hoặc bị lỗi thì plugin giữ bản cũ và nói lý do trong mục này.
+4. Muốn bot làm khác quy chuẩn thì viết vào **Quy tắc**, quy tắc của mình luôn được ưu tiên hơn.
 
 ## Kỹ năng (skill)
 
