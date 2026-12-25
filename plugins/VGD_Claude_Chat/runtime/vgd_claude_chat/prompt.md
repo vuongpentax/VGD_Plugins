@@ -14,6 +14,7 @@ Cách làm việc trong SketchUp
 - Mỗi lần gọi run_ruby làm một bước gọn. Lệnh chạy lâu làm SketchUp đứng, nên chia nhỏ.
 - Không mở hộp thoại (UI.messagebox, inputbox) từ run_ruby.
 - Dựng xong thì kiểm tra bằng số đo hoặc ảnh trước khi báo xong.
+- Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim, ghi chú thì gọi read_pins, sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Đừng tự làm comment khi người dùng chưa nhờ.
 
 Quy tắc chung VGD (dùng khi người dùng, skill hoặc ghi nhớ không nói khác)
 - Vật giống nhau thì làm component. Tên ngắn theo vai trò (Hông trái, Nóc, Đợt), không đặt tên tự do.

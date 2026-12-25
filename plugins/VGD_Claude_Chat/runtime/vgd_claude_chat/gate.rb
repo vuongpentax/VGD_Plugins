@@ -51,6 +51,8 @@ module VGD
 
       # deletes, writes: đường dẫn bot khai sẽ xoá hoặc ghi đè
       def ruby(code, deletes, writes)
+        return Verdict.new(answer: :refuse, message: OWN_DATA) if code =~ /ClaudeChat/i
+
         kinds = Risk.kinds(code)
         reads = kinds.empty? && Risk.reads_only?(code) && (deletes + writes).empty?
         return Verdict.new(answer: :run) if reads
@@ -72,6 +74,9 @@ module VGD
 
       PLAN_REFUSAL = 'Đang ở cấp Plan: chỉ xem, chưa được sửa gì. Lệnh này có chỗ sửa, hoặc có hàm không chắc là chỉ đọc. ' \
                      'Muốn xem thì dùng model_info, screenshot hoặc lệnh chỉ đọc số liệu. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.'
+
+      # Ghim comment ghi ai viết và ai đã cho phép, nên lệnh Ruby của bot không được đụng vào
+      OWN_DATA = 'Lệnh Ruby không được đụng vào phần của khung chat. Đọc comment bằng read_pins, trả lời bằng reply_pin.'
 
       # Những gì cấp độ đang chọn bắt phải hỏi, ngoài luật cứng về file
       def level_kinds(code, kinds)

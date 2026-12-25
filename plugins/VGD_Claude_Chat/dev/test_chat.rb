@@ -19,6 +19,10 @@ module Sketchup
     def modified?
       false
     end
+
+    def attribute_dictionary(_name)
+      nil
+    end
   end
 
   class << self
@@ -86,7 +90,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner tools skills engines turn setup chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel tools skills engines turn setup chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -204,9 +208,31 @@ module ClaudeChatChatTest
     planning
     two_windows
     leftovers
+    comments
     @fails
   ensure
     FileUtils.rm_rf(ENV['LOCALAPPDATA'])
+  end
+
+  # Phần của khung chat với comment ghim trên model; bản thân comment kiểm ở test_pins.rb
+  def self.comments
+    chat = new_chat("#{@folder[0]}/ghim.skp")
+    pins = C::Pins.current
+    pins.define_singleton_method(:open) { [1, 2] }
+    send_text(chat, 'sửa theo comment', [start, { 'type' => 'assistant', 'message' => { 'content' => [{ 'type' => 'tool_use', 'id' => 't', 'name' => 'mcp__sketchup__read_pins', 'input' => {} }] } }, :wait, said('Ok'), DONE])
+    check 'bot được báo số comment chưa xong', C::WinProcess.prompts.last.include?('đang chọn 0 đối tượng, 2 comment chưa xong. Cấp độ quyền'), C::WinProcess.prompts.last
+    check 'báo bot đang đọc comment', events(chat, 'activity').any? { |e| e['text'] == 'Đang đọc comment' }, events(chat, 'activity')
+    send_text(chat, 'nữa', [start, :wait] + [:wait] * 200, ticks: 1)
+    answers = []
+    chat.send(:ask, [C::Risk::COMMENT], [], 'Comment 1 (Hà): đổi màu') { |ok| answers << ok }
+    question = events(chat, 'question').last
+    check 'hỏi trước khi làm theo comment của người khác, không có nút hết lượt', question['title'] == 'Cho phép làm theo comment của người khác?' && question['comment'] && !question['again'] && !question['permanent']
+    dialog(chat).callbacks['stop'].call(nil)
+    check 'bấm Dừng thì coi như không cho', answers == [false]
+    count = events(chat, 'pins').size
+    3.times { chat.pins_changed }
+    UI.timer.call
+    check 'nhiều thao tác liền nhau thì danh sách comment vẽ lại một lần', events(chat, 'pins').size == count + 1
   end
 
   def self.saving

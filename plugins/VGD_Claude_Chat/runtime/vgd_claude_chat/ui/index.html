@@ -15,8 +15,8 @@
   button:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid var(--vgd-accent); outline-offset:1px; }
   button.main { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); }
   button:disabled { opacity:.45; cursor:default; }
-  header { display:flex; gap:8px; align-items:center; padding:8px 12px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
-  header div { flex:1; min-width:0; }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
+  header div { flex:1 1 calc(100% - 60px); min-width:0; }
   #file { font-weight:600; }
   #file, #folder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #folder { display:block; max-width:100%; font-size:12px; color:var(--vgd-muted); border:0; background:none; padding:0; text-align:left; }
@@ -36,8 +36,16 @@
   #skills p { margin:6px 0 10px; } #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
   .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0; } .question summary { cursor:pointer; font-size:12px; }
+  .strange { max-height:220px; overflow:auto; margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .question .row, #old .row, #plan .row { flex-wrap:wrap; } #plan .row { margin-top:10px; }
   #old .row { align-items:center; margin-top:8px; } #old span { flex:1; min-width:140px; overflow-wrap:anywhere; } #old small { display:block; color:var(--vgd-muted); }
+  #pins { max-height:46%; overflow-y:auto; padding:10px 12px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
+  #pins p { margin:6px 0 8px; font-size:12px; color:var(--vgd-muted); } #pins textarea { min-height:48px; margin-bottom:6px; }
+  #pin-draft { padding-bottom:10px; } #pin-draft strong { overflow-wrap:anywhere; }
+  .pin { padding:9px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .pin.done { opacity:.6; } .pin.found { background:var(--vgd-tint); }
+  .pin .text { white-space:pre-wrap; margin:3px 0; } .pin small { display:block; color:var(--vgd-muted); } .pin small.bad { color:var(--vgd-danger); }
+  .pin .reply { margin:4px 0 4px 12px; padding-left:8px; border-left:2px solid var(--vgd-accent); white-space:pre-wrap; }
+  .pin .row { flex-wrap:wrap; align-items:center; margin-top:6px; } .pin .row button { padding:2px 8px; font-size:12px; } .pin .row label { display:flex; gap:6px; align-items:center; cursor:pointer; font-size:12px; }
   #activity { display:none; padding:0 12px 6px; color:var(--vgd-accent); font-size:13px; }
   body.running #activity { display:block; }
   footer { padding:10px 12px 12px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); }
@@ -53,10 +61,18 @@
 <body class="vgd-ui">
 <header>
   <div><span id="file"></span><button id="folder" title="Đổi thư mục làm việc"></button></div>
+  <button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button>
+  <button id="pins-open" aria-expanded="false" title="Ghim comment lên model để bot sửa đúng chỗ">Comment</button>
   <button id="skills-open" aria-expanded="false">Kỹ năng</button>
   <button id="new" title="Cất đoạn chat này và mở đoạn mới">Chat mới</button>
-  <button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button>
 </header>
+<section id="pins" aria-label="Comment trên model" hidden>
+  <div id="pin-draft" hidden><strong></strong><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea>
+    <div class="row"><button class="main" id="pin-save">Lưu comment</button><button id="pin-cancel">Bỏ</button></div></div>
+  <div class="row"><button id="pin-tool"></button></div>
+  <p id="pin-note"></p>
+  <div id="pin-list" class="vgd-selectable"></div>
+</section>
 <main id="log" aria-live="polite">
   <section id="setup" hidden>
     <strong id="setup-title"></strong>
@@ -145,7 +161,8 @@ function addQuestion(e) {
   el.innerHTML = `<strong>${escapeHtml(e.title)}</strong>` +
     (e.files.length ? `<p>File: ${escapeHtml(e.files.join(', '))}</p>` : '') +
     (e.permanent ? '<p>Ctrl+Z không lấy lại được việc này.</p>' : '') +
-    `<details${e.detail.length < 120 ? ' open' : ''}><summary>Xem lệnh</summary><pre><code>${escapeHtml(e.detail)}</code></pre></details>`;
+    (e.comment ? `<div class="strange">${escapeHtml(e.detail)}</div>`
+      : `<details${e.detail.length < 120 ? ' open' : ''}><summary>Xem lệnh</summary><pre><code>${escapeHtml(e.detail)}</code></pre></details>`);
   const row = document.createElement('div'); row.className = 'row';
   const buttons = [['Cho phép', true, false, 'main'], ['Không', false, false, '']];
   if (e.again) buttons.splice(1, 0, ['Cho phép hết lượt này', true, true, '']);
@@ -253,6 +270,88 @@ function openSkills(open) {
   if (open) { $('log').scrollTop = 0; sketchup.skills(); }
 }
 
+let pinEditing = null, pinData = null;
+
+function openPins(open) {
+  $('pins').hidden = !open;
+  $('pins-open').setAttribute('aria-expanded', open);
+  sketchup.pins_open(open);
+}
+
+function showPins(e) {
+  pinData = e;
+  const waiting = e.list.filter(p => !p.done).length, typing = !$('pin-draft').hidden;
+  $('pins-open').textContent = 'Comment' + (waiting ? ` (${waiting})` : '');
+  $('pin-tool').textContent = e.tool ? 'Thôi đặt comment' : 'Đặt comment';
+  $('pin-draft').hidden = !e.draft;
+  if (e.draft) {
+    $('pin-draft').firstElementChild.textContent = 'Comment cho: ' + (e.draft.place || 'chỗ vừa bấm');
+    if (!typing) $('pin-text').value = '';
+    if ($('pins').hidden) { $('pins').hidden = false; $('pins-open').setAttribute('aria-expanded', true); }
+    if (!typing) { $('pins').scrollTop = 0; $('pin-text').focus(); }
+  }
+  $('pin-note').textContent = (e.tool ? 'Bấm vào món cần sửa trên model rồi gõ comment. ' : '') +
+    (e.list.length ? 'Nhắn "sửa theo comment" hoặc "làm comment 3" để bot làm. ' : '') +
+    (e.unsaved && e.list.length ? 'File chưa lưu, nhớ lưu để giữ comment. ' : '') +
+    (e.always ? '' : 'SketchUp 2022 chỉ hiện số trên model khi đang bật Đặt comment.');
+  // Đang sửa chữ một comment thì chưa vẽ lại danh sách, để không mất phần đang gõ
+  if (!pinEditing) drawPins();
+}
+
+function drawPins() {
+  $('pin-list').textContent = '';
+  [...pinData.list].sort((a, b) => !!a.done - !!b.done || a.n - b.n).forEach(p => $('pin-list').appendChild(pinRow(p)));
+}
+
+function pinRow(p) {
+  const el = document.createElement('div'), row = document.createElement('div');
+  el.className = 'pin' + (p.done ? ' done' : ''); el.id = 'pin-' + p.uid;
+  el.innerHTML = `<strong>${p.n}. ${escapeHtml(p.place || 'Một điểm trên model')}</strong>` +
+    `<small>${p.mine ? 'Anh/chị viết' : 'Người khác viết' + (p.by ? ': ' + escapeHtml(p.by) : '')}, ${escapeHtml(p.at)}</small>` +
+    `<div class="text">${escapeHtml(p.text)}</div>` +
+    (p.lost ? '<small class="bad">Món đã bị xoá hoặc vẽ lại, bot sẽ hỏi lại chứ không đoán.</small>' : '') +
+    (p.allowed ? '' : '<small class="bad">Bot chưa được làm theo comment này.</small>') +
+    p.replies.map(r => `<div class="reply">${escapeHtml(r.text)}</div>`).join('');
+  row.className = 'row';
+  const label = document.createElement('label'), box = document.createElement('input');
+  box.type = 'checkbox'; box.className = 'vgd-checkbox'; box.checked = !!p.done;
+  box.onchange = () => sketchup.pin_done(p.uid, box.checked);
+  label.append(box, 'Xong');
+  row.appendChild(label);
+  const button = (text, action) => { const b = document.createElement('button'); b.textContent = text; b.onclick = action; row.appendChild(b); };
+  if (!p.allowed) button('Cho làm theo', () => sketchup.pin_allow(p.uid));
+  button('Tới chỗ', () => sketchup.pin_show(p.uid));
+  if (p.mine) button('Sửa', () => editPin(el, p));
+  button('Xoá', () => sketchup.pin_delete(p.uid));
+  el.appendChild(row);
+  return el;
+}
+
+function editPin(el, p) {
+  if (pinEditing) return;
+  pinEditing = p.uid;
+  const text = document.createElement('textarea'), row = document.createElement('div');
+  const close = save => { pinEditing = null; if (save && text.value.trim()) sketchup.pin_edit(p.uid, text.value); drawPins(); };
+  text.value = p.text; text.setAttribute('aria-label', 'Sửa comment ' + p.n);
+  row.className = 'row';
+  [['Lưu', true], ['Thôi', false]].forEach(([label, save]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => close(save); row.appendChild(b); });
+  el.querySelector('.text').replaceWith(text);
+  el.lastElementChild.replaceWith(row);
+  text.focus();
+}
+
+function focusPin(e) {
+  $('pins').hidden = false;
+  $('pins-open').setAttribute('aria-expanded', true);
+  document.querySelectorAll('.pin.found').forEach(p => p.classList.remove('found'));
+  const el = $('pin-' + e.uid);
+  if (el) { el.classList.add('found'); el.scrollIntoView({ block: 'nearest' }); }
+}
+
+function savePin() {
+  if ($('pin-text').value.trim()) sketchup.pin_add($('pin-text').value);
+}
+
 const count = n => n < 1000 ? String(n) : (n / 1000).toFixed(n < 100000 ? 1 : 0).replace('.', ',') + 'k';
 
 function showUsage(e) {
@@ -275,6 +374,7 @@ const handlers = {
   skills: showSkills, setup: showSetup, mode: showMode,
   state(e) {
     showFile(e);
+    pinEditing = null;
     showModels(e.models, e.model);
     $('messages').textContent = '';
     dropLive();
@@ -296,7 +396,7 @@ const handlers = {
   },
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
-  usage: showUsage,
+  usage: showUsage, pins: showPins, pin_focus: focusPin,
   question: addQuestion
 };
 function receive(e) { handlers[e.type](e); }
@@ -345,6 +445,13 @@ $('folder').onclick = () => sketchup.pick_folder();
 $('skills-open').onclick = () => openSkills($('skills').hidden);
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
+$('pins-open').onclick = () => openPins($('pins').hidden);
+$('pin-tool').onclick = () => sketchup.pin_tool(!pinData.tool);
+$('pin-save').onclick = savePin;
+$('pin-cancel').onclick = () => sketchup.pin_cancel();
+$('pin-text').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); savePin(); }
+});
 $('mode').onchange = () => sketchup.pick_mode($('mode').value);
 $('plan').querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { $('plan').hidden = true; sketchup.go(b.dataset.mode); }; });
 $('plan-more').onclick = () => { $('plan').hidden = true; $('text').focus(); };

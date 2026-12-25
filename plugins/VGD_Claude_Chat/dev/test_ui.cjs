@@ -141,6 +141,56 @@ const check = (name, ok, detail) => {
   check('việc xoá file không có nút cho phép hết lượt', (await page.locator('#q4 button').count()) === 2);
   await receive({ type: 'running', value: false });
 
+  await receive({ type: 'question', id: 5, title: 'Cho phép làm theo comment của người khác?', files: [], detail: 'Comment 2 (Hà): <img src=x>' + ' dài'.repeat(80), permanent: false, again: false, comment: true });
+  check('comment của người khác: hiện sẵn nội dung, chữ không thành thẻ HTML', await page.isVisible('#q5 .strange') && (await page.textContent('#q5')).includes('Comment 2 (Hà): <img src=x>') && (await page.locator('#q5 details, #q5 img').count()) === 0);
+  await receive({ type: 'running', value: false });
+
+  // ---- comment ghim trên model
+  const pin = (n, more) => ({ uid: 'aa' + n, n, text: 'sửa <b>' + n, by: 'Hà', at: '25/12/2026 09:00', done: null, mine: true, allowed: true, lost: false, place: 'Tủ › Hộc', replies: [], ...more });
+  const pins = more => receive({ type: 'pins', tool: false, draft: null, unsaved: false, always: true, list: [], ...more });
+  const last = async (name, args) => JSON.stringify(await lastCall(name)) === JSON.stringify([name, ...args]);
+  await pins({});
+  await page.click('#pins-open');
+  check('bấm Comment thì mở ngăn và bật công cụ đặt', await page.isVisible('#pins') && await last('pins_open', [true]));
+  await pins({ tool: true, draft: { place: 'Tủ <i>› Hộc' } });
+  check('bấm vào món thì có ô gõ, con trỏ nằm sẵn', await page.evaluate(() => document.activeElement.id === 'pin-text') && (await page.textContent('#pin-draft strong')) === 'Comment cho: Tủ <i>› Hộc');
+  await page.press('#pin-text', 'Enter');
+  check('gõ trống thì không lưu', (await lastCall('pin_add')) === null);
+  await page.fill('#pin-text', 'cao thêm 50');
+  await pins({ tool: true, draft: { place: 'Tủ' } });
+  check('danh sách vẽ lại thì giữ chữ đang gõ', (await page.inputValue('#pin-text')) === 'cao thêm 50');
+  await page.press('#pin-text', 'Enter');
+  check('Enter lưu comment', await last('pin_add', ['cao thêm 50']));
+  await pins({ unsaved: true, list: [pin(1, { done: '25/12/2026 10:00' }), pin(2, { replies: [{ at: '', text: 'Đã <u>xong' }] }), pin(3, { mine: false, allowed: false }), pin(4, { lost: true })] });
+  check('nút Comment ghi số chưa xong, cái xong nằm cuối', (await page.textContent('#pins-open')) === 'Comment (3)' && (await page.evaluate(() => [...document.querySelectorAll('.pin')].map(p => p.id).join())) === 'pin-aa2,pin-aa3,pin-aa4,pin-aa1');
+  check('chữ và câu trả lời không thành thẻ HTML', (await page.textContent('#pin-aa2')).includes('sửa <b>2') && (await page.textContent('#pin-aa2 .reply')) === 'Đã <u>xong');
+  check('nhắc lưu file, báo món bị mất', (await page.textContent('#pin-note')).includes('nhớ lưu') && (await page.textContent('#pin-aa4')).includes('Món đã bị xoá'));
+  check('comment người khác: ghi tên, không sửa được chữ', (await page.textContent('#pin-aa3')).includes('Người khác viết: Hà') && (await page.locator('#pin-aa3 button:text-is("Sửa")').count()) === 0);
+  await page.click('#pin-aa3 button:text-is("Cho làm theo")');
+  check('bấm Cho làm theo', await last('pin_allow', ['aa3']));
+  await page.click('#pin-aa2 input');
+  check('chỉ người dùng tick Xong', await last('pin_done', ['aa2', true]));
+  await page.click('#pin-aa2 button:text-is("Tới chỗ")');
+  check('bấm Tới chỗ', await last('pin_show', ['aa2']));
+  await page.click('#pin-aa2 button:text-is("Sửa")');
+  await page.fill('#pin-aa2 textarea', 'chữ mới');
+  await pins({ list: [pin(2)] });
+  check('đang sửa thì danh sách vẽ lại không làm mất chữ', (await page.inputValue('#pin-aa2 textarea')) === 'chữ mới');
+  await page.click('#pin-aa2 button:text-is("Lưu")');
+  check('lưu chữ đã sửa', await last('pin_edit', ['aa2', 'chữ mới']) && (await page.locator('.pin').count()) === 1);
+  await page.click('#pin-aa2 button:text-is("Xoá")');
+  check('bấm Xoá', await last('pin_delete', ['aa2']));
+  await page.click('#pins-open');
+  check('bấm lần nữa thì đóng ngăn, tắt công cụ', !(await page.isVisible('#pins')) && await last('pins_open', [false]));
+  await receive({ type: 'pin_focus', uid: 'aa2' });
+  check('bấm số trên model thì mở ngăn và tô đúng comment', await page.isVisible('#pins') && await page.evaluate(() => document.getElementById('pin-aa2').classList.contains('found')));
+  await page.setViewportSize({ width: 340, height: 640 });
+  check('khung hẹp: ngăn Comment và hàng nút trên không tràn', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('theme').getBoundingClientRect().right <= innerWidth), await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('theme').getBoundingClientRect().right]));
+  await page.setViewportSize({ width: 420, height: 720 });
+  await pins({ always: false });
+  check('SketchUp 2022: nói rõ khi nào mới thấy số', (await page.textContent('#pin-note')).includes('SketchUp 2022'));
+  await page.click('#pins-open');
+
   // ---- danh sách đánh số
   await receive({ type: 'message', role: 'assistant', text: '1. Một\n   - con\n2. Hai\n\nxen giữa\n3. Ba' });
   const numbers = await page.evaluate(() => [...document.querySelectorAll('#messages .msg:last-child ol > li')].map(li => li.value));

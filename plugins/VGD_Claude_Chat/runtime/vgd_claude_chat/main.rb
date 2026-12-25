@@ -11,8 +11,9 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner tools skills engines turn setup chat].freeze
-    CODE_CLASSES = %i[Store WinProcess McpServer Risk Consent Gate Guard Permit RubyRunner Tools Skills Engines Turn Setup Chat].freeze
+    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel tools skills engines turn setup chat].freeze
+    CODE_CLASSES = %i[Store WinProcess McpServer Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
+                      Tools Skills Engines Turn Setup Chat].freeze
 
     # Đổi file trong cùng cửa sổ thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver
@@ -35,11 +36,33 @@ module VGD
       end
     end
 
-    # Lưu lần đầu hoặc lưu sang tên mới thì đoạn chat đi theo ngay
+    # Lưu lần đầu hoặc lưu sang tên mới thì đoạn chat đi theo ngay. Model đổi, Undo, Redo thì ghim comment được đọc lại
     class SaveWatcher < Sketchup::ModelObserver
       def onPostSaveModel(_model)
         ClaudeChat.current_chat&.model_saved
       end
+
+      def onTransactionCommit(_model)
+        ClaudeChat.pins_changed
+      end
+
+      def onTransactionUndo(_model)
+        ClaudeChat.pins_changed
+      end
+
+      def onTransactionRedo(_model)
+        ClaudeChat.pins_changed
+      end
+
+      def onTransactionAbort(_model)
+        ClaudeChat.pins_changed
+      end
+    end
+
+    # Chỉ ghi nhận rồi đọc lại sau, không đọc hay sửa model ngay trong lúc SketchUp đang báo
+    def self.pins_changed
+      Pins.refresh
+      current_chat&.pins_changed
     end
 
     def self.watch(model)
@@ -48,6 +71,8 @@ module VGD
       @save_watcher ||= SaveWatcher.new
       model.remove_observer(@save_watcher)
       model.add_observer(@save_watcher)
+      Pins.forget
+      PinView.show(model)
     end
 
     def self.code_paths
@@ -78,9 +103,11 @@ module VGD
     def self.load_new_code
       reopen = chat.visible?
       chat.shutdown
+      PinView.hide(Sketchup.active_model)
       @chat = nil
       CODE_CLASSES.each { |name| remove_const(name) if const_defined?(name, false) }
       code_paths.each { |path| load path }
+      PinView.show(Sketchup.active_model)
       chat.show if reopen
       UI.messagebox("Đã tải lại VGD Claude Chat #{VERSION}.")
     rescue StandardError, ScriptError => e

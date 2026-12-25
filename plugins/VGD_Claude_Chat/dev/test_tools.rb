@@ -81,7 +81,7 @@ module Sketchup
   end
 end
 
-%w[store risk consent gate guard ruby_runner tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store risk consent gate guard ruby_runner pins pin_view tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatToolsTest
   T = VGD::ClaudeChat::Tools

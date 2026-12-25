@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.5, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.5.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.6, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.6.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -11,6 +11,7 @@ Bản đang thử: 0.5.1-beta.5, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Dán ảnh, chạy Ruby trong SketchUp, xem model, chụp khung nhìn để tự kiểm tra.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
+- Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
 - Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
 - Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện token của lượt vừa rồi (Claude, Gemini) và nhắc mở chat mới khi chat quá dài.
@@ -42,25 +43,36 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 
 Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
 
+### Comment ghim trên model
+
+Ruby API của SketchUp (tới bản 2027) không cho đọc comment có sẵn của SketchUp, nên plugin có loại ghim riêng.
+1. Ghim lưu trong bảng thuộc tính của model, không gắn lên món. Mỗi ghim nhớ đường dẫn mã món từ nhóm ngoài vào trong, vị trí so với món, và góc nhìn. Chép món không nhân đôi ghim. Món bị xoá hoặc vẽ lại thì ghim báo mất chỗ bám, bot hỏi lại.
+2. Mỗi máy có một khoá riêng (trong cài đặt của plugin, không nằm trong file) để ký ghim. Chữ ký đúng mới tính là của người dùng máy này. Ghim từ máy khác, ghim bị sửa tay, ghim không rõ nguồn: coi là của người khác.
+3. Ghim của người khác: khung chat hiện nội dung và hỏi trước, ở mọi cấp độ quyền. Chưa cho phép thì công cụ không đưa nội dung đó cho bot. Chữ trong comment, của ai cũng vậy, không thay được luật cứng về xoá và ghi đè file.
+4. Bot không đánh dấu xong, không sửa chữ comment, và lệnh Ruby của bot không được gọi thẳng vào phần này.
+5. Số ghim vẽ bằng lớp phủ (`Sketchup::Overlay`, từ 2023), không phải đối tượng trong model. SketchUp 2022 chỉ thấy khi đang bật công cụ đặt comment.
+
 Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.5 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.6 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.5:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.6:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
 
-Đã chạy với chương trình thật của hãng trên Linux, máy chủ của hãng và SketchUp là giả:
+Comment ghim trên model: mới kiểm với SketchUp giả làm theo tài liệu Ruby API, chưa thử trong SketchUp thật. Cần nhìn tận mắt: số có đúng chỗ khi xoay và khi đang mở sửa nhóm, bấm chuột trúng món, SketchUp 2022, và ảnh xuất ra ở SketchUp 2023 (bản đầu của lớp phủ từng để lọt hình vẽ vào ảnh xuất). Hai công cụ đọc và trả lời comment chưa chạy với chương trình thật của hãng.
+
+Đã chạy với chương trình thật của hãng trên Linux (bản beta.5), máy chủ của hãng và SketchUp là giả:
 - Claude Code 2.1.358: cả năm cấp độ; bot tự ý xoá hay ghi đè thì cấp nào cũng hỏi, nhắn rõ tên file thì làm luôn; cài đặt và hook riêng của người dùng không lẫn vào. Bản beta.4: đổi thư mục vẫn nối tiếp, phiên cũ mất thì tự mở cuộc mới, rớt mạng thì báo.
 - Codex CLI 0.180.0 (ChatGPT): không còn công cụ chạy lệnh, sửa file trực tiếp bị từ chối, cả năm cấp độ và luật cứng có hiệu lực qua công cụ SketchUp.
 - Antigravity CLI (Gemini): chưa chạy được, mới làm theo tài liệu của hãng.
 
-Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3 (beta.4 và beta.5 chưa đo lại). Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
+Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3 (từ beta.4 chưa đo lại). Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
 
 | Model | beta.2 | beta.3 | Giảm |
 | --- | --- | --- | --- |

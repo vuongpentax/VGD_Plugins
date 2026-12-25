@@ -148,11 +148,14 @@ module ReloadBox
     check 'chưa mở khung chat thì các sự kiện của SketchUp không tạo khung chat', ClaudeChat.current_chat.nil?
     calls = []
     chat = ClaudeChat.chat
-    %i[switch_model model_saved].each { |name| chat.define_singleton_method(name) { |*args| calls << [name, *args] } }
+    %i[switch_model model_saved pins_changed].each { |name| chat.define_singleton_method(name) { |*args| calls << [name, *args] } }
     app.onNewModel(model)
     app.onOpenModel(model)
     model.watchers[0].onPostSaveModel(model)
     check 'file mới, mở file, lưu file đều báo cho khung chat', calls == [[:switch_model, true], [:switch_model], [:model_saved]]
+    calls.clear
+    %i[onTransactionCommit onTransactionUndo onTransactionRedo onTransactionAbort].each { |name| model.watchers[0].public_send(name, model) }
+    check 'thao tác xong, Undo, Redo thì khung chat đọc lại comment', calls == [[:pins_changed]] * 4
     ClaudeChat.instance_variable_set(:@chat, nil)
     Sketchup.active_model = nil
   end

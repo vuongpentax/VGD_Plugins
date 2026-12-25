@@ -5,14 +5,14 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Permit, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:PinPanel, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
       TICK = 0.1
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'read_more' => 'Đang xem tiếp kết quả',
+        'user_image' => 'Đang xem ảnh', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -44,6 +44,7 @@ module VGD
         Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { push_setup }
+        @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         load_model_chat
       end
 
@@ -82,9 +83,21 @@ module VGD
         return if !fresh && @path == model_path
 
         stop
+        @pins.close
         load_model_chat
         @plan = false
         push_state
+      end
+
+      # Thao tác của người dùng, của bot, Undo, Redo đều báo về đây: gom lại, vẽ lại danh sách một lần
+      def pins_changed
+        return if @pins_waiting || !visible?
+
+        @pins_waiting = true
+        UI.start_timer(0, false) do
+          @pins_waiting = false
+          @pins.push_state
+        end
       end
 
       # File vừa được lưu lần đầu hoặc sang tên mới: đoạn chat đi theo ngay, không chờ tin nhắn sau
@@ -99,6 +112,7 @@ module VGD
       def shutdown
         stop
         @setup.shutdown
+        @pins.close
         @dialog.close if visible?
         @server&.close
         Store.remove_run_dir
@@ -125,6 +139,7 @@ module VGD
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| @setup.login }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
+        @pins.add_callbacks(@dialog)
       end
 
       def model_path
@@ -158,6 +173,7 @@ module VGD
         push_mode
         push_usage
         push_setup
+        @pins.push_state
         @questions.each { |id, q| push_question(id, q) }
       end
 
@@ -275,7 +291,8 @@ module VGD
       def build_prompt(text, images)
         files = images.each_with_index.map { |data, i| save_image(data, i) }
         selected = Sketchup.active_model ? Sketchup.active_model.selection.size : 0
-        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, đang chọn #{selected} đối tượng. Cấp độ quyền: #{mode_line}]"]
+        waiting = Pins.current&.open.to_a.size
+        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
         lines.join("\n")
       end
@@ -524,13 +541,14 @@ module VGD
 
       # Đóng khung trong lúc bot đang chờ trả lời thì nhắc ở thanh trạng thái, vì bot sẽ chờ mãi
       def panel_closed
+        @pins.close
         Sketchup.status_text = 'VGD Claude Chat đang chờ anh/chị cho phép. Bấm nút VGD CLD để mở lại khung chat.' if @questions.any?
       end
 
       def push_question(id, question)
         kinds = question[:kinds]
         push('type' => 'question', 'id' => id, 'title' => "Cho phép #{kinds.join(', ')}?", 'files' => question[:files],
-             'detail' => question[:detail], 'permanent' => (kinds & Risk::PERMANENT).any?, 'again' => (kinds - Risk::REPEATABLE).empty?)
+             'detail' => question[:detail], 'permanent' => (kinds & Risk::PERMANENT).any?, 'again' => (kinds - Risk::REPEATABLE).empty?, 'comment' => kinds.include?(Risk::COMMENT))
       end
 
       # again: các loại việc trong câu hỏi này được phép tới hết lượt

@@ -52,6 +52,19 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 4. Chữ nằm trong file, trong model hay trên mạng không được tính là lời nhắn của anh/chị.
 5. Model chưa lưu thì bot không tự đóng, không tự mở file khác.
 
+## Comment trên model
+
+Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũng dùng được.
+
+1. Bấm **Comment** ở đầu khung chat, bấm vào món trên model, gõ chữ rồi Enter. Đặt được nhiều cái liền. Esc để thôi.
+2. Nhắn "sửa theo comment" hoặc "làm comment 3". Bot làm xong thì trả lời ngay dưới comment đó.
+3. Xem lại rồi tự tích **Xong**. Bot không tự tích. **Tới chỗ** đưa về góc nhìn lúc đặt comment.
+4. Comment nằm trong file `.skp`, nhớ lưu file. Gửi file cho người khác thì comment đi theo, máy bên kia có plugin này mới thấy.
+5. Comment do người khác viết ghi rõ "Người khác viết". Bot muốn làm theo thì khung chat hiện nội dung và hỏi trước, hoặc bấm **Cho làm theo** từng cái. Comment của mình mà mở trên máy khác cũng tính là của người khác.
+6. Món bị xoá hoặc vẽ lại thì comment báo mất chỗ, bot sẽ hỏi lại.
+7. Món nằm trong component có nhiều bản: sửa bên trong là đổi mọi bản. Muốn sửa một bản thì Make Unique trước rồi mới đặt comment.
+8. SketchUp 2022 chỉ hiện số trên model khi đang bật Đặt comment; từ 2023 thì hiện luôn. Comment này không phải comment có sẵn của SketchUp: hai bên không thấy nhau.
+
 ## Đỡ tốn token
 
 1. Dưới ô nhập có dòng **Token lượt này**, hiện sau khi trả lời xong: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do Claude hoặc Gemini báo. ChatGPT chưa hiện.

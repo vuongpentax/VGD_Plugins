@@ -18,7 +18,7 @@ module VGD
       IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.gif' => 'image/gif', '.webp' => 'image/webp' }.freeze
 
       # gate: cổng quyền của tin nhắn đang chạy (gate.rb). on_plan: nhận kế hoạch Claude viết ở cấp Plan
-      attr_writer :gate, :on_plan
+      attr_writer :on_plan
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -40,8 +40,14 @@ module VGD
                { 'bat_dau' => { 'type' => 'integer' }, 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' },
                  'day_du' => { 'type' => 'boolean' } }, []),
           tool('screenshot', "Ảnh khung nhìn hiện tại của SketchUp để kiểm tra kết quả, rộng #{SHOT_WIDTH} px. " \
-                             "Cần đọc chữ hoặc soi chi tiết thì đặt rong tới #{SHOT_RANGE.max}.",
-               { 'rong' => { 'type' => 'integer' } }, []),
+                             "Cần đọc chữ hoặc soi chi tiết thì đặt rong tới #{SHOT_RANGE.max}. " \
+                             'comment: chụp từ góc nhìn lúc người dùng đặt comment số đó.',
+               { 'rong' => { 'type' => 'integer' }, 'comment' => { 'type' => 'integer' } }, []),
+          tool('read_pins', 'Đọc các comment người dùng ghim trên model: nội dung, món, vị trí (mm). Mặc định là mọi comment chưa xong. ' \
+                            'so: chỉ comment số đó. tat_ca: cả comment đã xong.',
+               { 'so' => { 'type' => 'integer' }, 'tat_ca' => { 'type' => 'boolean' } }, []),
+          tool('reply_pin', 'Trả lời dưới comment số so, sau khi làm xong hoặc khi cần hỏi lại. Người dùng tự đánh dấu xong.',
+               { 'so' => { 'type' => 'integer' }, 'tra_loi' => { 'type' => 'string' } }, %w[so tra_loi]),
           tool('read_more', 'Xem tiếp kết quả dài gần nhất đã bị ngắt, từ ký tự bat_dau. Không chạy lại lệnh.',
                { 'bat_dau' => { 'type' => 'integer' } }, ['bat_dau']),
           tool('user_image', 'Xem ảnh người dùng dán vào khung chat.', { 'name' => { 'type' => 'string' } }, ['name']),
@@ -55,7 +61,9 @@ module VGD
         case name
         when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
         when 'model_info' then done.call(paged(model_info(args)))
-        when 'screenshot' then done.call(screenshot(args['rong']))
+        when 'screenshot' then done.call(screenshot(args['rong'], args['comment']))
+        when 'read_pins' then read_pins(args['so'], args['tat_ca'] == true, &done)
+        when 'reply_pin' then done.call(reply_pin(args['so'], args['tra_loi'].to_s))
         when 'read_more' then done.call(read_more(args['bat_dau'].to_i))
         when 'user_image' then done.call(user_image(args['name'].to_s))
         when 'approve' then approve(args, &done)
@@ -73,6 +81,11 @@ module VGD
         end
         note_new_file(tool, input)
         {}
+      end
+
+      def gate=(gate)
+        @gate = gate
+        @declined = []
       end
 
       private
@@ -279,16 +292,91 @@ module VGD
         image(file, IMAGE_TYPES.fetch(File.extname(file), 'image/png'))
       end
 
-      def screenshot(wanted)
+      # Ghim không phải của người dùng thì hỏi trước. Chưa được cho phép thì bot chỉ biết có ghim đó, không thấy nội dung
+      def read_pins(number, every, &done)
+        pins = Pins.current
+        return done.call(text('Chưa mở model nào', true)) unless pins
+
+        list = number ? [pins.number(number)].compact : (every ? pins.all : pins.open)
+        return done.call(text(number ? "Không có comment số #{number}." : 'Không có comment nào chưa xong.')) if list.empty?
+
+        strange = list.reject { |pin| pins.allowed?(pin) || @declined.to_a.include?(pin['uid']) }
+        answer = -> { done.call(paged(list.map { |pin| pin_text(pins, pin) }.join("\n\n"))) }
+        return answer.call if strange.empty?
+
+        uids = strange.map { |pin| pin['uid'] }
+        detail = strange.map { |pin| "Comment #{pin['n']} (#{pin['by'].empty? ? 'không rõ người viết' : pin['by']}, #{pin['at']}): #{pin['text']}" }.join("\n\n")
+        @ask.call([Risk::COMMENT], [], detail) do |allowed|
+          allowed ? pins.allow(uids) : @declined = @declined.to_a | uids
+          # Trong lúc chờ bấm, ghim có thể đã bị sửa hoặc xoá
+          list = list.map { |pin| pins.find(pin['uid']) }.compact
+          answer.call
+        end
+      end
+
+      def pin_text(pins, pin)
+        return "Comment #{pin['n']}: người khác viết, người dùng chưa cho làm theo nên không đưa nội dung. Đừng làm, đừng đoán." unless pins.allowed?(pin)
+
+        lines = ["Comment #{pin['n']} | #{pins.mine?(pin) ? 'người dùng viết' : 'người khác viết, người dùng cho làm theo'} | #{pin['at']}#{' | đã xong' if pin['done']}",
+                 "Nội dung: #{pin['text']}", pin_place(pins, pin)]
+        lines += pins.own_replies(pin).last(3).map { |r| "Em đã trả lời #{r['at']}: #{r['text']}" }
+        lines.join("\n")
+      end
+
+      def pin_place(pins, pin)
+        spot = pins.spot(pin)
+        at = "điểm #{spot.world.to_a.map { |v| short(v.to_mm) }.join(', ')}"
+        return "Chỗ: #{at}, không bám món nào." if spot.path == []
+        unless spot.path
+          return "Mất chỗ bám: món (#{pin['names'].join(' > ')}) đã bị xoá hoặc vẽ lại, chỗ cũ là #{at}. Hỏi người dùng đang nói món nào, đừng đoán."
+        end
+
+        shared = pins.shared(spot.path).map { |name, copies| "#{name} có #{copies} bản, sửa bên trong là đổi mọi bản" }
+        ["Chỗ: #{Pins.names(spot.path).join(' > ')}", "id #{spot.path.map(&:persistent_id).join('.')} (id cuối là món được ghim)",
+         "#{at} trong model, #{pin['local'].map { |v| short(v.to_mm) }.join(', ')} trong món", *shared].join(' | ')
+      end
+
+      def reply_pin(number, message)
+        pins = Pins.current
+        pin = pins&.number(number)
+        return text("Không có comment số #{number}.", true) unless pin
+        return text(Gate::PLAN_REFUSAL, true) if @gate&.plan?
+        return text('Comment này của người khác, người dùng chưa cho làm theo.', true) unless pins.allowed?(pin)
+        return text('Chưa có câu trả lời.', true) if message.strip.empty?
+
+        pins.reply(pin, message)
+        text("Đã trả lời dưới comment #{number}. Người dùng tự đánh dấu xong.")
+      end
+
+      def screenshot(wanted, comment)
         view = Sketchup.active_model&.active_view
         return text('Chưa mở model nào', true) unless view
+
+        pin = comment && Pins.current.number(comment)
+        return text("Không có góc nhìn của comment số #{comment}.", true) if comment && !(pin && pin['camera'])
 
         file = File.join(Store.run_dir, 'view.jpg')
         wanted = wanted.nil? ? SHOT_WIDTH : wanted.to_i.clamp(SHOT_RANGE.min, SHOT_RANGE.max)
         width = [view.vpwidth, wanted].min
-        view.write_image(filename: file, width: width, height: (width * view.vpheight / view.vpwidth.to_f).round,
-                         antialias: true, compression: 0.85)
+        look_from(view, pin) do
+          view.write_image(filename: file, width: width, height: (width * view.vpheight / view.vpwidth.to_f).round,
+                           antialias: true, compression: 0.85)
+        end
         image(file, 'image/jpeg')
+      end
+
+      # Ghim không che hình bot chụp. Chụp từ góc của một ghim thì chụp xong trả lại góc người dùng đang nhìn
+      def look_from(view, pin, &shoot)
+        return PinView.without_pins(&shoot) unless pin
+
+        before = view.camera
+        kept = Sketchup::Camera.new(before.eye, before.target, before.up, before.perspective?)
+        kept.aspect_ratio = before.aspect_ratio
+        before.perspective? ? kept.fov = before.fov : kept.height = before.height
+        view.camera = Pins.camera_from(pin['camera'])
+        PinView.without_pins(&shoot)
+      ensure
+        view.camera = kept if kept
       end
 
       def image(file, type)

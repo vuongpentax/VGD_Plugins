@@ -2,6 +2,15 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Comment ghim trên model (beta.6):
+- Nút Comment ở đầu khung chat: bấm vào món, gõ chữ, có số hiện trên model. Nhắn "sửa theo comment" hoặc "làm comment 3" là bot sửa đúng món đó, rồi trả lời dưới comment.
+- Comment lưu trong file `.skp`, nhớ món, vị trí và góc nhìn, kể cả món nằm trong nhóm lồng nhau. Người dùng tự đánh dấu xong.
+- Comment do người khác viết, hoặc không rõ ai viết: hỏi trước ở mọi cấp độ quyền, chưa cho thì bot không thấy nội dung.
+- Món bị xoá hoặc vẽ lại thì bot hỏi lại, không đoán.
+- SketchUp 2022 chỉ hiện số khi đang bật Đặt comment.
+- Hàng nút đầu khung chat xuống dòng riêng cho đủ chỗ.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Cấp độ quyền và luật cứng (beta.5):
 - Ô chọn năm cấp độ như app Claude: Manual, Accept edits (mặc định), Plan, Auto, Bypass permissions. Dùng chung cho Claude, Gemini và ChatGPT, nhớ theo thư mục dự án.
 - Cấp nào cũng giữ: bot tự ý xoá, đổi tên, ghi đè file hoặc lưu model thì hỏi, có tên file đầy đủ. Tin nhắn nói rõ tên file thì làm đúng file đó, không hỏi lại.
