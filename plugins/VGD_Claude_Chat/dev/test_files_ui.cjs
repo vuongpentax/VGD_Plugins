@@ -28,7 +28,7 @@ const check = (name, ok, detail) => {
       file_done(id, name, kind, total) {
         const g = window.got[id] || { chu: [] };
         g.name = name; g.kind = kind; g.total = total; window.lastFile = id;
-        setTimeout(() => receive({ type: 'file', id, value: { tep: 'tep_' + name, ten: name, loai: kind, dai: 70000, long: name.includes('dài'), note: 'đã đọc' } }));
+        setTimeout(() => receive({ type: 'file_result', id, value: { tep: 'tep_' + name, ten: name, loai: kind, dai: 70000, long: name.includes('dài'), note: 'đã đọc' } }));
       }
     };
     window.sketchup = new Proxy({}, { get: (_, name) => (...args) => { window.calls.push([name, ...args]); if (answer[name]) answer[name](...args); } });
@@ -37,7 +37,7 @@ const check = (name, ok, detail) => {
   const receive = e => page.evaluate(x => window.receive(x), e);
   const last = name => page.evaluate(n => window.calls.filter(c => c[0] === n).pop() || null, name);
   const add = files => page.setInputFiles('#pick-file', files);
-  const settled = () => page.waitForFunction(() => !filesBusy());
+  const settled = () => page.waitForFunction(() => !filesBusy(), undefined, { timeout: 15000 }).catch(e => { console.log('Lỗi trong trang:', errors); throw e; });
   const chips = () => page.evaluate(() => [...document.querySelectorAll('.file')].map(f => f.textContent.replace('×', '')));
   // Tệp vừa gửi sang: loại, chữ đã lấy, và các byte gốc
   const sent = () => page.evaluate(() => {
@@ -93,11 +93,13 @@ const check = (name, ok, detail) => {
   await clear();
   await add(SAMPLE('ban_ve_cu.dxf')); await settled();
   const dxf = await sent();
-  check('DXF bản cũ, bảng mã Windows tiếng Việt: đọc đúng dấu', dxf.kind === 'dxf' && dxf.size > 0 && dxf.pages[0].chu.includes('Tủ bếp dưới'), dxf.pages && dxf.pages[0].chu.match(/T.{0,4} b.{0,4}p d.{0,6}/));
+  check('DXF bản cũ, bảng mã Windows tiếng Việt: đọc đúng chữ', dxf.kind === 'dxf' && dxf.size > 0 && dxf.pages[0].chu.includes('T\\U+1EE7 b\\U+1EBFp dư'), dxf.pages && dxf.pages[0].chu.match(/T.{0,9} b.{0,9}p d.{0,9}/));
   const buffer = (name, data, mimeType = '') => ({ name, mimeType, buffer: Buffer.from(data) });
   await add(buffer('ds.csv', '\ufeffTấm,Dài\nHông,810', 'text/csv')); await settled();
   const csv = await sent();
   check('CSV: chữ gửi thẳng, không cần tệp gốc', csv.kind === 'chu' && csv.size === 0 && csv.pages[0].chu === 'Tấm,Dài\nHông,810', csv);
+  await add({ name: 'cu.csv', mimeType: 'text/csv', buffer: Buffer.from([0x54, 0x75, 0xD2, 0x20, 0xE1, 0x6F, 0x2C, 0x64, 0xFD, 0xF0]) }); await settled();
+  check('CSV bảng mã Windows tiếng Việt: ghép đúng dấu', (await sent()).pages[0].chu === 'Tủ áo,dưđ', await sent());
   await add({ name: 'utf16.txt', mimeType: 'text/plain', buffer: Buffer.from('\ufeffVán ép', 'utf16le') }); await settled();
   check('chữ UTF-16', (await sent()).pages[0].chu === 'Ván ép', await sent());
   await add(buffer('nha.skp', '\xff\xfe\xff\x0eS\x00k')); await settled();

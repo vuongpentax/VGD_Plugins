@@ -152,8 +152,9 @@ function loadPdfLibrary() {
   if (!pdfLibrary) pdfLibrary = new Promise((done, fail) => {
     const script = document.createElement('script');
     script.src = 'vendor/pdf.bundle.js';
-    script.onload = () => window.vgdPdf.then(done, fail);
-    script.onerror = () => { pdfLibrary = null; fail(new Error('Không nạp được phần đọc PDF.')); };
+    const broken = () => { pdfLibrary = null; fail(new Error('Không nạp được phần đọc PDF.')); };
+    script.onload = () => window.vgdPdf ? window.vgdPdf.then(done, broken) : broken();
+    script.onerror = broken;
     document.head.appendChild(script);
   });
   return pdfLibrary;

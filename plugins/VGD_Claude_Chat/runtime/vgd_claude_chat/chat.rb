@@ -603,13 +603,13 @@ module VGD
         Attachments.receive(id, slot, data)
         push('type' => 'file_next', 'id' => id)
       rescue StandardError => e
-        push('type' => 'file', 'id' => id, 'error' => e.message)
+        push('type' => 'file_result', 'id' => id, 'error' => e.message)
       end
 
       def take_file(id, name, kind, total)
-        push('type' => 'file', 'id' => id, 'value' => Attachments.finish(id, name, kind, total))
+        push('type' => 'file_result', 'id' => id, 'value' => Attachments.finish(id, name, kind, total))
       rescue StandardError => e
-        push('type' => 'file', 'id' => id, 'error' => e.is_a?(Attachments::BadFile) ? e.message : "Không đọc được tệp: #{e.message}")
+        push('type' => 'file_result', 'id' => id, 'error' => e.is_a?(Attachments::BadFile) ? e.message : "Không đọc được tệp: #{e.message}")
       end
 
       PAGE_SECONDS = 60

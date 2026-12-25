@@ -709,7 +709,7 @@ module ClaudeChatChatTest
       raw.scan(/.{1,9000}/mn).each { |part| panel['file_part'].call(nil, id, 'tep', [part].pack('m0')) } unless kind == 'chu'
       panel['file_part'].call(nil, id, 'chu', [JSON.generate(pages)].pack('m0')) if pages
       panel['file_done'].call(nil, id, name, kind, total)
-      events(chat, 'file').last
+      events(chat, 'file_result').last
     end
     excel = send_file['0000000a', 'bao_gia.xlsx', 'xlsx']
     check 'Excel: nhận đủ từng khúc, báo số sheet, số ký tự', excel.dig('value', 'note').to_s.start_with?('Excel, 2 sheet, 1 hình') && events(chat, 'file_next').any?, excel

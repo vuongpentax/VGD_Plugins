@@ -4,6 +4,7 @@
   "description": "Dựng ui/vendor/pdf.bundle.js cho VGD Claude Chat (chạy: npm ci --ignore-scripts && node build.mjs).",
   "type": "module",
   "devDependencies": {
+    "core-js": "3.45.1",
     "esbuild": "0.28.2",
     "pdfjs-dist": "4.2.67"
   }

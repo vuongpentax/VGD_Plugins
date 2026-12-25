@@ -818,7 +818,7 @@ const handlers = {
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
   elsewhere: showElsewhere, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
-  file_next: e => answerWait(e.id, true), file: fileResult, pdf_data: keepPdfData, draw_page: drawPage,
+  file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage,
   question: addQuestion
 };
 function receive(e) { handlers[e.type](e); }
