@@ -59,7 +59,8 @@ module VGD
 
       # only: chỉ xét cặp có ít nhất một món có id trong danh sách này (món đó hoặc món nằm trong nó)
       def overlaps(only = nil)
-        list = all.sort_by { |s| s.low[0] }
+        # Kèm số thứ tự để hai khối bằng nhau luôn ra cùng một thứ tự trên mọi máy
+        list = all.each_with_index.sort_by { |s, i| [s.low[0], i] }.map(&:first)
         wanted = only && list.map { |s| [s, (s.path.map(&:persistent_id) & only).any?] }.to_h
         found = []
         active = []
@@ -73,7 +74,7 @@ module VGD
           end
           active << solid
         end
-        found.sort_by { |o| [o.sure ? 0 : 1, -o.depth] }
+        found.each_with_index.sort_by { |o, i| [o.sure ? 0 : 1, -o.depth, i] }.map(&:first)
       end
 
       # Kích thước theo trục riêng của món (inch), đúng cả khi món bị xoay hoặc kéo giãn
