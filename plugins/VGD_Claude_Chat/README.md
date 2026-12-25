@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.7, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.7.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.8, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.8.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -11,6 +11,7 @@ Bản đang thử: 0.5.1-beta.7, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Dán ảnh, chạy Ruby trong SketchUp, xem model, chụp khung nhìn để tự kiểm tra.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
+- Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
 - Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
 - Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
@@ -47,6 +48,13 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 
 Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
 
+### Dựng, đo, tìm khối chồng nhau
+
+1. **`build`** (`builder.rb`): nhận danh sách món (tên, cỡ, vị trí, tính bằng mm), dựng trong một thao tác, sai một món thì huỷ hết. Món đặt nhiều chỗ thành component. Dựng xong tự đo lại, báo khối không kín và chỗ chồng nhau. Đi qua cùng cổng quyền với lệnh Ruby: Plan từ chối, Manual hỏi.
+2. **`measure`** (`solids.rb`): cỡ theo trục riêng của món và vị trí thật trong model, đúng cả khi nhóm ngoài bị xoay hoặc kéo giãn.
+3. **Chồng nhau:** hai hộp chữ nhật thì chắc chắn, lấn dưới 0,1 mm coi như chạm. Hình khác thì chỉ báo "nghi", vì mới loại được các cặp có mặt phẳng tách rời. Bỏ qua món ẩn, món không kín và nói rõ đã bỏ qua bao nhiêu.
+4. Đang mở sửa một nhóm thì hai công cụ này dừng lại, vì SketchUp đổi cách trả toạ độ của nhóm đang mở.
+
 ### Thời gian, token, hạn mức
 
 1. **Đồng hồ:** tính ở phía SketchUp (`meter.rb`), lúc chờ người dùng bấm được đếm riêng.
@@ -75,11 +83,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.7 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.8 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.7:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.8:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -102,6 +110,8 @@ Bản beta.7 chạy được với Claude Code 2.1.358 thật (máy chủ và Sk
 | 60 đối tượng, bot xem thêm trang sau ở cả hai tin | 712 nghìn | 437 nghìn | 39% |
 | 300 đối tượng | 833 nghìn | 330 nghìn | 60% |
 
+Công cụ mới ở beta.8 làm mỗi yêu cầu dài thêm khoảng 1.500 ký tự (72,6 nghìn lên 74,1 nghìn, tăng 2%), phần lớn là phần đọc lại. Đổi lại, lệnh dựng một tủ 7 tấm còn 346 ký tự thay vì khoảng 910 ký tự Ruby, và không cần thêm lượt gọi để đo và kiểm chồng nhau. Hướng dẫn dựng hình khoảng 2.700 ký tự, chỉ nạp khi cần.
+
 Ảnh khung nhìn 1920 x 1000, tính theo công thức của Anthropic: khoảng 1.350 token còn khoảng 435 mỗi ảnh.
 
 Đã kiểm trong SketchUp 2027 với bản 0.5.0 (theo ghi chép của bản đó, chưa làm lại cho 0.5.1):
@@ -109,6 +119,7 @@ Bản beta.7 chạy được với Claude Code 2.1.358 thật (máy chủ và Sk
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
 Chưa xác minh:
+- Công cụ dựng, đo, tìm khối chồng nhau trong SketchUp thật (mới thử với hình học giả theo tài liệu Ruby API).
 - Trong SketchUp thật: chặn xoá và ghi đè lúc chạy lệnh, ngắt lệnh quá 2 phút, đóng khung lúc bot đang chờ, Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.
 - Claude Code trên Windows dùng PowerShell: việc nhận ra lệnh xoá mới thử bằng câu lệnh mẫu.
 - Bản 0.5.1 trong SketchUp thật.

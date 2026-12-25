@@ -5,13 +5,13 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Limits, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Builder, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
       TICK = 0.1
       TOOL_NAMES = {
-        'run_ruby' => 'Đang thao tác trong SketchUp', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
+        'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'measure' => 'Đang đo và kiểm khối', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
         'user_image' => 'Đang xem ảnh', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'

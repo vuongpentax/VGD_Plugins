@@ -22,9 +22,10 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `risk.rb`: xếp loại lệnh Ruby (việc rủi ro, chỉ đọc). `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi, ngắt khi quá giờ.
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
   - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần.
+  - `builder.rb`: dựng nhiều khối hộp trong một thao tác. `solids.rb`: đo theo toạ độ thật, tìm khối chồng nhau (phần `class << self` là phép tính thuần, không gọi SketchUp).
   - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `guides/`: hướng dẫn cho việc khó, bot tự mở bằng công cụ `guide` khi cần, dùng cho cả ba hãng.
-  - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
+  - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, dựng khối hộp, đo, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
 - `HUONG_DAN.md`: hướng dẫn cho người dùng cuối.
@@ -35,12 +36,13 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_engines.rb`: dựng lệnh và đọc sự kiện của từng hãng. Mẫu sự kiện của Gemini và ChatGPT lấy từ tài liệu của hãng, chưa đối chiếu với bản chạy thật.
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, xếp loại lệnh rủi ro và lệnh chỉ đọc (SketchUp giả, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
+- `ruby dev/test_solids.rb`: công cụ dựng, đo, tìm khối chồng nhau, bằng hình học giả có phép xoay và giãn (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_pins.rb`: comment ghim (nhóm lồng nhau, chép món, Make Unique, bung nhóm, Undo, file từ máy khác, ghim bị sửa tay, SketchUp 2022), bằng SketchUp giả làm theo tài liệu Ruby API (chỉ chạy ngoài SketchUp).
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
 - `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
 - `node dev/test_ui.cjs`: giao diện (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
-- GitHub tự chạy bảy test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Sáu test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
+- GitHub tự chạy tám test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Bảy test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
 ## Đóng gói

@@ -72,6 +72,13 @@ module VGD
         Verdict.new(answer: :ask, kinds: asked, files: (hard + over).uniq)
       end
 
+      # Công cụ dựng hình có sẵn: chỉ vẽ, không đụng file
+      def draw
+        return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
+
+        @mode == 'default' ? Verdict.new(answer: :ask, kinds: [Risk::DRAW], files: []) : Verdict.new(answer: :run)
+      end
+
       PLAN_REFUSAL = 'Đang ở cấp Plan: chỉ xem, chưa được sửa gì. Lệnh này có chỗ sửa, hoặc có hàm không chắc là chỉ đọc. ' \
                      'Muốn xem thì dùng model_info, screenshot hoặc lệnh chỉ đọc số liệu. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.'
 

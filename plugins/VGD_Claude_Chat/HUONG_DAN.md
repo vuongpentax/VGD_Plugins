@@ -73,6 +73,14 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 7. Món nằm trong component có nhiều bản: sửa bên trong là đổi mọi bản. Muốn sửa một bản thì Make Unique trước rồi mới đặt comment.
 8. SketchUp 2022 chỉ hiện số trên model khi đang bật Đặt comment; từ 2023 thì hiện luôn. Comment này không phải comment có sẵn của SketchUp: hai bên không thấy nhau.
 
+## Dựng hình và kiểm khối chồng nhau
+
+1. Nhắn đủ kích thước thì bot dựng cả món một lần, tự đo lại và tự tìm tấm chồng nhau. Ví dụ: "dựng tủ áo 1200 x 600 x 2200, ván 17.5, 3 đợt".
+2. Kiểm model đang có: "tìm các tấm chồng nhau", hoặc chọn vài món rồi nhắn "kiểm mấy món này có lấn nhau không".
+3. Đo: chọn hai món rồi nhắn "hai món này cách nhau bao nhiêu".
+4. Với khối không phải hộp (bo, vát, khoét), bot chỉ báo là nghi chồng nhau, cần nhìn lại. Món đang ẩn hoặc tắt tag thì không được kiểm.
+5. Đang mở sửa một nhóm thì nên thoát ra trước khi nhờ đo hay dựng.
+
 ## Thời gian làm và hạn mức
 
 1. Lúc bot làm có đồng hồ phút, giây. Xong thì dòng dưới ô nhập ghi tổng thời gian, tách riêng lúc bot chờ anh/chị bấm cho phép.

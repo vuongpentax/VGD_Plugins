@@ -18,7 +18,10 @@ module VGD
       IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.gif' => 'image/gif', '.webp' => 'image/webp' }.freeze
 
       # Mỗi chủ đề một file trong guides/, để không phải gửi kèm mọi lượt. Dùng được cho cả ba hãng
-      GUIDES = { 'layout' => 'làm, sửa, xuất file LayOut' }.freeze
+      GUIDES = { 'dung_hinh' => 'dựng tủ, nội thất, công trình nhiều món', 'vat_lieu_scene' => 'xoay vân, hatch mặt cắt, tag và scene',
+                 'layout' => 'làm, sửa, xuất file LayOut' }.freeze
+      # Số cặp chồng nhau báo mỗi lần
+      MAX_PAIRS = 30
 
       # gate: cổng quyền của tin nhắn đang chạy (gate.rb). on_plan: nhận kế hoạch Claude viết ở cấp Plan
       # before_change: gọi trước khi một lệnh có thể sửa model. mark: gọi khi một thao tác của bot sắp đóng (turn_undo.rb)
@@ -43,6 +46,18 @@ module VGD
                              "day_du: #{FULL_ITEMS} đối tượng và mọi tag, scene.",
                { 'bat_dau' => { 'type' => 'integer' }, 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' },
                  'day_du' => { 'type' => 'boolean' } }, []),
+          tool('build', 'Dựng nhiều khối hộp một lần (tấm ván, tường, sàn), mỗi món một group, xong tự kiểm khối kín và chồng nhau. Hình khác hộp thì dùng run_ruby. ' \
+                        'co: [X, Y, Z] mm. o: các chỗ đặt [[x, y, z], ...] mm, mỗi điểm là góc nhỏ nhất; nhiều điểm thì thành component. ' \
+                        'nhom: tên nhóm bọc tất cả. trong: id nhóm sẽ chứa, khi đó o tính theo trục của nhóm đó.',
+               { 'viec' => { 'type' => 'string' }, 'nhom' => { 'type' => 'string' }, 'trong' => { 'type' => 'string' },
+                 'mon' => { 'type' => 'array', 'items' => { 'type' => 'object', 'required' => %w[ten co o], 'properties' => {
+                   'ten' => { 'type' => 'string' }, 'co' => { 'type' => 'array', 'items' => { 'type' => 'number' } }, 'o' => { 'type' => 'array', 'items' => { 'type' => 'array', 'items' => { 'type' => 'number' } } },
+                   'tag' => { 'type' => 'string' }, 'vat_lieu' => { 'type' => 'string' }
+                 } } } }, %w[viec mon]),
+          tool('measure', 'Đo món theo trục riêng của nó và vị trí thật trong model (mm), kể cả món trong nhóm. Lọc bằng id, ten, tag; bỏ trống thì đo phần đang chọn. ' \
+                          'Đúng hai món thì có khoảng cách. chong: tìm các khối chồng nhau trong phần đó, bỏ trống bộ lọc là cả model.',
+               { 'id' => { 'type' => 'array', 'items' => { 'type' => 'string' } }, 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' },
+                 'chong' => { 'type' => 'boolean' } }, []),
           tool('screenshot', "Ảnh khung nhìn hiện tại của SketchUp để kiểm tra kết quả, rộng #{SHOT_WIDTH} px. " \
                              "Cần đọc chữ hoặc soi chi tiết thì đặt rong tới #{SHOT_RANGE.max}. " \
                              'comment: chụp từ góc nhìn lúc người dùng đặt comment số đó.',
@@ -104,6 +119,8 @@ module VGD
         case name
         when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
         when 'model_info' then done.call(paged(model_info(args)))
+        when 'build' then build(args, &done)
+        when 'measure' then done.call(measure(args))
         when 'screenshot' then done.call(screenshot(args['rong'], args['comment']))
         when 'read_pins' then read_pins(args['so'], args['tat_ca'] == true, &done)
         when 'reply_pin' then done.call(reply_pin(args['so'], args['tra_loi'].to_s))
@@ -324,6 +341,137 @@ module VGD
         return text('Không có ảnh này', true) unless name.start_with?('anh_') && File.file?(file)
 
         image(file, IMAGE_TYPES.fetch(File.extname(file), 'image/png'))
+      end
+
+      # ---- dựng khối hộp
+
+      def build(args, &done)
+        items = Builder.read(args['mon'])
+        verdict = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')).draw
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+        return done.call(text(open_group_note, true)) if open_group_note
+
+        title = args['viec'].to_s.strip.empty? ? 'Dựng hình' : args['viec'].to_s.strip[0, 60]
+        go = ->(reply) { reply.call(run_build(title, items, args)) }
+        return go.call(done) if verdict.answer == :run
+
+        list = items.map { |i| "#{i.name}: #{i.size.map { |v| short(v) }.join(' x ')} mm#{" (#{i.places.size} chỗ)" if i.places.size > 1}" }
+        @ask.call(verdict.kinds, [], "#{title}\n#{list.join("\n")}") do |allowed|
+          allowed ? guarded(done) { |reply| go.call(reply) } : done.call(text(REFUSED, true))
+        end
+      rescue Builder::BadInput => e
+        done.call(text("#{e.message} Chưa dựng gì.", true))
+      end
+
+      def run_build(title, items, args)
+        model = Sketchup.active_model
+        inside = args['trong'].to_s
+        parent = inside.empty? ? nil : place_of(inside)
+        return text("Không có nhóm nào id #{inside}. Chưa dựng gì.", true) if parent.nil? && !inside.empty?
+
+        @before_change&.call
+        builder = Builder.new(model)
+        builder.run(title, items, parent ? parent.last.definition.entities : model.entities, args['nhom'].to_s.strip) { @mark&.call }
+        copies = parent ? parent.last.definition.instances.size : 1
+        builder.notes << "#{label(parent.last)} có #{copies} bản, bản nào cũng có thêm các món này." if copies > 1
+        text(build_report(builder))
+      end
+
+      def build_report(builder)
+        made = builder.made.map(&:persistent_id)
+        solids = Solids.new(Sketchup.active_model, Pins.current)
+        paths = solids.places.select { |path| made.include?(path.last.persistent_id) }
+        loose = builder.made.reject(&:manifold?).map(&:name)
+        ["Đã dựng #{made.size} món trong một bước:", *paths.first(FULL_ITEMS).map { |path| measured(solids, path) }, *builder.notes,
+         ("Không phải khối kín: #{loose.uniq.join(', ')}." if loose.any?), *overlap_lines(solids, made)].compact.join("\n")
+      end
+
+      # Đang mở sửa một nhóm thì SketchUp đổi cách trả toạ độ của nhóm đó, nên không đo, không dựng bằng công cụ có sẵn
+      def open_group_note
+        path = Sketchup.active_model&.active_path.to_a
+        return if path.empty?
+
+        "Đang mở để sửa nhóm #{Pins.names(path).join(' > ')} (id #{path.last.persistent_id}) nên số đo không chắc. " \
+          'Thoát nhóm bằng run_ruby (Sketchup.active_model.active_path = nil) rồi gọi lại; muốn dựng vào nhóm đó thì đặt trong là id đó.'
+      end
+
+      # ---- đo và tìm khối chồng nhau
+
+      def measure(args)
+        model = Sketchup.active_model
+        return text('Chưa mở model nào', true) unless model
+        return text(open_group_note, true) if open_group_note
+
+        solids = Solids.new(model, Pins.current)
+        everything = Array(args['id']).empty? && args['ten'].to_s.empty? && args['tag'].to_s.empty?
+        paths = everything && args['chong'] == true ? [] : wanted_places(solids, args, everything)
+        return paged(overlap_report(solids, paths, everything)) if args['chong'] == true
+        return text(everything ? 'Chưa chọn món nào, cũng chưa lọc theo id, ten, tag.' : 'Không có món nào khớp.', true) if paths.empty?
+
+        lines = ['id | món | tag | cỡ X x Y x Z theo trục riêng | góc nhỏ nhất x, y, z | khối | vật liệu']
+        lines += paths.first(FULL_ITEMS).map { |path| measured(solids, path) }
+        lines << "Còn #{paths.size - FULL_ITEMS} món chưa hiện, lọc hẹp lại." if paths.size > FULL_ITEMS
+        lines << gap_line(solids, paths) if paths.size == 2
+        paged(lines.join("\n"))
+      end
+
+      def wanted_places(solids, args, everything)
+        ids = Array(args['id']).map(&:to_s)
+        chosen = Sketchup.active_model.selection.to_a.map { |e| e.persistent_id }
+        solids.places.select do |path|
+          item = path.last
+          next chosen.include?(item.persistent_id) if everything
+
+          (ids.empty? || ids.include?(item.persistent_id.to_s) || ids.include?(path.map(&:persistent_id).join('.'))) && filter([item], args).any?
+        end
+      end
+
+      def place_of(id)
+        Solids.new(Sketchup.active_model, Pins.current).places.find { |path| path.last.persistent_id.to_s == id || path.map(&:persistent_id).join('.') == id }
+      end
+
+      def measured(solids, path)
+        item = path.last
+        size = solids.own_size(path)
+        low = solids.reach(path)&.first
+        solid = item.manifold? ? 'kín' : 'không kín'
+        [path.map(&:persistent_id).join('.'), Pins.names(path).join(' > '), item.layer.name, size ? size.map { |v| short(v.to_mm) }.join(' x ') : '?',
+         low ? low.map { |v| short(v.to_mm) }.join(', ') : '?', solid, item.material ? item.material.name : '-'].join(' | ')
+      end
+
+      def gap_line(solids, paths)
+        first, second = paths.map { |path| solids.reach(path) }
+        return unless first && second
+
+        gaps = 3.times.map { |i| [second[0][i] - first[1][i], first[0][i] - second[1][i]].max }
+        "Khoảng hở giữa hai hộp bao: X #{short(gaps[0].to_mm)}, Y #{short(gaps[1].to_mm)}, Z #{short(gaps[2].to_mm)} (số âm là phủ lên nhau theo trục đó)."
+      end
+
+      def overlap_report(solids, paths, everything)
+        return 'Không có món nào khớp.' if paths.empty? && !everything
+
+        overlap_lines(solids, everything ? nil : paths.map { |path| path.last.persistent_id }).join("\n")
+      end
+
+      def overlap_lines(solids, only)
+        found = solids.overlaps(only)
+        lines = [found.empty? ? 'Không có khối nào chồng nhau.' : "#{found.size} cặp chồng nhau:"]
+        lines += found.first(MAX_PAIRS).map { |pair| pair_line(pair) }
+        lines << "Còn #{found.size - MAX_PAIRS} cặp chưa hiện." if found.size > MAX_PAIRS
+        lines << "Bỏ qua #{solids.open_shapes} món không kín." if solids.open_shapes.positive?
+        lines << "Bỏ qua #{solids.skipped} món đang ẩn hoặc tắt tag." if solids.skipped.positive?
+        lines << "Model lớn, mới xét #{Solids::MAX_SOLIDS} khối đầu." unless solids.complete
+        lines
+      end
+
+      def pair_line(pair)
+        names = [pair.a, pair.b].map { |s| "#{Pins.names(s.path).join(' > ')} (#{s.id})" }
+        tags = [pair.a, pair.b].map { |s| s.entity.layer.name }.uniq
+        how = if pair.same then 'trùng khít'
+              elsif pair.sure then "lấn #{short(pair.depth.to_mm)} mm"
+              else "nghi lấn tới #{short(pair.depth.to_mm)} mm, hình không phải hộp nên cần xem lại"
+              end
+        "#{names.join(' và ')}: #{how}#{", khác tag (#{tags.join(', ')})" if tags.size > 1}"
       end
 
       # Ghim không phải của người dùng thì hỏi trước. Chưa được cho phép thì bot chỉ biết có ghim đó, không thấy nội dung

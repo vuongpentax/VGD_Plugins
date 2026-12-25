@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Dựng, đo, kiểm chồng nhau (beta.8):
+- Bot dựng cả món nhiều tấm trong một lần, một bước Ctrl+Z, xong tự đo lại và tìm tấm chồng nhau. Dùng được với cả Claude, Gemini, ChatGPT, theo đúng cấp độ quyền đang chọn.
+- Đo được món nằm trong nhóm lồng nhau, bị xoay hoặc kéo giãn. Đo khoảng hở giữa hai món.
+- Tìm khối chồng nhau trong cả model hoặc phần đang chọn.
+- Hướng dẫn dựng hình và hướng dẫn vật liệu, hatch, scene: bot chỉ mở khi làm đúng việc đó.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Thời gian, token, hạn mức (beta.7):
 - Đồng hồ phút, giây lúc bot làm. Xong thì ghi tổng thời gian của lượt, tách riêng lúc chờ bấm cho phép.
 - Token của lượt giờ có cả ChatGPT. Hãng không báo thì ghi rõ, không ước lượng.

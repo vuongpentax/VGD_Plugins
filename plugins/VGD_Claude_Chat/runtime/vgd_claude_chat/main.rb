@@ -11,9 +11,9 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits tools skills engines turn setup chat].freeze
+    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder tools skills engines turn setup chat].freeze
     CODE_CLASSES = %i[Store WinProcess McpServer Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
-                      TurnUndo Changes Backup Meter Limits Tools Skills Engines Turn Setup Chat].freeze
+                      TurnUndo Changes Backup Meter Limits Solids Builder Tools Skills Engines Turn Setup Chat].freeze
 
     # Đổi file trong cùng cửa sổ thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver
