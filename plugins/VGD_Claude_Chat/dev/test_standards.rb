@@ -1,7 +1,7 @@
 # encoding: UTF-8
-# Kiểm tra bộ quy chuẩn: đọc bản kèm plugin, tải bản mới từ GitHub (giả), giữ bản cũ khi có lỗi, khoá đọc repo.
+# Kiểm tra bộ quy chuẩn: đọc bản kèm plugin, tải bản mới từ GitHub (giả), giữ bản cũ khi có lỗi.
 #   ruby dev/test_standards.rb      (chạy từ plugins/VGD_Claude_Chat, ngoài SketchUp vì dùng SketchUp giả)
-# Trả lời của GitHub là giả, theo dạng thật của API git/ref, git/trees, git/blobs. Mã hoá khoá dùng Windows thật khi chạy trên Windows.
+# Trả lời của GitHub là giả, theo dạng thật của API git/ref, git/trees và của raw.githubusercontent.com.
 require 'json'
 require 'digest'
 require 'tmpdir'
@@ -54,12 +54,12 @@ module UI
   end
 end
 
-%w[version store key_box standards standards_sync].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[version store standards standards_sync].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatStandardsTest
   C = VGD::ClaudeChat
   Http = Sketchup::Http::Request
-  KEY = "github_pat_#{'A1b2' * 10}"
+  BASE = 'vuongpentax/VGD_Claude_Chat_Skills'
   @fails = []
 
   def self.check(name, ok, detail = nil)
@@ -69,7 +69,6 @@ module ClaudeChatStandardsTest
 
   def self.run
     bundled
-    keys
     first_update
     next_update
     broken
@@ -101,13 +100,12 @@ module ClaudeChatStandardsTest
   # files: { đường dẫn => chữ }. more: mục thêm vào cây thư mục, ví dụ liên kết
   def self.publish(commit, files, more = [])
     @commit = commit * 40
-    blobs = files.values.map { |text| [sha(text), text] }.to_h
     tree = files.map { |path, text| { 'path' => path, 'mode' => '100644', 'type' => 'blob', 'sha' => sha(text), 'size' => text.bytesize } } + more
     Http.site = lambda do |url|
       case url
       when %r{/git/ref/heads/main\z} then [200, JSON.generate('ref' => 'refs/heads/main', 'object' => { 'sha' => @commit, 'type' => 'commit' })]
       when %r{/git/trees/#{@commit}\?recursive=1\z} then [200, JSON.generate('sha' => @commit, 'tree' => tree, 'truncated' => false)]
-      when %r{/git/blobs/(\h{40})\z} then blobs[$1] ? [200, JSON.generate('encoding' => 'base64', 'content' => [blobs[$1]].pack('m'))] : [404, '{}']
+      when %r{\Ahttps://raw\.githubusercontent\.com/#{BASE}/#{@commit}/(.+)\z} then files[$1] ? [200, files[$1]] : [404, '404: Not Found']
       else [500, '']
       end
     end
@@ -119,42 +117,20 @@ module ClaudeChatStandardsTest
     check 'chưa tải lần nào: dùng bản kèm plugin, đủ phần chung và các việc', set.commit.nil? && set.common.include?('17.5') && set.topics.map(&:id) == %w[dung_hinh layout vat_lieu_scene] && set.topics.all? { |t| t.about != t.title }
     check 'hướng dẫn gửi cho bot có phần chung, không còn chỗ trống', C::Standards.prompt.include?('Ván mặc định dày 17.5') && !C::Standards.prompt.include?('{{')
     check 'nói rõ quy chuẩn không đổi được quyền', C::Standards.common.include?('không đổi được cấp độ quyền và luật cứng')
-    Http.sent = []
-    sync.check
-    check 'chưa có khoá thì không gọi mạng, không báo lỗi', Http.sent.empty? && sync.error.nil? && !sync.busy?
-  end
-
-  def self.keys
-    real = RbConfig::CONFIG['host_os'] =~ /mingw|mswin/
-    unless real
-      # Ngoài Windows không có DPAPI: thay bằng phép đảo chữ để kiểm phần còn lại
-      C::KeyBox.define_singleton_method(:crypt) { |_name, bytes| bytes.bytes.map { |b| b ^ 0x5a }.pack('C*') }
-    end
-    publish('a', GOOD)
-    Http.sent = []
-    check 'khoá loại cũ mở mọi repo thì không nhận', sync.connect('a/b', "ghp_#{'x' * 36}").include?('loại cũ') && !C::KeyBox.saved?
-    check 'chữ không phải khoá thì không nhận, câu báo không nhắc lại chữ vừa dán', sync.connect('a/b', 'mat-khau-123').then { |s| s.include?('github_pat_') && !s.include?('mat-khau') } && !C::KeyBox.saved?
-    check 'tên repo sai dạng thì không nhận', ['', 'abc', 'a/b/c', '../x/y', 'a b/c'].all? { |repo| sync.connect(repo, KEY).to_s.include?('chủ/tên') }
-    check 'chưa nhận thì chưa gọi mạng lần nào', Http.sent.empty?
-    C::KeyBox.save(KEY)
-    raw = File.binread(File.join(C::Store.root, C::KeyBox::NAME))
-    check "khoá trên máy đã mã hoá, đọc lại đúng#{real ? ' (Windows thật)' : ''}", C::KeyBox.read == KEY && !raw.include?(KEY) && !raw.include?('github_pat')
-    File.binwrite(File.join(C::Store.root, C::KeyBox::NAME), 'hong' * 20) if real
-    check 'khoá không mở được thì báo dán lại', C::KeyBox.read.nil? && sync.check.nil? && sync.error.include?('Dán lại khoá') && sync.alert if real
-    C::KeyBox.delete
   end
 
   def self.first_update
     Http.sent = []
     seen = 0
     sync.on_change = -> { seen += 1 }
-    check 'dán khoá, dán cả địa chỉ trang repo cũng nhận', sync.connect('https://github.com/vuongpentax/Quy-chuan/', "  #{KEY}\n").nil? && sync.repo == 'vuongpentax/Quy-chuan'
+    publish('a', GOOD)
+    sync.check
     check 'tải xong dùng ngay bản trên GitHub', set.version == '1.0.0' && set.common == '- Ván dày 18 mm.' && set.topics.map(&:id) == ['tu_bep'] && set.changes == 'Bộ đầu tiên.', [set.version, sync.error]
     check 'dòng Dùng khi thành mô tả cho bot', C::Standards.guide_list == 'tu_bep (dựng tủ bếp trên, dưới)', C::Standards.guide_list
-    check 'khoá chỉ gửi tới api.github.com, đúng repo, chỉ đọc', Http.sent.all? { |r| r.url.start_with?('https://api.github.com/repos/vuongpentax/Quy-chuan/git/') && r.headers['Authorization'] == "Bearer #{KEY}" }
+    check 'chỉ hỏi đúng repo quy chuẩn, không gửi khoá hay thông tin nào', Http.sent.all? { |r| r.url.start_with?("https://api.github.com/repos/#{BASE}/git/", "https://raw.githubusercontent.com/#{BASE}/") && r.headers.keys == ['User-Agent'] }
+    check 'mỗi bản mới chỉ tốn hai lượt hỏi API (GitHub cho mỗi mạng 60 lượt một giờ)', Http.sent.count { |r| r.url.include?('api.github.com') } == 2
     check 'README không tải về', Http.sent.size == 5 && !File.exist?(File.join(C::Store.root, 'quy_chuan', 'a' * 12, 'README.md')), Http.sent.size
     check 'báo khung chat có bản mới, bấm đã biết thì thôi', sync.news&.version == '1.0.0' && seen.positive? && sync.seen && sync.news.nil?
-    check 'khoá không còn trong bộ nhớ khi xong, không nằm trong cài đặt', sync.instance_variables.none? { |v| sync.instance_variable_get(v).to_s.include?(KEY) } && !File.read(File.join(C::Store.root, 'settings.json')).include?('github_pat')
     forget
     check 'mở lại SketchUp vẫn dùng bản đã tải', set.version == '1.0.0'
     Http.sent = []
@@ -169,7 +145,7 @@ module ClaudeChatStandardsTest
     Http.sent = []
     sync.check
     check 'bản mới thay bản cũ, đọc được tệp ghi từ Windows', set.version == '1.1.0' && set.changes == 'Thêm việc mới. Sửa số.', set.version
-    check 'chỉ nhận tệp chữ đúng chỗ: không mã chạy, không thư mục con, không liên kết, không tên lạ', set.topics.map(&:id) == %w[ky_nang tu_bep] && Http.sent.none? { |r| [sha('puts 1'), sha('puts 2'), sha('/etc/passwd'), sha('x')].any? { |s| r.url.end_with?(s) } }, set.topics.map(&:id)
+    check 'chỉ nhận tệp chữ đúng chỗ: không mã chạy, không thư mục con, không liên kết, không tên lạ', set.topics.map(&:id) == %w[ky_nang tu_bep] && Http.sent.none? { |r| r.url =~ /ngoai|Sai|sau|chay|ma\.rb/ }, set.topics.map(&:id)
     check 'tệp dạng SKILL.md thì lấy description, bỏ phần đầu', C::Standards.topic('ky_nang').then { |t| t.about == 'Làm phào chỉ' && t.text == 'Nội dung' }
     check 'chữ trong quy chuẩn không đóng được phần hướng dẫn', !set.common.include?('</huong_dan>')
     check 'bản cũ được dọn', Dir.children(File.join(C::Store.root, 'quy_chuan')).sort == ['b' * 12, 'hien_tai.json'], Dir.children(File.join(C::Store.root, 'quy_chuan'))
@@ -186,18 +162,17 @@ module ClaudeChatStandardsTest
     end
     publish('6', GOOD)
     good = Http.site
-    Http.site = ->(url) { url =~ /blobs/ ? [200, JSON.generate('content' => ['chữ khác'].pack('m'))] : good.call(url) }
+    Http.site = ->(url) { url.include?('raw.') ? [200, 'chữ khác'] : good.call(url) }
     sync.check
     check 'nội dung không khớp mã của git thì không nhận', set.version == '1.1.0' && sync.error.include?('bị sai')
   end
 
   def self.trouble
-    { 401 => 'hết hạn', 403 => 'từ chối', 404 => 'Không thấy repo', 409 => 'còn trống', 301 => 'đổi tên', 0 => 'Không nối được', 503 => 'mã 503' }.each do |status, words|
-      Http.site = ->(_url) { [status, "lỗi #{KEY}"] }
+    { 403 => 'giới hạn', 429 => 'giới hạn', 404 => 'Chưa đọc được repo', 301 => 'mã 301', 0 => 'Không nối được', 503 => 'mã 503' }.each do |status, words|
+      Http.site = ->(_url) { [status, 'lỗi'] }
       sync.check
-      check "GitHub trả #{status}: giữ bản cũ, nói đúng lý do, không lộ khoá", set.version == '1.1.0' && sync.error.include?(words) && !sync.error.include?('github_pat') && !sync.busy?, sync.error
+      check "GitHub trả #{status}: giữ bản cũ, nói đúng lý do", set.version == '1.1.0' && sync.error.include?(words) && !sync.busy?, sync.error
     end
-    check 'mất mạng thì không làm phiền ở khung chat', Http.site = ->(_url) { [0, ''] } and sync.check.then { sync.alert == false }
     Http.site = ->(_url) { [200, '<html>'] }
     sync.check
     check 'trả lời không phải JSON', sync.error.include?('trả lời lạ')
@@ -225,17 +200,12 @@ module ClaudeChatStandardsTest
     check 'bản tải bị sửa hoặc hỏng trên máy thì dùng bản kèm plugin', set.commit.nil? && set.common.include?('17.5')
     sync.check
     check 'và lần xem sau tự tải lại', set.version == '1.0.0' && File.read(file, encoding: 'UTF-8').include?('18 mm')
-    sync.disconnect
-    Http.sent = []
-    sync.check
-    check 'bỏ khoá thì thôi gọi mạng, vẫn dùng bản đã tải', !C::KeyBox.saved? && Http.sent.empty? && set.version == '1.0.0'
   end
 
   def self.in_talk
     part, mark = C::Standards.for_turn(nil)
     check 'cuộc trò chuyện mới: phần chung đã nằm trong hướng dẫn, không gửi thêm', part.empty?
     check 'không đổi gì thì không gửi lại', C::Standards.for_turn(mark)[0].empty?
-    C::KeyBox.save(KEY)
     publish('d', GOOD.merge('chung.md' => '- Ván 20 mm.'))
     sync.check
     part, = C::Standards.for_turn(mark)

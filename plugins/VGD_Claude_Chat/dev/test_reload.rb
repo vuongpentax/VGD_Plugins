@@ -72,6 +72,20 @@ module ReloadBox
   end
 
   module Sketchup
+    # Mạng không bao giờ trả lời
+    module Http
+      GET = 'GET'
+      class Request
+        attr_accessor :headers
+
+        def initialize(*_); end
+
+        def start; end
+
+        def cancel; end
+      end
+    end
+
     class AppObserver; end
     class ModelObserver; end
 

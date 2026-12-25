@@ -113,7 +113,7 @@ module UI
   end
 end
 
-%w[version store key_box standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
+%w[version store standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -701,7 +701,7 @@ module ClaudeChatChatTest
     dialog&.callbacks&.[]('pick_model')&.call(nil, 'claude:')
   end
 
-  # Quy chuẩn đổi giữa cuộc trò chuyện: hãng nào cũng theo bản mới ngay tin sau, và trang không bao giờ nhận khoá
+  # Quy chuẩn đổi giữa cuộc trò chuyện: hãng nào cũng theo bản mới ngay tin sau
   def self.new_standards(chat, ask, finish)
     finish.each_key { |c| ask[c] }
     part = ->(text) { text[%r{<quy_chuan>.*?</quy_chuan>}m] }
@@ -712,17 +712,13 @@ module ClaudeChatChatTest
     file = C::WinProcess.commands.reverse.map { |c| c[/--append-system-prompt-file "([^"]+)"/, 1] }.compact.first.tr('\\', '/')
     check 'Claude nhận qua hướng dẫn gửi lại mỗi lượt', got['claude:'].nil? && File.read(file, encoding: 'UTF-8').include?('Ván dày 19 mm')
     check 'gửi rồi thì thôi', finish.keys.none? { |c| part[ask[c]] }
-    C::KeyBox.define_singleton_method(:saved?) { true }
     dialog(chat).callbacks['standards'].call(nil)
     shown = events(chat, 'standards').last
-    check 'trang biết đang dùng bản nào, có việc gì, có bản mới', shown['version'] == '2.0' && shown['topics'] == [['Tủ', 'dựng tủ']] && shown['news'] == ['2.0', 'Đổi ván.'] && shown['key'] == true, shown
-    dialog(chat).callbacks['standards_connect'].call(nil, 'a/b', "ghp_#{'z' * 36}")
-    check 'khoá không được nhận thì báo ở trang, không nhắc lại khoá', events(chat, 'standards').last['error'].include?('loại cũ') && events(chat, 'standards').none? { |e| e.to_s.include?('zzzz') }
+    check 'trang biết đang dùng bản nào, có việc gì, có bản mới', shown['version'] == '2.0' && shown['topics'] == [['Tủ', 'dựng tủ']] && shown['news'] == ['2.0', 'Đổi ván.'], shown
     dialog(chat).callbacks['standards_seen'].call(nil)
     dialog(chat).callbacks['standards'].call(nil)
     check 'bấm đã biết thì thôi báo', events(chat, 'standards').last['news'].nil?
   ensure
-    C::KeyBox.define_singleton_method(:saved?) { File.file?(file) }
     FileUtils.rm_rf(File.join(C::Store.root, 'quy_chuan'))
     C::Standards.instance_variable_set(:@set, nil)
   end

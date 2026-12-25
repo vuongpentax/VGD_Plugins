@@ -190,9 +190,7 @@ module VGD
         @dialog.add_action_callback('rule_delete') { |_, id| change_rules { Rules.delete(id.to_s) } }
         @dialog.add_action_callback('rules') { |_| push_rules }
         @dialog.add_action_callback('standards') { |_| push_standards }
-        @dialog.add_action_callback('standards_connect') { |_, repo, key| push_standards(StandardsSync.connect(repo, key)) }
         @dialog.add_action_callback('standards_check') { |_| StandardsSync.check }
-        @dialog.add_action_callback('standards_forget') { |_| StandardsSync.disconnect }
         @dialog.add_action_callback('standards_seen') { |_| StandardsSync.seen }
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
@@ -974,11 +972,10 @@ module VGD
         push('type' => 'rules', 'list' => Rules.list, 'size' => Rules.block.size, 'error' => error)
       end
 
-      # Khoá không bao giờ được đưa ra trang, chỉ báo có hay chưa
-      def push_standards(error = nil)
+      def push_standards
         set = Standards.current
         news = StandardsSync.news
-        push('type' => 'standards', 'repo' => StandardsSync.repo, 'key' => KeyBox.saved?, 'busy' => StandardsSync.busy?, 'error' => error || StandardsSync.error, 'alert' => StandardsSync.alert == true,
+        push('type' => 'standards', 'busy' => StandardsSync.busy?, 'error' => StandardsSync.error,
              'own' => set.commit.nil?, 'version' => set.version, 'at' => set.at, 'topics' => set.topics.map { |t| [t.title, t.about] }, 'news' => news && [news.version, news.changes])
       end
 
