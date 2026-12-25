@@ -6,7 +6,7 @@ doc_khi: dung tu, ke, do go cong nghiep (van, canh, ngan keo, ban le, lien ket, 
 file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, ZSU/ZSU_Cap_nhat.md, KSU/KSU_Cong_cu.md, Megasu/Megasu_Cong_cu.md]
 ---
 
-# ZSU: công cụ và cách dùng (cập nhật 21/12/2026)
+# ZSU: công cụ và cách dùng (cập nhật 25/12/2026)
 
 1. **File ni để làm chi:** tra tên đúng của 20 nút ZSU, nút làm gì, cần chọn gì trước, chế độ và phím đã biết, chỗ trùng việc với Megasu.
 2. **Không có ở đây:** quy trình dựng cả cái tủ và đưa sang cắt CNC (xem `02_Cach_ve.md` Phần C, mục 40 tới 45), lịch sử từng bản (xem `ZSU/ZSU_Cap_nhat.md`), nesting, in tem, xuất file máy (xem `KSU/KSU_Cong_cu.md`).
@@ -149,7 +149,7 @@ Khuôn: **Đầu vào** · **Các bước [SL]** · **Kiểm** · **Lỗi hay g�
 | Việc | ZSU | Megasu | SketchUp | Nên dùng [SL] |
 |---|---|---|---|---|
 | Kéo dài, co tủ, ván | Co kéo (giữ độ dày, gia công) | Stretch, Scale | Scale, Move đỉnh | ZSU Co kéo cho ván; Megasu Stretch cho khối không phải ván |
-| Bo, vát góc | Bo góc (bo góc ván trên mặt tấm, phục hồi được) | Round Edges, Chamfer Corner (bo cạnh khối 3D) | Không có | ZSU cho ván; Megasu cho đồ trang trí, khối |
+| Bo, vát góc | Bo góc (bo góc ván trên mặt tấm, phục hồi được) | Round Corner (cũ: Round Edges), Chamfer Corner (bo cạnh khối 3D) | Không có | ZSU cho ván; Megasu cho đồ trang trí, khối |
 | Uốn cong | Uốn cong (xẻ rãnh, xương dưỡng để làm thật) | Bend to Arc, Bend to Surface (chỉ đổi hình) | Không có | ZSU khi cần sản xuất; Megasu khi chỉ diễn họa |
 | Làm dày mặt thành tấm | Tạo ván, Độ dày | Thicken, Push Pull | Push/Pull | ZSU cho ván sản xuất |
 | Khoét, cắt khấu | Khấu ván, Bào rãnh, Âm dương | Boolean, Intersect | Solid Tools | ZSU, vì có khử dao và khấu thêm cho CNC |

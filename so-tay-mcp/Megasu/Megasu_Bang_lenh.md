@@ -6,7 +6,7 @@ doc_khi: can ma lenh de goi bang Ruby; can biet mot lenh nam o tab nao, can chon
 file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat.md, 03_Bai_hoc.md]
 ---
 
-# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 24/12/2026)
+# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 25/12/2026)
 
 1. **File ni để làm chi:** tra **mã lệnh** (để gọi `Megasu::Commands.run(:ma_lenh)`), **tab** chứa nút, **cần chọn gì trước**, **kiểu nút** và công dụng của đủ 637 lệnh Megasu.
 2. **Nguồn [BL]:** bảng lệnh `Megasu::Commands::ENTRIES` của Megasu đang cài trên máy anh (SketchUp 2027), luồng MCP liệt kê ngày 21/12/2026. Tên tiếng Việt và công dụng là chữ hiện trên máy.
@@ -16,7 +16,7 @@ file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat
 6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
 7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu.md` (như D15 Chữ nét đơn), không ghi vào file ni.
 
-## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.8.7, 21/12 tới 23/12/2026)
+## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.9.2, 21/12 tới 25/12/2026)
 
 Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay, đổi tên một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
 
@@ -36,6 +36,12 @@ Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. M
 | Guide Box | lệnh mới | 1.8.0 | chưa xác minh |
 | Optimize Model | đổi tên từ Reduce Model, mã cũ `reduce_model` | 1.8.6 | chưa xác minh |
 | Retopology | lệnh mới | 1.8.6 | chưa xác minh |
+| Along Longest Edges | đổi tên từ Align Texture, mã cũ `align_texture` | 1.8.8 | chưa xác minh |
+| Unwrap | lệnh mới | 1.8.8 | chưa xác minh |
+| Camera Mapping | lệnh mới | 1.8.8 | chưa xác minh |
+| Follow Mapping | lệnh mới | 1.8.8 | chưa xác minh |
+| Round Corner | đổi tên từ Round Edges, mã cũ `round_edges` | 1.9.1 | chưa xác minh |
+| Fill Gap | lệnh mới, gộp `create_boundary_face` | 1.9.2 | chưa xác minh |
 
 Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay" hay "đã đổi tên". Lệnh đổi tên có thể vẫn giữ mã cũ (Megasu đổi nhãn nút, chưa chắc đổi mã): thử mã cũ trước, lỗi thì liệt kê lại bảng lệnh.
 
@@ -494,7 +500,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 39 | `split_by_material` | Tách theo vật liệu |  |  | Tách group được bấm, hay mọi group đã chọn cùng lúc, thành các group riêng, mỗi vật liệu mặt một group. |  |
 | 40 | `triangulate` | Chia tam giác | face |  | Chia tam giác các mặt đã chọn, giữ vật liệu và texture. Giữ Ctrl khi bấm để làm mềm đường chéo. |  |
 | 41 | `make_faces` | Tạo mặt |  |  | Tạo mọi mặt có thể từ các cạnh đã chọn, bên trong group và component đã chọn ở mọi cấp lồng, hay trong ngữ cảnh đang mở khi chưa chọn gì. Vòng bốn cạnh bị vênh thành hai tam giác trông như một tứ giác. | có trong Công cụ |
-| 42 | `create_boundary_face` | Tạo mặt viền |  |  | Tạo mặt từ viền kín nhỏ nhất bao quanh điểm được bấm, kể cả chỗ các cạnh chồng nhau. Đã chọn cạnh hay group thì chỉ vùng chọn được tính làm viền. |  |
+| 42 | `create_boundary_face` | Tạo mặt viền |  |  | Tạo mặt từ viền kín nhỏ nhất bao quanh điểm được bấm, kể cả chỗ các cạnh chồng nhau. Đã chọn cạnh hay group thì chỉ vùng chọn được tính làm viền. | đã gộp hoặc thay vào Fill Gap (1.9.2) |
 | 43 | `flip_faces_out` | Lật mặt ra ngoài |  |  | Lật mặt để mọi solid quay mặt trước ra ngoài, ở mọi cấp lồng. |  |
 | 44 | `flip_back_faces` | Lật mặt sau |  |  | Lật mọi mặt đang quay mặt sau về phía camera. |  |
 | 45 | `purge_faces` | Dọn mặt |  |  | Dọn mặt kẹt bên trong solid, mặt có viền hở và mặt rời trong một bước, cùng các cạnh chỉ thuộc các mặt đó. Áp cho vùng chọn, chưa chọn gì thì áp cho cả ngữ cảnh đang mở. |  |
@@ -519,7 +525,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 64 | `slice` | Cắt lớp |  |  | Kẻ giao tuyến của một mặt phẳng lên các mặt, group và component, tách vật thành hai phần, hay tạo group mặt cắt. Đặt mặt phẳng bằng 2 điểm, 3 điểm hay một mặt, cạnh, đường dựng, trục hoặc mặt cắt. Chưa chọn gì thì lệnh áp cho vật dưới chuột. | có trong Công cụ |
 | 65 | `slice_evenly` | Cắt lớp đều | any |  | Cắt lớp các vật đã chọn thành các phần bằng nhau hay theo bước cố định. Chế độ Tấm dựng lại solid thành các tấm cùng độ dày có vách đứng; phần dư chia đều vào các khe, giảm Số tấm để khe rộng hơn, đặt Khe thì phần dư chia đều hai đầu. Bấm một mặt để cắt theo pháp tuyến của nó, hoặc dùng phím mũi tên để chọn trục; giữ Alt để chọn mặt khác. | có trong Công cụ |
 | 66 | `sculpt_mesh` | Nặn lưới |  | tool | Nặn lưới bằng cách kéo cọ trên mặt để đẩy, kéo, làm mượt, ép phẳng hay nắm kéo đỉnh. | có trong Công cụ |
-| 67 | `round_edges` | Bo cạnh |  |  | Bo hay vát cạnh solid, lấp góc giao 3 cạnh bằng mảng cong trơn khi bo, hoặc soi cạnh bằng mũi Chỉ lõm, Bo tròn, Ogee hay Bậc. Bấm cạnh, giữ Shift để bấm mặt, hoặc chọn group hay component trước để áp cho mọi cạnh sắc. | có trong Công cụ |
+| 67 | `round_edges` | Bo cạnh |  |  | Bo hay vát cạnh solid, lấp góc giao 3 cạnh bằng mảng cong trơn khi bo, hoặc soi cạnh bằng mũi Chỉ lõm, Bo tròn, Ogee hay Bậc. Bấm cạnh, giữ Shift để bấm mặt, hoặc chọn group hay component trước để áp cho mọi cạnh sắc. | có trong Công cụ; đã đổi tên thành Round Corner (1.9.1) |
 | 68 | `unroll_faces` | Trải phẳng mặt | face |  | Trải phẳng các mặt liền nhau, giữ đúng chiều dài cạnh. Giữ Ctrl khi bấm để chỉ giữ đường viền cho cắt laser hay CNC. | có trong Công cụ |
 | 69 | `union` | Hợp khối | instance | tool | Hợp các solid thành một, gộp phần chồng nhau và dọn đường nối đồng phẳng, giữ vật liệu, texture và cạnh mềm. Áp được cả cho solid lồng trong một vật. Chưa chọn gì thì bấm các solid rồi nhấn Enter. |  |
 | 70 | `subtract` | Trừ khối |  | tool | Trừ solid bằng một solid khác, solid cắt bị xóa và mặt ở vết cắt nhận vật liệu của nó. Bấm solid cần cắt, hay Ctrl+bấm nhiều solid, rồi bấm solid cắt. |  |
@@ -627,7 +633,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 35 | `rotate_texture_n45` | Xoay texture -45 | any |  | Xoay texture 45 độ theo chiều kim đồng hồ trên mặt đã chọn, ở mọi cấp lồng. |  |
 | 36 | `rotate_texture_90` | Xoay texture 90 | any |  | Xoay texture 90 độ ngược chiều kim đồng hồ trên mặt đã chọn, ở mọi cấp lồng. |  |
 | 37 | `rotate_texture_n90` | Xoay texture -90 | any |  | Xoay texture 90 độ theo chiều kim đồng hồ trên mặt đã chọn, ở mọi cấp lồng. |  |
-| 38 | `align_texture` | Căn texture | any |  | Căn cạnh dài của texture theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. | có trong Công cụ |
+| 38 | `align_texture` | Căn texture | any |  | Căn cạnh dài của texture theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. | có trong Công cụ; đã đổi tên thành Along Longest Edges (1.8.8) |
 | 39 | `align_texture_along_width` | Căn texture theo chiều rộng | any |  | Căn texture để chiều rộng chạy theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. |  |
 | 40 | `align_texture_along_height` | Căn texture theo chiều cao | any |  | Căn texture để chiều cao chạy theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. |  |
 | 41 | `object_mapping` | Texture theo vật | any |  | Chiếu texture kiểu hộp, trụ hay cầu lên từng vật đã chọn, tự chọn theo hình dáng của vật, đúng kích thước thật. | có trong Công cụ |

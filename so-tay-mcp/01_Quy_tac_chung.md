@@ -5,13 +5,13 @@ doc_khi: LUON doc truoc khi dung, sau 00_Muc_luc
 file_lien_quan: [00_Muc_luc.md, 02_Cach_ve.md, 03_Bai_hoc.md, 05_Rut_kinh_nghiem.md, 06_Cach_lam_viec_va_chay_code.md, 07_Ho_so_do_go.md]
 ---
 
-# Quy tắc chung, không phụ thuộc công cụ (cập nhật 24/12/2026)
+# Quy tắc chung, không phụ thuộc công cụ (cập nhật 25/12/2026)
 
 ## 1. Chọn công cụ
 
 1. **Ưu tiên Megasu** (anh dặn 15/12/2026). Việc nào Megasu có lệnh thì dùng Megasu: có xem trước, có thanh trượt, nhiều lệnh dựng ra đối tượng tham số sửa lại được.
 2. **Lệnh SketchUp chỉ dùng ở ba chỗ:**
-   1. Megasu không có lệnh cho việc đó (Intersect Faces, Solid Tools, Tags, Outliner, Entity Info, Eraser, Soften Edges...).
+   1. Megasu không có lệnh cho việc đó (Intersect Faces, Tags, Outliner, Entity Info, Eraser, Soften Edges...).
    2. Chuẩn bị đầu vào cho lệnh Megasu (lưới trục, mặt nền mái, mặt cần ốp, đường dẫn phào).
    3. Dọn và kiểm sau khi dựng.
 3. **Bảng tra "việc nào dùng lệnh nào":** `02_Cach_ve.md` mục 2.
@@ -73,8 +73,8 @@ file_lien_quan: [00_Muc_luc.md, 02_Cach_ve.md, 03_Bai_hoc.md, 05_Rut_kinh_nghiem
 ## 5. Rủi ro cần nhớ
 
 1. Thứ tự lệnh trong các quy trình phần lớn là suy luận; chạy thử trên file nháp trước khi dùng cho công trình thật.
-2. Megasu đổi tên, gộp lệnh rất dày (88 bản trong 27 ngày). Gọi tên cũ thì không thấy nút: đối chiếu bản Megasu trên máy với `Megasu/Megasu_Cap_nhat.md`; SketchUp thì xem `SketchUp/SketchUp_Cap_nhat.md`.
-3. Solid Tools chỉ chạy trên khối kín; đối tượng Megasu có thể không kín, kiểm Entity Info trước.
+2. Megasu đổi tên, gộp lệnh rất dày (93 bản trong 29 ngày). Gọi tên cũ thì không thấy nút: đối chiếu bản Megasu trên máy với `Megasu/Megasu_Cap_nhat.md`; SketchUp thì xem `SketchUp/SketchUp_Cap_nhat.md`.
+3. Boolean của Megasu và Solid Tools chỉ chạy trên khối kín; đối tượng Megasu có thể không kín, kiểm Entity Info trước.
 4. Megasu chỉ chạy trên Windows, SketchUp 2023 tới 2027. Máy anh dùng SketchUp 2027: kiểm đúng tab model trước mỗi lệnh; Ruby 3.4 có thể làm plugin cũ lỗi (xem `SketchUp/SketchUp_Cap_nhat.md` Phần A3).
 5. Thanh trượt và chuột phải là chỗ MCP dễ sai nhất; chụp màn hình sau mỗi lần kéo.
 6. Không bấm các nút đăng công khai (Share Model lên 3D Warehouse) hay cài plugin nếu anh không bảo.
