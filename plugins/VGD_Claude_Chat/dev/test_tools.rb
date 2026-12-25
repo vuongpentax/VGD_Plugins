@@ -84,7 +84,7 @@ module Sketchup
   end
 end
 
-%w[store rules skills office dxf attachments risk consent gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup scenes tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store key_box standards rules skills office dxf attachments risk consent gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup scenes tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatToolsTest
   T = VGD::ClaudeChat::Tools
@@ -244,8 +244,8 @@ module ClaudeChatToolsTest
   end
 
   def self.guide
-    topics = T::GUIDES.keys
-    check 'mỗi chủ đề hướng dẫn có một file, và không thừa file nào', Dir.children(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'guides')).sort == topics.map { |t| "#{t}.md" }.sort
+    topics = VGD::ClaudeChat::Standards.topics.map(&:id)
+    check 'mỗi chủ đề hướng dẫn có một file, và không thừa file nào', Dir.children(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'quy_chuan', 'viec')).sort == topics.map { |t| "#{t}.md" }.sort
     check 'đọc được hướng dẫn LayOut, vừa một trang kết quả', text('guide', 'chu_de' => 'layout').include?('HYBRID_RENDER') && topics.all? { |t| text('guide', 'chu_de' => t).size < T::PAGE_TEXT }
     check 'chủ đề lạ thì báo, không đọc file khác', call('guide', 'chu_de' => '../prompt')['isError']
   end

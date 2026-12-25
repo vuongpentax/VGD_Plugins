@@ -132,7 +132,7 @@ module VGD
       # Claude Code đã dừng lại để hỏi: cho luôn khi chính tin nhắn người dùng yêu cầu, còn lại hỏi
       def native(tool, input)
         file = native_file(input)
-        return Verdict.new(answer: :refuse, message: OWN_FILES) if EDITORS.include?(tool) && own_data?(tool, input)
+        return Verdict.new(answer: :refuse, message: OWN_FILES) if (EDITORS.include?(tool) || input.to_s.include?(KeyBox::NAME)) && own_data?(tool, input)
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan? && EDITORS.include?(tool)
 
         hard = hard_native(tool, input)
@@ -147,6 +147,9 @@ module VGD
 
       # Sửa vào thư mục của khung chat, nơi giữ công tắc quyền và các quy tắc. Lệnh máy chỉ đoán theo chữ, vì script của kỹ năng cũng nằm trong đó
       def own_data?(tool, input)
+        # Khoá của repo quy chuẩn: không công cụ nào được đụng, kể cả đọc
+        return true if input.to_s.include?(KeyBox::NAME)
+
         root = real_path(Store.root)
         if SHELLS.include?(tool)
           command = input['command'].to_s

@@ -273,7 +273,7 @@ module VGD
         root = @gate.real_path(Store.root)
         return false if own_place?(real) || !(real == root || real.start_with?("#{root}/"))
 
-        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|chats/)}).nil?
+        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|chats/|#{Regexp.escape(KeyBox::NAME)})}).nil?
       end
 
       # Thư mục tạm riêng của khung chat

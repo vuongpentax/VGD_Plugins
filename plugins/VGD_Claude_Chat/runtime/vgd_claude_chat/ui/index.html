@@ -55,11 +55,13 @@
   .steps summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after { transform:rotate(90deg); }
   .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
   .by { display:flex; gap:4px; align-items:center; margin:-10px 0 18px; font-size:12px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
-  .question, #setup, #rules, #skills, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question, #setup, #rules, #standards, #skills, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
   .question { border-color:var(--vgd-accent); } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; }
-  #setup p, #rules p, #skills p { margin:6px 0 10px; } #setup .bad, #rules .bad { color:var(--vgd-danger); }
+  #setup p, #rules p, #standards p, #skills p { margin:6px 0 10px; } #setup .bad, #rules .bad, #standards .bad { color:var(--vgd-danger); }
   #rules textarea { min-height:52px; margin-bottom:8px; } #rule-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size { margin-bottom:0; }
   .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  #standards label { display:block; margin:0 0 8px; font-size:12px; color:var(--vgd-muted); } #standards label input { display:block; width:100%; margin-top:3px; } #standards ol { margin:0 0 10px; padding-left:20px; font-size:12px; color:var(--vgd-muted); } #standards ol li { margin-bottom:4px; }
+  #standards .row { flex-wrap:wrap; } #standards summary { cursor:pointer; font-size:12px; } #standards ul { margin:6px 0 10px; padding-left:18px; } #standards ul small { display:block; color:var(--vgd-muted); } #standards .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
   #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
   .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0 10px; } .question summary { cursor:pointer; font-size:12px; }
@@ -101,7 +103,7 @@
   #ring { width:14px; height:14px; flex:none; transform:rotate(-90deg); fill:none; stroke-width:3; } #ring .all { stroke:var(--vgd-border); } #ring .used { stroke:var(--vgd-accent); } #limits.high #ring .used { stroke:var(--vgd-danger); }
   .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
   #limits.high .limit.high i span { background:var(--vgd-danger); }
-  #elsewhere, #long { display:flex; gap:8px; align-items:center; padding:8px 12px; margin-bottom:8px; font-size:12px; background:var(--vgd-tint); border-radius:12px; } #elsewhere span, #long span { flex:1; overflow-wrap:anywhere; }
+  #elsewhere, #long, #fresh { display:flex; gap:8px; align-items:center; padding:8px 12px; margin-bottom:8px; font-size:12px; background:var(--vgd-tint); border-radius:12px; } #elsewhere span, #long span, #fresh span { flex:1; overflow-wrap:anywhere; }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
   #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; }
 
@@ -119,6 +121,7 @@
   <div class="drawer-top"><strong>Claude Chat</strong><button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button></div>
   <button class="item" id="drawer-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg>Chat mới</button>
   <button class="item" id="rules-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2"/></svg><span>Quy tắc</span></button>
+  <button class="item" id="standards-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17L17 4l3 3L7 20H4zM13 8l3 3M8.5 12.5l2 2"/></svg>Quy chuẩn</button>
   <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
   <div class="drawer-title" id="old-title">Đoạn chat cũ của file này</div>
   <div id="old-list"></div>
@@ -153,6 +156,19 @@
     <div class="row"><button class="main" id="rule-add">Thêm</button><button id="rules-close">Đóng</button></div>
     <p id="rule-size"></p>
   </section>
+  <section id="standards" hidden>
+    <strong>Quy chuẩn dựng hình</strong>
+    <p>Bot dựng hình theo bộ này, dùng chung cho cả ba hãng. Mở SketchUp là tự xem GitHub có bản mới không. Quy tắc tự viết vẫn được ưu tiên hơn, và cấp độ quyền không đổi.</p>
+    <p id="standards-now" role="status"></p>
+    <p id="standards-error" class="bad" role="alert" hidden></p>
+    <details><summary>Bộ này có những việc gì</summary><ul id="standards-topics"></ul></details>
+    <div id="standards-form" hidden>
+      <ol><li>Bấm <button type="button" class="link" id="standards-page">Tạo khoá trên GitHub</button>. Mục Repository access chọn <b>Only select repositories</b>, rồi chọn đúng repo bên dưới.</li><li>Mục Permissions để nguyên Contents: <b>Read-only</b>, đừng cho thêm quyền nào.</li><li>Tạo xong chép khoá, dán vào đây. Khoá được Windows mã hoá, chỉ nằm trên máy này. Đừng dán khoá vào ô chat.</li></ol>
+      <label>Repo<input id="standards-repo" type="text" spellcheck="false" autocomplete="off"></label>
+      <label>Khoá chỉ đọc<input id="standards-key" type="password" spellcheck="false" autocomplete="off" placeholder="github_pat_..."></label>
+    </div>
+    <div class="row"><button class="main" id="standards-save" hidden>Lưu và tải</button><button class="main" id="standards-check" hidden>Kiểm tra bản mới</button><button id="standards-change" hidden>Đổi khoá</button><button id="standards-forget" hidden>Bỏ khoá</button><button id="standards-close">Đóng</button></div>
+  </section>
   <section id="skills" hidden>
     <strong>Kỹ năng</strong>
     <p>Skill dạy bot cách làm một loại việc, bot tự dùng khi gặp đúng việc. Cả ba hãng đều đọc được; script kèm theo thì chỉ Claude chạy được.</p>
@@ -168,6 +184,7 @@
   <button class="icon" id="down" aria-label="Xuống cuối đoạn chat" title="Xuống cuối" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12.5l6 6 6-6"/></svg></button>
   <div id="doing"><span id="activity" role="status"></span><span id="clock" title="Thời gian bot làm lượt này, không tính lúc chờ anh/chị bấm"></span></div>
   <div id="elsewhere" role="status" hidden><span></span><button id="elsewhere-stop">Dừng</button></div>
+  <div id="fresh" role="status" hidden><span></span><button id="fresh-open">Xem</button><button id="fresh-close">Đã biết</button></div>
   <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
   <div id="composer">
     <div id="images"></div>
@@ -577,10 +594,64 @@ function addRule() {
   sketchup.rule_add($('rule-text').value);
 }
 
+// ---- quy chuẩn dựng hình
+let standards = null, standardsForm = false, standardsSaving = false, freshHidden = '';
+
+function showStandards(e) {
+  standards = e;
+  // Lưu xong mà không lỗi thì cất ô dán khoá đi
+  if (standardsSaving && !e.busy) { standardsForm = !!e.error; standardsSaving = false; }
+  const form = standardsForm || !e.key, at = e.at ? new Date(e.at * 1000).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  $('standards-now').textContent = e.busy ? 'Đang xem GitHub...' : e.own ? 'Đang dùng bản kèm plugin, chưa nối repo.' : `Đang dùng bản ${e.version || 'chưa ghi số'}, tải lúc ${at}.`;
+  $('standards-error').hidden = !e.error;
+  $('standards-error').textContent = e.error || '';
+  $('standards-topics').textContent = '';
+  e.topics.forEach(([title, about]) => {
+    const li = document.createElement('li'), small = document.createElement('small');
+    li.textContent = title; small.textContent = about; li.appendChild(small);
+    $('standards-topics').appendChild(li);
+  });
+  $('standards-form').hidden = $('standards-save').hidden = !form;
+  if (document.activeElement !== $('standards-repo')) $('standards-repo').value = e.repo;
+  $('standards-key').placeholder = e.key ? 'Đã có khoá, để trống là giữ nguyên' : 'github_pat_...';
+  $('standards-check').hidden = form;
+  $('standards-change').hidden = form;
+  $('standards-forget').hidden = !e.key;
+  $('standards-save').disabled = $('standards-check').disabled = e.busy;
+  // Báo ở khung chat khi có bản mới, hoặc khi khoá, repo có vấn đề
+  const said = e.alert ? `Quy chuẩn chưa cập nhật được. ${e.error}` : e.news ? `Quy chuẩn vừa lên bản ${e.news[0]}. ${e.news[1]}`.trim() : '';
+  $('fresh').hidden = !said || said === freshHidden || !$('standards').hidden;
+  $('fresh').firstElementChild.textContent = said;
+}
+
+function openStandards(open) {
+  $('standards').hidden = !open;
+  $('standards-open').setAttribute('aria-expanded', open);
+  // Khoá đang gõ dở không để lại trong trang
+  $('standards-key').value = '';
+  if (!open) return;
+  openRules(false); openSkills(false);
+  $('log').scrollTop = 0;
+  readNews();
+  sketchup.standards();
+}
+
+function readNews() {
+  freshHidden = $('fresh').firstElementChild.textContent;
+  $('fresh').hidden = true;
+  if (standards && standards.news) sketchup.standards_seen();
+}
+
+function saveStandards() {
+  standardsSaving = standardsForm = true;
+  sketchup.standards_connect($('standards-repo').value, $('standards-key').value);
+  $('standards-key').value = '';
+}
+
 function openRules(open) {
   $('rules').hidden = !open;
   $('rules-open').setAttribute('aria-expanded', open);
-  if (open) { openSkills(false); $('log').scrollTop = 0; sketchup.rules(); }
+  if (open) { openSkills(false); openStandards(false); $('log').scrollTop = 0; sketchup.rules(); }
 }
 
 // Mở lại đoạn cũ thì đoạn đang hiện được cất vào danh sách này
@@ -633,7 +704,7 @@ function showFile(e) {
 function openSkills(open) {
   $('skills').hidden = !open;
   $('skills-open').setAttribute('aria-expanded', open);
-  if (open) { openRules(false); $('log').scrollTop = 0; sketchup.skills(); }
+  if (open) { openRules(false); openStandards(false); $('log').scrollTop = 0; sketchup.skills(); }
 }
 
 let pinEditing = null, pinData = null;
@@ -784,7 +855,7 @@ function showLimits(e) {
 }
 
 const handlers = {
-  rules: showRules, skills: showSkills, setup: showSetup, mode: showMode, models: showModels, by: e => signLast(e.value),
+  rules: showRules, standards: showStandards, skills: showSkills, setup: showSetup, mode: showMode, models: showModels, by: e => signLast(e.value),
   state(e) {
     changeTab(e);
     showFile(e);
@@ -991,6 +1062,16 @@ $('rules-open').onclick = () => { openDrawer(false); openRules($('rules').hidden
 $('rules-close').onclick = () => openRules(false);
 $('rule-add').onclick = addRule;
 $('rule-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) addRule(); } });
+$('standards-open').onclick = () => { openDrawer(false); openStandards($('standards').hidden); };
+$('standards-close').onclick = () => { standardsForm = false; openStandards(false); };
+$('standards-save').onclick = saveStandards;
+$('standards-key').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveStandards(); } });
+$('standards-check').onclick = () => sketchup.standards_check();
+$('standards-change').onclick = () => { standardsForm = true; showStandards(standards); $('standards-key').focus(); };
+$('standards-forget').onclick = () => { const b = $('standards-forget'); if (b.className === 'sure') { b.className = ''; b.textContent = 'Bỏ khoá'; return sketchup.standards_forget(); } b.className = 'sure'; b.textContent = 'Bỏ hẳn khoá?'; };
+$('standards-page').onclick = () => sketchup.open_link('https://github.com/settings/personal-access-tokens/new?name=VGD%20Claude%20Chat&contents=read&expires_in=366&target_name=' + encodeURIComponent($('standards-repo').value.trim().replace(/^https:\/\/github\.com\//i, '').split('/')[0]));
+$('fresh-open').onclick = () => openStandards(true);
+$('fresh-close').onclick = readNews;
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
 $('undo-go').onclick = () => sketchup.undo_turn();

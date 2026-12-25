@@ -496,6 +496,50 @@ const check = (name, ok, detail) => {
   await page.click('#rules-close');
   check('đóng được mục Quy tắc', !(await page.isVisible('#rules')));
 
+  // ---- quy chuẩn
+  const standards = more => receive({ type: 'standards', repo: 'vgd/quy-chuan', key: true, busy: false, error: null, alert: false, own: false, version: '1.0.0', at: 1766650000, topics: [['Tủ <b>bếp</b>', 'dựng tủ bếp']], news: null, ...more });
+  await standards({ key: false, own: true, version: 'kèm plugin', at: null });
+  check('chưa nối repo thì không làm phiền ở khung chat', !(await page.isVisible('#fresh')));
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
+  await page.click('#standards-open'); await page.waitForTimeout(300);
+  check('mở Quy chuẩn: thấy đang dùng bản nào, có chỗ dán khoá, ô khoá che chữ', await page.isVisible('#standards-form') && (await page.textContent('#standards-now')).includes('kèm plugin') && (await page.getAttribute('#standards-key', 'type')) === 'password' && (await page.inputValue('#standards-repo')) === 'vgd/quy-chuan' && (await lastCall('standards')) !== null);
+  await page.click('#standards-page');
+  const address = (await lastCall('open_link'))[1];
+  check('trang tạo khoá điền sẵn đúng quyền đọc, đúng chủ repo', address.startsWith('https://github.com/settings/personal-access-tokens/new?') && address.includes('contents=read') && address.endsWith('target_name=vgd') && !address.includes('write'), address);
+  for (const theme of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await shot(theme + '_9_quy_chuan'); }
+  await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_9_quy_chuan_hep'); await page.setViewportSize({ width: 420, height: 720 });
+  await page.fill('#standards-key', 'github_pat_abc');
+  await page.click('#standards-save');
+  check('bấm Lưu thì gửi đi và xoá khoá khỏi trang ngay', JSON.stringify(await lastCall('standards_connect')) === JSON.stringify(['standards_connect', 'vgd/quy-chuan', 'github_pat_abc']) && (await page.inputValue('#standards-key')) === '');
+  await standards({ busy: true, own: true });
+  check('đang tải thì khoá nút', await page.isDisabled('#standards-save') && (await page.textContent('#standards-now')).includes('Đang xem'));
+  await standards({ error: 'Không thấy repo vgd/quy-chuan.', alert: true });
+  check('lỗi thì báo, giữ chỗ dán khoá', await page.isVisible('#standards-error') && await page.isVisible('#standards-form') && !(await page.isVisible('#fresh')));
+  await page.click('#standards-save');
+  await standards({ news: ['1.0.0', 'Bộ đầu tiên.'] });
+  check('nối được thì cất chỗ dán khoá, hiện nút kiểm tra', !(await page.isVisible('#standards-form')) && await page.isVisible('#standards-check') && (await page.textContent('#standards-now')).includes('bản 1.0.0'));
+  check('tên việc từ repo hiện nguyên chữ, không thành thẻ', (await page.locator('#standards-topics b').count()) === 0 && (await page.textContent('#standards-topics')).includes('Tủ <b>bếp</b>'));
+  await page.click('#standards-check');
+  check('bấm Kiểm tra bản mới', (await lastCall('standards_check')) !== null);
+  await page.click('#standards-forget');
+  check('bỏ khoá phải bấm hai lần', (await lastCall('standards_forget')) === null);
+  await page.click('#standards-forget');
+  check('bấm lần hai thì bỏ', (await lastCall('standards_forget')) !== null);
+  await page.click('#standards-close');
+  await standards({ version: '1.1.0', news: ['1.1.0', 'Thêm tủ bếp.'] });
+  check('có bản mới thì báo ở khung chat', await page.isVisible('#fresh') && (await page.textContent('#fresh span')) === 'Quy chuẩn vừa lên bản 1.1.0. Thêm tủ bếp.');
+  await shot('dark_9_ban_moi');
+  await page.click('#fresh-close');
+  await standards({ version: '1.1.0', news: ['1.1.0', 'Thêm tủ bếp.'] });
+  check('bấm Đã biết thì thôi', !(await page.isVisible('#fresh')) && (await lastCall('standards_seen')) !== null);
+  await standards({ error: 'Khoá sai hoặc đã hết hạn.', alert: true });
+  check('khoá hết hạn thì cũng báo ở khung chat', (await page.textContent('#fresh span')).includes('hết hạn'));
+  await page.click('#fresh-open');
+  check('bấm Xem thì mở mục Quy chuẩn', await page.isVisible('#standards') && !(await page.isVisible('#fresh')));
+  await page.click('#standards-close');
+  await standards({});
+  await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
+
   // ---- kỹ năng
   await page.click('#drawer-open'); await page.waitForTimeout(300);
   await page.click('#skills-open');

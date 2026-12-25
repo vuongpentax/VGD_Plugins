@@ -1,4 +1,5 @@
 # Dựng hình nhiều món (tủ, nội thất, công trình)
+> Dùng khi: dựng tủ, nội thất, công trình nhiều món
 
 ## Trước khi dựng
 1. Xem hết ghi chú, ảnh, comment và phần đang có trong model rồi mới hỏi. Còn thiếu thì hỏi gọn một lần:

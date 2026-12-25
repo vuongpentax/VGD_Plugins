@@ -82,6 +82,11 @@ module VGD
           nil
         end
 
+        # Hướng dẫn được gửi lại mỗi lượt, hay chỉ ở tin đầu của cuộc trò chuyện
+        def guide_every_turn?
+          false
+        end
+
         # Hãng tự nạp được kỹ năng (skill) không; không thì khung chat gửi danh sách và cho đọc qua read_skill
         def own_skills?
           false
@@ -104,8 +109,7 @@ module VGD
         def prompt_with_guide(request)
           return request.prompt if valid_session(request)
 
-          guide = File.read(File.join(__dir__, 'prompt.md'), encoding: 'UTF-8')
-          "<huong_dan>\n#{guide}\n</huong_dan>\n\n#{request.prompt}"
+          "<huong_dan>\n#{Standards.prompt}\n</huong_dan>\n\n#{request.prompt}"
         end
 
         def quote(file)
@@ -166,6 +170,10 @@ module VGD
           true
         end
 
+        def guide_every_turn?
+          true
+        end
+
         def work_dir(request)
           request.folder
         end
@@ -187,7 +195,7 @@ module VGD
           blocked = mode == 'plan' ? BLOCKED - ['ExitPlanMode'] : BLOCKED
           args = ['-p', '--output-format stream-json', '--verbose', '--include-partial-messages',
                   "--mcp-config #{quote(config)}", '--strict-mcp-config',
-                  "--append-system-prompt-file #{quote(File.join(__dir__, 'prompt.md'))}",
+                  "--append-system-prompt-file #{quote(write(request, 'huong_dan.md', Standards.prompt))}",
                   "--allowedTools #{tools.join(',')}", "--disallowedTools #{blocked.join(',')}",
                   # Không nạp cài đặt, hook, quyền và CLAUDE.md riêng của người dùng; đăng nhập không nằm trong đó
                   "--settings #{quote(settings)}", '--setting-sources ""',

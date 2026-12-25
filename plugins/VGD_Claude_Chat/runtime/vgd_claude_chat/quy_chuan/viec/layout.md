@@ -1,4 +1,5 @@
 # Làm file LayOut bằng Ruby
+> Dùng khi: làm, sửa, xuất file LayOut
 
 Trước khi làm
 1. Khung hình trong LayOut đọc file .skp đang nằm trên đĩa, không thấy phần chưa lưu. Model có thay đổi chưa lưu thì nhờ người dùng nhắn "lưu lại", đừng tự lưu.

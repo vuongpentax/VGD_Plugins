@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Scenes, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:StandardsSync, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -49,6 +49,7 @@ module VGD
         @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
         @models = Models.new { models_changed }
+        StandardsSync.on_change = -> { push_standards }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = Tab.new(Sketchup.active_model || nil)]
@@ -153,6 +154,8 @@ module VGD
         @setup.shutdown
         @limits.shutdown
         @models.shutdown
+        StandardsSync.on_change = nil
+        StandardsSync.stop
         stop_watching
         @pins.close
         @dialog.close if visible?
@@ -186,6 +189,11 @@ module VGD
         @dialog.add_action_callback('rule_edit') { |_, id, text| change_rules { Rules.edit(id.to_s, text.to_s) } }
         @dialog.add_action_callback('rule_delete') { |_, id| change_rules { Rules.delete(id.to_s) } }
         @dialog.add_action_callback('rules') { |_| push_rules }
+        @dialog.add_action_callback('standards') { |_| push_standards }
+        @dialog.add_action_callback('standards_connect') { |_, repo, key| push_standards(StandardsSync.connect(repo, key)) }
+        @dialog.add_action_callback('standards_check') { |_| StandardsSync.check }
+        @dialog.add_action_callback('standards_forget') { |_| StandardsSync.disconnect }
+        @dialog.add_action_callback('standards_seen') { |_| StandardsSync.seen }
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
@@ -318,6 +326,7 @@ module VGD
         push_usage
         push_limits
         push_rules
+        push_standards
         push_setup
         @pins.push_state
         push_undo
@@ -528,15 +537,26 @@ module VGD
         push_usage
         session = @work.data['sessions'][@engine.id]
         rules, @rules_sent = Rules.for_turn(session && @work.data['rules'].to_h[@engine.id], @engine.own_skills? ? [] : Skills.on)
+        fresh = standards_part(session)
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
-        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: rules + prompt, model: @model,
+        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: fresh + rules + prompt, model: @model,
                                        session: session, server: @server, mode: @gate.mode)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
         push_clock
         push_elsewhere
         start_timer
+      end
+
+      # Quy chuẩn chung vừa đổi giữa cuộc trò chuyện mà hãng chỉ nhận hướng dẫn ở tin đầu thì gửi kèm phần mới
+      def standards_part(session)
+        return '' if @engine.guide_every_turn?
+
+        sent = @work.data['quy_chuan'].to_h
+        part, now = Standards.for_turn(session && sent[@engine.id].to_s)
+        @work.data['quy_chuan'] = sent.merge(@engine.id => now)
+        part
       end
 
       def build_prompt(text, images, spoken, attached)
@@ -943,13 +963,23 @@ module VGD
         @work.data['rules'] = @work.data['rules'].to_h.merge(@engine.id => record)
       end
 
+      # Lượt hỏng thì không chắc hãng đã nhận, lượt sau gửi lại
       def doubt_rules
+        @work.data['quy_chuan'] = @work.data['quy_chuan'].to_h.reject { |id, _| id == @engine.id }
         keep_rules(Rules.unsure(@work.data['rules'].to_h[@engine.id], @rules_sent))
       end
 
       # size: số ký tự gửi kèm khi có quy tắc, để người dùng biết nặng nhẹ
       def push_rules(error = nil)
         push('type' => 'rules', 'list' => Rules.list, 'size' => Rules.block.size, 'error' => error)
+      end
+
+      # Khoá không bao giờ được đưa ra trang, chỉ báo có hay chưa
+      def push_standards(error = nil)
+        set = Standards.current
+        news = StandardsSync.news
+        push('type' => 'standards', 'repo' => StandardsSync.repo, 'key' => KeyBox.saved?, 'busy' => StandardsSync.busy?, 'error' => error || StandardsSync.error, 'alert' => StandardsSync.alert == true,
+             'own' => set.commit.nil?, 'version' => set.version, 'at' => set.at, 'topics' => set.topics.map { |t| [t.title, t.about] }, 'news' => news && [news.version, news.changes])
       end
 
       def change_rules

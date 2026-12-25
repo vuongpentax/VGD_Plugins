@@ -11,8 +11,8 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].freeze
-    CODE_CLASSES = %i[Store WinProcess McpServer Rules Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
+    CODE_FILES = %w[version store key_box standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].freeze
+    CODE_CLASSES = %i[Store KeyBox Standards StandardsSync WinProcess McpServer Rules Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
                       TurnUndo Changes Backup Query Models Meter Limits Solids Builder TagKinds Survey Takeoff Checkup Scenes Voice Office Dxf Attachments Tools Skills Engines Turn Setup Tab Chat].freeze
 
     # Đổi file trong cùng cửa sổ, hoặc đổi tab (SketchUp 2027), thì khung chat chuyển sang đoạn chat của file đó
@@ -148,6 +148,11 @@ module VGD
       UI.messagebox("Tải lại thất bại:\n#{e.message}\nHãy mở lại SketchUp nếu giao diện báo lỗi.")
     end
 
+    # Mở SketchUp thì xem quy chuẩn có bản mới không, chờ một chút để không làm chậm lúc khởi động
+    def self.check_standards
+      UI.start_timer(5, false) { StandardsSync.check }
+    end
+
     def self.add_ui
       cmd = UI::Command.new('VGD Claude Chat') { chat.toggle }
       cmd.tooltip = 'Bật / tắt khung chat trong SketchUp'
@@ -167,6 +172,7 @@ module VGD
       add_ui
       Sketchup.add_observer(AppWatcher.new)
       watch(Sketchup.active_model)
+      check_standards
       file_loaded(__FILE__)
     end
   end

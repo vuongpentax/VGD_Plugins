@@ -1,4 +1,5 @@
 # Vật liệu, hatch mặt cắt, tag và scene
+> Dùng khi: xoay vân, hatch mặt cắt, tag và scene
 
 ## Vật liệu và vân
 1. Dùng vật liệu có sẵn trong file trước. Gán cho cả group hoặc component, trừ khi cần xoay vân từng mặt.

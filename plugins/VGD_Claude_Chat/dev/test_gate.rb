@@ -72,7 +72,7 @@ module Sketchup
   end
 end
 
-%w[store rules risk consent gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup scenes tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store key_box standards rules risk consent gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup scenes tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatGateTest
   C = VGD::ClaudeChat
@@ -239,6 +239,12 @@ module ClaudeChatGateTest
     ways = ["File.read('#{own}')", "File.open('#{own}') { |f| f.read }", "IO.readlines('#{own}')", "File.write('#{own}', '{}')", "FileUtils.cp('#{own}', '#{HOME}/x.txt')", "File.write('#{C::Store.root}/moi.json', '{}')"]
     open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions', ghi_de: [own], allow: true)[1] && file('x.txt').nil? }
     check 'cài đặt và khoá của khung chat: lệnh của bot không đọc, không ghi được, dù có bấm cho phép', open_ways.empty? && File.read(own).include?('bi mat'), open_ways
+    key = "#{C::Store.root}/#{C::KeyBox::NAME}"
+    File.binwrite(key, 'khoa da ma hoa')
+    ways = ["File.binread('#{key}')", "File.open('#{key}', 'rb') { |f| f.read }", "FileUtils.cp('#{key}', '#{HOME}/k.bin')", "File.delete('#{key}')"]
+    open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions', xoa: [key], ghi_de: [key], allow: true)[1] && file('k.bin').nil? }
+    check 'khoá của repo quy chuẩn: lệnh của bot không đọc, chép, xoá được', open_ways.empty? && File.file?(key), open_ways
+    check 'bot không gọi được phần giữ khoá', bot('VGD::ClaudeChat::KeyBox.read', mode: 'bypassPermissions', allow: true)[1]
     check 'thư mục tạm của khung chat thì vẫn dùng được', !bot("File.write('#{C::Store.run_dir}/a.png', 'x'); File.read('#{C::Store.run_dir}/a.png')")[1]
     check 'bị chặn rồi rescue thì bot vẫn được báo là chưa làm', bot("begin; File.delete(#{target}); rescue Exception; end; 1", mode: 'auto')[0].include?('Luật cứng')
     result = bot("Tempfile.create('x') { |f| f.write('a'); f.flush; File.read(f.path) }")
@@ -303,6 +309,10 @@ module ClaudeChatGateTest
     touched = levels.product([['Write', write[own]], ['Edit', { 'file_path' => own, 'new_string' => 'x' }]])
                     .reject { |mode, (tool, input)| try[mode, tool, input, said, true] == ['ask', [], 'deny'] }
     check 'quy tắc và cài đặt của khung chat: bot không ghi được ở cấp nào, kể cả khi file chưa có', touched.empty?, touched
+    key = "#{C::Store.root}/#{C::KeyBox::NAME}"
+    reads = levels.product([['Read', { 'file_path' => key }], ['Bash', sh["cat '#{key}'"]], ['PowerShell', sh["Get-Content #{key}"]], ['Grep', { 'path' => key, 'pattern' => 'x' }]])
+                  .reject { |mode, (tool, input)| try[mode, tool, input, "đọc #{key}", true] == ['ask', [], 'deny'] }
+    check 'khoá của repo quy chuẩn: công cụ của Claude Code không đọc được ở cấp nào', reads.empty?, reads
     lines = ["echo x > '#{own}'", "Set-Content #{own} x", "rm #{own}"]
     quiet = free.product(lines).reject { |mode, line| try[mode, 'Bash', sh[line], "xoá #{own}"][0..1] == ['ask', [R::OVERWRITE]] }
     check 'lệnh máy đụng thư mục đó thì cấp nào cũng hỏi', quiet.empty?, quiet

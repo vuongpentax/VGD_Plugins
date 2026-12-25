@@ -113,7 +113,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
+%w[version store key_box standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -695,9 +695,36 @@ module ClaudeChatChatTest
     check 'chat mới thì có quy tắc ngay từ tin đầu', finish.keys.all? { |c| part[ask[c]] }
     remember(chat, finish)
     shared_skills(ask)
+    new_standards(chat, ask, finish)
   ensure
     C::Rules.list.each { |r| C::Rules.delete(r['id']) }
     dialog&.callbacks&.[]('pick_model')&.call(nil, 'claude:')
+  end
+
+  # Quy chuẩn đổi giữa cuộc trò chuyện: hãng nào cũng theo bản mới ngay tin sau, và trang không bao giờ nhận khoá
+  def self.new_standards(chat, ask, finish)
+    finish.each_key { |c| ask[c] }
+    part = ->(text) { text[%r{<quy_chuan>.*?</quy_chuan>}m] }
+    check 'quy chuẩn không đổi thì không gửi lại', finish.keys.none? { |c| part[ask[c]] }
+    C::Standards.install({ 'chung.md' => '- Ván dày 19 mm.', 'viec/tu.md' => "# Tủ\n> Dùng khi: dựng tủ\n\nCao 800.", 'phien_ban.txt' => "2.0\nĐổi ván." }, 'e' * 40)
+    got = finish.keys.map { |c| [c, part[ask[c]]] }.to_h
+    check 'Gemini và ChatGPT nhận phần mới ngay giữa đoạn chat', got.reject { |c, _| c == 'claude:' }.values.all? { |t| t.to_s.include?('Ván dày 19 mm') }, got
+    file = C::WinProcess.commands.reverse.map { |c| c[/--append-system-prompt-file "([^"]+)"/, 1] }.compact.first.tr('\\', '/')
+    check 'Claude nhận qua hướng dẫn gửi lại mỗi lượt', got['claude:'].nil? && File.read(file, encoding: 'UTF-8').include?('Ván dày 19 mm')
+    check 'gửi rồi thì thôi', finish.keys.none? { |c| part[ask[c]] }
+    C::KeyBox.define_singleton_method(:saved?) { true }
+    dialog(chat).callbacks['standards'].call(nil)
+    shown = events(chat, 'standards').last
+    check 'trang biết đang dùng bản nào, có việc gì, có bản mới', shown['version'] == '2.0' && shown['topics'] == [['Tủ', 'dựng tủ']] && shown['news'] == ['2.0', 'Đổi ván.'] && shown['key'] == true, shown
+    dialog(chat).callbacks['standards_connect'].call(nil, 'a/b', "ghp_#{'z' * 36}")
+    check 'khoá không được nhận thì báo ở trang, không nhắc lại khoá', events(chat, 'standards').last['error'].include?('loại cũ') && events(chat, 'standards').none? { |e| e.to_s.include?('zzzz') }
+    dialog(chat).callbacks['standards_seen'].call(nil)
+    dialog(chat).callbacks['standards'].call(nil)
+    check 'bấm đã biết thì thôi báo', events(chat, 'standards').last['news'].nil?
+  ensure
+    C::KeyBox.define_singleton_method(:saved?) { File.file?(file) }
+    FileUtils.rm_rf(File.join(C::Store.root, 'quy_chuan'))
+    C::Standards.instance_variable_set(:@set, nil)
   end
 
   # Tệp gửi kèm: trang gửi từng khúc, cả ba hãng nhận cùng một dòng và cùng một nội dung

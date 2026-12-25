@@ -38,6 +38,7 @@ jobs:
         shell: bash
         run: |
           for file in $(git ls-files '*.rb'); do ruby -c "$file"; done
+          ruby dev/test_standards.rb
           ruby dev/test_engines.rb
           ruby dev/test_tools.rb
           ruby dev/test_gate.rb
