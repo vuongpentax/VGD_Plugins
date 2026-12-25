@@ -44,7 +44,7 @@ const check = (name, ok, detail) => {
       const open = document.getElementById('drawer').classList.contains('open');
       document.querySelectorAll('body *').forEach(el => {
         if (['STYLE', 'SCRIPT', 'OPTION'].includes(el.tagName) || el.closest('svg') || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
-        const r = el.getBoundingClientRect(), css = getComputedStyle(el), label = `${el.tagName}#${el.id || el.closest('[id]').id + ' ' + el.className}`;
+        const r = el.getBoundingClientRect(), css = getComputedStyle(el), label = `${el.tagName}#${el.id || (el.closest('[id]') || el).id + ' ' + el.className}`;
         if (!r.width || !r.height) return;
         const inLog = el.closest('#log'), scrolls = el.closest('pre, .table');
         if (!open && !scrolls && (r.left < -0.5 || r.right > innerWidth + 0.5)) out.push('tràn ngang ' + label);
