@@ -164,7 +164,7 @@ function loadPdfLibrary() {
 async function openPdf(bytes) {
   const library = await loadPdfLibrary();
   try { return await library.getDocument({ data: bytes.slice(), isEvalSupported: false, enableXfa: false, verbosity: 0 }).promise; } catch (e) {
-    throw new Error(e.name === 'PasswordException' ? 'PDF có mật khẩu. Lưu lại bản không mật khẩu rồi thêm.' : 'PDF bị hỏng, không mở được.');
+    throw new Error(e.name === 'PasswordException' ? 'PDF có mật khẩu. Lưu lại bản không mật khẩu rồi thêm.' : `PDF bị hỏng, không mở được (${e.message}).`);
   }
 }
 

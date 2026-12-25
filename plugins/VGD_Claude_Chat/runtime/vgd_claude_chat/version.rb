@@ -3,6 +3,6 @@
 module VGD
   module ClaudeChat
     remove_const(:VERSION) if const_defined?(:VERSION, false)
-    VERSION = '0.5.1-beta.12'
+    VERSION = '0.5.1-beta.13'
   end
 end

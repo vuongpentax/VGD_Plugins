@@ -36,11 +36,12 @@ const check = (name, ok, detail) => {
   await page.goto(pathToFileURL(PAGE).href);
   const receive = e => page.evaluate(x => window.receive(x), e);
   const last = name => page.evaluate(n => window.calls.filter(c => c[0] === n).pop() || null, name);
-  const add = files => page.setInputFiles('#pick-file', files);
+  const add = async files => { await page.setInputFiles('#pick-file', files); await page.waitForTimeout(150); };
   const settled = () => page.waitForFunction(() => !filesBusy(), undefined, { timeout: 15000 }).catch(e => { console.log('Lỗi trong trang:', errors); throw e; });
   const chips = () => page.evaluate(() => [...document.querySelectorAll('.file')].map(f => f.textContent.replace('×', '')));
   // Tệp vừa gửi sang: loại, chữ đã lấy, và các byte gốc
   const sent = () => page.evaluate(() => {
+    if (!window.lastFile) return { kind: 'chưa nhận được tệp nào', pages: [{ chu: '' }], files };
     const g = window.got[window.lastFile], join = parts => Uint8Array.from(parts.map(atob).join(''), c => c.charCodeAt(0));
     return { kind: g.kind, total: g.total, size: join(g.tep || []).length, pages: g.chu.length ? JSON.parse(new TextDecoder().decode(join(g.chu))) : null };
   });
@@ -93,7 +94,7 @@ const check = (name, ok, detail) => {
   await clear();
   await add(SAMPLE('ban_ve_cu.dxf')); await settled();
   const dxf = await sent();
-  check('DXF bản cũ, bảng mã Windows tiếng Việt: đọc đúng chữ', dxf.kind === 'dxf' && dxf.size > 0 && dxf.pages[0].chu.includes('T\\U+1EE7 b\\U+1EBFp dư'), dxf.pages && dxf.pages[0].chu.match(/T.{0,9} b.{0,9}p d.{0,9}/));
+  check('DXF bản cũ, bảng mã Windows tiếng Việt: đọc đúng chữ', dxf.kind === 'dxf' && dxf.size > 0 && dxf.pages[0].chu.includes('T\\U+1ee7 b\\U+1ebfp dư'), dxf.pages && dxf.pages[0].chu.match(/T.{0,9} b.{0,9}p d.{0,9}/));
   const buffer = (name, data, mimeType = '') => ({ name, mimeType, buffer: Buffer.from(data) });
   await add(buffer('ds.csv', '\ufeffTấm,Dài\nHông,810', 'text/csv')); await settled();
   const csv = await sent();

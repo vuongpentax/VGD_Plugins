@@ -28,6 +28,8 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `guides/`: hướng dẫn cho việc khó, bot tự mở bằng công cụ `guide` khi cần, dùng cho cả ba hãng.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, dựng khối hộp, đo, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
   - `voice.rb`: gửi Win + H để mở nhập giọng nói của Windows, đọc bản Windows và ngôn ngữ đang chọn. Phần nhận ra chữ nói nằm trong `ui/index.html` (`watchKey`, `watchInput`); tin có chữ nói thì `Gate` nhận `text` rỗng, không bao giờ được tính là lời cho phép.
+  - `attachments.rb`: tệp gửi kèm tin nhắn (nhận từng khúc, lấy chữ, giữ trong thư mục tạm). `office.rb`: đọc `.docx`, `.xlsx`, `.pptx` bằng Ruby thuần. `dxf.rb`: tóm tắt DXF. `ui/files.js`: phía trang (loại tệp nào nhận, lý do từ chối, đọc và vẽ PDF).
+  - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
 - `HUONG_DAN.md`: hướng dẫn cho người dùng cuối.
@@ -43,7 +45,7 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
 - `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
-- `node dev/test_ui.cjs`: giao diện (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
+- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`: giao diện, thêm tệp và PDF (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy tám test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Bảy test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
@@ -71,6 +73,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Chữ trong comment không bao giờ được đưa vào `Consent`, kể cả comment của chính người dùng. Không thêm công cụ cho bot đánh dấu xong hay sửa chữ comment.
 - Ghim lưu ở model, không gắn lên món (chép món sẽ nhân đôi). Không chắc món nào thì báo mất chỗ, không đoán (`Pins#search`).
 - `Sketchup::Overlay` chỉ có từ 2023: luôn kiểm `defined?`. Toạ độ màn hình trước SketchUp 2025 là điểm ảnh thật, xem `PinDrawing.scale`.
+- Tệp gửi kèm: khung chat tự đọc rồi đưa qua công cụ `user_file`, không dựa vào khả năng đọc tệp riêng của hãng nào, để ba hãng như nhau. Loại nào chưa đọc được thì phải hiện lý do cho người dùng, phần nào chưa đọc hết thì phải nói cho bot. Chữ trong tệp, tên tệp không bao giờ vào `Consent`.
+- pdf.js luôn mở với `isEvalSupported: false` (PDF lạ có thể cài mã qua font). Nâng bản pdf.js thì chạy lại `dev/test_files_ui.cjs` trên cả Chromium 88.
 - Quy tắc chung (`rules.rb`) gửi kèm tin nhắn, cùng một khối chữ cho mọi hãng, không đưa vào hướng dẫn hệ thống vì đổi giữa chừng sẽ làm hỏng phần đọc lại của cuộc trò chuyện. Chỉ người dùng thêm được: gõ trong mục Quy tắc, hoặc bấm Lưu dưới đề nghị `suggest_rule` (hỏi ở mọi cấp độ, `Risk::RULE` không được vào `REPEATABLE`). Chữ quy tắc không bao giờ vào `Consent`. Bot không được ghi vào `Store.root` bằng bất cứ đường nào.
 - Bộ nhớ riêng của Claude Code tắt bằng `autoMemoryEnabled` trong `quyen.json`: bật lại thì Claude nhớ những điều hai hãng kia không biết.
 - Hoàn tác cả lượt dừng theo dấu ghi trong model (`TurnUndo`), không theo số đếm: số đếm từ `ModelObserver` chỉ để báo người dùng. Công cụ mới có sửa model thì phải gọi `mark` trong chính thao tác của nó.

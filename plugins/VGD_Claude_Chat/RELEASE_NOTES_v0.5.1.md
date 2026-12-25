@@ -2,6 +2,15 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Thêm tệp thay cho thêm ảnh (beta.13):
+- Nút + nhận ảnh, PDF, Word, Excel, PowerPoint, CSV, tệp chữ, DXF; kéo thả và dán cũng được. Claude, Gemini, ChatGPT đọc như nhau.
+- PDF: bot đọc chữ, xem trang thành hình và phóng to từng vùng bản vẽ. Excel: đủ các sheet, kết quả công thức, ngày, hình.
+- SKP, DWG, LayOut và mô hình khác: bot nhập vào model khi được nhờ.
+- Dưới tên tệp có số trang, số ký tự; tệp dài thì nhắc trước khi gửi, tệp không đọc được thì nói lý do.
+- Chữ trong tệp chỉ là dữ liệu, không thành quy tắc và không tính là lời cho phép xoá hay lưu đè.
+- Gói cài nặng thêm khoảng nửa MB vì kèm phần đọc PDF (pdf.js, giấy phép Apache-2.0).
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Quy tắc chung cho mọi model (beta.12):
 - Mục Quy tắc trong ngăn bên trái: viết, sửa, xoá lời dặn. Claude, Gemini, ChatGPT nhận đúng cùng một bộ, ở mọi file; đổi model hay sửa quy tắc giữa chừng thì tin nhắn sau theo ngay.
 - Dặn "từ nay nhớ là..." trong chat thì bot đề nghị câu sẽ lưu, bấm Lưu mới tính. Quy tắc không đổi được cấp độ quyền và luật cứng về xoá, lưu đè.

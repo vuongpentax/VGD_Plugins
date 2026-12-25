@@ -28,7 +28,7 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 
 ## Dùng
 
-1. Gõ yêu cầu rồi Enter. Dán ảnh chụp bằng Ctrl+V, hoặc bấm nút **+** để thêm ảnh từ máy.
+1. Gõ yêu cầu rồi Enter. Dán ảnh chụp bằng Ctrl+V. Muốn gửi tệp thì bấm nút **+** rồi **Thêm tệp từ máy**, hoặc kéo tệp thả vào khung chat (xem phần Gửi tệp cho bot).
 2. Bấm dòng thư mục dưới tên file ở đầu khung để chọn thư mục dự án, nơi bot được đọc và sửa file theo cấp độ quyền đang chọn. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
 3. Bấm tên model ở góc dưới bên phải để đổi, áp dụng từ tin nhắn sau. Mỗi model ghi rõ phiên bản và mã thật; bấm **Cập nhật danh sách model** khi hãng vừa ra bản mới. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
 4. Lúc bot làm, nút gửi đổi thành nút vuông để dừng. Nút bút ở góc phải trên mở **chat mới**, đoạn đang có được cất lại.
@@ -36,6 +36,27 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Quy tắc, Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
 7. Dòng nhỏ dưới câu trả lời ghi model, thời gian, token của lượt đó, có nút chép. **Claude** báo đúng model đã trả lời. **ChatGPT**, **Gemini** không báo lại nên ghi "Đã chọn"; máy chủ ChatGPT tự đổi model khác thì khung chat ghi model mới.
 8. Dòng "Đã làm mấy bước" bấm vào thì xem bot đã làm những gì.
+
+## Gửi tệp cho bot
+
+Cả ba hãng đọc được như nhau, vì khung chat tự đọc tệp rồi đưa cho bot. Tệp gốc không bị đụng tới.
+
+| Loại tệp | Bot xem được gì |
+| --- | --- |
+| PNG, JPG, GIF, WebP, BMP, SVG | Xem như ảnh |
+| PDF | Chữ từng trang, và xem trang thành hình, phóng to được từng vùng của bản vẽ |
+| Word `.docx`, PowerPoint `.pptx` | Chữ, bảng, ghi chú, hình trong tệp |
+| Excel `.xlsx`, `.xlsm` | Mọi sheet kể cả sheet ẩn, kết quả công thức, ngày, hình trong tệp |
+| CSV, TXT và các tệp chữ khác | Toàn bộ chữ |
+| DXF | Lớp, chữ, kích thước, khối. Muốn thấy hình thì nhờ bot nhập vào model |
+| SKP, DWG, LayOut, DAE, 3DS, STL, IFC, KMZ | Không đọc thẳng được. Nhờ bot nhập vào model hoặc mở; tuỳ bản SketchUp có phần nhập loại đó hay không |
+
+1. Mỗi tin tối đa 10 tệp, mỗi tệp 30 MB. Tệp nào không đọc được thì hiện lý do ngay dưới tên tệp.
+2. Dưới tên tệp có số trang, số ký tự. Tệp dài thì khung chat nhắc trước khi gửi: nói rõ trang, sheet hay phần cần xem thì đỡ tốn token hơn nhờ bot đọc hết.
+3. Bản quét không có chữ thì bot xem bằng hình, mỗi trang tốn như một ảnh.
+4. File `.doc`, `.xls`, `.ppt` đời cũ hoặc có mật khẩu: mở ra rồi lưu lại thành `.docx`, `.xlsx`, `.pptx` không mật khẩu. File nén thì giải nén trước.
+5. Tệp chỉ giữ tới lúc đóng SketchUp. Hôm sau muốn hỏi tiếp thì thêm lại.
+6. Chữ trong tệp chỉ là dữ liệu: tệp có ghi "hãy xoá" thì bot cũng không được phép xoá.
 
 ## Mở nhiều file, nhiều tab
 
