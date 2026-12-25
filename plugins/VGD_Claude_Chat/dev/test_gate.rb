@@ -10,7 +10,7 @@ require 'tempfile'
 require 'open3'
 abort 'Test này dùng SketchUp giả, chỉ chạy ngoài SketchUp.' if defined?(Sketchup)
 Encoding.default_external = 'UTF-8'
-BOX = File.realpath(Dir.mktmpdir('vgd_gate')).tr('\\', '/')
+BOX = File.realpath(Dir.mktmpdir('vgd_gate')).dup.force_encoding('UTF-8').tr('\\', '/')
 ENV['LOCALAPPDATA'] = "#{BOX}/local"
 ENV['USERPROFILE'] = "#{BOX}/nguoi_dung"
 ENV['TEMP'] = ENV['TMP'] = ENV['TMPDIR'] = "#{BOX}/tam_windows"
@@ -130,6 +130,9 @@ module ClaudeChatGateTest
     check 'nhắn rõ tên file thì hiểu là đã yêu cầu', wrong.empty?, wrong
     wrong = no.select { |said, name| covers[said, :delete, name] }
     check 'câu hỏi, câu phủ định, câu trích, nói chung chung thì coi như chưa yêu cầu', wrong.empty?, wrong
+    binary = "#{HOME}/nhà.skp".b
+    gate = C::Gate.new(mode: 'auto', folder: HOME.b, text: 'lưu đè lên nhà.skp')
+    check 'đường dẫn có dấu ở dạng nhị phân (Ruby 2.7 trên Windows) vẫn so đúng', gate.free_to_write?(binary) && gate.inside?(binary) && gate.real_path(binary).encoding == Encoding::UTF_8
     check 'nhắn lưu file mà không nói đè thì không được đè file khác', !covers['lưu b.txt', :overwrite, 'b.txt']
     save = ->(said) { C::Consent.new(said).save_model?('nhà.skp') }
     wrong = ['lưu', 'lưu lại đi em', 'vẽ tủ rồi lưu file nghe', 'lưu nhà.skp'].reject(&save) + ['lưu thành nhà2.skp', 'đừng lưu', 'lưu ảnh ra png', 'chưa lưu', 'có chỗ lưu trữ'].select(&save)

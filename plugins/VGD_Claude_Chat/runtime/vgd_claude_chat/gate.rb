@@ -182,13 +182,14 @@ module VGD
         real_path(one) == real_path(other)
       end
 
-      # Đường dẫn thật sau khi đi qua lối tắt; phần chưa có trên máy thì giữ nguyên
+      # Đường dẫn thật sau khi đi qua lối tắt; phần chưa có trên máy thì giữ nguyên.
+      # Ruby 2.7 trên Windows trả đường dẫn thật dạng nhị phân, nên phải ghi lại là UTF-8 trước khi ghép và so
       def real_path(file)
-        path = File.expand_path(utf8(file).tr('\\', '/'))
+        path = utf8(File.expand_path(utf8(file).tr('\\', '/')))
         parent = path
         parent = File.dirname(parent) until File.exist?(parent) || parent == File.dirname(parent)
         rest = path[parent.chomp('/').size..-1].to_s
-        (File.realpath(parent).chomp('/') + rest).downcase
+        (utf8(File.realpath(parent)).chomp('/') + utf8(rest)).downcase
       rescue SystemCallError
         path.downcase
       end

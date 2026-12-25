@@ -70,7 +70,7 @@ module VGD
       end
 
       def plain(text)
-        text.unicode_normalize(:nfc).downcase
+        text.dup.force_encoding('UTF-8').scrub.unicode_normalize(:nfc).downcase
       end
 
       def named_in?(parts, action, name, path, homes)
