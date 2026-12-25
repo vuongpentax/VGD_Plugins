@@ -62,6 +62,9 @@
   .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
   #limits.high .limit.high i span { background:var(--vgd-danger); }
   #long { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #long span { flex:1; }
+  .talk { position:relative; } .talk textarea { display:block; padding-right:42px; }
+  .mic { position:absolute; top:6px; right:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; } .mic svg { width:16px; height:16px; }
+  #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:8px; } #voice p { margin:0 0 8px; color:inherit; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -74,7 +77,7 @@
   <button id="new" title="Cất đoạn chat này và mở đoạn mới">Chat mới</button>
 </header>
 <section id="pins" aria-label="Comment trên model" hidden>
-  <div id="pin-draft" hidden><strong></strong><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea>
+  <div id="pin-draft" hidden><strong></strong><div class="talk"><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea><button class="mic" type="button" data-for="pin-text"></button></div>
     <div class="row"><button class="main" id="pin-save">Lưu comment</button><button id="pin-cancel">Bỏ</button></div></div>
   <div class="row"><button id="pin-tool"></button></div>
   <p id="pin-note"></p>
@@ -102,7 +105,8 @@
 <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
 <footer>
   <div id="images"></div>
-  <textarea id="text" placeholder="Nhắn yêu cầu, dán ảnh bằng Ctrl+V. Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
+  <div class="talk"><textarea id="text" placeholder="Nhắn yêu cầu, dán ảnh bằng Ctrl+V. Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea><button class="mic" type="button" data-for="text"></button></div>
+  <div id="voice" role="status" hidden><p></p><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
   <div class="row"><select id="mode" aria-label="Cấp độ quyền" title="Cấp độ quyền (Ctrl+Shift+M)"></select><select id="model" aria-label="Model" title="Model"></select><span class="gap"></span><button id="stop" hidden>Dừng</button><button class="main" id="send">Gửi</button></div>
   <div id="mode-note"></div>
   <div id="usage" hidden></div>
@@ -259,7 +263,7 @@ function showSetup(e) {
   const step = setupStep(e);
   $('setup').hidden = !step;
   $('folder').title = 'Đổi thư mục làm việc' + (e.account ? '. Tài khoản: ' + e.account : '');
-  $('text').disabled = !!step;
+  $('text').disabled = document.querySelector('.mic[data-for=text]').disabled = !!step;
   if (!step) return;
   $('setup-title').textContent = step[0];
   $('setup-text').textContent = step[1];
@@ -482,7 +486,7 @@ const handlers = {
     showOld(e.log.length ? [] : e.old);
     setRunning(e.running);
     toBottom();
-    if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; showImages(); }
+    if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; spoken = !!e.draft.spoken; showImages(); }
   },
   undo(e) {
     const follow = atBottom();
@@ -503,7 +507,7 @@ const handlers = {
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
-  usage: showUsage, pins: showPins, pin_focus: focusPin,
+  usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   question: addQuestion
 };
 function receive(e) { handlers[e.type](e); }
@@ -521,19 +525,91 @@ function showImages() {
 // Giữ tin đang soạn ở phía SketchUp, để đóng khung rồi mở lại không mất
 function keepDraft() {
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => sketchup.draft($('text').value, images), 250);
+  draftTimer = setTimeout(() => sketchup.draft($('text').value, images, isSpoken()), 250);
 }
 
 function send() {
   const text = $('text').value;
   if (running || (!text.trim() && !images.length)) return;
   clearTimeout(draftTimer);
-  sketchup.send(text, images);
+  sketchup.send(text, images, isSpoken());
   $('text').value = ''; images = []; showImages();
+  afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
+  $('voice').hidden = true;
 }
 
+// ---- giọng nói của Windows. Trang chỉ đưa con trỏ vào ô rồi nhờ mở Win + H; Windows tự nghe và gõ chữ vào ô.
+// Tin có chữ không đến từ bàn phím thì coi là chữ nói (spoken), và không được tính là lời cho phép xoá, lưu đè.
+// Người dùng có thể tự bấm Win + H nên phải nhìn cách chữ vào ô, không chỉ nhìn nút micro. Thà nhận nhầm chữ gõ thành chữ nói,
+// vì khi đó chỉ bị hỏi thêm một lần.
+let spoken = false, afterVoice = false, loose = false, lastKey = -1000, composing = false, wordTyped = false, wordLoose = 0, voiceBox = 'text';
+// Ngay sau một tin nói thì bảng micro có thể còn mở, nên chỉ cần một chữ lạ là đủ
+const isSpoken = () => spoken || (afterVoice && loose);
+const KEY_GAP = 150;
+
+function watchKey(e) {
+  if (e.metaKey && e.code === 'KeyH') spoken = true;
+  // Chữ do chương trình khác gõ hộ (bảng micro, bộ gõ tiếng Việt) không có mã phím thật
+  if (e.code && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key.length === 1 || ['Process', 'Dead', 'Enter'].includes(e.key))) { lastKey = e.timeStamp; composing = e.key === 'Process'; }
+}
+
+function watchInput(e) {
+  if (!/^insert/.test(e.inputType) || /Paste|Drop/.test(e.inputType)) return;
+  const text = e.data || '';
+  // Một phím chỉ ra một chữ, trừ bộ gõ có sẵn của Windows thay cả từ
+  const byKey = e.timeStamp - lastKey < KEY_GAP && (text.length < 2 || composing);
+  if (!byKey) loose = true;
+  if (/\S\s+\S/.test(text) || (/\s/.test(text) && !byKey)) spoken = true;
+  // Bộ gõ tiếng Việt chỉ thay chữ trong từ đang gõ, nên từ nào cũng có ít nhất một phím thật
+  if (byKey) wordTyped = true; else if (!wordTyped) wordLoose += text.length;
+  if (wordLoose > 1) spoken = true;
+  if (!text || /\s$/.test(text)) { wordTyped = false; wordLoose = 0; }
+}
+
+function talk(box, agreed) {
+  voiceBox = box;
+  if (box === 'text') spoken = true;
+  $(box).focus();
+  sketchup.voice(!!agreed);
+}
+
+const LANGUAGE_TIPS = {
+  vi: '',
+  other: ' Windows đang chọn ngôn ngữ khác: bấm Win + phím cách, chọn Tiếng Việt rồi bấm micro lại.',
+  missing: ' Windows chưa có Tiếng Việt: mở Settings > Time & language > Language & region, thêm Tiếng Việt, rồi bấm Win + phím cách để chọn.'
+};
+const VOICE_TEXT = {
+  ask: 'Giọng nói của Windows gửi âm thanh tới Microsoft để đổi thành chữ. Cần Windows 11, có mạng và micro. Chữ hiện vào ô để anh/chị xem lại, không tự gửi. Tin có chữ nói thì việc xoá, lưu đè luôn hỏi lại.',
+  old: 'Máy này chạy Windows cũ hơn Windows 11, giọng nói của Windows ở đây không nghe được tiếng Việt.',
+  on: 'Nói đi, chữ sẽ hiện trong ô này. Không thấy bảng micro thì bấm Win + H. Bấm nút micro lần nữa để dừng. Âm thanh được gửi tới Microsoft.',
+  manual: 'Chưa tự mở được bảng micro. Để con trỏ trong ô này rồi bấm Win + H. Âm thanh được gửi tới Microsoft.'
+};
+
+function showVoice(e) {
+  const known = LANGUAGE_TIPS[e.language], speaking = e.state === 'on' || e.state === 'manual';
+  $(voiceBox).parentElement.after($('voice'));
+  $('voice').firstElementChild.textContent = VOICE_TEXT[e.state] + (speaking ? (known === undefined ? ' Muốn nói tiếng Việt thì bấm Win + phím cách, chọn Tiếng Việt.' : known) : '');
+  $('voice-go').hidden = e.state !== 'ask';
+  $('voice-close').textContent = e.state === 'ask' ? 'Thôi' : 'Ẩn';
+  $('voice').hidden = false;
+}
+
+document.querySelectorAll('.mic').forEach(b => {
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  b.title = 'Nhập bằng giọng nói của Windows (Win + H). Âm thanh gửi tới Microsoft';
+  b.setAttribute('aria-label', 'Nhập bằng giọng nói');
+  b.onclick = () => talk(b.dataset.for);
+});
+// Giữ con trỏ trong ô khi bấm nút, vì Windows gõ chữ vào ô đang có con trỏ
+document.querySelectorAll('.mic, #voice button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+$('voice-go').onclick = () => talk(voiceBox, true);
+$('voice-close').onclick = () => { $('voice').hidden = true; };
+$('text').addEventListener('keydown', watchKey);
+$('text').addEventListener('input', watchInput);
+
 $('text').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+  // Enter không có mã phím là do bảng micro gõ hộ: không tự gửi
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) send(); }
 });
 $('text').addEventListener('input', keepDraft);
 $('text').addEventListener('paste', e => {
@@ -562,7 +638,7 @@ $('pin-tool').onclick = () => sketchup.pin_tool(!pinData.tool);
 $('pin-save').onclick = savePin;
 $('pin-cancel').onclick = () => sketchup.pin_cancel();
 $('pin-text').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); savePin(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) savePin(); }
 });
 $('mode').onchange = () => sketchup.pick_mode($('mode').value);
 $('plan').querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { $('plan').hidden = true; sketchup.go(b.dataset.mode); }; });

@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.8, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.8.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.9, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.9.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -11,6 +11,7 @@ Bản đang thử: 0.5.1-beta.8, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Dán ảnh, chạy Ruby trong SketchUp, xem model, chụp khung nhìn để tự kiểm tra.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
+- Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
 - Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
 - Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
@@ -55,6 +56,13 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 3. **Chồng nhau:** hai hộp chữ nhật thì chắc chắn, lấn dưới 0,1 mm coi như chạm. Hình khác thì chỉ báo "nghi", vì mới loại được các cặp có mặt phẳng tách rời. Bỏ qua món ẩn, món không kín và nói rõ đã bỏ qua bao nhiêu.
 4. Đang mở sửa một nhóm thì hai công cụ này dừng lại, vì SketchUp đổi cách trả toạ độ của nhóm đang mở.
 
+### Giọng nói
+
+1. `voice.rb` chỉ gửi tổ hợp Win + H cho Windows sau khi giao diện đưa con trỏ vào ô. Windows nghe và gõ chữ vào ô. Plugin không thu âm, không nhận âm thanh. Windows gửi âm thanh tới Microsoft, nên lần đầu phải bấm đồng ý.
+2. Không tự gửi tin. Phím Enter do bảng micro gõ hộ cũng không gửi.
+3. Tin có chữ nói không được tính là lời cho phép xoá, đổi tên, lưu đè: khung chat luôn hỏi lại. Giao diện nhận ra chữ nói qua nút micro, và qua việc chữ vào ô mà không có phím nào được bấm (khi người dùng tự bấm Win + H). Không chắc thì coi là chữ nói. Bộ gõ tiếng Việt chỉ thay chữ trong từ đang gõ nên không bị nhận nhầm.
+4. Windows cũ hơn 11 thì báo, vì tiếng Việt chỉ có ở Windows 11. Đang chọn ngôn ngữ khác hoặc chưa cài Tiếng Việt thì chỉ cách đổi.
+
 ### Thời gian, token, hạn mức
 
 1. **Đồng hồ:** tính ở phía SketchUp (`meter.rb`), lúc chờ người dùng bấm được đếm riêng.
@@ -83,11 +91,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.8 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.9 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.8:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.9:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -119,6 +127,7 @@ Công cụ mới ở beta.8 làm mỗi yêu cầu dài thêm khoảng 1.500 ký 
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
 Chưa xác minh:
+- Giọng nói trong SketchUp thật: nút micro có mở được bảng của Windows không, chữ có vào đúng ô không, và chữ gõ bằng UniKey có bị nhận nhầm là chữ nói không (mới thử bằng cách giả lập cách chữ vào ô).
 - Công cụ dựng, đo, tìm khối chồng nhau trong SketchUp thật (mới thử với hình học giả theo tài liệu Ruby API).
 - Trong SketchUp thật: chặn xoá và ghi đè lúc chạy lệnh, ngắt lệnh quá 2 phút, đóng khung lúc bot đang chờ, Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.
 - Claude Code trên Windows dùng PowerShell: việc nhận ra lệnh xoá mới thử bằng câu lệnh mẫu.

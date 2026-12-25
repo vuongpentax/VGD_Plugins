@@ -2,6 +2,11 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Giọng nói (beta.9):
+- Nút micro ở ô nhắn và ô comment, mở nhập giọng nói của Windows 11 (Win + H). Nghe được tiếng Việt, miễn phí, không cài thêm. Âm thanh gửi tới Microsoft, lần đầu có hỏi.
+- Chữ hiện trong ô để xem lại, không tự gửi. Tin có chữ nói thì việc xoá, đổi tên, lưu đè luôn hỏi lại.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Dựng, đo, kiểm chồng nhau (beta.8):
 - Bot dựng cả món nhiều tấm trong một lần, một bước Ctrl+Z, xong tự đo lại và tìm tấm chồng nhau. Dùng được với cả Claude, Gemini, ChatGPT, theo đúng cấp độ quyền đang chọn.
 - Đo được món nằm trong nhóm lồng nhau, bị xoay hoặc kéo giãn. Đo khoảng hở giữa hai món.

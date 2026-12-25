@@ -34,6 +34,17 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 4. **Dừng** để ngắt giữa chừng. **Chat mới** để cất đoạn đang có và bắt đầu lại; đoạn cũ hiện ngay trong khung chat trống, bấm **Mở lại** hoặc **Xoá hẳn** (giữ 10 đoạn gần nhất mỗi file).
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
 
+## Nhắn bằng giọng nói
+
+Cần Windows 11, có mạng và micro. Âm thanh được Windows gửi tới Microsoft để đổi thành chữ.
+
+1. Bấm nút micro ở góc ô nhắn. Lần đầu đọc lời báo rồi bấm **Đồng ý, mở micro**. Ô viết comment cũng có nút này.
+2. Nói, chữ hiện trong ô. Đọc lại, sửa chỗ nghe sai rồi tự bấm Gửi. Bấm nút micro lần nữa để dừng nghe.
+3. Không thấy bảng micro hiện lên thì để con trỏ trong ô, bấm **Win + H**.
+4. Windows nghe theo ngôn ngữ bàn phím đang chọn. Lần đầu: mở Settings > Time & language > Language & region, bấm Add a language, thêm Tiếng Việt. Khi nói thì bấm **Win + phím cách** chọn Tiếng Việt. Nói xong bấm lại lần nữa để về bàn phím cũ, vì bộ gõ của Windows có thể chạy chồng với UniKey.
+5. Tin có chữ nói thì việc xoá, đổi tên, lưu đè luôn hỏi lại, kể cả khi nói rõ tên file, vì tên file dễ nghe sai. Muốn khỏi hỏi thì gõ bằng phím.
+6. Thỉnh thoảng gõ bằng phím mà vẫn bị hỏi: khung chat không chắc chữ đó là gõ hay nói nên chọn cách hỏi.
+
 ## Cấp độ quyền
 
 Ô bên trái ô Model, tên và thứ tự như app Claude. Bấm Ctrl+Shift+M để tới nhanh. Mỗi thư mục dự án nhớ cấp riêng.

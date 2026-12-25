@@ -104,7 +104,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder tools skills engines turn setup chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder voice tools skills engines turn setup chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -198,9 +198,9 @@ module ClaudeChatChatTest
   end
 
   # Gửi một tin và chạy tới khi xong, hoặc tới khi hết số nhịp
-  def self.send_text(chat, text, *scripts, ticks: 50)
+  def self.send_text(chat, text, *scripts, ticks: 50, spoken: false)
     C::WinProcess.scripts = scripts
-    dialog(chat).callbacks['send'].call(nil, text, [])
+    dialog(chat).callbacks['send'].call(nil, text, [], spoken)
     ticks.times { UI.timer&.call }
   end
 
@@ -233,6 +233,7 @@ module ClaudeChatChatTest
     backups
     links
     working_time
+    voice
     account_limits
     comments
     @fails
@@ -420,6 +421,35 @@ module ClaudeChatChatTest
       dialog(chat).callbacks['stop'].call(nil)
       check 'bấm Dừng vẫn có thời gian, không bịa số token', line.call.values_at('work', 'new') == [8.0, nil], line.call
     end
+  end
+
+  # Windows giả: ghi lại các phím đã gửi
+  def self.voice
+    chat = new_chat("#{@folder[0]}/giong_noi.skp")
+    build = 26_100
+    keys = []
+    language = 'vi'
+    accept = true
+    C::Voice.define_singleton_method(:build) { build }
+    C::Voice.define_singleton_method(:language) { language }
+    C::Voice.define_singleton_method(:send_keys) { |list| keys << list && accept }
+    press = lambda do |agreed = false|
+      dialog(chat).callbacks['voice'].call(nil, agreed)
+      events(chat, 'voice').last.values_at('state', 'language')
+    end
+    check 'lần đầu bấm micro thì hỏi trước, chưa mở gì', press[] == ['ask', nil] && keys.empty?
+    check 'đồng ý thì gửi Win + H, thả đủ phím', press[true] == %w[on vi] && keys == [[[C::Voice::WIN, 0], [C::Voice::KEY_H, 0], [C::Voice::KEY_H, 2], [C::Voice::WIN, 2]]], keys
+    check 'lần sau không hỏi lại', press[] == %w[on vi] && keys.size == 2
+    language = 'missing'
+    accept = false
+    check 'Windows không nhận phím thì báo tự bấm, kèm chuyện thiếu tiếng Việt', press[] == %w[manual missing]
+    build = 19_045
+    check 'Windows 10 thì báo, không gửi phím', press[] == ['old', nil] && keys.size == 3
+    build = nil
+    check 'không đọc được bản Windows thì vẫn mở', press[][0] == 'manual' && keys.size == 4
+    dialog(chat).callbacks['draft'].call(nil, 'tin nói dở', [], true)
+    dialog(chat).callbacks['ready'].call(nil)
+    check 'đóng mở lại khung vẫn nhớ tin nháp có chữ nói', events(chat, 'state').last['draft'] == { 'text' => 'tin nói dở', 'images' => [], 'spoken' => true }
   end
 
   def self.account_limits
@@ -653,9 +683,9 @@ module ClaudeChatChatTest
     check 'cấp lạ thì bỏ qua', value['x'] == 'bypassPermissions'
 
     file = "#{@folder[2]}/thua.txt"
-    try = lambda do |text|
+    try = lambda do |text, spoken = false|
       File.write(file, 'x')
-      send_text(chat, text, [start, :wait] + [:wait] * 200, ticks: 1)
+      send_text(chat, text, [start, :wait] + [:wait] * 200, ticks: 1, spoken: spoken)
       before = events(chat, 'question').size
       tool(chat, 'run_ruby', 'code' => "File.delete('#{file}')", 'xoa' => [file])
       asked = events(chat, 'question').size > before
@@ -665,12 +695,15 @@ module ClaudeChatChatTest
     check 'Bypass: bot tự ý xoá thì vẫn hỏi, bấm Dừng thì file còn', try['dọn dẹp đi'] == [true, true]
     check 'nhắn rõ tên file thì xoá, có ghi trong khung chat', try['xoá thua.txt nghe'] == [false, false] && log(chat).include?(['note', "Xoá #{file} theo tin nhắn vừa gửi."])
     check 'lời cho phép chỉ có hiệu lực trong đúng tin nhắn đó', try['vẽ tiếp'] == [true, true]
+    check 'tin có chữ nói thì nhắn đủ tên file vẫn hỏi, bot được nhắc là có thể nghe sai', try['xoá thua.txt nghe', true] == [true, true] && C::WinProcess.prompts.last.include?('nhập bằng giọng nói')
+    check 'tin gõ sau đó lại được tính bình thường', try['xoá thua.txt nghe'] == [false, false] && !C::WinProcess.prompts.last.include?('giọng nói')
     %w[google openai].each do |vendor|
       program = File.join(ENV['LOCALAPPDATA'], "#{vendor}.exe")
       File.write(program, '')
       C::Store.save_setting(vendor, program)
       chat.instance_variable_set(:@engine, C::Engines.list.find { |e| e.id == vendor })
       check "#{vendor}: cùng luật, tự ý xoá thì hỏi, nhắn rõ thì làm", try['dọn dẹp đi'] == [true, true] && try['xoá thua.txt nghe'] == [false, false]
+      check "#{vendor}: chữ nói không cho phép xoá", try['xoá thua.txt nghe', true] == [true, true]
       value['plan']
       check "#{vendor}: cấp Plan không sửa được model", tool_in_plan(chat)
       value['bypassPermissions']
@@ -742,7 +775,7 @@ module ClaudeChatChatTest
     chat.toggle
     chat.toggle
     dialog(chat).callbacks['ready'].call(nil)
-    check 'đóng khung rồi mở lại thì tin đang gõ còn nguyên', last(chat, 'state')['draft'] == { 'text' => 'đang gõ dở', 'images' => ['data:image/png;base64,AA=='] }
+    check 'đóng khung rồi mở lại thì tin đang gõ còn nguyên', last(chat, 'state')['draft'] == { 'text' => 'đang gõ dở', 'images' => ['data:image/png;base64,AA=='], 'spoken' => false }
     send_text(chat, 'gửi', [start, :wait] + [:wait] * 200, ticks: 1)
     check 'gửi xong thì bỏ tin nháp', chat.instance_variable_get(:@draft)['text'].empty?
     chat.send(:ask, [C::Risk::DELETE], [], 'x') { |_| nil }

@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Builder, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Voice, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -40,7 +40,7 @@ module VGD
         @questions = {}
         @allowed = []
         @question_id = 0
-        @draft = { 'text' => '', 'images' => [] }
+        @draft = { 'text' => '', 'images' => [], 'spoken' => false }
         @undo = TurnUndo.new
         Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
@@ -130,8 +130,9 @@ module VGD
 
       def add_callbacks
         @dialog.add_action_callback('ready') { |_| push_state }
-        @dialog.add_action_callback('send') { |_, text, images| send_message(text.to_s, Array(images)) }
-        @dialog.add_action_callback('draft') { |_, text, images| @draft = { 'text' => text.to_s, 'images' => Array(images) } }
+        @dialog.add_action_callback('send') { |_, text, images, spoken| send_message(text.to_s, Array(images), spoken == true) }
+        @dialog.add_action_callback('draft') { |_, text, images, spoken| @draft = { 'text' => text.to_s, 'images' => Array(images), 'spoken' => spoken == true } }
+        @dialog.add_action_callback('voice') { |_, agreed| open_voice(agreed == true) }
         @dialog.add_action_callback('pick_mode') { |_, mode| pick_mode(mode.to_s) }
         @dialog.add_action_callback('go') { |_, mode| go(mode.to_s) }
         @dialog.add_action_callback('stop') { |_| stop }
@@ -276,14 +277,21 @@ module VGD
         start_turn(GO, [])
       end
 
-      # ---- một lượt chat
-
-      def send_message(text, images)
-        @draft = { 'text' => '', 'images' => [] }
-        start_turn(text, images)
+      # Lần đầu phải đồng ý, vì Windows gửi âm thanh tới Microsoft
+      def open_voice(agreed)
+        Store.save_setting('voice', true) if agreed
+        push({ 'type' => 'voice' }.merge(Voice.start(Store.settings['voice'] == true)))
       end
 
-      def start_turn(text, images)
+      # ---- một lượt chat
+
+      def send_message(text, images, spoken)
+        @draft = { 'text' => '', 'images' => [], 'spoken' => false }
+        start_turn(text, images, spoken)
+      end
+
+      # spoken: tin có chữ nhập bằng giọng nói
+      def start_turn(text, images, spoken = false)
         return if busy_reason_for_turn? || (text.strip.empty? && images.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
@@ -291,12 +299,13 @@ module VGD
         @planned = false
         push_mode
         add_log('user', images.empty? ? text : "#{text}\n[#{images.size} ảnh]".strip)
-        @message = build_prompt(text, images)
+        @message = build_prompt(text, images, spoken)
         @undo.start(Sketchup.active_model)
         push_undo
         @retried = false
         @meter = Meter.new
-        @gate = Gate.new(mode: mode, folder: work_folder, text: text) { |action, file| add_log('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
+        # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
+        @gate = Gate.new(mode: mode, folder: work_folder, text: spoken ? '' : text) { |action, file| add_log('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
         RubyRunner.reset
         run_turn(@message)
       rescue StandardError => e
@@ -333,13 +342,14 @@ module VGD
         start_timer
       end
 
-      def build_prompt(text, images)
+      def build_prompt(text, images, spoken)
         files = images.each_with_index.map { |data, i| save_image(data, i) }
         selected = Sketchup.active_model ? Sketchup.active_model.selection.size : 0
         waiting = Pins.current&.open.to_a.size
         lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, #{opened_group}đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
         since = since_last_turn
         lines << "[#{since}]" if since
+        lines << '[Tin này có phần nhập bằng giọng nói, tên và số có thể nghe sai. Chỗ nào vô lý thì hỏi lại, đừng đoán]' if spoken
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
         lines.join("\n")
       end

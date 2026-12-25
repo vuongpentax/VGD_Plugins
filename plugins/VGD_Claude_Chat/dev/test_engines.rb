@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[version store win_process risk consent gate guard turn_undo meter limits solids builder skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[version store win_process risk consent gate guard turn_undo meter limits solids builder voice skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
@@ -24,6 +24,20 @@ module ClaudeChatEnginesTest
     lines.flat_map { |line| engine.translate(line) }
   end
 
+  # Trên Windows thật: các lệnh của Windows gọi được và mục phím đúng khuôn. Dùng phím F24 để không mở gì trên máy
+  def self.voice_on_windows
+    voice = VGD::ClaudeChat::Voice
+    check 'mục phím đúng 40 byte của Windows 64 bit', voice.input(voice::WIN, 2).bytesize == voice::INPUT_SIZE
+    return unless Gem.win_platform?
+
+    check "Windows: đọc được số bản dựng (#{voice.build.inspect})", voice.build.to_i > 10_000
+    check "Windows: đọc được ngôn ngữ đang chọn (#{voice.language.inspect})", %w[vi other missing].include?(voice.language)
+    key = [0x87, 0x76, 0]
+    sent = voice.send_keys([[key, 0], [key, voice::KEY_UP]])
+    # 87 là sai khuôn dữ liệu; máy chạy test không có màn hình thì Windows từ chối với mã khác
+    check "Windows: nhận mục phím (#{sent}, mã #{Fiddle.win32_last_error})", sent || Fiddle.win32_last_error != 87
+  end
+
   def self.run
     @dir = Dir.mktmpdir
     @server = Server.new('http://127.0.0.1:5000/mcp', 'abc123', 'http://127.0.0.1:5000/hook')
@@ -33,6 +47,7 @@ module ClaudeChatEnginesTest
     openai
     limits
     limits_on_windows
+    voice_on_windows
     chat_usage
     @fails
   ensure

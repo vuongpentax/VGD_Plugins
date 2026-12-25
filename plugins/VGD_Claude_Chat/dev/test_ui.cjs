@@ -59,7 +59,7 @@ const check = (name, ok, detail) => {
   check('Shift+Enter chỉ xuống dòng', (await lastCall('send')) === null);
   await page.fill('#text', 'vẽ tủ');
   await page.press('#text', 'Enter');
-  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', []]), await lastCall('send'));
+  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true]), await lastCall('send'));
   await receive({ type: 'message', role: 'assistant', text: '<img src=x onerror="window.hong=1"> **đậm**' });
   check('chữ từ model không thành thẻ HTML', await page.evaluate(() => !document.querySelector('#messages img') && !window.hong));
 
@@ -76,7 +76,7 @@ const check = (name, ok, detail) => {
   // ---- tin nháp
   await page.fill('#text', 'đang gõ dở');
   await page.waitForTimeout(350);
-  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', []]), await lastCall('draft'));
+  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', [], true]), await lastCall('draft'));
   await page.fill('#text', '');
 
   // ---- cấp độ quyền
@@ -201,6 +201,9 @@ const check = (name, ok, detail) => {
   check('bấm vào món thì có ô gõ, con trỏ nằm sẵn', await page.evaluate(() => document.activeElement.id === 'pin-text') && (await page.textContent('#pin-draft strong')) === 'Comment cho: Tủ <i>› Hộc');
   await page.press('#pin-text', 'Enter');
   check('gõ trống thì không lưu', (await lastCall('pin_add')) === null);
+  await page.click('.mic[data-for=pin-text]');
+  await receive({ type: 'voice', state: 'on', language: 'vi' });
+  check('ô comment cũng nói được, lời dẫn nằm ngay dưới ô đó', await page.evaluate(() => document.activeElement.id === 'pin-text' && document.getElementById('voice').parentElement.id === 'pin-draft'));
   await page.fill('#pin-text', 'cao thêm 50');
   await pins({ tool: true, draft: { place: 'Tủ' } });
   check('danh sách vẽ lại thì giữ chữ đang gõ', (await page.inputValue('#pin-text')) === 'cao thêm 50');
@@ -287,6 +290,54 @@ const check = (name, ok, detail) => {
   check('bấm Xoá hẳn gửi đúng đoạn', JSON.stringify(await lastCall('delete_old')) === JSON.stringify(['delete_old', 0]));
   await receive({ type: 'message', role: 'user', text: 'a' });
   check('gửi tin mới thì ẩn đoạn cũ', !(await page.isVisible('#old')));
+
+  // ---- giọng nói. page.fill và keyboard.insertText đưa chữ vào không qua phím, giống bảng micro của Windows và bộ gõ tiếng Việt
+  const sent = async () => { await page.press('#text', 'Enter'); return (await lastCall('send')).slice(1); };
+  const typed = text => page.locator('#text').pressSequentially(text);
+  const put = text => page.keyboard.insertText(text);
+  // Trả lại sau khi các tin gửi bằng fill ở trên làm khung nghĩ vừa có tin nói
+  await typed('a b'); await sent();
+  await typed('xoa tu.skp nghe');
+  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false]), await lastCall('send'));
+  await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
+  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false]), await lastCall('send'));
+  await typed('xoa '); await put('tu.skp');
+  check('tự bấm Win + H, nói thêm tên file: nhận ra là chữ nói', (await sent())[2] === true);
+  await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
+  check('ngay sau tin nói thì xét chặt hơn', (await sent())[2] === true);
+  await typed('ve tu');
+  check('rồi trở lại bình thường', (await sent())[2] === false);
+  await page.evaluate(() => {
+    const t = document.getElementById('text');
+    t.focus(); t.value = 'xoá hết'; const before = window.calls.length;
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: '', bubbles: true, cancelable: true }));
+    window.enterSent = window.calls.slice(before).some(c => c[0] === 'send'); t.value = '';
+  });
+  check('Enter do bảng micro gõ thì không tự gửi', await page.evaluate(() => window.enterSent === false));
+  const talkNote = () => page.textContent('#voice p');
+  await page.evaluate(() => document.activeElement.blur());
+  await page.click('.mic[data-for=text]');
+  check('bấm micro thì con trỏ vào ô nhắn, chưa đồng ý thì chưa mở', await page.evaluate(() => document.activeElement.id === 'text') && JSON.stringify(await lastCall('voice')) === JSON.stringify(['voice', false]));
+  await receive({ type: 'voice', state: 'ask' });
+  check('lần đầu nói rõ âm thanh gửi tới Microsoft', (await talkNote()).includes('gửi âm thanh tới Microsoft') && (await page.isVisible('#voice-go')));
+  await page.click('#voice-go');
+  check('đồng ý thì mở, con trỏ vẫn ở ô nhắn', JSON.stringify(await lastCall('voice')) === JSON.stringify(['voice', true]) && await page.evaluate(() => document.activeElement.id === 'text'));
+  await receive({ type: 'voice', state: 'on', language: 'vi' });
+  check('đang nghe thì chỉ cách tự bấm Win + H', (await talkNote()).includes('bấm Win + H') && !(await page.isVisible('#voice-go')));
+  await receive({ type: 'voice', state: 'manual', language: 'missing' });
+  check('không tự mở được, thiếu tiếng Việt thì chỉ cách làm', (await talkNote()).includes('Chưa tự mở được') && (await talkNote()).includes('thêm Tiếng Việt'));
+  await receive({ type: 'voice', state: 'old' });
+  check('Windows cũ thì nói rõ', (await talkNote()).includes('Windows cũ hơn Windows 11'));
+  const before = await lastCall('send');
+  await typed('ok');
+  check('chưa bấm gửi thì chưa gửi', JSON.stringify(await lastCall('send')) === JSON.stringify(before));
+  check('đã bấm micro thì cả tin là chữ nói', (await sent())[2] === true && !(await page.isVisible('#voice')));
+  await page.setViewportSize({ width: 320, height: 720 });
+  check('khung hẹp nhất: nút micro không đè chữ, không tràn', await page.evaluate(() => {
+    const t = document.getElementById('text').getBoundingClientRect(), m = document.querySelector('.mic[data-for=text]').getBoundingClientRect();
+    return m.right <= t.right && m.left >= t.right - parseFloat(getComputedStyle(document.getElementById('text')).paddingRight) && document.documentElement.scrollWidth <= 320;
+  }));
+  await page.setViewportSize({ width: 420, height: 720 });
 
   // ---- kỹ năng
   await page.click('#skills-open');
