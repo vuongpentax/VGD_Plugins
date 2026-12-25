@@ -9,76 +9,123 @@
 <style>
   * { box-sizing:border-box; }
   html, body { height:100%; margin:0; }
-  body { display:flex; flex-direction:column; }
-  button { font:inherit; border:1px solid var(--vgd-border); background:var(--vgd-surface); color:var(--vgd-text); border-radius:6px; padding:5px 11px; cursor:pointer; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  button { font:inherit; border:1px solid var(--vgd-border); background:var(--vgd-surface); color:var(--vgd-text); border-radius:8px; padding:6px 12px; cursor:pointer; }
   button:hover { border-color:var(--vgd-accent); }
-  button:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid var(--vgd-accent); outline-offset:1px; }
-  button.main { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); }
+  button:focus-visible, textarea:focus-visible, summary:focus-visible { outline:2px solid var(--vgd-accent); outline-offset:1px; }
+  button.main { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); font-weight:600; }
   button:disabled { opacity:.45; cursor:default; }
-  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
-  header div { flex:1 1 calc(100% - 60px); min-width:0; }
-  #file { font-weight:600; }
-  #file, #folder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #folder { display:block; max-width:100%; font-size:12px; color:var(--vgd-muted); border:0; background:none; padding:0; text-align:left; }
+  .icon { flex:none; width:32px; height:32px; padding:0; border-color:transparent; background:none; color:var(--vgd-muted); display:inline-flex; align-items:center; justify-content:center; position:relative; }
+  .icon:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
+  .icon svg, .item svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .row { display:flex; gap:8px; }
+  /* Ngăn bên trái đẩy khung chat sang phải; khung hẹp thì khung chat giữ nguyên bề ngang, chữ không bị xếp lại */
+  .vgd-split { overflow:hidden; position:relative; height:100%; }
+  #main { flex:0 0 100%; position:relative; } @media (min-width:700px) { #main { flex:1 1 0; } }
+  .vgd-drawer { --vgd-drawer-width:250px; } .vgd-drawer.open { margin-right:0; } .vgd-drawer-in { border-width:0 1px 0 0; border-radius:0; padding:10px 8px; overflow-y:auto; }
+  .drawer-top { display:flex; align-items:center; padding:0 2px 8px 8px; } .drawer-top strong { flex:1; font-size:15px; }
+  .item { display:flex; gap:10px; align-items:center; width:100%; border-color:transparent; background:none; text-align:left; padding:8px; }
+  .item:hover, .old:hover { background:var(--vgd-elevated); border-color:transparent; } .item svg { color:var(--vgd-muted); }
+  .drawer-title { margin:14px 8px 4px; font-size:12px; color:var(--vgd-muted); }
+  .old { display:flex; align-items:center; border-radius:8px; } .old .item { flex:1; min-width:0; display:block; } .old .item:hover { background:none; }
+  .old span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .old small { display:block; color:var(--vgd-muted); font-size:11px; }
+  .old .remove { flex:none; border-color:transparent; background:none; color:var(--vgd-muted); font-size:12px; padding:6px 8px; } .old .remove:hover, .old .remove.sure { color:var(--vgd-danger); }
+
+  header { display:flex; gap:4px; align-items:center; padding:8px 8px 6px; }
+  header div { flex:1; min-width:0; text-align:center; }
+  #file { display:block; font-weight:600; } #file, #folder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #folder { display:block; max-width:100%; margin:auto; font-size:11px; color:var(--vgd-muted); border:0; background:none; padding:0; }
   #folder:hover { text-decoration:underline; }
-  #log { flex:1; overflow-y:auto; padding:12px; }
-  .msg { margin:0 0 12px; overflow-wrap:anywhere; }
-  .user { margin-left:40px; padding:8px 11px; background:var(--vgd-tint); border-radius:10px 10px 2px 10px; white-space:pre-wrap; }
-  .error { padding:8px 11px; border:1px solid var(--vgd-danger); border-radius:8px; color:var(--vgd-danger); white-space:pre-wrap; }
-  .note { color:var(--vgd-muted); font-size:12px; }
-  .assistant p { margin:0 0 8px; } .assistant ul, .assistant ol { margin:0 0 8px; padding-left:20px; }
-  .assistant .table { overflow-x:auto; margin:0 0 8px; } .assistant table { border-collapse:collapse; font-size:13px; }
-  .assistant th, .assistant td { border:1px solid var(--vgd-border); padding:4px 8px; text-align:left; vertical-align:top; } .assistant th { background:var(--vgd-elevated); }
+  .badge { position:absolute; top:1px; right:0; min-width:15px; height:15px; padding:0 4px; border-radius:8px; font-size:10px; line-height:15px; font-weight:700; background:var(--vgd-accent); color:var(--vgd-on-accent); }
+
+  #log { flex:1; min-height:0; overflow-y:auto; padding:10px 16px 6px; display:flex; flex-direction:column; }
+  #log > * { flex:none; width:100%; max-width:720px; margin-left:auto; margin-right:auto; }
+  .msg { margin:0 0 16px; overflow-wrap:anywhere; font-size:14px; line-height:1.6; }
+  .user { width:fit-content; max-width:85%; margin-left:auto; padding:9px 14px; background:var(--vgd-tint); border-radius:16px; white-space:pre-wrap; }
+  .error { padding:10px 14px; border:1px solid var(--vgd-danger); border-radius:12px; color:var(--vgd-danger); white-space:pre-wrap; font-size:13px; }
+  .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
+  .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
+  .assistant .table { overflow-x:auto; margin:0 0 10px; } .assistant table { border-collapse:collapse; font-size:13px; }
+  .assistant th, .assistant td { border-bottom:1px solid var(--vgd-border); padding:6px 10px 6px 0; text-align:left; vertical-align:top; } .assistant th { color:var(--vgd-muted); font-weight:600; }
   .assistant .right { text-align:right; } .assistant .center { text-align:center; }
   .link { border:0; background:none; padding:0; color:var(--vgd-accent-strong); text-decoration:underline; text-align:left; overflow-wrap:anywhere; } .link + small { color:var(--vgd-muted); }
-  code, pre { font:12px/1.45 Consolas, monospace; background:var(--vgd-elevated); border-radius:4px; }
-  code { padding:1px 4px; } pre { padding:8px; overflow-x:auto; white-space:pre; } pre code { padding:0; }
-  .question, #setup, #skills, #old, #plan, #undo { padding:11px; margin-bottom:12px; background:var(--vgd-surface); border:1px solid var(--vgd-accent); border-radius:8px; }
-  .question pre { max-height:180px; overflow:auto; }
-  .row { display:flex; gap:8px; }
-  #setup p { margin:6px 0 10px; } #setup .bad { color:var(--vgd-danger); }
-  #skills p { margin:6px 0 10px; } #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
+  code, pre { font:12px/1.5 Consolas, monospace; background:var(--vgd-elevated); border-radius:5px; }
+  code { padding:1px 5px; } pre { padding:10px 12px; overflow-x:auto; white-space:pre; border-radius:10px; margin:0 0 10px; } pre code { padding:0; }
+  .steps { font-size:13px; color:var(--vgd-muted); } .steps summary { cursor:pointer; list-style:none; width:fit-content; } .steps summary::-webkit-details-marker { display:none; }
+  .steps summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after { transform:rotate(90deg); }
+  .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
+  .by { display:flex; gap:4px; align-items:center; margin:-10px 0 18px; font-size:12px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
+  .question, #setup, #skills, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question { border-color:var(--vgd-accent); } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; }
+  #setup p, #skills p { margin:6px 0 10px; } #setup .bad { color:var(--vgd-danger); }
+  #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
-  .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0; } .question summary { cursor:pointer; font-size:12px; }
+  .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0 10px; } .question summary { cursor:pointer; font-size:12px; }
   .strange { max-height:220px; overflow:auto; margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .question .row, #old .row, #plan .row { flex-wrap:wrap; } #plan .row { margin-top:10px; }
-  #old .row { align-items:center; margin-top:8px; } #old span { flex:1; min-width:140px; overflow-wrap:anywhere; } #old small { display:block; color:var(--vgd-muted); }
-  #pins { max-height:46%; overflow-y:auto; padding:10px 12px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
+  .question .row, #plan .row, #undo .row { flex-wrap:wrap; } #plan .row { margin-top:10px; } #undo { margin-bottom:14px; } #undo button { font-size:12px; padding:4px 10px; }
+  #welcome { margin-top:auto; margin-bottom:auto; padding:20px 0; text-align:center; } #welcome h1 { font-weight:600; font-size:22px; line-height:1.3; } #welcome p { margin:8px 0 18px; color:var(--vgd-muted); }
+  #ideas { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; } #ideas button { border-radius:16px; }
+
+  #pins { max-height:46%; overflow-y:auto; padding:10px 14px; margin:0 8px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; }
   #pins p { margin:6px 0 8px; font-size:12px; color:var(--vgd-muted); } #pins textarea { min-height:48px; margin-bottom:6px; }
   #pin-draft { padding-bottom:10px; } #pin-draft strong { overflow-wrap:anywhere; }
   .pin { padding:9px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .pin.done { opacity:.6; } .pin.found { background:var(--vgd-tint); }
   .pin .text { white-space:pre-wrap; margin:3px 0; } .pin small { display:block; color:var(--vgd-muted); } .pin small.bad { color:var(--vgd-danger); }
   .pin .reply { margin:4px 0 4px 12px; padding-left:8px; border-left:2px solid var(--vgd-accent); white-space:pre-wrap; }
   .pin .row { flex-wrap:wrap; align-items:center; margin-top:6px; } .pin .row button { padding:2px 8px; font-size:12px; } .pin .row label { display:flex; gap:6px; align-items:center; cursor:pointer; font-size:12px; }
-  #doing { display:none; gap:8px; padding:0 12px 6px; color:var(--vgd-accent); font-size:13px; } #activity { flex:1; } #clock { font-variant-numeric:tabular-nums; }
+
+  #down { position:absolute; left:50%; top:-42px; transform:translateX(-50%); width:32px; height:32px; border:1px solid var(--vgd-border); border-radius:50%; background:var(--vgd-surface); box-shadow:0 2px 8px rgba(0,0,0,.12); }
+  footer { position:relative; flex:none; width:100%; max-width:752px; margin:0 auto; padding:4px 12px 10px; }
+  #doing { display:none; gap:8px; align-items:center; padding:2px 6px 8px; color:var(--vgd-muted); font-size:13px; } #activity { flex:1; } #clock { font-variant-numeric:tabular-nums; }
   body.running #doing { display:flex; }
-  footer { padding:10px 12px 12px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); }
-  textarea { width:100%; min-height:62px; max-height:220px; resize:vertical; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:8px; background:var(--vgd-surface); }
-  footer .row { margin-top:8px; align-items:center; } footer .gap { flex:1; } footer select { min-width:0; }
-  select { font:inherit; color:inherit; padding:4px 6px; border:1px solid var(--vgd-border); border-radius:6px; background:var(--vgd-surface); }
-  #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:46px; border-radius:5px; }
-  #usage, #mode-note, #limits { margin-top:7px; font-size:12px; color:var(--vgd-muted); } #mode-note.risky { color:var(--vgd-danger); }
-  #limits summary { cursor:pointer; } #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
+  #doing::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } @keyframes beat { 50% { opacity:.25; } } @media (prefers-reduced-motion:reduce) { #doing::before { animation:none; } }
+  #composer { padding:10px 10px 8px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:18px; box-shadow:0 2px 12px rgba(0,0,0,.07); }
+  #composer:focus-within { border-color:var(--vgd-accent); }
+  textarea { width:100%; max-height:220px; resize:none; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
+  #text { display:block; min-height:44px; padding:2px 6px; border:0; background:none; font-size:14px; line-height:1.5; outline:none; }
+  #composer .row { align-items:center; gap:4px; margin-top:4px; } .gap { flex:1; }
+  #send, #stop { border-radius:50%; } #send { background:var(--vgd-accent); color:var(--vgd-on-accent); } #send:hover:not(:disabled) { background:var(--vgd-accent-strong); color:var(--vgd-on-accent); }
+  #stop { background:var(--vgd-text); color:var(--vgd-bg); } #stop:hover { background:var(--vgd-muted); color:var(--vgd-bg); } #stop svg { fill:currentColor; stroke:none; }
+  .picks { display:flex; align-items:center; gap:4px; padding:5px 2px 0; }
+  .pick { display:flex; align-items:center; gap:5px; min-width:0; padding:4px 8px; font-size:12px; color:var(--vgd-muted); border-color:transparent; background:none; } .pick:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
+  .pick span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pick::after { content:""; flex:none; width:5px; height:5px; margin-top:-3px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); } #model { color:var(--vgd-text); font-weight:600; } #mode.risky { color:var(--vgd-danger); }
+  #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:54px; border-radius:7px; }
+  #mode-note { padding:4px 10px 0; font-size:12px; color:var(--vgd-danger); }
+  #limits { padding:4px 10px 0; font-size:12px; color:var(--vgd-muted); } #limits summary { cursor:pointer; display:flex; gap:6px; align-items:center; justify-content:center; list-style:none; } #limits summary::-webkit-details-marker { display:none; }
+  #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
+  #ring { width:14px; height:14px; flex:none; transform:rotate(-90deg); fill:none; stroke-width:3; } #ring .all { stroke:var(--vgd-border); } #ring .used { stroke:var(--vgd-accent); } #limits.high #ring .used { stroke:var(--vgd-danger); }
   .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
   #limits.high .limit.high i span { background:var(--vgd-danger); }
-  #elsewhere { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #elsewhere span { flex:1; overflow-wrap:anywhere; }
-  #long { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #long span { flex:1; }
-  .talk { position:relative; } .talk textarea { display:block; padding-right:42px; }
-  .mic { position:absolute; top:6px; right:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; } .mic svg { width:16px; height:16px; }
-  #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:8px; } #voice p { margin:0 0 8px; color:inherit; }
+  #elsewhere, #long { display:flex; gap:8px; align-items:center; padding:8px 12px; margin-bottom:8px; font-size:12px; background:var(--vgd-tint); border-radius:12px; } #elsewhere span, #long span { flex:1; overflow-wrap:anywhere; }
+  .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
+  #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; }
+
+  #menu { position:fixed; z-index:5; width:290px; max-width:calc(100vw - 16px); overflow-y:auto; padding:6px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
+  #menu button { display:block; width:100%; text-align:left; border-color:transparent; background:none; padding:7px 28px 7px 10px; position:relative; } #menu button:hover, #menu button:focus-visible { background:var(--vgd-elevated); border-color:transparent; outline:none; }
+  #menu small { display:block; color:var(--vgd-muted); font-size:11.5px; line-height:1.4; overflow-wrap:anywhere; } #menu [aria-checked=true]::after { content:"✓"; position:absolute; right:10px; top:7px; color:var(--vgd-accent-strong); font-weight:700; }
+  #menu .group { font-weight:700; } #menu .group::after { content:"›"; position:absolute; right:12px; top:6px; color:var(--vgd-muted); } #menu .group[aria-expanded=true]::after { transform:rotate(90deg); }
+  #menu p { margin:6px 10px; font-size:11.5px; color:var(--vgd-muted); } #menu hr { border:0; border-top:1px solid var(--vgd-border); margin:6px 0; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body class="vgd-ui">
+<div class="vgd-split">
+<aside class="vgd-drawer" id="drawer" aria-label="Đoạn chat và cài đặt"><div class="vgd-drawer-in" id="drawer-in" hidden>
+  <div class="drawer-top"><strong>Claude Chat</strong><button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button></div>
+  <button class="item" id="drawer-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg>Chat mới</button>
+  <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
+  <div class="drawer-title" id="old-title">Đoạn chat cũ của file này</div>
+  <div id="old-list"></div>
+</div></aside>
+<div class="vgd-split-main" id="main">
 <header>
+  <button class="icon" id="drawer-open" aria-label="Đoạn chat cũ và kỹ năng" title="Đoạn chat cũ, kỹ năng, sáng tối" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div><span id="file"></span><button id="folder" title="Đổi thư mục làm việc"></button></div>
-  <button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button>
-  <button id="pins-open" aria-expanded="false" title="Ghim comment lên model để bot sửa đúng chỗ">Comment</button>
-  <button id="skills-open" aria-expanded="false">Kỹ năng</button>
-  <button id="new" title="Cất đoạn chat này và mở đoạn mới">Chat mới</button>
+  <button class="icon" id="pins-open" aria-expanded="false" title="Comment: ghim lên model để bot sửa đúng chỗ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-8l-4 4v-4H5z"/></svg><span class="badge" id="pins-count" hidden></span></button>
+  <button class="icon" id="new" aria-label="Chat mới" title="Chat mới (đoạn này được cất lại)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg></button>
 </header>
 <section id="pins" aria-label="Comment trên model" hidden>
-  <div id="pin-draft" hidden><strong></strong><div class="talk"><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea><button class="mic" type="button" data-for="pin-text"></button></div>
+  <div id="pin-draft" hidden><strong></strong><div class="talk"><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea><button class="icon mic" type="button" data-for="pin-text"></button></div>
     <div class="row"><button class="main" id="pin-save">Lưu comment</button><button id="pin-cancel">Bỏ</button></div></div>
   <div class="row"><button id="pin-tool"></button></div>
   <p id="pin-note"></p>
@@ -97,24 +144,33 @@
     <div id="skill-list"></div>
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
+  <section id="welcome" hidden><h1>Hôm nay làm gì với model này?</h1><p>Nhắn việc cần làm, hoặc bấm một gợi ý rồi sửa lại.</p><div id="ideas"></div></section>
   <div id="messages" class="vgd-selectable"></div>
   <section id="undo" hidden><div class="row"><button id="undo-go" title="Lùi hết phần bot sửa trong lượt vừa rồi">Hoàn tác cả lượt</button><button id="backup-open" title="Mở thư mục chứa các bản .skp chép trước khi bot sửa">Mở bản sao lưu</button></div></section>
   <section id="plan" hidden><strong>Kế hoạch đã xong. Làm luôn chứ?</strong><div class="row"><button class="main" data-mode="acceptEdits">Làm, tự sửa (Accept edits)</button><button data-mode="default">Làm, hỏi từng bước (Manual)</button><button id="plan-more">Sửa tiếp kế hoạch</button></div></section>
-  <section id="old" hidden><strong>Đoạn chat cũ của file này</strong><div id="old-list"></div></section>
 </main>
-<div id="doing"><span id="activity" role="status"></span><span id="clock" title="Thời gian bot làm lượt này, không tính lúc chờ anh/chị bấm"></span></div>
-<div id="elsewhere" role="status" hidden><span></span><button id="elsewhere-stop">Dừng</button></div>
-<div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
 <footer>
-  <div id="images"></div>
-  <div class="talk"><textarea id="text" placeholder="Nhắn yêu cầu, dán ảnh bằng Ctrl+V. Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea><button class="mic" type="button" data-for="text"></button></div>
+  <button class="icon" id="down" aria-label="Xuống cuối đoạn chat" title="Xuống cuối" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12.5l6 6 6-6"/></svg></button>
+  <div id="doing"><span id="activity" role="status"></span><span id="clock" title="Thời gian bot làm lượt này, không tính lúc chờ anh/chị bấm"></span></div>
+  <div id="elsewhere" role="status" hidden><span></span><button id="elsewhere-stop">Dừng</button></div>
+  <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
+  <div id="composer">
+    <div id="images"></div>
+    <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán ảnh bằng Ctrl+V" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
+    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm ảnh, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="gap"></span>
+      <button class="icon mic" type="button" data-for="text"></button>
+      <button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button><button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button></div>
+    <input type="file" id="pick-image" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+  </div>
   <div id="voice" role="status" hidden><p></p><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
-  <div class="row"><select id="mode" aria-label="Cấp độ quyền" title="Cấp độ quyền (Ctrl+Shift+M)"></select><select id="model" aria-label="Model" title="Model"></select><span class="gap"></span><button id="stop" hidden>Dừng</button><button class="main" id="send">Gửi</button></div>
-  <div id="mode-note"></div>
-  <div id="usage" hidden></div>
-  <details id="limits"><summary></summary><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
+  <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button><span class="gap"></span><button class="pick" id="model" aria-haspopup="menu"><span></span></button></div>
+  <div id="mode-note" hidden></div>
+  <details id="limits"><summary title="Bấm để xem chi tiết"><svg id="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="all" cx="10" cy="10" r="8"/><circle class="used" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="0 100"/></svg><span></span></summary><div id="usage" hidden></div><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
     <div class="row"><button id="limits-read">Cập nhật</button><button id="limits-page">Mở trang hạn mức</button></div></details>
 </footer>
+</div>
+</div>
+<div id="menu" role="menu" hidden></div>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null;
@@ -170,7 +226,7 @@ function markdown(text) {
         if (list !== kind) { close(); html += `<${kind}>`; list = kind; }
         // Giữ đúng số bot viết, kể cả khi có dòng khác chen giữa danh sách
         html += (item[2] ? `<li value="${item[2]}">` : '<li>') + inline(item[3]) + '</li>';
-      } else if (line.trim()) { close(); html += '<p>' + inline(line.replace(/^#+\s*/, '')) + '</p>'; }
+      } else if (line.trim()) { close(); html += (/^#+\s/.test(line) ? '<p class="h">' : '<p>') + inline(line.replace(/^#+\s*/, '')) + '</p>'; }
     }
     close();
     return html;
@@ -184,10 +240,63 @@ const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').cli
 function addMessage(role, text) {
   const follow = role === 'user' || atBottom(), el = document.createElement('div');
   el.className = 'msg ' + role;
-  if (role === 'assistant') el.innerHTML = markdown(text); else el.textContent = text;
+  if (role === 'steps') el.appendChild(stepList(text));
+  else if (role === 'assistant') el.innerHTML = markdown(text); else el.textContent = text;
+  $('welcome').hidden = true;
   $('messages').appendChild(el);
   if (follow) toBottom();
   return el;
+}
+
+// Các việc bot đã làm, thu gọn thành một dòng, bấm mới xổ ra
+function stepList(text) {
+  const box = document.createElement('details'), summary = document.createElement('summary'), list = document.createElement('ul'), steps = [];
+  text.split('\n').forEach(line => {
+    const name = line.replace(/^Đang (.)/, (_, c) => c.toUpperCase()), last = steps[steps.length - 1];
+    if (last && last.name === name) last.times += 1; else steps.push({ name, times: 1 });
+  });
+  box.className = 'steps';
+  summary.textContent = steps.length === 1 ? stepName(steps[0]) : `Đã làm ${text.split('\n').length} bước`;
+  steps.forEach(s => { const li = document.createElement('li'); li.textContent = stepName(s); list.appendChild(li); });
+  box.append(summary, list);
+  return box;
+}
+const stepName = s => s.name + (s.times > 1 ? ` (${s.times} lần)` : '');
+
+// Dòng nhỏ dưới câu trả lời cuối của lượt: model nào, làm bao lâu, bao nhiêu token
+function signLast(by) {
+  const all = [...$('messages').children], from = all.map(m => m.classList.contains('user')).lastIndexOf(true);
+  const last = all.slice(from + 1).filter(m => /\b(assistant|steps)\b/.test(m.className)).pop();
+  if (!last || (last.nextSibling && last.nextSibling.className === 'by')) return;
+  const follow = atBottom(), el = document.createElement('div'), name = document.createElement('b'), rest = document.createElement('span'), [who, why] = whichModel(by);
+  el.className = 'by'; el.title = why;
+  name.textContent = who;
+  rest.textContent = [by.work !== undefined && duration(by.work), by.new !== undefined && `gửi ${count(by.new + (by.cached || 0))}, trả lời ${count(by.out || 0)}`].filter(Boolean).map(t => ' · ' + t).join('');
+  const copy = document.createElement('button');
+  copy.className = 'icon'; copy.title = 'Chép câu trả lời'; copy.setAttribute('aria-label', copy.title);
+  copy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 5H7a2 2 0 0 0-2 2v9"/></svg>';
+  copy.onclick = () => copyText(last.innerText);
+  const text = document.createElement('div'); text.append(name, rest);
+  el.append(copy, text);
+  last.after(el);
+  if (follow) toBottom();
+}
+
+// Hãng báo model đã trả lời thì hiện đúng model đó; không báo thì nói là model đã chọn
+function whichModel(by) {
+  const ids = by.ids.length ? ` (${by.ids.join(', ')})` : '', asked = (by.asked || '').replace(' (1M)', '');
+  if (by.answered.length) {
+    const who = by.answered.join(', ');
+    return [who + (asked && !by.answered.includes(asked) ? ` (đã chọn ${asked})` : ''), `${by.engine} báo về: model đã trả lời là ${who}${ids}.`];
+  }
+  if (!by.asked) return [`${by.engine}, chưa rõ model`, `${by.engine} không báo model đã trả lời, và plugin chưa hỏi được danh sách model.`];
+  return ['Đã chọn ' + by.asked, by.reports ? `Lượt này dừng trước khi ${by.engine} báo model.` : `${by.engine} không báo lại model đã trả lời. Đây là model plugin đã yêu cầu${ids}${by.engine === 'ChatGPT' ? '; máy chủ đổi sang model khác thì có báo' : ''}.`];
+}
+
+function copyText(text) {
+  const box = document.createElement('textarea');
+  box.value = text; document.body.appendChild(box); box.select();
+  document.execCommand('copy'); box.remove();
 }
 
 function dropLive() { if (live) live.remove(); live = null; liveText = ''; }
@@ -195,7 +304,9 @@ function dropLive() { if (live) live.remove(); live = null; liveText = ''; }
 function setRunning(value) {
   running = value;
   document.body.classList.toggle('running', value);
+  if (value) closeMenu();
   $('stop').hidden = !value;
+  $('send').hidden = value;
   $('send').disabled = value || busyElsewhere;
   $('mode').disabled = value;
   $('model').disabled = value || settingUp;
@@ -280,26 +391,106 @@ function showSetup(e) {
   $('log').scrollTop = 0;
 }
 
-function showModels(groups, chosen) {
-  $('model').textContent = '';
-  groups.forEach(g => {
-    const group = document.createElement('optgroup');
-    group.label = g.label;
-    g.models.forEach(([value, name]) => group.appendChild(new Option(name, value)));
-    $('model').appendChild(group);
+// ---- bảng chọn bật lên từ một nút, dùng chung cho cấp độ quyền, model và nút +
+let menuFrom = null;
+
+// items: { label, note, checked, run } hoặc { text } là dòng ghi chú; group, open cho dòng tên hãng
+function openMenu(button, items) {
+  const menu = $('menu'), again = menuFrom === button;
+  menu.textContent = '';
+  items.forEach(item => {
+    if (item.text) { const p = document.createElement('p'); p.textContent = item.text; return menu.appendChild(p); }
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', item.checked === undefined ? 'menuitem' : 'menuitemradio');
+    b.textContent = item.label;
+    if (item.note) { const note = document.createElement('small'); note.textContent = item.note; b.appendChild(note); }
+    if (item.checked !== undefined) b.setAttribute('aria-checked', item.checked);
+    if (item.group) { b.className = 'group'; b.setAttribute('aria-expanded', item.open); }
+    b.onclick = () => { if (!item.group) closeMenu(); item.run(); };
+    menu.appendChild(b);
   });
-  $('model').value = chosen;
+  menu.hidden = false;
+  menuFrom = button;
+  button.setAttribute('aria-expanded', true);
+  const at = button.getBoundingClientRect();
+  menu.style.bottom = innerHeight - at.top + 6 + 'px';
+  menu.style.maxHeight = at.top - 14 + 'px';
+  menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+  if (!again) (menu.querySelector('[aria-checked=true]') || menu.querySelector('button')).focus();
 }
 
+function closeMenu(back) {
+  if (!menuFrom) return;
+  $('menu').hidden = true;
+  menuFrom.setAttribute('aria-expanded', false);
+  if (back) menuFrom.focus();
+  menuFrom = null;
+}
+
+const toggleMenu = (button, build) => { if (menuFrom === button) closeMenu(true); else { closeMenu(); build(); } };
+document.addEventListener('mousedown', e => { if (menuFrom && !$('menu').contains(e.target) && !menuFrom.contains(e.target)) closeMenu(); });
+$('menu').addEventListener('keydown', e => {
+  const all = [...$('menu').querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  const next = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all[all.length - 1], Home: all[0], End: all[all.length - 1] }[e.key];
+  if (next) { e.preventDefault(); next.focus(); }
+  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(true); }
+});
+
+// ---- model. Mỗi model là [giá trị, tên, mã thật]; mã trống nghĩa là chưa hỏi được công cụ của hãng
+let modelData = { groups: [], value: '' }, openGroup = null;
+const isDefault = m => m[0].endsWith(':');
+
+function showModels(e) {
+  modelData = e;
+  const group = e.groups.find(g => g.models.some(m => m[0] === e.value)), chosen = group && group.models.find(m => m[0] === e.value);
+  if (!chosen) return;
+  $('model').firstElementChild.textContent = chosen[2] ? chosen[1] : `${group.label} ${chosen[1].replace(group.label, '').trim().toLowerCase()}`;
+  $('model').title = chosen[2] ? `Model sẽ dùng: ${chosen[2]}` : e.busy ? 'Đang hỏi tên đầy đủ của model…' : 'Chưa hỏi được tên đầy đủ của model';
+  if (menuFrom === $('model')) modelMenu();
+}
+
+function modelMenu() {
+  if (menuFrom !== $('model')) openGroup = modelData.value.split(':')[0];
+  const items = [];
+  modelData.groups.forEach(g => {
+    const open = g.id === openGroup;
+    items.push({ label: g.label, group: true, open, run: () => { openGroup = open ? null : g.id; modelMenu(); [...$('menu').querySelectorAll('.group')][modelData.groups.indexOf(g)].focus(); } });
+    if (!open) return;
+    g.models.forEach(m => items.push({
+      label: isDefault(m) ? 'Mặc định' : m[1], checked: m[0] === modelData.value,
+      note: isDefault(m) && m[2] ? `Hiện là ${m[1]} (${m[2]})` : m[2] || 'Chưa biết là bản nào',
+      run: () => sketchup.pick_model(m[0])
+    }));
+    items.push({ text: g.reports ? 'Tên model đã trả lời do Claude Code báo về, ghi dưới mỗi câu trả lời.'
+      : g.id === 'openai' ? 'ChatGPT không báo lại model đã trả lời. Dưới câu trả lời là model đã chọn; máy chủ tự đổi model khác thì có báo.' : `${g.label} không báo lại model đã trả lời. Dưới câu trả lời là model đã chọn.` });
+    if (g.id === modelData.value.split(':')[0]) items.push({ label: modelData.busy ? 'Đang hỏi danh sách…' : 'Cập nhật danh sách model', run: () => sketchup.read_models() });
+  });
+  openMenu($('model'), items);
+}
+
+let modeData = { modes: [], value: '' };
 function showMode(e) {
-  $('mode').textContent = '';
-  e.modes.forEach(([id, name, about]) => { const o = new Option(name, id); o.title = about; $('mode').appendChild(o); });
-  $('mode').value = e.value;
-  $('mode-note').textContent = e.modes.find(m => m[0] === e.value)[2] + ' Xoá file, lưu đè thì luôn hỏi, trừ khi anh/chị nhắn rõ tên file.';
-  $('mode-note').classList.toggle('risky', e.value === 'bypassPermissions');
+  modeData = e;
+  const mode = e.modes.find(m => m[0] === e.value), risky = e.value === 'bypassPermissions';
+  $('mode').firstElementChild.textContent = mode[1];
+  $('mode').classList.toggle('risky', risky);
+  $('mode-note').hidden = !risky;
+  $('mode-note').textContent = risky ? mode[2] : '';
   const shown = !$('plan').hidden;
   $('plan').hidden = !e.planned;
   if (e.planned && !shown) toBottom();
+}
+
+function modeMenu() {
+  openMenu($('mode'), [...modeData.modes.map(([id, name, about]) => ({ label: name, note: about, checked: id === modeData.value, run: () => sketchup.pick_mode(id) })),
+    { text: 'Cấp nào thì xoá file, lưu đè cũng hỏi, trừ khi anh/chị nhắn rõ tên file.' }]);
+}
+
+function addMenu() {
+  openMenu($('add'), [
+    { label: 'Thêm ảnh từ máy', run: () => $('pick-image').click() },
+    { label: 'Đặt comment lên model', note: 'Bấm vào món cần sửa rồi ghi', run: () => openPins(true) },
+    { label: 'Kỹ năng', note: 'Dạy Claude cách làm một loại việc', run: () => openSkills(true) }]);
 }
 
 function showSkills(e) {
@@ -315,23 +506,47 @@ function showSkills(e) {
   });
 }
 
-// Chỉ hiện khi đoạn đang mở còn trống, nên mở lại đoạn cũ không che mất đoạn nào
+// Mở lại đoạn cũ thì đoạn đang hiện được cất vào danh sách này
 function showOld(list) {
-  $('old').hidden = !list.length;
+  $('old-title').textContent = list.length ? 'Đoạn chat cũ của file này' : 'File này chưa có đoạn chat cũ';
   $('old-list').textContent = '';
   list.forEach((chat, i) => {
-    const row = document.createElement('div'), text = document.createElement('span');
-    row.className = 'row';
-    text.innerHTML = `${escapeHtml(chat.title)}<small>${escapeHtml(chat.at)}</small>`;
-    row.appendChild(text);
-    [['Mở lại', 'open_old'], ['Xoá hẳn', 'delete_old']].forEach(([label, action]) => {
-      const b = document.createElement('button');
-      b.textContent = label; b.onclick = () => sketchup[action](i);
-      row.appendChild(b);
-    });
+    const row = document.createElement('div'), open = document.createElement('button'), remove = document.createElement('button');
+    row.className = 'old'; open.className = 'item'; remove.className = 'remove';
+    open.innerHTML = `<span>${escapeHtml(chat.title)}</span><small>${escapeHtml(chat.at)}</small>`;
+    open.title = chat.title;
+    open.onclick = () => { openDrawer(false); sketchup.open_old(i); };
+    remove.textContent = 'Xoá';
+    // Xoá là mất hẳn nên phải bấm hai lần
+    remove.onclick = () => { if (remove.classList.contains('sure')) return sketchup.delete_old(i); remove.classList.add('sure'); remove.textContent = 'Xoá hẳn?'; };
+    remove.onblur = () => { remove.classList.remove('sure'); remove.textContent = 'Xoá'; };
+    row.append(open, remove);
     $('old-list').appendChild(row);
   });
 }
+
+// Mở: hiện nội dung, chờ hai khung hình rồi trượt ra. Đóng: trượt vào xong mới ẩn, để phím Tab không đi vào ngăn đang đóng
+let drawerTimer = null;
+function openDrawer(open) {
+  clearTimeout(drawerTimer);
+  $('drawer-open').setAttribute('aria-expanded', open);
+  if (open) {
+    $('drawer-in').hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if ($('drawer-open').getAttribute('aria-expanded') === 'true') $('drawer').classList.add('open'); }));
+  } else {
+    $('drawer').classList.remove('open');
+    drawerTimer = setTimeout(() => { $('drawer-in').hidden = true; }, 220);
+  }
+}
+const drawerShown = () => $('drawer-open').getAttribute('aria-expanded') === 'true';
+
+const IDEAS = ['Vẽ tủ 1200 x 600 x 2200, chia 3 đợt', 'Đo và kiểm mấy khối đang chọn', 'Làm theo comment trên model'];
+IDEAS.forEach(text => {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = () => { $('text').value = text; grow(); keepDraft(); $('text').focus(); };
+  $('ideas').appendChild(b);
+});
 
 function showFile(e) {
   $('file').textContent = e.file;
@@ -355,7 +570,9 @@ function openPins(open) {
 function showPins(e) {
   pinData = e;
   const waiting = e.list.filter(p => !p.done).length, typing = !$('pin-draft').hidden;
-  $('pins-open').textContent = 'Comment' + (waiting ? ` (${waiting})` : '');
+  $('pins-count').hidden = !waiting;
+  $('pins-count').textContent = waiting;
+  $('pins-open').setAttribute('aria-label', 'Comment' + (waiting ? `, ${waiting} chưa xong` : ''));
   $('pin-tool').textContent = e.tool ? 'Thôi đặt comment' : 'Đặt comment';
   $('pin-draft').hidden = !e.draft;
   if (e.draft) {
@@ -430,6 +647,8 @@ const count = n => n < 1000 ? String(n) : (n / 1000).toFixed(n < 100000 ? 1 : 0)
 
 function showUsage(e) {
   const u = e.value, context = (u && u.context) || 0;
+  chatLength = context;
+  showSummary();
   $('usage').hidden = !u;
   if (u) {
     const parts = ['gửi ' + count(u.new || 0)];
@@ -454,18 +673,28 @@ function clockTime(seconds) {
   return d.toDateString() === new Date().toDateString() ? time : `${time} ngày ${d.getDate()}/${d.getMonth() + 1}`;
 }
 
+// Dòng nhỏ cuối khung: đoạn chat dài bao nhiêu, hạn mức đã dùng bao nhiêu
+let chatLength = 0, limitWindows = [], limitData = {};
+function showSummary() {
+  const parts = limitWindows.map(w => `${limitName(w.minutes)} ${w.used}%`), top = Math.max(0, ...limitWindows.map(w => w.used));
+  if (!parts.length) parts.push(`Hạn mức ${limitData.name || ''}: ` + (limitData.busy ? 'đang hỏi…' : limitData.text ? 'bấm để xem' : 'chưa có số'));
+  if (chatLength) parts.unshift(`Chat ${count(chatLength)} token`);
+  $('limits').querySelector('summary span').textContent = parts.join(' · ');
+  $('ring').lastElementChild.setAttribute('stroke-dasharray', `${Math.min(100, top)} 100`);
+}
+
 function showLimits(e) {
   const now = Date.now() / 1000, all = e.windows || [];
   // Qua giờ mở lại rồi thì số cũ hết đúng
   const list = all.filter(w => !w.resets || w.resets > now);
-  const line = w => `${limitName(w.minutes)} ${w.used}%${w.resets ? ` (mở lại ${clockTime(w.resets)})` : ''}`;
   $('limits').classList.toggle('high', list.some(w => w.used >= HIGH));
-  $('limits').querySelector('summary').textContent = `Hạn mức ${e.name}: ` + (e.busy ? 'đang hỏi…' : list.length ? 'đã dùng ' + list.map(line).join(', ') : e.text ? 'bấm để xem' : 'chưa có số');
+  limitWindows = list; limitData = e;
+  showSummary();
   $('limits-bars').textContent = '';
   list.forEach(w => {
     const row = document.createElement('div'), name = document.createElement('b'), bar = document.createElement('i'), fill = document.createElement('span'), used = document.createElement('span');
     row.className = 'limit' + (w.used >= HIGH ? ' high' : '');
-    name.textContent = limitName(w.minutes); fill.style.width = Math.min(100, w.used) + '%'; used.textContent = w.used + '%';
+    name.textContent = limitName(w.minutes); fill.style.width = Math.min(100, w.used) + '%'; used.textContent = `${w.used}%${w.resets ? `, mở lại ${clockTime(w.resets)}` : ''}`;
     bar.appendChild(fill); row.append(name, bar, used); $('limits-bars').appendChild(row);
   });
   $('limits-text').hidden = !e.text;
@@ -478,20 +707,19 @@ function showLimits(e) {
 }
 
 const handlers = {
-  skills: showSkills, setup: showSetup, mode: showMode,
+  skills: showSkills, setup: showSetup, mode: showMode, models: showModels, by: e => signLast(e.value),
   state(e) {
     changeTab(e);
     showFile(e);
     pinEditing = null;
-    showModels(e.models, e.model);
     $('messages').textContent = '';
     dropLive();
-    e.log.forEach(m => addMessage(m.role, m.text));
-    if (!e.log.length) addMessage('note', 'Nhắn việc cần làm với model đang mở. Ví dụ: "vẽ tủ 1200 x 600 x 2200, chia 3 đợt".');
-    showOld(e.log.length ? [] : e.old);
+    e.log.forEach(m => { addMessage(m.role, m.text); if (m.by) signLast(m.by); });
+    $('welcome').hidden = !!e.log.length;
+    showOld(e.old);
     setRunning(e.running);
     toBottom();
-    if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; spoken = !!e.draft.spoken; showImages(); }
+    if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; spoken = !!e.draft.spoken; showImages(); grow(); }
   },
   undo(e) {
     const follow = atBottom();
@@ -501,7 +729,7 @@ const handlers = {
     if (follow) toBottom();
   },
   file: showFile,
-  message(e) { dropLive(); showOld([]); addMessage(e.role, e.text); },
+  message(e) { dropLive(); addMessage(e.role, e.text); },
   delta(e) {
     const follow = atBottom();
     liveText += e.text;
@@ -527,6 +755,20 @@ function showImages() {
   });
 }
 
+// Ô nhắn cao dần theo chữ
+function grow() {
+  $('text').style.height = 'auto';
+  $('text').style.height = $('text').scrollHeight + 'px';
+}
+
+function addImages(files) {
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = () => { images.push(reader.result); showImages(); keepDraft(); };
+    reader.readAsDataURL(file);
+  });
+}
+
 // Giữ tin đang soạn ở phía SketchUp, để đóng khung rồi mở lại không mất
 function keepDraft() {
   clearTimeout(draftTimer);
@@ -543,7 +785,7 @@ function saveDraft() {
 function changeTab(e) {
   if (tabId !== null && e.tab !== tabId) {
     if (draftTimer) saveDraft();
-    $('text').value = ''; images = []; showImages();
+    $('text').value = ''; images = []; showImages(); grow();
     spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
     $('voice').hidden = true;
   }
@@ -573,7 +815,7 @@ function send() {
   draftTimer = null;
   $('elsewhere').hidden = true;
   sketchup.send(text, images, isSpoken(), tabId);
-  $('text').value = ''; images = []; showImages();
+  $('text').value = ''; images = []; showImages(); grow();
   afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
   $('voice').hidden = true;
 }
@@ -628,7 +870,7 @@ const VOICE_TEXT = {
 
 function showVoice(e) {
   const known = LANGUAGE_TIPS[e.language], speaking = e.state === 'on' || e.state === 'manual';
-  $(voiceBox).parentElement.after($('voice'));
+  (voiceBox === 'text' ? $('composer') : $(voiceBox).parentElement).after($('voice'));
   $('voice').firstElementChild.textContent = VOICE_TEXT[e.state] + (speaking ? (known === undefined ? ' Muốn nói tiếng Việt thì bấm Win + phím cách, chọn Tiếng Việt.' : known) : '');
   $('voice-go').hidden = e.state !== 'ask';
   $('voice-close').textContent = e.state === 'ask' ? 'Thôi' : 'Ẩn';
@@ -636,7 +878,7 @@ function showVoice(e) {
 }
 
 document.querySelectorAll('.mic').forEach(b => {
-  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   b.title = 'Nhập bằng giọng nói của Windows (Win + H). Âm thanh gửi tới Microsoft';
   b.setAttribute('aria-label', 'Nhập bằng giọng nói');
   b.onclick = () => talk(b.dataset.for);
@@ -652,21 +894,24 @@ $('text').addEventListener('keydown', e => {
   // Enter không có mã phím là do bảng micro gõ hộ: không tự gửi
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) send(); }
 });
-$('text').addEventListener('input', keepDraft);
+$('text').addEventListener('input', () => { grow(); keepDraft(); });
 $('text').addEventListener('paste', e => {
-  [...e.clipboardData.items].filter(i => i.type.startsWith('image/')).forEach(i => {
-    e.preventDefault();
-    const reader = new FileReader();
-    reader.onload = () => { images.push(reader.result); showImages(); keepDraft(); };
-    reader.readAsDataURL(i.getAsFile());
-  });
+  const files = [...e.clipboardData.items].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile());
+  if (files.length) { e.preventDefault(); addImages(files); }
 });
+$('pick-image').onchange = () => { addImages([...$('pick-image').files]); $('pick-image').value = ''; };
 $('send').onclick = send;
 $('stop').onclick = $('elsewhere-stop').onclick = () => sketchup.stop();
 $('new').onclick = () => sketchup.new_chat();
+$('drawer-new').onclick = () => { openDrawer(false); sketchup.new_chat(); };
+$('drawer-open').onclick = e => { e.stopPropagation(); openDrawer(!drawerShown()); };
+$('main').addEventListener('click', () => { if (drawerShown()) openDrawer(false); });
+$('down').onclick = toBottom;
+$('log').addEventListener('scroll', () => { $('down').hidden = atBottom(); });
+$('add').onclick = () => toggleMenu($('add'), addMenu);
 $('long-close').onclick = () => { nextReminder = +$('long').dataset.context + LONG_STEP; $('long').hidden = true; };
 $('folder').onclick = () => sketchup.pick_folder();
-$('skills-open').onclick = () => openSkills($('skills').hidden);
+$('skills-open').onclick = () => { openDrawer(false); openSkills($('skills').hidden); };
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
 $('undo-go').onclick = () => sketchup.undo_turn();
@@ -681,13 +926,14 @@ $('pin-cancel').onclick = () => sketchup.pin_cancel();
 $('pin-text').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) savePin(); }
 });
-$('mode').onchange = () => sketchup.pick_mode($('mode').value);
+$('mode').onclick = () => toggleMenu($('mode'), modeMenu);
 $('plan').querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { $('plan').hidden = true; sketchup.go(b.dataset.mode); }; });
 $('plan-more').onclick = () => { $('plan').hidden = true; $('text').focus(); };
 document.addEventListener('keydown', e => {
-  if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') { e.preventDefault(); $('mode').focus(); }
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') { e.preventDefault(); if (!$('mode').disabled) toggleMenu($('mode'), modeMenu); }
+  if (e.key === 'Escape' && drawerShown()) { openDrawer(false); $('drawer-open').focus(); }
 });
-$('model').onchange = () => sketchup.pick_model($('model').value);
+$('model').onclick = () => toggleMenu($('model'), modelMenu);
 $('setup-go').onclick = () => sketchup[$('setup-go').dataset.action]();
 $('setup-cancel').onclick = () => sketchup.cancel_setup();
 VGDTheme.start({ key: 'vgd.claude_chat.theme', button: $('theme') });

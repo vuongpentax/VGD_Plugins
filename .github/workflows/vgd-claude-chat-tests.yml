@@ -70,7 +70,16 @@ jobs:
       - name: Test giao diện VGD Claude Chat
         env:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+          VGD_SHOTS: ${{ runner.temp }}/anh
         run: node plugins/VGD_Claude_Chat/dev/test_ui.cjs
+      - name: Ảnh giao diện để xem lại
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: anh-giao-dien
+          path: ${{ runner.temp }}/anh
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Test khóa chuột phải và khóa bôi chữ (theme chung)
         if: ${{ !cancelled() }}
         env:

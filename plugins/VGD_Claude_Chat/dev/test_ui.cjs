@@ -32,9 +32,13 @@ const check = (name, ok, detail) => {
   const css = (selector, name) => page.evaluate(([s, n]) => getComputedStyle(document.querySelector(s))[n], [selector, name]);
 
   check('mở trang thì báo ready', (await lastCall('ready')) !== null);
-  await receive({ type: 'state', tab: 't1', file: 'tu.skp', folder: 'C:/duan', model: 'claude:', running: false,
+  // Chụp ảnh giao diện để xem lại, chỉ khi có đặt VGD_SHOTS
+  const shot = async name => { if (process.env.VGD_SHOTS) { fs.mkdirSync(process.env.VGD_SHOTS, { recursive: true }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, name + '.png') }); } };
+  const pick = async (button, label) => { await page.click(button); await page.click(`#menu button:has-text("${label}")`); };
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('main').getBoundingClientRect().left === 0);
+  await receive({ type: 'state', tab: 't1', file: 'tu.skp', folder: 'C:/duan', running: false,
     log: Array.from({ length: 60 }, (_, i) => ({ role: 'assistant', text: 'Dòng ' + i })),
-    old: [], models: [{ label: 'Claude', models: [['claude:', 'Mặc định']] }] });
+    old: [] });
 
   // ---- theme chung và chuẩn điều khiển
   check('thân trang dùng vgd-ui', await page.evaluate(() => document.body.classList.contains('vgd-ui')));
@@ -42,6 +46,15 @@ const check = (name, ok, detail) => {
     const log = document.getElementById('log');
     return log.scrollHeight > log.clientHeight && log.offsetWidth === log.clientWidth;
   }));
+  const drawerWidth = () => page.evaluate(() => document.getElementById('drawer').getBoundingClientRect().width);
+  check('ngăn bên trái đóng sẵn, phím Tab không đi vào được', (await drawerWidth()) === 0 && !(await page.isVisible('#theme')));
+  const wide = await page.evaluate(() => document.getElementById('main').getBoundingClientRect().width);
+  await page.click('#drawer-open');
+  await page.waitForTimeout(90);
+  const half = await drawerWidth();
+  check('ngăn trượt ra từ từ', half > 0 && half < 250, half);
+  await page.waitForTimeout(300);
+  check('ngăn mở thì đẩy khung chat sang phải, không đè, không xếp lại chữ', await page.evaluate(w => { const m = document.getElementById('main').getBoundingClientRect(); return m.left === 250 && m.width === w; }, wide));
   const seen = [];
   for (let i = 0; i < 2; i += 1) {
     await page.click('#theme');
@@ -52,6 +65,9 @@ const check = (name, ok, detail) => {
     check(`theme ${theme}: nhớ lựa chọn theo khóa của plugin`, (await page.evaluate(() => localStorage.getItem('vgd.claude_chat.theme'))) === theme);
   }
   check('nút theme đổi qua lại sáng và tối', seen.slice().sort().join() === 'dark,light', seen);
+  await page.mouse.click(400, 300);
+  await page.waitForTimeout(300);
+  check('bấm vào khung chat thì ngăn đóng lại', (await drawerWidth()) === 0 && await page.isHidden('#theme') && await fits());
 
   // ---- gửi tin nhắn
   await page.fill('#text', 'vẽ tủ');
@@ -82,31 +98,89 @@ const check = (name, ok, detail) => {
   // ---- cấp độ quyền
   const modes = [['default', 'Manual', 'Hỏi trước.'], ['acceptEdits', 'Accept edits', 'Tự sửa.'], ['plan', 'Plan', 'Chỉ xem.'], ['auto', 'Auto', 'Tự làm.'], ['bypassPermissions', 'Bypass permissions', 'Không hỏi.']];
   await receive({ type: 'mode', value: 'acceptEdits', modes, planned: false });
-  check('đủ năm cấp, đúng thứ tự', (await page.locator('#mode option').allTextContents()).join() === modes.map(m => m[1]).join());
-  check('hiện cấp đang dùng và lời giải thích', (await page.inputValue('#mode')) === 'acceptEdits' && (await page.textContent('#mode-note')).startsWith('Tự sửa.'));
-  await page.selectOption('#mode', 'plan');
-  check('chọn cấp khác thì báo cho plugin', JSON.stringify(await lastCall('pick_mode')) === JSON.stringify(['pick_mode', 'plan']));
+  const items = () => page.evaluate(() => [...document.querySelectorAll('#menu button')].map(b => [b.firstChild.textContent, b.lastElementChild && b.lastElementChild.textContent, b.getAttribute('aria-checked')]));
+  check('nút ghi cấp đang dùng', (await page.textContent('#mode')) === 'Accept edits' && !(await page.isVisible('#mode-note')));
+  await page.click('#mode');
+  check('đủ năm cấp, đúng thứ tự, có lời giải thích, đánh dấu cấp đang dùng', JSON.stringify(await items()) === JSON.stringify(modes.map(m => [m[1], m[2], String(m[0] === 'acceptEdits')])), await items());
+  check('nói rõ cấp nào cũng hỏi khi xoá, lưu đè', (await page.textContent('#menu p')).includes('xoá file, lưu đè cũng hỏi'));
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  check('chọn cấp khác bằng phím thì báo cho plugin', JSON.stringify(await lastCall('pick_mode')) === JSON.stringify(['pick_mode', 'plan']) && !(await page.isVisible('#menu')), await lastCall('pick_mode'));
   await receive({ type: 'mode', value: 'bypassPermissions', modes, planned: false });
-  check('Bypass có chữ cảnh báo', await page.evaluate(() => document.getElementById('mode-note').classList.contains('risky')));
+  check('Bypass có chữ cảnh báo luôn hiện', await page.isVisible('#mode-note') && (await page.textContent('#mode-note')) === 'Không hỏi.');
   await page.setViewportSize({ width: 340, height: 640 });
-  check('khung hẹp vẫn đủ ô chọn và nút, không tràn', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('send').getBoundingClientRect().right <= innerWidth));
+  check('khung hẹp vẫn đủ nút, không tràn', await fits() && await page.evaluate(() => ['send', 'model', 'mode'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 20 && r.left >= 0 && r.right <= innerWidth; })));
   await page.setViewportSize({ width: 420, height: 720 });
   await page.keyboard.press('Control+Shift+M');
-  check('Ctrl+Shift+M tới ô chọn cấp', await page.evaluate(() => document.activeElement.id === 'mode'));
+  check('Ctrl+Shift+M mở bảng chọn cấp', await page.isVisible('#menu') && await page.evaluate(() => document.activeElement.getAttribute('aria-checked') === 'true'));
+  await page.keyboard.press('Escape');
+  check('Esc đóng bảng, con trỏ về nút', !(await page.isVisible('#menu')) && await page.evaluate(() => document.activeElement.id === 'mode'));
+
+  // ---- model: tên và số phiên bản lấy từ công cụ của hãng
+  const claude = { id: 'claude', label: 'Claude', listed: true, reports: true, models: [['claude:', 'Opus 5.6', 'claude-opus-5-6'], ['claude:fable', 'Fable 5.2', 'claude-fable-5-2'], ['claude:haiku', 'Haiku 5.5', 'claude-haiku-5-5']] };
+  const gpt = { id: 'openai', label: 'ChatGPT', listed: false, reports: false, models: [['openai:', 'Mặc định', null]] };
+  const models = more => receive({ type: 'models', value: 'claude:', groups: [claude, gpt], busy: false, ready: true, ...more });
+  await models({});
+  check('nút model ghi đúng phiên bản, không ghi "Mặc định"', (await page.textContent('#model')) === 'Opus 5.6' && (await page.getAttribute('#model', 'title')).includes('claude-opus-5-6'));
+  await page.click('#model');
+  check('bảng model: hãng đang dùng mở sẵn, mỗi dòng có mã model thật', JSON.stringify((await items()).slice(1, 4)) === JSON.stringify([['Mặc định', 'Hiện là Opus 5.6 (claude-opus-5-6)', 'true'], ['Fable 5.2', 'claude-fable-5-2', 'false'], ['Haiku 5.5', 'claude-haiku-5-5', 'false']]), await items());
+  await page.click('#menu .group:has-text("ChatGPT")');
+  check('bấm tên hãng khác thì xổ ra, nói rõ khi chưa biết phiên bản và khi hãng không báo lại', (await items()).some(i => i[0] === 'Mặc định' && i[1] === 'Chưa biết là bản nào') && (await page.textContent('#menu p')).startsWith('ChatGPT không báo lại'));
+  await page.click('#menu .group:has-text("Claude")');
+  await page.click('#menu button:has-text("Fable 5.2")');
+  check('chọn model', JSON.stringify(await lastCall('pick_model')) === JSON.stringify(['pick_model', 'claude:fable']));
+  await page.click('#model');
+  await page.click('#menu button:has-text("Cập nhật danh sách")');
+  check('nút cập nhật danh sách model', (await lastCall('read_models')) !== null);
+  await models({ value: 'openai:' });
+  check('chưa hỏi được thì ghi rõ là mặc định của hãng', (await page.textContent('#model')) === 'ChatGPT mặc định');
+  await models({});
+  const signed = async by => { await receive({ type: 'message', role: 'user', text: 'x' }); await receive({ type: 'message', role: 'assistant', text: 'xong' }); await receive({ type: 'by', value: { engine: 'Claude', asked: 'Opus 5.6', answered: [], ids: [], reports: true, ...by } }); return page.textContent('#messages .by:last-child'); };
+  const line1 = await signed({ answered: ['Opus 5.6'], ids: ['claude-opus-5-6'], work: 72.4, new: 530, cached: 21000, out: 1090 });
+  check('dưới câu trả lời ghi model đã trả lời, thời gian, token', line1 === 'Opus 5.6 · 1 phút 12 giây · gửi 21,5k, trả lời 1,1k', line1);
+  check('công cụ tự đổi model thì ghi rõ cả hai', (await signed({ asked: 'Fable 5.2', answered: ['Fable 5.2', 'Opus 5'], ids: ['a', 'b'] })) === 'Fable 5.2, Opus 5' && (await signed({ asked: 'Fable 5.2', answered: ['Opus 5'], ids: ['b'] })) === 'Opus 5 (đã chọn Fable 5.2)');
+  check('hãng không báo thì chỉ nói là model đã chọn', (await signed({ engine: 'ChatGPT', asked: 'GPT-6.3-Astra', ids: ['gpt-6.3-astra'], reports: false })) === 'Đã chọn GPT-6.3-Astra' && (await page.getAttribute('#messages .by:last-child', 'title')).includes('không báo lại'));
+  check('không biết model thì nói không biết', (await signed({ engine: 'ChatGPT', asked: null, reports: false })) === 'ChatGPT, chưa rõ model');
+
+  // ---- các bước bot đã làm
+  await receive({ type: 'message', role: 'steps', text: 'Đang xem model\nĐang dựng hình\nĐang dựng hình\nĐang dùng <b>x' });
+  check('các bước được thu gọn', (await page.textContent('#messages .steps:last-child summary')) === 'Đã làm 4 bước' && !(await page.isVisible('#messages .steps:last-child li >> nth=0')));
+  await page.click('#messages .steps:last-child summary');
+  check('bấm thì xổ ra, gộp việc lặp, chữ không thành thẻ HTML', (await page.locator('#messages .steps:last-child li').allTextContents()).join('|') === 'Xem model|Dựng hình (2 lần)|Dùng <b>x');
+
+  // ---- nút thêm, ô nhắn, nút xuống cuối
+  await page.click('#add');
+  check('nút thêm có ảnh, comment, kỹ năng', (await items()).map(i => i[0]).join() === 'Thêm ảnh từ máy,Đặt comment lên model,Kỹ năng');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#menu button:has-text("Thêm ảnh")')]);
+  await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await page.waitForSelector('#images img');
+  check('ảnh từ máy hiện trong ô nhắn', (await page.getAttribute('#images img', 'src')).startsWith('data:image/png;base64,'));
+  await page.click('#images button');
+  const tall = () => page.evaluate(() => document.getElementById('text').offsetHeight);
+  const low = await tall();
+  await page.fill('#text', 'a\nb\nc\nd\ne');
+  check('ô nhắn cao dần theo chữ', (await tall()) > low + 30);
+  await page.fill('#text', '');
+  check('xoá chữ thì ô thấp lại', (await tall()) === low);
+  await page.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+  await page.waitForTimeout(60);
+  await page.click('#down');
+  await page.waitForTimeout(60);
+  check('nút xuống cuối chỉ hiện khi đang đọc phần trên', (await scroll())[1] < 5 && !(await page.isVisible('#down')));
   check('chưa có kế hoạch thì không hiện nút làm luôn', !(await page.isVisible('#plan')));
   await receive({ type: 'mode', value: 'plan', modes, planned: true });
   await page.click('#plan button:text-is("Làm, hỏi từng bước (Manual)")');
   check('bấm làm theo kế hoạch', JSON.stringify(await lastCall('go')) === JSON.stringify(['go', 'default']) && !(await page.isVisible('#plan')));
   await receive({ type: 'running', value: true });
-  check('đang chạy thì khoá ô chọn cấp', await page.isDisabled('#mode'));
+  check('đang chạy thì khoá nút chọn cấp, nút Gửi đổi thành nút Dừng', await page.isDisabled('#mode') && await page.isVisible('#stop') && !(await page.isVisible('#send')));
   await receive({ type: 'running', value: false });
 
   // ---- token và nhắc mở chat mới
   const usage = value => receive({ type: 'usage', value });
-  check('chưa có số thì không hiện dòng token', !(await page.isVisible('#usage')) && !(await page.isVisible('#long')));
+  check('chưa có số thì không hiện độ dài chat', !(await page.textContent('#limits summary')).includes('Chat') && !(await page.isVisible('#long')));
   await usage({ new: 530, cached: 21000, out: 1090, context: 12345 });
   const line = await page.textContent('#usage');
   check('hiện token của lượt và độ dài chat', line === 'Token lượt này: gửi mới 530, đọc lại 21,0k, trả lời 1,1k. Chat đang dài 12,3k.', line);
+  check('độ dài chat luôn hiện ở dòng cuối', (await page.textContent('#limits summary')).trim().startsWith('Chat 12,3k token · '), await page.textContent('#limits summary'));
   check('chat còn ngắn thì không nhắc', !(await page.isVisible('#long')));
   await usage({ new: 10418, out: 589 });
   check('không báo phần đọc lại thì không ghi', (await page.textContent('#usage')) === 'Token lượt này: gửi 10,4k, trả lời 589.', await page.textContent('#usage'));
@@ -133,14 +207,15 @@ const check = (name, ok, detail) => {
 
   // ---- hạn mức 5 giờ và tuần
   const limits = value => receive({ type: 'limits', name: 'Claude', can_read: false, busy: false, failed: false, ...value });
-  const short = () => page.textContent('#limits summary');
+  const short = async () => (await page.textContent('#limits summary')).trim();
+  await usage(null);
   const later = Math.floor(Date.now() / 1000) + 3 * 86400;
   await limits({});
   check('chưa có số hạn mức thì nói rõ', (await short()) === 'Hạn mức Claude: chưa có số' && !(await page.isVisible('#limits-note')), await short());
   await limits({ at: later - 3 * 86400, windows: [{ minutes: 300, used: 42, resets: later }, { minutes: 10080, used: 17, resets: later }] });
-  check('hiện cả hai mức và giờ mở lại', /^Hạn mức Claude: đã dùng 5 giờ 42% \(mở lại \d\d:\d\d ngày \d+\/\d+\), tuần 17% \(mở lại .+\)$/.test(await short()), await short());
+  check('hiện cả hai mức', (await short()) === '5 giờ 42% · tuần 17%', await short());
   await page.click('#limits summary');
-  check('bấm thì mở ra thanh mức dùng, nằm gọn trong khung', (await page.locator('#limits .limit').count()) === 2 && await page.isVisible('#limits-page') && !(await page.isVisible('#limits-read')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  check('bấm thì mở ra thanh mức dùng và giờ mở lại, nằm gọn trong khung', /42%, mở lại \d\d:\d\d ngày \d+\/\d+/.test(await page.textContent('#limits-bars')) && (await page.locator('#limits .limit').count()) === 2 && await page.isVisible('#limits-page') && !(await page.isVisible('#limits-read')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.click('#limits-page');
   check('nút mở trang hạn mức', (await lastCall('open_limits')) !== null);
   await limits({ windows: [{ minutes: 300, used: 95, resets: later }, { minutes: 10080, used: 17, resets: 5 }] });
@@ -165,7 +240,7 @@ const check = (name, ok, detail) => {
   await usage({ new: 1, cached: 139000, out: 1, context: 140000 });
   check('dài thêm nhiều thì nhắc lại', await page.isVisible('#long'));
   await usage(null);
-  check('hãng không báo số thì ẩn hết', !(await page.isVisible('#usage')) && !(await page.isVisible('#long')));
+  check('hãng không báo số thì ẩn hết', await page.evaluate(() => document.getElementById('usage').hidden) && !(await short()).includes('Chat') && !(await page.isVisible('#long')));
 
   // ---- hỏi cho phép
   for (const [label, allowed, again, id] of [['Cho phép', true, false, 1], ['Không', false, false, 2], ['Cho phép hết lượt này', true, true, 3]]) {
@@ -210,7 +285,7 @@ const check = (name, ok, detail) => {
   await page.press('#pin-text', 'Enter');
   check('Enter lưu comment', await last('pin_add', ['cao thêm 50']));
   await pins({ unsaved: true, list: [pin(1, { done: '25/12/2026 10:00' }), pin(2, { replies: [{ at: '', text: 'Đã <u>xong' }] }), pin(3, { mine: false, allowed: false }), pin(4, { lost: true })] });
-  check('nút Comment ghi số chưa xong, cái xong nằm cuối', (await page.textContent('#pins-open')) === 'Comment (3)' && (await page.evaluate(() => [...document.querySelectorAll('.pin')].map(p => p.id).join())) === 'pin-aa2,pin-aa3,pin-aa4,pin-aa1');
+  check('nút Comment ghi số chưa xong, cái xong nằm cuối', (await page.textContent('#pins-count')) === '3' && (await page.getAttribute('#pins-open', 'aria-label')) === 'Comment, 3 chưa xong' && (await page.evaluate(() => [...document.querySelectorAll('.pin')].map(p => p.id).join())) === 'pin-aa2,pin-aa3,pin-aa4,pin-aa1');
   check('chữ và câu trả lời không thành thẻ HTML', (await page.textContent('#pin-aa2')).includes('sửa <b>2') && (await page.textContent('#pin-aa2 .reply')) === 'Đã <u>xong');
   check('nhắc lưu file, báo món bị mất', (await page.textContent('#pin-note')).includes('nhớ lưu') && (await page.textContent('#pin-aa4')).includes('Món đã bị xoá'));
   check('comment người khác: ghi tên, không sửa được chữ', (await page.textContent('#pin-aa3')).includes('Người khác viết: Hà') && (await page.locator('#pin-aa3 button:text-is("Sửa")').count()) === 0);
@@ -233,7 +308,7 @@ const check = (name, ok, detail) => {
   await receive({ type: 'pin_focus', uid: 'aa2' });
   check('bấm số trên model thì mở ngăn và tô đúng comment', await page.isVisible('#pins') && await page.evaluate(() => document.getElementById('pin-aa2').classList.contains('found')));
   await page.setViewportSize({ width: 340, height: 640 });
-  check('khung hẹp: ngăn Comment và hàng nút trên không tràn', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('theme').getBoundingClientRect().right <= innerWidth), await page.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('theme').getBoundingClientRect().right]));
+  check('khung hẹp: ngăn Comment và hàng nút trên không tràn', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('new').getBoundingClientRect().right <= innerWidth));
   await page.setViewportSize({ width: 420, height: 720 });
   await pins({ always: false });
   check('SketchUp 2022: nói rõ khi nào mới thấy số', (await page.textContent('#pin-note')).includes('SketchUp 2022'));
@@ -280,16 +355,23 @@ const check = (name, ok, detail) => {
   // ---- đoạn chat cũ, đổi tên file
   await receive({ type: 'file', file: 'moi.skp', folder: 'D:/x' });
   check('lưu sang tên khác thì đổi tên file, giữ đoạn chat', (await page.textContent('#file')) === 'moi.skp' && (await page.locator('.msg').count()) > 1);
-  check('đang có chat thì không hiện đoạn cũ', !(await page.isVisible('#old')));
-  const empty = { type: 'state', tab: 't1', file: 'tu.skp', folder: 'C:/duan', model: 'claude:', running: false, log: [], models: [{ label: 'Claude', models: [['claude:', 'Mặc định']] }] };
+  const empty = { type: 'state', tab: 't1', file: 'tu.skp', folder: 'C:/duan', running: false, log: [] };
   await receive({ ...empty, old: [{ title: 'vẽ <i>tủ', at: '25/12/2026 07:00' }, { title: 'sửa kệ', at: '24/12/2026 21:00' }] });
-  check('đoạn đang mở trống thì hiện các đoạn cũ', await page.isVisible('#old') && (await page.textContent('#old-list')).includes('vẽ <i>tủ'));
-  await page.locator('#old-list button:text-is("Mở lại")').nth(1).click();
-  check('bấm Mở lại gửi đúng đoạn', JSON.stringify(await lastCall('open_old')) === JSON.stringify(['open_old', 1]));
-  await page.locator('#old-list button:text-is("Xoá hẳn")').first().click();
-  check('bấm Xoá hẳn gửi đúng đoạn', JSON.stringify(await lastCall('delete_old')) === JSON.stringify(['delete_old', 0]));
+  check('đoạn trống thì có lời chào và gợi ý', await page.isVisible('#welcome') && (await page.locator('#ideas button').count()) === 3);
+  await page.click('#ideas button >> nth=0');
+  check('bấm gợi ý chỉ điền vào ô nhắn, không tự gửi', (await page.inputValue('#text')).startsWith('Vẽ tủ') && (await lastCall('send'))[1] !== (await page.inputValue('#text')));
+  await page.fill('#text', '');
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
+  check('ngăn bên trái có các đoạn cũ, chữ không thành thẻ HTML', (await page.textContent('#old-list')).includes('vẽ <i>tủ') && (await page.locator('.old').count()) === 2);
+  await page.locator('#old-list .remove').first().click();
+  check('bấm Xoá một lần thì hỏi lại, chưa xoá', (await lastCall('delete_old')) === null && (await page.textContent('#old-list .remove >> nth=0')) === 'Xoá hẳn?');
+  await page.locator('#old-list .remove').first().click();
+  check('bấm lần nữa mới xoá đúng đoạn', JSON.stringify(await lastCall('delete_old')) === JSON.stringify(['delete_old', 0]));
+  await page.locator('#old-list .item').nth(1).click();
+  check('bấm vào đoạn cũ thì mở đúng đoạn, ngăn đóng lại', JSON.stringify(await lastCall('open_old')) === JSON.stringify(['open_old', 1]) && (await page.getAttribute('#drawer-open', 'aria-expanded')) === 'false');
+  await page.waitForTimeout(300);
   await receive({ type: 'message', role: 'user', text: 'a' });
-  check('gửi tin mới thì ẩn đoạn cũ', !(await page.isVisible('#old')));
+  check('gửi tin thì lời chào biến mất', !(await page.isVisible('#welcome')));
 
   // ---- giọng nói. page.fill và keyboard.insertText đưa chữ vào không qua phím, giống bảng micro của Windows và bộ gõ tiếng Việt
   const sent = async () => { await page.press('#text', 'Enter'); return (await lastCall('send')).slice(1); };
@@ -342,14 +424,17 @@ const check = (name, ok, detail) => {
   check('chưa bấm gửi thì chưa gửi', JSON.stringify(await lastCall('send')) === JSON.stringify(before));
   check('đã bấm micro thì cả tin là chữ nói', (await sent())[2] === true && !(await page.isVisible('#voice')));
   await page.setViewportSize({ width: 320, height: 720 });
-  check('khung hẹp nhất: nút micro không đè chữ, không tràn', await page.evaluate(() => {
+  check('khung hẹp nhất: nút micro nằm dưới ô chữ, không tràn', await page.evaluate(() => {
     const t = document.getElementById('text').getBoundingClientRect(), m = document.querySelector('.mic[data-for=text]').getBoundingClientRect();
-    return m.right <= t.right && m.left >= t.right - parseFloat(getComputedStyle(document.getElementById('text')).paddingRight) && document.documentElement.scrollWidth <= 320;
+    return m.top >= t.bottom && m.right <= t.right && document.documentElement.scrollWidth <= 320;
   }));
   await page.setViewportSize({ width: 420, height: 720 });
 
   // ---- kỹ năng
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
   await page.click('#skills-open');
+  check('mở Kỹ năng từ ngăn bên trái', await page.isVisible('#skills') && (await lastCall('skills')) !== null);
+  await page.waitForTimeout(300);
   await receive({ type: 'skills', list: [{ name: 'tu-bep', description: 'Vẽ tủ bếp', on: true }] });
   const box = await page.locator('#skill-list input').boundingBox();
   check('ô tick kỹ năng 15 x 15', box.width === 15 && box.height === 15, box);
@@ -388,6 +473,32 @@ const check = (name, ok, detail) => {
   await receive({ type: 'elsewhere', state: null, file: null });
   await receive({ ...empty, tab: 't1', old: [], draft: { text: 'khác', images: [] } });
   check('cùng tab thì không ghi đè chữ đang gõ', (await page.inputValue('#text')) === 'dở ở tab một');
+
+  // ---- ảnh giao diện
+  const scene = [['user', 'Vẽ tủ 1200 x 600 x 2200, chia 3 đợt, hai cánh mở'], ['steps', 'Đang xem model\nĐang dựng hình\nĐang dựng hình\nĐang đo và kiểm khối'],
+    ['assistant', '## Đã dựng xong tủ\nTủ **1200 x 600 x 2200 mm**, gồm 9 tấm, không có khối nào chồng nhau.\n\n| Chi tiết | Cỡ (mm) | Số lượng |\n|---|---|--:|\n| Hông | 600 x 2200 x 18 | 2 |\n| Đợt | 1164 x 580 x 18 | 3 |\n| Cánh | 597 x 2194 x 18 | 2 |\n\nMuốn đổi khoảng cách đợt thì nhắn số cụ thể.']];
+  const by = { engine: 'Claude', asked: 'Opus 5.6', answered: ['Opus 5.6'], ids: ['claude-opus-5-6'], reports: true, work: 72, new: 1530, cached: 21000, out: 1090 };
+  await page.fill('#text', ''); await page.evaluate(() => { document.getElementById('skills').hidden = true; });
+  await receive({ ...empty, file: 'Tủ áo phòng ngủ.skp', folder: 'D:/Du an/Can ho', old: [{ title: 'Đo lại vách bếp', at: '24/12/2026 21:00' }, { title: 'Kệ sách phòng làm việc, 5 tầng', at: '23/12/2026 09:12' }] });
+  await receive({ type: 'mode', value: 'acceptEdits', modes, planned: false }); await models({ groups: [claude, { ...gpt, listed: true, models: [['openai:', 'GPT-6.3-Astra', 'gpt-6.3-astra']] }] });
+  await limits({ at: later, windows: [{ minutes: 300, used: 42, resets: later }, { minutes: 10080, used: 17, resets: later }] }); await usage({ new: 1530, cached: 21000, out: 1090, context: 22530, work: 72 });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+    await receive({ ...empty, file: 'Tủ áo phòng ngủ.skp', folder: 'D:/Du an/Can ho', old: [{ title: 'Đo lại vách bếp', at: '24/12/2026 21:00' }, { title: 'Kệ sách phòng làm việc, 5 tầng', at: '23/12/2026 09:12' }] });
+    await shot(theme + '_1_trong');
+    await page.click('#drawer-open'); await shot(theme + '_2_ngan'); await page.click('#drawer-open'); await page.waitForTimeout(300);
+    for (const [role, text] of scene) await receive({ type: 'message', role, text });
+    await receive({ type: 'by', value: by }); await receive({ type: 'undo', ready: true, backup: true });
+    await shot(theme + '_3_chat');
+    await page.click('#model'); await shot(theme + '_4_model'); await page.keyboard.press('Escape');
+    await page.click('#mode'); await shot(theme + '_5_quyen'); await page.keyboard.press('Escape');
+    await receive({ type: 'undo', ready: false, backup: false });
+    await receive({ type: 'running', value: true }); await receive({ type: 'clock', seconds: 64, ticking: true });
+    await receive({ type: 'question', id: 99, title: 'Cho phép lưu hoặc xuất file?', files: ['tu_ao.pdf'], detail: 'Sketchup.active_model.export("D:/Du an/Can ho/tu_ao.pdf")', permanent: true, again: true });
+    await shot(theme + '_6_hoi'); await receive({ type: 'running', value: false });
+  }
+  await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_7_hep');
+  await page.setViewportSize({ width: 420, height: 720 });
 
   check('không có lỗi JavaScript', errors.length === 0, errors);
   await browser.close();
