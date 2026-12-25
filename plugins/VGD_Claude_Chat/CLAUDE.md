@@ -16,6 +16,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - `runtime/vgd_claude_chat/`:
   - `main.rb`: menu, toolbar, theo dõi đổi file, Tải lại code, danh sách file `CODE_FILES` (dùng chung cho lúc khởi động và lúc tải lại).
   - `chat.rb`: nối giao diện với các phần dưới. `store.rb`: cài đặt và đoạn chat theo từng file `.skp`. `skills.rb`: gói kỹ năng cho Claude. `prompt.md`: hướng dẫn gửi kèm cho model.
+  - `tab.rb`: một file đang mở và phần khung chat gắn với nó. Trong `chat.rb`, `@tab` là tab đang hiện, `@work` là tab của lượt đang chạy; code của một lượt phải dùng `@work` và `log_work`, không dùng `Sketchup.active_model`. Công cụ đụng model đi qua `Chat#when_here`.
   - `engines.rb`: mỗi hãng một lớp (Claude, Gemini, ChatGPT): tìm chương trình, lệnh cài, đăng nhập, dựng lệnh cho một lượt, đổi sự kiện về dạng chung. Thêm hãng mới chỉ sửa file này.
   - `turn.rb`: chạy một lượt hỏi đáp ngầm và đọc dần kết quả. `setup.rb`: cài và đăng nhập bằng nút bấm. `win_process.rb`: chạy chương trình không hiện cửa sổ, dừng cả cây tiến trình.
   - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật.

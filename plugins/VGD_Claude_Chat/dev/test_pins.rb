@@ -171,6 +171,10 @@ module Sketchup
   end
 
   class Model
+    def valid?
+      true
+    end
+
     attr_reader :children, :view, :selection, :overlays, :tool, :log
     attr_accessor :path, :active_path
 
@@ -354,7 +358,7 @@ module UI
   end
 end
 
-%w[store risk consent gate guard ruby_runner pins pin_view pin_panel tools].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store risk consent gate guard ruby_runner pins pin_view pin_panel tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatPinsTest
   C = VGD::ClaudeChat
@@ -462,6 +466,7 @@ module ClaudeChatPinsTest
     strangers
     replies
     drawing
+    two_tabs
     shots
     old_sketchup
     @fails
@@ -680,6 +685,35 @@ module ClaudeChatPinsTest
     names = tools.list.map { |t| t['name'] }
     engines = File.read(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'engines.rb'), encoding: 'UTF-8')[/SKETCHUP_TOOLS = %w\[([^\]]+)/, 1].split
     check 'cả ba hãng đều có công cụ comment, không có công cụ đánh dấu xong', (names - ['approve']).sort == engines.sort && names.grep(/pin/).sort == %w[read_pins reply_pin]
+  end
+
+  # SketchUp 2027: hai tab, hoặc hai cửa sổ tách rời, cùng hiện một lúc
+  def self.two_tabs
+    Sketchup.define_singleton_method(:mdi?) { true }
+    scene
+    Sketchup.version = '27.0.1'
+    place(at(100, 15), [@one], 'ghim của tab một')
+    first = @model
+    tool = first.tool
+    @panel.close
+    second = Sketchup.active_model = Sketchup::Model.new
+    C::PinView.show(first)
+    C::PinView.show(second)
+    [first, second].each { |m| m.view.drawn.clear }
+    first.overlays[0].draw(first.view)
+    second.overlays[0].draw(second.view)
+    check 'mỗi cửa sổ chỉ vẽ ghim của file mình', first.view.drawn == ['1'] && second.view.drawn.empty?, [first.view.drawn, second.view.drawn]
+    @dialog.call('pin_tool', true)
+    @panel.stopped(tool)
+    check 'công cụ của tab cũ tắt trễ không làm tắt công cụ ở tab này', @panel_events.last['tool']
+    Sketchup::InputPoint.next_pick = [at(5, 5), []]
+    second.tool.onLButtonDown(0, -500, -500, second.view)
+    Sketchup.active_model = first
+    @dialog.call('pin_add', 'nhầm tab')
+    check 'đặt ghim ở tab này rồi đổi tab thì không lưu nhầm file', C::Pins.of(first).all.size == 1 && C::Pins.of(second).all.empty?
+    check 'ghim của file nào nằm ở file đó', C::Pins.current.equal?(C::Pins.of(first))
+  ensure
+    Sketchup.singleton_class.send(:remove_method, :mdi?)
   end
 
   def self.drawing

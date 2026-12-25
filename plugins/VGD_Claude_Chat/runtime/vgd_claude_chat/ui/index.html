@@ -61,6 +61,7 @@
   #limits summary { cursor:pointer; } #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
   .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
   #limits.high .limit.high i span { background:var(--vgd-danger); }
+  #elsewhere { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #elsewhere span { flex:1; overflow-wrap:anywhere; }
   #long { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #long span { flex:1; }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; }
   .mic { position:absolute; top:6px; right:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; } .mic svg { width:16px; height:16px; }
@@ -102,6 +103,7 @@
   <section id="old" hidden><strong>Đoạn chat cũ của file này</strong><div id="old-list"></div></section>
 </main>
 <div id="doing"><span id="activity" role="status"></span><span id="clock" title="Thời gian bot làm lượt này, không tính lúc chờ anh/chị bấm"></span></div>
+<div id="elsewhere" role="status" hidden><span></span><button id="elsewhere-stop">Dừng</button></div>
 <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
 <footer>
   <div id="images"></div>
@@ -116,6 +118,8 @@
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null;
+// Tab SketchUp mà khung chat đang hiện. busyElsewhere: bot đang bận ở một tab khác
+let tabId = null, busyElsewhere = false;
 // Nhắc mở chat mới khi cuộc trò chuyện dài từ LONG_CHAT token; bấm Để sau thì dài thêm LONG_STEP mới nhắc lại
 const LONG_CHAT = 80000, LONG_STEP = 50000;
 let nextReminder = LONG_CHAT;
@@ -192,7 +196,7 @@ function setRunning(value) {
   running = value;
   document.body.classList.toggle('running', value);
   $('stop').hidden = !value;
-  $('send').disabled = value;
+  $('send').disabled = value || busyElsewhere;
   $('mode').disabled = value;
   $('model').disabled = value || settingUp;
   clearInterval(clockTimer);
@@ -476,6 +480,7 @@ function showLimits(e) {
 const handlers = {
   skills: showSkills, setup: showSetup, mode: showMode,
   state(e) {
+    changeTab(e);
     showFile(e);
     pinEditing = null;
     showModels(e.models, e.model);
@@ -507,7 +512,7 @@ const handlers = {
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
-  usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  elsewhere: showElsewhere, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   question: addQuestion
 };
 function receive(e) { handlers[e.type](e); }
@@ -525,14 +530,49 @@ function showImages() {
 // Giữ tin đang soạn ở phía SketchUp, để đóng khung rồi mở lại không mất
 function keepDraft() {
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => sketchup.draft($('text').value, images, isSpoken()), 250);
+  draftTimer = setTimeout(saveDraft, 250);
+}
+
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = null;
+  sketchup.draft($('text').value, images, isSpoken(), tabId);
+}
+
+// ---- SketchUp 2027 mở nhiều file bằng tab: đổi tab thì chữ đang gõ ở lại tab cũ, ô nhắn hiện chữ của tab mới
+function changeTab(e) {
+  if (tabId !== null && e.tab !== tabId) {
+    if (draftTimer) saveDraft();
+    $('text').value = ''; images = []; showImages();
+    spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
+    $('voice').hidden = true;
+  }
+  tabId = e.tab;
+}
+
+const ELSEWHERE = {
+  ask: f => `Bot đang chờ anh/chị cho phép ở tab ${f}. Qua tab đó để trả lời.`,
+  wait: f => `Bot đang chờ anh/chị quay lại tab ${f} để làm tiếp. Bot không vẽ vào tab này.`,
+  work: f => `Bot đang làm ở tab ${f}. Xong thì nhắn ở tab này được.`,
+  done: f => `Bot đã làm xong ở tab ${f}.`,
+  closed: f => `Bot đã dừng vì tab ${f} đã đóng hoặc mở file khác.`
+};
+
+function showElsewhere(e) {
+  busyElsewhere = ['ask', 'wait', 'work'].includes(e.state);
+  $('elsewhere').hidden = !e.state;
+  if (e.state) $('elsewhere').firstElementChild.textContent = ELSEWHERE[e.state](e.file);
+  $('elsewhere-stop').hidden = !busyElsewhere;
+  $('send').disabled = running || busyElsewhere;
 }
 
 function send() {
   const text = $('text').value;
-  if (running || (!text.trim() && !images.length)) return;
+  if (running || busyElsewhere || (!text.trim() && !images.length)) return;
   clearTimeout(draftTimer);
-  sketchup.send(text, images, isSpoken());
+  draftTimer = null;
+  $('elsewhere').hidden = true;
+  sketchup.send(text, images, isSpoken(), tabId);
   $('text').value = ''; images = []; showImages();
   afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
   $('voice').hidden = true;
@@ -622,7 +662,7 @@ $('text').addEventListener('paste', e => {
   });
 });
 $('send').onclick = send;
-$('stop').onclick = () => sketchup.stop();
+$('stop').onclick = $('elsewhere-stop').onclick = () => sketchup.stop();
 $('new').onclick = () => sketchup.new_chat();
 $('long-close').onclick = () => { nextReminder = +$('long').dataset.context + LONG_STEP; $('long').hidden = true; };
 $('folder').onclick = () => sketchup.pick_folder();

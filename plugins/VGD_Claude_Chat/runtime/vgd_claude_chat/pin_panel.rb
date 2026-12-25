@@ -38,8 +38,9 @@ module VGD
 
       # ---- PinTool gọi
 
-      def placed(anchor)
+      def placed(anchor, model)
         @anchor = anchor
+        @anchor_model = model
         push_state
         @focus.call
       end
@@ -49,7 +50,10 @@ module VGD
         @focus.call
       end
 
-      def stopped
+      # Công cụ của một tab khác tắt thì không liên quan tới công cụ đang bật ở tab này
+      def stopped(tool)
+        return unless tool.equal?(@tool)
+
         @tool = nil
         push_state
       end
@@ -66,18 +70,24 @@ module VGD
 
       def start
         model = Sketchup.active_model
-        model.select_tool(@tool = PinTool.new(self)) if model && @tool.nil?
+        if model && @tool.nil?
+          @tool = PinTool.new(self)
+          @tool_model = model
+          model.select_tool(@tool)
+        end
         push_state
       end
 
       # Trả công cụ chọn thì SketchUp gọi deactivate, từ đó về stopped
       def stop
-        Sketchup.active_model&.select_tool(nil) if @tool
+        tool = @tool
+        @tool_model.select_tool(nil) if tool && @tool_model.valid?
+        @tool = nil if tool.equal?(@tool)
         push_state
       end
 
       def add(text)
-        return if @anchor.nil? || text.strip.empty?
+        return if @anchor.nil? || text.strip.empty? || (Tab.multi? && !@anchor_model.equal?(Sketchup.active_model))
 
         change { |pins| pins.add(@anchor, text) }
         drop_draft

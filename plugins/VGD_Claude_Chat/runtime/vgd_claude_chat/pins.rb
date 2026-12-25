@@ -25,21 +25,24 @@ module VGD
       class << self
         # Ghim của model đang mở; đổi file, Undo, Redo thì gọi forget để đọc lại
         def current
-          model = Sketchup.active_model
-          return unless model
-
-          @current = new(model) unless @current && @current.model == model
-          @current
+          of(Sketchup.active_model)
         end
 
-        # Vừa mở file khác
-        def forget
-          @current = nil
+        # Mỗi file đang mở có danh sách ghim riêng
+        def of(model)
+          return unless model
+
+          (@open ||= {}.compare_by_identity)[model] ||= new(model)
+        end
+
+        # Vừa mở hoặc đóng một file; không nói file nào thì quên hết
+        def forget(model = nil)
+          model ? @open&.delete(model) : @open = nil
         end
 
         # Model vừa đổi (có thao tác xong, Undo, Redo): đọc lại ghim và dò lại chỗ
         def refresh
-          @current&.refresh
+          @open&.each_value(&:refresh)
         end
 
         # Khoá riêng của máy này, không ghi vào file .skp. Nhờ nó mà biết ghim nào do chính người dùng máy này viết

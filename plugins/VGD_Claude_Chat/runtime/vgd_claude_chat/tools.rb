@@ -25,7 +25,11 @@ module VGD
 
       # gate: cổng quyền của tin nhắn đang chạy (gate.rb). on_plan: nhận kế hoạch Claude viết ở cấp Plan
       # before_change: gọi trước khi một lệnh có thể sửa model. mark: gọi khi một thao tác của bot sắp đóng (turn_undo.rb)
-      attr_writer :on_plan, :before_change, :mark
+      # when_here: chạy khối khi đúng tab SketchUp của lượt này đang mở; khối nhận nil, hoặc lý do không làm được
+      attr_writer :on_plan, :before_change, :mark, :when_here
+
+      # Các công cụ đụng tới model
+      ON_MODEL = %w[run_ruby build measure model_info screenshot read_pins reply_pin].freeze
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -116,6 +120,20 @@ module VGD
       end
 
       def run_tool(name, args, &done)
+        return use_tool(name, args, &done) unless ON_MODEL.include?(name)
+
+        here(done) { |reply| use_tool(name, args, &reply) }
+      end
+
+      # Đổi tab được bất cứ lúc nào, nên phải xem lại ngay trước mỗi lần đụng vào model, kể cả sau khi người dùng bấm cho phép
+      def here(done)
+        run = lambda do |refusal|
+          refusal ? done.call(text(refusal, true)) : guarded(done) { |reply| yield(reply) }
+        end
+        @when_here ? @when_here.call(&run) : run.call(nil)
+      end
+
+      def use_tool(name, args, &done)
         case name
         when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
         when 'model_info' then done.call(paged(model_info(args)))
@@ -194,7 +212,7 @@ module VGD
         else
           files = verdict.files.empty? ? Risk.files(code) : verdict.files
           @ask.call(verdict.kinds, files.map { |f| described(f) }, code) do |allowed|
-            allowed ? guarded(done) { |reply| run.call(true, reply) } : done.call(text(REFUSED, true))
+            allowed ? here(done) { |reply| run.call(true, reply) } : done.call(text(REFUSED, true))
           end
         end
       end
@@ -357,7 +375,7 @@ module VGD
 
         list = items.map { |i| "#{i.name}: #{i.size.map { |v| short(v) }.join(' x ')} mm#{" (#{i.places.size} chỗ)" if i.places.size > 1}" }
         @ask.call(verdict.kinds, [], "#{title}\n#{list.join("\n")}") do |allowed|
-          allowed ? guarded(done) { |reply| go.call(reply) } : done.call(text(REFUSED, true))
+          allowed ? here(done) { |reply| go.call(reply) } : done.call(text(REFUSED, true))
         end
       rescue Builder::BadInput => e
         done.call(text("#{e.message} Chưa dựng gì.", true))
@@ -489,7 +507,7 @@ module VGD
         uids = strange.map { |pin| pin['uid'] }
         detail = strange.map { |pin| "Comment #{pin['n']} (#{pin['by'].empty? ? 'không rõ người viết' : pin['by']}, #{pin['at']}): #{pin['text']}" }.join("\n\n")
         @ask.call([Risk::COMMENT], [], detail) do |allowed|
-          guarded(done) do |reply|
+          here(done) do |reply|
             done = reply
             allowed ? pins.allow(uids) : @declined = @declined.to_a | uids
             # Trong lúc chờ bấm, ghim có thể đã bị sửa hoặc xoá

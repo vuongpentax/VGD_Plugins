@@ -34,6 +34,15 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 4. **Dừng** để ngắt giữa chừng. **Chat mới** để cất đoạn đang có và bắt đầu lại; đoạn cũ hiện ngay trong khung chat trống, bấm **Mở lại** hoặc **Xoá hẳn** (giữ 10 đoạn gần nhất mỗi file).
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
 
+## Mở nhiều file, nhiều tab
+
+1. SketchUp 2027: mỗi tab có đoạn chat riêng. Đổi tab thì khung chat đổi theo, chữ đang gõ dở ở lại tab cũ. Tên file ở đầu khung cho biết đang ở tab nào.
+2. Bot chỉ vẽ vào tab anh/chị đã gửi tin. Đang làm mà qua tab khác thì bot chờ, khung chat ghi rõ chờ tab nào; quay lại là bot làm tiếp.
+3. Mỗi lúc bot chỉ làm ở một tab. Muốn nhắn ở tab khác thì chờ xong, hoặc bấm **Dừng**.
+4. Đóng tab bot đang làm thì bot dừng, có ghi lại trong đoạn chat của file đó.
+5. Nhờ bot mở file khác thì file hiện ở tab mới; qua tab đó rồi nhắn tiếp.
+6. Mở nhiều cửa sổ SketchUp (bản 2022 tới 2026): mỗi cửa sổ một khung chat riêng, làm cùng lúc được. Đừng mở cùng một file ở hai cửa sổ, vì lưu sau sẽ đè lưu trước.
+
 ## Nhắn bằng giọng nói
 
 Cần Windows 11, có mạng và micro. Âm thanh được Windows gửi tới Microsoft để đổi thành chữ.

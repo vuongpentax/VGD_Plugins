@@ -33,10 +33,12 @@ module VGD
       attr_reader :mode, :folder
 
       # text: chính tin nhắn người dùng vừa gõ. on_consent: gọi khi làm một việc cứng nhờ tin nhắn đó, để ghi vào khung chat
-      def initialize(mode:, folder:, text: '', &on_consent)
+      # model: model của lượt này; không đưa thì là model đang mở
+      def initialize(mode:, folder:, text: '', model: nil, &on_consent)
         @mode = MODES.any? { |id, _| id == mode } ? mode : DEFAULT
         @folder = folder.to_s
         @consent = Consent.new(text)
+        @model = model
         @on_consent = on_consent
         @made = {}
       end
@@ -59,7 +61,7 @@ module VGD
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
 
         # Lưu model đang mở thì khỏi cần khai, khung chat tự biết là file nào
-        writes |= [Sketchup.active_model.path] if Risk.saves_open_model?(code) && !Sketchup.active_model&.path.to_s.empty?
+        writes |= [model_path] if Risk.saves_open_model?(code) && !model_path.empty?
         hard = deletes.reject { |f| free_to_delete?(:delete, f) }
         over = writes.reject { |f| free_to_write?(f) }
         asked = [(Risk::DELETE unless hard.empty?), (Risk::OVERWRITE if over.any? { |f| File.exist?(f) }),
@@ -101,7 +103,7 @@ module VGD
       end
 
       def unsaved?
-        model = Sketchup.active_model
+        model = @model || Sketchup.active_model
         !model.nil? && model.modified?
       end
 
@@ -156,7 +158,7 @@ module VGD
         return true if made?(file)
         return false if critical?(file)
 
-        model = Sketchup.active_model&.path.to_s
+        model = model_path
         return noted(:overwrite, file) if !model.empty? && same?(model, file) && @consent.save_model?(File.basename(model))
 
         @consent.covers?(:overwrite, real_path(file), homes) && noted(:overwrite, file)
@@ -215,13 +217,17 @@ module VGD
 
       private
 
+      def model_path
+        (@model || Sketchup.active_model)&.path.to_s
+      end
+
       def utf8(text)
         text.to_s.dup.force_encoding('UTF-8').scrub
       end
 
       # Thư mục được hiểu khi người dùng chỉ ghi tên file: thư mục dự án và thư mục của model đang mở
       def homes
-        model = Sketchup.active_model&.path.to_s
+        model = model_path
         [@folder, model.empty? ? '' : File.dirname(model.tr('\\', '/'))].reject(&:empty?).map { |d| real_path(d) }
       end
 

@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Nhiều tab trong SketchUp 2027 (beta.10):
+- Mỗi tab một đoạn chat riêng, kể cả tab chưa lưu. Đổi tab thì khung chat đổi theo, chữ gõ dở ở lại đúng tab.
+- Bot chỉ vẽ vào tab đã gửi tin. Qua tab khác thì bot chờ và báo đang chờ tab nào; đóng tab đó thì bot dừng.
+- Comment, sao lưu, hoàn tác cả lượt, luật cứng khi lưu và xoá đều theo đúng file của tab.
+- SketchUp 2022 tới 2026 chạy như trước.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Giọng nói (beta.9):
 - Nút micro ở ô nhắn và ô comment, mở nhập giọng nói của Windows 11 (Win + H). Nghe được tiếng Việt, miễn phí, không cài thêm. Âm thanh gửi tới Microsoft, lần đầu có hỏi.
 - Chữ hiện trong ô để xem lại, không tự gửi. Tin có chữ nói thì việc xoá, đổi tên, lưu đè luôn hỏi lại.

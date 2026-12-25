@@ -101,12 +101,13 @@ module VGD
       private
 
       def value
-        @model&.get_attribute(TABLE, KEY)
+        @model.get_attribute(TABLE, KEY) if @model&.valid?
       end
 
       def step
         return unless running?
-        return finish if value == @before || @count >= LIMIT
+        # Sketchup.undo lùi ở tab đang mở, nên đổi tab giữa chừng thì phải thôi
+        return finish if value == @before || @count >= LIMIT || (Tab.multi? && !@model.equal?(Sketchup.active_model))
 
         @waiting = true
         @count += 1

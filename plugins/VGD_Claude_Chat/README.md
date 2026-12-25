@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.9, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.9.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.10, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.10.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -17,6 +17,7 @@ Bản đang thử: 0.5.1-beta.9, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
+- SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
 - Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện thời gian và token của lượt vừa rồi, nhắc mở chat mới khi chat quá dài.
 - Hiện hạn mức 5 giờ và hạn mức tuần đã dùng, giờ mở lại.
@@ -63,6 +64,15 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 3. Tin có chữ nói không được tính là lời cho phép xoá, đổi tên, lưu đè: khung chat luôn hỏi lại. Giao diện nhận ra chữ nói qua nút micro, và qua việc chữ vào ô mà không có phím nào được bấm (khi người dùng tự bấm Win + H). Không chắc thì coi là chữ nói. Bộ gõ tiếng Việt chỉ thay chữ trong từ đang gõ nên không bị nhận nhầm.
 4. Windows cũ hơn 11 thì báo, vì tiếng Việt chỉ có ở Windows 11. Đang chọn ngôn ngữ khác hoặc chưa cài Tiếng Việt thì chỉ cách đổi.
 
+### Nhiều tab (SketchUp 2027)
+
+1. Mỗi tab là một `Tab` (`tab.rb`): đoạn chat, chữ gõ dở, phần hoàn tác, cấp Plan riêng, kể cả tab chưa lưu. Tab kéo ra thành cửa sổ rời cũng vậy.
+2. Đổi tab thì khung chat đổi theo. SketchUp có báo qua `onActivateModel`, nhưng tài liệu không hứa chắc trên Windows, nên khung chat còn tự xem lại nửa giây một lần (0,1 giây khi bot đang làm).
+3. Mỗi lần bot đụng vào model đều kiểm lại tab ngay trước khi chạy, kể cả sau khi bấm Cho phép. Đang ở tab khác thì lệnh chờ người dùng quay lại, khung chat ghi rõ đang chờ tab nào. Tab đã đóng thì dừng lượt.
+4. Lệnh của bot mở hoặc đóng file làm SketchUp chuyển tab thì phần còn lại của lệnh bị ngắt. Khi mở nhiều tab, bot không được hẹn giờ chạy sau.
+5. Mỗi lúc chỉ một tab được bot làm. Tab khác muốn nhắn thì chờ xong hoặc bấm Dừng.
+6. SketchUp 2022 tới 2026 chỉ mở một file mỗi cửa sổ nên phần này không bật (`Sketchup.mdi?`).
+
 ### Thời gian, token, hạn mức
 
 1. **Đồng hồ:** tính ở phía SketchUp (`meter.rb`), lúc chờ người dùng bấm được đếm riêng.
@@ -91,11 +101,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.9 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.10 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.9:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.10:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -127,6 +137,7 @@ Công cụ mới ở beta.8 làm mỗi yêu cầu dài thêm khoảng 1.500 ký 
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
 Chưa xác minh:
+- Nhiều tab trong SketchUp 2027 thật: lúc nào SketchUp báo đổi tab, đóng tab, tab kéo ra cửa sổ rời, và hoàn tác theo từng tab (mới thử với SketchUp giả).
 - Giọng nói trong SketchUp thật: nút micro có mở được bảng của Windows không, chữ có vào đúng ô không, và chữ gõ bằng UniKey có bị nhận nhầm là chữ nói không (mới thử bằng cách giả lập cách chữ vào ô).
 - Công cụ dựng, đo, tìm khối chồng nhau trong SketchUp thật (mới thử với hình học giả theo tài liệu Ruby API).
 - Trong SketchUp thật: chặn xoá và ghi đè lúc chạy lệnh, ngắt lệnh quá 2 phút, đóng khung lúc bot đang chờ, Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.

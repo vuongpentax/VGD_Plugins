@@ -11,11 +11,11 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder voice tools skills engines turn setup chat].freeze
+    CODE_FILES = %w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder voice tools skills engines turn setup tab chat].freeze
     CODE_CLASSES = %i[Store WinProcess McpServer Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
-                      TurnUndo Changes Backup Meter Limits Solids Builder Voice Tools Skills Engines Turn Setup Chat].freeze
+                      TurnUndo Changes Backup Meter Limits Solids Builder Voice Tools Skills Engines Turn Setup Tab Chat].freeze
 
-    # Đổi file trong cùng cửa sổ thì khung chat chuyển sang đoạn chat của file đó
+    # Đổi file trong cùng cửa sổ, hoặc đổi tab (SketchUp 2027), thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver
       def expectsStartupModelNotifications
         true
@@ -23,12 +23,24 @@ module VGD
 
       def onNewModel(model)
         ClaudeChat.watch(model)
-        ClaudeChat.current_chat&.switch_model(true)
+        ClaudeChat.current_chat&.switch_model(true, model)
       end
 
       def onOpenModel(model)
         ClaudeChat.watch(model)
-        ClaudeChat.current_chat&.switch_model
+        ClaudeChat.current_chat&.switch_model(false, model)
+      end
+
+      # Chờ SketchUp đổi tab xong rồi mới xem, vì lúc đóng tab sự kiện này tới trước khi tab mới sẵn sàng
+      def onActivateModel(model)
+        ClaudeChat.watch_once(model)
+        UI.start_timer(0, false) { ClaudeChat.current_chat&.sync }
+      end
+
+      # Có từ SketchUp 2027
+      def onCloseModel(model)
+        ClaudeChat.current_chat&.tab_closing(model)
+        ClaudeChat.unwatch(model)
       end
 
       def onQuit
@@ -38,31 +50,31 @@ module VGD
 
     # Lưu lần đầu hoặc lưu sang tên mới thì đoạn chat đi theo ngay. Model đổi, Undo, Redo thì ghim comment được đọc lại
     class SaveWatcher < Sketchup::ModelObserver
-      def onPostSaveModel(_model)
-        ClaudeChat.current_chat&.model_saved
+      def onPostSaveModel(model)
+        ClaudeChat.current_chat&.model_saved(model)
       end
 
-      def onTransactionCommit(_model)
-        ClaudeChat.model_changed(:committed)
+      def onTransactionCommit(model)
+        ClaudeChat.model_changed(:committed, model)
       end
 
-      def onTransactionUndo(_model)
-        ClaudeChat.model_changed(:undone)
+      def onTransactionUndo(model)
+        ClaudeChat.model_changed(:undone, model)
       end
 
-      def onTransactionRedo(_model)
-        ClaudeChat.model_changed(:redone)
+      def onTransactionRedo(model)
+        ClaudeChat.model_changed(:redone, model)
       end
 
-      def onTransactionAbort(_model)
-        ClaudeChat.model_changed(nil)
+      def onTransactionAbort(model)
+        ClaudeChat.model_changed(nil, model)
       end
     end
 
     # Chỉ ghi nhận rồi đọc lại sau, không đọc hay sửa model ngay trong lúc SketchUp đang báo
-    def self.model_changed(what)
+    def self.model_changed(what, model)
       Pins.refresh
-      current_chat&.model_changed(what)
+      current_chat&.model_changed(what, model)
     end
 
     def self.watch(model)
@@ -71,8 +83,30 @@ module VGD
       @save_watcher ||= SaveWatcher.new
       model.remove_observer(@save_watcher)
       model.add_observer(@save_watcher)
-      Pins.forget
+      # Bản cũ chỉ mở một file, và có thể dùng lại chính model đó cho file mới
+      watched.clear unless Tab.multi?
+      watched[model] = true
+      Pins.forget(Tab.multi? ? model : nil)
       PinView.show(model)
+    end
+
+    # Các model đang mở mà plugin đã gắn bộ theo dõi
+    def self.watched
+      @watched ||= {}.compare_by_identity
+    end
+
+    # Tab mà SketchUp không báo lúc mở thì gắn khi thấy nó lần đầu
+    def self.watch_once(model)
+      watch(model) unless model.nil? || watched.key?(model)
+    end
+
+    def self.unwatch(model)
+      watched.delete(model)
+      Pins.forget(model)
+    end
+
+    def self.open_models
+      watched.keys.select(&:valid?) | [Sketchup.active_model || nil].compact
     end
 
     def self.code_paths
@@ -103,11 +137,11 @@ module VGD
     def self.load_new_code
       reopen = chat.visible?
       chat.shutdown
-      PinView.hide(Sketchup.active_model)
+      open_models.each { |model| PinView.hide(model) }
       @chat = nil
       CODE_CLASSES.each { |name| remove_const(name) if const_defined?(name, false) }
       code_paths.each { |path| load path }
-      PinView.show(Sketchup.active_model)
+      open_models.each { |model| PinView.show(model) }
       chat.show if reopen
       UI.messagebox("Đã tải lại VGD Claude Chat #{VERSION}.")
     rescue StandardError, ScriptError => e

@@ -13,6 +13,9 @@ module VGD
       # Tên file gắn cho code của bot khi eval, để nhận ra lời gọi từ bot
       SOURCE = 'claude_chat'
       WRITE_FLAGS = File::WRONLY | File::RDWR | File::TRUNC
+      MOVED = 'SketchUp đã chuyển sang tab khác. Bot chỉ làm ở tab người dùng gửi tin, nên dừng ở đây. ' \
+              'Bảo người dùng qua tab đó rồi nhắn tiếp, tab đó có đoạn chat riêng.'
+      NO_TIMER = 'Không hẹn giờ chạy sau (UI.start_timer): lúc đó người dùng có thể đang ở tab khác. Làm xong ngay trong lệnh này.'
       # Lệnh menu của SketchUp mà bot được gọi: đổi góc nhìn, chọn công cụ, kiểu hiển thị, scene, ẩn hiện, Undo, Redo
       MENU = /\A(?:view|select|render|page|fixNonPlanar|edit(?:Hide|Unhide|Undo|Redo))\w*:\z/.freeze
 
@@ -25,6 +28,7 @@ module VGD
           @thread = Thread.current
           @refused = []
           @swaps = []
+          @home = Sketchup.active_model if defined?(Sketchup)
           begin
             install
             yield
@@ -86,6 +90,7 @@ module VGD
           swap(Sketchup.singleton_class, :send_action) { |_, args| refuse(@permit.menu_refusal) unless args[0].to_s =~ MENU }
           swap(Sketchup.singleton_class, :save_thumbnail) { |_, args| touch(:write, args[1]) }
           swap(constant('Sketchup::Model'), :close) { |*_| close }
+          swap(constant('UI')&.singleton_class, :start_timer) { |*_| refuse(NO_TIMER) if Tab.multi? && direct_call? }
           swap(constant('Sketchup::Model'), :save) { |model, args| touch(:write, args.find { |a| path?(a) } || model.path) }
           swap(constant('Layout::Document'), :save) { |doc, args| touch(:write, args.find { |a| path?(a) } || doc.path) }
           [['Sketchup::Model', :save_copy, :export, :save_thumbnail], ['Sketchup::View', :write_image], ['Sketchup::Material', :save_as, :write_thumbnail],
@@ -117,8 +122,9 @@ module VGD
         def wrap(place, name, original, check)
           guard = self
           place.send(:define_method, name) do |*args, **options, &block|
-            check.call(self, args, options) if guard.send(:bot_call?)
-            original.bind(self).call(*args, **options, &block)
+            by_bot = guard.send(:bot_call?)
+            check.call(self, args, options) if by_bot
+            original.bind(self).call(*args, **options, &block).tap { guard.send(:stay) if by_bot }
           end
         end
 
@@ -143,6 +149,12 @@ module VGD
             return root.nil? || false if root.nil? || root.include?('/plugins/')
           end
           false
+        end
+
+        # Bộ theo dõi của khung chat và plugin khác cũng hẹn giờ trong lúc code của bot đang chạy, nên chỉ xét dòng gọi thẳng từ code đó
+        def direct_call?
+          place = caller_locations(1).find { |l| l.path.to_s.tr('\\', '/') != own_file }
+          !place.nil? && (place.path == SOURCE || place.path.to_s.start_with?('(eval'))
         end
 
         def own_file
@@ -181,6 +193,15 @@ module VGD
 
         def close
           refuse(@permit.close_refusal)
+        end
+
+        # SketchUp 2027 mở file vào tab mới và chuyển sang đó: phần còn lại của lệnh không được chạy vào tab ấy
+        def stay
+          refuse(MOVED) if moved?
+        end
+
+        def moved?
+          defined?(Sketchup) && Tab.multi? && !@home.equal?(Sketchup.active_model)
         end
 
         def refuse(reason)

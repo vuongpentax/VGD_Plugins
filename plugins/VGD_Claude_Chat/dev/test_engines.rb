@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[version store win_process risk consent gate guard turn_undo meter limits solids builder voice skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[version store win_process risk consent gate guard turn_undo meter limits solids builder voice skills engines tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
@@ -181,7 +181,9 @@ module ClaudeChatEnginesTest
     dialog.define_singleton_method(:execute_script) { |js| sent << JSON.parse(js[/\Areceive\((.*)\)\z/m, 1]) }
     chat = VGD::ClaudeChat::Chat.allocate
     data = { 'sessions' => {}, 'log' => [{ 'role' => 'user', 'text' => 'a' }] }
-    { :@dialog => dialog, :@data => data, :@engine => E::Claude.new }.each { |name, value| chat.instance_variable_set(name, value) }
+    tab = VGD::ClaudeChat::Tab.allocate
+    tab.data = data
+    { :@dialog => dialog, :@tab => tab, :@work => tab, :@engine => E::Claude.new }.each { |name, value| chat.instance_variable_set(name, value) }
     chat.send(:handle_event, usage: { 'new' => 5, 'cached' => 1, 'out' => 2, 'context' => 500_000 })
     check 'Khung chat: hiện số của lượt', sent.last == { 'type' => 'usage', 'value' => { 'new' => 5, 'cached' => 1, 'out' => 2, 'context' => 500_000, 'engine' => 'claude' } }
     check 'Khung chat: chat dài mấy cũng không tự xoá', data['log'].size == 1

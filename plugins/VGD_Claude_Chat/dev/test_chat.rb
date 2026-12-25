@@ -20,7 +20,16 @@ module Sketchup
   Model = FakeModel
 
   class << self
-    attr_accessor :active_model, :status_text
+    attr_accessor :active_model, :status_text, :tabs
+
+    # SketchUp 2027: nhiều file mở cùng lúc bằng tab
+    def mdi?
+      tabs == true
+    end
+
+    def open_file(_path)
+      self.active_model = Model.new('C:/moi mo.skp')
+    end
 
     def undo
       active_model.undo
@@ -104,7 +113,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder voice tools skills engines turn setup chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder voice tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -194,7 +203,7 @@ module ClaudeChatChatTest
   end
 
   def self.log(chat)
-    chat.instance_variable_get(:@data)['log'].map { |m| [m['role'], m['text']] }
+    chat.instance_variable_get(:@tab).data['log'].map { |m| [m['role'], m['text']] }
   end
 
   # Gửi một tin và chạy tới khi xong, hoặc tới khi hết số nhịp
@@ -235,6 +244,8 @@ module ClaudeChatChatTest
     working_time
     voice
     account_limits
+    tabs
+    tab_drafts
     comments
     @fails
   ensure
@@ -452,6 +463,161 @@ module ClaudeChatChatTest
     check 'đóng mở lại khung vẫn nhớ tin nháp có chữ nói', events(chat, 'state').last['draft'] == { 'text' => 'tin nói dở', 'images' => [], 'spoken' => true }
   end
 
+  # ---- nhiều tab trong SketchUp 2027
+
+  def self.open_tab(name)
+    path = name.empty? ? '' : "#{@folder[1]}/#{name}.skp"
+    Sketchup::Model.new(path).tap { |model| model.add('Có sẵn') }
+  end
+
+  # Đổi tab mà SketchUp không báo gì: khung chat phải tự thấy
+  def self.go_to(model)
+    Sketchup.active_model = model
+    3.times { UI.timer&.call }
+  end
+
+  def self.shown(chat)
+    events(chat, 'state').last['log'].map { |m| m['text'] }
+  end
+
+  def self.saved_log(model)
+    C::Store.read_json(C::Store.chat_file(model.path)).to_h['log'].to_a.map { |m| m['text'] }
+  end
+
+  def self.tabs
+    Sketchup.tabs = true
+    a = open_tab('tab_a')
+    b = open_tab('tab_b')
+    Sketchup.active_model = a
+    chat = C::Chat.new
+    chat.instance_variable_get(:@setup).define_singleton_method(:state) { 'ready' }
+    chat.instance_variable_get(:@setup).define_singleton_method(:check) { nil }
+    chat.show
+    dialog(chat).callbacks['ready'].call(nil)
+    [a, b].each { |m| m.listener = ->(what) { C::Pins.refresh; chat.model_changed(what, m) } }
+    long = [start, :wait] + [:wait] * 400
+    tools = -> { chat.instance_variable_get(:@tools) }
+    answers = []
+    draw = ->(name) { tools.call.call('run_ruby', 'code' => format(ADD, name)) { |r| answers << r['content'][0]['text'] } }
+    stop = -> { dialog(chat).callbacks['stop'].call(nil) }
+
+    send_text(chat, 'việc A', [start('pa'), said('Xong A'), DONE])
+    go_to(b)
+    check 'đổi tab thì hiện đoạn chat của tab đó', shown(chat).empty? && events(chat, 'state').last['file'] == 'tab_b.skp', events(chat, 'state').last
+    send_text(chat, 'việc B', [start('pb'), said('Xong B'), DONE])
+    check 'mỗi tab một đoạn chat, không ghi lẫn sang file kia', saved_log(a) == ['việc A', 'Xong A'] && saved_log(b) == ['việc B', 'Xong B'], [saved_log(a), saved_log(b)]
+    check 'mỗi tab một cuộc trò chuyện với bot', !C::WinProcess.commands.last.include?('--resume')
+    go_to(a)
+    check 'quay lại tab cũ thì đoạn chat cũ còn nguyên', shown(chat) == ['việc A', 'Xong A']
+    b.path = "#{@folder[1]}/tab_b2.skp"
+    chat.model_saved(b)
+    check 'lưu tên mới ở tab kia không đụng đoạn chat đang hiện', saved_log(b) == ['việc B', 'Xong B'] && shown(chat) == ['việc A', 'Xong A'] && saved_log(a) == ['việc A', 'Xong A']
+
+    send_text(chat, 'vẽ', long.dup, ticks: 1)
+    draw['Một']
+    go_to(b)
+    draw['Hai']
+    check 'đang ở tab khác thì lệnh vẽ phải chờ, không vẽ vào tab nào', names(b) == ['Có sẵn'] && names(a) == ['Có sẵn', 'Một'] && answers.size == 1, [names(a), names(b)]
+    where = events(chat, 'elsewhere').last
+    check 'báo rõ bot đang chờ ở tab nào', where && where['state'] == 'wait' && where['file'] == 'tab_a.skp', where
+    count = log(chat).size
+    dialog(chat).callbacks['send'].call(nil, 'xen ngang', [], false)
+    check 'bot đang bận ở tab kia thì tin ở tab này chưa gửi, không mất chữ', log(chat).size == count && events(chat, 'state').last['draft']['text'] == 'xen ngang'
+    go_to(a)
+    check 'quay lại đúng tab thì làm tiếp vào tab đó', names(a) == ['Có sẵn', 'Một', 'Hai'] && names(b) == ['Có sẵn'] && answers.size == 2, [names(a), names(b)]
+    check 'sao lưu đúng file của tab đó', a.copies.size == 1 && b.copies.empty?
+    go_to(b)
+    stop.call
+    check 'bấm Dừng ở tab kia vẫn dừng được, ghi vào đúng đoạn chat', saved_log(a).last == 'Đã dừng.' && saved_log(b) == ['việc B', 'Xong B'] && events(chat, 'elsewhere').last['state'].nil?
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'nút hoàn tác không lùi nhầm tab', names(a).size == 3 && names(b) == ['Có sẵn'] && !events(chat, 'undo').last['ready']
+    go_to(a)
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'về đúng tab thì hoàn tác được', names(a) == ['Có sẵn'], names(a)
+
+    asked = C::Gate::MODES[0][0]
+    dialog(chat).callbacks['pick_mode'].call(nil, asked)
+    send_text(chat, 'vẽ', long.dup, ticks: 1)
+    draw['Ba']
+    question = events(chat, 'question').last['id']
+    Sketchup.active_model = b
+    dialog(chat).callbacks['answer'].call(nil, question, true)
+    check 'bấm Cho phép ngay sau khi đổi tab cũng không vẽ nhầm', names(a) == ['Có sẵn'] && names(b) == ['Có sẵn'], [names(a), names(b)]
+    go_to(a)
+    check 'quay lại thì vẽ đúng chỗ đã cho phép', names(a) == ['Có sẵn', 'Ba']
+    stop.call
+    dialog(chat).callbacks['pick_mode'].call(nil, 'acceptEdits')
+
+    send_text(chat, 'mở file khác rồi vẽ', long.dup, ticks: 1)
+    answers.clear
+    tools.call.call('run_ruby', 'code' => "Sketchup.open_file('C:/moi mo.skp'); Sketchup.active_model.entities.add_item('Lạc')") { |r| answers << r['content'][0]['text'] }
+    dialog(chat).callbacks['answer'].call(nil, events(chat, 'question').last['id'], true)
+    check 'bot tự mở tab khác thì phần sau của lệnh không vẽ vào tab đó', names(Sketchup.active_model).empty? && answers.last.include?('tab khác'), [names(Sketchup.active_model), answers]
+    go_to(a)
+    count = names(a).size
+    tools.call.call('run_ruby', 'code' => "UI.start_timer(0) { Sketchup.active_model.entities.add_item('Trễ') }") { |r| answers << r['content'][0]['text'] }
+    check 'bot không hẹn giờ vẽ sau được, vì lúc đó có thể đang ở tab khác', names(a).size == count && answers.last.include?('Không hẹn giờ')
+    stop.call
+
+    send_text(chat, 'vẽ', long.dup, ticks: 1)
+    go_to(b)
+    draw['Bốn']
+    a.closed = true
+    chat.tab_closing(a)
+    3.times { UI.timer&.call }
+    check 'đóng tab bot đang làm thì dừng và báo, không vẽ sang tab khác', chat.busy_reason.nil? && names(b) == ['Có sẵn'] && saved_log(a).last.include?('đã đóng') && events(chat, 'elsewhere').last['state'] == 'closed', [saved_log(a).last(2), events(chat, 'elsewhere').last]
+    check 'tab còn lại vẫn dùng bình thường', shown(chat) == ['việc B', 'Xong B']
+    send_text(chat, 'tiếp B', [start('pb'), said('Ok'), DONE])
+    check 'và nối đúng cuộc trò chuyện của nó', C::WinProcess.commands.last.include?('--resume pb')
+
+    again = open_tab('tab_a')
+    go_to(again)
+    check 'mở lại file đã đóng thì đoạn chat cũ còn', shown(chat).first(2) == ['việc A', 'Xong A']
+    send_text(chat, 'vẽ', long.dup, ticks: 1)
+    again.closed = true
+    go_to(b)
+    check 'đóng tab đang hiện lúc bot đang làm: qua tab kế vẫn thấy lời báo', events(chat, 'elsewhere').last.values_at('state', 'file') == ['closed', 'tab_a.skp'] && chat.busy_reason.nil?, events(chat, 'elsewhere').last
+    check 'tab đóng mà SketchUp không báo thì vẫn chạy tiếp được', shown(chat).last == 'Ok'
+    Sketchup.active_model = nil
+    3.times { UI.timer&.call }
+    check 'đóng hết tab thì khung chat không lỗi', events(chat, 'state').last['log'].empty?
+    chat.shutdown
+  ensure
+    Sketchup.tabs = false
+  end
+
+  def self.tab_drafts
+    Sketchup.tabs = true
+    one = open_tab('')
+    two = open_tab('')
+    Sketchup.active_model = one
+    chat = C::Chat.new
+    chat.instance_variable_get(:@setup).define_singleton_method(:state) { 'ready' }
+    chat.instance_variable_get(:@setup).define_singleton_method(:check) { nil }
+    chat.show
+    dialog(chat).callbacks['ready'].call(nil)
+    state = -> { events(chat, 'state').last }
+    first = state.call['tab']
+    send_text(chat, 'việc một', [start, said('Ok'), DONE])
+    go_to(two)
+    check 'hai tab đều chưa lưu vẫn là hai đoạn chat', shown(chat).empty? && state.call['tab'] != first
+    dialog(chat).callbacks['draft'].call(nil, 'gõ dở ở tab một', [], false, first)
+    check 'chữ gõ dở ở lại đúng tab', state.call['draft']['text'] == ''
+    go_to(one)
+    check 'quay lại thì chữ gõ dở còn', shown(chat) == ['việc một', 'Ok'] && state.call['draft']['text'] == 'gõ dở ở tab một'
+    Sketchup.active_model = two
+    dialog(chat).callbacks['send'].call(nil, 'vẽ ở tab một', [], false, first)
+    check 'vừa đổi tab mà bấm gửi thì không gửi nhầm, có báo', chat.busy_reason.nil? && state.call['log'].empty? && events(chat, 'message').last['text'].include?('chưa gửi')
+    go_to(one)
+    check 'tin đó còn trong ô nhắn của tab cũ', state.call['draft']['text'] == 'vẽ ở tab một'
+    one.path = "#{@folder[1]}/mot.skp"
+    chat.model_saved(one)
+    check 'lưu tab lần đầu thì đoạn chat đi theo đúng tab', saved_log(one) == ['việc một', 'Ok'] && events(chat, 'file').last['file'] == 'mot.skp'
+    chat.shutdown
+  ensure
+    Sketchup.tabs = false
+  end
+
   def self.account_limits
     chat = new_chat("#{@folder[0]}/han_muc.skp")
     shown = -> { events(chat, 'limits').last }
@@ -646,11 +812,11 @@ module ClaudeChatChatTest
     send_text(chat, 'tiếp', [start('mot'), said('ok'), DONE])
     check 'và nối tiếp đúng cuộc trò chuyện đó', C::WinProcess.commands.last.include?('--resume mot')
     again = new_chat("#{@folder[0]}/cu.skp")
-    check 'đoạn cũ còn sau khi mở lại SketchUp', again.instance_variable_get(:@data)['old'].size == 1
+    check 'đoạn cũ còn sau khi mở lại SketchUp', again.instance_variable_get(:@tab).data['old'].size == 1
     dialog(again).callbacks['delete_old'].call(nil, 0)
     check 'xoá hẳn được', C::Store.load_chat("#{@folder[0]}/cu.skp")['old'].empty? && log(again).size == 4
-    12.times { |i| chat.instance_variable_get(:@data)['log'] << { 'role' => 'user', 'text' => i.to_s }; dialog(chat).callbacks['new_chat'].call(nil) }
-    check 'chỉ giữ 10 đoạn gần nhất', chat.instance_variable_get(:@data)['old'].size == 10
+    12.times { |i| chat.instance_variable_get(:@tab).data['log'] << { 'role' => 'user', 'text' => i.to_s }; dialog(chat).callbacks['new_chat'].call(nil) }
+    check 'chỉ giữ 10 đoạn gần nhất', chat.instance_variable_get(:@tab).data['old'].size == 10
   end
 
   def self.last(chat, type)
@@ -777,7 +943,7 @@ module ClaudeChatChatTest
     dialog(chat).callbacks['ready'].call(nil)
     check 'đóng khung rồi mở lại thì tin đang gõ còn nguyên', last(chat, 'state')['draft'] == { 'text' => 'đang gõ dở', 'images' => ['data:image/png;base64,AA=='], 'spoken' => false }
     send_text(chat, 'gửi', [start, :wait] + [:wait] * 200, ticks: 1)
-    check 'gửi xong thì bỏ tin nháp', chat.instance_variable_get(:@draft)['text'].empty?
+    check 'gửi xong thì bỏ tin nháp', chat.instance_variable_get(:@tab).draft['text'].empty?
     chat.send(:ask, [C::Risk::DELETE], [], 'x') { |_| nil }
     dialog(chat).close
     check 'đóng khung lúc bot đang chờ trả lời thì nhắc ở thanh trạng thái', Sketchup.status_text.include?('đang chờ anh/chị cho phép')

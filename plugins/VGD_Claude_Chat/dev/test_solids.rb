@@ -248,7 +248,7 @@ module Sketchup
   end
 end
 
-%w[version store risk consent gate guard ruby_runner pins solids builder tools].each do |name|
+%w[version store risk consent gate guard ruby_runner pins solids builder tools tab].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 

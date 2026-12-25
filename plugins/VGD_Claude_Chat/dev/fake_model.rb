@@ -128,7 +128,7 @@ class FakeModel
     end
   end
 
-  attr_accessor :path, :state, :listener, :active_path, :copies, :copy_fails, :undo_works
+  attr_accessor :path, :state, :listener, :active_path, :copies, :copy_fails, :undo_works, :closed
   attr_reader :log
 
   def initialize(path = '')
@@ -156,7 +156,7 @@ class FakeModel
   end
 
   def valid?
-    true
+    @closed != true
   end
 
   def modified?

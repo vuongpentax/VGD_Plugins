@@ -18,7 +18,7 @@ module VGD
 
       # Các ghim chưa xong cùng chỗ trên màn hình: [ghim, điểm, loại màu]
       def on_screen(view)
-        pins = Pins.current
+        pins = Pins.of(view.model)
         return [] unless pins
 
         pins.open.map do |pin|
@@ -157,7 +157,7 @@ module VGD
 
       def deactivate(view)
         view.invalidate
-        @on.stopped
+        @on.stopped(self)
       end
 
       def suspend(view)
@@ -169,8 +169,8 @@ module VGD
         view.invalidate
       end
 
-      def onCancel(reason, _view)
-        Sketchup.active_model.select_tool(nil) unless reason == 2
+      def onCancel(reason, view)
+        view.model.select_tool(nil) unless reason == 2
       end
 
       def onMouseMove(_flags, x, y, view)
@@ -186,7 +186,7 @@ module VGD
 
         @draft = @input.position
         view.invalidate
-        @on.placed(anchor(view))
+        @on.placed(anchor(view), view.model)
       end
 
       def getExtents
@@ -211,7 +211,7 @@ module VGD
         steps = path.select { |e| Pins::INSTANCES.include?(e.typename) }
         steps = path.first(1) if steps.empty?
         world = @input.position
-        move = steps.empty? ? nil : Pins.current.world_transform(steps)
+        move = steps.empty? ? nil : Pins.of(view.model).world_transform(steps)
         steps = [] unless move
         { 'path' => steps.map(&:persistent_id).join('.'), 'names' => Pins.names(steps), 'world' => world.to_a.map(&:to_f),
           'local' => (move ? world.transform(move.inverse) : world).to_a.map(&:to_f), 'camera' => Pins.camera_values(view.camera) }

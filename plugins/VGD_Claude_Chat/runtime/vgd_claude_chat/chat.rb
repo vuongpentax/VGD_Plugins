@@ -5,11 +5,13 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Voice, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Tab, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
       TICK = 0.1
+      # Bao lâu xem lại một lần tab nào đang mở. SketchUp có báo khi đổi tab, nhưng tài liệu không hứa là luôn báo
+      WATCH = 0.5
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'measure' => 'Đang đo và kiểm khối', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
         'user_image' => 'Đang xem ảnh', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
@@ -40,18 +42,21 @@ module VGD
         @questions = {}
         @allowed = []
         @question_id = 0
-        @draft = { 'text' => '', 'images' => [], 'spoken' => false }
-        @undo = TurnUndo.new
+        # Các lệnh của bot đang chờ người dùng quay lại đúng tab
+        @held = []
         Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { push_setup }
         @limits = Limits.new { push_limits }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
-        load_model_chat
+        # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
+        @tabs = [@tab = Tab.new(Sketchup.active_model || nil)]
       end
 
       def show
         return @dialog.bring_to_front if @dialog&.visible?
+
+        sync
 
         @dialog = UI::HtmlDialog.new(dialog_title: 'VGD Claude Chat', preferences_key: 'VGD_ClaudeChat', width: 420,
                                      height: 720, min_width: 320, min_height: 400, style: UI::HtmlDialog::STYLE_DIALOG)
@@ -59,6 +64,7 @@ module VGD
         @dialog.set_on_closed { panel_closed }
         @dialog.set_file(File.join(__dir__, 'ui', 'index.html'))
         @dialog.show
+        watch_tabs
         @setup.check
       end
 
@@ -73,7 +79,7 @@ module VGD
       # Việc đang làm dở mà tải lại code sẽ cắt ngang; nil là đang rảnh
       def busy_reason
         return 'Đang trả lời trong khung chat.' if @turn
-        return 'Đang hoàn tác.' if @undo.running?
+        return 'Đang hoàn tác.' if @tabs.any? { |tab| tab.undo.running? }
 
         case @setup.state
         when 'installing' then "Đang cài #{@engine.label}."
@@ -82,21 +88,45 @@ module VGD
       end
 
       # fresh: vừa tạo file mới, nên mở đoạn chat trống dù hai file đều chưa có tên
-      def switch_model(fresh = false)
+      def switch_model(fresh = false, model = Sketchup.active_model || nil)
+        return model_replaced(fresh, model) if Tab.multi?
+
         @pins.close
-        return if !fresh && @path == model_path
+        same = @tab.model.equal?(model)
+        if !fresh && @tab.path == (model ? model.path.to_s : '')
+          @tab.undo.clear unless same
+          return @tab.model = model
+        end
 
         stop
-        @undo.clear
-        @seen = nil
-        load_model_chat
-        @plan = false
+        @tab.undo.clear
+        @tabs = [@tab = Tab.new(model, id: @tab.id, draft: @tab.draft)]
         push_state
       end
 
+      # Xem tab nào đang mở. Khác tab đang hiện thì đổi đoạn chat theo và trả về true
+      def sync
+        return false unless Tab.multi?
+
+        drop_closed
+        model = Sketchup.active_model || nil
+        return false if @tabs.include?(@tab) && @tab.model.equal?(model)
+
+        @pins.close
+        @tab = tab_of(model) || add_tab(model)
+        push_state
+        true
+      end
+
+      # SketchUp sắp đóng một tab
+      def tab_closing(model)
+        tab = tab_of(model)
+        tab_lost if tab && @turn && @work.equal?(tab)
+      end
+
       # Thao tác của người dùng, của bot, Undo, Redo đều báo về đây: gom lại, vẽ lại danh sách một lần
-      def model_changed(what)
-        @undo.public_send(what) if what
+      def model_changed(what, model = Sketchup.active_model)
+        tab_of(model)&.undo&.public_send(what) if what
         return if @change_waiting || !visible?
 
         @change_waiting = true
@@ -108,18 +138,20 @@ module VGD
       end
 
       # File vừa được lưu lần đầu hoặc sang tên mới: đoạn chat đi theo ngay, không chờ tin nhắn sau
-      def model_saved
-        return if @path == model_path
+      def model_saved(model = Sketchup.active_model)
+        tab = tab_of(model)
+        return if tab.nil? || tab.path == model.path.to_s
 
-        @path = model_path
-        Store.save_chat(@path, @data)
-        push('type' => 'file', 'file' => file_name, 'folder' => work_folder)
+        tab.path = model.path.to_s
+        tab.save
+        push('type' => 'file', 'file' => tab.name, 'folder' => work_folder) if tab.equal?(@tab)
       end
 
       def shutdown
         stop
         @setup.shutdown
         @limits.shutdown
+        stop_watching
         @pins.close
         @dialog.close if visible?
         @server&.close
@@ -129,17 +161,17 @@ module VGD
       private
 
       def add_callbacks
-        @dialog.add_action_callback('ready') { |_| push_state }
-        @dialog.add_action_callback('send') { |_, text, images, spoken| send_message(text.to_s, Array(images), spoken == true) }
-        @dialog.add_action_callback('draft') { |_, text, images, spoken| @draft = { 'text' => text.to_s, 'images' => Array(images), 'spoken' => spoken == true } }
+        @dialog.add_action_callback('ready') { |_| sync || push_state }
+        @dialog.add_action_callback('send') { |_, text, images, spoken, tab| send_message(message(text, images, spoken), tab) }
+        @dialog.add_action_callback('draft') { |_, text, images, spoken, tab| tab_with(tab)&.draft = message(text, images, spoken) }
         @dialog.add_action_callback('voice') { |_, agreed| open_voice(agreed == true) }
-        @dialog.add_action_callback('pick_mode') { |_, mode| pick_mode(mode.to_s) }
-        @dialog.add_action_callback('go') { |_, mode| go(mode.to_s) }
+        @dialog.add_action_callback('pick_mode') { |_, mode| sync || pick_mode(mode.to_s) }
+        @dialog.add_action_callback('go') { |_, mode| sync || go(mode.to_s) }
         @dialog.add_action_callback('stop') { |_| stop }
-        @dialog.add_action_callback('new_chat') { |_| reset_chat }
+        @dialog.add_action_callback('new_chat') { |_| sync || reset_chat }
         @dialog.add_action_callback('answer') { |_, id, allowed, again| answer(id.to_i, allowed == true, again == true) }
-        @dialog.add_action_callback('open_old') { |_, index| open_old(index.to_i) }
-        @dialog.add_action_callback('delete_old') { |_, index| delete_old(index.to_i) }
+        @dialog.add_action_callback('open_old') { |_, index| sync || open_old(index.to_i) }
+        @dialog.add_action_callback('delete_old') { |_, index| sync || delete_old(index.to_i) }
         @dialog.add_action_callback('pick_folder') { |_| pick_folder }
         @dialog.add_action_callback('pick_model') { |_, choice| pick_model(choice.to_s) }
         @dialog.add_action_callback('skills') { |_| push_skills }
@@ -148,32 +180,115 @@ module VGD
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
-        @dialog.add_action_callback('undo_turn') { |_| undo_turn }
-        @dialog.add_action_callback('open_backups') { |_| open_backups }
+        @dialog.add_action_callback('undo_turn') { |_| sync || undo_turn }
+        @dialog.add_action_callback('open_backups') { |_| sync || open_backups }
         @dialog.add_action_callback('read_limits') { |_| @limits.read(@engine) }
         @dialog.add_action_callback('open_limits') { |_| UI.openURL(@engine.limits_page) }
         @dialog.add_action_callback('open_link') { |_, address| open_link(address.to_s) }
         @pins.add_callbacks(@dialog)
       end
 
-      def model_path
-        Sketchup.active_model ? Sketchup.active_model.path : ''
+      # ---- các tab
+
+      def tab_of(model)
+        @tabs.find { |tab| tab.model.equal?(model || nil) } || (@tab unless Tab.multi?)
       end
 
-      def load_model_chat
-        @path = model_path
-        @data = Store.load_chat(@path)
-        @data['id'] ||= SecureRandom.hex(6)
-        @data['sessions'] ||= {}
-        @data['old'] ||= []
+      # Trang gửi kèm mã tab mà nó đang hiện; không gửi thì là tab đang hiện
+      def tab_with(id)
+        id.nil? ? @tab : @tabs.find { |tab| tab.id == id }
       end
 
-      def file_name
-        @path.empty? ? 'Model chưa lưu' : File.basename(@path)
+      def add_tab(model)
+        path = model ? model.path.to_s : ''
+        twin = @tabs.find { |tab| !path.empty? && tab.path == path }
+        ClaudeChat.watch_once(model) if ClaudeChat.respond_to?(:watch_once)
+        Tab.new(model, data: twin&.data).tap { |tab| @tabs << tab }
       end
 
-      def work_folder
-        [Store.settings['folder'], File.dirname(@path), File.join(ENV['USERPROFILE'].to_s, 'Documents')]
+      # Tab vừa mở file khác vào chính nó thì đoạn chat cũ không còn đúng nữa
+      def model_replaced(fresh, model)
+        tab = tab_of(model)
+        if tab && (fresh ? tab.data['log'].any? : tab.path != model.path.to_s)
+          tab_lost if @turn && @work.equal?(tab)
+          tab.undo.clear
+          @tabs.delete(tab)
+        end
+        sync
+      end
+
+      def drop_closed
+        closed = @tabs.reject(&:open?)
+        return if closed.empty?
+
+        tab_lost if @turn && closed.include?(@work)
+        @tabs -= closed
+      end
+
+      # Tab bot đang làm không còn nữa
+      def tab_lost
+        stop('Đã dừng vì tab này đã đóng hoặc đã mở file khác.')
+        # Khung chat sắp chuyển sang tab khác, lời báo này phải còn ở đó
+        @lost = true
+        push_elsewhere('closed')
+      end
+
+      def watch_tabs
+        @watcher ||= UI.start_timer(WATCH, true) { visible? ? sync : stop_watching } if Tab.multi?
+      end
+
+      def stop_watching
+        UI.stop_timer(@watcher) if @watcher
+        @watcher = nil
+      end
+
+      # Lượt đang chạy thuộc tab đang hiện
+      def working_here?
+        !@turn.nil? && @work.equal?(@tab)
+      end
+
+      # Lệnh của bot chỉ được đụng vào model khi đúng tab của lượt này đang mở; không thì chờ người dùng quay lại.
+      # Khối nhận nil là làm được, nhận chữ là lý do không làm
+      def when_here(&run)
+        return run.call(nil) unless Tab.multi?
+
+        sync
+        return run.call(TAB_GONE) if @turn.nil? || !@work.open?
+        return run.call(nil) if @work.here?
+
+        @held << run
+        waiting
+        Sketchup.status_text = "VGD Claude Chat đang chờ quay lại tab #{@work.name} để làm tiếp." unless visible?
+      end
+
+      TAB_GONE = 'Tab SketchUp của tin nhắn này không còn. Dừng ở đây, không làm ở tab khác.'
+
+      def release_held
+        return if @held.empty? || !@work.here?
+
+        held = @held
+        @held = []
+        waiting
+        held.each { |run| run.call(nil) }
+      end
+
+      # Đồng hồ đứng lại khi bot chờ người dùng: chờ bấm cho phép, hoặc chờ quay lại đúng tab
+      def waiting
+        @meter.waiting(@questions.any? || @held.any?)
+        push_clock
+        push_elsewhere
+      end
+
+      # Bot đang bận ở một tab khác với tab đang hiện: ask (chờ bấm cho phép), wait (chờ quay lại), work, done, closed
+      def push_elsewhere(state = nil)
+        return unless Tab.multi?
+
+        state ||= (@questions.any? ? 'ask' : @held.any? ? 'wait' : 'work') if @turn && !working_here?
+        push('type' => 'elsewhere', 'state' => state, 'file' => state && @work.name)
+      end
+
+      def work_folder(tab = @tab)
+        [Store.settings['folder'], File.dirname(tab.path), File.join(ENV['USERPROFILE'].to_s, 'Documents')]
           .compact.find { |f| f != '.' && File.directory?(f) } || Dir.pwd
       end
 
@@ -182,8 +297,11 @@ module VGD
       end
 
       def push_state
-        push('type' => 'state', 'file' => file_name, 'folder' => work_folder,
-             'log' => @data['log'], 'old' => @data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?, 'draft' => @draft)
+        push('type' => 'state', 'tab' => @tab.id, 'file' => @tab.name, 'folder' => work_folder,
+             'log' => @tab.data['log'], 'old' => @tab.data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => working_here?, 'draft' => @tab.draft)
+        push_elsewhere(@lost ? 'closed' : nil)
+        @lost = false
+        push('type' => 'delta', 'text' => @partial) if working_here? && !@partial.empty?
         push_clock
         push_mode
         push_usage
@@ -191,16 +309,16 @@ module VGD
         push_setup
         @pins.push_state
         push_undo
-        @questions.each { |id, q| push_question(id, q) }
+        @questions.each { |id, q| push_question(id, q) } if working_here?
       end
 
       def push_mode
-        push('type' => 'mode', 'value' => mode, 'modes' => Gate::MODES, 'planned' => @planned == true && @turn.nil?)
+        push('type' => 'mode', 'value' => mode, 'modes' => Gate::MODES, 'planned' => @tab.planned == true && @turn.nil?)
       end
 
       # Nút dưới câu trả lời: hoàn tác cả lượt, mở chỗ để bản sao lưu
       def push_undo
-        push('type' => 'undo', 'ready' => @turn.nil? && @undo.ready?, 'backup' => Backup.any?(@path))
+        push('type' => 'undo', 'ready' => !working_here? && @tab.undo.ready?, 'backup' => Backup.any?(@tab.path))
       end
 
       def push_setup
@@ -210,13 +328,13 @@ module VGD
 
       # Thời gian và số token của lượt gần nhất với công cụ đang chọn; token chỉ có khi công cụ báo
       def push_usage
-        usage = @data['usage']
+        usage = @tab.data['usage']
         push('type' => 'usage', 'value' => usage && usage['engine'] == @engine.id ? usage : nil)
       end
 
       # Khung chat tự đếm tiếp từ số giây này; ticking: false là đang chờ người dùng bấm
       def push_clock
-        push('type' => 'clock', 'seconds' => @meter.times['work'], 'ticking' => !@meter.waiting?) if @turn
+        push('type' => 'clock', 'seconds' => @meter.times['work'], 'ticking' => !@meter.waiting?) if working_here?
       end
 
       # Có thể đăng nhập tài khoản khác, nên hạn mức cũ không còn đúng
@@ -229,16 +347,25 @@ module VGD
         push({ 'type' => 'limits' }.merge(@limits.value(@engine)))
       end
 
-      def add_log(role, text)
-        @data['log'] << { 'role' => role, 'text' => text }
-        Store.save_chat(@path, @data)
-        push('type' => 'message', 'role' => role, 'text' => text)
+      def add_log(role, text, tab = @tab)
+        tab.data['log'] << { 'role' => role, 'text' => text }
+        tab.save
+        push('type' => 'message', 'role' => role, 'text' => text) if tab.equal?(@tab)
+      end
+
+      # Phần của lượt đang chạy: ghi vào đoạn chat của tab đó, và chỉ hiện khi tab đó đang hiện
+      def log_work(role, text)
+        add_log(role, text, @work)
+      end
+
+      def push_work(event)
+        push(event) if @work.equal?(@tab)
       end
 
       # ---- cấp độ quyền, nhớ theo thư mục dự án như app Claude; riêng Plan chỉ giữ trong đoạn chat đang mở
 
       def mode
-        return 'plan' if @plan
+        return 'plan' if @tab.plan
 
         settings = Store.settings
         saved = (settings['modes'] || {})[work_folder.downcase]
@@ -248,12 +375,12 @@ module VGD
       end
 
       def pick_mode(wanted)
-        return push_mode if @turn || Gate::MODES.none? { |id, _| id == wanted }
+        return push_mode if working_here? || Gate::MODES.none? { |id, _| id == wanted }
         return push_mode if wanted == 'bypassPermissions' && !bypass_allowed?
 
-        @plan = wanted == 'plan'
-        @planned = false
-        Store.save_setting('modes', (Store.settings['modes'] || {}).merge(work_folder.downcase => wanted)) unless @plan
+        @tab.plan = wanted == 'plan'
+        @tab.planned = false
+        Store.save_setting('modes', (Store.settings['modes'] || {}).merge(work_folder.downcase => wanted)) unless @tab.plan
         push_mode
       end
 
@@ -285,9 +412,24 @@ module VGD
 
       # ---- một lượt chat
 
-      def send_message(text, images, spoken)
-        @draft = { 'text' => '', 'images' => [], 'spoken' => false }
-        start_turn(text, images, spoken)
+      def message(text, images, spoken)
+        { 'text' => text.to_s, 'images' => Array(images), 'spoken' => spoken == true }
+      end
+
+      # id: tab mà trang đang hiện lúc bấm gửi. Người dùng vừa đổi tab, hoặc bot đang bận ở tab khác, thì trả tin về ô nhắn
+      def send_message(sent, id)
+        sync
+        tab = tab_with(id)
+        unless tab.equal?(@tab)
+          tab&.draft = sent
+          return push('type' => 'message', 'role' => 'note', 'text' => 'Anh/chị vừa chuyển sang tab khác nên tin chưa gửi. Tin còn trong ô nhắn của tab kia.')
+        end
+        if @turn && !working_here?
+          @tab.draft = sent
+          return push_state
+        end
+        @tab.draft = Tab.blank_draft
+        start_turn(sent['text'], sent['images'], sent['spoken'])
       end
 
       # spoken: tin có chữ nhập bằng giọng nói
@@ -295,17 +437,20 @@ module VGD
         return if busy_reason_for_turn? || (text.strip.empty? && images.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
-        @path = model_path
-        @planned = false
+        @tab.model = Sketchup.active_model || nil unless Tab.multi?
+        @lost = false
+        @work = @tab
+        @work.path = @work.model ? @work.model.path.to_s : ''
+        @work.planned = false
         push_mode
         add_log('user', images.empty? ? text : "#{text}\n[#{images.size} ảnh]".strip)
         @message = build_prompt(text, images, spoken)
-        @undo.start(Sketchup.active_model)
+        @work.undo.start(@work.model)
         push_undo
         @retried = false
         @meter = Meter.new
         # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
-        @gate = Gate.new(mode: mode, folder: work_folder, text: spoken ? '' : text) { |action, file| add_log('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
+        @gate = Gate.new(mode: mode, folder: work_folder, model: @work.model, text: spoken ? '' : text) { |action, file| log_work('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
         RubyRunner.reset
         run_turn(@message)
       rescue StandardError => e
@@ -317,36 +462,39 @@ module VGD
       ON_REQUEST = { delete: 'Xoá', rename: 'Đổi tên', overwrite: 'Lưu đè' }.freeze
 
       def run_turn(prompt)
-        folder = work_folder
+        folder = work_folder(@work)
         @tools ||= Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
         @tools.gate = @gate
-        @tools.mark = -> { @undo.mark }
+        @tools.mark = -> { @work.undo.mark }
+        @tools.when_here = ->(&run) { when_here(&run) }
         @tools.before_change = -> { back_up }
-        @tools.on_plan = ->(plan) { add_log('assistant', plan) unless plan.strip.empty? }
+        @tools.on_plan = ->(plan) { log_work('assistant', plan) unless plan.strip.empty? }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
         @stopped = false
         @partial = ''.dup
         @retrying = false
         @allowed = []
-        @data.delete('usage')
+        @held = []
+        @work.data.delete('usage')
         push_usage
-        session = @data['sessions'][@engine.id]
+        session = @work.data['sessions'][@engine.id]
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
-        @before = session ? @data.delete('totals') : {}
+        @before = session ? @work.data.delete('totals') : {}
         request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: prompt, model: @model,
                                        session: session, server: @server, mode: @gate.mode)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
-        push('type' => 'running', 'value' => true)
+        push_work('type' => 'running', 'value' => true)
         push_clock
+        push_elsewhere
         start_timer
       end
 
       def build_prompt(text, images, spoken)
         files = images.each_with_index.map { |data, i| save_image(data, i) }
-        selected = Sketchup.active_model ? Sketchup.active_model.selection.size : 0
+        selected = @work.model ? @work.model.selection.size : 0
         waiting = Pins.current&.open.to_a.size
-        lines = [text, "\n[SketchUp: file #{@path.empty? ? 'chưa lưu' : @path}, #{opened_group}đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
+        lines = [text, "\n[SketchUp: file #{@work.path.empty? ? 'chưa lưu' : @work.path}, #{opened_group}đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
         since = since_last_turn
         lines << "[#{since}]" if since
         lines << '[Tin này có phần nhập bằng giọng nói, tên và số có thể nghe sai. Chỗ nào vô lý thì hỏi lại, đừng đoán]' if spoken
@@ -355,17 +503,17 @@ module VGD
       end
 
       def opened_group
-        path = Sketchup.active_model&.active_path.to_a
+        path = @work.model&.active_path.to_a
         path.empty? ? '' : "đang mở để sửa nhóm #{Pins.names(path).join(' > ')} (id #{path.map(&:persistent_id).join('.')}), "
       end
 
       # Người dùng làm gì với model từ lúc bot trả lời xong: tự sửa tay, hay lùi phần bot vừa làm
       def since_last_turn
-        case @undo.outcome
+        case @work.undo.outcome
         when :gone then 'Người dùng đã hoàn tác hết phần bot sửa ở lượt trước'
         when :part then 'Người dùng đã hoàn tác một phần những gì bot sửa ở lượt trước, xem lại model trước khi làm tiếp'
         else
-          changes = @seen && Changes.between(@seen, Changes.snapshot(Sketchup.active_model))
+          changes = @work.seen && Changes.between(@work.seen, Changes.snapshot(@work.model))
           "Người dùng vừa tự sửa: #{changes}" if changes
         end
       end
@@ -379,14 +527,14 @@ module VGD
       def retry_without_session
         @retried = true
         @turn = nil
-        @data['sessions'].delete(@engine.id)
+        @work.data['sessions'].delete(@engine.id)
         recap = recap_text
-        add_log('note', "#{@engine.label} không còn giữ cuộc trò chuyện cũ. Đã mở cuộc mới#{' và gửi kèm vài tin gần nhất' unless recap.empty?}.")
+        log_work('note', "#{@engine.label} không còn giữ cuộc trò chuyện cũ. Đã mở cuộc mới#{' và gửi kèm vài tin gần nhất' unless recap.empty?}.")
         run_turn(recap + @message)
       end
 
       def recap_text
-        lines = @data['log'].select { |m| %w[user assistant].include?(m['role']) }[0...-1].last(RECAP_MESSAGES)
+        lines = @work.data['log'].select { |m| %w[user assistant].include?(m['role']) }[0...-1].last(RECAP_MESSAGES)
                             .map { |m| "#{m['role'] == 'user' ? 'Người dùng' : 'Bot'}: #{m['text'][0, RECAP_LENGTH]}" }
         lines.empty? ? '' : "<chat_truoc>\nCác tin gần nhất trong khung chat, để nối tiếp:\n#{lines.join("\n")}\n</chat_truoc>\n\n"
       end
@@ -407,6 +555,8 @@ module VGD
         return if @ticking
 
         @ticking = true
+        sync
+        release_held
         @server.tick
         finish_turn if @turn&.finished?
         stop_timer unless @turn
@@ -414,8 +564,9 @@ module VGD
         @turn&.stop
         @turn = nil
         @questions.clear
-        add_log('error', "Lỗi khung chat: #{e.message}")
-        push('type' => 'running', 'value' => false)
+        @held.clear
+        log_work('error', "Lỗi khung chat: #{e.message}")
+        push_work('type' => 'running', 'value' => false)
         stop_timer
       ensure
         @ticking = false
@@ -427,20 +578,20 @@ module VGD
       end
 
       def handle_event(event)
-        @data['sessions'][@engine.id] = event[:session] if event[:session]
+        @work.data['sessions'][@engine.id] = event[:session] if event[:session]
         push_activity(retry_text(*event[:retry])) if event[:retry]
         # Nối lại được rồi thì bỏ dòng báo mất kết nối
         push_activity('Đang nghĩ') if @retrying && (event[:delta] || event[:text] || event[:tool])
         @retrying = !event[:retry].nil? || (@retrying && !(event[:delta] || event[:text] || event[:tool]))
         if event[:delta]
           @partial << event[:delta]
-          push('type' => 'delta', 'text' => event[:delta])
+          push_work('type' => 'delta', 'text' => event[:delta])
         end
         add_answer(event[:text]) if event[:text]
         push_activity(activity(event[:tool])) if event[:tool]
         note_usage(event[:usage]) if event[:usage]
         if event[:totals]
-          @data['totals'] = event[:totals]
+          @work.data['totals'] = event[:totals]
           note_usage(Meter.of_turn(@before, event[:totals]))
         end
         @limits.keep(@engine, event[:limits]) if event[:limits]
@@ -448,17 +599,17 @@ module VGD
       end
 
       def note_usage(numbers)
-        @data['usage'] = (@data['usage'] || {}).merge(numbers.to_h).merge('engine' => @engine.id)
+        @work.data['usage'] = (@work.data['usage'] || {}).merge(numbers.to_h).merge('engine' => @engine.id)
         push_usage
       end
 
       def add_answer(text)
         @partial = ''.dup
-        add_log('assistant', text) unless text.strip.empty?
+        log_work('assistant', text) unless text.strip.empty?
       end
 
       def push_activity(text)
-        push('type' => 'activity', 'text' => text)
+        push_work('type' => 'activity', 'text' => text)
       end
 
       def retry_text(attempt, total, status)
@@ -478,18 +629,20 @@ module VGD
 
       def finish_turn
         text = @result && @result[:done] ? nil : error_source
-        return retry_without_session if text =~ LOST_SESSION && !@retried && @data['sessions'][@engine.id]
+        return retry_without_session if text =~ LOST_SESSION && !@retried && @work.data['sessions'][@engine.id]
 
         @turn.remove_files
         @turn = nil
         note_usage(@meter.times)
         turn_over
         @questions.clear
+        @held.clear
         add_answer(@partial)
-        Store.save_chat(@path, @data)
-        add_log('error', explain(text)) if text
-        push('type' => 'running', 'value' => false)
-        @planned = @gate.plan? && text.nil?
+        @work.save
+        log_work('error', explain(text)) if text
+        push_work('type' => 'running', 'value' => false)
+        push_elsewhere(@work.equal?(@tab) ? nil : 'done')
+        @work.planned = @gate.plan? && text.nil?
         push_mode
         Sketchup.status_text = 'VGD Claude Chat: đã xong, mở khung chat để xem.' unless visible?
         @limits.read_after_turn(@engine)
@@ -509,61 +662,67 @@ module VGD
         "#{format(message, @engine.label)}\n(#{text[0, 300]})"
       end
 
-      def stop
+      def stop(reason = 'Đã dừng.')
         return unless @turn
 
         @stopped = true
         @turn.stop
         @questions.keys.each { |id| answer(id, false) }
         @turn = nil
+        held = @held
+        @held = []
+        held.each { |run| run.call(TAB_GONE) }
         note_usage(@meter.times)
         turn_over
         stop_timer
         add_answer(@partial)
-        add_log('note', 'Đã dừng.')
-        push('type' => 'running', 'value' => false)
+        log_work('note', reason)
+        push_work('type' => 'running', 'value' => false)
+        push_elsewhere
       end
 
       def busy_reason_for_turn?
-        !@turn.nil? || @undo.running?
+        !@turn.nil? || @tab.undo.running?
       end
 
       def turn_over
-        @seen = Changes.snapshot(Sketchup.active_model)
+        @work.seen = Changes.snapshot(@work.model) if @work.open?
         push_undo
       end
 
       # ---- hoàn tác cả lượt, sao lưu, mở link
 
       def undo_turn
-        return if @turn || !@undo.ready?
+        return if working_here? || !@tab.undo.ready?
 
-        others = @undo.others
+        tab = @tab
+        others = tab.undo.others
         warning = "Từ lúc bot bắt đầu sửa có #{others} thao tác khác xen vào (anh/chị tự sửa, hoặc plugin khác). " \
                   "SketchUp chỉ lùi theo thứ tự, nên hoàn tác cả lượt sẽ bỏ luôn các thao tác đó.\n\nVẫn hoàn tác? Muốn lấy lại thì bấm Ctrl+Y."
         return if others.positive? && UI.messagebox(warning, MB_OKCANCEL) != IDOK
 
         push('type' => 'running', 'value' => true)
         push_activity('Đang hoàn tác')
-        @undo.run do |count, complete|
-          push('type' => 'running', 'value' => false)
-          add_log('note', complete ? "Đã hoàn tác cả lượt vừa rồi (#{count} bước). Muốn lấy lại thì bấm Ctrl+Y #{count} lần." : "Mới lùi được #{count} bước, SketchUp không cho lùi thêm. Xem lại model, cần thì mở bản sao lưu.")
-          turn_over
+        tab.undo.run do |count, complete|
+          push('type' => 'running', 'value' => working_here?) if tab.equal?(@tab)
+          add_log('note', complete ? "Đã hoàn tác cả lượt vừa rồi (#{count} bước). Muốn lấy lại thì bấm Ctrl+Y #{count} lần." : "Mới lùi được #{count} bước, SketchUp không cho lùi thêm. Xem lại model, cần thì mở bản sao lưu.", tab)
+          tab.seen = Changes.snapshot(tab.model) if tab.open?
+          push_undo
         end
       end
 
       def back_up
-        file = Backup.before_change(Sketchup.active_model)
+        file = Backup.before_change(@work.model)
         return if file.nil?
-        return add_log('note', 'Chưa sao lưu được file trước khi sửa, có thể do ổ đĩa đầy. Ctrl+Z vẫn dùng được.') if file == :failed
+        return log_work('note', 'Chưa sao lưu được file trước khi sửa, có thể do ổ đĩa đầy. Ctrl+Z vẫn dùng được.') if file == :failed
 
-        add_log('note', "Đã sao lưu file trước khi sửa: #{File.basename(file)}")
+        log_work('note', "Đã sao lưu file trước khi sửa: #{File.basename(file)}")
         size = Backup.too_big
-        add_log('note', "Các bản sao lưu đang chiếm #{(size / 1024.0**3).round(1)} GB. Bấm Mở bản sao lưu để dọn bớt.") if size
+        log_work('note', "Các bản sao lưu đang chiếm #{(size / 1024.0**3).round(1)} GB. Bấm Mở bản sao lưu để dọn bớt.") if size
       end
 
       def open_backups
-        folder = Backup.folder(@path)
+        folder = Backup.folder(@tab.path)
         UI.openURL("file:///#{folder}") if Dir.exist?(folder)
       end
 
@@ -573,10 +732,10 @@ module VGD
       end
 
       def reset_chat
-        stop
-        @data = Store.start_over(@data)
-        Store.save_chat(@path, @data)
-        @plan = @planned = false
+        stop if working_here?
+        @tab.data = Store.start_over(@tab.data)
+        @tab.save
+        @tab.plan = @tab.planned = false
         push_state
       end
 
@@ -588,20 +747,20 @@ module VGD
       end
 
       def open_old(index)
-        chat = @data['old'][index]
-        return if @turn || chat.nil?
+        chat = @tab.data['old'][index]
+        return if working_here? || chat.nil?
 
-        rest = @data['old'].reject.with_index { |_, i| i == index }
-        @data = Store.start_over(@data.merge('old' => rest)).merge(chat.reject { |k, _| k == 'at' })
-        Store.save_chat(@path, @data)
+        rest = @tab.data['old'].reject.with_index { |_, i| i == index }
+        @tab.data = Store.start_over(@tab.data.merge('old' => rest)).merge(chat.reject { |k, _| k == 'at' })
+        @tab.save
         push_state
       end
 
       def delete_old(index)
-        return unless @data['old'][index]
+        return unless @tab.data['old'][index]
 
-        @data['old'].delete_at(index)
-        Store.save_chat(@path, @data)
+        @tab.data['old'].delete_at(index)
+        @tab.save
         push_state
       end
 
@@ -614,7 +773,7 @@ module VGD
         Store.save_setting('model', "#{@engine.id}:#{@model}")
         return if @engine.id == before.id
 
-        add_log('note', "Chuyển sang #{@engine.label}. #{@engine.label} không thấy phần chat trước với #{before.label}.") unless @data['log'].empty?
+        add_log('note', "Chuyển sang #{@engine.label}. #{@engine.label} không thấy phần chat trước với #{before.label}.") unless @tab.data['log'].empty?
         @setup.use(@engine)
         push_usage
         push_limits
@@ -670,15 +829,16 @@ module VGD
         @question_id += 1
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
         show unless @dialog&.visible?
-        @meter.waiting(true)
-        push_clock
-        push_question(@question_id, @questions[@question_id])
+        waiting
+        push_question(@question_id, @questions[@question_id]) if working_here?
       end
 
       # Đóng khung trong lúc bot đang chờ trả lời thì nhắc ở thanh trạng thái, vì bot sẽ chờ mãi
       def panel_closed
         @pins.close
+        stop_watching
         Sketchup.status_text = 'VGD Claude Chat đang chờ anh/chị cho phép. Bấm nút VGD CLD để mở lại khung chat.' if @questions.any?
+        Sketchup.status_text = "VGD Claude Chat đang chờ quay lại tab #{@work.name} để làm tiếp." if @held.any?
       end
 
       def push_question(id, question)
@@ -693,8 +853,7 @@ module VGD
         return unless question
 
         @allowed |= question[:kinds] & Risk::REPEATABLE if allowed && again
-        @meter.waiting(@questions.any?)
-        push_clock
+        waiting
         question[:done].call(allowed)
       end
     end

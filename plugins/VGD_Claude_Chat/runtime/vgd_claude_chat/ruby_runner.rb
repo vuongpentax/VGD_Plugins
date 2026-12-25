@@ -39,7 +39,8 @@ module VGD
         # Đóng thao tác còn mở, trả về lời nhắn cho bot
         def finish(failed)
           METHODS.each { |name| @model.singleton_class.send(:remove_method, name) } if @model
-          return unless @open
+          # Code vừa đóng chính tab đó thì không còn gì để đóng hay huỷ
+          return if !@open || Tab.multi? && !@model.valid?
 
           # Tài liệu SketchUp: không được huỷ thao tác nối tiếp, chỉ được đóng
           if failed && !@transparent

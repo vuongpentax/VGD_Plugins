@@ -58,6 +58,10 @@ module ReloadBox
       end
     end
 
+    def self.start_timer(*_)
+      yield
+    end
+
     def self.menu(name)
       Menu.new(name)
     end
@@ -81,6 +85,10 @@ module ReloadBox
 
       def add_observer(watcher)
         @watchers << watcher
+      end
+
+      def valid?
+        true
       end
 
       def remove_observer(watcher)
@@ -152,10 +160,17 @@ module ReloadBox
     app.onNewModel(model)
     app.onOpenModel(model)
     model.watchers[0].onPostSaveModel(model)
-    check 'file mới, mở file, lưu file đều báo cho khung chat', calls == [[:switch_model, true], [:switch_model], [:model_saved]]
+    check 'file mới, mở file, lưu file đều báo cho khung chat', calls == [[:switch_model, true, model], [:switch_model, false, model], [:model_saved, model]]
     calls.clear
     %i[onTransactionCommit onTransactionUndo onTransactionRedo onTransactionAbort].each { |name| model.watchers[0].public_send(name, model) }
-    check 'thao tác xong, Undo, Redo thì khung chat đọc lại comment', calls == [[:model_changed, :committed], [:model_changed, :undone], [:model_changed, :redone], [:model_changed, nil]]
+    check 'thao tác xong, Undo, Redo thì khung chat đọc lại comment', calls == [[:model_changed, :committed, model], [:model_changed, :undone, model], [:model_changed, :redone, model], [:model_changed, nil, model]]
+    calls.clear
+    %i[sync tab_closing].each { |name| chat.define_singleton_method(name) { |*args| calls << [name, *args] } }
+    other = Sketchup::Model.new('')
+    app.onActivateModel(other)
+    app.onActivateModel(other)
+    app.onCloseModel(other)
+    check 'đổi tab, đóng tab đều báo cho khung chat; tab mới thấy lần đầu thì gắn bộ theo dõi một lần', calls == [[:sync], [:sync], [:tab_closing, other]] && other.watchers.size == 1
     ClaudeChat.instance_variable_set(:@chat, nil)
     Sketchup.active_model = nil
   end
