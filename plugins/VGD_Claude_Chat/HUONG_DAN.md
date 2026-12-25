@@ -15,7 +15,7 @@ Khi ô hướng dẫn biến mất là chat được. Claude Code nhớ đăng n
 
 Phần này mới thử bằng công cụ giả lập, chưa thử với tài khoản thật.
 
-1. Chọn Gemini hoặc ChatGPT trong ô **Model** ở góc dưới. Lần đầu khung chat hiện nút Cài đặt và Đăng nhập, làm giống như với Claude.
+1. Bấm tên model ở góc dưới bên phải, bấm tên hãng Gemini hoặc ChatGPT rồi chọn model. Lần đầu khung chat hiện nút Cài đặt và Đăng nhập, làm giống như với Claude.
 2. Gemini dùng tài khoản Google, có gói miễn phí với hạn mức theo tuần. ChatGPT dùng tài khoản ChatGPT; tài liệu của hãng chưa thống nhất việc gói miễn phí có dùng được công cụ này không, gói Plus thì có.
 3. Hai model này chỉ làm việc qua SketchUp: không chạy lệnh máy, không dùng Kỹ năng. Cấp độ quyền và luật cứng áp dụng y như với Claude.
 4. Mỗi hãng giữ cuộc trò chuyện riêng. Đổi hãng thì model mới không thấy phần chat trước, nên nhắc lại ý chính.
@@ -28,11 +28,14 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 
 ## Dùng
 
-1. Gõ yêu cầu rồi Enter. Dán ảnh chụp bằng Ctrl+V.
-2. Bấm **Thư mục** ở đầu khung để chọn thư mục dự án, nơi bot được đọc và sửa file theo cấp độ quyền đang chọn. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
-3. Chọn **Model** ở góc dưới, đổi lúc nào cũng được, áp dụng từ tin nhắn sau. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
-4. **Dừng** để ngắt giữa chừng. **Chat mới** để cất đoạn đang có và bắt đầu lại; đoạn cũ hiện ngay trong khung chat trống, bấm **Mở lại** hoặc **Xoá hẳn** (giữ 10 đoạn gần nhất mỗi file).
+1. Gõ yêu cầu rồi Enter. Dán ảnh chụp bằng Ctrl+V, hoặc bấm nút **+** để thêm ảnh từ máy.
+2. Bấm dòng thư mục dưới tên file ở đầu khung để chọn thư mục dự án, nơi bot được đọc và sửa file theo cấp độ quyền đang chọn. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
+3. Bấm tên model ở góc dưới bên phải để đổi, áp dụng từ tin nhắn sau. Mỗi model ghi rõ phiên bản và mã thật; bấm **Cập nhật danh sách model** khi hãng vừa ra bản mới. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
+4. Lúc bot làm, nút gửi đổi thành nút vuông để dừng. Nút bút ở góc phải trên mở **chat mới**, đoạn đang có được cất lại.
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
+6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
+7. Dòng nhỏ dưới câu trả lời ghi model, thời gian, token của lượt đó, có nút chép. **Claude** báo đúng model đã trả lời. **ChatGPT**, **Gemini** không báo lại nên ghi "Đã chọn"; máy chủ ChatGPT tự đổi model khác thì khung chat ghi model mới.
+8. Dòng "Đã làm mấy bước" bấm vào thì xem bot đã làm những gì.
 
 ## Mở nhiều file, nhiều tab
 
@@ -47,7 +50,7 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 
 Cần Windows 11, có mạng và micro. Âm thanh được Windows gửi tới Microsoft để đổi thành chữ.
 
-1. Bấm nút micro ở góc ô nhắn. Lần đầu đọc lời báo rồi bấm **Đồng ý, mở micro**. Ô viết comment cũng có nút này.
+1. Bấm nút micro cạnh nút gửi. Lần đầu đọc lời báo rồi bấm **Đồng ý, mở micro**. Ô viết comment cũng có nút này.
 2. Nói, chữ hiện trong ô. Đọc lại, sửa chỗ nghe sai rồi tự bấm Gửi. Bấm nút micro lần nữa để dừng nghe.
 3. Không thấy bảng micro hiện lên thì để con trỏ trong ô, bấm **Win + H**.
 4. Windows nghe theo ngôn ngữ bàn phím đang chọn. Lần đầu: mở Settings > Time & language > Language & region, bấm Add a language, thêm Tiếng Việt. Khi nói thì bấm **Win + phím cách** chọn Tiếng Việt. Nói xong bấm lại lần nữa để về bàn phím cũ, vì bộ gõ của Windows có thể chạy chồng với UniKey.
@@ -56,7 +59,7 @@ Cần Windows 11, có mạng và micro. Âm thanh được Windows gửi tới M
 
 ## Cấp độ quyền
 
-Ô bên trái ô Model, tên và thứ tự như app Claude. Bấm Ctrl+Shift+M để tới nhanh. Mỗi thư mục dự án nhớ cấp riêng.
+Nút ở góc dưới bên trái, tên và thứ tự như app Claude. Bấm Ctrl+Shift+M để mở nhanh. Mỗi thư mục dự án nhớ cấp riêng.
 
 1. **Manual:** hỏi trước mỗi lần sửa model, ghi file, chạy lệnh.
 2. **Accept edits** (mặc định): tự vẽ, tự sửa model và file trong thư mục dự án; việc khác thì hỏi.
@@ -84,7 +87,7 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 
 Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũng dùng được.
 
-1. Bấm **Comment** ở đầu khung chat, bấm vào món trên model, gõ chữ rồi Enter. Đặt được nhiều cái liền. Esc để thôi.
+1. Bấm nút comment (hình khung lời thoại) ở góc phải trên, bấm vào món trên model, gõ chữ rồi Enter. Đặt được nhiều cái liền. Esc để thôi.
 2. Nhắn "sửa theo comment" hoặc "làm comment 3". Bot làm xong thì trả lời ngay dưới comment đó.
 3. Xem lại rồi tự tích **Xong**. Bot không tự tích. **Tới chỗ** đưa về góc nhìn lúc đặt comment.
 4. Comment nằm trong file `.skp`, nhớ lưu file. Gửi file cho người khác thì comment đi theo, máy bên kia có plugin này mới thấy. Chép riêng một món sang file khác thì comment không đi theo.
@@ -103,15 +106,15 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 
 ## Thời gian làm và hạn mức
 
-1. Lúc bot làm có đồng hồ phút, giây. Xong thì dòng dưới ô nhập ghi tổng thời gian, tách riêng lúc bot chờ anh/chị bấm cho phép.
-2. Dòng **Hạn mức** ghi đã dùng bao nhiêu phần trăm của mức 5 giờ và mức tuần, kèm giờ mở lại theo giờ máy. Bấm vào để xem thanh và nút **Mở trang hạn mức**.
+1. Lúc bot làm có đồng hồ phút, giây. Xong thì dòng dưới câu trả lời ghi thời gian bot làm, không tính lúc chờ bấm cho phép.
+2. Dòng cuối khung ghi chat dài bao nhiêu token, đã dùng bao nhiêu phần trăm của mức 5 giờ và mức tuần. Bấm vào để xem giờ mở lại, chi tiết token và nút **Mở trang hạn mức**.
 3. **Claude:** báo trong lúc trả lời, khi đăng nhập bằng gói trả phí. **ChatGPT:** tự hỏi sau mỗi lượt, hoặc bấm Cập nhật, không tốn token. Gói không có mức 5 giờ thì chỉ hiện mức tuần.
 4. **Gemini:** bấm **Cập nhật** mới hỏi, hiện nguyên chữ Google in ra.
 5. Qua giờ mở lại thì số cũ tự ẩn, nhắn thêm một lượt là có số mới.
 
 ## Đỡ tốn token
 
-1. Dưới ô nhập có dòng **Token lượt này**, hiện sau khi trả lời xong: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do chính công cụ của hãng báo, lượt nào không báo thì ghi rõ là không có.
+1. Bấm dòng cuối khung để xem **Token lượt này**: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do chính công cụ của hãng báo, lượt nào không báo thì ghi rõ là không có.
 2. Chat càng dài thì lượt nào cũng gửi kèm càng nhiều. Khi quá dài, khung chat nhắc mở chat mới. Làm sang việc khác thì nên bấm **Chat mới**; đang làm dở thì bấm **Để sau**. Khung chat không tự xoá gì.
 3. Tự sửa tay giữa chừng cũng được: bot được báo món nào vừa đổi, nhóm nào đang mở.
 4. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
@@ -121,7 +124,7 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 
 Không có skill vẫn dựng hình được. Plugin đã kèm quy tắc chung VGD: đơn vị mm, ván 17.5, cách đặt tên, component, tag. Yêu cầu trong chat luôn được ưu tiên hơn quy tắc này.
 
-1. Bấm **Kỹ năng** ở đầu khung, rồi **Thêm skill** và chọn file `.skill`.
+1. Bấm nút ba gạch ở góc trái trên, chọn **Kỹ năng**, rồi **Thêm skill** và chọn file `.skill`.
 2. Tích hoặc bỏ tích để bật tắt từng skill. Áp dụng từ tin nhắn sau.
 3. Claude tự dùng skill khi gặp đúng việc. Muốn chắc thì nhắc tên skill trong yêu cầu.
 

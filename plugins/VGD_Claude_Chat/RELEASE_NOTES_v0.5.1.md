@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Giao diện mới và tên model (beta.11):
+- Khung chat sắp xếp theo app Claude trên máy tính, giữ màu và chữ VGD: ngăn bên trái có đoạn chat cũ và kỹ năng, ô nhắn bo tròn cao dần theo chữ, bảng chọn model và cấp độ quyền có lời giải thích.
+- Model hiện đúng phiên bản, ví dụ Opus 5.6 thay cho Opus hay Mặc định. Danh sách hỏi từ công cụ của từng hãng, không tốn token.
+- Dưới mỗi câu trả lời ghi model, thời gian, token của lượt đó. Claude báo đúng model đã trả lời; ChatGPT và Gemini không báo lại thì ghi là model đã chọn.
+- Các bước bot làm được giữ lại, thu gọn thành một dòng, bấm để xem. Có nút chép câu trả lời, nút thêm ảnh từ máy.
+- Đoạn chat cũ mở được bất cứ lúc nào; đoạn đang hiện được cất lại. Xoá đoạn cũ phải bấm hai lần.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Nhiều tab trong SketchUp 2027 (beta.10):
 - Mỗi tab một đoạn chat riêng, kể cả tab chưa lưu. Đổi tab thì khung chat đổi theo, chữ gõ dở ở lại đúng tab.
 - Bot chỉ vẽ vào tab đã gửi tin. Qua tab khác thì bot chờ và báo đang chờ tab nào; đóng tab đó thì bot dừng.

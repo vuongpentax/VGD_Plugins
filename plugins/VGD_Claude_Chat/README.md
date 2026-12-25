@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.10, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.10.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.11, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.11.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -73,6 +73,18 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 5. Mỗi lúc chỉ một tab được bot làm. Tab khác muốn nhắn thì chờ xong hoặc bấm Dừng.
 6. SketchUp 2022 tới 2026 chỉ mở một file mỗi cửa sổ nên phần này không bật (`Tab.multi?`).
 
+### Tên model
+
+1. Danh sách model hỏi từ chính công cụ của hãng (`models.rb`), không tốn token, nhớ 12 giờ; công cụ vừa cập nhật hoặc đăng nhập lại thì hỏi lại. Chưa hỏi được thì hiện tên tắt và ghi là chưa biết bản nào.
+   - Claude: câu chào mà Agent SDK gửi cho Claude Code, câu trả lời có mã thật của từng tên tắt (đã thử với 2.1.358). Dạng này không có trong tài liệu dòng lệnh nên có thể đổi; đổi thì quay về tên tắt.
+   - ChatGPT: `codex app-server`, lệnh `model/list` (đã thử với 0.180). Model mặc định cũng được gửi đúng mã, để model hiện ra là model được gọi.
+   - Gemini: `agy models`, theo tài liệu, chưa chạy được agy thật. Chỉ lấy model của Google.
+2. Model đã trả lời ghi dưới câu trả lời. Claude Code báo mã model trong từng câu trả lời, kể cả khi tự đổi model giữa lượt. Codex chỉ báo khi máy chủ đổi sang model khác; agy không báo. Hai hãng này ghi là "Đã chọn".
+
+### Giao diện
+
+Bố cục theo app Claude trên máy tính (tab Code, tra 25/12/2026): ngăn bên trái có đoạn chat cũ, ô nhắn bo tròn có nút thêm và nút gửi, dưới ô nhắn là cấp độ quyền, model và mức đã dùng; các bước bot làm được thu gọn. Màu, chữ, nút gạt, ngăn trượt theo theme chung VGD; không dùng logo hay màu của Claude.
+
 ### Thời gian, token, hạn mức
 
 1. **Đồng hồ:** tính ở phía SketchUp (`meter.rb`), lúc chờ người dùng bấm được đếm riêng.
@@ -101,11 +113,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.10 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.11 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.10:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.11:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs` và test khóa theme chung: Chromium của Playwright.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).

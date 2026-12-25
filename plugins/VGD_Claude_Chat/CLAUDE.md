@@ -22,7 +22,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật.
   - `risk.rb`: xếp loại lệnh Ruby (việc rủi ro, chỉ đọc). `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi, ngắt khi quá giờ.
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
-  - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần.
+  - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần. `models.rb`: danh sách và tên thật của model. `query.rb`: chạy lệnh hỏi công cụ của hãng ngoài lượt chat, dùng chung cho hai file đó.
   - `builder.rb`: dựng nhiều khối hộp trong một thao tác. `solids.rb`: đo theo toạ độ thật, tìm khối chồng nhau (phần `class << self` là phép tính thuần, không gọi SketchUp).
   - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `guides/`: hướng dẫn cho việc khó, bot tự mở bằng công cụ `guide` khi cần, dùng cho cả ba hãng.
