@@ -113,7 +113,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder voice tools skills engines turn setup tab chat].each do |name|
+%w[version store win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder voice office dxf attachments tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -246,6 +246,7 @@ module ClaudeChatChatTest
     account_limits
     real_models
     shared_rules
+    attached_files
     tabs
     tab_drafts
     tab_versions
@@ -463,7 +464,7 @@ module ClaudeChatChatTest
     check 'không đọc được bản Windows thì vẫn mở', press[][0] == 'manual' && keys.size == 4
     dialog(chat).callbacks['draft'].call(nil, 'tin nói dở', [], true)
     dialog(chat).callbacks['ready'].call(nil)
-    check 'đóng mở lại khung vẫn nhớ tin nháp có chữ nói', events(chat, 'state').last['draft'] == { 'text' => 'tin nói dở', 'images' => [], 'spoken' => true }
+    check 'đóng mở lại khung vẫn nhớ tin nháp có chữ nói', events(chat, 'state').last['draft'] == { 'text' => 'tin nói dở', 'images' => [], 'files' => [], 'spoken' => true }
   end
 
   # ---- nhiều tab trong SketchUp 2027
@@ -697,6 +698,77 @@ module ClaudeChatChatTest
   ensure
     C::Rules.list.each { |r| C::Rules.delete(r['id']) }
     dialog&.callbacks&.[]('pick_model')&.call(nil, 'claude:')
+  end
+
+  # Tệp gửi kèm: trang gửi từng khúc, cả ba hãng nhận cùng một dòng và cùng một nội dung
+  def self.attached_files
+    chat = new_chat("#{@folder[0]}/tep.skp")
+    panel = dialog(chat).callbacks
+    send_file = lambda do |id, name, kind, pages = nil, total = nil|
+      raw = File.binread(File.join(__dir__, 'mau_tep', name))
+      raw.scan(/.{1,9000}/mn).each { |part| panel['file_part'].call(nil, id, 'tep', [part].pack('m0')) } unless kind == 'chu'
+      panel['file_part'].call(nil, id, 'chu', [JSON.generate(pages)].pack('m0')) if pages
+      panel['file_done'].call(nil, id, name, kind, total)
+      events(chat, 'file').last
+    end
+    excel = send_file['0000000a', 'bao_gia.xlsx', 'xlsx']
+    check 'Excel: nhận đủ từng khúc, báo số sheet, số ký tự', excel.dig('value', 'note').to_s.start_with?('Excel, 2 sheet, 1 hình') && events(chat, 'file_next').any?, excel
+    pdf = send_file['0000000b', 'ban_ve.pdf', 'pdf', [{ 'ten' => 'Trang 1', 'chu' => 'Mặt đứng ' * 9000 }, { 'ten' => 'Trang 2', 'chu' => '' }], 2]
+    check 'PDF dài thì có cờ nhắc tốn token', pdf['value']['long'] && pdf['value']['note'].include?('2 trang') && !excel['value']['long'], pdf
+    wrong = [send_file['0000000c', 'ban_ve.dxf', 'xlsx'], send_file['../x', 'ban_ve.dxf', 'xlsx'], send_file['0000000d', 'ban_ve.dxf', 'lạ']]
+    check 'tệp hỏng, sai loại, mã lạ thì báo lý do, không đứng', wrong.all? { |e| !e['error'].to_s.empty? && e['value'].nil? }, wrong
+    left = Dir.children(C::Store.run_dir).grep(/\Anhan_/)
+    check 'không để lại khúc dở trong thư mục tạm', left.empty?, left
+    files = [excel['value'], pdf['value'], { 'tep' => '../settings.json' }]
+    panel['draft'].call(nil, 'xem giúp', [], false, nil, files)
+    check 'tin nháp nhớ tệp đã thêm', chat.instance_variable_get(:@tab).draft['files'].size == 3
+    finish = {
+      'claude:' => [start('t1'), said('Ok'), DONE],
+      'openai:' => [{ 'type' => 'thread.started', 'thread_id' => 'o9' }, { 'type' => 'item.completed', 'item' => { 'type' => 'agent_message', 'text' => 'Ok' } }, { 'type' => 'turn.completed', 'usage' => {} }],
+      'google:gemini-helium-medium' => [{ 'event' => 'init', 'conversation_id' => 'g9' }, { 'event' => 'step_update', 'step_update' => { 'step_type' => 'agent_response', 'state' => 'DONE', 'text_delta' => 'Ok' } }, { 'event' => 'result', 'result' => { 'status' => 'SUCCESS' } }]
+    }
+    C::WinProcess.limits = {}
+    lines = finish.map do |choice, script|
+      panel['pick_model'].call(nil, choice)
+      C::WinProcess.scripts = [script]
+      panel['send'].call(nil, '', [], false, nil, files)
+      50.times { UI.timer&.call }
+      sent = C::WinProcess.prompts.last
+      sent = JSON.parse(sent)['message']['content'] if choice.start_with?('google')
+      sent.scan(/^\[Tệp người dùng gửi.*$/)
+    end
+    check 'cả ba hãng được báo cùng các tệp, tệp lạ bị bỏ', lines.uniq.size == 1 && lines[0].size == 2 && lines[0][0].include?("tep=#{excel['value']['tep']}"), lines
+    check 'khung chat ghi tên tệp đã gửi', log(chat).any? { |role, text| role == 'user' && text == '[bao_gia.xlsx, ban_ve.pdf]' }
+    panel['pick_model'].call(nil, 'claude:')
+    pdf_pages(chat, pdf['value']['tep'])
+  end
+
+  # Trang PDF vẽ trong khung chat: bot chờ, khung trả ảnh; khung vừa mở lại thì xin lại tệp; đóng khung thì báo
+  def self.pdf_pages(chat, tep)
+    send_text(chat, 'xem bản vẽ', [start('t1'), :wait] + [:wait] * 200, ticks: 1)
+    panel = -> { dialog(chat).callbacks }
+    tools = chat.instance_variable_get(:@tools)
+    result = nil
+    look = lambda do |area = nil|
+      result = nil
+      tools.call('user_file', { 'tep' => tep, 'hinh' => 2, 'vung' => area }.compact) { |r| result = r }
+      events(chat, 'draw_page').last
+    end
+    asked = look[[0, 0, 0.5, 2]]
+    check 'bot xin xem trang PDF thì nhờ khung chat vẽ đúng trang, đúng vùng', asked['page'] == 2 && asked['area'] == [0, 0, 0.5, 1] && result.nil?, asked
+    panel.call['page_drawn'].call(nil, asked['id'], '', 'missing')
+    data = events(chat, 'pdf_data')
+    check 'khung không còn giữ tệp thì được gửi lại nguyên tệp rồi vẽ', data.map { |e| e['data'] }.join.unpack1('m') == File.binread(File.join(__dir__, 'mau_tep', 'ban_ve.pdf')) && events(chat, 'draw_page').last['id'] == asked['id']
+    panel.call['page_drawn'].call(nil, asked['id'], ['anh'].pack('m0'), '')
+    check 'bot nhận được ảnh', result['content'][0] == { 'type' => 'image', 'mimeType' => 'image/jpeg', 'data' => ['anh'].pack('m0') }, result
+    look.call
+    dialog(chat).close
+    UI.timer&.call
+    check 'đóng khung giữa chừng thì bot được báo, không chờ mãi', result && result['isError'], result
+    look.call
+    check 'khung đang đóng thì báo ngay', result['content'][0]['text'].include?('đang đóng')
+    chat.show
+    dialog(chat).callbacks['stop'].call(nil)
   end
 
   # Người dùng dặn trong chat: bot đề nghị, bấm Lưu mới tính
@@ -1103,7 +1175,7 @@ module ClaudeChatChatTest
     chat.toggle
     chat.toggle
     dialog(chat).callbacks['ready'].call(nil)
-    check 'đóng khung rồi mở lại thì tin đang gõ còn nguyên', last(chat, 'state')['draft'] == { 'text' => 'đang gõ dở', 'images' => ['data:image/png;base64,AA=='], 'spoken' => false }
+    check 'đóng khung rồi mở lại thì tin đang gõ còn nguyên', last(chat, 'state')['draft'] == { 'text' => 'đang gõ dở', 'images' => ['data:image/png;base64,AA=='], 'files' => [], 'spoken' => false }
     send_text(chat, 'gửi', [start, :wait] + [:wait] * 200, ticks: 1)
     check 'gửi xong thì bỏ tin nháp', chat.instance_variable_get(:@tab).draft['text'].empty?
     chat.send(:ask, [C::Risk::DELETE], [], 'x') { |_| nil }

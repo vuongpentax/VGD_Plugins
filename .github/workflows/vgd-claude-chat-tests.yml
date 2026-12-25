@@ -72,6 +72,19 @@ jobs:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
           VGD_SHOTS: ${{ runner.temp }}/anh
         run: node plugins/VGD_Claude_Chat/dev/test_ui.cjs
+      - name: Test thêm tệp, PDF
+        if: ${{ !cancelled() }}
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+        run: node plugins/VGD_Claude_Chat/dev/test_files_ui.cjs
+      # SketchUp 2022, 2023 dùng Chromium 88; Playwright 1.6 kèm đúng bản đó
+      - name: Test thêm tệp, PDF trên Chromium 88
+        if: ${{ !cancelled() }}
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw88/node_modules/playwright-chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw88" playwright-chromium@1.6.2
+          node plugins/VGD_Claude_Chat/dev/test_files_ui.cjs
       - name: Ảnh giao diện để xem lại
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

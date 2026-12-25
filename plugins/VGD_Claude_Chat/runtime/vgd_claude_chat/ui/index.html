@@ -92,6 +92,9 @@
   .pick { display:flex; align-items:center; gap:5px; min-width:0; padding:4px 8px; font-size:12px; color:var(--vgd-muted); border-color:transparent; background:none; } .pick:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
   .pick span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pick::after { content:""; flex:none; width:5px; height:5px; margin-top:-3px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); } #model { color:var(--vgd-text); font-weight:600; } #mode.risky { color:var(--vgd-danger); }
   #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:54px; border-radius:7px; }
+  #files { display:flex; flex-direction:column; gap:5px; } #files:not(:empty) { margin-bottom:7px; }
+  .file { display:flex; align-items:center; gap:8px; padding:5px 5px 5px 9px; border:1px solid var(--vgd-border); border-radius:9px; } .file > div { flex:1; min-width:0; } .file strong, .file span { display:block; font-size:12px; } .file strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .file span { color:var(--vgd-muted); overflow-wrap:anywhere; } .file.bad span { color:var(--vgd-danger); }
+  #files-long { margin:0 0 7px; font-size:12px; color:var(--vgd-text); } #composer.drop { border-color:var(--vgd-accent); border-style:dashed; }
   #mode-note { padding:4px 10px 0; font-size:12px; color:var(--vgd-danger); }
   #limits { padding:4px 10px 0; font-size:12px; color:var(--vgd-muted); } #limits summary { cursor:pointer; display:flex; gap:6px; align-items:center; justify-content:center; list-style:none; } #limits summary::-webkit-details-marker { display:none; }
   #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
@@ -168,11 +171,13 @@
   <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
   <div id="composer">
     <div id="images"></div>
-    <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán ảnh bằng Ctrl+V" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
-    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm ảnh, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="gap"></span>
+    <div id="files"></div>
+    <p id="files-long" role="status" hidden></p>
+    <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
+    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="gap"></span>
       <button class="icon mic" type="button" data-for="text"></button>
       <button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button><button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button></div>
-    <input type="file" id="pick-image" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+    <input type="file" id="pick-file" multiple hidden>
   </div>
   <div id="voice" role="status" hidden><p></p><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
   <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button><span class="gap"></span><button class="pick" id="model" aria-haspopup="menu"><span></span></button></div>
@@ -183,6 +188,7 @@
 </div>
 </div>
 <div id="menu" role="menu" hidden></div>
+<script src="files.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null;
@@ -319,7 +325,7 @@ function setRunning(value) {
   if (value) closeMenu();
   $('stop').hidden = !value;
   $('send').hidden = value;
-  $('send').disabled = value || busyElsewhere;
+  refreshSend();
   $('mode').disabled = value;
   $('model').disabled = value || settingUp;
   clearInterval(clockTimer);
@@ -500,7 +506,7 @@ function modeMenu() {
 
 function addMenu() {
   openMenu($('add'), [
-    { label: 'Thêm ảnh từ máy', run: () => $('pick-image').click() },
+    { label: 'Thêm tệp từ máy', note: 'Ảnh, PDF, Word, Excel, chữ, bản vẽ', run: () => $('pick-file').click() },
     { label: 'Đặt comment lên model', note: 'Bấm vào món cần sửa rồi ghi', run: () => openPins(true) },
     { label: 'Kỹ năng', note: 'Dạy bot cách làm một loại việc', run: () => openSkills(true) }]);
 }
@@ -790,7 +796,7 @@ const handlers = {
     showOld(e.old);
     setRunning(e.running);
     toBottom();
-    if (e.draft && !$('text').value && !images.length) { $('text').value = e.draft.text; images = e.draft.images; spoken = !!e.draft.spoken; showImages(); grow(); }
+    if (e.draft && !$('text').value && !images.length && !files.length) { $('text').value = e.draft.text; images = e.draft.images; files = e.draft.files || []; spoken = !!e.draft.spoken; showImages(); showFiles(); grow(); }
   },
   undo(e) {
     const follow = atBottom();
@@ -812,6 +818,7 @@ const handlers = {
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
   elsewhere: showElsewhere, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  file_next: e => answerWait(e.id, true), file: fileResult, pdf_data: keepPdfData, draw_page: drawPage,
   question: addQuestion
 };
 function receive(e) { handlers[e.type](e); }
@@ -832,14 +839,6 @@ function grow() {
   $('text').style.height = $('text').scrollHeight + 'px';
 }
 
-function addImages(files) {
-  files.forEach(file => {
-    const reader = new FileReader();
-    reader.onload = () => { images.push(reader.result); showImages(); keepDraft(); };
-    reader.readAsDataURL(file);
-  });
-}
-
 // Giữ tin đang soạn ở phía SketchUp, để đóng khung rồi mở lại không mất
 function keepDraft() {
   clearTimeout(draftTimer);
@@ -849,14 +848,14 @@ function keepDraft() {
 function saveDraft() {
   clearTimeout(draftTimer);
   draftTimer = null;
-  sketchup.draft($('text').value, images, isSpoken(), tabId);
+  sketchup.draft($('text').value, images, isSpoken(), tabId, draftFiles());
 }
 
 // ---- SketchUp 2027 mở nhiều file bằng tab: đổi tab thì chữ đang gõ ở lại tab cũ, ô nhắn hiện chữ của tab mới
 function changeTab(e) {
   if (tabId !== null && e.tab !== tabId) {
-    if (draftTimer) saveDraft();
-    $('text').value = ''; images = []; showImages(); grow();
+    if (draftTimer || filesBusy()) saveDraft();
+    $('text').value = ''; images = []; files = []; showImages(); showFiles(); grow();
     spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
     $('voice').hidden = true;
   }
@@ -876,17 +875,22 @@ function showElsewhere(e) {
   $('elsewhere').hidden = !e.state;
   if (e.state) $('elsewhere').firstElementChild.textContent = ELSEWHERE[e.state](e.file);
   $('elsewhere-stop').hidden = !busyElsewhere;
-  $('send').disabled = running || busyElsewhere;
+  refreshSend();
+}
+
+// Tệp còn đang đọc thì chưa gửi được, để không gửi thiếu
+function refreshSend() {
+  $('send').disabled = running || busyElsewhere || filesBusy();
 }
 
 function send() {
   const text = $('text').value;
-  if (running || busyElsewhere || (!text.trim() && !images.length)) return;
+  if (running || busyElsewhere || filesBusy() || (!text.trim() && !images.length && !readyFiles().length)) return;
   clearTimeout(draftTimer);
   draftTimer = null;
   $('elsewhere').hidden = true;
-  sketchup.send(text, images, isSpoken(), tabId);
-  $('text').value = ''; images = []; showImages(); grow();
+  sketchup.send(text, images, isSpoken(), tabId, readyFiles());
+  $('text').value = ''; images = []; files = []; showImages(); showFiles(); grow();
   afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
   $('voice').hidden = true;
 }
@@ -967,10 +971,10 @@ $('text').addEventListener('keydown', e => {
 });
 $('text').addEventListener('input', () => { grow(); keepDraft(); });
 $('text').addEventListener('paste', e => {
-  const files = [...e.clipboardData.items].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile());
-  if (files.length) { e.preventDefault(); addImages(files); }
+  const pasted = [...e.clipboardData.items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+  if (pasted.length) { e.preventDefault(); addFiles(pasted); }
 });
-$('pick-image').onchange = () => { addImages([...$('pick-image').files]); $('pick-image').value = ''; };
+$('pick-file').onchange = () => { addFiles([...$('pick-file').files]); $('pick-file').value = ''; };
 $('send').onclick = send;
 $('stop').onclick = $('elsewhere-stop').onclick = () => sketchup.stop();
 $('new').onclick = () => sketchup.new_chat();

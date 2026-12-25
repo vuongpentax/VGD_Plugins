@@ -102,7 +102,7 @@ const check = (name, ok, detail) => {
   check('Shift+Enter chỉ xuống dòng', (await lastCall('send')) === null);
   await page.fill('#text', 'vẽ tủ');
   await page.press('#text', 'Enter');
-  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true, 't1']), await lastCall('send'));
+  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true, 't1', []]), await lastCall('send'));
   await receive({ type: 'message', role: 'assistant', text: '<img src=x onerror="window.hong=1"> **đậm**' });
   check('chữ từ model không thành thẻ HTML', await page.evaluate(() => !document.querySelector('#messages img') && !window.hong));
 
@@ -119,7 +119,7 @@ const check = (name, ok, detail) => {
   // ---- tin nháp
   await page.fill('#text', 'đang gõ dở');
   await page.waitForTimeout(350);
-  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', [], true, 't1']), await lastCall('draft'));
+  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', [], true, 't1', []]), await lastCall('draft'));
   await page.fill('#text', '');
 
   // ---- cấp độ quyền
@@ -176,8 +176,8 @@ const check = (name, ok, detail) => {
 
   // ---- nút thêm, ô nhắn, nút xuống cuối
   await page.click('#add');
-  check('nút thêm có ảnh, comment, kỹ năng', (await items()).map(i => i[0]).join() === 'Thêm ảnh từ máy,Đặt comment lên model,Kỹ năng');
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#menu button:has-text("Thêm ảnh")')]);
+  check('nút thêm có tệp, comment, kỹ năng', (await items()).map(i => i[0]).join() === 'Thêm tệp từ máy,Đặt comment lên model,Kỹ năng');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#menu button:has-text("Thêm tệp")')]);
   await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await page.waitForSelector('#images img');
   check('ảnh từ máy hiện trong ô nhắn', (await page.getAttribute('#images img', 'src')).startsWith('data:image/png;base64,'));
@@ -407,9 +407,9 @@ const check = (name, ok, detail) => {
   // Trả lại sau khi các tin gửi bằng fill ở trên làm khung nghĩ vừa có tin nói
   await typed('a b'); await sent();
   await typed('xoa tu.skp nghe');
-  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false, 't1']), await lastCall('send'));
+  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false, 't1', []]), await lastCall('send'));
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
-  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1']), await lastCall('send'));
+  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', []]), await lastCall('send'));
   await page.evaluate(() => {
     const t = document.getElementById('text');
     const key = (name, code) => t.dispatchEvent(new KeyboardEvent('keydown', { key: name, code, bubbles: true }));
@@ -418,7 +418,7 @@ const check = (name, ok, detail) => {
     t.value = 'xoá ';
   });
   await typed('tu.skp');
-  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1']), await lastCall('send'));
+  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', []]), await lastCall('send'));
   await typed('xoa '); await put('tu.skp');
   check('tự bấm Win + H, nói thêm tên file: nhận ra là chữ nói', (await sent())[2] === true);
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
@@ -522,7 +522,7 @@ const check = (name, ok, detail) => {
   // ---- nhiều tab trong SketchUp 2027
   await page.fill('#text', 'dở ở tab một');
   await receive({ ...empty, tab: 't2', file: 'hai.skp', old: [], draft: { text: '', images: [] } });
-  check('đổi tab thì chữ gõ dở được cất cho đúng tab cũ, ô nhắn trống', JSON.stringify((await lastCall('draft')).filter((_, i) => i !== 3)) === JSON.stringify(['draft', 'dở ở tab một', [], 't1']) && (await page.inputValue('#text')) === '', await lastCall('draft'));
+  check('đổi tab thì chữ gõ dở được cất cho đúng tab cũ, ô nhắn trống', JSON.stringify((await lastCall('draft')).filter((_, i) => i !== 3)) === JSON.stringify(['draft', 'dở ở tab một', [], 't1', []]) && (await page.inputValue('#text')) === '', await lastCall('draft'));
   await receive({ type: 'elsewhere', state: 'wait', file: 'mot.skp' });
   check('bot chờ ở tab khác thì báo rõ tab nào, khoá nút Gửi, có nút Dừng', (await page.textContent('#elsewhere span')).includes('quay lại tab mot.skp') && await page.isDisabled('#send') && await page.isVisible('#elsewhere-stop'));
   const sends = await page.evaluate(() => window.calls.filter(c => c[0] === 'send').length);
@@ -562,6 +562,8 @@ const check = (name, ok, detail) => {
     await receive({ type: 'running', value: true }); await receive({ type: 'clock', seconds: 64, ticking: true });
     await receive({ type: 'question', id: 99, title: 'Cho phép lưu hoặc xuất file?', files: ['tu_ao.pdf'], detail: 'Sketchup.active_model.export("D:/Du an/Can ho/tu_ao.pdf")', permanent: true, again: true });
     await shot(theme + '_6_hoi'); await receive({ type: 'running', value: false });
+    await page.evaluate(() => { files = [{ id: 'a', ten: 'Báo giá nội thất căn hộ mẫu lần thứ ba đã chỉnh sửa.xlsx', note: 'Excel, 4 sheet, 92.000 ký tự', tep: 'x', long: true, dai: 92000 }, { id: 'b', ten: 'cũ.xls', error: 'Excel bản cũ, mở ra rồi lưu lại thành .xlsx.' }]; showFiles(); }); await shot(theme + '_9_tep');
+    await page.evaluate(() => { files = []; showFiles(); });
   }
   await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_7_hep');
   await page.setViewportSize({ width: 420, height: 720 });

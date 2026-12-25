@@ -17,7 +17,7 @@ module VGD
       end
 
       def self.blank_draft
-        { 'text' => '', 'images' => [], 'spoken' => false }
+        { 'text' => '', 'images' => [], 'files' => [], 'spoken' => false }
       end
 
       attr_reader :id, :undo

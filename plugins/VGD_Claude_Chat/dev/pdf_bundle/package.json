@@ -1,0 +1,10 @@
+{
+  "name": "vgd-claude-chat-pdf-bundle",
+  "private": true,
+  "description": "Dựng ui/vendor/pdf.bundle.js cho VGD Claude Chat (chạy: npm ci --ignore-scripts && node build.mjs).",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "pdfjs-dist": "4.2.67"
+  }
+}

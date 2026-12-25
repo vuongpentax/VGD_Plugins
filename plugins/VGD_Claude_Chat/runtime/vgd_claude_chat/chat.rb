@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Rules, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Attachments, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -14,7 +14,7 @@ module VGD
       WATCH = 0.5
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'measure' => 'Đang đo và kiểm khối', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
+        'user_image' => 'Đang xem ảnh', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -164,8 +164,11 @@ module VGD
 
       def add_callbacks
         @dialog.add_action_callback('ready') { |_| sync || push_state }
-        @dialog.add_action_callback('send') { |_, text, images, spoken, tab| send_message(message(text, images, spoken), tab) }
-        @dialog.add_action_callback('draft') { |_, text, images, spoken, tab| tab_with(tab)&.draft = message(text, images, spoken) }
+        @dialog.add_action_callback('send') { |_, text, images, spoken, tab, files| send_message(message(text, images, spoken, files), tab) }
+        @dialog.add_action_callback('draft') { |_, text, images, spoken, tab, files| tab_with(tab)&.draft = message(text, images, spoken, files) }
+        @dialog.add_action_callback('file_part') { |_, id, slot, data| take_part(id.to_s, slot.to_s, data) }
+        @dialog.add_action_callback('file_done') { |_, id, name, kind, total| take_file(id.to_s, name, kind.to_s, total) }
+        @dialog.add_action_callback('page_drawn') { |_, id, data, reason| page_drawn(id.to_s, data.to_s, reason.to_s) }
         @dialog.add_action_callback('voice') { |_, agreed| open_voice(agreed == true) }
         @dialog.add_action_callback('pick_mode') { |_, mode| sync || pick_mode(mode.to_s) }
         @dialog.add_action_callback('go') { |_, mode| sync || go(mode.to_s) }
@@ -444,8 +447,9 @@ module VGD
 
       # ---- một lượt chat
 
-      def message(text, images, spoken)
-        { 'text' => text.to_s, 'images' => Array(images), 'spoken' => spoken == true }
+      # files: thông tin các tệp đã nhận xong, trang giữ và gửi lại nguyên như lúc nhận từ take_file
+      def message(text, images, spoken, files)
+        { 'text' => text.to_s, 'images' => Array(images), 'files' => Array(files).select { |f| f.is_a?(Hash) }, 'spoken' => spoken == true }
       end
 
       # id: tab mà trang đang hiện lúc bấm gửi. Người dùng vừa đổi tab, hoặc bot đang bận ở tab khác, thì trả tin về ô nhắn
@@ -461,12 +465,12 @@ module VGD
           return push_state
         end
         @tab.draft = Tab.blank_draft
-        start_turn(sent['text'], sent['images'], sent['spoken'])
+        start_turn(sent['text'], sent['images'], sent['spoken'], sent['files'])
       end
 
       # spoken: tin có chữ nhập bằng giọng nói
-      def start_turn(text, images, spoken = false)
-        return if busy_reason_for_turn? || (text.strip.empty? && images.empty?)
+      def start_turn(text, images, spoken = false, files = [])
+        return if busy_reason_for_turn? || (text.strip.empty? && images.empty? && files.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
         @tab.model = Sketchup.active_model || nil unless Tab.multi?
@@ -475,8 +479,10 @@ module VGD
         @work.path = @work.model ? @work.model.path.to_s : ''
         @work.planned = false
         push_mode
-        add_log('user', images.empty? ? text : "#{text}\n[#{images.size} ảnh]".strip)
-        @message = build_prompt(text, images, spoken)
+        files = files.map { |f| Attachments.find(f['tep']) }.compact
+        sent = [("#{images.size} ảnh" if images.any?), *files.map { |f| f['ten'] }].compact
+        add_log('user', sent.empty? ? text : "#{text}\n[#{sent.join(', ')}]".strip)
+        @message = build_prompt(text, images, spoken, files)
         @work.undo.start(@work.model)
         push_undo
         @retried = false
@@ -505,6 +511,7 @@ module VGD
           push_rules
           log_work('note', "#{said}. Xem lại trong mục Quy tắc.")
         end
+        @tools.draw_page = ->(tep, page, width, area, &done) { draw_page(tep, page, width, area, &done) }
         @tools.on_plan = ->(plan) { log_work('assistant', plan) unless plan.strip.empty? }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
@@ -532,7 +539,7 @@ module VGD
         start_timer
       end
 
-      def build_prompt(text, images, spoken)
+      def build_prompt(text, images, spoken, attached)
         files = images.each_with_index.map { |data, i| save_image(data, i) }
         selected = @work.model ? @work.model.selection.size : 0
         waiting = Pins.current&.open.to_a.size
@@ -541,6 +548,7 @@ module VGD
         lines << "[#{since}]" if since
         lines << '[Tin này có phần nhập bằng giọng nói, tên và số có thể nghe sai. Chỗ nào vô lý thì hỏi lại, đừng đoán]' if spoken
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
+        attached.each { |entry| lines << Attachments.line(entry) }
         lines.join("\n")
       end
 
@@ -588,6 +596,66 @@ module VGD
         file
       end
 
+      # ---- tệp gửi kèm (attachments.rb, ui/files.js)
+
+      # Trang gửi từng khúc và chờ báo mới gửi khúc sau, để tệp lớn không làm nghẽn khung chat
+      def take_part(id, slot, data)
+        Attachments.receive(id, slot, data)
+        push('type' => 'file_next', 'id' => id)
+      rescue StandardError => e
+        push('type' => 'file', 'id' => id, 'error' => e.message)
+      end
+
+      def take_file(id, name, kind, total)
+        push('type' => 'file', 'id' => id, 'value' => Attachments.finish(id, name, kind, total))
+      rescue StandardError => e
+        push('type' => 'file', 'id' => id, 'error' => e.is_a?(Attachments::BadFile) ? e.message : "Không đọc được tệp: #{e.message}")
+      end
+
+      PAGE_SECONDS = 60
+      DATA_PART = 1_500_000
+
+      # Trang PDF được vẽ trong khung chat (pdf.js), nên khung phải đang mở
+      def draw_page(tep, page, width, area, &done)
+        return done.call(nil, 'khung chat đang đóng. Nhờ người dùng mở khung chat rồi thử lại.') unless visible?
+
+        id = SecureRandom.hex(4)
+        pages_waiting[id] = { done: done, until: Time.now + PAGE_SECONDS, ask: { 'type' => 'draw_page', 'id' => id, 'tep' => tep, 'page' => page, 'width' => width, 'area' => area } }
+        push(pages_waiting[id][:ask])
+      end
+
+      def pages_waiting
+        @pages_waiting ||= {}
+      end
+
+      # reason missing: khung vừa mở lại nên không còn giữ tệp, gửi tệp sang rồi nhờ vẽ lại
+      def page_drawn(id, data, reason)
+        return unless (waiting = pages_waiting[id])
+
+        if reason == 'missing' && !waiting[:sent]
+          waiting[:sent] = true
+          send_pdf(waiting[:ask]['tep'])
+          return push(waiting[:ask])
+        end
+        pages_waiting.delete(id)
+        data.empty? ? waiting[:done].call(nil, reason) : waiting[:done].call(data.unpack1('m'), nil)
+      end
+
+      def send_pdf(tep)
+        data = [File.binread(Attachments.path(tep))].pack('m0')
+        0.step(data.size - 1, DATA_PART) { |at| push('type' => 'pdf_data', 'tep' => tep, 'data' => data[at, DATA_PART], 'first' => at.zero?) }
+      end
+
+      def give_up_pages
+        pages_waiting.each_key.to_a.each do |id|
+          waiting = pages_waiting[id]
+          next if visible? && Time.now < waiting[:until]
+
+          pages_waiting.delete(id)
+          waiting[:done].call(nil, visible? ? 'vẽ quá lâu.' : 'khung chat vừa đóng.')
+        end
+      end
+
       def start_timer
         @timer ||= UI.start_timer(TICK, true) { tick }
       end
@@ -600,6 +668,7 @@ module VGD
         sync
         release_held
         @server.tick
+        give_up_pages
         finish_turn if @turn&.finished?
         stop_timer unless @turn
       rescue StandardError => e
@@ -743,6 +812,7 @@ module VGD
         @stopped = true
         @turn.stop
         doubt_rules
+        pages_waiting.clear
         @questions.keys.each { |id| answer(id, false) }
         @turn = nil
         held = @held
