@@ -2,6 +2,11 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Thời gian, token, hạn mức (beta.7):
+- Đồng hồ phút, giây lúc bot làm. Xong thì ghi tổng thời gian của lượt, tách riêng lúc chờ bấm cho phép.
+- Token của lượt giờ có cả ChatGPT. Hãng không báo thì ghi rõ, không ước lượng.
+- Hạn mức 5 giờ và hạn mức tuần: đã dùng bao nhiêu phần trăm, giờ mở lại theo giờ máy, nút mở trang hạn mức của hãng.
+
 Làm việc yên tâm hơn (beta.7):
 - Nút Hoàn tác cả lượt: lùi hết phần bot vừa sửa. Có phần tự sửa xen giữa thì hỏi trước.
 - Tự chép một bản `.skp` trước khi bot sửa, có nút mở thư mục bản sao. Không ghi đè, không tự xoá bản nào.

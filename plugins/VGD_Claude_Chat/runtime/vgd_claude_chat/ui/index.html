@@ -50,14 +50,17 @@
   .pin .text { white-space:pre-wrap; margin:3px 0; } .pin small { display:block; color:var(--vgd-muted); } .pin small.bad { color:var(--vgd-danger); }
   .pin .reply { margin:4px 0 4px 12px; padding-left:8px; border-left:2px solid var(--vgd-accent); white-space:pre-wrap; }
   .pin .row { flex-wrap:wrap; align-items:center; margin-top:6px; } .pin .row button { padding:2px 8px; font-size:12px; } .pin .row label { display:flex; gap:6px; align-items:center; cursor:pointer; font-size:12px; }
-  #activity { display:none; padding:0 12px 6px; color:var(--vgd-accent); font-size:13px; }
-  body.running #activity { display:block; }
+  #doing { display:none; gap:8px; padding:0 12px 6px; color:var(--vgd-accent); font-size:13px; } #activity { flex:1; } #clock { font-variant-numeric:tabular-nums; }
+  body.running #doing { display:flex; }
   footer { padding:10px 12px 12px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); }
   textarea { width:100%; min-height:62px; max-height:220px; resize:vertical; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:8px; background:var(--vgd-surface); }
   footer .row { margin-top:8px; align-items:center; } footer .gap { flex:1; } footer select { min-width:0; }
   select { font:inherit; color:inherit; padding:4px 6px; border:1px solid var(--vgd-border); border-radius:6px; background:var(--vgd-surface); }
   #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:46px; border-radius:5px; }
-  #usage, #mode-note { margin-top:7px; font-size:12px; color:var(--vgd-muted); } #mode-note.risky { color:var(--vgd-danger); }
+  #usage, #mode-note, #limits { margin-top:7px; font-size:12px; color:var(--vgd-muted); } #mode-note.risky { color:var(--vgd-danger); }
+  #limits summary { cursor:pointer; } #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
+  .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
+  #limits.high .limit.high i span { background:var(--vgd-danger); }
   #long { display:flex; gap:8px; align-items:center; padding:8px 12px; font-size:12px; background:var(--vgd-tint); border-top:1px solid var(--vgd-border); } #long span { flex:1; }
   [hidden] { display:none !important; }
 </style>
@@ -95,7 +98,7 @@
   <section id="plan" hidden><strong>Kế hoạch đã xong. Làm luôn chứ?</strong><div class="row"><button class="main" data-mode="acceptEdits">Làm, tự sửa (Accept edits)</button><button data-mode="default">Làm, hỏi từng bước (Manual)</button><button id="plan-more">Sửa tiếp kế hoạch</button></div></section>
   <section id="old" hidden><strong>Đoạn chat cũ của file này</strong><div id="old-list"></div></section>
 </main>
-<div id="activity" role="status"></div>
+<div id="doing"><span id="activity" role="status"></span><span id="clock" title="Thời gian bot làm lượt này, không tính lúc chờ anh/chị bấm"></span></div>
 <div id="long" role="status" hidden><span></span><button id="long-close">Để sau</button></div>
 <footer>
   <div id="images"></div>
@@ -103,6 +106,8 @@
   <div class="row"><select id="mode" aria-label="Cấp độ quyền" title="Cấp độ quyền (Ctrl+Shift+M)"></select><select id="model" aria-label="Model" title="Model"></select><span class="gap"></span><button id="stop" hidden>Dừng</button><button class="main" id="send">Gửi</button></div>
   <div id="mode-note"></div>
   <div id="usage" hidden></div>
+  <details id="limits"><summary></summary><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
+    <div class="row"><button id="limits-read">Cập nhật</button><button id="limits-page">Mở trang hạn mức</button></div></details>
 </footer>
 <script>
 const $ = id => document.getElementById(id);
@@ -186,10 +191,35 @@ function setRunning(value) {
   $('send').disabled = value;
   $('mode').disabled = value;
   $('model').disabled = value || settingUp;
+  clearInterval(clockTimer);
+  $('clock').textContent = '';
   if (value) $('activity').textContent = 'Đang nghĩ…';
   else { dropLive(); document.querySelectorAll('.question').forEach(q => q.remove()); }
 }
 
+// ---- đồng hồ của lượt đang chạy. Số giây tính ở phía SketchUp, ở đây chỉ đếm tiếp cho khỏi giật
+let clockTimer = null;
+const two = n => String(n).padStart(2, '0');
+
+function showClock(e) {
+  clearInterval(clockTimer);
+  const start = performance.now() - e.seconds * 1000;
+  const draw = () => {
+    const s = Math.floor((performance.now() - start) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    $('clock').textContent = (h ? h + ':' + two(m) : m) + ':' + two(s % 60);
+  };
+  draw();
+  if (!e.ticking) return;
+  clockTimer = setInterval(draw, 250);
+  if ($('activity').textContent === WAITING) $('activity').textContent = 'Đang làm tiếp…';
+}
+
+function duration(seconds) {
+  const s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return [h && h + ' giờ', m && m + ' phút', !h && (s % 60 || !m) && s % 60 + ' giây'].filter(Boolean).join(' ');
+}
+
+const WAITING = 'Đang chờ anh/chị cho phép';
 function addQuestion(e) {
   if ($('q' + e.id)) return;
   const el = document.createElement('div');
@@ -210,7 +240,7 @@ function addQuestion(e) {
   });
   el.appendChild(row);
   $('messages').appendChild(el);
-  $('activity').textContent = 'Đang chờ anh/chị cho phép';
+  $('activity').textContent = WAITING;
   toBottom();
 }
 
@@ -394,16 +424,49 @@ function showUsage(e) {
   const u = e.value, context = (u && u.context) || 0;
   $('usage').hidden = !u;
   if (u) {
-    const parts = ['gửi ' + count(u.new)];
+    const parts = ['gửi ' + count(u.new || 0)];
     if (u.cached) parts[0] = 'gửi mới ' + count(u.new), parts.push('đọc lại ' + count(u.cached));
     parts.push('trả lời ' + count(u.out));
-    $('usage').textContent = `Token lượt này: ${parts.join(', ')}.` + (context ? ` Chat đang dài ${count(context)}.` : '');
-    $('usage').title = 'Số do chính công cụ báo. Đọc lại là phần chat cũ gửi kèm, tính nhẹ hơn phần gửi mới.';
+    const time = u.work === undefined ? '' : `Làm trong ${duration(u.work)}${u.wait >= 1 ? ` (chờ anh/chị bấm ${duration(u.wait)})` : ''}. `;
+    $('usage').textContent = time + (u.new === undefined ? 'Lượt này công cụ không báo số token.' : `Token lượt này: ${parts.join(', ')}.`) + (context ? ` Chat đang dài ${count(context)}.` : '');
+    $('usage').title = 'Số token do chính công cụ báo. Đọc lại là phần chat cũ gửi kèm, tính nhẹ hơn phần gửi mới.';
   }
   if (u && context < LONG_CHAT) nextReminder = LONG_CHAT;
   $('long').hidden = context < nextReminder;
   $('long').dataset.context = context;
   $('long').firstElementChild.textContent = `Chat này đã dài ${count(context)} token, lượt nào cũng gửi kèm phần cũ. Làm sang việc khác thì nên bấm Chat mới (đoạn đang hiện được cất lại, mở lại được).`;
+}
+
+// ---- hạn mức 5 giờ và hạn mức tuần, chỉ hiện số do công cụ của hãng báo
+const HIGH = 90;
+const limitName = m => m === 10080 ? 'tuần' : m % 1440 === 0 ? m / 1440 + ' ngày' : Math.round(m / 60) + ' giờ';
+
+function clockTime(seconds) {
+  const d = new Date(seconds * 1000), time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${time} ngày ${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+function showLimits(e) {
+  const now = Date.now() / 1000, all = e.windows || [];
+  // Qua giờ mở lại rồi thì số cũ hết đúng
+  const list = all.filter(w => !w.resets || w.resets > now);
+  const line = w => `${limitName(w.minutes)} ${w.used}%${w.resets ? ` (mở lại ${clockTime(w.resets)})` : ''}`;
+  $('limits').classList.toggle('high', list.some(w => w.used >= HIGH));
+  $('limits').querySelector('summary').textContent = `Hạn mức ${e.name}: ` + (e.busy ? 'đang hỏi…' : list.length ? 'đã dùng ' + list.map(line).join(', ') : e.text ? 'bấm để xem' : 'chưa có số');
+  $('limits-bars').textContent = '';
+  list.forEach(w => {
+    const row = document.createElement('div'), name = document.createElement('b'), bar = document.createElement('i'), fill = document.createElement('span'), used = document.createElement('span');
+    row.className = 'limit' + (w.used >= HIGH ? ' high' : '');
+    name.textContent = limitName(w.minutes); fill.style.width = Math.min(100, w.used) + '%'; used.textContent = w.used + '%';
+    bar.appendChild(fill); row.append(name, bar, used); $('limits-bars').appendChild(row);
+  });
+  $('limits-text').hidden = !e.text;
+  $('limits-text').textContent = e.text || '';
+  const at = e.at && (list.length || e.text) ? `Số lúc ${clockTime(e.at)}.` : '';
+  $('limits-note').textContent = e.failed ? `Chưa hỏi được hạn mức ${e.name}. Thử lại sau, hoặc mở trang hạn mức.`
+    : at || (e.can_read ? 'Bấm Cập nhật để hỏi, không tốn token.' : `${e.name} báo số này trong lúc trả lời, và chỉ khi đăng nhập bằng gói trả phí.`);
+  $('limits-read').hidden = !e.can_read;
+  $('limits-read').disabled = !!e.busy;
 }
 
 const handlers = {
@@ -439,6 +502,7 @@ const handlers = {
   },
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
+  clock: showClock, limits: showLimits,
   usage: showUsage, pins: showPins, pin_focus: focusPin,
   question: addQuestion
 };
@@ -489,6 +553,8 @@ $('skills-open').onclick = () => openSkills($('skills').hidden);
 $('skills-close').onclick = () => openSkills(false);
 $('skill-add').onclick = () => sketchup.add_skill();
 $('undo-go').onclick = () => sketchup.undo_turn();
+$('limits-read').onclick = () => sketchup.read_limits();
+$('limits-page').onclick = () => sketchup.open_limits();
 $('backup-open').onclick = () => sketchup.open_backups();
 $('messages').addEventListener('click', e => { const l = e.target.closest('[data-link]'); if (l) sketchup.open_link(l.dataset.link); });
 $('pins-open').onclick = () => openPins($('pins').hidden);

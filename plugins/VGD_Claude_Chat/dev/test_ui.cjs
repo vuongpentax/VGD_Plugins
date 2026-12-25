@@ -110,6 +110,51 @@ const check = (name, ok, detail) => {
   check('chat còn ngắn thì không nhắc', !(await page.isVisible('#long')));
   await usage({ new: 10418, out: 589 });
   check('không báo phần đọc lại thì không ghi', (await page.textContent('#usage')) === 'Token lượt này: gửi 10,4k, trả lời 589.', await page.textContent('#usage'));
+  await usage({ new: 5, out: 2, work: 72.4, wait: 20 });
+  check('hiện thời gian làm, tách lúc chờ bấm', (await page.textContent('#usage')) === 'Làm trong 1 phút 12 giây (chờ anh/chị bấm 20 giây). Token lượt này: gửi 5, trả lời 2.', await page.textContent('#usage'));
+  await usage({ work: 3605, wait: 0 });
+  check('hãng không báo token thì nói rõ, không hiện số 0', (await page.textContent('#usage')) === 'Làm trong 1 giờ. Lượt này công cụ không báo số token.', await page.textContent('#usage'));
+
+  // ---- đồng hồ lúc đang làm
+  const clock = () => page.textContent('#clock');
+  await receive({ type: 'running', value: true });
+  await receive({ type: 'clock', seconds: 64, ticking: true });
+  check('đồng hồ hiện phút và giây', (await clock()) === '1:04' && await page.isVisible('#clock'), await clock());
+  await page.waitForTimeout(1300);
+  check('đồng hồ tự chạy', ['1:05', '1:06'].includes(await clock()), await clock());
+  await receive({ type: 'question', id: 90, title: 'Cho phép?', files: [], detail: 'x', permanent: false, again: false });
+  await receive({ type: 'clock', seconds: 66, ticking: false });
+  await page.waitForTimeout(1300);
+  check('chờ bấm thì đồng hồ đứng', (await clock()) === '1:06' && (await page.textContent('#activity')).startsWith('Đang chờ'), await clock());
+  await receive({ type: 'clock', seconds: 66, ticking: true });
+  check('bấm xong thì báo làm tiếp', (await page.textContent('#activity')) === 'Đang làm tiếp…');
+  await receive({ type: 'running', value: false });
+  check('xong thì ẩn đồng hồ', !(await page.isVisible('#clock')));
+
+  // ---- hạn mức 5 giờ và tuần
+  const limits = value => receive({ type: 'limits', name: 'Claude', can_read: false, busy: false, failed: false, ...value });
+  const short = () => page.textContent('#limits summary');
+  const later = Math.floor(Date.now() / 1000) + 3 * 86400;
+  await limits({});
+  check('chưa có số hạn mức thì nói rõ', (await short()) === 'Hạn mức Claude: chưa có số' && !(await page.isVisible('#limits-note')), await short());
+  await limits({ at: later - 3 * 86400, windows: [{ minutes: 300, used: 42, resets: later }, { minutes: 10080, used: 17, resets: later }] });
+  check('hiện cả hai mức và giờ mở lại', /^Hạn mức Claude: đã dùng 5 giờ 42% \(mở lại \d\d:\d\d ngày \d+\/\d+\), tuần 17% \(mở lại .+\)$/.test(await short()), await short());
+  await page.click('#limits summary');
+  check('bấm thì mở ra thanh mức dùng, nằm gọn trong khung', (await page.locator('#limits .limit').count()) === 2 && await page.isVisible('#limits-page') && !(await page.isVisible('#limits-read')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.click('#limits-page');
+  check('nút mở trang hạn mức', (await lastCall('open_limits')) !== null);
+  await limits({ windows: [{ minutes: 300, used: 95, resets: later }, { minutes: 10080, used: 17, resets: 5 }] });
+  check('gần hết thì đổi màu, mức đã qua giờ mở lại thì bỏ', !(await short()).includes('tuần') && await page.evaluate(() => document.getElementById('limits').classList.contains('high')), await short());
+  await limits({ name: 'Gemini', can_read: true, at: 1, text: '<b>60% left' });
+  check('chữ hãng in ra không thành thẻ HTML', (await page.textContent('#limits-text')) === '<b>60% left' && await page.isVisible('#limits-text'));
+  await page.click('#limits-read');
+  check('nút Cập nhật', (await lastCall('read_limits')) !== null);
+  await limits({ name: 'Gemini', can_read: true, busy: true });
+  check('đang hỏi thì khoá nút', await page.isDisabled('#limits-read') && (await short()).endsWith('đang hỏi…'));
+  await limits({ name: 'Gemini', can_read: true, failed: true });
+  check('hỏi không được thì báo', (await page.textContent('#limits-note')).startsWith('Chưa hỏi được hạn mức Gemini'));
+  await page.click('#limits summary');
+
   await usage({ new: 1, cached: 81000, out: 1, context: 82000 });
   check('chat dài thì nhắc', await page.isVisible('#long') && (await page.textContent('#long')).includes('82,0k'));
   check('dòng nhắc nằm gọn trong khung', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:TurnUndo, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Limits, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -45,6 +45,7 @@ module VGD
         Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { push_setup }
+        @limits = Limits.new { push_limits }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         load_model_chat
       end
@@ -118,6 +119,7 @@ module VGD
       def shutdown
         stop
         @setup.shutdown
+        @limits.shutdown
         @pins.close
         @dialog.close if visible?
         @server&.close
@@ -143,10 +145,12 @@ module VGD
         @dialog.add_action_callback('add_skill') { |_| add_skill }
         @dialog.add_action_callback('toggle_skill') { |_, name, on| toggle_skill(name.to_s, on == true) }
         @dialog.add_action_callback('install') { |_| @setup.install }
-        @dialog.add_action_callback('login') { |_| @setup.login }
+        @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
         @dialog.add_action_callback('undo_turn') { |_| undo_turn }
         @dialog.add_action_callback('open_backups') { |_| open_backups }
+        @dialog.add_action_callback('read_limits') { |_| @limits.read(@engine) }
+        @dialog.add_action_callback('open_limits') { |_| UI.openURL(@engine.limits_page) }
         @dialog.add_action_callback('open_link') { |_, address| open_link(address.to_s) }
         @pins.add_callbacks(@dialog)
       end
@@ -179,8 +183,10 @@ module VGD
       def push_state
         push('type' => 'state', 'file' => file_name, 'folder' => work_folder,
              'log' => @data['log'], 'old' => @data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => !@turn.nil?, 'draft' => @draft)
+        push_clock
         push_mode
         push_usage
+        push_limits
         push_setup
         @pins.push_state
         push_undo
@@ -201,10 +207,25 @@ module VGD
              'name' => @engine.label, 'site' => @engine.site)
       end
 
-      # Số token lượt gần nhất do công cụ đang chọn báo; không có số thì khung chat không hiện
+      # Thời gian và số token của lượt gần nhất với công cụ đang chọn; token chỉ có khi công cụ báo
       def push_usage
         usage = @data['usage']
         push('type' => 'usage', 'value' => usage && usage['engine'] == @engine.id ? usage : nil)
+      end
+
+      # Khung chat tự đếm tiếp từ số giây này; ticking: false là đang chờ người dùng bấm
+      def push_clock
+        push('type' => 'clock', 'seconds' => @meter.times['work'], 'ticking' => !@meter.waiting?) if @turn
+      end
+
+      # Có thể đăng nhập tài khoản khác, nên hạn mức cũ không còn đúng
+      def log_in
+        @limits.forget(@engine)
+        @setup.login
+      end
+
+      def push_limits
+        push({ 'type' => 'limits' }.merge(@limits.value(@engine)))
       end
 
       def add_log(role, text)
@@ -274,6 +295,7 @@ module VGD
         @undo.start(Sketchup.active_model)
         push_undo
         @retried = false
+        @meter = Meter.new
         @gate = Gate.new(mode: mode, folder: work_folder, text: text) { |action, file| add_log('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
         RubyRunner.reset
         run_turn(@message)
@@ -300,10 +322,14 @@ module VGD
         @allowed = []
         @data.delete('usage')
         push_usage
+        session = @data['sessions'][@engine.id]
+        # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
+        @before = session ? @data.delete('totals') : {}
         request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: prompt, model: @model,
-                                       session: @data['sessions'][@engine.id], server: @server, mode: @gate.mode)
+                                       session: session, server: @server, mode: @gate.mode)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push('type' => 'running', 'value' => true)
+        push_clock
         start_timer
       end
 
@@ -402,11 +428,18 @@ module VGD
         end
         add_answer(event[:text]) if event[:text]
         push_activity(activity(event[:tool])) if event[:tool]
-        if event[:usage]
-          @data['usage'] = event[:usage].merge('engine' => @engine.id)
-          push_usage
+        note_usage(event[:usage]) if event[:usage]
+        if event[:totals]
+          @data['totals'] = event[:totals]
+          note_usage(Meter.of_turn(@before, event[:totals]))
         end
+        @limits.keep(@engine, event[:limits]) if event[:limits]
         @result = event if event[:done] || event[:error]
+      end
+
+      def note_usage(numbers)
+        @data['usage'] = (@data['usage'] || {}).merge(numbers.to_h).merge('engine' => @engine.id)
+        push_usage
       end
 
       def add_answer(text)
@@ -439,6 +472,7 @@ module VGD
 
         @turn.remove_files
         @turn = nil
+        note_usage(@meter.times)
         turn_over
         @questions.clear
         add_answer(@partial)
@@ -448,6 +482,7 @@ module VGD
         @planned = @gate.plan? && text.nil?
         push_mode
         Sketchup.status_text = 'VGD Claude Chat: đã xong, mở khung chat để xem.' unless visible?
+        @limits.read_after_turn(@engine)
       end
 
       def error_source
@@ -471,6 +506,7 @@ module VGD
         @turn.stop
         @questions.keys.each { |id| answer(id, false) }
         @turn = nil
+        note_usage(@meter.times)
         turn_over
         stop_timer
         add_answer(@partial)
@@ -571,6 +607,7 @@ module VGD
         add_log('note', "Chuyển sang #{@engine.label}. #{@engine.label} không thấy phần chat trước với #{before.label}.") unless @data['log'].empty?
         @setup.use(@engine)
         push_usage
+        push_limits
         push_setup
       end
 
@@ -623,6 +660,8 @@ module VGD
         @question_id += 1
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
         show unless @dialog&.visible?
+        @meter.waiting(true)
+        push_clock
         push_question(@question_id, @questions[@question_id])
       end
 
@@ -644,6 +683,8 @@ module VGD
         return unless question
 
         @allowed |= question[:kinds] & Risk::REPEATABLE if allowed && again
+        @meter.waiting(@questions.any?)
+        push_clock
         question[:done].call(allowed)
       end
     end

@@ -21,6 +21,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật.
   - `risk.rb`: xếp loại lệnh Ruby (việc rủi ro, chỉ đọc). `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi, ngắt khi quá giờ.
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
+  - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần.
   - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `guides/`: hướng dẫn cho việc khó, bot tự mở bằng công cụ `guide` khi cần, dùng cho cả ba hãng.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
@@ -73,7 +74,7 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Theo dõi thao tác dở bằng cách bọc ba hàm `start_operation`, `commit_operation`, `abort_operation` trên model trong lúc chạy lệnh, không dùng `ModelObserver`: từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.
 - Công cụ trả về gọn trước, nhưng phải nói rõ còn bao nhiêu chưa hiện và cách xem tiếp; không cắt bớt im lặng. Riêng câu trả lời của `approve` không được ngắt, vì ngắt là hỏng nội dung file người dùng vừa cho phép ghi.
-- Token chỉ hiện số do chính công cụ của hãng báo, không ước lượng. Chat dài thì chỉ nhắc, không tự xoá, không tự cắt, không tự đổi model.
+- Token và hạn mức chỉ hiện số do chính công cụ của hãng báo, không ước lượng, không đọc khoá đăng nhập để tự hỏi máy chủ. `agy usage` chỉ chạy khi người dùng bấm (`limits_after_turn?` là false). Chat dài thì chỉ nhắc, không tự xoá, không tự cắt, không tự đổi model.
 - Mô tả công cụ và `prompt.md` gửi kèm mỗi lượt: thêm chữ vào đó là thêm token cho mọi tin nhắn.
 - API SketchUp chỉ gọi được từ luồng chính: máy chủ công cụ và lượt chat chạy bằng `UI.start_timer`, không tạo `Thread`. Riêng `Timeout` ngắt lệnh quá giờ (`RubyRunner::SECONDS`) có luồng canh giờ của Ruby, luồng đó không gọi API.
 - Tải lại code bị chặn khi đang trả lời, đang cài hoặc đang chờ đăng nhập (`busy_reason` trong `chat.rb`). Thêm việc chạy ngầm mới thì thêm vào đây.

@@ -70,7 +70,7 @@ module UI
   end
 
   class << self
-    attr_reader :timer, :opened
+    attr_reader :opened
     attr_accessor :answer, :asked, :late
 
     def openURL(address)
@@ -84,19 +84,27 @@ module UI
 
     # Timer lặp là nhịp của lượt chat; timer một lần thì chạy ngay, riêng timer canh giờ (vài giây) để dành cho test gọi
     def start_timer(seconds, repeat = false, &block)
-      return @timer = block if repeat
+      if repeat
+        (@timers ||= {})[@count = @count.to_i + 1] = block
+        return @count
+      end
       return (@late ||= []) << block if seconds.positive?
 
       block.call
     end
 
-    def stop_timer(_timer)
-      @timer = nil
+    def stop_timer(timer)
+      (@timers ||= {}).delete(timer)
+    end
+
+    # Một nhịp của mọi timer đang chạy, nil khi không còn timer nào
+    def timer
+      -> { @timers.values.each(&:call) } if @timers.to_h.any?
     end
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup tools skills engines turn setup chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits tools skills engines turn setup chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -105,14 +113,20 @@ module VGD
     # Thay chương trình của hãng: mỗi lượt lấy một kịch bản là các dòng sự kiện, :wait là còn đang chạy
     class WinProcess
       class << self
-        attr_accessor :scripts, :prompts, :commands
+        attr_accessor :scripts, :prompts, :commands, :limits
       end
 
       def initialize(command, _folder)
         input, @output = command.scan(/[<>] "([^"]+)"/).flatten.first(2).map { |f| f.tr('\\', '/') }
         self.class.commands << command
-        self.class.prompts << File.read(input, encoding: 'UTF-8')
-        @lines = self.class.scripts.shift
+        if command.include?(' < ')
+          self.class.prompts << File.read(input, encoding: 'UTF-8')
+          @lines = self.class.scripts.shift
+        else
+          # Lệnh hỏi hạn mức không có tin nhắn đi kèm
+          @output = input
+          @lines = [:wait, self.class.limits]
+        end
         step
       end
 
@@ -218,6 +232,8 @@ module ClaudeChatChatTest
     manual_edits
     backups
     links
+    working_time
+    account_limits
     comments
     @fails
   ensure
@@ -363,6 +379,96 @@ module ClaudeChatChatTest
     UI.opened.clear
     ['https://a.com/x?a=1&b=2', 'javascript:alert(1)', 'file:///C:/Windows/System32/calc.exe', 'C:/x.exe', "https://a.com/\ncalc", 'https://a.com/" & calc', 'HTTP//x', 'ms-settings:x'].each { |a| dialog(chat).callbacks['open_link'].call(nil, a) }
     check 'link chỉ mở địa chỉ web', UI.opened == ['https://a.com/x?a=1&b=2'], UI.opened
+  end
+
+  # Thay đồng hồ của Meter bằng số giây tự đặt
+  def self.with_clock
+    @now = 0
+    C::Meter.send(:alias_method, :real_now, :now)
+    C::Meter.send(:define_method, :now) { ClaudeChatChatTest.now }
+    yield
+  ensure
+    C::Meter.send(:alias_method, :now, :real_now)
+  end
+
+  def self.now
+    @now
+  end
+
+  def self.working_time
+    with_clock do
+      chat = new_chat("#{@folder[0]}/dong_ho.skp")
+      line = -> { events(chat, 'usage').last['value'] }
+      wait = [:wait] * 200
+      numbers = { 'input_tokens' => 5, 'output_tokens' => 2 }
+      send_text(chat, 'vẽ', [start, *wait[0, 60], DONE.merge('usage' => numbers)], ticks: 1)
+      check 'gửi xong thì đồng hồ chạy từ 0', events(chat, 'clock').last == { 'type' => 'clock', 'seconds' => 0.0, 'ticking' => true }, events(chat, 'clock')
+      @now = 30
+      chat.send(:ask, [C::Risk::SAVE], ['a.pdf'], 'code') { |_| nil }
+      check 'chờ người dùng bấm thì đồng hồ đứng lại', events(chat, 'clock').last.values_at('seconds', 'ticking') == [30.0, false], events(chat, 'clock').last(3)
+      @now = 100
+      dialog(chat).callbacks['ready'].call(nil)
+      check 'mở lại khung vẫn đúng số giây', events(chat, 'clock').last.values_at('seconds', 'ticking') == [30.0, false], events(chat, 'clock').last(3)
+      dialog(chat).callbacks['answer'].call(nil, events(chat, 'question').last['id'], true)
+      check 'bấm xong thì chạy tiếp', events(chat, 'clock').last.values_at('seconds', 'ticking') == [30.0, true]
+      @now = 112
+      70.times { UI.timer&.call }
+      check 'xong lượt thì ghi tổng thời gian cạnh số token', line.call.values_at('work', 'wait', 'new', 'out') == [42.0, 70.0, 5, 2], line.call
+      send_text(chat, 'vẽ', [start, *wait], ticks: 1)
+      check 'lượt mới thì xoá số cũ', line.call.nil?
+      @now = 120
+      dialog(chat).callbacks['stop'].call(nil)
+      check 'bấm Dừng vẫn có thời gian, không bịa số token', line.call.values_at('work', 'new') == [8.0, nil], line.call
+    end
+  end
+
+  def self.account_limits
+    chat = new_chat("#{@folder[0]}/han_muc.skp")
+    shown = -> { events(chat, 'limits').last }
+    dialog(chat).callbacks['ready'].call(nil)
+    check 'chưa chat thì chưa có số, nói rõ hãng', shown.call['windows'].nil? && shown.call['name'] == 'Claude' && !shown.call['can_read'], shown.call
+    info = { 'unifiedWindows' => { 'five_hour' => { 'utilization' => 0.42, 'resetsAt' => 100 }, 'seven_day' => { 'utilization' => 0.17, 'resetsAt' => 900 } } }
+    send_text(chat, 'xin chào', [start, { 'type' => 'rate_limit_event', 'rate_limit_info' => info }, said('Chào'), DONE])
+    check 'Claude báo trong lúc trả lời thì hiện ngay', shown.call['windows'].map { |w| w['used'] } == [42, 17] && shown.call['at']
+    check 'không chạy thêm lệnh nào để hỏi', C::WinProcess.commands.last.include?('stream-json')
+    chat = new_chat("#{@folder[0]}/han_muc2.skp")
+    dialog(chat).callbacks['ready'].call(nil)
+    check 'mở file khác vẫn thấy số lần trước', shown.call['windows'].size == 2
+    dialog(chat).callbacks['login'].call(nil)
+    check 'đăng nhập lại thì bỏ số cũ', shown.call['windows'].nil?
+    chatgpt(chat, shown)
+  end
+
+  def self.chatgpt(chat, shown)
+    C::Store.save_setting('openai', C::Store.settings['claude'])
+    dialog(chat).callbacks['pick_model'].call(nil, 'openai:')
+    answer = { 'id' => 2, 'result' => { 'rateLimits' => { 'primary' => { 'usedPercent' => 5, 'windowDurationMins' => 300, 'resetsAt' => 7 } } } }
+    C::WinProcess.limits = answer
+    total = ->(new, cached, out) { { 'type' => 'turn.completed', 'usage' => { 'input_tokens' => new + cached, 'cached_input_tokens' => cached, 'output_tokens' => out } } }
+    begun = { 'type' => 'thread.started', 'thread_id' => 't1' }
+    line = -> { events(chat, 'usage').last['value'].to_h.values_at('new', 'cached', 'out') }
+    asked = -> { C::WinProcess.commands.count { |c| c.include?('app-server') } }
+    send_text(chat, 'một', [begun, total[2100, 900, 14]])
+    check 'ChatGPT: lượt đầu', line.call == [2100, 900, 14], line.call
+    check 'ChatGPT: xong lượt thì tự hỏi hạn mức', asked.call == 1 && shown.call['windows'].map { |w| w['used'] } == [5] && !shown.call['busy'], shown.call
+    send_text(chat, 'hai', [begun, total[4200, 1800, 21]])
+    check 'ChatGPT: lượt sau chỉ tính phần tăng thêm', line.call == [2100, 900, 7], line.call
+    check 'ChatGPT: vừa hỏi hạn mức xong thì khỏi hỏi lại', asked.call == 1
+    send_text(chat, 'ba', [begun, :wait] + [:wait] * 200, ticks: 1)
+    dialog(chat).callbacks['stop'].call(nil)
+    send_text(chat, 'bốn', [begun, total[9000, 1800, 30]])
+    check 'ChatGPT: sau lượt bị dừng thì không trừ được nên bỏ trống', line.call == [nil, nil, nil], line.call
+    send_text(chat, 'năm', [begun, total[9100, 1800, 31]])
+    check 'ChatGPT: lượt kế tiếp lại có số', line.call == [100, 0, 1], line.call
+    C::WinProcess.limits = { 'id' => 2, 'error' => {} }
+    dialog(chat).callbacks['read_limits'].call(nil)
+    check 'đang hỏi thì báo', shown.call['busy']
+    30.times { UI.timer&.call }
+    check 'hỏi không được thì báo, giữ số cũ', shown.call['failed'] && !shown.call['busy'] && shown.call['windows'].size == 1
+    UI.opened.clear
+    dialog(chat).callbacks['open_limits'].call(nil)
+    check 'mở đúng trang hạn mức của hãng', UI.opened == ['https://chatgpt.com/codex/settings/usage']
+    dialog(chat).callbacks['pick_model'].call(nil, 'claude:')
   end
 
   # Phần của khung chat với comment ghim trên model; bản thân comment kiểm ở test_pins.rb

@@ -73,9 +73,17 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 7. Món nằm trong component có nhiều bản: sửa bên trong là đổi mọi bản. Muốn sửa một bản thì Make Unique trước rồi mới đặt comment.
 8. SketchUp 2022 chỉ hiện số trên model khi đang bật Đặt comment; từ 2023 thì hiện luôn. Comment này không phải comment có sẵn của SketchUp: hai bên không thấy nhau.
 
+## Thời gian làm và hạn mức
+
+1. Lúc bot làm có đồng hồ phút, giây. Xong thì dòng dưới ô nhập ghi tổng thời gian, tách riêng lúc bot chờ anh/chị bấm cho phép.
+2. Dòng **Hạn mức** ghi đã dùng bao nhiêu phần trăm của mức 5 giờ và mức tuần, kèm giờ mở lại theo giờ máy. Bấm vào để xem thanh và nút **Mở trang hạn mức**.
+3. **Claude:** báo trong lúc trả lời, khi đăng nhập bằng gói trả phí. **ChatGPT:** tự hỏi sau mỗi lượt, hoặc bấm Cập nhật, không tốn token. Gói không có mức 5 giờ thì chỉ hiện mức tuần.
+4. **Gemini:** bấm **Cập nhật** mới hỏi, hiện nguyên chữ Google in ra.
+5. Qua giờ mở lại thì số cũ tự ẩn, nhắn thêm một lượt là có số mới.
+
 ## Đỡ tốn token
 
-1. Dưới ô nhập có dòng **Token lượt này**, hiện sau khi trả lời xong: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do Claude hoặc Gemini báo. ChatGPT chưa hiện.
+1. Dưới ô nhập có dòng **Token lượt này**, hiện sau khi trả lời xong: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do chính công cụ của hãng báo, lượt nào không báo thì ghi rõ là không có.
 2. Chat càng dài thì lượt nào cũng gửi kèm càng nhiều. Khi quá dài, khung chat nhắc mở chat mới. Làm sang việc khác thì nên bấm **Chat mới**; đang làm dở thì bấm **Để sau**. Khung chat không tự xoá gì.
 3. Tự sửa tay giữa chừng cũng được: bot được báo món nào vừa đổi, nhóm nào đang mở.
 4. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.

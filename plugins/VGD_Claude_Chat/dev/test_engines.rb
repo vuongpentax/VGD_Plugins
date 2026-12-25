@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[store win_process risk consent gate guard turn_undo skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[version store win_process risk consent gate guard turn_undo meter limits skills engines chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
@@ -31,6 +31,8 @@ module ClaudeChatEnginesTest
     claude
     google
     openai
+    limits
+    limits_on_windows
     chat_usage
     @fails
   ensure
@@ -93,6 +95,69 @@ module ClaudeChatEnginesTest
     check 'Claude: số 0 coi như không báo', events(engine, [{ 'type' => 'result', 'is_error' => false, 'usage' => zero }]) == [{ done: true }]
   end
 
+  # Mẫu lấy từ Claude Code 2.1.358 và Codex 0.180 thật, nối với máy chủ giả
+  def self.limits
+    claude = E::Claude.new
+    info = { 'status' => 'allowed', 'resetsAt' => 100, 'rateLimitType' => 'five_hour', 'unifiedWindows' => { 'five_hour' => { 'utilization' => 0.42, 'resetsAt' => 100 }, 'seven_day' => { 'utilization' => 0.17, 'resetsAt' => 900 } } }
+    event = ->(i) { claude.translate('type' => 'rate_limit_event', 'rate_limit_info' => i) }
+    five = { 'minutes' => 300, 'used' => 42, 'resets' => 100 }
+    check 'Claude: báo hạn mức 5 giờ và tuần', event[info] == [{ limits: [five, { 'minutes' => 10_080, 'used' => 17, 'resets' => 900 }] }]
+    check 'Claude: bản cũ chỉ báo một mức', event[{ 'rateLimitType' => 'seven_day', 'utilization' => 0.8, 'resetsAt' => 9 }] == [{ limits: [{ 'minutes' => 10_080, 'used' => 80, 'resets' => 9 }] }]
+    check 'Claude: không có phần trăm thì không bịa', event[{ 'status' => 'allowed', 'rateLimitType' => 'five_hour' }] == [] && event[nil] == []
+    codex = E::OpenAI.new
+    asked = codex.limits_input.lines.map { |line| JSON.parse(line) }
+    check 'ChatGPT: chỉ chào và hỏi hạn mức', asked.map { |a| a['method'] } == %w[initialize initialized account/rateLimits/read]
+    window = ->(used, minutes) { { 'usedPercent' => used, 'windowDurationMins' => minutes, 'resetsAt' => 7 } }
+    answer = ->(limits) { "WARNING: x\n{\"id\":1,\"result\":{}}\n#{JSON.generate('id' => 2, 'result' => { 'rateLimits' => limits })}\n" }
+    got = codex.limits_from(answer['primary' => window[42, 300], 'secondary' => window[17, 10_080]], false)
+    check 'ChatGPT: đọc hạn mức 5 giờ và tuần', got == { 'windows' => [five.merge('resets' => 7), { 'minutes' => 10_080, 'used' => 17, 'resets' => 7 }] }
+    check 'ChatGPT: gói không có mức 5 giờ', codex.limits_from(answer['primary' => window[3, 10_080], 'secondary' => nil], false)['windows'].size == 1
+    check 'ChatGPT: chưa trả lời hoặc báo lỗi thì không có số', [answer[nil], '{"id":1}', '{"id":2,"error":{"message":"x"}}', '{"id":2,"res'].all? { |o| codex.limits_from(o, true).nil? }
+    agy = E::Google.new
+    check 'Gemini: hiện nguyên chữ của agy, bỏ mã màu', agy.limits_from("\e[1mGemini\e[0m  5h  60% left\r\n", true) == { 'text' => 'Gemini  5h  60% left' }
+    check 'Gemini: chờ lệnh chạy xong, không có số thì thôi', agy.limits_from('60%', false).nil? && agy.limits_from('not available', true).nil?
+    check 'Gemini: không tự hỏi sau mỗi lượt', !agy.limits_after_turn? && codex.limits_after_turn?
+    before = { 'new' => 10, 'cached' => 5, 'out' => 1 }
+    of = VGD::ClaudeChat::Meter.method(:of_turn)
+    check 'token của lượt là phần tăng thêm', of[before, 'new' => 30, 'cached' => 5, 'out' => 4] == { 'new' => 20, 'cached' => 0, 'out' => 3 } && of[{}, before] == before
+    check 'không biết phần trước hoặc số lùi lại thì bỏ trống', of[nil, before].nil? && of[{ 'new' => 50 }, before].nil? && of[before.merge('out' => 9), before.merge('new' => 11)].nil?
+  end
+
+  # Chạy đường ống lệnh thật trên Windows với chương trình giả: đầu vào phải còn mở lúc chương trình trả lời
+  def self.limits_on_windows
+    return unless Gem.win_platform? && !defined?(Sketchup)
+
+    script = File.join(@dir, 'gia.rb')
+    File.write(script, <<~RUBY)
+      $stdout.sync = true
+      closed = false
+      lines = 3.times.map { $stdin.gets }
+      Thread.new { closed = $stdin.gets.nil? }
+      sleep 1
+      puts '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":' + (closed ? '99' : lines.compact.size.to_s) + ',"windowDurationMins":300,"resetsAt":7}}}}'
+      sleep 30
+    RUBY
+    program = File.join(@dir, 'codex gia.cmd')
+    File.write(program, %(@"#{RbConfig.ruby.tr('/', '\\')}" "#{script.tr('/', '\\')}"\r\n))
+    engine = E::OpenAI.new
+    engine.define_singleton_method(:program) { program }
+    ticks = []
+    ui = Module.new
+    ui.define_singleton_method(:start_timer) { |_time, _again, &block| ticks << block && 1 }
+    ui.define_singleton_method(:stop_timer) { |_id| ticks.clear }
+    Object.const_set(:UI, ui)
+    limits = VGD::ClaudeChat::Limits.new {}
+    started = Time.now
+    limits.read(engine)
+    while ticks.any? && Time.now - started < 25
+      sleep 0.2
+      ticks.first&.call
+    end
+    check "Windows: hỏi được hạn mức qua đường ống lệnh, có số thì dừng (#{(Time.now - started).round(1)} giây)", limits.value(engine)['windows'].to_a.first.to_h['used'] == 3 && Time.now - started < 15
+  ensure
+    Object.send(:remove_const, :UI) if ui
+  end
+
   # Khung chat giữ số của lượt gần nhất, chỉ hiện khi đúng hãng đang chọn
   def self.chat_usage
     sent = []
@@ -143,7 +208,8 @@ module ClaudeChatEnginesTest
                           { 'type' => 'item.completed', 'item' => { 'type' => 'agent_message', 'text' => 'Xong' } },
                           { 'type' => 'turn.completed' }])
     check 'ChatGPT: đọc đúng sự kiện', got == [{ session: 't' }, { tool: 'run_ruby' }, { text: 'Xong' }, { done: true }]
-    check 'ChatGPT: chưa rõ cách tính nên không đưa số', engine.translate('type' => 'turn.completed', 'usage' => { 'input_tokens' => 9 }) == [{ done: true }]
+    numbers = { 'input_tokens' => 3000, 'cached_input_tokens' => 900, 'output_tokens' => 14, 'reasoning_output_tokens' => 0 }
+    check 'ChatGPT: token là số cộng dồn, đọc lại nằm trong phần gửi', engine.translate('type' => 'turn.completed', 'usage' => numbers) == [{ totals: { 'new' => 2100, 'cached' => 900, 'out' => 14 } }, { done: true }]
     check 'ChatGPT: lỗi được báo', engine.translate('type' => 'turn.failed', 'error' => { 'message' => 'x' }) == [{ error: 'x' }]
   end
 end

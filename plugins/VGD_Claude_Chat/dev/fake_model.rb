@@ -242,7 +242,7 @@ class FakeModel
   def save_copy(file)
     return false if @copy_fails
 
-    File.write(file, Marshal.dump(@state))
+    File.binwrite(file, Marshal.dump(@state))
     @copies << file
     true
   end

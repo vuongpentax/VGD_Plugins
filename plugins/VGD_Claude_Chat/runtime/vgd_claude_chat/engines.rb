@@ -5,10 +5,11 @@ module VGD
   module ClaudeChat
     # Các công cụ dòng lệnh chính thức mà khung chat có thể dùng. Mỗi lớp biết: tìm chương trình,
     # cài, đăng nhập, dựng lệnh cho một lượt, và đổi sự kiện riêng của hãng về dạng chung:
-    #   { session: } { delta: } { text: } { tool: } { usage: } { retry: } { done: true } { error: }
+    #   { session: } { delta: } { text: } { tool: } { usage: } { totals: } { limits: } { retry: } { done: true } { error: }
     # retry là [lần thử, tổng số lần, mã lỗi của máy chủ]; mã lỗi rỗng nghĩa là không tới được máy chủ.
     # usage là số token của cả lượt do chính công cụ báo: new (gửi mới), cached (đọc lại phần cũ), out (trả lời),
     # context (độ dài cuộc trò chuyện ở lần gửi cuối). Không báo số nào thì không có khoá đó, không tự ước lượng.
+    # totals cũng là token nhưng cộng dồn từ đầu cuộc trò chuyện. limits là hạn mức của tài khoản (xem limits.rb).
     module Engines
       INSTALL = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ' \
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
@@ -48,6 +49,21 @@ module VGD
 
         def account(_output)
           nil
+        end
+
+        # Hỏi hạn mức qua lệnh chính thức của hãng; không có lệnh thì nil
+        def limits_args
+          nil
+        end
+
+        # Đầu vào gửi cho lệnh đó, nếu cần
+        def limits_input
+          nil
+        end
+
+        # Có được tự hỏi lại sau mỗi lượt chat không
+        def limits_after_turn?
+          false
         end
 
         def valid_session(request)
@@ -91,6 +107,7 @@ module VGD
         def login_args; 'auth login'; end
         def status_args; 'auth status'; end
         def home_folder; "#{env_text('USERPROFILE')}/.local/bin"; end
+        def limits_page; 'https://claude.ai/settings/usage'; end
 
         # Tên gọi tắt, luôn trỏ tới bản mới nhất
         def models
@@ -148,6 +165,7 @@ module VGD
 
             @context = sent(event.dig('message', 'usage')) || @context
             blocks(event.dig('message', 'content'))
+          when 'rate_limit_event' then limits(event['rate_limit_info'].to_h)
           when 'result' then usage(event['usage']) + [event['is_error'] ? { error: error_of(event) } : { done: true }]
           else []
           end
@@ -189,6 +207,17 @@ module VGD
           [{ usage: { 'new' => sent(numbers) - cached, 'cached' => cached, 'out' => numbers['output_tokens'].to_i, 'context' => @context }.compact }]
         end
 
+        # Chỉ có khi đăng nhập bằng gói (Pro, Max, Ultra...); dùng khoá API thì Claude Code không báo
+        def limits(info)
+          windows = { 'five_hour' => 300, 'seven_day' => 10_080 }.map do |name, minutes|
+            window = info.dig('unifiedWindows', name) || (info['rateLimitType'] == name ? info : {})
+            next unless window['utilization']
+
+            { 'minutes' => minutes, 'used' => (window['utilization'].to_f * 100).round, 'resets' => window['resetsAt'] }
+          end.compact
+          windows.empty? ? [] : [{ limits: windows }]
+        end
+
         def status(output)
           JSON.parse(output[/\{.*\}/m] || '{}')
         rescue JSON::ParserError
@@ -223,6 +252,18 @@ module VGD
         def login_args; 'login'; end
         def status_args; 'login --status'; end
         def home_folder; "#{env_text('LOCALAPPDATA')}/agy/bin"; end
+        def limits_page; 'https://antigravity.google/docs/cli/commands/usage'; end
+
+        # Google có lệnh này cho script nhưng chưa công bố dạng dữ liệu, nên hiện nguyên chữ agy in ra.
+        # Chỉ chạy khi người dùng bấm: Google không muốn app ngoài hỏi hạn mức liên tục
+        def limits_args
+          'usage'
+        end
+
+        def limits_from(output, finished)
+          text = output.gsub(/\e\[[\d;?]*[A-Za-z]/, '').strip
+          { 'text' => text[0, Limits::TEXT] } if finished && text =~ /\d/
+        end
 
         def models
           [['gemini-helium-medium', 'Gemini Helium'], ['gemini-4-hydrogen-medium', 'Gemini Hydrogen']]
@@ -308,6 +349,24 @@ module VGD
         def login_args; 'login'; end
         def status_args; 'login status'; end
         def home_folder; "#{env_text('LOCALAPPDATA')}/Programs/OpenAI/Codex/bin"; end
+        def limits_page; 'https://chatgpt.com/codex/settings/usage'; end
+        def limits_args; 'app-server'; end
+        def limits_after_turn?; true; end
+
+        # Giao thức chính thức của Codex cho app ngoài: chào, rồi hỏi hạn mức
+        def limits_input
+          hello = { 'id' => 1, 'method' => 'initialize', 'params' => { 'clientInfo' => { 'name' => 'vgd_claude_chat', 'title' => 'VGD Claude Chat', 'version' => VERSION } } }
+          ask = { 'id' => 2, 'method' => 'account/rateLimits/read', 'params' => { 'excludeResetCreditDetails' => true } }
+          [hello, { 'method' => 'initialized' }, ask].map { |line| "#{JSON.generate(line)}\n" }.join
+        end
+
+        def limits_from(output, _finished)
+          answer = output.lines.map { |line| parse(line) }.find { |line| line.is_a?(Hash) && line['id'] == 2 }
+          found = answer.to_h.dig('result', 'rateLimits').to_h.values_at('primary', 'secondary').compact
+          windows = found.select { |w| w['usedPercent'] && w['windowDurationMins'] }
+                         .map { |w| { 'minutes' => w['windowDurationMins'], 'used' => w['usedPercent'], 'resets' => w['resetsAt'] } }
+          { 'windows' => windows.sort_by { |w| w['minutes'] } } unless windows.empty?
+        end
 
         def models
           [['', 'ChatGPT']]
@@ -340,10 +399,27 @@ module VGD
           when 'thread.started' then [{ session: event['thread_id'] }]
           when 'item.started' then item['type'] == 'agent_message' ? [] : [{ tool: (item['tool'] || item['type']).to_s }]
           when 'item.completed' then item['type'] == 'agent_message' ? [{ text: item['text'].to_s }] : []
-          when 'turn.completed' then [{ done: true }]
+          when 'turn.completed' then totals(event['usage'].to_h) + [{ done: true }]
           when 'turn.failed', 'error' then [{ error: (event.dig('error', 'message') || event['message']).to_s }]
           else []
           end
+        end
+
+        private
+
+        # input_tokens đã gồm phần đọc lại. Thử với Codex thật (0.180): số cộng dồn cả cuộc trò chuyện, không riêng lượt này
+        def totals(numbers)
+          sent = numbers['input_tokens'].to_i
+          return [] unless sent.positive?
+
+          cached = numbers['cached_input_tokens'].to_i
+          [{ totals: { 'new' => sent - cached, 'cached' => cached, 'out' => numbers['output_tokens'].to_i } }]
+        end
+
+        def parse(line)
+          JSON.parse(line)
+        rescue JSON::ParserError
+          nil
         end
       end
 

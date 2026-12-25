@@ -16,7 +16,8 @@ Bản đang thử: 0.5.1-beta.7, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEA
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Thêm và bật tắt gói kỹ năng `.skill` (chỉ Claude dùng).
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
-- Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện token của lượt vừa rồi (Claude, Gemini) và nhắc mở chat mới khi chat quá dài.
+- Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện thời gian và token của lượt vừa rồi, nhắc mở chat mới khi chat quá dài.
+- Hiện hạn mức 5 giờ và hạn mức tuần đã dùng, giờ mở lại.
 
 ## Cách hoạt động
 
@@ -45,6 +46,15 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 8. Lệnh Ruby không đọc, không ghi được cài đặt, đoạn chat và bản sao lưu của khung chat.
 
 Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
+
+### Thời gian, token, hạn mức
+
+1. **Đồng hồ:** tính ở phía SketchUp (`meter.rb`), lúc chờ người dùng bấm được đếm riêng.
+2. **Token:** số do công cụ của hãng báo. Codex báo số cộng dồn cả cuộc trò chuyện (đã thử với 0.180) nên trừ phần các lượt trước; sau lượt bị dừng thì không trừ được, lượt kế để trống.
+3. **Hạn mức** (`limits.rb`): plugin không đọc khoá đăng nhập, không tự gọi máy chủ của hãng.
+   - Claude: sự kiện `rate_limit_event` có sẵn trong luồng trả lời.
+   - ChatGPT: `codex app-server`, lệnh `account/rateLimits/read`, không tốn token.
+   - Gemini: `agy usage`, chỉ khi bấm nút. Google cho chạy agy nguyên bản từ công cụ khác, nhưng nhân viên Google từng trả lời trên diễn đàn (11/2026) là chưa hỗ trợ app ngoài hỏi hạn mức, nên không tự chạy.
 
 ### Hoàn tác, sao lưu, phần người dùng tự sửa
 
@@ -102,6 +112,7 @@ Chưa xác minh:
 - Trong SketchUp thật: chặn xoá và ghi đè lúc chạy lệnh, ngắt lệnh quá 2 phút, đóng khung lúc bot đang chờ, Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.
 - Claude Code trên Windows dùng PowerShell: việc nhận ra lệnh xoá mới thử bằng câu lệnh mẫu.
 - Bản 0.5.1 trong SketchUp thật.
+- Số hạn mức với tài khoản thật (mới thử Claude Code và Codex thật với máy chủ giả, `agy usage` chỉ theo tài liệu).
 - Trò chuyện thật với tài khoản thật của cả ba hãng; cài và đăng nhập trọn vẹn. Trong đó có mức giảm token thật và con số ở dòng token.
 - Định dạng sự kiện của Gemini và ChatGPT mới dựa theo tài liệu.
 - SketchUp 2022 đến 2026.
