@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Tab, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Models, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -46,8 +46,9 @@ module VGD
         @held = []
         Store.remove_old_runs
         @engine, @model = Engines.parse(Store.settings['model'])
-        @setup = Setup.new(@engine) { push_setup }
+        @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
+        @models = Models.new { models_changed }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = Tab.new(Sketchup.active_model || nil)]
@@ -151,6 +152,7 @@ module VGD
         stop
         @setup.shutdown
         @limits.shutdown
+        @models.shutdown
         stop_watching
         @pins.close
         @dialog.close if visible?
@@ -183,6 +185,7 @@ module VGD
         @dialog.add_action_callback('undo_turn') { |_| sync || undo_turn }
         @dialog.add_action_callback('open_backups') { |_| sync || open_backups }
         @dialog.add_action_callback('read_limits') { |_| @limits.read(@engine) }
+        @dialog.add_action_callback('read_models') { |_| @models.read(@engine) if @setup.state == 'ready' }
         @dialog.add_action_callback('open_limits') { |_| UI.openURL(@engine.limits_page) }
         @dialog.add_action_callback('open_link') { |_, address| open_link(address.to_s) }
         @pins.add_callbacks(@dialog)
@@ -298,10 +301,11 @@ module VGD
 
       def push_state
         push('type' => 'state', 'tab' => @tab.id, 'file' => @tab.name, 'folder' => work_folder,
-             'log' => @tab.data['log'], 'old' => @tab.data['old'].map { |chat| old_title(chat) }, 'model' => "#{@engine.id}:#{@model}", 'models' => Engines.menu, 'running' => working_here?, 'draft' => @tab.draft)
+             'log' => @tab.data['log'], 'old' => @tab.data['old'].map { |chat| old_title(chat) }, 'running' => working_here?, 'draft' => @tab.draft)
         push_elsewhere(@lost ? 'closed' : nil)
         @lost = false
         push('type' => 'delta', 'text' => @partial) if working_here? && !@partial.empty?
+        push_models
         push_clock
         push_mode
         push_usage
@@ -310,6 +314,27 @@ module VGD
         @pins.push_state
         push_undo
         @questions.each { |id, q| push_question(id, q) } if working_here?
+      end
+
+      def push_models
+        push('type' => 'models', 'value' => "#{@engine.id}:#{@model}", 'groups' => Engines.menu, 'busy' => @models.busy?(@engine), 'ready' => @setup.state == 'ready')
+      end
+
+      # Danh sách mới không còn model đang chọn thì chuyển về mặc định và nói rõ, không đổi ngầm
+      def models_changed
+        unless @engine.models.any? { |m| m[0] == @model }
+          gone = @model
+          @model = @engine.models.first[0]
+          Store.save_setting('model', "#{@engine.id}:#{@model}")
+          add_log('note', "#{@engine.label} không còn model #{gone}, đã chuyển sang #{@engine.models.first[1]}.")
+        end
+        push_models
+      end
+
+      def setup_changed
+        push_setup
+        push_models
+        @models.refresh(@engine) if @setup.state == 'ready'
       end
 
       def push_mode
@@ -340,6 +365,7 @@ module VGD
       # Có thể đăng nhập tài khoản khác, nên hạn mức cũ không còn đúng
       def log_in
         @limits.forget(@engine)
+        @models.forget(@engine)
         @setup.login
       end
 
@@ -347,6 +373,7 @@ module VGD
         push({ 'type' => 'limits' }.merge(@limits.value(@engine)))
       end
 
+      # by: model và số liệu của lượt, ghi kèm câu trả lời cuối (xem sign_answer)
       def add_log(role, text, tab = @tab)
         tab.data['log'] << { 'role' => role, 'text' => text }
         tab.save
@@ -473,6 +500,10 @@ module VGD
         @result = nil
         @stopped = false
         @partial = ''.dup
+        @steps = []
+        # Model đã chọn lúc gửi, và các model mà công cụ báo là đã trả lời
+        @asked = @engine.model_entry(@model)
+        @answered = []
         @retrying = false
         @allowed = []
         @held = []
@@ -588,7 +619,11 @@ module VGD
           push_work('type' => 'delta', 'text' => event[:delta])
         end
         add_answer(event[:text]) if event[:text]
-        push_activity(activity(event[:tool])) if event[:tool]
+        if event[:tool]
+          push_activity(activity(event[:tool]))
+          @steps << activity(event[:tool])
+        end
+        @answered |= [event[:model]] if event[:model]
         note_usage(event[:usage]) if event[:usage]
         if event[:totals]
           @work.data['totals'] = event[:totals]
@@ -605,7 +640,33 @@ module VGD
 
       def add_answer(text)
         @partial = ''.dup
-        log_work('assistant', text) unless text.strip.empty?
+        return if text.strip.empty?
+
+        log_steps
+        log_work('assistant', text)
+      end
+
+      # Các việc bot vừa làm, thu gọn thành một dòng trong đoạn chat
+      def log_steps
+        steps = @steps.reject { |step| step == TOOL_NAMES['reasoning'] }
+        @steps = []
+        log_work('steps', steps.join("\n")) if steps.any?
+      end
+
+      # Ghi dưới câu trả lời cuối của lượt: model nào trả lời, làm trong bao lâu, bao nhiêu token
+      def sign_answer
+        log_steps
+        last = @work.data['log'].last
+        return unless last && %w[assistant steps].include?(last['role'])
+
+        usage = @work.data['usage'].to_h
+        last['by'] = { 'asked' => @asked[2] && @asked[1], 'engine' => @engine.label, 'answered' => @answered.map { |id| Models.pretty(id) },
+                       'ids' => @answered.empty? ? [@asked[2]].compact : @answered, 'reports' => @engine.reports_model? }
+                     .merge(usage.select { |key, _| %w[work new cached out].include?(key) })
+        @work.save
+        push_work('type' => 'by', 'value' => last['by'])
+        # Tên tắt đã trỏ sang bản khác với danh sách đang có
+        @models.read(@engine) if @engine.reports_model? && @asked[2] && @answered.any? && !@answered.include?(@asked[2].delete_suffix('[1m]'))
       end
 
       def push_activity(text)
@@ -638,6 +699,7 @@ module VGD
         @questions.clear
         @held.clear
         add_answer(@partial)
+        sign_answer
         @work.save
         log_work('error', explain(text)) if text
         push_work('type' => 'running', 'value' => false)
@@ -676,6 +738,7 @@ module VGD
         turn_over
         stop_timer
         add_answer(@partial)
+        sign_answer
         log_work('note', reason)
         push_work('type' => 'running', 'value' => false)
         push_elsewhere
@@ -771,6 +834,7 @@ module VGD
         before = @engine
         @engine, @model = Engines.parse(choice)
         Store.save_setting('model', "#{@engine.id}:#{@model}")
+        push_models
         return if @engine.id == before.id
 
         add_log('note', "Chuyển sang #{@engine.label}. #{@engine.label} không thấy phần chat trước với #{before.label}.") unless @tab.data['log'].empty?

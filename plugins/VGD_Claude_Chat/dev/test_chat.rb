@@ -113,7 +113,7 @@ module UI
   end
 end
 
-%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup meter limits solids builder voice tools skills engines turn setup tab chat].each do |name|
+%w[version store win_process mcp_server risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder voice tools skills engines turn setup tab chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -244,6 +244,7 @@ module ClaudeChatChatTest
     working_time
     voice
     account_limits
+    real_models
     tabs
     tab_drafts
     tab_versions
@@ -644,6 +645,76 @@ module ClaudeChatChatTest
     dialog(chat).callbacks['login'].call(nil)
     check 'đăng nhập lại thì bỏ số cũ', shown.call['windows'].nil?
     chatgpt(chat, shown)
+  end
+
+  # Tên model lấy từ công cụ của hãng, và model đã trả lời được ghi dưới câu trả lời
+  def self.real_models
+    C::Store.save_setting('models', {})
+    chat = new_chat("#{@folder[0]}/model.skp")
+    shown = -> { events(chat, 'models').last }
+    group = ->(id) { shown.call['groups'].find { |g| g['id'] == id } }
+    signed = -> { chat.instance_variable_get(:@tab).data['log'].reverse.find { |m| m['by'] }.to_h['by'] }
+    dialog(chat).callbacks['ready'].call(nil)
+    check 'chưa hỏi thì tên tắt không kèm phiên bản', shown.call['value'] == 'claude:' && group['claude']['models'].all? { |m| m[2].nil? } && !group['claude']['listed']
+    list = ->(opus) { { 'type' => 'control_response', 'response' => { 'response' => { 'models' => [{ 'value' => 'default', 'resolvedModel' => opus }, { 'value' => 'opus', 'resolvedModel' => opus }, { 'value' => 'haiku', 'resolvedModel' => 'claude-haiku-5-5' }] } } } }
+    C::WinProcess.limits = list['claude-opus-5-6']
+    earlier = C::WinProcess.commands.size
+    asked = -> { C::WinProcess.commands.drop(earlier).count { |c| c.include?('--input-format stream-json') } }
+    chat.send(:setup_changed)
+    check 'đăng nhập xong thì tự hỏi danh sách', asked.call == 1 && shown.call['busy']
+    10.times { UI.timer&.call }
+    check 'hỏi xong thì có mã model thật', group['claude']['models'].first == ['claude:', 'Opus 5.6', 'claude-opus-5-6'] && !shown.call['busy'], group['claude']
+    chat.send(:setup_changed)
+    check 'vừa hỏi xong thì khỏi hỏi lại', asked.call == 1
+    answer = ->(id) { { 'type' => 'assistant', 'message' => { 'model' => id, 'content' => [{ 'type' => 'text', 'text' => 'Ok' }] } } }
+    look = { 'type' => 'assistant', 'message' => { 'model' => 'claude-opus-5-6', 'content' => [{ 'type' => 'tool_use', 'name' => 'mcp__sketchup__model_info' }] } }
+    send_text(chat, 'một', [start, look, look, answer['claude-opus-5-6'], DONE])
+    check 'ghi model đã trả lời dưới câu trả lời', signed.call.values_at('asked', 'answered', 'ids') == ['Opus 5.6', ['Opus 5.6'], ['claude-opus-5-6']] && signed.call['work'], signed.call
+    check 'các bước đã làm nằm trước câu trả lời', log(chat).last(3) == [['user', 'một'], ['steps', "Đang xem model\nĐang xem model"], ['assistant', 'Ok']], log(chat)
+    check 'đúng model đã biết thì không hỏi lại danh sách', asked.call == 1
+    C::WinProcess.limits = list['claude-opus-5-7']
+    send_text(chat, 'hai', [start, answer['claude-opus-5-7'], DONE])
+    check 'tên tắt đã sang bản mới: ghi đúng bản mới và cập nhật danh sách', signed.call.values_at('asked', 'answered') == ['Opus 5.6', ['Opus 5.7']] && asked.call == 2 && group['claude']['models'].first[1] == 'Opus 5.7', shown.call
+    send_text(chat, 'ba', [start, look, :wait] + [:wait] * 200, ticks: 3)
+    dialog(chat).callbacks['stop'].call(nil)
+    check 'bấm Dừng giữa chừng vẫn ghi model và các bước', signed.call['answered'] == ['Opus 5.6'] && log(chat).last(2).map(&:first) == %w[steps note], log(chat).last(3)
+    dialog(chat).callbacks['pick_model'].call(nil, 'claude:haiku')
+    check 'chọn model thì khung chat hiện ngay', shown.call['value'] == 'claude:haiku'
+    send_text(chat, 'bốn', [start, answer['claude-haiku-5-5'], DONE])
+    check 'gửi đúng model đã chọn', C::WinProcess.commands.last.include?('--model haiku') && signed.call['asked'] == 'Haiku 5.5'
+    C::WinProcess.limits = { 'type' => 'control_response', 'response' => { 'response' => { 'models' => [{ 'value' => 'default', 'resolvedModel' => 'claude-opus-5-7' }] } } }
+    dialog(chat).callbacks['read_models'].call(nil)
+    10.times { UI.timer&.call }
+    check 'model đang chọn không còn: về mặc định và nói rõ', shown.call['value'] == 'claude:' && log(chat).last == ['note', 'Claude không còn model haiku, đã chuyển sang Opus 5.7.'], log(chat).last
+    C::WinProcess.limits = { 'type' => 'khac' }
+    dialog(chat).callbacks['read_models'].call(nil)
+    40.times { UI.timer&.call }
+    check 'hỏi không được thì giữ danh sách cũ', group['claude']['models'].first[1] == 'Opus 5.7' && !shown.call['busy']
+    send_text(chat, 'năm', [start, failed('hỏng')])
+    check 'lượt lỗi không ghi model vào câu trả lời cũ', chat.instance_variable_get(:@tab).data['log'].last(2).none? { |m| m['by'] }
+    codex_models(chat, shown, signed)
+  ensure
+    C::Store.save_setting('models', {})
+  end
+
+  def self.codex_models(chat, shown, signed)
+    C::Store.save_setting('openai', C::Store.settings['claude'])
+    dialog(chat).callbacks['pick_model'].call(nil, 'openai:')
+    begun = { 'type' => 'thread.started', 'thread_id' => 't1' }
+    reply = { 'type' => 'item.completed', 'item' => { 'type' => 'agent_message', 'text' => 'Ok' } }
+    over = { 'type' => 'turn.completed', 'usage' => { 'input_tokens' => 9, 'output_tokens' => 1 } }
+    C::WinProcess.limits = {}
+    command = -> { C::WinProcess.commands.reverse.find { |c| c.include?('exec --json') } }
+    send_text(chat, 'một', [begun, reply, over])
+    check 'ChatGPT: chưa biết danh sách thì để Codex tự chọn, ghi là chưa rõ', !command.call.include?('--model') && signed.call.values_at('asked', 'answered', 'reports') == [nil, [], false], signed.call
+    C::WinProcess.limits = { 'id' => 2, 'result' => { 'data' => [{ 'model' => 'gpt-a', 'displayName' => 'GPT-A', 'isDefault' => true }] } }
+    dialog(chat).callbacks['read_models'].call(nil)
+    40.times { UI.timer&.call }
+    send_text(chat, 'hai', [begun, reply, over])
+    check 'ChatGPT: biết rồi thì gửi đúng tên model, để model hiện ra là model được gọi', command.call.include?('--model gpt-a') && signed.call.values_at('asked', 'ids') == ['GPT-A', ['gpt-a']], [command.call, signed.call]
+    send_text(chat, 'ba', [begun, { 'type' => 'item.completed', 'item' => { 'type' => 'error', 'message' => 'model rerouted: gpt-a -> gpt-b (X)' } }, reply, over])
+    check 'ChatGPT: máy chủ đổi model thì ghi model mới', signed.call['answered'] == ['gpt-b']
+    dialog(chat).callbacks['pick_model'].call(nil, 'claude:')
   end
 
   def self.chatgpt(chat, shown)

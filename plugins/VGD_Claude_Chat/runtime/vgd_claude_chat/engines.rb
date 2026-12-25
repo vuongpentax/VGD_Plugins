@@ -5,7 +5,8 @@ module VGD
   module ClaudeChat
     # Các công cụ dòng lệnh chính thức mà khung chat có thể dùng. Mỗi lớp biết: tìm chương trình,
     # cài, đăng nhập, dựng lệnh cho một lượt, và đổi sự kiện riêng của hãng về dạng chung:
-    #   { session: } { delta: } { text: } { tool: } { usage: } { totals: } { limits: } { retry: } { done: true } { error: }
+    #   { session: } { delta: } { text: } { tool: } { model: } { usage: } { totals: } { limits: } { retry: } { done: true } { error: }
+    # model là mã model đã trả lời, do công cụ báo về; hãng nào không báo thì không có (xem reports_model?).
     # retry là [lần thử, tổng số lần, mã lỗi của máy chủ]; mã lỗi rỗng nghĩa là không tới được máy chủ.
     # usage là số token của cả lượt do chính công cụ báo: new (gửi mới), cached (đọc lại phần cũ), out (trả lời),
     # context (độ dài cuộc trò chuyện ở lần gửi cuối). Không báo số nào thì không có khoá đó, không tự ước lượng.
@@ -66,6 +67,26 @@ module VGD
           false
         end
 
+        # [giá trị gửi cho công cụ, tên hiện ra, mã model thật], mục đầu là mặc định. Chưa hỏi được thì dùng danh sách ghi sẵn
+        def models
+          found = Models.list(self)
+          found.empty? ? fixed_models : found
+        end
+
+        def model_entry(value)
+          models.find { |m| m[0] == value } || models.first
+        end
+
+        # Đầu vào gửi cho lệnh hỏi danh sách model, nếu cần
+        def models_input
+          nil
+        end
+
+        # Hãng có báo lại model đã trả lời ở mỗi lượt không
+        def reports_model?
+          false
+        end
+
         def valid_session(request)
           request.session if request.session.to_s =~ /\A[\w-]+\z/
         end
@@ -109,9 +130,31 @@ module VGD
         def home_folder; "#{env_text('USERPROFILE')}/.local/bin"; end
         def limits_page; 'https://claude.ai/settings/usage'; end
 
-        # Tên gọi tắt, luôn trỏ tới bản mới nhất
-        def models
-          [['', 'Mặc định'], %w[haiku Haiku], %w[sonnet Sonnet], %w[opus Opus], %w[fable Fable]]
+        # Tên gọi tắt, luôn trỏ tới bản mới nhất, nên chưa hỏi Claude Code thì chưa biết là bản nào
+        def fixed_models
+          [['', 'Mặc định', nil], ['haiku', 'Haiku', nil], ['sonnet', 'Sonnet', nil], ['opus', 'Opus', nil], ['fable', 'Fable', nil]]
+        end
+
+        # Lời chào mà Agent SDK gửi cho Claude Code; câu trả lời có danh sách model, kèm mã thật của từng tên tắt
+        def models_args
+          '-p --input-format stream-json --output-format stream-json --verbose --no-session-persistence --strict-mcp-config --setting-sources ""'
+        end
+
+        def models_input
+          "#{JSON.generate('type' => 'control_request', 'request_id' => 'models', 'request' => { 'subtype' => 'initialize' })}\n"
+        end
+
+        def models_from(output, _finished)
+          answer = output.lines.map { |line| parse(line) }.find { |line| line.is_a?(Hash) && line['type'] == 'control_response' }
+          list = answer.to_h.dig('response', 'response', 'models').to_a.select { |m| m['value'] && m['resolvedModel'] }
+          return if list.empty?
+
+          list.map { |m| [m['value'] == 'default' ? '' : m['value'], Models.pretty(m['resolvedModel']), m['resolvedModel']] }
+              .sort_by.with_index { |m, i| [m[0].empty? ? 0 : 1, i] }
+        end
+
+        def reports_model?
+          true
         end
 
         def work_dir(request)
@@ -164,7 +207,8 @@ module VGD
             return [] if event.dig('message', 'model') == '<synthetic>'
 
             @context = sent(event.dig('message', 'usage')) || @context
-            blocks(event.dig('message', 'content'))
+            answered = event.dig('message', 'model')
+            (answered ? [{ model: answered }] : []) + blocks(event.dig('message', 'content'))
           when 'rate_limit_event' then limits(event['rate_limit_info'].to_h)
           when 'result' then usage(event['usage']) + [event['is_error'] ? { error: error_of(event) } : { done: true }]
           else []
@@ -218,6 +262,12 @@ module VGD
           windows.empty? ? [] : [{ limits: windows }]
         end
 
+        def parse(line)
+          JSON.parse(line)
+        rescue JSON::ParserError
+          nil
+        end
+
         def status(output)
           JSON.parse(output[/\{.*\}/m] || '{}')
         rescue JSON::ParserError
@@ -265,8 +315,20 @@ module VGD
           { 'text' => text[0, Limits::TEXT] } if finished && text =~ /\d/
         end
 
-        def models
-          [['gemini-helium-medium', 'Gemini Helium'], ['gemini-4-hydrogen-medium', 'Gemini Hydrogen']]
+        def fixed_models
+          [['gemini-helium-medium', 'Gemini Helium', 'gemini-helium-medium'], ['gemini-4-hydrogen-medium', 'Gemini Hydrogen', 'gemini-4-hydrogen-medium']]
+        end
+
+        def models_args
+          'models'
+        end
+
+        # Mỗi dòng là mã model, dấu tab, tên hiện ra. agy có cả model hãng khác, ở đây chỉ lấy của Google
+        def models_from(output, finished)
+          return unless finished
+
+          list = output.gsub(/\e\[[\d;?]*[A-Za-z]/, '').lines.map { |line| line.strip.match(/\A(gemini[\w.\-]*)(?:\t+| {2,})(\S.*)\z/) }.compact
+          list.map { |m| [m[1], m[2], m[1]] } unless list.empty?
         end
 
         def command(request)
@@ -355,21 +417,41 @@ module VGD
 
         # Giao thức chính thức của Codex cho app ngoài: chào, rồi hỏi hạn mức
         def limits_input
+          ask_app_server('account/rateLimits/read', 'excludeResetCreditDetails' => true)
+        end
+
+        def ask_app_server(method, params)
           hello = { 'id' => 1, 'method' => 'initialize', 'params' => { 'clientInfo' => { 'name' => 'vgd_claude_chat', 'title' => 'VGD Claude Chat', 'version' => VERSION } } }
-          ask = { 'id' => 2, 'method' => 'account/rateLimits/read', 'params' => { 'excludeResetCreditDetails' => true } }
+          ask = { 'id' => 2, 'method' => method, 'params' => params }
           [hello, { 'method' => 'initialized' }, ask].map { |line| "#{JSON.generate(line)}\n" }.join
         end
 
         def limits_from(output, _finished)
-          answer = output.lines.map { |line| parse(line) }.find { |line| line.is_a?(Hash) && line['id'] == 2 }
-          found = answer.to_h.dig('result', 'rateLimits').to_h.values_at('primary', 'secondary').compact
+          found = answer(output).dig('result', 'rateLimits').to_h.values_at('primary', 'secondary').compact
           windows = found.select { |w| w['usedPercent'] && w['windowDurationMins'] }
                          .map { |w| { 'minutes' => w['windowDurationMins'], 'used' => w['usedPercent'], 'resets' => w['resetsAt'] } }
           { 'windows' => windows.sort_by { |w| w['minutes'] } } unless windows.empty?
         end
 
-        def models
-          [['', 'ChatGPT']]
+        def fixed_models
+          [['', 'Mặc định', nil]]
+        end
+
+        def models_args
+          'app-server'
+        end
+
+        def models_input
+          ask_app_server('model/list', 'limit' => 50)
+        end
+
+        # Bản cũ mà Codex khuyên đổi (upgrade) thì không đưa vào danh sách
+        def models_from(output, _finished)
+          list = answer(output).dig('result', 'data').to_a.reject { |m| m['hidden'] || m['upgrade'] }.map { |m| [m['model'], m['displayName'], m['model'], m['isDefault']] }
+          default = list.find(&:last)
+          return if list.empty?
+
+          (default ? [['', default[1], default[2]]] : fixed_models) + list.map { |m| m.first(3) }
         end
 
         def environment(request)
@@ -384,6 +466,8 @@ module VGD
           args = ['exec', '--json', '--sandbox read-only', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules']
           args += OFF.map { |name| "-c features.#{name}=false" }
           args += config.map { |key, value| %(-c "mcp_servers.sketchup.#{key}=#{value}") }
+          model = model_entry(request.model)[2]
+          args << "--model #{model}" if model
           args << "resume #{valid_session(request)}" if valid_session(request)
           args << '-'
           args.join(' ')
@@ -398,7 +482,7 @@ module VGD
           case event['type']
           when 'thread.started' then [{ session: event['thread_id'] }]
           when 'item.started' then item['type'] == 'agent_message' ? [] : [{ tool: (item['tool'] || item['type']).to_s }]
-          when 'item.completed' then item['type'] == 'agent_message' ? [{ text: item['text'].to_s }] : []
+          when 'item.completed' then item['type'] == 'agent_message' ? [{ text: item['text'].to_s }] : rerouted(item)
           when 'turn.completed' then totals(event['usage'].to_h) + [{ done: true }]
           when 'turn.failed', 'error' then [{ error: (event.dig('error', 'message') || event['message']).to_s }]
           else []
@@ -406,6 +490,16 @@ module VGD
         end
 
         private
+
+        # Codex không báo model đã trả lời, chỉ báo khi máy chủ đổi sang model khác với model đã chọn
+        def rerouted(item)
+          model = item['type'] == 'error' && item['message'].to_s[/\Amodel rerouted: \S+ -> (\S+)/, 1]
+          model ? [{ model: model }] : []
+        end
+
+        def answer(output)
+          output.lines.map { |line| parse(line) }.find { |line| line.is_a?(Hash) && line['id'] == 2 }.to_h
+        end
 
         # input_tokens đã gồm phần đọc lại. Thử với Codex thật (0.180): số cộng dồn cả cuộc trò chuyện, không riêng lượt này
         def totals(numbers)
@@ -438,7 +532,7 @@ module VGD
       end
 
       def self.menu
-        list.map { |e| { 'label' => e.label, 'models' => e.models.map { |value, name| ["#{e.id}:#{value}", name] } } }
+        list.map { |e| { 'id' => e.id, 'label' => e.label, 'listed' => Models.list(e).any?, 'reports' => e.reports_model?, 'models' => e.models.map { |value, name, id| ["#{e.id}:#{value}", name, id] } } }
       end
     end
   end

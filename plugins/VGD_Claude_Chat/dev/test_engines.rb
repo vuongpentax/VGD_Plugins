@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[version store win_process risk consent gate guard turn_undo meter limits solids builder voice skills engines tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[version store win_process risk consent gate guard turn_undo query models meter limits solids builder voice skills engines tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
@@ -47,6 +47,7 @@ module ClaudeChatEnginesTest
     openai
     limits
     limits_on_windows
+    model_lists
     voice_on_windows
     chat_usage
     @fails
@@ -171,6 +172,30 @@ module ClaudeChatEnginesTest
     check "Windows: hỏi được hạn mức qua đường ống lệnh, có số thì dừng (#{(Time.now - started).round(1)} giây)", limits.value(engine)['windows'].to_a.first.to_h['used'] == 3 && Time.now - started < 15
   ensure
     Object.send(:remove_const, :UI) if ui
+  end
+
+  def self.model_lists
+    m = VGD::ClaudeChat::Models
+    check 'đổi mã model của Claude thành tên có số phiên bản', %w[claude-opus-5-6 claude-fable-5-2[1m] claude-sonnet-5 claude-haiku-4-5-20251001 gpt-6 claude-3-5-sonnet-20241022].map { |id| m.pretty(id) } ==
+      ['Opus 5.6', 'Fable 5.2 (1M)', 'Sonnet 5', 'Haiku 4.5', 'gpt-6', 'claude-3-5-sonnet-20241022']
+    claude = E::Claude.new
+    answer = JSON.generate('type' => 'control_response', 'response' => { 'response' => { 'models' => [
+                             { 'value' => 'opus', 'resolvedModel' => 'claude-opus-5-6' }, { 'value' => 'default', 'resolvedModel' => 'claude-opus-5-6' }, { 'value' => 'x' }] } })
+    check 'Claude: danh sách có mã thật, mặc định đứng đầu', claude.models_from("WARN\n#{answer}\n", false) == [['', 'Opus 5.6', 'claude-opus-5-6'], ['opus', 'Opus 5.6', 'claude-opus-5-6']]
+    check 'Claude: chưa trả lời hoặc đổi định dạng thì bỏ qua', ['', '{"type":"control_response"}', answer[0..-5]].all? { |o| claude.models_from(o, true).nil? }
+    check 'Claude: hỏi danh sách không gửi tin nhắn nào', claude.models_input.lines.size == 1 && JSON.parse(claude.models_input).dig('request', 'subtype') == 'initialize'
+    said = ->(id) { claude.translate('type' => 'assistant', 'message' => { 'model' => id, 'content' => [{ 'type' => 'text', 'text' => 'a' }] }) }
+    check 'Claude: báo model đã trả lời', said['claude-opus-5-6'] == [{ model: 'claude-opus-5-6' }, { text: 'a' }] && said['<synthetic>'] == []
+    codex = E::OpenAI.new
+    list = [{ 'model' => 'gpt-b', 'displayName' => 'GPT-B' }, { 'model' => 'gpt-a', 'displayName' => 'GPT-A', 'isDefault' => true }, { 'model' => 'cu', 'displayName' => 'Cũ', 'upgrade' => 'gpt-a' }, { 'model' => 'an', 'displayName' => 'Ẩn', 'hidden' => true }]
+    check 'ChatGPT: mặc định ghi rõ là bản nào, bỏ bản cũ và bản ẩn', codex.models_from(JSON.generate('id' => 2, 'result' => { 'data' => list }), false) == [['', 'GPT-A', 'gpt-a'], ['gpt-b', 'GPT-B', 'gpt-b'], ['gpt-a', 'GPT-A', 'gpt-a']]
+    check 'ChatGPT: hỏi đúng lệnh danh sách model', JSON.parse(codex.models_input.lines.last).values_at('method', 'params') == ['model/list', { 'limit' => 50 }]
+    check 'ChatGPT: máy chủ đổi model thì biết', codex.translate('type' => 'item.completed', 'item' => { 'type' => 'error', 'message' => 'model rerouted: gpt-a -> gpt-b (X)' }) == [{ model: 'gpt-b' }] &&
+                                               codex.translate('type' => 'item.completed', 'item' => { 'type' => 'error', 'message' => 'khác' }) == []
+    agy = E::Google.new
+    check 'Gemini: đọc danh sách, chỉ lấy model của Google', agy.models_from("Fetching available models...\n\e[1mgemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\e[0m\r\nclaude-x\tClaude X\n", true) == [['gemini-4-hydrogen-high', 'Gemini 4 Hydrogen (High)', 'gemini-4-hydrogen-high']]
+    check 'Gemini: chưa chạy xong hoặc lạ định dạng thì bỏ qua', agy.models_from("gemini-a\tA\n", false).nil? && agy.models_from('Error: gemini', true).nil?
+    check 'mã model lạ không lọt vào dòng lệnh', [['a & del x', 'A', 'a'], ['a', 'A', 'a"b'], ['a', ' ', 'a'], 'x', ['a', 'A']].none? { |x| m.valid?(x) } && m.valid?(['', 'Mặc định', nil])
   end
 
   # Khung chat giữ số của lượt gần nhất, chỉ hiện khi đúng hãng đang chọn
