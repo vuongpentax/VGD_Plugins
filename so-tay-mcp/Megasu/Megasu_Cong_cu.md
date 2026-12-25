@@ -1,17 +1,17 @@
 ---
 ten: Megasu - cong cu
 cong_cu: Megasu
-phien_ban_tham_chieu: 1.8.7 (23/12/2026)
+phien_ban_tham_chieu: 1.9.2 (25/12/2026)
 doc_khi: can goi mot lenh Megasu; can biet lenh lam gi, chon gi truoc, go so ra sao
 file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, Megasu/Megasu_Bang_lenh.md, Megasu/Megasu_Cap_nhat.md, SketchUp/SketchUp_Cong_cu.md]
 ---
 
-# Megasu: công cụ và cách dùng (cập nhật 24/12/2026)
+# Megasu: công cụ và cách dùng (cập nhật 25/12/2026)
 
 1. **File ni để làm chi:** tra tên lệnh Megasu đúng ở bản hiện hành, lệnh làm gì, cần chọn gì trước, gõ số dạng nào, kiểm kết quả ra sao.
 2. **Mã lệnh, tab của từng nút, lệnh chưa ghi ở đây:** xem `Megasu/Megasu_Bang_lenh.md` (đủ 637 lệnh theo 13 tab, kèm mã để gọi bằng Ruby).
 3. **Không có ở đây:** quy trình dựng cả công trình (xem `02_Cach_ve.md`), quy tắc kích thước (xem `01_Quy_tac_chung.md` và `02_Cach_ve.md`), lịch sử từng bản (xem `Megasu/Megasu_Cap_nhat.md`), lệnh gốc SketchUp (xem `SketchUp/SketchUp_Cong_cu.md`).
-4. **Tên lệnh:** đã đổi theo bản 1.8.7. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
+4. **Tên lệnh:** đã đổi theo bản 1.9.2. Tên cũ ghi trong ngoặc "(cũ: ...)" để nhận ra khi đọc tài liệu cũ. Megasu ra bản mới mà đổi tên thì sửa file ni cùng lúc với file Cập nhật.
 5. **Nhãn xác minh** (dùng ở mọi file công cụ trong bộ sổ tay):
    1. **[CT]** đã chạy thử trên máy thật (theo bài học anh gửi). Đã có: gọi lệnh bằng Ruby, Beam Along Path, Build Along Path, Bars from Edges, Smooth (Megasu 1.6.8, 18/12/2026); Build Finish ốp gạch (21/12/2026). Các lệnh khác chưa chạy thử.
    2. **[TL]** theo tài liệu: trang chủ megasu.vn, ribbon minh họa, nhật ký cập nhật. Có ghi bản nhắc tới.
@@ -31,7 +31,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, Megasu/Megas
 5. **Các tab ribbon:** File, Edit, View, Camera, Select, Draw, Tools, Geometry, Component, Material, Architecture, Annotate, Settings. [TL]
 6. **Tab đã biết nút:** tab File (21 nút, Phần C1). Anh chỉ 21/12/2026: tab Tools nhóm Profile có Sweep Along Path; tab Architecture nhóm Assembly có Build Along Path. Biết thêm: tab View có nhóm Interface (Split View, Toolbars, Scene Tabs, View Cube); nhóm Curves (Arc đầu, Helix trên Bezier); nhóm Visibility. Cột "Nhóm" trong bảng Phần C là cách gom theo chủ đề của sổ tay, KHÔNG phải tên tab thật. Tab thật của mọi lệnh (637): `Megasu/Megasu_Bang_lenh.md` [BL]. Nhóm trong tab: tìm bằng ô Search trên ribbon hoặc chụp màn hình từng tab.
 7. **Ngôn ngữ:** đặt **Mixed** (tên nút tiếng Anh, giải thích tiếng Việt) để tên nút khớp sổ tay. [TL 1.2.1]
-8. **Nhãn nút** trên ribbon là tên rút gọn; tên đầy đủ hiện khi rê chuột. [TL 1.2.0]
+8. **Nhãn nút** trên ribbon là tên rút gọn; tên đầy đủ hiện khi rê chuột. [TL 1.2.0] Khung chú thích có hình hoặc clip minh họa cho hơn 500 lệnh (1.8.8) và dòng Hint chỉ cách gõ, phím, cách bấm cho mọi lệnh (1.8.9): chưa biết cách bấm thì rê chuột, chụp màn hình mà đọc. [TL 1.8.8, 1.8.9]
 9. **Nút xám:** lệnh không có ở bản SketchUp đang dùng. [TL 1.3.1]
 
 ## Phần B. Phím và cách nhập số chung cho lệnh Megasu
@@ -40,9 +40,9 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, Megasu/Megas
 2. **Chọn trước, Enter xem trước, Enter chốt:** Roof (1.5.2), Build Finish (1.5.1), Loft (1.5.5). [TL]
 3. **Tab:** đổi chế độ hoặc kiểu của lệnh đang chạy (kiểu Stair, kiểu cắt Miter/Butt, kiểu Doodle, hình ô cửa, chế độ Grid của Scatter). [TL]
 4. **Alt:** đổi chế độ công cụ (1.0.3); ở từng lệnh: bật tắt Group (1.1.9), Keep Vertical (1.1.5), Shuffle của Scatter (1.3.6), tắt bắt điểm khi Move (1.3.9), đặt gốc texture trong Adjust Texture (1.3.8), đi xuyên tường trong First-Person View (1.4.6). [TL]
-5. **Ctrl:** tạo bản sao (Move, Mirror, Scale); Keep Corners; xóa khi rải bằng cọ; đổi hình ô cửa vòm; Roof giữ mặt nền; Round Edges chọn nhiều cạnh. [TL]
-6. **Shift:** khóa trục đối xứng (1.1.0); bật tắt Group khi Depth âm (1.1.9); Round Edges chọn mặt (1.6.6). [TL]
-7. **Phím mũi tên:** đối xứng nhanh theo X, Y, Z (1.0.8); nâng, thả vật lên/xuống mặt khác (1.1.3, 1.1.5); đặt hướng nắng theo camera (1.2.1). [TL]
+5. **Ctrl:** tạo bản sao (Move, Mirror, Scale); Keep Corners; xóa khi rải bằng cọ; đổi hình ô cửa vòm; Roof giữ mặt nền; Round Corner (cũ: Round Edges) chọn nhiều cạnh. [TL]
+6. **Shift:** khóa trục đối xứng (1.1.0); bật tắt Group khi Depth âm (1.1.9); Round Corner (cũ: Round Edges) chọn mặt (1.6.6); Trim cắt theo mặt, đường bao kín hoặc khoảng trống (1.9.1). [TL]
+7. **Phím mũi tên:** đối xứng nhanh theo X, Y, Z (1.0.8); nâng, thả vật lên/xuống mặt khác (1.1.3, 1.1.5); đặt hướng nắng theo camera (1.2.1); chọn trục chiếu của Planar Mapping (1.8.8). [TL]
 8. **Chuột phải:** sửa điểm trước khi dựng ở Bezier, Pipe, Solids (1.5.6); chọn cỡ khối Small, Medium, Large (1.2.2); chuột phải lên nút ribbon có Assign Shortcut (1.7.0). [TL]
 9. **Bấm đúp:** mặt để đẩy lại khoảng vừa dùng (Push Pull 1.0.9); Offset lặp khoảng vừa dùng (1.6.4). [TL]
 10. **Ô Measurements** (góc dưới phải SketchUp), các dạng đã biết: [TL]
@@ -138,16 +138,16 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 ### C4. Dời, xoay, co giãn, đối xứng
 | Lệnh | Làm gì | Chọn trước | Thông số, phím | Xác minh |
 |---|---|---|---|---|
-| Move | Dời có gizmo | Vật | Bấm trục để xoay, Alt xoay ngược; Ctrl + mũi tên xoay bản sao; đúp núm giữa về gốc; Alt khi kéo tắt bắt điểm; bấm 2 điểm như Move gốc SketchUp, có bắt điểm và khóa trục (1.7.4) | [TL 1.0.8, 1.0.9, 1.3.9, 1.7.4] |
+| Move | Dời có gizmo | Vật | Bấm trục để xoay, Alt xoay ngược; Ctrl + mũi tên xoay bản sao; đúp núm giữa về gốc; Alt khi kéo tắt bắt điểm; bấm 2 điểm như Move gốc SketchUp, có bắt điểm và khóa trục (1.7.4); bắt vào góc khung bao của vật đang chọn (1.9.2) | [TL 1.0.8, 1.0.9, 1.3.9, 1.7.4, 1.9.2] |
 | Copy Multiple, Paste, Paste in Place, Paste as Group, Paste as Component | Chép, dán | Vật | | [TL] |
 | Scale | Co giãn nhiều vật | Vật | Each/Together; kéo điểm neo; Ctrl co bản sao; gõ `1000mm, 1, 1`; nút xổ đặt lại tỉ lệ | [TL 1.0.9, 1.4.8] |
-| Mirror, Mirror 3 Points | Đối xứng | Vật | Shift khóa trục; mũi tên X Y Z; Ctrl bản sao; Keep Original rồi `*5`, `/5` | [TL 1.0.8 tới 1.1.2] |
-| Symmetry | Đối xứng có hàn nối, cả group lồng | Vật | Mỗi lần chọn một mặt phẳng, giống Mirror (1.8.6); nhiều vật dùng chung một mặt phẳng, Tab đảo chiều, Esc hủy (1.8.3) | [TL 1.3.2, 1.8.3, 1.8.6] |
+| Mirror, Mirror 3 Points | Đối xứng | Vật | Shift khóa trục; mũi tên X Y Z; Ctrl bản sao; Keep Original rồi `*5`, `/5`; mặt phẳng luôn hiện tại mặt, cạnh dưới con trỏ (1.8.9) | [TL 1.0.8 tới 1.1.2, 1.8.9] |
+| Symmetry | Đối xứng có hàn nối, cả group lồng | Vật | Mỗi lần chọn một mặt phẳng, giống Mirror (1.8.6); nhiều vật dùng chung một mặt phẳng, Tab đảo chiều, Esc hủy (1.8.3); mặt phẳng hiện theo con trỏ (1.8.9) | [TL 1.3.2, 1.8.3, 1.8.6, 1.8.9] |
 | Shear | Xô nghiêng | Vật | | [TL] tên |
 | Stretch | Kéo giãn theo khung chọn | Khung chọn | Giữ lỗ cửa trên tường (1.6.8); component dùng chung đổi mọi bản; Profile, Assembly, Stroke Text giữ dáng sau khi Stretch (sửa 1.8.3) | [TL 1.1.7, 1.6.8, 1.8.3] |
 | Edit Vertices | Dời, xoay, co đỉnh có vùng ảnh hưởng | Vật | Quét khung chỉ trong vật đã chọn; giữ Shift kéo gizmo để đùn nét, mặt mới; co về 0 để đưa đỉnh về cùng mặt phẳng (1.7.9) | [TL 1.4.7, 1.7.9] |
 | Attractor Transform, Rotate, Scale, Move | Biến đổi theo điểm hút, đường dẫn | Vật + điểm hút | | [TL 1.2.6] |
-| Lattice, Twist, Bend to Arc, Bend to Surface | Bẻ cong theo lồng lưới, vặn, uốn cung, ôm mặt cong | Vật | Lattice Deform (mã `lattice_deform`): khoanh nhiều điểm lưới rồi dời, xoay, co giãn bằng gizmo (1.7.6) | [TL; Bend to Surface 1.6.1; 1.7.6] |
+| Lattice, Twist, Bend to Arc, Bend to Surface | Bẻ cong theo lồng lưới, vặn, uốn cung, ôm mặt cong | Vật | Lattice Deform (mã `lattice_deform`): khoanh nhiều điểm lưới rồi dời, xoay, co giãn bằng gizmo (1.7.6). Bend to Surface đặt đúng phía, đúng chiều hình chữ nhật tham chiếu (sửa 1.8.9) | [TL; Bend to Surface 1.6.1, 1.8.9; 1.7.6] |
 | Exploded View | Bung chi tiết 3 trục | Vật | | [TL] |
 
 ### C5. Nhân bản, mảng, rải, ngẫu nhiên
@@ -167,28 +167,29 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Lệnh | Làm gì | Chọn trước | Thông số, phím | Xác minh |
 |---|---|---|---|---|
 | Push Pull | Đẩy kéo mặt | Mặt (cả trong group đóng) | Đúp lặp khoảng; xuyên khối khoét lỗ; Ctrl giữ mặt gốc, Ctrl lần nữa bỏ; mặt kề giữ phẳng, không thêm nét thừa (sửa 1.7.0) | [TL 1.0.9, 1.2.2, 1.4.7, 1.7.0] |
-| Make Faces | Dựng mặt từ cạnh đang chọn | Cạnh | Dựng được từ cạnh đỉnh, chân tường (sửa 1.7.1) | [TL 1.7.1] |
+| Make Faces | Dựng mặt từ cạnh đang chọn | Cạnh | Dựng được từ cạnh đỉnh, chân tường (sửa 1.7.1); đủ mọi mặt của khung dây, kể cả mặt ngăn giữa các ô (sửa 1.8.8) | [TL 1.7.1, 1.8.8] |
+| Fill Gap (gộp Create Boundary Face) | Dựng mặt lấp khoảng trống giữa các khối rời nhau | (chưa rõ) | Lệnh cũ Create Boundary Face: bấm một điểm, ra mặt từ viền kín nhỏ nhất quanh điểm đó; đã chọn cạnh hay group thì chỉ vùng chọn làm viền [BL]. Fill Gap còn giữ cách bấm đó không, mã Ruby: chưa xác minh (mã cũ `create_boundary_face`) | [TL 1.9.2] |
 | Smooth (id `smooth`, nhóm Geometry Mesh) | Làm mềm hoặc làm cứng cạnh, mặt; làm mượt cạnh gãy của group | Bấm thẳng vào cạnh, mặt; hoặc chọn group trước | Bấm một cạnh, mặt để làm ngay chỗ đó (1.7.1); kết quả giữ khi bấm Space hay đổi lệnh (1.7.0). Với group chọn sẵn: chạy lệnh rồi Enter, gõ góc (30), Enter mới áp dụng; chạy mà không gõ thì không thấy đổi. Khác Smooth Mesh, Smooth Curves | [TL 1.7.0, 1.7.1]; [CT 1.6.8] cách dùng với group |
 | Step Push Pull, Random Push Pull, Extrude to Face | Đẩy bậc, đẩy ngẫu nhiên, đùn tới mặt | Mặt | Extrude to Face đùn tới cả mặt cong (1.7.8) | [TL; 1.7.8] |
 | Offset, Offset Loop, Offset Single Edge | Offset nét, vòng | Mặt, cạnh | Chế độ Miter; đúp lặp khoảng (1.6.4) | [TL] |
 | 3D Offset | Offset khối, nới mặt cong | Khối | | [TL 1.4.8] |
 | Thicken | Thêm độ dày mặt, khoét rỗng | Mặt | | [TL] |
-| Cube (cũ: Box), 3 Point Cube, Diagonal Cube | Khối hộp | Không | Chuột phải chọn cỡ | [TL 1.5.5] |
-| Solids: Teapot, Polygon Prism, Cylinder, Sphere, Cone, Tetra Polyhedron, Torus Knot, Torus | Khối cơ bản | Không | Chuột phải sửa điểm | [TL 1.5.6] |
+| Cube (cũ: Box), 3 Point Cube, Diagonal Cube | Khối hộp | Không | Chuột phải chọn cỡ; gõ chiều cao trên mặt nghiêng ra đúng phía (Cube, sửa 1.9.0) | [TL 1.5.5, 1.9.0] |
+| Solids: Teapot, Polygon Prism, Cylinder, Sphere, Cone, Tetra Polyhedron, Torus Knot, Torus | Khối cơ bản | Không | Chuột phải sửa điểm; Cylinder, Cone gõ chiều cao trên mặt nghiêng ra đúng phía (sửa 1.9.0) | [TL 1.5.6, 1.9.0] |
 | Loft | Mặt nối các tiết diện | Các tiết diện | Thanh trượt xem trước, Enter dựng; nối đỉnh với đỉnh (1.6.7), giữ nét nối cả ở vùng phẳng (1.8.0) | [TL 1.5.5, 1.8.0] |
 | Patch | Vá mặt trong khung | Khung cạnh | Divisions U V; nối đỉnh với đỉnh | [TL 1.1.5, 1.6.7] |
 | Sweep Rails (cũ: Sweep 2 Rails, Sweep Two Rails) | Kéo tiết diện theo hai ray | Tiết diện + 2 ray | Tự lấy ray từ khung bốn đường (1.6.8) | [TL 1.6.3] |
 | Revolve, Rail Revolve | Tiện tròn xoay; tiện theo ray | Tiết diện | | [TL; Rail Revolve 1.6.3] |
 | Membrane, Inflate, Multi Inflate, Tufted Inflate (cũ: Hanging Shell) | Màng căng, gối phồng, gợn sóng, vỏ treo | Vòng cạnh, lưới | Lưới Triangles/Quads; Rise 0; Inflate kiểu Round (1.6.8); Inflate có Edge Bulge làm mép tròn hay lõm (1.7.7); Tufted Inflate có Density, Edge Bulge (1.7.8) | [TL 1.5.5, 1.5.6, 1.6.2, 1.7.7, 1.7.8] |
-| Pipe (gộp Hose) | Ống theo đường: Round, Rectangle, Hose | Đường dẫn | Chuột phải sửa điểm | [TL 1.5.6] |
+| Pipe (gộp Hose), Pipe Along Path (mã `pipe_along_path`) | Ống qua các điểm bấm; ống dọc theo cạnh, đường cong có sẵn. Tiết diện Round, Rectangle, Hose | Pipe: không; Pipe Along Path: đường dẫn | Tab đổi tiết diện [BL]; chuột phải sửa điểm (1.5.6); Pipe Along Path trơn ở đoạn cong (1.8.8). Trước 1.9.2 đường lò xo, đường tự cắt có thể làm văng SketchUp | [TL 1.5.6, 1.8.8, 1.9.2] [BL] |
 | Shell | Nâng tấm thành vòm | Mặt | | [TL] |
-| Boolean, Intersect | Khoét, giữ phần giao | Khối | | [TL] trang chủ; cách dùng (chưa rõ) |
-| Round Edges | Bo cạnh | Cạnh | Chỉ bắt cạnh; Shift chọn mặt; Ctrl nhiều cạnh; bo cả cạnh nối mặt cong; Radius quá nhỏ thì lệnh báo Segments chạy được (1.8.2); bo được góc ô cửa sổ (1.8.6), từng cạnh ô cửa, miệng hốc, chân khối trên sàn (1.8.7) | [TL 1.6.6, 1.8.2 tới 1.8.7] |
+| Boolean: Union, Subtract, Trim, Intersect, Split Solids (mã `union`, `subtract`, `trim`, `intersect`, `split_solids`; tên tiếng Anh suy từ mã) | Hợp; trừ (khối cắt mất đi); xén (giữ khối cắt); giữ phần giao; tách hai khối chồng thành ba phần | Khối kín (solid) | Subtract, Trim: bấm khối cần cắt (Ctrl bấm nhiều khối) rồi bấm khối cắt [BL]. Trim giữ Shift để cắt theo mặt, đường bao kín, khoảng trống (1.9.1). Trim, Intersect nhận nhiều mặt, Enter để cắt; Intersect giữ phần trong mặt, đường bao kín, khoảng trống (1.9.2). Hai khối cong nhiều mặt cắt nhau ra được khối (sửa 1.9.2) | [BL] [TL 1.9.1, 1.9.2] |
+| Round Corner (cũ: Round Edges) | Bo, vát, soi cạnh khối. Khác Fillet Corner (bo góc giữa hai cạnh) | Cạnh | Chỉ bắt cạnh; Shift chọn mặt; Ctrl nhiều cạnh; bo cả cạnh nối mặt cong; Radius quá nhỏ thì lệnh báo Segments chạy được (1.8.2); bo được góc ô cửa sổ (1.8.6), từng cạnh ô cửa, miệng hốc, chân khối trên sàn (1.8.7). Mã cũ `round_edges`, mã sau 1.9.1 chưa xác minh | [TL 1.6.6, 1.8.2 tới 1.8.7; tên mới 1.9.1] [BL] |
 | Chamfer Corner | Vát góc | Góc | | [TL] tên |
 | Sculpt Mesh, Smooth Mesh, Relax Mesh, Subdivide Mesh, Roughen Faces | Nặn, làm mượt, làm đều, làm mịn, làm gồ lưới | Lưới | Subdivide Mesh: giữ viền, Sharp Border tô đỏ viền (1.7.8); chia được mặt đang chọn, không chỉ group (1.7.9); dựng lâu hiện tiến độ, Esc hủy (1.8.0); Base Edges trong Entity Info hiện nét lưới gốc (1.8.6). Smooth Mesh, Relax Mesh nhận lưới tới 100.000 đỉnh (1.8.5) | [TL; Smooth Mesh 1.4.8; Subdivide Mesh 1.7.8 tới 1.8.6; 1.8.5] |
 | Retopology | Dựng lại mặt cong lộn xộn thành lưới tứ giác đều | Mặt cong, lưới [SL] | Thứ tự bấm, thông số, mã Ruby: chưa xác minh. Khác Quadrangulate (chỉ nối cặp tam giác có sẵn) [SL] | [TL 1.8.6] |
 | Slice (mã `slice`), Slice Evenly | Cắt bằng một mặt phẳng; cắt lát đều, chế độ Sheets thành tấm | Khối | Slice Evenly: hướng theo mặt bấm; giữ mặt cắt đã chọn (1.5.9). Trước 1.8.5 cắt qua mặt đang ẩn làm treo SketchUp | [BL] [TL 1.4.8, 1.8.5] |
-| Unroll Faces | Trải phẳng mặt cong | Mặt | | [TL] |
+| Unroll Faces | Trải phẳng mặt cong thành hình để cắt; muốn liền vân thì dùng Unwrap (C10) | Mặt | | [TL] |
 | Divide Grid (mã `divide_grid`) | Chia mặt thành lưới theo cỡ ô hay số ô, cắt gọn theo viền mặt; hàng chạy ngang, cột chạy lên theo dốc | Mặt | | [BL] |
 | Reverse Faces (cũ: Flip Faces), Fix Flipped | Lật mặt, kể cả trong group; sửa mặt ngược, bỏ qua vật khóa | Mặt, group | | [TL 1.2.5, 1.5.8] |
 | Purge Coplanar Edges | Xóa cạnh thừa trên mặt phẳng | Vật | Dùng bản 1.5.5 trở lên; giữ mặt kề còn liền trên lưới cong dày (1.8.2) | [TL; 1.8.2] |
@@ -232,13 +233,13 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 | Roof Frame (cũ: Roof Framing) | Xà gồ, cầu phong, li tô | Mái | Mỗi lớp một thanh trượt | [TL 1.5.0 tới 1.5.3] |
 | Roof Tiles | Ngói từng viên, Ridge Caps, Verge Caps | Mái | Tile Width; xếp từ giữa | [TL 1.5.0 tới 1.5.3] |
 | Facade Tiles, Facade Curtain | Lát gạch có mạch; phủ vách kính | Mặt | | [TL] |
-| Glazing (cũ: Curtain Wall) | Vách kính | Mặt | Curtain Wall from Faces có đổi theo không: (chưa rõ) | [TL 1.4.3, 1.6.5] |
+| Glazing (cũ: Curtain Wall), Glazing from Faces (cũ: Curtain Wall from Faces [SL]; mã `glazing_from_faces`) | Vách kính; biến mặt đang chọn thành vách kính, mỗi cạnh một thanh đố, mỗi mặt một tấm kính | Mặt | Xoay lưới ô theo góc bất kỳ (1.9.2) | [TL 1.4.3, 1.6.5, 1.9.2] [BL] |
 | Gán loại IFC | Wall, Roof, Stair... mang loại IFC | | | [TL 1.6.6] |
 
 ### C9. Group, component, trục
 | Lệnh | Làm gì | Chọn trước | Xác minh |
 |---|---|---|---|
-| Group from Edges, Group from Faces | Mỗi cạnh, mỗi mặt thành một group | Cạnh, mặt | [TL 1.2.1] |
+| Group from Edges, Group from Faces | Mỗi cạnh, mỗi mặt thành một group; chạy xong các group mới được chọn sẵn (1.9.2) | Cạnh, mặt | [TL 1.2.1, 1.9.2] |
 | Group from Nested (cũ: Regroup), Explode To Groups, Auto Group | Gom lại, dỡ cấp lồng, tách phần rời | Group | [TL 1.2.1] |
 | Make Unique Deep | Tách hết group lồng nhau | Group | [TL 1.6.0] |
 | Replace Component, Replace Definition, Merge Identical, Move Into | Đổi, thay, gom, thêm vào component | Vật | [TL] |
@@ -249,11 +250,15 @@ Cột: **Lệnh** (tên hiện hành, tên cũ trong ngoặc) | **Làm gì** | *
 ### C10. Vật liệu, texture
 | Lệnh | Làm gì | Chọn trước | Thông số, phím | Xác minh |
 |---|---|---|---|---|
-| Planar, Box, Cylinder, Sphere Mapping | Chiếu texture | Mặt, vật (bấm thẳng mặt khi chưa chọn) | Fit, Whole Grid, Each Cell; bỏ qua vật khóa | [TL 1.2.2, 1.3.8] |
+| Planar, Box, Cylinder, Sphere Mapping | Chiếu texture | Mặt, vật (bấm thẳng mặt khi chưa chọn) | Fit, Whole Grid, Each Cell; bỏ qua vật khóa. Planar chiếu theo mặt vừa bấm, hoặc theo trục chọn bằng phím mũi tên (1.8.8) | [TL 1.2.2, 1.3.8, 1.8.8] |
+| Camera Mapping | Chiếu texture theo góc nhìn camera, áp ngay | Mặt | Đặt góc nhìn xong mới chạy [SL]; mã Ruby: chưa xác minh | [TL 1.8.8] |
+| Unwrap | Trải phẳng mặt cong, vật nhiều mặt để áp texture liền vân | (chưa rõ) | Chỉ trải texture hay ra hình phẳng riêng, cách bấm, mã Ruby: chưa xác minh | [TL 1.8.8] |
+| Surface Mapping (mã `surface_mapping`) | Trải texture lên mặt cong từ mặt được bấm, liền mạch, không kéo giãn | Không; chọn mặt trước để giới hạn vùng | | [BL] |
+| Follow Mapping | Lấy texture của một mặt trải tiếp ra cả lưới tứ giác | (chưa rõ) | Khác Quad Mapping (trải mới theo hàng, cột) [SL]; cách bấm, mã Ruby: chưa xác minh | [TL 1.8.8] |
 | Object Mapping | Chọn Box/Cylinder/Sphere theo dáng từng vật | Vật | | [TL 1.3.8] |
 | Quad Mapping, Path Mapping | Theo cạnh, theo đường dẫn (cả địa hình) | Mặt | | [TL 1.3.7, 1.3.9] |
 | Adjust Texture | Kéo, xoay, phóng vân tại chỗ | Mặt | Alt đặt gốc texture | [TL 1.3.8] |
-| Align Texture, Along Width, Along Height (mã `align_texture`, `align_texture_along_width`, `align_texture_along_height`) | Căn cạnh dài (hoặc chiều rộng, chiều cao) của texture theo cạnh dài nhất của từng mặt, đúng kích thước thật, ở mọi cấp lồng; vân từng đoạn phào chạy theo đoạn đó | Mặt | | [TL 1.3.7, 1.3.8] [BL] |
+| Along Longest Edges (cũ: Align Texture); Align Texture Along Width, Along Height (mã trên máy 21/12/2026: `align_texture`, `align_texture_along_width`, `align_texture_along_height`) | Căn cạnh dài (hoặc chiều rộng, chiều cao) của texture theo cạnh dài nhất của từng mặt, đúng kích thước thật, ở mọi cấp lồng; vân từng đoạn phào chạy theo đoạn đó | Mặt | Mã của Along Longest Edges sau 1.8.8, và Along Width, Along Height có đổi nhãn không: chưa xác minh | [TL 1.3.7, 1.3.8; tên mới 1.8.8] [BL] |
 | Fit Texture, Reset UV (cũ: Reset Texture), Shuffle Texture | Vừa khít; trả UV; xáo vân | Mặt | | [TL 1.3.9] |
 | Paint Deep | Tô cho phần lồng sâu; chế độ Face | Group | Tô nhanh group nhiều mặt bằng vật liệu thư viện (1.7.9) | [TL 1.6.1, 1.7.9] |
 | Unpaint (cũ: Clear), Unbake Paint | Bỏ vật liệu; gỡ sơn đã nung | Vật | | [TL 1.5.7, 1.5.8] |
@@ -417,7 +422,7 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
 1. **Chuẩn bị máy:** đặt ngôn ngữ Mixed; cỡ ribbon cố định (Medium); không Customize; mở Measurements và Entity Info; kiểm bản Megasu khớp `Megasu/Megasu_Cap_nhat.md`.
 2. **Vòng gọi một lệnh:**
    1. Chọn đầu vào (Select của SketchUp hoặc Ruby `model.selection`).
-   2. Gọi lệnh: ô Search trên ribbon, hoặc bấm tab rồi bấm nút; rê chuột để xác nhận tên đầy đủ.
+   2. Gọi lệnh: ô Search trên ribbon, hoặc bấm tab rồi bấm nút; rê chuột để xác nhận tên đầy đủ và đọc dòng Hint (từ 1.8.9).
    3. Chụp màn hình, đọc gợi ý ở thanh trạng thái và thanh trượt.
    4. Tab chọn chế độ; Alt, Ctrl, Shift theo Phần B.
    5. Gõ số vào Measurements, Enter.
@@ -439,4 +444,4 @@ Khuôn: **Tên** · **Đầu vào** · **Các bước** · **Kiểm kết quả*
    5. Thứ tự bấm thật của các lệnh ở Phần D.
    6. Thuộc tính đối tượng Megasu để lại trong model (đọc `entity.attribute_dictionaries`), để MCP nhận ra Wall, Stair... Đã biết: Assembly, Beam lưu ở từ điển `PBFence` (D13).
 6. **Lỗi đã gặp [CT]:** Ctrl+Z không xóa được đối tượng Megasu, phải xóa tay; xóa phần tử cuối trong group thì group mất theo; SketchUp khởi động lại thì MCP đứt kết nối, mất phần chưa lưu (Ctrl+S thường xuyên).
-7. **Rủi ro:** Megasu ra bản rất dày (88 bản trong 27 ngày, kèm đổi tên, gộp lệnh); thanh trượt và chuột phải là chỗ MCP dễ sai; một số lệnh từng làm SketchUp văng (1.7.0 mới sửa lỗi văng SketchUp 2023 sau khi Undo lệnh tab Architecture), nên Backup trước thao tác lớn; Share Model là đăng công khai, không tự bấm.
+7. **Rủi ro:** Megasu ra bản rất dày (93 bản trong 29 ngày, kèm đổi tên, gộp lệnh); thanh trượt và chuột phải là chỗ MCP dễ sai; một số lệnh từng làm SketchUp văng (1.7.0 mới sửa lỗi văng SketchUp 2023 sau khi Undo lệnh tab Architecture), nên Backup trước thao tác lớn; Share Model là đăng công khai, không tự bấm.

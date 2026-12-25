@@ -1,22 +1,22 @@
 ---
 ten: Megasu - lich su cap nhat
 cong_cu: Megasu
-phien_ban_moi_nhat: 1.8.7 (23/12/2026)
+phien_ban_moi_nhat: 1.9.2 (25/12/2026)
 doc_khi: truoc khi goi mot lenh Megasu ma khong tim thay nut, hoac khi Megasu vua ra ban moi
 file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 ---
 
-# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 1.8.7 (cập nhật 24/12/2026)
+# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 1.9.2 (cập nhật 25/12/2026)
 
 1. **File liên quan (đường dẫn tính từ gốc bộ sổ tay):**
    1. `CLAUDE.md` và `00_Muc_luc.md`: đọc trước tiên.
-   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.8.7.
+   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.9.2.
    3. `02_Cach_ve.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
    4. `SketchUp/SketchUp_Cong_cu.md`: công cụ gốc SketchUp.
 2. **Dùng file ni để làm chi:** trước khi gọi một lệnh Megasu, tra mục "Tên lệnh đã đổi" ở đầu file. Megasu đổi tên, gộp lệnh rất nhanh; gọi tên cũ thì không tìm thấy nút.
 3. **Thứ tự:** bản MỚI NHẤT ĐỨNG ĐẦU, đi dần về bản 1.0.0.
-4. **Bản mới nhất đã ghi:** 1.8.7 (23/12/2026). Tổng cộng 88 bản, từ 27/11/2026 tới 23/12/2026.
-5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước).
+4. **Bản mới nhất đã ghi:** 1.9.2 (25/12/2026). Tổng cộng 93 bản, từ 27/11/2026 tới 25/12/2026.
+5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước); bản 1.8.8 tới 1.9.2 đọc trên trang tiếng Việt ngày 25/12/2026.
 6. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn (nội dung trang thuộc bản quyền Megasu). Tên lệnh giữ đúng tiếng Anh như trang ghi.
 7. **Ký hiệu:** [Mới] tính năng mới; [Cải tiến]; [Đổi] đổi cách dùng hoặc đổi tên; [Sửa] sửa lỗi. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
 8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu.md` cùng lúc để hai file khớp nhau. `02_Cach_ve.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
@@ -24,6 +24,15 @@ file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 ---
 
 ## A. Tên lệnh đã đổi (tên mới nhất đứng đầu, dùng TÊN MỚI khi gọi)
+
+Bản 1.8.8 tới 1.9.2:
+
+1. **Align Texture → Along Longest Edges** (1.8.8). Trang không nói Align Texture Along Width, Along Height có đổi nhãn theo hay không: chưa xác minh.
+2. **Round Edges → Round Corner** (1.9.1). Đừng lẫn với **Fillet Corner** (bo góc giữa hai cạnh, nét phẳng).
+3. **Create Boundary Face** gộp vào lệnh mới **Fill Gap** (1.9.2).
+4. Lệnh mới **Unwrap**, **Camera Mapping**, **Follow Mapping** (1.8.8).
+5. Mã Ruby của các lệnh trên: chưa xác minh. Mã cũ là `align_texture`, `round_edges`, `create_boundary_face` (xem đầu `Megasu/Megasu_Bang_lenh.md`).
+6. Máy còn bản cũ hơn thì nút vẫn mang tên cũ: xem số bản Megasu trên máy trước khi tìm nút.
 
 Bản 1.8.3 tới 1.8.7:
 
@@ -48,7 +57,7 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
  Riêng tên cụm lắp ráp: nhật ký 1.6.9, 1.7.2 gọi **Create Assembly**, **Edit Assembly**, còn sổ tay ghi **Build Assembly**, **Assembly Edit** (từ bản 1.3.5 tới 1.5.2). Trang không có dòng đổi tên nên chưa xác minh là đổi tên hay hai cách gọi; tìm bằng ô Search cả hai tên.
 
 1. **Purge Unused → Model Purge**; **Polygram → Spinner** (1.6.6).
-2. **Curtain Wall → Glazing**; **Floor** bỏ các tùy chọn Start, Grout, Tones (1.6.5). Lệnh **Curtain Wall from Faces** (1.4.3) có đổi theo thành Glazing hay không: trang không nói rõ, chưa xác minh.
+2. **Curtain Wall → Glazing**; **Floor** bỏ các tùy chọn Start, Grout, Tones (1.6.5). Lệnh **Curtain Wall from Faces** (1.4.3): trang không nói rõ, nhưng bảng lệnh trên máy anh (21/12/2026) có mã `glazing_from_faces`, công dụng khớp, nên tên mới là **Glazing from Faces** [SL].
 3. Các lệnh 3D đổi tên theo nhóm **Surfaces**; **Sweep 2 Rails → Sweep Rails** (1.6.3). Trang không liệt kê tên mới từng lệnh; nhật ký 1.8.4, 1.8.5 có nhắc Surfaces Offset, Circle, Ellipse, Rectangle, Pie, Arc, khớp với mã `surfaces_offset`, `surfaces_circle`... trong `Megasu/Megasu_Bang_lenh.md`. Suy ra 3D Offset → Surfaces Offset, 3D Circle → Surfaces Circle, 3D Rectangle → Surfaces Rectangle, 3D Arc → Surfaces Arc [SL].
 4. **Fillet Line → Polyline**; **Hanging Shell → Tufted Inflate** (1.6.2).
 5. **Flip Faces → Reverse Faces** (1.5.8). Lưu ý: SketchUp gốc cũng có lệnh Reverse Faces trong menu chuột phải; muốn bản Megasu thì bấm trên ribbon.
@@ -76,18 +85,66 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 3. Fillet Line → Polyline (1.6.2).
 4. Purge Unused → Model Purge (1.6.6) → Quick Purge (1.7.7).
 5. Flip Faces (1.2.5) → Reverse Faces (1.5.8).
+6. Align Texture X, Y → Align Texture Along Width, Along Height (1.3.8); riêng Align Texture → Along Longest Edges (1.8.8).
 
 ---
 
 ## B. Mốc theo dõi
 
 1. Lỗi đọc trang liên tiếp: 0.
-2. Ngày có bản mới gần nhất: 23/12/2026.
-3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 24/12/2026 (tới bản 1.8.7).
+2. Ngày có bản mới gần nhất: 25/12/2026.
+3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 25/12/2026 (tới bản 1.9.2).
 
 ---
 
 ## C. Các bản (mới nhất trước)
+
+### 1.9.2 (25/12/2026)
+1. [Mới] **Fill Gap:** dựng mặt lấp khoảng trống giữa các khối rời nhau.
+2. [Đổi] **Create Boundary Face** gộp vào **Fill Gap**.
+3. [Cải tiến] **Trim, Intersect:** nhận nhiều mặt một lần, Enter để cắt. **Intersect** giữ được phần nằm trong mặt, trong đường bao kín hoặc trong khoảng trống.
+4. [Cải tiến] **Boolean:** nhanh hơn khoảng 65% khi chỉ cắt một phần nhỏ của khối nhiều mặt.
+5. [Cải tiến] **Move:** bắt vào góc khung bao của group, component đang chọn.
+6. [Cải tiến] **Glazing:** xoay lưới ô theo góc bất kỳ.
+7. [Cải tiến] Nhóm lệnh **Group from...** chạy xong thì chọn sẵn các group vừa tạo.
+8. [Cải tiến] Bốn bảng thư viện giữ số vừa gõ khi bấm ra chỗ khác.
+9. [Cải tiến] Viền xem trước ẩn phần bị vật khác che.
+10. [Sửa] Dựng ống theo đường lò xo hoặc đường tự cắt không còn làm văng SketchUp.
+11. [Sửa] **Boolean** ra được khối khi hai khối cong nhiều mặt cắt nhau.
+- **Ý nghĩa:** máy còn bản trước 1.9.2 thì đừng chạy Pipe theo đường lò xo hay đường tự cắt [SL]. Group from... xong là đọc `model.selection` được ngay các group mới [SL].
+
+### 1.9.1 (25/12/2026)
+1. [Đổi] **Round Edges** đổi tên thành **Round Corner**.
+2. [Cải tiến] **Trim:** giữ Shift để cắt theo mặt, đường bao kín hoặc khoảng trống.
+3. [Cải tiến] Nhanh hơn khoảng 40% tới 80%: **Sweep Rails, Rail Revolve** (lưới nhiều mặt); **Pipe, Pipe Along Path** (đường nhiều đoạn); **Replace, Face Camera, Automatic Dimension** (nhiều vật); **Reverse Faces** (nhiều mặt có texture); **Object, Cylinder, Sphere, Path Mapping**; **Roof Frame, Stair from Faces** (khi kéo thanh trượt); **Replace All Finishes**.
+
+### 1.9.0 (25/12/2026)
+1. [Cải tiến] Nhanh hơn khoảng 25% tới 90%: **Copy, Cut with Base Point; Hide Overlap; Parallel Faces, Opposite Faces; Same Size; Gravity, Geometry Gravity; Attractor Transform; Scatter** (trên địa hình nhiều mặt); **Stamp Array; Revolve, Profile Along Path, Edit Path**.
+2. [Sửa] **Cube, Cylinder, Cone:** gõ chiều cao trên mặt nghiêng thì khối dựng đúng phía.
+- **Ý nghĩa:** máy còn bản trước 1.9.0 mà dựng khối trên mặt dốc thì kiểm lại phía khối vừa ra [SL].
+
+### 1.8.9 (25/12/2026)
+1. [Cải tiến] Mọi lệnh có thêm dòng **Hint** trong khung chú thích (rê chuột lên nút): cách gõ số, phím, cách bấm.
+2. [Cải tiến] **Mirror, Symmetry:** luôn hiện mặt phẳng đối xứng tại mặt hoặc cạnh dưới con trỏ.
+3. [Cải tiến] **Twist, Bend, Spline Lattice** nhanh hơn khoảng 60% với vật nhiều mặt.
+4. [Sửa] **Bend to Surface:** vật nằm đúng phía, đúng chiều như hình chữ nhật tham chiếu.
+5. [Sửa] Camera, scene giữ đúng khung khi khung nhìn 2 Point đã Pan, kể cả lúc bật tắt Frame hay đổi tỉ lệ.
+6. [Sửa] Nút plugin trong nhóm tùy biến chạy đúng sau Import Settings, không còn trống khi mở lại SketchUp.
+7. [Sửa] Khay giữ đúng bề rộng khi mở Materials, Styles ở Dark Mode.
+- **Ý nghĩa:** chưa biết cách bấm một lệnh thì rê chuột lên nút, chụp màn hình đọc dòng Hint, khỏi đoán.
+
+### 1.8.8 (25/12/2026)
+1. [Mới] **Unwrap:** trải phẳng mặt cong, vật nhiều mặt để áp texture liền vân.
+2. [Mới] **Camera Mapping:** chiếu texture lên mặt đang chọn theo góc nhìn camera, áp ngay.
+3. [Mới] **Follow Mapping:** lấy texture của một mặt trải tiếp ra cả lưới tứ giác.
+4. [Đổi] **Align Texture** đổi tên thành **Along Longest Edges**.
+5. [Đổi] **Planar Mapping:** chiếu theo mặt vừa bấm, hoặc theo trục chọn bằng phím mũi tên.
+6. [Cải tiến] **Pipe Along Path:** ống trơn, không gãy khúc ở đoạn cong.
+7. [Cải tiến] Khung chú thích của hơn 500 lệnh có hình hoặc clip minh họa.
+8. [Sửa] Hình vẽ bằng nhóm lệnh **Surfaces** trên mặt cong ra đúng cỡ lúc xem trước.
+9. [Sửa] **Make Faces** tạo đủ mặt của khung dây, kể cả mặt ngăn giữa các ô.
+10. [Sửa] **Make Group** luôn chạy khi bấm trong menu chuột phải hoặc Ctrl+G.
+- **Ý nghĩa:** chiếu texture theo camera nay có lệnh riêng; Planar Mapping theo mô tả mới chỉ còn theo mặt và theo trục [SL].
 
 ### 1.8.7 (23/12/2026)
 1. [Sửa] **Round Edges:** bo được từng cạnh ô cửa, miệng hốc và chân khối đứng trên sàn.
