@@ -1,21 +1,22 @@
 # Graph Report - VGD_Claude_Chat  (2026-12-25)
 
 ## Corpus Check
-- 73 files · ~105,977 words
+- 72 files · ~104,492 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 2, .dxf 2, .woff2 2)
 
 ## Summary
-- 1788 nodes · 4085 edges · 95 communities (52 shown, 43 thin omitted)
+- 1780 nodes · 4043 edges · 91 communities (52 shown, 39 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 41 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `76d8fde3`
+- Built from commit: `53953b29`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
+- .run_turn
 - VGD::ClaudeChat::Setup
 - VGD::ClaudeChat::StandardsSync
 - VGD::ClaudeChat::McpServer
@@ -66,25 +67,24 @@
 - VGD::ClaudeChat::Builder
 - VGD::ClaudeChat
 - files.js
-- VGD::ClaudeChat::Chat
 - package.json
-- ReloadBox::UI::Toolbar
+- VGD::ClaudeChat::Rules
 - ClaudeChatSurveyTest
 - VGD::ClaudeChat::Takeoff
-- .multi?
+- VGD::ClaudeChat::Tab
 - VGD::ClaudeChat::WinProcess
 - VGD::ClaudeChat::Checkup
 - VGD
 - fake_hinh.rb
 - Sketchup
-- VGD::ClaudeChat::Skills
+- VGD::ClaudeChat::SaveWatcher
 - VGD::ClaudeChat::PinPanel
-- .scan
-- Sketchup::Camera
+- .last
 - Sketchup::Entities
 - VGD::ClaudeChat::PinOverlay
 - VGD::ClaudeChat::Dxf
 - VGD::ClaudeChat::PinDrawing
+- Sketchup::View
 - Sketchup::Bounds
 - VGD::ClaudeChat::AppWatcher
 - Sketchup::Face
@@ -92,8 +92,8 @@
 - Sketchup::Model
 - VGD::ClaudeChat::WinProcess
 - test_pins.rb
-- Geom::Transformation
-- survey.rb
+- .points
+- .box
 - VGD
 - VGD
 - VGD::ClaudeChat::Changes
@@ -120,22 +120,22 @@
 ## Import Cycles
 - None detected.
 
-## Communities (95 total, 43 thin omitted)
+## Communities (91 total, 39 thin omitted)
 
 ### Community 1 - "VGD::ClaudeChat::Setup"
 Cohesion: 0.25
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Setup
 
 ### Community 2 - "VGD::ClaudeChat::StandardsSync"
-Cohesion: 0.08
-Nodes (12): VGD, VGD::ClaudeChat, VGD::ClaudeChat::KeyBox, VGD, VGD::ClaudeChat, VGD::ClaudeChat::StandardsSync, VGD, VGD::ClaudeChat (+4 more)
+Cohesion: 0.10
+Nodes (9): VGD, VGD::ClaudeChat, VGD::ClaudeChat::StandardsSync, VGD, VGD::ClaudeChat, VGD::ClaudeChat::Standards, VGD::ClaudeChat::Standards::BadSet, VGD::ClaudeChat::Standards::Set (+1 more)
 
 ### Community 3 - "VGD::ClaudeChat::McpServer"
 Cohesion: 0.16
 Nodes (5): VGD, VGD::ClaudeChat, VGD::ClaudeChat::McpServer, VGD::ClaudeChat::McpServer::Client, VGD::ClaudeChat::McpServer::Waiting
 
 ### Community 4 - "VGD::ClaudeChat::Models"
-Cohesion: 0.18
+Cohesion: 0.24
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Models
 
 ### Community 5 - "VGD::ClaudeChat::Tools"
@@ -143,8 +143,8 @@ Cohesion: 0.07
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Tools
 
 ### Community 8 - "ReloadBox"
-Cohesion: 0.14
-Nodes (6): ReloadBox, ReloadBox::ClaudeChat, ReloadBox::Sketchup, ReloadBox::Sketchup::AppObserver, ReloadBox::Sketchup::Model, ReloadBox::Sketchup::ModelObserver
+Cohesion: 0.06
+Nodes (12): ReloadBox, ReloadBox::ClaudeChat, ReloadBox::Sketchup, ReloadBox::Sketchup::AppObserver, ReloadBox::Sketchup::Http, ReloadBox::Sketchup::Http::Request, ReloadBox::Sketchup::Model, ReloadBox::Sketchup::ModelObserver (+4 more)
 
 ### Community 9 - "VGD::ClaudeChat::Turn"
 Cohesion: 0.23
@@ -159,8 +159,8 @@ Cohesion: 0.10
 Nodes (12): { chromium }, failures, fs, PAGE, path, { pathToFileURL }, { chromium }, failures (+4 more)
 
 ### Community 15 - "VGD::ClaudeChat::Store"
-Cohesion: 0.06
-Nodes (14): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Attachments, VGD::ClaudeChat::Attachments::BadFile, VGD, VGD::ClaudeChat, VGD::ClaudeChat::Backup, VGD (+6 more)
+Cohesion: 0.05
+Nodes (13): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Attachments, VGD::ClaudeChat::Attachments::BadFile, VGD, VGD::ClaudeChat, VGD::ClaudeChat::Backup, VGD (+5 more)
 
 ### Community 16 - "VGD Claude Chat"
 Cohesion: 0.25
@@ -207,8 +207,12 @@ Cohesion: 0.20
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Consent
 
 ### Community 32 - "VGD::ClaudeChat::Pins"
-Cohesion: 0.14
+Cohesion: 0.10
 Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Pins, VGD::ClaudeChat::Pins::Spot
+
+### Community 34 - "VGD::ClaudeChat::PinTool"
+Cohesion: 0.15
+Nodes (3): Geom, Geom::BoundingBox, VGD::ClaudeChat::PinTool
 
 ### Community 35 - "Sketchup::Model"
 Cohesion: 0.06
@@ -219,7 +223,7 @@ Cohesion: 0.33
 Nodes (3): FakeAttributes, FakeModel::Box, FakeModel::Named
 
 ### Community 39 - "ClaudeChatStandardsTest"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (6): ClaudeChatStandardsTest, Sketchup, Sketchup::Http, Sketchup::Http::Request, Sketchup::Http::Response, UI
 
 ### Community 40 - "VGD::ClaudeChat::Voice"
@@ -231,7 +235,7 @@ Cohesion: 0.13
 Nodes (6): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Limits, VGD, VGD::ClaudeChat, VGD::ClaudeChat::Query
 
 ### Community 45 - "VGD::ClaudeChat::Engines"
-Cohesion: 0.33
+Cohesion: 0.20
 Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Engines, VGD::ClaudeChat::Engines::Request
 
 ### Community 46 - "VGD::ClaudeChat::Office"
@@ -240,11 +244,15 @@ Nodes (5): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Office, VGD::ClaudeChat::Offic
 
 ### Community 48 - "VGD::ClaudeChat::Solids"
 Cohesion: 0.13
-Nodes (5): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Solids, VGD::ClaudeChat::Solids::Overlap, VGD::ClaudeChat::Solids::Solid
+Nodes (6): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Solids, VGD::ClaudeChat::Solids::Overlap, VGD::ClaudeChat::Solids::Solid, VGD::ClaudeChat::Survey::Side
 
 ### Community 49 - "VGD::ClaudeChat::Builder"
 Cohesion: 0.17
 Nodes (5): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Builder, VGD::ClaudeChat::Builder::BadInput, VGD::ClaudeChat::Builder::Item
+
+### Community 50 - "VGD::ClaudeChat"
+Cohesion: 0.17
+Nodes (3): menu(), VGD, VGD::ClaudeChat
 
 ### Community 51 - "files.js"
 Cohesion: 0.11
@@ -254,16 +262,16 @@ Nodes (26): addFiles(), addImage(), answerWait(), base64(), drawPage(), ending()
 Cohesion: 0.12
 Nodes (15): noAwait, out, version, copy(), description, devDependencies, core-js@3.45.1, esbuild@0.28.2 (+7 more)
 
-### Community 56 - "ReloadBox::UI::Toolbar"
-Cohesion: 0.11
-Nodes (6): ReloadBox::UI, ReloadBox::UI::Command, ReloadBox::UI::Menu, ReloadBox::UI::Toolbar, menu(), VGD
+### Community 56 - "VGD::ClaudeChat::Rules"
+Cohesion: 0.19
+Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Rules, VGD::ClaudeChat::Rules::BadRule
 
 ### Community 59 - "VGD::ClaudeChat::Takeoff"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Takeoff, VGD::ClaudeChat::Takeoff::Line
 
-### Community 60 - ".multi?"
-Cohesion: 0.15
+### Community 60 - "VGD::ClaudeChat::Tab"
+Cohesion: 0.22
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Tab
 
 ### Community 61 - "VGD::ClaudeChat::WinProcess"
@@ -275,27 +283,23 @@ Cohesion: 0.13
 Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Checkup, VGD::ClaudeChat::Checkup::Finding
 
 ### Community 64 - "fake_hinh.rb"
-Cohesion: 0.25
-Nodes (4): Geom::Point3d, Geom::Vector3d, Numeric, Sketchup::Material
+Cohesion: 0.10
+Nodes (8): Geom, Geom::Point3d, Geom::Transformation, Geom::Vector3d, Numeric, Sketchup::Layer, Sketchup::Material, Sketchup::Vertex
 
 ### Community 65 - "Sketchup"
-Cohesion: 0.14
-Nodes (4): Sketchup::Instance, Sketchup::Layer, Sketchup::Marked, Sketchup::Page
+Cohesion: 0.17
+Nodes (3): Sketchup::Instance, Sketchup::Marked, Sketchup::Page
 
-### Community 66 - "VGD::ClaudeChat::Skills"
-Cohesion: 0.22
-Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Skills
-
-### Community 68 - ".scan"
-Cohesion: 0.14
-Nodes (4): VGD::ClaudeChat::Survey::Thing, VGD, VGD::ClaudeChat, VGD::ClaudeChat::TagKinds
+### Community 68 - ".last"
+Cohesion: 0.36
+Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::TagKinds
 
 ### Community 70 - "Sketchup::Entities"
-Cohesion: 0.14
-Nodes (7): Sketchup, Sketchup::Definitions, Sketchup::Entities, Sketchup::NamedList, Sketchup::Pages, Sketchup::Vertex, Sketchup::View
+Cohesion: 0.30
+Nodes (5): Sketchup, Sketchup::Definitions, Sketchup::Entities, Sketchup::NamedList, Sketchup::Pages
 
 ### Community 71 - "VGD::ClaudeChat::PinOverlay"
-Cohesion: 0.20
+Cohesion: 0.19
 Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::PinOverlay, VGD::ClaudeChat::PinView
 
 ### Community 72 - "VGD::ClaudeChat::Dxf"
@@ -307,19 +311,15 @@ Cohesion: 0.38
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::WinProcess
 
 ### Community 81 - "test_pins.rb"
-Cohesion: 0.15
-Nodes (5): Geom, Geom::BoundingBox, Geom::Point3d, Numeric, UI
+Cohesion: 0.13
+Nodes (5): Geom::Point3d, Geom::Vector3d, Numeric, Sketchup::Camera, UI
 
-### Community 82 - "Geom::Transformation"
-Cohesion: 0.20
-Nodes (3): Geom, Geom::Transformation, Sketchup::Definition
-
-### Community 83 - "survey.rb"
-Cohesion: 0.40
-Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Survey::Room, VGD::ClaudeChat::Survey::Side
+### Community 83 - ".box"
+Cohesion: 0.17
+Nodes (4): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Survey::Room, VGD::ClaudeChat::Survey::Thing
 
 ### Community 88 - "VGD::ClaudeChat::Changes"
-Cohesion: 0.25
+Cohesion: 0.29
 Nodes (3): VGD, VGD::ClaudeChat, VGD::ClaudeChat::Changes
 
 ### Community 89 - "Dựng hình nhiều món (tủ, nội thất, công trình)"
@@ -331,21 +331,21 @@ Cohesion: 0.40
 Nodes (4): Hatch mặt cắt (SketchUp 2027), Tag và scene, Vật liệu, hatch mặt cắt, tag và scene, Vật liệu và vân
 
 ## Knowledge Gaps
-- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **39 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `VGD::ClaudeChat::Chat` connect `VGD::ClaudeChat::Chat` to `.run_turn`, `ClaudeChatEnginesTest`, `VGD::ClaudeChat`, `.visible?`, `.push`, `.run_turn`, `.multi?`, `VGD`, `.push_state`, `VGD::ClaudeChat::Changes`?**
-  _High betweenness centrality (0.184) - this node is a cross-community bridge._
+- **Why does `VGD::ClaudeChat::Chat` connect `.run_turn` to `ClaudeChatEnginesTest`, `VGD::ClaudeChat::Store`, `VGD::ClaudeChat`, `VGD::ClaudeChat::Chat`, `.visible?`, `.push`, `.run_turn`, `VGD::ClaudeChat::Tab`, `VGD`, `VGD::ClaudeChat::Changes`?**
+  _High betweenness centrality (0.175) - this node is a cross-community bridge._
 - **Should `VGD::ClaudeChat::StandardsSync` be split into smaller, more focused modules?**
-  _Cohesion score 0.08490566037735849 - nodes in this community are weakly interconnected._
-- **Why does `VGD::ClaudeChat::Tools` connect `VGD::ClaudeChat::Tools` to `.run_turn`?**
-  _High betweenness centrality (0.184) - this node is a cross-community bridge._
+  _Cohesion score 0.10452961672473868 - nodes in this community are weakly interconnected._
+- **Why does `VGD::ClaudeChat::Tools` connect `VGD::ClaudeChat::Tools` to `.run_turn`, `VGD::ClaudeChat::Checkup`, `test_pins.rb`?**
+  _High betweenness centrality (0.159) - this node is a cross-community bridge._
 - **Should `VGD::ClaudeChat::Tools` be split into smaller, more focused modules?**
-  _Cohesion score 0.06621067031463748 - nodes in this community are weakly interconnected._
-- **Why does `VGD::ClaudeChat::Gate` connect `VGD::ClaudeChat::Gate` to `VGD::ClaudeChat::Tools`, `ClaudeChatToolsTest`, `VGD::ClaudeChat::Consent`, `.run_turn`?**
-  _High betweenness centrality (0.100) - this node is a cross-community bridge._
+  _Cohesion score 0.06905671466353218 - nodes in this community are weakly interconnected._
+- **Why does `VGD::ClaudeChat::Pins` connect `VGD::ClaudeChat::Pins` to `VGD::ClaudeChat::Tools`, `VGD::ClaudeChat::PinTool`, `VGD::ClaudeChat`, `VGD::ClaudeChat::Chat`, `test_pins.rb`, `.box`?**
+  _High betweenness centrality (0.108) - this node is a cross-community bridge._
 - **Should `VGD::ClaudeChat::Engines::Claude` be split into smaller, more focused modules?**
   _Cohesion score 0.09359605911330049 - nodes in this community are weakly interconnected._
 - **Should `VGD::ClaudeChat::Engines::OpenAI` be split into smaller, more focused modules?**
