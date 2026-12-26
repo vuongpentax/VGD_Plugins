@@ -18,18 +18,27 @@ module VGD
       # key: chỗ ghi dấu, để việc của Claude bên ngoài (outside.rb) không lẫn với lượt trong khung chat
       def initialize(key = KEY)
         @key = key
+        # Bot tự lùi lần sửa gần nhất: nhớ xuyên qua các lượt, tới khi đổi model
+        @own = OwnUndo.new { value }
         clear
       end
 
       # Đầu mỗi lượt chat
       def start(model)
-        clear
+        @own.reset(model) unless model.equal?(@own.model)
+        clear_turn
         @model = model
         @id = SecureRandom.hex(4)
         @before = value
       end
 
+      # Mở file khác, đóng tab: quên hết
       def clear
+        @own.reset(nil)
+        clear_turn
+      end
+
+      def clear_turn
         @model = @done = nil
         @marks = @pending = 0
         # Thứ tự thao tác từ khi bot bắt đầu sửa: :bot hoặc :other; phần vừa Undo nằm ở @back
@@ -45,11 +54,13 @@ module VGD
         @marks += 1
         @pending += 1
         @model.set_attribute(TABLE, @key, "#{@id}-#{@marks}")
+        @own.marked("#{@id}-#{@marks}")
       end
 
       # ---- SketchUp báo
 
       def committed
+        @own.committed
         return if @marks.zero?
 
         @back.clear
@@ -58,15 +69,37 @@ module VGD
       end
 
       def redone
+        @own.redone
         @trail << @back.pop if @back.any?
       end
 
       def undone
         @back << @trail.pop if @trail.any?
-        return unless running?
+        unless @done.nil?
+          @waiting = false
+          UI.start_timer(0, false) { step }
+        end
+        @own.undone
+      end
 
-        @waiting = false
-        UI.start_timer(0, false) { step }
+      # ---- bot tự lùi (own_undo.rb)
+
+      def begin_call(owner = nil)
+        @own.begin_call(owner) if @model
+      end
+
+      def why_not(owner = nil)
+        running? ? OwnUndo::STUCK : @own.why_not(owner)
+      end
+
+      # done nhận [lý do không xong hoặc nil, số bước đã lùi]
+      def step_back(owner = nil, &done)
+        return done.call(OwnUndo::STUCK, 0) if running?
+
+        @own.run(owner) do |problem, count|
+          settle
+          done.call(problem, count)
+        end
       end
 
       # ---- hỏi trạng thái
@@ -77,7 +110,7 @@ module VGD
       end
 
       def running?
-        !@done.nil?
+        !@done.nil? || @own.running?
       end
 
       def ready?
@@ -103,12 +136,23 @@ module VGD
 
       private
 
+      # Bot vừa tự lùi: tính lại xem lượt này còn mấy dấu. Lùi quá đầu lượt thì đầu lượt là chỗ đang đứng
+      def settle
+        kept = value.to_s[/\A#{@id}-(\d+)\z/, 1]
+        return @marks = kept.to_i if kept
+
+        @before = value
+        @marks = @pending = 0
+        @trail.clear
+        @back.clear
+      end
+
       def value
         @model.get_attribute(TABLE, @key) if @model&.valid?
       end
 
       def step
-        return unless running?
+        return if @done.nil?
         # Sketchup.undo lùi ở tab đang mở, nên đổi tab giữa chừng thì phải thôi
         return finish if value == @before || @count >= LIMIT || (Tab.multi? && !@model.equal?(Sketchup.active_model))
 
@@ -116,7 +160,7 @@ module VGD
         @count += 1
         turn = @count
         # SketchUp không báo lại là đã hết bước để lùi
-        UI.start_timer(WAIT, false) { finish if running? && @waiting && @count == turn }
+        UI.start_timer(WAIT, false) { finish if @done && @waiting && @count == turn }
         Sketchup.undo
       end
 

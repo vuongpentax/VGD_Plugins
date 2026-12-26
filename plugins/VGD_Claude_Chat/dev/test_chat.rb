@@ -90,6 +90,7 @@ module ClaudeChatChatTest
     two_windows
     leftovers
     undoing
+    own_undo
     manual_edits
     backups
     links
@@ -215,6 +216,77 @@ module ClaudeChatChatTest
     work(chat, 'sửa theo comment', -> { chat.instance_variable_get(:@tools).call('reply_pin', 'so' => 1, 'tra_loi' => 'Đã nâng') { |r| r } })
     dialog(chat).callbacks['undo_turn'].call(nil)
     check 'câu trả lời dưới comment cũng lùi theo, comment thì còn', C::Pins.current.all.map { |p| p['replies'] } == [[]], C::Pins.current.all
+  end
+
+  # "Đạt khi": bot làm sai thì lùi đúng phần của mình, phần người dùng sửa sau đó không mất
+  def self.own_undo
+    chat, model = chat_with_model('tu lui')
+    back = lambda do
+      chat.instance_variable_get(:@tools).call('undo_last', {}) { |r| @bad = r['isError'] && @said = r['content'][0]['text']; @good = r['content'][0]['text'] unless r['isError'] }
+      @bad ? @said : @good
+    end
+    work(chat, 'vẽ', back)
+    check 'chưa sửa gì thì nói chưa có gì để lùi', @bad && @said.include?('Chưa có lần sửa nào')
+    two = "#{format(ADD, 'C')}; #{format(ADD, 'D')}"
+    work(chat, 'vẽ', format(ADD, 'A'), format(ADD, 'B'), two, back)
+    check 'lùi đúng một lần gọi, dù lần đó có hai thao tác', names(model) == ['Có sẵn', 'A', 'B'] && @good.include?('2 bước'), [names(model), @said]
+    check 'nút hoàn tác cả lượt vẫn đúng phần còn lại', events(chat, 'undo').last['ready']
+    work(chat, 'sai rồi, lùi lại đi', back, back)
+    check 'lùi được cả lần sửa ở lượt trước, từng lần một', names(model) == ['Có sẵn'] && !@bad, [names(model), @said]
+    work(chat, 'lùi nữa', back)
+    check 'hết phần của mình thì dừng, không lố sang việc có sẵn', @bad && names(model) == ['Có sẵn']
+
+    work(chat, 'vẽ', format(ADD, 'X'))
+    model.add('Tay')
+    work(chat, 'lùi', back)
+    check 'người dùng sửa sau đó: từ chối, không mất gì', @bad && @said.include?('thao tác của người dùng') && names(model) == ['Có sẵn', 'X', 'Tay'], [@said, names(model)]
+    model.undo
+    work(chat, 'lùi', back)
+    check 'người dùng vừa tự bấm Ctrl+Z: không lùi chồng lên', @bad && @said.include?('vừa tự lùi') && names(model) == ['Có sẵn', 'X']
+    inside = "m = Sketchup.active_model; #{format(ADD, 'P')}; m.listener.call(:committed); #{format(ADD, 'Q')}"
+    work(chat, 'vẽ', inside, back)
+    check 'việc của plugin khác nằm giữa lần sửa: từ chối', @bad && names(model).last == 'Q', [@said, names(model)]
+
+    work(chat, 'vẽ', format(ADD, 'Y'))
+    heard = model.listener
+    model.listener = nil
+    model.add('Lén')
+    model.listener = heard
+    before = names(model)
+    work(chat, 'lùi', back)
+    check 'có thao tác mà SketchUp không báo: lùi trúng thì làm lại ngay, không mất phần đó', @bad && names(model) == before && @said.include?('không phải của mình'), [@said, names(model)]
+    work(chat, 'lùi', back)
+    check 'sau đó không thử lùi nữa', @bad && names(model) == before
+
+    work(chat, 'vẽ', format(ADD, 'Z'))
+    model.undo_works = false
+    UI.late = []
+    tools = chat.instance_variable_get(:@tools)
+    answer = nil
+    C::WinProcess.scripts = [[start] + [:wait] * 40 + [DONE]]
+    dialog(chat).callbacks['send'].call(nil, 'lùi', [])
+    tools.call('undo_last', {}) { |r| answer = r }
+    check 'SketchUp không lùi được thì chờ rồi báo thật', answer.nil? && UI.late.each(&:call) && answer['isError'] && answer['content'][0]['text'].include?('không báo'), answer
+    model.undo_works = true
+    50.times { UI.timer&.call }
+
+    work(chat, 'vẽ', format(ADD, 'M'), format(ADD, 'N'), back, format(ADD, 'O'))
+    UI.asked = []
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'bot tự lùi rồi làm lại: nút hoàn tác cả lượt vẫn lùi đủ, không lố', names(model) == before + ['Z'] && UI.asked.empty?, [names(model), UI.asked]
+    work(chat, 'vẽ', format(ADD, 'R'))
+    work(chat, 'lùi rồi vẽ', back, format(ADD, 'S'))
+    dialog(chat).callbacks['undo_turn'].call(nil)
+    check 'lùi sang phần lượt trước rồi vẽ tiếp: nút chỉ lùi phần vẽ mới', names(model) == before + ['Z'], names(model)
+
+    work(chat, 'vẽ', format(ADD, 'K'))
+    dialog(chat).callbacks['pick_mode'].call(nil, 'plan')
+    work(chat, 'lùi', back)
+    check 'cấp Plan thì không lùi', @bad && @said.include?('Plan') && names(model).last == 'K'
+    dialog(chat).callbacks['pick_mode'].call(nil, 'acceptEdits')
+    chat.switch_model(true, Sketchup.active_model = Sketchup::Model.new("#{@folder[0]}/khac.skp"))
+    work(chat, 'lùi', back)
+    check 'mở file khác thì quên, không lùi trong file mới', @bad && @said.include?('Chưa có')
   end
 
   def self.manual_edits

@@ -14,7 +14,7 @@ module VGD
       # Bao lâu xem lại một lần tab nào đang mở. SketchUp có báo khi đổi tab, nhưng tài liệu không hứa là luôn báo
       WATCH = 0.5
       TOOL_NAMES = {
-        'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
+        'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'undo_last' => 'Đang hoàn tác phần vừa làm', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
         'user_image' => 'Đang xem ảnh', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
@@ -554,6 +554,7 @@ module VGD
         @tools ||= Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
         @tools.gate = @gate
         @tools.mark = -> { @work.undo.mark }
+        @tools.own_undo = @work.undo
         @tools.when_here = ->(&run) { when_here(&run) }
         @tools.before_change = -> { back_up }
         @tools.skills = !@engine.own_skills?

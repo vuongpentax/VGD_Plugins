@@ -13,7 +13,7 @@ module VGD
       FULL_ITEMS = 80
       # Bề rộng ảnh khung nhìn (px): mặc định nhỏ cho đỡ token, cần nét thì xin thêm
       SHOT_WIDTH = 800
-      SHOT_RANGE = (200..1400).freeze
+      SHOT_RANGE = (200..1600).freeze
       # Giới hạn khi tìm món nằm trong nhóm, để model nặng không làm SketchUp đứng lâu
       SCAN_LIMIT = 200_000
       IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.gif' => 'image/gif', '.webp' => 'image/webp' }.freeze
@@ -28,10 +28,12 @@ module VGD
       # when_here: chạy khối khi đúng tab SketchUp của lượt này đang mở; khối nhận nil, hoặc lý do không làm được
       # on_rule: gọi khi bộ quy tắc vừa đổi, kèm lời ghi vào khung chat. skills: có đưa công cụ đọc kỹ năng không
       # draw_page: nhờ khung chat vẽ một trang PDF thành ảnh (tệp, trang, rộng, vùng), khối nhận ảnh JPEG hoặc nil kèm lý do
+      # own_undo: nơi nhớ các lần sửa của bot, để tự hoàn tác (turn_undo.rb). owner: phiên nào đang gọi
+      attr_writer :own_undo, :owner
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
 
       # Các công cụ đụng tới model
-      ON_MODEL = %w[run_ruby build modify measure takeoff checkup make_scenes model_info screenshot read_pins reply_pin].freeze
+      ON_MODEL = %w[run_ruby build modify measure takeoff checkup make_scenes undo_last model_info screenshot read_pins reply_pin].freeze
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -110,10 +112,14 @@ module VGD
                               'phong: chỉ các phòng này. cat_cao: cao độ cắt mặt bằng mm. lam_lai: bỏ scene cùng tên công cụ này tạo lần trước, chỉ khi người dùng nhờ làm lại.',
                { 'kieu' => { 'type' => 'array', 'items' => { 'type' => 'string', 'enum' => Scenes::KINDS } }, 'phong' => { 'type' => 'array', 'items' => { 'type' => 'string' } },
                  'cat_cao' => { 'type' => 'number' }, 'lam_lai' => { 'type' => 'boolean' }, 'loai' => { 'type' => 'array', 'items' => { 'type' => 'object', 'properties' => { 'tag' => { 'type' => 'string' }, 'la' => { 'type' => 'string', 'enum' => TagKinds::LABELS.keys } }, 'required' => %w[tag la] } } }, ['kieu']),
+          tool('undo_last', 'Hoàn tác lần sửa model gần nhất do chính mình làm (một lần gọi công cụ), khi vừa làm sai. Gọi tiếp thì lùi thêm lần trước đó. ' \
+                            'Có thao tác của người dùng hoặc plugin khác xen vào thì từ chối, khi đó đừng tự lùi bằng cách khác.',
+               { 'ly_do' => { 'type' => 'string' } }, []),
           tool('screenshot', "Ảnh khung nhìn hiện tại của SketchUp để kiểm tra kết quả, rộng #{SHOT_WIDTH} px. " \
                              "Cần đọc chữ hoặc soi chi tiết thì đặt rong tới #{SHOT_RANGE.max}. " \
-                             'comment: chụp từ góc nhìn lúc người dùng đặt comment số đó.',
-               { 'rong' => { 'type' => 'integer' }, 'comment' => { 'type' => 'integer' } }, []),
+                             'scene: chụp scene tên đó. mon: id các món cần phóng vừa khung. goc: góc chuẩn. comment: góc nhìn lúc đặt comment số đó. Chụp xong màn hình người dùng trở lại như cũ.',
+               { 'rong' => { 'type' => 'integer' }, 'scene' => { 'type' => 'string' }, 'mon' => { 'type' => 'array', 'items' => { 'type' => 'string' } },
+                 'goc' => { 'type' => 'string', 'enum' => Shot::VIEWS.keys }, 'comment' => { 'type' => 'integer' } }, []),
           tool('read_pins', 'Đọc các comment người dùng ghim trên model: nội dung, món, vị trí (mm). Mặc định là mọi comment chưa xong. ' \
                             'so: chỉ comment số đó. tat_ca: cả comment đã xong.',
                { 'so' => { 'type' => 'integer' }, 'tat_ca' => { 'type' => 'boolean' } }, []),
@@ -205,7 +211,8 @@ module VGD
         when 'takeoff' then done.call(on_survey(args) { |survey| takeoff_report(survey, args) })
         when 'checkup' then done.call(on_survey(args) { |survey| checkup_report(survey, args) })
         when 'make_scenes' then make_scenes(args, &done)
-        when 'screenshot' then done.call(screenshot(args['rong'], args['comment']))
+        when 'undo_last' then undo_last(&done)
+        when 'screenshot' then done.call(screenshot(args))
         when 'read_pins' then read_pins(args['so'], args['tat_ca'] == true, &done)
         when 'reply_pin' then done.call(reply_pin(args['so'], args['tra_loi'].to_s))
         when 'guide' then done.call(guide(args['chu_de'].to_s))
@@ -300,6 +307,31 @@ module VGD
         text(text_page(start))
       end
 
+      # Trước mỗi lần sửa model: sao lưu, và mở một lần sửa mới để sau này lùi được đúng lần đó
+      def begin_change
+        @before_change&.call
+        @own_undo&.begin_call(@owner)
+      end
+
+      def undo_last(&done)
+        verdict = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')).draw
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+
+        problem = @own_undo ? @own_undo.why_not(@owner) : OwnUndo::NOTHING
+        return done.call(text(problem, true)) if problem
+        return step_back(&done) if verdict.answer == :run
+
+        @ask.call(verdict.kinds, [], 'Bot tự hoàn tác lần sửa gần nhất của nó. Phần người dùng làm không bị đụng tới.') do |allowed|
+          allowed ? here(done) { |reply| step_back(&reply) } : done.call(text(REFUSED, true))
+        end
+      end
+
+      def step_back(&done)
+        @own_undo.step_back(@owner) do |problem, count|
+          done.call(problem ? text("#{problem}#{" Đã lùi #{count} bước." if count.positive?}", true) : text("Đã hoàn tác lần sửa gần nhất của mình (#{count} bước). Lấy lại số đo mới trong model trước khi sửa tiếp."))
+        end
+      end
+
       def paths(value)
         Array(value).map(&:to_s).reject(&:empty?)
       end
@@ -313,7 +345,7 @@ module VGD
           fresh = again && ((verdict.kinds & [Risk::WRITE, Risk::SAVE]).any? ? :inside : :none)
           permit = Permit.new(gate, code: code, deletes: verdict.deletes || deletes, writes: verdict.writes || writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions',
                                     plugins: approved ? verdict.kinds & [Risk::PLUGIN, Risk::CLOSE] : [], fresh: fresh || (approved ? :any : :none))
-          @before_change&.call unless kinds.empty? && Risk.reads_only?(code)
+          begin_change unless kinds.empty? && Risk.reads_only?(code)
           said, failed = RubyRunner.run(code, permit, wrap: kinds.empty? && Risk.needs_wrapping?(code)) { @mark&.call }
           reply.call(paged(Pins.current ? Pins.current.hide_strange(said) : said, failed))
         end
@@ -580,7 +612,7 @@ module VGD
         parent = inside.empty? ? nil : place_of(inside)
         return text("Không có nhóm nào id #{inside}. Chưa dựng gì.", true) if parent.nil? && !inside.empty?
 
-        @before_change&.call
+        begin_change
         builder = Builder.new(model)
         builder.run(title, items, parent ? parent.last.definition.entities : model.entities, args['nhom'].to_s.strip) { @mark&.call }
         copies = parent ? parent.last.definition.instances.size : 1
@@ -626,7 +658,7 @@ module VGD
 
       def run_modify(steps, copies)
         model = Sketchup.active_model
-        @before_change&.call
+        begin_change
         editor = Editor.new(model, Pins.current, copies)
         editor.run("Sửa món: #{steps.map { |s| STEP_NAMES[s[:way]].downcase }.uniq.join(', ')}"[0, 60], steps) { @mark&.call }
         solids = Solids.new(model, Pins.current)
@@ -960,7 +992,7 @@ module VGD
       end
 
       def run_scenes(scenes, kinds, rooms, height, again)
-        @before_change&.call
+        begin_change
         scenes.run(kinds, rooms, height, again) { @mark&.call }
         ["Đã tạo #{scenes.made.size} scene: #{scenes.made.join(', ')}.", ("Đã bỏ #{scenes.removed} scene cũ do công cụ này tạo lần trước." if scenes.removed.positive?), *scenes.notes,
          ('Mặt đứng A nhìn về phía +Y (hoặc gần nhất nếu phòng xoay chéo), B, C, D quay tiếp theo chiều kim đồng hồ.' if kinds.include?('mat_dung')),
@@ -1023,41 +1055,42 @@ module VGD
         return text('Comment này của người khác, người dùng chưa cho làm theo.', true) unless pins.allowed?(pin)
         return text('Chưa có câu trả lời.', true) if message.strip.empty?
 
+        @own_undo&.begin_call(@owner)
         pins.reply(pin, message) { @mark&.call }
         text("Đã trả lời dưới comment #{number}. Người dùng tự đánh dấu xong.")
       end
 
-      def screenshot(wanted, comment)
+      # Chụp xong thì góc nhìn, scene, tag của người dùng trở lại như cũ (shot.rb)
+      def screenshot(args)
         view = Sketchup.active_model&.active_view
         return text('Chưa mở model nào', true) unless view
 
+        comment = args['comment']
         pin = comment && Pins.current.number(comment.to_i)
         return text("Không có góc nhìn của comment số #{comment}.", true) if comment && !(pin && pin['camera'])
-        # Góc 2 điểm tụ, Match Photo: API không cho dựng lại, đổi đi là người dùng mất góc đó
-        return text('Người dùng đang nhìn ở góc 2 điểm tụ nên không đổi góc được. Chụp góc hiện tại (bỏ comment).', true) if pin && view.camera.is_2d?
+
+        scene = args['scene'].to_s.strip
+        look = args['goc'].to_s
+        return text("goc là một trong #{Shot::VIEWS.keys.join(', ')}.", true) unless look.empty? || Shot::VIEWS.key?(look)
+
+        items = paths(args['mon'])
+        # Đang mở sửa một nhóm thì toạ độ các món đổi, và mở scene khác có thể làm người dùng văng ra khỏi nhóm
+        return text(open_group_note, true) if (items.any? || !scene.empty? || !look.empty?) && open_group_note
 
         file = File.join(Store.run_dir, 'view.jpg')
-        wanted = wanted.nil? ? SHOT_WIDTH : wanted.to_i.clamp(SHOT_RANGE.min, SHOT_RANGE.max)
-        width = [view.vpwidth, wanted].min
-        look_from(view, pin) do
-          view.write_image(filename: file, width: width, height: (width * view.vpheight / view.vpwidth.to_f).round,
-                           antialias: true, compression: 0.85)
+        Shot.new(Sketchup.active_model, Pins.current).take(scene: scene.empty? ? nil : scene, items: items, look: look.empty? ? nil : look, camera: pin && Pins.camera_from(pin['camera'])) do
+          write_shot(view, file, args['rong'])
         end
         image(file, 'image/jpeg')
+      rescue Shot::BadInput => e
+        text(e.message, true)
       end
 
-      # Ghim không che hình bot chụp. Chụp từ góc của một ghim thì chụp xong trả lại góc người dùng đang nhìn
-      def look_from(view, pin, &shoot)
-        return PinView.without_pins(&shoot) unless pin
-
-        before = view.camera
-        kept = Sketchup::Camera.new(before.eye, before.target, before.up, before.perspective?)
-        kept.aspect_ratio = before.aspect_ratio
-        before.perspective? ? kept.fov = before.fov : kept.height = before.height
-        view.camera = Pins.camera_from(pin['camera'])
-        PinView.without_pins(&shoot)
-      ensure
-        view.camera = kept if kept
+      # Ảnh rộng hơn khung nhìn cũng được: SketchUp vẽ lại theo cỡ ảnh. Khi đó phóng nét, chữ cho cân với hình
+      def write_shot(view, file, wanted)
+        width = wanted.nil? ? SHOT_WIDTH : wanted.to_i.clamp(SHOT_RANGE.min, SHOT_RANGE.max)
+        view.write_image(filename: file, width: width, height: (width * view.vpheight / view.vpwidth.to_f).round,
+                         antialias: true, compression: 0.85, scale_factor: [width / view.vpwidth.to_f, 1.0].max)
       end
 
       def image(file, type)

@@ -195,6 +195,7 @@ module ClaudeChatOutsideTest
       undoing
       tabs
       windows
+      by_name
       new_key
       standards
       other_programs
@@ -208,7 +209,7 @@ module ClaudeChatOutsideTest
 
     def off_at_first
       outside.start
-      check 'tắt sẵn: không mở cổng, không chạy nhịp nào', outside.where == 'off' && UI.timer.nil? && settings.empty?
+      check 'tắt sẵn: không mở cổng, không chạy nhịp, chỉ lâu lâu xem cài đặt', outside.where == 'off' && outside.instance_variable_get(:@timer).nil? && outside.instance_variable_get(:@inside).nil? && settings.empty?
       check 'chưa bật thì chưa có khoá', outside.key.empty?
       outside.turn_on
       check 'bật thì nghe trong máy, khoá đủ dài', outside.where == 'here' && settings['key'] =~ /\A\h{64}\z/ && C::Outside::PORTS.cover?(settings['port'])
@@ -255,7 +256,7 @@ module ClaudeChatOutsideTest
       C::Rules.add('Ván mặc định 18 mm')
       said, bad, all = tool('model_info')
       check 'xem model thì được, kèm quy chuẩn và quy tắc của người dùng', !bad && said.include?('tu.skp') && all.last['text'].include?(C::Standards.common) && all.last['text'].include?('Ván mặc định 18 mm')
-      check 'lần sau không gửi lại', tool('model_info')[2].size == 1
+      check 'kết quả nào đụng tới model cũng ghi tên file đang nối, hướng dẫn thì lần sau không gửi lại', tool('model_info')[2].map { |part| part['text'] }.drop(1) == ['Cửa sổ SketchUp đang nối: tu.skp']
       C::Rules.add('Gọi tôi là anh')
       check 'quy tắc vừa đổi thì gửi bản mới', tool('model_info')[2].last['text'].include?('Gọi tôi là anh')
       check 'chương trình khác nối vào thì có phiên riêng, cũng phải xem model trước', tool('run_ruby', { 'code' => '1' }, session: 'phien2')[1]
@@ -498,6 +499,18 @@ module ClaudeChatOutsideTest
       outside.undo
       tick(3)
       check 'đồng ý thì lùi', names == ['Có sẵn']
+      # "Đạt khi" của việc tự hoàn tác, cho Claude bên ngoài
+      tool('run_ruby', 'code' => format(ADD, 'X'))
+      tool('run_ruby', 'code' => format(ADD, 'Y'))
+      _, bad, = tool('undo_last')
+      check 'Claude bên ngoài tự lùi đúng lần sửa cuối', !bad && names == ['Có sẵn', 'X'], names
+      said, bad, = tool('undo_last', {}, session: 'phien2').then { |_| tool('model_info', {}, session: 'phien2') && tool('undo_last', {}, session: 'phien2') }
+      check 'phiên khác không lùi được việc của phiên này', bad && names == ['Có sẵn', 'X'], said
+      m.add('Tay sau')
+      said, bad, = tool('undo_last')
+      check 'người dùng sửa sau đó thì từ chối, không mất gì', bad && said.include?('người dùng') && names == ['Có sẵn', 'X', 'Tay sau'], said
+      m.undo
+      m.undo
       check 'nút hoàn tác của khung chat không nhận việc của bên ngoài là của mình', !C.current_chat.instance_variable_get(:@tab).undo.ready?
     end
 
@@ -562,6 +575,127 @@ module ClaudeChatOutsideTest
       end
       outside.turn_on
       check 'bật lại thì khoá và cổng như cũ, khỏi nối lại từ đầu', outside.where == 'here' && finish(ask('ping')).status == 200
+    end
+
+    # Cửa sổ thứ hai thật sự, chạy bằng tiến trình khác
+    class Second
+      attr_reader :pid
+
+      def initialize(path)
+        @in, @out, @thread = Open3.popen2({ 'LOCALAPPDATA' => ENV['LOCALAPPDATA'], 'USERPROFILE' => ENV['USERPROFILE'] }, RbConfig.ruby, File.join(__dir__, 'cua_so_gia.rb'), path)
+        [@in, @out].each { |io| io.set_encoding('UTF-8') }
+        @lines = Queue.new
+        Thread.new { @out.each_line { |line| @lines << line } }
+        @pid = read
+      end
+
+      def ask(order, value = nil)
+        @in.puts(JSON.generate([order, value]))
+        read
+      end
+
+      def kill
+        Process.kill(:KILL, @pid)
+        @thread.join
+      end
+
+      private
+
+      def read
+        Timeout.timeout(20) { JSON.parse("[#{@lines.pop}]")[0] }
+      end
+    end
+
+    # "Đạt khi": mở hai file, Claude làm đúng file được gọi tên, không sửa nhầm file kia
+    def by_name
+      before = Sketchup.active_model
+      m = Sketchup.active_model = model("#{@folder}/Phòng khách.skp")
+      level('acceptEdits')
+      tool('model_info')
+      check 'một cửa sổ thì khỏi chọn', tool('run_ruby', 'code' => format(ADD, 'Một'))[1] == false && names == ['Một']
+      other = Second.new("#{@folder}/Bếp.skp")
+      check 'cửa sổ thứ hai mở sau tự vào, không giành đường nối', other.ask('where') == 'elsewhere' && outside.where == 'here'
+      check 'đang làm dở ở file đã xem thì làm tiếp được', tool('run_ruby', 'code' => format(ADD, 'Hai'))[1] == false && names == %w[Một Hai]
+      fresh = { session: 'hai file' }
+      said, bad, = tool('model_info', {}, fresh)
+      check 'mở hai file mà chưa chọn: chưa xem gì, đưa danh sách', bad && said.include?('Phòng khách.skp') && said.include?('Bếp.skp') && said.include?('windows'), said
+      check 'chưa chọn thì không sửa được file nào', tool('run_ruby', { 'code' => format(ADD, 'Nhầm') }, fresh)[1] && names == %w[Một Hai] && other.ask('names') == []
+      check 'tên không khớp hẳn thì không đoán', tool('windows', { 'chon' => 'bế' }, fresh).then { |s, b,| b && s.include?('Không có cửa sổ nào') }
+      said, bad, = tool('windows', { 'chon' => "be\u0302\u0301p" }, fresh)
+      check 'chọn bằng tên file, chữ hoa chữ thường hay kiểu ghép dấu nào cũng được', !bad && said.include?('Bếp.skp'), said
+      check 'chọn xong vẫn phải xem model trước', tool('run_ruby', { 'code' => format(ADD, 'Vội') }, fresh)[1] && other.ask('names') == []
+      said, bad, all = tool('model_info', {}, fresh)
+      check 'xem đúng file đã chọn, ghi rõ tên file', !bad && said.include?('Bếp.skp') && all.any? { |part| part['text'] == 'Cửa sổ SketchUp đang nối: Bếp.skp' } && all.size == 2, all
+      _, bad, all = tool('run_ruby', { 'code' => format(ADD, 'Tủ bếp') }, fresh)
+      check 'sửa đúng file được gọi tên, không sửa nhầm file kia', !bad && other.ask('names') == ['Tủ bếp'] && names == %w[Một Hai] && all.last['text'].include?('Bếp.skp'), [all, names]
+      check 'phiên khác cùng lúc vẫn làm ở file của phiên đó', tool('run_ruby', 'code' => format(ADD, 'Ba'))[2].last['text'].include?('Phòng khách.skp') && names == %w[Một Hai Ba] && other.ask('names') == ['Tủ bếp']
+      check 'hoàn tác và nhật ký nằm ở cửa sổ đã làm', other.ask('undo_ready') && other.ask('recent') >= 2
+      tool('undo_last', {}, fresh)
+      check 'lùi việc vừa làm cũng ở đúng cửa sổ', other.ask('names') == [] && names == %w[Một Hai Ba]
+
+      level('default')
+      sleep(C::Outside::LOOK + 0.3)
+      tool('model_info', {}, fresh)
+      sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'Hỏi') }, fresh))
+      Timeout.timeout(10) { wait(sent) until other.ask('asks').any? }
+      check 'việc cần phép thì hỏi ở đúng cửa sổ có file đó', other.ask('asks') == ['Bếp.skp'] && outside.value['asks'].empty? && !sent.done?
+      other.ask('press', true)
+      check 'bấm cho phép ở đó thì làm và trả lời', read(finish(sent))[1] == false && other.ask('names') == ['Hỏi']
+      sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'Bỏ') }, fresh))
+      Timeout.timeout(10) { wait(sent) until other.ask('asks').any? }
+      sent.socket.close
+      Timeout.timeout(20) { tick && sleep(0.01) until other.ask('asks').empty? }
+      check 'Claude thôi chờ thì câu hỏi ở cửa sổ kia cũng biến mất', other.ask('names') == ['Hỏi']
+      level('acceptEdits')
+      sleep(C::Outside::LOOK + 0.3)
+      tool('model_info', {}, fresh)
+
+      other.ask('open', "#{@folder}/Khác.skp")
+      said, bad, = tool('run_ruby', { 'code' => format(ADD, 'Nhầm') }, fresh)
+      check 'cửa sổ đã chọn vừa mở file khác: không sửa, bảo chọn lại', bad && said.include?('Khác.skp') && said.include?('Bếp.skp') && other.ask('names') == [], said
+      check 'xem model cũng không được cho tới khi chọn lại', tool('model_info', {}, fresh)[1]
+      tool('windows', { 'chon' => other.pid.to_s }, fresh)
+      sleep(C::Outside::LOOK + 0.3)
+      tool('windows', { 'chon' => other.pid.to_s }, fresh)
+      check 'chọn bằng số cửa sổ', tool('model_info', {}, fresh)[0].include?('Khác.skp')
+
+      twin = Second.new("#{@folder}/con/Phòng khách.skp")
+      said, bad, = tool('windows', { 'chon' => 'Phòng khách.skp' }, fresh)
+      check 'hai file trùng tên: không đoán, cho chọn bằng số hoặc đường dẫn', bad && said.include?(twin.pid.to_s) && said.include?(Process.pid.to_s)
+      check 'chọn bằng đường dẫn', tool('windows', { 'chon' => "#{@folder}/con/Phòng khách.skp".tr('/', '\\') }, fresh)[1] == false && tool('model_info', {}, fresh)[0].include?('/con/')
+
+      twin.ask('freeze', true)
+      sent = wait(start_tool('model_info', {}, fresh))
+      check 'cửa sổ kia đang bận thì cửa sổ này vẫn chạy', !sent.done? && tool('run_ruby', 'code' => '1')[1] == false
+      twin.kill
+      said, bad, = read(finish(sent))
+      check 'cửa sổ kia tắt ngang thì nói thật là chưa biết làm tới đâu', bad && said.include?('chưa biết'), said
+      said, bad, = tool('run_ruby', { 'code' => format(ADD, 'Nhầm') }, fresh)
+      check 'sau đó không tự rơi về file khác', bad && said.include?('đã đóng') && names == %w[Một Hai Ba] && other.ask('names') == [], said
+      check 'tệp ghi cửa sổ được dọn, không có khoá', !File.exist?(File.join(C::Store.root, 'cua_so', "#{twin.pid}.json"))
+
+      tool('windows', { 'chon' => 'Phòng khách.skp' }, fresh)
+      m.path = "#{@folder}/Đổi tên.skp"
+      check 'chọn cửa sổ này rồi mà file đổi thì cũng bảo chọn lại', tool('model_info', {}, fresh).then { |s, b,| b && s.include?('Đổi tên.skp') }
+      port = JSON.parse(File.read(File.join(C::Store.root, 'cua_so', "#{other.pid}.json"), encoding: 'UTF-8'))['port']
+      body = { 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => { 'name' => 'model_info', 'arguments' => {} } }
+      stranger = ->(key, more = {}) { Ask.new(port, body, key: key, headers: more).tap { |a| Timeout.timeout(10) { sleep(0.005) until a.done? } }.status }
+      right = C::Windows.key(settings['key'], other.pid, port)
+      check 'cổng của cửa sổ kia không nhận người lạ, kể cả trang web', stranger.call('bậy') == 401 && stranger.call(settings['key']) == 401 && stranger.call(right, 'Origin' => 'https://x.vn') == 403
+
+      other.ask('quit')
+      check 'đóng SketchUp thì gỡ tên khỏi danh sách', tool('windows', {}, fresh)[0].include?('Đang mở 1 cửa sổ')
+      late = nil
+      outside.turn_off
+      late = Second.new("#{@folder}/Sau.skp")
+      off = late.ask('where')
+      outside.turn_on
+      sleep(0.1)
+      late.ask('where') == 'elsewhere' || Timeout.timeout(5) { sleep(0.05) until late.ask('where') == 'elsewhere' }
+      check 'mở lúc đang tắt, bật ở cửa sổ khác thì cũng tự vào', off == 'off' && tool('windows')[0].include?('Sau.skp')
+      late.ask('quit')
+      Sketchup.active_model = before
+      tool('model_info')
     end
 
     def new_key

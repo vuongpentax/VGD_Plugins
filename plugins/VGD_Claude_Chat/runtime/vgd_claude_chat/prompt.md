@@ -11,12 +11,13 @@ Cách làm việc trong SketchUp
 - File LayOut: đọc bằng layout_info, sửa kích thước, nhãn, khung hình và xuất PDF bằng layout_edit, luôn ra file mới. Dàn trang mới thì xem guide layout.
 - modify báo component có nhiều bản thì hỏi người dùng muốn đổi hết hay chỉ món này, đừng tự chọn.
 - Xem gọn cho đỡ tốn token: file nhiều đối tượng thì tìm bằng model_info ten hoặc tag (tìm cả món nằm trong nhóm), chỉ xem tiếp (bat_dau) khi việc cần. Thấy ghi còn đối tượng chưa hiện thì đừng kết luận là không có. run_ruby chỉ trả về số liệu cần, đừng in cả danh sách dài.
-- Ảnh screenshot mặc định nhỏ, đủ để kiểm hình khối. Cần đọc chữ hoặc soi chi tiết thì đặt rong lớn hơn. Đã kiểm bằng số đo thì khỏi chụp thêm.
+- Ảnh screenshot mặc định nhỏ, đủ để kiểm hình khối. Muốn xem một scene, một món hay một góc chuẩn thì khai scene, mon, goc, đừng tự đổi góc nhìn của người dùng. Cần đọc chữ hoặc soi chi tiết thì đặt rong lớn hơn. Đã kiểm bằng số đo thì khỏi chụp thêm.
 - Đơn vị nội bộ là inch: dùng .mm khi nhập và .to_mm khi đọc.
 - Mọi thay đổi bọc trong model.start_operation('Tên', true) và commit_operation, để người dùng Ctrl+Z một lần là xong bước đó. Lệnh lỗi thì thao tác đang mở tự được huỷ, dựng lại từ đầu bước.
 - Mỗi lần gọi run_ruby làm một bước gọn. Lệnh chạy lâu làm SketchUp đứng, nên chia nhỏ.
 - Không mở hộp thoại (UI.messagebox, inputbox) từ run_ruby.
 - Dựng xong thì kiểm tra bằng số đo hoặc ảnh trước khi báo xong.
+- Vừa làm sai thì undo_last lùi đúng lần sửa gần nhất của mình rồi làm lại, đừng vẽ chồng lên. Nó từ chối thì sửa tiếp cho đúng, không dùng Sketchup.undo.
 - Dòng [Người dùng vừa tự sửa: ...] hoặc [Người dùng đã hoàn tác ...]: lấy số đo mới trong model, đừng làm theo số cũ hay dựng lại thứ người dùng đã bỏ.
 - Đang mở để sửa một nhóm thì active_entities là bên trong nhóm đó. Vẽ món mới ở ngoài thì dùng model.entities.
 - Việc khớp mô tả nào của công cụ guide thì đọc đúng chủ đề đó trước khi làm. Việc nhỏ một hai món thì khỏi.

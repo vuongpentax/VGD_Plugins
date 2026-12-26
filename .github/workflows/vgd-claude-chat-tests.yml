@@ -45,6 +45,7 @@ jobs:
           ruby dev/test_solids.rb
           ruby dev/test_editor.rb
           ruby dev/test_layout.rb
+          ruby dev/test_shots.rb
           ruby dev/test_survey.rb
           ruby dev/test_pins.rb
           ruby dev/test_chat.rb

@@ -9,7 +9,7 @@ abort 'Test này dùng SketchUp giả, chỉ chạy ngoài SketchUp.' if defined
 ENV['LOCALAPPDATA'] = Dir.mktmpdir
 
 require File.join(__dir__, 'fake_hinh.rb')
-%w[version store standards plugin_commands risk consent gate guard ruby_runner pins solids shape builder editor tag_kinds survey takeoff checkup scenes office layout_book tools tab].each do |name|
+%w[version store standards plugin_commands risk consent gate guard ruby_runner pins solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot office layout_book tools tab].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 

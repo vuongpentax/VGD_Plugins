@@ -34,7 +34,7 @@ module VGD
 
       # height: cao độ cắt mặt bằng tính từ sàn (mm). again: bỏ scene cùng tên do công cụ này tạo lần trước rồi làm lại
       def run(kinds, rooms, height, again)
-        before = snapshot
+        before = ViewState.new(@model)
         @model.start_operation('Tạo scene', true)
         begin
           drop_old(plan(kinds, rooms)) if again
@@ -47,7 +47,7 @@ module VGD
             perspective(room) if kinds.include?('phoi_canh')
           end
         ensure
-          restore(before)
+          before.restore
         end
         yield if block_given?
         @model.commit_operation
@@ -227,46 +227,6 @@ module VGD
 
       def signature(camera)
         [camera.eye, camera.target].flat_map { |p| p.to_a.map { |v| v.to_f.round(1) } }.join(',')
-      end
-
-      # ---- trạng thái của người dùng
-
-      def snapshot
-        view = @model.active_view
-        options = page_options
-        { camera: copy(view.camera), tags: @model.layers.map { |l| [l, l.visible?] }, section: @model.entities.active_section_plane, page: @model.pages.selected_page,
-          render: @model.rendering_options.map { |k, v| [k, v] }, hidden: hidden, move: options && options['ShowTransition'] }
-      end
-
-      def page_options
-        @model.options['PageOptions']
-      end
-
-      # Nhóm nào đang ẩn; mở lại scene cũ có thể làm đổi
-      def hidden
-        ([@model.entities] + @model.definitions.reject(&:image?).map(&:entities)).flat_map { |list| list.select { |e| e.respond_to?(:definition) } }.map { |e| [e, e.hidden?] }
-      end
-
-      def restore(before)
-        options = page_options
-        options['ShowTransition'] = false if options
-        pages = @model.pages
-        # Mở lại scene cũ làm đổi góc nhìn, tag, kiểu hiển thị, nên phải làm trước rồi mới trả các phần kia
-        pages.selected_page = before[:page] if before[:page] && !before[:page].equal?(pages.selected_page)
-        before[:render].each { |key, value| @model.rendering_options[key] = value if @model.rendering_options[key] != value }
-        before[:hidden].each { |entity, was| entity.hidden = was if entity.valid? && entity.hidden? != was }
-        before[:tags].each { |tag, was| tag.visible = was if tag.valid? && tag.visible? != was }
-        section = before[:section]
-        @model.entities.active_section_plane = section && section.valid? ? section : nil
-        @model.active_view.camera = before[:camera]
-        options['ShowTransition'] = before[:move] if options
-      end
-
-      def copy(camera)
-        same = Sketchup::Camera.new(camera.eye, camera.target, camera.up, camera.perspective?)
-        same.aspect_ratio = camera.aspect_ratio unless camera.aspect_ratio.zero?
-        camera.perspective? ? same.fov = camera.fov : same.height = camera.height
-        same
       end
     end
   end

@@ -84,7 +84,7 @@ module Sketchup
   end
 end
 
-%w[store standards rules skills office dxf attachments plugin_commands risk consent gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup scenes layout_book tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+%w[store standards rules skills office dxf attachments plugin_commands risk consent gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot layout_book tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatToolsTest
   T = VGD::ClaudeChat::Tools
@@ -276,7 +276,7 @@ module ClaudeChatToolsTest
     images = { 'anh_1.png' => 'image/png', 'anh_2.jpg' => 'image/jpeg', 'anh_3.webp' => 'image/webp' }
     images.each_key { |name| File.binwrite(File.join(VGD::ClaudeChat::Store.run_dir, name), 'x') }
     check 'ảnh dán vào được ghi đúng loại', images.all? { |name, type| call('user_image', 'name' => name)['content'][0]['mimeType'] == type }
-    check 'ảnh mặc định 800, xin nét hơn tới 1400', Sketchup.active_model.active_view.shots == [[800, 450], [1400, 788], [1400, 788], [200, 113]]
+    check 'ảnh mặc định 800, xin nét hơn tới 1600', Sketchup.active_model.active_view.shots == [[800, 450], [1400, 788], [1600, 900], [200, 113]]
   end
 
   def self.permission

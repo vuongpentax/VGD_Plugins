@@ -8,6 +8,7 @@ module VGD
   module ClaudeChat
     # Cho Claude Code và app Claude trên cùng máy dùng các công cụ SketchUp của plugin, không qua khung chat.
     # Tắt sẵn. Mỗi lúc một cửa sổ SketchUp giữ đường nối, vì địa chỉ đã ghi trong chương trình kia chỉ có một.
+    # Mở nhiều cửa sổ thì cửa sổ đó chuyển việc sang cửa sổ được chọn theo tên file (windows.rb, relay.rb).
     # Chữ do chương trình bên ngoài gửi tới không bao giờ được tính là lời người dùng cho phép: việc cần phép thì hỏi trong SketchUp.
     class Outside
       # Cổng thử lần lượt lúc bật lần đầu. Nằm dưới 49152, là khoảng Windows tự cấp cho chương trình khác
@@ -15,8 +16,12 @@ module VGD
       TICK = 0.2
       # Bao lâu xem lại một lần: người dùng bật, tắt, đổi khoá ở cửa sổ khác không
       LOOK = 2
+      # Đang tắt thì lâu hơn mới xem, để cửa sổ này tự vào khi người dùng bật ở cửa sổ khác
+      WATCH = 5
       # Chờ người dùng bấm, hoặc chờ khung chat làm xong, tối đa chừng này giây rồi trả lời là chưa làm
       WAIT = 210
+      # Việc chuyển sang cửa sổ khác: chờ thêm cả lúc lệnh đang chạy bên đó
+      WAIT_THERE = 330
       # Nghỉ quá chừng này giây thì việc sau là đợt mới: hỏi lại từ đầu, file tạo đợt trước không còn được tự ý sửa
       IDLE = 600
       MAX_SESSIONS = 8
@@ -32,11 +37,16 @@ module VGD
 
       # Mấy công cụ này gắn với khung chat: tệp gửi kèm, kỹ năng, quy tắc, và lời hỏi phép của Claude Code trong khung chat
       PANEL_ONLY = %w[user_image user_file suggest_rule read_skill approve].freeze
-      LOOKING = %w[model_info layout_info measure takeoff checkup screenshot read_pins guide read_more].freeze
+      LOOKING = %w[model_info layout_info measure takeoff checkup screenshot read_pins guide read_more windows].freeze
 
-      Session = Struct.new(:tools, :batch, :model, :told)
-      # open: chưa trả lời. held: việc đang chờ khung chat làm xong
-      Call = Struct.new(:session, :name, :until, :reply, :open, :held)
+      CHOOSE = { 'name' => 'windows', 'description' => 'Xem các cửa sổ SketchUp đang mở (tên file, có sửa đổi chưa lưu) và chọn cửa sổ để làm. ' \
+                                                       'Mở từ hai cửa sổ thì chọn đúng file người dùng nói trước, rồi gọi model_info.',
+                 'inputSchema' => { 'type' => 'object', 'properties' => { 'chon' => { 'type' => 'string', 'description' => 'Tên file, đường dẫn hoặc số cửa sổ. Bỏ trống thì chỉ xem.' } }, 'required' => [] } }.freeze
+
+      # window: cửa sổ đã chọn, nil là chưa chọn
+      Session = Struct.new(:tools, :batch, :model, :told, :window)
+      # open: chưa trả lời. held: việc đang chờ khung chat làm xong. file: cửa sổ khác chuyển tới, phải đúng file này. relay: đang chờ cửa sổ khác
+      Call = Struct.new(:session, :name, :until, :reply, :open, :held, :file, :relay)
       Question = Struct.new(:call, :kinds, :files, :detail, :done)
       Batch = Struct.new(:model, :level, :at, :free_until, :marking)
 
@@ -57,6 +67,7 @@ module VGD
         @sessions = {}
         @recent = []
         @undo = TurnUndo.new(TurnUndo::OUTSIDE)
+        @windows = Windows.new
       end
 
       # ---- bật, tắt, khoá
@@ -64,8 +75,9 @@ module VGD
       # Lúc mở SketchUp: chỉ nối khi người dùng đã bật từ trước
       def start
         refresh
-        return unless saved['on'] == true
+        return watch unless saved['on'] == true
 
+        stop_watch
         look
         @timer ||= UI.start_timer(TICK, true) { tick }
       end
@@ -78,6 +90,7 @@ module VGD
       def turn_off
         write('on' => false, 'pid' => nil)
         shutdown
+        watch
       end
 
       # Giành đường nối về cửa sổ này; cửa sổ kia thấy đổi thì tự nhả ra
@@ -106,9 +119,11 @@ module VGD
       # Tắt SketchUp hoặc tải lại code: nhả cổng, giữ nguyên lựa chọn bật
       def shutdown
         UI.stop_timer(@timer) if @timer
+        stop_watch
         @timer = @steps = @process = nil
         write('pid' => nil) if @server && saved['pid'] == Process.pid
         release
+        close_inside
         @where = 'off'
         changed
       end
@@ -204,25 +219,34 @@ module VGD
       def instructions
         'Công cụ xem, đo, dựng và sửa model trong cửa sổ SketchUp đang mở trên máy này, qua plugin VGD Claude Chat. ' \
           'Gọi model_info trước: kết quả đầu tiên kèm quy chuẩn dựng hình VGD và quy tắc riêng của người dùng, đọc rồi làm theo tới hết cuộc trò chuyện. ' \
-          'Đổi sang file SketchUp khác thì cũng phải gọi lại model_info. Đơn vị nội bộ là inch, dùng .mm. ' \
+          'Đổi sang file SketchUp khác thì cũng phải gọi lại model_info; mở nhiều cửa sổ thì chọn bằng windows. Đơn vị nội bộ là inch, dùng .mm. ' \
           'Việc cần phép (sửa model, xoá, lưu đè, ghi file, comment của người khác) thì SketchUp tự hỏi người dùng trong khung VGD Claude Chat; ' \
           'nói trước cho họ biết để mở SketchUp bấm. Lời cho phép nhắn ở đây không thay được lần bấm đó. Không được phép thì dừng, đừng làm bằng cách khác.'
       end
 
       def tools
-        @tools ||= new_tools.list.reject { |tool| PANEL_ONLY.include?(tool['name']) }.map do |tool|
+        @tools ||= [CHOOSE, *new_tools.list].reject { |tool| PANEL_ONLY.include?(tool['name']) }.map do |tool|
           look = LOOKING.include?(tool['name'])
           tool.merge('description' => tool['description'].sub('cửa sổ SketchUp đang chat', 'cửa sổ SketchUp đang nối'),
                      'annotations' => { 'readOnlyHint' => look, 'destructiveHint' => tool['name'] == 'run_ruby', 'openWorldHint' => false })
         end
       end
 
-      # Trả về việc đang gọi, để thôi giữa chừng thì gọi drop
-      def call(session_id, name, args, &reply)
-        call = Call.new(session_of(session_id), name, Time.now + WAIT, reply, true)
+      # Trả về việc đang gọi, để thôi giữa chừng thì gọi drop. file: cửa sổ khác chuyển tới, đang nhắm file này
+      def call(session_id, name, args, file = nil, &reply)
+        call = Call.new(session_of(file ? "cua so khac #{session_id}" : session_id), name, Time.now + WAIT, reply, true)
+        call.file = file
         return finish(call, refused("Không có công cụ #{name}.")) && call unless tools.any? { |tool| tool['name'] == name }
+        return finish(call, choose(call.session, args['chon'].to_s)) && call if name == 'windows'
+
+        # File LayOut ghi tên ngắn thì tính từ thư mục của model đang mở, nên cũng phải đúng cửa sổ
+        there = file ? nil : place(call.session, name)
+        there ||= wrong_file(call) if %w[layout_info layout_edit].include?(name)
+        return finish(call, refused(there)) && call if there.is_a?(String)
 
         @calls << call
+        return send_there(call, there, session_id, args) if there
+
         ready(call.session)
         with(call) { call.session.tools.call(name, args) { |result| finish(call, result) } }
         changed
@@ -301,6 +325,8 @@ module VGD
 
         @ticking = true
         @server&.tick
+        @inside&.tick
+        @calls.select(&:relay).each { |call| hear(call) }
         release_held
         expire
         step
@@ -315,8 +341,9 @@ module VGD
       def look
         @look_at = Time.now + LOOK
         now = refresh
-        return shutdown unless now['on'] == true
+        return shutdown || watch unless now['on'] == true
 
+        open_inside(now['key'].to_s)
         mine = now['pid'] == Process.pid
         release if @server && (!mine || now.values_at('port', 'key') != [@server.port, @server.token])
         return if @server
@@ -341,8 +368,99 @@ module VGD
         server = @server
         @server = nil
         server&.close
-        @calls.dup.each { |call| drop(call) }
+        @calls.reject(&:file).each { |call| drop(call) }
         @sessions.clear
+      end
+
+      # Đang tắt: lâu lâu xem người dùng có bật ở cửa sổ khác không
+      def watch
+        @watch ||= UI.start_timer(WATCH, true) do
+          start if refresh['on'] == true
+        rescue StandardError
+          nil
+        end
+        nil
+      end
+
+      def stop_watch
+        UI.stop_timer(@watch) if @watch
+        @watch = nil
+      end
+
+      # ---- nhiều cửa sổ SketchUp
+
+      # Cửa sổ nào đang bật kết nối cũng có một cổng riêng để nhận việc, dù không giữ đường nối
+      def open_inside(secret)
+        close_inside if @inside && @inside.secret != secret
+        @inside ||= InsideServer.new(self, secret)
+        @windows.show(@inside.port)
+      end
+
+      def close_inside
+        inside = @inside
+        @inside = nil
+        inside&.close
+        @windows.hide
+      end
+
+      # Làm ở đâu: nil là cửa sổ này, chữ là lý do chưa làm
+      def place(session, name)
+        chosen = session.window
+        return unchosen(session, name) unless chosen
+        return if chosen.pid == Process.pid
+
+        now = @windows.others.find { |window| window.pid == chosen.pid }
+        return "Chưa làm gì. Cửa sổ đang mở #{chosen.name} đã đóng.\n#{list(session)}\nHỏi người dùng nếu chưa rõ, rồi gọi windows để chọn." unless now
+        return moved(now.name, chosen.name) unless now.path == chosen.path
+
+        now
+      end
+
+      # Đã xem model của cửa sổ này rồi thì mở thêm cửa sổ khác cũng cứ làm tiếp ở đây
+      def unchosen(session, name)
+        return unless %w[model_info layout_info layout_edit].include?(name) && @windows.others.any?
+        return if name != 'model_info' && session.model.equal?(Sketchup.active_model || nil)
+
+        "Chưa làm gì. #{list(session)}\nGọi windows với chon là file người dùng nói tới. Chưa rõ file nào thì hỏi họ."
+      end
+
+      def moved(now, before)
+        "Chưa làm gì. Cửa sổ đã chọn giờ đang mở #{now}, không còn là #{before}. Gọi windows để chọn lại đúng file."
+      end
+
+      def choose(session, wanted)
+        return said_so(list(session)) if wanted.strip.empty?
+
+        found = @windows.find([@windows.mine, *@windows.others], wanted)
+        return refused("Chưa chọn được. #{found.empty? ? "Không có cửa sổ nào mở đúng \"#{wanted}\"" : 'Có nhiều cửa sổ trùng tên, chọn bằng số cửa sổ'}.\n#{list(session)}") unless found.size == 1
+
+        session.window = found.first
+        session.model = :unknown
+        said_so("Đã chọn cửa sổ đang mở #{found.first.name}. Gọi model_info để xem model rồi mới làm.")
+      end
+
+      def list(session)
+        lines = [@windows.mine, *@windows.others].map do |w|
+          "- cửa sổ #{w.pid}: #{w.name}#{' (có sửa đổi chưa lưu)' if w.changed}#{' [đang chọn]' if session.window&.pid == w.pid}#{" #{w.path}" unless w.path.empty?}"
+        end
+        "Đang mở #{lines.size} cửa sổ SketchUp:\n#{lines.join("\n")}"
+      end
+
+      def said_so(words)
+        { 'content' => [{ 'type' => 'text', 'text' => words }], 'isError' => false }
+      end
+
+      def send_there(call, window, session_id, args)
+        call.until = Time.now + WAIT_THERE
+        call.relay = Relay.new(window, saved['key'].to_s, session_id, call.name, args)
+        @windows.forget(window.pid) if call.relay.answer
+        hear(call)
+        call
+      end
+
+      def hear(call)
+        call.relay.tick
+        finish(call, call.relay.answer) if call.relay.answer
       end
 
       # ---- mỗi chương trình nối vào là một phiên riêng
@@ -359,6 +477,8 @@ module VGD
         tools.when_here = ->(&run) { when_here(&run) }
         tools.before_change = -> { before_change }
         tools.mark = -> { marking && @undo.mark }
+        tools.own_undo = @undo
+        tools.owner = tools.object_id
         tools
       end
 
@@ -391,6 +511,7 @@ module VGD
 
       def close(call)
         call.open = false
+        call.relay&.close
         @calls.delete(call)
         @questions.delete_if { |_, question| question.call.equal?(call) }
       end
@@ -399,9 +520,22 @@ module VGD
         return unless call.open
 
         close(call)
-        note(call.name, result)
-        call.reply.call(with_guide(call.session, result))
+        # Việc làm ở cửa sổ khác thì cửa sổ đó đã ghi lại và nói tên file
+        note(call.name, result) unless call.relay
+        result = with_file(call, result) unless call.relay
+        call.reply.call(call.file ? result : with_guide(call.session, result))
         true
+      end
+
+      def with_file(call, result)
+        model = call.session.model
+        return result unless Tools::ON_MODEL.include?(call.name) && model.respond_to?(:path)
+
+        result.merge('content' => result['content'] + [{ 'type' => 'text', 'text' => "Cửa sổ SketchUp đang nối: #{file_name(model)}" }])
+      end
+
+      def file_name(model)
+        model && !model.path.to_s.empty? ? File.basename(model.path) : 'model chưa lưu'
       end
 
       def note(name, result)
@@ -448,11 +582,19 @@ module VGD
       def refusal
         model = Sketchup.active_model || nil
         session = @now.session
+        problem = wrong_file(@now)
+        return problem if problem
         return (session.model = model) && nil if @now.name == 'model_info'
         return if session.model.equal?(model)
 
-        name = model && !model.path.to_s.empty? ? File.basename(model.path) : 'model chưa lưu'
-        "Chưa làm gì. SketchUp đang mở #{name}, chưa được xem trong phiên này. Gọi model_info xem có đúng file người dùng nói không, rồi gọi lại."
+        "Chưa làm gì. SketchUp đang mở #{file_name(model)}, chưa được xem trong phiên này. Gọi model_info xem có đúng file người dùng nói không, rồi gọi lại."
+      end
+
+      # Đã chọn theo tên file thì cửa sổ này phải còn mở đúng file đó
+      def wrong_file(call)
+        wanted = call.file || call.session.window&.path
+        model = Sketchup.active_model || nil
+        moved(file_name(model), wanted.empty? ? 'model chưa lưu' : File.basename(wanted)) if wanted && wanted != Windows.path(model)
       end
 
       def release_held
@@ -467,6 +609,8 @@ module VGD
 
       def expire
         @calls.select { |call| Time.now > call.until }.each do |call|
+          next finish(call, refused('Cửa sổ SketchUp đã chọn làm lâu quá nên đã thôi chờ, có thể việc vẫn đang chạy. Chờ một lát rồi gọi model_info xem lại model.')) if call.relay
+
           asking = @questions.any? { |_, question| question.call.equal?(call) }
           finish(call, refused(asking ? 'Người dùng chưa trả lời câu hỏi trong SketchUp nên chưa làm gì. Nhắc họ mở khung VGD Claude Chat, rồi gọi lại.' : 'Khung chat trong SketchUp đang làm việc khác nên chưa làm gì. Chờ một lát rồi gọi lại.'))
           changed
@@ -508,7 +652,7 @@ module VGD
 
       def card(id, question)
         model = Sketchup.active_model || nil
-        { 'id' => id, 'kinds' => question.kinds, 'files' => question.files, 'detail' => question.detail, 'model' => model && !model.path.to_s.empty? ? File.basename(model.path) : 'model chưa lưu',
+        { 'id' => id, 'kinds' => question.kinds, 'files' => question.files, 'detail' => question.detail, 'model' => file_name(model),
           'permanent' => (question.kinds & Risk::PERMANENT).any?, 'again' => repeatable?(question), 'comment' => question.kinds.include?(Risk::COMMENT) }
       end
 

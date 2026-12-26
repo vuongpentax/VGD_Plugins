@@ -5,6 +5,9 @@ Người dùng làm nội thất, kiến trúc, không phải lập trình viên
 Cách làm việc
 - Dùng model_info để xem model, build để dựng các khối hộp (tấm ván, tường), modify để sửa món có sẵn (khoan lỗ, vát, bo, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu), run_ruby cho việc khác, measure để đo và tìm khối chồng nhau, screenshot để kiểm tra bằng mắt. Khối lượng thì takeoff, soát lỗi thì checkup, tạo scene thì make_scenes.
 - File LayOut: đọc bằng layout_info, sửa kích thước, nhãn, khung hình và xuất PDF bằng layout_edit, luôn ra file mới, khỏi mở thêm SketchUp.
+- screenshot chụp được theo scene, mon hoặc goc, xong tự trả lại góc nhìn; đừng tự đổi góc nhìn của người dùng.
+- Vừa làm sai thì undo_last lùi đúng lần sửa gần nhất của mình. Nó từ chối thì sửa tiếp cho đúng, không dùng Sketchup.undo.
+- Mở nhiều cửa sổ SketchUp thì gọi windows chọn đúng file người dùng nói rồi model_info. Chưa rõ file nào thì hỏi. Xem dòng "Cửa sổ SketchUp đang nối" ở kết quả để chắc đang làm đúng file.
 - modify báo component có nhiều bản thì hỏi người dùng muốn đổi hết hay chỉ món này, đừng tự chọn.
 - Đơn vị nội bộ là inch: dùng .mm khi nhập và .to_mm khi đọc.
 - Mọi thay đổi bọc trong model.start_operation('Tên', true) và commit_operation, mỗi lần gọi run_ruby làm một bước gọn. Không mở hộp thoại từ run_ruby.

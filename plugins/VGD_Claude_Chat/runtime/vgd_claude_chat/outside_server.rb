@@ -103,7 +103,7 @@ module VGD
         params = hash(message['params'])
         waiting = nil
         answered = false
-        call = @outside.call(@session, params['name'].to_s, hash(params['arguments'])) do |result|
+        call = @outside.call(@session, params['name'].to_s, hash(params['arguments']), file_of(params)) do |result|
           answered = true
           waiting ? finish_waiting(waiting, result) : reply(socket, message['id'], result)
         end
@@ -115,6 +115,9 @@ module VGD
         @outside.drop(call) if call
         close_socket(socket)
       end
+
+      # Chỉ cửa sổ SketchUp khác mới được nói rõ file (InsideServer)
+      def file_of(_params); end
 
       def finish_waiting(waiting, result)
         @held.delete(waiting)
@@ -150,6 +153,24 @@ module VGD
 
       def hash(value)
         value.is_a?(Hash) ? value : {}
+      end
+    end
+
+    # Cổng để cửa sổ SketchUp đang giữ đường nối chuyển việc sang cửa sổ này. Cổng và khoá đổi theo từng lần mở
+    class InsideServer < OutsideServer
+      attr_reader :secret
+
+      def initialize(outside, secret)
+        super(outside, 0, nil)
+        @secret = secret
+        @port = @server.addr[1]
+        @token = Windows.key(secret, Process.pid, @port)
+      end
+
+      private
+
+      def file_of(params)
+        hash(params['_meta'])['file'].to_s
       end
     end
   end
