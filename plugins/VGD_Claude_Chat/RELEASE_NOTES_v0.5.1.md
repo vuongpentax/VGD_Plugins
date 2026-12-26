@@ -2,6 +2,15 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Claude bên ngoài kết nối vào SketchUp (beta.17):
+- Mục Kết nối trong ngăn bên trái: Claude Code và app Claude trên cùng máy xem, dựng, sửa được model đang mở, khỏi qua khung chat. Tắt sẵn, không mở ra mạng.
+- Nối bằng nút bấm: Nối với Claude Code, hoặc tạo gói cài cho app Claude. Có nút đổi khoá, gỡ, và danh sách việc vừa làm.
+- Ba mức: Chỉ xem, Hỏi trước mỗi lần sửa (mặc định), Tự sửa model. Xoá, lưu đè, ghi file, comment người khác viết thì luôn hỏi trong SketchUp; nhắn cho phép ở bên ngoài không tính.
+- Đổi tab, đổi file thì phải xem lại model rồi mới được sửa. Khung chat đang làm thì bên ngoài chờ.
+- Claude bên ngoài cũng nhận quy chuẩn và quy tắc của mình. Có nút hoàn tác riêng.
+- Khung chat dùng như cũ. Bot trong khung chat không đọc được tệp cài đặt, vì trong đó có khoá kết nối.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Quy chuẩn từ repo chung (beta.15, beta.16):
 - Mục Quy chuẩn trong ngăn bên trái: bot theo bộ quy chuẩn trong repo công khai VGD_Claude_Chat_Skills, mọi máy dùng chung, không cần khoá hay tài khoản. Sửa ở repo, mở lại SketchUp là bot theo bản mới, có báo vừa đổi cái chi. Muốn lấy ngay thì bấm Kiểm tra bản mới.
 - Cả ba hãng theo cùng một bộ; đổi giữa đoạn chat thì tin sau theo ngay.

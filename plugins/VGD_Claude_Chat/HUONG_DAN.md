@@ -180,6 +180,23 @@ Bot dựng hình theo một bộ quy chuẩn chung cho mọi người, để ở
 3. Mất mạng thì vẫn dùng bản đã tải. Bản mới trên GitHub thiếu tệp hoặc bị lỗi thì plugin giữ bản cũ và nói lý do trong mục này.
 4. Muốn bot làm khác quy chuẩn thì viết vào **Quy tắc**, quy tắc của mình luôn được ưu tiên hơn.
 
+## Cho Claude Code hoặc app Claude nối vào SketchUp
+
+Để Claude ngoài khung chat cũng xem, dựng, sửa được model đang mở. Chỉ dùng được với Claude chạy trên cùng máy với SketchUp; Claude trên web và điện thoại thì không.
+
+1. Bấm nút ba gạch ở góc trái trên, chọn **Kết nối**, gạt **Cho Claude bên ngoài kết nối**.
+2. **Claude Code:** bấm **Nối với Claude Code**, rồi mở phiên Claude Code mới.
+3. **App Claude trên máy tính:** bấm **Tạo gói cài cho app Claude**. Trong thư mục vừa mở, bấm đúp vào tệp `.mcpb`, bấm **Install** trong app Claude. Tệp không mở được thì trong app Claude vào Settings > Extensions rồi kéo tệp vào.
+4. Thử nhắn: "xem model SketchUp đang mở có gì".
+
+Cần biết:
+- Mặc định mỗi lần sửa đều hỏi, câu hỏi hiện trong khung VGD Claude Chat ở SketchUp. Không bấm trong khoảng 3 phút thì coi như chưa làm. Muốn đỡ hỏi thì chọn **Tự sửa model**; xoá file, lưu đè, ghi file thì vẫn hỏi.
+- Nhắn cho phép bên Claude Code hay app Claude thì không tính, phải bấm trong SketchUp.
+- Đóng khung chat vẫn dùng được, đóng SketchUp là ngắt. Lần sau mở SketchUp thì tự nối lại.
+- Mở nhiều cửa sổ SketchUp thì mỗi lúc một cửa sổ được nối. Qua cửa sổ kia, mở Kết nối, bấm **Nối cửa sổ này**.
+- Nghi lộ khoá thì vào **Việc khác**, bấm **Đổi khoá**, rồi bấm lại **Nối với Claude Code**. App Claude thì khỏi làm lại.
+- Dựng sai thì mở Kết nối, bấm **Hoàn tác phần vừa làm**, hoặc Ctrl+Z.
+
 ## Kỹ năng (skill)
 
 Không có skill vẫn dựng hình được. Plugin đã kèm quy tắc chung VGD: đơn vị mm, ván 17.5, cách đặt tên, component, tag. Yêu cầu trong chat luôn được ưu tiên hơn quy tắc này.

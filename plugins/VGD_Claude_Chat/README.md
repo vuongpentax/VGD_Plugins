@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.16, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.16.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.17, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.17.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -22,6 +22,7 @@ Bản đang thử: 0.5.1-beta.16, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Quy tắc chung: lời dặn của người dùng lưu một chỗ, Claude, Gemini, ChatGPT đều nhận đúng cùng một bộ, ở mọi file. Dặn trong chat thì bot đề nghị, bấm Lưu mới tính.
 - Quy chuẩn dựng hình lấy từ repo công khai [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills), mọi máy dùng chung: sửa ở đó, mở lại SketchUp là bot theo bản mới, không phải cài lại plugin, không cần tài khoản GitHub. Mất mạng thì dùng bản đã tải, chưa tải lần nào thì dùng bản kèm plugin.
+- Cho Claude Code và app Claude trên cùng máy dùng công cụ SketchUp, không qua khung chat. Tắt sẵn; việc cần phép vẫn hỏi trong SketchUp.
 - Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
@@ -30,7 +31,19 @@ Bản đang thử: 0.5.1-beta.16, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 
 ## Cách hoạt động
 
-Với mỗi tin nhắn, plugin chạy ngầm chương trình dòng lệnh chính thức của hãng (Claude Code, Antigravity CLI, Codex CLI) và cho nó nối vào một máy chủ công cụ nhỏ nằm trong SketchUp, chỉ nghe ở `127.0.0.1`, có mã bí mật tạo mới mỗi lượt chat. Việc đăng nhập do các chương trình đó tự giữ; plugin không đọc mật khẩu hay khoá đăng nhập.
+Với mỗi tin nhắn, plugin chạy ngầm chương trình dòng lệnh chính thức của hãng (Claude Code, Antigravity CLI, Codex CLI) và cho nó nối vào một máy chủ công cụ nhỏ nằm trong SketchUp, chỉ nghe ở `127.0.0.1`, có mã bí mật tạo mới mỗi lượt chat. Kết nối cho Claude bên ngoài là một máy chủ khác, xem mục dưới. Việc đăng nhập do các chương trình đó tự giữ; plugin không đọc mật khẩu hay khoá đăng nhập.
+
+### Claude bên ngoài (`outside.rb`, `outside_server.rb`, `outside/bridge.js`)
+
+Mục Kết nối trong ngăn bên trái. Bật thì mở thêm một máy chủ công cụ thứ hai, tách hẳn máy chủ của khung chat:
+
+1. **Địa chỉ và khoá cố định**: chỉ nghe ở `127.0.0.1`, cổng trong khoảng 47823 tới 47842, khoá ngẫu nhiên 64 ký tự nằm trong `settings.json`, đổi khi người dùng bấm Đổi khoá. Từ chối mọi yêu cầu có `Origin` (trang web), tên máy lạ, sai khoá.
+2. **Claude Code** nối thẳng qua HTTP: nút Nối với Claude Code chạy `claude mcp add-json` với tên `vgd-sketchup`. **App Claude** không nối được địa chỉ trong máy, nên plugin tạo gói `.mcpb`: một cầu nối Node nhỏ, đọc địa chỉ và khoá trên máy mỗi lần gọi, trong gói không có khoá.
+3. **Quyền**: ba mức Chỉ xem, Hỏi trước mỗi lần sửa (mặc định), Tự sửa model. Xoá, lưu đè, ghi file, comment người khác viết thì mức nào cũng hỏi, ngay trong SketchUp. Chữ do chương trình bên ngoài gửi tới không bao giờ được tính là lời cho phép. Không bấm trong 3 phút rưỡi thì coi như chưa làm.
+4. **Đúng file**: phiên mới, đổi tab, đổi file thì phải xem model lại rồi mới được sửa. Mỗi lúc một cửa sổ SketchUp giữ kết nối; cửa sổ khác giành được bằng nút Nối cửa sổ này.
+5. **Khung chat đang làm** thì việc từ bên ngoài chờ. Đóng khung chat vẫn dùng được, cần hỏi thì khung tự mở.
+6. **Quy chuẩn và quy tắc** gửi kèm kết quả công cụ đầu tiên, và gửi lại khi vừa đổi. Công cụ gắn với khung chat (tệp gửi kèm, kỹ năng, đề nghị quy tắc) thì không đưa ra ngoài.
+7. Có nút hoàn tác riêng, và chép `.skp` trước khi sửa như khung chat.
 
 ### Quy chuẩn từ repo chung
 
@@ -126,17 +139,19 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.16 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.17 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.16:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.17:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
+
+Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
 
 Quy chuẩn từ repo chung: phần tải thử với GitHub giả theo đúng dạng trả lời thật. Chưa thử trong SketchUp thật.
 
