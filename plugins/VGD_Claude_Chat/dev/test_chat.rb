@@ -82,6 +82,7 @@ module ClaudeChatChatTest
     stopping
     errors
     permission
+    tray
     old_chats
     stale_commands
     levels
@@ -105,6 +106,37 @@ module ClaudeChatChatTest
     @fails
   ensure
     FileUtils.rm_rf(ENV['LOCALAPPDATA'])
+  end
+
+  # Khung nằm như tray (dock.rb): nút trong trang, nút toolbar, hỏi phép lúc đang thu gọn
+  def self.tray
+    chat = new_chat("#{@folder[0]}/tray.skp")
+    dialog(chat).callbacks['ready'].call(nil)
+    check 'không áp mép được thì trang chỉ có khung tự do', events(chat, 'tray').last == { 'type' => 'tray', 'able' => false, 'side' => 'free', 'folded' => false }
+    dock = chat.instance_variable_get(:@dock)
+    asked = []
+    folded = true
+    dock.define_singleton_method(:side=) { |side| asked << [:side, side] }
+    dock.define_singleton_method(:fold) { |wanted, ratio = nil| (asked << [:fold, wanted, ratio]) && folded = wanted }
+    dock.define_singleton_method(:folded?) { folded }
+    dialog(chat).callbacks['tray'].call(nil, 'left')
+    dialog(chat).callbacks['fold'].call(nil, true, 1.25)
+    check 'nút trong trang: chọn mép, thu gọn kèm tỉ lệ màn hình', asked == [[:side, 'left'], [:fold, true, 1.25]], asked
+    C::WinProcess.scripts = [[start, :wait, :wait, :wait, said('Xong'), DONE]]
+    dialog(chat).callbacks['pick_mode'].call(nil, 'default')
+    dialog(chat).callbacks['send'].call(nil, 'vẽ', [])
+    Sketchup.status_text = nil
+    chat.instance_variable_get(:@tools).call('run_ruby', 'code' => format(ADD, 'A')) { |_| nil }
+    check 'đang thu gọn mà cần phép: không tự bung, nhắc ở thanh trạng thái', folded && events(chat, 'question').size == 1 && Sketchup.status_text.to_s.include?('dải mỏng'), [folded, events(chat, 'question'), Sketchup.status_text, chat.send(:mode), log(chat), events(chat, 'running'), chat.send(:working_here?)]
+    dialog(chat).callbacks['answer'].call(nil, events(chat, 'question').last['id'], true, false)
+    20.times { UI.timer&.call }
+    check 'làm xong lúc đang thu gọn cũng nhắc', Sketchup.status_text.include?('đã xong')
+    asked.clear
+    chat.toggle
+    check 'bấm nút toolbar lúc đang thu gọn thì mở ra, không đóng', asked == [[:fold, false, nil]] && chat.visible? && !folded
+    chat.toggle
+    check 'bấm lần nữa mới đóng', !chat.visible?
+    chat.shutdown
   end
 
   # Lượt chat mà bot chạy mấy lệnh Ruby thật vào model giả

@@ -106,12 +106,19 @@ module UI
   end
 end
 
-%w[version store standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines outside_server mcpb outside turn setup tab chat].each do |name|
+%w[version store standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines outside_server mcpb outside turn setup tab win_window dock chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
 module VGD
   module ClaudeChat
+    # Không có cửa sổ thật nên khung chat ở kiểu tự do; test_dock.rb thử phần áp vào mép
+    module WinWindow
+      def self.usable?
+        false
+      end
+    end
+
     # Thay chương trình của hãng: mỗi lượt lấy một kịch bản là các dòng sự kiện, :wait là còn đang chạy
     class WinProcess
       class << self

@@ -47,6 +47,7 @@ jobs:
           ruby dev/test_pins.rb
           ruby dev/test_chat.rb
           ruby dev/test_outside.rb
+          ruby dev/test_dock.rb
           ruby dev/test_reload.rb
 
   quy-uoc-va-giao-dien:

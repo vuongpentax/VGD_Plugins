@@ -5,10 +5,11 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Outside, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Dock, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
+      TITLE = 'VGD Claude Chat'
       TICK = 0.1
       # Bao lâu xem lại một lần tab nào đang mở. SketchUp có báo khi đổi tab, nhưng tài liệu không hứa là luôn báo
       WATCH = 0.5
@@ -52,6 +53,7 @@ module VGD
         StandardsSync.on_change = -> { push_standards }
         Outside.current.on_change = -> { push_outside }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
+        @dock = Dock.new(TITLE, on_change: -> { push_tray }, on_fail: -> { push('type' => 'message', 'role' => 'note', 'text' => 'Không áp được khung chat vào mép cửa sổ SketchUp trên máy này, nên để khung tự do.') })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = Tab.new(Sketchup.active_model || nil)]
       end
@@ -61,17 +63,21 @@ module VGD
 
         sync
 
-        @dialog = UI::HtmlDialog.new(dialog_title: 'VGD Claude Chat', preferences_key: 'VGD_ClaudeChat', width: 420,
+        @dialog = UI::HtmlDialog.new(dialog_title: TITLE, preferences_key: 'VGD_ClaudeChat', width: 420,
                                      height: 720, min_width: 320, min_height: 400, style: UI::HtmlDialog::STYLE_DIALOG)
         add_callbacks
         @dialog.set_on_closed { panel_closed }
         @dialog.set_file(File.join(__dir__, 'ui', 'index.html'))
         @dialog.show
+        @dock.open
         watch_tabs
         @setup.check
       end
 
+      # Đang thu gọn thì bấm nút là mở ra, chưa phải đóng
       def toggle
+        return @dock.fold(false) if visible? && @dock.folded?
+
         visible? ? @dialog.close : show
       end
 
@@ -165,6 +171,7 @@ module VGD
         StandardsSync.stop
         stop_watching
         @pins.close
+        @dock.close
         @dialog.close if visible?
         @server&.close
         Store.remove_run_dir
@@ -199,6 +206,8 @@ module VGD
         @dialog.add_action_callback('standards') { |_| push_standards }
         @dialog.add_action_callback('standards_check') { |_| StandardsSync.check }
         @dialog.add_action_callback('standards_seen') { |_| StandardsSync.seen }
+        @dialog.add_action_callback('tray') { |_, side| @dock.side = side.to_s }
+        @dialog.add_action_callback('fold') { |_, folded, ratio| @dock.fold(folded == true, ratio) }
         @dialog.add_action_callback('outside') { |_| Outside.current.refresh && push_outside }
         @dialog.add_action_callback('outside_on') { |_, on| on == true ? Outside.current.turn_on : Outside.current.turn_off }
         @dialog.add_action_callback('outside_take') { |_| Outside.current.take }
@@ -343,6 +352,7 @@ module VGD
         push_rules
         push_standards
         push_outside
+        push_tray
         push_setup
         @pins.push_state
         push_undo
@@ -368,6 +378,11 @@ module VGD
         push_setup
         push_models
         @models.refresh(@engine) if @setup.state == 'ready'
+      end
+
+      # Khung đang áp vào mép nào, có đang thu gọn không (dock.rb)
+      def push_tray
+        push({ 'type' => 'tray' }.merge(@dock.value))
       end
 
       def push_mode
@@ -824,7 +839,7 @@ module VGD
         push_elsewhere(@work.equal?(@tab) ? nil : 'done')
         @work.planned = @gate.plan? && text.nil?
         push_mode
-        Sketchup.status_text = 'VGD Claude Chat: đã xong, mở khung chat để xem.' unless visible?
+        Sketchup.status_text = 'VGD Claude Chat: đã xong, mở khung chat để xem.' if !visible? || @dock.folded?
         @limits.read_after_turn(@engine)
       end
 
@@ -1058,12 +1073,15 @@ module VGD
         @question_id += 1
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
         show unless @dialog&.visible?
+        # Không tự bung khung ra che chỗ đang vẽ: dải mỏng nhấp nháy, và nhắc thêm ở thanh trạng thái
+        Sketchup.status_text = 'VGD Claude Chat đang chờ anh/chị cho phép. Bấm dải mỏng ở mép cửa sổ để xem.' if @dock.folded?
         waiting
         push_question(@question_id, @questions[@question_id]) if working_here?
       end
 
       # Đóng khung trong lúc bot đang chờ trả lời thì nhắc ở thanh trạng thái, vì bot sẽ chờ mãi
       def panel_closed
+        @dock.close
         @pins.close
         stop_watching
         Sketchup.status_text = 'VGD Claude Chat đang chờ anh/chị cho phép. Bấm nút VGD CLD để mở lại khung chat.' if @questions.any?

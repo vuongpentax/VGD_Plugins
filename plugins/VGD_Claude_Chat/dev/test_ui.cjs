@@ -529,6 +529,44 @@ const check = (name, ok, detail) => {
   await standards({});
   await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
 
+  // ---- khung nằm như tray
+  const trayAt = more => receive({ type: 'tray', able: true, side: 'right', folded: false, ...more });
+  await trayAt({ able: false, side: 'free' });
+  check('máy không áp mép được thì không có nút thu gọn, không có mục chọn chỗ', !(await page.isVisible('#fold')) && await page.evaluate(() => document.getElementById('place-box').hidden));
+  await trayAt({});
+  check('áp mép thì có nút thu gọn', await page.isVisible('#fold') && !(await page.isVisible('#strip')));
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
+  check('ngăn bên trái có ba chỗ đặt khung, đang chọn mép phải', (await page.locator('#place button').allTextContents()).join() === 'Mép trái,Mép phải,Tự do' && (await page.getAttribute('#place [data-side=right]', 'aria-pressed')) === 'true');
+  await shot('dark_11_cho_dat');
+  await page.click('#place [data-side=free]');
+  check('bấm Tự do', JSON.stringify(await lastCall('tray')) === JSON.stringify(['tray', 'free']));
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
+  await page.fill('#text', 'đang gõ dở');
+  await page.click('#fold');
+  const folding = await lastCall('fold');
+  check('bấm thu gọn: báo kèm tỉ lệ màn hình', folding[1] === true && folding[2] > 0, folding);
+  await trayAt({ folded: true });
+  const strip = await page.locator('#strip').boundingBox(), size = page.viewportSize();
+  check('dải mỏng 44 điểm sát mép phải, cao hết khung', strip.width === 44 && strip.x + strip.width === size.width && strip.height === size.height, strip);
+  check('phần bị giấu không nhận phím Tab', await page.evaluate(() => getComputedStyle(document.querySelector('.vgd-split')).visibility) === 'hidden');
+  await receive({ type: 'running', value: true }); await receive({ type: 'clock', seconds: 65, ticking: false }); await page.waitForTimeout(50);
+  check('đang làm thì dải mỏng có đồng hồ', (await page.textContent('#strip em')) === 'Đang làm 1:05' && (await page.getAttribute('#strip', 'class')) === 'work', await page.textContent('#strip em'));
+  await shot('dark_11_dai_mong_lam');
+  await receive({ type: 'question', id: 70, title: 'Cho phép vẽ?', files: [], detail: 'x', permanent: false, again: true, comment: false }); await page.waitForTimeout(50);
+  check('chờ cho phép thì dải mỏng nổi bật và nói rõ', (await page.textContent('#strip em')) === 'Chờ anh/chị cho phép' && (await page.getAttribute('#strip', 'class')) === 'ask' && (await page.getAttribute('#strip', 'aria-label')).includes('Chờ anh/chị cho phép'));
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await shot('light_11_dai_mong_hoi');
+  await receive({ type: 'running', value: false }); await page.waitForTimeout(50);
+  check('làm xong mà chưa xem thì có dấu', (await page.textContent('#strip em')) === 'Đã xong, bấm để xem' && (await page.getAttribute('#strip', 'class')) === 'done');
+  await page.click('#strip');
+  check('bấm dải mỏng thì mở', (await lastCall('fold'))[1] === false);
+  await trayAt({});
+  check('mở ra còn nguyên chữ đang gõ', !(await page.isVisible('#strip')) && await page.isVisible('#text') && (await page.inputValue('#text')) === 'đang gõ dở');
+  await trayAt({ side: 'left', folded: true });
+  check('mép trái: dải mỏng nằm bên trái, dấu đã xong đã hết', (await page.locator('#strip').boundingBox()).x === 0 && (await page.getAttribute('#strip', 'class')) === 'left');
+  await trayAt({ able: true, side: 'free' });
+  check('khung tự do thì không có nút thu gọn', !(await page.isVisible('#fold')));
+  await page.fill('#text', '');
+
   // ---- Claude bên ngoài
   const levels = [['plan', 'Chỉ xem', 'Đo, chụp.'], ['default', 'Hỏi trước mỗi lần sửa', 'Hỏi trong SketchUp.'], ['acceptEdits', 'Tự sửa model', 'Xoá file vẫn hỏi.']];
   const outside = more => receive({ type: 'outside', on: true, where: 'here', level: 'default', levels, said: null, busy: false, recent: [], undo: false, asks: [], ...more });
