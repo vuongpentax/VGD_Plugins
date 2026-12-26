@@ -190,6 +190,7 @@ module ClaudeChatOutsideTest
       comments
       levels
       panel_busy
+      files
       giving_up
       undoing
       tabs
@@ -388,6 +389,34 @@ module ClaudeChatOutsideTest
       said, bad, = read(finish(sent))
       check 'chờ lâu quá thì trả lời là chưa làm', bad && said.include?('Khung chat') && !names.include?('Lâu')
       dialog.callbacks['stop'].call(nil)
+    end
+
+    # Ghi file thì mức nào cũng hỏi từng lần, kể cả file chính bên ngoài vừa tạo
+    def files
+      Sketchup.active_model = model("#{@folder}/tep.skp")
+      target = "#{@folder}/ngoai_ghi.txt"
+      # Thư mục của test nằm trong thư mục tạm của máy, mà file tạm thì được ghi tự do
+      temp = ENV['TEMP']
+      ENV['TEMP'] = "#{@folder}/tam"
+      %w[default acceptEdits].each do |mode|
+        FileUtils.rm_f(target)
+        level(mode)
+        tool('model_info')
+        code = ->(word) { { 'code' => "File.write('#{target}', '#{word}')", 'ghi_de' => [target] } }
+        sent = wait(start_tool('run_ruby', mode == 'default' ? code['mot'].slice('code') : code['mot']))
+        press(true)
+        finish(sent)
+        check "ghi file mới: hỏi, cho phép thì ghi (#{mode})", File.exist?(target) && File.read(target) == 'mot'
+        sent = wait(start_tool('run_ruby', code['hai']))
+        asks = shown['asks'].size
+        press(false)
+        finish(sent)
+        check "ghi lại file vừa tạo: vẫn hỏi (#{mode})", asks == 1 && File.read(target) == 'mot'
+        said, bad, = tool('run_ruby', 'code' => "require 'logger'; Logger.new('#{target}.log')") if mode == 'acceptEdits'
+        check 'thư viện Ruby tạo file cũng bị chặn', bad && said.include?('ghi_de') && !File.exist?("#{target}.log"), [said, bad] if mode == 'acceptEdits'
+      end
+    ensure
+      ENV['TEMP'] = temp
     end
 
     def giving_up

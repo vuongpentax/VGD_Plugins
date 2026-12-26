@@ -94,6 +94,14 @@ module VGD
         !(code_only(code) =~ /\b(?:entities|active_entities|start_operation|layers|materials|pages|selection|definitions)\b/).nil?
       end
 
+      # Việc với file và cách ghép đường dẫn: bỏ đi rồi mà phần còn lại chỉ đọc thì lệnh chỉ đụng file. Tạo thư mục, đổi quyền file thì không tính
+      FILE_CALLS = /\b(?:File#{DOT}(?:delete|unlink|rename|truncate|write|binwrite|open|new|join|basename|dirname|extname|expand_path)|Dir#{DOT}(?:delete|rmdir|unlink)|IO#{DOT}(?:write|binwrite)|
+                         FileUtils#{DOT}(?:rm\w*|remove\w*|mv|move|cp|copy|copy_file|cp_r))\b|#{DOT}(?:save|save_as|save_copy|save_thumbnail|export|write_image|write_thumbnail|write|puts|print)\b/x.freeze
+
+      def self.only_files?(code)
+        !draws?(code) && reads_only?(code_only(code).gsub(FILE_CALLS, ' '))
+      end
+
       # Có sửa model mà không tự mở thao tác nào. Đổi nhóm đang mở thì không được bọc: SketchUp cấm sửa trong cùng thao tác đó
       def self.needs_wrapping?(code)
         draws?(code) && !reads_only?(code) && code_only(code) !~ /\b(?:start_operation|active_path|close_active)\b/

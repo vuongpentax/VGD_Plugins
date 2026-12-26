@@ -370,7 +370,7 @@ module VGD
         session.batch = batch
         # Nghỉ lâu thì chương trình bên kia có thể đã rút gọn cuộc trò chuyện, nên gửi lại hướng dẫn
         session.told = nil
-        session.tools.gate = Gate.new(mode: batch.level, folder: '', text: '', model: Sketchup.active_model || nil)
+        session.tools.gate = Gate.new(mode: batch.level, folder: '', text: '', model: Sketchup.active_model || nil, every_time: true)
       end
 
       def batch
@@ -493,7 +493,7 @@ module VGD
 
       def ask(kinds, files, detail, &done)
         free_until = @now.session.batch.free_until
-        return done.call(true) if kinds == [Risk::DRAW] && free_until && Time.now < free_until
+        return done.call(true, true) if kinds == [Risk::DRAW] && free_until && Time.now < free_until
 
         @question_id += 1
         @questions[@question_id] = Question.new(@now, kinds, files, detail, done)

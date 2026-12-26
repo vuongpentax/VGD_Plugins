@@ -216,11 +216,13 @@ module VGD
     # Những gì một lần chạy Ruby được phép làm: bot đã khai và người dùng đã bấm cho phép, hoặc cổng quyền cho sẵn
     class Permit
       # approved: người dùng vừa bấm Cho phép cho đúng đoạn code này
-      def initialize(gate, deletes: [], writes: [], approved: false, programs: false)
+      # fresh: được tạo file mới chưa khai ở đâu: :any (đã thấy đúng đoạn code này), :inside (đã bấm Cho phép hết lượt cho việc ghi file), :none
+      def initialize(gate, deletes: [], writes: [], approved: false, programs: false, fresh: approved ? :any : :none)
         @gate = gate
         @deletes = deletes.map { |f| gate.real_path(f) }
         @writes = writes.map { |f| gate.real_path(f) }
         @approved = approved
+        @fresh = fresh
         @programs = programs
       end
 
@@ -233,12 +235,12 @@ module VGD
         case action
         when :write
           return if own_place?(real) || @writes.include?(real)
-          return @gate.made(file) && nil if !File.exist?(file) && (@approved || temporary?(real) || @gate.free_to_write?(file))
-          return if @gate.free_to_write?(file)
+          return @gate.made(file) && nil if !File.exist?(file) && (fresh?(file) || temporary?(real) || @gate.free_to_write?(file))
+          return if just_made?(file, real) || @gate.free_to_write?(file)
 
-          told(File.exist?(file) ? 'lưu đè lên' : 'ghi file ngoài thư mục dự án', file, 'ghi_de')
+          told(File.exist?(file) ? 'lưu đè lên' : "ghi file#{' ngoài thư mục dự án' unless @gate.inside?(file)}", file, 'ghi_de')
         else
-          return if own_place?(real) || @deletes.any? { |d| real == d || real.start_with?("#{d}/") } || @gate.free_to_delete?(action, file)
+          return if own_place?(real) || just_made?(file, real) || @deletes.any? { |d| real == d || real.start_with?("#{d}/") } || @gate.free_to_delete?(action, file)
 
           told(action == :rename ? 'đổi tên hoặc dời' : 'xoá', file, 'xoa')
         end
@@ -267,6 +269,15 @@ module VGD
       end
 
       private
+
+      def fresh?(file)
+        @fresh == :any || (@fresh == :inside && @gate.inside?(file))
+      end
+
+      # File bot tạo từ tin nhắn này: lệnh đã được phép thì sửa, xoá tiếp được, file tạm thì lúc nào cũng được
+      def just_made?(file, real)
+        @gate.made?(file) && (@fresh != :none || temporary?(real))
+      end
 
       # Dữ liệu của khung chat, có khoá ký comment và công tắc quyền: không ghi được chỗ nào ngoài thư mục tạm; không đọc được cài đặt và đoạn chat
       def private_place?(action, real)

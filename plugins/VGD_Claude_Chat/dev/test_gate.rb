@@ -120,6 +120,7 @@ module ClaudeChatGateTest
     detours
     honest
     native_tools
+    manual
     @fails
   ensure
     FileUtils.rm_rf(BOX)
@@ -324,6 +325,87 @@ module ClaudeChatGateTest
     check 'Plan: kế hoạch của Claude hiện ra khung chat rồi dừng', try['plan', 'ExitPlanMode', { 'plan' => '1. Vẽ' }][2] == 'deny' && plans == ['1. Vẽ']
     tools.gate = nil
     check 'chưa có tin nhắn nào mà hook gọi tới thì bắt hỏi', tools.check('tool_name' => 'Bash', 'tool_input' => {}).dig('hookSpecificOutput', 'permissionDecision') == 'ask'
+  end
+end
+
+module ClaudeChatGateTest
+  # Cấp Manual: việc gì đụng file hay model cũng hỏi, trừ đúng việc xoá, ghi đè, lưu mà tin nhắn đã nói rõ tên
+  def self.manual
+    fresh = "#{HOME}/moi.txt"
+    write = "File.write('#{fresh}', 'x')"
+    ways = { 'ghi file' => write, 'xuất' => "Sketchup.active_model.export('#{fresh}')", 'chụp ảnh' => "Sketchup.active_model.active_view.write_image(filename: '#{fresh}')",
+             'lưu tên mới' => "Sketchup.active_model.save('#{fresh}')", 'chép' => "FileUtils.cp('#{HOME}/a.txt', '#{fresh}')" }
+    quiet = ways.reject { |_, code| r = bot(code, mode: 'default', ghi_de: [fresh]); r[1] && r[2].size == 1 && @asked[0][1] == [fresh] && file('moi.txt').nil? }
+    check 'Manual: khai ghi file mới trong dự án thì vẫn hỏi, có tên file', quiet.empty?, quiet.keys
+    check 'Manual: câu hỏi nói là ghi file, không nói nhầm là ngoài dự án', bot(write, mode: 'default', ghi_de: [fresh])[2] == [[R::WRITE]] && bot(ways['xuất'], mode: 'default', ghi_de: [fresh])[2] == [[R::SAVE]], @asked
+    check 'Manual: cho phép thì ghi được', !bot(write, mode: 'default', ghi_de: [fresh], allow: true)[1] && file('moi.txt') == 'x'
+    check 'Manual: khai file này mà ghi file kia thì cũng hỏi trước', bot("File.write('#{HOME}/khac.txt', 'x')", mode: 'default', ghi_de: [fresh])[2].size == 1 && file('khac.txt').nil?
+
+    said, failed, asked = bot("File.delete('#{HOME}/a.txt'); #{write}", mode: 'default', said: 'xoá a.txt', xoa: ["#{HOME}/a.txt"])
+    check 'Manual: nhắn xoá một file, bot kèm ghi file mới không khai thì chặn, chỉ cho bot cách khai', failed && asked.empty? && file('moi.txt').nil? && said.include?('ghi_de') && !said.include?('ngoài thư mục'), said
+    check 'Manual: khai đủ thì hỏi', bot("File.delete('#{HOME}/a.txt'); #{write}", mode: 'default', said: 'xoá a.txt', xoa: ["#{HOME}/a.txt"], ghi_de: [fresh])[2].size == 1 && file('a.txt')
+    logger = "require 'logger'; Logger.new('#{fresh}')"
+    check 'Manual: thư viện Ruby tự tạo file cũng không lọt', bot(logger, mode: 'default')[1] && file('moi.txt').nil?
+    hidden = ["m.name = 'X'", "m.find_entity_by_id(5).erase!", "m.set_attribute('a', 'b', 1)", "m.active_view.zoom_extents", "Dir.mkdir('#{HOME}/them')", "FileUtils.mkdir_p('#{HOME}/them')", "File.chmod(0444, '#{HOME}/b.txt')"]
+    loose = hidden.reject { |code| bot("m = Sketchup.active_model; #{code}; m.save", mode: 'default', said: 'lưu lại', ghi_de: ["#{HOME}/nhà.skp"])[2].size == 1 }
+    check 'Manual: nhắn lưu mà bot kèm việc khác thì hỏi', loose.empty?, loose
+    exact = { "File.delete('#{HOME}/a.txt')" => ['xoá a.txt', { xoa: ["#{HOME}/a.txt"] }], "FileUtils.rm_f('#{HOME}/a.txt')" => ['xoá a.txt', { xoa: ["#{HOME}/a.txt"] }],
+              "File.open('#{HOME}/a.txt', 'w') { |f| f.puts 'x' }" => ['ghi đè a.txt', { ghi_de: ["#{HOME}/a.txt"] }],
+              "path = File.join('#{HOME}', 'a.txt')\nFile.write(path, 'x') if File.exist?(path)" => ['ghi đè a.txt', { ghi_de: ["#{HOME}/a.txt"] }],
+              "Sketchup.active_model.active_view.write_image(filename: '#{HOME}/a.txt', width: 5)" => ['ghi đè a.txt', { ghi_de: ["#{HOME}/a.txt"] }],
+              'Sketchup.active_model.save' => ['lưu lại', {}] }
+    noisy = exact.reject { |code, (words, lists)| bot(code, mode: 'default', said: words, **lists)[1..2] == [false, []] }
+    check 'Manual: đúng việc đã nhắn rõ thì vẫn không hỏi lại', noisy.empty?, noisy.keys
+
+    # Bot tạo file (đã được phép) rồi sửa hay xoá tiếp file đó trong cùng tin nhắn
+    again = lambda do |mode, code, lists|
+      reset_files
+      asked = []
+      tools = C::Tools.new { |kinds, _files, _detail, &done| asked << kinds; done.call(asked.size == 1) }
+      tools.gate = C::Gate.new(mode: mode, folder: HOME, text: 'vẽ tủ')
+      tools.call('run_ruby', { 'code' => write }) { |_| nil }
+      asked << :san if asked.empty?
+      tools.call('run_ruby', { 'code' => code }.merge(lists)) { |_| nil }
+      [asked.size - 1, file('moi.txt')]
+    end
+    change = "File.write('#{fresh}', 'y')"
+    erase = "File.delete('#{fresh}')"
+    check 'Manual: ghi lại hay xoá file bot vừa tạo cũng hỏi', again['default', change, 'ghi_de' => [fresh]] == [1, 'x'] && again['default', erase, 'xoa' => [fresh]] == [1, 'x'],
+          [again['default', change, 'ghi_de' => [fresh]], again['default', erase, 'xoa' => [fresh]]]
+    check 'Accept edits: file bot vừa tạo thì sửa, xoá tiếp không hỏi', again['acceptEdits', change, 'ghi_de' => [fresh]] == [0, 'y'] && again['acceptEdits', erase, 'xoa' => [fresh]] == [0, nil]
+    check 'Manual: trong một lệnh đã cho phép thì ghi, sửa, xoá file mới đó liền được', bot("#{write}; #{change}; #{erase}; 7", mode: 'default', allow: true)[0] == '7'
+    check 'Manual: file tạm của thư viện Ruby không bị chặn', bot("require 'tempfile'; t = Tempfile.new('x'); t.path.size > 3", mode: 'default')[0] == 'true', bot("require 'tempfile'; t = Tempfile.new('x'); t.path.size > 3", mode: 'default')
+
+    # Đã bấm "Cho phép hết lượt này": không ai xem lại đoạn code sau, nên chỉ được đúng loại việc đó
+    later = lambda do |code, kinds|
+      reset_files
+      tools = C::Tools.new { |asked, _files, _detail, &done| (asked - kinds).empty? ? done.call(true, true) : done.call(false) }
+      tools.gate = C::Gate.new(mode: 'default', folder: HOME, text: 'vẽ tủ')
+      tools.call('run_ruby', { 'code' => code }) { |_| nil }
+    end
+    away = "#{BOX}/ngoai/la.txt"
+    later["File.write('#{away}', 'x')", [R::WRITE]]
+    check 'cho phép ghi file hết lượt: không ghi được ra ngoài dự án mà không khai', file(away).nil?
+    later[write, [R::WRITE]]
+    check 'cho phép ghi file hết lượt: ghi trong dự án thì được', file('moi.txt') == 'x'
+    later["m = Sketchup.active_model; m.name = 'X' if m.respond_to?(:name=); #{logger}", [R::DRAW]]
+    check 'cho phép vẽ hết lượt: không ghi lén được file', file('moi.txt').nil?
+
+    reset_files
+    asked = []
+    tools = C::Tools.new { |kinds, _files, _detail, &done| asked << kinds; done.call(asked.size == 1) }
+    tools.gate = C::Gate.new(mode: 'default', folder: HOME, text: 'vẽ tủ')
+    native = lambda do |tool, input|
+      answer = nil
+      hook = tools.check('tool_name' => tool, 'tool_input' => input)
+      tools.call('approve', 'tool_name' => tool, 'input' => input) { |r| answer = JSON.parse(r['content'][0]['text'])['behavior'] }
+      File.write(input['file_path'], 'x') if tool == 'Write' && answer == 'allow'
+      [answer, hook.empty?]
+    end
+    first = native['Write', { 'file_path' => fresh, 'content' => 'x' }]
+    check 'Manual, công cụ của Claude: sửa, ghi lại, xoá file vừa tạo cũng hỏi từng lần',
+          first[0] == 'allow' && [['Write', { 'file_path' => fresh, 'content' => 'y' }], ['Edit', { 'file_path' => fresh, 'new_string' => 'y' }], ['Bash', { 'command' => "rm '#{fresh}'" }]]
+                                  .all? { |tool, input| native[tool, input][0] == 'deny' } && asked.size == 4, asked
   end
 end
 

@@ -1068,7 +1068,7 @@ module VGD
 
       # kinds: các loại việc cần phép (risk.rb), files: tên file nếu biết, detail: nội dung đầy đủ
       def ask(kinds, files, detail, &done)
-        return done.call(true) if (kinds - @allowed).empty?
+        return done.call(true, true) if (kinds - @allowed).empty?
 
         @question_id += 1
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }

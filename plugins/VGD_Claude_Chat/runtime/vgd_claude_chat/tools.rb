@@ -270,8 +270,10 @@ module VGD
         gate = @gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')
         verdict = gate.ruby(code, deletes, writes)
         kinds = Risk.kinds(code)
-        run = lambda do |approved, reply = done|
-          permit = Permit.new(gate, deletes: deletes, writes: writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions')
+        # again: không ai thấy đoạn code này, chỉ là loại việc đã được cho phép hết lượt
+        run = lambda do |approved, reply = done, again = false|
+          fresh = again && ((verdict.kinds & [Risk::WRITE, Risk::SAVE]).any? ? :inside : :none)
+          permit = Permit.new(gate, deletes: deletes, writes: writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions', fresh: fresh || (approved ? :any : :none))
           @before_change&.call unless kinds.empty? && Risk.reads_only?(code)
           said, failed = RubyRunner.run(code, permit, wrap: kinds.empty? && Risk.needs_wrapping?(code)) { @mark&.call }
           reply.call(paged(Pins.current ? Pins.current.hide_strange(said) : said, failed))
@@ -281,8 +283,8 @@ module VGD
         when :refuse then done.call(text(verdict.message, true))
         else
           files = verdict.files.empty? ? Risk.files(code) : verdict.files
-          @ask.call(verdict.kinds, files.map { |f| described(f) }, code) do |allowed|
-            allowed ? here(done) { |reply| run.call(true, reply) } : done.call(text(REFUSED, true))
+          @ask.call(verdict.kinds, files.map { |f| described(f) }, code) do |allowed, again|
+            allowed ? here(done) { |reply| run.call(true, reply, again) } : done.call(text(REFUSED, true))
           end
         end
       end

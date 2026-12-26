@@ -34,8 +34,10 @@ module VGD
 
       # text: chính tin nhắn người dùng vừa gõ. on_consent: gọi khi làm một việc cứng nhờ tin nhắn đó, để ghi vào khung chat
       # model: model của lượt này; không đưa thì là model đang mở
-      def initialize(mode:, folder:, text: '', model: nil, &on_consent)
+      # every_time: ghi hay xoá file nào cũng hỏi, kể cả file bot vừa tạo. Cấp Manual luôn như vậy
+      def initialize(mode:, folder:, text: '', model: nil, every_time: false, &on_consent)
         @mode = MODES.any? { |id, _| id == mode } ? mode : DEFAULT
+        @every_time = every_time || @mode == 'default'
         @folder = folder.to_s
         @consent = Consent.new(text)
         @model = model
@@ -64,10 +66,9 @@ module VGD
         writes |= [model_path] if Risk.saves_open_model?(code) && !model_path.empty?
         hard = deletes.reject { |f| free_to_delete?(:delete, f) }
         over = writes.reject { |f| free_to_write?(f) }
-        asked = [(Risk::DELETE unless hard.empty?), (Risk::OVERWRITE if over.any? { |f| File.exist?(f) }),
-                 (Risk::OUTSIDE if over.any? { |f| !File.exist?(f) })].compact
-        # Manual cũng không hỏi lại việc xoá, ghi đè mà tin nhắn người dùng đã nói rõ, miễn là lệnh không vẽ gì thêm
-        requested = asked.empty? && (deletes + writes).any? && (kinds - FILE_KINDS).empty? && !Risk.draws?(code)
+        asked = [(Risk::DELETE unless hard.empty?), *write_kinds(over, kinds)].compact
+        # Manual cũng không hỏi lại việc xoá, ghi đè mà tin nhắn người dùng đã nói rõ, miễn là lệnh không làm gì khác
+        requested = (hard + over).empty? && (deletes + writes).any? && (kinds - FILE_KINDS).empty? && Risk.only_files?(code)
         asked |= level_kinds(code, kinds) unless requested
         return Verdict.new(answer: :run) if asked.empty?
 
@@ -125,7 +126,7 @@ module VGD
           file = full_path(native_file(input))
           return if file.empty? || (plan? && file =~ %r{/\.claude/plans/[^/]+\.md\z})
 
-          [Risk::OVERWRITE, [file]] if replaces?(tool, file) && !free_to_write?(file)
+          [Risk::OVERWRITE, [file]] if replaces?(tool, file) && !made?(file) && !free_to_write?(file)
         end
       end
 
@@ -174,15 +175,15 @@ module VGD
       # ---- luật cứng về file
 
       def free_to_delete?(action, file)
-        return true if made?(file)
+        return true if made?(file) && !@every_time
         return false if critical?(file)
 
         @consent.covers?(action, real_path(file), homes) && noted(action, file)
       end
 
       def free_to_write?(file)
-        return made?(file) || inside?(file) || %w[auto bypassPermissions].include?(@mode) unless File.exist?(file)
-        return true if made?(file)
+        return !@every_time && (made?(file) || inside?(file) || %w[auto bypassPermissions].include?(@mode)) unless File.exist?(file)
+        return true if made?(file) && !@every_time
         return false if critical?(file)
 
         model = model_path
@@ -243,6 +244,13 @@ module VGD
       end
 
       private
+
+      # Loại câu hỏi cho các file bot khai sẽ ghi. Lưu, xuất model đã có loại riêng thì không nói thêm là ghi file
+      def write_kinds(files, kinds)
+        old, fresh = files.partition { |f| File.exist?(f) && !made?(f) }
+        near, far = fresh.partition { |f| inside?(f) || made?(f) }
+        [(Risk::OVERWRITE if old.any?), (Risk::OUTSIDE if far.any?), (Risk::WRITE if near.any? && !kinds.include?(Risk::SAVE))]
+      end
 
       def model_path
         (@model || Sketchup.active_model)&.path.to_s
