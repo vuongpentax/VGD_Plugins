@@ -40,7 +40,9 @@ jobs:
         shell: bash
         run: |
           for file in $(git ls-files '*.rb'); do ruby -c "$file"; done
-          for file in dev/test_*.rb; do echo "== $file"; ruby "$file"; done
+          failed=""
+          for file in dev/test_*.rb; do echo "== $file"; ruby "$file" || failed="$failed $file"; done
+          if [ -n "$failed" ]; then echo "KHÔNG ĐẠT:$failed"; exit 1; fi
 
   quy-uoc-va-giao-dien:
     name: Quy ước repo và giao diện (Playwright)

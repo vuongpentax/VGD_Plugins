@@ -12,7 +12,7 @@ plug = File.join(fake, 'SketchUp/SketchUp 2022/SketchUp/Plugins')
 FileUtils.mkdir_p(File.join(plug, 'cool_tool/lib/sub'))
 tool_rb = "puts 'tool'\n# tiếng Việt\n" * 200
 data_bin = (0..255).to_a.pack('C*') * 40
-File.write(File.join(plug, 'cool_tool.rb'), tool_rb)
+File.binwrite(File.join(plug, 'cool_tool.rb'), tool_rb) # File.write trên Windows đổi xuống dòng thành CRLF
 File.write(File.join(plug, 'cool_tool/lib/sub/x.rb'), "x=1\n" * 50)
 File.binwrite(File.join(plug, 'cool_tool/data.bin'), data_bin)
 File.write(File.join(plug, 'single.rb'), "puts 1\n")
