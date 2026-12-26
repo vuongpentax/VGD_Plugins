@@ -106,7 +106,7 @@ module VGD
       # Tắt SketchUp hoặc tải lại code: nhả cổng, giữ nguyên lựa chọn bật
       def shutdown
         UI.stop_timer(@timer) if @timer
-        @timer = nil
+        @timer = @steps = @process = nil
         write('pid' => nil) if @server && saved['pid'] == Process.pid
         release
         @where = 'off'

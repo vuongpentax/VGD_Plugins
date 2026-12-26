@@ -555,6 +555,10 @@ module ClaudeChatOutsideTest
       check 'lệnh nối có đủ dấu nháy đi cặp, JSON đọc lại được, chờ đủ lâu cho người dùng bấm', second.count('"').even? && JSON.parse(second[/"(\{.*\})"/, 1].gsub('\\"', '"'))['timeout'] > C::Outside::WAIT * 1000
       check 'cmd của Windows đọc lệnh nối đúng từng chữ', through_cmd(outside.code_command.delete_prefix('claude ')) if Gem.win_platform?
       check 'xong thì báo', !shown['busy'] && shown['said'].start_with?('Đã nối với Claude Code')
+      dialog.callbacks['outside_code'].call(nil, true)
+      outside.turn_off
+      check 'tắt giữa lúc đang nối thì nút không bị khoá mãi', !shown['busy']
+      outside.turn_on
       C::WinProcess.code = 1
       dialog.callbacks['outside_code'].call(nil, false)
       tick(4)
