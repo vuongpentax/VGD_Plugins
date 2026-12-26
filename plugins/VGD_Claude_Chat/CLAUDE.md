@@ -27,11 +27,11 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `editor.rb`: công cụ `modify`, sửa món có sẵn; cắt gọt trên bản phóng to rồi thay hình ngay trong định nghĩa của món. `shape.rb`: phép tính trên các mặt của món (trong hay ngoài khối, cạnh lồi, lưỡi vát và bo), không gọi SketchUp.
   - `layout_book.rb`: đọc, sửa file LayOut trên bản chép, xuất PDF, thay `.skp` nhúng trong gói `.layout`. Tên file ra do `Tools#layout_targets` chọn, không bao giờ là file đang có.
   - `tag_kinds.rb`: đoán tag là sàn, tường, đèn...; không đoán được thì trả nil để hỏi, không gán bừa. `survey.rb`: chia model thành món và phòng. `takeoff.rb` (bóc khối lượng), `checkup.rb` (soát, chỉ đọc), `scenes.rb` (tạo scene) đều dùng `Survey`.
-  - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
+  - `turn_undo.rb`: hoàn tác cả lượt. `own_undo.rb`: bot tự lùi lần sửa gần nhất của nó, chỉ khi chứng minh được không lùi trúng việc của người khác. `shot.rb`: chụp theo scene, món, góc chuẩn; `view_state.rb`: nhớ và trả lại góc nhìn, dùng chung với `scenes.rb`. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `standards.rb`: quy chuẩn đang dùng (bản tải về, không có thì bản kèm plugin trong `quy_chuan/`): `chung.md` ghép vào `prompt.md` ở chỗ `{{QUY_CHUAN}}`, mỗi tệp `viec/*.md` là một chủ đề của công cụ `guide`. `standards_sync.rb`: xem và tải bản mới từ repo quy chuẩn.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, dựng khối hộp, đo, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
   - `dock.rb`: khung chat áp mép vùng vẽ như tray, đi theo cửa sổ, thu gọn. `win_window.rb`: hỏi vị trí cửa sổ và dời khung chat bằng hàm của Windows (Fiddle), tính bằng điểm ảnh thật.
-  - `outside.rb`: cho Claude Code, app Claude trên cùng máy dùng các công cụ đó (mục Kết nối): bật tắt, khoá, hỏi phép, nhiều cửa sổ, hoàn tác riêng. `outside_server.rb`: cổng riêng, kế thừa `McpServer`. `mcpb.rb`, `outside/bridge.js`: gói cài và cầu nối cho app Claude. `outside/huong_dan.md`: hướng dẫn gửi kèm kết quả đầu tiên.
+  - `outside.rb`: cho Claude Code, app Claude trên cùng máy dùng các công cụ đó (mục Kết nối): bật tắt, khoá, hỏi phép, nhiều cửa sổ, hoàn tác riêng. `outside_server.rb`: cổng riêng, kế thừa `McpServer`. `mcpb.rb`, `outside/bridge.js`: gói cài và cầu nối cho app Claude. `outside/huong_dan.md`: hướng dẫn gửi kèm kết quả đầu tiên. `windows.rb`: các cửa sổ SketchUp đang mở, chọn theo tên file. `relay.rb`: chuyển một lần gọi sang cửa sổ khác. Việc chuyển đi luôn kèm đường dẫn file, cửa sổ nhận phải so lại (`Outside#wrong_file`).
   - `voice.rb`: gửi Win + H để mở nhập giọng nói của Windows, đọc bản Windows và ngôn ngữ đang chọn. Phần nhận ra chữ nói nằm trong `ui/index.html` (`watchKey`, `watchInput`); tin có chữ nói thì `Gate` nhận `text` rỗng, không bao giờ được tính là lời cho phép.
   - `attachments.rb`: tệp gửi kèm tin nhắn (nhận từng khúc, lấy chữ, giữ trong thư mục tạm). `office.rb`: đọc `.docx`, `.xlsx`, `.pptx` bằng Ruby thuần. `dxf.rb`: tóm tắt DXF. `ui/files.js`: phía trang (loại tệp nào nhận, lý do từ chối, đọc và vẽ PDF).
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
@@ -49,11 +49,12 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_solids.rb`: công cụ dựng, đo, tìm khối chồng nhau, bằng hình học giả có phép xoay và giãn (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_editor.rb`: sửa món, khối bị cắt thật bằng `dev/fake_khoi.rb`, so với số tính tay (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_layout.rb`: đọc, sửa file LayOut, xuất PDF, bằng `dev/fake_layout.rb` (gói `.layout` giả là zip thật; chỉ chạy ngoài SketchUp).
+- `ruby dev/test_shots.rb`: chụp theo scene, món, góc chuẩn và trả lại góc nhìn (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_survey.rb`: bóc khối lượng, soát model, tạo scene trên phòng mẫu có số tính tay. SketchUp giả dùng chung nằm ở `dev/fake_hinh.rb`.
 - `ruby dev/test_pins.rb`: comment ghim (nhóm lồng nhau, chép món, Make Unique, bung nhóm, Undo, file từ máy khác, ghim bị sửa tay, SketchUp 2022), bằng SketchUp giả làm theo tài liệu Ruby API (chỉ chạy ngoài SketchUp).
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
 - `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
-- `ruby dev/test_outside.rb`: đường nối cho Claude bên ngoài, bằng socket thật; có Node thì chạy cả `outside/bridge.js`, trên Windows thì chạy lệnh nối qua cmd.exe thật (chỉ chạy ngoài SketchUp).
+- `ruby dev/test_outside.rb`: đường nối cho Claude bên ngoài, bằng socket thật; có Node thì chạy cả `outside/bridge.js`, trên Windows thì chạy lệnh nối qua cmd.exe thật; cửa sổ SketchUp thứ hai là một tiến trình thật, `dev/cua_so_gia.rb` (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_dock.rb`: khung áp mép, bằng cửa sổ giả; trên Windows thì chạy thêm với cửa sổ Windows thật (chỉ chạy ngoài SketchUp).
 - `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho `test_chat.rb` và `test_outside.rb`.
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).

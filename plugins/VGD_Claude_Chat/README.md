@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.21, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.21.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.22, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.22.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -10,7 +10,7 @@ Bản đang thử: 0.5.1-beta.21, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Chọn model: Claude (Haiku, Sonnet, Opus, Fable), Gemini và ChatGPT (thử nghiệm).
 - Cài công cụ và đăng nhập bằng nút bấm, không cần mở terminal.
 - Thêm tệp vào tin nhắn bằng nút, kéo thả hoặc dán: ảnh, PDF, Word, Excel, PowerPoint, tệp chữ, DXF; tệp SketchUp, DWG và mô hình khác thì bot nhập vào model khi được nhờ.
-- Chạy Ruby trong SketchUp, xem model, chụp khung nhìn để tự kiểm tra.
+- Chạy Ruby trong SketchUp, xem model, chụp khung nhìn, scene, từng món hoặc góc chuẩn để tự kiểm tra; chụp xong trả lại góc nhìn như cũ.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
@@ -21,11 +21,11 @@ Bản đang thử: 0.5.1-beta.21, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Soát model: lỗi trong file, đồ đụng nhau, đụng tường, cao độ, thông thuỷ, món hở sàn. Chỉ báo, không tự sửa.
 - Tạo cả bộ scene mặt bằng, trần, bốn mặt đứng, phối cảnh cho từng phòng, không đụng scene có sẵn.
 - Ghim comment có số lên model, lưu trong file `.skp`: bot đọc, sửa đúng món, trả lời ngay dưới comment.
-- Hoàn tác cả lượt bằng một nút. Tự chép một bản `.skp` trước khi bot sửa.
+- Hoàn tác cả lượt bằng một nút. Bot tự lùi được lần sửa gần nhất của chính nó, không đụng tới phần người dùng sửa. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Quy tắc chung: lời dặn của người dùng lưu một chỗ, Claude, Gemini, ChatGPT đều nhận đúng cùng một bộ, ở mọi file. Dặn trong chat thì bot đề nghị, bấm Lưu mới tính.
 - Quy chuẩn dựng hình lấy từ repo công khai [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills), mọi máy dùng chung: sửa ở đó, mở lại SketchUp là bot theo bản mới, không phải cài lại plugin, không cần tài khoản GitHub. Mất mạng thì dùng bản đã tải, chưa tải lần nào thì dùng bản kèm plugin.
-- Cho Claude Code và app Claude trên cùng máy dùng công cụ SketchUp, không qua khung chat. Tắt sẵn; việc cần phép vẫn hỏi trong SketchUp.
+- Cho Claude Code và app Claude trên cùng máy dùng công cụ SketchUp, không qua khung chat; mở nhiều cửa sổ thì chọn theo tên file. Tắt sẵn; việc cần phép vẫn hỏi trong SketchUp.
 - Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
@@ -53,7 +53,10 @@ Mục Kết nối trong ngăn bên trái. Bật thì mở thêm một máy chủ
 1. **Địa chỉ và khoá cố định**: chỉ nghe ở `127.0.0.1`, cổng trong khoảng 47823 tới 47842, khoá ngẫu nhiên 64 ký tự nằm trong `settings.json`, đổi khi người dùng bấm Đổi khoá. Từ chối mọi yêu cầu có `Origin` (trang web), tên máy lạ, sai khoá.
 2. **Claude Code** nối thẳng qua HTTP: nút Nối với Claude Code chạy `claude mcp add-json` với tên `vgd-sketchup`. **App Claude** không nối được địa chỉ trong máy, nên plugin tạo gói `.mcpb`: một cầu nối Node nhỏ, đọc địa chỉ và khoá trên máy mỗi lần gọi, trong gói không có khoá.
 3. **Quyền**: ba mức Chỉ xem, Hỏi trước mỗi lần sửa (mặc định), Tự sửa model. Xoá, lưu đè, ghi file, comment người khác viết thì mức nào cũng hỏi, ngay trong SketchUp. Chữ do chương trình bên ngoài gửi tới không bao giờ được tính là lời cho phép. Không bấm trong 3 phút rưỡi thì coi như chưa làm.
-4. **Đúng file**: phiên mới, đổi tab, đổi file thì phải xem model lại rồi mới được sửa. Mỗi lúc một cửa sổ SketchUp giữ kết nối; cửa sổ khác giành được bằng nút Nối cửa sổ này.
+4. **Đúng file**: phiên mới, đổi tab, đổi file thì phải xem model lại rồi mới được sửa.
+   - Nhiều cửa sổ SketchUp: một cửa sổ giữ địa chỉ cố định và chuyển việc sang cửa sổ được chọn (`windows.rb`, `relay.rb`). Mỗi cửa sổ có thêm một cổng riêng chỉ nghe trong máy, khoá tính từ khoá chính, đổi theo từng lần mở; tệp `cua_so/<số>.json` chỉ ghi cổng và file đang mở.
+   - Công cụ `windows` chọn theo đúng tên file, đường dẫn hoặc số cửa sổ; gần giống hay trùng tên thì không đoán. Từ hai cửa sổ mà chưa chọn thì chưa xem, chưa sửa gì. Việc chuyển đi có ghi đường dẫn file, cửa sổ nhận so lại ngay trước khi đụng vào model, khác là từ chối.
+   - SketchUp 2027: mỗi cửa sổ chỉ tính tab đang mở. Nút Nối cửa sổ này vẫn dùng được để đổi cửa sổ giữ kết nối.
 5. **Khung chat đang làm** thì việc từ bên ngoài chờ. Đóng khung chat vẫn dùng được, cần hỏi thì khung tự mở.
 6. **Quy chuẩn và quy tắc** gửi kèm kết quả công cụ đầu tiên, và gửi lại khi vừa đổi. Công cụ gắn với khung chat (tệp gửi kèm, kỹ năng, đề nghị quy tắc) thì không đưa ra ngoài.
 7. Có nút hoàn tác riêng, và chép `.skp` trước khi sửa như khung chat.
@@ -114,6 +117,17 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 4. Cập nhật hình: thay bản `.skp` nhúng trong gói `.layout` bằng bản chép của model đang mở, khi chắc đó là model của file; không chắc thì từ chối và nói vì sao.
 5. Dùng API có từ LayOut 2020.1 nên chạy từ SketchUp 2022. Xuất các trang rời nhau trong một PDF cần SketchUp 2024. Hatch mặt cắt của SketchUp 2027 không ra khi xuất bằng API, phải xuất từ LayOut.
 
+### Bot tự hoàn tác (`undo_last`: `own_undo.rb`)
+
+1. Lùi một lần gọi công cụ gần nhất của bot, gọi tiếp thì lùi thêm lần trước đó, qua cả lượt trước. Đi qua cổng quyền như một lần sửa.
+2. SketchUp không cho biết bước trên cùng là của ai, nên chỉ lùi khi mọi thao tác từ lần sửa đó tới giờ đều có dấu của bot. Người dùng vừa sửa, vừa Ctrl+Z, hoặc plugin khác xen vào thì từ chối.
+3. Lùi từng bước, sau mỗi bước soát lại dấu. Lỡ trúng bước không phải của bot thì làm lại bước đó ngay rồi dừng.
+4. Claude bên ngoài: phiên nào chỉ lùi được việc của phiên đó.
+
+### Chụp ảnh (`screenshot`: `shot.rb`, `view_state.rb`)
+
+Chụp theo scene hoặc món thì nhớ camera, scene, tag, mặt cắt, style, bóng trước khi đổi, chụp xong trả lại và soát lại, còn khác thì nói rõ. Không ghi thêm bước Undo nào.
+
 ### Giọng nói
 
 1. `voice.rb` chỉ gửi tổ hợp Win + H cho Windows sau khi giao diện đưa con trỏ vào ô. Windows nghe và gõ chữ vào ô. Plugin không thu âm, không nhận âm thanh. Windows gửi âm thanh tới Microsoft, nên lần đầu phải bấm đồng ý.
@@ -170,12 +184,12 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.21 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.22 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.21:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.22:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -185,6 +199,10 @@ Khung nằm như tray: đã thử với cửa sổ Windows thật do test tạo 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
 
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
+
+Nhiều cửa sổ: đã thử với hai tiến trình thật nối nhau qua cổng thật, SketchUp là giả. Chưa thử với hai cửa sổ SketchUp thật.
+
+Chụp theo scene, theo món và bot tự hoàn tác: kiểm bằng SketchUp giả. Chưa thử trong SketchUp thật. Cần thử tận tay: chụp một scene khác rồi xem góc nhìn và tag có trở lại y nguyên; nhờ bot vẽ sai rồi bảo lùi lại; tự vẽ thêm một món rồi bảo bot lùi (phải từ chối).
 
 Sửa món: khối bị cắt thật bằng phép cộng trừ trong SketchUp giả, thể tích so với số tính tay. Chưa thử trong SketchUp thật. Cần thử tận tay: khoan dãy lỗ trên một tấm rồi Ctrl+Z một lần, vát và bo cạnh, trừ hai khối.
 

@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Chụp theo scene, chọn cửa sổ, bot tự hoàn tác (beta.22):
+- Bot chụp được theo tên scene, theo món (tự zoom vừa món) hoặc theo góc chuẩn (trước, sau, trái, phải, trên, dưới, phối cảnh), ảnh rộng tới 1600 dù khung vẽ nhỏ hơn. Chụp xong góc nhìn, scene, tag ẩn hiện trở lại như cũ.
+- Bot làm sai thì tự lùi đúng lần sửa gần nhất của nó. Có thao tác của người dùng hoặc plugin khác xen vào thì từ chối, không đụng tới phần đó.
+- Claude bên ngoài: mở nhiều cửa sổ SketchUp thì chọn được cửa sổ theo tên file. Chưa chọn thì chưa làm; cửa sổ đã chọn đóng hoặc mở file khác thì phải chọn lại. Kết quả nào cũng ghi tên file đang nối, câu hỏi cho phép hiện ở đúng cửa sổ có file đó.
+- Chụp và tự hoàn tác dùng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp, ở mọi cửa sổ.
+
 Sửa món, file LayOut, lưu không hỏi (beta.21):
 - Bot khoan lỗ, dãy lỗ, vát, bo cạnh, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu bằng công cụ có sẵn. Mỗi lần là một bước Undo. Món hết kín thì huỷ, component có nhiều bản thì hỏi đổi hết hay tách riêng.
 - Bot đọc và sửa file LayOut mà không cần mở LayOut hay SketchUp thứ hai: kiểu kích thước (kể cả đoạn đường gióng nhô ra), nhãn, scene, tỉ lệ khung hình, cập nhật hình theo model đang mở, xuất PDF chọn trang. Luôn ghi ra bản mới `_V2`, `_V3`, file gốc giữ nguyên.

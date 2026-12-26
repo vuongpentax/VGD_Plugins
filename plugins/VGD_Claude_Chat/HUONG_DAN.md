@@ -116,6 +116,7 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 3. Trước khi bot sửa model, khung chat tự chép một bản `.skp` (cách nhau ít nhất 10 phút). Bấm **Mở bản sao lưu** để mở thư mục, chọn bản theo ngày giờ rồi mở bằng SketchUp.
 4. Bản sao không bao giờ tự xoá và không đè lên file nào. Chiếm nhiều chỗ thì khung chat nhắc, anh/chị tự dọn.
 5. File nặng thì SketchUp đứng một lúc khi chép.
+6. Bot vẽ sai thì nhắn "lùi lại lần vừa rồi": bot chỉ lùi phần của nó. Anh/chị đã tự sửa sau đó thì bot từ chối, không làm mất phần của anh/chị.
 
 ## Comment trên model
 
@@ -224,7 +225,7 @@ Cần biết:
 - Mặc định mỗi lần sửa đều hỏi, câu hỏi hiện trong khung VGD Claude Chat ở SketchUp. Không bấm trong khoảng 3 phút thì coi như chưa làm. Muốn đỡ hỏi thì chọn **Tự sửa model**; xoá file, lưu đè, ghi file thì vẫn hỏi.
 - Nhắn cho phép bên Claude Code hay app Claude thì không tính, phải bấm trong SketchUp.
 - Đóng khung chat vẫn dùng được, đóng SketchUp là ngắt. Lần sau mở SketchUp thì tự nối lại.
-- Mở nhiều cửa sổ SketchUp thì mỗi lúc một cửa sổ được nối. Qua cửa sổ kia, mở Kết nối, bấm **Nối cửa sổ này**.
+- Mở nhiều cửa sổ SketchUp thì nói rõ tên file, ví dụ "làm trong file Bếp.skp". Claude chọn đúng cửa sổ đó, câu hỏi cho phép cũng hiện ở đó. Hai file trùng tên thì Claude hỏi lại. Khỏi phải bấm Nối cửa sổ này.
 - Nghi lộ khoá thì vào **Việc khác**, bấm **Đổi khoá**, rồi bấm lại **Nối với Claude Code**. App Claude thì khỏi làm lại.
 - Dựng sai thì mở Kết nối, bấm **Hoàn tác phần vừa làm**, hoặc Ctrl+Z.
 
