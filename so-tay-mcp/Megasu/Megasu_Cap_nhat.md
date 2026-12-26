@@ -1,22 +1,22 @@
 ---
 ten: Megasu - lich su cap nhat
 cong_cu: Megasu
-phien_ban_moi_nhat: 1.9.2 (25/12/2026)
+phien_ban_moi_nhat: 1.9.5 (25/12/2026)
 doc_khi: truoc khi goi mot lenh Megasu ma khong tim thay nut, hoac khi Megasu vua ra ban moi
 file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 ---
 
-# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 1.9.2 (cập nhật 25/12/2026)
+# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 1.9.5 (cập nhật 26/12/2026)
 
 1. **File liên quan (đường dẫn tính từ gốc bộ sổ tay):**
    1. `CLAUDE.md` và `00_Muc_luc.md`: đọc trước tiên.
-   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.9.2.
+   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.9.5.
    3. `02_Cach_ve.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
    4. `SketchUp/SketchUp_Cong_cu.md`: công cụ gốc SketchUp.
 2. **Dùng file ni để làm chi:** trước khi gọi một lệnh Megasu, tra mục "Tên lệnh đã đổi" ở đầu file. Megasu đổi tên, gộp lệnh rất nhanh; gọi tên cũ thì không tìm thấy nút.
 3. **Thứ tự:** bản MỚI NHẤT ĐỨNG ĐẦU, đi dần về bản 1.0.0.
-4. **Bản mới nhất đã ghi:** 1.9.2 (25/12/2026). Tổng cộng 93 bản, từ 27/11/2026 tới 25/12/2026.
-5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước); bản 1.8.8 tới 1.9.2 đọc trên trang tiếng Việt ngày 25/12/2026.
+4. **Bản mới nhất đã ghi:** 1.9.5 (25/12/2026). Tổng cộng 96 bản, từ 27/11/2026 tới 25/12/2026.
+5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước); bản 1.8.8 tới 1.9.2 đọc trên trang tiếng Việt ngày 25/12/2026; bản 1.9.3 tới 1.9.5 đọc trên trang tiếng Việt ngày 26/12/2026.
 6. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn (nội dung trang thuộc bản quyền Megasu). Tên lệnh giữ đúng tiếng Anh như trang ghi.
 7. **Ký hiệu:** [Mới] tính năng mới; [Cải tiến]; [Đổi] đổi cách dùng hoặc đổi tên; [Sửa] sửa lỗi. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
 8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu.md` cùng lúc để hai file khớp nhau. `02_Cach_ve.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
@@ -24,6 +24,15 @@ file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 ---
 
 ## A. Tên lệnh đã đổi (tên mới nhất đứng đầu, dùng TÊN MỚI khi gọi)
+
+Bản 1.9.3 tới 1.9.5:
+
+1. **Upload → Share Temporary Link** (1.9.5). Lệnh đưa model lên mạng: MCP KHÔNG tự bấm, chỉ khi anh bảo, dù máy còn hiện tên cũ hay đã hiện tên mới.
+2. **Intersection Point → Cross Point** (1.9.5).
+3. **Screenshot → Copy Viewport to Clipboard**, nằm trong nút xổ **Copy** (1.9.5).
+4. **Purge** và **Delete Guide, Dimension, Text** chuyển vào menu chuột phải (1.9.5). Trang không nói Purge là nút nào trong các lệnh Purge (Quick Purge, Purge Coplanar Edges...): chưa xác minh. Tìm trên ribbon không thấy thì xem menu chuột phải.
+5. Lệnh mới **Cloth Gravity**, **Copy Selection to Clipboard**, **Heal Faces**, **Heal Holes**, **Heal Corners** (1.9.5).
+6. Mã Ruby của các lệnh trên: chưa xác minh. Mã cũ là `intersection_point`, `screenshot`, `delete_guide`, `delete_dimension`, `delete_text`; Upload chưa từng biết mã.
 
 Bản 1.8.8 tới 1.9.2:
 
@@ -93,11 +102,40 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 
 1. Lỗi đọc trang liên tiếp: 0.
 2. Ngày có bản mới gần nhất: 25/12/2026.
-3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 25/12/2026 (tới bản 1.9.2).
+3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 26/12/2026 (tới bản 1.9.5).
 
 ---
 
 ## C. Các bản (mới nhất trước)
+
+### 1.9.5 (25/12/2026)
+1. [Mới] **Cloth Gravity:** mô phỏng vải rơi, phồng, bay hoặc thành dáng gối, trong cửa sổ riêng.
+2. [Mới] **Copy Selection to Clipboard:** chép riêng vật đang chọn vào bảng tạm thành tệp SketchUp.
+3. [Mới] **Heal Faces:** gỡ góc bo, góc vát, lỗ, hốc, gờ rồi lấp kín chỗ đó.
+4. [Mới] **Heal Holes, Heal Corners:** lấp mọi lỗ; đưa mọi góc bo, góc vát về góc sắc.
+5. [Đổi] **Upload** đổi tên thành **Share Temporary Link**.
+6. [Đổi] **Intersection Point** đổi tên thành **Cross Point**.
+7. [Đổi] **Screenshot** đổi tên thành **Copy Viewport to Clipboard**, nằm trong nút xổ Copy.
+8. [Đổi] **Purge** và **Delete Guide, Dimension, Text** chuyển vào menu chuột phải.
+9. [Cải tiến] **Round Corner:** bo, vát hoặc soi riêng góc vừa bấm.
+10. [Cải tiến] **Quick Split:** giữ Alt để đường chia là cạnh mềm.
+11. [Cải tiến] **Retopology, Subdivide, Relax, Smooth:** không đụng tới bản đang khóa.
+12. [Sửa] **Retopology:** dựng được khi chọn nhiều bản của cùng một component.
+- **Ý nghĩa:** Share Temporary Link là Upload mang tên mới, vẫn đưa model ra ngoài máy: MCP KHÔNG tự bấm, chỉ khi anh bảo. Heal Holes lấp MỌI lỗ, nên đừng chạy trên ván có lỗ khoan hay tường có ô cửa [SL].
+
+### 1.9.4 (25/12/2026)
+1. [Cải tiến] **Door, Window, Opening:** nhanh hơn khoảng 40% khi rê chuột.
+2. [Sửa] Hai khối có mặt gần trùng nhau không còn sinh mặt thừa. Trang không nói lệnh nào; có lẽ là Boolean [SL].
+3. [Sửa] Chữ trong **Check for Updates** hiện rõ ở Dark Mode.
+
+### 1.9.3 (25/12/2026)
+1. [Cải tiến] **Import 3D:** model có cả bản V-Ray lẫn bản Corona thì chỉ lấy bản V-Ray.
+2. [Cải tiến] **Stretch:** kéo xong vẫn giữ vùng chọn, cạnh đang chọn hiện màu xanh.
+3. [Cải tiến] **Optimize Model:** ẩn được vật; giữ Shift để chọn thêm vật.
+4. [Cải tiến] **Stair, Stair from Faces:** phím Down tách bậc khỏi bản thang.
+5. [Cải tiến] **Search Commands:** gọi bằng phím tắt thì cửa sổ mở ngay tại con trỏ.
+6. [Sửa] **Import 3D:** giữ đủ mặt ở vật đã phóng to nhiều lần.
+- **Ý nghĩa:** Stretch xong vùng chọn còn nguyên: bỏ chọn trước khi chạy lệnh kế, kẻo lệnh áp nhầm lên vùng cũ [SL]. Ô Search mở tại con trỏ nên vị trí thay đổi theo chuột: chụp màn hình rồi mới bấm [SL].
 
 ### 1.9.2 (25/12/2026)
 1. [Mới] **Fill Gap:** dựng mặt lấp khoảng trống giữa các khối rời nhau.

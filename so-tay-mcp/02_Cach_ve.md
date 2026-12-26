@@ -1,12 +1,12 @@
 ---
 ten: Cach ve - quy trinh dung va quy cach cac kieu nha
 ap_dung_cho: moi cong cu (lenh ghi kem nguon (MS) Megasu, (SU) SketchUp, (ZSU), (KSU))
-megasu_doi_chieu: 1.9.2 (ten lenh), quy trinh viet tu ban 1.5.6, bo sung lenh moi 1.6.9 toi 1.9.2
+megasu_doi_chieu: 1.9.5 (ten lenh), quy trinh viet tu ban 1.5.6, bo sung lenh moi 1.6.9 toi 1.9.5
 doc_khi: bat dau dung mot cong trinh hoac mot phan (luoi cot, tuong, cua, san, thang, mai, op, don file); can kich thuoc, quy cach nha o, nha xuong; dung tu go cong nghiep (ZSU), nesting va xuat CNC (KSU)
 file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megasu_Cong_cu.md, SketchUp/SketchUp_Cong_cu.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cong_cu.md]
 ---
 
-# Cách vẽ: quy trình dựng và quy cách các kiểu nhà (cập nhật 25/12/2026)
+# Cách vẽ: quy trình dựng và quy cách các kiểu nhà (cập nhật 26/12/2026)
 
 1. **File ni có:**
    1. Phần A: bảng tra 36 việc (mục 2), 11 quy trình dựng (mục 6 tới 16), danh sách kiểm sau khi dựng (mục 17).
@@ -15,7 +15,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 2. **File ni không có:** cách bấm từng lệnh (tra `Megasu/Megasu_Cong_cu.md` hoặc `SketchUp/SketchUp_Cong_cu.md`), quy tắc chung và vòng dựng chuẩn (xem `01_Quy_tac_chung.md`), tên lệnh đã đổi (xem `Megasu/Megasu_Cap_nhat.md`).
 3. **Ký hiệu:** (MS) lệnh Megasu; (SU) lệnh SketchUp; (ZSU), (KSU) nút của bộ XSU; [TL] theo tài liệu (nhật ký Megasu, sổ tay cũ, trang chủ); [SL] suy luận, chưa chạy thử; [CT] đã chạy thử. Thứ tự lệnh trong các quy trình phần lớn là [SL].
 4. **Số mục:** giữ đánh số của sổ tay phối hợp cũ (mục 2, 6 tới 17, 20 tới 33) để các chỗ dẫn chéo không lệch; Phần C đánh từ 40. Mục 1, 3, 4, 5, 18, 19 cũ đã chuyển sang file khác.
-5. **Tên lệnh:** đã đổi sang tên Megasu 1.9.2. Gặp tên lạ thì tra Phần A của `Megasu/Megasu_Cap_nhat.md`.
+5. **Tên lệnh:** đã đổi sang tên Megasu 1.9.5. Gặp tên lạ thì tra Phần A của `Megasu/Megasu_Cap_nhat.md`.
 6. **Nguồn Phần B:** bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (gốc ở thư mục kênh `megasu/nguon-quy-tac-vtbim/`). Sổ tay vẽ anh đưa lên GitHub là file `docs/reference/vtbim/ai_bridge.zip` trong repo VGD_Plugins; các file quy tắc .md trong đó GIỐNG HỆT bản gốc ni (đã so từng file ngày 18/12/2026), nên Phần B đã gồm đủ.
 
 ---
@@ -38,7 +38,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 | 10 | Co giãn | (MS) Random Scale, Shear | (SU) Scale |
 | 11 | Đối xứng | (MS) Mirror, Mirror 3 Points, Symmetry | (SU) Flip |
 | 12 | Quét tiết diện dọc đường | (MS) Len chân tường, phào một profile: Sweep Along Path (tab Tools, nhóm Profile); nhiều profile: Build Along Path (tab Architecture, nhóm Assembly); dầm kết cấu nhà: Beam Along Path, Bars from Edges | (SU) Follow Me |
-| 13 | Mặt nối tiết diện, màng, phồng; lấp khoảng trống | (MS) Loft, Membrane, Inflate, Multi Inflate; Fill Gap (gộp Create Boundary Face) | (SU) không có |
+| 13 | Mặt nối tiết diện, màng, phồng, vải; lấp khoảng trống | (MS) Loft, Membrane, Inflate, Multi Inflate; Cloth Gravity (vải rơi, phồng, gối); Fill Gap (gộp Create Boundary Face) | (SU) không có |
 | 14 | Cắt giao, cộng trừ khối | (MS) Boolean: Union, Subtract, Trim, Intersect, Split Solids | (SU) Intersect Faces, Solid Tools, Outer Shell |
 | 15 | Gom nhóm | (MS) Group from Edges, Group from Faces, Group from Nested, Auto Group | (SU) Make Group, Make Component |
 | 16 | Trục của group | (MS) Auto Axes, Reset Axes, các lệnh Origin | (SU) Change Axes |
@@ -55,7 +55,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 | 27 | Ẩn hiện, quản lý lớp | (SU) Tags, Outliner | (MS) Color by Height để xem nhanh |
 | 28 | Sửa tham số | (SU) Entity Info (bảng tham số Megasu nằm trong đó) | |
 | 29 | Lật mặt | (MS) Reverse Faces (cũ: Flip Faces), Fix Flipped | (SU) Reverse Faces, Orient Faces |
-| 30 | Dọn mô hình | (MS) Quick Purge (cũ: Model Purge, Purge Unused), Purge Coplanar Edges | (SU) Eraser, Soften Edges, Model Info > Purge |
+| 30 | Dọn mô hình | (MS) Quick Purge (cũ: Model Purge, Purge Unused), Purge Coplanar Edges; bỏ góc bo, vát, lỗ, gờ cho nhẹ: Heal Faces, Heal Holes, Heal Corners (mục 14) | (SU) Eraser, Soften Edges, Model Info > Purge |
 | 31 | Ván, cánh, ngăn kéo tủ gỗ công nghiệp | (ZSU) Tạo ván, Tạo cánh, Đục khung, Ngăn kéo | (MS) Cube để phác khối bao |
 | 32 | Bản lề, liên kết, mộng, rãnh trên ván | (ZSU) Bản lề, Liên kết, Mộng gỗ, Bào rãnh, Âm dương, Khấu ván, Tiết diện | (MS) không có |
 | 33 | Co kéo, bo góc, uốn cong ván | (ZSU) Co kéo, Bo góc, Uốn cong | (MS) Stretch, Round Corner (cũ: Round Edges), Bend to Arc cho khối không phải ván |
@@ -104,7 +104,7 @@ Ghi chú bảng:
    1. (MS) Rounded Rectangle hoặc 3D Rectangle vẽ vùng sàn nếu chưa có mặt; dự phòng (SU) Rectangle. Đã có viền kín (chân tường, nét CAD) thì thử (MS) Fill Gap lấp mặt trong viền (1.9.2) **[SL]**.
    2. (MS) Floor dựng sàn.
    3. (MS) Offset hoặc Offset Loop tạo viền, lỗ thông tầng **[SL]**.
-   4. (MS) Stair, Stair L/U, Stair From Faces.
+   4. (MS) Stair, Stair L/U, Stair From Faces. Cần bậc rời khỏi bản thang (ốp bậc khác vật liệu, gán tag riêng **[SL]**) thì nhấn phím Down khi chạy Stair, Stair From Faces (1.9.3) **[TL]**.
    5. (SU) Intersect Faces hoặc Solid Tools > Subtract khi cần khoét sàn theo khối cầu thang, chỉ làm sau khi đã chốt tham số **[SL]**.
 2. Mẹo: bản trước 1.4.9 có lỗi góc Slab cầu thang **[TL]** (sổ tay cũ).
 3. Ghi chú MCP **[SL]**: Stair cần bấm điểm trong khung nhìn; nên gõ số vào Measurements thay vì kéo.
@@ -169,6 +169,7 @@ Ghi chú bảng:
    7. Cắt khối cong với khối khác: (MS) Boolean, dùng bản 1.9.2 trở lên (bản trước có lúc không ra khối khi hai khối cong cắt nhau **[TL]**); dự phòng (SU) Intersect Faces, Solid Tools, Outer Shell **[SL]**.
    8. (MS) Smooth: bấm cạnh, mặt để làm mềm hoặc làm cứng chỗ đó (1.7.1) **[TL]**; dùng sau khi cắt **[SL]**. Dự phòng (SU) Soften/Smooth Edges.
    9. (MS) Fill Gap lấp mặt vào khoảng trống giữa các khối rời nhau (1.9.2) **[TL]**; cách bấm chưa rõ, đọc dòng Hint khi rê chuột lên nút.
+   10. Vải phủ, rèm, cờ, gối: (MS) Cloth Gravity mô phỏng vải trong cửa sổ riêng (1.9.5) **[TL]**; thông số, cách bấm chưa rõ. Dáng phồng đơn giản thì Inflate, Membrane đủ và dễ điều khiển hơn **[SL]**.
 2. Lỗi đã sửa: Purge Coplanar Edges đục lỗ mặt cong có cạnh mềm (1.5.5) **[TL]**.
 3. Ghi chú MCP **[SL]**: lệnh nhóm ni dựa nhiều vào thanh trượt và chuột phải; dáng đơn giản thì dựng bằng API Ruby rồi dùng Megasu chỉnh.
 
@@ -189,6 +190,7 @@ Ghi chú bảng:
 1. Các bước:
    1. (MS) Import 3D hoặc kéo thả file lên thanh công cụ (1.5.0) **[TL]**; giữ đúng chỗ group khi bật Center Origin (1.5.3) **[TL]**.
    2. (MS) Optimize Model (cũ: Reduce Model) giảm mặt; (MS) Retopology dựng lại mặt cong lộn xộn thành lưới tứ giác đều (1.8.6) **[TL]**; (MS) Make Proxy thay vật nặng; (MS) Create Cutout cho cây, người dạng ảnh (sổ tay cũ).
+   2a. Khối cứng nhiều chi tiết nhỏ (thiết bị, phụ kiện): (MS) Heal Faces gỡ góc bo, vát, lỗ, hốc, gờ rồi lấp kín; Heal Holes lấp mọi lỗ; Heal Corners đưa mọi góc bo, vát về góc sắc (1.9.5) **[TL]**. Chỉ dùng cho vật bối cảnh, làm trên bản sao. KHÔNG dùng cho vật cần làm thật: ván ZSU, KSU có lỗ khoan, tường có ô cửa, chi tiết diagram, vì lỗ mất theo **[SL]**.
    3. (SU) Outliner kiểm tra cấu trúc group sau khi nhập **[SL]**.
    4. (SU) Tags gán vật nhập vào tag riêng để tắt khi dựng **[SL]**.
 2. Ghi chú MCP **[SL]**: Import mở hộp thoại chọn file của Windows; kéo thả hoặc API Ruby `model.import` có thể dễ điều khiển hơn.
@@ -347,7 +349,7 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
 1. **Z1 Mỗi phòng một group, đúng tên [ĐỀ XUẤT]:**
    1. Mọi không gian có group phòng: phòng, WC, sảnh, hành lang, thang, ban công, lô gia, hiên, sân phơi.
    2. Đặt đúng tên và loại, vì hạ sàn (F4), lát, trần, rải đèn, triển khai WC đều dựa vào loại phòng.
-   3. Không dùng Zone: Megasu tới 1.9.2 chưa thấy lệnh Zone, SketchUp cũng không có. Bộ VTBIM gốc gọi là Zone; trong sổ ni đọc là group phòng.
+   3. Không dùng Zone: Megasu tới 1.9.5 chưa thấy lệnh Zone, SketchUp cũng không có. Bộ VTBIM gốc gọi là Zone; trong sổ ni đọc là group phòng.
    4. Cách dựng **[SL]**: chọn mặt sàn phòng, (MS) Make Group; đặt tên group theo mẫu Loại_Tầng_Số (ví dụ "WC_FL2_01"); gán tag Phòng. Diện tích đọc bằng (MS) Area by Points hoặc Entity Info.
 2. **I1 Phòng ngủ [DUYỆT]:**
    1. Phòng ngủ cơ bản 3000 × 4000.
