@@ -27,13 +27,14 @@ module VGD
       LOAD = 'nạp code từ file khác'
       INDIRECT = 'chạy code ghép từ chữ'
       MACHINE = 'xem thông tin máy'
+      PLUGIN = 'chạy lệnh của plugin khác, có thể đụng tới file hoặc cài đặt'
       COMMENT = 'làm theo comment của người khác'
       RULE = 'lưu quy tắc dùng cho mọi model'
 
       # Loại nào được nút "Cho phép hết lượt này". Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi
       REPEATABLE = [DRAW, SAVE, WRITE].freeze
       # Những việc Ctrl+Z trong SketchUp không lấy lại được
-      PERMANENT = [DELETE, OVERWRITE, OUTSIDE, WRITE, SAVE, CLOSE].freeze
+      PERMANENT = [DELETE, OVERWRITE, OUTSIDE, WRITE, SAVE, CLOSE, PLUGIN].freeze
 
       DOT = /\s*(?:&?\.|::)\s*/.freeze
       # File.open chỉ để đọc: không có chế độ, hoặc chế độ là r
@@ -60,6 +61,8 @@ module VGD
       # Gán thuộc tính (g.name = 'x') hoặc gán vào bảng cài đặt của model
       SETS_VALUE = /\.\s*[a-z_]\w*\s*(?:[-+*\/|&]|\|\||&&|<<)?=(?![=~>])|\b(?:rendering_options|shadow_info|options|attribute_dictionar\w+)\b.*\]\s*=(?![=~>])/m.freeze
       CHANGES = /\b(?:def|undef|alias|start_operation|define_method)\b|\battribute_dictionar\w+#{DOT}delete\b|\.\s*[a-z_]\w*\s*,[^\n;()]*[^=!<>]=(?![=~>])/.freeze
+      # Chạy một khối lệnh cất sẵn: khoi.(), khoi[], each(&khoi). Không biết bên trong làm gì
+      CALLS_BLOCK = /\.\s*\(|[\w\])]\[\s*\]|[(,]\s*&\s*[^:\s&]/.freeze
       READ_SHAPE = /\A(?:\w+\?|to_\w+|get_\w+|count_\w+|number_of_\w+|intersect_(?:line|plane)_\w+|project_to_\w+|closest_points|each_\w+)\z/.freeze
       READS = %w[active_model active_view active_entities active_layer active_path edit_transform entities definitions selection layers layer pages selected_page
                  materials current_material material back_material styles selected_style path title name full_name description guid persistent_id entityID typename version
@@ -79,7 +82,8 @@ module VGD
       # Các loại việc cần hỏi có trong đoạn code; rỗng là không có gì ngoài vẽ và đọc
       def self.kinds(code)
         view = code_only(code).gsub(SAFE_OPEN, '_')
-        RULES.select { |_, pattern| view =~ pattern }.map(&:first)
+        kinds = RULES.select { |_, pattern| view =~ pattern }.map(&:first)
+        PluginCommands.asks?(without_comments(code)) ? kinds << PLUGIN : kinds
       end
 
       def self.closes_model?(code)
@@ -111,7 +115,7 @@ module VGD
       # Hàm lạ thì coi như có sửa, thà hỏi thừa.
       def self.reads_only?(code)
         view = code_only(code)
-        return false if view =~ SETS_VALUE || view =~ CHANGES
+        return false if view =~ SETS_VALUE || view =~ CHANGES || view =~ CALLS_BLOCK
 
         view.scan(/(?:#{DOT}|&\s*:)([a-z_]\w*[!?]?)/).flatten.all? { |name| name =~ READ_SHAPE || READS.include?(name) || PLAIN_RUBY.include?(name) }
       end
@@ -126,6 +130,11 @@ module VGD
       def self.tokens(code)
         list = Ripper.lex(code) if defined?(Ripper)
         list if list && list.map { |t| t[2] }.join == code
+      end
+
+      def self.without_comments(code)
+        list = tokens(code)
+        list ? list.map { |_, type, text| %i[on_comment on_embdoc_beg on_embdoc on_embdoc_end].include?(type) ? "\n" : text }.join : code
       end
 
       def self.code_only(code)
@@ -149,7 +158,7 @@ module VGD
         end
       end
 
-      private_class_method :tokens, :code_only, :visible
+      private_class_method :tokens, :without_comments, :code_only, :visible
     end
   end
 end

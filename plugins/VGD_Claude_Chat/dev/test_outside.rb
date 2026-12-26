@@ -326,6 +326,23 @@ module ClaudeChatOutsideTest
       press(true)
       finish(sent)
       check 'cho phép thì ghi', File.exist?(fresh)
+      Object.const_set(:Megasu, Module.new) unless defined?(Megasu)
+      Megasu.module_eval("module Commands; def self.done; @done ||= []; end; def self.run(name); done << name; end; end")
+      tool('run_ruby', 'code' => 'Megasu::Commands.run(:wall)')
+      check 'lệnh vẽ của Megasu: cấp Tự sửa model không hỏi', Megasu::Commands.done == [:wall]
+      sent = wait(start_tool('run_ruby', { 'code' => 'Megasu::Commands.run(:sk_revert)' }))
+      check 'lệnh Megasu đụng tới file: hỏi trong SketchUp, không có nút cho phép 10 phút', shown['asks'].size == 1 && shown['asks'][0]['permanent'] && !shown['asks'][0]['again'] && Megasu::Commands.done == [:wall]
+      press(false)
+      finish(sent)
+      check 'không cho phép thì không chạy', Megasu::Commands.done == [:wall]
+      hidden = 'ten = :sk_revert; Megasu::Commands.run(ten)'
+      said, bad, = tool('run_ruby', 'code' => hidden)
+      check 'mã lệnh ghép ra thì chặn lúc chạy', bad && said.include?('Luật cứng') && Megasu::Commands.done == [:wall]
+      sent = wait(start_tool('run_ruby', { 'code' => hidden }))
+      check 'gọi lại y nguyên thì hỏi', shown['asks'].size == 1
+      press(true)
+      finish(sent)
+      check 'bấm cho phép thì chạy', Megasu::Commands.done == %i[wall sk_revert]
       key_file = File.join(C::Store.root, 'settings.json')
       said, bad, = tool('run_ruby', 'code' => "File.read(#{key_file.inspect})")
       check 'không đọc được cài đặt có khoá trong đó', bad && !said.include?(settings['key'])

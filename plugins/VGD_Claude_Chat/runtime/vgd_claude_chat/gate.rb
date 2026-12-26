@@ -16,7 +16,8 @@ module VGD
       DEFAULT = 'acceptEdits'
 
       # answer: :run, :ask hoặc :refuse. Hỏi thì có kinds (loại việc) và files; từ chối thì có message cho bot
-      Verdict = Struct.new(:answer, :kinds, :files, :message, keyword_init: true)
+      # deletes, writes: những file lệnh được đụng tới khi đã hỏi xong, gồm cả file khung chat tự biết dù bot chưa khai
+      Verdict = Struct.new(:answer, :kinds, :files, :message, :deletes, :writes, keyword_init: true)
 
       DESIGN_FILES = %w[.skp .skb .layout .dwg .dxf .pdf].freeze
       # Lệnh máy có thể xoá, dời hoặc ghi đè file
@@ -43,6 +44,7 @@ module VGD
         @model = model
         @on_consent = on_consent
         @made = {}
+        @held = {}
       end
 
       def plan?
@@ -58,6 +60,12 @@ module VGD
         return Verdict.new(answer: :refuse, message: OWN_DATA) if code =~ /ClaudeChat/i
 
         kinds = Risk.kinds(code)
+        held = @held[code]
+        if held
+          kinds |= [Risk::PLUGIN]
+          deletes |= held[:delete]
+          writes |= held[:write]
+        end
         reads = kinds.empty? && Risk.reads_only?(code) && (deletes + writes).empty?
         return Verdict.new(answer: :run) if reads
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
@@ -70,9 +78,16 @@ module VGD
         # Manual cũng không hỏi lại việc xoá, ghi đè mà tin nhắn người dùng đã nói rõ, miễn là lệnh không làm gì khác
         requested = (hard + over).empty? && (deletes + writes).any? && (kinds - FILE_KINDS).empty? && Risk.only_files?(code)
         asked |= level_kinds(code, kinds) unless requested
-        return Verdict.new(answer: :run) if asked.empty?
+        return Verdict.new(answer: :run, deletes: deletes, writes: writes) if asked.empty?
 
-        Verdict.new(answer: :ask, kinds: asked, files: (hard + over).uniq)
+        Verdict.new(answer: :ask, kinds: asked, files: (hard + over).uniq, deletes: deletes, writes: writes)
+      end
+
+      # Đoạn code vừa bị chặn vì lệnh của plugin khác định làm việc phải hỏi. Bot gọi lại y nguyên thì hỏi người dùng, kèm tên file đã biết
+      def hold(code, action = nil, file = nil)
+        list = @held[code] ||= { delete: [], write: [] }
+        list[:close] = true if action == :close
+        list[action == :write ? :write : :delete] |= [file] if file
       end
 
       # Công cụ dựng hình có sẵn: chỉ vẽ, không đụng file
@@ -90,10 +105,10 @@ module VGD
 
       # Những gì cấp độ đang chọn bắt phải hỏi, ngoài luật cứng về file
       def level_kinds(code, kinds)
-        always = kinds & [Risk::LOWLEVEL]
-        always << Risk::CLOSE if Risk.closes_model?(code) && unsaved?
+        always = kinds & [Risk::LOWLEVEL, Risk::PLUGIN]
+        always << Risk::CLOSE if (Risk.closes_model?(code) || PluginCommands.leaves_model?(code) || @held.dig(code, :close)) && unsaved?
         # Xoá và ghi file do Guard soi lúc chạy, biết đúng đường dẫn, nên không hỏi theo chữ trong code
-        others = kinds - FILE_KINDS - [Risk::LOWLEVEL]
+        others = kinds - FILE_KINDS - [Risk::LOWLEVEL, Risk::PLUGIN]
         others -= [Risk::MODEL] if always.include?(Risk::CLOSE)
         case @mode
         when 'default' then always + others + (kinds & FILE_KINDS) + (kinds.empty? ? [Risk::DRAW] : [])

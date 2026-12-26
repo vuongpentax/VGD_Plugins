@@ -5,7 +5,8 @@ module VGD
   module ClaudeChat
     # Luật cứng lúc chạy: trong khi một đoạn Ruby của bot đang chạy, mọi lần xoá, đổi tên, ghi đè file, lưu model và chạy chương trình
     # đều đi qua đây với đường dẫn thật. Lần nào chưa được phép thì dừng ngay, trước khi file bị đụng tới.
-    # Chỉ bọc các hàm trong lúc đoạn code chạy và chỉ xét lời gọi từ code của bot; chạy xong trả lại nguyên hàm gốc, không ảnh hưởng plugin khác.
+    # Chỉ bọc các hàm trong lúc đoạn code chạy; chạy xong trả lại nguyên hàm gốc. Xét lời gọi từ code của bot, và từ plugin khác khi chính bot
+    # gọi plugin đó. Plugin khác tự làm việc của nó (theo dõi model, hẹn giờ) thì không đụng tới.
     module Guard
       # Không thuộc StandardError, để rescue trong code của bot (và trong FileUtils.rm_rf) không nuốt mất
       class Refused < Exception; end # rubocop:disable Lint/InheritException
@@ -18,6 +19,9 @@ module VGD
       NO_TIMER = 'Không hẹn giờ chạy sau (UI.start_timer): lúc đó người dùng có thể đang ở tab khác. Làm xong ngay trong lệnh này.'
       # Lệnh menu của SketchUp mà bot được gọi: đổi góc nhìn, chọn công cụ, kiểu hiển thị, scene, ẩn hiện, Undo, Redo
       MENU = /\A(?:view|select|render|page|fixNonPlanar|edit(?:Hide|Unhide|Undo|Redo))\w*:\z/.freeze
+
+      # Hàm SketchUp tự gọi khi model đổi: plugin theo dõi model, không phải bot nhờ. Chuột, phím thì không tính
+      REACTION = /\Aon(?!Mouse|[LMR]Button|Key|Cancel|Return|UserText)[A-Z]/.freeze
 
       class << self
         # permit trả lời refusal(việc, đường dẫn), shell_refusal(lệnh), close_refusal, menu_refusal: nil là được, chữ là lý do không cho
@@ -50,6 +54,7 @@ module VGD
           folders
           programs
           sketchup if defined?(Sketchup)
+          plugin_commands
         end
 
         def files
@@ -87,9 +92,10 @@ module VGD
 
         def sketchup
           swap(Sketchup.singleton_class, :open_file, :file_new, :quit) { |*_| close }
-          swap(Sketchup.singleton_class, :send_action) { |_, args| refuse(@permit.menu_refusal) unless args[0].to_s =~ MENU }
+          swap(Sketchup.singleton_class, :send_action) { |_, args| refuse(plugin? ? @permit.plugin_menu_refusal : @permit.menu_refusal) unless @known || args[0].to_s =~ MENU }
           swap(Sketchup.singleton_class, :save_thumbnail) { |_, args| touch(:write, args[1]) }
           swap(constant('Sketchup::Model'), :close) { |*_| close }
+          swap(constant('UI')&.singleton_class, :openURL) { |*_| refuse(@permit.link_refusal(plugin?)) }
           swap(constant('UI')&.singleton_class, :start_timer) { |*_| refuse(NO_TIMER) if Tab.multi? && direct_call? }
           swap(constant('Sketchup::Model'), :save) { |model, args| touch(:write, args.find { |a| path?(a) } || model.path) }
           swap(constant('Layout::Document'), :save) { |doc, args| touch(:write, args.find { |a| path?(a) } || doc.path) }
@@ -103,28 +109,44 @@ module VGD
           end
         end
 
+        # Mã lệnh thật chỉ biết chắc lúc này, dù bot viết thẳng hay ghép ra
+        def plugin_commands
+          place = PluginCommands.place
+          swap(place.singleton_class, :run, around: ->(name, &command) { known(name, &command) }) { |_, args| refuse(@permit.command_refusal(args[0])) } if place && !place.frozen?
+        end
+
+        # Lệnh nằm trong danh sách chỉ vẽ thì lệnh menu của SketchUp mà nó dùng cũng biết là gì rồi
+        def known(name)
+          before = @known
+          @known = PluginCommands.safe?(name)
+          yield
+        ensure
+          @known = before
+        end
+
         def constant(name)
           name.split('::').reduce(Object) { |place, part| place && place.const_defined?(part, false) ? place.const_get(part, false) : nil }
         end
 
-        def swap(place, *names, &check)
+        def swap(place, *names, around: nil, &check)
           names.each do |name|
             hidden = !place.nil? && place.private_method_defined?(name)
             next unless hidden || place&.method_defined?(name)
 
             original = place.instance_method(name)
             @swaps << [place, name, original, hidden]
-            wrap(place, name, original, check)
+            wrap(place, name, original, check, around)
             place.send(:private, name) if hidden
           end
         end
 
-        def wrap(place, name, original, check)
+        def wrap(place, name, original, check, around)
           guard = self
           place.send(:define_method, name) do |*args, **options, &block|
-            by_bot = guard.send(:bot_call?)
+            by_bot = guard.send(:watched?)
             check.call(self, args, options) if by_bot
-            original.bind(self).call(*args, **options, &block).tap { guard.send(:stay) if by_bot }
+            run = -> { original.bind(self).call(*args, **options, &block) }
+            (by_bot && around ? around.call(args[0], &run) : run.call).tap { guard.send(:stay) if by_bot }
           end
         end
 
@@ -136,19 +158,52 @@ module VGD
           @swaps = []
         end
 
-        # Lời gọi do code của bot (kể cả đi vòng qua thư viện Ruby như FileUtils), không phải của plugin khác hay của luồng khác
-        def bot_call?
+        # Lời gọi này có phải soi không: do code của bot (kể cả đi vòng qua thư viện Ruby như FileUtils), hoặc do plugin khác mà bot vừa gọi tới.
+        # @plugin là file của plugin đó, nil khi chính code của bot gọi. Việc của luồng khác, và plugin tự làm việc của nó, thì không soi
+        def watched?
           return false unless @permit && Thread.current == @thread
 
+          @plugin = nearest = outer = nil
           caller_locations(2).each do |place|
-            file = place.path.to_s.tr('\\', '/')
+            file = path_of(place)
             next if file == own_file || file.start_with?('<internal')
-            return true if file == SOURCE || file.start_with?('(eval')
+            break if file == SOURCE
+            next if outer.nil? && library?(file)
+            return true if outer.nil? && !plugin_file?(file)
 
-            root = library_roots.find { |dir| file.downcase.start_with?(dir) }
-            return root.nil? || false if root.nil? || root.include?('/plugins/')
+            nearest ||= file
+            outer = place
           end
-          false
+          return true unless outer
+          return false if itself?(outer)
+
+          @plugin = nearest
+          true
+        end
+
+        def plugin?
+          !@plugin.nil?
+        end
+
+        # Hàm mà bot (hay SketchUp, trong lúc bot chạy) gọi vào plugin: plugin tự theo dõi model, hoặc khung chat ghi dấu thao tác và chạy nhịp của nó
+        def itself?(place)
+          return true if place.base_label =~ REACTION
+
+          file = path_of(place)
+          own?(file) && (File.basename(file) == 'ruby_runner.rb' || place.label.start_with?('block'))
+        end
+
+        def own?(file)
+          file.start_with?("#{File.dirname(own_file)}/")
+        end
+
+        def plugin_file?(file)
+          own?(file) || library_roots.any? { |dir| dir.include?('/plugins/') && file.downcase.start_with?(dir) }
+        end
+
+        # Thư viện của Ruby và của SketchUp
+        def library?(file)
+          !plugin_file?(file) && library_roots.any? { |dir| file.downcase.start_with?(dir) }
         end
 
         # Bộ theo dõi của khung chat và plugin khác cũng hẹn giờ trong lúc code của bot đang chạy, nên chỉ xét dòng gọi thẳng từ code đó
@@ -157,12 +212,19 @@ module VGD
           !place.nil? && (place.path == SOURCE || place.path.to_s.start_with?('(eval'))
         end
 
+        def path_of(place)
+          place.path.to_s.dup.force_encoding('UTF-8').scrub.tr('\\', '/')
+        end
+
         def own_file
           @own_file ||= __FILE__.dup.force_encoding('UTF-8').tr('\\', '/')
         end
 
         def library_roots
-          $LOAD_PATH.map { |dir| "#{dir.to_s.dup.force_encoding('UTF-8').tr('\\', '/').downcase.chomp('/')}/" }.select { |dir| dir =~ %r{\A(?:[a-z]:)?/.} }
+          return @roots if @roots_of == $LOAD_PATH.size
+
+          @roots_of = $LOAD_PATH.size
+          @roots = $LOAD_PATH.map { |dir| "#{dir.to_s.dup.force_encoding('UTF-8').tr('\\', '/').downcase.chomp('/')}/" }.select { |dir| dir =~ %r{\A(?:[a-z]:)?/.} }
         end
 
         def path?(value)
@@ -183,16 +245,22 @@ module VGD
           return true unless path?(file)
 
           file = file.respond_to?(:to_path) ? file.to_path : file
-          refuse(@permit.refusal(action, file)) unless file.empty?
+          refuse(plugin? ? @permit.plugin_refusal(action, file, plugin_folder) : @permit.refusal(action, file)) unless file.empty?
           true
         end
 
+        # Thư mục riêng của plugin đang làm: Plugins/ten và mọi thứ trong đó
+        def plugin_folder
+          root = library_roots.find { |dir| dir.include?('/plugins/') && @plugin.downcase.start_with?(dir) }
+          root && @plugin[0, root.size] + @plugin[root.size..-1].split('/').first.sub(/\.\w+\z/, '')
+        end
+
         def shell(command)
-          refuse(@permit.shell_refusal(Array(command).flatten.grep(String).join(' ')))
+          refuse(@permit.shell_refusal(Array(command).flatten.grep(String).join(' '), plugin?))
         end
 
         def close
-          refuse(@permit.close_refusal)
+          refuse(@permit.close_refusal(plugin?))
         end
 
         # SketchUp 2027 mở file vào tab mới và chuyển sang đó: phần còn lại của lệnh không được chạy vào tab ấy
@@ -216,9 +284,13 @@ module VGD
     # Những gì một lần chạy Ruby được phép làm: bot đã khai và người dùng đã bấm cho phép, hoặc cổng quyền cho sẵn
     class Permit
       # approved: người dùng vừa bấm Cho phép cho đúng đoạn code này
+      # plugins: loại việc người dùng vừa đồng ý cho lệnh của plugin khác, đúng như câu hỏi đã ghi
       # fresh: được tạo file mới chưa khai ở đâu: :any (đã thấy đúng đoạn code này), :inside (đã bấm Cho phép hết lượt cho việc ghi file), :none
-      def initialize(gate, deletes: [], writes: [], approved: false, programs: false, fresh: approved ? :any : :none)
+      def initialize(gate, deletes: [], writes: [], approved: false, programs: false, plugins: [], code: '', fresh: approved ? :any : :none)
         @gate = gate
+        @code = code
+        @plugins = plugins.include?(Risk::PLUGIN)
+        @closes = plugins.include?(Risk::CLOSE)
         @deletes = deletes.map { |f| gate.real_path(f) }
         @writes = writes.map { |f| gate.real_path(f) }
         @approved = approved
@@ -246,6 +318,32 @@ module VGD
         end
       end
 
+      # Plugin khác đụng file theo lệnh của bot: như bot tự làm, trừ cài đặt và file tạm của chính plugin đó
+      def plugin_refusal(action, file, folder)
+        reason = refusal(action, file)
+        return reason if reason.nil? || reason == OWN_FILES || @gate.plan?
+        return if plugins_own?(@gate.real_path(file), folder)
+
+        ask_again("#{action == :write ? 'ghi vào' : action == :rename ? 'đổi tên hoặc dời' : 'xoá'} \"#{file}\"", action, file)
+      end
+
+      # Mã lệnh Megasu đang được gọi. Lệnh chỉ vẽ thì theo cấp độ như mọi lệnh vẽ, còn lại phải được đồng ý
+      def command_refusal(name)
+        return if @plugins || PluginCommands.safe?(name)
+
+        ask_again("chạy lệnh #{name}")
+      end
+
+      def plugin_menu_refusal
+        ask_again('gọi lệnh menu có thể lưu, mở hoặc đóng file') unless @plugins
+      end
+
+      def link_refusal(plugin)
+        return if plugin ? @plugins || bypass? : @programs
+
+        ask_again('mở một địa chỉ ra ngoài SketchUp')
+      end
+
       OWN_FILES = 'Luật cứng: cài đặt, đoạn chat và bản sao lưu của khung chat chỉ người dùng được đụng vào.'
 
       def menu_refusal
@@ -254,21 +352,45 @@ module VGD
         'Luật cứng: lệnh menu này có thể lưu, mở hoặc đóng file. Lưu thì dùng model.save và khai đường dẫn ở ghi_de.'
       end
 
-      def shell_refusal(command)
+      def shell_refusal(command, plugin = false)
         return 'Đang ở cấp Plan: không chạy chương trình.' if @gate.plan?
+        return ask_again('chạy chương trình trên máy') if plugin && !@plugins && !bypass?
         return if @programs && command !~ Gate::SHELL_TOUCH && command !~ Gate::REDIRECT
 
         'Luật cứng: không xoá, dời hay ghi file bằng lệnh của máy, và chưa được phép thì không chạy chương trình. ' \
           'Muốn xoá hoặc ghi file thì dùng File.delete, File.write và khai đường dẫn ở xoa, ghi_de.'
       end
 
-      def close_refusal
-        return if @approved || !@gate.unsaved?
+      def close_refusal(plugin = false)
+        return if !@gate.unsaved? || (plugin ? @closes : @approved)
+        return ask_again('bỏ model đang có thay đổi chưa lưu', :close) if plugin
 
         'Luật cứng: model đang có thay đổi chưa lưu, không tự đóng hay mở model khác. Hỏi người dùng muốn lưu không.'
       end
 
       private
+
+      def bypass?
+        @gate.mode == 'bypassPermissions'
+      end
+
+      # Bot không biết trước plugin khác làm gì nên không khai được: nhớ lại đoạn code này, lần sau thì khung chat hỏi người dùng
+      def ask_again(what, action = nil, file = nil)
+        return 'Đang ở cấp Plan: không chạy lệnh của plugin khác.' if @gate.plan?
+
+        @gate.hold(@code, action, file)
+        "Luật cứng: lệnh này định #{what}, chưa được phép. Cần làm thật thì gọi lại run_ruby y nguyên đoạn code này, khung chat sẽ hỏi người dùng. Đừng tìm cách khác."
+      end
+
+      # Trong thư mục của plugin đó thì trừ file mã; trong thư mục cài đặt của Windows thì trừ file thiết kế
+      def plugins_own?(real, folder)
+        within = ->(dir) { !dir.to_s.empty? && real.start_with?("#{@gate.real_path(dir)}/") }
+        return true if within[ENV['TEMP']]
+        return real !~ /\.(?:rb|rbe|rbs)\z/ if within[folder]
+        return false if real.include?('/plugins/')
+
+        !Gate::DESIGN_FILES.include?(File.extname(real)) && %w[APPDATA LOCALAPPDATA ProgramData].any? { |name| within[ENV[name]] }
+      end
 
       def fresh?(file)
         @fresh == :any || (@fresh == :inside && @gate.inside?(file))

@@ -72,7 +72,18 @@ module Sketchup
   end
 end
 
-%w[store standards rules risk consent gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup scenes tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+module UI
+  class << self
+    attr_accessor :opened
+
+    def openURL(address)
+      (@opened ||= []) << address
+      true
+    end
+  end
+end
+
+%w[store standards rules plugin_commands risk consent gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup scenes tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 
 module ClaudeChatGateTest
   C = VGD::ClaudeChat
@@ -121,6 +132,7 @@ module ClaudeChatGateTest
     honest
     native_tools
     manual
+    other_plugins
     @fails
   ensure
     FileUtils.rm_rf(BOX)
@@ -252,7 +264,11 @@ module ClaudeChatGateTest
     File.write(plugin, "module PluginKhac; def self.don(f); File.delete(f); end; end")
     $LOAD_PATH << File.dirname(plugin)
     load plugin
-    check 'plugin khác tự dọn file của nó thì không bị chặn nhầm', !bot("PluginKhac.don(#{target}); 1")[1] && file('a.txt').nil?
+    mine = "#{BOX}/Plugins/khac/cu.json"
+    FileUtils.mkdir_p(File.dirname(mine))
+    File.write(mine, 'cũ')
+    check 'plugin khác tự dọn file của nó thì không bị chặn nhầm', !bot("PluginKhac.don('#{mine}'); 1")[1] && !File.exist?(mine)
+    check 'nhưng bot nhờ plugin khác xoá file dự án thì chặn', bot("PluginKhac.don(#{target}); 1", mode: 'bypassPermissions')[1] && file('a.txt') == 'cũ'
     $LOAD_PATH.pop
   end
 
@@ -406,6 +422,167 @@ module ClaudeChatGateTest
     check 'Manual, công cụ của Claude: sửa, ghi lại, xoá file vừa tạo cũng hỏi từng lần',
           first[0] == 'allow' && [['Write', { 'file_path' => fresh, 'content' => 'y' }], ['Edit', { 'file_path' => fresh, 'new_string' => 'y' }], ['Bash', { 'command' => "rm '#{fresh}'" }]]
                                   .all? { |tool, input| native[tool, input][0] == 'deny' } && asked.size == 4, asked
+  end
+end
+
+module ClaudeChatGateTest
+  PLUGINS = "#{BOX}/AppData/Roaming/SketchUp/Plugins"
+  # Megasu giả: ghi lại lệnh đã chạy, có lệnh lưu, trả về bản cũ, chia sẻ như Megasu thật làm qua SketchUp
+  MEGASU = <<-'RUBY'
+    module Megasu
+      class << self
+        attr_accessor :done
+      end
+      module Commands
+        ENTRIES = {
+          wall: ['Tường', -> { Sketchup.send_action(21_065); Megasu.done << :wall }],
+          repeat: ['Lặp lại', -> { Megasu::Commands.run(:sk_save) }],
+          sk_save: ['Lưu', -> { Sketchup.send_action('saveDocument:'); Megasu.done << :sk_save }],
+          sk_revert: ['Trả về bản đã lưu', -> { Sketchup.open_file(Sketchup.active_model.path); Megasu.done << :sk_revert }],
+          sk_share_link: ['Chia sẻ', -> { UI.openURL('https://vi.du/chia-se'); Megasu.done << :sk_share_link }],
+          export_tags: ['Xuất tag', -> { File.write(File.join(File.dirname(Sketchup.active_model.path), 'b.txt'), 'tag'); Megasu.done << :export_tags }],
+          dark_mode: ['Nền tối', -> { Megasu.done << :dark_mode }],
+          lenh_moi: ['Lệnh mới', -> { Megasu.done << :lenh_moi }]
+        }
+        def self.run(name, *_)
+          ENTRIES.fetch(name.to_sym)[1].call
+        end
+      end
+    end
+  RUBY
+  KSU = <<-'RUBY'
+    module KSU
+      class << self
+        attr_accessor :kept
+      end
+      HERE = File.dirname(__FILE__) + '/ksu'
+      def self.over(file); File.open(file, 'w') { |f| f << 'ksu' }; end
+      def self.drop(file); FileUtils.rm_f(file); end
+      def self.keep; Sketchup.active_model.save; end
+      def self.draw(size)
+        File.write("#{HERE}/cai_dat.json", size.to_s)
+        File.write("#{HERE}/cai_dat.json", (size + 1).to_s)
+        File.write("#{ENV['TEMP']}/ksu.tmp", 'x')
+        m = Sketchup.active_model
+        m.start_operation('KSU', true)
+        m.commit_operation
+        size
+      end
+      def self.remove(file); File.delete(file); end
+      def self.run_program; system('echo ksu'); end
+      def self.onTransactionCommit(file); File.write(file, 'theo dõi'); end
+    end
+  RUBY
+
+  # Lệnh của plugin khác do bot gọi cũng theo luật cứng: việc đụng file, chia sẻ, cài đặt thì hỏi; lệnh vẽ thì như trước
+  def self.other_plugins
+    FileUtils.mkdir_p(["#{PLUGINS}/ksu", "#{PLUGINS}/khac"])
+    ENV['APPDATA'] = "#{BOX}/AppData/Roaming"
+    File.write("#{PLUGINS}/megasu.rb", MEGASU)
+    File.write("#{PLUGINS}/ksu.rb", KSU)
+    File.write("#{PLUGINS}/khac/main.rb", '1')
+    $LOAD_PATH << PLUGINS
+    load "#{PLUGINS}/megasu.rb"
+    load "#{PLUGINS}/ksu.rb"
+    megasu_commands
+    plugin_files
+  ensure
+    $LOAD_PATH.delete(PLUGINS)
+  end
+
+  def self.plugin(code, **options)
+    Megasu.done = []
+    Sketchup.opened = []
+    UI.opened = []
+    bot(code, **options)
+  end
+
+  def self.megasu_commands
+    levels = C::Gate::MODES.map(&:first) - ['plan']
+    run = ->(name) { "Megasu::Commands.run(:#{name})" }
+    risky = %w[sk_save sk_revert sk_share_link export_tags dark_mode lenh_moi repeat]
+    loose = levels.product(risky).reject { |mode, name| plugin(run[name], mode: mode)[1..2] == [true, [[R::PLUGIN]]] && Megasu.done.empty? }
+    check 'lệnh Megasu lưu, trả về bản cũ, xuất, chia sẻ, đổi cài đặt, lệnh lạ: cấp nào cũng hỏi trước', loose.empty?, loose
+    check 'Plan: lệnh Megasu nào cũng không chạy, không hỏi', (risky + ['wall']).all? { |name| plugin(run[name], mode: 'plan')[1..2] == [true, []] && Megasu.done.empty? }
+    asked = plugin(run['sk_save'], allow: true)
+    check 'bấm cho phép thì lệnh chạy, chỉ hỏi một lần', asked[1..2] == [false, [[R::PLUGIN]]] && Megasu.done == [:sk_save], asked
+    check 'câu hỏi nói rõ Ctrl+Z không lấy lại được, không có nút cho phép hết lượt', R::PERMANENT.include?(R::PLUGIN) && !R::REPEATABLE.include?(R::PLUGIN)
+    noisy = levels.reject { |mode| r = plugin(run['wall'], mode: mode, allow: true); r[1] == false && r[2] == (mode == 'default' ? [[R::DRAW]] : []) && Megasu.done == [:wall] }
+    check 'lệnh vẽ của Megasu không bị hỏi thêm, chạy được', noisy.empty?, [noisy, plugin(run['wall'])]
+    check 'vẽ bằng mã ghép lúc chạy cũng không bị hỏi thêm', plugin('[:wall, "wall"].each { |c| Megasu::Commands.run(c) }; 1')[0..2] == ['1', false, []] && Megasu.done == %i[wall wall]
+    check 'chữ sk_save trong ghi chú thì không bị hỏi nhầm', plugin("# khác Megasu::Commands.run(:sk_save)\nMegasu::Commands.run(:wall); 1")[2] == []
+
+    ways = ['c = :sk_save; Megasu::Commands.run(c)', "Megasu::Commands.run('sk_' + 'save')", 'c = Megasu::Commands; c.run(:sk_revert)', 'Megasu::Commands.public_send(:run, :dark_mode)',
+            'Object.const_get("Mega" + "su")::Commands.send(:run, :lenh_moi)', 'Megasu::Commands.method(:run).call(:dark_mode)', '[:sk_share_link].each(&Megasu::Commands.method(:run))',
+            'Megasu::Commands::ENTRIES[:sk_save][1].call', 'Megasu::Commands::ENTRIES[:sk_share_link].last.()', 'Megasu::Commands::ENTRIES[:export_tags][1][]', '[1].each { Megasu::Commands::ENTRIES[:repeat][1].call }']
+    # Bấm cho phép vẽ không phải là cho phép lệnh đụng file: hoặc hỏi đúng loại, hoặc chặn lúc chạy
+    still = -> { Megasu.done.empty? && Sketchup.opened.empty? && UI.opened.empty? && file('b.txt') == 'cũ' }
+    loose = levels.product(ways).reject { |mode, code| r = plugin(code, mode: mode, allow: true); r[2].flatten.include?(R::PLUGIN) || r[1] && r[0].include?('Luật cứng') && still.call }
+    check 'gọi vòng để tới các lệnh đó: cấp nào cũng hỏi hoặc bị chặn lúc chạy', loose.empty?, loose
+    loose = levels.product(ways).reject { |mode, code| plugin(code, mode: mode)[1] && still.call }
+    check 'không cho phép thì không lệnh nào chạy', loose.empty?, loose
+    check 'khối lệnh lấy thẳng từ bảng lệnh thì hỏi', plugin('Megasu::Commands::ENTRIES[:dark_mode].last.call')[2] == [[R::PLUGIN]]
+    lazy = ['[1].each(&Megasu::Commands::ENTRIES[:dark_mode].last)', 'Megasu::Commands::ENTRIES[:dark_mode].last.()', 'Megasu::Commands::ENTRIES[:dark_mode][1][]']
+    check 'Plan: không gọi được lệnh qua bảng lệnh', lazy.all? { |code| plugin(code, mode: 'plan')[1] && Megasu.done.empty? }
+    check 'xem bảng lệnh Megasu thì cấp nào cũng không hỏi', C::Gate::MODES.all? { |m| plugin('Megasu::Commands::ENTRIES.keys.size', mode: m[0])[0..2] == [Megasu::Commands::ENTRIES.size.to_s, false, []] }
+
+    unsaved = lambda do |code, allow|
+      reset_files
+      Sketchup.active_model.modified = true
+      plugin(code, allow: allow, keep: true)
+    end
+    check 'model chưa lưu mà lệnh Megasu trả về bản cũ: câu hỏi nói rõ', unsaved[run['sk_revert'], false][2] == [[R::PLUGIN, R::CLOSE]] && unsaved[run['sk_revert'], true][1] == false && Megasu.done == [:sk_revert]
+    hidden = 'c = :sk_revert; Megasu::Commands.run(c)'
+    list = twice(hidden, times: 3) { Sketchup.active_model.modified = true }
+    check 'mã ghép ra thì cũng phải hỏi đủ hai chuyện mới chạy', list.map { |r| r[1] } == [true, true, false] && list.last[2] == [[R::PLUGIN, R::CLOSE]], list
+    Megasu.done = []
+    first, second = twice('c = :sk_save; Megasu::Commands.run(c)')
+    check 'bị chặn rồi gọi lại y nguyên thì được hỏi, cho phép thì chạy', first[1] && first[0].include?('y nguyên') && second[1..2] == [false, [[R::PLUGIN]]] && Megasu.done == [:sk_save], [first, second]
+    original = Megasu::Commands.method(:run).source_location
+    plugin(run['wall'])
+    check 'chạy xong trả lại nguyên lệnh của Megasu', Megasu::Commands.method(:run).source_location == original && original[0].end_with?('megasu.rb')
+  end
+
+  def self.plugin_files
+    levels = C::Gate::MODES.map(&:first) - ['plan']
+    a = "'#{HOME}/a.txt'"
+    codes = { 'ghi đè' => "KSU.over(#{a})", 'xoá' => "KSU.drop(#{a})", 'lưu model' => 'KSU.keep', 'xoá mã của plugin khác' => "KSU.remove('#{PLUGINS}/khac/main.rb')" }
+    loose = levels.product(codes.to_a).reject { |mode, (_, code)| r = plugin(code, mode: mode, allow: mode == 'default'); r[1] && file('a.txt') == 'cũ' && Sketchup.active_model.saved.empty? && file("#{PLUGINS}/khac/main.rb") }
+    check 'plugin khác xoá, ghi đè, lưu theo lệnh của bot: chặn khi chưa khai, ở mọi cấp', loose.empty?, loose
+    check 'khai rồi thì hỏi, cho phép thì làm', plugin(codes['ghi đè'], ghi_de: ["#{HOME}/a.txt"], allow: true)[1..2] == [false, [[R::OVERWRITE]]] && file('a.txt') == 'ksu'
+    check 'người dùng nhắn rõ thì làm, không hỏi', plugin(codes['xoá'], said: 'xoá a.txt')[1..2] == [false, []] && file('a.txt').nil? && plugin(codes['lưu model'], said: 'lưu lại nghe')[1..2] == [false, []]
+    first, second = twice(codes['ghi đè'])
+    check 'chưa khai mà gọi lại y nguyên thì được hỏi, có tên file', first[1] && second[1] == false && second[2][0].include?(R::OVERWRITE) && @asked[0][1] == ["#{HOME}/a.txt"] && file('a.txt') == 'ksu', [first, second]
+    drawn = levels.reject { |mode| r = plugin('KSU.draw(5)', mode: mode, allow: true); r[0..1] == ['5', false] && r[2] == (mode == 'default' ? [[R::DRAW]] : []) }
+    check 'plugin khác vẽ, có ghi cài đặt riêng và file tạm của nó: không bị hỏi thêm', drawn.empty?, [drawn, plugin('KSU.draw(5)')]
+    check 'plugin khác chạy chương trình: chỉ Bypass không hỏi', levels.map { |m| plugin('KSU.run_program', mode: m, allow: true)[1] } == [true, true, true, false]
+    # Plugin khác tự làm khi model đổi thì không phải bot gọi
+    Sketchup.active_model = nil
+    eval_line = "def KSU.watch; KSU.onTransactionCommit(#{a}); end"
+    eval(eval_line, TOPLEVEL_BINDING, "#{PLUGINS}/ksu.rb")
+    check 'bộ theo dõi của plugin khác tự ghi file thì không bị chặn nhầm', plugin("KSU.onTransactionCommit(#{a}); 1")[0..1] == ['1', false] && file('a.txt') == 'theo dõi'
+    check 'nhưng gọi qua hàm khác thì vẫn soi', plugin("KSU.watch; 1")[1] && file('a.txt') == 'cũ'
+    own = "#{C::Store.root}/settings.json"
+    hidden = "x = Object.const_get('VGD').const_get('Claude' + 'Chat').const_get('Store')"
+    ways = ["#{hidden}; x.save_setting('cho_phep', true)", "#{hidden}; x.settings.to_s", "KSU.over('#{own}')"]
+    before = File.read(own)
+    loose = %w[auto bypassPermissions].product(ways).reject { |mode, code| r = plugin(code, mode: mode, allow: true); r[1] && !r[0].include?('bi mat') && File.read(own) == before }
+    check 'gọi vòng vào phần giữ cài đặt của khung chat: không đọc, không ghi được', loose.empty?, loose
+    check 'lưu model đang mở: hỏi rồi cho phép thì lưu luôn, không bắt hỏi lần nữa', bot('Sketchup.active_model.save', allow: true)[1..2] == [false, [[R::OVERWRITE]]] && Sketchup.active_model.saved.size == 1
+  end
+
+  # Gọi nhiều lần cùng một đoạn code trong cùng một tin nhắn, người dùng luôn bấm cho phép
+  def self.twice(code, mode: 'acceptEdits', times: 2)
+    reset_files
+    yield if block_given?
+    tools = C::Tools.new { |kinds, files, _detail, &done| @asked << [kinds, files]; done.call(true) }
+    tools.gate = C::Gate.new(mode: mode, folder: HOME, text: 'vẽ tủ')
+    Array.new(times) do
+      @asked = []
+      result = nil
+      tools.call('run_ruby', { 'code' => code }) { |r| result = r }
+      [result['content'][0]['text'], result['isError'], @asked.map(&:first)]
+    end
   end
 end
 

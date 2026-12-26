@@ -273,7 +273,8 @@ module VGD
         # again: không ai thấy đoạn code này, chỉ là loại việc đã được cho phép hết lượt
         run = lambda do |approved, reply = done, again = false|
           fresh = again && ((verdict.kinds & [Risk::WRITE, Risk::SAVE]).any? ? :inside : :none)
-          permit = Permit.new(gate, deletes: deletes, writes: writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions', fresh: fresh || (approved ? :any : :none))
+          permit = Permit.new(gate, code: code, deletes: verdict.deletes || deletes, writes: verdict.writes || writes, approved: approved, programs: approved || gate.mode == 'bypassPermissions',
+                                    plugins: approved ? verdict.kinds & [Risk::PLUGIN, Risk::CLOSE] : [], fresh: fresh || (approved ? :any : :none))
           @before_change&.call unless kinds.empty? && Risk.reads_only?(code)
           said, failed = RubyRunner.run(code, permit, wrap: kinds.empty? && Risk.needs_wrapping?(code)) { @mark&.call }
           reply.call(paged(Pins.current ? Pins.current.hide_strange(said) : said, failed))
