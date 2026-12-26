@@ -97,7 +97,7 @@ module ClaudeChatLayoutTest
   end
 
   def self.files
-    Dir.children(@dir).sort - [File.basename(@file)]
+    Dir.children(@dir, encoding: 'UTF-8').sort - [File.basename(@file)]
   end
 
   def self.saved(name = 'Hồ sơ tủ_V2.layout')
