@@ -11,9 +11,9 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines turn setup tab chat].freeze
+    CODE_FILES = %w[version store standards standards_sync win_process mcp_server rules risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines outside_server mcpb outside turn setup tab chat].freeze
     CODE_CLASSES = %i[Store Standards StandardsSync WinProcess McpServer Rules Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
-                      TurnUndo Changes Backup Query Models Meter Limits Solids Builder TagKinds Survey Takeoff Checkup Scenes Voice Office Dxf Attachments Tools Skills Engines Turn Setup Tab Chat].freeze
+                      TurnUndo Changes Backup Query Models Meter Limits Solids Builder TagKinds Survey Takeoff Checkup Scenes Voice Office Dxf Attachments Tools Skills Engines OutsideServer Mcpb Outside Turn Setup Tab Chat].freeze
 
     # Đổi file trong cùng cửa sổ, hoặc đổi tab (SketchUp 2027), thì khung chat chuyển sang đoạn chat của file đó
     class AppWatcher < Sketchup::AppObserver
@@ -23,11 +23,13 @@ module VGD
 
       def onNewModel(model)
         ClaudeChat.watch(model)
+        Outside.current.model_opened(model)
         ClaudeChat.current_chat&.switch_model(true, model)
       end
 
       def onOpenModel(model)
         ClaudeChat.watch(model)
+        Outside.current.model_opened(model)
         ClaudeChat.current_chat&.switch_model(false, model)
       end
 
@@ -44,6 +46,7 @@ module VGD
       end
 
       def onQuit
+        Outside.current.shutdown
         ClaudeChat.current_chat&.shutdown
       end
     end
@@ -74,6 +77,7 @@ module VGD
     # Chỉ ghi nhận rồi đọc lại sau, không đọc hay sửa model ngay trong lúc SketchUp đang báo
     def self.model_changed(what, model)
       Pins.refresh
+      Outside.current.model_changed(what, model)
       current_chat&.model_changed(what, model)
     end
 
@@ -123,7 +127,7 @@ module VGD
     end
 
     def self.reload
-      busy = chat.busy_reason
+      busy = chat.busy_reason || Outside.current.busy_reason
       return UI.messagebox("#{busy} Hãy chờ xong rồi tải lại code.") if busy
 
       begin
@@ -136,12 +140,14 @@ module VGD
 
     def self.load_new_code
       reopen = chat.visible?
+      Outside.current.shutdown
       chat.shutdown
       open_models.each { |model| PinView.hide(model) }
       @chat = nil
       CODE_CLASSES.each { |name| remove_const(name) if const_defined?(name, false) }
       code_paths.each { |path| load path }
       open_models.each { |model| PinView.show(model) }
+      Outside.current.start
       chat.show if reopen
       UI.messagebox("Đã tải lại VGD Claude Chat #{VERSION}.")
     rescue StandardError, ScriptError => e
@@ -173,6 +179,7 @@ module VGD
       Sketchup.add_observer(AppWatcher.new)
       watch(Sketchup.active_model)
       check_standards
+      Outside.current.start
       file_loaded(__FILE__)
     end
   end

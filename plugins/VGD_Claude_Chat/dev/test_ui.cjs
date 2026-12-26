@@ -529,6 +529,54 @@ const check = (name, ok, detail) => {
   await standards({});
   await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
 
+  // ---- Claude bên ngoài
+  const levels = [['plan', 'Chỉ xem', 'Đo, chụp.'], ['default', 'Hỏi trước mỗi lần sửa', 'Hỏi trong SketchUp.'], ['acceptEdits', 'Tự sửa model', 'Xoá file vẫn hỏi.']];
+  const outside = more => receive({ type: 'outside', on: true, where: 'here', level: 'default', levels, said: null, busy: false, recent: [], undo: false, asks: [], ...more });
+  await outside({ on: false, where: 'off' });
+  await page.click('#drawer-open'); await page.waitForTimeout(300);
+  await page.click('#outside-open'); await page.waitForTimeout(300);
+  check('mở Kết nối: đang tắt, chỉ có công tắc', await page.isVisible('#outside-on') && !(await page.isChecked('#outside-on')) && !(await page.isVisible('#outside-more')) && (await page.textContent('#outside-now')) === 'Đang tắt.' && (await lastCall('outside')) !== null);
+  await page.click('#outside-on');
+  check('gạt công tắc thì bật', JSON.stringify(await lastCall('outside_on')) === JSON.stringify(['outside_on', true]));
+  await outside({ recent: [['10:05', 'Dựng hình', true], ['10:06', 'Thao tác <b>x</b>', false]] });
+  check('bật rồi thì có mức quyền, mặc định là hỏi, và hai nút nối', (await page.locator('#outside-levels input').count()) === 3 && await page.isChecked('#outside-levels input[value=default]') && await page.isVisible('#outside-code') && await page.isVisible('#outside-app'));
+  await page.click('#outside-levels label:nth-child(3)');
+  check('chọn mức quyền', JSON.stringify(await lastCall('outside_level')) === JSON.stringify(['outside_level', 'acceptEdits']));
+  await page.click('#outside-code');
+  check('nối với Claude Code', JSON.stringify(await lastCall('outside_code')) === JSON.stringify(['outside_code', true]));
+  await outside({ busy: true, said: 'Đang nói với Claude Code…' });
+  check('đang nối thì khoá nút, có lời báo', await page.isDisabled('#outside-code') && (await page.textContent('#outside-said')).includes('Đang nói'));
+  await outside({ undo: true, recent: [['10:05', 'Dựng hình', true], ['10:06', 'Thao tác <b>x</b>', false]] });
+  await page.click('#outside-log summary'); await page.click('#outside-more details:first-of-type summary');
+  check('danh sách việc vừa làm hiện nguyên chữ', (await page.locator('#outside-log b').count()) === 0 && (await page.locator('#outside-log li').allTextContents()).join('|') === '10:05 Dựng hình|10:06 Thao tác <b>x</b> (chưa làm được)');
+  for (const theme of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await shot(theme + '_10_ket_noi'); }
+  await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_10_ket_noi_hep'); await page.setViewportSize({ width: 420, height: 720 });
+  for (const [id, name] of [['outside-copy', 'outside_copy'], ['outside-remove', 'outside_code'], ['outside-key', 'outside_key'], ['outside-app', 'outside_app'], ['outside-undo', 'outside_undo']]) await page.click('#' + id);
+  check('các nút khác gọi đúng việc', (await lastCall('outside_copy')) && (await lastCall('outside_key')) && (await lastCall('outside_app')) && (await lastCall('outside_undo')) && (await lastCall('outside_code'))[1] === false);
+  await page.click('#outside-copy');
+  await receive({ type: 'copy', text: 'lenh co khoa-bi-mat' });
+  check('chép lệnh: nói đã chép, khoá không hiện ra màn hình', (await page.textContent('#outside-said')).startsWith('Đã chép lệnh') && !(await page.evaluate(() => document.body.innerText)).includes('khoa-bi-mat'));
+  await outside({ where: 'elsewhere' });
+  await page.click('#outside-take');
+  check('cửa sổ khác đang giữ thì có nút nối cửa sổ này', (await lastCall('outside_take')) !== null);
+  await page.click('#outside-close');
+  check('đóng được mục Kết nối', !(await page.isVisible('#outside')));
+  const wish = { id: 3, kinds: ['vẽ hoặc sửa model'], files: [], detail: 'm.entities.add_line', model: 'tu <i>bep</i>.skp', permanent: false, again: true, comment: false };
+  await outside({ asks: [wish] });
+  check('Claude bên ngoài hỏi: nói rõ ai hỏi, việc chi, model nào', (await page.textContent('#ask3 strong')) === 'Claude bên ngoài muốn vẽ hoặc sửa model. Cho phép?' && (await page.textContent('#ask3')).includes('tu <i>bep</i>.skp') && (await page.locator('#ask3 button').allTextContents()).join() === 'Cho phép,Cho phép trong 10 phút,Không');
+  await shot('dark_10_hoi');
+  await receive({ type: 'running', value: true }); await receive({ type: 'running', value: false });
+  await outside({ asks: [wish] });
+  check('bot trong khung chat làm xong thì câu hỏi này vẫn còn, không bị nhân đôi', (await page.locator('#asks .question').count()) === 1);
+  await outside({ asks: [] });
+  check('bên ngoài thôi chờ thì câu hỏi tự mất', (await page.locator('#asks .question').count()) === 0);
+  await outside({ asks: [{ ...wish, id: 4, kinds: ['xoá, đổi tên hoặc chép file'], files: ['C:/a.skp'], permanent: true, again: false }] });
+  check('xoá file thì không có nút cho phép dài hạn, nhắc không lấy lại được', (await page.locator('#ask4 button').allTextContents()).join() === 'Cho phép,Không' && (await page.textContent('#ask4')).includes('Ctrl+Z không lấy lại'));
+  await page.locator('#ask4 button').nth(1).click();
+  check('bấm Không thì trả lời đúng câu', JSON.stringify(await lastCall('outside_answer')) === JSON.stringify(['outside_answer', 4, false, false]));
+  await outside({ on: false, where: 'off' });
+  await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
+
   // ---- kỹ năng
   await page.click('#drawer-open'); await page.waitForTimeout(300);
   await page.click('#skills-open');

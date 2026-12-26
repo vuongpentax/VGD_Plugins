@@ -303,6 +303,10 @@ module ClaudeChatGateTest
     touched = levels.product([['Write', write[own]], ['Edit', { 'file_path' => own, 'new_string' => 'x' }]])
                     .reject { |mode, (tool, input)| try[mode, tool, input, said, true] == ['ask', [], 'deny'] }
     check 'quy tắc và cài đặt của khung chat: bot không ghi được ở cấp nào, kể cả khi file chưa có', touched.empty?, touched
+    settings = "#{C::Store.root}/settings.json"
+    read = [['Read', { 'file_path' => settings }], ['Read', { 'file_path' => settings.upcase.sub(C::Store.root.upcase, C::Store.root) }], ['Bash', sh["cat '#{settings}'"]], ['PowerShell', sh["Get-Content #{settings.tr('/', '\\')}"]]]
+    seen = levels.product(read).reject { |mode, (tool, input)| try[mode, tool, input, "đọc #{settings}", true][2] == 'deny' }
+    check 'tệp cài đặt có khoá kết nối: bot cũng không đọc được ở cấp nào', seen.empty?, seen
     lines = ["echo x > '#{own}'", "Set-Content #{own} x", "rm #{own}"]
     quiet = free.product(lines).reject { |mode, line| try[mode, 'Bash', sh[line], "xoá #{own}"][0..1] == ['ask', [R::OVERWRITE]] }
     check 'lệnh máy đụng thư mục đó thì cấp nào cũng hỏi', quiet.empty?, quiet

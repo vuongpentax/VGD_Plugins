@@ -111,7 +111,7 @@ module VGD
 
       # Việc phải hỏi ở mọi cấp: [loại việc, các file], hoặc nil
       def hard_native(tool, input)
-        return [Risk::OVERWRITE, []] if own_data?(tool, input)
+        return [Risk::OVERWRITE, []] if own_data?(tool, input) || settings_file?(tool, input)
 
         if SHELLS.include?(tool)
           command = input['command'].to_s
@@ -132,6 +132,7 @@ module VGD
       # Claude Code đã dừng lại để hỏi: cho luôn khi chính tin nhắn người dùng yêu cầu, còn lại hỏi
       def native(tool, input)
         file = native_file(input)
+        return Verdict.new(answer: :refuse, message: OWN_FILES) if settings_file?(tool, input)
         return Verdict.new(answer: :refuse, message: OWN_FILES) if EDITORS.include?(tool) && own_data?(tool, input)
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan? && EDITORS.include?(tool)
 
@@ -155,6 +156,15 @@ module VGD
           real = real_path(full_path(native_file(input)))
           real.start_with?("#{root}/") && !real.start_with?("#{real_path(Store.run_dir)}/")
         end
+      end
+
+      # Tệp cài đặt có khoá của đường nối cho Claude bên ngoài (outside.rb), nên đọc cũng không được
+      def settings_file?(tool, input)
+        settings = File.join(Store.root, 'settings.json')
+        return input['command'].to_s.match?(/#{Regexp.escape(File.basename(Store.root))}.*settings\.json/im) if SHELLS.include?(tool)
+
+        file = native_file(input)
+        !file.empty? && real_path(full_path(file)) == real_path(settings)
       end
 
       def native_file(input)

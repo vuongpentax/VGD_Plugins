@@ -82,6 +82,11 @@ class FakeModel
       Named.new('Untagged')
     end
 
+    def bounds
+      corner = Struct.new(:to_a)
+      Struct.new(:min, :max).new(corner.new([facts[:place], 0, 0]), corner.new([facts[:place] + facts[:size], 10, 10]))
+    end
+
     def hidden?
       false
     end
@@ -164,6 +169,14 @@ class FakeModel
   end
 
   def selection
+    []
+  end
+
+  def layers
+    [Named.new('Untagged')]
+  end
+
+  def pages
     []
   end
 

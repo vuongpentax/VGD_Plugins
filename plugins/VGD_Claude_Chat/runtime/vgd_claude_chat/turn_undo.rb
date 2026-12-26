@@ -10,11 +10,14 @@ module VGD
     class TurnUndo
       TABLE = 'VGD_ClaudeChat_Luot'
       KEY = 'dau'
+      OUTSIDE = 'dau_ngoai'
       # SketchUp giữ tối đa 100 bước Undo
       LIMIT = 100
       WAIT = 3
 
-      def initialize
+      # key: chỗ ghi dấu, để việc của Claude bên ngoài (outside.rb) không lẫn với lượt trong khung chat
+      def initialize(key = KEY)
+        @key = key
         clear
       end
 
@@ -41,7 +44,7 @@ module VGD
 
         @marks += 1
         @pending += 1
-        @model.set_attribute(TABLE, KEY, "#{@id}-#{@marks}")
+        @model.set_attribute(TABLE, @key, "#{@id}-#{@marks}")
       end
 
       # ---- SketchUp báo
@@ -101,7 +104,7 @@ module VGD
       private
 
       def value
-        @model.get_attribute(TABLE, KEY) if @model&.valid?
+        @model.get_attribute(TABLE, @key) if @model&.valid?
       end
 
       def step

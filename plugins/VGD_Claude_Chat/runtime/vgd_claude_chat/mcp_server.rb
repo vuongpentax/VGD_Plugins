@@ -11,7 +11,7 @@ module VGD
     class McpServer
       PING_SECONDS = 10
       MAX_REQUEST = 50_000_000
-      Client = Struct.new(:socket, :buffer)
+      Client = Struct.new(:socket, :buffer, :at)
       Waiting = Struct.new(:socket, :id, :ping_at)
 
       attr_reader :port, :token
@@ -54,6 +54,10 @@ module VGD
 
       private
 
+      def max_request
+        MAX_REQUEST
+      end
+
       def new_token
         SecureRandom.hex(24)
       end
@@ -69,7 +73,7 @@ module VGD
           socket = @server.accept_nonblock(exception: false)
           break if socket == :wait_readable
 
-          @clients << Client.new(socket, ''.b)
+          @clients << Client.new(socket, ''.b, Time.now)
         end
       end
 
@@ -80,7 +84,7 @@ module VGD
           return drop(client) if data.nil?
 
           client.buffer << data
-          return drop(client) if client.buffer.bytesize > MAX_REQUEST
+          return drop(client) if client.buffer.bytesize > max_request
         end
         request = parse_request(client.buffer)
         return unless request
@@ -130,12 +134,16 @@ module VGD
           reply(socket, message['id'], 'protocolVersion' => version, 'capabilities' => { 'tools' => {} },
                                        'serverInfo' => { 'name' => 'vgd-claude-chat', 'version' => VERSION })
         when 'ping' then reply(socket, message['id'], {})
-        when 'tools/list' then reply(socket, message['id'], 'tools' => @tools.list)
+        when 'tools/list' then reply(socket, message['id'], 'tools' => list)
         when 'tools/call' then call_tool(socket, message)
         else
           respond(socket, 200, JSON.generate('jsonrpc' => '2.0', 'id' => message['id'],
                                              'error' => { 'code' => -32_601, 'message' => 'Method not found' }))
         end
+      end
+
+      def list
+        @tools.list
       end
 
       # Công cụ trả lời ngay, hoặc trả lời sau khi người dùng bấm nút trong khung chat
@@ -171,12 +179,20 @@ module VGD
           next if Time.now < w.ping_at
 
           begin
-            w.socket.write(": cho\n\n")
+            ping(w)
             w.ping_at = Time.now + PING_SECONDS
           rescue SystemCallError, IOError
-            @waiting.delete(w)
+            gave_up(w)
           end
         end
+      end
+
+      def ping(waiting)
+        waiting.socket.write(": cho\n\n")
+      end
+
+      def gave_up(waiting)
+        @waiting.delete(waiting)
       end
 
       def rpc(id, result)
@@ -187,9 +203,9 @@ module VGD
         respond(socket, 200, rpc(id, result))
       end
 
-      def respond(socket, status, body = '')
+      def respond(socket, status, body = '', headers = '')
         socket.write("HTTP/1.1 #{status} #{status < 300 ? 'OK' : 'Error'}\r\nContent-Type: application/json\r\n" \
-                     "Content-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n")
+                     "Content-Length: #{body.bytesize}\r\n#{headers}Connection: close\r\n\r\n")
         socket.write(body)
       rescue SystemCallError, IOError
         nil

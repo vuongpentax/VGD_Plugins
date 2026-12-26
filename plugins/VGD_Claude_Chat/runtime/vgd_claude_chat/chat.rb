@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module ClaudeChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:StandardsSync, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Outside, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -50,6 +50,7 @@ module VGD
         @limits = Limits.new { push_limits }
         @models = Models.new { models_changed }
         StandardsSync.on_change = -> { push_standards }
+        Outside.current.on_change = -> { push_outside }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = Tab.new(Sketchup.active_model || nil)]
@@ -87,6 +88,11 @@ module VGD
         when 'installing' then "Đang cài #{@engine.label}."
         when 'logging_in' then "Đang chờ đăng nhập #{@engine.label}."
         end
+      end
+
+      # Bot trong khung chat đang làm: Claude bên ngoài (outside.rb) phải chờ
+      def working?
+        !@turn.nil? || @tabs.any? { |tab| tab.undo.running? }
       end
 
       # fresh: vừa tạo file mới, nên mở đoạn chat trống dù hai file đều chưa có tên
@@ -155,6 +161,7 @@ module VGD
         @limits.shutdown
         @models.shutdown
         StandardsSync.on_change = nil
+        Outside.current.on_change = nil
         StandardsSync.stop
         stop_watching
         @pins.close
@@ -192,6 +199,16 @@ module VGD
         @dialog.add_action_callback('standards') { |_| push_standards }
         @dialog.add_action_callback('standards_check') { |_| StandardsSync.check }
         @dialog.add_action_callback('standards_seen') { |_| StandardsSync.seen }
+        @dialog.add_action_callback('outside') { |_| Outside.current.refresh && push_outside }
+        @dialog.add_action_callback('outside_on') { |_, on| on == true ? Outside.current.turn_on : Outside.current.turn_off }
+        @dialog.add_action_callback('outside_take') { |_| Outside.current.take }
+        @dialog.add_action_callback('outside_level') { |_, level| Outside.current.level = level.to_s }
+        @dialog.add_action_callback('outside_key') { |_| new_outside_key }
+        @dialog.add_action_callback('outside_code') { |_, add| add == true ? Outside.current.add_to_code : Outside.current.remove_from_code }
+        @dialog.add_action_callback('outside_app') { |_| Outside.current.make_package }
+        @dialog.add_action_callback('outside_copy') { |_| push('type' => 'copy', 'text' => Outside.current.code_command) }
+        @dialog.add_action_callback('outside_answer') { |_, id, allowed, free| Outside.current.answer(id.to_i, allowed == true, free == true) }
+        @dialog.add_action_callback('outside_undo') { |_| Outside.current.undo }
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
@@ -325,6 +342,7 @@ module VGD
         push_limits
         push_rules
         push_standards
+        push_outside
         push_setup
         @pins.push_state
         push_undo
@@ -847,7 +865,7 @@ module VGD
       end
 
       def busy_reason_for_turn?
-        !@turn.nil? || @tab.undo.running?
+        !@turn.nil? || @tab.undo.running? || Outside.current.undoing?
       end
 
       def turn_over
@@ -858,7 +876,7 @@ module VGD
       # ---- hoàn tác cả lượt, sao lưu, mở link
 
       def undo_turn
-        return if working_here? || !@tab.undo.ready?
+        return if working_here? || !@tab.undo.ready? || Outside.current.undoing?
 
         tab = @tab
         others = tab.undo.others
@@ -986,6 +1004,17 @@ module VGD
         push_rules(e.message)
       rescue SystemCallError => e
         push_rules("Chưa lưu được: #{e.message}")
+      end
+
+      # ---- Claude bên ngoài (outside.rb)
+
+      def push_outside
+        push({ 'type' => 'outside' }.merge(Outside.current.value))
+      end
+
+      def new_outside_key
+        warning = "Đổi khoá kết nối?\n\nChương trình đang nối bằng khoá cũ sẽ mất kết nối ngay. Claude Code thì phải bấm Nối với Claude Code lần nữa."
+        Outside.current.new_key if UI.messagebox(warning, MB_OKCANCEL) == IDOK
       end
 
       # ---- kỹ năng

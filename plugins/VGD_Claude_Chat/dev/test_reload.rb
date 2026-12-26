@@ -62,6 +62,8 @@ module ReloadBox
       yield
     end
 
+    def self.stop_timer(_); end
+
     def self.menu(name)
       Menu.new(name)
     end
@@ -189,6 +191,23 @@ module ReloadBox
     Sketchup.active_model = nil
   end
 
+  # Đường nối cho Claude bên ngoài: tải lại thì nhả cổng rồi nối lại bằng mã mới, đang hỏi dở thì không tải lại
+  def self.connection
+    old = ClaudeChat::Outside.current
+    check 'đường nối đang tắt thì tải lại vẫn tắt', old.where == 'off'
+    old.turn_on
+    port = ClaudeChat::Store.settings['outside']['port']
+    old.instance_variable_get(:@questions)[1] = Struct.new(:call, :kinds, :files, :detail).new(nil, [], [], '')
+    check 'Claude bên ngoài đang chờ bấm thì không tải lại', reload == 'Claude bên ngoài đang chờ anh/chị bấm cho phép. Hãy chờ xong rồi tải lại code.'
+    old.instance_variable_get(:@questions).clear
+    reload
+    now = ClaudeChat::Outside.current
+    check 'tải lại thì nối lại bằng mã mới, cùng cổng', !now.equal?(old) && old.where == 'off' && now.where == 'here' && ClaudeChat::Store.settings['outside']['port'] == port
+    Sketchup.app_watcher.onQuit
+    check 'đóng SketchUp thì nhả cổng', now.where == 'off' && ClaudeChat::Store.settings['outside']['pid'].nil?
+    now.turn_off
+  end
+
   def self.run
     folder = Dir.mktmpdir
     copy_code(folder)
@@ -226,6 +245,7 @@ module ReloadBox
     end
     setup.instance_variable_set(:@state, 'ready')
     check 'rảnh thì tải lại được', reload.start_with?('Đã tải lại VGD Claude Chat ')
+    connection
     @fails
   ensure
     FileUtils.rm_rf(folder)

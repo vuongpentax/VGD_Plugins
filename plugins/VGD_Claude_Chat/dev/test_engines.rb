@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::ClaudeChat::Engines)
-  %w[version store standards standards_sync win_process rules risk consent gate guard turn_undo query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments skills engines tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
+  %w[version store standards standards_sync win_process mcp_server rules risk consent gate guard turn_undo query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments skills engines outside_server mcpb outside tab chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb") }
 end
 
 module ClaudeChatEnginesTest
