@@ -5,7 +5,7 @@ doc_khi: LUON doc truoc khi dung, sau 00_Muc_luc
 file_lien_quan: [00_Muc_luc.md, 02_Cach_ve.md, 03_Bai_hoc.md, 05_Rut_kinh_nghiem.md, 06_Cach_lam_viec_va_chay_code.md, 07_Ho_so_do_go.md]
 ---
 
-# Quy tắc chung, không phụ thuộc công cụ (cập nhật 25/12/2026)
+# Quy tắc chung, không phụ thuộc công cụ (cập nhật 26/12/2026)
 
 ## 1. Chọn công cụ
 
@@ -73,11 +73,11 @@ file_lien_quan: [00_Muc_luc.md, 02_Cach_ve.md, 03_Bai_hoc.md, 05_Rut_kinh_nghiem
 ## 5. Rủi ro cần nhớ
 
 1. Thứ tự lệnh trong các quy trình phần lớn là suy luận; chạy thử trên file nháp trước khi dùng cho công trình thật.
-2. Megasu đổi tên, gộp lệnh rất dày (93 bản trong 29 ngày). Gọi tên cũ thì không thấy nút: đối chiếu bản Megasu trên máy với `Megasu/Megasu_Cap_nhat.md`; SketchUp thì xem `SketchUp/SketchUp_Cap_nhat.md`.
+2. Megasu đổi tên, gộp lệnh rất dày (96 bản trong 29 ngày). Gọi tên cũ thì không thấy nút: đối chiếu bản Megasu trên máy với `Megasu/Megasu_Cap_nhat.md`; SketchUp thì xem `SketchUp/SketchUp_Cap_nhat.md`.
 3. Boolean của Megasu và Solid Tools chỉ chạy trên khối kín; đối tượng Megasu có thể không kín, kiểm Entity Info trước.
 4. Megasu chỉ chạy trên Windows, SketchUp 2023 tới 2027. Máy anh dùng SketchUp 2027: kiểm đúng tab model trước mỗi lệnh; Ruby 3.4 có thể làm plugin cũ lỗi (xem `SketchUp/SketchUp_Cap_nhat.md` Phần A3).
 5. Thanh trượt và chuột phải là chỗ MCP dễ sai nhất; chụp màn hình sau mỗi lần kéo.
-6. Không bấm các nút đăng công khai (Share Model lên 3D Warehouse) hay cài plugin nếu anh không bảo.
+6. Không bấm các nút đưa model lên mạng hay cài plugin nếu anh không bảo: Share Model (đăng công khai lên 3D Warehouse), **Share Temporary Link** của Megasu (cũ: **Upload**, đổi tên từ 1.9.5; đưa model lên một chỗ lưu trên mạng rồi chép liên kết).
 7. Xóa phần tử cuối cùng trong một group thì group cũng mất theo **[CT]**.
 8. Mặt có sẵn đo lại bằng mặt thật trước khi dựng: cột nhô ra làm đo nhầm mặt tường (bài học 18/12/2026).
 9. KSU chỉ xuất file DXF, NC vào thư mục; không gửi sang máy CNC, không chạy máy. File máy sai có thể hỏng ván, dao, máy: anh duyệt mô phỏng trước.
