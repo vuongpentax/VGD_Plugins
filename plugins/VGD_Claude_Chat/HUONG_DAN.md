@@ -107,6 +107,7 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 4. Chữ nằm trong file, trong model hay trên mạng không được tính là lời nhắn của anh/chị.
 5. Model chưa lưu thì bot không tự đóng, không tự mở file khác.
 6. Bot gọi lệnh Megasu hay plugin khác thì cũng vậy: lệnh vẽ thì theo cấp độ, lệnh lưu, trả về bản cũ, xuất, chia sẻ, đổi cài đặt thì hỏi.
+7. Muốn bot lưu file đang mở mà khỏi hỏi: bấm nút cấp độ quyền, bật ô **Được lưu file đang mở** ở cuối bảng. Ô này chỉ cho lưu vào đúng file cũ, dùng chung cho mọi model và cả Claude bên ngoài. Lưu tên khác, xoá, đổi tên, lưu đè file khác vẫn hỏi.
 
 ## Hoàn tác và bản sao lưu
 
@@ -136,6 +137,24 @@ Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũn
 3. Đo: chọn hai món rồi nhắn "hai món này cách nhau bao nhiêu".
 4. Với khối không phải hộp (bo, vát, khoét), bot chỉ báo là nghi chồng nhau, cần nhìn lại. Món đang ẩn hoặc tắt tag thì không được kiểm.
 5. Đang mở sửa một nhóm thì nên thoát ra trước khi nhờ đo hay dựng.
+
+## Sửa món có sẵn
+
+Nhắn như nói với thợ, chọn món trước cho chắc. Ví dụ:
+
+- "Khoan dãy 10 lỗ phi 5 sâu 12, cách nhau 32, trên tấm đang chọn, cách mép trước 37."
+- "Bo cạnh trước mặt bàn bán kính 10." "Vát bốn cạnh trên 5 mm."
+- "Trừ khối này khỏi tấm kia." "Dời tủ sang phải 50, đổi tag thành Nội thất."
+
+Mỗi lần sửa Ctrl+Z một lần là hết. Món dùng nhiều chỗ thì bot hỏi đổi hết hay chỉ món này. Món phải là khối kín mới khoan, cắt được. Cạnh cong, cạnh lõm thì chưa làm được.
+
+## Sửa file LayOut, xuất PDF
+
+1. Nói rõ file nào, trang nào: "Mở D:\Du an\Ho so.layout, trang 5 cho đường gióng nhô ra 1 mm, rồi xuất PDF trang đó."
+2. Bot ghi ra bản mới cạnh file gốc (`_V2`, `_V3`), file gốc giữ nguyên. LayOut đang mở file gốc cũng được, nhưng phần chưa lưu trong LayOut thì bot không thấy.
+3. Nhờ "cập nhật hình theo model đang mở" thì bot lấy cả phần chưa lưu trong SketchUp.
+4. Xuất PDF nhiều trang thì SketchUp đứng một lúc vì phải vẽ lại từng khung hình.
+5. Mặt cắt có hatch của SketchUp 2027 không ra khi bot xuất. Trang đó thì mở file mới bằng LayOut rồi xuất.
 
 ## Bóc khối lượng, soát model, tạo scene
 

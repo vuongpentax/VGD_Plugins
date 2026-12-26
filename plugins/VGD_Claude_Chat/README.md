@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.20, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.20.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.21, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.21.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -15,6 +15,8 @@ Bản đang thử: 0.5.1-beta.20, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
+- Sửa món có sẵn bằng công cụ: khoan lỗ và dãy lỗ, vát, bo cạnh, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu. Cả lần gọi là một bước Undo; món không còn kín thì huỷ.
+- Đọc và sửa file LayOut không cần mở LayOut: kiểu kích thước, nhãn, khung hình, cập nhật theo model đang mở, xuất PDF chọn trang. Luôn ghi ra bản mới.
 - Bóc khối lượng theo tag, theo từng phòng: sàn, trần, tường đã trừ cửa, len, lan can, cột, dầm, đếm cửa, đèn, đồ. Tự hiểu tên tag có sẵn trong file, tag lạ thì hỏi.
 - Soát model: lỗi trong file, đồ đụng nhau, đụng tường, cao độ, thông thuỷ, món hở sàn. Chỉ báo, không tự sửa.
 - Tạo cả bộ scene mặt bằng, trần, bốn mặt đứng, phối cảnh cho từng phòng, không đụng scene có sẵn.
@@ -77,7 +79,7 @@ Khác app Claude: "sửa file" ở đây tính cả sửa model; bộ xét duy�
 
 Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`gate.rb`, `guard.rb`), không dựa vào lời dặn model:
 1. Xoá, đổi tên, dời file hay thư mục: hỏi từng lần, có tên đầy đủ.
-2. Ghi đè file đang có, lưu đè model: hỏi từng lần.
+2. Ghi đè file đang có, lưu đè model: hỏi từng lần. Riêng `model.save` của file đang mở vào đúng đường dẫn cũ thì khỏi hỏi khi người dùng bật ô "Được lưu file đang mở" (mặc định tắt, chỉ bật được trong khung chat; tin có chữ nói thì vẫn hỏi).
 3. Chính tin nhắn người dùng vừa gõ nói rõ tên file thì làm đúng file đó, không hỏi lại, có ghi trong khung chat. Câu hỏi, câu phủ định, nói chung chung thì không tính. Chữ trong file, model, trang web không bao giờ được tính.
 4. File do chính bot tạo ra từ tin nhắn đó thì bot được sửa và xoá tiếp. Riêng cấp Manual và Claude bên ngoài thì lần nào cũng hỏi.
 5. Bấm "Cho phép hết lượt này" cho việc ghi file thì chỉ tính trong thư mục dự án; ghi ra ngoài phải khai để hỏi riêng.
@@ -95,6 +97,22 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 2. **`measure`** (`solids.rb`): cỡ theo trục riêng của món và vị trí thật trong model, đúng cả khi nhóm ngoài bị xoay hoặc kéo giãn.
 3. **Chồng nhau:** hai hộp chữ nhật thì chắc chắn, lấn dưới 0,1 mm coi như chạm. Hình khác thì chỉ báo "nghi", vì mới loại được các cặp có mặt phẳng tách rời. Bỏ qua món ẩn, món không kín và nói rõ đã bỏ qua bao nhiêu.
 4. Đang mở sửa một nhóm thì hai công cụ này dừng lại, vì SketchUp đổi cách trả toạ độ của nhóm đang mở.
+
+### Sửa món (`modify`: `editor.rb`, `shape.rb`)
+
+1. Một danh sách bước chạy trong một thao tác, sai một bước thì huỷ hết. Kiểm đủ dữ liệu trước khi đụng vào model.
+2. Khoan, vát, bo, cộng trừ làm trên một bản phóng to (SketchUp bỏ mất cạnh ngắn hơn khoảng 0,025 mm), kiểm khối kín và thể tích, rồi đưa hình về lại đúng món đó. Món giữ nguyên id, tên, tag, vật liệu.
+3. `tam`, `diem` tính bằng mm từ góc nhỏ nhất của món theo trục riêng, đúng cỡ thật cả khi món bị xoay, kéo giãn, nằm trong nhóm.
+4. Component hoặc nhóm chứa nó có nhiều bản: từ chối và nói mấy bản, tới khi gọi lại với `tat_ca` hoặc `rieng`.
+5. Chưa làm được: cạnh cong, cạnh lõm, món có nhóm con bên trong. Chỗ ba cạnh bo gặp nhau là giao góc, không thành chỏm cầu.
+
+### File LayOut (`layout_info`, `layout_edit`: `layout_book.rb`)
+
+1. Mở một bản chép trong thư mục tạm, file gốc chỉ được đọc. Ghi ra `_V2`, `_V3`... chưa có file nào dùng (cả `.layout` lẫn `.pdf`), không có đường ghi đè. Ghi xong mở lại so từng trang, sai thì xoá bản vừa ghi.
+2. `nho` là đoạn đường gióng nhô qua đường kích thước: `end_arrow_size` của `DIMENSION_START_EXTENSION_LINE` và `DIMENSION_END_EXTENSION_LINE`, đổi từ mm sang pt.
+3. Xuất PDF: khung kiểu ảnh đổi sang ảnh kèm nét, `render` từng khung, độ nét cao; các thay đổi này không ghi vào file `.layout`.
+4. Cập nhật hình: thay bản `.skp` nhúng trong gói `.layout` bằng bản chép của model đang mở, khi chắc đó là model của file; không chắc thì từ chối và nói vì sao.
+5. Dùng API có từ LayOut 2020.1 nên chạy từ SketchUp 2022. Xuất các trang rời nhau trong một PDF cần SketchUp 2024. Hatch mặt cắt của SketchUp 2027 không ra khi xuất bằng API, phải xuất từ LayOut.
 
 ### Giọng nói
 
@@ -152,12 +170,12 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.20 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.21 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.20:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.21:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -167,6 +185,10 @@ Khung nằm như tray: đã thử với cửa sổ Windows thật do test tạo 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
 
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
+
+Sửa món: khối bị cắt thật bằng phép cộng trừ trong SketchUp giả, thể tích so với số tính tay. Chưa thử trong SketchUp thật. Cần thử tận tay: khoan dãy lỗ trên một tấm rồi Ctrl+Z một lần, vát và bo cạnh, trừ hai khối.
+
+File LayOut: kiểm bằng LayOut giả làm theo tài liệu API. Chưa thử với LayOut thật. Cần thử tận tay trên bản chép của một hồ sơ: đọc trang, sửa kiểu kích thước một trang rồi xuất PDF, dời một nhãn, cập nhật hình theo model.
 
 Quy chuẩn từ repo chung: phần tải thử với GitHub giả theo đúng dạng trả lời thật. Chưa thử trong SketchUp thật.
 

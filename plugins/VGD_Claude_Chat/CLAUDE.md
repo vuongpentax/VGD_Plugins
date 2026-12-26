@@ -19,11 +19,13 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `tab.rb`: một file đang mở và phần khung chat gắn với nó. Trong `chat.rb`, `@tab` là tab đang hiện, `@work` là tab của lượt đang chạy; code của một lượt phải dùng `@work` và `log_work`, không dùng `Sketchup.active_model`. Công cụ đụng model đi qua `Chat#when_here`.
   - `engines.rb`: mỗi hãng một lớp (Claude, Gemini, ChatGPT): tìm chương trình, lệnh cài, đăng nhập, dựng lệnh cho một lượt, đổi sự kiện về dạng chung. Thêm hãng mới chỉ sửa file này.
   - `turn.rb`: chạy một lượt hỏi đáp ngầm và đọc dần kết quả. `setup.rb`: cài và đăng nhập bằng nút bấm. `win_process.rb`: chạy chương trình không hiện cửa sổ, dừng cả cây tiến trình.
-  - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật. `plugin_commands.rb`: danh sách lệnh Megasu chỉ vẽ, chọn, xem; lệnh ngoài danh sách phải hỏi.
+  - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật. Ô "Được lưu file đang mở" (`save_open` trong `settings.json`) chỉ mở cho `Model#save` vào đúng file: xem `Gate#saves_open?` và `Guard#in_place?`. `plugin_commands.rb`: danh sách lệnh Megasu chỉ vẽ, chọn, xem; lệnh ngoài danh sách phải hỏi.
   - `risk.rb`: xếp loại lệnh Ruby (việc rủi ro, chỉ đọc). `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi, ngắt khi quá giờ.
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
   - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần. `models.rb`: danh sách và tên thật của model. `query.rb`: chạy lệnh hỏi công cụ của hãng ngoài lượt chat, dùng chung cho hai file đó.
   - `builder.rb`: dựng nhiều khối hộp trong một thao tác. `solids.rb`: đo theo toạ độ thật, tìm khối chồng nhau (phần `class << self` là phép tính thuần, không gọi SketchUp).
+  - `editor.rb`: công cụ `modify`, sửa món có sẵn; cắt gọt trên bản phóng to rồi thay hình ngay trong định nghĩa của món. `shape.rb`: phép tính trên các mặt của món (trong hay ngoài khối, cạnh lồi, lưỡi vát và bo), không gọi SketchUp.
+  - `layout_book.rb`: đọc, sửa file LayOut trên bản chép, xuất PDF, thay `.skp` nhúng trong gói `.layout`. Tên file ra do `Tools#layout_targets` chọn, không bao giờ là file đang có.
   - `tag_kinds.rb`: đoán tag là sàn, tường, đèn...; không đoán được thì trả nil để hỏi, không gán bừa. `survey.rb`: chia model thành món và phòng. `takeoff.rb` (bóc khối lượng), `checkup.rb` (soát, chỉ đọc), `scenes.rb` (tạo scene) đều dùng `Survey`.
   - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `standards.rb`: quy chuẩn đang dùng (bản tải về, không có thì bản kèm plugin trong `quy_chuan/`): `chung.md` ghép vào `prompt.md` ở chỗ `{{QUY_CHUAN}}`, mỗi tệp `viec/*.md` là một chủ đề của công cụ `guide`. `standards_sync.rb`: xem và tải bản mới từ repo quy chuẩn.
@@ -45,6 +47,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, lệnh của plugin khác (Megasu giả), câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_standards.rb`: quy chuẩn từ repo chung (GitHub giả).
 - `ruby dev/test_solids.rb`: công cụ dựng, đo, tìm khối chồng nhau, bằng hình học giả có phép xoay và giãn (chỉ chạy ngoài SketchUp).
+- `ruby dev/test_editor.rb`: sửa món, khối bị cắt thật bằng `dev/fake_khoi.rb`, so với số tính tay (chỉ chạy ngoài SketchUp).
+- `ruby dev/test_layout.rb`: đọc, sửa file LayOut, xuất PDF, bằng `dev/fake_layout.rb` (gói `.layout` giả là zip thật; chỉ chạy ngoài SketchUp).
 - `ruby dev/test_survey.rb`: bóc khối lượng, soát model, tạo scene trên phòng mẫu có số tính tay. SketchUp giả dùng chung nằm ở `dev/fake_hinh.rb`.
 - `ruby dev/test_pins.rb`: comment ghim (nhóm lồng nhau, chép món, Make Unique, bung nhóm, Undo, file từ máy khác, ghim bị sửa tay, SketchUp 2022), bằng SketchUp giả làm theo tài liệu Ruby API (chỉ chạy ngoài SketchUp).
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
