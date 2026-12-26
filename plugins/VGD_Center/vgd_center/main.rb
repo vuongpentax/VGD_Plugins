@@ -8,6 +8,8 @@ require 'securerandom'
 # Tab "Quản lý" (bật/tắt plugin, chuyển plugin giữa các bản SketchUp, xuất gói .rbz tổng)
 require File.join(File.dirname(__FILE__), 'manager', 'core')
 require File.join(File.dirname(__FILE__), 'feedback')
+require File.join(File.dirname(__FILE__), 'install_state')
+require File.join(File.dirname(__FILE__), 'auto_update')
 
 # Menu Extensions > VGD dùng chung: mọi plugin VGD lấy cùng một menu (SketchUp không gộp các menu trùng tên).
 module VGD
@@ -18,7 +20,7 @@ end
 
 module VGD
   module Center
-    VERSION = '1.2.7'.freeze
+    VERSION = '1.2.8-beta.1'.freeze
     SETTINGS_KEY = 'VGD Center'.freeze
     CATALOG_URL = 'https://raw.githubusercontent.com/vuongpentax/VGD_Plugins/main/shared/vgd-center/catalog.json'.freeze
     CENTER_UPDATE_URL = 'https://raw.githubusercontent.com/vuongpentax/VGD_Plugins/main/shared/vgd-center/center-update.json'.freeze
@@ -60,7 +62,10 @@ module VGD
     MAX_ARCHIVE_FILES = 5000
     # Danh sách file nạp lại khi "Tải lại code" (tab Quản lý nạp theo manager/core.rb, main nạp cuối).
     CODE_FILES = %w[manager/text manager/zip_writer manager/logger manager/linker manager/core manager/toggle
-                    manager/callbacks feedback main].freeze unless const_defined?(:CODE_FILES, false)
+                    manager/callbacks feedback install_state auto_update main].freeze unless const_defined?(:CODE_FILES, false)
+
+    # Không tải được gói do mạng (khác với gói sai hoặc cài lỗi): tự cập nhật bỏ qua và thử lại lần mở sau.
+    class NetworkError < StandardError; end
 
     class << self
       # Nạp lại mã mà không cần mở lại SketchUp. Kiểm tra cú pháp cả bộ file trước: có lỗi thì giữ nguyên bản đang chạy.
@@ -167,6 +172,10 @@ module VGD
         end
         dialog.add_action_callback('set_auto_update') do |_context, enabled|
           Sketchup.write_default(SETTINGS_KEY, 'auto_update', enabled.to_s == 'true')
+          send_state
+        end
+        dialog.add_action_callback('set_auto_update_plugins') do |_context, enabled|
+          Sketchup.write_default(SETTINGS_KEY, 'auto_update_plugins', enabled.to_s == 'true')
           send_state
         end
         dialog.add_action_callback('set_language') do |_context, language|
@@ -366,7 +375,9 @@ module VGD
         File.join(__dir__.dup.force_encoding(Encoding::UTF_8), 'guides', "#{id}.html")
       end
 
-      def refresh_catalog
+      # Khối (nếu có) được gọi đúng một lần khi kiểm tra xong, với true nếu tải được danh mục mới.
+      def refresh_catalog(&done)
+        (@catalog_waiters ||= []) << done if done
         refresh_center_update
         return if @catalog_request
 
@@ -389,18 +400,27 @@ module VGD
             load_fallback_catalog
           end
           send_state
+          release_waiters(@catalog_waiters, @catalog_error.nil?)
         end
         unless started
           @catalog_request = nil
           @catalog_error = 'Không thể bắt đầu kiểm tra phiên bản; đang dùng danh sách đi kèm.'
           load_fallback_catalog
           send_state
+          release_waiters(@catalog_waiters, false)
         end
       rescue StandardError => error
         @catalog_request = nil
         @catalog_error = "Không thể kiểm tra phiên bản: #{error.message}"
         load_fallback_catalog
         send_state
+        release_waiters(@catalog_waiters, false)
+      end
+
+      def release_waiters(waiters, ok)
+        waiting = Array(waiters).dup
+        waiters.clear if waiters
+        waiting.each { |done| done.call(ok) }
       end
 
       def read_bundled_center_release
@@ -410,7 +430,8 @@ module VGD
         nil
       end
 
-      def refresh_center_update
+      def refresh_center_update(&done)
+        (@center_waiters ||= []) << done if done
         return if @center_request
 
         @center_release ||= read_bundled_center_release
@@ -433,27 +454,24 @@ module VGD
             @center_update_checked = false
             @center_error = 'Không thể kiểm tra phiên bản VGD Center.'
           end
-          auto_install = @auto_update_pending && auto_update_enabled? && @center_update_checked &&
-                         @center_release && compare_versions(active_center_version, @center_release['version']).negative?
-          @auto_update_pending = false
           send_state
-          queue_center_update(automatic: true) if auto_install && !@busy
+          release_waiters(@center_waiters, @center_update_checked)
         end
         unless started
           @center_request = nil
           record_center_update_check
-          @auto_update_pending = false
           @center_update_checked = false
           @center_error = 'Không thể bắt đầu kiểm tra VGD Center.'
           send_state
+          release_waiters(@center_waiters, false)
         end
       rescue StandardError => error
         @center_request = nil
         record_center_update_check
-        @auto_update_pending = false
         @center_update_checked = false
         @center_error = "Không thể kiểm tra VGD Center: #{error.message}"
         send_state
+        release_waiters(@center_waiters, false)
       end
 
       def auto_update_enabled?
@@ -463,15 +481,6 @@ module VGD
       def record_center_update_check
         @last_center_check = Time.now.strftime('%Y-%m-%d %H:%M:%S')
         Sketchup.write_default(SETTINGS_KEY, 'last_center_check', @last_center_check)
-      end
-
-      def auto_check_center_update
-        return unless auto_update_enabled?
-        @auto_update_pending = true
-        refresh_center_update
-      rescue StandardError => error
-        @auto_update_pending = false
-        @center_error = "Không thể kiểm tra phiên bản VGD Center: #{error.message}"
       end
 
       def uninstall_plugin(plugin_id)
@@ -503,6 +512,7 @@ module VGD
             moved << [backup, target]
           end
           raise 'Không tìm thấy tệp cài đặt để gỡ.' if moved.empty?
+          InstallState.close_journal(id) # đã gỡ thì lần mở sau không khôi phục lại
 
           @uninstalled_ids ||= []
           @uninstalled_ids << id unless @uninstalled_ids.include?(id)
@@ -563,7 +573,7 @@ module VGD
         end
       end
 
-      def queue_center_update(automatic: false)
+      def queue_center_update
         return notify('error', 'Đang có thao tác', 'Hãy đợi thao tác hiện tại hoàn tất.') if @busy
         return refresh_center_update unless @center_update_checked
         unless @center_release && compare_versions(active_center_version, @center_release['version']) < 0
@@ -574,7 +584,6 @@ module VGD
         @queue_total = 1
         @completed_count = 0
         @job_kind = :center
-        @automatic_center_update = automatic
         @busy = true
         process_next
       end
@@ -812,7 +821,8 @@ module VGD
       def settings_state
         language = Sketchup.read_default(SETTINGS_KEY, 'language', 'vi').to_s
         language = 'vi' unless %w[auto vi en].include?(language)
-        { language: language, auto_update: auto_update_enabled? }
+        { language: language, auto_update: auto_update_enabled?,
+          auto_update_plugins: auto_update_plugins_enabled? }
       end
 
       def set_status(message)
@@ -970,9 +980,7 @@ module VGD
           send_state
           if @job_kind == :center
             @job_kind = nil
-            title = @automatic_center_update ? 'VGD Center đã tự cập nhật' : 'Đã cập nhật VGD Center'
-            @automatic_center_update = false
-            notify('success', title, 'Hãy lưu model và khởi động lại SketchUp để nạp phiên bản mới.')
+            notify('success', 'Đã cập nhật VGD Center', 'Hãy lưu model và khởi động lại SketchUp để nạp phiên bản mới.')
           else
             @job_kind = nil
             notify('success', 'Đã hoàn tất', "Đã cài hoặc cập nhật #{@completed_count} plugin. Hãy lưu model và khởi động lại SketchUp để nạp phiên bản mới.")
@@ -991,42 +999,71 @@ module VGD
       end
 
       def download_and_install(product)
-        package = product['download']
-        report_progress(product['id'], 'Đang tải gói', 0, package['size'])
-        @download_request = Sketchup::Http::Request.new(package['url'])
-        @download_request.set_download_progress_callback do |current, total|
-          report_progress(product['id'], 'Đang tải gói', current, total)
+        fetch_and_install(product) do |title, error|
+          if error
+            stop_queue(title, error.message)
+          else
+            @completed_count += 1
+            process_next
+          end
         end
-        started = @download_request.start do |_request, response|
+      end
+
+      # Tải, kiểm tra và cài một gói, rồi gọi khối đúng một lần: không tham số khi xong, hoặc (tiêu đề, lỗi).
+      # automatic: tự cập nhật lúc mở SketchUp, không hiện khung tiến độ và tự bỏ khi tải đứng quá lâu.
+      def fetch_and_install(product, automatic: false, &done)
+        package = product['download']
+        finished = false
+        stall_timer = nil
+        finish = lambda do |title = nil, error = nil|
+          next if finished
+          finished = true
+          UI.stop_timer(stall_timer) if stall_timer
           @download_request = nil
+          done.call(title, error)
+        end
+        last_progress = Time.now
+        report_progress(product['id'], 'Đang tải gói', 0, package['size']) unless automatic
+        request = @download_request = Sketchup::Http::Request.new(package['url'])
+        request.set_download_progress_callback do |current, total|
+          last_progress = Time.now
+          report_progress(product['id'], 'Đang tải gói', current, total) unless automatic
+        end
+        started = request.start do |_request, response|
+          next if finished
+          temp_path = nil
           begin
-            raise 'Máy chủ không trả về gói cài đặt hợp lệ.' unless response && response.status_code == 200
+            raise NetworkError, 'Máy chủ không trả về gói cài đặt hợp lệ.' unless response && response.status_code == 200
             content = response.body
             raise 'Dung lượng tải về không khớp catalog.' unless content.bytesize == package['size']
             temp_path = File.join(Dir.tmpdir, "vgd_center_#{SecureRandom.hex(10)}.rbz")
             File.binwrite(temp_path, content)
             raise 'SHA-256 của gói không khớp catalog.' unless Digest::SHA256.file(temp_path).hexdigest == package['sha256']
 
-            report_progress(product['id'], 'Đang xác minh và cài đặt', package['size'], package['size'])
+            report_progress(product['id'], 'Đang xác minh và cài đặt', package['size'], package['size']) unless automatic
             install_verified_package(temp_path, product)
             safe_delete(temp_path)
-            @completed_count += 1
-            process_next
           rescue Interrupt
-            safe_delete(temp_path) if defined?(temp_path) && temp_path
-            stop_queue('Đã hủy', 'Bạn đã hủy thao tác cài đặt.')
+            safe_delete(temp_path)
+            finish.call('Đã hủy', RuntimeError.new('Bạn đã hủy thao tác cài đặt.'))
           rescue StandardError => error
-            safe_delete(temp_path) if defined?(temp_path) && temp_path
-            stop_queue('Không thể cài plugin', error.message)
+            safe_delete(temp_path)
+            finish.call('Không thể cài plugin', error)
           end
+          finish.call
         end
         unless started
-          @download_request = nil
-          stop_queue('Không thể tải plugin', 'SketchUp không thể bắt đầu yêu cầu tải xuống.')
+          return finish.call('Không thể tải plugin', NetworkError.new('SketchUp không thể bắt đầu yêu cầu tải xuống.'))
+        end
+        if automatic && !finished
+          stall_timer = UI.start_timer(AutoUpdate::STALL_SECONDS / 4, true) do
+            next if finished || Time.now - last_progress < AutoUpdate::STALL_SECONDS
+            finish.call('Không thể tải plugin', NetworkError.new('Tải quá lâu không xong.'))
+            request.cancel
+          end
         end
       rescue StandardError => error
-        @download_request = nil
-        stop_queue('Không thể tải plugin', error.message)
+        finish.call('Không thể tải plugin', error)
       end
 
       def report_progress(plugin_id, phase, current, total)
@@ -1050,7 +1087,6 @@ module VGD
         @queue = []
         @busy = false
         @job_kind = nil
-        @automatic_center_update = false
         send_state
         notify('error', title, message)
       end
@@ -1076,38 +1112,52 @@ module VGD
           raise "Gói chứa đường dẫn không được phép: #{entry[:path]}" unless allowed
         end
 
-        plugin_root = File.expand_path(Sketchup.find_support_file('Plugins'))
-        backup_dir = Dir.mktmpdir('vgd-center-backup-')
-        previous = {}
-        begin
-          files.each do |entry|
-            target = safe_target(plugin_root, entry[:path])
-            if File.file?(target) && !File.symlink?(target)
-              backup = File.join(backup_dir, *entry[:path].split('/'))
-              FileUtils.mkdir_p(File.dirname(backup))
-              FileUtils.cp(target, backup)
-              previous[entry[:path]] = true
-            elsif File.exist?(target) || File.symlink?(target)
-              raise "Không thể sao lưu đường dẫn cài hiện có: #{entry[:path]}"
-            else
-              previous[entry[:path]] = false
-            end
-          end
+        InstallState.with_lock { install_with_backup(archive_path, product, files) }
+      end
 
+      # Sao lưu file sẽ bị thay, cài, đối chiếu file mã trên đĩa với gói. Lỗi thì trả lại bản cũ ngay; SketchUp tắt ngang
+      # hoặc có file đang bị giữ thì nhật ký và bản sao lưu còn đó, lần mở sau khôi phục nốt (InstallState.recover).
+      def install_with_backup(archive_path, product, files)
+        plugin_root = InstallState.plugin_root
+        backup_dir = InstallState.new_backup_dir
+        begin
+          previous = back_up_files(plugin_root, backup_dir, files)
+          InstallState.open_journal(product, files, previous, backup_dir)
+        rescue StandardError
+          FileUtils.remove_entry(backup_dir) # chưa đụng gì tới plugin
+          raise
+        end
+        begin
           installed = Sketchup.install_from_archive(archive_path, false)
           raise 'SketchUp không xác nhận cài đặt thành công.' unless installed
-          @center_update_applied = product['version'].to_s if product['id'] == 'center'
-          @uninstalled_ids ||= []
-          @uninstalled_ids.delete(product['id'].to_s)
-          (@installed_versions ||= {})[product['id'].to_s] = product['version'].to_s
-        rescue StandardError, Interrupt => error
-          restore_archive_files(plugin_root, backup_dir, previous)
-          raise error
-        ensure
-          begin
-            FileUtils.remove_entry(backup_dir) if File.directory?(backup_dir)
-          rescue StandardError
-            nil
+          missing = InstallState.changed_files(files.map { |file| [file[:path], file[:crc]] }.to_h)
+          raise "Có #{missing.length} file chưa được ghi đúng (ví dụ: #{missing.first})." unless missing.empty?
+        rescue StandardError, ScriptError, Interrupt => error
+          restored = restore_archive_files(plugin_root, backup_dir, previous)
+          InstallState.close_journal(product['id']) if restored
+          raise error.is_a?(ScriptError) ? "Mã của gói bị lỗi: #{error.message}" : error
+        end
+        InstallState.close_journal(product['id'])
+        InstallState.record_success(product['id'].to_s, product['version'].to_s)
+        @center_update_applied = product['version'].to_s if product['id'] == 'center'
+        @uninstalled_ids ||= []
+        @uninstalled_ids.delete(product['id'].to_s)
+        (@installed_versions ||= {})[product['id'].to_s] = product['version'].to_s
+      end
+
+      # Chép file đang có sang backup_dir. Trả về { đường dẫn => có sẵn trước khi cài hay không }.
+      def back_up_files(plugin_root, backup_dir, files)
+        files.each_with_object({}) do |entry, previous|
+          target = safe_target(plugin_root, entry[:path])
+          if File.file?(target) && !File.symlink?(target)
+            backup = File.join(backup_dir, *entry[:path].split('/'))
+            FileUtils.mkdir_p(File.dirname(backup))
+            FileUtils.cp(target, backup)
+            previous[entry[:path]] = true
+          elsif File.exist?(target) || File.symlink?(target)
+            raise "Không thể sao lưu đường dẫn cài hiện có: #{entry[:path]}"
+          else
+            previous[entry[:path]] = false
           end
         end
       end
@@ -1137,21 +1187,25 @@ module VGD
         !parts.any? { |part| part.empty? || part == '.' || part == '..' }
       end
 
+      # Trả về true nếu mọi file đã về như trước khi cài.
       def restore_archive_files(plugin_root, backup_dir, previous)
-        previous.each do |relative, existed|
+        previous.map do |relative, existed|
           target = safe_target(plugin_root, relative)
           if existed
             backup = File.join(backup_dir, *relative.split('/'))
-            if File.file?(backup)
+            next false unless File.file?(backup)
+            unless File.file?(target) && FileUtils.identical?(backup, target)
               FileUtils.mkdir_p(File.dirname(target))
               FileUtils.cp(backup, target)
             end
+            next FileUtils.identical?(backup, target)
           elsif File.file?(target) && !File.symlink?(target)
             File.delete(target)
           end
+          true
         rescue StandardError
-          # Keep attempting the remaining rollback paths.
-        end
+          false # vẫn thử các file còn lại
+        end.all?
       end
 
       def read_archive_entries(path)
@@ -1172,7 +1226,7 @@ module VGD
           header = bytes.byteslice(position, 46)
           raise 'Mục ZIP bị hỏng.' unless header && header.bytesize == 46
           fields = header.unpack('VvvvvvvVVVvvvvvVV')
-          sig, _made_by, _needed, flags, _method, _time, _date, _crc, compressed, uncompressed, name_length, extra_length, comment_length, _disk_start, _internal_attr, external_attr, = fields
+          sig, _made_by, _needed, flags, _method, _time, _date, crc, compressed, uncompressed, name_length, extra_length, comment_length, _disk_start, _internal_attr, external_attr, = fields
           raise 'Mục ZIP không hợp lệ.' unless sig == 0x02014b50
           raise 'Không hỗ trợ gói ZIP mã hóa hoặc ZIP64.' if (flags & 1) != 0 || compressed == 0xffffffff || uncompressed == 0xffffffff
           name_bytes = bytes.byteslice(position + 46, name_length)
@@ -1189,7 +1243,7 @@ module VGD
           raise 'Không hỗ trợ liên kết tượng trưng trong gói.' if (unix_mode & 0o170000) == 0o120000
           uncompressed_total += uncompressed
           raise 'Dung lượng giải nén vượt giới hạn.' if uncompressed_total > MAX_PACKAGE_BYTES
-          entries << { path: relative, directory: directory, size: uncompressed }
+          entries << { path: relative, directory: directory, size: uncompressed, crc: crc }
           position += 46 + name_length + extra_length + comment_length
         end
         entries
@@ -1212,7 +1266,7 @@ module VGD
         toolbar.restore
         file_loaded(__FILE__)
         VGD::Center::Manager::Toggle.remember_startup
-        UI.start_timer(6.0, false) { VGD::Center.auto_check_center_update }
+        VGD::Center.run_once_after(AutoUpdate::START_DELAY) { VGD::Center.auto_update_on_start }
         UI.start_timer(8.0, false) { VGD::Center::Manager.migrate_on_start }
       end
     end

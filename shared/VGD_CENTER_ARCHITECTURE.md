@@ -10,7 +10,8 @@ VGD Center 1.0.1 được đóng gói dưới dạng RBZ, dùng danh mục phiê
 - Mỗi mục catalog dùng URL GitHub đã cho phép, dung lượng, SHA-256, tên extension và đúng hai đường dẫn cài đặt (loader và thư mục). Plugin có sẵn dùng danh sách cố định `PLUGIN_LAYOUTS` trong `main.rb`; plugin mới khai báo trong catalog và được nhận nếu đạt quy tắc ở mục "Plugin mới".
 - VGD Center tải RBZ bằng SketchUp HTTP API, so dung lượng và SHA-256, kiểm tra danh sách đường dẫn ZIP, sao lưu file sẽ bị thay, rồi gọi `Sketchup.install_from_archive`.
 - Nếu SketchUp báo lỗi khi cài, Center khôi phục những file đã sao lưu. Khi cài xong, Center báo người dùng lưu model và khởi động lại SketchUp.
-- Center không tự cài lại chính nó. Người dùng cài RBZ Center qua Extension Manager.
+- Từ 1.2.8, lúc mở SketchUp Center tự cập nhật chính nó (chỉ bản stable) và các plugin VGD đã cài, qua cùng các bước kiểm tra ở trên; người dùng tắt được từng phần trong Cài đặt. Vì vậy **đưa mục mới lên `catalog.json` trên `main` là phát hành thẳng tới máy người dùng ở lần mở SketchUp kế tiếp**, không còn chờ họ bấm. Bản beta chỉ tự tới máy đang dùng beta của plugin đó. Gói lỗi thì phát hành số phiên bản cao hơn: máy đã cài không tự hạ về bản trước.
+- Sao lưu và nhật ký cài nằm trong `Plugins/vgd_center/data`; SketchUp tắt ngang lúc đang cài thì lần mở sau Center trả về bản cũ.
 
 ## Catalog hiện tại
 

@@ -1,0 +1,69 @@
+# Chạy test của VGD Center (Ruby trên Windows, quy ước repo, giao diện Playwright) khi có thay đổi trong plugin, danh mục hoặc test chung.
+# Chưa thay thế kiểm tra trong SketchUp thật.
+name: Test VGD Center
+
+on:
+  push:
+    paths:
+      - 'plugins/VGD_Center/**'
+      - 'shared/vgd-center/**'
+      - 'tests/**'
+      - 'tools/sync_vgd_theme.py'
+      - '.github/workflows/vgd-center-tests.yml'
+  pull_request:
+    paths:
+      - 'plugins/VGD_Center/**'
+      - 'shared/vgd-center/**'
+      - 'tests/**'
+      - 'tools/sync_vgd_theme.py'
+      - '.github/workflows/vgd-center-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ruby:
+    name: Test Ruby ${{ matrix.ruby }} trên Windows
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['2.7', '3.3'] # 2.7 là Ruby của SketchUp 2022, bản thấp nhất plugin hỗ trợ
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Test VGD Center (cú pháp, danh mục, tự cập nhật, tab Quản lý, tải lại)
+        working-directory: plugins/VGD_Center
+        shell: bash
+        run: |
+          for file in $(git ls-files '*.rb'); do ruby -c "$file"; done
+          for file in dev/test_*.rb; do echo "== $file"; ruby "$file"; done
+
+  quy-uoc-va-giao-dien:
+    name: Quy ước repo và giao diện (Playwright)
+    runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_VERSION: '1.63.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test quy ước đặt tên và menu
+        run: ruby tests/test_vgd_conventions.rb
+      - name: Các bản sao theme khớp bản chung
+        run: python3 tools/sync_vgd_theme.py --check
+      - name: Cài Playwright và trình duyệt
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+      - name: Test giao diện VGD Center
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+        run: node plugins/VGD_Center/dev/test_ui_theme.cjs

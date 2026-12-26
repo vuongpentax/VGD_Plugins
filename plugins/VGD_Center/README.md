@@ -1,4 +1,8 @@
-# VGD Center 1.2.7
+# VGD Center 1.2.8
+
+Bản đang thử: 1.2.8-beta.1, file cài `VGD_Center_v1.2.8-beta.1.rbz`, thay đổi ở [RELEASE_NOTES_v1.2.8.md](RELEASE_NOTES_v1.2.8.md). Bản đã phát hành gần nhất là 1.2.6; 1.2.7 chưa phát hành riêng, gộp vào 1.2.8.
+
+**1.2.8-beta.1 (plugin tự cập nhật khi mở SketchUp).** Xem mục "Tự cập nhật khi mở SketchUp". Kiểm tra tự động: `ruby dev/test_auto_update.rb` và các test có sẵn; **chưa thử trong SketchUp thật**.
 
 **1.2.7 (tab Góp ý, dán ảnh bằng Ctrl+V).** Thêm dán ảnh chụp bằng Ctrl+V vào form; nếu cài đè mà chưa mở lại SketchUp, form báo rõ cần mở lại hoặc Tải lại code.
 
@@ -16,7 +20,7 @@ VGD Center quản lý các plugin VGD trong SketchUp. Danh mục hiển thị ph
 - Đọc phiên bản extension đang cài trong SketchUp (nhận cả plugin đăng ký tên khác catalog: Cabinet, Library, và BIM đăng ký là `VGD_BIM` từ 1.2.4).
 - Tải RBZ, xác minh dung lượng và SHA-256 trước khi cài.
 - Chỉ ghi đúng hai đường dẫn của từng plugin VGD (loader và thư mục cùng tên). Plugin có sẵn dùng danh sách trong mã nguồn; plugin mới theo quy tắc ở mục "Thêm plugin mới vào kho".
-- Sao lưu file bị thay và khôi phục nếu SketchUp cài gói thất bại.
+- Sao lưu file bị thay và khôi phục nếu SketchUp cài gói thất bại; từ 1.2.8 khôi phục được cả khi SketchUp tắt ngang lúc đang cài (lần mở sau).
 - Nhắc lưu model và khởi động lại SketchUp sau khi cài hoặc cập nhật.
 - Cài nhanh tất cả plugin VGD còn thiếu từ mục Tổng quan.
 - Kiểm tra và tự cập nhật VGD Center từ bản stable đã phát hành; gói được xác minh bằng SHA-256.
@@ -25,6 +29,7 @@ VGD Center quản lý các plugin VGD trong SketchUp. Danh mục hiển thị ph
 - Từ 1.2.6: hướng dẫn tương tác (hoạt ảnh chạy trực tiếp trên giao diện Center) đặt trên GitHub Pages của kho. Trang **Tổng quan** có nút **Hướng dẫn** của Center; thẻ plugin mở trang tương tác nếu catalog có `guide_url`. Không có mạng hoặc trang lỗi thì mở trang hướng dẫn chữ như cũ.
 - Tab **Quản lý** (từ 1.2.1, thay VGD Plugin Manager): bật/tắt plugin (có hiệu lực sau khi khởi động lại SketchUp; plugin vừa bật có nút **Nạp ngay** để dùng luôn mà không cần khởi động lại), bộ plugin, chuyển plugin giữa SketchUp 2022 và 2024 (từ 1.2.3 có ô tìm kiếm theo tên, hai tab Bật/tắt và Chuyển plugin cùng bố cục), xuất gói .rbz tổng (chỉ chứa file của plugin, không thêm tệp nào khác), cho mọi plugin trong thư mục Plugins. Chuyển plugin (từ 1.2.4) không chép dở: đích đã có plugin mà không tick Ghi đè thì bỏ qua cả loader lẫn thư mục; sau khi chép so lại từng file với bản gốc và báo plugin nào thiếu hoặc sai dung lượng; cảnh báo plugin có file mã hóa (.rbe), RubyEncoder hoặc thư viện nhị phân (.so/.dll) vì thường gắn với bản Ruby nên cần cài lại bản dành cho SketchUp đích; chuyển thành công không tạo file nhật ký (`manager.log` chỉ ghi khi có lỗi). Có tiếng Anh đầy đủ. VGD Center không bao giờ bị tắt hay chuyển. Plugin đã tắt và bộ plugin nằm trong `Plugins/VGD_Center/data`; dữ liệu cũ của Plugin Manager được tự chuyển sang đây. Mã nằm trong `VGD_Center/manager/`.
 - Từ 1.2.3: bấm logo ở thanh đầu để mở trang web VGD (`WEBSITE_URL` trong `main.rb`); khung Center cao bằng cửa sổ, thanh bên và mã QR đứng yên khi chuyển trang.
+- Tự cập nhật các plugin VGD đã cài khi mở SketchUp (từ 1.2.8), có công tắc riêng trong Cài đặt.
 - Chọn ngôn ngữ giao diện và bật/tắt tự động cập nhật VGD Center khi khởi động SketchUp.
 - Xem thời điểm kiểm tra cập nhật Center gần nhất.
 - Giao diện tối mặc định, có thể chuyển sang sáng.
@@ -44,7 +49,29 @@ Catalog hiển thị các phiên bản VGD hiện hành; bản beta và alpha đ
 
 ## Mã nguồn và phát hành
 
-Thư mục này chứa mã nguồn và tài nguyên VGD Center 1.2.6, không kèm RBZ hoặc source ZIP tạo sẵn. Ghi chú phát hành được giữ trong các file RELEASE_NOTES_v*.md. Đóng gói bằng `python plugins/VGD_Center/dev/package.py <phiên bản>` (từ thư mục gốc repo; nhận cả bản thử `x.y.z-beta.N`). Test (chạy từ thư mục `plugins/VGD_Center`, dùng stub SketchUp trong `dev/stub`): `ruby dev/test_center.rb` (catalog, cài/gỡ), `ruby dev/test_manager_toggle.rb`, `ruby dev/test_manager_linker.rb`, `ruby dev/test_manager_dialog.rb`, `ruby dev/test_manager_bundle.rb`, `ruby dev/test_manager_i18n.rb` (tab Quản lý, gồm tiếng Anh), `ruby dev/test_manager_load.rb` (nút Nạp ngay), `ruby dev/test_guides.rb` (tải trang hướng dẫn).
+Thư mục này chứa mã nguồn và tài nguyên VGD Center, không kèm RBZ hoặc source ZIP tạo sẵn. Ghi chú phát hành được giữ trong các file RELEASE_NOTES_v*.md. Đóng gói bằng `python plugins/VGD_Center/dev/package.py <phiên bản>` (từ thư mục gốc repo; nhận cả bản thử `x.y.z-beta.N`). Test (chạy từ thư mục `plugins/VGD_Center`, dùng stub SketchUp trong `dev/stub`): `ruby dev/test_center.rb` (catalog, cài/gỡ), `ruby dev/test_auto_update.rb` (tự cập nhật, cài dở, khôi phục), `ruby dev/test_manager_toggle.rb`, `ruby dev/test_manager_linker.rb`, `ruby dev/test_manager_dialog.rb`, `ruby dev/test_manager_bundle.rb`, `ruby dev/test_manager_i18n.rb` (tab Quản lý, gồm tiếng Anh), `ruby dev/test_manager_load.rb` (nút Nạp ngay), `ruby dev/test_guides.rb` (tải trang hướng dẫn).
+
+## Tự cập nhật khi mở SketchUp
+
+Khoảng 6 giây sau khi SketchUp mở, Center chạy ngầm:
+
+1. Trả về bản cũ nếu lần trước SketchUp tắt giữa lúc đang cài.
+2. Tải thông tin bản mới của Center và danh mục plugin. Không có mạng thì thôi, không báo; không dùng danh mục đi kèm gói để tự cài.
+3. Cài lần lượt Center rồi các plugin có bản mới hơn, qua cùng các bước kiểm dung lượng, SHA-256, đường dẫn và sao lưu như nút Cập nhật.
+4. Báo một lần: plugin nào đã cập nhật, plugin nào chưa, và nhắc lưu model rồi mở lại SketchUp.
+
+Quy tắc:
+
+- Chỉ cập nhật plugin đã cài và đang bật. Bỏ qua plugin đã tắt ở tab Quản lý hoặc bỏ tick trong Extension Manager.
+- Không hạ bản. Danh mục ghi bản beta hay alpha thì chỉ tự cài cho máy đang dùng beta hay alpha của plugin đó.
+- Người dùng tự lùi về bản cũ thì Center không kéo lên lại đúng bản đó, chỉ cập nhật khi có bản mới hơn nữa.
+- Lỗi mạng thì lần mở sau thử lại. Gói sai hoặc cài lỗi thì báo ở lần đầu, tối đa 3 lần rồi thôi; nút Cập nhật trong Kho plugin vẫn dùng được.
+- Center đang bận việc người dùng bấm thì chờ rồi thử lại, tối đa 5 lần, mỗi lần cách 1 phút. Tải đứng quá 1 phút thì bỏ.
+- Nhiều cửa sổ SketchUp cùng mở: chỉ một cửa sổ cài, cửa sổ khác bỏ qua.
+
+Tắt ở **Cài đặt → Tự động cập nhật plugin VGD** (công tắc Center riêng). Chưa từng đụng công tắc này thì nó theo công tắc của Center.
+
+Sổ ghi nằm trong `Plugins/vgd_center/data`: `installs.json`, `install.lock`, và trong lúc cài có thêm `installing_<id>.json`, `backup_<mã>/`.
 
 ## Thêm plugin mới vào kho
 

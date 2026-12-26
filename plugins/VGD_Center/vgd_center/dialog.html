@@ -394,6 +394,10 @@
               <div><strong>Tự động cập nhật VGD Center</strong><span>Tự kiểm tra và cài bản VGD Center stable mới khi mở SketchUp.</span></div>
               <button type="button" class="vgd-switch" id="autoUpdateToggle" role="switch" aria-checked="true" aria-label="Tự động cập nhật VGD Center"></button>
             </div>
+            <div class="setting-row">
+              <div><strong>Tự động cập nhật plugin VGD</strong><span>Tự cài bản mới cho các plugin đã cài khi mở SketchUp. Bản beta chỉ tự cài nếu plugin đó đang dùng beta.</span></div>
+              <button type="button" class="vgd-switch" id="autoUpdatePluginsToggle" role="switch" aria-checked="true" aria-label="Tự động cập nhật plugin VGD"></button>
+            </div>
             <div class="center-update-row settings-update-row">
               <div><strong id="centerUpdateTitle">Cập nhật VGD Center</strong><span id="centerUpdateStatus">Đang kiểm tra phiên bản mới…</span><small id="centerLastCheck">Lần kiểm tra cập nhật Center gần nhất: Chưa kiểm tra</small></div>
               <button class="btn primary small" id="centerUpdateBtn" data-action="refresh_center_update" disabled>Đang kiểm tra…</button>
@@ -453,6 +457,8 @@
         'VGD CENTER':'VGD CENTER','Ngôn ngữ':'Language','Chọn ngôn ngữ giao diện':'Choose the interface language','Tự động':'Automatic',
         'Tiếng Việt':'Vietnamese','Tự động cập nhật VGD Center':'Automatically update VGD Center',
         'Tự kiểm tra và cài bản VGD Center stable mới khi mở SketchUp.':'Check for and install stable VGD Center updates when SketchUp starts.',
+        'Tự động cập nhật plugin VGD':'Automatically update VGD plugins',
+        'Tự cài bản mới cho các plugin đã cài khi mở SketchUp. Bản beta chỉ tự cài nếu plugin đó đang dùng beta.':'Install new versions of your installed plugins when SketchUp starts. Beta versions install automatically only if you already use a beta of that plugin.',
         'Cập nhật VGD Center':'Update VGD Center','Đang kiểm tra phiên bản mới…':'Checking for updates…',
         'Lần kiểm tra cập nhật Center gần nhất: Chưa kiểm tra':'Last Center update check: Never',
         'Đang nạp danh mục phiên bản mới nhất…':'Loading the latest plugin catalog…','SketchUp extension · VGD Center':'SketchUp extension · VGD Center',
@@ -546,6 +552,7 @@
         installAllButton.querySelector('span').textContent = pendingInstalls ? tr(`Cài tất cả (${pendingInstalls})`, `Install all (${pendingInstalls})`) : tr('Đã cài đủ', 'All installed');
         document.getElementById('centerVersionSetting').textContent = currentState.version || '—';
         document.getElementById('autoUpdateToggle').setAttribute('aria-checked', settings.auto_update !== false ? 'true' : 'false');
+        document.getElementById('autoUpdatePluginsToggle').setAttribute('aria-checked', settings.auto_update_plugins !== false ? 'true' : 'false');
         document.querySelectorAll('[data-language]').forEach(button => button.setAttribute('aria-pressed', button.dataset.language === (settings.language || 'vi') ? 'true' : 'false'));
         renderCenterUpdate();
         const updateButtons = document.querySelectorAll('[data-action="install_updates"]');
@@ -585,6 +592,7 @@
         brand.title = tr('Mở trang web VGD', 'Open the VGD website');
         brand.setAttribute('aria-label', brand.title);
         document.getElementById('autoUpdateToggle').setAttribute('aria-label', tr('Tự động cập nhật VGD Center', 'Automatically update VGD Center'));
+        document.getElementById('autoUpdatePluginsToggle').setAttribute('aria-label', tr('Tự động cập nhật plugin VGD', 'Automatically update VGD plugins'));
         document.querySelector('.language-options').setAttribute('aria-label', tr('Ngôn ngữ', 'Language'));
         if (window.VGDManager) window.VGDManager.setLanguage(activeLanguage);
       }
@@ -688,6 +696,9 @@
       document.getElementById('autoUpdateToggle').addEventListener('click', () => {
         const currentlyEnabled = document.getElementById('autoUpdateToggle').getAttribute('aria-checked') !== 'true';
         requestNative('set_auto_update', currentlyEnabled);
+      });
+      document.getElementById('autoUpdatePluginsToggle').addEventListener('click', event => {
+        requestNative('set_auto_update_plugins', event.currentTarget.getAttribute('aria-checked') !== 'true');
       });
       document.querySelectorAll('[data-language]').forEach(button => button.addEventListener('click', () => requestNative('set_language', button.dataset.language)));
       document.getElementById('searchInput').addEventListener('input', filterCatalog);
