@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Cấp Manual hỏi đủ (beta.19):
+- Manual hỏi cả khi bot tạo file mới trong thư mục dự án, sửa hay xoá file bot vừa tạo. Trước đây vài trường hợp bot làm luôn. Áp dụng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Nhắn "lưu" hay "xoá file kia" thì chỉ đúng việc đó khỏi hỏi; bot kèm thêm việc khác thì hỏi.
+- "Cho phép hết lượt này" cho việc ghi file chỉ tính trong thư mục dự án.
+- Bốn cấp còn lại không đổi.
+- Từ beta.18 lên thì cài đè rồi bấm Tải lại code. Từ bản cũ hơn thì đóng và mở lại SketchUp.
+
 Khung chat nằm như tray (beta.18):
 - Khung chat áp sát mép phải vùng vẽ, cao bằng vùng vẽ, đi theo khi dời hay kéo cỡ SketchUp. Không che tray và toolbar gắn ở cạnh.
 - Nút thu gọn ở góc phải trên: còn một dải mỏng, chat vẫn chạy. Dải có đồng hồ khi bot đang làm, sáng lên khi chờ cho phép. Bấm vào là mở ra, chữ đang gõ còn nguyên.

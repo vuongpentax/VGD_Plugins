@@ -93,7 +93,7 @@ Cần Windows 11, có mạng và micro. Âm thanh được Windows gửi tới M
 
 Nút ở góc dưới bên trái, tên và thứ tự như app Claude. Bấm Ctrl+Shift+M để mở nhanh. Mỗi thư mục dự án nhớ cấp riêng.
 
-1. **Manual:** hỏi trước mỗi lần sửa model, ghi file, chạy lệnh.
+1. **Manual:** hỏi trước mỗi lần sửa model, ghi file (kể cả file mới, và file bot vừa tạo), chạy lệnh.
 2. **Accept edits** (mặc định): tự vẽ, tự sửa model và file trong thư mục dự án; việc khác thì hỏi.
 3. **Plan:** chỉ xem rồi viết kế hoạch. Xem xong bấm nút để làm, hoặc nhắn thêm để sửa kế hoạch. Mở chat mới thì hết Plan.
 4. **Auto:** tự làm, việc rủi ro mới hỏi.
@@ -220,7 +220,7 @@ Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi
 
 ## Cần biết
 
-- **Cho phép hết lượt này** chỉ áp dụng cho việc vẽ và ghi file mới tới khi bot trả lời xong. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
+- **Cho phép hết lượt này** chỉ áp dụng cho việc vẽ và ghi file mới trong thư mục dự án, tới khi bot trả lời xong. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Bot chạy một chương trình khác mà chương trình đó tự xoá file thì khung chat không thấy được. Hãy lưu file trước khi giao việc lớn, nhất là ở Auto và Bypass permissions.
 - Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook hay skill riêng của Claude Code trên máy; skill thì thêm bằng nút Kỹ năng, lời dặn lâu dài thì ghi vào mục Quy tắc. Bộ nhớ riêng của Claude Code đã tắt để ba hãng làm việc giống nhau; ghi chú cũ vẫn nằm trên máy, chỉ là khung chat không đọc nữa.
 - Dựng hình sai thì bấm Hoàn tác cả lượt, hoặc Ctrl+Z từng bước. Xoá hay ghi đè file thì Ctrl+Z không lấy lại được.

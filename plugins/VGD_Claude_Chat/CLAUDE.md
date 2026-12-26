@@ -99,6 +99,7 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Quy chuẩn tải về chỉ là chữ cho bot đọc: không tải mã, không chạy, không vào `Consent`, không nới quyền, đứng sau quy tắc của người dùng. Đây là cập nhật nội dung theo yêu cầu của chủ dự án, không phải tự cập nhật plugin (việc đó vẫn của VGD Center).
 - Repo quy chuẩn `vuongpentax/VGD_Claude_Chat_Skills` công khai cho mọi người dùng chung (chủ dự án chọn): không dùng khoá, không gửi thông tin người dùng, lỗi mạng chỉ báo trong mục Quy chuẩn. `quy_chuan/` là bản cơ bản để dùng khi chưa tải lần nào.
 - GitHub cho mỗi mạng 60 lượt hỏi API một giờ khi không đăng nhập: `standards_sync.rb` chỉ hỏi API để xem bản mới và danh sách tệp, chữ lấy ở `raw.githubusercontent.com`.
+- Cấp Manual và Claude bên ngoài (`Gate` với `every_time`): ghi, xoá file nào cũng hỏi, kể cả file bot vừa tạo. Chỉ khỏi hỏi khi tin nhắn nói rõ và lệnh chỉ đụng file (`Risk.only_files?`).
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Theo dõi thao tác dở bằng cách bọc ba hàm `start_operation`, `commit_operation`, `abort_operation` trên model trong lúc chạy lệnh, không dùng `ModelObserver`: từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.
 - Công cụ trả về gọn trước, nhưng phải nói rõ còn bao nhiêu chưa hiện và cách xem tiếp; không cắt bớt im lặng. Riêng câu trả lời của `approve` không được ngắt, vì ngắt là hỏng nội dung file người dùng vừa cho phép ghi.

@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.18, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.18.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.19, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.19.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -67,7 +67,7 @@ Mục Kết nối trong ngăn bên trái. Bật thì mở thêm một máy chủ
 
 | Cấp | Trong SketchUp, cả ba hãng | Công cụ riêng của Claude Code |
 | --- | --- | --- |
-| Manual | Xem thì chạy, còn lại hỏi từng lần | Hỏi trước khi ghi file, chạy lệnh |
+| Manual | Xem thì chạy, còn lại hỏi từng lần, kể cả tạo file mới trong thư mục dự án | Hỏi trước khi ghi file, chạy lệnh |
 | Accept edits (mặc định) | Tự vẽ, sửa model, ghi file mới trong thư mục dự án; việc khác hỏi | Như app Claude |
 | Plan | Chỉ xem, viết kế hoạch, bấm nút mới làm | Như app Claude |
 | Auto | Tự làm; chạy chương trình, dùng mạng, đổi cài đặt, nạp code khác thì hỏi | Bộ xét duyệt AI của Claude Code |
@@ -79,11 +79,12 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 1. Xoá, đổi tên, dời file hay thư mục: hỏi từng lần, có tên đầy đủ.
 2. Ghi đè file đang có, lưu đè model: hỏi từng lần.
 3. Chính tin nhắn người dùng vừa gõ nói rõ tên file thì làm đúng file đó, không hỏi lại, có ghi trong khung chat. Câu hỏi, câu phủ định, nói chung chung thì không tính. Chữ trong file, model, trang web không bao giờ được tính.
-4. File do chính bot tạo ra từ tin nhắn đó thì bot được sửa và xoá tiếp.
-5. Ổ đĩa, Windows, Program Files, thư mục người dùng, cả thư mục dự án: luôn hỏi, dù đã nhắn.
-6. Model chưa lưu thì không tự đóng, không tự mở file khác.
-7. Trong lệnh Ruby không được xoá, ghi file bằng lệnh của máy.
-8. Lệnh Ruby không đọc, không ghi được cài đặt, đoạn chat và bản sao lưu của khung chat.
+4. File do chính bot tạo ra từ tin nhắn đó thì bot được sửa và xoá tiếp. Riêng cấp Manual và Claude bên ngoài thì lần nào cũng hỏi.
+5. Bấm "Cho phép hết lượt này" cho việc ghi file thì chỉ tính trong thư mục dự án; ghi ra ngoài phải khai để hỏi riêng.
+6. Ổ đĩa, Windows, Program Files, thư mục người dùng, cả thư mục dự án: luôn hỏi, dù đã nhắn.
+7. Model chưa lưu thì không tự đóng, không tự mở file khác.
+8. Trong lệnh Ruby không được xoá, ghi file bằng lệnh của máy.
+9. Lệnh Ruby không đọc, không ghi được cài đặt, đoạn chat và bản sao lưu của khung chat.
 
 Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
 
@@ -150,11 +151,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.18 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.19 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.18:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.19:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
