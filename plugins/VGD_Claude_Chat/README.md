@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.19, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.19.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.20, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.20.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -85,8 +85,9 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 7. Model chưa lưu thì không tự đóng, không tự mở file khác.
 8. Trong lệnh Ruby không được xoá, ghi file bằng lệnh của máy.
 9. Lệnh Ruby không đọc, không ghi được cài đặt, đoạn chat và bản sao lưu của khung chat.
+10. Việc bot nhờ plugin khác làm cũng theo các luật trên. Lệnh Megasu chỉ vẽ, chọn, đổi góc nhìn (danh sách trong `plugin_commands.rb`) thì theo cấp độ như lệnh vẽ; lệnh còn lại, kể cả lệnh mới chưa có trong danh sách, thì hỏi ở mọi cấp. Plugin ghi cài đặt và file tạm của chính nó thì không hỏi.
 
-Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt.
+Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt. Công cụ của plugin khác mà người dùng tự bấm tiếp sau khi lệnh của bot đã xong thì là việc của người dùng, khung chat không xét.
 
 ### Dựng, đo, tìm khối chồng nhau
 
@@ -151,11 +152,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.19 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.20 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.19:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.20:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
@@ -168,6 +169,8 @@ Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo th�
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
 
 Quy chuẩn từ repo chung: phần tải thử với GitHub giả theo đúng dạng trả lời thật. Chưa thử trong SketchUp thật.
+
+Lệnh của plugin khác: kiểm bằng Megasu giả và plugin giả làm theo bảng lệnh. Chưa thử với Megasu thật. Cần thử tận tay: nhờ bot vẽ bằng lệnh Megasu (không được hỏi thêm), rồi nhờ trả về bản đã lưu trên một file nháp (phải hỏi).
 
 Bóc khối lượng, soát model, tạo scene: số đã đối chiếu với số tính tay trên phòng mẫu (kể cả phòng xoay, lật gương, tường chữ L, trần giật cấp), bằng SketchUp giả. Chưa thử trong SketchUp thật. Cần thử tận tay: scene có cắt đúng khi khung mặt cắt ẩn, mở lại scene cũ có y nguyên, thời gian soát với file nặng, và đối chiếu khối lượng một phòng thật.
 

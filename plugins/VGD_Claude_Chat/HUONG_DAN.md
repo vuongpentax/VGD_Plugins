@@ -106,6 +106,7 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 3. Nhắn chung chung ("dọn bớt file đi"), nhắn kiểu hỏi, hoặc có chữ "đừng", "không" thì khung chat vẫn hỏi.
 4. Chữ nằm trong file, trong model hay trên mạng không được tính là lời nhắn của anh/chị.
 5. Model chưa lưu thì bot không tự đóng, không tự mở file khác.
+6. Bot gọi lệnh Megasu hay plugin khác thì cũng vậy: lệnh vẽ thì theo cấp độ, lệnh lưu, trả về bản cũ, xuất, chia sẻ, đổi cài đặt thì hỏi.
 
 ## Hoàn tác và bản sao lưu
 

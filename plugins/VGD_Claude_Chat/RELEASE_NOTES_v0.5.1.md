@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Lệnh của plugin khác cũng theo luật cứng (beta.20):
+- Bot gọi lệnh Megasu có lưu, trả về bản cũ, nhập, xuất, chia sẻ, đổi cài đặt, hoặc lệnh khung chat chưa biết: hỏi trước ở mọi cấp. Lệnh vẽ, chọn, đổi góc nhìn chạy như cũ, không hỏi thêm.
+- Bot nhờ plugin khác xoá, ghi đè, lưu file, đóng model chưa lưu, chạy chương trình thì theo đúng luật như khi bot tự làm. Plugin ghi cài đặt và file tạm của chính nó thì không vướng.
+- Cấp Plan không chạy lệnh nào của plugin khác. Áp dụng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Sửa: bot lưu model đang mở, bấm cho phép xong mà vẫn bị chặn rồi hỏi lại lần nữa.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Cấp Manual hỏi đủ (beta.19):
 - Manual hỏi cả khi bot tạo file mới trong thư mục dự án, sửa hay xoá file bot vừa tạo. Trước đây vài trường hợp bot làm luôn. Áp dụng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
 - Nhắn "lưu" hay "xoá file kia" thì chỉ đúng việc đó khỏi hỏi; bot kèm thêm việc khác thì hỏi.

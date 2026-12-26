@@ -19,7 +19,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `tab.rb`: một file đang mở và phần khung chat gắn với nó. Trong `chat.rb`, `@tab` là tab đang hiện, `@work` là tab của lượt đang chạy; code của một lượt phải dùng `@work` và `log_work`, không dùng `Sketchup.active_model`. Công cụ đụng model đi qua `Chat#when_here`.
   - `engines.rb`: mỗi hãng một lớp (Claude, Gemini, ChatGPT): tìm chương trình, lệnh cài, đăng nhập, dựng lệnh cho một lượt, đổi sự kiện về dạng chung. Thêm hãng mới chỉ sửa file này.
   - `turn.rb`: chạy một lượt hỏi đáp ngầm và đọc dần kết quả. `setup.rb`: cài và đăng nhập bằng nút bấm. `win_process.rb`: chạy chương trình không hiện cửa sổ, dừng cả cây tiến trình.
-  - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật.
+  - `gate.rb`: cổng quyền chung cho ba hãng, năm cấp độ và luật cứng khi lưu, xoá. `consent.rb`: đọc tin nhắn người dùng xem có nói rõ file nào không. `guard.rb`: chặn xoá, ghi đè, chạy chương trình ngay lúc lệnh Ruby đang chạy, theo đường dẫn thật. `plugin_commands.rb`: danh sách lệnh Megasu chỉ vẽ, chọn, xem; lệnh ngoài danh sách phải hỏi.
   - `risk.rb`: xếp loại lệnh Ruby (việc rủi ro, chỉ đọc). `ruby_runner.rb`: chạy lệnh Ruby của bot, huỷ thao tác vẽ dở khi lỗi, ngắt khi quá giờ.
   - `pins.rb`: comment ghim trên model (lưu, chữ ký người viết, tìm lại món). `pin_view.rb`: vẽ số lên khung nhìn (lớp phủ, công cụ đặt ghim). `pin_panel.rb`: ngăn Comment trong khung chat.
   - `meter.rb`: đồng hồ của lượt, token của lượt từ số cộng dồn. `limits.rb`: hạn mức 5 giờ và tuần. `models.rb`: danh sách và tên thật của model. `query.rb`: chạy lệnh hỏi công cụ của hãng ngoài lượt chat, dùng chung cho hai file đó.
@@ -42,7 +42,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 Chạy từ `plugins/VGD_Claude_Chat`:
 - `ruby dev/test_engines.rb`: dựng lệnh và đọc sự kiện của từng hãng. Mẫu sự kiện của Gemini và ChatGPT lấy từ tài liệu của hãng, chưa đối chiếu với bản chạy thật.
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, xếp loại lệnh rủi ro và lệnh chỉ đọc (SketchUp giả, chỉ chạy ngoài SketchUp).
-- `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
+- `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, lệnh của plugin khác (Megasu giả), câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_standards.rb`: quy chuẩn từ repo chung (GitHub giả).
 - `ruby dev/test_solids.rb`: công cụ dựng, đo, tìm khối chồng nhau, bằng hình học giả có phép xoay và giãn (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_survey.rb`: bóc khối lượng, soát model, tạo scene trên phòng mẫu có số tính tay. SketchUp giả dùng chung nằm ở `dev/fake_hinh.rb`.
@@ -80,7 +80,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Không chắc thì hỏi: thêm cách nói mới vào `consent.rb` thì thêm cả mẫu được tính lẫn mẫu không được tính vào `dev/test_gate.rb`.
 - Hãng mới hoặc công cụ mới phải đi qua `Gate`. Gemini và ChatGPT chỉ có công cụ SketchUp: Gemini bị cấm công cụ chạy lệnh, ghi file, tải file; ChatGPT chỉ được đọc và tắt `Engines::OpenAI::OFF`. Tên thiết lập lạ làm Codex từ chối chạy, nên chỉ thêm tên có trong tài liệu của hãng.
 - Claude Code chạy đúng cấp đang chọn (`--permission-mode`), kể cả `bypassPermissions`; luật cứng tới được mọi cấp nhờ hook `PreToolUse` gọi `/hook` của máy chủ công cụ. Không bỏ hook này, không bỏ `onFailure: block`. `--setting-sources ""` để cài đặt và hook riêng của người dùng không nới quyền.
-- `guard.rb` bọc hàm của `File`, `IO`, `Dir`, `Kernel`, `Process` và các lớp SketchUp chỉ trong lúc lệnh của bot chạy, chỉ xét lời gọi từ code của bot, xong trả lại nguyên hàm gốc. Có API ghi file mới của SketchUp thì thêm vào `sketchup` trong file đó.
+- `guard.rb` bọc hàm của `File`, `IO`, `Dir`, `Kernel`, `Process` và các lớp SketchUp chỉ trong lúc lệnh của bot chạy, xong trả lại nguyên hàm gốc. Xét lời gọi từ code của bot và từ plugin khác mà bot gọi tới; plugin tự theo dõi model thì không xét. Lệnh của plugin bị chặn thì `Gate#hold` nhớ đoạn code, bot gọi lại y nguyên thì hỏi người dùng. Có API ghi file mới của SketchUp thì thêm vào `sketchup` trong file đó.
+- Thêm lệnh vào `PluginCommands::SAFE` chỉ khi biết chắc nó không lưu, xuất, chia sẻ hay đổi cài đặt và hoàn tác được. Không đoán theo tên. Không mở, không giải mã Megasu.
 - `Risk.reads_only?` là danh sách hàm biết chắc chỉ đọc: hàm lạ coi như có sửa. Cấp Manual và Plan dựa vào đây.
 - Comment ghim: chỉ ghim có chữ ký của máy này mới là của người dùng, còn lại phải hỏi trước (chủ dự án yêu cầu "Hỏi anh trước"). Chưa được phép thì `read_pins` không đưa nội dung cho bot. Khoá ký không được ghi vào model hay đưa cho bot. Thêm trường mới vào ghim mà bot đọc được thì phải đưa vào chữ ký.
 - Chữ trong comment không bao giờ được đưa vào `Consent`, kể cả comment của chính người dùng. Không thêm công cụ cho bot đánh dấu xong hay sửa chữ comment.
