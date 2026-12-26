@@ -28,6 +28,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `turn_undo.rb`: hoàn tác cả lượt. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
   - `standards.rb`: quy chuẩn đang dùng (bản tải về, không có thì bản kèm plugin trong `quy_chuan/`): `chung.md` ghép vào `prompt.md` ở chỗ `{{QUY_CHUAN}}`, mỗi tệp `viec/*.md` là một chủ đề của công cụ `guide`. `standards_sync.rb`: xem và tải bản mới từ repo quy chuẩn.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, dựng khối hộp, đo, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
+  - `dock.rb`: khung chat áp mép vùng vẽ như tray, đi theo cửa sổ, thu gọn. `win_window.rb`: hỏi vị trí cửa sổ và dời khung chat bằng hàm của Windows (Fiddle), tính bằng điểm ảnh thật.
   - `outside.rb`: cho Claude Code, app Claude trên cùng máy dùng các công cụ đó (mục Kết nối): bật tắt, khoá, hỏi phép, nhiều cửa sổ, hoàn tác riêng. `outside_server.rb`: cổng riêng, kế thừa `McpServer`. `mcpb.rb`, `outside/bridge.js`: gói cài và cầu nối cho app Claude. `outside/huong_dan.md`: hướng dẫn gửi kèm kết quả đầu tiên.
   - `voice.rb`: gửi Win + H để mở nhập giọng nói của Windows, đọc bản Windows và ngôn ngữ đang chọn. Phần nhận ra chữ nói nằm trong `ui/index.html` (`watchKey`, `watchInput`); tin có chữ nói thì `Gate` nhận `text` rỗng, không bao giờ được tính là lời cho phép.
   - `attachments.rb`: tệp gửi kèm tin nhắn (nhận từng khúc, lấy chữ, giữ trong thư mục tạm). `office.rb`: đọc `.docx`, `.xlsx`, `.pptx` bằng Ruby thuần. `dxf.rb`: tóm tắt DXF. `ui/files.js`: phía trang (loại tệp nào nhận, lý do từ chối, đọc và vẽ PDF).
@@ -49,7 +50,8 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
 - `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_outside.rb`: đường nối cho Claude bên ngoài, bằng socket thật; có Node thì chạy cả `outside/bridge.js`, trên Windows thì chạy lệnh nối qua cmd.exe thật (chỉ chạy ngoài SketchUp).
-- `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho hai test trên.
+- `ruby dev/test_dock.rb`: khung áp mép, bằng cửa sổ giả; trên Windows thì chạy thêm với cửa sổ Windows thật (chỉ chạy ngoài SketchUp).
+- `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho `test_chat.rb` và `test_outside.rb`.
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
 - `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`: giao diện, thêm tệp và PDF (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy các test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-claude-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Các test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
@@ -69,6 +71,7 @@ Chạy từ `plugins/VGD_Claude_Chat`:
 - Plugin chỉ gọi chương trình dòng lệnh chính thức của từng hãng. Không đọc, không lưu, không gửi đi mật khẩu hay khoá đăng nhập của người dùng.
 - Máy chủ công cụ của khung chat chỉ nghe ở `127.0.0.1`, cổng ngẫu nhiên, bắt buộc có mã bí mật tạo mới mỗi lượt chat (lệnh còn sót của lượt đã dừng bị từ chối). Không ghi mã này vào lệnh chạy, nhật ký hay khung chat.
 - Đường nối cho Claude bên ngoài (`outside.rb`) là máy chủ khác, tắt sẵn, cổng và khoá cố định, không dùng chung khoá với khung chat. Khoá chỉ nằm trong `settings.json` và trong lệnh người dùng bấm chép hoặc bấm nối: không vào nhật ký, đoạn chat, trạng thái gửi cho trang, gói `.mcpb`. Giữ đủ ba lớp chặn: có `Origin` là từ chối, `Host` lạ là từ chối, sai khoá là từ chối.
+- `dock.rb`, `win_window.rb` chỉ được dời, cắt cửa sổ của chính khung chat. Với cửa sổ SketchUp thì chỉ hỏi vị trí: không móc, không dời, không đổi kiểu, không đụng tray, registry, cài đặt của SketchUp. Lỗi thì về khung tự do.
 - Claude bên ngoài: `Gate` luôn nhận `text: ''` và `folder: ''`, vì chữ chương trình ngoài gửi tới không phải lời người dùng. Không thêm mức Auto, Bypass. Việc cần phép hỏi bằng thẻ trong khung chat của SketchUp, chỉ việc vẽ mới được cho phép 10 phút. Phiên mới hoặc đổi model thì phải `model_info` trước khi đụng vào.
 - Chỉ sửa cài đặt của chương trình khác (`claude mcp ...`) khi người dùng bấm nút.
 - `Outside` giữ sẵn cài đặt trong bộ nhớ (`refresh`): `Guard` chặn đọc `settings.json` trong lúc `run_ruby` chạy, mà sự kiện của SketchUp có thể tới đúng lúc đó.

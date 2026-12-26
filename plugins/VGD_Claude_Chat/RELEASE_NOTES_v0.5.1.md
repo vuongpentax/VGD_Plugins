@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Khung chat nằm như tray (beta.18):
+- Khung chat áp sát mép phải vùng vẽ, cao bằng vùng vẽ, đi theo khi dời hay kéo cỡ SketchUp. Không che tray và toolbar gắn ở cạnh.
+- Nút thu gọn ở góc phải trên: còn một dải mỏng, chat vẫn chạy. Dải có đồng hồ khi bot đang làm, sáng lên khi chờ cho phép. Bấm vào là mở ra, chữ đang gõ còn nguyên.
+- Ngăn bên trái có mục Chỗ đặt khung: Mép trái, Mép phải, Tự do (như trước). Kéo khung ra giữa cũng thành tự do. Có nhớ bên và bề rộng.
+- SketchUp không cho plugin nằm trong tray thật, nên khung đè lên phần vùng vẽ ở mép đó. Cần nhìn hết thì thu gọn.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Claude bên ngoài kết nối vào SketchUp (beta.17):
 - Mục Kết nối trong ngăn bên trái: Claude Code và app Claude trên cùng máy xem, dựng, sửa được model đang mở, khỏi qua khung chat. Tắt sẵn, không mở ra mạng.
 - Nối bằng nút bấm: Nối với Claude Code, hoặc tạo gói cài cho app Claude. Có nút đổi khoá, gỡ, và danh sách việc vừa làm.

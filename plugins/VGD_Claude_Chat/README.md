@@ -2,10 +2,11 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.17, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.17.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.18, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.18.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
+- Khung chat nằm như tray: áp mép phải (hoặc trái) vùng vẽ, cao bằng vùng vẽ, đi theo cửa sổ SketchUp, thu lại thành dải mỏng được. Muốn thì để khung tự do như trước.
 - Chọn model: Claude (Haiku, Sonnet, Opus, Fable), Gemini và ChatGPT (thử nghiệm).
 - Cài công cụ và đăng nhập bằng nút bấm, không cần mở terminal.
 - Thêm tệp vào tin nhắn bằng nút, kéo thả hoặc dán: ảnh, PDF, Word, Excel, PowerPoint, tệp chữ, DXF; tệp SketchUp, DWG và mô hình khác thì bot nhập vào model khi được nhờ.
@@ -32,6 +33,16 @@ Bản đang thử: 0.5.1-beta.17, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 ## Cách hoạt động
 
 Với mỗi tin nhắn, plugin chạy ngầm chương trình dòng lệnh chính thức của hãng (Claude Code, Antigravity CLI, Codex CLI) và cho nó nối vào một máy chủ công cụ nhỏ nằm trong SketchUp, chỉ nghe ở `127.0.0.1`, có mã bí mật tạo mới mỗi lượt chat. Kết nối cho Claude bên ngoài là một máy chủ khác, xem mục dưới. Việc đăng nhập do các chương trình đó tự giữ; plugin không đọc mật khẩu hay khoá đăng nhập.
+
+### Khung chat nằm như tray (`dock.rb`, `win_window.rb`)
+
+SketchUp không cho plugin đặt hộp thoại vào tray thật, nên khung chat vẫn là hộp thoại riêng, chỉ được dời cho khớp:
+
+1. Mỗi giây 10 lần xem vị trí vùng vẽ bằng hàm hỏi của Windows, đổi thì dời khung theo. Khung tự do, đóng khung thì không canh. Không móc vào cửa sổ của SketchUp, không đổi tray, registry hay cài đặt của SketchUp.
+2. Áp vào mép **vùng vẽ**, nên không che tray, toolbar gắn ở cạnh. Khung nằm đè lên phần vùng vẽ ở mép đó, tối đa 60% bề ngang; SketchUp không tự co vùng vẽ lại.
+3. Thu gọn là bảo Windows chỉ hiện một dải 44 điểm của khung; trang bên dưới giữ nguyên. Đang làm thì dải có đồng hồ, chờ cho phép thì sáng lên và nhắc ở thanh trạng thái, không tự bung ra.
+4. Kéo mép trong để đổi bề rộng, kéo sang mép kia thì đổi bên, kéo ra giữa thì thành khung tự do. Nhớ bên, bề rộng và chỗ cũ của khung tự do trong `settings.json`.
+5. Không áp được (thiếu hàm Windows, không thấy cửa sổ) thì báo một câu rồi để khung tự do.
 
 ### Claude bên ngoài (`outside.rb`, `outside_server.rb`, `outside/bridge.js`)
 
@@ -139,15 +150,17 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.17 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.18 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.17:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.18:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
+
+Khung nằm như tray: đã thử với cửa sổ Windows thật do test tạo ra (áp mép, đi theo, thu gọn, trả lại chỗ cũ) và cửa sổ giả cho nhiều màn hình, đổi tỉ lệ hiển thị, đổi tab. Chưa thử trong SketchUp thật. Cần thử tận tay trên 2022 và 2027: có nhận đúng vùng vẽ không, kéo cửa sổ có trễ không, hai màn hình khác tỉ lệ, đổi tab 2027.
 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
 
