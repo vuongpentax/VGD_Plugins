@@ -108,7 +108,7 @@ log = VGD::Center::Manager::Log
 File.write(log.path, 'x' * (log::MAX_BYTES + 1))
 log.write('thử xoay vòng')
 check 'log xoay vòng khi quá lớn', File.exist?("#{log.path}.1") && File.size(log.path) < 1000
-ENV['APPDATA'] = '/proc/khong_ghi_duoc'
+ENV['APPDATA'] = File.join(__FILE__, 'khong_ghi_duoc') # nằm dưới một file nên không hệ điều hành nào tạo được
 check 'log không ném lỗi khi không ghi được', log.write('x') == false
 
 ENV['APPDATA'] = fake
@@ -195,7 +195,7 @@ M.delete_set('Cu')
 # Cảnh báo đường dẫn không ghi được
 FileUtils.mkdir_p(old_pm)
 File.write(File.join(old_pm, 'sets.json'), '{"X":["x"]}')
-ENV['APPDATA'] = '/proc/khong_ghi_duoc'
+ENV['APPDATA'] = File.join(__FILE__, 'khong_ghi_duoc') # nằm dưới một file nên không hệ điều hành nào tạo được
 check 'mở tab khi không đọc được thư mục: không ném lỗi ra ngoài (migrate_on_start chỉ ghi log)', M.migration_message(nil).nil?
 ENV['APPDATA'] = fake
 reset.call
