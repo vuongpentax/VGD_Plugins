@@ -11,7 +11,7 @@ end
 module VGD
   module ClaudeChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids builder tag_kinds survey takeoff checkup scenes voice office dxf attachments tools skills engines outside_server mcpb outside turn setup tab win_window dock chat].freeze
+    CODE_FILES = %w[version store standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup scenes voice office dxf layout_book attachments tools skills engines outside_server mcpb outside turn setup tab win_window dock chat].freeze
     CODE_CLASSES = %i[Store Standards StandardsSync WinProcess McpServer Rules Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
                       TurnUndo Changes Backup Query Models Meter Limits Solids Builder TagKinds Survey Takeoff Checkup Scenes Voice Office Dxf Attachments Tools Skills Engines OutsideServer Mcpb Outside Turn Setup Tab WinWindow Dock Chat].freeze
 

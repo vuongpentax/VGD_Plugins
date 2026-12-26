@@ -465,14 +465,14 @@ function showSetup(e) {
 // ---- bảng chọn bật lên từ một nút, dùng chung cho cấp độ quyền, model và nút +
 let menuFrom = null;
 
-// items: { label, note, checked, run } hoặc { text } là dòng ghi chú; group, open cho dòng tên hãng
+// items: { label, note, checked, alone, run } (alone: ô bật tắt riêng, không thuộc nhóm chọn một) hoặc { text } là dòng ghi chú; group, open cho dòng tên hãng
 function openMenu(button, items) {
   const menu = $('menu'), again = menuFrom === button;
   menu.textContent = '';
   items.forEach(item => {
     if (item.text) { const p = document.createElement('p'); p.textContent = item.text; return menu.appendChild(p); }
     const b = document.createElement('button');
-    b.type = 'button'; b.setAttribute('role', item.checked === undefined ? 'menuitem' : 'menuitemradio');
+    b.type = 'button'; b.setAttribute('role', item.checked === undefined ? 'menuitem' : item.alone ? 'menuitemcheckbox' : 'menuitemradio');
     b.textContent = item.label;
     if (item.note) { const note = document.createElement('small'); note.textContent = item.note; b.appendChild(note); }
     if (item.checked !== undefined) b.setAttribute('aria-checked', item.checked);
@@ -554,7 +554,9 @@ function showMode(e) {
 
 function modeMenu() {
   openMenu($('mode'), [...modeData.modes.map(([id, name, about]) => ({ label: name, note: about, checked: id === modeData.value, run: () => sketchup.pick_mode(id) })),
-    { text: 'Cấp nào thì xoá file, lưu đè cũng hỏi, trừ khi anh/chị nhắn rõ tên file.' }]);
+    { text: 'Cấp nào thì xoá file, lưu đè cũng hỏi, trừ khi anh/chị nhắn rõ tên file.' },
+    { label: 'Được lưu file đang mở', note: (modeData.save_open ? 'Đang bật. ' : 'Đang tắt. ') + 'Bật thì bot và Claude bên ngoài lưu file đang mở vào đúng chỗ cũ mà không hỏi. Xoá, đổi tên, lưu tên khác, lưu đè file khác vẫn hỏi.',
+      checked: !!modeData.save_open, alone: true, run: () => sketchup.save_open(!modeData.save_open) }]);
 }
 
 function addMenu() {

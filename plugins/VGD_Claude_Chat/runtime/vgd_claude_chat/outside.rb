@@ -32,7 +32,7 @@ module VGD
 
       # Mấy công cụ này gắn với khung chat: tệp gửi kèm, kỹ năng, quy tắc, và lời hỏi phép của Claude Code trong khung chat
       PANEL_ONLY = %w[user_image user_file suggest_rule read_skill approve].freeze
-      LOOKING = %w[model_info measure takeoff checkup screenshot read_pins guide read_more].freeze
+      LOOKING = %w[model_info layout_info measure takeoff checkup screenshot read_pins guide read_more].freeze
 
       Session = Struct.new(:tools, :batch, :model, :told)
       # open: chưa trả lời. held: việc đang chờ khung chat làm xong
@@ -370,7 +370,7 @@ module VGD
         session.batch = batch
         # Nghỉ lâu thì chương trình bên kia có thể đã rút gọn cuộc trò chuyện, nên gửi lại hướng dẫn
         session.told = nil
-        session.tools.gate = Gate.new(mode: batch.level, folder: '', text: '', model: Sketchup.active_model || nil, every_time: true)
+        session.tools.gate = Gate.new(mode: batch.level, folder: '', text: '', model: Sketchup.active_model || nil, every_time: true, save_open: -> { Store.settings['save_open'] == true })
       end
 
       def batch

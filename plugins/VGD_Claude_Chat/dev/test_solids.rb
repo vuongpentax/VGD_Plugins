@@ -9,7 +9,7 @@ abort 'Test này dùng SketchUp giả, chỉ chạy ngoài SketchUp.' if defined
 ENV['LOCALAPPDATA'] = Dir.mktmpdir
 
 require File.join(__dir__, 'fake_hinh.rb')
-%w[version store standards plugin_commands risk consent gate guard ruby_runner pins solids builder tag_kinds survey takeoff checkup scenes tools tab].each do |name|
+%w[version store standards plugin_commands risk consent gate guard ruby_runner pins solids shape builder editor tag_kinds survey takeoff checkup scenes office layout_book tools tab].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', "#{name}.rb")
 end
 
@@ -140,7 +140,7 @@ module ClaudeChatSolidsTest
     loose = lambda do |s|
       next [] unless s.is_a?(Hash)
 
-      here = s['type'] == 'array' && s.dig('items', 'type').nil? ? [s] : []
+      here = s['type'] == 'array' && s.dig('items', 'type').nil? || s.empty? ? [s] : []
       here + s.values.flat_map { |v| loose[v] }
     end
     check 'mọi mảng trong mô tả công cụ đều ghi rõ kiểu', loose[C::Tools.new.list.map { |t| [t['name'], t['inputSchema']] }.to_h].empty?

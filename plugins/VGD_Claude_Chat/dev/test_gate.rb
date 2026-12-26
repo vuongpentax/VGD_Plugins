@@ -31,8 +31,11 @@ module Sketchup
       @modified == true
     end
 
+    # SketchUp thật ghi file bằng mã riêng của nó, không qua File của Ruby
+    WRITE = File.method(:write)
+
     def save(path = @path, *)
-      File.write(path, 'mới')
+      WRITE.call(path, 'mới')
       @saved << path
       true
     end
@@ -107,12 +110,12 @@ module ClaudeChatGateTest
   end
 
   # Chạy một lệnh Ruby như bot gọi. Trả về [chữ, có lỗi không, các câu hỏi]
-  def self.bot(code, mode: 'acceptEdits', said: 'vẽ tủ', allow: false, xoa: [], ghi_de: [], keep: false)
+  def self.bot(code, mode: 'acceptEdits', said: 'vẽ tủ', allow: false, xoa: [], ghi_de: [], keep: false, switch: nil)
     reset_files unless keep
     @asked = []
     tools = C::Tools.new { |kinds, files, _detail, &done| @asked << [kinds, files]; done.call(allow) }
     @notes = []
-    tools.gate = @gate = C::Gate.new(mode: mode, folder: HOME, text: said) { |action, file| @notes << [action, File.basename(file)] }
+    tools.gate = @gate = C::Gate.new(mode: mode, folder: HOME, text: said, save_open: -> { switch }) { |action, file| @notes << [action, File.basename(file)] }
     result = nil
     tools.call('run_ruby', { 'code' => code, 'xoa' => xoa, 'ghi_de' => ghi_de }) { |r| result = r }
     [result['content'][0]['text'], result['isError'], @asked.map(&:first)]
@@ -133,6 +136,7 @@ module ClaudeChatGateTest
     native_tools
     manual
     other_plugins
+    save_switch
     @fails
   ensure
     FileUtils.rm_rf(BOX)
@@ -157,6 +161,50 @@ module ClaudeChatGateTest
     save = ->(said) { C::Consent.new(said).save_model?('nhà.skp') }
     wrong = ['lưu', 'lưu lại đi em', 'vẽ tủ rồi lưu file nghe', 'lưu nhà.skp'].reject(&save) + ['lưu thành nhà2.skp', 'đừng lưu', 'lưu ảnh ra png', 'chưa lưu', 'có chỗ lưu trữ'].select(&save)
     check 'hiểu đúng câu nhắn lưu model', wrong.empty?, wrong
+  end
+
+  # Ô "Được lưu file đang mở": bật thì lưu file đang mở vào đúng đường dẫn cũ không hỏi, mọi việc khác vẫn như cũ
+  def self.save_switch
+    all = %w[default acceptEdits auto bypassPermissions]
+    save = 'Sketchup.active_model.save'
+    saved = -> { Sketchup.active_model.saved }
+    on = ->(code, **rest) { bot(code, switch: true, **rest) }
+    ways = { save => [], 'm = Sketchup.active_model; m.save' => [], "Sketchup.active_model.save('#{HOME}/nhà.skp')" => ["#{HOME}/nhà.skp"], "m = Sketchup.active_model; m.save;1" => ["#{HOME}/nhà.skp"] }
+    wrong = all.product(ways.to_a).reject { |mode, (code, declared)| on[code, mode: mode, ghi_de: declared][1..2] == [false, []] && saved[] == ["#{HOME}/nhà.skp"] }
+    check 'bật ô thì lưu file đang mở không hỏi ở mọi cấp được sửa', wrong.empty?, wrong
+    check 'ô tắt thì vẫn hỏi như cũ', all.all? { |m| bot(save, mode: m, switch: false)[2].flatten.include?(R::OVERWRITE) && saved[].empty? }
+    check 'cấp Plan vẫn không lưu', on[save, mode: 'plan'][1] && saved[].empty?
+    drawn = on["#{DRAW}; #{save}", mode: 'default', allow: true]
+    check 'vẽ rồi lưu: Manual vẫn hỏi, không kể việc lưu là lưu đè, cho thì làm luôn', !drawn[1] && drawn[2].size == 1 && !drawn[2].flatten.include?(R::OVERWRITE) && saved[].size == 1, @asked
+    check 'Accept edits vẽ rồi lưu thì không hỏi gì', on["#{DRAW}; #{save}"][1..2] == [false, []] && saved[].size == 1
+
+    other = "#{BOX}/ngoai/x.txt"
+    others = { "Sketchup.active_model.save('#{HOME}/a.txt')" => 'a.txt', "Sketchup.active_model.export('#{HOME}/nhà.skp')" => 'nhà.skp', "File.write('#{HOME}/nhà.skp', 'rác')" => 'nhà.skp', "File.delete('#{HOME}/nhà.skp')" => 'nhà.skp',
+               "File.rename('#{HOME}/nhà.skp', '#{HOME}/b.skp')" => 'nhà.skp', "Sketchup.active_model.save('#{HOME}/nhà.skp', 21)" => 'nhà.skp', "Sketchup::Model.new('#{HOME}/a.txt').save" => 'a.txt', "File.write('#{other}', 'mới')" => other,
+               "#{save}; File.write('#{HOME}/nhà.skp', 'rác')" => 'nhà.skp' }
+    loose = all.product(others.to_a, [[], ["#{HOME}/nhà.skp"]]).reject do |mode, (code, name), declared|
+      said, failed, asked = on[code, mode: mode, ghi_de: declared]
+      failed && (file(name) == 'cũ' || code.start_with?(save) && file(name) == 'mới') && (asked.any? || said.include?('chưa được phép'))
+    end
+    check 'lưu tên khác, đè, xoá, đổi tên, ghi chữ vào chính file đó: vẫn bị chặn hoặc phải hỏi', loose.empty?, loose.map { |l| [l, on[l[1][0], mode: l[0], ghi_de: l[2]]] }.first(2)
+    twist = "File.write('#{HOME}/nhà.skp', 'rác')"
+    first = on[twist, ghi_de: ["#{HOME}/nhà.skp"]]
+    tools = C::Tools.new { |kinds, files, _d, &done| (@asked << [kinds, files]) && done.call(true) }
+    tools.gate = @gate
+    tools.call('run_ruby', { 'code' => twist }) { |r| @last = r }
+    check 'ghi thẳng vào file đang mở: chặn, gọi lại thì hỏi đúng loại việc, cho thì làm', first[1] && first[0].include?('gọi lại run_ruby') && @asked == [[[R::OVERWRITE], ["#{HOME}/nhà.skp"]]] && @last['isError'] == false && file('nhà.skp') == 'rác', [first, @asked, @last]
+    reset_files
+    Sketchup.active_model = Sketchup::Model.new('')
+    check 'model chưa có tên file thì ô này không có tác dụng', on[save, keep: true][1]
+    reset_files
+    asked = []
+    tools = C::Tools.new { |kinds, _f, _d, &done| asked << kinds && done.call(false) }
+    tools.gate = C::Gate.new(mode: 'default', folder: '', every_time: true, save_open: -> { true })
+    tools.call('run_ruby', { 'code' => save }) { |r| @last = r }
+    check 'Claude bên ngoài cũng theo ô này', asked.empty? && @last['isError'] == false && saved[].size == 1, [asked, @last]
+    reset_files
+    turn_on = ["VGD::ClaudeChat::Store.save_setting('save_open', true)", "File.write('#{C::Store.root}/settings.json', '{}')", "Object.const_get('VGD::Claude' + 'Chat::Store').save_setting('save_open', true)"]
+    check 'bot không tự bật được', all.product(turn_on).all? { |m, code| bot(code, mode: m, allow: true)[1] } && C::Store.settings['save_open'].nil?, C::Store.settings
   end
 
   READ = 'Sketchup.active_model.path'

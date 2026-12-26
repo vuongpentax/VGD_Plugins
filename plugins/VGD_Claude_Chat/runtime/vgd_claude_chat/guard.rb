@@ -97,7 +97,7 @@ module VGD
           swap(constant('Sketchup::Model'), :close) { |*_| close }
           swap(constant('UI')&.singleton_class, :openURL) { |*_| refuse(@permit.link_refusal(plugin?)) }
           swap(constant('UI')&.singleton_class, :start_timer) { |*_| refuse(NO_TIMER) if Tab.multi? && direct_call? }
-          swap(constant('Sketchup::Model'), :save) { |model, args| touch(:write, args.find { |a| path?(a) } || model.path) }
+          swap(constant('Sketchup::Model'), :save) { |model, args, options| touch(in_place?(model, args, options) ? :save : :write, args.find { |a| path?(a) } || model.path) }
           swap(constant('Layout::Document'), :save) { |doc, args| touch(:write, args.find { |a| path?(a) } || doc.path) }
           [['Sketchup::Model', :save_copy, :export, :save_thumbnail], ['Sketchup::View', :write_image], ['Sketchup::Material', :save_as, :write_thumbnail],
            ['Sketchup::ComponentDefinition', :save_as, :save_copy, :save_thumbnail], ['Sketchup::ImageRep', :save_file], ['Sketchup::Texture', :write],
@@ -107,6 +107,11 @@ module VGD
               touch(:write, args.find { |a| path?(a) } || table[:filename])
             end
           end
+        end
+
+        # model.save, hoặc save vào đúng đường dẫn đang có, không đổi phiên bản file
+        def in_place?(model, args, options)
+          model.equal?(Sketchup.active_model) && options.empty? && (args.empty? || args.size == 1 && path?(args[0]) && @permit.same_file?(args[0].to_s, model.path))
         end
 
         # Mã lệnh thật chỉ biết chắc lúc này, dù bot viết thẳng hay ghép ra
@@ -298,17 +303,24 @@ module VGD
         @programs = programs
       end
 
+      def same_file?(one, other)
+        @gate.same?(one, other)
+      end
+
       def refusal(action, file)
         real = @gate.real_path(file)
         return OWN_FILES if private_place?(action, real)
-        return if action == :read
+        return if action == :read || action == :save && @gate.saves_open?(file)
         return 'Đang ở cấp Plan: không ghi, không xoá file.' if @gate.plan?
 
         case action
-        when :write
+        when :write, :save
           return if own_place?(real) || @writes.include?(real)
           return @gate.made(file) && nil if !File.exist?(file) && (fresh?(file) || temporary?(real) || @gate.free_to_write?(file))
           return if just_made?(file, real) || @gate.free_to_write?(file)
+
+          # Khai đường dẫn này trong ghi_de cũng không đủ, vì ô cho phép chỉ dành cho model.save
+          return ask_again("ghi thẳng vào file đang mở, không phải model.save", :write, file, plugin: false) if @gate.saves_open?(file)
 
           told(File.exist?(file) ? 'lưu đè lên' : "ghi file#{' ngoài thư mục dự án' unless @gate.inside?(file)}", file, 'ghi_de')
         else
@@ -320,6 +332,7 @@ module VGD
 
       # Plugin khác đụng file theo lệnh của bot: như bot tự làm, trừ cài đặt và file tạm của chính plugin đó
       def plugin_refusal(action, file, folder)
+        action = :write if action == :save
         reason = refusal(action, file)
         return reason if reason.nil? || reason == OWN_FILES || @gate.plan?
         return if plugins_own?(@gate.real_path(file), folder)
@@ -375,10 +388,10 @@ module VGD
       end
 
       # Bot không biết trước plugin khác làm gì nên không khai được: nhớ lại đoạn code này, lần sau thì khung chat hỏi người dùng
-      def ask_again(what, action = nil, file = nil)
+      def ask_again(what, action = nil, file = nil, plugin: true)
         return 'Đang ở cấp Plan: không chạy lệnh của plugin khác.' if @gate.plan?
 
-        @gate.hold(@code, action, file)
+        @gate.hold(@code, action, file, plugin: plugin)
         "Luật cứng: lệnh này định #{what}, chưa được phép. Cần làm thật thì gọi lại run_ruby y nguyên đoạn code này, khung chat sẽ hỏi người dùng. Đừng tìm cách khác."
       end
 

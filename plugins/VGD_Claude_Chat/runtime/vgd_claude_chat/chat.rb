@@ -14,7 +14,7 @@ module VGD
       # Bao lâu xem lại một lần tab nào đang mở. SketchUp có báo khi đổi tab, nhưng tài liệu không hứa là luôn báo
       WATCH = 0.5
       TOOL_NAMES = {
-        'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
+        'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
         'user_image' => 'Đang xem ảnh', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
@@ -188,6 +188,7 @@ module VGD
         @dialog.add_action_callback('page_drawn') { |_, id, data, reason| page_drawn(id.to_s, data.to_s, reason.to_s) }
         @dialog.add_action_callback('voice') { |_, agreed| open_voice(agreed == true) }
         @dialog.add_action_callback('pick_mode') { |_, mode| sync || pick_mode(mode.to_s) }
+        @dialog.add_action_callback('save_open') { |_, on| save_open(on == true) }
         @dialog.add_action_callback('go') { |_, mode| sync || go(mode.to_s) }
         @dialog.add_action_callback('stop') { |_| stop }
         @dialog.add_action_callback('new_chat') { |_| sync || reset_chat }
@@ -386,7 +387,7 @@ module VGD
       end
 
       def push_mode
-        push('type' => 'mode', 'value' => mode, 'modes' => Gate::MODES, 'planned' => @tab.planned == true && @turn.nil?)
+        push('type' => 'mode', 'value' => mode, 'modes' => Gate::MODES, 'planned' => @tab.planned == true && @turn.nil?, 'save_open' => Store.settings['save_open'] == true)
       end
 
       # Nút dưới câu trả lời: hoàn tác cả lượt, mở chỗ để bản sao lưu
@@ -459,6 +460,12 @@ module VGD
         push_mode
       end
 
+      # Chỉ khung chat gọi: lưu file đang mở vào đúng chỗ cũ thì khỏi hỏi (gate.rb). Dùng cho mọi model và cả Claude bên ngoài
+      def save_open(on)
+        Store.save_setting('save_open', on)
+        push_mode
+      end
+
       # App Claude bắt bật riêng một công tắc trước khi dùng cấp này; ở đây là một lần xác nhận
       def bypass_allowed?
         return true if Store.settings['allow_bypass'] == true
@@ -528,7 +535,10 @@ module VGD
         @retried = false
         @meter = Meter.new
         # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
-        @gate = Gate.new(mode: mode, folder: work_folder, model: @work.model, text: spoken ? '' : text) { |action, file| log_work('note', "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.") }
+        # Ô "Được lưu file đang mở" cũng không áp cho tin có chữ nói
+        @gate = Gate.new(mode: mode, folder: work_folder, model: @work.model, text: spoken ? '' : text, save_open: -> { !spoken && Store.settings['save_open'] == true }) do |action, file|
+          log_work('note', action == :save ? "Lưu #{file}, vì ô \"Được lưu file đang mở\" đang bật." : "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.")
+        end
         RubyRunner.reset
         run_turn(@message)
       rescue StandardError => e

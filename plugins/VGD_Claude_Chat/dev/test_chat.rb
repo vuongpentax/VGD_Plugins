@@ -1003,6 +1003,20 @@ module ClaudeChatChatTest
     check 'lời cho phép chỉ có hiệu lực trong đúng tin nhắn đó', try['vẽ tiếp'] == [true, true]
     check 'tin có chữ nói thì nhắn đủ tên file vẫn hỏi, bot được nhắc là có thể nghe sai', try['xoá thua.txt nghe', true] == [true, true] && C::WinProcess.prompts.last.include?('nhập bằng giọng nói')
     check 'tin gõ sau đó lại được tính bình thường', try['xoá thua.txt nghe'] == [false, false] && !C::WinProcess.prompts.last.include?('giọng nói')
+    keep = lambda do |spoken = false|
+      send_text(chat, 'vẽ tủ', [start, :wait] + [:wait] * 200, ticks: 1, spoken: spoken)
+      before = events(chat, 'question').size
+      tool(chat, 'run_ruby', 'code' => 'Sketchup.active_model.save', 'ghi_de' => [Sketchup.active_model.path])
+      asked = events(chat, 'question').size > before
+      dialog(chat).callbacks['stop'].call(nil)
+      asked
+    end
+    File.write(Sketchup.active_model.path, 'x')
+    check 'ô "Được lưu file đang mở" mặc định tắt: lưu thì hỏi', events(chat, 'mode').last['save_open'] == false && keep[]
+    dialog(chat).callbacks['save_open'].call(nil, true)
+    check 'bật ô thì lưu không hỏi, có ghi trong khung chat; tin có chữ nói vẫn hỏi', events(chat, 'mode').last['save_open'] == true && !keep[] && log(chat).last(3).any? { |_, said| said.include?('đang bật') } && keep[true], log(chat).last(3)
+    dialog(chat).callbacks['save_open'].call(nil, false)
+    check 'tắt ô thì hỏi lại', keep[]
     %w[google openai].each do |vendor|
       program = File.join(ENV['LOCALAPPDATA'], "#{vendor}.exe")
       File.write(program, '')

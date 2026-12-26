@@ -36,13 +36,16 @@ module VGD
       # text: chính tin nhắn người dùng vừa gõ. on_consent: gọi khi làm một việc cứng nhờ tin nhắn đó, để ghi vào khung chat
       # model: model của lượt này; không đưa thì là model đang mở
       # every_time: ghi hay xoá file nào cũng hỏi, kể cả file bot vừa tạo. Cấp Manual luôn như vậy
-      def initialize(mode:, folder:, text: '', model: nil, every_time: false, &on_consent)
+      # save_open: người dùng có đang bật ô "Được lưu file đang mở" không, hỏi lại mỗi lệnh. Chỉ khung chat đổi được ô đó
+      def initialize(mode:, folder:, text: '', model: nil, every_time: false, save_open: nil, &on_consent)
         @mode = MODES.any? { |id, _| id == mode } ? mode : DEFAULT
         @every_time = every_time || @mode == 'default'
         @folder = folder.to_s
         @consent = Consent.new(text)
         @model = model
         @on_consent = on_consent
+        @save_open = save_open
+        @saving = false
         @made = {}
         @held = {}
       end
@@ -62,7 +65,7 @@ module VGD
         kinds = Risk.kinds(code)
         held = @held[code]
         if held
-          kinds |= [Risk::PLUGIN]
+          kinds |= [Risk::PLUGIN] if held[:plugin]
           deletes |= held[:delete]
           writes |= held[:write]
         end
@@ -72,11 +75,16 @@ module VGD
 
         # Lưu model đang mở thì khỏi cần khai, khung chat tự biết là file nào
         writes |= [model_path] if Risk.saves_open_model?(code) && !model_path.empty?
+        # Đã được phép lưu file đang mở thì đường dẫn đó khỏi hỏi, nhưng cũng không mở cho cách ghi nào khác ngoài model.save (saves_open?)
+        @saving = @save_open&.call == true && !model_path.empty? && File.exist?(model_path)
+        saves = @saving && !held.to_h[:write].to_a.any? { |f| same?(f, model_path) } && (writes.any? { |f| same?(f, model_path) } || Risk.only_saves?(code))
+        writes = writes.reject { |f| same?(f, model_path) } if saves
+        noted(:save, model_path) if saves && Risk.only_saves?(code)
         hard = deletes.reject { |f| free_to_delete?(:delete, f) }
         over = writes.reject { |f| free_to_write?(f) }
         asked = [(Risk::DELETE unless hard.empty?), *write_kinds(over, kinds)].compact
         # Manual cũng không hỏi lại việc xoá, ghi đè mà tin nhắn người dùng đã nói rõ, miễn là lệnh không làm gì khác
-        requested = (hard + over).empty? && (deletes + writes).any? && (kinds - FILE_KINDS).empty? && Risk.only_files?(code)
+        requested = (hard + over).empty? && ((deletes + writes).any? || saves) && (kinds - FILE_KINDS).empty? && Risk.only_files?(code)
         asked |= level_kinds(code, kinds) unless requested
         return Verdict.new(answer: :run, deletes: deletes, writes: writes) if asked.empty?
 
@@ -84,8 +92,9 @@ module VGD
       end
 
       # Đoạn code vừa bị chặn vì lệnh của plugin khác định làm việc phải hỏi. Bot gọi lại y nguyên thì hỏi người dùng, kèm tên file đã biết
-      def hold(code, action = nil, file = nil)
+      def hold(code, action = nil, file = nil, plugin: true)
         list = @held[code] ||= { delete: [], write: [] }
+        list[:plugin] = true if plugin
         list[:close] = true if action == :close
         list[action == :write ? :write : :delete] |= [file] if file
       end
@@ -95,6 +104,14 @@ module VGD
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
 
         @mode == 'default' ? Verdict.new(answer: :ask, kinds: [Risk::DRAW], files: []) : Verdict.new(answer: :run)
+      end
+
+      # Công cụ có sẵn ghi ra các file này, luôn là file mới (LayOut, PDF)
+      def create(files)
+        return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
+
+        over = files.reject { |f| free_to_write?(f) }
+        over.empty? ? Verdict.new(answer: :run) : Verdict.new(answer: :ask, kinds: write_kinds(over, []).compact, files: over)
       end
 
       PLAN_REFUSAL = 'Đang ở cấp Plan: chỉ xem, chưa được sửa gì. Lệnh này có chỗ sửa, hoặc có hàm không chắc là chỉ đọc. ' \
@@ -205,6 +222,11 @@ module VGD
         return noted(:overwrite, file) if !model.empty? && same?(model, file) && @consent.save_model?(File.basename(model))
 
         @consent.covers?(:overwrite, real_path(file), homes) && noted(:overwrite, file)
+      end
+
+      # Lưu model đang mở vào đúng file của nó, khi người dùng đã bật ô cho phép. Chỉ hỏi cho model.save, không cho cách ghi khác
+      def saves_open?(file)
+        @saving && !plan? && same?(file, model_path)
       end
 
       # File do chính bot tạo từ tin nhắn này thì được sửa và xoá tiếp

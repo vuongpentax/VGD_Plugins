@@ -1,4 +1,5 @@
 # encoding: UTF-8
+require 'fileutils'
 require 'json'
 
 module VGD
@@ -17,6 +18,8 @@ module VGD
       SCAN_LIMIT = 200_000
       IMAGE_TYPES = { '.png' => 'image/png', '.jpg' => 'image/jpeg', '.gif' => 'image/gif', '.webp' => 'image/webp' }.freeze
 
+      POINTS = { 'type' => 'array', 'items' => { 'type' => 'array', 'items' => { 'type' => 'number' } } }.freeze
+
       # Số cặp chồng nhau báo mỗi lần
       MAX_PAIRS = 30
 
@@ -28,7 +31,7 @@ module VGD
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
 
       # Các công cụ đụng tới model
-      ON_MODEL = %w[run_ruby build measure takeoff checkup make_scenes model_info screenshot read_pins reply_pin].freeze
+      ON_MODEL = %w[run_ruby build modify measure takeoff checkup make_scenes model_info screenshot read_pins reply_pin].freeze
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -61,6 +64,38 @@ module VGD
                    'ten' => { 'type' => 'string' }, 'co' => { 'type' => 'array', 'items' => { 'type' => 'number' } }, 'o' => { 'type' => 'array', 'items' => { 'type' => 'array', 'items' => { 'type' => 'number' } } },
                    'tag' => { 'type' => 'string' }, 'vat_lieu' => { 'type' => 'string' }
                  } } } }, %w[viec mon]),
+          tool('modify', 'Sửa món có sẵn. Cả danh sách viec là một bước Undo, hỏng một bước thì huỷ hết. Đơn vị mm. lam: ' \
+                         'lo (tam: [x, y, z] ngay mặt khoan vào, huong: chiều mũi khoan đi, phi, sau: bỏ trống là xuyên, hang: dãy lỗ, hai hàng thì thành lưới); ' \
+                         'vat, bo (canh, hoặc diem: các điểm nằm trên cạnh cần làm; co: cỡ vát hoặc bán kính); cong, tru (voi: id các khối, giu: giữ lại các khối đó); ' \
+                         'dich ([x, y, z]), xoay (goc độ, truc, quanh: điểm, bỏ trống là tâm món); gan (ten, tag, vat_lieu). ' \
+                         'tam và diem tính từ góc nhỏ nhất của món theo trục riêng như cỡ trong measure; dich, quanh theo trục model. ' \
+                         'ban: component nhiều bản thì tat_ca là đổi hết, rieng là tách món này ra.',
+               { 'viec' => { 'type' => 'array', 'items' => { 'type' => 'object', 'required' => %w[lam id], 'properties' => {
+                 'lam' => { 'type' => 'string', 'enum' => Editor::WAYS }, 'id' => { 'type' => 'array', 'items' => { 'type' => 'string' } },
+                 'tam' => POINTS, 'huong' => { 'type' => 'string', 'enum' => Editor::AXES.keys }, 'phi' => { 'type' => 'number' }, 'sau' => { 'type' => 'number' }, 'hang' => { 'type' => 'array', 'items' => { 'type' => 'object', 'properties' => { 'so' => { 'type' => 'integer' }, 'buoc' => { 'type' => 'number' }, 'truc' => { 'type' => 'string', 'enum' => Editor::AXES.keys } } } },
+                 'canh' => { 'type' => 'string', 'enum' => Editor::EDGES }, 'diem' => POINTS, 'co' => { 'type' => 'number' }, 'voi' => { 'type' => 'array', 'items' => { 'type' => 'string' } }, 'giu' => { 'type' => 'boolean' },
+                 'dich' => { 'type' => 'array', 'items' => { 'type' => 'number' } }, 'goc' => { 'type' => 'number' }, 'truc' => { 'type' => 'string', 'enum' => %w[x y z] }, 'quanh' => { 'type' => 'array', 'items' => { 'type' => 'number' } },
+                 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' }, 'vat_lieu' => { 'type' => 'string' }
+               } } }, 'ban' => { 'type' => 'string', 'enum' => %w[tat_ca rieng] } }, ['viec']),
+          tool('layout_info', 'Đọc file LayOut (.layout), không cần mở LayOut. Bỏ trống trang: danh sách trang, khung hình, scene, tỉ lệ. ' \
+                              'Có trang ("2" hoặc "1,3-5"): từng khung, kích thước, nhãn kèm mã để sửa.',
+               { 'tep' => { 'type' => 'string' }, 'trang' => { 'type' => 'string' } }, ['tep']),
+          tool('layout_edit', 'Sửa file LayOut và xuất PDF. Luôn ghi ra bản mới _V2, _V3 cạnh file gốc, file gốc giữ nguyên. Mã đối tượng (3.12) lấy từ layout_info. ' \
+                              'kich_thuoc: đổi kiểu theo trang hoặc doi_tuong, bỏ cả hai là cả file; nho: đoạn đường gióng nhô qua đường kích thước (mm), ho: khe hở chân đường gióng (mm), co_chu, net, co_mui (pt). ' \
+                              'nhan: thay noi_dung, doi [phải, xuống] mm, ca_mui_ten: dời luôn đầu mũi tên. khung: scene, ti_le (50 là 1:50). ' \
+                              'cap_nhat: "dang_mo" thay hình theo model đang mở, hoặc đường dẫn .skp. pdf: "tat_ca" hoặc các trang như "1,3-5". ten: tên file mới nếu không muốn _V2.',
+               { 'tep' => { 'type' => 'string' },
+                 'kich_thuoc' => { 'type' => 'object', 'properties' => {
+                   'trang' => { 'type' => 'string' }, 'doi_tuong' => { 'type' => 'array', 'items' => { 'type' => 'string' } }, 'nho' => { 'type' => 'number' }, 'ho' => { 'type' => 'number' }, 'co_chu' => { 'type' => 'number' },
+                   'font' => { 'type' => 'string' }, 'net' => { 'type' => 'number' }, 'mui_ten' => { 'type' => 'string', 'enum' => LayoutBook::ARROWS.keys }, 'co_mui' => { 'type' => 'number' }
+                 } },
+                 'nhan' => { 'type' => 'array', 'items' => { 'type' => 'object', 'required' => ['doi_tuong'], 'properties' => {
+                   'doi_tuong' => { 'type' => 'string' }, 'noi_dung' => { 'type' => 'string' }, 'doi' => { 'type' => 'array', 'items' => { 'type' => 'number' } }, 'ca_mui_ten' => { 'type' => 'boolean' }
+                 } } },
+                 'khung' => { 'type' => 'array', 'items' => { 'type' => 'object', 'required' => ['doi_tuong'], 'properties' => {
+                   'doi_tuong' => { 'type' => 'string' }, 'scene' => { 'type' => 'string' }, 'ti_le' => { 'type' => 'number' }
+                 } } },
+                 'cap_nhat' => { 'type' => 'string' }, 'pdf' => { 'type' => 'string' }, 'ten' => { 'type' => 'string' } }, ['tep']),
           tool('measure', 'Đo món theo trục riêng của nó và vị trí thật trong model (mm), kể cả món trong nhóm. Lọc bằng id, ten, tag; bỏ trống thì đo phần đang chọn. ' \
                           'Đúng hai món thì có khoảng cách. chong: tìm các khối chồng nhau trong phần đó, bỏ trống bộ lọc là cả model.',
                { 'id' => { 'type' => 'array', 'items' => { 'type' => 'string' } }, 'ten' => { 'type' => 'string' }, 'tag' => { 'type' => 'string' },
@@ -163,6 +198,9 @@ module VGD
         when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
         when 'model_info' then done.call(paged(model_info(args)))
         when 'build' then build(args, &done)
+        when 'modify' then modify(args, &done)
+        when 'layout_info' then done.call(layout_info(args))
+        when 'layout_edit' then layout_edit(args, &done)
         when 'measure' then done.call(measure(args))
         when 'takeoff' then done.call(on_survey(args) { |survey| takeoff_report(survey, args) })
         when 'checkup' then done.call(on_survey(args) { |survey| checkup_report(survey, args) })
@@ -557,6 +595,157 @@ module VGD
         loose = builder.made.reject(&:manifold?).map(&:name)
         ["Đã dựng #{made.size} món trong một bước:", *paths.first(FULL_ITEMS).map { |path| measured(solids, path) }, *builder.notes,
          ("Không phải khối kín: #{loose.uniq.join(', ')}." if loose.any?), *overlap_lines(solids, made)].compact.join("\n")
+      end
+
+      # ---- sửa món có sẵn (editor.rb)
+
+      def modify(args, &done)
+        steps = Editor.read(args['viec'])
+        verdict = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')).draw
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+        return done.call(text('Chưa mở model nào', true)) unless Sketchup.active_model
+        return done.call(text(open_group_note, true)) if open_group_note
+
+        copies = args['ban'] if %w[tat_ca rieng].include?(args['ban'])
+        return done.call(run_modify(steps, copies)) if verdict.answer == :run
+
+        @ask.call(verdict.kinds, [], "Sửa món:\n#{args['viec'].map { |step| step_line(step) }.join("\n")}") do |allowed|
+          allowed ? here(done) { |reply| reply.call(run_modify(steps, copies)) } : done.call(text(REFUSED, true))
+        end
+      rescue Editor::BadInput => e
+        done.call(text("#{e.message} Chưa sửa gì.", true))
+      end
+
+      STEP_NAMES = { 'lo' => 'Khoan lỗ', 'vat' => 'Vát cạnh', 'bo' => 'Bo cạnh', 'cong' => 'Cộng khối', 'tru' => 'Trừ khối', 'dich' => 'Dời', 'xoay' => 'Xoay', 'gan' => 'Đổi tên, tag, vật liệu' }.freeze
+
+      def step_line(step)
+        facts = step.reject { |key, _| %w[lam id].include?(key) }.map { |key, value| "#{key} #{value.is_a?(String) ? value : JSON.generate(value)}" }
+        names = Array(step['id']).first(5).map { |id| (path = place_of(id.to_s)) ? "#{Pins.name_of(path.last)} (#{id})" : id }
+        "#{STEP_NAMES[step['lam']]}: #{names.join(', ')}#{' …' if Array(step['id']).size > 5} | #{facts.join(', ')}"
+      end
+
+      def run_modify(steps, copies)
+        model = Sketchup.active_model
+        @before_change&.call
+        editor = Editor.new(model, Pins.current, copies)
+        editor.run("Sửa món: #{steps.map { |s| STEP_NAMES[s[:way]].downcase }.uniq.join(', ')}"[0, 60], steps) { @mark&.call }
+        solids = Solids.new(model, Pins.current)
+        paths = solids.places.select { |path| editor.changed.include?(path.last.persistent_id) }
+        text(['Đã sửa trong một bước:', *paths.first(FULL_ITEMS).map { |path| measured(solids, path) }, *editor.notes, *overlap_lines(solids, editor.changed)].compact.join("\n"))
+      rescue Editor::BadInput => e
+        text("#{e.message} Đã huỷ, model như cũ.", true)
+      end
+
+      # ---- file LayOut (layout_book.rb)
+
+      def layout_info(args)
+        file = layout_file(args['tep'])
+        book = LayoutBook.new(file)
+        lines = args['trang'].to_s.strip.empty? ? book.summary : book.details(LayoutBook.pages(args['trang'], book.page_count))
+        (@layouts_seen ||= {})[file] = Store.stamp(file) unless args['trang'].to_s.strip.empty?
+        paged(lines.join("\n"))
+      rescue LayoutBook::BadInput, ArgumentError, RuntimeError => e
+        text("Không đọc được file LayOut: #{e.message}", true)
+      ensure
+        book&.close
+      end
+
+      def layout_edit(args, &done)
+        file = layout_file(args['tep'])
+        edits = %w[kich_thuoc nhan khung cap_nhat].select { |key| args.key?(key) && args[key] != '' && args[key] != [] }
+        raise LayoutBook::BadInput, 'Chưa nói sửa gì hay xuất trang nào.' if edits.empty? && args['pdf'].to_s.strip.empty?
+        if layout_refs?(args) && (@layouts_seen ||= {})[file] != Store.stamp(file)
+          raise LayoutBook::BadInput, 'File đã đổi hoặc chưa đọc. Gọi layout_info với trang cần sửa để lấy mã đối tượng.'
+        end
+
+        targets = layout_targets(file, args, edits)
+        verdict = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')).create(targets)
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+        return done.call(write_layout(file, args, edits, targets)) if verdict.answer == :run
+
+        detail = ["File gốc giữ nguyên: #{file}", *targets.map { |t| "Ghi file mới: #{t}" }, *(edits + (args['pdf'].to_s.empty? ? [] : ['pdf'])).map { |key| "#{key}: #{args[key].is_a?(String) ? args[key] : JSON.generate(args[key])}" }].join("\n")
+        @ask.call(verdict.kinds, targets, detail) { |allowed| done.call(allowed ? write_layout(file, args, edits, targets) : text(REFUSED, true)) }
+      rescue LayoutBook::BadInput => e
+        done.call(text("#{e.message} Chưa ghi file nào.", true))
+      end
+
+      def layout_file(name)
+        raise LayoutBook::BadInput, 'Bản SketchUp này không có LayOut API (cần SketchUp Pro cho máy tính).' unless LayoutBook.ready?
+
+        name = name.to_s.strip.tr('\\', '/')
+        folders = [@gate&.folder, Sketchup.active_model && File.dirname(Sketchup.active_model.path.to_s.tr('\\', '/'))].map(&:to_s).reject { |f| f.empty? || f == '.' }
+        found = [name, *folders.map { |f| File.join(f, name) }].find { |f| File.file?(f) && f =~ /\.layout\z/i && (f != name || File.absolute_path(f) == f || f =~ %r{\A[a-z]:/}i) }
+        found ? File.expand_path(found) : raise(LayoutBook::BadInput, "Không thấy file LayOut #{name}. Cần đường dẫn đầy đủ tới file .layout.")
+      end
+
+      # Có nhắc tới đối tượng bằng mã thì phải là mã vừa đọc
+      def layout_refs?(args)
+        [args['nhan'], args['khung'], (args['kich_thuoc'].is_a?(Hash) && args['kich_thuoc']['doi_tuong'])].any? { |v| v.is_a?(Array) && v.any? }
+      end
+
+      # Các file sẽ ghi, chưa file nào có sẵn
+      def layout_targets(file, args, edits)
+        name = args['ten'].to_s.strip.sub(/\.(?:layout|pdf)\z/i, '')
+        raise LayoutBook::BadInput, 'ten chỉ là tên file, không có đường dẫn hay ký tự \\ / : * ? " < > |.' if name =~ %r{[\\/:*?"<>|]}
+
+        plain = file.sub(/\.layout\z/i, '')
+        stem = File.join(File.dirname(file), name) unless name.empty?
+        raise LayoutBook::BadInput, "Đã có file tên #{name}, đặt tên khác." if stem && LayoutBook.taken?(stem)
+
+        # Chỉ xuất PDF thì lấy đúng tên file LayOut nếu chưa có PDF nào tên đó
+        stem ||= edits.empty? && !File.exist?("#{plain}.pdf") ? plain : LayoutBook.next_name(file)
+        [("#{stem}.layout" if edits.any?), ("#{stem}.pdf" unless args['pdf'].to_s.strip.empty?)].compact
+      end
+
+      def write_layout(file, args, edits, targets)
+        # Lúc chờ người dùng bấm cho phép, một chương trình khác có thể vừa ghi ra đúng tên đó
+        raise LayoutBook::BadInput, "Vừa có file #{File.basename(targets.find { |t| File.exist?(t) })}, gọi lại để lấy tên khác." if targets.any? { |t| File.exist?(t) }
+
+        writing = true
+        book = LayoutBook.new(file, edits.include?('cap_nhat') ? layout_model(file, args['cap_nhat'].to_s.strip) : nil)
+        pages = LayoutBook.pages(args['pdf'] == 'tat_ca' ? nil : args['pdf'], book.page_count) unless args['pdf'].to_s.strip.empty?
+        book.range(pages) if pages
+        did = []
+        did << 'Cập nhật hình theo model' if edits.include?('cap_nhat')
+        did << book.dimensions(args['kich_thuoc']) if edits.include?('kich_thuoc')
+        Array(args['khung']).each { |change| did << book.frame(change) }
+        Array(args['nhan']).each { |change| did << book.words(change) }
+        layout, pdf = %w[.layout .pdf].map { |ending| targets.find { |t| t.end_with?(ending) } }
+        book.save(layout) if layout
+        book.pdf(pdf, pages) if pdf
+        writing = false
+        targets.each { |t| @gate.made(t) }
+        text([(did.any? ? "#{did.join(', ')}." : nil), *targets.map { |t| "Đã ghi: #{t} (#{(File.size(t) / 1024.0 / 1024).round(1)} MB)" }, *book.notes.uniq, 'File gốc giữ nguyên.'].compact.join("\n"))
+      rescue LayoutBook::BadInput => e
+        text("#{e.message} Không ghi file nào.", true)
+      rescue ArgumentError, IndexError, RangeError, RuntimeError, TypeError, SystemCallError => e
+        text("LayOut báo lỗi: #{e.message}. Không ghi file nào.", true)
+      ensure
+        book&.close
+        # Dang dở thì dọn đúng những file vừa ghi ra, lúc đầu chưa có file nào tên đó
+        FileUtils.rm_f(targets) if writing
+      end
+
+      # [phần trong gói .layout, đường dẫn .skp mới]. Model đang mở thì lấy bản sao lúc này, kể cả phần chưa lưu, không lưu đè file của người dùng
+      def layout_model(file, wanted)
+        model = Sketchup.active_model
+        mine = model ? model.path.to_s : ''
+        if wanted == 'dang_mo'
+          raise LayoutBook::BadInput, 'Model đang mở chưa có tên file nên không biết ứng với hình nào trong LayOut.' if mine.empty?
+
+          return [LayoutZip.entry(file, File.basename(mine.tr('\\', '/')), false), model_copy(model)]
+        end
+        raise LayoutBook::BadInput, "Không thấy file model #{wanted}." unless wanted =~ /\.skp\z/i && File.file?(wanted)
+
+        source = !mine.empty? && File.expand_path(mine) == File.expand_path(wanted) ? model_copy(model) : wanted
+        [LayoutZip.entry(file, File.basename(wanted.tr('\\', '/')), true), source]
+      end
+
+      def model_copy(model)
+        copy = File.join(Store.run_dir, 'layout_model.skp')
+        raise LayoutBook::BadInput, 'SketchUp không chép được model đang mở.' unless model.save_copy(copy)
+
+        copy
       end
 
       # Đang mở sửa một nhóm thì SketchUp đổi cách trả toạ độ của nhóm đó, nên không đo, không dựng bằng công cụ có sẵn

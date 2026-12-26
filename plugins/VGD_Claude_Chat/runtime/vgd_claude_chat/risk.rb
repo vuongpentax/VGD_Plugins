@@ -102,6 +102,13 @@ module VGD
       FILE_CALLS = /\b(?:File#{DOT}(?:delete|unlink|rename|truncate|write|binwrite|open|new|join|basename|dirname|extname|expand_path)|Dir#{DOT}(?:delete|rmdir|unlink)|IO#{DOT}(?:write|binwrite)|
                          FileUtils#{DOT}(?:rm\w*|remove\w*|mv|move|cp|copy|copy_file|cp_r))\b|#{DOT}(?:save|save_as|save_copy|save_thumbnail|export|write_image|write_thumbnail|write|puts|print)\b/x.freeze
 
+      # Việc duy nhất với file là gọi save không kèm đường dẫn, trên biến nào cũng được. Lúc chạy Guard soi lại đúng là model đang mở
+      def self.only_saves?(code)
+        view = code_only(code)
+        calls = view.scan(FILE_CALLS)
+        calls.any? && calls.all? { |call| call.end_with?('save') } && view !~ /\bsave\b(?:\s*\(\s*[^)\s]|[ \t]+[^;\s#])/
+      end
+
       def self.only_files?(code)
         !draws?(code) && reads_only?(code_only(code).gsub(FILE_CALLS, ' '))
       end
