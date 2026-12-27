@@ -146,6 +146,7 @@ namespace VGD.AutoCad
             row.Controls.AddRange(new Control[] { No, Free, Yes });
             box.Controls.Add(row);
             ActiveControl = detail;
+            detail.GotFocus += delegate { detail.Select(0, 0); };
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }

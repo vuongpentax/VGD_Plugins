@@ -136,6 +136,7 @@ class Claude:
             check('có ô hỏi', bool(box))
             picture('o_hoi_' + tool)
             check('có nút ' + reply, press(box, reply))
+            check('ô hỏi đóng', bool(wait(lambda: not user32.FindWindowW(None, 'Claude xin phép'), 5)))
         return self.answer(number, seconds)
 
     def close(self):
