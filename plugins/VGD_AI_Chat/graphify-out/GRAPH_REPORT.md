@@ -1,17 +1,17 @@
 # Graph Report - VGD_AI_Chat  (2026-12-27)
 
 ## Corpus Check
-- 107 files · ~196,150 words
+- 111 files · ~200,623 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 2, .dxf 2, .woff2 2)
 
 ## Summary
-- 6777 nodes · 14327 edges · 291 communities (132 shown, 159 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 448 edges (avg confidence: 0.85)
+- 6842 nodes · 14461 edges · 276 communities (140 shown, 136 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 457 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0ff655d0`
+- Built from commit: `8be3bce0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,10 +21,9 @@
 - VGD::AiChat::Gate
 - VGD::AiChat::McpServer
 - VGD::AiChat::TurnUndo
-- .add_callbacks
-- VGD::AiChat::Standards
+- VGD::AiChat::StandardsSync
 - VGD::AiChat::Survey
-- ReloadBox::Sketchup
+- ReloadBox
 - VGD::AiChat::Chat
 - VGD::AiChat::Engines::Google
 - AiChatEnginesTest
@@ -36,7 +35,7 @@
 - VGD AI Chat: cài và dùng
 - Cách hoạt động
 - VGD::AiChat::Shot
-- max_that.py
+- bong_bong_cua_so.py
 - VGD::AiChat::Office
 - files.js
 - AiChatToolsTest
@@ -47,9 +46,9 @@
 - VGD::AiChat::Shape
 - VGD::AiChat::Guard
 - AiChatGateTest
-- VGD::AiChat::WinWindow
+- AiChatDockTest::Fake
 - VGD::AiChat::Scenes
-- Geom::Transformation
+- .get
 - VGD::AiChat::Engines::OpenAI
 - AiChatPinsTest
 - FakeModel::Item
@@ -75,9 +74,9 @@
 - VGD::AiChat::Outside
 - AiChatSurveyTest
 - VGD::AiChat::Turn
-- .build_prompt
+- VGD::AiChat::Changes
 - VGD::AiChat::Dxf
-- .start_turn
+- .settings
 - AiChatOutsideTest
 - fake_hinh.rb
 - Sketchup
@@ -88,14 +87,14 @@
 - Sketchup::Entities
 - VGD::AiChat::PinTool
 - VGD::AiChat::Voice
-- VGD::AiChat::Engines::Request
+- VGD::AiChat::Engines
 - b0
 - Sketchup::Bounds
 - _r
 - Sketchup::Face
 - vgd-theme.js
 - Ve
-- AiChatDockTest
+- yd
 - AiChatLinksTest
 - AiChatLayoutTest
 - Dựng hình nhiều món (tủ, nội thất, công trình)
@@ -110,7 +109,7 @@
 - Sketchup::Model
 - .shift
 - Layout::Document
-- Sketchup
+- AiChatShotsTest
 - AiChatRealLinksTest
 - Layout
 - test_pins.rb
@@ -124,10 +123,10 @@
 - Xi
 - je
 - Me
+- Hd
 - F
-- vs
 - VGD::AiChat::PinDrawing
-- .get
+- wr
 - j
 - Re
 - ge
@@ -136,7 +135,7 @@
 - s5
 - D0
 - ni
-- Sn
+- .ensureBuffer
 - Nt
 - .[eA]
 - .checkAndRepair
@@ -162,68 +161,70 @@
 - Ki
 - $c
 - VGD::AiChat::Shared
-- ke
+- .render
 - rA
 - ar
 - Yr
 - rn
 - Qd
 - Sketchup::InputPoint
-- VGD::AiChat::Limits
+- VGD::AiChat::Query
 - h
 - dt
 - _n
 - VA
 - $o
-- VGD::AiChat::Attachments
+- .run_dir
 - Pi
 - Fe
 - IA
-- .compose
+- .create
 - T
 - VGD::AiChat::Windows
-- VGD::AiChat::StandardsSync
+- Sn
 - Os
 - .run_ruby
-- Xg
+- VGD::AiChat::Links::Cad
 - Gs
-- Dd
+- gd
 - uI
 - .constructor
 - VGD::AiChat::ViewState
 - mI
-- da
+- ug
 - Ae
 - qr
-- c3
+- .getOperatorList
 - g5
-- ye
+- bong_bong_dieu_khien.rb
+- J
 - wu
-- yI
+- VGD::AiChat::Links::Max
 - Sketchup::Model
 - i5
 - v9
-- J
+- Ee
 - Ei
 - oe
 - ne
 - S
 - wt
-- AiChatDockTest::Fake
+- .current
 - PA
-- mx
-- ReloadBox
-- AiChatShotsTest
+- VGD::AiChat::LayoutZip
+- k
+- _g
 - VGD::AiChat::Links::Link
 - .release_held
-- A0
+- nu
 - Dr
 - f9
 - JI
+- VGD::AiChat::Relay
 - ue
 - ReloadBox::UI
 - Au
-- N0
+- g2
 - is
 - VGD::AiChat::Editor::Place
 - .new_tools
@@ -231,54 +232,45 @@
 - Dp
 - _h
 - Sketchup::View
-- cu
+- on
 - Fp
-- .compile
+- Zm
 - .constructor
-- m
-- ug
-- wm
+- .setBorderStyle
+- .addNode
+- Fu
 - VGD::AiChat::Survey::Thing
-- bm
 - d
-- es
+- gn
 - sg
-- se
+- Kd
+- .createDocumentHandler
 - sr
 - $t
 - Geom::Transformation
-- test_dock.rb
-- VGD::AiChat::InsideServer
-- Bu
-- Wc
-- mp
-- Ot
-- Xo
+- P
+- .send_there
+- _w
+- F0
+- ._parse
+- k0
 - Sketchup::SectionPlane
 - Sketchup::Instance
 - shape.rb
 - bp
-- o5
 - ig
 - Z9
 - ng
 - wp
-- yp
 - Sketchup::Definition
+- .path
 - J3
-- _b
-- Np
-- Sp
 - yt
 - Sketchup::View
-- Bx
 - f
+- ke
 - AiChatPinsTest::Dialog
-- VGD
-- vu
-- VGD
 - VGD::AiChat::LayoutBook::BadInput
-- M
 
 ## God Nodes (most connected - your core abstractions)
 1. `_` - 802 edges
@@ -295,11 +287,13 @@
 ## Surprising Connections (you probably didn't know these)
 - `Sketchup::Model` --mixes_in--> `FakeAttributes`  [EXTRACTED]
   dev/test_gate.rb → dev/fake_model.rb
+- `VGD::AiChat::Dock` --mixes_in--> `VGD::AiChat::Bubble`  [EXTRACTED]
+  runtime/vgd_ai_chat/dock.rb → runtime/vgd_ai_chat/bubble.rb
 
 ## Import Cycles
 - None detected.
 
-## Communities (291 total, 159 thin omitted)
+## Communities (276 total, 136 thin omitted)
 
 ### Community 2 - "VGD::AiChat::Gate"
 Cohesion: 0.15
@@ -313,13 +307,13 @@ Nodes (9): VGD, VGD::AiChat, VGD::AiChat::McpServer, VGD::AiChat::McpServer::Cli
 Cohesion: 0.08
 Nodes (6): VGD, VGD::AiChat, VGD::AiChat::OwnUndo, VGD, VGD::AiChat, VGD::AiChat::TurnUndo
 
-### Community 6 - "VGD::AiChat::Standards"
-Cohesion: 0.16
-Nodes (6): VGD, VGD::AiChat, VGD::AiChat::Standards, VGD::AiChat::Standards::BadSet, VGD::AiChat::Standards::Set, VGD::AiChat::Standards::Topic
+### Community 6 - "VGD::AiChat::StandardsSync"
+Cohesion: 0.10
+Nodes (9): VGD, VGD::AiChat, VGD::AiChat::StandardsSync, VGD, VGD::AiChat, VGD::AiChat::Standards, VGD::AiChat::Standards::BadSet, VGD::AiChat::Standards::Set (+1 more)
 
-### Community 8 - "ReloadBox::Sketchup"
-Cohesion: 0.14
-Nodes (6): ReloadBox::Sketchup, ReloadBox::Sketchup::AppObserver, ReloadBox::Sketchup::Http, ReloadBox::Sketchup::Http::Request, ReloadBox::Sketchup::Model, ReloadBox::Sketchup::ModelObserver
+### Community 8 - "ReloadBox"
+Cohesion: 0.11
+Nodes (8): ReloadBox, ReloadBox::AiChat, ReloadBox::Sketchup, ReloadBox::Sketchup::AppObserver, ReloadBox::Sketchup::Http, ReloadBox::Sketchup::Http::Request, ReloadBox::Sketchup::Model, ReloadBox::Sketchup::ModelObserver
 
 ### Community 11 - "AiChatEnginesTest"
 Cohesion: 0.17
@@ -338,8 +332,8 @@ Cohesion: 0.08
 Nodes (6): VGD, VGD::AiChat, VGD::AiChat::Store, VGD, VGD::AiChat, VGD::AiChat::Tab
 
 ### Community 15 - "VGD::AiChat::Dock"
-Cohesion: 0.13
-Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Dock
+Cohesion: 0.08
+Nodes (6): VGD, VGD::AiChat, VGD::AiChat::Bubble, VGD, VGD::AiChat, VGD::AiChat::Dock
 
 ### Community 16 - "VGD AI Chat"
 Cohesion: 0.25
@@ -347,7 +341,7 @@ Nodes (7): Cấu trúc, Kiểm thử, Quy tắc riêng, Thông tin plugin, Tài 
 
 ### Community 17 - "VGD AI Chat: cài và dùng"
 Cohesion: 0.07
-Nodes (26): Bóc khối lượng, soát model, tạo scene, Cho Claude Code hoặc app Claude nối vào SketchUp, Comment trên model, Cài một lần trên mỗi máy, Cấp độ quyền, Cần biết, Dùng, Dùng 3ds Max và AutoCAD từ khung chat (+18 more)
+Nodes (27): Bong bóng nổi, Bóc khối lượng, soát model, tạo scene, Cho Claude Code hoặc app Claude nối vào SketchUp, Comment trên model, Cài một lần trên mỗi máy, Cấp độ quyền, Cần biết, Dùng (+19 more)
 
 ### Community 18 - "Cách hoạt động"
 Cohesion: 0.08
@@ -357,9 +351,13 @@ Nodes (24): 3ds Max và AutoCAD trong khung chat (`links.rb`, `relay.rb`), Bot t
 Cohesion: 0.18
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Shot, VGD::AiChat::Shot::BadInput
 
+### Community 20 - "bong_bong_cua_so.py"
+Cohesion: 0.08
+Nodes (3): fit(), WNDCLASS, fail()
+
 ### Community 21 - "VGD::AiChat::Office"
-Cohesion: 0.09
-Nodes (9): VGD, VGD::AiChat, VGD::AiChat::LayoutBook::Item, VGD::AiChat::LayoutZip, VGD, VGD::AiChat, VGD::AiChat::Office, VGD::AiChat::Office::BadFile (+1 more)
+Cohesion: 0.12
+Nodes (5): VGD, VGD::AiChat, VGD::AiChat::Office, VGD::AiChat::Office::BadFile, VGD::AiChat::Office::Zip
 
 ### Community 22 - "files.js"
 Cohesion: 0.11
@@ -374,8 +372,8 @@ Cohesion: 0.09
 Nodes (3): FakeModel, FakeModel::Definition, FakeModel::Items
 
 ### Community 26 - "_"
-Cohesion: 0.02
-Nodes (80): _, _2(), Aa(), Ai(), At(), Ax(), ax, B9() (+72 more)
+Cohesion: 0.03
+Nodes (62): _, Ai(), B9(), BI(), C2(), c9(), Ce(), CI() (+54 more)
 
 ### Community 29 - "VGD::AiChat::Guard"
 Cohesion: 0.05
@@ -385,9 +383,17 @@ Nodes (12): VGD, VGD::AiChat, VGD::AiChat::Guard, VGD::AiChat::Guard::Refused, V
 Cohesion: 0.09
 Nodes (6): AiChatGateTest, Sketchup, Sketchup::View, UI, AiChatTicketTest, AiChatTicketTest::Home
 
+### Community 31 - "AiChatDockTest::Fake"
+Cohesion: 0.06
+Nodes (11): AiChatDockTest, AiChatDockTest::Fake, Sketchup, Sketchup::Model, Sketchup::View, UI, Geom, Geom::Transformation (+3 more)
+
 ### Community 32 - "VGD::AiChat::Scenes"
 Cohesion: 0.19
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Scenes
+
+### Community 33 - ".get"
+Cohesion: 0.07
+Nodes (13): bu(), Eg, g9(), ii, jA(), mo(), pg, i() (+5 more)
 
 ### Community 37 - "VGD::AiChat::Takeoff"
 Cohesion: 0.16
@@ -414,15 +420,15 @@ Cohesion: 0.10
 Nodes (8): Bsp::Poly, Geom, Geom::Transformation, Sketchup, Sketchup::Definition, Sketchup::Entities, Sketchup::Face, Sketchup::FakeEdge
 
 ### Community 43 - "b"
-Cohesion: 0.03
-Nodes (21): Al(), b(), bu(), Et, gt(), ii, it(), jA() (+13 more)
+Cohesion: 0.05
+Nodes (10): b(), Et, gt(), n0(), Oi, st(), Vt, W() (+2 more)
 
 ### Community 45 - "VGD::AiChat::Setup"
-Cohesion: 0.24
+Cohesion: 0.25
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Setup
 
 ### Community 46 - "VGD::AiChat::Skills"
-Cohesion: 0.18
+Cohesion: 0.20
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Skills
 
 ### Community 48 - "VGD::AiChat::Solids"
@@ -434,12 +440,12 @@ Cohesion: 0.20
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Rules, VGD::AiChat::Rules::BadRule
 
 ### Community 50 - "VGD::AiChat::Pins"
-Cohesion: 0.10
+Cohesion: 0.12
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Pins, VGD::AiChat::Pins::Spot
 
 ### Community 53 - "VGD::AiChat::Links"
-Cohesion: 0.05
-Nodes (9): VGD, VGD::AiChat, VGD::AiChat::Links, VGD::AiChat::Links::Cad, VGD::AiChat::Links::Job, VGD::AiChat::Links::Max, VGD, VGD::AiChat (+1 more)
+Cohesion: 0.15
+Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Links, VGD::AiChat::Links::Job
 
 ### Community 54 - "package.json"
 Cohesion: 0.12
@@ -457,17 +463,17 @@ Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Consent
 Cohesion: 0.23
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Turn
 
-### Community 60 - ".build_prompt"
-Cohesion: 0.17
+### Community 60 - "VGD::AiChat::Changes"
+Cohesion: 0.29
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Changes
 
 ### Community 61 - "VGD::AiChat::Dxf"
 Cohesion: 0.29
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Dxf
 
-### Community 62 - ".start_turn"
-Cohesion: 0.12
-Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Models
+### Community 62 - ".settings"
+Cohesion: 0.09
+Nodes (6): VGD, VGD::AiChat, VGD::AiChat::Limits, VGD, VGD::AiChat, VGD::AiChat::Models
 
 ### Community 63 - "AiChatOutsideTest"
 Cohesion: 0.14
@@ -497,13 +503,13 @@ Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Backup
 Cohesion: 0.30
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Voice
 
-### Community 73 - "VGD::AiChat::Engines::Request"
-Cohesion: 0.40
-Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Engines::Request
+### Community 73 - "VGD::AiChat::Engines"
+Cohesion: 0.25
+Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Engines, VGD::AiChat::Engines::Request
 
 ### Community 74 - "b0"
 Cohesion: 0.02
-Nodes (19): Ab, b0, B8, db, f8, Jb, k3, k8 (+11 more)
+Nodes (18): Ab, b0, B8, c8, db, f8, Jb, k3 (+10 more)
 
 ### Community 78 - "vgd-theme.js"
 Cohesion: 0.54
@@ -511,7 +517,7 @@ Nodes (7): apply(), current(), readSaved(), root(), start(), systemIsDark(), wri
 
 ### Community 79 - "Ve"
 Cohesion: 0.02
-Nodes (16): _8, c8, cb, fb, g8, hb, kb, nb (+8 more)
+Nodes (17): _8, cb, fb, g8, hb, nb, o8, ob (+9 more)
 
 ### Community 83 - "Dựng hình nhiều món (tủ, nội thất, công trình)"
 Cohesion: 0.33
@@ -523,7 +529,7 @@ Nodes (4): Hatch mặt cắt (SketchUp 2027), Tag và scene, Vật liệu, hatch
 
 ### Community 89 - "xe"
 Cohesion: 0.03
-Nodes (16): By, cw, dy, e3, f3, fy, _g, i3 (+8 more)
+Nodes (18): By, cw, dy, e3, f3, fy, gy, i3 (+10 more)
 
 ### Community 96 - ".shift"
 Cohesion: 0.19
@@ -533,9 +539,9 @@ Nodes (6): Geom, Geom::Bounds2d, Geom::Point2d, Geom::Transformation2d, Geom::Ve
 Cohesion: 0.13
 Nodes (5): Layout::Document, Layout::PageInfo, VGD, VGD::AiChat, VGD::AiChat::Mcpb
 
-### Community 99 - "Sketchup"
+### Community 99 - "AiChatShotsTest"
 Cohesion: 0.11
-Nodes (8): Sketchup, Sketchup::Bounds, Sketchup::Camera, Sketchup::Instance, Sketchup::Model, Sketchup::Model::Styles, Sketchup::Page, Sketchup::Pages
+Nodes (9): AiChatShotsTest, Sketchup, Sketchup::Bounds, Sketchup::Camera, Sketchup::Instance, Sketchup::Model, Sketchup::Model::Styles, Sketchup::Page (+1 more)
 
 ### Community 101 - "Layout"
 Cohesion: 0.05
@@ -547,47 +553,43 @@ Nodes (5): Geom::Point3d, Geom::Vector3d, Numeric, Sketchup::Camera, UI
 
 ### Community 103 - "m0"
 Cohesion: 0.03
-Nodes (7): A3, J9, K9, l3, m0, Wg, Yg
+Nodes (7): A3, K9, m0, wd, Wg, Yg, Zg
 
 ### Community 104 - "OA"
-Cohesion: 0.05
-Nodes (31): $a, A2(), An(), c2, Do(), e2(), Fo, g2 (+23 more)
+Cohesion: 0.06
+Nodes (27): $a, A2(), An(), Do(), Fo, gI(), ko, lI() (+19 more)
 
 ### Community 106 - "ct"
 Cohesion: 0.03
-Nodes (21): ct(), ey, gy, h0(), h3, H9, jg, ly (+13 more)
+Nodes (22): Bd, ct(), Ed, ey, h0(), h3, H9, J8 (+14 more)
 
 ### Community 107 - "VGD::AiChat::PinOverlay"
 Cohesion: 0.12
 Nodes (6): Geom::BoundingBox, Sketchup::View, VGD, VGD::AiChat, VGD::AiChat::PinOverlay, VGD::AiChat::PinView
 
 ### Community 109 - "pe"
-Cohesion: 0.05
-Nodes (12): de, $e, Je(), ee(), P, pe, re(), ve() (+4 more)
+Cohesion: 0.07
+Nodes (6): de, ee(), pe, re(), Z, Ze
 
 ### Community 110 - "Xi"
-Cohesion: 0.05
-Nodes (11): cg(), Dm, iu, j2(), on, or, Sm, su (+3 more)
-
-### Community 113 - "F"
-Cohesion: 0.05
-Nodes (12): C9, e(), Eg, En, F(), g9(), Hd, k9() (+4 more)
-
-### Community 114 - "vs"
 Cohesion: 0.06
-Nodes (20): Cp(), en(), eu(), FI(), hg(), Ig(), Iu(), jm (+12 more)
+Nodes (9): cg(), j2(), og(), or, Qo(), ua, s(), Xi (+1 more)
 
-### Community 116 - ".get"
-Cohesion: 0.06
-Nodes (5): l5, mo(), sa(), wr, zi()
+### Community 113 - "Hd"
+Cohesion: 0.09
+Nodes (4): bo, Hd, Np, Wh()
+
+### Community 114 - "F"
+Cohesion: 0.04
+Nodes (28): Ar(), Cp(), en(), es, eu(), F(), FI(), hg() (+20 more)
 
 ### Community 121 - "KA"
 Cohesion: 0.04
-Nodes (13): cy, d3, h8, i8, KA, l8, m3, Q8 (+5 more)
+Nodes (13): cy, d3, gb, h8, i8, KA, l8, Q8 (+5 more)
 
 ### Community 122 - "s5"
-Cohesion: 0.07
-Nodes (16): BI(), CI(), EI(), f2(), Fn(), hi, Ho(), k2() (+8 more)
+Cohesion: 0.09
+Nodes (5): hi, Ho(), ls, s5, WA()
 
 ### Community 123 - "D0"
 Cohesion: 0.04
@@ -595,63 +597,59 @@ Nodes (15): Bw, D0, dw, fw, gw, hw, kw, lw (+7 more)
 
 ### Community 124 - "ni"
 Cohesion: 0.04
-Nodes (17): _3, A8, Bb, d8, e8, eb, gb, ib (+9 more)
+Nodes (17): _3, A8, Bb, d8, e8, eb, ib, m3 (+9 more)
 
-### Community 125 - "Sn"
-Cohesion: 0.07
-Nodes (11): aI, dI, fI, Gp, Hi(), p2, Sn, Tc (+3 more)
+### Community 125 - ".ensureBuffer"
+Cohesion: 0.11
+Nodes (5): aI, dI, fI, p2, x2
 
 ### Community 126 - "Nt"
-Cohesion: 0.04
-Nodes (15): ds(), hy, jw(), Kg, Kr, Nt(), O9, P9 (+7 more)
+Cohesion: 0.03
+Nodes (21): _9, Cd, Dd, ds(), hd(), hy, Jg(), Kg (+13 more)
 
 ### Community 127 - ".[eA]"
-Cohesion: 0.06
-Nodes (22): Ad(), b9, Bd, C0(), dd(), E0(), ed(), Ed (+14 more)
+Cohesion: 0.13
+Nodes (19): Ad(), C0(), c5, dd(), E0(), ed(), f0(), Fa() (+11 more)
 
 ### Community 128 - ".checkAndRepair"
 Cohesion: 0.06
-Nodes (34): Ar(), bx(), dr(), dx, Dx(), gg(), Gn(), hr (+26 more)
+Nodes (36): At(), bx(), dr(), dx, Dx(), gg(), Gn(), hr (+28 more)
 
 ### Community 130 - "e"
-Cohesion: 0.06
-Nodes (21): A(), e(), fg(), G(), jh(), Km(), $m(), mt (+13 more)
+Cohesion: 0.08
+Nodes (19): A(), e(), fe(), fg(), G(), it(), jh(), Km() (+11 more)
 
 ### Community 131 - "Ep"
 Cohesion: 0.08
 Nodes (4): Ep, n5, NA, Qp
 
 ### Community 132 - ".getTextContent"
-Cohesion: 0.08
-Nodes (17): br, e0, nu, at(), bt(), Ct(), Gt(), Ht() (+9 more)
+Cohesion: 0.30
+Nodes (13): at(), bt(), Ct(), Gt(), Ht(), L(), Le(), Mt() (+5 more)
 
 ### Community 133 - "vd"
 Cohesion: 0.05
 Nodes (8): Ay, Bn(), g3, q9, sy, ty, vd, vy
 
 ### Community 134 - "._create"
-Cohesion: 0.07
-Nodes (14): d5, f5, Gd, jr(), Ld, m5, p5, Q5 (+6 more)
+Cohesion: 0.09
+Nodes (11): d5, f5, Gd, jr(), m5, p5, Q5, tl (+3 more)
 
 ### Community 135 - "Jc"
-Cohesion: 0.08
-Nodes (5): Jc, i(), s(), O2, Y2
+Cohesion: 0.06
+Nodes (7): Jc, i(), s(), nr, O2, Wc, Y2
 
 ### Community 136 - "d2"
-Cohesion: 0.12
-Nodes (20): B2, i(), bs, C2(), d2(), E(), et(), K() (+12 more)
-
-### Community 137 - "ce"
-Cohesion: 0.09
-Nodes (4): ce, fe(), H(), k
+Cohesion: 0.10
+Nodes (20): B2, i(), bs, d2(), E(), et(), K(), L() (+12 more)
 
 ### Community 138 - "ie"
-Cohesion: 0.07
+Cohesion: 0.08
 Nodes (3): ca, ie(), Qe()
 
 ### Community 139 - "VGD::AiChat"
-Cohesion: 0.08
-Nodes (4): ReloadBox::UI::Toolbar, VGD, VGD::AiChat, VGD::AiChat::SaveWatcher
+Cohesion: 0.09
+Nodes (3): VGD, VGD::AiChat, VGD::AiChat::SaveWatcher
 
 ### Community 142 - "w0"
 Cohesion: 0.07
@@ -659,27 +657,27 @@ Nodes (9): Aw, ew, iw, nw, rw, sw, tw, w0 (+1 more)
 
 ### Community 144 - "Cs"
 Cohesion: 0.14
-Nodes (6): Bg(), Cs, H5(), h5, ia(), Xm
+Nodes (6): Bg(), Cs, H5(), h5, ia(), u5
 
 ### Community 145 - "we"
-Cohesion: 0.10
-Nodes (5): Bp(), fp(), Fs, we, yo()
+Cohesion: 0.07
+Nodes (12): Bp(), el, fp(), Fs, G0, na(), vA(), Vr (+4 more)
 
 ### Community 148 - "Ki"
 Cohesion: 0.07
-Nodes (8): A5, e5, Ki, r5, T5(), Ww(), xw, Zw
+Nodes (9): A5, e5, jw(), Ki, r5, T5(), Ww(), xw (+1 more)
 
 ### Community 150 - "VGD::AiChat::Shared"
-Cohesion: 0.17
+Cohesion: 0.20
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Shared
 
-### Community 151 - "ke"
-Cohesion: 0.16
-Nodes (3): ke, U, V
+### Community 153 - "ar"
+Cohesion: 0.06
+Nodes (5): an, ar, Bu, wm, yI
 
 ### Community 154 - "Yr"
-Cohesion: 0.09
-Nodes (7): Cd, fd, ny, Pg(), Sd, xd, Yr
+Cohesion: 0.11
+Nodes (6): fd, ny, Pg(), Sd, xd, Yr
 
 ### Community 155 - "rn"
 Cohesion: 0.11
@@ -693,61 +691,57 @@ Nodes (5): iy, Jy, Or(), pd, Qd
 Cohesion: 0.09
 Nodes (7): Sketchup, Sketchup::Definition, Sketchup::Entity, Sketchup::InputPoint, Sketchup::Overlay, Sketchup::Overlays, Sketchup::Selection
 
-### Community 158 - "VGD::AiChat::Limits"
-Cohesion: 0.13
-Nodes (6): VGD, VGD::AiChat, VGD::AiChat::Limits, VGD, VGD::AiChat, VGD::AiChat::Query
+### Community 158 - "VGD::AiChat::Query"
+Cohesion: 0.33
+Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Query
 
 ### Community 159 - "h"
-Cohesion: 0.12
-Nodes (12): CA(), eg(), ix, Ko(), nx, qo, t0, tg() (+4 more)
+Cohesion: 0.07
+Nodes (21): _2(), Ax(), ax, CA(), eg(), ex(), kn(), Ko() (+13 more)
 
 ### Community 160 - "dt"
 Cohesion: 0.19
-Nodes (4): dt(), gn, Lp, sI
+Nodes (5): Aa(), dt(), En, Lp, sI
 
 ### Community 162 - "VA"
 Cohesion: 0.10
-Nodes (5): bo, Kd, Qx(), Ss(), VA
+Nodes (5): mx, Qx(), Ss(), VA, xx()
 
-### Community 164 - "VGD::AiChat::Attachments"
-Cohesion: 0.17
+### Community 164 - ".run_dir"
+Cohesion: 0.12
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Attachments, VGD::AiChat::Attachments::BadFile
 
-### Community 165 - "Pi"
-Cohesion: 0.17
-Nodes (4): Pi, vA(), Vr, Ys()
-
 ### Community 167 - "IA"
-Cohesion: 0.15
-Nodes (3): IA, pp(), xp
+Cohesion: 0.12
+Nodes (3): IA, pp(), yp
+
+### Community 168 - ".create"
+Cohesion: 0.08
+Nodes (7): $e, Je(), Ot(), Te, ve(), We(), Xe()
 
 ### Community 171 - "VGD::AiChat::Windows"
-Cohesion: 0.19
+Cohesion: 0.23
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Windows, VGD::AiChat::Windows::Window
 
-### Community 172 - "VGD::AiChat::StandardsSync"
-Cohesion: 0.25
-Nodes (3): VGD, VGD::AiChat, VGD::AiChat::StandardsSync
+### Community 172 - "Sn"
+Cohesion: 0.21
+Nodes (4): Gp, Hi(), Sn, y2()
 
 ### Community 173 - "Os"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (5): Gc(), h2(), l2(), Os, Vm()
 
 ### Community 174 - ".run_ruby"
 Cohesion: 0.24
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Risk
 
-### Community 175 - "Xg"
-Cohesion: 0.11
-Nodes (4): _9, Jg(), md, Xg
+### Community 176 - "Gs"
+Cohesion: 0.08
+Nodes (4): c3, Gs, jg, y0()
 
-### Community 177 - "Dd"
-Cohesion: 0.12
-Nodes (5): cd(), Dd, gd(), hd(), ld()
-
-### Community 178 - "uI"
-Cohesion: 0.15
-Nodes (6): el, G0, Hc, na(), uI, Xa()
+### Community 177 - "gd"
+Cohesion: 0.29
+Nodes (3): cd(), gd(), ld()
 
 ### Community 179 - ".constructor"
 Cohesion: 0.18
@@ -758,44 +752,72 @@ Cohesion: 0.24
 Nodes (3): VGD, VGD::AiChat, VGD::AiChat::ViewState
 
 ### Community 183 - "mI"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (4): ag(), Cx(), ir, mI
 
-### Community 184 - "da"
-Cohesion: 0.12
-Nodes (5): da, km, ou, Rm, ru
+### Community 184 - "ug"
+Cohesion: 0.06
+Nodes (12): cu, da, Gm(), km, Lm(), Ln, Mm(), Nm() (+4 more)
+
+### Community 187 - "qr"
+Cohesion: 0.11
+Nodes (3): B3, b9, qr
+
+### Community 188 - ".getOperatorList"
+Cohesion: 0.14
+Nodes (4): br, e0, su, yu
 
 ### Community 189 - "g5"
+Cohesion: 0.09
+Nodes (4): g5, N0, Nd, o5
+
+### Community 190 - "bong_bong_dieu_khien.rb"
 Cohesion: 0.17
-Nodes (3): c5, g5, Nd
+Nodes (7): Sketchup, Sketchup::Model, Sketchup::View, UI, VGD, VGD::AiChat, VGD::AiChat::WinWindow
+
+### Community 191 - "J"
+Cohesion: 0.14
+Nodes (5): J(), Mc, ut, wn, ye
+
+### Community 192 - "wu"
+Cohesion: 0.11
+Nodes (4): A0, B5, t9(), wu
 
 ### Community 196 - "v9"
 Cohesion: 0.19
 Nodes (3): D9, Ku, v9
 
-### Community 197 - "J"
-Cohesion: 0.17
-Nodes (3): Ee, J(), Mc
-
-### Community 205 - "mx"
-Cohesion: 0.19
-Nodes (3): mx, nr, xx()
-
-### Community 212 - "A0"
-Cohesion: 0.18
-Nodes (3): A0, B5, t9()
+### Community 205 - "VGD::AiChat::LayoutZip"
+Cohesion: 0.29
+Nodes (4): VGD, VGD::AiChat, VGD::AiChat::LayoutBook::Item, VGD::AiChat::LayoutZip
 
 ### Community 213 - "Dr"
-Cohesion: 0.26
-Nodes (3): Dr, r9, s9()
+Cohesion: 0.20
+Nodes (4): Dr, r9, s9(), vu
 
 ### Community 214 - "f9"
-Cohesion: 0.20
+Cohesion: 0.18
 Nodes (3): f9, ow, s0
 
+### Community 215 - "JI"
+Cohesion: 0.27
+Nodes (3): Bx, JI, PI()
+
+### Community 216 - "VGD::AiChat::Relay"
+Cohesion: 0.31
+Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Relay
+
 ### Community 218 - "ReloadBox::UI"
-Cohesion: 0.18
-Nodes (3): ReloadBox::UI, ReloadBox::UI::Command, ReloadBox::UI::Menu
+Cohesion: 0.10
+Nodes (4): ReloadBox::UI, ReloadBox::UI::Command, ReloadBox::UI::Menu, ReloadBox::UI::Toolbar
+
+### Community 219 - "Au"
+Cohesion: 0.11
+Nodes (6): As(), Au, bm, Fm, Um, Xo
+
+### Community 220 - "g2"
+Cohesion: 0.20
+Nodes (4): c2, e2(), g2, i2()
 
 ### Community 223 - "VGD::AiChat::Editor::Place"
 Cohesion: 0.20
@@ -805,9 +827,9 @@ Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Editor::Place
 Cohesion: 0.24
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Outside::Question, VGD::AiChat::Outside::Session
 
-### Community 232 - ".compile"
-Cohesion: 0.33
-Nodes (6): Gm(), Lm(), Ln, Mm(), Nm(), Um
+### Community 230 - "on"
+Cohesion: 0.22
+Nodes (3): Dm, on, vm
 
 ### Community 237 - "VGD::AiChat::Survey::Thing"
 Cohesion: 0.29
@@ -817,35 +839,39 @@ Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Survey::Side, VGD::AiChat::Survey::Thi
 Cohesion: 0.46
 Nodes (8): d(), ae(), ce(), fe(), H(), le(), O(), q()
 
-### Community 243 - "se"
-Cohesion: 0.50
-Nodes (8): E(), p(), v(), w(), Y(), se(), te(), z()
+### Community 243 - ".createDocumentHandler"
+Cohesion: 0.36
+Nodes (11): Ht(), Kh(), E(), L(), p(), v(), w(), Y() (+3 more)
 
-### Community 247 - "test_dock.rb"
-Cohesion: 0.29
-Nodes (4): Sketchup, Sketchup::Model, Sketchup::View, UI
+### Community 253 - "._parse"
+Cohesion: 0.09
+Nodes (9): Bt(), jd(), Rt(), K(), mp, Mt(), Sp, xp (+1 more)
 
 ### Community 259 - "shape.rb"
 Cohesion: 0.33
 Nodes (4): VGD, VGD::AiChat, VGD::AiChat::Shape::Edge, VGD::AiChat::Shape::Side
 
+### Community 282 - "ke"
+Cohesion: 0.15
+Nodes (3): ke, U, V
+
 ## Knowledge Gaps
-- **159 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **136 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `_` connect `_` to `bridge.js`, `b`, `b0`, `_r`, `Ve`, `xe`, `m0`, `OA`, `ct`, `le`, `pe`, `Xi`, `je`, `Me`, `F`, `vs`, `.get`, `j`, `Re`, `ge`, `KA`, `s5`, `D0`, `ni`, `Sn`, `Nt`, `.[eA]`, `.checkAndRepair`, `D`, `e`, `Ep`, `.getTextContent`, `vd`, `._create`, `Jc`, `d2`, `ce`, `ie`, `be`, `Q`, `w0`, `he`, `Cs`, `we`, `X`, `Ki`, `$c`, `ke`, `rA`, `ar`, `Yr`, `rn`, `Qd`, `h`, `dt`, `_n`, `VA`, `$o`, `Pi`, `Fe`, `IA`, `.compose`, `T`, `Os`, `Xg`, `Gs`, `Dd`, `uI`, `.constructor`, `mI`, `da`, `Ae`, `qr`, `c3`, `g5`, `ye`, `wu`, `yI`, `i5`, `v9`, `J`, `Ei`, `oe`, `ne`, `S`, `wt`, `PA`, `mx`, `A0`, `Dr`, `f9`, `JI`, `ue`, `Au`, `N0`, `is`, `A9`, `Dp`, `_h`, `cu`, `Fp`, `.compile`, `.constructor`, `m`, `ug`, `wm`, `bm`, `d`, `es`, `sg`, `sr`, `$t`, `Bu`, `Wc`, `mp`, `Ot`, `Xo`, `bp`, `o5`, `ig`, `Z9`, `ng`, `wp`, `yp`, `J3`, `_b`, `Np`, `Sp`, `yt`, `Bx`, `f`, `vu`?**
-  _High betweenness centrality (0.276) - this node is a cross-community bridge._
+- **Why does `_` connect `_` to `bridge.js`, `.get`, `b`, `b0`, `_r`, `Ve`, `yd`, `xe`, `m0`, `OA`, `ct`, `le`, `pe`, `Xi`, `je`, `Me`, `Hd`, `F`, `wr`, `j`, `Re`, `ge`, `KA`, `s5`, `D0`, `ni`, `.ensureBuffer`, `Nt`, `.[eA]`, `.checkAndRepair`, `D`, `e`, `Ep`, `.getTextContent`, `vd`, `._create`, `Jc`, `d2`, `ce`, `ie`, `be`, `Q`, `w0`, `he`, `Cs`, `we`, `X`, `Ki`, `$c`, `.render`, `rA`, `ar`, `Yr`, `rn`, `Qd`, `h`, `dt`, `_n`, `VA`, `$o`, `Pi`, `Fe`, `IA`, `.create`, `T`, `Sn`, `Os`, `Gs`, `gd`, `uI`, `.constructor`, `mI`, `ug`, `Ae`, `qr`, `.getOperatorList`, `g5`, `J`, `wu`, `i5`, `v9`, `Ee`, `Ei`, `oe`, `ne`, `S`, `wt`, `PA`, `k`, `_g`, `nu`, `Dr`, `f9`, `JI`, `ue`, `Au`, `g2`, `is`, `A9`, `Dp`, `_h`, `on`, `Fp`, `Zm`, `.constructor`, `.setBorderStyle`, `.addNode`, `Fu`, `d`, `gn`, `sg`, `Kd`, `.createDocumentHandler`, `sr`, `$t`, `P`, `_w`, `F0`, `._parse`, `k0`, `bp`, `ig`, `Z9`, `ng`, `wp`, `J3`, `yt`, `f`, `ke`?**
+  _High betweenness centrality (0.290) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `_` (e.g. with `H5()` and `il()`) actually correct?**
   _`_` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `VGD::AiChat::Tools` be split into smaller, more focused modules?**
-  _Cohesion score 0.08811188811188811 - nodes in this community are weakly interconnected._
-- **Why does `VGD::AiChat::Chat` connect `VGD::AiChat::Chat` to `.add_callbacks`, `VGD::AiChat::Standards`, `AiChatEnginesTest`, `VGD::AiChat::Store`, `VGD::AiChat::Dock`, `VGD::AiChat::Skills`, `VGD::AiChat::Rules`, `VGD::AiChat::Links`, `.build_prompt`, `.start_turn`, `AiChatOutsideTest`, `VGD::AiChat::Backup`, `VGD`, `VGD`, `VGD::AiChat`, `VGD::AiChat::Shared`, `VGD::AiChat::Attachments`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+  _Cohesion score 0.08653026427962489 - nodes in this community are weakly interconnected._
+- **Why does `VGD::AiChat::Chat` connect `VGD::AiChat::Chat` to `.add_callbacks`, `VGD::AiChat::StandardsSync`, `AiChatEnginesTest`, `VGD::AiChat::Store`, `VGD::AiChat::Skills`, `VGD::AiChat::Rules`, `VGD::AiChat::Changes`, `.settings`, `AiChatOutsideTest`, `VGD::AiChat::Backup`, `VGD`, `VGD`, `VGD::AiChat`, `VGD::AiChat::Shared`, `.run_dir`, `.current`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
 - **Should `VGD::AiChat::Gate` be split into smaller, more focused modules?**
   _Cohesion score 0.148664343786295 - nodes in this community are weakly interconnected._
-- **Why does `VGD::AiChat::Tools` connect `VGD::AiChat::Tools` to `VGD::AiChat::Chat`, `VGD::AiChat::Checkup`, `VGD::AiChat::LayoutBook`, `VGD::AiChat::Rules`, `.run_ruby`, `.names`, `.new_tools`, `.model_info`, `.tools`, `.layout_targets`, `VGD`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Why does `VGD::AiChat::Tools` connect `VGD::AiChat::Tools` to `VGD::AiChat::Chat`, `VGD::AiChat::Checkup`, `VGD::AiChat::LayoutBook`, `VGD::AiChat::Rules`, `.run_ruby`, `.takeoff_report`, `.new_tools`, `.model_info`, `.path`, `.layout_targets`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._
 - **Should `VGD::AiChat::McpServer` be split into smaller, more focused modules?**
   _Cohesion score 0.06453634085213032 - nodes in this community are weakly interconnected._
