@@ -468,9 +468,10 @@ class Lisp(object):
 
     @staticmethod
     def f_vl__file__delete(path):
-        if not os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
             return None
-        os.remove(path)
         return T
 
     @staticmethod
@@ -686,6 +687,7 @@ if __name__ == '__main__':
     sys.stdin.reconfigure(encoding='utf-8')
     machine = start(sys.argv[1])
     for row in sys.stdin:
+        row = row.lstrip('\ufeff')  # .NET có thể chèn BOM vào dòng đầu
         row = row.strip()
         if row.startswith('!'):
             user(machine, row)

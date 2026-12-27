@@ -53,7 +53,7 @@ namespace VGD.AutoCad
         {
             this.acad = acad;
             this.typed = typed;
-            Text = "AutoCAD 2022 - [Mặt bằng.dwg]";
+            Text = "AutoCAD 2022";  // Windows tự thêm tên bản vẽ đang phóng to
             IsMdiContainer = true;
             Bounds = new Rectangle(40, 40, 900, 600);
             StartPosition = FormStartPosition.Manual;
@@ -317,7 +317,7 @@ namespace VGD.AutoCad
             Store.Level = "acceptEdits";
             Has("tự sửa", Call("draw", line), "Đã vẽ");
             Check("tự sửa thì khỏi hỏi", asked == null);
-            Call("run_lisp", "{`code`:`(vl-file-delete \\`D:/a\\`)`,`xoa`:[`D:/a`]}");
+            Call("run_lisp", "{`code`:`(vl-file-delete \\`D:/khong-co.txt\\`)`,`xoa`:[`D:/khong-co.txt`]}");
             Check("xoá file vẫn hỏi", asked != null && Risk.Permanent(asked.Kinds));
             Store.Level = "bypass";
             Check("mức lạ thì bỏ qua", Store.Level == "acceptEdits");

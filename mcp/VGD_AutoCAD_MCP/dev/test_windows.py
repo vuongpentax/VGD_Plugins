@@ -3,6 +3,7 @@
 # Từ gốc repo: python mcp/VGD_AutoCAD_MCP/dev/test_windows.py <thư mục để ảnh chụp>
 import base64
 import ctypes
+import io
 import json
 import os
 from pathlib import Path
@@ -75,7 +76,17 @@ def press(parent, words):
 def picture(name):
     from PIL import ImageGrab
     time.sleep(0.4)
-    ImageGrab.grab().save(pictures / f'{name}.png')
+    show(name, ImageGrab.grab())
+
+
+def show(name, image):
+    # In ảnh nhỏ vào nhật ký để xem được mà không cần tải tệp
+    image.save(pictures / f'{name}.png')
+    small = image.convert('RGB')
+    small.thumbnail((1100, 1100))
+    raw = io.BytesIO()
+    small.save(raw, 'JPEG', quality=60)
+    print(f'ANH {name} ' + base64.b64encode(raw.getvalue()).decode(), flush=True)
 
 
 class Claude:
@@ -189,6 +200,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
             check('nối Claude Code', bool(joined), [text_of(c) for c in inside(panel)])
             press(panel, 'Mở bản sao lưu')
             time.sleep(1)
+        # Claude Code chỉ chạy thử máy chủ trong thư mục đã tin
+        settings = Path.home() / '.claude.json'
+        known = json.loads(settings.read_text(encoding='utf-8'))
+        known.setdefault('projects', {}).setdefault(Path.cwd().as_posix(), {})['hasTrustDialogAccepted'] = True
+        settings.write_text(json.dumps(known), encoding='utf-8')
         listed = subprocess.run([claude, 'mcp', 'list'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120).stdout.decode('utf-8', 'replace')
         check('Claude Code nối được', any('vgd-autocad' in line and 'Connected' in line for line in listed.splitlines()), listed)
         print(listed)
@@ -222,9 +238,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     shot = [part for part in link.call('screenshot').get('content', []) if part.get('type') == 'image']
     check('chụp', bool(shot))
     if shot:
-        (pictures / 'chup_acad.png').write_bytes(base64.b64decode(shot[0]['data']))
         from PIL import Image
-        with Image.open(pictures / 'chup_acad.png') as image:
+        with Image.open(io.BytesIO(base64.b64decode(shot[0]['data']))) as image:
+            show('chup_acad', image)
             middle = image.convert('RGB').getpixel((image.width // 2, image.height // 2))
         check('ảnh đúng vùng vẽ', middle == (72, 61, 139), middle)
     second = Claude(mine)
