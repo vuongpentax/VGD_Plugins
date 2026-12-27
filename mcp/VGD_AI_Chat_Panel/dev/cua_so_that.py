@@ -90,6 +90,17 @@ def keys(*codes):
     time.sleep(0.2)
 
 
+def ready(window, pump=lambda: None):
+    """Trang đã hiện xong: thấy nút gửi (chấm nâu) ở góc dưới bên phải. Lần mở đầu WebView2 dựng hồ sơ nên lâu hơn."""
+    from PIL import ImageGrab
+
+    def button():
+        _, _, right, bottom = rect(window)
+        part = ImageGrab.grab((right - 80, bottom - 130, right, bottom - 40)).convert('RGB')
+        return sum(n for n, (r, g, b) in part.getcolors(8000) or [] if abs(r - 184) < 14 and abs(g - 138) < 14 and abs(b - 100) < 14) > 200
+    check('trang chat hiện xong', bool(wait(button, 60, pump)))
+
+
 def send(window, text, pump=lambda: None):
     """Bấm vào ô nhắn (nằm sát đáy khung), dán, Enter: như người dùng làm."""
     data = (text + '\0').encode('utf-16-le')

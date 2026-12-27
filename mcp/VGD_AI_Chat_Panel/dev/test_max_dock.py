@@ -64,7 +64,7 @@ def beside():
 
 
 check('áp mép phải vùng nhìn', bool(wait(beside, 30)), (rect(frame), views.geometry()))
-wait(lambda: False, 5)
+cs.ready(frame, pump)
 kg.picture('max_1')
 cs.send(frame, 'dựng giúp anh cái hộp\nGOI max_scene_info\nGOI max_build ' + json.dumps({'viec': 'dựng hộp', 'mon': [{'ten': 'Hộp', 'co': [10, 10, 10], 'o': [[0, 0, 0]]}]}), pump)
 check('gõ, gửi, dựng được', bool(wait(lambda: len(RT.objects) == 1)), cs.talk(DATA)[-800:])
@@ -85,7 +85,7 @@ wait(lambda: not cs.running('rubyw.exe'), 15)
 box.toggle()
 frame = wait(lambda: next(iter(cs.windows(box.process.pid)), None))
 wait(beside, 30)
-wait(lambda: False, 4)
+cs.ready(frame, pump)
 cs.send(frame, 'tin sau khi mở lại', pump)
 check('đoạn chat vẫn còn, nhắn tiếp được', bool(wait(lambda: 'Đã nghe: tin sau khi mở lại' in cs.talk(DATA))) and len({g['session'] for g in kg.heard(DATA)}) == 1)
 process = box.process

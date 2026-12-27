@@ -31,7 +31,7 @@ def beside():
 
 check('áp mép phải vùng vẽ', bool(wait(beside, 30)), (rect(window), rect(sheet)))
 check('phần chat nối được với phần nối AutoCAD', bool(wait(lambda: cs.running('VGD_AutoCAD_MCP.exe'), 20)))
-wait(lambda: False, 4)
+cs.ready(window)
 kg.picture('cad_1')
 cs.send(window, 'vẽ giúp anh một đường\nGOI cad_info\nGOI cad_draw ' + json.dumps({'hinh': [{'loai': 'line', 'diem': [[0, 0], [100, 0]]}]}))
 check('gõ, gửi, vẽ được', bool(wait(lambda: 'Đã vẽ 1 hình' in cs.talk(DATA), 40)), cs.talk(DATA)[-800:])
