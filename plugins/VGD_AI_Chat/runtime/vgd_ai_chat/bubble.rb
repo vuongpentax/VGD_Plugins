@@ -182,7 +182,8 @@ module VGD
         width = [[scaled(saved['width'] || Dock::WIDTH), (wide * Dock::MAX_PART).round].min, scaled(Dock::MIN_WIDTH)].max
         # Khung cao vừa chỗ trống tính từ bong bóng, để lúc bung ra bong bóng khỏi phải dời
         room = area[3] - area[1] - scaled(MARGIN)
-        width = [width, [pixels(LOOK[0]), (wide * LOOK_PART).round].min].max if @wide
+        # Rộng tới chỗ trống tính từ bong bóng thôi, để bong bóng khỏi phải dời
+        width = [width, [pixels(LOOK[0]), (wide * LOOK_PART).round, wide - scaled(MARGIN) - scaled((saved['spot'] || SPOT)['x'])].min].max if @wide
         height = [pixels((@wide ? LOOK[1] : TALL) + GAP + ROUND), room - scaled((saved['spot'] || SPOT)['y'])].min
         [width, [[height, pixels(SHORT + GAP + ROUND)].max, room - scaled(MARGIN)].min]
       end

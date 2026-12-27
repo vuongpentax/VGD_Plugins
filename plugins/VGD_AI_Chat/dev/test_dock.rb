@@ -389,6 +389,11 @@ module AiChatDockTest
     check 'trong suốt: thả ra thì đứng lại đó, có nhớ, vẫn thu gọn', @dock.folded? && circle.call == [920, 680, 976, 736] && saved['spot'] == { 'x' => 324, 'y' => 124, 'right' => true, 'bottom' => true }, [circle.call, saved]
     @dock.side = 'right'
     check 'trong suốt: áp mép thì không nới', panel == [900, 120, 1300, 860], panel
+    setup({ 'side' => 'bubble', 'spot' => { 'x' => 420, 'y' => 24, 'right' => true, 'bottom' => true } }, soft)
+    spot = circle.call
+    @dock.wide = true
+    tick
+    check 'bong bóng ở giữa màn hình: khung chỉ rộng tới mép, nút tròn vẫn đứng yên', circle.call == spot && chat.call[2] == spot[2] && chat.call[0].between?(50, 80), [spot, chat.call]
   end
 
   def self.bubble_places
