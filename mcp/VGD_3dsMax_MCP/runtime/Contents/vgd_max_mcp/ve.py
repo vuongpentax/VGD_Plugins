@@ -1,15 +1,16 @@
-"""Đường riêng cho khung VGD AI Chat nằm trong 3ds Max này.
+"""Đường riêng cho bong bóng VGD AI Chat, là khung chat chạy riêng cho cả SketchUp, 3ds Max và AutoCAD.
 
 Khung chat biết người dùng vừa nhắn gì và đang chọn cấp độ quyền nào, nên việc phải hỏi thì khung chat hỏi, không hiện thêm ô của phần nối.
 Ở đây vẫn soi lệnh như thường: việc nào đụng tới cảnh hay tới file thì trả vé, chưa làm gì. Khung chat xét xong gọi lại kèm vé mới làm.
-Cổng và khoá mỗi lần mở một khác, chỉ đưa cho khung chat lúc khởi động nó, không ghi ra tệp nào.
+Cổng và khoá mỗi lần mở 3ds Max một khác, ghi vào tệp noi_khung/<số tiến trình>.json cùng tên file đang mở, để bong bóng tìm ra cửa sổ này.
+Có khoá vẫn chưa đủ: chỉ đúng chương trình bong bóng đã cài mới được nhận (peer.py).
 """
 import json
 import os
 import secrets
 import time
 
-from . import risk, scene
+from . import peer, risk, scene, store
 from .link import Link
 from .server import Server, _dict, _rpc
 
@@ -17,14 +18,18 @@ KEY = 've_vgd'
 # Vé để quá chừng này giây thì hết hạn
 LAST = 3600
 MAX_TICKETS = 50
+FOLDER = 'noi_khung'
+# Bao lâu ghi lại một lần đang mở file nào
+LOOK = 1
 
 
 class PanelServer(Server):
-    def _answer(self, client, message, params, session):
-        """Khung chat hỏi đang mở file nào, để ghi trên đầu khung và biết thư mục dự án."""
-        if message['method'] == 'vgd/tep':
-            return self._respond(client, 200, _rpc(message['id'], {'tep': self.link.tool_box.path()}))
-        return super(PanelServer, self)._answer(client, message, params, session)
+    def _handle(self, client, *rest):
+        try:
+            caller = client.sock.getpeername()[1]
+        except OSError:  # vừa ngắt
+            caller = 0
+        return super(PanelServer, self)._handle(client, *rest) if peer.panel(caller, self.port) else self._respond(client, 403)
 
     def _ask(self, session, params, reply):
         return self.link.call(session, str(params.get('name')), _dict(params.get('arguments')), reply, str(_dict(params.get('_meta')).get(KEY) or ''))
@@ -36,18 +41,35 @@ class PanelLink(Link):
     def __init__(self, tools):
         super(PanelLink, self).__init__(tools)
         self.key, self.tickets, self.ticket = secrets.token_hex(32), {}, ''
-        self.server = PanelServer(self, 0, self.key)
+        self.server, self.shown = PanelServer(self, 0, self.key), None
+        self.look()
 
     @property
     def port(self):
         return self.server.port
 
     def look(self):
-        """Không theo công tắc của đường nối ngoài: người dùng mở khung chat là đang dùng."""
-        self.look_at = time.time() + 3600
+        """Không theo công tắc của đường nối ngoài: người dùng mở bong bóng là đang dùng. Ở đây chỉ ghi lại đang mở file nào."""
+        self.look_at = time.time() + LOOK
+        now = {'port': self.port, 'key': self.key, 'tep': self.tool_box.path().replace('\\', '/'), 'chua_luu': bool(scene.rt.getSaveRequired())}
+        if now == self.shown:
+            return
+        try:
+            os.makedirs(os.path.dirname(_file()), exist_ok=True)
+            draft = _file() + '.tam'
+            with open(draft, 'w', encoding='utf-8') as f:
+                json.dump(now, f, ensure_ascii=False)
+            os.replace(draft, _file())
+            self.shown = now
+        except OSError:  # bong bóng đang đọc tệp đó, nhịp sau ghi lại
+            pass
 
     def shutdown(self):
         self._release()
+        try:
+            os.remove(_file())
+        except OSError:
+            pass
 
     def call(self, session_id, name, args, reply, ticket=''):
         self.ticket = ticket
@@ -99,6 +121,5 @@ class PanelLink(Link):
         return []
 
 
-def env(link):
-    """Biến môi trường cho khung chat: cổng, khoá của đường này và số tiến trình 3ds Max."""
-    return dict(os.environ, VGD_KHUNG=json.dumps({'port': link.port, 'key': link.key, 'pid': os.getpid()}))
+def _file():
+    return os.path.join(store.root(), FOLDER, '%d.json' % os.getpid())

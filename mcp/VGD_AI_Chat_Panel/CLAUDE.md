@@ -1,4 +1,4 @@
-# Khung VGD AI Chat trong 3ds Max, AutoCAD
+# Bong bóng VGD AI Chat dùng chung
 
 Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã của `plugins/VGD_AI_Chat`, đọc `CLAUDE.md` của plugin đó trước. File này chỉ ghi phần riêng.
 
@@ -10,22 +10,24 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 
 ## Cấu trúc
 
-- `app/khung.rb`: chương trình chính. Nói với bên mở nó qua stdin, stdout, xem đầu tệp.
-- `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang của khung chat cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
-- `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`. `app/home.rb`: đường tới phần mềm đang chứa khung và tới SketchUp. `app/panel_tools.rb`: công cụ. `app/window_dock.rb`: áp mép vùng vẽ AutoCAD, vùng nhìn 3ds Max. `app/max.md`, `app/cad.md`: hướng dẫn gửi cho model.
-- `window/Khung.cs`: cửa sổ WebView2. AutoCAD mở nó bằng lệnh `VGDCHAT`, 3ds Max mở nó từ `chat.py` của phần nối.
+- `window/Khung.cs`: cửa sổ WebView2, mỗi phiên Windows một cái. Sự kiện `VGD_AI_Chat_chung`: chương trình mở sau báo cái đang chạy ẩn hoặc hiện rồi thoát. Sự kiện `VGD_AI_Chat_tat`: bộ cài bảo nó tắt.
+- `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `PHANMEM`), xem đầu tệp.
+- `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
+- `app/apps.rb`: đường tới từng cửa sổ của ba phần mềm, chọn cửa sổ. `app/panel_tools.rb`: công cụ, vé và câu hỏi. `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`; `EveryUndo` là hoàn tác ở cả ba. `app/window_dock.rb`: chỗ đặt trên màn hình. `app/chung.md`: hướng dẫn gửi cho model.
 - `installer/CAI_DAT.BAT`, `dev/package.py`: gói cài. Ruby và WebView2 tải lúc đóng gói, kiểm SHA-256, không commit.
 
 ## Kiểm thử
 
-- Linux: `python3 dev/test_max.py`; `python3 dev/test_cad.py <Test.exe>` và `python3 dev/test_ba_ben.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con.
-- Windows: `dev/test_windows.py` đóng gói, cài rồi chạy tất cả với bản đã cài, kể cả cửa sổ thật với chuột và bàn phím (`test_max_dock.py`, `test_cua_so.py`), chỉ trên GitHub Actions (`vgd-ai-chat-panel-tests.yml`).
-- `dev/claude_gia.py` là Claude Code giả: gọi công cụ theo lời dặn viết trong tin nhắn. Ba phần mềm đều là giả; đạt không có nghĩa là chạy được trên phần mềm thật.
+- Linux: `ruby dev/test_tools.rb`; `python3 dev/test_chung.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con.
+- Windows: `dev/test_windows.py` đóng gói, cài rồi chạy tất cả với bản đã cài, kể cả cửa sổ thật với chuột và bàn phím (`test_cua_so.py`), chỉ trên GitHub Actions (`vgd-ai-chat-panel-tests.yml`).
+- `dev/claude_gia.py` là Claude Code giả: gọi công cụ theo lời dặn viết trong tin nhắn. `dev/sketchup_gia.rb` là SketchUp giả với `desk.rb` thật. Đạt không có nghĩa là chạy được trên phần mềm thật.
 
 ## Quy tắc riêng
 
 - Không chép mã chat ra đây. Cần khác thì thêm hàm chừa sẵn vào `chat.rb`, rồi thay trong `panel.rb`.
-- Người dùng bấm trong khung chat mới là cho phép. Vé (`_meta.ve_vgd`) chỉ dùng một lần, đúng y việc đã xin.
-- `VGD_KHUNG` chứa khoá của phần nối 3ds Max: đọc xong phải xoá khỏi biến môi trường, không để lọt sang chương trình của hãng, không ghi ra tệp.
-- Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD: nó tắt ngang là mất việc chưa lưu của người dùng (lý do ở `README.md`).
+- Người dùng bấm trong bong bóng mới là cho phép. Vé (`_meta.ve_vgd`) chỉ dùng một lần, đúng y việc đã xin. Câu hỏi nào cũng phải ghi phần mềm và file.
+- Có hơn một cửa sổ mà chưa chọn rõ thì từ chối, không đoán. Cửa sổ đã chọn đóng rồi thì không tự nhảy qua cửa sổ khác trong cùng lượt.
+- Khoá trong `noi_khung/` chỉ dùng cho bong bóng; model không được đọc (`gate.rb`, `guard.rb`).
+- Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD (lý do ở `README.md`).
+- Bong bóng không được giành con trỏ khi người dùng đang ở phần mềm khác.
 - `CAI_DAT.BAT` chỉ dùng chữ ASCII, xuống dòng CRLF. `Khung.cs` chỉ dùng cú pháp C# 5.

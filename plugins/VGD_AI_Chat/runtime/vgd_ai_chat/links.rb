@@ -18,13 +18,6 @@ module VGD
 
       # Phần chung: danh sách công cụ, đổi mô tả cho cả ba hãng dùng được
       class Link
-        attr_reader :session
-
-        # Phần mềm mà khung chat này đang nằm trong: không cần công tắc, và việc phải hỏi thì khung chat hỏi (Tools#linked)
-        def home?
-          false
-        end
-
         def folder
           File.join(ENV['LOCALAPPDATA'].to_s.dup.force_encoding('UTF-8').tr('\\', '/'), self.class::FOLDER)
         end
@@ -252,8 +245,10 @@ module VGD
       end
 
       FOLDERS = [Max::FOLDER, Cad::FOLDER].freeze
-      # Chỗ cài khung chat cho 3ds Max, AutoCAD (mcp/VGD_AI_Chat_Panel)
+      # Chỗ cài bong bóng chung (mcp/VGD_AI_Chat_Panel)
       PROGRAM = 'Programs/VGD_AI_Chat'.freeze
+      # Thư mục con chứa khoá của đường cho bong bóng chung, ở cả dữ liệu của khung chat lẫn của phần nối 3ds Max: bot không được đọc (gate.rb, guard.rb)
+      KEYS = 'noi_khung'.freeze
       NAMES = { 'max' => '3ds Max', 'cad' => 'AutoCAD', 'su' => 'SketchUp' }.freeze
 
       # Chỗ để vé xin phép trong _meta của tin MCP
@@ -280,12 +275,12 @@ module VGD
 
       def on
         chosen = Store.settings['noi'].to_h
-        @all.select { |link| link.home? || chosen[link.id] == true }
+        @all.select { |link| chosen[link.id] == true }
       end
 
       def value
         chosen = on
-        @all.reject(&:home?).map { |link| { 'id' => link.id, 'name' => link.label, 'on' => chosen.include?(link), 'problem' => link.problem } }
+        @all.map { |link| { 'id' => link.id, 'name' => link.label, 'on' => chosen.include?(link), 'problem' => link.problem } }
       end
 
       # Trước mỗi lượt. session: riêng cho từng cuộc trò chuyện, để bên kia biết lúc nào phải gửi lại hướng dẫn
@@ -307,7 +302,7 @@ module VGD
 
       # Một dòng gửi kèm tin nhắn, để bot biết phần mềm nào dùng được
       def line
-        states = on.reject(&:home?).map { |link| "#{link.label}: #{@ready.to_a.include?(link) && link.tools.any? ? "dùng được, công cụ #{link.sample}" : "chưa dùng được, #{link.problem || 'chưa thấy trả lời'}"}" }
+        states = on.map { |link| "#{link.label}: #{@ready.to_a.include?(link) && link.tools.any? ? "dùng được, công cụ #{link.sample}" : "chưa dùng được, #{link.problem || 'chưa thấy trả lời'}"}" }
         return if states.empty?
 
         "[Phần mềm khác trên máy: #{states.join('; ')}. Hướng dẫn của 3ds Max, AutoCAD thì tên công cụ thêm đầu max_ hoặc cad_. Bên đó tự hiện ô hỏi phép, nhắc người dùng qua đó bấm]"
@@ -318,18 +313,12 @@ module VGD
         link && [link, link.find(name)]
       end
 
-      # ticket: vé mà lần gọi trước trả về, đã được phép (Tools#at_home)
-      def call(link, tool, args, ticket = nil, &done)
+      # meta: phần gửi kèm riêng của bong bóng chung (mcp/VGD_AI_Chat_Panel)
+      def call(link, tool, args, meta = {}, &done)
         problem = link.problem
         return done.call(refused("Chưa làm gì. #{link.label} chưa dùng được: #{problem}. Nhờ người dùng làm bước đó rồi gọi lại.")) if problem
 
-        ask(link, 'tools/call', { 'name' => tool['name'], 'arguments' => link.original(args, tool['inputSchema']) }.merge(ticket ? { '_meta' => { TICKET => ticket } } : {}), &done)
-      end
-
-      # Hỏi riêng phần mềm mà khung chat đang nằm trong, ngoài các công cụ của bot
-      def ask_home(method, &done)
-        home = @all.find(&:home?)
-        ask(home, method, {}, &done) if home && home.problem.nil?
+        ask(link, 'tools/call', { 'name' => tool['name'], 'arguments' => link.original(args, tool['inputSchema']) }.merge(meta.empty? ? {} : { '_meta' => meta }), &done)
       end
 
       # Người dùng bấm Dừng, hoặc lượt đã xong: bên kia thôi chờ, ô hỏi bên đó tự đóng

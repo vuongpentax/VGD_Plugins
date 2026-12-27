@@ -23,7 +23,7 @@ Bản đang thử: 0.1.0-beta.2, thay đổi ở [RELEASE_NOTES_v0.1.0.md](RELEA
 - `VGD_AutoCAD_MCP.bundle/`: một tệp AutoLISP nạp vào mỗi bản vẽ. Dùng AutoLISP vì AutoCAD LT không nhận .NET, còn AutoCAD thì đổi bản .NET theo năm.
 - `src/`: chương trình `VGD_AutoCAD_MCP.exe` (C#). `CAI_DAT.BAT` biên dịch nó ngay trên máy người dùng bằng `csc.exe` có sẵn trong Windows, nên zip không chứa tệp `.exe` nào và không phải cài gì thêm.
 - Claude khởi động chương trình đó và nói chuyện qua stdio, không mở cổng mạng nào. Chương trình ghi việc vào `%LOCALAPPDATA%\VGD_AutoCAD_MCP\viec`, gõ một dòng vào dòng lệnh AutoCAD (ActiveX với bản đầy đủ, WM_COPYDATA với LT, cuối cùng là gõ từng chữ), rồi đọc tệp trả lời.
-- Lệnh `VGDCHAT` mở khung VGD AI Chat khi máy có cài `mcp/VGD_AI_Chat_Panel`. Khung đó chạy chương trình này kiểu `khung --cua-so=<số>` (`src/Khung.cs`): chỉ nhắm cửa sổ AutoCAD đã mở nó, việc cần phép thì khung chat hỏi thay cho ô hỏi ở đây. Chỉ khung chat đã cài gọi được kiểu này.
+- Lệnh `VGDCHAT` mở bong bóng VGD AI Chat khi máy có cài `mcp/VGD_AI_Chat_Panel`. Bong bóng chạy chương trình này kiểu `khung` (`src/Khung.cs`): báo các cửa sổ AutoCAD đang mở, mỗi việc ghi rõ cửa sổ nào, việc cần phép thì bong bóng hỏi thay cho ô hỏi ở đây. Chỉ bong bóng đã cài gọi được kiểu này.
 - Quyền, ô hỏi, sao lưu nằm ở chương trình, không nằm trong AutoCAD.
 
 ## Giới hạn

@@ -18,11 +18,11 @@ repo = here.parents[2]
 WINDOWS = os.name == 'nt'
 
 
-def command(app, installed=None):
+def command(installed=None):
     """installed: thư mục đã cài, để test đúng bản đóng gói. Không có thì chạy từ mã nguồn bằng Ruby của máy."""
     if installed:
-        return [str(Path(installed) / 'ruby/bin/rubyw.exe'), '--disable=gems', str(Path(installed) / 'app/khung.rb'), app]
-    return ['ruby', '--disable=gems', str(here.parent / 'app/khung.rb' if WINDOWS else here / 'khung_linux.rb'), app]
+        return [str(Path(installed) / 'ruby/bin/rubyw.exe'), '--disable=gems', str(Path(installed) / 'app/khung.rb')]
+    return ['ruby', '--disable=gems', str(here.parent / 'app/khung.rb' if WINDOWS else here / 'khung_linux.rb')]
 
 
 def place(installed=None):
@@ -82,6 +82,13 @@ def prepare(data):
     return folder
 
 
+def pretend_installed(data):
+    """Chạy từ mã nguồn thì chưa có bong bóng nào được cài: đặt tệp trống ở chỗ đó, để SketchUp và 3ds Max mở đường cho nó."""
+    folder = os.path.join(data, 'Programs', 'VGD_AI_Chat')
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, 'VGD_AI_Chat.exe'), 'w').close()
+
+
 def heard(data):
     """Những gì Claude Code giả đã nhận."""
     try:
@@ -92,9 +99,9 @@ def heard(data):
 
 
 class Khung(object):
-    def __init__(self, command, env, pump=None):
+    def __init__(self, command, pump=None):
         self.pump = pump or (lambda: None)
-        self.process = subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.lines, self.events, self.over = [], [], False
         threading.Thread(target=self._read, daemon=True).start()
         self.address = json.loads(self.wait(lambda: next((line[6:] for line in self.lines if line.startswith('TRANG ')), None), 30))

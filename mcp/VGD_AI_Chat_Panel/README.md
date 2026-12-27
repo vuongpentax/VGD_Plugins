@@ -1,21 +1,28 @@
-# Khung VGD AI Chat trong 3ds Max, AutoCAD
+# Bong bóng VGD AI Chat dùng chung
 
-Khung chat của VGD AI Chat, mở ngay trong 3ds Max và AutoCAD, chung một đoạn chat với khung chat trong SketchUp: đang nhắn bên này, qua bên kia nhắn tiếp, bot nhớ hết. Mỗi lúc chỉ một bên chạy.
+Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.26. Chưa chạy thử trong 3ds Max và AutoCAD thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.27. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
 
-| Phần mềm | Khung chat |
+| Phần mềm | Mở bong bóng |
 | --- | --- |
-| 3ds Max 2022 trở lên | Cửa sổ riêng, kiểu bong bóng nổi hoặc áp mép vùng nhìn, đi theo 3ds Max (menu VGD, VGD AI Chat) |
-| AutoCAD 2022 trở lên | Cửa sổ riêng, kiểu bong bóng nổi hoặc áp mép vùng vẽ như trong SketchUp (lệnh `VGDCHAT`) |
-| AutoCAD LT 2024 trở lên | Như AutoCAD |
-| AutoCAD LT 2022, 2023 | Không có, vì hai bản đó không cho chạy AutoLISP |
+| SketchUp 2022 trở lên | Nút VGD AI Chat trên thanh công cụ (cần cài plugin `plugins/VGD_AI_Chat`) |
+| 3ds Max 2022 trở lên | Menu VGD, VGD AI Chat |
+| AutoCAD 2022 trở lên, LT từ 2024 | Lệnh `VGDCHAT` |
+
+- Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
+- Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
+- Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
+- Phần mềm cần làm phải đang mở. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt.
+- Chỉ có trong khung chat riêng của SketchUp (menu VGD, VGD AI Chat, Khung chat riêng trong SketchUp): đặt comment lên model, đoạn chat riêng cho từng file, mục Kết nối cho Claude bên ngoài.
 
 ## Cách làm
 
-- `app/`: chương trình khung chat, chạy bằng Ruby đi kèm. Nó nạp đúng các tệp Ruby và trang giao diện của `plugins/VGD_AI_Chat`, chỉ thay những chỗ gắn với SketchUp. Nhờ vậy cấp độ quyền, luật xoá và lưu, model, quy tắc, kỹ năng ở ba phần mềm là một.
-- `window/`: cửa sổ (C#, WebView2) dùng cho cả hai. Không nhúng trang vào trong cửa sổ 3ds Max: trên Windows, trình duyệt kèm Qt 5.15 và 6.5 (bản của 3ds Max 2022, 2025) làm cả chương trình tắt ngang khi bấm vào ô nhắn, tức là 3ds Max tắt theo và mất cảnh chưa lưu. Cửa sổ riêng có hỏng thì 3ds Max vẫn chạy.
-- Trong phần mềm đang mở khung, khung chat tự xét quyền và hỏi: phần nối trả "vé" cho việc cần phép, khung chat xét theo tin nhắn và cấp độ quyền rồi gọi lại kèm vé (`vgd_max_mcp/ve.py`, `src/Khung.cs`). Với hai phần mềm còn lại thì bên đó tự hỏi như trước.
+- `app/`: phần chat, chạy bằng Ruby đi kèm. Nó nạp đúng các tệp Ruby và trang giao diện của `plugins/VGD_AI_Chat`, chỉ thay những chỗ gắn với SketchUp. Nhờ vậy cấp độ quyền, luật xoá và lưu, model, quy tắc, kỹ năng là một.
+- `window/`: cửa sổ (C#, WebView2), mỗi phiên Windows chỉ một. Mở lần nữa từ phần mềm khác thì ẩn hoặc hiện đúng cửa sổ đó.
+- Ba phần mềm giữ phần làm việc của mình: SketchUp qua `desk.rb` của plugin, 3ds Max qua `vgd_max_mcp/ve.py`, AutoCAD qua `VGD_AutoCAD_MCP.exe khung`. Phần mềm nhận việc trả "vé" hoặc câu hỏi cho việc cần phép; bong bóng xét theo tin nhắn và cấp độ quyền, hỏi người dùng, rồi mới trả lời lại.
+- SketchUp và 3ds Max chỉ nhận lệnh từ đúng chương trình trong `%LOCALAPPDATA%\Programs\VGD_AI_Chat`, có khoá đổi mỗi lần mở. Không nới đường nối cho Claude bên ngoài: công tắc và ô hỏi bên đó giữ nguyên.
+- Không nhúng trình duyệt vào trong 3ds Max: trên Windows, trình duyệt kèm Qt 5.15 và 6.5 làm cả chương trình tắt ngang khi bấm vào ô nhắn, mất cảnh chưa lưu.
 - Đoạn chat chung nằm trong thư mục dữ liệu của AI Chat trên máy (`shared.rb`). Không có gì gửi ra ngoài ngoài những gì khung chat trong SketchUp vẫn gửi cho hãng của model đang chọn.
 
 ## Cài, đóng gói
@@ -26,5 +33,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 
 ## Trạng thái kiểm thử
 
-- Đã test tự động: khung chat thật với phần nối thật, 3ds Max giả, cửa sổ AutoCAD giả, chuột và bàn phím thật, Claude Code giả; cài bằng `CAI_DAT.BAT`; ba khung cùng mở trên Windows của GitHub Actions.
-- Chưa xác minh: 3ds Max, AutoCAD, SketchUp thật; Claude, Gemini, ChatGPT thật trong hai khung này.
+- Đã test tự động trên Windows của GitHub Actions: cài bằng `CAI_DAT.BAT`, phần chat, cửa sổ và đường nối thật, chuột và bàn phím thật; ba phần mềm và Claude Code là giả.
+- Chưa xác minh: SketchUp, 3ds Max, AutoCAD thật; Claude, Gemini, ChatGPT thật trong bong bóng này; máy có hai màn hình khác tỉ lệ phóng to.

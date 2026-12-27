@@ -1,0 +1,241 @@
+# encoding: UTF-8
+require 'json'
+
+module VGD
+  module AiChat
+    # Đường từ bong bóng chung tới SketchUp, 3ds Max, AutoCAD đang mở trên máy này.
+    # Mỗi bên có một đường riêng cho bong bóng, khỏi bật công tắc của đường nối ngoài: SketchUp ở desk.rb, 3ds Max ở vgd_max_mcp/ve.py, AutoCAD ở src/Khung.cs.
+    # Bên đó không tự hỏi người dùng mà trả việc cần phép về đây để bong bóng hỏi.
+    module Apps
+      UNSAVED = { 'su' => 'model chưa lưu', 'max' => 'cảnh chưa lưu', 'cad' => 'bản vẽ chưa lưu' }.freeze
+
+      # picked: số món đang chọn, chỉ SketchUp báo
+      Window = Struct.new(:app, :pid, :path, :changed, :picked, :port, :key) do
+        def name
+          path.empty? ? UNSAVED[app] : File.basename(path)
+        end
+      end
+
+      # Một phần mềm có thể mở nhiều cửa sổ: chọn cửa sổ nào để làm. Lớp dùng nó phải có windows
+      module Choice
+        # Bao lâu xem lại một lần cửa sổ nào đang mở
+        FRESH = 0.5
+
+        def problem
+          'chưa mở' if windows.empty?
+        end
+
+        # Cửa sổ sẽ làm. Chỉ mở một cửa sổ thì là nó; nhiều cửa sổ mà chưa chọn, hoặc cửa sổ đã chọn vừa đóng, thì nil
+        def target
+          @chosen ||= windows.first.pid if windows.size == 1 && @chosen.nil?
+          windows.find { |window| window.pid == @chosen }
+        end
+
+        def choose(pid)
+          @chosen = pid
+          @by_name = true
+        end
+
+        # Đầu mỗi lượt: cửa sổ đã đóng, hoặc mới mở thêm cửa sổ mà bot chưa chọn rõ lần nào, thì phải chọn lại
+        def begin_turn
+          return if windows.any? { |window| window.pid == @chosen } && (@by_name || windows.size == 1)
+
+          @chosen = nil
+          @by_name = false
+        end
+
+        private
+
+        # Danh sách công cụ của đường này khác đường nối ngoài
+        def cache
+          File.join(Store.root, "chung_#{id}.json")
+        end
+
+        # Cửa sổ mà lần gọi này nhắm tới. Hỏi danh sách công cụ thì cửa sổ nào cũng được
+        def aimed(params)
+          pid = params.dig('_meta', 'cua_so')
+          pid ? windows.find { |window| window.pid == pid } : windows.first
+        end
+      end
+
+      # SketchUp, 3ds Max: mỗi cửa sổ ghi một tệp noi_khung/<số tiến trình>.json, trong đó có cổng, khoá và file đang mở
+      module ByFile
+        include Choice
+
+        def windows
+          return @windows if @read_at && Time.now - @read_at < FRESH
+
+          @read_at = Time.now
+          @windows = names.map { |name| read(name) }.compact.sort_by(&:pid)
+        end
+
+        def start(job, method, params, session)
+          window = aimed(params)
+          # Cửa sổ vừa đóng thì cổng 0 không nối được, trả lời đúng câu đó
+          job.relay = Relay.new(window ? window.port : 0, window ? window.key : '', "chung-#{session}", method, params, self.class::WORDS)
+        end
+
+        def tick(job)
+          job.relay.tick
+          job.relay.answer
+        end
+
+        def drop(job)
+          job.relay&.close
+        end
+
+        def close; end
+
+        private
+
+        def names
+          Dir.exist?(place) ? Dir.children(place).grep(/\A\d+\.json\z/) : []
+        rescue SystemCallError
+          []
+        end
+
+        def read(name)
+          pid = name.to_i
+          return unless Store.running?(pid)
+
+          data = Store.peek(File.join(place, name))
+          Window.new(id, pid, data['tep'].to_s, data['chua_luu'] == true, data['chon'].to_i, data['port'].to_i, data['key'].to_s) if data.is_a?(Hash)
+        end
+      end
+
+      class SketchUp < Links::Link
+        include ByFile
+
+        WORDS = { gone: 'Không nối được với SketchUp, có thể vừa đóng. Nhờ người dùng mở lại SketchUp rồi gọi lại.',
+                  cut: 'SketchUp ngắt giữa chừng nên chưa biết đã làm tới đâu. Gọi model_info xem lại model trước khi làm tiếp.',
+                  locked: 'SketchUp vừa mở lại. Chờ vài giây rồi gọi lại.' }.freeze
+        # Trùng tên với công cụ của khung chat. Còn lại giữ tên như trong khung chat riêng của SketchUp, để cuộc trò chuyện qua lại hai bên khỏi lẫn
+        RENAMED = { 'read_more' => 'su_read_more' }.freeze
+
+        def id; 'su'; end
+        def label; 'SketchUp'; end
+
+        def named(tool)
+          RENAMED.fetch(tool['name'], tool['name'])
+        end
+
+        private
+
+        def place
+          File.join(Store.root, Links::KEYS)
+        end
+      end
+
+      class Max < Links::Max
+        include ByFile
+
+        private
+
+        def place
+          File.join(folder, Links::KEYS)
+        end
+      end
+
+      # AutoCAD: phần nối chạy thành tiến trình con, tự tìm các cửa sổ AutoCAD đang mở
+      class Cad < Links::Cad
+        include Choice
+
+        LIST = 'vgd/cua_so'.freeze
+
+        def windows
+          @windows.to_a
+        end
+
+        def installed?
+          File.file?(program)
+        end
+
+        # list: phần nối vừa trả lời LIST
+        def windows=(list)
+          @windows = list.map { |one| Window.new(id, one['so'].to_i, one['tep'].to_s.tr('\\', '/'), false, 0) }
+        end
+
+        # Hỏi cửa sổ thì không mở phiên mới, để bot khỏi phải xem lại bản vẽ từ đầu. Phiên mở ra chỉ để hỏi thì cuộc trò chuyện đầu tiên dùng luôn
+        def start(job, method, params, session)
+          @session = session if @session == '' && method == 'tools/call'
+          super(job, method, params, method == 'tools/call' ? session : @session || '')
+        end
+
+        def launch(file)
+          WinProcess.new(%(cmd.exe /d /s /c ""#{program.tr('/', '\\')}" khung > "#{file.tr('/', '\\')}" 2> nul"), Store.run_dir, true)
+        end
+      end
+    end
+
+    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng
+    class AppLinks < Links
+      ASK_CAD = 2
+
+      def initialize
+        super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new])
+        @asked_at = Time.at(0)
+      end
+
+      def on
+        @all
+      end
+
+      # Trang không có gì để bật, tắt; đang mở file nào thì khung chat tự ghi vào tin (panel.rb)
+      def value
+        []
+      end
+
+      def line; end
+
+      def begin_turn(session)
+        @all.each(&:begin_turn)
+        super
+      end
+
+      def windows
+        @all.flat_map(&:windows)
+      end
+
+      def of(id)
+        @all.find { |link| link.id == id }
+      end
+
+      # AutoCAD không tự báo được nên phải hỏi. Hai phần mềm kia thì đọc tệp
+      def look
+        cad = of('cad')
+        return if Time.now - @asked_at < ASK_CAD || !cad.installed? || @jobs.any? { |job| job.link.equal?(cad) }
+
+        @asked_at = Time.now
+        ask(cad, Apps::Cad::LIST, {}) { |result| cad.windows = result['cua_so'].to_a if result['cua_so'] }
+      end
+
+      # meta['cua_so']: làm ở cửa sổ nào
+      def call(link, tool, args, meta, &done)
+        super
+      end
+
+      # Việc riêng của bong bóng, không phải công cụ của bot
+      def order(window, method, params, &done)
+        ask(of(window.app), method, params.merge('_meta' => { 'cua_so' => window.pid }), &done)
+      end
+
+      # Lý do chưa biết làm ở cửa sổ nào
+      def unclear(link)
+        return "Chưa làm gì. #{link.label} chưa mở. Nhờ người dùng mở #{link.label} có file cần làm rồi nhắn lại." if link.windows.empty?
+
+        "Chưa làm gì. #{list(link.windows, nil)}\nGọi windows với chon là đúng file người dùng nói tới. Chưa rõ file nào thì hỏi họ, đừng đoán."
+      end
+
+      # front: cửa sổ người dùng vừa dùng
+      def list(windows, front)
+        return 'Chưa mở phần mềm nào trong ba phần mềm.' if windows.empty?
+
+        lines = windows.map do |w|
+          marks = [('có sửa đổi chưa lưu' if w.changed), ('đang chọn để làm' if of(w.app).target&.pid == w.pid), ('người dùng vừa dùng' if front && front.pid == w.pid)].compact
+          "- #{of(w.app).label}, cửa sổ #{w.pid}: #{w.name}#{" (#{marks.join(', ')})" unless marks.empty?}#{" #{w.path}" if w.path.include?('/')}"
+        end
+        "Đang mở #{lines.size} cửa sổ:\n#{lines.join("\n")}"
+      end
+    end
+  end
+end

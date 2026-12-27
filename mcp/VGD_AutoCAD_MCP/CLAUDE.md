@@ -12,7 +12,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Luật chung của c
 ## Cấu trúc
 
 - `VGD_AutoCAD_MCP.bundle/Contents/vgd_mcp.lsp`: nhận việc, bước hoàn tác, hàm đọc và vẽ, lệnh `VGDMCP`.
-- `src/`: `Program.cs` (không tham số là bảng, `mcp` là chạy cho Claude, `khung` là chạy cho khung VGD AI Chat), `Server.cs` (MCP), `Session.cs` (quyền, chọn cửa sổ), `Khung.cs` (phiên của khung VGD AI Chat: trả vé thay cho ô hỏi), `Tools.cs` (công cụ), `Risk.cs` (lọc AutoLISP), `Lisp.cs` (đọc, viết AutoLISP), `Acad.cs` (gửi việc vào AutoCAD), `Shot.cs`, `Ui.cs` (bảng, ô hỏi), `Join.cs` (nối Claude Code, gói `.mcpb`), `Store.cs`, `huong_dan.md` (gửi cho Claude).
+- `src/`: `Program.cs` (không tham số là bảng, `mcp` là chạy cho Claude, `khung` là chạy cho bong bóng VGD AI Chat), `Server.cs` (MCP), `Session.cs` (quyền, chọn cửa sổ), `Khung.cs` (phiên của bong bóng VGD AI Chat: trả vé thay cho ô hỏi), `Tools.cs` (công cụ), `Risk.cs` (lọc AutoLISP), `Lisp.cs` (đọc, viết AutoLISP), `Acad.cs` (gửi việc vào AutoCAD), `Shot.cs`, `Ui.cs` (bảng, ô hỏi), `Join.cs` (nối Claude Code, gói `.mcpb`), `Store.cs`, `huong_dan.md` (gửi cho Claude).
 - `CAI_DAT.BAT`: biên dịch, chép vào thư mục người dùng.
 
 ## Kiểm thử

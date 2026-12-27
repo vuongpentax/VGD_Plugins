@@ -12,18 +12,17 @@ namespace VGD.AutoCad
 {
     static class Program
     {
-        // Không tham số: mở bảng điều khiển. mcp: Claude khởi động để nối. khung --cua-so=<số tiến trình AutoCAD>: khung VGD AI Chat khởi động. --chuong-trinh=<tên>: tên chương trình thay cho acad, chỉ dùng khi test
+        // Không tham số: mở bảng điều khiển. mcp: Claude khởi động để nối. khung: bong bóng VGD AI Chat khởi động. --chuong-trinh=<tên>: tên chương trình thay cho acad, chỉ dùng khi test
         [STAThread]
         static int Main(string[] args)
         {
             try { Native.SetProcessDPIAware(); } catch (EntryPointNotFoundException) { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            if (args.Length == 2 && args[0] == "khung")
+            if (args.Length == 1 && args[0] == "khung")
             {
-                int process;
-                if (!int.TryParse(args[1].Replace("--cua-so=", ""), out process) || !PanelSession.Called()) return 1;
-                new Server(Console.OpenStandardInput(), Console.OpenStandardOutput(), new PanelSession(new RealAcad(process), process)).Run();
+                if (!PanelSession.Called()) return 1;
+                new Server(Console.OpenStandardInput(), Console.OpenStandardOutput(), new PanelSession(new RealAcad())).Run();
                 return 0;
             }
             if (args.Length == 0 || args[0] != "mcp")

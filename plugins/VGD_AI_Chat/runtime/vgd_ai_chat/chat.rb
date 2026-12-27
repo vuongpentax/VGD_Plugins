@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module AiChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Shared, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Desk, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -688,7 +688,7 @@ module VGD
         # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
         # Ô "Được lưu file đang mở" cũng không áp cho tin có chữ nói
         @gate = Gate.new(mode: mode, folder: work_folder, model: @work.model, text: spoken ? '' : text, save_open: -> { !spoken && Store.settings['save_open'] == true }) do |action, file|
-          log_work('note', action == :save ? "Lưu #{file}, vì ô \"Được lưu file đang mở\" đang bật." : "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi.")
+          log_work('note', self.class.consent_line(action, file))
         end
         RubyRunner.reset
         run_turn(@message)
@@ -711,6 +711,11 @@ module VGD
       end
 
       ON_REQUEST = { delete: 'Xoá', rename: 'Đổi tên', overwrite: 'Lưu đè' }.freeze
+
+      # Ghi vào đoạn chat khi làm một việc cứng mà không hỏi, để người dùng biết vì sao
+      def self.consent_line(action, file)
+        action == :save ? "Lưu #{file}, vì ô \"Được lưu file đang mở\" đang bật." : "#{ON_REQUEST[action]} #{file} theo tin nhắn vừa gửi."
+      end
 
       def run_turn(prompt)
         folder = work_folder(@work)
@@ -810,15 +815,8 @@ module VGD
         path.empty? ? '' : "đang mở để sửa nhóm #{Pins.names(path).join(' > ')} (id #{path.map(&:persistent_id).join('.')}), "
       end
 
-      # Người dùng làm gì với model từ lúc bot trả lời xong: tự sửa tay, hay lùi phần bot vừa làm
       def since_last_turn
-        case @work.undo.outcome
-        when :gone then 'Người dùng đã hoàn tác hết phần bot sửa ở lượt trước'
-        when :part then 'Người dùng đã hoàn tác một phần những gì bot sửa ở lượt trước, xem lại model trước khi làm tiếp'
-        else
-          changes = @work.seen && Changes.between(@work.seen, Changes.snapshot(@work.model))
-          "Người dùng vừa tự sửa: #{changes}" if changes
-        end
+        Changes.since(@work.undo, @work.seen, @work.model)
       end
 
       def mode_line
@@ -1300,11 +1298,12 @@ module VGD
       # ---- hỏi cho phép
 
       # kinds: các loại việc cần phép (risk.rb), files: tên file nếu biết, detail: nội dung đầy đủ
-      def ask(kinds, files, detail, &done)
-        return done.call(true, true) if (kinds - @allowed).empty?
+      # place: làm ở phần mềm, cửa sổ nào, chỉ bong bóng chung dùng. Phép cho hết lượt chỉ tính trong đúng cửa sổ đó
+      def ask(kinds, files, detail, place = nil, &done)
+        return done.call(true, true) if (tagged(kinds, place) - @allowed).empty?
 
         @question_id += 1
-        @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
+        @questions[@question_id] = { kinds: kinds, files: files, detail: detail, place: place, done: done }
         show unless @dialog&.visible?
         # Không tự bung khung ra che chỗ đang vẽ: dải mỏng hoặc bong bóng nhấp nháy, và nhắc thêm ở thanh trạng thái
         Sketchup.status_text = "VGD AI Chat đang chờ anh/chị cho phép. Bấm #{@dock.value['side'] == 'bubble' ? 'bong bóng chat' : 'dải mỏng ở mép cửa sổ'} để xem." if @dock.folded?
@@ -1323,7 +1322,7 @@ module VGD
 
       def push_question(id, question)
         kinds = question[:kinds]
-        push('type' => 'question', 'id' => id, 'title' => "Cho phép #{kinds.join(', ')}?", 'files' => question[:files],
+        push('type' => 'question', 'id' => id, 'title' => "Cho phép #{kinds.join(', ')}?", 'place' => question[:place], 'files' => question[:files],
              'detail' => question[:detail], 'permanent' => (kinds & Risk::PERMANENT).any?, 'again' => (kinds - Risk::REPEATABLE).empty?, 'comment' => (kinds & [Risk::COMMENT, Risk::RULE]).any?, 'rule' => kinds.include?(Risk::RULE))
       end
 
@@ -1332,9 +1331,13 @@ module VGD
         question = @questions.delete(id)
         return unless question
 
-        @allowed |= question[:kinds] & Risk::REPEATABLE if allowed && again
+        @allowed |= tagged(question[:kinds] & Risk::REPEATABLE, question[:place]) if allowed && again
         waiting
         question[:done].call(allowed)
+      end
+
+      def tagged(kinds, place)
+        kinds.map { |kind| [place, kind] }
       end
     end
   end

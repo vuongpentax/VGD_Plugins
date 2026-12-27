@@ -5,20 +5,21 @@ require 'securerandom'
 
 module VGD
   module AiChat
-    # Đoạn chat dùng chung cho khung chat trong SketchUp, 3ds Max và AutoCAD trên cùng máy.
-    # Ba khung không nói chuyện trực tiếp với nhau, chỉ qua mấy tệp trong thư mục dữ liệu:
+    # Đoạn chat dùng chung cho khung chat riêng trong SketchUp và bong bóng chung của cả ba phần mềm (mcp/VGD_AI_Chat_Panel).
+    # Hai khung không nói chuyện trực tiếp với nhau, chỉ qua mấy tệp trong thư mục dữ liệu:
     #   doan_chung.json      đoạn chat vừa nhắn gần nhất, ở phần mềm nào
     #   dang_chay/<pid>.json khung đang trả lời. Mỗi lúc một bên chạy, để hai bot không sửa đè lên nhau
     #   dang_chay/<pid>.dung bên khác nhờ dừng
     # Hai cửa sổ SketchUp với nhau thì vẫn như trước, không bên nào chờ bên nào.
     module Shared
-      APPS = { 'su' => 'SketchUp', 'max' => '3ds Max', 'cad' => 'AutoCAD' }.freeze
+      # max, cad: khung riêng của 3ds Max, AutoCAD ở các bản trước, còn trong đoạn chat cũ
+      APPS = { 'su' => 'SketchUp', 'max' => '3ds Max', 'cad' => 'AutoCAD', 'chung' => 'bong bóng chung' }.freeze
       # Khung đang trả lời báo là còn sống sau mỗi BEAT giây. Im quá STALE giây thì coi như đã hỏng, phòng khi số tiến trình bị dùng lại
       BEAT = 5
       STALE = 900
 
       class << self
-        # Khung này nằm trong phần mềm nào: su, max hoặc cad
+        # Khung này là khung nào: su hoặc chung
         attr_writer :app
 
         def app

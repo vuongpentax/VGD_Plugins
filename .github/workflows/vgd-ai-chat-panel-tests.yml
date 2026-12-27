@@ -1,5 +1,5 @@
-# Test khung VGD AI Chat trong 3ds Max, AutoCAD: đóng gói, cài, và chạy với phần mềm giả. Chưa thay thế kiểm tra trong 3ds Max và AutoCAD thật.
-name: Test khung AI Chat 3ds Max, AutoCAD
+# Test bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD: đóng gói, cài, và chạy với phần mềm giả. Chưa thay thế kiểm tra trong 3ds Max và AutoCAD thật.
+name: Test bong bóng AI Chat chung
 
 on:
   push:
@@ -24,7 +24,7 @@ env:
 
 jobs:
   goi-cai:
-    name: Gói cài, ba khung cùng mở
+    name: Gói cài, bong bóng với ba phần mềm
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,5 +63,7 @@ jobs:
         with:
           ruby-version: '3.2'
       - run: python -m pip install "${{ matrix.qt }}"
-      - name: Khung chat
-        run: python mcp/VGD_AI_Chat_Panel/dev/test_max.py
+      - name: Bong bóng
+        run: python mcp/VGD_AI_Chat_Panel/dev/test_chung.py
+      - name: Công cụ
+        run: ruby mcp/VGD_AI_Chat_Panel/dev/test_tools.rb

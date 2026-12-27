@@ -35,7 +35,7 @@ def main():
     with open(notes, 'a', encoding='utf-8') as f:
         guide = open(args[args.index('--append-system-prompt-file') + 1], encoding='utf-8').read()
         f.write(json.dumps({'text': text, 'session': session, 'resumed': '--resume' in args, 'cwd': os.getcwd(), 'mode': args[args.index('--permission-mode') + 1],
-                            'guide': guide[:200], 'tools': args[args.index('--allowedTools') + 1], 'env': 'VGD_KHUNG' in os.environ}, ensure_ascii=False) + '\n')
+                            'guide': guide, 'tools': args[args.index('--allowedTools') + 1]}, ensure_ascii=False) + '\n')
     with open(args[args.index('--mcp-config') + 1], encoding='utf-8') as f:
         server = json.load(f)['mcpServers']['sketchup']
     out({'type': 'system', 'subtype': 'init', 'session_id': session})

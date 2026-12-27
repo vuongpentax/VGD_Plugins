@@ -24,6 +24,7 @@ def start():
     app.aboutToQuit.connect(link.shutdown)
     app.aboutToQuit.connect(_state['chat'].shutdown)
     link.look()
+    _state['chat'].start()
     # Lần đầu sau khi cài thì mở bảng cho người dùng thấy
     if not store.settings().get('seen'):
         store.save({'seen': True})
@@ -44,7 +45,7 @@ def toggle():
 
 
 def toggle_chat():
-    """Lệnh menu: bật, tắt khung VGD AI Chat của 3ds Max này."""
+    """Lệnh menu: bật, tắt bong bóng VGD AI Chat."""
     start()
     _state['chat'].toggle()
 

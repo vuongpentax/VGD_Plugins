@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# Kiểm tra vé xin phép: khung chat nằm trong 3ds Max, AutoCAD tự xét cấp độ quyền và luật cứng (gate.rb linked, tools.rb at_home).
+# Kiểm tra vé xin phép của 3ds Max, AutoCAD: bong bóng chung xét cấp độ quyền và luật cứng (gate.rb linked). Phần gọi công cụ: mcp/VGD_AI_Chat_Panel/dev/test_tools.rb.
 #   ruby dev/test_tickets.rb        (chạy từ plugins/VGD_AI_Chat, ngoài SketchUp vì dùng SketchUp giả)
 require 'json'
 require 'socket'
@@ -45,7 +45,6 @@ module AiChatTicketTest
       levels
       files
       asked_for
-      calls
       @fails
     ensure
       FileUtils.rm_rf(ENV['LOCALAPPDATA'])
@@ -81,64 +80,6 @@ module AiChatTicketTest
       check 'bật ô "Được lưu file đang mở": lưu đúng chỗ cũ khỏi hỏi, việc khác vẫn hỏi', asks('acceptEdits', ['luu'], { 'ghi_de' => [@open] }, save_open: true).nil? && @noted == [[:save, 'canh.max']] &&
                                                                                     asks('acceptEdits', ['luu'], { 'ghi_de' => [@old] }, save_open: true) == [R::OVERWRITE] && asks('acceptEdits', %w[ghi luu], { 'ghi_de' => [@open] }, save_open: true) == [R::OVERWRITE]
       check 'không tắt được luật cứng với thư mục dự án', asks('bypassPermissions', ['xoa'], { 'xoa' => [@folder] }, "xoá thư mục #{@folder}") == [R::DELETE]
-    end
-
-    # Phần nối giả: lần đầu trả vé, gọi lại đúng vé thì làm
-    class Home < C::Links::Link
-      attr_accessor :ids, :ghi, :calls, :late
-
-      def id; 'max'; end
-      def label; '3ds Max'; end
-      def home?; true; end
-      def problem; end
-      def free?; end
-      def close; end
-      def drop(_job); end
-      def tools; [{ 'name' => 'run', 'description' => 'x', 'inputSchema' => { 'type' => 'object', 'properties' => { 'code' => { 'type' => 'string' } } } }]; end
-
-      def start(job, method, params, _session)
-        (@calls ||= []) << params
-        given = params.dig('_meta', C::Links::TICKET)
-        job.id = if method == 'tools/list' then { 'tools' => tools }
-                 elsif given || ids.empty?
-                   ghi.to_a.each { |f| File.write(f, 'moi') } if given
-                   { 'content' => [{ 'type' => 'text', 'text' => "xong #{given}" }], 'isError' => false }
-                 else
-                   { 'content' => [], 'isError' => false, '_meta' => { C::Links::TICKET => { 've' => 'v7', 'viec' => ids, 'xoa' => [], 'ghi_de' => ghi.to_a, 'ro' => true, 'tep' => '', 'chi_tiet' => 'lệnh' } } }
-                 end
-      end
-
-      def tick(job); job.id; end
-    end
-
-    def calls
-      link = Home.new
-      asked = []
-      allow = true
-      tools = C::Tools.new { |kinds, files, detail, &done| (asked << [kinds, files, detail]) && done.call(allow) }
-      links = C::Links.new([link])
-      links.begin_turn('x')
-      tools.links = links
-      changed = []
-      tools.changed_there = ->(l, name, _) { changed << [l.id, name] }
-      call = lambda do |mode, ids, ghi = nil|
-        link.ids, link.ghi, link.calls = ids, ghi, []
-        asked.clear
-        tools.gate = @gate = mode if mode
-        answer = nil
-        tools.call('max_run', 'code' => 'x') { |result| answer = result }
-        [answer['content'].first.to_h['text'], answer['isError']]
-      end
-      check 'công cụ ở nhà không cần công tắc, không hiện trong mục Kết nối', links.offered.map { |t| t['name'] } == ['max_run'] && links.value.empty? && links.line.nil?
-      check 'chỉ xem thì trả lời luôn, không hỏi', call[gate('default'), []] == ['xong ', false] && asked.empty? && changed.empty?
-      check 'Accept edits: tự gọi lại kèm vé, không hỏi', call[gate('acceptEdits'), ['ve']] == ['xong v7', false] && asked.empty? && link.calls.size == 2 && changed == [%w[max run]]
-      check 'Manual: hỏi trong khung chat rồi mới làm', call[gate('default'), ['ve']] == ['xong v7', false] && asked == [[[DRAW], [], 'lệnh']]
-      allow = false
-      check 'không cho thì không gọi lại', call[gate('default'), ['ve']][1] == true && link.calls.size == 1
-      check 'Plan: từ chối, không hỏi', call[gate('plan'), ['ve']][0].include?('Plan') && asked.empty? && link.calls.size == 1
-      call[gate('acceptEdits'), ['luu'], [@new]]
-      check 'file bot vừa tạo thì ghi tiếp khỏi hỏi', call[nil, ['luu'], [@new]] == ['xong v7', false] && asked.empty?
-      check 'sang tin nhắn khác thì hỏi lại', call[gate('acceptEdits'), ['luu'], [@new]][1] == true && asked.first[0] == [R::OVERWRITE]
     end
   end
 end

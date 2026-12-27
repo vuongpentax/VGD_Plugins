@@ -2,6 +2,16 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Một bong bóng cho cả ba phần mềm (beta.27):
+
+- Chỉ còn một bong bóng, nổi trên mọi cửa sổ Windows, thay cho ba cái riêng. Đang mở phần mềm nào cũng nhắn được, bot tự làm ở SketchUp, 3ds Max, AutoCAD, khỏi chuyển cửa sổ và khỏi bật công tắc.
+- Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file. Trên đầu khung có ba ô: phần mềm nào đang mở file nào, đang làm ở đâu.
+- Mở nhiều file cùng phần mềm mà nhắn chưa rõ thì bot hỏi lại, không tự chọn.
+- Hoàn tác cả lượt lùi phần bot làm ở cả ba phần mềm.
+- Nút VGD AI Chat trong SketchUp mở bong bóng này. Khung chat cũ vẫn còn ở menu, mục Khung chat riêng trong SketchUp: cần tới nó khi đặt comment lên model, muốn đoạn chat riêng cho từng file, hay nối Claude bên ngoài. Chưa cài bong bóng thì nút vẫn mở khung cũ.
+- Không đổi: năm cấp độ quyền, luật xoá, ghi đè, lưu, đường nối cho Claude bên ngoài.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp, 3ds Max, AutoCAD.
+
 Bong bóng nổi (beta.26):
 
 - Khung chat có kiểu mới: một nút tròn nổi trên vùng vẽ. Bấm thì khung chat bung ra cạnh nó, bấm nữa thì thu lại. Nắm nút tròn kéo đi đâu trong vùng vẽ cũng được, lần sau mở vẫn ở chỗ đó.

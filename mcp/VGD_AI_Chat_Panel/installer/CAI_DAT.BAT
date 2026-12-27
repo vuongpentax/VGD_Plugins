@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-title Cai dat khung VGD AI Chat cho 3ds Max, AutoCAD
+title Cai dat bong bong VGD AI Chat cho SketchUp, 3ds Max, AutoCAD
 rem Chep khung chat, Ruby kem theo va hai phan noi vao thu muc cua nguoi dung. Khong can quyen quan tri, khong tai gi ve.
 rem Cua so khung chat duoc bien dich ngay tren may nay bang csc.exe co san trong Windows.
 rem CAI_DAT.BAT /im: khong dung lai cho bam phim (dung khi test).
@@ -21,6 +21,9 @@ set "MAX=%APPDATA%\Autodesk\ApplicationPlugins\VGD_3dsMax_MCP"
 rem Bo dau "tai tu mang" cua Windows, khong thi .NET khong chiu nap tep dll
 set "NGUON=%~dp0."
 powershell -NoProfile -NonInteractive -Command "Get-ChildItem -LiteralPath $env:NGUON -Recurse -File | Unblock-File" >nul 2>&1
+
+rem Bong bong dang chay thi bao no tu tat, vi dang chay thi khong thay tep duoc
+powershell -NoProfile -NonInteractive -Command "try { [Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set(); Start-Sleep 5 } catch { }" >nul 2>&1
 
 echo Dang chep khung chat...
 if not exist "%DICH%" mkdir "%DICH%"
@@ -52,10 +55,10 @@ call "autocad\CAI_DAT.BAT" /im
 if errorlevel 1 goto hong
 
 echo.
-echo DA CAI XONG khung VGD AI Chat cho 3ds Max va AutoCAD.
-echo 1. Dong 3ds Max, AutoCAD neu dang mo, roi mo lai.
-echo 2. Trong 3ds Max: menu VGD, chon VGD AI Chat.
-echo 3. Trong AutoCAD: go lenh VGDCHAT. AutoCAD hoi ve tep vgd_mcp.lsp thi chon Always Load.
+echo DA CAI XONG bong bong VGD AI Chat, dung chung cho SketchUp, 3ds Max va AutoCAD.
+echo 1. Dong SketchUp, 3ds Max, AutoCAD neu dang mo, roi mo lai.
+echo 2. Mo bong bong tu phan mem nao cung duoc: SketchUp bam nut VGD AI Chat, 3ds Max vao menu VGD, AutoCAD go VGDCHAT.
+echo 3. AutoCAD hoi ve tep vgd_mcp.lsp thi chon Always Load.
 if /i "%~1"=="/im" exit /b 0
 echo.
 pause
@@ -71,7 +74,7 @@ goto hong
 echo CHUA CAI: khong tao duoc cua so khung chat. Chup man hinh nay gui lai.
 goto hong
 :dang_mo
-echo CHUA CAI XONG: khung chat dang mo nen khong thay tep duoc. Dong 3ds Max va AutoCAD roi chay lai.
+echo CHUA CAI XONG: khung chat dang mo nen khong thay tep duoc. Dong SketchUp, 3ds Max, AutoCAD, cho nua phut roi chay lai.
 goto hong
 :khong_ghi
 echo CHUA CAI: khong ghi duoc vao thu muc cua ban.

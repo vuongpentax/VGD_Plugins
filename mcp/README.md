@@ -6,7 +6,7 @@ Mỗi thư mục là một phần nối riêng, cho Claude (Claude Code, app Cla
 | --- | --- | --- |
 | [VGD_3dsMax_MCP](VGD_3dsMax_MCP/README.md) | 3ds Max | 2022 trở lên |
 | [VGD_AutoCAD_MCP](VGD_AutoCAD_MCP/README.md) | AutoCAD | 2022 trở lên; AutoCAD LT từ 2024 |
-| [VGD_AI_Chat_Panel](VGD_AI_Chat_Panel/README.md) | Khung VGD AI Chat mở trong 3ds Max, AutoCAD, dùng hai phần nối trên | Như trên |
+| [VGD_AI_Chat_Panel](VGD_AI_Chat_Panel/README.md) | Bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD, dùng hai phần nối trên | Như trên |
 
 Luật chung của đường nối cho Claude bên ngoài, giữ giống đường nối ngoài của VGD AI Chat:
 

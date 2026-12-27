@@ -44,7 +44,13 @@
   .user { width:fit-content; max-width:85%; margin-left:auto; padding:9px 14px; background:var(--vgd-tint); border-radius:16px; white-space:pre-wrap; }
   .error { padding:10px 14px; border:1px solid var(--vgd-danger); border-radius:12px; color:var(--vgd-danger); white-space:pre-wrap; font-size:13px; }
   .from { width:fit-content; margin:0 0 3px auto; font-size:11.5px; color:var(--vgd-muted); }
-  body:not([data-app=su]) .su, body[data-app=su] .away { display:none !important; }
+  body:not([data-app=su]) .su { display:none !important; }
+  /* Bong bóng chung: mỗi phần mềm một ô, ô đang làm hoặc vừa dùng thì nổi lên */
+  #programs { display:flex; gap:4px; padding:0 8px 6px; } #programs > div { flex:1 1 0; min-width:0; padding:4px 8px 5px; border:1px solid var(--vgd-border); border-radius:9px; font-size:11.5px; line-height:1.35; }
+  #programs b, #programs span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #programs b { font-weight:600; } #programs span { color:var(--vgd-muted); }
+  #programs .used, #programs .work { border-color:var(--vgd-accent); background:var(--vgd-tint); } #programs .used span, #programs .work span { color:var(--vgd-text); } #programs .shut b { color:var(--vgd-muted); }
+  #programs .work b::before { content:""; display:inline-block; width:7px; height:7px; margin-right:5px; border-radius:50%; background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { #programs .work b::before { animation:none; } }
+  .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
   .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
   .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
   .assistant .table { overflow-x:auto; margin:0 0 10px; } .assistant table { border-collapse:collapse; font-size:13px; }
@@ -151,7 +157,7 @@
   <button class="item" id="rules-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2"/></svg><span>Quy tắc</span></button>
   <button class="item" id="standards-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17L17 4l3 3L7 20H4zM13 8l3 3M8.5 12.5l2 2"/></svg>Quy chuẩn</button>
   <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
-  <button class="item" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Kết nối</button>
+  <button class="item su" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Kết nối</button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
   <div class="drawer-title" id="old-title">Đoạn chat cũ của file này</div>
@@ -165,6 +171,7 @@
   <button class="icon" id="new" aria-label="Chat mới" title="Chat mới (đoạn này được cất lại)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg></button>
   <button class="icon" id="fold" aria-label="Thu gọn khung chat" title="Thu gọn thành dải mỏng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l7 7-7 7M18 5v14"/></svg></button>
 </header>
+<div id="programs" role="status" aria-label="Phần mềm đang mở" hidden></div>
 <section id="pins" class="su" aria-label="Comment trên model" hidden>
   <div id="pin-draft" hidden><strong></strong><div class="talk"><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea><button class="icon mic" type="button" data-for="pin-text"></button></div>
     <div class="row"><button class="main" id="pin-save">Lưu comment</button><button id="pin-cancel">Bỏ</button></div></div>
@@ -203,11 +210,10 @@
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
   <section id="outside" hidden>
-    <strong class="su">3ds Max và AutoCAD</strong><strong class="away">Phần mềm khác trên máy này</strong>
-    <p class="away">Cho bot trong khung chat này xem và làm luôn trong phần mềm kia. Bên đó tự hiện ô hỏi phép; xoá, lưu, ghi file thì lần nào cũng hỏi.</p>
-    <p class="su">Cho bot trong khung chat này xem, vẽ, sửa luôn trong hai phần mềm đó trên cùng máy, dùng được với cả ba hãng. Cần cài VGD 3dsMax MCP, VGD AutoCAD MCP trước. Ô hỏi phép hiện ở phần mềm đó; xoá, lưu, ghi file thì lần nào cũng hỏi.</p>
+    <strong>3ds Max và AutoCAD</strong>
+    <p>Cho bot trong khung chat này xem, vẽ, sửa luôn trong hai phần mềm đó trên cùng máy, dùng được với cả ba hãng. Cần cài VGD 3dsMax MCP, VGD AutoCAD MCP trước. Ô hỏi phép hiện ở phần mềm đó; xoá, lưu, ghi file thì lần nào cũng hỏi.</p>
     <div id="links"></div>
-    <div class="su">
+    <div>
     <strong>Claude bên ngoài</strong>
     <p>Cho Claude Code và app Claude trên máy này xem, dựng, sửa model trong SketchUp, khỏi qua khung chat. Chỉ trong máy này, không mở ra mạng. Xoá file, lưu đè, comment người khác viết thì vẫn hỏi ở đây.</p>
     <label><input type="checkbox" class="vgd-switch-input" id="outside-on"><span>Cho Claude bên ngoài kết nối</span></label>
@@ -221,7 +227,7 @@
     </div>
     <p id="outside-said" role="status" hidden></p>
     </div>
-    <div class="row"><button id="outside-undo" class="su" hidden>Hoàn tác phần vừa làm</button><button id="outside-close">Đóng</button></div>
+    <div class="row"><button id="outside-undo" hidden>Hoàn tác phần vừa làm</button><button id="outside-close">Đóng</button></div>
   </section>
   <section id="welcome" hidden><h1>Hôm nay làm gì với model này?</h1><p>Nhắn việc cần làm, hoặc bấm một gợi ý rồi sửa lại.</p><div id="ideas"></div></section>
   <div id="messages" class="vgd-selectable"></div>
@@ -436,7 +442,8 @@ const WAITING = 'Đang chờ anh/chị cho phép';
 function questionCard(e, buttons, answer) {
   const el = document.createElement('div');
   el.className = 'question';
-  el.innerHTML = `<strong>${e.rule ? 'Lưu quy tắc này cho mọi model?' : escapeHtml(e.title)}</strong>` +
+  if (e.place) el.dataset.app = e.place.app;
+  el.innerHTML = (e.place ? `<span class="where">Trong <b>${escapeHtml(e.place.app)}</b>: ${escapeHtml(e.place.file)}</span>` : '') + `<strong>${e.rule ? 'Lưu quy tắc này cho mọi model?' : escapeHtml(e.title)}</strong>` +
     (e.where ? `<p>Trong model: ${escapeHtml(e.where)}</p>` : '') +
     (e.files.length ? `<p>File: ${escapeHtml(e.files.join(', '))}</p>` : '') +
     (e.permanent ? '<p>Ctrl+Z không lấy lại được việc này.</p>' : '') +
@@ -740,14 +747,16 @@ function openDrawer(open) {
 const drawerShown = () => $('drawer-open').getAttribute('aria-expanded') === 'true';
 
 const APPS = {
-  su: { name: 'SketchUp', what: 'model', ideas: ['Vẽ tủ 1200 x 600 x 2200, chia 3 đợt', 'Đo và kiểm mấy khối đang chọn', 'Làm theo comment trên model'] },
-  max: { name: '3ds Max', what: 'cảnh', ideas: ['Cảnh này có những gì?', 'Dựng tủ 1200 x 600 x 2200, chia 3 đợt', 'Đặt lại tên mấy món đang chọn'] },
-  cad: { name: 'AutoCAD', what: 'bản vẽ', ideas: ['Bản vẽ này có những gì?', 'Vẽ mặt bằng phòng 4000 x 5000, tường 200', 'Ghi kích thước mấy hình đang chọn'] }
+  su: { name: 'SketchUp', title: 'Hôm nay làm gì với model này?', ideas: ['Vẽ tủ 1200 x 600 x 2200, chia 3 đợt', 'Đo và kiểm mấy khối đang chọn', 'Làm theo comment trên model'] },
+  chung: { name: 'bong bóng chung', title: 'Hôm nay làm gì?', ideas: ['Lấy tủ bếp bên SketchUp dựng qua 3ds Max', 'Vẽ mặt bằng phòng này từ SketchUp qua AutoCAD', 'Các file đang mở có những gì?'] },
+  // Khung riêng của các bản trước, còn trong đoạn chat cũ
+  max: { name: '3ds Max' }, cad: { name: 'AutoCAD' }
 };
 function showApp(id) {
   app = id;
   document.body.dataset.app = id;
-  $('welcome').querySelector('h1').textContent = `Hôm nay làm gì với ${APPS[id].what} này?`;
+  if (id !== 'chung') $('programs').hidden = true;
+  $('welcome').querySelector('h1').textContent = APPS[id].title;
   $('ideas').textContent = '';
   APPS[id].ideas.forEach(text => {
     const b = document.createElement('button');
@@ -758,8 +767,24 @@ function showApp(id) {
 }
 showApp('su');
 
+// Bong bóng chung không gắn với file nào, các file đang mở nằm ở hàng #programs
 function showFile(e) {
-  $('file').textContent = e.file;
+  $('file').textContent = app === 'chung' ? 'VGD AI Chat' : e.file;
+  $('folder').textContent = 'Thư mục: ' + e.folder;
+}
+
+// state: lam (bot đang làm), dung (người dùng vừa dùng), mo, dong
+function showPrograms(e) {
+  $('programs').hidden = false;
+  $('programs').textContent = '';
+  e.list.forEach(p => {
+    const box = document.createElement('div'), name = document.createElement('b'), file = document.createElement('span');
+    box.className = { lam: 'work', dung: 'used', mo: '', dong: 'shut' }[p.state];
+    name.textContent = p.name;
+    file.textContent = p.state === 'dong' ? 'chưa mở' : p.file ? p.file + (p.count > 1 ? ` (+${p.count - 1})` : '') : `${p.count} cửa sổ`;
+    box.title = [p.path || p.file, { lam: 'Bot đang làm ở đây', dung: 'Cửa sổ vừa dùng' }[p.state]].filter(Boolean).join('. ') || p.name;
+    box.append(name, file); $('programs').appendChild(box);
+  });
   $('folder').textContent = 'Thư mục: ' + e.folder;
 }
 
@@ -794,10 +819,10 @@ function showStrip() {
   if (wasRunning && !running && tray.folded) unseen = true;
   wasRunning = running;
   if (!tray.folded) { if (tray.side === 'bubble') showBubble('', ''); return; }
-  const asking = document.querySelectorAll('#messages .question, #asks .question').length;
+  const asking = document.querySelector('#messages .question, #asks .question');
   const state = asking ? 'ask' : running ? 'work' : unseen ? 'done' : '';
   $('strip').className = [tray.side === 'left' && 'left', state].filter(Boolean).join(' ');
-  const said = { ask: 'Chờ anh/chị cho phép', work: 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
+  const said = { ask: asking && asking.dataset.app ? asking.dataset.app + ' chờ cho phép' : 'Chờ anh/chị cho phép', work: 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
   $('strip').querySelector('em').textContent = said;
   $('strip').setAttribute('aria-label', `Mở khung chat${said ? '. ' + said : ''}`);
   if (tray.side === 'bubble') showBubble(state, said);
@@ -844,7 +869,7 @@ function openOutside(open) {
   $('outside-open').setAttribute('aria-expanded', open);
   clearInterval(linkWatch);
   if (open) {
-    openRules(false); openStandards(false); openSkills(false); $('log').scrollTop = 0; if (app === 'su') sketchup.outside(); sketchup.links();
+    openRules(false); openStandards(false); openSkills(false); $('log').scrollTop = 0; sketchup.outside(); sketchup.links();
     // Người dùng qua bên kia bật rồi quay lại thì thấy ngay
     linkWatch = setInterval(() => sketchup.links(), 3000);
   }
@@ -1076,7 +1101,7 @@ const handlers = {
   clock: showClock, limits: showLimits,
   links: showLinks, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage,
-  question: addQuestion, outside: showOutside, tray: showTray,
+  question: addQuestion, programs: showPrograms, outside: showOutside, tray: showTray,
   copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')
 };
 function receive(e) { handlers[e.type](e); }
@@ -1136,7 +1161,7 @@ function showElsewhere(e) {
   refreshSend();
 }
 
-// ---- khung chat trong 3ds Max, AutoCAD: chung một đoạn chat, mỗi lúc một bên trả lời
+// ---- khung riêng trong SketchUp và bong bóng chung: chung một đoạn chat, mỗi lúc một bên trả lời
 let appsGo = null;
 function showApps(e) {
   busyApp = !!e.busy;

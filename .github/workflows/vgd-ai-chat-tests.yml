@@ -52,6 +52,7 @@ jobs:
           ruby dev/test_pins.rb
           ruby dev/test_chat.rb
           ruby dev/test_outside.rb
+          ruby dev/test_desk.rb
           ruby dev/test_links.rb
           ruby dev/test_shared.rb
           ruby dev/test_tickets.rb

@@ -15,8 +15,8 @@ namespace VGD.AutoCad
         class Job
         {
             public object Id, Progress;
-            public string Name, Ticket;
-            public Dictionary<string, object> Args;
+            public string Name;
+            public Dictionary<string, object> Args, Meta;
             public volatile bool Stopped;
             public int Beats;
         }
@@ -96,7 +96,7 @@ namespace VGD.AutoCad
                 case PanelSession.Where:
                     Dictionary<string, object> meta = Json.GetMap(args, "_meta");
                     Job added = new Job { Id = id, Name = method == "tools/call" ? Json.GetText(args, "name") : method, Args = Json.GetMap(args, "arguments") ?? new Dictionary<string, object>(),
-                        Progress = Json.Get(meta, "progressToken"), Ticket = Json.GetText(meta, PanelSession.Key) };
+                        Progress = Json.Get(meta, "progressToken"), Meta = meta };
                     lock (open) open.Add(added);
                     queue.Add(added);
                     return;
@@ -109,7 +109,7 @@ namespace VGD.AutoCad
         {
             foreach (Job job in queue.GetConsumingEnumerable())
             {
-                Dictionary<string, object> result = job.Stopped ? null : session.Call(job.Name, job.Args, () => job.Stopped, job.Ticket);
+                Dictionary<string, object> result = job.Stopped ? null : session.Call(job.Name, job.Args, () => job.Stopped, job.Meta);
                 lock (open) open.Remove(job);
                 if (!job.Stopped) Send(Json.Map("id", job.Id, "result", result));
             }

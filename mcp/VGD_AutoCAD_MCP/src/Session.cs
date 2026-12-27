@@ -56,8 +56,8 @@ namespace VGD.AutoCad
         protected virtual bool Guided { get { return true; } }
         public virtual object[] List() { return Tools.List(); }
 
-        // ticket: vé của khung VGD AI Chat, phiên thường không dùng
-        public virtual Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled, string ticket = "")
+        // meta: phần gửi kèm của khung VGD AI Chat, phiên thường không dùng
+        public virtual Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled, Dictionary<string, object> meta = null)
         {
             Dictionary<string, object> result;
             List<string> extra = new List<string>();
@@ -103,6 +103,7 @@ namespace VGD.AutoCad
             return Changed(plan, plan.Run(window, drawing));
         }
 
+        protected void Forget() { drawing = null; }
         protected Plan Prepare(string name, Dictionary<string, object> args) { return tools.Prepare(name, args); }
         protected object Value(AcadWindow window, string code) { return tools.Value(window, code); }
         protected virtual Dictionary<string, object> Changed(Plan plan, Dictionary<string, object> result) { return result; }

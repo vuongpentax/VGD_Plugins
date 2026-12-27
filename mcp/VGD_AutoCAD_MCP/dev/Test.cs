@@ -98,6 +98,7 @@ namespace VGD.AutoCad
         static Session session;
         static Reply next;
         static Question asked;
+        static Dictionary<string, object> meta;
 
         static void Check(string name, bool ok, string detail = "")
         {
@@ -111,7 +112,7 @@ namespace VGD.AutoCad
 
         static string Call(string tool, string args = "{}")
         {
-            Dictionary<string, object> result = session.Call(tool, Json.Read(args.Replace('`', '"')), () => false);
+            Dictionary<string, object> result = session.Call(tool, Json.Read(args.Replace('`', '"')), () => false, meta);
             return (string)((Dictionary<string, object>)((List<object>)result["content"])[0])["text"];
         }
 
@@ -120,6 +121,7 @@ namespace VGD.AutoCad
             if (acad != null) acad.Stop();
             acad = new FakeAcad(python, root);
             asked = null;
+            meta = null;
             next = Reply.Yes;
             session = new Session(acad, q => { asked = q; return next; });
             Store.On = true;
@@ -134,7 +136,7 @@ namespace VGD.AutoCad
             if (args.Length > 2 && args[2] == "khung")
             {
                 acad = new FakeAcad(python, root);
-                new Server(Console.OpenStandardInput(), Console.OpenStandardOutput(), new PanelSession(acad, acad.Process1)).Run();
+                new Server(Console.OpenStandardInput(), Console.OpenStandardOutput(), new PanelSession(acad)).Run();
                 acad.Stop();
                 return 0;
             }
@@ -227,7 +229,7 @@ namespace VGD.AutoCad
             Has("đếm", Call("cad_info"), "Theo loại: ", "LINE (1)", "Tường (1)");
         }
 
-        static string Call2(string tool, string args) { return Json.Write(session.Call(tool, Json.Read(args.Replace('`', '"')), () => false)); }
+        static string Call2(string tool, string args) { return Json.Write(session.Call(tool, Json.Read(args.Replace('`', '"')), () => false, meta)); }
 
         static void Drawing()
         {
@@ -344,8 +346,9 @@ namespace VGD.AutoCad
             Fresh();
             Store.On = false;
             Store.Level = "plan";
-            session = new PanelSession(acad, acad.Process1);
-            Func<string, string, string, Dictionary<string, object>> go = (tool, args, given) => session.Call(tool, Json.Read(args.Replace('`', '"')), () => false, given);
+            session = new PanelSession(acad);
+            meta = Json.Map(PanelSession.Target, acad.Process1);
+            Func<string, string, string, Dictionary<string, object>> go = (tool, args, given) => session.Call(tool, Json.Read(args.Replace('`', '"')), () => false, Json.Map(PanelSession.Key, given, PanelSession.Target, acad.Process1));
             Func<Dictionary<string, object>, Dictionary<string, object>> asks = result => Json.GetMap(Json.GetMap(result, "_meta"), PanelSession.Key);
             const string line = "{`hinh`:[{`loai`:`line`,`diem`:[[0,0],[1,0]]}]}";
             Check("không có windows", session.List().Length == 8 && Call("windows").Contains("Không có công cụ"));
@@ -375,10 +378,18 @@ namespace VGD.AutoCad
             acad.Line("!var DBMOD 1");
             ticket = asks(go("run_lisp", "{`code`:`(command-s \\`_.CLOSE\\`)`}", ""));
             Check("đóng bản vẽ chưa lưu", ((string[])ticket["viec"]).Contains("canh") && (bool)ticket["chua_luu"], Json.Write(ticket));
-            Check("hỏi đang mở file nào", (string)session.Call(PanelSession.Where, null, () => false)["tep"] == acad.Path1);
-            acad.Open[0].Title = "AutoCAD LT 2024 - [Bếp.dwg]";
+            Func<object[]> open = () => (object[])session.Call(PanelSession.Where, null, () => false)["cua_so"];
+            Check("hỏi các cửa sổ đang mở", open().Length == 1 && Json.Write(open()[0]) == Json.Write(Json.Map("so", acad.Process1, "tep", acad.Path1)), Json.Write(open()));
+            acad.Open.Add(new AcadWindow { Process = 12, Title = "AutoCAD LT 2024 - [Bếp.dwg]" });
+            string first = acad.Path1;
             acad.Path1 = null;
-            Check("bản LT lấy tên trên tiêu đề", (string)session.Call(PanelSession.Where, null, () => false)["tep"] == "Bếp.dwg");
+            Check("bản LT lấy tên trên tiêu đề", Json.Write(open()[1]).Contains("Bếp.dwg") && Json.Write(open()[0]).Contains("Mặt bằng"), Json.Write(open()));
+            acad.Path1 = first;
+            Call("cad_info");
+            meta = Json.Map(PanelSession.Target, 12);
+            Has("qua cửa sổ khác thì phải xem trước", Call("draw", line), "Gọi cad_info trước");
+            meta = Json.Map(PanelSession.Target, acad.Process1);
+            Has("quay lại cũng phải xem lại", Call("draw", line), "Gọi cad_info trước");
             acad.Open.Clear();
             Has("đóng AutoCAD", Call("cad_info"), "đã đóng");
         }

@@ -45,11 +45,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     for path in odd.rglob('*'):
         if path.is_file():
             Path(str(path) + ':Zone.Identifier').write_text('[ZoneTransfer]\nZoneId=3\n')
-    folder = odd / '2_3dsMax_AutoCAD'
+    folder = odd / '2_Bong_bong_chung'
     for again in range(2):
+        # Lần hai cài đè lúc bong bóng đang chạy: nó phải tự tắt để thay được tệp
+        bubble = subprocess.Popen([installed / 'VGD_AI_Chat.exe']) if again else None
+        time.sleep(8 if again else 0)
         done = subprocess.run(['cmd', '/d', '/c', 'CAI_DAT.BAT', '/im'], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         print(done.stdout.decode('utf-8', 'replace'))
         check(f'CAI_DAT.BAT lần {again + 1}', done.returncode == 0 and (installed / 'VGD_AI_Chat.exe').exists())
+        check('bong bóng đang chạy thì tự tắt trước khi cài', bubble is None or bubble.poll() == 0)
     check('bỏ dấu tải từ mạng', not os.path.exists(str(installed / 'Microsoft.Web.WebView2.Core.dll') + ':Zone.Identifier'))
     addins = Path(os.environ['APPDATA']) / 'Autodesk/ApplicationPlugins'
     check('cài phần nối 3ds Max', (addins / 'VGD_3dsMax_MCP/Contents/vgd_max_mcp/chat.py').exists())
@@ -69,13 +73,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         time.sleep(3)
         return started
 
-    run('khung trong 3ds Max', here / 'test_max.py', installed)
-    run('khung gắn vào cửa sổ 3ds Max', here / 'test_max_dock.py', installed)
     window = acad()
-    run('ba khung cùng mở', here / 'test_ba_ben.py', installed, window.pid)
+    run('bong bóng với cả ba phần mềm', here / 'test_chung.py', installed, window.pid)
     window.kill()
     window = acad()
-    run('cửa sổ khung chat cho AutoCAD', here / 'test_cua_so.py', installed, window.pid)
+    run('cửa sổ bong bóng', here / 'test_cua_so.py', installed, window.pid)
     window.kill()
 
 print(f'Hỏng {len(bad)}: {bad}')

@@ -1,4 +1,4 @@
-# Đóng gói khung VGD AI Chat cho 3ds Max, AutoCAD thành .zip (giải nén rồi chạy CAI_DAT.BAT). Từ gốc repo:
+# Đóng gói bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD thành .zip (giải nén rồi chạy CAI_DAT.BAT). Từ gốc repo:
 #   python mcp/VGD_AI_Chat_Panel/dev/package.py [yymmdd]
 # Gói gồm khung chat, Ruby đi kèm, hai phần nối, và .rbz cho SketchUp nếu đã đóng (plugins/VGD_AI_Chat/dev/package.py).
 # Ruby và WebView2 tải về một lần vào outputs/tai_ve, đúng mã SHA-256 ghi ở đây mới dùng. Cần 7-Zip (hoặc tar của Windows) để mở gói Ruby.
@@ -83,7 +83,7 @@ if target.exists():
 stage = out / f'goi_{version}'
 if stage.exists():
     shutil.rmtree(stage)
-panel = stage / '2_3dsMax_AutoCAD'
+panel = stage / '2_Bong_bong_chung'
 copy(root / 'installer/CAI_DAT.BAT', panel / 'CAI_DAT.BAT')
 copy(root / 'window/Khung.cs', panel / 'cua_so/Khung.cs')
 tree(root / 'app', panel / 'khung/app')

@@ -1,4 +1,4 @@
-// Đường riêng cho khung VGD AI Chat mở từ chính cửa sổ AutoCAD này.
+// Đường riêng cho bong bóng VGD AI Chat, là khung chat chạy riêng cho cả SketchUp, 3ds Max và AutoCAD.
 // Khung chat biết người dùng vừa nhắn gì và đang chọn cấp độ quyền nào, nên việc phải hỏi thì khung chat hỏi, không hiện thêm ô của phần nối.
 // Ở đây vẫn soi lệnh như thường: việc nào đụng tới bản vẽ hay tới file thì trả vé, chưa làm gì. Khung chat xét xong gọi lại kèm vé mới làm.
 using System;
@@ -12,17 +12,16 @@ namespace VGD.AutoCad
 {
     public class PanelSession : Session
     {
-        public const string Key = "ve_vgd", Where = "vgd/tep";
+        // Where: hỏi các cửa sổ AutoCAD đang mở, kèm bản vẽ. Target: khung chat ghi rõ mỗi lần gọi là cho cửa sổ nào
+        public const string Key = "ve_vgd", Where = "vgd/cua_so", Target = "cua_so";
         const int LastMinutes = 60, MaxTickets = 50;
 
-        readonly int process;
+        readonly Dictionary<int, KeyValuePair<string, string>> names = new Dictionary<int, KeyValuePair<string, string>>();
         readonly Dictionary<string, KeyValuePair<string, DateTime>> tickets = new Dictionary<string, KeyValuePair<string, DateTime>>();
-        string ticket, title, path;
+        string ticket;
+        int process;
 
-        public PanelSession(IAcad acad, int process) : base(acad, q => Reply.No)
-        {
-            this.process = process;
-        }
+        public PanelSession(IAcad acad) : base(acad, q => Reply.No) { }
 
         // Không theo công tắc của đường nối ngoài: người dùng mở khung chat là đang dùng. Khung chat có hướng dẫn riêng cho AutoCAD
         protected override bool On { get { return true; } }
@@ -45,30 +44,33 @@ namespace VGD.AutoCad
             catch (Win32Exception) { return false; }
         }
 
-        public override Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled, string given = "")
+        public override Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled, Dictionary<string, object> meta = null)
         {
-            if (name == Where) return Json.Map("tep", Drawing());
+            if (name == Where) return Json.Map("cua_so", acad.Windows().Select(w => Json.Map("so", w.Process, "tep", Drawing(w))).ToArray());
             if (name == "windows") return Tools.Text("Không có công cụ windows.", true);
-            ticket = given;
+            ticket = Json.GetText(meta, Key);
+            int wanted = Convert.ToInt32(Json.Get(meta, Target) ?? 0);
+            // Qua cửa sổ khác thì phải xem bản vẽ ở đó trước
+            if (wanted != process) Forget();
+            process = wanted;
             return base.Call(name, args, cancelled);
         }
 
         protected override AcadWindow Window()
         {
             AcadWindow found = acad.Windows().FirstOrDefault(w => w.Process == process);
-            if (found == null) throw new NotDone("Cửa sổ AutoCAD mở khung chat này đã đóng.");
+            if (found == null) throw new NotDone("Cửa sổ AutoCAD đã chọn đã đóng.");
             return found;
         }
 
         // Tiêu đề không đổi thì khỏi hỏi AutoCAD lần nữa
-        string Drawing()
+        string Drawing(AcadWindow window)
         {
-            AcadWindow window = acad.Windows().FirstOrDefault(w => w.Process == process);
-            if (window == null) return path;
-            if (title == window.Title && path != null) return path;
+            KeyValuePair<string, string> known;
+            if (names.TryGetValue(window.Process, out known) && known.Key == window.Title) return known.Value;
             string now = acad.Drawing(window);
-            if (now != null) title = window.Title;
-            return path = now ?? Named(window.Title);
+            if (now != null) names[window.Process] = new KeyValuePair<string, string>(window.Title, now);
+            return now ?? Named(window.Title) ?? "";
         }
 
         // AutoCAD LT không cho hỏi từ ngoài, chỉ có tên trên tiêu đề
@@ -81,7 +83,7 @@ namespace VGD.AutoCad
         protected override Dictionary<string, object> Allow(string name, Dictionary<string, object> args, Plan plan, AcadWindow window, string drawing, Func<bool> cancelled)
         {
             // Gọi lại phải đúng y việc đã xin: cùng công cụ, cùng nội dung, cùng bản vẽ
-            string mark = Json.Write(new object[] { name, args, plan.Kinds, plan.Files, drawing });
+            string mark = Json.Write(new object[] { name, args, plan.Kinds, plan.Files, process, drawing });
             if (ticket.Length == 0) return Ask(plan, window, drawing, mark);
             KeyValuePair<string, DateTime> asked;
             bool good = tickets.TryGetValue(ticket, out asked) && asked.Key == mark && DateTime.UtcNow - asked.Value < TimeSpan.FromMinutes(LastMinutes);

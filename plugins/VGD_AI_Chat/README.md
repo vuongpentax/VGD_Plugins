@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.26, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.26.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.27, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.27.rbz`. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -30,7 +30,7 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Quy chuẩn dựng hình lấy từ repo công khai [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills), mọi máy dùng chung: sửa ở đó, mở lại SketchUp là bot theo bản mới, không phải cài lại plugin, không cần tài khoản GitHub. Mất mạng thì dùng bản đã tải, chưa tải lần nào thì dùng bản kèm plugin.
 - Cho Claude Code và app Claude trên cùng máy dùng công cụ SketchUp, không qua khung chat; mở nhiều cửa sổ thì chọn theo tên file. Tắt sẵn; việc cần phép vẫn hỏi trong SketchUp.
 - Bot trong khung chat xem, vẽ, sửa luôn trong 3ds Max và AutoCAD trên cùng máy, chung một đoạn chat, cả ba hãng dùng được. Tắt sẵn; cần cài VGD 3dsMax MCP, VGD AutoCAD MCP.
-- Khung chat này mở được cả trong 3ds Max và AutoCAD ([mcp/VGD_AI_Chat_Panel](../../mcp/VGD_AI_Chat_Panel/README.md)), chung một đoạn chat: đang nhắn bên này, qua bên kia nhắn tiếp, mỗi lúc chỉ một bên chạy.
+- Bong bóng chung nổi trên mọi cửa sổ Windows ([mcp/VGD_AI_Chat_Panel](../../mcp/VGD_AI_Chat_Panel/README.md)), cài kèm: nhắn một chỗ, bot làm ở SketchUp, 3ds Max, AutoCAD, hỏi phép ngay trong bong bóng. Có cài thì nút trên thanh công cụ mở nó; khung chat trong SketchUp vẫn còn ở menu, mục "Khung chat riêng trong SketchUp".
 - Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
@@ -67,13 +67,19 @@ Mục Kết nối trong ngăn bên trái. Bật thì mở thêm một máy chủ
 6. **Quy chuẩn và quy tắc** gửi kèm kết quả công cụ đầu tiên, và gửi lại khi vừa đổi. Công cụ gắn với khung chat (tệp gửi kèm, kỹ năng, đề nghị quy tắc) thì không đưa ra ngoài.
 7. Có nút hoàn tác riêng, và chép `.skp` trước khi sửa như khung chat.
 
-### Đoạn chat dùng chung với khung chat trong 3ds Max, AutoCAD (`shared.rb`)
+### Bong bóng chung làm việc trong SketchUp (`desk.rb`, `peer.rb`)
+
+1. SketchUp mở một cổng trong máy cho bong bóng, có khoá đổi mỗi lần mở, chỉ khi bong bóng đã cài. Cổng này chỉ nhận đúng chương trình Ruby trong thư mục cài của bong bóng (hỏi Windows xem tiến trình nào ở đầu bên kia). Tách hẳn với đường nối cho Claude bên ngoài.
+2. Mọi việc vẫn qua `Gate`, `Guard`, `Tools` như khung chat trong SketchUp. Việc cần phép thì SketchUp giữ lại, gửi câu hỏi về bong bóng, người dùng bấm rồi mới làm.
+3. Nhật ký việc bot làm và hoàn tác nằm bên SketchUp; người dùng tự sửa xen vào thì từ chối lùi.
+
+### Đoạn chat dùng chung với bong bóng chung (`shared.rb`)
 
 Mỗi tin nhắn vốn là một lần chạy riêng của chương trình của hãng, nên ba khung không cần nối với nhau, chỉ cần chung mấy tệp trong thư mục dữ liệu:
 
-1. `doan_chung.json` ghi đoạn vừa nhắn gần nhất và nhắn ở đâu. Khung trong 3ds Max, AutoCAD luôn theo đoạn đó. SketchUp giữ đoạn riêng của từng file `.skp`, chỉ hiện nút Nối tiếp ở đây khi đoạn đang chung là đoạn khác, và nút Về đoạn của file này để quay lại.
-2. Đoạn mở từ 3ds Max, AutoCAD không có file `.skp` nằm ở `chats/doan_<id>.json`, giữ 40 đoạn gần nhất. Tệp đổi ở bên khác thì khung đang mở đọc lại trong một giây.
-3. `dang_chay/<số tiến trình>.json` có mặt khi bên đó đang chạy. 3ds Max, AutoCAD không chạy cùng lúc với bên nào; bên đang chờ thấy tên bên kia và có nút Dừng.
+1. `doan_chung.json` ghi đoạn vừa nhắn gần nhất và nhắn ở đâu. Bong bóng chung luôn theo đoạn đó. SketchUp giữ đoạn riêng của từng file `.skp`, chỉ hiện nút Nối tiếp ở đây khi đoạn đang chung là đoạn khác, và nút Về đoạn của file này để quay lại.
+2. Đoạn mở từ bong bóng không có file `.skp` nằm ở `chats/doan_<id>.json`, giữ 40 đoạn gần nhất. Tệp đổi ở bên khác thì khung đang mở đọc lại trong một giây.
+3. `dang_chay/<số tiến trình>.json` có mặt khi bên đó đang chạy. Bong bóng không chạy cùng lúc với khung chat trong SketchUp; bên đang chờ thấy tên bên kia và có nút Dừng.
 4. Bản beta.24 trở về trước vẫn đọc được mọi đoạn của file `.skp`; đoạn không có file thì bản đó không hiện, tệp vẫn còn trên máy.
 
 ### 3ds Max và AutoCAD trong khung chat (`links.rb`, `relay.rb`)
@@ -209,11 +215,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.26 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.27 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.26:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.27:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
@@ -227,7 +233,7 @@ Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo th�
 
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
 
-Đoạn chat dùng chung: đã test tự động với ba khung thật cùng mở, ba phần mềm và Claude Code giả (`mcp/VGD_AI_Chat_Panel/dev/test_ba_ben.py`). Chưa thử với phần mềm thật.
+Bong bóng chung: đã test tự động với phần chat, cửa sổ và đường nối thật, ba phần mềm và Claude Code giả (`mcp/VGD_AI_Chat_Panel/dev/test_chung.py`, `test_cua_so.py`). Chưa thử với phần mềm thật.
 
 3ds Max và AutoCAD: `dev/test_links_real.rb` chạy khung chat với chính hai phần nối trên Windows của GitHub; 3ds Max, AutoCAD, SketchUp là giả. Chưa thử với phần mềm thật. Cần thử tận tay: bật từng công tắc, nhờ xem cảnh, xem bản vẽ, vẽ một món, bấm Không, bấm Dừng lúc ô hỏi đang hiện.
 

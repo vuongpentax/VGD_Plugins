@@ -1,15 +1,10 @@
 # encoding: UTF-8
-# Phần chat của khung VGD AI Chat trong 3ds Max, AutoCAD. Dùng đúng mã khung chat của plugin SketchUp (thư mục chat/), chạy bằng Ruby đi kèm.
-#   rubyw khung.rb max|cad      biến môi trường VGD_KHUNG (JSON): pid của phần mềm, với 3ds Max có thêm port, key của phần nối (vgd_max_mcp/ve.py);
-#                               cua_so: số cửa sổ khi khung là cửa sổ riêng (window/)
-# Nói với bên mở nó qua stdin, stdout, mỗi dòng một việc:
-#   ra:  TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đưa khung ra trước, vì đang chờ người dùng.
-#   vào: VUNG <trái> <trên> <rộng> <cao>  chỗ của vùng nhìn trong cửa sổ 3ds Max.   Đóng stdin là tắt.
+# Phần chat của bong bóng chung cho SketchUp, 3ds Max, AutoCAD. Dùng đúng mã khung chat của plugin SketchUp (thư mục chat/), chạy bằng Ruby đi kèm.
+#   rubyw khung.rb <số cửa sổ>      do cửa sổ (window/Khung.cs) mở; 0 hoặc bỏ trống là không có cửa sổ, chỉ khi test
+# Nói với cửa sổ qua stdin, stdout, mỗi dòng một việc:
+#   TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đang chờ người dùng, phải thấy được khung.
+#   PHANMEM <số>  bao nhiêu cửa sổ SketchUp, 3ds Max, AutoCAD đang mở.   Bên kia đóng stdin là tắt.
 require 'json'
-
-given = JSON.parse(ENV.delete('VGD_KHUNG') || '{}')
-app = ARGV.first
-abort 'Chương trình này do 3ds Max hoặc AutoCAD mở.' unless %w[max cad].include?(app) && given['pid'].to_i.positive?
 
 # Ruby đi kèm không có RubyGems
 WINDOWS = RUBY_PLATFORM.match?(/mingw|mswin/)
@@ -19,40 +14,33 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page home panel_tools panel window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page apps panel_tools panel window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
-    # Vòng chạy chính: trang, timer, và canh phần mềm chứa khung còn mở không
+    # Vòng chạy chính: trang và timer
     class Host
-      WATCH = 1
-
-      def initialize(app, given)
-        @pid = given['pid'].to_i
+      def initialize(window)
         $stdin.set_encoding('UTF-8')
         $stdout.sync = true
         WinWindow.sharp! if WINDOWS
-        Shared.app = app
-        Standards.guide_file = File.join(HERE, "#{app}.md")
+        Shared.app = 'chung'
+        Standards.guide_file = File.join(HERE, 'chung.md')
         @page = Page.new(File.join(CHAT, 'ui'))
         UI::HtmlDialog.page = @page
         UI::HtmlDialog.on_front = -> { say('HIEN') }
         UI.log = ->(error) { log(error) }
-        home = app == 'max' ? Home::Max.new(given) : Home::Cad.new(@pid)
-        others = [Home::SketchUp.new, app == 'max' ? Links::Cad.new : Links::Max.new]
-        @panel = Panel.new(home, others, dock: WindowDock.maker(app, @pid, given['cua_so'].to_i))
+        dock = ->(on_change, on_fail) { ScreenDock.new(window, on_change, on_fail) } unless window.zero?
+        @panel = Panel.new(dock: dock, on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open })
       end
 
       def run
         # Bên mở đóng đầu vào, hoặc tắt ngang, thì tắt theo
         Thread.new do
-          while (line = $stdin.gets)
-            WindowDock.area = line.split.drop(1).map(&:to_i) if line.start_with?('VUNG ')
-          end
+          nil while $stdin.gets
         ensure
           @over = true
         end
-        UI.start_timer(WATCH, true) { @over = true unless Store.running?(@pid) }
         UI.start_timer(5, false) { StandardsSync.check }
         @panel.show
         say("TRANG #{JSON.generate(@page.address)}")
@@ -88,8 +76,8 @@ module VGD
 end
 
 begin
-  VGD::AiChat::Host.new(app, given).run
+  VGD::AiChat::Host.new(ARGV.first.to_i).run
 rescue StandardError, LoadError => e
-  UI::Windows.message("Khung chat không mở được.\n#{e.message}", 0) if WINDOWS
+  UI::Windows.message("Bong bóng chat không mở được.\n#{e.message}", 0) if WINDOWS
   raise
 end

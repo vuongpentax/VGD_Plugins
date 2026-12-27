@@ -1,9 +1,8 @@
-// Cửa sổ khung VGD AI Chat cho AutoCAD và 3ds Max.
-//   VGD_AI_Chat.exe cad|max [số tiến trình của phần mềm]      bỏ trống số thì lấy chương trình vừa mở nó
-// Cửa sổ chỉ hiện trang và đi theo phần mềm. Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
+// Bong bóng VGD AI Chat: một cửa sổ nổi trên mọi cửa sổ của Windows, chung cho SketchUp, 3ds Max và AutoCAD.
+//   VGD_AI_Chat.exe [su|max|cad]      phần mềm nào mở cũng ra đúng một cửa sổ này; đang chạy rồi thì chỉ ẩn hoặc hiện nó
+// Cửa sổ chỉ hiện trang. Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
 // Viết theo C# 5, vì CAI_DAT.BAT biên dịch bằng csc.exe có sẵn trong Windows.
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -24,87 +23,45 @@ namespace VGD.Khung
     static class Program
     {
         [STAThread]
-        static int Main(string[] args)
+        static int Main()
         {
             Native.Sharp();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            string app = args.Length > 0 ? args[0] : "";
-            int host;
-            if (app != "cad" && app != "max") return Tell("Mở khung này từ trong phần mềm: gõ VGDCHAT trong AutoCAD, hoặc menu VGD, VGD AI Chat trong 3ds Max.");
-            if (args.Length < 2 || !int.TryParse(args[1], out host)) host = app == "max" ? Given("pid") : Native.Parent();
-            if (!Host.Alive(host)) return Tell("Không biết mở từ cửa sổ nào. Gõ lại lệnh VGDCHAT trong AutoCAD.");
-            string name = "VGD_AI_Chat_" + app + "_" + host;
             bool first;
-            using (EventWaitHandle toggle = new EventWaitHandle(false, EventResetMode.AutoReset, name, out first))
+            using (EventWaitHandle toggle = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_chung", out first))
             {
-                // Khung của phần mềm này đang chạy thì chỉ ẩn hoặc hiện nó
                 if (!first) { toggle.Set(); return 0; }
-                Application.Run(new Frame(app, host, toggle));
+                // Trình cài đặt gọi dậy sự kiện này để bong bóng tự tắt, vì đang chạy thì không thay tệp được
+                using (EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_tat"))
+                    Application.Run(new Frame(toggle, quit));
             }
             return 0;
         }
-
-        static int Tell(string words)
-        {
-            MessageBox.Show(words, "VGD AI Chat");
-            return 1;
-        }
-
-        // 3ds Max đưa sẵn cổng, khoá của phần nối trong biến môi trường (vgd_max_mcp/ve.py)
-        public static Dictionary<string, object> Given()
-        {
-            string text = Environment.GetEnvironmentVariable("VGD_KHUNG");
-            return string.IsNullOrEmpty(text) ? new Dictionary<string, object>() : new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text);
-        }
-
-        static int Given(string name)
-        {
-            object value;
-            return Given().TryGetValue(name, out value) ? Convert.ToInt32(value) : 0;
-        }
-    }
-
-    // Phần mềm mở khung chat
-    class Host
-    {
-        readonly Process process;
-
-        public Host(int number) { process = Process.GetProcessById(number); }
-
-        public static bool Alive(int number)
-        {
-            try { using (Process process = Process.GetProcessById(number)) return number != 0 && !process.HasExited; }
-            catch (ArgumentException) { return false; }
-        }
-
-        public bool Gone { get { return process.HasExited; } }
-        public int Number { get { return process.Id; } }
-        public IntPtr Window { get { process.Refresh(); return process.MainWindowHandle; } }
     }
 
     class Frame : Form
     {
         const int Beat = 150, Wide = 400;
+        // Cả ba phần mềm đều đóng quá chừng này giây thì tự tắt. Chờ một lúc, phòng khi người dùng chỉ mở lại phần mềm
+        const int Alone = 30;
         const string Stopped = "Khung chat vừa tắt. Đóng cửa sổ này rồi mở lại; đoạn chat vẫn còn.";
 
-        readonly string app;
-        readonly Host host;
-        readonly EventWaitHandle toggle;
+        readonly EventWaitHandle toggle, quit;
         readonly Label words = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Đang mở khung chat…", Padding = new Padding(24) };
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = Beat };
         WebView2 view;
         Process chat;
         string address;
-        // wanted: người dùng muốn thấy khung. Phần mềm thu nhỏ thì khung tạm ẩn, mở lại thì hiện
-        bool wanted = true, over;
+        // seen: đã thấy ít nhất một phần mềm mở. empty: từ lúc nào không còn phần mềm nào mở
+        bool over, seen;
+        DateTime? empty = DateTime.UtcNow;
         IntPtr last;
 
-        public Frame(string app, int number, EventWaitHandle toggle)
+        public Frame(EventWaitHandle toggle, EventWaitHandle quit)
         {
-            this.app = app;
             this.toggle = toggle;
-            host = new Host(number);
+            this.quit = quit;
             Text = "VGD AI Chat";
             BackColor = Color.FromArgb(0xF7, 0xF7, 0xF5);
             ForeColor = Color.FromArgb(0x22, 0x22, 0x22);
@@ -112,12 +69,13 @@ namespace VGD.Khung
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             ShowInTaskbar = false;
+            TopMost = true;
             MinimumSize = new Size(320, 420);
             StartPosition = FormStartPosition.Manual;
-            Native.Rect main;
-            if (!Native.GetWindowRect(host.Window, out main)) main = new Native.Rect { Right = 1200, Bottom = 800 };
-            int width = Wide * Native.Dpi(Handle) / 96, top = main.Top + (main.Bottom - main.Top) / 6;
-            Bounds = new Rectangle(main.Right - width - 40, top, width, Math.Max(520, (main.Bottom - main.Top) * 2 / 3));
+            // Phần chat dời tới đúng chỗ đã nhớ sau khi trang mở (window_dock.rb)
+            Rectangle screen = Screen.PrimaryScreen.WorkingArea;
+            int width = Wide * Native.Dpi(Handle) / 96, height = Math.Max(520, screen.Height * 2 / 3);
+            Bounds = new Rectangle(screen.Right - width - 40, screen.Bottom - height - 40, width, height);
             Controls.Add(words);
             timer.Tick += delegate { Look(); };
         }
@@ -132,13 +90,12 @@ namespace VGD.Khung
             timer.Start();
         }
 
-        // Bấm dấu X là ẩn khung, đoạn chat chạy tiếp; phần mềm đóng thì mới tắt hẳn. Khung đã hỏng thì X là đóng thật
+        // Bấm dấu X là ẩn khung, đoạn chat chạy tiếp. Khung đã hỏng thì X là đóng thật
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (e.CloseReason == CloseReason.UserClosing && !over)
             {
                 e.Cancel = true;
-                wanted = false;
                 Hide();
                 return;
             }
@@ -152,12 +109,8 @@ namespace VGD.Khung
         void Begin()
         {
             string folder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            Dictionary<string, object> given = Program.Given();
-            given["pid"] = host.Number;
-            given["cua_so"] = Handle.ToInt64();
-            ProcessStartInfo start = new ProcessStartInfo(Path.Combine(folder, "ruby", "bin", "rubyw.exe"), "--disable=gems \"" + Path.Combine(folder, "app", "khung.rb") + "\" " + app)
+            ProcessStartInfo start = new ProcessStartInfo(Path.Combine(folder, "ruby", "bin", "rubyw.exe"), "--disable=gems \"" + Path.Combine(folder, "app", "khung.rb") + "\" " + Handle.ToInt64())
                 { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = new UTF8Encoding(false), WorkingDirectory = folder };
-            start.EnvironmentVariables["VGD_KHUNG"] = new JavaScriptSerializer().Serialize(given);
             chat = Process.Start(start);
             Process mine = chat;
             new Thread(delegate()
@@ -165,13 +118,6 @@ namespace VGD.Khung
                 for (string line = mine.StandardOutput.ReadLine(); line != null; line = mine.StandardOutput.ReadLine()) { string said = line; Do(delegate { Heard(said); }); }
                 Do(delegate { Heard(null); });
             }) { IsBackground = true }.Start();
-            // 3ds Max mở cửa sổ này thì nói qua stdin: TAT_BAT là ẩn hoặc hiện, VUNG là chỗ của vùng nhìn, đóng stdin là tắt
-            if (app == "max")
-                new Thread(delegate()
-                {
-                    for (string line = Console.In.ReadLine(); line != null; line = Console.In.ReadLine()) { if (line == "TAT_BAT") toggle.Set(); else { string said = line; Do(delegate { Pass(said); }); } }
-                    Do(delegate { over = true; Close(); });
-                }) { IsBackground = true }.Start();
         }
 
         void Do(Action work)
@@ -184,14 +130,14 @@ namespace VGD.Khung
         {
             if (line == null) { if (!over) { over = true; Say(Stopped); } }
             else if (line.StartsWith("TRANG ")) { address = new JavaScriptSerializer().Deserialize<string>(line.Substring(6)); Open(); }
-            else if (line == "HIEN") { wanted = true; Raise(); }
-        }
-
-        void Pass(string line)
-        {
-            if (chat == null) return;
-            try { chat.StandardInput.WriteLine(line); chat.StandardInput.Flush(); }
-            catch (IOException) { }
+            // Chờ người dùng bấm: hiện ra mà không giành con trỏ, vì họ có thể đang gõ dở ở chỗ khác
+            else if (line == "HIEN") Native.ShowWindow(Handle, 4);
+            else if (line.StartsWith("PHANMEM "))
+            {
+                bool any = line != "PHANMEM 0";
+                seen |= any;
+                empty = any ? (DateTime?)null : DateTime.UtcNow;
+            }
         }
 
         // Đóng đầu vào là phần chat tự thoát, kể cả lượt đang chạy
@@ -246,37 +192,25 @@ namespace VGD.Khung
             }
         }
 
-        // ---- đi theo phần mềm
+        // ---- ẩn, hiện, tự tắt
 
         void Look()
         {
-            if (host.Gone) { over = true; Close(); return; }
-            if (toggle.WaitOne(0))
-            {
-                wanted = !(Visible && wanted);
-                if (wanted) Raise(); else Hide();
-            }
-            IntPtr main = host.Window;
-            if (!wanted || main == IntPtr.Zero) return;
-            if (Native.IsIconic(main)) { if (Visible) Hide(); return; }
-            if (!Visible) Native.ShowWindow(Handle, 4);  // hiện mà không giành con trỏ
-            Order(main);
+            // Chưa mở phần mềm nào thì cứ để đó, tới khi người dùng ẩn nó đi
+            bool alone = empty != null && (seen || !Visible) && DateTime.UtcNow - empty > TimeSpan.FromSeconds(Alone);
+            if (alone || quit.WaitOne(0)) { over = true; Close(); return; }
+            if (toggle.WaitOne(0)) { if (Visible) Hide(); else Raise(); }
+            Order();
         }
 
-        // Nằm trên phần mềm đang dùng, nhưng dưới hộp thoại của nó và dưới chương trình khác. Không gắn làm cửa sổ con, để bên này đứng thì phần mềm không đứng theo
-        void Order(IntPtr main)
+        // Chương trình khác cũng tự đặt nó nổi trên hết thì giành lại chỗ khi người dùng qua cửa sổ thường. Cửa sổ trước mặt đang nổi, như hộp hỏi, thì không che
+        void Order()
         {
             IntPtr front = Native.GetForegroundWindow();
             if (front == last || front == IntPtr.Zero) return;
             last = front;
-            if (front == Handle) return;
-            const uint quiet = 0x0001 | 0x0002 | 0x0010 | 0x0200;
-            if (front == main) Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, quiet);
-            else
-            {
-                Native.SetWindowPos(Handle, new IntPtr(-2), 0, 0, 0, 0, quiet);
-                Native.SetWindowPos(Handle, front, 0, 0, 0, 0, quiet);
-            }
+            if (!Visible || front == Handle || Native.Floats(front)) return;
+            Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
         }
 
         void Raise()
@@ -290,19 +224,14 @@ namespace VGD.Khung
 
     static class Native
     {
-        [StructLayout(LayoutKind.Sequential)]
-        public struct Rect { public int Left, Top, Right, Bottom; }
-
-        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
-        [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+        [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr window, int kind);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int left, int top, int width, int height, uint how);
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] static extern int GetDpiForWindow(IntPtr window);
-        [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr process, int kind, IntPtr[] info, int size, out int got);
 
         // Vẽ nét ở mọi tỉ lệ màn hình
         public static void Sharp()
@@ -319,12 +248,7 @@ namespace VGD.Khung
             catch (EntryPointNotFoundException) { return 96; }
         }
 
-        // Chương trình đã mở cửa sổ này; 0 là không biết
-        public static int Parent()
-        {
-            IntPtr[] info = new IntPtr[6];
-            int got;
-            return NtQueryInformationProcess(Process.GetCurrentProcess().Handle, 0, info, info.Length * IntPtr.Size, out got) == 0 ? info[5].ToInt32() : 0;
-        }
+        // Cửa sổ này cũng tự đặt nổi trên các cửa sổ khác
+        public static bool Floats(IntPtr window) { return (GetWindowLongW(window, -20) & 0x8) != 0; }
     }
 }

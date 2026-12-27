@@ -716,16 +716,28 @@ const check = (name, ok, detail) => {
   await apps({});
   check('không có gì thì ẩn', (await told()) === null);
   await page.fill('#text', '');
-  await receive({ ...empty, old: [], app: 'max', log: [{ role: 'user', text: 'từ su' }, { role: 'user', text: 'ở max', app: 'max' }] });
-  check('khung trong 3ds Max: không có phần riêng của SketchUp', !(await page.isVisible('#pins-open')) && (await page.evaluate(() => [...document.querySelectorAll('#messages .from')].map(e => e.textContent).join())) === 'Nhắn trong SketchUp');
-  await receive({ ...empty, old: [], app: 'max', log: [] });
-  check('lời mời và gợi ý theo phần mềm', (await page.textContent('#welcome h1')).includes('cảnh này') && (await page.textContent('#ideas')).includes('Cảnh này có những gì?')); await shot('max_1_trong');
+  // ---- bong bóng chung (mcp/VGD_AI_Chat_Panel)
+  await receive({ ...empty, old: [], app: 'chung', log: [{ role: 'user', text: 'từ su' }, { role: 'user', text: 'ở đây', app: 'chung' }] });
+  check('bong bóng chung: không có phần riêng của SketchUp', !(await page.isVisible('#pins-open')) && (await page.textContent('#file')) === 'VGD AI Chat' && (await page.evaluate(() => [...document.querySelectorAll('#messages .from')].map(e => e.textContent).join())) === 'Nhắn trong SketchUp');
+  const programs = (...rows) => receive({ type: 'programs', folder: 'D:/Du an', list: rows.map(([id, name, state, file, count = 1]) => ({ id, name, state, file, path: file ? 'D:/Du an/' + file : '', count })) });
+  const programRow = () => page.evaluate(() => [...document.querySelectorAll('#programs > div')].map(b => [b.className, b.innerText.replace(/\s*\n\s*/g, ' '), b.title].join('|')));
+  await programs(['su', 'SketchUp', 'dung', 'tu_bep.skp'], ['max', '3ds Max', 'mo', null, 2], ['cad', 'AutoCAD', 'dong', null, 0]);
+  check('ghi phần mềm nào mở file gì, vừa dùng cái nào', JSON.stringify(await programRow()) === JSON.stringify(['used|SketchUp tu_bep.skp|D:/Du an/tu_bep.skp. Cửa sổ vừa dùng', '|3ds Max 2 cửa sổ|3ds Max', 'shut|AutoCAD chưa mở|AutoCAD']), await programRow());
+  await receive({ type: 'running', value: true });
+  await programs(['su', 'SketchUp', 'dung', 'tu_bep.skp'], ['max', '3ds Max', 'lam', 'phong khach co ten file rat la dai.max', 2], ['cad', 'AutoCAD', 'dong', null, 0]);
+  check('ô bot đang làm nổi lên, tên dài không đẩy lệch', (await programRow())[1].startsWith('work|3ds Max phong khach') && await page.evaluate(() => { const w = [...document.querySelectorAll('#programs > div')].map(b => b.offsetWidth); return Math.max(...w) - Math.min(...w) <= 1; }), await programRow());
+  await receive({ type: 'question', id: 71, title: 'Cho phép sửa trong 3ds Max?', place: { app: '3ds Max', file: 'phong <b>.max', window: 7 }, files: [], detail: 'x', permanent: false, again: true, comment: false });
+  check('câu hỏi ghi rõ phần mềm và file', (await page.textContent('#q71 .where')) === 'Trong 3ds Max: phong <b>.max'); await shot('chung_1_hoi');
+  await receive({ type: 'tray', able: true, side: 'bubble', folded: true, corner: 'br', bubble: true });
+  check('thu gọn thì lời nhắn nói phần mềm nào chờ', (await page.textContent('#bubble-note')) === '3ds Max chờ cho phép', await page.textContent('#bubble-note'));
+  await receive({ type: 'tray', able: true, side: 'free', folded: false, corner: 'br', bubble: true });
+  await receive({ type: 'running', value: false });
+  await receive({ ...empty, old: [], app: 'chung', log: [] });
+  check('lời mời và gợi ý cho cả ba phần mềm', (await page.textContent('#welcome h1')) === 'Hôm nay làm gì?' && (await page.textContent('#ideas')).includes('dựng qua 3ds Max')); await shot('chung_2_trong');
   await page.click('#add');
   check('nút + không có mục đặt comment', !(await page.textContent('#menu')).includes('comment')); await page.keyboard.press('Escape');
-  await page.click('#drawer-open'); await page.click('#outside-open');
-  await receive({ type: 'links', list: [{ id: 'su', name: 'SketchUp', on: true, problem: null }, { id: 'cad', name: 'AutoCAD', on: false, problem: null }] });
-  check('mục Kết nối chỉ có công tắc các phần mềm khác', (await page.isVisible('#link-su')) && !(await page.isVisible('#outside-on')) && !(await page.isVisible('#outside-undo'))); await shot('max_2_noi');
-  await page.click('#outside-close');
+  await page.click('#drawer-open');
+  check('không có mục Kết nối, vì không phải bật gì', !(await page.isVisible('#outside-open'))); await page.click('#drawer-open');
   await receive({ ...empty, old: [] });
 
   // ---- nhiều tab trong SketchUp 2027

@@ -100,19 +100,9 @@ def settle(window, pump):
     wait(still, 10, pump)
 
 
-def choose(data, app, side):
-    """Đặt sẵn chỗ khung chat cho lần mở tới."""
-    path = os.path.join(data, 'VGD_AI_Chat', 'settings.json')
-    with open(path, encoding='utf-8') as f:
-        settings = json.load(f)
-    settings['tray_' + app] = {'side': side}
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(settings, f)
-
-
 def bubble(window, area, name, pump=lambda: None):
-    """Khung kiểu bong bóng: bấm thu, kéo đi, bấm bung, bằng chuột thật. area: [trái, trên, phải, dưới] của vùng vẽ. Cỡ hiển thị 100%."""
-    # Bong bóng lúc chưa kéo: cách góc dưới phải vùng vẽ 24 điểm, rộng 56
+    """Khung kiểu bong bóng: bấm thu, kéo đi, bấm bung, bằng chuột thật. area: [trái, trên, phải, dưới] của màn hình, không kể thanh tác vụ. Cỡ hiển thị 100%."""
+    # Bong bóng lúc chưa kéo: cách góc dưới phải 24 điểm, rộng 56
     x, y = area[2] - 52, area[3] - 52
     settle(window, pump)
     check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))

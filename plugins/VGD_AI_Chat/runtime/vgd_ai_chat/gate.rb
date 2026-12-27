@@ -114,7 +114,7 @@ module VGD
         over.empty? ? Verdict.new(answer: :run) : Verdict.new(answer: :ask, kinds: write_kinds(over, []).compact, files: over)
       end
 
-      # ---- 3ds Max, AutoCAD khi khung chat nằm ngay trong phần mềm đó (mcp/VGD_AI_Chat_Panel)
+      # ---- 3ds Max, AutoCAD khi làm từ bong bóng chung (mcp/VGD_AI_Chat_Panel)
 
       # File đang mở bên đó, thay cho model của SketchUp
       Opened = Struct.new(:path, :changed) do
@@ -227,17 +227,19 @@ module VGD
         [*Store::FOLDERS, *Links::FOLDERS, Links::PROGRAM].map { |name| File.join(File.dirname(Store.root), name) }.map { |dir| real_path(dir) }
       end
 
-      # Tệp cài đặt có khoá của các đường nối (outside.rb, links.rb), nên đọc cũng không được. Chạy thẳng phần nối AutoCAD là đi vòng qua cổng này
+      # Tệp cài đặt có khoá của các đường nối (outside.rb, links.rb, desk.rb), nên đọc cũng không được. Chạy thẳng phần nối AutoCAD, hay Ruby
+      # của bong bóng chung, là đi vòng qua cổng này
       def settings_file?(tool, input)
         if SHELLS.include?(tool)
           command = input['command'].to_s
-          return true if command.match?(/(?:#{Links::FOLDERS.join('|')}|Programs.{1,3}VGD_AI_Chat).*\.exe/im)
+          return true if command.match?(/(?:#{Links::FOLDERS.join('|')}|Programs.{1,3}VGD_AI_Chat).*\.exe/im) || command.match?(/#{Links::KEYS}/i)
 
           return own_roots.any? { |root| command.match?(/#{Regexp.escape(File.basename(root))}.*(?:settings|cai_dat)\.json/im) }
         end
 
         file = native_file(input)
-        !file.empty? && own_roots.any? { |root| %w[settings.json cai_dat.json].any? { |name| real_path(full_path(file)) == "#{root}/#{name}" } }
+        real = file.empty? ? '' : real_path(full_path(file))
+        own_roots.any? { |root| %w[settings.json cai_dat.json].any? { |name| real == "#{root}/#{name}" } || "#{real}/".start_with?("#{root}/#{Links::KEYS}/") }
       end
 
       def native_file(input)

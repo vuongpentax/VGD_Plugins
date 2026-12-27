@@ -37,6 +37,17 @@ module VGD
         [box.width, box.height, box.depth].map { |v| v.to_f.round(3) } + [definition.entities.size]
       end
 
+      # Người dùng làm gì với model từ lúc bot làm xong: tự sửa tay, hay lùi phần bot vừa làm. undo: TurnUndo của lượt trước. nil khi không gì
+      def self.since(undo, seen, model)
+        case undo.outcome
+        when :gone then 'Người dùng đã hoàn tác hết phần bot sửa ở lượt trước'
+        when :part then 'Người dùng đã hoàn tác một phần những gì bot sửa ở lượt trước, xem lại model trước khi làm tiếp'
+        else
+          changes = seen && between(seen, snapshot(model))
+          "Người dùng vừa tự sửa: #{changes}" if changes
+        end
+      end
+
       # Câu ngắn cho bot, nil khi không đổi gì
       def self.between(before, after)
         return if before.nil? || after.nil?

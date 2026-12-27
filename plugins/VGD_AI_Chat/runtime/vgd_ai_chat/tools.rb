@@ -32,8 +32,6 @@ module VGD
       attr_writer :own_undo, :owner
       # links: 3ds Max, AutoCAD (links.rb). Chỉ khung chat có; Claude bên ngoài nối thẳng tới bên đó
       attr_writer :links
-      # changed_there: gọi khi vừa sửa xong trong phần mềm mà khung chat đang nằm (at_home), nhận phần nối, tên công cụ, kết quả
-      attr_writer :changed_there
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
 
       # Các công cụ đụng tới model
@@ -200,8 +198,6 @@ module VGD
       # Công cụ của 3ds Max, AutoCAD. Bên đó giữ mức quyền và luôn tự hỏi khi xoá, lưu, ghi file; ở đây chỉ thêm phần chặt hơn của khung chat:
       # Plan thì chỉ xem, Manual thì lần sửa nào cũng phải có người bấm, dù bên đó đang để tự sửa
       def linked(link, tool, args, &done)
-        return at_home(link, tool, args, &done) if link.home?
-
         run = -> { @links.call(link, tool, args, &done) }
         return run.call if tool.dig('annotations', 'readOnlyHint') == true
 
@@ -210,35 +206,6 @@ module VGD
         return run.call unless gate.mode == 'default' && link.free?
 
         @ask.call([Risk::LINKED[link.id]], [], (args['code'] || detail_of(args)).to_s) { |allowed| allowed ? run.call : done.call(text(REFUSED, true)) }
-      end
-
-      # Khung chat nằm ngay trong phần mềm đó: phần nối không tự hỏi mà trả vé, khung chat xét theo cấp độ quyền và luật cứng rồi gọi lại kèm vé
-      def at_home(link, tool, args, &done)
-        @links.call(link, tool, args) do |result|
-          ticket = result.dig('_meta', Links::TICKET)
-          next done.call(result) unless ticket.is_a?(Hash)
-
-          guarded(done) do |reply|
-            gate = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: ''))
-            verdict = gate.linked(link.id, ticket)
-            use = -> { use_ticket(link, tool, args, ticket, verdict, &reply) }
-            case verdict.answer
-            when :refuse then reply.call(text(verdict.message, true))
-            when :run then use.call
-            else @ask.call(verdict.kinds, verdict.files.map { |f| described(f) }, ticket['chi_tiet'].to_s) { |allowed| allowed ? use.call : reply.call(text(REFUSED, true)) }
-            end
-          end
-        end
-      end
-
-      def use_ticket(link, tool, args, ticket, verdict, &done)
-        fresh = verdict.writes.to_a.reject { |f| File.exist?(f) }
-        @links.call(link, tool, args, ticket['ve'].to_s) do |result|
-          # File vừa tạo thì sửa tiếp khỏi hỏi, như với SketchUp
-          fresh.each { |f| @gate.made(f) if File.exist?(f) }
-          @changed_there&.call(link, tool['name'], result) unless result['isError']
-          done.call(result)
-        end
       end
 
       # Đổi tab được bất cứ lúc nào, nên phải xem lại ngay trước mỗi lần đụng vào model, kể cả sau khi người dùng bấm cho phép

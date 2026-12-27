@@ -152,23 +152,16 @@ namespace VGD.AutoCad
     public class RealAcad : IAcad
     {
         readonly string[] programs;
-        readonly int only;
 
         public RealAcad(params string[] programs)
         {
             this.programs = programs.Length > 0 ? programs : new[] { "acad", "acadlt" };
         }
 
-        // Chỉ một cửa sổ AutoCAD, theo số tiến trình
-        public RealAcad(int only)
-        {
-            this.only = only;
-        }
-
         public List<AcadWindow> Windows()
         {
             List<AcadWindow> found = new List<AcadWindow>();
-            foreach (Process process in Running())
+            foreach (Process process in programs.SelectMany(Process.GetProcessesByName))
                 using (process)
                 {
                     IntPtr handle = process.MainWindowHandle;
@@ -176,13 +169,6 @@ namespace VGD.AutoCad
                     found.Add(new AcadWindow { Handle = handle, Process = process.Id, Title = process.MainWindowTitle, Lt = string.Equals(process.ProcessName, "acadlt", StringComparison.OrdinalIgnoreCase) });
                 }
             return found;
-        }
-
-        IEnumerable<Process> Running()
-        {
-            if (only == 0) return programs.SelectMany(Process.GetProcessesByName);
-            try { return new[] { Process.GetProcessById(only) }; }
-            catch (ArgumentException) { return new Process[0]; }
         }
 
         // Chỉ hỏi khi AutoCAD rảnh, vì hỏi lúc đang dở lệnh thì ActiveX từ chối
