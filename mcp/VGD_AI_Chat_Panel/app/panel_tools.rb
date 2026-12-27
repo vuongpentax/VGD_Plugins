@@ -4,7 +4,7 @@ module VGD
   module AiChat
     # Công cụ của bong bóng chung: phần không dính tới model SketchUp thì giữ nguyên, còn lại là của ba phần mềm qua apps.rb
     class PanelTools < Tools
-      OWN = %w[user_image user_file read_more guide suggest_rule read_skill windows].freeze
+      OWN = %w[note_done user_image user_file read_more guide suggest_rule read_skill windows].freeze
 
       # turn_info: thông tin lượt gửi cho SketchUp (desk.rb). front: cửa sổ người dùng vừa dùng
       # on_change: vừa sửa xong một lần, nhận cửa sổ, tên công cụ, có lùi được không. on_note: lời cần ghi vào đoạn chat. on_work: sắp làm ở cửa sổ này

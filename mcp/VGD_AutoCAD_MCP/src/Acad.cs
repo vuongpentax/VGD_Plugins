@@ -26,6 +26,8 @@ namespace VGD.AutoCad
         // null là gửi được; không thì là lý do
         string Send(AcadWindow window, string line, bool second);
         byte[] Capture(AcadWindow window, int width);
+        // Chụp đúng khung nhìn đang vẽ, cỡ wide x tall điểm. exact false: không tìm ra khung đó nên chụp cả vùng vẽ
+        byte[] View(AcadWindow window, int width, int wide, int tall, out bool exact);
         // Đường dẫn bản vẽ đang mở; "" là chưa lưu, null là hỏi không ra
         string Drawing(AcadWindow window);
         // Bản vẽ đang mở có thay đổi chưa lưu không; null là hỏi không ra
@@ -279,6 +281,13 @@ namespace VGD.AutoCad
             if (Native.IsIconic(window.Handle)) throw new NotDone("Cửa sổ AutoCAD đang thu nhỏ. Nhờ người dùng mở lên rồi chụp lại.");
             return Shot.Take(window.Handle, Native.Find(window.Handle, "MDIClient"), width);
         }
+
+        public byte[] View(AcadWindow window, int width, int wide, int tall, out bool exact)
+        {
+            IntPtr all = Native.Find(window.Handle, "MDIClient"), view = all == IntPtr.Zero ? all : Native.Sized(all, wide, tall);
+            exact = view != IntPtr.Zero && !Native.IsIconic(window.Handle);
+            return exact ? Shot.Take(window.Handle, view, width) : Capture(window, width);
+        }
     }
 
     static class Native
@@ -302,6 +311,8 @@ namespace VGD.AutoCad
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr canvas, uint flags);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
         [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr process, int kind, IntPtr[] info, int size, out int got);
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr window, EachWindow each, IntPtr data);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
@@ -312,6 +323,20 @@ namespace VGD.AutoCad
             IntPtr[] info = new IntPtr[6];
             int got;
             return NtQueryInformationProcess(process.Handle, 0, info, info.Length * IntPtr.Size, out got) == 0 ? info[5].ToInt32() : 0;
+        }
+
+        // Cửa sổ con đang hiện có phần ruột đúng cỡ này; xê xích một hai điểm vì viền
+        public static IntPtr Sized(IntPtr parent, int wide, int tall)
+        {
+            IntPtr found = IntPtr.Zero;
+            EnumChildWindows(parent, delegate(IntPtr child, IntPtr data)
+            {
+                Rect inside;
+                if (!IsWindowVisible(child) || !GetClientRect(child, out inside) || Math.Abs(inside.Right - wide) > 2 || Math.Abs(inside.Bottom - tall) > 2) return true;
+                found = child;
+                return true;  // cái trong cùng là chỗ vẽ thật
+            }, IntPtr.Zero);
+            return found;
         }
 
         public static IntPtr Find(IntPtr parent, string wanted)

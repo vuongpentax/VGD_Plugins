@@ -17,7 +17,7 @@ module VGD
       LOOK = 1
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'undo_last' => 'Đang hoàn tác phần vừa làm', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
+        'user_image' => 'Đang xem ảnh', 'note_done' => 'Đang đánh dấu ghi chú', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -217,11 +217,12 @@ module VGD
           @dock.wide = false
           sync || push_state
         end
-        @dialog.add_action_callback('send') { |_, text, images, spoken, tab, files, small| send_message(message(text, images, spoken, files), tab, small) }
-        @dialog.add_action_callback('draft') { |_, text, images, spoken, tab, files| tab_with(tab)&.draft = message(text, images, spoken, files) }
+        @dialog.add_action_callback('send') { |_, text, images, spoken, tab, files, small, notes, drawn| send_message(message(text, images, spoken, files, notes), tab, small, drawn) }
+        @dialog.add_action_callback('draft') { |_, text, images, spoken, tab, files, notes| tab_with(tab)&.draft = message(text, images, spoken, files, notes) }
         @dialog.add_action_callback('file_part') { |_, id, slot, data| take_part(id.to_s, slot.to_s, data) }
         @dialog.add_action_callback('file_done') { |_, id, name, kind, total| take_file(id.to_s, name, kind.to_s, total) }
         @dialog.add_action_callback('page_drawn') { |_, id, data, reason| page_drawn(id.to_s, data.to_s, reason.to_s) }
+        @dialog.add_action_callback('note_check') { |_, mark, number, on| check_note(mark.to_s, number.to_i, on == true) }
         @dialog.add_action_callback('look') { |_, id| look(id.to_s) }
         @dialog.add_action_callback('look_open') { |_, id| look_open(id.to_s) }
         @dialog.add_action_callback('widen') { |_, on| @dock.wide = on == true }
@@ -574,13 +575,14 @@ module VGD
 
       # by: model và số liệu của lượt, ghi kèm câu trả lời cuối (xem sign_answer)
       # sent: ảnh, tệp đi kèm tin này, để bấm vào xem lại
-      def add_log(role, text, tab = @tab, sent = [])
-        line = { 'role' => role, 'text' => text }
+      # more: gc là mã của bộ ghi chú trong tin, loi là lời nhắn không kể các ghi chú
+      def add_log(role, text, tab = @tab, sent = [], more = {})
+        line = { 'role' => role, 'text' => text }.merge(more)
         line['gui'] = sent if sent.any?
         line['app'] = Shared.app if role == 'user' && Shared.app != 'su'
         tab.data['log'] << line
         tab.save
-        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui'))) if tab.equal?(@tab)
+        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi'))) if tab.equal?(@tab)
       end
 
       # Phần của lượt đang chạy: ghi vào đoạn chat của tab đó, và chỉ hiện khi tab đó đang hiện
@@ -649,13 +651,15 @@ module VGD
       # ---- một lượt chat
 
       # files: thông tin các tệp đã nhận xong, trang giữ và gửi lại nguyên như lúc nhận từ take_file
-      def message(text, images, spoken, files)
-        { 'text' => text.to_s, 'images' => Array(images), 'files' => Array(files).select { |f| f.is_a?(Hash) }, 'spoken' => spoken == true }
+      # notes: ghi chú trên từng ảnh (notes.rb)
+      def message(text, images, spoken, files, notes = nil)
+        sent = { 'text' => text.to_s, 'images' => Array(images), 'files' => Array(files).select { |f| f.is_a?(Hash) }, 'spoken' => spoken == true }
+        Notes.any?(notes) ? sent.merge('notes' => notes) : sent
       end
 
       # id: tab mà trang đang hiện lúc bấm gửi. Người dùng vừa đổi tab, hoặc bot đang bận ở tab khác, thì trả tin về ô nhắn
-      # small: hình nhỏ của các ảnh gửi kèm, để hiện trong đoạn chat
-      def send_message(sent, id, small = nil)
+      # small: hình nhỏ của các ảnh gửi kèm, để hiện trong đoạn chat. drawn: ảnh đã vẽ sẵn số ghi chú lên, cho bot xem
+      def send_message(sent, id, small = nil, drawn = nil)
         sync
         tab = tab_with(id)
         unless tab.equal?(@tab)
@@ -669,6 +673,8 @@ module VGD
         catch_up if !@turn && @tab.behind?
         @tab.draft = Tab.blank_draft
         @small = Array(small)
+        @notes = Notes.clean(sent['notes'], sent['images'].size)
+        @drawn = Array(drawn)
         start_turn(sent['text'], sent['images'], sent['spoken'], sent['files'])
       end
 
@@ -678,7 +684,7 @@ module VGD
         return push_setup unless %w[ready checking].include?(@setup.state)
 
         rival = Shared.take(@tab.file, @tab.name)
-        return wait_for(rival, message(text, images, spoken, files)) if rival
+        return wait_for(rival, message(text, images, spoken, files, @notes)) if rival
 
         place_tab
         @lost = false
@@ -688,8 +694,12 @@ module VGD
         @work.planned = false
         push_mode
         files = files.map { |f| Attachments.find(f['tep']) }.compact
+        # Nhắn tiếp không kèm ghi chú thì các số của tin trước vẫn còn hiệu lực
+        noted = images.any? && Notes.any?(@notes)
+        @notes = @drawn = nil unless noted
         sent = [("#{images.size} ảnh" if images.any?), *files.map { |f| f['ten'] }].compact
-        add_log('user', sent.empty? ? text : "#{text}\n[#{sent.join(', ')}]".strip, @tab, keep_sent(images, files))
+        said = noted ? [text, *Notes.summary(@notes)].reject(&:empty?).join("\n") : text
+        add_log('user', sent.empty? ? said : "#{said}\n[#{sent.join(', ')}]".strip, @tab, keep_sent(images, files), noted ? { 'gc' => SecureRandom.hex(6), 'loi' => text } : {})
         Shared.point(@work.file, @work.name)
         @message = build_prompt(text, images, spoken, files)
         @work.undo.start(@work.model)
@@ -737,6 +747,7 @@ module VGD
         @tools.when_here = ->(&run) { when_here(&run) }
         @tools.before_change = -> { back_up }
         @tools.skills = !@engine.own_skills?
+        @tools.on_note_done = ->(number, good, reply) { note_done(number, good, reply) }
         @tools.on_rule = lambda do |said|
           push_rules
           log_work('note', "#{said}. Xem lại trong mục Quy tắc.")
@@ -805,14 +816,24 @@ module VGD
       end
 
       def build_prompt(text, images, spoken, attached)
-        files = images.each_with_index.map { |data, i| save_image(data, i) }
+        files = images.each_with_index.map { |data, i| save_image(@drawn.to_a[i].to_s.start_with?('data:image/') ? @drawn[i] : data, i) }
         lines = [text, "\n[#{place_line}. Cấp độ quyền: #{mode_line}]"]
         since = since_last_turn
         lines << "[#{since}]" if since
         lines << '[Tin này có phần nhập bằng giọng nói, tên và số có thể nghe sai. Chỗ nào vô lý thì hỏi lại, đừng đoán]' if spoken
-        files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
+        files.each_with_index { |f, i| lines.concat(image_lines(f, @notes.to_a[i])) }
+        lines << NOTES_HOW if Notes.any?(@notes)
         attached.each { |entry| lines << Attachments.line(entry) }
         lines.join("\n")
+      end
+
+      NOTES_HOW = '[Ảnh có ghi chú đã vẽ sẵn số. Xem ảnh rồi làm lần lượt theo số, xong số nào gọi note_done số đó. Số nào chưa rõ thì note_done với xong false kèm câu hỏi rồi làm tiếp số khác. ' \
+                  'Món hoặc toạ độ ghi sau dấu | là chỗ người dùng chấm: sửa đúng món đó, không đoán món khác]'.freeze
+
+      def image_lines(file, note)
+        return ["[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(file)}]"] unless note
+
+        ["[#{note['nguon'].empty? ? 'Ảnh người dùng gửi' : note['nguon']}, có ghi chú đánh số, xem bằng công cụ user_image: #{File.basename(file)}]", *Notes.lines(note)]
       end
 
       def place_line
@@ -878,9 +899,36 @@ module VGD
 
       # Không chép được, như ổ đĩa đầy, thì tin vẫn gửi bình thường
       def keep_sent(images, files)
-        images.each_with_index.map { |data, i| SentFiles.keep_image(data, @small.to_a[i], i) } + files.map { |entry| SentFiles.keep_file(entry) }
+        images.each_with_index.map { |data, i| SentFiles.keep_image(data, @small.to_a[i], i).merge({ 'ghi' => @notes.to_a[i] }.compact) } + files.map { |entry| SentFiles.keep_file(entry) }
       rescue SystemCallError
         []
+      end
+
+      # ---- ghi chú đánh số (notes.rb)
+
+      # Bot báo xong một số. Trả các số chưa làm; nil là không có số đó
+      def note_done(number, good, reply)
+        line, pin = Notes.find(@work.data['log'], number)
+        return unless pin
+
+        Notes.mark(pin, good, reply)
+        @work.save
+        push_note(line, pin) if @work.equal?(@tab)
+        Notes.pins(line).reject { |one| one.key?('xong') }.map { |one| one['n'] }
+      end
+
+      # Người dùng tự đánh dấu, hoặc bỏ dấu
+      def check_note(mark, number, done)
+        line, pin = Notes.find(@tab.data['log'], number, mark)
+        return unless pin
+
+        Notes.mark(pin, done ? true : nil)
+        @tab.save
+        push_note(line, pin)
+      end
+
+      def push_note(line, pin)
+        push('type' => 'note_state', 'gc' => line['gc'], 'n' => pin['n'], 'xong' => pin['xong'], 'dap' => pin['dap'])
       end
 
       # Ảnh, PDF thì trang vẽ từ chính tệp; loại khác thì hiện phần chữ đã lấy ra

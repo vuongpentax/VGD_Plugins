@@ -51,6 +51,7 @@ jobs:
           ruby dev/test_survey.rb
           ruby dev/test_pins.rb
           ruby dev/test_chat.rb
+          ruby dev/test_notes.rb
           ruby dev/test_outside.rb
           ruby dev/test_desk.rb
           ruby dev/test_links.rb
@@ -141,6 +142,12 @@ jobs:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
           VGD_SHOTS: ${{ runner.temp }}/anh
         run: node plugins/VGD_AI_Chat/dev/test_xem_ui.cjs
+      - name: Test ghi chú đánh số trên ảnh
+        if: ${{ !cancelled() }}
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+          VGD_SHOTS: ${{ runner.temp }}/anh
+        run: node plugins/VGD_AI_Chat/dev/test_ghi_chu_ui.cjs
       - name: Test thêm tệp, PDF
         if: ${{ !cancelled() }}
         env:

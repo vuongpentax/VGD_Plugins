@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.30. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.31. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -12,6 +12,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.30. Chưa chạy thử với ph�
 | AutoCAD 2022 trở lên, LT từ 2024 | Lệnh `VGDCHAT` |
 
 - Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Bấm ô thì mở phần mềm đó, đang mở thì đưa cửa sổ ra trước; chuột phải để chọn bản khác. Đèn đỏ là chưa mở, xanh là đang mở, vàng là còn thay đổi chưa lưu (AutoCAD LT không hỏi được nên không có vàng). Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
+- Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
 - Phần mềm cần làm phải đang mở. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.

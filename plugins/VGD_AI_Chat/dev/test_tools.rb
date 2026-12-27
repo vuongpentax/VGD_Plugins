@@ -84,7 +84,7 @@ module Sketchup
   end
 end
 
-%w[store shared standards rules skills office dxf attachments sent_files plugin_commands risk consent links gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot layout_book tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+%w[store shared standards rules skills office dxf attachments sent_files notes note_view plugin_commands risk consent links gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot layout_book tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 
 module AiChatToolsTest
   T = VGD::AiChat::Tools

@@ -335,6 +335,45 @@ class Shared(unittest.TestCase):
         old = self.khung.last('state')['old']
         self.assertTrue(any(row['title'].startswith('xem hết') for row in old), old)
 
+    def test_12b_notes(self):
+        """Ghi chú lên khung nhìn: cả ba phần mềm chụp được, biết món dưới chỗ chấm, bot làm xong số nào báo số đó."""
+        RT.nodes.clear()
+        RT.Box(400, 400, 100, fake_max.Point3(0, 0, 0)).name = 'Bục gỗ'
+        found = {}
+        for app, spot in (('su', (0.1, 0.5)), ('max', (0.2, 0.5))) + ((('cad', (0.0, 1.0)),) if CAD else ()):
+            window = self.programs()[app]['windows'][0]
+            before = len(self.khung.every('note_view'))
+            self.khung.call('note_view', app, window['pid'])
+            self.khung.wait(lambda: len(self.khung.every('note_view')) > before)
+            shot = self.khung.last('note_view')
+            self.assertNotIn('error', shot, app)
+            self.assertTrue(shot['src'].startswith('data:image/') and window['name'] in shot['ten'], shot['ten'])
+            if app == 'cad' and INSTALLED:
+                # Cửa sổ AutoCAD giả không có khung vẽ đúng cỡ nên chỉ có ảnh
+                found[app] = (shot, {'cho': '', 'tai': ''})
+                continue
+            before = len(self.khung.every('note_spot'))
+            self.khung.call('note_spot', shot['id'], 7, *spot)
+            self.khung.wait(lambda: len(self.khung.every('note_spot')) > before)
+            found[app] = (shot, self.khung.last('note_spot'))
+        self.assertEqual((found['su'][1]['cho'], found['max'][1]['cho']), ('Tủ dưới', 'Bục gỗ'))
+        self.assertIn('chỗ chấm 254, 635, 0 mm', found['su'][1]['tai'])
+        if CAD:
+            self.assertIn('toạ độ 0, 0' if not INSTALLED else '', found['cad'][1]['tai'])
+        self.khung.call('note_view', 'su', 1)
+        self.khung.wait(lambda: self.khung.last('note_view').get('error') == 'Cửa sổ đó vừa đóng.')
+        shots = [found[app][0] for app in found]
+        notes = [{'nguon': shot['ten'], 'app': app, 'pins': [{'x': 0.5, 'y': 0.5, 'chu': 'sửa chỗ ni ở ' + app, 'cho': spot['cho'], 'tai': spot['tai']}]} for app, (shot, spot) in found.items()]
+        images = [shot['src'] for shot in shots]
+        self.khung.turn('làm theo ghi chú\n' + goi('note_done', so=2, xong=True, tra_loi='Đã sửa bục'), None, images, notes, images)
+        heard = kg.heard(DATA)[-1]['text']
+        for line in ('Ghi chú 1: sửa chỗ ni ở su | SketchUp, món Tủ dưới', 'Ghi chú 2: sửa chỗ ni ở max | 3ds Max, món Bục gỗ'):
+            self.assertIn(line, heard)
+        state = self.khung.last('note_state')
+        self.assertEqual((state['n'], state['xong'], state['dap']), (2, True, 'Đã sửa bục'))
+        sent = next(e for e in reversed(self.khung.events) if e['type'] == 'message' and e.get('gc'))
+        self.assertEqual((state['gc'], len(sent['gui']), sent['loi'].split('\n')[0]), (sent['gc'], len(found), 'làm theo ghi chú'))
+
     def test_13_stop_and_theme(self):
         self.khung.send('CHO 30')
         self.khung.wait(lambda: self.khung.last('running')['value'] is True)

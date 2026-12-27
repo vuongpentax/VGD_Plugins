@@ -10,7 +10,7 @@ import os
 import secrets
 import time
 
-from . import peer, risk, scene, store
+from . import note_view, peer, risk, scene, store
 from .link import Link
 from .server import Server, _dict, _rpc
 
@@ -31,12 +31,19 @@ class PanelServer(Server):
             caller = 0
         return super(PanelServer, self)._handle(client, *rest) if peer.panel(caller, self.port) else self._respond(client, 403)
 
+    def _answer(self, client, message, params, session):
+        # Việc riêng của bong bóng, không phải công cụ của bot
+        if message['method'] in PanelLink.LOOKS:
+            return self._respond(client, 200, _rpc(message['id'], self.link.look_for(message['method'], params)))
+        return super(PanelServer, self)._answer(client, message, params, session)
+
     def _ask(self, session, params, reply):
         return self.link.call(session, str(params.get('name')), _dict(params.get('arguments')), reply, str(_dict(params.get('_meta')).get(KEY) or ''))
 
 
 class PanelLink(Link):
     """tools: scene.Tools dùng chung với đường nối ngoài, để hoàn tác biết đủ các lần sửa."""
+    LOOKS = ('vgd/goc_nhin', 'vgd/cho')
 
     def __init__(self, tools):
         super(PanelLink, self).__init__(tools)
@@ -65,6 +72,14 @@ class PanelLink(Link):
             self.shown = now
         except OSError:  # bong bóng đang đọc tệp đó, nhịp sau ghi lại
             pass
+
+    def look_for(self, method, params):
+        """Người dùng ghi chú lên ảnh khung nhìn: chụp, hoặc tìm món ở chỗ vừa chấm."""
+        try:
+            found = note_view.take(self.tool_box) if method == self.LOOKS[0] else note_view.at(self.tool_box, params.get('goc'), params.get('x') or 0, params.get('y') or 0)
+        except Exception as error:  # lỗi của 3ds Max đủ loại, báo cho bong bóng chứ không làm đứt đường nối
+            return scene.text('Không chụp được khung nhìn 3ds Max: %s' % error, True)
+        return dict(scene.text(''), **found)
 
     def shutdown(self):
         self._release()

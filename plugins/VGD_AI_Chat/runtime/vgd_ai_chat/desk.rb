@@ -116,8 +116,20 @@ module VGD
         when 'vgd/tra_loi' then answer(job, args)
         when 'vgd/hoan_tac' then undo(job, args['chac'] == true)
         when 'vgd/xong' then turn_over(job, args['so'])
+        when 'vgd/goc_nhin', 'vgd/cho' then look(job, name, args)
         else finish(job, refused("Không có việc #{name}."))
         end
+      end
+
+      # Người dùng ghi chú lên ảnh khung nhìn trong bong bóng: chỉ xem, không thuộc lượt chat nào
+      def look(job, name, args)
+        model = Sketchup.active_model || nil
+        return send_back(job, refused('SketchUp chưa mở file nào.')) unless model
+
+        found = name == 'vgd/goc_nhin' ? NoteView.take(model) : NoteView.at(model, args['goc'].to_h, args['x'].to_f, args['y'].to_f)
+        send_back(job, said('').merge(found.to_h))
+      rescue StandardError => e
+        send_back(job, refused("Không chụp được khung nhìn SketchUp: #{e.message}"))
       end
 
       def work(job, session, name, args, info)

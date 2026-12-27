@@ -32,7 +32,7 @@ module VGD
       attr_writer :own_undo, :owner
       # links: 3ds Max, AutoCAD (links.rb). Chỉ khung chat có; Claude bên ngoài nối thẳng tới bên đó
       attr_writer :links
-      attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
+      attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page, :on_note_done
 
       # Các công cụ đụng tới model
       ON_MODEL = %w[run_ruby build modify measure takeoff checkup make_scenes undo_last model_info screenshot read_pins reply_pin].freeze
@@ -137,6 +137,8 @@ module VGD
                { 'ten' => { 'type' => 'string' }, 'file' => { 'type' => 'string' } }, ['ten']),
           tool('read_more', 'Xem tiếp kết quả dài gần nhất đã bị ngắt, từ ký tự bat_dau. Không chạy lại lệnh.',
                { 'bat_dau' => { 'type' => 'integer' } }, ['bat_dau']),
+          tool('note_done', 'Báo kết quả một ghi chú đánh số người dùng chấm trên ảnh. Gọi ngay khi xong từng số. xong false: chưa làm được hoặc cần hỏi lại. tra_loi: một câu ngắn đã làm gì, hoặc câu hỏi.',
+               { 'so' => { 'type' => 'integer' }, 'xong' => { 'type' => 'boolean' }, 'tra_loi' => { 'type' => 'string' } }, %w[so xong tra_loi]),
           tool('user_image', 'Xem ảnh người dùng dán vào khung chat.', { 'name' => { 'type' => 'string' } }, ['name']),
           tool('user_file', 'Đọc tệp người dùng gửi kèm tin nhắn. phan: đọc từ trang PDF, sheet hoặc slide số đó. bat_dau: đọc tiếp từ ký tự đó. ' \
                             'tim: chỉ các dòng có chữ này, nên dùng trước khi đọc hết tệp dài. hinh: xem hình; với PDF là số trang (bản vẽ, trang chỉ có hình), ' \
@@ -236,6 +238,7 @@ module VGD
         when 'suggest_rule' then suggest_rule(args['noi_dung'].to_s, args['thay'], &done)
         when 'read_skill' then done.call(read_skill(args['ten'].to_s, args['file'].to_s))
         when 'read_more' then done.call(read_more(args['bat_dau'].to_i))
+        when 'note_done' then done.call(note_done(args['so'].to_i, args['xong'] == true, args['tra_loi'].to_s))
         when 'user_image' then done.call(user_image(args['name'].to_s))
         when 'user_file' then user_file(args, &done)
         when 'approve' then approve(args, &done)
@@ -512,6 +515,13 @@ module VGD
       # 600.0 thành 600, 17.5 giữ nguyên
       def short(value)
         (value.round(1) + 0.0).to_s.sub(/\.0\z/, '')
+      end
+
+      def note_done(number, good, reply)
+        left = @on_note_done&.call(number, good, reply)
+        return text("Không có ghi chú số #{number} trong tin gần nhất.", true) unless left
+
+        text(left.empty? ? 'Đã ghi. Hết ghi chú.' : "Đã ghi. Còn số #{left.join(', ')}.")
       end
 
       def user_image(name)

@@ -41,6 +41,15 @@ DÙNG
 7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt, trừ khi mở nó từ biểu tượng ngoài màn hình.
 8. Bấm ảnh hay tệp trong khung chat để xem, chưa gửi hay gửi rồi đều được. Ảnh thì lăn chuột để phóng to. Dấu X để bỏ trước khi gửi.
 
+GHI CHÚ NGAY TRÊN HÌNH
+
+1. Xoay phần mềm tới góc cần sửa, bấm nút Ghi chú dưới ô nhắn. Mở nhiều cửa sổ thì chọn cửa sổ cần chụp.
+2. Bấm vào chỗ cần sửa trên hình là có số 1, gõ cần sửa chi. Bấm chỗ khác là số 2, số 3. Kéo số để dời, dấu X để bỏ.
+3. Bấm Gửi cho bot. Muốn viết thêm hay ghi tiếp trên hình khác thì bấm Viết thêm, gửi sau một lần.
+4. Bot xong số nào thì số đó có dấu trong đoạn chat, chưa rõ thì nó hỏi. Bấm vào dòng đó để xem lại chỗ trên hình.
+5. Ảnh dán, trang PDF, ảnh gửi lúc trước cũng ghi được: bấm vào xem, rồi bấm Ghi chú ở dưới.
+Ghi chú không phải là lời cho phép: cần xoá hay lưu đè thì bot vẫn hỏi. AutoCAD đang chạy dở một lệnh thì bấm Esc trước rồi hãy chụp.
+
 TẮT HẲN BONG BÓNG
 
 1. Rê chuột vào nút tròn, bấm dấu x nhỏ ở góc nút. Hoặc bấm nút ba gạch trên đầu khung, chọn Tắt bong bóng.

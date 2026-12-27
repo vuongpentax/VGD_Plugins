@@ -39,6 +39,8 @@ namespace VGD.AutoCad
 
         public string Send(AcadWindow window, string line, bool second) { if (!Deaf) Line(line); return null; }
         public byte[] Capture(AcadWindow window, int width) { return new byte[] { 1, 2, 3 }; }
+        public bool Exact = true;
+        public byte[] View(AcadWindow window, int width, int wide, int tall, out bool exact) { exact = Exact && wide == 1000 && tall == 500; return Capture(window, width); }
         public string Path1 = "C:\\Dự án\\Mặt bằng.dwg";
         public string Drawing(AcadWindow window) { return Path1; }
         public bool? Changed1 = false;
@@ -343,6 +345,30 @@ namespace VGD.AutoCad
             check("(open n \"w\")", new[] { old }, false, true);
         }
 
+        // Người dùng chấm ghi chú lên ảnh khung nhìn: khung nhìn giả ngang 200, cao 100, tâm ở 100,50
+        static void Notes(FakeAcad acad, Session session)
+        {
+            Dictionary<string, object> to = Json.Map(PanelSession.Target, acad.Process1);
+            Func<string, Dictionary<string, object>, Dictionary<string, object>> look = (method, args) => Json.Read(Json.Write(session.Call(method, args, () => false, to)));
+            acad.Line("(vgdmcp:near '(0 0 0) 1.0)");
+            acad.Line("(entmakex (list (cons 0 \"LINE\") (cons 8 \"Tường\") (list 10 0.0 25.0 0.0) (list 11 60.0 25.0 0.0)))");
+            Dictionary<string, object> view = look(PanelSession.View, new Dictionary<string, object>());
+            Check("chụp khung nhìn để ghi chú", !(bool)view["isError"] && Json.GetText(view, "anh") == "AQID" && Json.Write(view["goc"]).Contains("[[0,100,0],[200,100,0],[0,0,0]]"), Json.Write(view));
+            Dictionary<string, object> hit = look(PanelSession.Spot, Json.Map("goc", view["goc"], "x", 0.25, "y", 0.75));
+            Check("chấm trúng đường thẳng", Json.GetText(hit, "cho") == "Đường thẳng, lớp Tường" && Json.GetText(hit, "tai").Contains("toạ độ 50, 25, ở đó có") && Json.GetText(hit, "tai").Contains("(mã "), Json.Write(hit));
+            hit = look(PanelSession.Spot, Json.Map("goc", view["goc"], "x", 0.95, "y", 0.05));
+            Check("chấm chỗ trống", Json.GetText(hit, "cho") == "toạ độ 190, 95" && Json.GetText(hit, "tai").Contains("không có đối tượng"), Json.Write(hit));
+            acad.Line("(setvar \"VIEWSIZE\" 50.0)");
+            hit = look(PanelSession.Spot, Json.Map("goc", view["goc"], "x", 0.95, "y", 0.05));
+            Check("khung nhìn đã đổi thì không nói chắc là chỗ trống", Json.GetText(hit, "tai") == "AutoCAD, toạ độ 190, 95", Json.Write(hit));
+            acad.Line("(setvar \"VIEWSIZE\" 100.0)");
+            acad.Exact = false;
+            Check("không tìm ra khung nhìn thì chỉ có ảnh", look(PanelSession.View, new Dictionary<string, object>())["goc"] == null, "");
+            acad.Exact = true;
+            Check("không có góc nhìn thì thôi", !look(PanelSession.Spot, Json.Map("goc", null, "x", 0.5, "y", 0.5)).ContainsKey("cho"), "");
+            Check("cửa sổ đã đóng", (bool)Json.Read(Json.Write(session.Call(PanelSession.View, null, () => false, Json.Map(PanelSession.Target, 99))))["isError"], "");
+        }
+
         static void Panel()
         {
             Fresh();
@@ -393,6 +419,8 @@ namespace VGD.AutoCad
             Check("bản LT lấy tên trên tiêu đề", Json.Write(open()[1]).Contains("Bếp.dwg") && Json.Write(open()[0]).Contains("Mặt bằng"), Json.Write(open()));
             acad.Path1 = first;
             Call("cad_info");
+            Notes(acad, session);
+            draw();
             meta = Json.Map(PanelSession.Target, 12);
             Has("qua cửa sổ khác thì phải xem trước", Call("draw", line), "Gọi cad_info trước");
             meta = Json.Map(PanelSession.Target, acad.Process1);

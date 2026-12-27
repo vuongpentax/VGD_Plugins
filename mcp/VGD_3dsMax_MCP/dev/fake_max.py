@@ -199,6 +199,22 @@ class Scene(object):
         self.put()
         self.nodes.remove(node)
 
+    # Khung nhìn từ trên xuống, 200 x 100 đơn vị, góc trên trái ở (0, 100)
+    getViewSize = staticmethod(lambda: types.SimpleNamespace(x=1000.0, y=500.0))
+    Point2 = staticmethod(lambda x, y: types.SimpleNamespace(x=float(x), y=float(y)))
+    ray = staticmethod(lambda pos, way: types.SimpleNamespace(pos=pos, dir=way))
+
+    def mapScreenToWorldRay(self, spot):
+        return self.ray(Point3(spot.x / 5, 100 - spot.y / 5, 500), Point3(0, 0, -1))
+
+    def intersectRayScene(self, ray):
+        assert abs(ray.dir.z + 1) < 1e-9
+        hit = [n for n in self.nodes if n.size[2] and n.min.x <= ray.pos.x <= n.max.x and n.min.y <= ray.pos.y <= n.max.y]
+        return [[n, self.ray(Point3(ray.pos.x, ray.pos.y, n.max.z), ray.dir)] for n in hit]
+
+    def isGroupMember(self, node):
+        return node.parent is not None and node.parent.head
+
     def redrawViews(self):
         pass
 

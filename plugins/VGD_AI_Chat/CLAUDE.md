@@ -40,6 +40,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `voice.rb`: gửi Win + H để mở nhập giọng nói của Windows, đọc bản Windows và ngôn ngữ đang chọn. Phần nhận ra chữ nói nằm trong `ui/index.html` (`watchKey`, `watchInput`); tin có chữ nói thì `Gate` nhận `text` rỗng, không bao giờ được tính là lời cho phép.
   - `attachments.rb`: tệp gửi kèm tin nhắn (nhận từng khúc, lấy chữ, giữ trong thư mục tạm). `office.rb`: đọc `.docx`, `.xlsx`, `.pptx` bằng Ruby thuần. `dxf.rb`: tóm tắt DXF. `ui/files.js`: phía trang (loại tệp nào nhận, lý do từ chối, đọc và vẽ PDF).
   - `sent_files.rb`: bản chép ảnh, tệp đã gửi (`Store.root/da_gui/`), để xem lại từ đoạn chat; tự dọn khi không đoạn chat nào nhắc tới. `ui/viewer.js`: khung xem trong trang; `Dock#wide=` nới khung ra trong lúc xem.
+  - `notes.rb`: ghi chú đánh số trên ảnh, từ lúc trang gửi tới lúc đánh dấu xong; nằm trong dòng tin ở đoạn chat (`gui[].ghi`, `gc`). `note_view.rb`: chụp khung nhìn SketchUp và tìm món dưới chỗ chấm theo tia nhớ kèm ảnh. `ui/notes.js`: phần chấm số trong khung xem. Chữ trong ghi chú không bao giờ đi vào `Consent`.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
@@ -60,6 +61,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - `ruby dev/test_pins.rb`: comment ghim (nhóm lồng nhau, chép món, Make Unique, bung nhóm, Undo, file từ máy khác, ghim bị sửa tay, SketchUp 2022), bằng SketchUp giả làm theo tài liệu Ruby API (chỉ chạy ngoài SketchUp).
 - `python dev/test_bong_bong.py`: bong bóng nổi trên cửa sổ Chromium nhúng thật, chuột thật (Windows, Python 3.9 có cefpython3; chạy trên GitHub Actions).
 - `dev/fake_model.rb`: model giả có Undo, dùng chung cho các test.
+- `ruby dev/test_notes.rb`: ghi chú đánh số (tia nhìn, món dưới chỗ chấm, tin gửi bot, đánh dấu xong).
 - `ruby dev/test_chat.rb`: các tình huống làm việc với khung chat (hoàn tác cả lượt, tự sửa xen giữa, sao lưu, lưu file, phiên cũ mất, bấm Dừng, lỗi của hãng, cấp độ quyền với cả ba hãng, kế hoạch, hai cửa sổ cùng file, tin nháp, đoạn cũ) bằng mã thật của khung chat, SketchUp và chương trình của hãng là giả (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_outside.rb`: đường nối cho Claude bên ngoài, bằng socket thật; có Node thì chạy cả `outside/bridge.js`, trên Windows thì chạy lệnh nối qua cmd.exe thật; cửa sổ SketchUp thứ hai là một tiến trình thật, `dev/cua_so_gia.rb` (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_desk.rb`: bong bóng chung nhờ việc trong SketchUp.
@@ -69,7 +71,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho `test_chat.rb` và `test_outside.rb`.
 - `ruby dev/test_ten_cu.rb`: lên từ bản tên cũ còn đủ dữ liệu, máy mới dùng tên mới.
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
-- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`: giao diện, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
+- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`, `node dev/test_ghi_chu_ui.cjs`: giao diện, ghi chú trên ảnh, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy các test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-ai-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Các test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 

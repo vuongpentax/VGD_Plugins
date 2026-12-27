@@ -36,7 +36,7 @@ module VGD
       LEVEL = 'default'
 
       # Mấy công cụ này gắn với khung chat: tệp gửi kèm, kỹ năng, quy tắc, và lời hỏi phép của Claude Code trong khung chat
-      PANEL_ONLY = %w[user_image user_file suggest_rule read_skill approve].freeze
+      PANEL_ONLY = %w[note_done user_image user_file suggest_rule read_skill approve].freeze
       LOOKING = %w[model_info layout_info measure takeoff checkup screenshot read_pins guide read_more windows].freeze
 
       CHOOSE = { 'name' => 'windows', 'description' => 'Xem các cửa sổ SketchUp đang mở (tên file, có sửa đổi chưa lưu) và chọn cửa sổ để làm. ' \

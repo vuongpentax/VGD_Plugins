@@ -55,6 +55,35 @@ class Chat(unittest.TestCase):
         self.box.shutdown()
         self.assertFalse(os.path.exists(FILE))
 
+    def test_notes(self):
+        """Chấm ghi chú: chụp khung nhìn một lần, chấm lúc nào cũng ra đúng món dưới chỗ đó."""
+        self.install()
+        self.box.start()
+        link = self.box.link
+        low = RT.Box(20, 20, 10, fake_max.Point3(50, 50, 0))
+        high = RT.Box(20, 20, 10, fake_max.Point3(50, 50, 30))
+        hidden = RT.Box(20, 20, 10, fake_max.Point3(50, 50, 60))
+        hidden.isHidden = True
+        low.name, high.name = 'thùng', 'mặt đá'
+        RT.group([high], 'Tủ bếp')
+        self.addCleanup(RT.nodes.clear)
+        puts = RT.theHold.puts
+        view = link.look_for('vgd/goc_nhin', {})
+        self.assertEqual((False, 'image/png'), (view['isError'], view['kieu']))
+        look = json.loads(json.dumps(view['goc']))
+        spot = link.look_for('vgd/cho', {'goc': look, 'x': 0.25, 'y': 0.5})
+        self.assertEqual('Tủ bếp › mặt đá', spot['cho'])
+        self.assertIn('Tủ bếp > mặt đá (mã %d), chỗ chấm 1270, 1270, 1016 mm' % high.handle, spot['tai'])
+        self.assertEqual('chỗ trống', link.look_for('vgd/cho', {'goc': look, 'x': 0.9, 'y': 0.1})['cho'])
+        self.assertEqual(puts, RT.theHold.puts, 'chỉ xem, không đụng cảnh')
+        old, RT.maxFileName = RT.maxFileName, 'cảnh khác.max'
+        self.assertNotIn('cho', link.look_for('vgd/cho', {'goc': look, 'x': 0.25, 'y': 0.5}))
+        RT.maxFileName = old
+        self.assertNotIn('cho', link.look_for('vgd/cho', {'goc': None, 'x': 0.25, 'y': 0.5}))
+        RT.getViewSize, keep = None, RT.getViewSize
+        self.addCleanup(setattr, RT, 'getViewSize', keep)
+        self.assertTrue(link.look_for('vgd/goc_nhin', {})['isError'])
+
     @unittest.skipUnless(os.name == 'nt', 'cần Windows')
     def test_only_the_bubble(self):
         """Có khoá đúng mà không phải chương trình bong bóng đã cài thì từ chối."""

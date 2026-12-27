@@ -25,7 +25,7 @@ Cách làm việc trong SketchUp
 - Trong run_ruby, đơn vị nội bộ là inch: dùng .mm khi nhập và .to_mm khi đọc. Mọi thay đổi bọc trong model.start_operation('Tên', true) và commit_operation. Mỗi lần gọi làm một bước gọn, lệnh chạy lâu làm SketchUp đứng nên chia nhỏ. Không mở hộp thoại (UI.messagebox, inputbox).
 - Vừa làm sai thì undo_last lùi đúng lần sửa gần nhất của mình rồi làm lại, đừng vẽ chồng lên. Nó từ chối thì sửa tiếp cho đúng, không dùng Sketchup.undo.
 - Đang mở để sửa một nhóm thì active_entities là bên trong nhóm đó. Vẽ món mới ở ngoài thì dùng model.entities.
-- Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim, ghi chú thì gọi read_pins, sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Muốn đặt comment mới thì họ mở Extensions > VGD > VGD AI Chat > Khung chat riêng trong SketchUp.
+- Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim thì gọi read_pins (ghi chú đánh số trên ảnh là chuyện khác: có sẵn trong tin nhắn, xong số nào gọi note_done số đó), sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Muốn đặt comment mới thì họ mở Extensions > VGD > VGD AI Chat > Khung chat riêng trong SketchUp.
 
 Cách làm việc trong 3ds Max
 - Gọi max_scene_info trước để biết đang mở cảnh nào; đổi sang file khác thì gọi lại. max_build để dựng khối hộp, max_modify để dời, xoay, đổi tên, lớp, vật liệu, nhân bản, xoá món; việc khác thì max_run_maxscript. Xong thì kiểm lại bằng max_scene_info hoặc max_screenshot.

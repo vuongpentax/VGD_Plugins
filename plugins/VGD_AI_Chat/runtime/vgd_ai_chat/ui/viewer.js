@@ -7,9 +7,10 @@ let looking = null;
 // Vài món mới xem, để lật qua lại khỏi tải lại
 const looked = new Map();
 
-function openViewer(list, at, back) {
+// pick: ghi chú cần chỉ ra trên ảnh
+function openViewer(list, at, back, pick) {
   if (!looking) sketchup.widen(true);
-  looking = { list, at, back, page: 1 };
+  looking = { list, at, back, page: 1, pick };
   $('viewer').hidden = false;
   $('viewer-close').focus();
   showLook();
@@ -18,9 +19,9 @@ function openViewer(list, at, back) {
 function closeViewer() {
   if (!looking) return;
   const back = looking.back;
-  looking = null;
+  looking = null; picture = null; noting = false;
   $('viewer').hidden = true;
-  $('viewer-stage').textContent = '';
+  $('viewer-stage').textContent = $('viewer-pins').textContent = '';
   sketchup.widen(false);
   if (back && back.isConnected) back.focus();
 }
@@ -28,7 +29,7 @@ function closeViewer() {
 function moveLook(step) {
   const at = looking.at + step;
   if (at < 0 || at >= looking.list.length) return;
-  Object.assign(looking, { at, page: 1 });
+  Object.assign(looking, { at, page: 1, pick: undefined });
   showLook();
 }
 
@@ -39,6 +40,7 @@ function showLook() {
   $('viewer-back').hidden = $('viewer-next').hidden = !many;
   $('viewer-back').disabled = !looking.at; $('viewer-next').disabled = looking.at === looking.list.length - 1;
   $('viewer-open').hidden = $('viewer-pages').hidden = true;
+  if (item.taking) return sayLook(`Đang chụp ${item.ten}…`);
   if (item.src) return showPicture(item.src, item.ten);
   const known = looked.get(item.id);
   if (known) return showKnown(item, known);
@@ -115,6 +117,7 @@ function stage(el) {
   $('viewer-stage').textContent = '';
   $('viewer-stage').appendChild(el);
   $('viewer-zoom').hidden = true;
+  showNotes();
 }
 function sayLook(text) {
   const el = document.createElement('p');
@@ -128,7 +131,7 @@ let picture = null;
 function showPicture(src, name) {
   const img = new Image();
   img.alt = name; img.draggable = false; img.className = 'look-image';
-  img.onload = () => { if (img.parentNode) { picture = { img, wide: img.naturalWidth, tall: img.naturalHeight }; $('viewer-zoom').hidden = false; fitPicture(); } };
+  img.onload = () => { if (img.parentNode) { picture = { img, wide: img.naturalWidth, tall: img.naturalHeight }; $('viewer-zoom').hidden = false; fitPicture(); showNotes(looking.pick); } };
   img.onerror = () => { if (img.parentNode) sayLook('Không mở được ảnh này.'); };
   stage(img);
   img.src = src;
@@ -151,6 +154,7 @@ function placePicture() {
   img.style.transform = `translate(-50%,-50%) translate(${picture.x}px,${picture.y}px) scale(${scale})`;
   box.classList.toggle('loose', sideways > 0 || down > 0);
   $('viewer-size').textContent = Math.round(scale * 100) + '%';
+  placePins();
 }
 
 // Chỗ dưới con trỏ đứng yên khi phóng
@@ -166,13 +170,20 @@ function zoomPicture(times, at) {
 }
 
 function startViewer() {
-  const box = $('viewer-stage');
+  const box = $('viewer-space');
   let held = null;
   box.addEventListener('wheel', e => { if (picture) { e.preventDefault(); zoomPicture(e.deltaY < 0 ? 1.2 : 1 / 1.2, e); } }, { passive: false });
-  box.addEventListener('pointerdown', e => { if (picture && e.button === 0) { held = [e.clientX - picture.x, e.clientY - picture.y]; box.setPointerCapture(e.pointerId); } });
-  box.addEventListener('pointermove', e => { if (held && picture) { picture.x = e.clientX - held[0]; picture.y = e.clientY - held[1]; placePicture(); } });
-  ['pointerup', 'pointercancel'].forEach(name => box.addEventListener(name, () => { held = null; }));
-  box.addEventListener('dblclick', e => { if (picture) { if (picture.whole) zoomPicture((picture.fit < 1 ? 1 : 2) / picture.scale, e); else fitPicture(); } });
+  box.addEventListener('pointerdown', e => { if (picture && e.button === 0 && !e.target.closest('.mark')) { held = { x: e.clientX - picture.x, y: e.clientY - picture.y, from: [e.clientX, e.clientY], still: true }; box.setPointerCapture(e.pointerId); } });
+  box.addEventListener('pointermove', e => { 
+    if (!held || !picture) return;
+    if (held.still && Math.hypot(e.clientX - held.from[0], e.clientY - held.from[1]) < STILL) return;
+    held.still = false;
+    picture.x = e.clientX - held.x; picture.y = e.clientY - held.y; placePicture();
+  });
+  // Thả ra tại chỗ là bấm: đang ghi chú thì đặt một số ở đó
+  box.addEventListener('pointerup', e => { const click = held && held.still; held = null; if (click) addPin(e); });
+  box.addEventListener('pointercancel', () => { held = null; });
+  box.addEventListener('dblclick', e => { if (picture && !noting) { if (picture.whole) zoomPicture((picture.fit < 1 ? 1 : 2) / picture.scale, e); else fitPicture(); } });
   // Khung rộng ra thì ảnh đang vừa khung vẫn vừa khung
   new ResizeObserver(() => { if (picture) { if (picture.whole) fitPicture(); else placePicture(); } }).observe(box);
   $('viewer-close').onclick = closeViewer;
@@ -187,13 +198,16 @@ function startViewer() {
   // Nút đang chọn có thể vừa ẩn đi, nên nghe ở cả trang
   document.addEventListener('keydown', e => {
     if (!looking) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeViewer(); }
+    // Đang gõ ghi chú thì Esc chỉ thôi gõ, các phím khác là của ô chữ
+    const typing = e.target.tagName === 'TEXTAREA' && $('viewer').contains(e.target);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return typing ? $('viewer-note').focus() : closeViewer(); }
     if (e.key === 'Tab') {
       // Con trỏ ở lại trong khung xem
-      const all = [...$('viewer').querySelectorAll('button, [tabindex="0"]')].filter(b => !b.disabled && b.offsetParent), end = e.shiftKey ? all[0] : all[all.length - 1];
+      const all = [...$('viewer').querySelectorAll('button, textarea, [tabindex="0"]')].filter(b => !b.disabled && b.offsetParent), end = e.shiftKey ? all[0] : all[all.length - 1];
       if (document.activeElement === end || !$('viewer').contains(document.activeElement)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
       return;
     }
+    if (typing) return;
     const go = { ArrowLeft: () => moveLook(-1), ArrowRight: () => moveLook(1), PageUp: () => turnPage(-1), PageDown: () => turnPage(1), '+': () => zoomPicture(1.4), '=': () => zoomPicture(1.4), '-': () => zoomPicture(1 / 1.4), 0: fitPicture }[e.key];
     if (go && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); go(); }
   }, true);
@@ -218,9 +232,10 @@ const FILE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7
 
 // Hình nhỏ gửi kèm để hiện trong đoạn chat, vẽ từ ảnh đang hiện ở ô nhắn
 function smallPicture(img) {
-  if (!img.naturalWidth) return '';
-  const scale = Math.min(1, 240 / img.naturalWidth, 180 / img.naturalHeight), canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const [wide, tall] = 'naturalWidth' in img ? [img.naturalWidth, img.naturalHeight] : [img.width, img.height];
+  if (!wide) return '';
+  const scale = Math.min(1, 240 / wide, 180 / tall), canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(wide * scale)); canvas.height = Math.max(1, Math.round(tall * scale));
   const pen = canvas.getContext('2d');
   pen.fillStyle = 'white'; pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.drawImage(img, 0, 0, canvas.width, canvas.height);

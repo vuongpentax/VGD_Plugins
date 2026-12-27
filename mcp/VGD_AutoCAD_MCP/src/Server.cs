@@ -94,8 +94,10 @@ namespace VGD.AutoCad
                 case "tools/list": Send(Json.Map("id", id, "result", Json.Map("tools", session.List()))); return;
                 case "tools/call":
                 case PanelSession.Where:
+                case PanelSession.View:
+                case PanelSession.Spot:
                     Dictionary<string, object> meta = Json.GetMap(args, "_meta");
-                    Job added = new Job { Id = id, Name = method == "tools/call" ? Json.GetText(args, "name") : method, Args = Json.GetMap(args, "arguments") ?? new Dictionary<string, object>(),
+                    Job added = new Job { Id = id, Name = method == "tools/call" ? Json.GetText(args, "name") : method, Args = (method == "tools/call" ? Json.GetMap(args, "arguments") : args) ?? new Dictionary<string, object>(),
                         Progress = Json.Get(meta, "progressToken"), Meta = meta };
                     lock (open) open.Add(added);
                     queue.Add(added);

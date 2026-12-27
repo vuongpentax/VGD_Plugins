@@ -186,6 +186,8 @@ module VGD
       def add_callbacks
         super
         @dialog.add_action_callback('quit_bubble') { |_| @on_quit&.call }
+        @dialog.add_action_callback('note_view') { |_, app, pid| note_view(app.to_s, pid.to_i) }
+        @dialog.add_action_callback('note_spot') { |_, id, key, x, y| note_spot(id.to_s, key, x.to_f, y.to_f) }
       end
 
       def new_tools
@@ -204,6 +206,32 @@ module VGD
 
       def first_tab
         SharedTab.new(EveryUndo.new(@links)).tap { |tab| tab.name = talk_name }
+      end
+
+      # ---- ghi chú lên khung nhìn: cả ba phần mềm trả lời cùng một kiểu, bot không dính vô (ui/notes.js)
+
+      def note_view(app, pid)
+        back = { 'type' => 'note_view', 'app' => app, 'pid' => pid }
+        window = @links.windows.find { |one| one.app == app && one.pid == pid }
+        return push(back.merge('error' => 'Cửa sổ đó vừa đóng.')) unless window
+
+        @links.order(window, 'vgd/goc_nhin', {}) do |result|
+          next push(back.merge('error' => result['content'].to_a.map { |part| part['text'] }.compact.first.to_s)) if result['isError'] == true || result['anh'].to_s.empty?
+
+          id = SecureRandom.hex(4)
+          # Không có góc nhìn thì vẫn ghi lên hình được, chỉ là không dò ra món
+          (@views ||= {})[id] = [window, result['goc']] if result['goc']
+          push(back.merge('id' => (id if result['goc']), 'ten' => "Khung nhìn #{Links::NAMES[app]}, #{window.name}", 'src' => "data:#{result['kieu']};base64,#{result['anh']}"))
+        end
+      end
+
+      def note_spot(id, key, x, y)
+        window, look = @views.to_h[id]
+        return unless window
+
+        @links.order(window, 'vgd/cho', 'goc' => look, 'x' => x, 'y' => y) do |result|
+          push('type' => 'note_spot', 'key' => key, 'cho' => result['cho'], 'tai' => result['tai']) if result['cho']
+        end
       end
 
       # ---- đoạn chat đang chung
@@ -276,7 +304,7 @@ module VGD
                   elsif working.nil? && used&.app == id then 'dung'
                   else 'mo'
                   end
-          { 'id' => id, 'name' => Links::NAMES[id], 'state' => state, 'file' => shown&.name, 'path' => shown&.path.to_s, 'count' => open.size, 'unsaved' => unsaved.map(&:name) }
+          { 'id' => id, 'name' => Links::NAMES[id], 'state' => state, 'file' => shown&.name, 'path' => shown&.path.to_s, 'count' => open.size, 'windows' => open.map { |window| { 'pid' => window.pid, 'name' => window.name } }, 'unsaved' => unsaved.map(&:name) }
         end
         now = { 'type' => 'programs', 'list' => list, 'folder' => work_folder }
         return if now == @programs && @programs_dialog.equal?(@dialog)

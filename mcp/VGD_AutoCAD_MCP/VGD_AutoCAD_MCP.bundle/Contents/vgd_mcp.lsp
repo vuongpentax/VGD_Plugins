@@ -398,4 +398,36 @@
   T
 )
 
+;; ---- ghi chu tren anh khung nhin: ba goc theo toa do goc, va doi tuong o mot cho. Chi xem
+
+(defun vgdmcp:view (/ size tall half mid)
+  (setq size (getvar "SCREENSIZE")
+        tall (getvar "VIEWSIZE")
+        half (/ (* tall (car size)) (cadr size) 2.0)
+        tall (/ tall 2.0)
+        mid  (trans (getvar "VIEWCTR") 1 2)
+  )
+  (list (list (car size) (cadr size))
+    (mapcar '(lambda (p) (trans (list (+ (car mid) (car p)) (+ (cadr mid) (cadr p)) 0.0) 2 0))
+      (list (list (- half) tall) (list half tall) (list (- half) (- tall)))
+    )
+    (/ (* tall 2.0) (cadr size))
+  )
+)
+
+(defun vgdmcp:near (p r / ss i data out)
+  (setq p (trans p 0 1)
+        ss (ssget "_C" (list (- (car p) r) (- (cadr p) r)) (list (+ (car p) r) (+ (cadr p) r)))
+        i 0
+  )
+  (while (and ss (< i (min 5 (sslength ss))))
+    (setq data (entget (ssname ss i))
+          i (1+ i)
+          out (cons (list (cdr (assoc 5 data)) (cdr (assoc 0 data)) (cdr (assoc 8 data))
+                      (if (member (cdr (assoc 0 data)) '("TEXT" "MTEXT")) (cdr (assoc 1 data)) (if (= (cdr (assoc 0 data)) "INSERT") (cdr (assoc 2 data)) ""))) out)
+    )
+  )
+  (reverse out)
+)
+
 (princ)

@@ -158,17 +158,17 @@ class Khung(object):
             self.pump()
             time.sleep(0.005)
 
-    def send(self, text, files=()):
-        self.call('send', text, [], False, self.last('state')['tab'], list(files))
+    def send(self, text, files=(), images=(), notes=None, drawn=None):
+        self.call('send', text, list(images), False, self.last('state')['tab'], list(files), [], notes, drawn)
 
     def said(self):
         return [event['text'] for event in self.every('message') if event['role'] == 'assistant']
 
-    def turn(self, text, answer=None):
+    def turn(self, text, answer=None, *shots):
         """Gửi một tin, chờ trả lời xong. answer: True hoặc False là bấm cho phép hoặc không, với mọi câu hỏi."""
         start = len(self.events)
         asked = set()
-        self.send(text)
+        self.send(text, (), *shots)
 
         def over():
             fresh = self.events[start:]

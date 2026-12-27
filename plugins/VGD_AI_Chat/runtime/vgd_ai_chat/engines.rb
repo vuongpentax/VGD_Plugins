@@ -14,7 +14,7 @@ module VGD
     module Engines
       INSTALL = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ' \
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
-      SKETCHUP_TOOLS = %w[run_ruby build modify undo_last layout_info layout_edit measure takeoff checkup make_scenes model_info screenshot user_image user_file read_more read_pins reply_pin guide suggest_rule read_skill].freeze
+      SKETCHUP_TOOLS = %w[run_ruby build modify undo_last layout_info layout_edit measure takeoff checkup make_scenes model_info screenshot user_image note_done user_file read_more read_pins reply_pin guide suggest_rule read_skill].freeze
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền),
       # linked (tên công cụ của 3ds Max, AutoCAD đang bật), own (công cụ của chính khung chat, bỏ trống là khung trong SketchUp)

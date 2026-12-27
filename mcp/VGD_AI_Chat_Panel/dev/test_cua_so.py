@@ -176,6 +176,29 @@ check('gửi rồi thì ảnh được giữ lại để xem', bool(wait(lambda:
 wait(lambda: False, 2)
 kg.picture('chung_da_gui_anh')
 
+# ---- ghi chú: bấm một nút là chụp AutoCAD, bấm lên hình là có số, gõ, Enter hai lần là gửi
+cs.click(at[0] + 116, at[3] - UP - 93)
+check('bấm Ghi chú thì khung rộng ra', bool(wait(lambda: rect(window)[2] - rect(window)[0] > (at[2] - at[0]) * 1.5, 10)), (at, rect(window)))
+wait(lambda: False, 4)
+big = rect(window)
+cs.click(big[0] + (big[2] - big[0] - 264) // 3, (big[1] + big[3] - UP) // 2)
+wait(lambda: False, 1)
+for letter in 'DAY NET':
+    cs.keys(ord(letter))
+wait(lambda: False, 0.5)
+cs.click(big[0] + (big[2] - big[0] - 264) * 2 // 3, (big[1] + big[3] - UP) // 2 + 40)
+wait(lambda: False, 1)
+for letter in 'BO CUNG':
+    cs.keys(ord(letter))
+wait(lambda: False, 1)
+kg.picture('chung_ghi_chu')
+cs.keys(0x0D)
+cs.keys(0x0D)
+check('chấm hai chỗ, gõ rồi Enter hai lần thì gửi cả hai ghi chú', bool(wait(lambda: '1. day net' in cs.talk(DATA).lower() and '2. bo cung' in cs.talk(DATA).lower(), 20)), cs.talk(DATA)[-600:])
+check('gửi xong thì khung về cỡ cũ', bool(wait(lambda: rect(window) == at, 10)), (at, rect(window)))
+wait(lambda: False, 3)
+kg.picture('chung_da_gui_ghi_chu')
+
 cs.user32.ShowWindow(cs.P(main), 6)
 wait(lambda: False, 1)
 check('phần mềm thu nhỏ thì bong bóng vẫn ở đó', shown(window) and cs.at(*spot) == window)

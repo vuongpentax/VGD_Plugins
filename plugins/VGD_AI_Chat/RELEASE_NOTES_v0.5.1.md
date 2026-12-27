@@ -2,6 +2,17 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Ghi chú đánh số ngay trên hình (beta.31):
+
+- Nút Ghi chú ở ô nhắn của bong bóng: chụp khung nhìn đang mở của SketchUp, 3ds Max hay AutoCAD, bấm vào chỗ cần sửa là có số 1, 2, 3, gõ cần sửa chi bên cạnh. Cùng một cách làm ở cả ba phần mềm.
+- Chấm trúng món nào thì hiện tên món đó: cụm và món trong SketchUp, nhóm và món trong 3ds Max, đối tượng, lớp và toạ độ trong AutoCAD. Bot nhận đúng món, không phải đoán theo hình. Chấm xong mà xoay góc nhìn khác vẫn ra đúng món.
+- Ghi được lên cả ảnh dán, trang PDF, và ảnh đã gửi trước đó: mở ảnh ra rồi bấm Ghi chú. Nhiều ảnh trong một tin thì số đếm liền nhau.
+- Kéo số để dời, bấm X để bỏ, các số sau tự dồn lại. Chưa gửi mà đóng khung thì ghi chú vẫn còn trong tin đang soạn.
+- Gửi một lần cho mọi ghi chú. Bot làm lần lượt, xong số nào đánh dấu số đó kèm một câu đã làm chi; số chưa rõ thì hỏi lại. Bấm vào từng dòng để xem lại đúng chỗ trên hình, tự đánh dấu cũng được.
+- Chữ trong ghi chú không được tính là cho phép xoá hay lưu đè, bot vẫn hỏi như thường. Comment ghim trên model SketchUp giữ như cũ, comment của người khác vẫn phải hỏi trước.
+- AutoCAD đang chạy dở một lệnh thì chưa chụp được. Cửa sổ có nhiều khung nhìn chia đôi thì có lúc chỉ ghi được lên hình, không ra tên đối tượng.
+- Màn hình thấp: lời báo quy chuẩn mới gọn còn hai dòng, không đẩy hàng quyền và model ra ngoài khung.
+
 Xem lại ảnh và tệp, mở chat từ màn hình Windows, ba ô mở phần mềm (beta.30):
 
 - Dấu x trên bong bóng hết bị mẻ góc. Chỗ cắt của cửa sổ được soi lại ở 5 tỉ lệ màn hình, cả bốn góc, mọi trạng thái của nút tròn.

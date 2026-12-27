@@ -38,6 +38,22 @@ $stdout.set_encoding('UTF-8')
 $stdout.sync = true
 C::Peer.define_singleton_method(:panel?) { |*| true } if ARGV[1] == 'moi'
 Sketchup.active_model = model = Sketchup::Model.new(ARGV.fetch(0).dup.force_encoding('UTF-8'))
+# Khung nhìn từ trên xuống, 100 x 50 inch; dưới đó có một món nằm từ 0 tới 40 inch
+module Geom
+  Vector3d = Struct.new(:x, :y, :z) unless const_defined?(:Vector3d)
+end
+view = Object.new
+view.define_singleton_method(:vpwidth) { 1000 }
+view.define_singleton_method(:vpheight) { 500 }
+view.define_singleton_method(:camera) { Struct.new(:perspective?).new(false) }
+view.define_singleton_method(:pickray) { |x, y| [Geom::Point3d.new(x / 10.0, 50 - y / 10.0, 300.0), Geom::Vector3d.new(0.0, 0.0, -1.0)] }
+view.define_singleton_method(:write_image) { |options| File.binwrite(options[:filename], "\xFF\xD8anh".b) }
+model.define_singleton_method(:active_view) { view }
+model.define_singleton_method(:bounds) { Struct.new(:diagonal) { def empty?; false; end }.new(100.0) }
+model.define_singleton_method(:raytest) do |ray, _hidden|
+  spot = ray[0].to_a
+  [Geom::Point3d.new(spot[0], spot[1], 0.0), [Struct.new(:name, :typename, :persistent_id).new('Tủ dưới', 'Group', 5)]] if spot[0] < 40
+end
 C.current_chat = chat = C::Chat.new
 chat.show
 dialog = chat.instance_variable_get(:@dialog)

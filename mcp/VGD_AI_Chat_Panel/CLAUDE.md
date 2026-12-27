@@ -15,7 +15,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - `window/VGD_AI_Chat.ico`: hình chú robot của `icon.svg` trên nền nâu của theme.
 - `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `PHANMEM`, `TAT`), xem đầu tệp.
 - `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
-- `app/apps.rb`: đường tới từng cửa sổ của ba phần mềm, chọn cửa sổ. `app/panel_tools.rb`: công cụ, vé và câu hỏi. `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`; `EveryUndo` là hoàn tác ở cả ba. `app/window_dock.rb`: chỗ đặt trên màn hình. `app/chung.md`: hướng dẫn gửi cho model.
+- `app/apps.rb`: đường tới từng cửa sổ của ba phần mềm, chọn cửa sổ. `app/panel_tools.rb`: công cụ, vé và câu hỏi. `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`; `EveryUndo` là hoàn tác ở cả ba. `app/window_dock.rb`: chỗ đặt trên màn hình. Ghi chú trên khung nhìn: `Panel#note_view` gọi `vgd/goc_nhin` (trả ảnh và `goc`, dữ liệu riêng của từng phần mềm), `Panel#note_spot` gọi `vgd/cho` kèm `goc` đó (trả tên món `cho`, chỗ cho bot `tai`); phần mềm không phải nhớ gì. `app/chung.md`: hướng dẫn gửi cho model.
 - `installer/CAI_DAT.BAT`, `dev/package.py`: gói cài. Ruby và WebView2 tải lúc đóng gói, kiểm SHA-256, không commit.
 
 ## Kiểm thử

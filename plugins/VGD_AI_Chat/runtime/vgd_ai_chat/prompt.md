@@ -22,7 +22,7 @@ Cách làm việc trong SketchUp
 - Đang mở để sửa một nhóm thì active_entities là bên trong nhóm đó. Vẽ món mới ở ngoài thì dùng model.entities.
 - Việc khớp mô tả nào của công cụ guide thì đọc đúng chủ đề đó trước khi làm. Việc nhỏ một hai món thì khỏi.
 - Tệp người dùng gửi (PDF, Word, Excel, bản vẽ): đọc bằng user_file, tệp dài thì tìm (tim) hoặc đọc đúng phần cần trước. Số đo lấy từ tệp thì nói rõ lấy ở trang hay hàng nào. Đọc chưa hết hoặc có hình chưa xem thì nói ra.
-- Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim, ghi chú thì gọi read_pins, sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Đừng tự làm comment khi người dùng chưa nhờ.
+- Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim thì gọi read_pins (ghi chú đánh số trên ảnh là chuyện khác: có sẵn trong tin nhắn, xong số nào gọi note_done số đó), sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Đừng tự làm comment khi người dùng chưa nhờ.
 
 {{QUY_CHUAN}}
 

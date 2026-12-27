@@ -120,7 +120,17 @@
   /* Khung xem ảnh, tệp: phủ trong khung chat, không ra ngoài cửa sổ */
   #viewer { position:absolute; z-index:4; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; background:var(--vgd-bg); animation:look var(--vgd-dur-switch) ease; } @keyframes look { from { opacity:0; } } @media (prefers-reduced-motion:reduce) { #viewer { animation:none; } }
   #viewer-top { flex:none; display:flex; align-items:center; gap:4px; padding:8px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); } #viewer-name { min-width:0; padding-left:6px; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #viewer-count { flex:1; padding:0 6px; font-size:12px; color:var(--vgd-muted); } #viewer-open { flex:none; padding:5px 10px; font-size:12.5px; }
-  #viewer-stage { flex:1; min-height:0; position:relative; overflow:hidden; touch-action:none; } #viewer-stage > p { position:absolute; top:50%; left:0; right:0; margin:0; padding:0 24px; text-align:center; color:var(--vgd-muted); } #viewer-stage.loose { cursor:grab; } #viewer-stage.loose:active { cursor:grabbing; }
+  #viewer-body { flex:1; min-height:0; display:flex; } #viewer-space { flex:1; min-width:0; min-height:0; position:relative; overflow:hidden; touch-action:none; } #viewer-pins { position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none; }
+  /* Ghi chú đánh số trên ảnh: danh sách nằm bên phải, khung hẹp thì nằm dưới ảnh */
+  #viewer-side { flex:none; width:264px; display:flex; flex-direction:column; min-height:0; background:var(--vgd-surface); border-left:1px solid var(--vgd-border); } #viewer.narrow #viewer-body { flex-direction:column; } #viewer.narrow #viewer-side { width:auto; max-height:46%; border-left:0; border-top:1px solid var(--vgd-border); }
+  #viewer-hint { margin:0; padding:10px 12px 4px; font-size:12.5px; color:var(--vgd-muted); } #viewer-list { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:none; padding:6px 10px; } #viewer-list::-webkit-scrollbar { width:0; } #viewer-done { flex:none; gap:6px; margin:0; padding:8px 10px; border-top:1px solid var(--vgd-border); }
+  .row-note { display:flex; gap:8px; align-items:flex-start; padding:5px 2px; border-radius:9px; } .row-note.light { background:var(--vgd-elevated); } .row-note .body { flex:1; min-width:0; } .row-note textarea { display:block; min-height:34px; padding:6px 8px; font-size:13px; line-height:1.45; overflow:hidden; } .row-note small { display:block; font-size:11.5px; color:var(--vgd-muted); overflow-wrap:anywhere; } .row-note small:empty { display:none; } .row-note span { overflow-wrap:anywhere; } .row-note small.said { color:var(--vgd-text); } .row-note small.ask { color:var(--vgd-danger); }
+  .num, .mark { flex:none; display:flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border-radius:50%; font-size:12px; font-weight:700; line-height:1; background:rgb(208,40,44); color:white; } .num { margin-top:5px; } .num.done, .mark.done { background:rgb(38,122,72); }
+  .mark, .mark:hover:not(:disabled) { position:absolute; margin:-13px 0 0 -13px; width:26px; height:26px; border:2px solid white; box-shadow:0 1px 5px rgba(0,0,0,.45); pointer-events:auto; background:rgb(208,40,44); color:white; } .mark.done:hover:not(:disabled) { background:rgb(38,122,72); } .noting .mark { cursor:grab; } .mark.light { transform:scale(1.25); } .noting #viewer-stage, .noting #viewer-stage.loose { cursor:crosshair; }
+  .write { display:flex; gap:5px; align-items:center; padding:4px 10px 4px 7px; font-size:12.5px; border-radius:15px; } .write svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } .write[aria-pressed=true] { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); }
+  .noted { margin-top:8px; padding-top:6px; border-top:1px solid var(--vgd-border); } .noted > strong { display:block; margin-bottom:2px; font-size:12.5px; } .noted .row-note { padding:4px 0; } .noted .num { margin-top:0; width:20px; height:20px; font-size:11px; } .noted .vgd-checkbox { flex:none; margin-top:2px; } .noted .body { padding:0; border:0; background:none; text-align:left; font-size:13.5px; line-height:1.45; } .noted .body:hover span { text-decoration:underline; }
+  #images .count { position:absolute; left:4px; bottom:4px; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:700; line-height:1.5; background:rgb(208,40,44); color:white; pointer-events:none; }
+  #viewer-stage { position:absolute; top:0; right:0; bottom:0; left:0; overflow:hidden; } #viewer-stage > p { position:absolute; top:50%; left:0; right:0; margin:0; padding:0 24px; text-align:center; color:var(--vgd-muted); } #viewer-stage.loose { cursor:grab; } #viewer-stage.loose:active { cursor:grabbing; }
   .look-image { position:absolute; top:50%; left:50%; max-width:none; user-select:none; } .look-text { height:100%; overflow:auto; padding:12px 16px; touch-action:auto; } .look-text strong { display:block; margin:0 0 5px; font-size:12.5px; } .look-text pre { white-space:pre-wrap; overflow-wrap:anywhere; }
   #viewer-foot { flex:none; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 14px; padding:5px 8px 7px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); } #viewer-foot div { display:flex; align-items:center; font-size:12.5px; } #viewer-size { min-width:52px; padding:4px; border-color:transparent; background:none; font-size:12.5px; } #viewer-page { padding:0 4px; font-variant-numeric:tabular-nums; }
   #files { display:flex; flex-direction:column; gap:5px; } #files:not(:empty) { margin-bottom:7px; }
@@ -216,8 +226,10 @@
   <div id="viewer-top"><strong id="viewer-name"></strong><span id="viewer-count"></span>
     <button id="viewer-open" title="Mở bằng phần mềm mặc định của máy" hidden>Mở bằng phần mềm của máy</button>
     <button class="icon" id="viewer-close" aria-label="Đóng" title="Đóng (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div id="viewer-stage"></div>
+  <div id="viewer-body"><div id="viewer-space"><div id="viewer-stage"></div><div id="viewer-pins"></div></div>
+    <aside id="viewer-side" aria-label="Ghi chú trên ảnh" hidden><p id="viewer-hint"></p><div id="viewer-list"></div><div class="row" id="viewer-done"><button class="main" id="viewer-send">Gửi cho bot</button><button id="viewer-later">Viết thêm</button></div></aside></div>
   <div id="viewer-foot">
+    <div><button class="write" id="viewer-note" aria-pressed="false" title="Bấm vào chỗ cần sửa trên hình rồi ghi" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button></div>
     <div><button class="icon" id="viewer-back" aria-label="Món trước" title="Món trước (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="icon" id="viewer-next" aria-label="Món sau" title="Món sau (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
     <div id="viewer-pages" hidden><button class="icon" id="viewer-up" aria-label="Trang trước" title="Trang trước (Page Up)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg></button><span id="viewer-page" role="status"></span><button class="icon" id="viewer-down" aria-label="Trang sau" title="Trang sau (Page Down)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
     <div id="viewer-zoom" hidden><button class="icon" id="viewer-out" aria-label="Thu nhỏ" title="Thu nhỏ (-)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button id="viewer-size" title="Bấm để vừa khung"></button><button class="icon" id="viewer-in" aria-label="Phóng to" title="Phóng to (+), hoặc lăn chuột"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
@@ -309,7 +321,7 @@
     <div id="files"></div>
     <p id="files-long" role="status" hidden></p>
     <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
-    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="gap"></span>
+    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><span class="gap"></span>
       <button class="icon mic" type="button" data-for="text"></button>
       <button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button><button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button></div>
     <input type="file" id="pick-file" multiple hidden>
@@ -333,9 +345,10 @@
   <p id="quit-text">Mở lại: bấm biểu tượng VGD AI Chat ngoài màn hình, nút VGD AI Chat trong SketchUp, menu VGD trong 3ds Max, hoặc gõ VGDCHAT trong AutoCAD. Đoạn chat vẫn còn.</p>
   <div class="row"><button class="main" id="quit-go">Tắt</button><button id="quit-no">Để đó</button></div>
 </section>
-<div id="menu" role="menu" hidden></div>
+<div id="menu" role="menu" tabindex="-1" hidden></div>
 <script src="files.js"></script>
 <script src="viewer.js"></script>
+<script src="notes.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
@@ -405,7 +418,8 @@ const toBottom = () => { $('log').scrollTop = $('log').scrollHeight; };
 const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 60;
 
 // sent: ảnh, tệp gửi kèm tin này (sent_files.rb)
-function addMessage(role, text, from, sent) {
+// more: gc, loi khi tin có ghi chú đánh số (notes.js)
+function addMessage(role, text, from, sent, more = {}) {
   const follow = role === 'user' || atBottom(), el = document.createElement('div');
   el.className = 'msg ' + role + (role === 'user' && !filling ? ' now' : '');
   if (role === 'steps') el.appendChild(stepList(text));
@@ -413,9 +427,10 @@ function addMessage(role, text, from, sent) {
   else if (sent && sent.length) {
     // Dòng cuối kể tên tệp là cho bản cũ đọc, ở đây đã có hình
     const said = document.createElement('div');
-    said.textContent = text.replace(/(^|\n)\[[^\n]*\]$/, '');
+    said.textContent = more.gc ? more.loi || '' : text.replace(/(^|\n)\[[^\n]*\]$/, '');
     el.appendChild(sentThings(sent));
     if (said.textContent) el.appendChild(said);
+    if (more.gc && sentPins(sent).length) el.appendChild(noteSheet(sent, more.gc));
   } else el.textContent = text;
   $('welcome').hidden = true;
   // Tin nhắn ở phần mềm khác thì ghi rõ nơi nhắn
@@ -606,7 +621,7 @@ function openMenu(button, items) {
   menu.style.bottom = below ? 'auto' : innerHeight - at.top + 6 + 'px';
   menu.style.maxHeight = (below ? innerHeight - at.bottom : at.top) - 14 + 'px';
   menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + 'px';
-  if (!again) (menu.querySelector('[aria-checked=true]') || menu.querySelector('button')).focus();
+  if (!again) (menu.querySelector('[aria-checked=true]') || menu.querySelector('button') || menu).focus();
 }
 
 function closeMenu(back) {
@@ -839,6 +854,7 @@ const APPS = {
 function showApp(id) {
   app = id;
   document.body.dataset.app = id;
+  $('note').hidden = id !== 'chung';
   if (id !== 'chung') $('programs').hidden = true;
   $('welcome').querySelector('h1').textContent = APPS[id].title;
   $('ideas').textContent = '';
@@ -1236,15 +1252,16 @@ const handlers = {
     showFile(e);
     pinEditing = null;
     $('messages').textContent = '';
+    noteSets.clear();
     dropLive();
     filling = true;
-    e.log.forEach(m => { addMessage(m.role, m.text, m.app, m.gui); if (m.by) signLast(m.by); });
+    e.log.forEach(m => { addMessage(m.role, m.text, m.app, m.gui, m); if (m.by) signLast(m.by); });
     filling = false;
     $('welcome').hidden = !!e.log.length;
     showOld(e.old);
     setRunning(e.running);
     toBottom();
-    if (e.draft && !$('text').value && !images.length && !files.length) { $('text').value = e.draft.text; images = e.draft.images; files = e.draft.files || []; spoken = !!e.draft.spoken; showImages(); showFiles(); grow(); }
+    if (e.draft && !$('text').value && !images.length && !files.length) { $('text').value = e.draft.text; images = e.draft.images; files = e.draft.files || []; takeNotes(e.draft.notes); spoken = !!e.draft.spoken; showImages(); showFiles(); grow(); }
   },
   undo(e) {
     const follow = atBottom();
@@ -1254,7 +1271,8 @@ const handlers = {
     if (follow) toBottom();
   },
   file: showFile,
-  message(e) { dropLive(); addMessage(e.role, e.text, app, e.gui); },
+  message(e) { dropLive(); addMessage(e.role, e.text, app, e.gui, e); },
+  note_view: noteView, note_spot: noteSpot, note_state: noteState,
   delta(e) {
     const follow = atBottom();
     liveText += e.text;
@@ -1277,10 +1295,11 @@ function showImages() {
   images.forEach((src, i) => {
     const box = document.createElement('div'), b = document.createElement('button'), img = document.createElement('img'), remove = document.createElement('button');
     b.type = remove.type = 'button'; b.className = 'thumb'; b.title = 'Bấm để xem ảnh'; img.src = src; img.alt = `Ảnh ${i + 1} sẽ gửi`;
-    b.onclick = () => openViewer(images.map((one, n) => ({ src: one, ten: `Ảnh ${n + 1}` })), i, b);
+    b.onclick = () => { noting = pinsOf(src).length > 0; openViewer(imageItems(), i, b); };
     remove.className = 'remove'; remove.title = 'Bỏ ảnh này'; remove.setAttribute('aria-label', `Bỏ ảnh ${i + 1}`); remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
-    remove.onclick = () => { images.splice(i, 1); showImages(); keepDraft(); };
-    b.appendChild(img); box.append(b, remove); $('images').appendChild(box);
+    remove.onclick = () => { images.splice(i, 1); if (!images.includes(src)) marks.delete(src); showImages(); keepDraft(); };
+    b.appendChild(img); box.append(b, remove);
+    if (pinsOf(src).length) { const count = document.createElement('span'); count.className = 'count'; count.textContent = `${pinsOf(src).length} ghi chú`; box.appendChild(count); } $('images').appendChild(box);
   });
 }
 
@@ -1299,14 +1318,14 @@ function keepDraft() {
 function saveDraft() {
   clearTimeout(draftTimer);
   draftTimer = null;
-  sketchup.draft($('text').value, images, isSpoken(), tabId, draftFiles());
+  sketchup.draft($('text').value, images, isSpoken(), tabId, draftFiles(), noteList());
 }
 
 // ---- SketchUp 2027 mở nhiều file bằng tab: đổi tab thì chữ đang gõ ở lại tab cũ, ô nhắn hiện chữ của tab mới
 function changeTab(e) {
   if (tabId !== null && e.tab !== tabId) {
     if (draftTimer || filesBusy()) saveDraft();
-    $('text').value = ''; images = []; files = []; showImages(); showFiles(); grow();
+    $('text').value = ''; images = []; files = []; marks.clear(); showImages(); showFiles(); grow();
     spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
     $('voice').hidden = true;
   }
@@ -1355,8 +1374,9 @@ function send() {
   clearTimeout(draftTimer);
   draftTimer = null;
   $('elsewhere').hidden = true;
-  sketchup.send(text, images, isSpoken(), tabId, readyFiles(), [...document.querySelectorAll('#images img')].map(smallPicture));
-  $('text').value = ''; images = []; files = []; showImages(); showFiles(); grow();
+  const drawn = drawnNotes(), shown = drawnNotes(NOTE_SMALL);
+  sketchup.send(text, images, isSpoken(), tabId, readyFiles(), [...document.querySelectorAll('#images img')].map((img, i) => smallPicture(shown[i] || img)), noteList(), drawn.map(c => c ? c.toDataURL('image/jpeg', 0.9) : ''));
+  $('text').value = ''; images = []; files = []; marks.clear(); showImages(); showFiles(); grow();
   afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
   $('voice').hidden = true;
 }
@@ -1538,6 +1558,7 @@ $('model').onclick = () => toggleMenu($('model'), modelMenu);
 $('setup-go').onclick = () => sketchup[$('setup-go').dataset.action]();
 $('setup-cancel').onclick = () => sketchup.cancel_setup();
 startViewer();
+startNotes();
 VGDTheme.start({ key: 'vgd.claude_chat.theme', button: $('theme') });
 window.addEventListener('DOMContentLoaded', () => { sketchup.ready(); tellWindow('phan_mem'); });
 </script>

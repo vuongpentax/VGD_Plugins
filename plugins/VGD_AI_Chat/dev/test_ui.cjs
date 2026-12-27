@@ -102,7 +102,7 @@ const check = (name, ok, detail) => {
   check('Shift+Enter chỉ xuống dòng', (await lastCall('send')) === null);
   await page.fill('#text', 'vẽ tủ');
   await page.press('#text', 'Enter');
-  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true, 't1', [], []]), await lastCall('send'));
+  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true, 't1', [], [], [], []]), await lastCall('send'));
   await receive({ type: 'message', role: 'assistant', text: '<img src=x onerror="window.hong=1"> **đậm**' });
   check('chữ từ model không thành thẻ HTML', await page.evaluate(() => !document.querySelector('#messages img') && !window.hong));
 
@@ -119,7 +119,7 @@ const check = (name, ok, detail) => {
   // ---- tin nháp
   await page.fill('#text', 'đang gõ dở');
   await page.waitForTimeout(350);
-  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', [], true, 't1', []]), await lastCall('draft'));
+  check('đang gõ thì cất tin nháp', JSON.stringify(await lastCall('draft')) === JSON.stringify(['draft', 'đang gõ dở', [], true, 't1', [], []]), await lastCall('draft'));
   await page.fill('#text', '');
 
   // ---- cấp độ quyền
@@ -422,9 +422,9 @@ const check = (name, ok, detail) => {
   // Trả lại sau khi các tin gửi bằng fill ở trên làm khung nghĩ vừa có tin nói
   await typed('a b'); await sent();
   await typed('xoa tu.skp nghe');
-  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false, 't1', [], []]), await lastCall('send'));
+  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false, 't1', [], [], [], []]), await lastCall('send'));
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
-  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', [], []]), await lastCall('send'));
+  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', [], [], [], []]), await lastCall('send'));
   await page.evaluate(() => {
     const t = document.getElementById('text');
     const key = (name, code) => t.dispatchEvent(new KeyboardEvent('keydown', { key: name, code, bubbles: true }));
@@ -433,7 +433,7 @@ const check = (name, ok, detail) => {
     t.value = 'xoá ';
   });
   await typed('tu.skp');
-  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', [], []]), await lastCall('send'));
+  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', [], [], [], []]), await lastCall('send'));
   await typed('xoa '); await put('tu.skp');
   check('tự bấm Win + H, nói thêm tên file: nhận ra là chữ nói', (await sent())[2] === true);
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
@@ -818,7 +818,7 @@ const check = (name, ok, detail) => {
   // ---- nhiều tab trong SketchUp 2027
   await page.fill('#text', 'dở ở tab một');
   await receive({ ...empty, tab: 't2', file: 'hai.skp', old: [], draft: { text: '', images: [] } });
-  check('đổi tab thì chữ gõ dở được cất cho đúng tab cũ, ô nhắn trống', JSON.stringify((await lastCall('draft')).filter((_, i) => i !== 3)) === JSON.stringify(['draft', 'dở ở tab một', [], 't1', []]) && (await page.inputValue('#text')) === '', await lastCall('draft'));
+  check('đổi tab thì chữ gõ dở được cất cho đúng tab cũ, ô nhắn trống', JSON.stringify((await lastCall('draft')).filter((_, i) => i !== 3)) === JSON.stringify(['draft', 'dở ở tab một', [], 't1', [], []]) && (await page.inputValue('#text')) === '', await lastCall('draft'));
   await receive({ type: 'elsewhere', state: 'wait', file: 'mot.skp' });
   check('bot chờ ở tab khác thì báo rõ tab nào, khoá nút Gửi, có nút Dừng', (await page.textContent('#elsewhere span')).includes('quay lại tab mot.skp') && await page.isDisabled('#send') && await page.isVisible('#elsewhere-stop'));
   const sends = await page.evaluate(() => window.calls.filter(c => c[0] === 'send').length);

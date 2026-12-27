@@ -4,6 +4,7 @@ Chỉ có những hàm AutoLISP có thật mà phần nối dùng; gọi hàm kh
 Chạy: python autolisp_gia.py <vgd_mcp.lsp>, rồi mỗi dòng ở stdin là một dòng gõ vào dòng lệnh AutoCAD.
 """
 import copy
+import functools
 import math
 import os
 import sys
@@ -182,7 +183,7 @@ class Drawing(object):
         self.tables = {'LAYER': [alist((0, 'LAYER'), (2, '0'), (70, 0), (62, 7))], 'BLOCK': [alist((0, 'BLOCK'), (2, 'CUA'), (70, 2)), alist((0, 'BLOCK'), (2, '*Model_Space'), (70, 0))]}
         self.vars = {'DWGPREFIX': 'C:\\Dự án\\', 'DWGNAME': 'Mặt bằng.dwg', 'LISPSYS': 1, 'CMDACTIVE': 0, 'CMDECHO': 1, 'ACADVER': '24.1s (LMS Tech)', 'PROGRAM': 'acad', 'DWGTITLED': 1,
                      'DBMOD': 0, 'INSUNITS': 4, 'EXTMIN': [0.0, 0.0, 0.0], 'EXTMAX': [1234567.891, 200.0, 0.0], 'CTAB': 'Model', 'CVPORT': 2, 'TILEMODE': 1, 'CLAYER': '0', 'DIMSTYLE': 'ISO-25',
-                     'TEXTSTYLE': 'Standard', 'WORLDUCS': 1, 'UNDOCTL': 5}
+                     'TEXTSTYLE': 'Standard', 'WORLDUCS': 1, 'UNDOCTL': 5, 'SCREENSIZE': [1000.0, 500.0], 'VIEWSIZE': 100.0, 'VIEWCTR': [100.0, 50.0, 0.0]}
         self.view = []
 
     def state(self):
@@ -242,7 +243,7 @@ class Lisp(object):
             if name.startswith('f_'):
                 self.funs[name[2:].upper().replace('__', '-')] = getattr(self, name)
         self.funs.update({'+': lambda *a: sum(a), '-': lambda a, *b: a - sum(b) if b else -a, '*': lambda *a: math.prod(a), '1+': lambda a: a + 1, '1-': lambda a: a - 1,
-                          '/': lambda a, b: a // b if isinstance(a, int) and isinstance(b, int) else a / b,
+                          '/': lambda a, *b: functools.reduce(lambda x, y: x // y if isinstance(x, int) and isinstance(y, int) else x / y, b, a),
                           '=': lambda a, b: truth(a == b), '/=': lambda a, b: truth(a != b), '<': lambda a, b: truth(a < b), '>': lambda a, b: truth(a > b),
                           '<=': lambda a, b: truth(a <= b), '>=': lambda a, b: truth(a >= b), 'CAR': car, 'CDR': cdr, 'CADR': lambda v: car(cdr(v)), 'CAAR': lambda v: car(car(v)),
                           'CADDR': lambda v: car(cdr(cdr(v))), 'CADAR': lambda v: car(cdr(car(v))), 'CAADR': lambda v: car(car(cdr(v))), 'CADADR': lambda v: car(cdr(car(cdr(v)))), 'CONS': cons})
@@ -513,8 +514,19 @@ class Lisp(object):
     def f_handent(self, handle):
         return next((Ename(e) for e in self.dwg.ents if e['h'] == handle.upper()), None)
 
-    def f_ssget(self, how, filters=None):
+    # Hệ toạ độ người dùng trùng hệ gốc
+    f_trans = staticmethod(lambda p, _from, _to, _way=None: [float(v) for v in p])
+
+    def f_ssget(self, how, filters=None, corner=None):
         alive = [Ename(e) for e in self.dwg.ents if not e['dead']]
+        if how == '_C':
+            low, high = filters, corner
+
+            def touches(e):
+                self.f_vla__getboundingbox(e.ent, 'LOW_', 'HIGH_')
+                a, b = self.vars['LOW_'], self.vars['HIGH_']
+                return all(a[i] <= high[i] and b[i] >= low[i] for i in (0, 1))
+            return [e for e in alive if touches(e)] or None
         if how == '_I':
             return [e for e in alive if e.ent.get('picked')] or None
 
