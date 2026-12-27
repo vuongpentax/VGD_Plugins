@@ -229,6 +229,20 @@ Cần biết:
 - Nghi lộ khoá thì vào **Việc khác**, bấm **Đổi khoá**, rồi bấm lại **Nối với Claude Code**. App Claude thì khỏi làm lại.
 - Dựng sai thì mở Kết nối, bấm **Hoàn tác phần vừa làm**, hoặc Ctrl+Z.
 
+## Dùng 3ds Max và AutoCAD từ khung chat
+
+Bot trong khung chat này làm luôn trong 3ds Max, AutoCAD trên cùng máy, ví dụ "lấy kích thước tủ trong SketchUp rồi vẽ mặt đứng sang AutoCAD". Claude, Gemini, ChatGPT đều được.
+
+1. Cài VGD 3dsMax MCP, VGD AutoCAD MCP (3ds Max 2022, AutoCAD 2022, AutoCAD LT 2024 trở lên).
+2. Trong bảng của phần đó, tích **Cho Claude kết nối**. Không cần bấm Nối với Claude Code.
+3. Ở khung chat SketchUp, mở ngăn bên trái, vào **Kết nối**, bật **Dùng 3ds Max** hoặc **Dùng AutoCAD**. Dòng dưới công tắc ghi "Dùng được" là xong, chưa được thì ghi lý do.
+
+Cần biết:
+- Bot muốn vẽ, sửa thì ô hỏi hiện ở 3ds Max hoặc AutoCAD, qua bên đó bấm. Xoá, lưu, ghi file thì lần nào cũng hỏi, ở cấp nào cũng vậy.
+- Cấp Plan thì bot chỉ xem bên đó.
+- **Hoàn tác cả lượt** chỉ lùi phần trong SketchUp. Bên kia thì bấm Ctrl+Z ở đó, hoặc nhắn bot lùi lại.
+- Không dùng thì tắt công tắc cho đỡ hao token.
+
 ## Kỹ năng (skill)
 
 Không có skill vẫn dựng hình được. Plugin đã kèm quy tắc chung VGD: đơn vị mm, ván 17.5, cách đặt tên, component, tag. Yêu cầu trong chat luôn được ưu tiên hơn quy tắc này.

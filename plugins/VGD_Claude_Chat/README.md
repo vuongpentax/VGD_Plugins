@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.22, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.22.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.23, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_Claude_Chat_v0.5.1-beta.23.rbz`. Windows, SketchUp 2022 trở lên.
 
 ## Tính năng
 
@@ -26,6 +26,7 @@ Bản đang thử: 0.5.1-beta.22, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELE
 - Quy tắc chung: lời dặn của người dùng lưu một chỗ, Claude, Gemini, ChatGPT đều nhận đúng cùng một bộ, ở mọi file. Dặn trong chat thì bot đề nghị, bấm Lưu mới tính.
 - Quy chuẩn dựng hình lấy từ repo công khai [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills), mọi máy dùng chung: sửa ở đó, mở lại SketchUp là bot theo bản mới, không phải cài lại plugin, không cần tài khoản GitHub. Mất mạng thì dùng bản đã tải, chưa tải lần nào thì dùng bản kèm plugin.
 - Cho Claude Code và app Claude trên cùng máy dùng công cụ SketchUp, không qua khung chat; mở nhiều cửa sổ thì chọn theo tên file. Tắt sẵn; việc cần phép vẫn hỏi trong SketchUp.
+- Bot trong khung chat xem, vẽ, sửa luôn trong 3ds Max và AutoCAD trên cùng máy, chung một đoạn chat, cả ba hãng dùng được. Tắt sẵn; cần cài VGD 3dsMax MCP, VGD AutoCAD MCP.
 - Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
@@ -60,6 +61,16 @@ Mục Kết nối trong ngăn bên trái. Bật thì mở thêm một máy chủ
 5. **Khung chat đang làm** thì việc từ bên ngoài chờ. Đóng khung chat vẫn dùng được, cần hỏi thì khung tự mở.
 6. **Quy chuẩn và quy tắc** gửi kèm kết quả công cụ đầu tiên, và gửi lại khi vừa đổi. Công cụ gắn với khung chat (tệp gửi kèm, kỹ năng, đề nghị quy tắc) thì không đưa ra ngoài.
 7. Có nút hoàn tác riêng, và chép `.skp` trước khi sửa như khung chat.
+
+### 3ds Max và AutoCAD trong khung chat (`links.rb`, `relay.rb`)
+
+Hai phần nối (VGD 3dsMax MCP, VGD AutoCAD MCP, thư mục `mcp/`) là chương trình riêng, cài riêng. Khung chat không đưa thẳng chúng cho từng hãng mà nhận công cụ của chúng vào máy chủ công cụ của mình rồi chuyển tiếp, nên:
+
+1. **Ba hãng như nhau**: Claude, Gemini, ChatGPT thấy cùng một bộ công cụ, tên thêm đầu `max_`, `cad_`. Phần mô tả nào Gemini không nhận thì đổi cách ghi, gọi thì đổi lại.
+2. **Quyền**: bên nào giữ quyền bên đó, ô hỏi do 3ds Max, AutoCAD hiện. Khung chat chỉ làm chặt thêm: Plan chỉ cho công cụ xem; Manual hỏi trong khung chat khi bên đó đang để tự sửa. Không cấp nào, không câu nhắn nào làm bên đó bớt hỏi.
+3. **3ds Max**: gọi máy chủ HTTP trong 3ds Max, cổng và khoá đọc từ cài đặt của phần nối mỗi lần gọi, chỉ gửi khi tiến trình 3ds Max ghi trong đó còn chạy. **AutoCAD**: chạy `VGD_AutoCAD_MCP.exe mcp`, đóng theo khung chat, theo công tắc, và mở lại khi sang cuộc trò chuyện khác.
+4. **Danh sách công cụ** hỏi lại mỗi lượt, giữ bản gần nhất trong `noi_max.json`, `noi_cad.json`. Bật cả hai thì mỗi yêu cầu dài thêm khoảng 10.000 ký tự, nên không dùng thì tắt.
+5. Hoàn tác cả lượt và sao lưu `.skp` không tính phần bên kia; hai phần nối tự sao lưu và có công cụ lùi riêng.
 
 ### Quy chuẩn từ repo chung
 
@@ -184,12 +195,12 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.22 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD Claude Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.23 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.22:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.23:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-claude-chat-tests.yml`).
@@ -199,6 +210,8 @@ Khung nằm như tray: đã thử với cửa sổ Windows thật do test tạo 
 Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo thả vào khung (bản SketchUp nào không cho thả thì dùng nút +), tệp vài chục MB, và việc bot nhập DWG, SKP, DXF vào model. Chưa thử với tệp lưu từ chính Microsoft Office và AutoCAD.
 
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
+
+3ds Max và AutoCAD: `dev/test_links_real.rb` chạy khung chat với chính hai phần nối trên Windows của GitHub; 3ds Max, AutoCAD, SketchUp là giả. Chưa thử với phần mềm thật. Cần thử tận tay: bật từng công tắc, nhờ xem cảnh, xem bản vẽ, vẽ một món, bấm Không, bấm Dừng lúc ô hỏi đang hiện.
 
 Nhiều cửa sổ: đã thử với hai tiến trình thật nối nhau qua cổng thật, SketchUp là giả. Chưa thử với hai cửa sổ SketchUp thật.
 

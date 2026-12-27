@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Khung chat dùng luôn 3ds Max và AutoCAD (beta.23):
+- Mục Kết nối trong ngăn bên trái có hai công tắc Dùng 3ds Max, Dùng AutoCAD, tắt sẵn. Bật thì bot trong khung chat xem, vẽ, sửa được trong phần mềm đó, cùng một đoạn chat với SketchUp.
+- Dùng được với cả Claude, Gemini, ChatGPT. Cần cài VGD 3dsMax MCP, VGD AutoCAD MCP trước (3ds Max 2022, AutoCAD 2022, AutoCAD LT 2024 trở lên) và tích "Cho Claude kết nối" bên đó.
+- Ô hỏi phép hiện ở phần mềm đó. Xoá, lưu, ghi file bên đó thì lần nào cũng hỏi, ở mọi cấp, kể cả Bypass. Cấp Plan chỉ xem. Cấp Manual thì khung chat hỏi thêm khi bên đó đang để tự sửa.
+- Bấm Dừng thì việc đang chờ bên đó cũng dừng. Nút Hoàn tác cả lượt chỉ lùi phần trong SketchUp.
+- Bot không đọc được khoá và không tự đổi được mức quyền của hai phần nối.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Chụp theo scene, chọn cửa sổ, bot tự hoàn tác (beta.22):
 - Bot chụp được theo tên scene, theo món (tự zoom vừa món) hoặc theo góc chuẩn (trước, sau, trái, phải, trên, dưới, phối cảnh), ảnh rộng tới 1600 dù khung vẽ nhỏ hơn. Chụp xong góc nhìn, scene, tag ẩn hiện trở lại như cũ.
 - Bot làm sai thì tự lùi đúng lần sửa gần nhất của nó. Có thao tác của người dùng hoặc plugin khác xen vào thì từ chối, không đụng tới phần đó.
