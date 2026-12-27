@@ -73,7 +73,7 @@ namespace VGD.Khung
             Font = new Font("Segoe UI", 9.75f);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
-            ShowInTaskbar = MaximizeBox = MinimizeBox = false;
+            ShowInTaskbar = false;
             TopMost = true;
             MinimumSize = new Size(320, 420);
             StartPosition = FormStartPosition.Manual;

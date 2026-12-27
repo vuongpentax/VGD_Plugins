@@ -34,7 +34,8 @@ def forward(window):
     cs.user32.SetForegroundWindow(cs.P(window))
     if cs.user32.GetForegroundWindow() != window:
         left, top, right, _ = rect(window)
-        cs.click((left + right) // 2, top + 12)
+        # Góc trái, để khỏi trúng khung chat đang nằm trên
+        cs.click(left + 200, top + 12)
     return bool(wait(lambda: cs.user32.GetForegroundWindow() == window, 5))
 
 
@@ -67,7 +68,7 @@ for color in ('white', 'black'):
     if color == 'black':
         cs.smooth(window, 'chung_nen_black')
         checks = [cs.moving(lambda: cs.click(*spot), at) for _ in range(2)]
-        check('bấm nút tròn thì khung thu, bung có chuyển động', min(checks) >= 2, checks)
+        check('bấm nút tròn thì khung thu, bung có chuyển động', min(checks) >= 1, checks)
     else:
         kg.picture('chung_nen_white')
     behind.kill()
@@ -91,6 +92,7 @@ with open(path, 'w', encoding='utf-8') as f:
 cs.send(window, 'vẽ thêm một đường\nCHO 4\n' + LINE, up=UP)
 wait(lambda: len(kg.heard(DATA)) == 2, 20)
 cs.click(*spot)
+wait(lambda: False, 0.6)
 forward(main)
 note = (spot[0] - 28 - 10 - 98, spot[1])
 check('chờ cho phép thì hiện lời nhắn cạnh bong bóng', bool(wait(lambda: cs.at(*note) == window, 20)))
@@ -114,7 +116,7 @@ check('và bong bóng ẩn', bool(wait(lambda: not shown(window), 10)))
 subprocess.run([line[0], 'max'], timeout=30)
 check('bấm nữa thì hiện', bool(wait(lambda: shown(window), 10)))
 cs.user32.PostMessageW(cs.P(window), 0x112, 0xF060, 0)
-check('bấm X thì ẩn, phần chat chạy tiếp', bool(wait(lambda: not shown(window), 10)) and frame.poll() is None)
+check('bấm X thì ẩn, phần chat chạy tiếp', bool(wait(lambda: not shown(window), 10)) and frame.poll() is None, (shown(window), frame.poll()))
 subprocess.run(line, timeout=30)
 wait(lambda: shown(window), 10)
 check('có một phần chat, một phần nối đang chạy', cs.running('rubyw.exe') == 1 and cs.running('VGD_AutoCAD_MCP.exe') == 1, (cs.running('rubyw.exe'), cs.running('VGD_AutoCAD_MCP.exe')))

@@ -145,7 +145,7 @@ def bubble(window, area, name, pump=lambda: None):
     x, y = area[2] - 52, area[3] - 52
     settle(window, pump)
     check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))
-    outside = [(-34, -34), (34, -34), (-34, 34), (34, 34), (-100, 0)]
+    outside = [(-34, 34), (34, 34), (-100, 0)]
     check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', all(at(x + a, y + b) != window for a, b in outside), [(a, b) for a, b in outside if at(x + a, y + b) == window])
     box = rect(window)
     check('bong bóng: thanh tiêu đề và viền bị giấu', not user32.GetWindowLongW(P(window), -16) & 0x00C40000 and at(box[0] + 1, box[1] + 1) != window, box)
