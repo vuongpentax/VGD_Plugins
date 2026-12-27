@@ -15,7 +15,7 @@ namespace VGD.AutoCad
         class Job
         {
             public object Id, Progress;
-            public string Name;
+            public string Name, Ticket;
             public Dictionary<string, object> Args;
             public volatile bool Stopped;
             public int Beats;
@@ -31,11 +31,11 @@ namespace VGD.AutoCad
         readonly BlockingCollection<Job> queue = new BlockingCollection<Job>();
         readonly List<Job> open = new List<Job>();
 
-        public Server(Stream from, Stream to, IAcad acad, Func<Question, Reply> ask)
+        public Server(Stream from, Stream to, Session session)
         {
             this.from = new StreamReader(from, new UTF8Encoding(false));
             this.to = new StreamWriter(to, new UTF8Encoding(false)) { AutoFlush = false, NewLine = "\n" };
-            session = new Session(acad, ask);
+            this.session = session;
         }
 
         // Chạy tới khi bên kia đóng stdin
@@ -91,9 +91,12 @@ namespace VGD.AutoCad
                         "serverInfo", Json.Map("name", App.Name, "version", App.Version), "instructions", Session.Instructions)));
                     return;
                 case "ping": Send(Json.Map("id", id, "result", Json.Map())); return;
-                case "tools/list": Send(Json.Map("id", id, "result", Json.Map("tools", Tools.List()))); return;
+                case "tools/list": Send(Json.Map("id", id, "result", Json.Map("tools", session.List()))); return;
                 case "tools/call":
-                    Job added = new Job { Id = id, Name = Json.GetText(args, "name"), Args = Json.GetMap(args, "arguments") ?? new Dictionary<string, object>(), Progress = Json.Get(Json.GetMap(args, "_meta"), "progressToken") };
+                case PanelSession.Where:
+                    Dictionary<string, object> meta = Json.GetMap(args, "_meta");
+                    Job added = new Job { Id = id, Name = method == "tools/call" ? Json.GetText(args, "name") : method, Args = Json.GetMap(args, "arguments") ?? new Dictionary<string, object>(),
+                        Progress = Json.Get(meta, "progressToken"), Ticket = Json.GetText(meta, PanelSession.Key) };
                     lock (open) open.Add(added);
                     queue.Add(added);
                     return;
@@ -106,7 +109,7 @@ namespace VGD.AutoCad
         {
             foreach (Job job in queue.GetConsumingEnumerable())
             {
-                Dictionary<string, object> result = job.Stopped ? null : session.Call(job.Name, job.Args, () => job.Stopped);
+                Dictionary<string, object> result = job.Stopped ? null : session.Call(job.Name, job.Args, () => job.Stopped, job.Ticket);
                 lock (open) open.Remove(job);
                 if (!job.Stopped) Send(Json.Map("id", job.Id, "result", result));
             }

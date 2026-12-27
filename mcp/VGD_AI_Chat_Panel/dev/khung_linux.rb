@@ -9,6 +9,8 @@ module VGD
 
       def initialize(command, folder, talk = false)
         inner = command[%r{\Acmd\.exe /d /s /c "(.*)"\z}m, 1] || command
+        # Phần nối AutoCAD là chương trình Windows: bài test đưa lệnh khác
+        inner = inner.sub(/"[^"]*VGD_AutoCAD_MCP\.exe" khung \S+/) { ENV.fetch('VGD_TEST_CAD') }
         inner = inner.tr('\\', '/').gsub(/(>|2>) nul\b/, '\1 /dev/null').sub('(type ', '(cat ').sub(/& ping .*?\)/, '; sleep 1)')
         from, @input = IO.pipe if talk
         @pid = Process.spawn('sh', '-c', "exec 3>&-; #{inner}", chdir: folder, in: talk ? from : '/dev/null', pgroup: true)

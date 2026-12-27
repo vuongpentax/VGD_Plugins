@@ -50,6 +50,17 @@ class Kinds(unittest.TestCase):
         self.assertFalse(risk.writes_undo('b.name = "undo on"'))
         self.assertEqual(['D:\\Dự án\\a.max', 'C:/b.txt'], risk.paths('saveMaxFile @"D:\\Dự án\\a.max"; deleteFile "C:/b.txt"; print "abc"'))
 
+    def test_clear(self):
+        """Tin nhắn đã nhờ rồi thì khung chat khỏi hỏi lại, nên phải chắc lệnh chỉ đụng đúng file đã khai."""
+        old, new = 'D:/Dự án/a.max', 'D:/Dự án/b.max'
+        for code, files in [('deleteFile "D:/Dự án/a.max"', [old]), ('deleteFile @"D:\\Dự án\\a.max"', [old]), ('deleteFile ("D:/Dự án/a.max")', [old]), ('renameFile "D:/Dự án/a.max" "D:/Dự án/b.max"', [old, new]),
+                            ('saveMaxFile (maxFilePath + maxFileName)', [old]), ('saveMaxFile "D:/Dự án/a.max" quiet:true', [old]), ('exportFile "D:/Dự án/a.max" #noPrompt', [old])]:
+            self.assertTrue(risk.clear(code, files, old), code)
+        for code, files in [('deleteFile (d + "a.max")', [old]), ('deleteFile ("D:/Dự án/a.max" + s)', [old]), ('deleteFile "D:/Dự án/a.max"; deleteFile f', [old]), ('f = deleteFile; f "D:/Dự án/a.max"', [old]),
+                            ('saveMaxFile x', [old]), ('renameFile "D:/Dự án/a.max" y', [old]), ('deleteFile "D:/Dự án/a.max"', [new]), ('for f in getFiles "D:/*" do deleteFile f', [old]),
+                            ('f = openFile "D:/Dự án/a.max" mode:"w"', [old])]:
+            self.assertFalse(risk.clear(code, files, old), code)
+
 
 if __name__ == '__main__':
     unittest.main()

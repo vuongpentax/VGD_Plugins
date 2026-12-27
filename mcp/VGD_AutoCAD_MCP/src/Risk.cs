@@ -22,6 +22,11 @@ namespace VGD.AutoCad
         public const string Command = "chạy lệnh AutoCAD chưa rõ có đụng tới file không";
 
         static readonly string[] Files = { Delete, Write, Save };
+        // Mã gửi cho khung VGD AI Chat (Khung.cs); bên đó có tên và luật riêng cho từng loại
+        public static readonly Dictionary<string, string> Ids = new Dictionary<string, string> {
+            { Delete, "xoa" }, { Write, "ghi" }, { Save, "luu" }, { Overwrite, "de" }, { Draw, "ve" }, { Run, "chay" }, { LowLevel, "thap" }, { Scene, "canh" }, { Load, "nap" }, { Indirect, "ngam" },
+            { Settings, "cai" }, { Command, "lenh" }
+        };
         // Những việc Ctrl+Z không lấy lại được
         static readonly string[] Lasting = { Delete, Write, Save, Overwrite, Run, LowLevel, Scene, Indirect, Settings, Command };
 
@@ -30,13 +35,17 @@ namespace VGD.AutoCad
         public bool ReadsOnly { get { return Kinds.Count == 0 && !changes; } }
         public bool TouchesFiles { get { return Kinds.Any(k => Files.Contains(k)); } }
         // Tên file viết thẳng trong code
-        public List<string> Paths { get { return strings.Where(s => s.Length < 260 && LooksLikeFile(s)).Distinct().Take(8).ToList(); } }
+        public List<string> Paths { get { return Written.Take(8).ToList(); } }
+        IEnumerable<string> Written { get { return strings.Where(s => s.Length < 260 && LooksLikeFile(s)).Distinct(); } }
+        // Ngoài việc với file ra thì lệnh không làm gì khác
+        public bool OnlyFiles { get { return TouchesFiles && !others && Kinds.All(k => Files.Contains(k)); } }
 
         public static bool Permanent(IEnumerable<string> kinds) { return kinds.Any(k => Lasting.Contains(k)); }
 
         readonly HashSet<string> used = new HashSet<string>(), defined = new HashSet<string>(), symbols = new HashSet<string>();
         readonly List<string> strings = new List<string>();
-        bool changes;
+        // vague: có việc với file mà đường dẫn ghép hoặc nằm trong biến. saves: có lệnh lưu bản vẽ đang mở
+        bool changes, others, vague, saves;
 
         static HashSet<string> Words(string text)
         {
@@ -109,6 +118,17 @@ namespace VGD.AutoCad
             return risk;
         }
 
+        // Biết chắc lệnh đụng tới đúng những file đã khai: mọi đường dẫn viết thẳng trong code và khớp với phần khai. Lưu bản vẽ đang mở thì không có đường dẫn
+        public bool Clear(IEnumerable<string> declared, string drawing)
+        {
+            if (vague) return false;
+            HashSet<string> wanted = new HashSet<string>(declared.Select(Plain)), written = new HashSet<string>(Written.Select(Plain));
+            if (saves) written.Add(Plain(drawing));
+            return written.SetEquals(wanted);
+        }
+
+        static string Plain(string path) { return System.Text.RegularExpressions.Regex.Replace(path.Replace('\\', '/'), "/+", "/").ToLowerInvariant(); }
+
         void Add(string kind) { if (!Kinds.Contains(kind)) Kinds.Add(kind); }
 
         void Judge()
@@ -123,12 +143,33 @@ namespace VGD.AutoCad
             // Mã của phần nối và những gì chạy mãi về sau không được đụng tới
             if (symbols.Concat(strings.Select(s => s.ToLowerInvariant())).Any(s => s.Contains("vgdmcp") || s.Contains("vgd_autocad_mcp") || s.Contains("vgd_mcp") || s.StartsWith("vgd:")))
                 Problem = "Lệnh không được đụng vào phần của VGD AutoCAD MCP.";
-            if (defined.Any(d => Reads.Contains(d))) changes = true;
-            if (used.Any(name => !Reads.Contains(name) && !defined.Contains(name) && !name.StartsWith("vla-get-"))) changes = true;
+            if (defined.Any(d => Reads.Contains(d))) changes = others = true;
+            foreach (string name in used.Where(name => !Reads.Contains(name) && !defined.Contains(name) && !name.StartsWith("vla-get-")))
+            {
+                changes = true;
+                if (!OfFiles(name)) others = true;
+            }
+            // Hàm đụng file mà không thấy được gọi thẳng với đường dẫn viết sẵn: đặt tên khác, đem đi apply...
+            if (symbols.Any(s => OfFiles(s) && !sure.Contains(s))) vague = true;
+        }
+
+        static bool OfFiles(string name) { return Files.Any(kind => Dangerous[kind].Contains(name)); }
+
+        // Tên hàm đụng file đã gặp ở chỗ gọi thẳng
+        readonly HashSet<string> sure = new HashSet<string>();
+
+        void Sure(string name, LList list, int from)
+        {
+            sure.Add(name);
+            if (name == "vla-save" && list.Items.Count <= from) saves = true;
+            else if (list.Items.Count <= from || !(list[from] is Str)) vague = true;
+            if ((name == "vl-file-rename" || name == "vl-file-copy") && !(list[from + 1] is Str)) vague = true;
         }
 
         static bool LooksLikeFile(string text)
         {
+            // Tên lệnh kiểu "_.QSAVE" không phải file
+            if (text.TrimStart('_').StartsWith(".")) return false;
             int dot = text.LastIndexOf('.');
             return dot > 0 && text.Length - dot >= 3 && text.Length - dot <= 7 && text.Skip(dot + 1).All(char.IsLetterOrDigit) && !text.Skip(dot + 1).All(char.IsDigit);
         }
@@ -138,14 +179,22 @@ namespace VGD.AutoCad
             Atom atom = x as Atom;
             Str text = x as Str;
             LList list = x as LList;
-            if (atom != null) { if (atom.Number == null) symbols.Add(atom.Name); }
+            if (atom != null) Name(atom);
             else if (text != null) strings.Add(text.Value);
             else if (list != null)
             {
-                if (list.Tail != null) changes = true;
-                if (list.Head == null) { foreach (object item in list.Items) Walk(item); if (!(list[0] is LList)) changes = true; }
+                if (list.Tail != null) changes = others = true;
+                if (list.Head == null) { foreach (object item in list.Items) Walk(item); if (!(list[0] is LList)) changes = others = true; }
                 else Form(list.Head.Name, list);
             }
+        }
+
+        // Tên đứng ngoài chỗ gọi: có thể là hàm đem đặt tên khác hoặc đưa cho hàm khác chạy
+        void Name(Atom atom)
+        {
+            if (atom.Number != null) return;
+            symbols.Add(atom.Name);
+            if (OfFiles(atom.Name)) vague = true;
         }
 
         void WalkFrom(LList list, int start)
@@ -159,7 +208,7 @@ namespace VGD.AutoCad
             Atom atom = x as Atom;
             Str text = x as Str;
             LList list = x as LList;
-            if (atom != null) { if (atom.Number == null) symbols.Add(atom.Name); }
+            if (atom != null) Name(atom);
             else if (text != null) strings.Add(text.Value);
             else if (list != null) { foreach (object item in list.Items) Data(item); Data(list.Tail); }
         }
@@ -177,7 +226,7 @@ namespace VGD.AutoCad
                 case "quote":
                 case "function":
                     LList inner = list[1] as LList;
-                    if (list[1] is Atom) Use(((Atom)list[1]).Name);
+                    if (list[1] is Atom) { Use(((Atom)list[1]).Name); Name((Atom)list[1]); }
                     else if (inner != null && inner.Head != null && inner.Head.Name == "lambda") Walk(inner);
                     else Data(list[1]);
                     return;
@@ -200,7 +249,7 @@ namespace VGD.AutoCad
                     for (int i = 1; i < list.Items.Count; i += 2)
                     {
                         Atom target = list.Items[i] as Atom;
-                        if (target == null || Reads.Contains(target.Name)) changes = true;
+                        if (target == null || Reads.Contains(target.Name)) changes = others = true;
                         if (target != null) symbols.Add(target.Name);
                         Walk(list[i + 1]);
                     }
@@ -217,11 +266,12 @@ namespace VGD.AutoCad
                 case "vl-cmdf":
                     changes = true;
                     CommandLine(list);
+                    CommandFiles(list);
                     WalkFrom(list, 1);
                     return;
                 case "open":
                     Str mode = list[2] as Str;
-                    if (mode == null || mode.Value.ToLowerInvariant() != "r") Add(Write);
+                    if (mode == null || mode.Value.ToLowerInvariant() != "r") { Add(Write); if (!(list[1] is Str)) vague = true; }
                     break;
                 case "setvar":
                     Str variable = list[1] as Str;
@@ -231,6 +281,7 @@ namespace VGD.AutoCad
                 case "vlax-invoke-method":
                     string method = Named(list[2]);
                     if (method == null) Add(Indirect); else Use("vla-" + method);
+                    if (method != null && OfFiles("vla-" + method)) Sure("vla-" + method, list, 3);
                     Walk(list[1]);
                     WalkFrom(list, 3);
                     return;
@@ -250,7 +301,18 @@ namespace VGD.AutoCad
                     return;
             }
             Use(name);
+            if (OfFiles(name)) Sure(name, list, name.StartsWith("vla-") ? 2 : 1);
             WalkFrom(list, 1);
+        }
+
+        // Lệnh QSAVE đứng một mình là lưu bản vẽ đang mở. Lệnh lưu khác thì mọi phần phải viết sẵn, có biến là không chắc file nào
+        void CommandFiles(LList list)
+        {
+            Str first = list[1] as Str;
+            bool alone = first != null && list.Items.Count == 2 && first.Value.TrimStart('_', '.').ToUpperInvariant() == "QSAVE";
+            if (alone) { saves = true; return; }
+            others = true;
+            if (Kinds.Contains(Save) && list.Items.Skip(1).Any(item => !(item is Str))) vague = true;
         }
 
         // 'Delete hoặc "Delete"

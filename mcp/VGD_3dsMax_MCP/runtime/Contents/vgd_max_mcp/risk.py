@@ -141,8 +141,16 @@ def _plain(path):
     return re.sub(r'/+', '/', path.replace('\\', '/')).lower()
 
 
+# Lời gọi viết thẳng đường dẫn; "" là chỗ của một chuỗi sau split_code. Đường dẫn ghép hay nằm trong biến thì không biết chắc là file nào
+_TEXT = r'\s*\(?\s*""\s*\)?(?!\s*[+.\[])'
+SURE = re.compile(r'''\b(?: (?:deleteFile|createFile|makeDir|exportFile|saveMaxFile|removeDir)%s | (?:renameFile|copyFile)%s%s
+                       | saveMaxFile\s*\(\s*maxFilePath\s*\+\s*maxFileName\s*\) )''' % (_TEXT, _TEXT, _TEXT), re.I | re.X)
+
+
 def clear(code, declared, opened):
     """Trong code chỉ có đúng những đường dẫn đã khai, nên biết chắc lệnh đụng tới file nào. opened: file đang mở, lưu nó thì không cần viết đường dẫn."""
+    if set(kinds(SURE.sub(' ', split_code(code)[0]))) & set(FILES):
+        return False
     written, wanted = {_plain(p) for p in _written(code)}, {_plain(p) for p in declared}
     if not written and opened and set(kinds(code)) & set(FILES) == {SAVE}:
         return wanted == {_plain(opened)}

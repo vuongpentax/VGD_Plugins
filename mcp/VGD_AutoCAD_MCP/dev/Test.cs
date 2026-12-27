@@ -1,5 +1,5 @@
 // Test với AutoCAD giả (autolisp_gia.py chạy thật vgd_mcp.lsp). Tham số: python, thư mục gốc của phần nối.
-// Thêm tham số thứ ba "cua-so" (nghe WM_COPYDATA) hoặc "cua-so-go" (chỉ nghe chữ gõ): đóng vai cửa sổ AutoCAD cho test_windows.py.
+// Thêm tham số thứ ba "khung": đóng vai phần nối cho khung VGD AI Chat, nói qua stdin, stdout (mcp/VGD_AI_Chat_Panel/dev). "cua-so" (nghe WM_COPYDATA) hoặc "cua-so-go" (chỉ nghe chữ gõ): đóng vai cửa sổ AutoCAD cho test_windows.py.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -39,6 +39,8 @@ namespace VGD.AutoCad
 
         public string Send(AcadWindow window, string line, bool second) { if (!Deaf) Line(line); return null; }
         public byte[] Capture(AcadWindow window, int width) { return new byte[] { 1, 2, 3 }; }
+        public string Path1 = "C:\\Dự án\\Mặt bằng.dwg";
+        public string Drawing(AcadWindow window) { return Path1; }
         public void Stop() { process.StandardInput.Close(); process.WaitForExit(5000); }
     }
 
@@ -129,6 +131,13 @@ namespace VGD.AutoCad
         {
             python = args[0];
             root = args[1];
+            if (args.Length > 2 && args[2] == "khung")
+            {
+                acad = new FakeAcad(python, root);
+                new Server(Console.OpenStandardInput(), Console.OpenStandardOutput(), new PanelSession(acad, acad.Process1)).Run();
+                acad.Stop();
+                return 0;
+            }
             if (args.Length > 2)
             {
                 Application.Run(new FakeWindow(new FakeAcad(python, root), args[2] == "cua-so-go"));
@@ -137,7 +146,7 @@ namespace VGD.AutoCad
             Console.OutputEncoding = new UTF8Encoding(false);
             Store.Root = Path.Combine(Path.GetTempPath(), "vgd_acad_" + Guid.NewGuid().ToString("N"), "Dữ liệu");
             Runner.PickUp = 1500;
-            foreach (Action test in new Action[] { Reading, Kinds, Looking, Drawing, Changing, Scripts, Undoing, Allowing, Busy, ManyWindows, Protocol })
+            foreach (Action test in new Action[] { Reading, Kinds, Looking, Drawing, Changing, Scripts, Undoing, Sure, Panel, Allowing, Busy, ManyWindows, Protocol })
             {
                 try { test(); }
                 catch (Exception error) { failed++; Console.WriteLine("HỎNG  " + test.Method.Name + ": " + error); }
@@ -299,6 +308,81 @@ namespace VGD.AutoCad
             Has("còn nguyên", Call("read_objects"), "(1, 0) tới (11, 0)");
         }
 
+        // ---- khung VGD AI Chat
+
+        static void Sure()
+        {
+            const string open = "D:/Dự án/a.dwg", old = "D:/Dự án/cũ.txt";
+            Action<string, string[], bool, bool> check = (code, files, clear, only) =>
+            {
+                Risk risk = Risk.Of(Lisp.Read(code));
+                Check("biết chắc file: " + code, risk.Clear(files, open) == clear, "ra " + risk.Clear(files, open));
+                Check("chỉ việc với file: " + code, risk.OnlyFiles == only, "ra " + risk.OnlyFiles);
+            };
+            check("(vl-file-delete \"D:\\\\Dự án\\\\cũ.txt\")", new[] { old }, true, true);
+            check("(vl-file-delete \"D:/Dự án/cũ.txt\")", new[] { "D:/khác.txt" }, false, true);
+            check("(vl-file-delete (strcat d \"cũ.txt\"))", new[] { old }, false, true);
+            check("(vl-file-delete \"D:/Dự án/cũ.txt\") (vl-file-delete f)", new[] { old }, false, true);
+            check("(foreach f l (vl-file-delete f))", new[] { old }, false, true);
+            check("(mapcar 'vl-file-delete '(\"D:/Dự án/cũ.txt\"))", new[] { old }, false, true);
+            check("(setq f vl-file-delete) (f \"D:/Dự án/cũ.txt\")", new[] { old }, false, false);
+            check("(apply (function vl-file-delete) (list \"D:/Dự án/cũ.txt\"))", new[] { old }, false, true);
+            check("(vl-file-rename \"D:/Dự án/cũ.txt\" n)", new[] { old }, false, true);
+            check("(vl-file-delete \"D:/Dự án/cũ.txt\") (entdel e)", new[] { old }, true, false);
+            check("(command-s \"_.QSAVE\")", new[] { open }, true, true);
+            check("(command-s \"_.QSAVE\")", new[] { old }, false, true);
+            check("(command-s \"_.SAVEAS\" \"\" \"D:/Dự án/a.dwg\")", new[] { open }, true, false);
+            check("(command-s \"_.SAVEAS\" \"\" x)", new[] { open }, false, false);
+            check("(vla-save d)", new[] { open }, true, true);
+            check("(vla-saveas d \"D:/Dự án/a.dwg\")", new[] { open }, true, true);
+            check("(vlax-invoke d 'SaveAs x)", new[] { open }, false, true);
+            check("(open n \"w\")", new[] { old }, false, true);
+        }
+
+        static void Panel()
+        {
+            Fresh();
+            Store.On = false;
+            Store.Level = "plan";
+            session = new PanelSession(acad, acad.Process1);
+            Func<string, string, string, Dictionary<string, object>> go = (tool, args, given) => session.Call(tool, Json.Read(args.Replace('`', '"')), () => false, given);
+            Func<Dictionary<string, object>, Dictionary<string, object>> asks = result => Json.GetMap(Json.GetMap(result, "_meta"), PanelSession.Key);
+            const string line = "{`hinh`:[{`loai`:`line`,`diem`:[[0,0],[1,0]]}]}";
+            Check("không có windows", session.List().Length == 8 && Call("windows").Contains("Không có công cụ"));
+            Has("phải xem trước", Call("draw", line), "Gọi cad_info trước");
+            Check("không gửi hướng dẫn, không theo công tắc ngoài", !Call2("cad_info", "{}").Contains("huong_dan"));
+            Dictionary<string, object> asking = go("draw", line, ""), ticket = asks(asking);
+            Check("vé vẽ", ((string[])ticket["viec"]).SequenceEqual(new[] { "ve" }) && (string)ticket["tep"] == acad.Path1, Json.Write(asking));
+            Has("chưa vẽ", Call("read_objects"), "Không có đối tượng nào");
+            Has("vé của việc khác", (string)((Dictionary<string, object>)((List<object>)go("draw", line.Replace("[1,0]", "[2,0]"), (string)ticket["ve"])["content"])[0])["text"], "Gọi lại từ đầu");
+            Has("vé chỉ dùng một lần", Json.Write(go("draw", line, (string)ticket["ve"])), "Gọi lại từ đầu");
+            Action draw = () => { Dictionary<string, object> done = go("draw", line, (string)asks(go("draw", line, ""))["ve"]); Has("có vé thì vẽ", Json.Write(done), "Đã vẽ", "\"hoan_tac\":true"); };
+            draw();
+            draw();
+            draw();
+            ticket = asks(go("undo_last", "{`so`:2}", ""));
+            Has("lùi hai lần", Json.Write(go("undo_last", "{`so`:2}", (string)ticket["ve"])), "Đã lùi 2 lần");
+            Has("còn một", Call("read_objects"), "trong 1:");
+            ticket = asks(go("undo_last", "{`so`:2}", ""));
+            Has("không đủ thì thôi", Json.Write(go("undo_last", "{`so`:2}", (string)ticket["ve"])), "không nằm hết trong bản vẽ");
+            draw();
+            acad.Line("!move " + First("LINE"));
+            draw();
+            ticket = asks(go("undo_last", "{`so`:2}", ""));
+            Has("người dùng xen giữa thì thôi", Json.Write(go("undo_last", "{`so`:2}", (string)ticket["ve"])), "không nằm hết trong bản vẽ");
+            ticket = asks(go("run_lisp", "{`code`:`(vl-file-delete \\`D:/a.txt\\`)`,`xoa`:[`D:/a.txt`]}", ""));
+            Check("vé xoá file", (bool)ticket["ro"] && (bool)ticket["chi_tep"] && ((List<string>)ticket["xoa"]).Single() == "D:/a.txt" && ((string[])ticket["viec"])[0] == "xoa", Json.Write(ticket));
+            acad.Line("!var DBMOD 1");
+            ticket = asks(go("run_lisp", "{`code`:`(command-s \\`_.CLOSE\\`)`}", ""));
+            Check("đóng bản vẽ chưa lưu", ((string[])ticket["viec"]).Contains("canh") && (bool)ticket["chua_luu"], Json.Write(ticket));
+            Check("hỏi đang mở file nào", (string)session.Call(PanelSession.Where, null, () => false)["tep"] == acad.Path1);
+            acad.Open[0].Title = "AutoCAD LT 2024 - [Bếp.dwg]";
+            acad.Path1 = null;
+            Check("bản LT lấy tên trên tiêu đề", (string)session.Call(PanelSession.Where, null, () => false)["tep"] == "Bếp.dwg");
+            acad.Open.Clear();
+            Has("đóng AutoCAD", Call("cad_info"), "đã đóng");
+        }
+
         static void Allowing()
         {
             Fresh();
@@ -371,7 +455,7 @@ namespace VGD.AutoCad
             using (MemoryStream answers = new MemoryStream())
             using (SlowStream input = new SlowStream(Encoding.UTF8.GetBytes(lines)))
             {
-                new Server(input, answers, acad, q => Reply.No).Run();
+                new Server(input, answers, new Session(acad, q => Reply.No)).Run();
                 List<Dictionary<string, object>> got = Encoding.UTF8.GetString(answers.ToArray()).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(Json.Read).ToList();
                 Func<object, Dictionary<string, object>> by = id => got.Single(m => Equals(m["id"], id));
                 Check("đủ câu trả lời", got.Count == 4, got.Count.ToString());

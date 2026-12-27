@@ -14,6 +14,12 @@ namespace VGD.AutoCad
         public List<string> Kinds = new List<string>();
         public List<string> Files = new List<string>();
         public string Detail = "";
+        // Cho khung VGD AI Chat (Khung.cs): file sẽ xoá, file sẽ ghi, có biết chắc đúng những file đó không, có làm gì khác ngoài file không
+        public List<string> Gone = new List<string>(), Over = new List<string>();
+        public Func<string, bool> Clear = drawing => false;
+        public bool OnlyFiles;
+        // Lần sửa này là một bước Undo, undo_last lùi được
+        public bool Undoable;
         public Func<AcadWindow, string, Dictionary<string, object>> Run;
     }
 
@@ -103,6 +109,9 @@ namespace VGD.AutoCad
             return Text(stop == longText.Length ? page : page + "\n[Mới hiện tới ký tự " + stop + " trong " + longText.Length + ". Cần phần sau thì gọi read_more bat_dau=" + stop + ".]");
         }
 
+        // Hỏi riêng một giá trị, không đổi gì trong bản vẽ
+        public object Value(AcadWindow window, string code) { return runner.Run(window, code, null, false).Value; }
+
         object Do(AcadWindow window, string code, string drawing, bool undo)
         {
             Answer answer = runner.Run(window, code, drawing, undo);
@@ -123,8 +132,10 @@ namespace VGD.AutoCad
                 case "run_lisp": return PlanLisp(args);
                 case "screenshot": return PlanShot(args);
                 case "undo_last":
+                    // so: khung VGD AI Chat lùi cả lượt vừa rồi, không khai cho Claude
+                    int times = Math.Max(1, Whole(args, "so", 1));
                     return new Plan { Kinds = { Risk.Draw }, Detail = "Lùi lần sửa gần nhất của Claude.",
-                        Run = (w, d) => { Do(w, "(vgdmcp:undo)", d, false); return Text("Đã lùi lần sửa gần nhất."); } };
+                        Run = (w, d) => { Do(w, "(vgdmcp:undo " + times + ")", d, false); return Text(times == 1 ? "Đã lùi lần sửa gần nhất." : "Đã lùi " + times + " lần sửa gần nhất."); } };
                 case "read_more":
                     int start = Whole(args, "bat_dau", 0);
                     if (start < 0 || start >= longText.Length) throw new Bad("Không có phần nào từ ký tự " + start + ", kết quả dài gần nhất có " + longText.Length + " ký tự.");
@@ -171,7 +182,8 @@ namespace VGD.AutoCad
             if (risk.Problem != null) throw new Bad(risk.Problem);
             List<string> gone = Paths(args, "xoa"), over = Paths(args, "ghi_de");
             if (risk.TouchesFiles && gone.Count + over.Count == 0) throw new Bad("Lệnh có chỗ ghi, lưu hoặc xoá file. Khai đường dẫn đầy đủ trong ghi_de hoặc xoa rồi gọi lại.");
-            Plan plan = new Plan { Kinds = risk.Kinds, Detail = code };
+            Plan plan = new Plan { Kinds = risk.Kinds, Detail = code, Gone = gone, Over = over, OnlyFiles = risk.OnlyFiles };
+            plan.Clear = drawing => risk.Clear(gone.Concat(over), drawing);
             plan.Files = gone.Concat(over).Concat(risk.TouchesFiles ? risk.Paths : new List<string>()).Distinct().ToList();
             if (over.Any(File.Exists)) plan.Kinds.Add(Risk.Overwrite);
             if (plan.Kinds.Count == 0 && !risk.ReadsOnly) plan.Kinds.Add(Risk.Draw);
@@ -179,7 +191,9 @@ namespace VGD.AutoCad
             try { ready = string.Join("\n", forms.Select(Lisp.Write)); }
             catch (LispError error) { throw new Bad(error.Message); }
             // Đóng, mở bản vẽ và hoàn tác thì không gói thành một bước Undo được
-            bool undo = plan.Kinds.Count > 0 && !plan.Kinds.Contains(Risk.Scene);
+            bool undo = plan.Undoable = plan.Kinds.Count > 0 && !plan.Kinds.Contains(Risk.Scene);
+            // Vừa tự hoàn tác hay đổi bản vẽ thì undo_last không còn biết bước nào là của mình
+            if (plan.Kinds.Contains(Risk.Scene)) ready = "(setq vgdmcp:*mine* nil)\n" + ready;
             plan.Run = (w, d) => Paged("Kết quả: " + Show(Do(w, ready, d, undo)));
             return plan;
         }
@@ -205,7 +219,7 @@ namespace VGD.AutoCad
             string job = Json.GetText(args, "viec");
             string detail = "Vẽ " + shapes.Length + " hình" + (job.Length > 0 ? ": " + job : "") + "\n" + string.Join(", ", count.GroupBy(k => k).Select(g => g.Count() + " " + g.Key)) +
                 (layers.Count > 0 ? "\nLớp: " + string.Join(", ", layers) : "") + "\n\n" + string.Join("\n", lines.Take(60));
-            return new Plan { Kinds = { Risk.Draw }, Detail = detail, Run = (w, d) => Text("Đã vẽ " + shapes.Length + " hình. Mã: " + Handles(Do(w, code, d, true))) };
+            return new Plan { Kinds = { Risk.Draw }, Detail = detail, Undoable = true, Run = (w, d) => Text("Đã vẽ " + shapes.Length + " hình. Mã: " + Handles(Do(w, code, d, true))) };
         }
 
         static IEnumerable<string> Shape(Dictionary<string, object> shape, string kind, string title)
@@ -305,7 +319,7 @@ namespace VGD.AutoCad
                 said.Add(way + ": " + handles.Length + " đối tượng (" + string.Join(", ", handles.Take(20)) + (handles.Length > 20 ? "..." : "") + ")");
             }
             string ready = "(append\n" + string.Join("\n", code.Select(c => c.StartsWith("(vgdmcp:layer") ? "(progn " + c + " nil)" : c)) + "\n)";
-            return new Plan { Kinds = { Risk.Draw }, Detail = string.Join("\n", said) + "\n\n" + string.Join("\n", code),
+            return new Plan { Kinds = { Risk.Draw }, Undoable = true, Detail = string.Join("\n", said) + "\n\n" + string.Join("\n", code),
                 Run = (w, d) => Text("Đã làm xong " + steps.Length + " việc. Mã: " + Handles(Do(w, ready, d, true))) };
         }
 

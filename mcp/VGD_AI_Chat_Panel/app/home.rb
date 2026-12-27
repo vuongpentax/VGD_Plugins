@@ -38,6 +38,11 @@ module VGD
           'chưa cài VGD AutoCAD MCP, chạy lại CAI_DAT.BAT' unless File.file?(program)
         end
 
+        # Hỏi tên file thì không mở phiên mới, để bot khỏi phải xem lại bản vẽ từ đầu
+        def start(job, method, params, session)
+          super(job, method, params, method == 'tools/call' || @session.nil? ? session : @session)
+        end
+
         def launch(file)
           WinProcess.new(%(cmd.exe /d /s /c ""#{program.tr('/', '\\')}" khung --cua-so=#{@pid} > "#{file.tr('/', '\\')}" 2> nul"), Store.run_dir, true)
         end

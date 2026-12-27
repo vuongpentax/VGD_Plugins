@@ -26,6 +26,8 @@ namespace VGD.AutoCad
         // null là gửi được; không thì là lý do
         string Send(AcadWindow window, string line, bool second);
         byte[] Capture(AcadWindow window, int width);
+        // Đường dẫn bản vẽ đang mở; "" là chưa lưu, null là hỏi không ra
+        string Drawing(AcadWindow window);
     }
 
     // AutoCAD trả lời
@@ -140,6 +142,7 @@ namespace VGD.AutoCad
                 new[] { "khong co doi tuong ma ", "không có đối tượng mã " }, new[] { "AutoCAD khong nhan doi tuong ", "không tạo được đối tượng " },
                 new[] { "khong tao duoc lop ", "không tạo được lớp " }, new[] { "ban ve chua co block ", "bản vẽ chưa có block " },
                 new[] { "doi tuong ", "đối tượng " }, new[] { " khong co chu", " không có chữ để đổi" }, new[] { "chua-co", "chưa có lần sửa nào của mình để lùi" },
+                new[] { "khong-du", "các lần sửa đó không nằm hết trong bản vẽ đang mở nên không tự lùi. Nhờ người dùng mở từng bản vẽ rồi bấm Ctrl+Z" },
                 new[] { "xen-vao", "sau lần sửa đó người dùng đã chạy lệnh khác nên không tự lùi. Sửa tiếp cho đúng, hoặc nhờ họ bấm Ctrl+Z" }
             };
             return words.Aggregate(text, (now, row) => now.Replace(row[0], row[1]));
@@ -149,24 +152,47 @@ namespace VGD.AutoCad
     public class RealAcad : IAcad
     {
         readonly string[] programs;
+        readonly int only;
 
         public RealAcad(params string[] programs)
         {
             this.programs = programs.Length > 0 ? programs : new[] { "acad", "acadlt" };
         }
 
+        // Chỉ một cửa sổ AutoCAD, theo số tiến trình
+        public RealAcad(int only)
+        {
+            this.only = only;
+        }
+
         public List<AcadWindow> Windows()
         {
             List<AcadWindow> found = new List<AcadWindow>();
-            foreach (string program in programs)
-                foreach (Process process in Process.GetProcessesByName(program))
-                    using (process)
-                    {
-                        IntPtr handle = process.MainWindowHandle;
-                        if (handle == IntPtr.Zero) continue;
-                        found.Add(new AcadWindow { Handle = handle, Process = process.Id, Title = process.MainWindowTitle, Lt = program == "acadlt" });
-                    }
+            foreach (Process process in Running())
+                using (process)
+                {
+                    IntPtr handle = process.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    found.Add(new AcadWindow { Handle = handle, Process = process.Id, Title = process.MainWindowTitle, Lt = string.Equals(process.ProcessName, "acadlt", StringComparison.OrdinalIgnoreCase) });
+                }
             return found;
+        }
+
+        IEnumerable<Process> Running()
+        {
+            if (only == 0) return programs.SelectMany(Process.GetProcessesByName);
+            try { return new[] { Process.GetProcessById(only) }; }
+            catch (ArgumentException) { return new Process[0]; }
+        }
+
+        // Chỉ hỏi khi AutoCAD rảnh, vì hỏi lúc đang dở lệnh thì ActiveX từ chối
+        public string Drawing(AcadWindow window)
+        {
+            object app = window.Lt || Native.IsHungAppWindow(window.Handle) || !Native.IsWindowEnabled(window.Handle) ? null : FindCom(window);
+            if (app == null) return null;
+            try { return Convert.ToString(Get(Get(app, "ActiveDocument"), "FullName")); }
+            catch (TargetInvocationException) { return null; }
+            catch (COMException) { return null; }
         }
 
         public string Send(AcadWindow window, string line, bool second)
@@ -276,8 +302,17 @@ namespace VGD.AutoCad
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr canvas, uint flags);
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr process, int kind, IntPtr[] info, int size, out int got);
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr window, EachWindow each, IntPtr data);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+
+        // 0 là không biết
+        public static int Parent(Process process)
+        {
+            IntPtr[] info = new IntPtr[6];
+            int got;
+            return NtQueryInformationProcess(process.Handle, 0, info, info.Length * IntPtr.Size, out got) == 0 ? info[5].ToInt32() : 0;
+        }
 
         public static IntPtr Find(IntPtr parent, string wanted)
         {

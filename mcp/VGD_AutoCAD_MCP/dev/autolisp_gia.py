@@ -541,8 +541,9 @@ class Lisp(object):
 
     def f_command__s(self, name, *args):
         name = name.lstrip('_.')
-        if name == 'UNDO' and args == ('1',):
-            self.dwg.back()
+        if name == 'UNDO' and len(args) == 1 and args[0].isdigit():
+            for _ in range(int(args[0])):
+                self.dwg.back()
         elif name == 'ZOOM':
             self.dwg.view.append(args)
         else:

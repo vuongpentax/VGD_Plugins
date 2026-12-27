@@ -34,7 +34,9 @@ namespace VGD.AutoCad
             "Toạ độ theo đơn vị của bản vẽ. Việc cần phép (vẽ, sửa, lưu, in, xoá, ghi file) thì hiện ô hỏi trên máy người dùng; nói trước cho họ biết để bấm. " +
             "Lời cho phép nhắn ở đây không thay được lần bấm đó. Không được phép thì dừng, đừng làm bằng cách khác.";
 
-        readonly IAcad acad;
+        protected const string LookFirst = "Chưa làm gì. Gọi cad_info trước để biết đang mở bản vẽ nào, đúng bản vẽ người dùng nói thì gọi lại.";
+
+        protected readonly IAcad acad;
         readonly Tools tools;
         readonly Func<Question, Reply> ask;
         int chosen;       // số của cửa sổ AutoCAD đã chọn, 0 là chưa
@@ -49,16 +51,22 @@ namespace VGD.AutoCad
             tools = new Tools(acad);
         }
 
-        public Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled)
+        // Khung VGD AI Chat là một phiên có cách xin phép khác (Khung.cs)
+        protected virtual bool On { get { return Store.On; } }
+        protected virtual bool Guided { get { return true; } }
+        public virtual object[] List() { return Tools.List(); }
+
+        // ticket: vé của khung VGD AI Chat, phiên thường không dùng
+        public virtual Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled, string ticket = "")
         {
             Dictionary<string, object> result;
             List<string> extra = new List<string>();
-            try { result = Store.On ? Work(name, args, cancelled, extra) : Tools.Text(Off, true); }
+            try { result = On ? Work(name, args, cancelled, extra) : Tools.Text(Off, true); }
             catch (Bad error) { result = Tools.Text("Chưa làm gì. " + error.Message, true); }
             catch (NotDone error) { result = Tools.Text(error.Message, true); }
             catch (Exception error) { result = Tools.Text("Công cụ bị lỗi: " + error.GetType().Name + ": " + error.Message, true); }
             if (drawing != null) extra.Add("Bản vẽ đang nối: " + FileName(drawing));
-            if (!told || Old(lastUse))
+            if (Guided && (!told || Old(lastUse)))
             {
                 // Nghỉ lâu thì cuộc trò chuyện có thể đã được rút gọn, nên gửi lại hướng dẫn
                 told = true;
@@ -70,12 +78,12 @@ namespace VGD.AutoCad
         }
 
         static bool Old(DateTime at) { return DateTime.UtcNow - at > TimeSpan.FromMinutes(Idle); }
-        static string FileName(string path) { return Path.GetFileName(path.Replace('\\', '/')); }
+        protected static string FileName(string path) { return Path.GetFileName(path.Replace('\\', '/')); }
 
         Dictionary<string, object> Work(string name, Dictionary<string, object> args, Func<bool> cancelled, List<string> extra)
         {
             if (name == "windows") return Tools.Text(Choose(Json.GetText(args, "chon")));
-            Plan plan = tools.Prepare(name, args);
+            Plan plan = Prepare(name, args);
             if (name == "read_more") return plan.Run(null, null);
             AcadWindow window = Window();
             if (name == "cad_info")
@@ -86,8 +94,22 @@ namespace VGD.AutoCad
                 chosen = window.Process;
                 return seen;
             }
-            if (drawing == null) return Tools.Text("Chưa làm gì. Gọi cad_info trước để biết đang mở bản vẽ nào, đúng bản vẽ người dùng nói thì gọi lại.", true);
+            if (drawing == null) return Tools.Text(LookFirst, true);
             if (plan.Kinds.Count == 0) return plan.Run(window, drawing);
+            Dictionary<string, object> refused = Allow(name, args, plan, window, drawing, cancelled);
+            if (refused != null) return refused;
+            if (Old(lastChange)) extra.Add(saved ? Store.Backup(drawing) : "Bản vẽ chưa lưu lần nào nên chưa có bản sao lưu.");
+            lastChange = DateTime.UtcNow;
+            return Changed(plan, plan.Run(window, drawing));
+        }
+
+        protected Plan Prepare(string name, Dictionary<string, object> args) { return tools.Prepare(name, args); }
+        protected object Value(AcadWindow window, string code) { return tools.Value(window, code); }
+        protected virtual Dictionary<string, object> Changed(Plan plan, Dictionary<string, object> result) { return result; }
+
+        // null là được làm
+        protected virtual Dictionary<string, object> Allow(string name, Dictionary<string, object> args, Plan plan, AcadWindow window, string drawing, Func<bool> cancelled)
+        {
             if (Store.Level == "plan") return Tools.Text(LookOnly, true);
 
             bool free = plan.Kinds.Count == 1 && plan.Kinds[0] == Risk.Draw && (Store.Level == "acceptEdits" || DateTime.UtcNow < freeUntil);
@@ -98,14 +120,12 @@ namespace VGD.AutoCad
                 if (reply == Reply.No) return Tools.Text(Refused, true);
                 if (reply == Reply.YesForAWhile) freeUntil = DateTime.UtcNow.AddMinutes(Idle);
             }
-            if (Old(lastChange)) extra.Add(saved ? Store.Backup(drawing) : "Bản vẽ chưa lưu lần nào nên chưa có bản sao lưu.");
-            lastChange = DateTime.UtcNow;
-            return plan.Run(window, drawing);
+            return null;
         }
 
         // ---- nhiều cửa sổ AutoCAD
 
-        AcadWindow Window()
+        protected virtual AcadWindow Window()
         {
             List<AcadWindow> open = acad.Windows();
             if (open.Count == 0) throw new NotDone("Chưa thấy AutoCAD nào đang mở. Nhờ người dùng mở AutoCAD rồi gọi lại. AutoCAD LT thì phải từ bản 2024.");

@@ -15,6 +15,16 @@
   (princ)
 )
 
+;; Khung VGD AI Chat (mcp/VGD_AI_Chat_Panel). Go lan nua thi an hoac hien
+(defun c:VGDCHAT ( / app)
+  (setq app (strcat (getenv "LOCALAPPDATA") "\\Programs\\VGD_AI_Chat\\VGD_AI_Chat.exe"))
+  (if (findfile app)
+    (startapp (strcat "\"" app "\" cad"))
+    (princ "\nVGD AI Chat: chua cai khung chat, chay CAI_DAT.BAT trong goi cai VGD AI Chat.")
+  )
+  (princ)
+)
+
 ;; ---- tep trao doi
 
 (defun vgdmcp:open (path mode)
@@ -123,7 +133,12 @@
       (setq vgd:out (list "LOI" (vgdmcp:drawing) (vgdmcp:str vgd:out)))
     )
     (progn
-      (if vgd:undo (setq vgdmcp:*mine* (= 1 (logand 3 (getvar "UNDOCTL"))) vgdmcp:*others* 0))
+      ;; vgdmcp:*mine*: so lan sua lien nhau cua Claude, khong co lenh nao cua nguoi dung xen vao
+      (if vgd:undo
+        (setq vgdmcp:*mine* (if (= 1 (logand 3 (getvar "UNDOCTL"))) (1+ (if (= 0 vgdmcp:*others*) (cond (vgdmcp:*mine*) (0)) 0)))
+              vgdmcp:*others* 0
+        )
+      )
       (setq vgd:out (list "XONG" (vgdmcp:drawing) (vgdmcp:str vgd:out)))
     )
   )
@@ -135,7 +150,7 @@
 ;; Dem lenh cua nguoi dung sau lan sua cuoi cua Claude, de undo_last khong lui nham. Lenh chi doi goc nhin thi khong tinh
 (defun vgdmcp:ended (reactor data)
   (if (and (not vgdmcp:*busy*) vgdmcp:*others*
-           (not (member (strcase (car data)) '("ZOOM" "PAN" "3DPAN" "3DZOOM" "REGEN" "REGENALL" "REDRAW" "VGDMCP" "LIST" "DIST" "ID" "QSAVE" "SAVE" "SAVEAS"))))
+           (not (member (strcase (car data)) '("ZOOM" "PAN" "3DPAN" "3DZOOM" "REGEN" "REGENALL" "REDRAW" "VGDMCP" "VGDCHAT" "LIST" "DIST" "ID" "QSAVE" "SAVE" "SAVEAS"))))
     (setq vgdmcp:*others* (1+ vgdmcp:*others*))
   )
 )
@@ -145,13 +160,14 @@
 )
 (if (null vgdmcp:*reactor*) (vgdmcp:listen))
 
-(defun vgdmcp:undo ()
+(defun vgdmcp:undo (times)
   (cond
     ((null vgdmcp:*mine*) (vgdmcp:fail "chua-co"))
     ((or (null vgdmcp:*reactor*) (/= 0 vgdmcp:*others*)) (vgdmcp:fail "xen-vao"))
+    ((< vgdmcp:*mine* times) (vgdmcp:fail "khong-du"))
   )
-  (command-s "_.UNDO" "1")
-  (setq vgdmcp:*mine* nil)
+  (command-s "_.UNDO" (itoa times))
+  (setq vgdmcp:*mine* (if (> vgdmcp:*mine* times) (- vgdmcp:*mine* times)))
   T
 )
 
