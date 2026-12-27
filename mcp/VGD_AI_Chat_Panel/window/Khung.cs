@@ -82,6 +82,7 @@ namespace VGD.Khung
             int width = Wide * Native.Dpi(Handle) / 96, height = Math.Max(520, screen.Height * 2 / 3);
             Bounds = new Rectangle(screen.Right - width - 40, screen.Bottom - height - 40, width, height);
             Controls.Add(words);
+            Native.Hollow(Handle);
             Clear(true);
             timer.Tick += delegate { Look(); };
         }
@@ -184,6 +185,7 @@ namespace VGD.Khung
             {
                 view = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = Color.Transparent };
                 Controls.Add(view);
+                Native.Hollow(view.Handle);
                 string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VGD_AI_Chat", "trinh_duyet");
                 await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data, null));
                 CoreWebView2 core = view.CoreWebView2;
@@ -281,6 +283,8 @@ namespace VGD.Khung
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
         [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr item);
+        [DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int kind);
+        [DllImport("user32.dll")] static extern IntPtr SetClassLongPtrW(IntPtr window, int kind, IntPtr value);
         [DllImport("dwmapi.dll")] public static extern int DwmFlush();
         [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr window, ref Blur blur);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
@@ -307,6 +311,9 @@ namespace VGD.Khung
             DwmEnableBlurBehindWindow(window, ref blur);
             DeleteObject(blur.Region);
         }
+
+        // Chỗ vừa lộ thêm thì Windows tô ngay bằng màu nền của loại cửa sổ, mặc định là trắng. Đổi sang đen, là trong suốt ở đây, để khỏi loé trắng quanh nút tròn
+        public static void Hollow(IntPtr window) { SetClassLongPtrW(window, -10, GetStockObject(4)); }
 
         // Nút chuột còn đang nhấn: nút trái, hoặc nút phải ở máy của người thuận tay trái
         public static bool Held() { return (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0; }

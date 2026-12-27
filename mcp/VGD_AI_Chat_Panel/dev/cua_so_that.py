@@ -114,8 +114,8 @@ def smooth(window, name):
     grey = lambda box, least, most: sum(n for n, c in ImageGrab.grab(box).convert('L').getcolors() if least < c < most)
     ring = (right - pad - size, bottom - pad - size, right - pad, bottom - pad)
     # Góc trên trái của nút: chỉ có nền đen, vành trắng, nút nâu (sáng khoảng 146)
-    part = (ring[0], ring[1], ring[0] + size // 5, ring[1] + size // 5)
-    corner = (left + pad, top + pad, left + pad + round(7 * scale), top + pad + round(7 * scale))
+    part = (ring[0], ring[1], ring[0] + size // 3, ring[1] + size // 3)
+    corner = (left + pad, top + pad, left + pad + round(14 * scale), top + pad + round(14 * scale))
     found = grey(part, 20, 130) + grey(part, 160, 240), grey(corner, 20, 200)
     # Ảnh phóng to 5 lần: nút tròn và góc trên trái của khung
     part = [ImageGrab.grab(box).convert('RGB') for box in ((ring[0] - pad, ring[1] - pad, right, bottom), (left, top, left + size + 2 * pad, top + size + 2 * pad))]
@@ -126,6 +126,18 @@ def smooth(window, name):
     close.save(file)
     kg.picture(name, file)
     check('mép mịn: %s' % name, found[0] >= 8 and found[1] >= 3, found)
+
+
+def flash(boxes, name, seconds=1.5):
+    """Chỗ trống quanh các hình, vừa mới lộ thêm: có loé trắng không. Chụp liên tiếp, lưu tấm trắng nhất."""
+    from PIL import ImageGrab
+    white = lambda box: sum(n for n, c in ImageGrab.grab(box).convert('L').getcolors() if c > 235)
+    found, end = [], time.time() + seconds
+    while time.time() < end:
+        found.append(sum(white(box) for box in boxes))
+        if found[-1] and found[-1] == max(found) and len(found) < 6:
+            kg.picture('%s_%d' % (name, len(found)))
+    check('không loé trắng: ' + name, not any(found), found[:12] + ['cuối', found[-1]])
 
 
 def moving(what, box):
@@ -152,7 +164,9 @@ def bubble(window, area, name, pump=lambda: None):
     kg.picture(name + '_bung')
     click(x, y)
     check('bong bóng: bấm thì thu lại còn nút tròn', bool(wait(lambda: at(x, y) == window and at(x - 100, y - 120) != window, 10, pump)))
-    wait(lambda: False, 0.6, pump)
+    # Đưa chuột ra chỗ khác, để ảnh chụp nút tròn lúc bình thường
+    user32.SetCursorPos(x - 300, y - 300)
+    wait(lambda: False, 1, pump)
     kg.picture(name + '_thu')
     user32.SetCursorPos(x, y)
     user32.mouse_event(2, 0, 0, 0, 0)

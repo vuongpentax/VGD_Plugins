@@ -68,6 +68,10 @@ for color in ('white', 'black'):
     if color == 'black':
         cs.smooth(window, 'chung_nen_black')
         checks = [cs.moving(lambda: cs.click(*spot), at) for _ in range(2)]
+        cs.click(*spot)
+        wait(lambda: False, 0.8)
+        cs.click(*spot)
+        cs.flash([(at[0], at[1] + 40, at[0] + 3, at[3] - 120), (at[0] + 40, at[1], at[2] - 40, at[1] + 3), (at[0] + 20, at[3] - 60, spot[0] - 45, at[3])], 'chung_bung_nen_den')
         check('bấm nút tròn thì khung thu, bung có chuyển động', min(checks) >= 1, checks)
     else:
         kg.picture('chung_nen_white')
@@ -96,6 +100,8 @@ wait(lambda: False, 0.6)
 forward(main)
 note = (spot[0] - 28 - 10 - 98, spot[1])
 check('chờ cho phép thì hiện lời nhắn cạnh bong bóng', bool(wait(lambda: cs.at(*note) == window, 20)))
+# Mấy dải hẹp quanh lời nhắn: trên, dưới, bên trái
+cs.flash([(note[0] - 90, note[1] - 31, note[0] + 60, note[1] - 21), (note[0] - 90, note[1] + 22, note[0] + 60, note[1] + 31), (note[0] - 110, note[1] - 8, note[0] - 100, note[1] + 8)], 'chung_loi_nhan')
 check('con trỏ vẫn ở phần mềm đang dùng', cs.user32.GetForegroundWindow() == main)
 wait(lambda: False, 0.6)
 kg.picture('chung_cho_phep_thu_gon')
