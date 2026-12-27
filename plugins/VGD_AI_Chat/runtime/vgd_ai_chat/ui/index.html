@@ -134,6 +134,8 @@
   #limits.high .limit.high i span { background:var(--vgd-danger); }
   #elsewhere, #apps, #long, #fresh { display:flex; gap:8px; align-items:center; padding:8px 12px; margin-bottom:8px; font-size:12px; background:var(--vgd-tint); border-radius:12px; } #elsewhere span, #apps span, #long span, #fresh span { flex:1; overflow-wrap:anywhere; }
   body.asking #fresh { display:none; } @media (max-height:560px) { body.asking #limits { display:none; } }
+  /* Khung thấp: lời báo dài thì gọn còn hai dòng, để hàng cấp quyền và model khỏi bị đẩy ra ngoài */
+  @media (max-height:640px) { #fresh span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
   #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; }
 
@@ -769,7 +771,7 @@ function showStandards(e) {
   $('standards-check').disabled = e.busy;
   const said = e.news ? `Quy chuẩn vừa lên bản ${e.news[0]}. ${e.news[1]}`.trim() : '';
   $('fresh').hidden = !said || said === freshHidden || !$('standards').hidden;
-  $('fresh').firstElementChild.textContent = said;
+  $('fresh').firstElementChild.textContent = $('fresh').title = said;
 }
 
 function openStandards(open) {

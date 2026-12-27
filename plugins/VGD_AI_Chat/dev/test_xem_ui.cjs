@@ -145,6 +145,18 @@ async function viewer(browser) {
   await page.keyboard.press('Escape');
   check('Esc thì đóng, khung về cỡ cũ, con trỏ về chỗ vừa bấm', !(await page.isVisible('#viewer')) && (await page.last('widen'))[1] === false && await page.evaluate(() => document.activeElement.className === 'thumb'));
 
+  // Màn hình thấp, vừa dán ảnh thì có lời báo quy chuẩn mới: hàng dưới cùng không bị đẩy ra ngoài
+  await page.setViewportSize({ width: 428, height: 546 });
+  await page.receive({ type: 'tray', able: true, side: 'bubble', folded: false, corner: 'br', bubble: true, soft: true });
+  await page.receive({ type: 'state', tab: 't1', app: 'chung', file: null, folder: 'D:/', log: [{ role: 'user', text: 'a' }, { role: 'assistant', text: 'b' }], old: [], running: false });
+  await page.receive({ type: 'programs', folder: 'D:/', list: ['su', 'max', 'cad'].map(id => ({ id, name: id, state: 'dong', file: null, path: '', count: 0, unsaved: [] })) });
+  await page.receive({ type: 'standards', version: '1.2.0', own: false, busy: false, at: 1, error: null, topics: [], news: ['1.2.0', 'Sửa món, file LayOut, hoàn tác, chụp ảnh: khung chat có công cụ mới thì bot dùng công cụ đó trước. Bản cũ hơn vẫn làm theo cách cũ. Cập nhật ba việc: dựng hình, chọn lệnh, LayOut.'] });
+  const low = await page.evaluate(() => [$('fresh').offsetHeight > 0, $('limits').getBoundingClientRect().bottom <= $('main').getBoundingClientRect().bottom, $('log').clientHeight, $('fresh').title.length > 100]);
+  await shot('xem_2b_khung_thap');
+  check('khung thấp có lời báo dài và ảnh dán: hàng cấp quyền, model vẫn thấy đủ', low[0] && low[1] && low[3], low);
+  await page.click('#fresh-close');
+  await page.receive({ type: 'tray', able: true, side: 'free', folded: false, corner: 'br', bubble: false, soft: false });
+
   // Gửi đi: kèm hình nhỏ, rồi xem lại trong đoạn chat
   await page.fill('#text', 'sửa giống hình'); await page.keyboard.press('Enter');
   const sent = await page.last('send');
