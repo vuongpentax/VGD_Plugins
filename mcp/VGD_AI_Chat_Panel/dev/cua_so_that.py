@@ -118,6 +118,16 @@ def bubble(window, area, name, pump=lambda: None):
     check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))
     outside = [(-26, -26), (26, -26), (-26, 26), (26, 26), (-100, 0)]
     check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', all(at(x + a, y + b) != window for a, b in outside), [(a, b) for a, b in outside if at(x + a, y + b) == window])
+    gdi = ctypes.windll.gdi32
+    gdi.CreateRectRgn.restype = P
+    region = gdi.CreateRectRgn(0, 0, 0, 0)
+    user32.GetWindowRgn(P(window), P(region))
+    data = ctypes.create_string_buffer(20000)
+    size = gdi.GetRegionData(P(region), 20000, data)
+    import struct
+    print('DO', rect(window), [struct.unpack_from('4i', data, at_) for at_ in range(32, size, 16)][-60:], flush=True)
+    for b in range(-32, 33, 4):
+        print('DO2 %4d ' % b + ''.join('#' if at(x + a, y + b) == window else '.' for a in range(-44, 45, 2)), flush=True)
     box = rect(window)
     check('bong bóng: thanh tiêu đề và viền bị giấu', not user32.GetWindowLongW(P(window), -16) & 0x00C40000 and at(box[0] + 1, box[1] + 1) != window, box)
     kg.picture(name + '_bung')
