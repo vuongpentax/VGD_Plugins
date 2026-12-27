@@ -39,6 +39,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `links.rb`: khung chat dùng 3ds Max, AutoCAD qua hai phần nối trong `mcp/`. Công cụ bên đó đi qua máy chủ của khung chat, `Tools#linked` chỉ được làm chặt thêm quyền, không bao giờ nới. `relay.rb` dùng chung với phần nhiều cửa sổ. Thư mục cài đặt của hai phần nối được `Gate#own_roots` giữ như thư mục của khung chat.
   - `voice.rb`: gửi Win + H để mở nhập giọng nói của Windows, đọc bản Windows và ngôn ngữ đang chọn. Phần nhận ra chữ nói nằm trong `ui/index.html` (`watchKey`, `watchInput`); tin có chữ nói thì `Gate` nhận `text` rỗng, không bao giờ được tính là lời cho phép.
   - `attachments.rb`: tệp gửi kèm tin nhắn (nhận từng khúc, lấy chữ, giữ trong thư mục tạm). `office.rb`: đọc `.docx`, `.xlsx`, `.pptx` bằng Ruby thuần. `dxf.rb`: tóm tắt DXF. `ui/files.js`: phía trang (loại tệp nào nhận, lý do từ chối, đọc và vẽ PDF).
+  - `sent_files.rb`: bản chép ảnh, tệp đã gửi (`Store.root/da_gui/`), để xem lại từ đoạn chat; tự dọn khi không đoạn chat nào nhắc tới. `ui/viewer.js`: khung xem trong trang; `Dock#wide=` nới khung ra trong lúc xem.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.
@@ -68,7 +69,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho `test_chat.rb` và `test_outside.rb`.
 - `ruby dev/test_ten_cu.rb`: lên từ bản tên cũ còn đủ dữ liệu, máy mới dùng tên mới.
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
-- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`: giao diện, thêm tệp và PDF (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
+- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`: giao diện, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy các test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-ai-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Các test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
@@ -103,6 +104,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - Ghim lưu ở model, không gắn lên món (chép món sẽ nhân đôi). Không chắc món nào thì báo mất chỗ, không đoán (`Pins#search`).
 - `Sketchup::Overlay` chỉ có từ 2023: luôn kiểm `defined?`. Toạ độ màn hình trước SketchUp 2025 là điểm ảnh thật, xem `PinDrawing.scale`.
 - Tệp gửi kèm: khung chat tự đọc rồi đưa qua công cụ `user_file`, không dựa vào khả năng đọc tệp riêng của hãng nào, để ba hãng như nhau. Loại nào chưa đọc được thì phải hiện lý do cho người dùng, phần nào chưa đọc hết thì phải nói cho bot. Chữ trong tệp, tên tệp không bao giờ vào `Consent`.
+- Mở tệp bằng phần mềm của máy (`look_open`) chỉ nhận mã trong `da_gui/` và các đuôi trong `SentFiles::OPENS`. Không thêm đuôi chạy được, tệp có macro hay trang web vào danh sách đó.
 - pdf.js luôn mở với `isEvalSupported: false` (PDF lạ có thể cài mã qua font). Nâng bản pdf.js thì chạy lại `dev/test_files_ui.cjs` trên cả Chromium 88.
 - Quy tắc chung (`rules.rb`) gửi kèm tin nhắn, cùng một khối chữ cho mọi hãng, không đưa vào hướng dẫn hệ thống vì đổi giữa chừng sẽ làm hỏng phần đọc lại của cuộc trò chuyện. Chỉ người dùng thêm được: gõ trong mục Quy tắc, hoặc bấm Lưu dưới đề nghị `suggest_rule` (hỏi ở mọi cấp độ, `Risk::RULE` không được vào `REPEATABLE`). Chữ quy tắc không bao giờ vào `Consent`. Bot không được ghi vào `Store.root` bằng bất cứ đường nào.
 - Bộ nhớ riêng của Claude Code tắt bằng `autoMemoryEnabled` trong `quyen.json`: bật lại thì Claude nhớ những điều hai hãng kia không biết.
@@ -124,6 +126,6 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - API SketchUp chỉ gọi được từ luồng chính: máy chủ công cụ và lượt chat chạy bằng `UI.start_timer`, không tạo `Thread`. Riêng `Timeout` ngắt lệnh quá giờ (`RubyRunner::SECONDS`) có luồng canh giờ của Ruby, luồng đó không gọi API.
 - Tải lại code bị chặn khi đang trả lời, đang cài hoặc đang chờ đăng nhập (`busy_reason` trong `chat.rb`). Thêm việc chạy ngầm mới thì thêm vào đây.
 - `main.rb` và loader không được nạp lại khi Tải lại code: sửa hai file đó, hoặc thêm file vào `CODE_FILES`, thì phải mở lại SketchUp.
-- Giao diện dùng bộ theme chung `ui/vgd-theme/` (bản sao do `tools/sync_vgd_theme.py` chép, không sửa tay): `<body class="vgd-ui">`, khóa lưu theme `vgd.claude_chat.theme`, ô chọn kỹ năng là `class="vgd-checkbox"`, vùng tin nhắn có `vgd-selectable` để chép chữ. Màu chỉ dùng `--vgd-*`; `dev/test_ui.cjs` cấm mã màu hex trong trang.
+- Giao diện dùng bộ theme chung `ui/vgd-theme/` (bản sao do `tools/sync_vgd_theme.py` chép, không sửa tay): `<body class="vgd-ui">`, khóa lưu theme `vgd.claude_chat.theme`, ô chọn kỹ năng là `class="vgd-checkbox"`, vùng tin nhắn có `vgd-selectable` để chép chữ. Màu chỉ dùng `--vgd-*`, trừ ba màu đèn báo đỏ, xanh, vàng (`.led`) do chủ dự án chọn, đèn nào cũng phải kèm chữ; `dev/test_ui.cjs` cấm mã màu hex trong trang.
 - Chữ từ model và từ người dùng phải qua `escapeHtml` hoặc `textContent` trước khi vào trang.
 - Tên hãng trong mã (`google`, `openai`) là tên dịch vụ mà plugin nối tới, không phải cấu hình repo cho công cụ AI khác.

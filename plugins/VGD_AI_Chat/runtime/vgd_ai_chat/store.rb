@@ -172,6 +172,11 @@ module VGD
         File.join(root, 'chats').tap { |dir| FileUtils.mkdir_p(dir) }
       end
 
+      # Chữ của mọi đoạn chat trên máy. Đọc không được đoạn nào thì báo lỗi, để nơi dùng không dọn nhầm
+      def self.every_chat
+        Dir.glob('*.json*', base: chats).map { |name| File.read(File.join(chats, name), encoding: 'UTF-8').scrub }
+      end
+
       def self.chat_file(model_path)
         File.join(chats, "#{Digest::MD5.hexdigest(model_path.downcase.tr('\\', '/'))}.json")
       end

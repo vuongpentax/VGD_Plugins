@@ -6,7 +6,7 @@ rem Chi ghi vao thu muc cua nguoi dung. Phan nao hong thi bao phan do, may phan 
 rem CAI_DAT.BAT /im: khong dung lai cho bam phim (dung khi test).
 
 cd /d "%~dp0tep_cai" 2>nul || goto chua_giai_nen
-for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe cua_so\Khung.cs sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
+for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe cua_so\Khung.cs cua_so\PhanMem.cs cua_so\VGD_AI_Chat.ico sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
 if not defined LOCALAPPDATA goto khong_ghi
 if not defined APPDATA goto khong_ghi
 
@@ -41,7 +41,7 @@ powershell -NoProfile -NonInteractive -Command "try { [Threading.EventWaitHandle
 echo Dang cai cho SketchUp...
 for /L %%N in (2022,1,2035) do call :sketchup %%N
 echo Dang cai bong bong chat...
-set "LOI="
+set "LOI=" & set "ICON_LOI="
 call :bong_bong
 if defined LOI set "HONG=1"
 set "BB_LOI=%LOI%"
@@ -68,6 +68,7 @@ if defined SU_XONG echo - SketchUp: xong, ban %SU_XONG%.
 if defined SU_HONG echo - SketchUp: CHUA CAI DUOC ban %SU_HONG%, khong ghi duoc vao thu muc Plugins.
 if not defined SU_XONG if not defined SU_HONG echo - SketchUp: khong thay ban nao tu 2022 tren may.
 if defined BB_LOI (echo - Bong bong chat: CHUA CAI DUOC, %BB_LOI%.) else echo - Bong bong chat: xong.
+if defined ICON_LOI echo - Bieu tuong ngoai man hinh: CHUA TAO DUOC. Mo bong bong tu phan mem van duoc.
 if defined MAX_LOI echo - 3ds Max: CHUA CAI DUOC, %MAX_LOI%.
 if not defined MAX_LOI if defined MAX_CO echo - 3ds Max: xong, ban %MAX_CO%.
 if not defined MAX_LOI if not defined MAX_CO echo - 3ds Max: khong thay ban nao tu 2022 tren may. Phan noi da chep san, cai 3ds Max sau van dung duoc.
@@ -79,7 +80,8 @@ del /q "%GHI%" >nul 2>&1
 echo.
 if defined SU_CU echo CAN GO BAN CU: SketchUp %SU_CU% con VGD Claude Chat. Vao Extensions, Extension Manager, go VGD Claude Chat roi mo lai SketchUp. Chua go thi khung chat moi chua chay.
 if defined HONG echo Chup man hinh nay gui lai.
-echo Mo bong bong tu phan mem nao cung duoc: SketchUp bam nut VGD AI Chat, 3ds Max vao menu VGD, AutoCAD go VGDCHAT.
+if not defined BB_LOI if not defined ICON_LOI echo Bam bieu tuong VGD AI Chat ngoai man hinh de mo khung chat, khoi mo phan mem truoc.
+echo Mo tu phan mem nao cung duoc: SketchUp bam nut VGD AI Chat, 3ds Max vao menu VGD, AutoCAD go VGDCHAT.
 echo AutoCAD hoi ve tep vgd_mcp.lsp thi chon Always Load.
 if defined HONG goto hong
 if /i "%~1"=="/im" exit /b 0
@@ -125,13 +127,15 @@ for %%T in (ruby app chat giay_phep) do (
 )
 robocopy "khung" "%DICH%" *.dll %CHEP% >nul
 if errorlevel 8 goto bb_dang_mo
-"%CSC%" /nologo /langversion:5 /codepage:65001 /optimize+ /target:winexe /platform:x64 /out:"%DICH%\moi.exe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll /r:"%DICH%\Microsoft.Web.WebView2.Core.dll" /r:"%DICH%\Microsoft.Web.WebView2.WinForms.dll" cua_so\Khung.cs
+"%CSC%" /nologo /langversion:5 /codepage:65001 /optimize+ /target:winexe /platform:x64 /win32icon:cua_so\VGD_AI_Chat.ico /out:"%DICH%\moi.exe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll /r:"%DICH%\Microsoft.Web.WebView2.Core.dll" /r:"%DICH%\Microsoft.Web.WebView2.WinForms.dll" cua_so\Khung.cs cua_so\PhanMem.cs
 if errorlevel 1 set "LOI=khong tao duoc cua so" & exit /b 0
 if exist "%DICH%\VGD_AI_Chat.exe" ren "%DICH%\VGD_AI_Chat.exe" "cu_%RANDOM%%RANDOM%.exe"
 if exist "%DICH%\VGD_AI_Chat.exe" goto bb_dang_mo
 ren "%DICH%\moi.exe" "VGD_AI_Chat.exe"
 if errorlevel 1 goto bb_dang_mo
 del /q "%DICH%\cu_*.exe" >nul 2>&1
+start "" /wait "%DICH%\VGD_AI_Chat.exe" bieu_tuong
+if errorlevel 1 set "ICON_LOI=1"
 exit /b 0
 :bb_dang_mo
 set "LOI=bong bong dang chay nen khong thay tep duoc, cho nua phut roi chay lai"

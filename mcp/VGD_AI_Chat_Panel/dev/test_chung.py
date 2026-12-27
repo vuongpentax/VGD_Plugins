@@ -153,6 +153,12 @@ class Shared(unittest.TestCase):
         self.khung.wait(lambda: self.programs()['max']['file'] == 'cảnh chưa lưu')
         RT.maxFilePath, RT.maxFileName = self.folder + '/', 'phong khach.max'
         self.khung.wait(lambda: self.programs()['max']['file'] == 'phong khach.max')
+        # Đèn vàng: file nào còn thay đổi chưa lưu
+        before, RT.dirty = RT.dirty, True
+        self.khung.wait(lambda: self.programs()['max']['unsaved'] == ['phong khach.max'])
+        RT.dirty = False
+        self.khung.wait(lambda: self.programs()['max']['unsaved'] == [])
+        RT.dirty = before
         if CAD:
             self.khung.wait(lambda: self.programs()['cad']['state'] != 'dong')
         count = 3 if CAD else 2

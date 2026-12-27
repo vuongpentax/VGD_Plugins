@@ -150,6 +150,7 @@ module VGD
       def fold(*); end
       def grab(*); end
       def note=(_shown); end
+      def wide=(_wanted); end
     end
 
     # Bong bóng chung: một khung chat cho cả ba phần mềm. Phần chat, cấp độ quyền, model, quy tắc đều là của Chat; ở đây chỉ đổi những chỗ gắn với SketchUp
@@ -269,12 +270,13 @@ module VGD
         list = %w[su max cad].map do |id|
           open = @links.of(id).windows
           shown = [working, used, @links.of(id).target].compact.find { |window| window.app == id } || (open.first if open.size == 1)
+          unsaved = open.select(&:changed)
           state = if open.empty? then 'dong'
                   elsif working&.app == id then 'lam'
                   elsif working.nil? && used&.app == id then 'dung'
                   else 'mo'
                   end
-          { 'id' => id, 'name' => Links::NAMES[id], 'state' => state, 'file' => shown&.name, 'path' => shown&.path.to_s, 'count' => open.size }
+          { 'id' => id, 'name' => Links::NAMES[id], 'state' => state, 'file' => shown&.name, 'path' => shown&.path.to_s, 'count' => open.size, 'unsaved' => unsaved.map(&:name) }
         end
         now = { 'type' => 'programs', 'list' => list, 'folder' => work_folder }
         return if now == @programs && @programs_dialog.equal?(@dialog)

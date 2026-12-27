@@ -152,7 +152,7 @@ module VGD
 
         # list: phần nối vừa trả lời LIST
         def windows=(list)
-          @windows = list.map { |one| Window.new(id, one['so'].to_i, one['tep'].to_s.tr('\\', '/'), false, 0) }
+          @windows = list.map { |one| Window.new(id, one['so'].to_i, one['tep'].to_s.tr('\\', '/'), one['chua_luu'] == true, 0) }
         end
 
         # Hỏi cửa sổ thì không mở phiên mới, để bot khỏi phải xem lại bản vẽ từ đầu. Phiên mở ra chỉ để hỏi thì cuộc trò chuyện đầu tiên dùng luôn

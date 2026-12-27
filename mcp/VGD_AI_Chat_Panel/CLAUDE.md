@@ -10,7 +10,9 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 
 ## Cấu trúc
 
-- `window/Khung.cs`: cửa sổ WebView2, mỗi phiên Windows một cái. Sự kiện `VGD_AI_Chat_chung`: chương trình mở sau báo cái đang chạy ẩn hoặc hiện rồi thoát. Sự kiện `VGD_AI_Chat_tat`: bộ cài bảo nó tắt. Cửa sổ trong suốt; trang báo qua `chrome.webview`: `tron`, `vuong` (đã biết vẽ kiểu nào, cho hiện), `keo` (vừa kéo nút tròn, cửa sổ tự chạy theo chuột).
+- `window/Khung.cs`: cửa sổ WebView2, mỗi phiên Windows một cái. Sự kiện `VGD_AI_Chat_chung`: chương trình mở sau báo cái đang chạy ẩn hoặc hiện rồi thoát. Sự kiện `VGD_AI_Chat_tat`: bộ cài bảo nó tắt. Sự kiện `VGD_AI_Chat_mo`: bấm biểu tượng ngoài màn hình lần nữa, thì hiện và bung chứ không ẩn. Cửa sổ trong suốt; trang báo qua `chrome.webview`: `tron`, `vuong` (đã biết vẽ kiểu nào, cho hiện), `keo` (vừa kéo nút tròn, cửa sổ tự chạy theo chuột), `phan_mem` (xin danh sách phần mềm), `mo <su|max|cad> <số thứ tự>`.
+- `window/PhanMem.cs`: ba phần mềm trên máy (cài bản nào, đang chạy không, biểu tượng), mở hoặc đưa ra trước. Trang chỉ gửi được số thứ tự trong danh sách do nó tự tìm, không gửi được đường dẫn.
+- `window/VGD_AI_Chat.ico`: hình chú robot của `icon.svg` trên nền nâu của theme.
 - `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `PHANMEM`, `TAT`), xem đầu tệp.
 - `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
 - `app/apps.rb`: đường tới từng cửa sổ của ba phần mềm, chọn cửa sổ. `app/panel_tools.rb`: công cụ, vé và câu hỏi. `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`; `EveryUndo` là hoàn tác ở cả ba. `app/window_dock.rb`: chỗ đặt trên màn hình. `app/chung.md`: hướng dẫn gửi cho model.
@@ -32,4 +34,4 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Khoảng nới `Bubble::PAD` (14) phải khớp `--pad` trong `ui/index.html`; mọi thứ trang vẽ quanh nút tròn và khung, kể cả bóng đổ và lúc đang chuyển động, phải nằm gọn trong đó, không thì lộ mép cắt. `Bubble::SHRINK` phải dài hơn chuyển động thu của trang.
 - Bong bóng không được giành con trỏ khi người dùng đang ở phần mềm khác.
 - `CAI_DAT.BAT` không tự tắt phần mềm đang mở, không đụng plugin khác trong `Plugins`, không tự gỡ VGD Claude Chat, không đổi Loading Policy của SketchUp. Một phần hỏng thì các phần kia vẫn cài và cuối cùng phải báo.
-- `CAI_DAT.BAT` chỉ dùng chữ ASCII, xuống dòng CRLF. `Khung.cs` chỉ dùng cú pháp C# 5.
+- `CAI_DAT.BAT` chỉ dùng chữ ASCII, xuống dòng CRLF. `window/*.cs` chỉ dùng cú pháp C# 5; thêm tệp thì thêm cả vào lệnh csc trong `CAI_DAT.BAT` và `dev/package.py`.

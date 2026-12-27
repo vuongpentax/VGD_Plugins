@@ -5,7 +5,7 @@ CÀI
 1. Giải nén gói zip này ra (chuột phải, Extract All). Lưu bài rồi đóng SketchUp, 3ds Max, AutoCAD.
 2. Bấm đúp CAI_DAT.BAT. Windows hỏi thì chọn More info, Run anyway. Một lần này cài cho cả ba phần mềm, SketchUp thì mọi bản từ 2022 trên máy.
 3. Đọc mấy dòng cuối: đã cài cho phần mềm nào, bản nào. Còn phần mềm đang mở thì nó dừng lại nhắc, đóng xong bấm phím bất kỳ là cài tiếp.
-4. Mở lại phần mềm.
+4. Mở lại phần mềm. Ngoài màn hình Windows có thêm biểu tượng VGD AI Chat.
 
 Đã cài bản trước thì cứ chạy đè. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên, plugin khác không bị đụng tới.
 Máy còn VGD Claude Chat (tên cũ) thì bộ cài nhắc: vào Extensions, Extension Manager gỡ nó rồi mở lại SketchUp.
@@ -20,20 +20,26 @@ Vẫn không thấy thì xem trong Extension Manager, VGD AI Chat có đang tắ
 
 MỞ BONG BÓNG
 
-Chỉ có một bong bóng, mở từ phần mềm nào cũng ra đúng nó. Bấm lần nữa là ẩn.
-1. SketchUp: nút VGD AI Chat.
-2. 3ds Max (2022 trở lên): menu VGD, VGD AI Chat.
-3. AutoCAD (2022 trở lên, LT từ 2024): gõ VGDCHAT. Lần đầu AutoCAD hỏi về tệp vgd_mcp.lsp thì chọn Always Load.
+Chỉ có một bong bóng, mở từ đâu cũng ra đúng nó.
+1. Màn hình Windows: bấm đúp biểu tượng VGD AI Chat, chưa mở phần mềm nào cũng được. Mở kiểu này thì nó ở lại tới khi anh/chị tắt.
+2. SketchUp: nút VGD AI Chat. Bấm lần nữa là ẩn, mục 3 và 4 cũng vậy.
+3. 3ds Max (2022 trở lên): menu VGD, VGD AI Chat.
+4. AutoCAD (2022 trở lên, LT từ 2024): gõ VGDCHAT. Lần đầu AutoCAD hỏi về tệp vgd_mcp.lsp thì chọn Always Load.
 
 DÙNG
 
 1. Bong bóng nổi trên mọi cửa sổ. Bấm nút tròn thì thu lại, bấm nữa thì bung ra. Nắm nút tròn kéo đi được, lần sau mở vẫn ở chỗ đó.
-2. Trên đầu khung ghi phần mềm nào đang mở file nào, đang làm ở đâu.
+2. Ba ô trên đầu khung là SketchUp, 3ds Max, AutoCAD:
+   - Bấm ô thì mở phần mềm đó. Đang mở rồi thì đưa cửa sổ ra trước.
+   - Máy có nhiều bản thì mở bản dùng gần nhất; muốn bản khác thì bấm chuột phải vào ô.
+   - Đèn đỏ là chưa mở, xanh là đang mở, vàng là có thay đổi chưa lưu. Rê chuột vào ô thì hiện rõ bằng chữ.
+   - Ô mờ là máy chưa cài phần mềm đó từ bản 2022.
 3. Nhắn rõ làm ở phần mềm nào, ví dụ "lấy kích thước tủ bếp trong SketchUp dựng qua 3ds Max". Câu chưa rõ thì bot hỏi lại.
 4. Phần mềm cần làm phải đang mở, không cần đưa ra trước. Không phải bật công tắc nào.
 5. Bot cần phép thì bong bóng nhấp nháy, có lời nhắn bên cạnh. Bấm vào, đọc phần mềm và file ghi trong ô rồi chọn.
 6. Nút tròn có vòng quay là đang làm, chấm xanh là xong. "Hoàn tác cả lượt" lùi phần bot vừa làm ở cả ba phần mềm.
-7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt.
+7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt, trừ khi mở nó từ biểu tượng ngoài màn hình.
+8. Bấm ảnh hay tệp trong khung chat để xem, chưa gửi hay gửi rồi đều được. Ảnh thì lăn chuột để phóng to. Dấu X để bỏ trước khi gửi.
 
 TẮT HẲN BONG BÓNG
 
@@ -57,4 +63,4 @@ Năm cấp độ như trước; xoá, ghi đè, lưu thì hỏi, trừ khi anh/c
 QUAY LẠI BẢN CŨ
 
 1. Giải nén gói cũ (từ beta.28), đóng ba phần mềm rồi bấm đúp CAI_DAT.BAT trong đó. Nó cài đè lại đúng bản cũ cho cả ba. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên.
-2. Bỏ luôn bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat. Khi đó nút trong SketchUp mở khung chat riêng.
+2. Bỏ luôn bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat và biểu tượng ngoài màn hình. Khi đó nút trong SketchUp mở khung chat riêng.

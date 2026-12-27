@@ -82,7 +82,7 @@ const check = (name, ok, detail) => {
   await receive({ type: 'pdf_data', tep: 'tep_9.pdf', data: raw.slice(half), first: false });
   check('nhận lại tệp thì vẽ được', (await draw('tep_9.pdf', 1, [0, 0, 1, 0.5])).dark > 1000);
   check('trang không có thì báo, không treo', !!(await draw('tep_9.pdf', 50, [0, 0, 1, 1])).reason);
-  await page.click('.file button');
+  await page.click('.file button.icon');
   check('bấm dấu nhân thì bỏ tệp', (await chips()).length === 0);
 
   // Office và tệp chữ

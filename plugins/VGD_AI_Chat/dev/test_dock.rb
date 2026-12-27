@@ -186,6 +186,25 @@ module AiChatDockTest
     @dock
   end
 
+  # Mỗi góc, mỗi tỉ lệ màn hình, mỗi lúc: cỡ cửa sổ và các hình được lộ, tính bằng điểm ảnh
+  def self.cuts
+    soft = Class.new(C::Dock) { define_method(:soft?) { true } }
+    [1.0, 1.25, 1.5, 1.75, 2.0].product([[true, true], [true, false], [false, true], [false, false]]).flat_map do |scale, (right, bottom)|
+      setup({ 'side' => 'bubble', 'spot' => { 'x' => 24, 'y' => 24, 'right' => right, 'bottom' => bottom } }, soft)
+      Fake.dpi = 96 * scale
+      Fake.boxes.merge!(MAIN => [0, 0, 3200, 2000], VIEW => [0, 0, 3200, 2000])
+      Sketchup.active_model = Sketchup::Model.new(Sketchup::View.new((3200 / scale).round, (1940 / scale).round))
+      { 'thu' => [true, false], 'loi_nhan' => [true, true], 'hoi_tat' => [true, [290, 150]], 'bung' => [false, false] }.map do |name, (folded, note)|
+        @dock.fold(folded, scale)
+        @dock.note = note
+        look_again
+        tick(3)
+        box = panel
+        { 'ti_le' => scale, 'goc' => @dock.value['corner'], 'luc' => name, 'cua_so' => [box[2] - box[0], box[3] - box[1]], 'hinh' => Fake.shapes }
+      end
+    end
+  end
+
   def self.panel
     Fake.boxes[PANEL]
   end
@@ -317,7 +336,7 @@ module AiChatDockTest
     setup({ 'side' => 'bubble' }, soft)
     circle = -> { round.each_with_index.map { |v, i| i < 2 ? v + 14 : v - 14 } }
     chat = -> { big.each_with_index.map { |v, i| i < 2 ? v + 14 : v - 14 } }
-    check 'trong suốt: nút tròn và khung đứng đúng chỗ cũ, cửa sổ và hình cắt nới đều 14 điểm', circle.call == [1220, 780, 1276, 836] && chat.call == [876, 150, 1276, 770] && panel == [862, 136, 1290, 850] && Fake.shapes.map(&:last) == [42, 30] && @dock.value['soft'], [Fake.shapes, panel]
+    check 'trong suốt: nút tròn và khung đứng đúng chỗ cũ, cửa sổ và hình cắt nới đều 14 điểm', circle.call == [1220, 780, 1276, 836] && chat.call == [876, 150, 1276, 770] && panel == [862, 136, 1290, 850] && Fake.shapes.map(&:last) == [16, 30] && @dock.value['soft'], [Fake.shapes, panel]
     @dock.fold(true, 1.0)
     check 'trong suốt: thu thì chờ trang thu xong mới cắt', @dock.folded? && @changes == 1 && Fake.shapes.size == 2
     @dock.note = true
@@ -332,6 +351,20 @@ module AiChatDockTest
     @dock.note = false
     tick(2)
     check 'trong suốt: đóng bảng hỏi thì chỉ còn nút tròn', Fake.shapes.size == 1
+    @dock.fold(false, 1.0)
+    before = chat.call
+    @dock.wide = true
+    tick
+    wide = chat.call
+    check 'xem ảnh, tệp thì khung rộng ra, nút tròn đứng yên, không ra ngoài màn hình', wide[2] - wide[0] > (before[2] - before[0]) * 1.5 && wide[2] == before[2] && circle.call == [1220, 780, 1276, 836] && wide[0] >= 50 && wide[1] >= 0, [before, wide]
+    @dock.wide = false
+    tick
+    check 'đóng khung xem thì về đúng cỡ cũ', chat.call == before, chat.call
+    @dock.wide = true
+    @dock.fold(true, 1.0)
+    tick(2)
+    @dock.wide = false
+    check 'đang thu gọn mà đổi thì bong bóng không động đậy', circle.call == [1220, 780, 1276, 836] && Fake.shapes.size == 1
     shapes = nil
     @dock.instance_variable_set(:@on_change, -> { shapes = Fake.shapes&.size })
     @dock.fold(false, 1.0)
@@ -601,5 +634,7 @@ module AiChatDockTest
 end
 
 fails = AiChatDockTest.run
+# Cho test_xem_ui.cjs: hình cắt của cửa sổ trong suốt, để soi xem trang có vẽ ra ngoài chỗ được lộ không
+File.write(ENV['VGD_HINH'], JSON.generate(AiChatDockTest.cuts)) if ENV['VGD_HINH']
 puts fails.empty? ? 'TẤT CẢ ĐẠT' : "CÓ #{fails.size} LỖI"
 exit(fails.empty? ? 0 : 1)

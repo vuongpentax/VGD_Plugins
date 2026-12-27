@@ -17,6 +17,7 @@ namespace VGD.AutoCad
         const int LastMinutes = 60, MaxTickets = 50;
 
         readonly Dictionary<int, KeyValuePair<string, string>> names = new Dictionary<int, KeyValuePair<string, string>>();
+        readonly Dictionary<int, bool> unsaved = new Dictionary<int, bool>();
         readonly Dictionary<string, KeyValuePair<string, DateTime>> tickets = new Dictionary<string, KeyValuePair<string, DateTime>>();
         string ticket;
         int process;
@@ -46,7 +47,7 @@ namespace VGD.AutoCad
 
         public override Dictionary<string, object> Call(string name, Dictionary<string, object> args, Func<bool> cancelled, Dictionary<string, object> meta = null)
         {
-            if (name == Where) return Json.Map("cua_so", acad.Windows().Select(w => Json.Map("so", w.Process, "tep", Drawing(w))).ToArray());
+            if (name == Where) return Json.Map("cua_so", acad.Windows().Select(w => Json.Map("so", w.Process, "tep", Drawing(w), "chua_luu", Unsaved(w))).ToArray());
             if (name == "windows") return Tools.Text("Không có công cụ windows.", true);
             ticket = Json.GetText(meta, Key);
             int wanted = Convert.ToInt32(Json.Get(meta, Target) ?? 0);
@@ -73,6 +74,15 @@ namespace VGD.AutoCad
             return now ?? Named(window.Title) ?? "";
         }
 
+        // AutoCAD bận hay là bản LT thì không hỏi được, giữ câu trả lời trước
+        bool Unsaved(AcadWindow window)
+        {
+            bool? now = acad.Unsaved(window);
+            if (now != null) unsaved[window.Process] = now.Value;
+            bool known;
+            return unsaved.TryGetValue(window.Process, out known) && known;
+        }
+
         // AutoCAD LT không cho hỏi từ ngoài, chỉ có tên trên tiêu đề
         static string Named(string title)
         {
@@ -97,14 +107,14 @@ namespace VGD.AutoCad
             tickets[number] = new KeyValuePair<string, DateTime>(mark, DateTime.UtcNow);
             if (tickets.Count > MaxTickets) tickets.Remove(tickets.OrderBy(t => t.Value.Value).First().Key);
             // Đóng, đổi bản vẽ thì khung chat phải biết còn phần nào chưa lưu
-            bool unsaved = false;
+            bool changed = false;
             if (plan.Kinds.Contains(Risk.Scene))
             {
                 Atom changes = Value(window, "(getvar \"DBMOD\")") as Atom;
-                unsaved = changes == null || changes.Number != 0;
+                changed = changes == null || changes.Number != 0;
             }
             return Json.Map("content", new List<object>(), "isError", false, "_meta", Json.Map(Key, Json.Map("ve", number, "viec", plan.Kinds.Select(k => Risk.Ids[k]).ToArray(),
-                "xoa", plan.Gone, "ghi_de", plan.Over, "ro", plan.Clear(drawing), "chi_tep", plan.OnlyFiles, "tep", drawing, "chua_luu", unsaved, "chi_tiet", plan.Detail)));
+                "xoa", plan.Gone, "ghi_de", plan.Over, "ro", plan.Clear(drawing), "chi_tep", plan.OnlyFiles, "tep", drawing, "chua_luu", changed, "chi_tiet", plan.Detail)));
         }
 
         // Cho khung chat biết lần sửa này có lùi được không, để làm nút Hoàn tác cả lượt

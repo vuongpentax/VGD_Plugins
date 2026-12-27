@@ -1,9 +1,12 @@
 // Bong bóng VGD AI Chat: một cửa sổ nổi trên mọi cửa sổ của Windows, chung cho SketchUp, 3ds Max và AutoCAD.
 //   VGD_AI_Chat.exe [su|max|cad]      phần mềm nào mở cũng ra đúng một cửa sổ này; đang chạy rồi thì chỉ ẩn hoặc hiện nó
+//   VGD_AI_Chat.exe bieu_tuong        đặt biểu tượng VGD AI Chat ngoài màn hình rồi thoát (CAI_DAT.BAT gọi)
+//   VGD_AI_Chat.exe desktop           mở từ biểu tượng ngoài màn hình: luôn hiện, ở lại tới khi người dùng tắt dù không mở phần mềm nào
 // Cửa sổ trong suốt, chỉ hiện trang; trang tự vẽ nút tròn, khung chat với mép mịn và bóng đổ. app/window_dock.rb dời cửa sổ và cắt bớt phần trống để chuột bấm xuyên qua được.
 // Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
 // Viết theo C# 5, vì CAI_DAT.BAT biên dịch bằng csc.exe có sẵn trong Windows.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -24,20 +27,72 @@ namespace VGD.Khung
     static class Program
     {
         [STAThread]
-        static int Main()
+        static int Main(string[] args)
         {
             Native.Sharp();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            bool first;
+            if (args.Length > 0 && args[0] == "bieu_tuong") return Shortcut.Make() ? 0 : 1;
+            bool first, alone = args.Length > 0 && args[0] == "desktop";
+            using (EventWaitHandle open = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_mo"))
             using (EventWaitHandle toggle = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_chung", out first))
             {
-                if (!first) { toggle.Set(); return 0; }
+                // Cái đang chạy được phép lên trước thay cho chương trình vừa bấm
+                if (!first) { Native.AllowSetForegroundWindow(-1); (alone ? open : toggle).Set(); return 0; }
                 // Trình cài đặt gọi dậy sự kiện này để bong bóng tự tắt, vì đang chạy thì không thay tệp được
                 using (EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_tat"))
-                    Application.Run(new Frame(toggle, quit));
+                    Application.Run(new Frame(toggle, quit, open, alone));
             }
             return 0;
+        }
+    }
+
+    // Biểu tượng ngoài màn hình. Làm ở đây chứ không bằng lệnh Windows có sẵn, vì lệnh đó hỏng khi tên người dùng có dấu tiếng Việt
+    static class Shortcut
+    {
+        [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink { }
+
+        [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+        interface IShellLink
+        {
+            void GetPath(IntPtr file, int size, IntPtr data, int kind);
+            void GetIDList(out IntPtr list);
+            void SetIDList(IntPtr list);
+            void GetDescription(IntPtr text, int size);
+            void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+            void GetWorkingDirectory(IntPtr folder, int size);
+            void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string folder);
+            void GetArguments(IntPtr text, int size);
+            void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+            void GetHotkey(out short key);
+            void SetHotkey(short key);
+            void GetShowCmd(out int how);
+            void SetShowCmd(int how);
+            void GetIconLocation(IntPtr file, int size, out int number);
+            void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string file, int number);
+            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string file, int zero);
+            void Resolve(IntPtr window, int how);
+            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
+        }
+
+        public static bool Make()
+        {
+            string exe = Assembly.GetExecutingAssembly().Location, desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (desktop.Length == 0) return false;
+            try
+            {
+                IShellLink link = (IShellLink)new ShellLink();
+                link.SetPath(exe);
+                link.SetArguments("desktop");
+                link.SetWorkingDirectory(Path.GetDirectoryName(exe));
+                link.SetDescription("Khung chat dùng chung cho SketchUp, 3ds Max, AutoCAD");
+                link.SetIconLocation(exe, 0);
+                ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(Path.Combine(desktop, "VGD AI Chat.lnk"), true);
+                return true;
+            }
+            catch (COMException) { return false; }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
     }
 
@@ -50,7 +105,11 @@ namespace VGD.Khung
         const int Patience = 4;
         const string Stopped = "Khung chat vừa tắt. Đóng cửa sổ này rồi mở lại; đoạn chat vẫn còn.";
 
-        readonly EventWaitHandle toggle, quit;
+        // Bao lâu xem lại một lần phần mềm nào đang chạy
+        const int Again = 2;
+
+        readonly EventWaitHandle toggle, quit, open;
+        readonly Apps apps = new Apps(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VGD_AI_Chat", "phan_mem.txt"));
         readonly Label words = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Đang mở khung chat…", Padding = new Padding(24) };
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = Beat };
         WebView2 view;
@@ -63,9 +122,14 @@ namespace VGD.Khung
         // born: lúc mở cửa sổ, hết giá trị khi trang đã hiện. telling: đang hiện lời báo trên nền đặc
         DateTime? born = DateTime.UtcNow;
         bool telling;
+        // stay: mở từ ngoài màn hình. asked: trang đã hỏi phần mềm nào có trên máy
+        bool stay, asked;
+        DateTime looked;
 
-        public Frame(EventWaitHandle toggle, EventWaitHandle quit)
+        public Frame(EventWaitHandle toggle, EventWaitHandle quit, EventWaitHandle open, bool stay)
         {
+            this.open = open;
+            this.stay = stay;
             this.toggle = toggle;
             this.quit = quit;
             Text = "VGD AI Chat";
@@ -214,6 +278,16 @@ namespace VGD.Khung
         void Told(string said)
         {
             if (said == "keo") { Drag(); return; }
+            if (said == "phan_mem") { asked = true; Tell(true); return; }
+            string[] order = (said ?? "").Split(' ');
+            int number;
+            if (order.Length == 3 && order[0] == "mo" && int.TryParse(order[2], out number))
+            {
+                string problem = apps.Open(order[1], number);
+                if (problem != null) view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "loai", "loi" }, { "chu", problem } }));
+                Tell(false);
+                return;
+            }
             if (born == null || (said != "tron" && said != "vuong")) return;
             born = null;
             bool retold = telling;
@@ -221,6 +295,13 @@ namespace VGD.Khung
             // Phần chat đã cắt hình từ trước, trừ khi lời báo đã hiện đè lên
             if (retold && said == "tron") view.CoreWebView2.PostWebMessageAsString("cat");
             Native.Cloak(Handle, false);
+        }
+
+        // Báo cho trang ba phần mềm trên máy, khi có đổi hoặc khi trang vừa mở
+        void Tell(bool again)
+        {
+            string now = apps.Changed(again);
+            if (now != null && asked && view != null && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(now);
         }
 
         // Cửa sổ chạy theo chuột từng khung hình của màn hình, không chờ phần chat. Thả ra thì window_dock.rb nhớ chỗ
@@ -244,10 +325,23 @@ namespace VGD.Khung
 
         void Look()
         {
-            // Chưa mở phần mềm nào thì cứ để đó, tới khi người dùng ẩn nó đi
-            bool alone = empty != null && (seen || !Visible) && DateTime.UtcNow - empty > TimeSpan.FromSeconds(Alone);
+            if (DateTime.UtcNow - looked > TimeSpan.FromSeconds(Again))
+            {
+                looked = DateTime.UtcNow;
+                Tell(false);
+                // Phần mềm đang khởi động thì chưa nối với khung chat, nhưng vẫn là đang mở
+                if (apps.Running) { seen = true; if (empty != null) empty = DateTime.UtcNow; }
+            }
+            // Chưa mở phần mềm nào, hoặc mở từ ngoài màn hình, thì cứ để đó tới khi người dùng ẩn hay tắt nó đi
+            bool alone = empty != null && (!Visible || (seen && !stay)) && DateTime.UtcNow - empty > TimeSpan.FromSeconds(Alone);
             if (alone || quit.WaitOne(0)) { over = true; Close(); return; }
             if (toggle.WaitOne(0)) { if (Visible) Hide(); else Raise(); }
+            if (open.WaitOne(0))
+            {
+                stay = true;
+                Raise();
+                if (born == null && view != null && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsString("bung");
+            }
             if (born != null && !telling && DateTime.UtcNow - born > TimeSpan.FromSeconds(Patience)) Clear(false);
             Order();
         }
@@ -271,7 +365,7 @@ namespace VGD.Khung
         }
     }
 
-    static class Native
+    static partial class Native
     {
         public struct Point { public int X, Y; }
         public struct Rect { public int Left, Top, Right, Bottom; }

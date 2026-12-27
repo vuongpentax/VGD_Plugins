@@ -49,6 +49,7 @@ module VGD
         @held = []
         Store.remove_old_runs
         Store.remove_old_loose
+        UI.start_timer(20, false) { SentFiles.clean(Store.every_chat) }
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
@@ -212,12 +213,18 @@ module VGD
       end
 
       def add_callbacks
-        @dialog.add_action_callback('ready') { |_| sync || push_state }
-        @dialog.add_action_callback('send') { |_, text, images, spoken, tab, files| send_message(message(text, images, spoken, files), tab) }
+        @dialog.add_action_callback('ready') do |_|
+          @dock.wide = false
+          sync || push_state
+        end
+        @dialog.add_action_callback('send') { |_, text, images, spoken, tab, files, small| send_message(message(text, images, spoken, files), tab, small) }
         @dialog.add_action_callback('draft') { |_, text, images, spoken, tab, files| tab_with(tab)&.draft = message(text, images, spoken, files) }
         @dialog.add_action_callback('file_part') { |_, id, slot, data| take_part(id.to_s, slot.to_s, data) }
         @dialog.add_action_callback('file_done') { |_, id, name, kind, total| take_file(id.to_s, name, kind.to_s, total) }
         @dialog.add_action_callback('page_drawn') { |_, id, data, reason| page_drawn(id.to_s, data.to_s, reason.to_s) }
+        @dialog.add_action_callback('look') { |_, id| look(id.to_s) }
+        @dialog.add_action_callback('look_open') { |_, id| look_open(id.to_s) }
+        @dialog.add_action_callback('widen') { |_, on| @dock.wide = on == true }
         @dialog.add_action_callback('voice') { |_, agreed| open_voice(agreed == true) }
         @dialog.add_action_callback('pick_mode') { |_, mode| sync || pick_mode(mode.to_s) }
         @dialog.add_action_callback('save_open') { |_, on| save_open(on == true) }
@@ -566,12 +573,14 @@ module VGD
       end
 
       # by: model và số liệu của lượt, ghi kèm câu trả lời cuối (xem sign_answer)
-      def add_log(role, text, tab = @tab)
+      # sent: ảnh, tệp đi kèm tin này, để bấm vào xem lại
+      def add_log(role, text, tab = @tab, sent = [])
         line = { 'role' => role, 'text' => text }
+        line['gui'] = sent if sent.any?
         line['app'] = Shared.app if role == 'user' && Shared.app != 'su'
         tab.data['log'] << line
         tab.save
-        push('type' => 'message', 'role' => role, 'text' => text) if tab.equal?(@tab)
+        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui'))) if tab.equal?(@tab)
       end
 
       # Phần của lượt đang chạy: ghi vào đoạn chat của tab đó, và chỉ hiện khi tab đó đang hiện
@@ -645,7 +654,8 @@ module VGD
       end
 
       # id: tab mà trang đang hiện lúc bấm gửi. Người dùng vừa đổi tab, hoặc bot đang bận ở tab khác, thì trả tin về ô nhắn
-      def send_message(sent, id)
+      # small: hình nhỏ của các ảnh gửi kèm, để hiện trong đoạn chat
+      def send_message(sent, id, small = nil)
         sync
         tab = tab_with(id)
         unless tab.equal?(@tab)
@@ -658,6 +668,7 @@ module VGD
         end
         catch_up if !@turn && @tab.behind?
         @tab.draft = Tab.blank_draft
+        @small = Array(small)
         start_turn(sent['text'], sent['images'], sent['spoken'], sent['files'])
       end
 
@@ -678,7 +689,7 @@ module VGD
         push_mode
         files = files.map { |f| Attachments.find(f['tep']) }.compact
         sent = [("#{images.size} ảnh" if images.any?), *files.map { |f| f['ten'] }].compact
-        add_log('user', sent.empty? ? text : "#{text}\n[#{sent.join(', ')}]".strip)
+        add_log('user', sent.empty? ? text : "#{text}\n[#{sent.join(', ')}]".strip, @tab, keep_sent(images, files))
         Shared.point(@work.file, @work.name)
         @message = build_prompt(text, images, spoken, files)
         @work.undo.start(@work.model)
@@ -861,6 +872,46 @@ module VGD
         push('type' => 'file_result', 'id' => id, 'value' => Attachments.finish(id, name, kind, total))
       rescue StandardError => e
         push('type' => 'file_result', 'id' => id, 'error' => e.is_a?(Attachments::BadFile) ? e.message : "Không đọc được tệp: #{e.message}")
+      end
+
+      # ---- xem lại ảnh, tệp (sent_files.rb, ui/viewer.js)
+
+      # Không chép được, như ổ đĩa đầy, thì tin vẫn gửi bình thường
+      def keep_sent(images, files)
+        images.each_with_index.map { |data, i| SentFiles.keep_image(data, @small.to_a[i], i) } + files.map { |entry| SentFiles.keep_file(entry) }
+      rescue SystemCallError
+        []
+      end
+
+      # Ảnh, PDF thì trang vẽ từ chính tệp; loại khác thì hiện phần chữ đã lấy ra
+      def look(id)
+        found = SentFiles.find(id)
+        return push('type' => 'look', 'id' => id, 'gone' => true) unless found
+
+        whole = %w[anh pdf].include?(found['loai'])
+        pages = whole ? [] : found['phan'].to_a
+        push('type' => 'look', 'id' => id, 'ten' => found['ten'], 'loai' => found['loai'], 'mo' => found['mo'], 'phan' => shorten(pages))
+        return unless whole
+
+        data = [File.binread(found['file'])].pack('m0')
+        0.step([data.size - 1, 0].max, DATA_PART) { |at| push('type' => 'look_data', 'id' => id, 'data' => data[at, DATA_PART], 'last' => at + DATA_PART >= data.size) }
+      rescue SystemCallError
+        push('type' => 'look', 'id' => id, 'gone' => true)
+      end
+
+      def shorten(pages)
+        left = SentFiles::TEXT
+        pages.map do |part|
+          shown = part['chu'].to_s[0, [left, 0].max]
+          left -= shown.size
+          part.merge('chu' => shown) unless shown.empty? && !part['chu'].to_s.empty?
+        end.compact
+      end
+
+      # Mở bản chép bằng chương trình của máy, chỉ những loại tệp không chạy được
+      def look_open(id)
+        found = SentFiles.find(id)
+        UI.openURL("file:///#{found['file']}") if found && found['mo']
       end
 
       PAGE_SECONDS = 60

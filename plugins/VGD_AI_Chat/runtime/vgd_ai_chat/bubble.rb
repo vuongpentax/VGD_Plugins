@@ -26,6 +26,9 @@ module VGD
       PAD = 14
       # Trang thu khung lại xong (180 ms trong ui/index.html) rồi mới cắt hình
       SHRINK = 0.26
+      # Đang xem ảnh, tệp thì khung rộng ra tới cỡ này, không quá chừng này phần màn hình
+      LOOK = [920, 860].freeze
+      LOOK_PART = 0.85
       # Bảng hỏi tắt bong bóng: không cho lộ quá cỡ này
       CARD = [340, 300].freeze
 
@@ -42,6 +45,14 @@ module VGD
       # Cửa sổ có nền trong suốt không: chỉ cửa sổ của mình (window/Khung.cs) mới có, hộp thoại của SketchUp thì không
       def soft?
         false
+      end
+
+      # Khung xem ảnh, tệp đang mở: khung chat rộng ra, đóng thì về cỡ cũ. Bong bóng đứng nguyên
+      def wide=(wanted)
+        return if (@wide || false) == wanted
+
+        @wide = wanted
+        replace if bubble? && !@folded
       end
 
       # Ô cạnh bong bóng trang đang hiện: true là lời nhắn (chỉ lúc thu gọn), [rộng, cao] là bảng hỏi tắt bong bóng
@@ -171,7 +182,8 @@ module VGD
         width = [[scaled(saved['width'] || Dock::WIDTH), (wide * Dock::MAX_PART).round].min, scaled(Dock::MIN_WIDTH)].max
         # Khung cao vừa chỗ trống tính từ bong bóng, để lúc bung ra bong bóng khỏi phải dời
         room = area[3] - area[1] - scaled(MARGIN)
-        height = [pixels(TALL + GAP + ROUND), room - scaled((saved['spot'] || SPOT)['y'])].min
+        width = [width, [pixels(LOOK[0]), (wide * LOOK_PART).round].min].max if @wide
+        height = [pixels((@wide ? LOOK[1] : TALL) + GAP + ROUND), room - scaled((saved['spot'] || SPOT)['y'])].min
         [width, [[height, pixels(SHORT + GAP + ROUND)].max, room - scaled(MARGIN)].min]
       end
 
@@ -199,7 +211,8 @@ module VGD
       def bubble_shapes
         outer = WinWindow.rect(@window)
         round = round_box.each_with_index.map { |v, i| v - outer[i % 2] }
-        shapes = [[*round, pixels(ROUND) / 2]]
+        # Cửa sổ trong suốt thì chỉ cần vuông bo góc: nút tắt nhỏ, chấm báo, bóng đổ ở góc khỏi bị cắt
+        shapes = [[*round, soft? ? pixels(CORNER) - pad : pixels(ROUND) / 2]]
         box = content.each_with_index.map { |v, i| v - outer[i % 2] }
         room = pixels(ROUND + GAP)
         if @note.is_a?(Array)

@@ -2,24 +2,25 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.29. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.30. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
 
-| Phần mềm | Mở bong bóng |
+| Từ đâu | Mở bong bóng |
 | --- | --- |
+| Màn hình Windows | Biểu tượng VGD AI Chat, không cần mở phần mềm nào |
 | SketchUp 2022 trở lên | Nút VGD AI Chat trên thanh công cụ (cần cài plugin `plugins/VGD_AI_Chat`) |
 | 3ds Max 2022 trở lên | Menu VGD, VGD AI Chat |
 | AutoCAD 2022 trở lên, LT từ 2024 | Lệnh `VGDCHAT` |
 
-- Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
+- Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Bấm ô thì mở phần mềm đó, đang mở thì đưa cửa sổ ra trước; chuột phải để chọn bản khác. Đèn đỏ là chưa mở, xanh là đang mở, vàng là còn thay đổi chưa lưu (AutoCAD LT không hỏi được nên không có vàng). Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
-- Phần mềm cần làm phải đang mở. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
+- Phần mềm cần làm phải đang mở. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
 - Chỉ có trong khung chat riêng của SketchUp (menu VGD, VGD AI Chat, Khung chat riêng trong SketchUp): đặt comment lên model, đoạn chat riêng cho từng file, mục Kết nối cho Claude bên ngoài.
 
 ## Cách làm
 
 - `app/`: phần chat, chạy bằng Ruby đi kèm. Nó nạp đúng các tệp Ruby và trang giao diện của `plugins/VGD_AI_Chat`, chỉ thay những chỗ gắn với SketchUp. Nhờ vậy cấp độ quyền, luật xoá và lưu, model, quy tắc, kỹ năng là một.
-- `window/`: cửa sổ (C#, WebView2), mỗi phiên Windows chỉ một. Mở lần nữa từ phần mềm khác thì ẩn hoặc hiện đúng cửa sổ đó.
+- `window/`: cửa sổ (C#, WebView2), mỗi phiên Windows chỉ một; cũng ở đây là phần tìm ba phần mềm trên máy (Program Files, registry, bản từng thấy chạy) và mở chúng. Mở lần nữa từ phần mềm khác thì ẩn hoặc hiện đúng cửa sổ đó.
 - Cửa sổ có nền trong suốt: trang tự vẽ nút tròn, khung chat với mép mịn và bóng đổ. Phần chat chỉ cắt bớt chỗ trống, nới 14 điểm quanh mỗi hình, để chuột bấm xuyên qua được. Khung chat riêng trong SketchUp là hộp thoại của SketchUp, không trong suốt được, nên kiểu bong bóng ở đó vẫn cắt cứng và còn răng cưa.
 - Ba phần mềm giữ phần làm việc của mình: SketchUp qua `desk.rb` của plugin, 3ds Max qua `vgd_max_mcp/ve.py`, AutoCAD qua `VGD_AutoCAD_MCP.exe khung`. Phần mềm nhận việc trả "vé" hoặc câu hỏi cho việc cần phép; bong bóng xét theo tin nhắn và cấp độ quyền, hỏi người dùng, rồi mới trả lời lại.
 - SketchUp và 3ds Max chỉ nhận lệnh từ đúng chương trình trong `%LOCALAPPDATA%\Programs\VGD_AI_Chat`, có khoá đổi mỗi lần mở. Không nới đường nối cho Claude bên ngoài: công tắc và ô hỏi bên đó giữ nguyên.

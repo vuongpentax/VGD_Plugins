@@ -49,10 +49,14 @@
   .from { width:fit-content; margin:0 0 3px auto; font-size:11.5px; color:var(--vgd-muted); }
   body:not([data-app=su]) .su { display:none !important; }
   /* Bong bóng chung: mỗi phần mềm một ô, ô đang làm hoặc vừa dùng thì nổi lên */
-  #programs { display:flex; gap:4px; padding:0 10px 9px; } #programs > div { flex:1 1 0; min-width:0; padding:5px 9px 6px; border:1px solid transparent; border-radius:10px; background:var(--vgd-elevated); font-size:11.5px; line-height:1.35; }
+  #programs { display:flex; gap:4px; padding:0 10px 9px; } #programs > button { flex:1 1 0; min-width:0; display:grid; grid-template-columns:auto 1fr auto; gap:0 7px; align-items:center; text-align:left; padding:5px 8px 6px; border:1px solid transparent; border-radius:10px; background:var(--vgd-elevated); font-size:11.5px; line-height:1.35; }
+  #programs > button:hover:not(:disabled) { border-color:var(--vgd-accent); } #programs > button:disabled { opacity:1; }
+  #programs img { grid-row:1 / 3; width:20px; height:20px; } #programs span { grid-column:2 / 4; } #programs img ~ b, #programs img ~ span { grid-column-start:2; } #programs b:first-child { grid-column:1 / 3; } #programs b:first-child ~ span { grid-column:1 / 4; }
+  /* Đèn: đỏ chưa mở, xanh đang mở, vàng còn thay đổi chưa lưu. Rê chuột hay đọc màn hình thì có chữ */
+  .led { width:9px; height:9px; border-radius:50%; background:rgb(214,72,59); box-shadow:0 0 0 1px rgba(0,0,0,.12), 0 0 5px currentColor; color:rgba(214,72,59,.55); } .led.on { background:rgb(67,165,87); color:rgba(67,165,87,.7); } .led.unsaved { background:rgb(233,179,32); color:rgba(233,179,32,.75); } .led.none { background:none; box-shadow:inset 0 0 0 1.5px var(--vgd-border); }
+  .led.busy { animation:beat 1.1s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { .led.busy { animation:none; } }
   #programs b, #programs span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #programs b { font-weight:600; } #programs span { color:var(--vgd-muted); }
-  #programs .used, #programs .work { background:var(--vgd-tint); } #programs .work { border-color:var(--vgd-accent); } #programs .used span, #programs .work span { color:var(--vgd-text); } #programs .shut { background:none; border-color:var(--vgd-border); } #programs .shut b { color:var(--vgd-muted); font-weight:500; }
-  #programs .work b::before { content:""; display:inline-block; width:7px; height:7px; margin-right:5px; border-radius:50%; background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { #programs .work b::before { animation:none; } }
+  #programs .used, #programs .work { background:var(--vgd-tint); } #programs .work { border-color:var(--vgd-accent); } #programs .used span, #programs .work span { color:var(--vgd-text); } #programs .shut { background:none; border-color:var(--vgd-border); } #programs .missing { opacity:.5; }
   .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
   .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
   .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
@@ -108,7 +112,17 @@
   .picks { display:flex; flex-wrap:wrap; align-items:center; gap:0 4px; padding:5px 2px 0; }
   .pick { display:flex; align-items:center; gap:5px; min-width:0; padding:4px 8px; font-size:12px; color:var(--vgd-muted); border-color:transparent; background:none; } .pick:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
   .pick span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pick::after { content:""; flex:none; width:5px; height:5px; margin-top:-3px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); } #model { color:var(--vgd-text); font-weight:600; } #mode.risky { color:var(--vgd-danger); }
-  #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:54px; border-radius:7px; }
+  #images { display:flex; gap:9px; flex-wrap:wrap; } #images:not(:empty) { padding:5px 5px 3px 0; } #images > div { position:relative; margin-bottom:6px; } #images .thumb img { height:58px; }
+  .thumb { padding:0; line-height:0; overflow:hidden; border-radius:9px; cursor:zoom-in; } .thumb img { display:block; max-width:180px; object-fit:cover; }
+  #images .remove { position:absolute; top:-7px; right:-7px; width:22px; height:22px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--vgd-surface); box-shadow:0 1px 3px rgba(0,0,0,.25); } #images .remove:hover { color:var(--vgd-danger); border-color:var(--vgd-danger); } .remove svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:2.8; stroke-linecap:round; }
+  .file .look { flex:1; min-width:0; padding:0; border:0; background:none; text-align:left; cursor:zoom-in; } .file .look:hover strong { text-decoration:underline; }
+  .sent { display:flex; flex-wrap:wrap; gap:6px; } .sent + div { margin-top:7px; } .sent .thumb img { max-width:100%; max-height:120px; } .sent .chip { display:flex; gap:6px; align-items:center; max-width:100%; padding:4px 10px 4px 7px; font-size:12.5px; overflow-wrap:anywhere; text-align:left; cursor:zoom-in; } .chip svg { width:16px; height:16px; flex:none; fill:none; stroke:var(--vgd-muted); stroke-width:1.7; stroke-linejoin:round; }
+  /* Khung xem ảnh, tệp: phủ trong khung chat, không ra ngoài cửa sổ */
+  #viewer { position:absolute; z-index:4; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; background:var(--vgd-bg); animation:look var(--vgd-dur-switch) ease; } @keyframes look { from { opacity:0; } } @media (prefers-reduced-motion:reduce) { #viewer { animation:none; } }
+  #viewer-top { flex:none; display:flex; align-items:center; gap:4px; padding:8px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); } #viewer-name { min-width:0; padding-left:6px; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #viewer-count { flex:1; padding:0 6px; font-size:12px; color:var(--vgd-muted); } #viewer-open { flex:none; padding:5px 10px; font-size:12.5px; }
+  #viewer-stage { flex:1; min-height:0; position:relative; overflow:hidden; touch-action:none; } #viewer-stage > p { position:absolute; top:50%; left:0; right:0; margin:0; padding:0 24px; text-align:center; color:var(--vgd-muted); } #viewer-stage.loose { cursor:grab; } #viewer-stage.loose:active { cursor:grabbing; }
+  .look-image { position:absolute; top:50%; left:50%; max-width:none; user-select:none; } .look-text { height:100%; overflow:auto; padding:12px 16px; touch-action:auto; } .look-text strong { display:block; margin:0 0 5px; font-size:12.5px; } .look-text pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #viewer-foot { flex:none; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 14px; padding:5px 8px 7px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); } #viewer-foot div { display:flex; align-items:center; font-size:12.5px; } #viewer-size { min-width:52px; padding:4px; border-color:transparent; background:none; font-size:12.5px; } #viewer-page { padding:0 4px; font-variant-numeric:tabular-nums; }
   #files { display:flex; flex-direction:column; gap:5px; } #files:not(:empty) { margin-bottom:7px; }
   .file { display:flex; align-items:center; gap:8px; padding:5px 5px 5px 9px; border:1px solid var(--vgd-border); border-radius:9px; } .file > div { flex:1; min-width:0; } .file strong, .file span { display:block; font-size:12px; } .file strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .file span { color:var(--vgd-muted); overflow-wrap:anywhere; } .file.bad span { color:var(--vgd-danger); }
   #files-long { margin:0 0 7px; font-size:12px; color:var(--vgd-text); } #composer.drop { border-color:var(--vgd-accent); border-style:dashed; }
@@ -196,6 +210,17 @@
   <div class="drawer-title" id="old-title">Đoạn chat cũ của file này</div>
   <div id="old-list"></div>
 </div></aside>
+<section id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-name" hidden>
+  <div id="viewer-top"><strong id="viewer-name"></strong><span id="viewer-count"></span>
+    <button id="viewer-open" title="Mở bằng phần mềm mặc định của máy" hidden>Mở bằng phần mềm của máy</button>
+    <button class="icon" id="viewer-close" aria-label="Đóng" title="Đóng (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="viewer-stage"></div>
+  <div id="viewer-foot">
+    <div><button class="icon" id="viewer-back" aria-label="Món trước" title="Món trước (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="icon" id="viewer-next" aria-label="Món sau" title="Món sau (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
+    <div id="viewer-pages" hidden><button class="icon" id="viewer-up" aria-label="Trang trước" title="Trang trước (Page Up)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg></button><span id="viewer-page" role="status"></span><button class="icon" id="viewer-down" aria-label="Trang sau" title="Trang sau (Page Down)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
+    <div id="viewer-zoom" hidden><button class="icon" id="viewer-out" aria-label="Thu nhỏ" title="Thu nhỏ (-)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button id="viewer-size" title="Bấm để vừa khung"></button><button class="icon" id="viewer-in" aria-label="Phóng to" title="Phóng to (+), hoặc lăn chuột"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+  </div>
+</section>
 <div class="vgd-split-main" id="main">
 <div id="top">
 <header>
@@ -303,11 +328,12 @@
 <section id="quit-card" role="alertdialog" aria-labelledby="quit-title" aria-describedby="quit-text quit-cost" hidden>
   <strong id="quit-title">Tắt hẳn bong bóng?</strong>
   <p id="quit-cost" class="bad" hidden></p>
-  <p id="quit-text">Mở lại: bấm nút VGD AI Chat trong SketchUp, menu VGD trong 3ds Max, hoặc gõ VGDCHAT trong AutoCAD. Đoạn chat vẫn còn.</p>
+  <p id="quit-text">Mở lại: bấm biểu tượng VGD AI Chat ngoài màn hình, nút VGD AI Chat trong SketchUp, menu VGD trong 3ds Max, hoặc gõ VGDCHAT trong AutoCAD. Đoạn chat vẫn còn.</p>
   <div class="row"><button class="main" id="quit-go">Tắt</button><button id="quit-no">Để đó</button></div>
 </section>
 <div id="menu" role="menu" hidden></div>
 <script src="files.js"></script>
+<script src="viewer.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
@@ -376,11 +402,19 @@ const toBottom = () => { $('log').scrollTop = $('log').scrollHeight; };
 // Đang kéo lên đọc phần trên thì không giật xuống cuối khi có chữ mới
 const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 60;
 
-function addMessage(role, text, from) {
+// sent: ảnh, tệp gửi kèm tin này (sent_files.rb)
+function addMessage(role, text, from, sent) {
   const follow = role === 'user' || atBottom(), el = document.createElement('div');
   el.className = 'msg ' + role + (role === 'user' && !filling ? ' now' : '');
   if (role === 'steps') el.appendChild(stepList(text));
-  else if (role === 'assistant') el.innerHTML = markdown(text); else el.textContent = text;
+  else if (role === 'assistant') el.innerHTML = markdown(text);
+  else if (sent && sent.length) {
+    // Dòng cuối kể tên tệp là cho bản cũ đọc, ở đây đã có hình
+    const said = document.createElement('div');
+    said.textContent = text.replace(/(^|\n)\[[^\n]*\]$/, '');
+    el.appendChild(sentThings(sent));
+    if (said.textContent) el.appendChild(said);
+  } else el.textContent = text;
   $('welcome').hidden = true;
   // Tin nhắn ở phần mềm khác thì ghi rõ nơi nhắn
   if (role === 'user' && (from || 'su') !== app) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn trong ' + APPS[from || 'su'].name; $('messages').appendChild(where); }
@@ -564,8 +598,11 @@ function openMenu(button, items) {
   menuFrom = button;
   button.setAttribute('aria-expanded', true);
   const at = button.getBoundingClientRect();
-  menu.style.bottom = innerHeight - at.top + 6 + 'px';
-  menu.style.maxHeight = at.top - 14 + 'px';
+  // Nút ở nửa trên của khung thì bảng xổ xuống
+  const below = at.top < innerHeight / 2;
+  menu.style.top = below ? at.bottom + 6 + 'px' : 'auto';
+  menu.style.bottom = below ? 'auto' : innerHeight - at.top + 6 + 'px';
+  menu.style.maxHeight = (below ? innerHeight - at.bottom : at.top) - 14 + 'px';
   menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + 'px';
   if (!again) (menu.querySelector('[aria-checked=true]') || menu.querySelector('button')).focus();
 }
@@ -574,8 +611,10 @@ function closeMenu(back) {
   if (!menuFrom) return;
   $('menu').hidden = true;
   menuFrom.setAttribute('aria-expanded', false);
-  if (back) menuFrom.focus();
+  const from = menuFrom;
+  if (back) from.focus();
   menuFrom = null;
+  if (from.dataset.program) showPrograms(programs);
 }
 
 const toggleMenu = (button, build) => { if (menuFrom === button) closeMenu(true); else { closeMenu(); build(); } };
@@ -816,19 +855,43 @@ function showFile(e) {
   $('folder').textContent = 'Thư mục: ' + e.folder;
 }
 
-// state: lam (bot đang làm), dung (người dùng vừa dùng), mo, dong
+// ---- ba ô phần mềm ở bong bóng chung: đang mở file gì, đèn báo, bấm để mở hoặc đưa cửa sổ ra trước
+// state: lam (bot đang làm), dung (người dùng vừa dùng), mo, dong. unsaved: tên các file còn thay đổi chưa lưu
+// machine: PhanMem.cs báo máy này cài bản nào, cái nào đang chạy
+let programs = null, machine = [];
 function showPrograms(e) {
+  programs = e;
   $('programs').hidden = false;
-  $('programs').textContent = '';
-  e.list.forEach(p => {
-    const box = document.createElement('div'), name = document.createElement('b'), file = document.createElement('span');
-    box.className = { lam: 'work', dung: 'used', mo: '', dong: 'shut' }[p.state];
-    name.textContent = p.name;
-    file.textContent = p.state === 'dong' ? 'chưa mở' : p.file ? p.file + (p.count > 1 ? ` (+${p.count - 1})` : '') : `${p.count} cửa sổ`;
-    box.title = [p.path || p.file, { lam: 'Bot đang làm ở đây', dung: 'Cửa sổ vừa dùng' }[p.state]].filter(Boolean).join('. ') || p.name;
-    box.append(name, file); $('programs').appendChild(box);
-  });
+  const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.program : null;
+  // Đang chọn bản thì khoan vẽ lại, không thì bảng chọn mất chỗ bám
+  if (!menuFrom || !menuFrom.dataset.program) {
+    $('programs').textContent = '';
+    e.list.forEach(p => $('programs').appendChild(programTile(p, machine.find(m => m.id === p.id))));
+  }
+  const again = at && $('programs').querySelector(`[data-program=${at}]`);
+  if (again) again.focus();
   $('folder').textContent = 'Thư mục: ' + e.folder;
+}
+
+function programTile(p, here) {
+  const box = document.createElement('button'), name = document.createElement('b'), file = document.createElement('span'), led = document.createElement('i');
+  const open = p.state !== 'dong', missing = !open && here && !here.ban.length, unsaved = p.unsaved || [];
+  const [light, state] = missing ? ['none', 'chưa cài'] : unsaved.length ? ['unsaved', 'có thay đổi chưa lưu'] : open ? ['on', 'đang mở']
+    : here && here.chay ? ['on', 'đang mở, chưa nối'] : here && here.cho ? ['on busy', 'đang khởi động'] : ['', 'chưa mở'];
+  box.type = 'button'; box.dataset.program = p.id;
+  box.className = [{ lam: 'work', dung: 'used', mo: '', dong: 'shut' }[p.state], missing && 'missing'].filter(Boolean).join(' ');
+  box.disabled = !shell || missing;
+  led.className = ('led ' + light + (p.state === 'lam' ? ' busy' : '')).trim();
+  name.textContent = p.name;
+  file.textContent = !open ? state : p.file ? p.file + (p.count > 1 ? ` (+${p.count - 1})` : '') : `${p.count} cửa sổ`;
+  box.title = [`${p.name}: ${state}`, unsaved.length ? `Chưa lưu: ${unsaved.join(', ')}` : '', open && (p.path || p.file), { lam: 'Bot đang làm ở đây', dung: 'Cửa sổ vừa dùng' }[p.state],
+    !shell || missing ? '' : open || (here && here.chay) ? 'Bấm để đưa cửa sổ ra trước' : 'Bấm để mở' + (here && here.ban.length > 1 ? ' ' + here.ban[here.dung].ten + ', chuột phải để chọn bản khác' : '')].filter(Boolean).join('. ');
+  box.setAttribute('aria-label', box.title);
+  if (here && here.icon) { const icon = document.createElement('img'); icon.src = here.icon; icon.alt = ''; box.appendChild(icon); }
+  box.append(name, led, file);
+  box.onclick = () => tellWindow(`mo ${p.id} -1`);
+  box.oncontextmenu = event => { event.preventDefault(); if (shell && here && here.ban.length) toggleMenu(box, () => openMenu(box, here.ban.map((one, i) => ({ label: one.ten, note: one.chay ? 'Đang mở, bấm để đưa ra trước' : i === here.dung ? 'Bản dùng gần nhất' : '', run: () => tellWindow(`mo ${p.id} ${i}`) })))); };
+  return box;
 }
 
 function openSkills(open) {
@@ -872,7 +935,13 @@ function showTray(e) {
 // Cửa sổ riêng của bong bóng chung (Khung.cs). Trong SketchUp thì không có
 const shell = window.chrome && chrome.webview;
 const tellWindow = said => { if (shell) shell.postMessage(said); };
-if (shell) shell.addEventListener('message', e => { if (e.data === 'cat') sketchup.fold(tray.folded, devicePixelRatio); });
+if (shell) shell.addEventListener('message', e => { 
+  if (e.data === 'cat') sketchup.fold(tray.folded, devicePixelRatio);
+  // Mở từ ngoài màn hình thì bung luôn khung chat
+  else if (e.data === 'bung') { if (tray.folded) sketchup.fold(false, devicePixelRatio); }
+  else if (e.data.loai === 'phan_mem') { machine = e.data.list; if (programs) showPrograms(programs); }
+  else if (e.data.loai === 'loi') addMessage('note', e.data.chu);
+});
 
 // Bản sao mang cùng id để ăn cùng kiểu dáng; nó đứng sau nên $('bubble') vẫn là nút thật
 // Bong bóng qua góc khác của cửa sổ thì để bản cũ đứng lại tới khi cửa sổ dời xong, cho khỏi nháy.
@@ -1167,7 +1236,7 @@ const handlers = {
     $('messages').textContent = '';
     dropLive();
     filling = true;
-    e.log.forEach(m => { addMessage(m.role, m.text, m.app); if (m.by) signLast(m.by); });
+    e.log.forEach(m => { addMessage(m.role, m.text, m.app, m.gui); if (m.by) signLast(m.by); });
     filling = false;
     $('welcome').hidden = !!e.log.length;
     showOld(e.old);
@@ -1183,7 +1252,7 @@ const handlers = {
     if (follow) toBottom();
   },
   file: showFile,
-  message(e) { dropLive(); addMessage(e.role, e.text, app); },
+  message(e) { dropLive(); addMessage(e.role, e.text, app, e.gui); },
   delta(e) {
     const follow = atBottom();
     liveText += e.text;
@@ -1195,7 +1264,7 @@ const handlers = {
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
   links: showLinks, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
-  file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage,
+  file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
   question: addQuestion, programs: showPrograms, outside: showOutside, tray: showTray,
   copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')
 };
@@ -1204,10 +1273,12 @@ function receive(e) { handlers[e.type](e); }
 function showImages() {
   $('images').textContent = '';
   images.forEach((src, i) => {
-    const b = document.createElement('button'), img = document.createElement('img');
-    b.title = 'Bấm để bỏ ảnh'; img.src = src; img.alt = 'Ảnh sẽ gửi';
-    b.onclick = () => { images.splice(i, 1); showImages(); keepDraft(); };
-    b.appendChild(img); $('images').appendChild(b);
+    const box = document.createElement('div'), b = document.createElement('button'), img = document.createElement('img'), remove = document.createElement('button');
+    b.type = remove.type = 'button'; b.className = 'thumb'; b.title = 'Bấm để xem ảnh'; img.src = src; img.alt = `Ảnh ${i + 1} sẽ gửi`;
+    b.onclick = () => openViewer(images.map((one, n) => ({ src: one, ten: `Ảnh ${n + 1}` })), i, b);
+    remove.className = 'remove'; remove.title = 'Bỏ ảnh này'; remove.setAttribute('aria-label', `Bỏ ảnh ${i + 1}`); remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+    remove.onclick = () => { images.splice(i, 1); showImages(); keepDraft(); };
+    b.appendChild(img); box.append(b, remove); $('images').appendChild(box);
   });
 }
 
@@ -1282,7 +1353,7 @@ function send() {
   clearTimeout(draftTimer);
   draftTimer = null;
   $('elsewhere').hidden = true;
-  sketchup.send(text, images, isSpoken(), tabId, readyFiles());
+  sketchup.send(text, images, isSpoken(), tabId, readyFiles(), [...document.querySelectorAll('#images img')].map(smallPicture));
   $('text').value = ''; images = []; files = []; showImages(); showFiles(); grow();
   afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
   $('voice').hidden = true;
@@ -1464,8 +1535,9 @@ document.addEventListener('keydown', e => {
 $('model').onclick = () => toggleMenu($('model'), modelMenu);
 $('setup-go').onclick = () => sketchup[$('setup-go').dataset.action]();
 $('setup-cancel').onclick = () => sketchup.cancel_setup();
+startViewer();
 VGDTheme.start({ key: 'vgd.claude_chat.theme', button: $('theme') });
-window.addEventListener('DOMContentLoaded', () => sketchup.ready());
+window.addEventListener('DOMContentLoaded', () => { sketchup.ready(); tellWindow('phan_mem'); });
 </script>
 </body>
 </html>

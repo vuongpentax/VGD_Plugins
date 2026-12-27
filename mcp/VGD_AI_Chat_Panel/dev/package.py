@@ -86,7 +86,8 @@ if stage.exists():
 panel = stage / 'tep_cai'
 copy(root / 'installer/CAI_DAT.BAT', stage / 'CAI_DAT.BAT')
 copy(plugin / 'runtime/vgd_ai_chat.rb', panel / 'sketchup/vgd_ai_chat.rb')
-copy(root / 'window/Khung.cs', panel / 'cua_so/Khung.cs')
+for name in ('Khung.cs', 'PhanMem.cs', 'VGD_AI_Chat.ico'):
+    copy(root / 'window' / name, panel / 'cua_so' / name)
 tree(root / 'app', panel / 'khung/app')
 tree(plugin / 'runtime/vgd_ai_chat', panel / 'khung/chat')
 ruby_license = unpack_ruby(panel / 'khung/ruby')

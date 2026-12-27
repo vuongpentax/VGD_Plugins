@@ -718,7 +718,63 @@ module AiChatChatTest
     check 'cả ba hãng được báo cùng các tệp, tệp lạ bị bỏ', lines.uniq.size == 1 && lines[0].size == 2 && lines[0][0].include?("tep=#{excel['value']['tep']}"), lines
     check 'khung chat ghi tên tệp đã gửi', log(chat).any? { |role, text| role == 'user' && text == '[bao_gia.xlsx, ban_ve.pdf]' }
     panel['pick_model'].call(nil, 'claude:')
+    look_again(chat, excel['value']['tep'], pdf['value']['tep'])
     pdf_pages(chat, pdf['value']['tep'])
+  end
+
+  # Xem lại ảnh, tệp: đã gửi thì còn cả sau khi mở lại, chưa gửi cũng xem được; chỉ mở bằng phần mềm của máy những loại không chạy được
+  def self.look_again(chat, excel, pdf)
+    panel = dialog(chat).callbacks
+    small = 'data:image/jpeg;base64,/9j/AA=='
+    C::WinProcess.scripts = [[start('t1'), said('Ok'), DONE]]
+    panel['send'].call(nil, 'xem ảnh', ['data:image/png;base64,AAEC', 'data:image/png;base64,AAED'], false, nil, [{ 'tep' => excel }, { 'tep' => pdf }], [small, 'javascript:1'])
+    50.times { UI.timer&.call }
+    gui = chat.instance_variable_get(:@tab).data['log'].reverse.find { |line| line['role'] == 'user' }['gui']
+    check 'tin đã gửi nhớ từng ảnh, từng tệp, hình nhỏ lạ thì bỏ', gui.map { |g| g['ten'] } == ['Ảnh 1.png', 'Ảnh 2.png', 'bao_gia.xlsx', 'ban_ve.pdf'] && gui[0]['nho'] == small && gui[1]['nho'].nil?, gui
+    check 'trang nhận được ngay để vẽ', events(chat, 'message').reverse.find { |e| e['role'] == 'user' }['gui'] == gui
+    seen = lambda do |id|
+      before = events(chat, 'look_data').size
+      panel['look'].call(nil, id)
+      [events(chat, 'look').last, events(chat, 'look_data').drop(before)]
+    end
+    about, parts = seen[gui[0]['id']]
+    check 'xem ảnh: tới đúng từng byte', about['loai'] == 'anh' && about['mo'] && parts.map { |e| e['data'] }.join.unpack1('m') == "\x00\x01\x02".b && parts.last['last'], [about, parts.size]
+    about, parts = seen[gui[2]['id']]
+    check 'xem Excel: hiện phần chữ theo sheet', about['phan'].size == 2 && !about['phan'][0]['chu'].empty? && parts.empty?, about
+    about, parts = seen[pdf]
+    check 'tệp còn trong ô nhắn cũng xem được', about['ten'] == 'ban_ve.pdf' && parts.map { |e| e['data'] }.join.unpack1('m').start_with?('%PDF'), about
+    UI.opened&.clear
+    panel['look_open'].call(nil, gui[3]['id'])
+    check 'mở bằng phần mềm của máy: đúng bản chép, giữ đúng tên', UI.opened == ["file:///#{C::Store.root}/da_gui/#{gui[3]['id']}/ban_ve.pdf"], UI.opened
+    UI.opened.clear
+    risky = ['chay.exe', 'chay.bat', 'macro.xlsm', 'trang.html', 'ma.vbs', 'loi_tat.lnk', 'khong_duoi'].map { |name| C::SentFiles.send(:put, name, 'chu', 'x', [{ 'ten' => 'Nội dung', 'chu' => 'x' }]) }
+    risky.each { |one| panel['look_open'].call(nil, one['id']) }
+    ['../settings', 'tep_../../settings.json', gui[0]['id'] + '/..'].each { |id| panel['look_open'].call(nil, id) }
+    check 'tệp chạy được, có macro, mã lạ: không bao giờ tự mở', UI.opened.empty? && risky.none? { |one| C::SentFiles.find(one['id'])['mo'] }, UI.opened
+    check 'mã lạ thì báo không còn', seen['../../settings'][0]['gone'] && seen['f' * 16][0]['gone']
+    named = C::SentFiles.send(:put, '..\\a:b/c#50%?.pdf', 'pdf', 'x')
+    check 'tên lạ thành tên dùng được, không ra khỏi thư mục', named['ten'] == '.._a_b_c_50__.pdf' && File.file?("#{C::Store.root}/da_gui/#{named['id']}/#{named['ten']}"), named
+    keep_and_clean(gui)
+  end
+
+  def self.keep_and_clean(gui)
+    folder = "#{C::Store.root}/da_gui"
+    kept = -> { Dir.children(folder).grep(/\.json\z/).map { |name| name[0, 16] } }
+    old = Time.now - 2 * 86_400
+    first = kept.call
+    C::SentFiles.clean(C::Store.every_chat)
+    check 'vừa gửi thì chưa dọn', kept.call.sort == first.sort
+    Dir.glob("#{folder}/*.json").each { |file| File.utime(old, old, file) }
+    C::SentFiles.clean(C::Store.every_chat)
+    check 'cũ mà không đoạn chat nào nhắc tới thì dọn, còn nhắc thì giữ', (gui.map { |g| g['id'] } - kept.call).empty? && kept.call.size < first.size && Dir.children(folder).size == kept.call.size * 2, [first.size, kept.call.size]
+    room = C::SentFiles::ROOM
+    C::SentFiles.send(:remove_const, :ROOM)
+    C::SentFiles.const_set(:ROOM, 2000)
+    new = C::SentFiles.send(:put, 'to.txt', 'chu', 'x' * 1990)
+    check 'đầy chỗ thì bỏ cái cũ nhất trước', kept.call.include?(new['id']) && Dir.glob("#{folder}/*/*").sum { |f| File.size(f) } <= 2000, kept.call
+  ensure
+    C::SentFiles.send(:remove_const, :ROOM)
+    C::SentFiles.const_set(:ROOM, room)
   end
 
   # Trang PDF vẽ trong khung chat: bot chờ, khung trả ảnh; khung vừa mở lại thì xin lại tệp; đóng khung thì báo

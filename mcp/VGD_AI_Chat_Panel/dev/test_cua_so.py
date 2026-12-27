@@ -113,6 +113,69 @@ at = rect(window)
 cs.click(at[2] - 54, at[3] - 68 - UP)
 check('bấm Dừng thì lượt đang chờ cho phép dừng', bool(wait(lambda: 'Đã dừng.' in cs.talk(DATA), 10)), cs.talk(DATA)[-300:])
 
+# ---- ba ô phần mềm: bấm thì đưa cửa sổ ra trước, hoặc mở; bản SketchUp giả lấy đường dẫn của nó làm tên cửa sổ
+def tile(number):
+    left, top, right, _ = rect(window)
+    wide = (right - left - 2 * cs.PAD - 2 - 20 - 8) / 3
+    return round(left + cs.PAD + 11 + wide * (number + 0.5) + 4 * number), top + cs.PAD + 72
+
+
+def sketchups():
+    """Số tiến trình => đường dẫn."""
+    said = subprocess.run(['powershell', '-NoProfile', '-Command', 'ConvertTo-Json -Compress @(Get-Process SketchUp -ErrorAction SilentlyContinue | Select-Object Id, Path)'], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
+    return {one['Id']: one['Path'] for one in json.loads(said or '[]')}
+
+
+wait(lambda: False, 3)
+kg.picture('chung_ba_o_den')
+cs.user32.ShowWindow(cs.P(main), 6)
+wait(lambda: False, 0.5)
+cs.click(*tile(2))
+check('bấm ô AutoCAD đang thu nhỏ thì cửa sổ hiện lại, ra trước', bool(wait(lambda: cs.user32.GetForegroundWindow() == main and not cs.user32.IsIconic(cs.P(main)), 10)))
+cs.click(*tile(0))
+found = wait(sketchups, 15) or {}
+check('bấm ô SketchUp chưa mở thì mở bản có trên máy', len(found) == 1 and '2026' in ''.join(found.values()), found)
+first = next(iter(found), 0)
+sketch = wait(lambda: next(iter(cs.windows(first)), None), 15)
+wait(lambda: False, 3)
+forward(main)
+cs.click(*tile(0))
+check('bấm nữa thì đưa ra trước, không mở thêm', bool(wait(lambda: cs.user32.GetForegroundWindow() == sketch, 10)) and len(sketchups()) == 1, sketchups())
+wait(lambda: False, 2.5)
+kg.picture('chung_ba_o_da_mo')
+cs.user32.SetCursorPos(*tile(0))
+for kind in (8, 16):
+    cs.user32.mouse_event(kind, 0, 0, 0, 0)
+wait(lambda: False, 0.8)
+kg.picture('chung_chon_ban')
+cs.keys(0x28)
+cs.keys(0x0D)
+check('chuột phải chọn bản khác thì mở đúng bản đó', bool(wait(lambda: '2024' in ''.join(sketchups().values()), 15)), sketchups())
+subprocess.run(['taskkill', '/f', '/im', 'SketchUp.exe'], stdout=subprocess.PIPE)
+
+# ---- dán ảnh vào chat: bấm xem thì khung rộng ra, đóng thì về cũ; gửi đi thì giữ lại để xem
+from PIL import Image
+paste = os.path.join(DATA, 'anh dan.png')
+Image.new('RGB', (1200, 800), (40, 110, 160)).save(paste)
+subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', 'Set-Clipboard -LiteralPath $env:VGD_ANH'], env={**os.environ, 'VGD_ANH': paste})
+at = rect(window)
+cs.click(at[0] + cs.PAD + 120, at[3] - UP - 92)
+wait(lambda: False, 0.5)
+cs.keys(0x11, 0x56)
+wait(lambda: False, 1.5)
+kg.picture('chung_dan_anh')
+cs.click(at[0] + 68, at[3] - UP - 139)
+check('bấm ảnh vừa dán thì khung rộng ra, nút tròn đứng yên', bool(wait(lambda: rect(window)[2] - rect(window)[0] > (at[2] - at[0]) * 1.5 and rect(window)[2:] == at[2:], 10)), (at, rect(window)))
+wait(lambda: False, 1)
+kg.picture('chung_xem_anh')
+cs.keys(0x1B)
+check('đóng thì khung về cỡ cũ', bool(wait(lambda: rect(window) == at, 10)), (at, rect(window)))
+cs.send(window, 'giống hình ni', up=UP)
+sent = lambda: [name for _, _, names in os.walk(os.path.join(DATA, 'VGD_AI_Chat', 'da_gui')) for name in names]
+check('gửi rồi thì ảnh được giữ lại để xem', bool(wait(lambda: any(name.endswith('.png') for name in sent()), 20)), sent())
+wait(lambda: False, 2)
+kg.picture('chung_da_gui_anh')
+
 cs.user32.ShowWindow(cs.P(main), 6)
 wait(lambda: False, 1)
 check('phần mềm thu nhỏ thì bong bóng vẫn ở đó', shown(window) and cs.at(*spot) == window)
@@ -131,6 +194,10 @@ at = rect(window)
 spot = (at[2] - 28 - cs.PAD, at[3] - 28 - cs.PAD)
 cs.user32.SetCursorPos(*spot)
 wait(lambda: False, 1)
+from PIL import ImageGrab
+near = ImageGrab.grab((spot[0] - 42, spot[1] - 42, spot[0] + 42, spot[1] + 42))
+near.resize((504, 504), Image.NEAREST).save(os.path.join(DATA, 'nut_x.png'))
+kg.picture('chung_nut_x', os.path.join(DATA, 'nut_x.png'))
 cs.click(spot[0] + 22, spot[1] - 24)
 wait(lambda: False, 1)
 kg.picture('chung_hoi_tat')
@@ -162,4 +229,26 @@ wait(lambda: False, 5)
 check('phần mềm vừa đóng thì bong bóng chờ một lúc', frame.poll() is None)
 check('không mở lại phần mềm nào thì tự tắt', wait(lambda: frame.poll() is not None, 70) is True, frame.poll())
 check('phần chat và phần nối cũng tắt', bool(wait(lambda: not cs.running('rubyw.exe') and not cs.running('VGD_AutoCAD_MCP.exe'), 20)))
+
+# ---- mở từ biểu tượng ngoài màn hình, khi không có phần mềm nào: ở lại tới khi người dùng tắt
+desktop = subprocess.run(['powershell', '-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
+os.startfile(os.path.join(desktop, 'VGD AI Chat.lnk'))
+number = lambda: int((subprocess.run(['powershell', '-NoProfile', '-Command', '(Get-Process VGD_AI_Chat -ErrorAction SilentlyContinue | Select-Object -First 1).Id'], stdout=subprocess.PIPE).stdout.decode().strip() or 0))
+pid = wait(number, 20) or 0
+window = wait(lambda: next(iter(cs.windows(pid)), None), 40)
+check('bấm biểu tượng ngoài màn hình thì mở được khung chat', bool(window))
+cs.ready(window, up=UP)
+kg.picture('chung_tu_man_hinh')
+wait(lambda: False, 45)
+check('không mở phần mềm nào vẫn ở lại', number() == pid and shown(window))
+at = rect(window)
+spot = (at[2] - 28 - cs.PAD, at[3] - 28 - cs.PAD)
+cs.click(*spot)
+check('thu gọn được', bool(wait(lambda: cs.at(spot[0], spot[1] - 150) != window, 10)))
+wait(lambda: False, 0.6)
+os.startfile(os.path.join(desktop, 'VGD AI Chat.lnk'))
+check('bấm biểu tượng lần nữa thì khung bung ra, không ẩn đi', bool(wait(lambda: cs.at(spot[0], spot[1] - 150) == window, 15)) and number() == pid)
+wait(lambda: False, 0.6)
+subprocess.run(['powershell', '-NoProfile', '-Command', "[Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set()"], stdout=subprocess.PIPE)
+check('trình cài đặt vẫn tắt được nó', bool(wait(lambda: not cs.running('VGD_AI_Chat.exe') and not cs.running('rubyw.exe'), 20)))
 cs.finish(DATA)

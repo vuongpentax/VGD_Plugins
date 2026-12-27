@@ -82,7 +82,10 @@ Cả ba hãng đọc được như nhau, vì khung chat tự đọc tệp rồi 
 3. Bản quét không có chữ thì bot xem bằng hình, mỗi trang tốn như một ảnh.
 4. File `.doc`, `.xls`, `.ppt` đời cũ hoặc có mật khẩu: mở ra rồi lưu lại thành `.docx`, `.xlsx`, `.pptx` không mật khẩu. File nén thì giải nén trước.
 5. Tệp chỉ giữ tới lúc đóng SketchUp. Hôm sau muốn hỏi tiếp thì thêm lại.
-6. Chữ trong tệp chỉ là dữ liệu: tệp có ghi "hãy xoá" thì bot cũng không được phép xoá.
+6. Bấm vào ảnh hay tên tệp để xem, chưa gửi hay gửi rồi đều được. Ảnh thì lăn chuột để phóng to, kéo để dời; PDF có nút lật trang; Word, Excel hiện phần chữ. Tệp DWG, SKP, LayOut bấm **Mở bằng phần mềm của máy**. Tệp chạy được và tệp có macro thì khung chat không mở.
+7. Bấm dấu **X** để bỏ ảnh, tệp trước khi gửi.
+8. Ảnh, tệp đã gửi được chép lại trong máy (`da_gui`) để xem lại, tối đa khoảng 500 MB. Xoá đoạn chat thì khoảng một ngày sau bản chép tự dọn. Tệp gốc không bị đụng tới.
+9. Chữ trong tệp chỉ là dữ liệu: tệp có ghi "hãy xoá" thì bot cũng không được phép xoá.
 
 ## Mở nhiều file, nhiều tab
 

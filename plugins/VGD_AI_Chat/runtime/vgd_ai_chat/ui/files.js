@@ -136,7 +136,14 @@ function showFiles() {
     note.textContent = f.busy ? 'Đang đọc...' : f.error || f.note;
     b.className = 'icon'; b.title = 'Bỏ tệp này'; b.setAttribute('aria-label', 'Bỏ tệp ' + f.ten); b.textContent = '×';
     b.onclick = () => { files = files.filter(x => x !== f); answerWait(f.id, false); showFiles(); keepDraft(); };
-    text.append(name, note); el.append(text, b); $('files').appendChild(el);
+    text.append(name, note);
+    if (f.tep) {
+      const look = document.createElement('button'), all = readyFiles();
+      look.type = 'button'; look.className = 'look'; look.title = 'Bấm để xem ' + f.ten;
+      look.onclick = () => openViewer(all.map(x => ({ id: x.tep, ten: x.ten, loai: x.loai })), all.indexOf(f), look);
+      look.append(...text.childNodes); text.replaceWith(look); el.append(look, b);
+    } else el.append(text, b);
+     $('files').appendChild(el);
   });
   const long = files.filter(f => f.long);
   $('files-long').hidden = !long.length;

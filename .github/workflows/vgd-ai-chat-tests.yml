@@ -135,6 +135,12 @@ jobs:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
           VGD_SHOTS: ${{ runner.temp }}/anh
         run: node plugins/VGD_AI_Chat/dev/test_ui.cjs
+      - name: Test xem ảnh, tệp, ba ô phần mềm, hình cắt của bong bóng
+        if: ${{ !cancelled() }}
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+          VGD_SHOTS: ${{ runner.temp }}/anh
+        run: node plugins/VGD_AI_Chat/dev/test_xem_ui.cjs
       - name: Test thêm tệp, PDF
         if: ${{ !cancelled() }}
         env:

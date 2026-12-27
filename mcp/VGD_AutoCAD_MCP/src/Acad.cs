@@ -28,6 +28,8 @@ namespace VGD.AutoCad
         byte[] Capture(AcadWindow window, int width);
         // Đường dẫn bản vẽ đang mở; "" là chưa lưu, null là hỏi không ra
         string Drawing(AcadWindow window);
+        // Bản vẽ đang mở có thay đổi chưa lưu không; null là hỏi không ra
+        bool? Unsaved(AcadWindow window);
     }
 
     // AutoCAD trả lời
@@ -174,9 +176,21 @@ namespace VGD.AutoCad
         // Chỉ hỏi khi AutoCAD rảnh, vì hỏi lúc đang dở lệnh thì ActiveX từ chối
         public string Drawing(AcadWindow window)
         {
+            object name = Document(window, "FullName");
+            return name == null ? null : Convert.ToString(name);
+        }
+
+        public bool? Unsaved(AcadWindow window)
+        {
+            object saved = Document(window, "Saved");
+            return saved is bool ? !(bool)saved : (bool?)null;
+        }
+
+        static object Document(AcadWindow window, string wanted)
+        {
             object app = window.Lt || Native.IsHungAppWindow(window.Handle) || !Native.IsWindowEnabled(window.Handle) ? null : FindCom(window);
             if (app == null) return null;
-            try { return Convert.ToString(Get(Get(app, "ActiveDocument"), "FullName")); }
+            try { return Get(Get(app, "ActiveDocument"), wanted); }
             catch (TargetInvocationException) { return null; }
             catch (COMException) { return null; }
         }

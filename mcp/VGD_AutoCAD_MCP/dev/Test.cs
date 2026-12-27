@@ -41,6 +41,8 @@ namespace VGD.AutoCad
         public byte[] Capture(AcadWindow window, int width) { return new byte[] { 1, 2, 3 }; }
         public string Path1 = "C:\\Dự án\\Mặt bằng.dwg";
         public string Drawing(AcadWindow window) { return Path1; }
+        public bool? Changed1 = false;
+        public bool? Unsaved(AcadWindow window) { return window.Process == Process1 ? Changed1 : null; }
         public void Stop() { process.StandardInput.Close(); process.WaitForExit(5000); }
     }
 
@@ -379,7 +381,12 @@ namespace VGD.AutoCad
             ticket = asks(go("run_lisp", "{`code`:`(command-s \\`_.CLOSE\\`)`}", ""));
             Check("đóng bản vẽ chưa lưu", ((string[])ticket["viec"]).Contains("canh") && (bool)ticket["chua_luu"], Json.Write(ticket));
             Func<object[]> open = () => (object[])session.Call(PanelSession.Where, null, () => false)["cua_so"];
-            Check("hỏi các cửa sổ đang mở", open().Length == 1 && Json.Write(open()[0]) == Json.Write(Json.Map("so", acad.Process1, "tep", acad.Path1)), Json.Write(open()));
+            Check("hỏi các cửa sổ đang mở", open().Length == 1 && Json.Write(open()[0]) == Json.Write(Json.Map("so", acad.Process1, "tep", acad.Path1, "chua_luu", false)), Json.Write(open()));
+            acad.Changed1 = true;
+            Check("bản vẽ có thay đổi chưa lưu thì báo", (bool)((Dictionary<string, object>)open()[0])["chua_luu"], Json.Write(open()));
+            acad.Changed1 = null;
+            Check("AutoCAD đang bận thì giữ câu trả lời trước", (bool)((Dictionary<string, object>)open()[0])["chua_luu"], Json.Write(open()));
+            acad.Changed1 = false;
             acad.Open.Add(new AcadWindow { Process = 12, Title = "AutoCAD LT 2024 - [Bếp.dwg]" });
             string first = acad.Path1;
             acad.Path1 = null;

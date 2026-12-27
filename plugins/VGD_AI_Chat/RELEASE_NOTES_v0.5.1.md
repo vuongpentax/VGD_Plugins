@@ -2,6 +2,16 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Xem lại ảnh và tệp, mở chat từ màn hình Windows, ba ô mở phần mềm (beta.30):
+
+- Dấu x trên bong bóng hết bị mẻ góc. Chỗ cắt của cửa sổ được soi lại ở 5 tỉ lệ màn hình, cả bốn góc, mọi trạng thái của nút tròn.
+- Bấm ảnh, tệp trong khung chat để xem, chưa gửi hay gửi rồi đều được: ảnh phóng to, kéo được; PDF lật trang; Word, Excel, PowerPoint, DXF hiện phần chữ. Khung tự rộng ra trong lúc xem. Loại khác thì mở bằng phần mềm mặc định của máy; tệp chạy được, tệp có macro thì không mở.
+- Ảnh sắp gửi có dấu X riêng để bỏ; trước đây bấm vào ảnh là mất ảnh.
+- Tin đã gửi hiện hình nhỏ và tên tệp. Ảnh, tệp đã gửi được chép lại trong máy, tối đa khoảng 500 MB, tự dọn khi đoạn chat bị xoá. Tin gửi từ các bản trước chỉ có dòng chữ, không xem lại được.
+- Biểu tượng VGD AI Chat ngoài màn hình Windows: mở khung chat mà không cần mở phần mềm nào, và khung ở lại tới khi tắt.
+- Ba ô SketchUp, 3ds Max, AutoCAD trên đầu khung lấy biểu tượng của phần mềm trên máy. Bấm để mở, đang mở thì đưa cửa sổ ra trước; chuột phải để chọn bản khác. Đèn đỏ là chưa mở, xanh là đang mở, vàng là còn thay đổi chưa lưu, rê chuột thì hiện chữ. AutoCAD LT không cho hỏi đã lưu chưa, nên chỉ có xanh và đỏ.
+- Có tệp mã mới, nên phải mở lại SketchUp sau khi cài.
+
 Bong bóng mịn và sinh động hơn, tắt hẳn được (beta.29):
 
 - Bong bóng chung hết răng cưa: nút tròn và khung chat có mép mịn, có bóng đổ, ở mọi tỉ lệ hiển thị.

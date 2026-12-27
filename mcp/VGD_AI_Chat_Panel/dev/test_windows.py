@@ -17,8 +17,8 @@ repo = here.parents[2]
 cad = repo / 'mcp/VGD_AutoCAD_MCP'
 installed = Path(os.environ['LOCALAPPDATA']) / 'Programs/VGD_AI_Chat'
 csc = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-# Bản beta.28 đã gửi, để thử quay lại
-OLD = '815a2689cb0178533f076db85ebde69de0f428fc'
+# Bản beta.29 đã gửi, để thử quay lại
+OLD = 'f461e3db00fdf8e18173fcf8e014304c11c8c42c'
 bad = []
 
 
@@ -87,9 +87,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         code, said = install('/im')
         check(f'CAI_DAT.BAT cài đè lần {again + 1}', code == 0 and (installed / 'VGD_AI_Chat.exe').exists(), code)
         check('bong bóng đang chạy thì tự tắt trước khi cài', bubble.poll() == 0)
+        icon = subprocess.run(['powershell', '-NoProfile', '-Command', "$f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'VGD AI Chat.lnk'; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($f); if (Test-Path -LiteralPath $f) { $l.TargetPath + '|' + $l.Arguments }"], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
+        check('có biểu tượng ngoài màn hình, trỏ đúng chương trình', icon.lower() == f'{installed / "VGD_AI_Chat.exe"}|desktop'.lower(), icon)
         check('mọi bản SketchUp từ 2022 có đúng bộ tệp', all(same(plugins[year]) for year in (2022, 2024, 2026)))
     check('gói chỉ có một tệp cài và hướng dẫn', sorted(path.name for path in odd.iterdir()) == ['CAI_DAT.BAT', 'HUONG_DAN.txt', 'tep_cai'], list(odd.iterdir()))
-    # Quay lại bản cũ: chạy CAI_DAT.BAT của gói beta.28 đè lên bản này, rồi cài lại bản này. Ruby và WebView2 trong hai gói là một
+    # Quay lại bản cũ: chạy CAI_DAT.BAT của gói beta.29 đè lên bản này, rồi cài lại bản này. Ruby và WebView2 trong hai gói là một
     code_old, pack_old = place / 'ma_cu', place / 'ban_cu'
     subprocess.run(['git', '-C', str(repo), 'fetch', '--depth', '1', 'origin', OLD], check=True)
     subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '--detach', str(code_old), OLD], check=True)
@@ -144,8 +146,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     window = acad()
     run('bong bóng với cả ba phần mềm', here / 'test_chung.py', installed, window.pid)
     window.kill()
+    # Hai bản SketchUp giả ở đúng chỗ của bản thật: tên cửa sổ là đường dẫn của nó
+    (place / 'su.cs').write_text('class P { [System.STAThread] static void Main() { string me = System.Reflection.Assembly.GetExecutingAssembly().Location; System.Windows.Forms.Application.Run(new System.Windows.Forms.Form { Text = me, Width = 700, Height = 400, Icon = System.Drawing.SystemIcons.Shield }); } }')
+    for path in (programs / 'SketchUp/SketchUp 2026/SketchUp/SketchUp.exe', programs / 'SketchUp/SketchUp 2024/SketchUp.exe'):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.unlink(missing_ok=True)
+        subprocess.run([csc, '/nologo', '/target:winexe', f'/win32icon:{here.parent / "window/VGD_AI_Chat.ico"}', '/r:System.Windows.Forms.dll,System.Drawing.dll', f'/out:{path}', place / 'su.cs'], check=True)
     window = acad()
-    run('cửa sổ bong bóng', here / 'test_cua_so.py', installed, window.pid)
+    run('cửa sổ bong bóng', here / 'test_cua_so.py', installed, window.pid, seconds=700)
     window.kill()
 
 print(f'Hỏng {len(bad)}: {bad}')

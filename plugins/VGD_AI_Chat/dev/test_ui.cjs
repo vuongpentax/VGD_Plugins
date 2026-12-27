@@ -102,7 +102,7 @@ const check = (name, ok, detail) => {
   check('Shift+Enter chỉ xuống dòng', (await lastCall('send')) === null);
   await page.fill('#text', 'vẽ tủ');
   await page.press('#text', 'Enter');
-  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true, 't1', []]), await lastCall('send'));
+  check('Enter gửi tin nhắn', JSON.stringify(await lastCall('send')) === JSON.stringify(['send', 'vẽ tủ', [], true, 't1', [], []]), await lastCall('send'));
   await receive({ type: 'message', role: 'assistant', text: '<img src=x onerror="window.hong=1"> **đậm**' });
   check('chữ từ model không thành thẻ HTML', await page.evaluate(() => !document.querySelector('#messages img') && !window.hong));
 
@@ -192,7 +192,11 @@ const check = (name, ok, detail) => {
   await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await page.waitForSelector('#images img');
   check('ảnh từ máy hiện trong ô nhắn', (await page.getAttribute('#images img', 'src')).startsWith('data:image/png;base64,'));
-  await page.click('#images button');
+  await page.click('#images .thumb');
+  check('bấm ảnh sắp gửi thì xem, không mất ảnh', await page.isVisible('#viewer') && (await page.locator('#images img').count()) === 1);
+  await page.keyboard.press('Escape');
+  await page.click('#images .remove');
+  check('dấu X trên ảnh thì bỏ ảnh', !(await page.isVisible('#viewer')) && (await page.locator('#images img').count()) === 0);
   const tall = () => page.evaluate(() => document.getElementById('text').offsetHeight);
   const low = await tall();
   await page.fill('#text', 'a\nb\nc\nd\ne');
@@ -418,9 +422,9 @@ const check = (name, ok, detail) => {
   // Trả lại sau khi các tin gửi bằng fill ở trên làm khung nghĩ vừa có tin nói
   await typed('a b'); await sent();
   await typed('xoa tu.skp nghe');
-  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false, 't1', []]), await lastCall('send'));
+  check('gõ bằng phím thì không phải chữ nói', JSON.stringify(await sent()) === JSON.stringify(['xoa tu.skp nghe', [], false, 't1', [], []]), await lastCall('send'));
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
-  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', []]), await lastCall('send'));
+  check('bộ gõ tiếng Việt sửa dấu trong từ thì vẫn là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', [], []]), await lastCall('send'));
   await page.evaluate(() => {
     const t = document.getElementById('text');
     const key = (name, code) => t.dispatchEvent(new KeyboardEvent('keydown', { key: name, code, bubbles: true }));
@@ -429,7 +433,7 @@ const check = (name, ok, detail) => {
     t.value = 'xoá ';
   });
   await typed('tu.skp');
-  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', []]), await lastCall('send'));
+  check('bộ gõ Telex có sẵn của Windows cũng là chữ gõ', JSON.stringify(await sent()) === JSON.stringify(['xoá tu.skp', [], false, 't1', [], []]), await lastCall('send'));
   await typed('xoa '); await put('tu.skp');
   check('tự bấm Win + H, nói thêm tên file: nhận ra là chữ nói', (await sent())[2] === true);
   await typed('xoa'); await page.press('#text', 'Backspace'); await put('á'); await typed(' tu.skp');
@@ -781,12 +785,12 @@ const check = (name, ok, detail) => {
   await receive({ ...empty, old: [], app: 'chung', log: [{ role: 'user', text: 'từ su' }, { role: 'user', text: 'ở đây', app: 'chung' }] });
   check('bong bóng chung: không có phần riêng của SketchUp', !(await page.isVisible('#pins-open')) && (await page.textContent('#file')) === 'VGD AI Chat' && (await page.evaluate(() => [...document.querySelectorAll('#messages .from')].map(e => e.textContent).join())) === 'Nhắn trong SketchUp');
   const programs = (...rows) => receive({ type: 'programs', folder: 'D:/Du an', list: rows.map(([id, name, state, file, count = 1]) => ({ id, name, state, file, path: file ? 'D:/Du an/' + file : '', count })) });
-  const programRow = () => page.evaluate(() => [...document.querySelectorAll('#programs > div')].map(b => [b.className, b.innerText.replace(/\s*\n\s*/g, ' '), b.title].join('|')));
+  const programRow = () => page.evaluate(() => [...document.querySelectorAll('#programs > button')].map(b => [b.className, b.innerText.replace(/\s*\n\s*/g, ' '), b.title].join('|')));
   await programs(['su', 'SketchUp', 'dung', 'tu_bep.skp'], ['max', '3ds Max', 'mo', null, 2], ['cad', 'AutoCAD', 'dong', null, 0]);
-  check('ghi phần mềm nào mở file gì, vừa dùng cái nào', JSON.stringify(await programRow()) === JSON.stringify(['used|SketchUp tu_bep.skp|D:/Du an/tu_bep.skp. Cửa sổ vừa dùng', '|3ds Max 2 cửa sổ|3ds Max', 'shut|AutoCAD chưa mở|AutoCAD']), await programRow());
+  check('ghi phần mềm nào mở file gì, vừa dùng cái nào', JSON.stringify(await programRow()) === JSON.stringify(['used|SketchUp tu_bep.skp|SketchUp: đang mở. D:/Du an/tu_bep.skp. Cửa sổ vừa dùng', '|3ds Max 2 cửa sổ|3ds Max: đang mở', 'shut|AutoCAD chưa mở|AutoCAD: chưa mở']), await programRow());
   await receive({ type: 'running', value: true });
   await programs(['su', 'SketchUp', 'dung', 'tu_bep.skp'], ['max', '3ds Max', 'lam', 'phong khach co ten file rat la dai.max', 2], ['cad', 'AutoCAD', 'dong', null, 0]);
-  check('ô bot đang làm nổi lên, tên dài không đẩy lệch', (await programRow())[1].startsWith('work|3ds Max phong khach') && await page.evaluate(() => { const w = [...document.querySelectorAll('#programs > div')].map(b => b.offsetWidth); return Math.max(...w) - Math.min(...w) <= 1; }), await programRow());
+  check('ô bot đang làm nổi lên, tên dài không đẩy lệch', (await programRow())[1].startsWith('work|3ds Max phong khach') && await page.evaluate(() => { const w = [...document.querySelectorAll('#programs > button')].map(b => b.offsetWidth); return Math.max(...w) - Math.min(...w) <= 1; }), await programRow());
   await receive({ type: 'question', id: 71, title: 'Cho phép sửa trong 3ds Max?', place: { app: '3ds Max', file: 'phong <b>.max', window: 7 }, files: [], detail: 'x', permanent: false, again: true, comment: false });
   check('câu hỏi ghi rõ phần mềm và file', (await page.textContent('#q71 .where')) === 'Trong 3ds Max: phong <b>.max'); await shot('chung_1_hoi');
   await receive({ type: 'tray', able: true, side: 'bubble', folded: true, corner: 'br', bubble: true });
