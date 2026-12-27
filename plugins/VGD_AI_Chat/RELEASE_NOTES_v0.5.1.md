@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Bong bóng nổi (beta.26):
+
+- Khung chat có kiểu mới: một nút tròn nổi trên vùng vẽ. Bấm thì khung chat bung ra cạnh nó, bấm nữa thì thu lại. Nắm nút tròn kéo đi đâu trong vùng vẽ cũng được, lần sau mở vẫn ở chỗ đó.
+- Đang thu lại mà bot cần phép thì nút tròn nhấp nháy và có lời nhắn bên cạnh. Bot đang làm thì có vòng quay, làm xong thì có chấm xanh.
+- Ai chưa từng chọn chỗ đặt khung thì mở lên là kiểu này. Kiểu áp mép và khung tự do vẫn còn, ở nút ba gạch, mục Chỗ đặt khung.
+- Giống nhau trong SketchUp, 3ds Max, AutoCAD.
+
 Một đoạn chat cho SketchUp, 3ds Max, AutoCAD (beta.25):
 - Khung chat này mở được ngay trong 3ds Max (2022 trở lên) và AutoCAD (2022 trở lên, LT từ 2024), cài bằng gói đi kèm. Đủ như trong SketchUp: chọn model, năm cấp độ quyền, luật xoá và lưu, quy tắc, kỹ năng, gửi tệp, hoàn tác cả lượt.
 - Cả ba dùng chung một đoạn: đang nhắn ở SketchUp, qua 3ds Max hay AutoCAD nhắn tiếp, bot nhớ hết. Đoạn của phần mềm khác thì SketchUp hiện nút Nối tiếp ở đây; muốn về đoạn riêng của file thì bấm Về đoạn của file này.

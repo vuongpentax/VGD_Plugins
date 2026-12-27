@@ -2,12 +2,12 @@
 
 Khung chat của VGD AI Chat, mở ngay trong 3ds Max và AutoCAD, chung một đoạn chat với khung chat trong SketchUp: đang nhắn bên này, qua bên kia nhắn tiếp, bot nhớ hết. Mỗi lúc chỉ một bên chạy.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.25. Chưa chạy thử trong 3ds Max và AutoCAD thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.26. Chưa chạy thử trong 3ds Max và AutoCAD thật; xem "Trạng thái kiểm thử".
 
 | Phần mềm | Khung chat |
 | --- | --- |
-| 3ds Max 2022 trở lên | Cửa sổ riêng, áp vào mép vùng nhìn, đi theo 3ds Max (menu VGD, VGD AI Chat) |
-| AutoCAD 2022 trở lên | Cửa sổ riêng, áp vào mép vùng vẽ như trong SketchUp (lệnh `VGDCHAT`) |
+| 3ds Max 2022 trở lên | Cửa sổ riêng, kiểu bong bóng nổi hoặc áp mép vùng nhìn, đi theo 3ds Max (menu VGD, VGD AI Chat) |
+| AutoCAD 2022 trở lên | Cửa sổ riêng, kiểu bong bóng nổi hoặc áp mép vùng vẽ như trong SketchUp (lệnh `VGDCHAT`) |
 | AutoCAD LT 2024 trở lên | Như AutoCAD |
 | AutoCAD LT 2022, 2023 | Không có, vì hai bản đó không cho chạy AutoLISP |
 

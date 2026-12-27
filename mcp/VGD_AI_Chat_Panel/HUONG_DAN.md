@@ -9,9 +9,15 @@ CÀI
 MỞ KHUNG CHAT
 
 1. SketchUp: nút VGD AI Chat như trước.
-2. 3ds Max (2022 trở lên): menu VGD, VGD AI Chat. Khung áp mép phải vùng nhìn, đi theo 3ds Max. Bấm lần nữa là ẩn.
+2. 3ds Max (2022 trở lên): menu VGD, VGD AI Chat. Bấm lần nữa là ẩn.
 3. AutoCAD (2022 trở lên, LT từ 2024): gõ VGDCHAT. Lần đầu AutoCAD hỏi về tệp vgd_mcp.lsp thì chọn Always Load. Gõ VGDCHAT lần nữa là ẩn khung.
-4. Khung kéo sang mép trái hoặc kéo ra ngoài thành khung tự do được, như trong SketchUp. Bấm X là ẩn, đoạn chat vẫn còn.
+
+KIỂU BONG BÓNG NỔI (CẢ BA PHẦN MỀM)
+
+1. Mở lên là có nút tròn nổi ở góc vùng vẽ, khung chat bung ra cạnh nó. Bấm nút tròn thì thu lại, bấm nữa thì bung ra.
+2. Nắm nút tròn kéo đi được, lần sau mở vẫn ở chỗ đó.
+3. Nút tròn có vòng quay là bot đang làm. Nhấp nháy, có lời nhắn bên cạnh là bot đang chờ cho phép. Chấm xanh là đã xong.
+4. Muốn kiểu cũ: mở nút ba gạch ở góc trái trên khung chat, mục "Chỗ đặt khung", chọn Mép trái, Mép phải hoặc Tự do. Ai đã chọn chỗ từ bản trước thì vẫn giữ, vào đây chọn Bong bóng.
 
 Lần đầu mở, khung chat dùng luôn Claude, Gemini, ChatGPT đã cài và đăng nhập từ khung chat trong SketchUp.
 

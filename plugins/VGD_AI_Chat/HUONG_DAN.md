@@ -43,14 +43,23 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 7. Dòng nhỏ dưới câu trả lời ghi model, thời gian, token của lượt đó, có nút chép. **Claude** báo đúng model đã trả lời. **ChatGPT**, **Gemini** không báo lại nên ghi "Đã chọn"; máy chủ ChatGPT tự đổi model khác thì khung chat ghi model mới.
 8. Dòng "Đã làm mấy bước" bấm vào thì xem bot đã làm những gì.
 
+## Bong bóng nổi
+
+Mở khung chat là có một nút tròn nổi ở góc vùng vẽ, khung chat bung ra cạnh nó.
+
+1. **Thu lại, bung ra:** bấm nút tròn. Thu lại thì bot vẫn làm tiếp, chữ đang gõ còn nguyên.
+2. **Dời chỗ:** nắm nút tròn kéo đi. Khung chat tự bung về phía còn chỗ trống. Lần sau mở vẫn nhớ.
+3. **Nhìn nút tròn để biết:** vòng quay là bot đang làm, nhấp nháy có lời nhắn là đang chờ anh/chị cho phép, chấm xanh là đã xong.
+4. **Đóng hẳn:** bấm nút VGD AIC trên toolbar lúc khung đang bung.
+
 ## Khung chat ở mép cửa sổ
 
-Mở khung chat là khung áp sát mép phải vùng vẽ, cao bằng vùng vẽ và đi theo cửa sổ SketchUp.
+Bấm nút ba gạch, mục **Chỗ đặt khung**, chọn **Mép phải**: khung áp sát mép phải vùng vẽ, cao bằng vùng vẽ và đi theo cửa sổ SketchUp.
 
 1. **Thu gọn:** bấm nút mũi tên có gạch đứng ở góc phải trên. Khung còn một dải mỏng, bot vẫn làm tiếp. Bấm vào dải là mở ra, chữ đang gõ còn nguyên.
 2. **Nhìn dải mỏng để biết:** có đồng hồ là bot đang làm, sáng lên là đang chờ anh/chị cho phép, chấm tròn là đã xong.
 3. **Đổi bề rộng:** kéo mép trong của khung. Lần sau mở vẫn nhớ.
-4. **Đổi chỗ:** bấm nút ba gạch, mục **Chỗ đặt khung**, chọn Mép trái, Mép phải hoặc Tự do. Nắm thanh tiêu đề kéo khung sang mép kia hay ra giữa cũng được.
+4. **Đổi chỗ:** bấm nút ba gạch, mục **Chỗ đặt khung**, chọn Bong bóng, Mép trái, Mép phải hoặc Tự do. Nắm thanh tiêu đề kéo khung sang mép kia hay ra giữa cũng được.
 
 Khung nằm đè lên vùng vẽ, không phải tray thật của SketchUp, nên cần nhìn hết bản vẽ thì thu gọn lại.
 
