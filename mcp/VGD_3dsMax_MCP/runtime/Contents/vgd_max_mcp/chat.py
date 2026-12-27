@@ -26,7 +26,7 @@ def folder():
 def command():
     """Lệnh mở phần chat, và lệnh mở cửa sổ riêng khi không gắn được vào 3ds Max."""
     here = folder()
-    return [os.path.join(here, 'ruby', 'bin', 'rubyw.exe'), os.path.join(here, 'app', 'khung.rb'), 'max'], [os.path.join(here, 'VGD_AI_Chat.exe'), 'max']
+    return [os.path.join(here, 'ruby', 'bin', 'rubyw.exe'), '--disable=gems', os.path.join(here, 'app', 'khung.rb'), 'max'], [os.path.join(here, 'VGD_AI_Chat.exe'), 'max']
 
 
 def web():
@@ -60,7 +60,7 @@ class Chat(object):
 
     def start(self):
         inside, alone = command()
-        if not os.path.isfile(inside[0]) or not os.path.isfile(inside[1]):
+        if not os.path.isfile(inside[0]) or not os.path.isfile(inside[-2]):
             return self._tell(NOT_INSTALLED)
         self.link = self.link or ve.PanelLink(self.tools)
         # Trình duyệt trong 3ds Max mở lên hỏng hai lần liền thì từ nay dùng cửa sổ riêng, khỏi làm 3ds Max tắt ngang lần nữa

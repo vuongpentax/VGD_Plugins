@@ -6,14 +6,13 @@ VGD_SHOTS=<thư mục> thì lưu ảnh chụp.
 import json
 import os
 import sys
-import tempfile
 import time
 
 import khung_gia as kg
 
 INSTALLED = sys.argv[1] if len(sys.argv) > 1 else None
 sys.path[:0] = [str(kg.repo / 'mcp/VGD_3dsMax_MCP/dev')]
-DATA = tempfile.mkdtemp()
+DATA = kg.place(INSTALLED)
 kg.prepare(DATA)
 os.environ.setdefault('QTWEBENGINE_DISABLE_SANDBOX', '1')
 import fake_max  # noqa: E402
@@ -47,10 +46,16 @@ def pump(done, seconds=40):
         time.sleep(0.003)
 
 
+def run(code, then):
+    page = box.view.page()
+    # PySide2 không nhận số của vùng chạy
+    page.runJavaScript(code, then) if 'PySide2' in sys.modules else page.runJavaScript(code, 0, then)
+
+
 def out_text():
     got = []
     if box.view:
-        box.view.page().runJavaScript('document.body.innerText', 0, got.append)
+        run('document.body.innerText', got.append)
         end = time.time() + 2
         while not got and time.time() < end:
             APP.processEvents()
@@ -59,7 +64,7 @@ def out_text():
 
 def js(code):
     out = []
-    box.view.page().runJavaScript(code, 0, out.append)
+    run(code, out.append)
     pump(lambda: out)
     return out[0]
 
@@ -68,7 +73,9 @@ def shot(name):
     if os.environ.get('VGD_SHOTS'):
         end = time.time() + 0.6
         pump(lambda: time.time() > end)
-        window.grab().save(os.path.join(os.environ['VGD_SHOTS'], name + '.png'))
+        file = os.path.join(DATA, name + '.png')
+        window.grab().save(file)
+        kg.picture(name, file)
 
 
 chat._notes = []
@@ -127,6 +134,7 @@ check('mở lại thì đoạn chat vẫn còn', True)
 process = box.process
 box.shutdown()
 check('tắt 3ds Max thì phần chat tự tắt', process.wait(15), 0)
+kg.clean(DATA, INSTALLED)
 print('CÓ %d LỖI' % len(failed) if failed else 'TẤT CẢ ĐẠT')
 sys.stdout.flush()
 os._exit(1 if failed else 0)

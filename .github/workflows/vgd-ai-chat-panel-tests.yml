@@ -1,0 +1,70 @@
+# Test khung VGD AI Chat trong 3ds Max, AutoCAD: đóng gói, cài, và chạy với phần mềm giả. Chưa thay thế kiểm tra trong 3ds Max và AutoCAD thật.
+name: Test khung AI Chat 3ds Max, AutoCAD
+
+on:
+  push:
+    paths:
+      - 'mcp/**'
+      - 'plugins/VGD_AI_Chat/runtime/**'
+      - 'plugins/VGD_AI_Chat/dev/fake_*.rb'
+      - '.github/workflows/vgd-ai-chat-panel-tests.yml'
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - 'plugins/VGD_AI_Chat/runtime/**'
+      - '.github/workflows/vgd-ai-chat-panel-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+  VGD_SHOTS: anh
+
+jobs:
+  goi-cai:
+    name: Gói cài, ba khung cùng mở
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # Ruby này chỉ cho SketchUp giả; khung chat dùng Ruby trong gói
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '2.7'
+      - run: python -m pip install pillow playwright PySide6
+      - name: Đóng gói, cài, chạy
+        run: python mcp/VGD_AI_Chat_Panel/dev/test_windows.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: anh-khung-chat
+          path: anh
+          if-no-files-found: ignore
+
+  trinh-duyet-cu:
+    name: 3ds Max ${{ matrix.max }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { max: '2022', python: '3.7', qt: 'PySide2==5.15.2' }
+          - { max: '2025', python: '3.11', qt: 'PySide6==6.5.3' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+      - run: python -m pip install pillow "${{ matrix.qt }}"
+      - name: Khung gắn vào cửa sổ 3ds Max
+        run: python mcp/VGD_AI_Chat_Panel/dev/test_max_dock.py
+      - name: Khung chat
+        if: ${{ !cancelled() }}
+        run: python mcp/VGD_AI_Chat_Panel/dev/test_max.py

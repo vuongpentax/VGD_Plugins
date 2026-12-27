@@ -4,9 +4,7 @@ Chạy: python dev/test_max.py [thư mục đã cài]. Trên Windows dùng Ruby 
 """
 import json
 import os
-import shutil
 import sys
-import tempfile
 import time
 import unittest
 
@@ -14,7 +12,7 @@ import khung_gia as kg
 
 INSTALLED = sys.argv.pop(1) if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
 sys.path[:0] = [str(kg.repo / 'mcp/VGD_3dsMax_MCP/dev')]
-DATA = tempfile.mkdtemp()
+DATA = kg.place(INSTALLED)
 kg.prepare(DATA)
 import fake_max  # noqa: E402
 
@@ -30,14 +28,14 @@ class Max(unittest.TestCase):
         cls.link = ve.PanelLink(scene.Tools())
         cls.khung = kg.Khung(kg.command('max', INSTALLED), ve.env(cls.link), cls.link.tick)
         cls.folder = os.path.join(DATA, 'du_an')
-        os.makedirs(cls.folder)
+        os.makedirs(cls.folder, exist_ok=True)
         cls.khung.wait(lambda: cls.khung.last('setup') and cls.khung.last('setup')['state'] == 'ready')
 
     @classmethod
     def tearDownClass(cls):
         cls.khung.close()
         cls.link.shutdown()
-        shutil.rmtree(DATA, ignore_errors=True)
+        kg.clean(DATA, INSTALLED)
 
     def mode(self, name):
         self.khung.call('pick_mode', name)

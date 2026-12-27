@@ -1,9 +1,13 @@
 """Đóng vai trình duyệt: mở chương trình khung chat thật, nói chuyện với trang của nó bằng đúng giao thức trong page.rb. Dùng chung cho các bài test."""
+import base64
+import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -17,14 +21,48 @@ WINDOWS = os.name == 'nt'
 def command(app, installed=None):
     """installed: thư mục đã cài, để test đúng bản đóng gói. Không có thì chạy từ mã nguồn bằng Ruby của máy."""
     if installed:
-        return [str(Path(installed) / 'ruby/bin/rubyw.exe'), str(Path(installed) / 'app/khung.rb'), app]
+        return [str(Path(installed) / 'ruby/bin/rubyw.exe'), '--disable=gems', str(Path(installed) / 'app/khung.rb'), app]
     return ['ruby', str(here.parent / 'app/khung.rb' if WINDOWS else here / 'khung_linux.rb'), app]
+
+
+def place(installed=None):
+    """Chỗ để dữ liệu của bài test. Bản đã cài luôn đọc thư mục người dùng thật, nên chỉ chạy trên máy test của GitHub, và dọn dữ liệu lần trước."""
+    if not (installed and WINDOWS):
+        return tempfile.mkdtemp()
+    assert os.environ.get('GITHUB_ACTIONS') == 'true', 'chỉ chạy trên GitHub Actions'
+    data = os.environ['LOCALAPPDATA']
+    shutil.rmtree(os.path.join(data, 'VGD_AI_Chat'), ignore_errors=True)
+    if os.path.exists(os.path.join(data, 'claude_gia.jsonl')):
+        os.remove(os.path.join(data, 'claude_gia.jsonl'))
+    return data
+
+
+def clean(data, installed=None):
+    if not (installed and WINDOWS):
+        shutil.rmtree(data, ignore_errors=True)
+
+
+def picture(name, image=None):
+    """Lưu ảnh vào VGD_SHOTS; trên GitHub thì in thêm ảnh nhỏ vào nhật ký để xem được mà không cần tải tệp. image: đường dẫn PNG, bỏ trống là chụp màn hình."""
+    folder = os.environ.get('VGD_SHOTS')
+    if not folder:
+        return
+    from PIL import Image, ImageGrab
+    shot = Image.open(image) if image else ImageGrab.grab()
+    os.makedirs(folder, exist_ok=True)
+    shot.save(os.path.join(folder, name + '.png'))
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        small = shot.convert('RGB')
+        small.thumbnail((1100, 1100))
+        raw = io.BytesIO()
+        small.save(raw, 'JPEG', quality=60)
+        print('ANH %s %s' % (name, base64.b64encode(raw.getvalue()).decode()), flush=True)
 
 
 def prepare(data):
     """Dữ liệu trống, có sẵn Claude Code giả."""
     os.environ['LOCALAPPDATA'] = str(data)
-    os.environ['USERPROFILE'] = str(data)
+    os.environ['USERPROFILE'] = data = str(data)
     os.makedirs(os.path.join(data, 'Documents'), exist_ok=True)
     folder = os.path.join(data, 'VGD_AI_Chat')
     os.makedirs(folder, exist_ok=True)
