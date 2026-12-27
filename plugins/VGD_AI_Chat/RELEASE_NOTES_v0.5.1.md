@@ -1,0 +1,202 @@
+# VGD AI Chat 0.5.1
+
+Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
+
+Đổi tên thành VGD AI Chat (beta.24):
+- Trước tên VGD Claude Chat. Tên Claude giờ chỉ còn ở chỗ chọn model và chỗ nối với Claude Code, app Claude.
+- Phải gỡ VGD Claude Chat trong Extension Manager rồi mở lại SketchUp. Chưa gỡ thì bấm nút mới sẽ được nhắc, khung chat mới chưa chạy.
+- Đoạn chat, quy tắc, kỹ năng, bản sao lưu, comment trong file, đường nối với Claude Code và app Claude dùng tiếp được, không phải làm lại.
+- Thanh công cụ tên mới VGD AIC nên hiện ở chỗ mặc định, kéo lại chỗ cũ một lần.
+
+Khung chat dùng luôn 3ds Max và AutoCAD (beta.23):
+- Mục Kết nối trong ngăn bên trái có hai công tắc Dùng 3ds Max, Dùng AutoCAD, tắt sẵn. Bật thì bot trong khung chat xem, vẽ, sửa được trong phần mềm đó, cùng một đoạn chat với SketchUp.
+- Dùng được với cả Claude, Gemini, ChatGPT. Cần cài VGD 3dsMax MCP, VGD AutoCAD MCP trước (3ds Max 2022, AutoCAD 2022, AutoCAD LT 2024 trở lên) và tích "Cho Claude kết nối" bên đó.
+- Ô hỏi phép hiện ở phần mềm đó. Xoá, lưu, ghi file bên đó thì lần nào cũng hỏi, ở mọi cấp, kể cả Bypass. Cấp Plan chỉ xem. Cấp Manual thì khung chat hỏi thêm khi bên đó đang để tự sửa.
+- Bấm Dừng thì việc đang chờ bên đó cũng dừng. Nút Hoàn tác cả lượt chỉ lùi phần trong SketchUp.
+- Bot không đọc được khoá và không tự đổi được mức quyền của hai phần nối.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Chụp theo scene, chọn cửa sổ, bot tự hoàn tác (beta.22):
+- Bot chụp được theo tên scene, theo món (tự zoom vừa món) hoặc theo góc chuẩn (trước, sau, trái, phải, trên, dưới, phối cảnh), ảnh rộng tới 1600 dù khung vẽ nhỏ hơn. Chụp xong góc nhìn, scene, tag ẩn hiện trở lại như cũ.
+- Bot làm sai thì tự lùi đúng lần sửa gần nhất của nó. Có thao tác của người dùng hoặc plugin khác xen vào thì từ chối, không đụng tới phần đó.
+- Claude bên ngoài: mở nhiều cửa sổ SketchUp thì chọn được cửa sổ theo tên file. Chưa chọn thì chưa làm; cửa sổ đã chọn đóng hoặc mở file khác thì phải chọn lại. Kết quả nào cũng ghi tên file đang nối, câu hỏi cho phép hiện ở đúng cửa sổ có file đó.
+- Chụp và tự hoàn tác dùng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp, ở mọi cửa sổ.
+
+Sửa món, file LayOut, lưu không hỏi (beta.21):
+- Bot khoan lỗ, dãy lỗ, vát, bo cạnh, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu bằng công cụ có sẵn. Mỗi lần là một bước Undo. Món hết kín thì huỷ, component có nhiều bản thì hỏi đổi hết hay tách riêng.
+- Bot đọc và sửa file LayOut mà không cần mở LayOut hay SketchUp thứ hai: kiểu kích thước (kể cả đoạn đường gióng nhô ra), nhãn, scene, tỉ lệ khung hình, cập nhật hình theo model đang mở, xuất PDF chọn trang. Luôn ghi ra bản mới `_V2`, `_V3`, file gốc giữ nguyên.
+- Ô "Được lưu file đang mở" trong bảng cấp độ quyền, mặc định tắt. Bật thì bot và Claude bên ngoài lưu file đang mở vào đúng chỗ cũ mà không hỏi. Xoá, đổi tên, lưu tên khác, lưu đè file khác vẫn hỏi; tin có chữ nói vẫn hỏi. Bot không tự bật được.
+- Dùng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Lệnh của plugin khác cũng theo luật cứng (beta.20):
+- Bot gọi lệnh Megasu có lưu, trả về bản cũ, nhập, xuất, chia sẻ, đổi cài đặt, hoặc lệnh khung chat chưa biết: hỏi trước ở mọi cấp. Lệnh vẽ, chọn, đổi góc nhìn chạy như cũ, không hỏi thêm.
+- Bot nhờ plugin khác xoá, ghi đè, lưu file, đóng model chưa lưu, chạy chương trình thì theo đúng luật như khi bot tự làm. Plugin ghi cài đặt và file tạm của chính nó thì không vướng.
+- Cấp Plan không chạy lệnh nào của plugin khác. Áp dụng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Sửa: bot lưu model đang mở, bấm cho phép xong mà vẫn bị chặn rồi hỏi lại lần nữa.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Cấp Manual hỏi đủ (beta.19):
+- Manual hỏi cả khi bot tạo file mới trong thư mục dự án, sửa hay xoá file bot vừa tạo. Trước đây vài trường hợp bot làm luôn. Áp dụng cho Claude, Gemini, ChatGPT và Claude bên ngoài.
+- Nhắn "lưu" hay "xoá file kia" thì chỉ đúng việc đó khỏi hỏi; bot kèm thêm việc khác thì hỏi.
+- "Cho phép hết lượt này" cho việc ghi file chỉ tính trong thư mục dự án.
+- Bốn cấp còn lại không đổi.
+- Từ beta.18 lên thì cài đè rồi bấm Tải lại code. Từ bản cũ hơn thì đóng và mở lại SketchUp.
+
+Khung chat nằm như tray (beta.18):
+- Khung chat áp sát mép phải vùng vẽ, cao bằng vùng vẽ, đi theo khi dời hay kéo cỡ SketchUp. Không che tray và toolbar gắn ở cạnh.
+- Nút thu gọn ở góc phải trên: còn một dải mỏng, chat vẫn chạy. Dải có đồng hồ khi bot đang làm, sáng lên khi chờ cho phép. Bấm vào là mở ra, chữ đang gõ còn nguyên.
+- Ngăn bên trái có mục Chỗ đặt khung: Mép trái, Mép phải, Tự do (như trước). Kéo khung ra giữa cũng thành tự do. Có nhớ bên và bề rộng.
+- SketchUp không cho plugin nằm trong tray thật, nên khung đè lên phần vùng vẽ ở mép đó. Cần nhìn hết thì thu gọn.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Claude bên ngoài kết nối vào SketchUp (beta.17):
+- Mục Kết nối trong ngăn bên trái: Claude Code và app Claude trên cùng máy xem, dựng, sửa được model đang mở, khỏi qua khung chat. Tắt sẵn, không mở ra mạng.
+- Nối bằng nút bấm: Nối với Claude Code, hoặc tạo gói cài cho app Claude. Có nút đổi khoá, gỡ, và danh sách việc vừa làm.
+- Ba mức: Chỉ xem, Hỏi trước mỗi lần sửa (mặc định), Tự sửa model. Xoá, lưu đè, ghi file, comment người khác viết thì luôn hỏi trong SketchUp; nhắn cho phép ở bên ngoài không tính.
+- Đổi tab, đổi file thì phải xem lại model rồi mới được sửa. Khung chat đang làm thì bên ngoài chờ.
+- Claude bên ngoài cũng nhận quy chuẩn và quy tắc của mình. Có nút hoàn tác riêng.
+- Khung chat dùng như cũ. Bot trong khung chat không đọc được tệp cài đặt, vì trong đó có khoá kết nối.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Quy chuẩn từ repo chung (beta.15, beta.16):
+- Mục Quy chuẩn trong ngăn bên trái: bot theo bộ quy chuẩn trong repo công khai VGD_Claude_Chat_Skills, mọi máy dùng chung, không cần khoá hay tài khoản. Sửa ở repo, mở lại SketchUp là bot theo bản mới, có báo vừa đổi cái chi. Muốn lấy ngay thì bấm Kiểm tra bản mới.
+- Cả ba hãng theo cùng một bộ; đổi giữa đoạn chat thì tin sau theo ngay.
+- Mất mạng thì dùng bản đã tải; bản mới bị lỗi thì giữ bản cũ và nói lý do; chưa tải lần nào thì dùng bản kèm plugin như trước.
+- Quy tắc tự viết vẫn ưu tiên hơn, cấp độ quyền và luật xoá, lưu đè không đổi.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Bóc khối lượng, soát model, tạo scene (beta.14):
+- Bóc khối lượng: nhờ "bóc khối lượng" là ra bảng theo phòng, theo tag, có tổng. Tường tính một mặt, trừ ô cửa đã khoét và cả cửa đặt vào mà chưa khoét. Số nào ước tính thì ghi rõ, chưa cộng hao hụt.
+- Không cần đổi tag: hiểu tên tiếng Việt, tiếng Anh, bộ tag VGD BIM, mã FL, WL, CL. Tag lạ thì hỏi, dặn một lần là nhớ được. Không gắn tag thì đoán theo tên và có nói.
+- Soát model: mặt rời, khối hở, mặt lộn, trùng khít, kéo giãn, chưa gắn tag; đồ đụng nhau hay đụng tường, lấn bao nhiêu mm; cốt sàn, thông thuỷ dưới 2400, món hở hoặc lún sàn. Chỉ báo, muốn sửa thì nhờ tiếp.
+- Tạo scene: mặt bằng cắt ở 1200, trần nhìn từ dưới lên, mặt đứng A, B, C, D theo đúng góc xoay của phòng, phối cảnh tầm mắt 1600. Trùng tên thì thêm số, không đè. Xong trả lại góc nhìn, tag, mặt cắt như trước.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Thêm tệp thay cho thêm ảnh (beta.13):
+- Nút + nhận ảnh, PDF, Word, Excel, PowerPoint, CSV, tệp chữ, DXF; kéo thả và dán cũng được. Claude, Gemini, ChatGPT đọc như nhau.
+- PDF: bot đọc chữ, xem trang thành hình và phóng to từng vùng bản vẽ. Excel: đủ các sheet, kết quả công thức, ngày, hình.
+- SKP, DWG, LayOut và mô hình khác: bot nhập vào model khi được nhờ.
+- Dưới tên tệp có số trang, số ký tự; tệp dài thì nhắc trước khi gửi, tệp không đọc được thì nói lý do.
+- Chữ trong tệp chỉ là dữ liệu, không thành quy tắc và không tính là lời cho phép xoá hay lưu đè.
+- Gói cài nặng thêm khoảng nửa MB vì kèm phần đọc PDF (pdf.js, giấy phép Apache-2.0).
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Quy tắc chung cho mọi model (beta.12):
+- Mục Quy tắc trong ngăn bên trái: viết, sửa, xoá lời dặn. Claude, Gemini, ChatGPT nhận đúng cùng một bộ, ở mọi file; đổi model hay sửa quy tắc giữa chừng thì tin nhắn sau theo ngay.
+- Dặn "từ nay nhớ là..." trong chat thì bot đề nghị câu sẽ lưu, bấm Lưu mới tính. Quy tắc không đổi được cấp độ quyền và luật cứng về xoá, lưu đè.
+- Gemini và ChatGPT đọc được kỹ năng đang bật, trước đây chỉ Claude.
+- Tắt bộ nhớ riêng của Claude Code trong khung chat để ba hãng làm việc giống nhau. Ghi chú cũ vẫn còn trên máy.
+- Bot không ghi được vào thư mục cài đặt, quy tắc, đoạn chat của khung chat.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Giao diện mới và tên model (beta.11):
+- Khung chat sắp xếp theo app Claude trên máy tính, giữ màu và chữ VGD: ngăn bên trái có đoạn chat cũ và kỹ năng, ô nhắn bo tròn cao dần theo chữ, bảng chọn model và cấp độ quyền có lời giải thích.
+- Model hiện đúng phiên bản, ví dụ Opus 5.6 thay cho Opus hay Mặc định. Danh sách hỏi từ công cụ của từng hãng, không tốn token.
+- Dưới mỗi câu trả lời ghi model, thời gian, token của lượt đó. Claude báo đúng model đã trả lời; ChatGPT và Gemini không báo lại thì ghi là model đã chọn.
+- Các bước bot làm được giữ lại, thu gọn thành một dòng, bấm để xem. Có nút chép câu trả lời, nút thêm ảnh từ máy.
+- Đoạn chat cũ mở được bất cứ lúc nào; đoạn đang hiện được cất lại. Xoá đoạn cũ phải bấm hai lần.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Nhiều tab trong SketchUp 2027 (beta.10):
+- Mỗi tab một đoạn chat riêng, kể cả tab chưa lưu. Đổi tab thì khung chat đổi theo, chữ gõ dở ở lại đúng tab.
+- Bot chỉ vẽ vào tab đã gửi tin. Qua tab khác thì bot chờ và báo đang chờ tab nào; đóng tab đó thì bot dừng.
+- Comment, sao lưu, hoàn tác cả lượt, luật cứng khi lưu và xoá đều theo đúng file của tab.
+- SketchUp 2022 tới 2026 chạy như trước.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Giọng nói (beta.9):
+- Nút micro ở ô nhắn và ô comment, mở nhập giọng nói của Windows 11 (Win + H). Nghe được tiếng Việt, miễn phí, không cài thêm. Âm thanh gửi tới Microsoft, lần đầu có hỏi.
+- Chữ hiện trong ô để xem lại, không tự gửi. Tin có chữ nói thì việc xoá, đổi tên, lưu đè luôn hỏi lại.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Dựng, đo, kiểm chồng nhau (beta.8):
+- Bot dựng cả món nhiều tấm trong một lần, một bước Ctrl+Z, xong tự đo lại và tìm tấm chồng nhau. Dùng được với cả Claude, Gemini, ChatGPT, theo đúng cấp độ quyền đang chọn.
+- Đo được món nằm trong nhóm lồng nhau, bị xoay hoặc kéo giãn. Đo khoảng hở giữa hai món.
+- Tìm khối chồng nhau trong cả model hoặc phần đang chọn.
+- Hướng dẫn dựng hình và hướng dẫn vật liệu, hatch, scene: bot chỉ mở khi làm đúng việc đó.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Thời gian, token, hạn mức (beta.7):
+- Đồng hồ phút, giây lúc bot làm. Xong thì ghi tổng thời gian của lượt, tách riêng lúc chờ bấm cho phép.
+- Token của lượt giờ có cả ChatGPT. Hãng không báo thì ghi rõ, không ước lượng.
+- Hạn mức 5 giờ và hạn mức tuần: đã dùng bao nhiêu phần trăm, giờ mở lại theo giờ máy, nút mở trang hạn mức của hãng.
+
+Làm việc yên tâm hơn (beta.7):
+- Nút Hoàn tác cả lượt: lùi hết phần bot vừa sửa. Có phần tự sửa xen giữa thì hỏi trước.
+- Tự chép một bản `.skp` trước khi bot sửa, có nút mở thư mục bản sao. Không ghi đè, không tự xoá bản nào.
+- Bot biết anh/chị đang mở nhóm nào, vừa tự sửa hay hoàn tác gì.
+- Bảng hiện thành bảng. Link bấm được, mở bằng trình duyệt, có hiện tên trang thật.
+- Bot có hướng dẫn riêng về LayOut, chỉ đọc khi làm LayOut: lưu ra tên mới, nhắc đóng file, xuất PDF đủ nét.
+- Lệnh không tự mở thao tác thì được bọc giúp: một lần Ctrl+Z là hết, lỗi giữa chừng thì tự huỷ.
+
+Sửa lỗi (beta.7):
+- Chặt thêm luật cứng về file: các cách đọc, ghi, mở file ít gặp cũng đi qua cùng một cổng. Lệnh của bot không đụng được vào cài đặt, đoạn chat, bản sao lưu của khung chat.
+- Một công cụ bị lỗi thì bot nhận câu báo lỗi, lượt chat không bị đứt.
+- Nội dung comment chưa được cho phép không lọt ra qua kết quả lệnh khác.
+- Đang nhìn ở góc 2 điểm tụ thì chụp theo comment không làm mất góc đó.
+- Mở lại đúng file đang mở thì danh sách comment được đọc lại.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Comment ghim trên model (beta.6):
+- Nút Comment ở đầu khung chat: bấm vào món, gõ chữ, có số hiện trên model. Nhắn "sửa theo comment" hoặc "làm comment 3" là bot sửa đúng món đó, rồi trả lời dưới comment.
+- Comment lưu trong file `.skp`, nhớ món, vị trí và góc nhìn, kể cả món nằm trong nhóm lồng nhau. Người dùng tự đánh dấu xong.
+- Comment do người khác viết, hoặc không rõ ai viết: hỏi trước ở mọi cấp độ quyền, chưa cho thì bot không thấy nội dung.
+- Món bị xoá hoặc vẽ lại thì bot hỏi lại, không đoán.
+- SketchUp 2022 chỉ hiện số khi đang bật Đặt comment.
+- Hàng nút đầu khung chat xuống dòng riêng cho đủ chỗ.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
+Cấp độ quyền và luật cứng (beta.5):
+- Ô chọn năm cấp độ như app Claude: Manual, Accept edits (mặc định), Plan, Auto, Bypass permissions. Dùng chung cho Claude, Gemini và ChatGPT, nhớ theo thư mục dự án.
+- Cấp nào cũng giữ: bot tự ý xoá, đổi tên, ghi đè file hoặc lưu model thì hỏi, có tên file đầy đủ. Tin nhắn nói rõ tên file thì làm đúng file đó, không hỏi lại.
+- Chặn ngay lúc lệnh chạy, theo đường dẫn thật, nên viết vòng vèo cũng không né được.
+- Plan: bot chỉ xem và viết kế hoạch, bấm nút mới làm.
+- Gemini và ChatGPT chỉ còn đường qua công cụ SketchUp. ChatGPT không tự chạy lệnh đọc file trên máy nữa.
+- Claude trong khung chat không dùng cài đặt, CLAUDE.md, hook, skill riêng của Claude Code trên máy.
+
+Sửa thêm (beta.5):
+- Lệnh chạy quá 2 phút tự ngắt, không làm SketchUp đứng mãi.
+- Hàm và hằng số bot đặt ra không lẫn vào SketchUp và plugin khác.
+- Hai cửa sổ mở cùng một file không ghi đè đoạn chat của nhau. Mất điện lúc đang ghi không làm hỏng đoạn chat.
+- Đang kéo lên đọc phần trên thì không bị giật xuống. Đóng khung rồi mở lại vẫn còn tin và ảnh đang soạn.
+- Đóng khung lúc bot đang chờ trả lời, hoặc lúc bot làm xong, thì nhắc ở thanh trạng thái.
+- Đang cài hoặc đăng nhập thì không đổi được hãng, khỏi bị cắt ngang.
+- Dọn thư mục tạm sót lại khi SketchUp bị tắt ngang. Ảnh JPG, WebP, GIF dán vào được gửi đúng loại.
+- Từ bản cũ hơn lên thì phải đóng và mở lại SketchUp, Tải lại code không đủ.
+
+An toàn file và model:
+- Claude hỏi trước khi xoá, đổi tên, chép file, kể cả trong thư mục dự án. Trước đây việc này không hỏi.
+- Claude hỏi trước khi đọc file ngoài thư mục dự án.
+- Câu hỏi nói bằng lời việc bot muốn làm và tên file. Với việc vẽ và ghi file mới có thêm nút "Cho phép hết lượt này".
+- Tên tag, chú thích hay việc chỉ đọc file không còn bị hỏi nhầm.
+- Lệnh lỗi giữa chừng thì phần vẽ dở được huỷ.
+
+Không mất chat:
+- Lưu file lần đầu, lưu sang tên hoặc thư mục khác: đoạn chat đi theo và bot vẫn nhớ.
+- Chat mới cất đoạn cũ thay vì xoá (giữ 10 đoạn gần nhất mỗi file). Khi đoạn đang mở còn trống thì thấy danh sách để mở lại hoặc xoá hẳn.
+- Cuộc trò chuyện để lâu bị hãng dọn mất: tự mở cuộc mới, gửi kèm vài tin gần nhất, không phải gửi lại.
+- Tạo file mới thì mở đoạn chat trống.
+
+Báo đúng, hiện đúng:
+- Rớt mạng thì báo đang thử lại lần mấy. Hết hạn mức, chưa đăng nhập, model không dùng được, máy chủ quá tải: báo bằng tiếng Việt kèm việc cần làm.
+- Tìm theo tên hoặc tag thấy cả món nằm trong nhóm.
+- Bấm Dừng vẫn giữ phần đã viết; lệnh còn sót của lượt đã dừng không chạy nữa.
+- Danh sách đánh số giữ đúng số.
+
+Đỡ tốn token:
+- Xem model gọn: mỗi đối tượng một dòng, mỗi lần 40 đối tượng, phần đang chọn đứng đầu. Bot xem tiếp được tới hết và lọc được theo tên hoặc tag (trước đây chỉ thấy 100 đối tượng đầu).
+- Ảnh khung nhìn mặc định rộng 800 px thay cho 1400; bot tự xin ảnh nét tới 1400 khi cần đọc chữ hoặc soi chi tiết.
+- Kết quả lệnh dài thì xem từng phần 8.000 ký tự, không mất phần sau và không phải chạy lại lệnh.
+- Claude: nạp sẵn công cụ SketchUp và bỏ năm công cụ khung chat không dùng (gồm việc tự chia cho nhiều bot phụ), vì mô tả của chúng phải gửi kèm mỗi lượt.
+- Dưới ô nhập có dòng token của lượt vừa rồi, do chính hãng báo. ChatGPT chưa hiện.
+- Chat dài từ 80.000 token thì nhắc mở chat mới. Chỉ nhắc, không tự làm gì.
+- Nên bấm Chat mới sau khi cài bản này: đoạn chat cũ vẫn giữ hướng dẫn cũ.
+
+Chỉnh theo repo:
+- Thanh công cụ VGD AIC hiện ngay lần đầu cài; rê chuột lên nút có thêm dòng giải thích ở thanh trạng thái.
+- Icon mới theo bộ icon VGD: bong bóng chat có mắt và ăng ten, thay icon xanh cũ.
+- Tải lại code: đang cài công cụ hoặc đang chờ đăng nhập thì không tải lại và báo rõ việc đang làm (trước đây việc đó bị cắt ngang).
+- File cài đổi tên theo mẫu chung: `VGD_AI_Chat_v<phiên bản>.rbz`.
+- Chưa thử trong SketchUp thật.

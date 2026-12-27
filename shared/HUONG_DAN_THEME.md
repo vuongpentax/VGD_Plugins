@@ -63,7 +63,7 @@ Mọi plugin có giao diện đều dùng bộ theme chung (`vgd-theme.css`, `vg
 | Plugin | File dialog | Key lưu theme |
 |---|---|---|
 | VGD Dim | `runtime/vgd_dim/dialog.html` | `vgd.dim.theme` |
-| VGD Claude Chat | `runtime/vgd_claude_chat/ui/index.html` | `vgd.claude_chat.theme` |
+| VGD AI Chat | `runtime/vgd_ai_chat/ui/index.html` | `vgd.claude_chat.theme` |
 | VGD Cabinet | `runtime/vgd_cabinet/VGD_Cabinet_UI.html` (nhúng bằng `ui_renderer.rb`) | `vgd_cabinet_theme` |
 | VGD Cabinet Draw | `runtime/vgd_cabinet_draw/dialog.html` | `vgd.cabinet_draw.theme` |
 | VGD Center | `vgd_center/dialog.html` | `vgd-center-theme` |
