@@ -39,14 +39,21 @@ module ClaudeChatRealLinksTest
       !FindWindowW(nil, wide('Claude xin phép')).null?
     end
 
-    def self.button(parent, words)
+    def self.words(parent = FindWindowW(nil, wide('Claude xin phép')), found = [])
+      button(parent, nil, found)
+      found
+    end
+
+    def self.button(parent, words, seen = [])
       child = FindWindowExW(parent, nil, nil, nil)
       until child.null?
         text = "\0" * 1024
         SendMessageW(child, 0x0D, 512, text)
-        return child if text.force_encoding('UTF-16LE').encode('UTF-8').delete("\0") == words
+        text = text.force_encoding('UTF-16LE').encode('UTF-8', invalid: :replace, undef: :replace).delete("\0")
+        seen << text
+        return child if text == words
 
-        found = button(child, words)
+        found = button(child, words, seen)
         return found if found
 
         child = FindWindowExW(parent, child, nil, nil)
@@ -98,6 +105,11 @@ module ClaudeChatRealLinksTest
       tools.call(name, args) { |result| got = result }
       yield if block_given?
       until_true { got } ? [got['content'].map { |part| part['text'] }.compact.join("\n"), got['isError'], got['content']] : ["không có trả lời: #{name}", true, []]
+    end
+
+    # Ô vừa mở có thể chưa đủ nút, nên bấm tới khi ô đóng
+    def press(words)
+      until_true { Box.open? } && until_true { Box.press(words) && until_true(2) { !Box.open? } } || puts("nút trong ô: #{Box.words}")
     end
 
     def max(order)
@@ -184,9 +196,9 @@ module ClaudeChatRealLinksTest
       cad_state(cad, home) if bad
       check 'AutoCAD: xem đúng bản vẽ, chữ Việt không lỗi, kèm hướng dẫn', !bad && said.include?('Mặt bằng.dwg') && said.include?('<huong_dan>'), said[0, 400]
       line = { 'viec' => 'vẽ thử', 'hinh' => [{ 'loai' => 'line', 'diem' => [[0, 0], [3000, 4000]], 'lop' => 'Tường' }] }
-      said, bad = call('cad_draw', line) { until_true { Box.open? } && Box.press('Không') }
+      said, bad = call('cad_draw', line) { press('Không') }
       check 'AutoCAD: bấm Không thì không vẽ', bad && said.include?('không cho phép'), said
-      said, bad = call('cad_draw', line) { until_true { !Box.open? } && until_true { Box.open? } && Box.press('Cho phép lần này') }
+      said, bad = call('cad_draw', line) { press('Cho phép lần này') }
       check 'AutoCAD: bấm cho phép thì vẽ', !bad && said.include?('Đã vẽ 1 hình'), said
       tools.call('cad_draw', line) { |_| nil }
       shown = until_true { Box.open? }

@@ -220,9 +220,11 @@ module ClaudeChatLinksTest
       stop
       mode('plan')
       send_text('coi thử')
-      before = notes(@max_log).size + notes(@cad_log).size
+      # Chỉ đếm việc được gọi, vì phiên cũ đóng xong có thể ghi thêm một dòng muộn
+      calls = -> { (notes(@max_log) + notes(@cad_log)).count { |n| n[0] == 'goi' } }
+      before = calls.call
       said = %w[max_draw cad_draw].map { |name| call(name, 'hinh' => []) }
-      after = notes(@max_log).size + notes(@cad_log).size
+      after = calls.call
       said.all? { |text, bad| bad && text.include?('Plan') } && after == before && call('max_scene_info')[1] == false
     end
 
