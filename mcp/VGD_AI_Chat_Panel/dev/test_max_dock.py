@@ -108,9 +108,19 @@ pump(lambda: store.settings().get('khung_thu') == 0)
 if APP.activeWindow() is None:
     # Màn hình ảo không có trình quản lý cửa sổ
     APP.setActiveWindow(window)
+check('thử: trả về undefined', js("void 0"), None)
+check('thử: gọi sketchup', js("sketchup.links(); 1"), 1)
+check('thử: gọi sketchup, undefined', js("sketchup.links()"), None)
+end = time.time() + 2
+pump(lambda: time.time() > end)
 box.view.setFocus()
 pump(lambda: not RT.enableAccelerators, 10)
 check('gõ trong khung thì tắt phím tắt của 3ds Max', RT.enableAccelerators, False)
+end = time.time() + 2
+pump(lambda: time.time() > end)
+check('thử: sau khi có con trỏ, chờ 2 giây', True)
+check('thử: trả số', js("1"), 1)
+check('thử: undefined', js("void 0"), None)
 TEXT = 'chào em, dựng giúp anh cái hộp\nGOI max_scene_info\nGOI max_build ' + json.dumps({'viec': 'dựng hộp', 'mon': [{'ten': 'Hộp', 'co': [10, 10, 10], 'o': [[0, 0, 0]]}]}, ensure_ascii=False)
 js("sketchup.pick_mode('default')")
 js("const i = document.querySelector('#text'); i.focus(); i.value = %s; i.dispatchEvent(new Event('input'))" % json.dumps(TEXT))
