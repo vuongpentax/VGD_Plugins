@@ -105,6 +105,7 @@ module VGD
 
         # Chỉ để lộ một phần cửa sổ, phần còn lại không hiện và không nhận chuột. nil: lộ lại hết. box tính từ góc cửa sổ
         def clip(window, box)
+          bare(window, !box.nil?)
           region = box ? call('CreateRectRgn', [INT] * 4, LONG, *box, library: 'gdi32') : 0
           return false if box && region.zero?
           return true unless call('SetWindowRgn', [LONG, LONG, INT], INT, window, region, 1).zero?
@@ -116,6 +117,7 @@ module VGD
 
         # Chỉ để lộ mấy hình bo góc [trái, trên, phải, dưới, bán kính], tính từ góc cửa sổ
         def cut(window, shapes)
+          bare(window, true)
           whole = nil
           shapes.each do |left, top, right, bottom, radius|
             # Windows bỏ một điểm ảnh cuối ở bên phải và bên dưới của hình bo góc
@@ -129,6 +131,14 @@ module VGD
 
           call('DeleteObject', [LONG], INT, whole, library: 'gdi32') unless whole.to_i.zero?
           false
+        end
+
+        # Windows 11 vẽ thanh tiêu đề và viền ở lớp riêng, cắt hình không tới, nên phải bảo thôi vẽ lớp đó (DWMWA_NCRENDERING_POLICY)
+        def bare(window, wanted)
+          call('DwmSetWindowAttribute', [LONG, INT, PTR, INT], INT, window, 2, [wanted ? 1 : 0].pack('l'), 4, library: 'dwmapi')
+        rescue StandardError
+          # Không có hàm này thì chỉ là còn thấy viền
+          nil
         end
 
         # Chỗ con trỏ chuột trên màn hình

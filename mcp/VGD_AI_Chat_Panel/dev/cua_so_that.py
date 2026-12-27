@@ -116,9 +116,13 @@ def bubble(window, area, name, pump=lambda: None):
     x, y = area[2] - 52, area[3] - 52
     settle(window, pump)
     check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))
-    check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', at(x - 26, y - 26) != window and at(x + 26, y + 26) != window and at(x - 100, y) != window)
+    outside = [(-26, -26), (26, -26), (-26, 26), (26, 26), (-100, 0)]
+    check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', all(at(x + a, y + b) != window for a, b in outside), [(a, b) for a, b in outside if at(x + a, y + b) == window])
     box = rect(window)
     check('bong bóng: thanh tiêu đề và viền bị giấu', at(box[0] + 60, box[1] + 10) != window and at(box[0] + 2, box[1] + 200) != window)
+    drawn = wintypes.BOOL(True)
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(P(window), 1, ctypes.byref(drawn), 4)
+    check('bong bóng: Windows không vẽ thanh tiêu đề và viền ở lớp riêng', not drawn.value)
     kg.picture(name + '_bung')
     click(x, y)
     check('bong bóng: bấm thì thu lại còn nút tròn', bool(wait(lambda: at(x, y) == window and at(x - 100, y - 120) != window, 10, pump)))
