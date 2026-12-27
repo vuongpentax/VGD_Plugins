@@ -1,0 +1,31 @@
+# VGD 3dsMax MCP
+
+Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Luật chung của các phần nối: `mcp/README.md`. File này chỉ ghi phần riêng.
+
+## Thông tin
+
+- Không phải plugin SketchUp: gói ApplicationPlugins của 3ds Max, mã Python + MAXScript.
+- Phiên bản: `VERSION` trong `runtime/Contents/vgd_max_mcp/__init__.py`; ghi lại ở `README.md`, và số không có hậu tố ở `AppVersion` của `PackageContents.xml`.
+- Tối thiểu: 3ds Max 2022, tức **Python 3.7** và PySide2. Không dùng cú pháp, thư viện mới hơn.
+- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_3dsMax_MCP` (`settings.json`, `sao_luu/`, `app_claude/`).
+
+## Cấu trúc
+
+- `runtime/Contents/menu.ms` (macroscript, menu từ bản 2025, nạp trước khi dựng menu), `khoi_dong.ms` (chạy Python, menu tới bản 2024).
+- `runtime/Contents/vgd_max_mcp/`: `main.py` (timer, nối các phần), `server.py` (HTTP, MCP), `link.py` (bật tắt, mức quyền, câu hỏi, phiên), `scene.py` (công cụ), `mcp_tools.py` (khai báo công cụ), `risk.py` (lọc MAXScript), `panel.py` (bảng, ô hỏi), `claude_code.py` (nối Claude Code, gói `.mcpb`), `bridge.js`, `huong_dan.md` (gửi cho Claude).
+- `installer/`: `mzp.run`, `cai_dat.ms`. Thêm thư mục con trong `runtime/` thì ghi thêm vào `cai_dat.ms`.
+
+## Kiểm thử
+
+Cần PySide6 (hoặc PySide2). Từ thư mục này: `python dev/test_risk.py`, `python dev/test_scene.py`, `python dev/test_link.py`. Dùng 3ds Max giả `dev/fake_max.py`; đạt không có nghĩa là chạy được trên 3ds Max thật.
+
+## Đóng gói
+
+`python mcp/VGD_3dsMax_MCP/dev/package.py` từ gốc repo. Gửi người dùng: bọc `.mzp` trong zip.
+
+## Quy tắc riêng
+
+- `pymxs` chỉ gọi từ luồng chính: mọi thứ chạy trong `main._tick`, không tạo luồng.
+- Tệp `.ms` có tiếng Việt phải lưu UTF-8 có BOM.
+- Thêm hàm MAXScript vào `READS` của `risk.py` chỉ khi biết chắc nó không sửa cảnh; thêm ca vào `dev/test_risk.py`.
+- Chữ từ Claude không bao giờ được tính là người dùng cho phép.
