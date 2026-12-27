@@ -6,6 +6,12 @@ require 'json'
 PLUGIN = File.expand_path('../../../plugins/VGD_AI_Chat', __dir__)
 require File.join(PLUGIN, 'dev', 'fake_sketchup.rb')
 
+class Numeric
+  def to_mm
+    self * 25.4
+  end
+end
+
 module VGD
   module AiChat
     # Bộ giả thay chương trình của hãng bằng kịch bản; ở đây chạy chương trình thật (claude_gia.py)

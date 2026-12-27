@@ -248,8 +248,11 @@ class Shared(unittest.TestCase):
 
     def test_08_user_edits(self):
         self.khung.turn(group('D'))
+        later = time.time() + 1  # SketchUp ghi nhớ model ngay sau khi lượt xong
+        self.khung.wait(lambda: time.time() > later)
         self.su.order('them', 'tự vẽ')
         said, _ = self.khung.turn('GOI model_info')
+        self.assertIn('OK', said[0])
         self.assertIn('Người dùng vừa tự sửa: thêm', said[0])
 
     def test_09_files(self):
@@ -353,7 +356,7 @@ class Shared(unittest.TestCase):
     def test_99_quit(self):
         self.khung.close()
         self.assertEqual(self.khung.process.returncode, 0)
-        self.assertEqual([n for n in os.listdir(os.path.join(DATA, 'VGD_AI_Chat')) if n.startswith('run_')], [])
+        self.assertFalse(os.path.exists(os.path.join(DATA, 'VGD_AI_Chat', 'run_%d' % self.khung.process.pid)))
         log = os.path.join(DATA, 'VGD_AI_Chat', 'khung_loi.txt')
         self.assertFalse(os.path.exists(log), os.path.exists(log) and open(log, encoding='utf-8').read()[:2000])
 

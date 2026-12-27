@@ -51,6 +51,8 @@ class PanelLink(Link):
     def look(self):
         """Không theo công tắc của đường nối ngoài: người dùng mở bong bóng là đang dùng. Ở đây chỉ ghi lại đang mở file nào."""
         self.look_at = time.time() + LOOK
+        if not self.server:  # đã tắt
+            return
         now = {'port': self.port, 'key': self.key, 'tep': self.tool_box.path().replace('\\', '/'), 'chua_luu': bool(scene.rt.getSaveRequired())}
         if now == self.shown:
             return
