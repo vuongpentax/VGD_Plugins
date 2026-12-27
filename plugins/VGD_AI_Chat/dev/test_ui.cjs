@@ -730,6 +730,16 @@ const check = (name, ok, detail) => {
   check('câu hỏi ghi rõ phần mềm và file', (await page.textContent('#q71 .where')) === 'Trong 3ds Max: phong <b>.max'); await shot('chung_1_hoi');
   await receive({ type: 'tray', able: true, side: 'bubble', folded: true, corner: 'br', bubble: true });
   check('thu gọn thì lời nhắn nói phần mềm nào chờ', (await page.textContent('#bubble-note')) === '3ds Max chờ cho phép', await page.textContent('#bubble-note'));
+  const beforeLow = page.viewportSize();
+  await page.setViewportSize({ width: 400, height: 506 });
+  await standards({ version: '1.3.0', news: ['1.3.0', 'Sửa món, file LayOut, hoàn tác, chụp ảnh: khung chat có công cụ mới thì bot dùng công cụ đó trước. Bản cũ hơn vẫn làm theo cách cũ.'] });
+  await receive({ type: 'tray', able: true, side: 'bubble', folded: false, corner: 'br', bubble: true });
+  await page.waitForTimeout(100);
+  const askSeen = await page.evaluate(() => { const log = document.getElementById('log').getBoundingClientRect(); return [...document.querySelectorAll('#q71 .where, #q71 button')].map(b => b.getBoundingClientRect()).every(b => b.height > 0 && b.top >= document.getElementById('programs').getBoundingClientRect().bottom && b.bottom <= log.bottom + 1); });
+  check('khung thấp, có tin quy chuẩn mới: bung ra là thấy ngay phần mềm nào hỏi và nút cho phép', askSeen && !(await page.isVisible('#fresh'))); await shot('chung_3_khung_thap');
+  await page.click('#q71 button:last-child');
+  check('trả lời xong thì tin quy chuẩn hiện lại', await page.isVisible('#fresh')); await page.click('#fresh-close');
+  await page.setViewportSize(beforeLow);
   await receive({ type: 'tray', able: true, side: 'free', folded: false, corner: 'br', bubble: true });
   await receive({ type: 'running', value: false });
   await receive({ ...empty, old: [], app: 'chung', log: [] });
