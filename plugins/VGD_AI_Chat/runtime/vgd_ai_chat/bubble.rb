@@ -11,6 +11,7 @@ module VGD
       GAP = 10
       CORNER = 16
       TALL = 620
+      SHORT = 420
       NOTE = [196, 38].freeze
       # Chừa mép vùng vẽ khi bung khung ra
       MARGIN = 8
@@ -132,7 +133,10 @@ module VGD
       def bubble_size(area)
         wide = area[2] - area[0]
         width = [[scaled(saved['width'] || Dock::WIDTH), (wide * Dock::MAX_PART).round].min, scaled(Dock::MIN_WIDTH)].max
-        [width, [pixels(TALL + GAP + ROUND), area[3] - area[1] - 2 * scaled(MARGIN)].min]
+        # Khung cao vừa chỗ trống tính từ bong bóng, để lúc bung ra bong bóng khỏi phải dời
+        room = area[3] - area[1] - scaled(MARGIN)
+        height = [pixels(TALL + GAP + ROUND), room - scaled((saved['spot'] || SPOT)['y'])].min
+        [width, [[height, pixels(SHORT + GAP + ROUND)].max, room - scaled(MARGIN)].min]
       end
 
       # Thu gọn thì bong bóng đứng đúng chỗ đã nhớ. Đang bung mà không đủ chỗ thì dời cả khung vào trong vùng vẽ

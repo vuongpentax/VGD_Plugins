@@ -321,6 +321,13 @@ module AiChatDockTest
     check 'bong bóng: màn hình 150% thì to theo tỉ lệ', round[2] - round[0] == 84 && big[2] - big[0] == 600, [round, big]
     Fake.dpi = 96
     @dock.fold(false, 1.0)
+    Fake.boxes[VIEW] = [150, 220, 1400, 810]
+    tick(3)
+    opened = round
+    @dock.fold(true, 1.0)
+    tick(2)
+    check 'bong bóng: vùng vẽ hơi thấp thì khung thấp lại, bong bóng không nhảy khi thu, bung', opened == round && round[3] == 786 && panel[3] - panel[1] == 558, [opened, round, panel]
+    @dock.fold(false, 1.0)
     Fake.boxes[VIEW] = [150, 220, 700, 600]
     tick(3)
     check 'bong bóng: vùng vẽ thấp thì khung thấp theo tới cỡ nhỏ nhất, vẫn bám đáy', round[3] == 592 && big[2] - big[0] == 330 && panel[3] - panel[1] == 400, [panel, round, big]
