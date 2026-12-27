@@ -154,15 +154,9 @@ module ClaudeChatRealLinksTest
 
     # In khi hỏng, để biết kẹt ở phần nối, ở cửa sổ đóng vai AutoCAD hay ở khung chat
     def cad_state(cad, home)
-      puts "phiên #{cad.instance_variable_get(:@pid).inspect}, còn chạy #{cad.send(:alive?)}, việc số #{cad.instance_variable_get(:@last)}, việc chờ #{@chat.instance_variable_get(:@links).instance_variable_get(:@jobs).map(&:id)}"
+      puts "còn chạy #{cad.send(:alive?)}, việc số #{cad.instance_variable_get(:@last)}, việc chờ #{@chat.instance_variable_get(:@links).instance_variable_get(:@jobs).map(&:id)}"
       Dir[File.join(C::Store.run_dir, 'cad_*.txt')].each { |file| puts "#{File.basename(file)} #{File.size(file)}: #{File.read(file, encoding: 'UTF-8')[-600..-1]}" }
       puts "việc: #{Dir[File.join(home, 'viec', '*')].map { |file| [File.basename(file), File.size(file)] }}", `tasklist /V /FO CSV | findstr /I "cad_gia VGD_Auto python"`.dup.force_encoding('BINARY').inspect
-      cdb = Dir['C:/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe'].first
-      puts "cdb #{cdb.inspect}"
-      %w[VGD_AutoCAD_MCP.exe cad_gia.exe].each do |name|
-        said, = Open3.capture2e(cdb, '-pv', '-pn', name, '-c', '.loadby sos clr; ~*e !clrstack; ~*k 25; qd') if cdb
-        puts "== #{name}", said.to_s.dup.force_encoding('BINARY').gsub(/[^\x20-\x7e\n]/n, '?').lines.reject { |l| l =~ /ModLoad|WARNING|\A\s*\z/ }.first(330).join
-      end
     end
 
     def cad_part
@@ -180,8 +174,9 @@ module ClaudeChatRealLinksTest
       drawing = Process.spawn(fake, PYTHON_PATH, source, 'cua-so')
       sleep 4
       cad = @chat.instance_variable_get(:@links).instance_variable_get(:@all)[1]
-      whole = cad.command
-      cad.define_singleton_method(:command) { whole + ['--chuong-trinh=cad_gia'] }
+      cad.define_singleton_method(:launch) do |file|
+        C::RealProcess.new(%(cmd.exe /d /s /c ""#{program.tr('/', '\\')}" mcp --chuong-trinh=cad_gia > "#{file.tr('/', '\\')}" 2> nul"), C::Store.run_dir, true)
+      end
       dialog.callbacks['link_on'].call(nil, 'cad', true)
       send_text('vẽ trong AutoCAD')
       check 'AutoCAD: có công cụ ngay tin đầu', tools.list.map { |t| t['name'] }.count { |n| n.start_with?('cad_') } >= 8, C::WinProcess.prompts.last

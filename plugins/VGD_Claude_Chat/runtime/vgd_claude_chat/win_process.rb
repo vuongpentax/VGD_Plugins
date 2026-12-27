@@ -21,13 +21,20 @@ module VGD
 
       attr_reader :pid, :exit_code
 
-      def initialize(command, folder)
+      # talk: giữ đầu vào để ghi dần bằng write, tới close_input
+      def initialize(command, folder, talk = false)
         startup = [104].pack('L').ljust(104, "\0")
+        from = open_input(startup) if talk
         info = "\0".b * 24
         create = self.class.kernel('CreateProcessW', [PTR, PTR, PTR, PTR, INT, INT, PTR, PTR, PTR, PTR])
-        ok = create.call(nil, self.class.wide(command), nil, nil, 0, CREATE_NO_WINDOW, nil,
+        ok = create.call(nil, self.class.wide(command), nil, nil, talk ? 1 : 0, CREATE_NO_WINDOW, nil,
                          self.class.wide(folder.tr('/', '\\')), startup, info)
-        raise "Không chạy được chương trình (mã #{Fiddle.win32_last_error})" if ok.zero?
+        failed = Fiddle.win32_last_error if ok.zero?
+        shut(from) if from
+        if failed
+          close_input
+          raise "Không chạy được chương trình (mã #{failed})"
+        end
 
         @handle, thread, @pid = info.unpack('QQL')
         self.class.kernel('CloseHandle', [PTR]).call(thread)
@@ -45,6 +52,18 @@ module VGD
         false
       end
 
+      def write(text)
+        raise Errno::EPIPE unless @input
+
+        ok = self.class.kernel('WriteFile', [PTR, PTR, INT, PTR, PTR]).call(@input, text.b, text.bytesize, "\0".b * 4, nil)
+        raise Errno::EPIPE if ok.zero?
+      end
+
+      def close_input
+        shut(@input) if @input
+        @input = nil
+      end
+
       # Dừng cả chương trình con
       def stop
         return unless running?
@@ -54,8 +73,31 @@ module VGD
       end
 
       def close
-        self.class.kernel('CloseHandle', [PTR]).call(@handle) if @handle
+        close_input
+        shut(@handle) if @handle
         @handle = nil
+      end
+
+      private
+
+      # Không dùng IO.pipe: ống của Ruby trên Windows là loại chồng lệnh, chương trình .NET đọc vài tin rồi đứng chờ mãi
+      def open_input(startup)
+        ends = "\0".b * 16
+        # SECURITY_ATTRIBUTES: chương trình con được thừa hưởng. Ống chứa 1 MB để ghi khỏi phải chờ
+        inherit = [24, 0, 0, 0, 1, 0].pack('LLLLLL')
+        place = Fiddle::Pointer[ends]
+        raise "Không mở được ống (mã #{Fiddle.win32_last_error})" if self.class.kernel('CreatePipe', [PTR, PTR, PTR, INT]).call(place, place + 8, inherit, 1 << 20).zero?
+
+        from, @input = place[0, 16].unpack('QQ')
+        # Đầu ghi chỉ mình giữ, để đóng là chương trình con biết hết
+        self.class.kernel('SetHandleInformation', [PTR, INT, INT]).call(@input, 1, 0)
+        startup[60, 4] = [0x100].pack('L')
+        startup[80, 8] = [from].pack('Q')
+        from
+      end
+
+      def shut(handle)
+        self.class.kernel('CloseHandle', [PTR]).call(handle)
       end
     end
   end

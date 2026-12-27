@@ -123,6 +123,35 @@ module VGD
       end
     end
 
+    # Lớp thật, vì WinProcess dưới đây bị thay. Ngoài Windows thì làm bằng ống của Ruby
+    if Gem.win_platform?
+      eval(File.read(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'win_process.rb'), encoding: 'UTF-8').sub('class WinProcess', 'class RealProcess'), TOPLEVEL_BINDING) # rubocop:disable Security/Eval
+    else
+      class RealProcess
+        def initialize(command, folder, _talk = false)
+          from, @input = IO.pipe
+          @pid = Process.spawn(command, in: from, chdir: folder)
+          from.close
+        end
+
+        def write(text)
+          @input.write(text)
+          @input.flush
+        end
+
+        def running?
+          Process.wait(@pid, Process::WNOHANG).nil?
+        rescue Errno::ECHILD
+          false
+        end
+
+        def close
+          @input.close
+          Process.detach(@pid)
+        end
+      end
+    end
+
     # Thay chương trình của hãng: mỗi lượt lấy một kịch bản là các dòng sự kiện, :wait là còn đang chạy
     class WinProcess
       class << self

@@ -164,8 +164,8 @@ module VGD
 
         # Hướng dẫn chỉ gửi một lần mỗi phiên, nên cuộc trò chuyện mới thì mở phiên mới
         def start(job, method, params, session)
-          close if @pid && (session != @session || !alive?)
-          open(session) unless @pid
+          close if @process && (session != @session || !alive?)
+          open(session) unless @process
           @last += 1
           job.id = @last
           say('id' => job.id, 'method' => method, 'params' => params)
@@ -179,26 +179,23 @@ module VGD
         end
 
         def drop(job)
-          say('method' => 'notifications/cancelled', 'params' => { 'requestId' => job.id }) if @pid && job.id
+          say('method' => 'notifications/cancelled', 'params' => { 'requestId' => job.id }) if @process && job.id
         rescue SystemCallError, IOError
           nil
         end
 
         # Đóng stdin là chương trình tự thoát, kể cả lúc đang hiện ô hỏi
         def close
-          return unless @pid
+          return unless @process
 
-          @in.close
+          @process.close
           @out.close
-          Process.detach(@pid)
-          @pid = nil
-        rescue SystemCallError, IOError
-          @pid = nil
+          @process = nil
         end
 
         # Bài test đặt chương trình khác
-        def command
-          [program.tr('/', '\\'), 'mcp']
+        def launch(file)
+          WinProcess.new(%(cmd.exe /d /s /c ""#{program.tr('/', '\\')}" mcp > "#{file.tr('/', '\\')}" 2> nul"), Store.run_dir, true)
         end
 
         private
@@ -216,10 +213,7 @@ module VGD
           @runs = @runs.to_i + 1
           file = File.join(Store.run_dir, "cad_#{@runs}.txt")
           File.binwrite(file, '')
-          from, @in = IO.pipe
-          @in.binmode
-          @pid = Process.spawn(*command, in: from, out: [file, 'ab'], err: File::NULL)
-          from.close
+          @process = launch(file)
           @out = File.open(file, 'rb')
           @rest = ''.b
           @answers = {}
@@ -230,8 +224,7 @@ module VGD
         end
 
         def say(message)
-          @in.write("#{JSON.generate({ 'jsonrpc' => '2.0' }.merge(message))}\n".b)
-          @in.flush
+          @process.write("#{JSON.generate({ 'jsonrpc' => '2.0' }.merge(message))}\n")
         end
 
         def read
@@ -245,9 +238,7 @@ module VGD
         end
 
         def alive?
-          Process.wait(@pid, Process::WNOHANG).nil?
-        rescue SystemCallError
-          false
+          @process.running?
         end
       end
 
@@ -354,7 +345,7 @@ module VGD
         link.start(job, method, params, @session.to_s)
         @timer ||= UI.start_timer(TICK, true) { tick }
         hear(job)
-      rescue SystemCallError, IOError => e
+      rescue SystemCallError, IOError, RuntimeError => e
         @jobs.delete(job)
         done.call(refused("Không mở được phần nối #{link.label}: #{e.message}"))
       end

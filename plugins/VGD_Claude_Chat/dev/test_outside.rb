@@ -755,8 +755,6 @@ module ClaudeChatOutsideTest
       script = File.join(ENV['LOCALAPPDATA'], 'nhan.rb').tr('/', '\\')
       out = File.join(ENV['LOCALAPPDATA'], 'nhan.txt')
       File.write(script, "File.write(#{out.inspect}, ARGV.last)")
-      # Lớp thật đã bị bản giả thay trong test này, nên nạp lại dưới tên khác
-      eval(File.read(File.join(__dir__, '..', 'runtime', 'vgd_claude_chat', 'win_process.rb'), encoding: 'UTF-8').sub('class WinProcess', 'class RealProcess'), TOPLEVEL_BINDING) # rubocop:disable Security/Eval
       process = C::RealProcess.new(%(cmd.exe /d /s /c ""#{RbConfig.ruby.tr('/', '\\')}" "#{script}" #{args} > nul 2>&1"), ENV['LOCALAPPDATA'])
       Timeout.timeout(20) { sleep(0.05) while process.running? }
       JSON.parse(File.read(out)) == { 'type' => 'http', 'url' => outside.url, 'headers' => { 'Authorization' => "Bearer #{settings['key']}" }, 'timeout' => C::Outside::PATIENCE }

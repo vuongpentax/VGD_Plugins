@@ -166,7 +166,10 @@ module ClaudeChatLinksTest
       @cad_log = File.join(ENV['LOCALAPPDATA'], 'cad.log')
       File.write(File.join(folder('VGD_AutoCAD_MCP'), 'VGD_AutoCAD_MCP.exe'), '')
       log = @cad_log
-      links.instance_variable_get(:@all)[1].define_singleton_method(:command) { [RbConfig.ruby, FAKE, 'cad', log] }
+      links.instance_variable_get(:@all)[1].define_singleton_method(:launch) do |file|
+        run = %("#{RbConfig.ruby}" "#{FAKE}" cad "#{log}" > "#{file}")
+        C::RealProcess.new(Gem.win_platform? ? %(cmd.exe /d /s /c "#{run.tr('/', '\\')}") : run, C::Store.run_dir, true)
+      end
       dialog.callbacks['link_on'].call(nil, 'cad', true)
       send_text('vẽ cả hai bên')
       check 'tin đầu tiên sau khi bật là có công cụ của cả hai, tên không trùng nhau', (names & %w[max_scene_info max_draw cad_info cad_draw]).size == 4 && names.uniq == names, names
