@@ -157,6 +157,12 @@ module ClaudeChatRealLinksTest
       puts "phiên #{cad.instance_variable_get(:@pid).inspect}, còn chạy #{cad.send(:alive?)}, việc số #{cad.instance_variable_get(:@last)}, việc chờ #{@chat.instance_variable_get(:@links).instance_variable_get(:@jobs).map(&:id)}"
       Dir[File.join(C::Store.run_dir, 'cad_*.txt')].each { |file| puts "#{File.basename(file)} #{File.size(file)}: #{File.read(file, encoding: 'UTF-8')[-600..-1]}" }
       puts "việc: #{Dir[File.join(home, 'viec', '*')].map { |file| [File.basename(file), File.size(file)] }}", `tasklist /V /FO CSV | findstr /I "cad_gia VGD_Auto python"`.dup.force_encoding('BINARY').inspect
+      cdb = Dir['C:/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe'].first
+      puts "cdb #{cdb.inspect}"
+      %w[VGD_AutoCAD_MCP.exe cad_gia.exe].each do |name|
+        said, = Open3.capture2e(cdb, '-pv', '-pn', name, '-c', '.loadby sos clr; ~*e !clrstack; ~*k 25; qd') if cdb
+        puts "== #{name}", said.to_s.dup.force_encoding('BINARY').gsub(/[^\x20-\x7e\n]/n, '?').lines.reject { |l| l =~ /ModLoad|WARNING|\A\s*\z/ }.first(330).join
+      end
     end
 
     def cad_part
