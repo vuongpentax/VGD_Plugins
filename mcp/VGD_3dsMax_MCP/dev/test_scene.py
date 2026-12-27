@@ -1,0 +1,155 @@
+"""Các công cụ dựng, sửa, xem cảnh, với 3ds Max giả. Chạy: python dev/test_scene.py"""
+import base64
+import os
+import tempfile
+import unittest
+
+import fake_max
+
+RT = fake_max.install()
+from vgd_max_mcp import risk, scene  # noqa: E402
+from vgd_max_mcp.qt import QtGui  # noqa: E402
+
+APP = QtGui.QGuiApplication([])
+
+
+def said(result):
+    return result['content'][0]['text']
+
+
+class Tools(unittest.TestCase):
+    def setUp(self):
+        RT.__init__()
+        self.tools = scene.Tools()
+
+    def do(self, name, **args):
+        plan = self.tools.plan(name, args)
+        self.assertIsNone(plan.problem, plan.problem)
+        return said(plan.run())
+
+    def bad(self, name, **args):
+        return self.tools.plan(name, args).problem or self.fail('phải báo sai')
+
+    def test_build_uses_mm_and_low_corner(self):
+        out = self.do('build', viec='tủ', mon=[{'ten': 'Hông', 'co': [18, 600, 2200], 'o': [0, 0, 100], 'lop': 'Tủ', 'vat_lieu': 'gỗ óc chó'}])
+        box = RT.nodes[0]
+        self.assertAlmostEqual(18 / 25.4, box.size[0])
+        self.assertAlmostEqual(9 / 25.4, box.pos.x)
+        self.assertAlmostEqual(100 / 25.4, box.pos.z)
+        self.assertEqual(('Hông', 'Tủ', 'Gỗ óc chó'), (box.name, box.layer.name, box.material.name))
+        self.assertIn('cỡ 18 x 600 x 2200 | góc nhỏ nhất (0, 0, 100)', out)
+        self.assertIn('Đã tạo lớp Tủ.', out)
+
+    def test_units_follow_scene(self):
+        for kind, scale, one in [('#Millimeters', 1.0, 1.0), ('#centimeters', 1.0, 0.1), ('#meters', 1.0, 0.001), ('#inches', 2.0, 1 / 50.8)]:
+            RT.units.SystemType, RT.units.SystemScale = kind, scale
+            self.assertAlmostEqual(one, scene.Tools.unit())
+
+    def test_many_places_are_instances_in_group(self):
+        out = self.do('build', viec='đợt', nhom='Kệ', mon=[{'ten': 'Đợt', 'co': [800, 300, 18], 'o': [[0, 0, 0], [0, 0, 400]]}])
+        self.assertEqual(['Đợt_001', 'Đợt_002', 'Kệ'], [n.name for n in RT.nodes])
+        self.assertIn('Gom vào nhóm Kệ', out)
+        self.assertEqual(1, len(RT.theHold.undo))
+
+    def test_wrong_input_touches_nothing(self):
+        for mon in ['x', [], [{'ten': 'A', 'co': [1, 2], 'o': [0, 0, 0]}], [{'ten': 'A', 'co': [1, 2, 0], 'o': [0, 0, 0]}], [{'co': [1, 2, 3], 'o': [0, 0, 0]}],
+                    [{'ten': 'A', 'co': [1, 2, float('nan')], 'o': [0, 0, 0]}], [{'ten': 'A', 'co': [1, 2, 3], 'o': []}],
+                    [{'ten': 'A', 'co': [1, 2, 3], 'o': [[0, 0, 0]] * 301}]]:
+            self.assertIn('Chưa làm gì', self.bad('build', viec='x', mon=mon))
+        self.assertEqual([], RT.nodes)
+
+    def test_modify(self):
+        self.do('build', viec='x', mon=[{'ten': 'A', 'co': [1000, 500, 100], 'o': [0, 0, 0]}])
+        box = RT.nodes[0]
+        self.do('modify', viec=[{'lam': 'dich', 'id': [box.handle], 'dich': [100, 0, 0]}, {'lam': 'xoay', 'id': [box.handle], 'goc': 90}])
+        self.assertIn('cỡ 500 x 1000 x 100 | góc nhỏ nhất (350, -250, 0)', self.do('scene_info'))
+        self.do('modify', viec=[{'lam': 'xoay', 'id': [box.handle], 'goc': 90, 'quanh': [0, 0, 0]}])
+        self.assertAlmostEqual(-250 / 25.4, box.pos.x)
+        self.assertAlmostEqual(600 / 25.4, box.pos.y)
+        self.do('modify', viec=[{'lam': 'nhan_ban', 'id': [box.handle], 'dich': [0, 0, 200], 'so': 2}, {'lam': 'gan', 'id': [box.handle], 'ten': 'B'}])
+        self.assertEqual(3, len(RT.nodes))
+        self.assertAlmostEqual(400 / 25.4, RT.nodes[2].pos.z)
+        self.assertIn('Không có món id', self.bad('modify', viec=[{'lam': 'xoa', 'id': [999]}]).replace('không có món', 'Không có món'))
+
+    def test_failed_step_puts_scene_back(self):
+        self.do('build', viec='x', mon=[{'ten': 'A', 'co': [10, 10, 10], 'o': [0, 0, 0]}])
+        number = RT.nodes[0].handle
+        plan = self.tools.plan('modify', {'viec': [{'lam': 'xoa', 'id': [number]}, {'lam': 'an', 'id': [number]}]})
+        with self.assertRaisesRegex(RuntimeError, 'huỷ cả lần sửa'):
+            plan.run()
+        self.assertEqual(1, len(RT.nodes))
+
+    def test_group_parts_go_with_head(self):
+        self.do('build', viec='x', nhom='G', mon=[{'ten': 'A', 'co': [10, 10, 10], 'o': [[0, 0, 0], [50, 0, 0]]}])
+        head = RT.nodes[-1].handle
+        self.do('modify', viec=[{'lam': 'an', 'id': [head]}])
+        self.assertTrue(all(n.isHidden for n in RT.nodes))
+        self.do('modify', viec=[{'lam': 'xoa', 'id': [head]}])
+        self.assertEqual([], RT.nodes)
+
+    def test_script_kinds(self):
+        self.assertEqual([], self.tools.plan('run_maxscript', {'code': 'objects.count'}).kinds)
+        self.assertEqual([risk.DRAW], self.tools.plan('run_maxscript', {'code': 'sphere radius:10'}).kinds)
+        self.assertIn('Khai đường dẫn', self.bad('run_maxscript', code='saveMaxFile "D:/a.max"'))
+        self.assertIn('Bỏ undo', self.bad('run_maxscript', code='undo on (box())'))
+        self.assertIn('VGD', self.bad('run_maxscript', code='x = "VGD_3dsMax_MCP"'))
+        with tempfile.NamedTemporaryFile(suffix='.max') as old:
+            plan = self.tools.plan('run_maxscript', {'code': 'saveMaxFile "%s"' % old.name.replace('\\', '/'), 'ghi_de': [old.name.replace('\\', '/')]})
+            self.assertEqual([risk.SAVE, risk.OVERWRITE], plan.kinds)
+            self.assertEqual([old.name.replace('\\', '/')], plan.files)
+
+    def test_script_runs_in_one_undo_and_cancels_on_error(self):
+        RT.on_execute = lambda code: RT.Box(1, 1, 1, RT.Point3(0, 0, 0)).name
+        self.assertEqual('Kết quả: Box001', self.do('run_maxscript', code='box()'))
+        self.assertEqual(1, len(RT.theHold.undo))
+
+        def broken(_code):
+            RT.Box(1, 1, 1, RT.Point3(0, 0, 0))
+            raise RuntimeError('MAXScript exception raised.\n-- Unknown property')
+        RT.on_execute = broken
+        with self.assertRaisesRegex(RuntimeError, 'Unknown property'):
+            self.tools.plan('run_maxscript', {'code': 'box()'}).run()
+        self.assertEqual(1, len(RT.nodes))
+
+    def test_undo_only_own_last_change(self):
+        self.assertIn('Chưa có lần sửa', self.bad('undo_last'))
+        self.do('build', viec='x', mon=[{'ten': 'A', 'co': [10, 10, 10], 'o': [0, 0, 0]}])
+        waiting = self.tools.plan('undo_last', {})
+        RT.nodes[0].name = 'người dùng đổi'
+        self.assertIn('thao tác khác', self.bad('undo_last'))
+        self.assertRaises(scene.Bad, waiting.run)
+        self.do('modify', viec=[{'lam': 'xoa', 'id': [RT.nodes[0].handle]}])
+        self.assertIn('Đã lùi', self.do('undo_last'))
+        self.assertEqual(['người dùng đổi'], [n.name for n in RT.nodes])
+
+    def test_info_pages_and_filters(self):
+        self.do('build', viec='x', mon=[{'ten': 'Ván', 'co': [10, 10, 10], 'o': [[i * 20, 0, 0] for i in range(50)], 'lop': 'Tủ'}, {'ten': 'Khác', 'co': [1, 1, 1], 'o': [0, 0, 0]}])
+        out = self.do('scene_info')
+        self.assertIn('Món 1 tới 40 trong 51', out)
+        self.assertIn('Lớp: Tủ (50), 0 (1)', out)
+        self.assertIn('1 mm = 0.03937007874 đơn vị', out)
+        self.assertIn('Món 41 tới 51', self.do('scene_info', bat_dau=40))
+        self.assertIn('trong 1 món khớp', self.do('scene_info', ten='khác'))
+        self.assertIn('trong 50 món khớp', self.do('scene_info', lop='tủ', loai='box'))
+
+    def test_backup_is_a_copy(self):
+        os.environ['LOCALAPPDATA'] = tempfile.mkdtemp()
+        self.assertEqual('', self.tools.backup())
+        self.do('build', viec='x', mon=[{'ten': 'A', 'co': [10, 10, 10], 'o': [0, 0, 0]}])
+        RT.maxFilePath, RT.maxFileName = 'D:\\Dự án\\', 'Bếp: 1.max'
+        self.assertIn('Đã sao lưu', self.tools.backup())
+        path, clear, new, quiet = RT.saved[0]
+        self.assertEqual((False, False, True), (clear, new, quiet))
+        self.assertTrue(os.path.isfile(path))
+
+    def test_screenshot_gives_view_back(self):
+        plan = self.tools.plan('screenshot', {'goc': 'tren', 'rong': 400})
+        found = plan.run()['content'][0]
+        image = QtGui.QImage.fromData(base64.b64decode(found['data']))
+        self.assertEqual((400, 200), (image.width(), image.height()))
+        self.assertEqual(['#view_top', '#view_persp_user', 'tm cũ'], RT.view_log)
+        self.assertIn('Không có camera', self.bad('screenshot', camera='x'))
+
+
+if __name__ == '__main__':
+    unittest.main()

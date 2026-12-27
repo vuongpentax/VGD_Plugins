@@ -7,7 +7,7 @@ doc_khi: Megasu khong co lenh cho viec can lam; can chuan bi dau vao hoac don, k
 file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 07_Ho_so_do_go.md, SketchUp/SketchUp_Cap_nhat.md, Megasu/Megasu_Cong_cu.md]
 ---
 
-# SketchUp 2027: công cụ và cách dùng (cập nhật 24/12/2026)
+# SketchUp 2027: công cụ và cách dùng (cập nhật 25/12/2026)
 
 1. **Khi nào dùng file ni:** anh dặn "Ưu tiên Megasu". Lệnh SketchUp chỉ dùng khi:
    1. Megasu không có lệnh cho việc đó (bảng tra 36 việc ở `02_Cach_ve.md` mục 2).
@@ -145,7 +145,7 @@ Bật thanh công cụ: View > Toolbars (tab Toolbars bật tắt, tab Options c
 ### C8. Solid Tools [TL]
 1. **Outer Shell, Intersect, Union, Subtract, Trim, Split.**
 2. Điều kiện: group, component kín (Entity Info ghi Solid; từ 2025 hiện tổng thể tích khi mọi vật chọn đều kín).
-3. Từ 2027 kết quả là Procedural Component (sửa được), hỗ trợ Solid Collections. Megasu có Boolean, Intersect nhưng cách dùng chưa rõ, nên khi cần chắc chắn dùng Solid Tools [SL].
+3. Từ 2027 kết quả là Procedural Component (sửa được), hỗ trợ Solid Collections. Megasu có đủ Boolean (Union, Subtract, Trim, Intersect, Split Solids; `Megasu/Megasu_Cong_cu.md` C6) nên dùng trước theo luật ưu tiên Megasu, nhưng chưa chạy thử: ra sai, hoặc cần kết quả sửa lại được kiểu Procedural, thì dùng Solid Tools [SL].
 
 ### C9. Sandbox [TL]
 From Contours, From Scratch, Smoove, Stamp, Drape, Add Detail, Flip Edge. Có thể phải bật ở Window > Extension Manager [SL].

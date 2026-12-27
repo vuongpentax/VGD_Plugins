@@ -6,7 +6,7 @@ doc_khi: can ma lenh de goi bang Ruby; can biet mot lenh nam o tab nao, can chon
 file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat.md, 03_Bai_hoc.md]
 ---
 
-# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 24/12/2026)
+# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 26/12/2026)
 
 1. **File ni để làm chi:** tra **mã lệnh** (để gọi `Megasu::Commands.run(:ma_lenh)`), **tab** chứa nút, **cần chọn gì trước**, **kiểu nút** và công dụng của đủ 637 lệnh Megasu.
 2. **Nguồn [BL]:** bảng lệnh `Megasu::Commands::ENTRIES` của Megasu đang cài trên máy anh (SketchUp 2027), luồng MCP liệt kê ngày 21/12/2026. Tên tiếng Việt và công dụng là chữ hiện trên máy.
@@ -16,7 +16,7 @@ file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat
 6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
 7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu.md` (như D15 Chữ nét đơn), không ghi vào file ni.
 
-## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.8.7, 21/12 tới 23/12/2026)
+## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.9.5, 21/12 tới 25/12/2026)
 
 Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay, đổi tên một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
 
@@ -29,13 +29,24 @@ Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. M
 | Match Axes | `copy_axes`, `paste_axes` | 1.7.4 | chưa xác minh |
 | Match Origin | `copy_origin`, `paste_origin` | 1.7.4 | chưa xác minh |
 | Live Measure | gộp `quick_measure`; mã `live_measure` giữ nguyên hay đổi: chưa xác minh | 1.7.5 | `live_measure` (bảng cũ) |
-| Upload | lệnh mới (đưa model lên mạng; MCP không tự bấm) | 1.7.7 | chưa xác minh |
+| Share Temporary Link (cũ: Upload) | lệnh mới ở 1.7.7 tên Upload, đổi tên ở 1.9.5. Đưa model lên mạng: MCP KHÔNG tự bấm, không tự gọi bằng Ruby, chỉ khi anh bảo, dù nút mang tên nào | 1.7.7, 1.9.5 | chưa xác minh |
 | Quick Purge | đổi tên từ Model Purge, mã cũ `model_purge` | 1.7.7 | chưa xác minh |
 | Guide Line | đổi tên từ 2 Point Guide, mã cũ `guide_2_point` | 1.8.0 | chưa xác minh |
 | Guide Rectangle | lệnh mới | 1.8.0 | chưa xác minh |
 | Guide Box | lệnh mới | 1.8.0 | chưa xác minh |
 | Optimize Model | đổi tên từ Reduce Model, mã cũ `reduce_model` | 1.8.6 | chưa xác minh |
 | Retopology | lệnh mới | 1.8.6 | chưa xác minh |
+| Along Longest Edges | đổi tên từ Align Texture, mã cũ `align_texture` | 1.8.8 | chưa xác minh |
+| Unwrap | lệnh mới | 1.8.8 | chưa xác minh |
+| Camera Mapping | lệnh mới | 1.8.8 | chưa xác minh |
+| Follow Mapping | lệnh mới | 1.8.8 | chưa xác minh |
+| Round Corner | đổi tên từ Round Edges, mã cũ `round_edges` | 1.9.1 | chưa xác minh |
+| Fill Gap | lệnh mới, gộp `create_boundary_face` | 1.9.2 | chưa xác minh |
+| Cross Point | đổi tên từ Intersection Point, mã cũ `intersection_point` | 1.9.5 | chưa xác minh |
+| Copy Viewport to Clipboard | đổi tên từ Screenshot, mã cũ `screenshot` | 1.9.5 | chưa xác minh |
+| Copy Selection to Clipboard | lệnh mới | 1.9.5 | chưa xác minh |
+| Cloth Gravity | lệnh mới; khác `gravity`, `geometry_gravity` (thả vật, thả hình xuống mặt) | 1.9.5 | chưa xác minh |
+| Heal Faces, Heal Holes, Heal Corners | ba lệnh mới | 1.9.5 | chưa xác minh |
 
 Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay" hay "đã đổi tên". Lệnh đổi tên có thể vẫn giữ mã cũ (Megasu đổi nhãn nút, chưa chắc đổi mã): thử mã cũ trước, lỗi thì liệt kê lại bảng lệnh.
 
@@ -95,7 +106,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 31 | `send_selected_to_layout` | Gửi vùng chọn sang LayOut | any |  | Chỉ gửi vật đang chọn sang LayOut để tạo tài liệu mới, không cần lưu model. | có trong Công cụ |
 | 32 | `sk_print` | In |  |  | In model như đang hiện trong khung nhìn. | lệnh gốc SketchUp; có trong Công cụ |
 | 33 | `set_print_scale` | Đặt tỉ lệ in |  |  | Hỏi tỉ lệ như 1:50, khổ giấy và hướng giấy, rồi thu phóng góc nhìn chiếu song song để in đúng tỉ lệ đó. |  |
-| 34 | `screenshot` | Chụp khung nhìn |  |  | Chụp góc nhìn hiện tại vào bảng tạm. | có trong Công cụ |
+| 34 | `screenshot` | Chụp khung nhìn |  |  | Chụp góc nhìn hiện tại vào bảng tạm. | có trong Công cụ; đã đổi tên thành Copy Viewport to Clipboard (1.9.5) |
 | 35 | `copy_file_to_clipboard` | Chép tệp vào bảng tạm |  |  | Chép tệp model vào bảng tạm để dán vào khung chat hay thư mục, kể cả thay đổi chưa lưu. |  |
 | 36 | `sk_trimble_predesign` | Trimble PreDesign |  |  | Mở PreDesign để nghiên cứu nắng, gió và khí hậu tại vị trí model. | lệnh gốc SketchUp; có trong Công cụ |
 | 37 | `sk_trimble_connect` | Trimble Connect |  |  | Mở Trimble Connect để quản lý tệp dự án. | lệnh gốc SketchUp; có trong Công cụ |
@@ -494,7 +505,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 39 | `split_by_material` | Tách theo vật liệu |  |  | Tách group được bấm, hay mọi group đã chọn cùng lúc, thành các group riêng, mỗi vật liệu mặt một group. |  |
 | 40 | `triangulate` | Chia tam giác | face |  | Chia tam giác các mặt đã chọn, giữ vật liệu và texture. Giữ Ctrl khi bấm để làm mềm đường chéo. |  |
 | 41 | `make_faces` | Tạo mặt |  |  | Tạo mọi mặt có thể từ các cạnh đã chọn, bên trong group và component đã chọn ở mọi cấp lồng, hay trong ngữ cảnh đang mở khi chưa chọn gì. Vòng bốn cạnh bị vênh thành hai tam giác trông như một tứ giác. | có trong Công cụ |
-| 42 | `create_boundary_face` | Tạo mặt viền |  |  | Tạo mặt từ viền kín nhỏ nhất bao quanh điểm được bấm, kể cả chỗ các cạnh chồng nhau. Đã chọn cạnh hay group thì chỉ vùng chọn được tính làm viền. |  |
+| 42 | `create_boundary_face` | Tạo mặt viền |  |  | Tạo mặt từ viền kín nhỏ nhất bao quanh điểm được bấm, kể cả chỗ các cạnh chồng nhau. Đã chọn cạnh hay group thì chỉ vùng chọn được tính làm viền. | đã gộp hoặc thay vào Fill Gap (1.9.2) |
 | 43 | `flip_faces_out` | Lật mặt ra ngoài |  |  | Lật mặt để mọi solid quay mặt trước ra ngoài, ở mọi cấp lồng. |  |
 | 44 | `flip_back_faces` | Lật mặt sau |  |  | Lật mọi mặt đang quay mặt sau về phía camera. |  |
 | 45 | `purge_faces` | Dọn mặt |  |  | Dọn mặt kẹt bên trong solid, mặt có viền hở và mặt rời trong một bước, cùng các cạnh chỉ thuộc các mặt đó. Áp cho vùng chọn, chưa chọn gì thì áp cho cả ngữ cảnh đang mở. |  |
@@ -519,7 +530,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 64 | `slice` | Cắt lớp |  |  | Kẻ giao tuyến của một mặt phẳng lên các mặt, group và component, tách vật thành hai phần, hay tạo group mặt cắt. Đặt mặt phẳng bằng 2 điểm, 3 điểm hay một mặt, cạnh, đường dựng, trục hoặc mặt cắt. Chưa chọn gì thì lệnh áp cho vật dưới chuột. | có trong Công cụ |
 | 65 | `slice_evenly` | Cắt lớp đều | any |  | Cắt lớp các vật đã chọn thành các phần bằng nhau hay theo bước cố định. Chế độ Tấm dựng lại solid thành các tấm cùng độ dày có vách đứng; phần dư chia đều vào các khe, giảm Số tấm để khe rộng hơn, đặt Khe thì phần dư chia đều hai đầu. Bấm một mặt để cắt theo pháp tuyến của nó, hoặc dùng phím mũi tên để chọn trục; giữ Alt để chọn mặt khác. | có trong Công cụ |
 | 66 | `sculpt_mesh` | Nặn lưới |  | tool | Nặn lưới bằng cách kéo cọ trên mặt để đẩy, kéo, làm mượt, ép phẳng hay nắm kéo đỉnh. | có trong Công cụ |
-| 67 | `round_edges` | Bo cạnh |  |  | Bo hay vát cạnh solid, lấp góc giao 3 cạnh bằng mảng cong trơn khi bo, hoặc soi cạnh bằng mũi Chỉ lõm, Bo tròn, Ogee hay Bậc. Bấm cạnh, giữ Shift để bấm mặt, hoặc chọn group hay component trước để áp cho mọi cạnh sắc. | có trong Công cụ |
+| 67 | `round_edges` | Bo cạnh |  |  | Bo hay vát cạnh solid, lấp góc giao 3 cạnh bằng mảng cong trơn khi bo, hoặc soi cạnh bằng mũi Chỉ lõm, Bo tròn, Ogee hay Bậc. Bấm cạnh, giữ Shift để bấm mặt, hoặc chọn group hay component trước để áp cho mọi cạnh sắc. | có trong Công cụ; đã đổi tên thành Round Corner (1.9.1) |
 | 68 | `unroll_faces` | Trải phẳng mặt | face |  | Trải phẳng các mặt liền nhau, giữ đúng chiều dài cạnh. Giữ Ctrl khi bấm để chỉ giữ đường viền cho cắt laser hay CNC. | có trong Công cụ |
 | 69 | `union` | Hợp khối | instance | tool | Hợp các solid thành một, gộp phần chồng nhau và dọn đường nối đồng phẳng, giữ vật liệu, texture và cạnh mềm. Áp được cả cho solid lồng trong một vật. Chưa chọn gì thì bấm các solid rồi nhấn Enter. |  |
 | 70 | `subtract` | Trừ khối |  | tool | Trừ solid bằng một solid khác, solid cắt bị xóa và mặt ở vết cắt nhận vật liệu của nó. Bấm solid cần cắt, hay Ctrl+bấm nhiều solid, rồi bấm solid cắt. |  |
@@ -627,7 +638,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 35 | `rotate_texture_n45` | Xoay texture -45 | any |  | Xoay texture 45 độ theo chiều kim đồng hồ trên mặt đã chọn, ở mọi cấp lồng. |  |
 | 36 | `rotate_texture_90` | Xoay texture 90 | any |  | Xoay texture 90 độ ngược chiều kim đồng hồ trên mặt đã chọn, ở mọi cấp lồng. |  |
 | 37 | `rotate_texture_n90` | Xoay texture -90 | any |  | Xoay texture 90 độ theo chiều kim đồng hồ trên mặt đã chọn, ở mọi cấp lồng. |  |
-| 38 | `align_texture` | Căn texture | any |  | Căn cạnh dài của texture theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. | có trong Công cụ |
+| 38 | `align_texture` | Căn texture | any |  | Căn cạnh dài của texture theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. | có trong Công cụ; đã đổi tên thành Along Longest Edges (1.8.8) |
 | 39 | `align_texture_along_width` | Căn texture theo chiều rộng | any |  | Căn texture để chiều rộng chạy theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. |  |
 | 40 | `align_texture_along_height` | Căn texture theo chiều cao | any |  | Căn texture để chiều cao chạy theo cạnh dài nhất của từng mặt đã chọn, đúng kích thước thật, ở mọi cấp lồng. |  |
 | 41 | `object_mapping` | Texture theo vật | any |  | Chiếu texture kiểu hộp, trụ hay cầu lên từng vật đã chọn, tự chọn theo hình dáng của vật, đúng kích thước thật. | có trong Công cụ |
@@ -694,7 +705,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | STT | Mã lệnh | Tên (trên máy) | Cần chọn | Kiểu | Công dụng | Ghi chú |
 |---|---|---|---|---|---|---|
 | 1 | `guide_2_point` | Đường dựng 2 điểm |  |  | Vẽ đường dựng hữu hạn giữa 2 điểm bấm với kiểu nét đứt đã chọn. | có trong Công cụ; đã đổi tên thành Guide Line (1.8.0) |
-| 2 | `intersection_point` | Điểm giao |  |  | Đặt điểm dựng tại chỗ cạnh đã chọn cắt nhau hay gặp nhau khi kéo dài, và tại chỗ cạnh xuyên mặt. Cạnh chưa chạm tới điểm giao có thêm đường dựng nối tới điểm đó. |  |
+| 2 | `intersection_point` | Điểm giao |  |  | Đặt điểm dựng tại chỗ cạnh đã chọn cắt nhau hay gặp nhau khi kéo dài, và tại chỗ cạnh xuyên mặt. Cạnh chưa chạm tới điểm giao có thêm đường dựng nối tới điểm đó. | có trong Công cụ; đã đổi tên thành Cross Point (1.9.5) |
 | 3 | `vertex_points` | Điểm tại đỉnh |  |  | Đặt điểm dựng tại mọi đỉnh của cạnh, mặt và vật lồng đã chọn, đỉnh trùng chỉ đặt một điểm. |  |
 | 4 | `origin_point` | Điểm gốc tọa độ |  |  | Đặt một điểm dựng tại gốc tọa độ của từng group hoặc component đã chọn. |  |
 | 5 | `offset_point` | Điểm lệch |  | tool | Đặt điểm dựng cách điểm tham chiếu theo khoảng dọc và khoảng vuông góc đã gõ, trên một mặt hoặc mặt đất. Rê chuột lên một mặt trước cú bấm đầu để đặt điểm trong mặt phẳng của mặt đó. | có trong Công cụ |
@@ -724,11 +735,11 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 29 | `sk_leader_text` | Chữ có dẫn |  | native | Đặt chữ có đường dẫn chỉ vào vật đã bấm, hoặc chữ màn hình khi bấm chỗ trống. | lệnh gốc SketchUp |
 | 30 | `match_text` | Khớp chữ |  |  | Chép kiểu của một chữ sang chữ khác, nội dung giữ nguyên. Chọn chữ cần đổi, bật lệnh rồi bấm chữ mẫu, hoặc chưa chọn gì thì bấm chữ mẫu rồi bấm từng chữ cần đổi. |  |
 | 31 | `readable_text` | Chữ dễ đọc |  |  | Xoay chữ nét đơn và chữ 3D đang đọc ngược hoặc lộn đầu so với góc nhìn hiện tại để đọc từ trái sang phải. Xoay chữ trong vùng chọn, chưa chọn gì thì xoay mọi chữ nét đơn trong ngữ cảnh đang mở. | có trong Công cụ |
-| 32 | `delete_guide` | Xóa đường dựng | any |  | Xóa đường dựng và điểm dựng trong vùng chọn, kể cả ở mọi cấp bên trong group và component đang chọn. |  |
+| 32 | `delete_guide` | Xóa đường dựng | any |  | Xóa đường dựng và điểm dựng trong vùng chọn, kể cả ở mọi cấp bên trong group và component đang chọn. | nút chuyển vào menu chuột phải (1.9.5) |
 | 33 | `sk_delete_all_guides` | Xóa mọi đường dựng |  |  | Xóa mọi đường dựng và điểm dựng trong ngữ cảnh đang mở. | lệnh gốc SketchUp |
-| 34 | `delete_dimension` | Xóa kích thước | any |  | Xóa kích thước và kích thước góc trong vùng chọn, kể cả ở mọi cấp bên trong group và component đang chọn. |  |
+| 34 | `delete_dimension` | Xóa kích thước | any |  | Xóa kích thước và kích thước góc trong vùng chọn, kể cả ở mọi cấp bên trong group và component đang chọn. | nút chuyển vào menu chuột phải (1.9.5) |
 | 35 | `delete_all_dimensions` | Xóa mọi kích thước |  |  | Xóa mọi kích thước và kích thước góc trong ngữ cảnh đang mở ở mọi cấp lồng. |  |
-| 36 | `delete_text` | Xóa chữ | any |  | Xóa chữ và chữ nét đơn trong vùng chọn, kể cả ở mọi cấp bên trong group và component đang chọn. |  |
+| 36 | `delete_text` | Xóa chữ | any |  | Xóa chữ và chữ nét đơn trong vùng chọn, kể cả ở mọi cấp bên trong group và component đang chọn. | nút chuyển vào menu chuột phải (1.9.5) |
 | 37 | `delete_all_text` | Xóa mọi chữ |  |  | Xóa mọi chữ và chữ nét đơn trong ngữ cảnh đang mở ở mọi cấp lồng. |  |
 
 ## Tab Settings (24 lệnh)

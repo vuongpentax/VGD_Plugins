@@ -6,7 +6,7 @@ doc_khi: LUON doc truoc moi viec ve hoac sua model; them bai hoc moi khi anh sua
 file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, 04_Ket_noi_MCP.md, 06_Cach_lam_viec_va_chay_code.md, 07_Ho_so_do_go.md]
 ---
 
-# Sổ rút kinh nghiệm dựng hình SketchUp, dùng chung cho mọi dự án (cập nhật 24/12/2026)
+# Sổ rút kinh nghiệm dựng hình SketchUp, dùng chung cho mọi dự án (cập nhật 25/12/2026)
 
 Rút từ các lần anh sửa sai khi luồng MCP dựng hình. Đọc sổ ni **trước mỗi việc vẽ hoặc sửa model**. Sổ ni nói **phải tránh chi, phải giữ chi**; cách làm từng bước và mã mẫu nằm ở `06_Cach_lam_viec_va_chay_code.md`. Kinh nghiệm riêng của hồ sơ đồ gỗ nằm ở `07_Ho_so_do_go.md`.
 
@@ -51,7 +51,7 @@ Rút từ các lần anh sửa sai khi luồng MCP dựng hình. Đọc sổ ni 
 
 1. Sau mỗi lần sửa hoặc dựng lại hình, **căn map ngay**, không thì vân lộn xộn.
 2. Xem ảnh vật liệu để biết vân chạy dọc hay ngang trên ảnh.
-3. Mặc định vân chạy theo **cạnh dài** của mặt (lệnh Megasu "Align texture along height" hoặc "along width" tuỳ ảnh).
+3. Mặc định vân chạy theo **cạnh dài** của mặt (lệnh Megasu "Align texture along height" hoặc "along width" tuỳ ảnh). Từ Megasu 1.8.8 nút Align Texture đổi tên thành **Along Longest Edges**; tìm không thấy tên cũ thì tra `Megasu/Megasu_Cong_cu.md` C10.
 4. Các tấm cùng một dải viền hoặc cùng một bộ phải **đồng nhất một hướng**. Mặt đứng của dải viền để vân ngang.
 5. Cần xoay thì dùng "Rotate texture 90" trên đúng các mặt chọn.
 6. Đo lại hướng vân bằng số, làm đủ cho cả các bản sao của model.

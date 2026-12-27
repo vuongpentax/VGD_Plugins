@@ -1,0 +1,69 @@
+"""Khởi động trong 3ds Max: nối các phần lại, chạy timer trên luồng chính."""
+from . import panel, scene, store
+from .link import Link
+from .qt import QtCore, QtWidgets
+
+TICK = 50  # mili giây
+
+_state = {}
+
+
+def start():
+    if _state:
+        return
+    link = Link(scene.Tools())
+    timer = QtCore.QTimer()
+    _state.update(link=link, timer=timer, panel=None, asks={}, window=_main_window())
+    link.on_change = _changed
+    link.on_ask = _changed
+    timer.timeout.connect(_tick)
+    timer.start(TICK)
+    app = QtWidgets.QApplication.instance()
+    app.aboutToQuit.connect(link.shutdown)
+    link.look()
+    # Lần đầu sau khi cài thì mở bảng cho người dùng thấy
+    if not store.settings().get('seen'):
+        store.save({'seen': True})
+        toggle()
+
+
+def toggle():
+    """Lệnh menu: bảng đang mở thì đóng, đang đóng thì mở."""
+    start()
+    now = _state['panel']
+    if now is not None and now.isVisible():
+        now.close()
+        return
+    if now is None:
+        now = _state['panel'] = panel.Panel(_state['link'], _state['window'])
+    now.refresh()
+    now.show()
+
+
+def _tick():
+    _state['link'].tick()
+    if _state['panel'] is not None:
+        _state['panel'].step()
+
+
+def _changed():
+    link, asks = _state['link'], _state['asks']
+    waiting = {q.id: q for q in link.questions}
+    for number in [n for n in asks if n not in waiting]:
+        ask = asks.pop(number)
+        ask.answered = True  # bên kia thôi chờ, đóng ô mà không trả lời
+        ask.close()
+    for number, question in waiting.items():
+        if number not in asks:
+            asks[number] = panel.Ask(link, question, scene.Tools.path() or 'cảnh chưa lưu', _state['window'])
+            asks[number].show()
+    if _state['panel'] is not None:
+        _state['panel'].refresh()
+
+
+def _main_window():
+    try:
+        from qtmax import GetQMaxMainWindow
+        return GetQMaxMainWindow()
+    except ImportError:
+        return None
