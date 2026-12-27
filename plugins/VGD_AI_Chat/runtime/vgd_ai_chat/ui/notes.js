@@ -64,7 +64,7 @@ function fillSide(item, pins, writing) {
     row.appendChild(part('b', 'num' + (pin.xong === true ? ' done' : ''), String(n)));
     if (writing) {
       const text = part('textarea'), remove = part('button', 'icon');
-      text.rows = 1; text.maxLength = 1000; text.value = pin.chu; text.placeholder = 'Cần sửa chi ở đây'; text.setAttribute('aria-label', `Ghi chú ${n}`);
+      text.rows = 1; text.maxLength = 1000; text.spellcheck = false; text.value = pin.chu; text.placeholder = 'Cần sửa chi ở đây'; text.setAttribute('aria-label', `Ghi chú ${n}`);
       const tall = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 2 + 'px'; };
       text.oninput = () => { pin.chu = text.value; tall(); keepDraft(); };
       text.onfocus = () => lightPin(i); text.onblur = () => lightPin(-1);
