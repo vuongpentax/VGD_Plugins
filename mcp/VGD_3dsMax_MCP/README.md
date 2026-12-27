@@ -25,7 +25,7 @@ Bản đang thử: 0.1.0-beta.2, thay đổi ở [RELEASE_NOTES_v0.1.0.md](RELEA
 - Mở nhiều cửa sổ 3ds Max thì một cửa sổ nhận việc; muốn đổi thì bấm Nhận việc ở cửa sổ này.
 - 3ds Max 2027.3 có MCP riêng của Autodesk (bản thử). Phần nối này không dùng tới và không đụng vào nó.
 
-- `chat.py`, `ve.py`: khung VGD AI Chat gắn trong 3ds Max (menu VGD, VGD AI Chat), khi máy có cài `mcp/VGD_AI_Chat_Panel`. Khung đó đi đường riêng, cổng và khoá mỗi lần mở một khác, chỉ đưa cho chương trình khung chat; việc cần phép thì khung chat hỏi thay cho ô hỏi ở đây. Đường cho Claude bên ngoài giữ nguyên.
+- `chat.py`, `ve.py`: mở cửa sổ khung VGD AI Chat áp mép vùng nhìn (menu VGD, VGD AI Chat), khi máy có cài `mcp/VGD_AI_Chat_Panel`. Khung đó đi đường riêng, cổng và khoá mỗi lần mở một khác, chỉ đưa cho chương trình khung chat; việc cần phép thì khung chat hỏi thay cho ô hỏi ở đây. Đường cho Claude bên ngoài giữ nguyên.
 
 ## Giới hạn
 

@@ -61,8 +61,10 @@ def picture(name, image=None):
 
 def prepare(data):
     """Dữ liệu trống, có sẵn Claude Code giả."""
-    os.environ['LOCALAPPDATA'] = str(data)
-    os.environ['USERPROFILE'] = data = str(data)
+    # Windows suy ra thư mục người dùng từ USERPROFILE, nên với bản đã cài thì giữ nguyên
+    if str(data) != os.environ.get('LOCALAPPDATA'):
+        os.environ['LOCALAPPDATA'] = os.environ['USERPROFILE'] = str(data)
+    data = str(data)
     os.makedirs(os.path.join(data, 'Documents'), exist_ok=True)
     folder = os.path.join(data, 'VGD_AI_Chat')
     os.makedirs(folder, exist_ok=True)

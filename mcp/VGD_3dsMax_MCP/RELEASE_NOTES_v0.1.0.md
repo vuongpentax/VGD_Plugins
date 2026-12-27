@@ -3,7 +3,7 @@
 Bản đầu: cho Claude Code và app Claude trên cùng máy xem, dựng, sửa cảnh 3ds Max 2022 trở lên.
 
 beta.2:
-- Có khung VGD AI Chat gắn trong 3ds Max, mở ở menu VGD (cài bằng gói VGD AI Chat).
+- Có khung VGD AI Chat áp mép vùng nhìn, mở ở menu VGD (cài bằng gói VGD AI Chat).
 - `undo_last` đếm đúng nhiều lần sửa liền nhau, để khung chat lùi được cả lượt.
 
 beta.1:

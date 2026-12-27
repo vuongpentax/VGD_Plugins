@@ -12,12 +12,12 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Luật chung của c
 ## Cấu trúc
 
 - `runtime/Contents/menu.ms` (macroscript, menu từ bản 2025, nạp trước khi dựng menu), `khoi_dong.ms` (chạy Python, menu tới bản 2024).
-- `runtime/Contents/vgd_max_mcp/`: `main.py` (timer, nối các phần), `server.py` (HTTP, MCP), `link.py` (bật tắt, mức quyền, câu hỏi, phiên), `scene.py` (công cụ), `mcp_tools.py` (khai báo công cụ), `risk.py` (lọc MAXScript), `panel.py` (bảng, ô hỏi), `claude_code.py` (nối Claude Code, gói `.mcpb`), `bridge.js`, `huong_dan.md` (gửi cho Claude), `ve.py` (đường riêng có vé cho khung VGD AI Chat), `chat.py` (khung dock hiện trang của khung chat, `mcp/VGD_AI_Chat_Panel`).
+- `runtime/Contents/vgd_max_mcp/`: `main.py` (timer, nối các phần), `server.py` (HTTP, MCP), `link.py` (bật tắt, mức quyền, câu hỏi, phiên), `scene.py` (công cụ), `mcp_tools.py` (khai báo công cụ), `risk.py` (lọc MAXScript), `panel.py` (bảng, ô hỏi), `claude_code.py` (nối Claude Code, gói `.mcpb`), `bridge.js`, `huong_dan.md` (gửi cho Claude), `ve.py` (đường riêng có vé cho khung VGD AI Chat), `chat.py` (mở, ẩn, đóng cửa sổ khung chat, `mcp/VGD_AI_Chat_Panel`).
 - `installer/`: `mzp.run`, `cai_dat.ms`. Thêm thư mục con trong `runtime/` thì ghi thêm vào `cai_dat.ms`.
 
 ## Kiểm thử
 
-Cần PySide6 (hoặc PySide2). Từ thư mục này: `python dev/test_risk.py`, `python dev/test_scene.py`, `python dev/test_link.py`. Dùng 3ds Max giả `dev/fake_max.py`; đạt không có nghĩa là chạy được trên 3ds Max thật.
+Cần PySide6 (hoặc PySide2). Từ thư mục này: `python dev/test_risk.py`, `python dev/test_scene.py`, `python dev/test_link.py`, `python dev/test_chat.py`. Dùng 3ds Max giả `dev/fake_max.py`; đạt không có nghĩa là chạy được trên 3ds Max thật.
 
 ## Đóng gói
 

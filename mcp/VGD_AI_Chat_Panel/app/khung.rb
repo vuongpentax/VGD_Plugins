@@ -4,7 +4,7 @@
 #                               cua_so: số cửa sổ khi khung là cửa sổ riêng (window/)
 # Nói với bên mở nó qua stdin, stdout, mỗi dòng một việc:
 #   ra:  TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đưa khung ra trước, vì đang chờ người dùng.
-#   vào: đóng stdin là tắt.
+#   vào: VUNG <trái> <trên> <rộng> <cao>  chỗ của vùng nhìn trong cửa sổ 3ds Max.   Đóng stdin là tắt.
 require 'json'
 
 given = JSON.parse(ENV.delete('VGD_KHUNG') || '{}')
@@ -29,6 +29,7 @@ module VGD
 
       def initialize(app, given)
         @pid = given['pid'].to_i
+        $stdin.set_encoding('UTF-8')
         $stdout.sync = true
         WinWindow.sharp! if WINDOWS
         Shared.app = app
@@ -44,7 +45,13 @@ module VGD
 
       def run
         # Bên mở đóng đầu vào, hoặc tắt ngang, thì tắt theo
-        Thread.new { $stdin.read rescue nil; @over = true } # rubocop:disable Style/RescueModifier
+        Thread.new do
+          while (line = $stdin.gets)
+            WindowDock.area = line.split.drop(1).map(&:to_i) if line.start_with?('VUNG ')
+          end
+        ensure
+          @over = true
+        end
         UI.start_timer(WATCH, true) { @over = true unless Store.running?(@pid) }
         UI.start_timer(5, false) { StandardsSync.check }
         @panel.show

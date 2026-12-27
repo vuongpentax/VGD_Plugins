@@ -44,7 +44,7 @@ def toggle():
 
 
 def toggle_chat():
-    """Lệnh menu: bật, tắt khung VGD AI Chat gắn trong 3ds Max."""
+    """Lệnh menu: bật, tắt khung VGD AI Chat của 3ds Max này."""
     start()
     _state['chat'].toggle()
 

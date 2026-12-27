@@ -1,4 +1,4 @@
-// Cửa sổ khung VGD AI Chat cho AutoCAD, và cho 3ds Max khi trình duyệt kèm trong 3ds Max không dùng được.
+// Cửa sổ khung VGD AI Chat cho AutoCAD và 3ds Max.
 //   VGD_AI_Chat.exe cad|max [số tiến trình của phần mềm]      bỏ trống số thì lấy chương trình vừa mở nó
 // Cửa sổ chỉ hiện trang và đi theo phần mềm. Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
 // Viết theo C# 5, vì CAI_DAT.BAT biên dịch bằng csc.exe có sẵn trong Windows.
@@ -165,11 +165,11 @@ namespace VGD.Khung
                 for (string line = mine.StandardOutput.ReadLine(); line != null; line = mine.StandardOutput.ReadLine()) { string said = line; Do(delegate { Heard(said); }); }
                 Do(delegate { Heard(null); });
             }) { IsBackground = true }.Start();
-            // 3ds Max mở cửa sổ này thì nói qua stdin: TAT_BAT là ẩn hoặc hiện, đóng stdin là tắt
+            // 3ds Max mở cửa sổ này thì nói qua stdin: TAT_BAT là ẩn hoặc hiện, VUNG là chỗ của vùng nhìn, đóng stdin là tắt
             if (app == "max")
                 new Thread(delegate()
                 {
-                    for (string line = Console.In.ReadLine(); line != null; line = Console.In.ReadLine()) if (line == "TAT_BAT") toggle.Set();
+                    for (string line = Console.In.ReadLine(); line != null; line = Console.In.ReadLine()) { if (line == "TAT_BAT") toggle.Set(); else { string said = line; Do(delegate { Pass(said); }); } }
                     Do(delegate { over = true; Close(); });
                 }) { IsBackground = true }.Start();
         }
@@ -185,6 +185,13 @@ namespace VGD.Khung
             if (line == null) { over = true; Say(Stopped); }
             else if (line.StartsWith("TRANG ")) { address = new JavaScriptSerializer().Deserialize<string>(line.Substring(6)); Open(); }
             else if (line == "HIEN") { wanted = true; Raise(); }
+        }
+
+        void Pass(string line)
+        {
+            if (chat == null) return;
+            try { chat.StandardInput.WriteLine(line); chat.StandardInput.Flush(); }
+            catch (IOException) { }
         }
 
         // Đóng đầu vào là phần chat tự thoát, kể cả lượt đang chạy

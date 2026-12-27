@@ -101,7 +101,7 @@ module VGD
       end
     end
 
-    # Khung tự do trong 3ds Max: chỗ đứng do khung dock của 3ds Max lo
+    # Không có cửa sổ riêng, chỉ khi test
     class NoDock
       def value
         { 'able' => false, 'side' => 'free', 'folded' => false }
@@ -126,7 +126,7 @@ module VGD
       # Đoạn chat ở nơi khác đưa vào danh sách
       OTHERS = 15
 
-      # home: đường nối tới phần mềm đang chứa khung (home.rb). dock: khối dựng phần áp mép, nil là để phần mềm lo
+      # home: đường nối tới phần mềm đang chứa khung (home.rb). dock: khối dựng phần áp mép
       def initialize(home, others, dock: nil)
         @home = home
         @all_links = [home, *others]

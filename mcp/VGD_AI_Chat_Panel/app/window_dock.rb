@@ -48,8 +48,13 @@ module VGD
       end
     end
 
-    # Khung là một cửa sổ riêng (window/): áp vào mép vùng vẽ của AutoCAD như khung trong SketchUp áp vào vùng vẽ SketchUp (dock.rb)
+    # Khung là một cửa sổ riêng (window/): áp vào mép vùng vẽ của AutoCAD, vùng nhìn của 3ds Max như khung trong SketchUp áp vào vùng vẽ (dock.rb)
     class WindowDock < Dock
+      class << self
+        # Chỗ của vùng nhìn trong cửa sổ 3ds Max [trái, trên, rộng, cao], do 3ds Max báo qua stdin
+        attr_accessor :area
+      end
+
       # app: phần mềm. pid: tiến trình của nó. window: số cửa sổ khung chat, 0 là khung nằm trong phần mềm rồi
       def self.maker(app, pid, window)
         return if window.zero?
@@ -62,7 +67,6 @@ module VGD
         @pid = pid
         @own = window
         super('', on_change: on_change, on_fail: on_fail)
-        @side = 'free' if app == 'max' && saved['side'].nil?
       end
 
       private
@@ -96,12 +100,19 @@ module VGD
 
       # Vùng vẽ của AutoCAD là cửa sổ con MDIClient; thanh thẻ và dòng lệnh nằm ngoài nó
       def drawing_area
+        return views(WindowDock.area) if WindowDock.area
+
         now = Time.now
         if @view.nil? || !WinWindow.alive?(@view) || @look_at.nil? || now > @look_at
           @look_at = now + LOOK
           @view = WinWindow.child_named(@main, 'MDIClient')
         end
         @view ? WinWindow.rect(@view) : WinWindow.inside(@main)
+      end
+
+      def views(area)
+        left, top = WinWindow.inside(@main)
+        [left + area[0], top + area[1], left + area[0] + area[2], top + area[1] + area[3]]
       end
     end
   end

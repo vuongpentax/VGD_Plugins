@@ -1,0 +1,136 @@
+"""Hỏi và bấm vào cửa sổ Windows thật, cho các bài test khung chat trên Windows."""
+import ctypes
+from ctypes import wintypes
+import json
+import os
+import subprocess
+import time
+
+import khung_gia as kg
+
+user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+user32.SetProcessDPIAware()
+P = ctypes.c_void_p
+kernel32.GlobalAlloc.restype = kernel32.GlobalLock.restype = P
+kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+kernel32.GlobalLock.argtypes = kernel32.GlobalUnlock.argtypes = [P]
+user32.SetClipboardData.argtypes = [ctypes.c_uint, P]
+bad = []
+
+
+def check(name, ok, detail=''):
+    print(('đạt   ' if ok else 'HỎNG  ') + name + ('' if ok else '  %s' % (detail,)), flush=True)
+    if not ok:
+        bad.append(name)
+
+
+def wait(what, seconds=40, pump=lambda: None):
+    end = time.time() + seconds
+    while time.time() < end:
+        pump()
+        got = what()
+        if got:
+            return got
+        time.sleep(0.02)
+    return None
+
+
+def _each(call):
+    found = []
+    call(ctypes.WINFUNCTYPE(ctypes.c_bool, P, P)(lambda window, _: found.append(window) or True))
+    return found
+
+
+def windows(pid):
+    """Cửa sổ chính đang hiện của một chương trình."""
+    def mine(window):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(P(window), ctypes.byref(owner))
+        return owner.value == pid and shown(window)
+    return [w for w in _each(lambda f: user32.EnumWindows(f, 0)) if mine(w)]
+
+
+def inside(window, wanted):
+    """Cửa sổ con đầu tiên có tên loại này."""
+    for child in _each(lambda f: user32.EnumChildWindows(P(window), f, 0)):
+        name = ctypes.create_unicode_buffer(80)
+        user32.GetClassNameW(P(child), name, 80)
+        if wanted in name.value.upper():
+            return child
+    return None
+
+
+def rect(window):
+    box = wintypes.RECT()
+    user32.GetWindowRect(P(window), ctypes.byref(box))
+    return box.left, box.top, box.right, box.bottom
+
+
+def biggest(found):
+    return max(found, key=lambda w: (rect(w)[2] - rect(w)[0]) * (rect(w)[3] - rect(w)[1]))
+
+
+def shown(window):
+    return bool(user32.IsWindowVisible(P(window)))
+
+
+def click(x, y):
+    user32.SetCursorPos(x, y)
+    for kind in (2, 4):
+        user32.mouse_event(kind, 0, 0, 0, 0)
+        time.sleep(0.05)
+
+
+def keys(*codes):
+    for code in codes:
+        user32.keybd_event(code, 0, 0, 0)
+    for code in reversed(codes):
+        user32.keybd_event(code, 0, 2, 0)
+    time.sleep(0.2)
+
+
+def send(window, text, pump=lambda: None):
+    """Bấm vào ô nhắn (nằm sát đáy khung), dán, Enter: như người dùng làm."""
+    data = (text + '\0').encode('utf-16-le')
+    block = kernel32.GlobalAlloc(2, len(data))
+    ctypes.memmove(kernel32.GlobalLock(block), data, len(data))
+    kernel32.GlobalUnlock(block)
+    wait(lambda: user32.OpenClipboard(None), 5)
+    user32.EmptyClipboard()
+    user32.SetClipboardData(13, block)
+    user32.CloseClipboard()
+    left, _, right, bottom = rect(window)
+    click((left + right) // 2, bottom - 140)
+    wait(lambda: False, 1, pump)
+    keys(0x11, 0x56)
+    wait(lambda: False, 0.5, pump)
+    keys(0x0D)
+
+
+def talk(data):
+    """Mọi tin trong các đoạn chat trên máy, gộp một chuỗi."""
+    folder = os.path.join(data, 'VGD_AI_Chat', 'chats')
+    text = ''
+    for name in os.listdir(folder) if os.path.isdir(folder) else []:
+        try:
+            with open(os.path.join(folder, name), encoding='utf-8') as f:
+                text += '\n'.join(str(m.get('text')) for m in json.load(f).get('log', []))
+        except (OSError, ValueError):
+            pass
+    return text
+
+
+def running(name):
+    return subprocess.run(['tasklist', '/fi', 'imagename eq ' + name, '/fo', 'csv', '/nh'], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').count(name)
+
+
+def finish(data):
+    log = os.path.join(data, 'VGD_AI_Chat', 'khung_loi.txt')
+    words = ''
+    if os.path.exists(log):
+        with open(log, encoding='utf-8') as f:
+            words = f.read()[:3000]
+    check('không có lỗi ghi lại', not words, words)
+    print('Hỏng %d: %s' % (len(bad), bad), flush=True)
+    kg.clean(data, True)
+    os._exit(1 if bad else 0)

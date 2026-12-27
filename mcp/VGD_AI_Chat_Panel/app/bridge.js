@@ -35,30 +35,5 @@
       }
     }
   };
-  // Trình duyệt trong 3ds Max 2022 tới 2024 (Chromium 80 tới 83) chưa hiểu gap trong flex, nên các nút dính nhau: đổi gap thành lề
-  const spaced = () => {
-    const box = document.createElement('div');
-    box.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
-    box.append(document.createElement('i'), document.createElement('i'));
-    document.body.appendChild(box);
-    const known = box.scrollHeight === 1;
-    box.remove();
-    return known;
-  };
-  const space = () => {
-    const added = [];
-    for (const sheet of document.styleSheets) for (const { style, selectorText } of sheet.cssRules) {
-      if (!style || !style.gap || style.display === 'grid') continue;
-      const all = selectorText.split(',');
-      const each = all.map(one => `${one} > *`).join(',');
-      if (style.flexWrap === 'wrap') added.push(`${each} { margin-right:${style.gap}; margin-bottom:${style.gap}; }`);
-      else added.push(`${all.map(one => `${one} > * + *`).join(',')} { margin-${style.flexDirection === 'column' ? 'top' : 'left'}:${style.gap}; }`);
-      if (style.flexDirection !== 'column') added.push(`${all.map(one => `${one}::before`).join(',')} { margin-right:${style.gap}; } ${all.map(one => `${one}::after`).join(',')} { margin-left:${style.gap}; }`);
-    }
-    const sheet = document.createElement('style');
-    sheet.id = 'thay-gap';
-    sheet.textContent = added.join('\n');
-    document.head.appendChild(sheet);
-  };
-  addEventListener('DOMContentLoaded', () => { if (!spaced()) space(); setTimeout(listen, 0); });
+  addEventListener('DOMContentLoaded', () => setTimeout(listen, 0));
 })();

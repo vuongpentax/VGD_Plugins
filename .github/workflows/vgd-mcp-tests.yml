@@ -47,6 +47,9 @@ jobs:
       - name: Đường nối
         if: ${{ !cancelled() }}
         run: python mcp/VGD_3dsMax_MCP/dev/test_link.py -v
+      - name: Mở khung VGD AI Chat
+        if: ${{ !cancelled() }}
+        run: python mcp/VGD_3dsMax_MCP/dev/test_chat.py -v
   autocad:
     name: AutoCAD
     runs-on: windows-latest
