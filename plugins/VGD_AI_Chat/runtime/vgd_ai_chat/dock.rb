@@ -5,7 +5,10 @@ module VGD
     # Cho khung chat nằm như tray: áp vào mép phải hoặc trái của vùng vẽ, cao bằng vùng vẽ, đi theo khi cửa sổ SketchUp đổi chỗ hay đổi cỡ,
     # thu lại thành một dải mỏng được. SketchUp không cho plugin nằm trong tray thật, nên đây vẫn là hộp thoại riêng, chỉ được dời cho khớp.
     # Đi theo bằng cách nhìn lại vị trí vài lần mỗi giây, không can thiệp vào cửa sổ của SketchUp.
+    # Kiểu bong bóng nổi nằm ở bubble.rb.
     class Dock
+      include Bubble
+
       TICK = 0.1
       # Bề rộng, tính theo cỡ hiển thị 100%
       WIDTH = 400
@@ -20,7 +23,7 @@ module VGD
       # Chưa tìm ra vùng vẽ thì chừng này giây sau mới tìm lại
       LOOK = 2
       STATUS_BAR = 26
-      SIDES = %w[right left free].freeze
+      SIDES = %w[bubble right left free].freeze
 
       attr_reader :side
 
@@ -29,7 +32,7 @@ module VGD
         @title = title
         @on_change = on_change
         @on_fail = on_fail
-        @side = SIDES.include?(saved['side']) ? saved['side'] : 'right'
+        @side = SIDES.include?(saved['side']) ? saved['side'] : 'bubble'
         @folded = false
       end
 
@@ -43,7 +46,7 @@ module VGD
       end
 
       def value
-        { 'able' => able?, 'side' => able? ? @side : 'free', 'folded' => @folded }
+        { 'able' => able?, 'side' => able? ? @side : 'free', 'folded' => @folded, 'corner' => corner, 'bubble' => !@flat }
       end
 
       # Hộp thoại vừa hiện ra
@@ -57,12 +60,12 @@ module VGD
       def close
         stop
         @window = nil
-        @folded = false
+        @folded = @note = false
       end
 
       # Người dùng chọn chỗ cho khung
       def side=(wanted)
-        return unless SIDES.include?(wanted) && able? && wanted != @side
+        return unless SIDES.include?(wanted) && able? && wanted != @side && !(wanted == 'bubble' && @flat)
 
         wanted == 'free' ? let_go : take(wanted)
         @on_change.call
@@ -73,6 +76,11 @@ module VGD
         @ratio = ratio.to_f if ratio.to_f.positive?
         @folded = wanted && docked? && !@window.nil?
         @placed = nil
+        if bubble?
+          @on_change.call
+          return replace
+        end
+
         WinWindow.clip(@window, nil) if @window && !@folded
         tick if docked?
         @on_change.call
@@ -128,10 +136,11 @@ module VGD
       def stop
         UI.stop_timer(@timer) if @timer
         @timer = nil
+        let_loose
       end
 
       def release
-        WinWindow.clip(@window, nil) if @folded && @window
+        WinWindow.clip(@window, nil) if (@folded || bubble?) && @window
         @folded = false
       rescue StandardError
         @folded = false
@@ -139,6 +148,7 @@ module VGD
 
       def take(wanted)
         remember_free if @side == 'free' && find_window
+        release
         @side = wanted
         write('side' => wanted)
         @placed = nil
@@ -220,6 +230,8 @@ module VGD
       # ---- đi theo
 
       def follow(area)
+        return follow_bubble(area) if bubble?
+
         now = WinWindow.rect(@window)
         moved = area != @area
         rescaled = @dpi != WinWindow.dpi(@window)

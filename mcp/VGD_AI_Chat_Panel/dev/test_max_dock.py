@@ -16,6 +16,7 @@ from cua_so_that import check, rect, shown  # noqa: E402
 
 DATA = kg.place(INSTALLED)
 kg.prepare(DATA)
+cs.choose(DATA, 'max', 'right')
 import fake_max  # noqa: E402
 
 RT = fake_max.install()
@@ -82,11 +83,13 @@ check('rồi hiện lại', bool(wait(lambda: shown(frame), 10)))
 box.process.kill()
 check('khung tắt ngang thì 3ds Max không sao, mở lại được', bool(wait(lambda: box.process is None, 10)))
 wait(lambda: not cs.running('rubyw.exe'), 15)
+cs.choose(DATA, 'max', 'bubble')
 box.toggle()
 frame = wait(lambda: next(iter(cs.windows(box.process.pid)), None))
-wait(beside, 30)
-cs.ready(frame, pump)
-cs.send(frame, 'tin sau khi mở lại', pump)
+cs.ready(frame, pump, 66)
+corner = views.mapToGlobal(QtCore.QPoint(0, 0))
+cs.bubble(frame, [corner.x(), corner.y(), corner.x() + views.width(), corner.y() + views.height()], 'max_bong_bong', pump)
+cs.send(frame, 'tin sau khi mở lại', pump, 66)
 check('đoạn chat vẫn còn, nhắn tiếp được', bool(wait(lambda: 'Đã nghe: tin sau khi mở lại' in cs.talk(DATA))) and len({g['session'] for g in kg.heard(DATA)}) == 1)
 process = box.process
 box.shutdown()

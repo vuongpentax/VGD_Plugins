@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# Kiểm tra khung chat nằm như tray: áp mép, đi theo cửa sổ SketchUp, kéo đổi cỡ, đổi bên, thu gọn, nhiều màn hình, nhiều tab.
+# Kiểm tra chỗ đứng của khung chat: bong bóng nổi, áp mép, đi theo cửa sổ SketchUp, kéo đổi cỡ, đổi bên, thu gọn, nhiều màn hình, nhiều tab.
 #   ruby dev/test_dock.rb           (chạy từ plugins/VGD_AI_Chat, ngoài SketchUp)
 # Phần đầu dùng cửa sổ giả. Trên Windows thì chạy thêm win_window.rb với cửa sổ Windows thật.
 require 'json'
@@ -18,21 +18,36 @@ end
 
 module UI
   class << self
-    attr_accessor :timer, :scale_factor
+    attr_accessor :scale_factor
 
-    def start_timer(_seconds, _repeat, &block)
-      @timer = block
-      1
+    # Timer nhịp, timer kéo bong bóng, và timer chạy một lần
+    def timers
+      @timers ||= {}
     end
 
-    def stop_timer(_)
-      @timer = nil
+    def start_timer(_seconds, repeat, &block)
+      @count = @count.to_i + 1
+      timers[@count] = [block, repeat]
+      @count
+    end
+
+    def stop_timer(id)
+      timers.delete(id)
+    end
+
+    def run
+      timers.to_a.each do |id, (block, repeat)|
+        next unless timers.key?(id)
+
+        timers.delete(id) unless repeat
+        block.call
+      end
     end
   end
   self.scale_factor = 1.0
 end
 
-%w[store win_window dock].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+%w[store win_window bubble dock].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 REAL = VGD::AiChat::WinWindow
 
 module AiChatDockTest
@@ -45,14 +60,15 @@ module AiChatDockTest
   # Các cửa sổ giả. Khung viền của hộp thoại: 8 điểm hai bên và dưới, 31 điểm phía trên, như Windows 11
   module Fake
     class << self
-      attr_accessor :boxes, :hidden, :small, :mouse, :clip, :dpi, :moves, :least, :clips, :no_clip, :offscreen, :usable
+      attr_accessor :boxes, :hidden, :small, :mouse, :clip, :dpi, :moves, :least, :clips, :no_clip, :offscreen, :usable, :pointer, :shapes
 
       def reset
         self.boxes = { MAIN => [0, 0, 1600, 900], VIEW => [50, 120, 1300, 860], PANEL => [500, 200, 920, 920] }
         self.hidden = []
         self.small = false
         self.mouse = false
-        self.clip = nil
+        self.clip = self.shapes = nil
+        self.pointer = [0, 0]
         self.dpi = 96
         self.moves = 0
         self.least = [320, 400]
@@ -114,6 +130,13 @@ module AiChatDockTest
         true
       end
 
+      def cut(_, shapes)
+        return false if no_clip
+
+        self.shapes = shapes
+        true
+      end
+
       def mouse_down?
         mouse
       end
@@ -136,6 +159,7 @@ module AiChatDockTest
       next @clip if window.nil?
       next false if no_clip
 
+      @shapes = nil if box.nil?
       @clip = box
       true
     end
@@ -146,12 +170,13 @@ module AiChatDockTest
 
   def self.setup(saved = nil)
     Fake.reset
-    C::Store.save_setting('tray', saved || {})
+    UI.timers.clear
+    C::Store.save_setting('tray', { 'side' => 'right' }.merge(saved || {}))
     Sketchup.active_model = Sketchup::Model.new(Sketchup::View.new(1250, 740))
     UI.scale_factor = 1.0
     @changes = 0
     @failed = 0
-    @dock = C::Dock.new('Khung', on_change: -> { @changes += 1 }, on_fail: -> { @failed += 1 })
+    @dock = C::Dock.new('Khung', on_change: -> { @changes += 1 }, on_fail: ->(_why = nil) { @failed += 1 })
     @dock.open
     @dock
   end
@@ -161,7 +186,7 @@ module AiChatDockTest
   end
 
   def self.tick(times = 1)
-    times.times { UI.timer&.call }
+    times.times { UI.run }
   end
 
   def self.look_again
@@ -186,6 +211,8 @@ module AiChatDockTest
   def self.run
     use_fake
     docking
+    bubbles
+    bubble_places
     following
     dragging
     folding
@@ -208,9 +235,102 @@ module AiChatDockTest
     @dock.side = 'left'
     check 'chọn mép trái', panel == [50, 120, 450, 860] && saved['side'] == 'left' && @changes == 1, panel
     @dock.close
-    check 'đóng khung thì thôi canh', UI.timer.nil?
+    check 'đóng khung thì thôi canh', UI.timers.empty?
     setup('side' => 'left', 'width' => 500)
     check 'mở lại thì nhớ bên và bề rộng', panel == [50, 120, 550, 860], panel
+  end
+
+  # Hình tròn trên màn hình: [trái, trên, phải, dưới]
+  def self.round
+    Fake.shapes[0][0, 4].each_with_index.map { |v, i| v + panel[i % 2] }
+  end
+
+  def self.big
+    Fake.shapes[1][0, 4].each_with_index.map { |v, i| v + panel[i % 2] }
+  end
+
+  # Nhấn vào bong bóng, kéo đi, thả
+  def self.pull(across, down)
+    Fake.pointer = [1000, 700]
+    Fake.mouse = true
+    @dock.grab(1.0)
+    Fake.pointer = [1000 + across / 2, 700 + down / 2]
+    tick
+    Fake.pointer = [1000 + across, 700 + down]
+    tick
+    during = round
+    Fake.mouse = false
+    tick(3)
+    during
+  end
+
+  def self.bubbles
+    setup('side' => nil)
+    check 'chưa chọn gì: là bong bóng ở góc dưới phải vùng vẽ, khung đang bung', @dock.side == 'bubble' && round == [1220, 780, 1276, 836] && Fake.shapes[0][4] == 28 && Fake.shapes.size == 2, [Fake.shapes, panel]
+    check 'khung nằm trên bong bóng, hở 10 điểm, không lộ thanh tiêu đề và viền', big == [876, 150, 1276, 770] && panel == [868, 119, 1284, 844], [big, panel]
+    moves = Fake.moves
+    tick(20)
+    check 'đứng yên thì không dời gì nữa', Fake.moves == moves
+    before = round
+    pull(0, 0)
+    check 'bấm bong bóng thì thu lại, bong bóng đứng nguyên chỗ', @dock.folded? && Fake.shapes.size == 1 && round == before && saved['spot'].nil?, [Fake.shapes, round]
+    check 'thu lại thì không đổi cỡ cửa sổ, để trang khỏi xếp lại', panel[2] - panel[0] == 416 && panel[3] - panel[1] == 725, panel
+    during = pull(-300, -100)
+    check 'đang kéo thì bong bóng đi theo chuột', during == [920, 680, 976, 736], during
+    check 'thả ra thì đứng đúng chỗ thả, vẫn thu gọn, có nhớ', @dock.folded? && round == during && saved['spot'] == { 'x' => 324, 'y' => 124, 'right' => true, 'bottom' => true }, [round, saved]
+    pull(3, -2)
+    check 'tay rung nhẹ vẫn là bấm: khung bung ra, đủ trong vùng vẽ', !@dock.folded? && big[0] >= 58 && big[1] >= 128 && big[2] <= 1292 && round[3] <= 852, [big, round]
+    pull(0, 0)
+    check 'thu lại thì bong bóng về đúng chỗ đã đặt', round == during, round
+    pull(-800, -500)
+    check 'kéo qua góc trên trái: khung sẽ bung xuống dưới, sang phải', @dock.value['corner'] == 'tl' && round == [120, 180, 176, 236], [round, @dock.value]
+    pull(0, 0)
+    check 'bung ở góc trên trái thì khung nằm dưới bong bóng', big[1] == round[3] + 10 && big[0] == round[0] && Fake.shapes.size == 2, [round, big]
+    pull(-900, 900)
+    check 'kéo ra ngoài vùng vẽ thì về lại mép', round[0] >= 50 && round[3] <= 860 && saved['spot']['x'].zero? && saved['spot']['y'].zero?, [round, saved]
+    @changes = 0
+    @dock.fold(true, 1.0)
+    tick
+    @dock.note = true
+    tick
+    note = Fake.shapes[1]
+    check 'có lời nhắn thì lộ thêm ô chữ cạnh bong bóng', Fake.shapes.size == 2 && note[0] == Fake.shapes[0][2] + 10 && note[2] - note[0] == 196 && note[3] - note[1] == 38, Fake.shapes
+    @dock.note = false
+    tick
+    check 'hết lời nhắn thì giấu ô đó', Fake.shapes.size == 1
+    @dock.grab(1.0)
+    @dock.close
+    check 'đóng khung lúc đang kéo thì thôi hết', UI.timers.empty? && !@dock.folded?
+    setup('side' => 'bubble', 'spot' => { 'x' => 0, 'y' => 0, 'right' => false, 'bottom' => true })
+    check 'mở lại thì bong bóng ở chỗ cũ', @dock.value['corner'] == 'bl' && !@dock.folded?, @dock.value
+  end
+
+  def self.bubble_places
+    setup('side' => 'bubble')
+    Fake.boxes[VIEW] = [150, 220, 1400, 960]
+    tick
+    check 'bong bóng: dời cửa sổ thì đi theo góc', round == [1320, 880, 1376, 936], round
+    Fake.dpi = 144
+    @dock.fold(false, 1.5)
+    tick
+    check 'bong bóng: màn hình 150% thì to theo tỉ lệ', round[2] - round[0] == 84 && big[2] - big[0] == 600, [round, big]
+    Fake.dpi = 96
+    @dock.fold(false, 1.0)
+    Fake.boxes[VIEW] = [150, 220, 700, 600]
+    tick(3)
+    check 'bong bóng: vùng vẽ thấp thì khung thấp theo tới cỡ nhỏ nhất, vẫn bám đáy', panel[1] >= 189 && round[3] <= 600 && big[2] - big[0] == 330 && big[1] >= 220, [panel, round, big]
+    @dock.side = 'right'
+    check 'đổi qua áp mép thì lộ lại cả khung', Fake.shapes.nil? && Fake.clip.nil? && @dock.side == 'right' && panel[2] == 700, panel
+    @dock.side = 'bubble'
+    check 'đổi lại bong bóng', Fake.shapes&.size == 2 && saved['side'] == 'bubble'
+    @dock.side = 'free'
+    check 'đổi qua tự do thì lộ lại cả khung, về chỗ cũ', Fake.shapes.nil? && panel == [500, 200, 920, 920], panel
+    Fake.boxes[VIEW] = [50, 120, 1300, 860]
+    Fake.no_clip = true
+    @dock.side = 'bubble'
+    check 'Windows không cho cắt hình thì áp mép phải, báo một lần, không ghi nhớ', @dock.side == 'right' && @failed == 1 && !@dock.value['bubble'], @dock.value
+    @dock.side = 'bubble'
+    check 'và không cho chọn lại bong bóng nữa', @dock.side == 'right' && @failed == 1
   end
 
   def self.following
@@ -258,7 +378,7 @@ module AiChatDockTest
     drag([60, 130, 460, 870])
     check 'kéo hẳn sang mép kia thì áp mép kia', panel == [50, 121, 450, 861] && @dock.side == 'left' && saved['side'] == 'left', panel
     drag([500, 300, 900, 1040])
-    check 'kéo ra giữa thì thành khung tự do, đứng đúng chỗ thả', panel == [500, 300, 900, 1040] && @dock.side == 'free' && UI.timer.nil? && @dock.value['side'] == 'free', panel
+    check 'kéo ra giữa thì thành khung tự do, đứng đúng chỗ thả', panel == [500, 300, 900, 1040] && @dock.side == 'free' && UI.timers.empty? && @dock.value['side'] == 'free', panel
   end
 
   def self.folding
@@ -293,7 +413,7 @@ module AiChatDockTest
   def self.freeing
     setup
     @dock.side = 'free'
-    check 'về tự do: trả đúng chỗ và cỡ cũ, thôi canh, nhớ lựa chọn', panel == [500, 200, 920, 920] && UI.timer.nil? && saved['side'] == 'free', panel
+    check 'về tự do: trả đúng chỗ và cỡ cũ, thôi canh, nhớ lựa chọn', panel == [500, 200, 920, 920] && UI.timers.empty? && saved['side'] == 'free', panel
     Fake.boxes[PANEL] = [600, 300, 1000, 1000]
     @dock.side = 'right'
     @dock.side = 'free'
@@ -306,7 +426,7 @@ module AiChatDockTest
     @dock.side = 'lạ'
     check 'lựa chọn lạ thì bỏ qua', @dock.side == 'free'
     setup('side' => 'free')
-    check 'lần sau mở vẫn tự do, không đụng tới khung', Fake.moves.zero? && UI.timer.nil?
+    check 'lần sau mở vẫn tự do, không đụng tới khung', Fake.moves.zero? && UI.timers.empty?
   end
 
   # Tỉ lệ hiển thị, màn hình phụ, tab, không tìm ra vùng vẽ
@@ -348,19 +468,19 @@ module AiChatDockTest
     @dock.close
     @dock.open
     tick(40)
-    check 'không thấy cửa sổ khung chat thì thôi, báo một lần, thành khung tự do', @failed == 1 && UI.timer.nil? && @dock.value == { 'able' => false, 'side' => 'free', 'folded' => false }
-    check 'nhưng không ghi nhớ, lần sau mở SketchUp thử lại', saved['side'].nil?
+    check 'không thấy cửa sổ khung chat thì thôi, báo một lần, thành khung tự do', @failed == 1 && UI.timers.empty? && @dock.value.slice('able', 'side', 'folded') == { 'able' => false, 'side' => 'free', 'folded' => false }
+    check 'nhưng không ghi nhớ, lần sau mở SketchUp thử lại', saved['side'] == 'right'
     Fake.reset
     Fake.usable = false
     dock = C::Dock.new('Khung', on_change: -> {}, on_fail: -> { @failed += 1 })
     dock.open
-    check 'máy không gọi được Windows thì là khung tự do, không báo lỗi', UI.timer.nil? && !dock.able? && @failed == 1
+    check 'máy không gọi được Windows thì là khung tự do, không báo lỗi', UI.timers.empty? && !dock.able? && @failed == 1
     setup
     Fake.define_singleton_method(:minimized?) { |_| raise 'hỏng' }
     tick(3)
     check 'lỗi thoáng qua thì chưa bỏ', @failed.zero?
     tick(6)
-    check 'lỗi hoài thì về khung tự do, SketchUp vẫn chạy', @failed == 1 && UI.timer.nil?
+    check 'lỗi hoài thì về khung tự do, SketchUp vẫn chạy', @failed == 1 && UI.timers.empty?
     Fake.define_singleton_method(:minimized?) { |_| small }
   end
 
@@ -383,7 +503,7 @@ module AiChatDockTest
     check 'Windows thật: tạo được cửa sổ để thử', [main, view, panel].none?(&:zero?)
     check 'Windows thật: tìm ra khung chat và cửa sổ chính', REAL.usable? && REAL.find('Khung') == panel && REAL.main_of(panel) == main && REAL.find('Không có').nil?
     check 'Windows thật: tìm ra vùng vẽ theo cỡ', REAL.child_sized(main, [[1, 1], [700, 420]]) == view && REAL.child_sized(main, [[5, 5]]).nil?
-    C::Store.save_setting('tray', {})
+    C::Store.save_setting('tray', { 'side' => 'right' })
     Sketchup.active_model = Sketchup::Model.new(Sketchup::View.new(700, 420))
     front = -> { Fiddle::Function.new(Fiddle.dlopen('user32')['GetForegroundWindow'], [], Fiddle::TYPE_LONG_LONG).call }
     before = front.call

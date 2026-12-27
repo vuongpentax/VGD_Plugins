@@ -115,6 +115,8 @@ module VGD
       def close; end
       def side=(_side); end
       def fold(*); end
+      def grab(*); end
+      def note=(_shown); end
     end
 
     # Khung chat trong 3ds Max, AutoCAD. Phần chat, cấp độ quyền, model, quy tắc đều là của Chat; ở đây chỉ đổi những chỗ gắn với SketchUp

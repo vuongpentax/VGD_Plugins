@@ -541,13 +541,13 @@ const check = (name, ok, detail) => {
   await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
 
   // ---- khung nằm như tray
-  const trayAt = more => receive({ type: 'tray', able: true, side: 'right', folded: false, ...more });
+  const trayAt = more => receive({ type: 'tray', able: true, side: 'right', folded: false, corner: 'br', bubble: true, ...more });
   await trayAt({ able: false, side: 'free' });
   check('máy không áp mép được thì không có nút thu gọn, không có mục chọn chỗ', !(await page.isVisible('#fold')) && await page.evaluate(() => document.getElementById('place-box').hidden));
   await trayAt({});
   check('áp mép thì có nút thu gọn', await page.isVisible('#fold') && !(await page.isVisible('#strip')));
   await page.click('#drawer-open'); await page.waitForTimeout(300);
-  check('ngăn bên trái có ba chỗ đặt khung, đang chọn mép phải', (await page.locator('#place button').allTextContents()).join() === 'Mép trái,Mép phải,Tự do' && (await page.getAttribute('#place [data-side=right]', 'aria-pressed')) === 'true');
+  check('ngăn bên trái có bốn chỗ đặt khung, đang chọn mép phải', (await page.locator('#place button').allTextContents()).join() === 'Bong bóng,Mép trái,Mép phải,Tự do' && (await page.getAttribute('#place [data-side=right]', 'aria-pressed')) === 'true');
   await shot('dark_11_cho_dat');
   await page.click('#place [data-side=free]');
   check('bấm Tự do', JSON.stringify(await lastCall('tray')) === JSON.stringify(['tray', 'free']));
@@ -576,6 +576,40 @@ const check = (name, ok, detail) => {
   check('mép trái: dải mỏng nằm bên trái, dấu đã xong đã hết', (await page.locator('#strip').boundingBox()).x === 0 && (await page.getAttribute('#strip', 'class')) === 'left');
   await trayAt({ able: true, side: 'free' });
   check('khung tự do thì không có nút thu gọn', !(await page.isVisible('#fold')));
+
+  // ---- bong bóng nổi. Chỗ và cỡ ở đây phải khớp với bubble.rb, vì Windows chỉ để lộ đúng mấy hình đó
+  const at = selector => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom, r.width, r.height].map(Math.round).join(); }, selector);
+  const notes = () => page.evaluate(() => window.calls.filter(c => c[0] === 'bubble_note').map(c => c[1]).join());
+  await trayAt({ side: 'bubble' });
+  check('bong bóng đang bung: khung ở trên, nút tròn 56 điểm ở góc dưới phải, không có nút thu gọn thứ hai', (await at('.vgd-split')) === '0,0,0,66,420,654' && (await at('#bubble')) === '364,664,0,0,56,56' && !(await page.isVisible('#fold')) && !(await page.isVisible('#strip')), [await at('.vgd-split'), await at('#bubble')]);
+  await shot('light_12_bong_bong_bung');
+  await page.mouse.move(392, 692); await page.mouse.down();
+  check('nhấn xuống bong bóng thì báo ngay kèm tỉ lệ màn hình, để kéo được', (await lastCall('grab'))[1] > 0);
+  const foldsBefore = await page.evaluate(() => window.calls.filter(c => c[0] === 'fold').length);
+  await page.mouse.up();
+  check('bấm bằng chuột thì để dock.rb phân biệt bấm hay kéo', foldsBefore === await page.evaluate(() => window.calls.filter(c => c[0] === 'fold').length));
+  await page.focus('#bubble'); await page.keyboard.press('Enter');
+  check('bấm bằng bàn phím cũng thu lại', (await lastCall('fold'))[1] === true);
+  await page.evaluate(() => { window.calls = []; });
+  await trayAt({ side: 'bubble', folded: true });
+  check('thu lại: chỉ còn nút tròn, phần kia không nhận phím Tab', (await page.isVisible('#bubble')) && !(await page.isVisible('#strip')) && !(await page.isVisible('#bubble-note')) && (await page.getAttribute('#bubble', 'aria-label')) === 'Mở khung chat');
+  await receive({ type: 'running', value: true }); await page.waitForTimeout(50);
+  check('đang làm thì bong bóng có vòng quay', (await page.getAttribute('#bubble', 'class')) === 'work' && !(await page.isVisible('#bubble-note')));
+  await receive({ type: 'question', id: 71, title: 'Cho phép vẽ?', files: [], detail: 'x', permanent: false, again: true, comment: false }); await page.waitForTimeout(50);
+  check('chờ cho phép thì có lời nhắn cạnh bong bóng, và báo để Windows lộ ô đó', (await page.textContent('#bubble-note')) === 'Chờ anh/chị cho phép' && (await at('#bubble-note')) === '158,673,66,9,196,38' && (await notes()).endsWith('true') && (await page.getAttribute('#bubble', 'class')) === 'ask', [await at('#bubble-note'), await notes()]);
+  await shot('light_12_bong_bong_hoi');
+  await receive({ type: 'running', value: false }); await page.waitForTimeout(50);
+  check('làm xong mà chưa xem thì có dấu và lời nhắn', (await page.textContent('#bubble-note')) === 'Đã xong, bấm để xem' && (await page.getAttribute('#bubble', 'class')) === 'done');
+  await page.click('#bubble-note');
+  check('bấm lời nhắn thì mở', (await lastCall('fold'))[1] === false);
+  await trayAt({ side: 'bubble', corner: 'tl' });
+  check('bung ra thì hết dấu, hết lời nhắn', (await page.getAttribute('#bubble', 'class')) === '' && (await notes()).endsWith('false') && !(await page.isVisible('#bubble-note')));
+  check('góc trên trái: khung nằm dưới bong bóng', (await at('.vgd-split')) === '0,66,0,0,420,654' && (await at('#bubble')) === '0,0,364,664,56,56', [await at('.vgd-split'), await at('#bubble')]);
+  await page.click('#mode'); await page.waitForTimeout(100);
+  check('menu trong khung bong bóng vẫn nằm gọn', await page.evaluate(() => { const r = document.getElementById('menu').getBoundingClientRect(); return r.top >= 66 && r.bottom <= innerHeight && r.height > 100; }), await at('#menu')); await page.keyboard.press('Escape');
+  await trayAt({ side: 'right', bubble: false });
+  check('máy không làm được bong bóng thì không cho chọn', await page.evaluate(() => document.querySelector('#place [data-side=bubble]').hidden && document.getElementById('bubble').hidden && !document.body.classList.contains('bubble')));
+  await trayAt({ side: 'free' });
   await page.fill('#text', '');
 
   // ---- Claude bên ngoài

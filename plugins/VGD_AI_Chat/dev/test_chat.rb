@@ -113,7 +113,7 @@ module AiChatChatTest
   def self.tray
     chat = new_chat("#{@folder[0]}/tray.skp")
     dialog(chat).callbacks['ready'].call(nil)
-    check 'không áp mép được thì trang chỉ có khung tự do', events(chat, 'tray').last == { 'type' => 'tray', 'able' => false, 'side' => 'free', 'folded' => false }
+    check 'không áp mép được thì trang chỉ có khung tự do', events(chat, 'tray').last == { 'type' => 'tray', 'able' => false, 'side' => 'free', 'folded' => false, 'corner' => 'br', 'bubble' => true }
     dock = chat.instance_variable_get(:@dock)
     asked = []
     folded = true

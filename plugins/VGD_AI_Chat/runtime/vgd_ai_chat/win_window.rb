@@ -114,6 +114,30 @@ module VGD
           false
         end
 
+        # Chỉ để lộ mấy hình bo góc [trái, trên, phải, dưới, bán kính], tính từ góc cửa sổ
+        def cut(window, shapes)
+          whole = nil
+          shapes.each do |left, top, right, bottom, radius|
+            # Windows bỏ một điểm ảnh cuối ở bên phải và bên dưới của hình bo góc
+            part = call('CreateRoundRectRgn', [INT] * 6, LONG, left, top, right + 1, bottom + 1, radius * 2, radius * 2, library: 'gdi32')
+            next whole = part if whole.nil?
+
+            call('CombineRgn', [LONG, LONG, LONG, INT], INT, whole, whole, part, 2, library: 'gdi32')
+            call('DeleteObject', [LONG], INT, part, library: 'gdi32')
+          end
+          return true unless whole.to_i.zero? || call('SetWindowRgn', [LONG, LONG, INT], INT, window, whole, 1).zero?
+
+          call('DeleteObject', [LONG], INT, whole, library: 'gdi32') unless whole.to_i.zero?
+          false
+        end
+
+        # Chỗ con trỏ chuột trên màn hình
+        def pointer
+          point = "\0".b * 8
+          call('GetCursorPos', [PTR], INT, point)
+          point.unpack('l2')
+        end
+
         # Nút trái hoặc nút phải chuột (người thuận tay trái đổi nút)
         def mouse_down?
           [1, 2].any? { |key| call('GetAsyncKeyState', [INT], INT, key) & 0x8000 != 0 }

@@ -11,7 +11,8 @@ import khung_gia as kg
 user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
 user32.SetProcessDPIAware()
 P = ctypes.c_void_p
-user32.GetForegroundWindow.restype = P
+user32.GetForegroundWindow.restype = user32.GetAncestor.restype = user32.WindowFromPoint.restype = P
+user32.WindowFromPoint.argtypes = [wintypes.POINT]
 kernel32.GlobalAlloc.restype = kernel32.GlobalLock.restype = P
 kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
 kernel32.GlobalLock.argtypes = kernel32.GlobalUnlock.argtypes = [P]
@@ -82,6 +83,64 @@ def click(x, y):
         time.sleep(0.05)
 
 
+def at(x, y):
+    """Cửa sổ chính nhận chuột ở điểm này."""
+    return user32.GetAncestor(P(user32.WindowFromPoint(wintypes.POINT(x, y))), 2)
+
+
+def settle(window, pump):
+    """Đợi cửa sổ đứng yên."""
+    last = [None, 0]
+
+    def still():
+        now = rect(window)
+        last[1] = last[1] + 1 if now == last[0] else 0
+        last[0] = now
+        return last[1] > 25
+    wait(still, 10, pump)
+
+
+def choose(data, app, side):
+    """Đặt sẵn chỗ khung chat cho lần mở tới."""
+    path = os.path.join(data, 'VGD_AI_Chat', 'settings.json')
+    with open(path, encoding='utf-8') as f:
+        settings = json.load(f)
+    settings['tray_' + app] = {'side': side}
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(settings, f)
+
+
+def bubble(window, area, name, pump=lambda: None):
+    """Khung kiểu bong bóng: bấm thu, kéo đi, bấm bung, bằng chuột thật. area: [trái, trên, phải, dưới] của vùng vẽ. Cỡ hiển thị 100%."""
+    # Bong bóng lúc chưa kéo: cách góc dưới phải vùng vẽ 24 điểm, rộng 56
+    x, y = area[2] - 52, area[3] - 52
+    settle(window, pump)
+    check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))
+    check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', at(x - 26, y - 26) != window and at(x + 26, y + 26) != window and at(x - 100, y) != window)
+    box = rect(window)
+    check('bong bóng: thanh tiêu đề và viền bị giấu', at(box[0] + 60, box[1] + 10) != window and at(box[0] + 2, box[1] + 200) != window)
+    kg.picture(name + '_bung')
+    click(x, y)
+    check('bong bóng: bấm thì thu lại còn nút tròn', bool(wait(lambda: at(x, y) == window and at(x - 100, y - 120) != window, 10, pump)))
+    wait(lambda: False, 0.6, pump)
+    kg.picture(name + '_thu')
+    user32.SetCursorPos(x, y)
+    user32.mouse_event(2, 0, 0, 0, 0)
+    wait(lambda: False, 0.4, pump)
+    for step in range(1, 21):
+        user32.SetCursorPos(x - 10 * step, y - 9 * step)
+        wait(lambda: False, 0.02, pump)
+    wait(lambda: False, 0.2, pump)
+    check('bong bóng: kéo thì đi theo chuột', at(x - 200, y - 180) == window and at(x, y) != window, rect(window))
+    user32.mouse_event(4, 0, 0, 0, 0)
+    settle(window, pump)
+    check('bong bóng: thả ra thì nằm lại đó, vẫn thu gọn', at(x - 200, y - 180) == window and at(x - 226, y - 206) != window and at(x - 260, y - 180) != window, rect(window))
+    click(x - 200, y - 180)
+    check('bong bóng: bấm nữa thì khung bung ra', bool(wait(lambda: at((rect(window)[0] + rect(window)[2]) // 2, (rect(window)[1] + rect(window)[3]) // 2) == window, 10, pump)))
+    settle(window, pump)
+    kg.picture(name + '_doi_cho')
+
+
 def keys(*codes):
     for code in codes:
         user32.keybd_event(code, user32.MapVirtualKeyW(code, 0), 0, 0)
@@ -90,18 +149,18 @@ def keys(*codes):
     time.sleep(0.2)
 
 
-def ready(window, pump=lambda: None):
+def ready(window, pump=lambda: None, up=0):
     """Trang đã hiện xong: thấy nút gửi (chấm nâu) ở góc dưới bên phải. Lần mở đầu WebView2 dựng hồ sơ nên lâu hơn."""
     from PIL import ImageGrab
 
     def button():
         _, _, right, bottom = rect(window)
-        part = ImageGrab.grab((right - 80, bottom - 130, right, bottom - 40)).convert('RGB')
+        part = ImageGrab.grab((right - 80, bottom - 130 - up, right, bottom - 40 - up)).convert('RGB')
         return sum(n for n, (r, g, b) in part.getcolors(8000) or [] if abs(r - 184) < 14 and abs(g - 138) < 14 and abs(b - 100) < 14) > 200
     check('trang chat hiện xong', bool(wait(button, 60, pump)))
 
 
-def send(window, text, pump=lambda: None):
+def send(window, text, pump=lambda: None, up=0):
     """Bấm vào ô nhắn (nằm sát đáy khung), dán, Enter: như người dùng làm."""
     data = (text + '\0').encode('utf-16-le')
     block = kernel32.GlobalAlloc(2, len(data))
@@ -112,7 +171,7 @@ def send(window, text, pump=lambda: None):
     user32.SetClipboardData(13, block)
     user32.CloseClipboard()
     left, _, right, bottom = rect(window)
-    click((left + right) // 2, bottom - 140)
+    click((left + right) // 2, bottom - 140 - up)
     front = wait(lambda: user32.GetForegroundWindow() == window, 5, pump)
     check('bấm vào ô nhắn thì khung chat nhận bàn phím', bool(front), (user32.GetForegroundWindow(), window))
     wait(lambda: False, 1, pump)

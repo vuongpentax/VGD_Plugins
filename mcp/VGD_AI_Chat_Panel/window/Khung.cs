@@ -182,7 +182,7 @@ namespace VGD.Khung
 
         void Heard(string line)
         {
-            if (line == null) { over = true; Say(Stopped); }
+            if (line == null) { if (!over) { over = true; Say(Stopped); } }
             else if (line.StartsWith("TRANG ")) { address = new JavaScriptSerializer().Deserialize<string>(line.Substring(6)); Open(); }
             else if (line == "HIEN") { wanted = true; Raise(); }
         }
@@ -205,6 +205,9 @@ namespace VGD.Khung
 
         void Say(string text)
         {
+            // Đang là bong bóng thì phần chat đã giấu thanh tiêu đề: trả lại, để đọc được lời báo và bấm được X
+            End();
+            Native.SetWindowRgn(Handle, IntPtr.Zero, true);
             words.Text = text;
             if (view != null) { view.Dispose(); view = null; }
             words.Show();
@@ -290,6 +293,7 @@ namespace VGD.Khung
         public struct Rect { public int Left, Top, Right, Bottom; }
 
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+        [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();

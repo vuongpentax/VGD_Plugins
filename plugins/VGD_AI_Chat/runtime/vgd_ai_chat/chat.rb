@@ -58,7 +58,7 @@ module VGD
         @links = new_links
         @links.on_change = -> { push_links }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
-        @dock = new_dock(-> { push_tray }, -> { push('type' => 'message', 'role' => 'note', 'text' => "Không áp được khung chat vào mép cửa sổ #{Shared.name} trên máy này, nên để khung tự do.") })
+        @dock = new_dock(-> { push_tray }, ->(why = "Không áp được khung chat vào mép cửa sổ #{Shared.name} trên máy này, nên để khung tự do.") { push('type' => 'message', 'role' => 'note', 'text' => why) })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = first_tab]
       end
@@ -241,6 +241,8 @@ module VGD
         @dialog.add_action_callback('standards_seen') { |_| StandardsSync.seen }
         @dialog.add_action_callback('tray') { |_, side| @dock.side = side.to_s }
         @dialog.add_action_callback('fold') { |_, folded, ratio| @dock.fold(folded == true, ratio) }
+        @dialog.add_action_callback('grab') { |_, ratio| @dock.grab(ratio) }
+        @dialog.add_action_callback('bubble_note') { |_, shown| @dock.note = shown == true }
         @dialog.add_action_callback('outside') { |_| Outside.current.refresh && push_outside }
         @dialog.add_action_callback('outside_on') { |_, on| on == true ? Outside.current.turn_on : Outside.current.turn_off }
         @dialog.add_action_callback('outside_take') { |_| Outside.current.take }
@@ -1304,8 +1306,8 @@ module VGD
         @question_id += 1
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, done: done }
         show unless @dialog&.visible?
-        # Không tự bung khung ra che chỗ đang vẽ: dải mỏng nhấp nháy, và nhắc thêm ở thanh trạng thái
-        Sketchup.status_text = 'VGD AI Chat đang chờ anh/chị cho phép. Bấm dải mỏng ở mép cửa sổ để xem.' if @dock.folded?
+        # Không tự bung khung ra che chỗ đang vẽ: dải mỏng hoặc bong bóng nhấp nháy, và nhắc thêm ở thanh trạng thái
+        Sketchup.status_text = "VGD AI Chat đang chờ anh/chị cho phép. Bấm #{@dock.value['side'] == 'bubble' ? 'bong bóng chat' : 'dải mỏng ở mép cửa sổ'} để xem." if @dock.folded?
         waiting
         push_question(@question_id, @questions[@question_id]) if working_here?
       end

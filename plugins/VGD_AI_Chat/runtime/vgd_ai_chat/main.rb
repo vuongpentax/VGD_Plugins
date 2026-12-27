@@ -11,7 +11,7 @@ end
 module VGD
   module AiChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store shared standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments tools skills engines windows relay links outside_server mcpb outside turn setup tab win_window dock chat].freeze
+    CODE_FILES = %w[version store shared standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments tools skills engines windows relay links outside_server mcpb outside turn setup tab win_window bubble dock chat].freeze
     CODE_CLASSES = %i[Store Shared Standards StandardsSync WinProcess McpServer Rules PluginCommands Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
                       OwnUndo TurnUndo Changes Backup Query Models Meter Limits Solids Shape Builder Editor TagKinds Survey Takeoff Checkup ViewState Scenes Shot Voice Office Dxf LayoutZip LayoutBook Attachments Tools Skills Engines Windows Relay Links InsideServer OutsideServer Mcpb Outside Turn Setup Tab WinWindow Dock Chat].freeze
 
