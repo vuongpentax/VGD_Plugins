@@ -11,6 +11,7 @@ import khung_gia as kg
 user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
 user32.SetProcessDPIAware()
 P = ctypes.c_void_p
+user32.GetForegroundWindow.restype = P
 kernel32.GlobalAlloc.restype = kernel32.GlobalLock.restype = P
 kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
 kernel32.GlobalLock.argtypes = kernel32.GlobalUnlock.argtypes = [P]
@@ -83,9 +84,9 @@ def click(x, y):
 
 def keys(*codes):
     for code in codes:
-        user32.keybd_event(code, 0, 0, 0)
+        user32.keybd_event(code, user32.MapVirtualKeyW(code, 0), 0, 0)
     for code in reversed(codes):
-        user32.keybd_event(code, 0, 2, 0)
+        user32.keybd_event(code, user32.MapVirtualKeyW(code, 0), 2, 0)
     time.sleep(0.2)
 
 
@@ -101,6 +102,8 @@ def send(window, text, pump=lambda: None):
     user32.CloseClipboard()
     left, _, right, bottom = rect(window)
     click((left + right) // 2, bottom - 140)
+    front = wait(lambda: user32.GetForegroundWindow() == window, 5, pump)
+    check('bấm vào ô nhắn thì khung chat nhận bàn phím', bool(front), (user32.GetForegroundWindow(), window))
     wait(lambda: False, 1, pump)
     keys(0x11, 0x56)
     wait(lambda: False, 0.5, pump)

@@ -47,7 +47,7 @@ check('gõ lệnh lần nữa thì chương trình thứ hai tự thoát', subpr
 check('và khung ẩn', bool(wait(lambda: not shown(window), 10)))
 subprocess.run(line, timeout=30)
 check('gõ nữa thì hiện', bool(wait(lambda: shown(window), 10)))
-cs.user32.PostMessageW(cs.P(window), 0x10, 0, 0)
+cs.user32.PostMessageW(cs.P(window), 0x112, 0xF060, 0)
 check('bấm X thì ẩn, phần chat chạy tiếp', bool(wait(lambda: not shown(window), 10)) and frame.poll() is None)
 subprocess.run(line, timeout=30)
 wait(lambda: shown(window), 10)
