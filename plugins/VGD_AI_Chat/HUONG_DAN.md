@@ -235,6 +235,14 @@ Cần biết:
 - Nghi lộ khoá thì vào **Việc khác**, bấm **Đổi khoá**, rồi bấm lại **Nối với Claude Code**. App Claude thì khỏi làm lại.
 - Dựng sai thì mở Kết nối, bấm **Hoàn tác phần vừa làm**, hoặc Ctrl+Z.
 
+## Một đoạn chat cho SketchUp, 3ds Max, AutoCAD
+
+Khung chat này có cả trong 3ds Max và AutoCAD (cài bằng gói đi kèm, xem hướng dẫn trong gói).
+
+- Đang nhắn ở đâu thì qua phần mềm khác mở khung chat là thấy đúng đoạn đó, nhắn tiếp được, bot nhớ hết.
+- SketchUp có đoạn riêng cho từng file `.skp`. Khi đoạn vừa nhắn là của phần mềm khác thì trên ô nhắn có nút **Nối tiếp ở đây**. Muốn quay lại đoạn của file thì bấm **Về đoạn của file này**.
+- Mỗi lúc chỉ một bên chạy. Bên kia đang chạy thì khung này báo tên bên đó, có nút **Dừng**.
+
 ## Dùng 3ds Max và AutoCAD từ khung chat
 
 Bot trong khung chat này làm luôn trong 3ds Max, AutoCAD trên cùng máy, ví dụ "lấy kích thước tủ trong SketchUp rồi vẽ mặt đứng sang AutoCAD". Claude, Gemini, ChatGPT đều được.

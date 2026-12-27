@@ -12,7 +12,7 @@ namespace VGD.AutoCad
 {
     public static class App
     {
-        public const string Version = "0.1.0-beta.1";
+        public const string Version = "0.1.0-beta.2";
         public const string Name = "vgd-autocad";
         public const string Title = "VGD AutoCAD MCP";
     }

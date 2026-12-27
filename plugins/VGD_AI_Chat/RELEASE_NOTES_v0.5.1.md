@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Một đoạn chat cho SketchUp, 3ds Max, AutoCAD (beta.25):
+- Khung chat này mở được ngay trong 3ds Max (2022 trở lên) và AutoCAD (2022 trở lên, LT từ 2024), cài bằng gói đi kèm. Đủ như trong SketchUp: chọn model, năm cấp độ quyền, luật xoá và lưu, quy tắc, kỹ năng, gửi tệp, hoàn tác cả lượt.
+- Cả ba dùng chung một đoạn: đang nhắn ở SketchUp, qua 3ds Max hay AutoCAD nhắn tiếp, bot nhớ hết. Đoạn của phần mềm khác thì SketchUp hiện nút Nối tiếp ở đây; muốn về đoạn riêng của file thì bấm Về đoạn của file này.
+- Mỗi lúc chỉ một bên chạy. Bên kia đang chạy thì khung báo tên và có nút Dừng.
+- Dưới tin nhắn có ghi nhắn ở phần mềm nào.
+- Đoạn chat cũ của từng file `.skp`, quy tắc, kỹ năng, comment giữ nguyên. Cài lại beta.24 thì vẫn còn đủ; riêng đoạn mở từ 3ds Max, AutoCAD thì bản đó không hiện.
+- Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
+
 Đổi tên thành VGD AI Chat (beta.24):
 - Trước tên VGD Claude Chat. Tên Claude giờ chỉ còn ở chỗ chọn model và chỗ nối với Claude Code, app Claude.
 - Phải gỡ VGD Claude Chat trong Extension Manager rồi mở lại SketchUp. Chưa gỡ thì bấm nút mới sẽ được nhắc, khung chat mới chưa chạy.

@@ -22,7 +22,7 @@ def command(app, installed=None):
     """installed: thư mục đã cài, để test đúng bản đóng gói. Không có thì chạy từ mã nguồn bằng Ruby của máy."""
     if installed:
         return [str(Path(installed) / 'ruby/bin/rubyw.exe'), '--disable=gems', str(Path(installed) / 'app/khung.rb'), app]
-    return ['ruby', str(here.parent / 'app/khung.rb' if WINDOWS else here / 'khung_linux.rb'), app]
+    return ['ruby', '--disable=gems', str(here.parent / 'app/khung.rb' if WINDOWS else here / 'khung_linux.rb'), app]
 
 
 def place(installed=None):

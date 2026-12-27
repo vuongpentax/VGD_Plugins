@@ -11,6 +11,8 @@ given = JSON.parse(ENV.delete('VGD_KHUNG') || '{}')
 app = ARGV.first
 abort 'Chương trình này do 3ds Max hoặc AutoCAD mở.' unless %w[max cad].include?(app) && given['pid'].to_i.positive?
 
+# Ruby đi kèm không có RubyGems
+WINDOWS = RUBY_PLATFORM.match?(/mingw|mswin/)
 HERE = __dir__.dup.force_encoding('UTF-8')
 CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugins', 'VGD_AI_Chat', 'runtime', 'vgd_ai_chat')].map { |dir| File.expand_path(dir) }.find { |dir| File.directory?(dir) }
 
@@ -28,7 +30,7 @@ module VGD
       def initialize(app, given)
         @pid = given['pid'].to_i
         $stdout.sync = true
-        WinWindow.sharp! if Gem.win_platform?
+        WinWindow.sharp! if WINDOWS
         Shared.app = app
         Standards.guide_file = File.join(HERE, "#{app}.md")
         @page = Page.new(File.join(CHAT, 'ui'))
@@ -55,6 +57,8 @@ module VGD
       ensure
         @panel&.close
         @page&.close
+        # Chương trình vừa bị dừng có thể còn giữ tệp một lúc
+        5.times { Dir.exist?(File.join(Store.root, "run_#{Process.pid}")) ? (sleep 0.3; Store.remove_run_dir) : break }
       end
 
       private
@@ -79,6 +83,6 @@ end
 begin
   VGD::AiChat::Host.new(app, given).run
 rescue StandardError, LoadError => e
-  UI::Windows.message("Khung chat không mở được.\n#{e.message}", 0) if Gem.win_platform?
+  UI::Windows.message("Khung chat không mở được.\n#{e.message}", 0) if WINDOWS
   raise
 end

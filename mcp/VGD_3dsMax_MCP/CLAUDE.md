@@ -12,7 +12,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Luật chung của c
 ## Cấu trúc
 
 - `runtime/Contents/menu.ms` (macroscript, menu từ bản 2025, nạp trước khi dựng menu), `khoi_dong.ms` (chạy Python, menu tới bản 2024).
-- `runtime/Contents/vgd_max_mcp/`: `main.py` (timer, nối các phần), `server.py` (HTTP, MCP), `link.py` (bật tắt, mức quyền, câu hỏi, phiên), `scene.py` (công cụ), `mcp_tools.py` (khai báo công cụ), `risk.py` (lọc MAXScript), `panel.py` (bảng, ô hỏi), `claude_code.py` (nối Claude Code, gói `.mcpb`), `bridge.js`, `huong_dan.md` (gửi cho Claude).
+- `runtime/Contents/vgd_max_mcp/`: `main.py` (timer, nối các phần), `server.py` (HTTP, MCP), `link.py` (bật tắt, mức quyền, câu hỏi, phiên), `scene.py` (công cụ), `mcp_tools.py` (khai báo công cụ), `risk.py` (lọc MAXScript), `panel.py` (bảng, ô hỏi), `claude_code.py` (nối Claude Code, gói `.mcpb`), `bridge.js`, `huong_dan.md` (gửi cho Claude), `ve.py` (đường riêng có vé cho khung VGD AI Chat), `chat.py` (khung dock hiện trang của khung chat, `mcp/VGD_AI_Chat_Panel`).
 - `installer/`: `mzp.run`, `cai_dat.ms`. Thêm thư mục con trong `runtime/` thì ghi thêm vào `cai_dat.ms`.
 
 ## Kiểm thử
@@ -28,4 +28,6 @@ Cần PySide6 (hoặc PySide2). Từ thư mục này: `python dev/test_risk.py`,
 - `pymxs` chỉ gọi từ luồng chính: mọi thứ chạy trong `main._tick`, không tạo luồng.
 - Tệp `.ms` có tiếng Việt phải lưu UTF-8 có BOM.
 - Thêm hàm MAXScript vào `READS` của `risk.py` chỉ khi biết chắc nó không sửa cảnh; thêm ca vào `dev/test_risk.py`.
+- `risk.clear` chỉ trả True khi mọi lời gọi đụng file đều viết thẳng đường dẫn đã khai: khung chat dựa vào đó để khỏi hỏi lại khi tin nhắn đã nhờ rõ. Không nới.
+- Đường của khung chat (`ve.py`) không bao giờ ghi cổng, khoá ra tệp.
 - Chữ từ Claude không bao giờ được tính là người dùng cho phép.

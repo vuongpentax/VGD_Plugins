@@ -12,7 +12,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Luật chung của c
 ## Cấu trúc
 
 - `VGD_AutoCAD_MCP.bundle/Contents/vgd_mcp.lsp`: nhận việc, bước hoàn tác, hàm đọc và vẽ, lệnh `VGDMCP`.
-- `src/`: `Program.cs` (không tham số là bảng, `mcp` là chạy cho Claude), `Server.cs` (MCP), `Session.cs` (quyền, chọn cửa sổ), `Tools.cs` (công cụ), `Risk.cs` (lọc AutoLISP), `Lisp.cs` (đọc, viết AutoLISP), `Acad.cs` (gửi việc vào AutoCAD), `Shot.cs`, `Ui.cs` (bảng, ô hỏi), `Join.cs` (nối Claude Code, gói `.mcpb`), `Store.cs`, `huong_dan.md` (gửi cho Claude).
+- `src/`: `Program.cs` (không tham số là bảng, `mcp` là chạy cho Claude, `khung` là chạy cho khung VGD AI Chat), `Server.cs` (MCP), `Session.cs` (quyền, chọn cửa sổ), `Khung.cs` (phiên của khung VGD AI Chat: trả vé thay cho ô hỏi), `Tools.cs` (công cụ), `Risk.cs` (lọc AutoLISP), `Lisp.cs` (đọc, viết AutoLISP), `Acad.cs` (gửi việc vào AutoCAD), `Shot.cs`, `Ui.cs` (bảng, ô hỏi), `Join.cs` (nối Claude Code, gói `.mcpb`), `Store.cs`, `huong_dan.md` (gửi cho Claude).
 - `CAI_DAT.BAT`: biên dịch, chép vào thư mục người dùng.
 
 ## Kiểm thử
@@ -32,4 +32,5 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Luật chung của c
 - Chuỗi trong tệp việc phải cắt ngắn (`Lisp.LongText`): `read` của AutoLISP hỏng với chuỗi dài.
 - Không dùng hàm AutoLISP mà LT không có (tạo đối tượng COM ngoài, .NET, ObjectARX).
 - Thêm hàm vào danh sách chỉ đọc của `Risk.cs` chỉ khi biết chắc nó không sửa bản vẽ; thêm ca vào `dev/Test.cs`.
+- `Risk.Clear` chỉ trả True khi mọi lời gọi đụng file đều viết thẳng đường dẫn đã khai. Không nới.
 - Chữ từ Claude không bao giờ được tính là người dùng cho phép.

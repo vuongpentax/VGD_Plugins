@@ -3,6 +3,7 @@
 Chạy: python dev/test_max_dock.py [thư mục đã cài]   (cần PySide6; Linux chạy qua xvfb-run)
 VGD_SHOTS=<thư mục> thì lưu ảnh chụp.
 """
+import faulthandler
 import json
 import os
 import sys
@@ -14,7 +15,13 @@ INSTALLED = sys.argv[1] if len(sys.argv) > 1 else None
 sys.path[:0] = [str(kg.repo / 'mcp/VGD_3dsMax_MCP/dev')]
 DATA = kg.place(INSTALLED)
 kg.prepare(DATA)
-os.environ.setdefault('QTWEBENGINE_DISABLE_SANDBOX', '1')
+if kg.WINDOWS:
+    # Máy test không có card đồ hoạ
+    os.environ.setdefault('QT_QPA_PLATFORM', 'windows')
+    os.environ.setdefault('QT_OPENGL', 'software')
+else:
+    os.environ.setdefault('QTWEBENGINE_DISABLE_SANDBOX', '1')
+faulthandler.enable()
 import fake_max  # noqa: E402
 
 RT = fake_max.install()
