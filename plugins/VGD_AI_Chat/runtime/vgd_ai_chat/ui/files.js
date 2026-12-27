@@ -134,7 +134,7 @@ function showFiles() {
     el.className = 'file' + (f.error ? ' bad' : '');
     name.textContent = f.ten; name.title = f.ten;
     note.textContent = f.busy ? 'Đang đọc...' : f.error || f.note;
-    b.className = 'icon'; b.title = 'Bỏ tệp này'; b.setAttribute('aria-label', 'Bỏ tệp ' + f.ten); b.textContent = '×';
+    b.className = 'icon'; b.title = 'Bỏ tệp này'; b.setAttribute('aria-label', 'Bỏ tệp ' + f.ten); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     b.onclick = () => { files = files.filter(x => x !== f); answerWait(f.id, false); showFiles(); keepDraft(); };
     text.append(name, note);
     if (f.tep) {
