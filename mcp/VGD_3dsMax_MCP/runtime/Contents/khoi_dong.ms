@@ -11,14 +11,27 @@
 	-- Tới bản 2024 menu còn dùng menuMan và tự nhớ qua các lần mở, nên chỉ thêm khi chưa có
 	if (maxVersion())[1] < 27000 do try
 	(
-		if menuMan.findMenu "VGD" == undefined do
+		local menu = menuMan.findMenu "VGD"
+		local changed = false
+		if menu == undefined do
 		(
-			local menu = menuMan.createMenu "VGD"
-			menu.addItem (menuMan.createActionItem "VGD_3dsMax_MCP" "VGD") -1
+			menu = menuMan.createMenu "VGD"
 			local bar = menuMan.getMainMenuBar()
 			bar.addItem (menuMan.createSubMenuItem "VGD" menu) (bar.numItems() + 1)
-			menuMan.updateMenuBar()
+			menu.addItem (menuMan.createActionItem "VGD_3dsMax_MCP" "VGD") -1
+			changed = true
 		)
+		-- Máy đã có menu từ bản trước thì chỉ thêm mục còn thiếu
+		local titles = for i = 1 to menu.numItems() collect ((menu.getItem i).getTitle())
+		if findItem titles "VGD AI Chat" == 0 do
+		(
+			local item = menuMan.createActionItem "VGD_AI_Chat" "VGD"
+			item.setTitle "VGD AI Chat"
+			item.setUseCustomTitle true
+			menu.addItem item 1
+			changed = true
+		)
+		if changed do menuMan.updateMenuBar()
 	)
 	catch (format "VGD 3dsMax MCP, menu: %\n" (getCurrentException()))
 )

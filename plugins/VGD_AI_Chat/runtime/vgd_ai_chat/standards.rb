@@ -55,9 +55,12 @@ module VGD
           "#{HEAD}\n#{current.common}"
         end
 
+        # Khung chat trong 3ds Max, AutoCAD có hướng dẫn riêng (mcp/VGD_AI_Chat_Panel)
+        attr_writer :guide_file
+
         # Hướng dẫn gửi cho hãng, đã ghép phần chung
         def prompt
-          File.read(File.join(__dir__, 'prompt.md'), encoding: 'UTF-8').sub('{{QUY_CHUAN}}') { common }
+          File.read(@guide_file || File.join(__dir__, 'prompt.md'), encoding: 'UTF-8').sub('{{QUY_CHUAN}}') { common }
         end
 
         # Hãng chỉ nhận hướng dẫn ở tin đầu thì khi phần chung đổi giữa chừng phải gửi kèm phần mới.

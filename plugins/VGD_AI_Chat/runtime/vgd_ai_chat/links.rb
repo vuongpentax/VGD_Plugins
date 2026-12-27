@@ -326,6 +326,12 @@ module VGD
         ask(link, 'tools/call', { 'name' => tool['name'], 'arguments' => link.original(args, tool['inputSchema']) }.merge(ticket ? { '_meta' => { TICKET => ticket } } : {}), &done)
       end
 
+      # Hỏi riêng phần mềm mà khung chat đang nằm trong, ngoài các công cụ của bot
+      def ask_home(method, &done)
+        home = @all.find(&:home?)
+        ask(home, method, {}, &done) if home && home.problem.nil?
+      end
+
       # Người dùng bấm Dừng, hoặc lượt đã xong: bên kia thôi chờ, ô hỏi bên đó tự đóng
       def cancel
         jobs = @jobs

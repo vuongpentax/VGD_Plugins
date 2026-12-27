@@ -207,7 +207,7 @@ class Server(object):
             else:
                 self._respond(client, 200, _rpc(message_id, result))
 
-        waiting.call = self.link.call(session, str(params.get('name')), _dict(params.get('arguments')), reply)
+        waiting.call = self._ask(session, params, reply)
         if state['answered']:
             return
         # Chưa xong ngay: giữ kết nối, báo đều là còn đang chờ, vì bên kia tự bỏ khi lâu quá không nghe gì
@@ -215,6 +215,9 @@ class Server(object):
         client.out += (b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n'
                        b'Connection: close\r\n\r\n: cho\n\n')
         self.waiting.append(waiting)
+
+    def _ask(self, session, params, reply):
+        return self.link.call(session, str(params.get('name')), _dict(params.get('arguments')), reply)
 
     def _finish(self, waiting, result):
         if waiting not in self.waiting:

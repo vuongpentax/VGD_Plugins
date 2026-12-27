@@ -32,7 +32,7 @@ module VGD
       attr_writer :own_undo, :owner
       # links: 3ds Max, AutoCAD (links.rb). Chỉ khung chat có; Claude bên ngoài nối thẳng tới bên đó
       attr_writer :links
-      # changed_there: gọi khi vừa sửa xong trong phần mềm mà khung chat đang nằm (at_home), nhận phần nối và tên công cụ
+      # changed_there: gọi khi vừa sửa xong trong phần mềm mà khung chat đang nằm (at_home), nhận phần nối, tên công cụ, kết quả
       attr_writer :changed_there
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
 
@@ -236,7 +236,7 @@ module VGD
         @links.call(link, tool, args, ticket['ve'].to_s) do |result|
           # File vừa tạo thì sửa tiếp khỏi hỏi, như với SketchUp
           fresh.each { |f| @gate.made(f) if File.exist?(f) }
-          @changed_there&.call(link, tool['name']) unless result['isError']
+          @changed_there&.call(link, tool['name'], result) unless result['isError']
           done.call(result)
         end
       end

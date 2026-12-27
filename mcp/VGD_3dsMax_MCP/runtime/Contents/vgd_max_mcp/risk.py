@@ -19,6 +19,9 @@ SETTINGS = 'đổi cài đặt 3ds Max'
 MACHINE = 'xem thông tin máy'
 
 FILES = (DELETE, WRITE, SAVE)
+# Mã gửi cho khung VGD AI Chat (ve.py); bên đó có tên và luật riêng cho từng loại
+IDS = {DELETE: 'xoa', WRITE: 'ghi', SAVE: 'luu', OVERWRITE: 'de', DRAW: 've', RUN: 'chay', LOWLEVEL: 'thap', SCENE: 'canh', LOAD: 'nap', INDIRECT: 'ngam',
+       SETTINGS: 'cai', MACHINE: 'may'}
 # Những việc Ctrl+Z trong 3ds Max không lấy lại được
 PERMANENT = (DELETE, WRITE, SAVE, OVERWRITE, SCENE, RUN, LOWLEVEL, INDIRECT, SETTINGS)
 
@@ -127,8 +130,31 @@ def writes_undo(code):
 
 def paths(code):
     """Tên file viết thẳng trong code, để câu hỏi nói rõ đụng tới file nào."""
-    found = [s for s in split_code(code)[1] if len(s) < 260 and re.search(r'[^\s.]\.[A-Za-z0-9]{2,6}$', s)]
-    return list(dict.fromkeys(found))[:8]
+    return _written(code)[:8]
+
+
+def _written(code):
+    return list(dict.fromkeys(s for s in split_code(code)[1] if len(s) < 260 and re.search(r'[^\s.]\.[A-Za-z0-9]{2,6}$', s)))
+
+
+def _plain(path):
+    return re.sub(r'/+', '/', path.replace('\\', '/')).lower()
+
+
+def clear(code, declared, opened):
+    """Trong code chỉ có đúng những đường dẫn đã khai, nên biết chắc lệnh đụng tới file nào. opened: file đang mở, lưu nó thì không cần viết đường dẫn."""
+    written, wanted = {_plain(p) for p in _written(code)}, {_plain(p) for p in declared}
+    if not written and opened and set(kinds(code)) & set(FILES) == {SAVE}:
+        return wanted == {_plain(opened)}
+    return written == wanted
+
+
+FILE_CALLS = re.compile(r'\b(?:deleteFile|renameFile|copyFile|saveMaxFile|exportFile|saveNodes)\b', re.I)
+
+
+def only_files(code):
+    """Ngoài việc với file ra thì lệnh không làm gì khác."""
+    return reads_only(FILE_CALLS.sub('doesFileExist', split_code(code)[0]))
 
 
 ASSIGN = re.compile(r'(?<![=<>!:])(?:[-+*/]?=)(?![=])')

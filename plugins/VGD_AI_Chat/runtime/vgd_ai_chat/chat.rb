@@ -58,7 +58,7 @@ module VGD
         @links = new_links
         @links.on_change = -> { push_links }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
-        @dock = Dock.new(TITLE, on_change: -> { push_tray }, on_fail: -> { push('type' => 'message', 'role' => 'note', 'text' => 'Không áp được khung chat vào mép cửa sổ SketchUp trên máy này, nên để khung tự do.') })
+        @dock = new_dock(-> { push_tray }, -> { push('type' => 'message', 'role' => 'note', 'text' => "Không áp được khung chat vào mép cửa sổ #{Shared.name} trên máy này, nên để khung tự do.") })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = first_tab]
       end
@@ -194,6 +194,14 @@ module VGD
       def first_tab
         Tab.new(Sketchup.active_model || nil)
       end
+
+      # Mấy chỗ dưới đây khung chat trong 3ds Max, AutoCAD làm khác (mcp/VGD_AI_Chat_Panel/app/panel.rb)
+      def new_dock(on_change, on_fail)
+        Dock.new(TITLE, on_change: on_change, on_fail: on_fail)
+      end
+
+      # nil: các công cụ SketchUp
+      def own_tools; end
 
       def new_links
         Links.new
@@ -471,7 +479,7 @@ module VGD
 
       def push_state
         push('type' => 'state', 'app' => Shared.app, 'tab' => @tab.id, 'file' => @tab.name, 'folder' => work_folder,
-             'log' => @tab.data['log'], 'old' => @tab.data['old'].map { |chat| old_title(chat) }, 'running' => working_here?, 'draft' => @tab.draft)
+             'log' => @tab.data['log'], 'old' => old_list, 'running' => working_here?, 'draft' => @tab.draft)
         push_elsewhere(@lost ? 'closed' : nil)
         @lost = false
         push('type' => 'delta', 'text' => @partial) if working_here? && !@partial.empty?
@@ -738,7 +746,7 @@ module VGD
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
         request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: fresh + rules + [prompt, @links.line].compact.join("\n"), model: @model,
-                                       session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] })
+                                       session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] }, own: own_tools)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
         push_clock
@@ -780,15 +788,19 @@ module VGD
 
       def build_prompt(text, images, spoken, attached)
         files = images.each_with_index.map { |data, i| save_image(data, i) }
-        selected = @work.model ? @work.model.selection.size : 0
-        waiting = Pins.current&.open.to_a.size
-        lines = [text, "\n[SketchUp: file #{@work.path.empty? ? 'chưa lưu' : @work.path}, #{opened_group}đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}. Cấp độ quyền: #{mode_line}]"]
+        lines = [text, "\n[#{place_line}. Cấp độ quyền: #{mode_line}]"]
         since = since_last_turn
         lines << "[#{since}]" if since
         lines << '[Tin này có phần nhập bằng giọng nói, tên và số có thể nghe sai. Chỗ nào vô lý thì hỏi lại, đừng đoán]' if spoken
         files.each { |f| lines << "[Ảnh người dùng gửi, xem bằng công cụ user_image: #{File.basename(f)}]" }
         attached.each { |entry| lines << Attachments.line(entry) }
         lines.join("\n")
+      end
+
+      def place_line
+        selected = @work.model ? @work.model.selection.size : 0
+        waiting = Pins.current&.open.to_a.size
+        "SketchUp: file #{@work.path.empty? ? 'chưa lưu' : @work.path}, #{opened_group}đang chọn #{selected} đối tượng#{", #{waiting} comment chưa xong" if waiting.positive?}"
       end
 
       def opened_group
@@ -1106,10 +1118,14 @@ module VGD
         push_activity('Đang hoàn tác')
         tab.undo.run do |count, complete|
           push('type' => 'running', 'value' => working_here?) if tab.equal?(@tab)
-          add_log('note', complete ? "Đã hoàn tác cả lượt vừa rồi (#{count} bước). Muốn lấy lại thì bấm Ctrl+Y #{count} lần." : "Mới lùi được #{count} bước, SketchUp không cho lùi thêm. Xem lại model, cần thì mở bản sao lưu.", tab)
+          add_log('note', undone_line(count, complete), tab)
           tab.seen = Changes.snapshot(tab.model) if tab.open?
           push_undo
         end
+      end
+
+      def undone_line(count, complete)
+        complete ? "Đã hoàn tác cả lượt vừa rồi (#{count} bước). Muốn lấy lại thì bấm Ctrl+Y #{count} lần." : "Mới lùi được #{count} bước, SketchUp không cho lùi thêm. Xem lại model, cần thì mở bản sao lưu."
       end
 
       def back_up
@@ -1141,6 +1157,10 @@ module VGD
       end
 
       # ---- đoạn chat cũ của file này, chỉ hiện khi đoạn đang mở còn trống
+
+      def old_list
+        @tab.data['old'].map { |chat| old_title(chat) }
+      end
 
       def old_title(chat)
         first = chat['log'].find { |m| m['role'] == 'user' } || chat['log'].first

@@ -35,8 +35,10 @@ def text(value, error=False):
 class Plan(object):
     """kinds rỗng: chạy luôn. problem: lý do không làm. run: làm thật, trả về kết quả."""
 
-    def __init__(self, run=None, kinds=(), files=(), detail='', problem=None):
+    def __init__(self, run=None, kinds=(), files=(), detail='', problem=None, gone=(), over=(), clear=True, only_files=False):
         self.run, self.kinds, self.files, self.detail, self.problem = run, list(kinds), list(files), detail, problem
+        # Cho khung VGD AI Chat xét phép (ve.py): file khai xoá, khai ghi, có biết chắc đụng tới file nào không, có làm gì khác ngoài file không
+        self.gone, self.over, self.clear, self.only_files = list(gone), list(over), clear, only_files
 
 
 class Tools(object):
@@ -45,7 +47,7 @@ class Tools(object):
 
     def __init__(self):
         self.long_text = ''
-        # Số lần cảnh được ghi hoàn tác, ngay sau mỗi lần Claude sửa. Lệch là có thao tác khác xen vào
+        # Số lần cảnh được ghi hoàn tác, trước và sau mỗi lần Claude sửa. Lệch là có thao tác khác xen vào
         self.marks = []
 
     @staticmethod
@@ -150,6 +152,7 @@ class Tools(object):
 
     def _hold(self, name, work):
         """Cả lần gọi là một bước Undo. Lỗi giữa chừng thì trả cảnh lại như trước."""
+        before = int(rt.theHold.GetGlobalPutCount())
         rt.theHold.Begin()
         try:
             result = work()
@@ -159,7 +162,7 @@ class Tools(object):
             raise RuntimeError('%s\nĐã huỷ cả lần sửa này, cảnh như trước.' % error)
         rt.theHold.Accept('Claude: %s' % name)
         rt.redrawViews()
-        self.marks.append(int(rt.theHold.GetGlobalPutCount()))
+        self.marks.append((before, int(rt.theHold.GetGlobalPutCount())))
         return result
 
     def _plan_build(self, args):
@@ -322,7 +325,8 @@ class Tools(object):
         # Lưu, mở file, hoàn tác không được nằm trong một bước Undo
         outside = set(kinds) & {risk.SAVE, risk.SCENE, risk.LOAD}
         run = (lambda: self._paged(self._execute(code))) if outside else (lambda: self._hold('MAXScript', lambda: self._paged(self._execute(code))))
-        return Plan(run=run, kinds=kinds or [risk.DRAW], files=files, detail=code)
+        return Plan(run=run, kinds=kinds or [risk.DRAW], files=files, detail=code, gone=gone, over=over,
+                    clear=risk.clear(code, gone + over, self.path()), only_files=risk.only_files(code))
 
     @staticmethod
     def _execute(code):
@@ -334,23 +338,37 @@ class Tools(object):
 
     # ---- hoàn tác, sao lưu, chụp
 
-    def _plan_undo_last(self, _args):
+    def _plan_undo_last(self, args):
+        """so: số lần sửa liền nhau cần lùi, khung VGD AI Chat dùng cho nút Hoàn tác cả lượt."""
         if not self.marks:
             raise Bad('Chưa có lần sửa nào của mình để lùi.')
         self._still_last()
-        return Plan(run=self._undo, kinds=[risk.DRAW], detail='Lùi lần sửa gần nhất của Claude.')
+        times = _whole(args.get('so'), 1)
+        if not 1 <= times <= self._in_a_row():
+            raise Bad('Giữa các lần sửa đó có thao tác khác xen vào nên không tự lùi %d lần. Nhờ người dùng bấm Ctrl+Z.' % times)
+        return Plan(run=lambda: self._undo(times), kinds=[risk.DRAW], detail='Lùi lần sửa gần nhất của Claude.')
+
+    def _in_a_row(self):
+        """Số lần sửa gần nhất đứng liền nhau, không có thao tác khác xen giữa."""
+        count = 1
+        while count < len(self.marks) and self.marks[-count][0] == self.marks[-count - 1][1]:
+            count += 1
+        return count
 
     def _still_last(self):
-        if int(rt.theHold.GetGlobalPutCount()) != self.marks[-1]:
+        if int(rt.theHold.GetGlobalPutCount()) != self.marks[-1][1]:
             raise Bad('Sau lần sửa đó đã có thao tác khác trong 3ds Max (người dùng sửa, hoặc bấm chọn món), nên không tự lùi. '
                       'Sửa tiếp cho đúng, hoặc nhờ người dùng bấm Ctrl+Z.')
 
-    def _undo(self):
+    def _undo(self, times):
         self._still_last()  # người dùng có thể đã sửa trong lúc chờ bấm
-        rt.execute('max undo')
-        # Lùi rồi thì các mốc cũ hơn không còn so được
-        self.marks = []
-        return text('Đã lùi lần sửa gần nhất. Gọi scene_info xem lại cảnh.')
+        for _ in range(times):
+            rt.execute('max undo')
+        del self.marks[-times:]
+        # Chỗ vừa lùi về chính là ngay sau lần sửa trước đó, nên tính lại số của mốc đó theo bây giờ
+        if self.marks:
+            self.marks[-1] = (self.marks[-1][0], int(rt.theHold.GetGlobalPutCount()))
+        return text('Đã lùi %s. Gọi scene_info xem lại cảnh.' % ('lần sửa gần nhất' if times == 1 else '%d lần sửa' % times))
 
     def backup(self):
         """Chép một bản .max trước khi sửa, không đổi file đang mở. Trả về lời báo cho người dùng."""

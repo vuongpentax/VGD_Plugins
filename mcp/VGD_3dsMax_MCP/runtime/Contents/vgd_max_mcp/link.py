@@ -250,14 +250,17 @@ class Link(object):
         label = self.tool_box.LABELS.get(call.name)
         if label:
             self.recent = [(time.strftime('%H:%M'), label, not result.get('isError'))] + self.recent[:RECENT - 1]
-        extra = ['Cửa sổ 3ds Max đang mở: %s' % (os.path.basename(self.tool_box.path()) or 'cảnh chưa lưu')]
-        if not call.session.told or time.time() - call.session.used > IDLE:
-            # Nghỉ lâu thì bên kia có thể đã rút gọn cuộc trò chuyện, nên gửi lại hướng dẫn
-            call.session.told = True
-            extra.append('<huong_dan>\n%s\n</huong_dan>' % guide())
+        extra = ['Cửa sổ 3ds Max đang mở: %s' % (os.path.basename(self.tool_box.path()) or 'cảnh chưa lưu')] + self._guide(call)
         call.session.used = time.time()
         call.reply(dict(result, content=result['content'] + [{'type': 'text', 'text': t} for t in extra]))
         self.on_change()
+
+    def _guide(self, call):
+        if not call.session.told or time.time() - call.session.used > IDLE:
+            # Nghỉ lâu thì bên kia có thể đã rút gọn cuộc trò chuyện, nên gửi lại hướng dẫn
+            call.session.told = True
+            return ['<huong_dan>\n%s\n</huong_dan>' % guide()]
+        return []
 
     def drop(self, call):
         """Bên kia thôi chờ: câu hỏi biến mất, bấm muộn cũng không làm nữa."""

@@ -120,7 +120,7 @@ module AiChatTicketTest
       links.begin_turn('x')
       tools.links = links
       changed = []
-      tools.changed_there = ->(l, name) { changed << [l.id, name] }
+      tools.changed_there = ->(l, name, _) { changed << [l.id, name] }
       call = lambda do |mode, ids, ghi = nil|
         link.ids, link.ghi, link.calls = ids, ghi, []
         asked.clear

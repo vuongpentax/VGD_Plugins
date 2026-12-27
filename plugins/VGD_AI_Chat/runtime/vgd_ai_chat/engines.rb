@@ -17,10 +17,10 @@ module VGD
       SKETCHUP_TOOLS = %w[run_ruby build modify undo_last layout_info layout_edit measure takeoff checkup make_scenes model_info screenshot user_image user_file read_more read_pins reply_pin guide suggest_rule read_skill].freeze
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền),
-      # linked (tên công cụ của 3ds Max, AutoCAD đang bật)
-      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, keyword_init: true) do
+      # linked (tên công cụ của 3ds Max, AutoCAD đang bật), own (công cụ của chính khung chat, bỏ trống là khung trong SketchUp)
+      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, :own, keyword_init: true) do
         def tools
-          SKETCHUP_TOOLS + linked.to_a
+          (own || SKETCHUP_TOOLS) + linked.to_a
         end
       end
 

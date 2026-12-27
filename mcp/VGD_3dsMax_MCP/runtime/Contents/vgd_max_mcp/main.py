@@ -1,5 +1,5 @@
 """Khởi động trong 3ds Max: nối các phần lại, chạy timer trên luồng chính."""
-from . import panel, scene, store
+from . import chat, panel, scene, store
 from .link import Link
 from .qt import QtCore, QtWidgets
 
@@ -11,15 +11,18 @@ _state = {}
 def start():
     if _state:
         return
-    link = Link(scene.Tools())
+    tools = scene.Tools()
+    link = Link(tools)
     timer = QtCore.QTimer()
-    _state.update(link=link, timer=timer, panel=None, asks={}, window=_main_window())
+    window = _main_window()
+    _state.update(link=link, timer=timer, panel=None, asks={}, window=window, chat=chat.Chat(tools, window))
     link.on_change = _changed
     link.on_ask = _changed
     timer.timeout.connect(_tick)
     timer.start(TICK)
     app = QtWidgets.QApplication.instance()
     app.aboutToQuit.connect(link.shutdown)
+    app.aboutToQuit.connect(_state['chat'].shutdown)
     link.look()
     # Lần đầu sau khi cài thì mở bảng cho người dùng thấy
     if not store.settings().get('seen'):
@@ -40,8 +43,15 @@ def toggle():
     now.show()
 
 
+def toggle_chat():
+    """Lệnh menu: bật, tắt khung VGD AI Chat gắn trong 3ds Max."""
+    start()
+    _state['chat'].toggle()
+
+
 def _tick():
     _state['link'].tick()
+    _state['chat'].tick()
     if _state['panel'] is not None:
         _state['panel'].step()
 
