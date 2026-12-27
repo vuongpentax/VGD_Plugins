@@ -286,7 +286,7 @@ namespace VGD.AutoCad
             {
                 StringBuilder name = new StringBuilder(80);
                 GetClassName(child, name, name.Capacity);
-                if (name.ToString() == wanted) found = child;
+                if (name.ToString().IndexOf(wanted, StringComparison.OrdinalIgnoreCase) >= 0) found = child;
                 return found == IntPtr.Zero;
             }, IntPtr.Zero);
             return found;
