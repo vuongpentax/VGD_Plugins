@@ -82,20 +82,20 @@ namespace VGD.Khung
             int width = Wide * Native.Dpi(Handle) / 96, height = Math.Max(520, screen.Height * 2 / 3);
             Bounds = new Rectangle(screen.Right - width - 40, screen.Bottom - height - 40, width, height);
             Controls.Add(words);
-            Native.Hollow(Handle);
             Clear(true);
             timer.Tick += delegate { Look(); };
         }
 
         protected override bool ShowWithoutActivation { get { return false; } }
 
-        // Trong suốt: chỗ nào trang không vẽ thì thấy cửa sổ bên dưới. Lúc mới mở chưa có trang thì cũng chưa nhận chuột
+        // Trong suốt: chỗ nào trang không vẽ thì thấy cửa sổ bên dưới. Lúc mới mở chưa có trang thì giấu đi, nhưng vẫn tô nền cả cửa sổ một lượt: chỗ chưa tô lần nào thì Windows để trắng, sau này lộ ra là thấy
         void Clear(bool on)
         {
             words.Visible = telling = !on;
             BackColor = on ? Color.Black : Color.FromArgb(0xF7, 0xF7, 0xF5);
             Native.SeeThrough(Handle, on);
-            Native.SetWindowRgn(Handle, on ? Native.CreateRectRgn(0, 0, 0, 0) : IntPtr.Zero, true);
+            Native.Cloak(Handle, on);
+            if (!on) Native.SetWindowRgn(Handle, IntPtr.Zero, true);
         }
 
         protected override void OnShown(EventArgs e)
@@ -185,7 +185,6 @@ namespace VGD.Khung
             {
                 view = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = Color.Transparent };
                 Controls.Add(view);
-                Native.Hollow(view.Handle);
                 string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VGD_AI_Chat", "trinh_duyet");
                 await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data, null));
                 CoreWebView2 core = view.CoreWebView2;
@@ -217,11 +216,11 @@ namespace VGD.Khung
             if (said == "keo") { Drag(); return; }
             if (born == null || (said != "tron" && said != "vuong")) return;
             born = null;
-            bool cut = said == "tron" && !telling;
+            bool retold = telling;
             if (telling) { words.Hide(); telling = false; BackColor = Color.Black; Native.SeeThrough(Handle, true); }
-            // Kiểu bong bóng thì phần chat đã cắt hình từ trước, trừ khi lời báo đã hiện đè lên
-            if (said == "vuong") Native.SetWindowRgn(Handle, IntPtr.Zero, true);
-            else if (!cut) view.CoreWebView2.PostWebMessageAsString("cat");
+            // Phần chat đã cắt hình từ trước, trừ khi lời báo đã hiện đè lên
+            if (retold && said == "tron") view.CoreWebView2.PostWebMessageAsString("cat");
+            Native.Cloak(Handle, false);
         }
 
         // Cửa sổ chạy theo chuột từng khung hình của màn hình, không chờ phần chat. Thả ra thì window_dock.rb nhớ chỗ
@@ -281,10 +280,9 @@ namespace VGD.Khung
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point point);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect box);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
-        [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr item);
-        [DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int kind);
-        [DllImport("user32.dll")] static extern IntPtr SetClassLongPtrW(IntPtr window, int kind, IntPtr value);
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int kind, ref int value, int size);
         [DllImport("dwmapi.dll")] public static extern int DwmFlush();
         [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr window, ref Blur blur);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
@@ -312,8 +310,8 @@ namespace VGD.Khung
             DeleteObject(blur.Region);
         }
 
-        // Chỗ vừa lộ thêm thì Windows tô ngay bằng màu nền của loại cửa sổ, mặc định là trắng. Đổi sang đen, là trong suốt ở đây, để khỏi loé trắng quanh nút tròn
-        public static void Hollow(IntPtr window) { SetClassLongPtrW(window, -10, GetStockObject(4)); }
+        // Giấu khỏi màn hình mà vẫn vẽ như thường
+        public static void Cloak(IntPtr window, bool on) { int value = on ? 1 : 0; DwmSetWindowAttribute(window, 13, ref value, 4); }
 
         // Nút chuột còn đang nhấn: nút trái, hoặc nút phải ở máy của người thuận tay trái
         public static bool Held() { return (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0; }
