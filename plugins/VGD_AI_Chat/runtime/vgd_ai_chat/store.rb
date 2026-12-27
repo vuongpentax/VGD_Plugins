@@ -50,7 +50,7 @@ module VGD
       end
 
       def self.running?(pid)
-        return windows_running?(pid) if Gem.win_platform?
+        return windows_running?(pid) if RUBY_PLATFORM.match?(/mingw|mswin/)
 
         Process.kill(0, pid)
         true
