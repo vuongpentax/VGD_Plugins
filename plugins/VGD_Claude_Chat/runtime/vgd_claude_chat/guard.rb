@@ -416,10 +416,10 @@ module VGD
 
       # Dữ liệu của khung chat, có khoá ký comment và công tắc quyền: không ghi được chỗ nào ngoài thư mục tạm; không đọc được cài đặt và đoạn chat
       def private_place?(action, real)
-        root = @gate.real_path(Store.root)
-        return false if own_place?(real) || !(real == root || real.start_with?("#{root}/"))
+        root = @gate.own_roots.find { |dir| real == dir || real.start_with?("#{dir}/") }
+        return false if own_place?(real) || root.nil?
 
-        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|chats/)}).nil?
+        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|cai_dat\.json|chats/)}).nil?
       end
 
       # Thư mục tạm riêng của khung chat

@@ -50,8 +50,35 @@ jobs:
           ruby dev/test_pins.rb
           ruby dev/test_chat.rb
           ruby dev/test_outside.rb
+          ruby dev/test_links.rb
           ruby dev/test_dock.rb
           ruby dev/test_reload.rb
+
+  # Khung chat với chính hai phần nối trong mcp/ (3ds Max, AutoCAD là giả). Hai phần đó có thể còn nằm ở nhánh riêng
+  noi-phan-mem:
+    name: Nối 3ds Max, AutoCAD trên Windows
+    runs-on: windows-latest
+    env:
+      MCP_BRANCH: claude/vgd-mcp-3dsmax-autocad-29j18y
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '2.7'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test với hai phần nối thật
+        shell: bash
+        run: |
+          if [ ! -d mcp ]; then
+            git fetch --depth 1 origin "$MCP_BRANCH" && mkdir -p "$RUNNER_TEMP/noi" && git archive FETCH_HEAD mcp | tar -x -C "$RUNNER_TEMP/noi" || { echo "::warning::Không thấy thư mục mcp, bỏ qua"; exit 0; }
+            cd plugins/VGD_Claude_Chat
+            VGD_MCP_DIR="$RUNNER_TEMP/noi/mcp" ruby dev/test_links_real.rb
+          else
+            cd plugins/VGD_Claude_Chat
+            VGD_MCP_DIR="$GITHUB_WORKSPACE/mcp" ruby dev/test_links_real.rb
+          fi
 
   quy-uoc-va-giao-dien:
     name: Quy ước repo và giao diện (Playwright)

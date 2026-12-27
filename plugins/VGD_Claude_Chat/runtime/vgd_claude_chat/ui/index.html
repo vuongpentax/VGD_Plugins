@@ -186,6 +186,9 @@
     <div class="row"><button class="main" id="skill-add">Thêm skill</button><button id="skills-close">Đóng</button></div>
   </section>
   <section id="outside" hidden>
+    <strong>3ds Max và AutoCAD</strong>
+    <p>Cho bot trong khung chat này xem, vẽ, sửa luôn trong hai phần mềm đó trên cùng máy, dùng được với cả ba hãng. Cần cài VGD 3dsMax MCP, VGD AutoCAD MCP trước. Ô hỏi phép hiện ở phần mềm đó; xoá, lưu, ghi file thì lần nào cũng hỏi.</p>
+    <div id="links"></div>
     <strong>Claude bên ngoài</strong>
     <p>Cho Claude Code và app Claude trên máy này xem, dựng, sửa model trong SketchUp, khỏi qua khung chat. Chỉ trong máy này, không mở ra mạng. Xoá file, lưu đè, comment người khác viết thì vẫn hỏi ở đây.</p>
     <label><input type="checkbox" class="vgd-switch-input" id="outside-on"><span>Cho Claude bên ngoài kết nối</span></label>
@@ -755,11 +758,34 @@ function showStrip() {
   $('strip').setAttribute('aria-label', `Mở khung chat${said ? '. ' + said : ''}`);
 }
 
+// ---- 3ds Max, AutoCAD: công tắc riêng từng cái, kèm lý do chưa dùng được
+function showLinks(e) {
+  e.list.forEach(link => {
+    let label = $('link-' + link.id);
+    if (!label) {
+      label = document.createElement('label'); label.id = 'link-' + link.id;
+      const input = document.createElement('input'), text = document.createElement('span');
+      input.type = 'checkbox'; input.className = 'vgd-switch-input';
+      input.onchange = () => sketchup.link_on(link.id, input.checked);
+      text.append('Dùng ' + link.name, document.createElement('small'));
+      label.append(input, text); $('links').appendChild(label);
+    }
+    label.querySelector('input').checked = link.on;
+    label.querySelector('small').textContent = !link.on ? 'Đang tắt.' : link.problem ? `Chưa dùng được: ${link.problem}.` : 'Dùng được. Nhắn bot làm trong ' + link.name + '.';
+  });
+}
+
 // ---- Claude bên ngoài: Claude Code, app Claude trên cùng máy
+let linkWatch = null;
 function openOutside(open) {
   $('outside').hidden = !open;
   $('outside-open').setAttribute('aria-expanded', open);
-  if (open) { openRules(false); openStandards(false); openSkills(false); $('log').scrollTop = 0; sketchup.outside(); }
+  clearInterval(linkWatch);
+  if (open) {
+    openRules(false); openStandards(false); openSkills(false); $('log').scrollTop = 0; sketchup.outside(); sketchup.links();
+    // Người dùng qua bên kia bật rồi quay lại thì thấy ngay
+    linkWatch = setInterval(() => sketchup.links(), 3000);
+  }
 }
 
 const WHERE = {
@@ -985,7 +1011,7 @@ const handlers = {
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
-  elsewhere: showElsewhere, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  links: showLinks, elsewhere: showElsewhere, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage,
   question: addQuestion, outside: showOutside, tray: showTray,
   copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')

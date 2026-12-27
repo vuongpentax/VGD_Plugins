@@ -452,7 +452,8 @@ module VGD
 
       def send_there(call, window, session_id, args)
         call.until = Time.now + WAIT_THERE
-        call.relay = Relay.new(window, saved['key'].to_s, session_id, call.name, args)
+        call.relay = Relay.new(window.port, Windows.key(saved['key'].to_s, window.pid, window.port), session_id,
+                               'tools/call', { 'name' => call.name, 'arguments' => args, '_meta' => { 'file' => window.path } })
         @windows.forget(window.pid) if call.relay.answer
         hear(call)
         call

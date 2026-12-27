@@ -52,6 +52,8 @@ module VGD
         @models = Models.new { models_changed }
         StandardsSync.on_change = -> { push_standards }
         Outside.current.on_change = -> { push_outside }
+        @links = Links.new
+        @links.on_change = -> { push_links }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         @dock = Dock.new(TITLE, on_change: -> { push_tray }, on_fail: -> { push('type' => 'message', 'role' => 'note', 'text' => 'Không áp được khung chat vào mép cửa sổ SketchUp trên máy này, nên để khung tự do.') })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
@@ -166,6 +168,8 @@ module VGD
         @setup.shutdown
         @limits.shutdown
         @models.shutdown
+        @links.on_change = nil
+        @links.shutdown
         StandardsSync.on_change = nil
         Outside.current.on_change = nil
         StandardsSync.stop
@@ -219,6 +223,8 @@ module VGD
         @dialog.add_action_callback('outside_copy') { |_| push('type' => 'copy', 'text' => Outside.current.code_command) }
         @dialog.add_action_callback('outside_answer') { |_, id, allowed, free| Outside.current.answer(id.to_i, allowed == true, free == true) }
         @dialog.add_action_callback('outside_undo') { |_| Outside.current.undo }
+        @dialog.add_action_callback('links') { |_| push_links }
+        @dialog.add_action_callback('link_on') { |_, id, on| @links.turn(id.to_s, on == true) }
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
@@ -353,6 +359,7 @@ module VGD
         push_rules
         push_standards
         push_outside
+        push_links
         push_tray
         push_setup
         @pins.push_state
@@ -563,6 +570,7 @@ module VGD
           log_work('note', "#{said}. Xem lại trong mục Quy tắc.")
         end
         @tools.draw_page = ->(tep, page, width, area, &done) { draw_page(tep, page, width, area, &done) }
+        @tools.links = @links
         @tools.on_plan = ->(plan) { log_work('assistant', plan) unless plan.strip.empty? }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
@@ -580,10 +588,11 @@ module VGD
         session = @work.data['sessions'][@engine.id]
         rules, @rules_sent = Rules.for_turn(session && @work.data['rules'].to_h[@engine.id], @engine.own_skills? ? [] : Skills.on)
         fresh = standards_part(session)
+        begin_links(session)
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
-        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: fresh + rules + prompt, model: @model,
-                                       session: session, server: @server, mode: @gate.mode)
+        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: fresh + rules + [prompt, @links.line].compact.join("\n"), model: @model,
+                                       session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] })
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
         push_clock
@@ -599,6 +608,14 @@ module VGD
         part, now = Standards.for_turn(session && sent[@engine.id].to_s)
         @work.data['quy_chuan'] = sent.merge(@engine.id => now)
         part
+      end
+
+      # Cuộc trò chuyện mới với hãng thì bên 3ds Max, AutoCAD cũng tính là phiên mới, để gửi lại hướng dẫn
+      def begin_links(session)
+        known = @work.data['noi'].to_h
+        known = known.merge(@engine.id => SecureRandom.hex(6)) unless session && known[@engine.id]
+        @work.data['noi'] = known
+        @links.begin_turn(known[@engine.id])
       end
 
       def build_prompt(text, images, spoken, attached)
@@ -736,6 +753,7 @@ module VGD
       rescue StandardError => e
         @turn&.stop
         @turn = nil
+        @links.cancel
         @questions.clear
         @held.clear
         log_work('error', "Lỗi khung chat: #{e.message}")
@@ -825,7 +843,12 @@ module VGD
         "#{reason}, đang thử lại lần #{attempt}/#{total}"
       end
 
+      LINKED_TOOL = /(?:\A|[^a-z0-9])(max|cad)_\w+\z/.freeze
+
       def activity(tool)
+        app = { 'max' => '3ds Max', 'cad' => 'AutoCAD' }[tool[LINKED_TOOL, 1]]
+        return "Đang làm trong #{app}" if app
+
         found = TOOL_NAMES.find { |name, _| tool.end_with?(name) }
         found ? found[1] : "Đang dùng #{tool}"
       end
@@ -838,6 +861,7 @@ module VGD
         text ? doubt_rules : keep_rules(@rules_sent)
         @turn.remove_files
         @turn = nil
+        @links.cancel
         note_usage(@meter.times)
         turn_over
         @questions.clear
@@ -876,6 +900,7 @@ module VGD
         doubt_rules
         pages_waiting.clear
         @questions.keys.each { |id| answer(id, false) }
+        @links.cancel
         @turn = nil
         held = @held
         @held = []
@@ -1030,6 +1055,12 @@ module VGD
         push_rules(e.message)
       rescue SystemCallError => e
         push_rules("Chưa lưu được: #{e.message}")
+      end
+
+      # ---- 3ds Max, AutoCAD (links.rb)
+
+      def push_links
+        push('type' => 'links', 'list' => @links.value)
       end
 
       # ---- Claude bên ngoài (outside.rb)

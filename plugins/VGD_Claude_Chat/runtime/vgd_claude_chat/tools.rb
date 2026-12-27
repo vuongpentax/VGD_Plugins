@@ -30,6 +30,8 @@ module VGD
       # draw_page: nhờ khung chat vẽ một trang PDF thành ảnh (tệp, trang, rộng, vùng), khối nhận ảnh JPEG hoặc nil kèm lý do
       # own_undo: nơi nhớ các lần sửa của bot, để tự hoàn tác (turn_undo.rb). owner: phiên nào đang gọi
       attr_writer :own_undo, :owner
+      # links: 3ds Max, AutoCAD (links.rb). Chỉ khung chat có; Claude bên ngoài nối thẳng tới bên đó
+      attr_writer :links
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :skills, :draw_page
 
       # Các công cụ đụng tới model
@@ -42,7 +44,7 @@ module VGD
       end
 
       def list
-        @skills ? tools : tools.reject { |t| t['name'] == 'read_skill' }
+        (@skills ? tools : tools.reject { |t| t['name'] == 'read_skill' }) + (@links ? @links.offered : [])
       end
 
       def tools
@@ -186,9 +188,24 @@ module VGD
       end
 
       def run_tool(name, args, &done)
+        link, tool = @links&.find(name)
+        return linked(link, tool, args, &done) if link
         return use_tool(name, args, &done) unless ON_MODEL.include?(name)
 
         here(done) { |reply| use_tool(name, args, &reply) }
+      end
+
+      # Công cụ của 3ds Max, AutoCAD. Bên đó giữ mức quyền và luôn tự hỏi khi xoá, lưu, ghi file; ở đây chỉ thêm phần chặt hơn của khung chat:
+      # Plan thì chỉ xem, Manual thì lần sửa nào cũng phải có người bấm, dù bên đó đang để tự sửa
+      def linked(link, tool, args, &done)
+        run = -> { @links.call(link, tool, args, &done) }
+        return run.call if tool.dig('annotations', 'readOnlyHint') == true
+
+        gate = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: ''))
+        return done.call(text("Đang ở cấp Plan: chỉ xem #{link.label}, chưa được sửa gì. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.", true)) if gate.plan?
+        return run.call unless gate.mode == 'default' && link.free?
+
+        @ask.call([Risk::LINKED[link.id]], [], (args['code'] || detail_of(args)).to_s) { |allowed| allowed ? run.call : done.call(text(REFUSED, true)) }
       end
 
       # Đổi tab được bất cứ lúc nào, nên phải xem lại ngay trước mỗi lần đụng vào model, kể cả sau khi người dùng bấm cho phép

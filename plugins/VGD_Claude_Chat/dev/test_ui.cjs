@@ -585,6 +585,15 @@ const check = (name, ok, detail) => {
   await page.click('#drawer-open'); await page.waitForTimeout(300);
   await page.click('#outside-open'); await page.waitForTimeout(300);
   check('mở Kết nối: đang tắt, chỉ có công tắc', await page.isVisible('#outside-on') && !(await page.isChecked('#outside-on')) && !(await page.isVisible('#outside-more')) && (await page.textContent('#outside-now')) === 'Đang tắt.' && (await lastCall('outside')) !== null);
+  // 3ds Max, AutoCAD: công tắc riêng từng cái, chữ do phần nối báo về hiện nguyên chữ
+  const links = (max, cad) => receive({ type: 'links', list: [{ id: 'max', name: '3ds Max', on: false, problem: null, ...max }, { id: 'cad', name: 'AutoCAD', on: false, problem: 'chưa cài VGD AutoCAD MCP', ...cad }] });
+  await links(); await links();
+  check('có hai công tắc 3ds Max, AutoCAD, đang tắt, vẽ lại không nhân đôi', (await page.locator('#links input').count()) === 2 && !(await page.isChecked('#link-max input')) && (await page.textContent('#link-cad small')) === 'Đang tắt.');
+  await page.click('#link-max');
+  check('gạt 3ds Max thì gọi đúng phần mềm', JSON.stringify(await lastCall('link_on')) === JSON.stringify(['link_on', 'max', true]));
+  await links({ on: true }, { on: true, problem: 'chưa cài <b>VGD</b>' });
+  check('nói rõ bên nào dùng được, bên nào chưa và vì sao', (await page.textContent('#link-max small')).startsWith('Dùng được') && (await page.textContent('#link-cad small')) === 'Chưa dùng được: chưa cài <b>VGD</b>.' && (await page.locator('#links b').count()) === 0);
+  await shot('noi_phan_mem');
   await page.click('#outside-on');
   check('gạt công tắc thì bật', JSON.stringify(await lastCall('outside_on')) === JSON.stringify(['outside_on', true]));
   await outside({ recent: [['10:05', 'Dựng hình', true], ['10:06', 'Thao tác <b>x</b>', false]] });

@@ -16,8 +16,13 @@ module VGD
                 '"[Net.ServicePointManager]::SecurityProtocol = \'Tls12\'; irm %s | iex"'
       SKETCHUP_TOOLS = %w[run_ruby build modify undo_last layout_info layout_edit measure takeoff checkup make_scenes model_info screenshot user_image user_file read_more read_pins reply_pin guide suggest_rule read_skill].freeze
 
-      # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền)
-      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, keyword_init: true)
+      # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền),
+      # linked (tên công cụ của 3ds Max, AutoCAD đang bật)
+      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, keyword_init: true) do
+        def tools
+          SKETCHUP_TOOLS + linked.to_a
+        end
+      end
 
       class Base
         def env_text(name)
@@ -187,7 +192,7 @@ module VGD
         end
 
         def command(request)
-          tools = SKETCHUP_TOOLS.map { |t| "mcp__sketchup__#{t}" } + %w[Skill]
+          tools = request.tools.map { |t| "mcp__sketchup__#{t}" } + %w[Skill]
           config = write(request, 'mcp.json', JSON.generate(mcp_config(request.server)))
           settings = write(request, 'quyen.json', JSON.generate(permissions(request.server)))
           mode = request.mode || Gate::DEFAULT
@@ -351,7 +356,7 @@ module VGD
 
         def command(request)
           write(request, '.agents/mcp_config.json', JSON.generate(mcp_config(request.server)))
-          settings = write(request, 'agy.json', JSON.generate(permissions))
+          settings = write(request, 'agy.json', JSON.generate(permissions(request.tools)))
           args = ['--input-format stream-json', '--output-format stream-json', "--settings #{quote(settings)}"]
           args << "--model #{valid_model(request)}" if valid_model(request)
           args << "--conversation #{valid_session(request)}" if valid_session(request)
@@ -382,9 +387,9 @@ module VGD
 
         # Chỉ được dùng công cụ SketchUp, nên cấp độ quyền và luật cứng do cổng chung ở run_ruby giữ.
         # Công cụ ghi file, chạy lệnh, tải file có sẵn của agy đều bị cấm; strict để agy không tự chuyển sang chế độ tự duyệt.
-        def permissions
+        def permissions(tools)
           { 'toolPermission' => 'strict', 'allowNonWorkspaceAccess' => false,
-            'permissions' => { 'allow' => SKETCHUP_TOOLS.map { |t| "mcp(sketchup/#{t})" },
+            'permissions' => { 'allow' => tools.map { |t| "mcp(sketchup/#{t})" },
                                'deny' => %w[command unsandboxed write_file execute_url download_url].map { |a| "#{a}(*)" } } }
         end
 
@@ -478,7 +483,7 @@ module VGD
 
         # Chỉ được đọc trên máy, và chỉ nối với đúng cửa sổ SketchUp này. Cấp độ quyền và luật cứng do cổng chung ở run_ruby giữ
         def command(request)
-          names = SKETCHUP_TOOLS.map { |t| "'#{t}'" }.join(',')
+          names = request.tools.map { |t| "'#{t}'" }.join(',')
           config = { 'url' => "'#{request.server.url}'", 'bearer_token_env_var' => "'#{TOKEN_NAME}'", 'tool_timeout_sec' => 3600,
                      'default_tools_approval_mode' => "'approve'", 'enabled_tools' => "[#{names}]" }
           args = ['exec', '--json', '--sandbox read-only', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules']

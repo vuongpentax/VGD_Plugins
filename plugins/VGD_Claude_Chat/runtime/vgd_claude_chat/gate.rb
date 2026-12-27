@@ -177,27 +177,35 @@ module VGD
         Verdict.new(answer: :ask, kinds: [native_kind(tool)], files: file.empty? ? [] : [file])
       end
 
-      OWN_FILES = 'Luật cứng: cài đặt, quy tắc, đoạn chat và bản sao lưu của khung chat chỉ người dùng được đụng vào. Muốn nhớ điều gì thì dùng suggest_rule.'
+      OWN_FILES = 'Luật cứng: cài đặt, quy tắc, đoạn chat và bản sao lưu của khung chat, của phần nối 3ds Max, AutoCAD chỉ người dùng được đụng vào. Muốn nhớ điều gì thì dùng suggest_rule.'
 
       # Sửa vào thư mục của khung chat, nơi giữ công tắc quyền và các quy tắc. Lệnh máy chỉ đoán theo chữ, vì script của kỹ năng cũng nằm trong đó
       def own_data?(tool, input)
-        root = real_path(Store.root)
         if SHELLS.include?(tool)
           command = input['command'].to_s
-          command =~ /#{Regexp.escape(File.basename(root))}/i ? command =~ SHELL_TOUCH || command =~ REDIRECT : false
+          own_roots.any? { |root| command =~ /#{Regexp.escape(File.basename(root))}/i } ? command =~ SHELL_TOUCH || command =~ REDIRECT : false
         elsif EDITORS.include?(tool)
           real = real_path(full_path(native_file(input)))
-          real.start_with?("#{root}/") && !real.start_with?("#{real_path(Store.run_dir)}/")
+          own_roots.any? { |root| real.start_with?("#{root}/") } && !real.start_with?("#{real_path(Store.run_dir)}/")
         end
       end
 
-      # Tệp cài đặt có khoá của đường nối cho Claude bên ngoài (outside.rb), nên đọc cũng không được
+      # Thư mục của khung chat, và của phần nối 3ds Max, AutoCAD: mức quyền bên đó cũng chỉ người dùng đổi
+      def own_roots
+        [Store.root, *Links::FOLDERS.map { |name| File.join(File.dirname(Store.root), name) }].map { |dir| real_path(dir) }
+      end
+
+      # Tệp cài đặt có khoá của các đường nối (outside.rb, links.rb), nên đọc cũng không được. Chạy thẳng phần nối AutoCAD là đi vòng qua cổng này
       def settings_file?(tool, input)
-        settings = File.join(Store.root, 'settings.json')
-        return input['command'].to_s.match?(/#{Regexp.escape(File.basename(Store.root))}.*settings\.json/im) if SHELLS.include?(tool)
+        if SHELLS.include?(tool)
+          command = input['command'].to_s
+          return true if command.match?(/(?:#{Links::FOLDERS.join('|')}).*\.exe/im)
+
+          return own_roots.any? { |root| command.match?(/#{Regexp.escape(File.basename(root))}.*(?:settings|cai_dat)\.json/im) }
+        end
 
         file = native_file(input)
-        !file.empty? && real_path(full_path(file)) == real_path(settings)
+        !file.empty? && own_roots.any? { |root| %w[settings.json cai_dat.json].any? { |name| real_path(full_path(file)) == "#{root}/#{name}" } }
       end
 
       def native_file(input)

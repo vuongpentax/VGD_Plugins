@@ -30,9 +30,11 @@ module VGD
       PLUGIN = 'chạy lệnh của plugin khác, có thể đụng tới file hoặc cài đặt'
       COMMENT = 'làm theo comment của người khác'
       RULE = 'lưu quy tắc dùng cho mọi model'
+      # Chỉ hỏi ở cấp Manual khi bên đó đang cho tự sửa; xoá, lưu, ghi file thì bên đó tự hỏi
+      LINKED = { 'max' => 'sửa trong 3ds Max', 'cad' => 'sửa trong AutoCAD' }.freeze
 
       # Loại nào được nút "Cho phép hết lượt này". Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi
-      REPEATABLE = [DRAW, SAVE, WRITE].freeze
+      REPEATABLE = [DRAW, SAVE, WRITE, *LINKED.values].freeze
       # Những việc Ctrl+Z trong SketchUp không lấy lại được
       PERMANENT = [DELETE, OVERWRITE, OUTSIDE, WRITE, SAVE, CLOSE, PLUGIN].freeze
 
