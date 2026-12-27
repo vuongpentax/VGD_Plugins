@@ -528,6 +528,8 @@ module AiChatDockTest
     REAL.move(main, 160, 80, 1000, 650)
     dock.tick
     check 'Windows thật: dời cửa sổ chính thì đi theo', REAL.rect(panel)[2] == REAL.rect(view)[2] && REAL.rect(panel) != box
+    frame = -> { Fiddle::Function.new(Fiddle.dlopen('user32')['GetWindowLongW'], [Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_INT], Fiddle::TYPE_INT).call(panel, -16) & 0x00C40000 }
+    framed = frame.call
     dock.fold(true, 1.0)
     region = "\0".b * 16
     kind = Fiddle::Function.new(Fiddle.dlopen('user32')['GetWindowRgnBox'], [Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT)
@@ -537,10 +539,9 @@ module AiChatDockTest
     under = Fiddle::Function.new(Fiddle.dlopen('user32')['WindowFromPoint'], [Fiddle::TYPE_LONG_LONG], Fiddle::TYPE_LONG_LONG)
     point = [inner[0] + 60, inner[1] + 60].pack('l2').unpack1('q')
     check 'Windows thật: phần đã giấu không nhận chuột', under.call(point) != panel
-    frame = -> { Fiddle::Function.new(Fiddle.dlopen('user32')['GetWindowLongW'], [Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_INT], Fiddle::TYPE_INT).call(panel, -16) & 0x00C40000 }
     check 'Windows thật: thu gọn thì không còn thanh tiêu đề, viền', frame.call.zero?
     dock.fold(false)
-    check 'Windows thật: mở ra thì lộ lại hết, có lại thanh tiêu đề', kind.call(panel, region).zero? && !dock.folded? && frame.call == 0x00C40000
+    check 'Windows thật: mở ra thì lộ lại hết, có lại thanh tiêu đề', kind.call(panel, region).zero? && !dock.folded? && framed.positive? && frame.call == framed
     dock.side = 'free'
     check 'Windows thật: về tự do đúng chỗ cũ', REAL.rect(panel) == C::Store.settings['tray']['free']
     dock.close
