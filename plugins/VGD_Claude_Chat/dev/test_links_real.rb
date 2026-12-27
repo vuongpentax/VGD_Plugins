@@ -152,6 +152,13 @@ module ClaudeChatRealLinksTest
       dialog.callbacks['link_on'].call(nil, 'max', false)
     end
 
+    # In khi hỏng, để biết kẹt ở phần nối, ở cửa sổ đóng vai AutoCAD hay ở khung chat
+    def cad_state(cad, home)
+      puts "phiên #{cad.instance_variable_get(:@pid).inspect}, còn chạy #{cad.send(:alive?)}, việc số #{cad.instance_variable_get(:@last)}, việc chờ #{@chat.instance_variable_get(:@links).instance_variable_get(:@jobs).map(&:id)}"
+      Dir[File.join(C::Store.run_dir, 'cad_*.txt')].each { |file| puts "#{File.basename(file)} #{File.size(file)}: #{File.read(file, encoding: 'UTF-8')[-600..-1]}" }
+      puts "việc: #{Dir[File.join(home, 'viec', '*')].map { |file| [File.basename(file), File.size(file)] }}", `tasklist /V /FO CSV | findstr /I "cad_gia VGD_Auto python"`.dup.force_encoding('BINARY').inspect
+    end
+
     def cad_part
       home = File.join(ENV['LOCALAPPDATA'].tr('\\', '/'), 'VGD_AutoCAD_MCP')
       source = File.join(MCP, 'VGD_AutoCAD_MCP')
@@ -173,6 +180,7 @@ module ClaudeChatRealLinksTest
       send_text('vẽ trong AutoCAD')
       check 'AutoCAD: có công cụ ngay tin đầu', tools.list.map { |t| t['name'] }.count { |n| n.start_with?('cad_') } >= 8, C::WinProcess.prompts.last
       said, bad = call('cad_info')
+      cad_state(cad, home) if bad
       check 'AutoCAD: xem đúng bản vẽ, chữ Việt không lỗi, kèm hướng dẫn', !bad && said.include?('Mặt bằng.dwg') && said.include?('<huong_dan>'), said[0, 400]
       line = { 'viec' => 'vẽ thử', 'hinh' => [{ 'loai' => 'line', 'diem' => [[0, 0], [3000, 4000]], 'lop' => 'Tường' }] }
       said, bad = call('cad_draw', line) { until_true { Box.open? } && Box.press('Không') }
