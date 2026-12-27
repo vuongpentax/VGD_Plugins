@@ -45,22 +45,64 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     for path in odd.rglob('*'):
         if path.is_file():
             Path(str(path) + ':Zone.Identifier').write_text('[ZoneTransfer]\nZoneId=3\n')
-    folder = odd / '2_Bong_bong_chung'
+    # SketchUp: 2021 cũ quá; 2022 đã có bản trước, plugin khác và VGD Claude Chat; 2026 mới cài chưa mở lần nào
+    users, programs = Path(os.environ['APPDATA']) / 'SketchUp', Path(os.environ['ProgramFiles'])
+    plugins = {year: users / f'SketchUp {year}/SketchUp/Plugins' for year in (2021, 2022, 2024, 2026)}
+    for year in (2021, 2022, 2024):
+        plugins[year].mkdir(parents=True)
+    kept = {plugins[2022] / 'plugin_khac.rb': 'khác', plugins[2022] / 'plugin_khac/a.rb': 'a', plugins[2022] / 'vgd_claude_chat.rb': '# cũ', plugins[2022] / 'vgd_ai_chat_khac/b.rb': 'b',
+            users.parent / 'SketchUp/SketchUp 2022/SketchUp/PrivatePreferences.json': '{}', Path(os.environ['LOCALAPPDATA']) / 'VGD_AI_Chat/chats/cu.json': '{}'}
+    stale = plugins[2022] / 'vgd_ai_chat/tep_ban_cu.rb'
+    for path, text in [*kept.items(), (stale, 'cũ'), (plugins[2022] / 'vgd_ai_chat.rb', '# cũ'),
+                       (programs / 'SketchUp/SketchUp 2026/SketchUp/SketchUp.exe', ''), (programs / 'Autodesk/3ds Max 2025/3dsmax.exe', '')]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+    runtime = repo / 'plugins/VGD_AI_Chat/runtime'
+
+    def same(folder):
+        """Trong Plugins đúng bộ tệp của plugin, không thừa không thiếu."""
+        found = {path.relative_to(folder).as_posix(): path.read_bytes() for path in (folder / 'vgd_ai_chat').rglob('*') if path.is_file()}
+        found['vgd_ai_chat.rb'] = (folder / 'vgd_ai_chat.rb').read_bytes()
+        return found == {path.relative_to(runtime).as_posix(): path.read_bytes() for path in runtime.rglob('*') if path.is_file() and '__pycache__' not in path.parts}
+
+    def install(*more, cwd=odd):
+        done = subprocess.run(['cmd', '/d', '/c', 'CAI_DAT.BAT', *more], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        said = done.stdout.decode('utf-8', 'replace')
+        print(said, flush=True)
+        return done.returncode, said
+
+    # Đang mở SketchUp: báo rồi dừng, chưa đụng tệp nào, không tự tắt nó
+    (place / 'cho.cs').write_text('class P { static void Main() { System.Threading.Thread.Sleep(15000); } }')
+    subprocess.run([csc, '/nologo', f'/out:{place / "SketchUp.exe"}', place / 'cho.cs'], check=True)
+    opened = subprocess.Popen([place / 'SketchUp.exe'])
+    code, said = install('/im')
+    check('SketchUp đang mở thì báo rồi dừng', code == 2 and 'dang mo SketchUp.' in said and stale.exists() and not installed.exists(), code)
+    check('không tự tắt SketchUp', opened.poll() is None)
+    code, said = install()
+    check('đóng SketchUp xong bấm phím thì cài tiếp', code == 0 and opened.poll() is not None and 'DA CAI XONG' in said, code)
     for again in range(2):
-        # Lần hai cài đè lúc bong bóng đang chạy: nó phải tự tắt để thay được tệp
-        bubble = subprocess.Popen([installed / 'VGD_AI_Chat.exe']) if again else None
-        time.sleep(8 if again else 0)
-        done = subprocess.run(['cmd', '/d', '/c', 'CAI_DAT.BAT', '/im'], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        print(done.stdout.decode('utf-8', 'replace'))
-        check(f'CAI_DAT.BAT lần {again + 1}', done.returncode == 0 and (installed / 'VGD_AI_Chat.exe').exists())
-        check('bong bóng đang chạy thì tự tắt trước khi cài', bubble is None or bubble.poll() == 0)
+        # Lần sau cài đè lúc bong bóng đang chạy: nó phải tự tắt để thay được tệp
+        bubble = subprocess.Popen([installed / 'VGD_AI_Chat.exe'])
+        time.sleep(8)
+        code, said = install('/im')
+        check(f'CAI_DAT.BAT cài đè lần {again + 1}', code == 0 and (installed / 'VGD_AI_Chat.exe').exists(), code)
+        check('bong bóng đang chạy thì tự tắt trước khi cài', bubble.poll() == 0)
+        check('mọi bản SketchUp từ 2022 có đúng bộ tệp', all(same(plugins[year]) for year in (2022, 2024, 2026)))
+    check('không cài vào SketchUp 2021, không đụng tệp khác', not list(plugins[2021].iterdir()) and all(path.read_text(encoding='utf-8') == text for path, text in kept.items()))
+    check('báo rõ đã cài cho bản nào', all(text in said for text in ('- SketchUp: xong, ban 2022, 2024, 2026.', '- 3ds Max: xong, ban 2025.', '- AutoCAD: khong thay', 'CAN GO BAN CU: SketchUp 2022 con VGD Claude Chat')), said)
+    # Một bản SketchUp không ghi được: báo bản đó, phần khác vẫn cài
+    shutil.rmtree(plugins[2024])
+    plugins[2024].write_text('không phải thư mục')
+    (plugins[2022] / 'vgd_ai_chat.rb').unlink()
+    code, said = install('/im')
+    check('một bản hỏng thì bản khác vẫn cài', code == 1 and 'CHUA CAI DUOC ban 2024' in said and 'xong, ban 2022, 2026.' in said and '- Bong bong chat: xong.' in said and same(plugins[2022]), code)
     check('bỏ dấu tải từ mạng', not os.path.exists(str(installed / 'Microsoft.Web.WebView2.Core.dll') + ':Zone.Identifier'))
     addins = Path(os.environ['APPDATA']) / 'Autodesk/ApplicationPlugins'
     check('cài phần nối 3ds Max', (addins / 'VGD_3dsMax_MCP/Contents/vgd_max_mcp/chat.py').exists())
     check('cài phần nối AutoCAD', (addins / 'VGD_AutoCAD_MCP.bundle/Contents/vgd_mcp.lsp').exists() and (Path(os.environ['LOCALAPPDATA']) / 'VGD_AutoCAD_MCP/VGD_AutoCAD_MCP.exe').exists())
     (place / 'thieu').mkdir()
-    shutil.copy(folder / 'CAI_DAT.BAT', place / 'thieu')
-    check('chưa giải nén thì báo', subprocess.run(['cmd', '/d', '/c', 'CAI_DAT.BAT', '/im'], cwd=place / 'thieu', stdout=subprocess.PIPE).returncode == 1)
+    shutil.copy(odd / 'CAI_DAT.BAT', place / 'thieu')
+    check('chưa giải nén thì báo', install('/im', cwd=place / 'thieu')[0] == 1)
 
     refs = 'System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll,System.IO.Compression.dll'
     # Tên acad.exe để phần nối nhận là AutoCAD

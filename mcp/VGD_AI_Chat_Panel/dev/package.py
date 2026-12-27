@@ -1,6 +1,6 @@
-# Đóng gói bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD thành .zip (giải nén rồi chạy CAI_DAT.BAT). Từ gốc repo:
+# Đóng gói bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD thành .zip (giải nén rồi chạy CAI_DAT.BAT, cài một lần cho cả ba). Từ gốc repo:
 #   python mcp/VGD_AI_Chat_Panel/dev/package.py [yymmdd]
-# Gói gồm khung chat, Ruby đi kèm, hai phần nối, và .rbz cho SketchUp nếu đã đóng (plugins/VGD_AI_Chat/dev/package.py).
+# Gói gồm khung chat, Ruby đi kèm, hai phần nối, plugin SketchUp (khung/chat và tệp nạp), và .rbz cho ai muốn cài tay nếu đã đóng (plugins/VGD_AI_Chat/dev/package.py).
 # Ruby và WebView2 tải về một lần vào outputs/tai_ve, đúng mã SHA-256 ghi ở đây mới dùng. Cần 7-Zip (hoặc tar của Windows) để mở gói Ruby.
 # Phiên bản là phiên bản của AI Chat, vì khung này chạy đúng mã chat đó. outputs/ không đưa vào git.
 from pathlib import Path
@@ -83,8 +83,9 @@ if target.exists():
 stage = out / f'goi_{version}'
 if stage.exists():
     shutil.rmtree(stage)
-panel = stage / '2_Bong_bong_chung'
-copy(root / 'installer/CAI_DAT.BAT', panel / 'CAI_DAT.BAT')
+panel = stage / 'tep_cai'
+copy(root / 'installer/CAI_DAT.BAT', stage / 'CAI_DAT.BAT')
+copy(plugin / 'runtime/vgd_ai_chat.rb', panel / 'sketchup/vgd_ai_chat.rb')
 copy(root / 'window/Khung.cs', panel / 'cua_so/Khung.cs')
 tree(root / 'app', panel / 'khung/app')
 tree(plugin / 'runtime/vgd_ai_chat', panel / 'khung/chat')
@@ -103,7 +104,7 @@ for folder in ('src', 'VGD_AutoCAD_MCP.bundle'):
 copy(root / 'HUONG_DAN.md', stage / 'HUONG_DAN.txt')
 rbz = plugin / f'outputs/local_release_{version}/VGD_AI_Chat_v{version}.rbz'
 if rbz.exists():
-    copy(rbz, stage / '1_SketchUp' / rbz.name)
+    copy(rbz, stage / 'Cai_tay_SketchUp' / rbz.name)
 elif date:
     fail(f'Chưa có {rbz.name}, đóng gói plugin trước')
 

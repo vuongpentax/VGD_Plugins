@@ -2,10 +2,23 @@ VGD AI Chat cho SketchUp, 3ds Max, AutoCAD
 
 CÀI
 
-1. Giải nén gói zip này ra (chuột phải, Extract All). Đóng SketchUp, 3ds Max, AutoCAD.
-2. SketchUp: mở SketchUp, Extensions, Extension Manager, Install Extension, chọn file .rbz trong thư mục 1_SketchUp. Cài xong đóng SketchUp.
-3. Bong bóng: vào thư mục 2_Bong_bong_chung, bấm đúp CAI_DAT.BAT. Windows hỏi thì chọn More info, Run anyway.
-4. Mở lại SketchUp, 3ds Max, AutoCAD. Phần mềm nào chưa đóng mở lại thì bong bóng chưa thấy.
+1. Giải nén gói zip này ra (chuột phải, Extract All). Lưu bài rồi đóng SketchUp, 3ds Max, AutoCAD.
+2. Bấm đúp CAI_DAT.BAT. Windows hỏi thì chọn More info, Run anyway. Một lần này cài cho cả ba phần mềm, SketchUp thì mọi bản từ 2022 trên máy.
+3. Đọc mấy dòng cuối: đã cài cho phần mềm nào, bản nào. Còn phần mềm đang mở thì nó dừng lại nhắc, đóng xong bấm phím bất kỳ là cài tiếp.
+4. Mở lại phần mềm.
+
+Đã cài bản trước thì cứ chạy đè. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên, plugin khác không bị đụng tới.
+Máy còn VGD Claude Chat (tên cũ) thì bộ cài nhắc: vào Extensions, Extension Manager gỡ nó rồi mở lại SketchUp.
+
+SKETCHUP KHÔNG HIỆN NÚT VGD AI CHAT
+
+Plugin này chưa có chữ ký của SketchUp, nên tuỳ mức Loading Policy đang chọn trong Extension Manager (nút bánh răng). Cài bằng CAI_DAT.BAT hay bằng .rbz đều như nhau. Bộ cài không tự đổi mức này.
+1. Unrestricted: hiện bình thường.
+2. Approve Unidentified Extensions: lúc mở SketchUp có bảng danh sách, tích VGD AI Chat. Chỉ hỏi một lần.
+3. Identified Extensions Only: SketchUp không cho nạp. Muốn dùng thì tự đổi qua mức 2, rồi mở lại SketchUp.
+Vẫn không thấy thì xem trong Extension Manager, VGD AI Chat có đang tắt (Disabled) không.
+
+Muốn cài riêng SketchUp bằng tay: Extensions, Extension Manager, Install Extension, chọn file .rbz trong thư mục Cai_tay_SketchUp.
 
 MỞ BONG BÓNG
 

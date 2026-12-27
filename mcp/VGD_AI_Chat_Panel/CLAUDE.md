@@ -30,4 +30,5 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Khoá trong `noi_khung/` chỉ dùng cho bong bóng; model không được đọc (`gate.rb`, `guard.rb`).
 - Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD (lý do ở `README.md`).
 - Bong bóng không được giành con trỏ khi người dùng đang ở phần mềm khác.
+- `CAI_DAT.BAT` không tự tắt phần mềm đang mở, không đụng plugin khác trong `Plugins`, không tự gỡ VGD Claude Chat, không đổi Loading Policy của SketchUp. Một phần hỏng thì các phần kia vẫn cài và cuối cùng phải báo.
 - `CAI_DAT.BAT` chỉ dùng chữ ASCII, xuống dòng CRLF. `Khung.cs` chỉ dùng cú pháp C# 5.

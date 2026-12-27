@@ -2,6 +2,12 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Cài một lần cho cả ba phần mềm (beta.28):
+
+- Gói cài chỉ còn một tệp `CAI_DAT.BAT`: bấm đúp là cài cho SketchUp (mọi bản từ 2022 trên máy), 3ds Max, AutoCAD, khỏi vào Extension Manager. File `.rbz` vẫn có trong gói cho ai muốn cài tay.
+- Phần mềm nào đang mở thì bộ cài nhắc đóng rồi mới cài, không tự tắt. Cài xong ghi rõ đã cài cho phần mềm nào, bản nào.
+- Cài đè bản cũ được; đoạn chat, quy tắc, kỹ năng, comment giữ nguyên.
+
 Một bong bóng cho cả ba phần mềm (beta.27):
 
 - Chỉ còn một bong bóng, nổi trên mọi cửa sổ Windows, thay cho ba cái riêng. Đang mở phần mềm nào cũng nhắn được, bot tự làm ở SketchUp, 3ds Max, AutoCAD, khỏi chuyển cửa sổ và khỏi bật công tắc.
