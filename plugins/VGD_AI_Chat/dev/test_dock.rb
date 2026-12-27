@@ -173,7 +173,7 @@ module AiChatDockTest
     C.const_set(:WinWindow, fake)
   end
 
-  def self.setup(saved = nil)
+  def self.setup(saved = nil, kind = C::Dock)
     Fake.reset
     UI.timers.clear
     C::Store.save_setting('tray', { 'side' => 'right' }.merge(saved || {}))
@@ -181,7 +181,7 @@ module AiChatDockTest
     UI.scale_factor = 1.0
     @changes = 0
     @failed = 0
-    @dock = C::Dock.new('Khung', on_change: -> { @changes += 1 }, on_fail: ->(_why = nil) { @failed += 1 })
+    @dock = kind.new('Khung', on_change: -> { @changes += 1 }, on_fail: ->(_why = nil) { @failed += 1 })
     @dock.open
     @dock
   end
@@ -218,6 +218,7 @@ module AiChatDockTest
     docking
     bubbles
     bubble_places
+    soft_bubbles
     following
     dragging
     folding
@@ -308,6 +309,53 @@ module AiChatDockTest
     check 'đóng khung lúc đang kéo thì thôi hết', UI.timers.empty? && !@dock.folded?
     setup('side' => 'bubble', 'spot' => { 'x' => 0, 'y' => 0, 'right' => false, 'bottom' => true })
     check 'mở lại thì bong bóng ở chỗ cũ', @dock.value['corner'] == 'bl' && !@dock.folded?, @dock.value
+  end
+
+  # Cửa sổ trong suốt của bong bóng chung: nới 14 điểm mỗi phía cho bóng đổ, trang tự làm chuyển động
+  def self.soft_bubbles
+    soft = Class.new(C::Dock) { define_method(:soft?) { true } }
+    setup({ 'side' => 'bubble' }, soft)
+    circle = -> { round.each_with_index.map { |v, i| i < 2 ? v + 14 : v - 14 } }
+    chat = -> { big.each_with_index.map { |v, i| i < 2 ? v + 14 : v - 14 } }
+    check 'trong suốt: nút tròn và khung đứng đúng chỗ cũ, cửa sổ và hình cắt nới đều 14 điểm', circle.call == [1220, 780, 1276, 836] && chat.call == [876, 150, 1276, 770] && panel == [862, 136, 1290, 850] && Fake.shapes.map(&:last) == [42, 30] && @dock.value['soft'], [Fake.shapes, panel]
+    @dock.fold(true, 1.0)
+    check 'trong suốt: thu thì chờ trang thu xong mới cắt', @dock.folded? && @changes == 1 && Fake.shapes.size == 2
+    @dock.note = true
+    tick(2)
+    check 'trong suốt: rồi mới cắt còn nút tròn và lời nhắn', Fake.shapes.size == 2 && Fake.shapes[1][2] - Fake.shapes[1][0] == 196 + 28 && circle.call == [1220, 780, 1276, 836], Fake.shapes
+    @dock.note = [290, 160]
+    tick(2)
+    card = chat.call
+    check 'trong suốt: bảng hỏi tắt nằm cạnh nút tròn, ngang đáy với nó', card == [1220 - 10 - 290, 836 - 160, 1210, 836], card
+    @dock.note = [9000, -4]
+    check 'trong suốt: cỡ bảng hỏi có giới hạn', @dock.instance_variable_get(:@note) == [340, 1]
+    @dock.note = false
+    tick(2)
+    check 'trong suốt: đóng bảng hỏi thì chỉ còn nút tròn', Fake.shapes.size == 1
+    shapes = nil
+    @dock.instance_variable_set(:@on_change, -> { shapes = Fake.shapes&.size })
+    @dock.fold(false, 1.0)
+    check 'trong suốt: bung thì lộ hết chỗ trước, rồi trang mới bung', shapes == 2 && !@dock.folded?, shapes
+    @dock.fold(true, 1.0)
+    @dock.fold(false, 1.0)
+    tick(3)
+    check 'trong suốt: đổi ý giữa chừng thì theo lần sau', Fake.shapes.size == 2 && !@dock.folded?
+    @dock.fold(true, 1.0)
+    tick(2)
+    # Cửa sổ tự chạy theo chuột: ở đây không kéo nó về, không dời nó, thả ra mới nhớ
+    Fake.mouse = true
+    Fake.boxes[PANEL] = panel.each_with_index.map { |v, i| v + [-300, -100][i % 2] }
+    tick(2)
+    check 'trong suốt: vừa bắt đầu kéo mà trang chưa kịp báo thì không giật về', circle.call == [920, 680, 976, 736], circle.call
+    @dock.grab(1.0)
+    moves = Fake.moves
+    tick(3)
+    check 'trong suốt: đang kéo thì để cửa sổ tự chạy', Fake.moves == moves
+    Fake.mouse = false
+    tick(3)
+    check 'trong suốt: thả ra thì đứng lại đó, có nhớ, vẫn thu gọn', @dock.folded? && circle.call == [920, 680, 976, 736] && saved['spot'] == { 'x' => 324, 'y' => 124, 'right' => true, 'bottom' => true }, [circle.call, saved]
+    @dock.side = 'right'
+    check 'trong suốt: áp mép thì không nới', panel == [900, 120, 1300, 860], panel
   end
 
   def self.bubble_places

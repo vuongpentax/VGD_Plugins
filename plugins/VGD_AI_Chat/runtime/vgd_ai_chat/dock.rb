@@ -46,7 +46,7 @@ module VGD
       end
 
       def value
-        { 'able' => able?, 'side' => able? ? @side : 'free', 'folded' => @folded, 'corner' => corner, 'bubble' => !@flat }
+        { 'able' => able?, 'side' => able? ? @side : 'free', 'folded' => @folded, 'corner' => corner, 'bubble' => !@flat, 'soft' => soft? }
       end
 
       # Hộp thoại vừa hiện ra
@@ -75,6 +75,8 @@ module VGD
       def fold(wanted, ratio = nil)
         @ratio = ratio.to_f if ratio.to_f.positive?
         @folded = wanted && docked? && !@window.nil?
+        return fold_softly if bubble? && soft?
+
         @placed = nil
         if bubble?
           @on_change.call

@@ -22,6 +22,12 @@ module VGD
       DRAG = 0.015
       # Trang vẽ lại rồi mới cắt hình theo, cho khỏi nháy
       SETTLE = 0.05
+      # Cửa sổ trong suốt (soft?): trang tự vẽ mép mịn và bóng đổ, hình cắt nới ra chừng này điểm nên không chạm vào mép nào nhìn thấy được
+      PAD = 14
+      # Trang thu khung lại xong (180 ms trong ui/index.html) rồi mới cắt hình
+      SHRINK = 0.26
+      # Bảng hỏi tắt bong bóng: không cho lộ quá cỡ này
+      CARD = [340, 300].freeze
 
       def bubble?
         able? && @side == 'bubble'
@@ -33,12 +39,19 @@ module VGD
         (spot['bottom'] ? 'b' : 't') + (spot['right'] ? 'r' : 'l')
       end
 
-      # Trang có hiện lời nhắn cạnh bong bóng đang thu gọn không
+      # Cửa sổ có nền trong suốt không: chỉ cửa sổ của mình (window/Khung.cs) mới có, hộp thoại của SketchUp thì không
+      def soft?
+        false
+      end
+
+      # Ô cạnh bong bóng trang đang hiện: true là lời nhắn (chỉ lúc thu gọn), [rộng, cao] là bảng hỏi tắt bong bóng
       def note=(shown)
+        shown = shown.zip(CARD).map { |v, most| v.to_i.clamp(1, most) } if shown.is_a?(Array)
         return if @note == shown
 
+        card = @note.is_a?(Array) || shown.is_a?(Array)
         @note = shown
-        replace if bubble? && @folded
+        replace if bubble? && (@folded || card)
       end
 
       # Vừa nhấn chuột xuống bong bóng: chuột chạy thì cửa sổ chạy theo, thả ra tại chỗ là bấm
@@ -58,7 +71,8 @@ module VGD
         x, y = WinWindow.pointer.zip(@grab[:at]).map { |now, start| now - start }
         @grab[:moved] ||= [x.abs, y.abs].max > pixels(SHAKE)
         left, top, right, bottom = @grab[:box]
-        WinWindow.move(@window, left + x, top + y, right - left, bottom - top) if @grab[:moved]
+        # Cửa sổ trong suốt tự chạy theo chuột (Khung.cs), ở đây chỉ chờ thả ra
+        WinWindow.move(@window, left + x, top + y, right - left, bottom - top) if @grab[:moved] && !soft?
       rescue StandardError
         let_loose
       end
@@ -69,7 +83,7 @@ module VGD
       end
 
       def drop
-        moved = @grab[:moved]
+        moved = @grab[:moved] || soft?
         let_loose
         return fold(!@folded) unless moved
 
@@ -89,14 +103,36 @@ module VGD
       end
 
       def replace
+        return if @shrinking
+
         @placed = nil
-        UI.start_timer(SETTLE, false) { tick }
+        UI.start_timer(soft? ? SETTLE * 2 : SETTLE, false) { tick }
+      end
+
+      # Trang tự làm chuyển động: bung thì lộ hết cửa sổ trước, thu thì chờ trang thu xong mới cắt
+      def fold_softly
+        UI.stop_timer(@shrinking) if @shrinking
+        @shrinking = nil
+        if @folded
+          @on_change.call
+          @shrinking = UI.start_timer(SHRINK, false) do
+            @shrinking = @placed = nil
+            tick
+          end
+        else
+          @placed = nil
+          tick
+          @on_change.call
+        end
       end
 
       def follow_bubble(area)
         return if @grab
 
         now = WinWindow.rect(@window)
+        # Vừa bắt đầu kéo, trang chưa kịp báo
+        return if soft? && @placed && now != @placed && WinWindow.mouse_down?
+
         same = area == @area && @dpi == WinWindow.dpi(@window)
         @tries = 0 unless same && @placed
         return if same && now == @placed
@@ -110,7 +146,7 @@ module VGD
         WinWindow.bare(@window, true)
         outer = WinWindow.rect(@window)
         inner = WinWindow.inside(@window)
-        frame = [inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3]]
+        frame = [inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3]].map { |v| v + pad }
         width, height = bubble_size(area)
         size = [width + frame[0] + frame[2], height + frame[1] + frame[3]]
         put_bubble(area, size, frame)
@@ -162,18 +198,28 @@ module VGD
       # Các hình được lộ ra, tính từ góc cửa sổ: [trái, trên, phải, dưới, bán kính góc]
       def bubble_shapes
         outer = WinWindow.rect(@window)
-        inner = WinWindow.inside(@window)
         round = round_box.each_with_index.map { |v, i| v - outer[i % 2] }
         shapes = [[*round, pixels(ROUND) / 2]]
-        box = inner.each_with_index.map { |v, i| v - outer[i % 2] }
+        box = content.each_with_index.map { |v, i| v - outer[i % 2] }
         room = pixels(ROUND + GAP)
-        if @folded
-          shapes << note_box(round) if @note
-        else
+        if @note.is_a?(Array)
+          shapes << card_box(round)
+        elsif @folded && @note
+          shapes << note_box(round)
+        end
+        unless @folded
           corner[0] == 'b' ? box[3] -= room : box[1] += room
           shapes << [*box, pixels(CORNER)]
         end
-        shapes
+        shapes.map { |left, top, right, bottom, radius| [left - pad, top - pad, right + pad, bottom + pad, radius + pad] }
+      end
+
+      # Bảng hỏi nằm cạnh bong bóng, ngang đáy (hoặc đỉnh) với nó
+      def card_box(round)
+        width, height = @note.map { |v| pixels(v) }
+        top = corner[0] == 'b' ? round[3] - height : round[1]
+        left = corner[1] == 'r' ? round[0] - pixels(GAP) - width : round[2] + pixels(GAP)
+        [left, top, left + width, top + height, pixels(CORNER)]
       end
 
       def note_box(round)
@@ -185,11 +231,21 @@ module VGD
 
       # Bong bóng trên màn hình
       def round_box
-        inner = WinWindow.inside(@window)
+        inner = content
         size = pixels(ROUND)
         left = corner[1] == 'r' ? inner[2] - size : inner[0]
         top = corner[0] == 'b' ? inner[3] - size : inner[1]
         [left, top, left + size, top + size]
+      end
+
+      # Phần trang vẽ, không kể khoảng nới cho bóng đổ
+      def content
+        left, top, right, bottom = WinWindow.inside(@window)
+        [left + pad, top + pad, right - pad, bottom - pad]
+      end
+
+      def pad
+        soft? ? pixels(PAD) : 0
       end
 
       # Điểm của trang ra điểm ảnh thật

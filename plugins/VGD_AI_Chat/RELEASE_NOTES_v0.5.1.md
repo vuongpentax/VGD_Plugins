@@ -2,9 +2,23 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Bong bóng mịn và sinh động hơn, tắt hẳn được (beta.29):
+
+- Bong bóng chung hết răng cưa: nút tròn và khung chat có mép mịn, có bóng đổ, ở mọi tỉ lệ hiển thị.
+- Bấm nút tròn thì khung bung ra từ chính nút đó, bấm nữa thì thu về. Nút lớn nhẹ khi rê chuột, lún khi nhấn, nổi lên khi kéo; kéo chạy theo từng khung hình của màn hình. Windows đang tắt hiệu ứng thì không có chuyển động.
+- Tắt hẳn bong bóng tại chỗ: dấu x nhỏ khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng. Có hỏi lại, nói rõ mở lại ở đâu; bot đang làm dở, đang chờ cho phép hay tin đang soạn thì nói rõ sẽ mất gì.
+- Khung chat:
+  - Đầu khung có nền riêng, tách khỏi phần chat. Ô phần mềm: đang làm thì viền nâu, vừa dùng thì nền nâu nhạt, chưa mở thì chỉ có viền mờ.
+  - Cấp quyền, model, hạn mức gom về một dòng; ô nhắn thấp lại khi chưa gõ, nên phần chat rộng thêm khoảng hai dòng.
+  - Ô hỏi phép: lệnh dài tự xuống dòng, không bị cắt ở mép.
+  - Gợi ý lúc mới mở xếp thành cột; bốn nút Chỗ đặt khung xếp hai hàng, chữ không bị ngắt.
+  - Tin vừa gửi và câu hỏi mới trồi nhẹ lên.
+- Gói cài bỏ phần cài tay, chỉ còn một tệp `CAI_DAT.BAT`. Quay lại bản cũ thì chạy `CAI_DAT.BAT` của gói cũ.
+- Khung chat riêng trong SketchUp có giao diện mới, nhưng kiểu bong bóng ở đó vẫn còn răng cưa: hộp thoại của SketchUp không làm nền trong suốt được.
+
 Cài một lần cho cả ba phần mềm (beta.28):
 
-- Gói cài chỉ còn một tệp `CAI_DAT.BAT`: bấm đúp là cài cho SketchUp (mọi bản từ 2022 trên máy), 3ds Max, AutoCAD, khỏi vào Extension Manager. File `.rbz` vẫn có trong gói cho ai muốn cài tay.
+- Gói cài chỉ còn một tệp `CAI_DAT.BAT`: bấm đúp là cài cho SketchUp (mọi bản từ 2022 trên máy), 3ds Max, AutoCAD, khỏi vào Extension Manager.
 - Phần mềm nào đang mở thì bộ cài nhắc đóng rồi mới cài, không tự tắt. Cài xong ghi rõ đã cài cho phần mềm nào, bản nào.
 - Cài đè bản cũ được; đoạn chat, quy tắc, kỹ năng, comment giữ nguyên.
 

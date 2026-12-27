@@ -1,6 +1,8 @@
 // Chạy trước mọi thứ khác trong trang: cho trang gọi sketchup.<việc>(...) và nhận tin như khi nằm trong SketchUp
 (() => {
   const start = __DAU__;
+  // Cửa sổ trong suốt: trang ẩn cho tới khi biết phải vẽ ở đâu
+  document.documentElement.classList.add('clear');
   history.replaceState(null, '', '/');
   const key = 'vgd.claude_chat.theme';
   try { if (start.theme) localStorage.setItem(key, start.theme); } catch (_) { /* không lưu được thì theo mặc định */ }

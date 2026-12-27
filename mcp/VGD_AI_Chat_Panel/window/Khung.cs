@@ -1,6 +1,7 @@
 // Bong bóng VGD AI Chat: một cửa sổ nổi trên mọi cửa sổ của Windows, chung cho SketchUp, 3ds Max và AutoCAD.
 //   VGD_AI_Chat.exe [su|max|cad]      phần mềm nào mở cũng ra đúng một cửa sổ này; đang chạy rồi thì chỉ ẩn hoặc hiện nó
-// Cửa sổ chỉ hiện trang. Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
+// Cửa sổ trong suốt, chỉ hiện trang; trang tự vẽ nút tròn, khung chat với mép mịn và bóng đổ. app/window_dock.rb dời cửa sổ và cắt bớt phần trống để chuột bấm xuyên qua được.
+// Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
 // Viết theo C# 5, vì CAI_DAT.BAT biên dịch bằng csc.exe có sẵn trong Windows.
 using System;
 using System.Diagnostics;
@@ -45,6 +46,8 @@ namespace VGD.Khung
         const int Beat = 150, Wide = 400;
         // Cả ba phần mềm đều đóng quá chừng này giây thì tự tắt. Chờ một lúc, phòng khi người dùng chỉ mở lại phần mềm
         const int Alone = 30;
+        // Trang lâu hiện quá chừng này giây thì hiện lời báo đang mở
+        const int Patience = 4;
         const string Stopped = "Khung chat vừa tắt. Đóng cửa sổ này rồi mở lại; đoạn chat vẫn còn.";
 
         readonly EventWaitHandle toggle, quit;
@@ -57,18 +60,20 @@ namespace VGD.Khung
         bool over, seen;
         DateTime? empty = DateTime.UtcNow;
         IntPtr last;
+        // born: lúc mở cửa sổ, hết giá trị khi trang đã hiện. telling: đang hiện lời báo trên nền đặc
+        DateTime? born = DateTime.UtcNow;
+        bool telling;
 
         public Frame(EventWaitHandle toggle, EventWaitHandle quit)
         {
             this.toggle = toggle;
             this.quit = quit;
             Text = "VGD AI Chat";
-            BackColor = Color.FromArgb(0xF7, 0xF7, 0xF5);
             ForeColor = Color.FromArgb(0x22, 0x22, 0x22);
             Font = new Font("Segoe UI", 9.75f);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
-            ShowInTaskbar = false;
+            ShowInTaskbar = MaximizeBox = MinimizeBox = false;
             TopMost = true;
             MinimumSize = new Size(320, 420);
             StartPosition = FormStartPosition.Manual;
@@ -77,16 +82,26 @@ namespace VGD.Khung
             int width = Wide * Native.Dpi(Handle) / 96, height = Math.Max(520, screen.Height * 2 / 3);
             Bounds = new Rectangle(screen.Right - width - 40, screen.Bottom - height - 40, width, height);
             Controls.Add(words);
+            Clear(true);
             timer.Tick += delegate { Look(); };
         }
 
         protected override bool ShowWithoutActivation { get { return false; } }
 
+        // Trong suốt: chỗ nào trang không vẽ thì thấy cửa sổ bên dưới. Lúc mới mở chưa có trang thì cũng chưa nhận chuột
+        void Clear(bool on)
+        {
+            words.Visible = telling = !on;
+            BackColor = on ? Color.Black : Color.FromArgb(0xF7, 0xF7, 0xF5);
+            Native.SeeThrough(Handle, on);
+            Native.SetWindowRgn(Handle, on ? Native.CreateRectRgn(0, 0, 0, 0) : IntPtr.Zero, true);
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             try { Begin(); }
-            catch (Exception error) { words.Text = "Không mở được khung chat.\n" + error.Message; }
+            catch (Exception error) { over = true; Say("Không mở được khung chat.\n" + error.Message); }
             timer.Start();
         }
 
@@ -132,6 +147,7 @@ namespace VGD.Khung
             else if (line.StartsWith("TRANG ")) { address = new JavaScriptSerializer().Deserialize<string>(line.Substring(6)); Open(); }
             // Chờ người dùng bấm: hiện ra mà không giành con trỏ, vì họ có thể đang gõ dở ở chỗ khác
             else if (line == "HIEN") Native.ShowWindow(Handle, 4);
+            else if (line == "TAT") { over = true; Close(); }
             else if (line.StartsWith("PHANMEM "))
             {
                 bool any = line != "PHANMEM 0";
@@ -153,11 +169,11 @@ namespace VGD.Khung
         {
             // Đang là bong bóng thì phần chat đã giấu thanh tiêu đề: trả lại, để đọc được lời báo và bấm được X
             End();
+            born = null;
             UpdateStyles();
-            Native.SetWindowRgn(Handle, IntPtr.Zero, true);
             words.Text = text;
             if (view != null) { view.Dispose(); view = null; }
-            words.Show();
+            Clear(false);
         }
 
         // ---- trang
@@ -166,7 +182,7 @@ namespace VGD.Khung
         {
             try
             {
-                view = new WebView2 { Dock = DockStyle.Fill, Visible = false };
+                view = new WebView2 { Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = Color.Transparent };
                 Controls.Add(view);
                 string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VGD_AI_Chat", "trinh_duyet");
                 await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data, null));
@@ -177,7 +193,8 @@ namespace VGD.Khung
                 string home = new Uri(address).GetLeftPart(UriPartial.Authority) + "/";
                 core.NavigationStarting += (sender, e) => { if (!e.Uri.StartsWith(home, StringComparison.Ordinal)) e.Cancel = true; };
                 core.NewWindowRequested += (sender, e) => { e.Handled = true; };
-                core.NavigationCompleted += (sender, e) => { words.Hide(); view.Visible = true; view.Focus(); };
+                core.NavigationCompleted += (sender, e) => { view.Visible = true; view.BringToFront(); view.Focus(); };
+                core.WebMessageReceived += (sender, e) => { string said = e.TryGetWebMessageAsString(); Do(delegate { Told(said); }); };
                 view.Source = new Uri(address);
             }
             catch (WebView2RuntimeNotFoundException)
@@ -192,6 +209,36 @@ namespace VGD.Khung
             }
         }
 
+        // Trang báo: "tron", "vuong" là đã biết vẽ kiểu bong bóng hay kiểu khung thường; "keo" là vừa kéo nút tròn
+        void Told(string said)
+        {
+            if (said == "keo") { Drag(); return; }
+            if (born == null || (said != "tron" && said != "vuong")) return;
+            born = null;
+            bool cut = said == "tron" && !telling;
+            if (telling) { words.Hide(); telling = false; BackColor = Color.Black; Native.SeeThrough(Handle, true); }
+            // Kiểu bong bóng thì phần chat đã cắt hình từ trước, trừ khi lời báo đã hiện đè lên
+            if (said == "vuong") Native.SetWindowRgn(Handle, IntPtr.Zero, true);
+            else if (!cut) view.CoreWebView2.PostWebMessageAsString("cat");
+        }
+
+        // Cửa sổ chạy theo chuột từng khung hình của màn hình, không chờ phần chat. Thả ra thì window_dock.rb nhớ chỗ
+        void Drag()
+        {
+            Native.Point from, now;
+            Native.Rect box;
+            IntPtr window = Handle;
+            if (!Native.Held() || !Native.GetCursorPos(out from) || !Native.GetWindowRect(window, out box)) return;
+            new Thread(delegate()
+            {
+                while (Native.Held())
+                {
+                    if (Native.GetCursorPos(out now)) Native.SetWindowPos(window, IntPtr.Zero, box.Left + now.X - from.X, box.Top + now.Y - from.Y, 0, 0, 0x0001 | 0x0004 | 0x0010 | 0x0200);
+                    if (Native.DwmFlush() != 0) Thread.Sleep(8);
+                }
+            }) { IsBackground = true }.Start();
+        }
+
         // ---- ẩn, hiện, tự tắt
 
         void Look()
@@ -200,6 +247,7 @@ namespace VGD.Khung
             bool alone = empty != null && (seen || !Visible) && DateTime.UtcNow - empty > TimeSpan.FromSeconds(Alone);
             if (alone || quit.WaitOne(0)) { over = true; Close(); return; }
             if (toggle.WaitOne(0)) { if (Visible) Hide(); else Raise(); }
+            if (born != null && !telling && DateTime.UtcNow - born > TimeSpan.FromSeconds(Patience)) Clear(false);
             Order();
         }
 
@@ -224,6 +272,17 @@ namespace VGD.Khung
 
     static class Native
     {
+        public struct Point { public int X, Y; }
+        public struct Rect { public int Left, Top, Right, Bottom; }
+        struct Blur { public int Flags; public bool On; public IntPtr Region; public bool Max; }
+
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point point);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect box);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr item);
+        [DllImport("dwmapi.dll")] public static extern int DwmFlush();
+        [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr window, ref Blur blur);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
         [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr window, int kind);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
@@ -240,6 +299,17 @@ namespace VGD.Khung
             catch (EntryPointNotFoundException) { }
             SetProcessDPIAware();
         }
+
+        // Để Windows ghép cửa sổ theo độ trong của từng điểm ảnh. Vùng rỗng: không làm mờ gì phía sau
+        public static void SeeThrough(IntPtr window, bool on)
+        {
+            Blur blur = new Blur { Flags = 1 | 2, On = on, Region = CreateRectRgn(0, 0, -1, -1) };
+            DwmEnableBlurBehindWindow(window, ref blur);
+            DeleteObject(blur.Region);
+        }
+
+        // Nút chuột còn đang nhấn: nút trái, hoặc nút phải ở máy của người thuận tay trái
+        public static bool Held() { return (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0; }
 
         // 96 là cỡ hiển thị 100%
         public static int Dpi(IntPtr window)

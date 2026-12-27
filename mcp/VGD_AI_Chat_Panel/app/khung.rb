@@ -3,6 +3,7 @@
 #   rubyw khung.rb <số cửa sổ>      do cửa sổ (window/Khung.cs) mở; 0 hoặc bỏ trống là không có cửa sổ, chỉ khi test
 # Nói với cửa sổ qua stdin, stdout, mỗi dòng một việc:
 #   TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đang chờ người dùng, phải thấy được khung.
+#   TAT  người dùng bấm tắt hẳn bong bóng: cửa sổ đóng, rồi bên này thoát theo.
 #   PHANMEM <số>  bao nhiêu cửa sổ SketchUp, 3ds Max, AutoCAD đang mở.   Bên kia đóng stdin là tắt.
 require 'json'
 
@@ -31,7 +32,7 @@ module VGD
         UI::HtmlDialog.on_front = -> { say('HIEN') }
         UI.log = ->(error) { log(error) }
         dock = ->(on_change, on_fail) { ScreenDock.new(window, on_change, on_fail) } unless window.zero?
-        @panel = Panel.new(dock: dock, on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open })
+        @panel = Panel.new(dock: dock, on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open }, on_quit: -> { say('TAT') })
       end
 
       def run

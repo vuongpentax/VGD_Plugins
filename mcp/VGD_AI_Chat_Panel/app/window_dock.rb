@@ -39,6 +39,10 @@ module VGD
         super('', on_change: on_change, on_fail: on_fail)
       end
 
+      def soft?
+        true
+      end
+
       private
 
       def saved

@@ -159,10 +159,11 @@ module VGD
       BACKUPS = { 'max' => Links::Max::FOLDER, 'cad' => Links::Cad::FOLDER }.freeze
       LOOKING = { 'windows' => 'Đang xem các cửa sổ đang mở' }.freeze
 
-      # dock: khối dựng phần chỗ đặt khung. on_open: báo đang mở mấy cửa sổ của ba phần mềm, để biết lúc nào tự tắt
-      def initialize(dock: nil, on_open: nil)
+      # dock: khối dựng phần chỗ đặt khung. on_open: báo đang mở mấy cửa sổ của ba phần mềm, để biết lúc nào tự tắt. on_quit: người dùng bấm tắt hẳn bong bóng
+      def initialize(dock: nil, on_open: nil, on_quit: nil)
         @make_dock = dock
         @on_open = on_open
+        @on_quit = on_quit
         super()
       end
 
@@ -179,6 +180,11 @@ module VGD
 
       def new_dock(on_change, on_fail)
         @make_dock ? @make_dock.call(on_change, on_fail) : NoDock.new
+      end
+
+      def add_callbacks
+        super
+        @dialog.add_action_callback('quit_bubble') { |_| @on_quit&.call }
       end
 
       def new_tools

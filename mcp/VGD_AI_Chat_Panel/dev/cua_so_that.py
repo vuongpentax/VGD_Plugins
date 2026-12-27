@@ -9,7 +9,8 @@ import time
 import khung_gia as kg
 
 user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
-user32.SetProcessDPIAware()
+if not user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+    user32.SetProcessDPIAware()
 P = ctypes.c_void_p
 user32.GetForegroundWindow.restype = user32.GetAncestor.restype = user32.WindowFromPoint.restype = P
 user32.WindowFromPoint.argtypes = [wintypes.POINT]
@@ -100,13 +101,51 @@ def settle(window, pump):
     wait(still, 10, pump)
 
 
+# Mỗi phía của cửa sổ nới thêm 14 điểm cho bóng đổ, chỗ đó vẫn nhận chuột
+PAD = 14
+
+
+def smooth(window, name):
+    """Mép có mịn không: để nền đen, đếm điểm ảnh xám nằm giữa viền sáng và nền ở vành nút tròn và ở góc khung chat. Cắt thẳng thì không có điểm nào."""
+    from PIL import Image, ImageGrab
+    left, top, right, bottom = rect(window)
+    scale = user32.GetDpiForWindow(P(window)) / 96
+    pad, size = round(PAD * scale), round(56 * scale)
+    grey = lambda box, least, most: sum(n for n, c in ImageGrab.grab(box).convert('L').getcolors() if least < c < most)
+    ring = (right - pad - size, bottom - pad - size, right - pad, bottom - pad)
+    # Góc trên trái của nút: chỉ có nền đen, vành trắng, nút nâu (sáng khoảng 146)
+    part = (ring[0], ring[1], ring[0] + size // 5, ring[1] + size // 5)
+    corner = (left + pad, top + pad, left + pad + round(7 * scale), top + pad + round(7 * scale))
+    found = grey(part, 20, 130) + grey(part, 160, 240), grey(corner, 20, 200)
+    # Ảnh phóng to 5 lần: nút tròn và góc trên trái của khung
+    part = [ImageGrab.grab(box).convert('RGB') for box in ((ring[0] - pad, ring[1] - pad, right, bottom), (left, top, left + size + 2 * pad, top + size + 2 * pad))]
+    close = Image.new('RGB', (sum(one.width for one in part) * 5, max(one.height for one in part) * 5))
+    for one, at_x in zip(part, (0, part[0].width * 5)):
+        close.paste(one.resize((one.width * 5, one.height * 5), Image.NEAREST), (at_x, 0))
+    file = os.path.join(os.environ.get('TEMP', '.'), name + '.png')
+    close.save(file)
+    kg.picture(name, file)
+    check('mép mịn: %s' % name, found[0] >= 8 and found[1] >= 3, found)
+
+
+def moving(what, box):
+    """Làm một việc rồi chụp liên tiếp: có bao nhiêu hình khác nhau trước khi đứng yên."""
+    from PIL import ImageGrab
+    first = ImageGrab.grab(box).tobytes()
+    what()
+    shots, end = [], time.time() + 1
+    while time.time() < end:
+        shots.append(ImageGrab.grab(box).tobytes())
+    return len(set(shots) - {first, shots[-1]})
+
+
 def bubble(window, area, name, pump=lambda: None):
     """Khung kiểu bong bóng: bấm thu, kéo đi, bấm bung, bằng chuột thật. area: [trái, trên, phải, dưới] của màn hình, không kể thanh tác vụ. Cỡ hiển thị 100%."""
     # Bong bóng lúc chưa kéo: cách góc dưới phải 24 điểm, rộng 56
     x, y = area[2] - 52, area[3] - 52
     settle(window, pump)
     check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))
-    outside = [(-26, -26), (26, -26), (-26, 26), (26, 26), (-100, 0)]
+    outside = [(-34, -34), (34, -34), (-34, 34), (34, 34), (-100, 0)]
     check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', all(at(x + a, y + b) != window for a, b in outside), [(a, b) for a, b in outside if at(x + a, y + b) == window])
     box = rect(window)
     check('bong bóng: thanh tiêu đề và viền bị giấu', not user32.GetWindowLongW(P(window), -16) & 0x00C40000 and at(box[0] + 1, box[1] + 1) != window, box)
@@ -125,7 +164,7 @@ def bubble(window, area, name, pump=lambda: None):
     check('bong bóng: kéo thì đi theo chuột', at(x - 200, y - 180) == window and at(x, y) != window, rect(window))
     user32.mouse_event(4, 0, 0, 0, 0)
     settle(window, pump)
-    check('bong bóng: thả ra thì nằm lại đó, vẫn thu gọn', at(x - 200, y - 180) == window and at(x - 226, y - 206) != window and at(x - 260, y - 180) != window, rect(window))
+    check('bong bóng: thả ra thì nằm lại đó, vẫn thu gọn', at(x - 200, y - 180) == window and at(x - 234, y - 214) != window and at(x - 260, y - 180) != window, rect(window))
     click(x - 200, y - 180)
     check('bong bóng: bấm nữa thì khung bung ra', bool(wait(lambda: at((rect(window)[0] + rect(window)[2]) // 2, (rect(window)[1] + rect(window)[3]) // 2) == window, 10, pump)))
     settle(window, pump)
@@ -162,7 +201,7 @@ def send(window, text, pump=lambda: None, up=0):
     user32.SetClipboardData(13, block)
     user32.CloseClipboard()
     left, _, right, bottom = rect(window)
-    click((left + right) // 2, bottom - 140 - up)
+    click((left + right) // 2, bottom - 116 - up)
     front = wait(lambda: user32.GetForegroundWindow() == window, 5, pump)
     check('bấm vào ô nhắn thì khung chat nhận bàn phím', bool(front), (user32.GetForegroundWindow(), window))
     wait(lambda: False, 1, pump)

@@ -17,6 +17,8 @@ repo = here.parents[2]
 cad = repo / 'mcp/VGD_AutoCAD_MCP'
 installed = Path(os.environ['LOCALAPPDATA']) / 'Programs/VGD_AI_Chat'
 csc = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+# Bản beta.28 đã gửi, để thử quay lại
+OLD = '815a2689cb0178533f076db85ebde69de0f428fc'
 bad = []
 
 
@@ -57,9 +59,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
                        (programs / 'SketchUp/SketchUp 2026/SketchUp/SketchUp.exe', ''), (programs / 'Autodesk/3ds Max 2025/3dsmax.exe', '')]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding='utf-8')
-    runtime = repo / 'plugins/VGD_AI_Chat/runtime'
-
-    def same(folder):
+    def same(folder, runtime=repo / 'plugins/VGD_AI_Chat/runtime'):
         """Trong Plugins đúng bộ tệp của plugin, không thừa không thiếu."""
         found = {path.relative_to(folder).as_posix(): path.read_bytes() for path in (folder / 'vgd_ai_chat').rglob('*') if path.is_file()}
         found['vgd_ai_chat.rb'] = (folder / 'vgd_ai_chat.rb').read_bytes()
@@ -88,6 +88,28 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         check(f'CAI_DAT.BAT cài đè lần {again + 1}', code == 0 and (installed / 'VGD_AI_Chat.exe').exists(), code)
         check('bong bóng đang chạy thì tự tắt trước khi cài', bubble.poll() == 0)
         check('mọi bản SketchUp từ 2022 có đúng bộ tệp', all(same(plugins[year]) for year in (2022, 2024, 2026)))
+    check('gói chỉ có một tệp cài và hướng dẫn', sorted(path.name for path in odd.iterdir()) == ['CAI_DAT.BAT', 'HUONG_DAN.txt', 'tep_cai'], list(odd.iterdir()))
+    # Quay lại bản cũ: chạy CAI_DAT.BAT của gói beta.28 đè lên bản này, rồi cài lại bản này. Ruby và WebView2 trong hai gói là một
+    code_old, pack_old = place / 'ma_cu', place / 'ban_cu'
+    subprocess.run(['git', '-C', str(repo), 'fetch', '--depth', '1', 'origin', OLD], check=True)
+    subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '--detach', str(code_old), OLD], check=True)
+    shutil.copytree(odd, pack_old)
+    panel, chat = code_old / 'mcp/VGD_AI_Chat_Panel', code_old / 'plugins/VGD_AI_Chat/runtime'
+    for source, target in ((panel / 'app', 'khung/app'), (chat / 'vgd_ai_chat', 'khung/chat'), (code_old / 'mcp/VGD_3dsMax_MCP/runtime', '3dsmax')):
+        shutil.rmtree(pack_old / 'tep_cai' / target)
+        shutil.copytree(source, pack_old / 'tep_cai' / target)
+    shutil.copy(chat / 'vgd_ai_chat.rb', pack_old / 'tep_cai/sketchup')
+    shutil.copy(panel / 'window/Khung.cs', pack_old / 'tep_cai/cua_so')
+    shutil.copy(panel / 'installer/CAI_DAT.BAT', pack_old)
+    code, said = install('/im', cwd=pack_old)
+    check('chạy gói cũ thì về đúng bản cũ', code == 0 and all(same(plugins[year], chat) for year in (2022, 2024, 2026)) and (installed / 'app/panel.rb').read_bytes() == (panel / 'app/panel.rb').read_bytes(), code)
+    bubble = subprocess.Popen([installed / 'VGD_AI_Chat.exe'])
+    time.sleep(8)
+    errors = Path(os.environ['LOCALAPPDATA']) / 'VGD_AI_Chat/khung_loi.txt'
+    check('bản cũ chạy được với dữ liệu của bản mới', bubble.poll() is None and not errors.exists(), errors.read_text(encoding='utf-8') if errors.exists() else bubble.poll())
+    code, said = install('/im')
+    check('rồi cài lại bản mới', code == 0 and bubble.poll() == 0 and all(same(plugins[year]) for year in (2022, 2024, 2026)), code)
+    subprocess.run(['git', '-C', str(repo), 'worktree', 'remove', '--force', str(code_old)])
     check('không cài vào SketchUp 2021, không đụng tệp khác', not list(plugins[2021].iterdir()) and all(path.read_text(encoding='utf-8') == text for path, text in kept.items()))
     check('báo rõ đã cài cho bản nào', all(text in said for text in ('- SketchUp: xong, ban 2022, 2024, 2026.', '- 3ds Max: xong, ban 2025.', '- AutoCAD: khong thay', 'CAN GO BAN CU: SketchUp 2022 con VGD Claude Chat')), said)
     # Một bản SketchUp không ghi được: báo bản đó, phần khác vẫn cài

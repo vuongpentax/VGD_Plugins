@@ -354,6 +354,11 @@ class Shared(unittest.TestCase):
         self.khung.wait(lambda: self.khung.lines[-1] == 'PHANMEM %d' % (1 if CAD else 0))
 
     def test_99_quit(self):
+        """Bấm tắt hẳn bong bóng lúc đang làm dở: báo cho cửa sổ đóng, việc đang làm dừng theo."""
+        self.khung.send('CHO 30')
+        self.khung.wait(lambda: self.khung.last('running')['value'] is True)
+        self.khung.call('quit_bubble')
+        self.khung.wait(lambda: self.khung.lines[-1] == 'TAT')
         self.khung.close()
         self.assertEqual(self.khung.process.returncode, 0)
         self.assertFalse(os.path.exists(os.path.join(DATA, 'VGD_AI_Chat', 'run_%d' % self.khung.process.pid)))

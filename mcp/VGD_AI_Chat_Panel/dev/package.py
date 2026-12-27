@@ -1,6 +1,6 @@
 # Đóng gói bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD thành .zip (giải nén rồi chạy CAI_DAT.BAT, cài một lần cho cả ba). Từ gốc repo:
 #   python mcp/VGD_AI_Chat_Panel/dev/package.py [yymmdd]
-# Gói gồm khung chat, Ruby đi kèm, hai phần nối, plugin SketchUp (khung/chat và tệp nạp), và .rbz cho ai muốn cài tay nếu đã đóng (plugins/VGD_AI_Chat/dev/package.py).
+# Gói gồm khung chat, Ruby đi kèm, hai phần nối và plugin SketchUp (khung/chat và tệp nạp).
 # Ruby và WebView2 tải về một lần vào outputs/tai_ve, đúng mã SHA-256 ghi ở đây mới dùng. Cần 7-Zip (hoặc tar của Windows) để mở gói Ruby.
 # Phiên bản là phiên bản của AI Chat, vì khung này chạy đúng mã chat đó. outputs/ không đưa vào git.
 from pathlib import Path
@@ -102,11 +102,6 @@ copy(autocad / 'CAI_DAT.BAT', panel / 'autocad/CAI_DAT.BAT')
 for folder in ('src', 'VGD_AutoCAD_MCP.bundle'):
     tree(autocad / folder, panel / 'autocad' / folder)
 copy(root / 'HUONG_DAN.md', stage / 'HUONG_DAN.txt')
-rbz = plugin / f'outputs/local_release_{version}/VGD_AI_Chat_v{version}.rbz'
-if rbz.exists():
-    copy(rbz, stage / 'Cai_tay_SketchUp' / rbz.name)
-elif date:
-    fail(f'Chưa có {rbz.name}, đóng gói plugin trước')
 
 files = sorted(path for path in stage.rglob('*') if path.is_file())
 with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as pack:

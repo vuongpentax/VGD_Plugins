@@ -242,7 +242,7 @@ module VGD
         @dialog.add_action_callback('tray') { |_, side| @dock.side = side.to_s }
         @dialog.add_action_callback('fold') { |_, folded, ratio| @dock.fold(folded == true, ratio) }
         @dialog.add_action_callback('grab') { |_, ratio| @dock.grab(ratio) }
-        @dialog.add_action_callback('bubble_note') { |_, shown| @dock.note = shown == true }
+        @dialog.add_action_callback('bubble_note') { |_, shown, wide, tall| @dock.note = wide ? [wide, tall] : shown == true }
         @dialog.add_action_callback('outside') { |_| Outside.current.refresh && push_outside }
         @dialog.add_action_callback('outside_on') { |_, on| on == true ? Outside.current.turn_on : Outside.current.turn_off }
         @dialog.add_action_callback('outside_take') { |_| Outside.current.take }

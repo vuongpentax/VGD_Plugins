@@ -12,13 +12,11 @@ Máy còn VGD Claude Chat (tên cũ) thì bộ cài nhắc: vào Extensions, Ext
 
 SKETCHUP KHÔNG HIỆN NÚT VGD AI CHAT
 
-Plugin này chưa có chữ ký của SketchUp, nên tuỳ mức Loading Policy đang chọn trong Extension Manager (nút bánh răng). Cài bằng CAI_DAT.BAT hay bằng .rbz đều như nhau. Bộ cài không tự đổi mức này.
+Plugin này chưa có chữ ký của SketchUp, nên tuỳ mức Loading Policy đang chọn trong Extension Manager (nút bánh răng). Bộ cài không tự đổi mức này.
 1. Unrestricted: hiện bình thường.
 2. Approve Unidentified Extensions: lúc mở SketchUp có bảng danh sách, tích VGD AI Chat. Chỉ hỏi một lần.
 3. Identified Extensions Only: SketchUp không cho nạp. Muốn dùng thì tự đổi qua mức 2, rồi mở lại SketchUp.
 Vẫn không thấy thì xem trong Extension Manager, VGD AI Chat có đang tắt (Disabled) không.
-
-Muốn cài riêng SketchUp bằng tay: Extensions, Extension Manager, Install Extension, chọn file .rbz trong thư mục Cai_tay_SketchUp.
 
 MỞ BONG BÓNG
 
@@ -37,6 +35,14 @@ DÙNG
 6. Nút tròn có vòng quay là đang làm, chấm xanh là xong. "Hoàn tác cả lượt" lùi phần bot vừa làm ở cả ba phần mềm.
 7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt.
 
+TẮT HẲN BONG BÓNG
+
+1. Rê chuột vào nút tròn, bấm dấu x nhỏ ở góc nút. Hoặc bấm nút ba gạch trên đầu khung, chọn Tắt bong bóng.
+2. Nó hỏi lại một câu rồi mới tắt. Bot đang làm dở thì việc đó dừng lại, đoạn chat vẫn còn.
+3. Mở lại như ở phần MỞ BONG BÓNG.
+
+Muốn bớt chuyển động thì tắt Animation effects trong Settings, Accessibility, Visual effects của Windows.
+
 Lần đầu mở, bong bóng dùng luôn Claude, Gemini, ChatGPT đã cài và đăng nhập từ khung chat trong SketchUp.
 
 KHUNG CHAT RIÊNG TRONG SKETCHUP
@@ -50,5 +56,5 @@ Năm cấp độ như trước; xoá, ghi đè, lưu thì hỏi, trừ khi anh/c
 
 QUAY LẠI BẢN CŨ
 
-1. SketchUp: cài lại file .rbz cũ. Đoạn chat của từng file .skp, quy tắc, kỹ năng, comment còn nguyên. Đoạn mở từ bong bóng thì bản cũ không hiện, nhưng vẫn nằm trên máy.
-2. Bỏ bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat. Khi đó nút trong SketchUp mở khung chat riêng.
+1. Giải nén gói cũ (từ beta.28), đóng ba phần mềm rồi bấm đúp CAI_DAT.BAT trong đó. Nó cài đè lại đúng bản cũ cho cả ba. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên.
+2. Bỏ luôn bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat. Khi đó nút trong SketchUp mở khung chat riêng.

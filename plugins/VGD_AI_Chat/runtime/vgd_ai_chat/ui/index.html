@@ -11,10 +11,11 @@
   html, body { height:100%; margin:0; }
   body { display:flex; flex-direction:column; overflow:hidden; }
   button { font:inherit; border:1px solid var(--vgd-border); background:var(--vgd-surface); color:var(--vgd-text); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button { transition:background-color var(--vgd-dur-check) ease, border-color var(--vgd-dur-check) ease, color var(--vgd-dur-check) ease; }
   button:hover { border-color:var(--vgd-accent); }
   button:focus-visible, textarea:focus-visible, summary:focus-visible { outline:2px solid var(--vgd-accent); outline-offset:1px; }
   button.main { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); font-weight:600; }
-  button:disabled { opacity:.45; cursor:default; }
+  button:disabled { opacity:.55; cursor:default; }
   .icon { flex:none; width:32px; height:32px; padding:0; border-color:transparent; background:none; color:var(--vgd-muted); display:inline-flex; align-items:center; justify-content:center; position:relative; }
   .icon:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
   .icon svg, .item svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -31,24 +32,26 @@
   .old span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .old small { display:block; color:var(--vgd-muted); font-size:11px; }
   .old .remove { flex:none; border-color:transparent; background:none; color:var(--vgd-muted); font-size:12px; padding:6px 8px; } .old .remove:hover, .old .remove.sure { color:var(--vgd-danger); }
 
+  /* Đầu khung tách khỏi phần chat bằng nền và một đường mảnh */
+  #top { flex:none; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
   header { display:flex; gap:4px; align-items:center; padding:8px 8px 6px; }
   header div { flex:1; min-width:0; text-align:center; }
-  #file { display:block; font-weight:600; } #file, #folder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #file { display:block; font-size:14px; font-weight:600; } #file, #folder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #folder { display:block; max-width:100%; margin:auto; font-size:11px; color:var(--vgd-muted); border:0; background:none; padding:0; }
   #folder:hover { text-decoration:underline; }
   .badge { position:absolute; top:1px; right:0; min-width:15px; height:15px; padding:0 4px; border-radius:8px; font-size:10px; line-height:15px; font-weight:700; background:var(--vgd-accent); color:var(--vgd-on-accent); }
 
-  #log { flex:1; min-height:0; overflow-y:auto; padding:10px 16px 6px; display:flex; flex-direction:column; }
+  #log { flex:1; min-height:0; overflow-y:auto; padding:14px 16px 6px; display:flex; flex-direction:column; }
   #log > * { flex:none; width:100%; max-width:720px; margin-left:auto; margin-right:auto; }
   .msg { margin:0 0 16px; overflow-wrap:anywhere; font-size:14px; line-height:1.6; }
-  .user { width:fit-content; max-width:85%; margin-left:auto; padding:9px 14px; background:var(--vgd-tint); border-radius:16px; white-space:pre-wrap; }
+  .user { width:fit-content; max-width:85%; margin-left:auto; padding:9px 14px; background:var(--vgd-tint); border-radius:16px 16px 5px 16px; white-space:pre-wrap; }
   .error { padding:10px 14px; border:1px solid var(--vgd-danger); border-radius:12px; color:var(--vgd-danger); white-space:pre-wrap; font-size:13px; }
   .from { width:fit-content; margin:0 0 3px auto; font-size:11.5px; color:var(--vgd-muted); }
   body:not([data-app=su]) .su { display:none !important; }
   /* Bong bóng chung: mỗi phần mềm một ô, ô đang làm hoặc vừa dùng thì nổi lên */
-  #programs { display:flex; gap:4px; padding:0 8px 6px; } #programs > div { flex:1 1 0; min-width:0; padding:4px 8px 5px; border:1px solid var(--vgd-border); border-radius:9px; font-size:11.5px; line-height:1.35; }
+  #programs { display:flex; gap:4px; padding:0 10px 9px; } #programs > div { flex:1 1 0; min-width:0; padding:5px 9px 6px; border:1px solid transparent; border-radius:10px; background:var(--vgd-elevated); font-size:11.5px; line-height:1.35; }
   #programs b, #programs span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #programs b { font-weight:600; } #programs span { color:var(--vgd-muted); }
-  #programs .used, #programs .work { border-color:var(--vgd-accent); background:var(--vgd-tint); } #programs .used span, #programs .work span { color:var(--vgd-text); } #programs .shut b { color:var(--vgd-muted); }
+  #programs .used, #programs .work { background:var(--vgd-tint); } #programs .work { border-color:var(--vgd-accent); } #programs .used span, #programs .work span { color:var(--vgd-text); } #programs .shut { background:none; border-color:var(--vgd-border); } #programs .shut b { color:var(--vgd-muted); font-weight:500; }
   #programs .work b::before { content:""; display:inline-block; width:7px; height:7px; margin-right:5px; border-radius:50%; background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { #programs .work b::before { animation:none; } }
   .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
   .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
@@ -60,11 +63,11 @@
   code, pre { font:12px/1.5 Consolas, monospace; background:var(--vgd-elevated); border-radius:5px; }
   code { padding:1px 5px; } pre { padding:10px 12px; overflow-x:auto; white-space:pre; border-radius:10px; margin:0 0 10px; } pre code { padding:0; }
   .steps { font-size:13px; color:var(--vgd-muted); } .steps summary { cursor:pointer; list-style:none; width:fit-content; } .steps summary::-webkit-details-marker { display:none; }
-  .steps summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after { transform:rotate(90deg); }
+  .steps summary::after, .question summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after, .question [open] summary::after { transform:rotate(90deg); }
   .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
-  .by { display:flex; gap:4px; align-items:center; margin:-10px 0 18px; font-size:12px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
+  .by { display:flex; gap:4px; align-items:center; margin:-12px 0 18px -6px; font-size:11.5px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
   .question, #setup, #rules, #standards, #skills, #outside, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
-  .question { border-color:var(--vgd-accent); } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; }
+  .question { border-color:var(--vgd-accent); } .question strong { display:block; font-size:14px; } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   #setup p, #rules p, #standards p, #skills p, #outside p { margin:6px 0 10px; } #setup .bad, #rules .bad, #standards .bad { color:var(--vgd-danger); }
   #rules textarea { min-height:52px; margin-bottom:8px; } #rule-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size { margin-bottom:0; }
   .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
@@ -73,11 +76,13 @@
   #outside fieldset { margin:10px 0; padding:0; border:0; } #outside legend { padding:0; font-weight:600; } #outside .row { flex-wrap:wrap; } #outside details { margin:10px 0; } #outside summary { cursor:pointer; font-size:12px; } #outside ul { margin:6px 0 0; padding-left:18px; font-size:12px; color:var(--vgd-muted); }
   #skill-list label { display:flex; gap:8px; margin-bottom:10px; cursor:pointer; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
-  .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0 10px; } .question summary { cursor:pointer; font-size:12px; }
+  .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0 10px; } .question summary { cursor:pointer; font-size:12px; width:fit-content; color:var(--vgd-muted); list-style:none; } .question summary::-webkit-details-marker { display:none; }
+  /* Câu hỏi và tin vừa gửi trồi nhẹ lên, để mắt thấy cái mới ở đâu */
+  .question, .msg.now { animation:rise var(--vgd-dur-switch) ease; } @keyframes rise { from { opacity:0; transform:translateY(8px); } } @media (prefers-reduced-motion:reduce) { .question, .msg.now { animation:none; } }
   .strange { max-height:220px; overflow:auto; margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .question .row, #plan .row, #undo .row { flex-wrap:wrap; } #plan .row { margin-top:10px; } #undo { margin-bottom:14px; } #undo button { font-size:12px; padding:4px 10px; }
   #welcome { margin-top:auto; margin-bottom:auto; padding:20px 0; text-align:center; } #welcome h1 { font-weight:600; font-size:22px; line-height:1.3; } #welcome p { margin:8px 0 18px; color:var(--vgd-muted); }
-  #ideas { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; } #ideas button { border-radius:16px; }
+  #ideas { display:grid; gap:8px; max-width:340px; margin:0 auto; } #ideas button { padding:10px 14px; border-radius:12px; text-align:left; }
 
   #pins { max-height:46%; overflow-y:auto; padding:10px 14px; margin:0 8px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; }
   #pins p { margin:6px 0 8px; font-size:12px; color:var(--vgd-muted); } #pins textarea { min-height:48px; margin-bottom:6px; }
@@ -95,11 +100,12 @@
   #composer { padding:10px 10px 8px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:18px; box-shadow:0 2px 12px rgba(0,0,0,.07); }
   #composer:focus-within { border-color:var(--vgd-accent); }
   textarea { width:100%; max-height:220px; resize:none; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
-  #text { display:block; min-height:44px; padding:2px 6px; border:0; background:none; font-size:14px; line-height:1.5; outline:none; }
+  #text { display:block; min-height:26px; padding:2px 6px; border:0; background:none; font-size:14px; line-height:1.5; outline:none; }
   #composer .row { align-items:center; gap:4px; margin-top:4px; } .gap { flex:1; }
   #send, #stop { border-radius:50%; } #send { background:var(--vgd-accent); color:var(--vgd-on-accent); } #send:hover:not(:disabled) { background:var(--vgd-accent-strong); color:var(--vgd-on-accent); }
   #stop { background:var(--vgd-text); color:var(--vgd-bg); } #stop:hover { background:var(--vgd-muted); color:var(--vgd-bg); } #stop svg { fill:currentColor; stroke:none; }
-  .picks { display:flex; align-items:center; gap:4px; padding:5px 2px 0; }
+  /* Cấp quyền, model, hạn mức chung một dòng; chật quá, hoặc đang xem chi tiết, thì hạn mức xuống dòng riêng */
+  .picks { display:flex; flex-wrap:wrap; align-items:center; gap:0 4px; padding:5px 2px 0; }
   .pick { display:flex; align-items:center; gap:5px; min-width:0; padding:4px 8px; font-size:12px; color:var(--vgd-muted); border-color:transparent; background:none; } .pick:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
   .pick span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pick::after { content:""; flex:none; width:5px; height:5px; margin-top:-3px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); } #model { color:var(--vgd-text); font-weight:600; } #mode.risky { color:var(--vgd-danger); }
   #images { display:flex; gap:6px; flex-wrap:wrap; } #images button { padding:0; line-height:0; margin-bottom:6px; } #images img { height:54px; border-radius:7px; }
@@ -107,7 +113,7 @@
   .file { display:flex; align-items:center; gap:8px; padding:5px 5px 5px 9px; border:1px solid var(--vgd-border); border-radius:9px; } .file > div { flex:1; min-width:0; } .file strong, .file span { display:block; font-size:12px; } .file strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .file span { color:var(--vgd-muted); overflow-wrap:anywhere; } .file.bad span { color:var(--vgd-danger); }
   #files-long { margin:0 0 7px; font-size:12px; color:var(--vgd-text); } #composer.drop { border-color:var(--vgd-accent); border-style:dashed; }
   #mode-note { padding:4px 10px 0; font-size:12px; color:var(--vgd-danger); }
-  #limits { padding:4px 10px 0; font-size:12px; color:var(--vgd-muted); } #limits summary { cursor:pointer; display:flex; gap:6px; align-items:center; justify-content:center; list-style:none; } #limits summary::-webkit-details-marker { display:none; }
+  #limits { margin-left:auto; padding:4px 8px; font-size:12px; color:var(--vgd-muted); } #limits summary { cursor:pointer; display:flex; gap:6px; align-items:center; justify-content:center; list-style:none; } #limits[open] { flex:0 0 100%; } #limits summary::-webkit-details-marker { display:none; }
   #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
   #ring { width:14px; height:14px; flex:none; transform:rotate(-90deg); fill:none; stroke-width:3; } #ring .all { stroke:var(--vgd-border); } #ring .used { stroke:var(--vgd-accent); } #limits.high #ring .used { stroke:var(--vgd-danger); }
   .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
@@ -123,7 +129,7 @@
   #menu .group { font-weight:700; } #menu .group::after { content:"›"; position:absolute; right:12px; top:6px; color:var(--vgd-muted); } #menu .group[aria-expanded=true]::after { transform:rotate(90deg); }
   #menu p { margin:6px 10px; font-size:11.5px; color:var(--vgd-muted); } #menu hr { border:0; border-top:1px solid var(--vgd-border); margin:6px 0; }
   /* Khung nằm như tray: thu lại thì Windows chỉ để lộ đúng dải này, phần còn lại của trang vẫn giữ nguyên bên dưới */
-  .place { display:flex; gap:6px; padding:0 8px 6px; } .place button { flex:1; font-size:12px; padding:5px 4px; } .place button[aria-pressed=true] { border-color:var(--vgd-accent); background:var(--vgd-tint); }
+  .place { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:0 8px 6px; } .place button { font-size:12px; padding:5px 4px; } .place button[aria-pressed=true] { border-color:var(--vgd-accent); background:var(--vgd-tint); }
   #strip { position:fixed; top:0; bottom:0; right:0; width:44px; padding:10px 0; display:flex; flex-direction:column; gap:12px; align-items:center; border:0; border-radius:0; border-left:1px solid var(--vgd-border); background:var(--vgd-surface); }
   #strip.left { right:auto; left:0; border-left:0; border-right:1px solid var(--vgd-border); } #strip.left > svg { transform:scaleX(-1); }
   #strip > svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -132,21 +138,46 @@
   #strip.ask { background:var(--vgd-accent); color:var(--vgd-on-accent); animation:beat 1.4s ease-in-out infinite; } #strip.ask em { color:inherit; font-weight:700; } #strip.ask i { background:currentColor; }
   @media (prefers-reduced-motion:reduce) { #strip, #strip i { animation:none !important; } }
   body.folded .vgd-split { visibility:hidden; }
-  /* Kiểu bong bóng nổi: Windows chỉ để lộ khung bo góc và nút tròn. Cỡ 56, 10, 16, 196 x 38 phải khớp với bubble.rb */
-  body.bubble .vgd-split { position:fixed; top:0; right:0; bottom:66px; left:0; height:auto; border:1px solid var(--vgd-border); border-radius:16px; }
-  body.bubble.top .vgd-split { top:66px; bottom:0; }
-  #bubble { position:fixed; right:0; bottom:0; width:56px; height:56px; padding:0; display:flex; align-items:center; justify-content:center; border:2px solid var(--vgd-surface); border-radius:50%; background:var(--vgd-accent); color:var(--vgd-on-accent); touch-action:none; }
+  /* Kiểu bong bóng nổi. Cỡ 56, 10, 16, 196 x 38, và khoảng nới 14 phải khớp với bubble.rb.
+     Trong hộp thoại SketchUp thì Windows cắt đúng theo hình. Cửa sổ riêng (soft) có nền trong suốt: trang tự vẽ mép và bóng đổ, cửa sổ nới thêm --pad mỗi phía */
+  body.bubble { --pad:0px; } body.bubble.soft { --pad:14px; }
+  html.clear body { visibility:hidden; } html.clear, html.clear body, body.bubble.soft { background:transparent; }
+  body.bubble .vgd-split { position:fixed; top:var(--pad); right:var(--pad); bottom:calc(var(--pad) + 66px); left:var(--pad); height:auto; border:1px solid var(--vgd-border); border-radius:16px; }
+  body.bubble.top .vgd-split { top:calc(var(--pad) + 66px); bottom:var(--pad); }
+  #bubble { position:fixed; right:var(--pad); bottom:var(--pad); width:56px; height:56px; padding:0; display:flex; align-items:center; justify-content:center; border:2px solid var(--vgd-surface); border-radius:50%; background:var(--vgd-accent); color:var(--vgd-on-accent); touch-action:none; }
   #bubble:focus-visible { outline-offset:-6px; outline-color:var(--vgd-on-accent); }
-  #bubble svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } #bubble .shut { display:none; }
-  body:not(.folded) #bubble .chat { display:none; } body:not(.folded) #bubble .shut { display:block; }
+  #bubble svg { position:absolute; width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:transform var(--vgd-dur-switch) var(--vgd-ease), opacity var(--vgd-dur-switch) var(--vgd-ease); }
+  body.folded #bubble .shut, body:not(.folded) #bubble .chat { opacity:0; transform:rotate(-90deg) scale(.4); } body.top:not(.folded) #bubble .shut { transform:scaleY(-1); }
   #bubble i { position:absolute; top:7px; right:7px; width:14px; height:14px; display:none; border-radius:50%; border:2px solid var(--vgd-surface); background:var(--vgd-danger); }
   #bubble.ask i, #bubble.done i { display:block; } #bubble.done i { background:var(--vgd-success); }
   #bubble::after { content:""; position:absolute; top:3px; right:3px; bottom:3px; left:3px; display:none; border-radius:50%; border:3px solid transparent; border-top-color:currentColor; animation:spin 1s linear infinite; }
   #bubble.work::after { display:block; } #bubble.ask { animation:beat 1.4s ease-in-out infinite; }
-  #bubble-note { position:fixed; right:66px; bottom:9px; width:196px; height:38px; padding:0 14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:19px; border-color:var(--vgd-accent); font-weight:600; }
-  body.left #bubble { right:auto; left:0; } body.left #bubble-note { right:auto; left:66px; } body.top #bubble { bottom:auto; top:0; } body.top #bubble-note { bottom:auto; top:9px; }
+  #bubble-note { position:fixed; right:calc(var(--pad) + 66px); bottom:calc(var(--pad) + 9px); width:196px; height:38px; padding:0 14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:19px; border-color:var(--vgd-accent); font-weight:600; }
+  body.left #bubble { right:auto; left:var(--pad); } body.left #bubble-note { right:auto; left:calc(var(--pad) + 66px); } body.top #bubble { bottom:auto; top:var(--pad); } body.top #bubble-note { bottom:auto; top:calc(var(--pad) + 9px); }
   @keyframes spin { to { transform:rotate(360deg); } }
-  @media (prefers-reduced-motion:reduce) { #bubble, #bubble::after { animation:none !important; } }
+
+  /* ---- riêng cửa sổ trong suốt: bóng đổ, chuyển động, nút tắt. Mọi thứ vẽ ra phải nằm gọn trong --pad */
+  body.soft { --shade:0 2px 10px rgba(0,0,0,.26); --x:100%; --y:100%; } body.soft.left { --x:0%; } body.soft.top { --y:0%; }
+  body.bubble.soft .vgd-split { background:var(--vgd-bg); box-shadow:var(--shade); transform-origin:var(--x) var(--y); transition:transform var(--vgd-dur-panel) cubic-bezier(.2,1.1,.4,1), opacity var(--vgd-dur-switch) ease; }
+  body.bubble.soft.folded .vgd-split { opacity:0; transform:scale(.3); transition:transform var(--vgd-dur-switch) cubic-bezier(.5,0,.9,.5), opacity var(--vgd-dur-switch) ease-in, visibility 0s var(--vgd-dur-switch); }
+  body.soft #bubble { box-shadow:var(--shade); transition:transform var(--vgd-dur-check) cubic-bezier(.3,1.6,.6,1), box-shadow var(--vgd-dur-check) ease; }
+  body.soft #bubble:hover { transform:scale(1.06); box-shadow:0 3px 11px rgba(0,0,0,.34); } body.soft #bubble:active { transform:scale(.92); }
+  body.soft.dragging #bubble { transform:scale(1.08); box-shadow:0 4px 10px rgba(0,0,0,.38); cursor:grabbing; }
+  body.soft #bubble i { top:auto; right:0; bottom:0; } body.soft #bubble.ask { animation:none; }
+  body.soft #bubble::before { content:""; position:absolute; top:-2px; right:-2px; bottom:-2px; left:-2px; display:none; border-radius:50%; border:3px solid var(--vgd-accent); animation:ring 1.6s ease-out infinite; } body.soft #bubble.ask::before { display:block; }
+  @keyframes ring { from { opacity:.9; } to { opacity:0; transform:scale(1.4); } }
+  body.soft #bubble-note { box-shadow:var(--shade); transform-origin:var(--x) 50%; animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.3,.4,1) backwards; }
+  body.soft.fresh #bubble { animation:pop .32s cubic-bezier(.2,1.5,.4,1); } @keyframes pop { from { opacity:0; transform:scale(.4); } }
+  #quit { position:fixed; right:calc(var(--pad) - 5px); bottom:calc(var(--pad) + 41px); width:22px; height:22px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--vgd-surface); box-shadow:0 1px 4px rgba(0,0,0,.3); opacity:0; transform:scale(.5); pointer-events:none; transition:opacity var(--vgd-dur-check) ease .25s, transform var(--vgd-dur-check) ease .25s; }
+  #quit svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; }
+  #bubble:hover ~ #quit, #bubble:focus-visible ~ #quit, #quit:hover, #quit:focus-visible { opacity:1; transform:none; pointer-events:auto; transition-delay:0s; } body.dragging #quit { opacity:0 !important; } #quit:hover { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  body.left #quit { right:auto; left:calc(var(--pad) + 39px); } body.top #quit { bottom:auto; top:calc(var(--pad) - 5px); }
+  #quit-card { position:fixed; z-index:6; top:50%; left:50%; width:290px; padding:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:16px; box-shadow:var(--shade); transform:translate(-50%,-50%); }
+  #quit-card strong { font-size:14px; } #quit-card p { margin:6px 0 0; font-size:12.5px; } #quit-card .bad { color:var(--vgd-danger); } #quit-card .row { margin-top:12px; }
+  body.bubble #quit-card { top:auto; left:auto; right:calc(var(--pad) + 66px); bottom:var(--pad); max-width:calc(100vw - 66px - 2 * var(--pad)); transform:none; transform-origin:var(--x) var(--y); animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.1,.4,1) backwards; }
+  body.bubble.left #quit-card { right:auto; left:calc(var(--pad) + 66px); } body.bubble.top #quit-card { bottom:auto; top:var(--pad); }
+  body.leaving > * { opacity:0 !important; transform:scale(.4) !important; transition:transform var(--vgd-dur-switch) ease-in, opacity var(--vgd-dur-switch) ease-in !important; animation:none !important; }
+  @media (prefers-reduced-motion:reduce) { button, #bubble, #bubble *, #bubble::before, #bubble::after, #bubble-note, #quit, #quit-card, .vgd-split, body.leaving > * { animation:none !important; transition:none !important; } }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -161,10 +192,12 @@
   <button class="item su" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Kết nối</button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
+  <button class="item" id="drawer-quit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.5 6.8a7 7 0 1 0 9 0"/></svg>Tắt bong bóng</button>
   <div class="drawer-title" id="old-title">Đoạn chat cũ của file này</div>
   <div id="old-list"></div>
 </div></aside>
 <div class="vgd-split-main" id="main">
+<div id="top">
 <header>
   <button class="icon" id="drawer-open" aria-label="Đoạn chat cũ và kỹ năng" title="Đoạn chat cũ, kỹ năng, sáng tối" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div><span id="file"></span><button id="folder" title="Đổi thư mục làm việc"></button></div>
@@ -173,6 +206,7 @@
   <button class="icon" id="fold" aria-label="Thu gọn khung chat" title="Thu gọn thành dải mỏng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l7 7-7 7M18 5v14"/></svg></button>
 </header>
 <div id="programs" role="status" aria-label="Phần mềm đang mở" hidden></div>
+</div>
 <section id="pins" class="su" aria-label="Comment trên model" hidden>
   <div id="pin-draft" hidden><strong></strong><div class="talk"><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea><button class="icon mic" type="button" data-for="pin-text"></button></div>
     <div class="row"><button class="main" id="pin-save">Lưu comment</button><button id="pin-cancel">Bỏ</button></div></div>
@@ -254,21 +288,29 @@
     <input type="file" id="pick-file" multiple hidden>
   </div>
   <div id="voice" role="status" hidden><p></p><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
-  <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button><span class="gap"></span><button class="pick" id="model" aria-haspopup="menu"><span></span></button></div>
-  <div id="mode-note" hidden></div>
+  <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button>
+  <button class="pick" id="model" aria-haspopup="menu"><span></span></button>
   <details id="limits"><summary title="Bấm để xem chi tiết"><svg id="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="all" cx="10" cy="10" r="8"/><circle class="used" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="0 100"/></svg><span></span></summary><div id="usage" hidden></div><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
-    <div class="row"><button id="limits-read">Cập nhật</button><button id="limits-page">Mở trang hạn mức</button></div></details>
+    <div class="row"><button id="limits-read">Cập nhật</button><button id="limits-page">Mở trang hạn mức</button></div></details></div>
+  <div id="mode-note" hidden></div>
 </footer>
 </div>
 </div>
 <button id="strip" title="Mở khung chat" aria-label="Mở khung chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5l-7 7 7 7M6 5v14"/></svg><i></i><strong>AI Chat</strong><em></em></button>
 <button id="bubble" aria-expanded="true" hidden><svg class="chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5V5M9 11.3v2.4M15 11.3v2.4M10.9 3.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M5.5 7.5h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-7l-4 3v-3h-2a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg><i></i></button>
+<button id="quit" aria-label="Tắt bong bóng" title="Tắt bong bóng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
 <button id="bubble-note" hidden></button>
+<section id="quit-card" role="alertdialog" aria-labelledby="quit-title" aria-describedby="quit-text quit-cost" hidden>
+  <strong id="quit-title">Tắt hẳn bong bóng?</strong>
+  <p id="quit-cost" class="bad" hidden></p>
+  <p id="quit-text">Mở lại: bấm nút VGD AI Chat trong SketchUp, menu VGD trong 3ds Max, hoặc gõ VGDCHAT trong AutoCAD. Đoạn chat vẫn còn.</p>
+  <div class="row"><button class="main" id="quit-go">Tắt</button><button id="quit-no">Để đó</button></div>
+</section>
 <div id="menu" role="menu" hidden></div>
 <script src="files.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null;
+let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
 // Tab SketchUp mà khung chat đang hiện. busyElsewhere: bot đang bận ở một tab khác
 let tabId = null, busyElsewhere = false;
 // Khung chat này nằm trong phần mềm nào (shared.rb), và phần mềm khác có đang trả lời không
@@ -336,7 +378,7 @@ const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').cli
 
 function addMessage(role, text, from) {
   const follow = role === 'user' || atBottom(), el = document.createElement('div');
-  el.className = 'msg ' + role;
+  el.className = 'msg ' + role + (role === 'user' && !filling ? ' now' : '');
   if (role === 'steps') el.appendChild(stepList(text));
   else if (role === 'assistant') el.innerHTML = markdown(text); else el.textContent = text;
   $('welcome').hidden = true;
@@ -799,6 +841,7 @@ function openSkills(open) {
 let tray = { able: false, side: 'free', folded: false }, unseen = false, wasRunning = false;
 function showTray(e) {
   if (tray.folded && !e.folded) unseen = false;
+  const before = tray;
   tray = e;
   $('place-box').hidden = !e.able;
   document.querySelectorAll('#place button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === e.side));
@@ -811,8 +854,56 @@ function showTray(e) {
   document.body.classList.toggle('bubble', round);
   document.body.classList.toggle('top', round && e.corner[0] === 't');
   document.body.classList.toggle('left', round && e.corner[1] === 'l');
+  document.body.classList.toggle('soft', Boolean(e.soft));
+  if (e.soft && round && e.folded && before.corner && before.corner !== e.corner) leaveGhost(before.corner);
   $('bubble').hidden = !round;
+  $('quit').hidden = !round || !e.soft; $('drawer-quit').hidden = !e.soft;
+  if (before.side !== e.side || before.folded !== e.folded || before.corner !== e.corner) askQuit(false);
   showStrip();
+  if (e.soft && document.documentElement.classList.contains('clear')) {
+    document.documentElement.classList.remove('clear');
+    document.body.classList.add('fresh');
+    setTimeout(() => document.body.classList.remove('fresh'), 400);
+    // Vẽ xong rồi mới báo cho cửa sổ hiện
+    requestAnimationFrame(() => tellWindow(round ? 'tron' : 'vuong'));
+  }
+}
+
+// Cửa sổ riêng của bong bóng chung (Khung.cs). Trong SketchUp thì không có
+const shell = window.chrome && chrome.webview;
+const tellWindow = said => { if (shell) shell.postMessage(said); };
+if (shell) shell.addEventListener('message', e => { if (e.data === 'cat') sketchup.fold(tray.folded, devicePixelRatio); });
+
+// Bản sao mang cùng id để ăn cùng kiểu dáng; nó đứng sau nên $('bubble') vẫn là nút thật
+// Bong bóng qua góc khác của cửa sổ thì để bản cũ đứng lại tới khi cửa sổ dời xong, cho khỏi nháy.
+function leaveGhost(corner) {
+  const copy = $('bubble').cloneNode(true), left = corner[1] === 'l', top = corner[0] === 't';
+  copy.tabIndex = -1; copy.setAttribute('aria-hidden', 'true');
+  Object.assign(copy.style, { left: left ? 'var(--pad)' : 'auto', right: left ? 'auto' : 'var(--pad)', top: top ? 'var(--pad)' : 'auto', bottom: top ? 'auto' : 'var(--pad)', pointerEvents: 'none', animation: 'none', transition: 'none' });
+  document.body.appendChild(copy);
+  setTimeout(() => copy.remove(), 400);
+}
+
+// ---- tắt hẳn bong bóng: hỏi một câu, nói rõ mất gì và mở lại ở đâu
+function askQuit(open) {
+  if (open === !$('quit-card').hidden) return;
+  $('quit-card').hidden = !open;
+  if (open) {
+    const asking = document.querySelector('#messages .question, #asks .question');
+    const cost = [asking ? 'Bot đang chờ cho phép: tắt là không cho phép, việc đang làm dừng lại.' : running ? 'Bot đang làm dở: tắt là việc đó dừng lại.' : '', $('text').value.trim() || images.length ? 'Tin đang soạn sẽ mất.' : ''].filter(Boolean);
+    $('quit-cost').textContent = cost.join(' '); $('quit-cost').hidden = !cost.length;
+    closeMenu();
+  }
+  tellNote();
+  // Có cái để mất thì con trỏ nằm ở nút không mất gì
+  if (open) $($('quit-cost').hidden ? 'quit-go' : 'quit-no').focus();
+}
+
+// Cửa sổ chỉ lộ những chỗ có hình: báo ô nào đang hiện cạnh bong bóng, cỡ bao nhiêu
+function tellNote() {
+  const card = $('quit-card');
+  $('bubble-note').hidden = !$('bubble-note').textContent || !card.hidden;
+  if (card.hidden) sketchup.bubble_note(!$('bubble-note').hidden); else sketchup.bubble_note(true, card.offsetWidth, card.offsetHeight);
 }
 
 // Dải mỏng: chờ cho phép thì nổi bật, đang làm thì có đồng hồ, làm xong mà chưa xem thì có dấu chấm
@@ -843,8 +934,8 @@ function showBubble(state, said) {
   if (state === 'done') noteTimer = setTimeout(() => showNote(''), 10000);
 }
 function showNote(text) {
-  $('bubble-note').textContent = text; $('bubble-note').hidden = !text;
-  sketchup.bubble_note(!!text);
+  $('bubble-note').textContent = text;
+  tellNote();
 }
 
 // ---- 3ds Max, AutoCAD: công tắc riêng từng cái, kèm lý do chưa dùng được
@@ -1075,7 +1166,9 @@ const handlers = {
     pinEditing = null;
     $('messages').textContent = '';
     dropLive();
+    filling = true;
     e.log.forEach(m => { addMessage(m.role, m.text, m.app); if (m.by) signLast(m.by); });
+    filling = false;
     $('welcome').hidden = !!e.log.length;
     showOld(e.old);
     setRunning(e.running);
@@ -1297,8 +1390,30 @@ $('standards-check').onclick = () => sketchup.standards_check();
 $('fold').onclick = () => { closeMenu(); sketchup.fold(true, devicePixelRatio); };
 $('strip').onclick = () => sketchup.fold(false, devicePixelRatio);
 // Nhấn xuống thì báo ngay, để kéo được; thả ra tại chỗ là bấm, do dock.rb phân biệt. Bấm bằng bàn phím thì detail là 0
-$('bubble').addEventListener('pointerdown', e => { if (e.button === 0) { closeMenu(); sketchup.grab(devicePixelRatio); } });
-$('bubble').onclick = e => { if (e.detail === 0) sketchup.fold(!tray.folded, devicePixelRatio); };
+// Cửa sổ riêng thì trang tự phân biệt: kéo quá 5 điểm mới báo cửa sổ chạy theo chuột
+let pressed = null, dragged = false;
+$('bubble').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  closeMenu(); dragged = false;
+  if (!tray.soft) return sketchup.grab(devicePixelRatio);
+  pressed = [e.screenX, e.screenY];
+  $('bubble').setPointerCapture(e.pointerId);
+});
+$('bubble').addEventListener('pointermove', e => {
+  if (!pressed || dragged || Math.max(Math.abs(e.screenX - pressed[0]), Math.abs(e.screenY - pressed[1])) <= 5) return;
+  dragged = true;
+  askQuit(false);
+  document.body.classList.add('dragging');
+  tellWindow('keo');
+  sketchup.grab(devicePixelRatio);
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => $('bubble').addEventListener(name, () => { pressed = null; document.body.classList.remove('dragging'); }));
+$('bubble').onclick = e => { if (e.detail === 0 || (tray.soft && !dragged)) sketchup.fold(!tray.folded, devicePixelRatio); };
+$('quit').onclick = () => askQuit($('quit-card').hidden);
+$('drawer-quit').onclick = () => { openDrawer(false); askQuit(true); };
+$('quit-no').onclick = () => askQuit(false);
+$('quit-go').onclick = () => { document.body.classList.add('leaving'); setTimeout(() => sketchup.quit_bubble(), 180); };
+$('quit-card').addEventListener('keydown', e => { if (e.key === 'Escape') { askQuit(false); $('bubble').focus(); } });
 $('bubble-note').onclick = () => sketchup.fold(false, devicePixelRatio);
 document.querySelectorAll('#place button').forEach(b => { b.onclick = () => sketchup.tray(b.dataset.side); });
 // Kéo SketchUp sang màn hình có tỉ lệ hiển thị khác thì dải mỏng phải cắt lại cho vừa

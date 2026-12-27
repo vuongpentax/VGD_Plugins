@@ -17,6 +17,8 @@ INSTALLED, ACAD = sys.argv[1], int(sys.argv[2])
 DATA = kg.place(INSTALLED)
 kg.prepare(DATA)
 line = [os.path.join(INSTALLED, 'VGD_AI_Chat.exe'), 'cad']
+# Từ đáy cửa sổ tới đáy khung chat
+UP = 66 + cs.PAD
 LINE = 'GOI cad_draw ' + json.dumps({'hinh': [{'loai': 'line', 'diem': [[0, 0], [100, 0]]}]})
 
 
@@ -36,21 +38,39 @@ def forward(window):
     return bool(wait(lambda: cs.user32.GetForegroundWindow() == window, 5))
 
 
+def backdrop(color):
+    """Cửa sổ một màu, che hết màn hình, nằm dưới bong bóng."""
+    code = "import tkinter as t; w=t.Tk(); w.overrideredirect(True); w.geometry('%dx%d+0+0' % (w.winfo_screenwidth(), w.winfo_screenheight())); w.configure(bg='" + color + "'); w.after(60000, w.destroy); w.mainloop()"
+    started = subprocess.Popen([sys.executable, '-c', code])
+    wait(lambda: cs.windows(started.pid), 15)
+    wait(lambda: False, 1)
+    return started
+
+
 main = cs.biggest(cs.windows(ACAD))
 frame = subprocess.Popen(line)
 window = wait(lambda: next(iter(cs.windows(frame.pid)), None))
 check('hiện cửa sổ', bool(window))
-cs.ready(window, up=66)
+cs.ready(window, up=UP)
 area = screen()
 x, y = area[2] - 52, area[3] - 52
 cs.bubble(window, area, 'chung')
-cs.send(window, 'vẽ giúp anh một đường\nGOI cad_info\n' + LINE, up=66)
+cs.send(window, 'vẽ giúp anh một đường\nGOI cad_info\n' + LINE, up=UP)
 check('gõ, gửi, vẽ được, không phải bật gì trong AutoCAD', bool(wait(lambda: 'Đã vẽ 1 hình' in cs.talk(DATA), 40)), cs.talk(DATA)[-800:])
 wait(lambda: False, 1.5)
 kg.picture('chung_dang_chat')
 
 at = rect(window)
-spot = (at[2] - 28, at[3] - 28)
+spot = (at[2] - 28 - cs.PAD, at[3] - 28 - cs.PAD)
+for color in ('white', 'black'):
+    behind = backdrop(color)
+    if color == 'black':
+        cs.smooth(window, 'chung_nen_black')
+        checks = [cs.moving(lambda: cs.click(*spot), at) for _ in range(2)]
+        check('bấm nút tròn thì khung thu, bung có chuyển động', min(checks) >= 2, checks)
+    else:
+        kg.picture('chung_nen_white')
+    behind.kill()
 cs.user32.ShowWindow(cs.P(main), 3)
 check('bấm qua phần mềm khác phóng to hết màn hình, bong bóng vẫn nổi ở trên', forward(main) and bool(wait(lambda: cs.at(*spot) == window, 5)), (cs.at(*spot), window))
 cs.click(*spot)
@@ -68,7 +88,7 @@ settings['folder'] = DATA.replace('\\', '/')
 settings['modes'] = {settings['folder'].lower(): 'default'}
 with open(path, 'w', encoding='utf-8') as f:
     json.dump(settings, f)
-cs.send(window, 'vẽ thêm một đường\nCHO 4\n' + LINE, up=66)
+cs.send(window, 'vẽ thêm một đường\nCHO 4\n' + LINE, up=UP)
 wait(lambda: len(kg.heard(DATA)) == 2, 20)
 cs.click(*spot)
 forward(main)
@@ -82,7 +102,7 @@ check('bấm lời nhắn thì khung bung ra', bool(wait(lambda: cs.at(spot[0], 
 wait(lambda: False, 1)
 kg.picture('chung_cho_phep')
 at = rect(window)
-cs.click(at[2] - 40, at[3] - 134)
+cs.click(at[2] - 54, at[3] - 68 - UP)
 check('bấm Dừng thì lượt đang chờ cho phép dừng', bool(wait(lambda: 'Đã dừng.' in cs.talk(DATA), 10)), cs.talk(DATA)[-300:])
 
 cs.user32.ShowWindow(cs.P(main), 6)
@@ -98,6 +118,37 @@ check('bấm X thì ẩn, phần chat chạy tiếp', bool(wait(lambda: not show
 subprocess.run(line, timeout=30)
 wait(lambda: shown(window), 10)
 check('có một phần chat, một phần nối đang chạy', cs.running('rubyw.exe') == 1 and cs.running('VGD_AutoCAD_MCP.exe') == 1, (cs.running('rubyw.exe'), cs.running('VGD_AutoCAD_MCP.exe')))
+# Tắt hẳn tại chỗ, rồi mở lại
+at = rect(window)
+spot = (at[2] - 28 - cs.PAD, at[3] - 28 - cs.PAD)
+cs.user32.SetCursorPos(*spot)
+wait(lambda: False, 1)
+cs.click(spot[0] + 22, spot[1] - 24)
+wait(lambda: False, 1)
+kg.picture('chung_hoi_tat')
+check('bấm nút tắt nhỏ thì hỏi trước, chưa tắt', frame.poll() is None and shown(window))
+cs.keys(0x0D)
+check('bấm Tắt thì tắt hẳn, phần chat và phần nối tắt theo', wait(lambda: frame.poll() is not None, 15) is True and bool(wait(lambda: not cs.running('rubyw.exe') and not cs.running('VGD_AutoCAD_MCP.exe'), 20)), frame.poll())
+frame = subprocess.Popen(line)
+window = wait(lambda: next(iter(cs.windows(frame.pid)), None))
+check('bấm nút ở phần mềm thì mở lại được', bool(window))
+cs.ready(window, up=UP)
+
+# Mép ở tỉ lệ hiển thị 125%, 150%. Máy test không đổi được thì bỏ qua, có ghi lại
+subprocess.run(['powershell', '-NoProfile', '-Command', 'Set-DisplayResolution -Width 1920 -Height 1080 -Force'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+wait(lambda: False, 2)
+for step in (1, 2):
+    cs.user32.SystemParametersInfoW(0x009F, step, None, 1)
+    if not wait(lambda: cs.user32.GetDpiForWindow(cs.P(window)) == 96 + 24 * step, 6):
+        print('BỎ QUA tỉ lệ %d%%: máy này không đổi được, đang là %d' % (100 + 25 * step, cs.user32.GetDpiForWindow(cs.P(window))), flush=True)
+        continue
+    behind = backdrop('black')
+    wait(lambda: False, 2)
+    cs.smooth(window, 'chung_ti_le_%d' % (100 + 25 * step))
+    behind.kill()
+cs.user32.SystemParametersInfoW(0x009F, 0, None, 1)
+wait(lambda: False, 2)
+
 subprocess.run(['taskkill', '/f', '/pid', str(ACAD)], stdout=subprocess.PIPE)
 wait(lambda: False, 5)
 check('phần mềm vừa đóng thì bong bóng chờ một lúc', frame.poll() is None)

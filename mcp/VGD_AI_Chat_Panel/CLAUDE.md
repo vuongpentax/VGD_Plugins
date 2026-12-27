@@ -10,8 +10,8 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 
 ## Cấu trúc
 
-- `window/Khung.cs`: cửa sổ WebView2, mỗi phiên Windows một cái. Sự kiện `VGD_AI_Chat_chung`: chương trình mở sau báo cái đang chạy ẩn hoặc hiện rồi thoát. Sự kiện `VGD_AI_Chat_tat`: bộ cài bảo nó tắt.
-- `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `PHANMEM`), xem đầu tệp.
+- `window/Khung.cs`: cửa sổ WebView2, mỗi phiên Windows một cái. Sự kiện `VGD_AI_Chat_chung`: chương trình mở sau báo cái đang chạy ẩn hoặc hiện rồi thoát. Sự kiện `VGD_AI_Chat_tat`: bộ cài bảo nó tắt. Cửa sổ trong suốt; trang báo qua `chrome.webview`: `tron`, `vuong` (đã biết vẽ kiểu nào, cho hiện), `keo` (vừa kéo nút tròn, cửa sổ tự chạy theo chuột).
+- `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `PHANMEM`, `TAT`), xem đầu tệp.
 - `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
 - `app/apps.rb`: đường tới từng cửa sổ của ba phần mềm, chọn cửa sổ. `app/panel_tools.rb`: công cụ, vé và câu hỏi. `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`; `EveryUndo` là hoàn tác ở cả ba. `app/window_dock.rb`: chỗ đặt trên màn hình. `app/chung.md`: hướng dẫn gửi cho model.
 - `installer/CAI_DAT.BAT`, `dev/package.py`: gói cài. Ruby và WebView2 tải lúc đóng gói, kiểm SHA-256, không commit.
@@ -29,6 +29,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Có hơn một cửa sổ mà chưa chọn rõ thì từ chối, không đoán. Cửa sổ đã chọn đóng rồi thì không tự nhảy qua cửa sổ khác trong cùng lượt.
 - Khoá trong `noi_khung/` chỉ dùng cho bong bóng; model không được đọc (`gate.rb`, `guard.rb`).
 - Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD (lý do ở `README.md`).
+- Khoảng nới `Bubble::PAD` (14) phải khớp `--pad` trong `ui/index.html`; mọi thứ trang vẽ quanh nút tròn và khung, kể cả bóng đổ và lúc đang chuyển động, phải nằm gọn trong đó, không thì lộ mép cắt. `Bubble::SHRINK` phải dài hơn chuyển động thu của trang.
 - Bong bóng không được giành con trỏ khi người dùng đang ở phần mềm khác.
 - `CAI_DAT.BAT` không tự tắt phần mềm đang mở, không đụng plugin khác trong `Plugins`, không tự gỡ VGD Claude Chat, không đổi Loading Policy của SketchUp. Một phần hỏng thì các phần kia vẫn cài và cuối cùng phải báo.
 - `CAI_DAT.BAT` chỉ dùng chữ ASCII, xuống dòng CRLF. `Khung.cs` chỉ dùng cú pháp C# 5.
