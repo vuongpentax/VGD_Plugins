@@ -276,8 +276,10 @@ module ClaudeChatLinksTest
       max_settings({})
       said, bad = call('max_chet')
       check '3ds Max tắt ngang: nói thật là chưa biết làm tới đâu', bad && said.include?('chưa biết'), said
+      # Trên Windows, chưa detach là nơi khác còn giữ mã của tiến trình đã đóng
+      check 'biết 3ds Max đã đóng dù nơi khác còn giữ mã tiến trình', wait_for { !C::Store.running?(@max_pid) } if Gem.win_platform?
       Process.detach(@max_pid)
-      wait_for { !C::Store.running?(@max_pid) }
+      check 'tiến trình: đang chạy, đã đóng, không có', C::Store.running?(Process.pid) && wait_for { !C::Store.running?(@max_pid) } && !C::Store.running?(2**22 + 4)
       said, bad = call('max_draw', 'hinh' => [])
       check '3ds Max đóng rồi: chưa làm gì, nhờ người dùng mở', bad && said.include?('3ds Max chưa mở'), said
       dialog.callbacks['link_on'].call(nil, 'max', false)

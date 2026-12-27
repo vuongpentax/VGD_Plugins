@@ -37,6 +37,8 @@ module VGD
       end
 
       def self.running?(pid)
+        return windows_running?(pid) if Gem.win_platform?
+
         Process.kill(0, pid)
         true
       rescue Errno::ESRCH, Errno::EINVAL, RangeError
@@ -44,6 +46,26 @@ module VGD
       rescue SystemCallError
         true
       end
+
+      # Process.kill(0) trên Windows vẫn báo còn chạy khi chương trình đã đóng mà nơi khác còn giữ mã của nó
+      def self.windows_running?(pid)
+        require 'fiddle'
+        @kernel ||= Fiddle.dlopen('kernel32')
+        call = ->(name, args, result, values) { Fiddle::Function.new(@kernel[name], args, result).call(*values) }
+        int = Fiddle::TYPE_INT
+        pointer = Fiddle::TYPE_VOIDP
+        handle = call.call('OpenProcess', [int, int, int], pointer, [0x1000, 0, pid])
+        # 5: có chạy nhưng không cho xem
+        return Fiddle.win32_last_error == 5 if handle.to_i.zero?
+
+        code = "\0".b * 4
+        call.call('GetExitCodeProcess', [pointer, pointer], int, [handle, code])
+        call.call('CloseHandle', [pointer], int, [handle])
+        code.unpack1('L') == 259
+      rescue RangeError
+        false
+      end
+      private_class_method :windows_running?
 
       def self.settings
         read_json(File.join(root, 'settings.json')) || {}

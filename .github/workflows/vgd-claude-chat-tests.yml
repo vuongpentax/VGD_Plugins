@@ -71,14 +71,18 @@ jobs:
       - name: Test với hai phần nối thật
         shell: bash
         run: |
+          export VGD_MCP_DIR="$(cygpath -m "$GITHUB_WORKSPACE")/mcp"
           if [ ! -d mcp ]; then
-            git fetch --depth 1 origin "$MCP_BRANCH" && mkdir -p "$RUNNER_TEMP/noi" && git archive FETCH_HEAD mcp | tar -x -C "$RUNNER_TEMP/noi" || { echo "::warning::Không thấy thư mục mcp, bỏ qua"; exit 0; }
-            cd plugins/VGD_Claude_Chat
-            VGD_MCP_DIR="$RUNNER_TEMP/noi/mcp" ruby dev/test_links_real.rb
-          else
-            cd plugins/VGD_Claude_Chat
-            VGD_MCP_DIR="$GITHUB_WORKSPACE/mcp" ruby dev/test_links_real.rb
+            # Nhánh đã xoá mà mcp chưa có trên nhánh này thì bỏ qua; có nhánh mà lấy không được thì báo hỏng
+            git ls-remote --exit-code --heads origin "$MCP_BRANCH" || { echo "::warning::Không thấy thư mục mcp, bỏ qua"; exit 0; }
+            git fetch --depth 1 origin "$MCP_BRANCH"
+            noi="$(cygpath -u "$RUNNER_TEMP")/noi"
+            mkdir -p "$noi"
+            git archive FETCH_HEAD mcp | tar -x -C "$noi"
+            export VGD_MCP_DIR="$(cygpath -m "$noi")/mcp"
           fi
+          cd plugins/VGD_Claude_Chat
+          ruby dev/test_links_real.rb
 
   quy-uoc-va-giao-dien:
     name: Quy ước repo và giao diện (Playwright)
