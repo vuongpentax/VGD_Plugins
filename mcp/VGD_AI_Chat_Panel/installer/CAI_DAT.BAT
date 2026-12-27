@@ -58,15 +58,26 @@ for /L %%N in (2022,1,2035) do call :tim_autodesk %%N
 
 echo.
 if defined HONG (echo CO PHAN CHUA CAI DUOC, xem duoi day.) else echo DA CAI XONG VGD AI Chat.
-if defined SU_XONG echo - SketchUp: xong, ban %SU_XONG:~2%.
-if defined SU_HONG echo - SketchUp: CHUA CAI DUOC ban %SU_HONG:~2%, khong ghi duoc vao thu muc Plugins.
+rem Bien rong ma cat chu thi cmd doc sai ca dong, nen cat truoc, moi dong mot bien
+if defined SU_XONG set "SU_XONG=%SU_XONG:~2%"
+if defined SU_HONG set "SU_HONG=%SU_HONG:~2%"
+if defined SU_CU set "SU_CU=%SU_CU:~2%"
+if defined MAX_CO set "MAX_CO=%MAX_CO:~2%"
+if defined CAD_CO set "CAD_CO=%CAD_CO:~2%"
+if defined SU_XONG echo - SketchUp: xong, ban %SU_XONG%.
+if defined SU_HONG echo - SketchUp: CHUA CAI DUOC ban %SU_HONG%, khong ghi duoc vao thu muc Plugins.
 if not defined SU_XONG if not defined SU_HONG echo - SketchUp: khong thay ban nao tu 2022 tren may.
 if defined BB_LOI (echo - Bong bong chat: CHUA CAI DUOC, %BB_LOI%.) else echo - Bong bong chat: xong.
-if defined MAX_LOI (echo - 3ds Max: CHUA CAI DUOC, %MAX_LOI%.) else if defined MAX_CO (echo - 3ds Max: xong, ban %MAX_CO:~2%.) else echo - 3ds Max: khong thay ban nao tu 2022 tren may. Phan noi da chep san, cai 3ds Max sau van dung duoc.
-if defined CAD_LOI (echo - AutoCAD: CHUA CAI DUOC, may phan khac khong bi anh huong:& type "%GHI%") else if defined CAD_CO (echo - AutoCAD: xong, ban %CAD_CO:~2%.) else echo - AutoCAD: khong thay ban nao dung duoc tren may ^(tu 2022, LT tu 2024^). Phan noi da chep san, cai AutoCAD sau van dung duoc.
+if defined MAX_LOI echo - 3ds Max: CHUA CAI DUOC, %MAX_LOI%.
+if not defined MAX_LOI if defined MAX_CO echo - 3ds Max: xong, ban %MAX_CO%.
+if not defined MAX_LOI if not defined MAX_CO echo - 3ds Max: khong thay ban nao tu 2022 tren may. Phan noi da chep san, cai 3ds Max sau van dung duoc.
+if defined CAD_LOI echo - AutoCAD: CHUA CAI DUOC, may phan khac khong bi anh huong:
+if defined CAD_LOI type "%GHI%"
+if not defined CAD_LOI if defined CAD_CO echo - AutoCAD: xong, ban %CAD_CO%.
+if not defined CAD_LOI if not defined CAD_CO echo - AutoCAD: khong thay ban nao tu 2022, hoac LT tu 2024, tren may. Phan noi da chep san, cai AutoCAD sau van dung duoc.
 del /q "%GHI%" >nul 2>&1
 echo.
-if defined SU_CU echo CAN GO BAN CU: SketchUp %SU_CU:~2% con VGD Claude Chat. Vao Extensions, Extension Manager, go VGD Claude Chat roi mo lai SketchUp. Chua go thi khung chat moi chua chay.
+if defined SU_CU echo CAN GO BAN CU: SketchUp %SU_CU% con VGD Claude Chat. Vao Extensions, Extension Manager, go VGD Claude Chat roi mo lai SketchUp. Chua go thi khung chat moi chua chay.
 if defined HONG echo Chup man hinh nay gui lai.
 echo Mo bong bong tu phan mem nao cung duoc: SketchUp bam nut VGD AI Chat, 3ds Max vao menu VGD, AutoCAD go VGDCHAT.
 echo AutoCAD hoi ve tep vgd_mcp.lsp thi chon Always Load.

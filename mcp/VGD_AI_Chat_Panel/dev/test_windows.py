@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         return done.returncode, said
 
     # Đang mở SketchUp: báo rồi dừng, chưa đụng tệp nào, không tự tắt nó
-    (place / 'cho.cs').write_text('class P { static void Main() { System.Threading.Thread.Sleep(15000); } }')
+    (place / 'cho.cs').write_text('class P { static void Main() { System.Threading.Thread.Sleep(8000); } }')
     subprocess.run([csc, '/nologo', f'/out:{place / "SketchUp.exe"}', place / 'cho.cs'], check=True)
     opened = subprocess.Popen([place / 'SketchUp.exe'])
     code, said = install('/im')
@@ -94,8 +94,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     shutil.rmtree(plugins[2024])
     plugins[2024].write_text('không phải thư mục')
     (plugins[2022] / 'vgd_ai_chat.rb').unlink()
+    for path in (programs / 'Autodesk/AutoCAD 2024/acad.exe', programs / 'Autodesk/AutoCAD LT 2025/acadlt.exe'):
+        path.parent.mkdir(parents=True)
+        path.write_text('')
+    (programs / 'Autodesk/3ds Max 2025/3dsmax.exe').unlink()
     code, said = install('/im')
-    check('một bản hỏng thì bản khác vẫn cài', code == 1 and 'CHUA CAI DUOC ban 2024' in said and 'xong, ban 2022, 2026.' in said and '- Bong bong chat: xong.' in said and same(plugins[2022]), code)
+    check('một bản hỏng thì bản khác vẫn cài', code == 1 and 'CHUA CAI DUOC ban 2024' in said and 'xong, ban 2022, 2026.' in said and '- Bong bong chat: xong.' in said and '- 3ds Max: khong thay' in said and '- AutoCAD: xong, ban 2024, LT 2025.' in said and same(plugins[2022]), code)
     check('bỏ dấu tải từ mạng', not os.path.exists(str(installed / 'Microsoft.Web.WebView2.Core.dll') + ':Zone.Identifier'))
     addins = Path(os.environ['APPDATA']) / 'Autodesk/ApplicationPlugins'
     check('cài phần nối 3ds Max', (addins / 'VGD_3dsMax_MCP/Contents/vgd_max_mcp/chat.py').exists())
