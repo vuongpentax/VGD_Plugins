@@ -23,7 +23,7 @@ while not line.startswith('CUA_SO'):
         sys.exit('Không mở được cửa sổ Chromium để thử')
 main, view, dialog = [int(n) for n in line.split()[1:]]
 area = cs.rect(view)
-ruby = subprocess.Popen(['ruby', str(here / 'bong_bong_dieu_khien.rb'), str(area[2] - area[0]), str(area[3] - area[1])], stdin=PIPE, stdout=PIPE, encoding='utf-8')
+ruby = subprocess.Popen(['ruby', str(here / 'bong_bong_dieu_khien.rb'), str(area[2] - area[0]), str(area[3] - area[1]), str(shown.pid)], stdin=PIPE, stdout=PIPE, encoding='utf-8')
 
 
 def carry(source, target, keep):

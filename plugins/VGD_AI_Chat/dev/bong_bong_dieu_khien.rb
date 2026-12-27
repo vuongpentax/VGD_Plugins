@@ -1,6 +1,6 @@
 # encoding: UTF-8
 # Phần Ruby cho test_bong_bong.py: đúng mã dock.rb, bubble.rb, win_window.rb, chạy với cửa sổ do bong_bong_cua_so.py mở.
-#   ruby dev/bong_bong_dieu_khien.rb <rộng> <cao của vùng vẽ>     stdin: GOI <JSON> từ trang. stdout: tin JSON cho trang
+#   ruby dev/bong_bong_dieu_khien.rb <rộng> <cao của vùng vẽ> <số tiến trình của cửa sổ>     stdin: GOI <JSON> từ trang. stdout: tin JSON cho trang
 require 'json'
 require 'tmpdir'
 abort 'Test này chỉ chạy ngoài SketchUp.' if defined?(Sketchup)
@@ -40,8 +40,10 @@ module VGD
     module WinWindow
       class << self
         # Trong SketchUp, hộp thoại cùng tiến trình với plugin; ở đây là tiến trình khác
-        def ours?(_window)
-          true
+        def ours?(window)
+          pid = "\0".b * 4
+          call('GetWindowThreadProcessId', [WinWindow::LONG, WinWindow::PTR], WinWindow::INT, window, pid)
+          pid.unpack1('L') == ARGV[2].to_i
         end
       end
     end
@@ -49,7 +51,7 @@ module VGD
 end
 
 Fiddle::Function.new(Fiddle.dlopen('user32')['SetProcessDPIAware'], [], Fiddle::TYPE_INT).call
-Sketchup.active_model = Sketchup::Model.new(Sketchup::View.new(*ARGV.map(&:to_i)))
+Sketchup.active_model = Sketchup::Model.new(Sketchup::View.new(*ARGV.first(2).map(&:to_i)))
 dock = nil
 tell = -> { puts JSON.generate({ 'type' => 'tray' }.merge(dock.value)) }
 dock = VGD::AiChat::Dock.new('VGD AI Chat', on_change: tell, on_fail: ->(why = 'Không áp được') { warn why })

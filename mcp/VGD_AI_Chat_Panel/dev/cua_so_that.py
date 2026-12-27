@@ -118,6 +118,12 @@ def bubble(window, area, name, pump=lambda: None):
     check('bong bóng: hiện ở góc dưới phải, khung bung ở trên', at(x, y) == window and at(x - 100, y - 120) == window, (rect(window), area))
     outside = [(-26, -26), (26, -26), (-26, 26), (26, 26), (-100, 0)]
     check('bong bóng: tròn, ngoài hình tròn là của phần mềm bên dưới', all(at(x + a, y + b) != window for a, b in outside), [(a, b) for a, b in outside if at(x + a, y + b) == window])
+    gdi = ctypes.windll.gdi32
+    gdi.CreateRectRgn.restype = P
+    region = gdi.CreateRectRgn(0, 0, 0, 0)
+    print('DO', user32.GetWindowRgn(P(window), P(region)), rect(window), [(a, b, gdi.PtInRegion(P(region), x + a - rect(window)[0], y + b - rect(window)[1]), at(x + a, y + b), window) for a, b in outside], flush=True)
+    wait(lambda: False, 1, pump)
+    print('DO2', [(a, b, at(x + a, y + b) == window) for a in range(-40, 41, 8) for b in (-26, 0, 26)], flush=True)
     box = rect(window)
     check('bong bóng: thanh tiêu đề và viền bị giấu', at(box[0] + 60, box[1] + 10) != window and at(box[0] + 2, box[1] + 200) != window)
     drawn = wintypes.BOOL(True)
