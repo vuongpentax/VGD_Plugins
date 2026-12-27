@@ -3,7 +3,7 @@
 module VGD
   module AiChat
     # Khung chat kiểu bong bóng nổi: một nút tròn nổi trên vùng vẽ, kéo đi được, bấm thì bung khung chat ra cạnh nó, bấm nữa thì thu lại.
-    # Vẫn là một cửa sổ khung chat: Windows chỉ để lộ hình tròn và khung bo góc, thanh tiêu đề và viền bị giấu. Trang vẽ hai phần đó
+    # Vẫn là một cửa sổ khung chat: Windows chỉ để lộ hình tròn và khung bo góc, thanh tiêu đề và viền được bỏ. Trang vẽ hai phần đó
     # đúng chỗ (ui/index.html, body.bubble), cỡ dưới đây phải khớp với CSS ở đó. Dùng trong Dock.
     module Bubble
       # Cỡ theo điểm của trang
@@ -106,6 +106,7 @@ module VGD
       end
 
       def place_bubble(area)
+        WinWindow.bare(@window, true)
         outer = WinWindow.rect(@window)
         inner = WinWindow.inside(@window)
         frame = [inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3]]
@@ -151,7 +152,7 @@ module VGD
 
       # Không đủ chỗ cho cả hai đầu thì ưu tiên đầu dưới
       def keep(value, least, most)
-        [[value, most].min, least].max
+        [[value, least].max, most].min
       end
 
       # Các hình được lộ ra, tính từ góc cửa sổ: [trái, trên, phải, dưới, bán kính góc]
@@ -194,6 +195,7 @@ module VGD
 
       # Máy không cắt hình cửa sổ được: áp mép phải, không ghi nhớ
       def no_bubble
+        WinWindow.bare(@window, false)
         @flat = true
         @folded = false
         @side = 'right'

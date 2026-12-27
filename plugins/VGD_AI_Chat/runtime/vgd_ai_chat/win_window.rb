@@ -14,6 +14,9 @@ module VGD
       # SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER: không giành con trỏ, không đổi cửa sổ nào nằm trên
       QUIET = 0x0004 | 0x0010 | 0x0200
       MAX_WINDOWS = 3000
+      STYLE = -16
+      # WS_CAPTION | WS_THICKFRAME
+      FRAME = 0x00C00000 | 0x00040000
 
       class << self
         def usable?
@@ -105,7 +108,6 @@ module VGD
 
         # Chỉ để lộ một phần cửa sổ, phần còn lại không hiện và không nhận chuột. nil: lộ lại hết. box tính từ góc cửa sổ
         def clip(window, box)
-          bare(window, !box.nil?)
           region = box ? call('CreateRectRgn', [INT] * 4, LONG, *box, library: 'gdi32') : 0
           return false if box && region.zero?
           return true unless call('SetWindowRgn', [LONG, LONG, INT], INT, window, region, 1).zero?
@@ -117,7 +119,6 @@ module VGD
 
         # Chỉ để lộ mấy hình bo góc [trái, trên, phải, dưới, bán kính], tính từ góc cửa sổ
         def cut(window, shapes)
-          bare(window, true)
           whole = nil
           shapes.each do |left, top, right, bottom, radius|
             # Windows bỏ một điểm ảnh cuối ở bên phải và bên dưới của hình bo góc
@@ -133,12 +134,17 @@ module VGD
           false
         end
 
-        # Windows 11 vẽ thanh tiêu đề và viền ở lớp riêng, cắt hình không tới, nên phải bảo thôi vẽ lớp đó (DWMWA_NCRENDERING_POLICY)
+        # Bỏ hoặc trả lại thanh tiêu đề và viền. Chỉ cắt hình thì chưa đủ: Windows vẽ hai thứ đó ở lớp riêng, hình cắt không tới
         def bare(window, wanted)
-          call('DwmSetWindowAttribute', [LONG, INT, PTR, INT], INT, window, 2, [wanted ? 1 : 0].pack('l'), 4, library: 'dwmapi')
-        rescue StandardError
-          # Không có hàm này thì chỉ là còn thấy viền
-          nil
+          @frames ||= {}
+          style = call('GetWindowLongPtrW', [LONG, INT], LONG, window, STYLE)
+          frame = wanted ? style & FRAME : @frames[window].to_i
+          return if frame.zero? || (!wanted && (style & FRAME) == frame)
+
+          @frames[window] = frame
+          call('SetWindowLongPtrW', [LONG, INT, LONG], LONG, window, STYLE, wanted ? style & ~FRAME : style | frame)
+          # SWP_NOSIZE | SWP_NOMOVE | SWP_FRAMECHANGED
+          call('SetWindowPos', [LONG, LONG, INT, INT, INT, INT, INT], INT, window, 0, 0, 0, 0, 0, QUIET | 0x0001 | 0x0002 | 0x0020)
         end
 
         # Chỗ con trỏ chuột trên màn hình

@@ -140,7 +140,10 @@ module VGD
       end
 
       def release
-        WinWindow.clip(@window, nil) if (@folded || bubble?) && @window
+        return @folded = false unless (@folded || bubble?) && @window
+
+        WinWindow.bare(@window, false)
+        WinWindow.clip(@window, nil)
         @folded = false
       rescue StandardError
         @folded = false
@@ -254,6 +257,7 @@ module VGD
 
       def place(area)
         @dragging = false
+        WinWindow.bare(@window, @folded)
         wide = area[2] - area[0]
         width = [scaled(saved['width'] || WIDTH), (wide * MAX_PART).round].min
         width = [width, scaled(MIN_WIDTH)].max
@@ -289,6 +293,7 @@ module VGD
         return if WinWindow.clip(@window, box)
 
         @folded = false
+        @placed = nil
         @on_change.call
       end
 

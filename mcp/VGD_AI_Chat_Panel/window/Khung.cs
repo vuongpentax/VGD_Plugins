@@ -207,6 +207,7 @@ namespace VGD.Khung
         {
             // Đang là bong bóng thì phần chat đã giấu thanh tiêu đề: trả lại, để đọc được lời báo và bấm được X
             End();
+            UpdateStyles();
             Native.SetWindowRgn(Handle, IntPtr.Zero, true);
             words.Text = text;
             if (view != null) { view.Dispose(); view = null; }

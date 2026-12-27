@@ -60,7 +60,7 @@ module AiChatDockTest
   # Các cửa sổ giả. Khung viền của hộp thoại: 8 điểm hai bên và dưới, 31 điểm phía trên, như Windows 11
   module Fake
     class << self
-      attr_accessor :boxes, :hidden, :small, :mouse, :clip, :dpi, :moves, :least, :clips, :no_clip, :offscreen, :usable, :pointer, :shapes
+      attr_accessor :boxes, :hidden, :small, :mouse, :clip, :dpi, :moves, :least, :clips, :no_clip, :offscreen, :usable, :pointer, :shapes, :naked
 
       def reset
         self.boxes = { MAIN => [0, 0, 1600, 900], VIEW => [50, 120, 1300, 860], PANEL => [500, 200, 920, 920] }
@@ -69,6 +69,7 @@ module AiChatDockTest
         self.mouse = false
         self.clip = self.shapes = nil
         self.pointer = [0, 0]
+        self.naked = false
         self.dpi = 96
         self.moves = 0
         self.least = [320, 400]
@@ -107,7 +108,7 @@ module AiChatDockTest
 
       def inside(window)
         l, t, r, b = boxes[window]
-        window == PANEL ? [l + 8, t + 31, r - 8, b - 8] : [l, t + 60, r, b]
+        window == PANEL && !naked ? [l + 8, t + 31, r - 8, b - 8] : [l, window == PANEL ? t : t + 60, r, b]
       end
 
       def dpi_of
@@ -135,6 +136,10 @@ module AiChatDockTest
 
         self.shapes = shapes
         true
+      end
+
+      def bare(_, wanted)
+        self.naked = wanted
       end
 
       def mouse_down?
@@ -267,14 +272,14 @@ module AiChatDockTest
   def self.bubbles
     setup('side' => nil)
     check 'chưa chọn gì: là bong bóng ở góc dưới phải vùng vẽ, khung đang bung', @dock.side == 'bubble' && round == [1220, 780, 1276, 836] && Fake.shapes[0][4] == 28 && Fake.shapes.size == 2, [Fake.shapes, panel]
-    check 'khung nằm trên bong bóng, hở 10 điểm, không lộ thanh tiêu đề và viền', big == [876, 150, 1276, 770] && panel == [868, 119, 1284, 844], [big, panel]
+    check 'khung nằm trên bong bóng, hở 10 điểm, không lộ thanh tiêu đề và viền', big == [876, 150, 1276, 770] && panel == [876, 150, 1276, 836], [big, panel]
     moves = Fake.moves
     tick(20)
     check 'đứng yên thì không dời gì nữa', Fake.moves == moves
     before = round
     pull(0, 0)
     check 'bấm bong bóng thì thu lại, bong bóng đứng nguyên chỗ', @dock.folded? && Fake.shapes.size == 1 && round == before && saved['spot'].nil?, [Fake.shapes, round]
-    check 'thu lại thì không đổi cỡ cửa sổ, để trang khỏi xếp lại', panel[2] - panel[0] == 416 && panel[3] - panel[1] == 725, panel
+    check 'thu lại thì không đổi cỡ cửa sổ, để trang khỏi xếp lại', panel[2] - panel[0] == 400 && panel[3] - panel[1] == 686, panel
     during = pull(-300, -100)
     check 'đang kéo thì bong bóng đi theo chuột', during == [920, 680, 976, 736], during
     check 'thả ra thì đứng đúng chỗ thả, vẫn thu gọn, có nhớ', @dock.folded? && round == during && saved['spot'] == { 'x' => 324, 'y' => 124, 'right' => true, 'bottom' => true }, [round, saved]
@@ -318,13 +323,13 @@ module AiChatDockTest
     @dock.fold(false, 1.0)
     Fake.boxes[VIEW] = [150, 220, 700, 600]
     tick(3)
-    check 'bong bóng: vùng vẽ thấp thì khung thấp theo tới cỡ nhỏ nhất, vẫn bám đáy', panel[1] >= 189 && round[3] <= 600 && big[2] - big[0] == 330 && big[1] >= 220, [panel, round, big]
+    check 'bong bóng: vùng vẽ thấp thì khung thấp theo tới cỡ nhỏ nhất, vẫn bám đáy', round[3] == 592 && big[2] - big[0] == 330 && panel[3] - panel[1] == 400, [panel, round, big]
     @dock.side = 'right'
-    check 'đổi qua áp mép thì lộ lại cả khung', Fake.shapes.nil? && Fake.clip.nil? && @dock.side == 'right' && panel[2] == 700, panel
+    check 'đổi qua áp mép thì lộ lại cả khung', Fake.shapes.nil? && Fake.clip.nil? && !Fake.naked && @dock.side == 'right' && panel[2] == 700, panel
     @dock.side = 'bubble'
     check 'đổi lại bong bóng', Fake.shapes&.size == 2 && saved['side'] == 'bubble'
     @dock.side = 'free'
-    check 'đổi qua tự do thì lộ lại cả khung, về chỗ cũ', Fake.shapes.nil? && panel == [500, 200, 920, 920], panel
+    check 'đổi qua tự do thì lộ lại cả khung, về chỗ cũ', Fake.shapes.nil? && !Fake.naked && panel == [500, 200, 920, 920], panel
     Fake.boxes[VIEW] = [50, 120, 1300, 860]
     Fake.no_clip = true
     @dock.side = 'bubble'
@@ -384,18 +389,18 @@ module AiChatDockTest
   def self.folding
     setup
     @dock.fold(true, 1.0)
-    check 'thu gọn: chỉ lộ dải 44 điểm, sát mép phải, không lộ thanh tiêu đề', Fake.clip == [348, 31, 392, 732] && panel[2] == 1308 && @dock.folded?, [Fake.clip, panel]
+    check 'thu gọn: chỉ lộ dải 44 điểm, sát mép phải, không lộ thanh tiêu đề', Fake.clip == [356, 0, 400, 740] && panel[2] == 1300 && Fake.naked && @dock.folded?, [Fake.clip, panel]
     moves = Fake.moves
     tick(10)
     check 'thu gọn rồi thì đứng yên', Fake.moves == moves
     Fake.boxes[VIEW] = [150, 120, 1400, 800]
     tick
-    check 'thu gọn mà SketchUp đổi cỡ thì dải mỏng cao theo', panel[2] == 1408 && Fake.clip[3] == 672, [Fake.clip, panel]
+    check 'thu gọn mà SketchUp đổi cỡ thì dải mỏng cao theo', panel[2] == 1400 && Fake.clip[3] == 680, [Fake.clip, panel]
     @dock.fold(false)
-    check 'mở ra: lộ lại hết, đúng chỗ cũ', Fake.clip.nil? && panel == [1000, 120, 1400, 800] && !@dock.folded?, panel
+    check 'mở ra: lộ lại hết, đúng chỗ cũ, có lại thanh tiêu đề', Fake.clip.nil? && !Fake.naked && panel == [1000, 120, 1400, 800] && !@dock.folded?, panel
     @dock.side = 'left'
     @dock.fold(true, 1.5)
-    check 'mép trái, màn hình 150%: dải mỏng dày theo tỉ lệ, nằm sát mép trái', Fake.clip[0] == 8 && Fake.clip[2] - Fake.clip[0] == 66 && panel[0] == 142, [Fake.clip, panel]
+    check 'mép trái, màn hình 150%: dải mỏng dày theo tỉ lệ, nằm sát mép trái', Fake.clip[0].zero? && Fake.clip[2] - Fake.clip[0] == 66 && panel[0] == 150, [Fake.clip, panel]
     @dock.side = 'free'
     check 'đang thu gọn mà chọn tự do thì lộ lại hết', Fake.clip.nil? && !@dock.folded?
     @dock.fold(true, 1.0)
@@ -525,8 +530,10 @@ module AiChatDockTest
     under = Fiddle::Function.new(Fiddle.dlopen('user32')['WindowFromPoint'], [Fiddle::TYPE_LONG_LONG], Fiddle::TYPE_LONG_LONG)
     point = [inner[0] + 60, inner[1] + 60].pack('l2').unpack1('q')
     check 'Windows thật: phần đã giấu không nhận chuột', under.call(point) != panel
+    frame = -> { Fiddle::Function.new(Fiddle.dlopen('user32')['GetWindowLongW'], [Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_INT], Fiddle::TYPE_INT).call(panel, -16) & 0x00C40000 }
+    check 'Windows thật: thu gọn thì không còn thanh tiêu đề, viền', frame.call.zero?
     dock.fold(false)
-    check 'Windows thật: mở ra thì lộ lại hết', kind.call(panel, region).zero? && !dock.folded?
+    check 'Windows thật: mở ra thì lộ lại hết, có lại thanh tiêu đề', kind.call(panel, region).zero? && !dock.folded? && frame.call == 0x00C40000
     dock.side = 'free'
     check 'Windows thật: về tự do đúng chỗ cũ', REAL.rect(panel) == C::Store.settings['tray']['free']
     dock.close
