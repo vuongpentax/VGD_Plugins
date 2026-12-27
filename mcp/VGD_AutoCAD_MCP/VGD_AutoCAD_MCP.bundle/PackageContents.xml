@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application" Name="VGD AutoCAD MCP" Description="Cho Claude trên cùng máy xem và sửa bản vẽ AutoCAD" AppVersion="0.1.0" ProductCode="{0B6A2B0F-93A7-4E07-9D2C-5D8C9E1A4B31}" UpgradeCode="{7D7E3C64-1C5B-4A57-8E8B-2A6F0D9C5E42}">
+  <CompanyDetails Name="VGD" />
+  <Components>
+    <!-- R24.1 là AutoCAD 2022. AutoCAD LT chỉ có AutoLISP từ bản 2024 -->
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*|ACADLT" SeriesMin="R24.1" />
+    <ComponentEntry AppName="VGD_AutoCAD_MCP" Version="0.1.0" ModuleName="./Contents/vgd_mcp.lsp" AppDescription="VGD AutoCAD MCP" PerDocument="True" LoadOnAutoCADStartup="True">
+      <Commands GroupName="VGD">
+        <Command Local="VGDMCP" Global="VGDMCP" />
+      </Commands>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>
