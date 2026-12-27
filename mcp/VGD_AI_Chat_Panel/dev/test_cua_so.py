@@ -97,9 +97,16 @@ with sync_playwright() as play:
     def connect():
         try:
             return play.chromium.connect_over_cdp('http://127.0.0.1:%d' % PORT)
-        except Exception:  # trang chưa mở xong
+        except Exception as error:  # trang chưa mở xong
+            why.append(str(error))
             return None
+    why = []
     browser = wait(connect, 60)
+    if browser is None:
+        kg.picture('cad_hong')
+        log = os.path.join(DATA, 'VGD_AI_Chat', 'khung_loi.txt')
+        print(why[-1][:600], open(log, encoding='utf-8').read()[:3000] if os.path.exists(log) else 'không có lỗi ghi lại',
+              subprocess.run(['tasklist'], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace')[-3000:], sep='\n')
     page = wait(lambda: next((p for p in browser.contexts[0].pages if p.url.startswith('http://127.0.0.1')), None))
     page.wait_for_function("document.body.dataset.app === 'cad'")
     check('trang tự nhận ra đang ở AutoCAD', True)

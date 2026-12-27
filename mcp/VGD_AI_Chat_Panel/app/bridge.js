@@ -49,9 +49,11 @@
     const added = [];
     for (const sheet of document.styleSheets) for (const { style, selectorText } of sheet.cssRules) {
       if (!style || !style.gap || style.display === 'grid') continue;
-      const each = selectorText.split(',').map(one => `${one} > *`).join(',');
+      const all = selectorText.split(',');
+      const each = all.map(one => `${one} > *`).join(',');
       if (style.flexWrap === 'wrap') added.push(`${each} { margin-right:${style.gap}; margin-bottom:${style.gap}; }`);
-      else added.push(`${selectorText.split(',').map(one => `${one} > * + *`).join(',')} { margin-${style.flexDirection === 'column' ? 'top' : 'left'}:${style.gap}; }`);
+      else added.push(`${all.map(one => `${one} > * + *`).join(',')} { margin-${style.flexDirection === 'column' ? 'top' : 'left'}:${style.gap}; }`);
+      if (style.flexDirection !== 'column') added.push(`${all.map(one => `${one}::before`).join(',')} { margin-right:${style.gap}; } ${all.map(one => `${one}::after`).join(',')} { margin-left:${style.gap}; }`);
     }
     const sheet = document.createElement('style');
     sheet.id = 'thay-gap';

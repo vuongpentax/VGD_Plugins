@@ -71,6 +71,7 @@ class SketchUp(kg.Khung):
     def close(self):
         if self.process.poll() is None:
             self.order('tat')
+            self.process.stdin.close()
             self.process.wait(15)
 
 
@@ -173,6 +174,8 @@ class Three(unittest.TestCase):
         with open(os.path.join(DATA, 'VGD_AutoCAD_MCP', 'cai_dat.json'), 'w', encoding='utf-8') as f:
             json.dump({'on': True, 'level': 'acceptEdits'}, f)
         self.max.call('link_on', 'cad', True)
+        # Danh sách công cụ về sau vài giây, vì phải mở chương trình của phần nối
+        self.max.wait(lambda: os.path.exists(os.path.join(DATA, 'VGD_AI_Chat', 'noi_cad.json')))
         said, _ = self.max.turn('GOI cad_info\nGOI cad_draw ' + LINE)
         self.assertIn('Đã vẽ', said[1])
         said, _ = self.cad.turn('GOI cad_info\nGOI cad_read_objects')
