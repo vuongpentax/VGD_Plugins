@@ -20,18 +20,19 @@ module VGD
         { 'text' => '', 'images' => [], 'files' => [], 'spoken' => false }
       end
 
-      attr_reader :id, :undo
+      # file: tệp giữ đoạn chat đang hiện, nil là model chưa lưu và chưa nhắn gì
+      attr_reader :id, :undo, :path, :file
+      # working: đang trả lời trong tab này
       # planned: kế hoạch vừa viết xong, chờ bấm làm. seen: model lúc bot làm xong lượt trước (changes.rb)
-      attr_accessor :model, :path, :data, :draft, :plan, :planned, :seen
+      attr_accessor :model, :data, :draft, :plan, :planned, :seen, :working
 
       # data: đoạn chat dùng chung khi file này đang có ở một tab khác. id, draft: giữ lại khi mở file khác trong cùng một khung
       def initialize(model, data: nil, id: nil, draft: nil)
         @model = model
         @path = model ? model.path.to_s : ''
+        @file = own_file
         @data = data || Store.load_chat(@path)
-        @data['id'] ||= SecureRandom.hex(6)
-        @data['sessions'] ||= {}
-        @data['old'] ||= []
+        complete
         @id = id || SecureRandom.hex(4)
         @draft = draft || self.class.blank_draft
         @undo = TurnUndo.new
@@ -47,12 +48,89 @@ module VGD
         @model.equal?(Sketchup.active_model || nil)
       end
 
+      # Model lưu sang tên khác thì đoạn chat đi theo. Đang nối đoạn của phần mềm khác thì vẫn ở đoạn đó
+      def path=(path)
+        return if path == @path
+
+        stay = @file && !Store.loose?(@file) && !own?
+        @path = path
+        return if stay
+
+        @left = @file if @file
+        @file = own_file
+      end
+
       def save
-        Store.save_chat(@path, @data)
+        return if @file.nil? && @data['log'].empty?
+
+        @file ||= Store.loose_file(@data['id'])
+        Store.save_file(@file, @data, own: @working == true)
+        leave(@left) if @left
+      end
+
+      # Đoạn chat này là của chính file đang mở, không phải nối từ phần mềm khác
+      def own?
+        @file == own_file || (@path.empty? && !@joined)
+      end
+
+      # Nối tiếp đoạn chat ở tệp khác
+      def join(file)
+        @home = @file unless @joined
+        @joined = true
+        open_file(file)
+      end
+
+      # Về lại đoạn chat của file đang mở
+      def go_home
+        @joined = false
+        open_file(own_file || @home)
+      end
+
+      # Phần mềm khác, hoặc cửa sổ khác, vừa ghi thêm vào đoạn chat này
+      def behind?
+        !@file.nil? && Store.changed?(@file)
+      end
+
+      # Đọc lại phần bên kia vừa ghi. Sửa ngay trong @data vì hai tab của một file dùng chung nó
+      def catch_up
+        @file = Store.follow(@file)
+        return false unless Store.peek(@file).is_a?(Hash)
+
+        @data.replace(Store.load_file(@file))
+        complete
+        true
       end
 
       def name
         @path.empty? ? 'Model chưa lưu' : File.basename(@path)
+      end
+
+      private
+
+      def own_file
+        Store.chat_file(@path) unless @path.empty?
+      end
+
+      def open_file(file)
+        @file = file
+        @data = file ? Store.load_file(file) : Store.new_chat
+        complete
+      end
+
+      def complete
+        @data['id'] ||= SecureRandom.hex(6)
+        @data['sessions'] ||= {}
+        @data['log'] ||= []
+        @data['old'] ||= []
+      end
+
+      # Tệp rời thì để lại lời chỉ đường. Lưu bản .skp thứ hai thì file cũ vẫn giữ đoạn chat của nó như trước
+      def leave(file)
+        @left = nil
+        return if file == @file
+
+        Store.forward(file, @file) if Store.loose?(file)
+        Shared.moved(file, @file)
       end
     end
   end

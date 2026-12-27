@@ -40,10 +40,10 @@ module VGD
           ending = File.extname(name).delete('.').downcase[/\A[a-z0-9]{1,8}\z/] || 'txt'
           tep = next_name(ending)
           raw = coming(id, 'tep')
-          FileUtils.mv(raw, path(tep)) if File.file?(raw)
+          FileUtils.mv(raw, mine(tep)) if File.file?(raw)
           entry = { 'tep' => tep, 'ten' => name, 'loai' => kind }.merge(contents(tep, kind, id))
           entry['tong'] = total.to_i if kind == 'pdf' && total.to_i.positive?
-          File.write("#{path(tep)}.json", JSON.generate(entry), encoding: 'UTF-8')
+          File.write("#{mine(tep)}.json", JSON.generate(entry), encoding: 'UTF-8')
           entry.reject { |k, _| k == 'phan' || k == 'hinh' }.merge('note' => note(entry), 'long' => entry['dai'] > LONG)
         rescue Office::BadFile => e
           raise BadFile, e.message
@@ -52,13 +52,13 @@ module VGD
         end
 
         def path(tep)
-          File.join(Store.run_dir, tep)
+          Store.run_file(tep)
         end
 
         # nil là không có, hoặc đã mất vì SketchUp đóng
         def find(tep)
           tep = File.basename(tep.to_s)
-          Store.read_json("#{path(tep)}.json") if tep.start_with?('tep_')
+          Store.read_json(Store.run_file("#{tep}.json")) if tep.start_with?('tep_')
         end
 
         # Dòng báo cho bot trong tin nhắn
@@ -81,6 +81,10 @@ module VGD
 
         private
 
+        def mine(tep)
+          File.join(Store.run_dir, tep)
+        end
+
         def coming(id, slot)
           raise BadFile, 'Mã tệp không đúng.' unless id.to_s =~ /\A\h{8}\z/ && %w[tep chu].include?(slot)
 
@@ -88,8 +92,10 @@ module VGD
         end
 
         def next_name(ending)
-          number = Dir.glob('tep_*', base: Store.run_dir).map { |f| f[/\Atep_(\d+)/, 1].to_i }.max.to_i + 1
-          "tep_#{number}.#{ending}"
+          # Tên ghi rõ nơi gửi, để không trùng với tệp gửi ở SketchUp
+          head = Shared.app == 'su' ? 'tep_' : "tep_#{Shared.app}_"
+          number = Dir.glob("#{head}*", base: Store.run_dir).map { |f| f[/\A#{head}(\d+)/, 1].to_i }.max.to_i + 1
+          "#{head}#{number}.#{ending}"
         end
 
         def contents(tep, kind, id)

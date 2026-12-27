@@ -20,6 +20,11 @@ module VGD
       class Link
         attr_reader :session
 
+        # Phần mềm mà khung chat này đang nằm trong: không cần công tắc, và việc phải hỏi thì khung chat hỏi (Tools#linked)
+        def home?
+          false
+        end
+
         def folder
           File.join(ENV['LOCALAPPDATA'].to_s.dup.force_encoding('UTF-8').tr('\\', '/'), self.class::FOLDER)
         end
@@ -48,6 +53,10 @@ module VGD
 
         def named(tool)
           tool['name'].start_with?("#{id}_") ? tool['name'] : "#{id}_#{tool['name']}"
+        end
+
+        def sample
+          "#{id}_*"
         end
 
         # Gemini từ chối object không kể ra thuộc tính nào, nên phần đó nhận chữ dạng JSON, tới đây mới đọc ra
@@ -243,12 +252,18 @@ module VGD
       end
 
       FOLDERS = [Max::FOLDER, Cad::FOLDER].freeze
+      # Chỗ cài khung chat cho 3ds Max, AutoCAD (mcp/VGD_AI_Chat_Panel)
+      PROGRAM = 'Programs/VGD_AI_Chat'.freeze
+      NAMES = { 'max' => '3ds Max', 'cad' => 'AutoCAD', 'su' => 'SketchUp' }.freeze
+
+      # Chỗ để vé xin phép trong _meta của tin MCP
+      TICKET = 've_vgd'.freeze
 
       # Báo cho khung chat vẽ lại khi có gì đổi
       attr_writer :on_change
 
-      def initialize
-        @all = [Max.new, Cad.new]
+      def initialize(all = [Max.new, Cad.new])
+        @all = all
         @jobs = []
       end
 
@@ -265,12 +280,12 @@ module VGD
 
       def on
         chosen = Store.settings['noi'].to_h
-        @all.select { |link| chosen[link.id] == true }
+        @all.select { |link| link.home? || chosen[link.id] == true }
       end
 
       def value
         chosen = on
-        @all.map { |link| { 'id' => link.id, 'name' => link.label, 'on' => chosen.include?(link), 'problem' => link.problem } }
+        @all.reject(&:home?).map { |link| { 'id' => link.id, 'name' => link.label, 'on' => chosen.include?(link), 'problem' => link.problem } }
       end
 
       # Trước mỗi lượt. session: riêng cho từng cuộc trò chuyện, để bên kia biết lúc nào phải gửi lại hướng dẫn
@@ -292,10 +307,10 @@ module VGD
 
       # Một dòng gửi kèm tin nhắn, để bot biết phần mềm nào dùng được
       def line
-        states = on.map { |link| "#{link.label}: #{@ready.to_a.include?(link) && link.tools.any? ? "dùng được, công cụ #{link.id}_*" : "chưa dùng được, #{link.problem || 'chưa thấy trả lời'}"}" }
+        states = on.reject(&:home?).map { |link| "#{link.label}: #{@ready.to_a.include?(link) && link.tools.any? ? "dùng được, công cụ #{link.sample}" : "chưa dùng được, #{link.problem || 'chưa thấy trả lời'}"}" }
         return if states.empty?
 
-        "[Phần mềm khác trên máy: #{states.join('; ')}. Hướng dẫn của bên nào thì tên công cụ thêm đầu max_ hoặc cad_. Bên đó tự hiện ô hỏi phép, nhắc người dùng qua đó bấm]"
+        "[Phần mềm khác trên máy: #{states.join('; ')}. Hướng dẫn của 3ds Max, AutoCAD thì tên công cụ thêm đầu max_ hoặc cad_. Bên đó tự hiện ô hỏi phép, nhắc người dùng qua đó bấm]"
       end
 
       def find(name)
@@ -303,11 +318,12 @@ module VGD
         link && [link, link.find(name)]
       end
 
-      def call(link, tool, args, &done)
+      # ticket: vé mà lần gọi trước trả về, đã được phép (Tools#at_home)
+      def call(link, tool, args, ticket = nil, &done)
         problem = link.problem
         return done.call(refused("Chưa làm gì. #{link.label} chưa dùng được: #{problem}. Nhờ người dùng làm bước đó rồi gọi lại.")) if problem
 
-        ask(link, 'tools/call', { 'name' => tool['name'], 'arguments' => link.original(args, tool['inputSchema']) }, &done)
+        ask(link, 'tools/call', { 'name' => tool['name'], 'arguments' => link.original(args, tool['inputSchema']) }.merge(ticket ? { '_meta' => { TICKET => ticket } } : {}), &done)
       end
 
       # Người dùng bấm Dừng, hoặc lượt đã xong: bên kia thôi chờ, ô hỏi bên đó tự đóng

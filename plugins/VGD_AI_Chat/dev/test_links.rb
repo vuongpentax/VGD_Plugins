@@ -264,7 +264,7 @@ module AiChatLinksTest
       check 'đang chờ thì khung chat vẫn chạy', wait_for { UI.timer&.call; notes(@max_log).last[1] == 'cho' && notes(@cad_log).last[1] == 'cho' }
       stop
       check 'bấm Dừng thì cả hai bên thôi chờ, ô hỏi bên đó tự đóng', wait_for { notes(@max_log).last == ['huy'] && notes(@cad_log).last[0] == 'huy' }, [notes(@max_log).last, notes(@cad_log).last]
-      check 'dừng rồi thì không còn nhịp nào chạy', UI.timer.nil?
+      check 'dừng rồi thì chỉ còn nhịp xem khung chat bên 3ds Max, AutoCAD (shared.rb)', UI.timer_count == 1
     end
 
     def dying

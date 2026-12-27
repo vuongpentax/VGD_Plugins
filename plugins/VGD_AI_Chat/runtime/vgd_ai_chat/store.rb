@@ -29,6 +29,15 @@ module VGD
         dir
       end
 
+      # Ảnh, tệp gửi kèm ở khung chat khác (3ds Max, AutoCAD) thì nằm trong thư mục tạm của khung đó
+      def self.run_file(name)
+        here = File.join(run_dir, name)
+        return here if File.file?(here)
+
+        there = Dir.children(root).grep(/\Arun_\d+\z/).map { |dir| File.join(root, dir, name) }.select { |file| File.file?(file) }
+        there.size == 1 ? there.first : here
+      end
+
       def self.remove_run_dir
         FileUtils.rm_rf(File.join(root, "run_#{Process.pid}"))
       end
@@ -80,35 +89,56 @@ module VGD
       end
 
       def self.load_chat(model_path)
-        return new_chat if model_path.empty?
+        model_path.empty? ? new_chat : load_file(chat_file(model_path))
+      end
 
-        file = chat_file(model_path)
+      def self.load_file(file)
         data = read_json(file) || new_chat
         remember(file, data)
         data
       end
 
-      # Hai cửa sổ SketchUp mở cùng một file .skp thì cùng ghi một đoạn chat, nên trước khi ghi phải gộp phần cửa sổ kia vừa ghi
       def self.save_chat(model_path, data)
-        return if model_path.empty?
+        save_file(chat_file(model_path), data) unless model_path.empty?
+      end
 
-        file = chat_file(model_path)
-        merge(file, data) if stamp(file) != seen(file)[:stamp]
+      # Hai cửa sổ cùng mở một đoạn chat thì cùng ghi một tệp, nên trước khi ghi phải gộp phần cửa sổ kia vừa ghi.
+      # own: khung này đang trả lời, nên phiên với hãng lấy theo bên này
+      def self.save_file(file, data, own: true)
+        merge(file, data, own) if changed?(file)
         data['log'] = data['log'].last(MAX_LOG)
         write_json(file, data)
         remember(file, data)
       end
 
+      # Những gì đi theo cuộc trò chuyện với hãng: bên nào trả lời sau cùng thì lấy của bên đó
+      TALK = %w[sessions rules quy_chuan huong_dan noi totals usage app model thu_muc].freeze
+
       # Cùng một đoạn chat thì nối tin mới của mình vào sau tin của cửa sổ kia; khác đoạn thì cất đoạn kia vào danh sách cũ
-      def self.merge(file, data)
+      def self.merge(file, data, own = true)
         other = read_json(file)
         return if other.nil? || other['log'].to_a.empty? || other['log'] == data['log']
 
         if !data['id'].nil? && other['id'] == data['id']
           data['log'] = other['log'] + data['log'].drop(seen(file)[:count].to_i)
+          data.merge!(other.slice(*TALK)) unless own
         else
           data['old'] = ([shelved(other)] + data['old'].to_a + other['old'].to_a).uniq.first(MAX_OLD)
         end
+      end
+
+      # Cửa sổ khác vừa ghi tệp này từ lần mình đọc hoặc ghi gần nhất. Hỏi đều mỗi giây, nên xem giờ ghi trước rồi mới đọc cả tệp
+      def self.changed?(file)
+        return false if File.file?(file) && looks(file) == seen(file)[:looks]
+
+        stamp(file) != seen(file)[:stamp]
+      end
+
+      def self.looks(file)
+        stat = File.stat(file)
+        [stat.mtime.to_f, stat.size, stat.ino]
+      rescue SystemCallError
+        nil
       end
 
       def self.seen(file)
@@ -116,7 +146,7 @@ module VGD
       end
 
       def self.remember(file, data)
-        (@seen ||= {})[file] = { stamp: stamp(file), count: data['log'].size }
+        (@seen ||= {})[file] = { stamp: stamp(file), count: data['log'].size, looks: looks(file) }
       end
 
       def self.stamp(file)
@@ -138,10 +168,47 @@ module VGD
         data.reject { |k, _| k == 'old' }.merge('at' => Time.now.strftime('%d/%m/%Y %H:%M'))
       end
 
+      def self.chats
+        File.join(root, 'chats').tap { |dir| FileUtils.mkdir_p(dir) }
+      end
+
       def self.chat_file(model_path)
-        dir = File.join(root, 'chats')
-        FileUtils.mkdir_p(dir)
-        File.join(dir, "#{Digest::MD5.hexdigest(model_path.downcase.tr('\\', '/'))}.json")
+        File.join(chats, "#{Digest::MD5.hexdigest(model_path.downcase.tr('\\', '/'))}.json")
+      end
+
+      # Đoạn chat chưa gắn với file SketchUp nào: model chưa lưu, hoặc bắt đầu ở 3ds Max, AutoCAD
+      LOOSE = 'doan_'
+      MAX_LOOSE = 40
+
+      def self.loose_file(id)
+        File.join(chats, "#{LOOSE}#{id}.json")
+      end
+
+      def self.loose?(file)
+        File.basename(file).start_with?(LOOSE)
+      end
+
+      # Đoạn chat đã theo file vừa lưu, tệp cũ chỉ còn chỉ đường cho bên đang mở nó
+      def self.forward(from, to)
+        write_json(from, 'chuyen' => File.basename(to))
+      end
+
+      def self.follow(file)
+        next_name = peek(file).to_h['chuyen'].to_s
+        next_name =~ /\A\w+\.json\z/ ? File.join(chats, next_name) : file
+      end
+
+      # Đoạn chat rời thì không ai dọn, nên chỉ giữ chừng này đoạn mới nhất
+      def self.remove_old_loose
+        Dir.children(chats).select { |name| name.start_with?(LOOSE) }.map { |name| File.join(chats, name) }
+           .sort_by { |file| looks(file).to_a.first.to_f }.reverse.drop(MAX_LOOSE).each { |file| FileUtils.rm_f(file) }
+      end
+
+      # Đọc tệp mà bên khác có thể đang ghi dở: chưa đọc được thì thôi, lần sau đọc lại
+      def self.peek(file)
+        JSON.parse(File.read(file, encoding: 'UTF-8'))
+      rescue JSON::ParserError, SystemCallError
+        nil
       end
 
       def self.read_json(file)

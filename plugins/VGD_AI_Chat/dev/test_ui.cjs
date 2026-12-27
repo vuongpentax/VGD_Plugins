@@ -658,6 +658,42 @@ const check = (name, ok, detail) => {
   await receive({ ...empty, old: [], draft: { text: 'tin nháp', images: [] } });
   check('mở lại khung thì tin nháp hiện lại', (await page.inputValue('#text')) === 'tin nháp');
 
+  // ---- đoạn chat chung với 3ds Max, AutoCAD (shared.rb)
+  const apps = extra => receive({ type: 'apps', busy: null, offer: null, back: false, ...extra });
+  const told = () => page.evaluate(() => { const el = document.getElementById('apps'); return el.hidden ? null : [el.children[0].textContent, el.children[1].textContent]; });
+  await receive({ ...empty, old: [], log: [{ role: 'user', text: 'nhắn ở đây' }, { role: 'user', text: 'nhắn bên kia', app: 'max' }] });
+  check('tin nhắn ở phần mềm khác có ghi nơi nhắn', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#messages > *')].map(e => e.className + ':' + e.textContent))) === JSON.stringify(['msg user:nhắn ở đây', 'from:Nhắn trong 3ds Max', 'msg user:nhắn bên kia']));
+  await page.fill('#text', 'chờ');
+  await apps({ busy: { name: '3ds Max', state: 'work', file: 'canh.max' } });
+  check('phần mềm khác đang trả lời thì báo, khoá nút Gửi, có nút Dừng', (await told())[0].includes('trong 3ds Max') && (await told())[1] === 'Dừng' && await page.isDisabled('#send'), await told());
+  const held = await page.evaluate(() => window.calls.filter(c => c[0] === 'send').length);
+  await page.press('#text', 'Enter');
+  check('lúc đó bấm Enter thì chữ còn nguyên', (await page.inputValue('#text')) === 'chờ' && held === await page.evaluate(() => window.calls.filter(c => c[0] === 'send').length));
+  await page.click('#apps-go');
+  check('nút Dừng nhờ bên kia dừng', (await lastCall('apps_stop')) !== null);
+  await apps({ busy: { name: 'AutoCAD', state: 'ask', file: 'mb.dwg' } });
+  check('bên kia chờ cho phép thì nói rõ', (await told())[0].includes('chờ anh/chị cho phép trong AutoCAD'));
+  await apps({ offer: { name: '3ds Max', title: 'canh.max' } });
+  check('mời nối tiếp thì vẫn gửi được', !(await page.isDisabled('#send')) && (await told())[1] === 'Nối tiếp ở đây'); await shot('apps_noi_tiep');
+  await page.click('#apps-go');
+  check('bấm nối tiếp', (await lastCall('join')) !== null);
+  await apps({ back: true }); await page.click('#apps-go');
+  check('bấm về đoạn của file này', (await lastCall('go_home')) !== null);
+  await apps({});
+  check('không có gì thì ẩn', (await told()) === null);
+  await page.fill('#text', '');
+  await receive({ ...empty, old: [], app: 'max', log: [{ role: 'user', text: 'từ su' }, { role: 'user', text: 'ở max', app: 'max' }] });
+  check('khung trong 3ds Max: không có phần riêng của SketchUp', !(await page.isVisible('#pins-open')) && (await page.evaluate(() => [...document.querySelectorAll('#messages .from')].map(e => e.textContent).join())) === 'Nhắn trong SketchUp');
+  await receive({ ...empty, old: [], app: 'max', log: [] });
+  check('lời mời và gợi ý theo phần mềm', (await page.textContent('#welcome h1')).includes('cảnh này') && (await page.textContent('#ideas')).includes('Cảnh này có những gì?')); await shot('max_1_trong');
+  await page.click('#add');
+  check('nút + không có mục đặt comment', !(await page.textContent('#menu')).includes('comment')); await page.keyboard.press('Escape');
+  await page.click('#drawer-open'); await page.click('#outside-open');
+  await receive({ type: 'links', list: [{ id: 'su', name: 'SketchUp', on: true, problem: null }, { id: 'cad', name: 'AutoCAD', on: false, problem: null }] });
+  check('mục Kết nối chỉ có công tắc các phần mềm khác', (await page.isVisible('#link-su')) && !(await page.isVisible('#outside-on')) && !(await page.isVisible('#outside-undo'))); await shot('max_2_noi');
+  await page.click('#outside-close');
+  await receive({ ...empty, old: [] });
+
   // ---- nhiều tab trong SketchUp 2027
   await page.fill('#text', 'dở ở tab một');
   await receive({ ...empty, tab: 't2', file: 'hai.skp', old: [], draft: { text: '', images: [] } });

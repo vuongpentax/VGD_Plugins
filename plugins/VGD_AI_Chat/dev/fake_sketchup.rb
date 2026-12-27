@@ -103,6 +103,10 @@ module UI
       (@timers ||= {}).delete(timer)
     end
 
+    def timer_count
+      @timers.to_h.size
+    end
+
     # Một nhịp của mọi timer đang chạy, nil khi không còn timer nào
     def timer
       -> { @timers.values.each(&:call) } if @timers.to_h.any?
@@ -110,7 +114,7 @@ module UI
   end
 end
 
-%w[version store standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments tools skills engines windows relay links outside_server mcpb outside turn setup tab win_window dock chat].each do |name|
+%w[version store shared standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments tools skills engines windows relay links outside_server mcpb outside turn setup tab win_window dock chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb")
 end
 

@@ -842,7 +842,7 @@ module AiChatOutsideTest
     def quitting
       port = settings['port']
       outside.shutdown
-      check 'đóng SketchUp thì nhả cổng, lần sau mở vẫn bật', settings['on'] == true && settings['pid'].nil? && UI.timer.nil?
+      check 'đóng SketchUp thì nhả cổng, lần sau mở vẫn bật', settings['on'] == true && settings['pid'].nil? && UI.timer_count <= 1
       TCPServer.new('127.0.0.1', port).close
       C::Outside.instance_variable_set(:@current, nil)
       outside.start

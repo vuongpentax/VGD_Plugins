@@ -31,12 +31,17 @@ module VGD
       COMMENT = 'làm theo comment của người khác'
       RULE = 'lưu quy tắc dùng cho mọi model'
       # Chỉ hỏi ở cấp Manual khi bên đó đang cho tự sửa; xoá, lưu, ghi file thì bên đó tự hỏi
-      LINKED = { 'max' => 'sửa trong 3ds Max', 'cad' => 'sửa trong AutoCAD' }.freeze
+      LINKED = { 'max' => 'sửa trong 3ds Max', 'cad' => 'sửa trong AutoCAD', 'su' => 'sửa trong SketchUp' }.freeze
+      APP_SETTINGS = 'đổi cài đặt phần mềm'
+      COMMAND = 'chạy lệnh chưa rõ có đụng tới file không'
+      # Mã loại việc mà phần nối 3ds Max, AutoCAD ghi trong vé xin phép (gate.rb, linked)
+      TICKET = { 'xoa' => DELETE, 'ghi' => WRITE, 'luu' => SAVE, 'chay' => RUN, 'thap' => LOWLEVEL, 'canh' => MODEL, 'nap' => LOAD, 'ngam' => INDIRECT,
+                 'cai' => APP_SETTINGS, 'may' => MACHINE, 'lenh' => COMMAND }.freeze
 
       # Loại nào được nút "Cho phép hết lượt này". Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi
       REPEATABLE = [DRAW, SAVE, WRITE, *LINKED.values].freeze
       # Những việc Ctrl+Z trong SketchUp không lấy lại được
-      PERMANENT = [DELETE, OVERWRITE, OUTSIDE, WRITE, SAVE, CLOSE, PLUGIN].freeze
+      PERMANENT = [DELETE, OVERWRITE, OUTSIDE, WRITE, SAVE, CLOSE, PLUGIN, APP_SETTINGS, COMMAND].freeze
 
       DOT = /\s*(?:&?\.|::)\s*/.freeze
       # File.open chỉ để đọc: không có chế độ, hoặc chế độ là r

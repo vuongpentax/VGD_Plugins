@@ -114,6 +114,38 @@ module VGD
         over.empty? ? Verdict.new(answer: :run) : Verdict.new(answer: :ask, kinds: write_kinds(over, []).compact, files: over)
       end
 
+      # ---- 3ds Max, AutoCAD khi khung chat nằm ngay trong phần mềm đó (mcp/VGD_AI_Chat_Panel)
+
+      # File đang mở bên đó, thay cho model của SketchUp
+      Opened = Struct.new(:path, :changed) do
+        def modified?
+          changed
+        end
+      end
+
+      # Phần nối soi lệnh rồi trả vé, ở đây quyết định như với lệnh Ruby. Vé gồm viec: mã các loại việc (risk.rb); xoa, ghi_de: đường dẫn bot khai;
+      # ro: trong lệnh không có đường dẫn nào khác những file đã khai; chi_tep: lệnh chỉ đụng file, không sửa gì khác; tep, chua_luu: file đang mở
+      def linked(app, ticket)
+        return Verdict.new(answer: :refuse, message: "Đang ở cấp Plan: chỉ xem #{Links::NAMES[app]}, chưa được sửa gì. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.") if plan?
+
+        @model = Opened.new(ticket['tep'].to_s, ticket['chua_luu'] == true)
+        ids = ticket['viec'].to_a.map(&:to_s)
+        kinds = ids.map { |id| Risk::TICKET[id] }.compact
+        deletes, writes = ticket.values_at('xoa', 'ghi_de').map { |list| list.to_a.map(&:to_s) }
+        clear = ticket['ro'] == true
+        saves = clear && @save_open&.call == true && File.file?(model_path) && (kinds & FILE_KINDS) == [Risk::SAVE] && writes.any? { |f| same?(f, model_path) }
+        noted(:save, model_path) if saves
+        hard = deletes.reject { |f| clear && free_to_delete?(:delete, f) }
+        over = writes.reject { |f| clear && ((saves && same?(f, model_path)) || free_to_write?(f)) }
+        asked = [(Risk::DELETE unless hard.empty?), *write_kinds(over, kinds)].compact
+        asked = kinds & FILE_KINDS if asked.empty? && (hard + over).any?
+        requested = clear && ticket['chi_tep'] == true && (hard + over).empty? && (deletes + writes).any?
+        asked |= linked_kinds(app, ids, kinds) unless requested
+        return Verdict.new(answer: :run, deletes: deletes, writes: writes) if asked.empty?
+
+        Verdict.new(answer: :ask, kinds: asked, files: (hard + over).uniq, deletes: deletes, writes: writes)
+      end
+
       PLAN_REFUSAL = 'Đang ở cấp Plan: chỉ xem, chưa được sửa gì. Lệnh này có chỗ sửa, hoặc có hàm không chắc là chỉ đọc. ' \
                      'Muốn xem thì dùng model_info, screenshot hoặc lệnh chỉ đọc số liệu. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.'
 
@@ -192,14 +224,14 @@ module VGD
 
       # Thư mục của khung chat, và của phần nối 3ds Max, AutoCAD: mức quyền bên đó cũng chỉ người dùng đổi
       def own_roots
-        [*Store::FOLDERS, *Links::FOLDERS].map { |name| File.join(File.dirname(Store.root), name) }.map { |dir| real_path(dir) }
+        [*Store::FOLDERS, *Links::FOLDERS, Links::PROGRAM].map { |name| File.join(File.dirname(Store.root), name) }.map { |dir| real_path(dir) }
       end
 
       # Tệp cài đặt có khoá của các đường nối (outside.rb, links.rb), nên đọc cũng không được. Chạy thẳng phần nối AutoCAD là đi vòng qua cổng này
       def settings_file?(tool, input)
         if SHELLS.include?(tool)
           command = input['command'].to_s
-          return true if command.match?(/(?:#{Links::FOLDERS.join('|')}).*\.exe/im)
+          return true if command.match?(/(?:#{Links::FOLDERS.join('|')}|Programs.{1,3}VGD_AI_Chat).*\.exe/im)
 
           return own_roots.any? { |root| command.match?(/#{Regexp.escape(File.basename(root))}.*(?:settings|cai_dat)\.json/im) }
         end
@@ -289,6 +321,21 @@ module VGD
       end
 
       private
+
+      # Như level_kinds, cho mã việc trong vé. Loại nào không biết thì coi như lệnh chưa rõ
+      def linked_kinds(app, ids, kinds)
+        always = kinds & [Risk::LOWLEVEL, Risk::COMMAND]
+        always |= [Risk::COMMAND] unless (ids - Risk::TICKET.keys - %w[de ve]).empty?
+        always |= [Risk::CLOSE] if kinds.include?(Risk::MODEL) && unsaved?
+        others = kinds - FILE_KINDS - always
+        others -= [Risk::MODEL] if always.include?(Risk::CLOSE)
+        case @mode
+        when 'default' then always + others + (kinds & FILE_KINDS) + (kinds.empty? ? [Risk::LINKED[app]] : [])
+        when 'auto' then always + (others - [Risk::INDIRECT, Risk::MACHINE])
+        when 'bypassPermissions' then always
+        else always + others
+        end.uniq
+      end
 
       # Loại câu hỏi cho các file bot khai sẽ ghi. Lưu, xuất model đã có loại riêng thì không nói thêm là ghi file
       def write_kinds(files, kinds)

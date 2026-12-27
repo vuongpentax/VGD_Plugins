@@ -103,7 +103,7 @@ module Sketchup
   end
 end
 
-%w[version store standards plugin_commands risk consent gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot office layout_book tools tab].each do |name|
+%w[version store shared standards plugin_commands risk consent gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot office layout_book tools tab].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb")
 end
 

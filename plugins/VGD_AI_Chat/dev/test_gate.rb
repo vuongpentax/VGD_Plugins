@@ -86,7 +86,7 @@ module UI
   end
 end
 
-%w[store standards rules plugin_commands risk consent links gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup view_state scenes shot tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+%w[store shared standards rules plugin_commands risk consent links gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup view_state scenes shot tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 
 module AiChatGateTest
   C = VGD::AiChat

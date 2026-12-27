@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module AiChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Dock, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Shared, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -13,6 +13,8 @@ module VGD
       TICK = 0.1
       # Bao lâu xem lại một lần tab nào đang mở. SketchUp có báo khi đổi tab, nhưng tài liệu không hứa là luôn báo
       WATCH = 0.5
+      # Bao lâu xem một lần khung chat bên 3ds Max, AutoCAD có nhắn thêm gì không (shared.rb)
+      LOOK = 1
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'undo_last' => 'Đang hoàn tác phần vừa làm', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
         'user_image' => 'Đang xem ảnh', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
@@ -46,18 +48,19 @@ module VGD
         # Các lệnh của bot đang chờ người dùng quay lại đúng tab
         @held = []
         Store.remove_old_runs
+        Store.remove_old_loose
         @engine, @model = Engines.parse(Store.settings['model'])
         @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
         @models = Models.new { models_changed }
         StandardsSync.on_change = -> { push_standards }
         Outside.current.on_change = -> { push_outside }
-        @links = Links.new
+        @links = new_links
         @links.on_change = -> { push_links }
         @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
         @dock = Dock.new(TITLE, on_change: -> { push_tray }, on_fail: -> { push('type' => 'message', 'role' => 'note', 'text' => 'Không áp được khung chat vào mép cửa sổ SketchUp trên máy này, nên để khung tự do.') })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
-        @tabs = [@tab = Tab.new(Sketchup.active_model || nil)]
+        @tabs = [@tab = first_tab]
       end
 
       def show
@@ -74,6 +77,8 @@ module VGD
         @dialog.show
         @dock.open
         watch_tabs
+        look_around
+        @looker ||= UI.start_timer(LOOK, true) { visible? ? look_around : stop_looking }
         @setup.check
       end
 
@@ -175,6 +180,8 @@ module VGD
         Outside.current.on_change = nil
         StandardsSync.stop
         stop_watching
+        stop_looking
+        Shared.release
         @pins.close
         @dock.close
         @dialog.close if visible?
@@ -183,6 +190,18 @@ module VGD
       end
 
       private
+
+      def first_tab
+        Tab.new(Sketchup.active_model || nil)
+      end
+
+      def new_links
+        Links.new
+      end
+
+      def new_tools
+        Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
+      end
 
       def add_callbacks
         @dialog.add_action_callback('ready') { |_| sync || push_state }
@@ -224,6 +243,9 @@ module VGD
         @dialog.add_action_callback('outside_copy') { |_| push('type' => 'copy', 'text' => Outside.current.code_command) }
         @dialog.add_action_callback('outside_answer') { |_, id, allowed, free| Outside.current.answer(id.to_i, allowed == true, free == true) }
         @dialog.add_action_callback('outside_undo') { |_| Outside.current.undo }
+        @dialog.add_action_callback('apps_stop') { |_| stop_other_app }
+        @dialog.add_action_callback('join') { |_| sync || join_shared }
+        @dialog.add_action_callback('go_home') { |_| sync || go_home }
         @dialog.add_action_callback('links') { |_| push_links }
         @dialog.add_action_callback('link_on') { |_, id, on| @links.turn(id.to_s, on == true) }
         @dialog.add_action_callback('install') { |_| @setup.install }
@@ -337,8 +359,109 @@ module VGD
         push('type' => 'elsewhere', 'state' => state, 'file' => state && @work.name)
       end
 
+      # ---- khung chat trong 3ds Max, AutoCAD (shared.rb)
+
+      # Bên kia nhắn thêm thì hiện ngay ở đây; bên kia đang trả lời thì báo và khoá nút gửi
+      def look_around
+        return if @turn || @tabs.any? { |tab| tab.undo.running? }
+
+        catch_up if @tab.behind?
+        push_apps
+      rescue SystemCallError
+        # Tệp đang được ghi, lần sau xem lại
+        nil
+      end
+
+      def stop_looking
+        UI.stop_timer(@looker) if @looker
+        @looker = nil
+      end
+
+      def catch_up
+        return unless @tab.catch_up
+
+        # Phần mềm khác vừa làm tiếp thì nút hoàn tác, và việc so model với lúc trước, không còn khớp với câu trả lời cuối
+        if @tab.data['app'].to_s != Shared.app && !@tab.data['app'].nil?
+          @tab.undo.clear
+          @tab.seen = nil
+          @tab.planned = false
+          follow_model
+        end
+        push_state
+      end
+
+      # Đoạn chat đi tiếp với đúng model bên kia vừa dùng, vì hãng khác thì không thấy phần chat trước
+      def follow_model
+        wanted = @tab.data['model'].to_s
+        return if wanted.empty? || wanted == "#{@engine.id}:#{@model}" || busy_reason
+
+        engine, model = Engines.parse(wanted)
+        return unless wanted == "#{engine.id}:#{model}"
+
+        changed = engine.id != @engine.id
+        @engine = engine
+        @model = model
+        @setup.use(engine) if changed
+      end
+
+      # busy: phần mềm khác đang trả lời. offer: đoạn vừa nhắn ở phần mềm khác, để nối tiếp. back: đang nối, về lại được đoạn của file này
+      def push_apps
+        rival = Shared.rival
+        now = { 'type' => 'apps', 'busy' => rival && { 'name' => Shared.name(rival['app']), 'state' => rival['state'], 'file' => rival['ten'].to_s },
+                'offer' => offer, 'back' => !@tab.own? }
+        return if now == @apps_shown && @apps_dialog.equal?(@dialog)
+
+        @apps_shown = now
+        @apps_dialog = @dialog
+        push(now)
+      end
+
+      def offer
+        found = Shared.pointed
+        { 'name' => Shared.name(found[:app]), 'title' => found[:title] } if found && found[:app] != Shared.app && found[:file] != @tab.file
+      end
+
+      def stop_other_app
+        rival = Shared.rival
+        Shared.ask_stop(rival) if rival
+      end
+
+      # Nối tiếp ở đây đoạn đang nói bên phần mềm khác. Đoạn của file đang mở vẫn còn, bấm về lại được
+      def join_shared
+        found = Shared.pointed
+        return if working_here? || found.nil? || found[:file] == @tab.file
+
+        twin = @tabs.find { |tab| tab.file == found[:file] }
+        @tab.join(found[:file])
+        @tab.data = twin.data if twin
+        other_chat
+      end
+
+      def go_home
+        return if working_here? || @tab.own?
+
+        @tab.go_home
+        other_chat
+      end
+
+      def other_chat
+        @tab.undo.clear
+        @tab.seen = nil
+        @tab.plan = @tab.planned = false
+        follow_model
+        push_state
+      end
+
+      # Phần mềm khác đang trả lời: giữ tin trong ô nhắn, không gửi
+      def wait_for(rival, sent)
+        @tab.draft = sent
+        push_state
+        push('type' => 'message', 'role' => 'note', 'text' => "Bot đang trả lời trong #{Shared.name(rival['app'])}. Tin còn trong ô nhắn, chờ bên đó xong hoặc bấm Dừng rồi gửi lại.")
+      end
+
+      # Đoạn nối từ phần mềm khác thì giữ thư mục của nó, vì Claude Code tìm cuộc trò chuyện cũ theo thư mục
       def work_folder(tab = @tab)
-        [Store.settings['folder'], File.dirname(tab.path), File.join(ENV['USERPROFILE'].to_s, 'Documents')]
+        [Store.settings['folder'], (tab.data['thu_muc'] unless tab.own?), File.dirname(tab.path), File.join(ENV['USERPROFILE'].to_s, 'Documents')]
           .compact.find { |f| f != '.' && File.directory?(f) } || Dir.pwd
       end
 
@@ -347,7 +470,7 @@ module VGD
       end
 
       def push_state
-        push('type' => 'state', 'tab' => @tab.id, 'file' => @tab.name, 'folder' => work_folder,
+        push('type' => 'state', 'app' => Shared.app, 'tab' => @tab.id, 'file' => @tab.name, 'folder' => work_folder,
              'log' => @tab.data['log'], 'old' => @tab.data['old'].map { |chat| old_title(chat) }, 'running' => working_here?, 'draft' => @tab.draft)
         push_elsewhere(@lost ? 'closed' : nil)
         @lost = false
@@ -362,6 +485,8 @@ module VGD
         push_outside
         push_links
         push_tray
+        @apps_shown = nil
+        push_apps
         push_setup
         @pins.push_state
         push_undo
@@ -432,7 +557,9 @@ module VGD
 
       # by: model và số liệu của lượt, ghi kèm câu trả lời cuối (xem sign_answer)
       def add_log(role, text, tab = @tab)
-        tab.data['log'] << { 'role' => role, 'text' => text }
+        line = { 'role' => role, 'text' => text }
+        line['app'] = Shared.app if role == 'user' && Shared.app != 'su'
+        tab.data['log'] << line
         tab.save
         push('type' => 'message', 'role' => role, 'text' => text) if tab.equal?(@tab)
       end
@@ -519,6 +646,7 @@ module VGD
           @tab.draft = sent
           return push_state
         end
+        catch_up if !@turn && @tab.behind?
         @tab.draft = Tab.blank_draft
         start_turn(sent['text'], sent['images'], sent['spoken'], sent['files'])
       end
@@ -528,15 +656,20 @@ module VGD
         return if busy_reason_for_turn? || (text.strip.empty? && images.empty? && files.empty?)
         return push_setup unless %w[ready checking].include?(@setup.state)
 
-        @tab.model = Sketchup.active_model || nil unless Tab.multi?
+        rival = Shared.take(@tab.file, @tab.name)
+        return wait_for(rival, message(text, images, spoken, files)) if rival
+
+        place_tab
         @lost = false
         @work = @tab
-        @work.path = @work.model ? @work.model.path.to_s : ''
+        @work.working = true
+        @work.data.merge!('app' => Shared.app, 'model' => "#{@engine.id}:#{@model}", 'thu_muc' => work_folder, 'ten' => @tab.name)
         @work.planned = false
         push_mode
         files = files.map { |f| Attachments.find(f['tep']) }.compact
         sent = [("#{images.size} ảnh" if images.any?), *files.map { |f| f['ten'] }].compact
         add_log('user', sent.empty? ? text : "#{text}\n[#{sent.join(', ')}]".strip)
+        Shared.point(@work.file, @work.name)
         @message = build_prompt(text, images, spoken, files)
         @work.undo.start(@work.model)
         push_undo
@@ -551,15 +684,27 @@ module VGD
         run_turn(@message)
       rescue StandardError => e
         @turn = nil
+        over
         add_log('error', "Không gửi được: #{e.message}")
         push('type' => 'running', 'value' => false)
+      end
+
+      def place_tab
+        @tab.model = Sketchup.active_model || nil unless Tab.multi?
+        @tab.path = @tab.model ? @tab.model.path.to_s : ''
+      end
+
+      # Lượt đã xong, hỏng hoặc bị dừng: phần mềm khác được chạy
+      def over
+        @work.working = false
+        Shared.release
       end
 
       ON_REQUEST = { delete: 'Xoá', rename: 'Đổi tên', overwrite: 'Lưu đè' }.freeze
 
       def run_turn(prompt)
         folder = work_folder(@work)
-        @tools ||= Tools.new { |kinds, files, detail, &done| ask(kinds, files, detail, &done) }
+        @tools ||= new_tools
         @tools.gate = @gate
         @tools.mark = -> { @work.undo.mark }
         @tools.own_undo = @work.undo
@@ -588,7 +733,7 @@ module VGD
         push_usage
         session = @work.data['sessions'][@engine.id]
         rules, @rules_sent = Rules.for_turn(session && @work.data['rules'].to_h[@engine.id], @engine.own_skills? ? [] : Skills.on)
-        fresh = standards_part(session)
+        fresh = guide_part(session) + standards_part(session)
         begin_links(session)
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
@@ -599,6 +744,20 @@ module VGD
         push_clock
         push_elsewhere
         start_timer
+      end
+
+      # Hãng chỉ nhận hướng dẫn ở tin đầu, mà cuộc trò chuyện bắt đầu ở phần mềm khác thì hướng dẫn của phần mềm này chưa gửi lần nào
+      def guide_part(session)
+        return '' if @engine.guide_every_turn?
+
+        told = @work.data['huong_dan'].to_h
+        @guided = false
+        known = session ? told[@engine.id] || ['su'] : []
+        @work.data['huong_dan'] = told.merge(@engine.id => known | [Shared.app])
+        return '' if session.nil? || known.include?(Shared.app)
+
+        @guided = true
+        "<huong_dan>\nTừ tin này, người dùng nhắn trong #{Shared.name}. Hướng dẫn cho khung chat ở đây:\n#{Standards.prompt}\n</huong_dan>\n\n"
       end
 
       # Quy chuẩn chung vừa đổi giữa cuộc trò chuyện mà hãng chỉ nhận hướng dẫn ở tin đầu thì gửi kèm phần mới
@@ -671,7 +830,7 @@ module VGD
 
       def save_image(data, index)
         ending = IMAGE_ENDINGS.fetch(data.to_s[%r{\Adata:([\w/+.-]+)}, 1], 'png')
-        file = File.join(Store.run_dir, "anh_#{Time.now.to_i}_#{index}.#{ending}")
+        file = File.join(Store.run_dir, "anh_#{Shared.app}_#{Time.now.to_i}_#{index}.#{ending}")
         File.binwrite(file, data.to_s.split(',', 2).last.unpack1('m'))
         file
       end
@@ -746,6 +905,10 @@ module VGD
 
         @ticking = true
         sync
+        Shared.beat(@questions.any? ? 'ask' : 'work')
+        asked = Shared.stop_asked
+        return stop("Đã dừng theo lời nhờ từ khung chat trong #{asked}.") if asked
+
         release_held
         @server.tick
         give_up_pages
@@ -759,6 +922,7 @@ module VGD
         @held.clear
         log_work('error', "Lỗi khung chat: #{e.message}")
         push_work('type' => 'running', 'value' => false)
+        over
         stop_timer
       ensure
         @ticking = false
@@ -847,7 +1011,7 @@ module VGD
       LINKED_TOOL = /(?:\A|[^a-z0-9])(max|cad)_\w+\z/.freeze
 
       def activity(tool)
-        app = { 'max' => '3ds Max', 'cad' => 'AutoCAD' }[tool[LINKED_TOOL, 1]]
+        app = Shared::APPS[tool[LINKED_TOOL, 1]]
         return "Đang làm trong #{app}" if app
 
         found = TOOL_NAMES.find { |name, _| tool.end_with?(name) }
@@ -871,6 +1035,7 @@ module VGD
         sign_answer
         @work.save
         log_work('error', explain(text)) if text
+        over
         push_work('type' => 'running', 'value' => false)
         push_elsewhere(@work.equal?(@tab) ? nil : 'done')
         @work.planned = @gate.plan? && text.nil?
@@ -912,6 +1077,7 @@ module VGD
         add_answer(@partial)
         sign_answer
         log_work('note', reason)
+        over
         push_work('type' => 'running', 'value' => false)
         push_elsewhere
       end
@@ -1033,6 +1199,8 @@ module VGD
 
       # Lượt hỏng thì không chắc hãng đã nhận, lượt sau gửi lại
       def doubt_rules
+        told = @work.data['huong_dan'].to_h
+        @work.data['huong_dan'] = told.merge(@engine.id => told[@engine.id] - [Shared.app]) if @guided
         @work.data['quy_chuan'] = @work.data['quy_chuan'].to_h.reject { |id, _| id == @engine.id }
         keep_rules(Rules.unsure(@work.data['rules'].to_h[@engine.id], @rules_sent))
       end

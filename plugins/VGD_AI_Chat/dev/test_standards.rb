@@ -54,7 +54,7 @@ module UI
   end
 end
 
-%w[version store standards standards_sync].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+%w[version store shared standards standards_sync].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 
 module AiChatStandardsTest
   C = VGD::AiChat
