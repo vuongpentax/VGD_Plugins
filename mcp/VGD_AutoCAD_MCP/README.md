@@ -32,6 +32,7 @@ Bản đang thử: 0.1.0-beta.1, thay đổi ở [RELEASE_NOTES_v0.1.0.md](RELEA
 - Người dùng đang gõ lệnh hay mở hộp thoại thì Claude phải chờ.
 - Chỉ xem được bản vẽ đang hiện trên cùng của cửa sổ AutoCAD đã chọn.
 - Bản sao lưu lấy từ đĩa, không có phần chưa lưu.
+- `undo_last` không nhận ra khi người dùng vừa đổi thuộc tính bằng bảng Properties, có thể lùi nhầm bước đó.
 - LISPSYS = 0 thì chữ tiếng Việt có thể sai; `cad_info` báo khi gặp.
 
 ## Trạng thái kiểm thử

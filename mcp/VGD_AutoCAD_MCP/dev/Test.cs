@@ -167,6 +167,7 @@ namespace VGD.AutoCad
             string joined = string.Concat(((LList)((LList)Lisp.Read(cut)[0])[1]).Items.Skip(1).Select(s => ((Str)s).Value));
             Check("cắt không mất chữ", joined == new Str(text).Value);
             Check("mã \\U+", new Str("T\\U+01B0\\U+1EDDng").Value == "Tường");
+            Check("số bỏ số 0 đầu (DIMZIN)", ((LList)Lisp.Read("(.5 -.25 3.)")[0]).Items.Cast<Atom>().Select(a => a.Number).SequenceEqual(new double?[] { 0.5, -0.25, 3 }));
             Check("số luôn có dấu chấm", Lisp.Real(5) == "5.0" && Lisp.Real(1234567.125) == "1234567.125" && Lisp.Real(-0.5) == "-0.5");
         }
 
