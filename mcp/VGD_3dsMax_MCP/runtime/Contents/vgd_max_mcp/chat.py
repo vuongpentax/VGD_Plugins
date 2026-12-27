@@ -30,7 +30,10 @@ def command():
 
 
 def web():
-    """Trình duyệt kèm trong 3ds Max: PySide6 từ bản 2025, PySide2 ở bản trước. None là bản này không có."""
+    """Trình duyệt kèm trong 3ds Max: PySide6 từ bản 2025, PySide2 ở bản trước. None là bản này không có, hoặc 3ds Max không mở sẵn đường cho nó:
+    Qt đòi AA_ShareOpenGLContexts đặt trước khi chương trình chính khởi động, thiếu thì trang có thể trắng hoặc làm 3ds Max tắt ngang."""
+    if not QtCore.QCoreApplication.testAttribute(QtCore.Qt.AA_ShareOpenGLContexts):
+        return None
     try:
         try:
             from PySide6 import QtWebEngineCore as core, QtWebEngineWidgets as widgets

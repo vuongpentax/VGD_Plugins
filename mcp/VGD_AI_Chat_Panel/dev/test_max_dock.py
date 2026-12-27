@@ -18,7 +18,6 @@ kg.prepare(DATA)
 if kg.WINDOWS:
     # Máy test không có card đồ hoạ
     os.environ.setdefault('QT_QPA_PLATFORM', 'windows')
-    os.environ.setdefault('QT_OPENGL', 'software')
 else:
     os.environ.setdefault('QTWEBENGINE_DISABLE_SANDBOX', '1')
 faulthandler.enable()
@@ -29,6 +28,10 @@ RT.enableAccelerators = True
 from vgd_max_mcp import chat, scene, store  # noqa: E402
 from vgd_max_mcp.qt import QtCore, QtWidgets  # noqa: E402
 
+if kg.WINDOWS:
+    QtCore.QCoreApplication.setAttribute(QtCore.Qt.AA_UseSoftwareOpenGL)
+check_first = chat.web()
+QtCore.QCoreApplication.setAttribute(QtCore.Qt.AA_ShareOpenGLContexts)
 APP = QtWidgets.QApplication([])
 window = QtWidgets.QMainWindow()
 window.setCentralWidget(QtWidgets.QTextEdit('vùng vẽ'))
@@ -54,9 +57,7 @@ def pump(done, seconds=40):
 
 
 def run(code, then):
-    page = box.view.page()
-    # PySide2 không nhận số của vùng chạy
-    page.runJavaScript(code, then) if 'PySide2' in sys.modules else page.runJavaScript(code, 0, then)
+    box.view.page().runJavaScript(code, 0, then)
 
 
 def out_text():
@@ -85,6 +86,7 @@ def shot(name):
         kg.picture(name, file)
 
 
+check('3ds Max không mở đường cho trình duyệt thì dùng cửa sổ riêng', check_first, None)
 chat._notes = []
 chat.Chat._tell = lambda self, words: chat._notes.append(words)
 box = chat.Chat(scene.Tools(), window)
@@ -103,6 +105,9 @@ pump(lambda: box.view is not None)
 pump(lambda: js("document.body && document.body.dataset.app") == 'max')
 check('trang tự nhận ra đang ở 3ds Max', js("document.body.dataset.app"), 'max')
 pump(lambda: store.settings().get('khung_thu') == 0)
+if APP.activeWindow() is None:
+    # Màn hình ảo không có trình quản lý cửa sổ
+    APP.setActiveWindow(window)
 box.view.setFocus()
 pump(lambda: not RT.enableAccelerators, 10)
 check('gõ trong khung thì tắt phím tắt của 3ds Max', RT.enableAccelerators, False)
