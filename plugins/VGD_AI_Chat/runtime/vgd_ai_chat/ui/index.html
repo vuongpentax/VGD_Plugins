@@ -1402,7 +1402,7 @@ $('know-open').onclick = () => { openDrawer(false); openKnow($('know').hidden); 
 $('know-close').onclick = () => openKnow(false);
 $('know-add').onclick = addKnow;
 $('know-offering').onchange = () => sketchup.exp_offers($('know-offering').checked);
-$('offer-open').onclick = () => { openKnow(true); $('know').querySelectorAll('.offered button')[knowData.offers.length * 3 - 2]?.click(); };
+$('offer-open').onclick = () => { openKnow(true); const last = $('know').querySelectorAll('.offered button')[knowData.offers.length * 3 - 2]; if (last) last.click(); };
 document.querySelectorAll('[data-md]').forEach(b => { b.onclick = () => pickMd(b.dataset.md); });
 $('pick-md').onchange = () => { readMd(mdKind, [...$('pick-md').files]); $('pick-md').value = ''; };
 $('fold').onclick = () => { closeMenu(); sketchup.fold(true, devicePixelRatio); };
