@@ -187,8 +187,9 @@ module VGD
 
           require 'win32/registry'
           [Win32::Registry::HKEY_CURRENT_USER, Win32::Registry::HKEY_LOCAL_MACHINE].map do |root|
-            root.open("#{KEY}#{file_name}.exe") { |key| File.dirname(key.read(nil)[1].encode('UTF-8').delete('"').tr('\\', '/')) }
-          rescue Win32::Registry::Error, EncodingError
+            root.open("#{KEY}#{file_name}.exe") { |key| File.dirname(key.read('')[1].encode('UTF-8').delete('"').tr('\\', '/')) }
+          rescue StandardError
+            # Registry có gì lạ thì coi như không ghi, đừng để hỏng cả khung chat
             nil
           end.compact
         end
