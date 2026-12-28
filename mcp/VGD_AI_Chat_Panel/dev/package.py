@@ -21,10 +21,16 @@ RUBY = ('https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstal
         'd732a4d02236b623a18dedcfacc00dc0e09cf3a10b172d58255887693791d300')
 WEBVIEW = ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg',
            'ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74')
-# Phần của Ruby mà khung chat không dùng
-UNUSED = ('bundler', 'rdoc', 'irb', 'reline', 'racc', 'syntax_suggest', 'ruby_vm', 'rubygems', 'drb', 'prism', 'bundled_gems.rb', 'bundler.rb', 'rdoc.rb', 'irb.rb', 'mkmf.rb', 'debug.rb',
-          'x64-mingw-ucrt/ripper.so', 'x64-mingw-ucrt/racc', 'x64-mingw-ucrt/objspace.so')
-
+# Phần của Ruby mà khung chat không dùng. Mã chat gọi require tới phần nào ở đây thì gói không đóng được (used_parts)
+UNUSED_LIBS = ('abbrev', 'benchmark', 'bigdecimal', 'bundler', 'bundled_gems', 'cgi', 'coverage', 'csv', 'debug', 'drb', 'English', 'erb', 'getoptlong', 'irb', 'kconv', 'logger',
+               'mkmf', 'mutex_m', 'net', 'nkf', 'objspace', 'observer', 'open-uri', 'open3', 'openssl', 'optionparser', 'optparse', 'prism', 'pstore', 'racc', 'rdoc', 'readline', 'reline', 'resolv', 'resolv-replace',
+               'rinda', 'ripper', 'ruby_vm', 'rubygems', 'syntax_suggest', 'un', 'uri', 'win32ole')
+# Bảng đổi mã chữ không có trên Windows nào (EUC-JP, chữ điện thoại Nhật, GB12345, máy Mac...). Bảng của Windows Nhật, Hàn, Trung thì giữ
+UNUSED_TABLES = ('chinese', 'ebcdic', 'emoji', 'emoji_iso2022_kddi', 'emoji_sjis_docomo', 'emoji_sjis_kddi', 'emoji_sjis_softbank', 'gb18030', 'iso2022', 'japanese_euc', 'utf8_mac')
+NATIVE = 'x64-mingw-ucrt'
+UNUSED = {name for lib in UNUSED_LIBS for name in (lib, f'{lib}.rb', f'{NATIVE}/{lib}', f'{NATIVE}/{lib}.so')} | {f'{NATIVE}/enc/trans/{table}.so' for table in UNUSED_TABLES}
+# Thư viện Windows chỉ phần đã bỏ mới cần
+UNUSED_DLLS = ('libcrypto-3-x64.dll', 'libssl-3-x64.dll', 'libgcc_s_seh-1.dll')
 
 def fail(message):
     print(f'LỖI: {message}')
@@ -53,11 +59,26 @@ def unpack_ruby(target):
         subprocess.run(line, check=True, stdout=subprocess.DEVNULL)
     for name in ('rubyw.exe', 'x64-ucrt-ruby320.dll'):
         copy(whole / 'bin' / name, target / 'bin' / name)
-    shutil.copytree(whole / 'bin/ruby_builtin_dlls', target / 'bin/ruby_builtin_dlls')
+    dlls = target / 'bin/ruby_builtin_dlls'
+    shutil.copytree(whole / 'bin/ruby_builtin_dlls', dlls, ignore=shutil.ignore_patterns(*UNUSED_DLLS))
+    # Danh sách này còn ghi thư viện đã bỏ thì Windows không mở rubyw.exe
+    manifest = dlls / 'ruby_builtin_dlls.manifest'
+    listed = manifest.read_text(encoding='utf-8')
+    for name in UNUSED_DLLS:
+        if listed.count(f'<file name="{name}"/>') != 1:
+            fail(f'{manifest.name} không ghi {name} như dự tính')
+        listed = listed.replace(f'<file name="{name}"/>', '')
+    manifest.write_text(listed, encoding='utf-8', newline='\n')
     library = whole / 'lib/ruby/3.2.0'
     skipped = {(library / name) for name in UNUSED}
     shutil.copytree(library, target / 'lib/ruby/3.2.0', ignore=lambda folder, names: [n for n in names if Path(folder) / n in skipped])
     return whole / 'LICENSE.txt'
+
+
+def used_parts(folder):
+    """Thư viện mà mã chat gọi tới nhưng đã bỏ khỏi gói. Lời gọi thụt vào đầu dòng là chỉ khi cần, đã có đường lui."""
+    wanted = {name for path in folder.rglob('*.rb') for name in re.findall(r"^require '([^']+)'", path.read_text(encoding='utf-8'), re.M)}
+    return sorted(name for name in wanted if name.split('/')[0] in UNUSED_LIBS)
 
 
 def copy(source, target):
@@ -90,6 +111,8 @@ for name in ('Khung.cs', 'PhanMem.cs', 'VGD_AI_Chat.ico'):
     copy(root / 'window' / name, panel / 'cua_so' / name)
 tree(root / 'app', panel / 'khung/app')
 tree(plugin / 'runtime/vgd_ai_chat', panel / 'khung/chat')
+if used_parts(panel / 'khung'):
+    fail(f"Mã chat cần phần Ruby đã bỏ khỏi gói: {used_parts(panel / 'khung')}")
 ruby_license = unpack_ruby(panel / 'khung/ruby')
 copy(ruby_license, panel / 'khung/giay_phep/Ruby_RubyInstaller.txt')
 with zipfile.ZipFile(fetch(*WEBVIEW)) as pack:
@@ -105,7 +128,7 @@ for folder in ('src', 'VGD_AutoCAD_MCP.bundle'):
 copy(root / 'HUONG_DAN.md', stage / 'HUONG_DAN.txt')
 
 files = sorted(path for path in stage.rglob('*') if path.is_file())
-with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as pack:
+with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as pack:
     for path in files:
         pack.write(path, path.relative_to(stage).as_posix())
 longest = max(len(path.relative_to(stage).as_posix()) for path in files)

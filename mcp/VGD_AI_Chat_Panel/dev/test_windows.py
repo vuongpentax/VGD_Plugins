@@ -4,6 +4,7 @@ Chỉ dùng trên máy test (GitHub Actions), vì có cài vào thư mục ngư�
 """
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -90,19 +91,32 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         icon = subprocess.run(['powershell', '-NoProfile', '-Command', "$f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'VGD AI Chat.lnk'; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($f); if (Test-Path -LiteralPath $f) { $l.TargetPath + '|' + $l.Arguments }"], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
         check('có biểu tượng ngoài màn hình, trỏ đúng chương trình', icon.lower() == f'{installed / "VGD_AI_Chat.exe"}|desktop'.lower(), icon)
         check('mọi bản SketchUp từ 2022 có đúng bộ tệp', all(same(plugins[year]) for year in (2022, 2024, 2026)))
+    check('bộ cài dưới 6 MB', pack.stat().st_size < 6_000_000, pack.stat().st_size)
     check('gói chỉ có một tệp cài và hướng dẫn', sorted(path.name for path in odd.iterdir()) == ['CAI_DAT.BAT', 'HUONG_DAN.txt', 'tep_cai'], list(odd.iterdir()))
-    # Quay lại bản cũ: chạy CAI_DAT.BAT của gói beta.29 đè lên bản này, rồi cài lại bản này. Ruby và WebView2 trong hai gói là một
+    # Ruby trong gói đã bỏ bớt: mọi phần mã gọi tới phải mở được, chữ của Windows các nước vẫn đổi được (Ruby không có sẵn bảng CP1258)
+    libs = sorted({name for path in [*(installed / 'app').rglob('*.rb'), *(installed / 'chat').rglob('*.rb')] for name in re.findall(r"^\s*require '([^']+)'", path.read_text(encoding='utf-8'), re.M)} - {'ripper'})
+    result = place / 'thu_vien.txt'
+    (place / 'thu_vien.rb').write_text(f'''# encoding: UTF-8
+bad = []
+try = ->(name, &work) {{ begin; work.call; rescue Exception => e; bad << "#{{name}}: #{{e.message}}"; end }}
+{libs}.each {{ |name| try.call(name) {{ require name }} }}
+[437, 850, 874, 932, 936, 949, 950, *1250..1257].each {{ |page| try.call("CP#{{page}}") {{ 'a'.encode('UTF-16LE').encode("CP#{{page}}").encode('UTF-8') == 'a' or raise 'sai' }} }}
+try.call('tiếng Việt') {{ ["Đ\u1ea1".unicode_normalize(:nfd).unicode_normalize(:nfc), 'Đà'.encode('UTF-16LE').encode('UTF-8')] == ["Đ\u1ea1", 'Đà'] or raise 'sai' }}
+try.call('yaml, json, nén, khoá') {{ [YAML.safe_load("a: 1.5"), JSON.parse('{{"a":1.5}}'), Zlib.inflate(Zlib.deflate('a')), SecureRandom.hex(4).size] == [{{ 'a' => 1.5 }}, {{ 'a' => 1.5 }}, 'a', 8] or raise 'sai' }}
+File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF-8')
+''', encoding='utf-8')
+    subprocess.run([installed / 'ruby/bin/rubyw.exe', '--disable=gems', place / 'thu_vien.rb'], timeout=60)
+    said = result.read_text(encoding='utf-8') if result.exists() else 'không chạy'
+    check(f'Ruby trong gói mở đủ {len(libs)} phần mã cần', len(libs) > 8 and said == 'xong', said)
+    # Quay lại bản cũ: chạy CAI_DAT.BAT của gói beta.29 đè lên bản này, rồi cài lại bản này. Gói cũ đóng bằng đúng mã cũ, vì Ruby trong hai gói khác nhau
     code_old, pack_old = place / 'ma_cu', place / 'ban_cu'
     subprocess.run(['git', '-C', str(repo), 'fetch', '--depth', '1', 'origin', OLD], check=True)
     subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '--detach', str(code_old), OLD], check=True)
-    shutil.copytree(odd, pack_old)
     panel, chat = code_old / 'mcp/VGD_AI_Chat_Panel', code_old / 'plugins/VGD_AI_Chat/runtime'
-    for source, target in ((panel / 'app', 'khung/app'), (chat / 'vgd_ai_chat', 'khung/chat'), (code_old / 'mcp/VGD_3dsMax_MCP/runtime', '3dsmax')):
-        shutil.rmtree(pack_old / 'tep_cai' / target)
-        shutil.copytree(source, pack_old / 'tep_cai' / target)
-    shutil.copy(chat / 'vgd_ai_chat.rb', pack_old / 'tep_cai/sketchup')
-    shutil.copy(panel / 'window/Khung.cs', pack_old / 'tep_cai/cua_so')
-    shutil.copy(panel / 'installer/CAI_DAT.BAT', pack_old)
+    shutil.copytree(here.parent / 'outputs/tai_ve', panel / 'outputs/tai_ve')
+    check('đóng gói lại bản cũ', subprocess.run([sys.executable, panel / 'dev/package.py']).returncode == 0)
+    with zipfile.ZipFile(next((panel / 'outputs').glob('VGD_AI_Chat_v*.zip'))) as files:
+        files.extractall(pack_old)
     code, said = install('/im', cwd=pack_old)
     check('chạy gói cũ thì về đúng bản cũ', code == 0 and all(same(plugins[year], chat) for year in (2022, 2024, 2026)) and (installed / 'app/panel.rb').read_bytes() == (panel / 'app/panel.rb').read_bytes(), code)
     bubble = subprocess.Popen([installed / 'VGD_AI_Chat.exe'])

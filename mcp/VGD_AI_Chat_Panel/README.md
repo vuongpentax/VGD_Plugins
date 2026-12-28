@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.32. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.33. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -32,7 +32,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.32. Chưa chạy thử với ph�
 
 `python mcp/VGD_AI_Chat_Panel/dev/package.py <yymmdd>`: ra một gói zip, người dùng chạy một tệp `CAI_DAT.BAT` là cài cả ba. Quay lại bản cũ thì chạy `CAI_DAT.BAT` của gói cũ. Phần SketchUp chép thẳng vào `Plugins` của từng bản từ 2022 trong thư mục người dùng, đúng tệp như trong .rbz. Cách cài cho người dùng: [HUONG_DAN.md](HUONG_DAN.md).
 
-Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằm trong `khung/giay_phep`.
+Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằm trong `khung/giay_phep`. Ruby đã bỏ những phần khung chat không dùng (danh sách ở đầu `dev/package.py`), gồm cả `openssl`, `net/http`, `uri`, `csv`. Mã mới cần tới phần đã bỏ thì `package.py` báo và không đóng gói; bỏ tên đó khỏi danh sách để đưa lại vào.
 
 ## Trạng thái kiểm thử
 

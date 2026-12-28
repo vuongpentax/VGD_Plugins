@@ -1,5 +1,5 @@
 # encoding: UTF-8
-require 'openssl'
+require 'digest'
 
 module VGD
   module AiChat
@@ -18,7 +18,15 @@ module VGD
 
       # Khoá riêng cho từng cửa sổ, tính từ khoá chính, để cửa sổ này không phải gửi khoá chính tới một cổng ghi trong tệp
       def self.key(secret, pid, port)
-        OpenSSL::HMAC.hexdigest('SHA256', secret, "cua so #{pid} #{port}")
+        hmac(secret, "cua so #{pid} #{port}")
+      end
+
+      # HMAC-SHA256 (RFC 2104), ra đúng như OpenSSL. Không dùng OpenSSL vì chỉ một phép tính này mà gói cài phải kèm thêm gần 3 MB
+      def self.hmac(secret, words)
+        secret = secret.b
+        secret = Digest::SHA256.digest(secret) if secret.bytesize > 64
+        pad = ->(byte) { secret.ljust(64, "\0".b).each_byte.map { |b| b ^ byte }.pack('C*') }
+        Digest::SHA256.hexdigest(pad.call(0x5c) + Digest::SHA256.digest(pad.call(0x36) + words.b))
       end
 
       def show(port)

@@ -2,6 +2,11 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Bộ cài nhẹ lại (beta.33):
+
+- Bộ cài từ 9,4 MB còn 5,2 MB. Bỏ những phần của Ruby đi kèm mà khung chat không dùng tới. Tính năng giữ nguyên.
+- Vẫn kèm Ruby vì bong bóng phải chạy được cả khi không mở SketchUp. Ruby này chỉ nằm trong thư mục của bong bóng, không cài vào Windows, không đụng Ruby của SketchUp.
+
 Mỗi người tự dạy bot theo cách làm của mình (beta.32):
 
 - Quy tắc, kinh nghiệm, kỹ năng đều thêm được bằng file `.md`: bấm Thêm từ file .md hoặc kéo file thả vào mục, chọn nhiều file một lần được. Khung chat hiện từng mục để xem, bỏ tick mục không lấy, bấm Thêm mới lưu.

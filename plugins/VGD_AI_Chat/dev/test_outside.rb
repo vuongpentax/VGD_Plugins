@@ -682,6 +682,8 @@ module AiChatOutsideTest
       body = { 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => { 'name' => 'model_info', 'arguments' => {} } }
       stranger = ->(key, more = {}) { Ask.new(port, body, key: key, headers: more).tap { |a| Timeout.timeout(10) { sleep(0.005) until a.done? } }.status }
       right = C::Windows.key(settings['key'], other.pid, port)
+      require 'openssl'
+      check 'khoá từng cửa sổ tính ra đúng như OpenSSL', [['a', 'b'], ['', ''], ['k' * 64, 'x'], ['k' * 65, 'đường'], ["\xff\x00".b * 50, 'y' * 200], [settings['key'], 'cua so 1 2']].all? { |key, words| C::Windows.hmac(key, words) == OpenSSL::HMAC.hexdigest('SHA256', key, words) }
       check 'cổng của cửa sổ kia không nhận người lạ, kể cả trang web', stranger.call('bậy') == 401 && stranger.call(settings['key']) == 401 && stranger.call(right, 'Origin' => 'https://x.vn') == 403
 
       other.ask('quit')
