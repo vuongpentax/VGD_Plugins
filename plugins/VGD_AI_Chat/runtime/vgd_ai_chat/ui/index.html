@@ -57,6 +57,9 @@
   .led.busy { animation:beat 1.1s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { .led.busy { animation:none; } }
   #programs b, #programs span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #programs b { font-weight:600; } #programs span { color:var(--vgd-muted); }
   #programs .used, #programs .work { background:var(--vgd-tint); } #programs .work { border-color:var(--vgd-accent); } #programs .used span, #programs .work span { color:var(--vgd-text); } #programs .shut { background:none; border-color:var(--vgd-border); } #programs .missing { opacity:.5; }
+  /* App Craft gom vào một nút nhỏ cạnh ba ô phần mềm; số là đang bật mấy app */
+  #programs > #craft-open { flex:0 0 auto; grid-template-columns:auto; justify-items:center; } #craft-open svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } #programs #craft-open span { grid-column:1; }
+  #craft-folder { overflow-wrap:anywhere; }
   .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
   .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
   .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
@@ -70,9 +73,9 @@
   .steps summary::after, .question summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after, .question [open] summary::after { transform:rotate(90deg); }
   .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
   .by { display:flex; gap:4px; align-items:center; margin:-12px 0 18px -6px; font-size:11.5px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
-  .question, #setup, #rules, #know, #skills, #outside, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question, #setup, #rules, #know, #skills, #outside, #craft, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
   .question { border-color:var(--vgd-accent); } .question strong { display:block; font-size:14px; } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  #setup p, #rules p, #know p, #skills p, #outside p { margin:6px 0 10px; } #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
+  #setup p, #rules p, #know p, #skills p, #outside p, #craft p { margin:6px 0 10px; } #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
   #rules textarea, #know textarea { min-height:52px; margin-bottom:8px; } #rule-size, #know-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size, #know #know-size { margin-bottom:0; }
   .line { width:100%; margin-bottom:8px; padding:7px 8px; font:inherit; color:inherit; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
   [data-teach] > .row { flex-wrap:wrap; } [data-teach].drop { border-color:var(--vgd-accent); border-style:dashed; } [data-teach] details { margin:10px 0 0; font-size:12px; color:var(--vgd-muted); } [data-teach] summary { cursor:pointer; } [data-teach] pre { margin:6px 0 0; white-space:pre-wrap; color:var(--vgd-text); }
@@ -83,7 +86,7 @@
   .pickable textarea { min-height:44px; margin:5px 0 2px; } .pickable textarea.need { border-color:var(--vgd-danger); }
   .know-switch { display:flex; gap:8px; align-items:center; margin:10px 0; cursor:pointer; }
   .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
-  #outside label { display:flex; gap:8px; align-items:flex-start; margin:8px 0; cursor:pointer; } #outside label small { display:block; color:var(--vgd-muted); } #outside input[type=radio] { margin-top:3px; accent-color:var(--vgd-accent); }
+  #outside label, #craft label { display:flex; gap:8px; align-items:flex-start; margin:8px 0; cursor:pointer; } #outside label small, #craft label small { display:block; color:var(--vgd-muted); } #outside input[type=radio] { margin-top:3px; accent-color:var(--vgd-accent); }
   #outside fieldset { margin:10px 0; padding:0; border:0; } #outside legend { padding:0; font-weight:600; } #outside .row { flex-wrap:wrap; } #outside details { margin:10px 0; } #outside summary { cursor:pointer; font-size:12px; } #outside ul { margin:6px 0 0; padding-left:18px; font-size:12px; color:var(--vgd-muted); }
   #skill-list { margin-bottom:10px; } #skill-list label { display:flex; gap:8px; cursor:pointer; } #skill-list .strange { margin-bottom:0; font-size:12px; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
@@ -224,6 +227,7 @@
   <button class="item" id="know-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>Kinh nghiệm</span></button>
   <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
   <button class="item su" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Kết nối</button>
+  <button class="item" id="craft-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Kết nối</button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
   <button class="item" id="drawer-quit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.5 6.8a7 7 0 1 0 9 0"/></svg>Tắt bong bóng</button>
@@ -330,6 +334,13 @@
     <p id="outside-said" role="status" hidden></p>
     </div>
     <div class="row"><button id="outside-undo" hidden>Hoàn tác phần vừa làm</button><button id="outside-close">Đóng</button></div>
+  </section>
+  <section id="craft" hidden>
+    <strong>App Craft</strong>
+    <p id="craft-about"></p>
+    <div id="craft-list"></div>
+    <p id="craft-folder"></p>
+    <div class="row"><button id="craft-pick">Chọn thư mục</button><button id="craft-close">Đóng</button></div>
   </section>
   <section id="welcome" hidden><h1>Hôm nay làm gì với model này?</h1><p>Nhắn việc cần làm, hoặc bấm một gợi ý rồi sửa lại.</p><div id="ideas"></div></section>
   <div id="messages" class="vgd-selectable"></div>
@@ -566,7 +577,7 @@ function questionCard(e, buttons, answer) {
   const el = document.createElement('div');
   el.className = 'question';
   if (e.place) el.dataset.app = e.place.app;
-  el.innerHTML = (e.place ? `<span class="where">Trong <b>${escapeHtml(e.place.app)}</b>: ${escapeHtml(e.place.file)}</span>` : '') + `<strong>${e.rule ? 'Lưu quy tắc này cho mọi model?' : escapeHtml(e.title)}</strong>` +
+  el.innerHTML = (e.place ? `<span class="where">Trong <b>${escapeHtml(e.place.app)}</b>${e.place.file ? ': ' + escapeHtml(e.place.file) : ''}</span>` : '') + `<strong>${e.rule ? 'Lưu quy tắc này cho mọi model?' : escapeHtml(e.title)}</strong>` +
     (e.where ? `<p>Trong model: ${escapeHtml(e.where)}</p>` : '') +
     (e.files.length ? `<p>File: ${escapeHtml(e.files.join(', '))}</p>` : '') +
     (e.permanent ? '<p>Ctrl+Z không lấy lại được việc này.</p>' : '') +
@@ -783,6 +794,7 @@ function showApp(id) {
   document.body.dataset.app = id;
   $('note').hidden = id !== 'chung';
   if (id !== 'chung') $('programs').hidden = true;
+  $('craft-item').hidden = id !== 'chung';
   $('welcome').querySelector('h1').textContent = APPS[id].title;
   $('ideas').textContent = '';
   APPS[id].ideas.forEach(text => {
@@ -812,6 +824,7 @@ function showPrograms(e) {
   if (!menuFrom || !menuFrom.dataset.program) {
     $('programs').textContent = '';
     e.list.forEach(p => $('programs').appendChild(programTile(p, machine.find(m => m.id === p.id))));
+    showCraftTile();
   }
   const again = at && $('programs').querySelector(`[data-program=${at}]`);
   if (again) again.focus();
@@ -837,6 +850,62 @@ function programTile(p, here) {
   box.onclick = () => tellWindow(`mo ${p.id} -1`);
   box.oncontextmenu = event => { event.preventDefault(); if (shell && here && here.ban.length) toggleMenu(box, () => openMenu(box, here.ban.map((one, i) => ({ label: one.ten, note: one.chay ? 'Đang mở, bấm để đưa ra trước' : i === here.dung ? 'Bản dùng gần nhất' : '', run: () => tellWindow(`mo ${p.id} ${i}`) })))); };
   return box;
+}
+
+// ---- app Craft (GridCraft, PdfCraft): có trên máy thì mới có nút, tắt sẵn, bật từng app
+let craft = { list: [], folder: '' }, craftWatch = null;
+function showCraft(e) {
+  craft = e;
+  showCraftTile();
+  const found = e.list.length > 0;
+  $('craft-about').textContent = found ? 'Cho bot làm bảng tính, PDF bằng app có sẵn trên máy. App chạy ngầm, bot chỉ dùng được file trong thư mục đã chọn. Lưu đè file có sẵn thì hỏi trước, trừ khi tin nhắn đã nói rõ.'
+    : 'Chưa thấy GridCraft hay PdfCraft trên máy này. Cài bằng ArtCraft Launcher rồi mở lại mục này.';
+  $('craft-folder').hidden = $('craft-pick').hidden = !found;
+  $('craft-folder').textContent = e.folder ? 'Thư mục: ' + e.folder : 'Chưa chọn thư mục.';
+  $('craft-pick').textContent = e.folder ? 'Đổi thư mục' : 'Chọn thư mục';
+  const list = $('craft-list'), ids = e.list.map(one => one.id).join();
+  // Chỉ vẽ lại khi có thêm hoặc bớt app, để công tắc đang bấm không mất chỗ bám
+  if (list.dataset.ids !== ids) {
+    list.dataset.ids = ids; list.textContent = '';
+    e.list.forEach(one => {
+      const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
+      input.type = 'checkbox'; input.className = 'vgd-switch-input'; input.id = 'craft-' + one.id;
+      input.onchange = () => sketchup.craft_on(one.id, input.checked);
+      text.append('Dùng ' + one.name, document.createElement('small'));
+      label.append(input, text); list.appendChild(label);
+    });
+  }
+  e.list.forEach(one => {
+    const input = $('craft-' + one.id), about = { grid: 'bảng tính', pdf: 'PDF' }[one.id];
+    input.checked = one.on;
+    input.nextElementSibling.lastElementChild.textContent = !one.on ? 'Đang tắt. Dùng để làm ' + about + '.' : one.problem ? `Chưa dùng được: ${one.problem}.` : 'Dùng được. Nhắn bot làm ' + about + ', kèm tên file.';
+  });
+}
+function showCraftTile() {
+  const old = $('craft-open'), again = old && document.activeElement === old;
+  if (old) old.remove();
+  if (!craft.list.length) return;
+  const box = document.createElement('button'), text = document.createElement('span'), on = craft.list.filter(one => one.on && !one.problem);
+  box.type = 'button'; box.id = 'craft-open'; box.className = craft.working ? 'work' : on.length ? '' : 'shut';
+  box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>';
+  text.textContent = on.length ? `Craft ${on.length}` : 'Craft';
+  box.title = 'App Craft: ' + (on.length ? 'đang bật ' + on.map(one => one.name).join(', ') : 'đang tắt') + '. Bấm để bật, tắt';
+  box.setAttribute('aria-label', box.title); box.setAttribute('aria-expanded', !$('craft').hidden);
+  box.appendChild(text);
+  box.onclick = () => openCraft($('craft').hidden);
+  $('programs').appendChild(box);
+  if (again) box.focus();
+}
+function openCraft(open) {
+  $('craft').hidden = !open;
+  $('craft-item').setAttribute('aria-expanded', open);
+  if ($('craft-open')) $('craft-open').setAttribute('aria-expanded', open);
+  clearInterval(craftWatch);
+  if (open) {
+    openRules(false); openKnow(false); openSkills(false); $('log').scrollTop = 0; sketchup.craft();
+    // Vừa cài app xong quay lại thì thấy ngay
+    craftWatch = setInterval(() => sketchup.craft(), 3000);
+  }
 }
 
 // ---- khung nằm như tray: áp mép trái, mép phải hoặc tự do (dock.rb)
@@ -1204,7 +1273,7 @@ const handlers = {
   activity(e) { $('activity').textContent = e.text + '…'; },
   running(e) { setRunning(e.value); },
   clock: showClock, limits: showLimits,
-  links: showLinks, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  links: showLinks, craft: showCraft, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
   question: addQuestion, programs: showPrograms, outside: showOutside, tray: showTray,
   copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')
@@ -1447,6 +1516,9 @@ new MutationObserver(showStrip).observe($('messages'), { childList: true });
 new MutationObserver(showStrip).observe($('asks'), { childList: true });
 new MutationObserver(showStrip).observe($('clock'), { childList: true, characterData: true, subtree: true });
 $('outside-open').onclick = () => { openDrawer(false); openOutside($('outside').hidden); };
+$('craft-item').onclick = () => { openDrawer(false); openCraft($('craft').hidden); };
+$('craft-close').onclick = () => openCraft(false);
+$('craft-pick').onclick = () => sketchup.craft_folder();
 $('outside-close').onclick = () => openOutside(false);
 $('outside-on').onchange = () => sketchup.outside_on($('outside-on').checked);
 $('outside-take').onclick = () => sketchup.outside_take();

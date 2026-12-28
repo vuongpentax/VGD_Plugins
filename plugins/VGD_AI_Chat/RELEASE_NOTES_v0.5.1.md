@@ -2,6 +2,16 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Bảng tính và PDF bằng app Craft (beta.34):
+
+- Bong bóng nối thêm GridCraft (bảng tính) và PdfCraft (PDF) của ArtCraft, dùng bản đã cài sẵn trên máy. Gói cài không kèm hai app này.
+- Máy có app thì bên cạnh ba ô phần mềm mới hiện nút Craft. Tắt sẵn, bật từng app trong đó. Ba ô SketchUp, 3ds Max, AutoCAD giữ nguyên.
+- Phải chọn một thư mục, bot chỉ mở và ghi file trong thư mục đó. Lưu đè file có sẵn thì hỏi trước, trừ khi tin nhắn đã nói rõ; bản cũ được chép vào `sao_luu/App Craft` của AI Chat trước khi đè.
+- App chạy ngầm, không mở cửa sổ. Bot làm xong phải lưu ra file, muốn xem thì mở file đó.
+- Bảng tính: đọc, ghi ô và công thức, định dạng, sắp xếp, lọc, bảng tổng hợp, biểu đồ, xem hình trang tính. PDF: đọc chữ, tìm, xem trang, ghép, tách, xoay, xoá trang, ghi chú, đóng dấu, xuất ra loại khác.
+- Không cho: chạy macro và mã Python, mở link, in, ký, đặt hay gỡ mật khẩu PDF.
+- GridCraft xuất PDF thì mất chữ có dấu, nên bot không xuất PDF từ bảng tính. PdfCraft chưa viết được chữ có dấu lên trang PDF.
+
 Bộ cài nhẹ lại (beta.33):
 
 - Bộ cài từ 9,4 MB còn 5,2 MB. Bỏ những phần của Ruby đi kèm mà khung chat không dùng tới. Tính năng giữ nguyên.

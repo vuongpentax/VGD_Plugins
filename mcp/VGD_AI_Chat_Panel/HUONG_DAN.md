@@ -50,6 +50,16 @@ GHI CHÚ NGAY TRÊN HÌNH
 5. Ảnh dán, trang PDF, ảnh gửi lúc trước cũng ghi được: bấm vào xem, rồi bấm Ghi chú ở dưới.
 Ghi chú không phải là lời cho phép: cần xoá hay lưu đè thì bot vẫn hỏi. AutoCAD đang chạy dở một lệnh thì bấm Esc trước rồi hãy chụp.
 
+BẢNG TÍNH VÀ PDF (GRIDCRAFT, PDFCRAFT)
+
+Dùng app ArtCraft đã cài trên máy. Chưa cài thì không thấy nút Craft, và không ảnh hưởng chi tới phần còn lại.
+1. Bấm nút Craft bên cạnh ba ô phần mềm, bật app muốn cho bot dùng. Tắt sẵn.
+2. Chọn một thư mục. Bot chỉ mở và ghi file trong thư mục đó.
+3. Nhắn kèm tên file, ví dụ "đọc bao_gia.xlsx, cộng tiền theo phòng" hoặc "ghép hai file PDF mặt bằng, mặt đứng".
+4. Lưu đè file có sẵn thì bot hỏi, trừ khi anh/chị đã nói rõ trong tin nhắn. Bản cũ được chép lại trước khi đè.
+5. App chạy ngầm, không hiện cửa sổ. Bot báo xong thì mở file ra xem. File đang mở trong app khác thì đóng trước.
+GridCraft còn là bản đầu, file Excel quan trọng thì bảo bot lưu ra tên mới. Xuất PDF từ bảng tính bị mất chữ có dấu, nên bot không làm việc đó.
+
 TẮT HẲN BONG BÓNG
 
 1. Rê chuột vào nút tròn, bấm dấu x nhỏ ở góc nút. Hoặc bấm nút ba gạch trên đầu khung, chọn Tắt bong bóng.

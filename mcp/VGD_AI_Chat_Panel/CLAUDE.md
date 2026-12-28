@@ -16,11 +16,12 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `PHANMEM`, `TAT`), xem đầu tệp.
 - `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
 - `app/apps.rb`: đường tới từng cửa sổ của ba phần mềm, chọn cửa sổ. `app/panel_tools.rb`: công cụ, vé và câu hỏi. `app/panel.rb`: `Panel < Chat`, chỉ thay các hàm chừa sẵn trong `chat.rb`; `EveryUndo` là hoàn tác ở cả ba. `app/window_dock.rb`: chỗ đặt trên màn hình. Ghi chú trên khung nhìn: `Panel#note_view` gọi `vgd/goc_nhin` (trả ảnh và `goc`, dữ liệu riêng của từng phần mềm), `Panel#note_spot` gọi `vgd/cho` kèm `goc` đó (trả tên món `cho`, chỗ cho bot `tai`); phần mềm không phải nhớ gì. `app/chung.md`: hướng dẫn gửi cho model.
+- `app/craft.rb`: GridCraft, PdfCraft của ArtCraft. `Craft` giữ hàng rào thư mục (cài đặt `thu_muc_craft`), `Grid` và `Pdf` là bộ công cụ cho model. Tìm app ở chỗ cài mặc định và khoá registry `App Paths`; bật tắt nằm trong cài đặt `noi` (`grid`, `pdf`).
 - `installer/CAI_DAT.BAT`, `dev/package.py`: gói cài. Ruby và WebView2 tải lúc đóng gói, kiểm SHA-256, không commit.
 
 ## Kiểm thử
 
-- Linux: `ruby dev/test_tools.rb`; `python3 dev/test_chung.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con.
+- Linux: `ruby dev/test_tools.rb`; `ruby dev/test_craft.rb` (hàng rào và danh sách lệnh của app Craft, không cần app); `python3 dev/test_chung.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con. Đặt `VGD_TEST_CRAFT` là thư mục có `gridcraft-cli`, `pdfcraft-cli` bản Linux thì `test_chung.py` chạy thêm với app thật; trên Windows `test_windows.py` tải, kiểm SHA-256 rồi cài hai app.
 - Windows: `dev/test_windows.py` đóng gói, cài rồi chạy tất cả với bản đã cài, kể cả cửa sổ thật với chuột và bàn phím (`test_cua_so.py`), chỉ trên GitHub Actions (`vgd-ai-chat-panel-tests.yml`).
 - `dev/claude_gia.py` là Claude Code giả: gọi công cụ theo lời dặn viết trong tin nhắn. `dev/sketchup_gia.rb` là SketchUp giả với `desk.rb` thật. Đạt không có nghĩa là chạy được trên phần mềm thật.
 
@@ -29,6 +30,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Không chép mã chat ra đây. Cần khác thì thêm hàm chừa sẵn vào `chat.rb`, rồi thay trong `panel.rb`.
 - Người dùng bấm trong bong bóng mới là cho phép. Vé (`_meta.ve_vgd`) chỉ dùng một lần, đúng y việc đã xin. Câu hỏi nào cũng phải ghi phần mềm và file.
 - Có hơn một cửa sổ mà chưa chọn rõ thì từ chối, không đoán. Cửa sổ đã chọn đóng rồi thì không tự nhảy qua cửa sổ khác trong cùng lượt.
+- App Craft không tự rào: chúng ghi đè không hỏi và GridCraft đọc được mọi file. Không đưa thẳng công cụ hay lệnh của app cho model, không tin cờ giới hạn thư mục của app; lệnh mới phải thêm vào danh sách cho phép trong `craft.rb` và khai rõ file nó đọc, ghi. Danh sách công cụ hai app gộp lại dưới 13.000 ký tự.
 - Khoá trong `noi_khung/` chỉ dùng cho bong bóng; model không được đọc (`gate.rb`, `guard.rb`).
 - Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD (lý do ở `README.md`).
 - Khoảng nới `Bubble::PAD` (14) phải khớp `--pad` trong `ui/index.html`; mọi thứ trang vẽ quanh nút tròn và khung, kể cả bóng đổ và lúc đang chuyển động, phải nằm gọn trong đó, không thì lộ mép cắt. `Bubble::SHRINK` phải dài hơn chuyển động thu của trang.

@@ -2,6 +2,7 @@
 
 Linux:   python3 dev/test_chung.py <Test.exe của phần nối AutoCAD, dựng bằng mcs>
 Windows: python dev/test_chung.py [<thư mục đã cài> <số tiến trình của cửa sổ AutoCAD giả>]   (test_windows.py gọi). Không có hai số này thì chạy từ mã nguồn, bỏ phần AutoCAD
+VGD_TEST_CRAFT: có thì thử thêm với GridCraft, PdfCraft thật. Linux: thư mục chứa gridcraft-cli và pdfcraft-cli. Windows: ghi gì cũng được, hai app đã cài trên máy
 """
 import json
 import os
@@ -28,6 +29,12 @@ if CAD and not INSTALLED:
     os.makedirs(os.path.join(DATA, 'VGD_AutoCAD_MCP'))
     os.environ['VGD_TEST_CAD'] = 'mono "%s" python3 "%s" khung' % (os.path.abspath(GIVEN[0]), kg.repo / 'mcp/VGD_AutoCAD_MCP')
     open(os.path.join(DATA, 'VGD_AutoCAD_MCP', 'VGD_AutoCAD_MCP.exe'), 'w').close()
+CRAFT = os.environ.get('VGD_TEST_CRAFT')
+if CRAFT and not kg.WINDOWS:
+    for name in ('GridCraft', 'PdfCraft'):
+        home = os.path.join(DATA, 'Programs', 'ArtCraft', name)
+        os.makedirs(home)
+        os.symlink(os.path.join(CRAFT, name.lower() + '-cli'), os.path.join(home, name.lower() + '-cli.exe'))
 import fake_max  # noqa: E402
 
 RT = fake_max.install()
@@ -401,6 +408,136 @@ class Shared(unittest.TestCase):
         for rule in self.khung.last('rules')['list']:
             self.khung.call('rule_delete', rule['id'])
 
+    def test_12d_craft_none(self):
+        """Máy không có app Craft thì không có nút, bot không nghe nhắc tới."""
+        if CRAFT:
+            self.skipTest('máy này có app Craft')
+        self.khung.call('craft')
+        self.khung.wait(lambda: self.khung.last('craft'))
+        self.assertEqual(self.khung.last('craft')['list'], [])
+        self.khung.call('craft_on', 'grid', True)
+        said, _ = self.khung.turn('GOI DANH_SACH')
+        self.assertNotIn('grid_open', said[0])
+        self.assertNotIn('App Craft', kg.heard(DATA)[-1]['text'])
+
+    def setting(self, **values):
+        file = os.path.join(DATA, 'VGD_AI_Chat', 'settings.json')
+        with open(file, encoding='utf-8') as f:
+            kept = json.load(f)
+        with open(file, 'w', encoding='utf-8') as f:
+            json.dump({**kept, **values}, f)
+
+    @unittest.skipUnless(CRAFT, 'chưa có app Craft thật')
+    def test_12e_craft(self):
+        """GridCraft, PdfCraft thật: tắt sẵn, bật từng app, chỉ đụng thư mục đã chọn, lưu đè thì hỏi và cất bản cũ."""
+        k = self.khung
+        room = kg.here.parent / 'outputs' / ('Hồ sơ thử %d' % os.getpid())
+        room.mkdir(parents=True)
+        outside = room.parent / ('ngoai_%d.csv' % os.getpid())
+        outside.write_text('bi mat,1', encoding='utf-8')
+        folder = str(room).replace('\\', '/')
+        try:
+            self.mode('acceptEdits')
+            k.call('craft')
+            k.wait(lambda: k.last('craft') and k.last('craft')['list'])
+            self.assertEqual([(a['id'], a['on']) for a in k.last('craft')['list']], [('grid', False), ('pdf', False)])
+            said, _ = k.turn('GOI DANH_SACH')
+            self.assertNotIn('grid_', said[0])
+            self.assertIn('nhưng đang tắt: GridCraft, PdfCraft', kg.heard(DATA)[-1]['text'])
+            # Thư mục sai thì bật cũng chưa dùng được
+            self.setting(thu_muc_craft=os.path.dirname(DATA) if not INSTALLED else os.environ['USERPROFILE'], noi={'grid': True})
+            k.call('craft')
+            k.wait(lambda: 'chọn thư mục con' in str(k.last('craft')['list'][0]['problem']) or 'thư mục của' in str(k.last('craft')['list'][0]['problem']))
+            self.setting(thu_muc_craft=folder, noi={})
+            k.call('craft_on', 'grid', True)
+            k.wait(lambda: [a['on'] and not a['problem'] for a in k.last('craft')['list']] == [True, False])
+            said, asked = k.turn('\n'.join([
+                'lập bảng', 'GOI DANH_SACH', goi('grid_open'),
+                goi('grid_write', vung='A1', hang=[['Phòng', 'Dài', 'Rộng', 'Diện tích'], ['Khách', '5200', '3800', '=B2*C2/1000000'], ['Ngủ', '4000', '3500', '=B3*C3/1000000']]),
+                goi('grid_write', vung='F1', hang=[['01.02']], chu=True), goi('grid_format', vung='A1:D1', dam=True, mau_nen='#DDDDDD', vien='all'),
+                goi('grid_commands', tim='sort'), goi('grid_command', lenh='data.sort', tham_so=json.dumps({'range': 'A1:D3', 'header': True, 'keys': [{'column': 'B'}]})),
+                goi('grid_read'), goi('grid_save'), goi('grid_save', duong_dan='Bảng khối lượng.xlsx'), goi('grid_save', duong_dan='bang.pdf'),
+                goi('grid_write', vung='A5', hang=[['thêm']]), goi('grid_save')]))
+            self.assertIn('grid_write', said[0])
+            self.assertNotIn('pdf_open', said[0])
+            text = '\n'.join(said)
+            self.assertIn('19.76', text)
+            self.assertIn('"01.02"', text)
+            self.assertIn('[["Phòng","Dài","Rộng","Diện tích",null,"01.02"],["Ngủ"', text)
+            self.assertIn('"id":"data.sort"', text)
+            self.assertIn('chưa lưu lần nào', text)
+            self.assertIn('mất chữ tiếng Việt', text)
+            self.assertEqual([p.name for p in room.iterdir()], ['Bảng khối lượng.xlsx'])
+            # File bot vừa tạo trong lượt này thì lưu tiếp khỏi hỏi
+            self.assertEqual(asked, [], said)
+            self.assertIn('App Craft đang bật: GridCraft (công cụ grid_*), chỉ dùng file trong %s' % folder, kg.heard(DATA)[-1]['text'])
+            self.assertIn('GridCraft: đang làm', ''.join(e['text'] for e in k.every('message') if e['role'] == 'steps'))
+
+            # Lượt sau: lưu đè phải hỏi, từ chối thì file y nguyên; cho thì cất bản cũ
+            book = room / 'Bảng khối lượng.xlsx'
+            old = book.read_bytes()
+            said, asked = k.turn('\n'.join(['sửa', goi('grid_write', vung='A6', hang=[['nữa']]), goi('grid_save')]), False)
+            self.assertEqual(([q['title'] for q in asked], [q['place'] for q in asked]), (['Cho phép lưu đè lên file đang có?'], [{'app': 'GridCraft', 'file': 'Bảng khối lượng.xlsx'}]), said)
+            self.assertIn('Bảng khối lượng.xlsx', asked[0]['files'][0])
+            self.assertEqual(book.read_bytes(), old)
+            said, asked = k.turn('sửa\n' + goi('grid_save', duong_dan=str(book)), True)
+            self.assertEqual(len(asked), 1, said)
+            self.assertNotEqual(book.read_bytes(), old)
+            store = kg.Path(DATA) / 'VGD_AI_Chat/sao_luu/App Craft'
+            self.assertEqual([p.read_bytes() == old for p in store.iterdir()], [True])
+            self.assertIn('Bản cũ cất ở', '\n'.join(said))
+
+            # Ngoài thư mục, lệnh cấm: từ chối ngay, không hỏi
+            said, asked = k.turn('\n'.join([
+                'thử', goi('grid_open', duong_dan=str(outside)), goi('grid_open', duong_dan='../' + outside.name), goi('grid_save', duong_dan='../ra.xlsx'),
+                goi('grid_command', lenh='insert.picture', tham_so=json.dumps({'path': str(outside)})), goi('grid_command', lenh='data.fromTextCsv', tham_so=json.dumps({'path': '../' + outside.name})),
+                goi('grid_command', lenh='file.save', tham_so=json.dumps({'path': str(outside)})), goi('grid_command', lenh='macro.run', tham_so='{"name":"a"}'),
+                goi('grid_command', lenh='python.set', tham_so='{"code":"1"}'), goi('grid_command', lenh='home.bold', tham_so=json.dumps({'path': str(outside)})), goi('grid_save', duong_dan='a.exe'),
+                goi('grid_save', duong_dan='b.xlsx:an.xlsx'), 'GOI pdf_open {"duong_dan": "a.pdf"}']))
+            self.assertEqual(asked, [])
+            self.assertEqual('\n'.join(said).count('nằm ngoài'), 5, said)
+            self.assertNotIn('bi mat', '\n'.join(said))
+            self.assertEqual(outside.read_text(encoding='utf-8'), 'bi mat,1')
+            self.assertFalse((room.parent / 'ra.xlsx').exists())
+            self.assertEqual([p.name for p in room.iterdir()], [book.name])
+
+            # PDF: tạo từ ảnh, gộp, tách, xoay, xem, lưu
+            from PIL import Image
+            for name in ('a.png', 'b.png'):
+                Image.new('RGB', (300, 200), 'white').save(room / name)
+            k.call('craft_on', 'pdf', True)
+            k.wait(lambda: all(a['on'] and not a['problem'] for a in k.last('craft')['list']))
+            said, asked = k.turn('\n'.join([
+                'làm pdf', goi('pdf_combine', cac_file=['a.png', 'b.png'], ra='Hồ sơ/Gộp.pdf'), goi('pdf_open', duong_dan='Hồ sơ/Gộp.pdf'), goi('pdf_tools', tim='rotate'), goi('pdf_tools', ten='page_rotate'),
+                goi('pdf_run', ten='page_rotate', tham_so='{"doc": 1, "pages": [1], "degrees": 90}'), goi('pdf_view', doc=1, trang=1), goi('pdf_save', doc=1, duong_dan='Hồ sơ/Xoay.pdf'),
+                goi('pdf_split', doc=1, moi=1, thu_muc='Tách'), goi('pdf_split', doc=1, moi=1, thu_muc='Tách'), goi('pdf_run', ten='doc_export_images', tham_so='{"doc": 1, "folder": "Ảnh", "dpi": 50}'),
+                goi('pdf_run', ten='js_run', tham_so='{"doc": 1, "script": "1"}'), goi('pdf_run', ten='doc_print', tham_so='{"doc": 1}'), goi('pdf_run', ten='page_rotate', tham_so=json.dumps({'doc': 1, 'path': str(outside)})),
+                goi('pdf_run', ten='page_insert_file', tham_so=json.dumps({'doc': 1, 'path': str(outside), 'at': 1})), goi('pdf_info', doc=1), goi('pdf_close', doc=1)]))
+            text = '\n'.join(said)
+            self.assertEqual(asked, [], said)
+            self.assertEqual(sorted(p.relative_to(room).as_posix() for p in room.rglob('*') if p.is_file() and p.suffix != '.xlsx'),
+                             ['Hồ sơ/Gộp.pdf', 'Hồ sơ/Xoay.pdf', 'Tách/Xoay-part1.pdf', 'Tách/Xoay-part2.pdf', 'a.png', 'b.png', 'Ảnh/Xoay_page_1.png', 'Ảnh/Xoay_page_2.png'], said)
+            self.assertIn('đã có file. Đặt tên thư mục mới', text)
+            self.assertEqual(text.count('không dùng được ở đây'), 2, said)
+            said, asked = k.turn('gộp\n' + goi('pdf_combine', cac_file=['b.png', 'a.png'], ra='Hồ sơ/Gộp.pdf'), False)
+            self.assertEqual([q['title'] for q in asked], ['Cho phép lưu đè lên file đang có?'], said)
+
+            # Cấp Plan chỉ xem, Manual thì lần sửa nào cũng hỏi
+            self.mode('plan')
+            said, asked = k.turn('xem\n' + goi('grid_read', vung='A1') + '\n' + goi('grid_write', vung='A9', hang=[['x']]), True)
+            self.assertIn('Đang ở cấp Plan: chỉ xem GridCraft', '\n'.join(said))
+            self.assertEqual(asked, [])
+            self.mode('default')
+            said, asked = k.turn('ghi\n' + goi('grid_write', vung='A9', hang=[['x']]), True)
+            self.assertEqual([q['title'] for q in asked], ['Cho phép sửa bảng tính trong GridCraft?'], said)
+            for name in ('grid', 'pdf'):
+                k.call('craft_on', name, False)
+            k.wait(lambda: not any(a['on'] for a in k.last('craft')['list']))
+        finally:
+            self.setting(noi={}, thu_muc_craft='')
+            kg.shutil.rmtree(room, ignore_errors=True)
+            outside.unlink()
+
     def test_13_stop_and_theme(self):
         self.khung.send('CHO 30')
         self.khung.wait(lambda: self.khung.last('running')['value'] is True)
@@ -423,7 +560,7 @@ class Shared(unittest.TestCase):
         self.assertNotIn('model_info', said[0])
         self.assertIn('chưa mở', said[1])
         self.assertIn('SketchUp: chưa mở; 3ds Max: chưa mở', kg.heard(DATA)[-1]['text'])
-        self.khung.wait(lambda: self.khung.lines[-1] == 'PHANMEM %d' % (1 if CAD else 0))
+        self.khung.wait(lambda: [line for line in self.khung.lines if line.startswith('PHANMEM')][-1] == 'PHANMEM %d' % (1 if CAD else 0))
 
     def test_99_quit(self):
         """Bấm tắt hẳn bong bóng lúc đang làm dở: báo cho cửa sổ đóng, việc đang làm dừng theo."""

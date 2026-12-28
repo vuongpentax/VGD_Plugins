@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.33. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.34. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -15,6 +15,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.33. Chưa chạy thử với ph�
 - Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
+- Nút Craft bên cạnh ba ô: cho bot làm bảng tính bằng GridCraft, PDF bằng PdfCraft (ArtCraft), chỉ hiện khi máy đã cài. Tắt sẵn, bật từng app, chọn một thư mục; bot chỉ dùng file trong thư mục đó, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ, và chép bản cũ lại. Không kèm app trong gói.
 - Phần mềm cần làm phải đang mở. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
 - Chỉ có trong khung chat riêng của SketchUp (menu VGD, VGD AI Chat, Khung chat riêng trong SketchUp): đặt comment lên model, đoạn chat riêng cho từng file, mục Kết nối cho Claude bên ngoài.
 
@@ -25,6 +26,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.33. Chưa chạy thử với ph�
 - Cửa sổ có nền trong suốt: trang tự vẽ nút tròn, khung chat với mép mịn và bóng đổ. Phần chat chỉ cắt bớt chỗ trống, nới 14 điểm quanh mỗi hình, để chuột bấm xuyên qua được. Khung chat riêng trong SketchUp là hộp thoại của SketchUp, không trong suốt được, nên kiểu bong bóng ở đó vẫn cắt cứng và còn răng cưa.
 - Ba phần mềm giữ phần làm việc của mình: SketchUp qua `desk.rb` của plugin, 3ds Max qua `vgd_max_mcp/ve.py`, AutoCAD qua `VGD_AutoCAD_MCP.exe khung`. Phần mềm nhận việc trả "vé" hoặc câu hỏi cho việc cần phép; bong bóng xét theo tin nhắn và cấp độ quyền, hỏi người dùng, rồi mới trả lời lại.
 - SketchUp và 3ds Max chỉ nhận lệnh từ đúng chương trình trong `%LOCALAPPDATA%\Programs\VGD_AI_Chat`, có khoá đổi mỗi lần mở. Không nới đường nối cho Claude bên ngoài: công tắc và ô hỏi bên đó giữ nguyên.
+- App Craft: phần chat mở `gridcraft-cli mcp`, `pdfcraft-cli mcp` có sẵn trong app, chạy ngầm. Hai chương trình đó tự ghi đè không hỏi, GridCraft 0.20.0 còn đọc được file ở mọi chỗ trên máy, nên `app/craft.rb` không đưa thẳng công cụ của app cho model: chỉ có bộ công cụ riêng, lệnh theo danh sách cho phép, mọi đường dẫn đều kiểm trước.
 - Không nhúng trình duyệt vào trong 3ds Max: trên Windows, trình duyệt kèm Qt 5.15 và 6.5 làm cả chương trình tắt ngang khi bấm vào ô nhắn, mất cảnh chưa lưu.
 - Đoạn chat chung nằm trong thư mục dữ liệu của AI Chat trên máy (`shared.rb`). Không có gì gửi ra ngoài ngoài những gì khung chat trong SketchUp vẫn gửi cho hãng của model đang chọn.
 
@@ -37,4 +39,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 ## Trạng thái kiểm thử
 
 - Đã test tự động trên Windows của GitHub Actions: cài bằng `CAI_DAT.BAT`, phần chat, cửa sổ và đường nối thật, chuột và bàn phím thật; ba phần mềm và Claude Code là giả.
+- App Craft: test với GridCraft 0.20.0, PdfCraft 0.23.2 thật, cài từ bộ cài Windows của hãng; model vẫn là giả.
 - Chưa xác minh: SketchUp, 3ds Max, AutoCAD thật; Claude, Gemini, ChatGPT thật trong bong bóng này; máy có hai màn hình khác tỉ lệ phóng to.

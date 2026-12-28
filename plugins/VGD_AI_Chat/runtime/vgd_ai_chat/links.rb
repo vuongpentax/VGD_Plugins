@@ -177,7 +177,7 @@ module VGD
           read
           return @answers.delete(job.id) if @answers.key?(job.id)
 
-          { 'content' => [{ 'type' => 'text', 'text' => CUT }], 'isError' => true } unless alive?
+          { 'content' => [{ 'type' => 'text', 'text' => self.class::CUT }], 'isError' => true } unless alive?
         end
 
         def drop(job)
@@ -213,7 +213,7 @@ module VGD
         # Kết quả ghi ra tệp rồi đọc dần, vì Ruby trên Windows không đọc ống được mà không chờ
         def open(session)
           @runs = @runs.to_i + 1
-          file = File.join(Store.run_dir, "cad_#{@runs}.txt")
+          file = File.join(Store.run_dir, "#{id}_#{@runs}.txt")
           File.binwrite(file, '')
           @process = launch(file)
           @out = File.open(file, 'rb')
@@ -249,7 +249,7 @@ module VGD
       PROGRAM = 'Programs/VGD_AI_Chat'.freeze
       # Thư mục con chứa khoá của đường cho bong bóng chung, ở cả dữ liệu của khung chat lẫn của phần nối 3ds Max: bot không được đọc (gate.rb, guard.rb)
       KEYS = 'noi_khung'.freeze
-      NAMES = { 'max' => '3ds Max', 'cad' => 'AutoCAD', 'su' => 'SketchUp' }.freeze
+      NAMES = { 'max' => '3ds Max', 'cad' => 'AutoCAD', 'su' => 'SketchUp', 'grid' => 'GridCraft', 'pdf' => 'PdfCraft' }.freeze
 
       # Chỗ để vé xin phép trong _meta của tin MCP
       TICKET = 've_vgd'.freeze

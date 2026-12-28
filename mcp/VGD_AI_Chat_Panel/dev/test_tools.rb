@@ -8,7 +8,7 @@ require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir
 ENV['USERPROFILE'] = File.join(ENV['LOCALAPPDATA'], 'nha')
 require File.expand_path('../../../plugins/VGD_AI_Chat/dev/fake_sketchup.rb', __dir__)
-%w[apps panel_tools panel].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
+%w[apps craft panel_tools panel].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
 
 module BubbleToolsTest
   C = VGD::AiChat

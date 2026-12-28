@@ -167,17 +167,44 @@ module VGD
       end
     end
 
-    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng
+    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng. App Craft (craft.rb) thì tắt sẵn, bật từng app
     class AppLinks < Links
       ASK_CAD = 2
 
       def initialize
-        super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new])
+        @craft = [Craft::Grid.new, Craft::Pdf.new]
+        super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft)
         @asked_at = Time.at(0)
       end
 
       def on
-        @all
+        @all - @craft + crafts
+      end
+
+      # App Craft đang bật và dùng được ngay
+      def crafts
+        @craft.select { |app| craft_on?(app) && app.problem.nil? }
+      end
+
+      # App có trên máy, để hiện công tắc. Không có app nào thì trang nói cách cài
+      def craft_value
+        { 'folder' => Craft.folder, 'list' => @craft.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'on' => craft_on?(app), 'problem' => app.problem } } }
+      end
+
+      # Đổi thư mục thì đóng app, vì nó đang mở với thư mục cũ
+      def close_crafts
+        @craft.each(&:close)
+      end
+
+      # Ghi kèm tin nhắn, để bot biết dùng được chi
+      def craft_line
+        here = @craft.select(&:found?)
+        return if here.empty?
+
+        usable = crafts
+        return "App Craft có trên máy nhưng đang tắt: #{here.map(&:label).join(', ')}. Cần thì nhờ người dùng bấm nút Craft để bật" if usable.empty?
+
+        "App Craft đang bật: #{usable.map { |app| "#{app.label} (công cụ #{app.sample})" }.join(', ')}, chỉ dùng file trong #{Craft.folder}"
       end
 
       # Trang không có gì để bật, tắt; đang mở file nào thì khung chat tự ghi vào tin (panel.rb)
@@ -235,6 +262,12 @@ module VGD
           "- #{of(w.app).label}, cửa sổ #{w.pid}: #{w.name}#{" (#{marks.join(', ')})" unless marks.empty?}#{" #{w.path}" if w.path.include?('/')}"
         end
         "Đang mở #{lines.size} cửa sổ:\n#{lines.join("\n")}"
+      end
+
+      private
+
+      def craft_on?(app)
+        Store.settings['noi'].to_h[app.id] == true
       end
     end
   end

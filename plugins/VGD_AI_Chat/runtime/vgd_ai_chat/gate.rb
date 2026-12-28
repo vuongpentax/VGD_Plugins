@@ -114,7 +114,7 @@ module VGD
         over.empty? ? Verdict.new(answer: :run) : Verdict.new(answer: :ask, kinds: write_kinds(over, []).compact, files: over)
       end
 
-      # ---- 3ds Max, AutoCAD khi làm từ bong bóng chung (mcp/VGD_AI_Chat_Panel)
+      # ---- 3ds Max, AutoCAD, app Craft khi làm từ bong bóng chung (mcp/VGD_AI_Chat_Panel)
 
       # File đang mở bên đó, thay cho model của SketchUp
       Opened = Struct.new(:path, :changed) do
@@ -125,7 +125,9 @@ module VGD
 
       # Phần nối soi lệnh rồi trả vé, ở đây quyết định như với lệnh Ruby. Vé gồm viec: mã các loại việc (risk.rb); xoa, ghi_de: đường dẫn bot khai;
       # ro: trong lệnh không có đường dẫn nào khác những file đã khai; chi_tep: lệnh chỉ đụng file, không sửa gì khác; tep, chua_luu: file đang mở
-      def linked(app, ticket)
+      # near: thư mục người dùng đã chọn riêng cho app đó (app Craft), tạo file mới trong đó cũng như trong thư mục dự án
+      def linked(app, ticket, near = nil)
+        @near = near.to_s
         return Verdict.new(answer: :refuse, message: "Đang ở cấp Plan: chỉ xem #{Links::NAMES[app]}, chưa được sửa gì. Xem xong thì viết kế hoạch rồi dừng, chờ người dùng bấm.") if plan?
 
         @model = Opened.new(ticket['tep'].to_s, ticket['chua_luu'] == true)
@@ -281,7 +283,7 @@ module VGD
       end
 
       def inside?(file)
-        !@folder.empty? && real_path(file).start_with?("#{real_path(@folder)}/")
+        [@folder, @near.to_s].any? { |dir| !dir.empty? && real_path(file).start_with?("#{real_path(dir)}/") }
       end
 
       # Ổ đĩa, Windows, Program Files, thư mục người dùng, và chính thư mục dự án: không câu nhắn nào thay được cho lần bấm đồng ý
@@ -357,7 +359,7 @@ module VGD
       # Thư mục được hiểu khi người dùng chỉ ghi tên file: thư mục dự án và thư mục của model đang mở
       def homes
         model = model_path
-        [@folder, model.empty? ? '' : File.dirname(model.tr('\\', '/'))].reject(&:empty?).map { |d| real_path(d) }
+        [@folder, @near.to_s, model.empty? ? '' : File.dirname(model.tr('\\', '/'))].reject(&:empty?).map { |d| real_path(d) }
       end
 
       def noted(action, file)

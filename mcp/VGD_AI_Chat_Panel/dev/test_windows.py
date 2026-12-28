@@ -2,6 +2,7 @@
 
 Chỉ dùng trên máy test (GitHub Actions), vì có cài vào thư mục người dùng: python mcp/VGD_AI_Chat_Panel/dev/test_windows.py
 """
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 import zipfile
 
 assert os.environ.get('GITHUB_ACTIONS') == 'true', 'chỉ chạy trên GitHub Actions'
@@ -20,7 +22,21 @@ installed = Path(os.environ['LOCALAPPDATA']) / 'Programs/VGD_AI_Chat'
 csc = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 # Bản beta.29 đã gửi, để thử quay lại
 OLD = 'f461e3db00fdf8e18173fcf8e014304c11c8c42c'
+# App Craft thật, đúng bản người dùng đang có. Chỉ cài trên máy test, không kèm vào gói
+CRAFT = {'gridcraft': ('0.20.0', '1c257edf62fad88e4bf0a737e22a635230b9181cb4452725c0aeb69c4e7e388d'), 'pdfcraft': ('0.23.2', '3cef8bbf778e67c9f923d23ab8d63ca394c1fc2314bdb51a83d9248154b62512')}
 bad = []
+
+
+def install_craft(place):
+    """GridCraft vào chỗ mặc định, PdfCraft vào thư mục tự chọn, để thử cả hai cách tìm."""
+    for name, (version, wanted) in CRAFT.items():
+        file = place / f'{name}.msi'
+        with urllib.request.urlopen(f'https://github.com/storytold/{name}/releases/download/v{version}/{name}-{version}-windows-x64.msi', timeout=120) as answer:
+            file.write_bytes(answer.read())
+        assert hashlib.sha256(file.read_bytes()).hexdigest() == wanted, name
+        line = f'msiexec /i "{file}" /qn /norestart INSTALLDESKTOPSHORTCUT=0' + (f' INSTALLFOLDER="{Path(os.environ["SystemDrive"]) / "/Phần mềm" / "PdfCraft"}"' if name == 'pdfcraft' else '')
+        done = subprocess.run(line, timeout=300)
+        check(f'cài {name} thật', done.returncode in (0, 3010), done.returncode)
 
 
 def check(name, ok, detail=''):
@@ -157,6 +173,8 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
         time.sleep(3)
         return started
 
+    install_craft(place)
+    os.environ['VGD_TEST_CRAFT'] = 'co'
     window = acad()
     run('bong bóng với cả ba phần mềm', here / 'test_chung.py', installed, window.pid)
     window.kill()

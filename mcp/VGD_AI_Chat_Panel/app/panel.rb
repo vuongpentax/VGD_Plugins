@@ -186,6 +186,9 @@ module VGD
       def add_callbacks
         super
         @dialog.add_action_callback('quit_bubble') { |_| @on_quit&.call }
+        @dialog.add_action_callback('craft') { |_| push_craft }
+        @dialog.add_action_callback('craft_on') { |_, id, on| craft_on(id.to_s, on == true) }
+        @dialog.add_action_callback('craft_folder') { |_| craft_folder && push_craft }
         @dialog.add_action_callback('note_view') { |_, app, pid| note_view(app.to_s, pid.to_i) }
         @dialog.add_action_callback('note_spot') { |_, id, key, x, y| note_spot(id.to_s, key, x.to_f, y.to_f) }
       end
@@ -197,6 +200,7 @@ module VGD
           tools.on_change = ->(window, tool, can) { @work.undo.changed(window, tool, can) }
           tools.on_note = ->(line) { log_work('note', line) }
           tools.on_work = ->(window) { push_programs(window) }
+          tools.on_craft = ->(id) { push_craft(id) }
         end
       end
 
@@ -232,6 +236,37 @@ module VGD
         @links.order(window, 'vgd/cho', 'goc' => look, 'x' => x, 'y' => y) do |result|
           push('type' => 'note_spot', 'key' => key, 'cho' => result['cho'], 'tai' => result['tai']) if result['cho']
         end
+      end
+
+      # ---- app Craft: công tắc từng app và một thư mục chung (craft.rb)
+
+      # working: app bot đang làm
+      def push_craft(working = nil)
+        push(@links.craft_value.merge('type' => 'craft', 'working' => working))
+      end
+
+      # Bật lần đầu thì chọn thư mục luôn
+      def craft_on(id, on)
+        return unless @links.craft_value['list'].any? { |app| app['id'] == id }
+
+        on = false if on && Craft.wrong_folder(Craft.folder) && !craft_folder
+        @links.turn(id, on)
+        push_craft
+      end
+
+      # Trả về true khi đã có thư mục dùng được
+      def craft_folder
+        return UI.messagebox('Bot đang làm dở. Chờ xong rồi đổi thư mục.') && false if @turn
+
+        chosen = UI.select_directory(title: 'Chọn thư mục cho app Craft. Bot chỉ được dùng file trong thư mục này', directory: Craft.folder)
+        return false unless chosen
+
+        why = Craft.wrong_folder(chosen.tr('\\', '/'))
+        return UI.messagebox("Chưa đổi được: #{why}.") && false if why
+
+        Store.save_setting(Craft::FOLDER_SETTING, chosen.tr('\\', '/'))
+        @links.close_crafts
+        true
       end
 
       # ---- đoạn chat đang chung
@@ -318,6 +353,7 @@ module VGD
         super
         @programs = nil
         push_programs
+        push_craft
       end
 
       def place_line
@@ -326,7 +362,7 @@ module VGD
           "#{Links::NAMES[id]}: #{open.empty? ? 'chưa mở' : open.map { |window| opened(window) }.join(', ')}"
         end
         used = front
-        "Nhắn ở bong bóng chung. #{parts.join('; ')}. Người dùng vừa dùng: #{used ? "#{Links::NAMES[used.app]}, #{used.name}" : 'chưa rõ'}"
+        "Nhắn ở bong bóng chung. #{parts.join('; ')}. Người dùng vừa dùng: #{used ? "#{Links::NAMES[used.app]}, #{used.name}" : 'chưa rõ'}#{". #{@links.craft_line}" if @links.craft_line}"
       end
 
       def opened(window)
@@ -351,12 +387,14 @@ module VGD
         super
         @links.of('su').windows.each { |window| @links.order(window, 'vgd/xong', 'so' => @number) {} }
         push_programs
+        push_craft
       end
 
       # Ghi rõ đang làm ở phần mềm, file nào
       def activity(tool)
         name = tool.split(/__|\./).last.to_s
         return LOOKING[name] if LOOKING.key?(name)
+        return "#{Links::NAMES[$1]}: đang làm" if name =~ /\A(grid|pdf)_/
 
         id = name[LINKED_TOOL, 1] || (name.start_with?('su_') || @links.of('su').find(name) ? 'su' : nil)
         return super unless id && !PanelTools::OWN.include?(name)

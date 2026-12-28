@@ -7,8 +7,8 @@ module VGD
       OWN = %w[note_done user_image user_file read_more guide suggest_rule suggest_experience read_experience read_skill windows].freeze
 
       # turn_info: thông tin lượt gửi cho SketchUp (desk.rb). front: cửa sổ người dùng vừa dùng
-      # on_change: vừa sửa xong một lần, nhận cửa sổ, tên công cụ, có lùi được không. on_note: lời cần ghi vào đoạn chat. on_work: sắp làm ở cửa sổ này
-      attr_writer :turn_info, :front, :on_change, :on_note, :on_work
+      # on_craft: app Craft bắt đầu hoặc thôi làm. on_change: vừa sửa xong một lần, nhận cửa sổ, tên công cụ, có lùi được không. on_note: lời cần ghi vào đoạn chat. on_work: sắp làm ở cửa sổ này
+      attr_writer :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
 
       def tools
         @own ||= super.select { |tool| OWN.include?(tool['name']) || tool['name'] == 'approve' } +
@@ -30,6 +30,7 @@ module VGD
       def run_tool(name, args, &done)
         link, tool = @links.find(name) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
+        return in_craft(link, name, args, &done) if link.is_a?(Craft::App)
 
         window = link.target
         return done.call(text(@links.unclear(link), true)) unless window
@@ -87,6 +88,79 @@ module VGD
           @on_change&.call(window, tool['name'], result.dig('_meta', 'hoan_tac') == true) unless result['isError']
           done.call(result)
         end
+      end
+
+      # ---- app Craft: tự nó không hỏi chi hết, nên ở đây xét đường dẫn (craft.rb) rồi xét quyền như với AutoCAD
+
+      def in_craft(link, name, args, &done)
+        job = link.job(name, args)
+        return craft_allowed(link, job, &done) unless job.own
+
+        # Lưu vào chính file đang mở: hỏi app đó là file nào, để hỏi người dùng đúng tên
+        tool, about, path = job.own
+        @links.call(link, { 'name' => tool }, about, {}) do |result|
+          guarded(done) do |reply|
+            next reply.call(result) if result['isError']
+
+            file = path.call(JSON.parse(result['content'].to_a.map { |part| part['text'] }.compact.first.to_s)).to_s
+            raise Craft::No, 'Chưa làm gì. File này chưa lưu lần nào, cần đặt tên (duong_dan).' if file.empty?
+
+            job.writes = [Craft.writing(file)]
+            craft_allowed(link, job, &reply)
+          end
+        end
+      rescue Craft::No => e
+        done.call(text(e.message, true))
+      end
+
+      def craft_allowed(link, job, &done)
+        return craft_run(link, job, &done) unless job.edit
+
+        files = job.writes.to_a + (job.folder ? [File.join(job.folder, '(các file mới)')] : [])
+        gate = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: ''))
+        verdict = gate.linked(link.id, { 'viec' => [files.any? ? 'ghi' : 've'], 'ghi_de' => files, 'ro' => true, 'chi_tep' => files.any? }, Craft.folder)
+        run = -> { craft_run(link, job, &done) }
+        case verdict.answer
+        when :refuse then done.call(text(verdict.message, true))
+        when :run then run.call
+        else @ask.call(verdict.kinds, verdict.files.map { |f| described(f) }, craft_detail(job), { 'app' => link.label, 'file' => job.writes.to_a.map { |f| File.basename(f) }.join(', ') }) { |allowed| allowed ? run.call : done.call(text(REFUSED, true)) }
+        end
+      end
+
+      def craft_detail(job)
+        job.args.empty? ? job.name : "#{job.name} #{JSON.generate(job.args)}"[0, 2000]
+      end
+
+      def craft_run(link, job, &done)
+        fresh = job.writes.to_a.reject { |file| File.exist?(file) }
+        kept = (job.writes.to_a - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file)] }
+        fresh.each { |file| FileUtils.mkdir_p(File.dirname(file)) }
+        @on_craft&.call(link.id)
+        @links.call(link, { 'name' => job.name }, job.args, {}) do |result|
+          @on_craft&.call(nil)
+          unless result['isError']
+            fresh.each { |file| @gate&.made(file) if File.exist?(file) }
+            kept.each { |file, copy| @on_note&.call("Đã lưu đè #{file}. Bản cũ cất ở #{copy}") }
+          end
+          guarded(done) { |reply| reply.call(craft_result(result, job.shape)) }
+        end
+      rescue SystemCallError => e
+        done.call(text("Chưa làm gì. Không cất được bản cũ hoặc không tạo được thư mục: #{e.message}", true))
+      end
+
+      # App trả JSON thụt dòng, viết gọn lại cho đỡ token. Dài thì cắt trang như kết quả của SketchUp
+      def craft_result(result, shape)
+        parts = result['content'].to_a
+        words = parts.map { |part| part['text'] if part['type'] == 'text' }.compact.join("\n")
+        return result.merge('content' => parts) if parts.any? { |part| part['type'] == 'image' }
+
+        begin
+          found = JSON.parse(words)
+          words = JSON.generate(shape ? shape.call(found) : found)
+        rescue JSON::ParserError
+          nil
+        end
+        paged(words, result['isError'] == true)
       end
 
       # ---- SketchUp: bên đó xét quyền bằng đúng luật của khung chat riêng, cần phép thì gửi câu hỏi về đây

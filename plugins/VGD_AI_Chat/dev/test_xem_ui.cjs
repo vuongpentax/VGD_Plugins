@@ -247,9 +247,47 @@ async function tiles(browser) {
   await page.close();
 }
 
+// App Craft: có trên máy mới có nút, tắt sẵn, bật từng app
+async function crafts(browser) {
+  const page = await openPage(browser, { viewport: { width: 428, height: 714 }, deviceScaleFactor: 2 });
+  await page.receive({ type: 'state', tab: 't1', app: 'chung', file: null, folder: 'D:/', log: [], old: [], running: false });
+  const programs = () => page.receive({ type: 'programs', folder: 'D:/', list: [['su', 'SketchUp', 'dung', 'Tủ bếp.skp'], ['max', '3ds Max', 'mo', 'Phòng khách.max'], ['cad', 'AutoCAD', 'dong', null]].map(([id, name, state, file]) => ({ id, name, state, file, path: file || '', count: file ? 1 : 0, unsaved: [] })) });
+  const send = (folder, grid, pdf, working = null) => page.receive({ type: 'craft', folder, working, list: [['grid', 'GridCraft', grid], ['pdf', 'PdfCraft', pdf]].filter(one => one[2]).map(([id, name, [on, problem]]) => ({ id, name, on, problem })) });
+  await programs();
+  await send('', null, null);
+  check('không có app Craft thì vẫn ba ô như cũ', (await page.locator('#programs > button').count()) === 3);
+  await page.click('#drawer-open'); await page.click('#craft-item');
+  check('mục Kết nối nói cách cài khi chưa có app', (await page.textContent('#craft-about')).includes('Cài bằng ArtCraft Launcher') && !(await page.isVisible('#craft-pick')));
+  await send('', [false, 'chưa chọn thư mục, bấm Chọn thư mục'], [false, 'chưa chọn thư mục, bấm Chọn thư mục']);
+  check('có app thì có thêm một nút, ba ô giữ nguyên', (await page.locator('#programs > button').count()) === 4 && (await page.textContent('#craft-open')) === 'Craft', await page.textContent('#programs'));
+  check('tắt sẵn, mỗi app một công tắc', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#craft-list input')].map(i => i.checked))) === '[false,false]');
+  await page.waitForTimeout(400);
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('#programs > button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), r.right <= innerWidth, b.scrollWidth <= b.clientWidth + 1]; }));
+  check('bốn nút nằm gọn một hàng', sizes.every(s => s[1] && s[2]) && sizes[3][0] < sizes[0][0], sizes);
+  await page.click('#craft-list label >> nth=0');
+  check('gạt công tắc nào thì bật app đó', JSON.stringify(await page.last('craft_on')) === '["craft_on","grid",true]');
+  await send('D:/Hồ sơ/Condo Yen', [true, null], [false, null]);
+  check('bật rồi thì nút ghi số app, và nói nhắn bot làm gì', (await page.textContent('#craft-open')) === 'Craft 1' && (await page.textContent('#craft-list')).includes('Dùng được. Nhắn bot làm bảng tính') && (await page.textContent('#craft-folder')) === 'Thư mục: D:/Hồ sơ/Condo Yen');
+  if (process.env.VGD_SHOTS) { fs.mkdirSync(process.env.VGD_SHOTS, { recursive: true }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'craft.png') }); }
+  await page.click('#craft-pick');
+  check('đổi được thư mục', (await page.last('craft_folder'))[0] === 'craft_folder');
+  await send('D:/Hồ sơ/Condo Yen', [true, null], [true, 'thư mục không còn, bấm Chọn thư mục'], 'grid');
+  check('app chưa dùng được thì không tính, bot đang làm thì nút sáng', (await page.textContent('#craft-open')) === 'Craft 1' && (await page.getAttribute('#craft-open', 'class')) === 'work' && (await page.textContent('#craft-list')).includes('Chưa dùng được: thư mục không còn'));
+  await programs();
+  check('vẽ lại ba ô thì nút Craft vẫn còn, đứng cuối', (await page.getAttribute('#programs > button:last-child', 'id')) === 'craft-open');
+  await page.click('#craft-open');
+  check('bấm nút lần nữa thì đóng mục', !(await page.isVisible('#craft')));
+  await page.click('#craft-open'); await page.click('#drawer-open'); await page.click('#rules-open');
+  check('mở mục khác thì mục này đóng', !(await page.isVisible('#craft')) && await page.isVisible('#rules'));
+  await page.receive({ type: 'question', id: 9, title: 'Cho phép sửa bảng tính trong GridCraft?', place: { app: 'GridCraft', file: '' }, files: [], detail: 'write_range', permanent: false, again: true });
+  check('câu hỏi không kèm file thì chỉ ghi tên app', (await page.textContent('.question .where')) === 'Trong GridCraft');
+  check('không lỗi JavaScript ở mục Craft', !page.problems.length, page.problems);
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
-  await Promise.all([cuts(browser), viewer(browser), tiles(browser)]);
+  await Promise.all([cuts(browser), viewer(browser), tiles(browser), crafts(browser)]);
   await browser.close();
   console.log(failures.length ? `CÓ ${failures.length} LỖI` : 'TẤT CẢ ĐẠT');
   process.exit(failures.length ? 1 : 0);
