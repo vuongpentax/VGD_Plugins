@@ -32,7 +32,7 @@ module VGD
         [true, false].flat_map do |on|
           Dir.children(folder(on)).map do |name|
             info = read_info(File.join(folder(on), name))
-            info && { 'name' => name, 'description' => info['description'].to_s, 'on' => on }
+            info && { 'name' => name, 'title' => info['title'].to_s, 'description' => info['description'].to_s, 'on' => on }
           end
         end.compact.sort_by { |s| s['name'] }
       end
@@ -74,6 +74,34 @@ module VGD
         FileUtils.mv(File.join(folder(!on), name), File.join(folder(on), name))
       end
 
+      # Chữ trong SKILL.md để người dùng xem lại, cả khi đang tắt. nil là không còn
+      def self.words(name)
+        dir = place(name) or return
+
+        File.read(File.join(dir, 'SKILL.md'), encoding: 'BOM|UTF-8').scrub.sub(/\A---\r?\n.*?\r?\n---\r?\n?/m, '').strip
+      rescue SystemCallError
+        nil
+      end
+
+      def self.delete(name)
+        dir = place(name)
+        FileUtils.rm_rf(dir) if dir
+      end
+
+      # Kỹ năng viết thành một file .md (teach.rb). Phần khai báo chỉ giữ tên và mô tả, nên file không tự xin thêm quyền được
+      def self.write(name, title, about, body)
+        about = Teach.line(about)[0, Teach::ABOUT]
+        raise 'Ghi thêm dùng khi nào, để bot biết lúc nào cần tới kỹ năng này.' if about.empty?
+
+        temp = File.join(Store.run_dir, "skill_#{SecureRandom.hex(6)}")
+        FileUtils.mkdir_p(temp)
+        head = YAML.dump('name' => name, 'title' => Teach.line(title), 'description' => about)
+        File.binwrite(File.join(temp, 'SKILL.md'), "#{head}---\n#{body}\n")
+        install(name: name, folder: temp)
+      ensure
+        FileUtils.rm_rf(temp) if temp
+      end
+
       # Mở gói .skill ra thư mục tạm, trả về thông tin để hỏi người dùng trước khi thêm
       def self.open_package(file)
         temp = File.join(Store.run_dir, "skill_#{SecureRandom.hex(6)}")
@@ -94,6 +122,12 @@ module VGD
 
         [true, false].each { |on| FileUtils.rm_rf(File.join(folder(on), name)) }
         FileUtils.cp_r(package[:folder], File.join(folder(true), name))
+      end
+
+      # Thư mục của kỹ năng đang có, chỉ nhận đúng tên trong danh sách
+      def self.place(name)
+        skill = list.find { |s| s['name'] == name }
+        skill && File.join(folder(skill['on']), name)
       end
 
       def self.unpack(file, target)
@@ -121,10 +155,10 @@ module VGD
         files = Dir.glob(File.join(folder, '**', '*')).select { |f| File.file?(f) }
         files.any? { |f| !PLAIN_FILES.include?(File.extname(f).downcase) } ||
           info.key?('allowed-tools') || info.key?('hooks') ||
-          File.read(File.join(folder, 'SKILL.md'), encoding: 'UTF-8').include?('!`')
+          files.any? { |f| File.extname(f).casecmp?('.md') && File.read(f, encoding: 'UTF-8').scrub =~ /!`|(?:`{3,}|~{3,})[ \t]*!/ }
       end
 
-      private_class_method :unpack, :read_info, :runs_code?
+      private_class_method :place, :unpack, :read_info, :runs_code?
     end
   end
 end

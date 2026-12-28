@@ -3,7 +3,7 @@
 
 ## Vật liệu và vân
 1. Dùng vật liệu có sẵn trong file trước. Gán cho cả group hoặc component, trừ khi cần xoay vân từng mặt.
-2. Xem ảnh vật liệu để biết vân chạy ngang hay dọc trên ảnh. Mặc định vân chạy theo cạnh dài của tấm.
+2. Xem ảnh vật liệu để biết vân chạy ngang hay dọc trên ảnh. Người dùng không nói thì cho vân chạy theo cạnh dài của tấm và nói ra.
 3. Các tấm cùng một dải, cùng một bộ thì cùng một hướng vân.
 4. Sửa hoặc dựng lại hình xong thì căn lại vân ngay, làm đủ cho các bản sao.
 5. Xoay vân trên một mặt: `face.position_material(material, [điểm, uv, điểm, uv, ...], true)`, rồi đo lại bằng `face.get_UVHelper`.
@@ -20,6 +20,5 @@
 1. Tag gán cho group, component; mặt và cạnh để ở Untagged.
 2. Tag mới tạo sẽ hiện ở mọi scene cũ. Đặt rõ cho từng scene: `page.set_visibility(layer, true/false)`, rồi chuyển qua từng scene, đọc `layer.visible?` để kiểm. Xong thì trả về scene người dùng đang xem.
 3. Các scene cùng góc nhìn thì dùng chung một camera, để hình không giật.
-4. Chi tiết bị tấm khác che: đặt một bản sao trên tag riêng ở chỗ trống rồi chụp ở đó.
-5. Cả bộ mặt bằng, trần, mặt đứng, phối cảnh: gọi make_scenes. Muốn ẩn trần, đồ rời ở mặt bằng thì tắt tag trước rồi tạo, xong bật lại.
-6. Không đổi scene, kiểu hiển thị người dùng đã tự chỉnh nếu chưa được nhờ.
+4. Cả bộ mặt bằng, trần, mặt đứng, phối cảnh: gọi make_scenes. Muốn ẩn trần, đồ rời ở mặt bằng thì tắt tag trước rồi tạo, xong bật lại.
+5. Không đổi scene, kiểu hiển thị người dùng đã tự chỉnh nếu chưa được nhờ.

@@ -26,7 +26,7 @@ module VGD
         $stdout.sync = true
         WinWindow.sharp! if WINDOWS
         Shared.app = 'chung'
-        Standards.guide_file = File.join(HERE, 'chung.md')
+        Guides.file = File.join(HERE, 'chung.md')
         @page = Page.new(File.join(CHAT, 'ui'))
         UI::HtmlDialog.page = @page
         UI::HtmlDialog.on_front = -> { say('HIEN') }
@@ -42,7 +42,6 @@ module VGD
         ensure
           @over = true
         end
-        UI.start_timer(5, false) { StandardsSync.check }
         @panel.show
         say("TRANG #{JSON.generate(@page.address)}")
         until @over

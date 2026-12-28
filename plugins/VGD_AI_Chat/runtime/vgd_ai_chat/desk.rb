@@ -94,7 +94,7 @@ module VGD
       # ---- bong bóng gọi vào (DeskServer)
 
       def tools
-        @list ||= new_tools.list.reject { |tool| Outside::PANEL_ONLY.include?(tool['name']) || tool['name'] == 'guide' }
+        @list ||= new_tools.list.reject { |tool| Outside::PANEL_ONLY.include?(tool['name']) || %w[guide read_experience].include?(tool['name']) }
       end
 
       # meta: phần _meta bong bóng gửi kèm, có "luot" là lượt chat đang chạy

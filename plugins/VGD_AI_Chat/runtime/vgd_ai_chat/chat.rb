@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module AiChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Desk, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Experience, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -17,7 +17,7 @@ module VGD
       LOOK = 1
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'undo_last' => 'Đang hoàn tác phần vừa làm', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
-        'user_image' => 'Đang xem ảnh', 'note_done' => 'Đang đánh dấu ghi chú', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
+        'user_image' => 'Đang xem ảnh', 'note_done' => 'Đang đánh dấu ghi chú', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'suggest_experience' => 'Đang ghi đề xuất kinh nghiệm', 'read_experience' => 'Đang xem kinh nghiệm', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -54,7 +54,6 @@ module VGD
         @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
         @models = Models.new { models_changed }
-        StandardsSync.on_change = -> { push_standards }
         Outside.current.on_change = -> { push_outside }
         @links = new_links
         @links.on_change = -> { push_links }
@@ -177,9 +176,7 @@ module VGD
         @models.shutdown
         @links.on_change = nil
         @links.shutdown
-        StandardsSync.on_change = nil
         Outside.current.on_change = nil
-        StandardsSync.stop
         stop_watching
         stop_looking
         Shared.release
@@ -239,14 +236,22 @@ module VGD
         @dialog.add_action_callback('pick_model') { |_, choice| pick_model(choice.to_s) }
         @dialog.add_action_callback('skills') { |_| push_skills }
         @dialog.add_action_callback('add_skill') { |_| add_skill }
+        @dialog.add_action_callback('skill_text') { |_, name| push('type' => 'skill_text', 'name' => name.to_s, 'text' => Skills.words(name.to_s).to_s) }
+        @dialog.add_action_callback('skill_delete') { |_, name| delete_skill(name.to_s) }
         @dialog.add_action_callback('toggle_skill') { |_, name, on| toggle_skill(name.to_s, on == true) }
         @dialog.add_action_callback('rule_add') { |_, text| change_rules { Rules.add(text.to_s) } }
         @dialog.add_action_callback('rule_edit') { |_, id, text| change_rules { Rules.edit(id.to_s, text.to_s) } }
         @dialog.add_action_callback('rule_delete') { |_, id| change_rules { Rules.delete(id.to_s) } }
         @dialog.add_action_callback('rules') { |_| push_rules }
-        @dialog.add_action_callback('standards') { |_| push_standards }
-        @dialog.add_action_callback('standards_check') { |_| StandardsSync.check }
-        @dialog.add_action_callback('standards_seen') { |_| StandardsSync.seen }
+        @dialog.add_action_callback('notes') { |_| push_notes }
+        @dialog.add_action_callback('exp_add') { |_, text, topic| change_notes { Experience.add(text.to_s, topic) } }
+        @dialog.add_action_callback('exp_edit') { |_, id, text, topic| change_notes { Experience.edit(id.to_s, text.to_s, topic) } }
+        @dialog.add_action_callback('exp_delete') { |_, id| change_notes { Experience.delete(id.to_s) } }
+        @dialog.add_action_callback('exp_offers') { |_, on| change_notes { Store.save_setting(Experience::SETTING, on == true) } }
+        @dialog.add_action_callback('offer_take') { |_, id, text, topic| change_notes { Experience.take(id.to_s, text.to_s, topic) } }
+        @dialog.add_action_callback('offer_skip') { |_, id| change_notes { Experience.skip(id.to_s) } }
+        @dialog.add_action_callback('teach') { |_, kind, files| teach(kind.to_s, files.to_a) }
+        @dialog.add_action_callback('teach_add') { |_, kind, picks| teach_add(kind.to_s, picks.to_a) }
         @dialog.add_action_callback('tray') { |_, side| @dock.side = side.to_s }
         @dialog.add_action_callback('fold') { |_, folded, ratio| @dock.fold(folded == true, ratio) }
         @dialog.add_action_callback('grab') { |_, ratio| @dock.grab(ratio) }
@@ -499,7 +504,7 @@ module VGD
         push_usage
         push_limits
         push_rules
-        push_standards
+        push_notes
         push_outside
         push_links
         push_tray
@@ -752,6 +757,7 @@ module VGD
           push_rules
           log_work('note', "#{said}. Xem lại trong mục Quy tắc.")
         end
+        @tools.on_offer = -> { push_notes }
         @tools.draw_page = ->(tep, page, width, area, &done) { draw_page(tep, page, width, area, &done) }
         @tools.links = @links
         @tools.on_plan = ->(plan) { log_work('assistant', plan) unless plan.strip.empty? }
@@ -770,7 +776,7 @@ module VGD
         push_usage
         session = @work.data['sessions'][@engine.id]
         rules, @rules_sent = Rules.for_turn(session && @work.data['rules'].to_h[@engine.id], @engine.own_skills? ? [] : Skills.on)
-        fresh = guide_part(session) + standards_part(session)
+        fresh = guide_part(session) + old_standards_part(session)
         begin_links(session)
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
@@ -794,17 +800,19 @@ module VGD
         return '' if session.nil? || known.include?(Shared.app)
 
         @guided = true
-        "<huong_dan>\nTừ tin này, người dùng nhắn trong #{Shared.name}. Hướng dẫn cho khung chat ở đây:\n#{Standards.prompt}\n</huong_dan>\n\n"
+        "<huong_dan>\nTừ tin này, người dùng nhắn trong #{Shared.name}. Hướng dẫn cho khung chat ở đây:\n#{Guides.prompt}\n</huong_dan>\n\n"
       end
 
-      # Quy chuẩn chung vừa đổi giữa cuộc trò chuyện mà hãng chỉ nhận hướng dẫn ở tin đầu thì gửi kèm phần mới
-      def standards_part(session)
-        return '' if @engine.guide_every_turn?
+      # Tới beta.31 khung chat gửi cho mọi người một bộ quy chuẩn dựng hình chung. Cuộc trò chuyện đang dở đã nhận bộ đó thì báo hãng thôi theo, một lần
+      def old_standards_part(session)
+        told = @work.data['quy_chuan'].to_h
+        @old_standards = told[@engine.id]
+        return '' unless @old_standards
 
-        sent = @work.data['quy_chuan'].to_h
-        part, now = Standards.for_turn(session && sent[@engine.id].to_s)
-        @work.data['quy_chuan'] = sent.merge(@engine.id => now)
-        part
+        @work.data['quy_chuan'] = told.reject { |id, _| id == @engine.id }
+        return '' if session.nil? || @engine.guide_every_turn?
+
+        "<quy_chuan>\nKhung chat không còn bộ quy chuẩn chung VGD. Đừng theo phần quy chuẩn gửi trước đó nữa, chỉ theo tin nhắn, quy tắc, kinh nghiệm, kỹ năng của người dùng.\n</quy_chuan>\n\n"
       end
 
       # Cuộc trò chuyện mới với hãng thì bên 3ds Max, AutoCAD cũng tính là phiên mới, để gửi lại hướng dẫn
@@ -1320,20 +1328,13 @@ module VGD
       def doubt_rules
         told = @work.data['huong_dan'].to_h
         @work.data['huong_dan'] = told.merge(@engine.id => told[@engine.id] - [Shared.app]) if @guided
-        @work.data['quy_chuan'] = @work.data['quy_chuan'].to_h.reject { |id, _| id == @engine.id }
+        @work.data['quy_chuan'] = @work.data['quy_chuan'].to_h.merge(@engine.id => @old_standards) if @old_standards
         keep_rules(Rules.unsure(@work.data['rules'].to_h[@engine.id], @rules_sent))
       end
 
       # size: số ký tự gửi kèm khi có quy tắc, để người dùng biết nặng nhẹ
       def push_rules(error = nil)
-        push('type' => 'rules', 'list' => Rules.list, 'size' => Rules.block.size, 'error' => error)
-      end
-
-      def push_standards
-        set = Standards.current
-        news = StandardsSync.news
-        push('type' => 'standards', 'busy' => StandardsSync.busy?, 'error' => StandardsSync.error,
-             'own' => set.commit.nil?, 'version' => set.version, 'at' => set.at, 'topics' => set.topics.map { |t| [t.title, t.about] }, 'news' => news && [news.version, news.changes])
+        push('type' => 'rules', 'list' => Rules.list, 'size' => Rules.own_block.size, 'error' => error)
       end
 
       def change_rules
@@ -1343,6 +1344,76 @@ module VGD
         push_rules(e.message)
       rescue SystemCallError => e
         push_rules("Chưa lưu được: #{e.message}")
+      end
+
+      # ---- kinh nghiệm (experience.rb)
+
+      def push_notes(error = nil)
+        push('type' => 'notes', 'list' => Experience.list.reverse, 'offers' => Experience.offers, 'size' => Experience.block.size, 'all' => Experience.all_sent?,
+             'offering' => Experience.offering?, 'error' => error)
+      end
+
+      def change_notes
+        yield
+        push_notes
+      rescue Experience::BadNote => e
+        push_notes(e.message)
+      rescue SystemCallError => e
+        push_notes("Chưa lưu được: #{e.message}")
+      end
+
+      # ---- dạy bot bằng file .md (teach.rb): đọc, cho người dùng xem từng mục, họ bấm Thêm mới lưu
+
+      # files: [[tên file, chữ trong file], ...]
+      def teach(kind, files)
+        @taught = []
+        errors = files.size > Teach::MAX_FILES ? ["Mỗi lần tối đa #{Teach::MAX_FILES} file, chỉ đọc #{Teach::MAX_FILES} file đầu."] : []
+        files.first(Teach::MAX_FILES).each do |name, words|
+          found = kind == 'skills' ? [Teach.skill(name, words)] : Teach.items(words)
+          errors << "#{name}: không thấy ý nào. Mỗi ý viết một dòng, đầu dòng có dấu gạch." if found.empty?
+          @taught.concat(found)
+        rescue Teach::BadFile => e
+          errors << "#{name}: #{e.message}"
+        end
+        push('type' => 'taught', 'kind' => kind, 'items' => taught_items(kind), 'errors' => errors)
+      end
+
+      # Mỗi mục kèm lý do không nhận được (no), hoặc điều cần biết trước khi thêm (note)
+      def taught_items(kind)
+        case kind
+        when 'rules' then @taught.zip(Rules.plan(@taught.map { |i| i['text'] })).map { |item, no| item.slice('text').merge('no' => no) }
+        when 'notes' then @taught.zip(Experience.plan(@taught)).map { |item, no| item.slice('text', 'topic').merge('no' => no) }
+        else
+          have = Skills.list.map { |s| s['name'] }
+          @taught.each_with_index.map do |skill, i|
+            twice = @taught.first(i).any? { |s| s['name'] == skill['name'] }
+            skill.slice('name', 'title', 'about').merge('no' => ('Trùng tên với file phía trên.' if twice), 'note' => ('Đã có kỹ năng trùng tên, bản cũ sẽ bị thay.' if have.include?(skill['name'])))
+          end
+        end
+      end
+
+      # picks: [[số thứ tự, mô tả người dùng ghi thêm], ...]
+      def teach_add(kind, picks)
+        chosen = picks.map { |index, about| [@taught.to_a[index.to_i], about.to_s] }.select(&:first)
+        results = case kind
+                  when 'rules' then Rules.add_all(chosen.map { |item, _| item['text'] })
+                  when 'notes' then Experience.add_all(chosen.map(&:first))
+                  else chosen.map { |skill, about| add_taught_skill(skill, about) }
+                  end
+        @taught = []
+        push('type' => 'taught_done', 'kind' => kind, 'count' => results.count(nil), 'errors' => results.compact.uniq)
+        push_rules
+        push_notes
+        push_skills
+      rescue SystemCallError => e
+        push('type' => 'taught_done', 'kind' => kind, 'count' => 0, 'errors' => ["Chưa lưu được: #{e.message}"])
+      end
+
+      def add_taught_skill(skill, about)
+        Skills.write(skill['name'], skill['title'], about.strip.empty? ? skill['about'] : about, skill['body'])
+        nil
+      rescue RuntimeError, SystemCallError => e
+        "#{skill['title']}: #{e.message}"
       end
 
       # ---- 3ds Max, AutoCAD (links.rb)
@@ -1384,6 +1455,14 @@ module VGD
         lines << 'Skill này có kèm lệnh hoặc script chạy trên máy. Chỉ thêm nếu tin người gửi.' if package[:runs_code]
         lines << 'Đã có skill trùng tên, bản cũ sẽ bị thay.' if Skills.list.any? { |s| s['name'] == package[:name] }
         UI.messagebox(lines.join("\n\n"), MB_OKCANCEL) == IDOK
+      end
+
+      def delete_skill(name)
+        Skills.delete(name)
+      rescue SystemCallError
+        UI.messagebox('Skill đang được dùng. Đợi Claude trả lời xong rồi thử lại.')
+      ensure
+        push_skills
       end
 
       def toggle_skill(name, on)

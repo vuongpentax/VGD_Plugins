@@ -2,6 +2,15 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Mỗi người tự dạy bot theo cách làm của mình (beta.32):
+
+- Quy tắc, kinh nghiệm, kỹ năng đều thêm được bằng file `.md`: bấm Thêm từ file .md hoặc kéo file thả vào mục, chọn nhiều file một lần được. Khung chat hiện từng mục để xem, bỏ tick mục không lấy, bấm Thêm mới lưu.
+- Mục Kinh nghiệm mới: ghi dần điều rút ra khi làm, theo từng việc. Bot cũng đề xuất sau khi được chỉ chỗ sai; đề xuất nằm trên ô nhắn, bấm Lưu mới ghi, không chặn việc đang làm. Sửa, xoá, tắt phần đề xuất được. Claude, Gemini, ChatGPT dùng chung.
+- Kỹ năng: một file `.md` là một kỹ năng, xem lại chữ bên trong và xoá được. Gói `.skill` vẫn thêm như trước.
+- Bỏ bộ quy chuẩn dựng hình dùng chung và phần tự tải từ GitHub. Bản cài chỉ còn hướng dẫn dùng công cụ, không có cỡ ván, cách đặt tên của riêng ai. Bản đã tải trên máy không dùng nữa.
+- Quy tắc, kinh nghiệm, kỹ năng không đổi được cấp độ quyền, không được tính là lời cho phép xoá hay lưu đè. File `.md` không tự chạy lệnh hay tự xin quyền được.
+- Quy tắc, kỹ năng đã lưu giữ nguyên khi cài đè. Có tệp mã mới, nên phải mở lại SketchUp sau khi cài.
+
 Ghi chú đánh số ngay trên hình (beta.31):
 
 - Nút Ghi chú ở ô nhắn của bong bóng: chụp khung nhìn đang mở của SketchUp, 3ds Max hay AutoCAD, bấm vào chỗ cần sửa là có số 1, 2, 3, gõ cần sửa chi bên cạnh. Cùng một cách làm ở cả ba phần mềm.
@@ -11,7 +20,7 @@ Ghi chú đánh số ngay trên hình (beta.31):
 - Gửi một lần cho mọi ghi chú. Bot làm lần lượt, xong số nào đánh dấu số đó kèm một câu đã làm chi; số chưa rõ thì hỏi lại. Bấm vào từng dòng để xem lại đúng chỗ trên hình, tự đánh dấu cũng được.
 - Chữ trong ghi chú không được tính là cho phép xoá hay lưu đè, bot vẫn hỏi như thường. Comment ghim trên model SketchUp giữ như cũ, comment của người khác vẫn phải hỏi trước.
 - AutoCAD đang chạy dở một lệnh thì chưa chụp được. Cửa sổ có nhiều khung nhìn chia đôi thì có lúc chỉ ghi được lên hình, không ra tên đối tượng.
-- Màn hình thấp: lời báo quy chuẩn mới gọn còn hai dòng, không đẩy hàng quyền và model ra ngoài khung.
+- Màn hình thấp: lời báo dài gọn còn hai dòng, không đẩy hàng quyền và model ra ngoài khung.
 
 Xem lại ảnh và tệp, mở chat từ màn hình Windows, ba ô mở phần mềm (beta.30):
 
@@ -126,7 +135,7 @@ Claude bên ngoài kết nối vào SketchUp (beta.17):
 - Khung chat dùng như cũ. Bot trong khung chat không đọc được tệp cài đặt, vì trong đó có khoá kết nối.
 - Bản này có file mới: cài xong phải đóng và mở lại SketchUp.
 
-Quy chuẩn từ repo chung (beta.15, beta.16):
+Quy chuẩn từ repo chung (beta.15, beta.16; đã bỏ ở beta.32):
 - Mục Quy chuẩn trong ngăn bên trái: bot theo bộ quy chuẩn trong repo công khai VGD_Claude_Chat_Skills, mọi máy dùng chung, không cần khoá hay tài khoản. Sửa ở repo, mở lại SketchUp là bot theo bản mới, có báo vừa đổi cái chi. Muốn lấy ngay thì bấm Kiểm tra bản mới.
 - Cả ba hãng theo cùng một bộ; đổi giữa đoạn chat thì tin sau theo ngay.
 - Mất mạng thì dùng bản đã tải; bản mới bị lỗi thì giữ bản cũ và nói lý do; chưa tải lần nào thì dùng bản kèm plugin như trước.

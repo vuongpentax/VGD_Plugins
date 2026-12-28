@@ -1,7 +1,7 @@
 # encoding: UTF-8
 require 'json'
 
-# Thay cho phần của SketchUp mà mã khung chat gọi tới: timer, hộp thoại, hộp hỏi của Windows, tải tệp từ mạng.
+# Thay cho phần của SketchUp mà mã khung chat gọi tới: timer, hộp thoại, hộp hỏi của Windows.
 # Chỉ có những hàm khung chat dùng. Khung chat không biết là mình đang chạy ngoài SketchUp.
 
 MB_OKCANCEL = 1
@@ -19,50 +19,6 @@ module Sketchup
     end
 
     def status_text=(_text); end
-  end
-
-  # Tải bằng curl.exe có sẵn trong Windows 10, 11. Chỉ dùng để xem bản quy chuẩn mới (standards_sync.rb)
-  module Http
-    GET = 'GET'
-    Response = Struct.new(:status_code, :body)
-
-    class Request
-      attr_writer :headers
-
-      def initialize(url, _method = GET)
-        @url = url
-        @headers = {}
-      end
-
-      def start(&done)
-        raise ArgumentError, 'Địa chỉ lạ' unless @url =~ %r{\Ahttps://[\w.\-]+/[^\s"%]*\z}
-
-        @file = File.join(VGD::AiChat::Store.run_dir, "tai_#{object_id}")
-        head = @headers.map { |name, value| %(-H "#{name}: #{value}") }.join(' ')
-        out = @file.tr('/', '\\')
-        # Mã trả lời ghi ra tệp riêng, nội dung một tệp
-        @process = VGD::AiChat::WinProcess.new(%(cmd.exe /d /s /c "curl.exe -sSL --max-time 60 --max-filesize 20000000 #{head} -o "#{out}" -w "%{http_code}" "#{@url}" > "#{out}.ma" 2> nul"), VGD::AiChat::Store.run_dir)
-        @timer = UI.start_timer(0.2, true) { check(&done) }
-        true
-      end
-
-      def cancel
-        UI.stop_timer(@timer) if @timer
-        @timer = nil
-        @process&.stop
-      end
-
-      private
-
-      def check
-        return if @process.running?
-
-        UI.stop_timer(@timer)
-        @timer = nil
-        status = File.file?("#{@file}.ma") ? File.read("#{@file}.ma").to_i : 0
-        yield(self, Response.new(status, File.file?(@file) ? File.binread(@file) : ''))
-      end
-    end
   end
 end
 

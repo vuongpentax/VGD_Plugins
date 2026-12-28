@@ -36,8 +36,8 @@ module VGD
       LEVEL = 'default'
 
       # Mấy công cụ này gắn với khung chat: tệp gửi kèm, kỹ năng, quy tắc, và lời hỏi phép của Claude Code trong khung chat
-      PANEL_ONLY = %w[note_done user_image user_file suggest_rule read_skill approve].freeze
-      LOOKING = %w[model_info layout_info measure takeoff checkup screenshot read_pins guide read_more windows].freeze
+      PANEL_ONLY = %w[note_done user_image user_file suggest_rule suggest_experience read_skill approve].freeze
+      LOOKING = %w[model_info layout_info measure takeoff checkup screenshot read_pins guide read_experience read_more windows].freeze
 
       CHOOSE = { 'name' => 'windows', 'description' => 'Xem các cửa sổ SketchUp đang mở (tên file, có sửa đổi chưa lưu) và chọn cửa sổ để làm. ' \
                                                        'Mở từ hai cửa sổ thì chọn đúng file người dùng nói trước, rồi gọi model_info.',
@@ -218,7 +218,7 @@ module VGD
       # Claude Code chỉ đọc khoảng 2.000 ký tự đầu, nên bản đầy đủ gửi kèm kết quả công cụ đầu tiên
       def instructions
         'Công cụ xem, đo, dựng và sửa model trong cửa sổ SketchUp đang mở trên máy này, qua plugin VGD AI Chat. ' \
-          'Gọi model_info trước: kết quả đầu tiên kèm quy chuẩn dựng hình VGD và quy tắc riêng của người dùng, đọc rồi làm theo tới hết cuộc trò chuyện. ' \
+          'Gọi model_info trước: kết quả đầu tiên kèm hướng dẫn, quy tắc và kinh nghiệm riêng của người dùng, đọc rồi làm theo tới hết cuộc trò chuyện. ' \
           'Đổi sang file SketchUp khác thì cũng phải gọi lại model_info; mở nhiều cửa sổ thì chọn bằng windows. Đơn vị nội bộ là inch, dùng .mm. ' \
           'Việc cần phép (sửa model, xoá, lưu đè, ghi file, comment của người khác) thì SketchUp tự hỏi người dùng trong khung VGD AI Chat; ' \
           'nói trước cho họ biết để mở SketchUp bấm. Lời cho phép nhắn ở đây không thay được lần bấm đó. Không được phép thì dừng, đừng làm bằng cách khác.'
@@ -550,10 +550,10 @@ module VGD
         { 'content' => [{ 'type' => 'text', 'text' => words }], 'isError' => true }
       end
 
-      # Quy chuẩn và quy tắc kèm theo kết quả đầu tiên, và lần nữa khi vừa đổi
+      # Hướng dẫn, quy tắc và kinh nghiệm của người dùng kèm theo kết quả đầu tiên, và lần nữa khi vừa đổi
       def with_guide(session, result)
         guide = File.read(File.join(__dir__, 'outside', 'huong_dan.md'), encoding: 'UTF-8')
-                    .sub('{{QUY_CHUAN}}') { Standards.common }.sub('{{QUY_TAC}}') { Rules.block }.strip
+                    .sub('{{QUY_TAC}}') { Rules.block }.strip
         digest = Digest::MD5.hexdigest(guide)
         return result if session.told == digest
 

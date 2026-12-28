@@ -197,7 +197,7 @@ module AiChatOutsideTest
       windows
       by_name
       new_key
-      standards
+      guides
       other_programs
       package
       secret_kept
@@ -254,8 +254,9 @@ module AiChatOutsideTest
       said, bad, = tool('run_ruby', 'code' => format(ADD, 'A'))
       check 'chưa xem model thì chưa cho đụng vào, nói rõ đang mở file nào', bad && said.include?('tu.skp') && said.include?('model_info') && names.empty?
       C::Rules.add('Ván mặc định 18 mm')
+      C::Experience.add('Vách trừ 5 mm', 'Vách')
       said, bad, all = tool('model_info')
-      check 'xem model thì được, kèm quy chuẩn và quy tắc của người dùng', !bad && said.include?('tu.skp') && all.last['text'].include?(C::Standards.common) && all.last['text'].include?('Ván mặc định 18 mm')
+      check 'xem model thì được, kèm hướng dẫn, quy tắc và kinh nghiệm của người dùng', !bad && said.include?('tu.skp') && all.last['text'].include?('Khi người dùng chưa dặn khác') && all.last['text'].include?('[Vách] Vách trừ 5 mm') && !all.last['text'].include?('{{') && all.last['text'].include?('Ván mặc định 18 mm')
       check 'kết quả nào đụng tới model cũng ghi tên file đang nối, hướng dẫn thì lần sau không gửi lại', tool('model_info')[2].map { |part| part['text'] }.drop(1) == ['Cửa sổ SketchUp đang nối: tu.skp']
       C::Rules.add('Gọi tôi là anh')
       check 'quy tắc vừa đổi thì gửi bản mới', tool('model_info')[2].last['text'].include?('Gọi tôi là anh')
@@ -716,10 +717,11 @@ module AiChatOutsideTest
       busy.close
     end
 
-    def standards
+    def guides
       tool('model_info')
-      topic = C::Standards.topics.first
-      check 'đọc được quy chuẩn từng việc', tool('guide', 'chu_de' => topic.id)[0].include?(topic.text[0, 40])
+      topic = C::Guides.topics.first
+      check 'đọc được hướng dẫn từng việc', tool('guide', 'chu_de' => topic.id)[0].include?(topic.text[0, 40])
+      check 'tìm được kinh nghiệm đã lưu, nhưng không đề xuất hay thêm được', tool('read_experience', 'tim' => 'vách')[0].include?('Vách trừ 5 mm') && tool('suggest_experience', 'noi_dung' => 'x', 'viec' => 'y')[1]
     end
 
     def other_programs

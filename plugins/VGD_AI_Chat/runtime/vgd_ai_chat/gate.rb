@@ -209,7 +209,7 @@ module VGD
         Verdict.new(answer: :ask, kinds: [native_kind(tool)], files: file.empty? ? [] : [file])
       end
 
-      OWN_FILES = 'Luật cứng: cài đặt, quy tắc, đoạn chat và bản sao lưu của khung chat, của phần nối 3ds Max, AutoCAD chỉ người dùng được đụng vào. Muốn nhớ điều gì thì dùng suggest_rule.'
+      OWN_FILES = 'Luật cứng: cài đặt, quy tắc, kinh nghiệm, kỹ năng, đoạn chat và bản sao lưu của khung chat, của phần nối 3ds Max, AutoCAD chỉ người dùng được đụng vào. Muốn nhớ điều gì thì dùng suggest_rule, suggest_experience.'
 
       # Sửa vào thư mục của khung chat, nơi giữ công tắc quyền và các quy tắc. Lệnh máy chỉ đoán theo chữ, vì script của kỹ năng cũng nằm trong đó
       def own_data?(tool, input)

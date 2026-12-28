@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::AiChat::Engines)
-  %w[version store shared standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard own_undo turn_undo query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files notes note_view skills engines windows relay links outside_server mcpb outside peer desk tab win_window bubble dock chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+  %w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent gate guard own_undo turn_undo query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files notes note_view skills engines windows relay links outside_server mcpb outside peer desk tab win_window bubble dock chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 end
 
 module AiChatEnginesTest

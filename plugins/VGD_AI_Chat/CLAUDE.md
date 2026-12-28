@@ -10,7 +10,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 - Phiên bản: `VERSION` trong `runtime/vgd_ai_chat/version.rb`, loader đọc từ đó; README ghi lại số này. Đóng gói cần có `RELEASE_NOTES_v<x.y.z>.md`.
 - Tên cũ: VGD Claude Chat (tới 0.5.1-beta.23). Giữ nguyên các tên cũ sau vì đổi là mất dữ liệu của người dùng: thư mục `%LOCALAPPDATA%\VGD_Claude_Chat` nếu đã có (`Store::FOLDERS`, `outside/bridge.js`), các bảng `VGD_ClaudeChat_*` trong model, khoá theme `vgd.claude_chat.theme`, `preferences_key` của hộp thoại, mã lớp phủ comment. Gate chặn bot đụng cả hai tên. Bản cũ còn cài thì `old_version?` trong `main.rb` không cho chạy.
 - SketchUp tối thiểu: 2022 (Ruby 2.7). Chỉ chạy trên Windows.
-- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_AI_Chat` (`settings.json`, `quy_tac.json`, `chats/`, `skills/`, `skills_tat/`, `sao_luu/`, `app_claude/`, `run_<pid>/`). Trong model chỉ lưu comment ghim (bảng thuộc tính `Pins::TABLE`) và dấu hoàn tác của lượt chat và của Claude bên ngoài (`TurnUndo::TABLE`).
+- Dữ liệu người dùng: `%LOCALAPPDATA%\VGD_AI_Chat` (`settings.json`, `quy_tac.json`, `kinh_nghiem.json`, `chats/`, `skills/`, `skills_tat/`, `sao_luu/`, `app_claude/`, `run_<pid>/`). Trong model chỉ lưu comment ghim (bảng thuộc tính `Pins::TABLE`) và dấu hoàn tác của lượt chat và của Claude bên ngoài (`TurnUndo::TABLE`).
 
 ## Cấu trúc
 
@@ -29,7 +29,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `layout_book.rb`: đọc, sửa file LayOut trên bản chép, xuất PDF, thay `.skp` nhúng trong gói `.layout`. Tên file ra do `Tools#layout_targets` chọn, không bao giờ là file đang có.
   - `tag_kinds.rb`: đoán tag là sàn, tường, đèn...; không đoán được thì trả nil để hỏi, không gán bừa. `survey.rb`: chia model thành món và phòng. `takeoff.rb` (bóc khối lượng), `checkup.rb` (soát, chỉ đọc), `scenes.rb` (tạo scene) đều dùng `Survey`.
   - `turn_undo.rb`: hoàn tác cả lượt. `own_undo.rb`: bot tự lùi lần sửa gần nhất của nó, chỉ khi chứng minh được không lùi trúng việc của người khác. `shot.rb`: chụp theo scene, món, góc chuẩn; `view_state.rb`: nhớ và trả lại góc nhìn, dùng chung với `scenes.rb`. `changes.rb`: phần người dùng tự sửa giữa hai lượt. `backup.rb`: chép `.skp` trước khi bot sửa.
-  - `standards.rb`: quy chuẩn đang dùng (bản tải về, không có thì bản kèm plugin trong `quy_chuan/`): `chung.md` ghép vào `prompt.md` ở chỗ `{{QUY_CHUAN}}`, mỗi tệp `viec/*.md` là một chủ đề của công cụ `guide`. `standards_sync.rb`: xem và tải bản mới từ repo quy chuẩn.
+  - `guides.rb`: hướng dẫn kỹ thuật kèm plugin, mỗi tệp `huong_dan/*.md` là một chủ đề của công cụ `guide`. `teach.rb`: tách file `.md` người dùng đưa vào thành quy tắc, kinh nghiệm hoặc kỹ năng. `experience.rb`: kinh nghiệm và đề xuất đang chờ. `ui/teach.js`: phía trang của ba mục đó.
   - `mcp_server.rb`, `tools.rb`: máy chủ công cụ trong SketchUp (chạy Ruby, dựng khối hộp, đo, xem model, chụp khung nhìn, xem tiếp kết quả dài, xem ảnh dán, đọc và trả lời comment, hỏi cho phép).
   - `dock.rb`: khung chat áp mép vùng vẽ như tray, đi theo cửa sổ, thu gọn. `bubble.rb`: kiểu bong bóng nổi, nằm trong `Dock`; cỡ nút tròn, khoảng hở, ô lời nhắn phải khớp với CSS của `body.bubble`, `#bubble` trong `ui/index.html`. `soft?`: cửa sổ trong suốt của bong bóng chung, trang tự vẽ mép và chuyển động (`body.soft`); hộp thoại SketchUp luôn là false. `win_window.rb`: hỏi vị trí cửa sổ và dời khung chat bằng hàm của Windows (Fiddle), tính bằng điểm ảnh thật.
   - `outside.rb`: cho Claude Code, app Claude trên cùng máy dùng các công cụ đó (mục Kết nối): bật tắt, khoá, hỏi phép, nhiều cửa sổ, hoàn tác riêng. `outside_server.rb`: cổng riêng, kế thừa `McpServer`. `mcpb.rb`, `outside/bridge.js`: gói cài và cầu nối cho app Claude. `outside/huong_dan.md`: hướng dẫn gửi kèm kết quả đầu tiên. `windows.rb`: các cửa sổ SketchUp đang mở, chọn theo tên file. `relay.rb`: chuyển một lần gọi sang cửa sổ khác. Việc chuyển đi luôn kèm đường dẫn file, cửa sổ nhận phải so lại (`Outside#wrong_file`).
@@ -52,7 +52,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - `ruby dev/test_engines.rb`: dựng lệnh và đọc sự kiện của từng hãng. Mẫu sự kiện của Gemini và ChatGPT lấy từ tài liệu của hãng, chưa đối chiếu với bản chạy thật.
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, xếp loại lệnh rủi ro và lệnh chỉ đọc (SketchUp giả, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, lệnh của plugin khác (Megasu giả), câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).
-- `ruby dev/test_standards.rb`: quy chuẩn từ repo chung (GitHub giả).
+- `ruby dev/test_teach.rb`: tách file `.md`, giới hạn, kỹ năng viết từ file `.md`, dữ liệu bản cũ, và bản cài không kèm thói quen của riêng ai.
 - `ruby dev/test_solids.rb`: công cụ dựng, đo, tìm khối chồng nhau, bằng hình học giả có phép xoay và giãn (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_editor.rb`: sửa món, khối bị cắt thật bằng `dev/fake_khoi.rb`, so với số tính tay (chỉ chạy ngoài SketchUp).
 - `ruby dev/test_layout.rb`: đọc, sửa file LayOut, xuất PDF, bằng `dev/fake_layout.rb` (gói `.layout` giả là zip thật; chỉ chạy ngoài SketchUp).
@@ -115,10 +115,9 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - Bóc khối lượng: số nào không đo được thật thì ghi "ước tính" và lý do ngay ở dòng đó; tag chưa rõ, món ẩn, cửa chưa khoét phải nói ra. Không bắt người dùng đổi tag.
 - Tạo scene: không sửa, không xoá scene, mặt cắt của người dùng; `lam_lai` chỉ bỏ scene do `Scenes` tạo mà góc nhìn còn y nguyên. Xong phải trả lại mọi thứ trong `Scenes#snapshot`. Mặt cắt để ẩn (`hidden`), chiều mặt cắt là chiều nhìn, giống VGD Scenes.
 - Link bot viết chỉ mở qua `open_link` (chỉ nhận http, https), không để trang của khung chat tự chuyển địa chỉ.
-- Hướng dẫn dài để trong `quy_chuan/viec/` (dòng `> Dùng khi:` là mô tả cho bot), không thêm vào `prompt.md`. Mỗi file kèm plugin phải vừa một trang kết quả (`PAGE_TEXT`).
-- Quy chuẩn tải về chỉ là chữ cho bot đọc: không tải mã, không chạy, không vào `Consent`, không nới quyền, đứng sau quy tắc của người dùng. Đây là cập nhật nội dung theo yêu cầu của chủ dự án, không phải tự cập nhật plugin (việc đó vẫn của VGD Center).
-- Repo quy chuẩn `vuongpentax/VGD_Claude_Chat_Skills` công khai cho mọi người dùng chung (chủ dự án chọn): không dùng khoá, không gửi thông tin người dùng, lỗi mạng chỉ báo trong mục Quy chuẩn. `quy_chuan/` là bản cơ bản để dùng khi chưa tải lần nào.
-- GitHub cho mỗi mạng 60 lượt hỏi API một giờ khi không đăng nhập: `standards_sync.rb` chỉ hỏi API để xem bản mới và danh sách tệp, chữ lấy ở `raw.githubusercontent.com`.
+- Hướng dẫn dài để trong `huong_dan/` (dòng `> Dùng khi:` là mô tả cho bot), không thêm vào `prompt.md`. Mỗi file kèm plugin phải vừa một trang kết quả (`PAGE_TEXT`).
+- Mỗi người một cách làm (chủ dự án quyết 28/12/2026): `prompt.md`, `huong_dan/`, `chung.md` của bong bóng chỉ ghi cách dùng công cụ và API cho đúng, không ghi cỡ ván, cách đặt tên hay thói quen của ai. Plugin không tải hướng dẫn từ mạng.
+- Kinh nghiệm, kỹ năng, file `.md`: chỉ người dùng bấm mới lưu. `suggest_experience` chỉ để lại đề xuất, không chờ, và đề xuất chưa lưu thì không gửi cho hãng nào. Chữ trong đó không bao giờ vào `Consent`. Kỹ năng từ file `.md` phải qua `Teach.quiet` và chỉ giữ tên, mô tả, vì Claude Code tự chạy lệnh nằm trong SKILL.md trước khi hook của khung chat kịp chặn.
 - Cấp Manual và Claude bên ngoài (`Gate` với `every_time`): ghi, xoá file nào cũng hỏi, kể cả file bot vừa tạo. Chỉ khỏi hỏi khi tin nhắn nói rõ và lệnh chỉ đụng file (`Risk.only_files?`).
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Theo dõi thao tác dở bằng cách bọc ba hàm `start_operation`, `commit_operation`, `abort_operation` trên model trong lúc chạy lệnh, không dùng `ModelObserver`: từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.

@@ -4,7 +4,7 @@
 ## Trước khi dựng
 1. Xem hết ghi chú, ảnh, comment và phần đang có trong model rồi mới hỏi. Còn thiếu thì hỏi gọn một lần:
    - Tủ, kệ: rộng, sâu, cao; số khoang, cánh, ngăn kéo; ván dày bao nhiêu; cánh trùm hay lọt.
-   - Nhà: cao từng tầng (mỗi công trình mỗi khác, không tự lấy số mẫu), kích thước lô, loại nhà.
+   - Nhà: cao từng tầng, kích thước lô, loại nhà. Mỗi công trình mỗi khác, không tự lấy số mẫu.
 2. Việc lớn thì viết phương án ngắn, có số, chờ người dùng đồng ý.
 3. Đo lại bằng mặt thật trong model. Cột nhô ra làm đo nhầm mặt tường.
 4. Đang mở sửa nhóm thì thoát ra trước khi dựng món ở ngoài: `Sketchup.active_model.active_path = nil`.
@@ -19,7 +19,6 @@
    - "Bán kính R, 1 segment" là vát cạnh R, không phải bo cong.
    - Người dùng đặt sẵn khối làm dao: cắt đúng vị trí, đúng cỡ, cho mọi khối cùng tên.
 4. Mã cộng dồn (dời thêm vài mm) phải có chốt để chạy lần hai không dời tiếp. Lọc không ra món nào thì `raise`, đừng im lặng.
-5. Phụ kiện liên kết nằm âm trong ván, không lộ ra mặt ngoài.
 
 ## Sửa
 1. Sửa trên vật đang có. Không xoá rồi vẽ lại, không explode.
@@ -29,7 +28,7 @@
 5. Đối tượng tham số của plugin khác (có từ điển thuộc tính riêng, ví dụ Megasu có `PBFence`, ván của plugin tủ): không push pull, scale, explode hay sửa bằng Ruby, vì mất thông số. Nhờ người dùng sửa bằng chính plugin đó. Ctrl+Z có thể không bỏ được đối tượng Megasu.
 
 ## Kiểm trước khi báo xong
-1. `measure` với `chong`: các tấm chạm mặt nhau, không hở, không lấn. Được chồng: hậu tủ với hông, nóc, đáy; khối khác tag để thể hiện phương án.
+1. `measure` với `chong`: các tấm chạm mặt nhau, không hở, không lấn. Người dùng có cách làm riêng cho phép chồng (hậu tủ, phương án khác tag) thì theo họ.
 2. `measure` đúng số đo đã hứa, khối kín.
 3. Một ảnh `screenshot` là đủ, trừ khi có khoét, cắt.
 4. Nhiều món giống nhau: làm xong và kiểm một món rồi mới làm tiếp.

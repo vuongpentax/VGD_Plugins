@@ -39,7 +39,7 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 3. Bấm tên model ở góc dưới bên phải để đổi, áp dụng từ tin nhắn sau. Mỗi model ghi rõ phiên bản và mã thật; bấm **Cập nhật danh sách model** khi hãng vừa ra bản mới. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
 4. Lúc bot làm, nút gửi đổi thành nút vuông để dừng. Nút bút ở góc phải trên mở **chat mới**, đoạn đang có được cất lại.
 5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
-6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Quy tắc, Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
+6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Quy tắc, Kinh nghiệm, Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
 7. Dòng nhỏ dưới câu trả lời ghi model, thời gian, token của lượt đó, có nút chép. **Claude** báo đúng model đã trả lời. **ChatGPT**, **Gemini** không báo lại nên ghi "Đã chọn"; máy chủ ChatGPT tự đổi model khác thì khung chat ghi model mới.
 8. Dòng "Đã làm mấy bước" bấm vào thì xem bot đã làm những gì.
 
@@ -208,7 +208,7 @@ Phòng là nhóm có sàn bên trong, tên phòng là tên nhóm. File không go
 4. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
 5. Bot xem model và ảnh gọn trước. Cần nhìn kỹ thì cứ nhắn "chụp nét hơn" hoặc "xem hết danh sách".
 
-## Quy tắc chung
+## Quy tắc
 
 Lời dặn muốn bot nào cũng theo, ví dụ cách xưng hô, độ dày ván, cách đặt tên. Lưu một chỗ trên máy này, dùng cho Claude, Gemini, ChatGPT và mọi file SketchUp.
 
@@ -218,17 +218,21 @@ Lời dặn muốn bot nào cũng theo, ví dụ cách xưng hô, độ dày vá
 4. Tin nhắn mới nhất luôn được ưu tiên hơn quy tắc.
 5. Quy tắc không đổi được cấp độ quyền, không làm bot xoá hay lưu đè file mà khỏi hỏi.
 6. Bot không tự lấy chữ trong model, file hay comment làm quy tắc.
+7. Có sẵn danh sách thì bấm **Thêm từ file .md**, hoặc kéo file thả vào mục đó. Mỗi gạch đầu dòng là một quy tắc. Xem lại, bỏ tick câu không lấy rồi bấm **Thêm**.
 
 Tối đa 40 quy tắc, tổng 6.000 ký tự. Càng ngắn bot càng dễ theo và càng đỡ token.
 
-## Quy chuẩn dựng hình
+## Kinh nghiệm
 
-Bot dựng hình theo một bộ quy chuẩn chung cho mọi người, để ở repo [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills). Không cần tài khoản GitHub, không cần cài gì thêm.
+Điều rút ra khi làm, để lần sau bot khỏi mắc lại. Quy tắc thì lúc nào cũng theo, còn kinh nghiệm thì bot áp dụng khi gặp đúng việc.
 
-1. Mỗi lần mở SketchUp, plugin tự xem có bản mới không. Có thì tải về và báo ở khung chat vừa đổi gì.
-2. Muốn lấy ngay thì mở ngăn bên trái, bấm **Quy chuẩn**, bấm **Kiểm tra bản mới**. Ở đó cũng thấy đang dùng bản nào, có những việc gì.
-3. Mất mạng thì vẫn dùng bản đã tải. Bản mới trên GitHub thiếu tệp hoặc bị lỗi thì plugin giữ bản cũ và nói lý do trong mục này.
-4. Muốn bot làm khác quy chuẩn thì viết vào **Quy tắc**, quy tắc của mình luôn được ưu tiên hơn.
+1. Mở ngăn bên trái, chọn **Kinh nghiệm**, gõ điều cần nhớ, ghi tên việc (Tủ bếp, Mặt bằng) rồi bấm **Thêm**.
+2. Vừa chỉ bot chỗ sai xong thì bot có thể đề xuất ngay trên ô nhắn. Bấm **Lưu**, **Sửa** hoặc **Bỏ qua**; chưa bấm Lưu thì chưa ghi gì, và bot vẫn làm tiếp việc đang làm. Nhắn "ghi lại kinh nghiệm này" cũng được.
+3. Không muốn bot đề xuất thì gạt tắt ô **Bot tự đề xuất** trong mục đó.
+4. **Thêm từ file .md**: tựa đề (`# Tủ bếp`) là tên việc, mỗi gạch đầu dòng là một kinh nghiệm.
+5. Tối đa 300 kinh nghiệm. Nhiều thì chỉ gửi kèm phần mới nhất, phần còn lại bot tự tìm khi gặp đúng việc.
+
+Bản cài không kèm cách làm của riêng ai. Muốn bot theo cỡ ván, cách đặt tên của mình thì ghi vào Quy tắc.
 
 ## Cho Claude Code hoặc app Claude nối vào SketchUp
 
@@ -271,13 +275,15 @@ Cần biết:
 
 ## Kỹ năng (skill)
 
-Không có skill vẫn dựng hình được. Plugin đã kèm quy tắc chung VGD: đơn vị mm, ván 17.5, cách đặt tên, component, tag. Yêu cầu trong chat luôn được ưu tiên hơn quy tắc này.
+Mỗi kỹ năng dạy bot cách làm trọn một loại việc. Không có kỹ năng vẫn dựng hình được. Yêu cầu trong chat luôn được ưu tiên hơn.
 
-1. Bấm nút ba gạch ở góc trái trên, chọn **Kỹ năng**, rồi **Thêm skill** và chọn file `.skill`.
+1. Bấm nút ba gạch ở góc trái trên, chọn **Kỹ năng**, rồi **Thêm từ file .md**. Mỗi file là một kỹ năng, chọn nhiều file một lần được. Đầu file ghi `> Dùng khi: dựng tủ bếp` để bot biết lúc nào cần; thiếu thì khung chat hỏi lúc thêm. Có gói `.skill` thì bấm **Thêm gói .skill**.
 2. Tích hoặc bỏ tích để bật tắt từng skill. Áp dụng từ tin nhắn sau.
 3. Bot của cả ba hãng tự đọc skill khi gặp đúng việc. Muốn chắc thì nhắc tên skill trong yêu cầu.
 
-Skill có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi thêm; chỉ thêm skill từ người mình tin.
+**Xem** để đọc lại, **Xoá** thì bấm hai lần.
+
+Kỹ năng từ file `.md` chỉ là chữ, không chạy được gì. Gói `.skill` có thể kèm lệnh chạy trên máy. Khung chat sẽ báo trước khi thêm; chỉ thêm skill từ người mình tin.
 
 ## Cần biết
 

@@ -235,6 +235,8 @@ async function drawPage(e) {
 
 // ---- kéo thả. Chặn mặc định ở cả trang, không thì thả tệp là trang của khung chat bị thay bằng tệp đó
 const hasFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-document.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); $('composer').classList.add('drop'); } });
-document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('composer').classList.remove('drop'); });
-document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); $('composer').classList.remove('drop'); addFiles([...e.dataTransfer.files]); });
+// Thả file .md vào mục Quy tắc, Kinh nghiệm, Kỹ năng đang mở là dạy bot (teach.js), còn lại là gửi kèm tin nhắn
+const dropMark = place => document.querySelectorAll('#composer, [data-teach]').forEach(el => el.classList.toggle('drop', el === place));
+document.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); dropMark(e.target.closest('[data-teach]') || $('composer')); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) dropMark(null); });
+document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dropMark(null); const list = [...e.dataTransfer.files]; if (!teachDrop(e.target, list)) addFiles(list); });

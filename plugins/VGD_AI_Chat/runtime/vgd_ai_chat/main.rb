@@ -11,8 +11,8 @@ end
 module VGD
   module AiChat
     # Danh sách nạp dùng chung cho lúc khởi động và lúc tải lại
-    CODE_FILES = %w[version store shared standards standards_sync win_process mcp_server rules plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files notes note_view tools skills engines windows relay links outside_server mcpb outside peer desk turn setup tab win_window bubble dock chat].freeze
-    CODE_CLASSES = %i[Store Shared Standards StandardsSync WinProcess McpServer Rules PluginCommands Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
+    CODE_FILES = %w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files notes note_view tools skills engines windows relay links outside_server mcpb outside peer desk turn setup tab win_window bubble dock chat].freeze
+    CODE_CLASSES = %i[Store Shared Guides WinProcess McpServer Teach Rules Experience PluginCommands Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
                       OwnUndo TurnUndo Changes Backup Query Models Meter Limits Solids Shape Builder Editor TagKinds Survey Takeoff Checkup ViewState Scenes Shot Voice Office Dxf LayoutZip LayoutBook Attachments SentFiles Notes NoteView Tools Skills Engines Windows Relay Links InsideServer OutsideServer Mcpb Outside Peer DeskServer Desk Turn Setup Tab WinWindow Bubble Dock Chat].freeze
 
     # Đổi file trong cùng cửa sổ, hoặc đổi tab (SketchUp 2027), thì khung chat chuyển sang đoạn chat của file đó
@@ -161,11 +161,6 @@ module VGD
       UI.messagebox("Tải lại thất bại:\n#{e.message}\nHãy mở lại SketchUp nếu giao diện báo lỗi.")
     end
 
-    # Mở SketchUp thì xem quy chuẩn có bản mới không, chờ một chút để không làm chậm lúc khởi động
-    def self.check_standards
-      UI.start_timer(5, false) { StandardsSync.check }
-    end
-
     # Bản tên cũ (VGD Claude Chat) còn cài thì hai khung chat cùng sửa một model và ghi chung thư mục dữ liệu, nên bản này đứng chờ gỡ xong
     def self.old_version?
       return @old_version unless @old_version.nil?
@@ -213,7 +208,6 @@ module VGD
       unless old_version?
         Sketchup.add_observer(AppWatcher.new)
         watch(Sketchup.active_model)
-        check_standards
         doors.each(&:start)
       end
       file_loaded(__FILE__)

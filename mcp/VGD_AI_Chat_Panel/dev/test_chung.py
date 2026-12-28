@@ -374,6 +374,33 @@ class Shared(unittest.TestCase):
         sent = next(e for e in reversed(self.khung.events) if e['type'] == 'message' and e.get('gc'))
         self.assertEqual((state['gc'], len(sent['gui']), sent['loi'].split('\n')[0]), (sent['gc'], len(found), 'làm theo ghi chú'))
 
+    def test_12c_teach(self):
+        """Dạy bot trong bong bóng chung: đề xuất không chặn lượt, lưu rồi tin sau mới có; file .md xem trước rồi mới thêm."""
+        self.khung.turn('xong tủ\n' + goi('suggest_experience', noi_dung='Tủ âm tường trừ 20 mm mỗi bên', viec='Tủ áo'), None)
+        notes = self.khung.last('notes')
+        self.assertEqual(([n['text'] for n in notes['offers']], notes['list']), (['Tủ âm tường trừ 20 mm mỗi bên'], []))
+        self.khung.turn('tiếp', None)
+        self.assertNotIn('<kinh_nghiem>', kg.heard(DATA)[-1]['text'])
+        self.khung.call('offer_take', notes['offers'][0]['id'], notes['offers'][0]['text'], 'Tủ áo')
+        self.khung.wait(lambda: self.khung.last('notes')['list'])
+        self.khung.call('teach', 'rules', [['của tôi.md', '# Của tôi\n- Ván 18 mm\n- Gọi tôi là anh']])
+        self.khung.wait(lambda: self.khung.last('taught'))
+        self.khung.call('teach_add', 'rules', [[0, ''], [1, '']])
+        self.khung.wait(lambda: self.khung.last('taught_done'))
+        self.khung.call('teach', 'skills', [['Tủ bếp.md', '# Tủ bếp\n> Dùng khi: dựng tủ bếp\n\nHông trước']])
+        self.khung.wait(lambda: self.khung.last('taught')['kind'] == 'skills')
+        self.khung.call('teach_add', 'skills', [[0, '']])
+        self.khung.wait(lambda: self.khung.last('skills') and [s['name'] for s in self.khung.last('skills')['list']] == ['tu-bep'])
+        self.khung.turn('dựng tủ', None)
+        heard = kg.heard(DATA)[-1]
+        for line in ('- [Tủ áo] Tủ âm tường trừ 20 mm mỗi bên', '1. Ván 18 mm\n2. Gọi tôi là anh'):
+            self.assertIn(line, heard['text'])
+        self.assertNotIn('Quy chuẩn chung VGD', heard['guide'])
+        self.assertTrue(os.path.isfile(os.path.join(DATA, 'VGD_AI_Chat', 'skills', 'skills', 'tu-bep', 'SKILL.md')))
+        self.khung.call('skill_delete', 'tu-bep')
+        for rule in self.khung.last('rules')['list']:
+            self.khung.call('rule_delete', rule['id'])
+
     def test_13_stop_and_theme(self):
         self.khung.send('CHO 30')
         self.khung.wait(lambda: self.khung.last('running')['value'] is True)

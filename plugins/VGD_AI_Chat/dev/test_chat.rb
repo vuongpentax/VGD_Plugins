@@ -639,8 +639,8 @@ module AiChatChatTest
     check 'đoạn chat dài thì lâu lâu gửi lại một lần', times.sum == 1, times
     ask['claude:', 'hỏng', [start('c1'), failed('hỏng')]]
     check 'lượt hỏng thì lượt sau gửi lại cho chắc', part[ask['claude:']]
-    other = C::Rules.add('Trả lời thật ngắn')
-    check 'cửa sổ SketchUp khác thêm quy tắc thì cửa sổ này cũng theo', other && part[ask['openai:']].include?('3. Trả lời thật ngắn')
+    C::Rules.add('Trả lời thật ngắn')
+    check 'cửa sổ SketchUp khác thêm quy tắc thì cửa sổ này cũng theo', part[ask['openai:']].include?('3. Trả lời thật ngắn')
     dialog.callbacks['rule_add'].call(nil, 'trả lời thật ngắn')
     check 'trùng thì báo, không thêm', shown.call['error'].to_s.include?('Đã có') && shown.call['list'].size == 3
     shown.call['list'].each { |r| dialog.callbacks['rule_delete'].call(nil, r['id']) }
@@ -650,32 +650,85 @@ module AiChatChatTest
     check 'chat mới thì có quy tắc ngay từ tin đầu', finish.keys.all? { |c| part[ask[c]] }
     remember(chat, finish)
     shared_skills(ask)
-    new_standards(chat, ask, finish)
+    shared_notes(chat, ask, finish)
+    taught_files(chat)
+    old_standards(chat, ask, finish)
   ensure
     C::Rules.list.each { |r| C::Rules.delete(r['id']) }
     dialog&.callbacks&.[]('pick_model')&.call(nil, 'claude:')
   end
 
-  # Quy chuẩn đổi giữa cuộc trò chuyện: hãng nào cũng theo bản mới ngay tin sau
-  def self.new_standards(chat, ask, finish)
+  # Kinh nghiệm đi cùng quy tắc tới cả ba hãng, đổi thì gửi bộ mới, bỏ hết thì báo
+  def self.shared_notes(chat, ask, finish)
+    panel = dialog(chat).callbacks
+    shown = -> { events(chat, 'notes').last }
+    part = ->(text) { text[%r{<kinh_nghiem>.*?</kinh_nghiem>}m] }
+    panel['exp_add'].call(nil, 'Tủ âm tường trừ 20 mm mỗi bên', 'Tủ áo')
+    got = finish.keys.map { |c| part[ask[c]] }
+    check 'thêm kinh nghiệm: cả ba hãng nhận cùng một bộ ngay tin sau', got.uniq.size == 1 && got[0].to_s.include?('- [Tủ áo] Tủ âm tường trừ 20 mm mỗi bên'), got
+    check 'không đổi thì không gửi lại', finish.keys.none? { |c| part[ask[c]] }
+    C::Experience.offer('Bản lề cách mép 100 mm', 'Cánh tủ')
+    check 'đề xuất chưa lưu thì không gửi cho bot nào', finish.keys.none? { |c| ask[c].include?('Bản lề') }
+    panel['notes'].call(nil)
+    offer = shown.call['offers'].first
+    panel['offer_take'].call(nil, offer['id'], 'Bản lề cách mép 90 mm', 'Cánh tủ')
+    check 'bấm Lưu đề xuất thì vào danh sách, hết đề xuất, mới nhất đứng đầu', shown.call['offers'].empty? && shown.call['list'].map { |n| n['text'] } == ['Bản lề cách mép 90 mm', 'Tủ âm tường trừ 20 mm mỗi bên']
+    panel['exp_edit'].call(nil, shown.call['list'][1]['id'], 'Bản lề cách mép 90 mm', '')
+    check 'sửa thành trùng thì báo, giữ nguyên', shown.call['error'].to_s.include?('Đã có') && shown.call['list'][1]['topic'] == 'Tủ áo'
+    shown.call['list'].each { |n| panel['exp_delete'].call(nil, n['id']) }
+    check 'xoá hết thì báo hãng thôi theo, đúng một lần', finish.keys.map { |c| part[ask[c]].to_s.include?('bỏ hết kinh nghiệm') }.all? && finish.keys.none? { |c| part[ask[c]] }
+  end
+
+  # Dạy bằng file .md: xem trước, chưa bấm Thêm thì chưa lưu gì
+  def self.taught_files(chat)
+    panel = dialog(chat).callbacks
+    seen = -> { events(chat, 'taught').last }
+    done = -> { events(chat, 'taught_done').last }
+    count = C::Rules.list.size
+    panel['teach'].call(nil, 'rules', [['a.md', "# Của tôi\n- Ván 18 mm\n- Gọi tôi là anh\n- #{'dài ' * 200}"], ['b.md', "```\nkhông có ý nào\n```"]])
+    check 'quy tắc từ file: thấy từng câu, câu quá dài có lý do, file trống thì báo, chưa lưu', seen.call['items'].map { |i| i['no'].nil? } == [true, true, false] && seen.call['errors'].first.to_s.start_with?('b.md') && C::Rules.list.size == count
+    panel['teach_add'].call(nil, 'rules', [[1, '']])
+    check 'chỉ thêm câu được tick', C::Rules.list.last['text'] == 'Gọi tôi là anh' && C::Rules.list.size == count + 1 && done.call['count'] == 1
+    panel['teach_add'].call(nil, 'rules', [[0, '']])
+    check 'bấm Thêm lần nữa thì không còn gì để thêm', C::Rules.list.size == count + 1 && done.call['count'].zero?
+    panel['teach'].call(nil, 'notes', [['k.md', "# Tủ bếp\n- Chừa 20 mm\n# Trần\n- Tắt tag trước khi chụp"]])
+    panel['teach_add'].call(nil, 'notes', [[0, ''], [1, '']])
+    check 'kinh nghiệm từ file: tựa đề là tên việc', C::Experience.list.map { |n| [n['topic'], n['text']] } == [['Tủ bếp', 'Chừa 20 mm'], ['Trần', 'Tắt tag trước khi chụp']]
+    panel['teach'].call(nil, 'skills', [['Tủ bếp.md', "# Dựng tủ bếp\n> Dùng khi: dựng tủ bếp\n\nHông trước."], ['khác.md', 'Làm vầy nè']])
+    check 'kỹ năng từ file: tên không dấu, có tựa đề, thiếu mô tả thì để trống cho người dùng ghi', seen.call['items'].map { |i| [i['name'], i['title'], i['about']] } == [['tu-bep', 'Dựng tủ bếp', 'dựng tủ bếp'], ['khac', 'khác', '']]
+    panel['teach_add'].call(nil, 'skills', [[0, ''], [1, '']])
+    check 'thiếu mô tả thì không thêm được, cái kia vẫn vào', done.call['count'] == 1 && done.call['errors'].first.to_s.include?('khi nào') && C::Skills.on.map { |s| s['name'] } == ['tu-bep']
+    panel['teach'].call(nil, 'skills', [['tu_bep.md', "Bản hai"], ['khac.md', 'x']])
+    check 'trùng tên thì nói trước là sẽ thay', seen.call['items'][0]['note'].to_s.include?('sẽ bị thay') && seen.call['items'][1]['note'].nil?
+    panel['teach_add'].call(nil, 'skills', [[0, 'dựng tủ bếp trên'], [1, 'việc khác']])
+    panel['skill_text'].call(nil, 'tu-bep')
+    check 'xem lại được chữ trong kỹ năng', events(chat, 'skill_text').last['text'] == 'Bản hai' && C::Skills.list.find { |s| s['name'] == 'tu-bep' }['description'] == 'dựng tủ bếp trên'
+    panel['skill_delete'].call(nil, '../skills')
+    %w[tu-bep khac].each { |name| panel['skill_delete'].call(nil, name) }
+    check 'xoá đúng kỹ năng, tên lạ thì bỏ qua', C::Skills.list.empty? && File.directory?(C::Skills.folder(true))
+  ensure
+    C::Rules.list.drop(count.to_i).each { |r| C::Rules.delete(r['id']) }
+    C::Experience.list.each { |n| C::Experience.delete(n['id']) }
+  end
+
+  # Tới beta.31 mọi máy theo một bộ quy chuẩn chung. Đoạn chat đang dở thì báo hãng thôi theo, một lần; bản đã tải còn trên máy cũng không dùng nữa
+  def self.old_standards(chat, ask, finish)
+    old = File.join(C::Store.root, 'quy_chuan', 'e' * 12)
+    FileUtils.mkdir_p(File.join(old, 'viec'))
+    File.write(File.join(old, 'chung.md'), '- Ván dày 19 mm.')
+    File.write(File.join(C::Store.root, 'quy_chuan', 'hien_tai.json'), JSON.generate('commit' => 'e' * 40, 'files' => {}))
     finish.each_key { |c| ask[c] }
-    part = ->(text) { text[%r{<quy_chuan>.*?</quy_chuan>}m] }
-    check 'quy chuẩn không đổi thì không gửi lại', finish.keys.none? { |c| part[ask[c]] }
-    C::Standards.install({ 'chung.md' => '- Ván dày 19 mm.', 'viec/tu.md' => "# Tủ\n> Dùng khi: dựng tủ\n\nCao 800.", 'phien_ban.txt' => "2.0\nĐổi ván." }, 'e' * 40)
-    got = finish.keys.map { |c| [c, part[ask[c]]] }.to_h
-    check 'Gemini và ChatGPT nhận phần mới ngay giữa đoạn chat', got.reject { |c, _| c == 'claude:' }.values.all? { |t| t.to_s.include?('Ván dày 19 mm') }, got
+    chat.instance_variable_get(:@work).data['quy_chuan'] = { 'claude' => 'x', 'openai' => 'x', 'google' => 'x' }
+    got = finish.keys.map { |c| ask[c].include?('không còn bộ quy chuẩn chung') }
+    check 'đoạn chat cũ đã nhận bộ quy chuẩn chung: báo thôi theo, một lần', got == [false, true, true] && finish.keys.none? { |c| ask[c].include?('<quy_chuan>') }, got
+    dialog(chat).callbacks['new_chat'].call(nil)
+    sent = finish.keys.map { |c| ask[c] }
     file = C::WinProcess.commands.reverse.map { |c| c[/--append-system-prompt-file "([^"]+)"/, 1] }.compact.first.tr('\\', '/')
-    check 'Claude nhận qua hướng dẫn gửi lại mỗi lượt', got['claude:'].nil? && File.read(file, encoding: 'UTF-8').include?('Ván dày 19 mm')
-    check 'gửi rồi thì thôi', finish.keys.none? { |c| part[ask[c]] }
-    dialog(chat).callbacks['standards'].call(nil)
-    shown = events(chat, 'standards').last
-    check 'trang biết đang dùng bản nào, có việc gì, có bản mới', shown['version'] == '2.0' && shown['topics'] == [['Tủ', 'dựng tủ']] && shown['news'] == ['2.0', 'Đổi ván.'], shown
-    dialog(chat).callbacks['standards_seen'].call(nil)
-    dialog(chat).callbacks['standards'].call(nil)
-    check 'bấm đã biết thì thôi báo', events(chat, 'standards').last['news'].nil?
+    every = [File.read(file, encoding: 'UTF-8'), *sent].join
+    check 'không hãng nào còn nhận cỡ ván, tên món của riêng ai, kể cả từ bản đã tải', every.include?('Khi người dùng chưa dặn khác') && !every.match?(/\{\{|19 mm|17[.,]5|cao 40 mm|Quy chuẩn chung VGD/)
+    check 'bản đã tải trên máy không bị xoá', File.file?(File.join(old, 'chung.md'))
   ensure
     FileUtils.rm_rf(File.join(C::Store.root, 'quy_chuan'))
-    C::Standards.instance_variable_set(:@set, nil)
   end
 
   # Tệp gửi kèm: trang gửi từng khúc, cả ba hãng nhận cùng một dòng và cùng một nội dung

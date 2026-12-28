@@ -2,7 +2,7 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.31, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.31.rbz`. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.32, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.32.rbz`. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -29,11 +29,11 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Hoàn tác cả lượt bằng một nút. Bot tự lùi được lần sửa gần nhất của chính nó, không đụng tới phần người dùng sửa. Tự chép một bản `.skp` trước khi bot sửa.
 - Bot biết nhóm nào đang mở và người dùng vừa tự sửa gì.
 - Quy tắc chung: lời dặn của người dùng lưu một chỗ, Claude, Gemini, ChatGPT đều nhận đúng cùng một bộ, ở mọi file. Dặn trong chat thì bot đề nghị, bấm Lưu mới tính.
-- Quy chuẩn dựng hình lấy từ repo công khai [VGD_Claude_Chat_Skills](https://github.com/vuongpentax/VGD_Claude_Chat_Skills), mọi máy dùng chung: sửa ở đó, mở lại SketchUp là bot theo bản mới, không phải cài lại plugin, không cần tài khoản GitHub. Mất mạng thì dùng bản đã tải, chưa tải lần nào thì dùng bản kèm plugin.
+- Mỗi người tự dạy bot theo cách làm của mình: quy tắc (luôn theo), kinh nghiệm (áp dụng khi gặp đúng việc), kỹ năng (cách làm trọn một loại việc). Gõ tay hoặc đưa file `.md` vào, xem từng mục rồi mới bấm Thêm; bot đề xuất kinh nghiệm trong lúc làm, bấm Lưu mới ghi. Bản cài không kèm thói quen của riêng ai, chỉ có hướng dẫn dùng công cụ.
 - Cho Claude Code và app Claude trên cùng máy dùng công cụ SketchUp, không qua khung chat; mở nhiều cửa sổ thì chọn theo tên file. Tắt sẵn; việc cần phép vẫn hỏi trong SketchUp.
 - Bot trong khung chat xem, vẽ, sửa luôn trong 3ds Max và AutoCAD trên cùng máy, chung một đoạn chat, cả ba hãng dùng được. Tắt sẵn; cần cài VGD 3dsMax MCP, VGD AutoCAD MCP.
 - Bong bóng chung nổi trên mọi cửa sổ Windows ([mcp/VGD_AI_Chat_Panel](../../mcp/VGD_AI_Chat_Panel/README.md)), cài kèm: mép mịn, có chuyển động, tắt hẳn được tại chỗ; nhắn một chỗ, bot làm ở SketchUp, 3ds Max, AutoCAD, hỏi phép ngay trong bong bóng. Có cài thì nút trên thanh công cụ mở nó; khung chat trong SketchUp vẫn còn ở menu, mục "Khung chat riêng trong SketchUp".
-- Thêm và bật tắt gói kỹ năng `.skill`, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
+- Kỹ năng: một file `.md` là một kỹ năng, hoặc gói `.skill`; xem lại, bật tắt, xoá được, cả ba hãng đọc được (script kèm theo thì chỉ Claude chạy được).
 - SketchUp 2027 mở nhiều tab: mỗi tab một đoạn chat, bot chỉ vẽ vào tab đã gửi tin.
 - Mỗi file `.skp` nhớ riêng đoạn chat, giữ thêm 10 đoạn cũ mở lại được.
 - Xem model và ảnh gọn trước, cần mới xem kỹ. Hiện thời gian và token của lượt vừa rồi, nhắc mở chat mới khi chat quá dài.
@@ -66,7 +66,7 @@ Mục Kết nối trong ngăn bên trái. Bật thì mở thêm một máy chủ
    - Công cụ `windows` chọn theo đúng tên file, đường dẫn hoặc số cửa sổ; gần giống hay trùng tên thì không đoán. Từ hai cửa sổ mà chưa chọn thì chưa xem, chưa sửa gì. Việc chuyển đi có ghi đường dẫn file, cửa sổ nhận so lại ngay trước khi đụng vào model, khác là từ chối.
    - SketchUp 2027: mỗi cửa sổ chỉ tính tab đang mở. Nút Nối cửa sổ này vẫn dùng được để đổi cửa sổ giữ kết nối.
 5. **Khung chat đang làm** thì việc từ bên ngoài chờ. Đóng khung chat vẫn dùng được, cần hỏi thì khung tự mở.
-6. **Quy chuẩn và quy tắc** gửi kèm kết quả công cụ đầu tiên, và gửi lại khi vừa đổi. Công cụ gắn với khung chat (tệp gửi kèm, kỹ năng, đề nghị quy tắc) thì không đưa ra ngoài.
+6. **Hướng dẫn, quy tắc và kinh nghiệm** gửi kèm kết quả công cụ đầu tiên, và gửi lại khi vừa đổi. Công cụ gắn với khung chat (tệp gửi kèm, kỹ năng, đề nghị quy tắc, đề xuất kinh nghiệm) thì không đưa ra ngoài.
 7. Có nút hoàn tác riêng, và chép `.skp` trước khi sửa như khung chat.
 
 ### Bong bóng chung làm việc trong SketchUp (`desk.rb`, `peer.rb`)
@@ -94,12 +94,14 @@ Hai phần nối (VGD 3dsMax MCP, VGD AutoCAD MCP, thư mục `mcp/`) là chươ
 4. **Danh sách công cụ** hỏi lại mỗi lượt, giữ bản gần nhất trong `noi_max.json`, `noi_cad.json`. Bật cả hai thì mỗi yêu cầu dài thêm khoảng 10.000 ký tự, nên không dùng thì tắt.
 5. Hoàn tác cả lượt và sao lưu `.skp` không tính phần bên kia; hai phần nối tự sao lưu và có công cụ lùi riêng.
 
-### Quy chuẩn từ repo chung
+### Dạy bot bằng file .md
 
-1. Repo có `phien_ban.txt`, `chung.md` và các tệp `viec/*.md`. Lúc mở SketchUp, plugin hỏi nhánh `main` qua API của GitHub; khác bản đang có mới tải.
-2. Chỉ nhận tệp chữ đúng chỗ, so mã của git từng tệp, đủ bộ mới thay bản cũ. Không tải, không chạy mã nào.
-3. Không đăng nhập, không gửi thông tin nào của người dùng. GitHub cho mỗi mạng 60 lượt hỏi API một giờ: mỗi lần mở SketchUp tốn 1 lượt, có bản mới thì thêm 1, còn chữ tải ở `raw.githubusercontent.com`. Hết lượt thì dùng bản đang có, lần mở sau xem lại.
-4. Nội dung tải về chỉ là chữ hướng dẫn: thua tin nhắn và quy tắc của người dùng, không đổi được cấp độ quyền và luật cứng.
+1. Khung chat đọc file ngay trong trang, chỉ lấy chữ. Quy tắc, kinh nghiệm: mỗi gạch đầu dòng là một ý, tựa đề là tên việc. Kỹ năng: cả file là một kỹ năng, lấy tên và mô tả từ phần khai báo, tựa đề, dòng `> Dùng khi:`; thiếu mô tả thì người dùng ghi thêm.
+2. Người dùng thấy từng mục, bỏ tick mục không lấy, bấm Thêm mới lưu.
+3. Kỹ năng từ file `.md` chỉ giữ tên, mô tả, nội dung: phần xin quyền, hook bị bỏ, lệnh tự chạy của Claude Code (dấu ! trước dấu nháy ngược) bị tách ra thành chữ thường.
+4. Kinh nghiệm nhiều quá 4.000 ký tự thì chỉ gửi phần mới nhất và tên các việc còn lại, bot tự tìm bằng `read_experience`.
+5. Quy tắc, kinh nghiệm, kỹ năng không đổi được cấp độ quyền và luật cứng, và không bao giờ được tính là lời cho phép.
+6. Tới beta.31 mọi máy theo một bộ quy chuẩn tải từ GitHub. Từ beta.32 bỏ hẳn, plugin không nối mạng để lấy hướng dẫn nữa. Bản đã tải trong `%LOCALAPPDATA%` không dùng tới, cũng không bị xoá.
 
 ### Cấp độ quyền và luật cứng
 
@@ -217,11 +219,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.31 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.32 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.31:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.32:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
@@ -247,7 +249,7 @@ Sửa món: khối bị cắt thật bằng phép cộng trừ trong SketchUp gi
 
 File LayOut: kiểm bằng LayOut giả làm theo tài liệu API. Chưa thử với LayOut thật. Cần thử tận tay trên bản chép của một hồ sơ: đọc trang, sửa kiểu kích thước một trang rồi xuất PDF, dời một nhãn, cập nhật hình theo model.
 
-Quy chuẩn từ repo chung: phần tải thử với GitHub giả theo đúng dạng trả lời thật. Chưa thử trong SketchUp thật.
+Dạy bot bằng file `.md` và kinh nghiệm: đã kiểm tự động, giao diện chạy trên Chromium thật. Chưa thử trong SketchUp, 3ds Max, AutoCAD thật, và chưa đo từng model làm theo tới đâu.
 
 Lệnh của plugin khác: kiểm bằng Megasu giả và plugin giả làm theo bảng lệnh. Chưa thử với Megasu thật. Cần thử tận tay: nhờ bot vẽ bằng lệnh Megasu (không được hỏi thêm), rồi nhờ trả về bản đã lưu trên một file nháp (phải hỏi).
 

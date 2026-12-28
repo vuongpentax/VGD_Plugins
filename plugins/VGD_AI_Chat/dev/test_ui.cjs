@@ -187,7 +187,7 @@ const check = (name, ok, detail) => {
 
   // ---- nút thêm, ô nhắn, nút xuống cuối
   await page.click('#add');
-  check('nút thêm có tệp, comment, kỹ năng', (await items()).map(i => i[0]).join() === 'Thêm tệp từ máy,Đặt comment lên model,Kỹ năng');
+  check('nút thêm có tệp, comment, dạy bot', (await items()).map(i => i[0]).join() === 'Thêm tệp từ máy,Đặt comment lên model,Dạy bot');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#menu button:has-text("Thêm tệp")')]);
   await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await page.waitForSelector('#images img');
@@ -511,37 +511,88 @@ const check = (name, ok, detail) => {
   await page.click('#rules-close');
   check('đóng được mục Quy tắc', !(await page.isVisible('#rules')));
 
-  // ---- quy chuẩn
-  const standards = more => receive({ type: 'standards', busy: false, error: null, own: false, version: '1.0.0', at: 1766650000, topics: [['Tủ <b>bếp</b>', 'dựng tủ bếp']], news: null, ...more });
-  await standards({ own: true, version: 'kèm plugin', at: null });
-  check('chưa tải lần nào thì không làm phiền ở khung chat', !(await page.isVisible('#fresh')));
+  // ---- kinh nghiệm
+  const know = (list, offers = [], more) => receive({ type: 'notes', list, offers, size: 700, all: true, offering: true, error: null, ...more });
+  const first = { id: 'n1', text: 'Chừa <b>20</b> mm hai bên', topic: 'Tủ bếp' }, idea = { id: 'o1', text: 'Tắt tag trần trước khi chụp', topic: 'Mặt bằng' };
+  await know([]);
+  check('chưa có đề xuất thì không làm phiền ở khung chat', !(await page.isVisible('#offer')));
   await page.click('#drawer-open'); await page.waitForTimeout(300);
-  await page.click('#standards-open'); await page.waitForTimeout(300);
-  check('mở Quy chuẩn: thấy đang dùng bản nào, có nút kiểm tra, không hỏi khoá', await page.isVisible('#standards-check') && (await page.textContent('#standards-now')).includes('kèm plugin') && (await page.locator('#standards input').count()) === 0 && (await lastCall('standards')) !== null);
-  await page.click('#standards summary');
-  check('tên việc từ repo hiện nguyên chữ, không thành thẻ', (await page.locator('#standards-topics b').count()) === 0 && (await page.textContent('#standards-topics')).includes('Tủ <b>bếp</b>'));
-  for (const theme of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await shot(theme + '_9_quy_chuan'); }
-  await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_9_quy_chuan_hep'); await page.setViewportSize({ width: 420, height: 720 });
-  await page.click('#standards-check');
-  check('bấm Kiểm tra bản mới', (await lastCall('standards_check')) !== null);
-  await standards({ busy: true, own: true });
-  check('đang tải thì khoá nút', await page.isDisabled('#standards-check') && (await page.textContent('#standards-now')).includes('Đang xem'));
-  await standards({ error: 'Không nối được GitHub.' });
-  check('lỗi thì chỉ báo trong mục Quy chuẩn', await page.isVisible('#standards-error') && !(await page.isDisabled('#standards-check')) && !(await page.isVisible('#fresh')));
-  await page.click('#standards-close');
-  await standards({ error: 'Không nối được GitHub.' });
-  check('mất mạng thì không làm phiền ở khung chat', !(await page.isVisible('#fresh')));
-  await standards({ version: '1.1.0', news: ['1.1.0', 'Thêm tủ bếp.'] });
-  check('có bản mới thì báo ở khung chat', await page.isVisible('#fresh') && (await page.textContent('#fresh span')) === 'Quy chuẩn vừa lên bản 1.1.0. Thêm tủ bếp.');
-  await shot('dark_9_ban_moi');
-  await page.click('#fresh-open');
-  check('bấm Xem thì mở mục Quy chuẩn, coi như đã biết', await page.isVisible('#standards') && !(await page.isVisible('#fresh')) && (await page.textContent('#standards-now')).includes('bản 1.1.0') && (await lastCall('standards_seen')) !== null);
-  await page.click('#standards-close');
-  await standards({ version: '1.2.0', news: ['1.2.0', 'Sửa số.'] });
-  await page.click('#fresh-close');
-  await standards({ version: '1.2.0', news: ['1.2.0', 'Sửa số.'] });
-  check('bấm Đã biết thì thôi', !(await page.isVisible('#fresh')));
-  await standards({});
+  check('ngăn trái có Quy tắc, Kinh nghiệm, Kỹ năng, hết mục Quy chuẩn', (await page.locator('#drawer-in .item').allTextContents()).map(t => t.trim()).slice(1, 4).join() === 'Quy tắc (2),Kinh nghiệm,Kỹ năng' && !(await page.textContent('#drawer')).includes('Quy chuẩn'), await page.locator('#drawer-in .item').allTextContents());
+  await page.click('#know-open'); await page.waitForTimeout(300);
+  check('mở Kinh nghiệm thì đọc lại từ máy', await page.isVisible('#know') && (await lastCall('notes')) !== null);
+  await page.fill('#know-text', 'Chừa 20 mm'); await page.fill('#know-topic', 'Tủ bếp'); await page.click('#know-add');
+  check('tự thêm kinh nghiệm kèm tên việc', JSON.stringify(await lastCall('exp_add')) === JSON.stringify(['exp_add', 'Chừa 20 mm', 'Tủ bếp']));
+  await know([first]);
+  check('lưu rồi thì hiện nguyên chữ, trống ô viết, đếm ở ngăn trái', (await page.textContent('#know-list .rule > div')) === 'Tủ bếpChừa <b>20</b> mm hai bên' && (await page.inputValue('#know-text')) === '' && (await page.textContent('#know-open')).includes('(1)'));
+  await page.locator('#know-list .rule').getByText('Sửa').click();
+  await page.fill('#know-list textarea', 'Chừa 25 mm'); await know([first]);
+  check('đang sửa mà danh sách về lại thì không mất chữ', (await page.inputValue('#know-list textarea')) === 'Chừa 25 mm');
+  await page.locator('#know-list').getByText('Lưu').click();
+  check('sửa xong thì gửi đúng mục, giữ tên việc', JSON.stringify(await lastCall('exp_edit')) === JSON.stringify(['exp_edit', 'n1', 'Chừa 25 mm', 'Tủ bếp']));
+  await know([first], [idea]);
+  for (const theme of ['light', 'dark']) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme); await shot(theme + '_9_kinh_nghiem'); }
+  await page.setViewportSize({ width: 320, height: 560 }); await shot('dark_9_kinh_nghiem_hep');
+  check('khung hẹp không tràn ngang', await page.evaluate(() => document.documentElement.scrollWidth <= 320)); await page.setViewportSize({ width: 420, height: 720 });
+  await page.click('#know-offering');
+  check('tắt được phần bot tự đề xuất', JSON.stringify(await lastCall('exp_offers')) === JSON.stringify(['exp_offers', false]));
+  await page.locator('#know-list .rule button').nth(1).click(); await page.locator('#know-list .rule button').nth(1).click();
+  check('xoá phải bấm hai lần', JSON.stringify(await lastCall('exp_delete')) === JSON.stringify(['exp_delete', 'n1']));
+  await page.click('#know-close');
+  check('bot đề xuất: hiện trên ô nhắn khi mục đóng, thấy nguyên câu', await page.isVisible('#offer') && (await page.textContent('#offer span')) === 'Lưu kinh nghiệm này cho lần sau? Mặt bằng: Tắt tag trần trước khi chụp'); await shot('dark_9_de_xuat');
+  await page.click('#offer-open');
+  check('bấm Sửa thì mở mục, sửa ngay đề xuất đó', !(await page.isVisible('#offer')) && (await page.inputValue('.offered textarea')) === idea.text);
+  await page.fill('.offered textarea', 'Tắt tag trần'); await page.locator('.offered').getByText('Lưu').click();
+  check('lưu đề xuất đã sửa', JSON.stringify(await lastCall('offer_take')) === JSON.stringify(['offer_take', 'o1', 'Tắt tag trần', 'Mặt bằng']));
+  await page.click('#know-close'); await page.click('#offer-no');
+  check('bấm Bỏ qua', JSON.stringify(await lastCall('offer_skip')) === JSON.stringify(['offer_skip', 'o1']));
+  await page.click('#offer-yes');
+  check('bấm Lưu ngay trên ô nhắn', JSON.stringify(await lastCall('offer_take')) === JSON.stringify(['offer_take', 'o1', idea.text, 'Mặt bằng']));
+  await know([first]);
+  check('xử lý xong thì lời đề xuất mất', !(await page.isVisible('#offer')));
+
+  // ---- file .md
+  const md = (name, text) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) });
+  await page.click('#add'); await page.locator('#menu').getByText('Dạy bot').click(); await page.locator('#menu').getByText('Quy tắc').click();
+  check('nút + dẫn tới đúng mục', await page.isVisible('#rules'));
+  await page.setInputFiles('#pick-md', []); await page.evaluate(() => { mdKind = 'rules'; });
+  await page.setInputFiles('#pick-md', [md('a.md', '- Ván 18'), md('anh.png', 'x'), { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from('- Tủ cao', 'utf16le')]) }]);
+  await page.waitForTimeout(100);
+  check('đọc cả UTF-16 của Notepad, file lạ thì để lại', JSON.stringify(await lastCall('teach')) === JSON.stringify(['teach', 'rules', [['a.md', '- Ván 18'], ['b.txt', '- Tủ cao']]]), await lastCall('teach'));
+  await receive({ type: 'taught', kind: 'rules', items: [{ text: 'Ván <i>18</i>', no: null }, { text: 'Tủ cao', no: null }, { text: 'dài', no: 'Quy tắc dài 812 ký tự, tối đa 500.' }], errors: [] });
+  check('xem trước từng mục, phần khác nhường chỗ, mục hỏng có lý do và không tick được', (await page.locator('#rules .taught .rule').count()) === 3 && !(await page.isVisible('#rule-text')) && (await page.locator('#rules .taught i').count()) === 0 && (await page.textContent('#rules .taught')).includes('anh.png') && await page.isDisabled('#rules .taught .no input') && (await page.textContent('#rules .taught .main')) === 'Thêm 2 quy tắc');
+  await shot('dark_9_xem_truoc_quy_tac');
+  await page.locator('#rules .taught input').nth(0).click();
+  check('bỏ tick thì đếm lại', (await page.textContent('#rules .taught .main')) === 'Thêm 1 quy tắc');
+  const beforeAdd = await lastCall('rule_add'); await page.click('#rules .taught .main');
+  check('chỉ gửi mục được tick', JSON.stringify(await lastCall('teach_add')) === JSON.stringify(['teach_add', 'rules', [[1, '']]]) && JSON.stringify(await lastCall('rule_add')) === JSON.stringify(beforeAdd));
+  await receive({ type: 'taught_done', kind: 'rules', count: 1, errors: [] });
+  check('thêm xong thì báo, mục trở lại như cũ', (await page.textContent('#rules .taught')) === 'Đã thêm 1 quy tắc. Áp dụng từ tin nhắn sau.' && await page.isVisible('#rule-text'));
+  await page.click('#rules-close');
+
+  await receive({ type: 'skills', list: [{ name: 'tu-bep', title: 'Dựng tủ <u>bếp</u>', description: 'dựng tủ bếp', on: true }] });
+  await page.click('#drawer-open'); await page.waitForTimeout(300); await page.click('#skills-open'); await page.waitForTimeout(300);
+  await page.locator('#skill-list').getByText('Xem', { exact: true }).click();
+  await receive({ type: 'skill_text', name: 'tu-bep', text: 'Hông <u>trước</u>' });
+  check('xem lại được chữ trong kỹ năng, không thành thẻ', (await page.textContent('#skill-list .strange')) === 'Hông <u>trước</u>' && (await page.locator('#skill-list u').count()) === 0);
+  await page.locator('#skill-list .vgd-checkbox').click();
+  check('tắt được kỹ năng', JSON.stringify(await lastCall('toggle_skill')) === JSON.stringify(['toggle_skill', 'tu-bep', false]));
+  await page.locator('#skill-list .rule button').nth(1).click(); await page.locator('#skill-list .rule button').nth(1).click();
+  check('xoá kỹ năng phải bấm hai lần', JSON.stringify(await lastCall('skill_delete')) === JSON.stringify(['skill_delete', 'tu-bep']));
+  // Kéo thả: vào mục đang mở là dạy bot, thả vào ô nhắn thì vẫn là gửi kèm
+  const dropOn = (selector, name) => page.evaluate(([to, file]) => { const data = new DataTransfer(); data.items.add(new File(['# Tủ\nLàm vầy'], file)); const over = new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }); const el = document.querySelector(to); el.dispatchEvent(over); const lit = !!document.querySelector('[data-teach].drop'); el.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true })); return lit; }, [selector, name]);
+  const lit = await dropOn('#skill-list', 'tu.md'); await page.waitForTimeout(100);
+  check('thả file .md vào mục Kỹ năng', lit && (await lastCall('teach'))[1] === 'skills' && (await lastCall('teach'))[2][0][0] === 'tu.md' && (await page.locator('.file').count()) === 0);
+  await receive({ type: 'taught', kind: 'skills', items: [{ name: 'tu', title: 'Tủ', about: '', no: null, note: 'Đã có kỹ năng trùng tên, bản cũ sẽ bị thay.' }, { name: 'ke', title: 'Kệ', about: 'dựng kệ', no: null, note: null }], errors: [] });
+  await shot('dark_9_xem_truoc_ky_nang');
+  const asked = JSON.stringify(await lastCall('teach_add')); await page.click('#skills .taught .main');
+  check('chưa ghi dùng khi nào thì nhắc, chưa thêm', JSON.stringify(await lastCall('teach_add')) === asked && (await page.locator('.about.need').count()) === 1);
+  await page.fill('#skills .about.need', 'dựng tủ áo'); await page.click('#skills .taught .main');
+  check('ghi xong thì thêm được', JSON.stringify(await lastCall('teach_add')) === JSON.stringify(['teach_add', 'skills', [[0, 'dựng tủ áo'], [1, 'dựng kệ']]]));
+  await receive({ type: 'taught_done', kind: 'skills', count: 2, errors: [] });
+  await page.click('#skills-close');
+  await dropOn('#composer', 'ghi.md'); await page.waitForTimeout(200);
+  check('thả file .md vào ô nhắn thì vẫn là gửi kèm', JSON.stringify(await lastCall('teach_add')).includes('skills') && (await page.evaluate(() => files.length)) === 1);
+  await page.evaluate(() => { files = []; showFiles(); });
   await page.evaluate(t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }, themeNow);
 
   // ---- khung nằm như tray
@@ -797,13 +848,13 @@ const check = (name, ok, detail) => {
   check('thu gọn thì lời nhắn nói phần mềm nào chờ', (await page.textContent('#bubble-note')) === '3ds Max chờ cho phép', await page.textContent('#bubble-note'));
   const beforeLow = page.viewportSize();
   await page.setViewportSize({ width: 400, height: 506 });
-  await standards({ version: '1.3.0', news: ['1.3.0', 'Sửa món, file LayOut, hoàn tác, chụp ảnh: khung chat có công cụ mới thì bot dùng công cụ đó trước. Bản cũ hơn vẫn làm theo cách cũ.'] });
+  await know([], [{ id: 'o2', topic: 'Tủ bếp', text: 'Tủ âm tường phải trừ mỗi bên 20 mm để lắp, và kiểm lại chiều cao trần thật trong model trước khi dựng, vì bản vẽ hay ghi cao độ chưa trừ lớp hoàn thiện.' }]);
   await receive({ type: 'tray', able: true, side: 'bubble', folded: false, corner: 'br', bubble: true });
   await page.waitForTimeout(100);
   const askSeen = await page.evaluate(() => { const log = document.getElementById('log').getBoundingClientRect(); return [...document.querySelectorAll('#q71 .where, #q71 button')].map(b => b.getBoundingClientRect()).every(b => b.height > 0 && b.top >= document.getElementById('programs').getBoundingClientRect().bottom && b.bottom <= log.bottom + 1); });
-  check('khung thấp, có tin quy chuẩn mới: bung ra là thấy ngay phần mềm nào hỏi và nút cho phép', askSeen && !(await page.isVisible('#fresh'))); await shot('chung_3_khung_thap');
+  check('khung thấp, có đề xuất kinh nghiệm: bung ra là thấy ngay phần mềm nào hỏi và nút cho phép', askSeen && !(await page.isVisible('#offer'))); await shot('chung_3_khung_thap');
   await page.click('#q71 button:last-child');
-  check('trả lời xong thì tin quy chuẩn hiện lại', await page.isVisible('#fresh')); await page.click('#fresh-close');
+  check('trả lời xong thì đề xuất hiện lại', await page.isVisible('#offer')); await know([]);
   await page.setViewportSize(beforeLow);
   await receive({ type: 'tray', able: true, side: 'free', folded: false, corner: 'br', bubble: true });
   await receive({ type: 'running', value: false });
