@@ -176,6 +176,38 @@ check('gửi rồi thì ảnh được giữ lại để xem', bool(wait(lambda:
 wait(lambda: False, 2)
 kg.picture('chung_da_gui_anh')
 
+# ---- chụp vùng: bấm nút, màn hình phủ tối, kéo chọn một vùng, ảnh vào ô nhắn; Esc thì thôi
+def snip():
+    cs.click(at[0] + 178, at[3] - UP - 93)
+    return wait(lambda: next((one for one in cs.windows(frame.pid) if one != window), None), 10)
+
+
+cover = snip()
+check('bấm Chụp vùng thì phủ cả màn hình, khung chat không che', bool(cover) and rect(cover) == (0, 0, cs.user32.GetSystemMetrics(0), cs.user32.GetSystemMetrics(1)) and cs.at(*spot) == cover, (cover and rect(cover), cs.at(*spot)))
+wait(lambda: False, 0.6)
+kg.picture('chung_chup_vung')
+cs.user32.SetCursorPos(120, 200)
+cs.user32.mouse_event(2, 0, 0, 0, 0)
+for step in range(1, 11):
+    cs.user32.SetCursorPos(120 + 32 * step, 200 + 20 * step)
+    wait(lambda: False, 0.03)
+kg.picture('chung_chup_vung_keo')
+cs.user32.mouse_event(4, 0, 0, 0, 0)
+check('thả chuột thì hết phủ, khung chat hiện lại đúng chỗ', bool(wait(lambda: not cs.user32.IsWindow(cs.P(cover)) and cs.at(*spot) == window, 10)) and rect(window) == at, rect(window))
+wait(lambda: False, 1.5)
+kg.picture('chung_chup_vung_xong')
+before = set(sent())
+cs.send(window, 'xem hình vừa chụp', up=UP)
+new = wait(lambda: [name for name in sent() if name not in before and name.endswith('.png')], 20) or []
+sizes = [Image.open(os.path.join(folder, name)).size for folder, _, names in os.walk(os.path.join(DATA, 'VGD_AI_Chat', 'da_gui')) for name in names if name in new]
+check('ảnh gửi đi đúng vùng đã kéo', (320, 200) in sizes, sizes)
+wait(lambda: False, 2)
+cover = snip()
+wait(lambda: False, 0.5)
+cs.keys(0x1B)
+check('Esc thì thôi', bool(cover) and bool(wait(lambda: not cs.user32.IsWindow(cs.P(cover)) and cs.at(*spot) == window, 10)))
+wait(lambda: False, 1)
+
 # ---- kéo mép cho khung to lên, phóng to, trả về; bong bóng đứng nguyên
 def hold(start, by):
     """Nhấn chuột ở một chỗ, kéo đi, thả."""

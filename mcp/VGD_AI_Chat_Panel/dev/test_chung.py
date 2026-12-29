@@ -569,6 +569,120 @@ class Shared(unittest.TestCase):
         self.assertIn('NoMethodError', open(log, encoding='utf-8').read())
         os.remove(log)
 
+    # ---- nhiều đoạn chat cùng làm (app/rooms.rb)
+
+    def rooms(self):
+        """[tên, trạng thái, đang hiện] của từng đoạn trên hàng đoạn chat."""
+        found = self.khung.last('rooms')
+        return [(row['title'], row['state'], row['id'] == found['now']) for row in found['list']] if found else []
+
+    def go(self, title):
+        found = next(row for row in self.khung.last('rooms')['list'] if row['title'].startswith(title))
+        self.khung.call('room', found['id'])
+        self.khung.wait(lambda: self.khung.last('rooms')['now'] == found['id'] and self.khung.last('state')['tab'] != None)
+
+    def fresh(self):
+        """Bấm Chat mới lúc đang làm: thêm một đoạn trống."""
+        before = self.khung.last('state')['tab']
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: self.khung.last('state')['tab'] != before and self.khung.last('state')['log'] == [])
+        return self.khung.last('state')['tab']
+
+    def test_15_rooms(self):
+        """Đang làm mà mở chat mới thì đoạn cũ làm tiếp phía sau; hai đoạn cần một cửa sổ thì đoạn sau chờ."""
+        self.mode('acceptEdits')
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: self.khung.last('state')['log'] == [])
+        self.assertEqual(self.rooms(), [])
+        first = self.khung.last('state')['tab']
+        boxes, groups = self.boxes(), self.groups()
+        self.khung.send('việc một\nGOI max_scene_info\n%s\nCHO 6' % BOX)
+        self.khung.wait(lambda: self.boxes() == boxes + 1)
+        second = self.fresh()
+        self.assertEqual(self.rooms(), [('việc một', 'work', False), ('Chat mới', '', True)])
+        said, _ = self.khung.turn('việc hai\nGOI model_info\n' + group('G2'))
+        self.assertEqual(self.groups(), groups + ['G2'], said)
+        self.assertEqual(self.rooms(), [('việc một', 'work', False), ('việc hai', '', True)])
+        self.assertNotIn('việc một', ' '.join(said))
+        # 3ds Max đang do đoạn một giữ tới hết lượt
+        self.khung.send('việc ba\nGOI max_scene_info\n%s' % BOX)
+        self.khung.wait(lambda: 'Chờ đoạn chat khác làm xong trong 3ds Max' in self.khung.last('activity')['text'])
+        self.assertEqual(self.boxes(), boxes + 1)
+        self.khung.wait(lambda: self.rooms()[0][1] == 'done')
+        self.khung.wait(lambda: self.boxes() == boxes + 2)
+        self.khung.wait(lambda: self.khung.last('running')['value'] is False)
+        # Chữ đang gõ ở lại đúng đoạn, kể cả khi trang gửi trễ
+        self.go('việc một')
+        self.assertEqual(self.khung.last('state')['tab'], first)
+        self.khung.call('draft', 'chữ của đoạn hai', [], False, second, [], None)
+        self.assertEqual(self.rooms()[0], ('việc một', '', True))
+        self.assertIn('Đã nghe: ', self.log(-1))
+        self.assertFalse(any('việc hai' in m['text'] for m in self.khung.last('state')['log']))
+        self.go('việc hai')
+        self.assertEqual(self.khung.last('state')['draft']['text'], 'chữ của đoạn hai')
+        self.khung.call('draft', '', [], False, second, [], None)
+        # Hai đoạn là hai cuộc trò chuyện
+        one, two, three = [next(g['session'] for g in reversed(kg.heard(DATA)) if name in g['text'].splitlines()) for name in ('việc một', 'việc hai', 'việc ba')]
+        self.assertTrue(one != two == three, (one, two, three))
+
+    def test_16_rooms_asking(self):
+        """Đoạn phía sau xin phép thì hàng đoạn chat báo, qua đó mới thấy ô xin phép; dừng một đoạn không đụng đoạn kia."""
+        self.mode('default')
+        boxes = self.boxes()
+        self.khung.send('CHO 1.5\n%s' % BOX)
+        self.khung.wait(lambda: self.khung.last('running')['value'] is True)
+        self.go('việc một')
+        questions = len(self.khung.every('question'))
+        self.khung.wait(lambda: self.rooms()[1][1] == 'ask')
+        self.assertEqual(len(self.khung.every('question')), questions)
+        self.khung.send('CHO 30')
+        self.khung.wait(lambda: self.rooms()[0][1] == 'work')
+        self.go('việc hai')
+        self.khung.wait(lambda: len(self.khung.every('question')) > questions)
+        self.khung.call('answer', self.khung.last('question')['id'], True, False)
+        self.khung.wait(lambda: self.boxes() == boxes + 1)
+        self.khung.wait(lambda: self.rooms()[1][1] == '')
+        self.assertEqual(self.rooms()[0][1], 'work')
+        # Mở đoạn cũ trong lúc làm thì cũng ra ô riêng; đủ số thì nói
+        for _ in range(2):
+            self.khung.send('CHO 30')
+            self.khung.wait(lambda: self.khung.last('running')['value'] is True)
+            self.fresh()
+        self.khung.send('CHO 30')
+        self.khung.wait(lambda: self.khung.last('running')['value'] is True)
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: 'Đang mở 4 đoạn chat rồi' in self.khung.last('message')['text'])
+        self.khung.call('stop')
+        self.khung.wait(lambda: self.khung.last('message')['text'] == 'Đã dừng.')
+        self.assertEqual([state for _, state, _ in self.rooms()], ['work', 'work', 'work', ''])
+        # Bong bóng còn đoạn đang chạy thì vẫn giữ chỗ với khung riêng của SketchUp. Bên đó nhờ dừng thì dừng hết
+        self.assertEqual(self.su.wait(lambda: self.su.last('apps')['busy'])['name'], 'bong bóng chung')
+        self.su.call('apps_stop')
+        self.khung.wait(lambda: not any(state == 'work' for _, state, _ in self.rooms()))
+        self.su.wait(lambda: self.su.last('apps')['busy'] is None)
+
+    def test_17_rooms_closing(self):
+        """Bỏ một đoạn thì các đoạn khác còn nguyên, đoạn bị bỏ mở lại được trong danh sách cũ."""
+        while self.rooms():
+            self.khung.call('room_close', next(row['id'] for row in self.khung.last('rooms')['list'] if not row['title'].startswith('việc hai')))
+            self.pump_rooms(len(self.rooms()))
+        self.assertTrue(any('việc hai' in m['text'] for m in self.khung.last('state')['log']))
+        old = self.khung.last('state')['old']
+        at = next(i for i, row in enumerate(old) if row['title'].startswith('việc một'))
+        # Đang làm mà mở đoạn cũ thì nó ra ô riêng, đoạn đang làm vẫn chạy
+        self.khung.send('CHO 2')
+        self.khung.wait(lambda: self.khung.last('running')['value'] is True)
+        self.khung.call('open_old', at)
+        self.khung.wait(lambda: len(self.rooms()) == 2 and self.log(0).startswith('việc một'))
+        self.assertEqual([state for _, state, _ in self.rooms()], ['work', ''])
+        self.khung.wait(lambda: self.rooms()[0][1] == 'done')
+        self.khung.call('room_close', self.khung.last('rooms')['list'][0]['id'])
+        self.pump_rooms(2)
+        self.mode('acceptEdits')
+
+    def pump_rooms(self, before):
+        self.khung.wait(lambda: len(self.rooms()) < before)
+
     def test_98_closing(self):
         """Phần mềm đóng thì bong bóng biết, không gửi việc đi đâu nữa."""
         self.su.close()

@@ -285,9 +285,27 @@ async function crafts(browser) {
   await page.close();
 }
 
+// ---- chụp vùng: trang nhờ cửa sổ chụp (ChupVung.cs), ảnh về nằm trong ô nhắn
+async function snips(browser) {
+  const page = await openPage(browser, { viewport: { width: 428, height: 554 } });
+  await page.receive({ type: 'tray', able: true, side: 'bubble', folded: false, corner: 'br', bubble: true, soft: true });
+  await page.waitForTimeout(400);
+  const spot = await page.evaluate(() => { const r = document.getElementById('snip').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2 - document.getElementById('note').getBoundingClientRect().top - document.getElementById('note').offsetHeight / 2]; });
+  // test_cua_so.py bấm đúng chỗ này bằng chuột thật
+  check('nút Chụp vùng nằm cạnh nút Ghi chú', Math.abs(spot[0] - 178) < 6 && Math.abs(spot[1]) < 3, spot);
+  if (process.env.VGD_SHOTS) await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'chup_vung.png') });
+  await page.click('#snip');
+  check('bấm Chụp vùng thì nhờ cửa sổ', await page.evaluate(() => window.told.includes('chup')));
+  await page.evaluate(() => window.fromWindow({ loai: 'anh_chup', anh: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }));
+  await page.waitForTimeout(200);
+  check('ảnh chụp vào ô nhắn, chữ gõ tiếp được', (await page.locator('#images .thumb').count()) === 1 && await page.evaluate(() => images[0].startsWith('data:image/png;base64,iVBOR') && document.activeElement.id === 'text'));
+  check('không lỗi JavaScript khi chụp vùng', !page.problems.length, page.problems);
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
-  await Promise.all([cuts(browser), viewer(browser), tiles(browser), crafts(browser)]);
+  await Promise.all([cuts(browser), viewer(browser), tiles(browser), crafts(browser), snips(browser)]);
   await browser.close();
   console.log(failures.length ? `CÓ ${failures.length} LỖI` : 'TẤT CẢ ĐẠT');
   process.exit(failures.length ? 1 : 0);

@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.35. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.36. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -13,6 +13,8 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.35. Xem "Trạng thái kiểm th�
 
 - Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Bấm ô thì mở phần mềm đó, đang mở thì đưa cửa sổ ra trước; chuột phải để chọn bản khác. Đèn đỏ là chưa mở, xanh là đang mở, vàng là còn thay đổi chưa lưu (AutoCAD LT không hỏi được nên không có vàng). Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
 - Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
+- Nút Chụp vùng: kéo chọn một vùng bất kỳ trên màn hình, ảnh vào ô nhắn, ghi chú lên được. Dùng cho LayOut và phần mềm khác không nối được.
+- Nhiều đoạn chat cùng làm, tối đa 4: đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
 - Khung chat to nhỏ được: kéo mép hoặc góc phía đối diện nút tròn, có nút thu nhỏ và phóng to trên đầu khung; bong bóng đứng nguyên. Để kiểu Tự do thì nó là cửa sổ thường, có nút của Windows và ô trên thanh tác vụ.
@@ -30,6 +32,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.35. Xem "Trạng thái kiểm th�
 - SketchUp và 3ds Max chỉ nhận lệnh từ đúng chương trình trong `%LOCALAPPDATA%\Programs\VGD_AI_Chat`, có khoá đổi mỗi lần mở. Không nới đường nối cho Claude bên ngoài: công tắc và ô hỏi bên đó giữ nguyên.
 - App Craft: phần chat mở `gridcraft-cli mcp`, `pdfcraft-cli mcp` có sẵn trong app, chạy ngầm. Hai chương trình đó tự ghi đè không hỏi, GridCraft 0.20.0 còn đọc được file ở mọi chỗ trên máy, nên `app/craft.rb` không đưa thẳng công cụ của app cho model: chỉ có bộ công cụ riêng, lệnh theo danh sách cho phép, mọi đường dẫn đều kiểm trước.
 - Không nhúng trình duyệt vào trong 3ds Max: trên Windows, trình duyệt kèm Qt 5.15 và 6.5 làm cả chương trình tắt ngang khi bấm vào ô nhắn, mất cảnh chưa lưu.
+- LayOut không cho chương trình khác điều khiển cửa sổ đang mở: Ruby API của LayOut chỉ chạy bên trong SketchUp và làm trên file .layout. Nên bot chỉ xem ảnh chụp vùng, và đọc, sửa file đã lưu bằng `layout_info`, `layout_edit` (cần mở SketchUp), ra file mới.
 - Đoạn chat chung nằm trong thư mục dữ liệu của AI Chat trên máy (`shared.rb`). Không có gì gửi ra ngoài ngoài những gì khung chat trong SketchUp vẫn gửi cho hãng của model đang chọn.
 
 ## Cài, đóng gói

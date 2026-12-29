@@ -49,6 +49,10 @@
   .from { width:fit-content; margin:0 0 3px auto; font-size:11.5px; color:var(--vgd-muted); }
   body:not([data-app=su]) .su { display:none !important; }
   /* Bong bóng chung: mỗi phần mềm một ô, ô đang làm hoặc vừa dùng thì nổi lên */
+  #rooms { display:flex; gap:4px; padding:0 10px 7px; } #rooms > div { flex:1 1 0; min-width:0; display:flex; align-items:center; border:1px solid var(--vgd-border); border-radius:8px; } #rooms > .now { background:var(--vgd-tint); border-color:var(--vgd-accent); }
+  #rooms button { height:26px; border:0; background:none; color:var(--vgd-text); } #rooms .name { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 0 0 8px; text-align:left; } #rooms .name span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #rooms .name i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vgd-border); } #rooms .work i { background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } #rooms .ask i { background:var(--vgd-danger); } #rooms .done i { background:var(--vgd-success); }
+  #rooms .shut { flex:none; width:24px; padding:0; color:var(--vgd-muted); } #rooms .shut:hover { color:var(--vgd-danger); } #rooms .shut svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; }
   #programs { display:flex; gap:4px; padding:0 10px 9px; } #programs > button { flex:1 1 0; min-width:0; display:grid; grid-template-columns:auto 1fr auto; gap:0 7px; align-items:center; text-align:left; padding:5px 8px 6px; border:1px solid transparent; border-radius:10px; background:var(--vgd-elevated); font-size:11.5px; line-height:1.35; }
   #programs > button:hover:not(:disabled) { border-color:var(--vgd-accent); } #programs > button:disabled { opacity:1; }
   #programs img { grid-row:1 / 3; width:20px; height:20px; } #programs span { grid-column:2 / 4; } #programs img ~ b, #programs img ~ span { grid-column-start:2; } #programs b:first-child { grid-column:1 / 3; } #programs b:first-child ~ span { grid-column:1 / 4; }
@@ -265,6 +269,7 @@
   <button class="icon" id="small" aria-label="Thu nhỏ thành bong bóng" title="Thu nhỏ thành bong bóng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12"/></svg></button>
   <button class="icon" id="big" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
 </header>
+<div id="rooms" role="group" aria-label="Các đoạn chat đang mở" hidden></div>
 <div id="programs" role="status" aria-label="Phần mềm đang mở" hidden></div>
 </div>
 <section id="pins" class="su" aria-label="Comment trên model" hidden>
@@ -369,7 +374,7 @@
     <div id="files"></div>
     <p id="files-long" role="status" hidden></p>
     <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
-    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><span class="gap"></span>
+    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><button class="icon" id="snip" type="button" aria-label="Chụp vùng" title="Chụp một vùng trên màn hình, như trang LayOut, rồi gửi kèm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg></button><span class="gap"></span>
       <button class="icon mic" type="button" data-for="text"></button>
       <button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button><button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button></div>
     <input type="file" id="pick-file" multiple hidden><input type="file" id="pick-md" accept=".md,.markdown,.txt" multiple hidden>
@@ -555,6 +560,7 @@ function setRunning(value) {
   refreshSend();
   $('mode').disabled = value;
   $('model').disabled = value || settingUp;
+  tellNew();
   clearInterval(clockTimer);
   $('clock').textContent = '';
   if (value) $('activity').textContent = 'Đang nghĩ…';
@@ -770,7 +776,7 @@ function showOld(list) {
     row.className = 'old'; open.className = 'item'; remove.className = 'remove';
     open.innerHTML = `<span>${escapeHtml(chat.title)}</span><small>${escapeHtml(chat.at)}</small>`;
     open.title = chat.title;
-    open.onclick = () => { openDrawer(false); sketchup.open_old(i); };
+    open.onclick = () => { openDrawer(false); leaveDraft(() => sketchup.open_old(i)); };
     remove.textContent = 'Xoá';
     // Xoá là mất hẳn nên phải bấm hai lần
     remove.onclick = () => { if (remove.classList.contains('sure')) return sketchup.delete_old(i); remove.classList.add('sure'); remove.textContent = 'Xoá hẳn?'; };
@@ -822,6 +828,50 @@ showApp('su');
 function showFile(e) {
   $('file').textContent = app === 'chung' ? 'VGD AI Chat' : e.file;
   $('folder').textContent = 'Thư mục: ' + e.folder;
+}
+
+// ---- nhiều đoạn chat cùng làm ở bong bóng chung (rooms.rb). Từ hai đoạn mới hiện hàng này
+// state: ask (chờ cho phép), work, done (xong mà chưa xem), trống là đang rảnh
+const ROOM_STATES = { ask: 'chờ cho phép', work: 'đang làm', done: 'đã xong, chưa xem', '': '' };
+let rooms = { now: '', list: [] };
+function showRooms(e) {
+  const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.room : null;
+  rooms = e;
+  $('rooms').hidden = !e.list.length;
+  $('rooms').textContent = '';
+  e.list.forEach(room => {
+    const box = document.createElement('div'), name = document.createElement('button'), title = document.createElement('span'), shut = document.createElement('button'), here = room.id === e.now;
+    box.className = [here && 'now', room.state].filter(Boolean).join(' ');
+    name.type = shut.type = 'button'; name.className = 'name'; name.dataset.room = room.id;
+    title.textContent = room.title;
+    name.title = [room.title, ROOM_STATES[room.state]].filter(Boolean).join(', ');
+    name.setAttribute('aria-label', name.title); name.setAttribute('aria-pressed', here);
+    name.append(document.createElement('i'), title);
+    name.onclick = () => { if (!here) goRoom(room.id); };
+    shut.className = 'shut'; shut.title = 'Bỏ đoạn này khỏi hàng, vẫn còn trong đoạn chat cũ'; shut.setAttribute('aria-label', 'Bỏ đoạn ' + room.title);
+    shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+    shut.onclick = () => leaveDraft(() => sketchup.room_close(room.id));
+    box.append(name, shut); $('rooms').appendChild(box);
+  });
+  const again = at && $('rooms').querySelector(`[data-room="${at}"]`);
+  if (again) again.focus();
+  tellNew();
+  showStrip();
+}
+function tellNew() { $('new').title = running && rooms.now ? 'Chat mới (đoạn này làm tiếp phía sau)' : running ? 'Bot đang làm dở, chờ xong rồi mở chat mới' : 'Chat mới (đoạn này được cất lại)'; }
+// Đoạn khác đang chờ cho phép, đang làm hoặc vừa xong
+const awayRoom = state => rooms.list.find(room => room.id !== rooms.now && room.state === state);
+// Bấm vào bong bóng đang báo thì tới đúng đoạn nó báo
+function nextRoom() {
+  if (document.querySelector('#messages .question, #asks .question')) return null;
+  return awayRoom('ask') || (!running && !unseen && awayRoom('done')) || null;
+}
+function goRoom(id) { leaveDraft(() => sketchup.room(id)); }
+// Cất chữ đang gõ vào đoạn này rồi mới qua đoạn khác
+function leaveDraft(go) {
+  if (filesBusy()) return addMessage('note', 'Tệp đang được đọc, chờ một chút rồi đổi đoạn chat.');
+  if (draftTimer) saveDraft();
+  go();
 }
 
 // ---- ba ô phần mềm ở bong bóng chung: đang mở file gì, đèn báo, bấm để mở hoặc đưa cửa sổ ra trước
@@ -923,8 +973,8 @@ function openCraft(open) {
 // ---- khung nằm như tray: áp mép trái, mép phải hoặc tự do (dock.rb)
 let tray = { able: false, side: 'free', folded: false }, unseen = false, wasRunning = false;
 function showTray(e) {
-  if (tray.folded && !e.folded) unseen = false;
-  const before = tray;
+  const before = tray, opened = tray.folded && !e.folded, waits = opened && nextRoom();
+  if (opened) unseen = false;
   tray = e;
   $('place-box').hidden = !e.able;
   document.querySelectorAll('#place button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === e.side));
@@ -951,6 +1001,7 @@ function showTray(e) {
   $('quit').hidden = !round || !e.soft; $('drawer-quit').hidden = !e.soft;
   if (before.side !== e.side || before.folded !== e.folded || before.corner !== e.corner) askQuit(false);
   showStrip();
+  if (waits) goRoom(waits.id);
   if (e.soft && document.documentElement.classList.contains('clear')) {
     document.documentElement.classList.remove('clear');
     document.body.classList.add('fresh');
@@ -969,7 +1020,11 @@ if (shell) shell.addEventListener('message', e => {
   else if (e.data === 'bung') { if (tray.folded) sketchup.fold(false, devicePixelRatio); }
   else if (e.data.loai === 'phan_mem') { machine = e.data.list; if (programs) showPrograms(programs); }
   else if (e.data.loai === 'loi') addMessage('note', e.data.chu);
+  else if (e.data.loai === 'anh_chup') { addFiles([new File([Uint8Array.from(atob(e.data.anh), c => c.charCodeAt(0))], 'vùng chụp.png', { type: 'image/png' })]); $('text').focus(); }
 });
+// Chụp vùng (ChupVung.cs): ảnh vào ô nhắn như ảnh dán, bấm vào ảnh thì ghi chú lên được
+$('snip').hidden = !shell;
+$('snip').onclick = () => tellWindow('chup');
 
 // Bản sao mang cùng id để ăn cùng kiểu dáng; nó đứng sau nên $('bubble') vẫn là nút thật
 // Bong bóng qua góc khác của cửa sổ thì để bản cũ đứng lại tới khi cửa sổ dời xong, cho khỏi nháy.
@@ -1010,9 +1065,9 @@ function showStrip() {
   const asking = document.querySelector('#messages .question, #asks .question');
   document.body.classList.toggle('asking', Boolean(asking));
   if (!tray.folded) { if (tray.side === 'bubble') showBubble('', ''); return; }
-  const state = asking ? 'ask' : running ? 'work' : unseen ? 'done' : '';
+  const state = asking || awayRoom('ask') ? 'ask' : running || awayRoom('work') ? 'work' : unseen || awayRoom('done') ? 'done' : '';
   $('strip').className = [tray.side === 'left' && 'left', state].filter(Boolean).join(' ');
-  const said = { ask: asking && asking.dataset.app ? asking.dataset.app + ' chờ cho phép' : 'Chờ anh/chị cho phép', work: 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
+  const said = { ask: asking && asking.dataset.app ? asking.dataset.app + ' chờ cho phép' : !asking && awayRoom('ask') ? 'Đoạn khác chờ cho phép' : 'Chờ anh/chị cho phép', work: 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
   $('strip').querySelector('em').textContent = said;
   $('strip').setAttribute('aria-label', `Mở khung chat${said ? '. ' + said : ''}`);
   if (tray.side === 'bubble') showBubble(state, said);
@@ -1296,7 +1351,7 @@ const handlers = {
   clock: showClock, limits: showLimits,
   links: showLinks, craft: showCraft, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
-  question: addQuestion, programs: showPrograms, outside: showOutside, tray: showTray, places: showPlaces,
+  question: addQuestion, programs: showPrograms, rooms: showRooms, outside: showOutside, tray: showTray, places: showPlaces,
   // Bot được nhờ mở phần mềm: cửa sổ mở, y như bấm vào ô của phần mềm đó
   open_app: e => tellWindow(`mo ${e.id} -1`),
   copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')
@@ -1476,8 +1531,8 @@ $('text').addEventListener('paste', e => {
 $('pick-file').onchange = () => { addFiles([...$('pick-file').files]); $('pick-file').value = ''; };
 $('send').onclick = send;
 $('stop').onclick = $('elsewhere-stop').onclick = () => sketchup.stop();
-$('new').onclick = () => sketchup.new_chat();
-$('drawer-new').onclick = () => { openDrawer(false); sketchup.new_chat(); };
+$('new').onclick = () => leaveDraft(() => sketchup.new_chat());
+$('drawer-new').onclick = () => { openDrawer(false); leaveDraft(() => sketchup.new_chat()); };
 $('drawer-open').onclick = e => { e.stopPropagation(); openDrawer(!drawerShown()); };
 $('main').addEventListener('click', () => { if (drawerShown()) openDrawer(false); });
 $('down').onclick = toBottom;

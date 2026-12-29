@@ -2,19 +2,19 @@
 
 Khung chat trong SketchUp: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.35, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.35_261229.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.36, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.36_261229.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
 ## Tính năng
 
-- Khung chat kiểu bong bóng nổi (mặc định): nút tròn nổi trên vùng vẽ, kéo đi được, bấm thì bung khung chat cạnh nó, bấm nữa thì thu lại.
+- Khung chat kiểu bong bóng nổi (mặc định khi máy chưa cài bong bóng chung; có rồi thì mặc định áp mép phải, để khỏi có hai bong bóng): nút tròn nổi trên vùng vẽ, kéo đi được, bấm thì bung khung chat cạnh nó, bấm nữa thì thu lại.
 - Hoặc khung chat nằm như tray: áp mép phải (hoặc trái) vùng vẽ, cao bằng vùng vẽ, đi theo cửa sổ SketchUp, thu lại thành dải mỏng được. Muốn thì để khung tự do như trước.
 - Chọn model: Claude (Haiku, Sonnet, Opus, Fable), Gemini và ChatGPT (thử nghiệm).
 - Cài công cụ và đăng nhập bằng nút bấm, không cần mở terminal.
 - Thêm tệp vào tin nhắn bằng nút, kéo thả hoặc dán: ảnh, PDF, Word, Excel, PowerPoint, tệp chữ, DXF; tệp SketchUp, DWG và mô hình khác thì bot nhập vào model khi được nhờ.
 - Bấm ảnh, tệp trong khung chat, chưa gửi hay đã gửi, để xem lại: ảnh phóng to và kéo được, PDF lật trang, Word, Excel hiện phần chữ; loại khác thì mở bằng phần mềm mặc định của máy. Dấu X để bỏ trước khi gửi.
-- Ghi chú đánh số trên hình: chụp khung nhìn của SketchUp, 3ds Max, AutoCAD (nút Ghi chú trong bong bóng chung), hoặc mở ảnh, trang PDF rồi bấm Ghi chú; bấm vào chỗ cần sửa, gõ, gửi một lần. Bot làm theo từng số, biết đúng món dưới mỗi số, và đánh dấu xong từng số trong đoạn chat.
+- Ghi chú đánh số trên hình: chụp khung nhìn của SketchUp, 3ds Max, AutoCAD (nút Ghi chú trong bong bóng chung), chụp một vùng màn hình bất kỳ (nút cạnh đó), hoặc mở ảnh, trang PDF rồi bấm Ghi chú; bấm vào chỗ cần sửa, gõ, gửi một lần. Bot làm theo từng số, biết đúng món dưới mỗi số, và đánh dấu xong từng số trong đoạn chat.
 - Chạy Ruby trong SketchUp, xem model, chụp khung nhìn, scene, từng món hoặc góc chuẩn để tự kiểm tra; chụp xong trả lại góc nhìn như cũ.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
@@ -219,11 +219,11 @@ Hướng dẫn cho người dùng: `HUONG_DAN.md`.
 
 ## Tải lại code
 
-Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.35 từ bản cũ hơn thì phải mở lại.
+Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolbar hoặc bộ theo dõi đổi file (`main.rb`), hoặc bản có thêm file mã mới, chỉ có hiệu lực sau khi mở lại SketchUp. Lên 0.5.1-beta.36 từ bản cũ hơn thì phải mở lại.
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.35:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.36:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.

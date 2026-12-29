@@ -39,6 +39,10 @@ module VGD
         end
       end
 
+      def touched?(window)
+        @counts.any? { |known, count| known.pid == window.pid && count.positive? }
+      end
+
       def ready?
         !@running && @counts.values.any?(&:positive?)
       end
@@ -116,10 +120,11 @@ module VGD
     class SharedTab < Tab
       attr_writer :name
 
-      def initialize(undo)
+      # fresh: đoạn mới, không nối tiếp đoạn vừa nhắn gần nhất
+      def initialize(undo, fresh: false)
         super(nil)
         @undo = undo
-        found = Shared.pointed
+        found = Shared.pointed unless fresh
         join(found[:file]) if found
       end
 
@@ -163,20 +168,184 @@ module VGD
       BACKUPS = { 'max' => Links::Max::FOLDER, 'cad' => Links::Cad::FOLDER }.freeze
       LOOKING = { 'windows' => 'Đang xem các cửa sổ đang mở', 'open_app' => 'Đang mở phần mềm' }.freeze
 
-      # dock: khối dựng phần chỗ đặt khung. on_open: báo đang mở mấy cửa sổ của ba phần mềm, để biết lúc nào tự tắt. on_quit: người dùng bấm tắt hẳn bong bóng
-      def initialize(dock: nil, on_open: nil, on_quit: nil)
+      # Việc nhờ chính trang làm, đoạn nào đang hiện cũng làm được
+      ANYWHERE = %w[draw_page pdf_data open_app].freeze
+
+      attr_reader :id
+
+      # rooms: các đoạn chat đang mở (rooms.rb). dock: khối dựng phần chỗ đặt khung. on_quit: người dùng bấm tắt hẳn bong bóng
+      def initialize(rooms, first: true, dock: nil, on_quit: nil)
+        @rooms = rooms
+        @first = first
+        @id = SecureRandom.hex(4)
         @make_dock = dock
-        @on_open = on_open
         @on_quit = on_quit
         super()
       end
 
-      # Bong bóng sắp tắt
-      def close
-        shutdown
+      # ---- cho rooms.rb
+
+      def busy?
+        !@turn.nil? || @tab.undo.running?
+      end
+
+      def asking?
+        @questions.any?
+      end
+
+      def file
+        @tab.file
+      end
+
+      # Đã nhắn, hoặc đang gõ dở
+      def talked?
+        @tab.data['log'].any? || !@tab.draft['text'].to_s.strip.empty? || %w[images files].any? { |kind| @tab.draft[kind].to_a.any? }
+      end
+
+      def title
+        first = @tab.data['log'].find { |line| line['role'] == 'user' }
+        first ? first['text'].to_s.strip.lines.first.to_s.strip[0, Rooms::TITLE] : 'Chat mới'
+      end
+
+      def state
+        return 'ask' if asking?
+        return 'work' if busy?
+
+        @unseen ? 'done' : ''
+      end
+
+      # Hiện đoạn này lên trang
+      def redraw
+        @dialog.to_page
+        @unseen = false
+        push_state
+      end
+
+      def redraw_tray
+        push_tray
+      end
+
+      def tell(event)
+        push(event)
+      end
+
+      def tab_named(id)
+        @tab if @tab.id == id
+      end
+
+      def halt(reason)
+        stop(reason)
+      end
+
+      def drawing?(id)
+        pages_waiting.key?(id)
+      end
+
+      def forget_undo(window)
+        return unless @tab.undo.touched?(window) && !@tab.undo.running?
+
+        @tab.undo.clear
+        push_undo
+      end
+
+      def close_crafts
+        @links.close_crafts
+      end
+
+      # Trang PDF vẽ xong thì trả về đúng đoạn đã nhờ
+      def page_drawn(id, data, reason)
+        owner = drawing?(id) ? self : @rooms.drawing(id)
+        owner.equal?(self) ? super : owner&.page_drawn(id, data, reason)
+      end
+
+      # Mở đoạn cũ ở đây: nối tiếp một tệp, hoặc nhận một đoạn đã cất trong đoạn khác
+      def continue(file: nil, chat: nil, place: nil)
+        file ? @tab.join(file) : @tab.data = Store.new_chat.merge(chat.reject { |key, _| key == 'at' })
+        @tab.save if chat
+        Shared.point(@tab.file, place || talk_name) if @tab.file
+        other_chat
+      end
+
+      # Bỏ đoạn này, bong bóng và các đoạn khác vẫn chạy
+      def leave
+        stop
+        [@setup, @limits, @models].each(&:shutdown)
+        @links.on_change = nil
+        @links.shutdown
+        stop_watching
+        stop_looking
+        @server&.close
+        FileUtils.rm_rf(turn_dir)
       end
 
       private
+
+      def shown?
+        @dialog&.front?
+      end
+
+      def push(event)
+        return super if shown? || !ANYWHERE.include?(event['type'])
+
+        UI::HtmlDialog.page.push(JSON.generate(event))
+      end
+
+      # Mỗi đoạn một bản riêng, vì các lớp này nhớ câu đang trả lời dở
+      def engine_for(choice)
+        engine, model = super
+        @engines ||= {}
+        [@engines[engine.id] ||= engine.class.new, model]
+      end
+
+      def turn_dir
+        File.join(Store.run_dir, "doan_#{@id}").tap { |dir| FileUtils.mkdir_p(dir) }
+      end
+
+      def tab_with(id)
+        super || @rooms.tab(id)
+      end
+
+      def waiting
+        super
+        @rooms.push
+      end
+
+      # Bên kia nhờ dừng là nhờ cả bong bóng dừng
+      def told_to_stop?
+        Shared.beat(@rooms.asking? ? 'ask' : 'work')
+        asked = Shared.stop_asked
+        return false unless asked
+
+        @rooms.stop_all("Đã dừng theo lời nhờ từ khung chat trong #{asked}.")
+        true
+      end
+
+      def over
+        @work.working = false
+        Shared.release unless @rooms.others_busy?(self)
+        @unseen = !shown?
+        @rooms.release(self)
+        @rooms.push
+      end
+
+      # Đoạn đang làm thì để nó làm tiếp, mở thêm một đoạn
+      def reset_chat
+        return super unless working_here?
+
+        say_full unless @rooms.open_new
+      end
+
+      def say_full
+        push('type' => 'message', 'role' => 'note', 'text' => "Đang mở #{Rooms::MOST} đoạn chat rồi. Bỏ bớt một đoạn ở hàng trên đầu khung rồi mở thêm.")
+      end
+
+      def close_room(id)
+        room = @rooms.find(id)
+        return if room.nil?
+        return if room.busy? && UI.messagebox("Đoạn chat \"#{room.title}\" đang làm dở. Bỏ đoạn này thì việc đó dừng lại, phần đã làm vẫn còn.\n\nVẫn bỏ?", MB_OKCANCEL) != IDOK
+
+        @rooms.close(id)
+      end
 
       def new_links
         @links = AppLinks.new
@@ -189,6 +358,8 @@ module VGD
       def add_callbacks
         super
         @dialog.add_action_callback('quit_bubble') { |_| @on_quit&.call }
+        @dialog.add_action_callback('room') { |_, id| @rooms.switch(id.to_s) }
+        @dialog.add_action_callback('room_close') { |_, id| close_room(id.to_s) }
         @dialog.add_action_callback('craft') { |_| push_craft }
         @dialog.add_action_callback('craft_on') { |_, id, on| craft_on(id.to_s, on == true) }
         @dialog.add_action_callback('craft_folder') { |_| craft_folder && push_craft }
@@ -200,7 +371,18 @@ module VGD
         PanelTools.new { |kinds, files, detail, place, &done| ask(kinds, files, detail, place, &done) }.tap do |tools|
           tools.turn_info = -> { turn_info }
           tools.front = -> { front }
-          tools.on_change = ->(window, tool, can) { @work.undo.changed(window, tool, can) }
+          tools.claim = lambda do |key, name, &run|
+            waited = false
+            waited = @rooms.claim(self, key) do |problem|
+              push_activity('Đang làm tiếp') if waited
+              run.call(problem)
+            end
+            push_activity("Chờ đoạn chat khác làm xong trong #{name}") if waited
+          end
+          tools.on_change = ->(window, tool, can) do
+            @work.undo.changed(window, tool, can)
+            @rooms.touched(self, window)
+          end
           tools.on_note = ->(line) { log_work('note', line) }
           tools.on_work = ->(window) { push_programs(window) }
           tools.on_craft = ->(id) { push_craft(id) }
@@ -213,7 +395,7 @@ module VGD
       end
 
       def first_tab
-        SharedTab.new(EveryUndo.new(@links)).tap { |tab| tab.name = talk_name }
+        SharedTab.new(EveryUndo.new(@links), fresh: !@first).tap { |tab| tab.name = talk_name }
       end
 
       # ---- ghi chú lên khung nhìn: cả ba phần mềm trả lời cùng một kiểu, bot không dính vô (ui/notes.js)
@@ -260,7 +442,7 @@ module VGD
 
       # Trả về true khi đã có thư mục dùng được
       def craft_folder
-        return UI.messagebox('Bot đang làm dở. Chờ xong rồi đổi thư mục.') && false if @turn
+        return UI.messagebox('Bot đang làm dở. Chờ xong rồi đổi thư mục.') && false if @rooms.busy?
 
         chosen = UI.select_directory(title: 'Chọn thư mục cho app Craft. Bot chỉ được dùng file trong thư mục này', directory: Craft.folder)
         return false unless chosen
@@ -269,18 +451,20 @@ module VGD
         return UI.messagebox("Chưa đổi được: #{why}.") && false if why
 
         Store.save_setting(Craft::FOLDER_SETTING, chosen.tr('\\', '/'))
-        @links.close_crafts
+        @rooms.close_crafts
         true
       end
 
       # ---- đoạn chat đang chung
 
       def look_around
-        @on_open&.call(@turn ? 1 : @links.windows.size)
+        return unless shown?
+
+        @rooms.opened(@links.windows.size)
+        see_front
         return if @turn || @tab.undo.running?
 
         @links.look
-        see_front
         push_programs
         follow
         super
@@ -291,7 +475,8 @@ module VGD
       # Nhắn ở khung chat riêng trong SketchUp thì khung này đi theo đoạn đó
       def follow
         found = Shared.pointed
-        return if found.nil? || found[:file] == @tab.file
+        # Đoạn do chính bong bóng này nhắn thì đã có ô riêng
+        return if found.nil? || found[:file] == @tab.file || found[:app] == Shared.app || @rooms.with_file(found[:file])
 
         @tab.join(found[:file])
         other_chat
@@ -321,13 +506,13 @@ module VGD
       def see_front
         pid = WinWindow.usable? ? WinWindow.front_process : 0
         found = @links.windows.find { |window| window.pid == pid }
-        @front = found.pid if found
+        @rooms.front = found.pid if found
       end
 
       # Chỉ mở một cửa sổ thì là nó
       def front
         open = @links.windows
-        open.find { |window| window.pid == @front } || (open.first if open.size == 1)
+        open.find { |window| window.pid == @rooms.front } || (open.first if open.size == 1)
       end
 
       def talk_name
@@ -362,6 +547,7 @@ module VGD
         @programs = nil
         push_programs
         push_craft
+        @rooms.push
       end
 
       def place_line
@@ -384,6 +570,7 @@ module VGD
         @spoken = spoken
         @number = SecureRandom.hex(6)
         super
+        @rooms.push
       end
 
       # Gửi kèm mỗi lần gọi vào SketchUp, để bên đó xét phép y như khung chat riêng (desk.rb)
@@ -439,12 +626,22 @@ module VGD
 
       def open_old(index)
         own = @tab.data['old'].size
-        return super if index < own
-        return unless !working_here? && (entry = @others.to_a[index - own])
+        entry = @others.to_a[index - own] if index >= own
+        return if index >= own && entry.nil?
 
-        @tab.join(entry[:file])
-        Shared.point(entry[:file], entry[:place] || talk_name)
-        other_chat
+        held = entry && @rooms.with_file(entry[:file])
+        return @rooms.switch(held.id) if held
+        return entry ? continue(file: entry[:file], place: entry[:place]) : super unless working_here?
+
+        # Đoạn đang mở còn làm dở thì mở đoạn cũ ở một ô riêng
+        chat = @tab.data['old'][index] unless entry
+        return say_full unless (room = @rooms.open_new)
+
+        if chat
+          @tab.data['old'].delete(chat)
+          @tab.save
+        end
+        room.continue(file: entry && entry[:file], place: entry && entry[:place], chat: chat)
       end
 
       def delete_old(index)

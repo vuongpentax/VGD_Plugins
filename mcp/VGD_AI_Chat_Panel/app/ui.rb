@@ -141,7 +141,16 @@ module UI
 
     # Khung chat chỉ gọi receive({...})
     def execute_script(script)
-      self.class.page.push(script[/\Areceive\((.*)\)\z/m, 1]) if @visible
+      self.class.page.push(script[/\Areceive\((.*)\)\z/m, 1]) if @visible && front?
+    end
+
+    # Nhiều đoạn chat, một trang: đoạn nào đang ở trước thì trang nói với đoạn đó
+    def front?
+      equal?(self.class.page.dialog)
+    end
+
+    def to_page
+      self.class.page.dialog = self
     end
   end
 

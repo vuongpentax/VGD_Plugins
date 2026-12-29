@@ -59,11 +59,13 @@ module VGD
         # Giữ chỗ trước khi trả lời. Trả về khung đang chạy nếu phải chờ, nil là được chạy.
         # Ghi phần mình trước rồi mới xem bên khác, nên hai bên bấm gửi cùng lúc thì cùng lắm là cả hai nhường
         def take(file, title)
+          held = @mine
           @mine = { 'pid' => Process.pid, 'app' => app, 'id' => SecureRandom.hex(4), 'tep' => File.basename(file.to_s), 'ten' => title, 'state' => 'work' }
           write
           return unless (other = rival)
 
-          release
+          # Đoạn khác ở khung này còn đang chạy (rooms.rb) thì vẫn giữ chỗ cho nó
+          held ? (@mine = held) && write : release
           other
         end
 

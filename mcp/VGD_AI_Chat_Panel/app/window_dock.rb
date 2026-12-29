@@ -45,6 +45,10 @@ module VGD
 
       private
 
+      def default_side
+        'bubble'
+      end
+
       def saved
         @saved ||= Store.settings[KEY].to_h
       end

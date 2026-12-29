@@ -51,7 +51,7 @@ module VGD
         Store.remove_old_runs
         Store.remove_old_loose
         UI.start_timer(20, false) { SentFiles.clean(Store.every_chat) }
-        @engine, @model = Engines.parse(Store.settings['model'])
+        @engine, @model = engine_for(Store.settings['model'])
         @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
         @models = Models.new { models_changed }
@@ -197,6 +197,15 @@ module VGD
       # Mấy chỗ dưới đây khung chat trong 3ds Max, AutoCAD làm khác (mcp/VGD_AI_Chat_Panel/app/panel.rb)
       def new_dock(on_change, on_fail)
         Dock.new(TITLE, on_change: on_change, on_fail: on_fail)
+      end
+
+      def engine_for(choice)
+        Engines.parse(choice)
+      end
+
+      # Nơi đặt các tệp của lượt đang chạy
+      def turn_dir
+        Store.run_dir
       end
 
       # nil: các công cụ SketchUp
@@ -424,7 +433,7 @@ module VGD
         wanted = @tab.data['model'].to_s
         return if wanted.empty? || wanted == "#{@engine.id}:#{@model}" || busy_reason
 
-        engine, model = Engines.parse(wanted)
+        engine, model = engine_for(wanted)
         return unless wanted == "#{engine.id}:#{model}"
 
         changed = engine.id != @engine.id
@@ -786,7 +795,7 @@ module VGD
         begin_links(session)
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
-        request = Engines::Request.new(dir: Store.run_dir, folder: folder, prompt: fresh + rules + [prompt, @links.line].compact.join("\n"), model: @model,
+        request = Engines::Request.new(dir: turn_dir, folder: folder, prompt: fresh + rules + [prompt, @links.line].compact.join("\n"), model: @model,
                                        session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] }, own: own_tools)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
@@ -1030,9 +1039,7 @@ module VGD
 
         @ticking = true
         sync
-        Shared.beat(@questions.any? ? 'ask' : 'work')
-        asked = Shared.stop_asked
-        return stop("Đã dừng theo lời nhờ từ khung chat trong #{asked}.") if asked
+        return if told_to_stop?
 
         release_held
         @server.tick
@@ -1051,6 +1058,16 @@ module VGD
         stop_timer
       ensure
         @ticking = false
+      end
+
+      # Báo cho khung chat ở phần mềm khác là đang làm, và nghe xem bên đó có nhờ dừng không
+      def told_to_stop?
+        Shared.beat(@questions.any? ? 'ask' : 'work')
+        asked = Shared.stop_asked
+        return false unless asked
+
+        stop("Đã dừng theo lời nhờ từ khung chat trong #{asked}.")
+        true
       end
 
       def stop_timer
@@ -1145,6 +1162,7 @@ module VGD
       end
 
       # Bot làm xong mà không viết câu nào: người dùng chỉ thấy khung chat im
+      BUSY_NEW = 'Bot đang làm dở nên chưa mở chat mới. Chờ xong hoặc bấm Dừng. Muốn mấy đoạn chat cùng làm thì dùng bong bóng chung.'.freeze
       SILENT = 'Lượt vừa rồi khung chat chưa nhận được câu trả lời nào. Việc chưa xong thì làm tiếp cho xong, rồi viết câu trả lời cho người dùng. Công cụ nào không gọi được thì nói rõ công cụ đó và lý do.'
 
       def finish_turn
@@ -1292,8 +1310,10 @@ module VGD
         push('type' => 'message', 'role' => 'note', 'text' => "Không còn thấy #{File.basename(path)} ở chỗ cũ, có thể đã bị dời, đổi tên hoặc xoá.") unless Places.open(path, beside)
       end
 
+      # Một khung trong SketchUp chỉ chạy một đoạn. Đang làm dở mà bấm nhầm thì không được mất việc
       def reset_chat
-        stop if working_here?
+        return push('type' => 'message', 'role' => 'note', 'text' => BUSY_NEW) if working_here?
+
         @tab.data = Store.start_over(@tab.data)
         @tab.save
         @tab.plan = @tab.planned = false
@@ -1334,7 +1354,7 @@ module VGD
         return push_state if busy_reason
 
         before = @engine
-        @engine, @model = Engines.parse(choice)
+        @engine, @model = engine_for(choice)
         Store.save_setting('model', "#{@engine.id}:#{@model}")
         push_models
         return if @engine.id == before.id

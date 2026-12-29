@@ -45,6 +45,19 @@ DÙNG
 9. Bot nhắc tới file, thư mục nào có trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
 10. Bấm dòng Thư mục trên đầu khung để đổi thư mục làm việc: bảng của Explorer hiện ra, dán đường dẫn vào được.
 
+MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
+
+1. Bot đang làm mà muốn nhờ việc khác thì bấm nút Chat mới (cây bút). Đoạn cũ làm tiếp phía sau, tối đa 4 đoạn.
+2. Trên đầu khung có thêm một hàng, mỗi đoạn một ô. Bấm ô để qua đoạn đó. Chấm nhấp nháy là đang làm, đỏ là chờ cho phép, xanh là vừa xong.
+3. Dấu X ở ô là bỏ đoạn đó khỏi hàng, vẫn mở lại được trong danh sách đoạn chat cũ. Đang làm dở thì nó hỏi trước.
+4. Hai đoạn cùng cần một cửa sổ, ví dụ cùng một file SketchUp, thì đoạn sau chờ đoạn trước xong. Muốn chạy cùng lúc thật thì mỗi đoạn làm ở một phần mềm, hoặc một file.
+
+CHỤP MỘT VÙNG TRÊN MÀN HÌNH
+
+1. Bấm nút khung cắt bên cạnh nút Ghi chú. Màn hình tối lại, kéo chuột chọn vùng, thả ra là ảnh nằm trong ô nhắn. Esc hoặc chuột phải để thôi.
+2. Bấm vào ảnh rồi bấm Ghi chú để đánh số chỗ cần sửa.
+3. Trang LayOut: LayOut không cho phần mềm khác sửa thẳng trong cửa sổ đang mở. Lưu file, chụp vùng cần sửa, nhắn kèm đường dẫn file; bot sửa ra bản _V2 rồi đưa tên file để bấm mở. SketchUp phải đang mở.
+
 GHI CHÚ NGAY TRÊN HÌNH
 
 1. Xoay phần mềm tới góc cần sửa, bấm nút Ghi chú dưới ô nhắn. Mở nhiều cửa sổ thì chọn cửa sổ cần chụp.
@@ -77,6 +90,7 @@ Lần đầu mở, bong bóng dùng luôn Claude, Gemini, ChatGPT đã cài và 
 KHUNG CHAT RIÊNG TRONG SKETCHUP
 
 Vẫn còn, ở menu Extensions, VGD, VGD AI Chat, "Khung chat riêng trong SketchUp". Cần tới nó khi muốn: đặt comment lên model, đoạn chat riêng cho từng file, mục Kết nối cho Claude bên ngoài. Đang nhắn ở bong bóng thì khung này có nút "Nối tiếp ở đây".
+Khung này áp mép phải vùng vẽ như khay của SketchUp. Muốn kiểu khác thì bấm nút ba gạch, Chỗ đặt khung.
 Mỗi lúc chỉ một bên chạy. Bên kia đang chạy thì có báo và nút Dừng.
 
 QUYỀN

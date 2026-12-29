@@ -9,7 +9,8 @@ module VGD
       # turn_info: thông tin lượt gửi cho SketchUp (desk.rb). front: cửa sổ người dùng vừa dùng
       # on_craft: app Craft bắt đầu hoặc thôi làm. on_change: vừa sửa xong một lần, nhận cửa sổ, tên công cụ, có lùi được không. on_note: lời cần ghi vào đoạn chat. on_work: sắp làm ở cửa sổ này
       # on_open: mở phần mềm có mã này trên máy
-      attr_writer :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
+      # claim: xin giữ một cửa sổ tới hết lượt, vì có thể có đoạn chat khác đang làm ở đó (rooms.rb)
+      attr_writer :claim, :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
 
       def tools
         @own ||= super.select { |tool| OWN.include?(tool['name']) || tool['name'] == 'approve' } +
@@ -35,13 +36,28 @@ module VGD
       def run_tool(name, args, &done)
         link, tool = @links.find(name) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
-        return in_craft(link, name, args, &done) if link.is_a?(Craft::App)
+        return claimed(link.id, link.label, done) { |reply| in_craft(link, name, args, &reply) } if link.is_a?(Craft::App)
 
         window = link.target
         return done.call(text(@links.unclear(link), true)) unless window
 
-        @on_work&.call(window)
-        window.app == 'su' ? in_sketchup(link, window, tool, args, &done) : with_ticket(link, window, tool, args, &done)
+        claimed("#{window.app}#{window.pid}", "#{Links::NAMES[window.app]} (#{window.name})", done) do |reply|
+          @on_work&.call(window)
+          window.app == 'su' ? in_sketchup(link, window, tool, args, &reply) : with_ticket(link, window, tool, args, &reply)
+        end
+      end
+
+      def claimed(key, name, done, &work)
+        return work.call(done) unless @claim
+
+        now = true
+        @claim.call(key, name) do |problem|
+          next done.call(text(problem, true)) if problem
+
+          # Tới lượt sau khi đã chờ đoạn khác thì lỗi phải trả về đúng lần gọi này
+          now ? work.call(done) : guarded(done, &work)
+        end
+        now = false
       end
 
       def windows(wanted)

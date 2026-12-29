@@ -34,7 +34,7 @@ module VGD
         @title = title
         @on_change = on_change
         @on_fail = on_fail
-        @side = SIDES.include?(saved['side']) ? saved['side'] : 'bubble'
+        @side = SIDES.include?(saved['side']) ? saved['side'] : default_side
         @folded = false
       end
 
@@ -118,6 +118,11 @@ module VGD
       end
 
       private
+
+      # Có bong bóng chung rồi thì khung riêng trong SketchUp áp mép phải như khay, để khỏi có hai bong bóng trên màn hình. Người dùng đã chọn chỗ thì theo họ
+      def default_side
+        defined?(Desk) && Desk.installed? ? 'right' : 'bubble'
+      end
 
       def docked?
         able? && @side != 'free'

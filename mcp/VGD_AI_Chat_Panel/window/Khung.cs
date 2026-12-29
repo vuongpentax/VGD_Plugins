@@ -7,6 +7,7 @@
 // Viết theo C# 5, vì CAI_DAT.BAT biên dịch bằng csc.exe có sẵn trong Windows.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -130,6 +131,7 @@ namespace VGD.Khung
         // Trang hỏng thì mở lại, quá chừng này lần trong một phút thì báo
         const int Reopen = 3;
         readonly List<DateTime> broken = new List<DateTime>();
+        Snip snip;
 
         public Frame(EventWaitHandle toggle, EventWaitHandle quit, EventWaitHandle open, bool stay)
         {
@@ -318,18 +320,19 @@ namespace VGD.Khung
             Native.Top(Handle, true);
         }
 
-        // Trang báo: "tu_do", "gan" là khung đang để tự do hay đang là bong bóng, áp mép; "tron", "vuong" là đã biết vẽ kiểu bong bóng hay kiểu khung thường; "keo" là vừa kéo nút tròn
+        // Trang báo: "tu_do", "gan" là khung đang để tự do hay đang là bong bóng, áp mép; "tron", "vuong" là đã biết vẽ kiểu bong bóng hay kiểu khung thường; "keo" là vừa kéo nút tròn; "chup" là người dùng muốn chụp một vùng màn hình
         void Told(string said)
         {
             if (said == "keo") { Drag(); return; }
             if (said == "tu_do" || said == "gan") { Free(said == "tu_do"); return; }
+            if (said == "chup") { Take(); return; }
             if (said == "phan_mem") { asked = true; Tell(true); return; }
             string[] order = (said ?? "").Split(' ');
             int number;
             if (order.Length == 3 && order[0] == "mo" && int.TryParse(order[2], out number))
             {
                 string problem = apps.Open(order[1], number);
-                if (problem != null) view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "loai", "loi" }, { "chu", problem } }));
+                if (problem != null) Complain(problem);
                 Tell(false);
                 return;
             }
@@ -340,6 +343,45 @@ namespace VGD.Khung
             // Phần chat đã cắt hình từ trước, trừ khi lời báo đã hiện đè lên
             if (retold && said == "tron") view.CoreWebView2.PostWebMessageAsString("cat");
             Native.Cloak(Handle, false);
+        }
+
+        void Complain(string problem)
+        {
+            view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "loai", "loi" }, { "chu", problem } }));
+        }
+
+        // Người dùng bấm Chụp vùng: giấu khung chat đi rồi mới chụp, để không dính nó trong ảnh
+        void Take()
+        {
+            if (snip != null || over) return;
+            Native.Cloak(Handle, true);
+            try
+            {
+                // Chờ Windows vẽ lại chỗ khung chat vừa che
+                for (int i = 0; i < 3; i++) if (Native.DwmFlush() != 0) Thread.Sleep(16);
+                snip = new Snip();
+                snip.FormClosed += delegate { Taken(); };
+                snip.Show();
+            }
+            catch (Exception error)
+            {
+                // Màn hình đang khoá, hoặc đang hiện hộp hỏi quyền quản trị
+                if (!(error is Win32Exception || error is ArgumentException || error is ExternalException)) throw;
+                snip = null;
+                Native.Cloak(Handle, false);
+                Complain("Chưa chụp được màn hình. " + error.Message);
+            }
+        }
+
+        void Taken()
+        {
+            byte[] picture = snip.Picture;
+            snip = null;
+            if (over || view == null || view.CoreWebView2 == null) return;
+            Native.Cloak(Handle, false);
+            // Chữ base64 không có gì phải đổi khi đặt vào JSON
+            if (picture != null) view.CoreWebView2.PostWebMessageAsJson("{\"loai\":\"anh_chup\",\"anh\":\"" + Convert.ToBase64String(picture) + "\"}");
+            Raise();
         }
 
         // Báo cho trang ba phần mềm trên máy, khi có đổi hoặc khi trang vừa mở
@@ -379,7 +421,8 @@ namespace VGD.Khung
             }
             // Chưa mở phần mềm nào, hoặc mở từ ngoài màn hình, thì cứ để đó tới khi người dùng ẩn hay tắt nó đi
             bool alone = empty != null && (!Visible || (seen && !stay)) && DateTime.UtcNow - empty > TimeSpan.FromSeconds(Alone);
-            if (alone || quit.WaitOne(0)) { over = true; Close(); return; }
+            if (alone || quit.WaitOne(0)) { over = true; if (snip != null) snip.Close(); Close(); return; }
+            if (snip != null) return;
             // Đang thu nhỏ, hoặc phóng to mà nằm khuất sau cửa sổ khác, thì bấm là để thấy nó chứ không phải để ẩn
             if (toggle.WaitOne(0)) { if (Visible && !Native.IsIconic(Handle) && !Native.IsZoomed(Handle)) Hide(); else Raise(); }
             if (open.WaitOne(0))

@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Nhiều đoạn chat, chụp vùng (beta.36):
+
+- Bong bóng chung chạy được nhiều đoạn chat cùng lúc, tối đa 4. Đang làm mà bấm Chat mới thì đoạn cũ làm tiếp phía sau; mỗi đoạn một ô trên đầu khung, có dấu đang làm, chờ cho phép, vừa xong. Bỏ một ô thì đoạn đó vẫn nằm trong danh sách cũ.
+- Hai đoạn cần cùng một cửa sổ phần mềm thì đoạn sau chờ đoạn trước xong lượt, không sửa đè lên nhau.
+- Nút Chụp vùng cạnh nút Ghi chú: kéo chọn một vùng bất kỳ trên màn hình, như trang LayOut, ảnh vào ô nhắn, bấm vào ảnh thì ghi chú lên được. Chỉ chụp khi người dùng bấm.
+- LayOut: hãng không cho chương trình khác điều khiển cửa sổ LayOut đang mở. Bot xem ảnh chụp vùng, đọc và sửa file .layout đã lưu qua SketchUp, ra bản _V2 rồi đưa tên file để bấm mở.
+- Khung chat riêng trong SketchUp: máy đã có bong bóng chung thì khung này áp mép phải, khỏi có hai bong bóng (đã tự chọn chỗ thì giữ nguyên). Đang làm dở mà bấm Chat mới thì không còn làm dừng việc đang làm.
+
 Sửa theo lần chạy thử trên máy thật (beta.35):
 
 - File, thư mục bot nhắc tới thì bấm được: bấm tên để mở, nút nhỏ bên cạnh để mở thư mục chứa nó. Chỉ thành nút khi có thật trên máy; file chạy được, file có macro thì chỉ chỉ chỗ nằm, không mở.

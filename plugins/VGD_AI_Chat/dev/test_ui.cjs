@@ -897,6 +897,45 @@ const check = (name, ok, detail) => {
   await receive({ type: 'running', value: false });
   await receive({ ...empty, old: [], app: 'chung', log: [] });
   check('lời mời và gợi ý cho cả ba phần mềm', (await page.textContent('#welcome h1')) === 'Hôm nay làm gì?' && (await page.textContent('#ideas')).includes('dựng qua 3ds Max')); await shot('chung_2_trong');
+  // ---- nhiều đoạn chat cùng làm: hàng đoạn chat, đổi đoạn, bỏ đoạn
+  const rooms = (now, ...rows) => receive({ type: 'rooms', now, full: rows.length > 3, list: rows.map(([id, title, state]) => ({ id, title, state })) });
+  await rooms('r1');
+  check('một đoạn thì không có hàng đoạn chat', !(await page.isVisible('#rooms')) && (await page.getAttribute('#new', 'title')).includes('cất lại'));
+  await receive({ type: 'running', value: true });
+  check('đang làm mà mở chat mới thì nói rõ đoạn này làm tiếp', (await page.getAttribute('#new', 'title')).includes('làm tiếp phía sau'));
+  await receive({ type: 'running', value: false });
+  await page.fill('#text', 'gõ dở ở đoạn hai');
+  await rooms('r2', ['r1', 'dựng tủ bếp theo bản vẽ, xong xuất mặt đứng', 'work'], ['r2', 'xem file', ''], ['r3', 'mặt bằng', 'ask'], ['r4', 'vật liệu', 'done']);
+  check('mỗi đoạn một ô, có trạng thái, bằng nhau', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#rooms > div')].map(e => [e.className, e.querySelector('.name').title]))) === JSON.stringify([['work', 'dựng tủ bếp theo bản vẽ, xong xuất mặt đứng, đang làm'], ['now', 'xem file'], ['ask', 'mặt bằng, chờ cho phép'], ['done', 'vật liệu, đã xong, chưa xem']])
+    && await page.evaluate(() => { const w = [...document.querySelectorAll('#rooms > div')].map(b => b.offsetWidth); return Math.max(...w) - Math.min(...w) <= 1; }));
+  await shot('chung_4_nhieu_doan');
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await shot('chung_4_nhieu_doan_toi'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.evaluate(() => { window.calls = []; });
+  await page.fill('#text', 'gõ dở ở đoạn hai nữa');
+  await page.click('#rooms > div:nth-child(1) .name');
+  check('bấm ô thì cất chữ đang gõ rồi mới đổi đoạn', JSON.stringify(await page.evaluate(() => window.calls.filter(c => ['draft', 'room'].includes(c[0])).map(c => c.slice(0, 2)))) === JSON.stringify([['draft', 'gõ dở ở đoạn hai nữa'], ['room', 'r1']]), await page.evaluate(() => window.calls));
+  await page.click('#rooms > div:nth-child(2) .name');
+  check('bấm đúng đoạn đang hiện thì thôi', (await page.evaluate(() => window.calls.filter(c => c[0] === 'room').length)) === 1);
+  await page.click('#rooms > div:nth-child(4) .shut');
+  check('bỏ một đoạn', JSON.stringify(await lastCall('room_close')) === '["room_close","r4"]');
+  await page.evaluate(() => { files = [{ id: 'a', ten: 'a.pdf', busy: true }]; showFiles(); window.calls = []; });
+  await page.click('#new');
+  check('tệp đang đọc dở thì khoan đổi đoạn', (await lastCall('new_chat')) === null && (await page.textContent('#messages')).includes('Tệp đang được đọc'));
+  await page.evaluate(() => { files = []; showFiles(); });
+  // Bong bóng đang thu gọn báo cả đoạn phía sau, bấm vào thì tới đúng đoạn đó
+  const trayRoom = folded => receive({ type: 'tray', able: true, side: 'bubble', folded, corner: 'br', bubble: true });
+  await trayRoom(true); await page.waitForTimeout(50);
+  check('đoạn phía sau chờ cho phép thì bong bóng báo', (await page.textContent('#bubble-note')) === 'Đoạn khác chờ cho phép' && (await page.getAttribute('#bubble', 'class')) === 'ask', await page.textContent('#bubble-note'));
+  await trayRoom(false);
+  check('bung ra thì qua đúng đoạn đang chờ', (await lastCall('room'))[1] === 'r3');
+  await rooms('r2', ['r1', 'dựng tủ bếp', 'work'], ['r2', 'xem file', '']); await trayRoom(true); await page.waitForTimeout(50);
+  check('đoạn phía sau đang làm thì bong bóng quay', (await page.getAttribute('#bubble', 'class')) === 'work');
+  await rooms('r2', ['r1', 'dựng tủ bếp', 'done'], ['r2', 'xem file', '']); await page.waitForTimeout(50);
+  check('đoạn phía sau xong thì báo', (await page.getAttribute('#bubble', 'class')) === 'done' && (await page.textContent('#bubble-note')) === 'Đã xong, bấm để xem');
+  await trayRoom(false);
+  check('bung ra thì qua đoạn vừa xong', (await lastCall('room'))[1] === 'r1');
+  await rooms('r2'); await receive({ type: 'tray', able: true, side: 'free', folded: false, corner: 'br', bubble: true });
+  await page.fill('#text', '');
   await page.click('#add');
   check('nút + không có mục đặt comment', !(await page.textContent('#menu')).includes('comment')); await page.keyboard.press('Escape');
   await page.click('#drawer-open');

@@ -15,7 +15,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page apps craft panel_tools panel window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page apps craft panel_tools panel rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -34,8 +34,11 @@ module VGD
         UI::HtmlDialog.on_front = -> { say('HIEN') }
         UI.log = ->(error) { log(error) }
         UI::Windows.owner = window
-        dock = ->(on_change, on_fail) { ScreenDock.new(window, on_change, on_fail) } unless window.zero?
-        @panel = Panel.new(dock: dock, on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open }, on_quit: -> { say('TAT') })
+        # Một cửa sổ, một chỗ đặt khung cho mọi đoạn chat
+        dock = ->(_, on_fail) { @dock ||= ScreenDock.new(window, -> { @rooms.now.redraw_tray }, on_fail) } unless window.zero?
+        @rooms = Rooms.new(on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open }) do |rooms, first|
+          Panel.new(rooms, first: first, dock: dock, on_quit: -> { say('TAT') })
+        end
       end
 
       def run
@@ -48,7 +51,7 @@ module VGD
           sleep LAST_CALL
           exit!
         end
-        @panel.show
+        @rooms.show
         say("TRANG #{JSON.generate(@page.address)}")
         until @over
           @page.wait([UI.next_timer, 0.05].min)
@@ -56,7 +59,7 @@ module VGD
           UI.run_timers
         end
       ensure
-        @panel&.close
+        @rooms&.shutdown
         @page&.close
         # Chương trình vừa bị dừng có thể còn giữ tệp một lúc
         5.times { Dir.exist?(File.join(Store.root, "run_#{Process.pid}")) ? (sleep 0.3; Store.remove_run_dir) : break }
