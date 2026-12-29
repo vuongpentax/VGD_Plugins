@@ -15,6 +15,10 @@ module VGD
       # Plugin từng tên VGD Claude Chat. Máy đã có thư mục cũ thì dùng tiếp thư mục đó, nên không mất đoạn chat, quy tắc, đường nối nào
       FOLDERS = %w[VGD_AI_Chat VGD_Claude_Chat].freeze
 
+      # Tệp đang có bên khác giữ thì thử lại chừng này lần, cách nhau PAUSE giây
+      TRIES = 6
+      PAUSE = 0.04
+
       def self.root
         dirs = FOLDERS.map { |name| File.join(ENV['LOCALAPPDATA'].to_s.dup.force_encoding('UTF-8').tr('\\', '/'), name) }
         dir = dirs.find { |d| File.directory?(d) } || dirs.first
@@ -93,8 +97,16 @@ module VGD
       end
 
       def self.load_file(file)
-        data = read_json(file) || new_chat
-        remember(file, data)
+        reload(file) || new_chat.tap { |data| remember(file, data, stamp(file), nil) }
+      end
+
+      # nil khi tệp không có, hoặc không đọc được. Lấy dấu của tệp trước rồi mới đọc: bên kia ghi chen vào giữa thì lần sau thấy là đã đổi, và đọc lại
+      def self.reload(file)
+        seen_looks, mark = looks(file), stamp(file)
+        data = read_json(file)
+        return unless data.is_a?(Hash)
+
+        remember(file, data, mark, seen_looks)
         data
       end
 
@@ -107,8 +119,10 @@ module VGD
       def self.save_file(file, data, own: true)
         merge(file, data, own) if changed?(file)
         data['log'] = data['log'].last(MAX_LOG)
-        write_json(file, data)
-        remember(file, data)
+        mark = Digest::MD5.hexdigest(write_json(file, data))
+        seen_looks = looks(file)
+        # Bên kia vừa ghi đè ngay sau đó thì không nhận tệp này là của mình
+        remember(file, data, mark, stamp(file) == mark ? seen_looks : nil)
       end
 
       # Những gì đi theo cuộc trò chuyện với hãng: bên nào trả lời sau cùng thì lấy của bên đó
@@ -129,7 +143,8 @@ module VGD
 
       # Cửa sổ khác vừa ghi tệp này từ lần mình đọc hoặc ghi gần nhất. Hỏi đều mỗi giây, nên xem giờ ghi trước rồi mới đọc cả tệp
       def self.changed?(file)
-        return false if File.file?(file) && looks(file) == seen(file)[:looks]
+        now = looks(file)
+        return false if now && now == seen(file)[:looks]
 
         stamp(file) != seen(file)[:stamp]
       end
@@ -145,8 +160,8 @@ module VGD
         (@seen ||= {})[file] || {}
       end
 
-      def self.remember(file, data)
-        (@seen ||= {})[file] = { stamp: stamp(file), count: data['log'].size, looks: looks(file) }
+      def self.remember(file, data, mark, seen_looks)
+        (@seen ||= {})[file] = { stamp: mark, count: data['log'].to_a.size, looks: seen_looks }
       end
 
       def self.stamp(file)
@@ -216,8 +231,17 @@ module VGD
         nil
       end
 
+      # Khung chat khác có thể đang ghi đúng lúc này, nên đọc hỏng thì chờ một chút rồi đọc lại
       def self.read_json(file)
-        JSON.parse(File.read(file, encoding: 'UTF-8')) if File.file?(file)
+        tries = 0
+        begin
+          JSON.parse(File.read(file, encoding: 'UTF-8')) if File.file?(file)
+        rescue JSON::ParserError, SystemCallError
+          raise if (tries += 1) > TRIES
+
+          sleep PAUSE
+          retry
+        end
       rescue JSON::ParserError
         # Giữ lại bản hỏng để còn cứu được, không ghi đè lên
         FileUtils.cp(file, "#{file}.hong")
@@ -225,14 +249,24 @@ module VGD
       end
 
       # Ghi ra file tạm rồi mới thay, để mất điện giữa chừng không làm hỏng file đang có
+      # Trả về đúng chữ đã ghi
       def self.write_json(file, data)
         draft = "#{file}.#{Process.pid}.tmp"
-        File.write(draft, JSON.pretty_generate(data), encoding: 'UTF-8')
-        File.rename(draft, file)
-      rescue Errno::EACCES
-        # Chương trình khác đang giữ file cũ thì ghi thẳng như trước
-        File.write(file, JSON.pretty_generate(data), encoding: 'UTF-8')
-        FileUtils.rm_f(draft)
+        text = JSON.pretty_generate(data)
+        tries = 0
+        begin
+          File.binwrite(draft, text)
+          File.rename(draft, file)
+        rescue Errno::EACCES
+          # Bên kia đang đọc file cũ: chờ một chút. Vẫn không thay được thì mới ghi thẳng lên file, vì lúc ghi thẳng bên kia có thể đọc trúng nửa chừng
+          if (tries += 1) <= TRIES
+            sleep PAUSE
+            retry
+          end
+          File.binwrite(file, text)
+          FileUtils.rm_f(draft)
+        end
+        text
       end
     end
   end

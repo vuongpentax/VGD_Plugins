@@ -11,6 +11,7 @@ Sửa theo lần chạy thử trên máy thật (beta.35):
 - Khung chat riêng trong SketchUp: hết cảnh nút tròn hiện một mẩu khung chat, mép phải bị cắt.
 - Bong bóng chung: mở lâu cả ngày, khoá máy, đổi màn hình hay phần vẽ trang của Windows tắt ngang thì tự về lại đúng chỗ, tự hiện lại.
 - Gemini: hết cảnh gọi công cụ rồi im. Model nào làm xong mà không trả lời thì khung chat nhắc nó một lần, vẫn im thì báo rõ.
+- Đoạn chat không còn bị mất khi SketchUp và bong bóng cùng ghi đúng một lúc.
 - Nhờ bot mở SketchUp, 3ds Max, AutoCAD thì nó mở được.
 - 3ds Max: phần nối chờ chương trình mở xong hẳn mới chạy.
 - Có tệp mã mới, nên phải mở lại SketchUp sau khi cài.

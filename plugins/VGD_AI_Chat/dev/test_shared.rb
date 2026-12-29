@@ -112,6 +112,7 @@ module AiChatSharedTest
       one_at_a_time
       other_guide
       follows_model
+      crossing_writes
       tidy
       @fails
     ensure
@@ -250,6 +251,35 @@ module AiChatSharedTest
       tick(1)
       check 'model không có trong danh sách ở đây thì giữ model đang chọn', events('models').last['value'] == 'google:gemini-helium-medium'
       close
+    end
+
+    # Bên kia ghi đúng lúc bên này đọc hoặc ghi: không được hiểu là đoạn chat trống, vì tin sau sẽ ghi đè mất cả đoạn
+    def crossing_writes
+      store = C::Store
+      file = store.loose_file('chen')
+      chat = ->(*said) { store.new_chat.merge('id' => 'chen', 'log' => said.map { |text| { 'role' => 'user', 'text' => text } }) }
+      store.save_file(file, chat['một'])
+      whole = JSON.generate(chat['một', 'hai'])
+      File.write(file, whole[0, 30])
+      late = Thread.new { sleep 0.1; File.write(file, whole) }
+      check 'đọc trúng lúc bên kia ghi nửa chừng thì đọc lại, không thành đoạn trống', store.load_file(file)['log'].size == 2
+      late.join
+      check 'không để lại bản báo hỏng', !File.exist?("#{file}.hong")
+
+      mine = chat['một', 'hai', 'ba']
+      once = [chat['một', 'hai', 'của bên kia']]
+      real = store.method(:write_json)
+      store.define_singleton_method(:write_json) do |place, data|
+        text = real.call(place, data)
+        other = once.shift
+        real.call(place, other) if other
+        text
+      end
+      store.save_file(file, mine)
+      check 'bên kia ghi ngay sau khi mình ghi thì lần sau thấy là đã đổi', store.changed?(file)
+    ensure
+      store.define_singleton_method(:write_json, real) if real
+      FileUtils.rm_f(file)
     end
 
     def tidy

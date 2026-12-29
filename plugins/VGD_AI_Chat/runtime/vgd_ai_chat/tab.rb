@@ -94,9 +94,10 @@ module VGD
       # Đọc lại phần bên kia vừa ghi. Sửa ngay trong @data vì hai tab của một file dùng chung nó
       def catch_up
         @file = Store.follow(@file)
-        return false unless Store.peek(@file).is_a?(Hash)
+        fresh = Store.reload(@file)
+        return false unless fresh
 
-        @data.replace(Store.load_file(@file))
+        @data.replace(fresh)
         complete
         true
       end
