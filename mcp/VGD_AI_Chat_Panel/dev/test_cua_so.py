@@ -191,9 +191,9 @@ def hold(start, by):
     cs.settle(window, lambda: None)
 
 
-hold((at[0] + cs.PAD + 3, at[1] + cs.PAD + 3), (-150, -10))
+hold((at[0] + cs.PAD + 3, at[1] + cs.PAD + 3), (-150, 40))
 wide = rect(window)
-check('kéo góc thì khung to lên, bong bóng đứng nguyên', abs(at[0] - wide[0] - 150) <= 2 and abs(at[1] - wide[1] - 10) <= 2 and wide[2:] == at[2:], (at, wide))
+check('kéo góc thì khung đổi cỡ theo, bong bóng đứng nguyên', abs(at[0] - wide[0] - 150) <= 2 and abs(wide[1] - at[1] - 40) <= 2 and wide[2:] == at[2:], (at, wide))
 kg.picture('chung_keo_to')
 # Nút phóng to nằm ngoài cùng bên phải đầu khung
 corner = (at[2] - cs.PAD - 25, wide[1] + cs.PAD + 26)
@@ -230,9 +230,18 @@ dialog = wait(lambda: kind(cs.user32.GetForegroundWindow()) == '#32770' and cs.u
 wait(lambda: False, 1.5)
 kg.picture('chung_chon_thu_muc')
 check('bấm Thư mục thì mở bảng của Explorer, nằm trên bong bóng', bool(dialog) and bool(cs.inside(dialog, 'DIRECTUI')), dialog)
+# Bảng phải mở sẵn ở thư mục đang dùng. Chữ trên thanh địa chỉ mỗi bản Windows một khác, không đọc được thì bỏ qua
+shown_at = [said for said in cs.texts(dialog) if ':\\' in said]
+print('thanh địa chỉ:', shown_at, flush=True)
+if shown_at:
+    check('bảng mở sẵn ở thư mục đang dùng', any(said.rstrip('\\').endswith('Local') for said in shown_at), shown_at)
 cs.keys(0x11, 0x56)
 wait(lambda: False, 0.5)
+# Enter lần đầu là vào thư mục đó, lần nữa là chọn: cách của Windows
 cs.keys(0x0D)
+wait(lambda: False, 4)
+if cs.user32.IsWindow(cs.P(dialog)):
+    cs.keys(0x0D)
 chosen = lambda: json.load(open(path, encoding='utf-8')).get('folder', '')
 check('dán đường dẫn, Enter thì đổi thư mục', bool(wait(lambda: chosen().replace('\\', '/').endswith('/THU MUC MOI'), 10)), chosen())
 wait(lambda: False, 1)

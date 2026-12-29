@@ -21,6 +21,8 @@ module VGD
   module AiChat
     # Vòng chạy chính: trang và timer
     class Host
+      LAST_CALL = 10
+
       def initialize(window)
         $stdin.set_encoding('UTF-8')
         $stdout.sync = true
@@ -42,6 +44,9 @@ module VGD
           nil while $stdin.gets
         ensure
           @over = true
+          # Vòng chính có thể đang kẹt ở bảng chọn thư mục còn mở
+          sleep LAST_CALL
+          exit!
         end
         @panel.show
         say("TRANG #{JSON.generate(@page.address)}")

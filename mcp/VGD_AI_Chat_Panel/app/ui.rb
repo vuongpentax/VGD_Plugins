@@ -220,7 +220,7 @@ module UI
       def open_at(dialog, start)
         return if start.to_s.empty? || !File.directory?(start)
 
-        item = object('shell32', 'SHCreateItemFromParsingName', wide(start.tr('/', '\\')), 0, guid('43826D1E-D718-42EE-BC55-A1E261C37BFE'))
+        item = object('shell32', 'SHCreateItemFromParsingName', wide(start.tr('/', '\\')), 0, guid('43826D1E-E718-42EE-BC55-A1E261C37BFE'))
         ask(dialog, 12, item)
       rescue RuntimeError
         nil

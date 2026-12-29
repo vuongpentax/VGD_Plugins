@@ -63,6 +63,16 @@ def inside(window, wanted):
     return None
 
 
+def texts(window):
+    """Chữ của các cửa sổ con."""
+    found = []
+    for child in _each(lambda f: user32.EnumChildWindows(P(window), f, 0)):
+        said = ctypes.create_unicode_buffer(500)
+        user32.GetWindowTextW(P(child), said, 500)
+        found.append(said.value)
+    return found
+
+
 def rect(window):
     box = wintypes.RECT()
     user32.GetWindowRect(P(window), ctypes.byref(box))
