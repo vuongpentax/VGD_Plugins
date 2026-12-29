@@ -670,8 +670,9 @@ class Shared(unittest.TestCase):
     def test_17_rooms_closing(self):
         """Bỏ một đoạn thì các đoạn khác còn nguyên, đoạn bị bỏ mở lại được trong danh sách cũ."""
         while self.rooms():
+            before = len(self.rooms())
             self.khung.call('room_close', next(row['id'] for row in self.khung.last('rooms')['list'] if not row['title'].startswith('việc hai')))
-            self.pump_rooms(len(self.rooms()))
+            self.pump_rooms(before)
         self.assertTrue(any('việc hai' in m['text'] for m in self.khung.last('state')['log']))
         old = self.khung.last('state')['old']
         at = next(i for i, row in enumerate(old) if row['title'].startswith('việc một'))
