@@ -22,6 +22,8 @@ module VGD
       PATIENCE = 30
       # Chưa tìm ra vùng vẽ thì chừng này giây sau mới tìm lại
       LOOK = 2
+      # Đang chạy tốt mà hỏng liền chừng này nhịp thì mới thôi
+      ERRORS = 50
       STATUS_BAR = 26
       SIDES = %w[bubble right left free].freeze
 
@@ -46,12 +48,12 @@ module VGD
       end
 
       def value
-        { 'able' => able?, 'side' => able? ? @side : 'free', 'folded' => @folded, 'corner' => corner, 'bubble' => !@flat, 'soft' => soft? }
+        { 'able' => able?, 'side' => able? ? @side : 'free', 'folded' => @folded, 'corner' => corner, 'bubble' => !@flat, 'soft' => soft?, 'big' => big?, 'over' => (@over if bubble?) || [0, 0] }
       end
 
       # Hộp thoại vừa hiện ra
       def open
-        @window = @view = @placed = nil
+        @window = @view = @placed = @surplus = @page = @over = nil
         @misses = 0
         start if docked?
       end
@@ -109,8 +111,8 @@ module VGD
         follow(area) if area
         @errors = 0
       rescue StandardError
-        # Cửa sổ đang đóng dở thì hỏi vị trí không ra, nhịp sau là hết. Lỗi hoài mới là máy không làm được
-        fail if (@errors = @errors.to_i + 1) > 5
+        # Cửa sổ đang đóng dở thì hỏi vị trí không ra, nhịp sau là hết. Lỗi hoài mới là máy không làm được; đã từng làm được thì chờ lâu hơn, vì khoá máy hay rút màn hình cũng hỏng một lúc
+        fail if (@errors = @errors.to_i + 1) > (@area ? ERRORS : 5)
       ensure
         @ticking = false
       end
@@ -152,7 +154,10 @@ module VGD
       end
 
       def take(wanted)
-        remember_free if @side == 'free' && find_window
+        if @side == 'free' && find_window
+          WinWindow.upright(@window)
+          remember_free
+        end
         release
         @side = wanted
         write('side' => wanted)
@@ -246,7 +251,12 @@ module VGD
           return dropped(now, area) if @dragging
 
           # Không phải người dùng kéo: Windows hoặc SketchUp vừa đổi cỡ. Đặt lại vài lần, vẫn vậy thì chịu cỡ đó
-          return @placed = now if (@tries += 1) > 3
+          @tries = 0 if @tried_at && Time.now - @tried_at > CALM
+          @tried_at = Time.now
+          if (@tries += 1) > 3
+            show_strip if @folded
+            return @placed = WinWindow.rect(@window)
+          end
         elsif @placed && now == @placed && !moved && !rescaled
           return @dragging = false
         end

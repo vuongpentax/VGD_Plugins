@@ -149,6 +149,9 @@ module VGD
       def side=(_side); end
       def fold(*); end
       def grab(*); end
+      def stretch(*); end
+      def page_size(*); end
+      def big=(_wanted); end
       def note=(_shown); end
       def wide=(_wanted); end
     end
@@ -158,7 +161,7 @@ module VGD
       # Đoạn chat ở nơi khác đưa vào danh sách
       OTHERS = 15
       BACKUPS = { 'max' => Links::Max::FOLDER, 'cad' => Links::Cad::FOLDER }.freeze
-      LOOKING = { 'windows' => 'Đang xem các cửa sổ đang mở' }.freeze
+      LOOKING = { 'windows' => 'Đang xem các cửa sổ đang mở', 'open_app' => 'Đang mở phần mềm' }.freeze
 
       # dock: khối dựng phần chỗ đặt khung. on_open: báo đang mở mấy cửa sổ của ba phần mềm, để biết lúc nào tự tắt. on_quit: người dùng bấm tắt hẳn bong bóng
       def initialize(dock: nil, on_open: nil, on_quit: nil)
@@ -201,6 +204,7 @@ module VGD
           tools.on_note = ->(line) { log_work('note', line) }
           tools.on_work = ->(window) { push_programs(window) }
           tools.on_craft = ->(id) { push_craft(id) }
+          tools.on_open = ->(id) { push('type' => 'open_app', 'id' => id) }
         end
       end
 
@@ -305,6 +309,10 @@ module VGD
         here = front&.path.to_s
         [Store.settings['folder'], kept, (File.dirname(here) if here.include?('/')), File.join(ENV['USERPROFILE'].to_s, 'Documents')]
           .compact.find { |f| f != '.' && File.directory?(f) } || Dir.pwd
+      end
+
+      def place_folders
+        [work_folder, *@links.windows.map { |window| File.dirname(window.path) if window.path.include?('/') }, Craft.folder].compact.uniq
       end
 
       # ---- ba phần mềm: đang mở gì, người dùng vừa dùng cửa sổ nào

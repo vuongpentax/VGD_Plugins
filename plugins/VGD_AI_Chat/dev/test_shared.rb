@@ -225,7 +225,7 @@ module AiChatSharedTest
       new_chat("#{@folder[0]}/gemini.skp")
       call('pick_model', 'google:gemini-helium-medium')
       ready = { 'event' => 'init', 'conversation_id' => 'g1' }
-      ok = { 'event' => 'result', 'result' => { 'status' => 'SUCCESS' } }
+      ok = { 'event' => 'result', 'result' => { 'status' => 'SUCCESS', 'response' => 'Dạ' } }
       send_text('một', ready, ok)
       check 'tin đầu có hướng dẫn', C::WinProcess.prompts.last.include?('<huong_dan>')
       send_text('hai', ready, ok)

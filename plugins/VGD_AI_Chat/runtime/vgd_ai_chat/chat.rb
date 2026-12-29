@@ -5,7 +5,7 @@ require 'securerandom'
 module VGD
   module AiChat
     # main.rb không nạp lại khi Tải lại code, nên bản có thêm file mới thì phải mở lại SketchUp
-    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Experience, false)
+    raise 'Bản này có thêm file mới, đóng rồi mở lại SketchUp để dùng.' unless const_defined?(:Places, false)
 
     # Khung chat: nối giao diện, đoạn chat của từng file và Claude Code
     class Chat
@@ -18,6 +18,7 @@ module VGD
       TOOL_NAMES = {
         'run_ruby' => 'Đang thao tác trong SketchUp', 'build' => 'Đang dựng hình', 'modify' => 'Đang sửa món', 'undo_last' => 'Đang hoàn tác phần vừa làm', 'layout_info' => 'Đang đọc file LayOut', 'layout_edit' => 'Đang làm file LayOut', 'measure' => 'Đang đo và kiểm khối', 'takeoff' => 'Đang bóc khối lượng', 'checkup' => 'Đang soát model', 'make_scenes' => 'Đang tạo scene', 'model_info' => 'Đang xem model', 'screenshot' => 'Đang chụp khung nhìn',
         'user_image' => 'Đang xem ảnh', 'note_done' => 'Đang đánh dấu ghi chú', 'user_file' => 'Đang đọc tệp', 'suggest_rule' => 'Đang ghi quy tắc', 'suggest_experience' => 'Đang ghi đề xuất kinh nghiệm', 'read_experience' => 'Đang xem kinh nghiệm', 'read_skill' => 'Đang đọc kỹ năng', 'read_pins' => 'Đang đọc comment', 'reply_pin' => 'Đang trả lời comment', 'guide' => 'Đang xem hướng dẫn', 'read_more' => 'Đang xem tiếp kết quả',
+        'read_file' => 'Đang xem cách dùng công cụ', 'call_mcp_tool' => 'Đang gọi công cụ',
         'Read' => 'Đang đọc file', 'Write' => 'Đang ghi file', 'Edit' => 'Đang sửa file',
         'WebSearch' => 'Đang tìm trên mạng', 'reasoning' => 'Đang nghĩ'
       }.freeze
@@ -255,6 +256,9 @@ module VGD
         @dialog.add_action_callback('tray') { |_, side| @dock.side = side.to_s }
         @dialog.add_action_callback('fold') { |_, folded, ratio| @dock.fold(folded == true, ratio) }
         @dialog.add_action_callback('grab') { |_, ratio| @dock.grab(ratio) }
+        @dialog.add_action_callback('stretch') { |_, edge, ratio| @dock.stretch(edge.to_s, ratio) }
+        @dialog.add_action_callback('big') { |_, on| @dock.big = on == true }
+        @dialog.add_action_callback('page_size') { |_, width, height, ratio| @dock.page_size(width, height, ratio) }
         @dialog.add_action_callback('bubble_note') { |_, shown, wide, tall| @dock.note = wide ? [wide, tall] : shown == true }
         @dialog.add_action_callback('outside') { |_| Outside.current.refresh && push_outside }
         @dialog.add_action_callback('outside_on') { |_, on| on == true ? Outside.current.turn_on : Outside.current.turn_off }
@@ -280,6 +284,8 @@ module VGD
         @dialog.add_action_callback('read_models') { |_| @models.read(@engine) if @setup.state == 'ready' }
         @dialog.add_action_callback('open_limits') { |_| UI.openURL(@engine.limits_page) }
         @dialog.add_action_callback('open_link') { |_, address| open_link(address.to_s) }
+        @dialog.add_action_callback('places') { |_, texts| push('type' => 'places', 'list' => Places.among(texts.to_a, place_folders)) }
+        @dialog.add_action_callback('open_place') { |_, path, beside| open_place(path.to_s, beside == true) }
         @pins.add_callbacks(@dialog)
       end
 
@@ -709,7 +715,7 @@ module VGD
         @message = build_prompt(text, images, spoken, files)
         @work.undo.start(@work.model)
         push_undo
-        @retried = false
+        @retried = @reminded = @spoke = false
         @meter = Meter.new
         # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
         # Ô "Được lưu file đang mở" cũng không áp cho tin có chữ nói
@@ -760,7 +766,7 @@ module VGD
         @tools.on_offer = -> { push_notes }
         @tools.draw_page = ->(tep, page, width, area, &done) { draw_page(tep, page, width, area, &done) }
         @tools.links = @links
-        @tools.on_plan = ->(plan) { log_work('assistant', plan) unless plan.strip.empty? }
+        @tools.on_plan = ->(plan) { add_answer(plan) }
         @server ? @server.renew : @server = McpServer.new(@tools)
         @result = nil
         @stopped = false
@@ -1086,6 +1092,7 @@ module VGD
         @partial = ''.dup
         return if text.strip.empty?
 
+        @spoke = true
         log_steps
         log_work('assistant', text)
       end
@@ -1137,9 +1144,17 @@ module VGD
         found ? found[1] : "Đang dùng #{tool}"
       end
 
+      # Bot làm xong mà không viết câu nào: người dùng chỉ thấy khung chat im
+      SILENT = 'Lượt vừa rồi khung chat chưa nhận được câu trả lời nào. Việc chưa xong thì làm tiếp cho xong, rồi viết câu trả lời cho người dùng. Công cụ nào không gọi được thì nói rõ công cụ đó và lý do.'
+
       def finish_turn
         text = @result && @result[:done] ? nil : error_source
         return retry_without_session if text =~ LOST_SESSION && !@retried && @work.data['sessions'][@engine.id]
+
+        silent = text.nil? && !@spoke && @partial.strip.empty?
+        return ask_for_answer if silent && !@reminded && @work.data['sessions'][@engine.id]
+
+        text = "#{@engine.label} làm xong lượt này mà không trả lời câu nào, dù đã được nhắc. Nhắn lại, hoặc chọn model khác.#{" (#{@turn.error_text[0, 300]})" unless @turn.error_text.empty?}" if silent
 
         # Chỉ ghi nhận hãng đã có bộ quy tắc khi lượt xong trọn vẹn, không thì lượt sau gửi lại
         text ? doubt_rules : keep_rules(@rules_sent)
@@ -1161,6 +1176,19 @@ module VGD
         push_mode
         Sketchup.status_text = 'VGD AI Chat: đã xong, mở khung chat để xem.' if !visible? || @dock.folded?
         @limits.read_after_turn(@engine)
+      end
+
+      # Nhắc một lần, vẫn trong cuộc trò chuyện đó và đúng cấp quyền của tin nhắn đang làm
+      def ask_for_answer
+        @reminded = true
+        kept_steps, kept_meter = @steps, @meter
+        keep_rules(@rules_sent)
+        @turn.remove_files
+        @turn = nil
+        @links.cancel
+        run_turn(SILENT)
+        @steps = kept_steps
+        @meter = kept_meter
       end
 
       def error_source
@@ -1253,6 +1281,15 @@ module VGD
       # Link bot viết chỉ mở bằng trình duyệt, và chỉ nhận địa chỉ web
       def open_link(address)
         UI.openURL(address) if address =~ %r{\Ahttps?://[^\s"<>\\^`{|}]+\z}
+      end
+
+      # Bot chỉ nói tên file thì tìm ở đây
+      def place_folders
+        [work_folder, (File.dirname(@tab.path) unless @tab.path.to_s.empty?)].compact.uniq
+      end
+
+      def open_place(path, beside)
+        push('type' => 'message', 'role' => 'note', 'text' => "Không còn thấy #{File.basename(path)} ở chỗ cũ, có thể đã bị dời, đổi tên hoặc xoá.") unless Places.open(path, beside)
       end
 
       def reset_chat

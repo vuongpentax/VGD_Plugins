@@ -4,17 +4,21 @@ module VGD
   module AiChat
     # Công cụ của bong bóng chung: phần không dính tới model SketchUp thì giữ nguyên, còn lại là của ba phần mềm qua apps.rb
     class PanelTools < Tools
-      OWN = %w[note_done user_image user_file read_more guide suggest_rule suggest_experience read_experience read_skill windows].freeze
+      OWN = %w[note_done user_image user_file read_more guide suggest_rule suggest_experience read_experience read_skill windows open_app].freeze
 
       # turn_info: thông tin lượt gửi cho SketchUp (desk.rb). front: cửa sổ người dùng vừa dùng
       # on_craft: app Craft bắt đầu hoặc thôi làm. on_change: vừa sửa xong một lần, nhận cửa sổ, tên công cụ, có lùi được không. on_note: lời cần ghi vào đoạn chat. on_work: sắp làm ở cửa sổ này
-      attr_writer :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
+      # on_open: mở phần mềm có mã này trên máy
+      attr_writer :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
 
       def tools
         @own ||= super.select { |tool| OWN.include?(tool['name']) || tool['name'] == 'approve' } +
                  [tool('windows', 'Xem các cửa sổ SketchUp, 3ds Max, AutoCAD đang mở trên máy này: file nào, có sửa đổi chưa lưu không, cửa sổ nào người dùng vừa dùng. ' \
                                   'Một phần mềm mở nhiều cửa sổ thì phải chọn đúng cửa sổ có file người dùng nói tới rồi mới làm.',
-                       { 'chon' => { 'type' => 'string', 'description' => 'Tên file, đường dẫn hoặc số cửa sổ. Bỏ trống thì chỉ xem.' } }, [])]
+                       { 'chon' => { 'type' => 'string', 'description' => 'Tên file, đường dẫn hoặc số cửa sổ. Bỏ trống thì chỉ xem.' } }, []),
+                  tool('open_app', 'Mở SketchUp, 3ds Max hoặc AutoCAD trên máy này (bản người dùng dùng gần nhất), khi người dùng nhờ mở hoặc nhờ làm việc trong phần mềm đó mà nó chưa mở. ' \
+                                   'Phần mềm mở lâu, nên gọi một lần rồi trả lời người dùng, đừng chờ.',
+                       { 'phan_mem' => { 'type' => 'string', 'enum' => Links::NAMES.keys & %w[su max cad], 'description' => 'su là SketchUp, max là 3ds Max, cad là AutoCAD' } }, ['phan_mem'])]
       end
 
       private
@@ -22,6 +26,7 @@ module VGD
       # Công cụ SketchUp trùng tên với công cụ có sẵn của lớp cha, nên chỉ những tên trên mới được chạy ở đây
       def use_tool(name, args, &done)
         return done.call(windows(args['chon'].to_s)) if name == 'windows'
+        return done.call(open_app(args['phan_mem'].to_s)) if name == 'open_app'
         return super if OWN.include?(name) || name == 'approve'
 
         done.call(text("Không có công cụ #{name}. Phần mềm có công cụ đó chưa mở.", true))
@@ -53,6 +58,18 @@ module VGD
         link = @links.of(window.app)
         link.choose(window.pid)
         text("Đã chọn cửa sổ #{link.label} đang mở #{window.name}. Xem file đó trước (#{{ 'su' => 'model_info', 'max' => 'max_scene_info', 'cad' => 'cad_info' }[window.app]}) rồi mới làm.")
+      end
+
+      def open_app(id)
+        return text('phan_mem phải là su, max hoặc cad.', true) unless %w[su max cad].include?(id)
+
+        name = Links::NAMES[id]
+        open = @links.of(id).windows
+        return text("#{name} đang mở sẵn: #{open.map(&:name).join(', ')}.") if open.any?
+        return text("Đang ở cấp Plan nên chưa mở #{name}. Người dùng tự bấm ô #{name} trên đầu khung chat, hoặc đổi cấp độ quyền.", true) if @gate&.plan?
+
+        @on_open&.call(id)
+        text("Đã bảo máy mở #{name}, một lúc nữa mới dùng được. Nói với người dùng là đang mở, mở xong thì nhắn tiếp để làm. Máy chưa cài hoặc mở không được thì khung chat tự báo cho người dùng.")
       end
 
       # Ghi trên câu hỏi: làm ở đâu

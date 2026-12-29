@@ -29,17 +29,21 @@ Chỉ có một bong bóng, mở từ đâu cũng ra đúng nó.
 DÙNG
 
 1. Bong bóng nổi trên mọi cửa sổ. Bấm nút tròn thì thu lại, bấm nữa thì bung ra. Nắm nút tròn kéo đi được, lần sau mở vẫn ở chỗ đó.
+   - Kéo mép hoặc góc khung chat để nó to nhỏ. Hai nút trên góc phải đầu khung là thu nhỏ và phóng to.
+   - Muốn nó như cửa sổ thường: nút ba gạch, Chỗ đặt khung, Tự do.
 2. Ba ô trên đầu khung là SketchUp, 3ds Max, AutoCAD:
    - Bấm ô thì mở phần mềm đó. Đang mở rồi thì đưa cửa sổ ra trước.
    - Máy có nhiều bản thì mở bản dùng gần nhất; muốn bản khác thì bấm chuột phải vào ô.
    - Đèn đỏ là chưa mở, xanh là đang mở, vàng là có thay đổi chưa lưu. Rê chuột vào ô thì hiện rõ bằng chữ.
    - Ô mờ là máy chưa cài phần mềm đó từ bản 2022.
 3. Nhắn rõ làm ở phần mềm nào, ví dụ "lấy kích thước tủ bếp trong SketchUp dựng qua 3ds Max". Câu chưa rõ thì bot hỏi lại.
-4. Phần mềm cần làm phải đang mở, không cần đưa ra trước. Không phải bật công tắc nào.
+4. Phần mềm cần làm chưa mở thì bấm ô của nó, hoặc nhờ bot mở. Mở rồi thì không cần đưa ra trước, không phải bật công tắc nào.
 5. Bot cần phép thì bong bóng nhấp nháy, có lời nhắn bên cạnh. Bấm vào, đọc phần mềm và file ghi trong ô rồi chọn.
 6. Nút tròn có vòng quay là đang làm, chấm xanh là xong. "Hoàn tác cả lượt" lùi phần bot vừa làm ở cả ba phần mềm.
 7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt, trừ khi mở nó từ biểu tượng ngoài màn hình.
 8. Bấm ảnh hay tệp trong khung chat để xem, chưa gửi hay gửi rồi đều được. Ảnh thì lăn chuột để phóng to. Dấu X để bỏ trước khi gửi.
+9. Bot nhắc tới file, thư mục nào có trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
+10. Bấm dòng Thư mục trên đầu khung để đổi thư mục làm việc: bảng của Explorer hiện ra, dán đường dẫn vào được.
 
 GHI CHÚ NGAY TRÊN HÌNH
 

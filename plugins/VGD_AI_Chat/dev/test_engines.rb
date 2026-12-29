@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::AiChat::Engines)
-  %w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent gate guard own_undo turn_undo query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files notes note_view skills engines windows relay links outside_server mcpb outside peer desk tab win_window bubble dock chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+  %w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent gate guard own_undo turn_undo query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files places notes note_view skills engines windows relay links outside_server mcpb outside peer desk tab win_window bubble dock chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 end
 
 module AiChatEnginesTest
@@ -15,8 +15,8 @@ module AiChatEnginesTest
   Server = Struct.new(:url, :token, :hook_url)
   @fails = []
 
-  def self.check(name, ok)
-    puts "#{ok ? 'OK  ' : 'FAIL'} #{name}"
+  def self.check(name, ok, detail = nil)
+    puts "#{ok ? 'OK  ' : 'FAIL'} #{name}#{" #{detail.inspect}" unless ok || detail.nil?}"
     @fails << name unless ok
   end
 
@@ -224,9 +224,11 @@ module AiChatEnginesTest
     check 'Gemini: có model và cuộc trò chuyện cũ', command.include?('--model gemini-helium-medium') && command.include?('--conversation c-1')
     check 'Gemini: không tự cho phép mọi thứ', !command.include?('dangerously')
     settings = JSON.parse(File.read(File.join(@dir, 'agy.json'), encoding: 'UTF-8'))
-    check 'Gemini: chỉ được dùng công cụ SketchUp', settings['permissions']['allow'].all? { |a| a.start_with?('mcp(sketchup/') }
+    asked, read = settings['permissions']['allow'].partition { |a| a.start_with?('mcp(sketchup/') }
+    check 'Gemini: chỉ được dùng công cụ SketchUp, và đọc đúng thư mục hướng dẫn công cụ của agy', asked.any? && read.size == 1 && read[0].end_with?('/.gemini/antigravity-cli/mcp)') && read[0].start_with?('read_file('), read
     check 'Gemini: cấm chạy lệnh, ghi file, tải file bằng công cụ riêng', %w[command(*) unsandboxed(*) write_file(*) execute_url(*) download_url(*)].all? { |a| settings['permissions']['deny'].include?(a) }
-    check 'Gemini: không tự chuyển sang chế độ tự duyệt, ở cấp nào cũng vậy', settings['toolPermission'] == 'strict' && VGD::AiChat::Gate::MODES.all? { |id, _| engine.command(request(mode: id)) !~ /--mode|dangerously/ }
+    check 'Gemini: không tự chuyển sang chế độ tự duyệt, ở cấp nào cũng vậy', settings['agentMode'] == 'default' && VGD::AiChat::Gate::MODES.all? { |id, _| engine.command(request(mode: id)) !~ /--mode|dangerously/ }
+    check 'Gemini: không dùng strict, vì chạy ngầm thì agy từ chối cả công cụ đã cho phép', settings['toolPermission'] == 'request-review', settings['toolPermission']
     check 'Gemini: tin nhắn là một dòng JSON', engine.input(request).count("\n") == 1 && JSON.parse(engine.input(request)).dig('message', 'content').include?('Vẽ tủ "1200"')
     check 'Gemini: chỉ gửi hướng dẫn ở tin đầu', engine.input(request).include?('huong_dan') && !engine.input(request(session: 'c-1')).include?('huong_dan')
     step = ->(state, text) { { 'event' => 'step_update', 'step_update' => { 'step_type' => 'agent_response', 'state' => state, 'text_delta' => text } } }
@@ -235,6 +237,13 @@ module AiChatEnginesTest
     done = { 'event' => 'result', 'result' => { 'status' => 'SUCCESS', 'usage' => { 'input_tokens' => 10_418, 'output_tokens' => 589, 'cache_read_tokens' => 9000 } } }
     check 'Gemini: có số thì đưa tổng gửi và trả lời', engine.translate(done) == [{ usage: { 'new' => 10_418, 'out' => 589 } }, { done: true }]
     check 'Gemini: không có số thì không bịa', engine.translate('event' => 'result', 'result' => { 'status' => 'SUCCESS' }) == [{ done: true }]
+    engine.command(request)
+    whole = { 'event' => 'result', 'result' => { 'status' => 'SUCCESS', 'response' => 'Có 3 đèn' } }
+    check 'Gemini: chữ chỉ nằm ở kết quả cuối thì vẫn lấy', engine.translate(whole) == [{ text: 'Có 3 đèn' }, { done: true }], engine.translate(whole)
+    events(engine, [step['DONE', 'Có 3 đèn']])
+    check 'Gemini: đã nói rồi thì không lặp', engine.translate(whole) == [{ done: true }]
+    call = { 'event' => 'step_update', 'step_update' => { 'step_type' => 'tool', 'state' => 'ACTIVE', 'tool_name' => 'call_mcp_tool', 'tool_info' => { 'ServerName' => 'sketchup', 'ToolName' => 'max_info' } } }
+    check 'Gemini: ghi tên công cụ thật', engine.translate(call) == [{ tool: 'max_info' }], engine.translate(call)
     check 'Gemini: lỗi được báo', engine.translate('event' => 'result', 'result' => { 'status' => 'ERROR', 'error' => 'hết hạn mức' }) == [{ error: 'hết hạn mức' }]
   end
 

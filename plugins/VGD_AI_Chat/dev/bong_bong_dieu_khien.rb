@@ -73,6 +73,9 @@ loop do
       dock.open
       tell.call
     when 'grab' then dock.grab(args[0])
+    when 'stretch' then dock.stretch(args[0], args[1])
+    when 'big' then dock.big = args[0] == true
+    when 'page_size' then dock.page_size(*args)
     when 'fold' then dock.fold(args[0] == true, args[1])
     when 'bubble_note' then dock.note = args[0] == true
     when 'tray' then dock.side = args[0]

@@ -76,6 +76,14 @@ module VGD
           call('IsIconic', [LONG], INT, window) != 0
         end
 
+        # Đang phóng to hay thu nhỏ thì trả về cỡ thường, không giành con trỏ
+        def upright(window)
+          return if %w[IsZoomed IsIconic].all? { |name| call(name, [LONG], INT, window).zero? }
+
+          # SW_SHOWNOACTIVATE
+          call('ShowWindow', [LONG, INT], INT, window, 4)
+        end
+
         # [trái, trên, phải, dưới] kể cả khung viền
         def rect(window)
           box = "\0".b * 16

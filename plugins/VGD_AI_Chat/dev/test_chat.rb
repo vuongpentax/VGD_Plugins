@@ -79,6 +79,7 @@ module AiChatChatTest
     saving
     new_files
     lost_session
+    silent_turn
     stopping
     errors
     permission
@@ -113,7 +114,7 @@ module AiChatChatTest
   def self.tray
     chat = new_chat("#{@folder[0]}/tray.skp")
     dialog(chat).callbacks['ready'].call(nil)
-    check 'không áp mép được thì trang chỉ có khung tự do', events(chat, 'tray').last == { 'type' => 'tray', 'able' => false, 'side' => 'free', 'folded' => false, 'corner' => 'br', 'bubble' => true, 'soft' => false }
+    check 'không áp mép được thì trang chỉ có khung tự do', events(chat, 'tray').last == { 'type' => 'tray', 'able' => false, 'side' => 'free', 'folded' => false, 'corner' => 'br', 'bubble' => true, 'soft' => false, 'big' => false, 'over' => [0, 0] }
     dock = chat.instance_variable_get(:@dock)
     asked = []
     folded = true
@@ -372,7 +373,7 @@ module AiChatChatTest
       line = -> { events(chat, 'usage').last['value'] }
       wait = [:wait] * 200
       numbers = { 'input_tokens' => 5, 'output_tokens' => 2 }
-      send_text(chat, 'vẽ', [start, *wait[0, 60], DONE.merge('usage' => numbers)], ticks: 1)
+      send_text(chat, 'vẽ', [start, *wait[0, 60], said('xong'), DONE.merge('usage' => numbers)], ticks: 1)
       check 'gửi xong thì đồng hồ chạy từ 0', events(chat, 'clock').last == { 'type' => 'clock', 'seconds' => 0.0, 'ticking' => true }, events(chat, 'clock')
       @now = 30
       chat.send(:ask, [C::Risk::SAVE], ['a.pdf'], 'code') { |_| nil }
@@ -963,19 +964,20 @@ module AiChatChatTest
     C::WinProcess.limits = answer
     total = ->(new, cached, out) { { 'type' => 'turn.completed', 'usage' => { 'input_tokens' => new + cached, 'cached_input_tokens' => cached, 'output_tokens' => out } } }
     begun = { 'type' => 'thread.started', 'thread_id' => 't1' }
+    told = { 'type' => 'item.completed', 'item' => { 'type' => 'agent_message', 'text' => 'Dạ' } }
     line = -> { events(chat, 'usage').last['value'].to_h.values_at('new', 'cached', 'out') }
     asked = -> { C::WinProcess.commands.count { |c| c.include?('app-server') } }
-    send_text(chat, 'một', [begun, total[2100, 900, 14]])
+    send_text(chat, 'một', [begun, told, total[2100, 900, 14]])
     check 'ChatGPT: lượt đầu', line.call == [2100, 900, 14], line.call
     check 'ChatGPT: xong lượt thì tự hỏi hạn mức', asked.call == 1 && shown.call['windows'].map { |w| w['used'] } == [5] && !shown.call['busy'], shown.call
-    send_text(chat, 'hai', [begun, total[4200, 1800, 21]])
+    send_text(chat, 'hai', [begun, told, total[4200, 1800, 21]])
     check 'ChatGPT: lượt sau chỉ tính phần tăng thêm', line.call == [2100, 900, 7], line.call
     check 'ChatGPT: vừa hỏi hạn mức xong thì khỏi hỏi lại', asked.call == 1
     send_text(chat, 'ba', [begun, :wait] + [:wait] * 200, ticks: 1)
     dialog(chat).callbacks['stop'].call(nil)
-    send_text(chat, 'bốn', [begun, total[9000, 1800, 30]])
+    send_text(chat, 'bốn', [begun, told, total[9000, 1800, 30]])
     check 'ChatGPT: sau lượt bị dừng thì không trừ được nên bỏ trống', line.call == [nil, nil, nil], line.call
-    send_text(chat, 'năm', [begun, total[9100, 1800, 31]])
+    send_text(chat, 'năm', [begun, told, total[9100, 1800, 31]])
     check 'ChatGPT: lượt kế tiếp lại có số', line.call == [100, 0, 1], line.call
     C::WinProcess.limits = { 'id' => 2, 'error' => {} }
     dialog(chat).callbacks['read_limits'].call(nil)
@@ -1051,6 +1053,20 @@ module AiChatChatTest
     lost = [failed('No conversation found with session ID: moi')]
     send_text(chat, 'nữa', lost, lost.dup)
     check 'vẫn không được thì dừng, không gửi mãi', C::WinProcess.scripts.empty? && log(chat).last.first == 'error'
+  end
+
+  # Bot gọi công cụ xong rồi hết lượt mà không viết câu nào
+  def self.silent_turn
+    chat = new_chat("#{@folder[0]}/im.skp")
+    silent = -> { [start('im'), { 'type' => 'assistant', 'message' => { 'content' => [{ 'type' => 'tool_use', 'name' => 'mcp__sketchup__model_info' }] } }, DONE] }
+    C::WinProcess.prompts.clear
+    send_text(chat, 'có mấy món', silent.call, [start('im'), said('Có 3 món'), DONE])
+    check 'bot im thì được nhắc đúng một lần, trong cuộc trò chuyện đó, rồi có câu trả lời', C::WinProcess.prompts.size == 2 && C::WinProcess.commands.last.include?('im') && log(chat).map(&:first) == %w[user steps assistant] && log(chat).last[1] == 'Có 3 món', [C::WinProcess.prompts.size, log(chat)]
+    check 'lời nhắc không tính là lời người dùng', log(chat).count { |role, _| role == 'user' } == 1 && !chat.instance_variable_get(:@gate).inspect.include?('chưa nhận được câu trả lời')
+    C::WinProcess.prompts.clear
+    send_text(chat, 'có mấy món nữa', silent.call, silent.call, silent.call)
+    check 'nhắc rồi vẫn im thì báo rõ, không nhắc hoài', C::WinProcess.prompts.size == 2 && log(chat).last[0] == 'error' && log(chat).last[1].include?('không trả lời câu nào') && events(chat, 'running').last['value'] == false, [C::WinProcess.prompts.size, log(chat).last]
+    chat.shutdown
   end
 
   def self.stopping
@@ -1285,7 +1301,7 @@ module AiChatChatTest
     chat.show
     dialog(chat).callbacks['stop'].call(nil)
     image = lambda do |data|
-      C::WinProcess.scripts = [[start, DONE]]
+      C::WinProcess.scripts = [[start, said('thấy rồi'), DONE]]
       dialog(chat).callbacks['send'].call(nil, 'xem ảnh', [data])
       50.times { UI.timer&.call }
       C::WinProcess.prompts.last[/anh_\w+\.\w+/]

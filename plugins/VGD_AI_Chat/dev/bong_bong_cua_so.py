@@ -58,8 +58,26 @@ bindings.SetFunction('goi', lambda text: say('GOI ' + text))
 browser.SetJavascriptBindings(bindings)
 
 
+last = [None, 0]
+
+
+def regrow():
+    """Như SketchUp thật: hộp thoại đã bị bỏ viền, vậy mà mỗi lần đổi cỡ, lát sau nó vẫn cộng thêm bề dày viền vào."""
+    box = wintypes.RECT()
+    user32.GetWindowRect(P(dialog), ctypes.byref(box))
+    size = (box.right - box.left, box.bottom - box.top)
+    if user32.GetWindowLongW(P(dialog), -16) & 0x00C40000 or size == last[0]:
+        last[1] = 0
+        return
+    last[1] += 1
+    if last[1] > 3:
+        last[0] = (size[0] + 16, size[1] + 39)
+        user32.SetWindowPos(P(dialog), None, 0, 0, last[0][0], last[0][1], 0x0016)
+
+
 def fit():
     """Trang luôn đầy hộp thoại."""
+    regrow()
     box, inner = wintypes.RECT(), P(browser.GetWindowHandle())
     user32.GetClientRect(P(dialog), ctypes.byref(box))
     now = wintypes.RECT()

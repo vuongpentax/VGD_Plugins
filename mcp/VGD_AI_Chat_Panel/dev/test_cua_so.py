@@ -176,6 +176,74 @@ check('gửi rồi thì ảnh được giữ lại để xem', bool(wait(lambda:
 wait(lambda: False, 2)
 kg.picture('chung_da_gui_anh')
 
+# ---- kéo mép cho khung to lên, phóng to, trả về; bong bóng đứng nguyên
+def hold(start, by):
+    """Nhấn chuột ở một chỗ, kéo đi, thả."""
+    cs.user32.SetCursorPos(*start)
+    wait(lambda: False, 0.3)
+    cs.user32.mouse_event(2, 0, 0, 0, 0)
+    wait(lambda: False, 0.3)
+    for step in range(1, 11):
+        cs.user32.SetCursorPos(start[0] + by[0] * step // 10, start[1] + by[1] * step // 10)
+        wait(lambda: False, 0.03)
+    wait(lambda: False, 0.2)
+    cs.user32.mouse_event(4, 0, 0, 0, 0)
+    cs.settle(window, lambda: None)
+
+
+hold((at[0] + cs.PAD + 3, at[1] + cs.PAD + 3), (-150, -10))
+wide = rect(window)
+check('kéo góc thì khung to lên, bong bóng đứng nguyên', abs(at[0] - wide[0] - 150) <= 2 and abs(at[1] - wide[1] - 10) <= 2 and wide[2:] == at[2:], (at, wide))
+kg.picture('chung_keo_to')
+# Nút phóng to nằm ngoài cùng bên phải đầu khung
+corner = (at[2] - cs.PAD - 25, wide[1] + cs.PAD + 26)
+cs.click(*corner)
+check('bấm nút phóng to thì khung đầy chỗ trống, bong bóng đứng nguyên', bool(wait(lambda: rect(window)[0] <= area[0] + 20 and rect(window)[2:] == at[2:], 10)), (area, rect(window)))
+wait(lambda: False, 1)
+kg.picture('chung_phong_to')
+cs.click(corner[0], rect(window)[1] + cs.PAD + 26)
+check('bấm nữa thì về cỡ vừa kéo', bool(wait(lambda: rect(window) == wide, 10)), (wide, rect(window)))
+cs.settle(window, lambda: None)
+hold((wide[0] + cs.PAD + 3, wide[1] + cs.PAD + 3), (at[0] - wide[0], at[1] - wide[1]))
+check('kéo về cỡ cũ', all(abs(a - b) <= 2 for a, b in zip(rect(window), at)), (at, rect(window)))
+at = rect(window)
+cs.click(corner[0] - 36, at[1] + cs.PAD + 26)
+check('nút thu nhỏ trên đầu khung thì còn bong bóng', bool(wait(lambda: cs.at(spot[0], spot[1] - 150) != window and cs.at(*spot) == window, 10)))
+wait(lambda: False, 0.6)
+cs.click(*spot)
+cs.settle(window, lambda: None)
+
+# ---- chọn thư mục bằng bảng của Explorer: dán đường dẫn, Enter
+place = os.path.join(DATA, 'THU MUC MOI')
+os.makedirs(place, exist_ok=True)
+subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', 'Set-Clipboard -Value $env:VGD_CHU'], env={**os.environ, 'VGD_CHU': place})
+cs.click(at[0] + cs.PAD + (at[2] - at[0] - 2 * cs.PAD - 70) // 2, at[1] + cs.PAD + 37)
+
+
+def kind(found):
+    name = ctypes.create_unicode_buffer(80)
+    cs.user32.GetClassNameW(cs.P(found), name, 80)
+    return name.value
+
+
+dialog = wait(lambda: kind(cs.user32.GetForegroundWindow()) == '#32770' and cs.user32.GetForegroundWindow(), 10)
+wait(lambda: False, 1.5)
+kg.picture('chung_chon_thu_muc')
+check('bấm Thư mục thì mở bảng của Explorer, nằm trên bong bóng', bool(dialog) and bool(cs.inside(dialog, 'DIRECTUI')), dialog)
+cs.keys(0x11, 0x56)
+wait(lambda: False, 0.5)
+cs.keys(0x0D)
+chosen = lambda: json.load(open(path, encoding='utf-8')).get('folder', '')
+check('dán đường dẫn, Enter thì đổi thư mục', bool(wait(lambda: chosen().replace('\\', '/').endswith('/THU MUC MOI'), 10)), chosen())
+wait(lambda: False, 1)
+
+# ---- bot nhắc tới file thì bấm mở được
+with open(os.path.join(place, 'Bang ke (tang 1).txt'), 'w') as f:
+    f.write('a')
+cs.send(window, 'NOI Đã xuất [Bang ke.txt](<file:///%s>)' % os.path.join(place, 'Bang ke (tang 1).txt').replace('\\', '/'), up=UP)
+wait(lambda: False, 5)
+kg.picture('chung_file_bam_duoc')
+
 # ---- ghi chú: bấm một nút là chụp AutoCAD, bấm lên hình là có số, gõ, Enter hai lần là gửi
 cs.click(at[0] + 116, at[3] - UP - 93)
 check('bấm Ghi chú thì khung rộng ra', bool(wait(lambda: rect(window)[2] - rect(window)[0] > (at[2] - at[0]) * 1.5, 10)), (at, rect(window)))
@@ -227,6 +295,47 @@ kg.picture('chung_hoi_tat')
 check('bấm nút tắt nhỏ thì hỏi trước, chưa tắt', frame.poll() is None and shown(window))
 cs.keys(0x0D)
 check('bấm Tắt thì tắt hẳn, phần chat và phần nối tắt theo', wait(lambda: frame.poll() is not None, 15) is True and bool(wait(lambda: not cs.running('rubyw.exe') and not cs.running('VGD_AutoCAD_MCP.exe'), 20)), frame.poll())
+
+
+def put(side):
+    """Chỗ đặt khung cho lần mở sau."""
+    with open(path, encoding='utf-8') as f:
+        now = json.load(f)
+    now.setdefault('tray_chung', {})['side'] = side
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(now, f)
+
+
+# ---- khung tự do: như cửa sổ thường, có nút thu nhỏ, phóng to, có ô trên thanh tác vụ
+put('free')
+frame = subprocess.Popen(line)
+window = wait(lambda: next(iter(cs.windows(frame.pid)), None))
+cs.ready(window)
+style, more = [cs.user32.GetWindowLongW(cs.P(window), one) for one in (-16, -20)]
+check('khung tự do có nút thu nhỏ, phóng to, có ô trên thanh tác vụ', style & 0x30000 == 0x30000 and more & 0x40000 and not more & 0x80, (hex(style), hex(more)))
+kg.picture('chung_tu_do')
+plain = rect(window)
+cs.user32.PostMessageW(cs.P(window), 0x112, 0xF030, 0)
+check('phóng to thì đầy màn hình', bool(wait(lambda: cs.user32.IsZoomed(cs.P(window)), 10)))
+wait(lambda: False, 1.5)
+kg.picture('chung_tu_do_phong_to')
+check('phóng to rồi thì không đè lên phần mềm khác', forward(main) and cs.at((area[0] + area[2]) // 2, (area[1] + area[3]) // 2) == main)
+subprocess.run(line, timeout=30)
+check('bấm nút ở phần mềm thì khung đang phóng to hiện ra trước, không ẩn', bool(wait(lambda: cs.user32.GetForegroundWindow() == window, 10)) and shown(window))
+cs.user32.PostMessageW(cs.P(window), 0x112, 0xF120, 0)
+check('trả về cỡ cũ, lại nổi trên hết', bool(wait(lambda: rect(window) == plain and cs.user32.GetWindowLongW(cs.P(window), -20) & 8, 10)), (plain, rect(window)))
+cs.user32.PostMessageW(cs.P(window), 0x112, 0xF020, 0)
+check('thu nhỏ xuống thanh tác vụ', bool(wait(lambda: cs.user32.IsIconic(cs.P(window)), 10)))
+subprocess.run(line, timeout=30)
+check('bấm nút ở phần mềm thì hiện lại đúng cỡ', bool(wait(lambda: not cs.user32.IsIconic(cs.P(window)) and rect(window) == plain, 10)), (plain, rect(window)))
+# Phần vẽ trang của Windows tắt ngang: cửa sổ phải tự hiện lại, không để trống trơn
+subprocess.run(['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -match 'VGD_AI_Chat' -and $_.CommandLine -match '--type=renderer' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"], stdout=subprocess.PIPE)
+wait(lambda: False, 3)
+cs.ready(window)
+subprocess.run(['powershell', '-NoProfile', '-Command', "[Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set()"], stdout=subprocess.PIPE)
+check('tắt khung tự do', wait(lambda: frame.poll() is not None, 20) is True)
+wait(lambda: not cs.running('rubyw.exe'), 20)
+put('bubble')
 frame = subprocess.Popen(line)
 window = wait(lambda: next(iter(cs.windows(frame.pid)), None))
 check('bấm nút ở phần mềm thì mở lại được', bool(window))

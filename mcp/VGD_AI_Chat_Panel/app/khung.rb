@@ -31,6 +31,7 @@ module VGD
         UI::HtmlDialog.page = @page
         UI::HtmlDialog.on_front = -> { say('HIEN') }
         UI.log = ->(error) { log(error) }
+        UI::Windows.owner = window
         dock = ->(on_change, on_fail) { ScreenDock.new(window, on_change, on_fail) } unless window.zero?
         @panel = Panel.new(dock: dock, on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open }, on_quit: -> { say('TAT') })
       end

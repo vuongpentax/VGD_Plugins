@@ -39,6 +39,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `links.rb`: khung chat dùng 3ds Max, AutoCAD qua hai phần nối trong `mcp/`. Công cụ bên đó đi qua máy chủ của khung chat, `Tools#linked` chỉ được làm chặt thêm quyền, không bao giờ nới. `relay.rb` dùng chung với phần nhiều cửa sổ. Thư mục cài đặt của hai phần nối được `Gate#own_roots` giữ như thư mục của khung chat.
   - `voice.rb`: gửi Win + H để mở nhập giọng nói của Windows, đọc bản Windows và ngôn ngữ đang chọn. Phần nhận ra chữ nói nằm trong `ui/index.html` (`watchKey`, `watchInput`); tin có chữ nói thì `Gate` nhận `text` rỗng, không bao giờ được tính là lời cho phép.
   - `attachments.rb`: tệp gửi kèm tin nhắn (nhận từng khúc, lấy chữ, giữ trong thư mục tạm). `office.rb`: đọc `.docx`, `.xlsx`, `.pptx` bằng Ruby thuần. `dxf.rb`: tóm tắt DXF. `ui/files.js`: phía trang (loại tệp nào nhận, lý do từ chối, đọc và vẽ PDF).
+  - `places.rb`, `ui/places.js`: file, thư mục bot nhắc tới thành nút. Trang đoán chữ giống đường dẫn, Ruby xem có thật không. Chữ của bot là dữ liệu: chỉ nhận đường dẫn có ổ đĩa, không hỏi thử đường dẫn mạng, loại không nằm trong `OPENS` thì chỉ chỉ chỗ nằm.
   - `sent_files.rb`: bản chép ảnh, tệp đã gửi (`Store.root/da_gui/`), để xem lại từ đoạn chat; tự dọn khi không đoạn chat nào nhắc tới. `ui/viewer.js`: khung xem trong trang; `Dock#wide=` nới khung ra trong lúc xem.
   - `notes.rb`: ghi chú đánh số trên ảnh, từ lúc trang gửi tới lúc đánh dấu xong; nằm trong dòng tin ở đoạn chat (`gui[].ghi`, `gc`). `note_view.rb`: chụp khung nhìn SketchUp và tìm món dưới chỗ chấm theo tia nhớ kèm ảnh. `ui/notes.js`: phần chấm số trong khung xem. Chữ trong ghi chú không bao giờ đi vào `Consent`.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
@@ -49,6 +50,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
 ## Kiểm thử
 
 Chạy từ `plugins/VGD_AI_Chat`:
+- `ruby dev/test_places.rb`: nhận, mở file bot nhắc tới.
 - `ruby dev/test_engines.rb`: dựng lệnh và đọc sự kiện của từng hãng. Mẫu sự kiện của Gemini và ChatGPT lấy từ tài liệu của hãng, chưa đối chiếu với bản chạy thật.
 - `ruby dev/test_tools.rb`: công cụ SketchUp trả về gọn mà vẫn xem được hết, cỡ ảnh, xếp loại lệnh rủi ro và lệnh chỉ đọc (SketchUp giả, chỉ chạy ngoài SketchUp).
 - `ruby dev/test_gate.rb`: năm cấp độ, luật cứng, lệnh của plugin khác (Megasu giả), câu nhắn được tính là yêu cầu, các cách đi vòng để xoá hay ghi đè (SketchUp giả, xoá file thật trong thư mục tạm, chỉ chạy ngoài SketchUp).

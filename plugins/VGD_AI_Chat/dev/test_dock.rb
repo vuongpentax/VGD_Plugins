@@ -60,7 +60,7 @@ module AiChatDockTest
   # Các cửa sổ giả. Khung viền của hộp thoại: 8 điểm hai bên và dưới, 31 điểm phía trên, như Windows 11
   module Fake
     class << self
-      attr_accessor :boxes, :hidden, :small, :mouse, :clip, :dpi, :moves, :least, :clips, :no_clip, :offscreen, :usable, :pointer, :shapes, :naked
+      attr_accessor :boxes, :hidden, :small, :mouse, :clip, :dpi, :moves, :least, :clips, :no_clip, :offscreen, :usable, :pointer, :shapes, :naked, :regrow, :late, :crooked
 
       def reset
         self.boxes = { MAIN => [0, 0, 1600, 900], VIEW => [50, 120, 1300, 860], PANEL => [500, 200, 920, 920] }
@@ -69,7 +69,8 @@ module AiChatDockTest
         self.mouse = false
         self.clip = self.shapes = nil
         self.pointer = [0, 0]
-        self.naked = false
+        self.naked = self.late = self.crooked = false
+        self.regrow = nil
         self.dpi = 96
         self.moves = 0
         self.least = [320, 400]
@@ -128,7 +129,21 @@ module AiChatDockTest
         width = [width, (least[0] * dpi / 96.0).round].max
         height = [height, (least[1] * dpi / 96.0).round].max
         boxes[window] = [left, top, left + width, top + height]
+        self.late = !regrow.nil? && naked
         true
+      end
+
+      # Hộp thoại của SketchUp: đã bỏ viền rồi mà lát sau vẫn cộng thêm bề dày viền vào cỡ vừa đặt
+      def settle
+        return unless late
+
+        self.late = false
+        l, t, r, b = boxes[PANEL]
+        boxes[PANEL] = [l, t, r + regrow[0], b + regrow[1]]
+      end
+
+      def upright(_)
+        self.crooked = false
       end
 
       def cut(_, shapes)
@@ -237,6 +252,9 @@ module AiChatDockTest
     docking
     bubbles
     bubble_places
+    surplus
+    stretching
+    long_run
     soft_bubbles
     following
     dragging
@@ -431,6 +449,127 @@ module AiChatDockTest
     check 'và không cho chọn lại bong bóng nữa', @dock.side == 'right' && @failed == 1
   end
 
+  # Chạy với đồng hồ giả
+  def self.at(clock)
+    real = Time.method(:now)
+    Time.define_singleton_method(:now) { clock.call }
+    yield
+  ensure
+    Time.define_singleton_method(:now, real)
+  end
+
+  # Hình cắt có khớp với cửa sổ đang có không: nút tròn sát góc dưới phải, khung chat không thừa không thiếu
+  def self.fitting?
+    box = panel
+    width, height = box[2] - box[0], box[3] - box[1]
+    Fake.shapes[0][2, 2] == [width, height] && Fake.shapes[1][0, 4] == [0, 0, width, height - 66]
+  end
+
+  # Ảnh lỗi 29/12: nút tròn hiện một mẩu khung chat, mép phải bị cắt, vì cửa sổ to thêm mà hình cắt vẫn theo cỡ cũ
+  def self.surplus
+    setup('side' => 'free')
+    Fake.regrow = [16, 39]
+    @dock.side = 'bubble'
+    6.times do
+      Fake.settle
+      tick
+    end
+    check 'SketchUp cộng thêm viền thì hình cắt vẫn khớp cửa sổ, nút tròn đúng chỗ', fitting? && round == [1220, 780, 1276, 836] && panel == [876, 150, 1276, 836], [Fake.shapes, panel]
+    moves = Fake.moves
+    10.times { Fake.settle || tick }
+    check 'rồi đứng yên', Fake.moves == moves
+    Fake.boxes[VIEW] = [150, 220, 1400, 960]
+    3.times { Fake.settle || tick }
+    3.times { tick }
+    check 'dời cửa sổ SketchUp thì vẫn khớp', fitting? && round == [1320, 880, 1376, 936], [round, panel]
+    @dock.page_size(400, 686, 1.0)
+    tick(2)
+    check 'trang khớp cửa sổ thì không chừa gì', @dock.value['over'] == [0, 0]
+    @dock.page_size(416, 725, 1.0)
+    tick(2)
+    now = Time.now
+    at(-> { now + 2 }) { tick(2) }
+    check 'trang rộng hơn cửa sổ thì báo trang chừa đúng phần thừa', @dock.value['over'] == [16, 39], @dock.value['over']
+    @dock.side = 'right'
+    check 'áp mép thì không chừa', @dock.value['over'] == [0, 0]
+    setup('side' => 'bubble')
+    5.times do
+      Fake.boxes[PANEL][2] += 30
+      tick
+    end
+    check 'cửa sổ cứ bị đổi cỡ hoài thì chịu cỡ đó, nhưng hình cắt theo cỡ thật', fitting?, [Fake.shapes, panel]
+  end
+
+  # Kéo mép khung: từ chỗ nhấn đi bao nhiêu điểm
+  def self.tug(edge, across, down)
+    Fake.pointer = [1000, 300]
+    Fake.mouse = true
+    @dock.stretch(edge, 1.0)
+    whole = Fake.shapes.nil?
+    Fake.pointer = [1000 + across, 300 + down]
+    tick(2)
+    Fake.mouse = false
+    tick(3)
+    whole
+  end
+
+  def self.stretching
+    setup('side' => 'bubble')
+    whole = tug('xy', -200, -10)
+    check 'kéo góc khung: to ra theo chuột, bong bóng đứng nguyên, lúc kéo thì lộ hết cửa sổ', whole && round == [1220, 780, 1276, 836] && big == [676, 140, 1276, 770] && fitting?, [round, big]
+    check 'nhớ cỡ vừa kéo', saved['panel'] == [600, 630], saved
+    tug('x', 5000, 0)
+    check 'kéo nhỏ quá thì dừng ở cỡ nhỏ nhất', big[2] - big[0] == 320 && big[3] - big[1] == 630, big
+    tug('xy', -5000, -5000)
+    check 'kéo to quá thì dừng ở mép vùng vẽ', big == [58, 128, 1276, 770] && round == [1220, 780, 1276, 836], big
+    tug('y', 0, 5000)
+    check 'kéo mép trên thì chỉ đổi bề cao', big[0] == 58 && big[3] - big[1] == 420, big
+    @dock.send(:write, 'panel' => [500, 500])
+    look_again
+    @dock.big = true
+    tick(3)
+    check 'phóng to: hết chỗ trống tính từ bong bóng, có nhớ', big == [58, 128, 1276, 770] && @dock.value['big'] && saved['big'] == true, big
+    @dock.big = false
+    tick(3)
+    check 'trả về cỡ đã kéo', big[2] - big[0] == 500 && big[3] - big[1] == 500 && !@dock.value['big'], big
+    before = big
+    tug('xy', 0, 0)
+    check 'nhấn mép rồi thả thì không đổi gì', big == before && saved['panel'] == [500, 500] && fitting?
+    @dock.fold(true, 1.0)
+    tick(2)
+    tug('xy', -50, -50)
+    check 'đang thu gọn, hay mép lạ, thì không kéo', @dock.folded? && Fake.shapes.size == 1
+    @dock.stretch('z', 1.0)
+    check 'và không để lại timer', UI.timers.size == 1
+    setup('side' => 'bubble', 'spot' => { 'x' => 100, 'y' => 60, 'right' => false, 'bottom' => false })
+    spot = round
+    tug('xy', 100, 40)
+    check 'bong bóng ở góc trên trái thì kéo xuống, sang phải là to ra', round == spot && [big[2] - big[0], big[3] - big[1]] == [500, saved['panel'][1]] && big[0] == spot[0], [spot, big, saved]
+    Fake.mouse = true
+    @dock.stretch('x', 1.0)
+    @dock.close
+    check 'đóng khung lúc đang kéo mép thì thôi hết', UI.timers.empty?
+    Fake.mouse = false
+  end
+
+  # Mở cả ngày: thỉnh thoảng Windows đẩy cửa sổ đi một chút
+  def self.long_run
+    setup('side' => 'bubble')
+    clock = Time.now
+    at(-> { clock }) do
+      6.times do
+        clock += 60
+        Fake.boxes[PANEL] = panel.map { |v| v - 40 }
+        tick(2)
+      end
+    end
+    check 'cả ngày bị đẩy đi nhiều lần vẫn tự về chỗ', round == [1220, 780, 1276, 836], round
+    setup('side' => 'free')
+    Fake.crooked = true
+    @dock.side = 'bubble'
+    check 'khung tự do đang phóng to mà đổi qua bong bóng thì trả về cỡ thường trước', !Fake.crooked
+  end
+
   def self.following
     setup
     Fake.boxes[VIEW] = [150, 220, 1400, 960]
@@ -577,7 +716,9 @@ module AiChatDockTest
     Fake.define_singleton_method(:minimized?) { |_| raise 'hỏng' }
     tick(3)
     check 'lỗi thoáng qua thì chưa bỏ', @failed.zero?
-    tick(6)
+    tick(20)
+    check 'đang chạy tốt mà hỏng vài giây (khoá máy, rút màn hình) thì chưa bỏ', @failed.zero?
+    tick(40)
     check 'lỗi hoài thì về khung tự do, SketchUp vẫn chạy', @failed == 1 && UI.timers.empty?
     Fake.define_singleton_method(:minimized?) { |_| small }
   end

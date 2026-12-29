@@ -1,6 +1,6 @@
 """Claude Code giả cho bài test: nhận tin như bản thật, gọi công cụ MCP thật của khung chat theo lời dặn viết sẵn trong tin nhắn.
 
-Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ. Dòng khác thì chỉ nhắc lại.
+Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ, "NOI <câu>" là trả lời đúng câu đó. Dòng khác thì chỉ nhắc lại.
 Không gọi mạng ra ngoài máy, không dùng tài khoản nào.
 """
 import json
@@ -50,6 +50,8 @@ def main():
     names = [tool['name'] for tool in rpc('tools/list', {})['result']['tools']]
     for line in text.splitlines():
         call, wait = re.match(r'GOI (\w+) ?(.*)', line), re.match(r'CHO ([\d.]+)', line)
+        if line.startswith('NOI '):
+            said(line[4:])
         if wait:
             time.sleep(float(wait.group(1)))
         if not call:

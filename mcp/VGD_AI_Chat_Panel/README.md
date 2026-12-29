@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.34. Chưa chạy thử với phần mềm thật; xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.35. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -15,8 +15,10 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.34. Chưa chạy thử với ph�
 - Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
+- Khung chat to nhỏ được: kéo mép hoặc góc phía đối diện nút tròn, có nút thu nhỏ và phóng to trên đầu khung; bong bóng đứng nguyên. Để kiểu Tự do thì nó là cửa sổ thường, có nút của Windows và ô trên thanh tác vụ.
+- Bot nhắc tới file, thư mục có thật trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
 - Nút Craft bên cạnh ba ô: cho bot làm bảng tính bằng GridCraft, PDF bằng PdfCraft (ArtCraft), chỉ hiện khi máy đã cài. Tắt sẵn, bật từng app, chọn một thư mục; bot chỉ dùng file trong thư mục đó, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ, và chép bản cũ lại. Không kèm app trong gói.
-- Phần mềm cần làm phải đang mở. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
+- Phần mềm cần làm chưa mở thì nhờ bot mở được, hoặc bấm ô của nó. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
 - Chỉ có trong khung chat riêng của SketchUp (menu VGD, VGD AI Chat, Khung chat riêng trong SketchUp): đặt comment lên model, đoạn chat riêng cho từng file, mục Kết nối cho Claude bên ngoài.
 
 ## Cách làm
@@ -40,4 +42,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 
 - Đã test tự động trên Windows của GitHub Actions: cài bằng `CAI_DAT.BAT`, phần chat, cửa sổ và đường nối thật, chuột và bàn phím thật; ba phần mềm và Claude Code là giả.
 - App Craft: test với GridCraft 0.20.0, PdfCraft 0.23.2 thật, cài từ bộ cài Windows của hãng; model vẫn là giả.
-- Chưa xác minh: SketchUp, 3ds Max, AutoCAD thật; Claude, Gemini, ChatGPT thật trong bong bóng này; máy có hai màn hình khác tỉ lệ phóng to.
+- Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35 nhưng chưa chạy lại trên phần mềm thật.
+- Chưa xác minh: AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

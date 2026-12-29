@@ -125,6 +125,11 @@ namespace VGD.Khung
         // stay: mở từ ngoài màn hình. asked: trang đã hỏi phần mềm nào có trên máy
         bool stay, asked;
         DateTime looked;
+        // free: khung tự do, có nút thu nhỏ, phóng to và có mặt trên thanh tác vụ như cửa sổ thường
+        bool free;
+        // Trang hỏng thì mở lại, quá chừng này lần trong một phút thì báo
+        const int Reopen = 3;
+        readonly List<DateTime> broken = new List<DateTime>();
 
         public Frame(EventWaitHandle toggle, EventWaitHandle quit, EventWaitHandle open, bool stay)
         {
@@ -138,6 +143,8 @@ namespace VGD.Khung
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.SizableToolWindow;
             ShowInTaskbar = false;
+            try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); }
+            catch (ArgumentException) { }  // chạy từ ổ mạng thì không lấy được
             TopMost = true;
             MinimumSize = new Size(320, 420);
             StartPosition = FormStartPosition.Manual;
@@ -160,6 +167,15 @@ namespace VGD.Khung
             Native.SeeThrough(Handle, on);
             Native.Cloak(Handle, on);
             if (!on) Native.SetWindowRgn(Handle, IntPtr.Zero, true);
+        }
+
+        // Đổi tỉ lệ, màn hình, giao diện Windows, ngủ dậy: Windows có lúc quên nền trong suốt, nên đặt lại
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            const int Size = 0x5, DisplayChange = 0x7E, Power = 0x218, Session = 0x2B1, Dpi = 0x2E0, Theme = 0x31A, Composition = 0x31E;
+            if (m.Msg == Size && free) Native.Top(Handle, !Native.IsZoomed(Handle));
+            else if (!telling && (m.Msg == DisplayChange || m.Msg == Power || m.Msg == Session || m.Msg == Dpi || m.Msg == Theme || m.Msg == Composition)) Native.SeeThrough(Handle, true);
         }
 
         protected override void OnShown(EventArgs e)
@@ -211,7 +227,7 @@ namespace VGD.Khung
             if (line == null) { if (!over) { over = true; Say(Stopped); } }
             else if (line.StartsWith("TRANG ")) { address = new JavaScriptSerializer().Deserialize<string>(line.Substring(6)); Open(); }
             // Chờ người dùng bấm: hiện ra mà không giành con trỏ, vì họ có thể đang gõ dở ở chỗ khác
-            else if (line == "HIEN") Native.ShowWindow(Handle, 4);
+            else if (line == "HIEN") Native.ShowWindow(Handle, Native.IsIconic(Handle) ? 4 : 8);
             else if (line == "TAT") { over = true; Close(); }
             else if (line.StartsWith("PHANMEM "))
             {
@@ -259,6 +275,7 @@ namespace VGD.Khung
                 core.NavigationStarting += (sender, e) => { if (!e.Uri.StartsWith(home, StringComparison.Ordinal)) e.Cancel = true; };
                 core.NewWindowRequested += (sender, e) => { e.Handled = true; };
                 core.NavigationCompleted += (sender, e) => { view.Visible = true; view.BringToFront(); view.Focus(); };
+                core.ProcessFailed += (sender, e) => { CoreWebView2ProcessFailedKind kind = e.ProcessFailedKind; Do(delegate { Broken(kind); }); };
                 core.WebMessageReceived += (sender, e) => { string said = e.TryGetWebMessageAsString(); Do(delegate { Told(said); }); };
                 view.Source = new Uri(address);
             }
@@ -274,10 +291,38 @@ namespace VGD.Khung
             }
         }
 
-        // Trang báo: "tron", "vuong" là đã biết vẽ kiểu bong bóng hay kiểu khung thường; "keo" là vừa kéo nút tròn
+        // Phần vẽ trang của Windows tắt ngang thì cửa sổ trống trơn: tải lại trang, hoặc dựng lại từ đầu. Đoạn chat nằm bên Ruby nên không mất
+        void Broken(CoreWebView2ProcessFailedKind kind)
+        {
+            bool all = kind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+            if (over || view == null || !(all || kind == CoreWebView2ProcessFailedKind.RenderProcessExited || kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
+            broken.RemoveAll(at => DateTime.UtcNow - at > TimeSpan.FromMinutes(1));
+            broken.Add(DateTime.UtcNow);
+            if (broken.Count > Reopen) { over = true; Say(Stopped); return; }
+            if (!all) { view.CoreWebView2.Reload(); return; }
+            view.Dispose();
+            view = null;
+            Open();
+        }
+
+        // Khung tự do thì như cửa sổ thường: có nút thu nhỏ, phóng to, có ô trên thanh tác vụ. Đặt thẳng cho Windows, vì đổi qua Form thì nó dựng lại cửa sổ, phần chat mất dấu
+        void Free(bool on)
+        {
+            if (free == on || over) return;
+            free = on;
+            bool shown = Visible;
+            // Thanh tác vụ chỉ xem lại khi cửa sổ ẩn rồi hiện
+            if (shown) Native.ShowWindow(Handle, 0);
+            Native.Ordinary(Handle, on);
+            if (shown) Native.ShowWindow(Handle, 8);
+            Native.Top(Handle, true);
+        }
+
+        // Trang báo: "tu_do", "gan" là khung đang để tự do hay đang là bong bóng, áp mép; "tron", "vuong" là đã biết vẽ kiểu bong bóng hay kiểu khung thường; "keo" là vừa kéo nút tròn
         void Told(string said)
         {
             if (said == "keo") { Drag(); return; }
+            if (said == "tu_do" || said == "gan") { Free(said == "tu_do"); return; }
             if (said == "phan_mem") { asked = true; Tell(true); return; }
             string[] order = (said ?? "").Split(' ');
             int number;
@@ -335,7 +380,8 @@ namespace VGD.Khung
             // Chưa mở phần mềm nào, hoặc mở từ ngoài màn hình, thì cứ để đó tới khi người dùng ẩn hay tắt nó đi
             bool alone = empty != null && (!Visible || (seen && !stay)) && DateTime.UtcNow - empty > TimeSpan.FromSeconds(Alone);
             if (alone || quit.WaitOne(0)) { over = true; Close(); return; }
-            if (toggle.WaitOne(0)) { if (Visible) Hide(); else Raise(); }
+            // Đang thu nhỏ, hoặc phóng to mà nằm khuất sau cửa sổ khác, thì bấm là để thấy nó chứ không phải để ẩn
+            if (toggle.WaitOne(0)) { if (Visible && !Native.IsIconic(Handle) && !Native.IsZoomed(Handle)) Hide(); else Raise(); }
             if (open.WaitOne(0))
             {
                 stay = true;
@@ -352,13 +398,14 @@ namespace VGD.Khung
             IntPtr front = Native.GetForegroundWindow();
             if (front == last || front == IntPtr.Zero) return;
             last = front;
-            if (!Visible || front == Handle || Native.Floats(front)) return;
+            if (!Visible || front == Handle || Native.Floats(front) || Native.IsIconic(Handle) || Native.IsZoomed(Handle)) return;
             Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
         }
 
         void Raise()
         {
             if (!Visible) Show();
+            if (Native.IsIconic(Handle)) Native.ShowWindow(Handle, 9);
             last = IntPtr.Zero;
             Activate();
             if (view != null && view.Visible) view.Focus();
@@ -381,12 +428,29 @@ namespace VGD.Khung
         [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr window, ref Blur blur);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr window, IntPtr region, bool redraw);
         [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr window, int kind);
+        [DllImport("user32.dll")] static extern int SetWindowLongW(IntPtr window, int kind, int value);
+        [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int left, int top, int width, int height, uint how);
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] static extern int GetDpiForWindow(IntPtr window);
+
+        // WS_MINIMIZEBOX | WS_MAXIMIZEBOX; WS_EX_TOOLWINDOW đổi với WS_EX_APPWINDOW
+        public static void Ordinary(IntPtr window, bool on)
+        {
+            int style = GetWindowLongW(window, -16), more = GetWindowLongW(window, -20);
+            SetWindowLongW(window, -16, on ? style | 0x30000 : style & ~0x30000);
+            SetWindowLongW(window, -20, on ? (more & ~0x80) | 0x40000 : (more & ~0x40000) | 0x80);
+            SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020 | 0x0200);
+        }
+
+        // Nổi trên mọi cửa sổ, hoặc nằm chung thứ tự với các cửa sổ khác khi đang phóng to
+        public static void Top(IntPtr window, bool on)
+        {
+            if (Floats(window) != on) SetWindowPos(window, new IntPtr(on ? -1 : -2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
+        }
 
         // Vẽ nét ở mọi tỉ lệ màn hình
         public static void Sharp()

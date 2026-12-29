@@ -378,10 +378,32 @@ const check = (name, ok, detail) => {
   for (const text of nasty) await say(text);
   check('chữ từ bot không thành thẻ HTML, không chạy được lệnh, kể cả trong bảng và link', await page.evaluate(() => {
     document.querySelectorAll('#messages .link').forEach(l => l.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
-    const allowed = ['P', 'DIV', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'BUTTON', 'SMALL', 'B', 'CODE', 'PRE', 'UL', 'OL', 'LI'];
+    const allowed = ['P', 'DIV', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'BUTTON', 'SMALL', 'SPAN', 'B', 'CODE', 'PRE', 'UL', 'OL', 'LI'];
     const all = [...document.querySelectorAll('#messages .assistant *')];
-    return !window.hong && all.every(e => allowed.includes(e.tagName)) && all.every(e => [...e.attributes].every(a => ['class', 'type', 'title', 'data-link', 'value'].includes(a.name)));
+    return !window.hong && all.every(e => allowed.includes(e.tagName)) && all.every(e => [...e.attributes].every(a => ['class', 'type', 'title', 'data-link', 'data-path', 'value'].includes(a.name)));
   }));
+
+  // ---- file, thư mục bot nhắc tới: có thật thì thành nút, không thì để chữ thường
+  const spots = () => page.evaluate(() => [...document.querySelectorAll('#messages .msg:last-child .spot')].map(s => s.dataset.path));
+  const PDF = 'file:///D:/D A N  M A U/2026.01.02 bo cua/Mat bang (tang 1).pdf';
+  await say(`Đã xuất [Mat bang.pdf](<${PDF}>) và [Bang ke](file:///D:/a%20b/ke.xlsx).`);
+  check('link file bot viết: không hiện nguyên chữ [..](<file:///..>), đường dẫn có dấu cách, dấu ngoặc vẫn đủ', JSON.stringify(await spots()) === JSON.stringify([PDF, 'file:///D:/a%20b/ke.xlsx']) && !(await page.textContent('#messages .msg:last-child')).includes('](') , [await spots(), await page.textContent('#messages .msg:last-child')]);
+  await page.waitForTimeout(450);
+  const wondered = await lastCall('places');
+  check('hỏi máy xem có thật không', wondered !== null && wondered[1].includes(PDF), wondered);
+  await receive({ type: 'places', list: { [PDF]: { path: 'D:/D A N  M A U/2026.01.02 bo cua/Mat bang (tang 1).pdf', folder: false, opens: true } } });
+  check('có thật thì thành nút, chưa thấy thì vẫn là chữ kèm đường dẫn', (await page.textContent('#messages .msg:last-child')).trim() === 'Đã xuất Mat bang.pdf và Bang ke (file:///D:/a%20b/ke.xlsx).' && await page.locator('#messages .msg:last-child .spot button').count() === 2, await page.textContent('#messages .msg:last-child'));
+  await page.click('#messages .msg:last-child .spot .link');
+  check('bấm tên thì mở file', JSON.stringify(await lastCall('open_place')) === JSON.stringify(['open_place', 'D:/D A N  M A U/2026.01.02 bo cua/Mat bang (tang 1).pdf', false]), await lastCall('open_place'));
+  await page.click('#messages .msg:last-child .beside');
+  check('nút bên cạnh thì mở thư mục', (await lastCall('open_place'))[2] === true);
+  await shot('light_file_bam_duoc');
+  for (const [text, wanted] of [
+    ['Lưu ở `D:\\Du an\\Tủ bếp.skp`, xong.', ['D:\\Du an\\Tủ bếp.skp']], ['File D:/Du an A/mat dung.pdf, mở coi nghe', ['D:/Du an A/mat dung.pdf']], ['Thư mục: E:\\Render\\Tháng 1', ['E:\\Render\\Tháng 1']],
+    ['Đã có Bang_ke_V2.xlsx.', ['Bang_ke_V2.xlsx']], ['Dùng `model_info` rồi `a.b`', []], ['Xem https://a.com/x.pdf nghe', []], ['Tỉ lệ 1:20, lúc 8:30', []], ['**D:/a/b.dwg**', ['D:/a/b.dwg']]
+  ]) { await say(text); check('nhận ra file trong: ' + text, JSON.stringify(await spots()) === JSON.stringify(wanted), await spots()); }
+  for (const text of ['[<img src=x onerror=hong=1>](<file:///D:/a"onmouseover="hong=1.pdf>)', '[a](<file:///D:/<script>hong=1</script>.pdf>)', '`D:/"onclick="hong=1.pdf`', '[**a**](<D:/**b**.pdf>)']) await say(text);
+  check('tên file lạ không thành thẻ HTML', await page.evaluate(() => !window.hong && !document.querySelector('#messages .assistant img, #messages .assistant script, #messages .spot [onclick], #messages [onmouseover], #messages [onclick]')));
 
   // ---- hoàn tác cả lượt, bản sao lưu
   await receive({ type: 'undo', ready: false, backup: false });
@@ -638,6 +660,21 @@ const check = (name, ok, detail) => {
   await trayAt({ side: 'bubble' });
   check('bong bóng đang bung: khung ở trên, nút tròn 56 điểm ở góc dưới phải, không có nút thu gọn thứ hai', (await at('.vgd-split')) === '0,0,0,66,420,654' && (await at('#bubble')) === '364,664,0,0,56,56' && !(await page.isVisible('#fold')) && !(await page.isVisible('#strip')), [await at('.vgd-split'), await at('#bubble')]);
   await shot('light_12_bong_bong_bung');
+  await page.click('#big');
+  check('nút phóng to', JSON.stringify(await lastCall('big')) === '["big",true]');
+  await trayAt({ side: 'bubble', big: true });
+  await page.click('#big');
+  check('đang phóng to thì nút đó trả về cỡ cũ', JSON.stringify(await lastCall('big')) === '["big",false]' && (await page.getAttribute('#big', 'aria-label')) === 'Trả về cỡ cũ');
+  await trayAt({ side: 'bubble' });
+  await page.click('#small');
+  check('nút thu nhỏ thì thu thành bong bóng', (await lastCall('fold'))[1] === true);
+  const tug = async (x, y) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up(); return ((await lastCall('stretch')) || [])[1]; };
+  check('kéo được mép trái, mép trên và góc trên trái, phía đối diện bong bóng', (await tug(3, 300)) === 'x' && (await tug(200, 3)) === 'y' && (await tug(6, 6)) === 'xy', [await tug(3, 300), await tug(200, 3), await tug(6, 6)]);
+  await trayAt({ side: 'bubble', corner: 'tl' });
+  check('bong bóng ở góc trên trái thì kéo mép phải, mép dưới', (await tug(417, 400)) === 'x' && (await tug(200, 717)) === 'y' && (await tug(414, 714)) === 'xy', [await tug(417, 400), await tug(200, 717), await tug(414, 714)]);
+  await trayAt({ side: 'bubble', over: [16, 39] });
+  check('trang rộng hơn cửa sổ thì nút tròn, khung chat lùi vào đúng chỗ được lộ', (await at('#bubble')) === '348,625,16,39,56,56' && (await at('.vgd-split')) === '0,0,16,105,404,615', [await at('#bubble'), await at('.vgd-split')]);
+  await trayAt({ side: 'bubble' });
   await page.mouse.move(392, 692); await page.mouse.down();
   check('nhấn xuống bong bóng thì báo ngay kèm tỉ lệ màn hình, để kéo được', (await lastCall('grab'))[1] > 0);
   const foldsBefore = await page.evaluate(() => window.calls.filter(c => c[0] === 'fold').length);

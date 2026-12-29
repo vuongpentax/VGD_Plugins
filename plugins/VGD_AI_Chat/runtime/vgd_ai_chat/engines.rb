@@ -361,6 +361,7 @@ module VGD
           args << "--model #{valid_model(request)}" if valid_model(request)
           args << "--conversation #{valid_session(request)}" if valid_session(request)
           @answer = ''.dup
+          @said = false
           args.join(' ')
         end
 
@@ -374,7 +375,8 @@ module VGD
           when 'step_update' then step(event['step_update'] || {})
           when 'result'
             result = event['result'] || {}
-            usage(result['usage'].to_h) + [result['status'] == 'SUCCESS' ? { done: true } : { error: (result['error'] || result['status']).to_s }]
+            left = result['response'].to_s
+            usage(result['usage'].to_h) + (@said || left.strip.empty? ? [] : [{ text: left }]) + [result['status'] == 'SUCCESS' ? { done: true } : { error: (result['error'] || result['status']).to_s }]
           else []
           end
         end
@@ -386,19 +388,27 @@ module VGD
         end
 
         # Chỉ được dùng công cụ SketchUp, nên cấp độ quyền và luật cứng do cổng chung ở run_ruby giữ.
-        # Công cụ ghi file, chạy lệnh, tải file có sẵn của agy đều bị cấm; strict để agy không tự chuyển sang chế độ tự duyệt.
+        # Công cụ ghi file, chạy lệnh, tải file có sẵn của agy đều bị cấm. agentMode default để agy không tự duyệt.
+        # Không dùng strict: mức đó hỏi trước mọi công cụ, kể cả công cụ đã cho phép ở đây, mà chạy ngầm thì không có ai trả lời nên agy bỏ hết rồi kết thúc im lặng.
+        # agy đọc cách dùng từng công cụ trong thư mục mcp của nó rồi mới gọi được, nên cho đọc đúng thư mục đó
         def permissions(tools)
-          { 'toolPermission' => 'strict', 'allowNonWorkspaceAccess' => false,
-            'permissions' => { 'allow' => tools.map { |t| "mcp(sketchup/#{t})" },
+          { 'toolPermission' => 'request-review', 'agentMode' => 'default', 'allowNonWorkspaceAccess' => false,
+            'permissions' => { 'allow' => tools.map { |t| "mcp(sketchup/#{t})" } + ["read_file(#{env_text('USERPROFILE')}/.gemini/antigravity-cli/mcp)"],
                                'deny' => %w[command unsandboxed write_file execute_url download_url].map { |a| "#{a}(*)" } } }
         end
 
         def step(info)
           case info['step_type']
           when 'agent_response' then answer(info['text_delta'].to_s, info['state'] == 'DONE')
-          when 'tool' then info['state'] == 'DONE' ? [] : [{ tool: info['tool_name'].to_s }]
+          when 'tool' then info['state'] == 'DONE' ? [] : [{ tool: tool_name(info) }]
           else []
           end
+        end
+
+        # Gọi công cụ của khung chat thì agy chỉ ghi call_mcp_tool, tên thật nằm trong phần kèm theo
+        def tool_name(info)
+          name = info['tool_name'].to_s
+          name == 'call_mcp_tool' ? JSON.generate(info)[/"(?:mcp_)?tool_?name"\s*:\s*"(?!call_mcp_tool)(\w+)"/i, 1] || name : name
         end
 
         # Số của cả lượt. Tài liệu không nói rõ phần đọc lại nằm trong input hay tính riêng, nên chỉ đưa tổng gửi và trả lời
@@ -410,6 +420,7 @@ module VGD
 
         # Đoạn cuối có thể là phần còn lại hoặc cả câu trả lời
         def answer(text, last)
+          @said ||= !text.strip.empty?
           whole = last && !@answer.empty? && text.start_with?(@answer)
           @answer = whole ? text.dup : @answer + text
           return [{ delta: text }] unless last

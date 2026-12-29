@@ -66,7 +66,8 @@
   .assistant .table { overflow-x:auto; margin:0 0 10px; } .assistant table { border-collapse:collapse; font-size:13px; }
   .assistant th, .assistant td { border-bottom:1px solid var(--vgd-border); padding:6px 10px 6px 0; text-align:left; vertical-align:top; } .assistant th { color:var(--vgd-muted); font-weight:600; }
   .assistant .right { text-align:right; } .assistant .center { text-align:center; }
-  .link { border:0; background:none; padding:0; color:var(--vgd-accent-strong); text-decoration:underline; text-align:left; overflow-wrap:anywhere; } .link + small { color:var(--vgd-muted); }
+  .link { border:0; background:none; padding:0; color:var(--vgd-text); text-decoration:underline; text-decoration-color:var(--vgd-accent); text-align:left; overflow-wrap:anywhere; } .link + small, .spot small { color:var(--vgd-muted); }
+  .spot { overflow-wrap:anywhere; } .spot .link { font-weight:600; } .beside { display:inline-flex; width:24px; height:22px; margin-left:4px; padding:0; align-items:center; justify-content:center; vertical-align:middle; border-radius:6px; } .beside svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; }
   code, pre { font:12px/1.5 Consolas, monospace; background:var(--vgd-elevated); border-radius:5px; }
   code { padding:1px 5px; } pre { padding:10px 12px; overflow-x:auto; white-space:pre; border-radius:10px; margin:0 0 10px; } pre code { padding:0; }
   .steps { font-size:13px; color:var(--vgd-muted); } .steps summary { cursor:pointer; list-style:none; width:fit-content; } .steps summary::-webkit-details-marker { display:none; }
@@ -177,11 +178,12 @@
   body.folded .vgd-split { visibility:hidden; }
   /* Kiểu bong bóng nổi. Cỡ 56, 10, 16, 196 x 38, và khoảng nới 14 phải khớp với bubble.rb.
      Trong hộp thoại SketchUp thì Windows cắt đúng theo hình. Cửa sổ riêng (soft) có nền trong suốt: trang tự vẽ mép và bóng đổ, cửa sổ nới thêm --pad mỗi phía */
-  body.bubble { --pad:0px; } body.bubble.soft { --pad:14px; }
+  /* --over-x, --over-y: hộp thoại SketchUp có lúc cho trang rộng hơn cửa sổ, phần thừa nằm bên phải và bên dưới (page_size trong bubble.rb) */
+  body.bubble { --pad:0px; --grip:0px; --right:calc(var(--pad) + var(--over-x, 0px)); --bottom:calc(var(--pad) + var(--over-y, 0px)); } body.bubble.soft { --pad:14px; --grip:4px; }
   html.clear body { visibility:hidden; } html.clear, html.clear body, body.bubble.soft { background:transparent; }
-  body.bubble .vgd-split { position:fixed; top:var(--pad); right:var(--pad); bottom:calc(var(--pad) + 66px); left:var(--pad); height:auto; border:1px solid var(--vgd-border); border-radius:16px; }
-  body.bubble.top .vgd-split { top:calc(var(--pad) + 66px); bottom:var(--pad); }
-  #bubble { position:fixed; right:var(--pad); bottom:var(--pad); width:56px; height:56px; padding:0; display:flex; align-items:center; justify-content:center; border:2px solid var(--vgd-surface); border-radius:50%; background:var(--vgd-accent); color:var(--vgd-on-accent); touch-action:none; }
+  body.bubble .vgd-split { position:fixed; top:var(--pad); right:var(--right); bottom:calc(var(--bottom) + 66px); left:var(--pad); height:auto; border:1px solid var(--vgd-border); border-radius:16px; }
+  body.bubble.top .vgd-split { top:calc(var(--pad) + 66px); bottom:var(--bottom); }
+  #bubble { position:fixed; right:var(--right); bottom:var(--bottom); width:56px; height:56px; padding:0; display:flex; align-items:center; justify-content:center; border:2px solid var(--vgd-surface); border-radius:50%; background:var(--vgd-accent); color:var(--vgd-on-accent); touch-action:none; }
   #bubble:focus-visible { outline-offset:-6px; outline-color:var(--vgd-on-accent); }
   #bubble svg { position:absolute; width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:transform var(--vgd-dur-switch) var(--vgd-ease), opacity var(--vgd-dur-switch) var(--vgd-ease); }
   body.folded #bubble .shut, body:not(.folded) #bubble .chat { opacity:0; transform:rotate(-90deg) scale(.4); } body.top:not(.folded) #bubble .shut { transform:scaleY(-1); }
@@ -189,8 +191,13 @@
   #bubble.ask i, #bubble.done i { display:block; } #bubble.done i { background:var(--vgd-success); }
   #bubble::after { content:""; position:absolute; top:3px; right:3px; bottom:3px; left:3px; display:none; border-radius:50%; border:3px solid transparent; border-top-color:currentColor; animation:spin 1s linear infinite; }
   #bubble.work::after { display:block; } #bubble.ask { animation:beat 1.4s ease-in-out infinite; }
-  #bubble-note { position:fixed; right:calc(var(--pad) + 66px); bottom:calc(var(--pad) + 9px); width:196px; height:38px; padding:0 14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:19px; border-color:var(--vgd-accent); font-weight:600; }
+  #bubble-note { position:fixed; right:calc(var(--right) + 66px); bottom:calc(var(--bottom) + 9px); width:196px; height:38px; padding:0 14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:19px; border-color:var(--vgd-accent); font-weight:600; }
   body.left #bubble { right:auto; left:var(--pad); } body.left #bubble-note { right:auto; left:calc(var(--pad) + 66px); } body.top #bubble { bottom:auto; top:var(--pad); } body.top #bubble-note { bottom:auto; top:calc(var(--pad) + 9px); }
+  /* Mép để kéo khung to nhỏ: nằm phía đối diện bong bóng */
+  .pull { position:fixed; z-index:3; display:none; touch-action:none; } body.bubble:not(.folded) .pull { display:block; }
+  #pull-x { top:calc(var(--pad) + 14px); bottom:calc(var(--bottom) + 80px); left:calc(var(--pad) - var(--grip)); width:9px; cursor:ew-resize; } body.left #pull-x { left:auto; right:calc(var(--right) - var(--grip)); } body.top #pull-x { top:calc(var(--pad) + 80px); bottom:calc(var(--bottom) + 14px); }
+  #pull-y { top:calc(var(--pad) - var(--grip)); left:calc(var(--pad) + 14px); right:calc(var(--right) + 14px); height:9px; cursor:ns-resize; } body.top #pull-y { top:auto; bottom:calc(var(--bottom) - var(--grip)); }
+  #pull-xy { top:calc(var(--pad) - var(--grip)); left:calc(var(--pad) - var(--grip)); width:18px; height:18px; cursor:nwse-resize; } body.left #pull-xy { left:auto; right:calc(var(--right) - var(--grip)); cursor:nesw-resize; } body.top #pull-xy { top:auto; bottom:calc(var(--bottom) - var(--grip)); cursor:nesw-resize; } body.top.left #pull-xy { cursor:nwse-resize; }
   @keyframes spin { to { transform:rotate(360deg); } }
 
   /* ---- riêng cửa sổ trong suốt: bóng đổ, chuyển động, nút tắt. Mọi thứ vẽ ra phải nằm gọn trong --pad */
@@ -205,13 +212,13 @@
   @keyframes ring { from { opacity:.9; } to { opacity:0; transform:scale(1.4); } }
   body.soft #bubble-note { box-shadow:var(--shade); transform-origin:var(--x) 50%; animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.3,.4,1) backwards; }
   body.soft.fresh #bubble { animation:pop .32s cubic-bezier(.2,1.5,.4,1); } @keyframes pop { from { opacity:0; transform:scale(.4); } }
-  #quit { position:fixed; right:calc(var(--pad) - 5px); bottom:calc(var(--pad) + 41px); width:22px; height:22px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--vgd-surface); box-shadow:0 1px 4px rgba(0,0,0,.3); opacity:0; transform:scale(.5); pointer-events:none; transition:opacity var(--vgd-dur-check) ease .25s, transform var(--vgd-dur-check) ease .25s; }
+  #quit { position:fixed; right:calc(var(--right) - 5px); bottom:calc(var(--bottom) + 41px); width:22px; height:22px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--vgd-surface); box-shadow:0 1px 4px rgba(0,0,0,.3); opacity:0; transform:scale(.5); pointer-events:none; transition:opacity var(--vgd-dur-check) ease .25s, transform var(--vgd-dur-check) ease .25s; }
   #quit svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; }
   #bubble:hover ~ #quit, #bubble:focus-visible ~ #quit, #quit:hover, #quit:focus-visible { opacity:1; transform:none; pointer-events:auto; transition-delay:0s; } body.dragging #quit { opacity:0 !important; } #quit:hover { color:var(--vgd-danger); border-color:var(--vgd-danger); }
   body.left #quit { right:auto; left:calc(var(--pad) + 39px); } body.top #quit { bottom:auto; top:calc(var(--pad) - 5px); }
   #quit-card { position:fixed; z-index:6; top:50%; left:50%; width:290px; padding:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:16px; box-shadow:var(--shade); transform:translate(-50%,-50%); }
   #quit-card strong { font-size:14px; } #quit-card p { margin:6px 0 0; font-size:12.5px; } #quit-card .bad { color:var(--vgd-danger); } #quit-card .row { margin-top:12px; }
-  body.bubble #quit-card { top:auto; left:auto; right:calc(var(--pad) + 66px); bottom:var(--pad); max-width:calc(100vw - 66px - 2 * var(--pad)); transform:none; transform-origin:var(--x) var(--y); animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.1,.4,1) backwards; }
+  body.bubble #quit-card { top:auto; left:auto; right:calc(var(--right) + 66px); bottom:var(--bottom); max-width:calc(100vw - 66px - var(--pad) - var(--right)); transform:none; transform-origin:var(--x) var(--y); animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.1,.4,1) backwards; }
   body.bubble.left #quit-card { right:auto; left:calc(var(--pad) + 66px); } body.bubble.top #quit-card { bottom:auto; top:var(--pad); }
   body.leaving > * { opacity:0 !important; transform:scale(.4) !important; transition:transform var(--vgd-dur-switch) ease-in, opacity var(--vgd-dur-switch) ease-in !important; animation:none !important; }
   @media (prefers-reduced-motion:reduce) { button, #bubble, #bubble *, #bubble::before, #bubble::after, #bubble-note, #quit, #quit-card, .vgd-split, body.leaving > * { animation:none !important; transition:none !important; } }
@@ -255,6 +262,8 @@
   <button class="icon su" id="pins-open" aria-expanded="false" title="Comment: ghim lên model để bot sửa đúng chỗ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-8l-4 4v-4H5z"/></svg><span class="badge" id="pins-count" hidden></span></button>
   <button class="icon" id="new" aria-label="Chat mới" title="Chat mới (đoạn này được cất lại)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg></button>
   <button class="icon" id="fold" aria-label="Thu gọn khung chat" title="Thu gọn thành dải mỏng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l7 7-7 7M18 5v14"/></svg></button>
+  <button class="icon" id="small" aria-label="Thu nhỏ thành bong bóng" title="Thu nhỏ thành bong bóng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12"/></svg></button>
+  <button class="icon" id="big" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
 </header>
 <div id="programs" role="status" aria-label="Phần mềm đang mở" hidden></div>
 </div>
@@ -375,6 +384,7 @@
 </div>
 </div>
 <button id="strip" title="Mở khung chat" aria-label="Mở khung chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5l-7 7 7 7M6 5v14"/></svg><i></i><strong>AI Chat</strong><em></em></button>
+<div class="pull" id="pull-x"></div><div class="pull" id="pull-y"></div><div class="pull" id="pull-xy"></div>
 <button id="bubble" aria-expanded="true" hidden><svg class="chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5V5M9 11.3v2.4M15 11.3v2.4M10.9 3.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M5.5 7.5h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-7l-4 3v-3h-2a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg><i></i></button>
 <button id="quit" aria-label="Tắt bong bóng" title="Tắt bong bóng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
 <button id="bubble-note" hidden></button>
@@ -385,6 +395,7 @@
   <div class="row"><button class="main" id="quit-go">Tắt</button><button id="quit-no">Để đó</button></div>
 </section>
 <div id="menu" role="menu" tabindex="-1" hidden></div>
+<script src="places.js"></script>
 <script src="files.js"></script>
 <script src="viewer.js"></script>
 <script src="notes.js"></script>
@@ -407,9 +418,9 @@ function link(address, label) {
   return `<button type="button" class="link" data-link="${address}" title="${address}">${label}</button>` + (label.includes(host) ? '' : ` <small>(${host})</small>`);
 }
 // Chữ đã qua escapeHtml rồi mới tìm dấu định dạng, nên không thẻ HTML nào của bot lọt được vào trang
-const styled = s => s.split(/(`[^`]+`)/).map((part, i) => i % 2 ? '<code>' + part.slice(1, -1) + '</code>' : part
+const styled = s => s.split(/(`[^`]+`)/).map((part, i) => i % 2 ? (PLACE_WHOLE.test(part.slice(1, -1)) ? spot(part.slice(1, -1), '<code>' + part.slice(1, -1) + '</code>') : '<code>' + part.slice(1, -1) + '</code>') : part
   .split(/(\[[^\]\n]+\]\(https?:\/\/[^\s()*]+(?:\([^\s()*]*\)[^\s()*]*)*\)|https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s|*])+)/).map((piece, j) => {
-    if (!(j % 2)) return piece;
+    if (!(j % 2)) return placesOnly(piece);
     const named = piece.match(/^\[([^\]]+)\]\((.*)\)$/);
     if (named) return /&(?:lt|gt|quot);/.test(named[2]) ? piece : link(named[2], named[1]);
     const tail = piece.match(piece.includes('(') ? /[.,;:!?\]]*$/ : /[.,;:!?)\]]*$/)[0], address = piece.slice(0, piece.length - tail.length);
@@ -471,7 +482,8 @@ function addMessage(role, text, from, sent, more = {}) {
     el.appendChild(sentThings(sent));
     if (said.textContent) el.appendChild(said);
     if (more.gc && sentPins(sent).length) el.appendChild(noteSheet(sent, more.gc));
-  } else el.textContent = text;
+  } else if (role === 'note') el.innerHTML = placesOnly(escapeHtml(text));
+  else el.textContent = text;
   $('welcome').hidden = true;
   // Tin nhắn ở phần mềm khác thì ghi rõ nơi nhắn
   if (role === 'user' && (from || 'su') !== app) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn trong ' + APPS[from || 'su'].name; $('messages').appendChild(where); }
@@ -926,6 +938,14 @@ function showTray(e) {
   document.body.classList.toggle('top', round && e.corner[0] === 't');
   document.body.classList.toggle('left', round && e.corner[1] === 'l');
   document.body.classList.toggle('soft', Boolean(e.soft));
+  const over = e.over || [0, 0];
+  document.body.style.setProperty('--over-x', over[0] + 'px'); document.body.style.setProperty('--over-y', over[1] + 'px');
+  $('small').hidden = $('big').hidden = !round;
+  $('big').title = e.big ? 'Trả về cỡ cũ' : 'Phóng to hết chỗ trống'; $('big').setAttribute('aria-label', $('big').title); $('big').setAttribute('aria-pressed', Boolean(e.big));
+  $('big').querySelector('path').setAttribute('d', e.big ? 'M8.5 8.5v-3h10v10h-3M5.5 8.5h10v10h-10z' : 'M5.5 5.5h13v13h-13z');
+  // Khung tự do thì cửa sổ có nút thu nhỏ, phóng to của Windows (Khung.cs)
+  if (before.side !== e.side || !before.able) tellWindow(e.side === 'free' ? 'tu_do' : 'gan');
+  if (!before.able) tellSize();
   if (e.soft && round && e.folded && before.corner && before.corner !== e.corner) leaveGhost(before.corner);
   $('bubble').hidden = !round;
   $('quit').hidden = !round || !e.soft; $('drawer-quit').hidden = !e.soft;
@@ -1271,11 +1291,14 @@ const handlers = {
     if (follow) toBottom();
   },
   activity(e) { $('activity').textContent = e.text + '…'; },
-  running(e) { setRunning(e.value); },
+  // File bot nhắc trước rồi mới làm ra thì tới lúc xong mới có
+  running(e) { setRunning(e.value); if (!e.value) askSpots(); },
   clock: showClock, limits: showLimits,
   links: showLinks, craft: showCraft, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
-  question: addQuestion, programs: showPrograms, outside: showOutside, tray: showTray,
+  question: addQuestion, programs: showPrograms, outside: showOutside, tray: showTray, places: showPlaces,
+  // Bot được nhờ mở phần mềm: cửa sổ mở, y như bấm vào ô của phần mềm đó
+  open_app: e => tellWindow(`mo ${e.id} -1`),
   copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')
 };
 function receive(e) { handlers[e.type](e); }
@@ -1476,6 +1499,17 @@ document.querySelectorAll('[data-md]').forEach(b => { b.onclick = () => pickMd(b
 $('pick-md').onchange = () => { readMd(mdKind, [...$('pick-md').files]); $('pick-md').value = ''; };
 $('fold').onclick = () => { closeMenu(); sketchup.fold(true, devicePixelRatio); };
 $('strip').onclick = () => sketchup.fold(false, devicePixelRatio);
+$('small').onclick = () => { closeMenu(); sketchup.fold(true, devicePixelRatio); };
+$('big').onclick = () => { closeMenu(); sketchup.big(!tray.big); };
+['x', 'y', 'xy'].forEach(edge => $('pull-' + edge).addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  e.preventDefault(); closeMenu();
+  sketchup.stretch(edge, devicePixelRatio);
+}));
+// Báo cỡ trang đang vẽ, để bubble.rb biết trang có khớp với cửa sổ không
+let sizeTimer = null;
+function tellSize() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => sketchup.page_size(innerWidth, innerHeight, devicePixelRatio), 200); }
+addEventListener('resize', tellSize);
 // Nhấn xuống thì báo ngay, để kéo được; thả ra tại chỗ là bấm, do dock.rb phân biệt. Bấm bằng bàn phím thì detail là 0
 // Cửa sổ riêng thì trang tự phân biệt: kéo quá 5 điểm mới báo cửa sổ chạy theo chuột
 let pressed = null, dragged = false;

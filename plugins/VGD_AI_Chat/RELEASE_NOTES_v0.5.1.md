@@ -2,6 +2,19 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Sửa theo lần chạy thử trên máy thật (beta.35):
+
+- File, thư mục bot nhắc tới thì bấm được: bấm tên để mở, nút nhỏ bên cạnh để mở thư mục chứa nó. Chỉ thành nút khi có thật trên máy; file chạy được, file có macro thì chỉ chỉ chỗ nằm, không mở.
+- Ảnh khung nhìn 3ds Max hết sáng lóa, cùng màu với khung nhìn đang thấy.
+- Khung chat kéo to nhỏ được bằng mép hoặc góc, có nút thu nhỏ và phóng to. Để kiểu Tự do thì có nút của Windows và ô trên thanh tác vụ.
+- Chọn thư mục bằng bảng của Windows Explorer, dán đường dẫn vào được.
+- Khung chat riêng trong SketchUp: hết cảnh nút tròn hiện một mẩu khung chat, mép phải bị cắt.
+- Bong bóng chung: mở lâu cả ngày, khoá máy, đổi màn hình hay phần vẽ trang của Windows tắt ngang thì tự về lại đúng chỗ, tự hiện lại.
+- Gemini: hết cảnh gọi công cụ rồi im. Model nào làm xong mà không trả lời thì khung chat nhắc nó một lần, vẫn im thì báo rõ.
+- Nhờ bot mở SketchUp, 3ds Max, AutoCAD thì nó mở được.
+- 3ds Max: phần nối chờ chương trình mở xong hẳn mới chạy.
+- Có tệp mã mới, nên phải mở lại SketchUp sau khi cài.
+
 Bảng tính và PDF bằng app Craft (beta.34):
 
 - Bong bóng nối thêm GridCraft (bảng tính) và PdfCraft (PDF) của ArtCraft, dùng bản đã cài sẵn trên máy. Gói cài không kèm hai app này.

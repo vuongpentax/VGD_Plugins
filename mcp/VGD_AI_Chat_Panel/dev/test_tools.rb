@@ -70,6 +70,7 @@ module BubbleToolsTest
       @changed = []
       @tools.on_change = ->(window, name, _) { @changed << [window.pid, name] }
       tickets
+      opening
       windows
       undo
       @fails
@@ -102,6 +103,18 @@ module BubbleToolsTest
 
     def pick(words)
       call(nil, [], tool: 'windows', args: { 'chon' => words })
+    end
+
+    # Nhờ mở phần mềm thì mở thật, không bảo người dùng tự làm
+    def opening
+      opened = []
+      @tools.on_open = ->(id) { opened << id }
+      open = ->(id, g = gate('acceptEdits')) { call(g, [], tool: 'open_app', args: { 'phan_mem' => id }) }
+      check 'phần mềm đang mở thì không mở thêm', open['max'][0].include?('đang mở sẵn') && opened.empty?
+      @link.windows = []
+      check 'chưa mở thì mở, báo người dùng chờ', open['max'][0].include?('Đã bảo máy mở 3ds Max') && opened == ['max'], opened
+      check 'cấp Plan thì không mở, tên lạ thì từ chối', open['max', gate('plan')][1] && open['cmd'][1] && opened == ['max'], opened
+      @link.windows = [@one]
     end
 
     def windows

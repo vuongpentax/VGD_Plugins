@@ -165,12 +165,93 @@ module UI
         # OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR
         info = "\0".b * 152
         { 0 => 152, 44 => 1, 56 => 1024, 96 => 0x81808 }.each { |at, value| info[at, 4] = [value].pack('L') }
+        info[8, 8] = [owner].pack('Q')
         { 24 => names, 48 => file, 88 => heading }.each { |at, buffer| info[at, 8] = [address(buffer)].pack('Q') }
         call('comdlg32', 'GetOpenFileNameW', info).zero? ? nil : text(file)
       end
 
-      def pick_folder(title, _start)
+      # Cửa sổ khung chat: hộp thoại mở ra thì nằm trên nó, vì bong bóng nổi trên mọi cửa sổ
+      attr_writer :owner
+
+      # Bảng của Explorer, có thanh địa chỉ để dán đường dẫn. Máy không mở được thì dùng bảng cây thư mục kiểu cũ
+      def pick_folder(title, start)
         call('ole32', 'OleInitialize', 0)
+        explorer_folder(title, start)
+      rescue StandardError
+        old_folder(title)
+      end
+
+      private
+
+      def owner
+        @owner.to_i
+      end
+
+      # IFileOpenDialog của Windows. Số là thứ tự hàm trong giao diện COM đó
+      def explorer_folder(title, start)
+        dialog = object('ole32', 'CoCreateInstance', guid('DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7'), 0, 1, guid('D57C7288-D4AD-4768-BE02-9D969532D960'))
+        options = "\0".b * 4
+        ask(dialog, 10, options)
+        # FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR
+        ask(dialog, 9, options.unpack1('L') | 0x20 | 0x40 | 0x8)
+        ask(dialog, 17, wide(title))
+        open_at(dialog, start)
+        shown = ask(dialog, 3, owner, strict: false)
+        # Người dùng bấm Huỷ
+        return if shown & 0xFFFFFFFF == 0x800704C7
+        raise "Hộp thoại lỗi #{shown}" unless shown.zero?
+
+        chosen = pointer { |out| ask(dialog, 20, out) }
+        # SIGDN_FILESYSPATH
+        name = pointer { |out| ask(chosen, 5, 0x80058000 - 0x100000000, out) }
+        path = Fiddle::Pointer.new(name)
+        size = 0
+        size += 2 until path[size, 2] == "\0\0".b
+        path[0, size].force_encoding('UTF-16LE').encode('UTF-8')
+      ensure
+        call('ole32', 'CoTaskMemFree', name) if name
+        [chosen, dialog].compact.each { |one| ask(one, 2, strict: false) }
+      end
+
+      def open_at(dialog, start)
+        return if start.to_s.empty? || !File.directory?(start)
+
+        item = object('shell32', 'SHCreateItemFromParsingName', wide(start.tr('/', '\\')), 0, guid('43826D1E-D718-42EE-BC55-A1E261C37BFE'))
+        ask(dialog, 12, item)
+      rescue RuntimeError
+        nil
+      ensure
+        ask(item, 2, strict: false) if item
+      end
+
+      def guid(text)
+        parts = text.split('-')
+        [parts[0].hex, parts[1].hex, parts[2].hex].pack('LSS') + [parts[3] + parts[4]].pack('H*')
+      end
+
+      # Hàm của Windows trả một đối tượng COM ở tham số cuối
+      def object(library, name, *args)
+        pointer { |out| call(library, name, *args, out).zero? || raise("#{name} không chạy được") }
+      end
+
+      def pointer
+        out = "\0".b * 8
+        yield out
+        out.unpack1('Q')
+      end
+
+      # Gọi hàm thứ number của một đối tượng COM. strict: lỗi thì dừng
+      def ask(object, number, *args, strict: true)
+        table = Fiddle::Pointer.new(object)[0, 8].unpack1('Q')
+        code = Fiddle::Pointer.new(table + number * 8)[0, 8].unpack1('Q')
+        types = args.map { |arg| arg.is_a?(String) ? Fiddle::TYPE_VOIDP : Fiddle::TYPE_LONG_LONG }
+        result = Fiddle::Function.new(code, [Fiddle::TYPE_LONG_LONG, *types], Fiddle::TYPE_INT).call(object, *args)
+        raise "Hàm #{number} trả #{result}" if strict && result.negative?
+
+        result
+      end
+
+      def old_folder(title)
         name = "\0".b * 520
         heading = wide(title)
         # BROWSEINFOW: BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
@@ -183,8 +264,6 @@ module UI
         call('ole32', 'CoTaskMemFree', list.to_i)
         found.zero? ? nil : text(path)
       end
-
-      private
 
       def wide(text)
         "#{text}\0".encode('UTF-16LE').b
