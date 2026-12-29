@@ -29,6 +29,10 @@ module UI
     # log: nơi ghi lỗi của timer, để một lỗi không làm tắt cả khung chat
     attr_writer :log
 
+    def failed(error)
+      @log&.call(error)
+    end
+
     def start_timer(seconds, repeat = false, &block)
       @count = @count.to_i + 1
       timers[@count] = Timer.new(seconds, now + seconds, repeat, block)

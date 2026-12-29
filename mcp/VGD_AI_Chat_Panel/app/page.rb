@@ -138,6 +138,9 @@ module VGD
 
         action = @dialog&.callbacks.to_h[name]
         action&.call(nil, *message['gui'].to_a)
+      rescue StandardError => e
+        # Như trong SketchUp: hỏng một nút thì các nút khác, và lượt đang chạy, vẫn còn
+        UI.failed(e)
       end
     end
   end

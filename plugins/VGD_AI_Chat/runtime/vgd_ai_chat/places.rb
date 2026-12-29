@@ -8,6 +8,8 @@ module VGD
     module Places
       OPENS = (SentFiles::OPENS + %w[max obj fbx dwt tif tiff bmp psd ai rvt mp4]).freeze
       LONGEST = 1000
+      # Ruby kèm bong bóng chung chạy không có RubyGems
+      WINDOWS = RUBY_PLATFORM.match?(/mingw|mswin/)
       # Mỗi lần trang hỏi tối đa chừng này chỗ
       MANY = 100
 
@@ -60,7 +62,7 @@ module VGD
         def clean(text)
           path = text.strip
           if path =~ %r{\Afile:///}i
-            path = path.sub(%r{\Afile:///}i, Gem.win_platform? || path =~ %r{\Afile:///[A-Za-z]:}i ? '' : '/')
+            path = path.sub(%r{\Afile:///}i, WINDOWS || path =~ %r{\Afile:///[A-Za-z]:}i ? '' : '/')
             path = path.gsub(/(?:%\h\h)+/) { |codes| [codes.delete('%')].pack('H*').force_encoding('UTF-8') } if path =~ /%\h\h/
           end
           path = path.tr('\\', '/').sub(%r{(?<=[^:/])/+\z}, '')
@@ -71,7 +73,7 @@ module VGD
 
         # Ổ đĩa có chữ cái. Đường dẫn mạng \\máy\... không nhận: chỉ hỏi thử là máy đã gửi thông tin đăng nhập qua bên đó
         def full?(path)
-          path =~ (Gem.win_platform? ? %r{\A[A-Za-z]:/} : %r{\A/[^/]})
+          path =~ (WINDOWS ? %r{\A[A-Za-z]:/} : %r{\A/[^/]})
         end
 
         # Mở thẳng, không qua dòng lệnh

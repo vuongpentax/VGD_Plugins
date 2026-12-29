@@ -551,6 +551,24 @@ class Shared(unittest.TestCase):
                 return json.load(f).get('giao_dien')
         self.khung.wait(lambda: kept() == 'dark')
 
+    def test_14_places(self):
+        """File bot nhắc tới: hỏi có thật không; việc trang gọi mà hỏng thì khung chat vẫn chạy."""
+        file = os.path.join(DATA, 'Bang ke (tang 1).txt').replace('\\', '/')
+        with open(file, 'w') as f:
+            f.write('a')
+        self.khung.call('places', [file, 'file:///%s' % file.lstrip('/'), 'D:/khong co/a.pdf'])
+        found = self.khung.wait(lambda: self.khung.last('places'))['list']
+        self.assertEqual([file, 'file:///%s' % file.lstrip('/')], sorted(found, key=len))
+        self.assertTrue(all(one['path'] == file and one['opens'] for one in found.values()))
+        self.khung.call('places', 5)
+        self.khung.call('note_spot', 'x')
+        self.khung.call('places', [file])
+        self.khung.wait(lambda: len([e for e in self.khung.events if e['type'] == 'places']) == 2)
+        # Lỗi vừa cố ý gây ra
+        log = os.path.join(DATA, 'VGD_AI_Chat', 'khung_loi.txt')
+        self.assertIn('NoMethodError', open(log, encoding='utf-8').read())
+        os.remove(log)
+
     def test_98_closing(self):
         """Phần mềm đóng thì bong bóng biết, không gửi việc đi đâu nữa."""
         self.su.close()
