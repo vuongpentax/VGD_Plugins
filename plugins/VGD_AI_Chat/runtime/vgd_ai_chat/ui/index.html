@@ -1241,11 +1241,12 @@ function showUsage(e) {
   $('usage').hidden = !u;
   if (u) {
     const parts = ['gửi ' + count(u.new || 0)];
+    if (u.cached === undefined && u.new) parts[0] += ' (tính cả phần đọc lại)';
     if (u.cached) parts[0] = 'gửi mới ' + count(u.new), parts.push('đọc lại ' + count(u.cached));
     parts.push('trả lời ' + count(u.out));
     const time = u.work === undefined ? '' : `Làm trong ${duration(u.work)}${u.wait >= 1 ? ` (chờ anh/chị bấm ${duration(u.wait)})` : ''}. `;
     $('usage').textContent = time + (u.new === undefined ? 'Lượt này công cụ không báo số token.' : `Token lượt này: ${parts.join(', ')}.`) + (context ? ` Chat đang dài ${count(context)}.` : '');
-    $('usage').title = 'Số token do chính công cụ báo. Đọc lại là phần chat cũ gửi kèm, tính nhẹ hơn phần gửi mới.';
+    $('usage').title = 'Số token do chính công cụ báo. Tin nào cũng phải kèm hướng dẫn, danh sách công cụ và phần chat cũ, nên câu ngắn vẫn tốn một phần cố định. Đọc lại là phần hãng còn nhớ sẵn, tính nhẹ hơn phần gửi mới.';
   }
   if (u && context < LONG_CHAT) nextReminder = LONG_CHAT;
   $('long').hidden = context < nextReminder;

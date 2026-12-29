@@ -2,7 +2,7 @@
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.39, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.39_261229.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.5.1-beta.40, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.40_261229.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -212,7 +212,7 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.39:
+Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.40:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
@@ -251,7 +251,7 @@ Bản beta.7 chạy được với Claude Code 2.1.358 thật (máy chủ và Sk
 - Codex CLI 0.180.0 (ChatGPT): không còn công cụ chạy lệnh, sửa file trực tiếp bị từ chối, cả năm cấp độ và luật cứng có hiệu lực qua công cụ SketchUp.
 - Antigravity CLI (Gemini): chưa chạy được, mới làm theo tài liệu của hãng.
 
-Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3 (từ beta.4 chưa đo lại). Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
+Đã đo lượng dữ liệu gửi đi, beta.2 so với beta.3 (đo lại ở beta.40, bảng dưới). Đây là số ký tự chữ, không phải token thật và không phải phần trăm hạn mức: phần gửi lại được tính nhẹ hơn. Cách đo: Claude Code thật (2.1.358, Linux) với máy chủ giả trong máy và SketchUp giả, hai tin nhắn liên tiếp, mỗi tin xem model, chạy một lệnh, chụp một ảnh.
 
 | Model | beta.2 | beta.3 | Giảm |
 | --- | --- | --- | --- |
@@ -265,6 +265,15 @@ Công cụ mới ở beta.8 làm mỗi yêu cầu dài thêm khoảng 1.500 ký 
 Beta.12: công cụ và lời hướng dẫn mới làm mỗi yêu cầu dài thêm khoảng 1.000 ký tự; riêng Claude bỏ được khoảng 2.800 ký tự nhờ tắt bộ nhớ riêng (đo bằng Claude Code 2.1.358 thật với máy chủ giả), nên tính ra nhẹ hơn. Bộ quy tắc là phần chữ người dùng viết cộng khoảng 370 ký tự lời dẫn, gửi ở tin đầu, khi đổi quy tắc và lặp lại sau 10 tin.
 
 Quy tắc chung: đã kiểm bằng chương trình giả của ba hãng là phần chữ gửi đi giống hệt nhau. Chưa thử với tài khoản thật xem từng model làm theo tới đâu.
+
+Beta.40, trong bong bóng, so với beta.39: cũng Claude Code 2.1.358 thật với máy chủ giả, cùng một bộ ba tin (một câu hỏi, hai việc có xem, dựng, đo lại). Hai bản gọi được đủ y các công cụ như nhau.
+
+| Đang mở | Câu đầu, beta.39 | Câu đầu, beta.40 | Giảm | Cả bộ ba tin |
+| --- | --- | --- | --- | --- |
+| Chỉ SketchUp | 52,7 nghìn ký tự | 38,9 nghìn | 26% | giảm 25% |
+| Cả ba phần mềm | 62,0 nghìn | 49,8 nghìn | 19% | giảm 18% |
+
+Với ChatGPT, Gemini chỉ tính được phần của khung chat (hướng dẫn và danh sách công cụ): chỉ SketchUp giảm 17%, cả ba giảm 8%; phần dẫn sẵn của hai hãng thì khung chat không bớt được và chưa đo. Chưa so câu trả lời của model thật trước và sau.
 
 Ảnh khung nhìn 1920 x 1000, tính theo công thức của Anthropic: khoảng 1.350 token còn khoảng 435 mỗi ảnh.
 

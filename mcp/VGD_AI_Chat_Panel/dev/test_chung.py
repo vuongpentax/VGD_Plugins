@@ -834,11 +834,54 @@ class Shared(unittest.TestCase):
     def pump_rooms(self, before):
         self.khung.wait(lambda: len(self.rooms()) < before)
 
+    def test_97_parts(self):
+        """Hướng dẫn chỉ gửi phần của phần mềm đang mở. Mở thêm giữa chừng thì gửi thêm đúng phần đó, đã gửi rồi thì giữ tới hết cuộc trò chuyện."""
+        k = self.khung
+        type(self).max.shutdown()
+        k.wait(lambda: self.programs()['max']['state'] == 'dong')
+        k.call('new_chat')
+        k.wait(lambda: k.last('state')['log'] == [])
+        said, _ = k.turn('chưa mở Max\nGOI DANH_SACH')
+        tools = said[0].split()[2:]
+        self.assertTrue('build' in tools and not [name for name in tools if name.startswith('max_')], tools)
+        first = kg.heard(DATA)[-1]
+        self.assertIn('Cách làm việc trong SketchUp', first['guide'])
+        self.assertNotIn('Cách làm việc trong 3ds Max', first['guide'])
+        self.assertNotIn('App Craft', first['guide'])
+        k.turn('vẫn chưa mở')
+        self.assertEqual(kg.heard(DATA)[-1]['guide'], first['guide'], 'không đổi thì hãng đọc lại được phần đã nhớ')
+        self.assertNotIn('huong_dan', kg.heard(DATA)[-1]['text'])
+
+        type(self).max = ve.PanelLink(scene.Tools())
+        k.pump = type(self).max.tick
+        k.wait(lambda: self.programs()['max']['state'] != 'dong')
+        said, _ = k.turn('vừa mở Max\nGOI max_scene_info')
+        self.assertIn(' OK', said[0])
+        got = kg.heard(DATA)[-1]
+        self.assertIn('Từ tin này có thêm:\nCách làm việc trong 3ds Max', got['text'])
+        self.assertEqual(got['text'].count('Cách làm việc trong'), 1)
+        k.turn('nữa')
+        self.assertNotIn('huong_dan', kg.heard(DATA)[-1]['text'])
+
+        k.pump = lambda: None
+        type(self).max.shutdown()
+        k.wait(lambda: self.programs()['max']['state'] == 'dong')
+        guide = kg.heard(DATA)[-1]['guide']
+        said, _ = k.turn('đóng Max rồi\nGOI DANH_SACH\nGOI max_scene_info')
+        self.assertIn('max_build', said[0], 'bỏ công cụ ra giữa chừng thì hãng phải đọc lại từ đầu')
+        self.assertIn('3ds Max chưa mở', said[1])
+        self.assertEqual(kg.heard(DATA)[-1]['guide'], guide)
+        type(self).max = ve.PanelLink(scene.Tools())
+        k.pump = type(self).max.tick
+        k.wait(lambda: self.programs()['max']['state'] != 'dong')
+
     def test_98_closing(self):
         """Phần mềm đóng thì bong bóng biết, không gửi việc đi đâu nữa."""
         self.su.close()
         self.max.shutdown()
         self.khung.wait(lambda: self.programs()['su']['state'] == self.programs()['max']['state'] == 'dong')
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: self.khung.last('state')['log'] == [])
         said, _ = self.khung.turn('GOI DANH_SACH\nGOI model_info')
         self.assertNotIn('model_info', said[0])
         self.assertIn('chưa mở', said[1])

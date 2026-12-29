@@ -777,7 +777,7 @@ module VGD
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
         request = Engines::Request.new(dir: turn_dir, folder: folder, prompt: fresh + rules + [prompt, @links.line].compact.join("\n"), model: @model,
-                                       session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] }, own: own_tools)
+                                       session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] }, own: own_tools, guide: guide)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
         push_clock
@@ -798,6 +798,9 @@ module VGD
         @guided = true
         "<huong_dan>\nTừ tin này, người dùng nhắn trong #{Shared.name}. Hướng dẫn cho khung chat ở đây:\n#{Guides.prompt}\n</huong_dan>\n\n"
       end
+
+      # nil là hướng dẫn chung của khung chat (prompt.md)
+      def guide; end
 
       # Tới beta.31 khung chat gửi cho mọi người một bộ quy chuẩn dựng hình chung. Cuộc trò chuyện đang dở đã nhận bộ đó thì báo hãng thôi theo, một lần
       def old_standards_part(session)
@@ -1362,10 +1365,14 @@ module VGD
         @work.data['rules'] = @work.data['rules'].to_h.merge(@engine.id => record)
       end
 
-      # Lượt hỏng thì không chắc hãng đã nhận, lượt sau gửi lại
-      def doubt_rules
+      def doubt_guide
         told = @work.data['huong_dan'].to_h
         @work.data['huong_dan'] = told.merge(@engine.id => told[@engine.id] - [Shared.app]) if @guided
+      end
+
+      # Lượt hỏng thì không chắc hãng đã nhận, lượt sau gửi lại
+      def doubt_rules
+        doubt_guide
         @work.data['quy_chuan'] = @work.data['quy_chuan'].to_h.merge(@engine.id => @old_standards) if @old_standards
         keep_rules(Rules.unsure(@work.data['rules'].to_h[@engine.id], @rules_sent))
       end

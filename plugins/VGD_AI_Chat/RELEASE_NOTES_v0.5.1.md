@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Nhẹ token hơn mỗi tin (beta.40):
+
+- Chỉ gửi hướng dẫn của phần mềm đang mở và app Craft đang bật. Mở thêm phần mềm giữa chừng thì gửi thêm đúng phần đó một lần, không gửi lại từ đầu.
+- Với Claude: bỏ các kỹ năng lập trình và lời dặn về git mà Claude Code tự kèm theo, khung chat không dùng tới.
+- Đo với cùng bộ việc: một câu hỏi ngắn khi chỉ mở SketchUp gửi ít hơn 26%, mở cả ba phần mềm ít hơn 19% (Claude). ChatGPT, Gemini giảm ít hơn.
+- Công cụ, luật an toàn và chỗ hỏi phép giữ nguyên. Đóng phần mềm giữa chừng thì công cụ của nó vẫn còn trong đoạn chat đó, gọi tới thì báo chưa mở.
+- Dòng token ghi rõ hơn: hãng nào không tách phần đọc lại thì ghi "tính cả phần đọc lại".
+
 Thêm tám app Craft (beta.39):
 
 - Nút Craft có thêm CADCraft, DeckCraft, FilmCraft, LightCraft, PhotoCraft, SoundCraft, VectorCraft, WordCraft bên cạnh GridCraft, PdfCraft. Máy có app nào thì hiện app đó, tắt sẵn, bật từng app.

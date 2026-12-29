@@ -30,6 +30,8 @@ module VGD
         FLAGS = 'mcp --headless'.freeze
         # App có tự rào trong thư mục đã chọn
         ROOTS = true
+        # Lưu ý riêng của app, gửi kèm kết quả tìm lệnh thay vì gửi mỗi tin nhắn
+        NOTE = nil
 
         class << self
           # Công cụ chung, kể đúng những app đang bật
@@ -204,16 +206,17 @@ module VGD
           direct = self.class::DIRECT.map { |id, _| { 'id' => id, 'params' => self.class::ABOUT[id] } }
           list = direct + list
           wanted = words.downcase.split
+          note = { 'luu_y' => self.class::NOTE }.compact
           if wanted.empty?
             groups = list.group_by { |one| one['id'][/\A[^.]+/] }.map { |name, all| "#{name} (#{all.size})" }
-            return { 'nhom' => groups.first(120).join(', ') }
+            return note.merge('nhom' => groups.first(120).join(', '))
           end
           near = list.select { |one| wanted.all? { |word| "#{one['id']} #{one['label']}".downcase.include?(word) } }
           far = (list - near).select { |one| wanted.all? { |word| "#{one['id']} #{one['label']} #{one['params']}".downcase.include?(word) } }
           all = near + far
           return { 'lenh' => [], 'ghi_chu' => 'Không có lệnh nào. Thử từ khác, hoặc bỏ trống tim để xem các nhóm.' } if all.empty?
 
-          { 'lenh' => all.first(15).map { |one| { 'id' => one['id'], 'params' => one['params'].to_s[0, 600] } }, 'con_nua' => all.drop(15).first(100).map { |one| one['id'] } }.reject { |_, value| value.empty? }
+          note.merge('lenh' => all.first(15).map { |one| { 'id' => one['id'], 'params' => one['params'].to_s[0, 600] } }, 'con_nua' => all.drop(15).first(100).map { |one| one['id'] }).reject { |_, value| value.empty? }
         end
       end
 
@@ -247,6 +250,8 @@ module VGD
         LOADS = { 'import' => ['path', %w[.dxf .dwg .pdf]], 'pdfimport' => ['path', %w[.pdf]], 'imageattach' => ['path', PICTURES], 'insert' => ['file', %w[.dxf .dwg]], 'minsert' => ['file', %w[.dxf .dwg]],
                   'xattach' => ['path', %w[.dxf .dwg]], 'compare' => ['path', %w[.dxf .dwg]] }.freeze
         MAKES = { 'tableexport' => ['path', %w[.csv]], 'attout' => ['file', %w[.txt .csv]] }.freeze
+
+        NOTE = 'Chữ có dấu thì tạo kiểu chữ trước bằng lệnh style {"name":"VGD","font":"Arial","current":true}, vì kiểu có sẵn vẽ chữ có dấu bị lệch nét.'.freeze
 
         def id; 'cadcraft'; end
         def label; 'CADCraft'; end
@@ -338,6 +343,8 @@ module VGD
         LOADS = { 'insert.picture' => ['path', PICTURES + %w[.svg]], 'insert.audio' => ['path', SOUNDS], 'insert.video' => ['path', MOVIES], 'picture.change' => ['path', PICTURES], 'smartArt.picture' => ['path', PICTURES],
                   'slide.reuse' => ['path', OPENS], 'slide.reuseList' => ['path', OPENS], 'design.browseTheme' => ['path', %w[.pptx .potx .thmx]], 'transition.sound' => ['path', SOUNDS] }.freeze
 
+        NOTE = 'Slide đếm từ 0, đơn vị pt, trang 960 x 540.'.freeze
+
         def id; 'deckcraft'; end
         def label; 'DeckCraft'; end
         def about; 'trình chiếu'; end
@@ -395,6 +402,8 @@ module VGD
         FORMATS = { '.mp4' => %w[h264 hevc], '.mov' => %w[prores dnxhr], '.mxf' => %w[mxf-op1a], '.gif' => %w[gif], '.wav' => %w[wav], '.mp3' => %w[mp3], '.flac' => %w[flac], '.m4a' => %w[aac] }.freeze
         # Xuất phim lâu hơn chừng này giây thì trả lời trước, phim vẫn xuất tiếp
         PATIENCE = 280
+
+        NOTE = '1 giây là 254016000000 ticks, lệnh nào có seconds thì dùng seconds.'.freeze
 
         def id; 'filmcraft'; end
         def label; 'FilmCraft'; end
@@ -484,6 +493,8 @@ module VGD
                   print\.(?:get|set|reset|cell\.[\w.]+|layout\.[\w.]+)/x.freeze
         CLOSED = /(?:curve\.(?:savePreset|deletePreset|importPresets|exportPresets)|mask\.(?:\w*Effect\w*)|crop\.(?:customAspect|builtinAspect)\..*|label\.(?:saveSet|deleteSet|setNames)|stack\.auto)/.freeze
         MAKES = { 'export.contactSheet' => ['path', %w[.pdf .jpg .png]], 'print.exportPdf' => ['path', %w[.pdf]] }.freeze
+
+        NOTE = 'Không ghi đè ảnh gốc, luôn xuất ra tên mới.'.freeze
 
         def id; 'lightcraft'; end
         def label; 'LightCraft'; end
@@ -636,6 +647,8 @@ module VGD
         CLOSED = /(?:.*(?:[lL]ibrary|libraries).*|.*\.(?:import|export|load|loadAll|reload)|.*presets\.(?:save|delete|import|export)|object\.repeater\.geometry\.save|threeD\.bevels\.edit|stroke\.arrowheads\.(?:edit|reload)|stroke\.widthProfile\.(?:add|delete|rename|reset|move)|
                       color\.(?:loadProfile|removeProfile)|text\.(?:rescanFonts|findFontFiles|addFontFiles|spelling\..*)|edit\.(?:preferences|keyboardShortcuts|autoSpellCheck|colorSettings|clearHistory)|type\.(?:recentFont\d+|createFont)|object\.slice\..*|swatch\.resetDefaults)/x.freeze
         LOADS = { 'file.place' => ['path', PICTURES + %w[.svg .pdf .ai .eps .dxf .psd .vectorcraft]], 'variable.import' => ['path', %w[.csv .tsv .txt]], 'svgFilter.import' => ['path', %w[.svg]] }.freeze
+
+        NOTE = 'Đơn vị pt.'.freeze
 
         def id; 'vectorcraft'; end
         def label; 'VectorCraft'; end

@@ -225,9 +225,9 @@ const check = (name, ok, detail) => {
   check('độ dài chat luôn hiện ở dòng cuối', (await page.textContent('#limits summary')).trim().startsWith('Chat 12,3k token · '), await page.textContent('#limits summary'));
   check('chat còn ngắn thì không nhắc', !(await page.isVisible('#long')));
   await usage({ new: 10418, out: 589 });
-  check('không báo phần đọc lại thì không ghi', (await page.textContent('#usage')) === 'Token lượt này: gửi 10,4k, trả lời 589.', await page.textContent('#usage'));
+  check('không báo phần đọc lại thì không ghi', (await page.textContent('#usage')) === 'Token lượt này: gửi 10,4k (tính cả phần đọc lại), trả lời 589.', await page.textContent('#usage'));
   await usage({ new: 5, out: 2, work: 72.4, wait: 20 });
-  check('hiện thời gian làm, tách lúc chờ bấm', (await page.textContent('#usage')) === 'Làm trong 1 phút 12 giây (chờ anh/chị bấm 20 giây). Token lượt này: gửi 5, trả lời 2.', await page.textContent('#usage'));
+  check('hiện thời gian làm, tách lúc chờ bấm', (await page.textContent('#usage')) === 'Làm trong 1 phút 12 giây (chờ anh/chị bấm 20 giây). Token lượt này: gửi 5 (tính cả phần đọc lại), trả lời 2.', await page.textContent('#usage'));
   await usage({ work: 3605, wait: 0 });
   check('hãng không báo token thì nói rõ, không hiện số 0', (await page.textContent('#usage')) === 'Làm trong 1 giờ. Lượt này công cụ không báo số token.', await page.textContent('#usage'));
 

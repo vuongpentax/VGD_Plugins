@@ -668,6 +668,30 @@ module VGD
         { 'so' => @number, 'cap' => @gate.mode, 'thu_muc' => @gate.folder, 'loi' => @words, 'luu' => !@spoken && Store.settings['save_open'] == true }
       end
 
+      # Hướng dẫn chia theo phần mềm (parts.rb). Mở thêm phần mềm giữa cuộc trò chuyện thì gửi thêm đúng phần đó trong tin nhắn, với cả ba hãng:
+      # Claude Code bản mới ghi lại lời dẫn ở lượt đầu rồi dùng nguyên, đưa bản khác ở lượt sau thì nó không đọc
+      def guide_part(session)
+        told = @work.data['huong_dan'].to_h
+        known = Parts.known(told[@engine.id], session, @engine.guide_every_turn?)
+        needed = Parts.needed(@links)
+        fresh = needed - known
+        @links.kept = @parts = known | needed
+        @guided = told
+        @work.data['huong_dan'] = told.merge(@engine.id => @parts)
+        return '' if session.nil? || fresh.empty?
+
+        "<huong_dan>\n#{fresh.include?(Parts::COMMON) ? "Từ tin này, người dùng nhắn trong #{Shared.name}. Hướng dẫn cho khung chat ở đây" : 'Từ tin này có thêm'}:\n#{Parts.text(fresh)}\n</huong_dan>\n\n"
+      end
+
+      def guide
+        Parts.text(@parts)
+      end
+
+      # Lượt hỏng thì không chắc hãng đã nhận, lượt sau gửi lại. Riêng lượt đầu với hãng nhận hướng dẫn qua tệp thì đã có cuộc trò chuyện là đã nhận
+      def doubt_guide
+        @work.data['huong_dan'] = @guided unless @engine.guide_every_turn? && @guided[@engine.id].nil?
+      end
+
       def turn_over
         super
         @links.of('su').windows.each { |window| @links.order(window, 'vgd/xong', 'so' => @number) {} }

@@ -15,7 +15,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page craft craft_kits apps panel_tools su_side panel rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page craft craft_kits apps parts panel_tools su_side panel rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -28,7 +28,6 @@ module VGD
         $stdout.sync = true
         WinWindow.sharp! if WINDOWS
         Shared.app = 'chung'
-        Guides.file = File.join(HERE, 'chung.md')
         @page = Page.new(File.join(CHAT, 'ui'))
         UI::HtmlDialog.page = @page
         UI::HtmlDialog.on_front = -> { say('HIEN') }

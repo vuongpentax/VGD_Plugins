@@ -118,7 +118,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - Tạo scene: không sửa, không xoá scene, mặt cắt của người dùng; `lam_lai` chỉ bỏ scene do `Scenes` tạo mà góc nhìn còn y nguyên. Xong phải trả lại mọi thứ trong `Scenes#snapshot`. Mặt cắt để ẩn (`hidden`), chiều mặt cắt là chiều nhìn, giống VGD Scenes.
 - Link bot viết chỉ mở qua `open_link` (chỉ nhận http, https), không để trang của khung chat tự chuyển địa chỉ.
 - Hướng dẫn dài để trong `huong_dan/` (dòng `> Dùng khi:` là mô tả cho bot), không thêm vào `prompt.md`. Mỗi file kèm plugin phải vừa một trang kết quả (`PAGE_TEXT`).
-- Mỗi người một cách làm (chủ dự án quyết 28/12/2026): `prompt.md`, `huong_dan/`, `chung.md` của bong bóng chỉ ghi cách dùng công cụ và API cho đúng, không ghi cỡ ván, cách đặt tên hay thói quen của ai. Plugin không tải hướng dẫn từ mạng.
+- Mỗi người một cách làm (chủ dự án quyết 28/12/2026): `prompt.md`, `huong_dan/`, `app/huong_dan/` của bong bóng chỉ ghi cách dùng công cụ và API cho đúng, không ghi cỡ ván, cách đặt tên hay thói quen của ai. Plugin không tải hướng dẫn từ mạng.
 - Kinh nghiệm, kỹ năng, file `.md`: chỉ người dùng bấm mới lưu. `suggest_experience` chỉ để lại đề xuất, không chờ, và đề xuất chưa lưu thì không gửi cho hãng nào. Chữ trong đó không bao giờ vào `Consent`. Kỹ năng từ file `.md` phải qua `Teach.quiet` và chỉ giữ tên, mô tả, vì Claude Code tự chạy lệnh nằm trong SKILL.md trước khi hook của khung chat kịp chặn.
 - Cấp Manual và Claude bên ngoài (`Gate` với `every_time`): ghi, xoá file nào cũng hỏi, kể cả file bot vừa tạo. Chỉ khỏi hỏi khi tin nhắn nói rõ và lệnh chỉ đụng file (`Risk.only_files?`).
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.

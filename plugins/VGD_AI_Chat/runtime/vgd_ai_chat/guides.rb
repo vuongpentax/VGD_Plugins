@@ -9,9 +9,6 @@ module VGD
       Topic = Struct.new(:id, :about, :text, keyword_init: true)
 
       class << self
-        # Bong bóng chung có hướng dẫn riêng (mcp/VGD_AI_Chat_Panel/app/chung.md)
-        attr_writer :file
-
         def topics
           @topics ||= Dir.glob(File.join(FOLDER, '*.md')).sort.map do |path|
             text = File.read(path, encoding: 'UTF-8').strip
@@ -27,9 +24,9 @@ module VGD
           topics.map { |t| "#{t.id} (#{t.about})" }.join(', ')
         end
 
-        # Hướng dẫn chung gửi cho hãng
+        # Hướng dẫn chung gửi cho hãng. Bong bóng chung có hướng dẫn riêng, gửi qua Request#guide (mcp/VGD_AI_Chat_Panel/app/parts.rb)
         def prompt
-          File.read(@file || File.join(__dir__, 'prompt.md'), encoding: 'UTF-8')
+          File.read(File.join(__dir__, 'prompt.md'), encoding: 'UTF-8')
         end
       end
     end

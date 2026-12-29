@@ -18,7 +18,11 @@ module VGD
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền),
       # linked (tên công cụ của 3ds Max, AutoCAD đang bật), own (công cụ của chính khung chat, bỏ trống là khung trong SketchUp)
-      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, :own, keyword_init: true) do
+      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, :own, :guide, keyword_init: true) do
+        def full_guide
+          guide || Guides.prompt
+        end
+
         def tools
           (own || SKETCHUP_TOOLS) + linked.to_a
         end
@@ -114,7 +118,7 @@ module VGD
         def prompt_with_guide(request)
           return request.prompt if valid_session(request)
 
-          "<huong_dan>\n#{Guides.prompt}\n</huong_dan>\n\n#{request.prompt}"
+          "<huong_dan>\n#{request.full_guide}\n</huong_dan>\n\n#{request.prompt}"
         end
 
         def quote(file)
@@ -198,9 +202,12 @@ module VGD
           mode = request.mode || Gate::DEFAULT
           # Ở cấp Plan, Claude nộp kế hoạch bằng ExitPlanMode; khung chat nhận qua approve
           blocked = mode == 'plan' ? BLOCKED - ['ExitPlanMode'] : BLOCKED
+          # Không có kỹ năng nào đang bật thì khỏi gửi công cụ mở kỹ năng
+          tools -= %w[Skill] unless Skills.any_on?
+          blocked += %w[Skill] unless Skills.any_on?
           args = ['-p', '--output-format stream-json', '--verbose', '--include-partial-messages',
                   "--mcp-config #{quote(config)}", '--strict-mcp-config',
-                  "--append-system-prompt-file #{quote(write(request, 'huong_dan.md', Guides.prompt))}",
+                  "--append-system-prompt-file #{quote(write(request, 'huong_dan.md', request.full_guide))}",
                   "--allowedTools #{tools.join(',')}", "--disallowedTools #{blocked.join(',')}",
                   # Không nạp cài đặt, hook, quyền và CLAUDE.md riêng của người dùng; đăng nhập không nằm trong đó
                   "--settings #{quote(settings)}", '--setting-sources ""',
@@ -257,7 +264,8 @@ module VGD
           hook = { 'type' => 'http', 'url' => server.hook_url, 'timeout' => 60, 'onFailure' => 'block',
                    'headers' => { 'Authorization' => "Bearer #{server.token}" } }
           # Bộ nhớ riêng của Claude Code thì hãng khác không thấy, nên tắt, chỉ dùng quy tắc và kinh nghiệm của khung chat (rules.rb, experience.rb)
-          { 'autoMemoryEnabled' => false, 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] },
+          # Kỹ năng lập trình kèm sẵn của Claude Code và lời dặn ký tên vào git thì ở đây không dùng, mà dài và phải gửi kèm mỗi cuộc trò chuyện
+          { 'autoMemoryEnabled' => false, 'disableBundledSkills' => true, 'attribution' => { 'commit' => '', 'pr' => '' }, 'permissions' => { 'additionalDirectories' => [Skills.plugin_dir] },
             'hooks' => { 'PreToolUse' => [{ 'matcher' => (Gate::SHELLS + Gate::EDITORS).join('|'), 'hooks' => [hook] }] } }
         end
 

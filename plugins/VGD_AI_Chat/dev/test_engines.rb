@@ -83,6 +83,8 @@ module AiChatEnginesTest
     check 'Claude: không nạp cài đặt, hook, quyền riêng của người dùng', command.include?('--setting-sources "" ')
     settings = JSON.parse(File.read(File.join(@dir, 'quyen.json'), encoding: 'UTF-8'))
     check 'Claude: tắt bộ nhớ riêng, để lời dặn chỉ nằm ở quy tắc chung', settings['autoMemoryEnabled'] == false
+    check 'Claude: không kèm kỹ năng lập trình và lời dặn git có sẵn, chưa có kỹ năng nào thì bỏ luôn công cụ mở kỹ năng',
+          settings['disableBundledSkills'] == true && settings['attribution'] == { 'commit' => '', 'pr' => '' } && (VGD::AiChat::Skills.any_on? || command[/--disallowedTools (\S+)/, 1].split(',').include?('Skill'))
     check 'Claude: chỉ mở thêm thư mục skill, không tự cho phép việc gì', settings['permissions'].keys == ['additionalDirectories'] && settings['permissions'].values.flatten.size == 1
     hook = settings.dig('hooks', 'PreToolUse', 0)
     check 'Claude: lệnh máy và ghi file đều báo trước cho luật cứng, hook hỏng thì chặn',

@@ -171,6 +171,9 @@ module VGD
     class AppLinks < Links
       ASK_CAD = 2
 
+      # Các phần hướng dẫn đã gửi trong cuộc trò chuyện đang làm
+      attr_writer :kept
+
       def initialize
         @craft = [Craft::Grid.new, Craft::Pdf.new] + Craft::KITS.map(&:new)
         super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft)
@@ -213,6 +216,9 @@ module VGD
       def begin_turn(session)
         @all.each(&:begin_turn)
         super
+        # Phần mềm vừa đóng thì vẫn giữ công cụ của nó trong cuộc trò chuyện này (parts.rb), gọi tới thì nó báo chưa mở
+        apps = @all - @craft
+        @offered = (apps.select { |app| @ready.include?(app) || @kept.to_a.include?("phan_#{app.id}") } + @ready.grep(Craft::App)).flat_map(&:offered)
         # Tám app đi chung một bộ công cụ, chọn bằng tham số app
         kits = @ready.grep(Craft::Kit)
         @offered += Craft::Kit.shared(kits) if kits.any?
