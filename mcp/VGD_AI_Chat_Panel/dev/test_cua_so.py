@@ -223,9 +223,9 @@ def hold(start, by):
     cs.settle(window, lambda: None)
 
 
-hold((at[0] + cs.PAD + 3, at[1] + cs.PAD + 3), (-150, 40))
+hold((at[0] + cs.PAD + 3, at[1] + cs.PAD + 3), (-150, 20))
 wide = rect(window)
-check('kéo góc thì khung đổi cỡ theo, bong bóng đứng nguyên', abs(at[0] - wide[0] - 150) <= 2 and abs(wide[1] - at[1] - 40) <= 2 and wide[2:] == at[2:], (at, wide))
+check('kéo góc thì khung đổi cỡ theo, bong bóng đứng nguyên', abs(at[0] - wide[0] - 150) <= 2 and abs(wide[1] - at[1] - 20) <= 2 and wide[2:] == at[2:], (at, wide))
 kg.picture('chung_keo_to')
 # Nút phóng to nằm ngoài cùng bên phải đầu khung
 corner = (at[2] - cs.PAD - 25, wide[1] + cs.PAD + 26)
@@ -370,8 +370,9 @@ check('thu nhỏ xuống thanh tác vụ', bool(wait(lambda: cs.user32.IsIconic(
 subprocess.run(line, timeout=30)
 check('bấm nút ở phần mềm thì hiện lại đúng cỡ', bool(wait(lambda: not cs.user32.IsIconic(cs.P(window)) and rect(window) == plain, 10)), (plain, rect(window)))
 # Phần vẽ trang của Windows tắt ngang: cửa sổ phải tự hiện lại, không để trống trơn
-subprocess.run(['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -match 'VGD_AI_Chat' -and $_.CommandLine -match '--type=renderer' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"], stdout=subprocess.PIPE)
-wait(lambda: False, 3)
+subprocess.run(['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -match 'VGD_AI_Chat' -and $_.CommandLine -match '--type=renderer' } | ForEach-Object { $_.ProcessId; Stop-Process -Id $_.ProcessId -Force }"])
+wait(lambda: False, 5)
+kg.picture('chung_tu_hien_lai')
 cs.ready(window)
 subprocess.run(['powershell', '-NoProfile', '-Command', "[Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set()"], stdout=subprocess.PIPE)
 check('tắt khung tự do', wait(lambda: frame.poll() is not None, 20) is True)

@@ -293,15 +293,13 @@ namespace VGD.Khung
             }
         }
 
-        // Phần vẽ trang của Windows tắt ngang thì cửa sổ trống trơn: tải lại trang, hoặc dựng lại từ đầu. Đoạn chat nằm bên Ruby nên không mất
+        // Phần vẽ trang của Windows tắt ngang thì cửa sổ trống trơn: bỏ khung trình duyệt cũ, dựng cái mới. Chỉ tải lại trang thì có lúc vẫn trống. Đoạn chat nằm bên Ruby nên không mất
         void Broken(CoreWebView2ProcessFailedKind kind)
         {
-            bool all = kind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
-            if (over || view == null || !(all || kind == CoreWebView2ProcessFailedKind.RenderProcessExited || kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
+            if (over || view == null || !(kind == CoreWebView2ProcessFailedKind.BrowserProcessExited || kind == CoreWebView2ProcessFailedKind.RenderProcessExited || kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
             broken.RemoveAll(at => DateTime.UtcNow - at > TimeSpan.FromMinutes(1));
             broken.Add(DateTime.UtcNow);
             if (broken.Count > Reopen) { over = true; Say(Stopped); return; }
-            if (!all) { view.CoreWebView2.Reload(); return; }
             view.Dispose();
             view = null;
             Open();
