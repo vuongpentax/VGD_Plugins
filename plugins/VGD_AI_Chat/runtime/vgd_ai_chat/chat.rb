@@ -897,7 +897,7 @@ module VGD
 
       def save_image(data, index)
         ending = IMAGE_ENDINGS.fetch(data.to_s[%r{\Adata:([\w/+.-]+)}, 1], 'png')
-        file = File.join(Store.run_dir, "anh_#{Shared.app}_#{Time.now.to_i}_#{index}.#{ending}")
+        file = File.join(Store.run_dir, "anh_#{Shared.app}_#{SecureRandom.hex(4)}_#{index}.#{ending}")
         File.binwrite(file, data.to_s.split(',', 2).last.unpack1('m'))
         file
       end

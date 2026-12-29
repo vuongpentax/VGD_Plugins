@@ -621,6 +621,12 @@ class Shared(unittest.TestCase):
         self.go('việc hai')
         self.assertEqual(self.khung.last('state')['draft']['text'], 'chữ của đoạn hai')
         self.khung.call('draft', '', [], False, second, [], None)
+        # Mỗi đoạn mở một chương trình nối với AutoCAD, còn sống cùng lúc
+        if CAD:
+            for name in ('việc hai', 'việc một', 'việc hai'):
+                self.go(name)
+                said, _ = self.khung.turn('GOI cad_info\n' + LINE)
+                self.assertIn('Đã vẽ 1 hình', ' '.join(said), name)
         # Hai đoạn là hai cuộc trò chuyện
         one, two, three = [next(g['session'] for g in reversed(kg.heard(DATA)) if name in g['text'].splitlines()) for name in ('việc một', 'việc hai', 'việc ba')]
         self.assertTrue(one != two == three, (one, two, three))

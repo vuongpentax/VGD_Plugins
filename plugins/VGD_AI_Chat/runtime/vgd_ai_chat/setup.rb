@@ -77,10 +77,9 @@ module VGD
         %("#{@engine.program.tr('/', '\\')}")
       end
 
-      # Mỗi lần chạy một file riêng, vì chương trình vừa bị dừng có thể còn giữ file cũ
+      # Mỗi lần chạy một file riêng, vì chương trình vừa bị dừng, hoặc đoạn chat khác (rooms.rb), có thể còn giữ file cũ
       def new_output_file
-        @run_count = @run_count.to_i + 1
-        File.join(Store.run_dir, "setup_#{@run_count}.txt")
+        File.join(Store.run_dir, "setup_#{SecureRandom.hex(4)}.txt")
       end
 
       def run(state, command, &done)

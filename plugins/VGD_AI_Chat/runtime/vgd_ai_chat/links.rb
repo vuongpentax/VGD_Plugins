@@ -212,8 +212,8 @@ module VGD
 
         # Kết quả ghi ra tệp rồi đọc dần, vì Ruby trên Windows không đọc ống được mà không chờ
         def open(session)
-          @runs = @runs.to_i + 1
-          file = File.join(Store.run_dir, "#{id}_#{@runs}.txt")
+          # Tên riêng từng lần: nhiều đoạn chat cùng làm (rooms.rb) thì mỗi đoạn mở một chương trình nối
+          file = File.join(Store.run_dir, "#{id}_#{SecureRandom.hex(4)}.txt")
           File.binwrite(file, '')
           @process = launch(file)
           @out = File.open(file, 'rb')
