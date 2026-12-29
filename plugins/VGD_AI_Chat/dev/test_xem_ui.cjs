@@ -257,7 +257,7 @@ async function crafts(browser) {
   await send('', null, null);
   check('không có app Craft thì vẫn ba ô như cũ', (await page.locator('#programs > button').count()) === 3);
   await page.click('#drawer-open'); await page.click('#craft-item');
-  check('mục Kết nối nói cách cài khi chưa có app', (await page.textContent('#craft-about')).includes('Cài bằng ArtCraft Launcher') && !(await page.isVisible('#craft-pick')));
+  check('mục App Craft nói cách cài khi chưa có app', (await page.textContent('#craft-about')).includes('Cài bằng ArtCraft Launcher') && !(await page.isVisible('#craft-pick')));
   await send('', [false, 'chưa chọn thư mục, bấm Chọn thư mục'], [false, 'chưa chọn thư mục, bấm Chọn thư mục']);
   check('có app thì có thêm một nút, ba ô giữ nguyên', (await page.locator('#programs > button').count()) === 4 && (await page.textContent('#craft-open')) === 'Craft', await page.textContent('#programs'));
   check('tắt sẵn, mỗi app một công tắc', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#craft-list input')].map(i => i.checked))) === '[false,false]');
