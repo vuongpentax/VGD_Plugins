@@ -388,11 +388,12 @@ module VGD
         end
 
         # Chỉ được dùng công cụ SketchUp, nên cấp độ quyền và luật cứng do cổng chung ở run_ruby giữ.
-        # Công cụ ghi file, chạy lệnh, tải file có sẵn của agy đều bị cấm. agentMode default để agy không tự duyệt.
+        # Công cụ ghi file, chạy lệnh, tải file có sẵn của agy đều bị cấm. agentMode để trống là chế độ mặc định, không tự duyệt.
+        # agy không nhận chữ "default" ở đây (báo lỗi rồi không chạy), còn bỏ khoá này đi thì nó tự bật auto.
         # Không dùng strict: mức đó hỏi trước mọi công cụ, kể cả công cụ đã cho phép ở đây, mà chạy ngầm thì không có ai trả lời nên agy bỏ hết rồi kết thúc im lặng.
         # agy đọc cách dùng từng công cụ trong thư mục mcp của nó rồi mới gọi được, nên cho đọc đúng thư mục đó
         def permissions(tools)
-          { 'toolPermission' => 'request-review', 'agentMode' => 'default', 'allowNonWorkspaceAccess' => false,
+          { 'toolPermission' => 'request-review', 'agentMode' => '', 'allowNonWorkspaceAccess' => false,
             'permissions' => { 'allow' => tools.map { |t| "mcp(sketchup/#{t})" } + ["read_file(#{env_text('USERPROFILE')}/.gemini/antigravity-cli/mcp)"],
                                'deny' => %w[command unsandboxed write_file execute_url download_url].map { |a| "#{a}(*)" } } }
         end

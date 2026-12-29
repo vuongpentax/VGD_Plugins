@@ -2,6 +2,10 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Sửa gấp Gemini (beta.37):
+
+- Gemini chạy lại được: hết báo `invalid value for setting "agentMode"`. Bản beta.35, beta.36 gửi cho chương trình của Google một giá trị mà nó không nhận. Quyền vẫn như cũ: Gemini không tự duyệt, chỉ dùng công cụ của khung chat, cần phép thì hỏi.
+
 Nhiều đoạn chat, chụp vùng (beta.36):
 
 - Bong bóng chung chạy được nhiều đoạn chat cùng lúc, tối đa 4. Đang làm mà bấm Chat mới thì đoạn cũ làm tiếp phía sau; mỗi đoạn một ô trên đầu khung, có dấu đang làm, chờ cho phép, vừa xong. Bỏ một ô thì đoạn đó vẫn nằm trong danh sách cũ.

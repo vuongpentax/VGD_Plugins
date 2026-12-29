@@ -227,8 +227,12 @@ module AiChatEnginesTest
     asked, read = settings['permissions']['allow'].partition { |a| a.start_with?('mcp(sketchup/') }
     check 'Gemini: chỉ được dùng công cụ SketchUp, và đọc đúng thư mục hướng dẫn công cụ của agy', asked.any? && read.size == 1 && read[0].end_with?('/.gemini/antigravity-cli/mcp)') && read[0].start_with?('read_file('), read
     check 'Gemini: cấm chạy lệnh, ghi file, tải file bằng công cụ riêng', %w[command(*) unsandboxed(*) write_file(*) execute_url(*) download_url(*)].all? { |a| settings['permissions']['deny'].include?(a) }
-    check 'Gemini: không tự chuyển sang chế độ tự duyệt, ở cấp nào cũng vậy', settings['agentMode'] == 'default' && VGD::AiChat::Gate::MODES.all? { |id, _| engine.command(request(mode: id)) !~ /--mode|dangerously/ }
+    check 'Gemini: không tự chuyển sang chế độ tự duyệt, ở cấp nào cũng vậy', settings['agentMode'] == '' && VGD::AiChat::Gate::MODES.all? { |id, _| engine.command(request(mode: id)) !~ /--mode|dangerously/ }
     check 'Gemini: không dùng strict, vì chạy ngầm thì agy từ chối cả công cụ đã cho phép', settings['toolPermission'] == 'request-review', settings['toolPermission']
+    # Giá trị agy nhận, theo https://antigravity.google/docs/cli/reference. Sai một giá trị là agy báo lỗi rồi thoát, không chạy được lượt nào
+    known = { 'agentMode' => ['', 'accept-edits', 'auto', 'plan'], 'toolPermission' => %w[request-review proceed-in-sandbox always-proceed strict], 'allowNonWorkspaceAccess' => [true, false] }
+    check 'Gemini: thiết lập chỉ có khoá và giá trị agy nhận', settings.keys.sort == (known.keys + ['permissions']).sort && known.all? { |key, values| values.include?(settings[key]) } &&
+                                                             settings['permissions'].keys == %w[allow deny] && settings['permissions'].values.flatten.all? { |rule| rule.match?(/\A(mcp|command|unsandboxed|\w+_(file|url))\(.+\)\z/) }, settings
     check 'Gemini: tin nhắn là một dòng JSON', engine.input(request).count("\n") == 1 && JSON.parse(engine.input(request)).dig('message', 'content').include?('Vẽ tủ "1200"')
     check 'Gemini: chỉ gửi hướng dẫn ở tin đầu', engine.input(request).include?('huong_dan') && !engine.input(request(session: 'c-1')).include?('huong_dan')
     step = ->(state, text) { { 'event' => 'step_update', 'step_update' => { 'step_type' => 'agent_response', 'state' => state, 'text_delta' => text } } }
