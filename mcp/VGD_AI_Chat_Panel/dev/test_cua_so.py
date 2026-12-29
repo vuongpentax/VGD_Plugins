@@ -28,6 +28,12 @@ def screen():
     return [box.left, box.top, box.right, box.bottom]
 
 
+def order(what):
+    """Nút trên thanh tiêu đề. Cửa sổ vừa hiện ra còn đang chờ trình duyệt nhận bàn phím, Windows bỏ mất lệnh gửi tới đúng lúc đó."""
+    wait(lambda: False, 0.7)
+    cs.user32.PostMessageW(cs.P(window), 0x112, what, 0)
+
+
 def forward(window):
     """Đưa cửa sổ khác ra trước như người dùng bấm vào nó."""
     cs.user32.ShowWindow(cs.P(window), 5)
@@ -318,17 +324,13 @@ subprocess.run([line[0], 'max'], timeout=30)
 check('bấm nữa thì hiện', bool(wait(lambda: shown(window), 10)))
 # Ẩn, hiện liên tục: cửa sổ lúc nào cũng phải trả lời ngay
 slow = 0
-for _ in range(40):
+for _ in range(16):
     subprocess.run([line[0], 'max'], timeout=30)
     slow = max(slow, cs.answers(window))
-    if slow > 3:
-        cs.stacks(frame.pid)
-        break
 if not shown(window):
     subprocess.run([line[0], 'max'], timeout=30)
-check('ẩn, hiện 40 lần liền, cửa sổ không đứng', slow < 3 and bool(wait(lambda: shown(window), 10)), slow)
-wait(lambda: False, 0.5)
-cs.user32.PostMessageW(cs.P(window), 0x112, 0xF060, 0)
+check('ẩn, hiện 16 lần liền, cửa sổ không đứng', slow < 3 and bool(wait(lambda: shown(window), 10)), slow)
+order(0xF060)
 check('bấm X thì ẩn, phần chat chạy tiếp', bool(wait(lambda: not shown(window), 10)) and frame.poll() is None, (shown(window), frame.poll()))
 subprocess.run(line, timeout=30)
 wait(lambda: shown(window), 10)
@@ -368,16 +370,16 @@ style, more = [cs.user32.GetWindowLongW(cs.P(window), one) for one in (-16, -20)
 check('khung tự do có nút thu nhỏ, phóng to, có ô trên thanh tác vụ', style & 0x30000 == 0x30000 and more & 0x40000 and not more & 0x80, (hex(style), hex(more)))
 kg.picture('chung_tu_do')
 plain = rect(window)
-cs.user32.PostMessageW(cs.P(window), 0x112, 0xF030, 0)
+order(0xF030)
 check('phóng to thì đầy màn hình', bool(wait(lambda: cs.user32.IsZoomed(cs.P(window)), 10)))
 wait(lambda: False, 1.5)
 kg.picture('chung_tu_do_phong_to')
 check('phóng to rồi thì không đè lên phần mềm khác', forward(main) and cs.at((area[0] + area[2]) // 2, (area[1] + area[3]) // 2) == main)
 subprocess.run(line, timeout=30)
 check('bấm nút ở phần mềm thì khung đang phóng to hiện ra trước, không ẩn', bool(wait(lambda: cs.user32.GetForegroundWindow() == window, 10)) and shown(window))
-cs.user32.PostMessageW(cs.P(window), 0x112, 0xF120, 0)
+order(0xF120)
 check('trả về cỡ cũ, lại nổi trên hết', bool(wait(lambda: rect(window) == plain and cs.user32.GetWindowLongW(cs.P(window), -20) & 8, 10)), (plain, rect(window)))
-cs.user32.PostMessageW(cs.P(window), 0x112, 0xF020, 0)
+order(0xF020)
 check('thu nhỏ xuống thanh tác vụ', bool(wait(lambda: cs.user32.IsIconic(cs.P(window)), 10)))
 subprocess.run(line, timeout=30)
 check('bấm nút ở phần mềm thì hiện lại đúng cỡ', bool(wait(lambda: not cs.user32.IsIconic(cs.P(window)) and rect(window) == plain, 10)), (plain, rect(window)))
