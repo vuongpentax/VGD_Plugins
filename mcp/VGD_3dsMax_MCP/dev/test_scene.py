@@ -150,6 +150,15 @@ class Tools(unittest.TestCase):
         self.assertEqual(['#view_top', '#view_persp_user', 'tm cũ'], RT.view_log)
         self.assertIn('Không có camera', self.bad('screenshot', camera='x'))
 
+    def test_picture_looks_like_viewport(self):
+        # Ảnh ghi chú phải cùng màu với khung nhìn, dù Preferences có chỉnh gamma lúc ghi file
+        for real in (30, 90, 200):
+            for setting in (1.0, 2.2):
+                RT.gray, RT.save_gamma = real, setting
+                image = QtGui.QImage.fromData(base64.b64decode(scene._picture(400)))
+                self.assertLessEqual(abs(image.pixelColor(10, 10).red() - real), 2, (real, setting))
+        RT.gray, RT.save_gamma = 90, 1.0
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -106,7 +106,9 @@ class Scene(object):
         self.scripts, self.saved, self.view, self.view_log = [], [], ['#view_persp_user', 'tm cũ', None], []
         self.viewport = types.SimpleNamespace(getType=lambda: self.view[0], getTM=lambda: self.view[1], getCamera=lambda: self.view[2],
                                               setType=lambda v: self._view(0, str(v)), setTM=lambda v: self._view(1, v), setCamera=lambda c: self._view(2, c),
-                                              getViewportDib=lambda: types.SimpleNamespace(filename=''))
+                                              getViewportDib=self._dib)
+        # Màu thật trên khung nhìn, và gamma mà Preferences đặt cho lúc ghi ảnh
+        self.gray, self.save_gamma = 90, 1.0
         self.on_execute = lambda code: 'OK'
 
     def _view(self, i, value):
@@ -232,10 +234,22 @@ class Scene(object):
             f.write(b'max')
         return True
 
-    def save(self, shot):
+    # Như 3ds Max: không nói gì thì getViewportDib chỉnh gamma 2.2, và save còn chỉnh theo Preferences
+    @staticmethod
+    def _bright(value, gamma):
+        return int(round(255 * (value / 255.0) ** (1 / gamma)))
+
+    def _dib(self, gammaCorrect=True):
+        return types.SimpleNamespace(filename='', gray=self._bright(self.gray, 2.2) if gammaCorrect else self.gray)
+
+    def getPixels(self, shot, _start, count):
+        return [types.SimpleNamespace(r=shot.gray, g=shot.gray, b=shot.gray)] * count
+
+    def save(self, shot, gamma=None):
         from vgd_max_mcp.qt import QtGui
         image = QtGui.QImage(1000, 500, QtGui.QImage.Format_RGB32)
-        image.fill(0)
+        gray = self._bright(shot.gray, gamma or self.save_gamma)
+        image.fill(QtGui.QColor(gray, gray, gray))
         assert image.save(shot.filename)
 
     def close(self, _shot):

@@ -55,6 +55,11 @@ def pump(done, each=None, seconds=15):
         time.sleep(0.002)
 
 
+def idle(seconds):
+    end = time.time() + seconds
+    pump(lambda: time.time() > end)
+
+
 def call(link, name, args=None, each=None, session='s1'):
     body = http(link, {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call', 'params': {'name': name, 'arguments': args or {}}}, until=each, session=session)[1]
     raw = body if body.startswith('{') else [line[5:] for line in body.split('\n') if line.startswith('data:')][-1]
@@ -194,6 +199,25 @@ class Joined(unittest.TestCase):
         self.assertTrue(shown.isVisible())
         shown.copy()
         self.assertIn('claude mcp add-json --scope user vgd-3dsmax', APP.clipboard().text())
+
+    def test_waits_for_max_to_finish_opening(self):
+        # Lúc 3ds Max đang mở, hoặc đang hiện hộp thoại hỏi, thì chưa chạy gì
+        calls, real, wait = [], main.start, main.WAIT
+        main.start, main.WAIT = lambda: calls.append(1), 20
+        box = QtWidgets.QDialog()
+        box.setModal(True)
+        try:
+            box.show()
+            main.launch()
+            idle(0.3)
+            self.assertEqual([], calls)
+            box.close()
+            pump(lambda: calls)
+            idle(0.1)
+            self.assertEqual([1], calls)
+        finally:
+            box.close()
+            main.start, main.WAIT = real, wait
 
     def test_package_has_no_key_and_bridge_works(self):
         target = claude_code.package(self.link.tools(), self.link.instructions())

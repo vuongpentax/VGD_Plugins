@@ -422,17 +422,45 @@ class Tools(object):
 WORDS = {'dich': 'Dời', 'xoay': 'Xoay', 'gan': 'Đổi tên, lớp, vật liệu', 'nhan_ban': 'Nhân bản', 'an': 'Ẩn', 'hien': 'Hiện', 'xoa': 'Xoá món'}
 
 
+# Gamma thử khi ghi ảnh khung nhìn; lệch trung bình chừng này trên thang 255 thì coi là giống
+GAMMAS, CLOSE = (1.0, 2.2, 1 / 2.2), 3
+
+
+def _off(shot, image):
+    """Ảnh đã ghi lệch bao nhiêu so với điểm ảnh gốc của khung nhìn, xem vài hàng rải đều."""
+    wide, tall = image.width(), image.height()
+    total = count = 0
+    for part in range(1, 8):
+        y = tall * part // 8
+        row = rt.getPixels(shot, rt.Point2(0, y), wide)
+        for x in range(0, min(wide, len(row)), max(1, wide // 60)):
+            real, saved = row[x], image.pixelColor(x, y)
+            total += abs(real.r - saved.red()) + abs(real.g - saved.green()) + abs(real.b - saved.blue())
+            count += 3
+    return total / count if count else 0
+
+
 def _picture(width):
     from .qt import QtCore, QtGui
     file = os.path.join(tempfile.gettempdir(), 'vgd_max_%d.png' % os.getpid())
-    shot = rt.viewport.getViewportDib()
+    # Mặc định 3ds Max chỉnh gamma thêm một lần nữa lên ảnh khung nhìn, ảnh ra sáng lóa
+    shot = rt.viewport.getViewportDib(gammaCorrect=False)
     shot.filename = file
-    rt.save(shot)
-    rt.close(shot)
     try:
+        rt.save(shot)
         image = QtGui.QImage(file)
         if image.isNull():
             raise RuntimeError('Không chụp được khung nhìn. Mở cửa sổ 3ds Max lên rồi thử lại.')
+        # Lúc ghi file cũng có thể bị chỉnh theo Preferences > Gamma: so với điểm ảnh gốc, lệch thì ghi lại với gamma khác
+        off = _off(shot, image)
+        for gamma in GAMMAS:
+            if off <= CLOSE:
+                break
+            rt.save(shot, gamma=gamma)
+            again = QtGui.QImage(file)
+            if not again.isNull() and _off(shot, again) < off:
+                image, off = again, _off(shot, again)
+        rt.close(shot)
         if image.width() > width:
             image = image.scaledToWidth(width, QtCore.Qt.SmoothTransformation)
         store_in = QtCore.QBuffer()

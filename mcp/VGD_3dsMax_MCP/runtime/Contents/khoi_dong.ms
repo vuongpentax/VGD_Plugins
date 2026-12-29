@@ -4,7 +4,7 @@
 	here = trimRight (substituteString here "\\" "/") "/"
 	try
 	(
-		python.Execute ("import sys\np = r'''" + here + "'''\nsys.path.insert(0, p) if p not in sys.path else None\nimport vgd_max_mcp.main as m\nm.start()")
+		python.Execute ("import sys\np = r'''" + here + "'''\nsys.path.insert(0, p) if p not in sys.path else None\nimport vgd_max_mcp.main as m\nm.launch()")
 	)
 	catch (format "VGD 3dsMax MCP: %\n" (getCurrentException()))
 

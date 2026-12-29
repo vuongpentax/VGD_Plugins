@@ -4,8 +4,21 @@ from .link import Link
 from .qt import QtCore, QtWidgets
 
 TICK = 50  # mili giây
+WAIT = 3000
 
 _state = {}
+
+
+def launch():
+    """3ds Max gọi lúc khởi động. Chưa làm gì ngay: chờ nó mở xong hẳn, không còn hộp thoại nào đang hỏi, rồi mới nối."""
+    QtCore.QTimer.singleShot(WAIT, _when_ready)
+
+
+def _when_ready():
+    window = _main_window()
+    if (window is not None and not window.isVisible()) or QtWidgets.QApplication.activeModalWidget() is not None:
+        return launch()
+    start()
 
 
 def start():
