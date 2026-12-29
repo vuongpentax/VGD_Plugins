@@ -4,7 +4,7 @@ doc_khi: LUON doc dau tien
 file_lien_quan: [CLAUDE.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 03_Bai_hoc.md, 04_Ket_noi_MCP.md, 05_Rut_kinh_nghiem.md, 06_Cach_lam_viec_va_chay_code.md, 07_Ho_so_do_go.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cong_cu.md, LayOut/LayOut_Cong_cu.md, LayOut/LayOut_API.md]
 ---
 
-# Mục lục bộ sổ tay vẽ SketchUp bằng MCP (cập nhật 26/12/2026)
+# Mục lục bộ sổ tay vẽ SketchUp bằng MCP (cập nhật 29/12/2026)
 
 ## 1. Đọc gì trước
 
@@ -65,7 +65,7 @@ file_lien_quan: [CLAUDE.md, 01_Quy_tac_chung.md, 02_Cach_ve.md, 03_Bai_hoc.md, 0
 
 | Công cụ | Bản mới nhất sổ tay ghi | Thư mục | File |
 |---|---|---|---|
-| Megasu | 1.9.5 (25/12/2026) | `Megasu/` | `Megasu_Cong_cu.md`, `Megasu_Bang_lenh.md`, `Megasu_Cap_nhat.md` |
+| Megasu | 2.0.6 (28/12/2026) | `Megasu/` | `Megasu_Cong_cu.md`, `Megasu_Bang_lenh.md`, `Megasu_Cap_nhat.md` |
 | SketchUp gốc | 2027.0 (21/10/2026); máy anh dùng 2027 | `SketchUp/` | `SketchUp_Cong_cu.md`, `SketchUp_Cap_nhat.md` |
 | ZSU (bộ XSU, tủ gỗ công nghiệp) | 4.9.9 (30/10/2026) | `ZSU/` | `ZSU_Cong_cu.md`, `ZSU_Cap_nhat.md` |
 | KSU (bộ XSU, nesting, CNC) | 2.9.9 (12/12/2026) | `KSU/` | `KSU_Cong_cu.md`, `KSU_Cap_nhat.md` |
@@ -100,6 +100,7 @@ Ghi mỗi lần một dòng; chi tiết từng chỗ sửa xem lịch sử commi
 
 | Ngày | Đổi chi |
 |---|---|
+| 29/12/2026 | Megasu 1.9.6 tới 2.0.6. Tên đổi: Place on Surface (cũ: Place on Face), Cloth (cũ: Cloth Gravity), Insert Vertices (cũ: Add Vertex), Delete Vertex gộp vào Edit Vertices. Cách dùng đổi: Rotate, Push Pull, Symmetry, Section Box, cửa sổ Settings. Lệnh mới: Save Selection, Trim Edges, Trim Boundary, Tangent Lines, Face Cross Line, Helix Ramp, Wave Push Pull, Joystick View. Thêm **Uninstall Plugin** vào danh sách AI không tự bấm (`01_Quy_tac_chung.md` mục 5.6) |
 | 26/12/2026 | Megasu 1.9.3 tới 1.9.5: Share Temporary Link (cũ: Upload; vẫn cấm MCP tự bấm, ghi thêm vào `01_Quy_tac_chung.md` mục 5.6), Cross Point (cũ: Intersection Point), Copy Viewport to Clipboard (cũ: Screenshot), Cloth Gravity, Heal Faces, Heal Holes, Heal Corners |
 | 25/12/2026 | Megasu 1.8.8 tới 1.9.2: Along Longest Edges, Round Corner, Fill Gap, Unwrap, Camera Mapping, Follow Mapping. Cắt giao khối dùng Boolean của Megasu trước (`02_Cach_ve.md` mục 2 dòng 14) |
 | 24/12/2026 (lần 2) | Thêm `07_Ho_so_do_go.md`. `05_Rut_kinh_nghiem.md`: sửa tiếp file đã chỉnh tay, phụ kiện liên kết trong diagram, 8 lỗi mới. `06_Cach_lam_viec_va_chay_code.md` B5: thay chữ, model nhúng |

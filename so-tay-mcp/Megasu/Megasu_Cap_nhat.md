@@ -1,22 +1,22 @@
 ---
 ten: Megasu - lich su cap nhat
 cong_cu: Megasu
-phien_ban_moi_nhat: 1.9.5 (25/12/2026)
+phien_ban_moi_nhat: 2.0.6 (28/12/2026)
 doc_khi: truoc khi goi mot lenh Megasu ma khong tim thay nut, hoac khi Megasu vua ra ban moi
 file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 ---
 
-# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 1.9.5 (cập nhật 26/12/2026)
+# Megasu: lịch sử cập nhật công cụ, bản 1.0.0 tới 2.0.6 (cập nhật 29/12/2026)
 
 1. **File liên quan (đường dẫn tính từ gốc bộ sổ tay):**
    1. `CLAUDE.md` và `00_Muc_luc.md`: đọc trước tiên.
-   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 1.9.5.
+   2. `Megasu/Megasu_Cong_cu.md`: công cụ Megasu làm gì, cách dùng. Tên lệnh trong đó đã theo bản 2.0.6.
    3. `02_Cach_ve.md`: quy trình dựng; gọi lệnh theo tên ở file công cụ.
    4. `SketchUp/SketchUp_Cong_cu.md`: công cụ gốc SketchUp.
 2. **Dùng file ni để làm chi:** trước khi gọi một lệnh Megasu, tra mục "Tên lệnh đã đổi" ở đầu file. Megasu đổi tên, gộp lệnh rất nhanh; gọi tên cũ thì không tìm thấy nút.
 3. **Thứ tự:** bản MỚI NHẤT ĐỨNG ĐẦU, đi dần về bản 1.0.0.
-4. **Bản mới nhất đã ghi:** 1.9.5 (25/12/2026). Tổng cộng 96 bản, từ 27/11/2026 tới 25/12/2026.
-5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước); bản 1.8.8 tới 1.9.2 đọc trên trang tiếng Việt ngày 25/12/2026; bản 1.9.3 tới 1.9.5 đọc trên trang tiếng Việt ngày 26/12/2026.
+4. **Bản mới nhất đã ghi:** 2.0.6 (28/12/2026). Tổng cộng 107 bản, từ 27/11/2026 tới 28/12/2026.
+5. **Nguồn:** trang cập nhật https://megasu.vn/cap-nhat/ và bản tiếng Anh https://megasu.vn/en/changelog/. Bản 1.0.0 tới 1.4.9 đọc ngày 13/12/2026; bản 1.5.0 tới 1.7.0 do routine theo dõi hằng ngày ghi lại (14/12 tới 19/12/2026); bản 1.6.9 tới 1.7.2 đọc lại trên trang tiếng Anh và tiếng Việt ngày 21/12/2026; bản 1.7.3 tới 1.7.6 đọc trên trang tiếng Anh ngày 22/12/2026; bản 1.7.7 tới 1.8.2 đọc trên trang tiếng Anh ngày 23/12/2026; bản 1.8.3 tới 1.8.7 đọc trên trang tiếng Việt ngày 24/12/2026 (trang tiếng Anh lúc đó trả bản lưu cũ, mới tới 1.8.2: nên đọc trang tiếng Việt trước); bản 1.8.8 tới 1.9.2 đọc trên trang tiếng Việt ngày 25/12/2026; bản 1.9.3 tới 1.9.5 đọc trên trang tiếng Việt ngày 26/12/2026; bản 1.9.6 tới 2.0.6 đọc trên trang tiếng Việt, đối chiếu trang tiếng Anh ngày 29/12/2026.
 6. **Cách ghi:** diễn giải bằng lời mình, không chép nguyên văn (nội dung trang thuộc bản quyền Megasu). Tên lệnh giữ đúng tiếng Anh như trang ghi.
 7. **Ký hiệu:** [Mới] tính năng mới; [Cải tiến]; [Đổi] đổi cách dùng hoặc đổi tên; [Sửa] sửa lỗi. Dòng "Ý nghĩa" là nhận xét của mình cho người dựng hình.
 8. **Cập nhật tiếp:** bản mới thêm lên ĐẦU mục C, cùng mẫu; tên đổi thì thêm lên đầu mục A, VÀ sửa luôn tên lệnh trong `Megasu/Megasu_Cong_cu.md` cùng lúc để hai file khớp nhau. `02_Cach_ve.md` gọi lệnh theo tên ở file công cụ nên thường không phải sửa; nếu có nhắc tên cũ thì sửa luôn.
@@ -25,13 +25,25 @@ file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, 02_Cach_ve.md]
 
 ## A. Tên lệnh đã đổi (tên mới nhất đứng đầu, dùng TÊN MỚI khi gọi)
 
+Bản 1.9.6 tới 2.0.6:
+
+1. **Place on Face → Place on Surface** (2.0.0), nay đặt được vật lên mặt cong.
+2. **Cloth Gravity → Cloth** (2.0.1), đứng riêng ở đầu nhóm Deform của tab Tools.
+3. **Add Vertex → Insert Vertices** (lệnh mới ở 2.0.1, đổi tên ở 2.0.3).
+4. **Delete Vertex** gộp vào **Edit Vertices**: chọn đỉnh rồi nhấn Delete (2.0.1).
+5. **Ribbon Accent, Ribbon Icon** gộp thành **Accent Color** (2.0.0).
+6. **Push Pull** thay **Vector** bằng cách giữ Alt rồi bấm hai điểm (2.0.4). Có lẽ Vector là lệnh Vector Push Pull (mã `vector_push_pull`) [SL]; nút đó còn hay mất: chưa xác minh.
+7. Đổi cách dùng mà giữ tên: **Symmetry** (1.9.6), **Settings**, **Quick Access** (2.0.0), **Section Box** (2.0.2), **Rotate**, **Push Pull** (2.0.4). Chi tiết ở mục C.
+8. Lệnh mới **Save Selection** (1.9.6); **Uninstall Plugin**, **Silver Mode**, **Gizmo Size** (2.0.0); **Trim Edges**, **Trim Boundary** (2.0.1); **Tangent Lines**, **Face Cross Line**, **Helix Ramp**, **Smooth Wheel Zoom**, **Smooth Pan**, **Smooth Orbit** (2.0.3); **Wave Push Pull** (2.0.4); **Joystick View** (2.0.5).
+9. Mã Ruby của các lệnh mới, lệnh đổi tên ở trên: chưa xác minh. Mã cũ là `place_on_face`, `delete_vertex`, `ribbon_accent`, `ribbon_icon`; Cloth Gravity, Add Vertex chưa từng biết mã.
+
 Bản 1.9.3 tới 1.9.5:
 
 1. **Upload → Share Temporary Link** (1.9.5). Lệnh đưa model lên mạng: MCP KHÔNG tự bấm, chỉ khi anh bảo, dù máy còn hiện tên cũ hay đã hiện tên mới.
 2. **Intersection Point → Cross Point** (1.9.5).
 3. **Screenshot → Copy Viewport to Clipboard**, nằm trong nút xổ **Copy** (1.9.5).
 4. **Purge** và **Delete Guide, Dimension, Text** chuyển vào menu chuột phải (1.9.5). Trang không nói Purge là nút nào trong các lệnh Purge (Quick Purge, Purge Coplanar Edges...): chưa xác minh. Tìm trên ribbon không thấy thì xem menu chuột phải.
-5. Lệnh mới **Cloth Gravity**, **Copy Selection to Clipboard**, **Heal Faces**, **Heal Holes**, **Heal Corners** (1.9.5).
+5. Lệnh mới **Cloth Gravity** (nay là Cloth, xem trên), **Copy Selection to Clipboard**, **Heal Faces**, **Heal Holes**, **Heal Corners** (1.9.5).
 6. Mã Ruby của các lệnh trên: chưa xác minh. Mã cũ là `intersection_point`, `screenshot`, `delete_guide`, `delete_dimension`, `delete_text`; Upload chưa từng biết mã.
 
 Bản 1.8.8 tới 1.9.2:
@@ -95,18 +107,105 @@ Từ đây trở xuống là đổi tên tới bản 1.6.6:
 4. Purge Unused → Model Purge (1.6.6) → Quick Purge (1.7.7).
 5. Flip Faces (1.2.5) → Reverse Faces (1.5.8).
 6. Align Texture X, Y → Align Texture Along Width, Along Height (1.3.8); riêng Align Texture → Along Longest Edges (1.8.8).
+7. Ribbon Color → Ribbon Icon (1.2.7) → Accent Color (2.0.0).
 
 ---
 
 ## B. Mốc theo dõi
 
 1. Lỗi đọc trang liên tiếp: 0.
-2. Ngày có bản mới gần nhất: 25/12/2026.
-3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 26/12/2026 (tới bản 1.9.5).
+2. Ngày có bản mới gần nhất: 28/12/2026.
+3. Routine "Tóm tắt cập nhật Megasu hằng ngày" ở kênh sketchup ghi tiếp bản mới vào file `megasu/lich-su-cap-nhat-megasu-tiep.md`; file ni là bản gộp chốt ngày 29/12/2026 (tới bản 2.0.6).
 
 ---
 
 ## C. Các bản (mới nhất trước)
+
+### 2.0.6 (28/12/2026)
+1. [Sửa] Nhập file MAX: vật dạng Boolean ra đúng hình, không còn dư khối dùng để cắt. Đây là lỗi lúc nhập file (Import 3D [SL]), không phải lệnh Boolean của Megasu.
+- **Ý nghĩa:** file MAX nhập bằng bản trước 2.0.6 mà thấy khối thừa chồng lên vật thì cập nhật Megasu rồi nhập lại [SL].
+
+### 2.0.5 (28/12/2026)
+1. [Mới] **Joystick View:** rê chuột như đẩy cần lái để xoay, di chuyển camera.
+2. [Sửa] Chữ trong ô Measurements rõ nét ở Dark Mode, Silver Mode.
+3. [Sửa] SketchUp không còn văng ngay sau khi mở.
+
+### 2.0.4 (28/12/2026)
+1. [Mới] **Wave Push Pull:** biến mặt phẳng thành mặt lượn sóng đều hoặc gợn tự nhiên.
+2. [Cải tiến] **Loft, Patch:** giữ Shift lúc dựng để giữ lưới ô ở chỗ phẳng.
+3. [Đổi] **Rotate:** xoay theo trục của vật; giữ Ctrl để xoay theo góc nhìn.
+4. [Đổi] **Push Pull:** đặt hướng đẩy bằng cách giữ Alt rồi bấm hai điểm, thay cho Vector.
+5. [Đổi] **Push Pull:** đang kéo thì nhận phím mũi tên chọn trục; đẩy xong gõ số được.
+6. [Đổi] **Push Pull:** bật New Object bằng Shift, không còn bằng Alt.
+- **Ý nghĩa:** Alt trong Push Pull đổi nghĩa, từ bật New Object sang đặt hướng. Bảng lệnh ngày 21/12/2026 ghi giữ Ctrl khi Rotate là xoay bản chép; nay Ctrl là xoay theo góc nhìn, nên đừng dùng Ctrl để chép khi chưa thử [SL].
+
+### 2.0.3 (28/12/2026)
+1. [Mới] **Tangent Lines:** vẽ nét tiếp tuyến với đường tròn, vẽ đường tròn tiếp xúc cạnh.
+2. [Mới] **Face Cross Line:** đặt đường dựng ở chỗ các mặt cắt nhau, kể cả khi phải kéo dài mặt mới gặp.
+3. [Mới] **Helix Ramp:** ram dốc xoắn nhiều vòng, theo số vòng hoặc độ dốc.
+4. [Mới] **Smooth Wheel Zoom, Smooth Pan, Smooth Orbit** (trong Settings): khung nhìn thu phóng mượt, trượt hoặc xoay tiếp rồi mới dừng sau khi nhả chuột.
+5. [Cải tiến] **Top Light:** một tấm kính liền, không chia theo Bars Up.
+6. [Cải tiến] **Finish:** thêm 60 mẫu ở cả 14 nhóm.
+7. [Đổi] **Add Vertex** đổi tên thành **Insert Vertices**.
+8. [Sửa] Mặt phẳng nằm cạnh phần cong giữ nguyên một mặt, không sinh nét chéo. Trang không nói lệnh nào.
+- **Ý nghĩa:** bật Smooth Pan, Smooth Orbit thì khung nhìn còn chạy sau khi nhả chuột: chờ dừng hẳn rồi mới chụp màn hình, bấm điểm [SL].
+
+### 2.0.2 (27/12/2026)
+1. [Đổi] **Section Box:** đang có hộp mà bấm lại thì sửa hộp đó, không tạo thêm hộp.
+
+### 2.0.1 (27/12/2026)
+1. [Mới] **Add Vertex:** bấm lên mặt để thêm một đỉnh, nối tới các đỉnh quanh mặt (nay là Insert Vertices).
+2. [Mới] **Trim Edges:** bấm để xén một đoạn cạnh; kéo một nét để xén cả loạt.
+3. [Mới] **Trim Boundary:** xén các cạnh đã chọn thành đường bao kín, giữ lỗ, xóa nét thừa.
+4. [Cải tiến] **Insert Loop:** giữ Ctrl để nối riêng các cạnh đã chọn; thêm tùy chọn Pinch.
+5. [Cải tiến] **Cloth:** vải chỉ nằm lên vật đang chọn, không còn mặt đất ẩn.
+6. [Đổi] **Delete Vertex** gộp vào **Edit Vertices**: chọn đỉnh rồi nhấn Delete.
+7. [Đổi] **Cloth Gravity** đổi tên thành **Cloth**, đứng riêng ở đầu nhóm Deform của tab Tools.
+8. [Sửa] Xóa **Section Box** nằm trong nhiều hộp khác không còn treo SketchUp.
+9. [Sửa] Cửa sổ Settings không bị cắt mép khi màn hình phóng to nội dung.
+10. [Sửa] Nhóm tùy biến: nút cũ giữ nguyên chỗ khi thả thêm toolbar vào ô trống.
+
+### 2.0.0 (27/12/2026)
+1. [Mới] **Uninstall Plugin:** gỡ Megasu khỏi SketchUp, chọn giữ hoặc xóa thư viện, cài đặt. Vị trí nút: trang không nói.
+2. [Mới] **Silver Mode:** giao diện xám vừa, chữ và nét vẫn đen.
+3. [Mới] **Gizmo Size:** cỡ gizmo của mọi công cụ, từ 0.5x tới 3x.
+4. [Cải tiến] **Cloth Gravity:** bấm Play mới chạy; chỉ tính với vật đang chọn; chọn mặt bất kỳ làm vải ngay trong cửa sổ; Blow phồng mượt từ góc ra giữa; ghim đặt sẵn chỉ ở đỉnh của mặt gốc; Pin Edge giữ nguyên một cạnh vải.
+5. [Cải tiến] **Place on Surface:** đặt được vật lên mặt cong.
+6. [Cải tiến] **Accent Color:** ba màu, gồm nút đang bật, nét icon, nền icon.
+7. [Cải tiến] **Preview Color:** giữ màu khi đổi Light Mode, Dark Mode; ô mẫu hiện độ dày nét, độ đục mặt, cỡ núm.
+8. [Cải tiến] Dark Mode, Silver Mode đổi màu cả cửa sổ Settings; đổi chế độ màu và khởi động nhanh hơn.
+9. [Đổi] **Place on Face** đổi tên thành **Place on Surface**.
+10. [Đổi] **Settings** thành một cửa sổ, mở bằng nút bánh răng cạnh Search. Chuột phải nút đó ra menu Window, Extensions, Help.
+11. [Đổi] **Quick Access** còn ba icon: Preferences, Ruby Console, Extension Manager.
+12. [Đổi] **Ribbon Accent, Ribbon Icon** gộp thành **Accent Color**.
+13. [Sửa] **Section Box, Section Pair:** camera nằm ngoài hộp vẫn hiện đủ trong ô Cameras.
+14. [Sửa] **Cloth Gravity:** vải rơi tới nền, không dừng lưng chừng.
+15. [Sửa] **Offset:** dựng đủ hình khi các mặt đang chọn đè lệch lên nhau.
+16. [Sửa] **Doodle, Revert Doodle** giữ đúng màu mặt bao quanh; bảng **Add Command** hiện đúng màu chữ.
+- **Ý nghĩa:** Uninstall Plugin gỡ chính Megasu, không phải gỡ plugin khác. Claude đề xuất AI KHÔNG tự bấm (`01_Quy_tac_chung.md` mục 5.6) [SL]. Tìm cài đặt Megasu thì bấm bánh răng cạnh Search; tab Settings cũ còn hay không: chưa xác minh.
+
+### 1.9.9 (26/12/2026)
+1. [Cải tiến] Nhanh hơn khoảng 20% tới 90%: **Bend to Surface, Twist; Push Pull, Round Push Pull; Follow, Vector Push Pull; Extrude to Face, Random Push Pull; Flip Back Faces, Flip Faces Out; Subdivide Mesh, Slice Evenly** (lúc bật lệnh); **Unwrap; Stair from Faces; Build Finish**.
+2. [Sửa] **Stair:** xem trước đúng khi bật Separate Steps trên thang có Winders (bậc rẻ quạt).
+
+### 1.9.8 (26/12/2026)
+1. [Cải tiến] **Finish:** phủ được mặt cong hai chiều, mặt tự do; rải ngói, úp nóc theo mái cong kiểu Asian.
+2. [Cải tiến] **Inflate, Multi Inflate:** phồng, lõm đều theo chuột ở mọi góc nhìn.
+3. [Cải tiến] Nhanh hơn khoảng 77% tới 95%: **Sweep Rails, Rail Revolve, Smooth Curves, Rebuild Curves, Roof** (chế độ Asian), **Roof Frame**.
+
+### 1.9.7 (26/12/2026)
+1. [Cải tiến] **Finish:** thêm 10 mẫu Framed Panels có khung và tấm lót; Frame Width bằng 0 thì không ra khung; Thickness bằng 0 thì chỉ ra một lớp mặt phẳng.
+2. [Cải tiến] **Create Finish:** tạo mẫu trong cửa sổ từ hình vẽ hoặc ảnh; tự tìm hoa văn lặp trong tấm đang chọn; trải component lên mặt, thẳng hàng hoặc so le.
+3. [Cải tiến] Nhanh hơn khoảng 40% tới 80%: **Offset** (ra ngoài), **Fillet Corner, Chamfer Corner, Rebuild Curves, Bake Transform**.
+
+### 1.9.6 (26/12/2026)
+1. [Mới] **Save Selection:** lưu riêng vật đang chọn ra một file SketchUp mới.
+2. [Đổi] **Symmetry:** khi giữ Alt, đặt mặt phẳng bằng 3 điểm rồi chọn phía; trước là 2 điểm.
+3. [Cải tiến] **Symmetry:** mũi tên giữ yên một chiều khi rê dọc cạnh.
+4. [Cải tiến] **Finish:** thêm 30 mẫu Pattern, 12 mẫu Roof, Sheets, 6 mẫu Glazing. **Build Finish** đổi cỡ ngói nhanh hơn khoảng 80%.
+5. [Sửa] Tạo, cập nhật scene giữ đúng kiểu hiển thị đang thấy, có hỏi lưu style trước.
+6. [Sửa] **Import 3D:** file RVT không còn kéo theo group ẩn, con tiện thừa, CAD riêng của từng view.
+- **Ý nghĩa:** tạo hay cập nhật scene có thể hiện hộp hỏi lưu style, MCP phải chụp màn hình và trả lời trước khi làm tiếp [SL].
 
 ### 1.9.5 (25/12/2026)
 1. [Mới] **Cloth Gravity:** mô phỏng vải rơi, phồng, bay hoặc thành dáng gối, trong cửa sổ riêng.

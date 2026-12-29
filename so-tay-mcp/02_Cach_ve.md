@@ -1,12 +1,12 @@
 ---
 ten: Cach ve - quy trinh dung va quy cach cac kieu nha
 ap_dung_cho: moi cong cu (lenh ghi kem nguon (MS) Megasu, (SU) SketchUp, (ZSU), (KSU))
-megasu_doi_chieu: 1.9.5 (ten lenh), quy trinh viet tu ban 1.5.6, bo sung lenh moi 1.6.9 toi 1.9.5
+megasu_doi_chieu: 2.0.6 (ten lenh), quy trinh viet tu ban 1.5.6, bo sung lenh moi 1.6.9 toi 2.0.6
 doc_khi: bat dau dung mot cong trinh hoac mot phan (luoi cot, tuong, cua, san, thang, mai, op, don file); can kich thuoc, quy cach nha o, nha xuong; dung tu go cong nghiep (ZSU), nesting va xuat CNC (KSU)
 file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megasu_Cong_cu.md, SketchUp/SketchUp_Cong_cu.md, ZSU/ZSU_Cong_cu.md, KSU/KSU_Cong_cu.md]
 ---
 
-# Cách vẽ: quy trình dựng và quy cách các kiểu nhà (cập nhật 26/12/2026)
+# Cách vẽ: quy trình dựng và quy cách các kiểu nhà (cập nhật 29/12/2026)
 
 1. **File ni có:**
    1. Phần A: bảng tra 36 việc (mục 2), 11 quy trình dựng (mục 6 tới 16), danh sách kiểm sau khi dựng (mục 17).
@@ -15,7 +15,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 2. **File ni không có:** cách bấm từng lệnh (tra `Megasu/Megasu_Cong_cu.md` hoặc `SketchUp/SketchUp_Cong_cu.md`), quy tắc chung và vòng dựng chuẩn (xem `01_Quy_tac_chung.md`), tên lệnh đã đổi (xem `Megasu/Megasu_Cap_nhat.md`).
 3. **Ký hiệu:** (MS) lệnh Megasu; (SU) lệnh SketchUp; (ZSU), (KSU) nút của bộ XSU; [TL] theo tài liệu (nhật ký Megasu, sổ tay cũ, trang chủ); [SL] suy luận, chưa chạy thử; [CT] đã chạy thử. Thứ tự lệnh trong các quy trình phần lớn là [SL].
 4. **Số mục:** giữ đánh số của sổ tay phối hợp cũ (mục 2, 6 tới 17, 20 tới 33) để các chỗ dẫn chéo không lệch; Phần C đánh từ 40. Mục 1, 3, 4, 5, 18, 19 cũ đã chuyển sang file khác.
-5. **Tên lệnh:** đã đổi sang tên Megasu 1.9.5. Gặp tên lạ thì tra Phần A của `Megasu/Megasu_Cap_nhat.md`.
+5. **Tên lệnh:** đã đổi sang tên Megasu 2.0.6. Gặp tên lạ thì tra Phần A của `Megasu/Megasu_Cap_nhat.md`.
 6. **Nguồn Phần B:** bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (gốc ở thư mục kênh `megasu/nguon-quy-tac-vtbim/`). Sổ tay vẽ anh đưa lên GitHub là file `docs/reference/vtbim/ai_bridge.zip` trong repo VGD_Plugins; các file quy tắc .md trong đó GIỐNG HỆT bản gốc ni (đã so từng file ngày 18/12/2026), nên Phần B đã gồm đủ.
 
 ---
@@ -28,17 +28,17 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 |---|---|---|---|
 | 1 | Vẽ nét, nhiều nét song song, nét lệch một bên | (MS) Polyline, Multi Line, Offset Line; Normal Line chỉ để vẽ nét vuông góc tới cạnh, mặt | (SU) Line |
 | 2 | Vẽ hình chữ nhật, tròn, đa giác | (MS) Rounded Rectangle, 3D Rectangle, 3 Point Circle, 3D Circle, Polygon by Side | (SU) Rectangle, Circle, Polygon |
-| 3 | Cung, đường cong | (MS) Arc, 3D Arc, Bezier, Helix, Convert to Bezier | (SU) Arc, Freehand |
-| 4 | Làm mượt, đơn giản nét | (MS) Smooth Curves, Simplify Curves, Rebuild Curves, Modify Curve, Weld to Arcs | (SU) không có tương đương |
+| 3 | Cung, đường cong, nét tiếp tuyến | (MS) Arc, 3D Arc, Bezier, Helix, Convert to Bezier; Tangent Lines (nét tiếp tuyến với đường tròn, đường tròn tiếp xúc cạnh) | (SU) Arc, Freehand |
+| 4 | Làm mượt, đơn giản, xén nét | (MS) Smooth Curves, Simplify Curves, Rebuild Curves, Modify Curve, Weld to Arcs; xén nét thừa: Trim Edges, Trim Boundary | (SU) không có tương đương |
 | 5 | Đường gióng, đo | (MS) Guide Line (cũ: 2 Point Guide), Guide Rectangle, Guide Box, Offset Point, Measure Length, Area by Points | (SU) Tape Measure, Protractor |
-| 6 | Đẩy kéo khối | (MS) Push Pull, Step Push Pull, Extrude to Face | (SU) Push/Pull |
+| 6 | Đẩy kéo khối | (MS) Push Pull, Step Push Pull, Extrude to Face; Wave Push Pull (mặt phẳng thành mặt lượn sóng) | (SU) Push/Pull |
 | 7 | Offset | (MS) Offset, Offset Loop, 3D Offset | (SU) Offset |
 | 8 | Dời, chép, mảng | (MS) Move, Copy Multiple, Grid Array, Path Array, Scatter | (SU) Move (Ctrl để chép, gõ `*5`) |
-| 9 | Xoay | (MS) Random Rotate cho nhiều vật | (SU) Rotate cho một vật |
+| 9 | Xoay | (MS) Rotate: gõ góc, nhấn phím mũi tên, xoay theo trục của vật (từ 2.0.4); Random Rotate xoay ngẫu nhiên nhiều vật | (SU) Rotate khi cần xoay quanh một điểm tự chọn |
 | 10 | Co giãn | (MS) Random Scale, Shear | (SU) Scale |
 | 11 | Đối xứng | (MS) Mirror, Mirror 3 Points, Symmetry | (SU) Flip |
 | 12 | Quét tiết diện dọc đường | (MS) Len chân tường, phào một profile: Sweep Along Path (tab Tools, nhóm Profile); nhiều profile: Build Along Path (tab Architecture, nhóm Assembly); dầm kết cấu nhà: Beam Along Path, Bars from Edges | (SU) Follow Me |
-| 13 | Mặt nối tiết diện, màng, phồng, vải; lấp khoảng trống | (MS) Loft, Membrane, Inflate, Multi Inflate; Cloth Gravity (vải rơi, phồng, gối); Fill Gap (gộp Create Boundary Face) | (SU) không có |
+| 13 | Mặt nối tiết diện, màng, phồng, vải; lấp khoảng trống | (MS) Loft, Membrane, Inflate, Multi Inflate; Cloth (cũ: Cloth Gravity; vải rơi, phồng, gối); Fill Gap (gộp Create Boundary Face) | (SU) không có |
 | 14 | Cắt giao, cộng trừ khối | (MS) Boolean: Union, Subtract, Trim, Intersect, Split Solids | (SU) Intersect Faces, Solid Tools, Outer Shell |
 | 15 | Gom nhóm | (MS) Group from Edges, Group from Faces, Group from Nested, Auto Group | (SU) Make Group, Make Component |
 | 16 | Trục của group | (MS) Auto Axes, Reset Axes, các lệnh Origin | (SU) Change Axes |
@@ -49,7 +49,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 | 21 | Ốp hoàn thiện, mặt dựng | (MS) Build Finish, Build Finish from Points, Facade Tiles, Glazing from Faces (cũ: Curtain Wall from Faces) | (SU) không có |
 | 22 | Vật liệu, texture | (MS) Planar, Camera, Box, Cylinder, Sphere, Object, Quad, Follow, Path Mapping; Unwrap; Along Longest Edges (cũ: Align Texture) | (SU) Paint Bucket, Materials panel |
 | 23 | Kích thước | (MS) Continuous, Baseline, Angular, Automatic Dimension | (SU) Dimension, Text |
-| 24 | Mặt cắt | (MS) Section Box (trang chủ) | (SU) Section Plane |
+| 24 | Mặt cắt | (MS) Section Box (bấm lại là sửa hộp đang có, từ 2.0.2) | (SU) Section Plane |
 | 25 | Camera, cảnh | (MS) Create Camera, Camera Manager, Convert to Scene, Update Camera | (SU) Scenes panel |
 | 26 | Nắng, sương | (MS) Edit Sun, Edit Fog, New Fog | (SU) Shadows panel |
 | 27 | Ẩn hiện, quản lý lớp | (SU) Tags, Outliner | (MS) Color by Height để xem nhanh |
@@ -64,7 +64,7 @@ file_lien_quan: [00_Muc_luc.md, 01_Quy_tac_chung.md, 03_Bai_hoc.md, Megasu/Megas
 | 36 | Thống kê, in tem, xuất DXF, NC | (KSU) Thống kê, In tem, Gia công | (SU) Generate Report, Export (chỉ bản Pro) |
 
 Ghi chú bảng:
-1. Lệnh nào có trong Megasu là **[TL]** theo nhật ký hoặc sổ tay cũ, trừ Section Box, Auto Group, Color by Height chỉ thấy trên trang chủ (chưa biết tab).
+1. Lệnh nào có trong Megasu là **[TL]** theo nhật ký hoặc sổ tay cũ, trừ Auto Group, Color by Height chỉ thấy trên trang chủ (chưa biết tab).
 2. Cột "Lệnh ưu tiên" là theo luật ở `01_Quy_tac_chung.md` mục 1 **[SL]**.
 3. Dòng 27: không thấy lệnh Megasu nào trong nhật ký cho việc ni; có thể Megasu có mà nhật ký không nhắc **[SL]**. Dòng 14: đủ 5 lệnh trong bảng lệnh trên máy anh **[BL]**, nhật ký 1.9.1, 1.9.2 có nhắc Boolean, Trim, Intersect **[TL]**, chưa chạy thử; các bước (SU) Solid Tools ở mục dưới là cách dự phòng.
 4. Dòng 31 tới 36 (thêm 21/12/2026): theo mảng đồ gỗ, xem Phần C mục 40. Tên nút ZSU, KSU là **[TL]** theo xsu.vn; cách dùng **[SL]**.
@@ -104,7 +104,7 @@ Ghi chú bảng:
    1. (MS) Rounded Rectangle hoặc 3D Rectangle vẽ vùng sàn nếu chưa có mặt; dự phòng (SU) Rectangle. Đã có viền kín (chân tường, nét CAD) thì thử (MS) Fill Gap lấp mặt trong viền (1.9.2) **[SL]**.
    2. (MS) Floor dựng sàn.
    3. (MS) Offset hoặc Offset Loop tạo viền, lỗ thông tầng **[SL]**.
-   4. (MS) Stair, Stair L/U, Stair From Faces. Cần bậc rời khỏi bản thang (ốp bậc khác vật liệu, gán tag riêng **[SL]**) thì nhấn phím Down khi chạy Stair, Stair From Faces (1.9.3) **[TL]**.
+   4. (MS) Stair, Stair L/U, Stair From Faces. Cần bậc rời khỏi bản thang (ốp bậc khác vật liệu, gán tag riêng **[SL]**) thì nhấn phím Down khi chạy Stair, Stair From Faces (1.9.3) **[TL]**. Ram dốc xoắn nhiều vòng: Helix Ramp, theo số vòng hoặc độ dốc (2.0.3) **[TL]**; ram thẳng, ram cong đơn giản: Ramp **[BL]**.
    5. (SU) Intersect Faces hoặc Solid Tools > Subtract khi cần khoét sàn theo khối cầu thang, chỉ làm sau khi đã chốt tham số **[SL]**.
 2. Mẹo: bản trước 1.4.9 có lỗi góc Slab cầu thang **[TL]** (sổ tay cũ).
 3. Ghi chú MCP **[SL]**: Stair cần bấm điểm trong khung nhìn; nên gõ số vào Measurements thay vì kéo.
@@ -117,7 +117,7 @@ Ghi chú bảng:
 2. Các bước (tính năng từng lệnh **[TL]**, thứ tự **[SL]**):
    1. (MS) Roof: chọn mặt nền, Enter xem trước, chốt (1.5.2). Roof thay chỗ mặt; Ctrl giữ mặt và dựng vật mới. Mặc định có Gable Walls. Thickness 0 chỉ dựng mặt mái. Chế độ Normal gộp Hip, Gable, Shed, Custom (1.5.1).
    2. (MS) Roof Frame: lớp Hips & Ridges, các thanh khác cắt theo (1.5.0); thanh thẳng hàng qua hai mặt đối nhau, chia đều (1.5.1); mỗi lớp một thanh trượt (1.5.3).
-   3. (MS) Roof Tiles: mỗi viên một vật; Ribbed, Ridge Caps (Angular, Round, Thai), Verge Caps (1.5.0); xếp từ giữa, thẳng hàng hai mặt (1.5.3); cỡ chỉnh bằng Tile Width (1.5.1).
+   3. (MS) Roof Tiles: mỗi viên một vật; Ribbed, Ridge Caps (Angular, Round, Thai), Verge Caps (1.5.0); xếp từ giữa, thẳng hàng hai mặt (1.5.3); cỡ chỉnh bằng Tile Width (1.5.1). Mái cong kiểu Asian: Finish rải được ngói và úp nóc theo mặt cong (1.9.8).
    4. (MS) Assembly, thư mục Roof, 7 kiểu máng xối (1.5.2).
    5. (SU) Tags: tách Mái, Khung mái, Ngói thành tag riêng; tắt Ngói khi dựng tiếp vì nặng **[SL]**.
    6. (SU) Solid Tools > Trim hoặc Intersect Faces cho chỗ mái giao tường lệch, chỉ khi Megasu không tự cắt **[SL]**.
@@ -132,6 +132,7 @@ Ghi chú bảng:
    2. (MS) Build Finish: chọn nhiều mặt, kể cả mặt trong group, Enter xem trước (1.5.1) **[TL]**; kết quả gom vào một group (1.5.3) **[TL]**. Ốp gạch: chọn vật liệu gạch trước, chọn mặt, chạy, đổi cỡ viên và kiểu xếp, dời điểm bắt đầu để bớt viên cắt, Enter 1 lần chốt; ra nhóm "Hoàn thiện sàn", chừa mảng ngạch cửa **[CT 21/12]** (`Megasu/Megasu_Cong_cu.md` D8).
    3. (MS) Build Finish from Points khi không có mặt, bấm các góc (1.5.2) **[TL]**.
    4. (MS) Facade Tiles, Facade Curtain, Glazing from Faces (cũ: Curtain Wall from Faces) cho mặt dựng (sổ tay cũ); lưới Glazing xoay được theo góc bất kỳ (1.9.2) **[TL]**.
+   4a. Ốp mặt cong hai chiều, mặt tự do: Finish phủ được từ 1.9.8 **[TL]**; máy còn bản trước thì chỉ ốp được mặt cong một hướng **[BL]**.
    5. (MS) Replace All Finishes đổi kiểu ốp hàng loạt (sổ tay cũ).
    6. (MS) Planar, Box, Cylinder, Sphere, Object, Quad Mapping, Along Longest Edges (cũ: Align Texture) gán và chỉnh texture (1.2.1 đến 1.3.8, tên mới 1.8.8) **[TL]**. Dự phòng (SU) Paint Bucket chỉ để gán màu trơn.
    6a. Chọn lệnh trải texture **[SL]**: mặt phẳng dùng Planar Mapping (phím mũi tên chọn trục); mặt cong, vật nhiều mặt cần liền vân dùng Unwrap; lưới tứ giác đã có một mặt đúng vân thì Follow Mapping trải tiếp; ảnh chụp ghép theo góc nhìn dùng Camera Mapping. Tính năng **[TL 1.8.8]**, chưa chạy thử.
@@ -162,14 +163,15 @@ Ghi chú bảng:
 1. Các bước (tính năng **[TL]**, thứ tự **[SL]**):
    1. Đường cong: (MS) Bezier, chuột phải sửa điểm, thanh trượt số đoạn (1.5.6); (MS) Convert to Bezier biến chuỗi cạnh có sẵn thành Bezier (1.5.5).
    2. (MS) Rebuild Curves cho các tiết diện cùng số đoạn trước khi Loft.
-   3. Dựng mặt: (MS) Loft, xem trước bằng thanh trượt, Enter mới dựng (1.5.5); (MS) Membrane, Inflate (lưới Triangles hay Quads, Inflate nhận Rise 0) (1.5.6); (MS) Multi Inflate gợn sóng (1.5.5).
+   3. Dựng mặt: (MS) Loft, xem trước bằng thanh trượt, Enter mới dựng (1.5.5), giữ Shift lúc dựng để giữ lưới ô ở chỗ phẳng (2.0.4); (MS) Membrane, Inflate (lưới Triangles hay Quads, Inflate nhận Rise 0) (1.5.6); (MS) Multi Inflate gợn sóng (1.5.5).
    4. Ống: (MS) Pipe chế độ Round, Rectangle, Hose; chuột phải sửa điểm (1.5.6); theo đường có sẵn dùng Pipe Along Path. Trước 1.9.2 không chạy theo đường lò xo hay đường tự cắt, SketchUp có thể văng **[TL]**.
    5. Khối cơ bản: (MS) Cube, 3 Point Cube, Diagonal Cube và nhóm Solids (1.5.5, 1.5.6).
    6. (MS) Slice Evenly cắt lát có khe hở (1.5.5).
    7. Cắt khối cong với khối khác: (MS) Boolean, dùng bản 1.9.2 trở lên (bản trước có lúc không ra khối khi hai khối cong cắt nhau **[TL]**); dự phòng (SU) Intersect Faces, Solid Tools, Outer Shell **[SL]**.
    8. (MS) Smooth: bấm cạnh, mặt để làm mềm hoặc làm cứng chỗ đó (1.7.1) **[TL]**; dùng sau khi cắt **[SL]**. Dự phòng (SU) Soften/Smooth Edges.
    9. (MS) Fill Gap lấp mặt vào khoảng trống giữa các khối rời nhau (1.9.2) **[TL]**; cách bấm chưa rõ, đọc dòng Hint khi rê chuột lên nút.
-   10. Vải phủ, rèm, cờ, gối: (MS) Cloth Gravity mô phỏng vải trong cửa sổ riêng (1.9.5) **[TL]**; thông số, cách bấm chưa rõ. Dáng phồng đơn giản thì Inflate, Membrane đủ và dễ điều khiển hơn **[SL]**.
+   9a. Mặt phẳng thành mặt lượn sóng, gợn tự nhiên (vách trang trí, mặt nước): (MS) Wave Push Pull (2.0.4) **[TL]**; cách bấm chưa rõ. Ván gỗ cần xuất CNC thì không dùng **[SL]**.
+   10. Vải phủ, rèm, cờ, gối: (MS) Cloth (cũ: Cloth Gravity) mô phỏng vải trong cửa sổ riêng (1.9.5) **[TL]**: chọn sẵn vật đỡ, vì vải chỉ nằm lên vật đang chọn, không có mặt đất ẩn (2.0.1); chọn mặt làm vải ngay trong cửa sổ, ghim cạnh bằng Pin Edge, bấm Play mới chạy (2.0.0) **[TL]**. Chưa chạy thử. Dáng phồng đơn giản thì Inflate, Membrane đủ và dễ điều khiển hơn **[SL]**.
 2. Lỗi đã sửa: Purge Coplanar Edges đục lỗ mặt cong có cạnh mềm (1.5.5) **[TL]**.
 3. Ghi chú MCP **[SL]**: lệnh nhóm ni dựa nhiều vào thanh trượt và chuột phải; dáng đơn giản thì dựng bằng API Ruby rồi dùng Megasu chỉnh.
 
@@ -189,7 +191,7 @@ Ghi chú bảng:
 
 1. Các bước:
    1. (MS) Import 3D hoặc kéo thả file lên thanh công cụ (1.5.0) **[TL]**; giữ đúng chỗ group khi bật Center Origin (1.5.3) **[TL]**.
-   2. (MS) Optimize Model (cũ: Reduce Model) giảm mặt; (MS) Retopology dựng lại mặt cong lộn xộn thành lưới tứ giác đều (1.8.6) **[TL]**; (MS) Make Proxy thay vật nặng; (MS) Create Cutout cho cây, người dạng ảnh (sổ tay cũ).
+   2. (MS) Optimize Model (cũ: Reduce Model) giảm mặt; (MS) Retopology dựng lại mặt cong lộn xộn thành lưới tứ giác đều (1.8.6) **[TL]**; (MS) Make Proxy thay vật nặng; (MS) Save Selection lưu riêng vật đang chọn ra file SketchUp mới (1.9.6) **[TL]**, hỏi anh tên và chỗ lưu trước **[SL]**; (MS) Create Cutout cho cây, người dạng ảnh (sổ tay cũ).
    2a. Khối cứng nhiều chi tiết nhỏ (thiết bị, phụ kiện): (MS) Heal Faces gỡ góc bo, vát, lỗ, hốc, gờ rồi lấp kín; Heal Holes lấp mọi lỗ; Heal Corners đưa mọi góc bo, vát về góc sắc (1.9.5) **[TL]**. Chỉ dùng cho vật bối cảnh, làm trên bản sao. KHÔNG dùng cho vật cần làm thật: ván ZSU, KSU có lỗ khoan, tường có ô cửa, chi tiết diagram, vì lỗ mất theo **[SL]**.
    3. (SU) Outliner kiểm tra cấu trúc group sau khi nhập **[SL]**.
    4. (SU) Tags gán vật nhập vào tag riêng để tắt khi dựng **[SL]**.
@@ -198,10 +200,10 @@ Ghi chú bảng:
 ## 15. Quy trình 10: Mặt cắt, camera, cảnh, nắng, xuất LayOut
 
 1. Các bước:
-   1. (MS) Section Box cắt hộp (trang chủ); dự phòng (SU) Section Plane cho một mặt cắt đơn **[SL]**.
+   1. (MS) Section Box cắt hộp; đang có hộp mà bấm lại thì sửa hộp đó, không ra hộp mới (2.0.2) **[TL]**; dự phòng (SU) Section Plane cho một mặt cắt đơn **[SL]**.
    2. (MS) Create Camera, Camera Manager; Orbit, Pan, Zoom hay đổi scene thì thoát nhìn qua camera **[TL]**.
    3. (MS) Edit Sun: bấm đặt la bàn, phím mũi tên đặt nắng trái, phải, sau, trước camera (1.2.1) **[TL]**; thanh trượt North Angle (1.3.2) **[TL]**. (MS) Edit Fog, New Fog (1.3.2) **[TL]**.
-   4. (MS) Convert to Scene, Update Camera, Frame Ratio (sổ tay cũ); (SU) Scenes panel chỉnh thuộc tính lưu của scene (tag nào hiện, mặt cắt nào bật) **[SL]**.
+   4. (MS) Convert to Scene, Update Camera, Frame Ratio (sổ tay cũ); (SU) Scenes panel chỉnh thuộc tính lưu của scene (tag nào hiện, mặt cắt nào bật) **[SL]**. Tạo, cập nhật scene có thể hiện câu hỏi lưu style (1.9.6) **[TL]**: chụp màn hình, trả lời rồi mới làm tiếp **[SL]**.
    5. (MS) Continuous, Baseline, Automatic Dimension đo kích thước (1.3.4 **[TL]** có tên lệnh).
    6. (MS) Send Selected to LayOut (sổ tay cũ); hoặc script VGD_Scenes_To_Layout của anh. Dàn trang, kích thước, xuất trong LayOut: `LayOut/LayOut_API.md` (Ruby) và `LayOut/LayOut_Cong_cu.md` (chuột).
 2. Ghi chú MCP **[SL]**: phím mũi tên của Edit Sun hợp với MCP vì không cần bấm tọa độ.
@@ -349,7 +351,7 @@ Gộp từ bộ quy tắc VTBIM anh gửi ngày 15/12/2026 (thư mục kinh_nghi
 1. **Z1 Mỗi phòng một group, đúng tên [ĐỀ XUẤT]:**
    1. Mọi không gian có group phòng: phòng, WC, sảnh, hành lang, thang, ban công, lô gia, hiên, sân phơi.
    2. Đặt đúng tên và loại, vì hạ sàn (F4), lát, trần, rải đèn, triển khai WC đều dựa vào loại phòng.
-   3. Không dùng Zone: Megasu tới 1.9.5 chưa thấy lệnh Zone, SketchUp cũng không có. Bộ VTBIM gốc gọi là Zone; trong sổ ni đọc là group phòng.
+   3. Không dùng Zone: Megasu tới 2.0.6 chưa thấy lệnh Zone, SketchUp cũng không có. Bộ VTBIM gốc gọi là Zone; trong sổ ni đọc là group phòng.
    4. Cách dựng **[SL]**: chọn mặt sàn phòng, (MS) Make Group; đặt tên group theo mẫu Loại_Tầng_Số (ví dụ "WC_FL2_01"); gán tag Phòng. Diện tích đọc bằng (MS) Area by Points hoặc Entity Info.
 2. **I1 Phòng ngủ [DUYỆT]:**
    1. Phòng ngủ cơ bản 3000 × 4000.

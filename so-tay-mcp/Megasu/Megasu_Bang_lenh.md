@@ -6,7 +6,7 @@ doc_khi: can ma lenh de goi bang Ruby; can biet mot lenh nam o tab nao, can chon
 file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat.md, 03_Bai_hoc.md]
 ---
 
-# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 26/12/2026)
+# Megasu: bảng đủ 637 lệnh theo tab (cập nhật 29/12/2026)
 
 1. **File ni để làm chi:** tra **mã lệnh** (để gọi `Megasu::Commands.run(:ma_lenh)`), **tab** chứa nút, **cần chọn gì trước**, **kiểu nút** và công dụng của đủ 637 lệnh Megasu.
 2. **Nguồn [BL]:** bảng lệnh `Megasu::Commands::ENTRIES` của Megasu đang cài trên máy anh (SketchUp 2027), luồng MCP liệt kê ngày 21/12/2026. Tên tiếng Việt và công dụng là chữ hiện trên máy.
@@ -16,7 +16,7 @@ file_lien_quan: [00_Muc_luc.md, Megasu/Megasu_Cong_cu.md, Megasu/Megasu_Cap_nhat
 6. **Gọi bằng Ruby:** theo `Megasu/Megasu_Cong_cu.md` Phần E mục 3 (thoát nhóm, chọn đầu vào, `Megasu::Commands.run`, `Megasu::Tool.current`, `select_tool(nil)`). Mã lệnh là tên nội bộ, có thể đổi theo bản Megasu: lỗi thì liệt kê lại bảng lệnh trên máy hoặc bấm nút.
 7. **Cách dùng đã chạy thử** của một lệnh: ghi vào khối Phần D của `Megasu/Megasu_Cong_cu.md` (như D15 Chữ nét đơn), không ghi vào file ni.
 
-## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 1.9.5, 21/12 tới 25/12/2026)
+## Đổi sau ngày liệt kê (Megasu 1.7.3 tới 2.0.6, 21/12 tới 28/12/2026)
 
 Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. Megasu gộp, thay, đổi tên một số lệnh; mã Ruby của lệnh mới **chưa xác minh**: đừng đoán mã, cho luồng MCP liệt kê lại `Megasu::Commands::ENTRIES` sau khi cập nhật Megasu rồi sửa bảng.
 
@@ -45,8 +45,21 @@ Bảng dưới liệt kê trên máy ngày 21/12/2026, trước các bản ni. M
 | Cross Point | đổi tên từ Intersection Point, mã cũ `intersection_point` | 1.9.5 | chưa xác minh |
 | Copy Viewport to Clipboard | đổi tên từ Screenshot, mã cũ `screenshot` | 1.9.5 | chưa xác minh |
 | Copy Selection to Clipboard | lệnh mới | 1.9.5 | chưa xác minh |
-| Cloth Gravity | lệnh mới; khác `gravity`, `geometry_gravity` (thả vật, thả hình xuống mặt) | 1.9.5 | chưa xác minh |
+| Cloth (cũ: Cloth Gravity) | lệnh mới ở 1.9.5 tên Cloth Gravity, đổi tên ở 2.0.1; khác `gravity`, `geometry_gravity` (thả vật, thả hình xuống mặt) | 1.9.5, 2.0.1 | chưa xác minh |
 | Heal Faces, Heal Holes, Heal Corners | ba lệnh mới | 1.9.5 | chưa xác minh |
+| Save Selection | lệnh mới | 1.9.6 | chưa xác minh |
+| Place on Surface | đổi tên từ Place on Face, mã cũ `place_on_face` | 2.0.0 | chưa xác minh |
+| Uninstall Plugin | lệnh mới, gỡ Megasu khỏi SketchUp. AI KHÔNG tự bấm, không tự gọi bằng Ruby [SL, Claude đề xuất] | 2.0.0 | chưa xác minh |
+| Silver Mode, Gizmo Size | lệnh mới (giao diện) | 2.0.0 | chưa xác minh |
+| Accent Color | gộp `ribbon_accent`, `ribbon_icon` | 2.0.0 | chưa xác minh |
+| Insert Vertices | lệnh mới ở 2.0.1 tên Add Vertex, đổi tên ở 2.0.3 | 2.0.1, 2.0.3 | chưa xác minh |
+| Trim Edges, Trim Boundary | lệnh mới; khác `trim` (xén khối) | 2.0.1 | chưa xác minh |
+| Edit Vertices | gộp `delete_vertex`; mã `edit_vertices` giữ nguyên hay đổi: chưa xác minh | 2.0.1 | `edit_vertices` (bảng cũ) |
+| Tangent Lines, Face Cross Line, Helix Ramp | ba lệnh mới | 2.0.3 | chưa xác minh |
+| Smooth Wheel Zoom, Smooth Pan, Smooth Orbit | cài đặt mới trong Settings | 2.0.3 | chưa xác minh |
+| Wave Push Pull | lệnh mới | 2.0.4 | chưa xác minh |
+| Push Pull | thay Vector (có lẽ là `vector_push_pull` [SL]) bằng giữ Alt bấm hai điểm | 2.0.4 | `push_pull` (bảng cũ) |
+| Joystick View | lệnh mới | 2.0.5 | chưa xác minh |
 
 Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Trong bảng dưới, dòng của chúng có ghi chú "đã gộp hoặc thay" hay "đã đổi tên". Lệnh đổi tên có thể vẫn giữ mã cũ (Megasu đổi nhãn nút, chưa chắc đổi mã): thử mã cũ trước, lỗi thì liệt kê lại bảng lệnh.
 
@@ -194,7 +207,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 13 | `sk_hide_other_instances` | Ẩn bản sao khác |  | native | Bật tắt ẩn các bản sao khác của component khi đang mở một bản sao để sửa. | lệnh gốc SketchUp |
 | 14 | `hide_fade` | Bỏ làm mờ |  | render | Thôi làm mờ phần còn lại của model khi đang mở group hay component để sửa, phần đó giữ đủ màu. |  |
 | 15 | `sk_section_plane` | Mặt phẳng cắt |  | sections | Đặt mặt cắt lên mặt được bấm. Danh sách gồm mọi mặt cắt, hộp cắt và cặp mặt cắt: chọn dòng để bật, gõ vào ô để đổi tên mặt cắt đang bật, bấm X để xóa. | lệnh gốc SketchUp |
-| 16 | `section_box` | Hộp cắt |  |  | Tạo hộp cắt quanh vùng chọn hay cả model, có 6 mặt để kéo hay gõ số. Các hộp cắt và cặp mặt cắt khác thôi cắt. | có trong Công cụ |
+| 16 | `section_box` | Hộp cắt |  |  | Tạo hộp cắt quanh vùng chọn hay cả model, có 6 mặt để kéo hay gõ số. Các hộp cắt và cặp mặt cắt khác thôi cắt. | có trong Công cụ; từ 2.0.2 đang có hộp thì bấm lại là sửa hộp đó |
 | 17 | `section_pair` | Cặp mặt cắt |  |  | Tạo cặp mặt cắt gồm hai mặt cắt ngược chiều, chỉ giữ phần model nằm giữa hai mặt. Bấm một mặt để đặt hai mặt cắt song song với mặt đó, hay một cạnh để đặt vuông góc với cạnh. Các hộp cắt và cặp mặt cắt khác thôi cắt. |  |
 | 18 | `edit_section` | Sửa mặt cắt |  |  | Sửa mặt cắt, hộp cắt hay cặp mặt cắt: kéo hay gõ khoảng cách để dời mặt cắt, kéo các mặt của hộp hay cặp mặt cắt. Lệnh lấy mặt cắt đang chọn hay duy nhất của model, không có thì bấm mặt cắt cần sửa. |  |
 | 19 | `align_section` | Căn mặt cắt |  |  | Xoay mặt cắt hay cặp mặt cắt sang hướng mới, giữ tên và trạng thái trong các scene. Bấm một mặt để mặt cắt song song với mặt đó, hay một cạnh để mặt cắt vuông góc với cạnh. Lệnh lấy mặt cắt đang chọn, đang bật hay duy nhất của model, không có thì bấm mặt cắt trước. |  |
@@ -401,7 +414,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 4 | `arrange` | Sắp xếp | two |  | Sắp xếp group và component đã chọn thành hàng và cột với khe hở đều. Chế độ Trải phẳng xoay từng tấm cho chiều mỏng nhất theo trục đã chọn và gom tấm cùng vật liệu, chiều dày, như trải chi tiết để cắt; chế độ Giữ hướng không xoay vật. |  |
 | 5 | `distribute` | Dàn đều | two |  | Dàn đều group và component dọc một trục, theo tổng chiều dài từ tâm vật đầu tới tâm vật cuối hoặc theo khe hở giữa hai vật kề nhau. Vật đầu tiên đứng yên, các vật khác dời ngay khi gõ. |  |
 | 6 | `exploded_view` | Bung rời | any |  | Bung các phần bên trong một group theo X, Y và Z bằng thanh trượt, các phần dời ngay trên model. Thanh trượt vẫn nằm trong Entity Info của group. Kéo cả ba về 0 để lắp lại. | có trong Công cụ |
-| 7 | `place_on_face` | Đặt lên mặt |  |  | Đặt vùng chọn, hoặc group hay component vừa bấm, lên mặt được bấm sau đó, xoay cho trục Z trùng pháp tuyến mặt. |  |
+| 7 | `place_on_face` | Đặt lên mặt |  |  | Đặt vùng chọn, hoặc group hay component vừa bấm, lên mặt được bấm sau đó, xoay cho trục Z trùng pháp tuyến mặt. | đã đổi tên thành Place on Surface, đặt được lên mặt cong (2.0.0) |
 | 8 | `place_by_brush` | Đặt bằng cọ |  |  | Đặt các bản sao ngẫu nhiên của vùng chọn theo nét cọ kéo trên mặt, mỗi bản đứng trên bề mặt. |  |
 | 9 | `gravity` | Trọng lực |  |  | Thả group và component thẳng xuống mặt bên dưới, hoặc nâng lên tới khi chạm mặt bên trên, theo hình học thật. Có vùng chọn thì mỗi lần nhấn phím mũi tên xuống, lên đưa vật sang mặt kế tiếp bên dưới hoặc bên trên; không chọn gì thì bấm vật để thả, hoặc nhấn phím lên trước để nâng. |  |
 | 10 | `geometry_gravity` | Trọng lực hình học |  |  | Thả đỉnh, cạnh và mặt trong ngữ cảnh đang mở thẳng xuống mặt bên dưới, hoặc nâng lên tới khi chạm mặt bên trên. Bấm đỉnh, cạnh hoặc mặt để chọn như với công cụ Select, hoặc chọn sẵn mặt, cạnh trước khi bật lệnh, rồi nhấn phím mũi tên xuống hoặc lên; mỗi lần nhấn đưa chúng sang mặt kế tiếp bên dưới hoặc bên trên. Mặt và cạnh liền nhau dời cùng nhau như một khối. |  |
@@ -420,7 +433,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 23 | `align_by_points` | Căn theo điểm | any |  | Căn vùng chọn bằng cách khớp 1 tới 3 điểm nguồn với điểm đích, có thể kèm co giãn. |  |
 | 24 | `mirror` | Đối xứng |  |  | Đối xứng vùng chọn qua một mặt, qua mặt phẳng vuông góc với một cạnh, hoặc qua mặt phẳng đi qua một điểm: nhấn ở đó rồi kéo để đặt pháp tuyến. | có trong Công cụ |
 | 25 | `mirror_3_points` | Đối xứng 3 điểm |  |  | Đối xứng vùng chọn qua mặt phẳng đi qua 3 điểm bấm, giữ hoặc thay bản gốc. | có trong Công cụ |
-| 26 | `rotate` | Xoay |  |  | Xoay vùng chọn bằng phím mũi tên, mỗi lần nhấn đúng góc trong ô Measurements: Trái và Phải xoay quanh trục đứng, Lên và Xuống ngả ra xa hoặc về phía người nhìn. Giữ Ctrl để xoay bản chép. | có trong Công cụ |
+| 26 | `rotate` | Xoay |  |  | Xoay vùng chọn bằng phím mũi tên, mỗi lần nhấn đúng góc trong ô Measurements: Trái và Phải xoay quanh trục đứng, Lên và Xuống ngả ra xa hoặc về phía người nhìn. Giữ Ctrl để xoay bản chép. | có trong Công cụ; từ 2.0.4 xoay theo trục của vật, giữ Ctrl để xoay theo góc nhìn; Ctrl còn chép bản sao không: chưa xác minh |
 | 27 | `reset_rotation` | Đặt lại góc xoay | instance |  | Đặt lại góc xoay của group và component theo trục của ngữ cảnh đang mở, giữ vị trí và tỉ lệ. |  |
 | 28 | `scale` | Co giãn | instance |  | Co giãn group và component bằng gizmo, từng vật quanh tâm đáy riêng hoặc cả khối, hoặc kéo điểm neo trên hộp bao vùng chọn để giữ yên mặt đối diện. Giữ Ctrl để co giãn bản chép. | có trong Công cụ |
 | 29 | `reset_scale` | Đặt lại tỉ lệ | instance |  | Đặt lại tỉ lệ của group và component về 1, giữ vị trí và góc xoay. |  |
@@ -467,7 +480,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 1 | `edit_vertices` | Sửa đỉnh |  |  | Dời, xoay và co giãn đỉnh bằng gizmo có vùng ảnh hưởng mềm cho hình hữu cơ. Xóa đỉnh vẫn giữ nguyên hình. | có trong Công cụ |
 | 2 | `merge_vertices` | Gộp đỉnh |  |  | Gộp hai đỉnh được bấm thành một, tại đỉnh thứ hai hay tại trung điểm của chúng. |  |
 | 3 | `round_coordinates` | Làm tròn tọa độ | any |  | Làm tròn tọa độ đỉnh về bội số gần nhất của một bước như 1 mm, xem trước rồi nhấn Enter. |  |
-| 4 | `delete_vertex` | Xóa đỉnh |  |  | Xóa đỉnh được bấm, kể cả trong group, rồi nối các đỉnh kề để cạnh và mặt vẫn khép kín, hay xóa đỉnh cùng các cạnh nối vào đỉnh đó. |  |
+| 4 | `delete_vertex` | Xóa đỉnh |  |  | Xóa đỉnh được bấm, kể cả trong group, rồi nối các đỉnh kề để cạnh và mặt vẫn khép kín, hay xóa đỉnh cùng các cạnh nối vào đỉnh đó. | đã gộp vào Edit Vertices: chọn đỉnh rồi nhấn Delete (2.0.1) |
 | 5 | `offset` | Offset |  |  | Offset mặt và cạnh như công cụ Offset của SketchUp, có nhiều vòng, nối góc và gom mặt chạm nhau thành một cụm, hay offset ra hai phía thành cạnh hoặc dải trong group. Nhấn đúp vào mặt hoặc chuỗi cạnh để offset lại đúng khoảng vừa dùng. | có trong Công cụ |
 | 6 | `offset_single_edge` | Offset một cạnh |  |  | Offset cạnh được bấm ngang qua mặt chứa cạnh đó theo khoảng cách gõ vào, cắt gọn theo viền mặt. | có trong Công cụ |
 | 7 | `offset_loop` | Offset vòng |  |  | Offset bản sao của vòng cạnh dưới con trỏ dọc theo dải tứ giác, theo khoảng cách kéo hay gõ vào. | có trong Công cụ |
@@ -476,7 +489,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 10 | `chamfer_corner` | Vát góc |  |  | Vát góc giữa 2 cạnh, kể cả khi hai cạnh không chạm nhau, hay mọi góc của các mặt, ván hoặc chuỗi cạnh đã chọn cùng lúc, theo 2 khoảng cách hoặc 1 khoảng cách và 1 góc. | có trong Công cụ |
 | 11 | `extend_and_trim` | Kéo dài và xén |  |  | Kéo dài cạnh tới viền kế tiếp, hay xén cạnh giữa 2 giao điểm. Bấm lại đúng đầu cạnh đó để kéo dài tới viền sau. |  |
 | 12 | `connect_edges` | Nối cạnh |  |  | Nối các cạnh đã chọn hay đã bấm của lưới tứ giác bằng vòng cạnh mới chạy ngang qua các tứ giác, xem trước rồi nhấn Enter. |  |
-| 13 | `insert_loop` | Chèn vòng |  |  | Chèn vòng cạnh ngang qua lưới tứ giác tại cạnh dưới con trỏ, hay xóa một vòng. |  |
+| 13 | `insert_loop` | Chèn vòng |  |  | Chèn vòng cạnh ngang qua lưới tứ giác tại cạnh dưới con trỏ, hay xóa một vòng. | từ 2.0.1 giữ Ctrl nối riêng các cạnh đã chọn, có Pinch |
 | 14 | `purge_edges` | Dọn cạnh |  |  | Dọn cạnh rời và mọi cạnh giữa hai mặt đồng phẳng trong một bước, kể cả đường chéo của tứ giác phẳng. Áp cho vùng chọn, chưa chọn gì thì áp cho cả ngữ cảnh đang mở. |  |
 | 15 | `purge_stray` | Dọn cạnh rời |  |  | Dọn cạnh không giáp mặt nào. |  |
 | 16 | `purge_coplanar` | Dọn cạnh đồng phẳng |  |  | Dọn mọi cạnh nằm giữa hai mặt đồng phẳng, bất kể vật liệu. | có trong Công cụ |
@@ -490,8 +503,8 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 24 | `rebuild_curves` | Dựng lại đường cong | edge |  | Dựng lại đường cong và chuỗi cạnh thành các đoạn đều theo số đoạn hay chiều dài đoạn, xem trước rồi nhấn Enter. | có trong Công cụ |
 | 25 | `simplify_curves` | Rút gọn đường cong | edge |  | Rút gọn đường cong và chuỗi cạnh dày đỉnh theo góc hay dung sai, xem trước rồi nhấn Enter. | có trong Công cụ |
 | 26 | `smooth_curves` | Làm mượt đường cong | edge |  | Làm mượt từng chuỗi cạnh gãy khúc thành spline nằm trong đường gốc hay đi qua các đỉnh của đường gốc, xem trước rồi nhấn Enter. Độ mượt làm phẳng nét vẽ tay lổn nhổn mà vẫn giữ hai đầu và diện tích bao quanh. Bấm một đỉnh để neo đường cong đi qua đỉnh đó, giữ lại góc khi làm mượt mạnh. | có trong Công cụ |
-| 27 | `push_pull` | Đẩy kéo |  |  | Đẩy hay kéo mặt ở mọi cấp lồng, tự chọn cách theo thứ dưới con trỏ: mặt đơn đẩy như công cụ gốc và khoét thủng khi đẩy xuyên khối, mặt cong giữ liền các mặt, mặt cong rời làm dày thành solid, cạnh đùn thành dải. Nhấn đúp vào mặt hoặc nhấn Enter để đẩy lại đúng khoảng vừa dùng. | có trong Công cụ |
-| 28 | `vector_push_pull` | Đẩy kéo theo vectơ |  |  | Đẩy hay kéo mặt theo hướng đặt bằng hai cú bấm, vẫn giữ mặt liền với các mặt xung quanh. |  |
+| 27 | `push_pull` | Đẩy kéo |  |  | Đẩy hay kéo mặt ở mọi cấp lồng, tự chọn cách theo thứ dưới con trỏ: mặt đơn đẩy như công cụ gốc và khoét thủng khi đẩy xuyên khối, mặt cong giữ liền các mặt, mặt cong rời làm dày thành solid, cạnh đùn thành dải. Nhấn đúp vào mặt hoặc nhấn Enter để đẩy lại đúng khoảng vừa dùng. | có trong Công cụ; từ 2.0.4 giữ Alt bấm hai điểm đặt hướng, Shift bật New Object |
+| 28 | `vector_push_pull` | Đẩy kéo theo vectơ |  |  | Đẩy hay kéo mặt theo hướng đặt bằng hai cú bấm, vẫn giữ mặt liền với các mặt xung quanh. | từ 2.0.4 trang ghi Push Pull thay Vector; còn lệnh ni không: chưa xác minh |
 | 29 | `round_push_pull` | Đẩy kéo bo tròn |  |  | Đẩy hay kéo một mặt cong mà vẫn giữ các mặt liền nhau, lấp khe ở các cạnh sắc bằng dải bo tròn. Nhấn Enter để đẩy mặt dưới con trỏ đúng khoảng vừa dùng. |  |
 | 30 | `follow_push_pull` | Đẩy kéo bám cạnh |  |  | Đẩy hay kéo mặt, các góc mặt trượt dọc cạnh kề để phần vuốt côn và độ dốc chạy tiếp. Nhấn Enter để đẩy mặt dưới con trỏ đúng khoảng vừa dùng. |  |
 | 31 | `thicken` | Làm dày |  |  | Làm dày mặt, kể cả mặt cong, thành group solid kín dày đều, hay khoét rỗng solid đã chọn thành vỏ hở ở các mặt được bấm, xem trước rồi nhấn Enter. | có trong Công cụ |
@@ -521,7 +534,7 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 55 | `flatten` | Ép phẳng | any |  | Ép phẳng vùng chọn về giá trị X, Y hay Z của điểm được bấm hay số gõ vào, rồi dựng lại mặt. |  |
 | 56 | `reduce_model` | Giảm lưới model |  |  | Giảm lưới các vật đã chọn trong khung xem trước 3D, mỗi vật một mức giảm. | có trong Công cụ; đã đổi tên thành Optimize Model (1.8.6) |
 | 57 | `subdivide_mesh` | Chia nhỏ lưới | instance |  | Chia nhỏ lưới tứ giác của các group đã chọn thành mặt cong mịn có nếp gấp sắc, xem trước rồi nhấn Enter. Cấp vẫn sửa được trong Entity Info, đặt Làm mịn là Tắt để hiện lồng điều khiển rồi sửa. | có trong Công cụ |
-| 58 | `symmetry` | Đối xứng lưới | instance | tool | Giữ một nửa group hay component đã chọn rồi lật gương qua mặt phẳng X, Y hay Z, hàn đường nối. Kéo mặt phẳng hay gõ độ lệch để dời; trục, độ lệch, cắt và hàn vẫn sửa được trong Entity Info, đặt Đối xứng là Tắt để hiện nửa gốc rồi sửa. | có trong Công cụ |
+| 58 | `symmetry` | Đối xứng lưới | instance | tool | Giữ một nửa group hay component đã chọn rồi lật gương qua mặt phẳng X, Y hay Z, hàn đường nối. Kéo mặt phẳng hay gõ độ lệch để dời; trục, độ lệch, cắt và hàn vẫn sửa được trong Entity Info, đặt Đối xứng là Tắt để hiện nửa gốc rồi sửa. | có trong Công cụ; từ 1.9.6 giữ Alt thì đặt mặt phẳng bằng 3 điểm rồi chọn phía |
 | 59 | `check_solid` | Kiểm tra solid |  |  | Kiểm tra vì sao các group đã chọn không phải solid, đánh số từng lỗi trên khung nhìn theo màu của loại lỗi. Bấm một số để sửa lỗi đó, hay để phóng tới chỗ lỗi khi không tự sửa được. Nhấn Enter để sửa tất cả. |  |
 | 60 | `relax_mesh` | Làm đều lưới | any | tool | Làm đều lưới đã chọn bằng cách dàn đều khoảng cách giữa các đỉnh, giữ nguyên viền, xem trước rồi nhấn Enter. |  |
 | 61 | `smooth_mesh` | Làm mượt lưới | any | tool | Làm mượt chỗ gồ ghề, nhấp nhô của lưới đã chọn, giữ nguyên viền, xem trước rồi nhấn Enter. | có trong Công cụ |
@@ -754,8 +767,8 @@ Các mã cũ trong cột giữa có thể không còn chạy từ bản đó. Tr
 | 6 | `upload_settings` | Tải cài đặt lên |  |  | Lưu cài đặt, như tab tự tạo, bộ màu và tùy chọn công cụ, lên tài khoản của mã kích hoạt này để máy khác dùng cùng mã tải về. Chỉ giữ bản tải lên mới nhất, không gồm thư viện và mã kích hoạt. |  |
 | 7 | `reset_settings` | Đặt lại cài đặt |  |  | Đặt lại mọi cài đặt về mặc định sau khi hỏi, kể cả tab tự tạo, bộ màu và tùy chọn công cụ. Mã kích hoạt của máy này giữ nguyên. |  |
 | 8 | `preview_color` | Màu xem trước |  | theme | Đặt màu xem trước của công cụ trên khung nhìn. Bấm một chấm để đổi màu, hoặc mở danh sách để chọn bộ màu có sẵn. | có trong Công cụ |
-| 9 | `ribbon_accent` | Màu nhấn thanh công cụ |  | theme | Đặt màu của thanh công cụ: màu nhấn, nền và chữ. Bấm một chấm để đổi màu, hoặc mở danh sách để chọn bộ màu có sẵn. | có trong Công cụ |
-| 10 | `ribbon_icon` | Icon thanh công cụ |  | theme | Đặt màu icon trên thanh công cụ. Bấm một chấm để đổi màu, hoặc mở danh sách để chọn bộ màu có sẵn. | có trong Công cụ |
+| 9 | `ribbon_accent` | Màu nhấn thanh công cụ |  | theme | Đặt màu của thanh công cụ: màu nhấn, nền và chữ. Bấm một chấm để đổi màu, hoặc mở danh sách để chọn bộ màu có sẵn. | có trong Công cụ; đã gộp vào Accent Color (2.0.0) |
+| 10 | `ribbon_icon` | Icon thanh công cụ |  | theme | Đặt màu icon trên thanh công cụ. Bấm một chấm để đổi màu, hoặc mở danh sách để chọn bộ màu có sẵn. | có trong Công cụ; đã gộp vào Accent Color (2.0.0) |
 | 11 | `tiny_size` | Cỡ rất nhỏ |  | state | Hạ thanh công cụ xuống thấp nhất để khung nhìn model rộng nhất. Nút giữ nguyên chiều rộng, nút xếp chồng thấp hơn. |  |
 | 12 | `small_size` | Cỡ nhỏ |  | state | Hạ thấp thanh công cụ để khung nhìn model rộng hơn. Nút giữ nguyên chiều rộng, nút xếp chồng thấp hơn. |  |
 | 13 | `medium_size` | Cỡ vừa |  | state | Dùng chiều cao thanh công cụ chuẩn. |  |
