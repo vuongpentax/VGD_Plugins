@@ -322,6 +322,7 @@ check('bấm nút ở phần mềm khác thì vẫn một bong bóng: chương t
 check('và bong bóng ẩn', bool(wait(lambda: not shown(window), 10)))
 subprocess.run([line[0], 'max'], timeout=30)
 check('bấm nữa thì hiện', bool(wait(lambda: shown(window), 10)))
+check('SketchUp gọi dậy để hỏi (hien) mà bong bóng đang chạy thì không bị ẩn mất', subprocess.run([line[0], 'hien'], timeout=30).returncode == 0 and not wait(lambda: not shown(window), 1.5))
 # Ẩn, hiện liên tục: cửa sổ lúc nào cũng phải trả lời ngay
 slow = 0
 for _ in range(16):
