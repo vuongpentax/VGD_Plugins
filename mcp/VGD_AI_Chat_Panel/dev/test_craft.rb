@@ -17,7 +17,7 @@ unless WINDOWS
   require File.join(__dir__, 'win_process_linux.rb')
 end
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page apps craft].each { |name| require File.join(APP, "#{name}.rb") }
+%w[page craft craft_kits apps].each { |name| require File.join(APP, "#{name}.rb") }
 C = VGD::AiChat::Craft
 STORE = VGD::AiChat::Store
 
@@ -86,6 +86,52 @@ check 'việc ghi file phải có đường dẫn trong thư mục', go['doc_red
 check 'việc ghi file thì khai đúng file để xét phép', pdf.job('pdf_run', 'ten' => 'doc_reduce', 'tham_so' => '{"doc":1,"path":"nhe.pdf"}').writes == ["#{room}/nhe.pdf"]
 check 'bookmark dùng path làm vị trí thì được', !go['bookmark_delete', { 'doc' => 1, 'path' => [1] }]
 check 'việc chỉ xem thì không tính là sửa', !pdf.job('pdf_run', 'ten' => 'page_images', 'tham_so' => '{"doc":1,"page":1}').edit && pdf.job('pdf_run', 'ten' => 'page_delete', 'tham_so' => '{"doc":1,"pages":[1]}').edit
+
+# Tám app đi chung sáu công cụ craft_*
+kits = C::KITS.map(&:new)
+of = kits.map { |app| [app.id, app] }.to_h
+shared = C::Kit.shared(kits)
+size = JSON.generate(shared).size
+check 'bật thêm cả tám app thì chỉ thêm sáu công cụ gọn', shared.size == 6 && size < 4_500, size
+check 'tham số của sáu công cụ cũng khai đơn giản', shared.all? { |tool| tool['name'].start_with?('craft_') && plain?(tool['inputSchema']) }
+check 'app nào cũng có tên hiện cho người dùng và câu hỏi phép', kits.all? { |app| VGD::AiChat::Links::NAMES[app.id] == app.label && VGD::AiChat::Risk::LINKED[app.id].to_s.include?(app.label) && !app.about.empty? }
+
+go = ->(id, name, params = {}) { refused { of[id].job('craft_run', 'cac_lenh' => [{ 'lenh' => name, 'tham_so' => JSON.generate(params) }]) } }
+closed = { 'cadcraft' => %w[lisp appload script open saveas wblock plot publish setvar options refclose blocklibimport aliasedit recover], 'deckcraft' => %w[file.open file.saveAs file.export font.add commands.list window.next review.addToDictionary],
+           'filmcraft' => %w[file.open file.exportMedia file.exportFrame project.ingestSettings media.search media.makeOffline media.autoRelink transcript.downloadModel tts.create prefs.set script.create shortcuts.import mediaBrowser.list audio.voiceover.start graphics.template.install],
+           'lightcraft' => %w[photo.rename photo.trashFiles photo.deletePermanently photo.delete photo.moveToFolder photo.convertToDng photo.saveMetadataToFile library.import library.removeFolder library.emptyRecentlyDeleted app.export merge.hdr segment.model.download denoise.models.install map.setEsriKey],
+           'photocraft' => %w[actions.play plugin.run prefs.set file.close layer.exportAs layer.quickExportAsPng brush.presets.importAbr swatches.export edit.preferences.general],
+           'soundcraft' => %w[transport.record session.save setup.hardware app.quit track.load_preset mix.record_arm engine.vst3_plugins file.bounce_mix],
+           'vectorcraft' => %w[script.run plugin.install ui.runScript file.save document.export text.addFontFiles conceptVector.generate cut.export action.batch command.batch swatch.saveLibrary color.loadProfile clipboard.importCad help.website addon.document.exportAllOpen],
+           'wordcraft' => %w[developer.control tools.macros file.saveAs insert.object object.saveEmbedded mailings.recipients styles.setDefault review.readAloud] }
+check 'lệnh script, plugin, tải thêm, xoá file, đổi cài đặt, tự lưu của app thì từ chối', closed.all? { |id, names| names.all? { |name| go[id, name].to_s.include?('không dùng được ở đây') } }, closed.map { |id, names| [id, names.reject { |name| go[id, name].to_s.include?('không dùng được ở đây') }] }.reject { |_, names| names.empty? }
+open = { 'cadcraft' => %w[line pline text dimlinear layer.new hatch], 'deckcraft' => %w[slide.new insert.textBox shape.fill], 'filmcraft' => %w[file.newSequence timeline.place graphics.newText jobs.list], 'lightcraft' => %w[develop.set photo.rate crop.straighten],
+         'photocraft' => %w[layer.new.layer filter.blur.gaussianBlur type.create], 'soundcraft' => %w[edit.fades_create track.new clip.gain], 'vectorcraft' => %w[shape.rectangle text.create paint.setFill], 'wordcraft' => %w[text.insert para.heading1 table.style] }
+check 'lệnh thường thì chạy', open.all? { |id, names| names.none? { |name| go[id, name] } }, open.map { |id, names| [id, names.select { |name| go[id, name] }] }.reject { |_, names| names.empty? }
+
+FileUtils.touch(%w[a.png a.wav a.dxf].map { |name| File.join(room, name) })
+tricks = [['deckcraft', 'shape.action', { action: 'program', path: 'C:\\Windows\\x.exe' }], ['deckcraft', 'insert.hyperlink', { url: 'file:///C:/x' }], ['cadcraft', 'hatch', { patternFile: 'x.pat' }], ['cadcraft', 'linetype', { file: 'x.lin' }],
+          ['filmcraft', 'effects.setParam', { value: '\\\\may\\chung\\a.cube' }], ['filmcraft', 'project.select', { items: [{ path: 'abc' }] }], ['lightcraft', 'print.set', { layout: { identityPlate: { image: 'logo.png' } } }],
+          ['photocraft', 'edit.assignProfile', { profile: '../x.icc' }], ['photocraft', 'type.resolveMissingFonts', { download: true }], ['soundcraft', 'mix.insert', { plugin: 'vst3:abc' }], ['vectorcraft', 'paint.setFill', { swatch: '~/x' }],
+          ['wordcraft', 'insert.field', { instr: 'INCLUDETEXT "C:\\\\a.docx"' }], ['wordcraft', 'insert.picture', { path: "#{beside}/b.png" }], ['filmcraft', 'file.import', { paths: ['a.png', '../Hồ sơ khác/b.png'] }], ['filmcraft', 'lumetri.setLook', { path: '/x.cube' }]]
+check 'nhét đường dẫn lạ vào chỗ mô cũng từ chối', tricks.all? { |one| go[*one] }, tricks.reject { |one| go[*one] }
+fine = [['deckcraft', 'arrange.distribute', { dir: 'horizontal' }], ['deckcraft', 'insert.hyperlink', { url: 'https://vgd.vn', text: '1/2' }], ['deckcraft', 'shape.movePoint', { path: 0, index: 1, x: 1, y: 2 }], ['photocraft', 'layer.newFillLayer.solidColor', { path: 'work' }],
+        ['cadcraft', 'text', { at: [0, 0], text: '/A1 - tỉ lệ 1/50' }], ['wordcraft', 'insert.picture', { path: 'a.png' }], ['filmcraft', 'file.import', { paths: ['a.png', 'a.wav'] }], ['vectorcraft', 'text.createInPath', { path: 12, mode: 'onPath' }]]
+check 'tham số bình thường thì không bị bắt nhầm', fine.none? { |one| go[*one] }, fine.map { |one| go[*one] }.compact
+
+job = of['filmcraft'].job('craft_run', 'cac_lenh' => [{ 'lenh' => 'file.import', 'tham_so' => '{"paths":["a.png"]}' }, { 'lenh' => 'markers.exportCsv', 'tham_so' => '{"path":"moc.csv"}' }])
+check 'gộp lệnh: đường dẫn thành đường dẫn đủ, file ghi ra thì khai để xét phép', job.edit && job.writes == ["#{room}/moc.csv"] && job.args['steps'][0]['params'] == { 'paths' => ["#{room}/a.png"] } && job.args['steps'][1]['params'] == { 'path' => "#{room}/moc.csv" }, job
+saves = kits.flat_map { |app| app.saves.map { |kind| [app.id, kind, app.job('craft_save', 'duong_dan' => "ra#{kind}")] } }
+check 'lưu loại nào cũng khai đúng file sẽ ghi, và app nhận đúng tên đó', saves.all? { |_, kind, made| made.edit && made.writes == ["#{room}/ra#{kind}"] && JSON.generate(made.args).scan("#{room}/ra").size == 1 }, saves.reject { |_, kind, made| made.edit && made.writes == ["#{room}/ra#{kind}"] }
+check 'format khác đuôi thì từ chối, vì có app ghi ra tên khác', kits.all? { |app| refused { app.job('craft_save', 'duong_dan' => "ra#{app.saves[1]}", 'tham_so' => '{"format":"tga"}') } }
+check 'lưu ra ngoài, đuôi lạ, kèm đường dẫn trong tuỳ chọn thì từ chối', kits.all? { |app| ['../ra.png', 'ra.exe', 'ra'].all? { |name| refused { app.job('craft_save', 'duong_dan' => name) } } && refused { app.job('craft_save', 'duong_dan' => "ra#{app.saves[0]}", 'tham_so' => '{"dir":"C:/x"}') } }
+check 'mở file ngoài thư mục, sai loại thì từ chối', kits.all? { |app| refused { app.job('craft_open', 'duong_dan' => "#{beside}/b.csv") } && refused { app.job('craft_open', 'duong_dan' => 'a.csv') } }
+flags = kits.map { |app| [app.id, app.send(:options)] }.to_h
+check 'sáu app được dặn chỉ ở trong thư mục đã chọn, không app nào chạy vào cửa sổ đang mở', flags.count { |_, line| line.include?('--automation-read-root') && line.include?('--automation-write-root') } == 6 && (flags.keys - %w[filmcraft soundcraft]).all? { |id| flags[id].include?('--headless') } && flags['filmcraft'].include?('--data-dir'), flags
+found = of['deckcraft'].job('craft_commands', 'tim' => 'table').shape.call([{ 'id' => 'file.open', 'label' => 'table', 'params' => '{path}' }, { 'id' => 'slide.new', 'params' => 'table' }, { 'id' => 'insert.table', 'params' => '{rows, cols}' }])
+check 'tìm lệnh: không kể lệnh cấm, lệnh đúng tên xếp trước', found['lenh'].map { |one| one['id'] } == %w[insert.table slide.new], found
+links = VGD::AiChat::AppLinks.new
+check 'tên app sai hoặc app đang tắt thì không tìm ra công cụ', links.find('craft_open', 'app' => 'deckcraft').nil? && links.find('craft_open', {}).nil?
 
 first = C.keep_old(File.join(room, 'a.csv'))
 check 'cất bản cũ không đè lên nhau', C.keep_old(File.join(room, 'a.csv')) != first && File.read(first) == '1'

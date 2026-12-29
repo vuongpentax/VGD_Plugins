@@ -64,6 +64,7 @@
   /* App Craft gom vào một nút nhỏ cạnh ba ô phần mềm; số là đang bật mấy app */
   #programs > #craft-open { flex:0 0 auto; grid-template-columns:auto; justify-items:center; } #craft-open svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } #programs #craft-open span { grid-column:1; }
   #craft-folder { overflow-wrap:anywhere; }
+  #craft-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); column-gap:12px; }
   .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
   .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
   .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
@@ -917,14 +918,14 @@ function programTile(p, here) {
   return box;
 }
 
-// ---- app Craft (GridCraft, PdfCraft): có trên máy thì mới có nút, tắt sẵn, bật từng app
+// ---- app Craft: có trên máy thì mới có nút, tắt sẵn, bật từng app
 let craft = { list: [], folder: '' }, craftWatch = null;
 function showCraft(e) {
   craft = e;
   showCraftTile();
   const found = e.list.length > 0;
-  $('craft-about').textContent = found ? 'Cho bot làm bảng tính, PDF bằng app có sẵn trên máy. App chạy ngầm, bot chỉ dùng được file trong thư mục đã chọn. Lưu đè file có sẵn thì hỏi trước, trừ khi tin nhắn đã nói rõ.'
-    : 'Chưa thấy GridCraft hay PdfCraft trên máy này. Cài bằng ArtCraft Launcher rồi mở lại mục này.';
+  $('craft-about').textContent = found ? 'Bật app nào thì bot dùng được app đó, nhắn việc kèm tên file là làm. App chạy ngầm, bot chỉ dùng file trong thư mục đã chọn. Lưu đè file có sẵn thì hỏi trước, trừ khi tin nhắn đã nói rõ.'
+    : 'Chưa thấy app Craft nào trên máy này. Cài bằng ArtCraft Launcher rồi mở lại mục này.';
   $('craft-folder').hidden = $('craft-pick').hidden = !found;
   $('craft-folder').textContent = e.folder ? 'Thư mục: ' + e.folder : 'Chưa chọn thư mục.';
   $('craft-pick').textContent = e.folder ? 'Đổi thư mục' : 'Chọn thư mục';
@@ -936,14 +937,14 @@ function showCraft(e) {
       const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
       input.type = 'checkbox'; input.className = 'vgd-switch-input'; input.id = 'craft-' + one.id;
       input.onchange = () => sketchup.craft_on(one.id, input.checked);
-      text.append('Dùng ' + one.name, document.createElement('small'));
+      text.append(one.name, document.createElement('small'));
       label.append(input, text); list.appendChild(label);
     });
   }
   e.list.forEach(one => {
-    const input = $('craft-' + one.id), about = { grid: 'bảng tính', pdf: 'PDF' }[one.id];
+    const input = $('craft-' + one.id), about = one.about || '';
     input.checked = one.on;
-    input.nextElementSibling.lastElementChild.textContent = !one.on ? 'Đang tắt. Dùng để làm ' + about + '.' : one.problem ? `Chưa dùng được: ${one.problem}.` : 'Dùng được. Nhắn bot làm ' + about + ', kèm tên file.';
+    input.nextElementSibling.lastElementChild.textContent = one.on && one.problem ? `Chưa dùng được: ${one.problem}.` : about.charAt(0).toUpperCase() + about.slice(1);
   });
 }
 function showCraftTile() {

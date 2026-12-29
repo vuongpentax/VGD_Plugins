@@ -1,7 +1,7 @@
 # Graph Report - VGD_AI_Chat  (2026-12-29)
 
 ## Corpus Check
-- 126 files · ~238,125 words
+- 126 files · ~238,475 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 2, .dxf 2, .woff2 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1db2f21d`
+- Built from commit: `5ae177c3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -885,16 +885,16 @@ Nodes (3): VGD, VGD::AiChat, VGD::AiChat::Links::Job
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `_` connect `_` to `e`, `test_ghi_chu_ui.cjs`, `ie`, `b`, `b0`, `_r`, `Ve`, `Xg`, `.constructor`, `xe`, `rA`, `$o`, `m0`, `OA`, `Ei`, `le`, `pe`, `je`, `Me`, `ct`, `F`, `.get`, `j`, `Re`, `ge`, `noi_gia.rb`, `KA`, `.ensureBuffer`, `D0`, `.fixAndSetPosition`, `.[eA]`, `ug`, `.checkAndRepair`, `D`, `yI`, `Ep`, `.getTextContent`, `Jc`, `d2`, `ce`, `be`, `Q`, `w0`, `he`, `._create`, `X`, `Ki`, `$c`, `.render`, `h`, `ar`, `Jx`, `Yr`, `Kd`, `s5`, `_n`, `we`, `bridge.js`, `Fe`, `IA`, `.compose`, `T`, `Ep`, `Os`, `Gs`, `f9`, `sr`, `da`, `Ae`, `qr`, `g5`, `.create`, `wu`, `Dp`, `N0`, `v9`, `c3`, `oe`, `ne`, `S`, `wt`, `A0`, `.copy`, `mx`, `JI`, `ue`, `Au`, `is`, `cu`, `.setBorderStyle`, `_h`, `wm`, `Xi`, `.addNode`, `es`, `m`, `Bu`, `gd`, `d`, `Wc`, `Vt`, `bm`, `sg`, `sr`, `Bx`, `Xo`, `jm`, `Et`, `Fp`, `wp`, `Or`, `bp`, `ig`, `Z9`, `ng`, `Nt`, `B3`, `b9`, `yt`, `f`, `o5`?**
-  _High betweenness centrality (0.278) - this node is a cross-community bridge._
+  _High betweenness centrality (0.275) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `_` (e.g. with `H5()` and `il()`) actually correct?**
   _`_` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `VGD::AiChat::Tools` be split into smaller, more focused modules?**
   _Cohesion score 0.11290322580645161 - nodes in this community are weakly interconnected._
-- **Why does `Me` connect `Me` to `e`, `_`, `pe`, `.render`, `.compose`, `.beginAnnotation`, `oe`, `.consumePath`, `.restore`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+- **Why does `VGD::AiChat::Chat` connect `.add_callbacks` to `VGD::AiChat::Store`, `.start_turn`, `VGD::AiChat::Experience`, `.start_turn`, `VGD::AiChat::Skills`, `VGD::AiChat::Backup`, `AiChatEnginesTest`, `.add_callbacks`, `AiChatDockTest::Fake`, `VGD::AiChat::Shared`, `VGD::AiChat::SentFiles`, `VGD`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Should `VGD::AiChat::Editor` be split into smaller, more focused modules?**
   _Cohesion score 0.12561576354679804 - nodes in this community are weakly interconnected._
-- **Why does `_r` connect `_r` to `_`, `b`, `$o`, `le`, `Re`, `ge`, `.getTextContent`, `ce`, `be`, `.fixAndSetPosition`, `.translate`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `VGD::AiChat::Tools` connect `VGD::AiChat::Tools` to `.add_callbacks`, `VGD::AiChat::Checkup`, `VGD::AiChat::Experience`, `VGD::AiChat::Builder`, `VGD::AiChat::LayoutBook`, `VGD::AiChat::Rules`, `VGD::AiChat::Outside`, `VGD::AiChat::Desk`, `yI`, `VGD::AiChat::Changes`, `VGD::AiChat::Guides`, `.path`, `VGD`, `.layout_edit`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `VGD::AiChat::McpServer` be split into smaller, more focused modules?**
   _Cohesion score 0.058469945355191254 - nodes in this community are weakly interconnected._

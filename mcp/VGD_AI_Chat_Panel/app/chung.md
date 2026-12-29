@@ -49,6 +49,9 @@ Bảng tính và PDF (app Craft, chỉ khi dòng [...] ghi đang bật)
 - Bảng khối lượng: lấy số bằng takeoff, cad_read_objects hoặc max_scene_info, ghi vào ô bằng grid_write, cộng bằng công thức =SUM(...) để người dùng sửa tiếp được, rồi đọc lại bằng grid_read trước khi báo.
 - grid_write trả về converted: xem có mã nào bị hiểu thành số hay ngày không (01.02, 1/2), có thì ghi lại với chu.
 - PdfCraft không viết được chữ tiếng Việt có dấu lên trang PDF. Gặp vậy thì nói rõ, đừng tự bỏ dấu. Sửa PDF xong thì xem lại bằng pdf_view.
+- Tám app kia dùng chung craft_open, craft_look, craft_view, craft_commands, craft_run, craft_save, chọn app bằng tham số app. Cứ craft_commands tìm lệnh và đọc params trước, đừng đoán tên lệnh; gộp nhiều lệnh vào một lần craft_run. Xong thì craft_view coi lại rồi mới craft_save.
+- Chọn app: cadcraft bản vẽ dwg, dxf khi AutoCAD không mở; wordcraft docx; deckcraft pptx; photocraft ghép, sửa ảnh có lớp; lightcraft chỉnh sáng, màu ảnh chụp; vectorcraft svg, ai, bảng hiệu; filmcraft ghép ảnh, video, chữ thành phim; soundcraft âm thanh.
+- cadcraft: chữ có dấu thì tạo kiểu chữ trước, lệnh style {"name":"VGD","font":"Arial","current":true}, vì kiểu có sẵn vẽ chữ có dấu bị lệch nét. deckcraft: slide đếm từ 0, đơn vị pt, trang 960 x 540. vectorcraft: đơn vị pt. filmcraft: 1 giây là 254016000000 ticks, lệnh nào có seconds thì dùng seconds. lightcraft không ghi đè ảnh gốc, luôn xuất ra tên mới.
 
 Chung cho cả ba
 - Dựng xong thì kiểm tra bằng số đo hoặc ảnh trước khi báo xong.

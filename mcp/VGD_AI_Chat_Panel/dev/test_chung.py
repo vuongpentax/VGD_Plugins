@@ -2,7 +2,7 @@
 
 Linux:   python3 dev/test_chung.py <Test.exe của phần nối AutoCAD, dựng bằng mcs>
 Windows: python dev/test_chung.py [<thư mục đã cài> <số tiến trình của cửa sổ AutoCAD giả>]   (test_windows.py gọi). Không có hai số này thì chạy từ mã nguồn, bỏ phần AutoCAD
-VGD_TEST_CRAFT: có thì thử thêm với GridCraft, PdfCraft thật. Linux: thư mục chứa gridcraft-cli và pdfcraft-cli. Windows: ghi gì cũng được, hai app đã cài trên máy
+VGD_TEST_CRAFT: có thì thử thêm với mười app Craft thật. Linux: thư mục chứa <app>-cli của từng app. Windows: ghi gì cũng được, các app đã cài trên máy
 """
 import hashlib
 import json
@@ -15,6 +15,7 @@ import threading
 import time
 import unittest
 import urllib.request
+import wave
 
 import khung_gia as kg
 
@@ -33,8 +34,9 @@ if CAD and not INSTALLED:
     os.environ['VGD_TEST_CAD'] = 'mono "%s" python3 "%s" khung' % (os.path.abspath(GIVEN[0]), kg.repo / 'mcp/VGD_AutoCAD_MCP')
     open(os.path.join(DATA, 'VGD_AutoCAD_MCP', 'VGD_AutoCAD_MCP.exe'), 'w').close()
 CRAFT = os.environ.get('VGD_TEST_CRAFT')
+KITS = ('cadcraft', 'deckcraft', 'filmcraft', 'lightcraft', 'photocraft', 'soundcraft', 'vectorcraft', 'wordcraft')
 if CRAFT and not kg.WINDOWS:
-    for name in ('GridCraft', 'PdfCraft'):
+    for name in ('GridCraft', 'PdfCraft', 'CADCraft', 'DeckCraft', 'FilmCraft', 'LightCraft', 'PhotoCraft', 'SoundCraft', 'VectorCraft', 'WordCraft'):
         home = os.path.join(DATA, 'Programs', 'ArtCraft', name)
         os.makedirs(home)
         os.symlink(os.path.join(CRAFT, name.lower() + '-cli'), os.path.join(home, name.lower() + '-cli.exe'))
@@ -488,11 +490,12 @@ class Shared(unittest.TestCase):
         outside = room.parent / ('ngoai_%d.csv' % os.getpid())
         outside.write_text('bi mat,1', encoding='utf-8')
         folder = str(room).replace('\\', '/')
+        two = lambda: k.last('craft')['list'][:2]
         try:
             self.mode('acceptEdits')
             k.call('craft')
             k.wait(lambda: k.last('craft') and k.last('craft')['list'])
-            self.assertEqual([(a['id'], a['on']) for a in k.last('craft')['list']], [('grid', False), ('pdf', False)])
+            self.assertEqual([(a['id'], a['on']) for a in k.last('craft')['list']], [(name, False) for name in ('grid', 'pdf', *KITS)])
             said, _ = k.turn('GOI DANH_SACH')
             self.assertNotIn('grid_', said[0])
             self.assertIn('nhưng đang tắt: GridCraft, PdfCraft', kg.heard(DATA)[-1]['text'])
@@ -502,7 +505,7 @@ class Shared(unittest.TestCase):
             k.wait(lambda: 'chọn thư mục con' in str(k.last('craft')['list'][0]['problem']) or 'thư mục của' in str(k.last('craft')['list'][0]['problem']))
             self.setting(thu_muc_craft=folder, noi={})
             k.call('craft_on', 'grid', True)
-            k.wait(lambda: [a['on'] and not a['problem'] for a in k.last('craft')['list']] == [True, False])
+            k.wait(lambda: [a['on'] and not a['problem'] for a in two()] == [True, False])
             said, asked = k.turn('\n'.join([
                 'lập bảng', 'GOI DANH_SACH', goi('grid_open'),
                 goi('grid_write', vung='A1', hang=[['Phòng', 'Dài', 'Rộng', 'Diện tích'], ['Khách', '5200', '3800', '=B2*C2/1000000'], ['Ngủ', '4000', '3500', '=B3*C3/1000000']]),
@@ -512,6 +515,7 @@ class Shared(unittest.TestCase):
                 goi('grid_write', vung='A5', hang=[['thêm']]), goi('grid_save')]))
             self.assertIn('grid_write', said[0])
             self.assertNotIn('pdf_open', said[0])
+            self.assertNotIn('craft_open', said[0])
             text = '\n'.join(said)
             self.assertIn('19.76', text)
             self.assertIn('"01.02"', text)
@@ -558,7 +562,7 @@ class Shared(unittest.TestCase):
             for name in ('a.png', 'b.png'):
                 Image.new('RGB', (300, 200), 'white').save(room / name)
             k.call('craft_on', 'pdf', True)
-            k.wait(lambda: all(a['on'] and not a['problem'] for a in k.last('craft')['list']))
+            k.wait(lambda: all(a['on'] and not a['problem'] for a in two()))
             said, asked = k.turn('\n'.join([
                 'làm pdf', goi('pdf_combine', cac_file=['a.png', 'b.png'], ra='Hồ sơ/Gộp.pdf'), goi('pdf_open', duong_dan='Hồ sơ/Gộp.pdf'), goi('pdf_tools', tim='rotate'), goi('pdf_tools', ten='page_rotate'),
                 goi('pdf_run', ten='page_rotate', tham_so='{"doc": 1, "pages": [1], "degrees": 90}'), goi('pdf_view', doc=1, trang=1), goi('pdf_save', doc=1, duong_dan='Hồ sơ/Xoay.pdf'),
@@ -587,6 +591,92 @@ class Shared(unittest.TestCase):
             k.wait(lambda: not any(a['on'] for a in k.last('craft')['list']))
         finally:
             self.setting(noi={}, thu_muc_craft='')
+            kg.shutil.rmtree(room, ignore_errors=True)
+            outside.unlink()
+
+    @unittest.skipUnless(CRAFT, 'chưa có app Craft thật')
+    def test_12f_kits(self):
+        """Tám app Craft còn lại, đều là app thật: mở, sửa, xem, lưu, rào thư mục, lưu đè phải hỏi."""
+        k = self.khung
+        room = kg.here.parent / 'outputs' / ('Hồ sơ Craft %d' % os.getpid())
+        room.mkdir(parents=True)
+        outside = room.parent / ('ngoai_%d.png' % os.getpid())
+        from PIL import Image
+        Image.new('RGB', (320, 200), '#336699').save(outside)
+        Image.new('RGB', (320, 200), '#336699').save(room / 'ảnh gốc.png')
+        with wave.open(str(room / 'tiếng.wav'), 'wb') as sound:
+            sound.setnchannels(1), sound.setsampwidth(2), sound.setframerate(48000)
+            sound.writeframes(b'\x00\x10\x00\xf0' * 24000)
+
+        def run(app, *steps):
+            return goi('craft_run', app=app, cac_lenh=[{'lenh': name, 'tham_so': json.dumps(given)} for name, given in steps])
+
+        def work(app, *lines, answer=None):
+            said, asked = k.turn('\n'.join([app, *lines]), answer)
+            for line in said:
+                self.assertNotIn('Traceback', line)
+            return '\n'.join(said), asked
+
+        try:
+            self.mode('acceptEdits')
+            self.setting(thu_muc_craft=str(room).replace('\\', '/'), noi={name: True for name in KITS})
+            k.call('craft')
+            k.wait(lambda: sum(a['on'] and not a['problem'] for a in k.last('craft')['list']) == 8)
+            text, _ = work('kể', 'GOI DANH_SACH')
+            self.assertEqual(text.count('craft_'), 6, text)
+            self.assertIn('WordCraft (công cụ craft_*, app wordcraft)', kg.heard(DATA)[-1]['text'])
+            save = lambda app, *names: [goi('craft_save', app=app, duong_dan=name) for name in names]
+            jobs = {
+                'cadcraft': ([goi('craft_open', app='cadcraft'), run('cadcraft', ('layer.new', {'name': 'Tường', 'current': True}), ('style', {'name': 'VGD', 'font': 'Arial', 'current': True}), ('pline', {'points': [[0, 0], [4000, 0], [4000, 3000]], 'closed': True}),
+                                                                   ('text', {'at': [500, 500], 'text': 'Phòng ngủ Đẹp', 'height': 200})), goi('craft_look', app='cadcraft'), goi('craft_view', app='cadcraft')], ['bản vẽ.dwg', 'bản vẽ.dxf', 'bản vẽ.pdf'], ['Tường']),
+                'deckcraft': ([goi('craft_open', app='deckcraft'), run('deckcraft', ('slide.new', {'title': 'Phòng khách'}), ('insert.picture', {'path': 'ảnh gốc.png'})), goi('craft_look', app='deckcraft', so=1), goi('craft_view', app='deckcraft', so='1')], ['trình bày.pptx', 'trình bày.pdf'], ['Phòng khách']),
+                'wordcraft': ([goi('craft_open', app='wordcraft'), run('wordcraft', ('text.insert', {'text': 'Hồ sơ thiết kế Đẹp'}), ('para.heading1', {})), run('wordcraft', ('insert_table', {'values': [['Tên', 'Số'], ['Cửa', '2']], 'header': True})),
+                               goi('craft_look', app='wordcraft'), goi('craft_view', app='wordcraft', so='1')], ['hồ sơ.docx', 'hồ sơ.pdf'], ['Hồ sơ thiết kế Đẹp', 'Cửa']),
+                'vectorcraft': ([goi('craft_open', app='vectorcraft', tham_so='{"width": 400, "height": 200}'), run('vectorcraft', ('shape.rectangle', {'x': 20, 'y': 20, 'width': 300, 'height': 80}), ('text.create', {'x': 40, 'y': 70, 'text': 'Bảng hiệu', 'size': 28})),
+                                 goi('craft_look', app='vectorcraft', chi_tiet=True), goi('craft_view', app='vectorcraft')], ['bảng hiệu.svg', 'bảng hiệu.pdf', 'bảng hiệu.png'], ['Bảng hiệu']),
+                'photocraft': ([goi('craft_open', app='photocraft', tham_so='{"width": 400, "height": 300}'), run('photocraft', ('doc_place', {'path': 'ảnh gốc.png'})), run('photocraft', ('type.create', {'x': 40, 'y': 150, 'text': 'Ảnh Đẹp', 'size': 40})),
+                                goi('craft_look', app='photocraft'), goi('craft_view', app='photocraft')], ['ghép.psd', 'ghép.jpg'], ['Ảnh Đẹp']),
+                'lightcraft': ([goi('craft_open', app='lightcraft', duong_dan='ảnh gốc.png'), run('lightcraft', ('develop.set', {'control': 'light.exposure', 'value': 0.8})), goi('craft_look', app='lightcraft'), goi('craft_view', app='lightcraft')], ['sáng.jpg', 'sáng.tif'], ['0.8']),
+                'soundcraft': ([goi('craft_open', app='soundcraft', duong_dan='tiếng.wav'), run('soundcraft', ('track.new', {'kind': 'audio', 'name': 'Nhạc'})), goi('craft_look', app='soundcraft', chi_tiet=True)], ['âm.scraft', 'âm.flac'], ['Nhạc']),
+                'filmcraft': ([goi('craft_open', app='filmcraft'), run('filmcraft', ('file.newSequence', {'name': 'Phim', 'width': 320, 'height': 200, 'fps': 25}), ('file.import', {'paths': ['ảnh gốc.png', 'tiếng.wav']})),
+                               run('filmcraft', ('graphics.newText', {'text': 'Phim Đẹp', 'seconds': 1, 'size': 40})), goi('craft_look', app='filmcraft', chi_tiet=True), goi('craft_view', app='filmcraft', so='0.5')], ['phim.fcproj', 'phim.mp4'], ['Phim Đẹp']),
+            }
+            self.assertEqual(sorted(jobs), sorted(KITS))
+            for app, (lines, files, words) in jobs.items():
+                with self.subTest(app):
+                    text, asked = work(app, *lines, *save(app, *files))
+                    self.assertEqual(asked, [], text)
+                    self.assertEqual([name for name in files if not (room / name).is_file() or (room / name).stat().st_size < 100], [], text)
+                    for word in words:
+                        self.assertIn(word, text)
+                    # File có từ lượt trước: lưu đè phải hỏi, không cho thì y nguyên, cho thì cất bản cũ
+                    first = room / files[1 if app in ('filmcraft', 'soundcraft', 'lightcraft') else 0]
+                    first.write_bytes(first.read_bytes() + b' ')
+                    old = first.read_bytes()
+                    text, asked = work(app, *save(app, first.name), answer=False)
+                    self.assertEqual([(q['title'], q['place']['file']) for q in asked], [('Cho phép lưu đè lên file đang có?', first.name)], text)
+                    self.assertEqual(first.read_bytes(), old)
+                    text, asked = work(app, *save(app, first.name), answer=True)
+                    self.assertEqual(len(asked), 1, text)
+                    self.assertNotEqual(first.read_bytes(), old, text)
+                    self.assertIn('Bản cũ cất ở', text)
+                    # Ra ngoài thư mục, lệnh cấm, app đang tắt
+                    before = sorted(p.name for p in room.rglob('*'))
+                    text, asked = work(app, goi('craft_open', app=app, duong_dan=str(outside)), goi('craft_save', app=app, duong_dan='../' + files[0]), goi('craft_save', app=app, duong_dan='x.exe'), run(app, ('script.run', {'path': 'a'})), goi('craft_open', app='grid'))
+                    self.assertEqual((asked, text.count('nằm ngoài'), text.count('không dùng được ở đây'), text.count('Tham số app chưa đúng')), ([], 2, 1, 1), text)
+                    self.assertEqual(sorted(p.name for p in room.rglob('*')), before)
+            self.assertIn('App Craft: đang làm', ''.join(e['text'] for e in k.every('message') if e['role'] == 'steps'))
+            text, _ = work('lùi', goi('craft_commands', app='deckcraft', tim='table insert'), goi('craft_commands', app='vectorcraft'))
+            self.assertIn('insert.table', text)
+            self.assertIn('"nhom"', text)
+            self.mode('plan')
+            text, asked = work('xem', goi('craft_look', app='wordcraft'), run('wordcraft', ('text.insert', {'text': 'x'})), answer=True)
+            self.assertIn('Đang ở cấp Plan: chỉ xem WordCraft', text)
+            self.assertEqual(asked, [])
+        finally:
+            self.mode('acceptEdits')
+            self.setting(noi={}, thu_muc_craft='')
+            k.call('craft')
             kg.shutil.rmtree(room, ignore_errors=True)
             outside.unlink()
 

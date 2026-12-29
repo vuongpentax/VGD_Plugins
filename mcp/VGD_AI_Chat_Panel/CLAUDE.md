@@ -21,11 +21,12 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Đoạn chat theo file nằm trong `app/panel.rb` (`chats_in_files`, `about?`, `offer`): đoạn mới nhớ file trong `cac_tep`; đoạn của khung chat trong SketchUp ở các bản trước nằm ở `Store.chat_file(<đường dẫn .skp>)` kèm `old`, mở và ghi ngay tại tệp đó. Chat mới hay xoá một đoạn không được làm mất đoạn khác trong cùng tệp.
 - `app/rooms.rb`: nhiều đoạn chat cùng làm. Mỗi đoạn là một `Panel` đủ bộ (đường nối, công cụ, `Gate`, hoàn tác, bản riêng của các lớp hãng, thư mục tệp của lượt); trang chỉ nói với một đoạn, là `Page#dialog`. `Rooms#claim` giữ cửa sổ phần mềm cho một đoạn tới hết lượt. Thêm trạng thái dùng chung giữa các đoạn thì để ở `Rooms`, đừng để ở biến của lớp.
 - `app/craft.rb`: GridCraft, PdfCraft của ArtCraft. `Craft` giữ hàng rào thư mục (cài đặt `thu_muc_craft`), `Grid` và `Pdf` là bộ công cụ cho model. Tìm app ở chỗ cài mặc định và khoá registry `App Paths`; bật tắt nằm trong cài đặt `noi` (`grid`, `pdf`).
+- `app/craft_kits.rb`: tám app Craft kia, lớp `Kit` với sáu công cụ `craft_*` dùng chung (AppLinks ghép một lần cho mọi app đang bật). Mỗi app một lớp nhỏ: nhóm lệnh cho chạy (`GROUPS` trừ `CLOSED`), lệnh đọc file (`LOADS`), ghi file (`MAKES`, `FOLDERS`), cờ mở app.
 - `installer/CAI_DAT.BAT`, `dev/package.py`: gói cài. Ruby và WebView2 tải lúc đóng gói, kiểm SHA-256, không commit.
 
 ## Kiểm thử
 
-- Linux: `ruby dev/test_tools.rb`; `ruby dev/test_craft.rb` (hàng rào và danh sách lệnh của app Craft, không cần app); `python3 dev/test_chung.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con. Đặt `VGD_TEST_CRAFT` là thư mục có `gridcraft-cli`, `pdfcraft-cli` bản Linux thì `test_chung.py` chạy thêm với app thật; trên Windows `test_windows.py` tải, kiểm SHA-256 rồi cài hai app.
+- Linux: `ruby dev/test_tools.rb`; `ruby dev/test_craft.rb` (hàng rào và danh sách lệnh của app Craft, không cần app); `python3 dev/test_chung.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con. Đặt `VGD_TEST_CRAFT` là thư mục có `<app>-cli` của mười app bản Linux thì `test_chung.py` chạy thêm với app thật; trên Windows `test_windows.py` tải, kiểm SHA-256 rồi cài cả mười app.
 - Windows: `dev/test_windows.py` đóng gói, cài rồi chạy tất cả với bản đã cài, kể cả cửa sổ thật với chuột và bàn phím (`test_cua_so.py`), chỉ trên GitHub Actions (`vgd-ai-chat-panel-tests.yml`).
 - `dev/claude_gia.py` là Claude Code giả: gọi công cụ theo lời dặn viết trong tin nhắn. `dev/sketchup_gia.rb` là SketchUp giả với `desk.rb` thật. Đạt không có nghĩa là chạy được trên phần mềm thật.
 
@@ -34,7 +35,8 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Không chép mã chat ra đây. Cần khác thì thêm hàm chừa sẵn vào `chat.rb`, rồi thay trong `panel.rb`.
 - Người dùng bấm trong bong bóng mới là cho phép. Vé (`_meta.ve_vgd`) chỉ dùng một lần, đúng y việc đã xin. Câu hỏi nào cũng phải ghi phần mềm và file.
 - Có hơn một cửa sổ mà chưa chọn rõ thì từ chối, không đoán. Cửa sổ đã chọn đóng rồi thì không tự nhảy qua cửa sổ khác trong cùng lượt.
-- App Craft không tự rào: chúng ghi đè không hỏi và GridCraft đọc được mọi file. Không đưa thẳng công cụ hay lệnh của app cho model, không tin cờ giới hạn thư mục của app; lệnh mới phải thêm vào danh sách cho phép trong `craft.rb` và khai rõ file nó đọc, ghi. Danh sách công cụ hai app gộp lại dưới 13.000 ký tự.
+- App Craft không tự rào: chúng ghi đè không hỏi và GridCraft đọc được mọi file. Không đưa thẳng công cụ hay lệnh của app cho model, không tin cờ giới hạn thư mục của app; lệnh mới phải thêm vào danh sách cho phép trong `craft.rb` và khai rõ file nó đọc, ghi. Danh sách công cụ hai app gộp lại dưới 13.000 ký tự, sáu công cụ `craft_*` dưới 4.500.
+- Tám app trong `craft_kits.rb`: `Kit#fenced` chặn đường dẫn ở mọi tham số không khai trong `LOADS`, `MAKES`, `FOLDERS`. App lên bản mới thì coi lại lệnh nào nhận file (`list_commands` của app) trước khi mở thêm nhóm. FilmCraft tự thêm đuôi vào tên file khi `format` không khớp đuôi, nên `format` luôn đi theo đuôi.
 - Khoá trong `noi_khung/` chỉ dùng cho bong bóng; model không được đọc (`gate.rb`, `guard.rb`).
 - Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD (lý do ở `README.md`).
 - Khoảng nới `Bubble::PAD` (14) phải khớp `--pad` trong `ui/index.html`; mọi thứ trang vẽ quanh nút tròn và khung, kể cả bóng đổ và lúc đang chuyển động, phải nằm gọn trong đó, không thì lộ mép cắt. `Bubble::SHRINK` phải dài hơn chuyển động thu của trang.

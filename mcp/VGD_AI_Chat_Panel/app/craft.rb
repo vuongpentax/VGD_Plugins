@@ -136,6 +136,11 @@ module VGD
 
         def keep(_list); end
 
+        # Đuôi file được ghi ra
+        def saves
+          WRITABLE
+        end
+
         def found?
           !program.empty?
         end
@@ -231,7 +236,7 @@ module VGD
         def knows?(flag)
           stamp = [program, File.size(program), File.mtime(program).to_i]
           @known = { stamp: stamp, flags: nil } unless @known && @known[:stamp] == stamp
-          @known[:flags] ||= seen(%w[--headless --automation-read-root])
+          @known[:flags] ||= seen(%w[--headless --automation-read-root --config-dir --data-dir])
           @known[:flags].include?(flag)
         end
 
@@ -320,6 +325,7 @@ module VGD
         FILE_WORD = /path|file|folder|base64|url/i.freeze
 
         def id; 'grid'; end
+        def about; 'bảng tính'; end
         def label; 'GridCraft'; end
 
         def job(name, args)
@@ -416,6 +422,7 @@ module VGD
         KNOWN = (LOOKS + EDITS + LOADS.keys + MAKES.keys + FOLDERS.keys).freeze
 
         def id; 'pdf'; end
+        def about; 'PDF'; end
         def label; 'PdfCraft'; end
 
         def job(name, args)

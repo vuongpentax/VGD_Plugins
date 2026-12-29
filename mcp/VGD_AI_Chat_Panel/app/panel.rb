@@ -680,6 +680,7 @@ module VGD
         name = tool.split(/__|\./).last.to_s
         return LOOKING[name] if LOOKING.key?(name)
         return "#{Links::NAMES[$1]}: đang làm" if name =~ /\A(grid|pdf)_/
+        return 'App Craft: đang làm' if name.start_with?('craft_')
 
         id = name[LINKED_TOOL, 1] || (name.start_with?('su_') || @links.of('su').find(name) ? 'su' : nil)
         return super unless id && !PanelTools::OWN.include?(name)

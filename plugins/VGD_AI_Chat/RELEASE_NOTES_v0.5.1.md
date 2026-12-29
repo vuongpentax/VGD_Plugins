@@ -2,6 +2,13 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Thêm tám app Craft (beta.39):
+
+- Nút Craft có thêm CADCraft, DeckCraft, FilmCraft, LightCraft, PhotoCraft, SoundCraft, VectorCraft, WordCraft bên cạnh GridCraft, PdfCraft. Máy có app nào thì hiện app đó, tắt sẵn, bật từng app.
+- Bot mở, tạo, sửa, xem hình rồi lưu ra file của từng app: dwg, dxf, pptx, docx, svg, ai, psd, ảnh, phim mp4, âm thanh. Chữ tiếng Việt có dấu ra đúng; CADCraft thì phải dùng kiểu chữ Arial, bot được dặn sẵn.
+- Vẫn một thư mục chung: bot chỉ đọc, ghi trong thư mục đã chọn, lưu đè thì hỏi và chép bản cũ lại. Script, plugin, tải thêm, xoá hay đổi tên file, đổi cài đặt của app thì không cho.
+- Bật cả tám app cũng chỉ thêm sáu công cụ cho bot, nên tin nhắn không nặng thêm theo số app.
+
 Bỏ khung chat riêng trong SketchUp (beta.38):
 
 - Chỉ còn một bong bóng chung. Nút trên thanh công cụ và menu VGD AI Chat mở, ẩn nó; mục "Khung chat riêng trong SketchUp" đã bỏ. Máy chưa cài bong bóng thì nút nhắc chạy CAI_DAT.BAT.

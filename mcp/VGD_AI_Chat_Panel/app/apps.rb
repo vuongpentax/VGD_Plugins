@@ -172,7 +172,7 @@ module VGD
       ASK_CAD = 2
 
       def initialize
-        @craft = [Craft::Grid.new, Craft::Pdf.new]
+        @craft = [Craft::Grid.new, Craft::Pdf.new] + Craft::KITS.map(&:new)
         super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft)
         @asked_at = Time.at(0)
       end
@@ -188,7 +188,7 @@ module VGD
 
       # App có trên máy, để hiện công tắc. Không có app nào thì trang nói cách cài
       def craft_value
-        { 'folder' => Craft.folder, 'list' => @craft.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'on' => craft_on?(app), 'problem' => app.problem } } }
+        { 'folder' => Craft.folder, 'list' => @craft.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } } }
       end
 
       # Đổi thư mục thì đóng app, vì nó đang mở với thư mục cũ
@@ -213,6 +213,17 @@ module VGD
       def begin_turn(session)
         @all.each(&:begin_turn)
         super
+        # Tám app đi chung một bộ công cụ, chọn bằng tham số app
+        kits = @ready.grep(Craft::Kit)
+        @offered += Craft::Kit.shared(kits) if kits.any?
+        @offered
+      end
+
+      def find(name, args = {})
+        return super(name) unless name.start_with?('craft_')
+
+        link = crafts.grep(Craft::Kit).find { |app| app.id == args['app'].to_s.downcase }
+        link && [link, link.tools.find { |tool| tool['name'] == name }]
       end
 
       def windows

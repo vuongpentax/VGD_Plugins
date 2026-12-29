@@ -2,6 +2,7 @@
 
 Chỉ dùng trên máy test (GitHub Actions), vì có cài vào thư mục người dùng: python mcp/VGD_AI_Chat_Panel/dev/test_windows.py
 """
+import concurrent.futures
 import hashlib
 import os
 from pathlib import Path
@@ -23,20 +24,30 @@ csc = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe
 # Bản beta.29 đã gửi, để thử quay lại
 OLD = 'f461e3db00fdf8e18173fcf8e014304c11c8c42c'
 # App Craft thật, đúng bản người dùng đang có. Chỉ cài trên máy test, không kèm vào gói
-CRAFT = {'gridcraft': ('0.20.0', '1c257edf62fad88e4bf0a737e22a635230b9181cb4452725c0aeb69c4e7e388d'), 'pdfcraft': ('0.23.2', '3cef8bbf778e67c9f923d23ab8d63ca394c1fc2314bdb51a83d9248154b62512')}
+CRAFT = {'gridcraft': ('0.20.0', '1c257edf62fad88e4bf0a737e22a635230b9181cb4452725c0aeb69c4e7e388d'), 'pdfcraft': ('0.23.2', '3cef8bbf778e67c9f923d23ab8d63ca394c1fc2314bdb51a83d9248154b62512'),
+         'cadcraft': ('0.22.1', '6ceb264dd7d4161b9a0771c3a7e3fc20be126f97b14da967dccde00d6ea04746'), 'deckcraft': ('0.21.0', '3e8de91966d3a4bb2ba2088be6564ba12df9c2d2278bd374ab38ff8851971e54'),
+         'filmcraft': ('0.21.1', 'a20b6717396d9cac5393b099df5d7d8067358a57dfed77cbbc69edc7eff36f67'), 'lightcraft': ('0.24.0', 'cd9ac4be1f4e5592d82caa10f980ea9be9436b5e3aeaecdaa53e53c68a079afb'),
+         'photocraft': ('0.25.0', '6f893ff4bafd72846dca072de77ca591c735fa98b4657253c86a5a323b708ca9'), 'soundcraft': ('0.21.0', 'fa874765eec18bdb23ae71312e465bc4216fe7391daab25445352769f3a0dddb'),
+         'vectorcraft': ('0.27.0', 'f95ae3787170aeffcdf2ecd8a204b68719fb14cb7e20461ac8eb8b988f6c2bc2'), 'wordcraft': ('0.22.0', 'c7bf247575257a006fc60ebdff803d18cdd74523a27685bc49160660453a9723')}
 bad = []
 
 
 def install_craft(place):
-    """GridCraft vào chỗ mặc định, PdfCraft vào thư mục tự chọn, để thử cả hai cách tìm."""
-    for name, (version, wanted) in CRAFT.items():
-        file = place / f'{name}.msi'
+    """PdfCraft vào thư mục tự chọn, các app kia vào chỗ mặc định, để thử cả hai cách tìm."""
+    def fetch(name):
+        version = CRAFT[name][0]
         with urllib.request.urlopen(f'https://github.com/storytold/{name}/releases/download/v{version}/{name}-{version}-windows-x64.msi', timeout=120) as answer:
-            file.write_bytes(answer.read())
+            (place / f'{name}.msi').write_bytes(answer.read())
+
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        list(pool.map(fetch, CRAFT))
+    for name, (_, wanted) in CRAFT.items():
+        file = place / f'{name}.msi'
         assert hashlib.sha256(file.read_bytes()).hexdigest() == wanted, name
         line = f'msiexec /i "{file}" /qn /norestart INSTALLDESKTOPSHORTCUT=0' + (f' INSTALLFOLDER="{Path(os.environ["SystemDrive"]) / "/Phần mềm" / "PdfCraft"}"' if name == 'pdfcraft' else '')
         done = subprocess.run(line, timeout=300)
         check(f'cài {name} thật', done.returncode in (0, 3010), done.returncode)
+        file.unlink()
 
 
 def check(name, ok, detail=''):
@@ -176,7 +187,7 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
     install_craft(place)
     os.environ['VGD_TEST_CRAFT'] = 'co'
     window = acad()
-    run('bong bóng với cả ba phần mềm', here / 'test_chung.py', installed, window.pid)
+    run('bong bóng với cả ba phần mềm', here / 'test_chung.py', installed, window.pid, seconds=700)
     window.kill()
     # Hai bản SketchUp giả ở đúng chỗ của bản thật: tên cửa sổ là đường dẫn của nó
     (place / 'su.cs').write_text('class P { [System.STAThread] static void Main() { string me = System.Reflection.Assembly.GetExecutingAssembly().Location; System.Windows.Forms.Application.Run(new System.Windows.Forms.Form { Text = me, Width = 700, Height = 400, Icon = System.Drawing.SystemIcons.Shield }); } }')

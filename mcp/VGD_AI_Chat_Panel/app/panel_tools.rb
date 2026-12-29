@@ -30,11 +30,13 @@ module VGD
         return done.call(open_app(args['phan_mem'].to_s)) if name == 'open_app'
         return super if OWN.include?(name) || name == 'approve'
 
+        return done.call(text('Tham số app chưa đúng, hoặc app Craft đó đang tắt. Xem dòng [...] trong tin nhắn; cần bật thì nhờ người dùng bấm nút Craft.', true)) if name.start_with?('craft_')
+
         done.call(text("Không có công cụ #{name}. Phần mềm có công cụ đó chưa mở.", true))
       end
 
       def run_tool(name, args, &done)
-        link, tool = @links.find(name) unless OWN.include?(name)
+        link, tool = @links.find(name, args) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
         return claimed(link.id, link.label, done) { |reply| in_craft(link, name, args, &reply) } if link.is_a?(Craft::App)
 
@@ -138,7 +140,7 @@ module VGD
             file = path.call(JSON.parse(result['content'].to_a.map { |part| part['text'] }.compact.first.to_s)).to_s
             raise Craft::No, 'Chưa làm gì. File này chưa lưu lần nào, cần đặt tên (duong_dan).' if file.empty?
 
-            job.writes = [Craft.writing(file)]
+            job.writes = [Craft.writing(file, link.saves)]
             craft_allowed(link, job, &reply)
           end
         end
