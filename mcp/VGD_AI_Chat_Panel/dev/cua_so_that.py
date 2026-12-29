@@ -63,6 +63,22 @@ def inside(window, wanted):
     return None
 
 
+def answers(window, most=5000):
+    """Cửa sổ trả lời sau bao nhiêu giây, chờ tối đa most phần nghìn giây."""
+    start = time.time()
+    user32.SendMessageTimeoutW(P(window), 0, 0, 0, 0, most, None)
+    return time.time() - start
+
+
+def stacks(pid):
+    """In các luồng của chương trình đang đứng, nếu máy có trình gỡ lỗi của Windows SDK."""
+    tool = r'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+    if not os.path.exists(tool):
+        return print('không có cdb', flush=True)
+    said = subprocess.run([tool, '-p', str(pid), '-pv', '-c', '.symopt+0x40;~*k 40;q'], stdout=subprocess.PIPE, timeout=120).stdout.decode('utf-8', 'replace')
+    print(said[-15000:], flush=True)
+
+
 def texts(window):
     """Chữ của các cửa sổ con."""
     found = []

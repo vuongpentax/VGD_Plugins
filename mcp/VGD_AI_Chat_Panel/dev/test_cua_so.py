@@ -171,7 +171,7 @@ kg.picture('chung_xem_anh')
 cs.keys(0x1B)
 check('đóng thì khung về cỡ cũ', bool(wait(lambda: rect(window) == at, 10)), (at, rect(window)))
 cs.send(window, 'giống hình ni', up=UP)
-sent = lambda: [name for _, _, names in os.walk(os.path.join(DATA, 'VGD_AI_Chat', 'da_gui')) for name in names]
+sent = lambda: [os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(DATA, 'VGD_AI_Chat', 'da_gui')) for name in names]
 check('gửi rồi thì ảnh được giữ lại để xem', bool(wait(lambda: any(name.endswith('.png') for name in sent()), 20)), sent())
 wait(lambda: False, 2)
 kg.picture('chung_da_gui_anh')
@@ -199,7 +199,7 @@ kg.picture('chung_chup_vung_xong')
 before = set(sent())
 cs.send(window, 'xem hình vừa chụp', up=UP)
 new = wait(lambda: [name for name in sent() if name not in before and name.endswith('.png')], 20) or []
-sizes = [Image.open(os.path.join(folder, name)).size for folder, _, names in os.walk(os.path.join(DATA, 'VGD_AI_Chat', 'da_gui')) for name in names if name in new]
+sizes = [Image.open(name).size for name in new]
 check('ảnh gửi đi đúng vùng đã kéo', (320, 200) in sizes, sizes)
 wait(lambda: False, 2)
 cover = snip()
@@ -316,6 +316,18 @@ check('bấm nút ở phần mềm khác thì vẫn một bong bóng: chương t
 check('và bong bóng ẩn', bool(wait(lambda: not shown(window), 10)))
 subprocess.run([line[0], 'max'], timeout=30)
 check('bấm nữa thì hiện', bool(wait(lambda: shown(window), 10)))
+# Ẩn, hiện liên tục: cửa sổ lúc nào cũng phải trả lời ngay
+slow = 0
+for _ in range(40):
+    subprocess.run([line[0], 'max'], timeout=30)
+    slow = max(slow, cs.answers(window))
+    if slow > 3:
+        cs.stacks(frame.pid)
+        break
+if not shown(window):
+    subprocess.run([line[0], 'max'], timeout=30)
+check('ẩn, hiện 40 lần liền, cửa sổ không đứng', slow < 3 and bool(wait(lambda: shown(window), 10)), slow)
+wait(lambda: False, 0.5)
 cs.user32.PostMessageW(cs.P(window), 0x112, 0xF060, 0)
 check('bấm X thì ẩn, phần chat chạy tiếp', bool(wait(lambda: not shown(window), 10)) and frame.poll() is None, (shown(window), frame.poll()))
 subprocess.run(line, timeout=30)
