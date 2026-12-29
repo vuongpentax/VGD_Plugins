@@ -213,7 +213,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         print('BỎ QUA: máy không có Claude Code')
     picture('bang_da_noi')
     press(panel, 'Tạo gói cho app Claude')
-    pack = wait(lambda: next(iter((home / 'app_claude').glob('*.mcpb')), None), 15)
+    # Tệp hiện ra trước khi ghi xong: đọc được mới tính là có, rồi mới đóng chương trình
+    pack = wait(lambda: next((file for file in (home / 'app_claude').glob('*.mcpb') if zipfile.is_zipfile(file)), None), 15)
     check('có gói mcpb', bool(pack))
     started.kill()
 

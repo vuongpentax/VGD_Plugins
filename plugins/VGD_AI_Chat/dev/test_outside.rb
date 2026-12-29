@@ -790,7 +790,8 @@ module AiChatOutsideTest
       Thread.new { output.each_line { |line| lines << JSON.parse(line) } }
       say = ->(message) { input.puts(JSON.generate({ 'jsonrpc' => '2.0' }.merge(message))) }
       hear = lambda do
-        Timeout.timeout(15) do
+        # Máy Windows trên GitHub có lúc mở Node lần đầu mất hơn nửa phút
+        Timeout.timeout(90) do
           tick && sleep(0.005) while lines.empty?
           lines.pop
         end
