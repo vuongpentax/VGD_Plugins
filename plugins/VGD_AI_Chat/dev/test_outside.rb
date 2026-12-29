@@ -21,16 +21,23 @@ end
 
 module VGD
   module AiChat
-    # Hai hàm của main.rb mà outside.rb dùng
-    class << self
-      attr_accessor :current_chat
+    # Bong bóng chung là nơi hỏi người dùng (desk.rb). Ở đây chỉ đếm nó được gọi mấy lần; đường thật thì test_desk.rb, test_chung.py thử
+    class Desk
+      class << self
+        attr_accessor :called, :missing
 
-      def chat
-        self.current_chat ||= Chat.new.tap do |chat|
-          setup = chat.instance_variable_get(:@setup)
-          setup.define_singleton_method(:check) {}
-          setup.define_singleton_method(:state) { 'ready' }
+        def installed?
+          !missing
         end
+
+        def need_bubble
+          self.called = called.to_i + 1
+        end
+      end
+      attr_accessor :busy
+
+      def working?
+        busy == true
       end
     end
   end
@@ -145,16 +152,12 @@ module AiChatOutsideTest
       [result['content'][0]['text'].to_s, result['isError'], result['content']]
     end
 
-    def dialog
-      C.current_chat && C.current_chat.instance_variable_get(:@dialog)
-    end
-
     def shown
-      dialog.events.select { |e| e['type'] == 'outside' }.last
+      outside.value
     end
 
     def press(allowed, free = false)
-      dialog.callbacks['outside_answer'].call(nil, shown['asks'].last['id'], allowed, free)
+      outside.answer(shown['asks'].last['id'], allowed, free)
     end
 
     def names
@@ -166,7 +169,6 @@ module AiChatOutsideTest
         m.listener = lambda do |what|
           C::Pins.refresh
           outside.model_changed(what, m)
-          C.current_chat&.model_changed(what, m)
         end
       end
     end
@@ -213,7 +215,7 @@ module AiChatOutsideTest
       check 'chưa bật thì chưa có khoá', outside.key.empty?
       outside.turn_on
       check 'bật thì nghe trong máy, khoá đủ dài', outside.where == 'here' && settings['key'] =~ /\A\h{64}\z/ && C::Outside::PORTS.cover?(settings['port'])
-      check 'bật mà chưa ai mở khung chat thì khung chat không bị mở ra', C.current_chat.nil?
+      check 'bật thôi thì không gọi bong bóng ra', C::Desk.called.nil?
     end
 
     def strangers
@@ -267,7 +269,7 @@ module AiChatOutsideTest
       check 'mặc định là hỏi trước mỗi lần sửa', outside.level == 'default'
       check 'chỉ đọc thì không hỏi', tool('run_ruby', 'code' => 'Sketchup.active_model.path')[0].include?('tu.skp')
       sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'A') }))
-      check 'muốn sửa: khung chat tự mở và hỏi, chưa sửa gì', dialog&.visible? && shown['asks'].size == 1 && names.empty?
+      check 'muốn sửa: gọi bong bóng ra hỏi, chưa sửa gì', C::Desk.called == 1 && shown['asks'].size == 1 && outside.questions == 1 && names.empty?
       card = shown['asks'][0]
       check 'câu hỏi nói rõ việc, model nào, xem được lệnh', card['kinds'] == ['vẽ hoặc sửa model'] && card['model'] == 'tu.skp' && card['detail'].include?("add_item('A')")
       check 'trong lúc chờ thì giữ đường truyền', sent.head('Content-Type') == 'text/event-stream'
@@ -385,29 +387,28 @@ module AiChatOutsideTest
 
     # Khung chat và bên ngoài cùng muốn làm
     def panel_busy
-      program = File.join(ENV['LOCALAPPDATA'], 'claude.exe')
-      File.write(program, '')
-      C::Store.save_setting('claude', program)
       tool('model_info')
-      start = { 'type' => 'system', 'subtype' => 'init', 'session_id' => 'p1' }
-      C::WinProcess.scripts = [[start] + [:wait] * 60 + [{ 'type' => 'result', 'is_error' => false }]]
-      dialog.callbacks['send'].call(nil, 'vẽ tủ', [])
-      check 'khung chat đang làm', C.current_chat.working?
+      C::Desk.current.busy = true
       sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'Chờ') }))
-      check 'khung chat đang làm thì bên ngoài chờ, không chen vào', C.current_chat.working? && !names.include?('Chờ') && !sent.done?
-      token = C.current_chat.instance_variable_get(:@server).token
-      check 'khoá của khung chat và khoá bên ngoài khác nhau, không dùng lẫn được', token != settings['key'] && finish(ask('tools/list', {}, key: token)).status == 401
-      dialog.callbacks['stop'].call(nil)
+      check 'khung chat đang làm thì bên ngoài chờ, không chen vào', !names.include?('Chờ') && !sent.done?
+      C::Desk.current.busy = false
       finish(sent)
       check 'khung chat xong thì bên ngoài làm tiếp', names.include?('Chờ')
 
-      C::WinProcess.scripts = [[start] + [:wait] * 60 + [{ 'type' => 'result', 'is_error' => false }]]
-      dialog.callbacks['send'].call(nil, 'vẽ tủ', [])
+      C::Desk.current.busy = true
       sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'Lâu') }))
       outside.instance_variable_get(:@calls).each { |c| c.until = Time.now - 1 }
       said, bad, = read(finish(sent))
       check 'chờ lâu quá thì trả lời là chưa làm', bad && said.include?('Khung chat') && !names.include?('Lâu')
-      dialog.callbacks['stop'].call(nil)
+      C::Desk.current.busy = false
+      C::Desk.missing = true
+      level('default')
+      tool('model_info')
+      check 'máy không có bong bóng để hỏi thì không làm', tool('run_ruby', 'code' => format(ADD, 'Không ai hỏi'))[1] && !names.include?('Không ai hỏi') && shown['asks'].empty?
+      C::Desk.missing = false
+      program = File.join(ENV['LOCALAPPDATA'], 'claude.exe')
+      File.write(program, '')
+      C::Store.save_setting('claude', program)
     end
 
     # Ghi file thì mức nào cũng hỏi từng lần, kể cả file chính bên ngoài vừa tạo
@@ -447,7 +448,7 @@ module AiChatOutsideTest
       sent.socket.close
       tick(3)
       check 'bên ngoài ngắt giữa chừng thì câu hỏi biến mất', shown['asks'].empty?
-      dialog.callbacks['outside_answer'].call(nil, late, true, false)
+      outside.answer(late, true, false)
       check 'bấm muộn cũng không làm', names == before
 
       sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'Huỷ') }, id: 77))
@@ -466,16 +467,9 @@ module AiChatOutsideTest
         sent = wait(start_tool('run_ruby', { 'code' => format(ADD, 'Hỏi') }))
         outside.busy_reason.to_s.include?('chờ')
       end
-      dialog.callbacks['new_chat'].call(nil)
-      check 'mở đoạn chat khác thì câu hỏi còn đó, đóng khung rồi mở lại cũng còn', begin
-        dialog.close
-        C.chat.show
-        dialog.callbacks['ready'].call(nil)
-        shown['asks'].size == 1
-      end
       press(false)
       finish(sent)
-      check 'đoạn chat không ghi gì về việc bên ngoài', C.current_chat.instance_variable_get(:@tab).data['log'].none? { |m| m['text'].include?('Hỏi') }
+      check 'bấm rồi thì câu hỏi mất', shown['asks'].empty? && names == before
     end
 
     def undoing
@@ -487,17 +481,13 @@ module AiChatOutsideTest
       tool('run_ruby', 'code' => format(ADD, 'A'))
       tool('run_ruby', 'code' => "Sketchup.active_model.entities.add_item('B'); Sketchup.active_model.entities.add_item('C')")
       check 'sửa xong thì có nút, có bản sao lưu .skp', outside.value['undo'] && m.copies.size == 1
-      dialog.callbacks['outside_undo'].call(nil)
+      outside.undo
       tick(3)
       check 'một nút lùi hết phần bên ngoài làm, không lố', names == ['Có sẵn'] && !outside.value['undo'] && outside.said.include?('Đã hoàn tác'), names
       tool('run_ruby', 'code' => format(ADD, 'A'))
       m.add('Tay')
-      UI.asked = []
-      UI.answer = 0
-      outside.undo
-      check 'có việc khác xen vào thì hỏi trước', UI.asked.size == 1 && names == ['Có sẵn', 'A', 'Tay']
-      UI.answer = IDOK
-      outside.undo
+      check 'có việc khác xen vào thì chưa lùi, nói có mấy việc để hỏi trước', outside.undo == 1 && names == ['Có sẵn', 'A', 'Tay']
+      outside.undo(true)
       tick(3)
       check 'đồng ý thì lùi', names == ['Có sẵn']
       # "Đạt khi" của việc tự hoàn tác, cho Claude bên ngoài
@@ -512,7 +502,6 @@ module AiChatOutsideTest
       check 'người dùng sửa sau đó thì từ chối, không mất gì', bad && said.include?('người dùng') && names == ['Có sẵn', 'X', 'Tay sau'], said
       m.undo
       m.undo
-      check 'nút hoàn tác của khung chat không nhận việc của bên ngoài là của mình', !C.current_chat.instance_variable_get(:@tab).undo.ready?
     end
 
     def tabs
@@ -554,7 +543,7 @@ module AiChatOutsideTest
       look.call
       check 'cửa sổ kia còn mở thì không tự giành lại', outside.where == 'elsewhere'
       taken = TCPServer.new('127.0.0.1', settings['port'])
-      dialog.callbacks['outside_take'].call(nil)
+      outside.take
       check 'bấm nối cửa sổ này mà bên kia chưa nhả thì chờ', outside.where == 'port' && settings['pid'] == Process.pid
       taken.close
       look.call
@@ -703,11 +692,7 @@ module AiChatOutsideTest
 
     def new_key
       old = settings['key']
-      UI.answer = 0
-      dialog.callbacks['outside_key'].call(nil)
-      check 'đổi khoá phải hỏi lại, không đồng ý thì giữ', settings['key'] == old
-      UI.answer = IDOK
-      dialog.callbacks['outside_key'].call(nil)
+      outside.new_key
       check 'khoá mới dùng được, khoá cũ hết dùng ngay', settings['key'] != old && [finish(ask('ping')).status, finish(ask('ping', {}, key: old)).status] == [200, 401]
       outside.shutdown
       busy = TCPServer.new('127.0.0.1', settings['port'])
@@ -730,7 +715,7 @@ module AiChatOutsideTest
       C::WinProcess.commands.clear
       C::WinProcess.code = 0
       check 'chưa bấm thì không đụng vào Claude Code', C::WinProcess.commands.empty?
-      dialog.callbacks['outside_code'].call(nil, true)
+      outside.add_to_code
       check 'đang chạy thì khoá nút', shown['busy']
       tick(6)
       first, second = C::WinProcess.commands
@@ -739,17 +724,17 @@ module AiChatOutsideTest
       check 'lệnh nối có đủ dấu nháy đi cặp, JSON đọc lại được, chờ đủ lâu cho người dùng bấm', second.count('"').even? && JSON.parse(second[/"(\{.*\})"/, 1].gsub('\\"', '"'))['timeout'] > C::Outside::WAIT * 1000
       check 'cmd của Windows đọc lệnh nối đúng từng chữ', through_cmd(outside.code_command.delete_prefix('claude ')) if Gem.win_platform?
       check 'xong thì báo', !shown['busy'] && shown['said'].start_with?('Đã nối với Claude Code')
-      dialog.callbacks['outside_code'].call(nil, true)
+      outside.add_to_code
       outside.turn_off
       check 'tắt giữa lúc đang nối thì nút không bị khoá mãi', !shown['busy']
       outside.turn_on
       C::WinProcess.code = 1
-      dialog.callbacks['outside_code'].call(nil, false)
+      outside.remove_from_code
       tick(4)
       check 'gỡ mà không có thì nói thật', shown['said'].include?('không có mục này')
       program = C::Store.settings['claude']
       C::Store.save_setting('claude', "#{program}.khong-co")
-      dialog.callbacks['outside_code'].call(nil, true) unless C::Engines::Claude.new.program
+      outside.add_to_code unless C::Engines::Claude.new.program
       check 'chưa cài Claude Code thì nói rõ', C::Engines::Claude.new.program || shown['said'].include?('chưa có Claude Code')
       C::Store.save_setting('claude', program)
     end
@@ -766,7 +751,7 @@ module AiChatOutsideTest
 
     # Tệp zip đọc được bằng chính bộ đọc của plugin, và cầu nối chạy thật bằng Node
     def package
-      dialog.callbacks['outside_app'].call(nil)
+      outside.make_package
       file = Dir[File.join(C::Store.root, 'app_claude', '*.mcpb')].first
       parts = C::Mcpb.files(outside.tools, outside.instructions)
       check 'tạo gói cài, mở đúng thư mục', file && UI.opened.last == "file:///#{File.dirname(file)}"
@@ -826,7 +811,7 @@ module AiChatOutsideTest
       check 'cầu nối: SketchUp đóng vẫn đưa danh sách kèm gói', hear.call['result']['tools'].size == outside.tools.size
       outside.turn_off
       say.call('id' => 10, 'method' => 'tools/call', 'params' => { 'name' => 'model_info', 'arguments' => {} })
-      check 'cầu nối: đang tắt thì chỉ chỗ bật', hear.call['result']['content'][0]['text'].include?('mục Kết nối')
+      check 'cầu nối: đang tắt thì chỉ chỗ bật', hear.call['result']['content'][0]['text'].include?('mục Claude bên ngoài')
       say.call('id' => 11, 'method' => 'server/discover')
       check 'cầu nối: câu hỏi của giao thức mới thì báo không có, để app tự lùi về bắt tay', hear.call['error']['code'] == -32_601
       input.close
@@ -838,9 +823,7 @@ module AiChatOutsideTest
       key = settings['key']
       files = Dir.glob(File.join(C::Store.root, '**', '*')).select { |f| File.file?(f) && File.binread(f).include?(key) }
       check 'khoá chỉ nằm trong tệp cài đặt', files.map { |f| File.basename(f) } == ['settings.json'], files
-      check 'khung chat không nhận khoá', dialog.events.none? { |e| JSON.generate(e).include?(key) }
-      dialog.callbacks['outside_copy'].call(nil)
-      check 'chỉ khi bấm Chép lệnh', dialog.events.last['type'] == 'copy' && dialog.events.last['text'].include?(key)
+      check 'trang không nhận khoá, trừ lệnh người dùng tự bấm chép', !JSON.generate(shown).include?(key) && outside.code_command.include?(key)
       check 'nhật ký chỉ ghi giờ và loại việc', outside.value['recent'].all? { |at, what, good| at =~ /\A\d\d:\d\d\z/ && what.size < 40 && [true, false].include?(good) } && outside.value['recent'].any?
     end
 

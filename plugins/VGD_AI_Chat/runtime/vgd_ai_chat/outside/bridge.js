@@ -13,8 +13,8 @@ const settings = path.join(folders.find(folder => fs.existsSync(folder)) || fold
 const session = crypto.randomBytes(12).toString('hex');
 const running = new Map();
 
-const OFF = 'SketchUp chưa cho kết nối. Nhờ người dùng mở SketchUp, vào khung VGD AI Chat, mục Kết nối, bật "Cho Claude bên ngoài kết nối".';
-const CLOSED = 'Không nối được với SketchUp. Nhờ người dùng mở SketchUp, xem mục Kết nối trong khung VGD AI Chat đang bật và ghi là đã nối, rồi gọi lại.';
+const OFF = 'SketchUp chưa cho kết nối. Nhờ người dùng mở SketchUp, bấm nút ba gạch trong bong bóng VGD AI Chat, mục Claude bên ngoài, bật "Cho Claude bên ngoài kết nối".';
+const CLOSED = 'Không nối được với SketchUp. Nhờ người dùng mở SketchUp, xem mục Claude bên ngoài trong bong bóng VGD AI Chat đang bật và ghi là đã nối, rồi gọi lại.';
 
 function connection() {
   try {

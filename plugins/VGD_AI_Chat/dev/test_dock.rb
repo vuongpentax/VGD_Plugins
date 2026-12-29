@@ -309,9 +309,6 @@ module AiChatDockTest
 
   def self.bubbles
     setup('side' => nil)
-    C.const_set(:Desk, Class.new { def self.installed?; true; end })
-    check 'máy có bong bóng chung thì khung trong SketchUp áp mép phải, đã chọn thì theo người dùng', C::Dock.new('Khung', on_change: -> {}, on_fail: -> {}).side == 'right'
-    C.send(:remove_const, :Desk)
     check 'chưa chọn gì: là bong bóng ở góc dưới phải vùng vẽ, khung đang bung', @dock.side == 'bubble' && round == [1220, 780, 1276, 836] && Fake.shapes[0][4] == 28 && Fake.shapes.size == 2, [Fake.shapes, panel]
     check 'khung nằm trên bong bóng, hở 10 điểm, không lộ thanh tiêu đề và viền', big == [876, 150, 1276, 770] && panel == [876, 150, 1276, 836], [big, panel]
     moves = Fake.moves

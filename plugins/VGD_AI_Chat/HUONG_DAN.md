@@ -1,11 +1,11 @@
 # VGD AI Chat: cài và dùng
 
-Chat với Claude, Gemini hoặc ChatGPT ngay trong SketchUp. Dùng cho Windows, SketchUp 2022 trở lên (mới thử trên SketchUp 2027).
+Chat với Claude, Gemini hoặc ChatGPT trong một bong bóng nổi, bot làm trong SketchUp, 3ds Max, AutoCAD đang mở. Dùng cho Windows, SketchUp 2022 trở lên (mới thử trên SketchUp 2027). Phần riêng của bong bóng xem thêm `HUONG_DAN` trong gói cài.
 
 ## Cài một lần trên mỗi máy
 
-1. **Cài plugin.** Trong SketchUp: Extensions > Extension Manager > Install Extension, chọn file `VGD_AI_Chat_v<phiên bản>.rbz`.
-2. **Mở khung chat.** Bấm icon khung chat trên thanh công cụ, hoặc Extensions > VGD > VGD AI Chat. Bấm lần nữa để đóng.
+1. **Cài.** Giải nén gói zip, đóng SketchUp, 3ds Max, AutoCAD, bấm đúp `CAI_DAT.BAT`. Một lần cài cho cả ba.
+2. **Mở khung chat.** Bấm icon VGD AI Chat ngoài màn hình Windows, trên thanh công cụ của SketchUp, hoặc Extensions > VGD > VGD AI Chat. Bấm lần nữa để ẩn.
 3. **Bấm nút Cài đặt.** Plugin tải và cài Claude Code từ trang chính thức claude.ai. Chờ vài phút, cứ để SketchUp mở.
 4. **Bấm nút Đăng nhập.** Trình duyệt mở trang của Claude. Đăng nhập **tài khoản Claude của chính mình**, bấm đồng ý (Authorize), rồi quay lại SketchUp. Không dùng chung tài khoản.
 
@@ -38,30 +38,20 @@ Phần này mới thử bằng công cụ giả lập, chưa thử với tài kh
 2. Bấm dòng thư mục dưới tên file ở đầu khung để chọn thư mục dự án, nơi bot được đọc và sửa file theo cấp độ quyền đang chọn. Nếu không chọn, plugin dùng thư mục của file `.skp`, file chưa lưu thì dùng Documents.
 3. Bấm tên model ở góc dưới bên phải để đổi, áp dụng từ tin nhắn sau. Mỗi model ghi rõ phiên bản và mã thật; bấm **Cập nhật danh sách model** khi hãng vừa ra bản mới. Haiku nhanh và nhẹ hạn mức, Sonnet cân bằng, Opus cho việc khó. Model nào dùng được tuỳ gói Claude của từng người.
 4. Lúc bot làm, nút gửi đổi thành nút vuông để dừng. Nút bút ở góc phải trên mở **chat mới**, đoạn đang có được cất lại.
-5. Mỗi file `.skp` nhớ riêng đoạn chat của nó, lưu sang tên khác thì đoạn chat đi theo. File chưa lưu lần nào thì đóng là mất.
-6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat cũ của file này (giữ 10 đoạn gần nhất), Quy tắc, Kinh nghiệm, Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
+5. Mở file nào thì bong bóng mời mở đoạn chat từng làm với file đó. Nhắn lúc model chưa lưu, lưu xong thì đoạn chat nhận file mới; lưu sang tên khác cũng vậy.
+6. Nút ba gạch ở góc trái trên mở ngăn bên trái: đoạn chat của file đang dùng nằm trên đầu, đoạn khác ở dưới, Quy tắc, Kinh nghiệm, Kỹ năng, nút sáng tối. Bấm vào đoạn cũ để mở lại. Xoá thì bấm hai lần.
 7. Dòng nhỏ dưới câu trả lời ghi model, thời gian, token của lượt đó, có nút chép. **Claude** báo đúng model đã trả lời. **ChatGPT**, **Gemini** không báo lại nên ghi "Đã chọn"; máy chủ ChatGPT tự đổi model khác thì khung chat ghi model mới.
 8. Dòng "Đã làm mấy bước" bấm vào thì xem bot đã làm những gì.
 
 ## Bong bóng nổi
 
-Mở khung chat là có một nút tròn nổi ở góc vùng vẽ, khung chat bung ra cạnh nó.
+Một nút tròn nổi trên mọi cửa sổ, khung chat bung ra cạnh nó.
 
 1. **Thu lại, bung ra:** bấm nút tròn. Thu lại thì bot vẫn làm tiếp, chữ đang gõ còn nguyên.
 2. **Dời chỗ:** nắm nút tròn kéo đi. Khung chat tự bung về phía còn chỗ trống. Lần sau mở vẫn nhớ.
 3. **Nhìn nút tròn để biết:** vòng quay là bot đang làm, nhấp nháy có lời nhắn là đang chờ anh/chị cho phép, chấm xanh là đã xong.
-4. **Đóng hẳn:** bấm nút VGD AIC trên toolbar lúc khung đang bung.
-
-## Khung chat ở mép cửa sổ
-
-Bấm nút ba gạch, mục **Chỗ đặt khung**, chọn **Mép phải**: khung áp sát mép phải vùng vẽ, cao bằng vùng vẽ và đi theo cửa sổ SketchUp.
-
-1. **Thu gọn:** bấm nút mũi tên có gạch đứng ở góc phải trên. Khung còn một dải mỏng, bot vẫn làm tiếp. Bấm vào dải là mở ra, chữ đang gõ còn nguyên.
-2. **Nhìn dải mỏng để biết:** có đồng hồ là bot đang làm, sáng lên là đang chờ anh/chị cho phép, chấm tròn là đã xong.
-3. **Đổi bề rộng:** kéo mép trong của khung. Lần sau mở vẫn nhớ.
-4. **Đổi chỗ:** bấm nút ba gạch, mục **Chỗ đặt khung**, chọn Bong bóng, Mép trái, Mép phải hoặc Tự do. Nắm thanh tiêu đề kéo khung sang mép kia hay ra giữa cũng được.
-
-Khung nằm đè lên vùng vẽ, không phải tray thật của SketchUp, nên cần nhìn hết bản vẽ thì thu gọn lại.
+4. **To nhỏ:** kéo mép hoặc góc khung chat, hoặc bấm nút thu nhỏ, phóng to trên đầu khung.
+5. **Đổi kiểu:** nút ba gạch, mục **Chỗ đặt khung**, chọn Bong bóng, Mép trái, Mép phải (áp mép màn hình) hoặc Tự do (như cửa sổ thường).
 
 ## Gửi tệp cho bot
 
@@ -89,12 +79,11 @@ Cả ba hãng đọc được như nhau, vì khung chat tự đọc tệp rồi 
 
 ## Mở nhiều file, nhiều tab
 
-1. SketchUp 2027: mỗi tab có đoạn chat riêng. Đổi tab thì khung chat đổi theo, chữ đang gõ dở ở lại tab cũ. Tên file ở đầu khung cho biết đang ở tab nào.
-2. Bot chỉ vẽ vào tab anh/chị đã gửi tin. Đang làm mà qua tab khác thì bot chờ, khung chat ghi rõ chờ tab nào; quay lại là bot làm tiếp.
-3. Mỗi lúc bot chỉ làm ở một tab. Muốn nhắn ở tab khác thì chờ xong, hoặc bấm **Dừng**.
-4. Đóng tab bot đang làm thì bot dừng, có ghi lại trong đoạn chat của file đó.
-5. Nhờ bot mở file khác thì file hiện ở tab mới; qua tab đó rồi nhắn tiếp.
-6. Mở nhiều cửa sổ SketchUp (bản 2022 tới 2026): mỗi cửa sổ một khung chat riêng, làm cùng lúc được. Đừng mở cùng một file ở hai cửa sổ, vì lưu sau sẽ đè lưu trước.
+1. Bot vẽ vào file đang mở trong SketchUp. Tên file nằm ở ô SketchUp trên đầu khung.
+2. Giữa chừng mà qua file khác hay tab khác thì bot phải xem lại model đó trước, không vẽ nhầm. Đang làm thì nên để yên tab đó.
+3. Mở nhiều cửa sổ SketchUp thì nhắn rõ tên file. Chưa rõ thì bot hỏi lại.
+4. Muốn nhờ hai việc cùng lúc thì bấm **Chat mới**, tối đa 4 đoạn cùng làm. Hai đoạn cần cùng một cửa sổ thì đoạn sau chờ.
+5. Đừng mở cùng một file ở hai cửa sổ, vì lưu sau sẽ đè lưu trước.
 
 ## Nhắn bằng giọng nói
 
@@ -140,7 +129,7 @@ Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
 
 Ghim ghi chú vào đúng món cần sửa rồi để bot làm. Model nào cũng dùng được.
 
-1. Bấm nút comment (hình khung lời thoại) ở góc phải trên, bấm vào món trên model, gõ chữ rồi Enter. Đặt được nhiều cái liền. Esc để thôi.
+1. SketchUp đang mở thì bong bóng có nút comment (hình khung lời thoại) ở góc phải trên. Bấm nút đó, qua SketchUp bấm vào món, bong bóng tự lên trước, gõ chữ rồi Enter. Đặt được nhiều cái liền. Esc để thôi.
 2. Nhắn "sửa theo comment" hoặc "làm comment 3". Bot làm xong thì trả lời ngay dưới comment đó.
 3. Xem lại rồi tự tích **Xong**. Bot không tự tích. **Tới chỗ** đưa về góc nhìn lúc đặt comment.
 4. Comment nằm trong file `.skp`, nhớ lưu file. Gửi file cho người khác thì comment đi theo, máy bên kia có plugin này mới thấy. Chép riêng một món sang file khác thì comment không đi theo.
@@ -210,7 +199,7 @@ Phòng là nhóm có sàn bên trong, tên phòng là tên nhóm. File không go
 
 ## Quy tắc
 
-Lời dặn muốn bot nào cũng theo, ví dụ cách xưng hô, độ dày ván, cách đặt tên. Lưu một chỗ trên máy này, dùng cho Claude, Gemini, ChatGPT và mọi file SketchUp.
+Lời dặn muốn bot nào cũng theo, ví dụ cách xưng hô, độ dày ván, cách đặt tên. Lưu một chỗ trên máy này, dùng cho Claude, Gemini, ChatGPT và mọi file.
 
 1. Bấm nút ba gạch ở góc trái trên, chọn **Quy tắc**, gõ một câu ngắn rồi bấm **Thêm**. Mỗi quy tắc một ý.
 2. Hoặc dặn ngay trong chat: "từ nay nhớ là hậu tủ dày 5 mm". Bot hiện câu sẽ lưu, bấm **Lưu** mới tính, bấm **Không lưu** thì thôi.
@@ -238,40 +227,25 @@ Bản cài không kèm cách làm của riêng ai. Muốn bot theo cỡ ván, c�
 
 Để Claude ngoài khung chat cũng xem, dựng, sửa được model đang mở. Chỉ dùng được với Claude chạy trên cùng máy với SketchUp; Claude trên web và điện thoại thì không.
 
-1. Bấm nút ba gạch ở góc trái trên, chọn **Kết nối**, gạt **Cho Claude bên ngoài kết nối**.
+1. Bấm nút ba gạch ở góc trái trên, chọn **Claude bên ngoài**, gạt **Cho Claude bên ngoài kết nối** (SketchUp phải đang mở).
 2. **Claude Code:** bấm **Nối với Claude Code**, rồi mở phiên Claude Code mới.
 3. **App Claude trên máy tính:** bấm **Tạo gói cài cho app Claude**. Trong thư mục vừa mở, bấm đúp vào tệp `.mcpb`, bấm **Install** trong app Claude. Tệp không mở được thì trong app Claude vào Settings > Extensions rồi kéo tệp vào.
 4. Thử nhắn: "xem model SketchUp đang mở có gì".
 
 Cần biết:
-- Mặc định mỗi lần sửa đều hỏi, câu hỏi hiện trong khung VGD AI Chat ở SketchUp. Không bấm trong khoảng 3 phút thì coi như chưa làm. Muốn đỡ hỏi thì chọn **Tự sửa model**; xoá file, lưu đè, ghi file thì vẫn hỏi.
-- Nhắn cho phép bên Claude Code hay app Claude thì không tính, phải bấm trong SketchUp.
-- Đóng khung chat vẫn dùng được, đóng SketchUp là ngắt. Lần sau mở SketchUp thì tự nối lại.
-- Mở nhiều cửa sổ SketchUp thì nói rõ tên file, ví dụ "làm trong file Bếp.skp". Claude chọn đúng cửa sổ đó, câu hỏi cho phép cũng hiện ở đó. Hai file trùng tên thì Claude hỏi lại. Khỏi phải bấm Nối cửa sổ này.
+- Mặc định mỗi lần sửa đều hỏi, câu hỏi hiện trong bong bóng VGD AI Chat. Không bấm trong khoảng 3 phút thì coi như chưa làm. Muốn đỡ hỏi thì chọn **Tự sửa model**; xoá file, lưu đè, ghi file thì vẫn hỏi.
+- Nhắn cho phép bên Claude Code hay app Claude thì không tính, phải bấm trong bong bóng.
+- Tắt bong bóng vẫn dùng được, cần hỏi thì nó tự mở, đóng SketchUp là ngắt. Lần sau mở SketchUp thì tự nối lại.
+- Mở nhiều cửa sổ SketchUp thì nói rõ tên file, ví dụ "làm trong file Bếp.skp". Claude chọn đúng cửa sổ đó, câu hỏi cho phép ghi rõ file nào. Hai file trùng tên thì Claude hỏi lại.
 - Nghi lộ khoá thì vào **Việc khác**, bấm **Đổi khoá**, rồi bấm lại **Nối với Claude Code**. App Claude thì khỏi làm lại.
-- Dựng sai thì mở Kết nối, bấm **Hoàn tác phần vừa làm**, hoặc Ctrl+Z.
+- Dựng sai thì mở Claude bên ngoài, bấm **Hoàn tác phần vừa làm**, hoặc Ctrl+Z.
 
-## Một đoạn chat cho SketchUp, 3ds Max, AutoCAD
+## Dùng 3ds Max và AutoCAD
 
-Khung chat này có cả trong 3ds Max và AutoCAD (cài bằng gói đi kèm, xem hướng dẫn trong gói).
+Bot làm luôn trong 3ds Max, AutoCAD đang mở trên cùng máy, ví dụ "lấy kích thước tủ trong SketchUp rồi vẽ mặt đứng sang AutoCAD". Claude, Gemini, ChatGPT đều được, không phải bật công tắc nào.
 
-- Đang nhắn ở đâu thì qua phần mềm khác mở khung chat là thấy đúng đoạn đó, nhắn tiếp được, bot nhớ hết.
-- SketchUp có đoạn riêng cho từng file `.skp`. Khi đoạn vừa nhắn là của phần mềm khác thì trên ô nhắn có nút **Nối tiếp ở đây**. Muốn quay lại đoạn của file thì bấm **Về đoạn của file này**.
-- Mỗi lúc chỉ một bên chạy. Bên kia đang chạy thì khung này báo tên bên đó, có nút **Dừng**.
-
-## Dùng 3ds Max và AutoCAD từ khung chat
-
-Bot trong khung chat này làm luôn trong 3ds Max, AutoCAD trên cùng máy, ví dụ "lấy kích thước tủ trong SketchUp rồi vẽ mặt đứng sang AutoCAD". Claude, Gemini, ChatGPT đều được.
-
-1. Cài VGD 3dsMax MCP, VGD AutoCAD MCP (3ds Max 2022, AutoCAD 2022, AutoCAD LT 2024 trở lên).
-2. Trong bảng của phần đó, tích **Cho Claude kết nối**. Không cần bấm Nối với Claude Code.
-3. Ở khung chat SketchUp, mở ngăn bên trái, vào **Kết nối**, bật **Dùng 3ds Max** hoặc **Dùng AutoCAD**. Dòng dưới công tắc ghi "Dùng được" là xong, chưa được thì ghi lý do.
-
-Cần biết:
-- Bot muốn vẽ, sửa thì ô hỏi hiện ở 3ds Max hoặc AutoCAD, qua bên đó bấm. Xoá, lưu, ghi file thì lần nào cũng hỏi, ở cấp nào cũng vậy.
-- Cấp Plan thì bot chỉ xem bên đó.
-- **Hoàn tác cả lượt** chỉ lùi phần trong SketchUp. Bên kia thì bấm Ctrl+Z ở đó, hoặc nhắn bot lùi lại.
-- Không dùng thì tắt công tắc cho đỡ hao token.
+- Bot muốn vẽ, sửa thì ô hỏi hiện trong bong bóng, ghi rõ phần mềm và file.
+- **Hoàn tác cả lượt** lùi phần bot vừa làm ở cả ba phần mềm.
 
 ## Kỹ năng (skill)
 

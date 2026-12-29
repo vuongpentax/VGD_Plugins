@@ -1073,7 +1073,7 @@ module AiChatChatTest
     chat = new_chat("#{@folder[0]}/dung.skp")
     send_text(chat, 'kể dài', [start, delta('Bước 1 '), delta('xong'), :wait, :wait, :wait], ticks: 1)
     dialog(chat).callbacks['new_chat'].call(nil)
-    check 'đang làm mà bấm Chat mới thì không mất việc đang làm, có nói vì sao', chat.working? && last(chat, 'message')['text'].include?('Bot đang làm dở') && log(chat).any?
+    check 'đang làm mà bấm Chat mới thì không mất việc đang làm, có nói vì sao', chat.busy_reason && last(chat, 'message')['text'].include?('Bot đang làm dở') && log(chat).any?
     dialog(chat).callbacks['stop'].call(nil)
     check 'bấm Dừng vẫn giữ phần đã viết', log(chat).last(2) == [['assistant', 'Bước 1 xong'], ['note', 'Đã dừng.']], log(chat)
     send_text(chat, 'tiếp', [start, delta('A'), said('A'), DONE])

@@ -9,16 +9,13 @@ require File.join(__dir__, 'fake_sketchup.rb')
 
 module VGD
   module AiChat
-    class << self
-      attr_accessor :current_chat
-
-      def chat
-        self.current_chat ||= Chat.new.tap do |chat|
-          setup = chat.instance_variable_get(:@setup)
-          setup.define_singleton_method(:check) {}
-          setup.define_singleton_method(:state) { 'ready' }
-        end
+    # Bong bóng là nơi hỏi người dùng; ở đây test bấm thẳng vào Outside
+    class Desk
+      def self.installed?
+        true
       end
+
+      def self.need_bubble; end
     end
   end
 end

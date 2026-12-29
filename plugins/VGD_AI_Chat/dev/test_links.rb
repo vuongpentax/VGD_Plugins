@@ -139,9 +139,12 @@ module AiChatLinksTest
       false
     end
 
+    def both_links
+      links.instance_variable_get(:@all)
+    end
+
     def off_at_first
-      dialog.callbacks['links'].call(nil)
-      check 'tắt sẵn cả hai, nói rõ chưa cài', shown('links')['list'].map { |l| [l['id'], l['on']] } == [['max', false], ['cad', false]] && shown('links')['list'].all? { |l| l['problem'].include?('chưa cài') }, shown('links')
+      check 'tắt sẵn cả hai, nói rõ chưa cài', links.on.empty? && both_links.map(&:id) == %w[max cad] && both_links.all? { |link| link.problem.include?('chưa cài') }
       send_text('chào')
       check 'đang tắt thì không thêm công cụ, không thêm chữ nào vào tin', names.none? { |n| n =~ /\A(max|cad)_/ } && !C::WinProcess.prompts.last.include?('Phần mềm khác')
       stop
@@ -149,8 +152,8 @@ module AiChatLinksTest
 
     def not_ready
       folder('VGD_3dsMax_MCP')
-      dialog.callbacks['link_on'].call(nil, 'max', true)
-      check 'bật mà bên 3ds Max chưa cho kết nối: chỉ chỗ bật', shown('links')['list'][0]['on'] && shown('links')['list'][0]['problem'].include?('Cho Claude kết nối')
+      links.turn('max', true)
+      check 'bật mà bên 3ds Max chưa cho kết nối: chỉ chỗ bật', links.on == [both_links[0]] && both_links[0].problem.include?('Cho Claude kết nối')
       start_max
       gone = Process.spawn(RbConfig.ruby, '-e', '')
       Process.wait(gone)
@@ -170,7 +173,7 @@ module AiChatLinksTest
         run = %("#{RbConfig.ruby}" "#{FAKE}" cad "#{log}" > "#{file}")
         C::RealProcess.new(Gem.win_platform? ? %(cmd.exe /d /s /c "#{run.tr('/', '\\')}") : run, C::Store.run_dir, true)
       end
-      dialog.callbacks['link_on'].call(nil, 'cad', true)
+      links.turn('cad', true)
       send_text('vẽ cả hai bên')
       check 'tin đầu tiên sau khi bật là có công cụ của cả hai, tên không trùng nhau', (names & %w[max_scene_info max_draw cad_info cad_draw]).size == 4 && names.uniq == names, names
       check 'bot biết hai bên dùng được và phép hỏi ở đâu', C::WinProcess.prompts.last.include?('3ds Max: dùng được, công cụ max_*; AutoCAD: dùng được, công cụ cad_*')
@@ -287,7 +290,7 @@ module AiChatLinksTest
       check 'tiến trình: đang chạy, đã đóng, không có', C::Store.running?(Process.pid) && wait_for { !C::Store.running?(@max_pid) } && !C::Store.running?(2**22 + 4)
       said, bad = call('max_draw', 'hinh' => [])
       check '3ds Max đóng rồi: chưa làm gì, nhờ người dùng mở', bad && said.include?('3ds Max chưa mở'), said
-      dialog.callbacks['link_on'].call(nil, 'max', false)
+      links.turn('max', false)
       check 'tắt công tắc giữa lượt thì công cụ đó hết dùng ngay', call('max_draw', 'hinh' => [])[0].include?('Không có công cụ')
       stop
       @max_pid = nil

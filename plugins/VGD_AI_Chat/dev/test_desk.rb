@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# Kiểm tra chỗ SketchUp nhận việc từ bong bóng chung (desk.rb): chỉ nhận đúng chương trình, xét quyền như khung chat riêng, câu hỏi về bong bóng, hoàn tác.
+# Kiểm tra chỗ SketchUp nhận việc từ bong bóng chung (desk.rb): chỉ nhận đúng chương trình, xét quyền, câu hỏi về bong bóng, hoàn tác, comment ghim, đường nối cho Claude bên ngoài.
 #   ruby dev/test_desk.rb        (chạy từ plugins/VGD_AI_Chat, ngoài SketchUp vì dùng SketchUp giả)
 # Kết nối là socket thật trên máy này; SketchUp và bong bóng là giả. Bong bóng thật: mcp/VGD_AI_Chat_Panel/dev/test_chung.py.
 require 'json'
@@ -11,11 +11,9 @@ ENV['LOCALAPPDATA'] = Dir.mktmpdir
 ENV['USERPROFILE'] = File.join(ENV['LOCALAPPDATA'], 'nha')
 require File.join(__dir__, 'fake_sketchup.rb')
 
-module VGD
-  module AiChat
-    class << self
-      attr_accessor :current_chat
-    end
+class Numeric
+  def to_mm
+    self * 25.4
   end
 end
 
@@ -38,7 +36,12 @@ module AiChatDeskTest
     end
 
     def model(path)
-      Sketchup::Model.new(path).tap { |m| m.listener = ->(what) { desk.model_changed(what, m) } }
+      Sketchup::Model.new(path).tap do |m|
+        m.listener = lambda do |what|
+          C::Pins.refresh
+          [C::Outside.current, desk].each { |door| door.model_changed(what, m) }
+        end
+      end
     end
 
     def file
@@ -98,6 +101,9 @@ module AiChatDeskTest
       files
       undoing
       other_file
+      pins
+      outside_too
+      saved
       quitting
       @fails
     ensure
@@ -199,10 +205,108 @@ module AiChatDeskTest
       check 'xem lại rồi thì làm ở file mới', other.entities.map(&:name) == ['x']
       check 'cuộc trò chuyện khác thì cũng phải xem', words(tool('run_ruby', { 'code' => format(ADD, 'y') }, session: 'p2')).include?('Gọi model_info')
       Sketchup.active_model = first
-      busy = Object.new.tap { |chat| chat.define_singleton_method(:working?) { true } }
-      C.current_chat = busy
-      check 'khung chat riêng đang làm thì chờ', words(tool('model_info')).include?('Khung chat riêng')
-      C.current_chat = nil
+      C::Outside.current.define_singleton_method(:undoing?) { true }
+      check 'đang hoàn tác phần Claude bên ngoài làm thì chờ', words(tool('model_info')).include?('Claude bên ngoài')
+      C::Outside.current.singleton_class.send(:remove_method, :undoing?)
+    end
+
+    def now
+      desk.instance_variable_set(:@look_at, nil)
+      desk.send(:tick)
+      JSON.parse(File.read(file, encoding: 'UTF-8'))
+    end
+
+    def pin(what, *kept)
+      send_to('vgd/ghim', 'viec' => what, 'kem' => kept)
+    end
+
+    # Trang của comment ghim ở bong bóng, công cụ đặt ghim và dữ liệu ở đây
+    def pins
+      m = Sketchup.active_model
+      tool = nil
+      m.define_singleton_method(:select_tool) { |one| tool = one }
+      Sketchup.const_set(:InputPoint, Class.new)
+      FakeModel.define_method(:active_view) { @view ||= Object.new.tap { |view| view.define_singleton_method(:invalidate) { nil } } }
+      mark = now['dem']
+      result = pin('pins_open', true)
+      check 'mở ngăn Comment ở bong bóng thì SketchUp bật công cụ đặt', tool.is_a?(C::PinTool) && result.dig('ghim', 'tool') == true, result
+      check 'có đổi thì tệp của cửa sổ này khác đi, bong bóng biết mà hỏi', now['dem'] != mark
+      desk.instance_variable_get(:@pins).placed({ 'path' => '', 'names' => ['Tủ trái'], 'world' => [0.0, 0.0, 0.0], 'local' => [0.0, 0.0, 0.0], 'camera' => nil }, m)
+      result = send_to('vgd/khung')
+      check 'bấm vào món: bong bóng có chỗ gõ và được đưa lên trước, một lần', result.dig('ghim', 'draft', 'place') == 'Tủ trái' && result['len'] && !send_to('vgd/khung')['len'], result
+      result = pin('pin_add', 'hạ xuống 50')
+      row = result.dig('ghim', 'list', 0)
+      check 'lưu comment vào chính model, là của người dùng', row['text'] == 'hạ xuống 50' && row['mine'] && now['ghim'] == 1 && C::Pins.current.all.size == 1, result
+      new_turn
+      tool('model_info')
+      said = words(tool('read_pins'))
+      check 'bot đọc được comment đó', said.include?('hạ xuống 50'), said
+      desk.instance_variable_get(:@pins).clicked(C::Pins.current.all[0])
+      result = send_to('vgd/khung')
+      check 'bấm vào số trên model thì bong bóng mở đúng comment', result['toi'] == row['uid'], result['toi']
+      check 'đánh dấu xong thì hết đếm', pin('pin_done', row['uid'], true).dig('ghim', 'list', 0, 'done') && now['ghim'].zero?
+      Sketchup.active_model = model("#{@folder}/khac.skp")
+      now
+      check 'qua file khác thì công cụ tắt, comment của file nào ở file đó', tool.nil? && send_to('vgd/khung').dig('ghim', 'list') == []
+      Sketchup.active_model = m
+      now
+      check 'việc lạ thì không làm', pin('eval', '1')['isError'] && send_to('vgd/ngoai', 'viec' => 'xoa')['isError']
+      pin('pin_delete', row['uid'])
+      check 'xoá được từ bong bóng', C::Pins.current.all.empty?
+    end
+
+    def outside(what, *kept)
+      send_to('vgd/ngoai', 'viec' => what, 'kem' => kept)
+    end
+
+    # Đường nối cho Claude bên ngoài: bật, tắt, trả lời câu hỏi đều bấm ở bong bóng
+    def outside_too
+      check 'tắt sẵn', send_to('vgd/khung')['ngoai'].values_at('on', 'where') == [false, 'off']
+      check 'bật từ bong bóng', outside('bat', true)['ngoai'].values_at('on', 'where') == [true, 'here']
+      check 'đổi mức', outside('cap', 'plan')['ngoai']['level'] == 'plan' && outside('cap', 'bypassPermissions')['ngoai']['level'] == 'plan'
+      outside('cap', 'default')
+      settings = C::Store.settings['outside']
+      check 'chép lệnh nối thì có khoá, còn lại thì không', outside('chep')['lenh'].include?(settings['key']) && !JSON.generate(send_to('vgd/khung')).include?(settings['key'])
+      C::WinProcess.commands = []
+      finish_turn
+      look = C::Relay.new(settings['port'], settings['key'], 'ngoai', 'tools/call', 'name' => 'model_info', 'arguments' => {})
+      wait_for { look.tick || look.answer }
+      ask = C::Relay.new(settings['port'], settings['key'], 'ngoai', 'tools/call', 'name' => 'run_ruby', 'arguments' => { 'code' => format(ADD, 'ngoài') })
+      wait_for { ask.tick || C::Outside.current.questions == 1 }
+      card = send_to('vgd/khung')['ngoai']['asks'][0]
+      check 'Claude bên ngoài muốn sửa: gọi bong bóng ra, tệp ghi có câu đang chờ', now['cho'] == 1 && C::WinProcess.commands.last.end_with?('VGD_AI_Chat.exe" hien') && card['detail'].include?('ngoài'), [now, C::WinProcess.commands]
+      outside('tra_loi', card['id'], true, false)
+      wait_for { ask.tick || ask.answer }
+      check 'bấm cho phép ở bong bóng thì làm', names.include?('ngoài') && now['cho'].zero?
+      Sketchup.active_model.add('tay')
+      result = outside('hoan_tac', false)
+      check 'có việc khác xen vào thì trả số việc đó, chưa lùi', result['khac'] == 1 && names.include?('ngoài'), [result['khac'], names]
+      outside('hoan_tac', true)
+      check 'đồng ý thì lùi', !names.include?('ngoài')
+      check 'tắt thì tắt hẳn', outside('bat', false)['ngoai'].values_at('on', 'where') == [false, 'off']
+    end
+
+    def finish_turn
+      send_to('vgd/xong', 'so' => @info['so'])
+    end
+
+    def wait_for
+      2000.times do
+        return if yield
+
+        C::Outside.current.send(:tick)
+        desk.send(:tick)
+        sleep 0.001
+      end
+      raise 'chờ quá lâu'
+    end
+
+    def saved
+      Sketchup.active_model = m = model('')
+      check 'model chưa lưu thì chưa có tên', now['tep'] == '' && now['luu'].nil?
+      m.instance_variable_set(:@path, "#{@folder}/moi luu.skp")
+      desk.model_saved(m)
+      check 'vừa lưu thì tệp nói rõ là lưu, không phải mở file khác', now.values_at('tep', 'luu') == ["#{@folder}/moi luu.skp".tr('\\', '/')] * 2, now
     end
 
     def quitting

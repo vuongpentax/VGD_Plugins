@@ -38,6 +38,8 @@ namespace VGD.Khung
             using (EventWaitHandle open = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_mo"))
             using (EventWaitHandle toggle = new EventWaitHandle(false, EventResetMode.AutoReset, "VGD_AI_Chat_chung", out first))
             {
+                // "hien": SketchUp có câu cần hỏi. Đang chạy thì phần chat tự thấy và tự hiện, bấm toggle ở đây lại thành ẩn mất
+                if (!first && args.Length > 0 && args[0] == "hien") return 0;
                 // Cái đang chạy được phép lên trước thay cho chương trình vừa bấm
                 if (!first) { Native.AllowSetForegroundWindow(-1); (alone ? open : toggle).Set(); return 0; }
                 // Trình cài đặt gọi dậy sự kiện này để bong bóng tự tắt, vì đang chạy thì không thay tệp được
@@ -230,6 +232,8 @@ namespace VGD.Khung
             else if (line.StartsWith("TRANG ")) { address = new JavaScriptSerializer().Deserialize<string>(line.Substring(6)); Open(); }
             // Chờ người dùng bấm: hiện ra mà không giành con trỏ, vì họ có thể đang gõ dở ở chỗ khác
             else if (line == "HIEN") Native.ShowWindow(Handle, Native.IsIconic(Handle) ? 4 : 8);
+            // Người dùng vừa bấm đặt comment trên model SketchUp và sắp gõ, SketchUp đã nhường cho lên trước (desk.rb)
+            else if (line == "LEN") Raise();
             else if (line == "TAT") { over = true; Close(); }
             else if (line.StartsWith("PHANMEM "))
             {

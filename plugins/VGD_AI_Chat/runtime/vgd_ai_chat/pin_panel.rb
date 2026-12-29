@@ -2,8 +2,8 @@
 
 module VGD
   module AiChat
-    # Ngăn Comment trong khung chat: đặt ghim, danh sách ghim, và những việc chỉ người dùng được làm
-    # (sửa chữ, đánh dấu xong, xoá, cho làm theo ghim của người khác)
+    # Ngăn Comment của khung chat, phần nằm trong SketchUp: đặt ghim, danh sách ghim, và những việc chỉ người dùng được làm
+    # (sửa chữ, đánh dấu xong, xoá, cho làm theo ghim của người khác). Trang nằm ở bong bóng chung, bấm gì thì tới đây qua desk.rb
     class PinPanel
       # push: gửi một sự kiện sang giao diện. focus: đưa khung chat lên để gõ chữ
       def initialize(push, focus)
@@ -11,27 +11,42 @@ module VGD
         @focus = focus
       end
 
+      # Những nút trên trang
+      ACTS = %w[pins_open pin_tool pin_add pin_cancel pin_edit pin_done pin_delete pin_allow pin_show].freeze
+
       def add_callbacks(dialog)
-        dialog.add_action_callback('pins_open') { |_, on| on == true ? start : stop }
-        dialog.add_action_callback('pin_tool') { |_, on| on == true ? start : stop }
-        dialog.add_action_callback('pin_add') { |_, text| add(text.to_s) }
-        dialog.add_action_callback('pin_cancel') { |_| drop_draft }
-        dialog.add_action_callback('pin_edit') { |_, uid, text| change { |pins| pins.edit(uid.to_s, text.to_s) unless text.to_s.strip.empty? } }
-        dialog.add_action_callback('pin_done') { |_, uid, on| change { |pins| pins.done(uid.to_s, on == true) } }
-        dialog.add_action_callback('pin_delete') { |_, uid| change { |pins| pins.delete(uid.to_s) } }
-        dialog.add_action_callback('pin_allow') { |_, uid| change { |pins| pins.allow([uid.to_s]) } }
-        dialog.add_action_callback('pin_show') { |_, uid| show(uid.to_s) }
+        ACTS.each { |what| dialog.add_action_callback(what) { |_, *args| act(what, *args) } }
+      end
+
+      # Người dùng bấm trên trang
+      def act(what, one = nil, two = nil)
+        case what
+        when 'pins_open', 'pin_tool' then one == true ? start : stop
+        when 'pin_add' then add(one.to_s)
+        when 'pin_cancel' then drop_draft
+        when 'pin_edit' then change { |pins| pins.edit(one.to_s, two.to_s) unless two.to_s.strip.empty? }
+        when 'pin_done' then change { |pins| pins.done(one.to_s, two == true) }
+        when 'pin_delete' then change { |pins| pins.delete(one.to_s) }
+        when 'pin_allow' then change { |pins| pins.allow([one.to_s]) }
+        when 'pin_show' then show(one.to_s)
+        end
       end
 
       def push_state
+        @push.call(value)
+      end
+
+      def value
         pins = Pins.current
-        @push.call('type' => 'pins', 'tool' => !@tool.nil?, 'draft' => @anchor && { 'place' => @anchor['names'].join(' › ') },
-                   'unsaved' => !pins.nil? && pins.model.path.to_s.empty?, 'always' => defined?(PinOverlay) ? true : false,
-                   'list' => pins ? pins.all.map { |pin| row(pins, pin) } : [])
+        { 'type' => 'pins', 'tool' => !@tool.nil?, 'draft' => @anchor && { 'place' => @anchor['names'].join(' › ') },
+          'unsaved' => !pins.nil? && pins.model.path.to_s.empty?, 'always' => defined?(PinOverlay) ? true : false,
+          'list' => pins ? pins.all.map { |pin| row(pins, pin) } : [] }
       end
 
       # Mở file khác, hoặc đóng khung: bỏ ghim đang gõ dở và trả lại công cụ chọn
       def close
+        return unless @tool || @anchor
+
         @anchor = nil
         stop
       end

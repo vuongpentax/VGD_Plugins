@@ -138,7 +138,7 @@ module AiChatRealLinksTest
     def max_part
       @max_in, @max_out, = Open3.popen2({ 'PYTHONUTF8' => '1' }, PYTHON, File.join(__dir__, 'max_that.py'), MCP)
       Timeout.timeout(30) { @max_out.gets }
-      dialog.callbacks['link_on'].call(nil, 'max', true)
+      @chat.instance_variable_get(:@links).turn('max', true)
       send_text('vẽ trong 3ds Max')
       check '3ds Max: có công cụ ngay tin đầu', tools.list.map { |t| t['name'] }.count { |n| n.start_with?('max_') } >= 7, C::WinProcess.prompts.last
       said, bad = call('max_scene_info')
@@ -160,8 +160,8 @@ module AiChatRealLinksTest
       dialog.callbacks['stop'].call(nil)
       dialog.callbacks['pick_mode'].call(nil, 'acceptEdits')
       @max_in.close
-      check '3ds Max: đóng thì nói rõ', until_true { dialog.callbacks['links'].call(nil) && false || dialog.events.select { |e| e['type'] == 'links' }.last['list'][0]['problem'] == '3ds Max chưa mở' }
-      dialog.callbacks['link_on'].call(nil, 'max', false)
+      check '3ds Max: đóng thì nói rõ', until_true { @chat.instance_variable_get(:@links).instance_variable_get(:@all)[0].problem == '3ds Max chưa mở' }
+      @chat.instance_variable_get(:@links).turn('max', false)
     end
 
     # In khi hỏng, để biết kẹt ở phần nối, ở cửa sổ đóng vai AutoCAD hay ở khung chat
@@ -189,7 +189,7 @@ module AiChatRealLinksTest
       cad.define_singleton_method(:launch) do |file|
         C::RealProcess.new(%(cmd.exe /d /s /c ""#{program.tr('/', '\\')}" mcp --chuong-trinh=cad_gia > "#{file.tr('/', '\\')}" 2> nul"), C::Store.run_dir, true)
       end
-      dialog.callbacks['link_on'].call(nil, 'cad', true)
+      @chat.instance_variable_get(:@links).turn('cad', true)
       send_text('vẽ trong AutoCAD')
       check 'AutoCAD: có công cụ ngay tin đầu', tools.list.map { |t| t['name'] }.count { |n| n.start_with?('cad_') } >= 8, C::WinProcess.prompts.last
       said, bad = call('cad_info')
@@ -210,7 +210,7 @@ module AiChatRealLinksTest
       said, = call('cad_read_objects')
       check 'AutoCAD: chỉ có một đoạn thẳng', said.include?('trong 1:'), said[0, 300]
       dialog.callbacks['stop'].call(nil)
-      dialog.callbacks['link_on'].call(nil, 'cad', false)
+      @chat.instance_variable_get(:@links).turn('cad', false)
       check 'AutoCAD: tắt công tắc thì phần nối thoát', until_true(15) { !`tasklist /FI "IMAGENAME eq VGD_AutoCAD_MCP.exe"`.include?('VGD_AutoCAD_MCP.exe') }
       Process.kill(:KILL, drawing)
     end

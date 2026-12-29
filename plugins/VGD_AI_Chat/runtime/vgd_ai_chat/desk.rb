@@ -6,8 +6,10 @@ require 'securerandom'
 module VGD
   module AiChat
     # Chỗ SketchUp nhận việc từ bong bóng chung, là khung chat chạy riêng cho cả ba phần mềm (mcp/VGD_AI_Chat_Panel).
-    # Bong bóng biết người dùng vừa nhắn gì và đang chọn cấp độ quyền nào. Nó gửi kèm hai thứ đó, ở đây xét bằng đúng Gate và Guard như khung chat riêng
-    # trong SketchUp; việc phải hỏi thì trả câu hỏi về cho bong bóng hỏi, người dùng bấm xong mới làm.
+    # Bong bóng biết người dùng vừa nhắn gì và đang chọn cấp độ quyền nào. Nó gửi kèm hai thứ đó, ở đây xét bằng Gate và Guard;
+    # việc phải hỏi thì trả câu hỏi về cho bong bóng hỏi, người dùng bấm xong mới làm.
+    # Comment ghim trên model và đường nối cho Claude bên ngoài nằm trong SketchUp, còn trang của chúng ở bong bóng: cửa sổ này ghi số lần đổi (dem)
+    # vào tệp của nó, bong bóng thấy khác thì hỏi lại bằng vgd/khung, người dùng bấm gì thì gửi qua vgd/ghim, vgd/ngoai.
     # Tách hẳn đường cho Claude bên ngoài (outside.rb): cổng và khoá mỗi lần mở SketchUp một khác, và chỉ nhận chương trình bong bóng đã cài (peer.rb).
     class Desk
       TICK = 0.1
@@ -17,6 +19,8 @@ module VGD
       # Để trong _meta của kết quả
       ASKING = 'hoi'.freeze
       MAX_QUESTIONS = 20
+      # Lượt của bong bóng mà im lâu hơn chừng này giây thì thôi giữ chỗ, phòng khi bong bóng đã tắt ngang
+      QUIET = 60
 
       # Một lần gọi đang chờ trả lời
       Job = Struct.new(:name, :reply, :open)
@@ -36,13 +40,27 @@ module VGD
       # Bong bóng chưa chạy thì mở, đang chạy thì ẩn hoặc hiện nó
       def self.toggle_bubble
         current.start
-        WinProcess.new(%("#{Peer.window_program.tr('/', '\\')}" su), Peer.folder).close
+        open_bubble('su')
       end
+
+      # Có việc chờ người dùng bấm: bong bóng chưa chạy thì mở, đang chạy thì nó tự hiện khi thấy tệp của cửa sổ này đổi
+      def self.need_bubble
+        current.start
+        open_bubble('hien')
+      end
+
+      def self.open_bubble(why)
+        WinProcess.new(%("#{Peer.window_program.tr('/', '\\')}" #{why}), Peer.folder).close
+      end
+      private_class_method :open_bubble
 
       def initialize
         @undo = TurnUndo.new(MARK)
         @questions = {}
         @notes = []
+        @series = SecureRandom.hex(3)
+        @count = 0
+        @pins = PinPanel.new(->(event) { heard_pins(event) }, -> { come_front })
       end
 
       attr_reader :port, :key
@@ -54,6 +72,7 @@ module VGD
         @server = DeskServer.new(self, @key)
         @port = @server.port
         @timer = UI.start_timer(TICK, true) { tick }
+        Outside.current.on_change = -> { changed }
         show
       rescue SystemCallError
         # Máy không cho mở cổng: bong bóng sẽ báo SketchUp chưa nối được
@@ -63,8 +82,10 @@ module VGD
       def shutdown
         UI.stop_timer(@timer) if @timer
         @server&.close
+        Outside.current.on_change = nil if @server
         @timer = @server = @turn = nil
         @questions.clear
+        @pins.close
         FileUtils.rm_f(file) if @shown
         @shown = nil
       end
@@ -79,16 +100,30 @@ module VGD
         @undo.running?
       end
 
+      # Bong bóng đang làm trong model: Claude bên ngoài (outside.rb) phải chờ
+      def working?
+        undoing? || (!@turn.nil? && Time.now - @called < QUIET)
+      end
+
       # ---- SketchUp báo
 
+      # Thao tác của người dùng, của bot, Undo, Redo đều báo về đây
       def model_changed(what, model)
         @undo.public_send(what) if what && model.equal?(@undo_model)
+        changed
+      end
+
+      # File vừa được lưu: đoạn chat trong bong bóng nhớ theo tên mới
+      def model_saved(model)
+        @saved = Windows.path(model)
+        changed
       end
 
       # Bản SketchUp cũ dùng lại chính model đó cho file khác, nên phải xem lại model
       def model_opened(model)
-        @looked = @turn = @snapshot = nil
+        @looked = @turn = @snapshot = @saved = nil
         @undo.clear if model.equal?(@undo_model)
+        @pins.close
       end
 
       # ---- bong bóng gọi vào (DeskServer)
@@ -117,6 +152,9 @@ module VGD
         when 'vgd/hoan_tac' then undo(job, args['chac'] == true)
         when 'vgd/xong' then turn_over(job, args['so'])
         when 'vgd/goc_nhin', 'vgd/cho' then look(job, name, args)
+        when 'vgd/khung' then tell(job)
+        when 'vgd/ghim' then press_pin(job, args)
+        when 'vgd/ngoai' then press_outside(job, args)
         else finish(job, refused("Không có việc #{name}."))
         end
       end
@@ -132,10 +170,72 @@ module VGD
         send_back(job, refused("Không chụp được khung nhìn SketchUp: #{e.message}"))
       end
 
+      # ---- trang ở bong bóng, việc ở đây: comment ghim và đường nối cho Claude bên ngoài
+
+      def changed
+        @count += 1
+        # Ghi tệp ngay nhịp tới, không chờ hết LOOK
+        @look_at = nil
+      end
+
+      def heard_pins(event)
+        @focus = event['uid'] if event['type'] == 'pin_focus'
+        changed
+      end
+
+      # Người dùng vừa bấm trên model và sắp gõ chữ trong bong bóng. Chỉ chương trình đang ở trước mới nhường chỗ được
+      def come_front
+        @front = true
+        WinWindow.let_front if WinWindow.usable?
+        changed
+      end
+
+      # toi: comment vừa được bấm trên model. len: đưa bong bóng lên trước để gõ. Hai thứ này chỉ báo một lần
+      def tell(job)
+        Outside.current.refresh
+        now = { 'dem' => mark, 'ghim' => @pins.value, 'ngoai' => Outside.current.value, 'toi' => @focus, 'len' => @front == true }
+        @focus = @front = nil
+        send_back(job, said('').merge(now))
+      end
+
+      def press_pin(job, args)
+        what = args['viec'].to_s
+        return send_back(job, refused("Không có việc #{what}.")) unless PinPanel::ACTS.include?(what)
+
+        watch_model(Sketchup.active_model || nil)
+        @pins.act(what, *args['kem'].to_a)
+        tell(job)
+      end
+
+      def press_outside(job, args)
+        outside = Outside.current
+        one, two, three = args['kem'].to_a
+        case args['viec'].to_s
+        when 'bat' then one == true ? outside.turn_on : outside.turn_off
+        when 'gianh' then outside.take
+        when 'cap' then outside.level = one.to_s
+        when 'khoa' then outside.new_key
+        when 'code' then one == true ? outside.add_to_code : outside.remove_from_code
+        when 'app' then outside.make_package
+        when 'chep' then return send_back(job, said('').merge('lenh' => outside.code_command))
+        when 'tra_loi' then outside.answer(one.to_i, two == true, three == true)
+        when 'hoan_tac' then others = outside.undo(one == true)
+        else return send_back(job, refused("Không có việc #{args['viec']}."))
+        end
+        return send_back(job, said('').merge('khac' => others)) if others.to_i.positive?
+
+        tell(job)
+      end
+
+      def mark
+        "#{@series}-#{@count}"
+      end
+
       def work(job, session, name, args, info)
         return finish(job, refused("Không có công cụ #{name}.")) unless tools.any? { |tool| tool['name'] == name }
         return finish(job, refused('Thiếu thông tin lượt chat. Đóng rồi mở lại bong bóng chat.')) unless info.is_a?(Hash)
 
+        @called = Time.now
         # Xem model của file khác thì phần còn lại của lượt tính theo file đó
         @turn = nil if name == 'model_info' && @turn && !@turn.model.equal?(Sketchup.active_model || nil)
         begin_turn(session, info)
@@ -193,7 +293,7 @@ module VGD
 
       # Lý do chưa được đụng vào model, nil là được. Phải xem model trước, và đổi file hay đổi tab thì phải xem lại, để không sửa nhầm file
       def refusal(name)
-        return 'Chưa làm gì. Khung chat riêng trong SketchUp đang làm việc khác, chờ nó xong rồi gọi lại.' if AiChat.current_chat&.working? || Outside.current.undoing?
+        return 'Chưa làm gì. SketchUp đang hoàn tác phần Claude bên ngoài làm, chờ xong rồi gọi lại.' if Outside.current.undoing?
 
         model = Sketchup.active_model || nil
         if name == 'model_info'
@@ -312,12 +412,23 @@ module VGD
       def show
         @look_at = Time.now + LOOK
         model = Sketchup.active_model || nil
-        now = { 'port' => @port, 'key' => @key, 'tep' => Windows.path(model), 'chua_luu' => !model.nil? && model.modified?, 'chon' => model ? model.selection.size : 0 }
+        watch_model(model)
+        now = { 'port' => @port, 'key' => @key, 'tep' => Windows.path(model), 'chua_luu' => !model.nil? && model.modified?, 'chon' => model ? model.selection.size : 0,
+                'dem' => mark, 'ghim' => Pins.current&.open.to_a.size, 'cho' => Outside.current.questions, 'luu' => @saved }
         return if now == @shown
 
         FileUtils.mkdir_p(File.dirname(file))
         Store.write_json(file, now)
         @shown = now
+      end
+
+      # Đổi tab (SketchUp 2027) thì bỏ comment đang gõ dở. SketchUp có báo khi đổi tab, nhưng tài liệu không hứa là luôn báo
+      def watch_model(model)
+        return if model.equal?(@model)
+
+        @model = model
+        AiChat.watch_once(model) if AiChat.respond_to?(:watch_once)
+        @pins.close
       end
 
       def file

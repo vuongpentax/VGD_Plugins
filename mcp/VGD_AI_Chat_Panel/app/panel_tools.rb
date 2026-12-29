@@ -196,7 +196,7 @@ module VGD
         paged(words, result['isError'] == true)
       end
 
-      # ---- SketchUp: bên đó xét quyền bằng đúng luật của khung chat riêng, cần phép thì gửi câu hỏi về đây
+      # ---- SketchUp: bên đó xét quyền bằng đúng luật của khung chat, cần phép thì gửi câu hỏi về đây
 
       def in_sketchup(link, window, tool, args, &done)
         @links.call(link, tool, args, 'cua_so' => window.pid, 'luot' => @turn_info.call) { |result| from_sketchup(window, tool, result, &done) }

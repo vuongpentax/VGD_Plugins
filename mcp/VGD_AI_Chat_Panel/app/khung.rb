@@ -2,7 +2,7 @@
 # Phần chat của bong bóng chung cho SketchUp, 3ds Max, AutoCAD. Dùng đúng mã khung chat của plugin SketchUp (thư mục chat/), chạy bằng Ruby đi kèm.
 #   rubyw khung.rb <số cửa sổ>      do cửa sổ (window/Khung.cs) mở; 0 hoặc bỏ trống là không có cửa sổ, chỉ khi test
 # Nói với cửa sổ qua stdin, stdout, mỗi dòng một việc:
-#   TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đang chờ người dùng, phải thấy được khung.
+#   TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đang chờ người dùng, phải thấy được khung.   LEN  đưa khung lên trước để gõ chữ.
 #   TAT  người dùng bấm tắt hẳn bong bóng: cửa sổ đóng, rồi bên này thoát theo.
 #   PHANMEM <số>  bao nhiêu cửa sổ SketchUp, 3ds Max, AutoCAD đang mở.   Bên kia đóng stdin là tắt.
 require 'json'
@@ -15,7 +15,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page apps craft panel_tools panel rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page apps craft panel_tools su_side panel rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -37,7 +37,7 @@ module VGD
         # Một cửa sổ, một chỗ đặt khung cho mọi đoạn chat
         dock = ->(_, on_fail) { @dock ||= ScreenDock.new(window, -> { @rooms.now.redraw_tray }, on_fail) } unless window.zero?
         @rooms = Rooms.new(on_open: ->(count) { say("PHANMEM #{@open = count}") unless count == @open }) do |rooms, first|
-          Panel.new(rooms, first: first, dock: dock, on_quit: -> { say('TAT') })
+          Panel.new(rooms, first: first, dock: dock, on_quit: -> { say('TAT') }, on_type: -> { say('LEN') })
         end
       end
 

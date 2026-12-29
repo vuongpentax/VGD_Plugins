@@ -2,6 +2,14 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Bỏ khung chat riêng trong SketchUp (beta.38):
+
+- Chỉ còn một bong bóng chung. Nút trên thanh công cụ và menu VGD AI Chat mở, ẩn nó; mục "Khung chat riêng trong SketchUp" đã bỏ. Máy chưa cài bong bóng thì nút nhắc chạy CAI_DAT.BAT.
+- Comment ghim trên model: nút Comment nằm trên đầu bong bóng khi SketchUp đang mở. Bấm chọn món trong SketchUp thì bong bóng lên trước để gõ. Comment đã ghim còn nguyên.
+- Đoạn chat theo từng file: mở file nào thì bong bóng mời mở đoạn chat của file đó, danh sách cũng xếp các đoạn đó lên đầu. Đoạn chat cũ trong SketchUp, kể cả đoạn đã cất, nằm chung trong danh sách, không phải làm gì thêm.
+- Mục Kết nối của SketchUp thành mục Claude bên ngoài trong bong bóng, câu hỏi cho phép cũng hiện ở đó. Đã nối Claude Code, app Claude từ trước thì khỏi nối lại.
+- Phải mở lại SketchUp sau khi cài.
+
 Sửa gấp Gemini (beta.37):
 
 - Gemini chạy lại được: hết báo `invalid value for setting "agentMode"`. Bản beta.35, beta.36 gửi cho chương trình của Google một giá trị mà nó không nhận. Quyền vẫn như cũ: Gemini không tự duyệt, chỉ dùng công cụ của khung chat, cần phép thì hỏi.

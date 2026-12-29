@@ -30,7 +30,7 @@ module VGD
       # Không có Auto và Bypass: chương trình bên ngoài không được tự làm mọi thứ
       LEVELS = [
         ['plan', 'Chỉ xem', 'Đo, chụp, soát model. Không sửa gì.'],
-        ['default', 'Hỏi trước mỗi lần sửa', 'Mỗi lần vẽ hay sửa đều hỏi trong SketchUp.'],
+        ['default', 'Hỏi trước mỗi lần sửa', 'Mỗi lần vẽ hay sửa đều hỏi anh/chị.'],
         ['acceptEdits', 'Tự sửa model', 'Vẽ và sửa model không hỏi. Xoá file, lưu đè, ghi file vẫn hỏi.']
       ].freeze
       LEVEL = 'default'
@@ -54,7 +54,7 @@ module VGD
         @current ||= new
       end
 
-      # Báo cho khung chat vẽ lại khi có gì đổi
+      # Báo cho bong bóng chung (desk.rb) vẽ lại khi có gì đổi
       attr_writer :on_change
       # where: off, here, elsewhere (cửa sổ khác đang giữ), port (chương trình khác chiếm cổng)
       attr_reader :where, :said
@@ -142,7 +142,12 @@ module VGD
         @saved = Store.settings['outside'].to_h
       end
 
-      # ---- trạng thái cho khung chat
+      # Bao nhiêu câu đang chờ người dùng bấm
+      def questions
+        @questions.size
+      end
+
+      # ---- trạng thái cho trang ở bong bóng chung
 
       def value
         { 'on' => saved['on'] == true, 'where' => @where, 'level' => level, 'levels' => LEVELS, 'said' => said, 'busy' => !@steps.nil?,
@@ -164,7 +169,7 @@ module VGD
         changed
       end
 
-      # ---- người dùng bấm trong khung chat
+      # ---- người dùng bấm trên trang
 
       # free: vẽ và sửa model khỏi hỏi trong IDLE giây tới. Xoá, lưu đè thì lần nào cũng hỏi
       def answer(id, allowed, free = false)
@@ -176,18 +181,17 @@ module VGD
         changed
       end
 
-      def undo
+      # Có thao tác khác xen vào thì trả số thao tác đó mà chưa lùi, để hỏi người dùng rồi gọi lại với sure
+      def undo(sure = false)
         others = @undo.others
         return if undoing? || !undo_ready? || panel_working?
-
-        warning = "Từ lúc Claude bên ngoài bắt đầu sửa có #{others} thao tác khác xen vào (anh/chị tự sửa, khung chat, hoặc plugin khác). " \
-                  "SketchUp chỉ lùi theo thứ tự, nên hoàn tác sẽ bỏ luôn các thao tác đó.\n\nVẫn hoàn tác? Muốn lấy lại thì bấm Ctrl+Y."
-        return if others.positive? && UI.messagebox(warning, MB_OKCANCEL) != IDOK
+        return others if others.positive? && !sure
 
         @undo.run do |count, complete|
           tell(complete ? "Đã hoàn tác phần Claude bên ngoài vừa làm (#{count} bước). Muốn lấy lại thì bấm Ctrl+Y #{count} lần." : "Mới lùi được #{count} bước, SketchUp không cho lùi thêm. Cần thì mở bản sao lưu.")
         end
         changed
+        nil
       end
 
       # ---- SketchUp báo
@@ -220,8 +224,8 @@ module VGD
         'Công cụ xem, đo, dựng và sửa model trong cửa sổ SketchUp đang mở trên máy này, qua plugin VGD AI Chat. ' \
           'Gọi model_info trước: kết quả đầu tiên kèm hướng dẫn, quy tắc và kinh nghiệm riêng của người dùng, đọc rồi làm theo tới hết cuộc trò chuyện. ' \
           'Đổi sang file SketchUp khác thì cũng phải gọi lại model_info; mở nhiều cửa sổ thì chọn bằng windows. Đơn vị nội bộ là inch, dùng .mm. ' \
-          'Việc cần phép (sửa model, xoá, lưu đè, ghi file, comment của người khác) thì SketchUp tự hỏi người dùng trong khung VGD AI Chat; ' \
-          'nói trước cho họ biết để mở SketchUp bấm. Lời cho phép nhắn ở đây không thay được lần bấm đó. Không được phép thì dừng, đừng làm bằng cách khác.'
+          'Việc cần phép (sửa model, xoá, lưu đè, ghi file, comment của người khác) thì khung VGD AI Chat trên máy tự hỏi người dùng; ' \
+          'nói trước cho họ biết để bấm. Lời cho phép nhắn ở đây không thay được lần bấm đó. Không được phép thì dừng, đừng làm bằng cách khác.'
       end
 
       def tools
@@ -569,10 +573,10 @@ module VGD
       # ---- được đụng vào model lúc nào
 
       def panel_working?
-        AiChat.current_chat&.working? == true
+        Desk.current.working?
       end
 
-      # Khối nhận nil là làm được, nhận chữ là lý do không làm. Khung chat đang làm thì chờ
+      # Khối nhận nil là làm được, nhận chữ là lý do không làm. Bong bóng chat đang làm thì chờ
       def when_here(&run)
         return run.call(refusal) unless panel_working? || undoing?
 
@@ -613,7 +617,7 @@ module VGD
           next finish(call, refused('Cửa sổ SketchUp đã chọn làm lâu quá nên đã thôi chờ, có thể việc vẫn đang chạy. Chờ một lát rồi gọi model_info xem lại model.')) if call.relay
 
           asking = @questions.any? { |_, question| question.call.equal?(call) }
-          finish(call, refused(asking ? 'Người dùng chưa trả lời câu hỏi trong SketchUp nên chưa làm gì. Nhắc họ mở khung VGD AI Chat, rồi gọi lại.' : 'Khung chat trong SketchUp đang làm việc khác nên chưa làm gì. Chờ một lát rồi gọi lại.'))
+          finish(call, refused(asking ? 'Người dùng chưa trả lời câu hỏi nên chưa làm gì. Nhắc họ mở khung VGD AI Chat, rồi gọi lại.' : 'Khung chat đang làm việc khác trong SketchUp nên chưa làm gì. Chờ một lát rồi gọi lại.'))
           changed
         end
       end
@@ -634,15 +638,17 @@ module VGD
         batch.marking = true
       end
 
-      # ---- hỏi người dùng, luôn ở trong SketchUp
+      # ---- hỏi người dùng, trong bong bóng chung
 
       def ask(kinds, files, detail, &done)
         free_until = @now.session.batch.free_until
         return done.call(true, true) if kinds == [Risk::DRAW] && free_until && Time.now < free_until
+        # Không có chỗ hỏi thì không làm
+        return done.call(false) unless Desk.installed?
 
         @question_id += 1
         @questions[@question_id] = Question.new(@now, kinds, files, detail, done)
-        AiChat.chat.show
+        Desk.need_bubble
         Sketchup.status_text = 'Claude bên ngoài đang chờ anh/chị cho phép trong khung VGD AI Chat.'
         changed
       end

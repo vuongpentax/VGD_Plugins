@@ -138,8 +138,8 @@ module ReloadBox
 
   @fails = []
 
-  def self.check(name, ok)
-    puts "#{ok ? 'OK  ' : 'FAIL'} #{name}"
+  def self.check(name, ok, detail = nil)
+    puts "#{ok ? 'OK  ' : 'FAIL'} #{name}#{" #{detail.inspect}" unless ok || detail.nil?}"
     @fails << name unless ok
   end
 
@@ -173,25 +173,22 @@ module ReloadBox
     check 'mỗi model chỉ gắn một bộ theo dõi lưu file', model.watchers.size == 1
     model.watchers[0].onPostSaveModel(model)
     app.onQuit
-    check 'chưa mở khung chat thì các sự kiện của SketchUp không tạo khung chat', AiChat.current_chat.nil?
     calls = []
-    chat = AiChat.chat
-    %i[switch_model model_saved model_changed].each { |name| chat.define_singleton_method(name) { |*args| calls << [name, *args] } }
+    desk = AiChat::Desk.current
+    %i[model_opened model_saved model_changed].each { |name| desk.define_singleton_method(name) { |*args| calls << [name, *args] } }
     app.onNewModel(model)
     app.onOpenModel(model)
     model.watchers[0].onPostSaveModel(model)
-    check 'file mới, mở file, lưu file đều báo cho khung chat', calls == [[:switch_model, true, model], [:switch_model, false, model], [:model_saved, model]]
+    check 'file mới, mở file, lưu file đều báo cho đường tới bong bóng', calls == [[:model_opened, model], [:model_opened, model], [:model_saved, model]], calls
     calls.clear
     %i[onTransactionCommit onTransactionUndo onTransactionRedo onTransactionAbort].each { |name| model.watchers[0].public_send(name, model) }
-    check 'thao tác xong, Undo, Redo thì khung chat đọc lại comment', calls == [[:model_changed, :committed, model], [:model_changed, :undone, model], [:model_changed, :redone, model], [:model_changed, nil, model]]
-    calls.clear
-    %i[sync tab_closing].each { |name| chat.define_singleton_method(name) { |*args| calls << [name, *args] } }
+    check 'thao tác xong, Undo, Redo thì comment được đọc lại', calls == [[:model_changed, :committed, model], [:model_changed, :undone, model], [:model_changed, :redone, model], [:model_changed, nil, model]]
+    %i[model_opened model_saved model_changed].each { |name| desk.singleton_class.send(:remove_method, name) }
     other = Sketchup::Model.new('')
     app.onActivateModel(other)
     app.onActivateModel(other)
     app.onCloseModel(other)
-    check 'đổi tab, đóng tab đều báo cho khung chat; tab mới thấy lần đầu thì gắn bộ theo dõi một lần', calls == [[:sync], [:sync], [:tab_closing, other]] && other.watchers.size == 1
-    AiChat.instance_variable_set(:@chat, nil)
+    check 'tab mới thấy lần đầu thì gắn bộ theo dõi một lần, đóng tab thì quên', other.watchers.size == 1 && !AiChat.watched.key?(other)
     Sketchup.active_model = nil
   end
 
@@ -219,18 +216,15 @@ module ReloadBox
     File.write(File.join(folder, 'vgd_claude_chat.rb'), '')
     observers = FAKE[:observers]
     AiChat.instance_variable_set(:@old_version, nil)
-    chat = AiChat.instance_variable_get(:@chat)
-    AiChat.instance_variable_set(:@chat, nil)
     verbose, $VERBOSE = $VERBOSE, nil
     load File.join(folder, 'vgd_ai_chat', 'main.rb')
     $VERBOSE = verbose
     check 'bản tên cũ còn cài thì không theo dõi model, không mở cổng', FAKE[:observers] == observers && AiChat::Outside.current.where == 'off'
     button = FAKE[:menus].last.items.first
     [-> { button.press }, -> { FAKE[:menus].last.items.last.last.call }].each { |press| press.call }
-    check 'bấm nút hay tải lại đều chỉ cách gỡ bản cũ, không mở khung chat', FAKE[:messages].last(2).all? { |m| m.include?('gỡ VGD Claude Chat') } && AiChat.current_chat.nil?
+    check 'bấm nút hay tải lại đều chỉ cách gỡ bản cũ', FAKE[:messages].last(2).all? { |m| m.include?('gỡ VGD Claude Chat') }
   ensure
     AiChat.instance_variable_set(:@old_version, nil)
-    AiChat.instance_variable_set(:@chat, chat)
     FileUtils.rm_rf(folder)
   end
 
@@ -243,33 +237,30 @@ module ReloadBox
     check 'khởi động tạo một toolbar, một bộ theo dõi', before[1..2] == [1, 1]
     check 'lần đầu cài thì toolbar hiện ngay', FAKE[:shown] == [:show]
 
+    items = FAKE[:menus].last.items.map { |item| item.is_a?(Array) ? item.first : :button }
+    check 'menu chỉ còn nút bật khung chat và Tải lại code', items == [:button, 'Tải lại code'], items
+    FAKE[:menus].last.items.first.press
+    check 'chưa cài bong bóng thì chỉ cách cài, không mở khung nào khác', FAKE[:messages].last.include?('CAI_DAT.BAT')
     watching
-    first = AiChat.chat
+    first = AiChat::Desk.current
     check 'tải lại báo đúng số phiên bản mới',
           edit(File.join(code, 'version.rb')) { |t| t.sub(/'\d[^']*'/, "'9.9.9'") } == 'Đã tải lại VGD AI Chat 9.9.9.'
-    check 'khung chat được tạo mới từ mã mới', !AiChat.chat.equal?(first)
+    check 'đường tới bong bóng được tạo mới từ mã mới', !AiChat::Desk.current.equal?(first)
     check 'không thêm menu, toolbar, bộ theo dõi', FAKE.values_at(:menus, :bars).map(&:size) + [FAKE[:observers]] == before
 
     check 'tải lại nạp đủ mọi file mã', Dir.children(code).grep(/\.rb\z/).map { |f| f[0..-4] }.sort == (AiChat::CODE_FILES + ['main']).sort
-    first = AiChat.chat
+    first = AiChat::Desk.current
     message = edit(File.join(code, 'chat.rb')) { |t| "#{t}\nend end" }
     check 'sai cú pháp thì giữ bản đang chạy', message.start_with?('Tải lại thất bại:') && message.end_with?('Bản đang chạy được giữ nguyên.')
-    check 'bản đang chạy còn nguyên', AiChat.chat.equal?(first)
+    check 'bản đang chạy còn nguyên', AiChat::Desk.current.equal?(first)
 
     message = edit(File.join(code, 'chat.rb')) { |t| "#{t}\nraise 'hỏng'" }
     check 'lỗi lúc nạp thì khuyên mở lại SketchUp', message.include?('hỏng') && message.end_with?('Hãy mở lại SketchUp nếu giao diện báo lỗi.')
 
     reload
-    AiChat.chat.instance_variable_set(:@turn, Object.new)
-    check 'đang trả lời thì không tải lại', reload == 'Đang trả lời trong khung chat. Hãy chờ xong rồi tải lại code.'
-
-    AiChat.chat.instance_variable_set(:@turn, nil)
-    setup = AiChat.chat.instance_variable_get(:@setup)
-    { 'installing' => 'Đang cài Claude.', 'logging_in' => 'Đang chờ đăng nhập Claude.' }.each do |state, reason|
-      setup.instance_variable_set(:@state, state)
-      check "#{reason[0..-2].downcase} thì không tải lại", reload == "#{reason} Hãy chờ xong rồi tải lại code."
-    end
-    setup.instance_variable_set(:@state, 'ready')
+    AiChat::Desk.current.instance_variable_set(:@job, Struct.new(:open).new(true))
+    check 'bong bóng đang làm trong SketchUp thì không tải lại', reload == 'Bong bóng chat đang làm trong SketchUp. Hãy chờ xong rồi tải lại code.'
+    AiChat::Desk.current.instance_variable_set(:@job, nil)
     check 'rảnh thì tải lại được', reload.start_with?('Đã tải lại VGD AI Chat ')
     connection
     beside_old

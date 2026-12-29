@@ -55,10 +55,8 @@ module VGD
         @setup = Setup.new(@engine) { setup_changed }
         @limits = Limits.new { push_limits }
         @models = Models.new { models_changed }
-        Outside.current.on_change = -> { push_outside }
         @links = new_links
-        @links.on_change = -> { push_links }
-        @pins = PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
+        @pins = new_pins
         @dock = new_dock(-> { push_tray }, ->(why = "Không áp được khung chat vào mép cửa sổ #{Shared.name} trên máy này, nên để khung tự do.") { push('type' => 'message', 'role' => 'note', 'text' => why) })
         # @tab: tab đang hiện trong khung chat. @work: tab của lượt đang chạy hoặc lượt vừa xong
         @tabs = [@tab = first_tab]
@@ -103,11 +101,6 @@ module VGD
         when 'installing' then "Đang cài #{@engine.label}."
         when 'logging_in' then "Đang chờ đăng nhập #{@engine.label}."
         end
-      end
-
-      # Bot trong khung chat đang làm: Claude bên ngoài (outside.rb) phải chờ
-      def working?
-        !@turn.nil? || @tabs.any? { |tab| tab.undo.running? }
       end
 
       # fresh: vừa tạo file mới, nên mở đoạn chat trống dù hai file đều chưa có tên
@@ -175,9 +168,7 @@ module VGD
         @setup.shutdown
         @limits.shutdown
         @models.shutdown
-        @links.on_change = nil
         @links.shutdown
-        Outside.current.on_change = nil
         stop_watching
         stop_looking
         Shared.release
@@ -213,6 +204,10 @@ module VGD
 
       def new_links
         Links.new
+      end
+
+      def new_pins
+        PinPanel.new(->(event) { push(event) }, -> { @dialog.bring_to_front if visible? })
       end
 
       def new_tools
@@ -269,21 +264,9 @@ module VGD
         @dialog.add_action_callback('big') { |_, on| @dock.big = on == true }
         @dialog.add_action_callback('page_size') { |_, width, height, ratio| @dock.page_size(width, height, ratio) }
         @dialog.add_action_callback('bubble_note') { |_, shown, wide, tall| @dock.note = wide ? [wide, tall] : shown == true }
-        @dialog.add_action_callback('outside') { |_| Outside.current.refresh && push_outside }
-        @dialog.add_action_callback('outside_on') { |_, on| on == true ? Outside.current.turn_on : Outside.current.turn_off }
-        @dialog.add_action_callback('outside_take') { |_| Outside.current.take }
-        @dialog.add_action_callback('outside_level') { |_, level| Outside.current.level = level.to_s }
-        @dialog.add_action_callback('outside_key') { |_| new_outside_key }
-        @dialog.add_action_callback('outside_code') { |_, add| add == true ? Outside.current.add_to_code : Outside.current.remove_from_code }
-        @dialog.add_action_callback('outside_app') { |_| Outside.current.make_package }
-        @dialog.add_action_callback('outside_copy') { |_| push('type' => 'copy', 'text' => Outside.current.code_command) }
-        @dialog.add_action_callback('outside_answer') { |_, id, allowed, free| Outside.current.answer(id.to_i, allowed == true, free == true) }
-        @dialog.add_action_callback('outside_undo') { |_| Outside.current.undo }
         @dialog.add_action_callback('apps_stop') { |_| stop_other_app }
         @dialog.add_action_callback('join') { |_| sync || join_shared }
         @dialog.add_action_callback('go_home') { |_| sync || go_home }
-        @dialog.add_action_callback('links') { |_| push_links }
-        @dialog.add_action_callback('link_on') { |_, id, on| @links.turn(id.to_s, on == true) }
         @dialog.add_action_callback('install') { |_| @setup.install }
         @dialog.add_action_callback('login') { |_| log_in }
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
@@ -520,8 +503,6 @@ module VGD
         push_limits
         push_rules
         push_notes
-        push_outside
-        push_links
         push_tray
         @apps_shown = nil
         push_apps
@@ -1471,23 +1452,6 @@ module VGD
         nil
       rescue RuntimeError, SystemCallError => e
         "#{skill['title']}: #{e.message}"
-      end
-
-      # ---- 3ds Max, AutoCAD (links.rb)
-
-      def push_links
-        push('type' => 'links', 'list' => @links.value)
-      end
-
-      # ---- Claude bên ngoài (outside.rb)
-
-      def push_outside
-        push({ 'type' => 'outside' }.merge(Outside.current.value))
-      end
-
-      def new_outside_key
-        warning = "Đổi khoá kết nối?\n\nChương trình đang nối bằng khoá cũ sẽ mất kết nối ngay. Claude Code thì phải bấm Nối với Claude Code lần nữa."
-        Outside.current.new_key if UI.messagebox(warning, MB_OKCANCEL) == IDOK
       end
 
       # ---- kỹ năng

@@ -163,8 +163,10 @@ module VGD
 
     # Bong bóng chung: một khung chat cho cả ba phần mềm. Phần chat, cấp độ quyền, model, quy tắc đều là của Chat; ở đây chỉ đổi những chỗ gắn với SketchUp
     class Panel < Chat
-      # Đoạn chat ở nơi khác đưa vào danh sách
-      OTHERS = 15
+      # Đọc chừng này tệp đoạn chat mới nhất cho danh sách đoạn cũ
+      OTHERS = 60
+      # Một đoạn chat nhớ chừng này file đã làm trong đó
+      FILES = 8
       BACKUPS = { 'max' => Links::Max::FOLDER, 'cad' => Links::Cad::FOLDER }.freeze
       LOOKING = { 'windows' => 'Đang xem các cửa sổ đang mở', 'open_app' => 'Đang mở phần mềm' }.freeze
 
@@ -173,13 +175,14 @@ module VGD
 
       attr_reader :id
 
-      # rooms: các đoạn chat đang mở (rooms.rb). dock: khối dựng phần chỗ đặt khung. on_quit: người dùng bấm tắt hẳn bong bóng
-      def initialize(rooms, first: true, dock: nil, on_quit: nil)
+      # rooms: các đoạn chat đang mở (rooms.rb). dock: khối dựng phần chỗ đặt khung. on_quit: người dùng bấm tắt hẳn bong bóng. on_type: đưa bong bóng lên trước để gõ
+      def initialize(rooms, first: true, dock: nil, on_quit: nil, on_type: nil)
         @rooms = rooms
         @first = first
         @id = SecureRandom.hex(4)
         @make_dock = dock
         @on_quit = on_quit
+        @on_type = on_type
         super()
       end
 
@@ -266,11 +269,29 @@ module VGD
         other_chat
       end
 
+      # Mở một đoạn đã cất trong chính tệp đang mở ở đây
+      def open_kept(entry)
+        kept = @tab.data['old'][entry[:i]] if entry[:i]
+        return if kept.nil? || busy?
+
+        rest = @tab.data['old'].reject.with_index { |_, i| i == entry[:i] }
+        @tab.data = Store.start_over(@tab.data.merge('old' => rest)).merge(kept.reject { |key, _| key == 'at' })
+        @tab.save
+        push_state
+      end
+
+      # Xoá một đoạn đã cất trong tệp đang mở ở đây
+      def drop_kept(entry)
+        @tab.data['old'].delete_at(entry[:i]) if entry[:i]
+        @tab.save
+        nil
+      end
+
       # Bỏ đoạn này, bong bóng và các đoạn khác vẫn chạy
       def leave
         stop
+        @pins.close
         [@setup, @limits, @models].each(&:shutdown)
-        @links.on_change = nil
         @links.shutdown
         stop_watching
         stop_looking
@@ -328,11 +349,12 @@ module VGD
         @rooms.push
       end
 
-      # Đoạn đang làm thì để nó làm tiếp, mở thêm một đoạn
+      # Đoạn đang làm thì để nó làm tiếp, mở thêm một đoạn. Đoạn của riêng một file SketchUp (khung chat các bản trước) thì để yên ở file đó
       def reset_chat
-        return super unless working_here?
+        return working_here? ? @rooms.open_new || say_full : super if @tab.file.nil? || Store.loose?(@tab.file) || working_here?
 
-        say_full unless @rooms.open_new
+        @tab.join(nil)
+        other_chat
       end
 
       def say_full
@@ -351,6 +373,17 @@ module VGD
         @links = AppLinks.new
       end
 
+      # Comment ghim và đường nối cho Claude bên ngoài nằm trong SketchUp (su_side.rb)
+      def new_pins
+        @side = SuSide.new(@links, ->(event) { push(event) }, -> { front }, -> { come_front })
+      end
+
+      # Người dùng vừa bấm trên model và sắp gõ comment
+      def come_front
+        @dock.fold(false) if @dock.folded?
+        @on_type&.call
+      end
+
       def new_dock(on_change, on_fail)
         @make_dock ? @make_dock.call(on_change, on_fail) : NoDock.new
       end
@@ -358,6 +391,16 @@ module VGD
       def add_callbacks
         super
         @dialog.add_action_callback('quit_bubble') { |_| @on_quit&.call }
+        @dialog.add_action_callback('outside') { |_, open| @side.outside = open == true }
+        @dialog.add_action_callback('outside_on') { |_, on| @side.outside('bat', on == true) }
+        @dialog.add_action_callback('outside_take') { |_| @side.outside('gianh') }
+        @dialog.add_action_callback('outside_level') { |_, level| @side.outside('cap', level.to_s) }
+        @dialog.add_action_callback('outside_key') { |_| new_outside_key }
+        @dialog.add_action_callback('outside_code') { |_, add| @side.outside('code', add == true) }
+        @dialog.add_action_callback('outside_app') { |_| @side.outside('app') }
+        @dialog.add_action_callback('outside_copy') { |_| @side.copy }
+        @dialog.add_action_callback('outside_answer') { |_, id, allowed, free| @side.answer(id.to_s, allowed == true, free == true) }
+        @dialog.add_action_callback('outside_undo') { |_| @side.undo }
         @dialog.add_action_callback('room') { |_, id| @rooms.switch(id.to_s) }
         @dialog.add_action_callback('room_close') { |_, id| close_room(id.to_s) }
         @dialog.add_action_callback('craft') { |_| push_craft }
@@ -365,6 +408,11 @@ module VGD
         @dialog.add_action_callback('craft_folder') { |_| craft_folder && push_craft }
         @dialog.add_action_callback('note_view') { |_, app, pid| note_view(app.to_s, pid.to_i) }
         @dialog.add_action_callback('note_spot') { |_, id, key, x, y| note_spot(id.to_s, key, x.to_f, y.to_f) }
+      end
+
+      def new_outside_key
+        warning = "Đổi khoá kết nối?\n\nChương trình đang nối bằng khoá cũ sẽ mất kết nối ngay. Claude Code thì phải bấm Nối với Claude Code lần nữa."
+        @side.outside('khoa') if UI.messagebox(warning, MB_OKCANCEL) == IDOK
       end
 
       def new_tools
@@ -380,6 +428,7 @@ module VGD
             push_activity("Chờ đoạn chat khác làm xong trong #{name}") if waited
           end
           tools.on_change = ->(window, tool, can) do
+            about(@work, window)
             @work.undo.changed(window, tool, can)
             @rooms.touched(self, window)
           end
@@ -462,30 +511,71 @@ module VGD
 
         @rooms.opened(@links.windows.size)
         see_front
+        @side.look
+        follow_saved
         return if @turn || @tab.undo.running?
 
         @links.look
         push_programs
-        follow
         super
       rescue SystemCallError
         nil
       end
 
-      # Nhắn ở khung chat riêng trong SketchUp thì khung này đi theo đoạn đó
-      def follow
-        found = Shared.pointed
-        # Đoạn do chính bong bóng này nhắn thì đã có ô riêng
-        return if found.nil? || found[:file] == @tab.file || found[:app] == Shared.app || @rooms.with_file(found[:file])
+      # ---- đoạn chat của từng file: mở file nào thì mời mở đoạn đã nhắn về file đó
 
-        @tab.join(found[:file])
-        other_chat
+      # File đang dùng có đoạn riêng mà đoạn đang hiện không nói gì về file đó
+      def offer
+        window = front
+        return if window.nil? || !window.path.include?('/') || about?(@tab.file, @tab.data, window)
+
+        key = [window.path, @tab.file, File.mtime(Store.chats).to_f]
+        @offer_for, @offered = key, chats_in_files.find { |entry| entry[:here] } if key != @offer_for
+        { 'file' => window.name, 'title' => @offered[:title] } if @offered
       end
 
-      def offer; end
+      def join_shared
+        open_entry(@offered) if @offered
+      end
+
+      # Đoạn này có làm với file đang mở ở cửa sổ đó. Đoạn từ khung chat trong SketchUp ở các bản trước thì nằm ở tệp đặt theo đường dẫn file
+      def about?(file, data, window)
+        return true if data['log'].to_a.any? && data['cac_tep'].to_a.any? { |path| same?(path, window.path) }
+
+        window.app == 'su' && file == Store.chat_file(window.path)
+      end
+
+      def same?(one, other)
+        one.to_s.downcase.tr('\\', '/') == other.downcase.tr('\\', '/')
+      end
+
+      def about(tab, window)
+        return unless window&.path.to_s.include?('/')
+
+        tab.data['cac_tep'] = ([window.path] + tab.data['cac_tep'].to_a.reject { |path| same?(path, window.path) }).first(FILES)
+      end
+
+      # Model chưa lưu mà đã nhắn, giờ vừa lưu thành file: đoạn này đi theo file đó
+      def follow_saved
+        now = @links.of('su').windows.map { |window| [window.pid, window] }.to_h
+        @unsaved, before = now.select { |_, window| window.path.empty? }, @unsaved.to_h
+        return if @tab.data['log'].empty? || @talked_with.nil? || !before.key?(@talked_with)
+
+        window = now[@talked_with]
+        return if window.nil? || window.path.empty?
+
+        @talked_with = nil
+        return unless same?(window.more.to_h['luu'], window.path)
+
+        about(@tab, window)
+        @tab.save
+      end
 
       def place_tab
         @tab.name = talk_name
+        window = front
+        about(@tab, window)
+        @talked_with = window&.app == 'su' && window.path.empty? ? window.pid : nil
       end
 
       # Thư mục của cuộc trò chuyện đang dở được giữ, vì Claude Code tìm cuộc trò chuyện cũ theo thư mục
@@ -560,7 +650,7 @@ module VGD
       end
 
       def opened(window)
-        "#{window.path.empty? ? window.name : window.path}#{" (cửa sổ #{window.pid})" if @links.of(window.app).windows.size > 1}#{" đang chọn #{window.picked} đối tượng" if window.app == 'su'}"
+        "#{window.path.empty? ? window.name : window.path}#{" (cửa sổ #{window.pid})" if @links.of(window.app).windows.size > 1}#{" đang chọn #{window.picked} đối tượng#{", #{@side.waiting(window)} comment chưa xong" if @side.waiting(window).positive?}" if window.app == 'su'}"
       end
 
       # ---- một lượt
@@ -573,7 +663,7 @@ module VGD
         @rooms.push
       end
 
-      # Gửi kèm mỗi lần gọi vào SketchUp, để bên đó xét phép y như khung chat riêng (desk.rb)
+      # Gửi kèm mỗi lần gọi vào SketchUp, để bên đó xét phép (desk.rb)
       def turn_info
         { 'so' => @number, 'cap' => @gate.mode, 'thu_muc' => @gate.folder, 'loi' => @words, 'luu' => !@spoken && Store.settings['save_open'] == true }
       end
@@ -599,16 +689,26 @@ module VGD
         id == 'su' && TOOL_NAMES[name] ? "#{place}: #{TOOL_NAMES[name].sub('Đang', 'đang').sub(' trong SketchUp', '')}" : "#{place}: đang làm"
       end
 
-      # ---- đoạn chat cũ: của đoạn đang mở, rồi tới các đoạn khác trên máy
+      # ---- đoạn chat cũ: của file đang dùng trước, rồi tới các đoạn khác trên máy
 
       def old_list
-        here = @tab.data['old'].map { |chat| old_title(chat) }
-        here + other_chats.map { |entry| { 'at' => entry[:at], 'title' => "#{entry[:title]}#{" (#{entry[:place]})" if entry[:place]}" } }
+        window = front
+        @old = chats_in_files
+        @old.map { |entry| { 'at' => entry[:at], 'title' => "#{entry[:title]}#{" (#{entry[:place]})" if entry[:place] && !entry[:here]}", 'cua' => (window.name if entry[:here]) }.compact }
       end
 
-      def other_chats
-        @others = Dir.children(Store.chats).grep(/\A\w+\.json\z/).map { |name| File.join(Store.chats, name) }.reject { |file| file == @tab.file }
-                     .sort_by { |file| -Store.looks(file).to_a.first.to_f }.first(OTHERS * 2).map { |file| summary(file) }.compact.first(OTHERS)
+      # Mỗi tệp có một đoạn đang nói và mấy đoạn đã cất. Đoạn đang hiện thì bỏ ra
+      def chats_in_files
+        window = front
+        window = nil unless window&.path.to_s.include?('/')
+        files = Dir.children(Store.chats).grep(/\A\w+\.json\z/).map { |name| File.join(Store.chats, name) }.sort_by { |file| -Store.looks(file).to_a.first.to_f }.first(OTHERS)
+        own = window && window.app == 'su' ? Store.chat_file(window.path) : nil
+        files |= [own] if own && File.file?(own)
+        files |= [@tab.file] if @tab.file && File.file?(@tab.file)
+        found = files.flat_map { |file| file == @tab.file ? [] : summary(file) } + kept_chats(@tab.file, @tab.data['old'], @tab.data)
+        found = found.map { |entry| window && about?(entry[:file], entry[:data], window) ? entry.merge(here: true) : entry }
+        here, rest = found.partition { |entry| entry[:here] }
+        here + rest
       end
 
       # Đọc một lần, tới khi tệp đổi
@@ -618,42 +718,66 @@ module VGD
         return kept[1] if kept && kept[0] == looks
 
         data = Store.peek(file)
-        first = data.is_a?(Hash) && data['log'].to_a.find { |m| m['role'] == 'user' }
-        entry = first ? { file: file, title: first['text'].to_s[0, 80], place: data['ten'], at: Time.at(looks[0]).strftime('%d/%m/%Y %H:%M') } : nil
-        @summaries[file] = [looks, entry]
-        entry
+        list = data.is_a?(Hash) && data['log'].is_a?(Array) ? [chat_entry(file, nil, data, Time.at(looks[0]).strftime('%d/%m/%Y %H:%M'))].compact + kept_chats(file, data['old'], data) : []
+        @summaries[file] = [looks, list]
+        list
+      end
+
+      def kept_chats(file, old, data)
+        old.to_a.each_with_index.map { |chat, i| chat_entry(file, i, { 'ten' => data['ten'] }.merge(chat), chat['at']) }.compact
+      end
+
+      # i: số thứ tự trong các đoạn đã cất của tệp đó, nil là đoạn đang nói
+      def chat_entry(file, i, data, at)
+        first = data['log'].to_a.find { |m| m['role'] == 'user' } || data['log'].to_a.first
+        # Phần nội dung không giữ lại, chỉ cần biết có nhắn gì chưa
+        { file: file, i: i, title: first['text'].to_s[0, 80], place: data['ten'], at: at, data: { 'log' => [true], 'cac_tep' => data['cac_tep'] } } if first
       end
 
       def open_old(index)
-        own = @tab.data['old'].size
-        entry = @others.to_a[index - own] if index >= own
-        return if index >= own && entry.nil?
+        entry = @old.to_a[index]
+        open_entry(entry) if entry
+      end
 
-        held = entry && @rooms.with_file(entry[:file])
-        return @rooms.switch(held.id) if held
-        return entry ? continue(file: entry[:file], place: entry[:place]) : super unless working_here?
+      def open_entry(entry)
+        mine = entry[:file] == @tab.file
+        return open_kept(entry) if mine && !working_here?
 
-        # Đoạn đang mở còn làm dở thì mở đoạn cũ ở một ô riêng
-        chat = @tab.data['old'][index] unless entry
-        return say_full unless (room = @rooms.open_new)
-
-        if chat
-          @tab.data['old'].delete(chat)
-          @tab.save
+        held = @rooms.with_file(entry[:file])
+        if held && !mine
+          @rooms.switch(held.id)
+          return entry[:i] ? held.open_kept(entry) : nil
         end
-        room.continue(file: entry && entry[:file], place: entry && entry[:place], chat: chat)
+        # Đoạn đang mở còn làm dở thì mở đoạn cũ ở một ô riêng
+        room = working_here? ? @rooms.open_new : self
+        return say_full unless room
+        return room.continue(chat: take_kept(entry), place: entry[:place]) if mine
+
+        room.continue(file: entry[:file], place: entry[:place])
+        room.open_kept(entry) if entry[:i]
+      end
+
+      # Lấy hẳn một đoạn đã cất ra khỏi tệp đang mở, để làm tiếp ở ô khác
+      def take_kept(entry)
+        chat = @tab.data['old'][entry[:i]]
+        @tab.data['old'].delete_at(entry[:i])
+        @tab.save
+        chat
       end
 
       def delete_old(index)
-        own = @tab.data['old'].size
-        return super if index < own
-        return unless (entry = @others.to_a[index - own])
+        entry = @old.to_a[index]
+        return if entry.nil?
 
-        unless Store.loose?(entry[:file])
-          push('type' => 'message', 'role' => 'note', 'text' => "Đoạn này đi theo file #{entry[:place] || 'SketchUp'}. Muốn xoá thì mở file đó trong SketchUp rồi bấm Chat mới, xoá trong danh sách cũ.")
-          return
-        end
-        FileUtils.rm_f(entry[:file])
+        room = @rooms.with_file(entry[:file])
+        return room.drop_kept(entry) || push_state if room
+
+        data = Store.load_file(entry[:file])
+        rest = data['old'].to_a.dup
+        entry[:i] ? rest.delete_at(entry[:i]) : data = nil
+        # Bỏ đoạn đang nói của một tệp thì đoạn cất gần nhất lên thay, các đoạn kia còn nguyên
+        data ||= rest.empty? ? nil : Store.new_chat.merge(rest.shift.reject { |key, _| key == 'at' })
+        data ? Store.save_file(entry[:file], data.merge('old' => rest)) : FileUtils.rm_f(entry[:file])
         push_state
       end
 
@@ -683,8 +807,6 @@ module VGD
       end
 
       # ---- khung
-
-      def push_outside; end
 
       def ask(kinds, files, detail, place = nil, &done)
         super

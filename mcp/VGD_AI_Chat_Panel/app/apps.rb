@@ -9,8 +9,8 @@ module VGD
     module Apps
       UNSAVED = { 'su' => 'model chưa lưu', 'max' => 'cảnh chưa lưu', 'cad' => 'bản vẽ chưa lưu' }.freeze
 
-      # picked: số món đang chọn, chỉ SketchUp báo
-      Window = Struct.new(:app, :pid, :path, :changed, :picked, :port, :key) do
+      # picked: số món đang chọn, chỉ SketchUp báo. more: mấy mục SketchUp ghi thêm cho su_side.rb, panel.rb
+      Window = Struct.new(:app, :pid, :path, :changed, :picked, :port, :key, :more) do
         def name
           path.empty? ? UNSAVED[app] : File.basename(path)
         end
@@ -99,7 +99,7 @@ module VGD
           return unless Store.running?(pid)
 
           data = Store.peek(File.join(place, name))
-          Window.new(id, pid, data['tep'].to_s, data['chua_luu'] == true, data['chon'].to_i, data['port'].to_i, data['key'].to_s) if data.is_a?(Hash)
+          Window.new(id, pid, data['tep'].to_s, data['chua_luu'] == true, data['chon'].to_i, data['port'].to_i, data['key'].to_s, data.slice('dem', 'ghim', 'cho', 'luu')) if data.is_a?(Hash)
         end
       end
 
@@ -109,7 +109,7 @@ module VGD
         WORDS = { gone: 'Không nối được với SketchUp, có thể vừa đóng. Nhờ người dùng mở lại SketchUp rồi gọi lại.',
                   cut: 'SketchUp ngắt giữa chừng nên chưa biết đã làm tới đâu. Gọi model_info xem lại model trước khi làm tiếp.',
                   locked: 'SketchUp vừa mở lại. Chờ vài giây rồi gọi lại.' }.freeze
-        # Trùng tên với công cụ của khung chat. Còn lại giữ tên như trong khung chat riêng của SketchUp, để cuộc trò chuyện qua lại hai bên khỏi lẫn
+        # Trùng tên với công cụ của khung chat. Còn lại giữ tên như khung chat trong SketchUp ở các bản trước, để đoạn chat cũ nói tiếp khỏi lẫn
         RENAMED = { 'read_more' => 'su_read_more' }.freeze
 
         def id; 'su'; end
@@ -207,11 +207,7 @@ module VGD
         "App Craft đang bật: #{usable.map { |app| "#{app.label} (công cụ #{app.sample})" }.join(', ')}, chỉ dùng file trong #{Craft.folder}"
       end
 
-      # Trang không có gì để bật, tắt; đang mở file nào thì khung chat tự ghi vào tin (panel.rb)
-      def value
-        []
-      end
-
+      # Đang mở file nào thì khung chat tự ghi vào tin (panel.rb)
       def line; end
 
       def begin_turn(session)

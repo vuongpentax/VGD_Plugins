@@ -15,7 +15,7 @@ module VGD
     CODE_CLASSES = %i[Store Shared Guides WinProcess McpServer Teach Rules Experience PluginCommands Risk Consent Gate Guard Permit RubyRunner Pins PinDrawing PinOverlay PinView PinTool PinPanel
                       OwnUndo TurnUndo Changes Backup Query Models Meter Limits Solids Shape Builder Editor TagKinds Survey Takeoff Checkup ViewState Scenes Shot Voice Office Dxf LayoutZip LayoutBook Attachments SentFiles Places Notes NoteView Tools Skills Engines Windows Relay Links InsideServer OutsideServer Mcpb Outside Peer DeskServer Desk Turn Setup Tab WinWindow Bubble Dock Chat].freeze
 
-    # Đổi file trong cùng cửa sổ, hoặc đổi tab (SketchUp 2027), thì khung chat chuyển sang đoạn chat của file đó
+    # Mở file khác, đổi tab (SketchUp 2027): việc đang nhắm file cũ thì phải xem lại model
     class AppWatcher < Sketchup::AppObserver
       def expectsStartupModelNotifications
         true
@@ -24,37 +24,30 @@ module VGD
       def onNewModel(model)
         AiChat.watch(model)
         AiChat.doors.each { |door| door.model_opened(model) }
-        AiChat.current_chat&.switch_model(true, model)
       end
 
       def onOpenModel(model)
-        AiChat.watch(model)
-        AiChat.doors.each { |door| door.model_opened(model) }
-        AiChat.current_chat&.switch_model(false, model)
+        onNewModel(model)
       end
 
-      # Chờ SketchUp đổi tab xong rồi mới xem, vì lúc đóng tab sự kiện này tới trước khi tab mới sẵn sàng
       def onActivateModel(model)
         AiChat.watch_once(model)
-        UI.start_timer(0, false) { AiChat.current_chat&.sync }
       end
 
       # Có từ SketchUp 2027
       def onCloseModel(model)
-        AiChat.current_chat&.tab_closing(model)
         AiChat.unwatch(model)
       end
 
       def onQuit
         AiChat.doors.each(&:shutdown)
-        AiChat.current_chat&.shutdown
       end
     end
 
-    # Lưu lần đầu hoặc lưu sang tên mới thì đoạn chat đi theo ngay. Model đổi, Undo, Redo thì ghim comment được đọc lại
+    # Lưu lần đầu hoặc lưu sang tên mới thì đoạn chat nhớ tên mới. Model đổi, Undo, Redo thì ghim comment được đọc lại
     class SaveWatcher < Sketchup::ModelObserver
       def onPostSaveModel(model)
-        AiChat.current_chat&.model_saved(model)
+        Desk.current.model_saved(model)
       end
 
       def onTransactionCommit(model)
@@ -78,10 +71,9 @@ module VGD
     def self.model_changed(what, model)
       Pins.refresh
       doors.each { |door| door.model_changed(what, model) }
-      current_chat&.model_changed(what, model)
     end
 
-    # Hai đường nhận việc từ ngoài khung chat: Claude bên ngoài, và bong bóng chung
+    # Hai đường nhận việc từ ngoài SketchUp: Claude bên ngoài, và bong bóng chung là khung chat của plugin
     def self.doors
       [Outside.current, Desk.current]
     end
@@ -122,19 +114,10 @@ module VGD
       CODE_FILES.map { |f| File.join(__dir__.dup.force_encoding('UTF-8'), "#{f}.rb") }
     end
 
-    def self.chat
-      @chat ||= Chat.new
-    end
-
-    # nil khi chưa ai mở khung chat trong phiên này
-    def self.current_chat
-      @chat
-    end
-
     def self.reload
       return UI.messagebox(OLD_VERSION) if old_version?
 
-      busy = chat.busy_reason || doors.map(&:busy_reason).compact.first
+      busy = doors.map(&:busy_reason).compact.first
       return UI.messagebox("#{busy} Hãy chờ xong rồi tải lại code.") if busy
 
       begin
@@ -146,16 +129,12 @@ module VGD
     end
 
     def self.load_new_code
-      reopen = chat.visible?
       doors.each(&:shutdown)
-      chat.shutdown
       open_models.each { |model| PinView.hide(model) }
-      @chat = nil
       CODE_CLASSES.each { |name| remove_const(name) if const_defined?(name, false) }
       code_paths.each { |path| load path }
       open_models.each { |model| PinView.show(model) }
       doors.each(&:start)
-      chat.show if reopen
       UI.messagebox("Đã tải lại VGD AI Chat #{VERSION}.")
     rescue StandardError, ScriptError => e
       UI.messagebox("Tải lại thất bại:\n#{e.message}\nHãy mở lại SketchUp nếu giao diện báo lỗi.")
@@ -171,19 +150,16 @@ module VGD
     OLD_VERSION = "Bản cũ VGD Claude Chat còn cài trong SketchUp.\n\nVào Extensions > Extension Manager gỡ VGD Claude Chat, rồi đóng và mở lại SketchUp. " \
                   'Đoạn chat, quy tắc, comment cũ vẫn còn nguyên.'.freeze
 
-    # Có cài bong bóng chung thì nút này bật, tắt nó. Chưa cài, hoặc không mở được, thì dùng khung chat riêng trong SketchUp
+    NO_BUBBLE = 'Máy này chưa có bong bóng chat. Đóng SketchUp, giải nén gói cài VGD AI Chat rồi bấm CAI_DAT.BAT.'.freeze
+
+    # Bật, tắt bong bóng chung (mcp/VGD_AI_Chat_Panel). SketchUp không có khung chat riêng
     def self.toggle
       return UI.messagebox(OLD_VERSION) if old_version?
-      return chat.toggle unless Desk.installed?
+      return UI.messagebox(NO_BUBBLE) unless Desk.installed?
 
       Desk.toggle_bubble
     rescue StandardError => e
-      UI.messagebox("Không mở được bong bóng chat: #{e.message}\nĐang mở khung chat riêng trong SketchUp.")
-      chat.show
-    end
-
-    def self.toggle_own
-      old_version? ? UI.messagebox(OLD_VERSION) : chat.toggle
+      UI.messagebox("Không mở được bong bóng chat: #{e.message}\n#{NO_BUBBLE}")
     end
 
     def self.add_ui
@@ -193,8 +169,6 @@ module VGD
       cmd.small_icon = cmd.large_icon = File.join(__dir__, 'icon.svg')
       menu = ::VGD.menu.add_submenu('VGD AI Chat')
       menu.add_item(cmd)
-      # Đặt comment lên model, và đoạn chat riêng của từng file, chỉ có ở khung này
-      menu.add_item('Khung chat riêng trong SketchUp') { toggle_own }
       menu.add_item('Tải lại code') { reload }
       bar = UI::Toolbar.new('VGD AIC')
       bar.add_item(cmd)

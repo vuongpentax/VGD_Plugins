@@ -4,14 +4,17 @@ Linux:   python3 dev/test_chung.py <Test.exe của phần nối AutoCAD, dựng 
 Windows: python dev/test_chung.py [<thư mục đã cài> <số tiến trình của cửa sổ AutoCAD giả>]   (test_windows.py gọi). Không có hai số này thì chạy từ mã nguồn, bỏ phần AutoCAD
 VGD_TEST_CRAFT: có thì thử thêm với GridCraft, PdfCraft thật. Linux: thư mục chứa gridcraft-cli và pdfcraft-cli. Windows: ghi gì cũng được, hai app đã cài trên máy
 """
+import hashlib
 import json
 import os
 import queue
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 
 import khung_gia as kg
 
@@ -56,17 +59,15 @@ def group(name):
     return goi('run_ruby', code="m = Sketchup.active_model; m.start_operation('x', true); m.entities.add_item('%s'); m.commit_operation" % name)
 
 
-class SketchUp(kg.Khung):
-    """Nói chuyện với sketchup_gia.rb: khung chat riêng của nó, và model."""
+class SketchUp:
+    """Nói chuyện với sketchup_gia.rb: model của nó, và người dùng bấm trong SketchUp."""
 
     def __init__(self, file, pump):
-        self.pump, self.events, self.over = pump, [], False
+        self.pump = pump
         self.process = subprocess.Popen(['ruby', str(kg.here / 'sketchup_gia.rb'), file] + ([] if INSTALLED else ['moi']), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.answers = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
         self.pid = self.answers.get(timeout=30)
-        self.call('ready')
-        self.wait(lambda: self.last('state'))
 
     def _read(self):
         for line in self.process.stdout:
@@ -82,20 +83,27 @@ class SketchUp(kg.Khung):
             assert time.time() < end and self.process.poll() is None, 'SketchUp giả không trả lời'
         return self.answers.get()
 
-    def call(self, name, *args):
-        self.order('goi', name, *args)
-
-    def wait(self, what, seconds=25):
-        def look():
-            self.events += self.order('tin', len(self.events))
-            return what()
-        return super(SketchUp, self).wait(look, seconds)
-
     def close(self):
         if self.process.poll() is None:
             self.order('tat')
             self.process.stdin.close()
             self.process.wait(15)
+
+
+def keep_chat(data, name, chat):
+    """Một đoạn chat có sẵn trên máy, do khung chat riêng trong SketchUp của các bản trước để lại."""
+    folder = os.path.join(data, 'VGD_AI_Chat', 'chats')
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name + '.json'), 'w', encoding='utf-8') as f:
+        json.dump(chat, f, ensure_ascii=False)
+
+
+def of_file(path):
+    return hashlib.md5(path.lower().encode('utf-8')).hexdigest()
+
+
+def talk(*texts):
+    return [{'role': role, 'text': text} for role, text in zip(['user', 'assistant'] * 9, texts)]
 
 
 class Shared(unittest.TestCase):
@@ -108,8 +116,7 @@ class Shared(unittest.TestCase):
         open(cls.skp, 'w').close()
         cls.su = SketchUp(cls.skp, cls.max.tick)
         cls.khung = kg.Khung(kg.command(INSTALLED), cls.max.tick)
-        for side in (cls.su, cls.khung):
-            side.wait(lambda: side.last('setup') and side.last('setup')['state'] == 'ready')
+        cls.khung.wait(lambda: cls.khung.last('setup') and cls.khung.last('setup')['state'] == 'ready')
 
     @classmethod
     def tearDownClass(cls):
@@ -310,26 +317,71 @@ class Shared(unittest.TestCase):
         said, _ = self.khung.turn('GOI model_info')
         self.assertIn('tu_bep.skp', said[0])
 
-    def test_11_one_talk(self):
-        """Khung chat riêng của SketchUp và bong bóng nối tiếp nhau được, mỗi lúc một bên chạy."""
-        self.khung.turn('nói ở bong bóng')
-        self.su.wait(lambda: self.su.last('apps')['offer'])
-        self.su.call('join')
-        self.su.wait(lambda: any('nói ở bong bóng' in m['text'] for m in self.su.last('state')['log']))
-        self.su.turn('nói tiếp trong SketchUp')
-        self.khung.wait(lambda: self.log(-2) == 'nói tiếp trong SketchUp')
-        got = kg.heard(DATA)[-2:]
-        self.assertEqual((got[0]['session'], got[1]['resumed']), (got[1]['session'], True), 'phải là một cuộc trò chuyện')
-        self.khung.send('CHO 60')
-        self.khung.wait(lambda: self.khung.last('running')['value'] is True)
-        self.su.wait(lambda: self.su.last('apps')['busy'] and self.su.last('apps')['busy']['name'] == 'bong bóng chung')
-        count = len(kg.heard(DATA))
-        self.su.send('chen ngang')
-        time.sleep(0.5)
-        self.assertFalse([g for g in kg.heard(DATA)[count:] if 'chen ngang' in g['text']])
-        self.su.call('apps_stop')
-        self.khung.wait(lambda: self.khung.last('running')['value'] is False)
-        self.assertEqual(self.khung.last('message')['text'], 'Đã dừng theo lời nhờ từ khung chat trong SketchUp.')
+    def test_11b_pins(self):
+        """Comment ghim trên model: bấm trong SketchUp, gõ và quản lý ở bong bóng."""
+        self.khung.wait(lambda: self.khung.last('pins') and self.khung.last('pins')['file'] == 'tu_bep.skp')
+        self.khung.call('pins_open', True)
+        self.khung.wait(lambda: self.khung.last('pins')['tool'])
+        self.assertTrue(self.su.order('cong_cu'))
+        up = self.khung.lines.count('LEN')
+        self.su.order('cham', 'Cánh trái')
+        self.khung.wait(lambda: (self.khung.last('pins')['draft'] or {}).get('place') == 'Cánh trái')
+        self.khung.wait(lambda: self.khung.lines.count('LEN') == up + 1)
+        self.khung.call('pin_add', 'dày 18')
+        row = self.khung.wait(lambda: self.khung.last('pins')['list'])[0]
+        self.assertEqual((row['text'], row['mine'], self.su.order('comment')), ('dày 18', True, [['dày 18', False]]))
+        self.khung.wait(lambda: self.khung.last('pins')['waiting'] == 1)
+        self.su.order('bam', 0)
+        self.khung.wait(lambda: self.khung.last('pin_focus') and self.khung.last('pin_focus')['uid'] == row['uid'])
+        self.khung.turn('GOI model_info')
+        self.assertIn('1 comment chưa xong', kg.heard(DATA)[-1]['text'])
+        said, _ = self.khung.turn('GOI read_pins')
+        self.assertIn('dày 18', said[0])
+        self.khung.call('pin_done', row['uid'], True)
+        self.khung.wait(lambda: self.su.order('comment') == [['dày 18', True]])
+        self.khung.call('pins_open', False)
+        self.khung.wait(lambda: not self.su.order('cong_cu'))
+        self.khung.wait(lambda: self.khung.last('pins')['waiting'] == 0)
+
+    def outside(self, name, **args):
+        """Claude bên ngoài gọi vào SketchUp. Trả về danh sách sẽ có câu trả lời."""
+        with open(os.path.join(DATA, 'VGD_AI_Chat', 'settings.json'), encoding='utf-8') as f:
+            saved = json.load(f)['outside']
+        body = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}}).encode()
+        request = urllib.request.Request('http://127.0.0.1:%d/mcp' % saved['port'], body, {'Authorization': 'Bearer ' + saved['key'], 'Content-Type': 'application/json', 'Mcp-Session-Id': 'ngoai'})
+        got = []
+        threading.Thread(target=lambda: got.append(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=40).read().decode('utf-8')), daemon=True).start()
+        return got
+
+    def test_11c_outside(self):
+        """Claude bên ngoài: bật ở bong bóng, câu hỏi hiện ở bong bóng, hoàn tác ở bong bóng."""
+        self.khung.call('outside', True)
+        self.khung.wait(lambda: self.khung.last('outside') and self.khung.last('outside')['open'] and not self.khung.last('outside')['on'])
+        self.khung.call('outside_on', True)
+        self.khung.wait(lambda: self.khung.last('outside')['where'] == 'here')
+        self.assertEqual(self.khung.last('outside')['file'], 'tu_bep.skp')
+        self.khung.call('outside_copy')
+        self.assertIn('claude mcp add-json', self.khung.wait(lambda: self.khung.last('copy'))['text'])
+        self.khung.call('outside', False)
+        got = self.outside('model_info')
+        self.khung.wait(lambda: got)
+        before, shown = self.groups(), self.khung.lines.count('HIEN')
+        code = "m = Sketchup.active_model; m.start_operation('x', true); m.entities.add_item('Ngoài'); m.commit_operation"
+        got = self.outside('run_ruby', code=code)
+        ask = self.khung.wait(lambda: self.khung.last('outside')['asks'])[0]
+        self.khung.wait(lambda: self.khung.lines.count('HIEN') > shown)
+        self.assertEqual((ask['model'], self.groups()), ('tu_bep.skp', before))
+        self.khung.call('outside_answer', ask['id'], True, False)
+        self.khung.wait(lambda: got)
+        self.assertEqual(self.groups(), before + ['Ngoài'], got)
+        self.khung.wait(lambda: self.khung.last('outside')['asks'] == [])
+        self.khung.call('outside', True)
+        self.khung.wait(lambda: self.khung.last('outside')['undo'])
+        self.khung.call('outside_undo')
+        self.khung.wait(lambda: self.groups() == before)
+        self.khung.call('outside_on', False)
+        self.khung.wait(lambda: not self.khung.last('outside')['on'])
+        self.khung.call('outside', False)
 
     def test_12_new_talk(self):
         self.khung.call('new_chat')
@@ -661,11 +713,13 @@ class Shared(unittest.TestCase):
         self.khung.call('stop')
         self.khung.wait(lambda: self.khung.last('message')['text'] == 'Đã dừng.')
         self.assertEqual([state for _, state, _ in self.rooms()], ['work', 'work', 'work', ''])
-        # Bong bóng còn đoạn đang chạy thì vẫn giữ chỗ với khung riêng của SketchUp. Bên đó nhờ dừng thì dừng hết
-        self.assertEqual(self.su.wait(lambda: self.su.last('apps')['busy'])['name'], 'bong bóng chung')
-        self.su.call('apps_stop')
+        # Chương trình khác nhờ dừng (shared.rb) thì dừng hết
+        running = os.path.join(DATA, 'VGD_AI_Chat', 'dang_chay', '%d' % self.khung.process.pid)
+        with open(running + '.json', encoding='utf-8') as f:
+            number = json.load(f)['id']
+        with open(running + '.dung', 'w', encoding='utf-8') as f:
+            json.dump({'id': number, 'app': 'su'}, f)
         self.khung.wait(lambda: not any(state == 'work' for _, state, _ in self.rooms()))
-        self.su.wait(lambda: self.su.last('apps')['busy'] is None)
 
     def test_17_rooms_closing(self):
         """Bỏ một đoạn thì các đoạn khác còn nguyên, đoạn bị bỏ mở lại được trong danh sách cũ."""
@@ -712,6 +766,98 @@ class Shared(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(DATA, 'VGD_AI_Chat', 'run_%d' % self.khung.process.pid)))
         log = os.path.join(DATA, 'VGD_AI_Chat', 'khung_loi.txt')
         self.assertFalse(os.path.exists(log), os.path.exists(log) and open(log, encoding='utf-8').read()[:2000])
+
+
+@unittest.skipIf(INSTALLED, 'cần chỉ một cửa sổ phần mềm đang mở, để bong bóng biết đang dùng file nào')
+class WithFiles(unittest.TestCase):
+    """Chỉ mở SketchUp. Đoạn chat theo từng file."""
+    programs, log = Shared.programs, Shared.log
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.pop('VGD_TEST_CAD', None)
+        cls.data = tempfile.mkdtemp()
+        kg.prepare(cls.data)
+        kg.pretend_installed(cls.data)
+        cls.folder = os.path.join(cls.data, 'du_an').replace('\\', '/')
+        os.makedirs(cls.folder)
+        cls.skp = cls.folder + '/tu_bep.skp'
+        cls.su = SketchUp(cls.skp, lambda: None)
+        cls.khung = kg.Khung(kg.command())
+        cls.khung.wait(lambda: cls.khung.last('setup') and cls.khung.last('setup')['state'] == 'ready')
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.khung.close()
+        cls.su.close()
+        kg.clean(cls.data)
+
+    def titles(self):
+        return [(row['title'], row.get('cua')) for row in self.khung.last('state')['old']]
+
+    def test_1_chats_of_a_file(self):
+        """Đoạn chat của từng file SketchUp từ khung riêng cũ còn đủ: mời mở khi dùng file đó, kể cả mấy đoạn đã cất."""
+        skp = self.folder + '/phong_khach.skp'
+        keep_chat(self.data, of_file(skp), {'id': 'aa11', 'sessions': {}, 'log': talk('làm kệ tivi', 'đã làm kệ'), 'ten': 'phong_khach.skp',
+                                 'old': [{'id': 'bb22', 'sessions': {}, 'log': talk('vẽ vách', 'đã vẽ vách'), 'at': '01/12/2026 08:00'}]})
+        # Bấm Chat mới rồi đóng SketchUp: tệp chỉ còn đoạn đã cất
+        empty = self.folder + '/bep_cu.skp'
+        keep_chat(self.data, of_file(empty), {'id': 'cc33', 'sessions': {}, 'log': [], 'old': [{'id': 'dd44', 'sessions': {}, 'log': talk('tủ bếp chữ L', 'xong'), 'at': '02/12/2026 08:00'}]})
+        self.khung.turn('nói về tủ bếp')
+        self.khung.wait(lambda: not self.khung.last('apps')['offer'])
+        self.su.order('mo', skp)
+        self.khung.wait(lambda: (self.khung.last('apps')['offer'] or {}) == {'file': 'phong_khach.skp', 'title': 'làm kệ tivi'})
+        self.khung.call('ready')
+        self.khung.wait(lambda: self.titles()[:2] == [('làm kệ tivi', 'phong_khach.skp'), ('vẽ vách', 'phong_khach.skp')])
+        self.assertTrue(any(title.startswith('tủ bếp chữ L') and not mine for title, mine in self.titles()), self.titles())
+        self.khung.call('join')
+        self.khung.wait(lambda: self.log(-1) == 'đã làm kệ')
+        self.khung.wait(lambda: not self.khung.last('apps')['offer'])
+        self.khung.turn('làm tiếp kệ')
+        with open(os.path.join(self.data, 'VGD_AI_Chat', 'chats', of_file(skp) + '.json'), encoding='utf-8') as f:
+            kept = json.load(f)
+        self.assertEqual(([m['text'] for m in kept['log'] if m['role'] == 'user'], len(kept['old'])), (['làm kệ tivi', 'làm tiếp kệ'], 1))
+        # Đoạn đã cất trong chính tệp đó
+        self.khung.call('open_old', self.titles().index(('vẽ vách', 'phong_khach.skp')))
+        self.khung.wait(lambda: self.log(-1) == 'đã vẽ vách')
+        # Chat mới thì đoạn của file để yên ở file đó
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: self.khung.last('state')['log'] == [])
+        mine = [title for title, whose in self.titles() if whose]
+        self.assertEqual(sorted(mine), ['làm kệ tivi', 'vẽ vách'])
+        # Xoá một đoạn thì đoạn kia cùng file còn nguyên
+        self.khung.call('delete_old', self.titles().index(('vẽ vách', 'phong_khach.skp')))
+        self.khung.wait(lambda: [title for title, whose in self.titles() if whose] == ['làm kệ tivi'])
+        # Tệp chỉ còn đoạn đã cất cũng mở được
+        self.khung.call('open_old', next(i for i, (title, _) in enumerate(self.titles()) if title.startswith('tủ bếp chữ L')))
+        self.khung.wait(lambda: self.log(-1) == 'xong')
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: self.khung.last('state')['log'] == [])
+        self.khung.call('open_old', next(i for i, (title, _) in enumerate(self.titles()) if title.startswith('nói về tủ bếp')))
+        self.khung.wait(lambda: self.khung.last('state')['log'])
+        self.su.order('mo', self.skp)
+
+    def test_2_first_save(self):
+        """Nhắn lúc model chưa lưu, lưu xong thì đoạn chat đi theo file đó."""
+        self.su.order('mo', '')
+        self.khung.wait(lambda: self.programs()['su']['file'] == 'model chưa lưu')
+        self.khung.call('new_chat')
+        self.khung.wait(lambda: self.khung.last('state')['log'] == [])
+        self.khung.turn('phác thử')
+        self.su.order('luu', self.folder + '/vua luu.skp')
+
+        def follows():
+            for name in os.listdir(os.path.join(self.data, 'VGD_AI_Chat', 'chats')):
+                try:
+                    with open(os.path.join(self.data, 'VGD_AI_Chat', 'chats', name), encoding='utf-8') as f:
+                        chat = json.load(f)
+                except (OSError, ValueError):
+                    continue
+                if any(m['text'].startswith('phác thử') for m in chat['log']):
+                    return any(path.endswith('/vua luu.skp') for path in chat.get('cac_tep', []))
+        self.khung.wait(follows)
+        self.su.order('mo', self.skp)
+        self.khung.wait(lambda: self.programs()['su']['file'] == 'tu_bep.skp')
 
 
 if __name__ == '__main__':

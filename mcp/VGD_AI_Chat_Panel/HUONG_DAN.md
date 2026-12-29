@@ -85,13 +85,25 @@ TẮT HẲN BONG BÓNG
 
 Muốn bớt chuyển động thì tắt Animation effects trong Settings, Accessibility, Visual effects của Windows.
 
-Lần đầu mở, bong bóng dùng luôn Claude, Gemini, ChatGPT đã cài và đăng nhập từ khung chat trong SketchUp.
+Máy đã cài và đăng nhập Claude, Gemini, ChatGPT từ bản trước thì bong bóng dùng luôn. Chưa có thì bấm nút Cài đặt, Đăng nhập trong khung.
 
-KHUNG CHAT RIÊNG TRONG SKETCHUP
+COMMENT TRÊN MODEL SKETCHUP
 
-Vẫn còn, ở menu Extensions, VGD, VGD AI Chat, "Khung chat riêng trong SketchUp". Cần tới nó khi muốn: đặt comment lên model, đoạn chat riêng cho từng file, mục Kết nối cho Claude bên ngoài. Đang nhắn ở bong bóng thì khung này có nút "Nối tiếp ở đây".
-Khung này áp mép phải vùng vẽ như khay của SketchUp. Muốn kiểu khác thì bấm nút ba gạch, Chỗ đặt khung.
-Mỗi lúc chỉ một bên chạy. Bên kia đang chạy thì có báo và nút Dừng.
+1. SketchUp đang mở thì đầu khung chat có nút Comment (hình khung lời thoại). Bấm nút đó, qua SketchUp bấm vào món cần sửa, bong bóng tự lên trước cho anh/chị gõ, Enter để lưu.
+2. Nhắn "sửa theo comment" hoặc "làm comment 3". Bot làm xong thì trả lời dưới comment đó, anh/chị xem rồi tự tích Xong.
+3. Comment nằm trong file .skp, nhớ lưu file. Comment đã ghim từ các bản trước vẫn còn.
+
+ĐOẠN CHAT THEO TỪNG FILE
+
+1. Qua cửa sổ mở file nào thì bong bóng mời mở đoạn chat của file đó, bấm Mở đoạn đó.
+2. Nút ba gạch: mấy đoạn của file đang dùng nằm trên đầu, đoạn khác nằm dưới. Đoạn chat cũ trong SketchUp cũng ở đây.
+3. Bấm Chat mới thì đoạn cũ của file còn nguyên.
+
+CLAUDE CODE, APP CLAUDE LÀM TRONG SKETCHUP
+
+Nút ba gạch, Claude bên ngoài. Tắt sẵn. Bật rồi thì mỗi lần nó sửa model, câu hỏi hiện trong bong bóng này. Đã nối từ bản trước thì khỏi làm lại.
+
+SketchUp không còn khung chat riêng, ba việc trên đã dời hết về bong bóng.
 
 QUYỀN
 
@@ -100,4 +112,4 @@ Năm cấp độ như trước; xoá, ghi đè, lưu thì hỏi, trừ khi anh/c
 QUAY LẠI BẢN CŨ
 
 1. Giải nén gói cũ (từ beta.28), đóng ba phần mềm rồi bấm đúp CAI_DAT.BAT trong đó. Nó cài đè lại đúng bản cũ cho cả ba. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên.
-2. Bỏ luôn bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat và biểu tượng ngoài màn hình. Khi đó nút trong SketchUp mở khung chat riêng.
+2. Bỏ luôn bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat và biểu tượng ngoài màn hình. Khi đó nút trong SketchUp chỉ nhắc cài lại.

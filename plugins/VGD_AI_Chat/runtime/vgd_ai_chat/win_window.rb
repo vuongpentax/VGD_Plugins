@@ -19,6 +19,11 @@ module VGD
       FRAME = 0x00C00000 | 0x00040000
 
       class << self
+        # Cho chương trình khác đưa cửa sổ của nó lên trước, tới lần bấm chuột, gõ phím kế tiếp
+        def let_front
+          call('AllowSetForegroundWindow', [INT], INT, -1)
+        end
+
         def usable?
           return @usable unless @usable.nil?
 

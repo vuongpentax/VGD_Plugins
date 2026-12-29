@@ -5,7 +5,7 @@ require 'securerandom'
 
 module VGD
   module AiChat
-    # Đoạn chat dùng chung cho khung chat riêng trong SketchUp và bong bóng chung của cả ba phần mềm (mcp/VGD_AI_Chat_Panel).
+    # Đoạn chat của bong bóng chung cho cả ba phần mềm (mcp/VGD_AI_Chat_Panel), và chuyện mỗi lúc chỉ một chương trình trả lời.
     # Hai khung không nói chuyện trực tiếp với nhau, chỉ qua mấy tệp trong thư mục dữ liệu:
     #   doan_chung.json      đoạn chat vừa nhắn gần nhất, ở phần mềm nào
     #   dang_chay/<pid>.json khung đang trả lời. Mỗi lúc một bên chạy, để hai bot không sửa đè lên nhau

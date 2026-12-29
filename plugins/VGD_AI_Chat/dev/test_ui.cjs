@@ -187,7 +187,7 @@ const check = (name, ok, detail) => {
 
   // ---- nút thêm, ô nhắn, nút xuống cuối
   await page.click('#add');
-  check('nút thêm có tệp, comment, dạy bot', (await items()).map(i => i[0]).join() === 'Thêm tệp từ máy,Đặt comment lên model,Dạy bot');
+  check('nút thêm có tệp, dạy bot; chưa mở SketchUp thì không có comment', (await items()).map(i => i[0]).join() === 'Thêm tệp từ máy,Dạy bot');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#menu button:has-text("Thêm tệp")')]);
   await chooser.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await page.waitForSelector('#images img');
@@ -309,10 +309,19 @@ const check = (name, ok, detail) => {
 
   // ---- comment ghim trên model
   const pin = (n, more) => ({ uid: 'aa' + n, n, text: 'sửa <b>' + n, by: 'Hà', at: '25/12/2026 09:00', done: null, mine: true, allowed: true, lost: false, place: 'Tủ › Hộc', replies: [], ...more });
-  const pins = more => receive({ type: 'pins', tool: false, draft: null, unsaved: false, always: true, list: [], ...more });
+  const pins = more => receive({ type: 'pins', tool: false, draft: null, unsaved: false, always: true, list: [], file: 'tu.skp', known: true, waiting: ((more && more.list) || []).filter(p => !p.done).length, ...more });
   const last = async (name, args) => JSON.stringify(await lastCall(name)) === JSON.stringify([name, ...args]);
-  await pins({});
+  await receive({ type: 'programs', folder: '', list: [{ id: 'su', name: 'SketchUp', state: 'dong', file: null, path: '', count: 0 }] });
+  check('chưa mở SketchUp thì không có nút Comment', !(await page.isVisible('#pins-open')));
+  await receive({ type: 'programs', folder: '', list: [{ id: 'su', name: 'SketchUp', state: 'mo', file: 'tu.skp', path: 'C:/duan/tu.skp', count: 1 }] });
+  await page.click('#add');
+  check('mở SketchUp thì nút thêm có comment', (await items()).map(i => i[0]).join() === 'Thêm tệp từ máy,Đặt comment lên model SketchUp,Dạy bot');
+  await page.click('#add');
+  await pins({ known: false, waiting: 2 });
+  check('chưa mở ngăn vẫn biết còn mấy comment', (await page.textContent('#pins-count')) === '2');
   await page.click('#pins-open');
+  check('chưa có trả lời của SketchUp thì nói đang hỏi, ghi rõ file nào', (await page.textContent('#pin-note')) === 'Đang hỏi SketchUp…' && (await page.textContent('#pin-file')) === 'Comment trên tu.skp');
+  await pins({});
   check('bấm Comment thì mở ngăn và bật công cụ đặt', await page.isVisible('#pins') && await last('pins_open', [true]));
   await pins({ tool: true, draft: { place: 'Tủ <i>› Hộc' } });
   check('bấm vào món thì có ô gõ, con trỏ nằm sẵn', await page.evaluate(() => document.activeElement.id === 'pin-text') && (await page.textContent('#pin-draft strong')) === 'Comment cho: Tủ <i>› Hộc');
@@ -767,20 +776,15 @@ const check = (name, ok, detail) => {
 
   // ---- Claude bên ngoài
   const levels = [['plan', 'Chỉ xem', 'Đo, chụp.'], ['default', 'Hỏi trước mỗi lần sửa', 'Hỏi trong SketchUp.'], ['acceptEdits', 'Tự sửa model', 'Xoá file vẫn hỏi.']];
-  const outside = more => receive({ type: 'outside', on: true, where: 'here', level: 'default', levels, said: null, busy: false, recent: [], undo: false, asks: [], ...more });
+  const outside = more => receive({ type: 'outside', on: true, where: 'here', level: 'default', levels, said: null, busy: false, recent: [], undo: false, asks: [], open: true, file: 'tu.skp', ...more });
   await outside({ on: false, where: 'off' });
   await page.click('#drawer-open'); await page.waitForTimeout(300);
   await page.click('#outside-open'); await page.waitForTimeout(300);
-  check('mở Kết nối: đang tắt, chỉ có công tắc', await page.isVisible('#outside-on') && !(await page.isChecked('#outside-on')) && !(await page.isVisible('#outside-more')) && (await page.textContent('#outside-now')) === 'Đang tắt.' && (await lastCall('outside')) !== null);
-  // 3ds Max, AutoCAD: công tắc riêng từng cái, chữ do phần nối báo về hiện nguyên chữ
-  const links = (max, cad) => receive({ type: 'links', list: [{ id: 'max', name: '3ds Max', on: false, problem: null, ...max }, { id: 'cad', name: 'AutoCAD', on: false, problem: 'chưa cài VGD AutoCAD MCP', ...cad }] });
-  await links(); await links();
-  check('có hai công tắc 3ds Max, AutoCAD, đang tắt, vẽ lại không nhân đôi', (await page.locator('#links input').count()) === 2 && !(await page.isChecked('#link-max input')) && (await page.textContent('#link-cad small')) === 'Đang tắt.');
-  await page.click('#link-max');
-  check('gạt 3ds Max thì gọi đúng phần mềm', JSON.stringify(await lastCall('link_on')) === JSON.stringify(['link_on', 'max', true]));
-  await links({ on: true }, { on: true, problem: 'chưa cài <b>VGD</b>' });
-  check('nói rõ bên nào dùng được, bên nào chưa và vì sao', (await page.textContent('#link-max small')).startsWith('Dùng được') && (await page.textContent('#link-cad small')) === 'Chưa dùng được: chưa cài <b>VGD</b>.' && (await page.locator('#links b').count()) === 0);
-  await shot('noi_phan_mem');
+  check('mở Claude bên ngoài: đang tắt, chỉ có công tắc', await page.isVisible('#outside-on') && !(await page.isChecked('#outside-on')) && !(await page.isVisible('#outside-more')) && (await page.textContent('#outside-now')) === 'Đang tắt.' && (await lastCall('outside')) !== null);
+  check('mở mục thì báo để hỏi SketchUp', JSON.stringify(await lastCall('outside')) === JSON.stringify(['outside', true]));
+  await outside({ on: false, where: 'off', open: false, file: null });
+  check('chưa mở SketchUp thì nói rõ, không có gì để bấm', await page.isVisible('#outside-none') && !(await page.isVisible('#outside-on')));
+  await outside({ on: false, where: 'off' });
   await page.click('#outside-on');
   check('gạt công tắc thì bật', JSON.stringify(await lastCall('outside_on')) === JSON.stringify(['outside_on', true]));
   await outside({ recent: [['10:05', 'Dựng hình', true], ['10:06', 'Thao tác <b>x</b>', false]] });
@@ -805,7 +809,7 @@ const check = (name, ok, detail) => {
   await page.click('#outside-take');
   check('cửa sổ khác đang giữ thì có nút nối cửa sổ này', (await lastCall('outside_take')) !== null);
   await page.click('#outside-close');
-  check('đóng được mục Kết nối', !(await page.isVisible('#outside')));
+  check('đóng được mục, và thôi hỏi SketchUp', !(await page.isVisible('#outside')) && JSON.stringify(await lastCall('outside')) === JSON.stringify(['outside', false]));
   const wish = { id: 3, kinds: ['vẽ hoặc sửa model'], files: [], detail: 'm.entities.add_line', model: 'tu <i>bep</i>.skp', permanent: false, again: true, comment: false };
   await outside({ asks: [wish] });
   check('Claude bên ngoài hỏi: nói rõ ai hỏi, việc chi, model nào', (await page.textContent('#ask3 strong')) === 'Claude bên ngoài muốn vẽ hoặc sửa model. Cho phép?' && (await page.textContent('#ask3')).includes('tu <i>bep</i>.skp') && (await page.locator('#ask3 button').allTextContents()).join() === 'Cho phép,Cho phép trong 10 phút,Không');
@@ -860,18 +864,17 @@ const check = (name, ok, detail) => {
   check('nút Dừng nhờ bên kia dừng', (await lastCall('apps_stop')) !== null);
   await apps({ busy: { name: 'AutoCAD', state: 'ask', file: 'mb.dwg' } });
   check('bên kia chờ cho phép thì nói rõ', (await told())[0].includes('chờ anh/chị cho phép trong AutoCAD'));
-  await apps({ offer: { name: '3ds Max', title: 'canh.max' } });
-  check('mời nối tiếp thì vẫn gửi được', !(await page.isDisabled('#send')) && (await told())[1] === 'Nối tiếp ở đây'); await shot('apps_noi_tiep');
+  await apps({ offer: { file: 'tu_bep.skp', title: 'vẽ <i>tủ' } });
+  check('file đang dùng có đoạn chat riêng thì mời mở, vẫn gửi được', !(await page.isDisabled('#send')) && JSON.stringify(await told()) === JSON.stringify(['tu_bep.skp có đoạn chat riêng: vẽ <i>tủ', 'Mở đoạn đó'])); await shot('apps_noi_tiep');
+  await page.fill('#text', '');
   await page.click('#apps-go');
-  check('bấm nối tiếp', (await lastCall('join')) !== null);
-  await apps({ back: true }); await page.click('#apps-go');
-  check('bấm về đoạn của file này', (await lastCall('go_home')) !== null);
+  check('bấm thì mở đoạn đó', (await lastCall('join')) !== null);
   await apps({});
   check('không có gì thì ẩn', (await told()) === null);
   await page.fill('#text', '');
   // ---- bong bóng chung (mcp/VGD_AI_Chat_Panel)
   await receive({ ...empty, old: [], app: 'chung', log: [{ role: 'user', text: 'từ su' }, { role: 'user', text: 'ở đây', app: 'chung' }] });
-  check('bong bóng chung: không có phần riêng của SketchUp', !(await page.isVisible('#pins-open')) && (await page.textContent('#file')) === 'VGD AI Chat' && (await page.evaluate(() => [...document.querySelectorAll('#messages .from')].map(e => e.textContent).join())) === 'Nhắn trong SketchUp');
+  check('bong bóng chung: tên và nơi nhắn', (await page.textContent('#file')) === 'VGD AI Chat' && (await page.evaluate(() => [...document.querySelectorAll('#messages .from')].map(e => e.textContent).join())) === 'Nhắn trong SketchUp');
   const programs = (...rows) => receive({ type: 'programs', folder: 'D:/Du an', list: rows.map(([id, name, state, file, count = 1]) => ({ id, name, state, file, path: file ? 'D:/Du an/' + file : '', count })) });
   const programRow = () => page.evaluate(() => [...document.querySelectorAll('#programs > button')].map(b => [b.className, b.innerText.replace(/\s*\n\s*/g, ' '), b.title].join('|')));
   await programs(['su', 'SketchUp', 'dung', 'tu_bep.skp'], ['max', '3ds Max', 'mo', null, 2], ['cad', 'AutoCAD', 'dong', null, 0]);
@@ -937,9 +940,9 @@ const check = (name, ok, detail) => {
   await rooms('r2'); await receive({ type: 'tray', able: true, side: 'free', folded: false, corner: 'br', bubble: true });
   await page.fill('#text', '');
   await page.click('#add');
-  check('nút + không có mục đặt comment', !(await page.textContent('#menu')).includes('comment')); await page.keyboard.press('Escape');
+  check('nút + có mục đặt comment vì SketchUp đang mở', (await page.textContent('#menu')).includes('comment')); await page.keyboard.press('Escape');
   await page.click('#drawer-open');
-  check('không có mục Kết nối, vì không phải bật gì', !(await page.isVisible('#outside-open'))); await page.click('#drawer-open');
+  check('có mục Claude bên ngoài', await page.isVisible('#outside-open')); await page.click('#drawer-open');
   await receive({ ...empty, old: [] });
 
   // ---- nhiều tab trong SketchUp 2027

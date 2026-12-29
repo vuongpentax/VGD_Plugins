@@ -88,7 +88,7 @@ module BubbleToolsTest
     end
 
     def tickets
-      check 'khỏi bật công tắc, không có gì trong mục Kết nối', @links.offered.map { |t| t['name'] } == ['max_run'] && @links.value.empty? && @links.line.nil?
+      check 'khỏi bật công tắc nào', @links.offered.map { |t| t['name'] } == ['max_run'] && @links.line.nil?
       check 'chỉ xem thì trả lời luôn, không hỏi', call(gate('default'), []) == ['xong ', false] && @asked.empty? && @changed.empty?
       check 'Accept edits: tự gọi lại kèm vé, không hỏi', call(gate('acceptEdits'), ['ve']) == ['xong v7', false] && @asked.empty? && @link.calls.size == 2 && @changed == [[5, 'run']]
       check 'lần nào cũng ghi rõ cửa sổ', @link.calls.all? { |c| c.dig('_meta', 'cua_so') == 5 }

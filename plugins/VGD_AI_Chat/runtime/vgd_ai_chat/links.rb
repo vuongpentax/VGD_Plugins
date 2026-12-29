@@ -254,9 +254,6 @@ module VGD
       # Chỗ để vé xin phép trong _meta của tin MCP
       TICKET = 've_vgd'.freeze
 
-      # Báo cho khung chat vẽ lại khi có gì đổi
-      attr_writer :on_change
-
       def initialize(all = [Max.new, Cad.new])
         @all = all
         @jobs = []
@@ -270,17 +267,11 @@ module VGD
         Store.save_setting('noi', Store.settings['noi'].to_h.merge(id => on))
         link.close unless on
         refresh
-        changed
       end
 
       def on
         chosen = Store.settings['noi'].to_h
         @all.select { |link| chosen[link.id] == true }
-      end
-
-      def value
-        chosen = on
-        @all.map { |link| { 'id' => link.id, 'name' => link.label, 'on' => chosen.include?(link), 'problem' => link.problem } }
       end
 
       # Trước mỗi lượt. session: riêng cho từng cuộc trò chuyện, để bên kia biết lúc nào phải gửi lại hướng dẫn
@@ -336,16 +327,11 @@ module VGD
 
       private
 
-      def changed
-        @on_change&.call
-      end
-
       # Hỏi lại danh sách công cụ, vì bên kia có thể vừa lên bản mới
       def refresh
         on.select { |link| link.problem.nil? }.each do |link|
           ask(link, 'tools/list', {}) do |result|
             link.keep(result['tools'].to_a.select { |tool| tool['name'].to_s =~ /\A\w{1,40}\z/ && tool['inputSchema'].is_a?(Hash) })
-            changed
           end
         end
       end
