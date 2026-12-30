@@ -191,7 +191,7 @@ kg.picture('chung_da_gui_anh')
 
 # ---- chụp vùng: bấm nút, màn hình phủ tối, kéo chọn một vùng, ảnh vào ô nhắn; Esc thì thôi
 def snip():
-    cs.click(at[0] + 178, at[3] - UP - 93)
+    cs.click(at[0] + 263, at[3] - UP - 93)
     return wait(lambda: next((one for one in cs.windows(frame.pid) if one != window), None), 10)
 
 
