@@ -13,6 +13,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - `window/Khung.cs`: cửa sổ WebView2, mỗi phiên Windows một cái. Sự kiện `VGD_AI_Chat_chung`: chương trình mở sau báo cái đang chạy ẩn hoặc hiện rồi thoát. Sự kiện `VGD_AI_Chat_tat`: bộ cài bảo nó tắt. Sự kiện `VGD_AI_Chat_mo`: bấm biểu tượng ngoài màn hình lần nữa, thì hiện và bung chứ không ẩn. Tham số `hien` (SketchUp mở khi Claude bên ngoài cần hỏi): đang chạy rồi thì thôi, không đụng gì. Tham số `cung_windows` (biểu tượng trong Startup): thu gọn sẵn (`khung.rb` nhận `gon`), không giành con trỏ, đang chạy rồi thì thôi. Cửa sổ trong suốt; trang báo qua `chrome.webview`: `tron`, `vuong` (đã biết vẽ kiểu nào, cho hiện), `keo` (vừa kéo nút tròn, cửa sổ tự chạy theo chuột), `tu_do`, `gan` (khung tự do như cửa sổ thường, hay bong bóng và áp mép), `phan_mem` (xin danh sách phần mềm), `cung_windows` (hỏi có đang mở cùng Windows không), `cung_windows 1`, `cung_windows 0` (bật, tắt; tình trạng là có hay không tệp trong Startup, không ghi ở đâu khác), `mo <su|max|cad> <số thứ tự>`.
 - `window/PhanMem.cs`: ba phần mềm trên máy (cài bản nào, đang chạy không, biểu tượng), mở hoặc đưa ra trước. Trang chỉ gửi được số thứ tự trong danh sách do nó tự tìm, không gửi được đường dẫn.
 - `window/ChupVung.cs`: chụp một vùng màn hình, trang báo `chup`, ảnh trả về trang bằng tin `anh_chup`. Chỉ chạy khi người dùng bấm: không làm công cụ cho bot gọi, không ghi ảnh ra đĩa.
+- `window/ThongBao.cs`: thông báo của Windows (NotifyIcon) và biểu tượng ở khay khi có thông báo chưa xem. `app/notice.rb` quyết báo gì (`BAO {...}`), cửa sổ quyết có hiện không. Bấm vào thì trang nhận `mo_doan`.
 - `window/VGD_AI_Chat.ico`: hình chú robot của `icon.svg` trên nền nâu của theme.
 - `app/khung.rb`: phần chat, `VGD_AI_Chat.exe` mở nó kèm số cửa sổ. Nói với cửa sổ qua stdout (`TRANG`, `HIEN`, `LEN`, `PHANMEM`, `TAT`), xem đầu tệp.
 - `app/ui.rb`: thay cho `Sketchup`, `UI` của SketchUp, chỉ những hàm khung chat gọi. `app/page.rb`, `app/bridge.js`: đưa trang cho trình duyệt qua cổng trong máy, có khoá mỗi lần mở một khác.
@@ -33,7 +34,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Linux: `ruby dev/test_tools.rb`; `ruby dev/test_craft.rb` (hàng rào và danh sách lệnh của app Craft, không cần app); `python3 dev/test_chung.py <Test.exe>`, với `Test.exe` là bộ test của phần nối AutoCAD dựng bằng mcs. `dev/win_process_linux.rb` thay chỗ mở chương trình con. Đặt `VGD_TEST_CRAFT` là thư mục có `<app>-cli` của mười app bản Linux thì `test_chung.py` chạy thêm với app thật; trên Windows `test_windows.py` tải, kiểm SHA-256 rồi cài cả mười app.
 - Windows: `dev/test_windows.py` đóng gói, cài rồi chạy tất cả với bản đã cài, kể cả cửa sổ thật với chuột và bàn phím (`test_cua_so.py`), chỉ trên GitHub Actions (`vgd-ai-chat-panel-tests.yml`).
 - Office: `ruby dev/test_office.rb` với `dev/office_gia.rb` thay lớp WIN32OLE (Linux và Windows). `dev/test_office_windows.py` (chỉ GitHub Actions, `test_windows.py` gọi) chạy `noi.rb` bằng Ruby trong gói với `dev/ExcelGia.cs` qua COM thật, và so tên lệnh COM với bộ khai báo của Microsoft.
-- Hàng chờ: `python3 dev/test_hang_cho.py` (Linux và Windows).
+- Hàng chờ, có gì thì báo: `python3 dev/test_hang_cho.py` (Linux và Windows). Thông báo hiện thật: `dev/test_thong_bao.py` (chỉ GitHub Actions).
 - Điện thoại: `python3 dev/test_dien_thoai.py` với `dev/telegram_gia.py`; trên Linux `dev/web_linux.rb` thay WinHTTP, DPAPI. Bản đã cài trên Windows chạy qua `dev/khung_dien_thoai.rb`, vì bản thật cố ý không có cách đổi địa chỉ Telegram. `dev/test_dien_thoai_windows.rb` thử WinHTTP, DPAPI thật.
 - `dev/claude_gia.py` là Claude Code giả: gọi công cụ theo lời dặn viết trong tin nhắn. `dev/sketchup_gia.rb` là SketchUp giả với `desk.rb` thật. Đạt không có nghĩa là chạy được trên phần mềm thật.
 
@@ -51,6 +52,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Khoá trong `noi_khung/` chỉ dùng cho bong bóng; model không được đọc (`gate.rb`, `guard.rb`).
 - Không nhúng trình duyệt vào tiến trình của 3ds Max, AutoCAD (lý do ở `README.md`).
 - Khoảng nới `Bubble::PAD` (14) phải khớp `--pad` trong `ui/index.html`; mọi thứ trang vẽ quanh nút tròn và khung, kể cả bóng đổ và lúc đang chuyển động, phải nằm gọn trong đó, không thì lộ mép cắt. `Bubble::SHRINK` phải dài hơn chuyển động thu của trang.
+- Thông báo của Windows không được có nút cho phép: phép chỉ bấm được ở chỗ đọc đủ câu hỏi.
 - Bong bóng không được giành con trỏ khi người dùng đang ở phần mềm khác.
 - `CAI_DAT.BAT` không tự tắt phần mềm đang mở, không đụng plugin khác trong `Plugins`, không tự gỡ VGD Claude Chat, không đổi Loading Policy của SketchUp. Một phần hỏng thì các phần kia vẫn cài và cuối cùng phải báo.
 - `CAI_DAT.BAT` chỉ dùng chữ ASCII, xuống dòng CRLF. `window/*.cs` chỉ dùng cú pháp C# 5; thêm tệp thì thêm cả vào lệnh csc trong `CAI_DAT.BAT` và `dev/package.py`.

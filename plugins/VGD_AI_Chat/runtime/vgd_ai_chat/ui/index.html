@@ -1078,6 +1078,8 @@ if (shell) shell.addEventListener('message', e => {
   if (e.data === 'cat') sketchup.fold(tray.folded, devicePixelRatio);
   // Mở từ ngoài màn hình thì bung luôn khung chat
   else if (e.data === 'bung') { if (tray.folded) sketchup.fold(false, devicePixelRatio); }
+  // Bấm vào thông báo của Windows
+  else if (e.data.loai === 'mo_doan') { if (tray.folded) sketchup.fold(false, devicePixelRatio); sketchup.room(e.data.doan); }
   else if (e.data.loai === 'phan_mem') { machine = e.data.list; if (programs) showPrograms(programs); }
   else if (e.data.loai === 'cung_windows') document.querySelectorAll('[data-boot]').forEach(box => { box.checked = e.data.bat; });
   else if (e.data.loai === 'loi') addMessage('note', e.data.chu);

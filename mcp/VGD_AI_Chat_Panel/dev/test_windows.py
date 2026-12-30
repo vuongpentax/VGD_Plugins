@@ -192,6 +192,7 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
         return started
 
     run('mở cùng Windows', here / 'test_mo_cung_windows.py', installed, seconds=400)
+    run('thông báo của Windows', here / 'test_thong_bao.py', installed)
     run('phần nối Office với COM thật của Windows', here / 'test_office_windows.py', installed, seconds=300)
     # Điện thoại: WinHTTP, khoá dữ liệu của Windows thật; Telegram giả, trừ một lần hỏi máy chủ thật bằng mã bịa
     sys.path.insert(0, str(here))

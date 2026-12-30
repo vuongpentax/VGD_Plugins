@@ -11,12 +11,13 @@ module VGD
       AGAIN = 5
       OFF = { 'on' => false, 'where' => 'off', 'level' => Outside::LEVEL, 'levels' => Outside::LEVELS, 'said' => nil, 'busy' => false, 'recent' => [], 'undo' => false, 'asks' => [] }.freeze
 
-      # push: gửi một sự kiện sang trang. front: cửa sổ người dùng vừa dùng. raise_up: đưa bong bóng lên trước để gõ chữ
-      def initialize(links, push, front, raise_up)
+      # push: gửi một sự kiện sang trang. front: cửa sổ người dùng vừa dùng. raise_up: đưa bong bóng lên trước để gõ chữ. notice: có câu mới đang chờ cho phép
+      def initialize(links, push, front, raise_up, notice = nil)
         @links = links
         @push = push
         @front = front
         @raise = raise_up
+        @notice = notice
         # Số tiến trình của cửa sổ SketchUp => trả lời gần nhất của nó
         @told = {}
         @asking = {}
@@ -157,7 +158,9 @@ module VGD
         return @push.call('type' => 'message', 'role' => 'note', 'text' => result['content'].to_a.map { |part| part['text'] }.compact.first.to_s) if result['isError'] == true
         return unless result['dem']
 
+        known = outside_of(one)['asks'].map { |ask| ask['id'] }
         @told[one.pid] = result
+        outside_of(one)['asks'].reject { |ask| known.include?(ask['id']) }.each { |ask| @notice&.call("#{ask['kinds'].to_a.join(', ')}. SketchUp, #{one.name}") }
         push_pins
         push_outside
         @raise.call if result['len'] == true

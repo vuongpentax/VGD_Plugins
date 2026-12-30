@@ -189,6 +189,48 @@ class Queue(unittest.TestCase):
         self.khung.call('room', self.khung.last('rooms')['list'][1]['id'])
         self.khung.wait(lambda: self.waits() == [('tin để dành', True)])
 
+    def test_8_notices(self):
+        """Thông báo của Windows: cần cho phép, xong hết các tin, bị lỗi. Tự bấm Dừng, hoặc còn tin chờ, thì không báo."""
+        k = self.khung
+        self.mode('acceptEdits')
+        at = len(k.notices())
+        self.start('việc một\nCHO 1\nNOI xong **một**')
+        k.send('việc hai\nNOI Đã vẽ **7 tấm**, xem [ảnh](file:///C:/a.png).\nNOI Dòng sau')
+        k.wait(lambda: len(k.notices()) > at)
+        self.idle()
+        self.assertEqual([one['loai'] for one in k.notices()[at:]], ['xong'])
+        said = k.notices()[at]
+        self.assertEqual((said['tua'], said['nhin']), ('Bot đã làm xong', True))
+        self.assertEqual(said['doan'], k.last('rooms')['now'])
+        self.assertNotIn('**', said['chu'])
+        self.assertLessEqual(len(said['chu']), 160)
+        at = len(k.notices())
+        self.start('CHO 60')
+        k.call('stop')
+        k.wait(lambda: k.last('running')['value'] is False)
+        self.start('HONG You have hit your usage limit')
+        k.wait(lambda: len(k.notices()) > at)
+        # Lần bấm Dừng ở trên không có thông báo nào
+        self.assertEqual(k.notices()[at]['loai'], 'loi')
+        self.assertIn('chạm giới hạn', k.notices()[at]['chu'])
+        at = len(k.notices())
+        self.mode('default')
+        asked = len(k.every('question'))
+        self.start(BOX)
+        question = k.wait(lambda: k.last('question') if len(k.every('question')) > asked else None)
+        self.assertEqual(k.notices()[at]['loai'], 'hoi')
+        self.assertIn('3ds Max', k.notices()[at]['chu'])
+        # Làm tiếp ở phía sau, người dùng qua đoạn khác: báo đúng đoạn đó
+        rooms = k.last('rooms')
+        k.call('room', next(one['id'] for one in rooms['list'] if one['id'] != rooms['now']))
+        k.wait(lambda: k.last('rooms')['now'] != rooms['now'])
+        k.call('room', rooms['now'])
+        k.wait(lambda: k.last('rooms')['now'] == rooms['now'])
+        k.call('answer', question['id'], True, False)
+        k.wait(lambda: len(k.notices()) > at + 1)
+        self.assertEqual((k.notices()[-1]['loai'], k.notices()[-1]['doan']), ('xong', rooms['now']))
+        self.mode('acceptEdits')
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2, failfast=not kg.WINDOWS)

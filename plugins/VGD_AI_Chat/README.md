@@ -2,7 +2,7 @@
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.6.0-beta.1, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.1_261230.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.6.0-beta.2, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.2_261230.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -18,6 +18,7 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Nhắn từ điện thoại qua bot Telegram riêng của người dùng: bot làm trên máy tính, trả lời và gửi ảnh khung nhìn về điện thoại, xin phép bằng nút bấm. Việc nhắn ở máy tính mà bot cần hỏi, máy không có người thì cũng hỏi qua điện thoại. Tắt sẵn; ghép bằng mã QR, chỉ nghe đúng một tài khoản.
+- Thông báo của Windows ở góc màn hình khi bot làm xong, gặp lỗi hoặc cần cho phép mà người dùng đang ở phần mềm khác. Bấm vào là mở đúng đoạn chat.
 - Mở cùng Windows: bong bóng tự mở lúc đăng nhập, thu gọn sẵn. Tắt sẵn.
 - Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
@@ -215,7 +216,7 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.1:
+Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.2:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs`, `dev/test_hang_cho_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.

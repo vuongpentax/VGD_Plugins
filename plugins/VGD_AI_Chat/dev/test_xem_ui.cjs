@@ -241,6 +241,8 @@ async function tiles(browser) {
   await page.evaluate(() => window.fromWindow({ loai: 'loi', chu: 'Không mở được AutoCAD 2024: hỏng' }));
   check('mở không được thì báo lý do', (await page.textContent('#messages')).includes('Không mở được AutoCAD 2024: hỏng'));
   await page.receive({ type: 'tray', able: true, side: 'bubble', folded: true, corner: 'br', bubble: true, soft: true });
+  await page.evaluate(() => window.fromWindow({ loai: 'mo_doan', doan: 'd2' }));
+  check('bấm thông báo của Windows thì mở đúng đoạn chat', await page.evaluate(() => JSON.stringify(window.calls.filter(c => c[0] === 'room').pop()) === JSON.stringify(['room', 'd2'])));
   await page.evaluate(() => window.fromWindow('bung'));
   check('bấm biểu tượng ngoài màn hình lúc đang thu thì bung ra', JSON.stringify(await page.last('fold')) === '["fold",false,2]');
   check('không lỗi JavaScript ở ba ô', !page.problems.length, page.problems);

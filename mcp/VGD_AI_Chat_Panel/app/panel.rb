@@ -177,14 +177,15 @@ module VGD
 
       attr_reader :id
 
-      # rooms: các đoạn chat đang mở (rooms.rb). dock: khối dựng phần chỗ đặt khung. on_quit: người dùng bấm tắt hẳn bong bóng. on_type: đưa bong bóng lên trước để gõ
-      def initialize(rooms, first: true, dock: nil, on_quit: nil, on_type: nil)
+      # rooms: các đoạn chat đang mở (rooms.rb). dock: khối dựng phần chỗ đặt khung. on_quit: người dùng bấm tắt hẳn bong bóng. on_type: đưa bong bóng lên trước để gõ. on_notice: hiện một thông báo của Windows (notice.rb)
+      def initialize(rooms, first: true, dock: nil, on_quit: nil, on_type: nil, on_notice: nil)
         @rooms = rooms
         @first = first
         @id = SecureRandom.hex(4)
         @make_dock = dock
         @on_quit = on_quit
         @on_type = on_type
+        @on_notice = on_notice
         super()
       end
 
@@ -384,7 +385,7 @@ module VGD
 
       # Comment ghim và đường nối cho Claude bên ngoài nằm trong SketchUp (su_side.rb)
       def new_pins
-        @side = SuSide.new(@links, ->(event) { push(event) }, -> { front }, -> { come_front })
+        @side = SuSide.new(@links, ->(event) { push(event) }, -> { front }, -> { come_front }, ->(what) { notice_outside(what) })
       end
 
       # Người dùng vừa bấm trên model và sắp gõ comment

@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.1. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.2. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -15,6 +15,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.1. Xem "Trạng thái kiểm th�
 - Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
 - Nút Chụp vùng: kéo chọn một vùng bất kỳ trên màn hình, ảnh vào ô nhắn, ghi chú lên được. Dùng cho LayOut và phần mềm khác không nối được.
 - Nhắn thêm lúc bot đang làm: tin xếp hàng trên ô nhắn (tối đa 10 cho mỗi đoạn chat), bot xong việc trước thì tự làm tới, mỗi tin một lượt. Chưa tới lượt thì sửa, bỏ được. Bấm Dừng hoặc gặp lỗi thì tin còn lại bị giữ tới khi bấm Làm tiếp. Tin chờ không trả lời câu xin phép; cấp độ quyền và luật xoá, lưu chỉ xét tin đó khi tới lượt nó.
+- Thông báo của Windows ở góc màn hình khi bot cần cho phép, làm xong hết các tin, hoặc gặp lỗi. Không báo khi người dùng đang nhìn khung chat hoặc tự bấm Dừng. Bấm vào thì mở đúng đoạn chat; không cho phép được ngay trên thông báo.
 - Nhiều đoạn chat cùng làm, tối đa 4: đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba, cho tin gần nhất.

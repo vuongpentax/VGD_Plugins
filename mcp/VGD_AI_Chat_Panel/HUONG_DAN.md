@@ -54,6 +54,11 @@ NHẮN THÊM LÚC BOT ĐANG LÀM
 4. Bot đang hỏi cho phép thì phải bấm nút ở câu hỏi, tin chờ không tính là trả lời.
 5. Tắt bong bóng thì tin chờ mất, nó có hỏi trước.
 
+THÔNG BÁO Ở GÓC MÀN HÌNH
+
+1. Bot làm xong, gặp lỗi hoặc cần cho phép lúc anh/chị đang ở phần mềm khác thì Windows hiện thông báo ở góc màn hình. Bấm vào là khung chat mở đúng đoạn đó.
+2. Không thấy hiện: xem Settings, System, Notifications của Windows có đang tắt thông báo, bật Do not disturb, hay tắt riêng VGD AI Chat không. Không muốn nhận thì cũng gạt tắt ở đó.
+
 MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
 
 1. Muốn hai việc chạy cùng lúc, không chờ nhau, thì bấm nút Chat mới (cây bút). Đoạn cũ làm tiếp phía sau, tối đa 4 đoạn.

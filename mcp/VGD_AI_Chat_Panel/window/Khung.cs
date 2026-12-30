@@ -155,6 +155,7 @@ namespace VGD.Khung
         const int Reopen = 3;
         readonly List<DateTime> broken = new List<DateTime>();
         Snip snip;
+        Notice notice;
 
         public Frame(EventWaitHandle toggle, EventWaitHandle quit, EventWaitHandle open, bool stay, bool quiet)
         {
@@ -171,6 +172,7 @@ namespace VGD.Khung
             ShowInTaskbar = false;
             try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); }
             catch (ArgumentException) { }  // chạy từ ổ mạng thì không lấy được
+            notice = new Notice(Icon, OpenRoom);
             MinimumSize = new Size(320, 420);
             StartPosition = FormStartPosition.Manual;
             // Phần chat dời tới đúng chỗ đã nhớ sau khi trang mở (window_dock.rb)
@@ -224,6 +226,7 @@ namespace VGD.Khung
                 return;
             }
             timer.Stop();
+            notice.Dispose();
             End();
             base.OnFormClosing(e);
         }
@@ -258,6 +261,7 @@ namespace VGD.Khung
             else if (line == "HIEN") Native.ShowWindow(Handle, Native.IsIconic(Handle) ? 4 : 8);
             // Người dùng vừa bấm đặt comment trên model SketchUp và sắp gõ, SketchUp đã nhường cho lên trước (desk.rb)
             else if (line == "LEN") Raise();
+            else if (line.StartsWith("BAO ")) notice.Show(new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(line.Substring(4)), Front);
             else if (line == "TAT") { over = true; Close(); }
             else if (line.StartsWith("PHANMEM "))
             {
@@ -468,7 +472,19 @@ namespace VGD.Khung
                 if (born == null && view != null && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsString("bung");
             }
             if (born != null && !telling && !quiet && DateTime.UtcNow - born > TimeSpan.FromSeconds(Patience)) Clear(false);
+            notice.Look(Front);
             Order();
+        }
+
+        bool Front { get { return Visible && Native.GetForegroundWindow() == Handle; } }
+
+        // Bấm vào thông báo: khung chat lên trước, bung ra, mở đúng đoạn chat
+        void OpenRoom(string room)
+        {
+            if (over) return;
+            notice.Clear();
+            Raise();
+            if (view != null && view.CoreWebView2 != null) view.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "loai", "mo_doan" }, { "doan", room } }));
         }
 
         // Chương trình khác cũng tự đặt nó nổi trên hết thì giành lại chỗ khi người dùng qua cửa sổ thường. Cửa sổ trước mặt đang nổi, như hộp hỏi, thì không che

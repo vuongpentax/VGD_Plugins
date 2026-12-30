@@ -116,6 +116,10 @@ class Khung(object):
         for line in self.process.stdout:
             self.lines.append(line.decode('utf-8').strip())
 
+    def notices(self):
+        """Các thông báo của Windows mà cửa sổ được nhờ hiện."""
+        return [json.loads(line[4:]) for line in self.lines if line.startswith('BAO ')]
+
     def ask(self, verb, path, body=None, headers=None):
         request = urllib.request.Request(self.root + path, None if body is None else json.dumps(body).encode(), dict({'X-VGD': self.key}, **(headers or {})), method=verb)
         try:

@@ -2,6 +2,13 @@
 
 Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy.
 
+Thông báo của Windows (beta.2):
+
+- Bot làm xong, gặp lỗi hoặc cần cho phép thì Windows hiện thông báo ở góc màn hình, như mọi phần mềm khác. Bấm vào thì khung chat mở ra đúng đoạn đó.
+- Đang ngồi nhìn khung chat, tự bấm Dừng, hoặc còn tin chờ chưa làm hết thì không báo. Việc nhắn từ điện thoại thì báo ở điện thoại, trừ khi cần cho phép.
+- Thông báo không có nút cho phép: phải mở khung chat, đọc rồi mới bấm.
+- Muốn tắt thì vào Settings, System, Notifications của Windows, gạt tắt VGD AI Chat.
+
 Nhắn chen, tin xếp hàng (beta.1):
 
 - Bot đang làm vẫn gõ và gửi tiếp được, kèm ảnh, tệp, ghi chú như thường. Tin nằm chờ phía trên ô nhắn, bot xong việc trước thì tự làm tới, mỗi tin một lượt, đúng thứ tự gửi. Tối đa 10 tin chờ cho mỗi đoạn chat.
