@@ -21,6 +21,11 @@ module VGD
         queue.any?
       end
 
+      # Đang lập phiếu tóm tắt (brief_room.rb): bot đã trả lời xong, tin gửi lúc này chờ một chút rồi đi như thường
+      def writing?
+        false
+      end
+
       # Còn tin sẽ tự làm tới, không phải chờ bấm
       def moving?
         queue.any? { |item| !item.held }
@@ -101,7 +106,7 @@ module VGD
       # Bot đang làm, hoặc còn tin trước chưa tới lượt, thì xếp hàng. Rảnh thì gửi như thường
       def send_message(sent, id, small = nil, drawn = nil)
         sync
-        return super unless tab_with(id).equal?(@tab) && (busy? || moving?)
+        return super unless tab_with(id).equal?(@tab) && (busy? || moving? || writing?)
         return if sent['text'].strip.empty? && sent['images'].empty? && sent['files'].empty?
 
         if put(sent, small, drawn)
@@ -116,7 +121,7 @@ module VGD
       def put(sent, small, drawn, phone = false, boss = false)
         return false if queue.size >= MOST
 
-        queue << Item.new(id: SecureRandom.hex(4), sent: sent, small: Array(small), drawn: Array(drawn), phone: phone, boss: boss)
+        queue << Item.new(id: SecureRandom.hex(4), sent: sent, small: Array(small), drawn: Array(drawn), phone: phone, boss: boss, seen: writing? || nil)
         run_queue
         push_queue
         true
@@ -147,7 +152,7 @@ module VGD
           UI.stop_timer(@pump)
           return @pump = nil
         end
-        return if busy_reason_for_turn? || Shared.rival || phone&.finishing?(self)
+        return if busy_reason_for_turn? || writing? || Shared.rival || phone&.finishing?(self)
         # Chưa đăng nhập, hoặc vừa hết phiên
         return hold('loi') unless %w[ready checking].include?(@setup.state)
 

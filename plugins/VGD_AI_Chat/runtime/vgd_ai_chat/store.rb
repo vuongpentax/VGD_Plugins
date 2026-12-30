@@ -126,7 +126,7 @@ module VGD
       end
 
       # Những gì đi theo cuộc trò chuyện với hãng: bên nào trả lời sau cùng thì lấy của bên đó
-      TALK = %w[sessions rules quy_chuan huong_dan noi totals usage app model thu_muc].freeze
+      TALK = %w[sessions rules quy_chuan huong_dan noi totals usage app model thu_muc phieu nang luot kem bo_phieu].freeze
 
       # Cùng một đoạn chat thì nối tin mới của mình vào sau tin của cửa sổ kia; khác đoạn thì cất đoạn kia vào danh sách cũ
       def self.merge(file, data, own = true)

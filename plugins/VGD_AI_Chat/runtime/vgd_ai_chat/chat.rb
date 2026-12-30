@@ -583,7 +583,7 @@ module VGD
         line['app'] = Shared.app if role == 'user' && Shared.app != 'su'
         tab.data['log'] << line
         tab.save
-        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi', 'dt', 'dp'))) if tab.equal?(@tab)
+        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi', 'dt', 'dp', 'ma', 'dai', 'ton'))) if tab.equal?(@tab)
       end
 
       # Phần của lượt đang chạy: ghi vào đoạn chat của tab đó, và chỉ hiện khi tab đó đang hiện
@@ -886,8 +886,13 @@ module VGD
         run_turn(recap + @message)
       end
 
+      # Các tin để kể lại; bong bóng chung bỏ phần đã có phiếu tóm tắt (brief_room.rb)
+      def recap_log
+        @work.data['log']
+      end
+
       def recap_text
-        lines = @work.data['log'].select { |m| %w[user assistant].include?(m['role']) }[0...-1].last(RECAP_MESSAGES)
+        lines = recap_log.select { |m| %w[user assistant].include?(m['role']) }[0...-1].last(RECAP_MESSAGES)
                             .map { |m| "#{m['role'] == 'user' ? 'Người dùng' : 'Bot'}: #{m['text'][0, RECAP_LENGTH]}" }
         lines.empty? ? '' : "<chat_truoc>\nCác tin gần nhất trong khung chat, để nối tiếp:\n#{lines.join("\n")}\n</chat_truoc>\n\n"
       end

@@ -1,6 +1,17 @@
 # VGD AI Chat 0.6.0
 
-Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy.
+Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
+
+Đỡ token (beta.4):
+
+- Đoạn chat dài tới chừng 40 nghìn token thì bot tự lập một phiếu tóm tắt: đang làm gì, đã làm gì, số đo, file, lời dặn, việc còn dở. Tin sau làm tiếp từ phiếu, không gửi lại kết quả đo, danh sách món, ảnh chụp đã dùng xong. Đo trên đoạn mẫu 40 tin: nhẹ hơn khoảng 30% cả đoạn (số ước tính, xem README của bong bóng).
+- Kèm phiếu còn có tin người dùng đã nhắn và hai lượt cuối chép nguyên văn, ảnh và tệp đã gửi, ghi chú trên ảnh chưa làm xong. Bot cần chuyện cũ thì tự tìm lại trong đoạn chat.
+- Phần chat cũ trên màn hình còn nguyên. Bấm vào phiếu để xem, sửa; chưa nhắn gì thêm thì nối lại đoạn đầy đủ được.
+- Phiếu không bao giờ được tính là lời cho phép: xoá, đổi tên, lưu đè vẫn hỏi như cũ, cho cả Claude, Gemini, ChatGPT.
+- Lập phiếu mất vài giây tới vài chục giây, chạy ngầm, bot không đụng vào phần mềm nào. Nhắn lúc đó thì tin chờ một chút. Không lập được thì giữ đoạn đầy đủ, chat như thường.
+- Tắt, hoặc bấm Rút gọn ngay: bấm dòng hạn mức cuối khung.
+- Đoạn điều phối đang có bảng việc, đoạn làm một việc của bảng, kế hoạch đang chờ duyệt thì không rút gọn.
+- Bot trả lời 1 đến 3 câu, cần hỏi thì mỗi lần một câu kèm lựa chọn đánh số. Cảnh báo, lỗi, chỗ ước tính, việc chưa xong, danh sách người dùng xin thì vẫn ghi đủ.
 
 Bot điều phối (beta.3):
 

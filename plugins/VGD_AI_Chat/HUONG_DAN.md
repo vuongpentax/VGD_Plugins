@@ -192,7 +192,7 @@ Phòng là nhóm có sàn bên trong, tên phòng là tên nhóm. File không go
 ## Đỡ tốn token
 
 1. Bấm dòng cuối khung để xem **Token lượt này**: phần gửi mới, phần đọc lại (đoạn chat cũ gửi kèm, tính nhẹ hơn) và phần trả lời. Số này do chính công cụ của hãng báo, lượt nào không báo thì ghi rõ là không có.
-2. Chat càng dài thì lượt nào cũng gửi kèm càng nhiều. Khi quá dài, khung chat nhắc mở chat mới. Làm sang việc khác thì nên bấm **Chat mới**; đang làm dở thì bấm **Để sau**. Khung chat không tự xoá gì.
+2. Chat càng dài thì lượt nào cũng gửi kèm càng nhiều. Nên khi đoạn đã dài, bot tự lập một **phiếu tóm tắt** rồi làm tiếp từ phiếu. Phần chat cũ trên màn hình còn nguyên, không xoá gì. Bấm vào phiếu để coi, thấy sót hay sai thì bấm **Sửa phiếu**. Chưa nhắn gì thêm thì bấm **Nối lại đoạn đầy đủ** được. Muốn tắt, hay muốn rút gọn ngay thì bấm dòng hạn mức cuối khung. Làm sang việc khác thì vẫn nên bấm **Chat mới**.
 3. Tự sửa tay giữa chừng cũng được: bot được báo món nào vừa đổi, nhóm nào đang mở.
 4. Chọn trước vật cần sửa rồi mới nhắn, bot thấy ngay mà không phải dò cả file.
 5. Bot xem model và ảnh gọn trước. Cần nhìn kỹ thì cứ nhắn "chụp nét hơn" hoặc "xem hết danh sách".

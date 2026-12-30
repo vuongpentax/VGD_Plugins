@@ -55,8 +55,8 @@ module AiChatEnginesTest
     FileUtils.rm_rf(@dir)
   end
 
-  def self.request(session: nil, model: '', mode: nil)
-    E::Request.new(dir: @dir, folder: @dir, prompt: 'Vẽ tủ "1200"', session: session, model: model, server: @server, mode: mode)
+  def self.request(session: nil, model: '', mode: nil, fork: false)
+    E::Request.new(dir: @dir, folder: @dir, prompt: 'Vẽ tủ "1200"', session: session, model: model, server: @server, mode: mode, fork: fork)
   end
 
   def self.choices
@@ -69,6 +69,8 @@ module AiChatEnginesTest
     engine = E::Claude.new
     command = engine.command(request(session: 'a-1', model: 'haiku'))
     check 'Claude: có model, nối tiếp phiên, hỏi cho phép', ['--model haiku', '--resume a-1', 'mcp__sketchup__approve', '--strict-mcp-config'].all? { |s| command.include?(s) }
+    fork = '--fork-session --no-session-persistence'
+    check 'Claude: hỏi thêm ở nhánh riêng, cuộc trò chuyện cũ còn nguyên', engine.command(request(session: 'a-1', fork: true)).include?("--resume a-1 #{fork}") && !command.include?(fork) && !engine.command(request(fork: true)).include?(fork)
     check 'Claude: phiên lạ bị bỏ qua', !engine.command(request(session: 'x" & calc')).include?('calc')
     got = events(engine, [{ 'type' => 'system', 'subtype' => 'init', 'session_id' => 's' },
                           { 'type' => 'stream_event', 'event' => { 'delta' => { 'text' => 'A' } } },

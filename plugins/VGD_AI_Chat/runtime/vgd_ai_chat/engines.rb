@@ -17,8 +17,9 @@ module VGD
       SKETCHUP_TOOLS = %w[run_ruby build modify undo_last layout_info layout_edit measure takeoff checkup make_scenes model_info screenshot user_image note_done user_file read_more read_pins reply_pin guide suggest_rule suggest_experience read_experience read_skill].freeze
 
       # Dữ liệu của một lượt: dir (thư mục tạm của cửa sổ này), folder (thư mục dự án), prompt, session, model, server, mode (cấp độ quyền),
-      # linked (tên công cụ của 3ds Max, AutoCAD đang bật), own (công cụ của chính khung chat, bỏ trống là khung trong SketchUp)
-      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, :own, :guide, keyword_init: true) do
+      # linked (tên công cụ của 3ds Max, AutoCAD đang bật), own (công cụ của chính khung chat, bỏ trống là khung trong SketchUp),
+      # fork (hỏi thêm một câu trên cuộc trò chuyện cũ mà không ghi vào nó, với hãng làm được: xem forks?)
+      Request = Struct.new(:dir, :folder, :prompt, :session, :model, :server, :mode, :linked, :own, :guide, :fork, keyword_init: true) do
         def full_guide
           guide || Guides.prompt
         end
@@ -101,6 +102,11 @@ module VGD
           false
         end
 
+        # Hỏi thêm được một câu mà cuộc trò chuyện cũ vẫn y nguyên
+        def forks?
+          false
+        end
+
         # Hãng có báo lại model đã trả lời ở mỗi lượt không
         def reports_model?
           false
@@ -179,6 +185,10 @@ module VGD
           true
         end
 
+        def forks?
+          true
+        end
+
         def guide_every_turn?
           true
         end
@@ -215,6 +225,7 @@ module VGD
           args << "--plugin-dir #{quote(Skills.plugin_dir)}" if Skills.any_on?
           args << "--model #{valid_model(request)}" if valid_model(request)
           args << "--resume #{valid_session(request)}" if valid_session(request)
+          args << '--fork-session --no-session-persistence' if request.fork && valid_session(request)
           @context = nil
           args.join(' ')
         end

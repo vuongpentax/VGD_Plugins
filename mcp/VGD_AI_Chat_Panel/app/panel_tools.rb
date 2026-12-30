@@ -14,6 +14,17 @@ module VGD
       attr_writer :on_picture, :claim, :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
       # extra: công cụ chia việc của đoạn này, tên => [khai báo, khối nhận tham số, trả chữ và có lỗi không] (jobs_room.rb)
       attr_writer :extra
+      # paused: công cụ tạm nghỉ, chữ này là lý do. on_result: vừa trả một kết quả cho bot, nhận tham số và kết quả (brief_room.rb)
+      attr_writer :paused, :on_result
+
+      def call(name, args, &done)
+        return done.call(name == 'approve' ? text(JSON.generate('behavior' => 'deny', 'message' => @paused)) : text(@paused, true)) if @paused
+
+        super(name, args) do |result|
+          @on_result&.call(args, result)
+          done.call(result)
+        end
+      end
 
       def tools
         @own ||= super.select { |tool| OWN.include?(tool['name']) || tool['name'] == 'approve' } +

@@ -54,6 +54,13 @@ NHẮN THÊM LÚC BOT ĐANG LÀM
 4. Bot đang hỏi cho phép thì phải bấm nút ở câu hỏi, tin chờ không tính là trả lời.
 5. Tắt bong bóng thì tin chờ mất, nó có hỏi trước.
 
+ĐOẠN CHAT DÀI THÌ TỰ RÚT GỌN
+
+1. Đoạn chat đã dài thì bot tự lập phiếu tóm tắt rồi làm tiếp từ phiếu, tin sau đỡ tốn hạn mức. Phần chat cũ trên màn hình còn nguyên.
+2. Bấm vào phiếu để xem. Thấy sót hay sai số thì bấm Sửa phiếu rồi Lưu. Chưa nhắn gì thêm thì bấm Nối lại đoạn đầy đủ được.
+3. Phiếu không phải lời cho phép: xoá, lưu đè thì bot vẫn hỏi.
+4. Muốn tắt, hoặc rút gọn ngay: bấm dòng hạn mức ở cuối khung.
+
 THÔNG BÁO Ở GÓC MÀN HÌNH
 
 1. Bot làm xong, gặp lỗi hoặc cần cho phép lúc anh/chị đang ở phần mềm khác thì Windows hiện thông báo ở góc màn hình. Bấm vào là khung chat mở đúng đoạn đó.

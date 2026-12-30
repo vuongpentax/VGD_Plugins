@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.3. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.4. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -17,6 +17,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.3. Xem "Trạng thái kiểm th�
 - Nhắn thêm lúc bot đang làm: tin xếp hàng trên ô nhắn (tối đa 10 cho mỗi đoạn chat), bot xong việc trước thì tự làm tới, mỗi tin một lượt. Chưa tới lượt thì sửa, bỏ được. Bấm Dừng hoặc gặp lỗi thì tin còn lại bị giữ tới khi bấm Làm tiếp. Tin chờ không trả lời câu xin phép; cấp độ quyền và luật xoá, lưu chỉ xét tin đó khi tới lượt nó.
 - Thông báo của Windows ở góc màn hình khi bot cần cho phép, làm xong hết các tin, hoặc gặp lỗi. Không báo khi người dùng đang nhìn khung chat hoặc tự bấm Dừng. Bấm vào thì mở đúng đoạn chat; không cho phép được ngay trên thông báo.
 - Nút Điều phối: bot của đoạn chat đó chỉ xem và chia việc, đưa bảng việc (tối đa 8), mỗi việc một phần mềm. Bấm Chạy thì mỗi việc có một bot riêng, hai bot cùng lúc, chạy đúng thứ tự; số liệu của việc trước giao cho việc sau bằng phiếu có tên, giá trị, đơn vị, file nguồn, thiếu số hay đơn vị thì khung chat trả lại. Việc hỏng thì chỉ các việc chờ nó đứng lại. File nguồn bị sửa sau khi đo thì đo lại rồi mới làm tiếp.
+- Đoạn chat dài thì tự rút gọn thành phiếu tóm tắt rồi làm tiếp từ phiếu, xem "Đoạn chat dài". Tắt được ở ô hạn mức cuối khung.
 - Nhiều đoạn chat cùng làm, tối đa 4 (không tính các đoạn làm việc trong bảng): đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba, cho tin gần nhất.
@@ -56,6 +57,25 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.3. Xem "Trạng thái kiểm th�
 5. Bảng nằm trong đoạn chat (`bang`), tắt mở lại vẫn còn, việc đang dở ghi là đã dừng và chờ bấm Chạy tiếp.
 6. Hết hạn mức, mất mạng, chưa đăng nhập thì cả bảng dừng, vì việc nào chạy tiếp cũng hỏng theo.
 
+## Đoạn chat dài
+
+`app/brief.rb` (khi nào, viết gì, chép kèm gì), `app/brief_room.rb` (chạy), trang ở `ui/brief.js` của plugin.
+
+1. Tin nào cũng phải gửi lại cả đoạn chat cũ. Trong đoạn mẫu, chừng một nửa phần đó là kết quả công cụ đã dùng xong (danh sách món, số đo, ảnh). Claude Code, Codex tự rút gọn rất trễ, nên khung chat làm sớm hơn.
+2. Xong một lượt mà đoạn đã dài (`Brief::LONG` với Claude, `Brief::HISTORY` với hãng không báo) thì nhờ chính bot đó viết phiếu, ngay lúc hãng còn nhớ sẵn đoạn chat nên đọc lại rẻ. Claude thì viết ở một nhánh riêng, cuộc trò chuyện cũ không bị đụng.
+3. Tin sau mở cuộc trò chuyện mới, gửi kèm: phiếu, tin người dùng đã nhắn (nguyên văn, mỗi tin tối đa 1.200 ký tự, tất cả 6.000), hai lượt cuối, ảnh và tệp đã gửi, ghi chú trên ảnh chưa xong. Còn thiếu thì bot tìm bằng `old_chat`.
+4. Phiếu **không bao giờ là lời cho phép**, và bot được dặn đo lại số trước khi sửa theo số đó. Phần nối 3ds Max, AutoCAD vẫn bắt xem cảnh trước khi sửa ở cuộc mới.
+5. Không rút gọn: đoạn điều phối đang có bảng, đoạn làm một việc của bảng, kế hoạch đang chờ duyệt, lượt vừa hỏng. Lập phiếu hỏng thì giữ đoạn đầy đủ.
+
+Đo ngày 30/12/2026 bằng Claude Code 2.1.358 thật, khung chat thật, máy chủ của hãng và 3ds Max giả; cùng một đoạn mẫu 40 tin. Số token là ước tính (3,2 ký tự một token, ảnh 640), quy về giá của phần gửi mới: đọc lại từ bộ nhớ đệm tính 0,1, ghi bộ nhớ đệm tính 2.
+
+| | beta.3 | beta.4 |
+| --- | --- | --- |
+| Cả 40 tin | 679 nghìn | khoảng 475 nghìn, nhẹ hơn 30% (có tính công lập phiếu) |
+| Phần gửi kèm ở tin thứ 40 | khoảng 60 nghìn | khoảng 18 nghìn |
+
+Đoạn ngắn hơn chừng 20 tin thì gần như không khác. Rút gọn sớm hơn (30 nghìn) thì nhẹ thêm nhưng phải lập phiếu nhiều lần hơn, dễ rơi chi tiết, nên chọn 40 nghìn. Chưa so câu trả lời của model thật trước và sau khi rút gọn; Gemini và ChatGPT chưa đo.
+
 ## Điện thoại qua Telegram
 
 `app/phone.rb` (ghép, nhận, gửi, nút bấm), `app/phone_room.rb` (chỗ dính vào từng đoạn chat), `app/phone/` (gọi Telegram, WinHTTP, DPAPI, đổi chữ).
@@ -85,5 +105,6 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
 - Điện thoại: `dev/test_dien_thoai.py` với Telegram giả (`dev/telegram_gia.py`), khung chat và đường nối thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
 - Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
+- Rút gọn đoạn dài: `dev/test_phieu.rb`, `dev/test_rut_gon.py` với Claude Code, Codex, Antigravity giả. Chưa chạy với tài khoản thật, nên chưa biết phiếu của từng model kỹ tới đâu.
 - Bot điều phối: `dev/test_bang_viec.rb` (luật của bảng), `dev/test_dieu_phoi.py` với SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật; phần điện thoại trong `dev/test_dien_thoai.py`. Chưa chạy với model thật nên chưa biết bot chia việc có khéo không, và chưa chạy với phần mềm thật.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

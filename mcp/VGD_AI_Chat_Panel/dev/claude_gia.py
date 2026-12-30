@@ -1,6 +1,8 @@
 """Claude Code giả cho bài test: nhận tin như bản thật, gọi công cụ MCP thật của khung chat theo lời dặn viết sẵn trong tin nhắn.
 
-Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ, "NOI <câu>" là trả lời đúng câu đó, "HONG <lỗi>" là lượt hỏng với lỗi đó. Dòng khác thì chỉ nhắc lại.
+Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ, "NOI <câu>" là trả lời đúng câu đó, "HONG <lỗi>" là lượt hỏng với lỗi đó,
+"DAI <số>" là báo cuộc trò chuyện đang dài bấy nhiêu token. Dòng khác thì chỉ nhắc lại.
+Được nhờ lập phiếu tóm tắt (app/brief.rb) thì làm theo các dòng trong tệp phieu_gia.txt, không có tệp thì trả PHIEU.
 Không gọi mạng ra ngoài máy, không dùng tài khoản nào.
 """
 import json
@@ -12,13 +14,21 @@ import urllib.request
 import uuid
 
 
+PHIEU = """## Đang làm
+Tủ bếp trong 3ds Max.
+## Số đo
+Dài tủ: 2400 mm (món Tủ dưới)
+## Còn dở
+Chưa chừa chỗ ốp len chân tủ."""
+
+
 def out(event):
     sys.stdout.write(json.dumps(event, ensure_ascii=False) + '\n')
     sys.stdout.flush()
 
 
-def said(text):
-    out({'type': 'assistant', 'message': {'model': 'claude-gia-1', 'content': [{'type': 'text', 'text': text}]}})
+def said(text, usage=None):
+    out({'type': 'assistant', 'message': dict({'model': 'claude-gia-1', 'content': [{'type': 'text', 'text': text}]}, **({'usage': usage} if usage else {}))})
 
 
 def main():
@@ -34,7 +44,7 @@ def main():
     notes = os.path.join(os.environ['LOCALAPPDATA'], 'claude_gia.jsonl')
     with open(notes, 'a', encoding='utf-8') as f:
         guide = open(args[args.index('--append-system-prompt-file') + 1], encoding='utf-8').read()
-        f.write(json.dumps({'text': text, 'session': session, 'resumed': '--resume' in args, 'cwd': os.getcwd(), 'mode': args[args.index('--permission-mode') + 1],
+        f.write(json.dumps({'text': text, 'session': session, 'resumed': '--resume' in args, 'fork': '--fork-session' in args, 'cwd': os.getcwd(), 'mode': args[args.index('--permission-mode') + 1],
                             'guide': guide, 'tools': args[args.index('--allowedTools') + 1]}, ensure_ascii=False) + '\n')
     with open(args[args.index('--mcp-config') + 1], encoding='utf-8') as f:
         server = json.load(f)['mcpServers']['sketchup']
@@ -48,7 +58,17 @@ def main():
         return json.loads(lines[-1])
 
     names = [tool['name'] for tool in rpc('tools/list', {})['result']['tools']]
+    brief = '[Khung chat nhờ, không phải tin của người dùng]' in text
+    if brief:
+        orders = os.path.join(os.environ['LOCALAPPDATA'], 'phieu_gia.txt')
+        text = ''
+        if os.path.exists(orders):
+            with open(orders, encoding='utf-8') as f:
+                text = f.read()
+    usage = {'input_tokens': 10, 'output_tokens': 5}
     for line in text.splitlines():
+        if line.startswith('DAI '):
+            usage = {'input_tokens': 10, 'cache_read_input_tokens': int(line[4:]) - 10, 'output_tokens': 5}
         call, wait = re.match(r'GOI (\w+) ?(.*)', line), re.match(r'CHO ([\d.]+)', line)
         if line.startswith('NOI '):
             said(line[4:])
@@ -65,8 +85,9 @@ def main():
         result = rpc('tools/call', {'name': call.group(1), 'arguments': json.loads(call.group(2) or '{}')})['result']
         words = ' | '.join(part.get('text', '[ảnh]') for part in result['content'])
         said('KET QUA %s %s: %s' % (call.group(1), 'LOI' if result.get('isError') else 'OK', words))
-    said('Đã nghe: ' + text.splitlines()[0][:80])
-    return out({'type': 'result', 'is_error': False, 'usage': {'input_tokens': 10, 'output_tokens': 5}})
+    said(PHIEU if brief else 'Đã nghe: ' + text.splitlines()[0][:80], usage)
+    return out({'type': 'result', 'is_error': False, 'usage': usage})
 
 
-main()
+if __name__ == '__main__':
+    main()

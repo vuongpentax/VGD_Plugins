@@ -44,6 +44,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `notes.rb`: ghi chú đánh số trên ảnh, từ lúc trang gửi tới lúc đánh dấu xong; nằm trong dòng tin ở đoạn chat (`gui[].ghi`, `gc`). `note_view.rb`: chụp khung nhìn SketchUp và tìm món dưới chỗ chấm theo tia nhớ kèm ảnh. `ui/notes.js`: phần chấm số trong khung xem. Chữ trong ghi chú không bao giờ đi vào `Consent`.
   - `ui/queue.js`: tin chờ phía trên ô nhắn của bong bóng chung; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/queue_room.rb`. Chưa nhận tin `queue` nào thì trang như không có hàng chờ.
   - `ui/jobs.js`: nút Điều phối và bảng chia việc; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/jobs_room.rb`. Chưa nhận tin `board` thì không hiện gì.
+  - `ui/brief.js`: phiếu tóm tắt trong đoạn chat, công tắc Tự rút gọn; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/brief_room.rb`. Chưa nhận tin `brief` thì không hiện gì.
   - `ui/phone.js`: mục Điện thoại (Telegram) của bong bóng chung và bộ vẽ mã QR; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/phone.rb`. `dien_thoai.json` được `Gate`, `Guard` giữ như `settings.json`.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
@@ -76,7 +77,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho `test_chat.rb` và `test_outside.rb`.
 - `ruby dev/test_ten_cu.rb`: lên từ bản tên cũ còn đủ dữ liệu, máy mới dùng tên mới.
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
-- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`, `node dev/test_ghi_chu_ui.cjs`, `node dev/test_hang_cho_ui.cjs`, `node dev/test_dieu_phoi_ui.cjs`: giao diện, hàng chờ, bảng việc của bot điều phối, ghi chú trên ảnh, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
+- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`, `node dev/test_ghi_chu_ui.cjs`, `node dev/test_hang_cho_ui.cjs`, `node dev/test_rut_gon_ui.cjs`, `node dev/test_dieu_phoi_ui.cjs`: giao diện, hàng chờ, bảng việc của bot điều phối, ghi chú trên ảnh, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy các test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-ai-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Các test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 
@@ -127,7 +128,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - "Cho phép hết lượt này" chỉ dành cho `REPEATABLE`, hết lượt là hết hiệu lực. Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi.
 - Theo dõi thao tác dở bằng cách bọc ba hàm `start_operation`, `commit_operation`, `abort_operation` trên model trong lúc chạy lệnh, không dùng `ModelObserver`: từ SketchUp 2016 các sự kiện đó chỉ tới sau khi thao tác đã đóng.
 - Công cụ trả về gọn trước, nhưng phải nói rõ còn bao nhiêu chưa hiện và cách xem tiếp; không cắt bớt im lặng. Riêng câu trả lời của `approve` không được ngắt, vì ngắt là hỏng nội dung file người dùng vừa cho phép ghi.
-- Token và hạn mức chỉ hiện số do chính công cụ của hãng báo, không ước lượng, không đọc khoá đăng nhập để tự hỏi máy chủ. `agy usage` chỉ chạy khi người dùng bấm (`limits_after_turn?` là false). Chat dài thì chỉ nhắc, không tự xoá, không tự cắt, không tự đổi model.
+- Token và hạn mức chỉ hiện số do chính công cụ của hãng báo, không ước lượng, không đọc khoá đăng nhập để tự hỏi máy chủ. `agy usage` chỉ chạy khi người dùng bấm (`limits_after_turn?` là false). Chat dài thì tự rút gọn thành phiếu (chủ dự án yêu cầu ở beta.4; `mcp/VGD_AI_Chat_Panel/app/brief_room.rb`), tắt được: đoạn chat của người dùng không bị xoá hay cắt, không tự đổi model, tắt rồi thì chỉ nhắc.
 - Mô tả công cụ và `prompt.md` gửi kèm mỗi lượt: thêm chữ vào đó là thêm token cho mọi tin nhắn.
 - API SketchUp chỉ gọi được từ luồng chính: máy chủ công cụ và lượt chat chạy bằng `UI.start_timer`, không tạo `Thread`. Riêng `Timeout` ngắt lệnh quá giờ (`RubyRunner::SECONDS`) có luồng canh giờ của Ruby, luồng đó không gọi API.
 - Tải lại code bị chặn khi đang trả lời, đang cài hoặc đang chờ đăng nhập (`busy_reason` trong `chat.rb`). Thêm việc chạy ngầm mới thì thêm vào đây.
