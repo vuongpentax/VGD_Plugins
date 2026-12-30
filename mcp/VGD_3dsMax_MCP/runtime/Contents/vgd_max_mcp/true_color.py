@@ -8,8 +8,6 @@ import math
 import os
 from ctypes import wintypes
 
-from .qt import QtGui
-
 # So chừng này x chừng này điểm; chỗ có nét mảnh thì bỏ, vì lệch một điểm ảnh là ra màu khác
 GRID, NEAR, FLAT = 72, 2, 3
 # Một cặp màu đếm tối đa bằng một phần chừng này số điểm, để mảng lớn một màu (cả cửa sổ che lên) không lấn hết
@@ -23,6 +21,7 @@ _POWERS = [1.03 ** step for step in range(-90, 91)]
 
 def screen(window):
     """Điểm ảnh màn hình ở đúng chỗ của cửa sổ (số HWND), hoặc None."""
+    from .qt import QtGui
     if os.name != 'nt' or not window:
         return None
     user, gdi = ctypes.WinDLL('user32'), ctypes.WinDLL('gdi32')
@@ -94,6 +93,7 @@ def same(found):
 
 def bend(image, found):
     """Chỉnh màu cả ảnh theo số mũ. image phải là Format_RGB32: byte thứ tư luôn 255, chỉnh xong vẫn 255."""
+    from .qt import QtGui
     table = bytes(int(round(255 * (v / 255.0) ** found)) for v in range(256))
     data = bytes(image.constBits()).translate(table)
     return QtGui.QImage(data, image.width(), image.height(), image.bytesPerLine(), QtGui.QImage.Format_RGB32).copy()
