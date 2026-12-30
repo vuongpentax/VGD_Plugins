@@ -35,6 +35,9 @@ module VGD
 
           sleep WAIT
           retry
+        rescue NoMethodError
+          # Lớp WIN32OLE báo kiểu này khi Office bản đang cài không có tên đó
+          raise WIN32OLERuntimeError, "Bản Office này không có lệnh #{name}"
         end
       end
 

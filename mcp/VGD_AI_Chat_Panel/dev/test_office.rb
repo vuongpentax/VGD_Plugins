@@ -95,6 +95,8 @@ check 'Excel: tìm chữ trong cả file', ask('excel_read', 'tim' => 'kệ')['t
 check 'Excel: xong việc thì trả lại cài đặt của người dùng', [app.EnableEvents, app.DisplayAlerts, app.AutomationSecurity] == [true, true, 1]
 info = ask('excel_info')
 check 'Excel: xem file, có sheet, vùng, chưa lưu', info['chua_luu'] == true && info['sheet'].map { |one| one['ten'] } == ['Sheet1', 'Tổng hợp'] && info['sheet'][0]['table'] == ['BangGia'] && info['tep'].end_with?('Hồ sơ/Bảng giá.xlsx'), info
+Gia::Book.undef_method(:AutoSaveOn)
+check 'Office đời cũ không có AutoSave thì vẫn xem được', refused { ask('excel_info') }.nil?
 sheet.ProtectContents = true
 check 'Excel: sheet đang khoá thì không sửa', refused { ask('excel_write', 'vung' => 'A1', 'hang' => [['x']]) }.to_s.include?('đang khoá')
 app.books[0].ReadOnly = true

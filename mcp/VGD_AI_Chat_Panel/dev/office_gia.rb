@@ -49,7 +49,7 @@ class WIN32OLE
   end
 
   def method_missing(name, *_args)
-    raise WIN32OLERuntimeError, "unknown property or method: `#{name}'\n    HRESULT error code:0x80020006\n      Unknown name. (#{self.class})"
+    raise NoMethodError, "undefined method `#{name}' for #{self.class}"
   end
 
   def respond_to_missing?(*)
