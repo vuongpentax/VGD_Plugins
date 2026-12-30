@@ -689,8 +689,11 @@ class Shared(unittest.TestCase):
         self.khung.call('theme', 'dark')
 
         def kept():
-            with open(os.path.join(DATA, 'VGD_AI_Chat', 'settings.json'), encoding='utf-8') as f:
-                return json.load(f).get('giao_dien')
+            try:
+                with open(os.path.join(DATA, 'VGD_AI_Chat', 'settings.json'), encoding='utf-8') as f:
+                    return json.load(f).get('giao_dien')
+            except PermissionError:  # Windows: đúng lúc khung chat đang thay tệp này
+                return None
         self.khung.wait(lambda: kept() == 'dark')
 
     def test_14_places(self):

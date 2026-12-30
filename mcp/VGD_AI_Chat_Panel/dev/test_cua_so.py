@@ -37,7 +37,10 @@ def order(what):
 def forward(window):
     """Đưa cửa sổ khác ra trước như người dùng bấm vào nó."""
     cs.user32.ShowWindow(cs.P(window), 5)
+    # Windows chỉ cho đổi cửa sổ trước mặt khi người dùng vừa bấm gì đó: giữ Alt trong lúc đổi. Khung chat phóng to che kín thì bấm chuột vào góc không tới được cửa sổ kia
+    cs.user32.keybd_event(0x12, 0, 0, 0)
     cs.user32.SetForegroundWindow(cs.P(window))
+    cs.user32.keybd_event(0x12, 0, 2, 0)
     if cs.user32.GetForegroundWindow() != window:
         left, top, right, _ = rect(window)
         # Góc trái, để khỏi trúng khung chat đang nằm trên
@@ -375,7 +378,7 @@ order(0xF030)
 check('phóng to thì đầy màn hình', bool(wait(lambda: cs.user32.IsZoomed(cs.P(window)), 10)))
 wait(lambda: False, 1.5)
 kg.picture('chung_tu_do_phong_to')
-check('phóng to rồi thì không đè lên phần mềm khác', forward(main) and cs.at((area[0] + area[2]) // 2, (area[1] + area[3]) // 2) == main)
+check('phóng to rồi thì không đè lên phần mềm khác', forward(main) and cs.at((area[0] + area[2]) // 2, (area[1] + area[3]) // 2) == main, (cs.user32.GetForegroundWindow(), main, window))
 subprocess.run(line, timeout=30)
 check('bấm nút ở phần mềm thì khung đang phóng to hiện ra trước, không ẩn', bool(wait(lambda: cs.user32.GetForegroundWindow() == window, 10)) and shown(window))
 order(0xF120)

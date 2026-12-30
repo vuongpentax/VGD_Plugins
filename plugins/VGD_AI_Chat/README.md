@@ -1,8 +1,8 @@
-# VGD AI Chat 0.5.1
+# VGD AI Chat 0.6.0
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.5.1-beta.45, thay đổi ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md). File cài: `VGD_AI_Chat_v0.5.1-beta.45_261230.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.6.0-beta.1, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.1_261230.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -10,6 +10,7 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 
 - Chọn model: Claude (Haiku, Sonnet, Opus, Fable), Gemini và ChatGPT (thử nghiệm).
 - Cài công cụ và đăng nhập bằng nút bấm, không cần mở terminal.
+- Nhắn thêm lúc bot đang làm: tin xếp hàng, bot xong việc trước thì tự làm tới. Sửa, bỏ được khi chưa tới lượt; bấm Dừng hoặc gặp lỗi thì tin còn lại được giữ, chờ bấm Làm tiếp.
 - Thêm tệp vào tin nhắn bằng nút, kéo thả hoặc dán: ảnh, PDF, Word, Excel, PowerPoint, tệp chữ, DXF; tệp SketchUp, DWG và mô hình khác thì bot nhập vào model khi được nhờ.
 - Bấm ảnh, tệp trong khung chat, chưa gửi hay đã gửi, để xem lại: ảnh phóng to và kéo được, PDF lật trang, Word, Excel hiện phần chữ; loại khác thì mở bằng phần mềm mặc định của máy. Dấu X để bỏ trước khi gửi.
 - Ghi chú đánh số trên hình: chụp khung nhìn của SketchUp, 3ds Max, AutoCAD (nút Ghi chú trong bong bóng chung), chụp một vùng màn hình bất kỳ (nút cạnh đó), hoặc mở ảnh, trang PDF rồi bấm Ghi chú; bấm vào chỗ cần sửa, gõ, gửi một lần. Bot làm theo từng số, biết đúng món dưới mỗi số, và đánh dấu xong từng số trong đoạn chat.
@@ -214,9 +215,9 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.5.1-beta.45:
+Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.1:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
-- `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
+- `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs`, `dev/test_hang_cho_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-ai-chat-tests.yml`).
 
@@ -227,6 +228,8 @@ Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo th�
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
 
 Điện thoại qua Telegram: đã test tự động với Telegram giả (`mcp/VGD_AI_Chat_Panel/dev/test_dien_thoai.py`), phần gọi mạng và khoá mã bot bằng Windows thật. Chưa thử với bot Telegram thật và điện thoại thật.
+
+Nhắn thêm lúc bot đang làm: đã test tự động với phần chat và đường nối thật, chương trình của hãng là giả (`mcp/VGD_AI_Chat_Panel/dev/test_hang_cho.py`). Chưa thử với tài khoản Claude, Gemini, ChatGPT thật.
 
 Bong bóng chung: đã test tự động với phần chat, cửa sổ và đường nối thật, ba phần mềm và Claude Code giả (`mcp/VGD_AI_Chat_Panel/dev/test_chung.py`, `test_cua_so.py`). Chưa thử với phần mềm thật.
 
@@ -281,7 +284,7 @@ Với ChatGPT, Gemini chỉ tính được phần của khung chat (hướng d�
 
 Ảnh khung nhìn 1920 x 1000, tính theo công thức của Anthropic: khoảng 1.350 token còn khoảng 435 mỗi ảnh.
 
-Đã kiểm trong SketchUp 2027 với bản 0.5.0 (theo ghi chép của bản đó, chưa làm lại cho 0.5.1):
+Đã kiểm trong SketchUp 2027 với bản 0.5.0 (theo ghi chép của bản đó, chưa làm lại từ 0.5.1):
 - Một lượt chat đầy đủ với chương trình giả lập của cả ba hãng: gửi tiếng Việt, gọi công cụ, dán ảnh, nối tiếp cuộc trò chuyện, dừng, báo lỗi.
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
@@ -291,7 +294,7 @@ Chưa xác minh:
 - Công cụ dựng, đo, tìm khối chồng nhau trong SketchUp thật (mới thử với hình học giả theo tài liệu Ruby API).
 - Trong SketchUp thật: chặn xoá và ghi đè lúc chạy lệnh, ngắt lệnh quá 2 phút, đóng khung lúc bot đang chờ, Ctrl+Z sau khi lệnh lỗi bị huỷ, đoạn chat đi theo khi lưu file, bấm Dừng rồi gửi ngay, lưu file .layout đang mở trong LayOut.
 - Claude Code trên Windows dùng PowerShell: việc nhận ra lệnh xoá mới thử bằng câu lệnh mẫu.
-- Bản 0.5.1 trong SketchUp thật.
+- Bản 0.6.0 trong SketchUp thật.
 - Số hạn mức với tài khoản thật (mới thử Claude Code và Codex thật với máy chủ giả, `agy usage` chỉ theo tài liệu).
 - Trò chuyện thật với tài khoản thật của cả ba hãng; cài và đăng nhập trọn vẹn. Trong đó có mức giảm token thật và con số ở dòng token.
 - Định dạng sự kiện của Gemini và ChatGPT mới dựa theo tài liệu.

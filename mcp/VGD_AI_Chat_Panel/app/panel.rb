@@ -165,6 +165,8 @@ module VGD
     class Panel < Chat
       # Đọc chừng này tệp đoạn chat mới nhất cho danh sách đoạn cũ
       OTHERS = 60
+      # Chừng này giây mà vẫn chưa ghi được đoạn chat ra đĩa thì báo
+      UNSAVED = 10
       # Một đoạn chat nhớ chừng này file đã làm trong đó
       FILES = 8
       BACKUPS = { 'max' => Links::Max::FOLDER, 'cad' => Links::Cad::FOLDER }.freeze
@@ -272,7 +274,7 @@ module VGD
       # Mở một đoạn đã cất trong chính tệp đang mở ở đây
       def open_kept(entry)
         kept = @tab.data['old'][entry[:i]] if entry[:i]
-        return if kept.nil? || busy?
+        return if kept.nil? || busy? || occupied?
 
         rest = @tab.data['old'].reject.with_index { |_, i| i == entry[:i] }
         @tab.data = Store.start_over(@tab.data.merge('old' => rest)).merge(kept.reject { |key, _| key == 'at' })
@@ -351,10 +353,15 @@ module VGD
 
       # Đoạn đang làm thì để nó làm tiếp, mở thêm một đoạn. Đoạn của riêng một file SketchUp (khung chat các bản trước) thì để yên ở file đó
       def reset_chat
-        return working_here? ? @rooms.open_new || say_full : super if @tab.file.nil? || Store.loose?(@tab.file) || working_here?
+        return occupied? ? @rooms.open_new || say_full : super if @tab.file.nil? || Store.loose?(@tab.file) || occupied?
 
         @tab.join(nil)
         other_chat
+      end
+
+      # Đoạn đang hiện còn việc dở, không được thay bằng đoạn khác (queue_room.rb thêm phần tin đang chờ)
+      def occupied?
+        working_here?
       end
 
       def say_full
@@ -364,7 +371,9 @@ module VGD
       def close_room(id)
         room = @rooms.find(id)
         return if room.nil?
-        return if room.busy? && UI.messagebox("Đoạn chat \"#{room.title}\" đang làm dở. Bỏ đoạn này thì việc đó dừng lại, phần đã làm vẫn còn.\n\nVẫn bỏ?", MB_OKCANCEL) != IDOK
+
+        lost = [('Việc đang làm dở dừng lại, phần đã làm vẫn còn.' if room.busy?), ('Các tin đang chờ sẽ mất.' if room.waiting?)].compact
+        return if lost.any? && UI.messagebox("Bỏ đoạn chat \"#{room.title}\"?\n\n#{lost.join(' ')}", MB_OKCANCEL) != IDOK
 
         @rooms.close(id)
       end
@@ -509,6 +518,8 @@ module VGD
       # ---- đoạn chat đang chung
 
       def look_around
+        why = @tab.save_again(UNSAVED)
+        push('type' => 'message', 'role' => 'note', 'text' => "Chưa lưu được đoạn chat này vào máy, tắt bong bóng là mất phần mới. Xem ổ đĩa còn chỗ không. (#{why})") if why
         return unless shown?
 
         @rooms.opened(@links.windows.size)
@@ -770,7 +781,7 @@ module VGD
 
       def open_entry(entry)
         mine = entry[:file] == @tab.file
-        return open_kept(entry) if mine && !working_here?
+        return open_kept(entry) if mine && !occupied?
 
         held = @rooms.with_file(entry[:file])
         if held && !mine
@@ -778,7 +789,7 @@ module VGD
           return entry[:i] ? held.open_kept(entry) : nil
         end
         # Đoạn đang mở còn làm dở thì mở đoạn cũ ở một ô riêng
-        room = working_here? ? @rooms.open_new : self
+        room = occupied? ? @rooms.open_new : self
         return say_full unless room
         return room.continue(chat: take_kept(entry), place: entry[:place]) if mine
 

@@ -256,14 +256,14 @@ module VGD
         tries = 0
         begin
           File.binwrite(draft, text)
-          File.rename(draft, file)
+          # Bên kia đang đọc file cũ thì chưa thay được. Chờ hết các lần rồi mới ghi thẳng lên file, vì lúc ghi thẳng bên kia có thể đọc trúng nửa chừng
+          tries < TRIES ? File.rename(draft, file) : File.binwrite(file, text)
         rescue Errno::EACCES
-          # Bên kia đang đọc file cũ: chờ một chút. Vẫn không thay được thì mới ghi thẳng lên file, vì lúc ghi thẳng bên kia có thể đọc trúng nửa chừng
-          if (tries += 1) <= TRIES
-            sleep PAUSE
-            retry
-          end
-          File.binwrite(file, text)
+          raise if (tries += 1) > TRIES * 2
+
+          sleep PAUSE
+          retry
+        ensure
           FileUtils.rm_f(draft)
         end
         text

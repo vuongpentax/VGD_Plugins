@@ -25,7 +25,7 @@ module VGD
 
       # nil: đã đủ số đoạn
       def phone_new
-        return @rooms.open_new if busy?
+        return @rooms.open_new if busy? || waiting?
 
         reset_chat if @tab.data['log'].any?
         self
@@ -69,7 +69,7 @@ module VGD
           "#{Links::NAMES[id]}: #{open.empty? ? 'chưa mở' : open.map { |window| "#{window.name}#{' (chưa lưu)' if window.changed}" }.join(', ')}"
         end
         _, level = Gate::MODES.find { |id, _| id == mode }
-        [now, "Đoạn chat: #{title}", *apps, "Model: #{@engine.label}, #{@engine.model_entry(@model).to_a[1]}", "Cấp độ quyền: #{level}, đổi ở máy tính"].join("\n")
+        [now, ("Tin đang chờ: #{queue.size}" if waiting?), "Đoạn chat: #{title}", *apps, "Model: #{@engine.label}, #{@engine.model_entry(@model).to_a[1]}", "Cấp độ quyền: #{level}, đổi ở máy tính"].compact.join("\n")
       end
 
       # Vừa bật hay tắt nối điện thoại thì cửa sổ phải biết ngay, vì đang nối thì nó không tự tắt

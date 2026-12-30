@@ -113,6 +113,7 @@ module AiChatSharedTest
       other_guide
       follows_model
       crossing_writes
+      locked
       tidy
       @fails
     ensure
@@ -280,6 +281,37 @@ module AiChatSharedTest
     ensure
       store.define_singleton_method(:write_json, real) if real
       FileUtils.rm_f(file)
+    end
+
+    # Diệt virus, đồng bộ Drive giữ tệp một lúc: Windows báo EACCES cả khi đổi tên lẫn khi ghi thẳng
+    def locked
+      new_chat
+      tab = C::Tab.new(nil)
+      tab.data['log'] << { 'role' => 'user', 'text' => 'một' }
+      tab.save
+      file = tab.file
+      C::Shared.take(file, 'x')
+      calls = 0
+      blocked = -> { (calls += 1) && raise(Errno::EACCES, 'bị giữ') }
+      rename, binwrite = File.method(:rename), IO.method(:binwrite)
+      File.define_singleton_method(:rename) { |*_| blocked.call }
+      File.define_singleton_method(:binwrite) { |path, *more| path.to_s.end_with?('.tmp') ? binwrite.call(path, *more) : blocked.call }
+      tab.data['log'] << { 'role' => 'assistant', 'text' => 'hai' }
+      check 'tệp bị giữ thì không đứt việc đang làm', begin
+        tab.save
+        calls > C::Store::TRIES
+      rescue SystemCallError
+        false
+      end
+      check 'chưa lâu thì chưa báo, lâu rồi thì báo một lần', [tab.save_again(60), tab.save_again(0).to_s.include?('bị giữ'), tab.save_again(0)] == [nil, true, nil]
+      check 'báo còn sống mà tệp bị giữ thì bỏ qua', C::Shared.beat('ask').nil?
+    ensure
+      File.define_singleton_method(:rename, rename) if rename
+      File.singleton_class.send(:remove_method, :binwrite) if binwrite
+      tab.save_again(60)
+      check 'hết bị giữ thì ghi lại đủ', C::Store.load_file(file)['log'].map { |m| m['text'] } == %w[một hai]
+      check 'không để lại tệp tạm', Dir.glob(File.join(C::Store.root, '**/*.tmp')).empty?
+      C::Shared.release
     end
 
     def tidy

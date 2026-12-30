@@ -74,6 +74,9 @@ module VGD
 
           @mine['state'] = state
           write
+        rescue SystemCallError
+          # Tệp đang bị giữ, lần sau báo lại
+          nil
         end
 
         def release

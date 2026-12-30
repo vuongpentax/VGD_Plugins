@@ -22,7 +22,6 @@ module VGD
       # Tin dài, nhiều ảnh thì Telegram tách ra nhiều tin: chờ chừng này giây rồi mới gom làm một
       SETTLE = 1.2
       TYPING = 4.5
-      QUEUED = 10
       IMAGES = 10
       PICTURES = 4
       IMAGE_KINDS = %w[image/png image/jpeg image/webp image/gif].freeze
@@ -38,7 +37,7 @@ module VGD
         @asks = {}
         @talks = {}
         @finished = []
-        @queue = []
+        @held = []
         @later = []
         @saved = load
         listen if on?
@@ -161,6 +160,7 @@ module VGD
         return unless on?
 
         @finished.shift.tap { |room| finish(room) } while @finished.any?
+        offer_held(@held.shift) while @held.any?
         ask_away
         settle
         type
@@ -193,6 +193,26 @@ module VGD
       def over(room)
         @asks.select { |_, one| one[:room].equal?(room) && one[:id] }.each_key { |mark| settle_ask(mark, 'Không cần trả lời nữa') }
         @finished |= [room]
+      end
+
+      # Kết quả lượt trước chưa gửi xong thì khoan qua tin sau, để hai bên khỏi lẫn vào nhau
+      def finishing?(room)
+        on? && @finished.include?(room)
+      end
+
+      # Bắt đầu một tin từ điện thoại
+      def begins(room)
+        @talks.delete(room.id)
+        @typed = 0
+      end
+
+      # Vừa dừng hoặc vừa hỏng mà còn tin chờ (queue_room.rb)
+      def held(room)
+        @held |= [room] if on?
+      end
+
+      def dropped(text)
+        say("Tin này đã được lấy ra khỏi hàng chờ ở máy tính, bot không làm nữa: #{PhoneLink::Words.short(text.strip.empty? ? 'ảnh' : text, 150)}") if on?
       end
 
       # Câu hỏi của lượt nhắn ở máy tính: để đó, máy không có người thì mới hỏi qua điện thoại
@@ -260,7 +280,7 @@ module VGD
 
       # Trả lời câu hỏi của đoạn nào thì từ đó nói chuyện với đoạn đó, trừ khi điện thoại đang có việc dở ở đoạn khác
       def pressed(room, id, choice)
-        @room_id = room.id if @queue.empty? && !@rooms.find(@room_id)&.phone_hears?
+        @room_id = room.id if [:phone_hears?, :phone_waiting?].none? { |doing| @rooms.find(@room_id)&.public_send(doing) }
         room.phone_answer(id, choice != '0', choice == '2')
       end
 
@@ -323,8 +343,8 @@ module VGD
       def close_line(last = 0)
         @line&.close(last)
         @line = @heap = @net = nil
-        @queue.clear
-        @asks.clear
+        @rooms.drop_from_phone
+        [@held, @asks].each(&:clear)
       end
 
       # ---- tin tới
@@ -443,9 +463,8 @@ module VGD
           heap, @heap = @heap, nil
           return say('Không tải được ảnh vừa gửi. Gửi lại giúp.') if heap[:lost]
 
-          begin_work([heap[:words].join("\n"), heap[:images]])
+          begin_work(heap[:words].join("\n"), heap[:images])
         end
-        begin_work(@queue.shift, true) if @queue.any? && !room.busy?
       end
 
       # Đoạn chat mà điện thoại đang nói: đoạn đang hiện lúc nhắn lần đầu, rồi giữ đoạn đó cho tới khi nó bị bỏ
@@ -455,16 +474,14 @@ module VGD
         found
       end
 
-      def begin_work(item, waited = false)
-        if room.busy? && !waited
-          return say('Còn nhiều tin đang chờ quá. Chờ làm bớt rồi nhắn tiếp.') if @queue.size >= QUEUED
-
-          @queue << item
-          return say('Đang làm dở việc trước, xong sẽ làm tới tin này. Muốn dừng việc đang làm thì nhắn /dung.')
+      def begin_work(text, images)
+        if room.busy? || room.moving? || finishing?(room)
+          said = room.queue_from_phone(text, images) ? 'Đang làm dở việc trước, xong sẽ làm tới tin này. Muốn dừng việc đang làm thì nhắn /dung.' : 'Còn nhiều tin đang chờ quá. Chờ làm bớt rồi nhắn tiếp.'
+          return say(said)
         end
-        @talks.delete(room.id)
-        why = room.from_phone(*item)
-        why ? say(why) : @typed = 0
+        begins(room)
+        why = room.from_phone(text, images)
+        say(why) if why
       end
 
       def obey(command)
@@ -477,14 +494,24 @@ module VGD
       end
 
       def stop
-        dropped = @queue.size
-        @queue.clear
         @heap = nil
         busy, told = room.busy?, room.phone_hears?
-        room.halt('Đã dừng từ điện thoại.') if busy
+        room.halt('Đã dừng từ điện thoại.') if busy || room.moving?
+        held(room) if room.waiting?
         # Lượt điện thoại đang theo dõi thì tự nó báo đã dừng
-        said = [busy ? ('Đã dừng việc nhắn ở máy tính.' unless told) : 'Không có việc nào đang làm.', ("Bỏ luôn #{dropped} tin đang chờ." if dropped.positive?)].compact
-        say(said.join(' ')) if said.any?
+        say(busy ? 'Đã dừng việc nhắn ở máy tính.' : 'Không có việc nào đang làm.') unless busy && told
+      end
+
+      def offer_held(room)
+        words = room.held_words
+        return if words.empty?
+
+        offer("Còn #{words.size} tin chưa làm, đang giữ lại:\n#{bullets(words)}", { '1' => words.size > 1 ? "Làm tiếp #{words.size} tin" : 'Làm tiếp', '0' => 'Bỏ' }) do |choice|
+          next 'Không còn tin nào chờ' if room.held_words.empty?
+
+          choice == '1' ? room.queue_go(true) : room.queue_clear
+          choice == '1' ? 'Đang làm tiếp' : 'Đã bỏ'
+        end
       end
 
       def fresh
@@ -498,12 +525,16 @@ module VGD
 
       # Tin nhắn lúc máy tắt, ngủ hoặc mất mạng: không tự làm, vì có thể người dùng đã đổi ý
       def ask_old(messages)
-        list = messages.first(5).map { |one| "• #{PhoneLink::Words.safe(PhoneLink::Words.short(words(one).empty? ? 'ảnh' : words(one), 150))}" }
-        list << "và #{messages.size - 5} tin nữa" if messages.size > 5
-        offer("Lúc máy tính tắt hoặc mất mạng có #{messages.size} tin chưa làm:\n#{list.join("\n")}", { '1' => messages.size > 1 ? "Làm #{messages.size} tin này" : 'Làm tin này', '0' => 'Bỏ' }) do |choice|
+        offer("Lúc máy tính tắt hoặc mất mạng có #{messages.size} tin chưa làm:\n#{bullets(messages.map { |one| words(one).empty? ? 'ảnh' : words(one) })}", { '1' => messages.size > 1 ? "Làm #{messages.size} tin này" : 'Làm tin này', '0' => 'Bỏ' }) do |choice|
           messages.each { |one| take(one) } if choice == '1'
           choice == '1' ? 'Đang làm' : 'Đã bỏ'
         end
+      end
+
+      def bullets(texts)
+        list = texts.first(5).map { |text| "• #{PhoneLink::Words.safe(PhoneLink::Words.short(text, 150))}" }
+        list << "và #{texts.size - 5} tin nữa" if texts.size > 5
+        list.join("\n")
       end
 
       # ---- nút bấm: mỗi nút mang một mã ngẫu nhiên, gắn với đúng một câu hỏi, bấm một lần là hết. Mở lại khung chat thì mọi nút cũ đều hết hiệu lực
@@ -610,7 +641,7 @@ module VGD
         end
         said = [talk[:held], *talk[:notes].map { |note| "- #{note}" }, *talk[:errors]].compact.join("\n\n")
         tell(room, said) unless said.empty?
-        return unless room.phone_planned?
+        return if room.moving? || !room.phone_planned?
 
         offer('<b>Kế hoạch đã xong. Làm luôn chứ?</b>', { 'e' => 'Làm, tự sửa (Accept edits)', 'm' => 'Làm, hỏi từng bước (Manual)' }) do |key|
           why = room.phone_go(key == 'e' ? 'acceptEdits' : 'default')

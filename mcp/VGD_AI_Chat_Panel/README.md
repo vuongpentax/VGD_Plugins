@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.45. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.1. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -14,9 +14,10 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.45. Xem "Trạng thái kiểm th�
 - Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Bấm ô thì mở phần mềm đó, đang mở thì đưa cửa sổ ra trước; chuột phải để chọn bản khác. Đèn đỏ là chưa mở, xanh là đang mở, vàng là còn thay đổi chưa lưu (AutoCAD LT không hỏi được nên không có vàng). Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
 - Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
 - Nút Chụp vùng: kéo chọn một vùng bất kỳ trên màn hình, ảnh vào ô nhắn, ghi chú lên được. Dùng cho LayOut và phần mềm khác không nối được.
+- Nhắn thêm lúc bot đang làm: tin xếp hàng trên ô nhắn (tối đa 10 cho mỗi đoạn chat), bot xong việc trước thì tự làm tới, mỗi tin một lượt. Chưa tới lượt thì sửa, bỏ được. Bấm Dừng hoặc gặp lỗi thì tin còn lại bị giữ tới khi bấm Làm tiếp. Tin chờ không trả lời câu xin phép; cấp độ quyền và luật xoá, lưu chỉ xét tin đó khi tới lượt nó.
 - Nhiều đoạn chat cùng làm, tối đa 4: đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
-- Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
+- Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba, cho tin gần nhất.
 - Khung chat to nhỏ được: kéo mép hoặc góc phía đối diện nút tròn, có nút thu nhỏ và phóng to trên đầu khung; bong bóng đứng nguyên. Để kiểu Tự do thì nó là cửa sổ thường, có nút của Windows và ô trên thanh tác vụ.
 - Bot nhắc tới file, thư mục có thật trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
 - Nút App bên cạnh ba ô, phần Word, Excel, PowerPoint: bật phần mềm nào thì bot đọc, sửa thẳng trong file đang mở ở đó. Chỉ hiện khi máy có Office bản cài, tắt sẵn. Bản trước khi sửa được cất lại, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ.
@@ -51,7 +52,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.45. Xem "Trạng thái kiểm th�
 3. Mã bot và tài khoản được nghe nằm chung một khối khoá bằng DPAPI của Windows (`dien_thoai.json`): chép qua máy khác hay sửa tay đều không dùng được. Mã không hiện lại trên trang, không ghi nhật ký, không gửi cho model; `Gate`, `Guard` không cho bot đọc, ghi tệp này. Chương trình khác chạy cùng tài khoản Windows thì DPAPI không chặn được.
 4. Khác với Claude bên ngoài: chữ từ chương trình bên ngoài không bao giờ là lời người dùng, nên cũng không bấm phép từ đó được. Điện thoại đã ghép là chính người dùng: tin là lời của họ, và **nút bấm trên điện thoại là cho phép**. Nhưng **chữ trong tin thì không**: không biết được tin gõ hay đọc bằng micro của bàn phím, nên xử như tin có giọng nói, `Consent` không xét, ô "Được lưu file đang mở" không áp dụng. Việc cần phép luôn phải bấm. Tin chuyển tiếp thì ghi rõ là chữ của người khác.
 5. Nút bấm: mỗi nút mang mã ngẫu nhiên gắn với đúng một câu hỏi, dùng một lần. Quá 30 phút, hoặc bấm lúc máy mất mạng, thì không tính và hỏi lại. Mở lại khung chat thì mọi nút cũ hết hiệu lực. Lệnh dài thì gửi đủ thành tệp trước rồi mới hỏi; gửi không được thì chỉ bấm được ở máy tính.
-6. Tin tồn lúc máy tắt, ngủ, mất mạng quá 2 phút: hỏi có làm không. Lệnh /dung, /moi tồn thì bỏ. Telegram chỉ giữ tin 24 giờ.
+6. Tin tồn lúc máy tắt, ngủ, mất mạng quá 2 phút: hỏi có làm không. Lệnh /dung, /moi tồn thì bỏ. Tin gửi lúc bot đang bận thì vào chung hàng chờ với tin gõ ở máy; /dung giữ các tin chờ lại rồi hỏi làm tiếp hay bỏ. Telegram chỉ giữ tin 24 giờ.
 7. Việc nhắn ở máy tính thì ở lại máy tính. Riêng khi bot cần hỏi mà câu hỏi còn treo và máy không ai đụng chuột, bàn phím 60 giây (hoặc điện thoại vừa được dùng sau lần cuối đụng máy), câu hỏi được gửi qua điện thoại, ghi rõ là việc nhắn ở máy tính. Bấm bên nào trước thì tính bên đó. Từ câu hỏi đó, lời và kết quả của lượt cũng gửi qua điện thoại; có người trả lời ở máy thì thôi gửi. Câu hỏi của Claude bên ngoài vẫn chỉ hỏi ở máy tính.
 8. Năm cấp độ quyền và luật xoá, lưu dùng đúng `Gate` như tin ở máy tính, cho cả ba hãng. Điện thoại không đổi được cấp độ, trừ hai nút dưới kế hoạch ở cấp Plan, giống ở máy tính.
 9. Ai vào được tài khoản Telegram đã ghép thì sai việc được máy: khoá theo tài khoản, không khoá theo chiếc điện thoại. Nên bật mật khẩu hai lớp của Telegram.
@@ -70,4 +71,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Word, Excel, PowerPoint: phần tính chạy với Office giả (`dev/test_office.rb`); lớp COM của Windows và Ruby trong gói chạy với một Excel giả viết bằng C#; tên lệnh đã so với bộ khai báo của Microsoft (`dev/test_office_windows.py`). Chưa chạy với Office thật lần nào.
 - Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
 - Điện thoại: `dev/test_dien_thoai.py` với Telegram giả (`dev/telegram_gia.py`), khung chat và đường nối thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
+- Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

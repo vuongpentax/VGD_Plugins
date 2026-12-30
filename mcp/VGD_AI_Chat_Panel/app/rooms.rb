@@ -122,9 +122,13 @@ module VGD
         @list.select(&:busy?).each { |room| room.halt(reason) }
       end
 
-      # Chỉ đoạn đang hiện mới xem bên ngoài có gì mới; số cửa sổ đang mở thì đang làm việc, hoặc đang chờ tin từ điện thoại, cũng tính là có
+      def drop_from_phone
+        @list.each(&:drop_from_phone)
+      end
+
+      # Chỉ đoạn đang hiện mới xem bên ngoài có gì mới; số cửa sổ đang mở thì đang làm việc, còn tin chưa làm, hoặc đang chờ tin từ điện thoại, cũng tính là có
       def opened(count)
-        @on_open&.call(busy? || @phone&.on? ? [count, 1].max : count)
+        @on_open&.call(busy? || @list.any?(&:waiting?) || @phone&.on? ? [count, 1].max : count)
       end
 
       # Một đoạn thì khỏi hiện hàng này

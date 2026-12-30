@@ -66,6 +66,21 @@ module VGD
         @file ||= Store.loose_file(@data['id'])
         Store.save_file(@file, @data, own: @working == true)
         leave(@left) if @left
+        @unsaved = nil
+      rescue SystemCallError => e
+        # Phần mềm khác, như diệt virus hay đồng bộ Drive, đang giữ tệp: việc bot đang làm không được đứt vì vậy. Lần lưu sau ghi lại đủ cả đoạn
+        @unsaved = [@unsaved ? @unsaved[0] : Time.now, e.message]
+      end
+
+      # Lưu lại phần lần trước chưa ghi được. Trả lý do khi đã chừng này giây mà vẫn không ghi được, chỉ một lần
+      def save_again(seconds)
+        return unless @unsaved
+
+        save
+        return if @unsaved.nil? || @told || Time.now - @unsaved[0] < seconds
+
+        @told = true
+        @unsaved[1]
       end
 
       # Đoạn chat này là của chính file đang mở, không phải nối từ phần mềm khác

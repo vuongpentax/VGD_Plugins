@@ -336,15 +336,61 @@ class Phone(unittest.TestCase):
         self.got(since, 'Đang làm.')
         self.say('việc sau')
         self.got(since, 'xong sẽ làm tới tin này')
+        self.assertEqual([one['more'] for one in self.khung.last('queue')['list']], ['từ điện thoại'])
+        self.say('/trangthai')
+        self.got(since, 'Tin đang chờ: 1')
+        # Dừng thì tin chờ được giữ lại và hỏi, không tự làm mà cũng không mất
         self.say('/dung')
-        self.got(since, 'Bỏ luôn 1 tin đang chờ')
         self.got(since, 'Đã dừng từ điện thoại')
+        offer = self.got(since, 'Còn 1 tin chưa làm')
+        self.assertIn('việc sau', offer['text'])
         self.quiet()
         self.assertFalse([text for text in self.heard() if text.startswith('việc sau')])
+        self.tele.press(ME, self.button(offer, 'Làm tiếp'))
+        self.got(since, 'Đã nghe: việc sau')
+        self.khung.wait(lambda: 'Đang làm tiếp.' in self.tele.messages[offer['number']]['text'])
         since = self.say('CHO 3')
         self.busy()
         self.say('việc nối đuôi')
         self.got(since, 'Đã nghe: việc nối đuôi')
+        # Kết quả từng tin về riêng, không lẫn
+        self.assertEqual(len([one for one in self.tele.sent(ME, since) if one['text'].startswith('Đã nghe')]), 2)
+
+    def test_16b_one_queue(self):
+        """Tin gõ ở máy và tin từ điện thoại chung một hàng, đúng thứ tự gửi; kết quả tin nào về chỗ đó."""
+        since, self.begun = self.mark(), self.starts()
+        self.khung.send('ở máy\nCHO 3')
+        self.busy()
+        self.khung.send('máy chờ')
+        self.say('điện thoại chờ')
+        self.got(since, 'xong sẽ làm tới tin này')
+        self.assertEqual([one['text'] for one in self.khung.last('queue')['list']], ['máy chờ', 'điện thoại chờ'])
+        self.got(since, 'Đã nghe: điện thoại chờ')
+        self.idle()
+        self.assertEqual([text.split('\n')[0] for text in self.heard()[-3:]], ['ở máy', 'máy chờ', 'điện thoại chờ'])
+        self.assertIn('nhắn từ điện thoại', self.heard()[-1])
+        self.assertNotIn('nhắn từ điện thoại', self.heard()[-2])
+        self.assertFalse([one for one in self.tele.sent(ME, since) if 'máy chờ' in one['text'] and 'Đã nghe' in one['text']])
+
+    def test_16c_taken_out_at_the_pc(self):
+        since, self.begun = self.mark(), self.starts()
+        self.khung.send('CHO 60')
+        self.busy()
+        self.say('tin một')
+        self.got(since, 'xong sẽ làm tới tin này')
+        self.khung.call('queue_edit', self.khung.last('queue')['list'][0]['id'])
+        self.assertIn('tin một', self.got(since, 'lấy ra khỏi hàng chờ')['text'])
+        # Chữ từ điện thoại mà sửa ở máy thì vẫn không được tính là lời cho phép
+        self.assertTrue(self.khung.wait(lambda: self.khung.last('take_back'))['value']['spoken'])
+        self.say('tin hai')
+        self.khung.wait(lambda: self.khung.last('queue')['list'])
+        # Người ở máy bấm Dừng: điện thoại được hỏi
+        self.khung.call('stop')
+        offer = self.got(since, 'Còn 1 tin chưa làm')
+        self.assertIn('tin hai', offer['text'])
+        self.tele.press(ME, self.button(offer, 'Bỏ'))
+        self.khung.wait(lambda: not self.khung.last('queue')['list'])
+        self.idle()
 
     def test_17_new_talk(self):
         since = self.say('/moi')

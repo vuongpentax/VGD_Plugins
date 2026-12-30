@@ -40,15 +40,23 @@ DÙNG
 3. Nhắn rõ làm ở phần mềm nào, ví dụ "lấy kích thước tủ bếp trong SketchUp dựng qua 3ds Max". Câu chưa rõ thì bot hỏi lại.
 4. Phần mềm cần làm chưa mở thì bấm ô của nó, hoặc nhờ bot mở. Mở rồi thì không cần đưa ra trước, không phải bật công tắc nào.
 5. Bot cần phép thì bong bóng nhấp nháy, có lời nhắn bên cạnh. Bấm vào, đọc phần mềm và file ghi trong ô rồi chọn.
-6. Nút tròn có vòng quay là đang làm, chấm xanh là xong. "Hoàn tác cả lượt" lùi phần bot vừa làm ở cả ba phần mềm.
+6. Nút tròn có vòng quay là đang làm, chấm xanh là xong. "Hoàn tác cả lượt" lùi phần bot vừa làm ở cả ba phần mềm, cho tin gần nhất.
 7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt, trừ khi mở nó từ biểu tượng ngoài màn hình.
 8. Bấm ảnh hay tệp trong khung chat để xem, chưa gửi hay gửi rồi đều được. Ảnh thì lăn chuột để phóng to. Dấu X để bỏ trước khi gửi.
 9. Bot nhắc tới file, thư mục nào có trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
 10. Bấm dòng Thư mục trên đầu khung để đổi thư mục làm việc: bảng của Explorer hiện ra, dán đường dẫn vào được.
 
+NHẮN THÊM LÚC BOT ĐANG LÀM
+
+1. Cứ gõ rồi bấm Enter, không cần dừng. Tin nằm chờ phía trên ô nhắn, bot xong việc trước thì tự làm tới, theo thứ tự gửi. Tối đa 10 tin.
+2. Chưa tới lượt thì bấm Sửa để đưa tin về ô nhắn, bấm Bỏ để thôi.
+3. Việc đang làm sai hướng thì bấm Dừng. Tin chờ được giữ lại, bấm Làm tiếp hoặc Bỏ hết. Bot gặp lỗi giữa chừng cũng giữ lại như vậy.
+4. Bot đang hỏi cho phép thì phải bấm nút ở câu hỏi, tin chờ không tính là trả lời.
+5. Tắt bong bóng thì tin chờ mất, nó có hỏi trước.
+
 MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
 
-1. Bot đang làm mà muốn nhờ việc khác thì bấm nút Chat mới (cây bút). Đoạn cũ làm tiếp phía sau, tối đa 4 đoạn.
+1. Muốn hai việc chạy cùng lúc, không chờ nhau, thì bấm nút Chat mới (cây bút). Đoạn cũ làm tiếp phía sau, tối đa 4 đoạn.
 2. Trên đầu khung có thêm một hàng, mỗi đoạn một ô. Bấm ô để qua đoạn đó. Chấm nhấp nháy là đang làm, đỏ là chờ cho phép, xanh là vừa xong.
 3. Dấu X ở ô là bỏ đoạn đó khỏi hàng, vẫn mở lại được trong danh sách đoạn chat cũ. Đang làm dở thì nó hỏi trước.
 4. Hai đoạn cùng cần một cửa sổ, ví dụ cùng một file SketchUp, thì đoạn sau chờ đoạn trước xong. Muốn chạy cùng lúc thật thì mỗi đoạn làm ở một phần mềm, hoặc một file.
@@ -108,7 +116,7 @@ Dùng:
 2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
 3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm, kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
 4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Đang ngồi ở máy thì điện thoại không kêu.
-5. /trangthai xem máy đang làm gì, /dung để dừng, /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
+5. /trangthai xem máy đang làm gì, /dung để dừng (tin đang chờ thì nó hỏi làm tiếp hay bỏ), /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
 6. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
 
 Giữ an toàn:
