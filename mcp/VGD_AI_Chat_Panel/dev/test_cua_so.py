@@ -18,6 +18,8 @@ DATA = kg.place(INSTALLED)
 kg.prepare(DATA)
 # Thông báo của Windows hiện đúng góc của bong bóng, che mất chỗ cần bấm; nó có bài riêng (test_thong_bao.py)
 subprocess.run(['reg', 'add', r'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications', '/v', 'ToastEnabled', '/t', 'REG_DWORD', '/d', '0', '/f'], stdout=subprocess.PIPE)
+# Bài test trước để chuột trên ô nhắn thì lời mách của ô đó che nút tròn
+cs.user32.SetCursorPos(5, 300)
 line = [os.path.join(INSTALLED, 'VGD_AI_Chat.exe'), 'cad']
 # Từ đáy cửa sổ tới đáy khung chat
 UP = 66 + cs.PAD

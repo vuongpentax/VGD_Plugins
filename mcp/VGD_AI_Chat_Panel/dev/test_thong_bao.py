@@ -10,7 +10,7 @@ import sys
 
 import khung_gia as kg
 import cua_so_that as cs
-from cua_so_that import P, check, rect, shown, user32, wait
+from cua_so_that import P, check, rect, user32, wait
 
 INSTALLED = sys.argv[1]
 DATA = kg.place(INSTALLED)
@@ -66,13 +66,21 @@ check('thông báo không giành con trỏ', user32.GetForegroundWindow() == awa
 wait(lambda: False, 1.5)
 kg.picture('thong_bao_xong')
 print('thấy trên màn hình:', on_screen('Bot đã làm xong'), flush=True)
-# Thu gọn khung trong lúc đó: bấm vào thông báo phải bung ra
-spot = (at[2] - 28 - cs.PAD, at[3] - 28 - cs.PAD)
-user32.PostMessageW(P(window), 0x10, 0, 0)
-check('ẩn khung chat đi', bool(wait(lambda: not shown(window), 5)))
+# Máy test để Không làm phiền, nên thông báo nằm thẳng trong bảng thông báo (Win+N)
+cs.keys(0x5B, 0x4E)
+wait(lambda: False, 3)
+kg.picture('thong_bao_trong_bang')
+print('thấy trong bảng thông báo:', on_screen('Bot đã làm xong'), flush=True)
+cs.keys(0x1B)
+wait(lambda: False, 1)
+# Thu gọn khung trong lúc đó: bấm vào thông báo phải bung ra. Không bấm X, vì không có phần mềm nào mở mà ẩn khung thì nó tự tắt
+middle = ((at[0] + at[2]) // 2, at[1] + 200)
+cs.click(at[2] - 28 - cs.PAD, at[3] - 28 - cs.PAD)
+check('thu gọn khung chat', bool(wait(lambda: cs.at(*middle) != window, 5)))
+cs.click(200, 72)
 # WM_TRAYMOUSEMESSAGE của NotifyIcon, NIN_BALLOONUSERCLICK: tin Windows gửi khi người dùng bấm vào thông báo
 user32.PostMessageW(P(found or 0), 0x800, 0, 0x405)
-check('bấm vào thông báo thì khung chat hiện ra', bool(wait(lambda: shown(window) and cs.at((at[0] + at[2]) // 2, at[1] + 200) == window, 10)))
+check('bấm vào thông báo thì khung chat hiện ra', bool(wait(lambda: cs.at(*middle) == window and user32.GetForegroundWindow() == window, 10)))
 check('và cất biểu tượng ở khay', bool(wait(lambda: tray() is None, 5)))
 
 cs.send(window, 'Xuất file\nCHO 3\nHONG You have hit your usage limit', up=UP)
@@ -83,6 +91,8 @@ kg.picture('thong_bao_loi')
 wait(lambda: False, 10)
 cs.click((at[0] + at[2]) // 2, at[3] - 116 - UP)
 check('tự bấm vào khung chat thì biểu tượng ở khay cũng hết', bool(wait(lambda: tray() is None, 5)))
+# Chuột để trên ô nhắn thì lời mách của ô đó che mất chỗ bài test sau cần bấm
+user32.SetCursorPos(5, 300)
 other.kill()
 subprocess.run(['powershell', '-NoProfile', '-Command', "[Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set()"], stdout=subprocess.PIPE)
 check('tắt được', wait(lambda: frame.poll() is not None, 20) is True)
