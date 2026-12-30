@@ -3,6 +3,7 @@
 Excel giả (ExcelGia.cs) đăng ký tên Excel.Application cho riêng người dùng này, nên chỉ chạy trên máy test không có Office.
 Còn so tên lệnh COM mà app/office gọi với danh sách của Microsoft, vì máy test không có Office để gọi thử.
 """
+import http.server
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 import winreg
@@ -56,6 +58,21 @@ class Link:
         self.process.stdin.close()
         self.process.wait(10)
         self.file.close()
+
+
+class ArchicadGia(http.server.BaseHTTPRequestHandler):
+    ANSWERS = {'API.IsAlive': {'isAlive': True}, 'API.GetProductInfo': {'version': 27, 'buildNumber': 5003, 'languageCode': 'INT'}, 'API.IsAddOnCommandAvailable': {'available': False}}
+
+    def do_POST(self):
+        asked = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        body = json.dumps({'succeeded': True, 'result': self.ANSWERS[asked['command']]}).encode()
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
 
 
 def names(app):
@@ -127,6 +144,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     check('CorelDRAW không có trên máy thì nói chưa mở', wrong and said.startswith('CorelDRAW chưa mở'), said)
     said, wrong, _ = link.call('app_open', {})
     check('mở CorelDRAW không được thì nói không nối được', wrong and 'Không nối được với CorelDRAW' in said, said)
+    link.close()
+    # Archicad: Ruby trong gói gọi được cổng trong máy, và báo nhanh khi không có cổng nào nghe
+    link = Link(place, 'arch')
+    begun = time.time()
+    said, wrong, _ = link.call('arch_info', {})
+    check('Archicad không mở thì nói liền', wrong and said.startswith('Archicad chưa mở') and time.time() - begun < 10, (said, time.time() - begun))
+    server = http.server.HTTPServer(('127.0.0.1', 19727), ArchicadGia)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    said, wrong, _ = link.call('arch_info', {})
+    check('Archicad: hỏi được qua cổng, chưa có Tapir thì chỉ cách cài', not wrong and 'Archicad 27' in said and 'TapirInstaller_Win.exe' in said, said)
+    server.shutdown()
     link.close()
     code = place / 'cua_so.rb'
     code.write_text('''require 'fiddle'
