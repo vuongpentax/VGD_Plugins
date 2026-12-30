@@ -132,7 +132,8 @@
   .job summary > i { flex:none; width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:50%; font-size:12px; font-style:normal; font-weight:700; background:var(--vgd-elevated); color:var(--vgd-muted); } .job.lam summary > i { background:var(--vgd-accent); color:var(--vgd-on-accent); animation:beat 1.4s ease-in-out infinite; } .job.xong summary > i { background:rgb(38,122,72); color:white; } .job.hong summary > i, .job.phep summary > i, .job.hoi summary > i { background:rgb(208,40,44); color:white; } .job.hong .said { color:var(--vgd-danger); } .job.bo { opacity:.6; } @media (prefers-reduced-motion:reduce) { .job.lam summary > i { animation:none; } }
   .job .row { flex-wrap:wrap; margin:6px 0 0 31px; } .job .row button, .job .more button { padding:3px 10px; font-size:12px; } .job .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
   .job .more { margin:8px 0 0 31px; font-size:12.5px; } .job .more > div { margin-bottom:8px; } .job .more p { margin:1px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .job table { border-collapse:collapse; } .job td { padding:2px 12px 2px 0; vertical-align:top; overflow-wrap:anywhere; } .job td + td { font-variant-numeric:tabular-nums; }
-  @media (max-width:460px) { #boss span { display:none; } #boss { padding-right:7px; } }
+  .job .more .row { margin:0; }
+  @media (max-width:460px) { .running #boss span { display:none; } .running #boss { padding-right:7px; } } @media (max-width:385px) { #boss span { display:none; } #boss { padding-right:7px; } }
   textarea { width:100%; max-height:220px; resize:none; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
   #text { display:block; min-height:26px; padding:2px 6px; border:0; background:none; font-size:14px; line-height:1.5; outline:none; }
   #composer .row { align-items:center; gap:4px; margin-top:4px; } .gap { flex:1; }

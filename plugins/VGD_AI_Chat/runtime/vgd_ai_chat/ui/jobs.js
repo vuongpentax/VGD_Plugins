@@ -40,14 +40,28 @@ function jobMore(job) {
   if (job.phieu.length) more.append(jobPart('Phiếu số liệu', jobSheet(job.phieu)));
   if (job.tep.length) {
     const files = document.createElement('p');
-    files.innerHTML = placesOnly(escapeHtml(job.tep.map(file => '`' + file + '`').join('\n')));
+    files.innerHTML = job.tep.map(file => spot(escapeHtml(file), escapeHtml(file))).join('\n');
     more.append(jobPart('File làm ra', files));
   }
   more.append(jobPart('Lời giao', jobText(job.lam)));
   if (job.cho.length) more.append(jobPart('Chờ', jobText('việc ' + job.cho.join(', '))));
   if (job.giao.length && !job.phieu.length) more.append(jobPart('Phải giao', jobText(job.giao.join(', '))));
-  if (job.chat) more.append(jobButton('open', 'Xem đoạn chat', () => goJob(job.so)));
+  const buttons = document.createElement('div');
+  buttons.className = 'row';
+  if (job.chat) buttons.append(jobButton('open', 'Xem đoạn chat', () => goJob(job.so)));
+  if (job.state === 'cho' || job.state === 'moi') buttons.append(skipButton(job));
+  if (buttons.children.length) more.append(buttons);
   return more;
+}
+
+function skipButton(job) {
+  const skip = jobButton('skip', 'Bỏ', () => {
+    if (skip.classList.contains('sure')) return sketchup.board_skip(job.so);
+    skip.classList.add('sure'); skip.textContent = 'Bỏ thật?';
+  });
+  skip.title = 'Không làm việc này. Việc nào chờ nó thì cũng đứng lại';
+  skip.onblur = () => { skip.classList.remove('sure'); skip.textContent = 'Bỏ'; };
+  return skip;
 }
 
 function goJob(number) { leaveDraft(() => sketchup.board_open(number)); }
@@ -67,15 +81,8 @@ function jobRow(job) {
   buttons.className = 'row';
   if (job.state === 'phep' || job.state === 'hoi') buttons.append(jobButton('see', job.state === 'phep' ? 'Xem câu hỏi' : 'Trả lời', () => goJob(job.so), true));
   if (job.state === 'hong' || job.state === 'dung') buttons.append(jobButton('again', 'Làm lại', () => sketchup.board_again(job.so)));
-  if (['hong', 'hoi', 'dung', 'cho', 'moi'].includes(job.state)) {
-    const skip = jobButton('skip', 'Bỏ', () => {
-      if (skip.classList.contains('sure')) return sketchup.board_skip(job.so);
-      skip.classList.add('sure'); skip.textContent = 'Bỏ thật?';
-    });
-    skip.title = 'Không làm việc này. Việc nào chờ nó thì cũng đứng lại';
-    skip.onblur = () => { skip.classList.remove('sure'); skip.textContent = 'Bỏ'; };
-    buttons.append(skip);
-  }
+  // Việc chưa tới lượt thì nút Bỏ nằm trong phần xổ ra, cho bảng gọn
+  if (['hong', 'hoi', 'dung'].includes(job.state)) buttons.append(skipButton(job));
   row.append(box);
   if (buttons.children.length) row.append(buttons);
   return row;

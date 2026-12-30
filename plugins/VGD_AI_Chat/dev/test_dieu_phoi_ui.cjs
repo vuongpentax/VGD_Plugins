@@ -49,7 +49,15 @@ const check = (name, ok, detail) => {
   await receive({ type: 'programs', folder: 'C:/duan', list: ['su', 'max', 'cad'].map(id => ({ id, name: id, state: 'mo', file: 'bep.skp', path: '', count: 1, windows: [{ pid: 1, name: 'bep.skp' }], unsaved: [] })) });
   await board([], { on: false });
   check('bong bóng chung có nút Điều phối, đang tắt', await page.isVisible('#boss') && (await page.getAttribute('#boss', 'aria-pressed')) === 'false' && await page.isVisible('#welcome'));
-  check('hàng nút dưới ô nhắn không tràn', await inside());
+  // Bong bóng thật còn có nút Chụp vùng, và rộng 400
+  await page.evaluate(() => { document.getElementById('snip').hidden = false; document.getElementById('note').hidden = false; });
+  await page.setViewportSize({ width: 400, height: 620 });
+  check('hàng nút dưới ô nhắn không tràn, thấy chữ Điều phối', await inside() && await page.isVisible('#boss span'));
+  await receive({ type: 'running', value: true });
+  await page.fill('#text', 'nhắn thêm');
+  check('đang làm mà nhắn thêm: đủ cả nút Dừng, Gửi, không tràn', await inside() && await page.isVisible('#stop') && await page.isVisible('#send'));
+  await page.fill('#text', '');
+  await receive({ type: 'running', value: false });
   await page.click('#boss');
   check('bấm thì xin bật', same(await last('boss'), ['boss', true]));
   await board([]);
@@ -72,7 +80,7 @@ const check = (name, ok, detail) => {
   await page.click('#board [data-job="1"] summary');
   check('bấm dòng thì xổ lời giao, số phải giao', await page.isVisible('#board [data-job="1"] .more') && (await page.textContent('#board [data-job="1"] .more')).includes('Dài tủ dưới (mm)'));
   await board(LIST, { draft: true });
-  check('bảng vẽ lại thì dòng đang xổ vẫn xổ', await page.isVisible('#board [data-job="1"] .more') && await page.isHidden('#board [data-job="2"] .more'));
+  check('bảng vẽ lại thì dòng đang xổ vẫn xổ', await page.evaluate(() => [1, 2].map(so => document.querySelector(`#board [data-job="${so}"] details`).open).join()) === 'true,false');
   await page.click('#board > .row [data-do=go]');
   check('bấm Chạy', same(await last('board_go'), ['board_go']));
 
@@ -83,7 +91,7 @@ const check = (name, ok, detail) => {
   await board(RUN, { running: true, moving: true });
   check('đang chạy: có Dừng hết, không còn nút Chạy', await page.isVisible('#board > .row [data-do=stop]') && await page.evaluate(() => !document.querySelector('#board > .row [data-do=go]')) && (await page.textContent('#board > p')).includes('xong 1 trên 4'));
   const more = await page.innerText('#board [data-job="1"] .more');
-  check('việc xong: xem được phiếu, file, đã làm gì', more.includes('2400 mm') && /Số cánh\s+6\s/.test(more + ' ') && !more.includes('6 không') && more.includes('tu_bep.dxf') && more.includes('Đã dựng 7 khối'), more);
+  check('việc xong: xem được phiếu, file, đã làm gì', more.includes('2400 mm') && /Số cánh\s+6\s/.test(more + ' ') && !more.includes('6 không') && more.includes('C:/duan/tu_bep.dxf') && !more.includes('`') && more.includes('Đã dựng 7 khối'), more);
   check('không tràn khung lúc đang chạy', await inside());
   await shot('dieu_phoi_3_dang_chay');
   await page.click('#board [data-job="3"] [data-do=see]');
@@ -108,6 +116,7 @@ const check = (name, ok, detail) => {
   check('Bỏ phải bấm hai lần', (await last('board_skip')) === null && (await page.textContent('#board [data-job="4"] [data-do=skip]')) === 'Bỏ thật?');
   await page.click('#board [data-job="4"] [data-do=skip]');
   check('bấm lần hai mới bỏ', same(await last('board_skip'), ['board_skip', 4]));
+  check('việc chưa tới lượt thì nút Bỏ nằm trong phần xổ ra', await page.evaluate(() => !document.querySelector('#board [data-job="2"] > details [data-do=skip]') && !!document.querySelector('#board [data-job="2"] > .row [data-do=skip]')));
   check('đang dừng thì có Chạy tiếp', (await page.textContent('#board > .row [data-do=go]')) === 'Chạy tiếp');
   check('việc bot hỏi thì có nút Trả lời', (await page.textContent('#board [data-job="3"] [data-do=see]')) === 'Trả lời');
 
