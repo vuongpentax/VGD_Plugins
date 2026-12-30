@@ -120,7 +120,7 @@ class Scene(object):
         self.scripts, self.saved, self.view, self.view_log = [], [], ['#view_persp_user', 'tm cũ', None], []
         self.viewport = types.SimpleNamespace(getType=lambda: self.view[0], getTM=lambda: self.view[1], getCamera=lambda: self.view[2],
                                               setType=lambda v: self._view(0, str(v)), setTM=lambda v: self._view(1, v), setCamera=lambda c: self._view(2, c),
-                                              getViewportDib=self._dib)
+                                              getViewportDib=self._dib, getHWnd=lambda: '77P')
         # Ảnh khung nhìn đi lệch những đâu, chỉnh theo từng máy muốn thử:
         # save_gamma: Preferences đặt cho lúc ghi ảnh. dib_steps: getViewportDib đã làm sáng sẵn mấy lần, gammaCorrect nói gì cũng vậy, getPixels cũng thấy y vậy.
         # deaf: save bỏ qua gamma. tag: gamma ghi kèm trong tệp PNG. alpha: độ đục của điểm ảnh

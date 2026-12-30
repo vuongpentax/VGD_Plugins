@@ -9,7 +9,7 @@ import time
 
 import pymxs
 
-from . import mcp_tools, risk, store
+from . import mcp_tools, risk, store, true_color
 
 rt = pymxs.runtime
 
@@ -400,6 +400,8 @@ class Tools(object):
     def _shoot(self, camera, view, width):
         """Đổi góc nhìn để chụp thì chụp xong trả lại như cũ."""
         old = (rt.viewport.getType(), rt.viewport.getTM(), rt.viewport.getCamera())
+        # So màu với màn hình trước khi đổi góc nhìn: đổi xong màn hình có thể chưa kịp vẽ lại
+        way = _way()
         try:
             if camera is not None:
                 rt.viewport.setCamera(camera)
@@ -407,7 +409,7 @@ class Tools(object):
                 rt.viewport.setType(rt.Name(VIEWS[view]))
                 rt.execute('max zoomext')
             rt.completeRedraw()
-            data = _picture(width)
+            data = _picture(width, way)
         finally:
             if camera is not None or view:
                 if old[2] is not None and str(old[2]) != 'undefined':
@@ -422,54 +424,78 @@ class Tools(object):
 WORDS = {'dich': 'Dời', 'xoay': 'Xoay', 'gan': 'Đổi tên, lớp, vật liệu', 'nhan_ban': 'Nhân bản', 'an': 'Ẩn', 'hien': 'Hiện', 'xoa': 'Xoá món'}
 
 
-# Gamma thử khi ghi ảnh khung nhìn; lệch trung bình chừng này trên thang 255 thì coi là giống
-GAMMAS, CLOSE = (1.0, 2.2, 1 / 2.2), 3
+# Các cách chụp thử lần lượt tới khi màu giống màn hình: gammaCorrect lúc chụp, gamma lúc ghi (None: để 3ds Max tự tính)
+SHOTS = ((False, None), (False, 1.0), (True, None), (True, 1.0), (False, 2.2), (False, 1 / 2.2))
+SHOT_KEY = 'anh_khung_nhin'
 
 
-def _off(shot, image):
-    """Ảnh đã ghi lệch bao nhiêu so với điểm ảnh gốc của khung nhìn, xem vài hàng rải đều."""
-    wide, tall = image.width(), image.height()
-    total = count = 0
-    for part in range(1, 8):
-        y = tall * part // 8
-        row = rt.getPixels(shot, rt.Point2(0, y), wide)
-        for x in range(0, min(wide, len(row)), max(1, wide // 60)):
-            real, saved = row[x], image.pixelColor(x, y)
-            total += abs(real.r - saved.red()) + abs(real.g - saved.green()) + abs(real.b - saved.blue())
-            count += 3
-    return total / count if count else 0
-
-
-def _picture(width):
-    from .qt import QtCore, QtGui
+def _dib(corrected, gamma):
+    """Ảnh khung nhìn đang mở, không có phần trong suốt."""
+    from .qt import QtGui
     file = os.path.join(tempfile.gettempdir(), 'vgd_max_%d.png' % os.getpid())
-    # Mặc định 3ds Max chỉnh gamma thêm một lần nữa lên ảnh khung nhìn, ảnh ra sáng lóa
-    shot = rt.viewport.getViewportDib(gammaCorrect=False)
-    shot.filename = file
     try:
-        rt.save(shot)
-        image = QtGui.QImage(file)
-        if image.isNull():
-            raise RuntimeError('Không chụp được khung nhìn. Mở cửa sổ 3ds Max lên rồi thử lại.')
-        # Lúc ghi file cũng có thể bị chỉnh theo Preferences > Gamma: so với điểm ảnh gốc, lệch thì ghi lại với gamma khác
-        off = _off(shot, image)
-        for gamma in GAMMAS:
-            if off <= CLOSE:
-                break
+        shot = rt.viewport.getViewportDib(gammaCorrect=corrected)
+        shot.filename = file
+        if gamma is None:
+            rt.save(shot)
+        else:
             rt.save(shot, gamma=gamma)
-            again = QtGui.QImage(file)
-            if not again.isNull() and _off(shot, again) < off:
-                image, off = again, _off(shot, again)
         rt.close(shot)
-        if image.width() > width:
-            image = image.scaledToWidth(width, QtCore.Qt.SmoothTransformation)
-        store_in = QtCore.QBuffer()
-        store_in.open(QtCore.QIODevice.WriteOnly)
-        image.save(store_in, 'PNG')
-        return base64.b64encode(bytes(store_in.data())).decode('ascii')
+        return QtGui.QImage(file).convertToFormat(QtGui.QImage.Format_RGB32)
     finally:
         if os.path.exists(file):
             os.remove(file)
+
+
+def _way():
+    """(gammaCorrect, gamma lúc ghi, số mũ chỉnh lại) cho ảnh giống màn hình. Màn hình không so được (thu nhỏ, bị che, đang khoá) thì dùng cách của lần trước."""
+    kept = store.settings().get(SHOT_KEY)
+    last = (kept[0], kept[1], kept[2]) if isinstance(kept, list) and len(kept) == 3 else (False, None, 1.0)
+    try:
+        # pymxs có thể trả số cửa sổ kiểu "1234P" của MAXScript
+        real = true_color.screen(int(re.sub(r'\D', '', str(rt.viewport.getHWnd())) or 0))
+    except (OSError, RuntimeError, AttributeError):
+        real = None
+    if real is None:
+        return last
+    best, missed = None, 0
+    for corrected, gamma in [last[:2]] + [shot for shot in SHOTS if shot != last[:2]]:
+        image = _dib(corrected, gamma)
+        found = None if image.isNull() else true_color.power(image, real)
+        if found is None:
+            missed += 1
+            if missed == 2 and best is None:  # khung nhìn đang bị che, thử nữa cũng vậy
+                break
+            continue
+        if best is None or abs(math.log(found)) < abs(math.log(best[2])):
+            best = (corrected, gamma, 1.0 if true_color.same(found) else found)
+        # Đúng màu rồi, hoặc lần trước đã thử hết mà vẫn phải chỉnh đúng chừng này
+        if best[2] == 1.0 or (kept and (corrected, gamma) == last[:2] and true_color.same(found / last[2])):
+            break
+    if best is None:
+        return last
+    if best[:2] != last[:2] or not kept or not true_color.same(best[2] / last[2]):
+        try:
+            store.save({SHOT_KEY: list(best)})
+        except OSError:  # không ghi được thì lần sau dò lại
+            pass
+    return best
+
+
+def _picture(width, way=None):
+    from .qt import QtCore
+    corrected, gamma, found = way or _way()
+    image = _dib(corrected, gamma)
+    if image.isNull():
+        raise RuntimeError('Không chụp được khung nhìn. Mở cửa sổ 3ds Max lên rồi thử lại.')
+    if found != 1.0:
+        image = true_color.bend(image, found)
+    if image.width() > width:
+        image = image.scaledToWidth(width, QtCore.Qt.SmoothTransformation)
+    store_in = QtCore.QBuffer()
+    store_in.open(QtCore.QIODevice.WriteOnly)
+    image.save(store_in, 'PNG')
+    return base64.b64encode(true_color.plain(bytes(store_in.data()))).decode('ascii')
 
 
 def year():

@@ -1,13 +1,15 @@
 """Các công cụ dựng, sửa, xem cảnh, với 3ds Max giả. Chạy: python dev/test_scene.py"""
 import base64
+import ctypes
 import os
 import tempfile
+import time
 import unittest
 
 import fake_max
 
 RT = fake_max.install()
-from vgd_max_mcp import risk, scene  # noqa: E402
+from vgd_max_mcp import risk, scene, store, true_color  # noqa: E402
 from vgd_max_mcp.qt import QtGui  # noqa: E402
 
 APP = QtGui.QGuiApplication([])
@@ -175,6 +177,18 @@ class Picture(unittest.TestCase):
     def setUp(self):
         os.environ['LOCALAPPDATA'] = tempfile.mkdtemp()
         RT.__init__()
+        self.addCleanup(setattr, true_color, 'screen', true_color.screen)
+        self.windows, self.screen = [], lambda: fake_max.bands(RT.colors)
+        true_color.screen = lambda window: self.windows.append(window) or self.screen()
+
+    @staticmethod
+    def covered(part, color):
+        """Màn hình có một cửa sổ một màu che bên trái, hết chừng này phần khung nhìn."""
+        image = fake_max.bands(RT.colors)
+        for y in range(image.height()):
+            for x in range(int(image.width() * part)):
+                image.setPixelColor(x, y, QtGui.QColor(*color))
+        return image
 
     def look(self, name, within=2):
         png = base64.b64decode(scene._picture(1800))
@@ -196,6 +210,64 @@ class Picture(unittest.TestCase):
         """Lỗi báo ngày 30/12/2026: xám 128 ra 240, 96 ra 233, đen vẫn đen, tức bị làm sáng ba lần, mà getPixels không thấy chi lạ."""
         RT.tag, RT.dib_steps, RT.deaf = 2.2, 1, True
         self.look('máy báo lỗi', 3)
+
+    def test_way_is_found_and_kept(self):
+        """Dò ra cách chụp đúng màu thì nhớ, lần sau màn hình không so được vẫn dùng."""
+        RT.save_gamma = 2.2
+        self.look('dò')
+        self.assertEqual([77], self.windows)
+        self.assertEqual([False, 1.0, 1.0], store.settings()['anh_khung_nhin'])
+        self.screen = lambda: None
+        self.look('nhớ')
+        # Đổi Preferences thì dò lại
+        RT.deaf, self.screen = True, lambda: fake_max.bands(RT.colors)
+        self.look('dò lại', 3)
+
+    def test_other_windows_on_top(self):
+        RT.dib_steps, RT.deaf = 1, True
+        for part, color in ((0.5, (247, 247, 245)), (0.6, (40, 40, 40))):
+            store.save({'anh_khung_nhin': None})
+            self.screen = lambda: self.covered(part, color)
+            self.look((part, color), 3)
+            self.assertAlmostEqual(2.2, store.settings()['anh_khung_nhin'][2], delta=0.1)
+
+    def test_hidden_view_teaches_nothing(self):
+        """Bị che kín, hay khung nhìn trơn một màu dưới cửa sổ khác: không được đoán bừa rồi nhớ."""
+        for name, colors, screen in (('che kín', RT.colors, self.covered(1, (250, 250, 250))), ('màn hình đen', RT.colors, self.covered(1, (0, 0, 0))),
+                                     ('trơn', [(90, 90, 90)], self.covered(1, (247, 247, 247))), ('cảnh khác', RT.colors, fake_max.bands(RT.colors[5:] + RT.colors[:5]))):
+            RT.colors, self.screen = colors, lambda: screen
+            self.look(name)
+            self.assertNotIn('anh_khung_nhin', store.settings(), name)
+
+    def test_bot_gets_same_picture(self):
+        """Chụp góc khác: so màu trước khi đổi góc, ảnh bot nhận cũng đúng màu."""
+        RT.tag, RT.dib_steps, RT.deaf = 2.2, 1, True
+        self.screen = lambda: self.assertEqual([], RT.view_log) or fake_max.bands(RT.colors)
+        found = scene.Tools().plan('screenshot', {'goc': 'tren', 'rong': 1600}).run()['content'][0]
+        self.assertLessEqual(abs(seen(base64.b64decode(found['data']))[1][0] - 128), 3)
+
+    @unittest.skipUnless(os.name == 'nt', 'cần Windows')
+    def test_real_screen(self):
+        """Đọc đúng điểm ảnh của một cửa sổ thật, cửa sổ đã đóng thì thôi."""
+        self.doCleanups()
+        user, gdi = ctypes.WinDLL('user32'), ctypes.WinDLL('gdi32')
+        user.CreateWindowExW.restype = user.GetDC.restype = gdi.CreateSolidBrush.restype = ctypes.c_void_p
+        # STATIC không viền, hiện trên cùng
+        window = user.CreateWindowExW(8, 'STATIC', None, 0x90000000, 60, 40, 300, 200, None, None, None, None)
+        self.assertTrue(window)
+        try:
+            user.UpdateWindow(ctypes.c_void_p(window))
+            paper = ctypes.c_void_p(user.GetDC(ctypes.c_void_p(window)))
+            for i, (r, g, b) in enumerate(RT.colors):
+                user.FillRect(paper, (ctypes.c_long * 4)(i * 20, 0, i * 20 + 20, 200), ctypes.c_void_p(gdi.CreateSolidBrush(r | g << 8 | b << 16)))
+            gdi.GdiFlush()
+            time.sleep(0.5)
+            image = true_color.screen(window)
+            self.assertEqual((300, 200), (image.width(), image.height()))
+            self.assertEqual(RT.colors, [true_color._rgb(image.pixel(i * 20 + 10, 100)) for i in range(len(RT.colors))])
+        finally:
+            user.DestroyWindow(ctypes.c_void_p(window))
+        self.assertIsNone(true_color.screen(window))
 
     def test_alpha(self):
         RT.alpha = 40
