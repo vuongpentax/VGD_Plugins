@@ -153,11 +153,15 @@ class Telegram:
         assert 0 < len(words) <= 4096, 'dài %d' % len(words)
         return words
 
-    def put(self, params, **more):
-        number = next(self.numbers)
+    @staticmethod
+    def keys(params):
         keys = [key for row in params.get('reply_markup', {}).get('inline_keyboard', []) for key in row]
         assert all(len(key['callback_data'].encode()) <= 64 for key in keys)
-        self.messages[number] = dict({'to': int(params['chat_id']), 'keys': keys, 'silent': params.get('disable_notification', False)}, **more)
+        return keys
+
+    def put(self, params, **more):
+        number = next(self.numbers)
+        self.messages[number] = dict({'to': int(params['chat_id']), 'keys': self.keys(params), 'silent': params.get('disable_notification', False)}, **more)
         return {'message_id': number}
 
     def do_sendMessage(self, params, _):
@@ -172,7 +176,7 @@ class Telegram:
         return self.put(params, file=files['document'])
 
     def do_editMessageText(self, params, _):
-        self.messages[params['message_id']].update(text=self.text(params), keys=[])
+        self.messages[params['message_id']].update(text=self.text(params), keys=self.keys(params))
         return True
 
     def do_editMessageReplyMarkup(self, params, _):

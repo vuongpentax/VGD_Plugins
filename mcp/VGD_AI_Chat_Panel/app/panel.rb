@@ -372,8 +372,9 @@ module VGD
       def close_room(id)
         room = @rooms.find(id)
         return if room.nil?
+        return @rooms.close(id) if room.job?
 
-        lost = [('Việc đang làm dở dừng lại, phần đã làm vẫn còn.' if room.busy?), ('Các tin đang chờ sẽ mất.' if room.waiting?)].compact
+        lost = [('Việc đang làm dở dừng lại, phần đã làm vẫn còn.' if room.busy?), ('Các tin đang chờ sẽ mất.' if room.waiting?), ('Các bot trong bảng việc dừng lại.' if room.board_moving?)].compact
         return if lost.any? && UI.messagebox("Bỏ đoạn chat \"#{room.title}\"?\n\n#{lost.join(' ')}", MB_OKCANCEL) != IDOK
 
         @rooms.close(id)
@@ -687,7 +688,7 @@ module VGD
       def guide_part(session)
         told = @work.data['huong_dan'].to_h
         known = Parts.known(told[@engine.id], session, @engine.guide_every_turn?)
-        needed = Parts.needed(@links)
+        needed = parts_needed
         fresh = needed - known
         @links.kept = @parts = known | needed
         @guided = told
@@ -695,6 +696,10 @@ module VGD
         return '' if session.nil? || fresh.empty?
 
         "<huong_dan>\n#{fresh.include?(Parts::COMMON) ? "Từ tin này, người dùng nhắn trong #{Shared.name}. Hướng dẫn cho khung chat ở đây" : 'Từ tin này có thêm'}:\n#{Parts.text(fresh)}\n</huong_dan>\n\n"
+      end
+
+      def parts_needed
+        Parts.needed(@links)
       end
 
       def guide

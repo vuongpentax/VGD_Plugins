@@ -125,6 +125,14 @@
   #queue { max-height:34vh; overflow-y:auto; margin-bottom:8px; padding:8px 10px; border:1px dashed var(--vgd-border); border-radius:14px; background:var(--vgd-surface); } #queue p { margin:0 0 4px; font-size:12px; color:var(--vgd-muted); } #queue p:not(:first-child) { margin-top:8px; }
   #queue [data-queued] { display:flex; gap:4px; align-items:center; padding:3px 0; } #queue [data-queued] > div { flex:1; min-width:0; } #queue span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } #queue small { display:block; color:var(--vgd-muted); overflow-wrap:anywhere; }
   #queue [data-queued] button { flex:none; padding:2px 8px; font-size:12px; } #queue .row { margin-top:6px; } #queue .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  /* Bảng chia việc của bot điều phối (jobs.js) */
+  #board { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); } #board > strong { display:block; font-size:14px; } #board > p { margin:2px 0 8px; font-size:12px; color:var(--vgd-muted); } #board > .fine { margin:8px 0 0; } #board > .row { margin-top:10px; } #board > .row:empty { display:none; }
+  .job { padding:8px 0; border-top:1px solid var(--vgd-border); } .job summary { display:flex; gap:9px; align-items:flex-start; cursor:pointer; list-style:none; } .job summary::-webkit-details-marker { display:none; } .job summary > span { flex:1; min-width:0; } .job b, .job summary small { display:block; overflow-wrap:anywhere; } .job b { font-weight:600; } .job small { color:var(--vgd-muted); font-size:12px; } .job summary .said { color:var(--vgd-text); }
+  .job summary::after { content:"›"; flex:none; color:var(--vgd-muted); transition:transform var(--vgd-dur-check) ease; } .job [open] summary::after { transform:rotate(90deg); }
+  .job summary > i { flex:none; width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:50%; font-size:12px; font-style:normal; font-weight:700; background:var(--vgd-elevated); color:var(--vgd-muted); } .job.lam summary > i { background:var(--vgd-accent); color:var(--vgd-on-accent); animation:beat 1.4s ease-in-out infinite; } .job.xong summary > i { background:rgb(38,122,72); color:white; } .job.hong summary > i, .job.phep summary > i, .job.hoi summary > i { background:rgb(208,40,44); color:white; } .job.hong .said { color:var(--vgd-danger); } .job.bo { opacity:.6; } @media (prefers-reduced-motion:reduce) { .job.lam summary > i { animation:none; } }
+  .job .row { flex-wrap:wrap; margin:6px 0 0 31px; } .job .row button, .job .more button { padding:3px 10px; font-size:12px; } .job .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  .job .more { margin:8px 0 0 31px; font-size:12.5px; } .job .more > div { margin-bottom:8px; } .job .more p { margin:1px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .job table { border-collapse:collapse; } .job td { padding:2px 12px 2px 0; vertical-align:top; overflow-wrap:anywhere; } .job td + td { font-variant-numeric:tabular-nums; }
+  @media (max-width:460px) { #boss span { display:none; } #boss { padding-right:7px; } }
   textarea { width:100%; max-height:220px; resize:none; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
   #text { display:block; min-height:26px; padding:2px 6px; border:0; background:none; font-size:14px; line-height:1.5; outline:none; }
   #composer .row { align-items:center; gap:4px; margin-top:4px; } .gap { flex:1; }
@@ -419,7 +427,7 @@
     <div id="files"></div>
     <p id="files-long" role="status" hidden></p>
     <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
-    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><button class="icon" id="snip" type="button" aria-label="Chụp vùng" title="Chụp một vùng trên màn hình, như trang LayOut, rồi gửi kèm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg></button><span class="gap"></span>
+    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><button class="write" id="boss" type="button" aria-label="Điều phối" aria-pressed="false" title="Điều phối: bot chỉ chia việc, mỗi phần mềm một bot làm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v5M12 9H6v4M12 9h6v4M9.8 4h4.4M3.5 13h5v6h-5zM15.5 13h5v6h-5zM9.5 16h5"/></svg><span>Điều phối</span></button><button class="icon" id="snip" type="button" aria-label="Chụp vùng" title="Chụp một vùng trên màn hình, như trang LayOut, rồi gửi kèm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg></button><span class="gap"></span>
       <button class="icon mic" type="button" data-for="text"></button>
       <button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button></div>
     <input type="file" id="pick-file" multiple hidden><input type="file" id="pick-md" accept=".md,.markdown,.txt" multiple hidden>
@@ -452,6 +460,7 @@
 <script src="teach.js"></script>
 <script src="phone.js"></script>
 <script src="queue.js"></script>
+<script src="jobs.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
@@ -523,6 +532,7 @@ const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').cli
 // sent: ảnh, tệp gửi kèm tin này (sent_files.rb)
 // more: gc, loi khi tin có ghi chú đánh số (notes.js)
 function addMessage(role, text, from, sent, more = {}) {
+  if (role === 'board') return placeBoard();
   const follow = role === 'user' || atBottom(), el = document.createElement('div');
   el.className = 'msg ' + role + (role === 'user' && !filling ? ' now' : '');
   if (role === 'steps') el.appendChild(stepList(text));
@@ -538,6 +548,7 @@ function addMessage(role, text, from, sent, more = {}) {
   else el.textContent = text;
   $('welcome').hidden = true;
   if (more.dt) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn từ điện thoại'; $('messages').appendChild(where); }
+  if (more.dp) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Từ bot điều phối'; $('messages').appendChild(where); }
   // Tin nhắn ở phần mềm khác thì ghi rõ nơi nhắn
   if (role === 'user' && (from || 'su') !== app) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn trong ' + APPS[from || 'su'].name; $('messages').appendChild(where); }
   $('messages').appendChild(el);
@@ -1109,7 +1120,7 @@ function askQuit(open) {
   $('quit-card').hidden = !open;
   if (open) {
     const asking = document.querySelector('#messages .question, #asks .question');
-    const cost = [asking ? 'Bot đang chờ cho phép: tắt là không cho phép, việc đang làm dừng lại.' : running ? 'Bot đang làm dở: tắt là việc đó dừng lại.' : '', $('text').value.trim() || images.length ? 'Tin đang soạn sẽ mất.' : '', queue && queue.list.length ? `${queue.list.length} tin chưa làm sẽ mất.` : ''].filter(Boolean);
+    const cost = [asking ? 'Bot đang chờ cho phép: tắt là không cho phép, việc đang làm dừng lại.' : running ? 'Bot đang làm dở: tắt là việc đó dừng lại.' : '', $('text').value.trim() || images.length ? 'Tin đang soạn sẽ mất.' : '', queue && queue.list.length ? `${queue.list.length} tin chưa làm sẽ mất.` : '', boardMoving() ? 'Bảng việc đang chạy: tắt là các bot dừng lại, mở lại rồi bấm Chạy tiếp.' : ''].filter(Boolean);
     $('quit-cost').textContent = cost.join(' '); $('quit-cost').hidden = !cost.length;
     closeMenu();
   }
@@ -1128,14 +1139,14 @@ function tellNote() {
 // Dải mỏng: chờ cho phép thì nổi bật, đang làm thì có đồng hồ, làm xong mà chưa xem thì có dấu chấm
 function showStrip() {
   // Còn tin chờ thì bot chạy tiếp ngay, chưa phải là xong
-  if (wasRunning && !running && tray.folded && !queueMoving()) unseen = true;
+  if (wasRunning && !running && tray.folded && !queueMoving() && !boardMoving()) unseen = true;
   wasRunning = running;
   const asking = document.querySelector('#messages .question, #asks .question');
   document.body.classList.toggle('asking', Boolean(asking));
   if (!tray.folded) { if (tray.side === 'bubble') showBubble('', ''); return; }
-  const state = asking || awayRoom('ask') ? 'ask' : running || queueMoving() || awayRoom('work') ? 'work' : unseen || awayRoom('done') ? 'done' : '';
+  const state = asking || awayRoom('ask') || boardAsks() ? 'ask' : running || queueMoving() || boardMoving() || awayRoom('work') ? 'work' : unseen || awayRoom('done') ? 'done' : '';
   $('strip').className = [tray.side === 'left' && 'left', state].filter(Boolean).join(' ');
-  const said = { ask: asking && asking.dataset.app ? asking.dataset.app + ' chờ cho phép' : !asking && awayRoom('ask') ? 'Đoạn khác chờ cho phép' : 'Chờ anh/chị cho phép', work: 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
+  const said = { ask: asking && asking.dataset.app ? asking.dataset.app + ' chờ cho phép' : !asking && boardAsks() ? boardAsks() : !asking && awayRoom('ask') ? 'Đoạn khác chờ cho phép' : 'Chờ anh/chị cho phép', work: boardMoving() && !running ? 'Đang chạy bảng việc' : 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
   $('strip').querySelector('em').textContent = said;
   $('strip').setAttribute('aria-label', `Mở khung chat${said ? '. ' + said : ''}`);
   if (tray.side === 'bubble') showBubble(state, said);
@@ -1368,6 +1379,7 @@ const handlers = {
     showFile(e);
     pinEditing = null;
     $('messages').textContent = '';
+    forgetBoard();
     noteSets.clear();
     dropLive();
     filling = true;
@@ -1379,7 +1391,7 @@ const handlers = {
     toBottom();
     if (e.draft && !$('text').value && !images.length && !files.length) takeDraft(e.draft);
   },
-  queue: showQueue, take_back: e => { if (!typedSome()) takeDraft(e.value); },
+  queue: showQueue, board: showBoard, take_back: e => { if (!typedSome()) takeDraft(e.value); },
   undo(e) {
     const follow = atBottom();
     $('undo').hidden = !e.ready && !e.backup;
@@ -1494,7 +1506,7 @@ function refreshSend() {
   $('send').hidden = running && !(queue && typedSome());
   $('send').disabled = (running && !queue) || busyElsewhere || busyApp || filesBusy();
   $('send').title = running ? 'Gửi thêm, bot xong việc này sẽ làm tới (Enter)' : 'Gửi (Enter)';
-  $('text').placeholder = running && queue ? 'Nhắn thêm, bot xong việc này sẽ làm tới' : 'Nhắn cho bot, dán hoặc kéo tệp vào đây';
+  $('text').placeholder = running && queue ? 'Nhắn thêm, bot xong việc này sẽ làm tới' : bossOn() ? 'Nhắn cả công trình, bot chia việc cho từng phần mềm' : 'Nhắn cho bot, dán hoặc kéo tệp vào đây';
 }
 
 function send() {
@@ -1591,6 +1603,7 @@ $('text').addEventListener('paste', e => {
 });
 $('pick-file').onchange = () => { addFiles([...$('pick-file').files]); $('pick-file').value = ''; };
 $('send').onclick = send;
+$('boss').onclick = () => sketchup.boss($('boss').getAttribute('aria-pressed') !== 'true');
 $('stop').onclick = $('elsewhere-stop').onclick = () => sketchup.stop();
 $('new').onclick = () => leaveDraft(() => sketchup.new_chat());
 $('drawer-new').onclick = () => { openDrawer(false); leaveDraft(() => sketchup.new_chat()); };

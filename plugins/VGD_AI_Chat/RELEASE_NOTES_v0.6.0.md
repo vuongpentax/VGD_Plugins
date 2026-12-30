@@ -1,6 +1,17 @@
 # VGD AI Chat 0.6.0
 
-Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy.
+Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy.
+
+Bot điều phối (beta.3):
+
+- Nút Điều phối cạnh ô nhắn. Bật lên thì bot chỉ xem và chia việc: mỗi việc một phần mềm (SketchUp, 3ds Max, AutoCAD, Word, Excel, PowerPoint, app Craft đang bật), tối đa 8 việc, đưa ra một bảng để xem trước. Muốn đổi thì nhắn, chỉ việc vừa đổi phải duyệt lại.
+- Bấm Chạy thì mỗi việc có một bot riêng, hai bot cùng lúc, hai bot không bao giờ làm chung một cửa sổ. Việc nào chờ số liệu thì tự chờ; số đo đi bằng phiếu có tên, giá trị, đơn vị, file nguồn. Phiếu thiếu số hoặc sai đơn vị thì khung chat không nhận.
+- Bảng đổi ngay tại chỗ khi có việc xong, hỏng hoặc đang hỏi. Bấm vào dòng để xem lời giao, số liệu, file làm ra, hoặc mở đoạn chat của việc đó mà nói thẳng với bot.
+- Việc hỏng thì chỉ các việc chờ nó đứng lại; Làm lại, Bỏ, Dừng hết, Chạy tiếp ngay trên bảng. Hết hạn mức hay mất mạng thì cả bảng tạm dừng, việc đã xong giữ nguyên.
+- File nguồn bị sửa sau khi đã đo thì bot đo lại rồi mới làm việc sau; việc đã xong theo số cũ thì bảng ghi rõ.
+- Bấm Chạy chỉ duyệt cách chia việc. Lời bot điều phối viết không được tính là lời cho phép: xoá, đổi tên, lưu đè file thì từng bot vẫn hỏi, ở cấp độ quyền nào cũng vậy.
+- Điện thoại: /dieuphoi để bật, tắt; bảng là một tin có nút Chạy, tự đổi khi có việc xong.
+- Mỗi việc là một lượt chat riêng, nên tốn hạn mức hơn nhắn một bot.
 
 Thông báo của Windows (beta.2):
 

@@ -102,6 +102,18 @@ module UI
     class << self
       # page: nơi gửi tới trang. on_front: đưa khung ra trước mặt người dùng
       attr_accessor :page, :on_front
+
+      # Dựng một đoạn chat chạy phía sau: trang vẫn ở đoạn đang hiện
+      def behind
+        @behind = true
+        yield
+      ensure
+        @behind = false
+      end
+
+      def behind?
+        @behind == true
+      end
     end
 
     attr_reader :callbacks
@@ -119,7 +131,7 @@ module UI
 
     def show
       @visible = true
-      self.class.page.dialog = self
+      self.class.page.dialog = self unless self.class.behind?
     end
 
     def visible?

@@ -59,6 +59,18 @@ THÔNG BÁO Ở GÓC MÀN HÌNH
 1. Bot làm xong, gặp lỗi hoặc cần cho phép lúc anh/chị đang ở phần mềm khác thì Windows hiện thông báo ở góc màn hình. Bấm vào là khung chat mở đúng đoạn đó.
 2. Không thấy hiện: xem Settings, System, Notifications của Windows có đang tắt thông báo, bật Do not disturb, hay tắt riêng VGD AI Chat không. Không muốn nhận thì cũng gạt tắt ở đó.
 
+BOT ĐIỀU PHỐI: MỘT CÔNG TRÌNH, NHIỀU PHẦN MỀM
+
+1. Bấm nút Điều phối cạnh nút Ghi chú, rồi nhắn cả công trình một tin. Bot chỉ xem, chia ra từng việc, mỗi việc một phần mềm, rồi đưa bảng.
+2. Xem bảng, muốn đổi thì nhắn. Bấm Chạy thì mỗi việc có một bot riêng làm, hai bot cùng lúc. Việc nào cần số của việc trước thì tự chờ, số đo được chuyển thẳng qua, khỏi chép tay.
+3. Bấm một dòng để xem lời giao, số liệu, file đã làm ra; bấm Xem đoạn chat để nói thẳng với bot của việc đó.
+4. Dòng màu đỏ là đang hỏi hoặc bị hỏng: bấm nút trên dòng đó. Việc hỏng thì chỉ các việc chờ nó đứng lại, sửa xong bấm Làm lại.
+5. Bấm Chạy chỉ là duyệt cách chia việc. Xoá, đổi tên, lưu đè file thì từng bot vẫn hỏi riêng, đúng cấp độ quyền đang chọn.
+6. Mở sẵn đúng file trước khi bấm Chạy. Phần mềm chưa mở thì khung chat mở giúp và chờ; mở nhiều file cùng một phần mềm thì nhắn rõ tên file.
+7. Tự sửa file nguồn sau khi đã đo: bot đo lại rồi mới làm việc sau. Việc đã xong theo số cũ thì bảng ghi rõ.
+8. Mỗi việc là một lượt chat riêng nên tốn hạn mức hơn nhắn một bot. Việc nhỏ trong một phần mềm thì tắt nút Điều phối, nhắn như thường.
+9. Nhắn từ điện thoại: gõ /dieuphoi để bật, bảng có nút Chạy ngay trên điện thoại.
+
 MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
 
 1. Muốn hai việc chạy cùng lúc, không chờ nhau, thì bấm nút Chat mới (cây bút). Đoạn cũ làm tiếp phía sau, tối đa 4 đoạn.

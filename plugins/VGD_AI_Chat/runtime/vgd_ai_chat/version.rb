@@ -3,6 +3,6 @@
 module VGD
   module AiChat
     remove_const(:VERSION) if const_defined?(:VERSION, false)
-    VERSION = '0.6.0-beta.2'
+    VERSION = '0.6.0-beta.3'
   end
 end

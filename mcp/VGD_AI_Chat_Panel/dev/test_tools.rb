@@ -156,8 +156,9 @@ module BubbleToolsTest
 
     def parts
       all = [C::Parts::COMMON] + C::Parts::ORDER
+      later = %w[phan_office phan_dieu_phoi]
       check 'hướng dẫn: cuộc trò chuyện mới thì chưa gửi phần nào', C::Parts.known(%w[phan_chung phan_su], nil, true) == []
-      check 'hướng dẫn: đoạn chat của bản cũ đã nhận đủ hết thì không gửi lại, trừ phần Office mới có sau', (all - C::Parts.known(['chung'], 's', false)) == ['phan_office'] && (all - C::Parts.known(nil, 's', true)) == ['phan_office']
+      check 'hướng dẫn: đoạn chat của bản cũ đã nhận đủ hết thì không gửi lại, trừ phần Office, phần điều phối mới có sau', (all - C::Parts.known(['chung'], 's', false)) == later && (all - C::Parts.known(nil, 's', true)) == later
       check 'hướng dẫn: đoạn chat bắt đầu ở khung riêng trong SketchUp thì chưa có phần của bong bóng', C::Parts.known(['su'], 's', false) == ['su']
       check 'hướng dẫn: phần nào cũng có tệp', all.all? { |id| C::Parts.text([id]).size > 100 }
       common = C::Parts.text([C::Parts::COMMON])

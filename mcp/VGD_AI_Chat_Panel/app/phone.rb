@@ -29,8 +29,8 @@ module VGD
       # Lệnh dài hơn chừng này ký tự thì gửi cả lệnh thành tệp, không cắt bớt
       DETAIL = 2500
       LINKS = { 'cha' => 'https://t.me/BotFather', 'web' => 'https://web.telegram.org/' }.freeze
-      COMMANDS = [['trangthai', 'Máy tính đang làm gì'], ['dung', 'Dừng việc đang làm'], ['moi', 'Mở đoạn chat mới']].freeze
-      HELP = "Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm nút micro trên bàn phím điện thoại.\n/trangthai xem máy đang làm gì\n/dung dừng việc đang làm\n/moi mở đoạn chat mới"
+      COMMANDS = [['trangthai', 'Máy tính đang làm gì'], ['dung', 'Dừng việc đang làm'], ['moi', 'Mở đoạn chat mới'], ['dieuphoi', 'Bật, tắt bot điều phối chia việc']].freeze
+      HELP = "Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm nút micro trên bàn phím điện thoại.\n/trangthai xem máy đang làm gì\n/dung dừng việc đang làm\n/moi mở đoạn chat mới\n/dieuphoi bật hoặc tắt bot điều phối, chia một công trình cho nhiều phần mềm"
 
       def initialize(rooms)
         @rooms = rooms
@@ -39,6 +39,7 @@ module VGD
         @finished = []
         @held = []
         @later = []
+        @boards = {}
         @saved = load
         listen if on?
       end
@@ -215,6 +216,27 @@ module VGD
         say("Tin này đã được lấy ra khỏi hàng chờ ở máy tính, bot không làm nữa: #{PhoneLink::Words.short(text.strip.empty? ? 'ảnh' : text, 150)}") if on?
       end
 
+      # Lời của bảng việc (jobs_room.rb)
+      def tell_user(text)
+        say(text) if on?
+      end
+
+      # Bảng việc: một tin, đổi tại chỗ mỗi khi có việc đổi, không réo thêm. choices: nút => chữ. Khối nhận nút được bấm
+      def show_board(room, title, lines, choices, &run)
+        return unless on?
+
+        html = "<b>#{PhoneLink::Words.safe(title)}</b>\n#{lines.map { |line| PhoneLink::Words.safe(line) }.join("\n")}"[0, 3800]
+        kept = @boards[room.id] ||= {}
+        return if kept[:html] == html && kept[:choices] == choices
+
+        kept.merge!(html: html, choices: choices)
+        # Tin đầu chưa đi xong thì chưa biết số tin để đổi, đi xong sẽ đổi luôn theo bản mới nhất
+        kept[:run] = run
+        return kept[:late] = true if kept[:sending]
+
+        send_board(kept)
+      end
+
       # Câu hỏi của lượt nhắn ở máy tính: để đó, máy không có người thì mới hỏi qua điện thoại
       def later(room, id, question)
         @later.select! { |one, number, _| one.phone_asking?(number) }
@@ -256,6 +278,24 @@ module VGD
 
       private
 
+      def send_board(kept)
+        @asks.delete(kept[:mark])
+        kept[:mark] = SecureRandom.hex(8)
+        @asks[kept[:mark]] = { html: kept[:html], choices: kept[:choices], run: kept[:run], at: now, board: kept } if kept[:choices].any?
+        keys = kept[:choices].map { |key, label| [{ 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{kept[:mark]}:#{key}" }] }
+        more = { 'reply_markup' => { 'inline_keyboard' => keys } }
+        if kept[:message]
+          return @line.post('editMessageText', { 'chat_id' => owner, 'message_id' => kept[:message], 'text' => kept[:html], 'parse_mode' => 'HTML' }.merge(more))
+        end
+
+        kept[:sending] = true
+        post_html(kept[:html], more) do |sent|
+          kept[:sending] = false
+          kept[:message] = sent.to_h['message_id']
+          send_board(kept) if kept.delete(:late) && kept[:message]
+        end
+      end
+
       def now
         Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
@@ -280,7 +320,7 @@ module VGD
 
       # Trả lời câu hỏi của đoạn nào thì từ đó nói chuyện với đoạn đó, trừ khi điện thoại đang có việc dở ở đoạn khác
       def pressed(room, id, choice)
-        @room_id = room.id if [:phone_hears?, :phone_waiting?].none? { |doing| @rooms.find(@room_id)&.public_send(doing) }
+        @room_id = room.main_room.id if [:phone_hears?, :phone_waiting?].none? { |doing| @rooms.find(@room_id)&.public_send(doing) }
         room.phone_answer(id, choice != '0', choice == '2')
       end
 
@@ -344,7 +384,7 @@ module VGD
         @line&.close(last)
         @line = @heap = @net = nil
         @rooms.drop_from_phone
-        [@held, @asks].each(&:clear)
+        [@held, @asks, @boards].each(&:clear)
       end
 
       # ---- tin tới
@@ -469,7 +509,8 @@ module VGD
 
       # Đoạn chat mà điện thoại đang nói: đoạn đang hiện lúc nhắn lần đầu, rồi giữ đoạn đó cho tới khi nó bị bỏ
       def room
-        found = @rooms.find(@room_id) || @rooms.now
+        # Đang xem đoạn của một việc trong bảng thì vẫn nói với bot điều phối
+        found = (@rooms.find(@room_id) || @rooms.now).main_room
         @room_id = found.id
         found
       end
@@ -489,6 +530,7 @@ module VGD
         when 'dung' then stop
         when 'moi' then fresh
         when 'trangthai' then say(room.phone_status)
+        when 'dieuphoi' then say(room.phone_boss)
         else say(HELP)
         end
       end
@@ -563,9 +605,18 @@ module VGD
         end
         # Bấm lúc máy mất mạng, hoặc câu hỏi để đã lâu: không tính, hỏi lại câu mới
         if stale || now - one[:at] > ASK_SECONDS
+          if one[:board]
+            send_board(one[:board])
+            return reply_press(press, 'Bảng để lâu rồi nên chưa tính lần bấm này. Xem lại bảng rồi bấm lần nữa.')
+          end
           settle_ask(mark, 'Để lâu quá, hỏi lại ở tin dưới')
           reply_press(press, 'Để lâu quá nên hỏi lại cho chắc.')
           return offer(one[:html], one[:choices], room: one[:room], id: one[:id], &one[:run])
+        end
+        # Nút của bảng việc: bảng tự đổi tại chỗ theo việc vừa làm
+        if one[:board]
+          reply_press(press, one[:run].call(key) || PhoneLink::Words.short(one[:choices][key], 100))
+          return
         end
         reply_press(press, PhoneLink::Words.short(one[:choices][key], 100))
         @pressing = true

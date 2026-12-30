@@ -583,7 +583,7 @@ module VGD
         line['app'] = Shared.app if role == 'user' && Shared.app != 'su'
         tab.data['log'] << line
         tab.save
-        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi', 'dt'))) if tab.equal?(@tab)
+        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi', 'dt', 'dp'))) if tab.equal?(@tab)
       end
 
       # Phần của lượt đang chạy: ghi vào đoạn chat của tab đó, và chỉ hiện khi tab đó đang hiện
@@ -709,7 +709,7 @@ module VGD
         @meter = Meter.new
         # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
         # Ô "Được lưu file đang mở" cũng không áp cho tin có chữ nói
-        @gate = Gate.new(mode: mode, folder: work_folder, model: @work.model, text: spoken ? '' : text, save_open: -> { !spoken && Store.settings['save_open'] == true }) do |action, file|
+        @gate = Gate.new(mode: turn_mode, folder: work_folder, model: @work.model, text: spoken ? '' : text, save_open: -> { !spoken && Store.settings['save_open'] == true }) do |action, file|
           log_work('note', self.class.consent_line(action, file))
         end
         RubyRunner.reset
@@ -730,6 +730,19 @@ module VGD
       def over
         @work.working = false
         Shared.release
+      end
+
+      # Ba chỗ bot điều phối của bong bóng làm khác (jobs_room.rb): cấp độ của lượt, cấp độ báo cho hãng, lượt này có ra kế hoạch chờ bấm làm không
+      def turn_mode
+        mode
+      end
+
+      def engine_mode
+        @gate.mode
+      end
+
+      def plan_turn?
+        @gate.plan?
       end
 
       ON_REQUEST = { delete: 'Xoá', rename: 'Đổi tên', overwrite: 'Lưu đè' }.freeze
@@ -777,7 +790,7 @@ module VGD
         # Lượt bị dừng hoặc hỏng thì không có số cộng dồn, lượt sau không trừ được nên bỏ trống
         @before = session ? @work.data.delete('totals') : {}
         request = Engines::Request.new(dir: turn_dir, folder: folder, prompt: fresh + rules + [prompt, @links.line].compact.join("\n"), model: @model,
-                                       session: session, server: @server, mode: @gate.mode, linked: @links.offered.map { |tool| tool['name'] }, own: own_tools, guide: guide)
+                                       session: session, server: @server, mode: engine_mode, linked: @links.offered.map { |tool| tool['name'] }, own: own_tools, guide: guide)
         @turn = Turn.new(@engine, request) { |e| handle_event(e) }
         push_work('type' => 'running', 'value' => true)
         push_clock
@@ -1174,7 +1187,7 @@ module VGD
         over
         push_work('type' => 'running', 'value' => false)
         push_elsewhere(@work.equal?(@tab) ? nil : 'done')
-        @work.planned = @gate.plan? && text.nil?
+        @work.planned = plan_turn? && text.nil?
         push_mode
         Sketchup.status_text = 'VGD AI Chat: đã xong, mở khung chat để xem.' if !visible? || @dock.folded?
         @limits.read_after_turn(@engine)

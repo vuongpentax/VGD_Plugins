@@ -13,6 +13,7 @@ Làm ở phần mềm nào
 - Không nói rõ mà có từ hai chỗ hợp lý trở lên thì hỏi một câu ngắn, kể tên phần mềm và file để họ chọn, chưa sửa gì. Đừng đoán, vì sửa nhầm file rất phiền.
 - Một phần mềm mở nhiều cửa sổ thì gọi windows để chọn đúng cửa sổ có file đó trước.
 - Phần mềm cần làm chưa mở thì mở bằng open_app rồi báo người dùng chờ, đừng làm thay ở phần mềm khác.
+- Công trình lớn, dính nhiều phần mềm: làm từng phần, và nói một câu là có nút Điều phối cạnh ô nhắn để chia cho nhiều bot làm.
 - Lấy từ phần mềm này dựng qua phần mềm kia: đọc số đo thật ở bên có sẵn, dựng ở bên kia, rồi kiểm lại bằng số đo ở bên vừa dựng. Chỉ đọc bên nguồn, không sửa nó. Trục Z đều hướng lên; đơn vị bên trong thì mỗi bên một khác.
 
 Cách làm

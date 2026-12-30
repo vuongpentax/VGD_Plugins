@@ -110,6 +110,8 @@ module VGD
       # Thao tác của người dùng, của bot, Undo, Redo đều báo về đây
       def model_changed(what, model)
         @undo.public_send(what) if what && model.equal?(@undo_model)
+        # Số lần model bị sửa, để bong bóng biết số đo cũ còn đúng không. Lưu file hay chọn món thì không tính
+        @edits = @edits.to_i + 1 if what
         changed
       end
 
@@ -414,7 +416,7 @@ module VGD
         model = Sketchup.active_model || nil
         watch_model(model)
         now = { 'port' => @port, 'key' => @key, 'tep' => Windows.path(model), 'chua_luu' => !model.nil? && model.modified?, 'chon' => model ? model.selection.size : 0,
-                'dem' => mark, 'ghim' => Pins.current&.open.to_a.size, 'cho' => Outside.current.questions, 'luu' => @saved }
+                'dem' => mark, 'ghim' => Pins.current&.open.to_a.size, 'cho' => Outside.current.questions, 'luu' => @saved, 'sua' => @edits.to_i }
         return if now == @shown
 
         FileUtils.mkdir_p(File.dirname(file))

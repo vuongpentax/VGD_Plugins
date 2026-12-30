@@ -43,6 +43,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `sent_files.rb`: bản chép ảnh, tệp đã gửi (`Store.root/da_gui/`), để xem lại từ đoạn chat; tự dọn khi không đoạn chat nào nhắc tới. `ui/viewer.js`: khung xem trong trang; `Dock#wide=` nới khung ra trong lúc xem.
   - `notes.rb`: ghi chú đánh số trên ảnh, từ lúc trang gửi tới lúc đánh dấu xong; nằm trong dòng tin ở đoạn chat (`gui[].ghi`, `gc`). `note_view.rb`: chụp khung nhìn SketchUp và tìm món dưới chỗ chấm theo tia nhớ kèm ảnh. `ui/notes.js`: phần chấm số trong khung xem. Chữ trong ghi chú không bao giờ đi vào `Consent`.
   - `ui/queue.js`: tin chờ phía trên ô nhắn của bong bóng chung; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/queue_room.rb`. Chưa nhận tin `queue` nào thì trang như không có hàng chờ.
+  - `ui/jobs.js`: nút Điều phối và bảng chia việc; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/jobs_room.rb`. Chưa nhận tin `board` thì không hiện gì.
   - `ui/phone.js`: mục Điện thoại (Telegram) của bong bóng chung và bộ vẽ mã QR; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/phone.rb`. `dien_thoai.json` được `Gate`, `Guard` giữ như `settings.json`.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
@@ -75,7 +76,7 @@ Chạy từ `plugins/VGD_AI_Chat`:
 - `dev/fake_sketchup.rb`: SketchUp, hộp thoại và chương trình của hãng giả, dùng chung cho `test_chat.rb` và `test_outside.rb`.
 - `ruby dev/test_ten_cu.rb`: lên từ bản tên cũ còn đủ dữ liệu, máy mới dùng tên mới.
 - `ruby dev/test_reload.rb`: toolbar và Tải lại code (giả lập SketchUp, nạp mã thật).
-- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`, `node dev/test_ghi_chu_ui.cjs`, `node dev/test_hang_cho_ui.cjs`: giao diện, hàng chờ, ghi chú trên ảnh, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
+- `node dev/test_ui.cjs`, `node dev/test_files_ui.cjs`, `node dev/test_xem_ui.cjs`, `node dev/test_ghi_chu_ui.cjs`, `node dev/test_hang_cho_ui.cjs`, `node dev/test_dieu_phoi_ui.cjs`: giao diện, hàng chờ, bảng việc của bot điều phối, ghi chú trên ảnh, thêm tệp và PDF, xem lại tệp, ba ô phần mềm, soi hình cắt của bong bóng ở mọi tỉ lệ màn hình (lấy hình cắt từ `test_dock.rb`, nên cần Ruby) (cần Playwright; `VGD_PLAYWRIGHT_MODULE` nếu không cài local).
 - GitHub tự chạy các test trên cùng quy ước repo và khóa theme: `.github/workflows/vgd-ai-chat-tests.yml` (Ruby 2.7 và 3.3 trên Windows). Các test Ruby cũng chạy được trên Linux, nhưng không chạm tới thư viện Windows trong `win_process.rb`.
 - Phần chưa kiểm trong SketchUp thật: xem `README.md` mục "Trạng thái kiểm thử".
 

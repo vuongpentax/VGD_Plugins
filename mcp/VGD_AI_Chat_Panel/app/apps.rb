@@ -99,7 +99,7 @@ module VGD
           return unless Store.running?(pid)
 
           data = Store.peek(File.join(place, name))
-          Window.new(id, pid, data['tep'].to_s, data['chua_luu'] == true, data['chon'].to_i, data['port'].to_i, data['key'].to_s, data.slice('dem', 'ghim', 'cho', 'luu')) if data.is_a?(Hash)
+          Window.new(id, pid, data['tep'].to_s, data['chua_luu'] == true, data['chon'].to_i, data['port'].to_i, data['key'].to_s, data.slice('dem', 'ghim', 'cho', 'luu', 'sua')) if data.is_a?(Hash)
         end
       end
 
@@ -155,6 +155,11 @@ module VGD
           @windows = list.map { |one| Window.new(id, one['so'].to_i, one['tep'].to_s.tr('\\', '/'), one['chua_luu'] == true, 0) }
         end
 
+        # Danh sách đã có sẵn ở đoạn chat khác, khỏi phải mở phần nối ra hỏi
+        def known=(list)
+          @windows = list
+        end
+
         # Hỏi cửa sổ thì không mở phiên mới, để bot khỏi phải xem lại bản vẽ từ đầu. Phiên mở ra chỉ để hỏi thì cuộc trò chuyện đầu tiên dùng luôn
         def start(job, method, params, session)
           @session = session if @session == '' && method == 'tools/call'
@@ -170,9 +175,13 @@ module VGD
     # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng. App Craft (craft.rb), Office (office.rb) thì tắt sẵn, bật từng app
     class AppLinks < Links
       ASK_CAD = 2
+      # Bot điều phối chỉ xem: công cụ có tên như vầy thì không đưa. gate.rb vẫn chặn mọi chỗ sửa, đây chỉ để đỡ phải đọc
+      EDITING = /(?:\A|_)(?:build|modify|undo_last|make_scenes|reply_pin|layout_edit)\z|_(?:write|edit|format|save|undo|table|chart|command|run|combine|split)\z/.freeze
 
       # Các phần hướng dẫn đã gửi trong cuộc trò chuyện đang làm
       attr_writer :kept
+      # only: đoạn này chỉ làm trong một phần mềm (mã). look_only: chỉ xem. Xem jobs_room.rb
+      attr_writer :only, :look_only
 
       def initialize
         @craft = [Craft::Grid.new, Craft::Pdf.new] + Craft::KITS.map(&:new)
@@ -183,16 +192,16 @@ module VGD
       end
 
       def on
-        @all - @craft - @office + crafts + offices
+        mine(@all - @craft - @office) + crafts + offices
       end
 
       def offices
-        @office.select { |app| craft_on?(app) && app.problem.nil? }
+        mine(@office).select { |app| craft_on?(app) && app.problem.nil? }
       end
 
       # App Craft đang bật và dùng được ngay
       def crafts
-        @craft.select { |app| craft_on?(app) && app.problem.nil? }
+        mine(@craft).select { |app| craft_on?(app) && app.problem.nil? }
       end
 
       # App có trên máy, để hiện công tắc. Không có app nào thì trang nói cách cài
@@ -208,7 +217,7 @@ module VGD
 
       # Ghi kèm tin nhắn, để bot biết dùng được chi
       def craft_line
-        here = @craft.select(&:found?)
+        here = mine(@craft).select(&:found?)
         return if here.empty?
 
         usable = crafts
@@ -218,7 +227,7 @@ module VGD
       end
 
       def office_line
-        here = @office.select(&:found?)
+        here = mine(@office).select(&:found?)
         return if here.empty?
 
         usable = offices
@@ -234,13 +243,14 @@ module VGD
         @all.each(&:begin_turn)
         super
         # Phần mềm vừa đóng thì vẫn giữ công cụ của nó trong cuộc trò chuyện này (parts.rb), gọi tới thì nó báo chưa mở
-        apps = @all - @craft - @office
+        apps = mine(@all - @craft - @office)
         @offered = (apps.select { |app| @ready.include?(app) || @kept.to_a.include?("phan_#{app.id}") } + @ready.grep(Craft::App)).flat_map(&:offered)
         # Tám app đi chung một bộ công cụ, chọn bằng tham số app
         kits = @ready.grep(Craft::Kit)
         @offered += Craft::Kit.shared(kits) if kits.any?
         office = @ready.grep(OfficeApps::App)
         @offered += office.flat_map(&:offered) + OfficeApps.shared(office) if office.any?
+        @offered = @offered.reject { |tool| tool['name'] =~ EDITING && tool['name'] !~ /\A(?:max|cad)_run_/ } if @look_only
         @offered
       end
 
@@ -252,7 +262,7 @@ module VGD
       end
 
       def windows
-        @all.flat_map(&:windows)
+        mine(@all).flat_map(&:windows)
       end
 
       def of(id)
@@ -297,6 +307,10 @@ module VGD
       end
 
       private
+
+      def mine(apps)
+        @only ? apps.select { |app| app.id == @only } : apps
+      end
 
       def craft_on?(app)
         Store.settings['noi'].to_h[app.id] == true

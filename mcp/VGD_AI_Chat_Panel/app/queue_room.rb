@@ -11,8 +11,9 @@ module VGD
       PUMP = 0.2
       NOTE = '[Tin này gửi lúc bot còn đang làm việc trước, người dùng chưa đọc câu trả lời vừa rồi. Đừng coi nó là lời đáp cho câu hỏi ở cuối câu trả lời đó]'.freeze
 
+      # boss: lời của bot điều phối (jobs_room.rb), không phải của người dùng
       # sent: như tin trong ô nhắn (Chat#message). seen: người dùng đã có dịp đọc câu trả lời trước. watched: người bấm Làm tiếp đang cầm điện thoại
-      Item = Struct.new(:id, :sent, :small, :drawn, :phone, :held, :seen, :watched, keyword_init: true)
+      Item = Struct.new(:id, :sent, :small, :drawn, :phone, :held, :seen, :watched, :boss, keyword_init: true)
 
       # ---- cho rooms.rb, phone.rb
 
@@ -94,7 +95,7 @@ module VGD
 
       def things(item)
         notes = item.sent['notes'].to_a.compact.sum { |note| note['pins'].to_a.size }
-        [("#{item.sent['images'].size} ảnh" if item.sent['images'].any?), ("#{notes} ghi chú" if notes.positive?), *item.sent['files'].map { |file| file['ten'] }, ('từ điện thoại' if item.phone)].compact.join(', ')
+        [("#{item.sent['images'].size} ảnh" if item.sent['images'].any?), ("#{notes} ghi chú" if notes.positive?), *item.sent['files'].map { |file| file['ten'] }, ('từ điện thoại' if item.phone), ('từ bot điều phối' if item.boss)].compact.join(', ')
       end
 
       # Bot đang làm, hoặc còn tin trước chưa tới lượt, thì xếp hàng. Rảnh thì gửi như thường
@@ -112,10 +113,10 @@ module VGD
         end
       end
 
-      def put(sent, small, drawn, phone = false)
+      def put(sent, small, drawn, phone = false, boss = false)
         return false if queue.size >= MOST
 
-        queue << Item.new(id: SecureRandom.hex(4), sent: sent, small: Array(small), drawn: Array(drawn), phone: phone)
+        queue << Item.new(id: SecureRandom.hex(4), sent: sent, small: Array(small), drawn: Array(drawn), phone: phone, boss: boss)
         run_queue
         push_queue
         true
@@ -157,7 +158,7 @@ module VGD
 
       def begin_item(item)
         catch_up if @tab.behind?
-        item.phone ? phone_item(item) : pc_item(item)
+        item.boss ? boss_item(item) : item.phone ? phone_item(item) : pc_item(item)
         # Báo sau khi lượt đã bắt đầu, để trang khỏi tưởng là đã hết việc trong chốc lát
         push_queue
         phone_takes if item.watched && @turn
@@ -185,7 +186,7 @@ module VGD
       end
 
       def build_prompt(*)
-        @next && !@next.seen ? "#{super}\n#{NOTE}" : super
+        @next && !@next.seen && !@next.boss ? "#{super}\n#{NOTE}" : super
       end
 
       def start_turn(*)

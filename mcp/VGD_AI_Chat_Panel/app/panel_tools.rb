@@ -12,6 +12,8 @@ module VGD
       # claim: xin giữ một cửa sổ tới hết lượt, vì có thể có đoạn chat khác đang làm ở đó (rooms.rb)
       # on_picture: công cụ vừa trả về một ảnh khung nhìn
       attr_writer :on_picture, :claim, :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
+      # extra: công cụ chia việc của đoạn này, tên => [khai báo, khối nhận tham số, trả chữ và có lỗi không] (jobs_room.rb)
+      attr_writer :extra
 
       def tools
         @own ||= super.select { |tool| OWN.include?(tool['name']) || tool['name'] == 'approve' } +
@@ -21,6 +23,7 @@ module VGD
                   tool('open_app', 'Mở SketchUp, 3ds Max hoặc AutoCAD trên máy này (bản người dùng dùng gần nhất), khi người dùng nhờ mở hoặc nhờ làm việc trong phần mềm đó mà nó chưa mở. ' \
                                    'Phần mềm mở lâu, nên gọi một lần rồi trả lời người dùng, đừng chờ.',
                        { 'phan_mem' => { 'type' => 'string', 'enum' => Links::NAMES.keys & %w[su max cad], 'description' => 'su là SketchUp, max là 3ds Max, cad là AutoCAD' } }, ['phan_mem'])]
+        @own + @extra.to_h.values.map(&:first)
       end
 
       private
@@ -38,6 +41,8 @@ module VGD
       end
 
       def run_tool(name, args, &done)
+        return done.call(text(*@extra[name][1].call(args))) if @extra.to_h.key?(name)
+
         link, tool = @links.find(name, args) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
 

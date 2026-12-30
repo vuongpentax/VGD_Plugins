@@ -45,11 +45,12 @@ module VGD
         text.to_s.gsub(/\[([^\]]*)\]\([^)]*\)/, '\1').gsub(/\*\*|`|^\s*#+\s*/, '')
       end
 
-      def send_notice(kind, text)
+      # room: bấm vào thì mở đoạn chat nào
+      def send_notice(kind, text, room = @id)
         lines = text.lines.map { |line| line.strip.gsub(/\s+/, ' ') }.reject(&:empty?)
         said = lines.join("\n")
         said = "#{said[0, LENGTH - 1]}…" if said.size > LENGTH
-        @on_notice&.call('loai' => kind, 'tua' => TITLES[kind], 'chu' => said, 'doan' => @id, 'nhin' => shown? && !@dock.folded?)
+        @on_notice&.call('loai' => kind, 'tua' => TITLES[kind], 'chu' => said, 'doan' => room || @id, 'nhin' => shown? && !@dock.folded?)
       end
     end
 

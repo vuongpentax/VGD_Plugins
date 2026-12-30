@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.2. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.3. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -16,7 +16,8 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.2. Xem "Trạng thái kiểm th�
 - Nút Chụp vùng: kéo chọn một vùng bất kỳ trên màn hình, ảnh vào ô nhắn, ghi chú lên được. Dùng cho LayOut và phần mềm khác không nối được.
 - Nhắn thêm lúc bot đang làm: tin xếp hàng trên ô nhắn (tối đa 10 cho mỗi đoạn chat), bot xong việc trước thì tự làm tới, mỗi tin một lượt. Chưa tới lượt thì sửa, bỏ được. Bấm Dừng hoặc gặp lỗi thì tin còn lại bị giữ tới khi bấm Làm tiếp. Tin chờ không trả lời câu xin phép; cấp độ quyền và luật xoá, lưu chỉ xét tin đó khi tới lượt nó.
 - Thông báo của Windows ở góc màn hình khi bot cần cho phép, làm xong hết các tin, hoặc gặp lỗi. Không báo khi người dùng đang nhìn khung chat hoặc tự bấm Dừng. Bấm vào thì mở đúng đoạn chat; không cho phép được ngay trên thông báo.
-- Nhiều đoạn chat cùng làm, tối đa 4: đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
+- Nút Điều phối: bot của đoạn chat đó chỉ xem và chia việc, đưa bảng việc (tối đa 8), mỗi việc một phần mềm. Bấm Chạy thì mỗi việc có một bot riêng, hai bot cùng lúc, chạy đúng thứ tự; số liệu của việc trước giao cho việc sau bằng phiếu có tên, giá trị, đơn vị, file nguồn, thiếu số hay đơn vị thì khung chat trả lại. Việc hỏng thì chỉ các việc chờ nó đứng lại. File nguồn bị sửa sau khi đo thì đo lại rồi mới làm tiếp.
+- Nhiều đoạn chat cùng làm, tối đa 4 (không tính các đoạn làm việc trong bảng): đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
 - Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba, cho tin gần nhất.
 - Khung chat to nhỏ được: kéo mép hoặc góc phía đối diện nút tròn, có nút thu nhỏ và phóng to trên đầu khung; bong bóng đứng nguyên. Để kiểu Tự do thì nó là cửa sổ thường, có nút của Windows và ô trên thanh tác vụ.
@@ -43,6 +44,17 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.2. Xem "Trạng thái kiểm th�
 - Không nhúng trình duyệt vào trong 3ds Max: trên Windows, trình duyệt kèm Qt 5.15 và 6.5 làm cả chương trình tắt ngang khi bấm vào ô nhắn, mất cảnh chưa lưu.
 - LayOut không cho chương trình khác điều khiển cửa sổ đang mở: Ruby API của LayOut chỉ chạy bên trong SketchUp và làm trên file .layout. Nên bot chỉ xem ảnh chụp vùng, và đọc, sửa file đã lưu bằng `layout_info`, `layout_edit` (cần mở SketchUp), ra file mới.
 - Đoạn chat chung nằm trong thư mục dữ liệu của AI Chat trên máy (`shared.rb`). Ngoài tin nhắn, tệp và kết quả công cụ gửi cho hãng của model đang chọn thì không có gì gửi ra ngoài.
+
+## Bot điều phối
+
+`app/jobs.rb` (bảng và luật, không dính tới model hay cửa sổ), `app/jobs_room.rb` (chạy bảng), `app/huong_dan/dieu_phoi.md` (lời dẫn), trang ở `ui/jobs.js` của plugin.
+
+1. Chạy bảng là việc của khung chat, không phải của model: xem ai xong, mở bot mới, chuyển số liệu đều không tốn lượt nào của bot điều phối. Bot điều phối chỉ chạy khi người dùng nhắn.
+2. Bot điều phối xét quyền như cấp Plan nên không sửa được gì. Bot làm việc dùng cấp độ quyền đang chọn, chỉ thấy công cụ của đúng một phần mềm.
+3. Lời giao do bot điều phối viết **không bao giờ là lời cho phép**: `Gate` xét như tin có giọng nói. Bảng đưa ra hay vừa sửa thì phải người dùng bấm Chạy mới làm.
+4. Ba lựa chọn nằm ở đầu `app/jobs.rb`: `TOGETHER` (mấy bot cùng lúc), `SHOW_SHEET` (dừng cho người dùng xem phiếu trước khi giao việc sau), `MODEL` (model của các bot làm việc).
+5. Bảng nằm trong đoạn chat (`bang`), tắt mở lại vẫn còn, việc đang dở ghi là đã dừng và chờ bấm Chạy tiếp.
+6. Hết hạn mức, mất mạng, chưa đăng nhập thì cả bảng dừng, vì việc nào chạy tiếp cũng hỏng theo.
 
 ## Điện thoại qua Telegram
 
@@ -73,4 +85,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
 - Điện thoại: `dev/test_dien_thoai.py` với Telegram giả (`dev/telegram_gia.py`), khung chat và đường nối thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
 - Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
+- Bot điều phối: `dev/test_bang_viec.rb` (luật của bảng), `dev/test_dieu_phoi.py` với SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật; phần điện thoại trong `dev/test_dien_thoai.py`. Chưa chạy với model thật nên chưa biết bot chia việc có khéo không, và chưa chạy với phần mềm thật.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

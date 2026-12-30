@@ -403,6 +403,38 @@ class Phone(unittest.TestCase):
         self.got(since, 'Đã nghe: đoạn hai')
         self.assertIn('Đoạn chat: CHO 4', self.got(since, 'Đã nghe: CHO 4')['text'])
 
+    def test_17b_board(self):
+        """Bật điều phối từ điện thoại: bảng việc là một tin có nút Chạy, đổi tại chỗ; câu xin phép của từng việc và kết quả cả bảng cũng tới đây."""
+        since = self.say('/dieuphoi')
+        self.got(since, 'Đã bật điều phối')
+        self.mode('default')
+        self.untouched(600)
+        jobs = [{'so': 1, 'ten': 'Dựng tủ', 'phan_mem': 'max', 'lam': BOX + '\n' + tc.goi('job_report', xong=True, tom_tat='đã dựng'), 'cho': [], 'giao': []},
+                {'so': 2, 'ten': 'Hỏng thử', 'phan_mem': 'max', 'lam': tc.goi('job_report', xong=False, tom_tat='thiếu mặt bằng'), 'cho': [1], 'giao': []}]
+        since = self.say('làm cả căn\n' + tc.goi('job_plan', viec=jobs))
+        table = self.got(since, 'Bảng chia việc')
+        self.assertIn('1. Dựng tủ (3ds Max): chờ anh/chị bấm Chạy', table['text'])
+        self.idle()
+        boxes = len(list(tc.RT.objects))
+        self.tele.press(ME, self.button(table, 'Chạy'), table['number'])
+        asked = self.got(since, 'Cho phép')
+        self.assertEqual(len(list(tc.RT.objects)), boxes)
+        self.tele.press(ME, self.button(asked, 'Cho phép:'), asked['number'])
+        self.got(since, 'Việc 2 (Hỏng thử) chưa xong được: thiếu mặt bằng', 40)
+        self.assertEqual(len(list(tc.RT.objects)), boxes + 1)
+        now = lambda: self.tele.messages[table['number']]
+        self.khung.wait(lambda: '2. Hỏng thử (3ds Max): hỏng: thiếu mặt bằng' in now()['text'])
+        self.assertIn('1. Dựng tủ (3ds Max): xong', now()['text'])
+        self.assertEqual(len([one for one in self.tele.sent(ME, since) if one['text'].startswith('Bảng chia việc')]), 1)
+        self.tele.press(ME, self.button(now(), 'Bỏ việc 2'), table['number'])
+        self.khung.wait(lambda: 'đã bỏ' in now()['text'])
+        since = self.say('/trangthai')
+        self.got(since, '2. Hỏng thử')
+        since = self.say('/dieuphoi')
+        self.got(since, 'Đã tắt điều phối')
+        self.untouched(0)
+        self.mode('acceptEdits')
+
     def test_18_pc_turn_stays_at_pc(self):
         since = self.mark()
         self.khung.turn('nhắn ở máy tính')

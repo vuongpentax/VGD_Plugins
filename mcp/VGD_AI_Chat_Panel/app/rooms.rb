@@ -4,6 +4,7 @@ module VGD
   module AiChat
     # Nhiều đoạn chat cùng làm việc trong một bong bóng. Mỗi đoạn là một Panel đủ bộ (bot, công cụ, quyền, hoàn tác riêng), lúc nào cũng chỉ một đoạn hiện lên trang.
     # Đoạn đang làm mà người dùng mở chat mới thì nó chạy tiếp phía sau, hiện thành một ô ở hàng đoạn chat.
+    # Bot điều phối (jobs_room.rb) mở thêm đoạn cho từng việc của bảng: chạy phía sau, không tính vào số đoạn, chỉ hiện ô khi người dùng đang xem nó.
     # Hai bot không được sửa cùng một cửa sổ một lúc: đoạn nào dùng cửa sổ trước thì giữ tới hết lượt, đoạn sau chờ.
     class Rooms
       MOST = 4
@@ -40,7 +41,7 @@ module VGD
       end
 
       def full?
-        @list.size >= MOST
+        @list.count { |room| !room.job? } >= MOST
       end
 
       # Mở thêm một đoạn trống và hiện nó. Trả nil khi đã đủ số đoạn
@@ -51,6 +52,34 @@ module VGD
         @now.show
         @now.redraw
         @now
+      end
+
+      # ---- các đoạn làm việc của bot điều phối (jobs_room.rb)
+
+      # Khối nhận đoạn vừa dựng, để giao việc trước khi nó chạy
+      def open_job
+        room = @make.call(self, false)
+        yield room
+        @list << room
+        UI::HtmlDialog.behind { room.show }
+        room
+      end
+
+      def job_room(boss, number)
+        @list.find { |room| room.job_of?(boss, number) }
+      end
+
+      # Khối chọn đoạn nào bỏ; không có khối thì bỏ hết của đoạn điều phối đó
+      def drop_jobs(boss)
+        gone = @list.select { |room| room.job_of?(boss) && (!block_given? || yield(room)) }
+        return if gone.empty?
+
+        back = gone.any? { |room| room.equal?(@now) }
+        gone.each { |room| remove(room) }
+        return unless back
+
+        @now = @list.include?(boss) ? boss : @list.first
+        @now&.redraw
       end
 
       def switch(id)
@@ -66,9 +95,14 @@ module VGD
       # Bỏ ô của một đoạn. Đoạn vẫn nằm trong danh sách chat cũ
       def close(id)
         room = find(id)
-        return if room.nil? || @list.size == 1
+        return if room.nil?
+        # Đoạn đang làm một việc của bảng: chỉ thôi xem, bot vẫn làm tiếp
+        return switch(room.main_room.id) if room.job?
 
-        @now = @list[@list.index(room) - 1] if room.equal?(@now)
+        rest = @list.reject { |one| one.equal?(room) || one.job? }
+        return if rest.empty?
+
+        @now = rest[[@list.reject(&:job?).index(room) - 1, 0].max] if room.equal?(@now) || @now.job_of?(room)
         remove(room)
         @now.redraw
       end
@@ -103,6 +137,7 @@ module VGD
       # Đoạn này vừa sửa cửa sổ mà đoạn khác sửa trước đó: nút hoàn tác của đoạn kia không còn khớp nữa
       def touched(room, window)
         others(room).each { |one| one.forget_undo(window) }
+        @list.dup.each { |one| one.window_touched(window, room) }
       end
 
       # Đổi thư mục thì đoạn nào cũng phải mở lại app với thư mục mới
@@ -119,7 +154,7 @@ module VGD
       end
 
       def stop_all(reason)
-        @list.select(&:busy?).each { |room| room.halt(reason) }
+        @list.select { |room| room.busy? || room.board_moving? }.each { |room| room.halt(reason) }
       end
 
       def drop_from_phone
@@ -128,12 +163,13 @@ module VGD
 
       # Chỉ đoạn đang hiện mới xem bên ngoài có gì mới; số cửa sổ đang mở thì đang làm việc, còn tin chưa làm, hoặc đang chờ tin từ điện thoại, cũng tính là có
       def opened(count)
-        @on_open&.call(busy? || @list.any?(&:waiting?) || @phone&.on? ? [count, 1].max : count)
+        @on_open&.call(busy? || @list.any?(&:waiting?) || @list.any?(&:board_moving?) || @phone&.on? ? [count, 1].max : count)
       end
 
       # Một đoạn thì khỏi hiện hàng này
       def push
-        @now.tell('type' => 'rooms', 'now' => @now.id, 'full' => full?, 'list' => @list.size < 2 ? [] : @list.map { |room| { 'id' => room.id, 'title' => room.title, 'state' => room.state } })
+        shown = @list.select { |room| !room.job? || room.equal?(@now) }
+        @now.tell('type' => 'rooms', 'now' => @now.id, 'full' => full?, 'list' => shown.size < 2 ? [] : shown.map { |room| { 'id' => room.id, 'title' => room.title, 'state' => room.state } })
       end
 
       # ---- mỗi cửa sổ phần mềm một đoạn một lúc
