@@ -108,11 +108,18 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     check('không tự tắt SketchUp', opened.poll() is None)
     code, said = install()
     check('đóng SketchUp xong bấm phím thì cài tiếp', code == 0 and opened.poll() is not None and 'DA CAI XONG' in said, code)
+    links = ("$l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Startup')) 'VGD AI Chat.lnk')); $l.TargetPath + '|' + $l.Arguments",
+             "$from, $to = 'Desktop', 'Startup' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'VGD AI Chat.lnk' }; ")
     for again in range(2):
         # Lần sau cài đè lúc bong bóng đang chạy: nó phải tự tắt để thay được tệp
         bubble = subprocess.Popen([installed / 'VGD_AI_Chat.exe'])
         time.sleep(8)
+        # Người dùng tự chép biểu tượng vào Startup từ bản trước: cài đè thì nó thành kiểu thu gọn sẵn
+        if again:
+            subprocess.run(['powershell', '-NoProfile', '-Command', links[1] + 'Copy-Item -LiteralPath $from -Destination $to'])
         code, said = install('/im')
+        found = subprocess.run(['powershell', '-NoProfile', '-Command', links[0]], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
+        check('chỉ ai đã để trong Startup mới có biểu tượng ở đó', found.lower() == (f'{installed / "VGD_AI_Chat.exe"}|cung_windows'.lower() if again else '|'), found)
         check(f'CAI_DAT.BAT cài đè lần {again + 1}', code == 0 and (installed / 'VGD_AI_Chat.exe').exists(), code)
         check('bong bóng đang chạy thì tự tắt trước khi cài', bubble.poll() == 0)
         icon = subprocess.run(['powershell', '-NoProfile', '-Command', "$f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'VGD AI Chat.lnk'; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($f); if (Test-Path -LiteralPath $f) { $l.TargetPath + '|' + $l.Arguments }"], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
@@ -184,6 +191,7 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
         time.sleep(3)
         return started
 
+    run('mở cùng Windows', here / 'test_mo_cung_windows.py', installed, seconds=400)
     run('phần nối Office với COM thật của Windows', here / 'test_office_windows.py', installed, seconds=300)
     # Điện thoại: WinHTTP, khoá dữ liệu của Windows thật; Telegram giả, trừ một lần hỏi máy chủ thật bằng mã bịa
     sys.path.insert(0, str(here))

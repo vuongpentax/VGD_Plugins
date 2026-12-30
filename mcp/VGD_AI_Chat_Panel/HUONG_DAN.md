@@ -25,6 +25,7 @@ Chỉ có một bong bóng, mở từ đâu cũng ra đúng nó.
 2. SketchUp: nút VGD AI Chat. Bấm lần nữa là ẩn, mục 3 và 4 cũng vậy.
 3. 3ds Max (2022 trở lên): menu VGD, VGD AI Chat.
 4. AutoCAD (2022 trở lên, LT từ 2024): gõ VGDCHAT. Lần đầu AutoCAD hỏi về tệp vgd_mcp.lsp thì chọn Always Load.
+5. Tự mở cùng Windows: nút ba gạch, gạt Mở cùng Windows. Đăng nhập Windows xong là có nút tròn, thu gọn sẵn. Không thấy tự mở thì xem Task Manager, Startup apps có đang tắt VGD AI Chat không.
 
 DÙNG
 
@@ -93,7 +94,7 @@ GridCraft còn là bản đầu, file Excel quan trọng thì bảo bot lưu ra 
 NHẮN TỪ ĐIỆN THOẠI QUA TELEGRAM
 
 Nhắn cho bot Telegram của riêng anh/chị, bot làm trên máy tính rồi trả lời về điện thoại. Tắt sẵn, nối một lần chừng 5 phút.
-Cần: điện thoại có Telegram. Máy tính phải mở, không ngủ (Windows: Settings, System, Power, chỗ Sleep chọn Never), và bong bóng đang chạy.
+Cần: điện thoại có Telegram. Máy tính phải mở, không ngủ (Windows: Settings, System, Power, chỗ Sleep chọn Never), và bong bóng đang chạy. Gạt Mở cùng Windows thì máy khởi động lại, đăng nhập xong là nhắn được.
 
 Nối:
 1. Bong bóng: nút ba gạch, Điện thoại (Telegram).
@@ -150,4 +151,4 @@ Năm cấp độ như trước; xoá, ghi đè, lưu thì hỏi, trừ khi anh/c
 QUAY LẠI BẢN CŨ
 
 1. Giải nén gói cũ (từ beta.28), đóng ba phần mềm rồi bấm đúp CAI_DAT.BAT trong đó. Nó cài đè lại đúng bản cũ cho cả ba. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên.
-2. Bỏ luôn bong bóng: đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat và biểu tượng ngoài màn hình. Khi đó nút trong SketchUp chỉ nhắc cài lại.
+2. Bỏ luôn bong bóng: gạt tắt Mở cùng Windows nếu đang bật, đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat và biểu tượng ngoài màn hình. Khi đó nút trong SketchUp chỉ nhắc cài lại.

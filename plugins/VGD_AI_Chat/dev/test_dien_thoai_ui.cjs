@@ -20,6 +20,9 @@ const check = (name, ok, detail) => {
   page.on('pageerror', e => problems.push(e.stack));
   await page.addInitScript(() => {
     window.calls = [];
+    // Cửa sổ riêng của bong bóng (Khung.cs)
+    window.told = []; window.hear = [];
+    window.chrome = { webview: { postMessage: said => window.told.push(said), addEventListener: (_, run) => window.hear.push(run) } };
     window.sketchup = new Proxy({}, { get: (_, name) => (...args) => { window.calls.push([name, ...args]); } });
   });
   await page.goto(pathToFileURL(PAGE).href);
@@ -45,6 +48,23 @@ const check = (name, ok, detail) => {
   await phone();
   check('chưa nối thì trên đầu khung không có nút điện thoại', !(await page.isVisible('#phone-top')));
   await page.click('#drawer-open');
+  // Nút gạt Mở cùng Windows: theo đúng tình trạng cửa sổ báo, bấm thì nhờ cửa sổ làm
+  const windowSays = on => page.evaluate(bat => window.hear.forEach(run => run({ data: { loai: 'cung_windows', bat } })), on);
+  const boot = page.locator('.item [data-boot]');
+  check('mở ngăn thì hỏi lại tình trạng mở cùng Windows', (await page.evaluate(() => window.told.filter(said => said === 'cung_windows').length)) >= 2 && !(await boot.isChecked()));
+  await page.waitForTimeout(300);
+  if (process.env.VGD_SHOTS) {
+    await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'mo_cung_windows.png') });
+    if (process.env.GITHUB_ACTIONS) console.log('ANH mo_cung_windows ' + (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64'));
+  }
+  await boot.click();
+  check('gạt bật', (await page.evaluate(() => window.told[window.told.length - 1])) === 'cung_windows 1');
+  await windowSays(false);
+  check('Windows không cho thì nút gạt về lại chỗ cũ', !(await boot.isChecked()));
+  await windowSays(true);
+  check('hai nút gạt cùng một tình trạng', await page.evaluate(() => [...document.querySelectorAll('[data-boot]')].length === 2 && [...document.querySelectorAll('[data-boot]')].every(box => box.checked)));
+  await boot.click();
+  check('gạt tắt', (await page.evaluate(() => window.told[window.told.length - 1])) === 'cung_windows 0');
   await page.waitForTimeout(300);
   await page.click('#phone-item');
   await page.waitForTimeout(300);

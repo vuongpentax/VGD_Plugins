@@ -245,6 +245,7 @@
   <button class="item" id="phone-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg>Điện thoại (Telegram)</button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
+  <label class="item" data-boot-box hidden title="Đăng nhập Windows là bong bóng tự mở, thu gọn sẵn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4M10.5 8l3.5 2.5-3.5 2.5z"/></svg><span>Mở cùng Windows</span><input type="checkbox" class="vgd-switch-input" data-boot></label>
   <button class="item" id="drawer-quit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.5 6.8a7 7 0 1 0 9 0"/></svg>Tắt bong bóng</button>
   <div class="drawer-title" id="old-title">Đoạn chat cũ</div>
   <div id="old-list"></div>
@@ -388,6 +389,7 @@
     <div id="phone-linked" hidden>
       <label><input type="checkbox" class="vgd-switch-input" id="phone-on"><span>Nghe tin từ điện thoại</span></label>
       <p id="phone-now" role="status"></p>
+      <label data-boot-box hidden><input type="checkbox" class="vgd-switch-input" data-boot><span>Mở bong bóng cùng Windows, để máy khởi động lại vẫn nhắn được</span></label>
       <div class="row"><button id="phone-unpair">Ngắt điện thoại</button></div>
     </div>
     <p>Tin nhắn và ảnh đi qua máy chủ Telegram. Ai vào được tài khoản Telegram đó thì sai việc được máy này, nên bật mật khẩu hai lớp và khoá app Telegram. Xoá, lưu đè vẫn phải bấm cho phép.</p>
@@ -833,6 +835,7 @@ function openDrawer(open) {
   clearTimeout(drawerTimer);
   $('drawer-open').setAttribute('aria-expanded', open);
   if (open) {
+    tellWindow('cung_windows');
     $('drawer-in').hidden = false;
     requestAnimationFrame(() => requestAnimationFrame(() => { if ($('drawer-open').getAttribute('aria-expanded') === 'true') $('drawer').classList.add('open'); }));
   } else {
@@ -1068,12 +1071,17 @@ if (shell) shell.addEventListener('message', e => {
   // Mở từ ngoài màn hình thì bung luôn khung chat
   else if (e.data === 'bung') { if (tray.folded) sketchup.fold(false, devicePixelRatio); }
   else if (e.data.loai === 'phan_mem') { machine = e.data.list; if (programs) showPrograms(programs); }
+  else if (e.data.loai === 'cung_windows') document.querySelectorAll('[data-boot]').forEach(box => { box.checked = e.data.bat; });
   else if (e.data.loai === 'loi') addMessage('note', e.data.chu);
   else if (e.data.loai === 'anh_chup') { addFiles([new File([Uint8Array.from(atob(e.data.anh), c => c.charCodeAt(0))], 'vùng chụp.png', { type: 'image/png' })]); $('text').focus(); }
 });
 // Chụp vùng (ChupVung.cs): ảnh vào ô nhắn như ảnh dán, bấm vào ảnh thì ghi chú lên được
 $('snip').hidden = !shell;
 $('snip').onclick = () => tellWindow('chup');
+// Mở cùng Windows (Khung.cs): cửa sổ làm rồi báo lại, nút gạt theo đúng tình trạng thật
+document.querySelectorAll('[data-boot-box]').forEach(box => { box.hidden = !shell; });
+document.querySelectorAll('[data-boot]').forEach(box => { box.onchange = () => tellWindow('cung_windows ' + Number(box.checked)); });
+tellWindow('cung_windows');
 
 // Bản sao mang cùng id để ăn cùng kiểu dáng; nó đứng sau nên $('bubble') vẫn là nút thật
 // Bong bóng qua góc khác của cửa sổ thì để bản cũ đứng lại tới khi cửa sổ dời xong, cho khỏi nháy.

@@ -2,6 +2,11 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Mở cùng Windows (beta.43):
+
+- Nút gạt Mở cùng Windows trong ngăn bên trái, và trong mục Điện thoại khi đã nối. Tắt sẵn. Bật thì đăng nhập Windows xong bong bóng tự mở, thu gọn sẵn thành nút tròn, không giành con trỏ.
+- Ai đã tự chép biểu tượng VGD AI Chat vào thư mục Startup thì cài bản này xong nó cũng mở thu gọn sẵn, và nút gạt đang ở chỗ bật.
+
 Nhắn từ điện thoại qua Telegram (beta.42):
 
 - Mục mới Điện thoại (Telegram) trong ngăn bên trái. Tắt sẵn. Người dùng tự tạo một bot bằng BotFather, dán mã bot một lần, quét mã QR bằng điện thoại, rồi bấm xác nhận ở máy tính.

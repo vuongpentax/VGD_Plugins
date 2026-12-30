@@ -1,6 +1,6 @@
 # encoding: UTF-8
 # Phần chat của bong bóng chung cho SketchUp, 3ds Max, AutoCAD. Dùng đúng mã khung chat của plugin SketchUp (thư mục chat/), chạy bằng Ruby đi kèm.
-#   rubyw khung.rb <số cửa sổ>      do cửa sổ (window/Khung.cs) mở; 0 hoặc bỏ trống là không có cửa sổ, chỉ khi test
+#   rubyw khung.rb <số cửa sổ> [gon]      do cửa sổ (window/Khung.cs) mở; 0 hoặc bỏ trống là không có cửa sổ, chỉ khi test. gon: thu gọn sẵn
 # Nói với cửa sổ qua stdin, stdout, mỗi dòng một việc:
 #   TRANG "<địa chỉ>"  trang đã sẵn sàng.   HIEN  đang chờ người dùng, phải thấy được khung.   LEN  đưa khung lên trước để gõ chữ.
 #   TAT  người dùng bấm tắt hẳn bong bóng: cửa sổ đóng, rồi bên này thoát theo.
@@ -23,7 +23,8 @@ module VGD
     class Host
       LAST_CALL = 10
 
-      def initialize(window)
+      def initialize(window, folded)
+        @folded = folded
         $stdin.set_encoding('UTF-8')
         $stdout.sync = true
         WinWindow.sharp! if WINDOWS
@@ -52,6 +53,7 @@ module VGD
         end
         @rooms.phone = @phone = Phone.new(@rooms)
         @rooms.show
+        @dock&.fold(true) if @folded
         say("TRANG #{JSON.generate(@page.address)}")
         until @over
           @page.wait([UI.next_timer, 0.05].min)
@@ -96,7 +98,7 @@ module VGD
 end
 
 begin
-  VGD::AiChat::Host.new(ARGV.first.to_i).run
+  VGD::AiChat::Host.new(ARGV.first.to_i, ARGV[1] == 'gon').run
 rescue StandardError, LoadError => e
   UI::Windows.message("Bong bóng chat không mở được.\n#{e.message}", 0) if WINDOWS
   raise

@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.42. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.43. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -22,6 +22,7 @@ Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.42. Xem "Trạng thái kiểm th�
 - Nút App bên cạnh ba ô, phần Word, Excel, PowerPoint: bật phần mềm nào thì bot đọc, sửa thẳng trong file đang mở ở đó. Chỉ hiện khi máy có Office bản cài, tắt sẵn. Bản trước khi sửa được cất lại, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ.
 - Cũng nút App, phần app Craft: cho bot làm việc bằng mười app Craft của ArtCraft (GridCraft, PdfCraft, CADCraft, DeckCraft, FilmCraft, LightCraft, PhotoCraft, SoundCraft, VectorCraft, WordCraft), chỉ hiện khi máy đã cài. Tắt sẵn, bật từng app, chọn một thư mục; bot chỉ dùng file trong thư mục đó, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ, và chép bản cũ lại. Không kèm app trong gói.
 - Phần mềm cần làm chưa mở thì nhờ bot mở được, hoặc bấm ô của nó. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
+- Mở cùng Windows (nút ba gạch, cũng có trong mục Điện thoại khi đã nối): tắt sẵn. Bật thì đăng nhập Windows xong bong bóng tự mở, thu gọn sẵn, không giành con trỏ; khung để tự do thì nằm dưới thanh tác vụ. Đó là một biểu tượng trong thư mục Startup của người dùng; Windows có thể tắt nó ở Task Manager, Startup apps, khi đó bật lại ở đó.
 - SketchUp đang mở thì trên đầu khung có thêm nút Comment: ghim lời dặn vào đúng món trên model. Bấm chọn chỗ trong SketchUp, gõ và quản lý trong bong bóng.
 - Đoạn chat theo từng file: mở file nào thì các đoạn từng làm với file đó lên đầu danh sách, và bong bóng mời mở đoạn đó. Đoạn chat của khung riêng trong SketchUp ở các bản trước (kể cả đoạn đã cất) nằm chung trong danh sách này.
 - Mục Claude bên ngoài: bật, tắt và trả lời câu hỏi cho Claude Code, app Claude đang làm trong SketchUp.
