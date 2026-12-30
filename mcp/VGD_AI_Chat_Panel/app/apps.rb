@@ -177,7 +177,7 @@ module VGD
       def initialize
         @craft = [Craft::Grid.new, Craft::Pdf.new] + Craft::KITS.map(&:new)
         # Word, Excel, PowerPoint (office.rb): cũng tắt sẵn, bật từng phần mềm
-        @office = [Office::Excel.new, Office::Word.new, Office::PowerPoint.new]
+        @office = [OfficeApps::Excel.new, OfficeApps::Word.new, OfficeApps::PowerPoint.new]
         super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft + @office)
         @asked_at = Time.at(0)
       end
@@ -239,8 +239,8 @@ module VGD
         # Tám app đi chung một bộ công cụ, chọn bằng tham số app
         kits = @ready.grep(Craft::Kit)
         @offered += Craft::Kit.shared(kits) if kits.any?
-        office = @ready.grep(Office::App)
-        @offered += office.flat_map(&:offered) + Office.shared(office) if office.any?
+        office = @ready.grep(OfficeApps::App)
+        @offered += office.flat_map(&:offered) + OfficeApps.shared(office) if office.any?
         @offered
       end
 

@@ -81,9 +81,10 @@ module VGD
 
       # turn: số của lượt chat. room: nơi cất bản trước khi sửa
       def call(name, args, turn, room)
-        @turn, @room, @copied = turn, room, nil
+        @turn, @room, @copied, @bare = turn, room, nil, false
         @app = connect(name == 'office_open')
         result = run(name, args)
+        result['ban_cu'] = 'chưa cất được bản cũ, vì file chưa lưu lần nào hoặc nằm trên OneDrive. Muốn lùi thì người dùng bấm Ctrl+Z' if @bare
         { 'result' => result, 'sao' => @copied }
       ensure
         @app = nil
@@ -152,7 +153,9 @@ module VGD
         target = "#{start}#{kind}"
         number = 1
         target = "#{start}_#{number += 1}#{kind}" while File.exist?(target)
-        @copied = target if copy(doc, target)
+        if copy(doc, target) then @copied = target
+        else @bare = true
+        end
         @kept[key] = @turn
       rescue WIN32OLERuntimeError, SystemCallError => e
         raise No, "Chưa sửa gì, vì không cất được bản đang có: #{e.message.lines.first.to_s.strip}"

@@ -10,17 +10,17 @@ ENV['LOCALAPPDATA'] = File.join(HOME_DIR, 'du_lieu')
 ENV['USERPROFILE'] = File.join(HOME_DIR, 'nha')
 FAKE = File.join(__dir__, 'office_gia.rb')
 require File.expand_path('../../../plugins/VGD_AI_Chat/dev/fake_sketchup.rb', __dir__)
-unless RUBY_PLATFORM.match?(/mingw|mswin/)
-  require File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_process.rb', __dir__)
-  require File.join(__dir__, 'win_process_linux.rb')
-end
+# SketchUp giả thay chỗ mở chương trình con, ở đây cần chỗ thật
+VGD::AiChat.send(:remove_const, :WinProcess)
+load File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_process.rb', __dir__)
+load File.join(__dir__, 'win_process_linux.rb') unless RUBY_PLATFORM.match?(/mingw|mswin/)
 %w[craft craft_kits office apps parts panel_tools].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
 require FAKE
 require File.expand_path('../app/office/noi.rb', __dir__)
 
 C = VGD::AiChat
 L = VGD::OfficeLink
-O = C::Office
+O = C::OfficeApps
 R = C::Risk
 L::Com.send(:remove_const, :WAIT)
 L::Com::WAIT = 0
@@ -155,8 +155,9 @@ check 'Word: file đang khoá thì không sửa', refused { ask('word_edit', 'ca
 office(L::Word, 'Word.Application')
 ask('office_open')
 app = Gia.app('Word.Application')
-ask('word_edit', 'cac_viec' => [{ 'viec' => 'chen', 'chu' => 'Báo giá', 'kieu' => 'tieu_de' }, { 'viec' => 'chen', 'chu' => 'Kính gửi' }])
-check 'Word: file mới thì dùng luôn đoạn trống đầu tiên', app.docs[0].text == "Báo giá\rKính gửi\r", app.docs[0].text
+doc = app.docs[0]
+ask('word_edit', { 'cac_viec' => [{ 'viec' => 'chen', 'chu' => 'Báo giá', 'kieu' => 'tieu_de' }, { 'viec' => 'chen', 'chu' => 'Kính gửi' }] }).tap { |result| check 'Word: file chưa lưu lần nào thì nói chưa cất được bản cũ', result['ban_cu'].to_s.include?('Ctrl+Z'), result }
+check 'Word: file mới thì dùng luôn đoạn trống đầu tiên', doc.text == "Báo giá\rKính gửi\r", doc.text
 
 # ---- PowerPoint
 FileUtils.rm_rf(Dir.glob("#{ROOM}/*"))

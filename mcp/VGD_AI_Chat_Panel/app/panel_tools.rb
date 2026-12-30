@@ -40,7 +40,7 @@ module VGD
         link, tool = @links.find(name, args) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
         return claimed(link.id, link.label, done) { |reply| in_craft(link, name, args, &reply) } if link.is_a?(Craft::App)
-        return claimed(link.id, link.label, done) { |reply| in_office(link, name, args, &reply) } if link.is_a?(Office::App)
+        return claimed(link.id, link.label, done) { |reply| in_office(link, name, args, &reply) } if link.is_a?(OfficeApps::App)
 
         window = link.target
         return done.call(text(@links.unclear(link), true)) unless window
@@ -203,7 +203,7 @@ module VGD
             office_allowed(link, job, open, &reply)
           end
         end
-      rescue Office::No => e
+      rescue OfficeApps::No => e
         done.call(text("Chưa làm gì. #{e.message}", true))
       end
 
@@ -248,7 +248,7 @@ module VGD
         fresh = files.reject { |file| File.exist?(file) }
         kept = (files - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file, 'Office')] }
         fresh.each { |file| FileUtils.mkdir_p(File.dirname(file)) }
-        meta = job.edit ? { 'luot' => (@turn_info ? @turn_info.call['so'] : nil).to_s, 'kho' => Office.room } : {}
+        meta = job.edit ? { 'luot' => (@turn_info ? @turn_info.call['so'] : nil).to_s, 'kho' => OfficeApps.room } : {}
         @on_craft&.call(link.id)
         @links.call(link, { 'name' => job.name }, job.args, meta) do |result|
           @on_craft&.call(nil)

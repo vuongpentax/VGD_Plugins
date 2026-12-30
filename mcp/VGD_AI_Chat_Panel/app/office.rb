@@ -5,8 +5,9 @@ require 'rbconfig'
 module VGD
   module AiChat
     # Word, Excel, PowerPoint đang mở trên máy: bot sửa thẳng trong cửa sổ, qua chương trình con office/noi.rb. Tắt sẵn, bật từng phần mềm.
+    # Tên OfficeApps vì khung chat đã có Office, phần đọc chữ trong tệp Office đính kèm (chat/office.rb).
     # Ở đây khai công cụ cho bot và xét đường dẫn. Quyền thì panel_tools.rb hỏi qua gate.rb. Bản trước khi sửa cất ở sao_luu/Office.
-    module Office
+    module OfficeApps
       class No < StandardError; end
 
       # edit: có sửa. writes: file sẽ ghi. own: lưu vào chính file đang mở. reads: file đọc từ đĩa
@@ -94,7 +95,7 @@ module VGD
         end
 
         def tools
-          @tools ||= self.class::TOOLS + Office.shared([self])
+          @tools ||= self.class::TOOLS + OfficeApps.shared([self])
         end
 
         def offered
@@ -125,7 +126,7 @@ module VGD
         def titles
           return [] unless WINDOWS
 
-          Office.titles(self.class::WINDOW).map { |title| title.sub(/\s+[-–—]\s+(?:Microsoft )?#{label}\b.*\z/, '').strip }.reject { |title| title.empty? || title == label }.uniq
+          OfficeApps.titles(self.class::WINDOW).map { |title| title.sub(/\s+[-–—]\s+(?:Microsoft )?#{label}\b.*\z/, '').strip }.reject { |title| title.empty? || title == label }.uniq
         rescue StandardError
           []
         end
@@ -151,14 +152,14 @@ module VGD
           when 'office_open'
             return Job.new(name: name, args: {}, edit: true) if args['duong_dan'].to_s.strip.empty?
 
-            full = Office.path(args['duong_dan'], folder, self.class::OPENS)
+            full = OfficeApps.path(args['duong_dan'], folder, self.class::OPENS)
             raise No, "Không thấy file #{full}." unless File.file?(full)
 
             Job.new(name: name, args: { 'duong_dan' => full }, reads: [full])
           when 'office_save'
             return Job.new(name: name, args: args.slice('tep'), edit: true, own: true) if args['duong_dan'].to_s.strip.empty?
 
-            full = Office.path(args['duong_dan'], folder, self.class::SAVES)
+            full = OfficeApps.path(args['duong_dan'], folder, self.class::SAVES)
             raise No, "#{full} là thư mục, cần tên file." if File.directory?(full)
 
             Job.new(name: name, args: args.slice('tep').merge('duong_dan' => full), edit: true, writes: [full])
@@ -175,7 +176,7 @@ module VGD
         def with_picture(one, folder, job)
           return one unless one.is_a?(Hash) && one.key?('duong_dan')
 
-          full = Office.path(one['duong_dan'], folder, PICTURES)
+          full = OfficeApps.path(one['duong_dan'], folder, PICTURES)
           raise No, "Không thấy ảnh #{full}." unless File.file?(full)
 
           job.reads |= [full]
@@ -209,16 +210,16 @@ module VGD
         SHEET = Craft.text('Tên sheet, bỏ trống là sheet đang xem')
         JOBS = %w[them_sheet doi_ten_sheet xoa_sheet chep_sheet chen_hang xoa_hang chen_cot xoa_cot xoa_noi_dung chep_vung gop_o bo_gop_o rong_cot cao_hang tu_gian bang loc bo_loc sap_xep co_dinh bieu_do].freeze
         TOOLS = [
-          Office.tool('excel_info', 'Xem file Excel đang mở: các sheet, vùng có dữ liệu, ô đang chọn, table, biểu đồ, đã lưu chưa.', [], tep: FILE),
-          Office.tool('excel_read', 'Đọc ô, hoặc tìm chữ (tim) trong cả file. Bỏ trống vung là cả vùng có dữ liệu của sheet.', [],
+          OfficeApps.tool('excel_info', 'Xem file Excel đang mở: các sheet, vùng có dữ liệu, ô đang chọn, table, biểu đồ, đã lưu chưa.', [], tep: FILE),
+          OfficeApps.tool('excel_read', 'Đọc ô, hoặc tìm chữ (tim) trong cả file. Bỏ trống vung là cả vùng có dữ liệu của sheet.', [],
                       vung: Craft.text('A1:D20 hoặc Sheet2!A1:D20'), sheet: SHEET, cong_thuc: Craft.yes('Trả công thức thay cho kết quả'), tim: Craft.text, tep: FILE),
-          Office.tool('excel_write', 'Ghi nhiều ô một lần, theo hàng. Số viết 1234.5, ngày viết 2026-12-30, công thức bắt đầu bằng =, tên hàm tiếng Anh, ngăn bằng dấu phẩy. Chuỗi trống là xoá ô. Còn lại ghi đúng nguyên chữ.', %w[vung hang],
+          OfficeApps.tool('excel_write', 'Ghi nhiều ô một lần, theo hàng. Số viết 1234.5, ngày viết 2026-12-30, công thức bắt đầu bằng =, tên hàm tiếng Anh, ngăn bằng dấu phẩy. Chuỗi trống là xoá ô. Còn lại ghi đúng nguyên chữ.', %w[vung hang],
                       vung: Craft.text('Ô trên cùng bên trái'), hang: Craft.list(CELLS, 'Các hàng, mỗi hàng là các ô'), chu: Craft.yes('Giữ mọi ô là chữ, kể cả số'), sheet: SHEET, tep: FILE),
-          Office.tool('excel_format', 'Định dạng một vùng.', ['vung'],
+          OfficeApps.tool('excel_format', 'Định dạng một vùng.', ['vung'],
                       vung: Craft.text, sheet: SHEET, dam: Craft.yes('Chữ đậm'), nghieng: Craft.yes('Chữ nghiêng'), co_chu: Craft.number('Cỡ chữ'), mau_chu: Craft.text(COLORS), mau_nen: Craft.text("#{COLORS} hoặc none"),
                       dang_so: Craft.text('Mã như #,##0 hoặc dd/mm/yyyy'), canh: { 'type' => 'string', 'enum' => %w[left center right] }, xuong_dong: Craft.yes('Tự xuống dòng trong ô'),
                       vien: { 'type' => 'string', 'enum' => %w[all outside none bottom top left right] }, tep: FILE),
-          Office.tool('excel_edit', 'Làm các việc khác theo thứ tự, dừng ở việc lỗi đầu tiên. Hàng, cột: vung kiểu 5:7 hoặc C:D. sap_xep: vung gồm hàng tiêu đề, gia_tri "C giảm, A tăng". bieu_do: gia_tri là cot, cot_chong, thanh, duong, tron, vanh, vung, diem; ten là tiêu đề; o là chỗ đặt. ' \
+          OfficeApps.tool('excel_edit', 'Làm các việc khác theo thứ tự, dừng ở việc lỗi đầu tiên. Hàng, cột: vung kiểu 5:7 hoặc C:D. sap_xep: vung gồm hàng tiêu đề, gia_tri "C giảm, A tăng". bieu_do: gia_tri là cot, cot_chong, thanh, duong, tron, vanh, vung, diem; ten là tiêu đề; o là chỗ đặt. ' \
                                     'co_dinh: giữ yên phần trên và bên trái ô vung. bang: thành table tên ten. doi_ten_sheet: ten đổi thành gia_tri. chep_vung: gia_tri là ô đích.', ['cac_viec'],
                       cac_viec: Craft.list({ 'type' => 'object', 'properties' => { 'viec' => { 'type' => 'string', 'enum' => JOBS }, 'vung' => Craft.text, 'ten' => Craft.text, 'gia_tri' => Craft.text, 'so' => { 'type' => 'number', 'description' => 'Độ rộng cột, cao hàng' }, 'o' => Craft.text },
                                              'required' => ['viec'] }, 'Gộp nhiều việc một lần'), sheet: SHEET, tep: FILE)
@@ -237,9 +238,9 @@ module VGD
         LOOKS = %w[word_info word_read].freeze
         STYLES = 'thuong, tieu_de, muc_1 tới muc_4, dau_dong, danh_so, hoặc tên kiểu trong file'.freeze
         TOOLS = [
-          Office.tool('word_info', 'Xem file Word đang mở: số đoạn, trang, bảng, đề mục, chỗ đang chọn, đã lưu chưa.', [], tep: FILE),
-          Office.tool('word_read', 'Đọc theo đoạn, mỗi đoạn có số để sửa; hoặc tìm chữ (tim).', [], tu: Craft.number('Từ đoạn, mặc định 1'), den: Craft.number('Tới đoạn'), tim: Craft.text, tep: FILE),
-          Office.tool('word_edit', 'Sửa file Word, theo thứ tự, dừng ở việc lỗi đầu tiên. Số đoạn tính theo lần đọc trước, việc trước chèn thêm cũng không lệch. chen: mỗi dòng của chu thành một đoạn, sau đoạn so (truoc: true là trước), bỏ trống so là cuối file. ' \
+          OfficeApps.tool('word_info', 'Xem file Word đang mở: số đoạn, trang, bảng, đề mục, chỗ đang chọn, đã lưu chưa.', [], tep: FILE),
+          OfficeApps.tool('word_read', 'Đọc theo đoạn, mỗi đoạn có số để sửa; hoặc tìm chữ (tim).', [], tu: Craft.number('Từ đoạn, mặc định 1'), den: Craft.number('Tới đoạn'), tim: Craft.text, tep: FILE),
+          OfficeApps.tool('word_edit', 'Sửa file Word, theo thứ tự, dừng ở việc lỗi đầu tiên. Số đoạn tính theo lần đọc trước, việc trước chèn thêm cũng không lệch. chen: mỗi dòng của chu thành một đoạn, sau đoạn so (truoc: true là trước), bỏ trống so là cuối file. ' \
                                    'thay_doan: thay chữ của một đoạn, giữ định dạng. thay_chu: tim thành chu trong cả file. bang: hang là nội dung, hàng đầu là tiêu đề. sua_o: bang, hang_so, cot. anh: duong_dan, rong mm.', ['cac_viec'],
                       cac_viec: Craft.list({ 'type' => 'object', 'properties' => { 'viec' => { 'type' => 'string', 'enum' => %w[chen thay_doan xoa_doan thay_chu dinh_dang bang sua_o anh ngat_trang comment] },
                                                                                    'so' => Craft.number('Số đoạn'), 'den' => Craft.number('Tới đoạn, cho xoa_doan, dinh_dang'), 'truoc' => { 'type' => 'boolean' }, 'chu' => Craft.text, 'tim' => Craft.text, 'kieu' => Craft.text(STYLES),
@@ -261,10 +262,10 @@ module VGD
         LOOKS = %w[ppt_info ppt_read ppt_view].freeze
         SLIDE = Craft.number('Số slide')
         TOOLS = [
-          Office.tool('ppt_info', 'Xem file PowerPoint đang mở: khổ slide, tiêu đề từng slide, các bố cục, đã lưu chưa.', [], tep: FILE),
-          Office.tool('ppt_read', 'Đọc một slide: từng hình có số, vị trí và cỡ (mm), chữ, bảng, ghi chú.', ['slide'], slide: SLIDE, tep: FILE),
-          Office.tool('ppt_view', 'Xem ảnh một slide. Sửa xong thì xem lại trước khi báo xong.', ['slide'], slide: SLIDE, tep: FILE),
-          Office.tool('ppt_edit', 'Sửa file PowerPoint, theo thứ tự, dừng ở việc lỗi đầu tiên. Vị trí, cỡ tính bằng mm. Số slide, số hình tính theo lần đọc trước. them_slide: sau slide này (bỏ trống là cuối), tieu_de, chu là nội dung, bo_cuc. chu: thay chữ của hinh. o_chu: thêm khung chữ. ' \
+          OfficeApps.tool('ppt_info', 'Xem file PowerPoint đang mở: khổ slide, tiêu đề từng slide, các bố cục, đã lưu chưa.', [], tep: FILE),
+          OfficeApps.tool('ppt_read', 'Đọc một slide: từng hình có số, vị trí và cỡ (mm), chữ, bảng, ghi chú.', ['slide'], slide: SLIDE, tep: FILE),
+          OfficeApps.tool('ppt_view', 'Xem ảnh một slide. Sửa xong thì xem lại trước khi báo xong.', ['slide'], slide: SLIDE, tep: FILE),
+          OfficeApps.tool('ppt_edit', 'Sửa file PowerPoint, theo thứ tự, dừng ở việc lỗi đầu tiên. Vị trí, cỡ tính bằng mm. Số slide, số hình tính theo lần đọc trước. them_slide: sau slide này (bỏ trống là cuối), tieu_de, chu là nội dung, bo_cuc. chu: thay chữ của hinh. o_chu: thêm khung chữ. ' \
                                   'doi_cho: dời tới số toi. bang: hang. sua_o: hang_so, cot của bảng hinh. ghi_chu: lời nhắc của slide.', ['cac_viec'],
                       cac_viec: Craft.list({ 'type' => 'object', 'properties' => { 'viec' => { 'type' => 'string', 'enum' => %w[them_slide xoa_slide chep_slide doi_cho chu o_chu anh bang sua_o vi_tri dinh_dang xoa_hinh ghi_chu] },
                                                                                    'slide' => Craft.number, 'hinh' => Craft.number('Số của hình'), 'toi' => Craft.number, 'tieu_de' => Craft.text, 'chu' => Craft.text, 'bo_cuc' => Craft.text,
