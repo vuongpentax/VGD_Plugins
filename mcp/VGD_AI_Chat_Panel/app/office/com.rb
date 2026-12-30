@@ -13,7 +13,7 @@ module VGD
 
     # Bọc một đối tượng COM. Office đang bận (ô đang gõ dở, hộp thoại đang mở, đang tính) thì từ chối cả lần gọi, chưa làm gì, nên gọi lại được
     class Com
-      BUSY = /0x(?:80010001|8001010a|800ac472)/i.freeze
+      BUSY = /(?:0x|OLE error code:)(?:80010001|8001010a|800ac472)/i.freeze
       TRIES = 8
       WAIT = 0.25
 

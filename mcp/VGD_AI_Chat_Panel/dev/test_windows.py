@@ -184,6 +184,7 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
         time.sleep(3)
         return started
 
+    run('phần nối Office với COM thật của Windows', here / 'test_office_windows.py', installed, seconds=300)
     install_craft(place)
     os.environ['VGD_TEST_CRAFT'] = 'co'
     window = acad()
