@@ -231,6 +231,7 @@ class Picture(unittest.TestCase):
                 raise RuntimeError('không nhận gamma')
             save(shot, **({'gamma': gamma} if gamma else {}))
         RT.save = picky
+        self.addCleanup(delattr, RT, 'save')
         self.look('từ chối một cách', 3)
 
     def test_other_windows_on_top(self):
