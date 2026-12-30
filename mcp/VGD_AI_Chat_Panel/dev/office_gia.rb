@@ -177,6 +177,7 @@ module Gia
     def Text; sheet.cells[[r, c]].to_h[:value].to_s; end
 
     def Value2=(values)
+      raise 'đang lọc thì chỉ ghi từng ô' if sheet.FilterMode && h * w > 1
       raise 'mảng phải đủ hàng đủ cột' if (h > 1 || w > 1) && !(values.is_a?(Array) && values.size == h && values.all? { |row| row.size == w })
 
       each_cell { |at, i, j| sheet.put(at, values.is_a?(Array) ? values[i][j] : values) }
@@ -261,7 +262,7 @@ module Gia
   class Sheet < WIN32OLE
     attr_reader :cells, :formats, :merged, :log, :book
 
-    has Name: '', Visible: -1, ProtectContents: false, Type: -4167, AutoFilterMode: false, Sort: -> { Sorter.new }
+    has Name: '', Visible: -1, ProtectContents: false, Type: -4167, AutoFilterMode: false, FilterMode: false, Sort: -> { Sorter.new }
 
     def initialize(book, name)
       @book, @cells, @formats, @merged, @log = book, {}, {}, [], []
@@ -273,6 +274,7 @@ module Gia
     def ChartObjects; @charts; end
     def Cells; Range.new(self, 1, 1, 1_048_576, 16_384); end
     def Activate; book.front = self; end
+    def ShowAllData; self.FilterMode = false; end
 
     def UsedRange
       return Range.new(self, 1, 1, 1, 1) if cells.empty?
@@ -387,7 +389,7 @@ module Gia
     def ExportAsFixedFormat(kind, path)
       raise 'sai loại' unless kind.zero?
 
-      File.write(path.tr('\\', '/'), '%PDF giả')
+      File.binwrite(path.tr('\\', '/'), '%PDF giả')
     end
   end
 
@@ -413,7 +415,7 @@ module Gia
     attr_reader :books
     attr_writer :front
 
-    has Visible: false, DisplayAlerts: true, EnableEvents: true, AutomationSecurity: 1, Calculation: -4105, ActiveWindow: -> { Panes.new }
+    has Visible: false, UserControl: false, DisplayAlerts: true, EnableEvents: true, AutomationSecurity: 1, Calculation: -4105, ActiveWindow: -> { Panes.new }
 
     def initialize(paths)
       @books = []
@@ -600,7 +602,7 @@ module Gia
       self.FullName = path
       self.Name = path.split('\\').last
       self.Path = path.split('\\')[0..-2].join('\\')
-      @text = File.read(path.tr('\\', '/'), encoding: 'UTF-8') if File.size?(path.tr('\\', '/'))
+      @text = File.binread(path.tr('\\', '/')).force_encoding('UTF-8') if File.size?(path.tr('\\', '/'))
     end
 
     def look; @look ||= Props.new; end
@@ -638,17 +640,17 @@ module Gia
     def ComputeStatistics(kind); raise unless kind == 2; 1; end
     def GetCrossReferenceItems(kind); raise unless kind == 1; @styles.select { |_, name| name.start_with?('Heading') }.keys.sort.map { |at| @text[at...@text.index("\r", at)] }; end
     def Activate; @app.front = self; end
-    def Save; File.write(self.FullName.tr('\\', '/'), @text); self.Saved = true; end
+    def Save; File.binwrite(self.FullName.tr('\\', '/'), @text); self.Saved = true; end
 
     def SaveAs2(path, kind)
       raise unless kind == 16 && @app.DisplayAlerts.zero?
 
-      File.write(path.tr('\\', '/'), @text)
+      File.binwrite(path.tr('\\', '/'), @text)
       self.FullName, self.Name, self.Path = path, path.split('\\').last, 'x'
       self.Saved = true
     end
 
-    def ExportAsFixedFormat(path, kind); raise unless kind == 17; File.write(path.tr('\\', '/'), '%PDF giả'); end
+    def ExportAsFixedFormat(path, kind); raise unless kind == 17; File.binwrite(path.tr('\\', '/'), '%PDF giả'); end
   end
 
   class Docs < List
@@ -779,9 +781,9 @@ module Gia
     def Slides; SlideList.new(self); end
     def SlideMaster; Bag.new(CustomLayouts: List.new(@layouts)); end
     def Windows; List.new([Bag.new(View: Bag.new(Slide: @slides.first || Bag.new(SlideIndex: 0)))]); end
-    def Save; File.write(self.FullName.tr('\\', '/'), 'pptx'); end
-    def SaveCopyAs(path, kind = 24); File.write(path.tr('\\', '/'), kind == 32 ? '%PDF giả' : 'pptx'); end
-    def SaveAs(path, kind); raise unless kind == 24; File.write(path.tr('\\', '/'), 'pptx'); self.FullName, self.Name, self.Path = path, path.split('\\').last, 'x'; end
+    def Save; File.binwrite(self.FullName.tr('\\', '/'), 'pptx'); end
+    def SaveCopyAs(path, kind = 24); File.binwrite(path.tr('\\', '/'), kind == 32 ? '%PDF giả' : 'pptx'); end
+    def SaveAs(path, kind); raise unless kind == 24; File.binwrite(path.tr('\\', '/'), 'pptx'); self.FullName, self.Name, self.Path = path, path.split('\\').last, 'x'; end
   end
 
   class ShowList < List

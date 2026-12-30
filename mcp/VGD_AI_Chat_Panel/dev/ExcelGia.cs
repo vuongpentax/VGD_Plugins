@@ -62,6 +62,7 @@ namespace Gia
         public int Visible { get { return -1; } }
         public int Type { get { return -4167; } }
         public bool ProtectContents { get { return false; } }
+        public bool FilterMode { get { return false; } }
         public Size ListObjects { get { return new Size(); } }
         public Size ChartObjects { get { return new Size(); } }
         public Range UsedRange { get { return new Range(this, 1, 1, 3, 4); } }
@@ -142,6 +143,7 @@ namespace Gia
         // Bận hai lần đầu, như lúc người dùng đang gõ dở một ô
         public Books Workbooks { get { if (busy-- > 0) throw new COMException("bận", unchecked((int)0x800AC472)); return new Books(this); } }
         public object Visible { get; set; }
+        public bool UserControl { get; set; }
         public bool EnableEvents { get; set; }
         public bool DisplayAlerts { get; set; }
         public int AutomationSecurity { get; set; }

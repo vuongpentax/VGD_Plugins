@@ -15,6 +15,8 @@ module VGD
       GUESSED = /\A[\s\d+\-@.,=('$€£¥₫]|\A(?:true|false)\z|\A(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-\/.,]*\d/i.freeze
       # Hàm trả về cả vùng, phải ghi bằng Formula2 thì Excel mới trải ra
       SPILLS = /\b(?:FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|LET|LAMBDA|MAP|BYROW|BYCOL|XLOOKUP|VSTACK|HSTACK|TOCOL|TOROW|WRAPROWS|WRAPCOLS|TAKE|DROP|CHOOSEROWS|CHOOSECOLS|TEXTSPLIT|TRANSPOSE)\s*\(/i.freeze
+      # Việc làm trên cả vùng, đang lọc thì Excel chỉ làm với hàng đang hiện
+      FULL = %w[chen_hang xoa_hang xoa_noi_dung chep_vung sap_xep].freeze
       # Hàm gọi ra mạng, chương trình khác hoặc mở liên kết; công thức lấy số từ file khác
       BARRED = /\b(?:WEBSERVICE|IMAGE|RTD|CALL|REGISTER(?:\.ID)?|EXEC|EVALUATE|HYPERLINK|DDE\w*|SQL\.REQUEST|COPILOT|PY)\s*\(/i.freeze
       OTHER_FILE = /\[[^\]]*\][^!'"\[\]]*'?!|\A=\s*'?[\w. ]+'?\s*\|/.freeze
@@ -62,6 +64,8 @@ module VGD
       # ---- mở, lưu
 
       def opened(path)
+        # Excel do khung chat mở lên thì vẫn là của người dùng, khung chat buông ra không được tắt theo
+        @app.UserControl = true
         if path.to_s.empty?
           book = @app.Workbooks.Add
         else
@@ -225,7 +229,7 @@ module VGD
           end
         end
         range.NumberFormat = '@' if args['chu'] == true
-        put(range, rows.size == 1 && wide == 1 ? filled[0][0] : filled)
+        put(sheet, range, rows.size == 1 && wide == 1 ? filled[0][0] : filled)
         days.each do |r, c|
           cell = range.Cells.Item(r + 1, c + 1)
           cell.NumberFormat = 'dd/mm/yyyy' if cell.NumberFormat == 'General'
@@ -259,12 +263,22 @@ module VGD
         text =~ GUESSED ? "'#{text}" : text
       end
 
-      def put(range, values)
-        range.Value2 = values
+      def put(sheet, range, values)
         rows = values.is_a?(Array) ? values : [[values]]
-        rows.each_with_index do |row, r|
-          row.each_with_index { |value, c| range.Cells.Item(r + 1, c + 1).Formula2 = value if value.to_s.start_with?('=') && value =~ SPILLS }
+        # Đang lọc mà ghi cả vùng một lần thì Excel chỉ ghi vào hàng đang hiện, nên ghi từng ô
+        if sheet.FilterMode then rows.each_with_index { |row, r| row.each_with_index { |value, c| range.Cells.Item(r + 1, c + 1).Value2 = value } }
+        else range.Value2 = values
         end
+        rows.each_with_index do |row, r|
+          row.each_with_index { |value, c| spill(range.Cells.Item(r + 1, c + 1), value) if value.to_s.start_with?('=') && value =~ SPILLS }
+        end
+      end
+
+      # Excel trước bản 2021 không có Formula2, công thức vẫn nằm đó theo kiểu cũ
+      def spill(cell, formula)
+        cell.Formula2 = formula
+      rescue WIN32OLERuntimeError
+        nil
       end
 
       def checked(sheet, range, rows, columns)
@@ -349,6 +363,8 @@ module VGD
       def on_range(book, one)
         need(one, 'vung')
         sheet, range = place(book, one, true)
+        raise No, 'sheet đang lọc nên có hàng ẩn, làm việc này dễ sai hàng. Người dùng đồng ý bỏ lọc thì làm bo_loc trước.' if FULL.include?(one['viec']) && sheet.FilterMode
+
         case one['viec']
         when 'chen_hang' then range.EntireRow.Insert
         when 'xoa_hang' then range.EntireRow.Delete
@@ -369,6 +385,7 @@ module VGD
           table.Name = one['ten'] unless one['ten'].to_s.empty?
           return "table #{table.Name}"
         when 'loc' then range.AutoFilter unless sheet.AutoFilterMode
+        when 'bo_loc' then sheet.ShowAllData if sheet.FilterMode
         when 'sap_xep' then sort(sheet, range, one['gia_tri'].to_s)
         when 'co_dinh' then hold(sheet, range)
         when 'bieu_do' then return chart(sheet, range, one)

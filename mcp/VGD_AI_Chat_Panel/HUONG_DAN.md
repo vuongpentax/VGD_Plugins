@@ -67,10 +67,21 @@ GHI CHÚ NGAY TRÊN HÌNH
 5. Ảnh dán, trang PDF, ảnh gửi lúc trước cũng ghi được: bấm vào xem, rồi bấm Ghi chú ở dưới.
 Ghi chú không phải là lời cho phép: cần xoá hay lưu đè thì bot vẫn hỏi. AutoCAD đang chạy dở một lệnh thì bấm Esc trước rồi hãy chụp.
 
+WORD, EXCEL, POWERPOINT ĐANG MỞ
+
+Cần Office bản cài trên máy (Office trên web không được). Chưa cài thì không thấy mục này.
+1. Bấm nút App bên cạnh ba ô phần mềm, bật Excel, Word hoặc PowerPoint. Tắt sẵn.
+2. Mở file rồi nhắn, ví dụ "cộng tiền theo phòng, thêm hàng tổng" hoặc "sửa tên bên B trong hợp đồng". Bot sửa thẳng trong cửa sổ đang mở. Mở nhiều file thì nhắn rõ tên file.
+3. Đang gõ dở trong một ô Excel hay đang mở hộp thoại thì Office không nhận lệnh: bấm Enter hoặc đóng hộp thoại trước.
+4. Sửa xong là chưa lưu, tự lưu hoặc nhờ bot lưu. File trên OneDrive đang bật AutoSave thì sửa là lưu liền.
+5. Muốn lùi: Word, PowerPoint bấm Ctrl+Z. Excel có thể không Ctrl+Z được, mở bản cũ đã cất: đoạn chat ghi đường dẫn, bấm vào là mở.
+6. Bật Track Changes trong Word trước khi nhờ thì chỗ nào bot sửa cũng hiện dấu.
+Bot không chạy macro, không ghi công thức lấy số từ mạng hay file khác. Office chạy bằng quyền quản trị (Run as administrator) thì bot không nối được.
+
 APP CRAFT (BẢNG TÍNH, PDF, VĂN BẢN, TRÌNH CHIẾU, ẢNH, PHIM, ÂM THANH...)
 
-Dùng app ArtCraft đã cài trên máy. Chưa cài thì không thấy nút Craft, và không ảnh hưởng chi tới phần còn lại.
-1. Bấm nút Craft bên cạnh ba ô phần mềm, bật app muốn cho bot dùng. Tắt sẵn.
+Dùng app ArtCraft đã cài trên máy. Chưa cài thì không thấy mục App Craft, và không ảnh hưởng chi tới phần còn lại.
+1. Bấm nút App bên cạnh ba ô phần mềm, bật app muốn cho bot dùng. Tắt sẵn.
 2. Chọn một thư mục. Bot chỉ mở và ghi file trong thư mục đó.
 3. Nhắn kèm tên file, ví dụ "đọc bao_gia.xlsx, cộng tiền theo phòng" hoặc "ghép hai file PDF mặt bằng, mặt đứng".
 4. Lưu đè file có sẵn thì bot hỏi, trừ khi anh/chị đã nói rõ trong tin nhắn. Bản cũ được chép lại trước khi đè.

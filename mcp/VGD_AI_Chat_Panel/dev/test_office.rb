@@ -86,6 +86,11 @@ work = ask('excel_edit', 'cac_viec' => [{ 'viec' => 'sap_xep', 'vung' => 'B2:E4'
 check 'Excel: sắp xếp, sheet, biểu đồ, table, cố định, chép vùng', work['ket_qua'].size == 8 && cell[[3, 2]] == 'Kệ' && app.books[0].sheets.map(&:Name) == ['Sheet1', 'Tổng hợp'] && app.books[0].sheets[1].cells[[2, 1]][:value] == 'Kệ' && app.ActiveWindow.FreezePanes && sheet.ListObjects.all[0].Name == 'BangGia', work
 said = refused { ask('excel_edit', 'cac_viec' => [{ 'viec' => 'chen_hang', 'vung' => '1:1' }, { 'viec' => 'xoa_sheet', 'ten' => 'Không có' }, { 'viec' => 'xoa_hang', 'vung' => '1:9' }]) }
 check 'Excel: việc giữa chừng lỗi thì nói đã làm tới đâu, không làm tiếp', said.include?('Việc 2 (xoa_sheet)') && said.include?('Đã làm xong 1 việc') && cell[[3, 2]] == 'Tên', said
+sheet.FilterMode = true
+ask('excel_write', 'vung' => 'P1', 'hang' => [%w[a b], %w[c d]])
+said = refused { ask('excel_edit', 'cac_viec' => [{ 'viec' => 'xoa_hang', 'vung' => '2:3' }]) }
+check 'Excel: sheet đang lọc thì ghi từng ô, xoá hàng thì đòi bỏ lọc trước', cell[[2, 17]] == 'd' && said.to_s.include?('bo_loc') && ask('excel_edit', 'cac_viec' => [{ 'viec' => 'bo_loc', 'vung' => 'A1' }]) && sheet.FilterMode == false, said
+ask('excel_edit', 'cac_viec' => [{ 'viec' => 'xoa_noi_dung', 'vung' => 'P1:Q2' }])
 check 'Excel: tìm chữ trong cả file', ask('excel_read', 'tim' => 'kệ')['thay'].map { |one| one['o'] } == ['Sheet1!B4', 'Tổng hợp!A2'], ask('excel_read', 'tim' => 'kệ')
 check 'Excel: xong việc thì trả lại cài đặt của người dùng', [app.EnableEvents, app.DisplayAlerts, app.AutomationSecurity] == [true, true, 1]
 info = ask('excel_info')
@@ -121,7 +126,7 @@ check 'Excel chưa mở: xem thì báo, office_open thì mở mới', refused { 
 
 # ---- Word
 FileUtils.rm_rf(Dir.glob("#{ROOM}/*"))
-File.write(File.join(FOLDER, 'Hợp đồng.docx'), "Hợp đồng\rBên A là công ty.\rBên B là khách.\rĐiều 1\r", encoding: 'UTF-8')
+File.binwrite(File.join(FOLDER, 'Hợp đồng.docx'), "Hợp đồng\rBên A là công ty.\rBên B là khách.\rĐiều 1\r")
 app = office(L::Word, 'Word.Application', 'Hợp đồng.docx')
 doc = app.docs[0]
 doc.styles[0] = 'Heading 1'
@@ -132,7 +137,7 @@ work = ask('word_edit', 'cac_viec' => [{ 'viec' => 'chen', 'so' => 1, 'chu' => "
 check 'Word: chèn, thay, xoá theo số đoạn lúc đọc, việc trước không làm việc sau lệch', doc.text == "Hợp đồng\rSố 01\rNgày ký\rCác bên:\rBên A là Công ty Mẫu.\rBên B là ông Minh.\rHết.\r", [doc.text, work]
 check 'Word: chèn sau đề mục mà không dặn kiểu thì là chữ thường', ask('word_read')['doan'][1..2] == ['2 [Normal] Số 01', '3 [Normal] Ngày ký'] && ask('word_read')['doan'].last == '7 [Heading 1] Hết.', ask('word_read')
 check 'Word: cả lần gọi là một lần Ctrl+Z', app.UndoRecord.done == 1 && app.UndoRecord.open.nil?
-check 'Word: bản cất là bản trên đĩa trước khi sửa', Dir.glob("#{ROOM}/*.docx").size == 1 && File.read(Dir.glob("#{ROOM}/*.docx")[0], encoding: 'UTF-8').include?('Bên B là khách')
+check 'Word: bản cất là bản trên đĩa trước khi sửa', Dir.glob("#{ROOM}/*.docx").size == 1 && File.binread(Dir.glob("#{ROOM}/*.docx")[0]).force_encoding('UTF-8').include?('Bên B là khách')
 said = refused { ask('word_edit', 'cac_viec' => [{ 'viec' => 'xoa_doan', 'so' => 1 }, { 'viec' => 'xoa_doan', 'so' => 40 }]) }
 check 'Word: số đoạn sai thì chưa sửa chi', said.to_s.include?('Chưa sửa gì') && doc.text.start_with?('Hợp đồng')
 check 'Word: tìm chữ ra số đoạn', ask('word_read', 'tim' => 'Bên')['thay'].map(&:to_i) == [5, 6], ask('word_read', 'tim' => 'Bên')

@@ -2,6 +2,15 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Word, Excel, PowerPoint đang mở (beta.41):
+
+- Nút Craft đổi tên thành App, có thêm Excel, Word, PowerPoint. Máy có cài phần mềm nào thì hiện phần mềm đó, tắt sẵn, bật từng cái.
+- Bật rồi thì bot đọc và sửa thẳng trong file đang mở, nhìn thấy ngay. Excel: ghi ô, công thức, định dạng, sắp xếp, table, biểu đồ. Word: chèn, sửa, xoá đoạn, tìm thay chữ, bảng, ảnh, comment. PowerPoint: thêm, sửa slide, chữ, ảnh, bảng, và bot xem lại được ảnh slide.
+- Trước lần sửa đầu tiên của mỗi tin nhắn, bản đang có được cất vào `sao_luu\Office` trong thư mục dữ liệu của khung chat, đoạn chat ghi rõ đường dẫn. Word chưa lưu lần nào thì không có bản để cất, lùi bằng Ctrl+Z.
+- Sửa chưa phải là lưu. Lưu, lưu đè thì hỏi theo cấp độ quyền như mọi file khác, trừ khi tin nhắn đã nói rõ.
+- Macro không chạy khi bot mở file. Công thức lấy số từ mạng, từ file khác thì bot không ghi được.
+- Chỉ gửi thêm công cụ của phần mềm đang bật, nên tắt thì tin nhắn không nặng thêm.
+
 Nhẹ token hơn mỗi tin (beta.40):
 
 - Chỉ gửi hướng dẫn của phần mềm đang mở và app Craft đang bật. Mở thêm phần mềm giữa chừng thì gửi thêm đúng phần đó một lần, không gửi lại từ đầu.

@@ -207,7 +207,7 @@ module VGD
         SAVES = %w[.xlsx .xlsm .xlsb .xls .pdf].freeze
         LOOKS = %w[excel_info excel_read].freeze
         SHEET = Craft.text('Tên sheet, bỏ trống là sheet đang xem')
-        JOBS = %w[them_sheet doi_ten_sheet xoa_sheet chep_sheet chen_hang xoa_hang chen_cot xoa_cot xoa_noi_dung chep_vung gop_o bo_gop_o rong_cot cao_hang tu_gian bang loc sap_xep co_dinh bieu_do].freeze
+        JOBS = %w[them_sheet doi_ten_sheet xoa_sheet chep_sheet chen_hang xoa_hang chen_cot xoa_cot xoa_noi_dung chep_vung gop_o bo_gop_o rong_cot cao_hang tu_gian bang loc bo_loc sap_xep co_dinh bieu_do].freeze
         TOOLS = [
           Office.tool('excel_info', 'Xem file Excel đang mở: các sheet, vùng có dữ liệu, ô đang chọn, table, biểu đồ, đã lưu chưa.', [], tep: FILE),
           Office.tool('excel_read', 'Đọc ô, hoặc tìm chữ (tim) trong cả file. Bỏ trống vung là cả vùng có dữ liệu của sheet.', [],
