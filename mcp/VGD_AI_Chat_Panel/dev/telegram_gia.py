@@ -7,6 +7,7 @@ import html.parser
 import itertools
 import json
 import re
+import sys
 import threading
 import time
 
@@ -58,13 +59,19 @@ class Telegram:
                 raw = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
                 self.send_response(code)
                 self.send_header('Content-Length', str(len(raw)))
-                self.end_headers()
                 try:
+                    self.end_headers()
                     self.wfile.write(raw)
                 except OSError:
                     pass
 
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        class Server(ThreadingHTTPServer):
+            # Khung chat tắt ngang lúc đang chờ là chuyện thường
+            def handle_error(self, request, client_address):
+                if not isinstance(sys.exc_info()[1], ConnectionError):
+                    super().handle_error(request, client_address)
+
+        self.server = Server(('127.0.0.1', 0), Handler)
         self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.base = 'http://127.0.0.1:%d' % self.server.server_address[1]

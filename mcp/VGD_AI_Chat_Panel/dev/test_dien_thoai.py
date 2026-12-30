@@ -56,6 +56,12 @@ class Phone(unittest.TestCase):
                 print(f.read())
         kg.clean(tc.DATA, tc.INSTALLED)
 
+    # Câu trả lời tới Telegram trước khi trang báo lượt đã xong, nên chờ hẳn xong rồi mới qua bài sau
+    def setUp(self):
+        self.begun = 0
+        self.quiet(0.3)
+        self.idle()
+
     # ---- đồ nghề
 
     def stage(self, wanted):
@@ -82,9 +88,12 @@ class Phone(unittest.TestCase):
             raise AssertionError('chờ "%s", chỉ có %s; %s' % (what, [one.get('text') for one in self.tele.sent(ME, since)], str(self.tele.calls[-6:])[-900:]))
 
     def say(self, text, **more):
-        since = self.mark()
+        since, self.begun = self.mark(), self.starts()
         self.tele.says(ME, text, **more)
         return since
+
+    def starts(self):
+        return len([event for event in self.khung.every('running') if event['value'] is True])
 
     def quiet(self, seconds=2.0):
         end = time.time() + seconds
@@ -96,7 +105,8 @@ class Phone(unittest.TestCase):
         self.khung.wait(lambda: not self.khung.last('running') or self.khung.last('running')['value'] is False)
 
     def busy(self):
-        self.khung.wait(lambda: (self.khung.last('running') or {}).get('value') is True)
+        """Tin vừa nhắn đã thành một lượt đang chạy."""
+        self.khung.wait(lambda: self.starts() > self.begun)
 
     def mode(self, name):
         self.khung.call('pick_mode', name)
