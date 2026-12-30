@@ -54,6 +54,14 @@ function pick(one, name, choices, fallback) {
   return choices[value];
 }
 
+// Hai đối tượng của phần mềm có phải là một. Mỗi lần hỏi phần mềm đưa một vỏ bọc mới, nên so bằng mã, không có mã mới so thẳng
+function same(a, b) {
+  if (!a || !b) return false;
+  if (has(a, 'uuid') && has(b, 'uuid')) return String(a.uuid) === String(b.uuid);
+  if ((typeof a.id === 'number') && (typeof b.id === 'number')) return a.id === b.id;
+  return a == b;
+}
+
 function round(value) { return Math.round(value * 100) / 100; }
 
 function lower(text) { return String(text).toLowerCase(); }

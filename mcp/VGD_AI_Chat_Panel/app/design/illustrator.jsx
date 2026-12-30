@@ -11,7 +11,7 @@ function filesNow() {
   var list = [], i, one;
   for (i = 0; i < app.documents.length; i++) {
     one = app.documents[i];
-    list.push({ ten: one.name, duong_dan: pathOf(one), sach: one.saved === true, dang_dung: one === app.activeDocument });
+    list.push({ ten: one.name, duong_dan: pathOf(one), sach: one.saved === true, dang_dung: same(one, app.activeDocument) });
   }
   return list;
 }
@@ -25,7 +25,7 @@ function aim(which, number) {
     if ((one.name === which.ten) && (pathOf(one) === which.duong_dan)) { doc = one; break; }
   }
   if (!doc) no('file ' + which.ten + ' vừa đóng.');
-  if (app.activeDocument !== doc) doc.activate();
+  if (!same(app.activeDocument, doc)) doc.activate();
   app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM;
   // Khổ lớn (từ bản 2020) thì Illustrator ghi mọi số nhỏ đi 10 lần
   M = MM * (((typeof doc.scaleFactor === 'number') && (doc.scaleFactor > 0)) ? doc.scaleFactor : 1);
@@ -77,7 +77,7 @@ function mark(item) {
 }
 
 function placeIn(list, one) {
-  for (var i = 0; i < list.length; i++) { if (list[i] === one) return i; }
+  for (var i = 0; i < list.length; i++) { if (same(list[i], one)) return i; }
   return -1;
 }
 
@@ -127,10 +127,8 @@ function find(key) {
     if (!found) no('hình ' + key + ' đã đổi chỗ hoặc đổi thứ tự. Đọc lại bằng illus_read.');
     return found;
   }
-  if (typeof doc.getPageItemFromUuid === 'function') {
-    try { found = doc.getPageItemFromUuid(key); } catch (none) { found = null; }
-    if (found) return found;
-  }
+  try { found = doc.getPageItemFromUuid(key); } catch (none) { found = null; }
+  if (found) return found;
   everything(true, function (item) { if (item.name === key) same.push(item); });
   if (same.length > 1) no('có ' + same.length + ' hình tên "' + key + '", dùng mã số.');
   if (!same.length) no('không có hình ' + key + '. Đọc lại bằng illus_read.');
@@ -422,7 +420,7 @@ function ungroup(item) {
 }
 
 function menu(name) {
-  if (typeof app.executeMenuCommand !== 'function') no('bản Illustrator này chưa có lệnh đó, cần từ bản CS6.');
+  if (parseFloat(app.version) < 16) no('bản Illustrator này chưa có lệnh đó, cần từ bản CS6.');
   app.executeMenuCommand(name);
 }
 
@@ -740,12 +738,13 @@ function outlineAll(one) {
 
 // Lưu ra PDF, EPS thì cửa sổ nhảy qua file mới, nên làm trên một bản chép rồi đóng nó
 function onCopy(want, work) {
-  var original = doc, path = pathOf(doc), copy;
+  var original = doc, path = pathOf(doc), copy, opened = null;
   if (!path || !doc.saved) no('file đang mở có phần chưa lưu. Xuất kiểu này phải lấy từ file đã lưu: hỏi người dùng có lưu file (app_save) rồi xuất không.');
   copy = new File(want.thu_muc + '/ban_chep' + path.substring(path.lastIndexOf('.')));
   if (!new File(path).copy(copy)) no('không chép được file ra chỗ tạm.');
   try {
-    doc = app.open(copy);
+    opened = app.open(copy);
+    doc = opened;
     toPage(page.so - 1);
     if (want.thanh_net) {
       everything(true, function (item) { if (item.layer.locked) item.layer.locked = false; });
@@ -753,7 +752,8 @@ function onCopy(want, work) {
     }
     return work();
   } finally {
-    if (doc !== original) doc.close(SaveOptions.DONOTSAVECHANGES);
+    // Chỉ đóng bản chép, không bao giờ đóng file của người dùng
+    if (opened) opened.close(SaveOptions.DONOTSAVECHANGES);
     doc = original;
     doc.activate();
   }

@@ -13,7 +13,7 @@ function filesNow() {
   var list = [], i, one;
   for (i = 0; i < app.documents.length; i++) {
     one = app.documents[i];
-    list.push({ ten: one.name, duong_dan: pathOf(one), sach: one.saved === true, dang_dung: one === app.activeDocument });
+    list.push({ ten: one.name, duong_dan: pathOf(one), sach: one.saved === true, dang_dung: same(one, app.activeDocument) });
   }
   return list;
 }
@@ -26,7 +26,7 @@ function aim(which) {
     if ((one.name === which.ten) && (pathOf(one) === which.duong_dan)) { doc = one; break; }
   }
   if (!doc) no('file ' + which.ten + ' vừa đóng.');
-  if (app.activeDocument !== doc) app.activeDocument = doc;
+  if (!same(app.activeDocument, doc)) app.activeDocument = doc;
 }
 
 function walk(holder, visit, level) {
@@ -244,7 +244,7 @@ function adjust(one) {
     executeAction(cT('Mk  '), make, DialogModes.NO);
     made = doc.activeLayer;
     if (under) made.grouped = true;
-    else if (made !== topLayer()) made.move(topLayer(), ElementPlacement.PLACEBEFORE);
+    else if (!same(made, topLayer())) made.move(topLayer(), ElementPlacement.PLACEBEFORE);
     made.name = has(one, 'ten') ? one.ten : name;
     look(made, one);
     said.push(made.id + ' "' + made.name + '"');
@@ -329,7 +329,7 @@ function cutOut(one) {
 function group(one) {
   var list = layersOf(one, 1), set, i, sorted = [];
   for (i = 0; i < list.length; i++) loose(list[i]);
-  walk(doc, function (layer) { for (var n = 0; n < list.length; n++) { if (list[n] === layer) sorted.push(layer); } }, 0);
+  walk(doc, function (layer) { for (var n = 0; n < list.length; n++) { if (same(list[n], layer)) sorted.push(layer); } }, 0);
   if (sorted.length !== list.length) sorted = list;
   set = doc.layerSets.add();
   set.move(sorted[0], ElementPlacement.PLACEBEFORE);
@@ -341,7 +341,7 @@ function order(one) {
   var way = pick(one, 'gia_tri', { tren: ElementPlacement.PLACEBEFORE, duoi: ElementPlacement.PLACEAFTER }), up = one.gia_tri === 'tren', near = has(one, 'canh_lop') ? find(one.canh_lop) : null;
   return each(one, function (layer) {
     var other = near || (up ? topLayer() : doc.layers[doc.layers.length - 1]);
-    if (other === layer) return;
+    if (same(other, layer)) return;
     layer.move(other, (!up && isBack(other)) ? ElementPlacement.PLACEBEFORE : way);
   });
 }

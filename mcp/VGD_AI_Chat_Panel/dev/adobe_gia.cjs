@@ -5,7 +5,7 @@ const fs = require('fs'), vm = require('vm'), zlib = require('zlib'), readline =
 const [kind, ...opened] = process.argv.slice(2);
 const old = process.env.VGD_GIA_DOI_CU === '1';
 const PT = 72 / 25.4;
-const MAYBE = new Set(['uuid', 'scaleFactor', 'getPageItemFromUuid', 'executeMenuCommand', 'toJSON', 'then', 'constructor', 'hasOwnProperty']);
+const MAYBE = new Set(['uuid', 'id', 'scaleFactor', 'getPageItemFromUuid', 'executeMenuCommand', 'toJSON', 'then', 'constructor', 'hasOwnProperty']);
 const real = new WeakMap(), shown = new WeakMap();
 // Mảng do mã .jsx tạo thuộc máy JavaScript kia, chép lại để dùng được đủ hàm
 const bare = value => Array.isArray(value) && !value.live ? Array.from(value, bare) : (value && real.get(value)) || value;
@@ -31,7 +31,9 @@ function strict(target) {
       return true;
     }
   });
-  shown.set(target, view); real.set(view, target);
+  // Phần mềm thật đưa một vỏ bọc mới mỗi lần hỏi, nên hình và lớp không so thẳng được
+  if (old || !('uuid' in target || (target instanceof Thing && 'id' in target))) shown.set(target, view);
+  real.set(view, target);
   return view;
 }
 class Thing { constructor(typename) { this.typename = typename; } }
@@ -207,7 +209,7 @@ function illustrator() {
       fs.writeFileSync(target, JSON.stringify({ type, font: how.fontType, net: how.convertTextToOutlines, don_vi: how.unit, ty_le: how.unitScaleRatio, chu: this.all().filter(i => i.typename === 'TextFrame').length }));
     }
   }
-  Object.assign(app, { docs: [], front: null, userInteractionLevel: 'DISPLAYALERTS', coordinateSystem: 'ARTBOARDCOORDINATESYSTEM', version: old ? '16.0.4' : '29.1.0', textFonts: live(fonts), open: file => { const d = new Doc(file.fsName); app.docs.unshift(d); app.front = d; if (/ban_chep/.test(file.fsName)) { const from = app.docs[1]; d.subs = from.subs.map(l => { const c = new Layer(d, l.name); c.items = l.items.map(i => i.twin(c)); return c; }); d.boards = from.boards; d.saved = true; } return d; } });
+  Object.assign(app, { docs: [], front: null, userInteractionLevel: 'DISPLAYALERTS', coordinateSystem: 'ARTBOARDCOORDINATESYSTEM', version: old ? '15.1.0' : '29.1.0', textFonts: live(fonts), open: file => { const d = new Doc(file.fsName); app.docs.unshift(d); app.front = d; if (/ban_chep/.test(file.fsName)) { const from = app.docs[1]; d.subs = from.subs.map(l => { const c = new Layer(d, l.name); c.items = l.items.map(i => i.twin(c)); return c; }); d.boards = from.boards; d.saved = true; } return d; } });
   Object.defineProperty(app, 'documents', { get: () => live(app.docs, { add: (space, w, h) => { const d = new Doc(null); d.boards[0].rect = [0, h, w, 0]; app.docs.unshift(d); app.front = d; return d; } }) });
   Object.defineProperty(app, 'activeDocument', { get: () => app.front });
   app.executeMenuCommand = name => {
@@ -277,7 +279,7 @@ function photoshop() {
     box() { const h = inkHigh(this.points), lines = this.text.split('\r'), w = Math.max(...lines.map(l => l.length)) * h * 0.8, x = this.at[0] - { LEFT: 0, CENTER: w / 2, RIGHT: w }[this.justification]; return [x, this.at[1] - h, x + w, this.at[1] + (lines.length - 1) * h * 1.6]; }
   }
   class Doc extends Thing {
-    constructor(path, w, h) { super('Document'); Object.assign(this, { file: path, blank: `Untitled-${app.docs.length + 1}`, w, h, resolution: 72, mode: 'DocumentMode.RGB', bitsPerChannel: 'EIGHT', saved: true, items: [], history: null, steps: 0, area: null, mask: 0 }); const back = new Layer(this, this, 'ArtLayer', 'Background', [0, 0, w, h]); back.isBackgroundLayer = true; back.allLocked = false; this.items.push(back); this.activeLayer = back; }
+    constructor(path, w, h) { super('Document'); Object.assign(this, { id: ++ids, file: path, blank: `Untitled-${app.docs.length + 1}`, w, h, resolution: 72, mode: 'DocumentMode.RGB', bitsPerChannel: 'EIGHT', saved: true, items: [], history: null, steps: 0, area: null, mask: 0 }); const back = new Layer(this, this, 'ArtLayer', 'Background', [0, 0, w, h]); back.isBackgroundLayer = true; back.allLocked = false; this.items.push(back); this.activeLayer = back; }
     get name() { return this.file ? disk(this.file).split('/').pop() : this.blank; }
     get fullName() { if (!this.file) throw new Error('chưa lưu'); return new File(this.file); }
     get width() { return new UnitValue(this.w, 'px'); } get height() { return new UnitValue(this.h, 'px'); }
