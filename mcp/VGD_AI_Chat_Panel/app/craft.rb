@@ -49,7 +49,7 @@ module VGD
 
           full = File.expand_path(text, folder)
           unless !File.symlink?(full) && within?(place(full), place(folder))
-            raise No, "Chưa làm gì. App Craft chỉ được dùng file trong #{folder}, còn #{full} nằm ngoài. Nhờ người dùng chép file vào đó, hoặc bấm nút Craft để đổi thư mục."
+            raise No, "Chưa làm gì. App Craft chỉ được dùng file trong #{folder}, còn #{full} nằm ngoài. Nhờ người dùng chép file vào đó, hoặc bấm nút App để đổi thư mục."
           end
           full
         end
@@ -87,8 +87,8 @@ module VGD
         end
 
         # Trước khi lưu đè file có sẵn: chép bản cũ vào chỗ sao lưu
-        def keep_old(file)
-          room = File.join(Store.root, 'sao_luu', 'App Craft')
+        def keep_old(file, group = 'App Craft')
+          room = File.join(Store.root, 'sao_luu', group)
           FileUtils.mkdir_p(room)
           kind = File.extname(file)
           start = File.join(room, "#{File.basename(file, kind)[0, 60].strip}_#{Time.now.strftime('%y%m%d_%H%M%S')}")

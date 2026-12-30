@@ -24,7 +24,7 @@ WEBVIEW = ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.29
 # Phần của Ruby mà khung chat không dùng. Mã chat gọi require tới phần nào ở đây thì gói không đóng được (used_parts)
 UNUSED_LIBS = ('abbrev', 'benchmark', 'bigdecimal', 'bundler', 'bundled_gems', 'cgi', 'coverage', 'csv', 'debug', 'drb', 'English', 'erb', 'getoptlong', 'irb', 'kconv', 'logger',
                'mkmf', 'mutex_m', 'net', 'nkf', 'objspace', 'observer', 'open-uri', 'open3', 'openssl', 'optionparser', 'optparse', 'prism', 'pstore', 'racc', 'rdoc', 'readline', 'reline', 'resolv', 'resolv-replace',
-               'rinda', 'ripper', 'ruby_vm', 'rubygems', 'syntax_suggest', 'un', 'uri', 'win32ole')
+               'rinda', 'ripper', 'ruby_vm', 'rubygems', 'syntax_suggest', 'un', 'uri')
 # Bảng đổi mã chữ không có trên Windows nào (EUC-JP, chữ điện thoại Nhật, GB12345, máy Mac...). Bảng của Windows Nhật, Hàn, Trung thì giữ
 UNUSED_TABLES = ('chinese', 'ebcdic', 'emoji', 'emoji_iso2022_kddi', 'emoji_sjis_docomo', 'emoji_sjis_kddi', 'emoji_sjis_softbank', 'gb18030', 'iso2022', 'japanese_euc', 'utf8_mac')
 NATIVE = 'x64-mingw-ucrt'
@@ -115,6 +115,7 @@ if used_parts(panel / 'khung'):
     fail(f"Mã chat cần phần Ruby đã bỏ khỏi gói: {used_parts(panel / 'khung')}")
 ruby_license = unpack_ruby(panel / 'khung/ruby')
 copy(ruby_license, panel / 'khung/giay_phep/Ruby_RubyInstaller.txt')
+copy(root / 'app/office/GIAY_PHEP.txt', panel / 'khung/giay_phep/office-mcp.txt')
 with zipfile.ZipFile(fetch(*WEBVIEW)) as pack:
     for name in ('lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.WinForms.dll', 'build/native/x64/WebView2Loader.dll'):
         (panel / 'khung' / name.rsplit('/', 1)[1]).write_bytes(pack.read(name))

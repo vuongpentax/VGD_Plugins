@@ -33,7 +33,8 @@ module VGD
       # Chỉ hỏi ở cấp Manual khi bên đó đang cho tự sửa; xoá, lưu, ghi file thì bên đó tự hỏi
       LINKED = { 'max' => 'sửa trong 3ds Max', 'cad' => 'sửa trong AutoCAD', 'su' => 'sửa trong SketchUp', 'grid' => 'sửa bảng tính trong GridCraft', 'pdf' => 'sửa PDF trong PdfCraft', 'cadcraft' => 'sửa bản vẽ trong CADCraft', 'deckcraft' => 'sửa trình chiếu trong DeckCraft',
                  'filmcraft' => 'dựng phim trong FilmCraft', 'lightcraft' => 'chỉnh ảnh trong LightCraft', 'photocraft' => 'sửa ảnh trong PhotoCraft', 'soundcraft' => 'sửa âm thanh trong SoundCraft',
-                 'vectorcraft' => 'vẽ trong VectorCraft', 'wordcraft' => 'sửa văn bản trong WordCraft' }.freeze
+                 'vectorcraft' => 'vẽ trong VectorCraft', 'wordcraft' => 'sửa văn bản trong WordCraft',
+                 'excel' => 'sửa file Excel đang mở', 'word' => 'sửa file Word đang mở', 'ppt' => 'sửa file PowerPoint đang mở' }.freeze
       APP_SETTINGS = 'đổi cài đặt phần mềm'
       COMMAND = 'chạy lệnh chưa rõ có đụng tới file không'
       # Mã loại việc mà phần nối 3ds Max, AutoCAD ghi trong vé xin phép (gate.rb, linked)

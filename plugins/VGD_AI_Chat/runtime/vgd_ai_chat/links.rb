@@ -250,7 +250,7 @@ module VGD
       # Thư mục con chứa khoá của đường cho bong bóng chung, ở cả dữ liệu của khung chat lẫn của phần nối 3ds Max: bot không được đọc (gate.rb, guard.rb)
       KEYS = 'noi_khung'.freeze
       NAMES = { 'max' => '3ds Max', 'cad' => 'AutoCAD', 'su' => 'SketchUp', 'grid' => 'GridCraft', 'pdf' => 'PdfCraft', 'cadcraft' => 'CADCraft', 'deckcraft' => 'DeckCraft',
-                'filmcraft' => 'FilmCraft', 'lightcraft' => 'LightCraft', 'photocraft' => 'PhotoCraft', 'soundcraft' => 'SoundCraft', 'vectorcraft' => 'VectorCraft', 'wordcraft' => 'WordCraft' }.freeze
+                'filmcraft' => 'FilmCraft', 'lightcraft' => 'LightCraft', 'photocraft' => 'PhotoCraft', 'soundcraft' => 'SoundCraft', 'vectorcraft' => 'VectorCraft', 'wordcraft' => 'WordCraft', 'excel' => 'Excel', 'word' => 'Word', 'ppt' => 'PowerPoint' }.freeze
 
       # Chỗ để vé xin phép trong _meta của tin MCP
       TICKET = 've_vgd'.freeze

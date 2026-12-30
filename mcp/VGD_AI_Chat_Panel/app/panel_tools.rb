@@ -30,7 +30,8 @@ module VGD
         return done.call(open_app(args['phan_mem'].to_s)) if name == 'open_app'
         return super if OWN.include?(name) || name == 'approve'
 
-        return done.call(text('Tham số app chưa đúng, hoặc app Craft đó đang tắt. Xem dòng [...] trong tin nhắn; cần bật thì nhờ người dùng bấm nút Craft.', true)) if name.start_with?('craft_')
+        return done.call(text('Tham số app chưa đúng, hoặc phần mềm đó đang tắt với khung chat. Cần bật thì nhờ người dùng bấm nút App.', true)) if name.start_with?('office_')
+        return done.call(text('Tham số app chưa đúng, hoặc app Craft đó đang tắt. Xem dòng [...] trong tin nhắn; cần bật thì nhờ người dùng bấm nút App.', true)) if name.start_with?('craft_')
 
         done.call(text("Không có công cụ #{name}. Phần mềm có công cụ đó chưa mở.", true))
       end
@@ -39,6 +40,7 @@ module VGD
         link, tool = @links.find(name, args) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
         return claimed(link.id, link.label, done) { |reply| in_craft(link, name, args, &reply) } if link.is_a?(Craft::App)
+        return claimed(link.id, link.label, done) { |reply| in_office(link, name, args, &reply) } if link.is_a?(Office::App)
 
         window = link.target
         return done.call(text(@links.unclear(link), true)) unless window
@@ -178,6 +180,85 @@ module VGD
             kept.each { |file, copy| @on_note&.call("Đã lưu đè #{file}. Bản cũ cất ở #{copy}") }
           end
           guarded(done) { |reply| reply.call(craft_result(result, job.shape)) }
+        end
+      rescue SystemCallError => e
+        done.call(text("Chưa làm gì. Không cất được bản cũ hoặc không tạo được thư mục: #{e.message}", true))
+      end
+
+      # ---- Word, Excel, PowerPoint đang mở (office.rb): xét quyền ở đây, chương trình con chỉ làm
+
+      def in_office(link, name, args, &done)
+        job = link.job(name, args, @gate ? @gate.folder : '')
+        return office_allowed(link, job, {}, &done) unless job.own
+
+        # Lưu vào chính file đang mở: hỏi trước là file nào
+        @links.call(link, { 'name' => 'office_path' }, job.args, {}) do |result|
+          guarded(done) do |reply|
+            next reply.call(result) if result['isError']
+
+            open = JSON.parse(result['content'].first['text'])
+            next reply.call(text('Chưa làm gì. File này chưa lưu lần nào, cần đặt tên (duong_dan).', true)) if open['tep'].empty?
+
+            job.writes = [open['tep']]
+            office_allowed(link, job, open, &reply)
+          end
+        end
+      rescue Office::No => e
+        done.call(text("Chưa làm gì. #{e.message}", true))
+      end
+
+      READING = 'đọc file ngoài thư mục dự án'.freeze
+
+      def office_allowed(link, job, open, &done)
+        run = -> { office_run(link, job, &done) }
+        return run.call unless job.edit || job.reads.to_a.any?
+
+        gate = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: ''))
+        # File trên OneDrive, SharePoint thì Office đưa địa chỉ web, không có trên đĩa để so
+        web, files = job.writes.to_a.partition { |file| file =~ %r{\Ahttps?://}i }
+        ticket = { 'viec' => [job.own ? 'luu' : files.any? ? 'ghi' : 've'], 'ghi_de' => files, 'ro' => true, 'chi_tep' => files.any?, 'tep' => open['tep'], 'chua_luu' => open['chua_luu'] }
+        verdict = gate.linked(link.id, ticket)
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+
+        kinds = verdict.kinds.to_a
+        kinds = [] if !job.edit && !job.writes
+        kinds |= [Risk::SAVE] if web.any?
+        far = job.reads.to_a.reject { |file| gate.inside?(file) || gate.made?(file) || said?(file) }
+        kinds |= [READING] if far.any?
+        return run.call if kinds.empty?
+
+        shown = verdict.files.to_a + web + far
+        @ask.call(kinds, shown.map { |f| described(f) }, office_detail(job), { 'app' => link.label, 'file' => job.args['tep'].to_s }) { |allowed| allowed ? run.call : done.call(text(REFUSED, true)) }
+      end
+
+      # Tin nhắn người dùng vừa gõ có nhắc đúng tên file này
+      def said?(file)
+        words = @turn_info ? @turn_info.call['loi'].to_s : ''
+        words.unicode_normalize(:nfc).downcase.include?(File.basename(file).unicode_normalize(:nfc).downcase)
+      end
+
+      def office_detail(job)
+        return '' if job.name.start_with?('office_')
+
+        JSON.generate(job.args.reject { |key, _| key == 'tep' })[0, 2000]
+      end
+
+      def office_run(link, job, &done)
+        files = job.writes.to_a.reject { |file| file =~ %r{\Ahttps?://}i }
+        fresh = files.reject { |file| File.exist?(file) }
+        kept = (files - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file, 'Office')] }
+        fresh.each { |file| FileUtils.mkdir_p(File.dirname(file)) }
+        meta = job.edit ? { 'luot' => (@turn_info ? @turn_info.call['so'] : nil).to_s, 'kho' => Office.room } : {}
+        @on_craft&.call(link.id)
+        @links.call(link, { 'name' => job.name }, job.args, meta) do |result|
+          @on_craft&.call(nil)
+          saved = result.dig('_meta', 'sao')
+          @on_note&.call("Bản #{link.label} trước khi sửa cất ở #{saved}") if saved
+          unless result['isError']
+            fresh.each { |file| @gate&.made(file) if File.exist?(file) }
+            kept.each { |file, copy| @on_note&.call("Đã lưu đè #{file}. Bản cũ cất ở #{copy}") }
+          end
+          guarded(done) { |reply| reply.call(craft_result(result, nil)) }
         end
       rescue SystemCallError => e
         done.call(text("Chưa làm gì. Không cất được bản cũ hoặc không tạo được thư mục: #{e.message}", true))

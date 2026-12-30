@@ -7,7 +7,7 @@ module VGD
     module Parts
       FOLDER = File.join(__dir__, 'huong_dan')
       COMMON = 'phan_chung'.freeze
-      ORDER = %w[phan_su phan_max phan_cad phan_craft phan_grid phan_pdf phan_kits].freeze
+      ORDER = %w[phan_su phan_max phan_cad phan_craft phan_grid phan_pdf phan_kits phan_office].freeze
       # Tới beta.39 hướng dẫn gửi một lần đủ hết, ghi tên là "chung"
       OLD = 'chung'.freeze
 
@@ -18,7 +18,7 @@ module VGD
 
           # Hãng nhận hướng dẫn mỗi lượt thì bản cũ không ghi lại chi
           told ||= every_turn ? [OLD] : []
-          told.include?(OLD) ? told | [COMMON] | ORDER : told
+          told.include?(OLD) ? told | [COMMON] | (ORDER - ['phan_office']) : told
         end
 
         def needed(links)
@@ -27,6 +27,7 @@ module VGD
           names << 'craft' if apps.any?
           names += %w[grid pdf] & apps.map(&:id)
           names << 'kits' if apps.any? { |app| app.is_a?(Craft::Kit) }
+          names << 'office' if links.offices.any?
           [COMMON] + names.map { |name| "phan_#{name}" }
         end
 

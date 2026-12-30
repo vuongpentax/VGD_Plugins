@@ -167,7 +167,7 @@ module VGD
       end
     end
 
-    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng. App Craft (craft.rb) thì tắt sẵn, bật từng app
+    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng. App Craft (craft.rb), Office (office.rb) thì tắt sẵn, bật từng app
     class AppLinks < Links
       ASK_CAD = 2
 
@@ -176,12 +176,18 @@ module VGD
 
       def initialize
         @craft = [Craft::Grid.new, Craft::Pdf.new] + Craft::KITS.map(&:new)
-        super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft)
+        # Word, Excel, PowerPoint (office.rb): cũng tắt sẵn, bật từng phần mềm
+        @office = [Office::Excel.new, Office::Word.new, Office::PowerPoint.new]
+        super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft + @office)
         @asked_at = Time.at(0)
       end
 
       def on
-        @all - @craft + crafts
+        @all - @craft - @office + crafts + offices
+      end
+
+      def offices
+        @office.select { |app| craft_on?(app) && app.problem.nil? }
       end
 
       # App Craft đang bật và dùng được ngay
@@ -191,7 +197,8 @@ module VGD
 
       # App có trên máy, để hiện công tắc. Không có app nào thì trang nói cách cài
       def craft_value
-        { 'folder' => Craft.folder, 'list' => @craft.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } } }
+        { 'folder' => Craft.folder, 'list' => @craft.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } },
+          'office' => @office.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } } }
       end
 
       # Đổi thư mục thì đóng app, vì nó đang mở với thư mục cũ
@@ -205,9 +212,19 @@ module VGD
         return if here.empty?
 
         usable = crafts
-        return "App Craft có trên máy nhưng đang tắt: #{here.map(&:label).join(', ')}. Cần thì nhờ người dùng bấm nút Craft để bật" if usable.empty?
+        return "App Craft có trên máy nhưng đang tắt: #{here.map(&:label).join(', ')}. Cần thì nhờ người dùng bấm nút App để bật" if usable.empty?
 
         "App Craft đang bật: #{usable.map { |app| "#{app.label} (công cụ #{app.sample})" }.join(', ')}, chỉ dùng file trong #{Craft.folder}"
+      end
+
+      def office_line
+        here = @office.select(&:found?)
+        return if here.empty?
+
+        usable = offices
+        return "#{here.map(&:label).join(', ')} có trên máy nhưng đang tắt với khung chat. Cần thì nhờ người dùng bấm nút App để bật" if usable.empty?
+
+        usable.map { |app| (open = app.titles).empty? ? "#{app.label} chưa mở" : "#{app.label} đang mở #{open.first(8).join(', ')}" }.join('; ')
       end
 
       # Đang mở file nào thì khung chat tự ghi vào tin (panel.rb)
@@ -217,18 +234,20 @@ module VGD
         @all.each(&:begin_turn)
         super
         # Phần mềm vừa đóng thì vẫn giữ công cụ của nó trong cuộc trò chuyện này (parts.rb), gọi tới thì nó báo chưa mở
-        apps = @all - @craft
+        apps = @all - @craft - @office
         @offered = (apps.select { |app| @ready.include?(app) || @kept.to_a.include?("phan_#{app.id}") } + @ready.grep(Craft::App)).flat_map(&:offered)
         # Tám app đi chung một bộ công cụ, chọn bằng tham số app
         kits = @ready.grep(Craft::Kit)
         @offered += Craft::Kit.shared(kits) if kits.any?
+        office = @ready.grep(Office::App)
+        @offered += office.flat_map(&:offered) + Office.shared(office) if office.any?
         @offered
       end
 
       def find(name, args = {})
-        return super(name) unless name.start_with?('craft_')
+        return super(name) unless name.start_with?('craft_', 'office_')
 
-        link = crafts.grep(Craft::Kit).find { |app| app.id == args['app'].to_s.downcase }
+        link = (name.start_with?('office_') ? offices : crafts.grep(Craft::Kit)).find { |app| app.id == args['app'].to_s.downcase }
         link && [link, link.tools.find { |tool| tool['name'] == name }]
       end
 

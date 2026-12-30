@@ -252,14 +252,14 @@ async function crafts(browser) {
   const page = await openPage(browser, { viewport: { width: 428, height: 714 }, deviceScaleFactor: 2 });
   await page.receive({ type: 'state', tab: 't1', app: 'chung', file: null, folder: 'D:/', log: [], old: [], running: false });
   const programs = () => page.receive({ type: 'programs', folder: 'D:/', list: [['su', 'SketchUp', 'dung', 'Tủ bếp.skp'], ['max', '3ds Max', 'mo', 'Phòng khách.max'], ['cad', 'AutoCAD', 'dong', null]].map(([id, name, state, file]) => ({ id, name, state, file, path: file || '', count: file ? 1 : 0, unsaved: [] })) });
-  const send = (folder, grid, pdf, working = null) => page.receive({ type: 'craft', folder, working, list: [['grid', 'GridCraft', grid], ['pdf', 'PdfCraft', pdf]].filter(one => one[2]).map(([id, name, [on, problem]]) => ({ id, name, on, problem, about: { grid: 'bảng tính', pdf: 'PDF' }[id] })) });
+  const send = (folder, grid, pdf, working = null, office = []) => page.receive({ type: 'craft', folder, working, office, list: [['grid', 'GridCraft', grid], ['pdf', 'PdfCraft', pdf]].filter(one => one[2]).map(([id, name, [on, problem]]) => ({ id, name, on, problem, about: { grid: 'bảng tính', pdf: 'PDF' }[id] })) });
   await programs();
   await send('', null, null);
   check('không có app Craft thì vẫn ba ô như cũ', (await page.locator('#programs > button').count()) === 3);
   await page.click('#drawer-open'); await page.click('#craft-item');
   check('mục App Craft nói cách cài khi chưa có app', (await page.textContent('#craft-about')).includes('Cài bằng ArtCraft Launcher') && !(await page.isVisible('#craft-pick')));
   await send('', [false, 'chưa chọn thư mục, bấm Chọn thư mục'], [false, 'chưa chọn thư mục, bấm Chọn thư mục']);
-  check('có app thì có thêm một nút, ba ô giữ nguyên', (await page.locator('#programs > button').count()) === 4 && (await page.textContent('#craft-open')) === 'Craft', await page.textContent('#programs'));
+  check('có app thì có thêm một nút, ba ô giữ nguyên', (await page.locator('#programs > button').count()) === 4 && (await page.textContent('#craft-open')) === 'App', await page.textContent('#programs'));
   check('tắt sẵn, mỗi app một công tắc', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#craft-list input')].map(i => i.checked))) === '[false,false]');
   await page.waitForTimeout(400);
   const sizes = await page.evaluate(() => [...document.querySelectorAll('#programs > button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), r.right <= innerWidth, b.scrollWidth <= b.clientWidth + 1]; }));
@@ -267,20 +267,29 @@ async function crafts(browser) {
   await page.click('#craft-list label >> nth=0');
   check('gạt công tắc nào thì bật app đó', JSON.stringify(await page.last('craft_on')) === '["craft_on","grid",true]');
   await send('D:/Hồ sơ/Nhà mẫu', [true, null], [false, null]);
-  check('bật rồi thì nút ghi số app, mỗi app nói dùng làm gì', (await page.textContent('#craft-open')) === 'Craft 1' && (await page.textContent('#craft-list')).includes('GridCraftBảng tính') && (await page.textContent('#craft-folder')) === 'Thư mục: D:/Hồ sơ/Nhà mẫu');
+  check('bật rồi thì nút ghi số app, mỗi app nói dùng làm gì', (await page.textContent('#craft-open')) === 'App 1' && (await page.textContent('#craft-list')).includes('GridCraftBảng tính') && (await page.textContent('#craft-folder')) === 'Thư mục: D:/Hồ sơ/Nhà mẫu');
   if (process.env.VGD_SHOTS) { fs.mkdirSync(process.env.VGD_SHOTS, { recursive: true }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'craft.png') }); }
   await page.click('#craft-pick');
   check('đổi được thư mục', (await page.last('craft_folder'))[0] === 'craft_folder');
   await send('D:/Hồ sơ/Nhà mẫu', [true, null], [true, 'thư mục không còn, bấm Chọn thư mục'], 'grid');
-  check('app chưa dùng được thì không tính, bot đang làm thì nút sáng', (await page.textContent('#craft-open')) === 'Craft 1' && (await page.getAttribute('#craft-open', 'class')) === 'work' && (await page.textContent('#craft-list')).includes('Chưa dùng được: thư mục không còn'));
+  check('app chưa dùng được thì không tính, bot đang làm thì nút sáng', (await page.textContent('#craft-open')) === 'App 1' && (await page.getAttribute('#craft-open', 'class')) === 'work' && (await page.textContent('#craft-list')).includes('Chưa dùng được: thư mục không còn'));
   await programs();
-  check('vẽ lại ba ô thì nút Craft vẫn còn, đứng cuối', (await page.getAttribute('#programs > button:last-child', 'id')) === 'craft-open');
+  check('vẽ lại ba ô thì nút App vẫn còn, đứng cuối', (await page.getAttribute('#programs > button:last-child', 'id')) === 'craft-open');
   const ten = [['grid', 'GridCraft', 'bảng tính'], ['pdf', 'PdfCraft', 'PDF'], ['cadcraft', 'CADCraft', 'bản vẽ 2D'], ['deckcraft', 'DeckCraft', 'trình chiếu'], ['filmcraft', 'FilmCraft', 'dựng phim'], ['lightcraft', 'LightCraft', 'chỉnh ảnh chụp'],
     ['photocraft', 'PhotoCraft', 'ghép, sửa ảnh'], ['soundcraft', 'SoundCraft', 'âm thanh'], ['vectorcraft', 'VectorCraft', 'vẽ vector'], ['wordcraft', 'WordCraft', 'văn bản']];
   await page.receive({ type: 'craft', folder: 'D:/Hồ sơ/Nhà mẫu', working: null, list: ten.map(([id, name, about], i) => ({ id, name, about, on: i < 4, problem: null })) });
   const many = await page.evaluate(() => { const box = document.getElementById('craft').getBoundingClientRect(); return { rows: new Set([...document.querySelectorAll('#craft-list label')].map(l => Math.round(l.getBoundingClientRect().top))).size, tall: box.height, wide: [...document.querySelectorAll('#craft-list label')].every(l => l.getBoundingClientRect().right <= box.right), three: document.querySelectorAll('#programs > button').length }; });
-  check('đủ mười app thì xếp hai cột, vẫn một nút Craft', many.rows === 5 && many.wide && many.tall < 480 && many.three === 4 && (await page.textContent('#craft-open')) === 'Craft 4', many);
+  check('đủ mười app thì xếp hai cột, vẫn một nút App', many.rows === 5 && many.wide && many.tall < 480 && many.three === 4 && (await page.textContent('#craft-open')) === 'App 4', many);
   if (process.env.VGD_SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'craft10.png') }); }
+  const office = on => [['excel', 'Excel', 'bảng tính đang mở'], ['word', 'Word', 'văn bản đang mở'], ['ppt', 'PowerPoint', 'trình chiếu đang mở']].map(([id, name, about], i) => ({ id, name, about, on: i < on, problem: null }));
+  check('máy không có Office thì không hiện mục Office', !(await page.isVisible('#office')));
+  await send('', null, null, null, office(0));
+  check('máy chỉ có Office thì vẫn có nút, ba công tắc đều tắt', (await page.textContent('#craft-open')) === 'App' && await page.isVisible('#office') && JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#office-list input')].map(i => i.checked))) === '[false,false,false]');
+  await page.click('#office-list label >> nth=1');
+  check('gạt công tắc Word', JSON.stringify(await page.last('craft_on')) === '["craft_on","word",true]');
+  await page.receive({ type: 'craft', folder: 'D:/Hồ sơ/Nhà mẫu', working: 'excel', office: office(2), list: ten.map(([id, name, about], i) => ({ id, name, about, on: i < 4, problem: null })) });
+  check('Office và Craft đếm chung một nút, bot đang làm thì nút sáng', (await page.textContent('#craft-open')) === 'App 6' && (await page.getAttribute('#craft-open', 'class')) === 'work' && (await page.locator('#programs > button').count()) === 4);
+  if (process.env.VGD_SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'office.png') }); }
   await page.click('#craft-open');
   check('bấm nút lần nữa thì đóng mục', !(await page.isVisible('#craft')));
   await page.click('#craft-open'); await page.click('#drawer-open'); await page.click('#rules-open');
