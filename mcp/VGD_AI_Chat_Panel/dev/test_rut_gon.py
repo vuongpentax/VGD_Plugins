@@ -54,7 +54,8 @@ class Shorten(unittest.TestCase):
     def setUp(self):
         self.orders(None)
         self.khung.call('new_chat')
-        self.khung.wait(lambda: self.khung.last('state')['log'] == [] and not self.khung.last('running')['value'] if self.khung.last('running') else True)
+        # Mở chat mới lúc đoạn cũ còn làm dở thì tin 'running' tắt không tới nữa, trang coi theo 'state'
+        self.khung.wait(lambda: self.khung.last('state')['log'] == [] and not self.khung.last('state')['running'])
 
     # ---- đồ nghề
 
