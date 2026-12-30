@@ -2,10 +2,14 @@
 
 python dev/test_mo_cung_windows.py <thư mục đã cài>    (test_windows.py gọi)
 """
+import ctypes
+from ctypes import wintypes
 import json
 import os
 import subprocess
 import sys
+import threading
+import time
 
 import khung_gia as kg
 import cua_so_that as cs
@@ -81,19 +85,32 @@ other = subprocess.Popen([sys.executable, '-c', "import tkinter as t; w=t.Tk(); 
 mine = cs.biggest(wait(lambda: cs.windows(other.pid), 15))
 cs.click(rect(mine)[0] + 200, rect(mine)[1] + 12)
 wait(lambda: cs.user32.GetForegroundWindow() == mine, 5)
+# Cửa sổ nào ở trước, từ lúc mở: để biết ai giành con trỏ, lúc nào
+fronts, begun = [], time.time()
+
+
+def watch():
+    while len(fronts) < 60 and time.time() - begun < 25:
+        front = cs.user32.GetForegroundWindow()
+        if not fronts or fronts[-1][1] != front:
+            fronts.append((round(time.time() - begun, 2), front))
+        time.sleep(0.01)
+
+
+threading.Thread(target=watch, daemon=True).start()
 os.startfile(STARTUP)
 window = started()
-import ctypes
-from ctypes import wintypes
+opened = round(time.time() - begun, 2)
 box = wintypes.RECT()
 cs.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(box), 0)
 spot = (box.right - 52, box.bottom - 52)
 above = (spot[0], spot[1] - 150)
-seen = []
+seen, drawn = [], 0
 check('Windows mở thì hiện nút tròn', bool(wait(lambda: cs.at(*spot) == window or seen.append(cs.at(*above) == window), 60)))
+drawn = round(time.time() - begun, 2)
 wait(lambda: False, 2)
 check('thu gọn sẵn, không bung khung chat ra giữa chừng', cs.at(*above) != window and not any(seen), sum(seen))
-check('không giành con trỏ của cửa sổ đang dùng', cs.user32.GetForegroundWindow() == mine)
+check('không giành con trỏ của cửa sổ đang dùng', [front for _, front in fronts] == [mine], (mine, window, opened, drawn, fronts))
 kg.picture('mo_cung_windows_thu_gon')
 again = subprocess.run([EXE, 'cung_windows'], timeout=30)
 wait(lambda: False, 1.5)

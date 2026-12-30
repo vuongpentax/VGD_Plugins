@@ -171,7 +171,6 @@ namespace VGD.Khung
             ShowInTaskbar = false;
             try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); }
             catch (ArgumentException) { }  // chạy từ ổ mạng thì không lấy được
-            TopMost = true;
             MinimumSize = new Size(320, 420);
             StartPosition = FormStartPosition.Manual;
             // Phần chat dời tới đúng chỗ đã nhớ sau khi trang mở (window_dock.rb)
@@ -184,6 +183,9 @@ namespace VGD.Khung
         }
 
         protected override bool ShowWithoutActivation { get { return quiet; } }
+
+        // Nổi trên mọi cửa sổ (WS_EX_TOPMOST). Đặt ở đây chứ không bằng TopMost, vì TopMost làm cửa sổ giành con trỏ lúc vừa hiện, dù đã dặn đừng
+        protected override CreateParams CreateParams { get { CreateParams all = base.CreateParams; all.ExStyle |= 0x8; return all; } }
 
         // Trong suốt: chỗ nào trang không vẽ thì thấy cửa sổ bên dưới. Lúc mới mở chưa có trang thì giấu đi, nhưng vẫn tô nền cả cửa sổ một lượt: chỗ chưa tô lần nào thì Windows để trắng, sau này lộ ra là thấy
         void Clear(bool on)
