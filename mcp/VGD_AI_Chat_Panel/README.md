@@ -1,0 +1,73 @@
+# Bong bóng VGD AI Chat dùng chung
+
+Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
+
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.45. Xem "Trạng thái kiểm thử".
+
+| Từ đâu | Mở bong bóng |
+| --- | --- |
+| Màn hình Windows | Biểu tượng VGD AI Chat, không cần mở phần mềm nào |
+| SketchUp 2022 trở lên | Nút VGD AI Chat trên thanh công cụ (cần cài plugin `plugins/VGD_AI_Chat`) |
+| 3ds Max 2022 trở lên | Menu VGD, VGD AI Chat |
+| AutoCAD 2022 trở lên, LT từ 2024 | Lệnh `VGDCHAT` |
+
+- Trên đầu khung có ba ô ghi phần mềm nào đang mở file nào, đang làm ở đâu. Bấm ô thì mở phần mềm đó, đang mở thì đưa cửa sổ ra trước; chuột phải để chọn bản khác. Đèn đỏ là chưa mở, xanh là đang mở, vàng là còn thay đổi chưa lưu (AutoCAD LT không hỏi được nên không có vàng). Câu hỏi cho phép của cả ba hiện ngay trong bong bóng, ghi rõ phần mềm và file.
+- Nút Ghi chú: chụp khung nhìn của cửa sổ đang mở, bấm lên hình để đánh số chỗ cần sửa, gõ, gửi một lần. Phần mềm cho biết món nằm dưới từng số.
+- Nút Chụp vùng: kéo chọn một vùng bất kỳ trên màn hình, ảnh vào ô nhắn, ghi chú lên được. Dùng cho LayOut và phần mềm khác không nối được.
+- Nhiều đoạn chat cùng làm, tối đa 4: đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
+- Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
+- Hoàn tác cả lượt lùi phần bot vừa làm ở cả ba.
+- Khung chat to nhỏ được: kéo mép hoặc góc phía đối diện nút tròn, có nút thu nhỏ và phóng to trên đầu khung; bong bóng đứng nguyên. Để kiểu Tự do thì nó là cửa sổ thường, có nút của Windows và ô trên thanh tác vụ.
+- Bot nhắc tới file, thư mục có thật trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
+- Nút App bên cạnh ba ô, phần Word, Excel, PowerPoint: bật phần mềm nào thì bot đọc, sửa thẳng trong file đang mở ở đó. Chỉ hiện khi máy có Office bản cài, tắt sẵn. Bản trước khi sửa được cất lại, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ.
+- Cũng nút App, phần app Craft: cho bot làm việc bằng mười app Craft của ArtCraft (GridCraft, PdfCraft, CADCraft, DeckCraft, FilmCraft, LightCraft, PhotoCraft, SoundCraft, VectorCraft, WordCraft), chỉ hiện khi máy đã cài. Tắt sẵn, bật từng app, chọn một thư mục; bot chỉ dùng file trong thư mục đó, lưu đè thì hỏi trước trừ khi tin nhắn đã nói rõ, và chép bản cũ lại. Không kèm app trong gói.
+- Phần mềm cần làm chưa mở thì nhờ bot mở được, hoặc bấm ô của nó. Đóng hết cả ba thì khoảng nửa phút sau bong bóng tự tắt, trừ khi nó được mở từ biểu tượng ngoài màn hình: khi đó nó ở lại tới lúc người dùng tắt. Tắt tại chỗ: dấu x nhỏ hiện khi rê chuột vào nút tròn, hoặc nút ba gạch, Tắt bong bóng; có hỏi lại trước khi tắt.
+- Mở cùng Windows (nút ba gạch, cũng có trong mục Điện thoại khi đã nối): tắt sẵn. Bật thì đăng nhập Windows xong bong bóng tự mở, thu gọn sẵn, không giành con trỏ; khung để tự do thì nằm dưới thanh tác vụ. Đó là một biểu tượng trong thư mục Startup của người dùng; Windows có thể tắt nó ở Task Manager, Startup apps, khi đó bật lại ở đó.
+- SketchUp đang mở thì trên đầu khung có thêm nút Comment: ghim lời dặn vào đúng món trên model. Bấm chọn chỗ trong SketchUp, gõ và quản lý trong bong bóng.
+- Đoạn chat theo từng file: mở file nào thì các đoạn từng làm với file đó lên đầu danh sách, và bong bóng mời mở đoạn đó. Đoạn chat của khung riêng trong SketchUp ở các bản trước (kể cả đoạn đã cất) nằm chung trong danh sách này.
+- Mục Claude bên ngoài: bật, tắt và trả lời câu hỏi cho Claude Code, app Claude đang làm trong SketchUp.
+- Mục Điện thoại (Telegram): nhắn từ điện thoại, bot làm trên máy này rồi trả lời về điện thoại. Tắt sẵn, xem "Điện thoại qua Telegram". Đang bật thì bong bóng không tự tắt khi đóng hết phần mềm.
+- SketchUp không còn khung chat riêng (từ beta.38). Chưa cài bong bóng thì nút trên thanh công cụ nhắc chạy `CAI_DAT.BAT`.
+
+## Cách làm
+
+- `app/`: phần chat, chạy bằng Ruby đi kèm. Nó nạp đúng các tệp Ruby và trang giao diện của `plugins/VGD_AI_Chat`, chỉ thay những chỗ gắn với SketchUp. Nhờ vậy cấp độ quyền, luật xoá và lưu, model, quy tắc, kỹ năng là một.
+- `window/`: cửa sổ (C#, WebView2), mỗi phiên Windows chỉ một; cũng ở đây là phần tìm ba phần mềm trên máy (Program Files, registry, bản từng thấy chạy) và mở chúng. Mở lần nữa từ phần mềm khác thì ẩn hoặc hiện đúng cửa sổ đó.
+- Cửa sổ có nền trong suốt: trang tự vẽ nút tròn, khung chat với mép mịn và bóng đổ. Phần chat chỉ cắt bớt chỗ trống, nới 14 điểm quanh mỗi hình, để chuột bấm xuyên qua được.
+- Ba phần mềm giữ phần làm việc của mình: SketchUp qua `desk.rb` của plugin, 3ds Max qua `vgd_max_mcp/ve.py`, AutoCAD qua `VGD_AutoCAD_MCP.exe khung`. Phần mềm nhận việc trả "vé" hoặc câu hỏi cho việc cần phép; bong bóng xét theo tin nhắn và cấp độ quyền, hỏi người dùng, rồi mới trả lời lại.
+- SketchUp và 3ds Max chỉ nhận lệnh từ đúng chương trình trong `%LOCALAPPDATA%\Programs\VGD_AI_Chat`, có khoá đổi mỗi lần mở. Đường nối cho Claude bên ngoài vẫn là máy chủ khác nằm trong SketchUp, tắt sẵn; bong bóng chỉ là chỗ bấm.
+- App Craft: phần chat mở `gridcraft-cli mcp`, `pdfcraft-cli mcp` có sẵn trong app, chạy ngầm. Hai chương trình đó tự ghi đè không hỏi, GridCraft 0.20.0 còn đọc được file ở mọi chỗ trên máy, nên `app/craft.rb` không đưa thẳng công cụ của app cho model: chỉ có bộ công cụ riêng, lệnh theo danh sách cho phép, mọi đường dẫn đều kiểm trước. Tám app kia (`app/craft_kits.rb`) đi chung sáu công cụ `craft_*`, chọn app bằng tham số, nên bật thêm app không làm danh sách công cụ dài ra. Sáu app được dặn thêm chỉ đọc ghi trong thư mục đã chọn; FilmCraft 0.21.1 và LightCraft 0.24.0 không có cờ đó, nên chỉ có hàng rào của khung chat. SoundCraft lưu phiên thì tạo thêm thư mục `Audio Files` cạnh file.
+- Word, Excel, PowerPoint: `app/office.rb` khai công cụ, xét đường dẫn; `app/office/noi.rb` chạy riêng một chương trình con cho mỗi phần mềm, nói chuyện với Office đang mở qua COM (`win32ole`). Tách riêng để Office có đứng chờ hộp thoại thì khung chat vẫn chạy. Cách làm dựa theo dự án office-mcp (MIT, `app/office/GIAY_PHEP.txt`), mã viết lại bằng Ruby. Không cho: macro, đường dẫn mạng, công thức gọi ra mạng hay file khác. Word không có lệnh chép bản đang mở nên bản cất là bản trên đĩa.
+- Không nhúng trình duyệt vào trong 3ds Max: trên Windows, trình duyệt kèm Qt 5.15 và 6.5 làm cả chương trình tắt ngang khi bấm vào ô nhắn, mất cảnh chưa lưu.
+- LayOut không cho chương trình khác điều khiển cửa sổ đang mở: Ruby API của LayOut chỉ chạy bên trong SketchUp và làm trên file .layout. Nên bot chỉ xem ảnh chụp vùng, và đọc, sửa file đã lưu bằng `layout_info`, `layout_edit` (cần mở SketchUp), ra file mới.
+- Đoạn chat chung nằm trong thư mục dữ liệu của AI Chat trên máy (`shared.rb`). Ngoài tin nhắn, tệp và kết quả công cụ gửi cho hãng của model đang chọn thì không có gì gửi ra ngoài.
+
+## Điện thoại qua Telegram
+
+`app/phone.rb` (ghép, nhận, gửi, nút bấm), `app/phone_room.rb` (chỗ dính vào từng đoạn chat), `app/phone/` (gọi Telegram, WinHTTP, DPAPI, đổi chữ).
+
+1. Bot do người dùng tự tạo bằng BotFather, nên không có máy chủ nào của mình. Máy này tự hỏi Telegram có tin mới không (`getUpdates`), không mở cổng nào ra mạng.
+2. Ghép: dán mã bot ở máy tính, quét mã QR hoặc nhắn 8 số, rồi người ngồi ở máy bấm xác nhận đúng tên tài khoản. Mã sống 10 phút, gõ sai 5 lần thì bỏ. Sau đó chỉ nghe đúng tài khoản đó, trong khung chat riêng với bot; ai khác nhắn thì bỏ qua, không trả lời.
+3. Mã bot và tài khoản được nghe nằm chung một khối khoá bằng DPAPI của Windows (`dien_thoai.json`): chép qua máy khác hay sửa tay đều không dùng được. Mã không hiện lại trên trang, không ghi nhật ký, không gửi cho model; `Gate`, `Guard` không cho bot đọc, ghi tệp này. Chương trình khác chạy cùng tài khoản Windows thì DPAPI không chặn được.
+4. Khác với Claude bên ngoài: chữ từ chương trình bên ngoài không bao giờ là lời người dùng, nên cũng không bấm phép từ đó được. Điện thoại đã ghép là chính người dùng: tin là lời của họ, và **nút bấm trên điện thoại là cho phép**. Nhưng **chữ trong tin thì không**: không biết được tin gõ hay đọc bằng micro của bàn phím, nên xử như tin có giọng nói, `Consent` không xét, ô "Được lưu file đang mở" không áp dụng. Việc cần phép luôn phải bấm. Tin chuyển tiếp thì ghi rõ là chữ của người khác.
+5. Nút bấm: mỗi nút mang mã ngẫu nhiên gắn với đúng một câu hỏi, dùng một lần. Quá 30 phút, hoặc bấm lúc máy mất mạng, thì không tính và hỏi lại. Mở lại khung chat thì mọi nút cũ hết hiệu lực. Lệnh dài thì gửi đủ thành tệp trước rồi mới hỏi; gửi không được thì chỉ bấm được ở máy tính.
+6. Tin tồn lúc máy tắt, ngủ, mất mạng quá 2 phút: hỏi có làm không. Lệnh /dung, /moi tồn thì bỏ. Telegram chỉ giữ tin 24 giờ.
+7. Việc nhắn ở máy tính thì ở lại máy tính. Riêng khi bot cần hỏi mà câu hỏi còn treo và máy không ai đụng chuột, bàn phím 60 giây (hoặc điện thoại vừa được dùng sau lần cuối đụng máy), câu hỏi được gửi qua điện thoại, ghi rõ là việc nhắn ở máy tính. Bấm bên nào trước thì tính bên đó. Từ câu hỏi đó, lời và kết quả của lượt cũng gửi qua điện thoại; có người trả lời ở máy thì thôi gửi. Câu hỏi của Claude bên ngoài vẫn chỉ hỏi ở máy tính.
+8. Năm cấp độ quyền và luật xoá, lưu dùng đúng `Gate` như tin ở máy tính, cho cả ba hãng. Điện thoại không đổi được cấp độ, trừ hai nút dưới kế hoạch ở cấp Plan, giống ở máy tính.
+9. Ai vào được tài khoản Telegram đã ghép thì sai việc được máy: khoá theo tài khoản, không khoá theo chiếc điện thoại. Nên bật mật khẩu hai lớp của Telegram.
+10. Chưa có: tin thoại (cả ba công cụ dòng lệnh chưa có tài liệu nào nói nhận tệp âm thanh, còn nhận giọng nói trên máy thì phải kèm mô hình riêng), nhận tệp, gửi tệp về điện thoại.
+
+## Cài, đóng gói
+
+`python mcp/VGD_AI_Chat_Panel/dev/package.py <yymmdd>`: ra một gói zip, người dùng chạy một tệp `CAI_DAT.BAT` là cài cả ba. Quay lại bản cũ thì chạy `CAI_DAT.BAT` của gói cũ. Phần SketchUp chép thẳng vào `Plugins` của từng bản từ 2022 trong thư mục người dùng, đúng tệp như trong .rbz. Cách cài cho người dùng: [HUONG_DAN.md](HUONG_DAN.md).
+
+Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằm trong `khung/giay_phep`. Ruby đã bỏ những phần khung chat không dùng (danh sách ở đầu `dev/package.py`), gồm cả `openssl`, `net/http`, `uri`, `csv`. Mã mới cần tới phần đã bỏ thì `package.py` báo và không đóng gói; bỏ tên đó khỏi danh sách để đưa lại vào.
+
+## Trạng thái kiểm thử
+
+- Đã test tự động trên Windows của GitHub Actions: cài bằng `CAI_DAT.BAT`, phần chat, cửa sổ và đường nối thật, chuột và bàn phím thật; ba phần mềm và Claude Code là giả.
+- App Craft: test với GridCraft 0.20.0, PdfCraft 0.23.2, CADCraft 0.22.1, DeckCraft 0.21.0, FilmCraft 0.21.1, LightCraft 0.24.0, PhotoCraft 0.25.0, SoundCraft 0.21.0, VectorCraft 0.27.0, WordCraft 0.22.0 thật, cài từ bộ cài Windows của hãng; model vẫn là giả.
+- Word, Excel, PowerPoint: phần tính chạy với Office giả (`dev/test_office.rb`); lớp COM của Windows và Ruby trong gói chạy với một Excel giả viết bằng C#; tên lệnh đã so với bộ khai báo của Microsoft (`dev/test_office_windows.py`). Chưa chạy với Office thật lần nào.
+- Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
+- Điện thoại: `dev/test_dien_thoai.py` với Telegram giả (`dev/telegram_gia.py`), khung chat và đường nối thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
+- Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

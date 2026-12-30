@@ -25,6 +25,7 @@ VGD_Plugins/
 ├── .gitignore
 ├── docs/
 ├── plugins/
+├── mcp/
 ├── shared/
 ├── tools/
 ├── tests/
@@ -34,6 +35,8 @@ VGD_Plugins/
 Tất cả plugin SketchUp dùng thực tế phải nằm trong thư mục `plugins/`.
 
 `shared/` chứa tài nguyên dùng chung giữa các plugin (theme giao diện, chuẩn điều khiển và hiệu ứng `shared/vgd-theme/vgd-controls.css` (mẫu xem trong `shared/vgd-ui/`), catalog và tài liệu của VGD Center, quy tắc icon).
+
+`mcp/` chứa phần nối MCP cho phần mềm ngoài SketchUp (3ds Max, AutoCAD), không phải plugin SketchUp: xem `mcp/README.md`.
 
 Mỗi plugin nên được tổ chức tương đối độc lập. Danh sách plugin hiện có xem trực tiếp trong `plugins/`.
 

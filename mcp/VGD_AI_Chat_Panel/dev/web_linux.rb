@@ -1,0 +1,40 @@
+# encoding: UTF-8
+# Thay phần gọi mạng và khoá dữ liệu của Windows (app/phone/web.rb) khi test ở máy khác. Trên Windows bản thật được thử ở test_dien_thoai_windows.rb.
+require 'net/http'
+
+module VGD
+  module AiChat
+    module PhoneLink
+      class Web
+        def initialize(base)
+          @uri = URI(base)
+        end
+
+        def request(verb, path, type, body, wait)
+          http = Net::HTTP.new(@uri.host, @uri.port, nil)
+          http.read_timeout = wait
+          http.max_retries = 0
+          asked = verb == 'GET' ? Net::HTTP::Get.new(path) : Net::HTTP::Post.new(path)
+          asked['Content-Type'] = type if type
+          asked.body = body if verb == 'POST'
+          answer = http.request(asked)
+          [answer.code.to_i, answer.body.to_s.b]
+        rescue SystemCallError, IOError, Timeout::Error, SocketError
+          raise Unreachable, 'Lỗi mạng'
+        end
+      end
+
+      module Secret
+        class << self
+          def lock(text)
+            [text.b.reverse].pack('m0')
+          end
+
+          def unlock(text)
+            text.to_s.unpack1('m').reverse
+          end
+        end
+      end
+    end
+  end
+end

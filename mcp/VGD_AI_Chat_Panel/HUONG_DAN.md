@@ -1,0 +1,155 @@
+VGD AI Chat cho SketchUp, 3ds Max, AutoCAD
+
+CÀI
+
+1. Giải nén gói zip này ra (chuột phải, Extract All). Lưu bài rồi đóng SketchUp, 3ds Max, AutoCAD.
+2. Bấm đúp CAI_DAT.BAT. Windows hỏi thì chọn More info, Run anyway. Một lần này cài cho cả ba phần mềm, SketchUp thì mọi bản từ 2022 trên máy.
+3. Đọc mấy dòng cuối: đã cài cho phần mềm nào, bản nào. Còn phần mềm đang mở thì nó dừng lại nhắc, đóng xong bấm phím bất kỳ là cài tiếp.
+4. Mở lại phần mềm. Ngoài màn hình Windows có thêm biểu tượng VGD AI Chat.
+
+Đã cài bản trước thì cứ chạy đè. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên, plugin khác không bị đụng tới.
+Máy còn VGD Claude Chat (tên cũ) thì bộ cài nhắc: vào Extensions, Extension Manager gỡ nó rồi mở lại SketchUp.
+
+SKETCHUP KHÔNG HIỆN NÚT VGD AI CHAT
+
+Plugin này chưa có chữ ký của SketchUp, nên tuỳ mức Loading Policy đang chọn trong Extension Manager (nút bánh răng). Bộ cài không tự đổi mức này.
+1. Unrestricted: hiện bình thường.
+2. Approve Unidentified Extensions: lúc mở SketchUp có bảng danh sách, tích VGD AI Chat. Chỉ hỏi một lần.
+3. Identified Extensions Only: SketchUp không cho nạp. Muốn dùng thì tự đổi qua mức 2, rồi mở lại SketchUp.
+Vẫn không thấy thì xem trong Extension Manager, VGD AI Chat có đang tắt (Disabled) không.
+
+MỞ BONG BÓNG
+
+Chỉ có một bong bóng, mở từ đâu cũng ra đúng nó.
+1. Màn hình Windows: bấm đúp biểu tượng VGD AI Chat, chưa mở phần mềm nào cũng được. Mở kiểu này thì nó ở lại tới khi anh/chị tắt.
+2. SketchUp: nút VGD AI Chat. Bấm lần nữa là ẩn, mục 3 và 4 cũng vậy.
+3. 3ds Max (2022 trở lên): menu VGD, VGD AI Chat.
+4. AutoCAD (2022 trở lên, LT từ 2024): gõ VGDCHAT. Lần đầu AutoCAD hỏi về tệp vgd_mcp.lsp thì chọn Always Load.
+5. Tự mở cùng Windows: nút ba gạch, gạt Mở cùng Windows. Đăng nhập Windows xong là có nút tròn, thu gọn sẵn. Không thấy tự mở thì xem Task Manager, Startup apps có đang tắt VGD AI Chat không.
+
+DÙNG
+
+1. Bong bóng nổi trên mọi cửa sổ. Bấm nút tròn thì thu lại, bấm nữa thì bung ra. Nắm nút tròn kéo đi được, lần sau mở vẫn ở chỗ đó.
+   - Kéo mép hoặc góc khung chat để nó to nhỏ. Hai nút trên góc phải đầu khung là thu nhỏ và phóng to.
+   - Muốn nó như cửa sổ thường: nút ba gạch, Chỗ đặt khung, Tự do.
+2. Ba ô trên đầu khung là SketchUp, 3ds Max, AutoCAD:
+   - Bấm ô thì mở phần mềm đó. Đang mở rồi thì đưa cửa sổ ra trước.
+   - Máy có nhiều bản thì mở bản dùng gần nhất; muốn bản khác thì bấm chuột phải vào ô.
+   - Đèn đỏ là chưa mở, xanh là đang mở, vàng là có thay đổi chưa lưu. Rê chuột vào ô thì hiện rõ bằng chữ.
+   - Ô mờ là máy chưa cài phần mềm đó từ bản 2022.
+3. Nhắn rõ làm ở phần mềm nào, ví dụ "lấy kích thước tủ bếp trong SketchUp dựng qua 3ds Max". Câu chưa rõ thì bot hỏi lại.
+4. Phần mềm cần làm chưa mở thì bấm ô của nó, hoặc nhờ bot mở. Mở rồi thì không cần đưa ra trước, không phải bật công tắc nào.
+5. Bot cần phép thì bong bóng nhấp nháy, có lời nhắn bên cạnh. Bấm vào, đọc phần mềm và file ghi trong ô rồi chọn.
+6. Nút tròn có vòng quay là đang làm, chấm xanh là xong. "Hoàn tác cả lượt" lùi phần bot vừa làm ở cả ba phần mềm.
+7. Đóng hết cả ba phần mềm thì khoảng nửa phút sau bong bóng tự tắt, trừ khi mở nó từ biểu tượng ngoài màn hình.
+8. Bấm ảnh hay tệp trong khung chat để xem, chưa gửi hay gửi rồi đều được. Ảnh thì lăn chuột để phóng to. Dấu X để bỏ trước khi gửi.
+9. Bot nhắc tới file, thư mục nào có trên máy thì bấm vào tên là mở, nút nhỏ bên cạnh mở thư mục chứa nó.
+10. Bấm dòng Thư mục trên đầu khung để đổi thư mục làm việc: bảng của Explorer hiện ra, dán đường dẫn vào được.
+
+MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
+
+1. Bot đang làm mà muốn nhờ việc khác thì bấm nút Chat mới (cây bút). Đoạn cũ làm tiếp phía sau, tối đa 4 đoạn.
+2. Trên đầu khung có thêm một hàng, mỗi đoạn một ô. Bấm ô để qua đoạn đó. Chấm nhấp nháy là đang làm, đỏ là chờ cho phép, xanh là vừa xong.
+3. Dấu X ở ô là bỏ đoạn đó khỏi hàng, vẫn mở lại được trong danh sách đoạn chat cũ. Đang làm dở thì nó hỏi trước.
+4. Hai đoạn cùng cần một cửa sổ, ví dụ cùng một file SketchUp, thì đoạn sau chờ đoạn trước xong. Muốn chạy cùng lúc thật thì mỗi đoạn làm ở một phần mềm, hoặc một file.
+
+CHỤP MỘT VÙNG TRÊN MÀN HÌNH
+
+1. Bấm nút khung cắt bên cạnh nút Ghi chú. Màn hình tối lại, kéo chuột chọn vùng, thả ra là ảnh nằm trong ô nhắn. Esc hoặc chuột phải để thôi.
+2. Bấm vào ảnh rồi bấm Ghi chú để đánh số chỗ cần sửa.
+3. Trang LayOut: LayOut không cho phần mềm khác sửa thẳng trong cửa sổ đang mở. Lưu file, chụp vùng cần sửa, nhắn kèm đường dẫn file; bot sửa ra bản _V2 rồi đưa tên file để bấm mở. SketchUp phải đang mở.
+
+GHI CHÚ NGAY TRÊN HÌNH
+
+1. Xoay phần mềm tới góc cần sửa, bấm nút Ghi chú dưới ô nhắn. Mở nhiều cửa sổ thì chọn cửa sổ cần chụp. Với 3ds Max thì đừng để cửa sổ khác che gần kín khung nhìn, nó so màu ảnh với màn hình.
+2. Bấm vào chỗ cần sửa trên hình là có số 1, gõ cần sửa chi. Bấm chỗ khác là số 2, số 3. Kéo số để dời, dấu X để bỏ.
+3. Bấm Gửi cho bot. Muốn viết thêm hay ghi tiếp trên hình khác thì bấm Viết thêm, gửi sau một lần.
+4. Bot xong số nào thì số đó có dấu trong đoạn chat, chưa rõ thì nó hỏi. Bấm vào dòng đó để xem lại chỗ trên hình.
+5. Ảnh dán, trang PDF, ảnh gửi lúc trước cũng ghi được: bấm vào xem, rồi bấm Ghi chú ở dưới.
+Ghi chú không phải là lời cho phép: cần xoá hay lưu đè thì bot vẫn hỏi. AutoCAD đang chạy dở một lệnh thì bấm Esc trước rồi hãy chụp.
+
+WORD, EXCEL, POWERPOINT ĐANG MỞ
+
+Cần Office bản cài trên máy (Office trên web không được). Chưa cài thì không thấy mục này.
+1. Bấm nút App bên cạnh ba ô phần mềm, bật Excel, Word hoặc PowerPoint. Tắt sẵn.
+2. Mở file rồi nhắn, ví dụ "cộng tiền theo phòng, thêm hàng tổng" hoặc "sửa tên bên B trong hợp đồng". Bot sửa thẳng trong cửa sổ đang mở. Mở nhiều file thì nhắn rõ tên file.
+3. Đang gõ dở trong một ô Excel hay đang mở hộp thoại thì Office không nhận lệnh: bấm Enter hoặc đóng hộp thoại trước.
+4. Sửa xong là chưa lưu, tự lưu hoặc nhờ bot lưu. File trên OneDrive đang bật AutoSave thì sửa là lưu liền.
+5. Muốn lùi: Word, PowerPoint bấm Ctrl+Z. Excel có thể không Ctrl+Z được, mở bản cũ đã cất: đoạn chat ghi đường dẫn, bấm vào là mở.
+6. Bật Track Changes trong Word trước khi nhờ thì chỗ nào bot sửa cũng hiện dấu.
+Bot không chạy macro, không ghi công thức lấy số từ mạng hay file khác. Office chạy bằng quyền quản trị (Run as administrator) thì bot không nối được.
+
+APP CRAFT (BẢNG TÍNH, PDF, VĂN BẢN, TRÌNH CHIẾU, ẢNH, PHIM, ÂM THANH...)
+
+Dùng app ArtCraft đã cài trên máy. Chưa cài thì không thấy mục App Craft, và không ảnh hưởng chi tới phần còn lại.
+1. Bấm nút App bên cạnh ba ô phần mềm, bật app muốn cho bot dùng. Tắt sẵn.
+2. Chọn một thư mục. Bot chỉ mở và ghi file trong thư mục đó.
+3. Nhắn kèm tên file, ví dụ "đọc bao_gia.xlsx, cộng tiền theo phòng" hoặc "ghép hai file PDF mặt bằng, mặt đứng".
+4. Lưu đè file có sẵn thì bot hỏi, trừ khi anh/chị đã nói rõ trong tin nhắn. Bản cũ được chép lại trước khi đè.
+5. App chạy ngầm, không hiện cửa sổ. Bot báo xong thì mở file ra xem. File đang mở trong app khác thì đóng trước.
+Mười app dùng được: GridCraft (bảng tính), PdfCraft (PDF), CADCraft (bản vẽ dwg, dxf), DeckCraft (trình chiếu), FilmCraft (dựng phim), LightCraft (chỉnh ảnh chụp), PhotoCraft (ghép, sửa ảnh), SoundCraft (âm thanh), VectorCraft (vẽ vector), WordCraft (văn bản). Bật app nào thì bot mới thấy app đó, nên chỉ bật app cần dùng.
+Bot không chạy script, không cài plugin, không tải thêm, không xoá hay đổi tên file, không đổi cài đặt của app; những việc đó tự làm trong app. LightCraft làm trên thư viện tạm, không đụng thư viện ảnh của anh/chị, và luôn xuất ra tên mới.
+GridCraft còn là bản đầu, file Excel quan trọng thì bảo bot lưu ra tên mới. Xuất PDF từ bảng tính bị mất chữ có dấu, nên bot không làm việc đó.
+
+NHẮN TỪ ĐIỆN THOẠI QUA TELEGRAM
+
+Nhắn cho bot Telegram của riêng anh/chị, bot làm trên máy tính rồi trả lời về điện thoại. Tắt sẵn, nối một lần chừng 5 phút.
+Cần: điện thoại có Telegram. Máy tính phải mở, không ngủ (Windows: Settings, System, Power, chỗ Sleep chọn Never), và bong bóng đang chạy. Gạt Mở cùng Windows thì máy khởi động lại, đăng nhập xong là nhắn được.
+
+Nối:
+1. Bong bóng: nút ba gạch, Điện thoại (Telegram).
+2. Bấm Mở Telegram trên web, đăng nhập bằng cách quét mã trong app Telegram ở điện thoại. Làm trên máy tính cho khỏi gõ tay dòng mã dài.
+3. Bấm Mở BotFather, nhắn /newbot. Nó hỏi tên thì đặt gì cũng được, hỏi username thì đặt chữ không dấu, có chữ bot ở cuối, ví dụ may_nha_123_bot.
+4. BotFather trả về một dòng mã dài có dấu hai chấm. Chép dòng đó, dán vào ô trong bong bóng, bấm Nối. Mã này như chìa khoá, đừng gửi cho ai.
+5. Lấy điện thoại quét mã QR vừa hiện, bấm Bắt đầu (Start). Máy tính hiện đúng tên của mình thì bấm Đúng là tôi. Xong thì đăng xuất Telegram trên web cũng được.
+
+Dùng:
+1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì bấm micro trên bàn phím điện thoại, chữ hiện ra rồi gửi. Chưa nghe được tin thoại, chưa nhận tệp.
+2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
+3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm, kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
+4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Đang ngồi ở máy thì điện thoại không kêu.
+5. /trangthai xem máy đang làm gì, /dung để dừng, /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
+6. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
+
+Giữ an toàn:
+1. Tin và ảnh đi qua máy chủ Telegram.
+2. Ai vào được tài khoản Telegram của anh/chị thì sai việc được máy tính này. Bật Xác minh hai bước (Two-Step Verification) và Khoá mật mã (Passcode Lock) trong phần cài đặt Telegram.
+3. Mất điện thoại hoặc thôi dùng: cũng trong mục đó, gạt tắt, hoặc bấm Ngắt điện thoại. Lộ mã bot thì nhắn BotFather /revoke rồi nối lại.
+4. Mỗi máy tính một bot riêng. Nhà mạng chặn Telegram thì phần này không chạy, phần khác vẫn bình thường.
+
+TẮT HẲN BONG BÓNG
+
+1. Rê chuột vào nút tròn, bấm dấu x nhỏ ở góc nút. Hoặc bấm nút ba gạch trên đầu khung, chọn Tắt bong bóng.
+2. Nó hỏi lại một câu rồi mới tắt. Bot đang làm dở thì việc đó dừng lại, đoạn chat vẫn còn.
+3. Mở lại như ở phần MỞ BONG BÓNG.
+
+Muốn bớt chuyển động thì tắt Animation effects trong Settings, Accessibility, Visual effects của Windows.
+
+Máy đã cài và đăng nhập Claude, Gemini, ChatGPT từ bản trước thì bong bóng dùng luôn. Chưa có thì bấm nút Cài đặt, Đăng nhập trong khung.
+
+COMMENT TRÊN MODEL SKETCHUP
+
+1. SketchUp đang mở thì đầu khung chat có nút Comment (hình khung lời thoại). Bấm nút đó, qua SketchUp bấm vào món cần sửa, bong bóng tự lên trước cho anh/chị gõ, Enter để lưu.
+2. Nhắn "sửa theo comment" hoặc "làm comment 3". Bot làm xong thì trả lời dưới comment đó, anh/chị xem rồi tự tích Xong.
+3. Comment nằm trong file .skp, nhớ lưu file. Comment đã ghim từ các bản trước vẫn còn.
+
+ĐOẠN CHAT THEO TỪNG FILE
+
+1. Qua cửa sổ mở file nào thì bong bóng mời mở đoạn chat của file đó, bấm Mở đoạn đó.
+2. Nút ba gạch: mấy đoạn của file đang dùng nằm trên đầu, đoạn khác nằm dưới. Đoạn chat cũ trong SketchUp cũng ở đây.
+3. Bấm Chat mới thì đoạn cũ của file còn nguyên.
+
+CLAUDE CODE, APP CLAUDE LÀM TRONG SKETCHUP
+
+Nút ba gạch, Claude bên ngoài. Tắt sẵn. Bật rồi thì mỗi lần nó sửa model, câu hỏi hiện trong bong bóng này. Đã nối từ bản trước thì khỏi làm lại.
+
+SketchUp không còn khung chat riêng, ba việc trên đã dời hết về bong bóng.
+
+QUYỀN
+
+Năm cấp độ như trước; xoá, ghi đè, lưu thì hỏi, trừ khi anh/chị đã nói rõ trong tin nhắn.
+
+QUAY LẠI BẢN CŨ
+
+1. Giải nén gói cũ (từ beta.28), đóng ba phần mềm rồi bấm đúp CAI_DAT.BAT trong đó. Nó cài đè lại đúng bản cũ cho cả ba. Đoạn chat, quy tắc, kỹ năng, comment còn nguyên.
+2. Bỏ luôn bong bóng: gạt tắt Mở cùng Windows nếu đang bật, đóng ba phần mềm, chờ nửa phút, rồi xoá thư mục %LOCALAPPDATA%\Programs\VGD_AI_Chat và biểu tượng ngoài màn hình. Khi đó nút trong SketchUp chỉ nhắc cài lại.

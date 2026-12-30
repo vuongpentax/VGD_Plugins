@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="3ds Max" ProductType="Application" Name="VGD 3dsMax MCP" Description="Cho Claude trên cùng máy xem và sửa cảnh 3ds Max" AppVersion="0.1.0" ProductCode="{5C5B2F0E-6C1B-4B8C-9C55-0E1F5B0C7A21}" UpgradeCode="{E0B7B0C5-3A5C-4E0B-8A47-7E2D9B9D2C34}">
+  <CompanyDetails Name="VGD" />
+  <!-- SeriesMax bắt buộc phải có; để dư cho các bản sau -->
+  <Components Description="pre-start-up scripts parts">
+    <RuntimeRequirements OS="Win64" Platform="3ds Max" SeriesMin="2022" SeriesMax="2035" />
+    <ComponentEntry AppName="VGDMcpMenu" Version="1.0.0" ModuleName="./Contents/menu.ms" />
+  </Components>
+  <Components Description="post-start-up scripts parts">
+    <RuntimeRequirements OS="Win64" Platform="3ds Max" SeriesMin="2022" SeriesMax="2035" />
+    <ComponentEntry AppName="VGDMcpStart" Version="1.0.0" ModuleName="./Contents/khoi_dong.ms" />
+  </Components>
+</ApplicationPackage>

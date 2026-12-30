@@ -1,0 +1,6 @@
+name "VGD 3dsMax MCP"
+version 1
+extract to "$temp/VGD_3dsMax_MCP_cai_dat"
+run "cai_dat.ms"
+drop "cai_dat.ms"
+clear temp on MAX exit

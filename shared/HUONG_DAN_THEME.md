@@ -58,11 +58,12 @@ Kit đã cung cấp sẵn: `color-scheme`, font Manrope (bundle sẵn, không c�
 
 ## 4. Hiện trạng các plugin
 
-Mọi plugin có giao diện đều dùng bộ theme chung (`vgd-theme.css`, `vgd-controls.css`, `vgd-theme.js`; 13 bản sao do `tools/sync_vgd_theme.py` chép) và `<body class="vgd-ui">`.
+Mọi plugin có giao diện đều dùng bộ theme chung (`vgd-theme.css`, `vgd-controls.css`, `vgd-theme.js`; 14 bản sao do `tools/sync_vgd_theme.py` chép) và `<body class="vgd-ui">`.
 
 | Plugin | File dialog | Key lưu theme |
 |---|---|---|
 | VGD Dim | `runtime/vgd_dim/dialog.html` | `vgd.dim.theme` |
+| VGD AI Chat | `runtime/vgd_ai_chat/ui/index.html` | `vgd.claude_chat.theme` |
 | VGD Cabinet | `runtime/vgd_cabinet/VGD_Cabinet_UI.html` (nhúng bằng `ui_renderer.rb`) | `vgd_cabinet_theme` |
 | VGD Cabinet Draw | `runtime/vgd_cabinet_draw/dialog.html` | `vgd.cabinet_draw.theme` |
 | VGD Center | `vgd_center/dialog.html` | `vgd-center-theme` |
@@ -100,7 +101,7 @@ Test từng plugin kiểm các điều trên (`dev/test_ui*.cjs`, `dev/test_them
 
 ## 7. Trước khi phát hành
 
-- `python tools/sync_vgd_theme.py --check` phải báo đủ số bản copy khớp (hiện là 13/13).
+- `python tools/sync_vgd_theme.py --check` phải báo đủ số bản copy khớp (hiện là 14/14).
 - Mở dialog trong SketchUp ở cả hai theme. Ghi rõ đã thử thủ công hay chưa, và chưa thử thì không được ghi là đã thử.
 - Kiểm tra icon ở cỡ thật trên toolbar (xem `VGD_ICON_SYSTEM_RULES.md`).
 
