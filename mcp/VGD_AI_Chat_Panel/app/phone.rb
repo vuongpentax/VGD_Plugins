@@ -17,6 +17,8 @@ module VGD
       WRONG = 5
       # Nút trong câu hỏi để lâu hơn chừng này giây thì bấm không tính, hỏi lại
       ASK_SECONDS = 1800
+      # Việc nhắn ở máy tính mà bot cần hỏi: chừng này giây không ai đụng chuột, bàn phím thì mới hỏi qua điện thoại, để người đang ngồi ở máy khỏi bị réo
+      AWAY = 60
       # Tin dài, nhiều ảnh thì Telegram tách ra nhiều tin: chờ chừng này giây rồi mới gom làm một
       SETTLE = 1.2
       TYPING = 4.5
@@ -37,6 +39,7 @@ module VGD
         @talks = {}
         @finished = []
         @queue = []
+        @later = []
         @saved = load
         listen if on?
       end
@@ -158,6 +161,7 @@ module VGD
         return unless on?
 
         @finished.shift.tap { |room| finish(room) } while @finished.any?
+        ask_away
         settle
         type
       end
@@ -191,19 +195,31 @@ module VGD
         @finished |= [room]
       end
 
-      # question: title, place, files, detail, permanent, again, short
-      def ask(room, id, question)
+      # Câu hỏi của lượt nhắn ở máy tính: để đó, máy không có người thì mới hỏi qua điện thoại
+      def later(room, id, question)
+        @later.select! { |one, number, _| one.phone_asking?(number) }
+        @later << [room, id, question]
+      end
+
+      # Người dùng đã về máy: phần còn lại của lượt nhắn ở máy tính thì xem ở đó
+      def forget(room)
+        @talks.delete(room.id)
+      end
+
+      # question: title, place, files, detail, permanent, again, short. away: việc nhắn ở máy tính
+      def ask(room, id, question, away = false)
         return unless on?
 
         whole = question[:detail].to_s
-        lines = ["<b>#{PhoneLink::Words.safe(question[:title])}</b>", room_line(room), PhoneLink::Words.safe(question[:place])]
+        head = away ? "<i>Việc nhắn ở máy tính: #{PhoneLink::Words.safe(room.title)}</i>" : room_line(room)
+        lines = ["<b>#{PhoneLink::Words.safe(question[:title])}</b>", head, PhoneLink::Words.safe(question[:place])]
         files = question[:files].to_a.map { |f| "• <code>#{PhoneLink::Words.safe(f)}</code>" }.join("\n")
         long = whole.size + files.size > DETAIL
         lines << files if files.size < DETAIL / 2
         lines << (long ? 'Nội dung dài nên nằm trong tệp gửi ngay trước tin này, đọc rồi hãy bấm.' : ("<pre>#{PhoneLink::Words.safe(whole)}</pre>" unless whole.strip.empty?))
         lines << 'Việc này Ctrl+Z không lấy lại được.' if question[:permanent]
         choices = { '1' => "Cho phép: #{question[:short]}", '2' => (question[:again] ? 'Cho phép hết lượt này' : nil), '0' => 'Không cho phép' }.compact
-        put = -> { offer(lines.compact.reject(&:empty?).join("\n"), choices, room: room, id: id) { |choice| room.phone_answer(id, choice != '0', choice == '2') } }
+        put = -> { offer(lines.compact.reject(&:empty?).join("\n"), choices, room: room, id: id) { |choice| pressed(room, id, choice) } }
         return put.call unless long
 
         send_file('noi_dung.txt', 'text/plain', [question[:files].to_a.join("\n"), whole].reject(&:empty?).join("\n\n")) do |error|
@@ -222,6 +238,30 @@ module VGD
 
       def now
         Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+
+      # Không ai đụng máy đã lâu, hoặc điện thoại vừa được dùng sau lần cuối đụng máy
+      def away?
+        idle = PhoneLink::Idle.seconds
+        idle >= AWAY || (!@heard.nil? && now - @heard < idle)
+      end
+
+      def ask_away
+        return if @later.empty?
+
+        @later.select! { |room, id, _| room.phone_asking?(id) }
+        return unless @later.any? && away?
+
+        @later.shift(@later.size).each do |room, id, question|
+          room.phone_takes
+          ask(room, id, question, true)
+        end
+      end
+
+      # Trả lời câu hỏi của đoạn nào thì từ đó nói chuyện với đoạn đó, trừ khi điện thoại đang có việc dở ở đoạn khác
+      def pressed(room, id, choice)
+        @room_id = room.id if @queue.empty? && !@rooms.find(@room_id)&.phone_hears?
+        room.phone_answer(id, choice != '0', choice == '2')
       end
 
       def file
@@ -312,6 +352,8 @@ module VGD
         return unless chat['type'] == 'private' && chat['id'] == from['id'] && from['is_bot'] != true
         return try_code(message, from) && nil if @stage == 'ghep'
         return unless on? && from['id'] == owner
+
+        @heard = now unless stale
         return message if stale && words(message) !~ %r{\A/}
 
         take(message) unless stale
@@ -438,9 +480,11 @@ module VGD
         dropped = @queue.size
         @queue.clear
         @heap = nil
-        busy = room.busy?
+        busy, told = room.busy?, room.phone_hears?
         room.halt('Đã dừng từ điện thoại.') if busy
-        say("#{'Không có việc nào đang làm.' unless busy}#{" Bỏ luôn #{dropped} tin đang chờ." if dropped.positive?}".strip) if !busy || dropped.positive?
+        # Lượt điện thoại đang theo dõi thì tự nó báo đã dừng
+        said = [busy ? ('Đã dừng việc nhắn ở máy tính.' unless told) : 'Không có việc nào đang làm.', ("Bỏ luôn #{dropped} tin đang chờ." if dropped.positive?)].compact
+        say(said.join(' ')) if said.any?
       end
 
       def fresh
@@ -479,6 +523,7 @@ module VGD
       def press(press, stale)
         return unless on? && press.dig('from', 'id') == owner
 
+        @heard = now unless stale
         mark, key = press['data'].to_s.split(':', 2)
         one = @asks[mark]
         unless one && one[:choices].key?(key)

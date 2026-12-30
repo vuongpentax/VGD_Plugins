@@ -107,8 +107,9 @@ Dùng:
 1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì bấm micro trên bàn phím điện thoại, chữ hiện ra rồi gửi. Chưa nghe được tin thoại, chưa nhận tệp.
 2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
 3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm, kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
-4. /trangthai xem máy đang làm gì, /dung để dừng, /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
-5. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
+4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Đang ngồi ở máy thì điện thoại không kêu.
+5. /trangthai xem máy đang làm gì, /dung để dừng, /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
+6. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
 
 Giữ an toàn:
 1. Tin và ảnh đi qua máy chủ Telegram.

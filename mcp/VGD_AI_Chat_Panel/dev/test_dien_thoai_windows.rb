@@ -22,6 +22,20 @@ check('khoá rồi mở lại đúng') { Secret.unlock(kept).force_encoding('UTF
 check('trong tệp không thấy chữ gốc') { !kept.unpack1('m').include?('xxxx') }
 check('tệp bị sửa thì không mở được') { Secret.unlock(kept.sub(/.{8}\z/, 'AAAAAAA=')).nil? && Secret.unlock('').nil? && Secret.unlock(nil).nil? }
 
+# Bao lâu không ai đụng máy: đứng yên thì tăng dần, nhích chuột thì về 0
+mouse = Fiddle::Function.new(Fiddle.dlopen('user32')['mouse_event'], [Fiddle::TYPE_INT] * 4 + [Fiddle::TYPE_VOIDP], Fiddle::TYPE_VOID)
+check('biết máy có ai đụng không') do
+  mouse.call(1, 1, 1, 0, nil)
+  sleep 0.1
+  first = Idle.seconds
+  sleep 1.5
+  still = Idle.seconds
+  mouse.call(1, -1, -1, 0, nil)
+  sleep 0.1
+  back = Idle.seconds
+  first < 0.6 && still.between?(1.4, 2.5) && back < 0.6 ? true : [first, still, back]
+end
+
 # Máy chủ thật của Telegram, mã bịa: tới nơi, đúng chứng chỉ, bị từ chối
 check('tới được Telegram thật qua HTTPS') do
   Telegram.new('1:x').call('getMe')

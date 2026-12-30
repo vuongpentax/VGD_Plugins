@@ -4,6 +4,7 @@ module VGD
   module AiChat
     # Phần của một đoạn chat dính tới điện thoại (phone.rb), đặt chồng lên Panel. Lượt bắt đầu từ điện thoại đi đúng đường của tin gõ ở máy tính:
     # cùng Gate, cùng câu hỏi, cùng model đang chọn. Câu hỏi hiện ở cả hai nơi, bấm nơi nào trước thì tính nơi đó.
+    # Lượt nhắn ở máy tính thì ở lại máy tính, trừ khi bot cần hỏi mà không có ai ở máy: câu hỏi qua điện thoại, và phần còn lại của lượt cũng báo qua đó, tới khi có người trả lời ở máy.
     module PhoneRoom
       # Gửi kèm tin từ điện thoại, thay cho dòng báo tin có giọng nói
       NOTE = '[Người dùng nhắn từ điện thoại, không ngồi ở máy, có thể đọc bằng giọng nói nên tên và số có thể sai: chỗ nào vô lý thì hỏi lại. Họ chỉ thấy câu trả lời và ảnh khung nhìn chụp sau lần sửa cuối, ' \
@@ -31,8 +32,21 @@ module VGD
       end
 
       def phone_answer(id, allowed, again)
+        @pressed = true
         answer(id, allowed, again)
         nil
+      ensure
+        @pressed = false
+      end
+
+      # Câu hỏi của lượt nhắn ở máy tính vừa được gửi qua điện thoại
+      def phone_takes
+        @away = true
+      end
+
+      # Điện thoại có đang theo dõi lượt này không
+      def phone_hears?
+        @by_phone == true || @away == true
       end
 
       def phone_asking?(id)
@@ -43,13 +57,13 @@ module VGD
         @tab.planned == true && @turn.nil?
       end
 
-      # Lượt từ điện thoại đang chạy, không phải đang chờ bấm
+      # Lượt điện thoại đang theo dõi còn chạy, không phải đang chờ bấm
       def phone_working?
-        @by_phone == true && !@turn.nil? && !asking?
+        phone_hears? && !@turn.nil? && !asking?
       end
 
       def phone_status
-        now = @turn ? (asking? ? 'Đang chờ anh/chị cho phép, bấm nút ở câu hỏi phía trên.' : 'Đang làm.') : 'Đang rảnh.'
+        now = @turn ? (asking? ? 'Đang chờ anh/chị cho phép, bấm nút ở câu hỏi trong khung này.' : 'Đang làm.') : 'Đang rảnh.'
         apps = %w[su max cad].map do |id|
           open = @links.of(id).windows
           "#{Links::NAMES[id]}: #{open.empty? ? 'chưa mở' : open.map { |window| "#{window.name}#{' (chưa lưu)' if window.changed}" }.join(', ')}"
@@ -90,6 +104,7 @@ module VGD
 
       def start_turn(*)
         @by_phone = @next_by_phone == true
+        @away = false
         super
       end
 
@@ -106,7 +121,7 @@ module VGD
       def add_log(role, text, tab = @tab, sent = [], more = {})
         more = more.merge('dt' => true) if role == 'user' && @by_phone
         super
-        return unless tab.equal?(@work) && (@by_phone || @next_by_phone)
+        return unless tab.equal?(@work) && (phone_hears? || @next_by_phone)
 
         @phone_error = true if role == 'error'
         phone&.wrote(self, role, text)
@@ -115,32 +130,42 @@ module VGD
       def ask(kinds, files, detail, place = nil, &done)
         before = @question_id
         super
-        return unless @by_phone && @question_id != before && @questions.key?(@question_id)
+        return unless phone && @question_id != before && @questions.key?(@question_id)
 
         names = files.to_a.map { |file| File.basename(file.to_s) }
-        phone&.ask(self, @question_id, title: "Cho phép #{kinds.join(', ')}?", place: place.to_h.values_at('app', 'file').compact.reject(&:empty?).join(', '), files: files, detail: detail,
-                                       permanent: (kinds & Risk::PERMANENT).any?, again: (kinds - Risk::REPEATABLE).empty?, short: [kinds.join(', '), (names.first if names.size == 1)].compact.join(' '))
+        question = { title: "Cho phép #{kinds.join(', ')}?", place: place.to_h.values_at('app', 'file').compact.reject(&:empty?).join(', '), files: files, detail: detail,
+                     permanent: (kinds & Risk::PERMANENT).any?, again: (kinds - Risk::REPEATABLE).empty?, short: [kinds.join(', '), (names.first if names.size == 1)].compact.join(' ') }
+        @by_phone ? phone.ask(self, @question_id, question) : phone.later(self, @question_id, question)
       end
 
       def answer(id, allowed, again = false)
-        phone&.answered(self, id, allowed) if @by_phone && @questions.key?(id)
+        if phone_hears? && @questions.key?(id)
+          phone&.answered(self, id, allowed)
+          back_at_pc unless @by_phone || @pressed
+        end
         super
+      end
+
+      # Vừa có người trả lời ở máy
+      def back_at_pc
+        @away = false
+        phone&.forget(self)
       end
 
       def over
         super
-        phone&.over(self) if @by_phone
-        @by_phone = false
+        phone&.over(self) if phone_hears?
+        @by_phone = @away = false
       end
 
       # Gọi sau mỗi lần bot sửa xong một cửa sổ
       def about(tab, window)
-        phone&.changed(self) if @by_phone && @turn
+        phone&.changed(self) if phone_hears? && @turn
         super
       end
 
       def new_tools
-        super.tap { |tools| tools.on_picture = ->(kind, data) { phone&.picture(self, kind, data) if @by_phone } }
+        super.tap { |tools| tools.on_picture = ->(kind, data) { phone&.picture(self, kind, data) if phone_hears? } }
       end
 
       def push_state

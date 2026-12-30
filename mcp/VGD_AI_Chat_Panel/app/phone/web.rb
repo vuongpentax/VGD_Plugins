@@ -93,6 +93,25 @@ module VGD
         end
       end
 
+      # Bao nhiêu giây rồi không ai đụng chuột, bàn phím của máy này
+      module Idle
+        class << self
+          def seconds
+            info = [8, 0].pack('L2')
+            raise "Windows không cho biết (#{Fiddle.win32_last_error})" if function('user32', 'GetLastInputInfo', [Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT).call(info).zero?
+
+            # Đồng hồ 32 bit của Windows quay về 0 sau 49 ngày
+            ((function('kernel32', 'GetTickCount', [], Fiddle::TYPE_INT).call - info.unpack('L2')[1]) % 2**32) / 1000.0
+          end
+
+          private
+
+          def function(dll, name, types, result)
+            (@functions ||= {})[name] ||= Fiddle::Function.new(Fiddle.dlopen(dll)[name], types, result)
+          end
+        end
+      end
+
       # Khoá dữ liệu bằng DPAPI: chỉ đúng tài khoản Windows này trên máy này mở ra được, chép tệp qua máy khác là vô dụng
       module Secret
         NO_WINDOW = 1

@@ -2,6 +2,12 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Xác nhận từ xa việc nhắn ở máy tính (beta.44):
+
+- Nhắn việc ở máy tính rồi đi chỗ khác, bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì câu hỏi có nút bấm gửi qua điện thoại đã ghép. Vừa rời máy mà nhắn gì từ điện thoại thì hỏi qua ngay.
+- Bấm ở máy hay ở điện thoại đều được, bên nào trước thì tính bên đó. Trả lời qua điện thoại thì kết quả của việc đó cũng gửi về điện thoại. Đang ngồi ở máy thì điện thoại không kêu.
+- Nhắn /dung lúc máy đang làm việc nhắn ở máy tính thì có báo đã dừng.
+
 Mở cùng Windows (beta.43):
 
 - Nút gạt Mở cùng Windows trong ngăn bên trái, và trong mục Điện thoại khi đã nối. Tắt sẵn. Bật thì đăng nhập Windows xong bong bóng tự mở, thu gọn sẵn thành nút tròn, không giành con trỏ.

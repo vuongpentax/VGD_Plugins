@@ -4,5 +4,7 @@ require File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_p
 require File.join(__dir__, 'win_process_linux.rb')
 %w[web telegram].each { |name| require File.expand_path("../app/phone/#{name}.rb", __dir__) }
 require File.join(__dir__, 'web_linux.rb')
+# Bao lâu không ai đụng máy thì bài test ghi trong tệp
+VGD::AiChat::PhoneLink::Idle.define_singleton_method(:seconds) { ENV['VGD_TEST_IDLE'] ? File.read(ENV['VGD_TEST_IDLE']).to_f : 0.0 }
 VGD::AiChat::PhoneLink::Telegram.base = ENV['VGD_TEST_TELEGRAM'] if ENV['VGD_TEST_TELEGRAM']
 load File.expand_path('../app/khung.rb', __dir__)

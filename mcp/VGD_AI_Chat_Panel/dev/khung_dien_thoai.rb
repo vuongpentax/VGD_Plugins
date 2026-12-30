@@ -5,4 +5,6 @@ app, base = ARGV.shift(2)
 app = app.dup.force_encoding('UTF-8').tr('\\', '/')
 %w[web telegram].each { |name| require File.join(app, 'phone', "#{name}.rb") }
 VGD::AiChat::PhoneLink::Telegram.base = base
+# Bao lâu không ai đụng máy thì bài test ghi trong tệp
+VGD::AiChat::PhoneLink::Idle.define_singleton_method(:seconds) { ENV['VGD_TEST_IDLE'] ? File.read(ENV['VGD_TEST_IDLE']).to_f : 0.0 }
 load File.join(app, 'khung.rb')

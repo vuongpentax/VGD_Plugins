@@ -32,8 +32,22 @@ class Phone(unittest.TestCase):
     def setUpClass(cls):
         cls.tele = tg.Telegram()
         os.environ['VGD_TEST_TELEGRAM'] = cls.tele.base
+        os.environ['VGD_TEST_IDLE'] = os.path.join(tc.DATA, 'dung_yen.txt')
+        cls.untouched(0)
         cls.max = tc.ve.PanelLink(tc.scene.Tools())
         cls.open()
+
+    @classmethod
+    def untouched(cls, seconds):
+        """Máy tính chừng này giây rồi không ai đụng tới."""
+        path = os.environ['VGD_TEST_IDLE']
+        with open(path + '.moi', 'w') as f:
+            f.write(str(seconds))
+        for _ in range(50):
+            try:
+                return os.replace(path + '.moi', path)
+            except PermissionError:  # khung chat đang đọc
+                time.sleep(0.02)
 
     @classmethod
     def command(cls):
@@ -349,6 +363,84 @@ class Phone(unittest.TestCase):
         self.quiet(1)
         self.assertFalse(self.tele.sent(ME, since))
         self.assertNotIn('nhắn từ điện thoại', self.heard()[-1])
+
+    # ---- nhắn ở máy tính rồi đi chỗ khác
+
+    def pc_asks(self):
+        """Nhắn ở máy tính một việc cần phép. Trả về mốc tin, câu hỏi hiện ở máy."""
+        known, since = len(self.khung.every('question')), self.mark()
+        self.khung.send(BOX)
+        return since, self.khung.wait(lambda: self.khung.last('question') if len(self.khung.every('question')) > known else None)
+
+    def test_18a_away_from_the_pc(self):
+        self.mode('default')
+        boxes = len(list(tc.RT.objects))
+        since, _ = self.pc_asks()
+        self.quiet(1.5)
+        self.assertFalse(self.tele.sent(ME, since), 'đang ngồi ở máy thì không réo điện thoại')
+        self.untouched(61)
+        question = self.got(since, 'Cho phép')
+        self.assertIn('Việc nhắn ở máy tính: ', question['text'])
+        self.assertFalse(question['silent'])
+        yes = self.button(question, 'Cho phép: ')
+        self.tele.press(OTHER, yes)
+        self.quiet(1)
+        self.assertEqual(len(list(tc.RT.objects)), boxes)
+        self.tele.press(ME, yes)
+        # Trả lời qua điện thoại thì kết quả cũng về điện thoại
+        self.got(since, 'Đã nghe')
+        self.assertEqual(len(list(tc.RT.objects)), boxes + 1)
+        self.assertEqual(len([one for one in self.tele.sent(ME, since) if 'Cho phép ' in one['text']]), 1)
+        self.assertNotIn('nhắn từ điện thoại', self.heard()[-1])
+        # Bấm lại nút cũ thì không tính
+        self.idle()
+        self.tele.press(ME, yes, question['number'])
+        self.quiet(1)
+        self.assertEqual(len(list(tc.RT.objects)), boxes + 1)
+        self.untouched(0)
+        since = self.mark()
+        self.khung.turn('lượt sau ở máy')
+        self.quiet(1)
+        self.assertFalse(self.tele.sent(ME, since), 'lượt sau không có gì phải hỏi thì ở lại máy tính')
+
+    def test_18b_back_at_the_pc(self):
+        self.mode('default')
+        self.untouched(61)
+        since, here = self.pc_asks()
+        question = self.got(since, 'Cho phép')
+        self.untouched(0)
+        self.khung.call('answer', here['id'], True, False)
+        self.khung.wait(lambda: '(bấm ở máy tính)' in self.tele.messages[question['number']]['text'])
+        self.idle()
+        self.quiet(1)
+        self.assertEqual(len(self.tele.sent(ME, since)), 1, 'về máy rồi thì xem ở máy')
+        # Trả lời ở máy trước khi hỏi qua điện thoại thì điện thoại không thấy gì
+        since, here = self.pc_asks()
+        self.khung.call('answer', here['id'], False, False)
+        self.untouched(61)
+        self.idle()
+        self.quiet(1)
+        self.assertFalse(self.tele.sent(ME, since))
+        self.untouched(0)
+
+    def test_18c_phone_in_hand(self):
+        """Vừa rời máy đã nhắn từ điện thoại: khỏi chờ hết một phút."""
+        self.mode('default')
+        since, _ = self.pc_asks()
+        self.untouched(20)
+        self.say('/trangthai')
+        self.got(since, 'Đang chờ anh/chị cho phép')
+        question = self.got(since, 'Cho phép ')
+        self.tele.press(ME, self.button(question, 'Không cho phép'))
+        self.got(since, 'KET QUA max_build LOI')
+        self.idle()
+        self.untouched(0)
+        known, since = self.starts(), self.mark()
+        self.khung.send('CHO 60')
+        self.khung.wait(lambda: self.starts() > known)
+        self.say('/dung')
+        self.got(since, 'Đã dừng việc nhắn ở máy tính.')
+        self.idle()
 
     # ---- mất mạng, tắt mở lại
 
