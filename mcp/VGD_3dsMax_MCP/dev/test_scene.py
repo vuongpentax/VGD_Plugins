@@ -223,6 +223,16 @@ class Picture(unittest.TestCase):
         RT.deaf, self.screen = True, lambda: fake_max.bands(RT.colors)
         self.look('dò lại', 3)
 
+    def test_refused_way_is_skipped(self):
+        RT.save_gamma, save = 2.2, RT.save
+
+        def picky(shot, gamma=None):
+            if gamma == 1.0:
+                raise RuntimeError('không nhận gamma')
+            save(shot, **({'gamma': gamma} if gamma else {}))
+        RT.save = picky
+        self.look('từ chối một cách', 3)
+
     def test_other_windows_on_top(self):
         RT.dib_steps, RT.deaf = 1, True
         for part, color in ((0.5, (247, 247, 245)), (0.6, (40, 40, 40))):

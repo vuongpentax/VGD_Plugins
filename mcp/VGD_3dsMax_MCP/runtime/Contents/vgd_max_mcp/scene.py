@@ -460,8 +460,11 @@ def _way():
         return last
     best, missed = None, 0
     for corrected, gamma in [last[:2]] + [shot for shot in SHOTS if shot != last[:2]]:
-        image = _dib(corrected, gamma)
-        found = None if image.isNull() else true_color.power(image, real)
+        try:
+            image = _dib(corrected, gamma)
+            found = None if image.isNull() else true_color.power(image, real)
+        except RuntimeError:  # bản 3ds Max này không chịu cách chụp đó
+            found = None
         if found is None:
             missed += 1
             if missed == 2 and best is None:  # khung nhìn đang bị che, thử nữa cũng vậy
