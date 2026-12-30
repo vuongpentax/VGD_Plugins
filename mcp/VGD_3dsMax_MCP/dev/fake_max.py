@@ -1,8 +1,10 @@
 """3ds Max giả để chạy test ngoài 3ds Max: chỉ đủ các hàm pymxs mà phần nối gọi tới. Không thay được 3ds Max thật."""
 import math
 import os
+import struct
 import sys
 import types
+import zlib
 
 
 class Point3(object):
@@ -90,6 +92,18 @@ class Hold(object):
         return self.puts
 
 
+# Khung nhìn giả: các dải màu đứng, mỗi dải rộng chừng này
+BAND = 20
+COLORS = [(0, 0, 0), (128, 128, 128), (217, 244, 255), (96, 96, 96), (225, 88, 199), (30, 30, 30), (174, 174, 174), (0, 200, 220), (60, 90, 40), (196, 196, 196), (109, 136, 147), (75, 75, 75)]
+
+
+def bands(colors, wide=1000, tall=500, alpha=255):
+    from vgd_max_mcp.qt import QtGui
+    row = b''.join(bytes((*reversed(colors[x // BAND % len(colors)]), alpha)) for x in range(wide))
+    data = row * tall
+    return QtGui.QImage(data, wide, tall, wide * 4, QtGui.QImage.Format_ARGB32).copy()
+
+
 class Scene(object):
     """Đóng vai pymxs.runtime."""
 
@@ -107,8 +121,11 @@ class Scene(object):
         self.viewport = types.SimpleNamespace(getType=lambda: self.view[0], getTM=lambda: self.view[1], getCamera=lambda: self.view[2],
                                               setType=lambda v: self._view(0, str(v)), setTM=lambda v: self._view(1, v), setCamera=lambda c: self._view(2, c),
                                               getViewportDib=self._dib)
-        # Màu thật trên khung nhìn, và gamma mà Preferences đặt cho lúc ghi ảnh
-        self.gray, self.save_gamma = 90, 1.0
+        # Ảnh khung nhìn đi lệch những đâu, chỉnh theo từng máy muốn thử:
+        # save_gamma: Preferences đặt cho lúc ghi ảnh. dib_steps: getViewportDib đã làm sáng sẵn mấy lần, gammaCorrect nói gì cũng vậy, getPixels cũng thấy y vậy.
+        # deaf: save bỏ qua gamma. tag: gamma ghi kèm trong tệp PNG. alpha: độ đục của điểm ảnh
+        self.save_gamma, self.dib_steps, self.deaf, self.tag, self.alpha = 1.0, 0, False, None, 255
+        self.colors = COLORS
         self.on_execute = lambda code: 'OK'
 
     def _view(self, i, value):
@@ -236,21 +253,27 @@ class Scene(object):
 
     # Như 3ds Max: không nói gì thì getViewportDib chỉnh gamma 2.2, và save còn chỉnh theo Preferences
     @staticmethod
-    def _bright(value, gamma):
-        return int(round(255 * (value / 255.0) ** (1 / gamma)))
+    def _bright(color, gamma):
+        return tuple(int(round(255 * (value / 255.0) ** (1 / gamma))) for value in color)
 
     def _dib(self, gammaCorrect=True):
-        return types.SimpleNamespace(filename='', gray=self._bright(self.gray, 2.2) if gammaCorrect else self.gray)
+        colors = self.colors
+        for _ in range(self.dib_steps + bool(gammaCorrect)):
+            colors = [self._bright(color, 2.2) for color in colors]
+        return types.SimpleNamespace(filename='', colors=colors)
 
-    def getPixels(self, shot, _start, count):
-        return [types.SimpleNamespace(r=shot.gray, g=shot.gray, b=shot.gray)] * count
+    def getPixels(self, shot, start, count):
+        return [types.SimpleNamespace(**dict(zip('rgb', shot.colors[int(x) // BAND % len(shot.colors)]))) for x in range(int(start.x), int(start.x) + count)]
 
     def save(self, shot, gamma=None):
-        from vgd_max_mcp.qt import QtGui
-        image = QtGui.QImage(1000, 500, QtGui.QImage.Format_RGB32)
-        gray = self._bright(shot.gray, gamma or self.save_gamma)
-        image.fill(QtGui.QColor(gray, gray, gray))
-        assert image.save(shot.filename)
+        colors = [self._bright(color, self.save_gamma if self.deaf or not gamma else gamma) for color in shot.colors]
+        assert bands(colors, alpha=self.alpha).save(shot.filename)
+        if self.tag:
+            with open(shot.filename, 'rb') as f:
+                data = f.read()
+            part = b'gAMA' + struct.pack('>L', int(self.tag * 100000))
+            with open(shot.filename, 'wb') as f:
+                f.write(data[:33] + struct.pack('>L', 4) + part + struct.pack('>L', zlib.crc32(part)) + data[33:])
 
     def close(self, _shot):
         pass

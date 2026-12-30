@@ -150,14 +150,56 @@ class Tools(unittest.TestCase):
         self.assertEqual(['#view_top', '#view_persp_user', 'tm cũ'], RT.view_log)
         self.assertIn('Không có camera', self.bad('screenshot', camera='x'))
 
-    def test_picture_looks_like_viewport(self):
-        # Ảnh ghi chú phải cùng màu với khung nhìn, dù Preferences có chỉnh gamma lúc ghi file
-        for real in (30, 90, 200):
-            for setting in (1.0, 2.2):
-                RT.gray, RT.save_gamma = real, setting
-                image = QtGui.QImage.fromData(base64.b64decode(scene._picture(400)))
-                self.assertLessEqual(abs(image.pixelColor(10, 10).red() - real), 2, (real, setting))
-        RT.gray, RT.save_gamma = 90, 1.0
+
+def parts(png):
+    """Tên các phần trong tệp PNG."""
+    at, found = 8, []
+    while at < len(png):
+        found.append(png[at + 4:at + 8])
+        at += 12 + int.from_bytes(png[at:at + 4], 'big')
+    return found
+
+
+def seen(png):
+    """Màu người dùng thấy: trình duyệt đổi màu theo gamma, bảng màu ghi kèm trong tệp rồi mới vẽ."""
+    image = QtGui.QImage.fromData(png)
+    if hasattr(QtGui, 'QColorSpace') and image.colorSpace().isValid():
+        image.convertToColorSpace(QtGui.QColorSpace(QtGui.QColorSpace.SRgb))
+    colors = [image.pixelColor(i * fake_max.BAND + 10, 250) for i in range(len(RT.colors))]
+    return [(c.red(), c.green(), c.blue(), c.alpha()) for c in colors]
+
+
+class Picture(unittest.TestCase):
+    """Ảnh ghi chú và ảnh gửi bot phải cùng màu với khung nhìn trên màn hình."""
+
+    def setUp(self):
+        os.environ['LOCALAPPDATA'] = tempfile.mkdtemp()
+        RT.__init__()
+
+    def look(self, name, within=2):
+        png = base64.b64decode(scene._picture(1800))
+        for real, shown in zip(RT.colors, seen(png)):
+            self.assertLessEqual(max(abs(a - b) for a, b in zip(real + (255,), shown)), within, '%s: %s ra %s' % (name, real, shown))
+        self.assertFalse({b'gAMA', b'iCCP', b'cHRM', b'sRGB'} & set(parts(png)), name)
+
+    def test_gamma_on_save(self):
+        for setting in (1.0, 2.2):
+            RT.save_gamma = setting
+            self.look(setting)
+
+    def test_tag_in_file(self):
+        """Điểm ảnh đúng mà tệp ghi kèm gamma sai thì trình duyệt vẫn vẽ ra sáng lóa."""
+        RT.tag = 2.2
+        self.look('gamma ghi kèm')
+
+    def test_machine_of_the_report(self):
+        """Lỗi báo ngày 30/12/2026: xám 128 ra 240, 96 ra 233, đen vẫn đen, tức bị làm sáng ba lần, mà getPixels không thấy chi lạ."""
+        RT.tag, RT.dib_steps, RT.deaf = 2.2, 1, True
+        self.look('máy báo lỗi', 3)
+
+    def test_alpha(self):
+        RT.alpha = 40
+        self.look('trong suốt')
 
 
 if __name__ == '__main__':
