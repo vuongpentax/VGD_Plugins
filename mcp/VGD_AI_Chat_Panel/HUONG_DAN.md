@@ -61,7 +61,7 @@ CHỤP MỘT VÙNG TRÊN MÀN HÌNH
 
 GHI CHÚ NGAY TRÊN HÌNH
 
-1. Xoay phần mềm tới góc cần sửa, bấm nút Ghi chú dưới ô nhắn. Mở nhiều cửa sổ thì chọn cửa sổ cần chụp.
+1. Xoay phần mềm tới góc cần sửa, bấm nút Ghi chú dưới ô nhắn. Mở nhiều cửa sổ thì chọn cửa sổ cần chụp. Với 3ds Max thì đừng để cửa sổ khác che gần kín khung nhìn, nó so màu ảnh với màn hình.
 2. Bấm vào chỗ cần sửa trên hình là có số 1, gõ cần sửa chi. Bấm chỗ khác là số 2, số 3. Kéo số để dời, dấu X để bỏ.
 3. Bấm Gửi cho bot. Muốn viết thêm hay ghi tiếp trên hình khác thì bấm Viết thêm, gửi sau một lần.
 4. Bot xong số nào thì số đó có dấu trong đoạn chat, chưa rõ thì nó hỏi. Bấm vào dòng đó để xem lại chỗ trên hình.

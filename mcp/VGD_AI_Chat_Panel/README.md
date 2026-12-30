@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.44. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.5.1-beta.45. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -68,6 +68,6 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Đã test tự động trên Windows của GitHub Actions: cài bằng `CAI_DAT.BAT`, phần chat, cửa sổ và đường nối thật, chuột và bàn phím thật; ba phần mềm và Claude Code là giả.
 - App Craft: test với GridCraft 0.20.0, PdfCraft 0.23.2, CADCraft 0.22.1, DeckCraft 0.21.0, FilmCraft 0.21.1, LightCraft 0.24.0, PhotoCraft 0.25.0, SoundCraft 0.21.0, VectorCraft 0.27.0, WordCraft 0.22.0 thật, cài từ bộ cài Windows của hãng; model vẫn là giả.
 - Word, Excel, PowerPoint: phần tính chạy với Office giả (`dev/test_office.rb`); lớp COM của Windows và Ruby trong gói chạy với một Excel giả viết bằng C#; tên lệnh đã so với bộ khai báo của Microsoft (`dev/test_office_windows.py`). Chưa chạy với Office thật lần nào.
-- Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35 nhưng chưa chạy lại trên phần mềm thật.
+- Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
 - Điện thoại: `dev/test_dien_thoai.py` với Telegram giả (`dev/telegram_gia.py`), khung chat và đường nối thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

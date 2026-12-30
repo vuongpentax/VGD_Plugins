@@ -2,6 +2,11 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Ảnh 3ds Max đúng màu (beta.45):
+
+- Ảnh khung nhìn 3ds Max trong bảng Ghi chú, và ảnh bot nhận để xem, cùng màu với khung nhìn đang thấy. Bản trước có máy ra ảnh gần trắng xoá vì ảnh bị chỉnh sáng nhiều lần liền.
+- Lúc chụp, 3ds Max so màu ảnh với khung nhìn đang hiện trên màn hình để chọn cách chụp đúng, rồi nhớ cho lần sau. Chỉ so màu, phần cửa sổ khác đang che không vào ảnh. Lần đầu nên để khung nhìn 3ds Max lộ ra ít nhất một nửa.
+
 Xác nhận từ xa việc nhắn ở máy tính (beta.44):
 
 - Nhắn việc ở máy tính rồi đi chỗ khác, bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì câu hỏi có nút bấm gửi qua điện thoại đã ghép. Vừa rời máy mà nhắn gì từ điện thoại thì hỏi qua ngay.

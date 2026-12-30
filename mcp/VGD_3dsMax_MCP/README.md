@@ -29,6 +29,8 @@ Bản đang thử: 0.1.0-beta.2, thay đổi ở [RELEASE_NOTES_v0.1.0.md](RELEA
 
 ## Giới hạn
 
+- Ảnh khung nhìn được so màu với màn hình lúc chụp. Chưa so được lần nào (khung nhìn bị che kín, 3ds Max thu nhỏ, máy đang khoá) thì ảnh có thể sáng hơn thật.
+
 - Bộ lọc MAXScript (`risk.py`) nhận ra lệnh theo chữ trong code, đỡ được việc vô ý chứ không phải hàng rào chống được mọi cách viết. Hàm lạ thì coi như có sửa nên có thể hỏi thừa.
 - Render, mở file nặng làm 3ds Max đứng tới khi xong, vì chạy trên luồng chính.
 - `undo_last` từ chối khi có thao tác khác xen vào, kể cả bấm chọn món.
@@ -37,4 +39,4 @@ Bản đang thử: 0.1.0-beta.2, thay đổi ở [RELEASE_NOTES_v0.1.0.md](RELEA
 ## Trạng thái kiểm thử
 
 - Đã xác minh tự động: bộ lọc lệnh, công cụ, đường nối HTTP, quyền, ô hỏi, gói `.mcpb` chạy với Node, Claude Code thật nối được. Tất cả với **3ds Max giả** (`dev/fake_max.py`), trên Windows với Python 3.7 + PySide2, 3.11 và 3.13 + PySide6.
-- **Chưa xác minh**: 3ds Max thật ở mọi bản, gồm việc cài bằng `.mzp`, menu VGD, `pymxs` thật, chụp khung nhìn, sao lưu; cài `.mcpb` vào app Claude thật.
+- **Chưa xác minh**: 3ds Max thật ở mọi bản, gồm việc cài bằng `.mzp`, menu VGD, `pymxs` thật, màu ảnh khung nhìn, sao lưu; cài `.mcpb` vào app Claude thật.
