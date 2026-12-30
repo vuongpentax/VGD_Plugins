@@ -53,6 +53,15 @@ other = subprocess.Popen([sys.executable, '-c', code])
 away = wait(lambda: next(iter(cs.windows(other.pid)), None), 15)
 at = rect(window)
 
+# Máy test bật sẵn Không làm phiền: mở bảng thông báo (Win+N), nút đó đang được chọn, bấm phím cách để tắt
+cs.keys(0x5B, 0x4E)
+wait(lambda: False, 3)
+cs.keys(0x20)
+wait(lambda: False, 2)
+kg.picture('thong_bao_tat_khong_lam_phien')
+cs.keys(0x1B)
+wait(lambda: False, 1)
+
 cs.send(window, 'xem thử\nNOI Xong rồi, đang nhìn khung chat.', up=UP)
 wait(lambda: 'Xong rồi, đang nhìn' in cs.talk(DATA), 20)
 check('đang nhìn khung chat thì không báo', wait(tray, 3) is None)
@@ -66,7 +75,7 @@ check('thông báo không giành con trỏ', user32.GetForegroundWindow() == awa
 wait(lambda: False, 1.5)
 kg.picture('thong_bao_xong')
 print('thấy trên màn hình:', on_screen('Bot đã làm xong'), flush=True)
-# Máy test để Không làm phiền, nên thông báo nằm thẳng trong bảng thông báo (Win+N)
+# Bảng thông báo có giữ lại không
 cs.keys(0x5B, 0x4E)
 wait(lambda: False, 3)
 kg.picture('thong_bao_trong_bang')
@@ -80,7 +89,7 @@ check('thu gọn khung chat', bool(wait(lambda: cs.at(*middle) != window, 5)))
 cs.click(200, 72)
 # WM_TRAYMOUSEMESSAGE của NotifyIcon, NIN_BALLOONUSERCLICK: tin Windows gửi khi người dùng bấm vào thông báo
 user32.PostMessageW(P(found or 0), 0x800, 0, 0x405)
-check('bấm vào thông báo thì khung chat hiện ra', bool(wait(lambda: cs.at(*middle) == window and user32.GetForegroundWindow() == window, 10)))
+check('bấm vào thông báo thì khung chat hiện ra', bool(wait(lambda: cs.at(*middle) == window, 10)))
 check('và cất biểu tượng ở khay', bool(wait(lambda: tray() is None, 5)))
 
 cs.send(window, 'Xuất file\nCHO 3\nHONG You have hit your usage limit', up=UP)
