@@ -724,7 +724,7 @@ module VGD
         return LOOKING[name] if LOOKING.key?(name)
         return "#{Links::NAMES[$1]}: đang làm" if name =~ /\A(grid|pdf)_/
         return 'App Craft: đang làm' if name.start_with?('craft_')
-        return "#{Links::NAMES[$1]}: #{name =~ /_(?:info|read|view)\z/ ? 'đang xem' : 'đang làm'}" if name =~ /\A(excel|word|ppt|corel|illus|ps|arch)_/
+        return "#{Links::NAMES[$1]}: #{name =~ /_(?:info|read|view|help)\z/ ? 'đang xem' : 'đang làm'}" if name =~ /\A(excel|word|ppt|corel|illus|ps|arch)_/
         return { 'office_open' => 'Đang mở file Office', 'office_save' => 'Đang lưu file Office', 'app_open' => 'Đang mở file', 'app_save' => 'Đang lưu, xuất file' }[name] if name.start_with?('office_', 'app_')
 
         id = name[LINKED_TOOL, 1] || (name.start_with?('su_') || @links.of('su').find(name) ? 'su' : nil)

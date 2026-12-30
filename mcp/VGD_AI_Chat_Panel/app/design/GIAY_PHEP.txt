@@ -2,12 +2,16 @@ Phần nối CorelDRAW (app/design/corel.rb) viết bằng Ruby cho VGD AI Chat.
 https://github.com/TheJarv1s/CorelX
 https://github.com/pefedotov/coreldraw_mcp
 
-Giấy phép của hai dự án đó:
+Bảng lệnh Archicad (app/design/archicad_lenh.json) rút gọn từ tài liệu của add-on Tapir. Gói không kèm add-on đó:
+https://github.com/ENZYME-APD/tapir-archicad-automation
+
+Giấy phép của ba dự án đó:
 
 MIT License
 
 Copyright (c) 2026 TheJarv1s
 Copyright (c) 2026 pefedotov
+Copyright (c) 2024 Enzyme APD
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

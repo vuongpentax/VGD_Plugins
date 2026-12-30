@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# CorelDRAW, Illustrator, Photoshop trong bong bóng chung, với phần mềm giả (corel_gia.rb, adobe_gia.rb, cần Node): phần tính của app/design, khai công cụ, hỏi phép, chạy qua chương trình con noi.rb thật.
+# CorelDRAW, Illustrator, Photoshop, Archicad trong bong bóng chung, với phần mềm giả (corel_gia.rb, archicad_gia.rb; adobe_gia.rb cần Node): phần tính của app/design, khai công cụ, hỏi phép, chạy qua chương trình con noi.rb thật.
 #   ruby mcp/VGD_AI_Chat_Panel/dev/test_design.rb      Phần mềm thật thì phải thử trên máy có cài.
 require 'json'
 require 'rbconfig'
@@ -15,6 +15,7 @@ load File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_proc
 load File.join(__dir__, 'win_process_linux.rb') unless RUBY_PLATFORM.match?(/mingw|mswin/)
 %w[craft craft_kits office design apps parts panel_tools].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
 require FAKE
+require File.join(__dir__, 'archicad_gia.rb')
 require File.expand_path('../app/office/noi.rb', __dir__)
 
 C = VGD::AiChat
@@ -350,6 +351,79 @@ ENV['VGD_GIA_BAN'] = '90'
 check 'Photoshop đang bận mãi thì nói đúng tên', refused { ask('ps_info') }.to_s.start_with?('Photoshop đang bận')
 ENV['VGD_GIA_BAN'] = '0'
 
+# ---- Archicad
+L.load_program('arch')
+class L::Archicad
+  private
+
+  def running; $arch_running; end
+  def pause; $arch_opens&.call; end
+  def launch(path); $arch_launched = path; end
+end
+@program = L::Archicad.new
+said = refused { ask('arch_info') }
+$arch_running = 'Archicad.exe'
+check 'Archicad chưa mở, và đang chạy mà không nghe lệnh, nói khác nhau', said.to_s.include?('chưa mở') && refused { ask('arch_info') }.include?('bản 24 trở xuống'), said
+$arch_running = nil
+plan = File.join(FOLDER, 'Nhà phố.pln')
+File.write(plan, 'bản đầu')
+house = ArchicadGia.new(19_725, plan)
+arch = ->(name, *jobs) { ask(name, { 'cac_viec' => jobs.map { |viec, given| { 'viec' => viec, 'tham_so' => given.is_a?(String) ? given : JSON.generate(given || {}) } } })['ket_qua'] }
+wall = { 'begCoordinate' => { 'x' => 0, 'y' => 0 }, 'endCoordinate' => { 'x' => 5, 'y' => 0 }, 'height' => 3.6 }
+last = { 'resultOf' => { 'commandIndex' => 0, 'path' => 'elements[0].elementId' } }
+info = ask('arch_info')
+check 'Archicad: số bản, Tapir, tên file, tầng', info['ban'].start_with?('Archicad 27') && info['tapir'] == '3.2.0' && info['tep'] == plan && info['tang'][1] == { 'so' => 1, 'ten' => 'Lầu 1', 'cao_do_m' => 3.6 } && info['phan_tu']['tong'].zero? && info['cua_so'] == 'FloorPlan', info
+before = Dir.children(ROOM).size
+@turn += 1
+got = arch.call('arch_edit', ['CreateWalls', { 'wallsData' => [wall] }], ['CreateDoors', { 'doorsData' => [{ 'ownerWallId' => last, 'centerOffset' => 2 }] }])
+check 'Archicad: vẽ tường rồi cửa trong một lần, một bước lùi, cất bản cũ', got.size == 2 && house.walls['W-001']['door'] && house.undo == 1 && Dir.children(ROOM).size == before + 1, [got, house.undo]
+said = refused { arch.call('arch_edit', ['CreateWalls', { 'wallsData' => [wall] }], ['CreateDoors', { 'doorsData' => [{ 'ownerWallId' => { 'guid' => 'la' }, 'centerOffset' => 2 }] }]) }
+check 'Archicad: lỗi giữa chừng thì trả lại như cũ và nói rõ việc nào', said.include?('Việc 2 (CreateDoors)') && said.include?('Chưa đổi gì') && house.walls.size == 1, said
+house.tapir = '2.0.0'
+house.chunked = true
+got = arch.call('arch_edit', ['CreateWalls', { 'wallsData' => [wall] }], ['CreateDoors', { 'doorsData' => [{ 'ownerWallId' => last, 'centerOffset' => 1 }] }], ['ZoomToElements', { 'elements' => [] }])
+check 'Archicad, Tapir cũ: làm từng lệnh, vẫn lấy được kết quả việc trước', got.size == 3 && house.walls['W-002']['door']['ownerWallId'] == { 'guid' => 'W-002' } && house.log.last[0] == 'ZoomToElements', got
+said = refused { arch.call('arch_edit', ['DeleteElements', { 'elements' => [{ 'elementId' => { 'guid' => 'W-002' } }] }], ['CreateDoors', { 'doorsData' => [{ 'ownerWallId' => { 'guid' => 'W-002' }, 'centerOffset' => 1 }] }]) }
+check 'Archicad, Tapir cũ: lỗi thì nói đã làm xong mấy việc', said.include?('Đã làm xong 1 việc') && said.include?('No wall W-002'), said
+check 'Archicad: lệnh cần Tapir mới hơn thì nói rõ, chưa gửi chi', refused { arch.call('arch_read', ['GetElementTable', {}]) }.include?('cần Tapir 2.2.0') && house.log.none? { |one, _| one == 'GetElementTable' }
+seen = house.log.size
+wrong = [refused { arch.call('arch_read', ['DeleteElements', { 'elements' => [] }]) }, refused { arch.call('arch_edit', ['CloseProject', {}]) }, refused { arch.call('arch_edit', ['OpenProject', {}]) }, refused { arch.call('arch_edit', ['ExecuteAppCommand', {}]) }, refused { arch.call('arch_edit', ['CreateWalls', '{hỏng']) }, refused { arch.call('arch_edit') }]
+check 'Archicad: đọc thì không sửa được, lệnh ngoài bảng và tham số hỏng bị chặn', wrong.all? && house.log[seen..-1].none? { |one, _| one =~ /Delete|Close|Open|App|Create/ }, wrong
+house.tapir = '3.2.0'
+check 'Archicad: xem ảnh, cả bản vẽ thì đặt cỡ', ask('arch_view')['kieu'] == 'image/png' && ask('arch_view', 'ca_ban' => true) && house.log.last[1]['width'] == 2000
+house.window = '3DModel'
+check 'Archicad: 3D trả ảnh jpg, không đổi cỡ cửa sổ', ask('arch_view', 'ca_ban' => true)['kieu'] == 'image/jpeg' && !house.log.last[1].key?('width')
+house.busy = true
+check 'Archicad đang bận thì nói đúng', refused { ask('arch_info') }.include?('đang bận')
+house.busy = false
+ask('app_save')
+check 'Archicad: lưu vào chính file', File.read(plan) == 'pln 1' && ask('app_path')['tep'] == plan
+said = %w[a.pla a.ifc a.png].map { |name| ask('app_save', 'duong_dan' => File.join(FOLDER, name)) }
+check 'Archicad: xuất .pla .ifc .png, dự án đang mở giữ nguyên', said.none? { |one| one.key?('dang_mo') } && %w[a.pla a.ifc a.png].all? { |name| File.size?(File.join(FOLDER, name)) }, said
+said = ask('app_save', 'duong_dan' => File.join(FOLDER, 'b.pln'))
+check 'Archicad: lưu ra .pln khác thì báo dự án đang mở đã là file đó', said['dang_mo'] == File.join(FOLDER, 'b.pln'), said
+said = ask('arch_publish', 'bo' => 'bản vẽ a3', 'thu_muc' => File.join(FOLDER, 'Xuat A3'))
+check 'Archicad: xuất bộ Publisher, sai tên thì kể các bộ đang có', said['file'] == ['A-01.pdf'] && refused { ask('arch_publish', 'bo' => 'x', 'thu_muc' => File.join(FOLDER, 'y')) }.include?('Bản vẽ A3') && !File.exist?(File.join(FOLDER, 'y')), said
+house.team = true
+check 'Archicad: Teamwork thì để người dùng tự gửi', refused { ask('app_save') }.include?('Teamwork') && refused { ask('app_path') }.include?('Teamwork')
+house.team = false
+other = ArchicadGia.new(19_723, nil)
+said = refused { ask('arch_edit', 'cac_viec' => [{ 'viec' => 'DeselectAll' }]) }
+check 'mở hai Archicad thì phải ghi tên', said.include?('b.pln') && said.include?('Archicad cổng 19723') && ask('arch_info', 'tep' => 'b')['tep'].end_with?('b.pln'), said
+other.close
+house.tapir = nil
+said = ask('arch_info')
+check 'chưa có Tapir: vẫn biết số bản, chỉ cách cài, không tự tải', said['tapir'] == 'chưa cài' && said['can_lam'].include?('TapirInstaller_Win.exe') && refused { arch.call('arch_edit', ['CreateWalls', { 'wallsData' => [] }]) }.include?('Nhờ người dùng tự cài'), said
+house.tapir = '3.2.0'
+house.path = nil
+$arch_opens = -> { house.path = plan }
+said = ask('app_open', 'duong_dan' => plan)
+check 'Archicad: mở file như bấm đúp rồi chờ nghe lệnh, mở sẵn thì thôi', $arch_launched == plan && said['tep'] == plan && ask('app_open', 'duong_dan' => plan)['ghi_chu'].include?('đang mở sẵn'), said
+help = ->(**args) { ask('arch_help', args.transform_keys(&:to_s)) }
+check 'tra lệnh: kể tên, tìm chữ, xem tham số', help.call['sua'].include?('CreateWalls') && help.call(tim: 'create wall')['lenh'].to_s.include?('CreateWalls') && help.call(lenh: ['CreateWalls'])['lenh'][0]['tham_so'].include?('begCoordinate*: {x*: số, y*: số}') && refused { help.call(lenh: ['CloseProject']) }
+list = JSON.parse(File.read(File.expand_path('../app/design/archicad_lenh.json', __dir__), encoding: 'UTF-8'))
+check 'bảng lệnh Archicad: không có lệnh ghi file, đóng, mở dự án, chạy lệnh menu', list.size > 200 && list.keys.grep(/Save|PublishPub|Export|Import|IFC|OpenProject|CloseProject|NewProject|Quit|ExecuteAppCommand|ExecuteCommands|Print|Teamwork(?:Send|Receive)|EmbeddedLibrary|AddLibraries/).empty? && list.all? { |name, one| one['sua'] || name =~ /\A(?:Get|Search|Find|Check|Change(?:Selection|Window)|DeselectAll|Highlight|FitInWindow|ZoomTo|ShowElements)/ }, list.keys.grep(/Save|Publish|Export|Import|IFC|Open|Close/)
+
 # ---- khai công cụ, đường dẫn
 apps = D::ALL.map(&:new)
 corel = apps[0]
@@ -366,7 +440,9 @@ check 'lưu ra đuôi lạ thì từ chối, giữ trang, dpi', refused { corel.
 check 'file nhập vào phải có trên máy, đúng loại', refused { corel.job('corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => 'khong.svg' }] }, FOLDER) } && refused { corel.job('corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => 'a.exe' }] }, FOLDER) } && corel.job('corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => 'logo.svg' }] }, FOLDER).reads.size == 1
 names = corel.send(:names_in, ['CorelDRAW 2024 (64-Bit) - D:\\Bảng - hiệu\\Yến.cdr*', 'CorelDRAW X7 (64-Bit) - [Untitled-1]', 'CorelDRAW 2024 (64-Bit)', 'Hộp thoại'])
 names |= apps[2].send(:names_in, ['Phối cảnh.psd @ 50% (Lớp 1, RGB/8#) *', 'Adobe Photoshop 2025'])
-check 'tên file lấy từ tiêu đề cửa sổ Corel, Photoshop', names == ['Yến.cdr', 'Untitled-1', 'Phối cảnh.psd'], names
+names |= apps[3].send(:names_in, ['Nhà phố.pln - Archicad 27', 'ARCHICAD 26'])
+check 'tên file lấy từ tiêu đề cửa sổ Corel, Photoshop, Archicad', names == ['Yến.cdr', 'Untitled-1', 'Phối cảnh.psd', 'Nhà phố.pln'], names
+check 'xuất bộ Archicad chỉ vào thư mục chưa có', apps[3].job('arch_publish', { 'bo' => 'a', 'thu_muc' => 'Moi/' }, FOLDER).writes == ["#{FOLDER}/Moi"] && refused { apps[3].job('arch_publish', { 'bo' => 'a', 'thu_muc' => 'Xuat A3' }, FOLDER) }.include?('có rồi') && refused { apps[3].job('arch_publish', { 'bo' => 'a', 'thu_muc' => ' ' }, FOLDER) }
 
 # ---- cả đường đi
 class O::App
@@ -452,6 +528,25 @@ check 'bật thêm Illustrator, Photoshop: công cụ chung chỉ một bộ, h�
   check "#{id}: Plan thì không sửa", use["#{id}_edit", { 'cac_viec' => [{ 'viec' => 'xoa' }] }][0].include?('Plan')
   links.turn(id, false)
 end
+links.turn('arch', true)
+links.begin_turn('x')
+gate['acceptEdits']
+said, wrong = use['arch_info']
+check 'Archicad: chạy qua chương trình con thật, có phần hướng dẫn riêng', !wrong && said.include?('Hồ sơ/Nhà phố.pln') && C::Parts.needed(links).include?('phan_arch') && use['arch_help'][0].include?('CreateWalls') && $asked.empty?, said
+gate['default']
+$allow = false
+use['arch_edit', { 'cac_viec' => [{ 'viec' => 'CreateWalls', 'tham_so' => JSON.generate('wallsData' => [wall]) }] }]
+check 'Archicad, Manual: hỏi trước khi vẽ, không cho thì thôi', $asked.size == 1 && $asked[0][0] == ['sửa dự án Archicad đang mở'] && house.walls.size == 1, $asked
+gate['acceptEdits']
+use['app_save', { 'app' => 'arch' }]
+check 'Archicad: lưu đè thì hỏi', $asked.size == 1 && $asked[0][1].join.include?('Nhà phố.pln'), $asked
+$allow = true
+use['arch_publish', { 'bo' => 'Bản vẽ A3', 'thu_muc' => 'Bộ in' }]
+check 'Archicad: xuất vào thư mục mới trong dự án thì khỏi hỏi', $asked.empty? && File.exist?(File.join(FOLDER, 'Bộ in/A-01.pdf')), $asked
+gate['plan']
+check 'Archicad, Plan: xem được, sửa và xuất thì không', use['arch_read', { 'cac_viec' => [{ 'viec' => 'GetStories' }] }][0].include?('Trệt') && use['arch_edit', { 'cac_viec' => [{ 'viec' => 'DeselectAll' }] }][0].include?('Plan') && use['arch_publish', { 'bo' => 'Bản vẽ A3', 'thu_muc' => 'Khac' }][0].include?('Plan')
+links.turn('arch', false)
+house.close
 links.turn('corel', false)
 check 'tắt là đóng chương trình con', links.of('corel').instance_variable_get(:@process).nil?
 links.shutdown

@@ -122,6 +122,13 @@ Phần mềm nào chưa cài thì không thấy công tắc của nó.
 6. Illustrator xuất PDF, EPS lấy từ file đã lưu, nên chưa lưu thì bot hỏi trước.
 Phần mềm chạy bằng quyền quản trị (Run as administrator) thì bot có thể không nối được.
 
+ARCHICAD ĐANG MỞ
+
+1. Archicad 25 tới 30. Cài thêm add-on miễn phí Tapir một lần: vào github.com/ENZYME-APD/tapir-archicad-automation/releases, tải TapirInstaller_Win.exe, đóng Archicad, chạy file đó, mở lại Archicad. Chưa cài thì bot chỉ biết đang mở bản nào.
+2. Bấm nút App, bật Archicad ở mục Phần mềm thiết kế.
+3. Mở dự án rồi nhắn, ví dụ "tầng trệt có mấy cửa, liệt kê cỡ", "vẽ tường 200 theo hình chữ nhật 5 x 4 m", "xuất bộ Bản vẽ A3 ra thư mục mới".
+4. Muốn lùi: Ctrl+Z. Tapir bản cũ thì có khi phải bấm vài lần. Dự án Teamwork thì anh/chị tự bấm gửi thay đổi.
+
 APP CRAFT (BẢNG TÍNH, PDF, VĂN BẢN, TRÌNH CHIẾU, ẢNH, PHIM, ÂM THANH...)
 
 Dùng app ArtCraft đã cài trên máy. Chưa cài thì không thấy mục App Craft, và không ảnh hưởng chi tới phần còn lại.

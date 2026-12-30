@@ -1,6 +1,6 @@
 // File, thư mục bot nhắc tới trong câu trả lời: bấm để mở, nút nhỏ bên cạnh mở thư mục chứa nó.
 // Trang chỉ đoán chữ nào giống đường dẫn rồi hỏi places.rb; có thật trên máy thì mới thành nút. Nạp trước phần vẽ chữ của index.html.
-const PLACE_ENDINGS = 'pdf|xlsx?|csv|docx?|pptx?|txt|md|skp|skb|layout|dwg|dxf|dwt|max|obj|fbx|dae|3ds|stl|ifc|png|jpe?g|gif|webp|tiff?|bmp|psd|ai|cdr|eps|svg|mp4|zip|rar|rb|lsp|ms|json';
+const PLACE_ENDINGS = 'pdf|xlsx?|csv|docx?|pptx?|txt|md|skp|skb|layout|dwg|dxf|dwt|max|obj|fbx|dae|3ds|stl|ifc|pln|pla|png|jpe?g|gif|webp|tiff?|bmp|psd|ai|cdr|eps|svg|mp4|zip|rar|rb|lsp|ms|json';
 // Chữ đã qua escapeHtml nên < > " là &lt; &gt; &quot;
 const PLACE_CHAR = '(?:(?!&(?:lt|gt|quot);|\\*\\*)[^|?*:\\n])';
 const PLACE_START = '(?:file:\\/\\/\\/(?:[A-Za-z]:)?|\\b[A-Za-z]:[\\\\/])';

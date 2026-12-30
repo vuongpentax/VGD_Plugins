@@ -7,9 +7,9 @@ module VGD
     module Parts
       FOLDER = File.join(__dir__, 'huong_dan')
       COMMON = 'phan_chung'.freeze
-      ORDER = %w[phan_su phan_max phan_cad phan_craft phan_grid phan_pdf phan_kits phan_office phan_ve phan_ps phan_dieu_phoi].freeze
+      ORDER = %w[phan_su phan_max phan_cad phan_craft phan_grid phan_pdf phan_kits phan_office phan_ve phan_ps phan_arch phan_dieu_phoi].freeze
       # Những phần có sau beta.39
-      LATER = %w[phan_office phan_ve phan_ps phan_dieu_phoi].freeze
+      LATER = %w[phan_office phan_ve phan_ps phan_arch phan_dieu_phoi].freeze
       # Tới beta.39 hướng dẫn gửi một lần đủ hết, ghi tên là "chung"
       OLD = 'chung'.freeze
 

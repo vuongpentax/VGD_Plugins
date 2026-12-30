@@ -2,15 +2,16 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
-Nối CorelDRAW, Illustrator, Photoshop (beta.5):
+Nối CorelDRAW, Illustrator, Photoshop, Archicad (beta.5):
 
 - Nút App có thêm mục Phần mềm thiết kế, tắt sẵn, bật từng phần mềm.
 - CorelDRAW, Illustrator: bot đọc, vẽ, sửa thẳng trong bản vẽ đang mở: khung, chữ, đường, hàn, cắt, viền quanh chữ, kích thước, lớp, trang. Đúng cỡ thật, mm.
 - Photoshop: chữ, hình, đặt ảnh, chỉnh màu bằng lớp riêng, tách nền, cắt, đổi cỡ, xuất ảnh. Lớp nền không bị đụng tới.
+- Archicad (25 tới 30): đọc tầng, phần tử, thuộc tính, bảng số liệu; vẽ và sửa tường, sàn, cửa, chữ, kích thước...; xem ảnh cửa sổ; xuất bộ Publisher ra thư mục mới. Cần người dùng tự cài add-on miễn phí Tapir, bot chỉ cách.
 - Bot tự xem ảnh vừa làm, phóng gần được từng hình, từng lớp. Xuất PDF, SVG, PNG, JPG, EPS, DXF, lưu cho bản cũ mở được.
 - Chữ giữ là chữ, đúng font. Máy thiếu font thì bot báo. Font VNI, TCVN3 thì tự đổi bảng mã.
 - Một lần bot làm là một lần Ctrl+Z. Bản trước khi sửa được cất lại. Lưu, xuất đè thì hỏi như cũ, ở mọi cấp độ quyền.
-- Tự dò bản trên máy: CorelDRAW từ X4, Illustrator và Photoshop từ CS5. Lệnh nào bản cũ không có thì bot nói rõ. Mới test với bản giả, chưa chạy với phần mềm thật.
+- Tự dò bản trên máy: CorelDRAW từ X4, Illustrator và Photoshop từ CS5, Archicad từ 25. Lệnh nào bản cũ không có thì bot nói rõ. Mới test với bản giả, chưa chạy với phần mềm thật.
 
 Đỡ token (beta.4):
 

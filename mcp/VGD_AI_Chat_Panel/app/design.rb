@@ -2,7 +2,7 @@
 
 module VGD
   module AiChat
-    # CorelDRAW, Illustrator, Photoshop đang mở trên máy: đi cùng đường với Office (office.rb), chương trình con ở app/design. Tắt sẵn, bật từng phần mềm.
+    # CorelDRAW, Illustrator, Photoshop, Archicad đang mở trên máy: đi cùng đường với Office (office.rb), chương trình con ở app/design. Tắt sẵn, bật từng phần mềm.
     # Bot chỉ gọi được các việc khai ở đây, không gửi mã chạy trong phần mềm. Bản trước khi sửa cất ở sao_luu/Thiet ke.
     module DesignApps
       GROUP = 'Thiet ke'.freeze
@@ -241,8 +241,63 @@ module VGD
         end
       end
 
-      # Xong app nào thì thêm app đó
-      ALL = [Corel, Illustrator, Photoshop].freeze
+      # Archicad nghe lệnh qua một cổng trong máy, không có tên trong bảng COM. Vẽ, sửa cần add-on Tapir người dùng tự cài
+      class Archicad < App
+        EXE = 'Archicad.exe'.freeze
+        PART = 'arch'.freeze
+        OPENS = %w[.pln .pla].freeze
+        SAVES = %w[.pln .pla .ifc .png .jpg].freeze
+        LOOKS = %w[arch_info arch_help arch_read arch_view].freeze
+        # Nơi Windows ghi là có Archicad: loại file .pln, hoặc mục của hãng
+        TRACES = { HKEY_CLASSES_ROOT: '.pln', HKEY_LOCAL_MACHINE: 'SOFTWARE\\GRAPHISOFT', HKEY_CURRENT_USER: 'SOFTWARE\\GRAPHISOFT' }.freeze
+        JOBS = Craft.list({ 'type' => 'object', 'properties' => { 'viec' => Craft.text('Tên lệnh, như CreateWalls'), 'tham_so' => Craft.text('Tham số, viết JSON') }, 'required' => ['viec'] }, 'Gộp nhiều lệnh một lần')
+        TOOLS = [
+          DesignApps.tool('arch_info', 'Xem dự án Archicad đang mở: số bản, tầng và cao độ, số phần tử từng loại, đang chọn mấy cái, đang xem cửa sổ nào.', [], tep: FILE),
+          DesignApps.tool('arch_help', 'Tra lệnh Archicad và tham số của nó. Bỏ trống cả hai là kể tên mọi lệnh. Tham số có dấu * là bắt buộc.', [], tim: Craft.text('Từ tiếng Anh: wall create, property value, layer'), lenh: { 'type' => 'array', 'items' => { 'type' => 'string' }, 'description' => 'Tên lệnh, để xem tham số' }),
+          DesignApps.tool('arch_read', 'Chạy các lệnh xem (Get..., Search...), chọn phần tử, đổi cửa sổ, phóng tới phần tử. Liệt kê nhiều phần tử thì dùng GetElementTable.', ['cac_viec'], cac_viec: JOBS, tep: FILE),
+          DesignApps.tool('arch_view', 'Xem ảnh cửa sổ Archicad đang hiện (mặt bằng, mặt cắt, 3D). Sửa xong thì xem lại trước khi báo xong.', [], ca_ban: Craft.yes('Cả bản vẽ 2D, không chỉ phần đang phóng'), tep: FILE),
+          DesignApps.tool('arch_edit', 'Chạy các lệnh vẽ, sửa, xoá theo thứ tự, dừng ở lệnh lỗi đầu tiên. Chưa chắc tham số thì tra arch_help trước. Lấy kết quả của việc trước trong cùng lần gọi: {"resultOf":{"commandIndex":0,"path":"elements[0].elementId"}}.', ['cac_viec'], cac_viec: JOBS, tep: FILE),
+          DesignApps.tool('arch_publish', 'Xuất một bộ của Publisher ra PDF, DWG... theo cài đặt sẵn của bộ đó, vào một thư mục mới. Chỉ khi người dùng nhờ.', %w[bo thu_muc], bo: Craft.text('Tên bộ xuất'), thu_muc: Craft.text('Thư mục mới, chưa có'), tep: FILE)
+        ].freeze
+
+        def id; 'arch'; end
+        def label; 'Archicad'; end
+        def about; 'dự án đang mở, vẽ và sửa cần thêm add-on Tapir'; end
+
+        def job(name, args, folder)
+          return super unless name == 'arch_publish'
+
+          full = OfficeApps.path("#{args['thu_muc'].to_s.strip.sub(%r{[\\/]+\z}, '')}#{MARK}", folder, [MARK]).delete_suffix(MARK)
+          raise OfficeApps::No, 'Thiếu tên thư mục (thu_muc).' if args['thu_muc'].to_s.strip.empty?
+          raise OfficeApps::No, "#{full} có rồi. Đặt tên thư mục mới, để không đè file nào." if File.exist?(full)
+
+          OfficeApps::Job.new(name: name, args: args.merge('thu_muc' => full), edit: true, writes: [full])
+        end
+
+        private
+
+        # Mượn phần xét đường dẫn file để xét thư mục
+        MARK = '.thu_muc'.freeze
+        private_constant :MARK
+
+        # "Nhà phố.pln - Archicad 27"
+        def names_in(titles)
+          titles.map { |title| title[/\A\*?\s*(.+?)\s+[-–—]\s+(?:GRAPHISOFT )?ARCHICAD\b/i, 1].to_s.split(/[\\\/]/).last.to_s }.reject(&:empty?).uniq
+        end
+
+        def registered?
+          return false unless WINDOWS
+
+          require 'win32/registry'
+          TRACES.any? do |root, path|
+            Win32::Registry.const_get(root).open(path) { true }
+          rescue StandardError
+            false
+          end
+        end
+      end
+
+      ALL = [Corel, Illustrator, Photoshop, Archicad].freeze
     end
   end
 end
