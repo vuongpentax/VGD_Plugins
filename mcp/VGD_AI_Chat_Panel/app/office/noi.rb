@@ -1,21 +1,28 @@
 # encoding: UTF-8
-# Chương trình con nối một phần mềm Office với khung chat: rubyw --disable=gems noi.rb excel|word|ppt
-# Chạy riêng để Office có đứng chờ hộp thoại thì khung chat vẫn không đứng theo. Mỗi dòng một tin JSON theo kiểu MCP, qua stdin và stdout. Bên kia đóng stdin là thoát.
-# Quyền, đường dẫn đã xét ở office.rb và panel_tools.rb trước khi tới đây.
+# Chương trình con nối một phần mềm với khung chat: rubyw --disable=gems noi.rb excel|word|ppt|corel|illus|ps|arch
+# Chạy riêng để phần mềm đó có đứng chờ hộp thoại thì khung chat vẫn không đứng theo. Mỗi dòng một tin JSON theo kiểu MCP, qua stdin và stdout. Bên kia đóng stdin là thoát.
+# Quyền, đường dẫn đã xét ở office.rb, design.rb và panel_tools.rb trước khi tới đây.
 require 'json'
 require File.join(__dir__, 'com.rb')
-%w[excel word ppt].each { |name| require File.join(__dir__, "#{name}.rb") }
 
 module VGD
   module OfficeLink
-    PROGRAMS = { 'excel' => Excel, 'word' => Word, 'ppt' => PowerPoint }.freeze
+    # Mã => [tệp, tên lớp]. Chỉ nạp phần mềm được gọi
+    PROGRAMS = { 'excel' => ['excel.rb', :Excel], 'word' => ['word.rb', :Word], 'ppt' => ['ppt.rb', :PowerPoint], 'corel' => ['../design/corel.rb', :Corel],
+                 'illus' => ['../design/adobe.rb', :Illustrator], 'ps' => ['../design/adobe.rb', :Photoshop], 'arch' => ['../design/archicad.rb', :Archicad] }.freeze
 
     class << self
+      def load_program(id)
+        file, name = PROGRAMS.fetch(id)
+        require File.expand_path(file, __dir__)
+        const_get(name)
+      end
+
       def serve(id)
         $stdin.set_encoding('UTF-8')
         $stdout.binmode
         $stdout.sync = true
-        program = PROGRAMS.fetch(id).new
+        program = load_program(id).new
         while (line = $stdin.gets)
           message = JSON.parse(line)
           next unless message['id']
@@ -34,9 +41,9 @@ module VGD
       rescue No => e
         said(e.message, program)
       rescue WIN32OLERuntimeError => e
-        said("Office báo lỗi: #{program.send(:tidy, e)}", program)
+        said("#{program.label} báo lỗi: #{program.send(:tidy, e)}", program)
       rescue StandardError => e
-        said("Phần nối Office lỗi: #{e.class}: #{e.message}\n#{Array(e.backtrace).first}", program)
+        said("Phần nối #{program.label} lỗi: #{e.class}: #{e.message}\n#{Array(e.backtrace).first}", program)
       end
 
       # Sửa dở rồi mới lỗi thì bản cũ đã cất, vẫn phải nói ra

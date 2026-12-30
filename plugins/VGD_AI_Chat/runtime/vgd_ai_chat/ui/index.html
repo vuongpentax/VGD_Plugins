@@ -61,10 +61,10 @@
   .led.busy { animation:beat 1.1s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { .led.busy { animation:none; } }
   #programs b, #programs span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #programs b { font-weight:600; } #programs .shut span { color:var(--vgd-muted); }
   #programs .used, #programs .work { background:var(--vgd-tint); } #programs .work { border-color:var(--vgd-accent); } #programs .shut { background:none; border-color:var(--vgd-border); } #programs .missing { opacity:.5; }
-  /* Office và app Craft gom vào một nút nhỏ cạnh ba ô phần mềm; số là đang bật mấy app */
+  /* Office, phần mềm thiết kế và app Craft gom vào một nút nhỏ cạnh ba ô phần mềm; số là đang bật mấy app */
   #programs > #craft-open { flex:0 0 auto; grid-template-columns:auto; justify-items:center; } #craft-open svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } #programs #craft-open span { grid-column:1; }
   #craft-folder { overflow-wrap:anywhere; }
-  #office-list, #craft-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); column-gap:12px; }
+  #design-list, #office-list, #craft-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); column-gap:12px; }
   .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
   .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
   .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
@@ -257,7 +257,7 @@
   <button class="item" id="know-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>Kinh nghiệm</span></button>
   <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
   <button class="item" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Claude bên ngoài</button>
-  <button class="item" id="craft-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>Office, app Craft</button>
+  <button class="item" id="craft-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>App thiết kế, Office, Craft</button>
   <button class="item" id="phone-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg>Điện thoại (Telegram)</button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
@@ -371,6 +371,9 @@
     <div class="row"><button id="outside-undo" hidden>Hoàn tác phần vừa làm</button><button id="outside-close">Đóng</button></div>
   </section>
   <section id="craft" hidden>
+    <div id="design" hidden><strong>Phần mềm thiết kế</strong>
+    <p>Bật phần mềm nào thì bot vẽ, sửa thẳng trong file đang mở ở đó. Bản trước khi sửa được cất lại, lưu và xuất đè thì hỏi trước, trừ khi tin nhắn đã nói rõ.</p>
+    <div id="design-list"></div></div>
     <div id="office" hidden><strong>Word, Excel, PowerPoint</strong>
     <p>Bật phần mềm nào thì bot sửa thẳng trong file đang mở ở đó. Bản trước khi sửa được cất lại, lưu thì hỏi trước, trừ khi tin nhắn đã nói rõ.</p>
     <div id="office-list"></div></div>
@@ -986,13 +989,15 @@ function programTile(p, here) {
   return box;
 }
 
-// ---- Office và app Craft: có trên máy thì mới có nút, tắt sẵn, bật từng phần mềm
-let craft = { list: [], office: [], folder: '' }, craftWatch = null;
+// ---- Phần mềm thiết kế, Office và app Craft: có trên máy thì mới có nút, tắt sẵn, bật từng phần mềm
+let craft = { list: [], office: [], design: [], folder: '' }, craftWatch = null;
 function showCraft(e) {
-  craft = { office: [], ...e };
+  craft = { office: [], design: [], ...e };
   showCraftTile();
   $('office').hidden = !craft.office.length;
   showSwitches($('office-list'), craft.office);
+  $('design').hidden = !craft.design.length;
+  showSwitches($('design-list'), craft.design);
   const found = e.list.length > 0;
   $('craft-about').textContent = found ? 'Bật app nào thì bot dùng được app đó, nhắn việc kèm tên file là làm. App chạy ngầm, bot chỉ dùng file trong thư mục đã chọn. Lưu đè file có sẵn thì hỏi trước, trừ khi tin nhắn đã nói rõ.'
     : 'Chưa thấy app Craft nào trên máy này. Cài bằng ArtCraft Launcher rồi mở lại mục này.';
@@ -1023,13 +1028,13 @@ function showSwitches(list, apps) {
 function showCraftTile() {
   const old = $('craft-open'), again = old && document.activeElement === old;
   if (old) old.remove();
-  const apps = [...craft.office, ...craft.list];
+  const apps = [...craft.design, ...craft.office, ...craft.list];
   if (!apps.length) return;
   const box = document.createElement('button'), text = document.createElement('span'), on = apps.filter(one => one.on && !one.problem);
   box.type = 'button'; box.id = 'craft-open'; box.className = craft.working ? 'work' : on.length ? '' : 'shut';
   box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>';
   text.textContent = on.length ? `App ${on.length}` : 'App';
-  box.title = (craft.office.length ? 'Office, app Craft: ' : 'App Craft: ') + (on.length ? 'đang bật ' + on.map(one => one.name).join(', ') : 'đang tắt') + '. Bấm để bật, tắt';
+  box.title = [craft.design.length && 'phần mềm thiết kế', craft.office.length && 'Office', 'app Craft'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + ': ' + (on.length ? 'đang bật ' + on.map(one => one.name).join(', ') : 'đang tắt') + '. Bấm để bật, tắt';
   box.setAttribute('aria-label', box.title); box.setAttribute('aria-expanded', !$('craft').hidden);
   box.appendChild(text);
   box.onclick = () => openCraft($('craft').hidden);

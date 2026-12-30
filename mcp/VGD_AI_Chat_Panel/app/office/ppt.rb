@@ -71,7 +71,7 @@ module VGD
 
       def info(show)
         page = show.PageSetup
-        slides = show.Slides.items.map { |slide| "#{slide.SlideIndex}#{' (ẩn)' if slide.SlideShowTransition.Hidden == TRUE}: #{title(slide) || '(không có tiêu đề)'}" }
+        slides = show.Slides.items.map { |slide| "#{slide.SlideIndex}#{' (ẩn)' if slide.SlideShowTransition.Hidden == TRUE}: #{title_of(slide) || '(không có tiêu đề)'}" }
         state(show).merge('kho' => "#{mm(page.SlideWidth)} x #{mm(page.SlideHeight)} mm", 'slide' => slides, 'bo_cuc' => show.SlideMaster.CustomLayouts.items.map(&:Name), 'dang_xem' => seen(show)).compact
       end
 
@@ -86,7 +86,7 @@ module VGD
         (points / POINTS).round(1)
       end
 
-      def title(slide)
+      def title_of(slide)
         words(slide.Shapes.Title) if slide.Shapes.HasTitle == TRUE
       end
 

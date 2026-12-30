@@ -17,7 +17,7 @@ unless WINDOWS
   require File.join(__dir__, 'win_process_linux.rb')
 end
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page craft craft_kits office apps].each { |name| require File.join(APP, "#{name}.rb") }
+%w[page craft craft_kits office design apps].each { |name| require File.join(APP, "#{name}.rb") }
 C = VGD::AiChat::Craft
 STORE = VGD::AiChat::Store
 

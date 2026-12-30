@@ -45,7 +45,7 @@ module VGD
         return done.call(open_app(args['phan_mem'].to_s)) if name == 'open_app'
         return super if OWN.include?(name) || name == 'approve'
 
-        return done.call(text('Tham số app chưa đúng, hoặc phần mềm đó đang tắt với khung chat. Cần bật thì nhờ người dùng bấm nút App.', true)) if name.start_with?('office_')
+        return done.call(text('Tham số app chưa đúng, hoặc phần mềm đó đang tắt với khung chat. Cần bật thì nhờ người dùng bấm nút App.', true)) if name.start_with?('office_', 'app_')
         return done.call(text('Tham số app chưa đúng, hoặc app Craft đó đang tắt. Xem dòng [...] trong tin nhắn; cần bật thì nhờ người dùng bấm nút App.', true)) if name.start_with?('craft_')
 
         done.call(text("Không có công cụ #{name}. Phần mềm có công cụ đó chưa mở.", true))
@@ -208,14 +208,14 @@ module VGD
         done.call(text("Chưa làm gì. Không cất được bản cũ hoặc không tạo được thư mục: #{e.message}", true))
       end
 
-      # ---- Word, Excel, PowerPoint đang mở (office.rb): xét quyền ở đây, chương trình con chỉ làm
+      # ---- Word, Excel, PowerPoint (office.rb), phần mềm thiết kế (design.rb) đang mở: xét quyền ở đây, chương trình con chỉ làm
 
       def in_office(link, name, args, &done)
         job = link.job(name, args, @gate ? @gate.folder : '')
         return office_allowed(link, job, {}, &done) unless job.own
 
         # Lưu vào chính file đang mở: hỏi trước là file nào
-        @links.call(link, { 'name' => 'office_path' }, job.args, {}) do |result|
+        @links.call(link, { 'name' => "#{link.family::PREFIX}_path" }, job.args, {}) do |result|
           guarded(done) do |reply|
             next reply.call(result) if result['isError']
 
@@ -261,7 +261,7 @@ module VGD
       end
 
       def office_detail(job)
-        return '' if job.name.start_with?('office_')
+        return '' if job.name.start_with?('office_', 'app_')
 
         JSON.generate(job.args.reject { |key, _| key == 'tep' })[0, 2000]
       end
@@ -269,9 +269,9 @@ module VGD
       def office_run(link, job, &done)
         files = job.writes.to_a.reject { |file| file =~ %r{\Ahttps?://}i }
         fresh = files.reject { |file| File.exist?(file) }
-        kept = (files - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file, 'Office')] }
+        kept = (files - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file, link.family::GROUP)] }
         fresh.each { |file| FileUtils.mkdir_p(File.dirname(file)) }
-        meta = job.edit ? { 'luot' => (@turn_info ? @turn_info.call['so'] : nil).to_s, 'kho' => OfficeApps.room } : {}
+        meta = job.edit ? { 'luot' => (@turn_info ? @turn_info.call['so'] : nil).to_s, 'kho' => link.family.room } : {}
         @on_craft&.call(link.id)
         @links.call(link, { 'name' => job.name }, job.args, meta) do |result|
           @on_craft&.call(nil)

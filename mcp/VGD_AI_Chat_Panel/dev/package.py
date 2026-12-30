@@ -116,6 +116,7 @@ if used_parts(panel / 'khung'):
 ruby_license = unpack_ruby(panel / 'khung/ruby')
 copy(ruby_license, panel / 'khung/giay_phep/Ruby_RubyInstaller.txt')
 copy(root / 'app/office/GIAY_PHEP.txt', panel / 'khung/giay_phep/office-mcp.txt')
+copy(root / 'app/design/GIAY_PHEP.txt', panel / 'khung/giay_phep/phan-mem-thiet-ke.txt')
 with zipfile.ZipFile(fetch(*WEBVIEW)) as pack:
     for name in ('lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.WinForms.dll', 'build/native/x64/WebView2Loader.dll'):
         (panel / 'khung' / name.rsplit('/', 1)[1]).write_bytes(pack.read(name))

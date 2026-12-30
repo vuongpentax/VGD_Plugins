@@ -292,6 +292,11 @@ async function crafts(browser) {
   await page.receive({ type: 'craft', folder: 'D:/Hồ sơ/Nhà mẫu', working: 'excel', office: office(2), list: ten.map(([id, name, about], i) => ({ id, name, about, on: i < 4, problem: null })) });
   check('Office và Craft đếm chung một nút, bot đang làm thì nút sáng', (await page.textContent('#craft-open')) === 'App 6' && (await page.getAttribute('#craft-open', 'class')) === 'work' && (await page.locator('#programs > button').count()) === 4);
   if (process.env.VGD_SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'office.png') }); }
+  check('máy không có phần mềm thiết kế thì không hiện mục đó', !(await page.isVisible('#design')));
+  await page.receive({ type: 'craft', folder: '', working: null, list: [], office: office(1), design: [{ id: 'corel', name: 'CorelDRAW', about: 'bản vẽ, bảng hiệu đang mở', on: false, problem: null }] });
+  await page.click('#design-list label');
+  check('có CorelDRAW thì có công tắc riêng, tắt sẵn, gạt là bật', JSON.stringify(await page.last('craft_on')) === '["craft_on","corel",true]' && (await page.textContent('#design-list')) === 'CorelDRAWBản vẽ, bảng hiệu đang mở' && (await page.getAttribute('#craft-open', 'title')).startsWith('Phần mềm thiết kế, Office, app Craft: đang bật Excel'), await page.textContent('#design-list'));
+  if (process.env.VGD_SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'thiet_ke.png') }); }
   await page.click('#craft-open');
   check('bấm nút lần nữa thì đóng mục', !(await page.isVisible('#craft')));
   await page.click('#craft-open'); await page.click('#drawer-open'); await page.click('#rules-open');

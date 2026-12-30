@@ -111,6 +111,16 @@ Cần Office bản cài trên máy (Office trên web không được). Chưa cà
 6. Bật Track Changes trong Word trước khi nhờ thì chỗ nào bot sửa cũng hiện dấu.
 Bot không chạy macro, không ghi công thức lấy số từ mạng hay file khác. Office chạy bằng quyền quản trị (Run as administrator) thì bot không nối được.
 
+CORELDRAW ĐANG MỞ
+
+Chưa cài CorelDRAW thì không thấy mục này.
+1. Bấm nút App bên cạnh ba ô phần mềm, bật CorelDRAW ở mục Phần mềm thiết kế. Tắt sẵn.
+2. Mở file rồi nhắn, ví dụ "vẽ bảng hiệu 3000 x 1200, tên cao 200, chữ Montserrat Black màu cam, ghi kích thước" hoặc "xuất trang 1 ra PDF". Bot vẽ thẳng trong cửa sổ đang mở, đúng cỡ mm. Mở nhiều file thì nhắn rõ tên file.
+3. Chữ vẫn là chữ, sửa được. File gửi đi cắt, đi in cần chữ thành nét thì dặn bot lúc xuất, file gốc vẫn còn chữ. Máy thiếu font thì bot báo, không tự thay.
+4. Muốn lùi: bấm Ctrl+Z một lần là hết một lần bot làm. File đã lưu thì có thêm bản cũ cất lại, đoạn chat ghi đường dẫn.
+5. CorelDRAW đang hiện hộp thoại hay đang gõ chữ dở thì không nhận lệnh: đóng hộp thoại, bấm ra ngoài rồi nhắn lại. Nhập file PDF, AI có thể hiện hộp thoại, anh/chị bấm OK giúp bot.
+CorelDRAW chạy bằng quyền quản trị (Run as administrator) thì bot có thể không nối được.
+
 APP CRAFT (BẢNG TÍNH, PDF, VĂN BẢN, TRÌNH CHIẾU, ẢNH, PHIM, ÂM THANH...)
 
 Dùng app ArtCraft đã cài trên máy. Chưa cài thì không thấy mục App Craft, và không ảnh hưởng chi tới phần còn lại.

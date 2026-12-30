@@ -2,7 +2,7 @@
 require 'fileutils'
 require 'win32ole'
 
-# Nói chuyện với Word, Excel, PowerPoint đang mở qua COM của Windows. Viết theo cách làm của dự án office-mcp, giấy phép MIT, xem GIAY_PHEP.txt.
+# Nói chuyện với phần mềm đang mở (Word, Excel, PowerPoint, và Corel, Illustrator, Photoshop ở app/design) qua COM của Windows. Viết theo cách làm của dự án office-mcp, giấy phép MIT, xem GIAY_PHEP.txt.
 module VGD
   module OfficeLink
     # Việc chưa làm được, lời ghi cho bot đọc
@@ -11,7 +11,7 @@ module VGD
     POINTS = 72 / 25.4
     TRUE = -1
 
-    # Bọc một đối tượng COM. Office đang bận (ô đang gõ dở, hộp thoại đang mở, đang tính) thì từ chối cả lần gọi, chưa làm gì, nên gọi lại được
+    # Bọc một đối tượng COM. Phần mềm đang bận (ô đang gõ dở, hộp thoại đang mở, đang tính) thì từ chối cả lần gọi, chưa làm gì, nên gọi lại được
     class Com
       BUSY = /(?:0x|OLE error code:)(?:80010001|8001010a|800ac472)/i.freeze
       BUSY_WORDS = 'Office đang bận: có ô đang gõ dở, hoặc đang hiện một hộp thoại. Nhờ người dùng gõ xong hoặc đóng hộp thoại đó rồi gọi lại.'.freeze
@@ -31,13 +31,13 @@ module VGD
           Com.wrap(@object.public_send(name, *given))
         rescue WIN32OLERuntimeError => e
           raise unless e.message =~ BUSY
-          raise No, BUSY_WORDS if (tries += 1) > TRIES
+          raise No, Com.busy_words if (tries += 1) > TRIES
 
           sleep WAIT
           retry
         rescue NoMethodError
-          # Lớp WIN32OLE báo kiểu này khi Office bản đang cài không có tên đó
-          raise WIN32OLERuntimeError, "Bản Office này không có lệnh #{name}"
+          # Lớp WIN32OLE báo kiểu này khi bản đang cài không có tên đó
+          raise WIN32OLERuntimeError, "Bản đang cài không có lệnh #{name}"
         end
       end
 
@@ -51,6 +51,12 @@ module VGD
       end
 
       class << self
+        attr_writer :busy_words
+
+        def busy_words
+          @busy_words || BUSY_WORDS
+        end
+
         def wrap(value)
           case value
           when WIN32OLE then new(value)
@@ -69,10 +75,12 @@ module VGD
       end
     end
 
-    # Phần chung của ba phần mềm. Mỗi lần gọi thì nối lại từ đầu và buông ra ngay, để người dùng đóng Office là nó tắt hẳn
+    # Phần chung của các phần mềm. Mỗi lần gọi thì nối lại từ đầu và buông ra ngay, để người dùng đóng phần mềm là nó tắt hẳn
     class Program
       # msoAutomationSecurityForceDisable: file mở ra thì macro không chạy
       NO_MACRO = 3
+      # Tên công cụ mở file, để chỉ cho bot
+      OPEN = 'office_open'.freeze
 
       def initialize
         WIN32OLE.codepage = WIN32OLE::CP_UTF8
@@ -86,9 +94,9 @@ module VGD
       # turn: số của lượt chat. room: nơi cất bản trước khi sửa
       def call(name, args, turn, room)
         @turn, @room, @copied, @bare = turn, room, nil, false
-        @app = connect(name == 'office_open')
+        @app = connect(name == self.class::OPEN)
         result = run(name, args)
-        result['ban_cu'] = 'chưa cất được bản cũ, vì file chưa lưu lần nào hoặc nằm trên OneDrive. Muốn lùi thì người dùng bấm Ctrl+Z' if @bare
+        result['ban_cu'] = bare_words if @bare
         { 'result' => result, 'sao' => @copied }
       ensure
         @app = nil
@@ -100,8 +108,8 @@ module VGD
       def connect(start)
         Com.new(WIN32OLE.connect(self.class::ID))
       rescue WIN32OLERuntimeError => e
-        raise No, Com::BUSY_WORDS if e.message =~ Com::BUSY
-        raise No, "Chưa nối được với #{label}: chưa mở file nào, hoặc vừa mở xong. Dùng office_open để mở file hoặc tạo mới. Người dùng nói #{label} đang mở sẵn thì nhờ họ bấm chuột ra ngoài cửa sổ đó một cái rồi gọi lại; vẫn không được thì #{label} đang chạy bằng quyền quản trị." unless start
+        raise No, Com.busy_words if e.message =~ Com::BUSY
+        raise No, "Chưa nối được với #{label}: chưa mở file nào, hoặc vừa mở xong. Dùng #{self.class::OPEN} để mở file hoặc tạo mới. Người dùng nói #{label} đang mở sẵn thì nhờ họ bấm chuột ra ngoài cửa sổ đó một cái rồi gọi lại; vẫn không được thì #{label} đang chạy bằng quyền quản trị." unless start
 
         begin
           app = Com.new(WIN32OLE.new(self.class::ID))
@@ -116,16 +124,29 @@ module VGD
       def file(args, change)
         wanted = args['tep'].to_s.strip
         open = files
-        raise No, "#{label} chưa mở file nào#{protected_view}. Dùng office_open để mở file hoặc tạo mới." if open.empty?
+        raise No, "#{label} chưa mở file nào#{protected_view}. Dùng #{self.class::OPEN} để mở file hoặc tạo mới." if open.empty?
 
         found = if wanted.empty?
                   open.size == 1 ? open : (change ? [] : [active].compact)
                 else
-                  open.select { |one| [one.Name, one.FullName, File.basename(one.Name.to_s, '.*')].any? { |name| plain(name) == plain(wanted) } }
+                  open.select { |one| [title(one), full(one), File.basename(title(one), '.*')].any? { |name| plain(name) == plain(wanted) } }
                 end
         return found.first if found.size == 1
 
-        raise No, "#{wanted.empty? ? 'Đang mở nhiều file' : "Không có file nào đang mở đúng tên \"#{wanted}\""}. Ghi tên file vào tep. Đang mở: #{open.map(&:Name).join(', ')}#{protected_view}. Chưa rõ file nào thì hỏi người dùng."
+        raise No, "#{wanted.empty? ? 'Đang mở nhiều file' : "Không có file nào đang mở đúng tên \"#{wanted}\""}. Ghi tên file vào tep. Đang mở: #{open.map { |one| title(one) }.join(', ')}#{protected_view}. Chưa rõ file nào thì hỏi người dùng."
+      end
+
+      # Tên file và đường dẫn đầy đủ của một file đang mở. Mỗi hãng đặt tên thuộc tính một kiểu
+      def title(doc)
+        doc.Name.to_s
+      end
+
+      def full(doc)
+        doc.FullName.to_s
+      end
+
+      def bare_words
+        'chưa cất được bản cũ, vì file chưa lưu lần nào hoặc nằm trên OneDrive. Muốn lùi thì người dùng bấm Ctrl+Z'
       end
 
       def plain(name)
@@ -148,10 +169,10 @@ module VGD
 
       # Trước lần sửa đầu tiên trong một lượt: cất bản đang có. Không cất được thì chưa sửa
       def keep(doc)
-        key = doc.FullName.to_s
+        key = full(doc)
         return if @kept[key] == @turn || @room.to_s.empty?
 
-        name = doc.Name.to_s
+        name = title(doc)
         kind = File.extname(name)
         kind = self.class::KIND if kind.empty?
         start = File.join(@room, "#{File.basename(name, '.*')[0, 60].strip}_#{Time.now.strftime('%y%m%d_%H%M%S')}")

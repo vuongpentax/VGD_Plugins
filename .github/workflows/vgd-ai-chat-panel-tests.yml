@@ -76,3 +76,5 @@ jobs:
           ruby mcp/VGD_AI_Chat_Panel/dev/test_phieu.rb
           if ($LASTEXITCODE) { exit 1 }
           ruby mcp/VGD_AI_Chat_Panel/dev/test_office.rb
+          if ($LASTEXITCODE) { exit 1 }
+          ruby mcp/VGD_AI_Chat_Panel/dev/test_design.rb

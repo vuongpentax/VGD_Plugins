@@ -14,12 +14,13 @@ require File.expand_path('../../../plugins/VGD_AI_Chat/dev/fake_sketchup.rb', __
 VGD::AiChat.send(:remove_const, :WinProcess)
 load File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_process.rb', __dir__)
 load File.join(__dir__, 'win_process_linux.rb') unless RUBY_PLATFORM.match?(/mingw|mswin/)
-%w[craft craft_kits office apps parts panel_tools].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
+%w[craft craft_kits office design apps parts panel_tools].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
 require FAKE
 require File.expand_path('../app/office/noi.rb', __dir__)
 
 C = VGD::AiChat
 L = VGD::OfficeLink
+%w[excel word ppt].each { |id| L.load_program(id) }
 O = C::OfficeApps
 R = C::Risk
 L::Com.send(:remove_const, :WAIT)

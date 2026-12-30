@@ -121,5 +121,29 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     for key in (f'CLSID\\{CLSID}\\LocalServer32', f'CLSID\\{CLSID}\\ProgID', f'CLSID\\{CLSID}', 'Excel.Application\\CLSID', 'Excel.Application'):
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, classes + key)
 
+    # Phần mềm thiết kế: máy test không cài, nên chỉ thử phần hỏi Windows (registry, tiến trình đang chạy, tiêu đề cửa sổ)
+    link = Link(place, 'corel')
+    said, wrong, _ = link.call('corel_info', {})
+    check('CorelDRAW không có trên máy thì nói chưa mở', wrong and said.startswith('CorelDRAW chưa mở'), said)
+    said, wrong, _ = link.call('app_open', {})
+    check('mở CorelDRAW không được thì nói không nối được', wrong and 'Không nối được với CorelDRAW' in said, said)
+    link.close()
+    code = place / 'cua_so.rb'
+    code.write_text('''require 'fiddle'
+app = ARGV[0].tr('\\\\', '/')
+%w[chat/win_window.rb].each { |one| require File.join(app, one) }
+module VGD; module AiChat; module Links; Cad = Class.new; end; module Craft; def self.method_missing(*); {}; end; end; end; end
+module FileUtils; end
+require File.join(app, 'app/office.rb')
+require File.join(app, 'app/design.rb')
+File.write(ARGV[1], [VGD::AiChat::DesignApps.windows_of('charmap.exe'), VGD::AiChat::DesignApps.windows_of('khong_co.exe')].inspect)
+''', encoding='utf-8')
+    shown = subprocess.Popen(['charmap.exe'])
+    time.sleep(3)
+    subprocess.run([installed / 'ruby/bin/rubyw.exe', '--disable=gems', code, installed, place / 'cua_so.txt'], timeout=60)
+    shown.kill()
+    said = (place / 'cua_so.txt').read_text(encoding='utf-8') if (place / 'cua_so.txt').exists() else 'không chạy'
+    check('tìm cửa sổ theo tên chương trình', said == '[["Character Map"], nil]', said)
+
 print(f'Hỏng {len(bad)}: {bad}')
 sys.exit(1 if bad else 0)

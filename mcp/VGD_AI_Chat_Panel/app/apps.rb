@@ -172,7 +172,7 @@ module VGD
       end
     end
 
-    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng. App Craft (craft.rb), Office (office.rb) thì tắt sẵn, bật từng app
+    # Ba đường trên cùng một lúc. Không có công tắc: người dùng mở bong bóng là đang dùng. App Craft (craft.rb), Office (office.rb), phần mềm thiết kế (design.rb) thì tắt sẵn, bật từng app
     class AppLinks < Links
       ASK_CAD = 2
       # Bot điều phối chỉ xem: công cụ có tên như vầy thì không đưa. gate.rb vẫn chặn mọi chỗ sửa, đây chỉ để đỡ phải đọc
@@ -185,8 +185,8 @@ module VGD
 
       def initialize
         @craft = [Craft::Grid.new, Craft::Pdf.new] + Craft::KITS.map(&:new)
-        # Word, Excel, PowerPoint (office.rb): cũng tắt sẵn, bật từng phần mềm
-        @office = [OfficeApps::Excel.new, OfficeApps::Word.new, OfficeApps::PowerPoint.new]
+        # Word, Excel, PowerPoint (office.rb), phần mềm thiết kế (design.rb): cũng tắt sẵn, bật từng phần mềm
+        @office = [OfficeApps::Excel.new, OfficeApps::Word.new, OfficeApps::PowerPoint.new] + DesignApps::ALL.map(&:new)
         super([Apps::SketchUp.new, Apps::Max.new, Apps::Cad.new] + @craft + @office)
         @asked_at = Time.at(0)
       end
@@ -206,8 +206,9 @@ module VGD
 
       # App có trên máy, để hiện công tắc. Không có app nào thì trang nói cách cài
       def craft_value
-        { 'folder' => Craft.folder, 'list' => @craft.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } },
-          'office' => @office.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } } }
+        show = ->(apps) { apps.select(&:found?).map { |app| { 'id' => app.id, 'name' => app.label, 'about' => app.about, 'on' => craft_on?(app), 'problem' => app.problem } } }
+        design, office = @office.partition { |app| app.is_a?(DesignApps::App) }
+        { 'folder' => Craft.folder, 'list' => show[@craft], 'office' => show[office], 'design' => show[design] }
       end
 
       # Đổi thư mục thì đóng app, vì nó đang mở với thư mục cũ
@@ -233,7 +234,7 @@ module VGD
         usable = offices
         return "#{here.map(&:label).join(', ')} có trên máy nhưng đang tắt với khung chat. Cần thì nhờ người dùng bấm nút App để bật" if usable.empty?
 
-        usable.map { |app| (open = app.titles).empty? ? "#{app.label} chưa mở" : "#{app.label} đang mở #{open.first(8).join(', ')}" }.join('; ')
+        usable.map(&:open_line).join('; ')
       end
 
       # Đang mở file nào thì khung chat tự ghi vào tin (panel.rb)
@@ -249,16 +250,18 @@ module VGD
         kits = @ready.grep(Craft::Kit)
         @offered += Craft::Kit.shared(kits) if kits.any?
         office = @ready.grep(OfficeApps::App)
-        @offered += office.flat_map(&:offered) + OfficeApps.shared(office) if office.any?
+        @offered += office.flat_map(&:offered) + office.group_by(&:family).flat_map { |family, apps| family.shared(apps) }
         @offered = @offered.reject { |tool| tool['name'] =~ EDITING && tool['name'] !~ /\A(?:max|cad)_run_/ } if @look_only
         @offered
       end
 
       def find(name, args = {})
-        return super(name) unless name.start_with?('craft_', 'office_')
+        return super(name) unless name.start_with?('craft_', 'office_', 'app_')
 
-        link = (name.start_with?('office_') ? offices : crafts.grep(Craft::Kit)).find { |app| app.id == args['app'].to_s.downcase }
-        link && [link, link.tools.find { |tool| tool['name'] == name }]
+        link = (name.start_with?('craft_') ? crafts.grep(Craft::Kit) : offices).find { |app| app.id == args['app'].to_s.downcase }
+        tool = link&.tools&.find { |one| one['name'] == name }
+        # office_save cho Corel, app_save cho Word thì không có
+        [link, tool] if tool || link.is_a?(Craft::Kit)
       end
 
       def windows

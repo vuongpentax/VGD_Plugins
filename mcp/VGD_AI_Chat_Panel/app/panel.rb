@@ -494,7 +494,7 @@ module VGD
       # Bật lần đầu thì chọn thư mục luôn
       def craft_on(id, on)
         value = @links.craft_value
-        office = value['office'].any? { |app| app['id'] == id }
+        office = (value['office'] + value['design']).any? { |app| app['id'] == id }
         return unless office || value['list'].any? { |app| app['id'] == id }
 
         on = false if on && !office && Craft.wrong_folder(Craft.folder) && !craft_folder
@@ -724,8 +724,8 @@ module VGD
         return LOOKING[name] if LOOKING.key?(name)
         return "#{Links::NAMES[$1]}: đang làm" if name =~ /\A(grid|pdf)_/
         return 'App Craft: đang làm' if name.start_with?('craft_')
-        return "#{Links::NAMES[$1]}: #{name =~ /_(?:info|read|view)\z/ ? 'đang xem' : 'đang làm'}" if name =~ /\A(excel|word|ppt)_/
-        return { 'office_open' => 'Đang mở file Office', 'office_save' => 'Đang lưu file Office' }[name] if name.start_with?('office_')
+        return "#{Links::NAMES[$1]}: #{name =~ /_(?:info|read|view)\z/ ? 'đang xem' : 'đang làm'}" if name =~ /\A(excel|word|ppt|corel|illus|ps|arch)_/
+        return { 'office_open' => 'Đang mở file Office', 'office_save' => 'Đang lưu file Office', 'app_open' => 'Đang mở file', 'app_save' => 'Đang lưu, xuất file' }[name] if name.start_with?('office_', 'app_')
 
         id = name[LINKED_TOOL, 1] || (name.start_with?('su_') || @links.of('su').find(name) ? 'su' : nil)
         return super unless id && !PanelTools::OWN.include?(name)

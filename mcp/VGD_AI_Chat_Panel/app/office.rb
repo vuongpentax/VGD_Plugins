@@ -13,12 +13,15 @@ module VGD
       # edit: có sửa. writes: file sẽ ghi. own: lưu vào chính file đang mở. reads: file đọc từ đĩa
       Job = Struct.new(:name, :args, :edit, :writes, :own, :reads, keyword_init: true)
 
+      GROUP = 'Office'.freeze
+      # Đầu tên các công cụ dùng chung: office_open, office_save
+      PREFIX = 'office'.freeze
       PICTURES = %w[.png .jpg .jpeg .bmp .gif .tif .tiff].freeze
       COLORS = '#RRGGBB'.freeze
 
       class << self
         def room
-          File.join(Store.root, 'sao_luu', 'Office').tap { |dir| FileUtils.mkdir_p(dir) }
+          File.join(Store.root, 'sao_luu', GROUP).tap { |dir| FileUtils.mkdir_p(dir) }
         end
 
         # Đường dẫn đầy đủ. Chỉ ghi tên file thì là trong thư mục làm việc
@@ -79,7 +82,14 @@ module VGD
       # Một phần mềm Office. Dùng cách nói chuyện với chương trình con của phần nối AutoCAD
       class App < Links::Cad
         LOOK = 30
+        # Loại file được chèn vào file đang mở
+        INSERTS = PICTURES
         CUT = 'Phần nối Office vừa tắt giữa chừng nên chưa biết đã làm tới đâu. Xem lại file trước khi làm tiếp.'.freeze
+
+        # Office và phần mềm thiết kế (design.rb) đi chung một đường, khác bộ công cụ chung và chỗ cất bản cũ
+        def family
+          OfficeApps
+        end
 
         def windows
           []
@@ -95,7 +105,7 @@ module VGD
         end
 
         def tools
-          @tools ||= self.class::TOOLS + OfficeApps.shared([self])
+          @tools ||= self.class::TOOLS + family.shared([self])
         end
 
         def offered
@@ -131,6 +141,12 @@ module VGD
           []
         end
 
+        # Ghi kèm tin nhắn
+        def open_line
+          open = titles
+          open.empty? ? "#{label} chưa mở" : "#{label} đang mở #{open.first(8).join(', ')}"
+        end
+
         def start(job, method, params, session)
           return job.id = :list if method == 'tools/list'
 
@@ -149,20 +165,21 @@ module VGD
         # folder: thư mục làm việc của đoạn chat
         def job(name, args, folder)
           case name
-          when 'office_open'
+          when "#{family::PREFIX}_open"
             return Job.new(name: name, args: {}, edit: true) if args['duong_dan'].to_s.strip.empty?
 
             full = OfficeApps.path(args['duong_dan'], folder, self.class::OPENS)
             raise No, "Không thấy file #{full}." unless File.file?(full)
 
             Job.new(name: name, args: { 'duong_dan' => full }, reads: [full])
-          when 'office_save'
+          when "#{family::PREFIX}_save"
+            args = args.slice('tep', *family.shared([self]).last['inputSchema']['properties'].keys - %w[app duong_dan]).merge(args.slice('duong_dan'))
             return Job.new(name: name, args: args.slice('tep'), edit: true, own: true) if args['duong_dan'].to_s.strip.empty?
 
             full = OfficeApps.path(args['duong_dan'], folder, self.class::SAVES)
             raise No, "#{full} là thư mục, cần tên file." if File.directory?(full)
 
-            Job.new(name: name, args: args.slice('tep').merge('duong_dan' => full), edit: true, writes: [full])
+            Job.new(name: name, args: args.merge('duong_dan' => full), edit: true, writes: [full])
           else
             changed = !self.class::LOOKS.include?(name)
             job = Job.new(name: name, args: args, edit: changed, reads: [])
@@ -176,8 +193,8 @@ module VGD
         def with_picture(one, folder, job)
           return one unless one.is_a?(Hash) && one.key?('duong_dan')
 
-          full = OfficeApps.path(one['duong_dan'], folder, PICTURES)
-          raise No, "Không thấy ảnh #{full}." unless File.file?(full)
+          full = OfficeApps.path(one['duong_dan'], folder, self.class::INSERTS)
+          raise No, "Không thấy file #{full}." unless File.file?(full)
 
           job.reads |= [full]
           one.merge('duong_dan' => full)

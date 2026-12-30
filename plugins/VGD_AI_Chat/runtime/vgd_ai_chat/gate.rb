@@ -19,7 +19,7 @@ module VGD
       # deletes, writes: những file lệnh được đụng tới khi đã hỏi xong, gồm cả file khung chat tự biết dù bot chưa khai
       Verdict = Struct.new(:answer, :kinds, :files, :message, :deletes, :writes, keyword_init: true)
 
-      DESIGN_FILES = %w[.skp .skb .layout .dwg .dxf .pdf].freeze
+      DESIGN_FILES = %w[.skp .skb .layout .dwg .dxf .pdf .cdr .ai .psd .pln .pla].freeze
       # Lệnh máy có thể xoá, dời hoặc ghi đè file
       SHELL_TOUCH = /\b(?:rm|rmdir|rd|del|erase|unlink|shred|mv|move|ren|rename|cp|copy|xcopy|robocopy|ri|mi|rni|cpi|dd|truncate|rsync|tee|rmtree|rmSync|unlinkSync|shutil)\b|
                      \b(?:Remove|Move|Rename|Copy)-Item|\b(?:Set|Add|Clear)-Content\b|\bOut-File\b|\bTee-Object\b|\b(?:Expand|Compress)-Archive\b|
