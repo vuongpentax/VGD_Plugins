@@ -35,7 +35,7 @@ module VGD
                  'filmcraft' => 'dựng phim trong FilmCraft', 'lightcraft' => 'chỉnh ảnh trong LightCraft', 'photocraft' => 'sửa ảnh trong PhotoCraft', 'soundcraft' => 'sửa âm thanh trong SoundCraft',
                  'vectorcraft' => 'vẽ trong VectorCraft', 'wordcraft' => 'sửa văn bản trong WordCraft',
                  'excel' => 'sửa file Excel đang mở', 'word' => 'sửa file Word đang mở', 'ppt' => 'sửa file PowerPoint đang mở',
-                 'corel' => 'sửa file CorelDRAW đang mở' }.freeze
+                 'corel' => 'sửa file CorelDRAW đang mở', 'illus' => 'sửa file Illustrator đang mở', 'ps' => 'sửa file Photoshop đang mở' }.freeze
       APP_SETTINGS = 'đổi cài đặt phần mềm'
       COMMAND = 'chạy lệnh chưa rõ có đụng tới file không'
       # Mã loại việc mà phần nối 3ds Max, AutoCAD ghi trong vé xin phép (gate.rb, linked)

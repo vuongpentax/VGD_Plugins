@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# CorelDRAW trong bong bóng chung, với phần mềm giả (corel_gia.rb): phần tính của app/design, khai công cụ, hỏi phép, chạy qua chương trình con noi.rb thật.
+# CorelDRAW, Illustrator, Photoshop trong bong bóng chung, với phần mềm giả (corel_gia.rb, adobe_gia.rb, cần Node): phần tính của app/design, khai công cụ, hỏi phép, chạy qua chương trình con noi.rb thật.
 #   ruby mcp/VGD_AI_Chat_Panel/dev/test_design.rb      Phần mềm thật thì phải thử trên máy có cài.
 require 'json'
 require 'rbconfig'
@@ -8,7 +8,7 @@ require 'fileutils'
 HOME_DIR = File.realpath(Dir.mktmpdir).tr('\\', '/')
 ENV['LOCALAPPDATA'] = File.join(HOME_DIR, 'du_lieu')
 ENV['USERPROFILE'] = File.join(HOME_DIR, 'nha')
-FAKE = File.join(__dir__, 'corel_gia.rb')
+FAKE = File.join(__dir__, 'adobe_gia.rb')
 require File.expand_path('../../../plugins/VGD_AI_Chat/dev/fake_sketchup.rb', __dir__)
 VGD::AiChat.send(:remove_const, :WinProcess)
 load File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_process.rb', __dir__)
@@ -59,8 +59,8 @@ def ask(name, args = {}, turn = @turn)
   @program.call(name, args, turn, ROOM)['result']
 end
 
-def edit(*jobs, **more)
-  ask('corel_edit', { 'cac_viec' => jobs.map { |job| job.transform_keys(&:to_s) } }.merge(more.transform_keys(&:to_s)))['ket_qua']
+def edit(*jobs, tool: 'corel_edit', **more)
+  ask(tool, { 'cac_viec' => jobs.map { |job| job.transform_keys(&:to_s) } }.merge(more.transform_keys(&:to_s)))['ket_qua']
 end
 
 # ---- bảng mã chữ, đường SVG
@@ -179,6 +179,177 @@ ENV['VGD_GIA_BAN'] = '0'
 open_app('corel')
 check 'Corel chưa mở: xem thì chỉ cách mở, app_open thì mở', refused { ask('corel_info') }.to_s.include?('app_open') && ask('app_open')['trang'].size == 1
 
+# ---- Illustrator: chạy đúng mã .jsx trong cây đối tượng giả
+def illus(*jobs, **more)
+  edit(*jobs, tool: 'illus_edit', **more)
+end
+
+FileUtils.rm_rf(Dir.glob("#{ROOM}/*"))
+app = open_app('illus', 'Logo.ai')
+at = ->(x, y) { [50 + x * 72 / 25.4, 50 + y * 72 / 25.4] }
+items = -> { app.see['docs'][0]['lop'].flat_map { |one| one['hinh'] } }
+named = ->(name) { items.call.find { |one| one['ten'] == name } }
+mm = ->(box) { [(box[0] - 50) / 72 * 25.4, (box[3] - 50) / 72 * 25.4, (box[2] - box[0]) / 72 * 25.4, (box[1] - box[3]) / 72 * 25.4] }
+done = illus({ viec: 'kho_trang', rong: 3000, cao: 1200 }, { viec: 'khung', x: 0, y: 0, rong: 3000, cao: 1200, bo: 40, mau: '#FFFFFF', ten: 'nền' },
+             { viec: 'chu', chu: 'NHA KHOA', font: 'Montserrat Black', x: 1500, y: 600, canh: 'center', cao_hoa: 200, mau: '0,80,100,0', ten: 'tên' },
+             { viec: 'chu', chu: "Chăm sóc\nnụ cười", x: 100, y: 200, co_chu: 300, ten: 'câu' }, { viec: 'elip', x: 2600, y: 900, rong: 200, mau: 'none', vien: '#FF0000', day_vien: 5, ten: 'tròn' })
+plate, name, words, ring = %w[nền tên câu tròn].map(&named)
+check 'Illustrator: khung, elip đúng chỗ, đúng cỡ mm, khung bo góc', near?(mm[plate['khung']], [0, 0, 3000, 1200]) && near?(mm[ring['khung']], [2600, 900, 200, 200]) && plate['log'][0][0] == 'bo' && done[0].include?('3000 x 1200'), [mm[plate['khung']], done]
+check 'Illustrator: chữ hoa cao đúng 200 mm, canh giữa, chân chữ đúng y, đúng font', near?(name['neo'], at[1500, 600]) && near?(name['co'] * 0.716 / 72 * 25.4, 200) && name['font'] == 'Montserrat-Black' && done[2].include?('y 600') && done[2].include?('cao 200'), [name, done[2]]
+check 'Illustrator: chữ vẫn là chữ, xuống dòng đúng, chữ đo cỡ đã dọn', words['chu'] == "Chăm sóc\rnụ cười" && items.call.size == 4 && near?(words['co'], 300)
+check 'Illustrator: màu CMYK, RGB, viền; hình mới không ăn theo màu đang chọn', name['mau'] == [0, 80, 100, 0] && plate['mau'] == [255, 255, 255] && plate['vien'].nil? && ring['mau'].nil? && ring['vien'] == [255, 0, 0] && near?(ring['day'] / 72 * 25.4, 5), [plate, ring]
+check 'Illustrator: cất bản cũ trước khi sửa, tắt hộp hỏi rồi trả lại', Dir.children(ROOM).size == 1 && File.read(File.join(ROOM, Dir.children(ROOM)[0])) == 'bản đầu' && app.see['hien'] == 'DISPLAYALERTS'
+read = ask('illus_read')
+check 'Illustrator: đọc lại ra mã, tên, chữ, font, chân chữ', read['so_hinh'] == 4 && read['hinh'].any? { |one| one.include?('chữ "tên"') && one.include?('ghi "NHA KHOA", font Montserrat Black') && one.include?('chân chữ 1500, 600') && one.include?('CMYK 0,80,100,0') }, read
+check 'Illustrator: tìm theo chữ', ask('illus_read', 'tim' => 'NỤ CƯỜI')['so_hinh'] == 1 && ask('illus_read', 'tim' => 'zzz')['so_hinh'].zero?
+check 'Illustrator: thiếu font thì báo, không vẽ', refused { illus({ viec: 'chu', chu: 'A', font: 'Font Lạ', x: 0, y: 0 }) }.include?('không có font "Font Lạ"') && items.call.size == 4
+check 'Illustrator: font không có kiểu đậm thì báo', refused { illus({ viec: 'chu', chu: 'A', font: 'VNI-Times', dam: true, x: 0, y: 0 }) }.include?('không có kiểu đậm')
+illus({ viec: 'chu', chu: 'TO', font: 'Arial', dam: true, x: 100, y: 5000, cao_hoa: 2000, ten: 'to' })
+big = named['to']
+check 'Illustrator: chữ lớn hơn 1296 pt thì kéo to, vẫn là chữ, chân chữ đúng chỗ', big['loai'] == 'TextFrame' && big['font'] == 'Arial-BoldMT' && near?(big['neo'], at[100, 5000]) && near?(big['co'] * 0.716 / 72 * 25.4, 2000), big
+illus({ viec: 'xoa', hinh: ['to'] }, { viec: 'chu', chu: 'Tủ bếp', font: 'VNI-Times', x: 0, y: 2000, co_chu: 100, ten: 'vni' })
+check 'Illustrator: font VNI thì ghi mã VNI, đọc và tìm ra tiếng Việt', named['vni']['chu'] == 'Tuû beáp' && ask('illus_read', 'tim' => 'tủ bếp')['hinh'][0].include?('Tủ bếp') && refused { illus({ viec: 'sua_chu', hinh: ['vni'], font: 'Arial' }) }.include?('khác bảng mã')
+illus({ viec: 'sua_chu', hinh: ['vni'], font: 'Arial', chu: 'Tủ áo', co_chu: 50 }, { viec: 'doi_ten', hinh: ['vni'], ten: 'tủ' })
+check 'Illustrator: sửa chữ, đổi tên', named['tủ']['chu'] == 'Tủ áo' && named['tủ']['font'] == 'ArialMT' && near?(named['tủ']['co'], 50), named['tủ']
+illus({ viec: 'xoa', hinh: ['tủ'] }, { viec: 'duong', duong: 'M0 1300 L100 1300 C150 1300 150 1400 100 1400 L0 1300 Z', ten: 'nét' })
+line = named['nét']
+check 'Illustrator: đường SVG đúng điểm, đúng tay lái, khép kín, không lặp điểm cuối', line['kin'] && line['diem'].size == 3 && near?(line['diem'][1].flatten, [*at[100, 1300], *at[100, 1300], *at[150, 1300]]) && near?(line['diem'][2].flatten, [*at[100, 1400], *at[150, 1400], *at[100, 1400]]), line
+illus({ viec: 'duong', duong: 'M0 0 H10 V10 Z M2 2 H4 V4 Z', mau: '#112233', ten: 'ghép' })
+check 'Illustrator: nhiều nét thì thành đường ghép', named['ghép']['loai'] == 'CompoundPathItem' && named['ghép']['con'].size == 2 && named['ghép']['con'].all? { |one| one['mau'] == [17, 34, 51] }
+illus({ viec: 'dat', hinh: ['nét'], x: 500, y: 100, rong: 200 }, { viec: 'doi', hinh: ['nét'], dx: 10, dy: -5 }, { viec: 'dat', hinh: ['tên'], x: 1000, y: 50, canh: 'center', cao: 100 })
+check 'Illustrator: đặt vào chỗ, giữ tỷ lệ, dời; chữ đặt theo nét chữ', near?(mm[named['nét']['khung']], [510, 95, 200, 200]) && near?(named['tên']['neo'], at[1000, 50]) && near?(named['tên']['co'] * 0.716 / 72 * 25.4, 100) && named['tên']['log'].empty?, [mm[named['nét']['khung']], named['tên']]
+said = illus({ viec: 'chep', hinh: ['nét'], so: 3, dx: 300 })
+copies = items.call.select { |one| one['ten'] == 'nét' }
+check 'Illustrator: chép ba bản cách đều', copies.size == 4 && near?(copies.map { |one| mm[one['khung']][0] }.sort, [510, 810, 1110, 1410]) && said[0].include?('bản mới'), copies.map { |one| mm[one['khung']][0] }
+check 'Illustrator: trùng tên thì đòi mã số', refused { illus({ viec: 'xoa', hinh: ['nét'] }) }.include?('4 hình tên')
+order = items.call.map { |one| one['ma'] }
+ids = copies.last(3).map { |one| one['ma'] }
+illus({ viec: 'nhom', hinh: ids.reverse, ten: 'cụm' })
+check 'Illustrator: nhóm giữ thứ tự trên dưới, đọc hình trong nhóm, bỏ nhóm', named['cụm']['con'].map { |one| one['ma'] } == order & ids && ask('illus_read', 'hinh' => ['cụm'])['hinh'].size == 4 && illus({ viec: 'bo_nhom', hinh: ['cụm'] })[0].include?(ids[0]) && items.call.map { |one| one['ma'] } == order, [named['cụm'], order, ids, items.call.map { |one| one['ma'] }]
+illus({ viec: 'khung', x: 0, y: 3000, rong: 100, cao: 100, ten: 'a' }, { viec: 'khung', x: 50, y: 3000, rong: 100, cao: 100, ten: 'b' }, { viec: 'han', hinh: %w[a b], ten: 'gộp', mau: '#00FF00' })
+check 'Illustrator: hàn hai hình', near?(mm[named['gộp']['khung']], [0, 3000, 150, 100]) && named['gộp']['loai'] == 'PathItem' && named['a'].nil? && named['gộp']['mau'] == [0, 255, 0], named['gộp']
+illus({ viec: 'khung', x: 0, y: 3000, rong: 60, cao: 60, ten: 'c' }, { viec: 'khung', x: 40, y: 3000, rong: 60, cao: 60, ten: 'd' }, { viec: 'tru', hinh: %w[c d], ten: 'cắt' })
+check 'Illustrator: hình đầu là hình bị cắt', near?(mm[named['cắt']['khung']], [0, 3000, 60, 60]), named['cắt']
+check 'Illustrator: không chạm nhau, hay chữ, thì không cắt', refused { illus({ viec: 'giao', hinh: %w[gộp ghép] }) }.include?('không chạm') && refused { illus({ viec: 'han', hinh: %w[gộp tên] }) }.include?('thành nét')
+before = named['tên']
+illus({ viec: 'vien_ngoai', hinh: ['tên'], cach: 15, mau: '#000000', ten: 'viền chữ' })
+around = named['viền chữ']
+rank = items.call.map { |one| one['ten'] }
+check 'Illustrator: viền chạy quanh chữ, nằm dưới chữ, chữ còn nguyên', near?(mm[around['khung']][3], 130) && rank.index('viền chữ') == rank.index('tên') + 1 && named['tên'] == before && around['mau'] == [0, 0, 0] && around['vien'].nil?, [around, rank]
+said = illus({ viec: 'dim', x: 0, y: 0, x2: 3000, y2: 0, cach: -80, ten: 'dài' }, { viec: 'dim', x: 0, y: 0, x2: 0, y2: 1200, gia_tri: 'doc', cach: -80, ten: 'cao' }, { viec: 'dim', x: 0, y: 0, x2: 300, y2: 400, gia_tri: 'xien', cach: 20, ten: 'xiên' })
+wide, high, slope = %w[dài cao xiên].map(&named)
+text = ->(one) { one['con'].find { |inner| inner['loai'] == 'TextFrame' } }
+check 'Illustrator: kích thước ngang, dọc, xiên, gom nhóm, chữ quay theo', said.map { |one| one[/ghi (\d+)/, 1] } == %w[3000 1200 500] && text[wide]['log'].empty? && near?(text[high]['log'][0][1], 90) && near?(text[slope]['log'][0][1], 53.13) && near?(mm[wide['con'].find { |one| one['con'].any? }['khung']][1], -80 - 3000 / 110.0 * 0.5), said
+File.write(File.join(FOLDER, 'ảnh 50%.png'), 'x')
+illus({ viec: 'nhap', duong_dan: File.join(FOLDER, 'logo.svg'), x: 50, y: 900, cao: 100, ten: 'logo' }, { viec: 'nhap', duong_dan: File.join(FOLDER, 'ảnh 50%.png'), x: 10, y: 10, rong: 50, ten: 'ảnh' })
+check 'Illustrator: nhập vector, nhúng ảnh, đặt đúng chỗ', near?(mm[named['logo']['khung']], [50, 900, 500, 100]) && named['ảnh']['loai'] == 'RasterItem' && near?(mm[named['ảnh']['khung']], [10, 10, 50, 30]), [named['logo'], named['ảnh']]
+illus({ viec: 'xoay', hinh: ['logo'], goc: 30 }, { viec: 'lat', hinh: ['ảnh'], gia_tri: 'ngang' }, { viec: 'kieu', hinh: ['ghép'], mau: '0,0,0,100', trong_suot: 40 }, { viec: 'thu_tu', hinh: ['ghép'], gia_tri: 'duoi' }, { viec: 'doi_lop', hinh: ['ảnh'], lop: 'Ảnh' }, { viec: 'thanh_net', hinh: ['câu'] })
+state = app.see['docs'][0]['lop']
+check 'Illustrator: xoay, lật, đổi màu, độ trong, thứ tự, lớp, thành nét', named['logo']['log'] == [['xoay', 30]] && named['ảnh']['log'] == [[-100, 100]] && named['ghép']['duc'] == 60 && state.last['hinh'].last['ten'] == 'ghép' && state.first['ten'] == 'Ảnh' && state.first['hinh'][0]['ten'] == 'ảnh' && named['câu']['loai'] == 'GroupItem', state.first
+said = refused { illus({ viec: 'doi_ten', hinh: ['logo'], ten: 'LOGO' }, { viec: 'xoay', hinh: ['không có'], goc: 5 }, { viec: 'xoa', hinh: ['LOGO'] }) }
+check 'Illustrator: lỗi giữa chừng thì nói đã làm tới đâu, dừng lại', said.include?('Việc 2 (xoay)') && said.include?('Đã làm xong 1 việc') && named['LOGO'], said
+count = app.calls
+check 'màu, đường viết sai thì báo trước, chưa đụng vào file', refused { illus({ viec: 'doi', hinh: ['LOGO'], dx: 1 }, { viec: 'khung', mau: 'đỏ' }) }.include?('Chưa sửa gì') && app.calls == count + 1
+app.set('lock', true)
+check 'Illustrator: lớp khoá thì nói rõ', refused { illus({ viec: 'xoa', hinh: ['nền'] }) }.include?('khoá')
+app.set('lock', false)
+app.set('choose', 'LOGO')
+info = ask('illus_info', 'font' => 'mont')
+check 'Illustrator: xem file', info['ban'] == 'Illustrator 29.1.0' && info['trang'] == ['1 Artboard 1: 3000 x 1200'] && info['font'] == ['Montserrat Regular', 'Montserrat Black'] && info['dang_chon'][0].include?('LOGO') && info['chua_luu'], info
+illus({ viec: 'trang_moi', rong: 500, cao: 300, ten: 'Phương án 2' }, { viec: 'khung', x: 10, y: 20, rong: 100, cao: 50, ten: 'p2' })
+check 'Illustrator: trang 2 toạ độ tính từ góc trang 2, đọc đúng hình của trang', ask('illus_read', 'trang' => 2)['hinh'].any? { |one| one.include?('"p2" x 10 y 20') } && ask('illus_read', 'trang' => 1)['hinh'].none? { |one| one.include?('p2') } && refused { ask('illus_read', 'trang' => 5) }.include?('chỉ có 2 trang'), ask('illus_read', 'trang' => 2)
+app.set('saved', true)
+size, area = png[ask('illus_view', 'trang' => 1)]
+now = app.see['docs'][0]
+check 'Illustrator: ảnh đúng tỷ lệ trang, xem xong thì trả lại trang, file sạch vẫn sạch', size == [1400, 560] && near?(area, [50, 50 + 1200 * 72 / 25.4, 50 + 3000 * 72 / 25.4, 50]) && now['sach'] && now['dang'] == 1, [size, now['sach'], now['dang']]
+boards = now['trang']
+size, = png[ask('illus_view', 'trang' => 1, 'hinh' => ['nền'])]
+check 'Illustrator: phóng gần thì khung trang trả lại như cũ', size[0] == 1400 && app.see['docs'][0]['trang'] == boards && app.see['docs'][0]['sach']
+
+ask('app_save', 'duong_dan' => out['i.svg'], 'trang' => 1)
+ask('app_save', 'duong_dan' => out['i.dxf'], 'thanh_net' => true)
+svg, dxf = %w[i.svg i.dxf].map { |file| JSON.parse(File.read(out[file])) }
+check 'Illustrator: xuất SVG giữ chữ, DXF mm có nét', svg['font'] == 'SVGFONT' && svg['chu'].positive? && dxf['net'] == true && dxf['don_vi'] == 'Millimeters' && dxf['ty_le'].nil?, [svg, dxf]
+said = ask('app_save', 'duong_dan' => out['i.png'], 'trang' => 1, 'dpi' => 72)
+check 'Illustrator: xuất PNG đúng dpi', near?(File.binread(out['i.png'])[16, 8].unpack('NN'), [8504, 3402]) && said['dpi'] == 72 && said['chu'].nil?, said
+app.set('saved', false)
+check 'Illustrator: file chưa lưu mà xuất PDF thì bảo hỏi người dùng, cửa sổ không nhảy', refused { ask('app_save', 'duong_dan' => out['i.pdf']) }.include?('chưa lưu') && app.see['docs'].size == 1
+ask('app_save')
+ask('app_save', 'duong_dan' => out['i.pdf'], 'trang' => 2)
+ask('app_save', 'duong_dan' => out['net.pdf'], 'thanh_net' => true)
+pdf, outlined = %w[i.pdf net.pdf].map { |file| JSON.parse(File.read(out[file])) }
+now = app.see['docs']
+check 'Illustrator: PDF làm trên bản chép, cửa sổ vẫn là file .ai, chữ trong file gốc còn nguyên', pdf['trang'] == '2' && pdf['chu'].positive? && outlined['chu'].zero? && now.size == 1 && now[0]['ten'] == 'Logo.ai' && now[0]['sach'] && named['tên']['loai'] == 'TextFrame', [pdf, outlined, now.map { |one| one['ten'] }]
+said = ask('app_save', 'duong_dan' => out['cũ.ai'], 'doi_cu' => 16)
+check 'Illustrator: lưu cho bản cũ, bản không có thì báo', JSON.parse(File.read(out['cũ.ai']))['ban'] == 'ILLUSTRATOR16' && said['cua_so'].include?('cũ.ai') && refused { ask('app_save', 'duong_dan' => out['cũ hơn.ai'], 'doi_cu' => 99) }.include?('99'), said
+check 'Illustrator: không để lại tệp tạm', Dir.children(FOLDER).none? { |file| file =~ /vgd_tam|ban_chep/ } && Dir.glob(File.join(Dir.tmpdir, 'vgd_2*')).none? { |dir| File.directory?(dir) && Dir.exist?(File.join(dir, 'tep.svg')) }
+ENV['VGD_GIA_KHO_LON'] = '1'
+app = open_app('illus', 'Lon.ai')
+illus({ viec: 'khung', x: 0, y: 0, rong: 1000, cao: 500, ten: 'lớn' })
+check 'Illustrator khổ lớn: số vẫn là mm thật', near?(app.see['docs'][0]['lop'][0]['hinh'][0]['khung'], [50, 50 + 50 * 72 / 25.4, 50 + 100 * 72 / 25.4, 50]) && ask('illus_read')['hinh'][0].include?('rộng 1000 cao 500')
+ENV['VGD_GIA_KHO_LON'] = nil
+ENV['VGD_GIA_DOI_CU'] = '1'
+app = open_app('illus', 'Cu.ai')
+illus({ viec: 'khung', x: 0, y: 0, rong: 10, cao: 10, ten: 'một' }, { viec: 'khung', x: 20, y: 0, rong: 10, cao: 10 })
+ids = ask('illus_read')['hinh'].map { |one| one[/\A\S+/] }
+illus({ viec: 'doi', hinh: [ids[1]], dx: 5 })
+check 'Illustrator đời cũ không có mã hình: vẫn sửa đúng hình; hình đã dời thì đòi đọc lại; thiếu Pathfinder thì báo', near?(items.call.find { |one| one['ten'] == 'một' }['khung'][0], 50 + 5 * 72 / 25.4) && refused { illus({ viec: 'xoa', hinh: [ids[1]] }) }.include?('Đọc lại') && refused { illus({ viec: 'han', hinh: ['một', ids[0]] }) }.include?('CS6'), ids
+ENV['VGD_GIA_DOI_CU'] = nil
+open_app('illus')
+check 'Illustrator chưa mở: chỉ cách mở, app_open tạo file mới', refused { ask('illus_info') }.to_s.include?('app_open') && ask('app_open')['trang'][0].include?('210 x 297')
+
+# ---- Photoshop
+def photo(*jobs, **more)
+  edit(*jobs, tool: 'ps_edit', **more)
+end
+
+app = open_app('ps', 'Phối cảnh.psd')
+layers = -> { app.see['docs'][0]['lop'] }
+layer = ->(name) { layers.call.find { |one| one['ten'] == name } }
+File.write(File.join(FOLDER, 'cây.png'), 'x')
+done = photo({ viec: 'chu', chu: 'PHÒNG KHÁCH', font: 'Montserrat Black', x: 1500, y: 300, canh: 'center', cao_hoa: 100, mau: '#FF8000', ten: 'tiêu đề' },
+             { viec: 'khung', x: 100, y: 200, rong: 400, cao: 50, bo: 8, mau: '#112233', ten: 'nền chữ' }, { viec: 'anh', duong_dan: File.join(FOLDER, 'cây.png'), x: 1000, y: 800, cao: 400, ten: 'cây', do_mo: 80, hoa_tron: 'nhan' })
+title, plate, tree = ['tiêu đề', 'nền chữ', 'cây'].map(&layer)
+check 'Photoshop: chữ hoa cao đúng, chân chữ, canh giữa, màu, font', near?(title['co'] * 0.716, 100) && title['neo'] == [1500, 300] && title['mau'] == [255, 128, 0] && title['font'] == 'Montserrat-Black' && title['kieu'] == 'TEXT', title
+check 'Photoshop: hình tô màu, ảnh đặt vào đúng chỗ, độ đục, hoà trộn', plate['khung'] == [100, 200, 500, 250] && plate['log'][0] == ['Rctn', 17, 34, 51, 8] && tree['khung'] == [1000, 800, 1800, 1200] && tree['duc'] == 80 && tree['tron'] == 'BlendMode.MULTIPLY' && tree['kieu'] == 'SMARTOBJECT', [plate, tree]
+state = app.see
+check 'Photoshop: cả lần gọi là một bước lùi, trả lại đơn vị và hộp hỏi', state['docs'][0]['buoc'] == 1 && state['don_vi'] == %w[CM POINTS] && state['hoi'] == 'ALL', state
+read = ask('ps_read')
+check 'Photoshop: đọc các lớp', read['so_lop'] == 4 && read['lop'][0].include?('smart object "cây"') && read['lop'][0].include?('độ đục 80%') && read['lop'].last.include?('nền "Background"') && ask('ps_read', 'tim' => 'phòng')['so_lop'] == 1, read
+photo({ viec: 'chinh_mau', sang: 20, bao_hoa: -15, am: 30 }, { viec: 'chinh_mau', lop: ['cây'], den: 10, gamma: 1.2, ten: 'cây sáng' })
+all = layers.call
+part = all.find { |one| one['ten'] == 'cây sáng' }
+check 'Photoshop: lớp chỉnh màu nằm trên cùng; chỉnh một lớp thì kẹp vào lớp đó', all.first(3).map { |one| one['ten'] } == ['Ấm, lạnh', 'Sắc, bão hoà', 'Sáng, tương phản'] && part['kep'] && all.index(part) == all.index { |one| one['ten'] == 'cây' } - 1 && part['log'][0]['Adjs'][0]['Inpt'] == [10, 255] && all[2]['log'][0]['Brgh'] == 20, all.map { |one| [one['ten'], one['log']] }
+photo({ viec: 'dat', lop: ['cây'], x: 0, y: 0, rong: 400 }, { viec: 'doi', lop: ['cây'], dx: 5, dy: 6 }, { viec: 'xoay', lop: ['cây'], goc: 10 }, { viec: 'chep', lop: ['cây'], dx: 100, ten: 'cây 2' }, { viec: 'loc', lop: ['cây 2'], gia_tri: 'mo', so: 3 }, { viec: 'nhom', lop: ['cây', 'cây 2'], ten: 'cây cối' }, { viec: 'thu_tu', lop: ['cây cối'], gia_tri: 'duoi' })
+set = layer['cây cối']
+check 'Photoshop: đặt, dời, xoay, chép, lọc, nhóm, đưa xuống dưới mà vẫn trên lớp nền', set['con'].map { |one| one['ten'] } == ['cây 2', 'cây'] && set['con'][1]['khung'] == [5, 6, 405, 206] && set['con'][0]['khung'][0] == 105 && set['con'][0]['log'] == [['mo', 3]] && layers.call[-2]['ten'] == 'cây cối', set
+said = refused { photo({ viec: 'doi', lop: ['Background'], dx: 5 }) }
+check 'Photoshop: lớp nền thì báo cách làm, không sửa', said.include?('lớp nền') && said.include?('chep')
+photo({ viec: 'chep', lop: ['Background'], ten: 'nền 2' }, { viec: 'tach_nen', lop: ['nền 2'] }, { viec: 'sua_chu', lop: ['tiêu đề'], chu: "Phòng\nngủ", font: 'VNI-Times' }, { viec: 'kieu', lop: ['nền chữ'], hien: false }, { viec: 'cat', x: 100, y: 100, rong: 2000, cao: 1000 }, { viec: 'co_anh', rong: 1000 })
+check 'Photoshop: tách nền bằng mặt nạ, sửa chữ, ẩn lớp, cắt, đổi cỡ', layer['nền 2']['log'] == [['mặt nạ']] && layer['tiêu đề']['chu'] == L::Fonts.to("Phòng\rngủ", 'VNI-Times') && layer['nền chữ']['hien'] == false && app.see['docs'][0]['co'] == [1000, 500], app.see['docs'][0]['co']
+app.set('mode', 'DocumentMode.CMYK')
+app.set('bitsPerChannel', 'SIXTEEN')
+app.set('w', 3000)
+app.set('h', 2000)
+app.set('saved', true)
+steps_before = app.see['docs'][0]['buoc']
+size, = png[ask('ps_view')]
+near, area = png[ask('ps_view', 'vung' => [100, 200, 300, 150])]
+now = app.see
+check 'Photoshop: xem ảnh trên bản tạm, thu nhỏ, phóng gần; file đang mở không bị đụng', size == [1400, 933] && near == [300, 150] && area == [100, 200, 400, 350] && now['docs'].size == 1 && now['docs'][0]['sach'] && now['docs'][0]['buoc'] == steps_before && now['dang'] == 'Phối cảnh.psd', [size, near, area, now['docs'].size]
+said = ask('app_save', 'duong_dan' => out['p.jpg'], 'rong' => 1500)
+ask('app_save', 'duong_dan' => out['bản 2.psd'])
+check 'Photoshop: xuất JPG đúng cỡ, lưu thêm .psd còn lớp, cửa sổ vẫn là file cũ', said['diem_anh'] == '1500 x 1000' && JSON.parse(File.read(out['bản 2.psd']))['lop'] == true && app.see['dang'] == 'Phối cảnh.psd', said
+ask('app_save')
+check 'Photoshop: lưu vào chính file', File.read(out['Phối cảnh.psd']).start_with?('psd ')
+app = open_app('ps', 'ảnh gốc.jpg')
+check 'Photoshop: đang mở .jpg thì không lưu đè ảnh gốc', refused { ask('app_save') }.include?('khỏi mất ảnh gốc')
+info = ask('ps_info')
+check 'Photoshop: xem file', info['kho_anh'] == '3000 x 2000, 72 dpi, RGB' && info['dang_chon'][0].include?('nền') && info['tep'].end_with?('ảnh gốc.jpg'), info
+ENV['VGD_GIA_BAN'] = '90'
+check 'Photoshop đang bận mãi thì nói đúng tên', refused { ask('ps_info') }.to_s.start_with?('Photoshop đang bận')
+ENV['VGD_GIA_BAN'] = '0'
+
 # ---- khai công cụ, đường dẫn
 apps = D::ALL.map(&:new)
 corel = apps[0]
@@ -189,11 +360,13 @@ all = apps.flat_map(&:offered) + D.shared(apps)
 check 'tham số khai đơn giản để cả ba hãng nhận, tên không trùng', all.all? { |tool| plain?(tool['inputSchema']) && (tool['inputSchema']['required'] - tool['inputSchema']['properties'].keys).empty? } && all.map { |t| t['name'] }.uniq.size == all.size
 sizes = apps.map { |one| JSON.generate(one.tools).size }
 check 'danh sách công cụ gọn: mỗi phần mềm dưới 5.000 ký tự', sizes.max < 5000, sizes
-check 'việc nào khai cho bot thì chương trình con cũng làm được, và ngược lại', D::Vector::JOBS.sort == File.read(File.expand_path('../app/design/corel.rb', __dir__))[/def work\(.*?\n      end\n/m].scan(/when (.+?) then/).flat_map { |one| one[0].scan(/'(\w+)'/).flatten }.sort
+jobs_in = ->(file) { File.read(File.expand_path("../app/design/#{file}", __dir__), encoding: 'UTF-8')[/^var JOBS = \{.*?^\};/m].scan(/^  (\w+): /).flatten.sort }
+check 'việc nào khai cho bot thì chương trình con cũng làm được, và ngược lại', D::Vector::JOBS.sort == jobs_in['illustrator.jsx'] && D::Photoshop::JOBS.sort == jobs_in['photoshop.jsx'] && D::Vector::JOBS.sort == File.read(File.expand_path('../app/design/corel.rb', __dir__))[/def work\(.*?\n      end\n/m].scan(/when (.+?) then/).flat_map { |one| one[0].scan(/'(\w+)'/).flatten }.sort
 check 'lưu ra đuôi lạ thì từ chối, giữ trang, dpi', refused { corel.job('app_save', { 'duong_dan' => 'a.exe' }, FOLDER) } && corel.job('app_save', { 'duong_dan' => 'a.png', 'dpi' => 300, 'app' => 'corel', 'la' => 1 }, FOLDER).args == { 'duong_dan' => "#{FOLDER}/a.png", 'dpi' => 300 }, corel.job('app_save', { 'duong_dan' => 'a.png', 'dpi' => 300 }, FOLDER).args
 check 'file nhập vào phải có trên máy, đúng loại', refused { corel.job('corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => 'khong.svg' }] }, FOLDER) } && refused { corel.job('corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => 'a.exe' }] }, FOLDER) } && corel.job('corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => 'logo.svg' }] }, FOLDER).reads.size == 1
 names = corel.send(:names_in, ['CorelDRAW 2024 (64-Bit) - D:\\Bảng - hiệu\\Yến.cdr*', 'CorelDRAW X7 (64-Bit) - [Untitled-1]', 'CorelDRAW 2024 (64-Bit)', 'Hộp thoại'])
-check 'tên file lấy từ tiêu đề cửa sổ Corel', names == ['Yến.cdr', 'Untitled-1'], names
+names |= apps[2].send(:names_in, ['Phối cảnh.psd @ 50% (Lớp 1, RGB/8#) *', 'Adobe Photoshop 2025'])
+check 'tên file lấy từ tiêu đề cửa sổ Corel, Photoshop', names == ['Yến.cdr', 'Untitled-1', 'Phối cảnh.psd'], names
 
 # ---- cả đường đi
 class O::App
@@ -267,6 +440,18 @@ File.write(File.join(HOME_DIR, 'ngoai.svg'), 'x')
 use['corel_edit', { 'cac_viec' => [{ 'viec' => 'nhap', 'duong_dan' => File.join(HOME_DIR, 'ngoai.svg') }] }]
 check 'nhập file ngoài thư mục dự án thì hỏi', $asked.size == 1 && $asked[0][0] == [C::PanelTools::READING], $asked
 check 'office_save không dùng cho Corel được', use['office_save', { 'app' => 'corel' }][1] == true
+links.turn('illus', true)
+links.turn('ps', true)
+links.begin_turn('x')
+check 'bật thêm Illustrator, Photoshop: công cụ chung chỉ một bộ, hướng dẫn đủ phần', links.offered.map { |tool| tool['name'] }.tally.values.uniq == [1] && links.offered.find { |tool| tool['name'] == 'app_save' }['inputSchema']['properties']['app']['enum'] == %w[corel illus ps] && (C::Parts.needed(links) - ['phan_chung']) == %w[phan_ve phan_ps]
+%w[illus ps].each do |id|
+  gate['acceptEdits']
+  said, wrong = use["#{id}_info"]
+  check "#{id}: chạy qua chương trình con thật", !wrong && said.include?('Hồ sơ/x.cdr') && use["#{id}_view"][0] == 'image/png', said
+  gate['plan']
+  check "#{id}: Plan thì không sửa", use["#{id}_edit", { 'cac_viec' => [{ 'viec' => 'xoa' }] }][0].include?('Plan')
+  links.turn(id, false)
+end
 links.turn('corel', false)
 check 'tắt là đóng chương trình con', links.of('corel').instance_variable_get(:@process).nil?
 links.shutdown

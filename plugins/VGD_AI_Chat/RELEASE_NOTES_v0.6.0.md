@@ -2,13 +2,15 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
-Nối CorelDRAW (beta.5):
+Nối CorelDRAW, Illustrator, Photoshop (beta.5):
 
-- Nút App có thêm mục Phần mềm thiết kế. Bật CorelDRAW thì bot đọc, vẽ, sửa thẳng trong bản vẽ đang mở: khung, chữ, đường, hàn, cắt, viền quanh chữ, kích thước, lớp, trang. Đúng cỡ thật, mm.
-- Bot tự xem ảnh trang vừa vẽ, phóng gần được từng hình. Xuất PDF, SVG, PNG, JPG, AI, EPS, DXF, lưu cho bản Corel cũ mở được.
+- Nút App có thêm mục Phần mềm thiết kế, tắt sẵn, bật từng phần mềm.
+- CorelDRAW, Illustrator: bot đọc, vẽ, sửa thẳng trong bản vẽ đang mở: khung, chữ, đường, hàn, cắt, viền quanh chữ, kích thước, lớp, trang. Đúng cỡ thật, mm.
+- Photoshop: chữ, hình, đặt ảnh, chỉnh màu bằng lớp riêng, tách nền, cắt, đổi cỡ, xuất ảnh. Lớp nền không bị đụng tới.
+- Bot tự xem ảnh vừa làm, phóng gần được từng hình, từng lớp. Xuất PDF, SVG, PNG, JPG, EPS, DXF, lưu cho bản cũ mở được.
 - Chữ giữ là chữ, đúng font. Máy thiếu font thì bot báo. Font VNI, TCVN3 thì tự đổi bảng mã.
 - Một lần bot làm là một lần Ctrl+Z. Bản trước khi sửa được cất lại. Lưu, xuất đè thì hỏi như cũ, ở mọi cấp độ quyền.
-- Tự dò bản CorelDRAW trên máy, từ X4 trở lên. Mới test với Corel giả, chưa chạy với Corel thật.
+- Tự dò bản trên máy: CorelDRAW từ X4, Illustrator và Photoshop từ CS5. Lệnh nào bản cũ không có thì bot nói rõ. Mới test với bản giả, chưa chạy với phần mềm thật.
 
 Đỡ token (beta.4):
 

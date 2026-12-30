@@ -2,7 +2,7 @@
 
 module VGD
   module AiChat
-    # CorelDRAW (và phần mềm thiết kế khác) đang mở trên máy: đi cùng đường với Office (office.rb), chương trình con ở app/design. Tắt sẵn, bật từng phần mềm.
+    # CorelDRAW, Illustrator, Photoshop đang mở trên máy: đi cùng đường với Office (office.rb), chương trình con ở app/design. Tắt sẵn, bật từng phần mềm.
     # Bot chỉ gọi được các việc khai ở đây, không gửi mã chạy trong phần mềm. Bản trước khi sửa cất ở sao_luu/Thiet ke.
     module DesignApps
       GROUP = 'Thiet ke'.freeze
@@ -182,8 +182,67 @@ module VGD
         end
       end
 
+      class Illustrator < Vector
+        ID = 'Illustrator.Application'.freeze
+        EXE = 'Illustrator.exe'.freeze
+        NUMBERS = (15..45).freeze
+        OPENS = %w[.ai .ait .eps .svg .pdf].freeze
+        SAVES = %w[.ai .pdf .svg .png .jpg .eps .dxf].freeze
+        LOOKS = %w[illus_info illus_read illus_view].freeze
+        TOOLS = tools_for('illus', 'Illustrator')
+
+        def id; 'illus'; end
+        def label; 'Illustrator'; end
+        def about; 'bản vẽ vector đang mở'; end
+      end
+
+      class Photoshop < App
+        ID = 'Photoshop.Application'.freeze
+        EXE = 'Photoshop.exe'.freeze
+        NUMBERS = (120..400).step(10).to_a.freeze
+        PART = 'ps'.freeze
+        OPENS = %w[.psd .psb .png .jpg .jpeg .tif .tiff .bmp .webp].freeze
+        SAVES = %w[.psd .png .jpg .tif .pdf].freeze
+        SAVE_MORE = { rong: Craft.number('Cho .png .jpg: rộng bao nhiêu điểm ảnh, bỏ trống là giữ nguyên') }.freeze
+        INSERTS = %w[.png .jpg .jpeg .tif .tiff .psd .psb .bmp .webp .ai .svg .pdf .eps].freeze
+        LOOKS = %w[ps_info ps_read ps_view].freeze
+        JOBS = %w[chu sua_chu khung elip anh dat doi xoay lat kieu chep xoa nhom thu_tu doi_ten chinh_mau loc tach_nen cat co_anh co_khung gop_het].freeze
+        LAYERS = { 'type' => 'array', 'items' => { 'type' => 'string' } }.freeze
+        BLENDS = %w[thuong nhan sang phu diu manh toi_hon sang_hon mau do_sang bao_hoa].freeze
+        WAYS = 'Làm các việc theo thứ tự, dừng ở việc lỗi đầu tiên. Đơn vị là điểm ảnh, gốc ở góc trên bên trái, y hướng xuống. lop: mã số hoặc tên lớp, tên vừa đặt ở việc trước dùng được ngay. ' \
+               'chu: y là chân chữ, x theo canh; cao_hoa là chiều cao chữ hoa, hoặc co_chu. anh: đặt file vào thành smart object. dat: đặt vào x, y, rong, cao, cho một cạnh thì giữ tỷ lệ. thu_tu: gia_tri tren, duoi, canh_lop là so với lớp nào. ' \
+               'chinh_mau: thêm lớp chỉnh màu: sang (-150 tới 150), tuong_phan (-50 tới 100), sac, bao_hoa, am (-100 lạnh tới 100 ấm), den, trang, gamma; có lop thì chỉ ăn vào lớp đó. loc: gia_tri mo, net, hat, so là mức. ' \
+               'tach_nen: tự tìm vật, che nền bằng mặt nạ. cat: cắt ảnh theo x, y, rong, cao. co_anh: đổi cỡ cả ảnh. co_khung: đổi khung, ảnh ở giữa. xoay: goc xuôi chiều kim đồng hồ. lat: gia_tri ngang, doc.'.freeze
+
+        FIELDS = begin
+          fields = { 'viec' => { 'type' => 'string', 'enum' => JOBS }, 'lop' => LAYERS, 'ten' => Craft.text('Đặt tên') }
+          %w[x y rong cao bo].each { |name| fields[name] = NUMBER }
+          fields.merge!('chu' => Craft.text, 'font' => Craft.text, 'co_chu' => NUMBER, 'cao_hoa' => NUMBER, 'dam' => { 'type' => 'boolean' }, 'nghieng' => { 'type' => 'boolean' }, 'canh' => { 'type' => 'string', 'enum' => %w[left center right] },
+                        'mau' => Craft.text(OfficeApps::COLORS), 'duong_dan' => Craft.text('File cho anh'), 'do_mo' => { 'type' => 'number', 'description' => 'Độ đục, phần trăm' }, 'hoa_tron' => { 'type' => 'string', 'enum' => BLENDS }, 'hien' => { 'type' => 'boolean' })
+          %w[dx dy goc so sang tuong_phan sac bao_hoa am den trang gamma].each { |name| fields[name] = NUMBER }
+          fields.merge('gia_tri' => Craft.text, 'canh_lop' => Craft.text).freeze
+        end
+        TOOLS = [
+          DesignApps.tool('ps_info', 'Xem file Photoshop đang mở: cỡ ảnh, dpi, hệ màu, lớp và vùng đang chọn, đã lưu chưa.', [], font: Craft.text('Tìm font có trong máy theo tên này'), tep: FILE),
+          DesignApps.tool('ps_read', 'Đọc các lớp từ trên xuống: mã số, loại, tên, vị trí, cỡ, chữ, font, độ đục, hoà trộn.', [], tim: Craft.text('Chỉ lớp có tên hoặc chữ này'), tu: Craft.number('Từ lớp thứ mấy'), tep: FILE),
+          DesignApps.tool('ps_view', 'Xem ảnh đang có, hoặc phóng gần một lớp hay một vùng. Sửa xong thì xem lại trước khi báo xong.', [], lop: Craft.text('Phóng gần lớp này'), vung: { 'type' => 'array', 'items' => NUMBER, 'description' => 'x, y, rộng, cao' }, tep: FILE),
+          DesignApps.tool('ps_edit', WAYS, ['cac_viec'], cac_viec: Craft.list({ 'type' => 'object', 'properties' => FIELDS, 'required' => ['viec'] }, 'Gộp nhiều việc một lần'), tep: FILE)
+        ].freeze
+
+        def id; 'ps'; end
+        def label; 'Photoshop'; end
+        def about; 'ảnh đang mở'; end
+
+        private
+
+        # "Phối cảnh.psd @ 50% (Lớp 1, RGB/8) *"
+        def names_in(titles)
+          titles.map { |title| title[/\A(.+?) @ [\d.,]+\s*%/, 1].to_s }.reject(&:empty?).uniq
+        end
+      end
+
       # Xong app nào thì thêm app đó
-      ALL = [Corel].freeze
+      ALL = [Corel, Illustrator, Photoshop].freeze
     end
   end
 end

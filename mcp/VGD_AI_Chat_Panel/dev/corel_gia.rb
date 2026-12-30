@@ -380,7 +380,7 @@ module Gia
 
     def self.png(w, h, box)
       part = ->(name, data) { [data.bytesize].pack('N') + name + data + [Zlib.crc32(name + data)].pack('N') }
-      "\x89PNG\r\n\x1a\n".b + part['IHDR', [w, h, 8, 0, 0, 0, 0].pack('NNCCCCC')] + part['tEXt', "vung\0#{box.join(' ')}".b] + part['IDAT', Zlib::Deflate.deflate("\0#{"\xff" * w}".b * h)] + part['IEND', '']
+      "\x89PNG\r\n\x1a\n".b + part['IHDR', [w, h, 8, 0, 0, 0, 0].pack('NNCCCCC')] + part['tEXt', "vung\0#{box.join(" ")};".b] + part['IDAT', Zlib::Deflate.deflate("\0#{"\xff" * w}".b * h)] + part['IEND', '']
     end
 
     class App < WIN32OLE
