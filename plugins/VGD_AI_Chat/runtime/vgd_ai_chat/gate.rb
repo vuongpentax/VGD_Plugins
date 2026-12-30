@@ -236,12 +236,12 @@ module VGD
           command = input['command'].to_s
           return true if command.match?(/(?:#{Links::FOLDERS.join('|')}|Programs.{1,3}VGD_AI_Chat).*\.exe/im) || command.match?(/#{Links::KEYS}/i)
 
-          return own_roots.any? { |root| command.match?(/#{Regexp.escape(File.basename(root))}.*(?:settings|cai_dat)\.json/im) }
+          return own_roots.any? { |root| command.match?(/#{Regexp.escape(File.basename(root))}.*(?:settings|cai_dat|dien_thoai)\.json/im) }
         end
 
         file = native_file(input)
         real = file.empty? ? '' : real_path(full_path(file))
-        own_roots.any? { |root| %w[settings.json cai_dat.json].any? { |name| real == "#{root}/#{name}" } || "#{real}/".start_with?("#{root}/#{Links::KEYS}/") }
+        own_roots.any? { |root| %w[settings.json cai_dat.json dien_thoai.json].any? { |name| real == "#{root}/#{name}" } || "#{real}/".start_with?("#{root}/#{Links::KEYS}/") }
       end
 
       def native_file(input)

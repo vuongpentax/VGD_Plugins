@@ -14,6 +14,8 @@ module VGD
       attr_reader :now
       # Số tiến trình của cửa sổ người dùng vừa dùng, các đoạn cùng biết
       attr_accessor :front
+      # Điện thoại nối qua Telegram (phone.rb)
+      attr_accessor :phone
 
       # make: khối dựng một Panel, nhận Rooms và đoạn đầu tiên hay không. on_open: báo đang mở mấy cửa sổ
       def initialize(on_open: nil, &make)
@@ -120,9 +122,9 @@ module VGD
         @list.select(&:busy?).each { |room| room.halt(reason) }
       end
 
-      # Chỉ đoạn đang hiện mới xem bên ngoài có gì mới; số cửa sổ đang mở thì đang làm việc cũng tính là có
+      # Chỉ đoạn đang hiện mới xem bên ngoài có gì mới; số cửa sổ đang mở thì đang làm việc, hoặc đang chờ tin từ điện thoại, cũng tính là có
       def opened(count)
-        @on_open&.call(busy? ? [count, 1].max : count)
+        @on_open&.call(busy? || @phone&.on? ? [count, 1].max : count)
       end
 
       # Một đoạn thì khỏi hiện hàng này

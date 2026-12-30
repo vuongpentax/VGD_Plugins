@@ -10,7 +10,8 @@ module VGD
       # on_craft: app Craft bắt đầu hoặc thôi làm. on_change: vừa sửa xong một lần, nhận cửa sổ, tên công cụ, có lùi được không. on_note: lời cần ghi vào đoạn chat. on_work: sắp làm ở cửa sổ này
       # on_open: mở phần mềm có mã này trên máy
       # claim: xin giữ một cửa sổ tới hết lượt, vì có thể có đoạn chat khác đang làm ở đó (rooms.rb)
-      attr_writer :claim, :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
+      # on_picture: công cụ vừa trả về một ảnh khung nhìn
+      attr_writer :on_picture, :claim, :on_open, :turn_info, :front, :on_change, :on_note, :on_work, :on_craft
 
       def tools
         @own ||= super.select { |tool| OWN.include?(tool['name']) || tool['name'] == 'approve' } +
@@ -39,6 +40,12 @@ module VGD
       def run_tool(name, args, &done)
         link, tool = @links.find(name, args) unless OWN.include?(name)
         return use_tool(name, args, &done) unless link
+
+        reply_to = done
+        done = lambda do |result|
+          result['content'].to_a.each { |part| @on_picture&.call(part['mimeType'], part['data']) if part['type'] == 'image' }
+          reply_to.call(result)
+        end
         return claimed(link.id, link.label, done) { |reply| in_craft(link, name, args, &reply) } if link.is_a?(Craft::App)
         return claimed(link.id, link.label, done) { |reply| in_office(link, name, args, &reply) } if link.is_a?(OfficeApps::App)
 

@@ -583,7 +583,7 @@ module VGD
         line['app'] = Shared.app if role == 'user' && Shared.app != 'su'
         tab.data['log'] << line
         tab.save
-        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi'))) if tab.equal?(@tab)
+        push({ 'type' => 'message' }.merge(line.slice('role', 'text', 'gui', 'gc', 'loi', 'dt'))) if tab.equal?(@tab)
       end
 
       # Phần của lượt đang chạy: ghi vào đoạn chat của tab đó, và chỉ hiện khi tab đó đang hiện

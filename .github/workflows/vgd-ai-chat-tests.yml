@@ -132,6 +132,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
           npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/qr" jsqr@1.4.0
       - name: Test giao diện VGD AI Chat
         env:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
@@ -149,6 +150,13 @@ jobs:
           VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
           VGD_SHOTS: ${{ runner.temp }}/anh
         run: node plugins/VGD_AI_Chat/dev/test_ghi_chu_ui.cjs
+      - name: Test mục Điện thoại, mã QR
+        if: ${{ !cancelled() }}
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+          VGD_JSQR_MODULE: ${{ runner.temp }}/qr/node_modules/jsqr
+          VGD_SHOTS: ${{ runner.temp }}/anh
+        run: node plugins/VGD_AI_Chat/dev/test_dien_thoai_ui.cjs
       - name: Test thêm tệp, PDF
         if: ${{ !cancelled() }}
         env:

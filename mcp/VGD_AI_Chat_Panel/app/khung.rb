@@ -15,7 +15,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page craft craft_kits office apps parts panel_tools su_side panel rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page craft craft_kits office apps parts panel_tools su_side panel phone phone_room rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -50,21 +50,33 @@ module VGD
           sleep LAST_CALL
           exit!
         end
+        @rooms.phone = @phone = Phone.new(@rooms)
         @rooms.show
         say("TRANG #{JSON.generate(@page.address)}")
         until @over
           @page.wait([UI.next_timer, 0.05].min)
           @page.tick
           UI.run_timers
+          tick_phone
         end
       ensure
+        @phone&.shutdown
         @rooms&.shutdown
         @page&.close
         # Chương trình vừa bị dừng có thể còn giữ tệp một lúc
         5.times { Dir.exist?(File.join(Store.root, "run_#{Process.pid}")) ? (sleep 0.3; Store.remove_run_dir) : break }
+        # Luồng đang chờ Telegram trả lời thì không cắt ngang được, đừng để chương trình nằm chờ nó
+        exit! if $!.nil? && @phone&.alive?
       end
 
       private
+
+      # Phần điện thoại có hỏng thì khung chat vẫn chạy
+      def tick_phone
+        @phone.tick
+      rescue StandardError => e
+        log(e)
+      end
 
       def say(line)
         $stdout.puts(line)

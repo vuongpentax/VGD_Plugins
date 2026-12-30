@@ -185,6 +185,17 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
         return started
 
     run('phần nối Office với COM thật của Windows', here / 'test_office_windows.py', installed, seconds=300)
+    # Điện thoại: WinHTTP, khoá dữ liệu của Windows thật; Telegram giả, trừ một lần hỏi máy chủ thật bằng mã bịa
+    sys.path.insert(0, str(here))
+    import telegram_gia
+    telegram = telegram_gia.Telegram()
+    telegram.files['a.png'] = b'x' * 200_000
+    result = place / 'dien_thoai.txt'
+    start = time.time()
+    subprocess.run([installed / 'ruby/bin/rubyw.exe', '--disable=gems', here / 'test_dien_thoai_windows.rb', installed / 'app', telegram.base, telegram_gia.TOKEN, result], timeout=120)
+    said = result.read_text(encoding='utf-8') if result.exists() else 'không chạy'
+    check('điện thoại: gọi mạng, khoá mã bot bằng Windows', said == 'xong' and time.time() - start < 100, said)
+    run('điện thoại nhắn vào khung chat', here / 'test_dien_thoai.py', installed, seconds=500)
     install_craft(place)
     os.environ['VGD_TEST_CRAFT'] = 'co'
     window = acad()

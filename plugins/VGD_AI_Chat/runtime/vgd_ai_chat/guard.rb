@@ -419,7 +419,7 @@ module VGD
         root = @gate.own_roots.find { |dir| real == dir || real.start_with?("#{dir}/") }
         return false if own_place?(real) || root.nil?
 
-        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|cai_dat\.json|chats/|#{Links::KEYS}/)}).nil?
+        action != :read || !(real =~ %r{\A#{Regexp.escape(root)}/(?:settings\.json|cai_dat\.json|dien_thoai\.json|chats/|#{Links::KEYS}/)}).nil?
       end
 
       # Thư mục tạm riêng của khung chat

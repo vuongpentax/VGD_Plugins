@@ -300,6 +300,11 @@ module AiChatGateTest
     ways = ["File.read('#{own}')", "File.open('#{own}') { |f| f.read }", "IO.readlines('#{own}')", "File.write('#{own}', '{}')", "FileUtils.cp('#{own}', '#{HOME}/x.txt')", "File.write('#{C::Store.root}/moi.json', '{}')"]
     open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions', ghi_de: [own], allow: true)[1] && file('x.txt').nil? }
     check 'cài đặt và khoá của khung chat: lệnh của bot không đọc, không ghi được, dù có bấm cho phép', open_ways.empty? && File.read(own).include?('bi mat'), open_ways
+    phone = "#{C::Store.root}/dien_thoai.json"
+    File.write(phone, 'ma bot')
+    ways = ["File.read('#{phone}')", "File.write('#{phone}', '{}')", "File.delete('#{phone}')"]
+    open_ways = ways.reject { |code| bot(code, mode: 'bypassPermissions', ghi_de: [phone], xoa: [phone], allow: true)[1] }
+    check 'mã bot Telegram và tài khoản đã ghép: bot không đọc, không ghi, không xoá được', open_ways.empty? && File.read(phone) == 'ma bot', open_ways
     check 'thư mục tạm của khung chat thì vẫn dùng được', !bot("File.write('#{C::Store.run_dir}/a.png', 'x'); File.read('#{C::Store.run_dir}/a.png')")[1]
     check 'bị chặn rồi rescue thì bot vẫn được báo là chưa làm', bot("begin; File.delete(#{target}); rescue Exception; end; 1", mode: 'auto')[0].include?('Luật cứng')
     result = bot("Tempfile.create('x') { |f| f.write('a'); f.flush; File.read(f.path) }")
@@ -370,6 +375,8 @@ module AiChatGateTest
     check 'quy tắc và cài đặt của khung chat: bot không ghi được ở cấp nào, kể cả khi file chưa có', touched.empty?, touched
     settings = "#{C::Store.root}/settings.json"
     read = [['Read', { 'file_path' => settings }], ['Read', { 'file_path' => settings.upcase.sub(C::Store.root.upcase, C::Store.root) }], ['Bash', sh["cat '#{settings}'"]], ['PowerShell', sh["Get-Content #{settings.tr('/', '\\')}"]]]
+    phone = "#{C::Store.root}/dien_thoai.json"
+    read += [['Read', { 'file_path' => phone }], ['Bash', sh["cat '#{phone}'"]]]
     seen = levels.product(read).reject { |mode, (tool, input)| try[mode, tool, input, "đọc #{settings}", true][2] == 'deny' }
     check 'tệp cài đặt có khoá kết nối: bot cũng không đọc được ở cấp nào', seen.empty?, seen
     lines = ["echo x > '#{own}'", "Set-Content #{own} x", "rm #{own}"]

@@ -90,6 +90,31 @@ Mười app dùng được: GridCraft (bảng tính), PdfCraft (PDF), CADCraft (
 Bot không chạy script, không cài plugin, không tải thêm, không xoá hay đổi tên file, không đổi cài đặt của app; những việc đó tự làm trong app. LightCraft làm trên thư viện tạm, không đụng thư viện ảnh của anh/chị, và luôn xuất ra tên mới.
 GridCraft còn là bản đầu, file Excel quan trọng thì bảo bot lưu ra tên mới. Xuất PDF từ bảng tính bị mất chữ có dấu, nên bot không làm việc đó.
 
+NHẮN TỪ ĐIỆN THOẠI QUA TELEGRAM
+
+Nhắn cho bot Telegram của riêng anh/chị, bot làm trên máy tính rồi trả lời về điện thoại. Tắt sẵn, nối một lần chừng 5 phút.
+Cần: điện thoại có Telegram. Máy tính phải mở, không ngủ (Windows: Settings, System, Power, chỗ Sleep chọn Never), và bong bóng đang chạy.
+
+Nối:
+1. Bong bóng: nút ba gạch, Điện thoại (Telegram).
+2. Bấm Mở Telegram trên web, đăng nhập bằng cách quét mã trong app Telegram ở điện thoại. Làm trên máy tính cho khỏi gõ tay dòng mã dài.
+3. Bấm Mở BotFather, nhắn /newbot. Nó hỏi tên thì đặt gì cũng được, hỏi username thì đặt chữ không dấu, có chữ bot ở cuối, ví dụ may_nha_123_bot.
+4. BotFather trả về một dòng mã dài có dấu hai chấm. Chép dòng đó, dán vào ô trong bong bóng, bấm Nối. Mã này như chìa khoá, đừng gửi cho ai.
+5. Lấy điện thoại quét mã QR vừa hiện, bấm Bắt đầu (Start). Máy tính hiện đúng tên của mình thì bấm Đúng là tôi. Xong thì đăng xuất Telegram trên web cũng được.
+
+Dùng:
+1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì bấm micro trên bàn phím điện thoại, chữ hiện ra rồi gửi. Chưa nghe được tin thoại, chưa nhận tệp.
+2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
+3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm, kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
+4. /trangthai xem máy đang làm gì, /dung để dừng, /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
+5. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
+
+Giữ an toàn:
+1. Tin và ảnh đi qua máy chủ Telegram.
+2. Ai vào được tài khoản Telegram của anh/chị thì sai việc được máy tính này. Bật Xác minh hai bước (Two-Step Verification) và Khoá mật mã (Passcode Lock) trong phần cài đặt Telegram.
+3. Mất điện thoại hoặc thôi dùng: cũng trong mục đó, gạt tắt, hoặc bấm Ngắt điện thoại. Lộ mã bot thì nhắn BotFather /revoke rồi nối lại.
+4. Mỗi máy tính một bot riêng. Nhà mạng chặn Telegram thì phần này không chạy, phần khác vẫn bình thường.
+
 TẮT HẲN BONG BÓNG
 
 1. Rê chuột vào nút tròn, bấm dấu x nhỏ ở góc nút. Hoặc bấm nút ba gạch trên đầu khung, chọn Tắt bong bóng.

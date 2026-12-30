@@ -2,6 +2,16 @@
 
 Đưa plugin vào repo VGD_Plugins, chỉnh theo quy tắc chung, làm cho đỡ tốn token và sửa các lỗi về an toàn file, mất chat, báo sai.
 
+Nhắn từ điện thoại qua Telegram (beta.42):
+
+- Mục mới Điện thoại (Telegram) trong ngăn bên trái. Tắt sẵn. Người dùng tự tạo một bot bằng BotFather, dán mã bot một lần, quét mã QR bằng điện thoại, rồi bấm xác nhận ở máy tính.
+- Nhắn việc, gửi ảnh cho bot đó thì bot trong khung chat làm trên máy tính, với model và cấp độ quyền đang chọn. Câu trả lời và ảnh khung nhìn chụp sau lần sửa cuối gửi về điện thoại. Đoạn chat ở máy tính cũng thấy, ghi rõ là nhắn từ điện thoại.
+- Việc cần phép thì điện thoại hiện câu hỏi với nút bấm ghi rõ làm gì, file nào. Bấm ở máy tính cũng được, bên nào trước thì tính bên đó. Nút dùng một lần, để quá 30 phút thì hỏi lại.
+- Chữ nhắn từ điện thoại không bao giờ được tính là lời cho phép xoá, lưu đè, kể cả khi ghi rõ tên file, vì có thể đọc bằng giọng nói và nghe sai.
+- Tin nhắn lúc máy tắt, ngủ hoặc mất mạng: máy mở lại thì hỏi có làm không, không tự làm.
+- Lệnh trên điện thoại: /trangthai, /dung, /moi. Tắt hoặc ngắt điện thoại ở máy tính lúc nào cũng được.
+- Tin và ảnh đi qua máy chủ Telegram. Chưa nghe được tin thoại, chưa nhận tệp; nói thì bấm micro trên bàn phím điện thoại.
+
 Word, Excel, PowerPoint đang mở (beta.41):
 
 - Nút Craft đổi tên thành App, có thêm Excel, Word, PowerPoint. Máy có cài phần mềm nào thì hiện phần mềm đó, tắt sẵn, bật từng cái.

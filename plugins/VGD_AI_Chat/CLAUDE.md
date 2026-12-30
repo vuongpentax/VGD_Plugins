@@ -42,6 +42,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `places.rb`, `ui/places.js`: file, thư mục bot nhắc tới thành nút. Trang đoán chữ giống đường dẫn, Ruby xem có thật không. Chữ của bot là dữ liệu: chỉ nhận đường dẫn có ổ đĩa, không hỏi thử đường dẫn mạng, loại không nằm trong `OPENS` thì chỉ chỉ chỗ nằm.
   - `sent_files.rb`: bản chép ảnh, tệp đã gửi (`Store.root/da_gui/`), để xem lại từ đoạn chat; tự dọn khi không đoạn chat nào nhắc tới. `ui/viewer.js`: khung xem trong trang; `Dock#wide=` nới khung ra trong lúc xem.
   - `notes.rb`: ghi chú đánh số trên ảnh, từ lúc trang gửi tới lúc đánh dấu xong; nằm trong dòng tin ở đoạn chat (`gui[].ghi`, `gc`). `note_view.rb`: chụp khung nhìn SketchUp và tìm món dưới chỗ chấm theo tia nhớ kèm ảnh. `ui/notes.js`: phần chấm số trong khung xem. Chữ trong ghi chú không bao giờ đi vào `Consent`.
+  - `ui/phone.js`: mục Điện thoại (Telegram) của bong bóng chung và bộ vẽ mã QR; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/phone.rb`. `dien_thoai.json` được `Gate`, `Guard` giữ như `settings.json`.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.

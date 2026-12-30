@@ -79,9 +79,9 @@
   .steps summary::after, .question summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after, .question [open] summary::after { transform:rotate(90deg); }
   .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
   .by { display:flex; gap:4px; align-items:center; margin:-12px 0 18px -6px; font-size:11.5px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
-  .question, #setup, #rules, #know, #skills, #outside, #craft, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question, #setup, #rules, #know, #skills, #outside, #craft, #phone, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
   .question { border-color:var(--vgd-accent); } .question strong { display:block; font-size:14px; } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  #setup p, #rules p, #know p, #skills p, #outside p, #craft p { margin:6px 0 10px; } #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
+  #setup p, #rules p, #know p, #skills p, #outside p, #craft p, #phone p { margin:6px 0 10px; } #phone .bad, #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
   #rules textarea, #know textarea { min-height:52px; margin-bottom:8px; } #rule-size, #know-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size, #know #know-size { margin-bottom:0; }
   .line { width:100%; margin-bottom:8px; padding:7px 8px; font:inherit; color:inherit; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
   [data-teach] > .row { flex-wrap:wrap; } [data-teach].drop { border-color:var(--vgd-accent); border-style:dashed; } [data-teach] details { margin:10px 0 0; font-size:12px; color:var(--vgd-muted); } [data-teach] summary { cursor:pointer; } [data-teach] pre { margin:6px 0 0; white-space:pre-wrap; color:var(--vgd-text); }
@@ -92,7 +92,9 @@
   .pickable textarea { min-height:44px; margin:5px 0 2px; } .pickable textarea.need { border-color:var(--vgd-danger); }
   .know-switch { display:flex; gap:8px; align-items:center; margin:10px 0; cursor:pointer; }
   .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
-  #outside label, #craft label { display:flex; gap:8px; align-items:flex-start; margin:8px 0; cursor:pointer; } #outside label small, #craft label small { display:block; color:var(--vgd-muted); } #outside input[type=radio] { margin-top:3px; accent-color:var(--vgd-accent); }
+  #phone ol { margin:6px 0 10px; padding-left:20px; } #phone li { margin-bottom:8px; } #phone .row { flex-wrap:wrap; } #phone-code-box { display:flex; gap:14px; align-items:center; margin:8px 0; } #phone-qr svg { display:block; width:148px; height:148px; border-radius:8px; } #phone-code { display:block; margin:2px 0; font:600 20px/1.4 Consolas, monospace; letter-spacing:1px; } #phone-now { overflow-wrap:anywhere; } #phone .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  #phone-top { color:var(--vgd-success); } #phone-top.bad { color:var(--vgd-danger); }
+  #outside label, #craft label, #phone label { display:flex; gap:8px; align-items:flex-start; margin:8px 0; cursor:pointer; } #outside label small, #craft label small { display:block; color:var(--vgd-muted); } #outside input[type=radio] { margin-top:3px; accent-color:var(--vgd-accent); }
   #outside fieldset { margin:10px 0; padding:0; border:0; } #outside legend { padding:0; font-weight:600; } #outside .row { flex-wrap:wrap; } #outside details { margin:10px 0; } #outside summary { cursor:pointer; font-size:12px; } #outside ul { margin:6px 0 0; padding-left:18px; font-size:12px; color:var(--vgd-muted); }
   #skill-list { margin-bottom:10px; } #skill-list label { display:flex; gap:8px; cursor:pointer; } #skill-list .strange { margin-bottom:0; font-size:12px; } #skill-list input { margin-top:3px; }
   #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
@@ -240,6 +242,7 @@
   <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
   <button class="item" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Claude bên ngoài</button>
   <button class="item" id="craft-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>Office, app Craft</button>
+  <button class="item" id="phone-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg>Điện thoại (Telegram)</button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
   <button class="item" id="drawer-quit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.5 6.8a7 7 0 1 0 9 0"/></svg>Tắt bong bóng</button>
@@ -264,6 +267,7 @@
 <header>
   <button class="icon" id="drawer-open" aria-label="Đoạn chat cũ và kỹ năng" title="Đoạn chat cũ, kỹ năng, sáng tối" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <div><span id="file"></span><button id="folder" title="Đổi thư mục làm việc"></button></div>
+  <button class="icon" id="phone-top" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg></button>
   <button class="icon su" id="pins-open" aria-expanded="false" title="Comment: ghim lên model để bot sửa đúng chỗ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-8l-4 4v-4H5z"/></svg><span class="badge" id="pins-count" hidden></span></button>
   <button class="icon" id="new" aria-label="Chat mới" title="Chat mới (đoạn này được cất lại)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg></button>
   <button class="icon" id="fold" aria-label="Thu gọn khung chat" title="Thu gọn thành dải mỏng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l7 7-7 7M18 5v14"/></svg></button>
@@ -359,6 +363,36 @@
     <p id="craft-folder"></p>
     <div class="row"><button id="craft-pick">Chọn thư mục</button><button id="craft-close">Đóng</button></div>
   </section>
+  <section id="phone" hidden>
+    <strong>Điện thoại (Telegram)</strong>
+    <p>Nhắn từ điện thoại, bot trong khung chat làm trên máy tính này rồi trả lời về điện thoại. Máy phải mở, không ngủ, và bong bóng đang chạy.</p>
+    <p id="phone-error" class="bad" role="alert" hidden></p>
+    <div id="phone-new">
+      <ol>
+        <li>Mở Telegram ngay trên máy tính này để khỏi gõ tay mã dài.<div class="row"><button data-phone-open="web">Mở Telegram trên web</button></div></li>
+        <li>Mở BotFather, nhắn <code>/newbot</code>, đặt tên, rồi đặt tên người dùng có chữ <code>bot</code> ở cuối.<div class="row"><button data-phone-open="cha">Mở BotFather</button></div></li>
+        <li>BotFather trả về một dòng mã. Chép dòng đó, dán vào đây.</li>
+      </ol>
+      <input class="line" id="phone-token" type="password" autocomplete="off" spellcheck="false" placeholder="Dán mã bot vào đây" aria-label="Mã bot">
+      <div class="row"><button class="main" id="phone-go">Nối</button></div>
+      <p>Mã này như chìa khoá: chỉ dán ở đây, đừng gửi cho ai.</p>
+    </div>
+    <div id="phone-pair" hidden>
+      <div id="phone-code-box"><div id="phone-qr"></div><div>Mở máy ảnh điện thoại, quét mã này, bấm <b>Bắt đầu</b> (Start) trong Telegram.<br><br>Không quét được thì tìm <b id="phone-bot"></b> trong Telegram, nhắn 8 số:<span id="phone-code" class="vgd-selectable"></span><small id="phone-left"></small></div></div>
+      <div class="row"><button id="phone-again">Mã mới</button><button id="phone-cancel">Bỏ</button></div>
+    </div>
+    <div id="phone-who" hidden>
+      <p>Tài khoản <b id="phone-name"></b> vừa gửi đúng mã. Có phải anh/chị không? Bấm đúng thì từ giờ tài khoản này sai việc được máy tính này.</p>
+      <div class="row"><button class="main" id="phone-yes">Đúng là tôi</button><button id="phone-no">Không phải</button></div>
+    </div>
+    <div id="phone-linked" hidden>
+      <label><input type="checkbox" class="vgd-switch-input" id="phone-on"><span>Nghe tin từ điện thoại</span></label>
+      <p id="phone-now" role="status"></p>
+      <div class="row"><button id="phone-unpair">Ngắt điện thoại</button></div>
+    </div>
+    <p>Tin nhắn và ảnh đi qua máy chủ Telegram. Ai vào được tài khoản Telegram đó thì sai việc được máy này, nên bật mật khẩu hai lớp và khoá app Telegram. Xoá, lưu đè vẫn phải bấm cho phép.</p>
+    <div class="row"><button id="phone-close">Đóng</button></div>
+  </section>
   <section id="welcome" hidden><h1>Hôm nay làm gì với model này?</h1><p>Nhắn việc cần làm, hoặc bấm một gợi ý rồi sửa lại.</p><div id="ideas"></div></section>
   <div id="messages" class="vgd-selectable"></div>
   <div id="asks"></div>
@@ -408,6 +442,7 @@
 <script src="viewer.js"></script>
 <script src="notes.js"></script>
 <script src="teach.js"></script>
+<script src="phone.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
@@ -493,6 +528,7 @@ function addMessage(role, text, from, sent, more = {}) {
   } else if (role === 'note') el.innerHTML = placesOnly(escapeHtml(text));
   else el.textContent = text;
   $('welcome').hidden = true;
+  if (more.dt) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn từ điện thoại'; $('messages').appendChild(where); }
   // Tin nhắn ở phần mềm khác thì ghi rõ nơi nhắn
   if (role === 'user' && (from || 'su') !== app) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn trong ' + APPS[from || 'su'].name; $('messages').appendChild(where); }
   $('messages').appendChild(el);
@@ -817,7 +853,7 @@ function showApp(id) {
   document.body.dataset.app = id;
   $('note').hidden = id !== 'chung';
   if (id !== 'chung') $('programs').hidden = true;
-  $('craft-item').hidden = id !== 'chung';
+  $('craft-item').hidden = $('phone-item').hidden = id !== 'chung';
   $('welcome').querySelector('h1').textContent = APPS[id].title;
   $('ideas').textContent = '';
   APPS[id].ideas.forEach(text => {
@@ -977,7 +1013,7 @@ function openCraft(open) {
   if ($('craft-open')) $('craft-open').setAttribute('aria-expanded', open);
   clearInterval(craftWatch);
   if (open) {
-    openRules(false); openKnow(false); openSkills(false); $('log').scrollTop = 0; sketchup.craft();
+    openRules(false); openKnow(false); openSkills(false); openPhone(false); $('log').scrollTop = 0; sketchup.craft();
     // Vừa cài app xong quay lại thì thấy ngay
     craftWatch = setInterval(() => sketchup.craft(), 3000);
   }
@@ -1108,7 +1144,7 @@ function openOutside(open) {
   $('outside').hidden = !open;
   $('outside-open').setAttribute('aria-expanded', open);
   if (open) {
-    openRules(false); openKnow(false); openSkills(false); $('log').scrollTop = 0;
+    openRules(false); openKnow(false); openSkills(false); openPhone(false); $('log').scrollTop = 0;
   }
   sketchup.outside(open);
 }
@@ -1345,7 +1381,7 @@ const handlers = {
   // File bot nhắc trước rồi mới làm ra thì tới lúc xong mới có
   running(e) { setRunning(e.value); if (!e.value) askSpots(); },
   clock: showClock, limits: showLimits,
-  craft: showCraft, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  craft: showCraft, phone: showPhone, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
   question: addQuestion, programs: showPrograms, rooms: showRooms, outside: showOutside, tray: showTray, places: showPlaces,
   // Bot được nhờ mở phần mềm: cửa sổ mở, y như bấm vào ô của phần mềm đó
@@ -1637,6 +1673,7 @@ $('model').onclick = () => toggleMenu($('model'), modelMenu);
 $('setup-go').onclick = () => sketchup[$('setup-go').dataset.action]();
 $('setup-cancel').onclick = () => sketchup.cancel_setup();
 startViewer();
+startPhone();
 startNotes();
 VGDTheme.start({ key: 'vgd.claude_chat.theme', button: $('theme') });
 window.addEventListener('DOMContentLoaded', () => { sketchup.ready(); tellWindow('phan_mem'); });
