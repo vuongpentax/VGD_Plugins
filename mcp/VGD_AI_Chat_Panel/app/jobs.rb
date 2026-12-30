@@ -63,6 +63,11 @@ module VGD
         list.any? && list.all? { |job| OVER.include?(job['state']) }
       end
 
+      # Dấu của bảng: bấm Chạy là duyệt đúng bảng đã thấy, bảng vừa đổi thì lần bấm đó không tính
+      def stamp
+        Digest::MD5.hexdigest(JSON.generate(list.map { |job| job.values_at('so', *CONTENT) }))[0, 8]
+      end
+
       def approve
         list.each { |job| job['duyet'] = true }
       end

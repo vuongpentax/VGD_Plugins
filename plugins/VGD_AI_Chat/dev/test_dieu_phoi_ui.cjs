@@ -39,7 +39,7 @@ const check = (name, ok, detail) => {
   const LOG = [{ role: 'user', text: 'Làm cả bếp: dựng tủ, trải mặt bằng, lập bảng vật tư, đưa qua 3ds Max' }, { role: 'assistant', text: 'Em chia thành 4 việc, anh xem rồi bấm Chạy. Độ dày ván 18 mm là em tự chọn.' }, { role: 'board', text: 'Bảng chia việc' }];
   const state = more => receive({ type: 'state', app: 'chung', tab: 't1', file: 'Bong bóng chung', folder: 'C:/duan', running: false, old: [], log: LOG, ...more });
   const job = (so, ten, app, file, stateName, said, more = {}) => ({ so, ten, app, file, state: stateName, said, lam: 'Dựng tủ dưới dài 2400, sâu 600, cao 850.\nXong thì đo lại.', cho: [], giao: [], phieu: [], tep: [], tom_tat: '', chat: false, ...more });
-  const board = (list, more = {}) => receive({ type: 'board', able: true, on: true, running: false, moving: false, draft: false, over: false, can: false, list, ...more });
+  const board = (list, more = {}) => receive({ type: 'board', able: true, on: true, running: false, moving: false, draft: false, over: false, can: false, dau: 'ab12', list, ...more });
 
   // ---- nơi không có bot điều phối thì như trước
   await state({ app: 'su', log: [] });
@@ -82,7 +82,7 @@ const check = (name, ok, detail) => {
   await board(LIST, { draft: true });
   check('bảng vẽ lại thì dòng đang xổ vẫn xổ', await page.evaluate(() => [1, 2].map(so => document.querySelector(`#board [data-job="${so}"] details`).open).join()) === 'true,false');
   await page.click('#board > .row [data-do=go]');
-  check('bấm Chạy', same(await last('board_go'), ['board_go']));
+  check('bấm Chạy', same(await last('board_go'), ['board_go', 'ab12']));
 
   // ---- đang chạy: xong, đang làm, xin phép, chờ
   const sheet = [{ ten: 'Dài tủ dưới', gia_tri: '2400', don_vi: 'mm', tep: 'bep.skp', mon: 'Tủ dưới' }, { ten: 'Số cánh', gia_tri: '6', don_vi: 'không', tep: 'bep.skp', mon: '' }];

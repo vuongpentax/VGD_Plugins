@@ -95,6 +95,9 @@ class Coordinator(unittest.TestCase):
         self.khung.call('pick_mode', name)
         self.khung.wait(lambda: self.khung.last('mode')['value'] == name)
 
+    def go(self):
+        self.khung.call('board_go', self.board()['dau'])
+
     def heard(self, start):
         """Tin cuối mà bot của một việc nhận, theo dòng đầu."""
         return [one for one in kg.heard(tc.DATA) if one['text'].startswith(start)]
@@ -120,8 +123,11 @@ class Coordinator(unittest.TestCase):
         self.assertTrue(self.board()['draft'])
         time.sleep(1.5)
         self.assertEqual((self.states(), self.boxes()), ({1: 'moi', 2: 'moi'}, before))
+        k.call('board_go', 'cu')
+        time.sleep(0.5)
+        self.assertEqual(self.states(), {1: 'moi', 2: 'moi'})
         turns, notices = len(kg.heard(tc.DATA)), len(k.notices())
-        k.call('board_go')
+        self.go()
         self.until(_1='xong', _2='xong')
         k.wait(lambda: self.board()['running'] is False)
         self.assertEqual(self.boxes(), before + 1)
@@ -172,7 +178,7 @@ class Coordinator(unittest.TestCase):
         k = self.khung
         k.turn(plan(job(1, 'su', '\n'.join([SEE_SU, report()]), giao=LONG), job(2, 'max', report(), cho=[1]), job(3, 'max', report(xong=False, hoi='Tủ mấy cánh?'))))
         notices = len(k.notices())
-        k.call('board_go')
+        self.go()
         self.until(_1='hong', _2='cho', _3='hoi')
         self.assertIn('không nộp phiếu', self.said(1))
         self.assertIn('đứng lại vì việc 1', self.said(2))
@@ -192,7 +198,7 @@ class Coordinator(unittest.TestCase):
         # Sửa lời giao của việc hỏng, việc xong rồi thì giữ nguyên
         said, _ = k.turn('sửa việc 1\n' + plan(job(1, 'su', '\n'.join([SEE_SU, report('900')]), giao=LONG), job(2, 'max', report(), cho=[1])))
         self.assertEqual(self.states(), {1: 'moi', 2: 'cho', 3: 'xong'}, said)
-        k.call('board_go')
+        self.go()
         self.until(_1='xong', _2='xong', _3='xong')
         self.assertIn('- Dài tủ: 900 mm', self.heard('Việc 2')[-1]['text'])
 
@@ -204,7 +210,7 @@ class Coordinator(unittest.TestCase):
         erase = goi('run_ruby', code="File.delete('%s')" % old, xoa=[old])
         k.turn('xoá giúp ban_cu.txt\n' + plan(job(1, 'su', '\n'.join(['Xoá file ' + old, SEE_SU, erase, report()]))))
         asked = len(k.every('question'))
-        k.call('board_go')
+        self.go()
         self.until(_1='phep')
         self.assertEqual(len(k.every('question')), asked)
         self.assertTrue(os.path.exists(old))
@@ -222,7 +228,7 @@ class Coordinator(unittest.TestCase):
         """Dừng hết, rồi Chạy tiếp: làm nốt trong đoạn chat cũ. Nhắn thêm cho việc đang làm qua job_tell."""
         k = self.khung
         k.turn(plan(job(1, 'su', 'CHO 60'), job(2, 'max', '\n'.join(['CHO 3', report()]))))
-        k.call('board_go')
+        self.go()
         self.until(_1='lam', _2='lam')
         said, _ = k.turn(goi('job_tell', so=2, loi='đổi màu trắng\n' + report()) + '\n' + goi('job_stop', so=1))
         self.assertIn('Đã chuyển lời', said[0])
@@ -232,7 +238,7 @@ class Coordinator(unittest.TestCase):
         k.wait(lambda: not self.board()['running'])
         k.turn(plan(job(1, 'su', 'CHO 60'), job(2, 'max', '\n'.join(['CHO 3', report()])), job(3, 'max', 'CHO 60')))
         self.assertEqual(self.states(), {1: 'dung', 2: 'xong', 3: 'moi'})
-        k.call('board_go')
+        self.go()
         self.until(_1='lam', _2='xong', _3='lam')
         k.wait(lambda: len(self.heard('Việc này đang làm dở thì bị dừng')) == 1)
         k.call('board_stop')
@@ -248,7 +254,7 @@ class Coordinator(unittest.TestCase):
         """File nguồn bị sửa sau khi nộp phiếu: đo lại rồi mới làm việc sau. Bot khác cùng cửa sổ thì chờ."""
         k = self.khung
         k.turn(plan(job(1, 'su', '\n'.join([SEE_SU, report('2400')]), giao=LONG), job(2, 'max', '\n'.join(['CHO 5', report()])), job(3, 'max', '\n'.join([SEE_MAX, report()]), cho=[1])))
-        k.call('board_go')
+        self.go()
         self.until(_1='xong', _2='lam', _3='cho')
         time.sleep(2.5)
         # Người dùng tự vẽ thêm trong SketchUp
@@ -264,7 +270,7 @@ class Coordinator(unittest.TestCase):
         k = self.khung
         opened = len(k.every('open_app'))
         k.turn(plan(job(1, 'cad', report()), job(2, 'su', 'HONG You have hit your usage limit'), job(3, 'max', report(), cho=[2])))
-        k.call('board_go')
+        self.go()
         k.wait(lambda: 'chờ AutoCAD mở' in self.said(1))
         k.wait(lambda: not self.board()['running'], 40)
         self.assertEqual([one['id'] for one in k.every('open_app')[opened:]], ['cad'])
@@ -276,7 +282,7 @@ class Coordinator(unittest.TestCase):
         """Tắt bong bóng lúc đang chạy, mở lại: bảng còn, việc dở ghi là đã dừng, không tự chạy; bấm Chạy tiếp mới làm."""
         k = self.khung
         k.turn(plan(job(1, 'max', report()), job(2, 'su', '\n'.join([SEE_SU, 'CHO 60'])), ))
-        k.call('board_go')
+        self.go()
         self.until(_1='xong', _2='lam')
         k.close()
         type(self).khung = k = kg.Khung(kg.command(tc.INSTALLED), self.max.tick)
@@ -292,7 +298,7 @@ class Coordinator(unittest.TestCase):
         k.call('room', self.home)
         k.wait(lambda: k.last('rooms')['now'] == self.home)
         turns = len(self.heard('Việc này đang làm dở'))
-        k.call('board_go')
+        self.go()
         k.wait(lambda: len(self.heard('Việc này đang làm dở')) == turns + 1)
         self.assertTrue(kg.heard(tc.DATA)[-1]['resumed'])
 

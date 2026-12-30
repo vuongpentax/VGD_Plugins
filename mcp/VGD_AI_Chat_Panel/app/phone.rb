@@ -279,9 +279,9 @@ module VGD
       private
 
       def send_board(kept)
-        @asks.delete(kept[:mark])
-        kept[:mark] = SecureRandom.hex(8)
-        @asks[kept[:mark]] = { html: kept[:html], choices: kept[:choices], run: kept[:run], at: now, board: kept } if kept[:choices].any?
+        # Một bảng một mã suốt đời, để bấm đúng lúc bảng đang đổi thì vẫn biết là nút của bảng nào
+        kept[:mark] ||= SecureRandom.hex(8)
+        @asks[kept[:mark]] = { html: kept[:html], choices: kept[:choices], run: kept[:run], at: now, board: kept }
         keys = kept[:choices].map { |key, label| [{ 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{kept[:mark]}:#{key}" }] }
         more = { 'reply_markup' => { 'inline_keyboard' => keys } }
         if kept[:message]
@@ -599,6 +599,8 @@ module VGD
         @heard = now unless stale
         mark, key = press['data'].to_s.split(':', 2)
         one = @asks[mark]
+        return reply_press(press, 'Bảng vừa đổi. Xem lại rồi bấm lần nữa.') if one && one[:board] && !one[:choices].key?(key)
+
         unless one && one[:choices].key?(key)
           strip(press.dig('message', 'message_id'))
           return reply_press(press, 'Câu hỏi này không còn hiệu lực.')

@@ -1,6 +1,7 @@
 # encoding: UTF-8
 # Luật của bảng chia việc (app/jobs.rb): bảng hợp lệ, ai chờ ai, phiếu số liệu, việc làm theo số cũ. Chạy: ruby dev/test_bang_viec.rb
 require 'json'
+require 'digest'
 require 'securerandom'
 require 'tmpdir'
 
@@ -101,6 +102,12 @@ again = Jobs.new(JSON.parse(JSON.generate(made.data)))
 check('cất ra tệp đọc lại vẫn vậy', again.said(again.find(2)) == 'xong, nhưng làm theo số cũ' && again.over?)
 
 # ---- sửa bảng
+made = board(job(1))
+seen = made.stamp
+made.list.first['state'] = 'xong'
+check('dấu của bảng không đổi khi chỉ đổi tình trạng', made.stamp == seen)
+made.plan([job(1, lam: 'khác')], NAMES) { nil }
+check('đổi lời giao thì dấu đổi, lần bấm Chạy cho bảng cũ không tính', made.stamp != seen)
 made = go(board(job(1, giao: [['Dài', 'mm']]), job(2, 'max', cho: [1]), job(3, 'cad')))
 made.find(1)['state'] = 'lam'
 refused('đổi việc đang làm', 'Việc 1 đang làm') { made.plan([job(1, lam: 'khác'), job(2, 'max', cho: [1]), job(3, 'cad')], NAMES) { nil } }

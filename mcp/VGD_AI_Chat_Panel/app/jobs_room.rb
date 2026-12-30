@@ -199,7 +199,7 @@ module VGD
       def add_callbacks
         super
         @dialog.add_action_callback('boss') { |_, on| turn_boss(on == true) }
-        @dialog.add_action_callback('board_go') { |_| go_board }
+        @dialog.add_action_callback('board_go') { |_, stamp| go_board(stamp.to_s) }
         @dialog.add_action_callback('board_stop') { |_| stop_board }
         @dialog.add_action_callback('board_open') { |_, number| open_job(number) }
         @dialog.add_action_callback('board_again') { |_, number| job_again(number) }
@@ -355,9 +355,10 @@ module VGD
 
       # ---- chạy bảng
 
-      # Bấm Chạy, Chạy tiếp
-      def go_board
+      # Bấm Chạy, Chạy tiếp. stamp: dấu của bảng người dùng đang thấy lúc bấm
+      def go_board(stamp)
         return unless board
+        return push_board if stamp != board.stamp
         return add_log('note', 'Đang ở cấp độ Plan nên các bot không sửa gì được. Đổi cấp độ quyền rồi bấm Chạy.') if mode == 'plan'
 
         board.approve
@@ -603,7 +604,7 @@ module VGD
       def push_board
         now = { 'type' => 'board', 'able' => !job?, 'on' => boss?, 'list' => [] }
         if board
-          now.merge!('running' => board.running?, 'moving' => board.moving?, 'draft' => board.draft?, 'over' => board.over?,
+          now.merge!('dau' => board.stamp, 'running' => board.running?, 'moving' => board.moving?, 'draft' => board.draft?, 'over' => board.over?,
                      'can' => !board.running? && board.list.any? { |job| job['state'] == 'dung' || job['state'] == 'cho' && (job['duyet'] != true || board.reachable?(job)) },
                      'list' => board.list.map { |job| board_row(job) })
         end
@@ -640,7 +641,7 @@ module VGD
 
         broken = board.list.select { |job| %w[hong dung].include?(job['state']) }
         choices = {}
-        choices['chay'] = board.draft? ? 'Chạy' : 'Chạy tiếp' if !board.running? && (board.draft? || board.list.any? { |job| job['state'] == 'dung' })
+        choices["chay#{board.stamp}"] = board.draft? ? 'Chạy' : 'Chạy tiếp' if !board.running? && (board.draft? || board.list.any? { |job| job['state'] == 'dung' })
         choices['dung'] = 'Dừng hết' if board.running?
         broken.each do |job|
           choices["lai#{job['so']}"] = "Làm lại việc #{job['so']}"
@@ -651,7 +652,7 @@ module VGD
 
       def press_board(key)
         case key
-        when 'chay' then go_board
+        when /\Achay(\h+)\z/ then go_board($1)
         when 'dung' then stop_board
         when /\Alai(\d+)\z/ then job_again($1)
         when /\Abo(\d+)\z/ then job_skip($1)

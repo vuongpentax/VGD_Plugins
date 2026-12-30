@@ -76,7 +76,8 @@ function jobRow(job) {
   said.className = 'said'; said.textContent = job.said;
   words.append(name, where, said); head.append(mark, words);
   box.open = openJobs.has(job.so);
-  box.ontoggle = () => { box.open ? openJobs.add(job.so) : openJobs.delete(job.so); };
+  // Bấm là nhớ ngay: bảng có thể được vẽ lại trước khi trình duyệt báo là dòng đã xổ. Lúc bấm thì dòng còn ở tình trạng cũ
+  head.onclick = () => { box.open ? openJobs.delete(job.so) : openJobs.add(job.so); };
   box.append(head, jobMore(job));
   buttons.className = 'row';
   if (job.state === 'phep' || job.state === 'hoi') buttons.append(jobButton('see', job.state === 'phep' ? 'Xem câu hỏi' : 'Trả lời', () => goJob(job.so), true));
@@ -97,7 +98,7 @@ function drawBoard() {
   title.textContent = 'Bảng chia việc';
   about.textContent = board.over ? `Xong ${done} trên ${board.list.length} việc.` : board.draft ? 'Xem rồi bấm Chạy. Muốn đổi chỗ nào thì nhắn.' : board.running ? `Đang chạy, xong ${done} trên ${board.list.length} việc.` : `Đang dừng, xong ${done} trên ${board.list.length} việc.`;
   buttons.className = 'row';
-  if (board.draft || board.can) buttons.append(jobButton('go', board.draft ? 'Chạy' : 'Chạy tiếp', () => sketchup.board_go(), true));
+  if (board.draft || board.can) buttons.append(jobButton('go', board.draft ? 'Chạy' : 'Chạy tiếp', () => sketchup.board_go(board.dau), true));
   if (board.running) buttons.append(jobButton('stop', 'Dừng hết', () => sketchup.board_stop()));
   boardBox.append(title, about, ...board.list.map(jobRow), buttons);
   if (board.draft) {
