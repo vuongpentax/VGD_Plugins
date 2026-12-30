@@ -22,7 +22,7 @@ if GIVEN:
 ME, OTHER = 7001, 7002
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
 # Chụp khung nhìn thật cần Qt của 3ds Max
-tc.scene._picture = lambda _width: base64.b64encode(PNG).decode()
+tc.scene._picture = lambda *_: base64.b64encode(PNG).decode()
 SEEN = tc.goi('max_scene_info')
 BOX, SHOT = SEEN + '\n' + tc.BOX, tc.goi('max_screenshot')
 
