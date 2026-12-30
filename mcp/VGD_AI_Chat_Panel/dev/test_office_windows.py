@@ -69,7 +69,7 @@ def names(app):
 
 # Có sau bản khai báo này: Formula2 (Excel 365, 2021), AutoSaveOn
 NEWER = {'Formula2', 'AutoSaveOn'}
-OURS = {'Hash', 'String', 'Integer', 'Float', 'Time', 'File', 'Dir', 'FileUtils', 'Com', 'No', 'WIN32OLE', 'WIN32OLERuntimeError'}
+OURS = {'Hash', 'String', 'Integer', 'Float', 'Time', 'File', 'Dir', 'FileUtils', 'Com', 'No', 'WIN32OLE', 'WIN32OLERuntimeError', 'REQUEST'}
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     place = Path(place)

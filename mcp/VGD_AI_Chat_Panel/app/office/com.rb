@@ -14,6 +14,7 @@ module VGD
     # Bọc một đối tượng COM. Office đang bận (ô đang gõ dở, hộp thoại đang mở, đang tính) thì từ chối cả lần gọi, chưa làm gì, nên gọi lại được
     class Com
       BUSY = /(?:0x|OLE error code:)(?:80010001|8001010a|800ac472)/i.freeze
+      BUSY_WORDS = 'Office đang bận: có ô đang gõ dở, hoặc đang hiện một hộp thoại. Nhờ người dùng gõ xong hoặc đóng hộp thoại đó rồi gọi lại.'.freeze
       TRIES = 8
       WAIT = 0.25
 
@@ -30,7 +31,7 @@ module VGD
           Com.wrap(@object.public_send(name, *given))
         rescue WIN32OLERuntimeError => e
           raise unless e.message =~ BUSY
-          raise No, 'Office đang bận: có ô đang gõ dở, hoặc đang hiện một hộp thoại. Nhờ người dùng gõ xong hoặc đóng hộp thoại đó rồi gọi lại.' if (tries += 1) > TRIES
+          raise No, BUSY_WORDS if (tries += 1) > TRIES
 
           sleep WAIT
           retry
@@ -95,7 +96,8 @@ module VGD
 
       def connect(start)
         Com.new(WIN32OLE.connect(self.class::ID))
-      rescue WIN32OLERuntimeError
+      rescue WIN32OLERuntimeError => e
+        raise No, Com::BUSY_WORDS if e.message =~ Com::BUSY
         raise No, "Chưa nối được với #{label}: chưa mở file nào, hoặc vừa mở xong. Dùng office_open để mở file hoặc tạo mới. Người dùng nói #{label} đang mở sẵn thì nhờ họ bấm chuột ra ngoài cửa sổ đó một cái rồi gọi lại; vẫn không được thì #{label} đang chạy bằng quyền quản trị." unless start
 
         begin

@@ -12,7 +12,16 @@ namespace Gia
     public class Size { public int Count { get; set; } public object Visible { get { return true; } } public object Item(object i) { return this; } }
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)]
-    public class Cells { readonly Range all; public Cells(Range r) { all = r; } public Range Item(int row, int column) { return new Range(all.Sheet, all.Row + row - 1, all.Column + column - 1, 1, 1); } public int Count { get { return all.H * all.W; } } }
+    public class Cells { readonly Range all; public Cells(Range r) { all = r; } 
+        // Một số thì đếm ô theo hàng, như Excel
+        public Range Item(object row, [Optional] object column)
+        {
+            int r = Convert.ToInt32(row) - 1, c = 0;
+            if (column == null || column is System.Reflection.Missing) { c = r % all.W; r = r / all.W; }
+            else c = Convert.ToInt32(column) - 1;
+            return new Range(all.Sheet, all.Row + r, all.Column + c, 1, 1);
+        }
+        public int Count { get { return all.H * all.W; } } }
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch)]
     public class Range
@@ -133,15 +142,35 @@ namespace Gia
         public Book Open(string path, object links) { if (app.AutomationSecurity != 3) throw new Exception("macro phải tắt"); var made = new Book { FullName = path }; app.All.Add(made); return made; }
     }
 
+    [ComImport, Guid("00000016-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IOleMessageFilter
+    {
+        [PreserveSig] int HandleInComingCall(int kind, IntPtr caller, int ticks, IntPtr about);
+        [PreserveSig] int RetryRejectedCall(IntPtr callee, int ticks, int kind);
+        [PreserveSig] int MessagePending(IntPtr callee, int ticks, int kind);
+    }
+
+    // Từ chối hai lệnh đầu, đúng kiểu Office làm khi người dùng đang gõ dở một ô
+    class Busy : IOleMessageFilter
+    {
+        int left = 2;
+        public int HandleInComingCall(int kind, IntPtr caller, int ticks, IntPtr about)
+        {
+            // Lệnh IDispatch::Invoke
+            bool call = about != IntPtr.Zero && ((Guid)Marshal.PtrToStructure(new IntPtr(about.ToInt64() + 8), typeof(Guid))) == new Guid("00020400-0000-0000-C000-000000000046") && Marshal.ReadInt16(about, 24) == 6;
+            return call && left-- > 0 ? 2 : 0;
+        }
+        public int RetryRejectedCall(IntPtr callee, int ticks, int kind) { return -1; }
+        public int MessagePending(IntPtr callee, int ticks, int kind) { return 1; }
+    }
+
     [ComVisible(true), ClassInterface(ClassInterfaceType.AutoDispatch), Guid("6B0C2B0E-6E0B-4E53-9B52-0D2B6E1F7A10"), ProgId("Excel.Application")]
     public class App
     {
         [ComVisible(false)] public List<Book> All = new List<Book>();
         [ComVisible(false)] public static App Now;
-        int busy = 2;
         public App() { AutomationSecurity = 1; EnableEvents = true; Now = this; }
-        // Bận hai lần đầu, như lúc người dùng đang gõ dở một ô
-        public Books Workbooks { get { if (busy-- > 0) throw new COMException("bận", unchecked((int)0x800AC472)); return new Books(this); } }
+        public Books Workbooks { get { return new Books(this); } }
         public object Visible { get; set; }
         public bool UserControl { get; set; }
         public bool EnableEvents { get; set; }
@@ -156,6 +185,9 @@ namespace Gia
         [DllImport("oleaut32.dll", PreserveSig = false)]
         static extern void RegisterActiveObject([MarshalAs(UnmanagedType.IUnknown)] object me, ref Guid id, int how, out int key);
 
+        [DllImport("ole32.dll", PreserveSig = false)]
+        static extern void CoRegisterMessageFilter(IOleMessageFilter filter, out IOleMessageFilter before);
+
         // Có tên file: đang mở sẵn file đó. Không có: Windows tự chạy khi có ai gọi Excel.Application
         [STAThread]
         static void Main(string[] args)
@@ -169,6 +201,8 @@ namespace Gia
                 RegisterActiveObject(app, ref id, 0, out key);
             }
             else new RegistrationServices().RegisterTypeForComClients(typeof(App), RegistrationClassContext.LocalServer, RegistrationConnectionType.MultipleUse);
+            IOleMessageFilter before;
+            CoRegisterMessageFilter(new Busy(), out before);
             var stop = new Timer { Interval = 60000, Enabled = true };
             stop.Tick += delegate { Application.Exit(); };
             Application.Run();
