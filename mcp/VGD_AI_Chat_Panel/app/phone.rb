@@ -36,7 +36,7 @@ module VGD
                   ['gui', 'Gửi file về đây, file nặng thì qua Google Drive'], ['mo', 'Mở phần mềm, mở file'], ['hanmuc', 'Hạn mức còn bao nhiêu, giờ mở lại'],
                   ['model', 'Đổi model'], ['app', 'Bật, tắt app cho bot dùng'], ['doan', 'Đổi qua đoạn chat khác'], ['moi', 'Mở đoạn chat mới'],
                   ['rutgon', 'Rút gọn đoạn chat dài cho đỡ token'], ['dieuphoi', 'Bật, tắt bot điều phối'], ['nhatky', 'Nhật ký màn hình: bật tắt, xem video'], ['bancu', 'Lấy lại file bị đè, xoá'], ['capnhat', 'Xem có bản mới, cập nhật'], ['trogiup', 'Hướng dẫn ngắn']].freeze
-      HELP = 'Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm micro trên bàn phím điện thoại. Mọi lệnh nằm ở nút Menu cạnh ô nhắn; nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết. Nhắn ngắn như "còn bao nhiêu hạn mức", "mở Photoshop" thì máy làm liền, không tốn token.'
+      HELP = 'Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì gửi tin thoại: máy ghi ra chữ, có số thì hỏi lại rồi mới làm. Mọi lệnh nằm ở nút Menu cạnh ô nhắn; nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết. Nhắn ngắn như "còn bao nhiêu hạn mức", "mở Photoshop" thì máy làm liền, không tốn token.'
 
       def initialize(rooms)
         @rooms = rooms
@@ -433,7 +433,8 @@ module VGD
       def close_line(last = 0)
         @line&.close(last)
         @sending = 0
-        @line = @heap = @net = nil
+        @line = @heap = @net = @unsure = nil
+        @hearing = 0
         @rooms.drop_from_phone
         [@held, @asks, @boards, @menus, @endings].each(&:clear)
       end
@@ -502,10 +503,12 @@ module VGD
 
         order = plain_order(message, text)
         return obey(*order) if order
+        return if take_voice(message)
 
         image = image_of(message)
         return if image == :big && say('Ảnh lớn hơn 20 MB, Telegram không cho máy tính tải. Gửi ảnh nhỏ hơn.')
         return refuse(message) if text.empty? && image.nil?
+        return seen(message) if image.nil? && answer_voice(message, text)
 
         seen(message)
         @heap ||= { words: [], images: [], loading: 0 }
@@ -531,7 +534,8 @@ module VGD
       end
 
       def refuse(message)
-        return say('Chưa nghe được tin thoại. Bấm nút micro trên bàn phím điện thoại rồi đọc, chữ hiện ra thì gửi.') if %w[voice audio video_note].any? { |kind| message.key?(kind) }
+        return say('Chỉ nghe được tin thoại của Telegram: giữ nút micro cạnh ô nhắn mà nói. Tệp nhạc, video thì chưa nghe được.') if %w[audio video_note].any? { |kind| message.key?(kind) }
+        return say('Máy này chưa có phần nghe tin thoại. Bấm nút micro trên bàn phím điện thoại rồi đọc, chữ hiện ra thì gửi.') if message.key?('voice')
 
         say('Từ điện thoại mới nhận được chữ và ảnh. Tệp thì để trên máy tính rồi nhắn tên file.')
       end
@@ -612,6 +616,7 @@ module VGD
 
       def stop
         @heap = nil
+        forget_voice
         busy, told, board = room.busy?, room.phone_hears?, room.board_moving?
         room.halt('Đã dừng từ điện thoại.') if busy || room.moving? || board
         held(room) if room.waiting?
@@ -642,7 +647,7 @@ module VGD
 
       # Tin nhắn lúc máy tắt, ngủ hoặc mất mạng: không tự làm, vì có thể người dùng đã đổi ý
       def ask_old(messages)
-        offer("Lúc máy tính tắt hoặc mất mạng có #{messages.size} tin chưa làm:\n#{bullets(messages.map { |one| words(one).empty? ? 'ảnh' : words(one) })}", { '1' => messages.size > 1 ? "Làm #{messages.size} tin này" : 'Làm tin này', '0' => 'Bỏ' }) do |choice|
+        offer("Lúc máy tính tắt hoặc mất mạng có #{messages.size} tin chưa làm:\n#{bullets(messages.map { |one| one.key?('voice') ? 'tin thoại' : words(one).empty? ? 'ảnh' : words(one) })}", { '1' => messages.size > 1 ? "Làm #{messages.size} tin này" : 'Làm tin này', '0' => 'Bỏ' }) do |choice|
           messages.each { |one| take(one) } if choice == '1'
           choice == '1' ? 'Đang làm' : 'Đã bỏ'
         end

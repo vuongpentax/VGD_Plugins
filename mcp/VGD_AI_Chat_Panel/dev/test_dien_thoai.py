@@ -237,7 +237,7 @@ class Phone(unittest.TestCase):
 
     def test_09_voice(self):
         since = self.say(None, voice={'file_id': 'x', 'duration': 3})
-        self.got(since, 'Chưa nghe được tin thoại')
+        self.got(since, 'chưa có phần nghe tin thoại')
         since = self.say(None, document={'file_id': 'x', 'mime_type': 'application/pdf'})
         self.got(since, 'mới nhận được chữ và ảnh')
 

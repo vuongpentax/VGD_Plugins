@@ -11,7 +11,7 @@ module VGD
           @follow = follow
         end
 
-        def request(verb, path, type, body, wait)
+        def request(verb, path, type, body, wait, most = 25_000_000)
           http = Net::HTTP.new(@uri.host, @uri.port, nil)
           http.read_timeout = wait
           http.max_retries = 0
@@ -21,8 +21,10 @@ module VGD
           answer = http.request(asked)
           if @follow && answer.is_a?(Net::HTTPRedirection)
             to = URI(answer['location'])
-            return self.class.new("#{to.scheme}://#{to.host}:#{to.port}", follow: true).request(verb, to.request_uri, type, body, wait)
+            return self.class.new("#{to.scheme}://#{to.host}:#{to.port}", follow: true).request(verb, to.request_uri, type, body, wait, most)
           end
+          raise Unreachable, 'Trả lời quá dài' if answer.body.to_s.bytesize > most
+
           [answer.code.to_i, answer.body.to_s.b]
         rescue SystemCallError, IOError, Timeout::Error, SocketError
           raise Unreachable, 'Lỗi mạng'

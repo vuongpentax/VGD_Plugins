@@ -31,6 +31,7 @@
   .old { display:flex; align-items:center; border-radius:8px; } .old .item { flex:1; min-width:0; display:block; } .old .item:hover { background:none; }
   .old span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .old small { display:block; color:var(--vgd-muted); font-size:11px; }
   .old .remove { flex:none; border-color:transparent; background:none; color:var(--vgd-muted); font-size:12px; padding:6px 8px; } .old .remove:hover, .old .remove.sure { color:var(--vgd-danger); }
+  #old-clear { color:var(--vgd-muted); font-size:12px; } #old-clear:hover { color:var(--vgd-danger); } #old-sure { margin:6px 4px; padding:9px 10px; font-size:12px; border:1px solid var(--vgd-danger); border-radius:10px; } #old-sure p { margin:0 0 8px; color:inherit; } #old-go { color:var(--vgd-danger); border-color:var(--vgd-danger); }
 
   /* Đầu khung tách khỏi phần chat bằng nền và một đường mảnh */
   #top { flex:none; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
@@ -185,7 +186,8 @@
   /* Khung thấp: lời báo dài thì gọn còn hai dòng, để hàng cấp quyền và model khỏi bị đẩy ra ngoài */
   @media (max-height:640px) { #offer span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
-  #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; }
+  #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; }
+  #voice-bar { height:6px; margin:0 0 8px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } #voice-bar i { display:block; width:0; height:100%; background:var(--vgd-accent); transition:width 150ms; } .mic.on { color:var(--vgd-danger); border-color:var(--vgd-danger); } #read[aria-pressed=true] .mute, #read[aria-pressed=false] .loud { display:none; } #read[aria-pressed=false] { color:var(--vgd-muted); } #read.on { color:var(--vgd-accent-strong); }
 
   #menu { position:fixed; z-index:5; width:290px; max-width:calc(100vw - 16px); overflow-y:auto; padding:6px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
   #menu button { display:block; width:100%; text-align:left; border-color:transparent; background:none; padding:7px 28px 7px 10px; position:relative; } #menu button:hover, #menu button:focus-visible { background:var(--vgd-elevated); border-color:transparent; outline:none; }
@@ -271,6 +273,8 @@
   <button class="item" id="drawer-quit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.5 6.8a7 7 0 1 0 9 0"/></svg>Tắt bong bóng</button>
   <div class="drawer-title" id="old-title">Đoạn chat cũ</div>
   <div id="old-list"></div>
+  <button class="item" id="old-clear" hidden>Xoá tất cả đoạn chat cũ</button>
+  <div id="old-sure" role="alertdialog" aria-label="Xoá tất cả đoạn chat cũ" hidden><p></p><div class="row"><button id="old-go"></button><button id="old-no">Thôi</button></div></div>
 </div></aside>
 <section id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-name" hidden>
   <div id="viewer-top"><strong id="viewer-name"></strong><span id="viewer-count"></span>
@@ -471,11 +475,11 @@
     <p id="files-long" role="status" hidden></p>
     <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
     <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><button class="write" id="boss" type="button" aria-label="Điều phối" aria-pressed="false" title="Điều phối: bot chỉ chia việc, mỗi phần mềm một bot làm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v5M12 9H6v4M12 9h6v4M9.8 4h4.4M3.5 13h5v6h-5zM15.5 13h5v6h-5zM9.5 16h5"/></svg><span>Điều phối</span></button><button class="icon" id="snip" type="button" aria-label="Chụp vùng" title="Chụp một vùng trên màn hình, như trang LayOut, rồi gửi kèm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg></button><span class="gap"></span>
-      <button class="icon mic" type="button" data-for="text"></button>
+      <button class="icon" id="read" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button class="icon mic" type="button" data-for="text"></button>
       <button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button></div>
     <input type="file" id="pick-file" multiple hidden><input type="file" id="pick-md" accept=".md,.markdown,.txt" multiple hidden>
   </div>
-  <div id="voice" role="status" hidden><p></p><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
+  <div id="voice" role="status" hidden><p></p><div id="voice-bar" hidden><i></i></div><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
   <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button>
   <button class="pick" id="model" aria-haspopup="menu"><span></span></button>
   <details id="limits"><summary title="Bấm để xem chi tiết"><svg id="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="all" cx="10" cy="10" r="8"/><circle class="used" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="0 100"/></svg><span></span></summary><div id="usage" hidden></div><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
@@ -508,6 +512,8 @@
 <script src="queue.js"></script>
 <script src="jobs.js"></script>
 <script src="brief.js"></script>
+<script src="voice.js"></script>
+<script src="read.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
@@ -882,6 +888,8 @@ function showOld(list) {
   const mine = list.filter(chat => chat.cua).length;
   $('old-title').textContent = mine ? 'Đoạn chat của ' + list[0].cua : list.length ? 'Đoạn chat cũ' : 'Chưa có đoạn chat cũ';
   $('old-list').textContent = '';
+  // Chỉ bong bóng chung xoá hết một lần được (clear_room.rb)
+  $('old-clear').hidden = !list.length || app !== 'chung'; $('old-sure').hidden = true;
   list.forEach((chat, i) => {
     if (mine && i === mine) { const title = document.createElement('div'); title.className = 'drawer-title'; title.textContent = 'Đoạn chat khác'; $('old-list').appendChild(title); }
     const row = document.createElement('div'), open = document.createElement('button'), remove = document.createElement('button');
@@ -897,6 +905,19 @@ function showOld(list) {
     $('old-list').appendChild(row);
   });
 }
+
+// Xoá hết: hỏi một lần, có số đoạn. Đoạn đang mở và đoạn đang làm dở thì giữ
+function askClear(e) {
+  const words = $('old-sure').firstElementChild;
+  $('old-sure').hidden = false; $('old-clear').hidden = true;
+  $('old-go').hidden = !e.count; $('old-go').textContent = `Xoá ${e.count} đoạn`; $('old-no').textContent = e.count ? 'Thôi' : 'Đóng';
+  words.textContent = (e.count ? `Xoá hẳn ${e.count} đoạn chat cũ? Xoá rồi không lấy lại được. ` : 'Không còn đoạn nào để xoá. ') +
+    `Giữ lại đoạn đang mở${e.busy ? ` và ${e.busy} đoạn đang làm dở` : ''}. File thiết kế và bản cũ đã cất không bị đụng tới.`;
+  (e.count ? $('old-go') : $('old-no')).scrollIntoView({ block: 'nearest' }); $('old-no').focus();
+}
+$('old-clear').onclick = () => sketchup.clear_old(false);
+$('old-go').onclick = () => { $('old-sure').hidden = true; sketchup.clear_old(true); };
+$('old-no').onclick = () => { $('old-sure').hidden = true; $('old-clear').hidden = false; $('old-clear').focus(); };
 
 // Mở: hiện nội dung, chờ hai khung hình rồi trượt ra. Đóng: trượt vào xong mới ẩn, để phím Tab không đi vào ngăn đang đóng
 let drawerTimer = null;
@@ -1450,7 +1471,7 @@ const handlers = {
     toBottom();
     if (e.draft && !$('text').value && !images.length && !files.length) takeDraft(e.draft);
   },
-  queue: showQueue, board: showBoard, brief: showBrief, take_back: e => { if (!typedSome()) takeDraft(e.value); },
+  clear_old: askClear, read_set: showRead, read: readAloud, queue: showQueue, board: showBoard, brief: showBrief, take_back: e => { if (!typedSome()) takeDraft(e.value); },
   undo(e) {
     const follow = atBottom();
     $('undo').hidden = !e.ready && !e.backup;
@@ -1525,7 +1546,7 @@ function changeTab(e) {
     if (draftTimer || filesBusy()) saveDraft();
     $('text').value = ''; images = []; files = []; marks.clear(); showImages(); showFiles(); grow();
     spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
-    $('voice').hidden = true;
+    dropTake(); stopReading(); $('voice').hidden = true;
   }
   tabId = e.tab;
 }
@@ -1569,6 +1590,9 @@ function refreshSend() {
 }
 
 function send() {
+  // Đang nói mà bấm Gửi hay Enter là nói xong, chữ hiện ra soi rồi mới gửi
+  if (take) return endTake();
+  stopReading();
   const text = $('text').value;
   if ((running && !queue) || busyElsewhere || busyApp || filesBusy() || (!text.trim() && !images.length && !readyFiles().length)) return;
   clearTimeout(draftTimer);
@@ -1581,7 +1605,7 @@ function send() {
   $('voice').hidden = true;
 }
 
-// ---- giọng nói của Windows. Trang chỉ đưa con trỏ vào ô rồi nhờ mở Win + H; Windows tự nghe và gõ chữ vào ô.
+// ---- giọng nói. Máy này tự nghe được thì trang tự thu (voice.js). Không thì nhờ giọng nói của Windows: trang chỉ đưa con trỏ vào ô rồi nhờ mở Win + H; Windows tự nghe và gõ chữ vào ô.
 // Tin có chữ không đến từ bàn phím thì coi là chữ nói (spoken), và không được tính là lời cho phép xoá, lưu đè.
 // Người dùng có thể tự bấm Win + H nên phải nhìn cách chữ vào ô, không chỉ nhìn nút micro. Thà nhận nhầm chữ gõ thành chữ nói,
 // vì khi đó chỉ bị hỏi thêm một lần.
@@ -1611,7 +1635,11 @@ function watchInput(e) {
 }
 
 function talk(box, agreed) {
+  // Đang thu mà bấm lại nút đó là nói xong
+  if (recording()) { if (take.box === box) return endTake(); dropTake(); }
+  stopReading();
   voiceBox = box;
+  voiceWaits = true;
   if (box === 'text') spoken = true;
   $(box).focus();
   sketchup.voice(!!agreed);
@@ -1630,30 +1658,32 @@ const VOICE_TEXT = {
 };
 
 function showVoice(e) {
+  if (VOICE_STATES[e.state]) return VOICE_STATES[e.state](e);
   const known = LANGUAGE_TIPS[e.language], speaking = e.state === 'on' || e.state === 'manual';
   (voiceBox === 'text' ? $('composer') : $(voiceBox).parentElement).after($('voice'));
   $('voice').firstElementChild.textContent = VOICE_TEXT[e.state] + (speaking ? (known === undefined ? ' Muốn nói tiếng Việt thì bấm Win + phím cách, chọn Tiếng Việt.' : known) : '');
-  $('voice-go').hidden = e.state !== 'ask';
+  $('voice-go').hidden = e.state !== 'ask'; $('voice-go').textContent = 'Đồng ý, mở micro'; $('voice-bar').hidden = true;
   $('voice-close').textContent = e.state === 'ask' ? 'Thôi' : 'Ẩn';
   $('voice').hidden = false;
 }
 
 document.querySelectorAll('.mic').forEach(b => {
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  b.title = 'Nhập bằng giọng nói của Windows (Win + H). Âm thanh gửi tới Microsoft';
+  b.title = 'Nói thay vì gõ';
   b.setAttribute('aria-label', 'Nhập bằng giọng nói');
   b.onclick = () => talk(b.dataset.for);
 });
 // Giữ con trỏ trong ô khi bấm nút, vì Windows gõ chữ vào ô đang có con trỏ
 document.querySelectorAll('.mic, #voice button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
-$('voice-go').onclick = () => talk(voiceBox, true);
-$('voice-close').onclick = () => { $('voice').hidden = true; };
+$('read').onclick = pressRead;
+$('voice-go').onclick = () => (recording() ? endTake() : talk(voiceBox, true));
+$('voice-close').onclick = () => { voiceWaits = false; dropTake(); $('voice').hidden = true; };
 $('text').addEventListener('keydown', watchKey);
 $('text').addEventListener('input', watchInput);
 
 $('text').addEventListener('keydown', e => {
   // Enter không có mã phím là do bảng micro gõ hộ: không tự gửi
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) send(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) send(); } else if (e.key === 'Escape') dropTake();
 });
 $('text').addEventListener('input', () => { grow(); keepDraft(); });
 $('text').addEventListener('paste', e => {

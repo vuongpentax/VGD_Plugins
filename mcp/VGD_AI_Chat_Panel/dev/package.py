@@ -1,6 +1,6 @@
 # Đóng gói bong bóng VGD AI Chat chung cho SketchUp, 3ds Max, AutoCAD thành .zip (giải nén rồi chạy CAI_DAT.BAT, cài một lần cho cả ba). Từ gốc repo:
 #   python mcp/VGD_AI_Chat_Panel/dev/package.py [yymmdd]
-# Gói gồm khung chat, Ruby đi kèm, hai phần nối và plugin SketchUp (khung/chat và tệp nạp).
+# Gói gồm khung chat, Ruby đi kèm, phần nghe tiếng Việt, hai phần nối và plugin SketchUp (khung/chat và tệp nạp).
 # Ruby và WebView2 tải về một lần vào outputs/tai_ve, đúng mã SHA-256 ghi ở đây mới dùng. Cần 7-Zip (hoặc tar của Windows) để mở gói Ruby.
 # Phiên bản là phiên bản của AI Chat, vì khung này chạy đúng mã chat đó. outputs/ không đưa vào git.
 from pathlib import Path
@@ -117,6 +117,12 @@ ruby_license = unpack_ruby(panel / 'khung/ruby')
 copy(ruby_license, panel / 'khung/giay_phep/Ruby_RubyInstaller.txt')
 copy(root / 'app/office/GIAY_PHEP.txt', panel / 'khung/giay_phep/office-mcp.txt')
 copy(root / 'app/design/GIAY_PHEP.txt', panel / 'khung/giay_phep/phan-mem-thiet-ke.txt')
+# Dựng trên GitHub Actions (vgd-ai-chat-nghe.yml), nằm sẵn trong repo
+hearing = root / 'nghe/win/VGD_nghe.exe'
+if not hearing.exists() or hashlib.sha256(hearing.read_bytes()).hexdigest() != (root / 'nghe/win/SHA256SUMS').read_text(encoding='utf-8').split()[0]:
+    fail('nghe/win/VGD_nghe.exe thiếu hoặc không khớp SHA256SUMS')
+copy(hearing, panel / 'khung/nghe/VGD_nghe.exe')
+copy(root / 'nghe/GIAY_PHEP.txt', panel / 'khung/giay_phep/phan-nghe.txt')
 with zipfile.ZipFile(fetch(*WEBVIEW)) as pack:
     for name in ('lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.WinForms.dll', 'build/native/x64/WebView2Loader.dll'):
         (panel / 'khung' / name.rsplit('/', 1)[1]).write_bytes(pack.read(name))

@@ -33,8 +33,8 @@ module VGD
           @port = (port || (@secure ? 443 : 80)).to_i
         end
 
-        # wait: chờ trả lời tối đa chừng này giây. Trả [mã, nội dung]
-        def request(verb, path, type, body, wait)
+        # wait: chờ trả lời tối đa chừng này giây. most: nhận tối đa chừng này byte. Trả [mã, nội dung]
+        def request(verb, path, type, body, wait, most = MOST)
           session = keep(call('WinHttpOpen', [PTR, INT, PTR, PTR, INT], PTR, wide('VGD-AI-Chat'), AUTOMATIC_PROXY, nil, nil, 0))
           call('WinHttpSetTimeouts', [PTR, INT, INT, INT, INT], INT, session, CONNECT_MS, CONNECT_MS, [CONNECT_MS * 4, body.to_s.bytesize / UPLOAD].max, (wait * 1000).to_i)
           server = keep(call('WinHttpConnect', [PTR, PTR, INT, INT], PTR, session, wide(@host), @port, 0))
@@ -44,7 +44,7 @@ module VGD
           body = body.to_s.b
           good(call('WinHttpSendRequest', [PTR, PTR, INT, PTR, INT, INT, Fiddle::TYPE_LONG_LONG], INT, asked, wide(heads), heads.size, body, body.bytesize, body.bytesize, 0))
           good(call('WinHttpReceiveResponse', [PTR, PTR], INT, asked, nil))
-          [status(asked), read(asked)]
+          [status(asked), read(asked, most)]
         ensure
           # Chỉ đóng ở đúng luồng đã mở: Microsoft dặn đừng đóng tay cầm khi luồng khác còn đang chờ trên nó
           [asked, server, session].compact.each { |handle| call('WinHttpCloseHandle', [PTR], INT, handle) }
@@ -59,7 +59,7 @@ module VGD
           number.unpack1('L')
         end
 
-        def read(asked)
+        def read(asked, most)
           whole = ''.b
           part = "\0".b * 65_536
           loop do
@@ -69,7 +69,7 @@ module VGD
             return whole if count.zero?
 
             whole << part.byteslice(0, count)
-            raise Unreachable, 'Trả lời quá dài' if whole.bytesize > MOST
+            raise Unreachable, 'Trả lời quá dài' if whole.bytesize > most
           end
         end
 

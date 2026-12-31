@@ -331,6 +331,8 @@ namespace VGD.Khung
                 string home = new Uri(address).GetLeftPart(UriPartial.Authority) + "/";
                 core.NavigationStarting += (sender, e) => { if (!e.Uri.StartsWith(home, StringComparison.Ordinal)) e.Cancel = true; };
                 core.NewWindowRequested += (sender, e) => { e.Handled = true; };
+                // Người dùng bấm nút micro trong khung chat (ui/voice.js) là đồng ý rồi, khỏi hỏi lần nữa. Trang khác không vào được cửa sổ này
+                core.PermissionRequested += (sender, e) => { if (e.PermissionKind == CoreWebView2PermissionKind.Microphone && e.Uri.StartsWith(home, StringComparison.Ordinal)) e.State = CoreWebView2PermissionState.Allow; };
                 core.NavigationCompleted += (sender, e) => { view.Visible = true; view.BringToFront(); if (!quiet) view.Focus(); };
                 core.ProcessFailed += (sender, e) => { CoreWebView2ProcessFailedKind kind = e.ProcessFailedKind; Do(delegate { Broken(kind); }); };
                 core.WebMessageReceived += (sender, e) => { string said = e.TryGetWebMessageAsString(); Do(delegate { Told(said); }); };
