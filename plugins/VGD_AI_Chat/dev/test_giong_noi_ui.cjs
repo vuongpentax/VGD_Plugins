@@ -37,7 +37,8 @@ const wav = seconds => {
   const until = async (name, test) => { try { await page.waitForFunction(test, null, { timeout: 8000 }); check(name, true); } catch (e) { check(name, false, e.message); } };
   const shot = async name => {
     await page.waitForTimeout(300);
-    const wide = await page.evaluate(() => [...document.querySelectorAll('#voice *, #read-bar *, #old-sure *, #composer *')].filter(el => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 0.5).map(el => el.id || el.tagName));
+    // Ngăn trái đẩy phần chat ra ngoài khung, nên khi nó mở thì chỉ xét trong ngăn
+    const wide = await page.evaluate(() => [...document.querySelectorAll(document.getElementById('old-sure').offsetParent ? '#old-sure *' : '#voice *, #read-bar *, #composer *')].filter(el => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 0.5).map(el => el.id || el.tagName));
     check('không gì tràn khung: ' + name, wide.length === 0, wide);
     if (!process.env.VGD_SHOTS) return;
     fs.mkdirSync(process.env.VGD_SHOTS, { recursive: true });
