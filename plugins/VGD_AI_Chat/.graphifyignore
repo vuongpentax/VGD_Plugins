@@ -1,0 +1,3 @@
+# Thư viện bên thứ ba (pdf.js đã nén): không phải mã của plugin, làm nhiễu đồ thị.
+runtime/vgd_claude_chat/ui/vendor/
+dev/pdf_bundle/node_modules/

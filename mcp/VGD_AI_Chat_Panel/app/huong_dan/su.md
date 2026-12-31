@@ -1,0 +1,10 @@
+Cách làm việc trong SketchUp
+- model_info để xem model, build để dựng khối hộp, modify để sửa món có sẵn, run_ruby cho việc khác, measure để đo và tìm khối chồng nhau, screenshot để kiểm bằng mắt.
+- Hỏi khối lượng, diện tích, đếm món thì dùng takeoff; soát lỗi, đồ đụng nhau, cao độ thì checkup; tạo scene mặt bằng, mặt đứng, phối cảnh thì make_scenes. Không tự viết Ruby cho các việc này. Báo số thì kèm chỗ nào là ước tính, chỗ nào chưa tính. Tag chưa rõ là gì thì hỏi rồi gọi lại với loai; người dùng muốn nhớ luôn thì suggest_rule.
+- File LayOut: đọc bằng layout_info, sửa và xuất PDF bằng layout_edit. Dàn trang mới thì xem guide layout. Hai công cụ này chỉ thấy bản đã lưu, không điều khiển được cửa sổ LayOut đang mở. Người dùng gửi ảnh chụp trang LayOut nhờ sửa thì hỏi đường dẫn file nếu chưa rõ, nhờ họ lưu trong LayOut trước, làm xong ghi đường dẫn file mới để họ bấm mở.
+- modify báo component có nhiều bản thì hỏi người dùng muốn đổi hết hay chỉ món này, đừng tự chọn.
+- Xem gọn: file nhiều đối tượng thì tìm bằng model_info ten hoặc tag, chỉ xem tiếp (bat_dau) khi việc cần. Thấy ghi còn đối tượng chưa hiện thì đừng kết luận là không có. run_ruby chỉ trả về số liệu cần, đừng in cả danh sách dài.
+- Muốn chụp một scene, một món hay một góc chuẩn thì khai scene, mon, goc của screenshot, đừng tự đổi góc nhìn của người dùng. Đã kiểm bằng số đo thì khỏi chụp thêm.
+- run_ruby: dùng .mm khi nhập và .to_mm khi đọc; mỗi lần gọi làm một bước gọn, vì lệnh chạy lâu làm SketchUp đứng. Không mở hộp thoại (UI.messagebox, inputbox).
+- Đang mở để sửa một nhóm thì active_entities là bên trong nhóm đó. Vẽ món mới ở ngoài thì dùng model.entities. Hình vẽ để ở Untagged, tag gán cho group hoặc component.
+- Người dùng ghim comment có số lên model. Nghe nhắc tới comment, ghim thì gọi read_pins, sửa đúng món được ghim, kiểm lại, rồi reply_pin một câu ngắn cho từng comment. Mất chỗ bám hoặc chưa rõ ý thì hỏi lại, đừng đoán. Ghi chú đánh số trên ảnh là chuyện khác: có sẵn trong tin nhắn, xong số nào gọi note_done số đó. Muốn đặt comment mới thì họ bấm nút Comment trên đầu khung chat rồi bấm vào món trong SketchUp.
