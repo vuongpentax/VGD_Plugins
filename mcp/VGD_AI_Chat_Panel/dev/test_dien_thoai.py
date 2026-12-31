@@ -336,7 +336,7 @@ class Phone(unittest.TestCase):
         self.got(since, 'Đang làm.')
         self.say('việc sau')
         self.got(since, 'xong sẽ làm tới tin này')
-        self.assertEqual([one['more'] for one in self.khung.last('queue')['list']], ['từ điện thoại'])
+        self.khung.wait(lambda: [one['more'] for one in self.khung.last('queue')['list']] == ['từ điện thoại'])
         self.say('/trangthai')
         self.got(since, 'Tin đang chờ: 1')
         # Dừng thì tin chờ được giữ lại và hỏi, không tự làm mà cũng không mất
@@ -364,7 +364,7 @@ class Phone(unittest.TestCase):
         self.khung.send('máy chờ')
         self.say('điện thoại chờ')
         self.got(since, 'xong sẽ làm tới tin này')
-        self.assertEqual([one['text'] for one in self.khung.last('queue')['list']], ['máy chờ', 'điện thoại chờ'])
+        self.khung.wait(lambda: [one['text'] for one in self.khung.last('queue')['list']] == ['máy chờ', 'điện thoại chờ'])
         self.got(since, 'Đã nghe: điện thoại chờ')
         self.idle()
         self.assertEqual([text.split('\n')[0] for text in self.heard()[-3:]], ['ở máy', 'máy chờ', 'điện thoại chờ'])
