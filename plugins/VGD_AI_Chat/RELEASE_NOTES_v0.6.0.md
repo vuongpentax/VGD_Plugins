@@ -2,6 +2,15 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Toàn quyền (beta.7):
+
+- Cấp độ quyền thứ sáu, tắt sẵn: bot làm tới xong không hỏi câu nào, dùng được khi đi ngủ hay ra ngoài. Áp dụng cho Claude, Gemini, ChatGPT, mọi phần mềm và app đã nối, tin từ điện thoại, và bot điều phối (bảng việc tự chạy).
+- Trước khi đè, xoá, đổi tên file có sẵn thì tự cất bản cũ. Mục Bản cũ ở ngăn trái: xem danh sách, bấm Lấy lại, biết đang chiếm bao nhiêu ổ đĩa. Không tự xoá bản nào.
+- Cất không được thì bỏ qua đúng việc đó, làm tiếp, cuối lượt kể lại đã đè, xoá, bỏ qua những gì.
+- Không đụng Windows, Program Files, gốc ổ đĩa, cài đặt và khoá của khung chat: từ chối luôn chứ không hỏi. Claude bên ngoài không được cấp này.
+- Hộp thoại do lệnh của bot mở ra không làm phần mềm đứng chờ: hộp chỉ có OK thì tự đóng, hộp phải chọn thì không mở.
+- Năm cấp cũ giữ nguyên, Bypass vẫn hỏi khi xoá, lưu đè.
+
 Điều phối và nhiều việc cùng lúc từ điện thoại (beta.6):
 
 - Sửa lỗi: bảng việc đang chạy mà nhắn thêm việc từ điện thoại thì không có nút Chạy cho việc mới, phải ra máy bấm. Giờ bảng mới tới thành tin mới, có nút chạy đúng việc vừa thêm.

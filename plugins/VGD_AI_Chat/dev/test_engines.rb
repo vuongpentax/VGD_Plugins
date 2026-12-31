@@ -7,7 +7,7 @@ require 'tmpdir'
 require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir unless defined?(Sketchup)
 unless defined?(VGD::AiChat::Engines)
-  %w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent gate guard own_undo turn_undo query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files places notes note_view skills engines windows relay links outside_server mcpb outside peer desk tab win_window bubble dock chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+  %w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent stash full_access gate guard own_undo turn_undo query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files places notes note_view skills engines windows relay links outside_server mcpb outside peer desk tab win_window bubble dock chat].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 end
 
 module AiChatEnginesTest
@@ -79,7 +79,7 @@ module AiChatEnginesTest
     check 'Claude: đọc đúng sự kiện', got == [{ session: 's' }, { delta: 'A' }, { text: 'AB' }, { tool: 'Read' }, { done: true }]
     claude_usage(engine)
     gate = VGD::AiChat::Gate
-    check 'Claude: cấp độ quyền là của chính Claude Code', gate::MODES.all? { |id, _| engine.command(request(mode: id)).include?("--permission-mode #{id} ") } && command.include?('--permission-mode acceptEdits ')
+    check 'Claude: cấp độ quyền là của chính Claude Code', gate::MODES.all? { |id, _| engine.command(request(mode: id)).include?("--permission-mode #{id == 'toanQuyen' ? 'bypassPermissions' : id} ") } && command.include?('--permission-mode acceptEdits ')
     check 'Claude: không tự cho phép công cụ nào ngoài SketchUp và Skill', command[/--allowedTools (\S+)/, 1].split(',').all? { |t| t.start_with?('mcp__sketchup__') || t == 'Skill' }
     check 'Claude: chỉ cấp Plan mới có công cụ nộp kế hoạch', !engine.command(request(mode: 'plan')).include?('ExitPlanMode') && command.include?('ExitPlanMode') && command.include?('Monitor')
     check 'Claude: không nạp cài đặt, hook, quyền riêng của người dùng', command.include?('--setting-sources "" ')

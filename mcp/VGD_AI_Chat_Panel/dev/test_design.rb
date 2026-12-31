@@ -498,7 +498,7 @@ use['corel_edit', square['Ô 2']]
 check 'Manual: hỏi trước mỗi lần sửa; không cho thì không vẽ', $asked.size == 1 && $asked[0][0] == ['sửa file CorelDRAW đang mở'] && !use['corel_read'][0].include?('Ô 2'), $asked
 gate['plan']
 check 'Plan: xem được, vẽ và lưu thì từ chối', !use['corel_info'][1] && use['corel_edit', square['Ô 3']][0].include?('Plan') && use['app_save', { 'app' => 'corel', 'duong_dan' => 'n.pdf' }][0].include?('Plan')
-C::Gate::MODES.map(&:first).reject { |mode| mode == 'plan' }.each do |mode|
+(C::Gate::MODES.map(&:first) - ['plan', C::FullAccess::MODE]).each do |mode|
   gate[mode]
   use['app_save', { 'app' => 'corel' }]
   first = $asked.dup
@@ -506,6 +506,11 @@ C::Gate::MODES.map(&:first).reject { |mode| mode == 'plan' }.each do |mode|
   use['app_save', { 'app' => 'corel', 'duong_dan' => 'da co.pdf' }]
   check "#{mode}: lưu đè file đang mở, xuất đè file có sẵn đều hỏi, không cho thì thôi", first.size == 1 && first[0][1].join.include?('x.cdr') && $asked.size == 1 && File.read(File.join(FOLDER, 'x.cdr')) == 'bản đầu' && File.read(File.join(FOLDER, 'da co.pdf')) == 'cũ', [first, $asked]
 end
+gate[C::FullAccess::MODE]
+10.times { |i| File.write(File.join(FOLDER, "to #{i}.pdf"), "cũ #{i}") }
+said = Array.new(10) { |i| use['app_save', { 'app' => 'corel', 'duong_dan' => "to #{i}.pdf" }] }
+kept = C::Stash.list(10).reverse
+check 'Toàn quyền: xuất đè 10 file liên tiếp không hỏi câu nào, bản cũ còn đủ', said.none? { |_, wrong| wrong } && $asked.empty? && 10.times.all? { |i| File.read(File.join(FOLDER, "to #{i}.pdf")) != "cũ #{i}" && File.read(C::Stash.copy_of(kept[i])) == "cũ #{i}" }, [said.last, $asked]
 $allow = true
 gate['acceptEdits']
 use['app_save', { 'app' => 'corel', 'duong_dan' => 'da co.pdf' }]

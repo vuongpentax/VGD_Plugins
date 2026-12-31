@@ -18,6 +18,9 @@ namespace VGD.AutoCad
         public List<string> Gone = new List<string>(), Over = new List<string>();
         public Func<string, bool> Clear = drawing => false;
         public bool OnlyFiles;
+        // Vague: có đường dẫn ghép hoặc nằm trong biến. Named: mọi tên file viết thẳng trong lệnh
+        public bool Vague;
+        public List<string> Named = new List<string>();
         // Lần sửa này là một bước Undo, undo_last lùi được
         public bool Undoable;
         public Func<AcadWindow, string, Dictionary<string, object>> Run;
@@ -182,7 +185,7 @@ namespace VGD.AutoCad
             if (risk.Problem != null) throw new Bad(risk.Problem);
             List<string> gone = Paths(args, "xoa"), over = Paths(args, "ghi_de");
             if (risk.TouchesFiles && gone.Count + over.Count == 0) throw new Bad("Lệnh có chỗ ghi, lưu hoặc xoá file. Khai đường dẫn đầy đủ trong ghi_de hoặc xoa rồi gọi lại.");
-            Plan plan = new Plan { Kinds = risk.Kinds, Detail = code, Gone = gone, Over = over, OnlyFiles = risk.OnlyFiles };
+            Plan plan = new Plan { Kinds = risk.Kinds, Detail = code, Gone = gone, Over = over, OnlyFiles = risk.OnlyFiles, Vague = risk.Vague, Named = risk.Named };
             plan.Clear = drawing => risk.Clear(gone.Concat(over), drawing);
             plan.Files = gone.Concat(over).Concat(risk.TouchesFiles ? risk.Paths : new List<string>()).Distinct().ToList();
             if (over.Any(File.Exists)) plan.Kinds.Add(Risk.Overwrite);

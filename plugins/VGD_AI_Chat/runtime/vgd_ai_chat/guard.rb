@@ -42,6 +42,15 @@ module VGD
           end
         end
 
+        # Khung chat tự cất bản cũ giữa lúc lệnh của bot đang chạy: phần đó không soi
+        def aside
+          kept = @permit
+          @permit = nil
+          yield
+        ensure
+          @permit = kept
+        end
+
         # Những lần bị chặn trong lần chạy vừa rồi, kể cả khi code của bot đã rescue
         def refused
           @refused.to_a
@@ -80,6 +89,8 @@ module VGD
 
         def folders
           swap(Dir.singleton_class, :delete, :rmdir, :unlink) { |_, args| touch(:delete, args[0]) }
+          # Không có câu hỏi nào đứng trước, nên soi cả thư mục trước khi xoá file đầu tiên, không đợi gặp file cấm ở giữa chừng
+          swap(FileUtils.singleton_class, :remove_entry, :remove_entry_secure) { |_, args| touch(:delete, args[0]) } if @permit.nobody?
         end
 
         def programs
@@ -96,6 +107,7 @@ module VGD
           swap(Sketchup.singleton_class, :save_thumbnail) { |_, args| touch(:write, args[1]) }
           swap(constant('Sketchup::Model'), :close) { |*_| close }
           swap(constant('UI')&.singleton_class, :openURL) { |*_| refuse(@permit.link_refusal(plugin?)) }
+          boxes
           swap(constant('UI')&.singleton_class, :start_timer) { |*_| refuse(NO_TIMER) if Tab.multi? && direct_call? }
           swap(constant('Sketchup::Model'), :save) { |model, args, options| touch(in_place?(model, args, options) ? :save : :write, args.find { |a| path?(a) } || model.path) }
           swap(constant('Layout::Document'), :save) { |doc, args| touch(:write, args.find { |a| path?(a) } || doc.path) }
@@ -107,6 +119,16 @@ module VGD
               touch(:write, args.find { |a| path?(a) } || table[:filename])
             end
           end
+        end
+
+        # Cấp Toàn quyền: hộp thoại đứng chờ người bấm thì SketchUp treo tới sáng. Hộp chỉ có nút OK thì bấm giúp và kể lại cho bot, còn lại không cho mở
+        def boxes
+          return unless @permit.nobody?
+
+          place = constant('UI')&.singleton_class
+          swap(place, :messagebox, around: ->(words) { puts("[Hộp thoại đã tự đóng: #{words}]") || 1 }) { |_, args| refuse("#{FullAccess::NO_BOX} Hộp thoại định hỏi: #{args[0]}") unless args[1].to_i.zero? }
+          swap(place, :inputbox, :openpanel, :savepanel, :select_directory) { |*_| refuse(FullAccess::NO_BOX) }
+          swap(constant('UI::HtmlDialog'), :show_modal) { |*_| refuse(FullAccess::NO_BOX) }
         end
 
         # model.save, hoặc save vào đúng đường dẫn đang có, không đổi phiên bản file
@@ -307,9 +329,16 @@ module VGD
         @gate.same?(one, other)
       end
 
+      # Cấp Toàn quyền: không có ai ở máy
+      def nobody?
+        @gate.full?
+      end
+
       def refusal(action, file)
         real = @gate.real_path(file)
         return OWN_FILES if private_place?(action, real)
+        return if @gate.full? && (action == :read || own_place?(real))
+        return Guard.aside { @gate.full.way(action == :save ? :write : action, file) } if @gate.full?
         return if action == :read || action == :save && @gate.saves_open?(file)
         return 'Đang ở cấp Plan: không ghi, không xoá file.' if @gate.plan?
 
@@ -333,6 +362,8 @@ module VGD
       # Plugin khác đụng file theo lệnh của bot: như bot tự làm, trừ cài đặt và file tạm của chính plugin đó
       def plugin_refusal(action, file, folder)
         action = :write if action == :save
+        return if @gate.full? && plugins_own?(@gate.real_path(file), folder) && !private_place?(action, @gate.real_path(file))
+
         reason = refusal(action, file)
         return reason if reason.nil? || reason == OWN_FILES || @gate.plan?
         return if plugins_own?(@gate.real_path(file), folder)
@@ -342,16 +373,21 @@ module VGD
 
       # Mã lệnh Megasu đang được gọi. Lệnh chỉ vẽ thì theo cấp độ như mọi lệnh vẽ, còn lại phải được đồng ý
       def command_refusal(name)
-        return if @plugins || PluginCommands.safe?(name)
+        return if @plugins || @gate.full? || PluginCommands.safe?(name)
 
         ask_again("chạy lệnh #{name}")
       end
 
       def plugin_menu_refusal
+        # Lệnh menu lưu file bằng mã riêng của SketchUp, không qua chỗ soi nào, nên cất file đang mở trước
+        return refusal(:write, Sketchup.active_model.path) if @gate.full? && File.file?(Sketchup.active_model&.path.to_s)
+        return if @gate.full?
+
         ask_again('gọi lệnh menu có thể lưu, mở hoặc đóng file') unless @plugins
       end
 
       def link_refusal(plugin)
+        return if @gate.full?
         return if plugin ? @plugins || bypass? : @programs
 
         ask_again('mở một địa chỉ ra ngoài SketchUp')
@@ -367,6 +403,7 @@ module VGD
 
       def shell_refusal(command, plugin = false)
         return 'Đang ở cấp Plan: không chạy chương trình.' if @gate.plan?
+        return Guard.aside { @gate.full.shell(command) } if @gate.full?
         return ask_again('chạy chương trình trên máy') if plugin && !@plugins && !bypass?
         return if @programs && command !~ Gate::SHELL_TOUCH && command !~ Gate::REDIRECT
 
@@ -376,6 +413,7 @@ module VGD
 
       def close_refusal(plugin = false)
         return if !@gate.unsaved? || (plugin ? @closes : @approved)
+        return FullAccess::SAVE_FIRST if @gate.full?
         return ask_again('bỏ model đang có thay đổi chưa lưu', :close) if plugin
 
         'Luật cứng: model đang có thay đổi chưa lưu, không tự đóng hay mở model khác. Hỏi người dùng muốn lưu không.'

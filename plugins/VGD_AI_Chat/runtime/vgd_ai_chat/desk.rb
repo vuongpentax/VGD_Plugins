@@ -260,7 +260,7 @@ module VGD
         say_what_changed(model)
         @turn = Turn.new(info['so'], nil, model, info['luu'] == true)
         turn = @turn
-        turn.gate = Gate.new(mode: info['cap'].to_s, folder: info['thu_muc'].to_s, text: info['loi'].to_s, model: model, save_open: -> { turn.save }) { |action, path| @notes << Chat.consent_line(action, path) }
+        turn.gate = Gate.new(mode: info['cap'].to_s, folder: info['thu_muc'].to_s, text: info['loi'].to_s, model: model, turn: info['so'], save_open: -> { turn.save }) { |action, path| @notes << Chat.consent_line(action, path) }
         @tools ||= new_tools
         @tools.gate = turn.gate
         RubyRunner.reset
@@ -326,6 +326,11 @@ module VGD
       # ---- hỏi người dùng, trong bong bóng
 
       def ask(kinds, files, detail, &done)
+        # Cấp Toàn quyền thì không câu hỏi nào được gửi đi, như Chat#ask
+        if @turn.gate.full?
+          Stash.note(@turn.id, 'bo_qua', files.to_a.first.to_s, "cần người bấm cho phép #{kinds.join(', ')}")
+          return done.call(false)
+        end
         number = SecureRandom.hex(12)
         @questions[number] = Question.new(@job, done)
         @questions.shift while @questions.size > MAX_QUESTIONS

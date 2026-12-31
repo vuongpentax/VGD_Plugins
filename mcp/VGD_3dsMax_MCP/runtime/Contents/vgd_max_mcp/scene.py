@@ -35,10 +35,12 @@ def text(value, error=False):
 class Plan(object):
     """kinds rỗng: chạy luôn. problem: lý do không làm. run: làm thật, trả về kết quả."""
 
-    def __init__(self, run=None, kinds=(), files=(), detail='', problem=None, gone=(), over=(), clear=True, only_files=False):
+    def __init__(self, run=None, kinds=(), files=(), detail='', problem=None, gone=(), over=(), clear=True, only_files=False, vague=False, named=()):
         self.run, self.kinds, self.files, self.detail, self.problem = run, list(kinds), list(files), detail, problem
         # Cho khung VGD AI Chat xét phép (ve.py): file khai xoá, khai ghi, có biết chắc đụng tới file nào không, có làm gì khác ngoài file không
         self.gone, self.over, self.clear, self.only_files = list(gone), list(over), clear, only_files
+        # vague: có đường dẫn ghép hoặc nằm trong biến. named: mọi tên file viết thẳng trong lệnh
+        self.vague, self.named = vague, list(named)
 
 
 class Tools(object):
@@ -326,7 +328,8 @@ class Tools(object):
         outside = set(kinds) & {risk.SAVE, risk.SCENE, risk.LOAD}
         run = (lambda: self._paged(self._execute(code))) if outside else (lambda: self._hold('MAXScript', lambda: self._paged(self._execute(code))))
         return Plan(run=run, kinds=kinds or [risk.DRAW], files=files, detail=code, gone=gone, over=over,
-                    clear=risk.clear(code, gone + over, self.path()), only_files=risk.only_files(code))
+                    clear=risk.clear(code, gone + over, self.path()), only_files=risk.only_files(code),
+                    vague=risk.vague(code), named=risk.named(code))
 
     @staticmethod
     def _execute(code):

@@ -44,6 +44,7 @@ jobs:
           ruby dev/test_engines.rb
           ruby dev/test_tools.rb
           ruby dev/test_gate.rb
+          ruby dev/test_toan_quyen.rb
           ruby dev/test_solids.rb
           ruby dev/test_editor.rb
           ruby dev/test_layout.rb

@@ -2,7 +2,7 @@
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.6.0-beta.6, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.6_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.6.0-beta.7, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.7_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -16,7 +16,8 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Ghi chú đánh số trên hình: chụp khung nhìn của SketchUp, 3ds Max, AutoCAD (nút Ghi chú trong bong bóng chung), chụp một vùng màn hình bất kỳ (nút cạnh đó), hoặc mở ảnh, trang PDF rồi bấm Ghi chú; bấm vào chỗ cần sửa, gõ, gửi một lần. Bot làm theo từng số, biết đúng món dưới mỗi số, và đánh dấu xong từng số trong đoạn chat.
 - Chạy Ruby trong SketchUp, xem model, chụp khung nhìn, scene, từng món hoặc góc chuẩn để tự kiểm tra; chụp xong trả lại góc nhìn như cũ.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
-- Luật cứng ở mọi cấp: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
+- Toàn quyền, tắt sẵn: bot làm tới xong không hỏi câu nào, kể cả khi không có ai ở máy. File có sẵn được cất bản cũ trước khi đè, xoá, đổi tên, lấy lại ở mục Bản cũ.
+- Luật cứng ở mọi cấp, trừ Toàn quyền: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Nhắn từ điện thoại qua bot Telegram riêng của người dùng: bot làm trên máy tính, trả lời và gửi ảnh khung nhìn về điện thoại, xin phép bằng nút bấm. Việc nhắn ở máy tính mà bot cần hỏi, máy không có người thì cũng hỏi qua điện thoại. Tắt sẵn; ghép bằng mã QR, chỉ nghe đúng một tài khoản.
 - Thông báo của Windows ở góc màn hình khi bot làm xong, gặp lỗi hoặc cần cho phép mà người dùng đang ở phần mềm khác. Bấm vào là mở đúng đoạn chat.
 - Mở cùng Windows: bong bóng tự mở lúc đăng nhập, thu gọn sẵn. Tắt sẵn.
@@ -106,10 +107,11 @@ Hai phần nối (VGD 3dsMax MCP, VGD AutoCAD MCP, thư mục `mcp/`) là chươ
 | Plan | Chỉ xem, viết kế hoạch, bấm nút mới làm | Như app Claude |
 | Auto | Tự làm; chạy chương trình, dùng mạng, đổi cài đặt, nạp code khác thì hỏi | Bộ xét duyệt AI của Claude Code |
 | Bypass permissions | Gần như không hỏi, phải xác nhận một lần mới bật được | Như app Claude |
+| Toàn quyền | Không hỏi câu nào, phải xác nhận một lần mới bật được | Chạy như Bypass, hook của khung chat cất bản cũ rồi cho chạy, hoặc từ chối |
 
 Khác app Claude: "sửa file" ở đây tính cả sửa model; bộ xét duyệt AI của Auto chỉ xét công cụ riêng của Claude Code, còn lệnh SketchUp thì xét theo danh sách việc rủi ro có sẵn trong plugin; Gemini và ChatGPT không có công cụ nào ngoài công cụ SketchUp.
 
-Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`gate.rb`, `guard.rb`), không dựa vào lời dặn model:
+Luật cứng có hiệu lực ở mọi cấp trừ Toàn quyền, nằm trong mã của plugin (`gate.rb`, `guard.rb`), không dựa vào lời dặn model:
 1. Xoá, đổi tên, dời file hay thư mục: hỏi từng lần, có tên đầy đủ.
 2. Ghi đè file đang có, lưu đè model: hỏi từng lần. Riêng `model.save` của file đang mở vào đúng đường dẫn cũ thì khỏi hỏi khi người dùng bật ô "Được lưu file đang mở" (mặc định tắt, chỉ bật được trong khung chat; tin có chữ nói thì vẫn hỏi).
 3. Chính tin nhắn người dùng vừa gõ nói rõ tên file thì làm đúng file đó, không hỏi lại, có ghi trong khung chat. Câu hỏi, câu phủ định, nói chung chung thì không tính. Chữ trong file, model, trang web không bao giờ được tính.
@@ -121,7 +123,16 @@ Luật cứng có hiệu lực ở mọi cấp, nằm trong mã của plugin (`g
 9. Lệnh Ruby không đọc, không ghi được cài đặt, đoạn chat và bản sao lưu của khung chat.
 10. Việc bot nhờ plugin khác làm cũng theo các luật trên. Lệnh Megasu chỉ vẽ, chọn, đổi góc nhìn (danh sách trong `plugin_commands.rb`) thì theo cấp độ như lệnh vẽ; lệnh còn lại, kể cả lệnh mới chưa có trong danh sách, thì hỏi ở mọi cấp. Plugin ghi cài đặt và file tạm của chính nó thì không hỏi.
 
-Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt. Công cụ của plugin khác mà người dùng tự bấm tiếp sau khi lệnh của bot đã xong thì là việc của người dùng, khung chat không xét.
+Toàn quyền thay câu hỏi bằng bản cũ (`full_access.rb`, `stash.rb`):
+1. File có sẵn sắp bị đè, xoá, đổi tên thì chép vào `%LOCALAPPDATA%\VGD_AI_Chat\sao_luu\toan_quyen` trước. Xoá cả thư mục thì chép cả thư mục. File chưa đổi từ lần chép trước thì dùng chung một bản.
+2. Chép không được (ổ đĩa còn dưới 2 GB sau khi chép, file đang bị khoá) thì bỏ qua đúng việc đó, ghi lại, làm tiếp việc khác. Cuối lượt khung chat kể đã đè, xoá bao nhiêu file, bỏ qua việc nào.
+3. Không biết chắc lệnh đụng file nào (đường dẫn ghép trong MAXScript, AutoLISP, lệnh máy có biến) thì từ chối kèm cách viết lại, bot tự viết lại rồi làm. Trong SketchUp thì soi được lúc chạy nên đường dẫn ghép cũng được.
+4. Từ chối luôn: Windows, Program Files, gốc ổ đĩa, thư mục người dùng, cả thư mục dự án, AppData, mã và dữ liệu của khung chat, khoá đăng nhập, chỗ tự chạy cùng Windows, lệnh tắt máy, tắt chương trình, sửa ổ đĩa, registry.
+5. Hộp thoại chỉ có nút OK thì tự đóng, hộp phải chọn thì không cho mở, để phần mềm không đứng chờ. File đang mở chưa lưu thì bot phải lưu trước khi mở file khác.
+6. Bảng của bot điều phối tự chạy, việc trong bảng không dừng lại hỏi.
+7. Không áp cho Claude bên ngoài. File trên OneDrive, SharePoint mở thẳng từ web thì không cất được, dùng lịch sử phiên bản ở đó.
+
+Giới hạn: một chương trình khác do bot chạy (người dùng đã cho phép, hoặc ở cấp Auto, Bypass, Toàn quyền) mà tự nó xoá file thì plugin không thấy được. Code cố tình giấu ý định cũng có thể lọt. Công cụ của plugin khác mà người dùng tự bấm tiếp sau khi lệnh của bot đã xong thì là việc của người dùng, khung chat không xét.
 
 ### Dựng, đo, tìm khối chồng nhau
 
@@ -218,7 +229,7 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 ## Trạng thái kiểm thử
 
 Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.6:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_toan_quyen.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs`, `dev/test_hang_cho_ui.cjs`, `dev/test_dieu_phoi_ui.cjs`, `dev/test_rut_gon_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-ai-chat-tests.yml`).
@@ -293,6 +304,7 @@ Với ChatGPT, Gemini chỉ tính được phần của khung chat (hướng d�
 - Claude Code thật nối được với máy chủ công cụ và nhận đúng gói kỹ năng (chưa đăng nhập).
 
 Chưa xác minh:
+- Toàn quyền với phần mềm thật và model thật: mới chạy với SketchUp, 3ds Max, Claude Code giả, file thật. Hộp thoại do chính phần mềm tự mở (thiếu font, thiếu ảnh, lỗi bản quyền) thì khung chat không đóng được.
 - Nhiều tab trong SketchUp 2027 thật: lúc nào SketchUp báo đổi tab, đóng tab, tab kéo ra cửa sổ rời, và hoàn tác theo từng tab (mới thử với SketchUp giả).
 - Giọng nói trong SketchUp thật: nút micro có mở được bảng của Windows không, chữ có vào đúng ô không, và chữ gõ bằng UniKey có bị nhận nhầm là chữ nói không (mới thử bằng cách giả lập cách chữ vào ô).
 - Công cụ dựng, đo, tìm khối chồng nhau trong SketchUp thật (mới thử với hình học giả theo tài liệu Ruby API).

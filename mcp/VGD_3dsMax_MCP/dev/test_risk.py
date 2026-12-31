@@ -61,6 +61,14 @@ class Kinds(unittest.TestCase):
                             ('f = openFile "D:/Dự án/a.max" mode:"w"', [old])]:
             self.assertFalse(risk.clear(code, files, old), code)
 
+    def test_vague(self):
+        """Cấp Toàn quyền của khung chat: đường dẫn ghép thì từ chối, viết thẳng thì cất bản cũ của mọi file có tên trong lệnh."""
+        for code in ['deleteFile (d + "a.max")', 'saveMaxFile x', 'for f in getFiles "D:/*" do deleteFile f']:
+            self.assertTrue(risk.vague(code), code)
+        many = ['D:/%d.max' % number for number in range(10)]
+        code = '; '.join('deleteFile "%s"' % path for path in many)
+        self.assertEqual((risk.vague(code), risk.named(code)), (False, many))
+
 
 if __name__ == '__main__':
     unittest.main()

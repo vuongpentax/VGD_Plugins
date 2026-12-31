@@ -247,7 +247,7 @@ use['excel_write', line['không cho']]
 check 'bấm không cho thì file còn nguyên', JSON.parse(use['excel_read', { 'vung' => 'A1' }][0])['hang'] == [[3]] && $asked.empty?, use['excel_read', { 'vung' => 'A1' }]
 gate['plan']
 check 'Plan: xem được, sửa và lưu thì từ chối', !use['excel_info'][1] && use['excel_write', line['4']][0].include?('Plan') && use['office_save', { 'app' => 'excel' }][0].include?('Plan')
-C::Gate::MODES.map(&:first).reject { |mode| mode == 'plan' }.each do |mode|
+(C::Gate::MODES.map(&:first) - ['plan', C::FullAccess::MODE]).each do |mode|
   gate[mode]
   before = File.binread(File.join(FOLDER, 'a.xlsx'))
   use['office_save', { 'app' => 'excel' }]
@@ -267,6 +267,13 @@ check 'lưu ra ngoài thư mục dự án thì hỏi', $asked.size == 1 && $aske
 File.write(File.join(HOME_DIR, 'luong.xlsx'), '')
 use['office_open', { 'app' => 'excel', 'duong_dan' => File.join(HOME_DIR, 'luong.xlsx') }]
 check 'mở file ngoài thư mục dự án thì hỏi; tin nhắn nhắc tên file thì khỏi', $asked.size == 1 && (gate['acceptEdits', 'mở Luong.xlsx lên'] || true) && use['office_open', { 'app' => 'excel', 'duong_dan' => File.join(HOME_DIR, 'luong.xlsx') }] && $asked.empty?, $asked
+gate[C::FullAccess::MODE]
+before = File.binread(File.join(FOLDER, 'a.xlsx'))
+said = use['office_save', { 'app' => 'excel', 'tep' => 'a.xlsx' }]
+far = File.join(HOME_DIR, 'xa.xlsx')
+File.write(far, '')
+opened = use['office_open', { 'app' => 'excel', 'duong_dan' => far }]
+check 'Toàn quyền: lưu đè, mở file ngoài thư mục dự án đều không hỏi, bản cũ còn', !said[1] && !opened[1] && $asked.empty? && File.binread(C::Stash.copy_of(C::Stash.list(1)[0])) == before, [said, opened, $asked]
 pid = excel_pid = links.of('excel').instance_variable_get(:@process).pid
 links.begin_turn('cuộc trò chuyện khác')
 use['excel_info']

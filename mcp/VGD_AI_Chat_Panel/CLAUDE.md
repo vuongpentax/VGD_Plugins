@@ -39,6 +39,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Phần mềm thiết kế: `ruby dev/test_design.rb` với `dev/corel_gia.rb`, `dev/adobe_gia.rb` (Linux và Windows, cần Node vì mã `.jsx` chạy thật trong `dev/adobe_gia.cjs`).
 - Office: `ruby dev/test_office.rb` với `dev/office_gia.rb` thay lớp WIN32OLE (Linux và Windows). `dev/test_office_windows.py` (chỉ GitHub Actions, `test_windows.py` gọi) chạy `noi.rb` bằng Ruby trong gói với `dev/ExcelGia.cs` qua COM thật, và so tên lệnh COM với bộ khai báo của Microsoft.
 - Hàng chờ, có gì thì báo: `python3 dev/test_hang_cho.py` (Linux và Windows). Thông báo hiện thật: `dev/test_thong_bao.py` (chỉ GitHub Actions).
+- Toàn quyền từ đầu tới cuối, không ai bấm: `dev/test_toan_quyen.py` (SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật).
 - Bot điều phối: `ruby dev/test_bang_viec.rb`, `python3 dev/test_dieu_phoi.py`, từ điện thoại `python3 dev/test_dien_thoai_dieu_phoi.py` (Linux và Windows; cần Node, Corel và Photoshop giả nạp qua `dev/thiet_ke_gia.rb`).
 - Rút gọn đoạn dài: `ruby dev/test_phieu.rb`, `python3 dev/test_rut_gon.py` (Linux và Windows); `dev/hang_gia.py` là Codex và Antigravity giả.
 - Điện thoại: `python3 dev/test_dien_thoai.py` với `dev/telegram_gia.py`; trên Linux `dev/web_linux.rb` thay WinHTTP, DPAPI. Bản đã cài trên Windows chạy qua `dev/khung_dien_thoai.rb`, vì bản thật cố ý không có cách đổi địa chỉ Telegram. `dev/test_dien_thoai_windows.rb` thử WinHTTP, DPAPI thật.

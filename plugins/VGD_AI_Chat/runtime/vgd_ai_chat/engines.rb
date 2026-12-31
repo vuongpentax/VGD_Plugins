@@ -209,7 +209,8 @@ module VGD
           tools = request.tools.map { |t| "mcp__sketchup__#{t}" } + %w[Skill]
           config = write(request, 'mcp.json', JSON.generate(mcp_config(request.server)))
           settings = write(request, 'quyen.json', JSON.generate(permissions(request.server)))
-          mode = request.mode || Gate::DEFAULT
+          # Toàn quyền là cấp riêng của khung chat; với Claude Code thì là Bypass, hook vẫn báo mọi việc về đây
+          mode = request.mode == FullAccess::MODE ? 'bypassPermissions' : request.mode || Gate::DEFAULT
           # Ở cấp Plan, Claude nộp kế hoạch bằng ExitPlanMode; khung chat nhận qua approve
           blocked = mode == 'plan' ? BLOCKED - ['ExitPlanMode'] : BLOCKED
           # Không có kỹ năng nào đang bật thì khỏi gửi công cụ mở kỹ năng

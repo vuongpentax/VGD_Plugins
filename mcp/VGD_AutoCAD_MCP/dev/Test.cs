@@ -403,6 +403,7 @@ namespace VGD.AutoCad
             Has("người dùng xen giữa thì thôi", Json.Write(go("undo_last", "{`so`:2}", (string)ticket["ve"])), "không nằm hết trong bản vẽ");
             ticket = asks(go("run_lisp", "{`code`:`(vl-file-delete \\`D:/a.txt\\`)`,`xoa`:[`D:/a.txt`]}", ""));
             Check("vé xoá file", (bool)ticket["ro"] && (bool)ticket["chi_tep"] && ((List<string>)ticket["xoa"]).Single() == "D:/a.txt" && ((string[])ticket["viec"])[0] == "xoa", Json.Write(ticket));
+            Check("vé ghi đủ tên file trong lệnh, không có đường dẫn ghép", !(bool)ticket["mo"] && ((List<string>)ticket["nhac"]).Single().Replace('\\', '/') == "D:/a.txt", Json.Write(ticket));
             acad.Line("!var DBMOD 1");
             ticket = asks(go("run_lisp", "{`code`:`(command-s \\`_.CLOSE\\`)`}", ""));
             Check("đóng bản vẽ chưa lưu", ((string[])ticket["viec"]).Contains("canh") && (bool)ticket["chua_luu"], Json.Write(ticket));

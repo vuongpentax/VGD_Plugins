@@ -1174,7 +1174,7 @@ module AiChatChatTest
     dialog(chat).callbacks['ready'].call(nil)
     pick = ->(mode) { dialog(chat).callbacks['pick_mode'].call(nil, mode) || last(chat, 'mode')['value'] }
     value = ->(mode) { pick[mode]; last(chat, 'mode')['value'] }
-    check 'mặc định là Accept edits', last(chat, 'mode')['value'] == 'acceptEdits' && last(chat, 'mode')['modes'].size == 5
+    check 'mặc định là Accept edits', last(chat, 'mode')['value'] == 'acceptEdits' && last(chat, 'mode')['modes'].size == 6
     check 'chọn cấp nào thì dùng cấp đó', value['auto'] == 'auto'
     send_text(chat, 'vẽ', [start, said('Ok'), DONE])
     check 'cấp đang chọn tới được Claude và tới được bot', C::WinProcess.commands.last.include?('--permission-mode auto ') && C::WinProcess.prompts.last.include?('Cấp độ quyền: Auto.')

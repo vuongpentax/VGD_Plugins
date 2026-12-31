@@ -129,6 +129,9 @@ module VGD
 
           guarded(done) do |reply|
             gate = (@gate ||= Gate.new(mode: Gate::DEFAULT, folder: ''))
+            why = gate.full? && waits_for_someone(link.id, args['code'].to_s, ticket)
+            next reply.call(text(why, true)) if why
+
             verdict = gate.linked(link.id, ticket)
             use = -> { use_ticket(link, window, tool, args, ticket, verdict, &reply) }
             case verdict.answer
@@ -138,6 +141,18 @@ module VGD
             end
           end
         end
+      end
+
+      # MAXScript mở hộp thoại, chờ bấm chuột: không có ai ở máy thì 3ds Max đứng tới sáng. AutoLISP loại này thì phần nối AutoCAD đã chặn sẵn
+      BOXES = /\b(?:messageBox|queryBox|yesNoCancelBox|getOpenFileName|getSaveFileName|getSavePath|getMAXOpenFileName|getMAXSaveFileName|pickPoint|pickObject|createDialog|MouseTrack|trackMouse)\b/i.freeze
+
+      # Cấp Toàn quyền: lệnh sẽ đứng chờ người dùng ở phần mềm kia. Trả lý do cho bot, false là không có
+      def waits_for_someone(app, code, ticket)
+        return FullAccess::NO_BOX if app == 'max' && code.gsub(/"(?:[^"\\]|\\.)*"/, '""') =~ BOXES
+        # Bản vẽ chưa có tên thì QSAVE mở hộp đặt tên
+        return 'Chưa làm: bản vẽ này chưa lưu lần nào nên QSAVE sẽ mở hộp thoại đặt tên, mà không có ai ở máy. Đặt FILEDIA là 0 rồi dùng SAVEAS với đường dẫn đầy đủ, xong trả FILEDIA lại như cũ.' if app == 'cad' && code =~ /QSAVE/i && !File.file?(ticket['tep'].to_s)
+
+        false
       end
 
       def use_ticket(link, window, tool, args, ticket, verdict, &done)
@@ -193,7 +208,8 @@ module VGD
 
       def craft_run(link, job, &done)
         fresh = job.writes.to_a.reject { |file| File.exist?(file) }
-        kept = (job.writes.to_a - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file)] }
+        # Cấp Toàn quyền thì gate đã cất bản cũ rồi
+        kept = @gate&.full? ? [] : (job.writes.to_a - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file)] }
         fresh.each { |file| FileUtils.mkdir_p(File.dirname(file)) }
         @on_craft&.call(link.id)
         @links.call(link, { 'name' => job.name }, job.args, {}) do |result|
@@ -243,6 +259,10 @@ module VGD
         verdict = gate.linked(link.id, ticket)
         return done.call(text(verdict.message, true)) if verdict.answer == :refuse
 
+        if gate.full?
+          web.each { |file| Stash.note(gate.full.turn, 'web', file) }
+          return run.call
+        end
         kinds = verdict.kinds.to_a
         kinds = [] if !job.edit && !job.writes
         kinds |= [Risk::SAVE] if web.any?
@@ -269,7 +289,7 @@ module VGD
       def office_run(link, job, &done)
         files = job.writes.to_a.reject { |file| file =~ %r{\Ahttps?://}i }
         fresh = files.reject { |file| File.exist?(file) }
-        kept = (files - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file, link.family::GROUP)] }
+        kept = @gate&.full? ? [] : (files - fresh).reject { |file| @gate&.made?(file) }.map { |file| [file, Craft.keep_old(file, link.family::GROUP)] }
         fresh.each { |file| FileUtils.mkdir_p(File.dirname(file)) }
         meta = job.edit ? { 'luot' => (@turn_info ? @turn_info.call['so'] : nil).to_s, 'kho' => link.family.room } : {}
         @on_craft&.call(link.id)

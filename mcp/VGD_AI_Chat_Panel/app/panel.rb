@@ -350,6 +350,7 @@ module VGD
         @unseen = !shown?
         @rooms.release(self)
         @rooms.push
+        tell_kept
       end
 
       # Đoạn đang làm thì để nó làm tiếp, mở thêm một đoạn. Đoạn của riêng một file SketchUp (khung chat các bản trước) thì để yên ở file đó

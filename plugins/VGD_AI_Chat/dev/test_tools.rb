@@ -84,7 +84,7 @@ module Sketchup
   end
 end
 
-%w[store shared guides teach rules experience skills office dxf attachments sent_files notes note_view plugin_commands risk consent links gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot layout_book tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+%w[store shared guides teach rules experience skills office dxf attachments sent_files notes note_view plugin_commands risk consent links stash full_access gate guard ruby_runner pins pin_view solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot layout_book tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 
 module AiChatToolsTest
   T = VGD::AiChat::Tools
@@ -296,7 +296,7 @@ module AiChatToolsTest
   # Quy tắc: bot chỉ đề nghị được, người dùng bấm mới lưu. Kỹ năng: hãng khác đọc qua công cụ
   def self.rules_and_skills
     rules = VGD::AiChat::Rules
-    VGD::AiChat::Gate::MODES.map(&:first).each do |mode|
+    (VGD::AiChat::Gate::MODES.map(&:first) - [VGD::AiChat::FullAccess::MODE]).each do |mode|
       @tools.gate = VGD::AiChat::Gate.new(mode: mode, folder: '', text: 'từ nay nhớ gọi anh')
       @asked = []
       @allow = false

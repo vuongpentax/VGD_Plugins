@@ -72,7 +72,7 @@ BOT ĐIỀU PHỐI: MỘT CÔNG TRÌNH, NHIỀU PHẦN MỀM
 2. Xem bảng, muốn đổi thì nhắn. Bấm Chạy thì mỗi việc có một bot riêng làm, hai bot cùng lúc. Việc nào cần số của việc trước thì tự chờ, số đo được chuyển thẳng qua, khỏi chép tay.
 3. Bấm một dòng để xem lời giao, số liệu, file đã làm ra; bấm Xem đoạn chat để nói thẳng với bot của việc đó.
 4. Dòng màu đỏ là đang hỏi hoặc bị hỏng: bấm nút trên dòng đó. Việc hỏng thì chỉ các việc chờ nó đứng lại, sửa xong bấm Làm lại.
-5. Bấm Chạy chỉ là duyệt cách chia việc. Xoá, đổi tên, lưu đè file thì từng bot vẫn hỏi riêng, đúng cấp độ quyền đang chọn.
+5. Bấm Chạy chỉ là duyệt cách chia việc. Xoá, đổi tên, lưu đè file thì từng bot vẫn hỏi riêng, đúng cấp độ quyền đang chọn. Đang bật Toàn quyền thì bảng tự chạy và không bot nào hỏi.
 6. Mở sẵn đúng file trước khi bấm Chạy. Phần mềm chưa mở thì khung chat mở giúp và chờ; mở nhiều file cùng một phần mềm thì nhắn rõ tên file.
 7. Tự sửa file nguồn sau khi đã đo: bot đo lại rồi mới làm việc sau. Việc đã xong theo số cũ thì bảng ghi rõ.
 8. Mỗi việc là một lượt chat riêng nên tốn hạn mức hơn nhắn một bot. Việc nhỏ trong một phần mềm thì tắt nút Điều phối, nhắn như thường.
@@ -198,6 +198,8 @@ SketchUp không còn khung chat riêng, ba việc trên đã dời hết về bo
 QUYỀN
 
 Năm cấp độ như trước; xoá, ghi đè, lưu thì hỏi, trừ khi anh/chị đã nói rõ trong tin nhắn.
+
+Cấp thứ sáu, Toàn quyền: không hỏi câu nào, làm tới xong, dùng khi không ngồi ở máy. Lần đầu phải xác nhận, đang bật thì khung có viền đỏ và nút Tắt Toàn quyền. File có sẵn được cất bản cũ trước khi đè, xoá, đổi tên; lấy lại ở ngăn trái, Bản cũ. Không tự xoá bản nào, mục đó ghi đang chiếm bao nhiêu.
 
 QUAY LẠI BẢN CŨ
 

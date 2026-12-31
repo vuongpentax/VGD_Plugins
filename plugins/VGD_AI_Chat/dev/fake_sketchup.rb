@@ -114,7 +114,7 @@ module UI
   end
 end
 
-%w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files places notes note_view tools skills engines windows relay links outside_server mcpb outside peer desk turn setup tab win_window bubble dock chat].each do |name|
+%w[version store shared guides win_process mcp_server teach rules experience plugin_commands risk consent stash full_access gate guard ruby_runner pins pin_view pin_panel own_undo turn_undo changes backup query models meter limits solids shape builder editor tag_kinds survey takeoff checkup view_state scenes shot voice office dxf layout_book attachments sent_files places notes note_view tools skills engines windows relay links outside_server mcpb outside peer desk turn setup tab win_window bubble dock chat].each do |name|
   require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb")
 end
 

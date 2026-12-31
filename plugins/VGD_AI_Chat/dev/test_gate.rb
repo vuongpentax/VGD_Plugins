@@ -86,7 +86,7 @@ module UI
   end
 end
 
-%w[store shared guides teach rules experience plugin_commands risk consent links gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup view_state scenes shot tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
+%w[store shared guides teach rules experience plugin_commands risk consent links stash full_access gate guard ruby_runner pins pin_view solids tag_kinds survey takeoff checkup view_state scenes shot tools tab].each { |name| require File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', "#{name}.rb") }
 
 module AiChatGateTest
   C = VGD::AiChat
@@ -211,9 +211,10 @@ module AiChatGateTest
   DRAW = 'm = Sketchup.active_model; m.start_operation("Vẽ", true); m.commit_operation; 5'
 
   def self.levels
-    check 'tên và thứ tự các cấp như app Claude', C::Gate::MODES.map { |m| m[1] } == ['Manual', 'Accept edits', 'Plan', 'Auto', 'Bypass permissions']
+    check 'tên và thứ tự các cấp như app Claude', C::Gate::MODES.map { |m| m[1] } == ['Manual', 'Accept edits', 'Plan', 'Auto', 'Bypass permissions', 'Toàn quyền']
     asked = ->(code, mode) { bot(code, mode: mode)[2].flatten }
-    all = C::Gate::MODES.map(&:first)
+    # Cấp Toàn quyền có bài test riêng: dev/test_toan_quyen.rb
+    all = C::Gate::MODES.map(&:first) - [C::FullAccess::MODE]
     check 'xem model thì cấp nào cũng không hỏi', all.all? { |m| asked[READ, m] == [] && bot(READ, mode: m)[0].end_with?('nhà.skp') }
     check 'Manual hỏi trước khi sửa model', asked[DRAW, 'default'] == [R::DRAW]
     check 'Accept edits, Auto, Bypass tự sửa model', %w[acceptEdits auto bypassPermissions].all? { |m| asked[DRAW, m] == [] && bot(DRAW, mode: m)[0] == '5' }
@@ -371,7 +372,7 @@ module AiChatGateTest
     levels = C::Gate::MODES.map(&:first)
     said = "ghi đè #{own}"
     touched = levels.product([['Write', write[own]], ['Edit', { 'file_path' => own, 'new_string' => 'x' }]])
-                    .reject { |mode, (tool, input)| try[mode, tool, input, said, true] == ['ask', [], 'deny'] }
+                    .reject { |mode, (tool, input)| try[mode, tool, input, said, true] == [mode == C::FullAccess::MODE ? 'deny' : 'ask', [], 'deny'] }
     check 'quy tắc và cài đặt của khung chat: bot không ghi được ở cấp nào, kể cả khi file chưa có', touched.empty?, touched
     settings = "#{C::Store.root}/settings.json"
     read = [['Read', { 'file_path' => settings }], ['Read', { 'file_path' => settings.upcase.sub(C::Store.root.upcase, C::Store.root) }], ['Bash', sh["cat '#{settings}'"]], ['PowerShell', sh["Get-Content #{settings.tr('/', '\\')}"]]]
@@ -553,7 +554,7 @@ module AiChatGateTest
   end
 
   def self.megasu_commands
-    levels = C::Gate::MODES.map(&:first) - ['plan']
+    levels = C::Gate::MODES.map(&:first) - ['plan', C::FullAccess::MODE]
     run = ->(name) { "Megasu::Commands.run(:#{name})" }
     risky = %w[sk_save sk_revert sk_share_link export_tags dark_mode lenh_moi repeat]
     loose = levels.product(risky).reject { |mode, name| plugin(run[name], mode: mode)[1..2] == [true, [[R::PLUGIN]]] && Megasu.done.empty? }
@@ -599,7 +600,7 @@ module AiChatGateTest
   end
 
   def self.plugin_files
-    levels = C::Gate::MODES.map(&:first) - ['plan']
+    levels = C::Gate::MODES.map(&:first) - ['plan', C::FullAccess::MODE]
     a = "'#{HOME}/a.txt'"
     codes = { 'ghi đè' => "KSU.over(#{a})", 'xoá' => "KSU.drop(#{a})", 'lưu model' => 'KSU.keep', 'xoá mã của plugin khác' => "KSU.remove('#{PLUGINS}/khac/main.rb')" }
     loose = levels.product(codes.to_a).reject { |mode, (_, code)| r = plugin(code, mode: mode, allow: mode == 'default'); r[1] && file('a.txt') == 'cũ' && Sketchup.active_model.saved.empty? && file("#{PLUGINS}/khac/main.rb") }

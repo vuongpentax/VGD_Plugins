@@ -105,8 +105,18 @@ Nút ở góc dưới bên trái, tên và thứ tự như app Claude. Bấm Ctr
 3. **Plan:** chỉ xem rồi viết kế hoạch. Xem xong bấm nút để làm, hoặc nhắn thêm để sửa kế hoạch. Mở chat mới thì hết Plan.
 4. **Auto:** tự làm, việc rủi ro mới hỏi.
 5. **Bypass permissions:** gần như không hỏi. Lần đầu phải xác nhận. Chỉ dùng với bản nháp.
+6. **Toàn quyền:** không hỏi câu nào, làm tới xong, kể cả khi anh/chị không ngồi ở máy. Lần đầu phải xác nhận. Đang bật thì khung có viền đỏ và nút **Tắt Toàn quyền**.
 
-Luật cứng, cấp nào cũng giữ, model nào cũng vậy:
+Khi bật Toàn quyền:
+
+1. File có sẵn được cất bản cũ trước khi đè, xoá, đổi tên. Lấy lại: mở ngăn trái, **Bản cũ**, bấm **Lấy lại**.
+2. Bản cũ không tự xoá. Mục đó ghi đang chiếm bao nhiêu, muốn dọn thì bấm **Mở thư mục** rồi xoá tay.
+3. Việc nào không làm được (ổ đĩa sắp đầy, file bị khoá, chỗ của Windows) thì bot bỏ qua, làm tiếp, cuối cùng kể lại.
+4. Bật Điều phối thì bảng việc tự chạy, khỏi bấm Chạy.
+5. Máy ngủ thì bot cũng dừng: vào Settings, System, Power của Windows, cho máy không tự ngủ khi giao việc qua đêm.
+6. Bot vẫn có thể làm sai ý. Chương trình khác mà bot chạy tự xoá file thì khung chat không thấy được.
+
+Luật cứng, trừ Toàn quyền thì cấp nào cũng giữ, model nào cũng vậy:
 
 1. Xoá, đổi tên, ghi đè file, lưu model: bot tự ý làm thì khung chat hỏi, có tên file.
 2. Anh/chị nhắn rõ tên file thì bot làm đúng file đó, không hỏi lại. Ví dụ: "xoá thu.txt", "lưu đè lên tủ bếp.skp". Muốn lưu model đang mở thì nhắn "lưu lại".

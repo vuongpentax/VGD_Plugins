@@ -2,16 +2,18 @@
 
 module VGD
   module AiChat
-    # Cổng quyền chung cho cả ba hãng: năm cấp độ như app Claude, và luật cứng khi lưu, xoá có hiệu lực ở mọi cấp.
+    # Cổng quyền chung cho cả ba hãng: năm cấp độ như app Claude, và luật cứng khi lưu, xoá có hiệu lực ở cả năm cấp.
+    # Cấp thứ sáu, Toàn quyền, do người dùng yêu cầu: không hỏi câu nào, thay bằng cất bản cũ (full_access.rb).
     # Mỗi tin nhắn của người dùng có một Gate mới. Gate chỉ trả lời "chạy", "hỏi" hay "từ chối"; việc hỏi do khung chat làm.
     class Gate
-      # Thứ tự và tên theo ô chọn quyền của app Claude
+      # Năm cấp đầu: thứ tự và tên theo ô chọn quyền của app Claude
       MODES = [
         ['default', 'Manual', 'Hỏi trước mỗi lần sửa model, ghi file, chạy lệnh.'],
         ['acceptEdits', 'Accept edits', 'Tự sửa model và file trong thư mục dự án, việc khác thì hỏi.'],
         ['plan', 'Plan', 'Chỉ xem và lập kế hoạch, chưa sửa gì.'],
         ['auto', 'Auto', 'Tự làm, việc rủi ro mới hỏi.'],
-        ['bypassPermissions', 'Bypass permissions', 'Gần như không hỏi. Chỉ dùng với bản nháp.']
+        ['bypassPermissions', 'Bypass permissions', 'Gần như không hỏi. Chỉ dùng với bản nháp.'],
+        [FullAccess::MODE, 'Toàn quyền', 'Không hỏi gì, kể cả đè và xoá file. Bản cũ được cất lại trước.']
       ].freeze
       DEFAULT = 'acceptEdits'
 
@@ -36,9 +38,11 @@ module VGD
       # text: chính tin nhắn người dùng vừa gõ. on_consent: gọi khi làm một việc cứng nhờ tin nhắn đó, để ghi vào khung chat
       # model: model của lượt này; không đưa thì là model đang mở
       # every_time: ghi hay xoá file nào cũng hỏi, kể cả file bot vừa tạo. Cấp Manual luôn như vậy
+      # turn: số của lượt, ghi kèm các bản cũ cất ở cấp Toàn quyền. Có every_time thì không bao giờ được cấp đó
       # save_open: người dùng có đang bật ô "Được lưu file đang mở" không, hỏi lại mỗi lệnh. Chỉ khung chat đổi được ô đó
-      def initialize(mode:, folder:, text: '', model: nil, every_time: false, save_open: nil, &on_consent)
-        @mode = MODES.any? { |id, _| id == mode } ? mode : DEFAULT
+      def initialize(mode:, folder:, text: '', model: nil, every_time: false, save_open: nil, turn: nil, &on_consent)
+        @mode = MODES.any? { |id, _| id == mode } && !(every_time && mode == FullAccess::MODE) ? mode : DEFAULT
+        @full = FullAccess.new(self, turn) if @mode == FullAccess::MODE
         @every_time = every_time || @mode == 'default'
         @folder = folder.to_s
         @consent = Consent.new(text)
@@ -48,6 +52,13 @@ module VGD
         @saving = false
         @made = {}
         @held = {}
+      end
+
+      # Cấp Toàn quyền, nil ở các cấp khác
+      attr_reader :full
+
+      def full?
+        !@full.nil?
       end
 
       def plan?
@@ -61,6 +72,7 @@ module VGD
       # deletes, writes: đường dẫn bot khai sẽ xoá hoặc ghi đè
       def ruby(code, deletes, writes)
         return Verdict.new(answer: :refuse, message: OWN_DATA) if code =~ /AiChat|ClaudeChat/i
+        return @full.ruby(code, deletes, writes) if full?
 
         kinds = Risk.kinds(code)
         held = @held[code]
@@ -109,6 +121,7 @@ module VGD
       # Công cụ có sẵn ghi ra các file này, luôn là file mới (LayOut, PDF)
       def create(files)
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
+        return Verdict.new(answer: :run) if full? && files.none? { |f| File.exist?(f) }
 
         over = files.reject { |f| free_to_write?(f) }
         over.empty? ? Verdict.new(answer: :run) : Verdict.new(answer: :ask, kinds: write_kinds(over, []).compact, files: over)
@@ -133,6 +146,8 @@ module VGD
         @model = Opened.new(ticket['tep'].to_s, ticket['chua_luu'] == true)
         ids = ticket['viec'].to_a.map(&:to_s)
         kinds = ids.map { |id| Risk::TICKET[id] }.compact
+        return @full.linked(ticket, kinds) if full?
+
         deletes, writes = ticket.values_at('xoa', 'ghi_de').map { |list| list.to_a.map(&:to_s) }
         clear = ticket['ro'] == true
         saves = clear && @save_open&.call == true && File.file?(model_path) && (kinds & FILE_KINDS) == [Risk::SAVE] && writes.any? { |f| same?(f, model_path) }
@@ -198,6 +213,10 @@ module VGD
 
       # Claude Code đã dừng lại để hỏi: cho luôn khi chính tin nhắn người dùng yêu cầu, còn lại hỏi
       def native(tool, input)
+        if full?
+          why = @full.native(tool, input)
+          return Verdict.new(answer: why ? :refuse : :run, message: why)
+        end
         file = native_file(input)
         return Verdict.new(answer: :refuse, message: OWN_FILES) if settings_file?(tool, input)
         return Verdict.new(answer: :refuse, message: OWN_FILES) if EDITORS.include?(tool) && own_data?(tool, input)
@@ -324,6 +343,17 @@ module VGD
         File.expand_path(utf8(file).tr('\\', '/'), @folder.empty? ? nil : @folder)
       end
 
+      def touches_files?(command)
+        return true if command =~ SHELL_TOUCH
+
+        command.scan(REDIRECT).flatten.any? do |target|
+          target = target.delete(%q("'))
+          next if target =~ NOWHERE
+
+          target =~ /[$%*?`(]/ || File.exist?(full_path(target)) && !made?(full_path(target))
+        end
+      end
+
       private
 
       # Như level_kinds, cho mã việc trong vé. Loại nào không biết thì coi như lệnh chưa rõ
@@ -375,17 +405,6 @@ module VGD
         return false unless File.exist?(file)
 
         tool == 'Write' || DESIGN_FILES.include?(File.extname(file).downcase)
-      end
-
-      def touches_files?(command)
-        return true if command =~ SHELL_TOUCH
-
-        command.scan(REDIRECT).flatten.any? do |target|
-          target = target.delete(%q("'))
-          next if target =~ NOWHERE
-
-          target =~ /[$%*?`(]/ || File.exist?(full_path(target)) && !made?(full_path(target))
-        end
       end
 
       # Lệnh chỉ xoá vài file viết thẳng tên: trả về các đường dẫn; phức tạp hơn thì nil

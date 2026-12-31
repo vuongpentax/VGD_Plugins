@@ -272,6 +272,9 @@ module VGD
         @dialog.add_action_callback('cancel_setup') { |_| @setup.cancel }
         @dialog.add_action_callback('undo_turn') { |_| sync || undo_turn }
         @dialog.add_action_callback('open_backups') { |_| sync || open_backups }
+        @dialog.add_action_callback('kept') { |_| push_kept }
+        @dialog.add_action_callback('kept_back') { |_, id| take_back(id.to_s) }
+        @dialog.add_action_callback('kept_folder') { |_| UI.openURL("file:///#{Stash.room}") if Dir.exist?(Stash.room) }
         @dialog.add_action_callback('read_limits') { |_| @limits.read(@engine) }
         @dialog.add_action_callback('read_models') { |_| @models.read(@engine) if @setup.state == 'ready' }
         @dialog.add_action_callback('open_limits') { |_| UI.openURL(@engine.limits_page) }
@@ -604,12 +607,13 @@ module VGD
         saved = (settings['modes'] || {})[work_folder.downcase]
         return Gate::DEFAULT unless Gate::MODES.any? { |id, _| id == saved } && saved != 'plan'
 
-        saved == 'bypassPermissions' && settings['allow_bypass'] != true ? Gate::DEFAULT : saved
+        saved == 'bypassPermissions' && settings['allow_bypass'] != true || saved == FullAccess::MODE && settings['allow_full'] != true ? Gate::DEFAULT : saved
       end
 
       def pick_mode(wanted)
         return push_mode if working_here? || Gate::MODES.none? { |id, _| id == wanted }
         return push_mode if wanted == 'bypassPermissions' && !bypass_allowed?
+        return push_mode if wanted == FullAccess::MODE && !full_allowed?
 
         @tab.plan = wanted == 'plan'
         @tab.planned = false
@@ -632,6 +636,19 @@ module VGD
         return false unless UI.messagebox(warning, MB_OKCANCEL) == IDOK
 
         Store.save_setting('allow_bypass', true)
+        true
+      end
+
+      FULL_WARNING = "Bot sẽ làm tới xong mà không hỏi câu nào: sửa, lưu đè, xoá file, chạy chương trình trên máy, ở mọi phần mềm đã nối, kể cả lúc không có ai ở máy.\n\n" \
+                     "File có sẵn thì được cất bản cũ trước khi đè hay xoá, lấy lại ở mục Bản cũ. Nhưng bot vẫn có thể làm sai ý, và chương trình bot tự chạy thì khung chat không soi được.\n\n" \
+                     'Bot không được đụng chỗ của Windows, chương trình đã cài và cài đặt của khung chat. Claude bên ngoài kết nối vào không được cấp này.'.freeze
+
+      # Như Bypass: một lần xác nhận. Bật từ điện thoại thì lời cảnh báo nằm ở đó (phone.rb)
+      def full_allowed?
+        return true if Store.settings['allow_full'] == true
+        return false unless UI.messagebox("Bật Toàn quyền?\n\n#{FULL_WARNING}", MB_OKCANCEL) == IDOK
+
+        Store.save_setting('allow_full', true)
         true
       end
 
@@ -709,7 +726,7 @@ module VGD
         @meter = Meter.new
         # Giọng nói có thể nghe sai tên file, nên tin có chữ nói không bao giờ được tính là lời cho phép xoá, lưu đè
         # Ô "Được lưu file đang mở" cũng không áp cho tin có chữ nói
-        @gate = Gate.new(mode: turn_mode, folder: work_folder, model: @work.model, text: spoken ? '' : text, save_open: -> { !spoken && Store.settings['save_open'] == true }) do |action, file|
+        @gate = Gate.new(mode: turn_mode, folder: work_folder, model: @work.model, text: spoken ? '' : text, turn: @number, save_open: -> { !spoken && Store.settings['save_open'] == true }) do |action, file|
           log_work('note', self.class.consent_line(action, file))
         end
         RubyRunner.reset
@@ -730,6 +747,16 @@ module VGD
       def over
         @work.working = false
         Shared.release
+        tell_kept
+      end
+
+      # Cấp Toàn quyền: kể đã đè, xoá, bỏ qua những gì trong lượt vừa rồi
+      def tell_kept
+        return if !@gate&.full? || @told_turn == @gate.full.turn
+
+        @told_turn = @gate.full.turn
+        said = Stash.told(@told_turn)
+        log_work('note', said) if said
       end
 
       # Ba chỗ bot điều phối của bong bóng làm khác (jobs_room.rb): cấp độ của lượt, cấp độ báo cho hãng, lượt này có ra kế hoạch chờ bấm làm không
@@ -873,8 +900,11 @@ module VGD
 
       def mode_line
         _, name, about = Gate::MODES.find { |id, _| id == mode }
-        "#{name}. #{about}"
+        "#{name}. #{about}#{" #{FULL_NOTE}" if mode == FullAccess::MODE}"
       end
+
+      FULL_NOTE = 'Có thể không có ai ở máy: làm tới xong, đừng dừng lại hỏi hay xin phép. Chỗ chưa rõ thì tự chọn cách hợp lý nhất. Việc nào không làm được thì bỏ qua, làm tiếp việc khác. ' \
+                  'Câu trả lời cuối ghi rõ đã tự chọn gì, bỏ qua gì. Vẫn chỉ làm việc được nhờ, không đè hay xoá thêm file khác'.freeze
 
       # Công cụ của hãng không còn giữ cuộc trò chuyện cũ: mở cuộc mới, kèm vài tin gần nhất, rồi gửi lại
       def retry_without_session
@@ -1298,6 +1328,18 @@ module VGD
         UI.openURL("file:///#{folder}") if Dir.exist?(folder)
       end
 
+      # Mục Bản cũ (stash.rb)
+      def push_kept(said = nil, bad = false)
+        list = Stash.list.map { |row| row.slice('id', 'luc', 'viec', 'goc', 'vi').merge('co' => (Stash.human(row['co']) if row['ban']), 'ban' => !row['ban'].nil?) }
+        push('type' => 'kept', 'list' => list, 'total' => Stash.human(Stash.total), 'said' => said, 'bad' => bad)
+      end
+
+      def take_back(id)
+        push_kept(Stash.give_back(id))
+      rescue StandardError => e
+        push_kept(e.message, true)
+      end
+
       # Link bot viết chỉ mở bằng trình duyệt, và chỉ nhận địa chỉ web
       def open_link(address)
         UI.openURL(address) if address =~ %r{\Ahttps?://[^\s"<>\\^`{|}]+\z}
@@ -1525,6 +1567,11 @@ module VGD
       # place: làm ở phần mềm, cửa sổ nào, chỉ bong bóng chung dùng. Phép cho hết lượt chỉ tính trong đúng cửa sổ đó
       def ask(kinds, files, detail, place = nil, &done)
         return done.call(true, true) if (tagged(kinds, place) - @allowed).empty?
+        # Chốt cuối của cấp Toàn quyền: có chỗ nào còn hỏi thì trả lời không, chứ không để bot đứng chờ tới sáng
+        if @gate&.full?
+          Stash.note(@gate.full.turn, 'bo_qua', files.to_a.first.to_s, "cần người bấm cho phép #{kinds.join(', ')}")
+          return done.call(false)
+        end
 
         @question_id += 1
         @questions[@question_id] = { kinds: kinds, files: files, detail: detail, place: place, done: done }

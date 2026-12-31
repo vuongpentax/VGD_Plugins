@@ -133,6 +133,11 @@ def paths(code):
     return _written(code)[:8]
 
 
+def named(code):
+    """Mọi tên file viết thẳng trong code, không bỏ bớt."""
+    return _written(code)
+
+
 def _written(code):
     return list(dict.fromkeys(s for s in split_code(code)[1] if len(s) < 260 and re.search(r'[^\s.]\.[A-Za-z0-9]{2,6}$', s)))
 
@@ -147,9 +152,14 @@ SURE = re.compile(r'''\b(?: (?:deleteFile|createFile|makeDir|exportFile|saveMaxF
                        | saveMaxFile\s*\(\s*maxFilePath\s*\+\s*maxFileName\s*\) )''' % (_TEXT, _TEXT, _TEXT), re.I | re.X)
 
 
+def vague(code):
+    """Có việc với file mà đường dẫn ghép hoặc nằm trong biến, nên không biết là file nào."""
+    return bool(set(kinds(SURE.sub(' ', split_code(code)[0]))) & set(FILES))
+
+
 def clear(code, declared, opened):
     """Trong code chỉ có đúng những đường dẫn đã khai, nên biết chắc lệnh đụng tới file nào. opened: file đang mở, lưu nó thì không cần viết đường dẫn."""
-    if set(kinds(SURE.sub(' ', split_code(code)[0]))) & set(FILES):
+    if vague(code):
         return False
     written, wanted = {_plain(p) for p in _written(code)}, {_plain(p) for p in declared}
     if not written and opened and set(kinds(code)) & set(FILES) == {SAVE}:
