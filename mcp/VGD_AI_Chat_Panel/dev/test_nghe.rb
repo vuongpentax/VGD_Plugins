@@ -224,7 +224,7 @@ class TestReal < Minitest::Test
     speak::PACK.fetch { |error| why = error }
     UI.spin(120) { why != :chua }
     assert_nil why
-    speak.say(Spoken.parts('Đã dựng xong **tủ bếp**, dài 2400 mm.').first) do |sound|
+    speak.say(VGD::AiChat::Spoken.parts('Đã dựng xong **tủ bếp**, dài 2400 mm.').first) do |sound|
       samples = sound.byteslice(44..-1).unpack('s<*')
       listen.hear(samples.each_slice(3).map(&:first).pack('s<*')) { |text, error| said = [text, error] }
     end

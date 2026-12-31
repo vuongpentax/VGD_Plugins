@@ -96,6 +96,9 @@ const wav = seconds => {
   const voices = [['Ngọc Trân', 'Giọng nữ miền Trung'], ['Quang Sơn', 'Giọng nam miền Trung']];
   const set = more => receive({ type: 'read_set', able: true, on: false, stage: 'chua', mb: 97, voices, voice: 'Ngọc Trân', error: null, ...more });
   await set();
+  // Bong bóng thật có thêm ba nút này: hàng dưới ô nhắn không được xuống dòng
+  const row = await page.evaluate(() => { const ids = ['note', 'boss', 'snip'].filter(id => document.getElementById(id).hidden); ids.forEach(id => { document.getElementById(id).hidden = false; }); const high = Math.max(...['note', 'boss'].map(id => document.getElementById(id).offsetHeight)); ids.forEach(id => { document.getElementById(id).hidden = true; }); return high; });
+  check('hàng nút dưới ô nhắn vẫn một dòng', row < 36, row);
   check('có nút loa, đang tắt', await page.isVisible('#read') && (await page.getAttribute('#read', 'aria-pressed')) === 'false');
   await page.click('#read');
   check('lần đầu nói rõ phải tải bao nhiêu, chưa tải', /97 MB/.test(await text('#read-bar')) && (await calls('read_on')).length === 0);
