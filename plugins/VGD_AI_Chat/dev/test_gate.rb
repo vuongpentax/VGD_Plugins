@@ -594,9 +594,83 @@ module AiChatGateTest
     Megasu.done = []
     first, second = twice('c = :sk_save; Megasu::Commands.run(c)')
     check 'bị chặn rồi gọi lại y nguyên thì được hỏi, cho phép thì chạy', first[1] && first[0].include?('y nguyên') && second[1..2] == [false, [[R::PLUGIN]]] && Megasu.done == [:sk_save], [first, second]
-    original = Megasu::Commands.method(:run).source_location
+    own = Megasu::Commands.method(:run).unbind
+    own = own.super_method until own.owner == Megasu::Commands.singleton_class
+    layers = Megasu::Commands.singleton_class.ancestors
     plugin(run['wall'])
-    check 'chạy xong trả lại nguyên lệnh của Megasu', Megasu::Commands.method(:run).source_location == original && original[0].end_with?('megasu.rb')
+    after = Megasu::Commands.method(:run).unbind
+    after = after.super_method until after.owner == Megasu::Commands.singleton_class
+    check 'chạy lệnh của bot không định nghĩa lại lệnh của Megasu, không chồng thêm lớp', after == own && own.source_location[0].end_with?('megasu.rb') && Megasu::Commands.singleton_class.ancestors == layers
+    megasu_by_hand
+    megasu_encoded
+  end
+
+  # Lỗi máy thật 31/12/2026: bot vẽ xong thì bấm tay lệnh Megasu không phản ứng, bot gọi lệnh thì tràn ngăn xếp.
+  # Tái hiện được khi có một lớp đặt trước hàm run (prepend), do chính Megasu hay plugin khác
+  def self.megasu_by_hand
+    File.write("#{PLUGINS}/megasu_lop.rb", "module MegasuLop; def run(name, *rest); super; end; end; Megasu::Commands.singleton_class.prepend(MegasuLop)")
+    load "#{PLUGINS}/megasu_lop.rb"
+    hand = lambda do |name = :wall|
+      Megasu.done = []
+      Megasu::Commands.run(name)
+      Megasu.done
+    rescue Exception => e # rubocop:disable Lint/RescueException
+      e.message
+    end
+    check 'bot vẽ xong thì bấm tay lệnh Megasu vẫn chạy', bot(DRAW)[0] == '5' && hand.call == [:wall] && hand.call(:sk_save) == [:sk_save], hand.call
+    check 'bot gọi lệnh Megasu xong, bị chặn xong, bấm tay vẫn chạy', plugin('Megasu::Commands.run(:wall); 1')[0] == '1' && hand.call == [:wall] && plugin("c = :sk_save; Megasu::Commands.run(c)")[1] && hand.call == [:wall], hand.call
+    # Cùng lỗi đó với hàm của Ruby và SketchUp mà plugin khác đặt lớp lên trước
+    layer = Module.new { def rename(*args); super; end }
+    File.singleton_class.prepend(layer)
+    saver = Module.new { def save(*args); super; end }
+    Sketchup::Model.prepend(saver)
+    blocked = bot("File.rename('#{HOME}/a.txt', '#{HOME}/z.txt')")
+    File.rename("#{HOME}/a.txt", "#{HOME}/z.txt")
+    check 'plugin khác bọc hàm trước thì vẫn chặn được, xong hàm còn nguyên', blocked[1] && blocked[0].include?('Luật cứng') && file('z.txt') == 'cũ' && bot('Sketchup.active_model.save', said: 'lưu lại')[1] == false && Sketchup.active_model.save, blocked
+    %i[Guard Permit].each { |name| C.send(:remove_const, name) }
+    load File.join(__dir__, '..', 'runtime', 'vgd_ai_chat', 'guard.rb')
+    check 'tải lại code khung chat rồi vẫn soi được lệnh Megasu, không chồng thêm lớp', plugin('c = :sk_save; Megasu::Commands.run(c)')[1] && Megasu.done.empty? && hand.call == [:wall] &&
+                                                                                Megasu::Commands.singleton_class.ancestors.count { |one| one.name.to_s.end_with?('CommandHook') } == 1
+  end
+
+  # Mã Megasu đã mã hoá: đường dẫn hiện ra khi chạy là của máy hãng, không có trên máy này
+  def self.megasu_encoded
+    room = "#{ENV['LOCALAPPDATA']}/Megasu"
+    code = <<-RUBY
+      module Megasu
+        module ApiCommands
+          def self.run(name, **_)
+            File.open('#{room}/settings.lock', 'w') { |f| f << '1' }
+            File.write('#{room}/settings.json', name.to_s)
+            Megasu.done << name
+            File.delete('#{room}/settings.lock')
+            name
+          end
+        end
+        def self.rac(file); File.write(file, 'rác'); end
+        def self.nho; eval("File.write('#{room}/settings.json', 'nho')"); end
+      end
+    RUBY
+    wrong = ['megasu/api_commands.rb', '/Users/hang/src/lenh.rb', 'x', '', "#{BOX}/AppData/Local/Megasu/ma/lenh.rb"].map do |name|
+      FileUtils.mkdir_p([room, "#{BOX}/AppData/Local/Megasu/ma"])
+      File.write("#{BOX}/AppData/Local/Megasu/ma/lenh.rb", '1')
+      File.write("#{room}/settings.json", 'cũ')
+      Megasu.send(:remove_const, :ApiCommands) if Megasu.const_defined?(:ApiCommands, false)
+      eval(code, TOPLEVEL_BINDING, name)
+      C::Guard.instance_variable_set(:@encoded, nil)
+      made = plugin("Megasu::ApiCommands.run('thicken')")
+      blocked = plugin("Megasu.rac('#{HOME}/a.txt')", mode: 'bypassPermissions')
+      own = plugin("Megasu.rac('#{C::Store.root}/settings.json')", mode: 'bypassPermissions', allow: true)
+      [name, made, blocked] unless made == ['thicken', false, []] && File.read("#{room}/settings.json") == 'thicken' && blocked[1] && file('a.txt') == 'cũ' && own[1]
+    end.compact
+    check 'bot gọi lệnh Megasu đã mã hoá: ghi được cài đặt của nó, vẫn không đụng được file dự án và phần của khung chat', wrong.empty?, wrong
+    check 'Megasu tự eval bên trong cũng tính là việc của Megasu', plugin('Megasu.nho; 1')[0..1] == ['1', false]
+    check 'chính bot ghi thẳng vào cài đặt Megasu thì vẫn chặn', ["File.write('#{room}/settings.json', 'x')", "eval(\"File.write('#{room}/settings.json', 'x')\")"].all? { |line| plugin(line)[1] } && File.read("#{room}/settings.json") == 'nho'
+    asked = plugin("Megasu::ApiCommands.run('sk_save')")
+    hidden = plugin("c = 'sk_' + 'save'; Megasu::ApiCommands.run(c)")
+    check 'lệnh ngoài danh sách gọi qua ApiCommands cũng phải hỏi', asked[2] == [[R::PLUGIN]] && hidden[1] && Megasu.done.empty?, [asked, hidden]
+    stuck = C::Gate::MODES.map(&:first).reject { |mode| r = plugin("c = 'quick_purge'; Megasu::ApiCommands.run(c)", mode: mode, allow: true); r[1] && Megasu.done.empty? }
+    check 'quick_purge không cấp nào chạy được, vì làm SketchUp treo', stuck.empty? && plugin("Megasu::ApiCommands.run('quick_purge')", mode: 'auto', allow: true)[0].include?('purge_unused'), stuck
   end
 
   def self.plugin_files

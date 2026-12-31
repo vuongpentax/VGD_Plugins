@@ -6,7 +6,7 @@ module VGD
     # Lệnh trong SAFE chỉ vẽ, chọn, đổi góc nhìn hay mở bảng, hoàn tác được. Lệnh khác (lưu, trả về bản cũ, nhập, xuất, chia sẻ,
     # đổi cài đặt, lệnh mới chưa biết) thì phải hỏi người dùng ở mọi cấp. Thêm lệnh vào đây chỉ khi chắc nó không đụng tới file hay cài đặt.
     module PluginCommands
-      PLACE = 'Megasu::Commands'
+      PLACES = %w[Megasu::Commands Megasu::ApiCommands].freeze
       SAFE = %w[
         sk_model_info analytics statistics
         sk_cut cut_with_base_point sk_copy copy_with_base_point paste sk_paste_in_place paste_as_group paste_as_component isolate ghost_objects invert_visibility sk_hide
@@ -61,13 +61,18 @@ module VGD
         arc_center_point face_center_point quick_measure measure_length live_measure sk_protractor angle_3_point area_by_points automatic_dimension overall_dimension
         measure_clearance continuous_dimension baseline_dimension angular_dimension orient_dimensions distribute_dimensions sk_text_3d stroke_text sk_leader_text
         match_text readable_text delete_guide sk_delete_all_guides delete_dimension delete_all_dimensions delete_text delete_all_text
+        trim_boundary along_longest_edges camera_mapping cross_point face_cross_line delete_annotations delete_guides delete_dimensions
       ].freeze
+
+      # Lệnh mở bảng đứng chờ người bấm: bot gọi thì SketchUp treo, các lệnh sau cũng không chạy
+      HANGS = %w[quick_purge].freeze
+      STUCK = 'Không chạy quick_purge từ khung chat: lệnh này làm SketchUp đứng chờ. Dọn bằng run_ruby (purge_unused của definitions, materials, layers), hoặc nhờ người dùng bấm tay.'.freeze
 
       # Lệnh thay model đang mở bằng model khác hoặc bằng bản đã lưu
       LEAVES = %w[sk_new sk_new_from_template new_from_current sk_open sk_recent_file sk_open_online sk_revert].freeze
 
       # Mã lệnh viết thẳng thì biết trước khi chạy. Mã tính ra lúc chạy thì guard.rb soi đúng lúc lệnh được gọi
-      RUN = /\bCommands\s*(?:&?\.|::)\s*run\b\s*\(?\s*(?:(?::["']?|["'])((?>\w+))(?!["']?\s*[+%*.\[]))?/.freeze
+      RUN = /\b(?:Api)?Commands\s*(?:&?\.|::)\s*run\b\s*\(?\s*(?:(?::["']?|["'])((?>\w+))(?!["']?\s*[+%*.\[]))?/.freeze
       # Chạy thẳng khối lệnh lấy từ bảng lệnh, không qua run
       FROM_TABLE = /\bENTRIES\b.*(?:\.\s*(?:call|yield)\b|\.\s*\(|\]\s*\[\s*\]|[(,]\s*&\s*[^:\s])/m.freeze
 
@@ -79,16 +84,21 @@ module VGD
       def self.asks?(code)
         return true if code =~ FROM_TABLE
 
-        code.scan(RUN).flatten.any? { |name| name ? !safe?(name) : place&.frozen? }
+        code.scan(RUN).flatten.any? { |name| name ? !safe?(name) : places.any?(&:frozen?) }
       end
 
       def self.leaves_model?(code)
         code.scan(RUN).flatten.any? { |name| LEAVES.include?(name) }
       end
 
-      # Chỗ nhận lệnh của Megasu, nil khi máy không cài
-      def self.place
-        PLACE.split('::').reduce(Object) { |outer, name| outer.const_defined?(name, false) ? outer.const_get(name, false) : (return nil) }
+      # Những chỗ nhận lệnh của Megasu, rỗng khi máy không cài
+      def self.places
+        PLACES.map { |path| path.split('::').reduce(Object) { |outer, name| outer.is_a?(Module) && outer.const_defined?(name, false) ? outer.const_get(name, false) : nil } }
+              .select { |place| place.respond_to?(:run) }
+      end
+
+      def self.loaded?
+        Object.const_defined?(:Megasu, false)
       end
     end
   end

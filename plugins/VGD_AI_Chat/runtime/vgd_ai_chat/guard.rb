@@ -23,6 +23,17 @@ module VGD
       # Hàm SketchUp tự gọi khi model đổi: plugin theo dõi model, không phải bot nhờ. Chuột, phím thì không tính
       REACTION = /\Aon(?!Mouse|[LMR]Button|Key|Cancel|Return|UserText)[A-Z]/.freeze
 
+      # Lệnh Megasu: đứng trước Megasu::Commands.run một lần duy nhất rồi để đó, không định nghĩa lại hàm của Megasu mỗi lượt.
+      # Người dùng bấm tay thì đi thẳng vào Megasu; chỉ lúc bot gọi mới xét. Tải lại code thì lớp cũ vẫn dùng, nó gọi Guard mới
+      module CommandHook
+        def run(*args, &block)
+          return super unless Guard.watching?
+
+          Guard.command(args[0]) { super }
+        end
+        ruby2_keywords(:run) if respond_to?(:ruby2_keywords, true)
+      end
+
       class << self
         # permit trả lời refusal(việc, đường dẫn), shell_refusal(lệnh), close_refusal, menu_refusal: nil là được, chữ là lý do không cho
         def run(permit)
@@ -49,6 +60,24 @@ module VGD
           yield
         ensure
           @permit = kept
+        end
+
+        # Đang chạy lệnh của bot, ở đúng luồng này
+        def watching?
+          !@permit.nil? && Thread.current == @thread
+        end
+
+        # Một lệnh Megasu sắp chạy trong lúc code của bot đang chạy
+        def command(name)
+          before = [@known, @inside]
+          by_bot = watched?
+          refuse(@permit.command_refusal(name)) if by_bot
+          # Lệnh nằm trong danh sách chỉ vẽ thì lệnh menu của SketchUp mà nó dùng cũng biết là gì rồi
+          @known = PluginCommands.safe?(name) if by_bot
+          @inside = true
+          yield.tap { stay if by_bot }
+        ensure
+          @known, @inside = before
         end
 
         # Những lần bị chặn trong lần chạy vừa rồi, kể cả khi code của bot đã rescue
@@ -138,17 +167,7 @@ module VGD
 
         # Mã lệnh thật chỉ biết chắc lúc này, dù bot viết thẳng hay ghép ra
         def plugin_commands
-          place = PluginCommands.place
-          swap(place.singleton_class, :run, around: ->(name, &command) { known(name, &command) }) { |_, args| refuse(@permit.command_refusal(args[0])) } if place && !place.frozen?
-        end
-
-        # Lệnh nằm trong danh sách chỉ vẽ thì lệnh menu của SketchUp mà nó dùng cũng biết là gì rồi
-        def known(name)
-          before = @known
-          @known = PluginCommands.safe?(name)
-          yield
-        ensure
-          @known = before
+          PluginCommands.places.each { |place| place.singleton_class.prepend(CommandHook) unless place.frozen? || place.singleton_class.ancestors.any? { |one| one.name == CommandHook.name } }
         end
 
         def constant(name)
@@ -160,11 +179,22 @@ module VGD
             hidden = !place.nil? && place.private_method_defined?(name)
             next unless hidden || place&.method_defined?(name)
 
-            original = place.instance_method(name)
+            original = beneath(place, name)
+            next unless original
+
             @swaps << [place, name, original, hidden]
             wrap(place, name, original, check, around)
             place.send(:private, name) if hidden
           end
+        end
+
+        # Hàm đang nằm ở chính chỗ này, hoặc chỗ này thừa hưởng. Plugin khác có thể đã đặt một lớp lên trước (prepend): instance_method trả về lớp đó,
+        # lấy nhầm nó làm hàm gốc thì gọi vòng tới tràn, và lúc trả lại sẽ xoá mất hàm thật
+        def beneath(place, name)
+          front = place.ancestors.take_while { |one| !one.equal?(place) }
+          found = place.instance_method(name)
+          found = found.super_method while found && front.include?(found.owner)
+          found
         end
 
         def wrap(place, name, original, check, around)
@@ -188,15 +218,16 @@ module VGD
         # Lời gọi này có phải soi không: do code của bot (kể cả đi vòng qua thư viện Ruby như FileUtils), hoặc do plugin khác mà bot vừa gọi tới.
         # @plugin là file của plugin đó, nil khi chính code của bot gọi. Việc của luồng khác, và plugin tự làm việc của nó, thì không soi
         def watched?
-          return false unless @permit && Thread.current == @thread
+          return false unless watching?
 
-          @plugin = nearest = outer = nil
+          @plugin = @odd = nearest = outer = nil
           caller_locations(2).each do |place|
             file = path_of(place)
             next if file == own_file || file.start_with?('<internal')
             break if file == SOURCE
             next if outer.nil? && library?(file)
-            return true if outer.nil? && !plugin_file?(file)
+            # Chỗ lạ: cứ đi tiếp ra ngoài, plugin gọi nó thì là việc của plugin, code của bot gọi nó thì là của bot
+            next @odd ||= file if outer.nil? && !plugin_file?(file) && !encoded?(file)
 
             nearest ||= file
             outer = place
@@ -226,6 +257,15 @@ module VGD
 
         def plugin_file?(file)
           own?(file) || library_roots.any? { |dir| dir.include?('/plugins/') && file.downcase.start_with?(dir) }
+        end
+
+        # Mã đã mã hoá của Megasu: đường dẫn ghi trong đó là của máy hãng, không có trên máy này, hoặc nằm ngoài Plugins.
+        # Code bot tự eval thì không tính, file bot viết ra rồi nạp thì có thật trên đĩa
+        def encoded?(file)
+          return false if file.start_with?('(eval') || !PluginCommands.loaded?
+          return true if @inside
+
+          (@encoded ||= {}).fetch(file) { @encoded[file] = file.downcase.split('/').any? { |part| part =~ /\Amegasu(?:\.\w+)?\z/ } || !File.exist?(file) }
         end
 
         # Thư viện của Ruby và của SketchUp
@@ -272,12 +312,17 @@ module VGD
           return true unless path?(file)
 
           file = file.respond_to?(:to_path) ? file.to_path : file
-          refuse(plugin? ? @permit.plugin_refusal(action, file, plugin_folder) : @permit.refusal(action, file)) unless file.empty?
+          return true if file.empty?
+
+          reason = plugin? ? @permit.plugin_refusal(action, file, plugin_folder) : @permit.refusal(action, file)
+          refuse(reason && !plugin? && @odd ? "#{reason} (Gọi từ #{@odd})" : reason)
           true
         end
 
         # Thư mục riêng của plugin đang làm: Plugins/ten và mọi thứ trong đó
         def plugin_folder
+          return if @plugin.empty?
+
           root = library_roots.find { |dir| dir.include?('/plugins/') && @plugin.downcase.start_with?(dir) }
           root && @plugin[0, root.size] + @plugin[root.size..-1].split('/').first.sub(/\.\w+\z/, '')
         end
@@ -373,6 +418,7 @@ module VGD
 
       # Mã lệnh Megasu đang được gọi. Lệnh chỉ vẽ thì theo cấp độ như mọi lệnh vẽ, còn lại phải được đồng ý
       def command_refusal(name)
+        return PluginCommands::STUCK if PluginCommands::HANGS.include?(name.to_s)
         return if @plugins || @gate.full? || PluginCommands.safe?(name)
 
         ask_again("chạy lệnh #{name}")
