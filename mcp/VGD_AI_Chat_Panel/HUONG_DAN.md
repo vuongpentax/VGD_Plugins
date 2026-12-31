@@ -182,6 +182,15 @@ Giữ an toàn:
 3. Mất điện thoại hoặc thôi dùng: cũng trong mục đó, gạt tắt, hoặc bấm Ngắt điện thoại. Lộ mã bot thì nhắn BotFather /revoke rồi nối lại.
 4. Mỗi máy tính một bot riêng. Nhà mạng chặn Telegram thì phần này không chạy, phần khác vẫn bình thường.
 
+CẬP NHẬT LÊN BẢN MỚI
+
+Cài bản này xong thì các bản sau không phải tải gói, chạy CAI_DAT.BAT nữa.
+1. Có bản mới thì trên ô nhắn hiện dòng báo, góc màn hình có thông báo, Telegram cũng có tin nếu đã nối. Bấm Cập nhật ở đâu cũng được. Chưa muốn thì bấm Để sau, hôm sau nhắc lại.
+2. Bot đang làm dở thì nó tải trước, xong việc mới cập nhật. Khung chat tắt chừng một phút rồi tự mở lại, đoạn chat và cài đặt còn nguyên.
+3. SketchUp, 3ds Max, AutoCAD đang mở thì cứ để đó, không bị tắt. Phần của nó lên bản mới sau khi đóng rồi mở lại.
+4. Muốn xem liền: nút ba gạch, Cập nhật; hoặc nhắn /capnhat trên Telegram. Không muốn nhận bản thử (beta) thì gạt tắt ở đó.
+5. Cài hỏng thì nó tự trả lại bản đang dùng và nói lý do. Mất điện đúng lúc đang cập nhật mà khung chat không mở được thì tải gói về, chạy CAI_DAT.BAT như lúc cài lần đầu.
+
 TẮT HẲN BONG BÓNG
 
 1. Rê chuột vào nút tròn, bấm dấu x nhỏ ở góc nút. Hoặc bấm nút ba gạch trên đầu khung, chọn Tắt bong bóng.

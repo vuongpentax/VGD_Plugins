@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.9. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.10. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -111,6 +111,21 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.9. Xem "Trạng thái kiểm th�
 14. Tự làm tiếp chỉ có ở Toàn quyền: hết hạn mức thì chờ tới giờ hãng báo mở lại, quá tải hay mất mạng thì chờ 2 phút rồi dài dần, tối đa 6 lần. Nhắn tin mới, bấm Dừng là hết hẹn.
 15. Không làm từ điện thoại được: ghép máy, đăng nhập lại tài khoản của hãng, cài phần mềm, hộp thoại quyền quản trị (UAC), mở máy, đánh thức máy, mở khoá màn hình. Màn hình đang khoá thì có thể không chụp được cả cửa sổ; ba phần mềm chính vẫn tự vẽ được khung nhìn.
 
+## Cập nhật ngay trong khung chat
+
+`app/cap_nhat.rb` (khi nào xem, báo, chờ bot xong), `app/cap_nhat/ban.rb` (chọn bản trên GitHub, tải, kiểm gói), `app/cap_nhat/cai.rb` (cất bản cũ, chạy bộ cài, trả lại), `ui/update.js` của plugin (trang).
+
+1. Chỉ xem GitHub Release của `vuongpentax/VGD_Plugins`, tag `vgd-ai-chat-v<phiên bản>`, tệp `VGD_AI_Chat_v<phiên bản>[_yymmdd].zip`. Đẩy mã lên nhánh thì không ai được báo; có Release mới báo. Xem lúc mở và mỗi 6 giờ, không gửi gì về máy hay người dùng.
+2. Lời phát hành phải có dòng `SHA-256: <mã>` và khớp mã GitHub tự tính cho tệp; thiếu, lệch, sai kho, sai tên thì coi như không có bản đó. Mã này chặn gói hỏng, gói bị tráo; không chặn được khi tài khoản GitHub của chủ dự án bị chiếm.
+3. Chỉ người dùng bấm (trên trang, hoặc nút trên Telegram đã ghép) mới cài. Bot không có công cụ nào cho việc này.
+4. Bấm rồi thì tải, chờ mọi đoạn chat, bảng việc, tin chờ, nhật ký xong hết mới tắt khung chat. Trình cài chạy bằng Ruby trong gói mới, cất bản đang dùng vào `cap_nhat/ban_cu`, chạy đúng `CAI_DAT.BAT` của gói đó, mở lại, rồi chờ trang báo chạy được trong 2 phút. Không thấy báo thì trả lại bản cũ.
+5. Phần mềm đang mở thì không đụng tới, ghi lại và cập nhật phần đó khi nó đóng. Trong lúc đó phần nối bản cũ vẫn làm việc với khung chat mới.
+6. Mất điện đúng lúc đang chép tệp thì khung chat có thể không mở lên: chạy lại `CAI_DAT.BAT`. Đoạn chat, cài đặt nằm chỗ khác nên không mất.
+
+Đăng một bản: đóng gói, rồi `python mcp/VGD_AI_Chat_Panel/dev/dang_ban.py <gói.zip> [tệp ghi tên riêng]`. Nó soi gói xem có lẫn đường dẫn, địa chỉ mail, tên riêng không, rồi in tên bản, tag, lời phát hành (lấy từ mục của bản đó trong `RELEASE_NOTES`) và đường dẫn mở sẵn trang tạo Release. Nó không đăng gì. Danh sách tên riêng để ngoài repo.
+
+`.github/workflows/vgd-ai-chat-release.yml` làm trọn việc đó bằng một lần bấm trên GitHub (Actions, Đăng bản VGD AI Chat, Run workflow, gõ đúng số phiên bản); chỉ chạy khi mọi bài test của commit đó đã đạt. GitHub chỉ cho bấm khi tệp này đã nằm trên `main`.
+
 ## Cài, đóng gói
 
 `python mcp/VGD_AI_Chat_Panel/dev/package.py <yymmdd>`: ra một gói zip, người dùng chạy một tệp `CAI_DAT.BAT` là cài cả ba. Quay lại bản cũ thì chạy `CAI_DAT.BAT` của gói cũ. Phần SketchUp chép thẳng vào `Plugins` của từng bản từ 2022 trong thư mục người dùng, đúng tệp như trong .rbz. Cách cài cho người dùng: [HUONG_DAN.md](HUONG_DAN.md).
@@ -129,4 +144,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Rút gọn đoạn dài: `dev/test_phieu.rb`, `dev/test_rut_gon.py` với Claude Code, Codex, Antigravity giả. Chưa chạy với tài khoản thật, nên chưa biết phiếu của từng model kỹ tới đâu.
 - Toàn quyền từ đầu tới cuối, không ai bấm: `dev/test_toan_quyen.py` (SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật).
 - Bot điều phối: `dev/test_bang_viec.rb` (luật của bảng), `dev/test_dieu_phoi.py` với SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật; phần điện thoại trong `dev/test_dien_thoai.py` và `dev/test_dien_thoai_dieu_phoi.py` (Photoshop giả, Corel giả chạy song song, Telegram giả). Chưa chạy với model thật nên chưa biết bot chia việc có khéo không, và chưa chạy với phần mềm thật.
+- Cập nhật: `dev/test_cap_nhat.rb`, `dev/test_cap_nhat.py` với GitHub giả, Telegram giả, trình cài giả; `dev/test_cap_nhat_windows.py` cài đè thật trên Windows từ gói cũ lên gói mới và trả lại khi hỏng, vẫn với GitHub giả. Chưa cập nhật từ một Release thật, và chưa thử khi SketchUp, 3ds Max, AutoCAD thật đang mở.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

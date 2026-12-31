@@ -1,0 +1,51 @@
+name: Đăng bản VGD AI Chat
+
+# Chỉ chạy khi chủ dự án tự bấm Run workflow và gõ đúng số phiên bản. Đẩy mã không bao giờ tự đăng.
+# Người dùng đang mở khung chat sẽ được báo có bản mới ngay sau khi đăng.
+on:
+  workflow_dispatch:
+    inputs:
+      phien_ban:
+        description: 'Gõ đúng số phiên bản cần đăng, ví dụ 0.6.0-beta.11'
+        required: true
+
+permissions:
+  contents: write
+  checks: read
+
+concurrency: vgd-ai-chat-release
+
+jobs:
+  dang:
+    name: Đóng gói và đăng
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PHIEN_BAN: ${{ inputs.phien_ban }}
+      PYTHONIOENCODING: utf-8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Đúng số phiên bản, chưa đăng lần nào, mọi bài test đã đạt
+        run: |
+          grep -qF "VERSION = '$PHIEN_BAN'" plugins/VGD_AI_Chat/runtime/vgd_ai_chat/version.rb || { echo "Mã đang ở phiên bản khác"; exit 1; }
+          if gh release view "vgd-ai-chat-v$PHIEN_BAN" >/dev/null 2>&1; then echo "Đã đăng bản này rồi, tăng số phiên bản"; exit 1; fi
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.name != "Đóng gói và đăng") | "\(.conclusion) \(.name)"' | tee test.txt
+          for can in "Gói cài, bong bóng với ba phần mềm" "Cập nhật từ bản cũ lên bản mới" "Quy ước repo và giao diện (Playwright)"; do
+            grep -qxF "success $can" test.txt || { echo "Chưa đạt: $can"; exit 1; }
+          done
+          if grep -qv "^success \|^skipped " test.txt; then echo "Còn bài test chưa đạt"; exit 1; fi
+      - name: Đóng gói, soi gói, soạn lời phát hành
+        run: |
+          python mcp/VGD_AI_Chat_Panel/dev/package.py "$(date +%y%m%d)"
+          python mcp/VGD_AI_Chat_Panel/dev/dang_ban.py mcp/VGD_AI_Chat_Panel/outputs/VGD_AI_Chat_v*.zip --loi loi.txt
+      - name: Đăng
+        run: |
+          thu=(); ten="VGD AI Chat $PHIEN_BAN"
+          case "$PHIEN_BAN" in *-beta.*) thu=(--prerelease); ten="$ten (bản thử)";; esac
+          gh release create "vgd-ai-chat-v$PHIEN_BAN" mcp/VGD_AI_Chat_Panel/outputs/VGD_AI_Chat_v*.zip --target "$GITHUB_SHA" --title "$ten" --notes-file loi.txt --latest=false "${thu[@]}"

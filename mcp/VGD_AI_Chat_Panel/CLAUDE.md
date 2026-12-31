@@ -33,6 +33,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - `app/phone_menu.rb`: lệnh và bảng chọn trên điện thoại, đều đi qua `Phone#offer`; `app/phone_watch.rb`: báo khi bot dừng, hộp thoại chặn, nút gỡ. Hai tệp chỉ hỏi và làm qua các hàm `phone_*` của `PhoneRoom`; đừng để lần bấm ở điện thoại mở `UI.messagebox`, vì không ai ở máy mà bấm. `app/lam_tiep.rb`: `KeepGoing`, tự hẹn làm tiếp.
 - `app/man_hinh.rb`, `window/ManHinh.cs`: chụp cửa sổ, đọc và bấm hộp thoại, mở phần mềm; mỗi việc là một tiến trình `VGD_AI_Chat.exe viec <vào> <ra>` có giờ hết. Không đưa thành công cụ cho model.
 - `app/nhat_ky.rb`: nhật ký màn hình. `PanelTools#step` báo một bước, `DiaryRoom` gom vào cuốn của đoạn chính (`main_room`), `Diary::Book` chụp rồi ghép. Lỗi ở đây không được chạm tới lượt đang chạy. `window/GhepPhim.cs`: khai Media Foundation theo đúng thứ tự hàm, đừng đổi chỗ các hàm X.
+- `app/cap_nhat.rb`, `app/cap_nhat/`: báo có bản mới và nút Cập nhật. `Updater` là một cái cho cả chương trình; `Rooms#still_working?` là chỗ hỏi đã rảnh chưa: thêm kiểu việc chạy nền mới thì thêm vào đó. `cai.rb` chạy bằng Ruby của gói MỚI và không nạp gì của khung chat. `CAI_DAT.BAT` nhận `VGD_PHAN` để cài từng phần.
 - `installer/CAI_DAT.BAT`, `dev/package.py`: gói cài. Ruby và WebView2 tải lúc đóng gói, kiểm SHA-256, không commit.
 
 ## Kiểm thử
@@ -47,6 +48,8 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. Phần chat là mã 
 - Rút gọn đoạn dài: `ruby dev/test_phieu.rb`, `python3 dev/test_rut_gon.py` (Linux và Windows); `dev/hang_gia.py` là Codex và Antigravity giả.
 - Điện thoại: `python3 dev/test_dien_thoai.py` với `dev/telegram_gia.py`; trên Linux `dev/web_linux.rb` thay WinHTTP, DPAPI. Bản đã cài trên Windows chạy qua `dev/khung_dien_thoai.rb`, vì bản thật cố ý không có cách đổi địa chỉ Telegram. `dev/test_dien_thoai_windows.rb` thử WinHTTP, DPAPI thật.
 - Lệnh từ điện thoại, báo khi bot dừng: `python3 dev/test_dien_thoai_lenh.py` với màn hình giả (`dev/man_hinh_gia.rb`, `dev/man_hinh_gia.py`). `dev/test_man_hinh_windows.py`: cửa sổ thật, video thật, chỉ Windows; đặt `VGD_CHI_MAN_HINH` thì `test_windows.py` chỉ chạy hai bài này.
+- Cập nhật: `ruby dev/test_cap_nhat.rb`, `python3 dev/test_cap_nhat.py` với `dev/github_gia.py` (Linux và Windows); `dev/test_cap_nhat_windows.py <gói>` cài đè thật (chỉ GitHub Actions). Đổi `CAI_DAT.BAT`, tên tệp trong gói hay chỗ cài thì phải chạy lại bài này: bản đã phát hành sẽ tự cài gói mới bằng đúng đường đó.
+- `dev/dang_ban.py`: soi gói, soạn lời phát hành, in đường dẫn tạo Release; không tự đăng.
 - `dev/claude_gia.py` là Claude Code giả: gọi công cụ theo lời dặn viết trong tin nhắn. `dev/sketchup_gia.rb` là SketchUp giả với `desk.rb` thật. Đạt không có nghĩa là chạy được trên phần mềm thật.
 
 ## Quy tắc riêng

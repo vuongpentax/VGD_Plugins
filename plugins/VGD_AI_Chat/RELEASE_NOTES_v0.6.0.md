@@ -2,6 +2,16 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Nút Cập nhật (beta.10):
+
+- Có bản mới trên GitHub thì khung chat tự báo: một dòng trên ô nhắn, thông báo của Windows, và tin Telegram nếu đã nối điện thoại. Mỗi bản báo một lần, có nút Để sau.
+- Bấm Cập nhật, ở máy hay trên điện thoại, thì tự tải, cài đè rồi mở lại. Không phải tải gói, giải nén, chạy CAI_DAT.BAT bằng tay nữa.
+- Không bao giờ tự cài khi chưa bấm. Bot đang làm dở thì chờ xong việc và hết tin chờ mới cập nhật.
+- Gói phải đúng mã SHA-256 mới cài. Cài hỏng hoặc bản mới không mở lên được thì tự trả lại bản đang dùng và nói lý do.
+- Giữ nguyên đoạn chat, cài đặt, quy tắc, kỹ năng, nối điện thoại, chữ đang gõ dở.
+- SketchUp, 3ds Max, AutoCAD đang mở thì không bị tắt; phần của phần mềm đó lên bản mới sau khi đóng nó.
+- Kiểm tra bằng tay: nút ba gạch, Cập nhật; hoặc /capnhat trên Telegram. Tắt nhận bản thử (beta) ở đó.
+
 Nhật ký màn hình (beta.9):
 
 - Bật ở ngăn trái, mục Nhật ký màn hình, hoặc /nhatky trên Telegram. Tắt sẵn.
