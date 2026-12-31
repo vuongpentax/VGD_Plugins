@@ -16,7 +16,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page craft craft_kits office design apps parts man_hinh max_window panel_tools su_side han_muc chuyen_file nghe panel phone phone_menu phone_file phone_watch phone_voice phone_room voice_room doc_chu doc_room queue_room notice jobs jobs_room lam_tiep nhat_ky brief brief_room rooms clear_room window_dock cap_nhat].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page craft craft_kits office design apps parts man_hinh max_window panel_tools su_side han_muc chuyen_file nghe panel phone phone_menu phone_file phone_watch phone_voice phone_room voice_room doc doc_room queue_room notice jobs jobs_room lam_tiep nhat_ky brief brief_room rooms clear_room window_dock cap_nhat].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -70,8 +70,8 @@ module VGD
         @page&.close
         # Chương trình vừa bị dừng có thể còn giữ tệp một lúc
         5.times { Dir.exist?(File.join(Store.root, "run_#{Process.pid}")) ? (sleep 0.3; Store.remove_run_dir) : break }
-        # Luồng đang chờ Telegram, GitHub trả lời, đang tải gói tiếng Việt thì không cắt ngang được, đừng để chương trình nằm chờ nó
-        exit! if $!.nil? && (@phone&.alive? || @updater&.alive? || Listen.busy?)
+        # Luồng đang chờ Telegram, GitHub trả lời, đang tải gói giọng nói thì không cắt ngang được, đừng để chương trình nằm chờ nó
+        exit! if $!.nil? && (@phone&.alive? || @updater&.alive? || Listen.busy? || Speak.busy?)
       end
 
       private

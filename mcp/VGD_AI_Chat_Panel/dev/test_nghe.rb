@@ -1,6 +1,6 @@
 # encoding: UTF-8
 # Phần giọng nói không cần mở khung chat: đổi tên phần mềm nghe theo âm, bắt số và lời xoá, tải gói một lần.
-#   ruby dev/test_nghe.rb          Đặt VGD_NGHE_THAT thì tải gói tiếng Việt thật và nghe một câu bằng nghe/win/VGD_nghe.exe (Windows)
+#   ruby dev/test_nghe.rb          Đặt VGD_NGHE_THAT thì tải gói thật rồi nghe, đọc bằng hai chương trình trong nghe/win, doc/win (Windows)
 require 'minitest/autorun'
 require 'socket'
 require 'tmpdir'
@@ -46,12 +46,16 @@ module VGD
         def run_dir
           root
         end
+
+        def settings
+          {}
+        end
       end
     end
   end
 end
 require File.join(HERE, 'nghe.rb')
-require File.join(HERE, 'doc_chu.rb')
+require File.join(HERE, 'doc.rb')
 Heard, Sound, Store = VGD::AiChat::Heard, VGD::AiChat::Sound, VGD::AiChat::Store
 
 class TestHeard < Minitest::Test
@@ -208,6 +212,26 @@ class TestReal < Minitest::Test
     UI.spin(120) { said }
     assert_nil said[1]
     assert_equal ['ba nghìn bốn trăm năm mươi', '820'], Heard.numbers(said[0]), said[0]
+    assert_empty Dir.children(Store.root) - ['nghe'], 'tệp tiếng phải xoá'
+  end
+
+  # Đọc ra tiếng rồi cho phần nghe nghe lại
+  def test_speaks_and_hears_itself
+    skip 'chỉ chạy khi đặt VGD_NGHE_THAT' unless ENV['VGD_NGHE_THAT']
+
+    Store.root = Dir.mktmpdir
+    speak, listen, why, said = VGD::AiChat::Speak, VGD::AiChat::Listen, :chua, nil
+    speak::PACK.fetch { |error| why = error }
+    UI.spin(120) { why != :chua }
+    assert_nil why
+    speak.say(Spoken.parts('Đã dựng xong **tủ bếp**, dài 2400 mm.').first) do |sound|
+      samples = sound.byteslice(44..-1).unpack('s<*')
+      listen.hear(samples.each_slice(3).map(&:first).pack('s<*')) { |text, error| said = [text, error] }
+    end
+    UI.spin(120) { said }
+    assert_nil said[1]
+    assert_match(/tủ bếp.*2400/i, said[0])
+    refute speak.busy?
     assert_empty Dir.children(Store.root) - ['nghe'], 'tệp tiếng phải xoá'
   end
 end

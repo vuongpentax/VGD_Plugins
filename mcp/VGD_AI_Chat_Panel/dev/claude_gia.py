@@ -1,6 +1,6 @@
 """Claude Code giả cho bài test: nhận tin như bản thật, gọi công cụ MCP thật của khung chat theo lời dặn viết sẵn trong tin nhắn.
 
-Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ, "NOI <câu>" là trả lời đúng câu đó, "HONG <lỗi>" là lượt hỏng với lỗi đó,
+Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ, "NOI <câu>" là trả lời đúng câu đó, "CUOI <câu>" là câu chốt lượt thay cho "Đã nghe", "HONG <lỗi>" là lượt hỏng với lỗi đó,
 "HET <giờ Unix>" là báo hạn mức 5 giờ đã hết, mở lại lúc đó,
 "DAI <số>" là báo cuộc trò chuyện đang dài bấy nhiêu token. Dòng khác thì chỉ nhắc lại.
 Được nhờ lập phiếu tóm tắt (app/brief.rb) thì làm theo các dòng trong tệp phieu_gia.txt, không có tệp thì trả PHIEU.
@@ -88,7 +88,8 @@ def main():
         result = rpc('tools/call', {'name': call.group(1), 'arguments': json.loads(call.group(2) or '{}')})['result']
         words = ' | '.join(part.get('text', '[ảnh]') for part in result['content'])
         said('KET QUA %s %s: %s' % (call.group(1), 'LOI' if result.get('isError') else 'OK', words))
-    said(PHIEU if brief else 'Đã nghe: ' + text.splitlines()[0][:80], usage)
+    last = re.search(r'^CUOI (.+)$', text, re.M)
+    said(PHIEU if brief else last.group(1) if last else 'Đã nghe: ' + text.splitlines()[0][:80], usage)
     return out({'type': 'result', 'is_error': False, 'usage': usage})
 
 

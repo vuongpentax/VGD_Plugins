@@ -104,7 +104,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.13. Xem "Trạng thái kiểm th�
 7. Việc nhắn ở máy tính thì ở lại máy tính. Riêng khi bot cần hỏi mà câu hỏi còn treo và máy không ai đụng chuột, bàn phím 60 giây (hoặc điện thoại vừa được dùng sau lần cuối đụng máy), câu hỏi được gửi qua điện thoại, ghi rõ là việc nhắn ở máy tính. Có người ở máy mà để 3 phút không ai bấm (`PATIENCE`) thì cũng gửi. Bấm bên nào trước thì tính bên đó. Từ câu hỏi đó, lời và kết quả của lượt cũng gửi qua điện thoại; có người trả lời ở máy thì thôi gửi. Câu hỏi của Claude bên ngoài vẫn chỉ hỏi ở máy tính.
 8. Sáu cấp độ quyền và luật xoá, lưu dùng đúng `Gate` như tin ở máy tính, cho cả ba hãng. Chủ dự án chọn (31/12/2026): điện thoại đổi được mọi cấp, kể cả bật Bypass và Toàn quyền lần đầu, sau một lời cảnh báo và một nút xác nhận riêng. Đổi lúc bot đang làm thì từ lượt sau mới áp dụng, muốn liền thì có nút dừng rồi làm tiếp.
 9. Ai vào được tài khoản Telegram đã ghép thì sai việc được máy: khoá theo tài khoản, không khoá theo chiếc điện thoại. Nên bật mật khẩu hai lớp của Telegram.
-10. Chưa có: tin thoại (cả ba công cụ dòng lệnh chưa có tài liệu nào nói nhận tệp âm thanh, còn nhận giọng nói trên máy thì phải kèm mô hình riêng), nhận tệp.
+10. Tin thoại: máy này tự nghe ra chữ rồi mới giao cho bot, xem "Giọng nói". Chưa có: nhận tệp.
 11. Lượt nhắn ở máy tính mà xong hoặc hỏng lúc máy không có người (`Phone#ending`): lời cuối, lý do hỏng và nút gỡ được gửi qua điện thoại. Có người đụng máy sau lúc xong thì thôi.
 12. Đang làm thì cứ 10 giây xem cửa sổ các phần mềm một lần, bằng tiến trình riêng (`VGD_AI_Chat.exe viec`), phần mềm có treo thì khung chat không treo theo. Hộp thoại thấy hai lần liền mới báo, một hộp báo một lần; bảng tiến trình chỉ có nút Cancel thì bỏ qua. Hộp thoại không dùng nút của Windows (3ds Max vẽ bằng Qt) thì không đọc được nút, chỉ gửi ảnh và cho bấm Enter hoặc Esc.
 13. Ảnh /chup, ảnh hộp thoại đi qua máy chủ Telegram, và chỉ gửi khi người dùng gọi hoặc khi có hộp thoại đang chặn. Bot không có công cụ nào gọi được phần chụp và bấm này.
@@ -114,6 +114,20 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.13. Xem "Trạng thái kiểm th�
 17. File quá 50 MB (mức của Bot API) thì chép vào `GUI KHACH` trong Google Drive trên máy: ghi tên tạm rồi mới đổi tên, trùng tên thì thêm số, ổ đĩa phải còn dư 1 GB. Drive tự tìm được khi là ổ ảo mang nhãn Google Drive hoặc thư mục có dấu của Drive trong `desktop.ini`; không chắc, hoặc có hơn một, thì hỏi rồi nhớ (`thu_muc_gui`). Khung chat không biết Drive đã đẩy lên xong chưa, không tạo link chia sẻ.
 18. Lời thường (`app/phone/loi_thuong.rb`): cả tin phải khớp trọn một mẫu ngắn mới tính là lệnh, còn lại đều gửi cho bot. Bot đang làm hay đang hỏi thì ít mẫu hơn.
 19. /hanmuc: ChatGPT hỏi được ngay; Claude chỉ báo số trong lúc trả lời; Gemini chỉ hỏi khi bấm nút và hiện nguyên chữ của hãng.
+
+## Giọng nói
+
+Nghe: `nghe/` (VGD_nghe.exe, dựng từ [TinyASR](https://github.com/dkaraush/tinyasr)), `app/nghe.rb`, `app/nghe_chu.rb`, `app/voice_room.rb`, `app/phone_voice.rb`. Đọc: `doc/` (VGD_doc.exe, dựng từ [vina-tts](https://github.com/musknguyen-dev/vina-tts)), `app/doc.rb`, `app/doc_chu.rb`, `app/doc_room.rb`. Chung: `app/goi_tieng.rb`. Trang: `ui/voice.js`, `ui/read.js` của plugin.
+
+1. Nghe và đọc đều chạy trên máy này. Chỉ có hai lần gọi ra mạng là tải gói tiếng Việt 39 MB và gói giọng 97 MB từ GitHub, đúng SHA-256 ghi trong mã mới nhận, để trong thư mục dữ liệu (`nghe/`) nên cập nhật khung chat không phải tải lại. Phải người dùng bấm mới tải (tin thoại đầu tiên thì tự tải gói nghe và báo trên Telegram).
+2. Tiếng thu được xoá ngay khi nghe xong. Bot không có công cụ nào thu tiếng, nghe hay đọc.
+3. Tên phần mềm nghe theo âm ("sờ két up") được đổi lại đúng tên (`Heard`). Số thì giữ nguyên như nghe được, in ra cho người dùng soi: máy có thể nghe dính số ("1200 sâu 600" thành "126600").
+4. Khung chat: chữ vào ô, người dùng tự gửi. Telegram: có số, có lời xoá hay lưu đè, hoặc nghe chưa chắc thì gửi lại lời nghe được kèm nút, bấm Đúng mới giao cho bot, kể cả ở Toàn quyền. Tin nói không bao giờ vào `Consent`.
+5. Đọc trả lời: chỉ đoạn đang hiện, chỉ lượt nhắn ở máy tính, tối đa khoảng 700 ký tự, chia đoạn ngắn để dừng được ngay. Đang thu micro thì trang không phát tiếng, để micro khỏi nghe lại lời bot.
+6. Giọng do vina-tts dựng sẵn, giấy phép Apache 2.0. Không dùng phần chép giọng người khác, phần Supertonic (giấy phép riêng) và phần gọi mạng của vina-tts. Giấy phép đủ bộ nằm trong `khung/giay_phep`.
+7. Hai chương trình dựng trên GitHub Actions (`vgd-ai-chat-nghe.yml`, `vgd-ai-chat-doc.yml`) từ đúng commit ghi trong đó, có `Cargo.lock`, rồi ghi vào `win/` kèm SHA256SUMS; `package.py` kiểm lại.
+
+Đo trên máy chủ Windows của GitHub: đọc câu 7,7 giây hết 1 giây, cao nhất 159 MB bộ nhớ. Nghe thử giọng người thật (bộ mẫu công khai) sai khoảng 5% số chữ. Chưa đo với giọng Quảng Nam.
 
 ## Cập nhật ngay trong khung chat
 
@@ -150,4 +164,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Toàn quyền từ đầu tới cuối, không ai bấm: `dev/test_toan_quyen.py` (SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật).
 - Bot điều phối: `dev/test_bang_viec.rb` (luật của bảng), `dev/test_dieu_phoi.py` với SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật; phần điện thoại trong `dev/test_dien_thoai.py` và `dev/test_dien_thoai_dieu_phoi.py` (Photoshop giả, Corel giả chạy song song, Telegram giả). Chưa chạy với model thật nên chưa biết bot chia việc có khéo không, và chưa chạy với phần mềm thật.
 - Cập nhật: `dev/test_cap_nhat.rb`, `dev/test_cap_nhat.py` với GitHub giả, Telegram giả, trình cài giả; `dev/test_cap_nhat_windows.py` cài đè thật trên Windows từ gói cũ lên gói mới và trả lại khi hỏng, vẫn với GitHub giả. Chưa cập nhật từ một Release thật, và chưa thử khi SketchUp, 3ds Max, AutoCAD thật đang mở.
+- Giọng nói: `dev/test_nghe.rb` (đổi tên, bắt số, chữ để đọc; trên Windows tải gói thật rồi đọc ra tiếng và tự nghe lại), `dev/test_giong_noi.py` với chương trình nghe, đọc giả và Telegram giả, `dev/test_giong_noi_ui.cjs` của plugin với micro giả của Chromium. Chưa thử với micro, loa thật, chưa nhận tin thoại Telegram thật.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

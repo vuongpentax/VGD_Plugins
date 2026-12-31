@@ -25,7 +25,8 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Thông báo của Windows ở góc màn hình khi bot làm xong, gặp lỗi hoặc cần cho phép mà người dùng đang ở phần mềm khác. Bấm vào là mở đúng đoạn chat.
 - Mở cùng Windows: bong bóng tự mở lúc đăng nhập, thu gọn sẵn. Tắt sẵn.
 - Đoạn chat dài thì tự rút gọn: bot lập phiếu tóm tắt rồi làm tiếp từ phiếu, tin sau nhẹ hơn. Phần chat cũ còn nguyên trên màn hình, phiếu xem và sửa được, nối lại đoạn đầy đủ được, tắt được. Bot trả lời 1 đến 3 câu, hỏi mỗi lần một câu.
-- Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
+- Nói thay vì gõ ở ô nhắn và ô comment: bong bóng tự nghe tiếng Việt ngay trên máy, không gửi tiếng nói đi đâu (xem `mcp/VGD_AI_Chat_Panel/README.md`, mục Giọng nói). Bản cài thiếu phần nghe thì dùng giọng nói của Windows 11 (Win + H).
+- Bot đọc câu trả lời thành tiếng, tắt sẵn, có nút loa cạnh micro. Xoá tất cả đoạn chat cũ bằng một nút.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
 - Sửa món có sẵn bằng công cụ: khoan lỗ và dãy lỗ, vát, bo cạnh, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu. Cả lần gọi là một bước Undo; món không còn kín thì huỷ.
 - Đọc và sửa file LayOut không cần mở LayOut: kiểu kích thước, nhãn, khung hình, cập nhật theo model đang mở, xuất PDF chọn trang. Luôn ghi ra bản mới.
@@ -172,6 +173,8 @@ Giới hạn: một chương trình khác do bot chạy (người dùng đã cho
 Chụp theo scene hoặc món thì nhớ camera, scene, tag, mặt cắt, style, bóng trước khi đổi, chụp xong trả lại và soát lại, còn khác thì nói rõ. Không ghi thêm bước Undo nào.
 
 ### Giọng nói
+
+Từ beta.12 bong bóng tự nghe, tự đọc trên máy: `ui/voice.js`, `ui/read.js`, phần Ruby ở `mcp/VGD_AI_Chat_Panel/app`. Mục 1 dưới đây là đường lui khi bản cài thiếu phần nghe; mục 2, 3 đúng cho cả hai.
 
 1. `voice.rb` chỉ gửi tổ hợp Win + H cho Windows sau khi giao diện đưa con trỏ vào ô. Windows nghe và gõ chữ vào ô. Plugin không thu âm, không nhận âm thanh. Windows gửi âm thanh tới Microsoft, nên lần đầu phải bấm đồng ý.
 2. Không tự gửi tin. Phím Enter do bảng micro gõ hộ cũng không gửi.

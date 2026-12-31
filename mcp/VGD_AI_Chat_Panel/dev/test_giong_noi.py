@@ -1,4 +1,4 @@
-"""Nói thay vì gõ, ở khung chat và tin thoại Telegram, và nút xoá tất cả đoạn chat cũ. Khung chat là thật; Telegram, chương trình nghe (nghe_gia.py) và Claude Code là giả.
+"""Nói thay vì gõ, ở khung chat và tin thoại Telegram; bot đọc trả lời; và nút xoá tất cả đoạn chat cũ. Khung chat là thật; Telegram, chương trình nghe, đọc (nghe_gia.py, doc_gia.py) và Claude Code là giả.
 
 Linux: python3 dev/test_giong_noi.py        Windows: python dev/test_giong_noi.py <thư mục đã cài>   (test_windows.py gọi)
 """
@@ -44,6 +44,7 @@ class Voice(td.Phone):
         os.environ['VGD_TEST_NGHE'] = 'http://127.0.0.1:%d' % server.server_port
         os.environ['VGD_TEST_NGHE_SHA'] = hashlib.sha256(PACK).hexdigest()
         os.environ['VGD_TEST_PYTHON'] = sys.executable
+        os.environ['VGD_TEST_DOC'] = os.path.join(tc.DATA, 'da_doc.jsonl')
         settings = os.path.join(tc.DATA, 'VGD_AI_Chat', 'settings.json')
         with open(settings, encoding='utf-8') as f:
             now = json.load(f)
@@ -209,29 +210,76 @@ class Voice(td.Phone):
 
     # ---- đọc thành tiếng
 
-    def test_20_reads_the_answer(self):
-        self.assertIs(self.khung.last('read_set')['on'], True)
-        self.khung.turn('CHO 0.1\nNOI Xong **tủ**, cao 2400 mm.')
-        self.khung.wait(lambda: self.khung.last('read'))
-        self.assertEqual(self.khung.last('read')['parts'], ['Xong tủ, cao 2400 mi li mét.'])
+    def spoken(self):
+        """[giọng, lời] mà chương trình đọc đã được nhờ."""
+        try:
+            with open(os.environ['VGD_TEST_DOC'], encoding='utf-8') as f:
+                return [json.loads(line) for line in f]
+        except OSError:
+            return []
 
-    def test_21_mute_stays_and_phone_is_silent(self):
-        reads = len(self.khung.every('read'))
+    def test_20_off_until_the_voice_is_there(self):
+        now = self.khung.last('read_set')
+        self.assertEqual((now['able'], now['on'], now['stage'], now['mb'], now['voice'], len(now['voices'])), (True, False, 'chua', 97, 'Ngọc Trân', 6))
+        self.khung.turn('CHO 0.1\nmột')
+        self.quiet(0.5)
+        self.assertFalse(self.spoken())
+        asked = len(Pack.asked)
+        self.khung.call('read_on', True, False)
+        self.quiet(0.5)
+        self.assertEqual(len(Pack.asked), asked, 'chưa đồng ý thì chưa tải')
+        Pack.down = True
+        self.khung.call('read_on', True, True)
+        self.khung.wait(lambda: 'Chưa tải được giọng đọc' in (self.khung.last('read_set')['error'] or ''))
+        Pack.down = False
+        self.khung.call('read_on', True, True)
+        self.khung.wait(lambda: self.khung.last('read_set')['stage'] == 'san' and self.khung.last('read_set')['on'])
+        self.khung.wait(lambda: self.khung.last('read'))
+        self.assertIn('Dạ, em đọc bằng giọng này', self.spoken()[-1][1])
+
+    def test_21_reads_the_answer(self):
+        since = len(self.khung.events)
+        self.khung.turn('x\nNOI Em xem đã.\nCUOI Xong **tủ**, cao 2400 mm.')
+        self.khung.wait(lambda: self.spoken()[-1] == ['Ngọc Trân', 'Xong tủ, cao 2400 mi li mét.'])
+        self.khung.wait(lambda: [one for one in self.khung.events[since:] if one['type'] == 'read'])
+        read = self.khung.last('read')
+        self.assertIs(read['first'], True)
+        self.assertEqual(base64.b64decode(read['sound'])[:4], b'RIFF')
+        self.khung.call('read_voice', 'Quang Sơn')
+        self.khung.wait(lambda: self.spoken()[-1][0] == 'Quang Sơn')
+        self.khung.call('read_voice', 'giọng lạ')
+        self.quiet(0.3)
+        self.assertEqual(self.khung.last('read_set')['voice'], 'Quang Sơn')
+
+    def test_22_long_answer_in_parts_and_stop(self):
+        count = len(self.spoken())
+        self.khung.turn('x\nCUOI ' + 'Câu này khá dài để thử cho biết. ' * 40)
+        self.khung.wait(lambda: self.spoken()[-1][1].endswith('Phần còn lại xem trong khung chat.'))
+        self.assertGreater(len(self.spoken()) - count, 2)
+        self.quiet(0.5)
+        count = len(self.spoken())
+        self.khung.turn('x\nCUOI ' + 'Câu này khá dài để thử cho biết. ' * 40)
+        self.khung.call('read_stop')
+        self.quiet(1)
+        self.assertLess(len(self.spoken()) - count, 3, 'bấm dừng thì thôi làm các đoạn sau')
+
+    def test_23_mute_stays_and_phone_is_silent(self):
+        count = len(self.spoken())
         since = self.say('nhắn từ điện thoại')
         self.got(since, 'Đã nghe: nhắn từ điện thoại')
         self.idle()
         self.quiet(0.5)
-        self.assertEqual(len(self.khung.every('read')), reads, 'việc từ điện thoại thì không đọc ở máy')
+        self.assertEqual(len(self.spoken()), count, 'việc từ điện thoại thì không đọc ở máy')
         self.khung.call('read_on', False)
         self.khung.wait(lambda: self.khung.last('read_set')['on'] is False)
-        self.khung.turn('NOI một')
+        self.khung.turn('một')
         self.quiet(0.5)
-        self.assertEqual(len(self.khung.every('read')), reads)
+        self.assertEqual(len(self.spoken()), count)
         self.khung.call('read_on', True)
         self.khung.wait(lambda: self.khung.last('read_set')['on'] is True)
-        self.khung.turn('HONG lỗi thử')
+        self.khung.turn('x\nHONG lỗi thử')
         self.quiet(0.5)
-        self.assertEqual(len(self.khung.every('read')), reads, 'lượt hỏng thì không đọc')
+        self.assertEqual(len(self.spoken()), count, 'lượt hỏng thì không đọc')
 
     # ---- xoá tất cả đoạn chat cũ
 

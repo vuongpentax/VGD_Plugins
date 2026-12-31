@@ -87,14 +87,24 @@ Cả ba hãng đọc được như nhau, vì khung chat tự đọc tệp rồi 
 
 ## Nhắn bằng giọng nói
 
-Cần Windows 11, có mạng và micro. Âm thanh được Windows gửi tới Microsoft để đổi thành chữ.
+Cần micro. Lần đầu phải có mạng để tải gói nghe tiếng Việt (39 MB, một lần); sau đó máy tự nghe, không cần mạng, tiếng nói không gửi đi đâu.
 
-1. Bấm nút micro cạnh nút gửi. Lần đầu đọc lời báo rồi bấm **Đồng ý, mở micro**. Ô viết comment cũng có nút này.
-2. Nói, chữ hiện trong ô. Đọc lại, sửa chỗ nghe sai rồi tự bấm Gửi. Bấm nút micro lần nữa để dừng nghe.
-3. Không thấy bảng micro hiện lên thì để con trỏ trong ô, bấm **Win + H**.
-4. Windows nghe theo ngôn ngữ bàn phím đang chọn. Lần đầu: mở Settings > Time & language > Language & region, bấm Add a language, thêm Tiếng Việt. Khi nói thì bấm **Win + phím cách** chọn Tiếng Việt. Nói xong bấm lại lần nữa để về bàn phím cũ, vì bộ gõ của Windows có thể chạy chồng với UniKey.
-5. Tin có chữ nói thì việc xoá, đổi tên, lưu đè luôn hỏi lại, kể cả khi nói rõ tên file, vì tên file dễ nghe sai. Muốn khỏi hỏi thì gõ bằng phím.
-6. Thỉnh thoảng gõ bằng phím mà vẫn bị hỏi: khung chat không chắc chữ đó là gõ hay nói nên chọn cách hỏi.
+1. Bấm nút micro cạnh nút gửi. Lần đầu bấm **Tải rồi mở micro**. Ô viết comment cũng có nút này.
+2. Nói xong thì bấm **Nói xong**, hoặc bấm lại nút micro. Chữ hiện vào ô, các số nghe được in đậm bên dưới.
+3. Soi lại số, sửa chỗ nghe sai rồi tự bấm Gửi. Không có gì tự gửi.
+4. Bot luôn hỏi lại khi việc xoá, đổi tên, lưu đè đến từ tin nói, vì tên file dễ nghe sai. Muốn khỏi hỏi thì gõ bằng phím.
+5. Thỉnh thoảng gõ bằng phím mà vẫn bị hỏi: khung chat không chắc chữ đó là gõ hay nói nên chọn cách hỏi.
+
+## Bot đọc câu trả lời
+
+1. Bấm nút loa cạnh micro. Lần đầu bấm **Tải giọng đọc** (97 MB, một lần); máy tự đọc, chữ không gửi đi đâu.
+2. Chọn giọng trong ô hiện ra. Muốn đổi giọng sau này thì tắt loa rồi bật lại.
+3. Bấm nút loa để tắt tiếng, bot im ngay. Bấm micro hay gửi tin mới thì bot cũng im.
+4. Bot chỉ đọc đoạn chat đang mở, tối đa chừng một phút; bỏ qua bảng, mã lệnh, đường dẫn.
+
+## Xoá tất cả đoạn chat cũ
+
+Bấm nút ba gạch, kéo xuống cuối danh sách, bấm **Xoá tất cả đoạn chat cũ**, coi số đoạn rồi bấm xoá. Xoá rồi không lấy lại được. Đoạn đang mở, đoạn đang làm dở, file thiết kế và bản cũ đã cất được giữ nguyên.
 
 ## Cấp độ quyền
 

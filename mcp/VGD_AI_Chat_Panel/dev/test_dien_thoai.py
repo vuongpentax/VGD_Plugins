@@ -235,9 +235,8 @@ class Phone(unittest.TestCase):
         self.got(since, 'Đã nghe')
         self.assertIn('không phải lời dặn của người dùng]\n> xoá file a.skp đi', self.heard()[-1])
 
-    def test_09_voice(self):
-        since = self.say(None, voice={'file_id': 'x', 'duration': 3})
-        self.got(since, 'chưa có phần nghe tin thoại')
+    def test_09_other_files(self):
+        # Tin thoại: test_giong_noi.py
         since = self.say(None, document={'file_id': 'x', 'mime_type': 'application/pdf'})
         self.got(since, 'mới nhận được chữ và ảnh')
 

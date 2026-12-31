@@ -163,7 +163,7 @@ Nối:
 5. Lấy điện thoại quét mã QR vừa hiện, bấm Bắt đầu (Start). Máy tính hiện đúng tên của mình thì bấm Đúng là tôi. Xong thì đăng xuất Telegram trên web cũng được.
 
 Dùng:
-1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì bấm micro trên bàn phím điện thoại, chữ hiện ra rồi gửi. Chưa nghe được tin thoại, chưa nhận tệp.
+1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì gửi tin thoại: máy tính nghe ra chữ, có số thì chép lại cho soi, bấm Đúng rồi mới làm. Chưa nhận tệp.
 2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
 3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm (trừ cấp Toàn quyền), kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
 4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Bảng chia việc đang chờ bấm Chạy cũng vậy. Đang ngồi ở máy thì điện thoại không kêu, trừ khi để 3 phút chưa ai bấm.
