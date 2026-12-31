@@ -92,7 +92,7 @@ class Screen(unittest.TestCase):
             return image.convert('RGB').getpixel((image.width // 2, image.height - 40))
 
     def near(self, spot, color):
-        self.assertLess(max(abs(a - b) for a, b in zip(spot, color)), 40, spot)
+        self.assertLess(max(abs(int(a) - b) for a, b in zip(spot, color)), 40, spot)
 
     def test_1_list(self):
         one = self.look(0)
