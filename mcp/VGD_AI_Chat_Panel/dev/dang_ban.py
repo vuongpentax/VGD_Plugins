@@ -10,9 +10,9 @@ import zipfile
 
 REPO = 'vuongpentax/VGD_Plugins'
 plugin = Path(__file__).resolve().parents[3] / 'plugins/VGD_AI_Chat'
-# Thứ chỉ có trên máy của ai đó. Đường dẫn mẫu trong lời dẫn dùng tên Ten, An, <...> thì không tính
+# Thứ chỉ có trên máy của ai đó. Đường dẫn mẫu trong lời dẫn dùng tên Ten, An, <...> thì không tính. runner, runneradmin là máy dựng của GitHub, có trong VGD_nghe.exe, VGD_doc.exe
 PRIVATE = {
-    'đường dẫn riêng': rb'(?i)[a-z]:[\\/]+users[\\/]+(?!(?:public|default|an|ten|user|name)\b|[<%.*\[(\\{#$])[\w.-]+|/home/(?!runner\b)[a-z][\w-]*/|/mnt/[a-z]|/Users/[a-z]\w+/',
+    'đường dẫn riêng': rb'(?i)[a-z]:[\\/]+users[\\/]+(?!(?:public|default|runneradmin|an|ten|user|name)\b|[<%.*\[(\\{#$])[\w.-]+|/home/(?!runner\b)[a-z][\w-]*/|/mnt/[a-z]|/Users/[a-z]\w+/',
     'địa chỉ mail': rb'(?i)\b[\w.+-]+@(?:gmail|yahoo|outlook|hotmail|icloud)\.com\b',
     'khoá': rb'\b(?:ghp_|github_pat_|sk-ant-|sk-proj-|AIza)[\w-]{20,}|\b\d{8,10}:AA[\w-]{30,}',
 }
