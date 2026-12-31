@@ -38,7 +38,7 @@ namespace VGD.AutoCad
         public List<string> Paths { get { return Written.Take(8).ToList(); } }
         IEnumerable<string> Written { get { return strings.Where(s => s.Length < 260 && LooksLikeFile(s)).Distinct(); } }
         public bool Vague { get { return vague; } }
-        public List<string> Named { get { return Written.ToList(); } }
+        public List<string> Mentioned { get { return Written.ToList(); } }
         // Ngoài việc với file ra thì lệnh không làm gì khác
         public bool OnlyFiles { get { return TouchesFiles && !others && Kinds.All(k => Files.Contains(k)); } }
 
