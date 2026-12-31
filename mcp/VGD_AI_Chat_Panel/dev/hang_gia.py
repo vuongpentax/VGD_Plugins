@@ -20,8 +20,10 @@ def main():
     if args[:1] == ['login']:
         return
     if kind == 'openai' and args[:1] == ['app-server']:
-        asked = [json.loads(line) for line in sys.stdin if line.strip()]
-        if any(one.get('method') == 'account/rateLimits/read' for one in asked):
+        # Trả lời ngay khi được hỏi, như bản thật: trên Windows đầu vào còn mở thêm 20 giây (query.rb)
+        for line in iter(sys.stdin.readline, ''):
+            if json.loads(line).get('method') != 'account/rateLimits/read':
+                continue
             soon = int(time.time())
             out({'id': 2, 'result': {'rateLimits': {'primary': {'usedPercent': 37, 'windowDurationMins': 300, 'resetsAt': soon + 3600}, 'secondary': {'usedPercent': 20, 'windowDurationMins': 10080, 'resetsAt': soon + 3 * 86400}}}})
         return
