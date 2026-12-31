@@ -186,7 +186,7 @@
   /* Khung thấp: lời báo dài thì gọn còn hai dòng, để hàng cấp quyền và model khỏi bị đẩy ra ngoài */
   @media (max-height:640px) { #offer span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
-  #voice, #read-bar { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p, #read-bar p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; } #read-bar select { max-width:100%; }
+  #voice, #read-bar { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p, #read-bar p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; } #read-bar select { max-width:100%; padding:5px 8px; font:inherit; color:var(--vgd-text); background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:8px; }
   #voice-bar { height:6px; margin:0 0 8px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } #voice-bar i { display:block; width:0; height:100%; background:var(--vgd-accent); transition:width 150ms; } .mic.on { color:var(--vgd-danger); border-color:var(--vgd-danger); } #read[aria-pressed=true] .mute, #read[aria-pressed=false] .loud { display:none; } #read[aria-pressed=false] { color:var(--vgd-muted); } #read.on { color:var(--vgd-accent-strong); }
 
   #menu { position:fixed; z-index:5; width:290px; max-width:calc(100vw - 16px); overflow-y:auto; padding:6px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
