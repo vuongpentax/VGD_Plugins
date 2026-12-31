@@ -97,7 +97,7 @@ Cần micro. Lần đầu phải có mạng để tải gói nghe tiếng Việt
 
 ## Bot đọc câu trả lời
 
-1. Bấm nút loa cạnh micro. Lần đầu bấm **Tải giọng đọc** (97 MB, một lần); máy tự đọc, chữ không gửi đi đâu.
+1. Bấm nút loa ở góc trái trên đầu khung. Lần đầu bấm **Tải giọng đọc** (97 MB, một lần); máy tự đọc, chữ không gửi đi đâu.
 2. Chọn giọng trong ô hiện ra. Muốn đổi giọng sau này thì tắt loa rồi bật lại.
 3. Bấm nút loa để tắt tiếng, bot im ngay. Bấm micro hay gửi tin mới thì bot cũng im.
 4. Bot chỉ đọc đoạn chat đang mở, tối đa chừng một phút; bỏ qua bảng, mã lệnh, đường dẫn.

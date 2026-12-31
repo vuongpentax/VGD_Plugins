@@ -25,7 +25,7 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Mở cùng Windows: bong bóng tự mở lúc đăng nhập, thu gọn sẵn. Tắt sẵn.
 - Đoạn chat dài thì tự rút gọn: bot lập phiếu tóm tắt rồi làm tiếp từ phiếu, tin sau nhẹ hơn. Phần chat cũ còn nguyên trên màn hình, phiếu xem và sửa được, nối lại đoạn đầy đủ được, tắt được. Bot trả lời 1 đến 3 câu, hỏi mỗi lần một câu.
 - Nói thay vì gõ ở ô nhắn và ô comment: bong bóng tự nghe tiếng Việt ngay trên máy, không gửi tiếng nói đi đâu (xem `mcp/VGD_AI_Chat_Panel/README.md`, mục Giọng nói). Bản cài thiếu phần nghe thì dùng giọng nói của Windows 11 (Win + H).
-- Bot đọc câu trả lời thành tiếng, tắt sẵn, có nút loa cạnh micro. Xoá tất cả đoạn chat cũ bằng một nút.
+- Bot đọc câu trả lời thành tiếng, tắt sẵn, có nút loa trên đầu khung. Xoá tất cả đoạn chat cũ bằng một nút.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
 - Sửa món có sẵn bằng công cụ: khoan lỗ và dãy lỗ, vát, bo cạnh, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu. Cả lần gọi là một bước Undo; món không còn kín thì huỷ.
 - Đọc và sửa file LayOut không cần mở LayOut: kiểu kích thước, nhãn, khung hình, cập nhật theo model đang mở, xuất PDF chọn trang. Luôn ghi ra bản mới.
