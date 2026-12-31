@@ -21,7 +21,7 @@ function openKept(open) {
   $('kept').hidden = !open;
   $('kept-open').setAttribute('aria-expanded', open);
   if (!open) return;
-  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openPhone(false);
+  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openPhone(false); openDiary(false);
   $('log').scrollTop = 0;
   sketchup.kept();
 }

@@ -44,7 +44,7 @@ module VGD
 
       def status_menu
         here = room
-        choices = { 'quyen' => 'Cấp độ quyền', 'model' => 'Model', 'app' => 'App', 'mo' => 'Mở phần mềm', 'chup' => 'Chụp cửa sổ', 'doan' => 'Đoạn chat' }
+        choices = { 'quyen' => 'Cấp độ quyền', 'model' => 'Model', 'app' => 'App', 'mo' => 'Mở phần mềm', 'chup' => 'Chụp cửa sổ', 'nhatky' => 'Nhật ký', 'doan' => 'Đoạn chat' }
         choices['dung'] = 'Dừng việc đang làm' if here.busy? || here.moving? || here.board_moving?
         choices['lui'] = 'Hoàn tác cả lượt' if here.phone_can_undo?
         menu('trangthai', html: safe(here.phone_status), choices: choices, wide: 2) do |key|
@@ -54,6 +54,7 @@ module VGD
           when 'app' then app_menu
           when 'mo' then open_menu('')
           when 'chup' then shot
+          when 'nhatky' then diary_menu
           when 'doan' then room_menu
           when 'dung' then stop
           when 'lui' then undo_menu
@@ -292,6 +293,44 @@ module VGD
           last = one.phone_last
           say(last) if last
           "Đang ở đoạn: #{one.title}"
+        end
+      end
+
+      # ---- /nhatky
+
+      def diary_menu
+        menu('nhatky', diary_page) do |key|
+          if %w[bat tat].include?(key)
+            room.diary_turn(key == 'bat')
+            diary_page
+          else
+            send_diary(key)
+            nil
+          end
+        end
+      end
+
+      def diary_page
+        list = Diary.list(RECENT)
+        about = Diary.on? ? 'Đang bật: bot sửa gì trong phần mềm thì chụp lại, xong lượt thì ghép thành video.' : 'Đang tắt. Bật thì từ việc sau mới có.'
+        { html: [bold('Nhật ký màn hình'), about, ('Bấm một cuốn để nhận video qua Telegram.' if list.any?)].compact.join("\n"),
+          choices: { (Diary.on? ? 'tat' : 'bat') => (Diary.on? ? 'Tắt nhật ký' : 'Bật nhật ký') }.merge(list.map { |one| [one['ma'], "#{one['luc'][0, 5]} #{one['luc'][-5, 5]}, #{one['buoc']} bước: #{one['ten']}"] }.to_h) }
+      end
+
+      def send_diary(id)
+        one = Diary.find(id) && Diary.about(Diary.find(id))
+        return say('Nhật ký đó không còn.') unless one
+        return say('Cuốn này đang ghi hoặc đang ghép, lát nữa bấm lại.') if one['dang']
+
+        words = "#{one['luc']}, #{one['buoc']} bước, #{one['app'].join(', ')}"
+        unless one['phim']
+          say("Máy này chưa làm được video#{": #{one['loi']}" if one['loi']}. Các bước đã ghi:")
+          return send_file('nhat_ky.txt', 'text/plain', one['dong'].join("\n"))
+        end
+
+        say("Đang gửi video #{Stash.human(File.size(one['phim']))}.", silent: true)
+        send_file('nhat_ky.mp4', 'video/mp4', File.binread(one['phim']), 'sendVideo', 'video', 'caption' => words, 'supports_streaming' => 'true') do |error|
+          say('Chưa gửi được video, mạng ở máy tính có thể đang yếu. Bấm lại để gửi lần nữa.') if error
         end
       end
 

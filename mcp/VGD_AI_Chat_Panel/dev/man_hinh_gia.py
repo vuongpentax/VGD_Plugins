@@ -30,6 +30,13 @@ def main():
         with open(state, 'w', encoding='utf-8') as f:
             json.dump(now, f)
         said = {'con': False}
+    elif work == 'ghep':
+        if now.get('khong_ghep'):
+            said = {'loi': now['khong_ghep']}
+        else:
+            with open(order['tep'], 'wb') as f:
+                f.write(b'\x00\x00\x00\x18ftypmp42' + b'phim' * 50)
+            said = {'giay': len(order['anh']) * order['giay'], 'co': 212}
     elif work == 'mo':
         said = {'mo': True}
     with open(sys.argv[2] + '.do', 'w', encoding='utf-8') as f:

@@ -1,6 +1,7 @@
 // Việc với màn hình mà phần chat nhờ làm: chụp cửa sổ phần mềm, xem hộp thoại đang chặn, bấm nút của nó, mở phần mềm.
 //   VGD_AI_Chat.exe viec <tệp JSON vào> <tệp JSON ra>      làm đúng một việc rồi thoát, không hiện cửa sổ nào (app/man_hinh.rb gọi)
 // Chạy tiến trình riêng để phần mềm kia có treo thì khung chat và bot vẫn chạy; quá giờ thì bên gọi tắt tiến trình này.
+// Ghép ảnh thành video: GhepPhim.cs.
 // Chụp bằng PrintWindow: cửa sổ bị che, nằm ở màn hình khác vẫn chụp được. Không gửi ảnh đi đâu, chỉ ghi ra tệp được chỉ.
 using System;
 using System.Collections.Generic;
@@ -45,6 +46,7 @@ namespace VGD.Khung
                 case "chup": return Shoot(order);
                 case "bam": return Press(order);
                 case "mo": return Open(order);
+                case "ghep": return Film.Make(order);
                 default: return Bad("Việc lạ");
             }
         }
@@ -56,8 +58,9 @@ namespace VGD.Khung
         {
             int only = Number(order, "pid");
             if (only > 0) return new[] { only };
-            HashSet<string> names = new HashSet<string>(((object[])order["ten"]).Cast<string>(), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> names = new HashSet<string>((order.ContainsKey("ten") ? (object[])order["ten"] : new object[0]).Cast<string>(), StringComparer.OrdinalIgnoreCase);
             List<int> found = new List<int>();
+            if (names.Count == 0) return found;
             foreach (Process process in Process.GetProcesses())
                 using (process) if (names.Contains(process.ProcessName)) found.Add(process.Id);
             return found;
@@ -96,10 +99,10 @@ namespace VGD.Khung
 
         // ---- chụp
 
-        // pid, tep, rong: cạnh dài nhất. mo_ra: đang thu nhỏ thì hiện lại (không giành con trỏ). JPEG
+        // pid hoặc ten, tep, rong: cạnh dài nhất. mo_ra: đang thu nhỏ thì hiện lại (không giành con trỏ). JPEG
         static object Shoot(Dictionary<string, object> order)
         {
-            IntPtr main = Native.MainOf(new HashSet<int> { Number(order, "pid") });
+            IntPtr main = Native.MainOf(new HashSet<int>(Names(order)));
             if (main == IntPtr.Zero) return Bad("Không thấy cửa sổ");
             if (Native.IsHungAppWindow(main)) return Bad("Phần mềm đang bận hoặc treo");
             if (Native.IsIconic(main))
