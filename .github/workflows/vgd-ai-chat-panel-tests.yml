@@ -45,6 +45,33 @@ jobs:
           path: anh
           if-no-files-found: ignore
 
+  cap-nhat:
+    name: Cập nhật từ bản cũ lên bản mới
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+      - run: python -m pip install pillow
+      - name: Chọn bản, kiểm gói, trình cài
+        run: ruby mcp/VGD_AI_Chat_Panel/dev/test_cap_nhat.rb
+      - name: Cập nhật thật, và trả lại bản cũ khi hỏng
+        if: ${{ !cancelled() }}
+        run: |
+          python mcp/VGD_AI_Chat_Panel/dev/package.py
+          if ($LASTEXITCODE) { exit 1 }
+          python mcp/VGD_AI_Chat_Panel/dev/test_cap_nhat_windows.py (Get-ChildItem mcp/VGD_AI_Chat_Panel/outputs/VGD_AI_Chat_v*.zip).FullName
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: anh-cap-nhat
+          path: anh
+          if-no-files-found: ignore
+
   ban-max:
     name: 3ds Max ${{ matrix.max }}
     runs-on: windows-latest

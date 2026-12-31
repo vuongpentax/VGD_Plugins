@@ -206,6 +206,7 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
     check('điện thoại: gọi mạng, khoá mã bot bằng Windows', said == 'xong' and time.time() - start < 100, said)
     run('điện thoại nhắn vào khung chat', here / 'test_dien_thoai.py', installed, seconds=500)
     run('điều khiển từ điện thoại, báo khi bot dừng', here / 'test_dien_thoai_lenh.py', installed)
+    run('báo có bản mới, nút Cập nhật', here / 'test_cap_nhat.py', installed)
     run('chụp cửa sổ, bấm hộp thoại', here / 'test_man_hinh_windows.py', installed, seconds=200)
     run('tin gửi lúc bot đang làm', here / 'test_hang_cho.py', installed)
     run('bot điều phối', here / 'test_dieu_phoi.py', installed)

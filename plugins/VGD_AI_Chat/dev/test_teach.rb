@@ -103,7 +103,8 @@ module AiChatTeachTest
     panel = File.expand_path(File.join(__dir__, '..', '..', '..', 'mcp', 'VGD_AI_Chat_Panel', 'app'))
     files = [root, panel].flat_map { |dir| Dir.glob(File.join(dir, '**', '*.{rb,md,js,html}')) }.reject { |f| f.include?('/vendor/') }
     text = files.map { |f| [f, File.read(f, encoding: 'UTF-8')] }.to_h
-    found = text.select { |_, t| t =~ /VGD_Claude_Chat_Skills|raw\.githubusercontent|api\.github\.com|\{\{QUY_CHUAN\}\}/ }.keys
+    # Phần dò bản mới hỏi GitHub danh sách bản phát hành, không tải hướng dẫn
+    found = text.reject { |f, _| f.end_with?('/app/cap_nhat/ban.rb') }.select { |_, t| t =~ /VGD_Claude_Chat_Skills|raw\.githubusercontent|api\.github\.com|\{\{QUY_CHUAN\}\}/ }.keys
     check 'không còn chỗ nào tải hay trỏ tới repo hướng dẫn', files.size > 60 && found.empty?, found
     taught = text.select { |f, _| f.end_with?('.md') }
     habits = taught.select { |_, t| t =~ /17[.,]5|dày 18|cao 40|Hông trái|hậu tủ giữ|không khoét rãnh/i }.keys

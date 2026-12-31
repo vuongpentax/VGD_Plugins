@@ -158,6 +158,12 @@ jobs:
           VGD_JSQR_MODULE: ${{ runner.temp }}/qr/node_modules/jsqr
           VGD_SHOTS: ${{ runner.temp }}/anh
         run: node plugins/VGD_AI_Chat/dev/test_dien_thoai_ui.cjs
+      - name: Test mục Cập nhật
+        if: ${{ !cancelled() }}
+        env:
+          VGD_PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright
+          VGD_SHOTS: ${{ runner.temp }}/anh
+        run: node plugins/VGD_AI_Chat/dev/test_cap_nhat_ui.cjs
       - name: Test hàng chờ tin nhắn
         if: ${{ !cancelled() }}
         env:

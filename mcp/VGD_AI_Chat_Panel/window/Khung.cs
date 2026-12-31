@@ -34,6 +34,27 @@ namespace VGD.Khung
         {
             Native.Sharp();
             if (args.Length == 3 && args[0] == "viec") return Errand.Run(args[1], args[2]);
+            if (Updating(args)) return 0;
+            return Open(args);
+        }
+
+        // Đang thay tệp để lên bản mới (app/cap_nhat/cai.rb giữ sự kiện này): không mở, vì mở lúc này là giữ tệp làm hỏng việc cài. Xong thì nó tự mở lại
+        static bool Updating(string[] args)
+        {
+            EventWaitHandle busy;
+            if (!EventWaitHandle.TryOpenExisting("VGD_AI_Chat_cai", out busy)) return false;
+            busy.Dispose();
+            // Windows, SketchUp tự mở thì không ai ngồi đọc lời báo; bộ cài gọi bieu_tuong
+            string how = args.Length > 0 ? args[0] : "";
+            if (how == "bieu_tuong") return false;
+            if (how != "hien" && how != "cung_windows") MessageBox.Show("Đang cập nhật. Chừng một phút nữa khung chat tự mở lại.", "VGD AI Chat", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return true;
+        }
+
+        // Để riêng: gọi tới hàm này mới nạp thư viện của cửa sổ
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static int Open(string[] args)
+        {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length > 0 && args[0] == "bieu_tuong") { if (Shortcut.WithWindows) Shortcut.Make(true); return Shortcut.Make(false) ? 0 : 1; }

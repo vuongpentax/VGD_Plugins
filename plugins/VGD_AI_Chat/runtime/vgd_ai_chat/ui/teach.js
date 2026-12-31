@@ -140,7 +140,7 @@ function openTeach(box, button, open, load) {
   $(box).hidden = !open;
   $(button).setAttribute('aria-expanded', open);
   if (!open) return closeTaught(box);
-  [[openRules, 'rules'], [openKnow, 'know'], [openSkills, 'skills'], [openOutside, 'outside'], [openCraft, 'craft'], [openPhone, 'phone'], [openKept, 'kept']].forEach(([shut, other]) => { if (other !== box) shut(false); });
+  [[openRules, 'rules'], [openKnow, 'know'], [openSkills, 'skills'], [openOutside, 'outside'], [openCraft, 'craft'], [openPhone, 'phone'], [openKept, 'kept'], [openUpdate, 'update']].forEach(([shut, other]) => { if (other !== box) shut(false); });
   $('log').scrollTop = 0;
   load();
 }

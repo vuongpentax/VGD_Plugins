@@ -4,11 +4,16 @@ title Cai dat VGD AI Chat cho SketchUp, 3ds Max, AutoCAD
 rem Mot lan bam cai het: plugin cho moi ban SketchUp tu 2022, bong bong chat chung, phan noi 3ds Max va AutoCAD. Khong can quyen quan tri, khong tai gi ve.
 rem Chi ghi vao thu muc cua nguoi dung. Phan nao hong thi bao phan do, may phan con lai van cai.
 rem CAI_DAT.BAT /im: khong dung lai cho bam phim (dung khi test).
+rem VGD_PHAN: nut Cap nhat trong khung chat (app\cap_nhat\cai.rb) dat, chi cai cac phan ghi trong do: bb su max cad. Khung chat da xem phan mem nao dang mo.
 
 cd /d "%~dp0tep_cai" 2>nul || goto chua_giai_nen
 for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs cua_so\VGD_AI_Chat.ico sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
 if not defined LOCALAPPDATA goto khong_ghi
 if not defined APPDATA goto khong_ghi
+
+set "LAM_bb=" & set "LAM_su=" & set "LAM_max=" & set "LAM_cad="
+if defined VGD_PHAN (for %%P in (%VGD_PHAN%) do set "LAM_%%P=1") else for %%P in (bb su max cad) do set "LAM_%%P=1"
+if defined VGD_PHAN goto cai
 
 rem Phan mem dang mo thi khong tu tat, de nguoi dung luu bai da
 :xem_dang_mo
@@ -36,24 +41,25 @@ set "NGUON=%~dp0tep_cai"
 powershell -NoProfile -NonInteractive -Command "Get-ChildItem -LiteralPath $env:NGUON -Recurse -File | Unblock-File" >nul 2>&1
 
 rem Bong bong dang chay thi bao no tu tat, vi dang chay thi khong thay tep duoc
-powershell -NoProfile -NonInteractive -Command "try { [Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set(); Start-Sleep 5 } catch { }" >nul 2>&1
+if defined LAM_bb powershell -NoProfile -NonInteractive -Command "try { [Threading.EventWaitHandle]::OpenExisting('VGD_AI_Chat_tat').Set(); Start-Sleep 5 } catch { }" >nul 2>&1
 
 echo Dang cai cho SketchUp...
-for /L %%N in (2022,1,2035) do call :sketchup %%N
+if defined LAM_su for /L %%N in (2022,1,2035) do call :sketchup %%N
 echo Dang cai bong bong chat...
 set "LOI=" & set "ICON_LOI="
-call :bong_bong
+if defined LAM_bb call :bong_bong
 if defined LOI set "HONG=1"
 set "BB_LOI=%LOI%"
 echo Dang cai phan noi 3ds Max...
 set "MAX_LOI="
-robocopy "3dsmax" "%MAX%" /E %CHEP% >nul
-if errorlevel 8 set "MAX_LOI=khong ghi duoc vao thu muc cua ban" & set "HONG=1"
+if defined LAM_max robocopy "3dsmax" "%MAX%" /E %CHEP% >nul
+if defined LAM_max if errorlevel 8 set "MAX_LOI=khong ghi duoc vao thu muc cua ban" & set "HONG=1"
 echo Dang cai phan noi AutoCAD...
 set "CAD_LOI="
 set "GHI=%TEMP%\vgd_cai_autocad.txt"
-call "autocad\CAI_DAT.BAT" /im >"%GHI%" 2>&1
-if errorlevel 1 set "CAD_LOI=1" & set "HONG=1"
+if defined LAM_cad call "autocad\CAI_DAT.BAT" /im >"%GHI%" 2>&1
+if defined LAM_cad if errorlevel 1 set "CAD_LOI=1" & set "HONG=1"
+if defined VGD_PHAN goto xong_phan
 for /L %%N in (2022,1,2035) do call :tim_autodesk %%N
 
 echo.
@@ -87,6 +93,15 @@ if defined HONG goto hong
 if /i "%~1"=="/im" exit /b 0
 echo.
 pause
+exit /b 0
+
+:xong_phan
+if defined SU_HONG echo SketchUp hong: %SU_HONG%
+if defined BB_LOI echo Bong bong hong: %BB_LOI%
+if defined MAX_LOI echo 3ds Max hong: %MAX_LOI%
+if defined CAD_LOI type "%GHI%"
+del /q "%GHI%" >nul 2>&1
+if defined HONG exit /b 1
 exit /b 0
 
 rem ---- tung viec
@@ -134,6 +149,8 @@ if exist "%DICH%\VGD_AI_Chat.exe" goto bb_dang_mo
 ren "%DICH%\moi.exe" "VGD_AI_Chat.exe"
 if errorlevel 1 goto bb_dang_mo
 del /q "%DICH%\cu_*.exe" >nul 2>&1
+rem Cap nhat thi bieu tuong cu van dung; nguoi dung da xoa no thi khong dat lai
+if defined VGD_PHAN exit /b 0
 start "" /wait "%DICH%\VGD_AI_Chat.exe" bieu_tuong
 if errorlevel 1 set "ICON_LOI=1"
 exit /b 0

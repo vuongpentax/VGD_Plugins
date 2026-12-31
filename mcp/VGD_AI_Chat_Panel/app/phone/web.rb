@@ -17,12 +17,15 @@ module VGD
         STATUS_AS_NUMBER = 19 | 0x20000000
         REDIRECT_POLICY = 88
         NEVER = 0
+        # Theo địa chỉ chuyển tiếp, trừ khi nó bỏ https
+        SAFE_ONLY = 1
         CONNECT_MS = 15_000
         # Trả lời dài hơn chừng này thì bỏ
         MOST = 25_000_000
 
-        # base: "https://tên máy", hoặc kèm cổng
-        def initialize(base)
+        # base: "https://tên máy", hoặc kèm cổng. follow: theo địa chỉ chuyển tiếp, chỉ dùng khi trong lời gọi không có gì bí mật (GitHub đưa tệp qua máy khác)
+        def initialize(base, follow: false)
+          @follow = follow
           @secure = base.start_with?('https://')
           @host, port = base.sub(%r{\Ahttps?://}, '').split(':')
           @port = (port || (@secure ? 443 : 80)).to_i
@@ -34,7 +37,7 @@ module VGD
           call('WinHttpSetTimeouts', [PTR, INT, INT, INT, INT], INT, session, CONNECT_MS, CONNECT_MS, CONNECT_MS * 4, (wait * 1000).to_i)
           server = keep(call('WinHttpConnect', [PTR, PTR, INT, INT], PTR, session, wide(@host), @port, 0))
           asked = keep(call('WinHttpOpenRequest', [PTR, PTR, PTR, PTR, PTR, PTR, INT], PTR, server, wide(verb), wide(path), nil, nil, nil, @secure ? SECURE : 0))
-          good(call('WinHttpSetOption', [PTR, INT, PTR, INT], INT, asked, REDIRECT_POLICY, [NEVER].pack('L'), 4))
+          good(call('WinHttpSetOption', [PTR, INT, PTR, INT], INT, asked, REDIRECT_POLICY, [@follow ? SAFE_ONLY : NEVER].pack('L'), 4))
           heads = type ? "Content-Type: #{type}\r\n" : ''
           body = body.to_s.b
           good(call('WinHttpSendRequest', [PTR, PTR, INT, PTR, INT, INT, Fiddle::TYPE_LONG_LONG], INT, asked, wide(heads), heads.size, body, body.bytesize, body.bytesize, 0))

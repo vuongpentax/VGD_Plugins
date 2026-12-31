@@ -9,4 +9,5 @@ VGD::AiChat::PhoneLink::Telegram.base = base
 VGD::AiChat::PhoneLink::Idle.define_singleton_method(:seconds) { ENV['VGD_TEST_IDLE'] ? File.read(ENV['VGD_TEST_IDLE']).to_f : 0.0 }
 require File.join(__dir__, 'man_hinh_gia.rb') if ENV['VGD_TEST_MAN_HINH']
 require File.join(__dir__, 'thiet_ke_gia.rb') if ENV['VGD_TEST_COREL']
+require File.join(__dir__, 'cap_nhat_gia.rb') if ENV['VGD_TEST_GITHUB']
 load File.join(app, 'khung.rb')

@@ -16,7 +16,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page craft craft_kits office design apps parts panel_tools su_side man_hinh panel phone phone_menu phone_watch phone_room queue_room notice jobs jobs_room lam_tiep brief brief_room rooms window_dock].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page craft craft_kits office design apps parts panel_tools su_side man_hinh panel phone phone_menu phone_watch phone_room queue_room notice jobs jobs_room lam_tiep brief brief_room rooms window_dock cap_nhat].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -53,6 +53,7 @@ module VGD
           exit!
         end
         @rooms.phone = @phone = Phone.new(@rooms)
+        @rooms.updater = @updater = Updater.new(@rooms) { say('TAT') }
         @rooms.show
         @dock&.fold(true) if @folded
         say("TRANG #{JSON.generate(@page.address)}")
@@ -60,7 +61,8 @@ module VGD
           @page.wait([UI.next_timer, 0.05].min)
           @page.tick
           UI.run_timers
-          tick_phone
+          quietly { @phone.tick }
+          quietly { @updater.tick }
         end
       ensure
         @phone&.shutdown
@@ -68,15 +70,15 @@ module VGD
         @page&.close
         # Chương trình vừa bị dừng có thể còn giữ tệp một lúc
         5.times { Dir.exist?(File.join(Store.root, "run_#{Process.pid}")) ? (sleep 0.3; Store.remove_run_dir) : break }
-        # Luồng đang chờ Telegram trả lời thì không cắt ngang được, đừng để chương trình nằm chờ nó
-        exit! if $!.nil? && @phone&.alive?
+        # Luồng đang chờ Telegram, GitHub trả lời thì không cắt ngang được, đừng để chương trình nằm chờ nó
+        exit! if $!.nil? && (@phone&.alive? || @updater&.alive?)
       end
 
       private
 
-      # Phần điện thoại có hỏng thì khung chat vẫn chạy
-      def tick_phone
-        @phone.tick
+      # Phần điện thoại, phần cập nhật có hỏng thì khung chat vẫn chạy
+      def quietly
+        yield
       rescue StandardError => e
         log(e)
       end

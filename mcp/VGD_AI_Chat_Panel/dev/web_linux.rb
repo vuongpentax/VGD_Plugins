@@ -6,8 +6,9 @@ module VGD
   module AiChat
     module PhoneLink
       class Web
-        def initialize(base)
+        def initialize(base, follow: false)
           @uri = URI(base)
+          @follow = follow
         end
 
         def request(verb, path, type, body, wait)
@@ -18,6 +19,10 @@ module VGD
           asked['Content-Type'] = type if type
           asked.body = body if verb == 'POST'
           answer = http.request(asked)
+          if @follow && answer.is_a?(Net::HTTPRedirection)
+            to = URI(answer['location'])
+            return self.class.new("#{to.scheme}://#{to.host}:#{to.port}", follow: true).request(verb, to.request_uri, type, body, wait)
+          end
           [answer.code.to_i, answer.body.to_s.b]
         rescue SystemCallError, IOError, Timeout::Error, SocketError
           raise Unreachable, 'Lỗi mạng'
