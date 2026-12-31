@@ -78,7 +78,7 @@ module VGD
 
         # box: Window#box. key: một nút trong đó, hoặc 13, 27 là phím Enter, Esc. once: không tự gửi lại khi hộp còn mở
         def press(box, key, once: false, &done)
-          ask('bam', { 'hop' => box['cua_so'], 'mot_lan' => once }.merge(key.is_a?(Hash) ? { 'nut' => key['cua_so'] } : { 'phim' => key }), &done)
+          ask('bam', { 'hop' => box['cua_so'] }.merge(once ? { 'mot_lan' => true } : {}, key.is_a?(Hash) ? { 'nut' => key['cua_so'] } : { 'phim' => key }), &done)
         end
 
         # Khối nhận mã các phần mềm chính (su, max, cad) đã cài trên máy, nil là hỏi không được
