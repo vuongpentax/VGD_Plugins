@@ -51,6 +51,7 @@ module VGD
   end
 end
 require File.join(HERE, 'nghe.rb')
+require File.join(HERE, 'doc_chu.rb')
 Heard, Sound, Store = VGD::AiChat::Heard, VGD::AiChat::Sound, VGD::AiChat::Store
 
 class TestHeard < Minitest::Test
@@ -86,6 +87,28 @@ class TestHeard < Minitest::Test
 
   def test_bold_is_safe_html
     assert_equal 'Cao <b>2400</b> &lt;b&gt; &amp; sâu <b>sáu trăm</b>.', Heard.bold('Cao 2400 <b> & sâu sáu trăm.')
+  end
+end
+
+class TestSpoken < Minitest::Test
+  def parts(text)
+    VGD::AiChat::Spoken.parts(text)
+  end
+
+  def test_markdown_becomes_speech
+    assert_equal ['Đã dựng xong tủ bếp trong 3ds Max: Tủ dưới: 2400 nhân 600 nhân 820 mi li mét. Mặt đá dày 20 mi li mét. Xem ở đây. Soi lại cánh. Trần cao 2.75 mét, sơn 85 phần trăm.'],
+                 parts("Đã dựng xong **tủ bếp** trong `3ds Max`:\n\n- Tủ dưới: 2400 x 600 x 820 mm\n- Mặt đá dày 20mm\n\n| a | b |\n|---|---|\n\n```ruby\nputs 1\n```\nXem [ở đây](https://a.b/c).\n1. Soi lại cánh 👍\n2. Trần cao 2.75m, sơn 85%")
+  end
+
+  def test_only_the_file_name_of_a_path
+    assert_equal ['Lưu ở Tủ áo.skp rồi, bản kia x.max và bên/ngoài, tỷ lệ 1/50.'], parts('Lưu ở C:\\Dự án\\Nhà A\\Tủ áo.skp rồi, bản kia D:/x.max và bên/ngoài, tỷ lệ 1/50')
+  end
+
+  def test_long_answers_are_cut
+    found = parts('Câu này khá dài để thử. ' * 60)
+    assert found.sum(&:size) < 760
+    assert found.last.end_with?('Phần còn lại xem trong khung chat.')
+    assert_empty parts("```\nx\n```")
   end
 end
 

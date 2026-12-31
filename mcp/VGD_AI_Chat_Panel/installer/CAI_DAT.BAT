@@ -7,7 +7,7 @@ rem CAI_DAT.BAT /im: khong dung lai cho bam phim (dung khi test).
 rem VGD_PHAN: nut Cap nhat trong khung chat (app\cap_nhat\cai.rb) dat, chi cai cac phan ghi trong do: bb su max cad. Khung chat da xem phan mem nao dang mo.
 
 cd /d "%~dp0tep_cai" 2>nul || goto chua_giai_nen
-for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs cua_so\GhepPhim.cs cua_so\VGD_AI_Chat.ico sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
+for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe khung\nghe\VGD_nghe.exe cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs cua_so\GhepPhim.cs cua_so\VGD_AI_Chat.ico sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
 if not defined LOCALAPPDATA goto khong_ghi
 if not defined APPDATA goto khong_ghi
 
@@ -136,7 +136,7 @@ if not exist "%DICH%" mkdir "%DICH%" 2>nul
 if not exist "%DICH%" set "LOI=khong ghi duoc vao thu muc cua ban" & exit /b 0
 rem Phien cu dang mo thi doi ten tep exe, lan cai sau don
 del /q "%DICH%\cu_*.exe" >nul 2>&1
-for %%T in (ruby app chat giay_phep) do (
+for %%T in (ruby app chat nghe giay_phep) do (
   robocopy "khung\%%T" "%DICH%\%%T" /MIR %CHEP% >nul
   if errorlevel 8 goto bb_dang_mo
 )

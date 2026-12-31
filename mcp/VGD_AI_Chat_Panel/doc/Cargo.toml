@@ -1,0 +1,21 @@
+[package]
+name = "vgd_doc"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "VGD_doc"
+path = "src/main.rs"
+
+[dependencies]
+# Mã vina-tts tải về thư mục này, đúng commit ghi trong .github/workflows/vgd-ai-chat-doc.yml.
+# Bỏ phần dòng lệnh, máy chủ web, nghe, đọc tệp ghi âm: chỉ còn phần đọc chữ ra tiếng, không có mã gọi mạng
+vina-tts = { path = "vina-tts/crates/vina-tts", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

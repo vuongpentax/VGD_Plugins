@@ -187,7 +187,7 @@
   @media (max-height:640px) { #offer span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
   #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; }
-  #voice-bar { height:6px; margin:0 0 8px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } #voice-bar i { display:block; width:0; height:100%; background:var(--vgd-accent); transition:width 150ms; } .mic.on { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  #voice-bar { height:6px; margin:0 0 8px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } #voice-bar i { display:block; width:0; height:100%; background:var(--vgd-accent); transition:width 150ms; } .mic.on { color:var(--vgd-danger); border-color:var(--vgd-danger); } #read[aria-pressed=true] .mute, #read[aria-pressed=false] .loud { display:none; } #read[aria-pressed=false] { color:var(--vgd-muted); } #read.on { color:var(--vgd-accent-strong); }
 
   #menu { position:fixed; z-index:5; width:290px; max-width:calc(100vw - 16px); overflow-y:auto; padding:6px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
   #menu button { display:block; width:100%; text-align:left; border-color:transparent; background:none; padding:7px 28px 7px 10px; position:relative; } #menu button:hover, #menu button:focus-visible { background:var(--vgd-elevated); border-color:transparent; outline:none; }
@@ -475,7 +475,7 @@
     <p id="files-long" role="status" hidden></p>
     <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
     <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><button class="write" id="boss" type="button" aria-label="Điều phối" aria-pressed="false" title="Điều phối: bot chỉ chia việc, mỗi phần mềm một bot làm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v5M12 9H6v4M12 9h6v4M9.8 4h4.4M3.5 13h5v6h-5zM15.5 13h5v6h-5zM9.5 16h5"/></svg><span>Điều phối</span></button><button class="icon" id="snip" type="button" aria-label="Chụp vùng" title="Chụp một vùng trên màn hình, như trang LayOut, rồi gửi kèm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg></button><span class="gap"></span>
-      <button class="icon mic" type="button" data-for="text"></button>
+      <button class="icon" id="read" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button class="icon mic" type="button" data-for="text"></button>
       <button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button></div>
     <input type="file" id="pick-file" multiple hidden><input type="file" id="pick-md" accept=".md,.markdown,.txt" multiple hidden>
   </div>
@@ -513,6 +513,7 @@
 <script src="jobs.js"></script>
 <script src="brief.js"></script>
 <script src="voice.js"></script>
+<script src="read.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
@@ -1470,7 +1471,7 @@ const handlers = {
     toBottom();
     if (e.draft && !$('text').value && !images.length && !files.length) takeDraft(e.draft);
   },
-  clear_old: askClear, queue: showQueue, board: showBoard, brief: showBrief, take_back: e => { if (!typedSome()) takeDraft(e.value); },
+  clear_old: askClear, read_set: showRead, read: readAloud, queue: showQueue, board: showBoard, brief: showBrief, take_back: e => { if (!typedSome()) takeDraft(e.value); },
   undo(e) {
     const follow = atBottom();
     $('undo').hidden = !e.ready && !e.backup;
@@ -1545,7 +1546,7 @@ function changeTab(e) {
     if (draftTimer || filesBusy()) saveDraft();
     $('text').value = ''; images = []; files = []; marks.clear(); showImages(); showFiles(); grow();
     spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
-    dropTake(); $('voice').hidden = true;
+    dropTake(); stopReading(); $('voice').hidden = true;
   }
   tabId = e.tab;
 }
@@ -1591,6 +1592,7 @@ function refreshSend() {
 function send() {
   // Đang nói mà bấm Gửi hay Enter là nói xong, chữ hiện ra soi rồi mới gửi
   if (take) return endTake();
+  stopReading();
   const text = $('text').value;
   if ((running && !queue) || busyElsewhere || busyApp || filesBusy() || (!text.trim() && !images.length && !readyFiles().length)) return;
   clearTimeout(draftTimer);
@@ -1635,6 +1637,7 @@ function watchInput(e) {
 function talk(box, agreed) {
   // Đang thu mà bấm lại nút đó là nói xong
   if (recording()) { if (take.box === box) return endTake(); dropTake(); }
+  stopReading();
   voiceBox = box;
   voiceWaits = true;
   if (box === 'text') spoken = true;
@@ -1672,6 +1675,7 @@ document.querySelectorAll('.mic').forEach(b => {
 });
 // Giữ con trỏ trong ô khi bấm nút, vì Windows gõ chữ vào ô đang có con trỏ
 document.querySelectorAll('.mic, #voice button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+$('read').onclick = pressRead;
 $('voice-go').onclick = () => (recording() ? endTake() : talk(voiceBox, true));
 $('voice-close').onclick = () => { voiceWaits = false; dropTake(); $('voice').hidden = true; };
 $('text').addEventListener('keydown', watchKey);

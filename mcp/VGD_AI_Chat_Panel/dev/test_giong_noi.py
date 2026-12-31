@@ -138,6 +138,7 @@ class Voice(td.Phone):
         before = self.turns()
         since = self.speak('NOI:vẽ tủ cao 2400 rộng 126600')
         ask = self.got(since, 'Soi lại số giúp')
+        self.quiet(0.3)
         self.say('rộng 1200, sâu 600')
         self.shows(ask, 'Đã nhận lời sửa')
         self.got(since, 'Đã nghe: ')
@@ -169,6 +170,7 @@ class Voice(td.Phone):
         self.press(self.got(since, 'Có lời xoá hoặc đè'), 'Bỏ')
         since = self.speak('NOI:vẽ tủ cao 2400')
         ask = self.got(since, 'Soi lại số giúp')
+        self.quiet(0.3)
         self.say('sai rồi')
         self.shows(ask, 'Đã bỏ')
         self.quiet(1.5)
@@ -181,6 +183,7 @@ class Voice(td.Phone):
         self.got(since, 'Đang rảnh')
         since = self.speak('NOI:vẽ tủ cao 2400')
         ask = self.got(since, 'Soi lại số giúp')
+        self.quiet(0.3)
         self.say('/dung')
         self.shows(ask, 'Đã bỏ')
         self.quiet(1)
@@ -203,6 +206,32 @@ class Voice(td.Phone):
         self.got(since, 'dài quá 10 phút')
         since = self.say(None, video_note={'file_id': 'x', 'duration': 3})
         self.got(since, 'Chỉ nghe được tin thoại của Telegram')
+
+    # ---- đọc thành tiếng
+
+    def test_20_reads_the_answer(self):
+        self.assertIs(self.khung.last('read_set')['on'], True)
+        self.khung.turn('CHO 0.1\nNOI Xong **tủ**, cao 2400 mm.')
+        self.khung.wait(lambda: self.khung.last('read'))
+        self.assertEqual(self.khung.last('read')['parts'], ['Xong tủ, cao 2400 mi li mét.'])
+
+    def test_21_mute_stays_and_phone_is_silent(self):
+        reads = len(self.khung.every('read'))
+        since = self.say('nhắn từ điện thoại')
+        self.got(since, 'Đã nghe: nhắn từ điện thoại')
+        self.idle()
+        self.quiet(0.5)
+        self.assertEqual(len(self.khung.every('read')), reads, 'việc từ điện thoại thì không đọc ở máy')
+        self.khung.call('read_on', False)
+        self.khung.wait(lambda: self.khung.last('read_set')['on'] is False)
+        self.khung.turn('NOI một')
+        self.quiet(0.5)
+        self.assertEqual(len(self.khung.every('read')), reads)
+        self.khung.call('read_on', True)
+        self.khung.wait(lambda: self.khung.last('read_set')['on'] is True)
+        self.khung.turn('HONG lỗi thử')
+        self.quiet(0.5)
+        self.assertEqual(len(self.khung.every('read')), reads, 'lượt hỏng thì không đọc')
 
     # ---- xoá tất cả đoạn chat cũ
 

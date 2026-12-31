@@ -25,7 +25,7 @@ const MIC_ERRORS = {
 
 async function startTake(seconds) {
   dropTake();
-  if (typeof stopReading === 'function') stopReading();
+  stopReading();
   const mine = take = { id: String(Math.random()).slice(2), box: voiceBox, stage: 'mo', parts: [], size: 0 };
   voiceStrip('Đang mở micro…', '', 'Bỏ');
   try {
