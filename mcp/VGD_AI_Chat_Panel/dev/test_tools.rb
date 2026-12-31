@@ -154,20 +154,20 @@ module BubbleToolsTest
       tool = C::MaxWindow::TOOL
       @link.define_singleton_method(:tools) { super() + [tool] }
       @links.begin_turn('x')
-      box = { 'cua_so' => 77, 'tua' => 'Olivia Tools', 'chu' => 'Dựng ghế cỡ nào?', 'nut' => [{ 'cua_so' => 78, 'chu' => 'Dựng', 'bat' => nil }, { 'cua_so' => 79, 'chu' => 'Smooth', 'bat' => true }] }
+      box = { 'cua_so' => 77, 'tua' => 'Chair Tools', 'chu' => 'Dựng ghế cỡ nào?', 'nut' => [{ 'cua_so' => 78, 'chu' => 'Dựng', 'bat' => nil }, { 'cua_so' => 79, 'chu' => 'Smooth', 'bat' => true }] }
       main = { 'cua_so' => 70, 'tua' => 'khach.max - 3ds Max', 'chu' => '', 'nut' => [] }
       screen([box, main])
       go = ->(mode, args) { call(gate(mode), ['ve'], tool: 'max_window', args: args) }
       said, wrong = go['plan', {}]
       check 'max_window: xem được cả ở Plan, không hỏi, không gọi qua 3ds Max', !wrong && said.include?('đứng chờ bấm') && said.include?('Dựng ghế cỡ nào?') && said.include?('Nút: Dựng | Smooth (ô chọn, đang bật)') && @asked.empty? && @link.calls.empty?, said
       check 'max_window: Plan thì không bấm', go['plan', { 'bam' => 'Dựng' }][1] && @orders.none? { |work, _| work == 'bam' }
-      check 'max_window: Accept edits thì hỏi, ghi rõ nút và hộp', !go['acceptEdits', { 'bam' => 'dựng', 'hop' => 'olivia' }][1] && @asked.size == 1 && @asked[0][0] == [R::COMMAND] && @asked[0][2].include?('Bấm dựng trong hộp "Olivia Tools"') &&
+      check 'max_window: Accept edits thì hỏi, ghi rõ nút và hộp', !go['acceptEdits', { 'bam' => 'dựng', 'hop' => 'chair' }][1] && @asked.size == 1 && @asked[0][0] == [R::COMMAND] && @asked[0][2].include?('Bấm dựng trong hộp "Chair Tools"') &&
                                                                         @orders.last == ['bam', { 'hop' => 77, 'mot_lan' => true, 'nut' => 78 }], [@asked, @orders]
       @allow = false
       check 'max_window: không cho thì không bấm', go['acceptEdits', { 'bam' => 'Dựng' }][1] && @orders.count { |work, _| work == 'bam' } == 1
       @allow = true
       check 'max_window: Toàn quyền thì bấm luôn, phím Esc cũng được', !go['toanQuyen', { 'bam' => 'Esc' }][1] && @asked.empty? && @orders.last == ['bam', { 'hop' => 77, 'mot_lan' => true, 'phim' => 27 }], @orders
-      check 'max_window: nút không có, hộp không có thì nói rõ', go['acceptEdits', { 'bam' => 'x' }][0].include?('Không có nút') && go['acceptEdits', { 'hop' => 'xyz' }][0].include?('Olivia Tools')
+      check 'max_window: nút không có, hộp không có thì nói rõ', go['acceptEdits', { 'bam' => 'x' }][0].include?('Không có nút') && go['acceptEdits', { 'hop' => 'xyz' }][0].include?('Chair Tools')
       [['Cho phép? VGD 3dsMax MCP', 'Cho phép'], ['Scene Security Tools', 'OK']].each do |title, button|
         screen([box.merge('tua' => title, 'nut' => [{ 'cua_so' => 5, 'chu' => button, 'bat' => nil }]), main])
         check "max_window: hộp #{title} chỉ người dùng bấm, Toàn quyền cũng vậy", go['toanQuyen', { 'bam' => button }][0].include?('chỉ người dùng') && @orders.none? { |work, _| work == 'bam' }
