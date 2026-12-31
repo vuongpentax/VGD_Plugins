@@ -48,7 +48,6 @@ function jobMore(job) {
   if (job.giao.length && !job.phieu.length) more.append(jobPart('Phải giao', jobText(job.giao.join(', '))));
   const buttons = document.createElement('div');
   buttons.className = 'row';
-  if (job.chat) buttons.append(jobButton('open', 'Xem đoạn chat', () => goJob(job.so)));
   if (job.state === 'cho' || job.state === 'moi') buttons.append(skipButton(job));
   if (buttons.children.length) more.append(buttons);
   return more;
@@ -62,6 +61,16 @@ function skipButton(job) {
   skip.title = 'Không làm việc này. Việc nào chờ nó thì cũng đứng lại';
   skip.onblur = () => { skip.classList.remove('sure'); skip.textContent = 'Bỏ'; };
   return skip;
+}
+
+// Nằm ngoài phần xổ, để bấm được ngay khi dòng đang thu gọn
+function chatButton(job) {
+  const chat = jobButton('open', '', () => goJob(job.so));
+  chat.className = 'chat';
+  chat.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v9a1.5 1.5 0 0 1-1.5 1.5h-7L7.5 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"/></svg><span>Chat</span>';
+  chat.title = `Xem đoạn chat của việc ${job.so}`;
+  chat.setAttribute('aria-label', chat.title);
+  return chat;
 }
 
 function goJob(number) { leaveDraft(() => sketchup.board_open(number)); }
@@ -85,6 +94,7 @@ function jobRow(job) {
   // Việc chưa tới lượt thì nút Bỏ nằm trong phần xổ ra, cho bảng gọn
   if (['hong', 'hoi', 'dung'].includes(job.state)) buttons.append(skipButton(job));
   row.append(box);
+  if (job.chat) { row.classList.add('talks'); row.append(chatButton(job)); }
   if (buttons.children.length) row.append(buttons);
   return row;
 }

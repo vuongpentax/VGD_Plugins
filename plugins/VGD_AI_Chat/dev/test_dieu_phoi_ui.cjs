@@ -96,8 +96,14 @@ const check = (name, ok, detail) => {
   await shot('dieu_phoi_3_dang_chay');
   await page.click('#board [data-job="3"] [data-do=see]');
   check('việc đang xin phép thì bấm một cái là tới câu hỏi', same(await last('board_open'), ['board_open', 3]));
+  // Nút xem đoạn chat nằm ngay trên dòng: việc đang làm chưa xổ ra cũng bấm được, bấm không làm dòng xổ ra
+  const seen = await page.evaluate(() => [...document.querySelectorAll('#board .job')].map(r => { const b = r.querySelector('[data-do=open]'); return b ? !b.closest('details') && b.offsetHeight > 20 && b.getBoundingClientRect().top - r.getBoundingClientRect().top < 16 : null; }));
+  check('mỗi việc đã có đoạn chat đều có nút Chat ngay trên dòng, việc chưa làm thì không', same(seen, [true, true, true, null]), seen);
+  await page.click('#board [data-job="2"] [data-do=open]');
+  check('bấm Chat lúc dòng đang thu gọn: tới đúng đoạn, dòng vẫn thu gọn', same(await last('board_open'), ['board_open', 2]) && await page.evaluate(() => !document.querySelector('#board [data-job="2"] details').open));
   await page.click('#board [data-job="1"] [data-do=open]');
   check('xem được đoạn chat của việc đã xong', same(await last('board_open'), ['board_open', 1]));
+  check('chữ trên dòng không chui dưới nút Chat', await page.evaluate(() => [...document.querySelectorAll('#board .talks')].every(r => { const b = r.querySelector('.chat').getBoundingClientRect(); return [...r.querySelectorAll('summary b, summary small')].every(t => { const range = document.createRange(); range.selectNodeContents(t); return [...range.getClientRects()].every(c => c.right <= b.left || c.top >= b.bottom || c.bottom <= b.top); }); })));
   await page.click('#board > .row [data-do=stop]');
   check('Dừng hết', same(await last('board_stop'), ['board_stop']));
 
