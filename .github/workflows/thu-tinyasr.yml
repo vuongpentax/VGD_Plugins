@@ -1,0 +1,62 @@
+# Chạy thử TinyASR (nhận dạng tiếng Việt trên máy) trên Windows. Chỉ để thử, không thuộc gói cài nào.
+name: Thử TinyASR
+
+on:
+  push:
+    branches: ['claude/project-thread-u5t37w']
+    paths:
+      - 'tools/thu-tinyasr/**'
+      - '.github/workflows/thu-tinyasr.yml'
+
+permissions:
+  contents: read
+
+env:
+  # Bản đã đọc mã, giấy phép Apache 2.0
+  BAN: c2e03f2
+  CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+
+jobs:
+  thu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/thu-tinyasr
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tải mã TinyASR và gói tiếng Việt
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr tinyasr
+          cd tinyasr
+          git sparse-checkout set --no-cone /src/ /Cargo.toml /README.md /LICENSE /models/vi.tzf.gz /models/silero_vad.onnx.gz
+          git checkout -q "$BAN"
+          mkdir ../model
+          for f in vi.tzf silero_vad.onnx; do gunzip -c models/$f.gz > ../model/$f; done
+          ls -l models ../model
+      - name: Dựng
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then export RUSTFLAGS='-C target-feature=+crt-static'; fi
+          cargo build --release
+          ls -l target/release/thu-tinyasr*
+      - name: Đọc tin thoại
+        run: |
+          for t in 1 2 4; do echo "== $t luồng"; ./target/release/thu-tinyasr model $t mau/*.ogg; done
+          echo "== máy đời cũ, chỉ có AVX2"; TINYASR_X86=avx2 TINYASR_INT_X86=avx2 ./target/release/thu-tinyasr model 4 mau/*.ogg
+      - name: RAM và thư viện cần có trên Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_Processor).Name
+          $p = Start-Process target/release/thu-tinyasr.exe -ArgumentList 'model 4 mau/s05_g0.ogg mau/s16_g0.ogg' -PassThru -NoNewWindow -RedirectStandardOutput ra.txt
+          $h = $p.Handle; $dinh = 0
+          while (-not $p.HasExited) { $p.Refresh(); $dinh = [Math]::Max($dinh, $p.PeakWorkingSet64); Start-Sleep -Milliseconds 20 }
+          "RAM đỉnh MB: {0:N0}" -f ($dinh / 1MB)
+          $d = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          & $d /nologo /dependents target/release/thu-tinyasr.exe
+          Compress-Archive target/release/thu-tinyasr.exe exe.zip; (Get-Item exe.zip).Length

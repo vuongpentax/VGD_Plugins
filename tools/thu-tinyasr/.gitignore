@@ -1,0 +1,4 @@
+target/
+tinyasr/
+model/
+Cargo.lock
