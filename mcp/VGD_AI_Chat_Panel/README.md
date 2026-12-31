@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.8. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.9. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -80,6 +80,17 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.8. Xem "Trạng thái kiểm th�
 
 Đoạn ngắn hơn chừng 20 tin thì gần như không khác. Rút gọn sớm hơn (30 nghìn) thì nhẹ thêm nhưng phải lập phiếu nhiều lần hơn, dễ rơi chi tiết, nên chọn 40 nghìn. Chưa so câu trả lời của model thật trước và sau khi rút gọn; Gemini và ChatGPT chưa đo.
 
+## Nhật ký màn hình
+
+`app/nhat_ky.rb` (khi nào ghi, cất ở đâu), `app/man_hinh.rb` và `window/ManHinh.cs` (chụp), `window/GhepPhim.cs` (ghép video), `ui/diary.js` của plugin (trang).
+
+1. Tắt sẵn. Bật thì mỗi lần bot gọi một công cụ sửa (không tính công cụ chỉ xem) là chụp cửa sổ phần mềm đó và ghi giờ, phần mềm, việc, file. Các bước sát nhau dưới 2 giây thì chung một ảnh.
+2. Bot không biết có nhật ký, không nhận ảnh nào, nên không tốn token. Chụp và ghép ở tiến trình riêng, ưu tiên thấp, bot không phải chờ.
+3. Một lượt nhắn là một cuốn; bảng điều phối thì cả bảng một cuốn. Xong thì ghép H.264 1600 x 900 bằng Media Foundation của Windows, rồi bỏ ảnh rời. Video được giữ dưới 45 MB để bot Telegram gửi được (Telegram giới hạn 50 MB), nhiều bước quá thì mỗi bước hiện ngắn lại, cả video không quá 10 phút.
+4. Windows bản N chưa cài Media Feature Pack thì không có bộ làm video: giữ ảnh và tạo trang lật từng ảnh. Không kèm ffmpeg, vì thêm hơn chục MB cho mọi người mà ít máy cần.
+5. Cửa sổ bị che, nằm ở màn hình khác vẫn chụp được. Đang thu nhỏ thì chỉ mở ra khi không có ai ở máy, không giành con trỏ. Máy khoá màn hình hoặc phần mềm đang bận thì có thể không chụp được: khi đó nhờ SketchUp, 3ds Max, AutoCAD tự vẽ khung nhìn, thưa nhất 20 giây một lần; phần mềm khác thì ghi lý do.
+6. Cất trong `nhat_ky` cạnh các đoạn chat, tối đa 1 GB, quá thì bỏ cuốn cũ nhất. Khung chat tắt ngang thì lần sau ghép nốt.
+
 ## Điện thoại qua Telegram
 
 `app/phone.rb` (ghép, nhận, gửi, nút bấm), `app/phone_menu.rb` (lệnh và bảng chọn), `app/phone_watch.rb` (báo khi bot dừng, nút gỡ), `app/phone_room.rb` (chỗ dính vào từng đoạn chat), `app/lam_tiep.rb` (tự hẹn làm tiếp), `app/man_hinh.rb` và `window/ManHinh.cs` (chụp cửa sổ, hộp thoại), `app/phone/` (gọi Telegram, WinHTTP, DPAPI, đổi chữ).
@@ -113,7 +124,7 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Word, Excel, PowerPoint: phần tính chạy với Office giả (`dev/test_office.rb`); lớp COM của Windows và Ruby trong gói chạy với một Excel giả viết bằng C#; tên lệnh đã so với bộ khai báo của Microsoft (`dev/test_office_windows.py`). Chưa chạy với Office thật lần nào.
 - CorelDRAW: chỉ chạy với Corel giả (`dev/test_design.rb`, tên lệnh theo tài liệu của Corel). Illustrator, Photoshop: mã `.jsx` chạy thật trong Node với cây đối tượng giả (`dev/adobe_gia.cjs`), tên lệnh đã so với bộ khai báo Types-for-Adobe (Illustrator 2015.3, 2022; Photoshop 2015.5). Phần hỏi Windows về bản cài, cửa sổ đang mở chạy trên Windows thật. Archicad: chạy với một Archicad giả nghe đúng kiểu lệnh qua cổng (`dev/archicad_gia.rb`), tên lệnh và tham số theo tài liệu Tapir ngày 30/12/2026. Chưa chạy với CorelDRAW, Illustrator, Photoshop, Archicad thật bản nào.
 - Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
-- Điện thoại: `dev/test_dien_thoai.py`, `dev/test_dien_thoai_lenh.py` (lệnh, báo khi dừng) với Telegram giả (`dev/telegram_gia.py`), màn hình giả, khung chat và đường nối thật; `dev/test_man_hinh_windows.py` chụp và bấm hộp thoại trên cửa sổ thật của Windows, chưa phải của SketchUp, 3ds Max, AutoCAD; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
+- Điện thoại: `dev/test_dien_thoai.py`, `dev/test_dien_thoai_lenh.py` (lệnh, báo khi dừng) với Telegram giả (`dev/telegram_gia.py`), màn hình giả, khung chat và đường nối thật; `dev/test_man_hinh_windows.py` chụp và bấm hộp thoại trên cửa sổ thật của Windows, chưa phải của SketchUp, 3ds Max, AutoCAD, và ghép video bằng Media Foundation thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
 - Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
 - Rút gọn đoạn dài: `dev/test_phieu.rb`, `dev/test_rut_gon.py` với Claude Code, Codex, Antigravity giả. Chưa chạy với tài khoản thật, nên chưa biết phiếu của từng model kỹ tới đâu.
 - Toàn quyền từ đầu tới cuối, không ai bấm: `dev/test_toan_quyen.py` (SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật).

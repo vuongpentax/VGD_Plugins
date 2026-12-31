@@ -1,5 +1,4 @@
 # encoding: UTF-8
-require 'cgi'
 
 module VGD
   module AiChat
@@ -268,7 +267,7 @@ module VGD
         # Máy không làm được video thì xem bằng trình duyệt, lật từng ảnh
         def page
           rows = @data['buoc'].map { |one| [one['anh'], Diary.line(one)] }
-          "<!doctype html><meta charset=\"utf-8\"><title>Nhật ký #{CGI.escapeHTML(@data['luc'])}</title><style>body{margin:0;background:#101113;color:#eee;font:16px 'Segoe UI',sans-serif;text-align:center}img{max-width:100vw;height:calc(100vh - 90px);object-fit:contain}p{margin:6px}</style>" \
+          "<!doctype html><meta charset=\"utf-8\"><title>Nhật ký #{PhoneLink::Words.safe(@data['luc'])}</title><style>body{margin:0;background:#101113;color:#eee;font:16px 'Segoe UI',sans-serif;text-align:center}img{max-width:100vw;height:calc(100vh - 90px);object-fit:contain}p{margin:6px}</style>" \
             "<img id=\"a\" alt=\"\"><p id=\"c\"></p><p>Phím trái, phải để lật. Phím cách để chạy, dừng.</p><script>const b=#{JSON.generate(rows).gsub('</', '<\\/')};let i=0,t=null;const v=()=>{a.src=b[i][0]||'';c.textContent=(i+1)+'/'+b.length+'  '+b[i][1]};" \
             "const g=n=>{i=(i+n+b.length)%b.length;v()};const r=()=>{t=t?clearInterval(t):setInterval(()=>g(1),1500)};onkeydown=e=>{if(e.key==='ArrowRight')g(1);if(e.key==='ArrowLeft')g(-1);if(e.key===' ')r()};v();r()</script>"
         end

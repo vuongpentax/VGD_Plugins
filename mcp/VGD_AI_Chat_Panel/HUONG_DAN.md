@@ -141,6 +141,15 @@ Mười app dùng được: GridCraft (bảng tính), PdfCraft (PDF), CADCraft (
 Bot không chạy script, không cài plugin, không tải thêm, không xoá hay đổi tên file, không đổi cài đặt của app; những việc đó tự làm trong app. LightCraft làm trên thư viện tạm, không đụng thư viện ảnh của anh/chị, và luôn xuất ra tên mới.
 GridCraft còn là bản đầu, file Excel quan trọng thì bảo bot lưu ra tên mới. Xuất PDF từ bảng tính bị mất chữ có dấu, nên bot không làm việc đó.
 
+NHẬT KÝ MÀN HÌNH
+
+Để biết bot đã làm gì lúc mình không ngồi máy. Tắt sẵn: nút ba gạch, Nhật ký màn hình, gạt Ghi nhật ký; hoặc nhắn /nhatky trên Telegram rồi bấm Bật.
+1. Bot sửa gì trong phần mềm thì chụp lại cửa sổ đó, ghi giờ, phần mềm, việc, file. Xong việc thì có một video tua nhanh.
+2. Xem ở mục đó: Xem video, hoặc mở Các bước để đọc từng dòng. Trên Telegram: /nhatky, bấm cuốn nào thì nhận video cuốn đó.
+3. Ảnh và video chỉ nằm trên máy này, không gửi cho bot, không tốn token. Bấm trên Telegram thì video đó mới đi qua máy chủ Telegram.
+4. Chiếm tối đa 1 GB, đầy thì tự bỏ cuốn cũ nhất. Cuốn nào cần giữ thì bấm Mở thư mục rồi chép ra chỗ khác.
+5. Đi ngủ mà muốn có đủ hình thì đừng khoá màn hình Windows (phím Windows + L); chỉ tắt màn hình thì thường vẫn chụp được, máy đừng ngủ.
+
 NHẮN TỪ ĐIỆN THOẠI QUA TELEGRAM
 
 Nhắn cho bot Telegram của riêng anh/chị, bot làm trên máy tính rồi trả lời về điện thoại. Tắt sẵn, nối một lần chừng 5 phút.
@@ -161,7 +170,7 @@ Dùng:
 5. Mọi lệnh nằm ở nút Menu cạnh ô nhắn. Nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết.
    /quyen đổi cấp độ quyền, bật tắt Toàn quyền. /model đổi model. /app bật tắt app.
    /mo mở phần mềm hoặc file; tìm file thì nhắn /mo rồi tên file, ví dụ: /mo tu bep.
-   /chup chụp cửa sổ phần mềm. /doan đổi đoạn chat. /moi mở đoạn mới. /bancu lấy lại file bị đè, xoá.
+   /chup chụp cửa sổ phần mềm. /doan đổi đoạn chat. /moi mở đoạn mới. /bancu lấy lại file bị đè, xoá. /nhatky xem nhật ký màn hình.
    /dieuphoi bật tắt bot điều phối. /dung dừng việc, kể cả bảng việc đang chạy (tin đang chờ thì nó hỏi làm tiếp hay bỏ).
 6. Bot dừng giữa chừng (lỗi, hết hạn mức, phần mềm chưa mở, có hộp thoại chặn) thì điện thoại được báo liền, có nút để gỡ. Ở Toàn quyền, hết hạn mức thì tới giờ mở lại nó tự làm tiếp.
 7. Phải ra máy mới làm được: đăng nhập lại Claude, Gemini, ChatGPT; cài phần mềm; hộp thoại xin quyền quản trị của Windows; mở máy, mở khoá màn hình.
