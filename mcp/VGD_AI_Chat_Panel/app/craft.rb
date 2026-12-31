@@ -175,6 +175,12 @@ module VGD
           @program = places.map { |dir| File.join(dir, "#{file_name}-cli.exe") }.find { |file| File.file?(file) }.to_s
         end
 
+        # Cửa sổ của app, để người dùng mở. Chương trình ở trên chỉ chạy lệnh, không có cửa sổ
+        def window_program
+          file = File.join(File.dirname(program), "#{file_name}.exe") if found?
+          file if file && File.file?(file)
+        end
+
         private
 
         def file_name

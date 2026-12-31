@@ -46,6 +46,7 @@ namespace VGD.Khung
                 case "chup": return Shoot(order);
                 case "bam": return Press(order);
                 case "mo": return Open(order);
+                case "cai": return Map("co", Machine().Installed());
                 case "ghep": return Film.Make(order);
                 default: return Bad("Việc lạ");
             }
@@ -193,14 +194,23 @@ namespace VGD.Khung
 
         // ---- mở phần mềm
 
-        // app: su, max, cad như ô trên đầu khung chat; chuong_trinh: tên chương trình Windows biết chỗ (WINWORD.EXE)
+        static Apps Machine() { return new Apps(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VGD_AI_Chat", "phan_mem.txt")); }
+
+        // app: su, max, cad như ô trên đầu khung chat; chuong_trinh: tên chương trình Windows biết chỗ (WINWORD.EXE); tep: đường dẫn đầy đủ của app Craft
         static object Open(Dictionary<string, object> order)
         {
-            string app = Text(order, "app"), program = Text(order, "chuong_trinh");
+            string app = Text(order, "app"), program = Text(order, "chuong_trinh"), whole = Text(order, "tep");
             if (app.Length > 0)
             {
-                string problem = new Apps(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VGD_AI_Chat", "phan_mem.txt")).Open(app, -1);
+                string problem = Machine().Open(app, -1);
                 return problem == null ? Map("mo", true) : Bad(problem);
+            }
+            if (whole.Length > 0)
+            {
+                if (!Path.IsPathRooted(whole) || !whole.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(whole)) return Bad("Không thấy chương trình ở chỗ cũ");
+                try { using (Process.Start(new ProcessStartInfo(whole.Replace('/', '\\')) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(whole) })) { } }
+                catch (Win32Exception error) { return Bad(error.Message); }
+                return Map("mo", true);
             }
             if (program.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return Bad("Tên chương trình lạ");
             try { using (Process.Start(new ProcessStartInfo(program) { UseShellExecute = true })) { } }

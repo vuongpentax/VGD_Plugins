@@ -52,6 +52,7 @@ module VGD
           post_html("<i>Việc nhắn ở máy tính: #{PhoneLink::Words.safe(room.title)}</i>", 'disable_notification' => true)
           tell(room, text) if text
           say(room.phone_trouble[:why]) if room.phone_trouble
+          offer_made(room)
           offer_fix(room)
         end
       end

@@ -178,7 +178,7 @@ class Telegram:
         return self.put(params, video=data, kind=kind, text=params.get('caption', ''))
 
     def do_sendDocument(self, params, files):
-        return self.put(params, file=files['document'])
+        return self.put(params, file=files['document'], text=params.get('caption', ''))
 
     def do_editMessageText(self, params, _):
         self.messages[params['message_id']].update(text=self.text(params), keys=self.keys(params))

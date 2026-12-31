@@ -39,7 +39,7 @@ module VGD
           @web = Web.new(self.class.base)
         end
 
-        # files: { tên ô => [tên tệp, loại, dữ liệu] }
+        # files: { tên ô => [tên tệp, loại, dữ liệu] }. Dữ liệu có thể là một khối đọc file, chỉ chạy lúc gửi
         def call(name, params = {}, files = {}, wait: 30)
           type, body = files.empty? ? ['application/json', JSON.generate(params)] : form(params, files)
           code, answer = @web.request('POST', "/bot#{@token}/#{name}", type, body, wait)
@@ -67,7 +67,7 @@ module VGD
           mark = "vgd#{SecureRandom.hex(16)}"
           body = ''.b
           params.each { |name, value| body << "--#{mark}\r\nContent-Disposition: form-data; name=\"#{name}\"\r\n\r\n#{value.is_a?(String) ? value : JSON.generate(value)}\r\n".b }
-          files.each { |name, (file, kind, bytes)| body << "--#{mark}\r\nContent-Disposition: form-data; name=\"#{name}\"; filename=\"#{file}\"\r\nContent-Type: #{kind}\r\n\r\n".b << bytes.b << "\r\n".b }
+          files.each { |name, (file, kind, bytes)| body << "--#{mark}\r\nContent-Disposition: form-data; name=\"#{name}\"; filename=\"#{file.tr("\"\r\n", '_')}\"\r\nContent-Type: #{kind}\r\n\r\n".b << (bytes.respond_to?(:call) ? bytes.call : bytes).b << "\r\n".b }
           ["multipart/form-data; boundary=#{mark}", body << "--#{mark}--\r\n".b]
         end
       end

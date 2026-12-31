@@ -18,6 +18,20 @@ module VGD
         !@writer.nil?
       end
 
+      # Bấm từ điện thoại. Trả lý do chưa làm được; nil là đang lập phiếu, xong thì khối nhận lời báo
+      def phone_brief(&told)
+        return 'Đang rút gọn rồi, xong sẽ báo.' if writing?
+        return 'Bot đang làm dở, xong việc rồi nhắn /rutgon.' if busy? || moving?
+        return 'Đoạn này đang có bảng chia việc nên không rút gọn.' if board
+        return 'Đoạn chat này chưa có gì để rút gọn.' unless able? && @tab.data['luot'].to_i.positive?
+
+        write_brief(true)
+        return "Chưa rút gọn được, đoạn chat giữ nguyên.#{" (#{@brief_error})" unless @brief_error.to_s.empty?}" unless writing?
+
+        @brief_told = told
+        nil
+      end
+
       def halt(*)
         drop_brief
         super
@@ -183,6 +197,12 @@ module VGD
         @tab.data['totals'] = @writer[:totals] if @writer[:totals]
         @tab.data['luot'] = 0
         close_writer
+        tell_brief("Chưa rút gọn được, đoạn chat giữ nguyên.#{" (#{@brief_error})" unless @brief_error.to_s.empty?}")
+      end
+
+      def tell_brief(words)
+        told, @brief_told = @brief_told, nil
+        told&.call(words)
       end
 
       def close_writer
@@ -215,6 +235,7 @@ module VGD
         add_log('phieu', words, @tab, [], { 'ma' => now['ma'], 'dai' => done[:length], 'ton' => done[:cost] }.compact)
         push_brief
         push_usage
+        tell_brief("Đã rút gọn đoạn chat#{" (đang dài #{(done[:length] / 1000.0).round} nghìn token)" if done[:length].to_i > 1000}. Tin sau bot làm tiếp từ phiếu tóm tắt, phần cũ trên máy vẫn còn đủ.")
       end
 
       # ---- gửi phiếu

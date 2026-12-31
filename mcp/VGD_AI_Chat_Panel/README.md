@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.10. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.11. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -16,7 +16,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.10. Xem "Trạng thái kiểm th�
 - Nút Chụp vùng: kéo chọn một vùng bất kỳ trên màn hình, ảnh vào ô nhắn, ghi chú lên được. Dùng cho LayOut và phần mềm khác không nối được.
 - Nhắn thêm lúc bot đang làm: tin xếp hàng trên ô nhắn (tối đa 10 cho mỗi đoạn chat), bot xong việc trước thì tự làm tới, mỗi tin một lượt. Chưa tới lượt thì sửa, bỏ được. Bấm Dừng hoặc gặp lỗi thì tin còn lại bị giữ tới khi bấm Làm tiếp. Tin chờ không trả lời câu xin phép; cấp độ quyền và luật xoá, lưu chỉ xét tin đó khi tới lượt nó.
 - Thông báo của Windows ở góc màn hình khi bot cần cho phép, làm xong hết các tin, hoặc gặp lỗi. Không báo khi người dùng đang nhìn khung chat hoặc tự bấm Dừng. Bấm vào thì mở đúng đoạn chat; không cho phép được ngay trên thông báo.
-- Nút Điều phối: bot của đoạn chat đó chỉ xem và chia việc, đưa bảng việc (tối đa 8), mỗi việc một phần mềm. Bấm Chạy thì mỗi việc có một bot riêng, hai bot cùng lúc, chạy đúng thứ tự; số liệu của việc trước giao cho việc sau bằng phiếu có tên, giá trị, đơn vị, file nguồn, thiếu số hay đơn vị thì khung chat trả lại. Việc hỏng thì chỉ các việc chờ nó đứng lại. File nguồn bị sửa sau khi đo thì đo lại rồi mới làm tiếp.
+- Nút Điều phối: bot của đoạn chat đó chỉ xem và chia việc, đưa bảng việc (tối đa 8), mỗi việc một phần mềm. Mỗi việc có nút Chat ngay trên dòng của nó để xem đoạn chat của bot làm việc đó. Bấm Chạy thì mỗi việc có một bot riêng, hai bot cùng lúc, chạy đúng thứ tự; số liệu của việc trước giao cho việc sau bằng phiếu có tên, giá trị, đơn vị, file nguồn, thiếu số hay đơn vị thì khung chat trả lại. Việc hỏng thì chỉ các việc chờ nó đứng lại. File nguồn bị sửa sau khi đo thì đo lại rồi mới làm tiếp.
 - Đoạn chat dài thì tự rút gọn thành phiếu tóm tắt rồi làm tiếp từ phiếu, xem "Đoạn chat dài". Tắt được ở ô hạn mức cuối khung.
 - Nhiều đoạn chat cùng làm, tối đa 4 (không tính các đoạn làm việc trong bảng): đang làm mà mở chat mới thì đoạn cũ chạy tiếp phía sau, mỗi đoạn một ô trên đầu khung. Hai đoạn cần cùng một cửa sổ phần mềm (hoặc cùng một app Craft) thì đoạn sau chờ đoạn trước xong lượt.
 - Một phần mềm mở nhiều cửa sổ mà tin nhắn chưa rõ file nào thì bot phải hỏi lại, không tự chọn.
@@ -59,7 +59,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.10. Xem "Trạng thái kiểm th�
 4. Ba lựa chọn nằm ở đầu `app/jobs.rb`: `TOGETHER` (mấy bot cùng lúc), `SHOW_SHEET` (dừng cho người dùng xem phiếu trước khi giao việc sau), `MODEL` (model của các bot làm việc).
 5. Bảng nằm trong đoạn chat (`bang`), tắt mở lại vẫn còn, việc đang dở ghi là đã dừng và chờ bấm Chạy tiếp.
 6. Hết hạn mức, mất mạng, chưa đăng nhập thì cả bảng dừng, vì việc nào chạy tiếp cũng hỏng theo.
-7. Từ điện thoại: chia việc, thêm việc lúc bảng đang chạy, bấm Chạy, Chạy tiếp, Dừng hết, Làm lại, Bỏ đều làm được. Bảng mới hay vừa thêm việc là một tin mới, tin cũ mất nút; còn lại thì đổi tại chỗ. Bảng đang điều khiển từ đâu (`board_hand`) thì câu xin phép của mọi việc trong bảng tới thẳng đó, không xét có ai ở máy hay không. Bảng chia ở máy mà chờ người (bấm Chạy, hỏng, cần hỏi) thì qua điện thoại theo đúng cách của câu hỏi, xem mục Điện thoại.
+7. Từ điện thoại: chia việc, thêm việc lúc bảng đang chạy, bấm Chạy, Chạy tiếp, Dừng hết, Làm lại, Bỏ, xem đoạn chat của từng việc (nút Chat 1, Chat 2...) đều làm được. Bảng mới hay vừa thêm việc là một tin mới, tin cũ mất nút; còn lại thì đổi tại chỗ. Bảng đang điều khiển từ đâu (`board_hand`) thì câu xin phép của mọi việc trong bảng tới thẳng đó, không xét có ai ở máy hay không. Bảng chia ở máy mà chờ người (bấm Chạy, hỏng, cần hỏi) thì qua điện thoại theo đúng cách của câu hỏi, xem mục Điện thoại.
 
 ## Đoạn chat dài
 
@@ -93,7 +93,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.10. Xem "Trạng thái kiểm th�
 
 ## Điện thoại qua Telegram
 
-`app/phone.rb` (ghép, nhận, gửi, nút bấm), `app/phone_menu.rb` (lệnh và bảng chọn), `app/phone_watch.rb` (báo khi bot dừng, nút gỡ), `app/phone_room.rb` (chỗ dính vào từng đoạn chat), `app/lam_tiep.rb` (tự hẹn làm tiếp), `app/man_hinh.rb` và `window/ManHinh.cs` (chụp cửa sổ, hộp thoại), `app/phone/` (gọi Telegram, WinHTTP, DPAPI, đổi chữ).
+`app/phone.rb` (ghép, nhận, gửi, nút bấm), `app/phone_menu.rb` (lệnh và bảng chọn), `app/phone_file.rb` (gửi file), `app/chuyen_file.rb` (file nào gửi được, chép vào Google Drive), `app/han_muc.rb` (chữ của hạn mức), `app/phone_watch.rb` (báo khi bot dừng, nút gỡ), `app/phone_room.rb` (chỗ dính vào từng đoạn chat), `app/lam_tiep.rb` (tự hẹn làm tiếp), `app/man_hinh.rb` và `window/ManHinh.cs` (chụp cửa sổ, hộp thoại), `app/phone/` (gọi Telegram, WinHTTP, DPAPI, đổi chữ).
 
 1. Bot do người dùng tự tạo bằng BotFather, nên không có máy chủ nào của mình. Máy này tự hỏi Telegram có tin mới không (`getUpdates`), không mở cổng nào ra mạng.
 2. Ghép: dán mã bot ở máy tính, quét mã QR hoặc nhắn 8 số, rồi người ngồi ở máy bấm xác nhận đúng tên tài khoản. Mã sống 10 phút, gõ sai 5 lần thì bỏ. Sau đó chỉ nghe đúng tài khoản đó, trong khung chat riêng với bot; ai khác nhắn thì bỏ qua, không trả lời.
@@ -104,12 +104,16 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.10. Xem "Trạng thái kiểm th�
 7. Việc nhắn ở máy tính thì ở lại máy tính. Riêng khi bot cần hỏi mà câu hỏi còn treo và máy không ai đụng chuột, bàn phím 60 giây (hoặc điện thoại vừa được dùng sau lần cuối đụng máy), câu hỏi được gửi qua điện thoại, ghi rõ là việc nhắn ở máy tính. Có người ở máy mà để 3 phút không ai bấm (`PATIENCE`) thì cũng gửi. Bấm bên nào trước thì tính bên đó. Từ câu hỏi đó, lời và kết quả của lượt cũng gửi qua điện thoại; có người trả lời ở máy thì thôi gửi. Câu hỏi của Claude bên ngoài vẫn chỉ hỏi ở máy tính.
 8. Sáu cấp độ quyền và luật xoá, lưu dùng đúng `Gate` như tin ở máy tính, cho cả ba hãng. Chủ dự án chọn (31/12/2026): điện thoại đổi được mọi cấp, kể cả bật Bypass và Toàn quyền lần đầu, sau một lời cảnh báo và một nút xác nhận riêng. Đổi lúc bot đang làm thì từ lượt sau mới áp dụng, muốn liền thì có nút dừng rồi làm tiếp.
 9. Ai vào được tài khoản Telegram đã ghép thì sai việc được máy: khoá theo tài khoản, không khoá theo chiếc điện thoại. Nên bật mật khẩu hai lớp của Telegram.
-10. Chưa có: tin thoại (cả ba công cụ dòng lệnh chưa có tài liệu nào nói nhận tệp âm thanh, còn nhận giọng nói trên máy thì phải kèm mô hình riêng), nhận tệp, gửi tệp về điện thoại.
+10. Chưa có: tin thoại (cả ba công cụ dòng lệnh chưa có tài liệu nào nói nhận tệp âm thanh, còn nhận giọng nói trên máy thì phải kèm mô hình riêng), nhận tệp.
 11. Lượt nhắn ở máy tính mà xong hoặc hỏng lúc máy không có người (`Phone#ending`): lời cuối, lý do hỏng và nút gỡ được gửi qua điện thoại. Có người đụng máy sau lúc xong thì thôi.
 12. Đang làm thì cứ 10 giây xem cửa sổ các phần mềm một lần, bằng tiến trình riêng (`VGD_AI_Chat.exe viec`), phần mềm có treo thì khung chat không treo theo. Hộp thoại thấy hai lần liền mới báo, một hộp báo một lần; bảng tiến trình chỉ có nút Cancel thì bỏ qua. Hộp thoại không dùng nút của Windows (3ds Max vẽ bằng Qt) thì không đọc được nút, chỉ gửi ảnh và cho bấm Enter hoặc Esc.
 13. Ảnh /chup, ảnh hộp thoại đi qua máy chủ Telegram, và chỉ gửi khi người dùng gọi hoặc khi có hộp thoại đang chặn. Bot không có công cụ nào gọi được phần chụp và bấm này.
 14. Tự làm tiếp chỉ có ở Toàn quyền: hết hạn mức thì chờ tới giờ hãng báo mở lại, quá tải hay mất mạng thì chờ 2 phút rồi dài dần, tối đa 6 lần. Nhắn tin mới, bấm Dừng là hết hẹn.
 15. Không làm từ điện thoại được: ghép máy, đăng nhập lại tài khoản của hãng, cài phần mềm, hộp thoại quyền quản trị (UAC), mở máy, đánh thức máy, mở khoá màn hình. Màn hình đang khoá thì có thể không chụp được cả cửa sổ; ba phần mềm chính vẫn tự vẽ được khung nhìn.
+16. Gửi file: chỉ khi người dùng bấm đúng tên file, chỉ tới tài khoản đã ghép, kể cả ở Toàn quyền. Bot không có công cụ nào dẫn tới phần này. Nút hiện khi lượt vừa xong có ghi file ra đĩa (trong thư mục dự án hoặc chỗ bot có nhắc); file cũ chỉ được nhắc tên thì không tính. File của chính khung chat (mã khoá, đoạn chat, cài đặt) thì không gửi. File gốc thì hỏi lại, có nút nhờ bot xuất ảnh hoặc PDF.
+17. File quá 50 MB (mức của Bot API) thì chép vào `GUI KHACH` trong Google Drive trên máy: ghi tên tạm rồi mới đổi tên, trùng tên thì thêm số, ổ đĩa phải còn dư 1 GB. Drive tự tìm được khi là ổ ảo mang nhãn Google Drive hoặc thư mục có dấu của Drive trong `desktop.ini`; không chắc, hoặc có hơn một, thì hỏi rồi nhớ (`thu_muc_gui`). Khung chat không biết Drive đã đẩy lên xong chưa, không tạo link chia sẻ.
+18. Lời thường (`app/phone/loi_thuong.rb`): cả tin phải khớp trọn một mẫu ngắn mới tính là lệnh, còn lại đều gửi cho bot. Bot đang làm hay đang hỏi thì ít mẫu hơn.
+19. /hanmuc: ChatGPT hỏi được ngay; Claude chỉ báo số trong lúc trả lời; Gemini chỉ hỏi khi bấm nút và hiện nguyên chữ của hãng.
 
 ## Cập nhật ngay trong khung chat
 
@@ -139,7 +143,7 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Word, Excel, PowerPoint: phần tính chạy với Office giả (`dev/test_office.rb`); lớp COM của Windows và Ruby trong gói chạy với một Excel giả viết bằng C#; tên lệnh đã so với bộ khai báo của Microsoft (`dev/test_office_windows.py`). Chưa chạy với Office thật lần nào.
 - CorelDRAW: chỉ chạy với Corel giả (`dev/test_design.rb`, tên lệnh theo tài liệu của Corel). Illustrator, Photoshop: mã `.jsx` chạy thật trong Node với cây đối tượng giả (`dev/adobe_gia.cjs`), tên lệnh đã so với bộ khai báo Types-for-Adobe (Illustrator 2015.3, 2022; Photoshop 2015.5). Phần hỏi Windows về bản cài, cửa sổ đang mở chạy trên Windows thật. Archicad: chạy với một Archicad giả nghe đúng kiểu lệnh qua cổng (`dev/archicad_gia.rb`), tên lệnh và tham số theo tài liệu Tapir ngày 30/12/2026. Chưa chạy với CorelDRAW, Illustrator, Photoshop, Archicad thật bản nào.
 - Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
-- Điện thoại: `dev/test_dien_thoai.py`, `dev/test_dien_thoai_lenh.py` (lệnh, báo khi dừng) với Telegram giả (`dev/telegram_gia.py`), màn hình giả, khung chat và đường nối thật; `dev/test_man_hinh_windows.py` chụp và bấm hộp thoại trên cửa sổ thật của Windows, chưa phải của SketchUp, 3ds Max, AutoCAD, và ghép video bằng Media Foundation thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
+- Điện thoại: `dev/test_dien_thoai.py`, `dev/test_dien_thoai_lenh.py` (lệnh, báo khi dừng), `dev/test_dien_thoai_file.py` (gửi file, hạn mức, mở phần mềm), `dev/test_loi_thuong.rb` với Telegram giả (`dev/telegram_gia.py`), màn hình giả, ổ đĩa giả, khung chat và đường nối thật; `dev/test_man_hinh_windows.py` chụp và bấm hộp thoại trên cửa sổ thật của Windows, chưa phải của SketchUp, 3ds Max, AutoCAD, và ghép video bằng Media Foundation thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Người dùng đã nhắn bằng bot thật; gửi file gần 50 MB, Google Drive thật và số hạn mức thật trên Telegram thì chưa thử.
 - Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
 - Rút gọn đoạn dài: `dev/test_phieu.rb`, `dev/test_rut_gon.py` với Claude Code, Codex, Antigravity giả. Chưa chạy với tài khoản thật, nên chưa biết phiếu của từng model kỹ tới đâu.
 - Toàn quyền từ đầu tới cuối, không ai bấm: `dev/test_toan_quyen.py` (SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật).

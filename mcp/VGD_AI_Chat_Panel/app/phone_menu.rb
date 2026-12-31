@@ -44,7 +44,7 @@ module VGD
 
       def status_menu
         here = room
-        choices = { 'quyen' => 'Cấp độ quyền', 'model' => 'Model', 'app' => 'App', 'mo' => 'Mở phần mềm', 'chup' => 'Chụp cửa sổ', 'nhatky' => 'Nhật ký', 'doan' => 'Đoạn chat' }
+        choices = { 'quyen' => 'Cấp độ quyền', 'model' => 'Model', 'app' => 'App', 'mo' => 'Mở phần mềm', 'chup' => 'Chụp cửa sổ', 'gui' => 'Gửi file', 'hanmuc' => 'Hạn mức', 'nhatky' => 'Nhật ký', 'doan' => 'Đoạn chat' }
         choices['dung'] = 'Dừng việc đang làm' if here.busy? || here.moving? || here.board_moving?
         choices['lui'] = 'Hoàn tác cả lượt' if here.phone_can_undo?
         menu('trangthai', html: safe(here.phone_status), choices: choices, wide: 2) do |key|
@@ -54,6 +54,8 @@ module VGD
           when 'app' then app_menu
           when 'mo' then open_menu('')
           when 'chup' then shot
+          when 'gui' then send_menu('')
+          when 'hanmuc' then quota_menu
           when 'nhatky' then diary_menu
           when 'doan' then room_menu
           when 'dung' then stop
@@ -134,7 +136,7 @@ module VGD
       def app_menu
         menu('app', app_page) do |key|
           id, on = key.split('!', 2)
-          app_page(room.phone_app(id, on == '1'))
+          app_page(id == 'het' ? room.phone_apps_off : room.phone_app(id, on == '1'))
         end
       end
 
@@ -142,40 +144,72 @@ module VGD
         apps = room.phone_apps
         lines = apps.map { |app| "#{app['on'] ? '• ' : ''}#{safe(app['name'])}: #{app['on'] ? 'đang bật' : 'tắt'}#{safe(", #{app['problem']}") if app['on'] && app['problem']}" }
         lines << 'Máy chưa cài app nào khung chat dùng được.' if apps.empty?
-        { html: [bold('App bot được dùng'), 'SketchUp, 3ds Max, AutoCAD thì lúc nào cũng dùng được.', *lines, (safe(note) if note)].compact.join("\n"),
-          choices: apps.map { |app| ["#{app['id']}!#{app['on'] ? 0 : 1}", "#{app['on'] ? 'Tắt' : 'Bật'} #{app['name']}"] }.to_h, wide: 2 }
+        { html: [bold('App bot được dùng'), 'SketchUp, 3ds Max, AutoCAD thì lúc nào cũng dùng được. App bật thì tin nào cũng nặng thêm một ít, xong việc nên tắt.', *lines, (safe(note) if note)].compact.join("\n"),
+          choices: apps.map { |app| ["#{app['id']}!#{app['on'] ? 0 : 1}", "#{app['on'] ? 'Tắt' : 'Bật'} #{app['name']}"] }.to_h.merge(apps.count { |app| app['on'] } > 1 ? { 'het!0' => 'Tắt hết app' } : {}), wide: 2 }
       end
 
       # ---- /mo
 
       # words: tìm file có tên này. Bỏ trống thì đưa phần mềm và các file gần đây
       def open_menu(words)
-        files = words.empty? ? recent_files : find_files(words)
-        return say("Không thấy file nào tên có \"#{words}\" trong thư mục dự án và quanh các file đã làm. Để file trong thư mục dự án, hoặc nhắn tên khác.") if files.empty? && !words.empty?
+        named = PhoneLink::Plain.program(words)
+        return open_named(named) if named
+        return programs { |ids| offer_open_list(ids) } if words.empty?
+
+        files = find_files(words)
+        return say("Không thấy file nào tên có \"#{words}\" trong thư mục dự án và quanh các file đã làm. Để file trong thư mục dự án, hoặc nhắn tên khác.") if files.empty?
 
         keys = files.each_with_index.map { |file, i| ["f#{i}", file] }.to_h
-        choices = keys.transform_values { |file| "#{File.basename(file)} (#{File.basename(File.dirname(file))})" }
-        room.phone_programs.each { |app| choices["p#{app}"] = "Mở #{ManHinh.label(app)}" } if words.empty?
-        html = [bold(words.empty? ? 'Mở gì?' : "File có \"#{words}\""), ('Mở thẳng file thì khỏi vướng màn hình chào của SketchUp. Tìm file khác thì nhắn /mo rồi tên file.' if words.empty?)].compact.join("\n")
-        menu('mo', html: html, choices: choices) do |key|
-          key.start_with?('f') ? open_file(keys[key]) : open_program(key[1..-1])
+        menu('mo', html: bold("File có \"#{words}\""), choices: names_of(keys)) { |key| open_file(keys[key]) }
+      end
+
+      # Mọi phần mềm khung chat mở được mà máy này có, kể cả đang tắt với bot: bấm mở là bật luôn. File gần đây nằm dưới
+      def offer_open_list(ids)
+        keys = recent_files.each_with_index.map { |file, i| ["f#{i}", file] }.to_h
+        off = ids.reject { |id| JobsRoom::BIG.include?(id) || room.phone_app_on?(id) }
+        page = lambda do |note = nil|
+          { html: [bold('Mở gì?'), ("Đang tắt với bot, bấm mở là bật luôn: #{off.map { |id| ManHinh.label(id) }.join(', ')}." if off.any?), 'Mở thẳng file thì khỏi vướng màn hình chào của SketchUp. Tìm file khác thì nhắn /mo rồi tên file.', (bold(note) if note)].compact.join("\n"),
+            choices: ids.map { |id| ["p#{id}", "Mở #{ManHinh.label(id)}"] }.to_h.merge(names_of(keys)), wide: { 'p' => 2 } }
+        end
+        menu('mo', page.call) do |key|
+          next open_file(keys[key]) if key.start_with?('f')
+
+          note = open_program(key[1..-1])
+          off = off.select { |id| !room.phone_app_on?(id) }
+          page.call(note)
         end
       end
 
+      def names_of(keys)
+        keys.transform_values { |file| "#{File.basename(file)} (#{File.basename(File.dirname(file))})" }
+      end
+
+      # Khối nhận mã các phần mềm có trên máy. Ba phần mềm chính phải hỏi chương trình cửa sổ; hỏi không được thì cứ đưa cả ba
+      def programs
+        ManHinh.installed do |big|
+          yield (big || JobsRoom::BIG) + room.phone_apps.map { |app| app['id'] } if on?
+        end
+      end
+
+      # Gọi đúng tên: /mo photoshop, hoặc nhắn "mở Photoshop"
+      def open_named(id)
+        programs { |ids| say(ids.include?(id) ? "#{open_program(id)}." : "Máy này chưa cài #{ManHinh.label(id)}, hoặc cài ở chỗ khung chat không tìm ra.") }
+      end
+
       def recent_files
-        found = room.phone_files.select { |file| FILES.key?(ending(file)) && File.file?(file) }
-        found |= room.phone_folders.flat_map { |folder| Dir.glob(File.join(escape(folder), '*')).select { |file| FILES.key?(ending(file)) } }.sort_by { |file| -File.mtime(file).to_f }
+        found = room.phone_files.select { |file| FILES.key?(Courier.kind(file)) && File.file?(file) }
+        found |= room.phone_folders.flat_map { |folder| Dir.glob(File.join(escape(folder), '*')).select { |file| FILES.key?(Courier.kind(file)) } }.sort_by { |file| -File.mtime(file).to_f }
         found.uniq(&:downcase).first(RECENT)
       rescue SystemCallError
         found.to_a.first(RECENT)
       end
 
-      def find_files(words)
+      def find_files(words, kinds = FILES.keys)
         parts = plain(words).split
         seen = 0
         near = room.phone_folders | room.phone_files.map { |file| File.dirname(file) }
         near.flat_map do |folder|
-          (0..DEEP).flat_map { |deep| Dir.glob(File.join(escape(folder), *(['*'] * deep), '*.{skp,max,dwg,dxf,docx,xlsx,pptx,cdr,ai,psd,pln,layout}'), File::FNM_CASEFOLD).tap { |list| seen += list.size } unless seen > LOOK }.compact
+          (0..DEEP).flat_map { |deep| Dir.glob(File.join(escape(folder), *(['*'] * deep), "*.{#{kinds.join(',')}}"), File::FNM_CASEFOLD).tap { |list| seen += list.size } unless seen > LOOK }.compact
         end.uniq(&:downcase).select { |file| parts.all? { |part| plain(File.basename(file)).include?(part) } }.sort_by { |file| -File.mtime(file).to_f }.first(RECENT)
       rescue SystemCallError
         []
@@ -190,21 +224,19 @@ module VGD
         folder.gsub(/[\[\]{}*?\\]/) { |mark| "\\#{mark}" }
       end
 
-      def ending(file)
-        File.extname(file).delete('.').downcase
-      end
-
       def open_file(file)
         return 'File đó không còn' unless Places.open(file, false)
 
-        wait_for_app(FILES[ending(file)], File.basename(file))
+        wait_for_app(FILES[Courier.kind(file)], File.basename(file))
         "Đang mở #{File.basename(file)}"
       end
 
       def open_program(app)
-        ManHinh.start(app) { |said| say("Chưa mở được #{ManHinh.label(app)}: #{said['loi']}") if said['loi'] }
+        name = ManHinh.label(app)
+        note = room.phone_app_for_bot(app)
+        ManHinh.start(app, room.phone_app_program(app)) { |said| say("Chưa mở được #{name}: #{said['loi']}") if said['loi'] }
         wait_for_app(app, nil)
-        "Đang mở #{ManHinh.label(app)}"
+        ["Đang mở #{name}", note].compact.join('. ').chomp('.')
       end
 
       # Chờ phần mềm lên rồi báo
@@ -231,6 +263,58 @@ module VGD
       def app_stuck(app)
         say("#{ManHinh.label(app)} mở lâu quá mà chưa dùng được. Gửi ảnh cửa sổ để xem nó đang vướng gì.")
         shot([app])
+      end
+
+      # ---- /hanmuc
+
+      # ChatGPT cho app ngoài hỏi nên hỏi luôn; Gemini chỉ hỏi khi người dùng bấm (engines.rb); Claude chỉ báo số trong lúc trả lời
+      def quota_menu
+        Engines.list.each { |engine| ask_quota(engine) if engine.limits_after_turn? && engine.program && Time.now.to_i - quota.value(engine)['at'].to_i >= Limits::EVERY }
+        menu('hanmuc', quota_page) do |key|
+          ask_quota(Engines.list.find { |engine| engine.id == key })
+          quota_page
+        end
+      end
+
+      def quota
+        @quota ||= Limits.new { quota_changed }
+      end
+
+      def ask_quota(engine)
+        @asked_quota = engine.id
+        quota.read(engine)
+      end
+
+      # Có số mới: đổi ngay trong tin đang hiện, và cả dòng hạn mức ở máy
+      def quota_changed
+        change_ask(@menus['hanmuc'], quota_page) if on? && @asks.key?(@menus['hanmuc'])
+        @rooms.now&.quota_changed
+      end
+
+      def quota_page
+        now = room.phone_models[0].split(':').first
+        parts = Engines.list.map { |engine| [bold("#{engine.label}#{' (đang dùng)' if engine.id == now}"), *quota_lines(engine).map { |line| safe(line) }].join("\n") }
+        asks = Engines.list.select { |engine| engine.limits_args && engine.program }
+        { html: "#{bold('Hạn mức còn lại')}\n\n#{parts.join("\n\n")}", choices: asks.map { |engine| [engine.id, "Hỏi #{'lại ' if quota.value(engine)['at']}#{engine.label}"] }.to_h, wide: 2 }
+      end
+
+      def quota_lines(engine)
+        value = quota.value(engine)
+        return ['Chưa cài trên máy này.'] unless engine.program
+
+        lines = Quota.lines(value)
+        lines += ['Đang hỏi...'] if value['busy'] && @asked_quota == engine.id
+        lines += ['Chưa hỏi được, có thể chưa đăng nhập hoặc mạng yếu.'] if value['failed']
+        return lines if lines.any?
+
+        [engine.limits_args ? 'Chưa có số, bấm nút để hỏi. Không tốn token.' : "Chưa có số. #{engine.label} chỉ báo trong lúc trả lời, nhắn một tin rồi xem lại."]
+      end
+
+      # ---- /rutgon
+
+      def shorten
+        why = room.phone_brief { |words| say(words) if on? }
+        say(why || 'Đang rút gọn đoạn chat, xong sẽ báo.')
       end
 
       # ---- /chup
@@ -295,6 +379,22 @@ module VGD
           "Đang ở đoạn: #{one.title}"
         end
       end
+
+      public
+
+      # Đoạn chat của một việc trong bảng (jobs_room.rb): lời giao thì ngắn, câu trả lời cuối thì đủ hơn
+      def tell_talk(title, lines)
+        text = lines.each_with_index.map do |line, i|
+          words = line['text'].to_s.strip
+          most = i == lines.size - 1 ? 2500 : 350
+          words = "#{words[0, most]}…" if words.size > most
+          { 'user' => "**Giao:** #{words}", 'assistant' => "**Bot:** #{words}", 'error' => "**Lỗi:** #{words}" }.fetch(line['role'], "- #{words}")
+        end.join("\n\n")
+        pages = PhoneLink::Words.pages(text)
+        pages.each_with_index { |page, i| post_html([(bold(title) if i.zero?), page[:html]].compact.join("\n"), { 'disable_notification' => true }, page[:plain]) }
+      end
+
+      private
 
       # ---- /nhatky
 

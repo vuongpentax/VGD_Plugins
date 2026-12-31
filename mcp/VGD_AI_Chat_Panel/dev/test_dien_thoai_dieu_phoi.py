@@ -93,6 +93,12 @@ class Board(td.Phone):
         self.assertIn('Việc 2: Vẽ bảng hiệu', sign['text'])
         self.assertIn('CorelDRAW', sign['keys'][0]['text'])
         self.until('phep', 'phep')
+        # Xem đoạn chat của từng việc ngay từ bảng, việc khác vẫn chạy
+        self.khung.wait(lambda: any(key['text'] == 'Chat 2' for key in self.message(table)['keys']))
+        self.press(table, 'Chat 2')
+        talk = self.got(since, 'Đoạn chat việc 2 (vẽ bảng hiệu)')
+        self.assertIn('Giao: Việc 2: Vẽ bảng hiệu', talk['text'])
+        self.assertTrue(talk['silent'])
         self.press(sign, 'Cho phép: ')
         self.until('phep', 'xong')
         self.press(photo, 'Không cho phép')
@@ -100,6 +106,8 @@ class Board(td.Phone):
         self.assertIn('Đã cho phép.', self.message(sign)['text'])
         self.assertIn('Đã không cho phép.', self.message(photo)['text'])
         self.got(since, 'Xong cả bảng, 2 việc.')
+        self.press(table, 'Chat 1')
+        self.assertIn('Bot: ', self.got(since, 'Đoạn chat việc 1 (ghép ảnh nền): xong')['text'])
 
     def test_2_added_while_running(self):
         """Đang làm việc đầu thì nhắn thêm việc nữa: bảng mới tới thành tin mới, có nút Chạy, không phải ra máy bấm."""

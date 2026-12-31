@@ -12,6 +12,8 @@ module VGD
       SETTLED = 1.5
       # Việc chờ phần mềm mở, chờ mở file quá chừng này giây thì báo
       STUCK_WAIT = 90
+      # Xem đoạn chat của một việc trên điện thoại: chừng này tin cuối
+      TALK = 8
       BIG = %w[su max cad].freeze
       # Lỗi của tài khoản, của mạng: việc nào chạy tiếp cũng hỏng theo, nên cả bảng dừng
       ACCOUNT = /chạm giới hạn|Chưa đăng nhập|đang quá tải|Không kết nối được/.freeze
@@ -99,6 +101,10 @@ module VGD
       # Bot điều phối nói thêm cho việc đang làm. false: hàng chờ đã đầy
       def job_told(text)
         busy? || moving? ? queue_from_boss(text) : job_go(text, job_window)
+      end
+
+      def talk_log
+        @tab.data['log']
       end
 
       def chat_file
@@ -596,6 +602,7 @@ module VGD
           add_log('assistant', "#{said}\n\n#{lines.join("\n")}\n\nCác file đang mở chưa chắc đã lưu, xem lại rồi lưu.")
           send_notice('xong', "Bảng việc\n#{said}")
           tell_board_phone("#{said}\n#{lines.join("\n").delete('*`')}")
+          phone&.offer_made(self, done.flat_map { |job| job['tep'].to_a }) if board.data['dt']
           phone&.ending(self) unless board.data['dt']
         end
         place_board
@@ -728,11 +735,15 @@ module VGD
           choices["lai#{job['so']}"] = "Làm lại việc #{job['so']}"
           choices["bo#{job['so']}"] = "Bỏ việc #{job['so']}"
         end
-        phone.show_board(self, "Bảng chia việc", board_lines, choices, fresh) { |key| press_board(key) }
+        # Xem đoạn chat của từng việc: mấy nút nhỏ chung một hàng, số trùng số trong bảng
+        board.list.each { |job| choices["xem#{job['so']}"] = "Chat #{job['so']}" if room_of(job) || job['doan'] }
+        phone.show_board(self, "Bảng chia việc", board_lines, choices, fresh, wide: { 'xem' => 4 }) { |key| press_board(key) }
       end
 
       def press_board(key)
         board_hand(false)
+        return tell_talk(key[/\d+/].to_i) if key.start_with?('xem')
+
         case key
         when /\Achay(\h{8})([em]?)\z/
           stamp, level = $1, $2
@@ -743,6 +754,17 @@ module VGD
         when /\Abo(\d+)\z/ then job_skip($1)
         end
         mode == 'plan' && key !~ /\A(?:dung|bo)/ ? 'Chưa chạy được vì đang ở cấp độ Plan. Chờ bot trả lời xong rồi bấm lại' : nil
+      end
+
+      # Mấy tin cuối của một việc, gửi vào điện thoại. Trả chữ hiện nhanh trên nút
+      def tell_talk(number)
+        job = board.find(number)
+        log = job && (room_of(job) ? room_of(job).talk_log : Store.read_json(job_file(job).to_s).to_h['log'])
+        lines = log.to_a.select { |line| %w[user assistant note error].include?(line['role']) && !line['text'].to_s.strip.empty? }.last(TALK)
+        return 'Đoạn chat của việc này không còn' if lines.empty?
+
+        phone.tell_talk("Đoạn chat #{board_job(job).downcase}: #{board_row(job)['said']}", lines)
+        "Đoạn chat việc #{number}"
       end
 
       # ---- vai làm một việc

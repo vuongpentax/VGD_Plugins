@@ -70,13 +70,13 @@ BOT ĐIỀU PHỐI: MỘT CÔNG TRÌNH, NHIỀU PHẦN MỀM
 
 1. Bấm nút Điều phối cạnh nút Ghi chú, rồi nhắn cả công trình một tin. Bot chỉ xem, chia ra từng việc, mỗi việc một phần mềm, rồi đưa bảng.
 2. Xem bảng, muốn đổi thì nhắn. Bấm Chạy thì mỗi việc có một bot riêng làm, hai bot cùng lúc. Việc nào cần số của việc trước thì tự chờ, số đo được chuyển thẳng qua, khỏi chép tay.
-3. Bấm một dòng để xem lời giao, số liệu, file đã làm ra; bấm Xem đoạn chat để nói thẳng với bot của việc đó.
+3. Bấm nút Chat trên dòng nào thì mở đoạn chat của việc đó, xem hoặc nói thẳng với bot làm việc đó. Bấm vào dòng thì xem lời giao, số liệu, file đã làm ra.
 4. Dòng màu đỏ là đang hỏi hoặc bị hỏng: bấm nút trên dòng đó. Việc hỏng thì chỉ các việc chờ nó đứng lại, sửa xong bấm Làm lại.
 5. Bấm Chạy chỉ là duyệt cách chia việc. Xoá, đổi tên, lưu đè file thì từng bot vẫn hỏi riêng, đúng cấp độ quyền đang chọn. Đang bật Toàn quyền thì bảng tự chạy và không bot nào hỏi.
 6. Mở sẵn đúng file trước khi bấm Chạy. Phần mềm chưa mở thì khung chat mở giúp và chờ; mở nhiều file cùng một phần mềm thì nhắn rõ tên file.
 7. Tự sửa file nguồn sau khi đã đo: bot đo lại rồi mới làm việc sau. Việc đã xong theo số cũ thì bảng ghi rõ.
 8. Mỗi việc là một lượt chat riêng nên tốn hạn mức hơn nhắn một bot. Việc nhỏ trong một phần mềm thì tắt nút Điều phối, nhắn như thường.
-9. Nhắn từ điện thoại: gõ /dieuphoi để bật, bảng có nút Chạy ngay trên điện thoại. Đang chạy mà nhắn thêm việc thì có bảng mới, bấm Chạy cho việc vừa thêm. Mỗi việc cần xác nhận là một tin riêng, ghi rõ việc nào, phần mềm nào.
+9. Nhắn từ điện thoại: gõ /dieuphoi để bật, bảng có nút Chạy ngay trên điện thoại. Đang chạy mà nhắn thêm việc thì có bảng mới, bấm Chạy cho việc vừa thêm. Mỗi việc cần xác nhận là một tin riêng, ghi rõ việc nào, phần mềm nào. Nút Chat 1, Chat 2 dưới bảng để xem đoạn chat của việc 1, việc 2.
 
 MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
 
@@ -168,16 +168,24 @@ Dùng:
 3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm (trừ cấp Toàn quyền), kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
 4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Bảng chia việc đang chờ bấm Chạy cũng vậy. Đang ngồi ở máy thì điện thoại không kêu, trừ khi để 3 phút chưa ai bấm.
 5. Mọi lệnh nằm ở nút Menu cạnh ô nhắn. Nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết.
-   /quyen đổi cấp độ quyền, bật tắt Toàn quyền. /model đổi model. /app bật tắt app.
-   /mo mở phần mềm hoặc file; tìm file thì nhắn /mo rồi tên file, ví dụ: /mo tu bep.
-   /chup chụp cửa sổ phần mềm. /doan đổi đoạn chat. /moi mở đoạn mới. /bancu lấy lại file bị đè, xoá. /nhatky xem nhật ký màn hình.
+   /quyen đổi cấp độ quyền, bật tắt Toàn quyền. /model đổi model. /app bật tắt app, có nút Tắt hết app.
+   /gui lấy file về điện thoại; tìm file thì nhắn /gui rồi tên file. /hanmuc xem còn bao nhiêu hạn mức, mấy giờ mở lại.
+   /mo mở phần mềm có trên máy hoặc file; app đang tắt với bot thì bấm mở là bật luôn. Tìm file thì nhắn /mo rồi tên file, ví dụ: /mo tu bep.
+   /chup chụp cửa sổ phần mềm. /doan đổi đoạn chat. /moi mở đoạn mới. /bancu lấy lại file bị đè, xoá. /nhatky xem nhật ký màn hình. /rutgon rút gọn đoạn chat dài.
    /dieuphoi bật tắt bot điều phối. /dung dừng việc, kể cả bảng việc đang chạy (tin đang chờ thì nó hỏi làm tiếp hay bỏ).
 6. Bot dừng giữa chừng (lỗi, hết hạn mức, phần mềm chưa mở, có hộp thoại chặn) thì điện thoại được báo liền, có nút để gỡ. Ở Toàn quyền, hết hạn mức thì tới giờ mở lại nó tự làm tiếp.
 7. Phải ra máy mới làm được: đăng nhập lại Claude, Gemini, ChatGPT; cài phần mềm; hộp thoại xin quyền quản trị của Windows; mở máy, mở khoá màn hình.
 8. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
+9. Mấy câu ngắn như "còn bao nhiêu hạn mức", "đang làm gì", "chụp màn hình", "mở Photoshop", "gửi file" thì máy làm liền, không qua bot nên không tốn token.
+
+Lấy file về, gửi cho khách:
+1. Bot làm xong có file thì dưới tin có nút ghi tên file. Bấm mới gửi, file về đúng khung chat này, rồi tự chuyển tiếp cho khách.
+2. File gốc (skp, max, dwg, psd...) thì nó hỏi lại: nhờ bot xuất ảnh hay PDF cho khách, hoặc vẫn gửi file gốc.
+3. File quá 50 MB thì Telegram không nhận. Khung chat chép thêm một bản vào thư mục GUI KHACH trong Google Drive trên máy tính, Drive tự đẩy lên mạng. Mở app Drive trên điện thoại, chờ thấy file rồi tự lấy link gửi khách. Khung chat không tự chia sẻ cho ai.
+4. Máy tính phải cài Google Drive cho máy tính thì mới có chỗ đó. Không tự tìm ra thì nó hỏi; hoặc bấm Chọn thư mục Drive trong mục Điện thoại ở máy tính.
 
 Giữ an toàn:
-1. Tin và ảnh đi qua máy chủ Telegram.
+1. Tin, ảnh và file đã bấm gửi đi qua máy chủ Telegram.
 2. Ai vào được tài khoản Telegram của anh/chị thì sai việc được máy tính này. Bật Xác minh hai bước (Two-Step Verification) và Khoá mật mã (Passcode Lock) trong phần cài đặt Telegram.
 3. Mất điện thoại hoặc thôi dùng: cũng trong mục đó, gạt tắt, hoặc bấm Ngắt điện thoại. Lộ mã bot thì nhắn BotFather /revoke rồi nối lại.
 4. Mỗi máy tính một bot riêng. Nhà mạng chặn Telegram thì phần này không chạy, phần khác vẫn bình thường.

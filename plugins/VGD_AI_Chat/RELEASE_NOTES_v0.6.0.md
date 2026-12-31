@@ -2,6 +2,16 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Gửi file, hạn mức, mở app từ Telegram (beta.11):
+
+- Việc xong có file thì Telegram có nút, bấm là nhận về điện thoại. Lấy file khác: /gui, hoặc /gui rồi tên file. File gốc (skp, max, dwg...) thì có nút nhờ bot xuất ảnh hay PDF trước.
+- File quá 50 MB, Telegram không gửi được, thì chép thêm một bản vào thư mục GUI KHACH trong Google Drive trên máy. Không đè file trùng tên, không tự chia sẻ, không tự gửi cho khách.
+- /hanmuc: từng hãng còn bao nhiêu phần trăm, cửa sổ 5 giờ và tuần, giờ mở lại.
+- /mo hiện mọi phần mềm có trên máy; bấm mở là bật luôn cho bot dùng. /app có nút Tắt hết app.
+- Nhắn ngắn như "còn bao nhiêu hạn mức", "mở Photoshop", "gửi file" thì máy làm liền, không tốn token. /rutgon rút gọn đoạn chat dài.
+- Bảng chia việc: nút Chat ngay trên dòng của từng việc, khỏi sổ ra; trên Telegram cũng có.
+- Sửa lỗi từ beta.8: bấm /mo lúc thư mục dự án có file thì điện thoại nhắn tiếp không ai trả lời, phải mở lại khung chat.
+
 Nút Cập nhật (beta.10):
 
 - Có bản mới trên GitHub thì khung chat tự báo: một dòng trên ô nhắn, thông báo của Windows, và tin Telegram nếu đã nối điện thoại. Mỗi bản báo một lần, có nút Để sau.

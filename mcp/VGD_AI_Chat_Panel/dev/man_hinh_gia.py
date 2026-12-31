@@ -49,6 +49,8 @@ def main():
             with open(order['tep'], 'wb') as f:
                 f.write(b'\x00\x00\x00\x18ftypmp42' + b'phim' * 50)
             said = {'giay': len(order['anh']) * order['giay'], 'co': 212}
+    elif work == 'cai':
+        said = {'co': now.get('co', ['su', 'max'])}
     elif work == 'mo':
         said = {'mo': True}
     with open(sys.argv[2] + '.do', 'w', encoding='utf-8') as f:

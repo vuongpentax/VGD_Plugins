@@ -128,6 +128,31 @@ class Screen(unittest.TestCase):
         self.assertIn('loi', self.ask('mo', chuong_trinh='khong_co_chuong_trinh_nay.exe'))
         self.assertIn('loi', self.ask('chup', pid=0, tep='x', rong=1, net=1))
 
+    def test_5b_installed(self):
+        """Phần mềm nào có trên máy; mở app bằng đường dẫn đầy đủ (app Craft)."""
+        # test_windows.py dựng sẵn SketchUp 2026 và 3ds Max 2025 giả trong Program Files
+        there = self.ask('cai')['co']
+        self.assertIn('su', there)
+        self.assertIn('max', there)
+        self.assertNotIn('cad', there)
+        folder = os.path.join(self.place, 'App có dấu')
+        os.makedirs(folder)
+        sign = os.path.join(self.place, 'da_mo.txt')
+        source = os.path.join(self.place, 'mo.cs')
+        with open(source, 'w', encoding='utf-8-sig') as f:
+            f.write('class P { static void Main() { System.IO.File.WriteAllText(@"%s", System.Environment.CurrentDirectory); } }' % sign)
+        program = os.path.join(folder, 'thu.exe')
+        subprocess.run([os.path.join(os.environ['WINDIR'], 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), '/nologo', '/target:winexe', '/out:' + program, source], check=True)
+        self.assertEqual(self.ask('mo', tep=program.replace('\\', '/')), {'mo': True})
+        end = time.time() + 20
+        while not os.path.exists(sign) and time.time() < end:
+            time.sleep(0.2)
+        time.sleep(0.3)
+        with open(sign, encoding='utf-8') as f:
+            self.assertEqual(os.path.normcase(f.read()), os.path.normcase(folder))
+        for wrong in (os.path.join(folder, 'khong_co.exe'), source, 'thu.exe'):
+            self.assertIn('loi', self.ask('mo', tep=wrong))
+
     def test_6_film(self):
         """Ghép ảnh thành video bằng Media Foundation thật: đúng số giây, đúng cỡ, hình không lộn ngược, thiếu ảnh vẫn ghép được."""
         frames = []

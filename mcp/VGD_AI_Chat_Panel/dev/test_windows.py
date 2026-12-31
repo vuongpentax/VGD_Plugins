@@ -47,6 +47,9 @@ def install_craft(place):
         line = f'msiexec /i "{file}" /qn /norestart INSTALLDESKTOPSHORTCUT=0' + (f' INSTALLFOLDER="{Path(os.environ["SystemDrive"]) / "/Phần mềm" / "PdfCraft"}"' if name == 'pdfcraft' else '')
         done = subprocess.run(line, timeout=300)
         check(f'cài {name} thật', done.returncode in (0, 3010), done.returncode)
+        # /mo trên điện thoại mở cửa sổ của app: chương trình cùng tên nằm cạnh bản chỉ chạy lệnh (craft.rb, window_program)
+        home = Path(os.environ['SystemDrive']) / '/Phần mềm/PdfCraft' if name == 'pdfcraft' else Path(os.environ['ProgramFiles']) / 'ArtCraft' / name
+        check(f'{name} có cửa sổ để mở', (home / f'{name}.exe').is_file() and (home / f'{name}-cli.exe').is_file(), [path.name for path in home.glob('*.exe')])
         file.unlink()
 
 
@@ -129,6 +132,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
     if os.environ.get('VGD_CHI_MAN_HINH'):
         run('chụp cửa sổ, bấm hộp thoại, ghép video', here / 'test_man_hinh_windows.py', installed, seconds=300)
         run('điều khiển từ điện thoại, nhật ký', here / 'test_dien_thoai_lenh.py', installed)
+        run('gửi file, hạn mức, mở phần mềm từ điện thoại', here / 'test_dien_thoai_file.py', installed)
         sys.exit(1 if bad else 0)
     check('bộ cài dưới 6 MB', pack.stat().st_size < 6_000_000, pack.stat().st_size)
     check('gói chỉ có một tệp cài và hướng dẫn', sorted(path.name for path in odd.iterdir()) == ['CAI_DAT.BAT', 'HUONG_DAN.txt', 'tep_cai'], list(odd.iterdir()))

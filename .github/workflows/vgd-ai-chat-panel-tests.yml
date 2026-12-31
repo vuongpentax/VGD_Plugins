@@ -121,6 +121,7 @@ jobs:
           ruby mcp/VGD_AI_Chat_Panel/dev/test_bang_viec.rb
           if ($LASTEXITCODE) { exit 1 }
           ruby mcp/VGD_AI_Chat_Panel/dev/test_phieu.rb
+          ruby mcp/VGD_AI_Chat_Panel/dev/test_loi_thuong.rb
           if ($LASTEXITCODE) { exit 1 }
           ruby mcp/VGD_AI_Chat_Panel/dev/test_office.rb
           if ($LASTEXITCODE) { exit 1 }

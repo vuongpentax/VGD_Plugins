@@ -2,7 +2,7 @@
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.6.0-beta.10, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.10_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.6.0-beta.11, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.11_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -20,7 +20,7 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Luật cứng ở mọi cấp, trừ Toàn quyền: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
 - Nhật ký màn hình (bong bóng chung), tắt sẵn: bot sửa gì trong phần mềm thì chụp lại cửa sổ kèm giờ, việc, file, xong thì ghép thành video tua nhanh. Làm trên máy, không gửi cho bot nên không tốn token.
 - Cập nhật (bong bóng chung): tự xem GitHub có bản mới không rồi báo trong khung chat, thông báo Windows và Telegram. Bấm Cập nhật thì tự tải, kiểm gói, cài đè, mở lại; cài hỏng thì trả lại bản đang dùng. Không bao giờ tự cài khi chưa bấm.
-- Nhắn từ điện thoại qua bot Telegram riêng của người dùng: bot làm trên máy tính, trả lời và gửi ảnh khung nhìn về điện thoại, xin phép bằng nút bấm. Việc nhắn ở máy tính mà bot cần hỏi, máy không có người thì cũng hỏi qua điện thoại. Đổi cấp độ quyền (kể cả Toàn quyền), model, app, mở phần mềm và file, chụp cửa sổ, đổi đoạn chat cũng làm được từ đó; bot dừng thì báo liền kèm nút gỡ. Tắt sẵn; ghép bằng mã QR, chỉ nghe đúng một tài khoản.
+- Nhắn từ điện thoại qua bot Telegram riêng của người dùng: bot làm trên máy tính, trả lời và gửi ảnh khung nhìn về điện thoại, xin phép bằng nút bấm. Việc nhắn ở máy tính mà bot cần hỏi, máy không có người thì cũng hỏi qua điện thoại. Đổi cấp độ quyền (kể cả Toàn quyền), model, app, mở phần mềm và file, chụp cửa sổ, đổi đoạn chat, xem hạn mức cũng làm được từ đó. File việc vừa làm ra thì bấm nút để nhận về điện thoại, quá 50 MB thì chép vào Google Drive trên máy; không tự gửi cho ai. Bot dừng thì báo liền kèm nút gỡ. Tắt sẵn; ghép bằng mã QR, chỉ nghe đúng một tài khoản.
 - Thông báo của Windows ở góc màn hình khi bot làm xong, gặp lỗi hoặc cần cho phép mà người dùng đang ở phần mềm khác. Bấm vào là mở đúng đoạn chat.
 - Mở cùng Windows: bong bóng tự mở lúc đăng nhập, thu gọn sẵn. Tắt sẵn.
 - Đoạn chat dài thì tự rút gọn: bot lập phiếu tóm tắt rồi làm tiếp từ phiếu, tin sau nhẹ hơn. Phần chat cũ còn nguyên trên màn hình, phiếu xem và sửa được, nối lại đoạn đầy đủ được, tắt được. Bot trả lời 1 đến 3 câu, hỏi mỗi lần một câu.
@@ -230,7 +230,7 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.10:
+Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.11:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_toan_quyen.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs`, `dev/test_hang_cho_ui.cjs`, `dev/test_dieu_phoi_ui.cjs`, `dev/test_rut_gon_ui.cjs`, `dev/test_cap_nhat_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
@@ -242,7 +242,7 @@ Thêm tệp: chưa thử trong SketchUp thật. Cần thử tận tay: kéo th�
 
 Claude bên ngoài: đã chạy với Claude Code 2.1.358 thật trên Linux (máy chủ của hãng và SketchUp là giả): lệnh nối, danh sách công cụ, hướng dẫn, chờ người dùng bấm hơn 1 phút rồi mới làm, và cầu nối của gói `.mcpb`. Lệnh nối đã thử qua cmd.exe của Windows. Chưa thử: SketchUp thật, Claude Code trên Windows, và cài gói `.mcpb` vào app Claude (mới làm theo tài liệu; app Claude cho chờ bao lâu thì chưa rõ).
 
-Điện thoại qua Telegram: đã test tự động với Telegram giả (`mcp/VGD_AI_Chat_Panel/dev/test_dien_thoai.py`, `test_dien_thoai_lenh.py`), phần gọi mạng, khoá mã bot, chụp cửa sổ và bấm hộp thoại bằng Windows thật. Chụp cửa sổ, bấm hộp thoại của SketchUp, 3ds Max, AutoCAD thật thì chưa thử. Chưa thử với bot Telegram thật và điện thoại thật.
+Điện thoại qua Telegram: đã test tự động với Telegram giả (`mcp/VGD_AI_Chat_Panel/dev/test_dien_thoai.py`, `test_dien_thoai_lenh.py`, `test_dien_thoai_file.py`), phần gọi mạng, khoá mã bot, chụp cửa sổ và bấm hộp thoại bằng Windows thật. Chụp cửa sổ, bấm hộp thoại của SketchUp, 3ds Max, AutoCAD thật thì chưa thử. Người dùng đã nhắn bằng bot thật; gửi file, chép qua Google Drive thật thì chưa thử.
 
 Nhắn thêm lúc bot đang làm: đã test tự động với phần chat và đường nối thật, chương trình của hãng là giả (`mcp/VGD_AI_Chat_Panel/dev/test_hang_cho.py`). Chưa thử với tài khoản Claude, Gemini, ChatGPT thật.
 

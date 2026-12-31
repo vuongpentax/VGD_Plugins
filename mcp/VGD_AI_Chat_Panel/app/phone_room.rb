@@ -8,7 +8,7 @@ module VGD
     module PhoneRoom
       # Gửi kèm tin từ điện thoại, thay cho dòng báo tin có giọng nói
       NOTE = '[Người dùng nhắn từ điện thoại, không ngồi ở máy, có thể đọc bằng giọng nói nên tên và số có thể sai: chỗ nào vô lý thì hỏi lại. Họ chỉ thấy câu trả lời và ảnh khung nhìn chụp sau lần sửa cuối, ' \
-             'không thấy màn hình, không mở được file. Trả lời gọn; việc có hình thì chụp lại trước khi trả lời]'.freeze
+             'không thấy màn hình, không mở được file. Trả lời gọn; việc có hình thì chụp lại trước khi trả lời. Làm ra file thì ghi đường dẫn đầy đủ, họ tự có nút để nhận]'.freeze
 
       # Trả nil khi đã bắt đầu, hoặc lý do chưa làm được
       def from_phone(text, images)
@@ -68,7 +68,7 @@ module VGD
           "#{Links::NAMES[id]}: #{open.empty? ? 'chưa mở' : open.map { |window| "#{window.name}#{' (chưa lưu)' if window.changed}" }.join(', ')}"
         end
         _, level = Gate::MODES.find { |id, _| id == mode }
-        [phone_doing, ("Tin đang chờ: #{queue.size}" if waiting?), "Đoạn chat: #{title}", *apps, "Model: #{@engine.label}, #{@engine.model_entry(@model).to_a[1]}", "Cấp độ quyền: #{level}", ("#{@engine.label} chưa đăng nhập hoặc chưa cài xong, phải làm ở máy tính" unless %w[ready checking].include?(@setup.state))].compact.join("\n")
+        [phone_doing, ("Tin đang chờ: #{queue.size}" if waiting?), "Đoạn chat: #{title}", *apps, "Model: #{@engine.label}, #{@engine.model_entry(@model).to_a[1]}", Quota.brief(@limits.value(@engine)), "Cấp độ quyền: #{level}", ("#{@engine.label} chưa đăng nhập hoặc chưa cài xong, phải làm ở máy tính" unless %w[ready checking].include?(@setup.state))].compact.join("\n")
       end
 
       def phone_doing
@@ -146,6 +146,50 @@ module VGD
         @links.turn(id, on)
         push_craft
         [note, ('Bot đang làm dở thì từ lượt sau mới có.' if busy?)].compact.join(' ').then { |words| words.empty? ? nil : words }
+      end
+
+      def phone_app_on?(id)
+        phone_apps.any? { |app| app['id'] == id && app['on'] }
+      end
+
+      def phone_apps_off
+        on = phone_apps.select { |app| app['on'] }
+        on.each { |app| @links.turn(app['id'], false) }
+        push_craft
+        "Đã tắt #{on.size} app.#{' Bot đang làm dở thì từ lượt sau mới áp dụng.' if busy?}"
+      end
+
+      # Mở app mà bot chưa được dùng thì bật luôn (chủ dự án chọn, 31/12/2026). Trả câu kể lại, nil là không đổi gì
+      def phone_app_for_bot(id)
+        app = phone_apps.find { |one| one['id'] == id }
+        return if app.nil? || app['on']
+
+        note = phone_app(id, true)
+        phone_app_on?(id) ? ["Đã bật #{app['name']} cho bot dùng", note&.chomp('.')].compact.join('. ') : note
+      end
+
+      # Chỗ có cửa sổ của app Craft; phần mềm khác thì Windows tự biết chỗ
+      def phone_app_program(id)
+        app = @links.of(id)
+        app.window_program if app.respond_to?(:window_program)
+      end
+
+      # File lượt vừa rồi làm ra (chuyen_file.rb)
+      def phone_made
+        return [] unless @began_at
+
+        log = @tab.data['log'].to_a
+        told = log[(log.rindex { |line| line['role'] == 'user' } || 0)..-1].select { |line| %w[assistant note].include?(line['role']) }.map { |line| line['text'].to_s }
+        Courier.fresh(told, phone_folders, @began_at)
+      end
+
+      # File đang mở ở một phần mềm mà còn chỗ chưa lưu
+      def phone_unsaved?(file)
+        @links.windows.any? { |window| window.changed && same?(window.path, file) }
+      end
+
+      def quota_changed
+        push_limits
       end
 
       # Phần mềm để mở, để xem: ba phần mềm chính và app đang bật
@@ -286,6 +330,7 @@ module VGD
       def start_turn(text, images, spoken = false, files = [])
         @by_phone = @asked_by_phone = @next_by_phone == true
         @away = false
+        @began_at = Time.now
         @trouble = @closed_app = @opened_app = @at_window = nil
         # Có tệp kèm thì không gửi lại y nguyên được, chỉ làm tiếp
         @last_turn = files.empty? ? [text, images] : nil
@@ -394,6 +439,7 @@ module VGD
         super
         { 'phone' => -> { push(phone.value) }, 'phone_code' => -> { phone.new_code }, 'phone_cancel' => -> { phone.cancel }, 'phone_unpair' => -> { phone.unpair } }
           .each { |name, run| @dialog.add_action_callback(name) { |_| run.call } }
+        @dialog.add_action_callback('phone_folder') { |_| phone.pick_folder }
         @dialog.add_action_callback('phone_link') { |_, text| phone.connect(text.to_s) }
         @dialog.add_action_callback('phone_sure') { |_, yes| phone.sure(yes == true) }
         @dialog.add_action_callback('phone_on') { |_, on| phone.turn(on == true) }

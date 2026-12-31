@@ -16,7 +16,7 @@ CHAT = [File.join(HERE, '..', 'chat'), File.join(HERE, '..', '..', '..', 'plugin
 require File.join(HERE, 'ui.rb')
 # Cùng danh sách, cùng thứ tự nạp như trong SketchUp
 File.read(File.join(CHAT, 'main.rb'), encoding: 'UTF-8')[/CODE_FILES = %w\[([^\]]+)\]/, 1].split.each { |name| require File.join(CHAT, "#{name}.rb") }
-%w[page craft craft_kits office design apps parts panel_tools su_side man_hinh panel phone phone_menu phone_watch phone_room queue_room notice jobs jobs_room lam_tiep nhat_ky brief brief_room rooms window_dock cap_nhat].each { |name| require File.join(HERE, "#{name}.rb") }
+%w[page craft craft_kits office design apps parts panel_tools su_side man_hinh han_muc chuyen_file panel phone phone_menu phone_file phone_watch phone_room queue_room notice jobs jobs_room lam_tiep nhat_ky brief brief_room rooms window_dock cap_nhat].each { |name| require File.join(HERE, "#{name}.rb") }
 
 module VGD
   module AiChat

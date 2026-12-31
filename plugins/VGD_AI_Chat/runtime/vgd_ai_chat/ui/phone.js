@@ -128,6 +128,7 @@ function showPhone(e) {
   if (e.stage === 'xac') $('phone-name').textContent = e.who;
   if (linked) {
     $('phone-on').checked = e.stage === 'bat';
+    $('phone-folder').textContent = e.thu_muc || 'Google Drive trên máy (chưa thấy, bấm nút dưới để chỉ chỗ)';
     $('phone-now').textContent = e.stage === 'bat' ? `Đang nghe ${e.who}, nhắn qua @${e.bot}.` : `Đang tắt. ${e.who} nhắn thì máy không nhận.`;
   }
   sureUnpair(false);
@@ -166,5 +167,6 @@ function startPhone() {
   $('phone-no').onclick = () => sketchup.phone_sure(false);
   $('phone-on').onchange = () => sketchup.phone_on($('phone-on').checked);
   $('phone-unpair').onclick = () => { if ($('phone-unpair').classList.contains('sure')) sketchup.phone_unpair(); else sureUnpair(true); };
+  $('phone-pick').onclick = () => sketchup.phone_folder();
   $('phone-close').onclick = () => openPhone(false);
 }

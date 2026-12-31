@@ -140,6 +140,11 @@ const check = (name, ok, detail) => {
   await phone({ stage: 'bat', bot: 'vgd_thu_bot', who: 'Nam (@nam)' });
   check('nối rồi thì đầu khung có nút, công tắc đang bật', await page.isVisible('#phone-top') && await page.isChecked('#phone-on') && (await seen()) === 'phone-linked');
   check('nói rõ lúc nào hỏi qua điện thoại', /1 phút không ai đụng máy thì hỏi qua điện thoại/.test(await page.textContent('#phone-linked')));
+  check('chưa thấy Drive thì nói cần chỉ chỗ', /chưa thấy, bấm nút dưới/.test(await page.textContent('#phone-folder')));
+  await phone({ stage: 'bat', bot: 'vgd_thu_bot', who: 'Nam (@nam)', thu_muc: 'G:/My Drive/GUI KHACH' });
+  check('ghi rõ file nặng chép vào đâu', (await page.textContent('#phone-folder')) === 'G:/My Drive/GUI KHACH');
+  await page.click('#phone-pick');
+  check('nút chọn thư mục Drive', JSON.stringify(await last('phone_folder')) === '["phone_folder"]');
   await shot('dien_thoai_4_da_noi');
   await page.click('#phone-unpair');
   check('ngắt phải bấm hai lần', (await last('phone_unpair')) === null && (await page.textContent('#phone-unpair')) === 'Bấm lần nữa để ngắt');

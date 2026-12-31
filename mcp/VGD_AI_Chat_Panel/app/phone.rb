@@ -2,7 +2,7 @@
 require 'json'
 require 'fileutils'
 require 'securerandom'
-%w[web telegram words].each { |name| require File.join(__dir__, 'phone', "#{name}.rb") }
+%w[web telegram words loi_thuong].each { |name| require File.join(__dir__, 'phone', "#{name}.rb") }
 
 module VGD
   module AiChat
@@ -33,9 +33,10 @@ module VGD
       LINKS = { 'cha' => 'https://t.me/BotFather', 'web' => 'https://web.telegram.org/' }.freeze
       # Hiện trong nút Menu của Telegram
       COMMANDS = [['trangthai', 'Máy đang làm gì, các nút điều khiển'], ['chup', 'Chụp cửa sổ phần mềm'], ['dung', 'Dừng việc đang làm'], ['quyen', 'Đổi cấp độ quyền, bật tắt Toàn quyền'],
-                  ['model', 'Đổi model'], ['app', 'Bật, tắt app cho bot dùng'], ['mo', 'Mở phần mềm, mở file'], ['doan', 'Đổi qua đoạn chat khác'], ['moi', 'Mở đoạn chat mới'],
-                  ['dieuphoi', 'Bật, tắt bot điều phối'], ['nhatky', 'Nhật ký màn hình: bật tắt, xem video'], ['bancu', 'Lấy lại file bị đè, xoá'], ['capnhat', 'Xem có bản mới, cập nhật'], ['trogiup', 'Hướng dẫn ngắn']].freeze
-      HELP = 'Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm micro trên bàn phím điện thoại. Mọi lệnh nằm ở nút Menu cạnh ô nhắn; nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết.'
+                  ['gui', 'Gửi file về đây, file nặng thì qua Google Drive'], ['mo', 'Mở phần mềm, mở file'], ['hanmuc', 'Hạn mức còn bao nhiêu, giờ mở lại'],
+                  ['model', 'Đổi model'], ['app', 'Bật, tắt app cho bot dùng'], ['doan', 'Đổi qua đoạn chat khác'], ['moi', 'Mở đoạn chat mới'],
+                  ['rutgon', 'Rút gọn đoạn chat dài cho đỡ token'], ['dieuphoi', 'Bật, tắt bot điều phối'], ['nhatky', 'Nhật ký màn hình: bật tắt, xem video'], ['bancu', 'Lấy lại file bị đè, xoá'], ['capnhat', 'Xem có bản mới, cập nhật'], ['trogiup', 'Hướng dẫn ngắn']].freeze
+      HELP = 'Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm micro trên bàn phím điện thoại. Mọi lệnh nằm ở nút Menu cạnh ô nhắn; nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết. Nhắn ngắn như "còn bao nhiêu hạn mức", "mở Photoshop" thì máy làm liền, không tốn token.'
 
       def initialize(rooms)
         @rooms = rooms
@@ -66,6 +67,7 @@ module VGD
         stage = @stage || (@saved.nil? ? 'chua' : on? ? 'bat' : 'tat')
         about = { 'type' => 'phone', 'stage' => stage, 'bot' => @saved ? @saved['bot'] : @bot, 'net' => @net, 'error' => @error }
         about['who'] = @saved ? called(@saved['nguoi']) : (called(@guest) if @guest)
+        about.merge!('thu_muc' => Courier.drive && Courier.inside(Courier.drive), 'tu_chon' => Courier.chosen?) if @saved
         about.merge!('code' => @code, 'link' => "https://t.me/#{@bot}?start=#{@code}", 'left' => [(@code_until - now).ceil, 0].max) if stage == 'ghep' && @code
         about
       end
@@ -154,7 +156,15 @@ module VGD
         show
       end
 
+      # Chọn thư mục cho file nặng, bấm ở máy tính
+      def pick_folder
+        chosen = UI.select_directory(title: "Chọn Google Drive trên máy này. File quá 50 MB sẽ được chép vào thư mục #{Courier::FOLDER} trong đó", directory: Courier.drive.to_s)
+        Courier.choose(chosen) if chosen
+        show
+      end
+
       def shutdown
+        @quota&.shutdown
         close_line(@line&.waiting? ? 3 : 0)
       end
 
@@ -239,7 +249,8 @@ module VGD
 
       # Bảng việc: một tin, đổi tại chỗ mỗi khi có việc đổi, không réo thêm. choices: nút => chữ. Khối nhận nút được bấm
       # fresh: gửi thành tin mới ở dưới cùng, có báo; tin cũ mất nút
-      def show_board(room, title, lines, choices, fresh = false, &run)
+      # wide: mấy nút một hàng, như offer
+      def show_board(room, title, lines, choices, fresh = false, wide: 1, &run)
         return unless on?
 
         retire_board(room) if fresh
@@ -247,7 +258,7 @@ module VGD
         kept = @boards[room.id] ||= {}
         return if kept[:html] == html && kept[:choices] == choices
 
-        kept.merge!(html: html, choices: choices)
+        kept.merge!(html: html, choices: choices, wide: wide)
         # Tin đầu chưa đi xong thì chưa biết số tin để đổi, đi xong sẽ đổi luôn theo bản mới nhất
         kept[:run] = run
         return kept[:late] = true if kept[:sending]
@@ -309,8 +320,7 @@ module VGD
         # Một bảng một mã suốt đời, để bấm đúng lúc bảng đang đổi thì vẫn biết là nút của bảng nào
         kept[:mark] ||= SecureRandom.hex(8)
         @asks[kept[:mark]] = { html: kept[:html], choices: kept[:choices], run: kept[:run], at: now, board: kept }
-        keys = kept[:choices].map { |key, label| [{ 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{kept[:mark]}:#{key}" }] }
-        more = { 'reply_markup' => { 'inline_keyboard' => keys } }
+        more = { 'reply_markup' => { 'inline_keyboard' => keys_of(kept[:mark], kept) } }
         if kept[:message]
           return @line.post('editMessageText', { 'chat_id' => owner, 'message_id' => kept[:message], 'text' => kept[:html], 'parse_mode' => 'HTML' }.merge(more))
         end
@@ -422,6 +432,7 @@ module VGD
 
       def close_line(last = 0)
         @line&.close(last)
+        @sending = 0
         @line = @heap = @net = nil
         @rooms.drop_from_phone
         [@held, @asks, @boards, @menus, @endings].each(&:clear)
@@ -489,6 +500,9 @@ module VGD
         command = text[%r{\A/(\w+)}, 1]
         return obey(command.downcase, text[%r{\A/\S+\s+(.+)}m, 1].to_s.strip) if command
 
+        order = plain_order(message, text)
+        return obey(*order) if order
+
         image = image_of(message)
         return if image == :big && say('Ảnh lớn hơn 20 MB, Telegram không cho máy tính tải. Gửi ảnh nhỏ hơn.')
         return refuse(message) if text.empty? && image.nil?
@@ -498,6 +512,14 @@ module VGD
         @heap[:at] = now
         @heap[:words] << quoted(message, text) unless text.empty?
         load_image(@heap, image) if image
+      end
+
+      # Câu ngắn đúng y một lệnh. Tin chuyển tiếp, tin trả lời một tin khác, tin kèm ảnh, tin gửi nối vào tin đang gom thì là lời cho bot
+      def plain_order(message, text)
+        return if @heap || %w[forward_origin reply_to_message photo document].any? { |kind| message.key?(kind) }
+
+        here = room
+        PhoneLink::Plain.order(text, here.busy? || here.moving? || here.board_moving?)
       end
 
       # Chữ của người khác thì ghi rõ, để bot không coi là lời người dùng
@@ -575,6 +597,10 @@ module VGD
         when 'model' then model_menu
         when 'app' then app_menu
         when 'mo' then open_menu(words)
+        when 'mo!' then open_named(words)
+        when 'gui' then send_menu(words)
+        when 'hanmuc' then quota_menu
+        when 'rutgon' then shorten
         when 'chup' then shot
         when 'doan' then room_menu
         when 'bancu' then kept_menu
@@ -631,14 +657,18 @@ module VGD
       # ---- nút bấm: mỗi nút mang một mã ngẫu nhiên, gắn với đúng một câu hỏi, bấm một lần là hết. Mở lại khung chat thì mọi nút cũ đều hết hiệu lực
 
       # html: nội dung câu hỏi. room, id: câu xin phép của đoạn chat nào. Khối nhận nút được bấm, trả lời để ghi vào tin nếu có
-      # wide: mấy nút một hàng
+      # wide: mấy nút một hàng, hoặc {đầu mã nút => mấy nút một hàng}
       def offer(html, choices, room: nil, id: nil, wide: 1, &run)
         mark = SecureRandom.hex(8)
         @asks[mark] = { html: html, choices: choices, room: room, id: id, run: run, at: now, wide: wide }
         post_html(html, { 'reply_markup' => { 'inline_keyboard' => keys_of(mark, @asks[mark]) } }, PhoneLink::Words.bare(html)) do |sent|
           one = @asks[mark]
           # Đã bấm ở máy tính trước khi tin này đi
-          one ? one[:message] = sent.to_h['message_id'] : (sent && strip(sent['message_id']))
+          next (sent && strip(sent['message_id'])) unless one
+
+          one[:message] = sent.to_h['message_id']
+          # Nội dung vừa đổi trong lúc tin đang đi
+          change_ask(mark, {}) if one[:html] != html
         end
       end
 
@@ -697,7 +727,11 @@ module VGD
       end
 
       def keys_of(mark, one)
-        one[:choices].map { |key, label| { 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{mark}:#{key}", 'style' => ('danger' if key == '0') }.compact }.each_slice(one[:wide] || 1).to_a
+        many = one[:wide].is_a?(Hash) ? one[:wide] : {}
+        kind = ->(key) { many.keys.find { |head| key.start_with?(head) } }
+        one[:choices].to_a.slice_when { |(before, _), (after, _)| kind.call(before) != kind.call(after) }.flat_map do |part|
+          part.map { |key, label| { 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{mark}:#{key}", 'style' => ('danger' if key == '0') }.compact }.each_slice(many.any? ? many.fetch(kind.call(part[0][0]), 1) : one[:wide] || 1).to_a
+        end
       end
 
       # said: html, choices, và wide nếu đổi số nút một hàng
@@ -762,6 +796,7 @@ module VGD
         end
         said = [talk[:held], *talk[:notes].map { |note| "- #{note}" }, *talk[:errors]].compact.join("\n\n")
         tell(room, said) unless said.empty?
+        offer_made(room) unless room.phone_planned? || room.job?
         return if room.moving?
         return offer_fix(room) unless room.phone_planned?
 

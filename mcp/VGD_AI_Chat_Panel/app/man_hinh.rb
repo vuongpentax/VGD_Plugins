@@ -81,7 +81,15 @@ module VGD
           ask('bam', { 'hop' => box['cua_so'] }.merge(key.is_a?(Hash) ? { 'nut' => key['cua_so'] } : { 'phim' => key }), &done)
         end
 
-        def start(app, &done)
+        # Khối nhận mã các phần mềm chính (su, max, cad) đã cài trên máy, nil là hỏi không được
+        def installed
+          ask('cai') { |found| yield(found['co'].is_a?(Array) ? found['co'] : nil) }
+        end
+
+        # program: đường dẫn chương trình khi đã biết chỗ (app Craft)
+        def start(app, program = nil, &done)
+          return ask('mo', { 'tep' => program }, 30, &done) if program
+
           ask('mo', STARTS.key?(app) ? { 'chuong_trinh' => STARTS[app] } : { 'app' => app }, 30, &done)
         end
 

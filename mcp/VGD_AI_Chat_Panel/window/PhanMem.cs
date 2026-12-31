@@ -92,6 +92,9 @@ namespace VGD.Khung
             catch (FileNotFoundException) { return "Không thấy " + wanted.Name + " ở chỗ cũ nữa."; }
         }
 
+        // Phần mềm nào có ít nhất một bản trên máy
+        public string[] Installed() { return Ids.Where(id => Best(id) != null).ToArray(); }
+
         bool Waiting(string id)
         {
             DateTime at;

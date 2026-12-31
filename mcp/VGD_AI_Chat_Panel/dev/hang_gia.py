@@ -1,10 +1,11 @@
-"""Codex CLI và Antigravity CLI giả cho test_rut_gon.py: chỉ nghe và trả lời, không gọi công cụ, không gọi mạng. Dạng sự kiện lấy từ tài liệu của hai hãng, như trong test_engines.rb.
+"""Codex CLI và Antigravity CLI giả cho test_rut_gon.py: nghe, trả lời, báo hạn mức, không gọi công cụ, không gọi mạng. Dạng sự kiện lấy từ tài liệu của hai hãng, như trong test_engines.rb.
 
 hang_gia.py openai|google <tham số khung chat gửi>
 """
 import json
 import os
 import sys
+import time
 import uuid
 
 import claude_gia
@@ -18,6 +19,14 @@ def main():
     kind, args = sys.argv[1], sys.argv[2:]
     if args[:1] == ['login']:
         return
+    if kind == 'openai' and args[:1] == ['app-server']:
+        asked = [json.loads(line) for line in sys.stdin if line.strip()]
+        if any(one.get('method') == 'account/rateLimits/read' for one in asked):
+            soon = int(time.time())
+            out({'id': 2, 'result': {'rateLimits': {'primary': {'usedPercent': 37, 'windowDurationMins': 300, 'resetsAt': soon + 3600}, 'secondary': {'usedPercent': 20, 'windowDurationMins': 10080, 'resetsAt': soon + 3 * 86400}}}})
+        return
+    if kind == 'google' and args[:1] == ['usage']:
+        return print('Gemini Helium: 61% <left>, resets in 2h')
     if kind == 'openai' and args[:1] != ['exec'] or kind == 'google' and '--input-format' not in args:
         sys.exit(1)
     text = sys.stdin.read()

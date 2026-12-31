@@ -111,12 +111,12 @@ module VGD
           "#{(bytes / 1024).ceil} KB"
         end
 
-        # Số byte còn trống ở ổ đĩa giữ bản cũ, nil khi không hỏi được
-        def free_space
+        # Số byte còn trống ở ổ đĩa giữ bản cũ (hoặc giữ thư mục dir), nil khi không hỏi được
+        def free_space(dir = room)
           return unless WinWindow.usable?
 
-          FileUtils.mkdir_p(room)
-          wide = "#{room.tr('/', '\\')}\0".encode('UTF-16LE')
+          FileUtils.mkdir_p(dir)
+          wide = "#{dir.tr('/', '\\')}\0".encode('UTF-16LE')
           free = [0].pack('Q')
           @ask_free ||= Fiddle::Function.new(Fiddle.dlopen('kernel32')['GetDiskFreeSpaceExW'], [Fiddle::TYPE_VOIDP] * 4, Fiddle::TYPE_INT)
           @ask_free.call(wide, free, nil, nil).zero? ? nil : free.unpack1('Q')
