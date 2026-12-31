@@ -4,6 +4,8 @@ module VGD
   module AiChat
     # Công cụ của bong bóng chung: phần không dính tới model SketchUp thì giữ nguyên, còn lại là của ba phần mềm qua apps.rb
     class PanelTools < Tools
+      include MaxWindow
+
       OWN = %w[note_done user_image user_file read_more guide suggest_rule suggest_experience read_experience read_skill windows open_app].freeze
 
       # turn_info: thông tin lượt gửi cho SketchUp (desk.rb). front: cửa sổ người dùng vừa dùng
@@ -76,12 +78,14 @@ module VGD
 
         claimed("#{window.app}#{window.pid}", "#{Links::NAMES[window.app]} (#{window.name})", done) do |reply|
           @on_work&.call(window)
+          next in_max_window(window, args, &reply) if tool['name'] == MaxWindow::TOOL['name'] && window.app == 'max'
+
           window.app == 'su' ? in_sketchup(link, window, tool, args, &reply) : with_ticket(link, window, tool, args, &reply)
         end
       end
 
       def step(link, tool, args, result)
-        return unless @on_step && Diary.step?(tool)
+        return unless @on_step && (Diary.step?(tool) || (tool['name'] == MaxWindow::TOOL['name'] && !args['bam'].to_s.empty?))
 
         window = link.target if link.respond_to?(:target)
         file = window ? window.name : File.basename(args['tep'].to_s.tr('\\', '/'))
@@ -162,6 +166,8 @@ module VGD
 
       # Cấp Toàn quyền: lệnh sẽ đứng chờ người dùng ở phần mềm kia. Trả lý do cho bot, false là không có
       def waits_for_someone(app, code, ticket)
+        # cho: phần nối đã soi cả tệp script
+        return FullAccess::NO_BOX if app == 'max' && ticket['cho'] == true
         return FullAccess::NO_BOX if app == 'max' && code.gsub(/"(?:[^"\\]|\\.)*"/, '""') =~ BOXES
         # Bản vẽ chưa có tên thì QSAVE mở hộp đặt tên
         return 'Chưa làm: bản vẽ này chưa lưu lần nào nên QSAVE sẽ mở hộp thoại đặt tên, mà không có ai ở máy. Đặt FILEDIA là 0 rồi dùng SAVEAS với đường dẫn đầy đủ, xong trả FILEDIA lại như cũ.' if app == 'cad' && code =~ /QSAVE/i && !File.file?(ticket['tep'].to_s)

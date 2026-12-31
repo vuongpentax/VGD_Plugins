@@ -114,7 +114,7 @@ class PanelLink(Link):
 
     def _mark(self, name, args, plan):
         """Gọi lại phải đúng y việc đã xin: cùng công cụ, cùng nội dung, cùng file đang mở."""
-        return json.dumps([name, args, plan.kinds, plan.files, self.tool_box.path()], sort_keys=True, default=str)
+        return json.dumps([name, args, plan.kinds, plan.files, plan.stamp, self.tool_box.path()], sort_keys=True, default=str)
 
     def _ask_panel(self, call, plan, mark):
         number = secrets.token_hex(12)
@@ -124,7 +124,7 @@ class PanelLink(Link):
         self._close(call)
         ids = [risk.IDS[kind] for kind in plan.kinds]
         call.reply({'content': [], 'isError': False, '_meta': {KEY: {
-            've': number, 'viec': ids, 'xoa': plan.gone, 'ghi_de': plan.over, 'ro': plan.clear, 'chi_tep': plan.only_files, 'mo': plan.vague, 'nhac': plan.named,
+            've': number, 'viec': ids, 'xoa': plan.gone, 'ghi_de': plan.over, 'ro': plan.clear, 'chi_tep': plan.only_files, 'mo': plan.vague, 'nhac': plan.named, 'cho': plan.waits,
             'tep': self.tool_box.path(), 'chua_luu': bool(scene.rt.getSaveRequired()), 'chi_tiet': plan.detail}}})
 
     def _change(self, call, plan):

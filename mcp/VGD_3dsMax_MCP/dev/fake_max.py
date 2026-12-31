@@ -35,7 +35,7 @@ class Node(object):
 
     def __init__(self, scene, kind, size=(0, 0, 0), pos=None, name=''):
         self.__dict__.update(scene=scene, kind=kind, size=size, pos=pos or Point3(0, 0, 0), name=name, layer=scene.layers[0], material=None,
-                             parent=None, children=[], isHidden=False, angle=0.0, handle=scene.next_handle(), head=False)
+                             parent=None, children=[], isHidden=False, angle=0.0, handle=scene.next_handle(), head=False, modifiers=[], faces=12)
         scene.put()
         scene.nodes.append(self)
 
@@ -50,6 +50,10 @@ class Node(object):
         return w, l
 
     @property
+    def inode(self):
+        return types.SimpleNamespace(handle=self.handle)
+
+    @property
     def min(self):
         w, l = self._box()
         return Point3(self.pos.x - w / 2, self.pos.y - l / 2, self.pos.z)
@@ -60,7 +64,7 @@ class Node(object):
         return Point3(self.pos.x + w / 2, self.pos.y + l / 2, self.pos.z + self.size[2])
 
 
-KEEP = ('kind', 'size', 'pos', 'name', 'layer', 'material', 'parent', 'isHidden', 'angle')
+KEEP = ('kind', 'size', 'pos', 'name', 'layer', 'material', 'parent', 'isHidden', 'angle', 'faces')
 
 
 class Hold(object):
@@ -68,7 +72,7 @@ class Hold(object):
         self.scene, self.before, self.puts, self.undo = scene, None, 0, []
 
     def _state(self):
-        return list(self.scene.nodes), [{k: n.__dict__[k] for k in KEEP} for n in self.scene.nodes], list(self.scene.layers)
+        return list(self.scene.nodes), [dict({k: n.__dict__[k] for k in KEEP}, modifiers=list(n.modifiers)) for n in self.scene.nodes], list(self.scene.layers)
 
     def _back(self, state):
         self.scene.nodes[:] = state[0]
@@ -117,10 +121,16 @@ class Scene(object):
         self.maxOps = types.SimpleNamespace(getNodeByHandle=lambda h: next((n for n in self.nodes if n.handle == h), None))
         self.LayerManager = type('Layers', (types.SimpleNamespace,), {'count': property(lambda _: len(self.layers))})(getLayer=lambda i: self.layers[i], getLayerFromName=lambda name: next((l for l in self.layers if l.name.lower() == name.lower()), None),
                                                   newLayerFromName=self._new_layer)
+        self.level, self.zooms, self.logs, self.printed, self.ran = ['#smoothhighlights', False], [], [], '', []
+        self.macros = types.SimpleNamespace(run=self.ran.append)
+        self.macro_list = ''
+        self.renderWidth, self.renderHeight = 1600, 800
         self.scripts, self.saved, self.view, self.view_log = [], [], ['#view_persp_user', 'tm cũ', None], []
         self.viewport = types.SimpleNamespace(getType=lambda: self.view[0], getTM=lambda: self.view[1], getCamera=lambda: self.view[2],
                                               setType=lambda v: self._view(0, str(v)), setTM=lambda v: self._view(1, v), setCamera=lambda c: self._view(2, c),
-                                              getViewportDib=self._dib, getHWnd=lambda: '77P')
+                                              getViewportDib=self._dib, getHWnd=lambda: '77P',
+                                              GetRenderLevel=lambda: self.level[0], GetShowEdgeFaces=lambda: self.level[1], IsPerspView=lambda: 'persp' in self.view[0],
+                                              SetRenderLevel=lambda v: self._shade(0, str(v)), SetShowEdgeFaces=lambda v: self._shade(1, v), ZoomToBounds=self._zoom)
         # Ảnh khung nhìn đi lệch những đâu, chỉnh theo từng máy muốn thử:
         # save_gamma: Preferences đặt cho lúc ghi ảnh. dib_steps: getViewportDib đã làm sáng sẵn mấy lần, gammaCorrect nói gì cũng vậy, getPixels cũng thấy y vậy.
         # deaf: save bỏ qua gamma. tag: gamma ghi kèm trong tệp PNG. alpha: độ đục của điểm ảnh
@@ -133,6 +143,14 @@ class Scene(object):
         if i == 0:
             self.view[1], self.view[2] = 'tm mặc định', None
         self.view_log.append(value)
+
+    def _shade(self, i, value):
+        self.level[i] = value
+        self.view_log.append(value)
+
+    def _zoom(self, whole, low, high):
+        assert whole is False, 'không được đụng các khung nhìn khác'
+        self.zooms.append(((low.x, low.y, low.z), (high.x, high.y, high.z)))
 
     def put(self):
         self.theHold.puts += 1
@@ -193,13 +211,63 @@ class Scene(object):
         return node in self.nodes
 
     def classOf(self, node):
-        return node.kind if isinstance(node, Node) else str(node)
+        return node.kind if isinstance(node, (Node, self.Modifier)) else str(node)
 
     def superClassOf(self, node):
-        return {'Physical': 'camera', 'Dummy': 'helper'}.get(node.kind, 'GeometryClass')
+        if node in (self.TurboSmooth, self.Shell):
+            return 'modifier'
+        return {'Physical': 'camera', 'Dummy': 'helper'}.get(getattr(node, 'kind', ''), 'GeometryClass')
 
+    # Như 3ds Max: số này là một dãy riêng, khác node.handle
     def getHandleByAnim(self, node):
-        return node.handle
+        return node.handle + 1000
+
+    # ---- modifier
+
+    class Modifier(object):
+        def __init__(self, kind, **values):
+            self.__dict__.update(kind=kind, name=kind.replace('_', ' '), enabled=True, **values)
+
+    def TurboSmooth(self):
+        return self.Modifier('TurboSmooth', iterations=1)
+
+    def Shell(self):
+        return self.Modifier('Shell', outerAmount=1.0)
+
+    def addModifier(self, node, modifier):
+        self.put()
+        node.modifiers.insert(0, modifier)
+
+    def deleteModifier(self, node, modifier):
+        self.put()
+        node.modifiers.remove(modifier)
+
+    def isProperty(self, thing, name):
+        return name in getattr(thing, '__dict__', {}) and name not in ('kind', 'name', 'enabled')
+
+    def getPropNames(self, thing):
+        return ['#' + key for key in thing.__dict__ if self.isProperty(thing, key)]
+
+    def getProperty(self, thing, name):
+        return getattr(thing, name)
+
+    def setProperty(self, thing, name, value):
+        setattr(thing, name, value)
+
+    def GetTriMeshFaceCount(self, node):
+        if node.kind == 'Dummy':
+            raise RuntimeError('không có lưới')
+        return [node.faces * 4 ** sum(m.iterations for m in node.modifiers if m.kind == 'TurboSmooth'), 8]
+
+    # ---- chữ in ra Listener
+
+    def openLog(self, path, mode='w', outputOnly=False):
+        assert outputOnly
+        self.logs.append(path)
+
+    def closeLog(self):
+        with open(self.logs[-1], 'w', encoding='utf-8-sig') as f:
+            f.write(self.printed)
 
     def move(self, node, by):
         node.pos = Point3(node.pos.x + by.x, node.pos.y + by.y, node.pos.z + by.z)
@@ -285,7 +353,20 @@ class Scene(object):
             self.put()
             return None
         if code.startswith('max '):
+            raise RuntimeError('Compile error: Unrecognized MAX command: ' + code[4:])
+        if 'fn vgdCanh' in code or code.startswith(('vgdCanhBat', 'global vgdThamSo')):
             return None
+        if 'GetTriMeshFaceCount' in code:
+            rows = [(n.handle, self.GetTriMeshFaceCount(n)) + (n.name,) for n in self.nodes if n.kind != 'Dummy']
+            return ''.join('%d|%d|%d|%s\n' % (number, count[0], count[1], name) for number, count, name in rows) + 'HET true'
+        if 'isHiddenInVpt' in code:
+            shown = [n for n in self.nodes if not n.isHidden]
+            return ''.join('[%s]' % ','.join('%g' % pick(getattr(getattr(n, side), axis) for n in shown) for axis in 'xyz') for side, pick in (('min', min), ('max', max))) if shown else ''
+        if 'macros.list' in code:
+            return self.macro_list
+        if 'polyop.createPolygon' in code:
+            self.mesh = code
+            return str(Node(self, 'Editable_Poly', (1, 1, 1), None, 'Editable_Poly001').handle)
         return self.on_execute(code)
 
 

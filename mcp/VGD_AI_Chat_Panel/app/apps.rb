@@ -129,6 +129,34 @@ module VGD
       class Max < Links::Max
         include ByFile
 
+        # max_window do chính khung chat làm (max_window.rb), 3ds Max không biết
+        def tools
+          found = super
+          found.empty? || !ManHinh.able? ? found : found + [MaxWindow::TOOL]
+        end
+
+        def keep(list)
+          super unless list == tools - [MaxWindow::TOOL]
+        end
+
+        def start(job, method, params, session)
+          super
+          (@running ||= {}.compare_by_identity)[job] = aimed(params)&.pid if method == 'tools/call'
+        end
+
+        def tick(job)
+          super.tap { |answer| @running&.delete(job) if answer }
+        end
+
+        # MAXScript chạy trên luồng chính, đóng đường nối thì nó vẫn chạy: đặt tệp dừng cho nó tự thấy (vgd_max_mcp/chay.py)
+        def drop(job)
+          pid = @running&.delete(job)
+          File.write(File.join(place, "#{pid}.dung"), '') if pid
+          super
+        rescue SystemCallError
+          super
+        end
+
         private
 
         def place
@@ -176,7 +204,7 @@ module VGD
     class AppLinks < Links
       ASK_CAD = 2
       # Bot điều phối chỉ xem: công cụ có tên như vầy thì không đưa. gate.rb vẫn chặn mọi chỗ sửa, đây chỉ để đỡ phải đọc
-      EDITING = /(?:\A|_)(?:build|modify|undo_last|make_scenes|reply_pin|layout_edit|megasu(?:_doc)?)\z|_(?:write|edit|format|save|undo|table|chart|command|run|combine|split)\z/.freeze
+      EDITING = /(?:\A|_)(?:build|modify|undo_last|macro|make_scenes|reply_pin|layout_edit|megasu(?:_doc)?)\z|_(?:write|edit|format|save|undo|table|chart|command|run|combine|split)\z/.freeze
 
       # Các phần hướng dẫn đã gửi trong cuộc trò chuyện đang làm
       attr_writer :kept

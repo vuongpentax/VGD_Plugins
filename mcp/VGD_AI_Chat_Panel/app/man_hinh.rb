@@ -4,7 +4,7 @@ module VGD
   module AiChat
     # Nhờ chương trình cửa sổ (window/ManHinh.cs) làm việc với màn hình: xem cửa sổ nào đang mở, hộp thoại nào đang chặn, chụp, bấm nút, mở phần mềm.
     # Mỗi việc một tiến trình riêng, chạy ngầm, quá giờ thì tắt: phần mềm kia có treo thì khung chat và bot không phải chờ.
-    # Bot không có công cụ nào gọi được phần này; chỉ người dùng (điện thoại) và nhật ký dùng.
+    # Người dùng (điện thoại) và nhật ký dùng. Bot chỉ tới được cửa sổ 3ds Max, qua cổng quyền (max_window.rb).
     module ManHinh
       TICK = 0.1
       SECONDS = 12
@@ -68,17 +68,17 @@ module VGD
           end
         end
 
-        # who: số tiến trình, hoặc mã phần mềm (cửa sổ đầu tiên thấy). Khối nhận lý do không chụp được, nil là xong
+        # who: số tiến trình, { 'cua_so' => đúng cửa sổ đó }, hoặc mã phần mềm (cửa sổ đầu tiên thấy). Khối nhận lý do không chụp được, nil là xong
         def save(who, file, longest, quality, show = false, &done)
-          from = who.is_a?(Integer) ? { 'pid' => who } : { 'ten' => NAMES[who] }
+          from = who.is_a?(Hash) ? who : who.is_a?(Integer) ? { 'pid' => who } : { 'ten' => NAMES[who] }
           ask('chup', from.merge('tep' => file, 'rong' => longest, 'net' => quality, 'mo_ra' => show)) do |said|
             done.call(said['loi'] || ('không có ảnh' unless File.file?(file)))
           end
         end
 
-        # box: Window#box. key: một nút trong đó, hoặc 13, 27 là phím Enter, Esc
-        def press(box, key, &done)
-          ask('bam', { 'hop' => box['cua_so'] }.merge(key.is_a?(Hash) ? { 'nut' => key['cua_so'] } : { 'phim' => key }), &done)
+        # box: Window#box. key: một nút trong đó, hoặc 13, 27 là phím Enter, Esc. once: không tự gửi lại khi hộp còn mở
+        def press(box, key, once: false, &done)
+          ask('bam', { 'hop' => box['cua_so'], 'mot_lan' => once }.merge(key.is_a?(Hash) ? { 'nut' => key['cua_so'] } : { 'phim' => key }), &done)
         end
 
         # Khối nhận mã các phần mềm chính (su, max, cad) đã cài trên máy, nil là hỏi không được

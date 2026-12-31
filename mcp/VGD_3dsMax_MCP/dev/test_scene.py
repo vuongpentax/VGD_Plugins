@@ -2,6 +2,7 @@
 import base64
 import ctypes
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -9,7 +10,7 @@ import unittest
 import fake_max
 
 RT = fake_max.install()
-from vgd_max_mcp import risk, scene, store, true_color  # noqa: E402
+from vgd_max_mcp import chay, may, risk, scene, store, true_color  # noqa: E402
 from vgd_max_mcp.qt import QtGui  # noqa: E402
 
 APP = QtGui.QGuiApplication([])
@@ -150,7 +151,260 @@ class Tools(unittest.TestCase):
         image = QtGui.QImage.fromData(base64.b64decode(found['data']))
         self.assertEqual((400, 200), (image.width(), image.height()))
         self.assertEqual(['#view_top', '#view_persp_user', 'tm cũ'], RT.view_log)
+        self.assertEqual([], RT.zooms)  # cảnh trống thì không có gì để phóng
         self.assertIn('Không có camera', self.bad('screenshot', camera='x'))
+
+
+def copied(code):
+    """Tệp mà 3ds Max được bảo chạy."""
+    return re.search(r'fileIn "(.*?)" quiet', code).group(1).replace('\\\\', '\\')
+
+
+class Script(unittest.TestCase):
+    """Chạy MAXScript: chỉ đúng dòng lỗi, lấy chữ in ra, chạy tệp .ms, tự dừng khi quá sức máy."""
+
+    def setUp(self):
+        os.environ['LOCALAPPDATA'] = tempfile.mkdtemp()
+        RT.__init__()
+        self.tools = scene.Tools()
+
+    def plan(self, **args):
+        found = self.tools.plan('run_maxscript', args)
+        self.assertIsNone(found.problem, found.problem)
+        return found
+
+    def fails(self, **args):
+        with self.assertRaises(RuntimeError) as caught:
+            self.plan(**args).run()
+        return str(caught.exception)
+
+    def script(self, words, name='tủ.ms', encoding='utf-8'):
+        path = os.path.join(tempfile.mkdtemp(), name)
+        with open(path, 'w', encoding=encoding, newline='') as f:
+            f.write(words)
+        return path
+
+    def test_running_error_shows_line_and_code(self):
+        # Dòng trong 3ds Max tính cả một dòng khung chat thêm phía trước
+        RT.on_execute = lambda code: 'VGD_LOI|4|undefined|-- Unknown property: "chieuCao" in $Box|stack'
+        said = self.fails(code='b = box()\nb.width = 5\nb.chieuCao = 3\nb.pos = [0,0,0]')
+        self.assertIn('Unknown property', said)
+        self.assertIn(' 2| b.width = 5\n>3| b.chieuCao = 3\n 4| b.pos', said)
+
+    def test_line_from_stack_when_not_told(self):
+        RT.on_execute = lambda code: 'VGD_LOI|undefined|undefined|-- Lỗi|>> MAXScript Rollout: filename: ; position: 20; line: 3'
+        self.assertIn('>2| hai', self.fails(code='box()\nhai\nba'))
+
+    def test_syntax_error_shows_line(self):
+        def broken(_code):
+            raise RuntimeError('Compile error: Syntax error: at ), expected <factor>\n  In line: for i = 1 to 3 do (vgdCanh(); box) )')
+        RT.on_execute = broken
+        said = self.fails(code='a = 1\nfor i = 1 to 3 do ( box) )\nb = 2')
+        self.assertIn('Syntax error', said)
+        self.assertNotIn('vgdCanh', said)
+        RT.on_execute = lambda _code: (_ for _ in ()).throw(RuntimeError('Compile error: Syntax error\n  In line: b = = 2'))
+        self.assertIn('>2| b = = 2', self.fails(code='a = 1\nb = = 2'))
+
+    def test_syntax_line_found_through_guard(self):
+        RT.on_execute = lambda _code: (_ for _ in ()).throw(RuntimeError('Compile error: x\n  In line: for i = 1 to 3 do (vgdCanh(); box'))
+        self.assertIn('>2|   for i = 1 to 3 do ( box', self.fails(code='a = 1\n  for i = 1 to 3 do ( box'))
+
+    def test_printed_words_come_back(self):
+        RT.printed = 'xin chào\n5'
+        self.assertEqual('Kết quả: OK\nIn ra:\nxin chào\n5', said(self.plan(code='print "xin chào"; print 5').run()))
+        self.assertFalse(os.path.exists(RT.logs[0]))
+        self.assertEqual('Kết quả: OK', said(self.plan(code='objects.count').run()))
+        self.assertEqual(1, len(RT.logs))
+        RT.printed = 'x' * 5000
+        self.assertIn('[2000 ký tự đầu bị bỏ bớt]', said(self.plan(code='format "%" 1').run()))
+
+    def test_loops_get_a_stop(self):
+        for code, wanted in [('for i = 1 to 9 do (\nbox()\n)', 'for i = 1 to 9 do (vgdCanh();\nbox()\n)'), ('for o in x collect (o.name)', 'for o in x collect (vgdCanh();o.name)'),
+                             ('while a do\n( b )', 'while a do\n(vgdCanh(); b )'), ('print "do (" -- do (\nx', 'print "do (" -- do (\nx'), ('for i in x do box()', 'for i in x do box()'),
+                             ('macroScript A category:"b" (for i in x do (y))', 'macroScript A category:"b" (for i in x do (y))')]:
+            self.assertEqual(wanted, chay.guarded(code))
+        self.plan(code='for i = 1 to 9 do (box())').run()
+        self.assertTrue(any('do (vgdCanh();box())' in code for code in RT.scripts))
+        self.assertEqual('vgdCanhBat = false', [code for code in RT.scripts if 'GetTriMesh' not in code][-1])
+        arm = next(code for code in RT.scripts if 'fn vgdCanh' in code)
+        self.assertIn('vgdCanhHan = 120000', arm)
+        self.assertIn('.dung"', arm)
+
+    def test_old_stop_does_not_stop_the_next(self):
+        os.makedirs(os.path.dirname(chay.stop_file()))
+        open(chay.stop_file(), 'w').close()
+        RT.on_execute = lambda _code: self.assertFalse(os.path.exists(chay.stop_file())) or 'OK'
+        self.plan(code='box()').run()
+
+    def test_file_is_read_before_asking(self):
+        path = self.script('for i = 1 to 3 do (\nbox()\n)')
+        plan = self.plan(tep=path, tham_so=['500', 'gỗ "sồi"'])
+        self.assertEqual(([risk.DRAW], False), (plan.kinds, plan.waits))
+        self.assertIn('box()', plan.detail)
+        seen = []
+        RT.on_execute = lambda code: seen.append(chay._bytes(copied(code))) or 'OK'
+        plan.run()
+        self.assertTrue(seen[0].startswith(b'\xef\xbb\xbf'))
+        self.assertIn(b'do (vgdCanh();', seen[0])
+        self.assertIn('global vgdThamSo = #(500, "gỗ \\"sồi\\"")', RT.scripts)
+        # Đổi nội dung thì vé cũ hết dùng được
+        with open(path, 'a') as f:
+            f.write('\ndeleteFile "D:/a.txt"')
+        self.assertIn('Khai đường dẫn', self.tools.plan('run_maxscript', {'tep': path}).problem)
+        changed = self.plan(tep=path, xoa=['D:/a.txt'])
+        self.assertIn(risk.DELETE, changed.kinds)
+        self.assertNotEqual(plan.stamp, changed.stamp)
+
+    def test_file_error_names_file_and_line(self):
+        path = self.script('a = 1\nb.x = 2\n', 'ghế.ms')
+        RT.on_execute = lambda code: 'VGD_LOI|2|%s|-- Unknown property|' % copied(code)
+        found = self.fails(tep=path)
+        self.assertIn('trong ghế.ms', found)
+        self.assertIn('>2| b.x = 2', found)
+        RT.on_execute = lambda code: 'VGD_LOI|7|C:\\Scripts\\khac.ms|-- Lỗi|'
+        self.assertIn('trong khac.ms: -- Lỗi\nDòng 7.', self.fails(tep=path))
+
+    def test_file_that_needs_its_place_runs_there(self):
+        path = self.script('include "b.ms"')
+        self.plan(tep=path).run()
+        self.assertTrue(any(chay.literal(path) in code for code in RT.scripts))
+
+    def test_locked_file_and_wrong_paths(self):
+        plan = self.plan(tep=self.script('x', 'khoa.mse'))
+        self.assertIn(risk.UNKNOWN, plan.kinds)
+        self.assertFalse(plan.clear)
+        for path in ['a.ms', self.script('x', 'a.txt'), os.path.join(tempfile.mkdtemp(), 'mất.ms')]:
+            self.assertIn('Chưa làm gì', self.tools.plan('run_maxscript', {'tep': path}).problem)
+        self.assertIn('VGD', self.tools.plan('run_maxscript', {'tep': self.script('x = "VGD_3dsMax_MCP"')}).problem)
+        self.assertTrue(self.plan(tep=self.script('messageBox "x"')).waits)
+
+    def test_too_heavy_is_put_back(self):
+        def heavy(_code):
+            RT.Box(1, 1, 1, RT.Point3(0, 0, 0)).faces = 6000000
+            return 'OK'
+        RT.on_execute = heavy
+        found = self.fails(code='box()')
+        self.assertIn('6.000.000 mặt', found)
+        self.assertIn('Đã huỷ cả lần sửa này', found)
+        self.assertEqual([], RT.nodes)
+        plan = self.plan(code='box()', vuot_nguong=True)
+        self.assertIn(risk.HEAVY, plan.kinds)
+        plan.run()
+        self.assertEqual(1, len(RT.nodes))
+        self.assertTrue(any('vgdCanhHan = 300000' in code for code in RT.scripts))
+
+
+class More(unittest.TestCase):
+    """Lưới, modifier, số mặt, lệnh đã cài, chụp kiểu lưới."""
+    setUp, plan = Script.setUp, Script.plan
+
+    def do(self, name, **args):
+        plan = self.tools.plan(name, args)
+        self.assertIsNone(plan.problem, plan.problem)
+        return plan.run()
+
+    def bad(self, name, **args):
+        return self.tools.plan(name, args).problem or self.fail('phải báo sai')
+
+    def box(self):
+        self.do('build', viec='x', mon=[{'ten': 'Ghế', 'co': [254, 254, 254], 'o': [0, 0, 0]}])
+        return RT.nodes[0]
+
+    def test_ids_go_round(self):
+        """Lỗi báo ngày 31/12/2026: scene_info vừa đưa id mà modify nói không có."""
+        box = self.box()
+        number = int(re.search(r'id (\d+) \|', said(self.do('scene_info'))).group(1))
+        self.assertNotEqual(number, RT.getHandleByAnim(box))
+        self.do('modify', viec=[{'lam': 'xoa', 'id': [number]}])
+        self.assertEqual([], RT.nodes)
+
+    def test_modifier(self):
+        box = self.box()
+        found = said(self.do('modify', viec=[{'lam': 'modifier', 'id': [box.handle], 'modifier': 'TurboSmooth', 'thong_so': {'iterations': 2}},
+                                             {'lam': 'modifier', 'id': [box.handle], 'modifier': 'Shell', 'thong_so': {'outerAmount': '25.4 mm'}}]))
+        self.assertEqual(['Shell', 'TurboSmooth'], [m.kind for m in box.modifiers])
+        self.assertAlmostEqual(1.0, box.modifiers[0].outerAmount)
+        self.assertIn('192 mặt, 8 đỉnh | modifier từ trên xuống: Shell, TurboSmooth', found)
+        self.do('modify', viec=[{'lam': 'modifier', 'id': [box.handle], 'modifier': 'TurboSmooth', 'thong_so': {'iterations': 1}}])
+        self.assertEqual((2, 1), (len(box.modifiers), box.modifiers[1].iterations))
+        self.do('modify', viec=[{'lam': 'bo_modifier', 'id': [box.handle], 'modifier': 'Shell'}])
+        self.assertEqual(['TurboSmooth'], [m.kind for m in box.modifiers])
+        for name in ['Khong_Co', 'Box', 'a; b', '']:
+            self.assertIn('Chưa làm gì', self.bad('modify', viec=[{'lam': 'modifier', 'id': [box.handle], 'modifier': name}]))
+        with self.assertRaisesRegex(RuntimeError, 'Có: iterations'):
+            self.do('modify', viec=[{'lam': 'modifier', 'id': [box.handle], 'modifier': 'TurboSmooth', 'thong_so': {'sai': 1}}])
+        with self.assertRaisesRegex(RuntimeError, 'quá mức'):
+            self.do('modify', viec=[{'lam': 'modifier', 'id': [box.handle], 'modifier': 'TurboSmooth', 'thong_so': {'iterations': 12}}])
+
+    def test_mesh(self):
+        found = said(self.do('build', viec='nêm', mon=[{'ten': 'Nêm', 'dinh': [[0, 0, 0], [254, 0, 0], [0, 254, 0]], 'mat': [[1, 2, 3]], 'o': [25.4, 0, 0]}]))
+        self.assertIn('Đã dựng 1 khối', found)
+        self.assertIn('[10, 0, 0]', RT.mesh)
+        self.assertIn('#(1, 2, 3)', RT.mesh)
+        self.assertEqual(('Nêm', 1.0), (RT.nodes[0].name, round(RT.nodes[0].pos.x, 6)))
+        for face in [[1, 2], [1, 2, 4], [0, 1, 2], [1, 1, 2], 'x']:
+            self.assertIn('mặt 1', self.bad('build', viec='x', mon=[{'ten': 'A', 'dinh': [[0, 0, 0]] * 3, 'mat': [face]}]))
+
+    def test_scene_weight(self):
+        box = self.box()
+        box.faces = 1234567
+        found = said(self.do('scene_info'))
+        self.assertIn('Cả cảnh 1.234.567 mặt tam giác, 8 đỉnh. Nặng nhất: Ghế (%d) 1.234.567' % box.handle, found)
+        self.assertEqual(os.name == 'nt', 'RAM: 3ds Max đang dùng' in found)
+        if os.name == 'nt':
+            used, free, total = may.memory()
+            self.assertTrue(0 < used < total and 0 < free < total)
+
+    def test_shaded_shot_of_items(self):
+        box = self.box()
+        self.do('screenshot', mon=[box.handle], luoi='canh')
+        self.assertEqual([((0.0, 0.0, 0.0), (10.0, 10.0, 10.0))], [tuple(tuple(round(v, 6) for v in p) for p in zoom) for zoom in RT.zooms])
+        self.assertEqual(['#smoothhighlights', True, '#smoothhighlights', False], RT.view_log[:4])
+        self.assertEqual((['#smoothhighlights', False], 'tm cũ'), (RT.level, RT.view[1]))
+        self.assertIn('Không có món', self.bad('screenshot', mon=[999]).replace('không có món', 'Không có món'))
+        # Đang nhìn qua camera thì phóng tới món không được kéo camera đi
+        camera = RT.view[2] = fake_max.Node(RT, 'Physical', name='Cam')
+        RT.view_log[:] = []
+        self.do('screenshot', mon=[box.handle])
+        self.assertEqual(['#view_persp_user', camera], [v for v in RT.view_log if v in ('#view_persp_user', camera)])
+
+    def test_flat_view_zoom_comes_back(self):
+        self.box()
+        RT.view[0] = '#view_top'
+        self.do('screenshot', goc='truoc')
+        self.assertEqual(((0.0, 100.0, 500.0), (200.0, 0.0, 500.0)), RT.zooms[-1])
+
+    def test_macro(self):
+        RT.macro_list = '12 "Trai_San" "VGD" "VGD" "C:\\\\m\\\\San.mcr" "" 0\n13 "Xuat" "Batch Exporter" "Batch Exporter" "C:/m/xuat.mcr" "" 0\nrác\n'
+        self.assertIn('Có 2 lệnh đã cài. Nhóm: Batch Exporter (1), VGD (1)', said(self.do('macro')))
+        self.assertIn('12: Trai_San, nhóm VGD (San.mcr)', said(self.do('macro', tim='vgd san')))
+        self.assertIn('Không có lệnh', self.bad('macro', chay=99))
+        waiting = []
+        self.tools.later = waiting.append
+        plan = self.tools.plan('macro', {'chay': 13})
+        self.assertEqual([risk.UNKNOWN], plan.kinds)
+        plan.run()
+        self.assertEqual([], RT.ran)  # trả lời bot trước rồi mới chạy
+        waiting[0]()
+        self.assertEqual([13], RT.ran)
+        self.assertIn('Xuat, nhóm Batch Exporter (xuat.mcr), đã xong', said(self.do('macro')))
+
+    def test_render(self):
+        def render(**how):
+            self.how = dict(how, luot=RT.renderers.current.progressive_passLimit)
+            return RT._dib(False)
+        RT.render = render
+        self.addCleanup(delattr, RT, 'render')
+        RT.renderers.current = RT.Modifier('Corona', progressive_passLimit=0)
+        plan = self.tools.plan('screenshot', {'anh': 'render', 'rong': 400})
+        self.assertEqual([risk.HEAVY], plan.kinds)
+        image = QtGui.QImage.fromData(base64.b64decode(plan.run()['content'][0]['data']))
+        self.assertEqual(400, image.width())
+        self.assertEqual((400, 200, 10), (self.how['outputwidth'], self.how['outputheight'], self.how['luot']))
+        self.assertEqual(0, RT.renderers.current.progressive_passLimit)
+        RT.on_execute = lambda _code: RT._dib(False)
+        self.assertEqual([], self.tools.plan('screenshot', {'anh': 'vfb'}).kinds)
+        self.assertEqual('image', self.do('screenshot', anh='vfb')['content'][0]['type'])
 
 
 def parts(png):

@@ -24,6 +24,7 @@ namespace VGD.Khung
         // Hộp nhỏ, bảng công cụ nằm rời: chừng này cái thì đủ thấy
         const int Popups = 8;
         const int Settle = 700;
+        const int Listed = 30;
 
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
@@ -43,6 +44,7 @@ namespace VGD.Khung
             switch (Text(order, "viec"))
             {
                 case "xem": return Map("khoa", Native.Locked(), "cua_so", Names(order).Select(Look).Where(one => one != null).ToArray());
+                case "hop": return Boxes(order);
                 case "chup": return Shoot(order);
                 case "bam": return Press(order);
                 case "mo": return Open(order);
@@ -98,13 +100,51 @@ namespace VGD.Khung
             return Map("cua_so", box.ToInt64(), "tua", Native.Title(box), "chu", string.Join("\n", words), "nut", keys);
         }
 
-        // ---- chụp
+        // ---- mọi cửa sổ con, cho bot đọc và bấm hộp thoại của script
 
-        // pid hoặc ten, tep, rong: cạnh dài nhất. mo_ra: đang thu nhỏ thì hiện lại (không giành con trỏ). JPEG
-        static object Shoot(Dictionary<string, object> order)
+        // Từ trên xuống: các cửa sổ con đang hiện, rồi cửa sổ chính. chan: cửa sổ chính đang bị khoá, tức là đang đứng chờ bấm
+        static object Boxes(Dictionary<string, object> order)
         {
             IntPtr main = Native.MainOf(new HashSet<int>(Names(order)));
             if (main == IntPtr.Zero) return Bad("Không thấy cửa sổ");
+            List<object> found = new List<object>();
+            foreach (IntPtr window in Native.Owned(main).Take(Listed))
+            {
+                List<object> keys = new List<object>();
+                List<string> words = new List<string>();
+                foreach (IntPtr part in Native.Children(window))
+                {
+                    if (!Native.IsWindowVisible(part)) continue;
+                    string kind = Native.Kind(part).ToUpperInvariant(), said = Native.Say(part);
+                    if (said.Length == 0) continue;
+                    if (kind == "BUTTON" || kind == "CUSTBUTTON" || kind.StartsWith("WINDOWSFORMS10.BUTTON"))
+                    {
+                        int style = kind == "CUSTBUTTON" ? 0 : Native.Style(part) & 0xF;
+                        if (style == 7) words.Add(said);
+                        else if (Native.IsWindowEnabled(part))
+                        {
+                            // Ô chọn, nút tròn: 2 tới 6 và 9
+                            object on = (style >= 2 && style <= 6) || style == 9 ? (object)(Native.Ask(part, 0xF0) == 1) : null;
+                            keys.Add(Map("cua_so", part.ToInt64(), "chu", said.Replace("&", ""), "bat", on));
+                        }
+                    }
+                    else if (kind == "STATIC" || kind == "EDIT" || kind == "COMBOBOX" || kind == "CUSTEDIT" || kind == "CUSTSTATUS" || kind.StartsWith("RICHEDIT") || (kind.StartsWith("WINDOWSFORMS10.") && !kind.StartsWith("WINDOWSFORMS10.WINDOW"))) words.Add(said);
+                }
+                string title = Native.Title(window);
+                if (title.Length > 0 || keys.Count > 0) found.Add(Map("cua_so", window.ToInt64(), "tua", title, "chu", string.Join("\n", words), "nut", keys));
+            }
+            found.Add(Map("cua_so", main.ToInt64(), "tua", Native.Title(main), "chu", "", "nut", new object[0]));
+            return Map("chan", !Native.IsWindowEnabled(main), "cua_so", found);
+        }
+
+        // ---- chụp
+
+        // pid, ten, hoặc cua_so: đúng một cửa sổ, tep, rong: cạnh dài nhất. mo_ra: đang thu nhỏ thì hiện lại (không giành con trỏ). JPEG
+        static object Shoot(Dictionary<string, object> order)
+        {
+            bool exact = order.ContainsKey("cua_so");
+            IntPtr main = exact ? new IntPtr(Convert.ToInt64(order["cua_so"])) : Native.MainOf(new HashSet<int>(Names(order)));
+            if (main == IntPtr.Zero || (exact && (!Native.IsWindow(main) || !Native.IsWindowVisible(main)))) return Bad("Không thấy cửa sổ");
             if (Native.IsHungAppWindow(main)) return Bad("Phần mềm đang bận hoặc treo");
             if (Native.IsIconic(main))
             {
@@ -168,7 +208,7 @@ namespace VGD.Khung
 
         // ---- bấm nút của hộp thoại, do người dùng bấm trên điện thoại
 
-        // hop: hộp thoại lúc hỏi. nut: nút nào; bỏ trống thì phim là 13 (Enter) hoặc 27 (Esc)
+        // hop: hộp thoại lúc hỏi. mot_lan: chỉ bấm đúng một lần. nut: nút nào; bỏ trống thì phim là 13 (Enter) hoặc 27 (Esc)
         static object Press(Dictionary<string, object> order)
         {
             IntPtr box = new IntPtr(Convert.ToInt64(order["hop"])), key = new IntPtr(order.ContainsKey("nut") ? Convert.ToInt64(order["nut"]) : 0);
@@ -183,10 +223,18 @@ namespace VGD.Khung
             else
             {
                 if (!Native.IsWindow(key) || !Native.Children(box).Contains(key)) return Bad("Nút đó không còn nữa");
-                Native.PostMessageW(key, 0xF5, IntPtr.Zero, IntPtr.Zero);
+                bool custom = Native.Kind(key).Equals("CustButton", StringComparison.OrdinalIgnoreCase);
+                if (custom)
+                {
+                    // Nút riêng của 3ds Max không hiểu BM_CLICK, phải là chuột bấm xuống rồi nhả ra
+                    Native.PostMessageW(key, 0x201, new IntPtr(1), new IntPtr(0x50005));
+                    Native.PostMessageW(key, 0x202, IntPtr.Zero, new IntPtr(0x50005));
+                }
+                else Native.PostMessageW(key, 0xF5, IntPtr.Zero, IntPtr.Zero);
                 Thread.Sleep(Settle);
-                // Hộp nằm phía sau thì có lúc không nhận cú bấm: gửi thẳng lệnh của nút đó
-                if (Native.IsWindow(box) && Native.IsWindowVisible(box) && Native.IsWindow(key)) Native.PostMessageW(Native.GetParent(key), 0x111, new IntPtr(Native.GetDlgCtrlID(key) & 0xFFFF), key);
+                // Hộp nằm phía sau thì có lúc không nhận cú bấm: gửi thẳng lệnh của nút đó.
+                // mot_lan: cửa sổ của script bấm xong còn mở là chuyện bình thường, gửi nữa là thành bấm hai lần
+                if (!custom && !Yes(order, "mot_lan") && Native.IsWindow(box) && Native.IsWindowVisible(box) && Native.IsWindow(key)) Native.PostMessageW(Native.GetParent(key), 0x111, new IntPtr(Native.GetDlgCtrlID(key) & 0xFFFF), key);
             }
             Thread.Sleep(Settle);
             return Map("con", Native.IsWindow(box) && Native.IsWindowVisible(box));
@@ -280,6 +328,12 @@ namespace VGD.Khung
             StringBuilder text = new StringBuilder(1024);
             IntPtr answer;
             return SendMessageTimeoutW(window, 0xD, new IntPtr(text.Capacity), text, 0x2, 300, out answer) == IntPtr.Zero ? "" : text.ToString().Trim();
+        }
+
+        public static long Ask(IntPtr window, int message)
+        {
+            IntPtr answer;
+            return SendMessageTimeoutW(window, message, IntPtr.Zero, null, 0x2, 300, out answer) == IntPtr.Zero ? 0 : answer.ToInt64();
         }
 
         public static int Style(IntPtr window) { return GetWindowLongW(window, -16); }

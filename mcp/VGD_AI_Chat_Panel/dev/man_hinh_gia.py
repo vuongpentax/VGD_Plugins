@@ -29,6 +29,8 @@ def main():
     work, said = order['viec'], {}
     if work == 'xem':
         said = {'khoa': now.get('khoa', False), 'cua_so': [one for one in now['cua_so'] if one['ten'].lower() in [name.lower() for name in order['ten']]]}
+    elif work == 'hop':
+        said = now.get('hop_max', {'loi': 'Không thấy cửa sổ'})
     elif work == 'chup':
         if now.get('khong_chup'):
             said = {'loi': now['khong_chup']}

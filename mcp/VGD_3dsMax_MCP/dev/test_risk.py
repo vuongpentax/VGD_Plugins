@@ -61,6 +61,17 @@ class Kinds(unittest.TestCase):
                             ('f = openFile "D:/Dự án/a.max" mode:"w"', [old])]:
             self.assertFalse(risk.clear(code, files, old), code)
 
+    def test_mask_keeps_places(self):
+        code = 'a = "do (" -- do (\n$\'x\'.pos /* ( */ do (b)'
+        view = risk.mask(code)
+        self.assertEqual((len(code), code.index('do (b)')), (len(view), view.index('do (')))
+        self.assertEqual(1, view.count('('))
+
+    def test_waits(self):
+        for code in ['messageBox "x"', 'p = pickPoint()', 'createDialog r']:
+            self.assertTrue(risk.waits(code), code)
+        self.assertFalse(risk.waits('b.name = "messageBox"'))
+
     def test_vague(self):
         """Cấp Toàn quyền của khung chat: đường dẫn ghép thì từ chối, viết thẳng thì cất bản cũ của mọi file có tên trong lệnh."""
         for code in ['deleteFile (d + "a.max")', 'saveMaxFile x', 'for f in getFiles "D:/*" do deleteFile f']:

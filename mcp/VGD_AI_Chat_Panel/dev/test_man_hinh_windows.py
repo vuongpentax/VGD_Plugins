@@ -31,6 +31,17 @@ $timer.add_Tick({
   $order = Get-Content $orders
   Remove-Item $orders
   if ($order -eq 'hoi') { $said = [Windows.Forms.MessageBox]::Show($form, 'Save changes?', 'Test box', 'YesNo'); Set-Content "$orders.ra" $said }
+  if ($order -eq 'bang') {
+    $script:panel = New-Object Windows.Forms.Form
+    $panel.Text = 'Script panel'
+    $script:count = 0
+    $go = New-Object Windows.Forms.Button; $go.Text = '&Build'; $go.add_Click({ $script:count++; Set-Content "$orders.bam" $script:count })
+    $tick = New-Object Windows.Forms.CheckBox; $tick.Text = 'Smooth'; $tick.Top = 40; $tick.Checked = $true
+    $words = New-Object Windows.Forms.Label; $words.Text = 'Pick a size'; $words.Top = 80
+    $panel.Controls.AddRange(@($go, $tick, $words))
+    $panel.BackColor = 'Green'
+    $panel.Show($form)
+  }
   if ($order -eq 'nho') { $form.WindowState = 'Minimized' }
   if ($order -eq 'tren') { $form.TopMost = $true }
 })
@@ -122,6 +133,25 @@ class Screen(unittest.TestCase):
         with open(os.path.join(self.place, 'mot.ra')) as f:
             self.assertEqual(f.read().strip(), 'No')
         self.assertIn('không còn', self.ask('bam', hop=box['cua_so'], nut=no['cua_so'])['loi'])
+
+    def test_4b_script_panel(self):
+        """Cửa sổ của script nằm bên cạnh, không chặn cửa sổ chính: bot xem chữ, nút, chụp riêng nó, bấm đúng một lần."""
+        self.tell('mot', 'bang')
+        said = self.ask('hop', pid=self.windows[0].pid)
+        self.assertFalse(said['chan'])
+        panel, main = said['cua_so'][0], said['cua_so'][-1]
+        self.assertEqual((panel['tua'], main['tua'], panel['chu']), ('Script panel', 'Window one', 'Pick a size'))
+        # Windows.Forms tự vẽ ô chọn nên không báo được đang bật hay tắt cho chắc, chỉ xét tên
+        self.assertEqual(sorted(one['chu'] for one in panel['nut']), ['Build', 'Smooth'])
+        file = os.path.join(self.place, 'bảng.jpg')
+        self.assertNotIn('loi', self.ask('chup', cua_so=panel['cua_so'], tep=file, rong=300, net=90))
+        with Image.open(file) as image:
+            self.near(image.convert('RGB').getpixel((image.width - 40, image.height - 40)), (0, 128, 0))
+        build = next(one for one in panel['nut'] if one['chu'] == 'Build')
+        self.assertEqual(self.ask('bam', hop=panel['cua_so'], nut=build['cua_so'], mot_lan=True), {'con': True})
+        with open(os.path.join(self.place, 'mot.bam')) as f:
+            self.assertEqual(f.read().strip(), '1')
+        self.assertIn('loi', self.ask('chup', cua_so=1, tep=file, rong=300, net=90))
 
     def test_5_wrong_orders(self):
         self.assertIn('loi', self.ask('mo', chuong_trinh='..\\la.exe'))

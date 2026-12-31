@@ -38,9 +38,10 @@ module VGD
                  'corel' => 'sửa file CorelDRAW đang mở', 'illus' => 'sửa file Illustrator đang mở', 'ps' => 'sửa file Photoshop đang mở', 'arch' => 'sửa dự án Archicad đang mở' }.freeze
       APP_SETTINGS = 'đổi cài đặt phần mềm'
       COMMAND = 'chạy lệnh chưa rõ có đụng tới file không'
+      HEAVY = 'chạy việc nặng, phần mềm có thể đứng nhiều phút'
       # Mã loại việc mà phần nối 3ds Max, AutoCAD ghi trong vé xin phép (gate.rb, linked)
       TICKET = { 'xoa' => DELETE, 'ghi' => WRITE, 'luu' => SAVE, 'chay' => RUN, 'thap' => LOWLEVEL, 'canh' => MODEL, 'nap' => LOAD, 'ngam' => INDIRECT,
-                 'cai' => APP_SETTINGS, 'may' => MACHINE, 'lenh' => COMMAND }.freeze
+                 'cai' => APP_SETTINGS, 'may' => MACHINE, 'lenh' => COMMAND, 'nang' => HEAVY }.freeze
 
       # Loại nào được nút "Cho phép hết lượt này". Xoá, lưu đè và chạy chương trình thì lần nào cũng hỏi
       REPEATABLE = [DRAW, SAVE, WRITE, *LINKED.values].freeze

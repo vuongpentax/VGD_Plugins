@@ -8,7 +8,7 @@ require 'fileutils'
 ENV['LOCALAPPDATA'] = Dir.mktmpdir
 ENV['USERPROFILE'] = File.join(ENV['LOCALAPPDATA'], 'nha')
 require File.expand_path('../../../plugins/VGD_AI_Chat/dev/fake_sketchup.rb', __dir__)
-%w[craft craft_kits office design apps parts panel_tools panel].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
+%w[craft craft_kits office design apps parts man_hinh max_window panel_tools panel].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
 
 module BubbleToolsTest
   C = VGD::AiChat
@@ -74,6 +74,8 @@ module BubbleToolsTest
       windows
       undo
       parts
+      max_window
+      stops
       @fails
     ensure
       FileUtils.rm_rf(ENV['LOCALAPPDATA'])
@@ -135,6 +137,61 @@ module BubbleToolsTest
       @link.windows = [@one]
       @link.begin_turn
       check 'qua lượt mới, còn một cửa sổ thì dùng nó', @link.target == @one
+    end
+
+    # Chương trình cửa sổ giả: trả bảng cho sẵn, ghi lại việc được nhờ
+    def screen(boxes, held: true, still: false)
+      @orders = []
+      orders = @orders
+      C::ManHinh.define_singleton_method(:ask) do |work, order = {}, _seconds = 0, &done|
+        orders << [work, order]
+        done.call({ 'hop' => { 'chan' => held, 'cua_so' => boxes }, 'bam' => { 'con' => still }, 'chup' => { 'loi' => 'Cửa sổ quá nhỏ' } }[work])
+      end
+    end
+
+    def max_window
+      @allow = true
+      tool = C::MaxWindow::TOOL
+      @link.define_singleton_method(:tools) { super() + [tool] }
+      @links.begin_turn('x')
+      box = { 'cua_so' => 77, 'tua' => 'Olivia Tools', 'chu' => 'Dựng ghế cỡ nào?', 'nut' => [{ 'cua_so' => 78, 'chu' => 'Dựng', 'bat' => nil }, { 'cua_so' => 79, 'chu' => 'Smooth', 'bat' => true }] }
+      main = { 'cua_so' => 70, 'tua' => 'khach.max - 3ds Max', 'chu' => '', 'nut' => [] }
+      screen([box, main])
+      go = ->(mode, args) { call(gate(mode), ['ve'], tool: 'max_window', args: args) }
+      said, wrong = go['plan', {}]
+      check 'max_window: xem được cả ở Plan, không hỏi, không gọi qua 3ds Max', !wrong && said.include?('đứng chờ bấm') && said.include?('Dựng ghế cỡ nào?') && said.include?('Nút: Dựng | Smooth (ô chọn, đang bật)') && @asked.empty? && @link.calls.empty?, said
+      check 'max_window: Plan thì không bấm', go['plan', { 'bam' => 'Dựng' }][1] && @orders.none? { |work, _| work == 'bam' }
+      check 'max_window: Accept edits thì hỏi, ghi rõ nút và hộp', !go['acceptEdits', { 'bam' => 'dựng', 'hop' => 'olivia' }][1] && @asked.size == 1 && @asked[0][0] == [R::COMMAND] && @asked[0][2].include?('Bấm dựng trong hộp "Olivia Tools"') &&
+                                                                        @orders.last == ['bam', { 'hop' => 77, 'mot_lan' => true, 'nut' => 78 }], [@asked, @orders]
+      @allow = false
+      check 'max_window: không cho thì không bấm', go['acceptEdits', { 'bam' => 'Dựng' }][1] && @orders.count { |work, _| work == 'bam' } == 1
+      @allow = true
+      check 'max_window: Toàn quyền thì bấm luôn, phím Esc cũng được', !go['toanQuyen', { 'bam' => 'Esc' }][1] && @asked.empty? && @orders.last == ['bam', { 'hop' => 77, 'mot_lan' => true, 'phim' => 27 }], @orders
+      check 'max_window: nút không có, hộp không có thì nói rõ', go['acceptEdits', { 'bam' => 'x' }][0].include?('Không có nút') && go['acceptEdits', { 'hop' => 'xyz' }][0].include?('Olivia Tools')
+      [['Cho phép? VGD 3dsMax MCP', 'Cho phép'], ['Scene Security Tools', 'OK']].each do |title, button|
+        screen([box.merge('tua' => title, 'nut' => [{ 'cua_so' => 5, 'chu' => button, 'bat' => nil }]), main])
+        check "max_window: hộp #{title} chỉ người dùng bấm, Toàn quyền cũng vậy", go['toanQuyen', { 'bam' => button }][0].include?('chỉ người dùng') && @orders.none? { |work, _| work == 'bam' }
+      end
+      screen([box.merge('tua' => '3ds Max', 'chu' => 'Do you want to save your changes?', 'nut' => [{ 'cua_so' => 5, 'chu' => "Don't Save", 'bat' => nil }]), main])
+      check 'max_window: Toàn quyền không được bấm bỏ phần chưa lưu', go['toanQuyen', { 'bam' => "Don't Save" }][1] && @orders.none? { |work, _| work == 'bam' }
+    end
+
+    # Bấm Dừng trong lúc MAXScript đang chạy: đặt tệp dừng đúng cửa sổ 3ds Max đó
+    def stops
+      folder = File.join(ENV['LOCALAPPDATA'], C::Links::Max::FOLDER, C::Links::KEYS).tap { |dir| FileUtils.mkdir_p(dir) }
+      deaf = TCPServer.new('127.0.0.1', 0)
+      File.write(File.join(folder, "#{Process.pid}.json"), JSON.generate('port' => deaf.addr[1], 'key' => 'k', 'tep' => 'D:/a.max'))
+      links = C::AppLinks.new
+      links.instance_variable_set(:@all, [max = C::Apps::Max.new])
+      sign = File.join(folder, "#{Process.pid}.dung")
+      links.send(:ask, max, 'tools/list', {}) { nil }
+      links.cancel
+      check 'thôi hỏi danh sách công cụ thì không đặt tệp dừng', !File.exist?(sign)
+      links.send(:ask, max, 'tools/call', { '_meta' => { 'cua_so' => Process.pid } }) { nil }
+      links.cancel
+      check 'bấm Dừng thì đặt tệp dừng cho 3ds Max', File.exist?(sign)
+    ensure
+      deaf&.close
     end
 
     def undo

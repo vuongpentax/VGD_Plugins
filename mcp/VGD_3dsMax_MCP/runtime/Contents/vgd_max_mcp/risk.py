@@ -17,13 +17,15 @@ LOAD = 'nạp code hoặc cảnh từ file khác'
 INDIRECT = 'chạy code ghép từ chữ, hoặc cài lệnh chạy ngầm'
 SETTINGS = 'đổi cài đặt 3ds Max'
 MACHINE = 'xem thông tin máy'
+UNKNOWN = 'chạy lệnh đã cài thêm, chưa rõ có đụng tới file không'
+HEAVY = 'chạy việc nặng, 3ds Max có thể đứng nhiều phút'
 
 FILES = (DELETE, WRITE, SAVE)
 # Mã gửi cho khung VGD AI Chat (ve.py); bên đó có tên và luật riêng cho từng loại
 IDS = {DELETE: 'xoa', WRITE: 'ghi', SAVE: 'luu', OVERWRITE: 'de', DRAW: 've', RUN: 'chay', LOWLEVEL: 'thap', SCENE: 'canh', LOAD: 'nap', INDIRECT: 'ngam',
-       SETTINGS: 'cai', MACHINE: 'may'}
+       SETTINGS: 'cai', MACHINE: 'may', UNKNOWN: 'lenh', HEAVY: 'nang'}
 # Những việc Ctrl+Z trong 3ds Max không lấy lại được
-PERMANENT = (DELETE, WRITE, SAVE, OVERWRITE, SCENE, RUN, LOWLEVEL, INDIRECT, SETTINGS)
+PERMANENT = (DELETE, WRITE, SAVE, OVERWRITE, SCENE, RUN, LOWLEVEL, INDIRECT, SETTINGS, UNKNOWN)
 
 RULES = [(kind, re.compile(pattern, re.I | re.X)) for kind, pattern in [
     (DELETE, r'\b(?:deleteFile|renameFile|copyFile|removeDir)\b'),
@@ -72,9 +74,25 @@ STRUCTS = set('layermanager meshop polyop units viewport refs maxops renderers i
 READ_METHOD = re.compile(r'^(?:get\w*|is\w*|has\w*|num\w*|count|current|name|formatvalue|decodevalue|systemtype|systemscale|displaytype|dependents|dependson|production|activeshade|and|or|xor|shift|flip)$', re.I)
 
 
+def mask(code):
+    """Code cùng độ dài, chữ trong ngoặc kép và chú thích thành khoảng trắng, để tìm đúng chỗ mà chêm vào."""
+    kept = split_code(code)[2]
+    return ''.join(c if c == '\n' or i in kept else ' ' for i, c in enumerate(code))
+
+
+# Hộp thoại đứng chờ, hoặc chờ bấm chuột trong khung nhìn
+WAITS = re.compile(r'''\b(?:messageBox|queryBox|yesNoCancelBox|getOpenFileName|getSaveFileName|getSavePath|getMAXOpenFileName|getMAXSaveFileName|pickPoint|pickObject|createDialog
+                       |MouseTrack|trackMouse)\b''', re.I | re.X)
+
+
+def waits(code):
+    """Lệnh có chỗ đứng chờ người dùng bấm."""
+    return bool(WAITS.search(split_code(code)[0]))
+
+
 def split_code(code):
-    """Trả về (code đã thay chữ trong ngoặc kép bằng "" và bỏ chú thích, danh sách các đoạn chữ)."""
-    out, strings, i, n = [], [], 0, len(code)
+    """Trả về (code đã thay chữ trong ngoặc kép bằng "" và bỏ chú thích, danh sách các đoạn chữ, chỗ của từng ký tự được giữ)."""
+    out, strings, kept, i, n = [], [], set(), 0, len(code)
     while i < n:
         c = code[i]
         if code.startswith('--', i):
@@ -101,8 +119,9 @@ def split_code(code):
             i = end + 1
         else:
             out.append(c)
+            kept.add(i)
             i += 1
-    return ''.join(out), strings
+    return ''.join(out), strings, kept
 
 
 def _unescape(match):
