@@ -256,6 +256,8 @@ Bot làm luôn trong 3ds Max, AutoCAD đang mở trên cùng máy, ví dụ "l�
 
 - Bot muốn vẽ, sửa thì ô hỏi hiện trong bong bóng, ghi rõ phần mềm và file.
 - **Hoàn tác cả lượt** lùi phần bot vừa làm ở cả ba phần mềm.
+- 3ds Max: có tệp `.ms` thì đưa đường dẫn nhờ bot chạy. Lệnh quá nặng thì tự dừng và trả cảnh lại như cũ, bot nói lý do; muốn chạy tiếp thì đồng ý ở ô hỏi. Script đã cài mở hộp thoại thì bot đọc được và bấm giúp, mỗi lần bấm có hỏi.
+- Máy có Megasu thì nhờ bot dùng thẳng, ví dụ "dùng Megasu dựng khung kính cho mặt này".
 
 ## Kỹ năng (skill)
 

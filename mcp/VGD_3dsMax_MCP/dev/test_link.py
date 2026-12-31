@@ -239,7 +239,7 @@ class Joined(unittest.TestCase):
             return next(m for m in lines if m.get('id') == number)['result']
         try:
             self.assertEqual('vgd-3dsmax', ask(1, 'initialize', {'protocolVersion': '2025-06-18'})['serverInfo']['name'])
-            self.assertEqual(7, len(ask(2, 'tools/list', {})['tools']))
+            self.assertEqual(8, len(ask(2, 'tools/list', {})['tools']))
             self.assertIn('cảnh chưa lưu', ask(3, 'tools/call', {'name': 'scene_info', 'arguments': {}})['content'][0]['text'])
             self.link.turn_off()
             self.assertIn('chưa cho kết nối', ask(4, 'tools/call', {'name': 'scene_info', 'arguments': {}})['content'][0]['text'])

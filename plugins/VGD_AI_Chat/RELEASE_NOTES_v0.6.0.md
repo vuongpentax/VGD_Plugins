@@ -2,6 +2,17 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Megasu và 3ds Max (beta.13):
+
+- Megasu: bot vẽ xong thì bấm lệnh Megasu bằng tay vẫn ăn. Bot gọi lệnh Megasu không còn bị chặn vì Megasu đọc file cài đặt của chính nó.
+- Bot dùng được bộ công cụ MCP của Megasu ngay trong khung chat, theo đúng cấp độ quyền, có hoàn tác. Lệnh dọn file (quick_purge) hay treo nên bot không được gọi.
+- 3ds Max: chụp theo góc (trên, trước, phối cảnh...) chạy được. Xoá, sửa món theo id không còn báo "không có món".
+- Lỗi MAXScript chỉ đúng dòng sai kèm đoạn mã. Bot chạy được tệp .ms có sẵn, sai dòng nào sửa dòng đó, đỡ tốn token.
+- Chụp soi đường lưới, khung dây, phóng tới đúng món. Render thử, lấy ảnh render gần nhất.
+- Xem cảnh có số mặt, số đỉnh, modifier, RAM đang dùng. Lệnh chạy quá 2 phút, làm máy gần hết RAM hoặc thêm hơn 5 triệu mặt thì tự dừng và trả cảnh lại như cũ. Bấm Dừng thì vòng lặp đang chạy cũng dừng.
+- Dựng lưới từ danh sách đỉnh và mặt, thêm và sửa modifier, tìm và chạy script, lệnh đã cài.
+- Bot xem được cả cửa sổ 3ds Max và hộp thoại của script, bấm được nút trong đó. Mỗi lần bấm đều hỏi, trừ cấp Toàn quyền. Hộp an toàn của 3ds Max và ô hỏi phép của VGD thì chỉ người dùng bấm.
+
 Gửi file, hạn mức, mở app từ Telegram (beta.11):
 
 - Việc xong có file thì Telegram có nút, bấm là nhận về điện thoại. Lấy file khác: /gui, hoặc /gui rồi tên file. File gốc (skp, max, dwg...) thì có nút nhờ bot xuất ảnh hay PDF trước.

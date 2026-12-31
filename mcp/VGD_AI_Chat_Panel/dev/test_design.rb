@@ -13,7 +13,7 @@ require File.expand_path('../../../plugins/VGD_AI_Chat/dev/fake_sketchup.rb', __
 VGD::AiChat.send(:remove_const, :WinProcess)
 load File.expand_path('../../../plugins/VGD_AI_Chat/runtime/vgd_ai_chat/win_process.rb', __dir__)
 load File.join(__dir__, 'win_process_linux.rb') unless RUBY_PLATFORM.match?(/mingw|mswin/)
-%w[craft craft_kits office design apps parts panel_tools].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
+%w[craft craft_kits office design apps parts man_hinh max_window panel_tools].each { |name| require File.expand_path("../app/#{name}.rb", __dir__) }
 require FAKE
 require File.join(__dir__, 'archicad_gia.rb')
 require File.expand_path('../app/office/noi.rb', __dir__)

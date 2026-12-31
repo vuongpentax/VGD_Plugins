@@ -2,7 +2,7 @@
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.6.0-beta.11, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.11_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.6.0-beta.13, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.13_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -15,6 +15,7 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Bấm ảnh, tệp trong khung chat, chưa gửi hay đã gửi, để xem lại: ảnh phóng to và kéo được, PDF lật trang, Word, Excel hiện phần chữ; loại khác thì mở bằng phần mềm mặc định của máy. Dấu X để bỏ trước khi gửi.
 - Ghi chú đánh số trên hình: chụp khung nhìn của SketchUp, 3ds Max, AutoCAD (nút Ghi chú trong bong bóng chung), chụp một vùng màn hình bất kỳ (nút cạnh đó), hoặc mở ảnh, trang PDF rồi bấm Ghi chú; bấm vào chỗ cần sửa, gõ, gửi một lần. Bot làm theo từng số, biết đúng món dưới mỗi số, và đánh dấu xong từng số trong đoạn chat.
 - Chạy Ruby trong SketchUp, xem model, chụp khung nhìn, scene, từng món hoặc góc chuẩn để tự kiểm tra; chụp xong trả lại góc nhìn như cũ.
+- Máy có plugin Megasu thì bot dùng được công cụ MCP của nó qua khung chat: cùng cấp độ quyền, cùng nút Hoàn tác, Gemini và ChatGPT cũng dùng được.
 - Năm cấp độ quyền như app Claude (Manual, Accept edits, Plan, Auto, Bypass permissions), dùng chung cho cả ba hãng.
 - Toàn quyền, tắt sẵn: bot làm tới xong không hỏi câu nào, kể cả khi không có ai ở máy. File có sẵn được cất bản cũ trước khi đè, xoá, đổi tên, lấy lại ở mục Bản cũ.
 - Luật cứng ở mọi cấp, trừ Toàn quyền: xoá, đổi tên, ghi đè file, lưu model thì hỏi, trừ khi chính tin nhắn người dùng nói rõ đúng file đó. Lệnh lỗi giữa chừng thì huỷ phần vẽ dở, chạy quá 2 phút thì ngắt.
@@ -230,8 +231,8 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.11:
-- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_toan_quyen.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
+Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.13:
+- `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_toan_quyen.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_megasu.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs`, `dev/test_hang_cho_ui.cjs`, `dev/test_dieu_phoi_ui.cjs`, `dev/test_rut_gon_ui.cjs`, `dev/test_cap_nhat_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.
 - Cả hai nhóm chạy trên GitHub mỗi lần đẩy mã (`.github/workflows/vgd-ai-chat-tests.yml`).
@@ -262,7 +263,7 @@ File LayOut: kiểm bằng LayOut giả làm theo tài liệu API. Chưa thử v
 
 Dạy bot bằng file `.md` và kinh nghiệm: đã kiểm tự động, giao diện chạy trên Chromium thật. Chưa thử trong SketchUp, 3ds Max, AutoCAD thật, và chưa đo từng model làm theo tới đâu.
 
-Lệnh của plugin khác: kiểm bằng Megasu giả và plugin giả làm theo bảng lệnh. Chưa thử với Megasu thật. Cần thử tận tay: nhờ bot vẽ bằng lệnh Megasu (không được hỏi thêm), rồi nhờ trả về bản đã lưu trên một file nháp (phải hỏi).
+Lệnh của plugin khác: kiểm bằng Megasu giả và plugin giả làm theo bảng lệnh. Người dùng báo hai lỗi với Megasu 2.1.3 thật (31/12/2026: bot vẽ xong thì bấm lệnh Megasu bằng tay không ăn; bot gọi lệnh thì bị chặn ở file cài đặt của Megasu); cả hai dựng lại được với Megasu giả và đã sửa, chưa thử lại với Megasu thật. Công cụ MCP của Megasu: kiểm bằng chương trình giả nói đúng giao thức. Cần thử tận tay: nhờ bot vẽ rồi bấm một lệnh Megasu bằng tay; nhờ bot vẽ bằng lệnh Megasu (không được hỏi thêm), rồi nhờ trả về bản đã lưu trên một file nháp (phải hỏi).
 
 Bóc khối lượng, soát model, tạo scene: số đã đối chiếu với số tính tay trên phòng mẫu (kể cả phòng xoay, lật gương, tường chữ L, trần giật cấp), bằng SketchUp giả. Chưa thử trong SketchUp thật. Cần thử tận tay: scene có cắt đúng khi khung mặt cắt ẩn, mở lại scene cũ có y nguyên, thời gian soát với file nặng, và đối chiếu khối lượng một phòng thật.
 

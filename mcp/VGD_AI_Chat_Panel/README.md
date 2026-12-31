@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.11. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.13. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -143,6 +143,7 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Word, Excel, PowerPoint: phần tính chạy với Office giả (`dev/test_office.rb`); lớp COM của Windows và Ruby trong gói chạy với một Excel giả viết bằng C#; tên lệnh đã so với bộ khai báo của Microsoft (`dev/test_office_windows.py`). Chưa chạy với Office thật lần nào.
 - CorelDRAW: chỉ chạy với Corel giả (`dev/test_design.rb`, tên lệnh theo tài liệu của Corel). Illustrator, Photoshop: mã `.jsx` chạy thật trong Node với cây đối tượng giả (`dev/adobe_gia.cjs`), tên lệnh đã so với bộ khai báo Types-for-Adobe (Illustrator 2015.3, 2022; Photoshop 2015.5). Phần hỏi Windows về bản cài, cửa sổ đang mở chạy trên Windows thật. Archicad: chạy với một Archicad giả nghe đúng kiểu lệnh qua cổng (`dev/archicad_gia.rb`), tên lệnh và tham số theo tài liệu Tapir ngày 30/12/2026. Chưa chạy với CorelDRAW, Illustrator, Photoshop, Archicad thật bản nào.
 - Người dùng đã chạy beta.34 với SketchUp 2027, 3ds Max thật, ChatGPT và Gemini thật; các lỗi thấy được đã sửa ở beta.35. Chạy lại ngày 30/12/2026 thì ảnh khung nhìn 3ds Max vẫn sáng lóa; sửa tiếp ở beta.45, chưa chạy lại trên 3ds Max thật.
+- Xem và bấm hộp thoại của script 3ds Max (`max_window`): `dev/test_tools.rb` với cửa sổ giả, `dev/test_man_hinh_windows.py` với cửa sổ Windows thật. Chưa thử với hộp thoại của 3ds Max thật.
 - Điện thoại: `dev/test_dien_thoai.py`, `dev/test_dien_thoai_lenh.py` (lệnh, báo khi dừng), `dev/test_dien_thoai_file.py` (gửi file, hạn mức, mở phần mềm), `dev/test_loi_thuong.rb` với Telegram giả (`dev/telegram_gia.py`), màn hình giả, ổ đĩa giả, khung chat và đường nối thật; `dev/test_man_hinh_windows.py` chụp và bấm hộp thoại trên cửa sổ thật của Windows, chưa phải của SketchUp, 3ds Max, AutoCAD, và ghép video bằng Media Foundation thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Người dùng đã nhắn bằng bot thật; gửi file gần 50 MB, Google Drive thật và số hạn mức thật trên Telegram thì chưa thử.
 - Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
 - Rút gọn đoạn dài: `dev/test_phieu.rb`, `dev/test_rut_gon.py` với Claude Code, Codex, Antigravity giả. Chưa chạy với tài khoản thật, nên chưa biết phiếu của từng model kỹ tới đâu.
