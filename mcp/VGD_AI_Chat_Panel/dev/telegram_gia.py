@@ -170,7 +170,7 @@ class Telegram:
     def do_sendPhoto(self, params, files):
         name, kind, data = files['photo']
         assert data[:4] == b'\x89PNG' or data[:2] == b'\xff\xd8', 'không phải ảnh'
-        return self.put(params, photo=data, kind=kind)
+        return self.put(params, photo=data, kind=kind, text=params.get('caption', ''))
 
     def do_sendDocument(self, params, files):
         return self.put(params, file=files['document'])

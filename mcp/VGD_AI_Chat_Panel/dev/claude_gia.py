@@ -1,6 +1,7 @@
 """Claude Code giả cho bài test: nhận tin như bản thật, gọi công cụ MCP thật của khung chat theo lời dặn viết sẵn trong tin nhắn.
 
 Trong tin nhắn, mỗi dòng "GOI <công cụ> <JSON>" là một lần gọi, "CHO <giây>" là ngồi chờ, "NOI <câu>" là trả lời đúng câu đó, "HONG <lỗi>" là lượt hỏng với lỗi đó,
+"HET <giờ Unix>" là báo hạn mức 5 giờ đã hết, mở lại lúc đó,
 "DAI <số>" là báo cuộc trò chuyện đang dài bấy nhiêu token. Dòng khác thì chỉ nhắc lại.
 Được nhờ lập phiếu tóm tắt (app/brief.rb) thì làm theo các dòng trong tệp phieu_gia.txt, không có tệp thì trả PHIEU.
 Không gọi mạng ra ngoài máy, không dùng tài khoản nào.
@@ -72,6 +73,8 @@ def main():
         call, wait = re.match(r'GOI (\w+) ?(.*)', line), re.match(r'CHO ([\d.]+)', line)
         if line.startswith('NOI '):
             said(line[4:])
+        if line.startswith('HET '):
+            out({'type': 'rate_limit_event', 'rate_limit_info': {'status': 'rejected', 'rateLimitType': 'five_hour', 'utilization': 1, 'resetsAt': int(line[4:])}})
         if line.startswith('HONG '):
             return out({'type': 'result', 'is_error': True, 'result': line[5:]})
         if wait:

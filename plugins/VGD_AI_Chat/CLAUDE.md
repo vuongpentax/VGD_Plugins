@@ -45,7 +45,7 @@ Quy tắc chung của repo: xem `CLAUDE.md` ở gốc repo. File này chỉ ghi 
   - `ui/queue.js`: tin chờ phía trên ô nhắn của bong bóng chung; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/queue_room.rb`. Chưa nhận tin `queue` nào thì trang như không có hàng chờ.
   - `ui/jobs.js`: nút Điều phối và bảng chia việc; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/jobs_room.rb`. Chưa nhận tin `board` thì không hiện gì.
   - `ui/brief.js`: phiếu tóm tắt trong đoạn chat, công tắc Tự rút gọn; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/brief_room.rb`. Chưa nhận tin `brief` thì không hiện gì.
-  - `ui/phone.js`: mục Điện thoại (Telegram) của bong bóng chung và bộ vẽ mã QR; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/phone.rb`. `dien_thoai.json` được `Gate`, `Guard` giữ như `settings.json`.
+  - `ui/phone.js`: mục Điện thoại (Telegram) của bong bóng chung và bộ vẽ mã QR; phần chạy nằm ở `mcp/VGD_AI_Chat_Panel/app/phone.rb` và các tệp `phone_*.rb` cạnh đó. `dien_thoai.json` được `Gate`, `Guard` giữ như `settings.json`.
   - `ui/vendor/`: pdf.js và core-js đóng gói bằng `dev/pdf_bundle/build.mjs`, không sửa tay.
   - `ui/index.html`: giao diện (HTML, CSS, JS trong một file); `ui/vgd-theme/`: bộ theme chung.
 - `dev/`: test và `package.py`.

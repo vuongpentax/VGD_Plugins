@@ -2,6 +2,15 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Điều khiển hết từ Telegram (beta.8):
+
+- Lệnh nằm trong nút Menu của Telegram, bấm là chính: /trangthai có nút dẫn tới mọi thứ, /quyen, /model, /app, /mo, /chup, /doan, /bancu, /dieuphoi, /dung, /moi.
+- /quyen đổi được cả sáu cấp, bật được Toàn quyền ngay từ điện thoại, lần đầu có lời cảnh báo và nút xác nhận. Chỉ tài khoản đã ghép bấm được.
+- /mo mở SketchUp, 3ds Max, AutoCAD và app đang bật, mở thẳng file gần đây, hoặc tìm file theo tên (gõ không dấu cũng được). /chup gửi ảnh cả cửa sổ, kể cả khi bị cửa sổ khác che hay đang thu nhỏ.
+- Bot dừng thì điện thoại được báo liền, kể cả việc nhắn ở máy tính rồi đi: lỗi, hết hạn mức (báo giờ mở lại), phần mềm chưa mở, hộp thoại đang chặn, mất mạng. Mỗi thứ có nút gỡ: Thử lại, Làm tiếp, Đổi model, mở phần mềm, hoặc bấm đúng nút của hộp thoại đó.
+- Ở Toàn quyền thì hết hạn mức, máy chủ quá tải, mất mạng là tự hẹn làm tiếp, có nút thôi.
+- Vẫn phải làm ở máy tính: ghép điện thoại, đăng nhập lại Claude, Gemini, ChatGPT, cài phần mềm, hộp thoại quyền quản trị của Windows, mở máy, đánh thức máy, mở khoá màn hình.
+
 Toàn quyền (beta.7):
 
 - Cấp độ quyền thứ sáu, tắt sẵn: bot làm tới xong không hỏi câu nào, dùng được khi đi ngủ hay ra ngoài. Áp dụng cho Claude, Gemini, ChatGPT, mọi phần mềm và app đã nối, tin từ điện thoại, và bot điều phối (bảng việc tự chạy).

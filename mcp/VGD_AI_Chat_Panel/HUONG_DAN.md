@@ -156,10 +156,16 @@ Nối:
 Dùng:
 1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì bấm micro trên bàn phím điện thoại, chữ hiện ra rồi gửi. Chưa nghe được tin thoại, chưa nhận tệp.
 2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
-3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm, kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
+3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm (trừ cấp Toàn quyền), kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
 4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Bảng chia việc đang chờ bấm Chạy cũng vậy. Đang ngồi ở máy thì điện thoại không kêu, trừ khi để 3 phút chưa ai bấm.
-5. /trangthai xem máy đang làm gì, có bảng việc thì đưa bảng xuống dưới cùng. /dung để dừng, kể cả bảng việc đang chạy (tin đang chờ thì nó hỏi làm tiếp hay bỏ), /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
-6. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
+5. Mọi lệnh nằm ở nút Menu cạnh ô nhắn. Nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết.
+   /quyen đổi cấp độ quyền, bật tắt Toàn quyền. /model đổi model. /app bật tắt app.
+   /mo mở phần mềm hoặc file; tìm file thì nhắn /mo rồi tên file, ví dụ: /mo tu bep.
+   /chup chụp cửa sổ phần mềm. /doan đổi đoạn chat. /moi mở đoạn mới. /bancu lấy lại file bị đè, xoá.
+   /dieuphoi bật tắt bot điều phối. /dung dừng việc, kể cả bảng việc đang chạy (tin đang chờ thì nó hỏi làm tiếp hay bỏ).
+6. Bot dừng giữa chừng (lỗi, hết hạn mức, phần mềm chưa mở, có hộp thoại chặn) thì điện thoại được báo liền, có nút để gỡ. Ở Toàn quyền, hết hạn mức thì tới giờ mở lại nó tự làm tiếp.
+7. Phải ra máy mới làm được: đăng nhập lại Claude, Gemini, ChatGPT; cài phần mềm; hộp thoại xin quyền quản trị của Windows; mở máy, mở khoá màn hình.
+8. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
 
 Giữ an toàn:
 1. Tin và ảnh đi qua máy chủ Telegram.

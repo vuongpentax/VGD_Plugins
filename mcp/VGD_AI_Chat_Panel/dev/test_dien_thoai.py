@@ -483,6 +483,8 @@ class Phone(unittest.TestCase):
 
     def test_18b_back_at_the_pc(self):
         self.mode('default')
+        # Lượt trước xong lúc có người ở máy: qua hai giây thì thôi, khỏi kể qua điện thoại
+        self.quiet(3)
         self.untouched(61)
         since, here = self.pc_asks()
         question = self.got(since, 'Cho phép')
@@ -495,8 +497,9 @@ class Phone(unittest.TestCase):
         # Trả lời ở máy trước khi hỏi qua điện thoại thì điện thoại không thấy gì
         since, here = self.pc_asks()
         self.khung.call('answer', here['id'], False, False)
-        self.untouched(61)
         self.idle()
+        self.quiet(3)
+        self.untouched(61)
         self.quiet(1)
         self.assertFalse(self.tele.sent(ME, since))
         self.untouched(0)

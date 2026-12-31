@@ -272,7 +272,7 @@ namespace VGD.Khung
         delegate bool Each(IntPtr window, IntPtr extra);
 
         [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr extra);
-        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
         [DllImport("user32.dll")] static extern int GetWindowTextLengthW(IntPtr window);
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, int kind);
         [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);

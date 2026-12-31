@@ -10,6 +10,8 @@ module VGD
       TICK = 0.5
       # Phiếu nộp xong chừng này giây mới ghi dấu file, để phần mềm kịp báo hết các lần sửa của chính bot đó
       SETTLED = 1.5
+      # Việc chờ phần mềm mở, chờ mở file quá chừng này giây thì báo
+      STUCK_WAIT = 90
       BIG = %w[su max cad].freeze
       # Lỗi của tài khoản, của mạng: việc nào chạy tiếp cũng hỏng theo, nên cả bảng dừng
       ACCOUNT = /chạm giới hạn|Chưa đăng nhập|đang quá tải|Không kết nối được/.freeze
@@ -486,9 +488,16 @@ module VGD
 
       # Chưa làm được vì chờ bên ngoài: ghi lý do vào bảng, nhịp sau xem lại
       def wait_job(job, why)
-        return if job['loi'] == why
+        if job['loi'] == why
+          # Chờ phần mềm mở mà lâu quá thì phải có người xem
+          waited = @waited.to_h[job['so']]
+          return unless waited && clock - waited > STUCK_WAIT
 
+          @waited.delete(job['so'])
+          return need_person("#{board_job(job)} vẫn #{why}. Mở giúp bằng /mo, hoặc /chup xem máy đang vướng gì.")
+        end
         job['loi'] = why
+        (@waited ||= {})[job['so']] = clock
         board_changed
       end
 
@@ -499,7 +508,7 @@ module VGD
         name = Links::NAMES[job['app']]
         open = @links.of(job['app']).windows
         if open.empty?
-          push('type' => 'open_app', 'id' => job['app']) unless (@opened ||= {})[job['app']]
+          open_program(job['app']) unless (@opened ||= {})[job['app']]
           @opened[job['app']] = true
           return "chờ #{name} mở#{" file #{File.basename(job['file'])}" unless job['file'].empty?}"
         end
@@ -587,6 +596,7 @@ module VGD
           add_log('assistant', "#{said}\n\n#{lines.join("\n")}\n\nCác file đang mở chưa chắc đã lưu, xem lại rồi lưu.")
           send_notice('xong', "Bảng việc\n#{said}")
           tell_board_phone("#{said}\n#{lines.join("\n").delete('*`')}")
+          phone&.ending(self) unless board.data['dt']
         end
         place_board
         board_changed

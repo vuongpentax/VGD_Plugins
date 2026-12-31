@@ -31,8 +31,11 @@ module VGD
       # Lệnh dài hơn chừng này ký tự thì gửi cả lệnh thành tệp, không cắt bớt
       DETAIL = 2500
       LINKS = { 'cha' => 'https://t.me/BotFather', 'web' => 'https://web.telegram.org/' }.freeze
-      COMMANDS = [['trangthai', 'Máy tính đang làm gì'], ['dung', 'Dừng việc đang làm'], ['moi', 'Mở đoạn chat mới'], ['dieuphoi', 'Bật, tắt bot điều phối chia việc']].freeze
-      HELP = "Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm nút micro trên bàn phím điện thoại.\n/trangthai xem máy đang làm gì\n/dung dừng việc đang làm\n/moi mở đoạn chat mới\n/dieuphoi bật hoặc tắt bot điều phối, chia một công trình cho nhiều phần mềm"
+      # Hiện trong nút Menu của Telegram
+      COMMANDS = [['trangthai', 'Máy đang làm gì, các nút điều khiển'], ['chup', 'Chụp cửa sổ phần mềm'], ['dung', 'Dừng việc đang làm'], ['quyen', 'Đổi cấp độ quyền, bật tắt Toàn quyền'],
+                  ['model', 'Đổi model'], ['app', 'Bật, tắt app cho bot dùng'], ['mo', 'Mở phần mềm, mở file'], ['doan', 'Đổi qua đoạn chat khác'], ['moi', 'Mở đoạn chat mới'],
+                  ['dieuphoi', 'Bật, tắt bot điều phối'], ['bancu', 'Lấy lại file bị đè, xoá'], ['trogiup', 'Hướng dẫn ngắn']].freeze
+      HELP = 'Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm micro trên bàn phím điện thoại. Mọi lệnh nằm ở nút Menu cạnh ô nhắn; nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết.'
 
       def initialize(rooms)
         @rooms = rooms
@@ -42,6 +45,8 @@ module VGD
         @held = []
         @later = []
         @boards = {}
+        @menus = {}
+        @endings = []
         @saved = load
         listen if on?
       end
@@ -110,7 +115,7 @@ module VGD
         @saved = { 'ma' => @token, 'bot' => @bot, 'nguoi' => @guest, 'bat' => true }
         save
         @stage = @token = @guest = @code = nil
-        @line.post('setMyCommands', 'commands' => COMMANDS.map { |name, about| { 'command' => name, 'description' => about } }, 'scope' => { 'type' => 'chat', 'chat_id' => owner })
+        list_commands
         say("Đã nối với máy tính. Từ giờ bot này chỉ nghe tài khoản của anh/chị.\n\n#{HELP}")
         show
       rescue RuntimeError, SystemCallError => e
@@ -162,9 +167,13 @@ module VGD
         fail_code('Mã hết hạn.') if @stage == 'ghep' && @code && now > @code_until
         return unless on?
 
-        @finished.shift.tap { |room| finish(room) } while @finished.any?
+        # Lỗi được ghi ngay sau lúc xong, chờ có đủ rồi mới gửi (lam_tiep.rb)
+        ready, @finished = @finished.partition { |room| !room.planning? }
+        ready.each { |room| finish(room) }
         offer_held(@held.shift) while @held.any?
         ask_away
+        tell_endings
+        look_at_screen
         settle
         type
       end
@@ -407,13 +416,15 @@ module VGD
 
       def listen
         open_line(@saved['ma']).open
+        # Bản này có thể có lệnh mới hơn bản lúc ghép
+        list_commands
       end
 
       def close_line(last = 0)
         @line&.close(last)
         @line = @heap = @net = nil
         @rooms.drop_from_phone
-        [@held, @asks, @boards].each(&:clear)
+        [@held, @asks, @boards, @menus, @endings].each(&:clear)
       end
 
       # ---- tin tới
@@ -423,6 +434,7 @@ module VGD
         case kind
         when :mang
           @net = more[0] == 'thong' ? nil : more[0]
+          back_online(more[0])
           show
         when :xong then more[0].call(more[1], more[2])
         when :tin
@@ -475,7 +487,7 @@ module VGD
       def take(message)
         text = words(message)
         command = text[%r{\A/(\w+)}, 1]
-        return obey(command.downcase) if command
+        return obey(command.downcase, text[%r{\A/\S+\s+(.+)}m, 1].to_s.strip) if command
 
         image = image_of(message)
         return if image == :big && say('Ảnh lớn hơn 20 MB, Telegram không cho máy tính tải. Gửi ảnh nhỏ hơn.')
@@ -554,13 +566,18 @@ module VGD
         say(why) if why
       end
 
-      def obey(command)
+      def obey(command, words = '')
         case command
         when 'dung' then stop
         when 'moi' then fresh
-        when 'trangthai'
-          say(room.phone_status)
-          room.board_again
+        when 'trangthai' then status_menu
+        when 'quyen' then level_menu
+        when 'model' then model_menu
+        when 'app' then app_menu
+        when 'mo' then open_menu(words)
+        when 'chup' then shot
+        when 'doan' then room_menu
+        when 'bancu' then kept_menu
         when 'dieuphoi' then say(room.phone_boss)
         else say(HELP)
         end
@@ -593,7 +610,7 @@ module VGD
 
         old = made.equal?(room) ? nil : room
         @room_id = made.id
-        say(old ? 'Đã mở đoạn chat mới. Đoạn trước vẫn làm tiếp, xong sẽ báo.' : 'Đã mở đoạn chat mới.')
+        say(old ? 'Đã mở đoạn chat mới. Đoạn trước vẫn làm tiếp, xong sẽ báo. Qua lại thì /doan.' : 'Đã mở đoạn chat mới.')
       end
 
       # Tin nhắn lúc máy tắt, ngủ hoặc mất mạng: không tự làm, vì có thể người dùng đã đổi ý
@@ -613,11 +630,11 @@ module VGD
       # ---- nút bấm: mỗi nút mang một mã ngẫu nhiên, gắn với đúng một câu hỏi, bấm một lần là hết. Mở lại khung chat thì mọi nút cũ đều hết hiệu lực
 
       # html: nội dung câu hỏi. room, id: câu xin phép của đoạn chat nào. Khối nhận nút được bấm, trả lời để ghi vào tin nếu có
-      def offer(html, choices, room: nil, id: nil, &run)
+      # wide: mấy nút một hàng
+      def offer(html, choices, room: nil, id: nil, wide: 1, &run)
         mark = SecureRandom.hex(8)
-        @asks[mark] = { html: html, choices: choices, room: room, id: id, run: run, at: now }
-        keys = choices.map { |key, label| [{ 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{mark}:#{key}", 'style' => ('danger' if key == '0') }.compact] }
-        post_html(html, { 'reply_markup' => { 'inline_keyboard' => keys } }, PhoneLink::Words.bare(html)) do |sent|
+        @asks[mark] = { html: html, choices: choices, room: room, id: id, run: run, at: now, wide: wide }
+        post_html(html, { 'reply_markup' => { 'inline_keyboard' => keys_of(mark, @asks[mark]) } }, PhoneLink::Words.bare(html)) do |sent|
           one = @asks[mark]
           # Đã bấm ở máy tính trước khi tin này đi
           one ? one[:message] = sent.to_h['message_id'] : (sent && strip(sent['message_id']))
@@ -644,7 +661,7 @@ module VGD
           end
           settle_ask(mark, 'Để lâu quá, hỏi lại ở tin dưới')
           reply_press(press, 'Để lâu quá nên hỏi lại cho chắc.')
-          return offer(one[:html], one[:choices], room: one[:room], id: one[:id], &one[:run])
+          return offer(one[:html], one[:choices], room: one[:room], id: one[:id], wide: one[:wide], &one[:run])
         end
         # Nút của bảng việc: bảng tự đổi tại chỗ theo việc vừa làm
         if one[:board]
@@ -652,8 +669,13 @@ module VGD
           return
         end
         reply_press(press, PhoneLink::Words.short(one[:choices][key], 100))
+        one[:message] ||= press.dig('message', 'message_id')
         @pressing = true
         said = one[:run].call(key)
+        # Bảng chọn đổi ngay tại chỗ, bấm tiếp được (phone_menu.rb)
+        return change_ask(mark, said) if said.is_a?(Hash)
+        return if said.nil? && one[:stay]
+
         settle_ask(mark, said) if @asks.key?(mark)
       ensure
         @pressing = false
@@ -671,6 +693,20 @@ module VGD
         return strip(one[:message]) unless said.is_a?(String)
 
         @line.post('editMessageText', 'chat_id' => owner, 'message_id' => one[:message], 'text' => "#{one[:html]}\n\n<b>#{PhoneLink::Words.safe(said)}.</b>", 'parse_mode' => 'HTML')
+      end
+
+      def keys_of(mark, one)
+        one[:choices].map { |key, label| { 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{mark}:#{key}", 'style' => ('danger' if key == '0') }.compact }.each_slice(one[:wide] || 1).to_a
+      end
+
+      # said: html, choices, và wide nếu đổi số nút một hàng
+      def change_ask(mark, said)
+        one = @asks[mark]
+        return unless one
+
+        one.merge!(said).merge!(at: now)
+        @line.post('editMessageText', 'chat_id' => owner, 'message_id' => one[:message], 'text' => one[:html], 'parse_mode' => 'HTML', 'reply_markup' => { 'inline_keyboard' => keys_of(mark, one) }) if one[:message]
+        nil
       end
 
       def strip(message)
@@ -706,8 +742,8 @@ module VGD
         "<i>Đoạn chat: #{PhoneLink::Words.safe(room.title)}</i>" if @room_id && room.id != @room_id
       end
 
-      def send_file(name, kind, bytes, method = 'sendDocument', slot = 'document', &done)
-        @line&.post(method, { 'chat_id' => owner.to_s }, { slot => [name, kind, bytes] }) { |_, error| done&.call(error) }
+      def send_file(name, kind, bytes, method = 'sendDocument', slot = 'document', more = {}, &done)
+        @line&.post(method, { 'chat_id' => owner.to_s }.merge(more), { slot => [name, kind, bytes] }) { |_, error| done&.call(error) }
       end
 
       def talk_of(room)
@@ -725,7 +761,8 @@ module VGD
         end
         said = [talk[:held], *talk[:notes].map { |note| "- #{note}" }, *talk[:errors]].compact.join("\n\n")
         tell(room, said) unless said.empty?
-        return if room.moving? || !room.phone_planned?
+        return if room.moving?
+        return offer_fix(room) unless room.phone_planned?
 
         offer('<b>Kế hoạch đã xong. Làm luôn chứ?</b>', { 'e' => 'Làm, tự sửa (Accept edits)', 'm' => 'Làm, hỏi từng bước (Manual)' }) do |key|
           why = room.phone_go(key == 'e' ? 'acceptEdits' : 'default')

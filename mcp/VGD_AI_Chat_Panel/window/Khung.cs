@@ -2,6 +2,7 @@
 //   VGD_AI_Chat.exe [su|max|cad]      phần mềm nào mở cũng ra đúng một cửa sổ này; đang chạy rồi thì chỉ ẩn hoặc hiện nó
 //   VGD_AI_Chat.exe bieu_tuong        đặt biểu tượng VGD AI Chat ngoài màn hình rồi thoát (CAI_DAT.BAT gọi)
 //   VGD_AI_Chat.exe cung_windows      Windows tự mở lúc đăng nhập: như desktop nhưng thu gọn sẵn, không giành con trỏ
+//   VGD_AI_Chat.exe viec <vào> <ra>   làm một việc với màn hình rồi thoát (ManHinh.cs)
 //   VGD_AI_Chat.exe desktop           mở từ biểu tượng ngoài màn hình: luôn hiện, ở lại tới khi người dùng tắt dù không mở phần mềm nào
 // Cửa sổ trong suốt, chỉ hiện trang; trang tự vẽ nút tròn, khung chat với mép mịn và bóng đổ. app/window_dock.rb dời cửa sổ và cắt bớt phần trống để chuột bấm xuyên qua được.
 // Phần chat là app/khung.rb, chạy bằng Ruby đi kèm; mỗi dòng nó in ra là một việc (xem khung.rb).
@@ -32,6 +33,7 @@ namespace VGD.Khung
         static int Main(string[] args)
         {
             Native.Sharp();
+            if (args.Length == 3 && args[0] == "viec") return Errand.Run(args[1], args[2]);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length > 0 && args[0] == "bieu_tuong") { if (Shortcut.WithWindows) Shortcut.Make(true); return Shortcut.Make(false) ? 0 : 1; }

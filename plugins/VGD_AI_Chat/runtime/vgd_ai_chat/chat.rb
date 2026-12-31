@@ -628,12 +628,12 @@ module VGD
       end
 
       # App Claude bắt bật riêng một công tắc trước khi dùng cấp này; ở đây là một lần xác nhận
+      BYPASS_WARNING = "Bot sẽ tự sửa model, ghi file mới và chạy chương trình trên máy mà không hỏi. " \
+                       "Chỉ nên dùng với bản nháp.\n\nLuật cứng vẫn giữ: xoá file, lưu đè, đóng model chưa lưu thì vẫn hỏi.".freeze
+
       def bypass_allowed?
         return true if Store.settings['allow_bypass'] == true
-
-        warning = "Bật Bypass permissions?\n\nBot sẽ tự sửa model, ghi file mới và chạy chương trình trên máy mà không hỏi. " \
-                  "Chỉ nên dùng với bản nháp.\n\nLuật cứng vẫn giữ: xoá file, lưu đè, đóng model chưa lưu thì vẫn hỏi."
-        return false unless UI.messagebox(warning, MB_OKCANCEL) == IDOK
+        return false unless UI.messagebox("Bật Bypass permissions?\n\n#{BYPASS_WARNING}", MB_OKCANCEL) == IDOK
 
         Store.save_setting('allow_bypass', true)
         true
@@ -1290,14 +1290,15 @@ module VGD
 
       # ---- hoàn tác cả lượt, sao lưu, mở link
 
-      def undo_turn
+      # sure: đã hỏi rồi, ở điện thoại
+      def undo_turn(sure = false)
         return if working_here? || !@tab.undo.ready? || Outside.current.undoing?
 
         tab = @tab
         others = tab.undo.others
         warning = "Từ lúc bot bắt đầu sửa có #{others} thao tác khác xen vào (anh/chị tự sửa, hoặc plugin khác). " \
                   "SketchUp chỉ lùi theo thứ tự, nên hoàn tác cả lượt sẽ bỏ luôn các thao tác đó.\n\nVẫn hoàn tác? Muốn lấy lại thì bấm Ctrl+Y."
-        return if others.positive? && UI.messagebox(warning, MB_OKCANCEL) != IDOK
+        return if others.positive? && !sure && UI.messagebox(warning, MB_OKCANCEL) != IDOK
 
         push('type' => 'running', 'value' => true)
         push_activity('Đang hoàn tác')

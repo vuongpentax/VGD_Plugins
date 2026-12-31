@@ -445,10 +445,21 @@ module VGD
             @rooms.touched(self, window)
           end
           tools.on_note = ->(line) { log_work('note', line) }
-          tools.on_work = ->(window) { push_programs(window) }
+          tools.on_work = ->(window) { push_programs(window); at_window(window) }
           tools.on_craft = ->(id) { push_craft(id) }
-          tools.on_open = ->(id) { push('type' => 'open_app', 'id' => id) }
+          tools.on_open = ->(id) { open_program(id) }
         end
+      end
+
+      # Trang ở máy tính lo việc mở (có người xem thì báo lỗi ở đó); phone_room.rb thay khi không có ai ở máy
+      def open_program(id)
+        push('type' => 'open_app', 'id' => id)
+      end
+
+      # Bot sắp làm ở cửa sổ này
+      def at_window(window)
+        @at_window = window&.pid
+        @closed_app = nil
       end
 
       def own_tools

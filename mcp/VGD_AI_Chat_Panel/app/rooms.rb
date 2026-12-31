@@ -150,6 +150,16 @@ module VGD
         @list.each(&:close_crafts)
       end
 
+      # Các đoạn người dùng nói chuyện được, không tính đoạn làm một việc của bảng
+      def talks
+        @list.reject(&:job?)
+      end
+
+      # Các đoạn đang làm, không phải đang chờ bấm
+      def phone_working
+        @list.select { |room| room.busy? && !room.asking? }
+      end
+
       def busy?
         @list.any?(&:busy?)
       end

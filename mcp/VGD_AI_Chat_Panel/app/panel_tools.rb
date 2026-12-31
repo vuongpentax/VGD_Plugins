@@ -16,6 +16,8 @@ module VGD
       attr_writer :extra
       # paused: công cụ tạm nghỉ, chữ này là lý do. on_result: vừa trả một kết quả cho bot, nhận tham số và kết quả (brief_room.rb)
       attr_writer :paused, :on_result
+      # on_closed: bot cần phần mềm này mà nó chưa mở (phone_watch.rb)
+      attr_writer :on_closed
 
       def call(name, args, &done)
         return done.call(name == 'approve' ? text(JSON.generate('behavior' => 'deny', 'message' => @paused)) : text(@paused, true)) if @paused
@@ -66,6 +68,7 @@ module VGD
         return claimed(link.id, link.label, done) { |reply| in_office(link, name, args, &reply) } if link.is_a?(OfficeApps::App)
 
         window = link.target
+        @on_closed&.call(link.id) if window.nil? && link.windows.empty?
         return done.call(text(@links.unclear(link), true)) unless window
 
         claimed("#{window.app}#{window.pid}", "#{Links::NAMES[window.app]} (#{window.name})", done) do |reply|

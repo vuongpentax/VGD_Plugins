@@ -53,8 +53,9 @@ class FullAccess(unittest.TestCase):
         return self.khung.wait(lambda: next((one['text'] for one in self.khung.every('message') if one['role'] == role and words in one['text']), None))
 
     def kept(self):
+        known = len(self.khung.every('kept'))
         self.khung.call('kept')
-        return self.khung.wait(lambda: self.khung.last('kept'))
+        return self.khung.wait(lambda: len(self.khung.every('kept')) > known and self.khung.last('kept'))
 
     def test_1_ten_files(self):
         """Đúng ca người dùng kể: 10 file lưu đè liên tiếp, đang ngủ, không ai bấm."""
