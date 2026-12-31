@@ -294,6 +294,18 @@ class Script(unittest.TestCase):
         self.assertTrue(any('vgdCanhHan = 300000' in code for code in RT.scripts))
 
 
+    def test_untouched_scene_is_not_counted_twice(self):
+        RT.on_execute = lambda _code: RT.Box(1, 1, 1, RT.Point3(0, 0, 0)).name
+        count = lambda: sum('GetTriMeshFaceCount' in code for code in RT.scripts)
+        self.plan(code='box()').run()
+        self.assertEqual(2, count())
+        self.plan(code='box()').run()
+        self.assertEqual(3, count())
+        RT.nodes[0].name = 'người dùng đổi'
+        self.plan(code='box()').run()
+        self.assertEqual(5, count())
+
+
 class More(unittest.TestCase):
     """Lưới, modifier, số mặt, lệnh đã cài, chụp kiểu lưới."""
     setUp, plan = Script.setUp, Script.plan

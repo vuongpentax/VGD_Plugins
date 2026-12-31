@@ -194,6 +194,8 @@ class Tools(object):
         rt.theHold.Accept('Claude: %s' % name)
         rt.redrawViews()
         self.marks.append((before, int(rt.theHold.GetGlobalPutCount())))
+        if 'moi' in _total:
+            _total[(self.path(), self.marks[-1][1])] = _total.pop('moi')
         return result
 
     def _plan_build(self, args):
@@ -708,14 +710,14 @@ def _weight(node):
         return None
 
 
-def _weigh():
-    """{id: (tên, mặt, đỉnh)} của cả cảnh, và đếm hết chưa. Đếm trong MAXScript cho lẹ, tối đa một giây rưỡi."""
+def _weigh(most=1500):
+    """{id: (tên, mặt, đỉnh)} của cả cảnh, và đếm hết chưa. Đếm trong MAXScript cho lẹ, tối đa most phần nghìn giây."""
     said = str(rt.execute('''(local ra = stringStream "", dau = timeStamp(), het = true
 for o in geometry while het do (
-    try (local c = GetTriMeshFaceCount o; if c[1] > 0 do format "%|%|%|%\\n" o.inode.handle c[1] c[2] o.name to:ra) catch ()
-    if abs (timeStamp() - dau) > 1500 do het = false)
-format "HET %" het to:ra
-ra as string)'''))
+    try (local c = GetTriMeshFaceCount o; if c[1] > 0 do format "%%|%%|%%|%%\\n" o.inode.handle c[1] c[2] o.name to:ra) catch ()
+    if abs (timeStamp() - dau) > %d do het = false)
+format "HET %%" het to:ra
+ra as string)''' % most))
     found = {}
     for row in said.splitlines():
         parts = row.split('|', 3)
@@ -724,15 +726,28 @@ ra as string)'''))
     return found, 'HET false' not in said
 
 
+# Số mặt đếm được sau lần sửa gần nhất, {(file, số lần cảnh được ghi hoàn tác): số mặt}: chưa ai đụng vào cảnh thì lần sau khỏi đếm lại
+_total = {}
+
+
+def _faces():
+    found, whole = _weigh(800)
+    return sum(row[1] for row in found.values()) if whole else None
+
+
 def _light(work, held=True):
     """Chạy việc rồi đếm lại: cảnh nặng thêm quá mức thì báo lỗi để cả lần sửa bị huỷ. Không nằm trong bước hoàn tác thì chỉ cảnh báo."""
-    before = _weigh()
+    now = (Tools.path(), int(rt.theHold.GetGlobalPutCount()))
+    before = _total.pop(now, None) or _faces()
     result = work()
-    after = _weigh()
-    if not before[1] or not after[1]:
+    after = _faces() if before is not None else None
+    if after is None:  # cảnh quá lớn, đếm không kịp
         return result
-    more = sum(row[1] for row in after[0].values()) - sum(row[1] for row in before[0].values())
+    _total.clear()
+    more = after - before
     if more <= MOST_FACES:
+        if held:
+            _total['moi'] = after
         return result
     said = 'Lệnh làm cảnh nặng thêm %s mặt tam giác, quá mức %s.' % (_many(more), _many(MOST_FACES))
     if held:
