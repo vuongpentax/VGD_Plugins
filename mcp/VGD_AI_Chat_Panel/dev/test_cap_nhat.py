@@ -76,9 +76,14 @@ class Updates(td.Phone):
 
     def connected(self):
         """Vừa mở lại thì lần hỏi của khung chat trước còn treo bên Telegram; lệnh nhắn lúc đó là tin tồn nên bị bỏ."""
-        self.khung.wait(lambda: not self.tele.listening, 30)
-        self.khung.wait(lambda: self.tele.listening, 15)
-        self.quiet(0.5)
+        end = time.time() + 45
+        while time.time() < end:
+            since = self.mark()
+            self.tele.says(ME, '/trogiup')
+            self.quiet(1.5)
+            if self.tele.sent(ME, since):
+                return
+        self.fail('khung chat không nghe Telegram')
 
     def quits(self):
         return self.khung.wait(lambda: 'TAT' in self.khung.lines, 30)
