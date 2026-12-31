@@ -53,6 +53,8 @@ def shell(line, **more):
 
 def find(name):
     """Giữa nút có tên này, hỏi qua phần trợ năng của Windows như trình đọc màn hình."""
+    if not bubble():
+        return None
     said = shell('''Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$env:CUA_SO)
 $is = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty, $env:TEN)

@@ -90,6 +90,10 @@ const check = (name, ok, detail) => {
   await shot('cap_nhat_4_xong');
   await page.click('#bar-seen');
   check('đọc rồi', (await count('update_seen')) === 1);
+  await send({ stage: 'co', new: release, done: { ok: true, text: 'SketchUp cũng lên bản mới rồi.' } });
+  check('chưa bấm Đóng mà có bản mới hơn thì nhắc bản mới', /^Có bản mới/.test(await bar()) && (await buttons('#update-bar')).join() === 'Cập nhật,Xem,Để sau');
+  await send({ stage: 'co', new: release, done: { ok: false, text: 'Chưa cập nhật được' } });
+  check('báo hỏng thì không bị che', /^Chưa cập nhật được/.test(await bar()));
   await send({ done: { ok: false, text: 'Chưa cập nhật được: bộ cài báo lỗi. Đang dùng lại bản 0.6.0-beta.10.' } });
   check('hỏng thì báo khác màu', await page.evaluate(() => document.getElementById('update-bar').classList.contains('bad')));
 

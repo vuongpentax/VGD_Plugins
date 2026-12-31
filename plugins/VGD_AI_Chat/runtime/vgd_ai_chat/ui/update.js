@@ -41,14 +41,16 @@ function showUpdate(e) {
 
 // Dòng nhắc phía trên ô nhắn: kết quả lần cập nhật vừa rồi, việc đang làm, hoặc có bản mới. Đang mở mục Cập nhật thì khỏi nhắc
 function showUpdateBar() {
-  const e = update, busy = UPDATE_BUSY.includes(e.stage), open = !$('update').hidden;
-  const words = e.done ? e.done.text : busy ? updateWords(e) : e.new && !e.quiet ? `Có bản mới ${e.new.version}` : '';
-  $('update-bar').hidden = !words || (open && !e.done);
+  const e = update, busy = UPDATE_BUSY.includes(e.stage), open = !$('update').hidden, fresh = e.new && !e.quiet;
+  // Báo xong mà chưa bấm Đóng thì nhường chỗ cho bản mới hơn; báo hỏng thì giữ tới khi đọc
+  const done = e.done && e.done.ok && (busy || fresh) ? null : e.done;
+  const words = done ? done.text : busy ? updateWords(e) : fresh ? `Có bản mới ${e.new.version}` : '';
+  $('update-bar').hidden = !words || (open && !done);
   $('update-bar').querySelector('span').textContent = words;
-  $('update-bar').classList.toggle('bad', !!e.done && !e.done.ok);
-  $('bar-seen').hidden = !e.done;
-  $('bar-go').hidden = $('bar-more').hidden = $('bar-later').hidden = !!e.done || busy;
-  $('bar-cancel').hidden = !!e.done || !['tai', 'hen'].includes(e.stage);
+  $('update-bar').classList.toggle('bad', !!done && !done.ok);
+  $('bar-seen').hidden = !done;
+  $('bar-go').hidden = $('bar-more').hidden = $('bar-later').hidden = !!done || busy;
+  $('bar-cancel').hidden = !!done || !['tai', 'hen'].includes(e.stage);
 }
 
 function openUpdate(open, check) {
