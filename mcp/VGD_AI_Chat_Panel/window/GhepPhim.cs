@@ -189,7 +189,7 @@ namespace VGD.Khung
             void AddBuffer(IMFMediaBuffer buffer);
         }
 
-        [ComImport, Guid("045FA593-8799-42b8-BC89-8968C6453507"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        [ComImport, Guid("045FA593-8799-42b8-BC8D-8968C6453507"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMFMediaBuffer
         {
             void Lock(out IntPtr place, out int most, out int now);

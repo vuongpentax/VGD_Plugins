@@ -908,7 +908,7 @@ function showApp(id) {
   document.body.dataset.app = id;
   $('note').hidden = id !== 'chung';
   if (id !== 'chung') $('programs').hidden = true;
-  $('craft-item').hidden = $('phone-item').hidden = id !== 'chung';
+  $('craft-item').hidden = $('phone-item').hidden = $('diary-open').hidden = id !== 'chung';
   $('welcome').querySelector('h1').textContent = APPS[id].title;
   $('ideas').textContent = '';
   APPS[id].ideas.forEach(text => {
