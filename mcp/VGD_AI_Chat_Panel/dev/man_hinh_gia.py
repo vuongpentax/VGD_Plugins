@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import time
 
 JPEG = b'\xff\xd8\xff\xe0' + b'anh cua so' * 20 + b'\xff\xd9'
 
@@ -12,8 +13,19 @@ def main():
         order = json.load(f)
     with open(state, encoding='utf-8') as f:
         now = json.load(f)
+    # Hai chương trình có thể chạy cùng lúc, mà Windows không giữ chỗ khi ghi nối: từng cái một
+    for _ in range(100):
+        try:
+            os.close(os.open(state + '.khoa', os.O_CREAT | os.O_EXCL))
+            break
+        except OSError:
+            time.sleep(0.02)
     with open(state + '.viec', 'a', encoding='utf-8') as f:
         f.write(json.dumps(order, ensure_ascii=False) + '\n')
+    try:
+        os.remove(state + '.khoa')
+    except OSError:
+        pass
     work, said = order['viec'], {}
     if work == 'xem':
         said = {'khoa': now.get('khoa', False), 'cua_so': [one for one in now['cua_so'] if one['ten'].lower() in [name.lower() for name in order['ten']]]}
