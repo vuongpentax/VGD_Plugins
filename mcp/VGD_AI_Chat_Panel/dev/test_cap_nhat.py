@@ -184,7 +184,9 @@ class Updates(td.Phone):
         self.khung.close()
         self.open()
         self.khung.call('update_page')
-        with open(os.path.join(self.folder, 'song.json'), encoding='utf-8') as f:
+        alive = os.path.join(self.folder, 'song.json')
+        self.khung.wait(lambda: os.path.exists(alive))
+        with open(alive, encoding='utf-8') as f:
             self.assertEqual(json.load(f), {'ban': VERSION})
         os.remove(os.path.join(self.folder, 'viec.json'))
         self.result(xong=True, tu=VERSION, len=NEWER, boi='may', cho=['su'], nhap=order['nhap'])
