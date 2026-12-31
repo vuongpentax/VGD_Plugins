@@ -769,7 +769,7 @@ for nhom in #(geometry, shapes, objects) while dem == 0 do for o in nhom where n
     local p = o.min, q = o.max
     if dem == 0 then (a = p; b = q) else (for i = 1 to 3 do (a[i] = amin a[i] p[i]; b[i] = amax b[i] q[i]))
     dem += 1)
-if dem == 0 then "" else (a as string + b as string))'''))
+if dem == 0 then "" else ((a as string) + (b as string)))'''))
     numbers = [float(n) for n in re.findall(r'-?\d+(?:\.\d+)?(?:e[-+]?\d+)?', said)]
     return (rt.Point3(*numbers[:3]), rt.Point3(*numbers[3:])) if len(numbers) == 6 else None
 
