@@ -34,7 +34,8 @@ jobs:
         run: |
           git clone -q --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr tinyasr
           cd tinyasr
-          git sparse-checkout set --no-cone /src/ /Cargo.toml /README.md /LICENSE /models/vi.tzf.gz /models/silero_vad.onnx.gz
+          # qua --stdin vì Git Bash trên Windows tự đổi đường dẫn mở đầu bằng /
+          printf '%s\n' /src/ /Cargo.toml /README.md /LICENSE /models/vi.tzf.gz /models/silero_vad.onnx.gz | git sparse-checkout set --no-cone --stdin
           git checkout -q "$BAN"
           mkdir ../model
           for f in vi.tzf silero_vad.onnx; do gunzip -c models/$f.gz > ../model/$f; done
