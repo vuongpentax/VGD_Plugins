@@ -186,8 +186,8 @@ class Orders(td.Phone):
         since = self.say('/chup')
         self.got(since, '3ds Max: cảnh mẫu.max')
         self.assertTrue([one for one in self.tele.sent(ME, since) if one.get('kind') == 'image/jpeg'])
-        left = [one for _, _, files in os.walk(os.path.join(tc.DATA, 'VGD_AI_Chat')) for one in files]
-        self.assertFalse([one for one in left if one.startswith(('chup_', 'viec_'))])
+        # Không để lại tệp tạm. Lúc này có thể đang có một lần xem cửa sổ khác, nên chờ tới lúc sạch
+        self.khung.wait(lambda: not [one for _, _, files in os.walk(os.path.join(tc.DATA, 'VGD_AI_Chat')) for one in files if one.startswith(('chup_', 'viec_'))])
         # Cửa sổ không chụp được thì nhờ chính 3ds Max vẽ khung nhìn
         self.screen(khong_chup='Màn hình đang khoá')
         since = self.say('/chup')
