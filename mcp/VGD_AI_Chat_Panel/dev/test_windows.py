@@ -48,8 +48,8 @@ def install_craft(place):
         done = subprocess.run(line, timeout=300)
         check(f'cài {name} thật', done.returncode in (0, 3010), done.returncode)
         # /mo trên điện thoại mở cửa sổ của app: chương trình cùng tên nằm cạnh bản chỉ chạy lệnh (craft.rb, window_program)
-        home = Path(os.environ['SystemDrive']) / '/Phần mềm/PdfCraft' if name == 'pdfcraft' else Path(os.environ['ProgramFiles']) / 'ArtCraft' / name
-        check(f'{name} có cửa sổ để mở', (home / f'{name}.exe').is_file() and (home / f'{name}-cli.exe').is_file(), [path.name for path in home.glob('*.exe')])
+        homes = [Path(os.environ['SystemDrive']) / '/Phần mềm/PdfCraft', *(root / 'ArtCraft' / name for root in (Path(os.environ['ProgramFiles']), Path(os.environ['LOCALAPPDATA']) / 'Programs'))]
+        check(f'{name} có cửa sổ để mở', any((home / f'{name}.exe').is_file() and (home / f'{name}-cli.exe').is_file() for home in homes), [str(path) for home in homes for path in home.glob('*.exe')])
         file.unlink()
 
 
