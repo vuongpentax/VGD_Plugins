@@ -405,9 +405,9 @@ module VGD
       # Phần cập nhật (cap_nhat.rb)
       attr_accessor :updater
 
-      # Còn việc gì mà tắt khung chat là mất hoặc đứt ngang: lượt đang chạy, tin chờ, bảng việc, hẹn làm tiếp, phiếu đang lập, tin đang nhận từ điện thoại, file đang gửi hay đang chép
+      # Còn việc gì mà tắt khung chat là mất hoặc đứt ngang: lượt đang chạy, tin chờ, bảng việc, hẹn làm tiếp, phiếu đang lập, tin đang nhận từ điện thoại, file đang gửi hay đang chép, tiếng đang nghe
       def still_working?
-        @list.any? { |room| room.busy? || room.waiting? || room.board_moving? || room.again? || room.planning? || room.writing? } || @phone&.gathering? == true || Courier.busy? || Diary.running.any?
+        @list.any? { |room| room.busy? || room.waiting? || room.board_moving? || room.again? || room.planning? || room.writing? } || @phone&.gathering? == true || @phone&.hearing? == true || Listen.busy? || Courier.busy? || Diary.running.any?
       end
     end
 

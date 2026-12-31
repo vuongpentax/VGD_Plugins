@@ -91,6 +91,11 @@ module VGD
           running.find { |entry| entry['pid'] != Process.pid && (entry['app'] != 'su' || app != 'su') }
         end
 
+        # Tên tệp các đoạn chat đang chạy ở chương trình khác
+        def files_in_use
+          running.reject { |entry| entry['pid'] == Process.pid }.map { |entry| entry['tep'].to_s }
+        end
+
         def ask_stop(entry)
           Store.write_json(stop_file(entry['pid']), 'id' => entry['id'], 'app' => app)
         end

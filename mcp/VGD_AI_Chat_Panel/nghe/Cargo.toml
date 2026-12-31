@@ -1,11 +1,15 @@
 [package]
-name = "thu-tinyasr"
-version = "0.0.0"
+name = "vgd_nghe"
+version = "1.0.0"
 edition = "2021"
 publish = false
 
+[[bin]]
+name = "VGD_nghe"
+path = "src/main.rs"
+
 [dependencies]
-# Mã TinyASR do workflow tải về thư mục này, đúng một commit
+# Mã TinyASR tải về thư mục này, đúng commit ghi trong .github/workflows/vgd-ai-chat-nghe.yml
 tinyasr = { path = "tinyasr" }
 # Bộ giải mã Opus của Xiph, dựng từ mã nguồn, gộp thẳng vào exe
 audiopus_sys = { version = "0.2", features = ["static"] }

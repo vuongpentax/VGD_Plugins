@@ -10,4 +10,5 @@ VGD::AiChat::PhoneLink::Telegram.base = ENV['VGD_TEST_TELEGRAM'] if ENV['VGD_TES
 require File.join(__dir__, 'man_hinh_gia.rb') if ENV['VGD_TEST_MAN_HINH']
 require File.join(__dir__, 'thiet_ke_gia.rb') if ENV['VGD_TEST_COREL']
 require File.join(__dir__, 'cap_nhat_gia.rb') if ENV['VGD_TEST_GITHUB']
+require File.join(__dir__, 'nghe_gia.rb') if ENV['VGD_TEST_NGHE']
 load File.expand_path('../app/khung.rb', __dir__)
