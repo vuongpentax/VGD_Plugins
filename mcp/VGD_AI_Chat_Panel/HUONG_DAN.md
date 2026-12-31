@@ -76,7 +76,7 @@ BOT ĐIỀU PHỐI: MỘT CÔNG TRÌNH, NHIỀU PHẦN MỀM
 6. Mở sẵn đúng file trước khi bấm Chạy. Phần mềm chưa mở thì khung chat mở giúp và chờ; mở nhiều file cùng một phần mềm thì nhắn rõ tên file.
 7. Tự sửa file nguồn sau khi đã đo: bot đo lại rồi mới làm việc sau. Việc đã xong theo số cũ thì bảng ghi rõ.
 8. Mỗi việc là một lượt chat riêng nên tốn hạn mức hơn nhắn một bot. Việc nhỏ trong một phần mềm thì tắt nút Điều phối, nhắn như thường.
-9. Nhắn từ điện thoại: gõ /dieuphoi để bật, bảng có nút Chạy ngay trên điện thoại.
+9. Nhắn từ điện thoại: gõ /dieuphoi để bật, bảng có nút Chạy ngay trên điện thoại. Đang chạy mà nhắn thêm việc thì có bảng mới, bấm Chạy cho việc vừa thêm. Mỗi việc cần xác nhận là một tin riêng, ghi rõ việc nào, phần mềm nào.
 
 MỞ NHIỀU ĐOẠN CHAT CÙNG LÚC
 
@@ -157,8 +157,8 @@ Dùng:
 1. Nhắn việc như ở máy tính, kèm ảnh được. Muốn nói thì bấm micro trên bàn phím điện thoại, chữ hiện ra rồi gửi. Chưa nghe được tin thoại, chưa nhận tệp.
 2. Bot làm xong thì trả lời, có hình thì gửi ảnh khung nhìn. Ở máy tính cũng thấy đoạn chat đó.
 3. Xoá, lưu, lưu đè thì luôn hỏi bằng nút bấm, kể cả khi đã nhắn rõ tên file. Đọc kỹ rồi bấm. Nút để quá 30 phút thì nó hỏi lại.
-4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Đang ngồi ở máy thì điện thoại không kêu.
-5. /trangthai xem máy đang làm gì, /dung để dừng (tin đang chờ thì nó hỏi làm tiếp hay bỏ), /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
+4. Giao việc ở máy tính rồi đi chỗ khác: bot cần xác nhận mà 1 phút không ai đụng chuột, bàn phím thì nó hỏi qua điện thoại, trả lời xong kết quả cũng gửi về điện thoại. Bảng chia việc đang chờ bấm Chạy cũng vậy. Đang ngồi ở máy thì điện thoại không kêu, trừ khi để 3 phút chưa ai bấm.
+5. /trangthai xem máy đang làm gì, có bảng việc thì đưa bảng xuống dưới cùng. /dung để dừng, kể cả bảng việc đang chạy (tin đang chờ thì nó hỏi làm tiếp hay bỏ), /moi mở đoạn chat mới. Model và cấp độ quyền thì đổi ở máy tính.
 6. Nhắn lúc máy tắt thì khi máy mở lại bot hỏi có làm không. Quá 24 giờ thì Telegram bỏ tin đó.
 
 Giữ an toàn:

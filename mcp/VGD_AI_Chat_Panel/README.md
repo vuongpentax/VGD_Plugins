@@ -2,7 +2,7 @@
 
 Một bong bóng chat nổi trên mọi cửa sổ của Windows, dùng cho SketchUp, 3ds Max và AutoCAD. Đang mở phần mềm nào thì bong bóng vẫn ở đó; nhắn một chỗ, bot làm ở cả ba.
 
-Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.5. Xem "Trạng thái kiểm thử".
+Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.6. Xem "Trạng thái kiểm thử".
 
 | Từ đâu | Mở bong bóng |
 | --- | --- |
@@ -59,6 +59,7 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.5. Xem "Trạng thái kiểm th�
 4. Ba lựa chọn nằm ở đầu `app/jobs.rb`: `TOGETHER` (mấy bot cùng lúc), `SHOW_SHEET` (dừng cho người dùng xem phiếu trước khi giao việc sau), `MODEL` (model của các bot làm việc).
 5. Bảng nằm trong đoạn chat (`bang`), tắt mở lại vẫn còn, việc đang dở ghi là đã dừng và chờ bấm Chạy tiếp.
 6. Hết hạn mức, mất mạng, chưa đăng nhập thì cả bảng dừng, vì việc nào chạy tiếp cũng hỏng theo.
+7. Từ điện thoại: chia việc, thêm việc lúc bảng đang chạy, bấm Chạy, Chạy tiếp, Dừng hết, Làm lại, Bỏ đều làm được. Bảng mới hay vừa thêm việc là một tin mới, tin cũ mất nút; còn lại thì đổi tại chỗ. Bảng đang điều khiển từ đâu (`board_hand`) thì câu xin phép của mọi việc trong bảng tới thẳng đó, không xét có ai ở máy hay không. Bảng chia ở máy mà chờ người (bấm Chạy, hỏng, cần hỏi) thì qua điện thoại theo đúng cách của câu hỏi, xem mục Điện thoại.
 
 ## Đoạn chat dài
 
@@ -89,8 +90,8 @@ Phiên bản đi cùng VGD AI Chat: 0.6.0-beta.5. Xem "Trạng thái kiểm th�
 4. Khác với Claude bên ngoài: chữ từ chương trình bên ngoài không bao giờ là lời người dùng, nên cũng không bấm phép từ đó được. Điện thoại đã ghép là chính người dùng: tin là lời của họ, và **nút bấm trên điện thoại là cho phép**. Nhưng **chữ trong tin thì không**: không biết được tin gõ hay đọc bằng micro của bàn phím, nên xử như tin có giọng nói, `Consent` không xét, ô "Được lưu file đang mở" không áp dụng. Việc cần phép luôn phải bấm. Tin chuyển tiếp thì ghi rõ là chữ của người khác.
 5. Nút bấm: mỗi nút mang mã ngẫu nhiên gắn với đúng một câu hỏi, dùng một lần. Quá 30 phút, hoặc bấm lúc máy mất mạng, thì không tính và hỏi lại. Mở lại khung chat thì mọi nút cũ hết hiệu lực. Lệnh dài thì gửi đủ thành tệp trước rồi mới hỏi; gửi không được thì chỉ bấm được ở máy tính.
 6. Tin tồn lúc máy tắt, ngủ, mất mạng quá 2 phút: hỏi có làm không. Lệnh /dung, /moi tồn thì bỏ. Tin gửi lúc bot đang bận thì vào chung hàng chờ với tin gõ ở máy; /dung giữ các tin chờ lại rồi hỏi làm tiếp hay bỏ. Telegram chỉ giữ tin 24 giờ.
-7. Việc nhắn ở máy tính thì ở lại máy tính. Riêng khi bot cần hỏi mà câu hỏi còn treo và máy không ai đụng chuột, bàn phím 60 giây (hoặc điện thoại vừa được dùng sau lần cuối đụng máy), câu hỏi được gửi qua điện thoại, ghi rõ là việc nhắn ở máy tính. Bấm bên nào trước thì tính bên đó. Từ câu hỏi đó, lời và kết quả của lượt cũng gửi qua điện thoại; có người trả lời ở máy thì thôi gửi. Câu hỏi của Claude bên ngoài vẫn chỉ hỏi ở máy tính.
-8. Năm cấp độ quyền và luật xoá, lưu dùng đúng `Gate` như tin ở máy tính, cho cả ba hãng. Điện thoại không đổi được cấp độ, trừ hai nút dưới kế hoạch ở cấp Plan, giống ở máy tính.
+7. Việc nhắn ở máy tính thì ở lại máy tính. Riêng khi bot cần hỏi mà câu hỏi còn treo và máy không ai đụng chuột, bàn phím 60 giây (hoặc điện thoại vừa được dùng sau lần cuối đụng máy), câu hỏi được gửi qua điện thoại, ghi rõ là việc nhắn ở máy tính. Có người ở máy mà để 3 phút không ai bấm (`PATIENCE`) thì cũng gửi. Bấm bên nào trước thì tính bên đó. Từ câu hỏi đó, lời và kết quả của lượt cũng gửi qua điện thoại; có người trả lời ở máy thì thôi gửi. Câu hỏi của Claude bên ngoài vẫn chỉ hỏi ở máy tính.
+8. Năm cấp độ quyền và luật xoá, lưu dùng đúng `Gate` như tin ở máy tính, cho cả ba hãng. Điện thoại không đổi được cấp độ, trừ hai nút dưới kế hoạch, và hai nút Chạy của bảng việc, ở cấp Plan, giống ở máy tính.
 9. Ai vào được tài khoản Telegram đã ghép thì sai việc được máy: khoá theo tài khoản, không khoá theo chiếc điện thoại. Nên bật mật khẩu hai lớp của Telegram.
 10. Chưa có: tin thoại (cả ba công cụ dòng lệnh chưa có tài liệu nào nói nhận tệp âm thanh, còn nhận giọng nói trên máy thì phải kèm mô hình riêng), nhận tệp, gửi tệp về điện thoại.
 
@@ -110,5 +111,5 @@ Gói kèm Ruby 3.2 (RubyInstaller) và Microsoft WebView2 SDK, giấy phép nằ
 - Điện thoại: `dev/test_dien_thoai.py` với Telegram giả (`dev/telegram_gia.py`), khung chat và đường nối thật; `dev/test_dien_thoai_windows.rb` với WinHTTP, DPAPI thật và một lần hỏi máy chủ thật của Telegram bằng mã bịa. Chưa chạy với bot thật, điện thoại thật.
 - Nhắn thêm lúc bot đang làm: `dev/test_hang_cho.py`, `dev/test_dien_thoai.py` với Claude Code giả và Telegram giả. Chưa chạy với Claude, Gemini, ChatGPT thật.
 - Rút gọn đoạn dài: `dev/test_phieu.rb`, `dev/test_rut_gon.py` với Claude Code, Codex, Antigravity giả. Chưa chạy với tài khoản thật, nên chưa biết phiếu của từng model kỹ tới đâu.
-- Bot điều phối: `dev/test_bang_viec.rb` (luật của bảng), `dev/test_dieu_phoi.py` với SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật; phần điện thoại trong `dev/test_dien_thoai.py`. Chưa chạy với model thật nên chưa biết bot chia việc có khéo không, và chưa chạy với phần mềm thật.
+- Bot điều phối: `dev/test_bang_viec.rb` (luật của bảng), `dev/test_dieu_phoi.py` với SketchUp giả, 3ds Max giả, Claude Code giả, đường nối thật; phần điện thoại trong `dev/test_dien_thoai.py` và `dev/test_dien_thoai_dieu_phoi.py` (Photoshop giả, Corel giả chạy song song, Telegram giả). Chưa chạy với model thật nên chưa biết bot chia việc có khéo không, và chưa chạy với phần mềm thật.
 - Chưa xác minh: comment, đoạn chat theo file và Claude bên ngoài qua bong bóng (beta.38) với SketchUp thật; AutoCAD thật; Gemini thật với cách cho phép mới của beta.35; máy có hai màn hình khác tỉ lệ phóng to.

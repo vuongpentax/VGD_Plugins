@@ -2,6 +2,15 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Điều phối và nhiều việc cùng lúc từ điện thoại (beta.6):
+
+- Sửa lỗi: bảng việc đang chạy mà nhắn thêm việc từ điện thoại thì không có nút Chạy cho việc mới, phải ra máy bấm. Giờ bảng mới tới thành tin mới, có nút chạy đúng việc vừa thêm.
+- Sửa lỗi: nhiều việc chạy song song thì câu xin phép của việc trong bảng bị giữ ở máy tính khi máy vừa có người đụng tới. Giờ bảng bấm từ điện thoại thì mọi câu xin phép tới thẳng điện thoại, mỗi việc một tin, ghi việc nào, phần mềm nào, định làm gì; bấm ở một bên thì nút bên kia hết hiệu lực.
+- Chia việc ở máy tính rồi đi chỗ khác thì bảng cũng qua điện thoại. Có người ở máy mà 3 phút không ai bấm thì cũng gửi.
+- Ở cấp độ Plan, nút Chạy trên điện thoại cho chọn hỏi từng bước hoặc tự sửa, không phải ra máy đổi.
+- /dung dừng được cả bảng việc. /trangthai đưa bảng xuống dưới cùng. Bảng tạm dừng vì hết hạn mức thì có nút Chạy tiếp trên điện thoại.
+- Mức quyền, luật xoá và lưu đè, khoá theo tài khoản Telegram giữ nguyên.
+
 Nối CorelDRAW, Illustrator, Photoshop, Archicad (beta.5):
 
 - Nút App có thêm mục Phần mềm thiết kế, tắt sẵn, bật từng phần mềm.

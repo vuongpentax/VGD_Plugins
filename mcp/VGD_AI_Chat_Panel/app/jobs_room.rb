@@ -114,12 +114,44 @@ module VGD
         @rooms.push
       end
 
-      # Bot trong một việc phải hỏi qua điện thoại: từ đó bảng cũng báo qua điện thoại
+      # Không có ai ở máy: từ đây bảng cũng báo qua điện thoại, và câu hỏi của các việc gửi thẳng qua đó
       def board_to_phone
-        return unless board && board.data['dt'] != true
+        return unless board
 
+        shown = board.data['dt'] == true && @news_at.nil?
         board.data['dt'] = true
-        phone_board
+        @at_pc = false
+        @news_at = nil
+        phone_board(true) unless shown
+      end
+
+      # /trangthai: đưa bảng xuống dưới cùng khung chat trên điện thoại
+      def board_again
+        return if board.nil? || board.over?
+
+        @news_at = clock
+        board_to_phone
+      end
+
+      # Bảng có việc chờ người dùng (vừa chia xong, hỏng, cần hỏi) mà mới báo ở máy
+      def board_waits?
+        !@news_at.nil? && !board.nil? && !board.over?
+      end
+
+      # Đã chờ mấy giây
+      def board_waited
+        clock - @news_at
+      end
+
+      # Bảng đang được điều khiển từ điện thoại, không phải ở máy
+      def board_on_phone?
+        !board.nil? && board.data['dt'] == true && @at_pc != true
+      end
+
+      # Vừa có người bấm ở máy, hoặc ở điện thoại
+      def board_hand(at_pc)
+        @at_pc = at_pc
+        @news_at = nil if at_pc
       end
 
       def phone_takes
@@ -127,7 +159,7 @@ module VGD
       end
 
       def phone_status
-        board ? [super, *board_lines].join("\n") : super
+        board&.over? ? [super, *board_lines].join("\n") : super
       end
 
       # Bật, tắt từ điện thoại
@@ -159,7 +191,7 @@ module VGD
         @tab.save
         board_changed
         send_notice('hoi', "#{board_job(job)}\n#{why}", room_of(job)&.id) if state == 'hoi'
-        tell_board_phone("#{board_job(job)} cần hỏi: #{why}\nTrả lời ngay ở đây.") if state == 'hoi'
+        need_person("#{board_job(job)} cần hỏi: #{why}\nTrả lời ngay ở đây.") if state == 'hoi'
       end
 
       # Người dùng nhắn thẳng cho bot của việc đó
@@ -199,11 +231,20 @@ module VGD
       def add_callbacks
         super
         @dialog.add_action_callback('boss') { |_, on| turn_boss(on == true) }
-        @dialog.add_action_callback('board_go') { |_, stamp| go_board(stamp.to_s) }
-        @dialog.add_action_callback('board_stop') { |_| stop_board }
+        @dialog.add_action_callback('board_go') { |_, stamp| from_pc { go_board(stamp.to_s) } }
+        @dialog.add_action_callback('board_stop') { |_| from_pc { stop_board } }
         @dialog.add_action_callback('board_open') { |_, number| open_job(number) }
-        @dialog.add_action_callback('board_again') { |_, number| job_again(number) }
-        @dialog.add_action_callback('board_skip') { |_, number| job_skip(number) }
+        @dialog.add_action_callback('board_again') { |_, number| from_pc { job_again(number) } }
+        @dialog.add_action_callback('board_skip') { |_, number| from_pc { job_skip(number) } }
+      end
+
+      def clock
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+
+      def from_pc
+        board_hand(true)
+        yield if board
       end
 
       # Cấp độ của các bot làm việc là của đoạn điều phối
@@ -306,8 +347,11 @@ module VGD
         end
         # Người dùng phải bấm Chạy cho phần vừa đổi; việc khác đang chạy thì vẫn chạy
         jobs.data['dt'] = true if @by_phone
+        @at_pc = !@by_phone
+        @news_at = (clock if @at_pc && jobs.draft?)
         @new_board = true
         @rooms.drop_jobs(self) { |room| jobs.list.none? { |job| job['doan'] && room.job_of?(self, job['so']) } }
+        phone_board(true) if @by_phone
         board_changed
         ["Người dùng đang thấy bảng này, có nút Chạy. Viết một, hai câu mời họ xem, nói rõ chỗ nào em tự chọn, rồi dừng. Đừng kể lại bảng, đừng tự làm việc nào.\n#{jobs.line}", false]
       rescue Jobs::Bad => e
@@ -507,7 +551,7 @@ module VGD
         said = "#{board_job(job)} chưa xong được: #{job['loi']}#{" Việc #{held.map { |one| one['so'] }.join(', ')} đứng lại chờ." if held.any?}"
         add_log('note', "#{said} Bấm Làm lại hoặc Bỏ ở bảng, hay nhắn cách sửa.")
         send_notice('loi', said)
-        tell_board_phone(said)
+        need_person(said)
       end
 
       def pause_board(why)
@@ -515,7 +559,7 @@ module VGD
         stop_ticks
         add_log('note', "Bảng việc tạm dừng: #{why} Xử lý xong thì bấm Chạy tiếp, các việc đã xong vẫn giữ.")
         send_notice('loi', "Bảng việc tạm dừng\n#{why}")
-        tell_board_phone("Bảng việc tạm dừng: #{why}")
+        need_person("Bảng việc tạm dừng: #{why}")
         board_changed
       end
 
@@ -605,10 +649,15 @@ module VGD
         now = { 'type' => 'board', 'able' => !job?, 'on' => boss?, 'list' => [] }
         if board
           now.merge!('dau' => board.stamp, 'running' => board.running?, 'moving' => board.moving?, 'draft' => board.draft?, 'over' => board.over?,
-                     'can' => !board.running? && board.list.any? { |job| job['state'] == 'dung' || job['state'] == 'cho' && (job['duyet'] != true || board.reachable?(job)) },
+                     'can' => can_go?,
                      'list' => board.list.map { |job| board_row(job) })
         end
         push(now)
+      end
+
+      # Đang đứng mà bấm Chạy tiếp thì có việc để làm
+      def can_go?
+        !board.running? && board.list.any? { |job| job['state'] == 'dung' || job['state'] == 'cho' && (job['duyet'] != true || board.reachable?(job)) }
       end
 
       def board_row(job)
@@ -631,33 +680,47 @@ module VGD
         board.list.map { |job| "#{job['so']}. #{job['ten']} (#{[Links::NAMES[job['app']], File.basename(job['file'])].reject(&:empty?).join(', ')}): #{room_of(job)&.asking? ? 'chờ anh/chị cho phép' : board.said(job)}" }
       end
 
+      # Phải có người xử lý. Đang ngồi ở máy thì thôi, bỏ đi rồi mới qua điện thoại (phone.rb)
+      def need_person(text)
+        board_on_phone? ? tell_board_phone(text) : @news_at ||= clock
+      end
+
       # Bảng chạy từ điện thoại, hoặc đang hỏi qua điện thoại, thì chuyện của bảng cũng báo ở đó
       def tell_board_phone(text)
         phone&.tell_user(text) if board.data['dt']
       end
 
-      def phone_board
+      def phone_board(fresh = false)
         return unless board && board.data['dt'] == true && phone&.on?
 
         broken = board.list.select { |job| %w[hong dung].include?(job['state']) }
         choices = {}
-        choices["chay#{board.stamp}"] = board.draft? ? 'Chạy' : 'Chạy tiếp' if !board.running? && (board.draft? || board.list.any? { |job| job['state'] == 'dung' })
+        if board.draft? || can_go?
+          # Bảng đang chạy mà có việc vừa thêm thì ghi rõ nút này chạy việc nào
+          name = !board.draft? ? 'Chạy tiếp' : board.running? ? "Chạy việc #{board.list.select { |job| job['duyet'] != true && !Jobs::OVER.include?(job['state']) }.map { |job| job['so'] }.join(', ')}" : 'Chạy'
+          go = "chay#{board.stamp}"
+          mode == 'plan' ? choices.merge!("#{go}m" => "#{name}, hỏi từng bước (Manual)", "#{go}e" => "#{name}, tự sửa (Accept edits)") : choices[go] = name
+        end
         choices['dung'] = 'Dừng hết' if board.running?
         broken.each do |job|
           choices["lai#{job['so']}"] = "Làm lại việc #{job['so']}"
           choices["bo#{job['so']}"] = "Bỏ việc #{job['so']}"
         end
-        phone.show_board(self, "Bảng chia việc", board_lines, choices) { |key| press_board(key) }
+        phone.show_board(self, "Bảng chia việc", board_lines, choices, fresh) { |key| press_board(key) }
       end
 
       def press_board(key)
+        board_hand(false)
         case key
-        when /\Achay(\h+)\z/ then go_board($1)
+        when /\Achay(\h{8})([em]?)\z/
+          stamp, level = $1, $2
+          pick_mode(level == 'e' ? 'acceptEdits' : 'default') unless level.empty?
+          go_board(stamp)
         when 'dung' then stop_board
         when /\Alai(\d+)\z/ then job_again($1)
         when /\Abo(\d+)\z/ then job_skip($1)
         end
-        mode == 'plan' && key != 'dung' ? 'Đang ở cấp độ Plan, đổi ở máy tính rồi bấm lại' : nil
+        mode == 'plan' && key !~ /\A(?:dung|bo)/ ? 'Chưa chạy được vì đang ở cấp độ Plan. Chờ bot trả lời xong rồi bấm lại' : nil
       end
 
       # ---- vai làm một việc
@@ -739,8 +802,20 @@ module VGD
         @boss.board_changed if job? && @questions.any?
       end
 
+      # Câu hỏi của việc trong bảng đi theo người đang điều khiển bảng
+      def phone_first?
+        job? ? @boss.board_on_phone? : super
+      end
+
+      def phone_doing
+        board_moving? && @turn.nil? ? 'Đang chạy bảng việc.' : super
+      end
+
       def answer(id, allowed, again = false)
-        phone&.answered(self, id, allowed) if job? && @questions.key?(id)
+        if job? && @questions.key?(id)
+          phone&.answered(self, id, allowed)
+          @boss.board_hand(@pressed != true)
+        end
         super
         @boss.board_changed if job?
       end
@@ -748,6 +823,7 @@ module VGD
       def over
         mine = job?
         super
+        phone&.unasked(self) if mine
         return UI.start_timer(0, false) { job_over } if mine
         return unless board
 

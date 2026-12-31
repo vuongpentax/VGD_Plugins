@@ -63,13 +63,12 @@ module VGD
       end
 
       def phone_status
-        now = @turn ? (asking? ? 'Đang chờ anh/chị cho phép, bấm nút ở câu hỏi trong khung này.' : 'Đang làm.') : 'Đang rảnh.'
         apps = %w[su max cad].map do |id|
           open = @links.of(id).windows
           "#{Links::NAMES[id]}: #{open.empty? ? 'chưa mở' : open.map { |window| "#{window.name}#{' (chưa lưu)' if window.changed}" }.join(', ')}"
         end
         _, level = Gate::MODES.find { |id, _| id == mode }
-        [now, ("Tin đang chờ: #{queue.size}" if waiting?), "Đoạn chat: #{title}", *apps, "Model: #{@engine.label}, #{@engine.model_entry(@model).to_a[1]}", "Cấp độ quyền: #{level}, đổi ở máy tính"].compact.join("\n")
+        [phone_doing, ("Tin đang chờ: #{queue.size}" if waiting?), "Đoạn chat: #{title}", *apps, "Model: #{@engine.label}, #{@engine.model_entry(@model).to_a[1]}", "Cấp độ quyền: #{level}, đổi ở máy tính"].compact.join("\n")
       end
 
       # Vừa bật hay tắt nối điện thoại thì cửa sổ phải biết ngay, vì đang nối thì nó không tự tắt
@@ -78,6 +77,15 @@ module VGD
       end
 
       private
+
+      def phone_doing
+        @turn ? (asking? ? 'Đang chờ anh/chị cho phép, bấm nút ở câu hỏi trong khung này.' : 'Đang làm.') : 'Đang rảnh.'
+      end
+
+      # Lượt nhắn từ điện thoại, hoặc đang được trả lời ở điện thoại: câu hỏi gửi thẳng qua đó, khỏi chờ xem có ai ở máy
+      def phone_first?
+        phone_hears?
+      end
 
       def phone
         @rooms.phone
@@ -133,9 +141,19 @@ module VGD
         return unless phone && @question_id != before && @questions.key?(@question_id)
 
         names = files.to_a.map { |file| File.basename(file.to_s) }
-        question = { title: "Cho phép #{kinds.join(', ')}?", place: place.to_h.values_at('app', 'file').compact.reject(&:empty?).join(', '), files: files, detail: detail,
+        question = { title: "Cho phép #{kinds.join(', ')}?", place: place.to_h.values_at('app', 'file').compact.reject(&:empty?).join(', '), files: files, detail: readable(detail),
                      permanent: (kinds & Risk::PERMANENT).any?, again: (kinds - Risk::REPEATABLE).empty?, short: [kinds.join(', '), (names.first if names.size == 1)].compact.join(' ') }
-        @by_phone ? phone.ask(self, @question_id, question) : phone.later(self, @question_id, question)
+        phone_first? ? phone.ask(self, @question_id, question, !@by_phone) : phone.later(self, @question_id, question)
+      end
+
+      # Các việc gửi cho Office, Corel, Photoshop là một khối JSON: trên điện thoại thì viết mỗi việc một dòng
+      def readable(detail)
+        jobs = JSON.parse(detail)['cac_viec']
+        return detail unless jobs.is_a?(Array) && jobs.all?(Hash)
+
+        jobs.each_with_index.map { |job, i| "#{i + 1}. #{job['viec']}#{': ' if job.size > 1}#{job.reject { |key, _| key == 'viec' }.map { |key, value| "#{key} #{value.is_a?(String) ? value : JSON.generate(value)}" }.join(', ')}" }.join("\n")
+      rescue JSON::ParserError, TypeError, NoMethodError
+        detail
       end
 
       def answer(id, allowed, again = false)

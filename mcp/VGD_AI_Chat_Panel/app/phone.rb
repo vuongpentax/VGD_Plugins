@@ -19,6 +19,8 @@ module VGD
       ASK_SECONDS = 1800
       # Việc nhắn ở máy tính mà bot cần hỏi: chừng này giây không ai đụng chuột, bàn phím thì mới hỏi qua điện thoại, để người đang ngồi ở máy khỏi bị réo
       AWAY = 60
+      # Có người ở máy mà câu hỏi hay bảng việc để chừng này giây không ai bấm thì cũng gửi qua điện thoại
+      PATIENCE = 180
       # Tin dài, nhiều ảnh thì Telegram tách ra nhiều tin: chờ chừng này giây rồi mới gom làm một
       SETTLE = 1.2
       TYPING = 4.5
@@ -192,8 +194,13 @@ module VGD
       end
 
       def over(room)
-        @asks.select { |_, one| one[:room].equal?(room) && one[:id] }.each_key { |mark| settle_ask(mark, 'Không cần trả lời nữa') }
+        unasked(room)
         @finished |= [room]
+      end
+
+      # Câu xin phép của đoạn này không còn chờ ai
+      def unasked(room)
+        @asks.select { |_, one| one[:room].equal?(room) && one[:id] }.each_key { |mark| settle_ask(mark, 'Không cần trả lời nữa') }
       end
 
       # Kết quả lượt trước chưa gửi xong thì khoan qua tin sau, để hai bên khỏi lẫn vào nhau
@@ -222,9 +229,11 @@ module VGD
       end
 
       # Bảng việc: một tin, đổi tại chỗ mỗi khi có việc đổi, không réo thêm. choices: nút => chữ. Khối nhận nút được bấm
-      def show_board(room, title, lines, choices, &run)
+      # fresh: gửi thành tin mới ở dưới cùng, có báo; tin cũ mất nút
+      def show_board(room, title, lines, choices, fresh = false, &run)
         return unless on?
 
+        retire_board(room) if fresh
         html = "<b>#{PhoneLink::Words.safe(title)}</b>\n#{lines.map { |line| PhoneLink::Words.safe(line) }.join("\n")}"[0, 3800]
         kept = @boards[room.id] ||= {}
         return if kept[:html] == html && kept[:choices] == choices
@@ -240,7 +249,7 @@ module VGD
       # Câu hỏi của lượt nhắn ở máy tính: để đó, máy không có người thì mới hỏi qua điện thoại
       def later(room, id, question)
         @later.select! { |one, number, _| one.phone_asking?(number) }
-        @later << [room, id, question]
+        @later << [room, id, question, now]
       end
 
       # Người dùng đã về máy: phần còn lại của lượt nhắn ở máy tính thì xem ở đó
@@ -253,7 +262,7 @@ module VGD
         return unless on?
 
         whole = question[:detail].to_s
-        head = away ? "<i>Việc nhắn ở máy tính: #{PhoneLink::Words.safe(room.title)}</i>" : room_line(room)
+        head = room.job? ? "<i>#{PhoneLink::Words.safe(room.title)}</i>" : away ? "<i>Việc nhắn ở máy tính: #{PhoneLink::Words.safe(room.title)}</i>" : "<i>Đoạn chat: #{PhoneLink::Words.safe(room.title)}</i>"
         lines = ["<b>#{PhoneLink::Words.safe(question[:title])}</b>", head, PhoneLink::Words.safe(question[:place])]
         files = question[:files].to_a.map { |f| "• <code>#{PhoneLink::Words.safe(f)}</code>" }.join("\n")
         long = whole.size + files.size > DETAIL
@@ -278,6 +287,15 @@ module VGD
 
       private
 
+      def retire_board(room)
+        kept = @boards.delete(room.id)
+        return unless kept
+
+        @asks.delete(kept[:mark])
+        kept[:gone] = true
+        strip(kept[:message])
+      end
+
       def send_board(kept)
         # Một bảng một mã suốt đời, để bấm đúng lúc bảng đang đổi thì vẫn biết là nút của bảng nào
         kept[:mark] ||= SecureRandom.hex(8)
@@ -292,6 +310,8 @@ module VGD
         post_html(kept[:html], more) do |sent|
           kept[:sending] = false
           kept[:message] = sent.to_h['message_id']
+          next strip(kept[:message]) if kept[:gone]
+
           send_board(kept) if kept.delete(:late) && kept[:message]
         end
       end
@@ -307,12 +327,17 @@ module VGD
       end
 
       def ask_away
-        return if @later.empty?
+        boards = @rooms.boards_waiting
+        return if @later.empty? && boards.empty?
 
         @later.select! { |room, id, _| room.phone_asking?(id) }
-        return unless @later.any? && away?
-
-        @later.shift(@later.size).each do |room, id, question|
+        gone = away?
+        boards.select { |room| gone || room.board_waited > PATIENCE }.each do |room|
+          talk_with(room)
+          room.board_to_phone
+        end
+        due, @later = @later.partition { |*, asked| gone || now - asked > PATIENCE }
+        due.each do |room, id, question|
           room.phone_takes
           ask(room, id, question, true)
         end
@@ -320,8 +345,12 @@ module VGD
 
       # Trả lời câu hỏi của đoạn nào thì từ đó nói chuyện với đoạn đó, trừ khi điện thoại đang có việc dở ở đoạn khác
       def pressed(room, id, choice)
-        @room_id = room.main_room.id if [:phone_hears?, :phone_waiting?].none? { |doing| @rooms.find(@room_id)&.public_send(doing) }
+        talk_with(room)
         room.phone_answer(id, choice != '0', choice == '2')
+      end
+
+      def talk_with(room)
+        @room_id = room.main_room.id if [:phone_hears?, :phone_waiting?].none? { |doing| @rooms.find(@room_id)&.public_send(doing) }
       end
 
       def file
@@ -529,7 +558,9 @@ module VGD
         case command
         when 'dung' then stop
         when 'moi' then fresh
-        when 'trangthai' then say(room.phone_status)
+        when 'trangthai'
+          say(room.phone_status)
+          room.board_again
         when 'dieuphoi' then say(room.phone_boss)
         else say(HELP)
         end
@@ -537,11 +568,11 @@ module VGD
 
       def stop
         @heap = nil
-        busy, told = room.busy?, room.phone_hears?
-        room.halt('Đã dừng từ điện thoại.') if busy || room.moving?
+        busy, told, board = room.busy?, room.phone_hears?, room.board_moving?
+        room.halt('Đã dừng từ điện thoại.') if busy || room.moving? || board
         held(room) if room.waiting?
         # Lượt điện thoại đang theo dõi thì tự nó báo đã dừng
-        say(busy ? 'Đã dừng việc nhắn ở máy tính.' : 'Không có việc nào đang làm.') unless busy && told
+        say(board ? 'Đã dừng cả bảng việc.' : busy ? 'Đã dừng việc nhắn ở máy tính.' : 'Không có việc nào đang làm.') unless busy && told
       end
 
       def offer_held(room)
@@ -586,7 +617,7 @@ module VGD
         mark = SecureRandom.hex(8)
         @asks[mark] = { html: html, choices: choices, room: room, id: id, run: run, at: now }
         keys = choices.map { |key, label| [{ 'text' => PhoneLink::Words.short(label, 120), 'callback_data' => "#{mark}:#{key}", 'style' => ('danger' if key == '0') }.compact] }
-        post_html(html, 'reply_markup' => { 'inline_keyboard' => keys }) do |sent|
+        post_html(html, { 'reply_markup' => { 'inline_keyboard' => keys } }, PhoneLink::Words.bare(html)) do |sent|
           one = @asks[mark]
           # Đã bấm ở máy tính trước khi tin này đi
           one ? one[:message] = sent.to_h['message_id'] : (sent && strip(sent['message_id']))

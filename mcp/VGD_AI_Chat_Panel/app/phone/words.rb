@@ -14,6 +14,11 @@ module VGD
             text.to_s.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
           end
 
+          # Bỏ thẻ, để gửi lại chữ trơn khi Telegram không chịu thẻ
+          def bare(html)
+            html.gsub(/<[^>]+>/, '').gsub('&lt;', '<').gsub('&gt;', '>').gsub('&amp;', '&')
+          end
+
           # Mỗi phần tử là một tin, thẻ mở ở tin nào thì đóng ở tin đó
           def pages(text)
             blocks(text.to_s).flat_map { |kind, words| cut(words).map { |part| [kind, part] } }.each_with_object([]) do |(kind, words), pages|

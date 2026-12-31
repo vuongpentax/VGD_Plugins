@@ -69,6 +69,11 @@ module VGD
         @list.find { |room| room.job_of?(boss, number) }
       end
 
+      # Các đoạn điều phối có bảng đang chờ người dùng mà điện thoại chưa thấy
+      def boards_waiting
+        @list.select(&:board_waits?)
+      end
+
       # Khối chọn đoạn nào bỏ; không có khối thì bỏ hết của đoạn điều phối đó
       def drop_jobs(boss)
         gone = @list.select { |room| room.job_of?(boss) && (!block_given? || yield(room)) }
