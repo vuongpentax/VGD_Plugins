@@ -2,7 +2,7 @@
 
 Bong bóng chat cho SketchUp, dùng chung với 3ds Max và AutoCAD: gõ yêu cầu, model dựng và sửa hình ngay trong file đang mở. Mỗi người dùng tài khoản của chính mình.
 
-Bản đang thử: 0.6.0-beta.11, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.11_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
+Bản đang thử: 0.6.0-beta.12, thay đổi ở [RELEASE_NOTES_v0.6.0.md](RELEASE_NOTES_v0.6.0.md) (các bản 0.5.1 ở [RELEASE_NOTES_v0.5.1.md](RELEASE_NOTES_v0.5.1.md)). File cài: `VGD_AI_Chat_v0.6.0-beta.12_261231.zip`, bấm `CAI_DAT.BAT` trong đó. Windows, SketchUp 2022 trở lên.
 
 Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin, nên phải gỡ bản cũ trong Extension Manager; chưa gỡ thì bản này chỉ hiện nút và nhắc gỡ, để hai khung chat không cùng sửa một model. Máy đã có `%LOCALAPPDATA%\VGD_Claude_Chat` thì dùng tiếp thư mục đó, nên đoạn chat, quy tắc, kỹ năng, đường nối với Claude Code và app Claude còn nguyên; máy mới dùng `%LOCALAPPDATA%\VGD_AI_Chat`. Comment và scene trong file `.skp` cũ vẫn đọc được.
 
@@ -24,7 +24,8 @@ Tới beta.23 plugin tên VGD Claude Chat. SketchUp coi hai tên là hai plugin,
 - Thông báo của Windows ở góc màn hình khi bot làm xong, gặp lỗi hoặc cần cho phép mà người dùng đang ở phần mềm khác. Bấm vào là mở đúng đoạn chat.
 - Mở cùng Windows: bong bóng tự mở lúc đăng nhập, thu gọn sẵn. Tắt sẵn.
 - Đoạn chat dài thì tự rút gọn: bot lập phiếu tóm tắt rồi làm tiếp từ phiếu, tin sau nhẹ hơn. Phần chat cũ còn nguyên trên màn hình, phiếu xem và sửa được, nối lại đoạn đầy đủ được, tắt được. Bot trả lời 1 đến 3 câu, hỏi mỗi lần một câu.
-- Nhập tin nhắn và comment bằng giọng nói của Windows 11 (Win + H), dùng được cho cả ba hãng.
+- Nói thay vì gõ ở ô nhắn và ô comment: bong bóng tự nghe tiếng Việt ngay trên máy, không gửi tiếng nói đi đâu (xem `mcp/VGD_AI_Chat_Panel/README.md`, mục Giọng nói). Bản cài thiếu phần nghe thì dùng giọng nói của Windows 11 (Win + H).
+- Bot đọc câu trả lời thành tiếng, tắt sẵn, có nút loa cạnh micro. Xoá tất cả đoạn chat cũ bằng một nút.
 - Công cụ dựng nhiều khối hộp một lần, đo món nằm trong nhóm, tìm khối chồng nhau. Hướng dẫn dựng hình, vật liệu, scene, LayOut chỉ nạp khi làm đúng việc.
 - Sửa món có sẵn bằng công cụ: khoan lỗ và dãy lỗ, vát, bo cạnh, cộng trừ khối, dời, xoay, đổi tên, tag, vật liệu. Cả lần gọi là một bước Undo; món không còn kín thì huỷ.
 - Đọc và sửa file LayOut không cần mở LayOut: kiểu kích thước, nhãn, khung hình, cập nhật theo model đang mở, xuất PDF chọn trang. Luôn ghi ra bản mới.
@@ -172,6 +173,8 @@ Chụp theo scene hoặc món thì nhớ camera, scene, tag, mặt cắt, style,
 
 ### Giọng nói
 
+Từ beta.12 bong bóng tự nghe, tự đọc trên máy: `ui/voice.js`, `ui/read.js`, phần Ruby ở `mcp/VGD_AI_Chat_Panel/app`. Mục 1 dưới đây là đường lui khi bản cài thiếu phần nghe; mục 2, 3 đúng cho cả hai.
+
 1. `voice.rb` chỉ gửi tổ hợp Win + H cho Windows sau khi giao diện đưa con trỏ vào ô. Windows nghe và gõ chữ vào ô. Plugin không thu âm, không nhận âm thanh. Windows gửi âm thanh tới Microsoft, nên lần đầu phải bấm đồng ý.
 2. Không tự gửi tin. Phím Enter do bảng micro gõ hộ cũng không gửi.
 3. Tin có chữ nói không được tính là lời cho phép xoá, đổi tên, lưu đè: khung chat luôn hỏi lại. Giao diện nhận ra chữ nói qua nút micro, và qua việc chữ vào ô mà không có phím nào được bấm (khi người dùng tự bấm Win + H). Không chắc thì coi là chữ nói. Bộ gõ tiếng Việt chỉ thay chữ trong từ đang gõ nên không bị nhận nhầm.
@@ -230,7 +233,7 @@ Extensions > VGD > VGD AI Chat > Tải lại code. Thay đổi về menu, toolba
 
 ## Trạng thái kiểm thử
 
-Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.11:
+Đã kiểm tự động (ngoài SketchUp), bản 0.6.0-beta.12:
 - `dev/test_engines.rb`, `dev/test_tools.rb`, `dev/test_gate.rb`, `dev/test_toan_quyen.rb`, `dev/test_editor.rb`, `dev/test_layout.rb`, `dev/test_shots.rb`, `dev/test_pins.rb`, `dev/test_chat.rb`, `dev/test_notes.rb`, `dev/test_places.rb`, `dev/test_outside.rb`, `dev/test_links.rb`, `dev/test_dock.rb`, `dev/test_ten_cu.rb`, `dev/test_reload.rb`: Ruby 2.7 và 3.3 trên Windows.
 - `dev/test_ui.cjs`, `dev/test_files_ui.cjs`, `dev/test_xem_ui.cjs`, `dev/test_ghi_chu_ui.cjs`, `dev/test_dien_thoai_ui.cjs`, `dev/test_hang_cho_ui.cjs`, `dev/test_dieu_phoi_ui.cjs`, `dev/test_rut_gon_ui.cjs`, `dev/test_cap_nhat_ui.cjs` và test khóa theme chung: Chromium của Playwright. `test_files_ui.cjs` chạy thêm trên Chromium 88, đúng đời trình duyệt trong SketchUp 2022.
 - Tệp mẫu trong `dev/mau_tep/`: Excel, Word, PowerPoint (tạo bằng LibreOffice và thư viện Python), PDF có font nhúng, DXF bản 2000 và 2010.

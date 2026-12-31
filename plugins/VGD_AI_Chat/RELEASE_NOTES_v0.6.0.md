@@ -2,6 +2,15 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Nghe, nói tiếng Việt ngay trên máy (beta.12):
+
+- Nút micro: máy tự nghe tiếng Việt, không cần mạng, tiếng nói không gửi đi đâu. Chữ hiện vào ô, số được in đậm để soi lại rồi mới gửi. Lần đầu tải gói 39 MB.
+- Tin thoại Telegram: bot nghe được. Có số, có lời xoá hay lưu đè, hoặc nghe chưa chắc thì bot chép lại lời nghe được, bấm Đúng rồi mới làm, kể cả ở Toàn quyền.
+- Nút loa: bot đọc câu trả lời thành tiếng trong khung chat, tắt sẵn. Sáu giọng Bắc, Trung, Nam, đọc ngay trên máy. Lần đầu tải 97 MB. Bấm loa hoặc micro là bot im.
+- Nút Xoá tất cả đoạn chat cũ ở cuối ngăn trái: hỏi một lần, có số đoạn. Giữ đoạn đang mở, đoạn đang làm dở; không đụng file thiết kế, bản cũ.
+- Lời nói không bao giờ được tính là cho phép xoá, đổi tên, lưu đè.
+- Gói cài nặng hơn vì có thêm phần nghe và phần đọc.
+
 Gửi file, hạn mức, mở app từ Telegram (beta.11):
 
 - Việc xong có file thì Telegram có nút, bấm là nhận về điện thoại. Lấy file khác: /gui, hoặc /gui rồi tên file. File gốc (skp, max, dwg...) thì có nút nhờ bot xuất ảnh hay PDF trước.

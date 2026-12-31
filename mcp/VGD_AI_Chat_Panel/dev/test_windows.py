@@ -134,7 +134,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         run('điều khiển từ điện thoại, nhật ký', here / 'test_dien_thoai_lenh.py', installed)
         run('gửi file, hạn mức, mở phần mềm từ điện thoại', here / 'test_dien_thoai_file.py', installed)
         sys.exit(1 if bad else 0)
-    check('bộ cài dưới 6 MB', pack.stat().st_size < 6_000_000, pack.stat().st_size)
+    # Bản đang dùng chỉ nhận gói cập nhật dưới 24 MB (app/cap_nhat/ban.rb)
+    check('bộ cài dưới 20 MB', pack.stat().st_size < 20_000_000, pack.stat().st_size)
     check('gói chỉ có một tệp cài và hướng dẫn', sorted(path.name for path in odd.iterdir()) == ['CAI_DAT.BAT', 'HUONG_DAN.txt', 'tep_cai'], list(odd.iterdir()))
     # Ruby trong gói đã bỏ bớt: mọi phần mã gọi tới phải mở được, chữ của Windows các nước vẫn đổi được (Ruby không có sẵn bảng CP1258)
     libs = sorted({name for path in [*(installed / 'app').rglob('*.rb'), *(installed / 'chat').rglob('*.rb')] for name in re.findall(r"^\s*require '([^']+)'", path.read_text(encoding='utf-8'), re.M)} - {'ripper'})
@@ -220,6 +221,10 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
     run('Toàn quyền', here / 'test_toan_quyen.py', installed)
     run('bot điều phối từ điện thoại', here / 'test_dien_thoai_dieu_phoi.py', installed, seconds=400)
     run('rút gọn đoạn chat dài', here / 'test_rut_gon.py', installed)
+    run('nói thay vì gõ, đọc trả lời, xoá đoạn cũ', here / 'test_giong_noi.py', installed)
+    # Chương trình nghe, đọc thật với gói tiếng Việt tải thật
+    os.environ['VGD_NGHE_THAT'] = str(installed)
+    check('nghe và đọc thật', subprocess.run(['ruby', here / 'test_nghe.rb'], timeout=300).returncode == 0)
     install_craft(place)
     os.environ['VGD_TEST_CRAFT'] = 'co'
     window = acad()

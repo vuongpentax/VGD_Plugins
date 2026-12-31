@@ -186,7 +186,7 @@
   /* Khung thấp: lời báo dài thì gọn còn hai dòng, để hàng cấp quyền và model khỏi bị đẩy ra ngoài */
   @media (max-height:640px) { #offer span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } }
   .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
-  #voice { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; }
+  #voice, #read-bar { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p, #read-bar p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; } #read-bar select { max-width:100%; }
   #voice-bar { height:6px; margin:0 0 8px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } #voice-bar i { display:block; width:0; height:100%; background:var(--vgd-accent); transition:width 150ms; } .mic.on { color:var(--vgd-danger); border-color:var(--vgd-danger); } #read[aria-pressed=true] .mute, #read[aria-pressed=false] .loud { display:none; } #read[aria-pressed=false] { color:var(--vgd-muted); } #read.on { color:var(--vgd-accent-strong); }
 
   #menu { position:fixed; z-index:5; width:290px; max-width:calc(100vw - 16px); overflow-y:auto; padding:6px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
@@ -480,6 +480,7 @@
     <input type="file" id="pick-file" multiple hidden><input type="file" id="pick-md" accept=".md,.markdown,.txt" multiple hidden>
   </div>
   <div id="voice" role="status" hidden><p></p><div id="voice-bar" hidden><i></i></div><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
+  <div id="read-bar" role="status" hidden><p></p><div class="row"><button class="main" id="read-go"></button><button id="read-close"></button></div></div>
   <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button>
   <button class="pick" id="model" aria-haspopup="menu"><span></span></button>
   <details id="limits"><summary title="Bấm để xem chi tiết"><svg id="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="all" cx="10" cy="10" r="8"/><circle class="used" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="0 100"/></svg><span></span></summary><div id="usage" hidden></div><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
@@ -1675,7 +1676,7 @@ document.querySelectorAll('.mic').forEach(b => {
 });
 // Giữ con trỏ trong ô khi bấm nút, vì Windows gõ chữ vào ô đang có con trỏ
 document.querySelectorAll('.mic, #voice button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
-$('read').onclick = pressRead;
+$('read').onclick = pressRead; $('read-go').onclick = readGo; $('read-close').onclick = () => { $('read-bar').hidden = true; };
 $('voice-go').onclick = () => (recording() ? endTake() : talk(voiceBox, true));
 $('voice-close').onclick = () => { voiceWaits = false; dropTake(); $('voice').hidden = true; };
 $('text').addEventListener('keydown', watchKey);
@@ -1693,7 +1694,7 @@ $('text').addEventListener('paste', e => {
 $('pick-file').onchange = () => { addFiles([...$('pick-file').files]); $('pick-file').value = ''; };
 $('send').onclick = send;
 $('boss').onclick = () => sketchup.boss($('boss').getAttribute('aria-pressed') !== 'true');
-$('stop').onclick = $('elsewhere-stop').onclick = () => sketchup.stop();
+$('stop').onclick = $('elsewhere-stop').onclick = () => { stopReading(); sketchup.stop(); };
 $('new').onclick = () => leaveDraft(() => sketchup.new_chat());
 $('drawer-new').onclick = () => { openDrawer(false); leaveDraft(() => sketchup.new_chat()); };
 $('drawer-open').onclick = e => { e.stopPropagation(); openDrawer(!drawerShown()); };
