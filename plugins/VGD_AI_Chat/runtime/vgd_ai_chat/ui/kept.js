@@ -18,7 +18,12 @@ function showKept(e) {
 }
 
 function openKept(open) {
-  openTeach('kept', 'kept-open', open, () => sketchup.kept());
+  $('kept').hidden = !open;
+  $('kept-open').setAttribute('aria-expanded', open);
+  if (!open) return;
+  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openPhone(false);
+  $('log').scrollTop = 0;
+  sketchup.kept();
 }
 
 function startKept() {
