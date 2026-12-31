@@ -2,6 +2,14 @@
 
 Một công trình nhiều phần mềm thì có bot điều phối chia việc. Nhắn thêm được khi bot đang làm, không phải dừng việc đang chạy. Đoạn chat dài thì tự rút gọn cho đỡ token.
 
+Nhật ký màn hình (beta.9):
+
+- Bật ở ngăn trái, mục Nhật ký màn hình, hoặc /nhatky trên Telegram. Tắt sẵn.
+- Bot sửa gì trong SketchUp, 3ds Max, AutoCAD, Office, phần mềm thiết kế thì chụp lại cửa sổ đó, ghi một dòng: giờ, phần mềm, việc, file. Xong việc thì ghép thành một video tua nhanh, mỗi bước 1,5 giây. Bảng điều phối nhiều phần mềm thì chung một cuốn.
+- Chụp và ghép trên máy, bằng bộ làm video có sẵn của Windows. Không gửi ảnh cho bot, không tốn token. Bấm /nhatky thì video mới đi qua Telegram.
+- Chụp không được thì ghi lý do vào dòng đó, bot vẫn làm tiếp.
+- Chiếm tối đa 1 GB, đầy thì bỏ cuốn cũ nhất.
+
 Điều khiển hết từ Telegram (beta.8):
 
 - Lệnh nằm trong nút Menu của Telegram, bấm là chính: /trangthai có nút dẫn tới mọi thứ, /quyen, /model, /app, /mo, /chup, /doan, /bancu, /dieuphoi, /dung, /moi.

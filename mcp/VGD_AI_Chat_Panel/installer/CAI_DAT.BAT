@@ -7,7 +7,7 @@ rem CAI_DAT.BAT /im: khong dung lai cho bam phim (dung khi test).
 rem VGD_PHAN: nut Cap nhat trong khung chat (app\cap_nhat\cai.rb) dat, chi cai cac phan ghi trong do: bb su max cad. Khung chat da xem phan mem nao dang mo.
 
 cd /d "%~dp0tep_cai" 2>nul || goto chua_giai_nen
-for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs cua_so\VGD_AI_Chat.ico sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
+for %%F in (khung\app\khung.rb khung\chat\main.rb khung\ruby\bin\rubyw.exe cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs cua_so\GhepPhim.cs cua_so\VGD_AI_Chat.ico sketchup\vgd_ai_chat.rb 3dsmax\PackageContents.xml autocad\CAI_DAT.BAT) do if not exist "%%F" goto chua_giai_nen
 if not defined LOCALAPPDATA goto khong_ghi
 if not defined APPDATA goto khong_ghi
 
@@ -142,7 +142,7 @@ for %%T in (ruby app chat giay_phep) do (
 )
 robocopy "khung" "%DICH%" *.dll %CHEP% >nul
 if errorlevel 8 goto bb_dang_mo
-"%CSC%" /nologo /langversion:5 /codepage:65001 /optimize+ /target:winexe /platform:x64 /win32icon:cua_so\VGD_AI_Chat.ico /out:"%DICH%\moi.exe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll /r:"%DICH%\Microsoft.Web.WebView2.Core.dll" /r:"%DICH%\Microsoft.Web.WebView2.WinForms.dll" cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs
+"%CSC%" /nologo /langversion:5 /codepage:65001 /optimize+ /target:winexe /platform:x64 /win32icon:cua_so\VGD_AI_Chat.ico /out:"%DICH%\moi.exe" /r:System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Web.Extensions.dll /r:"%DICH%\Microsoft.Web.WebView2.Core.dll" /r:"%DICH%\Microsoft.Web.WebView2.WinForms.dll" cua_so\Khung.cs cua_so\PhanMem.cs cua_so\ChupVung.cs cua_so\ThongBao.cs cua_so\ManHinh.cs cua_so\GhepPhim.cs
 if errorlevel 1 set "LOI=khong tao duoc cua so" & exit /b 0
 if exist "%DICH%\VGD_AI_Chat.exe" ren "%DICH%\VGD_AI_Chat.exe" "cu_%RANDOM%%RANDOM%.exe"
 if exist "%DICH%\VGD_AI_Chat.exe" goto bb_dang_mo

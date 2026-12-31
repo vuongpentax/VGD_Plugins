@@ -79,9 +79,9 @@
   .steps summary::after, .question summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after, .question [open] summary::after { transform:rotate(90deg); }
   .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
   .by { display:flex; gap:4px; align-items:center; margin:-12px 0 18px -6px; font-size:11.5px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
-  .question, #setup, #rules, #know, #skills, #outside, #craft, #phone, #kept, #update, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question, #setup, #rules, #know, #skills, #outside, #craft, #phone, #kept, #diary, #update, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
   .question { border-color:var(--vgd-accent); } .question strong { display:block; font-size:14px; } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  #setup p, #rules p, #know p, #skills p, #outside p, #craft p, #phone p, #kept p, #update p { margin:6px 0 10px; } #phone .bad, #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
+  #setup p, #rules p, #know p, #skills p, #outside p, #craft p, #phone p, #kept p, #diary p, #update p { margin:6px 0 10px; } #phone .bad, #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
   #rules textarea, #know textarea { min-height:52px; margin-bottom:8px; } #rule-size, #know-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size, #know #know-size { margin-bottom:0; }
   .line { width:100%; margin-bottom:8px; padding:7px 8px; font:inherit; color:inherit; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
   [data-teach] > .row { flex-wrap:wrap; } [data-teach].drop { border-color:var(--vgd-accent); border-style:dashed; } [data-teach] details { margin:10px 0 0; font-size:12px; color:var(--vgd-muted); } [data-teach] summary { cursor:pointer; } [data-teach] pre { margin:6px 0 0; white-space:pre-wrap; color:var(--vgd-text); }
@@ -93,7 +93,7 @@
   .know-switch { display:flex; gap:8px; align-items:center; margin:10px 0; cursor:pointer; }
   .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
   #phone ol { margin:6px 0 10px; padding-left:20px; } #phone li { margin-bottom:8px; } #phone .row { flex-wrap:wrap; } #phone-code-box { display:flex; gap:14px; align-items:center; margin:8px 0; } #phone-qr svg { display:block; width:148px; height:148px; border-radius:8px; } #phone-code { display:block; margin:2px 0; font:600 20px/1.4 Consolas, monospace; letter-spacing:1px; } #phone-now { overflow-wrap:anywhere; } #phone .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
-  #kept .bad { color:var(--vgd-danger); } #kept small { color:var(--vgd-muted); } #kept small.bad { color:var(--vgd-danger); } #kept .where { display:block; } body.full #bubble { box-shadow:inset 0 0 0 3px var(--vgd-danger); }
+  #kept .bad, #diary .bad { color:var(--vgd-danger); } #kept small, #diary small { color:var(--vgd-muted); } #kept small.bad, #diary small.bad { color:var(--vgd-danger); } #kept .where, #diary .where { display:block; } #diary details { margin-top:5px; font-size:12px; color:var(--vgd-muted); } #diary summary { cursor:pointer; } #diary ol { margin:4px 0 0; padding-left:26px; } body.full #bubble { box-shadow:inset 0 0 0 3px var(--vgd-danger); }
   #update .bad, #update-bar.bad span { color:var(--vgd-danger); } #update ul { margin:0 0 10px; padding-left:18px; overflow-wrap:anywhere; } #update li { margin-bottom:4px; } #update .row { flex-wrap:wrap; } #update-dot { width:8px; height:8px; margin-left:auto; border-radius:50%; background:var(--vgd-accent); }
   #phone-top { color:var(--vgd-success); } #phone-top.bad { color:var(--vgd-danger); }
   #outside label, #craft label, #phone label, #update label { display:flex; gap:8px; align-items:flex-start; margin:8px 0; cursor:pointer; } #outside label small, #craft label small { display:block; color:var(--vgd-muted); } #outside input[type=radio] { margin-top:3px; accent-color:var(--vgd-accent); }
@@ -262,6 +262,7 @@
   <button class="item" id="craft-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>App thiết kế, Office, Craft</button>
   <button class="item" id="phone-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg>Điện thoại (Telegram)</button>
   <button class="item" id="kept-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8"/></svg>Bản cũ</button>
+  <button class="item" id="diary-open" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 6v12M16 6v12M4 10h4M4 14h4M16 10h4M16 14h4"/></svg>Nhật ký màn hình</button>
   <button class="item" id="update-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg><span>Kiểm tra cập nhật</span><i id="update-dot" hidden></i></button>
   <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
   <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
@@ -426,6 +427,15 @@
     <div id="kept-list"></div>
     <div class="row"><button id="kept-folder">Mở thư mục</button><button id="kept-close">Đóng</button></div>
   </section>
+  <section id="diary" hidden>
+    <strong>Nhật ký màn hình</strong>
+    <p>Bot sửa gì trong phần mềm thì chụp lại cửa sổ đó, kèm giờ, việc, file. Xong việc thì ghép thành video tua nhanh. Ảnh chỉ nằm trên máy này, không gửi cho bot nên không tốn token.</p>
+    <label class="know-switch"><input type="checkbox" class="vgd-switch-input" id="diary-on"><span>Ghi nhật ký</span></label>
+    <p id="diary-about"></p>
+    <p id="diary-said" role="status" hidden></p>
+    <div id="diary-list"></div>
+    <div class="row"><button id="diary-folder">Mở thư mục</button><button id="diary-close">Đóng</button></div>
+  </section>
   <section id="update" hidden>
     <strong>Cập nhật VGD AI Chat</strong>
     <p id="update-now" role="status"></p>
@@ -490,6 +500,7 @@
 <script src="teach.js"></script>
 <script src="phone.js"></script>
 <script src="kept.js"></script>
+<script src="diary.js"></script>
 <script src="update.js"></script>
 <script src="queue.js"></script>
 <script src="jobs.js"></script>
@@ -911,7 +922,7 @@ function showApp(id) {
   document.body.dataset.app = id;
   $('note').hidden = id !== 'chung';
   if (id !== 'chung') $('programs').hidden = true;
-  $('craft-item').hidden = $('phone-item').hidden = id !== 'chung';
+  $('craft-item').hidden = $('phone-item').hidden = $('diary-open').hidden = id !== 'chung';
   $('welcome').querySelector('h1').textContent = APPS[id].title;
   $('ideas').textContent = '';
   APPS[id].ideas.forEach(text => {
@@ -1073,7 +1084,7 @@ function openCraft(open) {
   if ($('craft-open')) $('craft-open').setAttribute('aria-expanded', open);
   clearInterval(craftWatch);
   if (open) {
-    openRules(false); openKnow(false); openSkills(false); openPhone(false); openKept(false); openUpdate(false); $('log').scrollTop = 0; sketchup.craft();
+    openRules(false); openKnow(false); openSkills(false); openPhone(false); openKept(false); openDiary(false); openUpdate(false); $('log').scrollTop = 0; sketchup.craft();
     // Vừa cài app xong quay lại thì thấy ngay
     craftWatch = setInterval(() => sketchup.craft(), 3000);
   }
@@ -1212,7 +1223,7 @@ function openOutside(open) {
   $('outside').hidden = !open;
   $('outside-open').setAttribute('aria-expanded', open);
   if (open) {
-    openRules(false); openKnow(false); openSkills(false); openPhone(false); openKept(false); openUpdate(false); $('log').scrollTop = 0;
+    openRules(false); openKnow(false); openSkills(false); openPhone(false); openKept(false); openDiary(false); openUpdate(false); $('log').scrollTop = 0;
   }
   sketchup.outside(open);
 }
@@ -1458,7 +1469,7 @@ const handlers = {
   // File bot nhắc trước rồi mới làm ra thì tới lúc xong mới có
   running(e) { setRunning(e.value); if (!e.value) askSpots(); },
   clock: showClock, limits: showLimits,
-  craft: showCraft, phone: showPhone, kept: showKept, update: showUpdate, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  craft: showCraft, phone: showPhone, kept: showKept, diary: showDiary, update: showUpdate, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
   file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
   question: addQuestion, programs: showPrograms, rooms: showRooms, outside: showOutside, tray: showTray, places: showPlaces,
   // Bot được nhờ mở phần mềm: cửa sổ mở, y như bấm vào ô của phần mềm đó
@@ -1746,6 +1757,7 @@ $('limits-page').onclick = () => sketchup.open_limits();
 $('backup-open').onclick = () => sketchup.open_backups();
 $('full-off').onclick = () => sketchup.pick_mode('acceptEdits');
 startKept();
+startDiary();
 startUpdate();
 $('messages').addEventListener('click', e => { const l = e.target.closest('[data-link]'); if (l) sketchup.open_link(l.dataset.link); });
 $('pins-open').onclick = () => openPins($('pins').hidden);

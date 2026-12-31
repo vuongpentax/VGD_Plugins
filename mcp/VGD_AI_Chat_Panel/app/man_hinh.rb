@@ -61,10 +61,18 @@ module VGD
         # Khối nhận [dữ liệu JPEG, lý do không chụp được]
         def shoot(pid, longest, quality, show = false, &done)
           file = File.join(Store.run_dir, "chup_#{SecureRandom.hex(4)}.jpg")
-          ask('chup', 'pid' => pid, 'tep' => file, 'rong' => longest, 'net' => quality, 'mo_ra' => show) do |said|
-            data = File.binread(file) if said['loi'].nil? && File.file?(file)
+          save(pid, file, longest, quality, show) do |why|
+            data = File.binread(file) unless why
             FileUtils.rm_f(file)
-            done.call(data, data ? nil : said['loi'] || 'Không có ảnh')
+            done.call(data, why)
+          end
+        end
+
+        # who: số tiến trình, hoặc mã phần mềm (cửa sổ đầu tiên thấy). Khối nhận lý do không chụp được, nil là xong
+        def save(who, file, longest, quality, show = false, &done)
+          from = who.is_a?(Integer) ? { 'pid' => who } : { 'ten' => NAMES[who] }
+          ask('chup', from.merge('tep' => file, 'rong' => longest, 'net' => quality, 'mo_ra' => show)) do |said|
+            done.call(said['loi'] || ('không có ảnh' unless File.file?(file)))
           end
         end
 

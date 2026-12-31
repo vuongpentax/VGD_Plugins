@@ -56,7 +56,7 @@ function openUpdate(open, check) {
   $('update-item').setAttribute('aria-expanded', open);
   if (update) showUpdateBar();
   if (!open) return;
-  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openPhone(false); openKept(false);
+  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openPhone(false); openKept(false); openDiary(false);
   $('log').scrollTop = 0;
   if (check && !update.new) sketchup.update_check();
 }

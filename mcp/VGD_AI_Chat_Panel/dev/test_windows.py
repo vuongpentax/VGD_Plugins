@@ -125,6 +125,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
         icon = subprocess.run(['powershell', '-NoProfile', '-Command', "$f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'VGD AI Chat.lnk'; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($f); if (Test-Path -LiteralPath $f) { $l.TargetPath + '|' + $l.Arguments }"], stdout=subprocess.PIPE).stdout.decode('utf-8', 'replace').strip()
         check('có biểu tượng ngoài màn hình, trỏ đúng chương trình', icon.lower() == f'{installed / "VGD_AI_Chat.exe"}|desktop'.lower(), icon)
         check('mọi bản SketchUp từ 2022 có đúng bộ tệp', all(same(plugins[year]) for year in (2022, 2024, 2026)))
+    # Chỉ thử phần màn hình, cho nhanh (việc riêng trong vgd-ai-chat-panel-tests.yml)
+    if os.environ.get('VGD_CHI_MAN_HINH'):
+        run('chụp cửa sổ, bấm hộp thoại, ghép video', here / 'test_man_hinh_windows.py', installed, seconds=300)
+        run('điều khiển từ điện thoại, nhật ký', here / 'test_dien_thoai_lenh.py', installed)
+        sys.exit(1 if bad else 0)
     check('bộ cài dưới 6 MB', pack.stat().st_size < 6_000_000, pack.stat().st_size)
     check('gói chỉ có một tệp cài và hướng dẫn', sorted(path.name for path in odd.iterdir()) == ['CAI_DAT.BAT', 'HUONG_DAN.txt', 'tep_cai'], list(odd.iterdir()))
     # Ruby trong gói đã bỏ bớt: mọi phần mã gọi tới phải mở được, chữ của Windows các nước vẫn đổi được (Ruby không có sẵn bảng CP1258)
@@ -205,9 +210,7 @@ File.write({str(result)!r}, bad.empty? ? 'xong' : bad.join("\n"), encoding: 'UTF
     said = result.read_text(encoding='utf-8') if result.exists() else 'không chạy'
     check('điện thoại: gọi mạng, khoá mã bot bằng Windows', said == 'xong' and time.time() - start < 100, said)
     run('điện thoại nhắn vào khung chat', here / 'test_dien_thoai.py', installed, seconds=500)
-    run('điều khiển từ điện thoại, báo khi bot dừng', here / 'test_dien_thoai_lenh.py', installed)
     run('báo có bản mới, nút Cập nhật', here / 'test_cap_nhat.py', installed)
-    run('chụp cửa sổ, bấm hộp thoại', here / 'test_man_hinh_windows.py', installed, seconds=200)
     run('tin gửi lúc bot đang làm', here / 'test_hang_cho.py', installed)
     run('bot điều phối', here / 'test_dieu_phoi.py', installed)
     run('Toàn quyền', here / 'test_toan_quyen.py', installed)

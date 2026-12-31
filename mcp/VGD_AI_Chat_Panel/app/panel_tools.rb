@@ -18,6 +18,8 @@ module VGD
       attr_writer :paused, :on_result
       # on_closed: bot cần phần mềm này mà nó chưa mở (phone_watch.rb)
       attr_writer :on_closed
+      # on_step: vừa làm xong một việc trong phần mềm: mã phần mềm, số tiến trình của cửa sổ (nil là không biết), file, việc (nhat_ky.rb)
+      attr_writer :on_step
 
       def call(name, args, &done)
         return done.call(name == 'approve' ? text(JSON.generate('behavior' => 'deny', 'message' => @paused)) : text(@paused, true)) if @paused
@@ -62,6 +64,7 @@ module VGD
         reply_to = done
         done = lambda do |result|
           result['content'].to_a.each { |part| @on_picture&.call(part['mimeType'], part['data']) if part['type'] == 'image' }
+          step(link, tool || { 'name' => name }, args, result)
           reply_to.call(result)
         end
         return claimed(link.id, link.label, done) { |reply| in_craft(link, name, args, &reply) } if link.is_a?(Craft::App)
@@ -75,6 +78,14 @@ module VGD
           @on_work&.call(window)
           window.app == 'su' ? in_sketchup(link, window, tool, args, &reply) : with_ticket(link, window, tool, args, &reply)
         end
+      end
+
+      def step(link, tool, args, result)
+        return unless @on_step && Diary.step?(tool)
+
+        window = link.target if link.respond_to?(:target)
+        file = window ? window.name : File.basename(args['tep'].to_s.tr('\\', '/'))
+        @on_step.call(link.id, window&.pid, file, "#{Diary.work(tool['name'], args)}#{' (không làm được)' if result['isError']}")
       end
 
       def claimed(key, name, done, &work)

@@ -149,7 +149,7 @@ function openPhone(open) {
   $('phone-item').setAttribute('aria-expanded', open);
   $('phone-top').setAttribute('aria-expanded', open);
   if (!open) return;
-  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openKept(false); openUpdate(false);
+  openRules(false); openKnow(false); openSkills(false); openOutside(false); openCraft(false); openKept(false); openDiary(false); openUpdate(false);
   $('log').scrollTop = 0;
   sketchup.phone();
 }

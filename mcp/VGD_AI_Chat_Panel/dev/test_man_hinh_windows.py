@@ -12,6 +12,8 @@ import unittest
 
 from PIL import Image
 
+import khung_gia as kg
+
 PROGRAM = os.path.join(sys.argv.pop(1), 'VGD_AI_Chat.exe')
 # Cửa sổ một màu, có nút mở hộp thoại; chờ lệnh trong tệp
 WINDOW = r'''
@@ -66,7 +68,7 @@ class Screen(unittest.TestCase):
             json.dump(dict(order, viec=work), f, ensure_ascii=False)
         if os.path.exists(out):
             os.remove(out)
-        self.assertEqual(subprocess.run([PROGRAM, 'viec', into, out], timeout=30).returncode, 0) if isinstance(self, unittest.TestCase) else subprocess.run([PROGRAM, 'viec', into, out], timeout=30)
+        self.assertEqual(subprocess.run([PROGRAM, 'viec', into, out], timeout=300).returncode, 0) if isinstance(self, unittest.TestCase) else subprocess.run([PROGRAM, 'viec', into, out], timeout=300)
         with open(out, encoding='utf-8') as f:
             return json.load(f)
 
@@ -125,6 +127,46 @@ class Screen(unittest.TestCase):
         self.assertIn('loi', self.ask('mo', chuong_trinh='..\\la.exe'))
         self.assertIn('loi', self.ask('mo', chuong_trinh='khong_co_chuong_trinh_nay.exe'))
         self.assertIn('loi', self.ask('chup', pid=0, tep='x', rong=1, net=1))
+
+    def test_6_film(self):
+        """Ghép ảnh thành video bằng Media Foundation thật: đúng số giây, đúng cỡ, hình không lộn ngược, thiếu ảnh vẫn ghép được."""
+        frames = []
+        for number, (top, bottom) in enumerate([((200, 30, 30), (30, 30, 200)), ((30, 160, 30), (200, 200, 30))]):
+            file = os.path.join(self.place, 'khung %d.jpg' % number)
+            image = Image.new('RGB', (1600, 816), top)
+            image.paste(bottom, (0, 408, 1600, 816))
+            image.save(file, quality=90)
+            frames.append({'tep': file, 'tren': '02:10:0%d  ·  SketchUp  ·  tủ bếp.skp' % number, 'duoi': 'Dựng hình: Tủ dưới', 'dem': '%d/3' % (number + 1), 'thieu': ''})
+        frames.append({'tep': '', 'tren': '02:10:03  ·  3ds Max', 'duoi': 'Chạy lệnh', 'dem': '3/3', 'thieu': 'Không có ảnh bước này: Phần mềm đang bận hoặc treo'})
+        film = os.path.join(self.place, 'phim thử.mp4')
+        started = time.time()
+        said = self.ask('ghep', tep=film, giay=1.5, to_da=45 * 1024 ** 2, anh=frames)
+        print('ghép 3 bước hết %.1f giây: %s' % (time.time() - started, said), flush=True)
+        self.assertNotIn('loi', said, said)
+        self.assertEqual(said['giay'], 4.5)
+        self.assertEqual(said['co'], os.path.getsize(film))
+        import cv2
+        video = cv2.VideoCapture(film)
+        self.assertEqual((video.get(cv2.CAP_PROP_FRAME_WIDTH), video.get(cv2.CAP_PROP_FRAME_HEIGHT)), (1600, 900))
+        self.assertAlmostEqual(video.get(cv2.CAP_PROP_FRAME_COUNT), 18, delta=1)
+        pictures = []
+        while True:
+            ok, picture = video.read()
+            if not ok:
+                break
+            pictures.append(picture[:, :, ::-1])
+        self.near(pictures[2][100, 800], (200, 30, 30))
+        self.near(pictures[2][700, 800], (30, 30, 200))
+        self.near(pictures[8][100, 800], (30, 160, 30))
+        for number in (2, 8, 14):
+            path = os.path.join(self.place, 'xem%d.png' % number)
+            Image.fromarray(pictures[number]).save(path)
+            kg.picture('nhat_ky_%d' % number, path)
+        # Dài: 300 bước, ảnh thật cỡ thật, để biết ghép hết bao lâu và nặng chừng nào
+        started = time.time()
+        said = self.ask('ghep', tep=film + '.dai.mp4', giay=1.5, to_da=45 * 1024 ** 2, anh=frames * 100)
+        print('ghép 300 bước hết %.1f giây: %s' % (time.time() - started, said), flush=True)
+        self.assertLess(said['co'], 45 * 1024 ** 2)
 
 
 if __name__ == '__main__':

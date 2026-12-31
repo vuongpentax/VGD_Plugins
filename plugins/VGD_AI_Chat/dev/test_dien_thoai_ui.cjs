@@ -44,7 +44,31 @@ const check = (name, ok, detail) => {
   await receive({ type: 'setup', state: 'ready' });
   await receive({ type: 'state', tab: 't1', app: 'su', file: 'a.skp', folder: 'D:/', log: [], old: [], running: false });
   check('khung riêng trong SketchUp không có mục này', !(await page.evaluate(() => !document.getElementById('phone-item').hidden)));
+  check('khung riêng trong SketchUp không có nhật ký', await page.evaluate(() => document.getElementById('diary-open').hidden));
   await receive({ type: 'state', tab: 't1', app: 'chung', file: null, folder: 'D:/', log: [], old: [], running: false });
+  // Nhật ký màn hình: chỉ bong bóng chung có, mở mục khác thì mục này đóng
+  await page.click('#drawer-open');
+  await page.click('#diary-open');
+  await receive({ type: 'diary', on: false, total: '0 KB', most: '1 GB', said: null, list: [] });
+  check('mở mục Nhật ký thì hỏi danh sách, đang tắt', (await last('diary')) !== null && await page.isVisible('#diary') && !(await page.isChecked('#diary-on')));
+  await page.locator('#diary-on').click();
+  check('gạt bật nhật ký', JSON.stringify(await last('diary_on')) === JSON.stringify(['diary_on', true]));
+  await receive({ type: 'diary', on: true, total: '30 MB', most: '1 GB', said: null, list: [
+    { ma: 'a1', luc: '31/12/2026 02:10', ten: 'Tủ <b>bếp</b>', buoc: 2, app: ['SketchUp', '3ds Max'], co: '3 MB', phim: true, dang: false, loi: null, dong: ['02:10:05 · SketchUp · Dựng hình: Tủ dưới · tu_bep.skp', '02:10:09 · 3ds Max · Chạy lệnh: gán vật liệu · bep.max'] },
+    { ma: 'a2', luc: '31/12/2026 02:00', ten: 'Cuốn hai', buoc: 1, app: ['AutoCAD'], co: '1 MB', phim: false, dang: false, loi: 'Máy này thiếu bộ làm video của Windows (Media Foundation)', dong: ['x'] },
+    { ma: 'a3', luc: '31/12/2026 01:00', ten: 'Cuốn ba', buoc: 1, app: ['AutoCAD'], co: '1 MB', phim: false, dang: true, loi: null, dong: ['x'] }] });
+  const books = await page.evaluate(() => [...document.querySelectorAll('#diary-list .rule')].map(r => [r.querySelector('b').textContent, [...r.querySelectorAll('button')].map(b => b.textContent).join()]));
+  check('mỗi cuốn một dòng, nút đúng tình trạng', JSON.stringify(books) === JSON.stringify([['Tủ <b>bếp</b>', 'Xem video'], ['Cuốn hai', 'Xem ảnh'], ['Cuốn ba', '']]), books);
+  await page.click('#diary-list summary');
+  check('mở ra thấy từng bước', (await page.innerText('#diary-list details[open] li:first-child')).includes('Dựng hình: Tủ dưới'));
+  if (process.env.VGD_SHOTS) await page.screenshot({ path: path.join(process.env.VGD_SHOTS, 'nhat_ky.png') });
+  if (process.env.GITHUB_ACTIONS) console.log('ANH nhat_ky ' + (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64'));
+  const wide = await page.evaluate(() => [...document.querySelectorAll('#diary *')].filter(el => el.offsetParent && el.getBoundingClientRect().right > innerWidth + 0.5).map(el => el.id || el.tagName));
+  check('nhật ký không tràn khung', wide.length === 0, wide);
+  await page.click('#diary-list button');
+  check('bấm Xem video thì gửi đúng mã', JSON.stringify(await last('diary_show')) === JSON.stringify(['diary_show', 'a1']));
+  await page.click('#diary-close');
+  check('đóng được mục Nhật ký', !(await page.isVisible('#diary')));
   await phone();
   check('chưa nối thì trên đầu khung không có nút điện thoại', !(await page.isVisible('#phone-top')));
   await page.click('#drawer-open');

@@ -20,6 +20,8 @@ module VGD
         # Theo địa chỉ chuyển tiếp, trừ khi nó bỏ https
         SAFE_ONLY = 1
         CONNECT_MS = 15_000
+        # Gửi video lên thì chờ theo cỡ, mạng chậm tới chừng này byte mỗi mili giây vẫn kịp
+        UPLOAD = 50
         # Trả lời dài hơn chừng này thì bỏ
         MOST = 25_000_000
 
@@ -34,7 +36,7 @@ module VGD
         # wait: chờ trả lời tối đa chừng này giây. Trả [mã, nội dung]
         def request(verb, path, type, body, wait)
           session = keep(call('WinHttpOpen', [PTR, INT, PTR, PTR, INT], PTR, wide('VGD-AI-Chat'), AUTOMATIC_PROXY, nil, nil, 0))
-          call('WinHttpSetTimeouts', [PTR, INT, INT, INT, INT], INT, session, CONNECT_MS, CONNECT_MS, CONNECT_MS * 4, (wait * 1000).to_i)
+          call('WinHttpSetTimeouts', [PTR, INT, INT, INT, INT], INT, session, CONNECT_MS, CONNECT_MS, [CONNECT_MS * 4, body.to_s.bytesize / UPLOAD].max, (wait * 1000).to_i)
           server = keep(call('WinHttpConnect', [PTR, PTR, INT, INT], PTR, session, wide(@host), @port, 0))
           asked = keep(call('WinHttpOpenRequest', [PTR, PTR, PTR, PTR, PTR, PTR, INT], PTR, server, wide(verb), wide(path), nil, nil, nil, @secure ? SECURE : 0))
           good(call('WinHttpSetOption', [PTR, INT, PTR, INT], INT, asked, REDIRECT_POLICY, [@follow ? SAFE_ONLY : NEVER].pack('L'), 4))

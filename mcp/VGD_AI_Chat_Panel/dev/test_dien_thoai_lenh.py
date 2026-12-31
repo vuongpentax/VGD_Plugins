@@ -302,6 +302,60 @@ class Orders(td.Phone):
         finally:
             sketchup.close()
 
+    def test_16_diary(self):
+        """Nhật ký màn hình: bật từ điện thoại, bot sửa gì thì chụp và ghi một dòng, xong lượt có video, gửi về Telegram khi bấm. Bot không biết gì về nó."""
+        self.mode('acceptEdits')
+        since = self.say('/nhatky')
+        menu = self.got(since, 'Nhật ký màn hình')
+        self.assertIn('Đang tắt', menu['text'])
+        self.press(menu, 'Bật nhật ký')
+        self.shows(menu, 'Đang bật')
+        before = len(self.done('chup'))
+        since = self.say('dựng tủ mẫu\n' + BOX + '\nCHO 1\n' + tc.BOX.replace('"x"', '"T\\u1ee7 d\\u01b0\\u1edbi"'))
+        self.got(since, 'Đã nghe: dựng tủ mẫu')
+        self.khung.wait(lambda: self.done('ghep'))
+        film = self.done('ghep')[-1]
+        self.assertEqual([one['duoi'] for one in film['anh']], ['Dựng hình: x', 'Dựng hình: Tủ dưới'], 'xem thì không ghi, sửa thì mỗi lần một dòng')
+        self.assertRegex(film['anh'][0]['tren'], r'\A\d\d:\d\d:\d\d  ·  3ds Max  ·  ')
+        self.assertEqual(film['anh'][1]['dem'], '2/2')
+        self.assertEqual(len(self.done('chup')), before + 2)
+        self.assertFalse([one for one in self.heard() if 'nhật ký' in one.lower()])
+        since = self.say('/nhatky')
+        menu = self.got(since, 'Nhật ký màn hình')
+        self.press(menu, 'dựng tủ mẫu')
+        video = self.got(since, '2 bước, 3ds Max')
+        self.assertEqual(video['kind'], 'video/mp4')
+        place = os.path.join(tc.DATA, 'VGD_AI_Chat', 'nhat_ky')
+        self.assertEqual(sorted(os.listdir(os.path.join(place, os.listdir(place)[0]))), ['buoc.json', 'nhat_ky.mp4'], 'ghép xong thì bỏ ảnh rời')
+        self.khung.call('diary')
+        self.khung.wait(lambda: (self.khung.last('diary') or {}).get('list'))
+        self.assertIn('Dựng hình: Tủ dưới', self.khung.last('diary')['list'][0]['dong'][1])
+
+    def test_16b_diary_troubles(self):
+        """Chụp hỏng, máy thiếu bộ làm video: bot vẫn làm bình thường, từng dòng ghi lý do, ảnh còn để lật xem."""
+        self.khung.call('diary_on', True)
+        self.screen(khong_chup='Phần mềm đang bận hoặc treo', khong_ghep='Máy này thiếu bộ làm video của Windows (Media Foundation)')
+        done = len(self.done('ghep'))
+        since = self.say('dựng lúc không chụp được\n' + '\n'.join([BOX, tc.BOX]))
+        self.got(since, 'Đã nghe: dựng lúc không chụp được')
+        self.khung.wait(lambda: len(self.done('ghep')) > done)
+        # Cửa sổ không chụp được thì 3ds Max tự vẽ khung nhìn một lần, lần sát sau thì ghi lý do
+        film = self.done('ghep')[-1]
+        self.assertTrue(film['anh'][0]['tep'] or film['anh'][0]['thieu'])
+        self.quiet(1)
+        since = self.say('/nhatky')
+        menu = self.got(since, 'Nhật ký màn hình')
+        self.press(menu, 'dựng lúc không chụp được')
+        self.got(since, 'Máy này chưa làm được video')
+        self.khung.wait(lambda: [one for one in self.tele.sent(ME, since) if one.get('file')])
+        folder = max((os.path.join(root) for root, _, files in os.walk(os.path.join(tc.DATA, 'VGD_AI_Chat', 'nhat_ky')) if 'buoc.json' in files), key=os.path.getmtime)
+        self.assertIn('xem_anh.html', os.listdir(folder))
+        self.khung.call('diary_on', False)
+        since = self.say(BOX)
+        self.got(since, 'KET QUA max_build OK')
+        self.idle()
+        self.assertEqual(len(self.done('ghep')), done + 1, 'tắt rồi thì không ghi')
+
     def test_17_rooms(self):
         since = self.say('đoạn thứ nhất')
         self.got(since, 'Đã nghe: đoạn thứ nhất')

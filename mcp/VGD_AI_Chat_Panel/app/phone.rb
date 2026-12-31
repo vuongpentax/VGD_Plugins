@@ -34,7 +34,7 @@ module VGD
       # Hiện trong nút Menu của Telegram
       COMMANDS = [['trangthai', 'Máy đang làm gì, các nút điều khiển'], ['chup', 'Chụp cửa sổ phần mềm'], ['dung', 'Dừng việc đang làm'], ['quyen', 'Đổi cấp độ quyền, bật tắt Toàn quyền'],
                   ['model', 'Đổi model'], ['app', 'Bật, tắt app cho bot dùng'], ['mo', 'Mở phần mềm, mở file'], ['doan', 'Đổi qua đoạn chat khác'], ['moi', 'Mở đoạn chat mới'],
-                  ['dieuphoi', 'Bật, tắt bot điều phối'], ['bancu', 'Lấy lại file bị đè, xoá'], ['capnhat', 'Xem có bản mới, cập nhật'], ['trogiup', 'Hướng dẫn ngắn']].freeze
+                  ['dieuphoi', 'Bật, tắt bot điều phối'], ['nhatky', 'Nhật ký màn hình: bật tắt, xem video'], ['bancu', 'Lấy lại file bị đè, xoá'], ['capnhat', 'Xem có bản mới, cập nhật'], ['trogiup', 'Hướng dẫn ngắn']].freeze
       HELP = 'Nhắn việc cần làm như nhắn ở máy tính, kèm ảnh cũng được. Muốn nói thì bấm micro trên bàn phím điện thoại. Mọi lệnh nằm ở nút Menu cạnh ô nhắn; nhớ một lệnh thôi: /trangthai, trong đó có nút cho hết.'
 
       def initialize(rooms)
@@ -578,6 +578,7 @@ module VGD
         when 'chup' then shot
         when 'doan' then room_menu
         when 'bancu' then kept_menu
+        when 'nhatky' then diary_menu
         when 'dieuphoi' then say(room.phone_boss)
         else say(HELP)
         end

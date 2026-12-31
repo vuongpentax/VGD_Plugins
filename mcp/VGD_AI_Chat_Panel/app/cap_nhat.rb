@@ -407,7 +407,7 @@ module VGD
 
       # Còn việc gì mà tắt khung chat là mất hoặc đứt ngang: lượt đang chạy, tin chờ, bảng việc, hẹn làm tiếp, phiếu đang lập, tin đang nhận từ điện thoại
       def still_working?
-        @list.any? { |room| room.busy? || room.waiting? || room.board_moving? || room.again? || room.planning? || room.writing? } || @phone&.gathering? == true
+        @list.any? { |room| room.busy? || room.waiting? || room.board_moving? || room.again? || room.planning? || room.writing? } || @phone&.gathering? == true || Diary.running.any?
       end
     end
 

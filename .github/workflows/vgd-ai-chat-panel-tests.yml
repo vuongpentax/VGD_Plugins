@@ -45,6 +45,26 @@ jobs:
           path: anh
           if-no-files-found: ignore
 
+  man-hinh:
+    name: Chụp cửa sổ, nhật ký, điều khiển từ điện thoại
+    runs-on: windows-latest
+    env:
+      VGD_CHI_MAN_HINH: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '2.7'
+      # opencv chỉ để bài test đọc lại video vừa ghép
+      - run: python -m pip install pillow PySide6-Essentials opencv-python-headless
+      # Bản Windows máy chủ không có sẵn Media Foundation như Windows thường
+      - run: Install-WindowsFeature Server-Media-Foundation
+      - name: Đóng gói, cài, chạy
+        run: python mcp/VGD_AI_Chat_Panel/dev/test_windows.py
+
   cap-nhat:
     name: Cập nhật từ bản cũ lên bản mới
     runs-on: windows-latest
