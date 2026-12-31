@@ -176,7 +176,7 @@ module VGD
     class AppLinks < Links
       ASK_CAD = 2
       # Bot điều phối chỉ xem: công cụ có tên như vầy thì không đưa. gate.rb vẫn chặn mọi chỗ sửa, đây chỉ để đỡ phải đọc
-      EDITING = /(?:\A|_)(?:build|modify|undo_last|make_scenes|reply_pin|layout_edit)\z|_(?:write|edit|format|save|undo|table|chart|command|run|combine|split)\z/.freeze
+      EDITING = /(?:\A|_)(?:build|modify|undo_last|make_scenes|reply_pin|layout_edit|megasu(?:_doc)?)\z|_(?:write|edit|format|save|undo|table|chart|command|run|combine|split)\z/.freeze
 
       # Các phần hướng dẫn đã gửi trong cuộc trò chuyện đang làm
       attr_writer :kept

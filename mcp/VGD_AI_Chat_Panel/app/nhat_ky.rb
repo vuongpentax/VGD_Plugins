@@ -28,7 +28,7 @@ module VGD
       SHOWN = 60
       # Công cụ chỉ xem, không ghi
       LOOKS = /(?:\A|_)(?:info|read|view|look|find|text|commands|tools|help|measure|takeoff|checkup|screenshot|guide|windows|more|pins?|skill|experience|image|user_file)\z/.freeze
-      WORKS = { 'build' => 'Dựng hình', 'modify' => 'Sửa món', 'run_ruby' => 'Chạy lệnh', 'run_maxscript' => 'Chạy lệnh', 'run_lisp' => 'Chạy lệnh', 'make_scenes' => 'Tạo scene', 'undo_last' => 'Hoàn tác', 'undo' => 'Hoàn tác',
+      WORKS = { 'build' => 'Dựng hình', 'modify' => 'Sửa món', 'run_ruby' => 'Chạy lệnh', 'run_maxscript' => 'Chạy lệnh', 'run_lisp' => 'Chạy lệnh', 'make_scenes' => 'Tạo scene', 'undo_last' => 'Hoàn tác', 'undo' => 'Hoàn tác', 'megasu' => 'Megasu',
                 'layout_edit' => 'Sửa file LayOut', 'draw' => 'Vẽ', 'edit' => 'Sửa', 'write' => 'Ghi ô', 'format' => 'Định dạng', 'chart' => 'Vẽ biểu đồ', 'table' => 'Kẻ bảng', 'save' => 'Lưu, xuất file', 'open' => 'Mở file',
                 'publish' => 'Xuất bản vẽ', 'combine' => 'Ghép file', 'split' => 'Tách file' }.freeze
 
@@ -100,6 +100,7 @@ module VGD
         # Bot vừa làm gì, gọn trong một dòng: tên việc bot tự đặt, tên bước Undo, chú thích đầu của lệnh, hoặc tên công cụ
         def work(name, args)
           said = args['viec'] if args['viec'].is_a?(String)
+          said ||= args['cong_cu'] if name == 'megasu'
           code = args['code'].to_s
           said ||= code[/start_operation\(\s*(['"])(.+?)\1/, 2] || code[/\bundo\s+"([^"]+)"\s+on/i, 1] || code[/^\s*(?:#|--|;+)\s*(\S.{2,})$/, 1]
           parts = %w[viec cac_viec].map { |key| args[key] }.grep(Array).flatten.grep(Hash).map { |part| part['lam'] || part['viec'] }.compact.uniq.first(6)

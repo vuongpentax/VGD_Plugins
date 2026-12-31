@@ -31,7 +31,7 @@ module VGD
         @call = 0
         @pending = 0
         @facts = {}
-        @touched = false
+        @touched = @borrowing = false
         @done = nil
       end
 
@@ -46,6 +46,17 @@ module VGD
         @facts.shift while @facts.size > LIMIT
       end
 
+      # Từ đây tới lúc thôi, thao tác nào xong cũng là do plugin khác làm theo lời bot (megasu_tools.rb): không có dấu, nhưng nằm ngay trên một dấu của bot
+      def borrow(on)
+        @borrowing = on
+        (@facts[@call] ||= { before: nil })[:borrowed] ||= 0 if on
+      end
+
+      # Lần gọi trước đã ghi dấu mà plugin kia rốt cuộc không sửa gì, và từ đó chưa có gì khác
+      def unused?
+        !@touched && @pending.zero? && @facts.dig(@call, :borrowed) == 0 && @trail.last == @call
+      end
+
       # Thao tác của bot sắp đóng, value là dấu vừa ghi
       def marked(value)
         @pending += 1
@@ -56,7 +67,9 @@ module VGD
         @touched = false
         return if @trail.empty? && @pending.zero?
 
-        @trail << (@pending.positive? ? @call : :other)
+        borrowed = @borrowing && @pending.zero?
+        @facts[@call][:borrowed] += 1 if borrowed
+        @trail << (@pending.positive? || borrowed ? @call : :other)
         @trail.shift while @trail.size > LIMIT
         @pending -= 1 if @pending.positive?
       end
@@ -114,8 +127,8 @@ module VGD
 
       def after_step(entry)
         return unless running?
-        # Dấu không đổi: bước vừa lùi không phải của bot
-        return put_back(entry) if @read.call == @value
+        # Dấu không đổi: bước vừa lùi không phải của bot, trừ bước do plugin khác làm thay
+        return put_back(entry) if @read.call == @value && @facts.dig(entry, :borrowed).to_i.zero?
 
         @count += 1
         @left -= 1

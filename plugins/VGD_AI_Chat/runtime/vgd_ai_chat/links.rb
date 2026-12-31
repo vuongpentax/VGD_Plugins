@@ -149,6 +149,7 @@ module VGD
       # AutoCAD: một chương trình riêng nói chuyện qua stdin, stdout, mỗi dòng một tin. Mở khi cần, đóng theo khung chat
       class Cad < Link
         FOLDER = 'VGD_AutoCAD_MCP'
+        PROTOCOL = '2025-06-18'.freeze
         CUT = 'Phần nối AutoCAD vừa tắt giữa chừng nên chưa biết đã làm tới đâu. Gọi cad_info xem lại bản vẽ trước khi làm tiếp.'
 
         def id; 'cad'; end
@@ -221,7 +222,7 @@ module VGD
           @answers = {}
           @last = 0
           @session = session
-          say('id' => 0, 'method' => 'initialize', 'params' => { 'protocolVersion' => '2025-06-18', 'capabilities' => {}, 'clientInfo' => { 'name' => 'vgd-ai-chat', 'version' => VERSION } })
+          say('id' => 0, 'method' => 'initialize', 'params' => { 'protocolVersion' => self.class::PROTOCOL, 'capabilities' => {}, 'clientInfo' => { 'name' => 'vgd-ai-chat', 'version' => VERSION } })
           say('method' => 'notifications/initialized')
         end
 

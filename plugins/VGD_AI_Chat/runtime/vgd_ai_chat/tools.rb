@@ -33,10 +33,12 @@ module VGD
       attr_writer :own_undo, :owner
       # links: 3ds Max, AutoCAD (links.rb). Chỉ khung chat có; Claude bên ngoài nối thẳng tới bên đó
       attr_writer :links
+      # megasu: công cụ của Megasu (megasu_tools.rb), chỉ có trong SketchUp. keep_place: trả về khối đưa phần làm sau về đúng lần gọi đang chờ (desk.rb)
+      attr_writer :megasu, :keep_place
       attr_writer :on_plan, :before_change, :mark, :when_here, :on_rule, :on_offer, :skills, :draw_page, :on_note_done
 
       # Các công cụ đụng tới model
-      ON_MODEL = %w[run_ruby build modify measure takeoff checkup make_scenes undo_last model_info screenshot read_pins reply_pin].freeze
+      ON_MODEL = %w[run_ruby build modify measure takeoff checkup make_scenes undo_last model_info screenshot read_pins reply_pin megasu].freeze
 
       # ask: gọi khi cần hỏi, nhận (các loại việc, tên file, nội dung đầy đủ) và khối nhận true hoặc false
       def initialize(&ask)
@@ -46,7 +48,7 @@ module VGD
 
       def list
         hidden = [('read_skill' unless @skills), ('suggest_experience' unless Experience.offering?)]
-        tools.reject { |t| hidden.include?(t['name']) } + (@links ? @links.offered : [])
+        tools.reject { |t| hidden.include?(t['name']) } + (@megasu&.here? ? megasu_list : []) + (@links ? @links.offered : [])
       end
 
       def tools
@@ -236,6 +238,8 @@ module VGD
         when 'run_ruby' then run_ruby(args['code'].to_s, paths(args['xoa']), paths(args['ghi_de']), &done)
         when 'model_info' then done.call(paged(model_info(args)))
         when 'build' then build(args, &done)
+        when 'megasu' then megasu(args, &done)
+        when 'megasu_doc' then megasu_doc(args, &done)
         when 'modify' then modify(args, &done)
         when 'layout_info' then done.call(layout_info(args))
         when 'layout_edit' then layout_edit(args, &done)
@@ -651,6 +655,109 @@ module VGD
         @draw_page.call(entry['tep'], number, PAGE_WIDTH, area) do |bytes, reason|
           done.call(bytes ? picture(bytes, 'image/jpeg') : text("Chưa xem được trang này: #{reason}", true))
         end
+      end
+
+      # ---- Megasu
+
+      def megasu_list
+        about = "xem: #{MegasuTools::LOOKS.join(', ')}; chọn: #{MegasuTools::PICKS.join(', ')}; sửa: #{MegasuTools::EDITS.join(', ')}, #{MegasuTools::COMMAND} (hơn 200 lệnh, tìm mã bằng find_commands)"
+        [tool('megasu', 'Công cụ của Megasu trong SketchUp, mm và độ. Ưu tiên dùng khi dựng, sửa hình: tường, cửa, mái, cầu thang, vật hoàn thiện, đường cong, lưới, vật liệu. ' \
+                        "cong_cu: #{about}. tham_so: chữ JSON; chưa biết cách viết thì gọi megasu_doc trước. Dựng xong kiểm bằng view hoặc measure. Lùi thì dùng undo_last.",
+              { 'cong_cu' => { 'type' => 'string' }, 'tham_so' => { 'type' => 'string' } }, ['cong_cu']),
+         tool('megasu_doc', 'Cách dùng và tham số của công cụ Megasu, mỗi cuộc trò chuyện xem một lần là đủ. ten: các công cụ sắp dùng; bỏ trống là danh sách.',
+              { 'ten' => { 'type' => 'array', 'items' => { 'type' => 'string' } } }, [])]
+      end
+
+      def megasu_doc(args, &done)
+        return done.call(text('Máy này chưa có công cụ Megasu.', true)) unless @megasu&.here?
+
+        @megasu.ready { |problem| done.call(problem ? text(problem, true) : paged(@megasu.doc(Array(args['ten']).map(&:to_s)))) }
+      end
+
+      def megasu(args, &done)
+        return done.call(text('Máy này chưa có công cụ Megasu.', true)) unless @megasu&.here?
+
+        name = args['cong_cu'].to_s.strip
+        input = args['tham_so'].is_a?(Hash) ? args['tham_so'] : JSON.parse(args['tham_so'].to_s.strip.empty? ? '{}' : args['tham_so'])
+        raise JSON::ParserError unless input.is_a?(Hash)
+
+        place = @keep_place&.call || ->(&work) { work.call }
+        @megasu.ready do |problem|
+          place.call { guarded(done) { |reply| problem ? reply.call(text(problem, true)) : megasu_go(name, input, &reply) } }
+        end
+      rescue JSON::ParserError
+        done.call(text('Chưa làm gì. tham_so phải là một object JSON, ví dụ {"ten": "giá trị"}.', true))
+      end
+
+      # Xét quyền như lệnh vẽ và lệnh Megasu gọi bằng Ruby, rồi mới chuyển cho Megasu
+      def megasu_go(name, input, &done)
+        return done.call(text("Chưa làm gì. Megasu không có công cụ #{name} cho khung chat. Có: #{@megasu.names.join(', ')}. Lùi thì dùng undo_last.", true)) unless @megasu.find(name)
+
+        gate = @gate ||= Gate.new(mode: Gate::DEFAULT, folder: '')
+        verdict = gate.megasu(@megasu.kind(name), name == MegasuTools::COMMAND ? @megasu.commands(input) : [], leaves(input))
+        return done.call(text(verdict.message, true)) if verdict.answer == :refuse
+
+        go = ->(reply) { megasu_run(name, input, &reply) }
+        return go.call(done) if verdict.answer == :run
+
+        @ask.call(verdict.kinds, verdict.files.map { |f| described(f) }, "Megasu, #{name}\n#{JSON.pretty_generate(input)}"[0, 4000]) do |allowed|
+          allowed ? here(done) { |reply| go.call(reply) } : done.call(text(REFUSED, true))
+        end
+      end
+
+      def leaves(value)
+        case value
+        when Hash then value.values.flat_map { |one| leaves(one) }
+        when Array then value.flat_map { |one| leaves(one) }
+        else [value.to_s]
+        end
+      end
+
+      def megasu_run(name, input, &done)
+        return @megasu.use(name, input) { |result| done.call(megasu_answer(name, result)) } if %i[look pick].include?(@megasu.kind(name))
+
+        model = Sketchup.active_model
+        # Bắt đầu lượt mới hay model mới thì dấu cũ không còn dùng được, nên gọi trước khi hỏi unused?
+        @before_change&.call
+        unless @own_undo&.unused?
+          @own_undo&.begin_call(@owner)
+          # Thao tác của Megasu không mang dấu của khung chat, nên ghi sẵn một dấu ngay dưới nó để còn lùi được
+          if @mark
+            model.start_operation('AI Chat: Megasu', true)
+            @mark.call
+            model.commit_operation
+          end
+        end
+        before = tally(model)
+        @own_undo&.borrow
+        @megasu.use(name, input) do |result|
+          steps = @own_undo&.give_back
+          after = model.valid? ? tally(model) : {}
+          done.call(megasu_answer(name, result, counted(before, after, steps)))
+        end
+      end
+
+      # Megasu tự báo model_changed cả khi không đổi gì, nên khung chat đếm lấy
+      def tally(model)
+        found = { 'đối tượng cấp ngoài' => model.entities.size, 'định nghĩa' => model.definitions.size }
+        return found if model.entities.size > 20_000 || !defined?(Sketchup::Face)
+
+        found.merge('mặt' => model.entities.grep(Sketchup::Face).size, 'cạnh' => model.entities.grep(Sketchup::Edge).size)
+      end
+
+      def counted(before, after, steps)
+        moved = after.reject { |key, count| before[key] == count }.map { |key, count| "#{key} #{before[key]} thành #{count}" }
+        "[Khung chat đếm: #{moved.empty? ? 'số đối tượng không đổi' : moved.join(', ')}; #{steps.to_i.zero? ? 'không có thao tác nào ghi vào Undo' : "#{steps} thao tác"}.]"
+      end
+
+      # Sai tham số thì kèm luôn cách viết, đỡ một lượt hỏi lại
+      def megasu_answer(name, result, note = nil)
+        parts = result['content'].to_a
+        failed = result['isError'] == true
+        said = parts.map { |part| part['text'] if part['type'] == 'text' }.compact.join("\n")
+        said = [said, note, ("\nCách dùng #{name}:\n#{@megasu.doc([name])}" if failed && said =~ /param|argument|schema|invalid|required|missing|unknown field/i)].compact.join("\n")
+        shown = paged(said, failed)
+        shown.merge('content' => parts.select { |part| part['type'] == 'image' } + shown['content'])
       end
 
       # ---- dựng khối hộp

@@ -56,6 +56,7 @@ module VGD
 
       def initialize
         @undo = TurnUndo.new(MARK)
+        @megasu = MegasuTools.new
         @questions = {}
         @notes = []
         @series = SecureRandom.hex(3)
@@ -85,6 +86,7 @@ module VGD
         Outside.current.on_change = nil if @server
         @timer = @server = @turn = nil
         @questions.clear
+        @megasu.shutdown
         @pins.close
         FileUtils.rm_f(file) if @shown
         @shown = nil
@@ -94,6 +96,7 @@ module VGD
       def busy_reason
         return 'Bong bóng chat đang làm trong SketchUp.' if @job&.open
         return 'Đang hoàn tác phần bong bóng chat làm.' if undoing?
+        return 'Megasu đang làm theo lời bot.' if @megasu.busy?
       end
 
       def undoing?
@@ -131,7 +134,8 @@ module VGD
       # ---- bong bóng gọi vào (DeskServer)
 
       def tools
-        @list ||= new_tools.list.reject { |tool| Outside::PANEL_ONLY.include?(tool['name']) || %w[guide read_experience].include?(tool['name']) }
+        # Megasu có thể vừa cài hoặc vừa gỡ
+        (@lists ||= {})[@megasu.here?] ||= new_tools.list.reject { |tool| Outside::PANEL_ONLY.include?(tool['name']) || %w[guide read_experience].include?(tool['name']) }
       end
 
       # meta: phần _meta bong bóng gửi kèm, có "luot" là lượt chat đang chạy
@@ -272,6 +276,11 @@ module VGD
           tools.before_change = -> { before_change }
           tools.mark = -> { marking && @undo.mark }
           tools.own_undo = @undo
+          tools.megasu = @megasu
+          tools.keep_place = lambda do
+            job = @job
+            ->(&work) { with(job, &work) if job.open }
+          end
         end
       end
 

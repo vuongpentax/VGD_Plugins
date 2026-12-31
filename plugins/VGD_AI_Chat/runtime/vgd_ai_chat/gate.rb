@@ -118,6 +118,26 @@ module VGD
         @mode == 'default' ? Verdict.new(answer: :ask, kinds: [Risk::DRAW], files: []) : Verdict.new(answer: :run)
       end
 
+      # Công cụ Megasu (megasu_tools.rb). kind: loại công cụ; commands: mã các lệnh sẽ chạy; words: mọi chữ trong tham số
+      def megasu(kind, commands, words)
+        words = words.map { |word| utf8(word) }
+        return Verdict.new(answer: :refuse, message: OWN_FILES) if words.any? { |word| own_roots.any? { |root| word.tr('\\', '/').downcase.include?(root) } }
+        return Verdict.new(answer: :refuse, message: PluginCommands::STUCK) if (commands & PluginCommands::HANGS).any?
+
+        files = words.select { |word| word =~ %r{\A(?:[a-z]:[\\/]|\\\\|/)[^\n]*\.\w{2,6}\z}i }
+        return Verdict.new(answer: :run) if kind == :look && files.all? { |file| File.file?(file) }
+        return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
+        return Verdict.new(answer: :run) if kind == :pick && files.empty?
+
+        known = files.empty? && (kind == :edit || kind == :command && commands.any? && commands.all? { |name| PluginCommands.safe?(name) })
+        return draw if known
+        return full_megasu(files) if full?
+
+        kinds = [Risk::PLUGIN]
+        kinds << Risk::CLOSE if (commands & PluginCommands::LEAVES).any? && unsaved?
+        Verdict.new(answer: :ask, kinds: kinds, files: files)
+      end
+
       # Công cụ có sẵn ghi ra các file này, luôn là file mới (LayOut, PDF)
       def create(files)
         return Verdict.new(answer: :refuse, message: PLAN_REFUSAL) if plan?
@@ -355,6 +375,12 @@ module VGD
       end
 
       private
+
+      # Toàn quyền: lệnh chưa rõ có đụng file không thì cất bản cũ của file đang mở và của file có tên trong tham số
+      def full_megasu(files)
+        why = (files + [model_path]).reject { |file| file.empty? || !File.file?(file) }.map { |file| @full.way(:write, file) }.compact
+        why.empty? ? Verdict.new(answer: :run) : Verdict.new(answer: :refuse, message: why.uniq.join("\n"))
+      end
 
       # Như level_kinds, cho mã việc trong vé. Loại nào không biết thì coi như lệnh chưa rõ
       def linked_kinds(app, ids, kinds)

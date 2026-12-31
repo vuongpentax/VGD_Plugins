@@ -44,7 +44,8 @@ module VGD
         # Thứ tự thao tác từ khi bot bắt đầu sửa: :bot hoặc :other; phần vừa Undo nằm ở @back
         @trail = []
         @back = []
-        @waiting = false
+        @borrowed = nil
+        @waiting = @borrowing = false
       end
 
       # Gọi khi thao tác của bot sắp đóng
@@ -57,6 +58,24 @@ module VGD
         @own.marked("#{@id}-#{@marks}")
       end
 
+      # Nhờ plugin khác sửa model (megasu_tools.rb): thao tác của nó không mang dấu, nên phải có một dấu nằm sẵn ngay dưới. Trả về số thao tác nó đã làm
+      def borrow
+        @own.borrow(true)
+        @borrowing = true
+        @borrowed = 0
+      end
+
+      def give_back
+        @own.borrow(false)
+        @borrowing = false
+        @borrowed
+      end
+
+      # Dấu ghi sẵn cho lần nhờ trước còn dùng được, khỏi ghi thêm một bước Undo trống
+      def unused?
+        !@borrowing && @borrowed == 0 && @own.unused? && value == "#{@id}-#{@marks}"
+      end
+
       # ---- SketchUp báo
 
       def committed
@@ -64,7 +83,9 @@ module VGD
         return if @marks.zero?
 
         @back.clear
-        @trail << (@pending.positive? ? :bot : :other)
+        borrowed = @borrowing && @pending.zero?
+        @borrowed += 1 if borrowed
+        @trail << (@pending.positive? ? :bot : borrowed ? :borrowed : :other)
         @pending -= 1 if @pending.positive?
       end
 
@@ -120,7 +141,7 @@ module VGD
       # Phần bot làm trong lượt: :kept còn nguyên, :part bị lùi một phần, :gone bị lùi hết. nil: lượt đó không sửa gì
       def outcome
         return if @marks.zero? || !@model.valid?
-        return :kept if value == "#{@id}-#{@marks}"
+        return :kept if value == "#{@id}-#{@marks}" && !@back.include?(:borrowed)
 
         ready? ? :part : :gone
       end
@@ -139,6 +160,7 @@ module VGD
       # Bot vừa tự lùi: tính lại xem lượt này còn mấy dấu. Lùi quá đầu lượt thì đầu lượt là chỗ đang đứng
       def settle
         kept = value.to_s[/\A#{@id}-(\d+)\z/, 1]
+        @back.delete(:borrowed)
         return @marks = kept.to_i if kept
 
         @before = value
