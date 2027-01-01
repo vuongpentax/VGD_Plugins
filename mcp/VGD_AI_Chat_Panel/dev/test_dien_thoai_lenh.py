@@ -302,6 +302,9 @@ class Orders(td.Phone):
         finally:
             sketchup.close()
 
+    def newest_diary(self):
+        return ((self.khung.last('diary') or {}).get('list') or [{}])[0]
+
     def test_16_diary(self):
         """Nhật ký màn hình: bật từ điện thoại, bot sửa gì thì chụp và ghi một dòng, xong lượt có video, gửi về Telegram khi bấm. Bot không biết gì về nó."""
         self.mode('acceptEdits')
@@ -320,6 +323,8 @@ class Orders(td.Phone):
         self.assertEqual(film['anh'][1]['dem'], '2/2')
         self.assertEqual(len(self.done('chup')), before + 2)
         self.assertFalse([one for one in self.heard() if 'nhật ký' in one.lower()])
+        # Việc ghép được ghi sổ lúc mới nhờ: phải chờ khung chat nhận video xong, bấm sớm thì bot bảo lát nữa bấm lại
+        self.khung.wait(lambda: self.newest_diary().get('phim'))
         since = self.say('/nhatky')
         menu = self.got(since, 'Nhật ký màn hình')
         self.press(menu, 'dựng tủ mẫu')
@@ -342,7 +347,7 @@ class Orders(td.Phone):
         # Cửa sổ không chụp được thì 3ds Max tự vẽ khung nhìn một lần, lần sát sau thì ghi lý do
         film = self.done('ghep')[-1]
         self.assertTrue(film['anh'][0]['tep'] or film['anh'][0]['thieu'])
-        self.quiet(1)
+        self.khung.wait(lambda: self.newest_diary().get('loi'))
         since = self.say('/nhatky')
         menu = self.got(since, 'Nhật ký màn hình')
         self.press(menu, 'dựng lúc không chụp được')
