@@ -1,0 +1,120 @@
+# Dựng VGD_doc.exe: đọc chữ tiếng Việt thành tiếng ngay trên máy cho VGD AI Chat, bằng vina-tts (Apache 2.0).
+# Chạy khi sửa mã trong doc/. Đọc thử trên Windows, cho phần nghe (nghe/win/VGD_nghe.exe) nghe lại đúng chữ rồi mới ghi exe vào mcp/VGD_AI_Chat_Panel/doc/win/ trên chính nhánh đang chạy.
+# Không bao giờ tự ghi vào main: đổi exe thì chạy trên nhánh làm việc rồi gộp vào sau.
+name: VGD AI Chat dựng phần đọc
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'mcp/VGD_AI_Chat_Panel/doc/src/**'
+      - 'mcp/VGD_AI_Chat_Panel/doc/Cargo.toml'
+      - '.github/workflows/vgd-ai-chat-doc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Bản đã đọc mã. Gói giọng thì ghi trong app/doc.rb
+  BAN: b92e9b683bbfa6a2ce2101e467d2057dc72f009a
+  RUSTFLAGS: '-C target-feature=+crt-static'
+
+jobs:
+  dung:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: mcp/VGD_AI_Chat_Panel/doc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tải mã vina-tts
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/musknguyen-dev/vina-tts vina-tts
+          cd vina-tts
+          printf '%s\n' /crates/ /Cargo.toml /Cargo.lock /LICENSE /NOTICE | git sparse-checkout set --no-cone --stdin
+          git checkout -q "$BAN"
+          # Đúng bản thư viện mà vina-tts đã khoá, có mã kiểm từng gói
+          [ -f ../Cargo.lock ] || cp Cargo.lock ..
+      - name: Dựng
+        run: cargo build --release && cargo tree -e normal --prefix none | sort -u
+      - name: Gói giọng, và gói nghe để chấm
+        run: |
+          mkdir -p goi nghe
+          curl -sSfL -o goi/speech.vina https://github.com/musknguyen-dev/vina-tts/releases/download/v0.2.0/speech.vina
+          grep -q "$(sha256sum goi/speech.vina | cut -d' ' -f1)" ../app/doc.rb || { echo "speech.vina khác SHA-256 trong app/doc.rb"; exit 1; }
+          for f in vi.tzf silero_vad.onnx; do curl -sSfL "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/$f.gz" | gunzip > nghe/$f; done
+      - name: Đọc rồi nghe lại, từng giọng trong app/doc.rb
+        shell: python
+        run: |
+          import json, os, re, subprocess, sys, time, wave
+          sys.stdout.reconfigure(encoding='utf-8')
+          exe, ear = r'target\release\VGD_doc.exe', r'..\nghe\win\VGD_nghe.exe'
+          voices = re.findall(r"\['([^']+)', 'Giọng", open('../app/doc.rb', encoding='utf-8').read())
+          assert len(voices) == 6, voices
+          text = 'Đã dựng xong tủ bếp trong SketchUp, dài 2400 mi li mét, sâu 600. Anh soi lại cánh tủ giúp em.'
+          open('chu.txt', 'w', encoding='utf-8').write(text)
+          for voice in voices:
+              start = time.time()
+              subprocess.run([exe, 'goi', 'chu.txt', 'ra.wav', voice], check=True)
+              took = time.time() - start
+              with wave.open('ra.wav') as w:
+                  rate, count, raw = w.getframerate(), w.getnframes(), w.readframes(w.getnframes())
+              assert w.getsampwidth() == 2 and w.getnchannels() == 1 and rate == 48000
+              # Xuống 16 kHz: lấy trung bình mỗi ba mẫu
+              import array
+              a = array.array('h', raw)
+              array.array('h', [(a[i] + a[i + 1] + a[i + 2]) // 3 for i in range(0, len(a) - 2, 3)]).tofile(open('ra.s16', 'wb'))
+              subprocess.run([ear, 'nghe', 'ra.s16', 'ra.json'], check=True)
+              heard = json.load(open('ra.json', encoding='utf-8'))['chu']
+              words = lambda t: re.findall(r'\w+', t.lower())
+              hit = sum(w in words(heard) for w in words(text)) / len(words(text))
+              print(f'{voice}: {count / rate:.1f} giây tiếng, đọc hết {took:.2f} giây, nghe lại đúng {hit:.0%}: {heard}', flush=True)
+              assert hit > 0.7, heard
+              os.replace('ra.wav', f'giong_{voices.index(voice)}.wav')
+      - name: RAM, máy đời cũ, giọng lạ
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_Processor).Name
+          $p = Start-Process target/release/VGD_doc.exe -ArgumentList '"goi" "chu.txt" "ram.wav" "Ngọc Trân"' -PassThru -NoNewWindow
+          $h = $p.Handle; $dinh = 0
+          while (-not $p.HasExited) { $p.Refresh(); $dinh = [Math]::Max($dinh, $p.PeakWorkingSet64); Start-Sleep -Milliseconds 20 }
+          "RAM đỉnh MB: {0:N0}, mã thoát {1}" -f ($dinh / 1MB), $p.ExitCode
+          $env:VINA_ISA = 'avx2'; & target/release/VGD_doc.exe goi chu.txt cu.wav 'Quang Sơn'; "AVX2: $LASTEXITCODE"
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item Env:VINA_ISA; & target/release/VGD_doc.exe goi chu.txt la.wav 'Không có'; "Giọng lạ: $LASTEXITCODE"
+          if (-not $LASTEXITCODE -or (Test-Path la.wav)) { exit 1 }
+          $d = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\**\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          & $d /nologo /dependents target/release/VGD_doc.exe
+          exit 0
+      - name: Giấy phép các thư viện nằm trong exe
+        run: |
+          cargo vendor -q ngoai > /dev/null
+          : > win_giay_phep.txt
+          cargo tree -e normal --prefix none -f '{p}' | sed 's/ (\*)//; s/ (proc-macro)//' | grep -v 'vina\|vgd_doc' | sort -u | while read -r ten ban; do
+            for d in "ngoai/$ten" "ngoai/$ten-${ban#v}"; do
+              [ -d "$d" ] || continue
+              for f in "$d"/LICENSE* "$d"/COPYING* "$d"/UNLICENSE*; do [ -f "$f" ] && { printf '\n==== %s %s: %s ====\n\n' "$ten" "$ban" "$(basename "$f")"; cat "$f"; } >> win_giay_phep.txt; done
+            done
+          done
+          grep '====' win_giay_phep.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: giong-doc
+          path: mcp/VGD_AI_Chat_Panel/doc/giong_*.wav
+      - name: Ghi exe vào nhánh
+        if: github.ref_name != 'main'
+        run: |
+          mkdir -p win
+          cp target/release/VGD_doc.exe win/VGD_doc.exe
+          mv win_giay_phep.txt win/GIAY_PHEP_THU_VIEN.txt
+          (cd win && sha256sum VGD_doc.exe > SHA256SUMS && cat SHA256SUMS && ls -l)
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f win Cargo.lock
+          git diff --cached --quiet && { echo "Không có thay đổi"; exit 0; }
+          git commit -m "VGD AI Chat: VGD_doc.exe dựng bằng CI từ vina-tts"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

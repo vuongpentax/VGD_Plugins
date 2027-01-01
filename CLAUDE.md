@@ -25,6 +25,7 @@ VGD_Plugins/
 ├── .gitignore
 ├── docs/
 ├── plugins/
+├── mcp/
 ├── shared/
 ├── tools/
 ├── tests/
@@ -34,6 +35,8 @@ VGD_Plugins/
 Tất cả plugin SketchUp dùng thực tế phải nằm trong thư mục `plugins/`.
 
 `shared/` chứa tài nguyên dùng chung giữa các plugin (theme giao diện, chuẩn điều khiển và hiệu ứng `shared/vgd-theme/vgd-controls.css` (mẫu xem trong `shared/vgd-ui/`), catalog và tài liệu của VGD Center, quy tắc icon).
+
+`mcp/` chứa phần nối MCP cho phần mềm ngoài SketchUp (3ds Max, AutoCAD), không phải plugin SketchUp: xem `mcp/README.md`.
 
 Mỗi plugin nên được tổ chức tương đối độc lập. Danh sách plugin hiện có xem trực tiếp trong `plugins/`.
 
@@ -76,7 +79,7 @@ end
   - Kiểm tra cú pháp cả bộ file (`RubyVM::InstructionSequence.compile_file`) trước khi nạp bất kỳ file nào.
   - Có hộp thoại đang mở thì đóng và mở lại sau khi nạp (không mở cửa sổ nếu trước đó đang đóng). Lỗi cú pháp hoặc thiếu file: giữ bản đang chạy, báo lỗi rõ cho người dùng, không làm hỏng giao diện. Đang vẽ hoặc đang sửa model thì không cho tải lại.
   - Viết test trong thư mục test của plugin: tải lại nhiều lần không nhân đôi menu/toolbar, lỗi file không làm hỏng bản đang chạy (mẫu: `plugins/VGD_Cabinet/dev/test_reload.rb`). Menu/toolbar thực tế chỉ có hiệu lực sau khi mở lại SketchUp: ghi điều này vào README của plugin.
-- Cập nhật: plugin không tự kiểm tra, tải hay cài cập nhật, và không có mục menu, nút hay mã "kiểm tra cập nhật" riêng; việc đó do VGD Center làm (catalog, `center-update.json`). Không thêm lại `update_notice.rb` hay bộ tự cập nhật vào plugin.
+- Cập nhật: plugin không tự kiểm tra, tải hay cài cập nhật, và không có mục menu, nút hay mã "kiểm tra cập nhật" riêng; việc đó do VGD Center làm (catalog, `center-update.json`). Không thêm lại `update_notice.rb` hay bộ tự cập nhật vào plugin. Ngoại lệ do chủ dự án yêu cầu (31/12/2026): bong bóng VGD AI Chat (`mcp/VGD_AI_Chat_Panel`) có nút Cập nhật riêng, vì nó cài cho cả 3ds Max, AutoCAD.
 - Plugin mới được phát hành: thêm mục vào `shared/vgd-center/catalog.json` (id, `extension_name`, đúng hai `allowed_paths` là loader và thư mục viết thường) theo quy tắc trong `shared/VGD_CENTER_ARCHITECTURE.md`.
 - Chạy `ruby tests/test_vgd_conventions.rb` sau khi thêm hoặc đổi plugin; test báo lỗi nếu có menu VGD thứ hai, tên extension hoặc loader sai quy ước, hoặc toolbar sai dạng.
 

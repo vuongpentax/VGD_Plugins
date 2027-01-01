@@ -1,0 +1,75 @@
+# Test các phần nối MCP trong mcp/ khi có thay đổi. Dùng phần mềm giả, chưa thay thế kiểm tra trong 3ds Max và AutoCAD thật.
+name: Test MCP
+
+on:
+  push:
+    paths:
+      - 'mcp/**'
+      - '.github/workflows/vgd-mcp-tests.yml'
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - '.github/workflows/vgd-mcp-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  max:
+    name: 3ds Max, Python ${{ matrix.python }}, ${{ matrix.qt }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: '3.7', qt: 'PySide2==5.15.2' } # 3ds Max 2022
+          - { python: '3.11', qt: 'PySide6-Essentials==6.5.3' } # 3ds Max 2025, 2026
+          - { python: '3.13', qt: 'PySide6-Essentials' }
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: python -m pip install "${{ matrix.qt }}"
+      - name: Cài Claude Code để thử nối thật
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Bộ lọc lệnh
+        run: python mcp/VGD_3dsMax_MCP/dev/test_risk.py -v
+      - name: Công cụ
+        if: ${{ !cancelled() }}
+        run: python mcp/VGD_3dsMax_MCP/dev/test_scene.py -v
+      - name: Đường nối
+        if: ${{ !cancelled() }}
+        run: python mcp/VGD_3dsMax_MCP/dev/test_link.py -v
+      - name: Mở khung VGD AI Chat
+        if: ${{ !cancelled() }}
+        run: python mcp/VGD_3dsMax_MCP/dev/test_chat.py -v
+  autocad:
+    name: AutoCAD
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: python -m pip install pillow
+      - name: Cài Claude Code để thử nối thật
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Công cụ, cài đặt, đường nối
+        run: python mcp/VGD_AutoCAD_MCP/dev/test_windows.py anh
+        env:
+          PYTHONUTF8: '1'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: anh-autocad
+          path: anh

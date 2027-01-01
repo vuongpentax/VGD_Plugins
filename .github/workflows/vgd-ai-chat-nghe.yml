@@ -1,0 +1,69 @@
+# Dựng VGD_nghe.exe: đổi giọng nói tiếng Việt ra chữ ngay trên máy cho VGD AI Chat, bằng TinyASR (Apache 2.0).
+# Chạy khi sửa mã trong nghe/. Thử đọc tin thoại thật trên Windows rồi mới ghi exe vào mcp/VGD_AI_Chat_Panel/nghe/win/ trên chính nhánh đang chạy.
+# Không bao giờ tự ghi vào main: đổi exe thì chạy trên nhánh làm việc rồi gộp vào sau.
+name: VGD AI Chat dựng phần nghe
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'mcp/VGD_AI_Chat_Panel/nghe/src/**'
+      - 'mcp/VGD_AI_Chat_Panel/nghe/Cargo.toml'
+      - '.github/workflows/vgd-ai-chat-nghe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Bản đã đọc mã. Đổi ở đây thì đổi cả địa chỉ, SHA-256 của gói tiếng Việt trong app/nghe.rb
+  BAN: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+  CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+  RUSTFLAGS: '-C target-feature=+crt-static'
+
+jobs:
+  dung:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: mcp/VGD_AI_Chat_Panel/nghe
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tải mã TinyASR và gói tiếng Việt
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr tinyasr
+          cd tinyasr
+          # qua --stdin vì Git Bash tự đổi đường dẫn mở đầu bằng /
+          printf '%s\n' /src/ /Cargo.toml /README.md /LICENSE /models/vi.tzf.gz /models/silero_vad.onnx.gz | git sparse-checkout set --no-cone --stdin
+          git checkout -q "$BAN"
+          mkdir ../model
+          for f in vi.tzf silero_vad.onnx; do gunzip -c models/$f.gz > ../model/$f; done
+      - name: Gói tiếng Việt đúng bản app/nghe.rb sẽ tải
+        run: |
+          cd tinyasr/models
+          for f in vi.tzf.gz silero_vad.onnx.gz; do
+            grep -q "$(sha256sum $f | cut -d' ' -f1)" ../../../app/nghe.rb || { echo "$f khác SHA-256 trong app/nghe.rb"; exit 1; }
+          done
+      - name: Dựng
+        run: cargo build --release
+      - name: Đọc tin thoại mẫu, tệp hỏng, và máy đời cũ chỉ có AVX2
+        run: |
+          exe=./target/release/VGD_nghe.exe
+          $exe model mau/cau_thu.ogg ra.json && cat ra.json && grep -q 'mặt đá cao 820' ra.json
+          TINYASR_X86=avx2 TINYASR_INT_X86=avx2 $exe model mau/cau_thu.ogg cu.json && cmp ra.json cu.json
+          head -c 400 mau/cau_thu.ogg > hong.ogg && $exe model hong.ogg hong.json && cat hong.json && grep -q '"loi"' hong.json
+      - name: Ghi exe vào nhánh
+        if: github.ref_name != 'main'
+        run: |
+          mkdir -p win
+          cp target/release/VGD_nghe.exe win/VGD_nghe.exe
+          (cd win && sha256sum VGD_nghe.exe > SHA256SUMS && cat SHA256SUMS && ls -l)
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f win/VGD_nghe.exe win/SHA256SUMS Cargo.lock
+          git diff --cached --quiet && { echo "Không có thay đổi"; exit 0; }
+          git commit -m "VGD AI Chat: VGD_nghe.exe dựng bằng CI từ TinyASR"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

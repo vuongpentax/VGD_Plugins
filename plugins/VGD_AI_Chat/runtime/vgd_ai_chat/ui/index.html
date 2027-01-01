@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>VGD AI Chat</title>
+<link rel="stylesheet" href="vgd-theme/vgd-theme.css">
+<link rel="stylesheet" href="vgd-theme/vgd-controls.css">
+<script src="vgd-theme/vgd-theme.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  button { font:inherit; border:1px solid var(--vgd-border); background:var(--vgd-surface); color:var(--vgd-text); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button { transition:background-color var(--vgd-dur-check) ease, border-color var(--vgd-dur-check) ease, color var(--vgd-dur-check) ease; }
+  button:hover { border-color:var(--vgd-accent); }
+  button:focus-visible, textarea:focus-visible, summary:focus-visible { outline:2px solid var(--vgd-accent); outline-offset:1px; }
+  button.main { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); font-weight:600; }
+  button:disabled { opacity:.55; cursor:default; }
+  .icon { flex:none; width:32px; height:32px; padding:0; border-color:transparent; background:none; color:var(--vgd-muted); display:inline-flex; align-items:center; justify-content:center; position:relative; }
+  .icon:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
+  .icon svg, .item svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .row { display:flex; gap:8px; }
+  /* Ngăn bên trái đẩy khung chat sang phải; khung hẹp thì khung chat giữ nguyên bề ngang, chữ không bị xếp lại */
+  .vgd-split { overflow:hidden; position:relative; height:100%; }
+  #main { flex:0 0 100%; position:relative; } @media (min-width:700px) { #main { flex:1 1 0; } }
+  .vgd-drawer { --vgd-drawer-width:250px; } .vgd-drawer.open { margin-right:0; } .vgd-drawer-in { border-width:0 1px 0 0; border-radius:0; padding:10px 8px; overflow-y:auto; }
+  .drawer-top { display:flex; align-items:center; padding:0 2px 8px 8px; } .drawer-top strong { flex:1; font-size:15px; }
+  .item { display:flex; gap:10px; align-items:center; width:100%; border-color:transparent; background:none; text-align:left; padding:8px; }
+  .item:hover, .old:hover { background:var(--vgd-elevated); border-color:transparent; } .item svg { color:var(--vgd-muted); }
+  .drawer-title { margin:14px 8px 4px; font-size:12px; color:var(--vgd-muted); }
+  .old { display:flex; align-items:center; border-radius:8px; } .old .item { flex:1; min-width:0; display:block; } .old .item:hover { background:none; }
+  .old span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .old small { display:block; color:var(--vgd-muted); font-size:11px; }
+  .old .remove { flex:none; border-color:transparent; background:none; color:var(--vgd-muted); font-size:12px; padding:6px 8px; } .old .remove:hover, .old .remove.sure { color:var(--vgd-danger); }
+  #old-clear { color:var(--vgd-muted); font-size:12px; } #old-clear:hover { color:var(--vgd-danger); } #old-sure { margin:6px 4px; padding:9px 10px; font-size:12px; border:1px solid var(--vgd-danger); border-radius:10px; } #old-sure p { margin:0 0 8px; color:inherit; } #old-go { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+
+  /* Đầu khung tách khỏi phần chat bằng nền và một đường mảnh */
+  #top { flex:none; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); }
+  header { display:flex; gap:4px; align-items:center; padding:8px 8px 6px; }
+  header div { flex:1; min-width:0; text-align:center; }
+  #file { display:block; font-size:14px; font-weight:600; } #file, #folder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #folder { display:block; max-width:100%; margin:auto; font-size:11px; color:var(--vgd-muted); border:0; background:none; padding:0; }
+  #folder:hover { text-decoration:underline; }
+  .badge { position:absolute; top:1px; right:0; min-width:15px; height:15px; padding:0 4px; border-radius:8px; font-size:10px; line-height:15px; font-weight:700; background:var(--vgd-accent); color:var(--vgd-on-accent); }
+
+  #log { flex:1; min-height:0; overflow-y:auto; padding:14px 16px 6px; display:flex; flex-direction:column; }
+  #log > * { flex:none; width:100%; max-width:720px; margin-left:auto; margin-right:auto; }
+  .msg { margin:0 0 16px; overflow-wrap:anywhere; font-size:14px; line-height:1.6; }
+  .user { width:fit-content; max-width:85%; margin-left:auto; padding:9px 14px; background:var(--vgd-tint); border-radius:16px 16px 5px 16px; white-space:pre-wrap; }
+  .error { padding:10px 14px; border:1px solid var(--vgd-danger); border-radius:12px; color:var(--vgd-danger); white-space:pre-wrap; font-size:13px; }
+  .from { width:fit-content; margin:0 0 3px auto; font-size:11.5px; color:var(--vgd-muted); }
+  body:not([data-su=mo]) .su { display:none !important; }
+  /* Bong bóng chung: mỗi phần mềm một ô, ô đang làm hoặc vừa dùng thì nổi lên */
+  #rooms { display:flex; gap:4px; padding:0 10px 7px; } #rooms > div { flex:1 1 0; min-width:0; display:flex; align-items:center; border:1px solid var(--vgd-border); border-radius:8px; } #rooms > .now { background:var(--vgd-tint); border-color:var(--vgd-accent); }
+  #rooms button { height:26px; border:0; background:none; color:var(--vgd-text); } #rooms .name { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:0 0 0 8px; text-align:left; } #rooms .name span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #rooms .name i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vgd-border); } #rooms .work i { background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } #rooms .ask i { background:var(--vgd-danger); } #rooms .done i { background:var(--vgd-success); }
+  #rooms .shut { flex:none; width:24px; padding:0; color:var(--vgd-muted); } #rooms .shut:hover { color:var(--vgd-danger); } #rooms .shut svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; }
+  #programs { display:flex; gap:4px; padding:0 10px 9px; } #programs > button { flex:1 1 0; min-width:0; display:grid; grid-template-columns:auto 1fr auto; gap:0 7px; align-items:center; text-align:left; padding:5px 8px 6px; border:1px solid transparent; border-radius:10px; background:var(--vgd-elevated); font-size:11.5px; line-height:1.35; }
+  #programs > button:hover:not(:disabled) { border-color:var(--vgd-accent); } #programs > button:disabled { opacity:1; }
+  #programs img { grid-row:1 / 3; width:20px; height:20px; } #programs span { grid-column:2 / 4; } #programs img ~ b, #programs img ~ span { grid-column-start:2; } #programs b:first-child { grid-column:1 / 3; } #programs b:first-child ~ span { grid-column:1 / 4; }
+  /* Đèn: đỏ chưa mở, xanh đang mở, vàng còn thay đổi chưa lưu. Rê chuột hay đọc màn hình thì có chữ */
+  .led { width:9px; height:9px; border-radius:50%; background:rgb(214,72,59); box-shadow:0 0 0 1px rgba(0,0,0,.12), 0 0 5px currentColor; color:rgba(214,72,59,.55); } .led.on { background:rgb(67,165,87); color:rgba(67,165,87,.7); } .led.unsaved { background:rgb(233,179,32); color:rgba(233,179,32,.75); } .led.none { background:none; box-shadow:inset 0 0 0 1.5px var(--vgd-border); }
+  .led.busy { animation:beat 1.1s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { .led.busy { animation:none; } }
+  #programs b, #programs span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #programs b { font-weight:600; } #programs .shut span { color:var(--vgd-muted); }
+  #programs .used, #programs .work { background:var(--vgd-tint); } #programs .work { border-color:var(--vgd-accent); } #programs .shut { background:none; border-color:var(--vgd-border); } #programs .missing { opacity:.5; }
+  /* Office, phần mềm thiết kế và app Craft gom vào một nút nhỏ cạnh ba ô phần mềm; số là đang bật mấy app */
+  #programs > #craft-open { flex:0 0 auto; grid-template-columns:auto; justify-items:center; } #craft-open svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } #programs #craft-open span { grid-column:1; }
+  #craft-folder { overflow-wrap:anywhere; }
+  #design-list, #office-list, #craft-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); column-gap:12px; }
+  .question .where { display:block; width:fit-content; max-width:100%; margin:0 0 6px; padding:2px 9px; border-radius:10px; background:var(--vgd-tint); font-size:12px; overflow-wrap:anywhere; }
+  .note { color:var(--vgd-muted); font-size:12px; text-align:center; }
+  .assistant p { margin:0 0 10px; } .assistant .h { font-weight:700; font-size:15px; margin-top:4px; } .assistant ul, .assistant ol { margin:0 0 10px; padding-left:22px; } .assistant li { margin-bottom:3px; }
+  .assistant .table { overflow-x:auto; margin:0 0 10px; } .assistant table { border-collapse:collapse; font-size:13px; }
+  .assistant th, .assistant td { border-bottom:1px solid var(--vgd-border); padding:6px 10px 6px 0; text-align:left; vertical-align:top; } .assistant th { color:var(--vgd-muted); font-weight:600; }
+  .assistant .right { text-align:right; } .assistant .center { text-align:center; }
+  .link { border:0; background:none; padding:0; color:var(--vgd-text); text-decoration:underline; text-decoration-color:var(--vgd-accent); text-align:left; overflow-wrap:anywhere; } .link + small, .spot small { color:var(--vgd-muted); }
+  .spot { overflow-wrap:anywhere; } .spot .link { font-weight:600; } .beside { display:inline-flex; width:24px; height:22px; margin-left:4px; padding:0; align-items:center; justify-content:center; vertical-align:middle; border-radius:6px; } .beside svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; }
+  code, pre { font:12px/1.5 Consolas, monospace; background:var(--vgd-elevated); border-radius:5px; }
+  code { padding:1px 5px; } pre { padding:10px 12px; overflow-x:auto; white-space:pre; border-radius:10px; margin:0 0 10px; } pre code { padding:0; }
+  .steps { font-size:13px; color:var(--vgd-muted); } .steps summary { cursor:pointer; list-style:none; width:fit-content; } .steps summary::-webkit-details-marker { display:none; }
+  .steps summary::after, .question summary::after { content:"›"; display:inline-block; margin-left:6px; transition:transform var(--vgd-dur-check) ease; } .steps[open] summary::after, .question [open] summary::after { transform:rotate(90deg); }
+  .steps ul { margin:6px 0 0; padding:0 0 0 12px; list-style:none; border-left:2px solid var(--vgd-border); }
+  .by { display:flex; gap:4px; align-items:center; margin:-12px 0 18px -6px; font-size:11.5px; color:var(--vgd-muted); } .by b { font-weight:600; color:var(--vgd-text); } .by .icon { width:26px; height:26px; } .by svg { width:15px; height:15px; }
+  .question, #setup, #rules, #know, #skills, #outside, #craft, #phone, #kept, #diary, #update, #plan { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .question { border-color:var(--vgd-accent); } .question strong { display:block; font-size:14px; } .question pre { max-height:180px; overflow:auto; margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  #setup p, #rules p, #know p, #skills p, #outside p, #craft p, #phone p, #kept p, #diary p, #update p { margin:6px 0 10px; } #phone .bad, #setup .bad, #rules .bad, #know .bad, #skills .bad { color:var(--vgd-danger); }
+  #rules textarea, #know textarea { min-height:52px; margin-bottom:8px; } #rule-size, #know-size { font-size:12px; color:var(--vgd-muted); } #rules #rule-size, #know #know-size { margin-bottom:0; }
+  .line { width:100%; margin-bottom:8px; padding:7px 8px; font:inherit; color:inherit; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
+  [data-teach] > .row { flex-wrap:wrap; } [data-teach].drop { border-color:var(--vgd-accent); border-style:dashed; } [data-teach] details { margin:10px 0 0; font-size:12px; color:var(--vgd-muted); } [data-teach] summary { cursor:pointer; } [data-teach] pre { margin:6px 0 0; white-space:pre-wrap; color:var(--vgd-text); }
+  .topic { margin-right:6px; padding:1px 7px; border-radius:9px; background:var(--vgd-tint); font-size:12px; font-weight:600; } .offered { border-top-color:var(--vgd-accent); } .offered > small { color:var(--vgd-muted); }
+  /* Đang xem file .md thì phần còn lại của mục nhường chỗ */
+  .teaching > :not(strong):not(.taught) { display:none; } .taught .found { font-weight:600; } .taught .stay { position:sticky; bottom:-1px; padding:10px 0 2px; background:var(--vgd-surface); }
+  .pickable { display:flex; gap:9px; } label.pickable { cursor:pointer; } .pickable .vgd-checkbox { margin-top:3px; } .pickable > :last-child { flex:1; min-width:0; } .pickable small { display:block; } .pickable label { cursor:pointer; font-weight:600; } .pickable.no { opacity:.7; cursor:default; }
+  .pickable textarea { min-height:44px; margin:5px 0 2px; } .pickable textarea.need { border-color:var(--vgd-danger); }
+  .know-switch { display:flex; gap:8px; align-items:center; margin:10px 0; cursor:pointer; }
+  .rule { padding:8px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .rule:last-child { margin-bottom:10px; border-bottom:1px solid var(--vgd-border); } .rule .row { margin-top:5px; } .rule .row button { padding:2px 8px; font-size:12px; } .rule .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  #phone ol { margin:6px 0 10px; padding-left:20px; } #phone li { margin-bottom:8px; } #phone .row { flex-wrap:wrap; } #phone-code-box { display:flex; gap:14px; align-items:center; margin:8px 0; } #phone-qr svg { display:block; width:148px; height:148px; border-radius:8px; } #phone-code { display:block; margin:2px 0; font:600 20px/1.4 Consolas, monospace; letter-spacing:1px; } #phone-now, #phone-folder { overflow-wrap:anywhere; } #phone .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  #kept .bad, #diary .bad { color:var(--vgd-danger); } #kept small, #diary small { color:var(--vgd-muted); } #kept small.bad, #diary small.bad { color:var(--vgd-danger); } #kept .where, #diary .where { display:block; } #diary details { margin-top:5px; font-size:12px; color:var(--vgd-muted); } #diary summary { cursor:pointer; } #diary ol { margin:4px 0 0; padding-left:26px; } body.full #bubble { box-shadow:inset 0 0 0 3px var(--vgd-danger); }
+  #update .bad, #update-bar.bad span { color:var(--vgd-danger); } #update ul { margin:0 0 10px; padding-left:18px; overflow-wrap:anywhere; } #update li { margin-bottom:4px; } #update .row { flex-wrap:wrap; } #update-dot { width:8px; height:8px; margin-left:auto; border-radius:50%; background:var(--vgd-accent); }
+  #phone-top { color:var(--vgd-success); } #phone-top.bad { color:var(--vgd-danger); }
+  #outside label, #craft label, #phone label, #update label { display:flex; gap:8px; align-items:flex-start; margin:8px 0; cursor:pointer; } #outside label small, #craft label small { display:block; color:var(--vgd-muted); } #outside input[type=radio] { margin-top:3px; accent-color:var(--vgd-accent); }
+  #outside fieldset { margin:10px 0; padding:0; border:0; } #outside legend { padding:0; font-weight:600; } #outside .row { flex-wrap:wrap; } #outside details { margin:10px 0; } #outside summary { cursor:pointer; font-size:12px; } #outside ul { margin:6px 0 0; padding-left:18px; font-size:12px; color:var(--vgd-muted); }
+  #skill-list { margin-bottom:10px; } #skill-list label { display:flex; gap:8px; cursor:pointer; } #skill-list .strange { margin-bottom:0; font-size:12px; } #skill-list input { margin-top:3px; }
+  #skill-list small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--vgd-muted); }
+  .question p { margin:6px 0 0; font-size:12px; color:var(--vgd-muted); overflow-wrap:anywhere; } .question details { margin:8px 0 10px; } .question summary { cursor:pointer; font-size:12px; width:fit-content; color:var(--vgd-muted); list-style:none; } .question summary::-webkit-details-marker { display:none; }
+  /* Câu hỏi và tin vừa gửi trồi nhẹ lên, để mắt thấy cái mới ở đâu */
+  .question, .msg.now { animation:rise var(--vgd-dur-switch) ease; } @keyframes rise { from { opacity:0; transform:translateY(8px); } } @media (prefers-reduced-motion:reduce) { .question, .msg.now { animation:none; } }
+  .strange { max-height:220px; overflow:auto; margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .question .row, #plan .row, #undo .row { flex-wrap:wrap; } #plan .row { margin-top:10px; } #undo { margin-bottom:14px; } #undo button { font-size:12px; padding:4px 10px; }
+  #welcome { margin-top:auto; margin-bottom:auto; padding:20px 0; text-align:center; } #welcome h1 { font-weight:600; font-size:22px; line-height:1.3; } #welcome p { margin:8px 0 18px; color:var(--vgd-muted); }
+  #ideas { display:grid; gap:8px; max-width:340px; margin:0 auto; } #ideas button { padding:10px 14px; border-radius:12px; text-align:left; }
+
+  #pins { max-height:46%; overflow-y:auto; padding:10px 14px; margin:0 8px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; }
+  #pins p { margin:6px 0 8px; font-size:12px; color:var(--vgd-muted); } #pins textarea { min-height:48px; margin-bottom:6px; }
+  #pin-draft { padding-bottom:10px; } #pin-draft strong { overflow-wrap:anywhere; }
+  .pin { padding:9px 0; border-top:1px solid var(--vgd-border); overflow-wrap:anywhere; } .pin.done { opacity:.6; } .pin.found { background:var(--vgd-tint); }
+  .pin .text { white-space:pre-wrap; margin:3px 0; } .pin small { display:block; color:var(--vgd-muted); } .pin small.bad { color:var(--vgd-danger); }
+  .pin .reply { margin:4px 0 4px 12px; padding-left:8px; border-left:2px solid var(--vgd-accent); white-space:pre-wrap; }
+  .pin .row { flex-wrap:wrap; align-items:center; margin-top:6px; } .pin .row button { padding:2px 8px; font-size:12px; } .pin .row label { display:flex; gap:6px; align-items:center; cursor:pointer; font-size:12px; }
+
+  #down { position:absolute; left:50%; top:-42px; transform:translateX(-50%); width:32px; height:32px; border:1px solid var(--vgd-border); border-radius:50%; background:var(--vgd-surface); box-shadow:0 2px 8px rgba(0,0,0,.12); }
+  footer { position:relative; flex:none; width:100%; max-width:752px; margin:0 auto; padding:4px 12px 10px; }
+  #doing { display:none; gap:8px; align-items:center; padding:2px 6px 8px; color:var(--vgd-muted); font-size:13px; } #activity { flex:1; } #clock { font-variant-numeric:tabular-nums; }
+  body.running #doing { display:flex; }
+  #doing::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--vgd-accent); animation:beat 1.4s ease-in-out infinite; } @keyframes beat { 50% { opacity:.25; } } @media (prefers-reduced-motion:reduce) { #doing::before { animation:none; } }
+  #composer { padding:10px 10px 8px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:18px; box-shadow:0 2px 12px rgba(0,0,0,.07); }
+  #composer:focus-within { border-color:var(--vgd-accent); }
+  /* Tin gửi lúc bot đang làm, chờ tới lượt (queue.js) */
+  #queue { max-height:34vh; overflow-y:auto; margin-bottom:8px; padding:8px 10px; border:1px dashed var(--vgd-border); border-radius:14px; background:var(--vgd-surface); } #queue p { margin:0 0 4px; font-size:12px; color:var(--vgd-muted); } #queue p:not(:first-child) { margin-top:8px; }
+  #queue [data-queued] { display:flex; gap:4px; align-items:center; padding:3px 0; } #queue [data-queued] > div { flex:1; min-width:0; } #queue span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; } #queue small { display:block; color:var(--vgd-muted); overflow-wrap:anywhere; }
+  #queue [data-queued] button { flex:none; padding:2px 8px; font-size:12px; } #queue .row { margin-top:6px; } #queue .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  /* Phiếu tóm tắt khi rút gọn đoạn chat (brief.js) */
+  .msg.phieu { padding:8px 12px; font-size:12.5px; color:var(--vgd-muted); border:1px dashed var(--vgd-border); border-radius:12px; } .phieu summary { cursor:pointer; } .phieu .body { margin-top:8px; color:var(--vgd-text); max-height:46vh; overflow-y:auto; overflow-wrap:anywhere; } .phieu textarea { display:block; width:100%; min-height:200px; margin-top:8px; resize:vertical; } .phieu .row { flex-wrap:wrap; margin-top:8px; } .phieu .row button { padding:3px 10px; font-size:12px; } .phieu p { margin:8px 0 0; }
+  #briefing { margin:0 4px 8px; font-size:12px; color:var(--vgd-muted); } #brief-set { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-top:8px; font-size:12px; } #brief-set[hidden] { display:none; } #brief-set label { display:flex; gap:7px; align-items:center; cursor:pointer; }
+  /* Bảng chia việc của bot điều phối (jobs.js) */
+  #board { padding:14px; margin-bottom:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.06); } #board > strong { display:block; font-size:14px; } #board > p { margin:2px 0 8px; font-size:12px; color:var(--vgd-muted); } #board > .fine { margin:8px 0 0; } #board > .row { margin-top:10px; } #board > .row:empty { display:none; }
+  .job { padding:8px 0; border-top:1px solid var(--vgd-border); } .job summary { display:flex; gap:9px; align-items:flex-start; cursor:pointer; list-style:none; } .job summary::-webkit-details-marker { display:none; } .job summary > span { flex:1; min-width:0; } .job b, .job summary small { display:block; overflow-wrap:anywhere; } .job b { font-weight:600; } .job small { color:var(--vgd-muted); font-size:12px; } .job summary .said { color:var(--vgd-text); }
+  .job summary::after { content:"›"; flex:none; color:var(--vgd-muted); transition:transform var(--vgd-dur-check) ease; } .job [open] summary::after { transform:rotate(90deg); }
+  .job summary > i { flex:none; width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:50%; font-size:12px; font-style:normal; font-weight:700; background:var(--vgd-elevated); color:var(--vgd-muted); } .job.lam summary > i { background:var(--vgd-accent); color:var(--vgd-on-accent); animation:beat 1.4s ease-in-out infinite; } .job.xong summary > i { background:rgb(38,122,72); color:white; } .job.hong summary > i, .job.phep summary > i, .job.hoi summary > i { background:rgb(208,40,44); color:white; } .job.hong .said { color:var(--vgd-danger); } .job.bo { opacity:.6; } @media (prefers-reduced-motion:reduce) { .job.lam summary > i { animation:none; } }
+  .job .row { flex-wrap:wrap; margin:6px 0 0 31px; } .job .row button, .job .more button { padding:3px 10px; font-size:12px; } .job .sure { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  .job .more { margin:8px 0 0 31px; font-size:12.5px; } .job .more > div { margin-bottom:8px; } .job .more p { margin:1px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; } .job table { border-collapse:collapse; } .job td { padding:2px 12px 2px 0; vertical-align:top; overflow-wrap:anywhere; } .job td + td { font-variant-numeric:tabular-nums; }
+  .job .more .row { margin:0; }
+  .job { position:relative; } .job.talks summary { padding-right:72px; } .job .chat { position:absolute; top:7px; right:0; display:flex; gap:5px; align-items:center; padding:3px 9px 3px 7px; font-size:12px; } .job .chat svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; } @media (max-width:360px) { .job.talks summary { padding-right:38px; } .job .chat span { display:none; } .job .chat { padding:5px 7px; } }
+  @media (max-width:460px) { .running #boss span { display:none; } .running #boss { padding-right:7px; } } @media (max-width:385px) { #boss span { display:none; } #boss { padding-right:7px; } }
+  textarea { width:100%; max-height:220px; resize:none; font:inherit; color:inherit; padding:8px; border:1px solid var(--vgd-border); border-radius:10px; background:var(--vgd-surface); }
+  #text { display:block; min-height:26px; padding:2px 6px; border:0; background:none; font-size:14px; line-height:1.5; outline:none; }
+  #composer .row { align-items:center; gap:4px; margin-top:4px; } .gap { flex:1; }
+  #send, #stop { border-radius:50%; } #send { background:var(--vgd-accent); color:var(--vgd-on-accent); } #send:hover:not(:disabled) { background:var(--vgd-accent-strong); color:var(--vgd-on-accent); }
+  #stop { background:var(--vgd-text); color:var(--vgd-bg); } #stop:hover { background:var(--vgd-muted); color:var(--vgd-bg); } #stop svg { fill:currentColor; stroke:none; }
+  /* Cấp quyền, model, hạn mức chung một dòng; chật quá, hoặc đang xem chi tiết, thì hạn mức xuống dòng riêng */
+  .picks { display:flex; flex-wrap:wrap; align-items:center; gap:0 4px; padding:5px 2px 0; }
+  .pick { display:flex; align-items:center; gap:5px; min-width:0; padding:4px 8px; font-size:12px; color:var(--vgd-muted); border-color:transparent; background:none; } .pick:hover:not(:disabled) { background:var(--vgd-elevated); border-color:transparent; color:var(--vgd-text); }
+  .pick span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pick::after { content:""; flex:none; width:5px; height:5px; margin-top:-3px; border-right:1.5px solid; border-bottom:1.5px solid; transform:rotate(45deg); } #model { color:var(--vgd-text); font-weight:600; } #mode.risky { color:var(--vgd-danger); }
+  #images { display:flex; gap:9px; flex-wrap:wrap; } #images:not(:empty) { padding:5px 5px 3px 0; } #images > div { position:relative; margin-bottom:6px; } #images .thumb img { height:58px; }
+  .thumb { padding:0; line-height:0; overflow:hidden; border-radius:9px; cursor:zoom-in; } .thumb img { display:block; max-width:180px; object-fit:cover; }
+  #images .remove { position:absolute; top:-7px; right:-7px; width:22px; height:22px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--vgd-surface); box-shadow:0 1px 3px rgba(0,0,0,.25); } #images .remove:hover { color:var(--vgd-danger); border-color:var(--vgd-danger); } .remove svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:2.8; stroke-linecap:round; }
+  .file .look { flex:1; min-width:0; padding:0; border:0; background:none; text-align:left; cursor:zoom-in; } .file .look:hover strong { text-decoration:underline; }
+  .sent { display:flex; flex-wrap:wrap; gap:6px; } .sent + div { margin-top:7px; } .sent .thumb img { max-width:100%; max-height:120px; } .sent .chip { display:flex; gap:6px; align-items:center; max-width:100%; padding:4px 10px 4px 7px; font-size:12.5px; overflow-wrap:anywhere; text-align:left; cursor:zoom-in; } .chip svg { width:16px; height:16px; flex:none; fill:none; stroke:var(--vgd-muted); stroke-width:1.7; stroke-linejoin:round; }
+  /* Khung xem ảnh, tệp: phủ trong khung chat, không ra ngoài cửa sổ */
+  #viewer { position:absolute; z-index:4; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; background:var(--vgd-bg); animation:look var(--vgd-dur-switch) ease; } @keyframes look { from { opacity:0; } } @media (prefers-reduced-motion:reduce) { #viewer { animation:none; } }
+  #viewer-top { flex:none; display:flex; align-items:center; gap:4px; padding:8px; background:var(--vgd-surface); border-bottom:1px solid var(--vgd-border); } #viewer-name { min-width:0; padding-left:6px; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #viewer-count { flex:1; padding:0 6px; font-size:12px; color:var(--vgd-muted); } #viewer-open { flex:none; padding:5px 10px; font-size:12.5px; }
+  #viewer-body { flex:1; min-height:0; display:flex; } #viewer-space { flex:1; min-width:0; min-height:0; position:relative; overflow:hidden; touch-action:none; } #viewer-pins { position:absolute; top:0; right:0; bottom:0; left:0; pointer-events:none; }
+  /* Ghi chú đánh số trên ảnh: danh sách nằm bên phải, khung hẹp thì nằm dưới ảnh */
+  #viewer-side { flex:none; width:264px; display:flex; flex-direction:column; min-height:0; background:var(--vgd-surface); border-left:1px solid var(--vgd-border); } #viewer.narrow #viewer-body { flex-direction:column; } #viewer.narrow #viewer-side { width:auto; max-height:46%; border-left:0; border-top:1px solid var(--vgd-border); }
+  #viewer-hint { margin:0; padding:10px 12px 4px; font-size:12.5px; color:var(--vgd-muted); } #viewer-list { flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:none; padding:6px 10px; } #viewer-list::-webkit-scrollbar { width:0; } #viewer-done { flex:none; gap:6px; margin:0; padding:8px 10px; border-top:1px solid var(--vgd-border); }
+  .row-note { display:flex; gap:8px; align-items:flex-start; padding:5px 2px; border-radius:9px; } .row-note.light { background:var(--vgd-elevated); } .row-note .body { flex:1; min-width:0; } .row-note textarea { display:block; min-height:34px; padding:6px 8px; font-size:13px; line-height:1.45; overflow:hidden; } .row-note small { display:block; font-size:11.5px; color:var(--vgd-muted); overflow-wrap:anywhere; } .row-note small:empty { display:none; } .row-note span { overflow-wrap:anywhere; } .row-note small.said { color:var(--vgd-text); } .row-note small.ask { color:var(--vgd-danger); }
+  .num, .mark { flex:none; display:flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border-radius:50%; font-size:12px; font-weight:700; line-height:1; background:rgb(208,40,44); color:white; } .num { margin-top:5px; } .num.done, .mark.done { background:rgb(38,122,72); }
+  .mark, .mark:hover:not(:disabled) { position:absolute; margin:-13px 0 0 -13px; width:26px; height:26px; border:2px solid white; box-shadow:0 1px 5px rgba(0,0,0,.45); pointer-events:auto; background:rgb(208,40,44); color:white; } .mark.done:hover:not(:disabled) { background:rgb(38,122,72); } .noting .mark { cursor:grab; } .mark.light { transform:scale(1.25); } .noting #viewer-stage, .noting #viewer-stage.loose { cursor:crosshair; }
+  .write { display:flex; gap:5px; align-items:center; padding:4px 10px 4px 7px; font-size:12.5px; border-radius:15px; } .write svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } .write[aria-pressed=true] { background:var(--vgd-accent); border-color:var(--vgd-accent); color:var(--vgd-on-accent); }
+  .noted { margin-top:8px; padding-top:6px; border-top:1px solid var(--vgd-border); } .noted > strong { display:block; margin-bottom:2px; font-size:12.5px; } .noted .row-note { padding:4px 0; } .noted .num { margin-top:0; width:20px; height:20px; font-size:11px; } .noted .vgd-checkbox { flex:none; margin-top:2px; } .noted .body { padding:0; border:0; background:none; text-align:left; font-size:13.5px; line-height:1.45; } .noted .body:hover span { text-decoration:underline; }
+  #images .count { position:absolute; left:4px; bottom:4px; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:700; line-height:1.5; background:rgb(208,40,44); color:white; pointer-events:none; }
+  #viewer-stage { position:absolute; top:0; right:0; bottom:0; left:0; overflow:hidden; } #viewer-stage > p { position:absolute; top:50%; left:0; right:0; margin:0; padding:0 24px; text-align:center; color:var(--vgd-muted); } #viewer-stage.loose { cursor:grab; } #viewer-stage.loose:active { cursor:grabbing; }
+  .look-image { position:absolute; top:50%; left:50%; max-width:none; user-select:none; } .look-text { height:100%; overflow:auto; padding:12px 16px; touch-action:auto; } .look-text strong { display:block; margin:0 0 5px; font-size:12.5px; } .look-text pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #viewer-foot { flex:none; display:flex; flex-wrap:wrap; justify-content:center; gap:2px 14px; padding:5px 8px 7px; background:var(--vgd-surface); border-top:1px solid var(--vgd-border); } #viewer-foot div { display:flex; align-items:center; font-size:12.5px; } #viewer-size { min-width:52px; padding:4px; border-color:transparent; background:none; font-size:12.5px; } #viewer-page { padding:0 4px; font-variant-numeric:tabular-nums; }
+  #files { display:flex; flex-direction:column; gap:5px; } #files:not(:empty) { margin-bottom:7px; }
+  .file { display:flex; align-items:center; gap:8px; padding:5px 5px 5px 9px; border:1px solid var(--vgd-border); border-radius:9px; } .file > div { flex:1; min-width:0; } .file strong, .file span { display:block; font-size:12px; } .file strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .file span { color:var(--vgd-muted); overflow-wrap:anywhere; } .file.bad span { color:var(--vgd-danger); }
+  #files-long { margin:0 0 7px; font-size:12px; color:var(--vgd-text); } #composer.drop { border-color:var(--vgd-accent); border-style:dashed; }
+  #mode-note { padding:4px 10px 0; font-size:12px; color:var(--vgd-danger); } #mode-note button { padding:2px 8px; font-size:12px; } body.full #composer { border-color:var(--vgd-danger); }
+  #limits { margin-left:auto; padding:4px 8px; font-size:12px; color:var(--vgd-muted); } #limits summary { cursor:pointer; display:flex; gap:6px; align-items:center; justify-content:center; list-style:none; } #limits[open] { flex:0 0 100%; } #limits summary::-webkit-details-marker { display:none; }
+  #limits.high summary { color:var(--vgd-danger); } #limits p { margin:6px 0; } #limits pre { max-height:140px; overflow:auto; white-space:pre-wrap; margin:6px 0; }
+  #ring { width:14px; height:14px; flex:none; transform:rotate(-90deg); fill:none; stroke-width:3; } #ring .all { stroke:var(--vgd-border); } #ring .used { stroke:var(--vgd-accent); } #limits.high #ring .used { stroke:var(--vgd-danger); }
+  .limit { display:flex; gap:8px; align-items:center; margin-top:6px; } .limit b { min-width:42px; font-weight:600; } .limit i { flex:1; height:6px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } .limit i span { display:block; height:100%; background:var(--vgd-accent); }
+  #limits.high .limit.high i span { background:var(--vgd-danger); }
+  #elsewhere, #apps, #long, #offer, #update-bar { display:flex; gap:8px; align-items:center; padding:8px 12px; margin-bottom:8px; font-size:12px; background:var(--vgd-tint); border-radius:12px; } #elsewhere span, #apps span, #long span, #offer span, #update-bar span { flex:1; overflow-wrap:anywhere; }
+  @media (min-height:641px) { #offer { flex-wrap:wrap; } #offer span { flex-basis:100%; } }
+  body.asking #offer { display:none; } @media (max-height:560px) { body.asking #limits { display:none; } }
+  /* Khung thấp: lời báo dài thì gọn còn hai dòng, để hàng cấp quyền và model khỏi bị đẩy ra ngoài */
+  @media (max-height:640px) { #offer span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } }
+  .talk { position:relative; } .talk textarea { display:block; padding-right:42px; } .talk .mic { position:absolute; top:5px; right:5px; }
+  #voice, #read-bar { margin:8px 0; padding:9px 11px; font-size:12px; border:1px solid var(--vgd-accent); border-radius:10px; } #voice p, #read-bar p { margin:0 0 8px; color:inherit; overflow-wrap:anywhere; } #read-bar select { max-width:100%; padding:5px 8px; font:inherit; color:var(--vgd-text); background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:8px; }
+  #voice-bar { height:6px; margin:0 0 8px; border-radius:3px; background:var(--vgd-border); overflow:hidden; } #voice-bar i { display:block; width:0; height:100%; background:var(--vgd-accent); transition:width 150ms; } .mic.on { color:var(--vgd-danger); border-color:var(--vgd-danger); } #read[aria-pressed=true] .mute, #read[aria-pressed=false] .loud { display:none; } #read[aria-pressed=false] { color:var(--vgd-muted); } #read.on { color:var(--vgd-accent-strong); }
+
+  #menu { position:fixed; z-index:5; width:290px; max-width:calc(100vw - 16px); overflow-y:auto; padding:6px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
+  #menu button { display:block; width:100%; text-align:left; border-color:transparent; background:none; padding:7px 28px 7px 10px; position:relative; } #menu button:hover, #menu button:focus-visible { background:var(--vgd-elevated); border-color:transparent; outline:none; }
+  #menu small { display:block; color:var(--vgd-muted); font-size:11.5px; line-height:1.4; overflow-wrap:anywhere; } #menu [aria-checked=true]::after { content:"✓"; position:absolute; right:10px; top:7px; color:var(--vgd-accent-strong); font-weight:700; }
+  #menu .group { font-weight:700; } #menu .group::after { content:"›"; position:absolute; right:12px; top:6px; color:var(--vgd-muted); } #menu .group[aria-expanded=true]::after { transform:rotate(90deg); }
+  #menu p { margin:6px 10px; font-size:11.5px; color:var(--vgd-muted); } #menu hr { border:0; border-top:1px solid var(--vgd-border); margin:6px 0; }
+  /* Khung nằm như tray: thu lại thì Windows chỉ để lộ đúng dải này, phần còn lại của trang vẫn giữ nguyên bên dưới */
+  .place { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:0 8px 6px; } .place button { font-size:12px; padding:5px 4px; } .place button[aria-pressed=true] { border-color:var(--vgd-accent); background:var(--vgd-tint); }
+  #strip { position:fixed; top:0; bottom:0; right:0; width:44px; padding:10px 0; display:flex; flex-direction:column; gap:12px; align-items:center; border:0; border-radius:0; border-left:1px solid var(--vgd-border); background:var(--vgd-surface); }
+  #strip.left { right:auto; left:0; border-left:0; border-right:1px solid var(--vgd-border); } #strip.left > svg { transform:scaleX(-1); }
+  #strip > svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #strip strong, #strip em { writing-mode:vertical-rl; font-style:normal; white-space:nowrap; } #strip em { font-size:12px; color:var(--vgd-muted); }
+  #strip i { width:10px; height:10px; flex:none; border-radius:50%; background:transparent; } #strip.work i, #strip.done i { background:var(--vgd-accent); } #strip.work i { animation:beat 1.4s ease-in-out infinite; }
+  #strip.ask { background:var(--vgd-accent); color:var(--vgd-on-accent); animation:beat 1.4s ease-in-out infinite; } #strip.ask em { color:inherit; font-weight:700; } #strip.ask i { background:currentColor; }
+  @media (prefers-reduced-motion:reduce) { #strip, #strip i { animation:none !important; } }
+  body.folded .vgd-split { visibility:hidden; }
+  /* Kiểu bong bóng nổi. Cỡ 56, 10, 16, 196 x 38, và khoảng nới 14 phải khớp với bubble.rb.
+     Trong hộp thoại SketchUp thì Windows cắt đúng theo hình. Cửa sổ riêng (soft) có nền trong suốt: trang tự vẽ mép và bóng đổ, cửa sổ nới thêm --pad mỗi phía */
+  /* --over-x, --over-y: hộp thoại SketchUp có lúc cho trang rộng hơn cửa sổ, phần thừa nằm bên phải và bên dưới (page_size trong bubble.rb) */
+  body.bubble { --pad:0px; --grip:0px; --right:calc(var(--pad) + var(--over-x, 0px)); --bottom:calc(var(--pad) + var(--over-y, 0px)); } body.bubble.soft { --pad:14px; --grip:4px; }
+  html.clear body { visibility:hidden; } html.clear, html.clear body, body.bubble.soft { background:transparent; }
+  body.bubble .vgd-split { position:fixed; top:var(--pad); right:var(--right); bottom:calc(var(--bottom) + 66px); left:var(--pad); height:auto; border:1px solid var(--vgd-border); border-radius:16px; }
+  body.bubble.top .vgd-split { top:calc(var(--pad) + 66px); bottom:var(--bottom); }
+  #bubble { position:fixed; right:var(--right); bottom:var(--bottom); width:56px; height:56px; padding:0; display:flex; align-items:center; justify-content:center; border:2px solid var(--vgd-surface); border-radius:50%; background:var(--vgd-accent); color:var(--vgd-on-accent); touch-action:none; }
+  #bubble:focus-visible { outline-offset:-6px; outline-color:var(--vgd-on-accent); }
+  #bubble svg { position:absolute; width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:transform var(--vgd-dur-switch) var(--vgd-ease), opacity var(--vgd-dur-switch) var(--vgd-ease); }
+  body.folded #bubble .shut, body:not(.folded) #bubble .chat { opacity:0; transform:rotate(-90deg) scale(.4); } body.top:not(.folded) #bubble .shut { transform:scaleY(-1); }
+  #bubble i { position:absolute; top:7px; right:7px; width:14px; height:14px; display:none; border-radius:50%; border:2px solid var(--vgd-surface); background:var(--vgd-danger); }
+  #bubble.ask i, #bubble.done i { display:block; } #bubble.done i { background:var(--vgd-success); }
+  #bubble::after { content:""; position:absolute; top:3px; right:3px; bottom:3px; left:3px; display:none; border-radius:50%; border:3px solid transparent; border-top-color:currentColor; animation:spin 1s linear infinite; }
+  #bubble.work::after { display:block; } #bubble.ask { animation:beat 1.4s ease-in-out infinite; }
+  #bubble-note { position:fixed; right:calc(var(--right) + 66px); bottom:calc(var(--bottom) + 9px); width:196px; height:38px; padding:0 14px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:19px; border-color:var(--vgd-accent); font-weight:600; }
+  body.left #bubble { right:auto; left:var(--pad); } body.left #bubble-note { right:auto; left:calc(var(--pad) + 66px); } body.top #bubble { bottom:auto; top:var(--pad); } body.top #bubble-note { bottom:auto; top:calc(var(--pad) + 9px); }
+  /* Mép để kéo khung to nhỏ: nằm phía đối diện bong bóng */
+  .pull { position:fixed; z-index:3; display:none; touch-action:none; } body.bubble:not(.folded) .pull { display:block; }
+  #pull-x { top:calc(var(--pad) + 14px); bottom:calc(var(--bottom) + 80px); left:calc(var(--pad) - var(--grip)); width:9px; cursor:ew-resize; } body.left #pull-x { left:auto; right:calc(var(--right) - var(--grip)); } body.top #pull-x { top:calc(var(--pad) + 80px); bottom:calc(var(--bottom) + 14px); }
+  #pull-y { top:calc(var(--pad) - var(--grip)); left:calc(var(--pad) + 14px); right:calc(var(--right) + 14px); height:9px; cursor:ns-resize; } body.top #pull-y { top:auto; bottom:calc(var(--bottom) - var(--grip)); }
+  #pull-xy { top:calc(var(--pad) - var(--grip)); left:calc(var(--pad) - var(--grip)); width:18px; height:18px; cursor:nwse-resize; } body.left #pull-xy { left:auto; right:calc(var(--right) - var(--grip)); cursor:nesw-resize; } body.top #pull-xy { top:auto; bottom:calc(var(--bottom) - var(--grip)); cursor:nesw-resize; } body.top.left #pull-xy { cursor:nwse-resize; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ---- riêng cửa sổ trong suốt: bóng đổ, chuyển động, nút tắt. Mọi thứ vẽ ra phải nằm gọn trong --pad */
+  body.soft { --shade:0 2px 10px rgba(0,0,0,.26); --x:100%; --y:100%; } body.soft.left { --x:0%; } body.soft.top { --y:0%; }
+  body.bubble.soft .vgd-split { background:var(--vgd-bg); box-shadow:var(--shade); transform-origin:var(--x) var(--y); transition:transform var(--vgd-dur-panel) cubic-bezier(.2,1.1,.4,1), opacity var(--vgd-dur-switch) ease; }
+  body.bubble.soft.folded .vgd-split { opacity:0; transform:scale(.3); transition:transform var(--vgd-dur-switch) cubic-bezier(.5,0,.9,.5), opacity var(--vgd-dur-switch) ease-in, visibility 0s var(--vgd-dur-switch); }
+  body.soft #bubble { box-shadow:var(--shade); transition:transform var(--vgd-dur-check) cubic-bezier(.3,1.6,.6,1), box-shadow var(--vgd-dur-check) ease; }
+  body.soft #bubble:hover { transform:scale(1.06); box-shadow:0 3px 11px rgba(0,0,0,.34); } body.soft #bubble:active { transform:scale(.92); }
+  body.soft.dragging #bubble { transform:scale(1.08); box-shadow:0 4px 10px rgba(0,0,0,.38); cursor:grabbing; }
+  body.soft #bubble i { top:auto; right:0; bottom:0; } body.soft #bubble.ask { animation:none; }
+  body.soft #bubble::before { content:""; position:absolute; top:-2px; right:-2px; bottom:-2px; left:-2px; display:none; border-radius:50%; border:3px solid var(--vgd-accent); animation:ring 1.6s ease-out infinite; } body.soft #bubble.ask::before { display:block; }
+  @keyframes ring { from { opacity:.9; } to { opacity:0; transform:scale(1.4); } }
+  body.soft #bubble-note { box-shadow:var(--shade); transform-origin:var(--x) 50%; animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.3,.4,1) backwards; }
+  body.soft.fresh #bubble { animation:pop .32s cubic-bezier(.2,1.5,.4,1); } @keyframes pop { from { opacity:0; transform:scale(.4); } }
+  #quit { position:fixed; right:calc(var(--right) - 5px); bottom:calc(var(--bottom) + 41px); width:22px; height:22px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--vgd-surface); box-shadow:0 1px 4px rgba(0,0,0,.3); opacity:0; transform:scale(.5); pointer-events:none; transition:opacity var(--vgd-dur-check) ease .25s, transform var(--vgd-dur-check) ease .25s; }
+  #quit svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; }
+  #bubble:hover ~ #quit, #bubble:focus-visible ~ #quit, #quit:hover, #quit:focus-visible { opacity:1; transform:none; pointer-events:auto; transition-delay:0s; } body.dragging #quit { opacity:0 !important; } #quit:hover { color:var(--vgd-danger); border-color:var(--vgd-danger); }
+  body.left #quit { right:auto; left:calc(var(--pad) + 39px); } body.top #quit { bottom:auto; top:calc(var(--pad) - 5px); }
+  #quit-card { position:fixed; z-index:6; top:50%; left:50%; width:290px; padding:14px; background:var(--vgd-surface); border:1px solid var(--vgd-border); border-radius:16px; box-shadow:var(--shade); transform:translate(-50%,-50%); }
+  #quit-card strong { font-size:14px; } #quit-card p { margin:6px 0 0; font-size:12.5px; } #quit-card .bad { color:var(--vgd-danger); } #quit-card .row { margin-top:12px; }
+  body.bubble #quit-card { top:auto; left:auto; right:calc(var(--right) + 66px); bottom:var(--bottom); max-width:calc(100vw - 66px - var(--pad) - var(--right)); transform:none; transform-origin:var(--x) var(--y); animation:pop var(--vgd-dur-panel) .1s cubic-bezier(.2,1.1,.4,1) backwards; }
+  body.bubble.left #quit-card { right:auto; left:calc(var(--pad) + 66px); } body.bubble.top #quit-card { bottom:auto; top:var(--pad); }
+  body.leaving > * { opacity:0 !important; transform:scale(.4) !important; transition:transform var(--vgd-dur-switch) ease-in, opacity var(--vgd-dur-switch) ease-in !important; animation:none !important; }
+  @media (prefers-reduced-motion:reduce) { button, #bubble, #bubble *, #bubble::before, #bubble::after, #bubble-note, #quit, #quit-card, .vgd-split, body.leaving > * { animation:none !important; transition:none !important; } }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body class="vgd-ui">
+<div class="vgd-split">
+<aside class="vgd-drawer" id="drawer" aria-label="Đoạn chat và cài đặt"><div class="vgd-drawer-in" id="drawer-in" hidden>
+  <div class="drawer-top"><strong>AI Chat</strong><button class="vgd-theme-btn" id="theme" type="button" aria-pressed="false"></button></div>
+  <button class="item" id="drawer-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg>Chat mới</button>
+  <button class="item" id="rules-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2"/></svg><span>Quy tắc</span></button>
+  <button class="item" id="know-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>Kinh nghiệm</span></button>
+  <button class="item" id="skills-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a3 3 0 0 1 3-1.5h11v15H8A3 3 0 0 0 5 20zM5 5v15M9 8h6"/></svg>Kỹ năng</button>
+  <button class="item" id="outside-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg>Claude bên ngoài</button>
+  <button class="item" id="craft-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>App thiết kế, Office, Craft</button>
+  <button class="item" id="phone-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg>Điện thoại (Telegram)</button>
+  <button class="item" id="kept-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8"/></svg>Bản cũ</button>
+  <button class="item" id="diary-open" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM8 6v12M16 6v12M4 10h4M4 14h4M16 10h4M16 14h4"/></svg>Nhật ký màn hình</button>
+  <button class="item" id="update-item" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg><span>Kiểm tra cập nhật</span><i id="update-dot" hidden></i></button>
+  <div id="place-box" hidden><div class="drawer-title">Chỗ đặt khung</div>
+  <div class="place" id="place"><button data-side="bubble" aria-pressed="false">Bong bóng</button><button data-side="left" aria-pressed="false">Mép trái</button><button data-side="right" aria-pressed="false">Mép phải</button><button data-side="free" aria-pressed="false">Tự do</button></div></div>
+  <label class="item" data-boot-box hidden title="Đăng nhập Windows là bong bóng tự mở, thu gọn sẵn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4M10.5 8l3.5 2.5-3.5 2.5z"/></svg><span>Mở cùng Windows</span><input type="checkbox" class="vgd-switch-input" data-boot></label>
+  <button class="item" id="drawer-quit" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v8M7.5 6.8a7 7 0 1 0 9 0"/></svg>Tắt bong bóng</button>
+  <div class="drawer-title" id="old-title">Đoạn chat cũ</div>
+  <div id="old-list"></div>
+  <button class="item" id="old-clear" hidden>Xoá tất cả đoạn chat cũ</button>
+  <div id="old-sure" role="alertdialog" aria-label="Xoá tất cả đoạn chat cũ" hidden><p></p><div class="row"><button id="old-go"></button><button id="old-no">Thôi</button></div></div>
+</div></aside>
+<section id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-name" hidden>
+  <div id="viewer-top"><strong id="viewer-name"></strong><span id="viewer-count"></span>
+    <button id="viewer-open" title="Mở bằng phần mềm mặc định của máy" hidden>Mở bằng phần mềm của máy</button>
+    <button class="icon" id="viewer-close" aria-label="Đóng" title="Đóng (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="viewer-body"><div id="viewer-space"><div id="viewer-stage"></div><div id="viewer-pins"></div></div>
+    <aside id="viewer-side" aria-label="Ghi chú trên ảnh" hidden><p id="viewer-hint"></p><div id="viewer-list"></div><div class="row" id="viewer-done"><button class="main" id="viewer-send">Gửi cho bot</button><button id="viewer-later">Viết thêm</button></div></aside></div>
+  <div id="viewer-foot">
+    <div><button class="write" id="viewer-note" aria-pressed="false" title="Bấm vào chỗ cần sửa trên hình rồi ghi" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button></div>
+    <div><button class="icon" id="viewer-back" aria-label="Món trước" title="Món trước (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><button class="icon" id="viewer-next" aria-label="Món sau" title="Món sau (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
+    <div id="viewer-pages" hidden><button class="icon" id="viewer-up" aria-label="Trang trước" title="Trang trước (Page Up)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg></button><span id="viewer-page" role="status"></span><button class="icon" id="viewer-down" aria-label="Trang sau" title="Trang sau (Page Down)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
+    <div id="viewer-zoom" hidden><button class="icon" id="viewer-out" aria-label="Thu nhỏ" title="Thu nhỏ (-)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><button id="viewer-size" title="Bấm để vừa khung"></button><button class="icon" id="viewer-in" aria-label="Phóng to" title="Phóng to (+), hoặc lăn chuột"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div>
+  </div>
+</section>
+<div class="vgd-split-main" id="main">
+<div id="top">
+<header>
+  <button class="icon" id="drawer-open" aria-label="Đoạn chat cũ và kỹ năng" title="Đoạn chat cũ, kỹ năng, sáng tối" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <button class="icon" id="read" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="loud" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  <div><span id="file"></span><button id="folder" title="Đổi thư mục làm việc"></button></div>
+  <button class="icon" id="phone-top" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM10.5 18h3"/></svg></button>
+  <button class="icon su" id="pins-open" aria-expanded="false" title="Comment: ghim lên model để bot sửa đúng chỗ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11h-8l-4 4v-4H5z"/></svg><span class="badge" id="pins-count" hidden></span></button>
+  <button class="icon" id="new" aria-label="Chat mới" title="Chat mới (đoạn này được cất lại)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l.9-3.6L16.4 4.9a1.8 1.8 0 0 1 2.7 2.7L8.6 18.1zM13 19h6"/></svg></button>
+  <button class="icon" id="fold" aria-label="Thu gọn khung chat" title="Thu gọn thành dải mỏng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l7 7-7 7M18 5v14"/></svg></button>
+  <button class="icon" id="small" aria-label="Thu nhỏ thành bong bóng" title="Thu nhỏ thành bong bóng, chat vẫn chạy" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12"/></svg></button>
+  <button class="icon" id="big" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button>
+</header>
+<div id="rooms" role="group" aria-label="Các đoạn chat đang mở" hidden></div>
+<div id="programs" role="status" aria-label="Phần mềm đang mở" hidden></div>
+</div>
+<section id="pins" class="su" aria-label="Comment trên model" hidden>
+  <strong id="pin-file"></strong>
+  <div id="pin-draft" hidden><strong></strong><div class="talk"><textarea id="pin-text" placeholder="Cần sửa gì ở chỗ này? Enter để lưu, Shift+Enter xuống dòng" aria-label="Nội dung comment"></textarea><button class="icon mic" type="button" data-for="pin-text"></button></div>
+    <div class="row"><button class="main" id="pin-save">Lưu comment</button><button id="pin-cancel">Bỏ</button></div></div>
+  <div class="row"><button id="pin-tool"></button></div>
+  <p id="pin-note"></p>
+  <div id="pin-list" class="vgd-selectable"></div>
+</section>
+<main id="log" aria-live="polite">
+  <section id="setup" hidden>
+    <strong id="setup-title"></strong>
+    <p id="setup-text"></p>
+    <p id="setup-error" class="bad vgd-selectable" hidden></p>
+    <div class="row"><button class="main" id="setup-go"></button><button id="setup-cancel" hidden>Huỷ</button></div>
+  </section>
+  <section id="rules" data-teach="rules" hidden>
+    <strong>Quy tắc</strong>
+    <p>Lời dặn mọi model đều theo: Claude, Gemini, ChatGPT, ở mọi file trên máy này. Quy tắc không đổi được cấp độ quyền, xoá và lưu đè file vẫn hỏi.</p>
+    <div class="taught" role="status" hidden></div>
+    <div id="rule-list" class="vgd-selectable"></div>
+    <textarea id="rule-text" rows="2" maxlength="500" placeholder="Ví dụ: Gọi tôi là anh. Ván mặc định 18 mm." aria-label="Quy tắc mới"></textarea>
+    <p id="rule-error" class="bad" role="alert" hidden></p>
+    <div class="row"><button class="main" id="rule-add">Thêm</button><button data-md="rules">Thêm từ file .md</button><button id="rules-close">Đóng</button></div>
+    <p id="rule-size"></p>
+    <details><summary>File .md viết sao</summary><pre># Cách làm của tôi
+- Ván mặc định dày 18 mm
+- Tên món viết hoa, không dấu</pre>Mỗi gạch đầu dòng là một quy tắc. Kéo file thả vào đây cũng được.</details>
+  </section>
+  <section id="know" data-teach="notes" hidden>
+    <strong>Kinh nghiệm</strong>
+    <p>Điều rút ra khi làm, để lần sau bot khỏi mắc lại. Gặp đúng việc thì bot áp dụng, dùng chung cho cả ba hãng.</p>
+    <div class="taught" role="status" hidden></div>
+    <div id="know-offers" class="vgd-selectable"></div>
+    <div id="know-list" class="vgd-selectable"></div>
+    <textarea id="know-text" rows="2" maxlength="600" placeholder="Ví dụ: Tủ âm tường phải trừ 20 mm mỗi bên để lắp." aria-label="Kinh nghiệm mới"></textarea>
+    <input class="line" id="know-topic" maxlength="40" placeholder="Việc gì (Tủ bếp, Mặt bằng...)" aria-label="Việc gì">
+    <p id="know-error" class="bad" role="alert" hidden></p>
+    <div class="row"><button class="main" id="know-add">Thêm</button><button data-md="notes">Thêm từ file .md</button><button id="know-close">Đóng</button></div>
+    <label class="know-switch"><input type="checkbox" class="vgd-switch-input" id="know-offering"><span>Bot tự đề xuất, tôi bấm Lưu mới ghi</span></label>
+    <p id="know-size"></p>
+    <details><summary>File .md viết sao</summary><pre># Tủ bếp
+- Chừa 20 mm hai bên để lắp
+
+# Mặt bằng
+- Tắt tag trần trước khi chụp</pre>Tựa đề là tên việc, mỗi gạch đầu dòng là một kinh nghiệm. Kéo file thả vào đây cũng được.</details>
+  </section>
+  <section id="skills" data-teach="skills" hidden>
+    <strong>Kỹ năng (skill)</strong>
+    <p>Mỗi kỹ năng dạy bot cách làm một loại việc, bot tự mở ra khi gặp đúng việc. Cả ba hãng đều đọc được; script trong gói .skill thì chỉ Claude chạy được.</p>
+    <div class="taught" role="status" hidden></div>
+    <div id="skill-list"></div>
+    <div class="row"><button class="main" data-md="skills">Thêm từ file .md</button><button id="skill-add">Thêm gói .skill</button><button id="skills-close">Đóng</button></div>
+    <details><summary>File .md viết sao</summary><pre># Dựng tủ bếp
+> Dùng khi: dựng hoặc sửa tủ bếp
+
+1. Hỏi rộng, sâu, cao.
+2. Dựng hông trước, rồi đáy, nóc.</pre>Mỗi file là một kỹ năng, chọn nhiều file một lần được. Kéo file thả vào đây cũng được.</details>
+  </section>
+  <section id="outside" hidden>
+    <strong>Claude bên ngoài</strong>
+    <p>Cho Claude Code và app Claude trên máy này xem, dựng, sửa model trong SketchUp, khỏi qua khung chat. Chỉ trong máy này, không mở ra mạng. Xoá file, lưu đè, comment người khác viết thì vẫn hỏi ở đây.</p>
+    <p id="outside-none" hidden>Phần này nằm trong SketchUp. Mở SketchUp rồi quay lại đây để bật.</p>
+    <div id="outside-has">
+    <label><input type="checkbox" class="vgd-switch-input" id="outside-on"><span>Cho Claude bên ngoài kết nối</span></label>
+    <p id="outside-now" role="status"></p>
+    <div class="row"><button class="main" id="outside-take" hidden>Nối cửa sổ SketchUp đang làm</button></div>
+    <div id="outside-more" hidden>
+      <fieldset><legend>Được làm tới đâu</legend><div id="outside-levels"></div></fieldset>
+      <div class="row"><button class="main" id="outside-code">Nối với Claude Code</button><button class="main" id="outside-app">Tạo gói cài cho app Claude</button></div>
+      <details><summary>Việc khác</summary><div class="row"><button id="outside-copy">Chép lệnh nối</button><button id="outside-remove">Gỡ khỏi Claude Code</button><button id="outside-key">Đổi khoá</button></div></details>
+      <details id="outside-log"><summary>Vừa làm gì trong SketchUp</summary><ul></ul></details>
+    </div>
+    <p id="outside-said" role="status" hidden></p>
+    </div>
+    <div class="row"><button id="outside-undo" hidden>Hoàn tác phần vừa làm</button><button id="outside-close">Đóng</button></div>
+  </section>
+  <section id="craft" hidden>
+    <div id="design" hidden><strong>Phần mềm thiết kế</strong>
+    <p>Bật phần mềm nào thì bot vẽ, sửa thẳng trong file đang mở ở đó. Bản trước khi sửa được cất lại, lưu và xuất đè thì hỏi trước, trừ khi tin nhắn đã nói rõ.</p>
+    <div id="design-list"></div></div>
+    <div id="office" hidden><strong>Word, Excel, PowerPoint</strong>
+    <p>Bật phần mềm nào thì bot sửa thẳng trong file đang mở ở đó. Bản trước khi sửa được cất lại, lưu thì hỏi trước, trừ khi tin nhắn đã nói rõ.</p>
+    <div id="office-list"></div></div>
+    <strong>App Craft</strong>
+    <p id="craft-about"></p>
+    <div id="craft-list"></div>
+    <p id="craft-folder"></p>
+    <div class="row"><button id="craft-pick">Chọn thư mục</button><button id="craft-close">Đóng</button></div>
+  </section>
+  <section id="phone" hidden>
+    <strong>Điện thoại (Telegram)</strong>
+    <p>Nhắn từ điện thoại, bot trong khung chat làm trên máy tính này rồi trả lời về điện thoại. Máy phải mở, không ngủ, và bong bóng đang chạy.</p>
+    <p id="phone-error" class="bad" role="alert" hidden></p>
+    <div id="phone-new">
+      <ol>
+        <li>Mở Telegram ngay trên máy tính này để khỏi gõ tay mã dài.<div class="row"><button data-phone-open="web">Mở Telegram trên web</button></div></li>
+        <li>Mở BotFather, nhắn <code>/newbot</code>, đặt tên, rồi đặt tên người dùng có chữ <code>bot</code> ở cuối.<div class="row"><button data-phone-open="cha">Mở BotFather</button></div></li>
+        <li>BotFather trả về một dòng mã. Chép dòng đó, dán vào đây.</li>
+      </ol>
+      <input class="line" id="phone-token" type="password" autocomplete="off" spellcheck="false" placeholder="Dán mã bot vào đây" aria-label="Mã bot">
+      <div class="row"><button class="main" id="phone-go">Nối</button></div>
+      <p>Mã này như chìa khoá: chỉ dán ở đây, đừng gửi cho ai.</p>
+    </div>
+    <div id="phone-pair" hidden>
+      <div id="phone-code-box"><div id="phone-qr"></div><div>Mở máy ảnh điện thoại, quét mã này, bấm <b>Bắt đầu</b> (Start) trong Telegram.<br><br>Không quét được thì tìm <b id="phone-bot"></b> trong Telegram, nhắn 8 số:<span id="phone-code" class="vgd-selectable"></span><small id="phone-left"></small></div></div>
+      <div class="row"><button id="phone-again">Mã mới</button><button id="phone-cancel">Bỏ</button></div>
+    </div>
+    <div id="phone-who" hidden>
+      <p>Tài khoản <b id="phone-name"></b> vừa gửi đúng mã. Có phải anh/chị không? Bấm đúng thì từ giờ tài khoản này sai việc được máy tính này.</p>
+      <div class="row"><button class="main" id="phone-yes">Đúng là tôi</button><button id="phone-no">Không phải</button></div>
+    </div>
+    <div id="phone-linked" hidden>
+      <label><input type="checkbox" class="vgd-switch-input" id="phone-on"><span>Nghe tin từ điện thoại</span></label>
+      <p id="phone-now" role="status"></p>
+      <p>Việc nhắn ở máy tính mà bot cần xác nhận: 1 phút không ai đụng máy thì hỏi qua điện thoại.</p>
+      <p>Việc xong có file thì điện thoại có nút để nhận. File quá 50 MB, Telegram không gửi được, thì chép vào <b id="phone-folder" class="vgd-selectable"></b>.</p>
+      <div class="row"><button id="phone-pick">Chọn thư mục Drive</button></div>
+      <label data-boot-box hidden><input type="checkbox" class="vgd-switch-input" data-boot><span>Mở bong bóng cùng Windows, để máy khởi động lại vẫn nhắn được</span></label>
+      <div class="row"><button id="phone-unpair">Ngắt điện thoại</button></div>
+    </div>
+    <p>Tin nhắn, ảnh và file gửi về điện thoại đi qua máy chủ Telegram. Ai vào được tài khoản Telegram đó thì sai việc được máy này, nên bật mật khẩu hai lớp và khoá app Telegram. Trừ khi bật Toàn quyền, xoá, lưu đè vẫn phải bấm cho phép.</p>
+    <div class="row"><button id="phone-close">Đóng</button></div>
+  </section>
+  <section id="kept" hidden>
+    <strong>Bản cũ</strong>
+    <p id="kept-about"></p>
+    <p id="kept-said" role="status" hidden></p>
+    <div id="kept-list"></div>
+    <div class="row"><button id="kept-folder">Mở thư mục</button><button id="kept-close">Đóng</button></div>
+  </section>
+  <section id="diary" hidden>
+    <strong>Nhật ký màn hình</strong>
+    <p>Bot sửa gì trong phần mềm thì chụp lại cửa sổ đó, kèm giờ, việc, file. Xong việc thì ghép thành video tua nhanh. Ảnh chỉ nằm trên máy này, không gửi cho bot nên không tốn token.</p>
+    <label class="know-switch"><input type="checkbox" class="vgd-switch-input" id="diary-on"><span>Ghi nhật ký</span></label>
+    <p id="diary-about"></p>
+    <p id="diary-said" role="status" hidden></p>
+    <div id="diary-list"></div>
+    <div class="row"><button id="diary-folder">Mở thư mục</button><button id="diary-close">Đóng</button></div>
+  </section>
+  <section id="update" hidden>
+    <strong>Cập nhật VGD AI Chat</strong>
+    <p id="update-now" role="status"></p>
+    <p id="update-error" class="bad" role="alert" hidden></p>
+    <ul id="update-notes"></ul>
+    <p id="update-wait" hidden></p>
+    <label><input type="checkbox" class="vgd-switch-input" id="update-trial"><span>Nhận cả bản thử (beta)</span></label>
+    <p>Cập nhật giữ nguyên đoạn chat, cài đặt, quy tắc, kỹ năng, nối điện thoại. Cài hỏng thì tự trả lại bản đang dùng.</p>
+    <div class="row"><button class="main" id="update-go">Cập nhật</button><button id="update-check">Kiểm tra lại</button><button id="update-cancel">Thôi, để sau</button><button id="update-close">Đóng</button></div>
+  </section>
+  <section id="welcome" hidden><h1>Hôm nay làm gì với model này?</h1><p>Nhắn việc cần làm, hoặc bấm một gợi ý rồi sửa lại.</p><div id="ideas"></div></section>
+  <div id="messages" class="vgd-selectable"></div>
+  <div id="asks"></div>
+  <section id="undo" hidden><div class="row"><button id="undo-go" title="Lùi hết phần bot sửa trong lượt vừa rồi">Hoàn tác cả lượt</button><button id="backup-open" title="Mở thư mục chứa các bản .skp chép trước khi bot sửa">Mở bản sao lưu</button></div></section>
+  <section id="plan" hidden><strong>Kế hoạch đã xong. Làm luôn chứ?</strong><div class="row"><button class="main" data-mode="acceptEdits">Làm, tự sửa (Accept edits)</button><button data-mode="default">Làm, hỏi từng bước (Manual)</button><button id="plan-more">Sửa tiếp kế hoạch</button></div></section>
+</main>
+<footer>
+  <button class="icon" id="down" aria-label="Xuống cuối đoạn chat" title="Xuống cuối" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 12.5l6 6 6-6"/></svg></button>
+  <div id="doing"><span id="activity" role="status"></span><span id="clock" title="Thời gian bot làm lượt này, không tính lúc chờ anh/chị bấm"></span></div>
+  <div id="elsewhere" role="status" hidden><span></span><button id="elsewhere-stop">Dừng</button></div>
+  <div id="apps" role="status" hidden><span></span><button id="apps-go"></button></div>
+  <div id="offer" role="status" hidden><span></span><button class="main" id="offer-yes">Lưu</button><button id="offer-open">Sửa</button><button id="offer-no">Bỏ qua</button></div>
+  <div id="long" role="status" hidden><span></span><button id="long-brief" hidden>Rút gọn</button><button id="long-close">Để sau</button></div>
+  <div id="update-bar" role="status" hidden><span></span><button class="main" id="bar-go">Cập nhật</button><button id="bar-more">Xem</button><button id="bar-later">Để sau</button><button id="bar-cancel">Thôi</button><button id="bar-seen">Đóng</button></div>
+  <div id="briefing" role="status" hidden>Đang rút gọn đoạn chat cho đỡ token, cứ nhắn tiếp</div>
+  <div id="queue" role="group" aria-label="Tin đang chờ" hidden></div>
+  <div id="composer">
+    <div id="images"></div>
+    <div id="files"></div>
+    <p id="files-long" role="status" hidden></p>
+    <textarea id="text" rows="1" placeholder="Nhắn cho bot, dán hoặc kéo tệp vào đây" title="Enter để gửi, Shift+Enter xuống dòng" aria-label="Tin nhắn"></textarea>
+    <div class="row"><button class="icon" id="add" aria-label="Thêm" title="Thêm tệp, comment, kỹ năng" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="write" id="note" type="button" aria-haspopup="menu" title="Chụp khung nhìn đang mở rồi ghi ngay lên chỗ cần sửa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.2-4.6 6.5-8 6.5-11a6.5 6.5 0 1 0-13 0c0 3 2.3 6.4 6.5 11zM10.6 8.4L12.2 7.2v5.6"/></svg> Ghi chú</button><button class="write" id="boss" type="button" aria-label="Điều phối" aria-pressed="false" title="Điều phối: bot chỉ chia việc, mỗi phần mềm một bot làm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v5M12 9H6v4M12 9h6v4M9.8 4h4.4M3.5 13h5v6h-5zM15.5 13h5v6h-5zM9.5 16h5"/></svg><span>Điều phối</span></button><button class="icon" id="snip" type="button" aria-label="Chụp vùng" title="Chụp một vùng trên màn hình, như trang LayOut, rồi gửi kèm" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14M3 7h14v14"/></svg></button><span class="gap"></span>
+      <button class="icon mic" type="button" data-for="text"></button>
+      <button class="icon" id="stop" aria-label="Dừng" title="Dừng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button><button class="icon" id="send" aria-label="Gửi" title="Gửi (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11.5L12 5.5l6 6"/></svg></button></div>
+    <input type="file" id="pick-file" multiple hidden><input type="file" id="pick-md" accept=".md,.markdown,.txt" multiple hidden>
+  </div>
+  <div id="voice" role="status" hidden><p></p><div id="voice-bar" hidden><i></i></div><div class="row"><button class="main" id="voice-go">Đồng ý, mở micro</button><button id="voice-close"></button></div></div>
+  <div id="read-bar" role="status" hidden><p></p><div class="row"><button class="main" id="read-go"></button><button id="read-close"></button></div></div>
+  <div class="picks"><button class="pick" id="mode" aria-haspopup="menu" title="Cấp độ quyền (Ctrl+Shift+M)"><span></span></button>
+  <button class="pick" id="model" aria-haspopup="menu"><span></span></button>
+  <details id="limits"><summary title="Bấm để xem chi tiết"><svg id="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="all" cx="10" cy="10" r="8"/><circle class="used" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="0 100"/></svg><span></span></summary><div id="usage" hidden></div><div id="limits-bars"></div><pre id="limits-text" class="vgd-selectable" hidden></pre><p id="limits-note"></p>
+    <div class="row"><button id="limits-read">Cập nhật</button><button id="limits-page">Mở trang hạn mức</button></div><div id="brief-set" hidden><label title="Đoạn chat dài thì bot lập phiếu tóm tắt rồi làm tiếp từ phiếu, tin sau nhẹ hơn"><input type="checkbox" class="vgd-checkbox" id="brief-auto"> Tự rút gọn đoạn chat dài</label><button id="brief-now">Rút gọn ngay</button></div></details></div>
+  <div id="mode-note" hidden><span></span> <button id="full-off" hidden>Tắt Toàn quyền</button></div>
+</footer>
+</div>
+</div>
+<button id="strip" title="Mở khung chat" aria-label="Mở khung chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5l-7 7 7 7M6 5v14"/></svg><i></i><strong>AI Chat</strong><em></em></button>
+<div class="pull" id="pull-x"></div><div class="pull" id="pull-y"></div><div class="pull" id="pull-xy"></div>
+<button id="bubble" aria-expanded="true" hidden><svg class="chat" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.5V5M9 11.3v2.4M15 11.3v2.4M10.9 3.9a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0M5.5 7.5h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-7l-4 3v-3h-2a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg><i></i></button>
+<button id="quit" aria-label="Tắt bong bóng" title="Tắt bong bóng" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+<button id="bubble-note" hidden></button>
+<section id="quit-card" role="alertdialog" aria-labelledby="quit-title" aria-describedby="quit-text quit-cost" hidden>
+  <strong id="quit-title">Tắt hẳn bong bóng?</strong>
+  <p id="quit-cost" class="bad" hidden></p>
+  <p id="quit-text">Mở lại: bấm biểu tượng VGD AI Chat ngoài màn hình, nút VGD AI Chat trong SketchUp, menu VGD trong 3ds Max, hoặc gõ VGDCHAT trong AutoCAD. Đoạn chat vẫn còn.</p>
+  <div class="row"><button class="main" id="quit-go">Tắt</button><button id="quit-no">Để đó</button></div>
+</section>
+<div id="menu" role="menu" tabindex="-1" hidden></div>
+<script src="places.js"></script>
+<script src="files.js"></script>
+<script src="viewer.js"></script>
+<script src="notes.js"></script>
+<script src="teach.js"></script>
+<script src="phone.js"></script>
+<script src="kept.js"></script>
+<script src="diary.js"></script>
+<script src="update.js"></script>
+<script src="queue.js"></script>
+<script src="jobs.js"></script>
+<script src="brief.js"></script>
+<script src="voice.js"></script>
+<script src="read.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let images = [], live = null, liveText = '', running = false, settingUp = false, draftTimer = null, filling = false;
+// Tab SketchUp mà khung chat đang hiện. busyElsewhere: bot đang bận ở một tab khác
+let tabId = null, busyElsewhere = false;
+// Khung chat này nằm trong phần mềm nào (shared.rb), và phần mềm khác có đang trả lời không
+let app = 'su', busyApp = false;
+// Nhắc mở chat mới khi cuộc trò chuyện dài từ LONG_CHAT token; bấm Để sau thì dài thêm LONG_STEP mới nhắc lại
+const LONG_CHAT = 80000, LONG_STEP = 50000;
+let nextReminder = LONG_CHAT;
+
+const escapeHtml = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Link thành nút: bấm thì mở bằng trình duyệt, không đổi trang của khung chat. Chữ khác địa chỉ thì hiện thêm tên trang thật
+function link(address, label) {
+  const host = address.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].split('@').pop();
+  return `<button type="button" class="link" data-link="${address}" title="${address}">${label}</button>` + (label.includes(host) ? '' : ` <small>(${host})</small>`);
+}
+// Chữ đã qua escapeHtml rồi mới tìm dấu định dạng, nên không thẻ HTML nào của bot lọt được vào trang
+const styled = s => s.split(/(`[^`]+`)/).map((part, i) => i % 2 ? (PLACE_WHOLE.test(part.slice(1, -1)) ? spot(part.slice(1, -1), '<code>' + part.slice(1, -1) + '</code>') : '<code>' + part.slice(1, -1) + '</code>') : part
+  .split(/(\[[^\]\n]+\]\(https?:\/\/[^\s()*]+(?:\([^\s()*]*\)[^\s()*]*)*\)|https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s|*])+)/).map((piece, j) => {
+    if (!(j % 2)) return placesOnly(piece);
+    const named = piece.match(/^\[([^\]]+)\]\((.*)\)$/);
+    if (named) return /&(?:lt|gt|quot);/.test(named[2]) ? piece : link(named[2], named[1]);
+    const tail = piece.match(piece.includes('(') ? /[.,;:!?\]]*$/ : /[.,;:!?)\]]*$/)[0], address = piece.slice(0, piece.length - tail.length);
+    return link(address, address) + tail;
+  }).join('')).join('').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const inline = s => styled(escapeHtml(s));
+
+const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+const isRule = line => line !== undefined && line.includes('|') && cells(line).every(c => /^:?-+:?$/.test(c));
+function table(head, rule, rows) {
+  const align = cells(rule).map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : '');
+  const row = (line, tag) => '<tr>' + align.map((a, i) => `<${tag}${a ? ` class="${a}"` : ''}>${inline(cells(line)[i] || '')}</${tag}>`).join('') + '</tr>';
+  return `<div class="table"><table><thead>${row(head, 'th')}</thead><tbody>${rows.map(r => row(r, 'td')).join('')}</tbody></table></div>`;
+}
+
+function markdown(text) {
+  return text.split(/(```[\s\S]*?(?:```|$))/).map(part => {
+    if (part.startsWith('```')) return '<pre><code>' + escapeHtml(part.replace(/^```.*\n?/, '').replace(/```$/, '')) + '</code></pre>';
+    let html = '', list = '';
+    const close = () => { if (list) html += `</${list}>`; list = ''; };
+    const lines = part.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.includes('|') && isRule(lines[i + 1])) {
+        const start = i + 2;
+        i += 1;
+        while (i + 1 < lines.length && lines[i + 1].includes('|')) i += 1;
+        close(); html += table(line, lines[start - 1], lines.slice(start, i + 1));
+        continue;
+      }
+      const item = line.match(/^\s*(?:([-*])|(\d+)[.)])\s+(.*)/);
+      if (item) {
+        const kind = item[1] ? 'ul' : 'ol';
+        if (list !== kind) { close(); html += `<${kind}>`; list = kind; }
+        // Giữ đúng số bot viết, kể cả khi có dòng khác chen giữa danh sách
+        html += (item[2] ? `<li value="${item[2]}">` : '<li>') + inline(item[3]) + '</li>';
+      } else if (line.trim()) { close(); html += (/^#+\s/.test(line) ? '<p class="h">' : '<p>') + inline(line.replace(/^#+\s*/, '')) + '</p>'; }
+    }
+    close();
+    return html;
+  }).join('');
+}
+
+const toBottom = () => { $('log').scrollTop = $('log').scrollHeight; };
+// Đang kéo lên đọc phần trên thì không giật xuống cuối khi có chữ mới
+const atBottom = () => $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 60;
+
+// sent: ảnh, tệp gửi kèm tin này (sent_files.rb)
+// more: gc, loi khi tin có ghi chú đánh số (notes.js)
+function addMessage(role, text, from, sent, more = {}) {
+  if (role === 'board') return placeBoard();
+  if (role === 'phieu') return placeBrief(text, more);
+  const follow = role === 'user' || atBottom(), el = document.createElement('div');
+  el.className = 'msg ' + role + (role === 'user' && !filling ? ' now' : '');
+  if (role === 'steps') el.appendChild(stepList(text));
+  else if (role === 'assistant') el.innerHTML = markdown(text);
+  else if (sent && sent.length) {
+    // Dòng cuối kể tên tệp là cho bản cũ đọc, ở đây đã có hình
+    const said = document.createElement('div');
+    said.textContent = more.gc ? more.loi || '' : text.replace(/(^|\n)\[[^\n]*\]$/, '');
+    el.appendChild(sentThings(sent));
+    if (said.textContent) el.appendChild(said);
+    if (more.gc && sentPins(sent).length) el.appendChild(noteSheet(sent, more.gc));
+  } else if (role === 'note') el.innerHTML = placesOnly(escapeHtml(text));
+  else el.textContent = text;
+  $('welcome').hidden = true;
+  if (more.dt) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn từ điện thoại'; $('messages').appendChild(where); }
+  if (more.dp) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Từ bot điều phối'; $('messages').appendChild(where); }
+  // Tin nhắn ở phần mềm khác thì ghi rõ nơi nhắn
+  if (role === 'user' && (from || 'su') !== app) { const where = document.createElement('div'); where.className = 'from'; where.textContent = 'Nhắn trong ' + APPS[from || 'su'].name; $('messages').appendChild(where); }
+  $('messages').appendChild(el);
+  if (follow) toBottom();
+  return el;
+}
+
+// Các việc bot đã làm, thu gọn thành một dòng, bấm mới xổ ra
+function stepList(text) {
+  const box = document.createElement('details'), summary = document.createElement('summary'), list = document.createElement('ul'), steps = [];
+  text.split('\n').forEach(line => {
+    const name = line.replace(/^Đang (.)/, (_, c) => c.toUpperCase()), last = steps[steps.length - 1];
+    if (last && last.name === name) last.times += 1; else steps.push({ name, times: 1 });
+  });
+  box.className = 'steps';
+  summary.textContent = steps.length === 1 ? stepName(steps[0]) : `Đã làm ${text.split('\n').length} bước`;
+  steps.forEach(s => { const li = document.createElement('li'); li.textContent = stepName(s); list.appendChild(li); });
+  box.append(summary, list);
+  return box;
+}
+const stepName = s => s.name + (s.times > 1 ? ` (${s.times} lần)` : '');
+
+// Dòng nhỏ dưới câu trả lời cuối của lượt: model nào, làm bao lâu, bao nhiêu token
+function signLast(by) {
+  const all = [...$('messages').children], from = all.map(m => m.classList.contains('user')).lastIndexOf(true);
+  const last = all.slice(from + 1).filter(m => /\b(assistant|steps)\b/.test(m.className)).pop();
+  if (!last || (last.nextSibling && last.nextSibling.className === 'by')) return;
+  const follow = atBottom(), el = document.createElement('div'), name = document.createElement('b'), rest = document.createElement('span'), [who, why] = whichModel(by);
+  el.className = 'by'; el.title = why;
+  name.textContent = who;
+  rest.textContent = [by.work !== undefined && duration(by.work), by.new !== undefined && `gửi ${count(by.new + (by.cached || 0))}, trả lời ${count(by.out || 0)}`].filter(Boolean).map(t => ' · ' + t).join('');
+  const copy = document.createElement('button');
+  copy.className = 'icon'; copy.title = 'Chép câu trả lời'; copy.setAttribute('aria-label', copy.title);
+  copy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 5H7a2 2 0 0 0-2 2v9"/></svg>';
+  copy.onclick = () => copyText(last.innerText);
+  const text = document.createElement('div'); text.append(name, rest);
+  el.append(copy, text);
+  last.after(el);
+  if (follow) toBottom();
+}
+
+// Hãng báo model đã trả lời thì hiện đúng model đó; không báo thì nói là model đã chọn
+function whichModel(by) {
+  const ids = by.ids.length ? ` (${by.ids.join(', ')})` : '', asked = (by.asked || '').replace(' (1M)', '');
+  if (by.answered.length) {
+    const who = by.answered.join(', ');
+    return [who + (asked && !by.answered.includes(asked) ? ` (đã chọn ${asked})` : ''), `${by.engine} báo về: model đã trả lời là ${who}${ids}.`];
+  }
+  if (!by.asked) return [`${by.engine}, chưa rõ model`, `${by.engine} không báo model đã trả lời, và plugin chưa hỏi được danh sách model.`];
+  return ['Đã chọn ' + by.asked, by.reports ? `Lượt này dừng trước khi ${by.engine} báo model.` : `${by.engine} không báo lại model đã trả lời. Đây là model plugin đã yêu cầu${ids}${by.engine === 'ChatGPT' ? '; máy chủ đổi sang model khác thì có báo' : ''}.`];
+}
+
+function copyText(text) {
+  const box = document.createElement('textarea');
+  box.value = text; document.body.appendChild(box); box.select();
+  const done = document.execCommand('copy'); box.remove();
+  return done;
+}
+
+function dropLive() { if (live) live.remove(); live = null; liveText = ''; }
+
+function setRunning(value) {
+  running = value;
+  document.body.classList.toggle('running', value);
+  if (value) closeMenu();
+  $('stop').hidden = !value;
+  refreshSend();
+  tellQueue();
+  $('mode').disabled = value;
+  $('model').disabled = value || settingUp;
+  tellNew();
+  clearInterval(clockTimer);
+  $('clock').textContent = '';
+  if (value) $('activity').textContent = 'Đang nghĩ…';
+  else { dropLive(); document.querySelectorAll('#messages .question').forEach(q => q.remove()); }
+  showStrip();
+}
+
+// ---- đồng hồ của lượt đang chạy. Số giây tính ở phía SketchUp, ở đây chỉ đếm tiếp cho khỏi giật
+let clockTimer = null;
+const two = n => String(n).padStart(2, '0');
+
+function showClock(e) {
+  clearInterval(clockTimer);
+  const start = performance.now() - e.seconds * 1000;
+  const draw = () => {
+    const s = Math.floor((performance.now() - start) / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    $('clock').textContent = (h ? h + ':' + two(m) : m) + ':' + two(s % 60);
+  };
+  draw();
+  if (!e.ticking) return;
+  clockTimer = setInterval(draw, 250);
+  if ($('activity').textContent === WAITING) $('activity').textContent = 'Đang làm tiếp…';
+}
+
+function duration(seconds) {
+  const s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return [h && h + ' giờ', m && m + ' phút', !h && (s % 60 || !m) && s % 60 + ' giây'].filter(Boolean).join(' ');
+}
+
+const WAITING = 'Đang chờ anh/chị cho phép';
+function questionCard(e, buttons, answer) {
+  const el = document.createElement('div');
+  el.className = 'question';
+  if (e.place) el.dataset.app = e.place.app;
+  el.innerHTML = (e.place ? `<span class="where">Trong <b>${escapeHtml(e.place.app)}</b>${e.place.file ? ': ' + escapeHtml(e.place.file) : ''}</span>` : '') + `<strong>${e.rule ? 'Lưu quy tắc này cho mọi model?' : escapeHtml(e.title)}</strong>` +
+    (e.where ? `<p>Trong model: ${escapeHtml(e.where)}</p>` : '') +
+    (e.files.length ? `<p>File: ${escapeHtml(e.files.join(', '))}</p>` : '') +
+    (e.permanent ? '<p>Ctrl+Z không lấy lại được việc này.</p>' : '') +
+    (e.comment ? `<div class="strange">${escapeHtml(e.detail)}</div>`
+      : `<details${e.detail.length < 120 ? ' open' : ''}><summary>Xem lệnh</summary><pre><code>${escapeHtml(e.detail)}</code></pre></details>`);
+  const row = document.createElement('div'); row.className = 'row';
+  buttons.forEach(([label, allowed, again, css]) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.className = css;
+    b.onclick = () => { el.remove(); tellQueue(); answer(allowed, again); };
+    row.appendChild(b);
+  });
+  el.appendChild(row);
+  return el;
+}
+
+function addQuestion(e) {
+  if ($('q' + e.id)) return;
+  const buttons = e.rule ? [['Lưu', true, false, 'main'], ['Không lưu', false, false, '']] : [['Cho phép', true, false, 'main'], ['Không', false, false, '']];
+  if (e.again) buttons.splice(1, 0, ['Cho phép hết lượt này', true, true, '']);
+  const el = questionCard(e, buttons, (allowed, again) => sketchup.answer(e.id, allowed, again));
+  el.id = 'q' + e.id;
+  $('messages').appendChild(el);
+  $('activity').textContent = WAITING;
+  tellQueue();
+  toBottom();
+}
+
+// [tiêu đề, lời dẫn, chữ trên nút, việc khi bấm]; không có nút là đang chạy
+const setupStep = e => ({
+  missing: [`Bước 1/2: Cài ${e.name}`, `Bấm nút để tải và cài công cụ chính thức từ ${e.site}. Chỉ làm một lần trên máy này.`, 'Cài đặt', 'install'],
+  installing: [`Đang cài ${e.name}…`, 'Mất vài phút tuỳ mạng. Cứ để khung này mở, xong sẽ tự sang bước đăng nhập.'],
+  logged_out: ['Bước 2/2: Đăng nhập', `Bấm nút, trình duyệt sẽ mở trang của ${e.name}. Đăng nhập tài khoản của mình rồi bấm đồng ý.`, 'Đăng nhập', 'login'],
+  logging_in: ['Đang chờ đăng nhập…', 'Đăng nhập trên trình duyệt rồi quay lại đây. Không thấy trang mở ra thì bấm Huỷ và đăng nhập lại.']
+}[e.state]);
+
+function showSetup(e) {
+  // Đang cài hoặc đang đăng nhập thì khoá ô chọn model, đổi hãng lúc đó là cắt ngang
+  settingUp = !!e.busy;
+  $('model').disabled = running || settingUp;
+  const step = setupStep(e);
+  $('setup').hidden = !step;
+  $('folder').title = 'Đổi thư mục làm việc' + (e.account ? '. Tài khoản: ' + e.account : '');
+  $('text').disabled = document.querySelector('.mic[data-for=text]').disabled = !!step;
+  if (!step) return;
+  $('setup-title').textContent = step[0];
+  $('setup-text').textContent = step[1];
+  $('setup-error').textContent = e.error || '';
+  $('setup-error').hidden = !e.error;
+  $('setup-go').hidden = !step[2];
+  $('setup-go').textContent = step[2] || '';
+  $('setup-go').dataset.action = step[3] || '';
+  $('setup-cancel').hidden = !!step[2];
+  $('log').scrollTop = 0;
+}
+
+// ---- bảng chọn bật lên từ một nút, dùng chung cho cấp độ quyền, model và nút +
+let menuFrom = null;
+
+// items: { label, note, checked, alone, run } (alone: ô bật tắt riêng, không thuộc nhóm chọn một) hoặc { text } là dòng ghi chú; group, open cho dòng tên hãng
+function openMenu(button, items) {
+  const menu = $('menu'), again = menuFrom === button;
+  menu.textContent = '';
+  items.forEach(item => {
+    if (item.text) { const p = document.createElement('p'); p.textContent = item.text; return menu.appendChild(p); }
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', item.checked === undefined ? 'menuitem' : item.alone ? 'menuitemcheckbox' : 'menuitemradio');
+    b.textContent = item.label;
+    if (item.note) { const note = document.createElement('small'); note.textContent = item.note; b.appendChild(note); }
+    if (item.checked !== undefined) b.setAttribute('aria-checked', item.checked);
+    if (item.group) { b.className = 'group'; b.setAttribute('aria-expanded', item.open); }
+    b.onclick = () => { if (!item.group) closeMenu(); item.run(); };
+    menu.appendChild(b);
+  });
+  menu.hidden = false;
+  menuFrom = button;
+  button.setAttribute('aria-expanded', true);
+  const at = button.getBoundingClientRect();
+  // Nút ở nửa trên của khung thì bảng xổ xuống
+  const below = at.top < innerHeight / 2;
+  menu.style.top = below ? at.bottom + 6 + 'px' : 'auto';
+  menu.style.bottom = below ? 'auto' : innerHeight - at.top + 6 + 'px';
+  menu.style.maxHeight = (below ? innerHeight - at.bottom : at.top) - 14 + 'px';
+  menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+  if (!again) (menu.querySelector('[aria-checked=true]') || menu.querySelector('button') || menu).focus();
+}
+
+function closeMenu(back) {
+  if (!menuFrom) return;
+  $('menu').hidden = true;
+  menuFrom.setAttribute('aria-expanded', false);
+  const from = menuFrom;
+  if (back) from.focus();
+  menuFrom = null;
+  if (from.dataset.program) showPrograms(programs);
+}
+
+const toggleMenu = (button, build) => { if (menuFrom === button) closeMenu(true); else { closeMenu(); build(); } };
+document.addEventListener('mousedown', e => { if (menuFrom && !$('menu').contains(e.target) && !menuFrom.contains(e.target)) closeMenu(); });
+$('menu').addEventListener('keydown', e => {
+  const all = [...$('menu').querySelectorAll('button')], i = all.indexOf(document.activeElement);
+  const next = { ArrowDown: all[i + 1] || all[0], ArrowUp: all[i - 1] || all[all.length - 1], Home: all[0], End: all[all.length - 1] }[e.key];
+  if (next) { e.preventDefault(); next.focus(); }
+  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(true); }
+});
+
+// ---- model. Mỗi model là [giá trị, tên, mã thật]; mã trống nghĩa là chưa hỏi được công cụ của hãng
+let modelData = { groups: [], value: '' }, openGroup = null;
+const isDefault = m => m[0].endsWith(':');
+
+function showModels(e) {
+  modelData = e;
+  const group = e.groups.find(g => g.models.some(m => m[0] === e.value)), chosen = group && group.models.find(m => m[0] === e.value);
+  if (!chosen) return;
+  $('model').firstElementChild.textContent = chosen[2] ? chosen[1] : `${group.label} ${chosen[1].replace(group.label, '').trim().toLowerCase()}`;
+  $('model').title = chosen[2] ? `Model sẽ dùng: ${chosen[2]}` : e.busy ? 'Đang hỏi tên đầy đủ của model…' : 'Chưa hỏi được tên đầy đủ của model';
+  if (menuFrom === $('model')) modelMenu();
+}
+
+function modelMenu() {
+  if (menuFrom !== $('model')) openGroup = modelData.value.split(':')[0];
+  const items = [];
+  modelData.groups.forEach(g => {
+    const open = g.id === openGroup;
+    items.push({ label: g.label, group: true, open, run: () => { openGroup = open ? null : g.id; modelMenu(); [...$('menu').querySelectorAll('.group')][modelData.groups.indexOf(g)].focus(); } });
+    if (!open) return;
+    g.models.forEach(m => items.push({
+      label: isDefault(m) ? 'Mặc định' : m[1], checked: m[0] === modelData.value,
+      note: isDefault(m) && m[2] ? `Hiện là ${m[1]} (${m[2]})` : m[2] || 'Chưa biết là bản nào',
+      run: () => sketchup.pick_model(m[0])
+    }));
+    items.push({ text: g.reports ? 'Tên model đã trả lời do Claude Code báo về, ghi dưới mỗi câu trả lời.'
+      : g.id === 'openai' ? 'ChatGPT không báo lại model đã trả lời. Dưới câu trả lời là model đã chọn; máy chủ tự đổi model khác thì có báo.' : `${g.label} không báo lại model đã trả lời. Dưới câu trả lời là model đã chọn.` });
+    if (g.id === modelData.value.split(':')[0]) items.push({ label: modelData.busy ? 'Đang hỏi danh sách…' : 'Cập nhật danh sách model', run: () => sketchup.read_models() });
+  });
+  openMenu($('model'), items);
+}
+
+let modeData = { modes: [], value: '' };
+function showMode(e) {
+  modeData = e;
+  const mode = e.modes.find(m => m[0] === e.value), full = e.value === 'toanQuyen', risky = full || e.value === 'bypassPermissions';
+  $('mode').firstElementChild.textContent = mode[1];
+  $('mode').classList.toggle('risky', risky);
+  $('mode-note').hidden = !risky;
+  $('mode-note').firstElementChild.textContent = full ? 'Đang bật Toàn quyền: ' + mode[2].charAt(0).toLowerCase() + mode[2].slice(1) : risky ? mode[2] : '';
+  $('full-off').hidden = !full;
+  document.body.classList.toggle('full', full);
+  const shown = !$('plan').hidden;
+  $('plan').hidden = !e.planned;
+  if (e.planned && !shown) toBottom();
+}
+
+function modeMenu() {
+  openMenu($('mode'), [...modeData.modes.map(([id, name, about]) => ({ label: name, note: about, checked: id === modeData.value, run: () => sketchup.pick_mode(id) })),
+    { text: 'Trừ Toàn quyền, cấp nào thì xoá file, lưu đè cũng hỏi, trừ khi anh/chị nhắn rõ tên file.' },
+    { label: 'Được lưu file đang mở', note: (modeData.save_open ? 'Đang bật. ' : 'Đang tắt. ') + 'Bật thì bot và Claude bên ngoài lưu file đang mở vào đúng chỗ cũ mà không hỏi. Xoá, đổi tên, lưu tên khác, lưu đè file khác vẫn hỏi.',
+      checked: !!modeData.save_open, alone: true, run: () => sketchup.save_open(!modeData.save_open) }]);
+}
+
+function addMenu() {
+  openMenu($('add'), [
+    { label: 'Thêm tệp từ máy', note: 'Ảnh, PDF, Word, Excel, chữ, bản vẽ', run: () => $('pick-file').click() },
+    ...(document.body.dataset.su === 'mo' ? [{ label: 'Đặt comment lên model SketchUp', note: 'Bấm vào món cần sửa rồi ghi', run: () => openPins(true) }] : []),
+    { label: 'Dạy bot', note: 'Quy tắc, kinh nghiệm, kỹ năng, nhận file .md', run: teachMenu }]);
+}
+
+function teachMenu() {
+  openMenu($('add'), [
+    { label: 'Quy tắc', note: 'Điều bot phải theo ở mọi việc', run: () => openRules(true) },
+    { label: 'Kinh nghiệm', note: 'Điều rút ra khi làm, dùng khi gặp đúng việc', run: () => openKnow(true) },
+    { label: 'Kỹ năng', note: 'Cách làm trọn một loại việc', run: () => openSkills(true) }]);
+}
+
+// Mở lại đoạn cũ thì đoạn đang hiện được cất vào danh sách này
+function showOld(list) {
+  const mine = list.filter(chat => chat.cua).length;
+  $('old-title').textContent = mine ? 'Đoạn chat của ' + list[0].cua : list.length ? 'Đoạn chat cũ' : 'Chưa có đoạn chat cũ';
+  $('old-list').textContent = '';
+  // Chỉ bong bóng chung xoá hết một lần được (clear_room.rb)
+  $('old-clear').hidden = !list.length || app !== 'chung'; $('old-sure').hidden = true;
+  list.forEach((chat, i) => {
+    if (mine && i === mine) { const title = document.createElement('div'); title.className = 'drawer-title'; title.textContent = 'Đoạn chat khác'; $('old-list').appendChild(title); }
+    const row = document.createElement('div'), open = document.createElement('button'), remove = document.createElement('button');
+    row.className = 'old'; open.className = 'item'; remove.className = 'remove';
+    open.innerHTML = `<span>${escapeHtml(chat.title)}</span><small>${escapeHtml(chat.at)}</small>`;
+    open.title = chat.title;
+    open.onclick = () => { openDrawer(false); leaveDraft(() => sketchup.open_old(i)); };
+    remove.textContent = 'Xoá';
+    // Xoá là mất hẳn nên phải bấm hai lần
+    remove.onclick = () => { if (remove.classList.contains('sure')) return sketchup.delete_old(i); remove.classList.add('sure'); remove.textContent = 'Xoá hẳn?'; };
+    remove.onblur = () => { remove.classList.remove('sure'); remove.textContent = 'Xoá'; };
+    row.append(open, remove);
+    $('old-list').appendChild(row);
+  });
+}
+
+// Xoá hết: hỏi một lần, có số đoạn. Đoạn đang mở và đoạn đang làm dở thì giữ
+function askClear(e) {
+  const words = $('old-sure').firstElementChild;
+  $('old-sure').hidden = false; $('old-clear').hidden = true;
+  $('old-go').hidden = !e.count; $('old-go').textContent = `Xoá ${e.count} đoạn`; $('old-no').textContent = e.count ? 'Thôi' : 'Đóng';
+  words.textContent = (e.count ? `Xoá hẳn ${e.count} đoạn chat cũ? Xoá rồi không lấy lại được. ` : 'Không còn đoạn nào để xoá. ') +
+    `Giữ lại đoạn đang mở${e.busy ? ` và ${e.busy} đoạn đang làm dở` : ''}. File thiết kế và bản cũ đã cất không bị đụng tới.`;
+  (e.count ? $('old-go') : $('old-no')).scrollIntoView({ block: 'nearest' }); $('old-no').focus();
+}
+$('old-clear').onclick = () => sketchup.clear_old(false);
+$('old-go').onclick = () => { $('old-sure').hidden = true; sketchup.clear_old(true); };
+$('old-no').onclick = () => { $('old-sure').hidden = true; $('old-clear').hidden = false; $('old-clear').focus(); };
+
+// Mở: hiện nội dung, chờ hai khung hình rồi trượt ra. Đóng: trượt vào xong mới ẩn, để phím Tab không đi vào ngăn đang đóng
+let drawerTimer = null;
+function openDrawer(open) {
+  clearTimeout(drawerTimer);
+  $('drawer-open').setAttribute('aria-expanded', open);
+  if (open) {
+    tellWindow('cung_windows');
+    $('drawer-in').hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if ($('drawer-open').getAttribute('aria-expanded') === 'true') $('drawer').classList.add('open'); }));
+  } else {
+    $('drawer').classList.remove('open');
+    drawerTimer = setTimeout(() => { $('drawer-in').hidden = true; }, 220);
+  }
+}
+const drawerShown = () => $('drawer-open').getAttribute('aria-expanded') === 'true';
+
+const APPS = {
+  su: { name: 'SketchUp', title: 'Hôm nay làm gì với model này?', ideas: ['Vẽ tủ 1200 x 600 x 2200, chia 3 đợt', 'Đo và kiểm mấy khối đang chọn', 'Làm theo comment trên model'] },
+  chung: { name: 'bong bóng chung', title: 'Hôm nay làm gì?', ideas: ['Lấy tủ bếp bên SketchUp dựng qua 3ds Max', 'Vẽ mặt bằng phòng này từ SketchUp qua AutoCAD', 'Các file đang mở có những gì?'] },
+  // Khung riêng của các bản trước, còn trong đoạn chat cũ
+  max: { name: '3ds Max' }, cad: { name: 'AutoCAD' }
+};
+function showApp(id) {
+  app = id;
+  document.body.dataset.app = id;
+  $('note').hidden = id !== 'chung';
+  if (id !== 'chung') $('programs').hidden = true;
+  $('craft-item').hidden = $('phone-item').hidden = $('diary-open').hidden = id !== 'chung';
+  $('welcome').querySelector('h1').textContent = APPS[id].title;
+  $('ideas').textContent = '';
+  APPS[id].ideas.forEach(text => {
+    const b = document.createElement('button');
+    b.textContent = text;
+    b.onclick = () => { $('text').value = text; grow(); keepDraft(); $('text').focus(); };
+    $('ideas').appendChild(b);
+  });
+}
+showApp('su');
+
+// Bong bóng chung không gắn với file nào, các file đang mở nằm ở hàng #programs
+function showFile(e) {
+  $('file').textContent = app === 'chung' ? 'VGD AI Chat' : e.file;
+  $('folder').textContent = 'Thư mục: ' + e.folder;
+}
+
+// ---- nhiều đoạn chat cùng làm ở bong bóng chung (rooms.rb). Từ hai đoạn mới hiện hàng này
+// state: ask (chờ cho phép), work, done (xong mà chưa xem), trống là đang rảnh
+const ROOM_STATES = { ask: 'chờ cho phép', work: 'đang làm', done: 'đã xong, chưa xem', '': '' };
+let rooms = { now: '', list: [] };
+function showRooms(e) {
+  const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.room : null;
+  rooms = e;
+  $('rooms').hidden = !e.list.length;
+  $('rooms').textContent = '';
+  e.list.forEach(room => {
+    const box = document.createElement('div'), name = document.createElement('button'), title = document.createElement('span'), shut = document.createElement('button'), here = room.id === e.now;
+    box.className = [here && 'now', room.state].filter(Boolean).join(' ');
+    name.type = shut.type = 'button'; name.className = 'name'; name.dataset.room = room.id;
+    title.textContent = room.title;
+    name.title = [room.title, ROOM_STATES[room.state]].filter(Boolean).join(', ');
+    name.setAttribute('aria-label', name.title); name.setAttribute('aria-pressed', here);
+    name.append(document.createElement('i'), title);
+    name.onclick = () => { if (!here) goRoom(room.id); };
+    shut.className = 'shut'; shut.title = 'Bỏ đoạn này khỏi hàng, vẫn còn trong đoạn chat cũ'; shut.setAttribute('aria-label', 'Bỏ đoạn ' + room.title);
+    shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+    shut.onclick = () => leaveDraft(() => sketchup.room_close(room.id));
+    box.append(name, shut); $('rooms').appendChild(box);
+  });
+  const again = at && $('rooms').querySelector(`[data-room="${at}"]`);
+  if (again) again.focus();
+  tellNew();
+  showStrip();
+}
+function tellNew() { $('new').title = running && rooms.now ? 'Chat mới (đoạn này làm tiếp phía sau)' : running ? 'Bot đang làm dở, chờ xong rồi mở chat mới' : 'Chat mới (đoạn này được cất lại)'; }
+// Đoạn khác đang chờ cho phép, đang làm hoặc vừa xong
+const awayRoom = state => rooms.list.find(room => room.id !== rooms.now && room.state === state);
+// Bấm vào bong bóng đang báo thì tới đúng đoạn nó báo
+function nextRoom() {
+  if (document.querySelector('#messages .question, #asks .question')) return null;
+  return awayRoom('ask') || (!running && !unseen && awayRoom('done')) || null;
+}
+function goRoom(id) { leaveDraft(() => sketchup.room(id)); }
+// Cất chữ đang gõ vào đoạn này rồi mới qua đoạn khác
+function leaveDraft(go) {
+  if (filesBusy()) return addMessage('note', 'Tệp đang được đọc, chờ một chút rồi đổi đoạn chat.');
+  if (draftTimer) saveDraft();
+  go();
+}
+
+// ---- ba ô phần mềm ở bong bóng chung: đang mở file gì, đèn báo, bấm để mở hoặc đưa cửa sổ ra trước
+// state: lam (bot đang làm), dung (người dùng vừa dùng), mo, dong. unsaved: tên các file còn thay đổi chưa lưu
+// machine: PhanMem.cs báo máy này cài bản nào, cái nào đang chạy
+let programs = null, machine = [];
+function showPrograms(e) {
+  programs = e;
+  const su = e.list.find(p => p.id === 'su');
+  document.body.dataset.su = su && su.state !== 'dong' ? 'mo' : '';
+  $('programs').hidden = false;
+  const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.program : null;
+  // Đang chọn bản thì khoan vẽ lại, không thì bảng chọn mất chỗ bám
+  if (!menuFrom || !menuFrom.dataset.program) {
+    $('programs').textContent = '';
+    e.list.forEach(p => $('programs').appendChild(programTile(p, machine.find(m => m.id === p.id))));
+    showCraftTile();
+  }
+  const again = at && $('programs').querySelector(`[data-program=${at}]`);
+  if (again) again.focus();
+  $('folder').textContent = 'Thư mục: ' + e.folder;
+}
+
+function programTile(p, here) {
+  const box = document.createElement('button'), name = document.createElement('b'), file = document.createElement('span'), led = document.createElement('i');
+  const open = p.state !== 'dong', missing = !open && here && !here.ban.length, unsaved = p.unsaved || [];
+  const [light, state] = missing ? ['none', 'chưa cài'] : unsaved.length ? ['unsaved', 'có thay đổi chưa lưu'] : open ? ['on', 'đang mở']
+    : here && here.chay ? ['on', 'đang mở, chưa nối'] : here && here.cho ? ['on busy', 'đang khởi động'] : ['', 'chưa mở'];
+  box.type = 'button'; box.dataset.program = p.id;
+  box.className = [{ lam: 'work', dung: 'used', mo: '', dong: 'shut' }[p.state], missing && 'missing'].filter(Boolean).join(' ');
+  box.disabled = !shell || missing;
+  led.className = ('led ' + light + (p.state === 'lam' ? ' busy' : '')).trim();
+  name.textContent = p.name;
+  file.textContent = !open ? state : p.file ? p.file + (p.count > 1 ? ` (+${p.count - 1})` : '') : `${p.count} cửa sổ`;
+  box.title = [`${p.name}: ${state}`, unsaved.length ? `Chưa lưu: ${unsaved.join(', ')}` : '', open && (p.path || p.file), { lam: 'Bot đang làm ở đây', dung: 'Cửa sổ vừa dùng' }[p.state],
+    !shell || missing ? '' : open || (here && here.chay) ? 'Bấm để đưa cửa sổ ra trước' : 'Bấm để mở' + (here && here.ban.length > 1 ? ' ' + here.ban[here.dung].ten + ', chuột phải để chọn bản khác' : '')].filter(Boolean).join('. ');
+  box.setAttribute('aria-label', box.title);
+  if (here && here.icon) { const icon = document.createElement('img'); icon.src = here.icon; icon.alt = ''; box.appendChild(icon); }
+  box.append(name, led, file);
+  box.onclick = () => tellWindow(`mo ${p.id} -1`);
+  box.oncontextmenu = event => { event.preventDefault(); if (shell && here && here.ban.length) toggleMenu(box, () => openMenu(box, here.ban.map((one, i) => ({ label: one.ten, note: one.chay ? 'Đang mở, bấm để đưa ra trước' : i === here.dung ? 'Bản dùng gần nhất' : '', run: () => tellWindow(`mo ${p.id} ${i}`) })))); };
+  return box;
+}
+
+// ---- Phần mềm thiết kế, Office và app Craft: có trên máy thì mới có nút, tắt sẵn, bật từng phần mềm
+let craft = { list: [], office: [], design: [], folder: '' }, craftWatch = null;
+function showCraft(e) {
+  craft = { office: [], design: [], ...e };
+  showCraftTile();
+  $('office').hidden = !craft.office.length;
+  showSwitches($('office-list'), craft.office);
+  $('design').hidden = !craft.design.length;
+  showSwitches($('design-list'), craft.design);
+  const found = e.list.length > 0;
+  $('craft-about').textContent = found ? 'Bật app nào thì bot dùng được app đó, nhắn việc kèm tên file là làm. App chạy ngầm, bot chỉ dùng file trong thư mục đã chọn. Lưu đè file có sẵn thì hỏi trước, trừ khi tin nhắn đã nói rõ.'
+    : 'Chưa thấy app Craft nào trên máy này. Cài bằng ArtCraft Launcher rồi mở lại mục này.';
+  $('craft-folder').hidden = $('craft-pick').hidden = !found;
+  $('craft-folder').textContent = e.folder ? 'Thư mục: ' + e.folder : 'Chưa chọn thư mục.';
+  $('craft-pick').textContent = e.folder ? 'Đổi thư mục' : 'Chọn thư mục';
+  showSwitches($('craft-list'), e.list);
+}
+function showSwitches(list, apps) {
+  const ids = apps.map(one => one.id).join();
+  // Chỉ vẽ lại khi có thêm hoặc bớt app, để công tắc đang bấm không mất chỗ bám
+  if (list.dataset.ids !== ids) {
+    list.dataset.ids = ids; list.textContent = '';
+    apps.forEach(one => {
+      const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
+      input.type = 'checkbox'; input.className = 'vgd-switch-input'; input.id = 'craft-' + one.id;
+      input.onchange = () => sketchup.craft_on(one.id, input.checked);
+      text.append(one.name, document.createElement('small'));
+      label.append(input, text); list.appendChild(label);
+    });
+  }
+  apps.forEach(one => {
+    const input = $('craft-' + one.id), about = one.about || '';
+    input.checked = one.on;
+    input.nextElementSibling.lastElementChild.textContent = one.on && one.problem ? `Chưa dùng được: ${one.problem}.` : about.charAt(0).toUpperCase() + about.slice(1);
+  });
+}
+function showCraftTile() {
+  const old = $('craft-open'), again = old && document.activeElement === old;
+  if (old) old.remove();
+  const apps = [...craft.design, ...craft.office, ...craft.list];
+  if (!apps.length) return;
+  const box = document.createElement('button'), text = document.createElement('span'), on = apps.filter(one => one.on && !one.problem);
+  box.type = 'button'; box.id = 'craft-open'; box.className = craft.working ? 'work' : on.length ? '' : 'shut';
+  box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7zM13 7.5h7M16.5 4v7M4 16.5h7M7.5 13v7"/></svg>';
+  text.textContent = on.length ? `App ${on.length}` : 'App';
+  box.title = [craft.design.length && 'phần mềm thiết kế', craft.office.length && 'Office', 'app Craft'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + ': ' + (on.length ? 'đang bật ' + on.map(one => one.name).join(', ') : 'đang tắt') + '. Bấm để bật, tắt';
+  box.setAttribute('aria-label', box.title); box.setAttribute('aria-expanded', !$('craft').hidden);
+  box.appendChild(text);
+  box.onclick = () => openCraft($('craft').hidden);
+  $('programs').appendChild(box);
+  if (again) box.focus();
+}
+function openCraft(open) {
+  $('craft').hidden = !open;
+  $('craft-item').setAttribute('aria-expanded', open);
+  if ($('craft-open')) $('craft-open').setAttribute('aria-expanded', open);
+  clearInterval(craftWatch);
+  if (open) {
+    openRules(false); openKnow(false); openSkills(false); openPhone(false); openKept(false); openDiary(false); openUpdate(false); $('log').scrollTop = 0; sketchup.craft();
+    // Vừa cài app xong quay lại thì thấy ngay
+    craftWatch = setInterval(() => sketchup.craft(), 3000);
+  }
+}
+
+// ---- khung nằm như tray: áp mép trái, mép phải hoặc tự do (dock.rb)
+let tray = { able: false, side: 'free', folded: false }, unseen = false, wasRunning = false;
+function showTray(e) {
+  const before = tray, opened = tray.folded && !e.folded, waits = opened && nextRoom();
+  if (opened) unseen = false;
+  tray = e;
+  $('place-box').hidden = !e.able;
+  document.querySelectorAll('#place button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === e.side));
+  const round = e.side === 'bubble';
+  document.querySelector('#place [data-side=bubble]').hidden = !e.bubble;
+  $('fold').hidden = e.side === 'free' || round;
+  $('fold').firstElementChild.style.transform = e.side === 'left' ? 'scaleX(-1)' : '';
+  document.body.classList.toggle('folded', e.folded);
+  $('strip').hidden = !e.folded || round;
+  document.body.classList.toggle('bubble', round);
+  document.body.classList.toggle('top', round && e.corner[0] === 't');
+  document.body.classList.toggle('left', round && e.corner[1] === 'l');
+  document.body.classList.toggle('soft', Boolean(e.soft));
+  const over = e.over || [0, 0];
+  document.body.style.setProperty('--over-x', over[0] + 'px'); document.body.style.setProperty('--over-y', over[1] + 'px');
+  $('small').hidden = $('big').hidden = !round;
+  $('big').title = e.big ? 'Trả về cỡ cũ' : 'Phóng to hết chỗ trống'; $('big').setAttribute('aria-label', $('big').title); $('big').setAttribute('aria-pressed', Boolean(e.big));
+  $('big').querySelector('path').setAttribute('d', e.big ? 'M8.5 8.5v-3h10v10h-3M5.5 8.5h10v10h-10z' : 'M5.5 5.5h13v13h-13z');
+  // Khung tự do thì cửa sổ có nút thu nhỏ, phóng to của Windows (Khung.cs)
+  if (before.side !== e.side || !before.able) tellWindow(e.side === 'free' ? 'tu_do' : 'gan');
+  if (!before.able) tellSize();
+  if (e.soft && round && e.folded && before.corner && before.corner !== e.corner) leaveGhost(before.corner);
+  $('bubble').hidden = !round;
+  $('quit').hidden = !round || !e.soft; $('drawer-quit').hidden = !e.soft;
+  if (before.side !== e.side || before.folded !== e.folded || before.corner !== e.corner) askQuit(false);
+  showStrip();
+  if (waits) goRoom(waits.id);
+  if (e.soft && document.documentElement.classList.contains('clear')) {
+    document.documentElement.classList.remove('clear');
+    document.body.classList.add('fresh');
+    setTimeout(() => document.body.classList.remove('fresh'), 400);
+    // Vẽ xong rồi mới báo cho cửa sổ hiện
+    requestAnimationFrame(() => tellWindow(round ? 'tron' : 'vuong'));
+  }
+}
+
+// Cửa sổ riêng của bong bóng chung (Khung.cs). Trong SketchUp thì không có
+const shell = window.chrome && chrome.webview;
+const tellWindow = said => { if (shell) shell.postMessage(said); };
+if (shell) shell.addEventListener('message', e => { 
+  if (e.data === 'cat') sketchup.fold(tray.folded, devicePixelRatio);
+  // Mở từ ngoài màn hình thì bung luôn khung chat
+  else if (e.data === 'bung') { if (tray.folded) sketchup.fold(false, devicePixelRatio); }
+  // Bấm vào thông báo của Windows
+  else if (e.data.loai === 'mo_doan') { if (tray.folded) sketchup.fold(false, devicePixelRatio); sketchup.room(e.data.doan); }
+  else if (e.data.loai === 'phan_mem') { machine = e.data.list; if (programs) showPrograms(programs); }
+  else if (e.data.loai === 'cung_windows') document.querySelectorAll('[data-boot]').forEach(box => { box.checked = e.data.bat; });
+  else if (e.data.loai === 'loi') addMessage('note', e.data.chu);
+  else if (e.data.loai === 'anh_chup') { addFiles([new File([Uint8Array.from(atob(e.data.anh), c => c.charCodeAt(0))], 'vùng chụp.png', { type: 'image/png' })]); $('text').focus(); }
+});
+// Chụp vùng (ChupVung.cs): ảnh vào ô nhắn như ảnh dán, bấm vào ảnh thì ghi chú lên được
+$('snip').hidden = !shell;
+$('snip').onclick = () => tellWindow('chup');
+// Mở cùng Windows (Khung.cs): cửa sổ làm rồi báo lại, nút gạt theo đúng tình trạng thật
+document.querySelectorAll('[data-boot-box]').forEach(box => { box.hidden = !shell; });
+document.querySelectorAll('[data-boot]').forEach(box => { box.onchange = () => tellWindow('cung_windows ' + Number(box.checked)); });
+tellWindow('cung_windows');
+
+// Bản sao mang cùng id để ăn cùng kiểu dáng; nó đứng sau nên $('bubble') vẫn là nút thật
+// Bong bóng qua góc khác của cửa sổ thì để bản cũ đứng lại tới khi cửa sổ dời xong, cho khỏi nháy.
+function leaveGhost(corner) {
+  const copy = $('bubble').cloneNode(true), left = corner[1] === 'l', top = corner[0] === 't';
+  copy.tabIndex = -1; copy.setAttribute('aria-hidden', 'true');
+  Object.assign(copy.style, { left: left ? 'var(--pad)' : 'auto', right: left ? 'auto' : 'var(--pad)', top: top ? 'var(--pad)' : 'auto', bottom: top ? 'auto' : 'var(--pad)', pointerEvents: 'none', animation: 'none', transition: 'none' });
+  document.body.appendChild(copy);
+  setTimeout(() => copy.remove(), 400);
+}
+
+// ---- tắt hẳn bong bóng: hỏi một câu, nói rõ mất gì và mở lại ở đâu
+function askQuit(open) {
+  if (open === !$('quit-card').hidden) return;
+  $('quit-card').hidden = !open;
+  if (open) {
+    const asking = document.querySelector('#messages .question, #asks .question');
+    const cost = [asking ? 'Bot đang chờ cho phép: tắt là không cho phép, việc đang làm dừng lại.' : running ? 'Bot đang làm dở: tắt là việc đó dừng lại.' : '', $('text').value.trim() || images.length ? 'Tin đang soạn sẽ mất.' : '', queue && queue.list.length ? `${queue.list.length} tin chưa làm sẽ mất.` : '', boardMoving() ? 'Bảng việc đang chạy: tắt là các bot dừng lại, mở lại rồi bấm Chạy tiếp.' : ''].filter(Boolean);
+    $('quit-cost').textContent = cost.join(' '); $('quit-cost').hidden = !cost.length;
+    closeMenu();
+  }
+  tellNote();
+  // Có cái để mất thì con trỏ nằm ở nút không mất gì
+  if (open) $($('quit-cost').hidden ? 'quit-go' : 'quit-no').focus();
+}
+
+// Cửa sổ chỉ lộ những chỗ có hình: báo ô nào đang hiện cạnh bong bóng, cỡ bao nhiêu
+function tellNote() {
+  const card = $('quit-card');
+  $('bubble-note').hidden = !$('bubble-note').textContent || !card.hidden;
+  if (card.hidden) sketchup.bubble_note(!$('bubble-note').hidden); else sketchup.bubble_note(true, card.offsetWidth, card.offsetHeight);
+}
+
+// Dải mỏng: chờ cho phép thì nổi bật, đang làm thì có đồng hồ, làm xong mà chưa xem thì có dấu chấm
+function showStrip() {
+  // Còn tin chờ thì bot chạy tiếp ngay, chưa phải là xong
+  if (wasRunning && !running && tray.folded && !queueMoving() && !boardMoving()) unseen = true;
+  wasRunning = running;
+  const asking = document.querySelector('#messages .question, #asks .question');
+  document.body.classList.toggle('asking', Boolean(asking));
+  if (!tray.folded) { if (tray.side === 'bubble') showBubble('', ''); return; }
+  const state = asking || awayRoom('ask') || boardAsks() ? 'ask' : running || queueMoving() || boardMoving() || awayRoom('work') ? 'work' : unseen || awayRoom('done') ? 'done' : '';
+  $('strip').className = [tray.side === 'left' && 'left', state].filter(Boolean).join(' ');
+  const said = { ask: asking && asking.dataset.app ? asking.dataset.app + ' chờ cho phép' : !asking && boardAsks() ? boardAsks() : !asking && awayRoom('ask') ? 'Đoạn khác chờ cho phép' : 'Chờ anh/chị cho phép', work: boardMoving() && !running ? 'Đang chạy bảng việc' : 'Đang làm ' + $('clock').textContent, done: 'Đã xong, bấm để xem', '': '' }[state];
+  $('strip').querySelector('em').textContent = said;
+  $('strip').setAttribute('aria-label', `Mở khung chat${said ? '. ' + said : ''}`);
+  if (tray.side === 'bubble') showBubble(state, said);
+}
+
+// Bong bóng nổi (bubble.rb): lời nhắn cạnh bong bóng hiện khi chờ cho phép, và một lúc khi vừa làm xong
+let bubbleState = '', noteTimer = null;
+function showBubble(state, said) {
+  const label = tray.folded ? `Mở khung chat${said ? '. ' + said : ''}` : 'Thu khung chat thành bong bóng';
+  $('bubble').title = label; $('bubble').setAttribute('aria-label', label); $('bubble').setAttribute('aria-expanded', !tray.folded);
+  if (state === bubbleState) return;
+  bubbleState = state;
+  $('bubble').className = state;
+  clearTimeout(noteTimer);
+  showNote(state === 'ask' || state === 'done' ? said : '');
+  if (state === 'done') noteTimer = setTimeout(() => showNote(''), 10000);
+}
+function showNote(text) {
+  $('bubble-note').textContent = text;
+  tellNote();
+}
+
+// ---- Claude bên ngoài: Claude Code, app Claude trên cùng máy
+function openOutside(open) {
+  $('outside').hidden = !open;
+  $('outside-open').setAttribute('aria-expanded', open);
+  if (open) {
+    openRules(false); openKnow(false); openSkills(false); openPhone(false); openKept(false); openDiary(false); openUpdate(false); $('log').scrollTop = 0;
+  }
+  sketchup.outside(open);
+}
+
+const WHERE = {
+  off: 'Đang tắt.',
+  here: 'Đã nối qua cửa sổ SketchUp đang mở %s. Tắt bong bóng vẫn dùng được, đóng SketchUp đó là ngắt.',
+  elsewhere: 'Đang nối qua một cửa sổ SketchUp khác. Claude vẫn chọn được cửa sổ này theo tên file.',
+  port: 'Cổng kết nối đang bận. Chờ vài giây; vẫn vậy thì vào Việc khác, bấm Đổi khoá để lấy cổng mới.'
+};
+function showOutside(e) {
+  $('outside-none').hidden = e.open; $('outside-has').hidden = !e.open;
+  $('outside-on').checked = e.on;
+  $('outside-now').textContent = (WHERE[e.on ? e.where : 'off'] || WHERE.port).replace('%s', e.file || '');
+  $('outside-take').hidden = !(e.on && e.where === 'elsewhere');
+  $('outside-more').hidden = !e.on;
+  $('outside-levels').textContent = '';
+  e.levels.forEach(([id, name, about]) => {
+    const label = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span'), small = document.createElement('small');
+    input.type = 'radio'; input.name = 'outside-level'; input.value = id; input.checked = id === e.level;
+    input.onchange = () => sketchup.outside_level(id);
+    text.textContent = name; small.textContent = about; text.appendChild(small);
+    label.append(input, text); $('outside-levels').appendChild(label);
+  });
+  ['outside-code', 'outside-remove'].forEach(id => { $(id).disabled = e.busy; });
+  sayOutside(e.said);
+  $('outside-undo').hidden = !e.undo;
+  $('outside-log').hidden = !e.recent.length;
+  const list = $('outside-log').querySelector('ul'); list.textContent = '';
+  e.recent.forEach(([at, what, good]) => { const li = document.createElement('li'); li.textContent = `${at} ${what}${good ? '' : ' (chưa làm được)'}`; list.appendChild(li); });
+  showAsks(e.asks);
+}
+function sayOutside(text) { $('outside-said').hidden = !text; $('outside-said').textContent = text || ''; }
+
+// Câu hỏi của Claude bên ngoài: hiện ở mọi đoạn chat, hết hạn hoặc bên kia thôi chờ thì tự mất
+function showAsks(asks) {
+  [...$('asks').children].forEach(el => { if (!asks.some(a => 'ask' + a.id === el.id)) el.remove(); });
+  asks.filter(a => !$('ask' + a.id)).forEach(a => {
+    const buttons = [['Cho phép', true, false, 'main'], ['Không', false, false, '']];
+    if (a.again) buttons.splice(1, 0, ['Cho phép trong 10 phút', true, true, '']);
+    const el = questionCard({ ...a, title: `Claude bên ngoài muốn ${a.kinds.join(', ')}. Cho phép?`, where: 'SketchUp, ' + a.model }, buttons, (allowed, free) => sketchup.outside_answer(a.id, allowed, free));
+    el.id = 'ask' + a.id;
+    $('asks').appendChild(el);
+    toBottom();
+  });
+}
+
+let pinEditing = null, pinData = null;
+
+function openPins(open) {
+  $('pins').hidden = !open;
+  $('pins-open').setAttribute('aria-expanded', open);
+  sketchup.pins_open(open);
+}
+
+function showPins(e) {
+  pinData = e;
+  const waiting = e.waiting, typing = !$('pin-draft').hidden;
+  $('pins-count').hidden = !waiting;
+  $('pins-count').textContent = waiting;
+  $('pins-open').setAttribute('aria-label', 'Comment' + (waiting ? `, ${waiting} chưa xong` : ''));
+  $('pin-tool').textContent = e.tool ? 'Thôi đặt comment' : 'Đặt comment';
+  $('pin-draft').hidden = !e.draft;
+  if (e.draft) {
+    $('pin-draft').firstElementChild.textContent = 'Comment cho: ' + (e.draft.place || 'chỗ vừa bấm');
+    if (!typing) $('pin-text').value = '';
+    if ($('pins').hidden) { $('pins').hidden = false; $('pins-open').setAttribute('aria-expanded', true); }
+    if (!typing) { $('pins').scrollTop = 0; $('pin-text').focus(); }
+  }
+  $('pin-file').textContent = e.file ? 'Comment trên ' + e.file : '';
+  $('pin-note').textContent = !e.known ? 'Đang hỏi SketchUp…' : (e.tool ? 'Bấm vào món cần sửa trên model rồi gõ comment. ' : '') +
+    (e.list.length ? 'Nhắn "sửa theo comment" hoặc "làm comment 3" để bot làm. ' : '') +
+    (e.unsaved && e.list.length ? 'File chưa lưu, nhớ lưu để giữ comment. ' : '') +
+    (e.always ? '' : 'SketchUp 2022 chỉ hiện số trên model khi đang bật Đặt comment.');
+  // Đang sửa chữ một comment thì chưa vẽ lại danh sách, để không mất phần đang gõ
+  if (!pinEditing) drawPins();
+}
+
+function drawPins() {
+  $('pin-list').textContent = '';
+  [...pinData.list].sort((a, b) => !!a.done - !!b.done || a.n - b.n).forEach(p => $('pin-list').appendChild(pinRow(p)));
+}
+
+function pinRow(p) {
+  const el = document.createElement('div'), row = document.createElement('div');
+  el.className = 'pin' + (p.done ? ' done' : ''); el.id = 'pin-' + p.uid;
+  el.innerHTML = `<strong>${p.n}. ${escapeHtml(p.place || 'Một điểm trên model')}</strong>` +
+    `<small>${p.mine ? 'Anh/chị viết' : 'Người khác viết' + (p.by ? ': ' + escapeHtml(p.by) : '')}, ${escapeHtml(p.at)}</small>` +
+    `<div class="text">${escapeHtml(p.text)}</div>` +
+    (p.lost ? '<small class="bad">Món đã bị xoá hoặc vẽ lại, bot sẽ hỏi lại chứ không đoán.</small>' : '') +
+    (p.allowed ? '' : '<small class="bad">Bot chưa được làm theo comment này.</small>') +
+    p.replies.map(r => `<div class="reply">${escapeHtml(r.text)}</div>`).join('');
+  row.className = 'row';
+  const label = document.createElement('label'), box = document.createElement('input');
+  box.type = 'checkbox'; box.className = 'vgd-checkbox'; box.checked = !!p.done;
+  box.onchange = () => sketchup.pin_done(p.uid, box.checked);
+  label.append(box, 'Xong');
+  row.appendChild(label);
+  const button = (text, action) => { const b = document.createElement('button'); b.textContent = text; b.onclick = action; row.appendChild(b); };
+  if (!p.allowed) button('Cho làm theo', () => sketchup.pin_allow(p.uid));
+  button('Tới chỗ', () => sketchup.pin_show(p.uid));
+  if (p.mine) button('Sửa', () => editPin(el, p));
+  button('Xoá', () => sketchup.pin_delete(p.uid));
+  el.appendChild(row);
+  return el;
+}
+
+function editPin(el, p) {
+  if (pinEditing) return;
+  pinEditing = p.uid;
+  const text = document.createElement('textarea'), row = document.createElement('div');
+  const close = save => { pinEditing = null; if (save && text.value.trim()) sketchup.pin_edit(p.uid, text.value); drawPins(); };
+  text.value = p.text; text.setAttribute('aria-label', 'Sửa comment ' + p.n);
+  row.className = 'row';
+  [['Lưu', true], ['Thôi', false]].forEach(([label, save]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => close(save); row.appendChild(b); });
+  el.querySelector('.text').replaceWith(text);
+  el.lastElementChild.replaceWith(row);
+  text.focus();
+}
+
+function focusPin(e) {
+  $('pins').hidden = false;
+  $('pins-open').setAttribute('aria-expanded', true);
+  document.querySelectorAll('.pin.found').forEach(p => p.classList.remove('found'));
+  const el = $('pin-' + e.uid);
+  if (el) { el.classList.add('found'); el.scrollIntoView({ block: 'nearest' }); }
+}
+
+function savePin() {
+  if ($('pin-text').value.trim()) sketchup.pin_add($('pin-text').value);
+}
+
+const count = n => n < 1000 ? String(n) : (n / 1000).toFixed(n < 100000 ? 1 : 0).replace('.', ',') + 'k';
+
+function showUsage(e) {
+  const u = e.value, context = (u && u.context) || 0;
+  chatLength = context;
+  showSummary();
+  $('usage').hidden = !u;
+  if (u) {
+    const parts = ['gửi ' + count(u.new || 0)];
+    if (u.cached === undefined && u.new) parts[0] += ' (tính cả phần đọc lại)';
+    if (u.cached) parts[0] = 'gửi mới ' + count(u.new), parts.push('đọc lại ' + count(u.cached));
+    parts.push('trả lời ' + count(u.out));
+    const time = u.work === undefined ? '' : `Làm trong ${duration(u.work)}${u.wait >= 1 ? ` (chờ anh/chị bấm ${duration(u.wait)})` : ''}. `;
+    $('usage').textContent = time + (u.new === undefined ? 'Lượt này công cụ không báo số token.' : `Token lượt này: ${parts.join(', ')}.`) + (context ? ` Chat đang dài ${count(context)}.` : '');
+    $('usage').title = 'Số token do chính công cụ báo. Tin nào cũng phải kèm hướng dẫn, danh sách công cụ và phần chat cũ, nên câu ngắn vẫn tốn một phần cố định. Đọc lại là phần hãng còn nhớ sẵn, tính nhẹ hơn phần gửi mới.';
+  }
+  if (u && context < LONG_CHAT) nextReminder = LONG_CHAT;
+  $('long').dataset.context = context;
+  tellLong();
+}
+
+// Tự rút gọn đang bật thì khỏi nhắc (brief.js)
+function tellLong() {
+  const context = +$('long').dataset.context || 0;
+  $('long').hidden = context < nextReminder || briefOn();
+  $('long-brief').hidden = !(brief && brief.can);
+  $('long').firstElementChild.textContent = `Chat này đã dài ${count(context)} token, lượt nào cũng gửi kèm phần cũ. ` + (brief && brief.can ? 'Rút gọn thì bot làm tiếp từ phiếu tóm tắt, nhẹ hơn.' : 'Làm sang việc khác thì nên bấm Chat mới (đoạn đang hiện được cất lại, mở lại được).');
+}
+
+// ---- hạn mức 5 giờ và hạn mức tuần, chỉ hiện số do công cụ của hãng báo
+const HIGH = 90;
+const limitName = m => m === 10080 ? 'tuần' : m % 1440 === 0 ? m / 1440 + ' ngày' : Math.round(m / 60) + ' giờ';
+
+function clockTime(seconds) {
+  const d = new Date(seconds * 1000), time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${time} ngày ${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+// Dòng nhỏ cuối khung: đoạn chat dài bao nhiêu, hạn mức đã dùng bao nhiêu
+let chatLength = 0, limitWindows = [], limitData = {};
+function showSummary() {
+  const parts = limitWindows.map(w => `${limitName(w.minutes)} ${w.used}%`), top = Math.max(0, ...limitWindows.map(w => w.used));
+  if (!parts.length) parts.push(`Hạn mức ${limitData.name || ''}: ` + (limitData.busy ? 'đang hỏi…' : limitData.text ? 'bấm để xem' : 'chưa có số'));
+  if (chatLength) parts.unshift(`Chat ${count(chatLength)} token`);
+  $('limits').querySelector('summary span').textContent = parts.join(' · ');
+  $('ring').lastElementChild.setAttribute('stroke-dasharray', `${Math.min(100, top)} 100`);
+}
+
+function showLimits(e) {
+  const now = Date.now() / 1000, all = e.windows || [];
+  // Qua giờ mở lại rồi thì số cũ hết đúng
+  const list = all.filter(w => !w.resets || w.resets > now);
+  $('limits').classList.toggle('high', list.some(w => w.used >= HIGH));
+  limitWindows = list; limitData = e;
+  showSummary();
+  $('limits-bars').textContent = '';
+  list.forEach(w => {
+    const row = document.createElement('div'), name = document.createElement('b'), bar = document.createElement('i'), fill = document.createElement('span'), used = document.createElement('span');
+    row.className = 'limit' + (w.used >= HIGH ? ' high' : '');
+    name.textContent = limitName(w.minutes); fill.style.width = Math.min(100, w.used) + '%'; used.textContent = `${w.used}%${w.resets ? `, mở lại ${clockTime(w.resets)}` : ''}`;
+    bar.appendChild(fill); row.append(name, bar, used); $('limits-bars').appendChild(row);
+  });
+  $('limits-text').hidden = !e.text;
+  $('limits-text').textContent = e.text || '';
+  const at = e.at && (list.length || e.text) ? `Số lúc ${clockTime(e.at)}.` : '';
+  $('limits-note').textContent = e.failed ? `Chưa hỏi được hạn mức ${e.name}. Thử lại sau, hoặc mở trang hạn mức.`
+    : at || (e.can_read ? 'Bấm Cập nhật để hỏi, không tốn token.' : `${e.name} báo số này trong lúc trả lời, và chỉ khi đăng nhập bằng gói trả phí.`);
+  $('limits-read').hidden = !e.can_read;
+  $('limits-read').disabled = !!e.busy;
+}
+
+const handlers = {
+  rules: showRules, notes: showKnow, skills: showSkills, skill_text: showSkillText, taught: showTaught, taught_done: taughtDone, setup: showSetup, mode: showMode, models: showModels, by: e => signLast(e.value),
+  state(e) {
+    showApp(e.app || 'su');
+    changeTab(e);
+    showFile(e);
+    pinEditing = null;
+    $('messages').textContent = '';
+    forgetBoard();
+    noteSets.clear();
+    dropLive();
+    filling = true;
+    e.log.forEach(m => { addMessage(m.role, m.text, m.app, m.gui, m); if (m.by) signLast(m.by); });
+    filling = false;
+    $('welcome').hidden = !!e.log.length;
+    showOld(e.old);
+    setRunning(e.running);
+    toBottom();
+    if (e.draft && !$('text').value && !images.length && !files.length) takeDraft(e.draft);
+  },
+  clear_old: askClear, read_set: showRead, read: readAloud, queue: showQueue, board: showBoard, brief: showBrief, take_back: e => { if (!typedSome()) takeDraft(e.value); },
+  undo(e) {
+    const follow = atBottom();
+    $('undo').hidden = !e.ready && !e.backup;
+    $('undo-go').hidden = !e.ready;
+    $('backup-open').hidden = !e.backup;
+    if (follow) toBottom();
+  },
+  file: showFile,
+  message(e) { dropLive(); addMessage(e.role, e.text, app, e.gui, e); },
+  note_view: noteView, note_spot: noteSpot, note_state: noteState,
+  delta(e) {
+    const follow = atBottom();
+    liveText += e.text;
+    if (!live) live = addMessage('assistant', '');
+    live.innerHTML = markdown(liveText);
+    if (follow) toBottom();
+  },
+  activity(e) { $('activity').textContent = e.text + '…'; },
+  // File bot nhắc trước rồi mới làm ra thì tới lúc xong mới có
+  running(e) { setRunning(e.value); if (!e.value) askSpots(); },
+  clock: showClock, limits: showLimits,
+  craft: showCraft, phone: showPhone, kept: showKept, diary: showDiary, update: showUpdate, elsewhere: showElsewhere, apps: showApps, usage: showUsage, voice: showVoice, pins: showPins, pin_focus: focusPin,
+  file_next: e => answerWait(e.id, true), file_result: fileResult, pdf_data: keepPdfData, draw_page: drawPage, look: lookResult, look_data: lookData,
+  question: addQuestion, programs: showPrograms, rooms: showRooms, outside: showOutside, tray: showTray, places: showPlaces,
+  // Bot được nhờ mở phần mềm: cửa sổ mở, y như bấm vào ô của phần mềm đó
+  open_app: e => tellWindow(`mo ${e.id} -1`),
+  copy: e => sayOutside(copyText(e.text) ? 'Đã chép lệnh. Dán vào Command Prompt (cmd) rồi Enter. Trong lệnh có khoá, đừng gửi cho người khác.' : 'Chưa chép được, bấm lại lần nữa.')
+};
+function receive(e) { handlers[e.type](e); }
+
+function takeDraft(draft) {
+  $('text').value = draft.text; images = draft.images; files = draft.files || []; takeNotes(draft.notes); spoken = !!draft.spoken;
+  showImages(); showFiles(); grow();
+}
+
+function showImages() {
+  $('images').textContent = '';
+  refreshSend();
+  images.forEach((src, i) => {
+    const box = document.createElement('div'), b = document.createElement('button'), img = document.createElement('img'), remove = document.createElement('button');
+    b.type = remove.type = 'button'; b.className = 'thumb'; b.title = 'Bấm để xem ảnh'; img.src = src; img.alt = `Ảnh ${i + 1} sẽ gửi`;
+    b.onclick = () => { noting = pinsOf(src).length > 0; openViewer(imageItems(), i, b); };
+    remove.className = 'remove'; remove.title = 'Bỏ ảnh này'; remove.setAttribute('aria-label', `Bỏ ảnh ${i + 1}`); remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+    remove.onclick = () => { images.splice(i, 1); if (!images.includes(src)) marks.delete(src); showImages(); keepDraft(); };
+    b.appendChild(img); box.append(b, remove);
+    if (pinsOf(src).length) { const count = document.createElement('span'); count.className = 'count'; count.textContent = `${pinsOf(src).length} ghi chú`; box.appendChild(count); } $('images').appendChild(box);
+  });
+}
+
+// Ô nhắn cao dần theo chữ
+function grow() {
+  $('text').style.height = 'auto';
+  $('text').style.height = $('text').scrollHeight + 'px';
+  refreshSend();
+}
+
+// Giữ tin đang soạn ở phía SketchUp, để đóng khung rồi mở lại không mất
+function keepDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraft, 250);
+}
+
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = null;
+  sketchup.draft($('text').value, images, isSpoken(), tabId, draftFiles(), noteList());
+}
+
+// ---- SketchUp 2027 mở nhiều file bằng tab: đổi tab thì chữ đang gõ ở lại tab cũ, ô nhắn hiện chữ của tab mới
+function changeTab(e) {
+  if (tabId !== null && e.tab !== tabId) {
+    if (draftTimer || filesBusy()) saveDraft();
+    $('text').value = ''; images = []; files = []; marks.clear(); showImages(); showFiles(); grow();
+    spoken = afterVoice = loose = wordTyped = false; wordLoose = 0;
+    dropTake(); stopReading(); $('voice').hidden = true;
+  }
+  tabId = e.tab;
+}
+
+const ELSEWHERE = {
+  ask: f => `Bot đang chờ anh/chị cho phép ở tab ${f}. Qua tab đó để trả lời.`,
+  wait: f => `Bot đang chờ anh/chị quay lại tab ${f} để làm tiếp. Bot không vẽ vào tab này.`,
+  work: f => `Bot đang làm ở tab ${f}. Xong thì nhắn ở tab này được.`,
+  done: f => `Bot đã làm xong ở tab ${f}.`,
+  closed: f => `Bot đã dừng vì tab ${f} đã đóng hoặc mở file khác.`
+};
+
+function showElsewhere(e) {
+  busyElsewhere = ['ask', 'wait', 'work'].includes(e.state);
+  $('elsewhere').hidden = !e.state;
+  if (e.state) $('elsewhere').firstElementChild.textContent = ELSEWHERE[e.state](e.file);
+  $('elsewhere-stop').hidden = !busyElsewhere;
+  refreshSend();
+}
+
+// ---- nơi khác đang trả lời thì chờ; file đang dùng có đoạn chat riêng thì mời mở
+let appsGo = null;
+function showApps(e) {
+  busyApp = !!e.busy;
+  const [text, label, go] = e.busy ? [e.busy.state === 'ask' ? `Bot đang chờ anh/chị cho phép trong ${e.busy.name}.` : `Bot đang trả lời trong ${e.busy.name}. Xong thì nhắn tiếp ở đây được.`, 'Dừng', () => sketchup.apps_stop()]
+    : e.offer ? [`${e.offer.file} có đoạn chat riêng: ${e.offer.title}`, 'Mở đoạn đó', () => leaveDraft(() => sketchup.join())] : [];
+  $('apps').hidden = !text;
+  $('apps').firstElementChild.textContent = text || '';
+  $('apps-go').textContent = label || '';
+  appsGo = go;
+  refreshSend();
+}
+$('apps-go').onclick = () => { if (appsGo) appsGo(); };
+
+// Tệp còn đang đọc thì chưa gửi được, để không gửi thiếu. Bot đang làm thì tin gửi thêm nằm vào hàng chờ (queue.js)
+function refreshSend() {
+  $('send').hidden = running && !(queue && typedSome());
+  $('send').disabled = (running && !queue) || busyElsewhere || busyApp || filesBusy();
+  $('send').title = running ? 'Gửi thêm, bot xong việc này sẽ làm tới (Enter)' : 'Gửi (Enter)';
+  $('text').placeholder = running && queue ? 'Nhắn thêm, bot xong việc này sẽ làm tới' : bossOn() ? 'Nhắn cả công trình, bot chia việc cho từng phần mềm' : 'Nhắn cho bot, dán hoặc kéo tệp vào đây';
+}
+
+function send() {
+  // Đang nói mà bấm Gửi hay Enter là nói xong, chữ hiện ra soi rồi mới gửi
+  if (take) return endTake();
+  stopReading();
+  const text = $('text').value;
+  if ((running && !queue) || busyElsewhere || busyApp || filesBusy() || (!text.trim() && !images.length && !readyFiles().length)) return;
+  clearTimeout(draftTimer);
+  draftTimer = null;
+  $('elsewhere').hidden = true;
+  const drawn = drawnNotes(), shown = drawnNotes(NOTE_SMALL);
+  sketchup.send(text, images, isSpoken(), tabId, readyFiles(), [...document.querySelectorAll('#images img')].map((img, i) => smallPicture(shown[i] || img)), noteList(), drawn.map(c => c ? c.toDataURL('image/jpeg', 0.9) : ''));
+  $('text').value = ''; images = []; files = []; marks.clear(); showImages(); showFiles(); grow();
+  afterVoice = spoken; spoken = loose = wordTyped = false; wordLoose = 0;
+  $('voice').hidden = true;
+}
+
+// ---- giọng nói. Máy này tự nghe được thì trang tự thu (voice.js). Không thì nhờ giọng nói của Windows: trang chỉ đưa con trỏ vào ô rồi nhờ mở Win + H; Windows tự nghe và gõ chữ vào ô.
+// Tin có chữ không đến từ bàn phím thì coi là chữ nói (spoken), và không được tính là lời cho phép xoá, lưu đè.
+// Người dùng có thể tự bấm Win + H nên phải nhìn cách chữ vào ô, không chỉ nhìn nút micro. Thà nhận nhầm chữ gõ thành chữ nói,
+// vì khi đó chỉ bị hỏi thêm một lần.
+let spoken = false, afterVoice = false, loose = false, lastKey = -1000, composing = false, wordTyped = false, wordLoose = 0, voiceBox = 'text';
+// Ngay sau một tin nói thì bảng micro có thể còn mở, nên chỉ cần một chữ lạ là đủ
+const isSpoken = () => spoken || (afterVoice && loose);
+const KEY_GAP = 150;
+
+function watchKey(e) {
+  if (e.metaKey && e.code === 'KeyH') spoken = true;
+  // Chữ do chương trình khác gõ hộ (bảng micro, bộ gõ tiếng Việt) không có mã phím thật
+  if (e.code && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key.length === 1 || ['Process', 'Dead', 'Enter'].includes(e.key))) { lastKey = e.timeStamp; composing = e.key === 'Process'; }
+}
+
+function watchInput(e) {
+  if (!/^insert/.test(e.inputType) || /Paste|Drop/.test(e.inputType)) return;
+  const text = e.data || '';
+  // Một phím chỉ ra một chữ, trừ bộ gõ có sẵn của Windows thay cả từ
+  const byKey = e.timeStamp - lastKey < KEY_GAP && (text.length < 2 || composing);
+  if (byKey && !composing) lastKey = -1000;
+  if (!byKey) loose = true;
+  if (/\S\s+\S/.test(text) || (/\s/.test(text) && !byKey)) spoken = true;
+  // Bộ gõ tiếng Việt chỉ thay chữ trong từ đang gõ, nên từ nào cũng có ít nhất một phím thật
+  if (byKey) wordTyped = true; else if (!wordTyped) wordLoose += text.length;
+  if (wordLoose > 1) spoken = true;
+  if (!text || /\s$/.test(text)) { wordTyped = false; wordLoose = 0; }
+}
+
+function talk(box, agreed) {
+  // Đang thu mà bấm lại nút đó là nói xong
+  if (recording()) { if (take.box === box) return endTake(); dropTake(); }
+  stopReading();
+  voiceBox = box;
+  voiceWaits = true;
+  if (box === 'text') spoken = true;
+  $(box).focus();
+  sketchup.voice(!!agreed);
+}
+
+const LANGUAGE_TIPS = {
+  vi: '',
+  other: ' Windows đang chọn ngôn ngữ khác: bấm Win + phím cách, chọn Tiếng Việt rồi bấm micro lại.',
+  missing: ' Windows chưa có Tiếng Việt: mở Settings > Time & language > Language & region, thêm Tiếng Việt, rồi bấm Win + phím cách để chọn.'
+};
+const VOICE_TEXT = {
+  ask: 'Giọng nói của Windows gửi âm thanh tới Microsoft để đổi thành chữ. Cần Windows 11, có mạng và micro. Chữ hiện vào ô để anh/chị xem lại, không tự gửi. Tin có chữ nói thì việc xoá, lưu đè luôn hỏi lại.',
+  old: 'Máy này chạy Windows cũ hơn Windows 11, giọng nói của Windows ở đây không nghe được tiếng Việt.',
+  on: 'Nói đi, chữ sẽ hiện trong ô này. Không thấy bảng micro thì bấm Win + H. Bấm nút micro lần nữa để dừng. Âm thanh được gửi tới Microsoft.',
+  manual: 'Chưa tự mở được bảng micro. Để con trỏ trong ô này rồi bấm Win + H. Âm thanh được gửi tới Microsoft.'
+};
+
+function showVoice(e) {
+  if (VOICE_STATES[e.state]) return VOICE_STATES[e.state](e);
+  const known = LANGUAGE_TIPS[e.language], speaking = e.state === 'on' || e.state === 'manual';
+  (voiceBox === 'text' ? $('composer') : $(voiceBox).parentElement).after($('voice'));
+  $('voice').firstElementChild.textContent = VOICE_TEXT[e.state] + (speaking ? (known === undefined ? ' Muốn nói tiếng Việt thì bấm Win + phím cách, chọn Tiếng Việt.' : known) : '');
+  $('voice-go').hidden = e.state !== 'ask'; $('voice-go').textContent = 'Đồng ý, mở micro'; $('voice-bar').hidden = true;
+  $('voice-close').textContent = e.state === 'ask' ? 'Thôi' : 'Ẩn';
+  $('voice').hidden = false;
+}
+
+document.querySelectorAll('.mic').forEach(b => {
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  b.title = 'Nói thay vì gõ';
+  b.setAttribute('aria-label', 'Nhập bằng giọng nói');
+  b.onclick = () => talk(b.dataset.for);
+});
+// Giữ con trỏ trong ô khi bấm nút, vì Windows gõ chữ vào ô đang có con trỏ
+document.querySelectorAll('.mic, #voice button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+$('read').onclick = pressRead; $('read-go').onclick = readGo; $('read-close').onclick = () => { $('read-bar').hidden = true; };
+$('voice-go').onclick = () => (recording() ? endTake() : talk(voiceBox, true));
+$('voice-close').onclick = () => { voiceWaits = false; dropTake(); $('voice').hidden = true; };
+$('text').addEventListener('keydown', watchKey);
+$('text').addEventListener('input', watchInput);
+
+$('text').addEventListener('keydown', e => {
+  // Enter không có mã phím là do bảng micro gõ hộ: không tự gửi
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) send(); } else if (e.key === 'Escape') dropTake();
+});
+$('text').addEventListener('input', () => { grow(); keepDraft(); });
+$('text').addEventListener('paste', e => {
+  const pasted = [...e.clipboardData.items].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+  if (pasted.length) { e.preventDefault(); addFiles(pasted); }
+});
+$('pick-file').onchange = () => { addFiles([...$('pick-file').files]); $('pick-file').value = ''; };
+$('send').onclick = send;
+$('boss').onclick = () => sketchup.boss($('boss').getAttribute('aria-pressed') !== 'true');
+$('stop').onclick = $('elsewhere-stop').onclick = () => { stopReading(); sketchup.stop(); };
+$('new').onclick = () => leaveDraft(() => sketchup.new_chat());
+$('drawer-new').onclick = () => { openDrawer(false); leaveDraft(() => sketchup.new_chat()); };
+$('drawer-open').onclick = e => { e.stopPropagation(); openDrawer(!drawerShown()); };
+$('main').addEventListener('click', () => { if (drawerShown()) openDrawer(false); });
+$('down').onclick = toBottom;
+$('log').addEventListener('scroll', () => { $('down').hidden = atBottom(); });
+$('add').onclick = () => toggleMenu($('add'), addMenu);
+$('long-brief').onclick = $('brief-now').onclick = () => sketchup.brief_write();
+$('brief-auto').onchange = e => sketchup.brief_auto(e.target.checked);
+$('long-close').onclick = () => { nextReminder = +$('long').dataset.context + LONG_STEP; $('long').hidden = true; };
+$('folder').onclick = () => sketchup.pick_folder();
+$('skills-open').onclick = () => { openDrawer(false); openSkills($('skills').hidden); };
+$('rules-open').onclick = () => { openDrawer(false); openRules($('rules').hidden); };
+$('rules-close').onclick = () => openRules(false);
+$('rule-add').onclick = addRule;
+$('rule-text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) addRule(); } });
+$('know-open').onclick = () => { openDrawer(false); openKnow($('know').hidden); };
+$('know-close').onclick = () => openKnow(false);
+$('know-add').onclick = addKnow;
+$('know-offering').onchange = () => sketchup.exp_offers($('know-offering').checked);
+$('offer-open').onclick = () => { openKnow(true); const last = $('know').querySelectorAll('.offered button')[knowData.offers.length * 3 - 2]; if (last) last.click(); };
+document.querySelectorAll('[data-md]').forEach(b => { b.onclick = () => pickMd(b.dataset.md); });
+$('pick-md').onchange = () => { readMd(mdKind, [...$('pick-md').files]); $('pick-md').value = ''; };
+$('fold').onclick = () => { closeMenu(); sketchup.fold(true, devicePixelRatio); };
+$('strip').onclick = () => sketchup.fold(false, devicePixelRatio);
+$('small').onclick = () => { closeMenu(); sketchup.fold(true, devicePixelRatio); };
+$('big').onclick = () => { closeMenu(); sketchup.big(!tray.big); };
+['x', 'y', 'xy'].forEach(edge => $('pull-' + edge).addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  e.preventDefault(); closeMenu();
+  sketchup.stretch(edge, devicePixelRatio);
+}));
+// Báo cỡ trang đang vẽ, để bubble.rb biết trang có khớp với cửa sổ không
+let sizeTimer = null;
+function tellSize() { clearTimeout(sizeTimer); sizeTimer = setTimeout(() => sketchup.page_size(innerWidth, innerHeight, devicePixelRatio), 200); }
+addEventListener('resize', tellSize);
+// Nhấn xuống thì báo ngay, để kéo được; thả ra tại chỗ là bấm, do dock.rb phân biệt. Bấm bằng bàn phím thì detail là 0
+// Cửa sổ riêng thì trang tự phân biệt: kéo quá 5 điểm mới báo cửa sổ chạy theo chuột
+let pressed = null, dragged = false;
+$('bubble').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  closeMenu(); dragged = false;
+  if (!tray.soft) return sketchup.grab(devicePixelRatio);
+  pressed = [e.screenX, e.screenY];
+  $('bubble').setPointerCapture(e.pointerId);
+});
+$('bubble').addEventListener('pointermove', e => {
+  if (!pressed || dragged || Math.max(Math.abs(e.screenX - pressed[0]), Math.abs(e.screenY - pressed[1])) <= 5) return;
+  dragged = true;
+  askQuit(false);
+  document.body.classList.add('dragging');
+  tellWindow('keo');
+  sketchup.grab(devicePixelRatio);
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => $('bubble').addEventListener(name, () => { pressed = null; document.body.classList.remove('dragging'); }));
+$('bubble').onclick = e => { if (e.detail === 0 || (tray.soft && !dragged)) sketchup.fold(!tray.folded, devicePixelRatio); };
+$('quit').onclick = () => askQuit($('quit-card').hidden);
+$('drawer-quit').onclick = () => { openDrawer(false); askQuit(true); };
+$('quit-no').onclick = () => askQuit(false);
+$('quit-go').onclick = () => { document.body.classList.add('leaving'); setTimeout(() => sketchup.quit_bubble(), 180); };
+$('quit-card').addEventListener('keydown', e => { if (e.key === 'Escape') { askQuit(false); $('bubble').focus(); } });
+$('bubble-note').onclick = () => sketchup.fold(false, devicePixelRatio);
+document.querySelectorAll('#place button').forEach(b => { b.onclick = () => sketchup.tray(b.dataset.side); });
+// Kéo SketchUp sang màn hình có tỉ lệ hiển thị khác thì dải mỏng phải cắt lại cho vừa
+let ratio = devicePixelRatio;
+addEventListener('resize', () => { if (ratio === devicePixelRatio) return; ratio = devicePixelRatio; if (tray.folded || tray.side === 'bubble') sketchup.fold(tray.folded, ratio); });
+// Khung thấp, vừa bung ra: phần mềm, câu hỏi và nút cho phép phải nằm trong tầm mắt, nên gập phần lệnh lại
+new ResizeObserver(() => {
+  if (!document.body.classList.contains('asking')) return;
+  if (innerHeight < 560) document.querySelectorAll('#messages .question details').forEach(d => { d.open = false; });
+  toBottom();
+}).observe($('log'));
+new MutationObserver(showStrip).observe($('messages'), { childList: true });
+new MutationObserver(showStrip).observe($('asks'), { childList: true });
+new MutationObserver(showStrip).observe($('clock'), { childList: true, characterData: true, subtree: true });
+$('outside-open').onclick = () => { openDrawer(false); openOutside($('outside').hidden); };
+$('craft-item').onclick = () => { openDrawer(false); openCraft($('craft').hidden); };
+$('craft-close').onclick = () => openCraft(false);
+$('craft-pick').onclick = () => sketchup.craft_folder();
+$('outside-close').onclick = () => openOutside(false);
+$('outside-on').onchange = () => sketchup.outside_on($('outside-on').checked);
+$('outside-take').onclick = () => sketchup.outside_take();
+$('outside-code').onclick = () => sketchup.outside_code(true);
+$('outside-remove').onclick = () => sketchup.outside_code(false);
+$('outside-app').onclick = () => sketchup.outside_app();
+$('outside-copy').onclick = () => sketchup.outside_copy();
+$('outside-key').onclick = () => sketchup.outside_key();
+$('outside-undo').onclick = () => sketchup.outside_undo();
+$('skills-close').onclick = () => openSkills(false);
+$('skill-add').onclick = () => sketchup.add_skill();
+$('undo-go').onclick = () => sketchup.undo_turn();
+$('limits-read').onclick = () => sketchup.read_limits();
+$('limits-page').onclick = () => sketchup.open_limits();
+$('backup-open').onclick = () => sketchup.open_backups();
+$('full-off').onclick = () => sketchup.pick_mode('acceptEdits');
+startKept();
+startDiary();
+startUpdate();
+$('messages').addEventListener('click', e => { const l = e.target.closest('[data-link]'); if (l) sketchup.open_link(l.dataset.link); });
+$('pins-open').onclick = () => openPins($('pins').hidden);
+$('pin-tool').onclick = () => sketchup.pin_tool(!pinData.tool);
+$('pin-save').onclick = savePin;
+$('pin-cancel').onclick = () => sketchup.pin_cancel();
+$('pin-text').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.code) savePin(); }
+});
+$('mode').onclick = () => toggleMenu($('mode'), modeMenu);
+$('plan').querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { $('plan').hidden = true; sketchup.go(b.dataset.mode); }; });
+$('plan-more').onclick = () => { $('plan').hidden = true; $('text').focus(); };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyM') { e.preventDefault(); if (!$('mode').disabled) toggleMenu($('mode'), modeMenu); }
+  if (e.key === 'Escape' && drawerShown()) { openDrawer(false); $('drawer-open').focus(); }
+});
+$('model').onclick = () => toggleMenu($('model'), modelMenu);
+$('setup-go').onclick = () => sketchup[$('setup-go').dataset.action]();
+$('setup-cancel').onclick = () => sketchup.cancel_setup();
+startViewer();
+startPhone();
+startNotes();
+VGDTheme.start({ key: 'vgd.claude_chat.theme', button: $('theme') });
+window.addEventListener('DOMContentLoaded', () => { sketchup.ready(); tellWindow('phan_mem'); });
+</script>
+</body>
+</html>
