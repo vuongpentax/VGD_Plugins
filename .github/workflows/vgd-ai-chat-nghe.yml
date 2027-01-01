@@ -1,9 +1,11 @@
 # Dựng VGD_nghe.exe: đổi giọng nói tiếng Việt ra chữ ngay trên máy cho VGD AI Chat, bằng TinyASR (Apache 2.0).
 # Chạy khi sửa mã trong nghe/. Thử đọc tin thoại thật trên Windows rồi mới ghi exe vào mcp/VGD_AI_Chat_Panel/nghe/win/ trên chính nhánh đang chạy.
+# Không bao giờ tự ghi vào main: đổi exe thì chạy trên nhánh làm việc rồi gộp vào sau.
 name: VGD AI Chat dựng phần nghe
 
 on:
   push:
+    branches-ignore: [main]
     paths:
       - 'mcp/VGD_AI_Chat_Panel/nghe/src/**'
       - 'mcp/VGD_AI_Chat_Panel/nghe/Cargo.toml'
@@ -53,6 +55,7 @@ jobs:
           TINYASR_X86=avx2 TINYASR_INT_X86=avx2 $exe model mau/cau_thu.ogg cu.json && cmp ra.json cu.json
           head -c 400 mau/cau_thu.ogg > hong.ogg && $exe model hong.ogg hong.json && cat hong.json && grep -q '"loi"' hong.json
       - name: Ghi exe vào nhánh
+        if: github.ref_name != 'main'
         run: |
           mkdir -p win
           cp target/release/VGD_nghe.exe win/VGD_nghe.exe
