@@ -1,4 +1,6 @@
-# VGD Reference 1.0.4
+# VGD Reference 1.0.5
+
+**1.0.5 (icon theo bộ chung nét 1,0).** Đồng bộ icon ảnh tham chiếu (sáng và tối) với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.0.4 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: danh sách ảnh không còn hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột). Cỡ chữ, khoảng cách và màu giữ nguyên (các màu riêng của từng theme vẫn khai báo theo ba khối token sáng, tối, theo Windows). Hộp thoại này không có ô tick hay nút gạt nên không có thay đổi ở phần đó. Chỉ đổi giao diện. Kiểm tra tự động: `node dev/test_manager.cjs` (Chromium, có thêm đo thanh cuộn của danh sách 14 ảnh; có thử đột biến), `ruby dev/test_reload.rb`; **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ.
 

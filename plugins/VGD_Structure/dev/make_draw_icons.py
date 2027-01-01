@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# LƯU Ý: icon trong assets/icons đã đổi sang bộ icon chung nét 1,0 (xuất bằng shared/icon-update/export_svg.py). Không chạy lại script này: nó sinh icon nét 1.8 kiểu cũ và sẽ ghi đè.
 """Sinh icon SVG thanh công cụ vẽ của VGD Structure theo kiểu isometric 3D (gần với icon Revit: cột, dầm, tường, cửa, sàn, trần là khối 3D).
 Mỗi icon là danh sách khối (hộp) và chi tiết (lỗ cửa, lưới trần). Chỉ vẽ mặt nhìn thấy (trên, và hai mặt hướng về người xem).
 Quy tắc bộ icon VGD (shared/VGD_ICON_SYSTEM_RULES.md): viewBox 24, nét 1.8, đầu nét và góc nối bo tròn, không nền,

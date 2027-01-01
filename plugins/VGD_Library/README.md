@@ -1,4 +1,6 @@
-# VGD Library 1.2.2
+# VGD Library 1.2.3
+
+**1.2.3 (icon theo bộ chung nét 1,0).** Đồng bộ 19 icon thanh công cụ với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.2.2 (theme chung đầy đủ).** Toàn bộ mã màu cố định trong `dialog.css`, `tools.css` và `seamless.html` được thay bằng token `--vgd-*` của theme chung (phần lớn trước đây bị lớp ghi đè trong `tools.css` che nên không đổi hiển thị; các chỗ còn lại: ô chọn khi rê chuột, viền ô được chọn, chữ phụ trong thanh bên và ô xem trước dùng màu theo theme). Chữ trên nút chính lấy từ `--vgd-on-accent` (giao diện tối: chữ tối thay cho chữ trắng trên nền nâu). Dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: các ô tick (Giữ kích thước B, Cập nhật Dynamic Component, Bỏ nền nối với mép ảnh, Ẩn ảnh gốc sau khi tạo nét, Giữ ảnh đã liền) thành nút gạt 40 × 22 px, không hiện thanh cuộn dọc. Cỡ chữ và khoảng cách giữ nguyên. Chỉ đổi giao diện. Kiểm tra tự động: `node dev/test_ui.cjs` (Chromium; có thêm: đo nút gạt, thanh cuộn, và cấm mã màu hex trong ba file giao diện), `ruby dev/test_reload.rb`; **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ.
 

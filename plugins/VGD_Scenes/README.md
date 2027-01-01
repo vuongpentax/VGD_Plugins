@@ -1,4 +1,6 @@
-# VGD Scenes 1.6.2 — SketchUp 2022–2026.2
+# VGD Scenes 1.6.3 — SketchUp 2022–2026.2
+
+**1.6.3 (icon theo bộ chung nét 1,0).** Đồng bộ 5 icon thanh công cụ (kể cả Lưu / cập nhật view, đã đổi đúng hình theo bộ chung) và logo trong hộp thoại với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.6.2 (theme chung đầy đủ).** Hộp thoại dùng thêm chuẩn điều khiển chung `vgd-theme/vgd-controls.css`: các tùy chọn (Tự ghi kích thước bằng VGD Dim, Đảo phía cắt, Chỉ VGD, Giữ hướng nhìn, Xuất kèm PDF, Đảo trong từng dòng mặt cắt) thành nút gạt 40 × 22 px (hiệu ứng 180 ms, vẫn là checkbox nên không đổi cách đọc); ô chọn scene trong danh sách là ô tick 15 × 15 chuẩn; không hiện thanh cuộn dọc (vẫn cuộn bằng con lăn chuột). Khung xem trước khổ giấy dùng token `--vgd-paper` và `--vgd-paper-ink` (giấy luôn trắng ở cả hai theme) thay cho mã màu cố định. Cỡ chữ và khoảng cách giữ nguyên. Chỉ đổi giao diện. Kiểm tra tự động: `npm run test:ui` trong `dev/` (6 test Chromium, `test_ui.cjs` có đo nút gạt, ô tick, thanh cuộn, cỡ chữ; có thử đột biến), `ruby dev/test_reload.rb`, `dev/check_ruby.cjs`; **chưa thử trong SketchUp thật**. Bản thử, chưa phát hành, chưa gửi RBZ.
 

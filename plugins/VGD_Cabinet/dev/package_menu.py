@@ -6,7 +6,7 @@ import json
 root = Path(__file__).resolve().parents[1]
 out = root / 'outputs/vgd_cabinet_modeling'
 out.mkdir(parents=True, exist_ok=True)
-version = '4.5.5'
+version = '4.5.6'
 files = ['vgd_cabinet.rb'] + ['vgd_cabinet/' + name for name in [
     'main43.rb', 'geometry_engine.rb', 'modeling_rules.rb', 'modeling.rb', 'pano.rb','component_sharing.rb','frame_divisions.rb','rail_joinery.rb','preview_mesh.rb','library_store.rb', 'model_data.rb', 'box_conversion.rb', 'preset_store.rb', 'description_import.rb',
     'defaults.rb', 'draw_tool.rb', 'ui_renderer.rb', 'VGD_Cabinet_UI.html',
@@ -38,7 +38,7 @@ with ZipFile(source, 'w', ZIP_DEFLATED) as z:
         z.write(root / 'dev' / file, 'dev/' + file)
     z.write(root / 'HANDOFF.md', 'HANDOFF.md')
     z.write(root / 'CLAUDE.md', 'CLAUDE.md')
-    for file in ['README.md','PANO_RESEARCH.md','UPGRADE_RESEARCH.md','VALIDATION.json','RELEASE_NOTES_v4.5.5.md']:
+    for file in ['README.md','PANO_RESEARCH.md','UPGRADE_RESEARCH.md','VALIDATION.json','RELEASE_NOTES_v4.5.6.md']:
         z.write(root/file,file)
     z.write(root / 'TESTS.txt', 'TESTS.txt')
 for path in [rbz, source]:

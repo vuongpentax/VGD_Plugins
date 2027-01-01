@@ -8,9 +8,9 @@ Phiên bản: `1.0.0-beta.6`.
 
 Một ảnh phong cảnh được ghim phía trên khung nhìn. Viền ảnh là hình vật thể, không có nền hay khung trang trí. Mép trên mở để chừa khoảng cho ghim; nét viền, phong cảnh và ghim không có đoạn trùng nhau. Các góc viền ảnh bo nhẹ 1,2 đơn vị.
 
-- SVG `viewBox="0 0 24 24"`; nét `1.8`, đầu nét và góc nối `round`.
+- SVG `viewBox="0 0 24 24"`; nét 1,0 (đã phóng 0,966 nên ghi 1,035), đầu nét và góc nối `round`.
 - Cùng ba path ở mọi kích thước và cả hai theme.
-- Nền trong suốt; ghim dùng `#A67C58` ở cả hai theme.
+- Nền trong suốt; ghim dùng `#B48963` ở cả hai theme.
 - Nét chính sáng `#292B2D`; tối `#F1EDE6`.
 
 Đồng bộ theo `shared/VGD_ICON_SYSTEM_RULES.md` và bản mẫu `shared/VGD_ICON_SYSTEM_PREVIEW.html` trong workspace VGD. Preview riêng của Reference đọc trực tiếp SVG runtime, không sao chép các path sang một bản vẽ khác.

@@ -1,4 +1,6 @@
-# VGD Center 1.2.7
+# VGD Center 1.2.8
+
+**1.2.8 (icon theo bộ chung nét 1,0).** Đồng bộ icon VGD Center (dùng logo VGD chung, màu nhấn mới) với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **1.2.7 (tab Góp ý, dán ảnh bằng Ctrl+V).** Thêm dán ảnh chụp bằng Ctrl+V vào form; nếu cài đè mà chưa mở lại SketchUp, form báo rõ cần mở lại hoặc Tải lại code.
 

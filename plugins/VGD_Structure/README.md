@@ -1,4 +1,6 @@
-# VGD Structure 0.30.0
+# VGD Structure 0.30.1
+
+**0.30.1 (icon theo bộ chung nét 1,0).** Đồng bộ lưới trục và 9 công cụ vẽ với bộ icon chung `shared/VGD_ICON_SYSTEM_PREVIEW.html`: nét 1,0, màu nhấn `#B48963` (thay `#A67C58` cũ), cỡ và canh giữa chuẩn. Chỉ đổi hình icon, không đổi tính năng hay cách dùng. Cần mở lại SketchUp để icon thanh công cụ hiện bản mới.
 
 **0.30.0 (thứ tự vẽ vách kính trên mặt bằng).** Rà mặt bằng với dữ liệu đủ loại (cột, dầm, tường, cửa, sàn, trần, cầu thang, mái, móng đơn / băng, vách kính, phòng): vách kính trước đây bị vẽ DƯỚI sàn và dầm nên bị dầm cùng nhịp che. Nay vẽ phủ lên dầm, dưới tường (vách kính là tường mỏng đứng trên sàn, dầm treo dưới sàn). Các lớp khác giữ nguyên. Kiểm bằng giả lập trên Chromium, chưa so với model trong SketchUp thật.
 

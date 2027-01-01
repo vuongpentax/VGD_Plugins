@@ -64,7 +64,7 @@ Nguồn sự thật là `VGD_ICON_SYSTEM_PREVIEW.html` (bộ SVG chung, mọi ic
   - Logo chỉ dùng cỡ lớn; ở 16 px chi tiết bị mờ, nên dùng icon đơn giản trên toolbar.
 - **Icon VGD Center chính là logo VGD** (một hình duy nhất, id `center` trong preview). Không còn logo Center riêng.
 - **Quy trình làm với người dùng:** làm theo từng plugin (VGD và BIM xong trước), xuất PNG xem trước có cả nền sáng và tối ở cỡ 64/32/24/16 px, người dùng duyệt rồi mới làm plugin tiếp theo. Công cụ vẽ chỉ cần Python + `cairosvg`, không bắt buộc VectorCraft.
-- **Việc còn lại:** các plugin đã có đủ icon trong bộ chung; còn xuất SVG vào runtime từng plugin (đổi `#A67C58` sang `#B48963`, tăng phiên bản theo `CLAUDE.md`).
+- **Đã xuất vào runtime (22/12/2026):** icon thanh công cụ của Dim, Cabinet, Image Importer, Library, Scenes, Cabinet Draw, Structure, Transform, BIM, Reference, Center đã xuất bằng `shared/icon-update/export_svg.py` (nét 1,0, màu nhấn `#B48963`); Render đã xuất từ trước. Icon vẽ trực tiếp trong HTML của hộp thoại (nút, thẻ) chưa đồng bộ. BIM còn chưa đưa icon Hút tag, Đổ tag, Bảng khối lượng, Quét vì plugin chưa có nút toolbar tương ứng.
 - **Nét 1,0 đã chốt (13/12/2026):** mọi nét về 1,0 trên lưới 24 (tương đương 7,5 trên lưới logo 180). Bộ 61 icon trong `VGD_ICON_SYSTEM_PREVIEW.html` đã theo chuẩn này; xem thêm mục 7-9 (rà soát, định dạng xuất SVG/PDF, cỡ và canh giữa). Phần xuất SVG riêng từng icon vào runtime plugin làm ở phiên khác, chưa đồng bộ.
 
 ## 7. Rà soát icon theo plugin (09/12/2026)
