@@ -4,7 +4,7 @@ module VGD
   module Pack
     class Asset
       attr_reader :material_name, :channel, :current_path, :status, :source_type,
-                  :filename, :filesize, :sha256, :exportable, :error
+                  :filename, :filesize, :sha256, :exportable, :error, :texture
 
       def initialize(material_name:, channel:, texture:, source_type:)
         @material_name = material_name.to_s
