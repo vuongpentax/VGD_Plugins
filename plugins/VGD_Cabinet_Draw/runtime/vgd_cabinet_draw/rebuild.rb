@@ -97,7 +97,7 @@ module VGD_Cabinet_Draw
     RAIL_ROLES = (FRONT_RAILS + %w[rail_back rail_back_bottom]).freeze
 
     def front_rail_boxes(shell)
-      Interior.containers(shell).select { |e| FRONT_RAILS.include?(Interior.role_of(e)) }.map { |e| Interior.box_of(e) }
+      Interior.scan_memo(:front_rails, shell) { Interior.containers(shell).select { |e| FRONT_RAILS.include?(Interior.role_of(e)) }.map { |e| Interior.box_of(e) } }
     end
 
     def overlap?(a0, a1, b0, b1)
@@ -195,7 +195,7 @@ module VGD_Cabinet_Draw
 
     # Hộp của mọi xà (trước và sau, trên và dưới) đang có trong tủ.
     def rail_boxes(shell)
-      Interior.containers(shell).select { |e| RAIL_ROLES.include?(Interior.role_of(e)) }.map { |e| Interior.box_of(e) }
+      Interior.scan_memo(:rails, shell) { Interior.containers(shell).select { |e| RAIL_ROLES.include?(Interior.role_of(e)) }.map { |e| Interior.box_of(e) } }
     end
 
     # Các mặt (để vẽ xem trước) của một đường biên đùn từ lo tới hi. place ghép (a, b, k) thành điểm 3D.
@@ -473,18 +473,21 @@ module VGD_Cabinet_Draw
       Geometry.build_carcass(root, shell, result, settings, dims[0], dims[1], dims[2], {}, kept_roles)
       apply_carcass_looks(shell, looks)
       failures = []
-      list.sort_by { |op| op['op'].to_i }.each do |op|
-        next if op['type'] != 'panel' && kept_keys.any? { |key| key.length > 1 && key[1] == op['op'] }
-        begin
-          replay(root, shell, op, kept_members[op['op']])
-        rescue StandardError => e
-          failures << "#{STEP_NAMES.fetch(op['type'], op['type'])}: #{e.message.sub(/\.\z/, '')}"
+      # Từ đây tới hết cánh chỉ thêm đợt/vách/hộc/cánh, KHÔNG đổi tấm vỏ tủ: nhớ kết quả quét vỏ tủ, khỏi quét lại cho từng bước.
+      Interior.read_only_scan do
+        list.sort_by { |op| op['op'].to_i }.each do |op|
+          next if op['type'] != 'panel' && kept_keys.any? { |key| key.length > 1 && key[1] == op['op'] }
+          begin
+            replay(root, shell, op, kept_members[op['op']])
+          rescue StandardError => e
+            failures << "#{STEP_NAMES.fetch(op['type'], op['type'])}: #{e.message.sub(/\.\z/, '')}"
+          end
         end
-      end
-      begin
-        rebuild_doors(root) unless doors_kept
-      rescue StandardError => e
-        failures << "Cánh: #{e.message.sub(/\.\z/, '')}"
+        begin
+          rebuild_doors(root) unless doors_kept
+        rescue StandardError => e
+          failures << "Cánh: #{e.message.sub(/\.\z/, '')}"
+        end
       end
       # Có bước không dựng lại được thì HỦY TOÀN BỘ (operation sẽ hoàn tác), để không mất chi tiết của người dùng.
       raise "Không sửa được tủ vì: #{failures.join('; ')}. Tủ giữ nguyên như cũ — hãy chỉnh lại thông số." unless failures.empty?

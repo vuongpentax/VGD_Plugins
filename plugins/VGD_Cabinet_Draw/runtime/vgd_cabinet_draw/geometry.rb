@@ -37,6 +37,10 @@ module VGD_Cabinet_Draw
 
     # Hộp bao của các tấm vỏ tủ, hoặc nil nếu tủ không có tấm nào được gắn vai trò.
     def carcass_bounds(shell)
+      Interior.scan_memo(:carcass_bounds, shell) { scan_carcass_bounds(shell) }
+    end
+
+    def scan_carcass_bounds(shell)
       box = nil
       shell.definition.entities.to_a.each do |entity|
         next unless (entity.is_a?(Sketchup::Group) || entity.is_a?(Sketchup::ComponentInstance)) && entity.valid?

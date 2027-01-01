@@ -3318,7 +3318,8 @@ module VGD_Cabinet_Draw
       z1 = [z1, cell.z1].min
       t = settings.fetch('board_thickness', 17.5).to_f.mm
       raise 'Khoang tủ áo quá nhỏ.' if x1 - x0 < 2 * t + 50.mm || z1 - z0 < 2 * t + 50.mm
-      y0 = cell.y0
+      # Cánh lọt / thông thủy nằm trong thùng tủ: hộc lùi sau mặt cánh một đoạn bằng dày cánh (như xà chặn, vách).
+      y0 = cell.y0 + Rebuild.partition_setback(root, nil, t.to_mm)
       y1 = Interior.back_limit(shell, z0, z1)
       g = shell.definition.entities.add_group
       g.name = 'Hộc Tủ Áo'
@@ -3351,7 +3352,8 @@ module VGD_Cabinet_Draw
       z = [[z, cell.z0].max, cell.z1 - h].min
       x0 = cell.x0
       x1 = cell.x1
-      y0 = cell.y0
+      # Cánh lọt / thông thủy nằm trong thùng tủ: xà lùi sau mặt cánh một đoạn bằng dày cánh (như vách).
+      y0 = cell.y0 + Rebuild.partition_setback(root, nil, t.to_mm)
       y1 = Interior.back_limit(shell, z, z + h)
       raise 'Ô quá nhỏ cho xà chặn.' if x1 - x0 < 50.mm || y1 - y0 < 3 * t
       profile = settings.fetch('blocker_profile', 'C')
@@ -3795,5 +3797,18 @@ module VGD_Cabinet_Draw
       end
       cutters.each { |cutter| cutter.erase! if cutter.valid? }
     end
+  end
+  module Tools
+    # Vẽ xem trước và rê chuột chỉ đọc model: bọc để mỗi lần rê chuột chỉ quét tấm vỏ tủ một lần (xem Interior.read_only_scan).
+    module ScanOncePreview
+      def rebuild_preview
+        Interior.read_only_scan { super }
+      end
+
+      def onMouseMove(*args)
+        Interior.read_only_scan { super }
+      end
+    end
+    %i[PanelTool DoorTool OpeningTool DrawerTool SelectAndApplyTool].map { |name| Tools.const_get(name) }.each { |tool| tool.prepend(ScanOncePreview) }
   end
 end
